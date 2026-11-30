@@ -1947,6 +1947,7 @@ function coAlbum(s, g, o) {
   if (cf.rap != null && band) { const bv = P.find(x => x.co && x.co.part === 'vocal'); cf.rap = bv ? lv(bv, 'rap') : 0; }
   const ceoB = coCeo(t, 'music') ? 0 : Math.min(CO_CEOB_MAX, g.ceoB || 0); g.ceoB = 0; // v216: 대표가 제작을 챙긴 만큼
   const tire = cTireB(g, o.c); cTireLog(s, g, o.c, `「${g.name}」: `); cRunAdd(g, o.c); // v235: 같은 분위기가 다섯 번째부터 크게 깎인다 (music.js)
+  const f0 = coGFans(g); // v251: 발매 전 팬 (완성도 단계에 쓴다 — music.js songCardMake)
   const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? tier * 4 : IDOL_TIER_B[tier]) + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
   const peak = chartFromScore(sc);
@@ -1964,7 +1965,7 @@ function coAlbum(s, g, o) {
   const rev = albums * 14000 + Math.pow(Math.max(0, sc - 45), 2) * 10e4 + (peak ? (101 - peak) * 300e4 : 0);
   coIn(t, rev, '앨범·음원', 'music');
   const debt0 = g.debt, pay = coSettle(s, t, g, rev), rec = debt0 - g.debt;
-  const card = coAlbumCard(s, t, g, o, { sc, peak, wins, gs: gain.kr + gain.jp + gain.us, rev, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB });
+  const card = coAlbumCard(s, t, g, o, { sc, fq: f0, peak, wins, gs: gain.kr + gain.jp + gain.us, rev, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB });
   if (ht) hitTrendGo(s, o.c, o.title, `우리 회사 ${g.name}`);
   if (o.mine) { addCatalog(s, o.title, '작곡', sc, 0.7, 'agency'); cmGain(s, o.c, 4); useSkill(s, p, 'compose', 2); addWork(s, { type: '작곡', title: o.title, by: g.name, sc, note: chartText(peak) }); }
   for (const tt of o.sub || []) addCatalog(s, tt, '작곡', sc, 0.25, 'agency');
@@ -2001,7 +2002,7 @@ function coAlbumCard(s, t, g, o, r) {
   rows.push('-', ['회사에 남는 돈', Math.round(r.rev - r.pay), 1]);
   const note = g.debt > 0 ? `멤버 몫 ${fmtBill(mem)}은 연습생 · 제작 비용을 회수하는 데 들어갔다. 남은 비용 ${fmtWon(g.debt)}.`
     : r.rec > 0 ? `멤버 몫 중 ${fmtBill(r.rec)}으로 연습생 · 제작 비용을 다 회수했다. 멤버들에게 ${fmtBill(r.pay)}이 나갔다.` : `멤버들에게 ${fmtBill(r.pay)}이 나갔다.`;
-  return songCardMake({ t: o.title, by: g.name, peak: r.peak, wins: r.wins, fans: [['그룹 팬', r.gs]], bill: { t: `「${o.title}」 앨범 · 음원 정산`, rows, note } }, F, r.sc, g);
+  return songCardMake({ alb: true, fq: r.fq, t: o.title, by: g.name, peak: r.peak, wins: r.wins, fans: [['그룹 팬', r.gs]], bill: { t: `「${o.title}」 앨범 · 음원 정산`, rows, note } }, F, r.sc, g);
 }
 E({
   // v131: 내가 아이돌일 때처럼 늘 창으로 뜬다 (예전엔 요약에만 남았다). 아이돌 그룹은 무대 창도 먼저 나온다
@@ -2022,7 +2023,7 @@ E({
     if (d.up) ts.push(coTierToast(d.up));
     if (d.rank) ts.push(coRankToast(d.rank));
     const by = d.mine ? `타이틀곡은 ${t.name} 대표 ${josa(me(s).name, '이가')} 직접 썼다.` : d.mk && d.mk.pk && d.mk.pk[0] && d.mk.pk[0].by ? `작곡은 ${josa(d.mk.pk[0].by, '이가')} 맡았다.` : '';
-    return { who: A, what: g.proj ? '프로젝트 앨범 타이틀곡' : r.debut ? '데뷔 앨범 타이틀곡' : '새 앨범 타이틀곡', kind: r.debut ? 'debut' : '', t: d.title, c: d.c, peak: r.peak, wins: r.wins, show: !band, albums: r.albums, by, ag: t.name, sc: r.sc, mk: d.mk,
+    return { who: A, what: g.proj ? '프로젝트 앨범 타이틀곡' : r.debut ? '데뷔 앨범 타이틀곡' : '새 앨범 타이틀곡', kind: r.debut ? 'debut' : '', t: d.title, c: d.c, peak: r.peak, wins: r.wins, show: !band, albums: r.albums, by, ag: t.name, tier: coTier(t, 'music'), sc: r.sc, mk: d.mk,
       pl: typeof plioSong === 'function' ? plioSong(s, d, 'co') : null, ts };
   },
   text: (s, d) => {

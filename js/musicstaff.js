@@ -203,7 +203,7 @@ E({
     const k = d.a.kind, A = `${k === '솔로 가수' ? '가수' : k} ${d.a.name}`, t = s.tracks[d.kind] || {};
     const ts = [['🎧', `매달 들어올 저작권료 약 ${fmtWon(d.roy)}`, 'g'], ['📈', `업계 평판 → ${Math.round(t.rep || 0)}`, newsTone(d.sc)]];
     if (d.up) ts.push(['🏅', `${wN(d.kind)} 단계 ↑ · ${W_TIERS[d.up]}`, 'g']);
-    return { who: A, solo: k === '솔로 가수', what: d.main ? '새 타이틀곡' : '새 앨범 수록곡', t: d.title, c: d.c, peak: d.peak, wins: 0, show: k !== '밴드', sc: d.sc,
+    return { who: A, solo: k === '솔로 가수', what: d.main ? '새 타이틀곡' : '새 앨범 수록곡', t: d.title, c: d.c, peak: d.peak, wins: 0, show: k !== '밴드', sc: d.sc, tier: d.a.tier || 0,
       by: `${josa(wJob(d.kind), '은는')} ${actName(s, d.kind)} ${josa(wN(d.kind), '이가')} 맡았다.`, pl: d.pl || null, live: d.live, ts };
   },
   ch: (s, d) => [{ t: '확인', f: () => `${wJob(d.kind)} 참여곡 「${d.title}」 (${d.a.name}) ${chartText(d.peak)}.` + (d.up ? ` ${wN(d.kind)} 단계가 ${qro(W_TIERS[d.up])} 올랐다.` : '') }],

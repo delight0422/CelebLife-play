@@ -1878,6 +1878,15 @@ function migrate(s) {
     if (q.id === 'job_exp_pick') { q.id = q.d && q.d.kid ? 'job_exp_kid' : 'job_exp'; q.d = {}; }
     if ((q.id === 'job_exp_kid' || q.id === 'job_exp') && (!q.d || !q.d.o)) { q.d = q.d || {}; delete q.d.skip; try { EVENTS[q.id].init(s, q.d); } catch (e) { q.d.skip = true; } }
   }
+  // v251: 직업 체험이 '특기를 바로 배운다'에서 '나중에 배울 기회가 더 자주 온다'로 바뀌었다 (events.js JOB_EXPS). 떠 있던 · 기다리던 옛 모양 창(d.o가 [글, 특기] 짝)은 새 모양(체험실 이름)으로 다시 준비한다
+  //   중학교 체험(job_exp)은 이제 13세가 된 중학생에게만 뜬다. 아직 아닌 사람(초등학교 5 · 6학년, 12세 중학생)의 창은 내리고 했다는 표시(s.done)를 지워, 때가 되면 다시 뜨게 한다
+  for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) {
+    if (q.id !== 'job_exp_kid' && q.id !== 'job_exp') continue;
+    q.d = q.d || {};
+    if (q.id === 'job_exp' && !EVENTS.job_exp.cond(s)) { q.d.skip = true; if (s.done) delete s.done.job_exp; continue; }
+    if (q.d.skip || !Array.isArray(q.d.o) || !Array.isArray(q.d.o[0])) continue;
+    delete q.d.o; try { EVENTS[q.id].init(s, q.d); } catch (e) { q.d.skip = true; }
+  }
   if (s.pending && s.pending.d && s.pending.d.skip && (s.pending.id === 'job_exp_kid' || s.pending.id === 'job_exp')) s.pending = null;
   s.queue = (s.queue || []).filter(q => !(q.d && q.d.skip && (q.id === 'job_exp_kid' || q.id === 'job_exp')));
   // 없앤 사건(v117: 수상한 투자 권유 scam)이 기다리던 세이브는 그 창 · 대기열을 지운다

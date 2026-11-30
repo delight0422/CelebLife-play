@@ -209,6 +209,7 @@ E({ id: 'walkout_sc', cat: '논란', cond: s => true, init(s, d) { d.skip = true
 // 지각 (v93): 끈기가 낮으면 일정이 잡힌 달에 가끔 늦는다 (v215: 성실성이 높을수록 드물게)
 // 혼자 하는 일(라이브온 · 글 · 그림 · 작곡 · 작사 · 회사 대표)은 늦을 데가 없어서 뺀다. 12개월 안에 세 번이면, 이름이 알려졌으면 지각 논란
 const LATE_AT = { actor: '촬영장', model: '촬영장', director: '촬영장', variety: '녹화장', voice: '녹음실', producer: '녹음실', idol: '리허설', band: '공연 리허설', solo: '리허설', player: '리허설', dancer: '리허설', vidol: '', anr: '회의', marketer: '회의', translator: '회의', editor: '회의', animator: '회의', adir: '회의', trainer: '수업', acttrainer: '수업', prof: '강의', tutor: '강의' };
+const LATE_LEAD = ['director', 'producer', 'trainer', 'acttrainer', 'prof', 'tutor']; // 내가 이끄는 자리라 혼낼 윗사람이 없는 일
 // v215: 성실성이 낮을수록 가파르게 자주 늦는 한 줄 곡선 (10 → 한 달 13%, 30 → 6%, 50 → 2%, 70 → 0.5%, 90 → 거의 0). 예전엔 50부터 아예 안 늦었다
 function lateP(s) { const g = U.clamp(me(s).tal.grit, 0, 100); return 0.18 * Math.pow((100 - g) / 100, 3); }
 function lateMonth(s) {
@@ -224,8 +225,9 @@ function lateMonth(s) {
   s.rep = U.clamp((s.rep || 0) - rd, 0, 100);
   const co = n >= 2 ? people(s, x => ['멤버', '동료', '동기', '선배'].includes(x.rel) && !x.hidden && typeof relJob === 'function' && relJob(s, x) === id) : [];
   for (const x of co) aff(x, -Math.min(6, n) * (x.trait === 'kind' ? 0.5 : x.trait === 'blunt' ? 1.4 : 1));
-  addLog(s, (at ? `${at}에 늦었다. ` + (n >= 3 ? U.pick(['또 늦었다는 말이 현장에 금방 퍼졌다.', '이제는 늦을 거라고 다들 미리 각오하고 있었다.', '"또야?" 하는 소리가 들렸다.']) : U.pick(['함께 일하는 사람들이 한참 기다렸다.', '다들 말은 안 했지만 분위기가 싸늘했다.', '사과는 했지만 눈치가 보였다.'])) : '방송을 약속한 시간보다 한참 늦게 켰다. 기다리던 시청자들이 하나둘 나갔다.') + ` (평판 -${rd}${co.length ? ` · 같이 일하는 ${co.length}명과 사이가 멀어졌다` : ''})`, 'bad');
-  if (gritUp) s.log[s.log.length - 1].x += ' (성실성 +1)';
+  // v251: 성실성이 오른 달에는 까닭을 글로 적는다 (윗사람이 있는 일이면 크게 혼났다, 내가 이끄는 일 · 인디 · 내 회사 소속 · 프리랜서는 스스로 정신을 차렸다)
+  const told = !gritUp ? '' : !at ? '댓글로 한바탕 혼났다.' : LATE_LEAD.includes(id) || t.st === 'indie' || ownCo(s, id) || (t.mode === 'free' && ['editor', 'translator'].includes(id)) ? U.pick(['기다린 사람들에게 고개 숙여 사과했다. 다시는 늦지 않기로 했다.', '기다리던 사람들을 보니 얼굴이 화끈거렸다. 알람을 하나 더 맞췄다.']) : U.pick(['크게 혼나고 정신을 차렸다.', '따로 불려 가 크게 혼났다. 다음부터는 일찍 나서기로 했다.', '한참 혼이 났다. 알람을 하나 더 맞췄다.']);
+  addLog(s, (at ? `${at}에 늦었다. ` + (n >= 3 ? U.pick(['또 늦었다는 말이 현장에 금방 퍼졌다.', '이제는 늦을 거라고 다들 미리 각오하고 있었다.', '"또야?" 하는 소리가 들렸다.']) + (told ? ' ' + told : '') : told ? told : U.pick(['함께 일하는 사람들이 한참 기다렸다.', '다들 말은 안 했지만 분위기가 싸늘했다.', '사과는 했지만 눈치가 보였다.'])) : '방송을 약속한 시간보다 한참 늦게 켰다. 기다리던 시청자들이 하나둘 나갔다.' + (told ? ' ' + told : '')) + ` (평판 -${rd}${co.length ? ` · 같이 일하는 ${co.length}명과 사이가 멀어졌다` : ''}${gritUp ? ' · 성실성 +1' : ''})`, 'bad');
   s.lateT = (s.lateT || []).filter(x => x > s.t - 12).concat(s.t);
   if (s.lateT.length < 3) return;
   s.lateT = [];

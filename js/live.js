@@ -407,6 +407,8 @@ function plioSpec(o) {
   if (o.one) sp.one = 1;
   // ln: 맨 위에 올릴 댓글 (곡 결과 카드에 이미 나온 반응 한두 줄)
   if (o.ln && o.ln.length) sp.ln = o.ln.slice(0, 2);
+  // v251 tq: 곡 · 앨범의 완성도 단계 (music.js songTier — 0 혹평 … 4 명반). 있으면 댓글 분위기가 점수 대신 이 단계를 따른다 (예전 기록에는 없다)
+  if (o.tq != null) sp.tq = o.tq;
   return sp;
 }
 // 연출 · 연기 평 글에서 나에 대한 평을 읽는다 ('○○ 대호평' 2 · '호평' 1 · '혹평' -1 · '대혹평' -2)
@@ -418,13 +420,15 @@ function plioSong(s, d, job) {
   if (!c || !c.t) return d.pl = null;
   const sc = d.sc != null ? d.sc : d.r && d.r.sc != null ? d.r.sc : c.peak ? U.clamp(92 - c.peak * 0.3, 55, 92) : 45;
   const lv = c.live || {}, lsx = lv.sx || '';
-  return d.pl = plioSpec({ k: job === 'solo' || job === 'player' ? 'solo' : 'stage', t: `${c.by ? c.by + ' ' : ''}「${c.t}」 무대`, ch: `${PF.video.n} 뮤직`, me: job && job !== 'co' ? actName(s, job) : '', sc, rv: sc >= 80 ? 2 : sc >= 65 ? 1 : 0, vw: Math.pow(10, 3.8 + sc / 22), ln: (c.lines || []).slice(0, 2).map(x => evPlain(x).replace(/^"|"$/g, '')), sx: lsx.length > 1 ? lsx[0] : lsx || (lv.mi === 0 ? lv.ms : ''), cos: lv.cos });
+  return d.pl = plioSpec({ k: job === 'solo' || job === 'player' ? 'solo' : 'stage', t: `${c.by ? c.by + ' ' : ''}「${c.t}」 무대`, ch: `${PF.video.n} 뮤직`, me: job && job !== 'co' ? actName(s, job) : '', sc, tq: c.tq, rv: c.tq != null ? (c.tq >= 4 ? 2 : c.tq >= 3 ? 1 : 0) : sc >= 80 ? 2 : sc >= 65 ? 1 : 0, vw: Math.pow(10, 3.8 + sc / 22), ln: (c.lines || []).slice(0, 2).map(x => evPlain(x).replace(/^"|"$/g, '')), sx: lsx.length > 1 ? lsx[0] : lsx || (lv.mi === 0 ? lv.ms : ''), cos: lv.cos });
 }
 function plN(n) { n = Math.round(n); return n >= 1e8 ? (Math.round(n / 1e7) / 10) + '억' : n >= 1e5 ? Math.round(n / 1e4) + '만' : n >= 1e4 ? (Math.round(n / 1e3) / 10) + '만' : n.toLocaleString(); }
 // 댓글 목록: 작품 이야기 네 개 + 내 이야기 세 개를 섞는다. 반응은 대체로 한쪽이지만 다른 의견도 하나쯤 낀다
+// v251: 곡 영상(sp.tq가 있다)은 완성도 단계로 묶음을 고른다 — 명반 great · 좋음 good · 무난 meh · 아쉬움 · 혹평 bad
+const PL_TQ = [0, 0, 1, 2, 3], PL_TQ_TN = ['bad', 'bad', 'meh', 'good', 'great'];
 function plioComments(sp) {
   const R = liveRng(sp.seed), pk = a => a[Math.floor(R() * a.length)];
-  const T = ['bad', 'meh', 'good', 'great'], ti = sp.sc >= 80 ? 3 : sp.sc >= 65 ? 2 : sp.sc >= 52 ? 1 : 0;
+  const T = ['bad', 'meh', 'good', 'great'], ti = sp.tq != null ? PL_TQ[sp.tq] : sp.sc >= 80 ? 3 : sp.sc >= 65 ? 2 : sp.sc >= 52 ? 1 : 0;
   const W = PL_WORK[PL_WORK_OF[sp.k] || sp.k] || PL_WORK.video, M = PL_ME[PL_ME_OF[sp.k] || 'video'];
   const used = {}, take = arr => { for (let i = 0; i < 12; i++) { const x = pk(arr); if (!used[x]) { used[x] = 1; return x; } } return null; };
   const out = [], con = new Set(); // con: 싫어요가 많이 붙는 댓글 (분위기와 다른 의견 · 나를 낮춘 평)
@@ -576,7 +580,7 @@ function commNow(s) {
   else sp = commSpec(s, { k: 'ego', bd, me: nm, tn: (s.stigma || 0) >= 15 ? 'bad' : (s.fame || 0) >= 55 ? 'great' : (s.fame || 0) >= 25 ? 'good' : 'meh' });
   // 요즘(1년 안) 한 활동의 장면이 기록에 있으면 사진이 붙은 활동 글로 (분위기는 그 활동 반응)
   const act = sp.tn !== 'none' && sp.k === 'ego' ? commRecentAct(s) : null;
-  if (act) { sp.k = 'act'; sp.pl = act; sp.w = act.t; sp.tn = commTone(act.sc); }
+  if (act) { sp.k = 'act'; sp.pl = act; sp.w = act.t; sp.tn = act.tq != null ? PL_TQ_TN[act.tq] : commTone(act.sc); }
   UI.cmNow = { t: s.t, id: me(s).id, sp };
   return sp;
 }

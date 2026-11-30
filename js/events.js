@@ -89,7 +89,7 @@ function parentOffer(s) {
   for (const k in KID_SKILLS) {
     if (a < KID_SKILLS[k] || has(p, k)) continue;
     const teacher = parentsAlive(s).find(x => has(x, k) && lv(x, k) >= 25);
-    let w = fitWeight(p, k, 4) * (dol === k ? 2.5 : 1) * (teacher ? 2 : 1);
+    let w = fitW(s, k, 4, dol) * (teacher ? 2 : 1); // v251: 돌잡이(2.5배)와 직업 체험의 끌림은 person.js skLean에서 한꺼번에 본다
     cands.push({ k, w, teacher });
   }
   if (!cands.length) return null;
@@ -344,30 +344,48 @@ talentEv('stage_actor', 'express', 'acting', 8, 25, '연기 잘하네', '친구�
 talentEv('sing_choir', ['music', 'voice'], 'vocal', 6, 25, '노래 잘한다는 말', '노래방에서 내가 부르면 다들 조용해진다. 친구가 합창단에 같이 들어가자고 한다.', '들어간다', '합창단에 들어가 처음으로 발성을 배웠다.');
 
 // ════════ 중·고등학교 ════════
-// 직업 체험 (v117 중학교 진로 체험의 날 → v248 둘로): 하루 동안 직업 하나를 체험한다. 아직 안 배운 특기를 시작할 수 있을 뿐, 성장 속도는 그대로 (동아리와 다르다)
-//   하고 싶은 일의 특기를 스스로 골라 시작하는 길이라 일찍 연다 — 유치원 때 한 번(job_exp_kid, 5~6세) · 초등학교 5학년 때 한 번(job_exp)
-//   예전 저장에서 아직 안 한 중학생은 job_exp를 중학교 3학년까지 만난다. 피아노 · 키보드는 같이 배우니 한 줄로 합쳤다
-const JOB_EXPS = [['방송국 견학 · 영상 편집 체험', 'edit'], ['녹음실 · 작곡가 체험', 'compose'], ['작사가 체험', 'lyric'], ['기획사 연습실 · 댄스 체험', 'dance'], ['보컬 트레이너 체험', 'vocal'], ['힙합 레이블 · 래퍼 체험', 'rap'],
-  ['실용음악 학원 · 기타 체험', 'guitar'], ['실용음악 학원 · 베이스 체험', 'bass'], ['실용음악 학원 · 드럼 체험', 'drum'], ['피아노 · 키보드 연주자 체험', 'piano'], ['극단 · 배우 체험', 'acting'],
-  ['예능 PD 체험', 'variety'], ['영화감독 체험', 'direct'], ['드라마 작가 체험', 'script'], ['웹툰 작가 체험', 'art'], ['게임 회사 체험', 'game'], ['캐스팅 매니저 체험', 'scout'], ['선생님 체험', 'edu'], ['스타트업 체험', 'biz']];
-// 베이스는 유치원생 몸에 너무 커서 뺐다 (부모님이 권하는 나이 KID_SKILLS도 10세부터). 초등학교 직업 체험의 날에는 나온다
-const JOB_EXPS_KID = [['가수 체험', 'vocal'], ['댄서 체험', 'dance'], ['기타리스트 체험', 'guitar'], ['드러머 체험', 'drum'], ['피아노 · 키보드 연주자 체험', 'piano'],
-  ['배우 체험', 'acting'], ['만화가 체험', 'art'], ['프로게이머 체험', 'game']];
+// 직업 체험 (v117 중학교 진로 체험의 날 → v248 둘로 → v251 돌잔치 방식): 체험실 한 곳에 들어가 본다
+//   v251: 특기를 바로 배우지 않는다. 그 체험실과 이어진 특기를 '나중에 배울 기회'가 더 자주 온다 (s.flags.expSk → person.js skLean. 돌잡이와 같은 크기)
+//   실제 체험관에 있는 체험실만 둔다 (2026-11-30 사용자 결정). 실제 시설 이름은 쓰지 않는다
+//   · 5~6세 어린이 직업 체험관(job_exp_kid): 그 나이에 들어갈 수 있는 네 곳. 악기 · 만화 · 게임 체험실은 그 나이에 없어서 뺐다
+//   · 중학교 진로 체험의 날(job_exp): 청소년 체험관의 여섯 곳 가운데 재능에 맞는 네 곳. 13세가 된 중학생에게 한 번 (예전: 초등학교 5학년 5월부터)
+//   예전 저장: 이미 체험한 사람은 그때 배운 특기 그대로이고 다시 뜨지 않는다. 옛 모양으로 떠 있던 창은 game.js migrate가 새 모양으로 다시 준비한다
+// [체험실, 이어진 특기, 다녀온 뒤 글]. 녹음 스튜디오의 소리 다듬기는 작곡(작곡 프로그램으로 소리를 만지는 일)으로 이었다 — 영상 편집은 방송국에 이미 있다
+const JOB_EXPS_KID = [
+  ['연예인 무대', ['vocal', 'variety'], '반짝이는 옷을 입고 무대에서 마이크를 잡았다. 집에 와서도 숟가락을 들고 한참 노래를 불렀다.'],
+  ['댄스 스테이지', ['dance'], '거울 앞에서 선생님을 따라 춤을 췄다. 집에 와서도 한참을 따라 췄다.'],
+  ['연기 학교', ['acting'], '대사를 외워 짧은 연극을 했다. 집에 와서도 한참을 흉내 내며 놀았다.'],
+  ['마술 학교', ['variety', 'acting'], '망토를 두르고 친구들 앞에서 마술을 보여 줬다. 집에 와서도 "짜잔!"을 멈추지 않았다.'],
+];
+const JOB_EXPS = [
+  ['방송국 · 영상 편집 기사', ['edit', 'direct'], '카메라로 뉴스를 찍고, 찍은 영상을 직접 이어 붙였다.'],
+  ['녹음 스튜디오 · 성우', ['acting', 'compose'], '만화 장면에 목소리를 입히고, 녹음한 소리를 다듬어 봤다.'],
+  ['웹툰 스튜디오 · 웹툰 작가', ['art', 'script'], '이야기를 짜서 네 컷 만화를 그렸다.'],
+  ['게임 개발 회사 · 게임 개발자', ['game'], '간단한 게임을 만들어 친구들과 돌려 가며 해 봤다.'],
+  ['초등학교 · 교사', ['edu'], '교탁 앞에 서서 친구들에게 수업을 해 봤다.'],
+  ['무역 회사 · 경영자', ['biz'], '물건을 사고파는 회의를 맡아 이끌어 봤다.'],
+];
+// 아직 안 배운 특기가 하나라도 이어진 체험실만 보여 준다. 선택지 설명에는 그 특기 이름만 적는다 (숫자는 적지 않는다)
+function jobExpNew(s, x) { return x[1].filter(k => !has(me(s), k)); }
+function jobExpH(s, x) { const L = jobExpNew(s, x).map(k => SKILLS[k].n); return L.length ? `나중에 ${josa(L.join(' · '), '을를')} 배울 기회가 더 자주 온다` : ''; }
+function jobExpGo(s, x) { const F = s.flags.expSk = s.flags.expSk || []; for (const k of x[1]) if (!F.includes(k)) F.push(k); }
+// d.o: 보여 줄 체험실 이름들 (init에서 정한다)
+function jobExpCh(s, d, L, say, skip) {
+  return (d.o || []).map(n => L.find(x => x[0] === n)).filter(Boolean).map(x => ({ t: x[0], h: jobExpH(s, x), f: s => { jobExpGo(s, x); return say(x); } })).concat([{ t: '구경만 하고 온다', f: () => skip }]);
+}
 E({
   id: 'job_exp_kid', fixed: true, once: true, cat: '어린 시절', title: '어린이 직업 체험관',
   cond: s => age(s) >= 5 && age(s) <= 6 && schoolYear(s) < 1,
-  init(s, d) { d.o = fitPick(s, JOB_EXPS_KID.filter(x => !has(me(s), x[1]) && skOpen(s, x[1])), 4); if (!d.o.length) d.skip = true; },
-  text: () => '유치원에서 어린이 직업 체험관에 갔다. 직업 하나를 골라 그 직업의 옷을 입고 체험해 볼 수 있다.',
-  ch: (s, d) => d.o.map(([t, k]) => ({ t, h: gainH(s, k), f: s => `${josa(t, '을를')} 했다. 집에 와서도 한참을 흉내 내며 놀았다.` + learnMe(s, k) }))
-    .concat([{ t: '구경만 하고 온다', f: () => '어린이 직업 체험관에서 이것저것 구경만 하고 왔다.' }]),
+  init(s, d) { d.o = JOB_EXPS_KID.filter(x => jobExpNew(s, x).length).map(x => x[0]); if (!d.o.length) d.skip = true; },
+  text: () => '유치원에서 어린이 직업 체험관에 갔다. 체험실 한 곳에 들어가 그 직업의 옷을 입고 일을 해 볼 수 있다.',
+  ch: (s, d) => jobExpCh(s, d, JOB_EXPS_KID, x => `어린이 직업 체험관에서 ${josa(x[0], '을를')} 골랐다. ${x[2]}`, '어린이 직업 체험관에서 이것저것 구경만 하고 왔다.'),
 });
 E({
-  id: 'job_exp', fixed: true, once: true, cat: '학창 시절', title: '직업 체험의 날',
-  cond: s => schoolYear(s) >= 5 && schoolYear(s) <= 9 && (schoolYear(s) > 5 || calM(s) >= 4), // calM은 0부터 — 5학년 5월부터
-  init(s, d) { d.o = fitPick(s, JOB_EXPS.filter(x => !has(me(s), x[1]) && skOpen(s, x[1])), 4); if (!d.o.length) d.skip = true; },
-  text: () => '학교에서 직업 체험관으로 현장 학습을 갔다. 하루 동안 직업 하나를 골라 체험해 볼 수 있다.',
-  ch: (s, d) => d.o.map(([t, k]) => ({ t, h: gainH(s, k), f: s => `${josa(t, '을를')} 했다. 생각보다 재밌어서 집에 와서도 계속 해 봤다.` + learnMe(s, k) }))
-    .concat([{ t: '구경만 하고 온다', f: () => '직업 체험의 날, 이것저것 구경만 하고 왔다.' }]),
+  id: 'job_exp', fixed: true, once: true, cat: '중학교', title: '진로 체험의 날',
+  cond: s => age(s) >= 13 && schoolYear(s) >= 7 && schoolYear(s) <= 9,
+  init(s, d) { d.o = fitPick(s, JOB_EXPS.filter(x => jobExpNew(s, x).length), 4).map(x => x[0]); if (!d.o.length) d.skip = true; },
+  text: () => '진로 체험의 날, 학교에서 청소년 직업 체험관에 갔다. 체험실 한 곳을 골라 하루 동안 그 일을 해 볼 수 있다.',
+  ch: (s, d) => jobExpCh(s, d, JOB_EXPS, x => `진로 체험의 날에 ${x[0]} 체험을 했다. ${x[2]}`, '진로 체험의 날, 이것저것 구경만 하고 왔다.'),
 });
 // 고등학교 동아리 (v117: 중학교에서 옮겼다): 특기마다 하나씩 (공부는 귀가부도 된다)
 // 들어간 동아리의 특기는 고등학교 다니는 동안 CLUB_MULT배 빨리 는다 (학과 · 장비와 곱한다, schoolBonus)
@@ -405,13 +423,17 @@ E({
     ];
   },
 });
+// v251: 학교 축제 밴드 공연 — 네 악기 가운데 가장 잘하는 것으로 나가고, 선택지에 그 악기를 적는다
+const FEST_BAND = { guitar: '밴드 공연에서 기타를 친다', bass: '밴드 공연에서 베이스를 친다', drum: '밴드 공연에서 드럼을 친다', keyboard: '밴드 공연에서 키보드를 친다' };
+function festInst(p) { return Object.keys(FEST_BAND).filter(k => has(p, k)).sort((a, b) => lv(p, b) - lv(p, a))[0] || ''; }
 E({
   id: 'festival', cd: 12, p: s => 0.05 * kidFreeM(s), cat: '학교', title: '학교 축제',
   cond: s => (schoolYear(s) >= 7 && !s.edu.graduated) || inUni(s),
-  init(s, d) { const un = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], ['밴드 공연에 낀다', 'guitar'], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']].filter(x => !has(me(s), x[1]) && skOpen(s, x[1])); d.nw = un.length && learnedSkills(me(s)).length < 8 && U.chance(0.15) ? fitPick(s, un, 1)[0] : null; },
+  init(s, d) { const un = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], [FEST_BAND.guitar, 'guitar'], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']].filter(x => !has(me(s), x[1]) && skOpen(s, x[1]) && !(x[1] === 'guitar' && festInst(me(s)))); d.nw = un.length && learnedSkills(me(s)).length < 8 && U.chance(0.15) ? fitPick(s, un, 1)[0] : null; },
   text: () => '학교 축제가 다가온다. 무대에 설 사람을 찾는다.',
   ch(s, d) {
-    const opts = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], ['밴드 공연에 낀다', ['guitar', 'bass', 'drum', 'keyboard'].find(k => has(me(s), k)) || 'guitar'], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']];
+    const bi = festInst(me(s)) || 'guitar';
+    const opts = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], [FEST_BAND[bi], bi], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']];
     const o = opts.filter(([, k]) => has(me(s), k)).map(([n, k]) => {
       const p = schoolP(s, stageLv(s, k));
       return { t: n, h: `반응이 좋을 가능성 ${pct(p)}`, f: s => U.chance(p) ? `축제 무대에서 큰 환호를 받았다.` + fx(s, { sk: { [k]: 1 }, fkr: Math.round(U.int(50, 400) * lv(me(s), k) / 40), stress: -5 }) : `축제 무대에서 실수했다.` };
@@ -498,7 +520,7 @@ E({
   init(s, d) {
     const p = me(s), c = SKILL_IDS.filter(k => !has(p, k) && ADULT_CLASS[k] && skAsk(s, k));
     if (!c.length) { d.skip = true; return; }
-    d.k = U.wpick(c, k => fitWeight(p, k, 4));
+    d.k = U.wpick(c, k => fitW(s, k, 4));
     d.fee = d.k === 'scout' ? 0 : U.pick([0, 5, 10, 15]) * 1e4;
   },
   text: (s, d) => d.k === 'scout' ? '기획사에서 오디션 심사 보조 아르바이트를 구한다는 글을 봤다. 지원자 영상을 보며 점수를 매기는 일이다.' : `'${ADULT_CLASS[d.k]}'에서 사람을 모집한다는 글을 봤다.${d.fee ? ` 월 회비 ${fmtWon(d.fee)}.` : ' 무료라고 한다.'}`,

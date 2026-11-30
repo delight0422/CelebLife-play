@@ -52,9 +52,9 @@ function albComposer(s, x, kind, used) {
 // 데모곡 한 곡. 완성도(숨은 값): 작곡 실력 · 그 컨셉 숙련도 · 운. 이름난 작곡가도 작은 회사 · 평판 낮은 회사에는 아껴 둔 곡을 주지 않는다
 function albSong(s, x, kind, used) {
   const c = albComposer(s, x, kind, used), cm = coCm(c);
-  const best = TRENDS.slice().sort((a, b) => cm[b] - cm[a])[0], mine = x.cs.slice().sort((a, b) => cm[b] - cm[a])[0];
+  const CL = x.cl || TRENDS, best = CL.slice().sort((a, b) => cm[b] - cm[a])[0], mine = x.cs.slice().sort((a, b) => cm[b] - cm[a])[0];
   // 공모에는 주문한 컨셉이 아닌 곡도 섞여 온다. 지명 의뢰 · 송캠프는 주문한 컨셉으로 쓴다
-  const cn = kind === 'open' ? (U.chance(0.5) ? U.pick(x.cs) : U.chance(0.6) ? best : U.pick(TRENDS)) : kind === 'name' ? (U.chance(0.7) ? mine : U.pick(x.cs)) : U.pick(x.cs);
+  const cn = kind === 'open' ? (U.chance(0.5) ? U.pick(x.cs) : U.chance(0.6) ? best : U.pick(CL)) : kind === 'name' ? (U.chance(0.7) ? mine : U.pick(x.cs)) : U.pick(x.cs);
   const m = cm[cn], L = lv(c, 'compose');
   const q0 = U.clamp(L * 0.6 + (m - 30) / 6 + U.normal(0, 7) + 4 + (kind === 'name' ? 2 : kind === 'camp' ? 1 : 0), 5, 90), qc = 40 + x.tier * 10 + x.rep / 8;
   const q = Math.round(q0 > qc ? qc + (q0 - qc) * 0.3 : q0);
@@ -183,14 +183,15 @@ function albStepsHTML(mk) {
 function albPlanForm(s, x, fit) {
   const F = [{ type: 'head', label: '컨셉', grid: true }];
   // v165: 지난번 기획 설정(x.last)이 있으면 그대로 체크해 둔다
-  const L = x.last && x.last.cs && x.last.cs.length ? x.last : null, SL = albSrcList(s, x), srcOn = L && L.src && L.src.some(k => SL.some(z => z.k === k)) ? k => L.src.includes(k) : k => k === 'open';
-  for (const c of TRENDS) F.push({ k: 'c_' + c, type: 'check', on: L ? L.cs.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, sub: [c === x.sig ? '대표 컨셉' : '', fit ? fit(c) : ''].filter(Boolean).join(' · ') });
+  const CL = x.cl || TRENDS; // v251: 고를 수 있는 컨셉 (x.cl이 없으면 여덟 가지 다)
+  const L = x.last && x.last.cs && x.last.cs.some(c => CL.includes(c)) ? x.last : null, SL = albSrcList(s, x), srcOn = L && L.src && L.src.some(k => SL.some(z => z.k === k)) ? k => L.src.includes(k) : k => k === 'open';
+  for (const c of CL) F.push({ k: 'c_' + c, type: 'check', on: L ? L.cs.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, sub: [c === x.sig ? '대표 컨셉' : '', fit ? fit(c) : ''].filter(Boolean).join(' · ') });
   F.push({ type: 'head', label: '곡을 모으는 곳' });
   for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
   return F;
 }
 function albOn(v, k) { return !!v[k] && v[k] !== 'false'; }
-function albPlanRead(s, x, v) { return { cs: TRENDS.filter(c => albOn(v, 'c_' + c)), src: albSrcList(s, x).filter(z => albOn(v, 's_' + z.k)).map(z => z.k) }; }
+function albPlanRead(s, x, v) { return { cs: (x.cl || TRENDS).filter(c => albOn(v, 'c_' + c)), src: albSrcList(s, x).filter(z => albOn(v, 's_' + z.k)).map(z => z.k) }; }
 
 // ───── 남이 정하는 앨범 (v154: 아이돌 멤버 · 회사 소속 솔로 · 밴드 · 버츄얼 아이돌) ─────
 // 대표(소형 회사) 또는 전담 프로듀서(중 · 대형)가 ① 기획 · ② 데모곡 확보 · ④ 선정을, 회사 A&R 팀장이 ③ 심사를 맡는다. 가수(나)는 정하지 않는다

@@ -91,7 +91,7 @@ function projRelease(s, t, P) {
   for (const x of M) { bond(s, x, sc >= 65 ? 6 : 3); x.pg.f = Math.round(x.pg.f + G * 0.15); }
   cmGain(s, P.c, 3);
   const F = [{ z: (groupPower(s, g) - 45) / 18, g: ['처음 모인 멤버들인데 합이 좋다', '각 그룹 에이스가 모인 무대답다'], b: ['급하게 모인 티가 난다', '멤버끼리 아직 어색하다'] }, RX.q(a.q), RX.fans(fans, G), RX.trend(P.c === s.trend), RX.cf(cScoreB(cf)), { z: (g.star - 50) / 25, g: ['멤버들 얼굴이 화면을 꽉 채운다'], b: ['눈에 확 띄는 멤버가 없다'] }];
-  const card = songCardMake({ t: a.title, by: P.name, peak, wins, fans: [['프로젝트 팬', G], ['내 팬', my]].concat(spill ? [[`「${t.g.name}」 팬`, spill]] : []), pay }, F, sc, P);
+  const card = songCardMake({ alb: true, fq: fans, t: a.title, by: P.name, peak, wins, fans: [['프로젝트 팬', G], ['내 팬', my]].concat(spill ? [[`「${t.g.name}」 팬`, spill]] : []), pay }, F, sc, P);
   if (a.mk) card.mk = a.mk;
   if (typeof liveStage === 'function') card.live = liveStage({ k: 'idol', place: '음악방송', t: a.title, g: P.name, fd: '', c: P.c, cos: 'project', sx: liveSx(PP), mem: PP.map(x => [x.id === s.me ? actCall(s, k) : callName(x.name), (g.pos[x.id] || '').split(' · ')[0]]), mi: 0,
     z: { perf: F[0].z, q: F[1].z, fans: F[2].z, trend: F[3].z, tw: -0.4, cf: F[4].z, star: F[5].z, me: (Math.max(lv(p, 'vocal'), lv(p, 'rap'), lv(p, 'dance')) * 0.6 + p.tal.star * 0.4 - 45) / 18 }, sc, wins, cand: sc >= 66, debut: false, key: true, rv: sc >= 66 && !wins && typeof npcStageRival === 'function' ? npcStageRival(s, P.name) : '' });
@@ -114,7 +114,7 @@ E({
     if (r.wrote) ts.push(['✍️', r.wrote, 'g']);
     if (r.pay > 0) ts.push(['💰', `정산금 +${fmtWon(r.pay)}`, 'g']);
     if (M.length) ts.push(['🤝', `${josa(M.map(x => x.name).join(' · '), '과와')} 많이 가까워졌다`, 'g']);
-    return { who: A, what: '앨범 타이틀곡', t: d.title, c: d.c, peak: r.peak, wins: r.wins, show: true, albums: r.albums, sc: r.sc,
+    return { who: A, what: '앨범 타이틀곡', t: d.title, c: d.c, peak: r.peak, wins: r.wins, show: true, albums: r.albums, sc: r.sc, tier: (s.tracks[d.k] || {}).tier || 0,
       end: `${josa(A, '은는')} 두 달 동안 활동한 뒤 흩어진다.`, pl: typeof plioSong === 'function' ? plioSong(s, d, d.k) : null, ts };
   },
   text: (s, d) => { const M = d.mates.map(id => s.people[id]).filter(Boolean); return `프로젝트 그룹 「${d.name}」 「${d.title}」 ('${d.c}' 컨셉)\n\n앨범 ${d.r.albums.toLocaleString()}장 · 내 팬 ${sgnFans(d.r.my)}${d.r.spill ? ` · 「${s.tracks.idol.g.name}」 팬 ${sgnFans(d.r.spill)}` : ''}${d.r.wrote ? `\n\n${d.r.wrote}` : ''}\n\n두 달 활동한 뒤 흩어진다. ${M.length ? `${josa(M.map(x => x.name).join(' · '), '과와')} 많이 가까워졌다.` : ''}`; },

@@ -295,8 +295,19 @@ function giveHobbies(s, p) {
 }
 // 재능에 잘 맞는 특기일수록 자주 뽑는다 (선택지에 보여 줄 특기 고르기)
 function fitWeight(p, k, pow = 3) { return Math.pow(Math.max(5, talFactor(p, k)) / 45, pow); }
+// ───── v251: 어릴 적 체험이 남긴 끌림 ─────
+// 직업 체험에서 들어가 본 체험실과 이어진 특기(s.flags.expSk — 특기 이름 목록. 예전 세이브에는 없다)는 나중에 배울 기회가 더 자주 온다.
+//   주인공의 후보를 재능에 맞춰 뽑는 곳은 모두 fitW를 거친다 — fitPick(방과후 교실 · 생일 선물 · 학예회 · 첫 스마트폰 · 동아리 · 학교 축제)
+//   · 부모님이 권하는 특기(events.js parentOffer) · 어른이 된 뒤의 '새로 배워 볼까?'(adult_class)
+// 돌잡이(s.flags.dol)는 예전처럼 부모님이 권하는 특기에만 든다 — parentOffer만 dolK(돌잡이 물건과 이어진 특기)를 넘긴다. 다른 곳까지 넓히면 돌잡이 효과가 커진다
+// LEAN_M 2.5: 돌잡이의 크기 그대로. 후보를 뽑는 무게가 재능의 세제곱이라 재능 45 → 61쯤의 차이다 (재능이 크게 다른 후보를 뒤집지는 못하고, 비슷한 후보 사이에서 먼저 뽑힌다)
+// LEAN_MAX 4: 돌잡이와 체험이 같은 특기에 겹쳐도 곱(6.25배)이 되지 않게 막는다 (부모님이 늘 그 특기만 권하지 않게)
+const LEAN_M = 2.5, LEAN_MAX = 4;
+function skLean(s, k, dolK) { const e = ((s.flags || {}).expSk || []).includes(k), d = !!dolK && dolK === k; return e && d ? LEAN_MAX : e || d ? LEAN_M : 1; }
+function fitW(s, k, pow, dolK) { return fitWeight(me(s), k, pow) * skLean(s, k, dolK); }
+// keyOf가 특기 여럿(배열)을 돌려주면(직업 체험의 체험실) 그 가운데 가장 잘 맞는 특기로 본다
 function fitPick(s, list, n, keyOf = x => x[1]) {
-  const p = me(s), pool = list.slice(), out = [];
-  while (out.length < n && pool.length) { const x = U.wpick(pool, y => fitWeight(p, keyOf(y))); out.push(x); pool.splice(pool.indexOf(x), 1); }
+  const pool = list.slice(), out = [];
+  while (out.length < n && pool.length) { const x = U.wpick(pool, y => Math.max(...[].concat(keyOf(y)).map(k => fitW(s, k)))); out.push(x); pool.splice(pool.indexOf(x), 1); }
   return list.filter(x => out.includes(x));
 }

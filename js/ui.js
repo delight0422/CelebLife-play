@@ -2356,9 +2356,11 @@ function contactsUsed(s) { return s.contactH === halfKey(s) ? (s.contactN || 0) 
 function calledN(s, n) { return n.callH === halfKey(s) ? (n.callN || 1) : 0; }
 function calledThisHalf(s, n) { return calledN(s, n) >= CONTACT_PER; }
 // 인간관계 레드닷 (v164): 턴을 넘긴 뒤 이번 반년 연락이 남아 있고 연락할 수 있는 사람이 있으면 뜬다. 인간관계 창을 열면 그 턴에는 사라진다
+// v251: 부모님(살아 계신 분)도 인간관계 창에 카드로 나오고 연락할 수 있다 (예전에는 목록에서 뺐다)
 function pplCanCall(s) {
   if (contactYoung(s) || contactsUsed(s) >= CONTACT_MAX) return false;
-  return people(s, n => (!['엄마', '아빠', '업계'].includes(n.rel) || coMine(s, n)) && !n.hidden && n.rel !== '자녀' && !(n.rel === '형제자매' && pAge(s, n) < 19) && !calledThisHalf(s, n)).length > 0;
+  // 부모님은 늘 계시니 레드닷에서는 뺀다 (넣으면 어릴 때부터 거의 늘 켜져 있다)
+  return people(s, n => (n.rel !== '업계' || coMine(s, n)) && !n.hidden && n.rel !== '자녀' && !isParent(n) && !(n.rel === '형제자매' && pAge(s, n) < 19) && !calledThisHalf(s, n)).length > 0;
 }
 function pplDot(s) { return !!s && s.t > 0 && s.pplSeenT !== s.t && pplCanCall(s); }
 // 인간관계 창의 같은 묶음 안 차례 (v162): 나와의 나이 차이(작은 순) → 친밀도(낮은 순) → 직급(높은 순) → 팀(가나다)
@@ -2389,19 +2391,21 @@ function panelPeople() {
   if (T.length > 1) h += `<div class="ap-row pf-tabs">${T.map(([v, n]) => `<button class="ap-tab ${v === tab ? 'on' : ''}" data-pall="${v}">${n}</button>`).join('')}</div>`;
   if (tab === 'n') return h + pplNpcHTML(s, role);
   h += `<p class="p-intro">관계는 살면서 생기는 일들로 바뀐다. 연인·배우자는 반년, 나머지는 1년 넘게 연락하지 않으면 멀어진다.<br><b>${contactLeftLine(s)}</b></p>`;
-  h += `<div class="sec-h">가족</div><div class="npc">`;
-  for (const p of [mom(s), dad(s)].filter(Boolean)) h += `<div class="npc-d">${p.rel} ${p.name} · ${p.alive ? `${pAge(s, p)}세 · ${U.esc(p.job)} · ${skillLine(p, 2, s)}` : '돌아가셨다'}</div>`;
-  if (s.family.single) h += `<div class="npc-d">엄마 혼자 키우신 집이다.</div>`;
-  if (s.olderSib || s.youngerSib) h += `<div class="npc-d">형제자매: ${sibText(s)}</div>`;
+  // v251: 살아 계신 부모님은 아래 '가족·연인' 묶음의 카드로 나온다. 여기에는 돌아가신 분만 한 줄 남긴다 (적을 것이 없으면 이 칸은 그리지 않는다)
+  let fam = '';
+  for (const p of [mom(s), dad(s)].filter(x => x && !x.alive)) fam += `<div class="npc-d">${p.rel} · 돌아가셨다</div>`;
+  if (s.family.single) fam += `<div class="npc-d">엄마 혼자 키우신 집이다.</div>`;
+  if (s.olderSib || s.youngerSib) fam += `<div class="npc-d">형제자매: ${sibText(s)}</div>`;
   const sp = partner(s);
-  if (isSpouse(sp)) h += `<div class="npc-d">배우자 ${U.esc(sp.name)} · ${pAge(s, sp)}세 · ${U.esc(sp.job)} · 친밀도 ${Math.round(sp.aff)}${sp.aff < 35 ? ' · <span class="neg">사이가 식었다</span>' : ''}</div>`;
-  if (kids(s).length) h += `<div class="npc-d">자녀: ${kids(s).map(k => `${U.esc(k.name)} (${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'})`).join(', ')}</div>`;
-  h += `</div>`;
+  if (isSpouse(sp)) fam += `<div class="npc-d">배우자 ${U.esc(sp.name)} · ${pAge(s, sp)}세 · ${U.esc(sp.job)} · 친밀도 ${Math.round(sp.aff)}${sp.aff < 35 ? ' · <span class="neg">사이가 식었다</span>' : ''}</div>`;
+  if (kids(s).length) fam += `<div class="npc-d">자녀: ${kids(s).map(k => `${U.esc(k.name)} (${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'})`).join(', ')}</div>`;
+  if (fam) h += `<div class="sec-h">가족</div><div class="npc">${fam}</div>`;
   // 새로운 만남: 애인·배우자가 없는 성인만
   if (age(s) >= 19 && !partner(s)) h += meetHTML(s);
   // 묶음 안에서는 친밀도가 높은 사람부터 (가족·연인만 배우자 → 연인 → 자녀 → 형제자매 순서를 먼저 따른다)
-  const grp = n => PPL_TOP.findIndex(x => x[0] === pplTop(n)), famR = n => pplTop(n) === 'fam' ? REL_ORDER.indexOf(n.rel) : 0;
-  const list = people(s, n => (!['엄마', '아빠', '업계'].includes(n.rel) || coMine(s, n)) && !n.hidden && (!rf || pplForRole(s, n, role))).sort((a, b) => grp(a) - grp(b) || pplCmp(s, a, b));
+  // v251: 부모님은 가족 묶음 맨 위에 (엄마 → 아빠)
+  const grp = n => PPL_TOP.findIndex(x => x[0] === pplTop(n)), famR = n => pplTop(n) === 'fam' ? REL_ORDER.indexOf(n.rel) : 0, parR = n => n.rel === '엄마' ? 0 : n.rel === '아빠' ? 1 : 2;
+  const list = people(s, n => (n.rel !== '업계' || coMine(s, n)) && !n.hidden && (!rf || pplForRole(s, n, role))).sort((a, b) => grp(a) - grp(b) || parR(a) - parR(b) || pplCmp(s, a, b));
   if (rf ? !list.some(n => pplTop(n) !== 'fam') : !list.length) h += `<div class="muted">${rf ? '이 일로 만난 사람이 아직 없다.' : '아직 가까운 사람이 없다.'}</div>`;
   // 트리 뷰 (피드백 26): 가족·연인 · 친구 · 동료(어느 직업으로 만났나) · 지인(그 사람의 직업)
   UI.pplOpen = UI.pplOpen || {};
@@ -2476,7 +2480,7 @@ function pplRetired(n) { return /^은퇴한 /.test(n.job || ''); }
 function coMine(s, n) { return !!n.co && !!n.co.role && n.co.role !== 'cand' && typeof coOn === 'function' && coOn(s); }
 function pplTop(n) {
   if (n.rel === '업계' && n.co && n.co.role && n.co.role !== 'cand') return 'work';
-  if (['배우자', '연인', '자녀', '형제자매', '전 연인', '전 배우자'].includes(n.rel)) return 'fam';
+  if (['엄마', '아빠', '배우자', '연인', '자녀', '형제자매', '전 연인', '전 배우자'].includes(n.rel)) return 'fam';
   if (n.rel === '친구') return 'friend';
   if (pplRetired(n)) return 'etc';
   if (['동료', '멤버', '전 멤버', '동기', '선배', '제자'].includes(n.rel)) return 'work';
@@ -2517,6 +2521,9 @@ function orgOf(s, n) {
   if (coMine(s, n)) return `🏢 ${coT(s).name} 소속`;
   // 내 회사 일로 만났지만 회사 소속이 아닌 업계 사람(곡을 준 작곡가 등)은 회사 묶음이 아니라 '기타'로 (v133)
   if (job === 'agency' && !n.co && !/^(전|은퇴한) /.test(n.job || '')) return '📁 기타';
+  // v251: 다른 밴드 · 그룹의 선배는 만난 소속이 따로 없다 → 그 사람의 팀 이름으로 (예전에는 '밴드 멤버 시절' · '아이돌 시절'에 묶였다)
+  const tm = n.rel === '선배' && !n.metOrg ? /^(밴드) (「.+」)$|^아이돌 \((「.+」)\)$/.exec(n.job || '') : null;
+  if (tm) return tm[1] ? `🎸 밴드 ${tm[2]}` : `💫 그룹 ${tm[3]}`;
   const o = n.metOrg || orgGuess(s, n, job);
   return o ? `${ic} ${o}` : `${relJobName(job)} 시절`;
 }
@@ -2577,17 +2584,23 @@ function meetHTML(s) {
   return h + `</div>`;
 }
 // 사람 카드 한 장: 이름·나이·직업, 친밀도, 연락·데이트·고백·청혼·헤어지기·능력 보기·돈 빌리기
+// v251 부모님: 같이 사는 동안에는 '연락' 대신 집에서 같이 보내는 시간이다 (본가에 살고, 숙소 · 군대에 가 있지 않을 때)
+function isParent(n) { return !!n && (n.rel === '엄마' || n.rel === '아빠'); }
+function withParents(s) { return s.home.mode === 'parents' && !isDorm(s) && !s.army; }
 function npcCard(s, n) {
-  const love = n.rel === '연인' || n.rel === '배우자', used = contactsUsed(s);
-  let h = `<div class="npc"><div class="npc-h"><b>${U.esc(n.name)} <span class="gchip ${n.g === '여' ? 'f' : 'm'}">${n.g === '여' ? '여성' : '남성'}</span> <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel ${love ? 'love' : ''}">${n.rel}</span></div>`;
-  h += `<div class="npc-d">${TRAIT_BY[n.trait].n}${n.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}${n.met ? ' · ' + U.esc(n.met) : ''}${n.married && !love ? ' · 기혼' : ''}${n.ind ? ` · <b>${relWord(n)}</b>${n.fame >= 1000 ? ' · 팬 ' + fmtFans(n.fame) : ''}` : ''}</div>`;
-  if (n.ind || n.rel === '자녀') h += `<div class="npc-d">${scoutLine(s, n)}</div>`;
+  const love = n.rel === '연인' || n.rel === '배우자', used = contactsUsed(s), par = isParent(n), tog = par && withParents(s);
+  // v251: 부모님 카드는 이름 대신 '엄마' · '아빠', 정보는 한 줄 (성격 · 특기 둘)
+  let h = par ? `<div class="npc"><div class="npc-h"><b>${n.rel} <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel">부모님</span></div>`
+    : `<div class="npc"><div class="npc-h"><b>${U.esc(n.name)} <span class="gchip ${n.g === '여' ? 'f' : 'm'}">${n.g === '여' ? '여성' : '남성'}</span> <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel ${love ? 'love' : ''}">${n.rel}</span></div>`;
+  if (par) h += `<div class="npc-d">${TRAIT_BY[n.trait].n} · ${skillLine(n, 2, s)}</div>`;
+  else h += `<div class="npc-d">${TRAIT_BY[n.trait].n}${n.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}${n.met ? ' · ' + U.esc(n.met) : ''}${n.married && !love ? ' · 기혼' : ''}${n.ind ? ` · <b>${relWord(n)}</b>${n.fame >= 1000 ? ' · 팬 ' + fmtFans(n.fame) : ''}` : ''}</div>`;
+  if (!par && (n.ind || n.rel === '자녀')) h += `<div class="npc-d">${scoutLine(s, n)}</div>`;
   h += `<div class="row" style="margin-top:var(--sp-1)"><span>친밀도</span><b>${Math.round(n.aff)}</b></div>${bar(n.aff, 100, 'aff')}`;
   const called = calledThisHalf(s, n), kid = n.rel === '자녀', kidSib = n.rel === '형제자매' && pAge(s, n) < 19;
   // 자녀는 연락·고백 없이 능력만 본다. 형제자매는 그 형제자매가 성인이 된 뒤부터 연락한다
   h += `<div class="npc-btns">`;
-  if (!kid && !kidSib) h += `<button class="btn sm" data-npc="${n.id}" data-op="${love ? 'date' : 'call'}" ${used >= CONTACT_MAX || called || contactYoung(s) ? 'disabled' : ''}>${love ? `데이트하기 (${age(s) < 19 ? '1만 원' : '10만 원'})` : '연락하기'}</button>${contactYoung(s) ? `<span class="hint">${CONTACT_AGE}세부터 연락할 수 있다</span>` : called ? `<span class="hint">이번 반년(${halfName(s)})에 이미 두 번 ${love ? '만났다' : '연락했다'}</span>` : ''}`;
-  if (!kid && !love && !n.married && age(s) >= 14 && !partner(s) && !['전 연인', '전 배우자', '형제자매'].includes(n.rel)) h += `<button class="btn sm" data-npc="${n.id}" data-op="confess">고백하기 · ${confessWord(s, n)}</button>`;
+  if (!kid && !kidSib) h += `<button class="btn sm" data-npc="${n.id}" data-op="${love ? 'date' : 'call'}" ${used >= CONTACT_MAX || called || contactYoung(s) ? 'disabled' : ''}>${love ? `데이트하기 (${age(s) < 19 ? '1만 원' : '10만 원'})` : tog ? '같이 시간 보내기' : '연락하기'}</button>${contactYoung(s) ? `<span class="hint">${CONTACT_AGE}세부터 ${tog ? '할' : '연락할'} 수 있다</span>` : called ? `<span class="hint">이번 반년(${halfName(s)})에 이미 두 번 ${love ? '만났다' : tog ? '시간을 보냈다' : '연락했다'}</span>` : ''}`;
+  if (!kid && !love && !par && !n.married && age(s) >= 14 && !partner(s) && !['전 연인', '전 배우자', '형제자매'].includes(n.rel)) h += `<button class="btn sm" data-npc="${n.id}" data-op="confess">고백하기 · ${confessWord(s, n)}</button>`;
   // 청혼: 사귄 지 3년이 넘은 연인에게만 (둘 다 성인일 때). v234: 내 돈 2,000만 원이 있어야 한다 (PROPOSE_MONEY)
   if (n.rel === '연인' && canPropose(s, n)) { const cd = s.cd.propose > s.t, poor = s.money < PROPOSE_MONEY; h += `<button class="btn sm" data-npc="${n.id}" data-op="propose" ${cd || poor ? 'disabled' : ''}>청혼하기 · 받아 줄 가능성 ${fmtPct(proposeP(n))}</button>${cd ? `<span class="hint">${ymLater(s, s.cd.propose - s.t)}에 다시 할 수 있다</span>` : poor ? `<span class="hint">내 돈 ${fmtWon(PROPOSE_MONEY)}이 있어야 청혼할 수 있다</span>` : ''}`; }
   if (n.rel === '연인') h += `<button class="btn sm danger" data-npc="${n.id}" data-op="break">헤어지기</button>`;
@@ -2615,7 +2628,12 @@ function npcOp(id, op) {
     s.contactH = halfKey(s); s.contactN = used + 1; n.contactT = s.t; n.callT = s.t; n.callH = halfKey(s);
     const kid = age(s) < 19;
     if (op === 'date') { aff(n, kid ? U.int(2, 4) : U.int(4, 8)); r = `${josa(n.name, '과와')} ${kid ? U.pick(['분식집에서 떡볶이를 먹었다', '동네 공원을 같이 걸었다', '편의점에서 컵라면을 나눠 먹었다']) : '데이트를 했다'}.` + fx(s, { money: kid ? -1e4 : -10e4, stress: kid ? -3 : -6 }); }
-    else { aff(n, U.int(3, 7) * (n.trait === 'kind' || n.trait === 'chatty' ? 1.3 : n.trait === 'cool' || n.trait === 'blunt' ? 0.7 : 1)); r = `${n.name}에게 연락해 안부를 물었다.` + fx(s, { stress: -2, rep: 0.6 }); }
+    else {
+      aff(n, U.int(3, 7) * (n.trait === 'kind' || n.trait === 'chatty' ? 1.3 : n.trait === 'cool' || n.trait === 'blunt' ? 0.7 : 1));
+      // v251 부모님: 효과는 다른 사람에게 연락할 때와 같고 글만 다르다 (같이 살면 집에서 보낸 시간, 따로 살면 전화)
+      const w = n.rel;
+      r = (isParent(n) ? (withParents(s) ? U.pick([`${josa(w, '과와')} 저녁을 먹으며 이런저런 이야기를 나눴다.`, `${josa(w, '과와')} 같이 장을 보고 왔다.`, `${josa(w, '과와')} 거실에 앉아 한참 이야기를 나눴다.`]) : U.pick([`${w}에게 전화해 안부를 여쭸다.`, `${josa(w, '과와')} 한참 통화했다. 밥은 잘 챙겨 먹느냐고 물으셨다.`])) : `${n.name}에게 연락해 안부를 물었다.`) + fx(s, { stress: -2, rep: 0.6 });
+    }
   } else if (op === 'confess') {
     askConfirm(`${n.name}에게 고백할까요?\n${confessWord(s, n, true)}. 거절당하면 사이가 어색해집니다.`, () => { const x = confess(S, S.people[id]); addLog(S, x, 'ev'); save(S); toast(x); renderPanel(); render(); });
     return;
@@ -2847,19 +2865,27 @@ function newsOut(res) { return /밖$/.test(res) ? `${res.replace(/\s*\S+ 밖$/, 
 function newsTone(sc) { return sc >= 65 ? 'g' : sc < 45 ? 'b' : ''; }
 // 작품 기사의 등급 오름 토스트
 function newsUp(what, n) { return ['🏅', `${what} 등급 ↑ · ${n}`, 'g']; }
+// v251: 차트 성적은 회사 규모에 맞춰 본다 (music.js chartGrade — 3 대성공 · 2 성공 · 1 무난 · 0 아쉬움). 기사 제목 · 소속사 한마디 · 순위 토스트 색이 같은 컷을 쓴다
+//   N.tier: 회사 규모 (없으면 소형 · 인디로 본다). 데뷔곡(N.kind === 'debut')은 한 단계 너그럽게
+function newsGrade(N) { return chartGrade(N.peak, N.tier, N.kind === 'debut', N.wins); }
 function newsHead(N, pick) {
-  const A = N.who, T = N.t, pk = N.peak, w = N.wins;
-  if (N.kind === 'debut') return pick(pk && (pk <= 20 || w) ? [`신인 ${A}, 데뷔곡 ${newsQ(T, '으로')} 차트 ${pk}위${w ? '…음악방송 1위까지' : ''}`, `'괴물 신인' ${A} 떴다…데뷔곡 ${newsQ(T)} 차트 ${pk}위`]
+  const A = N.who, T = N.t, pk = N.peak, w = N.wins, g = newsGrade(N);
+  // 차트에 든 데뷔곡에는 '아쉬운 성적'을 붙이지 않는다 (무난 아래는 모두 '첫발')
+  if (N.kind === 'debut') return pick(pk && g >= 3 ? [`신인 ${A}, 데뷔곡 ${newsQ(T, '으로')} 차트 ${pk}위${w ? '…음악방송 1위까지' : ''}`, `'괴물 신인' ${A} 떴다…데뷔곡 ${newsQ(T)} 차트 ${pk}위`]
+    : pk && g >= 2 ? [`신인 ${A}, 데뷔곡 ${newsQ(T, '으로')} 차트 ${pk}위${w ? '…음악방송 1위까지' : ''}`, `신인 ${A}, 데뷔곡 ${newsQ(T)} 차트 ${pk}위로 순조로운 출발`]
     : pk ? [`신인 ${A} 데뷔…${newsQ(T)} 차트 ${pk}위로 첫발`, `${A}, 데뷔곡 ${newsQ(T, '으로')} 첫인사…차트 ${pk}위`] : [`신인 ${A} 데뷔…${newsQ(T)} 차트 진입은 다음 기회로`, `${A}, 데뷔곡 ${newsQ(T)} 발표…아직은 조용한 출발`]);
-  if (pk && (pk <= 3 || w >= 3)) return pick([`${A}, ${newsQ(T, '으로')} 음원 차트 ${pk === 1 ? '정상' : `${pk}위`}${w >= 2 ? `…음악방송 ${w}관왕` : w ? '…음악방송 1위' : ''}`, `${A} ${newsQ(T)} 돌풍…차트 ${pk}위${w >= 2 ? ` · 음방 ${w}관왕` : w ? ' · 음방 1위' : ''}`]);
-  if (pk && (pk <= 20 || w)) return pick([`${A} ${newsQ(T, '이가')} 차트 ${pk}위로 순항${w ? `…음방 1위 ${w}회` : ''}`, `${A}, ${newsQ(T, '으로')} 차트 ${pk}위${w ? ` · 음방 1위 ${w}회` : ''}`]);
-  if (pk && pk <= 60) return pick([`${A} ${newsQ(T)}, 차트 ${pk}위로 출발`, `${A} ${newsQ(T)} 차트 ${pk}위…무난한 성적`]);
+  if (pk && g >= 3) return pick([`${A}, ${newsQ(T, '으로')} 음원 차트 ${pk === 1 ? '정상' : `${pk}위`}${w >= 2 ? `…음악방송 ${w}관왕` : w ? '…음악방송 1위' : ''}`, `${A} ${newsQ(T)} 돌풍…차트 ${pk}위${w >= 2 ? ` · 음방 ${w}관왕` : w ? ' · 음방 1위' : ''}`]);
+  if (pk && g >= 2) return pick([`${A} ${newsQ(T, '이가')} 차트 ${pk}위로 순항${w ? `…음방 1위 ${w}회` : ''}`, `${A}, ${newsQ(T, '으로')} 차트 ${pk}위${w ? ` · 음방 1위 ${w}회` : ''}`]);
+  if (pk && g >= 1) return pick([`${A} ${newsQ(T)}, 차트 ${pk}위로 출발`, `${A} ${newsQ(T)} 차트 ${pk}위…무난한 성적`]);
   if (pk) return pick([`${A} ${newsQ(T)} 차트 ${pk}위…아쉬운 성적`, `${A}, ${newsQ(T, '으로')} 차트 ${pk}위에 그쳐`]);
   return pick([`${A} ${newsQ(T)}, 차트 100위 진입 실패`, `${A} 새 ${N.unit || '곡'} ${newsQ(T)}…차트에선 안 보여`]);
 }
-// 소속사 관계자 한마디 (성적에 따라)
+// 소속사 관계자 한마디 (성적에 따라). v251: 그 회사의 컷으로 본다 — 대성공 · 성공 · 무난 · 아쉬움
 function newsAgQ(N, pick) {
-  const pk = N.peak, x = pk && (pk <= 10 || N.wins) ? pick(['팬분들의 사랑 덕분이다. 더 좋은 무대로 보답하겠다', `기대 이상의 반응에 ${N.solo ? '본인도' : '멤버들도'} 놀라고 있다`]) : pk && pk <= 50 ? pick(['좋게 들어 주셔서 감사하다. 남은 활동도 열심히 하겠다', '조금씩 더 많은 분들께 닿고 있다']) : pick(['아쉽지만 다음 앨범을 더 단단히 준비하겠다', '숫자보다 음악을 봐 주셨으면 한다']);
+  const g = newsGrade(N), x = g >= 3 ? pick(['팬분들의 사랑 덕분이다. 더 좋은 무대로 보답하겠다', `기대 이상의 반응에 ${N.solo ? '본인도' : '멤버들도'} 놀라고 있다`])
+    : g >= 2 ? pick(['좋게 들어 주셔서 감사하다. 남은 활동도 열심히 하겠다', '준비한 만큼 좋은 결과가 나와 기쁘다'])
+    : g >= 1 ? pick(['조금씩 더 많은 분들께 닿고 있다', '찾아 들어 주시는 분들께 감사하다. 꾸준히 활동하겠다'])
+    : pick(['아쉽지만 다음 앨범을 더 단단히 준비하겠다', '숫자보다 음악을 봐 주셨으면 한다']);
   return `소속사 ${N.ag} 관계자는 "${x}"라고 전했다.`;
 }
 // 본문: 성적 → 곡 소개(컨셉 · 작곡 · 유행) → 앞으로의 활동 · 소속사 한마디. 사실만
@@ -2971,6 +2997,37 @@ const CM_TONE = {
   '합주가 귀에 착 붙는다': ['합주가 귀에 착 붙음', '밴드 사운드 좋음'],
   '홍보가 제대로 됐다': ['홍보 제대로 함', '홍보 열심히 하더라', '광고 많이 보이더라', '요즘 어딜 가나 이 노래 나옴'], // v228: '어딜 가나'는 넷에 한 번만
   '후렴이 하루 종일 맴돈다': ['후렴이 하루 종일 맴돎', '후렴 중독됨 ㅋㅋ'],
+  // v251: 곡 · 앨범의 완성도 단계 댓글 (music.js SQ_SAY · SQ_ALB · SQ_FAN)
+  '이걸 왜 냈는지 모르겠다': ['이걸 왜 냈는지 모르겠음', '이게 최선이었나 싶음'],
+  '한 번 듣고 껐다': ['한 번 듣고 끔', '1절도 다 못 듣고 끔'],
+  '준비가 덜 된 채로 나왔다': ['준비 덜 된 채로 나온 느낌임', '연습이 덜 된 게 다 보임'],
+  '다음에는 제대로 준비해서 나왔으면 한다': ['다음엔 제대로 준비해서 나오길', '다음 곡은 시간 좀 들였으면 함'],
+  '기대에는 못 미친다': ['기대에는 좀 못 미침', '기대를 너무 했나 봄'],
+  '듣다가 중간에 넘기게 된다': ['듣다가 중간에 넘김', '끝까지 듣기가 좀 힘듦'],
+  '뭔가 하나가 빠진 느낌이다': ['뭔가 하나 빠진 느낌임', '듣고 나면 좀 허전함'],
+  '공들인 티가 잘 안 난다': ['공들인 티가 잘 안 남', '급하게 낸 느낌임'],
+  '무난하게 들을 만하다': ['무난하게 들을 만함', '그냥저냥 들을 만함'],
+  '나쁘지는 않은데 기억에 남지는 않는다': ['나쁘진 않은데 기억엔 안 남음', '듣고 나면 뭐였는지 잘 모르겠음'],
+  '몇 번 듣고 말 것 같다': ['몇 번 듣고 말 듯', '플리에 넣을지는 고민됨'],
+  '딱 평범한 곡이다': ['딱 평범함', '좋지도 나쁘지도 않음'],
+  '곡이 잘 뽑혔다': ['곡 잘 뽑혔음', '이번 곡 잘 나왔네'],
+  '들을수록 좋아진다': ['들을수록 좋아짐', '처음엔 몰랐는데 계속 듣게 됨'],
+  '기대한 만큼 나왔다': ['기대한 만큼은 나왔음', '믿고 듣는 이유가 있음'],
+  '출근길에 계속 듣게 된다': ['출근길 플리에 바로 넣음', '요즘 출근길에 이것만 들음'],
+  '올해 들은 노래 중에 제일 좋다': ['올해 들은 노래 중에 제일 좋음', '올해의 노래 벌써 나옴'],
+  '처음부터 끝까지 흠잡을 데가 없다': ['처음부터 끝까지 흠잡을 데가 없음', '버릴 구간이 하나도 없음'],
+  '몇 년 뒤에도 찾아 들을 곡이다': ['몇 년 뒤에도 찾아 들을 듯', '이건 두고두고 들을 노래임'],
+  '이 곡으로 완전히 다시 봤다': ['이 노래로 완전히 다시 봄', '솔직히 이 정도일 줄 몰랐음'],
+  '한 번 틀면 멈출 수가 없다': ['한 번 틀면 못 끔', '하루 종일 이것만 듣는 중'],
+  '앨범을 끝까지 듣기가 힘들다': ['앨범 끝까지 듣기 힘듦', '수록곡 듣다가 포기함'],
+  '수록곡은 손이 안 간다': ['수록곡은 손이 안 감', '타이틀 말고는 안 듣게 됨'],
+  '타이틀곡만 몇 번 들었다': ['타이틀만 몇 번 들음', '수록곡은 아직 안 들어 봄'],
+  '수록곡도 들을 만하다': ['수록곡도 괜찮음', '수록곡 중에 숨은 명곡 있음'],
+  '수록곡까지 버릴 곡이 없다': ['수록곡까지 버릴 곡이 없음', '앨범 통으로 돌리는 중'],
+  '팬들도 이번에는 편을 못 든다': ['팬인데 이번엔 편을 못 들겠음', '팬들도 이번엔 할 말이 없는 듯'],
+  '이름값만 믿고 낸 곡 같다': ['이름값만 믿고 낸 듯', '팬 많다고 대충 낸 느낌임'],
+  '팬인데도 이번 곡은 아쉽다': ['팬인데도 이번 건 좀 아쉬움', '팬이지만 이번 곡은 잘 모르겠음'],
+  '팬이라서 더 아쉽다': ['팬이라서 더 아쉬움', '더 잘할 수 있는 거 아니까 아쉬움'],
 };
 // 모르는 말: 끝의 '~다'를 커뮤니티 말투 끝(~음 · ~함 · ~임)으로 바꾼다
 function cmEnd(x) {
@@ -3005,10 +3062,14 @@ function newsHTML(s, d, N) {
   const sc = N.sc != null ? N.sc : N.peak ? U.clamp(92 - N.peak * 0.3, 55, 92) : 45;
   const ph = N.pl && typeof plioThumbHTML === 'function' ? `<figure class="nw-ph">${plioThumbHTML(N.pl, hashN('pl' + N.pl.t) % 360)}<figcaption>${U.esc(N.cap || `${N.who}의 ${newsQ(N.t)} 무대`)}</figcaption></figure>` : '';
   // 댓글: 카드의 반응 줄 + 지난 곡과 비교. 분위기(성적이 좋았나)와 맞는 말이 위(베스트)로 가고, 분위기와 다른 말에는 싫어요가 많이 붙는다
-  const tot = Math.round(Math.pow(10, 1.2 + sc / 30) * (0.7 + 0.6 * R())), mood = (N.peak && N.peak <= 30) || N.wins > 0 ? '\u0005' : '\u0006', used = {};
+  // v251: 댓글 창의 분위기는 곡 · 앨범의 완성도 단계(card.tq — music.js songTier)를 따른다. 좋음 · 명반이면 칭찬이 위로, 아쉬움 · 혹평이면 쓴소리가 위로. 무난이거나 단계가 없는 창(예전 세이브 · 작품 기사)은 예전처럼 순위로 본다
+  const tq = c && c.tq != null ? c.tq : null;
+  const tot = Math.round(Math.pow(10, 1.2 + sc / 30) * (0.7 + 0.6 * R())), mood = tq != null && tq >= 3 ? '\u0005' : tq != null && tq <= 1 ? '\u0006' : (N.peak && N.peak <= 30) || N.wins > 0 ? '\u0005' : '\u0006', used = {};
   const nick = () => { for (let i = 0; i < 12; i++) { const x = pick(PL_NICK); if (!used[x]) { used[x] = 1; return x; } } return '익명'; };
-  const L = ((c && c.lines) || []).map(x => [cmSay(evPlain(x).replace(/^"|"$/g, ''), R), x[0] === '\u0005' || x[0] === '\u0006' ? x[0] : '']);
-  if (c && c.cmp) L.push(cmCmp(c.cmp, R));
+  // 한 창에 같은 댓글이 두 번 나오지 않게 한다 (다른 반응 줄이 같은 말투 글로 바뀔 수 있다 — 겹치면 다시 고르고, 그래도 겹치면 뺀다)
+  const seenC = new Set(), uniq = f => { for (let i = 0; i < 6; i++) { const x = f(); if (!seenC.has(x[0])) { seenC.add(x[0]); return x; } } return null; };
+  const L = ((c && c.lines) || []).map(x => uniq(() => [cmSay(evPlain(x).replace(/^"|"$/g, ''), R), x[0] === '\u0005' || x[0] === '\u0006' ? x[0] : ''])).filter(Boolean);
+  if (c && c.cmp) { const x = uniq(() => cmCmp(c.cmp, R)); if (x) L.push(x); }
   // 작품(드라마 · 영화 · 애니 · 남의 무대, v174): 카드 반응 줄이 없으면 영상 댓글(plioComments)을 그대로 쓴다. 분위기와 다른 의견(\u0007)에 싫어요가 붙는다
   if (!L.length && N.pl && typeof plioComments === 'function') plioComments(N.pl).slice(0, 5).forEach(x => L.push([x.x, x.dn > x.up * 0.3 ? '\u0007' : '']));
   const rk = m => m === mood ? 0 : m ? 2 : 1;
@@ -3022,7 +3083,8 @@ function newsHTML(s, d, N) {
 // 토스트로 띄울 성과: 순위 · 음악방송 1위, 그다음 사건이 준 것 (팬 · 정산 · 수익)
 function newsToasts(N) {
   if (N.heads) return (N.ts || []).filter(Boolean); // 작품 기사(v174): 사건이 준 것만
-  const T = [N.peak ?['🎵', `음원 차트 최고 ${N.peak}위`, N.peak <= 20 ? 'g' : ''] : ['🎵', '음원 차트 100위 밖', 'b']];
+  // v251: 순위 토스트 색도 그 회사의 컷으로 (성공부터 초록, 무난은 색 없음, 아쉬움은 빨강)
+  const gr = newsGrade(N), T = [N.peak ?['🎵', `음원 차트 최고 ${N.peak}위`, gr >= 2 ? 'g' : gr >= 1 ? '' : 'b'] : ['🎵', '음원 차트 100위 밖', 'b']];
   if (N.wins) T.push(['🏆', `음악방송 1위 ${N.wins}회`, 'g']);
   return T.concat((N.ts || []).filter(Boolean));
 }
