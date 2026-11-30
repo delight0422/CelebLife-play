@@ -1753,7 +1753,7 @@ E({
     if (sc.lost) g.alb.lost = { title: sc.lost.title, cid: sc.lost.cid || null, q: sc.lost.q };
     g.cbQ = true; g.nextCb = 99;
     queueEv(s, 'co_pick', 1, { gid: g.id, debut: d.debut }, true);
-    return { log: `「${g.name}」 ${coAlbWord(g, d.debut)} 기획을 마쳤다. ${r.cs.map(c => `'${c}'`).join(' · ')} 컨셉으로 데모곡 ${demos.length}곡이 모였다. ${j ? `A&R 팀장 ${josa(j.name, '이가')} 심사한다.` : '내가 직접 들어 본다.'}${cost ? ` (${fmtWon(cost)})` : ''}` };
+    return { log: `「${g.name}」 ${coAlbWord(g, d.debut)} 기획을 마쳤다. ${albDemoSay(r.cs, demos)}이 모였다. ${j ? `A&R 팀장 ${josa(j.name, '이가')} 심사한다.` : '내가 직접 들어 본다.'}${cost ? ` (${fmtWon(cost)})` : ''}` };
   },
 });
 SONG_CB.coT = (s, d, c) => askTitle(s, 'coSelf', { title: songTitle(), what: `'${c}' 컨셉 「${(coGroup(s, d.gid) || {}).name}」 타이틀곡의`, c, gid: d.gid });
@@ -1871,7 +1871,7 @@ function coProdPlan(s, g, P) {
   const j = coAnrLead(s), sc = albScreen(s, x, demos, j);
   g.alb = { cs, src, n: demos.length, five: sc.five, by: j ? j.id : null, auto: s.t + 1, prod: P.id };
   if (sc.lost) g.alb.lost = { title: sc.lost.title, cid: sc.lost.cid || null, q: sc.lost.q };
-  addLog(s, `전담 프로듀서 ${josa(P.name, '이가')} 「${g.name}」 ${coAlbWord(g, !g.debuted)}을 기획했다. ${cs.map(c => `'${c}'`).join(' · ')} 컨셉으로 데모곡 ${demos.length}곡을 모았다.${pay ? ` (${fmtWon(pay)})` : ''}`, 'career');
+  addLog(s, `전담 프로듀서 ${josa(P.name, '이가')} 「${g.name}」 ${coAlbWord(g, !g.debuted)}을 기획했다. ${albDemoSay(cs, demos)}을 모았다.${pay ? ` (${fmtWon(pay)})` : ''}`, 'career');
 }
 // 기획 한 달 뒤: 프로듀서가 다섯 곡에서 세 곡과 타이틀곡을 고른다 (타이틀곡은 회사 형편에 맞는 곡 가운데)
 function coProdPick(s, g) {

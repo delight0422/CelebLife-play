@@ -355,7 +355,7 @@ function prodCollect(s, w, cs, src, spent) {
   w.alb = { cs, src, n: demos.length, five: sc.five, by: j.id, spent };
   if (sc.lost) w.alb.lost = { title: sc.lost.title, by: albBy(s, sc.lost), q: sc.lost.q };
   w.c = cs[0];
-  return demos.length;
+  return demos;
 }
 E({
   id: 'prod_plan', cat: '프로듀싱', title: '앨범 기획 · 데모곡 확보', tag: 'career',
@@ -374,8 +374,8 @@ E({
     if (cost > prodBud(w)) return { err: `앨범 예산이 ${fmtWon(cost - prodBud(w))} 모자라요` };
     for (const c of r.cs) cmGain(s, c, 4 / r.cs.length);
     if (r.src.includes('me')) { useSkill(s, p, 'compose', 2); cmGain(s, r.cs[0], 3); }
-    const n = prodCollect(s, w, r.cs, r.src, cost), j = s.people[w.alb.by];
-    return { log: `${w.a.name} 앨범 「${w.title}」 기획을 마쳤다. ${r.cs.map(c => `'${c}'`).join(' · ')} 컨셉으로 데모곡 ${n}곡이 모였다. A&R 팀장 ${josa(j.name, '이가')} 심사한다.${cost ? ` (예산에서 ${fmtWon(cost)})` : ''}` };
+    const demos = prodCollect(s, w, r.cs, r.src, cost), j = s.people[w.alb.by];
+    return { log: `${w.a.name} 앨범 「${w.title}」 기획을 마쳤다. ${albDemoSay(r.cs, demos)}이 모였다. A&R 팀장 ${josa(j.name, '이가')} 심사한다.${cost ? ` (예산에서 ${fmtWon(cost)})` : ''}` };
   },
 });
 // ④ 실을 곡 · 타이틀곡: A&R 팀장이 추린 다섯 곡에서 세 곡을 체크하고 타이틀곡을 하나 찍는다. 곡 정보는 내 듣는 귀만큼 보인다
@@ -716,7 +716,7 @@ function anrSetup(s, d) {
   const src = ['open'].concat(t.tier >= 2 && U.chance(t.tier >= 3 ? 0.8 : 0.5) ? ['name'] : [], t.tier >= 3 && U.chance(0.4) ? ['camp'] : []);
   const x = { tier: t.tier, rep: 20 + t.tier * 15, sig: g.sig, mem: [], cs: [c], src, budget: null };
   const demos = U.shuffle(albDemos(s, x)), mates = anrMates(s, t), m = mates.length + 1;
-  d.cs = x.cs; d.src = src; d.n = demos.length;
+  d.cs = x.cs; d.src = src; d.n = demos.length; d.say = albDemoSay(x.cs, demos);
   d.mates = mates.map(p => p.id);
   if (t.lead) {
     // 팀원들이 저마다 몫에서 고른 곡이 올라온다 (열 곡쯤)
@@ -744,7 +744,7 @@ E({
   text: (s, d) => {
     if (!d.list) anrSetup(s, d);
     const t = s.tracks.anr, g = anrG(s, d), L = anrLeadP(s, t), boss = agProd(s, t.ag, g).n, need = anrNeed(s, d);
-    const head = d.pg ? `${t.agN}에서 소속 그룹들의 멤버를 모아 프로젝트 그룹 「${g.name}」을 꾸렸다 (원래 팬 ${fmtFans(g.f)}). 앨범 한 장에 '${d.cs[0]}' 컨셉으로 데모곡 ${d.n}곡이 모였다.` : `${t.agN} 소속 ${g.name}(${g.kind}, 팬 ${fmtFans(g.f)})의 다음 앨범에 '${d.cs[0]}' 컨셉으로 데모곡 ${d.n}곡이 모였다.`;
+    const head = d.pg ? `${t.agN}에서 소속 그룹들의 멤버를 모아 프로젝트 그룹 「${g.name}」을 꾸렸다 (원래 팬 ${fmtFans(g.f)}). 앨범 한 장에 ${d.say || `'${d.cs[0]}' 컨셉으로 데모곡 ${d.n}곡`}이 모였다.` : `${t.agN} 소속 ${g.name}(${g.kind}, 팬 ${fmtFans(g.f)})의 다음 앨범에 ${d.say || `'${d.cs[0]}' 컨셉으로 데모곡 ${d.n}곡`}이 모였다.`;
     const tail = `\n\n${g.name}의 대표 컨셉 '${g.sig}' · 요즘 유행 '${s.trend}'`;
     if (t.lead) return `${head} 팀원들이 나눠 듣고 ${d.list.length}곡을 올려 왔다. 팀장인 내가 다섯 곡을 확정하자.\n\n${josa(boss, '이가')} 그중 세 곡과 타이틀곡을 고른다. 팀장은 기대치가 높다: 다섯 곡 모두 내 책임이다.` + tail;
     return `${head} 팀원들이 나눠 듣는다. 내 몫으로 온 ${d.list.length}곡 가운데 팀장 ${L ? L.name : ''}에게 올릴 ${need}곡을 체크하자.\n\n팀장이 팀원들이 올린 곡에서 다섯 곡을 확정하고, ${josa(boss, '이가')} 그중 세 곡과 타이틀곡을 고른다. 내가 올린 곡이 타이틀이 되어 잘되면 성과급을 받는다.` + tail;

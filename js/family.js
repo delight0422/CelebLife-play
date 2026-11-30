@@ -125,7 +125,7 @@ E({
       // 직접 가르치면 1년 동안 일정 한 칸이 '아이 가르치기'로 묶인다 (군대처럼)
       const busy = s.kidTeach && s.people[s.kidTeach.id];
       if (lv(pme, sk) >= 25) o.push({ t: `${n}${josa(n, '을를').slice(n.length)} 내가 직접 가르친다`, ok: () => !busy, h: busy ? `지금 ${busy.name}에게 ${josa(SKILLS[s.kidTeach.sk].n, '을를')} 가르치고 있다` : '1년 동안 일정 한 칸이 아이 가르치기로 묶인다', f: s => { learnSkill(s, k, sk); const tag = learnMe(s, 'edu', null, true); aff(k, 4); s.kidTeach = { id: k.id, sk, left: 12 }; return `${k.name}에게 ${josa(SKILLS[sk].n, '을를')} 직접 가르치기 시작했다. 1년 동안 일정 한 칸을 비워 둔다.` + tag; } });
-      o.push({ t: `${les ? les.n : n + ' 학원'}에 보낸다`, h: `1년 동안 월 ${fmtWon(cost)}`, f: s => { learnSkill(s, k, sk); k.lessons[sk] = s.t + 12; return `${josa(k.name, '을를')} ${les ? les.n : n + ' 학원'}에 보내기 시작했다.`; } });
+      o.push({ t: `${les ? lesN(sk) : n + ' 학원'}에 보낸다`, h: `1년 동안 월 ${fmtWon(cost)}`, f: s => { learnSkill(s, k, sk); k.lessons[sk] = s.t + 12; return `${josa(k.name, '을를')} ${les ? lesN(sk) : n + ' 학원'}에 보내기 시작했다.`; } });
     }
     o.push({ t: '그냥 놀게 둔다', f: s => `${k.name}에게는 아직 아무것도 시키지 않기로 했다.` });
     return o;

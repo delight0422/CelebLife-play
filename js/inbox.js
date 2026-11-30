@@ -240,6 +240,9 @@ E({
 // 요구가 받아들여지지 않으면 원래 조건으로 돌아오지만, 회사가 제안을 거둬들이기도 한다
 // d: { kind, ag, agN, months, cut, sal, bonus, lev(협상력 0~1), tried: [], renew }
 // NEGO[kind] = { what(d), block(s,d) → 막힌 이유, sign(s,d), refuse(s,d), lost(s,d) } — 각 직업 파일에서 채운다
+// v252: asks(d) → 그 계약에만 있는 요구 [{ k, t, h, to, done }] (밴드 재계약의 특약 — 같은 k는 한 번만 요구할 수 있다) · terms(d) → 조건 글에 더할 줄들
+//       backT(d) → 마지막 선택지('계약하지 않는다')의 글을 바꾼다 (빈 값이면 그대로)
+//       d.noJob — 재계약이 아니어도 겸직 규칙을 보지 않는다 (계약 만료 때 다른 회사로 옮기는 밴드: 하던 일을 그대로 한다)
 const NEGO = {};
 function pctN(x) { return Math.round(x * 100) + '%'; }
 function yrs(m) { return m % 12 ? `${m}개월` : `${m / 12}년`; }
@@ -259,6 +262,7 @@ function negoTerms(d) {
   if (d.cut != null) L.push(`벌어들인 돈 중 회사 몫 ${v(o.cut, d.cut, pctN)} · 내 몫 ${v(o.cut == null ? null : 1 - o.cut, 1 - d.cut, pctN)}${(d.kind === 'idol' && d.k2 !== 'solo') || d.kind === 'band' ? ' (내 몫은 멤버 수대로 나눈다)' : ''}`);
   if (d.bonus) L.push(`계약금 ${v(o.bonus, d.bonus, fmtWon)} (한 번에)`);
   if (d.feeR != null) L.push(`작품마다 연출료 프리랜서의 ${v(o.feeR, d.feeR, pctN)}${d.pjFee ? ` (데뷔작 약 ${fmtWon(Math.round(d.pjFee * d.feeR / 1e5) * 1e5)})` : ''}`);
+  { const N = NEGO[d.kind]; if (N && N.terms) for (const x of N.terms(d) || []) L.push(x); } // v252
   return L.map(x => '· ' + x).join('\n');
 }
 // 지금 요구할 수 있는 것 (한 번 요구한 건 다시 못 한다)
@@ -274,11 +278,12 @@ function negoAsks(d) {
   if (d.sal && !(d.salCap && d.sal >= d.salCap)) A.push({ k: 'sal', t: '월급을 올려 달라고 한다', to: x => { x.sal = Math.min(x.salCap || Infinity, Math.round(x.sal * 1.15 / 1e5) * 1e5); }, done: x => `월급을 ${josa(fmtWon(x.sal), '으로')} 올리기로 했다.` });
   if (d.bonus) A.push({ k: 'bonus', t: '계약금을 올려 달라고 한다', to: x => { x.bonus = Math.round(x.bonus * 1.3 / 1e5) * 1e5; }, done: x => `계약금을 ${josa(fmtWon(x.bonus), '으로')} 올리기로 했다.` });
   if (d.feeR != null && d.feeR < 1) A.push({ k: 'feeR', t: '연출료를 올려 달라고 한다', to: x => { x.feeR = Math.min(1, Math.round((x.feeR + 0.15) * 100) / 100); }, done: x => `연출료를 프리랜서의 ${josa(pctN(x.feeR), '으로')} 올리기로 했다.` });
+  { const N = NEGO[d.kind]; if (N && N.asks) for (const a of N.asks(d) || []) A.push(a); } // v252
   return A.filter(a => !d.tried.includes(a.k));
 }
 // 계약서로 시작하는 직업 (v104 겸직): 재계약이 아니면 그 직업 · 자리로 겸직 규칙을 본다
 const NEGO_JOB = { idol: ['idol', 'trainee'], band: ['band', 'artist'], solo: ['solo', 'artist'], actor: ['actor', 'artist'], model: ['model', 'artist'], vidol: ['vidol'], dancer: ['dancer'], director: ['director'], mcn: ['youtube'], marketer: ['marketer', 'emp'], anr: ['anr', 'emp'], trainer: ['trainer', 'emp'], acttrainer: ['acttrainer', 'emp'], producer: ['producer', 'emp'], editor: ['editor', 'emp'], animator: ['animator', 'emp'], translator: ['translator', 'emp'] }; // v250: 회사 번역가
-function negoJobWhy(s, d) { if (d.renew) return ''; const x = d.kind === 'wbcp' ? [d.id] : NEGO_JOB[d.kind]; return x && x[0] ? jobBlock(s, x[0], x.slice(1)) : ''; }
+function negoJobWhy(s, d) { if (d.renew || d.noJob) return ''; const x = d.kind === 'wbcp' ? [d.id] : NEGO_JOB[d.kind]; return x && x[0] ? jobBlock(s, x[0], x.slice(1)) : ''; }
 function startNego(s, d) { const x = Object.assign({ tried: [], lev: 0.3, vb: me(s).tal.verbal }, d); x.orig = x.orig || { sal: x.sal, months: x.months, cut: x.cut, bonus: x.bonus }; fireEvent(s, 'contract_nego', x); return ''; }
 E({
   id: 'contract_nego', cat: '계약', title: (s, d) => d.renew ? '재계약 조건' : '계약 조건', tag: 'career',
@@ -288,7 +293,7 @@ E({
     const o = [{ t: d.renew ? '이 조건으로 재계약한다' : '이 조건으로 계약한다', ok: () => !why, h: why, f: s => N.sign(s, d) }];
     for (const a of negoAsks(d)) {
       const p = negoP(d), r = negoRisk(d);
-      o.push({ t: a.t, ok: () => !why, h: `받아들여질 가능성 ${fmtPct(p)} · 안 되면 회사가 제안을 거둬들일 가능성 ${fmtPct(r)}`, f: s => {
+      o.push({ t: a.t, ok: () => !why, h: `${a.h ? a.h + ' · ' : ''}받아들여질 가능성 ${fmtPct(p)} · 안 되면 회사가 제안을 거둬들일 가능성 ${fmtPct(r)}`, f: s => {
         const nd = Object.assign({}, d, { tried: d.tried.concat(a.k) });
         if (U.chance(p)) { a.to(nd); nd.chg = true; if (N.retune) N.retune(nd, a.k); nd.note = NOW('요구가 받아들여졌다! ' + a.done(nd)); fireEvent(s, 'contract_nego', nd); return a.done(nd); }
         // 회사가 제안을 거둬들이면 창으로 분명히 알려 준다
@@ -298,7 +303,8 @@ E({
         return `${josa(d.agN, '은는')} 그 조건은 바꿀 수 없다고 했다.`;
       } });
     }
-    o.push({ t: d.renew ? '재계약하지 않는다' : '계약하지 않는다', f: s => N.refuse ? N.refuse(s, d) : `${d.agN}의 계약 제안을 거절했다.` });
+    // v252: backT(d) — 마지막 선택지의 글을 바꾼다 (밴드 계약 만료 때의 협상: 그만둬도 끝나는 것이 아니라 만료 창으로 돌아간다)
+    o.push({ t: (N.backT && N.backT(d)) || (d.renew ? '재계약하지 않는다' : '계약하지 않는다'), f: s => N.refuse ? N.refuse(s, d) : `${d.agN}의 계약 제안을 거절했다.` });
     return o;
   },
 });

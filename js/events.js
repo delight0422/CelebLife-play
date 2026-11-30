@@ -125,7 +125,7 @@ E({
   text(s, d) {
     const who = s.people[d.who], wn = who.rel, k = d.k;
     if (d.mode === 'home') return `${josa(wn, '이가')} 퇴근하고 나서 ${josa(skN(k), '을를')} 가르쳐 주겠다고 하신다. ${wn}는 ${skN(k)} 실력이 꽤 좋으시다.`;
-    if (d.mode === 'academy') return `${josa(wn, '이가')} "${SKILLS[k].les ? SKILLS[k].les.n : skN(k) + ' 학원'}에 다녀 볼래?" 하고 물으신다. 학원비는 집에서 내 주신다고 한다.`;
+    if (d.mode === 'academy') return `${josa(wn, '이가')} "${SKILLS[k].les ? lesN(k) : skN(k) + ' 학원'}에 다녀 볼래?" 하고 물으신다. 학원비는 집에서 내 주신다고 한다.`;
     return `${josa(wn, '이가')} 주민센터에서 하는 무료 ${skN(k)} 강좌를 알아 오셨다. 한번 다녀 보겠냐고 하신다.`;
   },
   ch: (s, d) => [
@@ -222,8 +222,9 @@ E({
   ch: s => [{ t: '수업을 듣는다', f: s => '일본어 수업을 듣기 시작했다.' + learnMe(s, 'jp') }],
 });
 E({
-  id: 'gift', once: true, p: 0.0175, cat: '어린 시절', title: '생일 선물',
-  cond: s => age(s) >= 8 && age(s) <= 13,
+  // v252: 생일이 든 달에만 (예전엔 아무 달에나 떴다. 여섯 번의 생일 가운데 뜨는 비율은 예전과 비슷하게)
+  id: 'gift', once: true, p: 0.22, cat: '어린 시절', title: '생일 선물',
+  cond: s => age(s) >= 8 && age(s) <= 13 && s.t % 12 === 0,
   init(s, d) {
     const all = [['게임기', 'game', 1], ['통기타', 'guitar', 3], ['전자 키보드', 'keyboard', 4], ['스케치북과 색연필 세트', 'art', 1], ['노래방 마이크', 'vocal', 1], ['연습용 드럼 패드', 'drum', 4], ['동화책 쓰기 노트', 'script', 1]];
     d.o = fitPick(s, all.filter(x => s.wealth >= x[2] && skOpen(s, x[1])), 3);
@@ -447,7 +448,7 @@ E({
 E({
   id: 'hs_choice', fixed: true, once: true, cat: '진학', title: '고등학교 진학',
   cond: s => schoolYear(s) === 9 && calM(s) >= 8,
-  text: s => '중학교 졸업이 다가온다. 어느 고등학교에 갈까?\n\n예술고나 특성화고에 가면 그 학과에서 배우는 특기(예: 실용음악과는 보컬·악기·작곡)가 1.25배 빨리 는다. 들어가려면 실기 시험을 봐야 한다.' + (s.wealth <= 3 ? '\n\n다만 예술고는 학비와 레슨비가 만만치 않다. 다니는 동안 매달 20만 원이 든다.' : ''),
+  text: s => '중학교 졸업이 다가온다. 어느 고등학교에 갈까?\n\n예술고나 특성화고에 가면 그 학과에서 배우는 특기(예: 실용음악과는 보컬·악기·작곡)가 1.25배 빨리 는다. 들어가려면 실기 시험을 봐야 한다.' + (s.wealth <= 3 && !parentsAlive(s).length ? '\n\n다만 예술고는 학비와 레슨비가 만만치 않다. 다니는 동안 매달 20만 원이 든다.' : ''),
   ch(s) {
     const best = ks => Math.max(...ks.map(k => stageLv(s, k)));
     const o = [
@@ -1184,7 +1185,7 @@ function bankruptFriend(s) {
 }
 E({
   id: 'bankrupt', fixed: true, cat: '돈', title: '빚더미',
-  cond: s => s.debtM >= 12,
+  cond: s => s.debtM >= 12 && s.debt > 3000e4, // v252: 그달 창을 보는 동안 갚았으면 뜨지 않는다
   text: s => `빚이 ${fmtWon(s.debt)} 쌓였다. 1년 넘게 3,000만 원을 넘긴 채다. 독촉 전화가 하루에도 몇 통씩 온다.`,
   ch: s => [
     bankruptSib(s), bankruptFriend(s),
@@ -1370,15 +1371,15 @@ E({
   id: 'acad_friend', cd: 30, p: 0.03, cat: '학원', title: '학원 친구', noRes: 'toast',
   cond: s => age(s) < 19 && schoolYear(s) >= 1 && !s.edu.graduated && !s.ill && kidLesson(s).length > 0 && people(s, n => n.acad).length < 3,
   init(s, d) { const g0 = myGender(s); d.k = actInfo(U.pick(kidLesson(s)).act).skill; d.g = U.chance(0.65) ? g0 : (g0 === '여' ? '남' : '여'); d.name = genName(d.g); d.trait = U.pick(TRAITS).id; d.look = U.pick(d.g === '여' ? LOOKS_F : LOOKS_M); },
-  text: (s, d) => `${SKILLS[d.k].les.n}에서 같은 반 ${josa(d.name, '과와')} 자주 마주친다. 쉬는 시간마다 붙어 다니다 보니 어느새 친해졌다.`,
-  ch: (s, d) => [{ t: '친구가 생겼다', f: s => { const n = makePerson(s, { g: d.g, name: d.name, trait: d.trait, look: d.look, age: age(s), rel: '친구', aff: 50, met: `${SKILLS[d.k].les.n} 친구` }); if (n) n.acad = d.k; return `${SKILLS[d.k].les.n}에서 ${josa(d.name, '과와')} 친구가 되었다.`; } }],
+  text: (s, d) => `${lesN(d.k)}에서 같은 반 ${josa(d.name, '과와')} 자주 마주친다. 쉬는 시간마다 붙어 다니다 보니 어느새 친해졌다.`,
+  ch: (s, d) => [{ t: '친구가 생겼다', f: s => { const n = makePerson(s, { g: d.g, name: d.name, trait: d.trait, look: d.look, age: age(s), rel: '친구', aff: 50, met: `${lesN(d.k)} 친구` }); if (n) n.acad = d.k; return `${lesN(d.k)}에서 ${josa(d.name, '과와')} 친구가 되었다.`; } }],
 });
 // 학원 빠지고 놀자는 친구
 E({
   id: 'acad_skip', cd: 9, p: 0.05, cat: '학원', title: '오늘만 빠지자',
   cond: s => age(s) < 19 && schoolYear(s) >= 4 && !s.edu.graduated && !s.ill && kidLesson(s).length > 0 && people(s, n => n.rel === '친구' && !n.far).length > 0,
   init(s, d) { const F = people(s, n => n.rel === '친구' && !n.far), A = F.filter(x => x.acad); d.id = U.pick(A.length ? A : F).id; d.k = actInfo(U.pick(kidLesson(s)).act).skill; },
-  text: (s, d) => { const n = s.people[d.id]; return `${SKILLS[d.k].les.n}에 가는 길에 ${josa(n.name, '이가')} 팔을 잡아끈다. "오늘 하루만 빠지자. 떡볶이 먹고 노래방 가자."`; },
+  text: (s, d) => { const n = s.people[d.id]; return `${lesN(d.k)}에 가는 길에 ${josa(n.name, '이가')} 팔을 잡아끈다. "오늘 하루만 빠지자. 떡볶이 먹고 노래방 가자."`; },
   ch: (s, d) => { const n = s.people[d.id]; return [
     { t: '따라간다', h: '스트레스 ↓ · 친구와 가까워진다', f: s => { aff(n, 6); n.contactT = s.t; s.memo = (s.memo || 0) + 6; s.skipRest = 1; const caught = U.chance(0.25); return `${josa(n.name, '과와')} 학원을 빠지고 해가 질 때까지 놀았다.` + (caught ? ' 집에 오니 학원에서 전화가 와 있었다. 한참 혼났다.' : ' 오래 기억에 남을 하루였다.') + fx(s, { stress: caught ? -4 : -9 }); } },
     { t: '학원에 간다', f: s => { aff(n, -1); return `${n.name}에게 다음에 가자고 하고 학원에 갔다.`; } },

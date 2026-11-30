@@ -71,6 +71,8 @@ function inUni(s) { const u = s.edu && s.edu.uni; return !!u && s.t >= (u.st || 
 function per(s) { return PERSONA_BY[s.persona]; }
 function pm(s, k, def = 1) { const v = per(s).mods[k]; return v == null ? def : v; }
 function totalFans(s) { return s.fans.kr + s.fans.jp + s.fans.us; }
+// v252: 팬이 얼마나 느는지 (내 팬의 몇 %인지) 말로. '팬이 ○○ 늘' 앞에 붙인다
+function fanGrowW(s, v) { const r = v / Math.max(1, totalFans(s)); return r >= 1 ? '두 배 넘게' : r >= 0.4 ? '크게' : r >= 0.15 ? '많이' : r >= 0.05 ? '꽤' : r >= 0.01 ? '조금' : '아주 조금'; }
 // v219: 한 번이라도 일(연습생 포함)을 가져 본 적이 있는가 — 업계 소식은 그 뒤부터 들린다
 function everWorked(s) { return Object.keys(s.tracks || {}).some(id => { const t = s.tracks[id]; return !!t && !!t.st && t.st !== 'none'; }); }
 function trackOn(s, id) { const t = s.tracks[id]; return !!t && t.st !== 'none' && t.st !== 'ended'; }
@@ -631,7 +633,7 @@ const CO_AFF = {
 const coLeaveHist = (t, n, w) => { (t.hist = t.hist || []).push(`${n} (${w})`); };
 const CO_CLOSE = {
   idol: (s, t) => { if (t.st === 'trainee') { quitTrainee(s, '회사 폐업'); return '연습생 생활이 여기서 끝났다.'; } endGroup(s, '회사 폐업'); return '그룹도 함께 해체됐다.'; },
-  band: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', tier: 0, cut: 0, nextRel: U.int(3, 6), subSong: false, subLyr: false }); return '밴드는 다시 인디가 됐다.'; },
+  band: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', tier: 0, cut: 0, nextRel: U.int(3, 6), subSong: false, subLyr: false, spec: null, rn: null, rnw: null, rnW: null, c0: null }); return '밴드는 다시 인디가 됐다.'; }, // v252: 재계약 값(music.js)도 지운다
   solo: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', cut: 0, tier: 0, nextRel: 3, subSong: false, subLyr: false }); return '이제 인디로 활동한다.'; },
   actor: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { via: 'indie', ag: null, agN: '', cut: 0, contract: 0 }); return '이제 무소속으로 활동한다.'; },
   model: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { ag: null, agN: '', cut: 0, contract: 0 }); return '이제 프리랜서로 활동한다.'; },
@@ -909,6 +911,25 @@ function talMult(s, ev) {
   const v = Math.max(...ts.map(t => me(s).tal[t] || 40));
   return Math.pow(v / 50, 2.2);
 }
+// v252: 고정 사건(ev.fixed — 때가 되면 꼭 뜨는 것: 입학 · 체험 · 수능과 대학 · 입대 · 은퇴 권유 등)은 다른 창에 밀리지 않는다
+//   예전엔 줄 선 창이 하나도 없는 달에만 살펴서, 바쁜 사람은 공연 · 시상식 · 제안 창이 매달 있으면 때(고3 12~2월, 생일 달 등)를 놓쳤다
+//   이제 매달, 그달에 줄 선 창을 다 본 뒤 남은 고정 사건을 이어서 띄운다 (여러 개면 모두). 줄 선 창이 먼저인 까닭: 입대 같은 사건 뒤에 공연 결과가 뜨지 않게
+//   s.fx: 이번 달에 살핀 자리 { t, ids: 이번 달에 띄운 것(같은 달에 두 번 띄우지 않게), end: 다 살폈다 }
+const FIX_BIG = ['reality_wall', 'last_wall', 'bankrupt', 'forgotten', 'retire_ask'];
+function fixedNext(s) {
+  if (!EV_FIXED) buildEventLists();
+  if (PULL_MID || s.pending || s.ended) return false;
+  if (!s.fx || s.fx.t !== s.t) s.fx = { t: s.t, ids: [] };
+  if (s.fx.end) return false;
+  successCheck(s); // 그달 창에서 막 성공했으면(앨범 결과 등) '성과가 없다' 같은 창이 뜨지 않게 다시 본다
+  // 인생을 정하는 창(꿈을 접을지 · 빚더미 · 은퇴)은 한 달에 하나만
+  const big = s.fx.ids.some(x => FIX_BIG.includes(x));
+  const ev = EV_FIXED.find(e => !s.fx.ids.includes(e.id) && !(big && FIX_BIG.includes(e.id)) && evAvail(s, e));
+  if (!ev) { s.fx.end = 1; return false; }
+  s.fx.ids.push(ev.id);
+  fireEvent(s, ev.id, {});
+  return true;
+}
 function pickEvent(s) {
   if (!EV_FIXED) buildEventLists();
   // 스트레스 경고는 줄 선 다른 창보다 먼저 띄운다 (v139: 번아웃이 오기 전에 바로 알게)
@@ -924,7 +945,7 @@ function pickEvent(s) {
     fireQ(s, q);
     if (s.pending) return true;
   }
-  for (const ev of EV_FIXED) if (evAvail(s, ev)) { fireEvent(s, ev.id, {}); if (s.pending) return true; }
+  while (fixedNext(s)) if (s.pending) return true;
   for (const ev of U.shuffle(EV_RAND)) {
     if (!evAvail(s, ev)) continue;
     const p = (typeof ev.p === 'function' ? ev.p(s) : ev.p) * talMult(s, ev);
@@ -1026,6 +1047,8 @@ function pullNow(s) {
   for (let n = 0; n < 40 && !s.pending && !s.ended; n++) {
     let i = s.queue.findIndex(q => NOW_EVS.has(q.id) && q.at <= s.t);
     if (i < 0 && !PULL_MID) i = pullDue(s);
+    // v252: 줄 선 창을 다 봤으면 이번 달 고정 사건 (돌려 둔 창(re)이 있으면 그것부터 — pullBack)
+    if (i < 0 && !PULL_MID && !s.queue.some(q => q.re && q.at <= s.t) && fixedNext(s)) { autoEvs(s); continue; }
     if (i < 0) return;
     const q = s.queue.splice(i, 1)[0], ev = EVENTS[q.id];
     if (typeof coAutoStale === 'function' && coAutoStale(s, q)) continue;
@@ -1222,10 +1245,13 @@ function lesOK(p, k, lvl = 1) { return !!SKILLS[k].les && lv(p, k) < LES_LV[lvl]
 // 빈 칸은 기본 일정(어릴 때 놀기 · 성인 쉬기, dflt)으로 채운다. 기본 일정은 밀려난 일정보다 뒤에 선다 (밀려난 일정이 먼저 돌아온다)
 // v219: 칸의 할 일을 바꿨다가 돌아와도 학원 설정(다니기 · 일반/명문)이 그대로 남는다 (연습마다 기억: s.lesMem)
 function lesKeep(s, sl) { if (sl && sl.act && sl.act.startsWith('p_')) (s.lesMem = s.lesMem || {})[sl.act] = { on: !!sl.lesson, lv: lesLv(sl) }; }
+// v252: 부모님이 내 주던 학원은 졸업하면 기억에서도 지운다 (예전엔 칸을 바꿨다가 돌아오면 명문 학원이 내 돈으로 저절로 켜졌다). 다시 다니려면 직접 켠다
+function lesForget(s) { s.flags.lesGr = 1; for (const k in (s.lesMem || {})) s.lesMem[k].on = false; for (const e of s.slotOver || []) if (e.lesson && e.payer === 'family') e.lesson = false; }
 function lesBack(s, sl) {
   const m = (s.lesMem || {})[sl.act], k = sl.act && sl.act.startsWith('p_') ? sl.act.slice(2) : '';
   sl.lesson = !!(m && m.on && k && SKILLS[k] && SKILLS[k].les && lesOK(me(s), k, 2));
   if (m && m.lv === 2) sl.lesLv = 2; else delete sl.lesLv;
+  if (sl.lesson && graduated(s)) sl.payer = 'me';
 }
 function slotMine(sl) { const e = { act: sl.act, lesson: !!sl.lesson, payer: sl.payer || 'family' }; if (sl.lesLv) e.lesLv = sl.lesLv; if (sl.dflt) e.dflt = true; return e; }
 function applyLocks(s) {
@@ -1268,14 +1294,17 @@ function doActivity(s, sl, i) {
     // 명문 학원은 일반 학원보다 높은 수준까지 가르친다. 일반 학원을 넘어서면 명문 학원으로만 다닐 수 있다
     let ll = lesLv(sl);
     if (lesson && !lesOK(p, k, ll) && lesOK(p, k, 2)) { sl.lesLv = ll = 2; addLog(s, `${SKILLS[k].n} 실력이 일반 학원 수준을 넘어서 명문 학원으로 옮겼다.`); }
-    if (lesson && !lesOK(p, k, ll)) { sl.lesson = false; lesson = false; addLog(s, `${SKILLS[k].n} 실력이 학원에서 배울 수준을 넘어서 ${josa(sk.les.n, '을를')} 그만뒀다. 이제부터는 혼자 연습한다.`); }
+    if (lesson && !lesOK(p, k, ll)) { sl.lesson = false; lesson = false; addLog(s, `${SKILLS[k].n} 실력이 학원에서 배울 수준을 넘어서 ${josa(lesN(k), '을를')} 그만뒀다. 이제부터는 혼자 연습한다.`); }
     if (lesson) {
       const cost = lesCost(p, k, ll) * 1e4;
       const fam = !graduated(s) && familyCanPay(s, i, ll);
+      // v252: 부모님이 내 주던 학원은 어른이 되면 끊긴다 (내 돈으로 저절로 이어지지 않는다 — 1월생 · 고정 일정에 밀려나 있던 칸)
+      const cut = !fam && sl.payer === 'family' && graduated(s);
       sl.payer = fam ? 'family' : 'me';
-      if (fam) s.mon.familyPaid = (s.mon.familyPaid || 0) + cost;
+      if (cut) { sl.lesson = false; lesson = false; addLog(s, `부모님이 이제 학원비는 알아서 내라고 하셨다. ${josa(lesN(k), '을를')} 그만뒀다.`); }
+      else if (fam) s.mon.familyPaid = (s.mon.familyPaid || 0) + cost;
       else if (s.money >= cost) addMoney(s, -cost, '학원비');
-      else { sl.lesson = false; lesson = false; addLog(s, `돈이 모자라 ${josa(sk.les.n, '을를')} 그만뒀다.`); }
+      else { sl.lesson = false; lesson = false; addLog(s, `돈이 모자라 ${josa(lesN(k), '을를')} 그만뒀다.`); }
     }
     const mult = lesson ? LES_LV[ll].mult * REGION_BY[s.region].lessonMult : 1;
     practice(s, p, k, 1, mult);
@@ -1329,6 +1358,7 @@ function tick(s) {
   npcMonth(s); // 업계 인물이 스스로 움직인다 (12-2)
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
   applyOpenMonth(s);
+  if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)
   careerLogMonth(s);
   // 기획사 숙소 생활이 끝나면(그룹 해체·숙소 졸업 등) 어디서 살지 고른다
   // 내 집(월세·전세·자가)이 이미 있으면 묻지 않고 그 집에서 지낸다 (v89)
@@ -1359,9 +1389,10 @@ function onSchoolMonth(s) {
   if (!e.graduated && (y > 12 || (y === 12 && m === 1))) {
     e.graduated = true; addLog(s, '고등학교를 졸업했다.');
     // 부모님 돈으로 다니던 학원은 끊긴다 (피드백 24). 다시 다니려면 내 돈으로
-    const cut = s.slots.filter(sl => sl.lesson && sl.payer === 'family' && actInfo(sl.act).les).map(sl => { sl.lesson = false; return actInfo(sl.act).les.n; });
+    const cut = s.slots.filter(sl => sl.lesson && sl.payer === 'family' && actInfo(sl.act).les).map(sl => { sl.lesson = false; return actInfo(sl.act).les.n.split(' (')[0]; });
     if (cut.length) addLog(s, `부모님이 이제 학원비는 알아서 내라고 하셨다. ${josa([...new Set(cut)].join('·'), '을를')} 그만뒀다.`);
     for (const sl of s.slots) sl.payer = 'me';
+    lesForget(s);
   }
   if (e.uni && e.uni.st != null && s.t === e.uni.st) addLog(s, `${e.uni.n}에 입학했다.`);
 }
@@ -1428,9 +1459,9 @@ function peopleYear(s) {
     const free = !['자녀', '형제자매', '엄마', '아빠', '업계'].includes(n.rel) && !n.ind;
     if (free && n.job === '학생' && na >= 19 && na < 23) n.job = '대학생';
     if (free && ((n.job === '학생' && na >= 23) || (n.job === '대학생' && na >= 22 && U.chance(0.45)))) {
-      n.job = U.pick(['회사원', '대학원생', '공무원 준비생', '간호사', '카페 사장', '프리랜서 디자이너', '은행원', '스트리머', '교사', '개발자']);
+      n.job = jobPick(['회사원', '대학원생', '공무원 준비생', '간호사', '카페 사장', '프리랜서 디자이너', '은행원', '스트리머', '교사', '개발자'], na); // v252: 그 나이에 할 수 있는 일만 (21세 간호사가 나왔다)
       const near = n.rel === '연인' || n.rel === '배우자';
-      if (near || n.aff >= 40) addLog(s, `${near ? n.rel + ' ' : ''}${josa(n.name, '이가')} ${n.job}${n.job.endsWith('생') ? '이' : ''} 되었${near ? '다.' : '다는 소식을 들었다.'}`, 'news');
+      if (near || n.aff >= 40) addLog(s, `${near ? n.rel + ' ' : ''}${josa(n.name, '이가')} ${josa(n.job, '이가')} 되었${near ? '다.' : '다는 소식을 들었다.'}`, 'news');
     }
     // 결혼: 가족(형제자매 · 자녀)이면 결혼식에 참석하고, 남이면 청첩장이 온다 (미성년자인 나에게는 어른 동료의 청첩장이 오지 않는다)
     // 아이돌 그룹 멤버 · 연습생 동기는 30세 전에 대놓고 결혼하지 않는다. 몰래 결혼했다가 기사로 알려질 수는 있다
@@ -1473,7 +1504,8 @@ function livingMoney(s) {
     else if (anyTrackActive(s) && totalFans(s) >= 1e5 && parentsAlive(s).length && U.chance(0.6)) addLog(s, `${hol} 특집 촬영 때문에 본가에 못 갔다.`); // v233: 부모님이 살아 계실 때만
     else if (s.home.mode === 'alone' && parentsAlive(s).length && U.chance(0.5)) addLog(s, `${hol}에 본가에 다녀왔다.` + fx(s, { money: -20e4, stress: -4 }));
   }
-  if (s.flags.artFee && schoolYear(s) >= 10 && !s.edu.graduated) addMoney(s, -20e4, '예술고 레슨비');
+  // v252: 고등학교 학비 · 레슨비는 부모님이 낸다 (사용자). 부모님이 안 계실 때만 내 돈 (familyCanPay와 같다)
+  if (s.flags.artFee && schoolYear(s) >= 10 && !s.edu.graduated) { if (parentsAlive(s).length) s.mon.familyPaid = (s.mon.familyPaid || 0) + 20e4; else addMoney(s, -20e4, '예술고 레슨비'); }
   // 등록금: 대학은 3월에 들어가서 생일과 상관없다 (v117 학사 일정)
   if (inUni(s) && !s.army) {
     if (s.wealth >= 5 && parentsAlive(s).length) s.mon.familyPaid = (s.mon.familyPaid || 0) + 70e4;
@@ -1878,6 +1910,10 @@ function migrate(s) {
     if (q.id === 'job_exp_pick') { q.id = q.d && q.d.kid ? 'job_exp_kid' : 'job_exp'; q.d = {}; }
     if ((q.id === 'job_exp_kid' || q.id === 'job_exp') && (!q.d || !q.d.o)) { q.d = q.d || {}; delete q.d.skip; try { EVENTS[q.id].init(s, q.d); } catch (e) { q.d.skip = true; } }
   }
+  // v252: 이미 졸업한 예전 저장 — 부모님이 내 주던 학원 기억을 한 번 지운다 (지금 다니는 학원은 그대로)
+  if (s.edu && s.edu.graduated && !s.flags.lesGr) lesForget(s);
+  // v252: 예전 저장은 이번 달 고정 사건을 이미 본 것으로 친다 (입대 시기 등이 같은 달에 두 번 뜨지 않게)
+  if (!s.fx) s.fx = { t: s.t, ids: [], end: 1 };
   // v251: 직업 체험이 '특기를 바로 배운다'에서 '나중에 배울 기회가 더 자주 온다'로 바뀌었다 (events.js JOB_EXPS). 떠 있던 · 기다리던 옛 모양 창(d.o가 [글, 특기] 짝)은 새 모양(체험실 이름)으로 다시 준비한다
   //   중학교 체험(job_exp)은 이제 13세가 된 중학생에게만 뜬다. 아직 아닌 사람(초등학교 5 · 6학년, 12세 중학생)의 창은 내리고 했다는 표시(s.done)를 지워, 때가 되면 다시 뜨게 한다
   for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) {

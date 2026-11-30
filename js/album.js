@@ -67,6 +67,8 @@ function albInSong(s, x, P) {
   // x.inQ: 그 프로듀서에게 붙는 덤 (대표 회사의 작업실, company.js coWorkQ)
   return { cid: P.id, q: Math.round(U.clamp(lv(P, 'compose') * 0.6 + (cm[c] - 30) / 6 + U.normal(0, 7) + 4 + (x.inQ ? x.inQ(P) || 0 : 0), 5, 90)), c, m: cm[c], price: 0, title: songTitle(c), src: 'in' };
 }
+// 모인 데모곡을 말로 (v252): 공모에는 다른 컨셉 곡도 섞여 오니, 컨셉에 맞는 곡이 몇 곡인지 나눠 적는다. 뒤에 '모였다 · 모았다'를 붙인다
+function albDemoSay(cs, demos) { const on = demos.filter(z => cs.includes(z.c)).length, n = demos.length, c = cs.map(x => `'${x}'`).join(' · '); return on >= n ? `${c} 컨셉 데모곡 ${n}곡` : on ? `${c} 컨셉 데모곡 ${on}곡과 다른 컨셉 데모곡 ${n - on}곡` : `${c} 아닌 다른 컨셉의 데모곡 ${n}곡`; }
 // ② 모인 데모곡 전부
 function albDemos(s, x) {
   const used = [], out = [], p = me(s);

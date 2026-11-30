@@ -2691,7 +2691,7 @@ const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
 const GRP_HEADS = /^(멤버|연습생 동기|선배)/, ORG_HEADS = GRP_HEADS;
-const MONEY_ROWS = ['계약 기간', '정산', '갚을 비용', '쌓인 트레이닝 비용', '월급', '수입', '지난달', '지난달 강의료', '조건', '지금까지 번 돈'];
+const MONEY_ROWS = ['계약 기간', '특약', '정산', '갚을 비용', '쌓인 트레이닝 비용', '월급', '수입', '지난달', '지난달 강의료', '조건', '지금까지 번 돈'];
 // 줄 묶음을 소제목 하나 아래에 모은다. 비어 있는 묶음은 빼고
 function infoGroups(G) { return G.filter(([, L]) => L.length).map(([h, L]) => `<div class="ig"><div class="ig-h">${h}</div>${infoTable(L)}</div>`).join(''); }
 const GROUP_JOBS = ['idol', 'band', 'vidol'];
@@ -2749,8 +2749,9 @@ function jobQuitHTML(s, id) {
 }
 // v245: 그룹 탭 맨 아래 — 그 팀에서 한 번 하는 일 (밴드의 멤버 구하기: c.grpActs · 묶음 이름 c.grpActsH). 행동 탭에는 매달 하는 일만 둔다 (사용자 규칙)
 function jobGrpActsHTML(s, id) {
-  const c = CAREERS[id], A = c.grpActs ? c.grpActs(s, s.tracks[id]) || [] : [];
-  return A.length ? `<div class="sec-h">${U.esc(c.grpActsH || '할 수 있는 일')}</div>` + A.map(actRow).join('') : '';
+  // v252: 줄에 sec이 있으면 그 줄은 제 이름의 묶음으로 따로 보인다 (밴드의 '멤버 내보내기')
+  const c = CAREERS[id], A = c.grpActs ? c.grpActs(s, s.tracks[id]) || [] : [], M = A.filter(a => !a.sec);
+  return (M.length ? `<div class="sec-h">${U.esc(c.grpActsH || '할 수 있는 일')}</div>` + M.map(actRow).join('') : '') + A.filter(a => a.sec).map(a => `<div class="sec-h">${U.esc(a.sec)}</div>` + actRow(a)).join('');
 }
 // 행동 탭: 자동 활동(할 일) → 선택 활동(골라서 하는 일) → 그 밖에 할 수 있는 일
 function jobActTab(s, id) {
@@ -3056,7 +3057,7 @@ function newsHTML(s, d, N) {
   const R = liveRng(d.nseed), pick = a => a[Math.floor(R() * a.length)], c = d.card, pad = n => String(n).padStart(2, '0');
   // 이 곡이 유행을 바꿨으면 '유행을 바꾼 곡' 소식이 뒤에 줄 서 있다 (그때는 이미 유행이 이 컨셉으로 바뀌어 있다)
   const ht = (s.queue || []).some(q => q.id === 'trend_hit' && q.d && q.d.title === N.t) || (s.pending && s.pending.id === 'trend_hit');
-  const out = pick(NEWS_OUT), rep = pick(NEWS_SUR) + pick(NEWS_GIV);
+  const out = N.out || pick(NEWS_OUT), rep = pick(NEWS_SUR) + pick(NEWS_GIV);
   const date = `${calY(s)}.${pad(calM(s) + 1)}.${pad(1 + Math.floor(R() * 28))} ${pad(7 + Math.floor(R() * 15))}:${pad(Math.floor(R() * 60))}`;
   N.tr0 = s.trend; const head = N.heads ? pick(N.heads) : newsHead(N, pick), body = N.body ? (typeof N.body === 'function' ? N.body(pick) : N.body).filter(Boolean) : newsBody(N, pick, ht);
   const sc = N.sc != null ? N.sc : N.peak ? U.clamp(92 - N.peak * 0.3, 55, 92) : 45;
@@ -3075,7 +3076,7 @@ function newsHTML(s, d, N) {
   const rk = m => m === mood ? 0 : m ? 2 : 1;
   let up = tot * (0.25 + 0.3 * R());
   const cm = L.sort((a, b) => rk(a[1]) - rk(b[1])).map(([x, m], i) => { const u = Math.max(1, Math.round(up)), dn = Math.round(u * (m && m !== mood ? 0.3 + 0.5 * R() : 0.02 + 0.08 * R())); up *= 0.3 + 0.4 * R(); return `<div class="nw-c"><div class="nw-c-top"><b>${U.esc(nick())}</b>${i === 0 ? '<span class="nw-best">BEST</span>' : ''}<em>${1 + Math.floor(R() * 23)}시간 전</em></div><div class="nw-c-x${m === '\u0005' ? ' ev-g' : m === '\u0006' ? ' ev-b' : ''}">${U.esc(x)}</div><div class="nw-c-up">👍 ${plN(u)}<span>👎 ${plN(dn)}</span></div></div>`; }).join('');
-  return `<article class="news"><div class="nw-top"><span class="nw-logo">${U.esc(out)}</span><span class="nw-sec">연예 › ${U.esc(N.sec || '가요')}</span></div>`
+  return `<article class="news"><div class="nw-top"><span class="nw-logo">${U.esc(out)}</span><span class="nw-sec">${U.esc(N.sec0 || '연예')} › ${U.esc(N.sec || '가요')}</span></div>`
     + `<h3 class="nw-h">${U.esc(head)}</h3><div class="nw-by">${U.esc(rep)} 기자 · 입력 ${date}</div>${ph}`
     + `<div class="nw-b">${body.map(p => `<p>${U.esc(p)}</p>`).join('')}</div>`
     + (cm ? `<div class="nw-cm"><div class="nw-cm-h">댓글 <b>${plN(tot)}</b></div><div class="nw-cl">${cm}</div></div>` : '') + `</article>`;

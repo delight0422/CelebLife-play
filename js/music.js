@@ -336,15 +336,16 @@ function songReact(F, tq, o) {
 }
 // 쓴소리 한 줄 (댓글 모니터링에서 '쓴소리까지 다 본다'를 고르면 카드에 더해진다)
 // 위 반응에 이미 나온 말은 다시 쓰지 않는다 (남은 말이 없으면 쓴소리만)
-const HARSH_NIT = ['노래는 좋은데 라이브가 좀 심하지 않음?', '음원이랑 무대랑 왜 이렇게 다름', '표정 어색한 거 나만 느낌?', '이번 의상 누가 골랐냐', '뮤비에 돈 안 쓴 티 난다', '솔직히 거품 아님?'], HARSH_NIT_D = ['댄스 연습은 더 해야 될 듯 ㅋㅋ', '춤선이 좀 아쉽네'];
-function songHarsh(F, used, dance) { const f = F.filter(f => f && isFinite(f.z)).sort((a, b) => a.z - b.z)[0], tail = U.pick(['솔직히 좀 아쉽다', '이번 건 그냥 넘길게', '전 곡이 더 낫지 않음?']); const seen = (used || []).map(evPlain), left = f ? f.b.filter(x => !seen.includes(`"${x}"`)) : [];
+// v252: 처지에 맞는 것만 — 의상 · 뮤비는 회사가 있을 때(CO), '거품'은 이름이 알려졌을 때(팬 SQ_BIG부터 또는 30위 안, BIG), 혼자 내는 인디(내 회사 소속도 아님)가 아직 덜 알려졌을 때(팬 1만 명 아래)는 녹음 이야기(IN)
+const HARSH_NIT = ['노래는 좋은데 라이브가 좀 심하지 않음?', '음원이랑 무대랑 왜 이렇게 다름', '표정 어색한 거 나만 느낌?'], HARSH_NIT_CO = ['이번 의상 누가 골랐냐', '뮤비에 돈 안 쓴 티 난다'], HARSH_NIT_BIG = ['솔직히 거품 아님?'], HARSH_NIT_IN = ['녹음이 너무 먹먹하게 들림', '소리가 다 뭉개져서 뭐라는지 모르겠음', '아직 아마추어 티가 난다'], HARSH_NIT_D = ['댄스 연습은 더 해야 될 듯 ㅋㅋ', '춤선이 좀 아쉽네'];
+function songHarsh(F, used, o) { o = o || {}; const known = (o.fq || 0) >= SQ_BIG || !!o.peak && o.peak <= 30; const f = F.filter(f => f && isFinite(f.z)).sort((a, b) => a.z - b.z)[0], tail = U.pick(['솔직히 좀 아쉽다', '이번 건 그냥 넘길게', '전 곡이 더 낫지 않음?']); const seen = (used || []).map(evPlain), left = f ? f.b.filter(x => !seen.includes(`"${x}"`)) : [];
   // v219: 절반은 트집 잡는 댓글 (곡이 잘돼도 달린다)
-  if (!left.length || U.chance(0.5)) return `"${U.pick(HARSH_NIT.concat(dance ? HARSH_NIT_D : []))}"`;
+  if (!left.length || U.chance(0.5)) return `"${U.pick(HARSH_NIT.concat(!o.indie ? HARSH_NIT_CO : (o.fq || 0) < 1e4 && !known ? HARSH_NIT_IN : [], known ? HARSH_NIT_BIG : [], o.dance ? HARSH_NIT_D : []))}"`;
   return `"${U.pick(left)}. ${tail}"`; }
 // 지난 곡과 비교 (o.prevSc에 이번 점수를 남긴다)
 function songCmp(o, sc) { const p = o.prevSc; o.prevSc = sc; return p == null ? '' : sc - p >= 4 ? '저번보다 반응이 낫다' : sc - p <= -4 ? '저번보다 반응이 아쉽다' : '저번과 반응이 비슷하다'; }
 // v251: o.fq — 발매 전 팬 수 (곡 점수에 들어간 값). 주면 완성도 단계(card.tq)를 매겨 단계에 맞는 댓글을 만든다. o.alb — 앨범이면 수록곡 이야기도 섞는다
-function songCardMake(o, F, sc, prevHolder) { const tq = o.fq != null ? songTier(songQual(sc, o.fq)) : null, L = songReact(F, tq, { alb: !!o.alb, big: (o.fq || 0) >= SQ_BIG }); const c = { t: o.t, by: o.by || '', peak: o.peak || 0, wins: o.wins || 0, fans: o.fans || [], lines: L, cmp: songCmp(prevHolder, sc), harsh: songHarsh(F, L, o.dance), bill: o.bill || null, pay: o.pay != null ? Math.round(o.pay) : null }; if (tq != null) c.tq = tq; return c; }
+function songCardMake(o, F, sc, prevHolder) { const tq = o.fq != null ? songTier(songQual(sc, o.fq)) : null, L = songReact(F, tq, { alb: !!o.alb, big: (o.fq || 0) >= SQ_BIG }); const c = { t: o.t, by: o.by || '', peak: o.peak || 0, wins: o.wins || 0, fans: o.fans || [], lines: L, cmp: songCmp(prevHolder, sc), harsh: songHarsh(F, L, o), bill: o.bill || null, pay: o.pay != null ? Math.round(o.pay) : null }; if (tq != null) c.tq = tq; return c; }
 // 카드가 있는 결과 창 (v119): html이 있으면 창에 본문(text)이 안 나오므로 본문을 카드 위에 붙인다 (v118에서 본문이 빠져 있었다)
 function cardText(s, d) { const p = s.pending, ev = p && p.d === d ? EVENTS[p.id] : null; return ev && typeof rich === 'function' ? `<div class="m-text">${rich(ev.text(s, d))}</div>` : ''; }
 // 결과 창 선택지: 댓글 모니터링
@@ -836,8 +837,10 @@ function idolTraineeMonth(s, t) {
   // 회사 트레이닝: 고정된 칸마다 노래·춤·랩이 함께 는다 (혼자 연습보다 훨씬 빠르다)
   const p = me(s), n = slotsOn(s, 'c_idol'), mult = 1.45 + t.tier * 0.15;
   const ks = t.kind === 'band' ? [t.part, 'vocal'] : ['vocal', 'dance', 'rap'];
-  for (let i = 0; i < n; i++) for (const k of ks) if (has(p, k)) practice(s, p, k, t.kind === 'band' ? (k === t.part ? 1 : 0.3) : 1.0, mult);
-  for (const m of people(s, x => x.trainee === t.ag)) for (const k of (m.part ? [m.part] : ['vocal', 'dance', 'rap'])) { matePot(m, k); mateGrow(s, m, k, 1); }
+  // v252: 회사 트레이닝 몫(mult)은 연습 양에 곱한다 (예전엔 배율 자리). 주인공의 겹친 배율 누르기(person.js meStack)는 학원 × 장비 × 학과 · 동아리에만 걸리고, 연습생 평가 · 데뷔 밸런스는 예전 그대로다 (대형 기획사 숙소 장비 2배만 1.81배로 눌린다)
+  for (let i = 0; i < n; i++) for (const k of ks) if (has(p, k)) practice(s, p, k, (t.kind === 'band' ? (k === t.part ? 1 : 0.3) : 1.0) * mult);
+  // v252: 동기도 회사 트레이닝을 받고 혼자 남아 연습한다 (성실성만큼 — mateSelfM). 예전에는 한 달 1뿐이라 2년에 내가 10레벨 오를 때 동기는 3레벨 올랐다
+  for (const m of people(s, x => x.trainee === t.ag)) { const own = 1 + mateSelfM(m) + MATE_GROW.co; for (const k of (m.part ? [m.part] : ['vocal', 'dance', 'rap'])) { matePot(m, k); mateGrow(s, m, k, own); } }
   addStress(s, 2.5);
   // v157: 켜 둔 일(연기 · 예능 · 동기 챙기기) · 트레이너 특훈 (idolev.js)
   if (typeof idolWaysMonth === 'function') idolWaysMonth(s, t);
@@ -1224,6 +1227,10 @@ function groupPower(s, g) {
   // v117: 팀워크만큼 0.8~1.2배
   return ((mv ? lv(mv, 'vocal') : 0) * 0.25 + (mr ? lv(mr, 'rap') : 0) * 0.15 + avg(x => lv(x, 'dance')) * 0.25 + avg(x => Math.max(lv(x, 'vocal'), lv(x, 'rap'))) * 0.25 + avg(x => lv(x, 'variety')) * 0.1 + (vs ? (vs.tal.looks - 50) * 0.15 : 0)) * twMul(g);
 }
+// v252: 멤버가 예전보다 잘 크는 만큼(MATE_GROW) 그룹 실력이 오르고 팬도 따라 빨리 는다. 앨범으로 새로 느는 팬에, 그 나라 그룹 팬이 5천 명(IDOL_FAN.soft)을 넘으면 (5천 ÷ 팬)^IDOL_FAN.pow을 곱한다 (줄어드는 팬에는 곱하지 않는다)
+//   재 본 것(SIMC 아이돌, 데뷔 뒤 그룹 팬 가운데값 — 예전 → 누르지 않으면 → 지금): 2년 1.9만 → 2.3만 넘게 → 2.0만 · 5년 5.9만 → 7.1만 넘게 → 6.3만 · 8년 10.5만 → 12.7만 넘게 → 10.5만
+const IDOL_FAN = { soft: 5000, pow: 0.15 };
+function idolFanK(f) { return f > IDOL_FAN.soft ? Math.pow(IDOL_FAN.soft / f, IDOL_FAN.pow) : 1; }
 function newGroupName(s, size) {
   const used = new Set(s.usedNames || []);
   let n, tries = 0;
@@ -1284,6 +1291,7 @@ function idolRelease(s, t, c, debut, a) {
   if (main === 'kr') gain.jp = t.jpDebut ? Math.round(fanGainRaw(sc - 3, g.f.jp, 0.5, starCap(g.star, 'jp')) * langMult(p, 'jp')) : Math.round(pos * 0.04);
   else gain.kr = Math.round(pos * 0.05);
   gain.us = t.usDebut ? Math.round(fanGainRaw(sc - 6, g.f.us, 0.5, starCap(g.star, 'us')) * langMult(p, 'en')) : Math.round(pos * 0.02);
+  MK.forEach(m => { if (gain[m] > 0) gain[m] = Math.round(gain[m] * idolFanK(g.f[m])); }); // v252
   MK.forEach(m => { g.f[m] = U.clamp(g.f[m] + gain[m], 0, FANCAP[m]); });
   const wins = showWins(sc, groupFans(g)), ht = hitTrend(s, c, peak, wins);
   // 내 개인 팬 (v94): 외모 · 스타성, 그리고 노래(랩) · 춤 실력이 좋을수록 그룹 팬 중에서 나를 좋아하는 사람이 많다
@@ -1625,16 +1633,37 @@ function mateEqM(s, tm, k) {
   const ag = tm.t.ag && AG[tm.t.ag];
   return ag && AG_EQ.some(id => EQUIP[id].k.includes(k)) ? 1 + eqPct(ag.eq || 1) / 100 : 1;
 }
+// v252: 동료(밴드 멤버 · 아이돌 그룹 멤버 · 연습생 동기)도 혼자 연습하고 배우러 다닌다. 예전에는 같이 하는 연습 몫(한 달 1)뿐이라, 주인공이 일정 칸마다 연습하고 학원을 다니는 동안 동료는 10년에 절반쯤만 컸다
+//   혼자 연습하는 몫(mateSelfM): 성실성이 높을수록 갈수록 가파르게 — 성실성 20이면 0.55 · 45면 0.74 · 70이면 1.09 · 90이면 1.47 (한 달, 같이 하는 연습 1에 더한다)
+//   배우러 다니는 몫(mateOwnLes): 회사 소속(아이돌 그룹 · 기획사 밴드 · 내 회사 밴드)은 회사 트레이닝 0.7, 인디 밴드는 스무 살 전이면 학원 0.7,
+//     어른이면 밴드 벌이만큼 — 밴드 팬이 없으면 0.4 · 2천 명이면 0.58 · 2만 명부터 0.7 (서른다섯부터는 0.8배)
+//   둘 다 의욕(mateMot)만큼 달라지고, 그달의 바탕 연습(teamGrow의 noLes가 아닌 호출)에만 한 번 더한다. 내 회사 연습생 · 소속 그룹 · 직원(company.js)은 따로 밸런스를 잡아 둔 것이라 건드리지 않는다
+//   재 본 것(SIMC 밴드, 14~18세 결성 → 10년): 멤버가 큰 만큼 ÷ 내가 큰 만큼의 가운데값 58% → 90% · 같은 재능 · 같은 시작 레벨 · 성실성 45로 맞추면 49% → 80%
+const MATE_GROW = { self0: 0.5, self1: 1.2, co: 0.7, teen: 0.7, indie: 0.4, indieUp: 0.3, old: 0.8, les0: 2.2, les1: 0.1 };
+function mateSelfM(m) { const g = U.clamp(((m.tal || {}).grit != null ? m.tal.grit : 45) / 100, 0, 1); return MATE_GROW.self0 + MATE_GROW.self1 * g * g; }
+function mateOwnLes(s, tm, m) {
+  const G = MATE_GROW, a = pAge(s, m);
+  if (tm.k !== 'band' || tm.t.ag || ownCo(s, 'band')) return G.co;
+  if (a < 20) return G.teen;
+  const f = U.clamp(Math.log10(1 + (tm.o.f || 0)) / 4.3, 0, 1);
+  return (G.indie + G.indieUp * f * f) * (a >= 35 ? G.old : 1);
+}
+function mateOwn(s, tm, m) { return mateSelfM(m) + mateOwnLes(s, tm, m); }
+// v252: 외부 레슨(band_lesson — 석 달 · 한 사람에 한 달 50만 원)의 한 달 몫. 예전 1.5는 석 달에 0.3레벨쯤이라 값을 못 했다
+//   레슨은 수준에 맞는 선생을 붙이니 레벨이 높을수록 몫도 크다 (2.2 + 레벨 × 0.1). 보통 재능이면 석 달에 레슨 몫만으로 10레벨 +1.5 · 25레벨 +1.5 · 40레벨 +1.1쯤 (한계에 가까우면 덜 오른다)
+//   회사 연습실 배율(mateEqM)은 곱하지 않는다 (밖에서 받는 레슨)
+function mateLesM(m, k) { return MATE_GROW.les0 + MATE_GROW.les1 * lv(m, k); }
 // 멤버들이 한 달 동안 큰다. 밴드는 맡은 파트, 아이돌은 노래 · 춤 · 랩 (주 포지션이 더 많이). 외부 레슨을 다니는 동안은 더
-// v245: noLes — 켜 두는 일 '추가 합주'(idolev.js bandWaysMonth)처럼 같은 달에 한 번 더 부를 때는 레슨 몫을 다시 더하지 않는다
+// v245: noLes — 켜 두는 일 '추가 합주'(idolev.js bandWaysMonth)처럼 같은 달에 한 번 더 부를 때는 레슨 몫을 다시 더하지 않는다 (v252: 혼자 연습 · 배우러 다니는 몫도)
 function teamGrow(s, tm, base, noLes) {
-  const les = !noLes && (tm.t.lesT || 0) > s.t ? 1.5 : 0;
+  const les = !noLes && (tm.t.lesT || 0) > s.t;
   for (const m of tm.mem) {
-    const mot = mateMot(s, tm, m), main = tm.part(m);
+    const mot = mateMot(s, tm, m), main = tm.part(m), own = noLes ? 0 : mateOwn(s, tm, m);
     for (const k of tm.k === 'band' ? [main] : ['vocal', 'dance', 'rap']) {
       if (!has(m, k)) continue;
       matePot(m, k);
-      practice(s, m, k, (base + (k === main ? les : 0)) * mot * (k === main ? 1 : 0.6), mateEqM(s, tm, k));
+      practice(s, m, k, (base + own) * mot * (k === main ? 1 : 0.6), mateEqM(s, tm, k));
+      if (les && k === main) practice(s, m, k, mateLesM(m, k) * mot);
     }
     if (tm.k === 'band' && has(m, 'compose') && U.chance(0.3)) { matePot(m, 'compose'); practice(s, m, 'compose', 0.5 * mot); }
     m.contactT = s.t;
@@ -1796,6 +1825,11 @@ function bandPower(s, t) {
   const pw = (voc ? lv(voc, 'vocal') : 0) * 0.35 + (others.reduce((a, x) => a + pl(x), 0) / Math.max(1, others.length)) * 0.65;
   return pw * (bandMissing(t).length ? 0.6 : 1) * twMul(t.b); // v117: 팀워크만큼 0.8~1.2배
 }
+// v252: 멤버가 예전보다 잘 크는 만큼(MATE_GROW) 밴드 실력이 오르고 팬도 따라 빨리 는다. 팬이 느는 속도를 예전과 비슷하게 두려고, 밴드 팬이 2,500명(BAND_FAN.soft)을 넘으면 새로 느는 팬에 (2,500 ÷ 팬)^BAND_FAN.pow을 곱한다
+//   재 본 것(SIMC 밴드, 14~18세 결성, 밴드 팬 가운데값 — 예전 → 지금): 5년 1.06만 → 1.18만 · 8년 3.0만 → 3.2만 · 10년 5.9만 → 6.2만. 5천 석 넘는 공연장을 채운 밴드 10년 44% → 43%
+//   팬이 적은 밴드(클럽 · 소극장)는 그대로 두고 위쪽만 누른다 (v251 bandLiveRate와 같은 꼴). 클럽 공연 · 새 곡 · 페스티벌 · 버스킹 · 단독 공연 · 오프닝 · 투어(bandFansAdd)로 느는 팬에 모두 곱한다. 줄어드는 팬에는 곱하지 않는다
+const BAND_FAN = { soft: 2500, pow: 0.3 };
+function bandFanK(f) { return f > BAND_FAN.soft ? Math.pow(BAND_FAN.soft / f, BAND_FAN.pow) : 1; }
 function bandMate(s, k, base, o = {}) {
   return makeMusicMate(s, { rel: o.rel || '멤버', job: o.job || '밴드 멤버', met: o.met || '같은 밴드 멤버', aff: 45, tal: k === 'vocal' ? ['music', 'star'] : ['music', 'rhythm'], sk: Object.assign({ [k]: base }, U.chance(0.3) ? { compose: base - 6 } : {}) });
 }
@@ -1909,15 +1943,22 @@ function startBand(s, d, name) {
   return `밴드 「${name}」 ${partN(d.k)} 멤버가 됐다. 일정에 '밴드 활동'을 넣어야 합주와 공연을 한다.`;
 }
 // 구인 글을 보고 연락해 온 지원자 중에서 고른다
+const BAND_CAND = { fan: 0.35, age: 0.2, me: 0.45, gap0: 5, gap1: 0.2 };
 E({
   id: 'band_cands', cat: '밴드', title: '구인 글을 보고 연락이 왔다', tag: 'career',
   cond: s => trackOn(s, 'band'),
   init(s, d) {
     const t = s.tracks.band;
     const n = Math.min(3, U.int(1, 3) + (access(s) >= 0.9 ? 1 : 0));
-    const base = 10 + Math.log10(1 + t.b.f) * 3 + (t.st === 'signed' ? 8 : 0);
+    // v252: 지원자 실력은 밴드 이름값(팬 · 소속)만이 아니라 내 파트 실력과 내 나이도 따라온다 — 잘하는 사람 곁에는 비슷한 수준이 모이고, 나이가 찰수록 악기를 오래 잡은 사람이 온다
+    //   바탕 = 이름값(10 + 팬 자릿수 × 3, 소속이면 +8) × 0.35 + 나이 몫(14세 6 → 한 살에 2씩 → 26세부터 30) × 0.2 + 내 파트 레벨 × 0.45
+    //     14세 · 내 27레벨 · 팬 0명이면 17 (예전 10) · 20세 · 45레벨 · 팬 3천 명이면 31 (예전 20) · 25세 · 67레벨 · 팬 3만 명이면 44 (예전 23)
+    //   세 명은 실력이 눈에 띄게 갈린다: 한 명은 바탕보다 위, 한 명은 바탕쯤, 한 명은 아래 (벌어지는 폭 5 + 바탕 × 0.2 — 바탕 17이면 ±8 · 44면 ±14). 한두 명만 올 때는 셋 가운데 아무나
+    //   나이는 예전 그대로 내 나이 ±3살 (13세부터 — makeMusicMate)
+    const fanB = 10 + Math.log10(1 + t.b.f) * 3 + (t.st === 'signed' ? 8 : 0), ageB = U.clamp(6 + (age(s) - 14) * 2, 6, 30);
+    const base = fanB * BAND_CAND.fan + ageB * BAND_CAND.age + lv(me(s), t.b.my) * BAND_CAND.me, gap = BAND_CAND.gap0 + base * BAND_CAND.gap1, off = U.shuffle([1, 0, -1]);
     d.c = [];
-    for (let i = 0; i < n; i++) d.c.push(bandMate(s, d.k, base + U.normal(0, 6), { rel: '업계', job: '밴드 지망생', met: '밴드 구인 글' }).id);
+    for (let i = 0; i < n; i++) d.c.push(bandMate(s, d.k, base + off[i] * gap, { rel: '업계', job: '밴드 지망생', met: '밴드 구인 글' }).id);
   },
   text: (s, d) => `${partN(d.k)} 구인 글을 보고 ${d.c.length}명이 연락해 왔다. 누구와 같이 할까?\n\n` + d.c.map(id => { const m = s.people[id]; return `· ${m.name} (${pAge(s, m)}세 · ${TRAIT_BY[m.trait].n}) — ${partN(d.k)} ${lvSee(s, m, d.k)}레벨${potTok(me(s), m, d.k, seeExact(s, m), !canScout(me(s), d.k))}${has(m, 'compose') ? ` · 작곡 ${lvSee(s, m, 'compose')}레벨` : ''}`; }).join('\n'),
   ch: (s, d) => d.c.map(id => { const m = s.people[id]; return { t: `${josa(m.name, '과와')} 같이 한다`, ok: s => trackOn(s, 'band') && (bandMissing(s.tracks.band).includes(d.k) || (d.k === 'keyboard' && !bandHasKeys(s.tracks.band))), f: s => addBandMember(s, m, d.k, '구인 글') }; }).concat([{ t: '마음에 드는 사람이 없다', f: () => '이번 지원자들과는 함께하지 않기로 했다.' }]),
@@ -1947,6 +1988,7 @@ E({
     s.tracks.band.b.tw = Math.min(50, 20 + Math.floor((t.months || 0) / 2)); // 데뷔조로 같이 연습한 만큼 팀워크를 안고 시작한다 (v117)
     t.debt = 0;
     s.tracks.band.b.f = ag.tier * U.int(1500, 4000);
+    s.tracks.band.c0 = bandC0(s.tracks.band); // v252
     t.st = 'ended'; t.endNote = `${ag.n} 연습생 → 밴드 ${josa(`「${d.name}」`, '으로')} 데뷔`; t.hist.push(t.endNote);
     queueEv(s, 'band_relres', 1, { q: boughtQ(ag.tier), self: false, title: songTitle(), debut: true, c: U.chance(0.5) ? s.trend : U.pick(TRENDS) });
     milestone(s, `${age(s)}세에 ${ag.n} 밴드 「${d.name}」의 ${josa(partN(t.part), '으로')} 데뷔했다.`);
@@ -1962,15 +2004,20 @@ function endBand(s, why) {
 }
 function signBand(s, o) {
   const t = s.tracks.band, ag = AG[o.ag];
-  Object.assign(t, { st: 'signed', ag: o.ag, agN: ag.n, tier: ag.tier, cut: o.cut, contract: o.months, cm: 0, debt: 0, fromTr: false, firstPay: false });
+  Object.assign(t, { st: 'signed', ag: o.ag, agN: ag.n, tier: ag.tier, cut: o.cut, contract: o.months, cm: 0, debt: 0, fromTr: false, firstPay: false, rn: null, rnw: null, rnW: null, spec: null, c0: bandC0(t) }); // v252: c0 — 계약 동안의 성과 기준 (밴드 재계약)
   milestone(s, `${age(s)}세에 밴드 ${josa(`「${t.b.name}」`, '이가')} ${josa(ag.n, '과와')} 계약했다.`);
   return `밴드 ${josa(`「${t.b.name}」`, '이가')} ${josa(ag.n, '과와')} 계약했다. (${yrs(o.months)} · 회사 몫 ${pctN(o.cut)}) 이제 회사가 앨범과 홍보를 맡는다.`;
 }
+// v252: d.rnw — 계약 만료 때의 협상 (재계약 d.renew, 또는 다른 회사로 옮기기). 아직 옛 회사와 계약 중이어도 막지 않고, 내려놓거나 깨지면 만료 창으로 돌아간다. 특약(BAND_SPEC) 하나를 요구할 수 있다 (아래 '밴드 재계약')
 NEGO.band = {
-  what: '밴드 전속 계약이다. 회사가 앨범과 홍보를 맡는다.',
-  block: s => agencyContract(s) ? contractWhy(s) : !trackOn(s, 'band') ? '지금은 밴드 활동을 하고 있지 않다' : '',
-  sign: (s, d) => { if (d.bonus) earn(s, d.bonus, '전속 계약금', 'band'); return signBand(s, d); },
-  refuse: (s, d) => `${d.agN}의 영입 제안을 거절했다.`,
+  what: d => d.rnw ? (d.renew ? '밴드 재계약이다. 회사가 앨범과 홍보를 계속 맡는다. 계약금은 내 몫이다.' : '밴드 전속 계약이다. 지금 회사와의 계약이 끝나는 대로 옮긴다. 계약금은 내 몫이다.') : '밴드 전속 계약이다. 회사가 앨범과 홍보를 맡는다.',
+  block: (s, d) => d && d.rnw ? (bandRnOn(s) ? '' : '계약 이야기가 이미 끝났다') : agencyContract(s) ? contractWhy(s) : !trackOn(s, 'band') ? '지금은 밴드 활동을 하고 있지 않다' : '',
+  sign: (s, d) => { if (d.rnw) return bandRnSign(s, d); if (d.bonus) earn(s, d.bonus, '전속 계약금', 'band'); return signBand(s, d); },
+  refuse: (s, d) => d.rnw ? bandRnBack(s, d) : `${d.agN}의 영입 제안을 거절했다.`,
+  lost: (s, d) => d.rnw ? bandRnLost(s, d) : `${d.agN}에서 계약 이야기를 없던 일로 하자고 했다.` + fx(s, { stress: 5 }),
+  asks: d => d.rnw ? Object.keys(BAND_SPEC).map(k => ({ k: 'spec', t: BAND_SPEC[k].ask, h: BAND_SPEC[k].h, to: x => { x.spec = k; }, done: x => `특약을 넣기로 했다 — ${BAND_SPEC[k].n}.` })) : [],
+  terms: d => d.spec && BAND_SPEC[d.spec] ? [`특약 — ${NOW(BAND_SPEC[d.spec].n)}`] : [],
+  backT: d => d.rnw ? '이 조건은 내려놓고 다시 생각한다' : '', // 만료 때의 협상은 그만둬도 만료 창으로 돌아갈 뿐이다
 };
 // 계약을 중간에 깨면 남은 기간만큼 위약금을 문다 (밴드는 인디로 돌아간다)
 function bandBreakPen(t) { return Math.max(500e4, Math.max(0, t.contract - t.cm) * 50e4 * t.tier); }
@@ -2010,6 +2057,7 @@ CAREERS.band = {
     const R = [];
     R.push(['소속', t.st === 'signed' ? `${t.agN} (${TIER_N[t.tier]} 기획사) · 회사 몫 ${pctN(t.cut)}` : t.st === 'forming' ? '아직 결성 전' : '인디']);
     if (t.st === 'signed' && t.debt > 0) R.push(['갚을 비용', fmtWon(t.debt)]);
+    if (t.st === 'signed' && t.spec && BAND_SPEC[t.spec]) R.push(['특약', BAND_SPEC[t.spec].n]); // v252
     R.push(['밴드 팬', fmtFans(t.b.f)]);
     if (t.st !== 'forming') R.push(['팀워크', twWord(t.b)]);
     R.push(['발표곡', `${t.rel}곡${t.bestPeak ? ` · 최고 ${t.bestPeak}위` : ''}`]);
@@ -2022,7 +2070,7 @@ CAREERS.band = {
   actions(s, t) {
     if (!['forming', 'indie', 'signed'].includes(t.st)) return [];
     const A = [];
-    if (t.st === 'signed') { const pen = bandBreakPen(t); A.push({ t: '회사와 계약 해지', h: `계약이 ${Math.max(0, t.contract - t.cm)}개월 남았다 · 위약금 ${fmtWon(pen)} · 밴드는 인디로 돌아간다`, ok: true, danger: true, confirm: `${josa(t.agN, '과와')}의 계약을 해지할까요? 위약금 ${fmtWon(pen)}을 물어야 해요.`, run: s => { s.debt += pen; const n = t.agN; t.hist.push(`${n} (계약 해지)`); t.exAg = t.ag; t.st = 'indie'; t.ag = null; t.agN = ''; t.tier = 0; t.cut = 0; t.nextRel = U.int(3, 6); t.subSong = t.subLyr = false; return `${josa(n, '과와')}의 계약을 해지했다. 밴드는 다시 인디가 됐다.` + fx(s, { rep: -3 }); } }); }
+    if (t.st === 'signed') { const pen = bandBreakPen(t); A.push({ t: '회사와 계약 해지', h: `계약이 ${Math.max(0, t.contract - t.cm)}개월 남았다 · 위약금 ${fmtWon(pen)} · 밴드는 인디로 돌아간다`, ok: true, danger: true, confirm: `${josa(t.agN, '과와')}의 계약을 해지할까요? 위약금 ${fmtWon(pen)}을 물어야 해요.`, run: s => { s.debt += pen; const n = t.agN; t.hist.push(`${n} (계약 해지)`); t.exAg = t.ag; t.st = 'indie'; t.ag = null; t.agN = ''; t.tier = 0; t.cut = 0; t.nextRel = U.int(3, 6); t.subSong = t.subLyr = false; t.spec = t.rn = t.rnw = t.rnW = t.c0 = null; return `${josa(n, '과와')}의 계약을 해지했다. 밴드는 다시 인디가 됐다.` + fx(s, { rep: -3 }); } }); }
     if (t.st === 'forming') A.push({ t: '밴드 만들기 그만두기', ok: true, danger: true, run: s => { for (const m of bandMembers(s, t)) { m.rel = '친구'; } t.st = 'ended'; t.endNote = `밴드 「${t.b.name}」 (결성 전에 그만둠)`; t.hist.push(t.endNote); return '밴드 만들기를 그만뒀다.'; } });
     else A.push({ t: '밴드 그만두기', h: t.st === 'signed' ? `계약 중에 나가면 위약금 ${fmtWon(1000e4 * t.tier)}` : '멤버들에게 미안하지만 혼자 나온다', ok: true, danger: true, confirm: '정말 밴드를 그만둘까요?', run: s => { if (t.st === 'signed') s.debt += 1000e4 * t.tier; endBand(s, '탈퇴'); return '밴드를 그만뒀다.'; } });
     return A;
@@ -2043,6 +2091,8 @@ CAREERS.band = {
       const k = want.filter(k => lv(x, k) >= 8).sort((a, b) => lv(x, b) - lv(x, a))[0], p = bandAskP(s, x);
       A.push({ t: `${x.name}에게 ${josa(partN(k), '을를')} 맡아 달라고 하기`, h: `${x.rel} · ${partN(k)} ${lvSee(s, x, k)}레벨 · ${relWord(x)} · 들어줄 가능성 ${fmtPct(p)}`, ok: true, run: s => { x.bandAskT = s.t; if (U.chance(p)) return addBandMember(s, x, k, '아는 사이'); aff(x, -3); return `${x.name}에게 같이 하자고 했지만, 지금은 어렵다며 거절했다.`; } });
     }
+    // v252: 멤버 내보내기 (파트가 다 차면 멤버를 바꿀 길이 없었다). 따로 묶음(sec)으로 맨 아래에 — 되돌릴 수 없는 일이라 danger (자동 플레이 봇은 누르지 않는다)
+    if (bandMembers(s, t).length) { const why = bandKickWhy(s, t); A.push({ sec: '🚪 멤버 내보내기', t: '멤버 내보내기', h: '누구를 내보낼지 고른다 · 그 멤버와 남은 멤버들의 사이 · 팀워크 ↓ · 되돌릴 수 없다', ok: !why, why, danger: true, btn: '고르기', run: s => { fireEvent(s, 'band_kick', {}); return ''; } }); }
     return A;
   },
   monthly(s, t) {
@@ -2052,12 +2102,13 @@ CAREERS.band = {
     const n = slotsOn(s, 'c_band'), p = me(s), mem = bandMembers(s, t);
     // 멤버를 모으는 동안에는 혼자 또는 모인 멤버끼리 연습만 한다
     if (t.st === 'forming') {
-      if (n) { practice(s, p, t.b.my, 1 * n, 1); for (const m of mem) { matePot(m, t.b.part[m.id]); practice(s, m, t.b.part[m.id], 0.6); m.contactT = s.t; } twAdd(t.b, 0.3); if (typeof bandWaysMonth === 'function') bandWaysMonth(s, t); } // v245: 멤버가 모였으면 켜 둔 일(추가 합주 · 멤버 봐 주기 · 멤버 챙기기)도 한다
+      if (n) { practice(s, p, t.b.my, 1 * n, 1); for (const m of mem) { matePot(m, t.b.part[m.id]); practice(s, m, t.b.part[m.id], 0.6 + (typeof bandTm === 'function' ? mateOwn(s, bandTm(s, t), m) : 0)); m.contactT = s.t; } twAdd(t.b, 0.3); if (typeof bandWaysMonth === 'function') bandWaysMonth(s, t); } // v245: 멤버가 모였으면 켜 둔 일(추가 합주 · 멤버 봐 주기 · 멤버 챙기기)도 한다
       if (t.months === 12) addLog(s, `밴드 「${t.b.name}」 멤버를 1년째 모으는 중이다. 아직 ${bandMissing(t).map(partN).join('·')} 자리가 비어 있다.`, 'career');
       return;
     }
     if (calM(s) === 11) musicAwards(s, t, t.b.name, musicRookie(s, t.rel > 0), 'band');
-    if (t.st === 'signed') { t.cm++; if (t.cm >= t.contract) queueEv(s, 'band_contract', 0); }
+    // v252: 계약이 끝나기 반년 전에 회사가 재계약 이야기를 꺼낸다 (성적이 회사 기대에 많이 못 미치면 꺼내지 않는다 — bandRnVal)
+    if (t.st === 'signed') { t.cm++; if (t.cm >= t.contract) queueEv(s, 'band_contract', 0); else if (t.contract - t.cm === 6 && !t.rn && !hasQ(s, 'band_renego') && bandRnVal(s, t) >= -0.4) queueEv(s, 'band_renego', 0); }
     if (!n && t.st === 'indie') { t.idle++; twAdd(t.b, -1); if (t.idle >= 6) queueEv(s, 'band_idle', 0); return; }
     t.idle = 0;
     // v245: 시기(합주 · 새 곡 작업 · 활동)에 따라 연습 · 팬 · 스트레스가 다르다. 한 주기(평균 7.5달)로 보면 예전(연습 1.3 · 팬 1 · 스트레스 2)과 같다 (idolev.js BAND_PH_M에 계산)
@@ -2073,7 +2124,7 @@ CAREERS.band = {
     for (const m of mem) { if (U.chance(0.1)) { bond(s, m, -U.int(3, 8)); twAdd(t.b, -1); } else bond(s, m, U.int(0, 2)); }
     // 클럽 공연: 팬이 조금씩 는다
     const pw = bandPower(s, t);
-    const g = Math.max(0, Math.round((pw - 6) * U.fl(1.2, 3) * (1 + Math.log10(1 + t.b.f) / 3) * access(s) * (t.st === 'signed' ? 1.8 : 1) * Math.max(1, n) * PM.fan * Math.max(0, 1 - t.b.f / starCap(55, 'kr'))));
+    const g = Math.max(0, Math.round((pw - 6) * U.fl(1.2, 3) * (1 + Math.log10(1 + t.b.f) / 3) * access(s) * (t.st === 'signed' ? 1.8 : 1) * Math.max(1, n) * PM.fan * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(55, 'kr'))));
     t.b.f += g; s.fans.kr += Math.round(g * 0.35 * popSpeed(s) * myRoom(s, 'kr'));
     if (t.b.f >= 300) { const live = (45e4 + Math.min(t.b.f, 2e4) * 180 + Math.max(0, t.b.f - 2e4) * 270) * awMul(s, 'band'); if (t.st === 'signed') bandIncome(s, t, live, '공연 정산'); else earn(s, Math.round(live / (mem.length + 1) * coldPayM(s, 'band')), '공연 수입'); }
     addStress(s, PM.st * pm(s, 'crowdStress'));
@@ -2171,6 +2222,7 @@ E({
     if (cRunN(t.b, d.c) >= C_TIRE_N) d.c = U.pick(TRENDS.filter(x => x !== d.c)); // v235: 회사는 질린 분위기를 또 밀지 않는다
     d.alt = U.shuffle(TRENDS.filter(x => x !== d.c)).slice(0, 2);
     d.p = U.clamp(0.3 + Math.log10(1 + t.b.f) / 20 + (s.rep - 50) / 200, 0.2, 0.85);
+    if (bandSpec(t, 'say')) d.p = Math.min(0.95, d.p + BAND_SPEC_SAY); // v252: 특약
   },
   text: (s, d) => `${josa(s.tracks.band.agN, '이가')} 구해 온 새 곡 「${d.title}」 회의가 열렸다. 회사는 '${d.c}' 컨셉으로 가려고 한다. 요즘 차트에선 '${s.trend}' 컨셉이 강세다.`,
   ch(s, d) {
@@ -2197,6 +2249,7 @@ E({
     const ck = chartRank(s, sc, t.b.f); d.peak = ck.peak; d.cn = ck.cn; d.ht = false; // 밴드는 음악방송 1위가 없어 유행을 바꾸지 않는다 (v166)
     jpopWork(s, 'band', sc);
     d.gain = fanGainRaw(sc, t.b.f, t.st === 'signed' ? 1 : 0.6, starCap(60, 'kr'));
+    if (d.gain > 0) d.gain = Math.round(d.gain * bandFanK(t.b.f)); // v252
     t.b.f = Math.max(0, t.b.f + d.gain);
     // 흥행 실패: 소속사가 있는데 차트에 못 들었거나, 인디인데 팬이 오히려 줄었을 때 (멤버 의욕 · '가라앉은 연습실')
     teamRel(s, 'band', t, d.peak, !d.peak && (t.st === 'signed' || d.gain <= 0));
@@ -2216,8 +2269,9 @@ E({
     // v154: 다음 곡 기획은 3~6달 뒤 (기획 → 선정 → 편곡 · 녹음이 석 달 걸려서, 곡 간격은 예전처럼 6~9달)
     t.rel++; musicRookie(s, true); t.nextRel = U.int(3, 6); t.alb = null; t.yearBest = Math.max(t.yearBest || 0, sc);
     if (d.peak && (!t.bestPeak || d.peak < t.bestPeak)) t.bestPeak = d.peak;
+    if (t.c0 && t.st === 'signed' && d.peak && (!t.c0.best || d.peak < t.c0.best)) t.c0.best = d.peak; // v252: 이번 계약 동안 가장 좋은 순위
     // 발매 결과 카드 (v118 UI C1)
-    d.card = songCardMake({ fq: f0, t: d.title, by: `밴드 「${t.b.name}」`, peak: d.peak, fans: [['밴드 팬', d.gain], ['내 팬', my]], pay: d.pay, bill: d.bill }, bandReactF(s, t, d, cf).concat(tire ? [cTireF(tire)] : []), sc, t);
+    d.card = songCardMake({ fq: f0, indie: t.st !== 'signed' && !ownCo(s, 'band'), t: d.title, by: `밴드 「${t.b.name}」`, peak: d.peak, fans: [['밴드 팬', d.gain], ['내 팬', my]], pay: d.pay, bill: d.bill }, bandReactF(s, t, d, cf).concat(tire ? [cTireF(tire)] : []), sc, t);
     if (d.ht) hitTrendGo(s, d.c, d.title, `밴드 「${t.b.name}」`);
     if (d.mk) d.card.mk = d.mk;
     // 무대 창 (12-3): 인디는 클럽 공연, 소속사가 있으면 쇼케이스. 첫 곡이거나 차트에 든 곡이 '중요할 때'
@@ -2315,7 +2369,7 @@ const BAND_FESTS = [
 // 페스티벌 무대 (v117 밸런스 C1): 관객 대부분이 아직 우리 팬이 아니라서, 기존 팬 반응 없이 새로 반한 사람만 센다 (최소 100명)
 function bandFestPlay(s, d) {
   const t = s.tracks.band, sc = U.clamp(bandPower(s, t) + U.normal(0, 8) + 20 - coldSc(s, 'band'), 0, 100);
-  const g = Math.max(100, Math.round(Math.pow(10, sc / 18) * (d.mult || 1) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))));
+  const g = Math.max(100, Math.round(Math.pow(10, sc / 18) * (d.mult || 1) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))));
   t.b.f += g;
   // 정산서 (v118 UI C2): 소속사가 있으면 회사 몫을 떼고, 멤버끼리 나눈다
   d.pay = Math.round(t.st === 'signed' ? bandIncome(s, t, d.fee, '페스티벌 출연료') : billPay(s, { rev: d.fee, n: bandMembers(s, t).length + 1, team: '밴드', what: '페스티벌 출연료', job: 'band' }).share) || 0;
@@ -2348,6 +2402,49 @@ function bandMemOut(s, t, m) {
   t.b.members = t.b.members.filter(x => x !== m.id); delete t.b.part[m.id]; m.rel = '전 멤버'; twAdd(t.b, -10);
   return `${josa(m.name, '이가')} 밴드를 나갔다. ${partN(k)} 자리가 비었다.${BAND_NEED.includes(k) ? ' 새 멤버를 구하기 전까지는 공연이 예전 같지 않고, 새 곡도 낼 수 없다.' : ''}`;
 }
+// ───── v252: 멤버 내보내기 (직업 창 '그룹' 탭 맨 아래 — CAREERS.band.grpActs) ─────
+// 누구를 내보낼지 고르고(band_kick) 한 번 더 확인한 뒤 내보낸다 (bandKick → bandMemOut). 나간 자리는 다시 구해야 한다
+//   그 멤버와의 사이 -25 · 남은 멤버들과의 사이 -4씩 · 팀워크 -14 (bandMemOut의 -10에 -4 더). 가깝게 지내던 멤버(친밀도 60부터)면 -35 · -8씩 · -18
+//   할 수 없는 때: 군 복무 · 새 곡 작업 중(기획 ~ 발매) · 잡아 둔 무대(단독 공연 · 투어 · 오프닝 · 페스티벌)가 있을 때 · 재계약 이야기가 오가는 중 · 내보낸 지 1년이 안 됐을 때 (t.kickT)
+//   기획사 소속이면 회사가 동의해야 한다: 맡은 파트 실력이 밴드 평균(나까지 넣어)에 못 미치는 멤버만 내보낼 수 있다
+function bandKickWhy(s, t) {
+  if (!t || !t.b || !['forming', 'indie', 'signed'].includes(t.st) || !bandMembers(s, t).length) return '내보낼 멤버가 없다';
+  if (s.army) return '군 복무 중';
+  if ((t.kickT || 0) > s.t) return '멤버를 내보낸 지 1년이 지나야 한다';
+  if (t.st !== 'forming' && (t.alb || musRelQ(s, 'band'))) return '새 곡 작업을 마친 뒤에 할 수 있다';
+  if (hasQ(s, 'band_fest_play') || (typeof BAND_BIG_EVS !== 'undefined' && BAND_BIG_EVS.some(id => hasQ(s, id)))) return '잡아 둔 무대를 마친 뒤에 할 수 있다';
+  if (['band_renego', 'band_contract', 'band_rn_mem', 'band_leave', 'band_fight_end', 'band_dir_leave'].some(id => hasQ(s, id))) return '지금은 다른 이야기가 오가는 중이다';
+  return '';
+}
+function bandAvgLv(s, t) { const A = [lv(me(s), t.b.my)].concat(bandMembers(s, t).map(x => lv(x, t.b.part[x.id]))); return A.reduce((a, v) => a + v, 0) / A.length; }
+// 회사가 반대하는가 (기획사 소속일 때만)
+function bandKickVeto(s, t, m) { return t.st === 'signed' && lv(m, t.b.part[m.id]) >= bandAvgLv(s, t); }
+function bandKick(s, t, m) {
+  if (!t.b.members.includes(m.id)) return `${josa(m.name, '은는')} 이미 밴드를 떠났다.`;
+  const close = m.aff >= 60, rest = bandMembers(s, t).filter(x => x.id !== m.id);
+  const out = bandMemOut(s, t, m);
+  bond(s, m, close ? -35 : -25);
+  for (const x of rest) bond(s, x, close ? -8 : -4);
+  twAdd(t.b, close ? -8 : -4);
+  t.kickT = s.t + 12;
+  return `${m.name}에게 밴드를 나가 달라고 했다. ${close ? `가깝게 지내던 ${josa(m.name, '은는')} 한참 말이 없다가 악기를 챙겨 나갔다.` : `${josa(m.name, '은는')} 굳은 얼굴로 악기를 챙겨 나갔다.`} ${out}${rest.length ? ' 남은 멤버들도 말수가 줄었다.' : ''}` + fx(s, { stress: close ? 8 : 4 });
+}
+E({
+  id: 'band_kick', cat: '밴드', title: '멤버 내보내기', tag: 'career', bg: 'jamroom',
+  cond: s => trackOn(s, 'band') && !!s.tracks.band.b,
+  init(s, d) { if (bandKickWhy(s, s.tracks.band)) d.skip = true; },
+  text: (s, d) => {
+    const t = s.tracks.band;
+    return `누구에게 밴드를 나가 달라고 할까? 한번 내보내면 되돌릴 수 없고, 남은 멤버들의 마음도 편하지 않다. 나간 자리는 직업 창 '그룹' 탭에서 다시 구해야 한다.${t.st === 'signed' ? `\n\n${josa(t.agN, '과와')} 계약한 밴드라 회사가 동의해야 한다. 회사는 실력이 밴드 평균에 못 미치는 멤버만 내보내는 데 동의한다.` : ''}\n\n` + bandMembers(s, t).map(m => `· ${m.name} (${pAge(s, m)}세 · ${TRAIT_BY[m.trait].n}) — ${partN(t.b.part[m.id])} ${lvi(m, t.b.part[m.id])}레벨 · ${relWord(m)}`).join('\n');
+  },
+  ch: (s, d) => {
+    const t = s.tracks.band;
+    return bandMembers(s, t).map(m => {
+      const k = t.b.part[m.id], veto = bandKickVeto(s, t, m);
+      return { t: `${m.name}(${partN(k)})에게 나가 달라고 한다`, h: veto ? `${josa(t.agN, '이가')} 동의하지 않는다 · 밴드에서 실력이 처지지 않는다` : `${m.aff >= 60 ? '가깝게 지내던 멤버라 남은 멤버들이 더 크게 흔들린다' : '남은 멤버들과의 사이 · 팀워크 ↓'}${BAND_NEED.includes(k) ? ' · 새 멤버를 구할 때까지 새 곡과 공연이 멈춘다' : ''}`, ok: s => !veto && !bandKickWhy(s, t), confirm: `정말 ${josa(m.name, '을를')} 내보낼까요?\n되돌릴 수 없어요.`, f: s => bandKick(s, t, m) };
+    }).concat([{ t: '아무도 내보내지 않는다', f: () => '' }]);
+  },
+});
 E({
   id: 'band_leave', cat: '밴드', title: '멤버가 나가겠다고 한다', tag: 'career',
   cond: s => trackOn(s, 'band') && bandMembers(s, s.tracks.band).length > 0,
@@ -2363,16 +2460,302 @@ E({
     ];
   },
 });
+// ════════ v252: 밴드 재계약 ════════
+// 예전: 계약이 끝나면 '재계약(몫 -10%p · 4년 고정)'과 '인디로' 둘 중에서만 골랐다. 이제 아이돌 · MCN처럼 이야기가 여러 단계로 오간다
+//   ① 만료 반년 전 '재계약 이야기'(band_renego): 일찍 도장 · 멤버들과 상의 · 조건을 끝까지 따지기 · 다른 회사 알아보기 → t.rn
+//   ② 만료 '밴드 계약 만료'(band_contract): 지난 계약의 성과 · 회사가 내민 조건(없을 수도 있다) · 멤버 한 명 한 명의 마음 · 다른 회사의 제안(0~2곳)
+//   ③ 조건 협상(inbox.js contract_nego · NEGO.band): 몫 · 기간 · 계약금 · 특약 하나. 내려놓으면 ②로 돌아오고(요구했던 것은 그대로 남는다), 회사가 거둬들이면 그 제안만 사라진 채 ②로 돌아온다
+//   ④ 정한 뒤: 바람과 다르게 된 멤버는 사이가 내려가고, 바람이 굳은데 사이까지 낮으면 나가겠다고 한다 (band_rn_mem — 붙잡을 기회 한 번). 그만두려던 멤버는 설득해 볼 수 있다
+// 적어 두는 값 (모두 예전 세이브에는 없다 — 없으면 그때 만든다):
+//   t.rn   재계약 이야기에서 고른 태도 ('talk' · 'hold' · 'look' · 'caught'). 일찍 도장을 찍었으면 계약이 바로 4년 늘고 t.rn은 비운다
+//   t.rnW  { ag, w } 상의해서 미리 들어 둔 멤버들의 마음 (만료 때 그대로 쓴다)
+//   t.rnw  { ag, v, offer, alts, wish, heard, perf, lost } 만료 창의 내용. 한 번 정해지면 창을 다시 열어도 그대로다. 끝나면 지운다
+//   t.c0   { f, rel, best, top } 이번 계약을 맺을 때의 밴드 팬 · 발표곡 수와, 계약 동안 가장 좋은 순위 · 가장 큰 공연장 (성과 한눈에). 없는 예전 세이브는 작품 기록에서 어림한다
+//   t.spec 특약 ('say' · 'prod' · 'live') — 회사를 나오면 사라진다
+// 군 복무 중에는 직업의 한 달이 돌지 않아 계약 기간도 멈춘다 (game.js tick). 임신 · 자숙 · 아플 때는 계약이 그대로 흘러 만료 창이 뜬다 (서류 일이라 그대로 둔다)
+// 내 회사 소속 밴드(ownCo)는 st가 'indie'라 계약이 없다 — 이 흐름과 상관없다
+
+// 특약: 이미 있는 갈고리에만 얹는다
+//   say  새 곡 회의에 늘 들어간다(musSay) · 내가 낸 컨셉이 받아들여질 가능성 +25%p (band_meet · band_cb의 d.p)
+//   prod 회사가 만드는 새 곡 완성도 +3 (musAlbStart)
+//   live 단독 공연 · 지방 투어 이야기가 1년이 아니라 여덟 달 뒤에 다시 나온다 (idolev.js bandLiveGap · bandTourGap)
+const BAND_SPEC = {
+  say: { n: '음악은 우리가 정한다', ask: '특약: 음악은 우리가 정하게 해 달라고 한다', h: '새 곡 회의에 늘 들어가고, 우리가 낸 컨셉이 더 잘 통한다' },
+  prod: { n: '제작비를 더 쓴다', ask: '특약: 새 곡 제작비를 더 써 달라고 한다', h: '회사가 만드는 새 곡이 조금 더 잘 나온다' },
+  live: { n: '공연을 더 자주 잡는다', ask: '특약: 공연을 더 자주 잡아 달라고 한다', h: '단독 공연과 지방 투어 이야기가 더 자주 나온다' },
+};
+const BAND_SPEC_SAY = 0.25, BAND_SPEC_PROD = 3, BAND_SPEC_GAP = 8;
+function bandSpec(t, k) { return !!t && t.st === 'signed' && t.spec === k; }
+function bandC0(t) { return { f: t.b.f, rel: t.rel || 0, best: 0, top: -1 }; }
+// 계약이 끝나 이야기가 오가는 중인가
+function bandRnOn(s) { const t = s.tracks.band; return !!t && !!t.b && t.st === 'signed' && (t.cm || 0) >= (t.contract || 0); }
+// 지난 계약 기간의 성과
+function bandCtrPerf(s, t) {
+  const c = t.c0, by = `「${t.b.name}」`, a0 = Math.floor((s.t - (t.cm || 0)) / 12);
+  const W = (s.works || []).filter(w => w.by === by && w.a >= a0);
+  let best = c ? c.best || 0 : 0, top = c && c.top != null ? c.top : -1;
+  if (!c) for (const w of W) {
+    if (w.type === '밴드 싱글' && w.card && w.card.peak && (!best || w.card.peak < best)) best = w.card.peak;
+    if (w.type === '단독 공연') top = Math.max(top, SOLO_VENUE.findIndex(V => V.n === w.title));
+  }
+  return { f0: c ? c.f : null, rel: c ? Math.max(0, (t.rel || 0) - (c.rel || 0)) : W.filter(w => w.type === '밴드 싱글').length, best, top };
+}
+// 회사가 이 밴드를 얼마나 붙잡고 싶은가 (숨은 값). 0이 '회사 크기에 걸맞은 밴드'
+//   밴드 팬이 회사 크기의 기대(소형 4천 · 중형 2만 5천 · 대형 12만 5천 명)의 몇 배인가(자릿수) + 계약 동안 팬이 는 만큼 + 차트 성적(10위 안 +0.35 · 50위 안 +0.15 · 차트에 든 곡이 없으면 -0.2) - 요즘 연달아 흥행 실패 0.2
+const BAND_RN_EXP = [3.4, 3.6, 4.4, 5.1];
+function bandRnVal(s, t) {
+  const f = t.b.f, P = bandCtrPerf(s, t);
+  let v = Math.log10(1 + f) - (BAND_RN_EXP[t.tier] || 3.6);
+  if (P.f0 != null) v += U.clamp(Math.log10((1 + f) / (1 + P.f0)), -0.5, 1) * 0.4;
+  v += P.best ? (P.best <= 10 ? 0.35 : P.best <= 50 ? 0.15 : 0) : -0.2;
+  if ((t.relFlops || 0) >= 2) v -= 0.2;
+  return v;
+}
+function bandRnTop(f) { return f >= 1.5e5 ? 3 : f >= 2e4 ? 2 : f >= 4000 ? 1 : 0; }
+// 계약금 (내 몫): 첫 계약의 영입 제안(scoutOffer — 팬 한 명에 15~45원 + 회사 크기 한 단계에 800만 원)과 같은 크기로 맞춘다. 재계약이 첫 계약보다 적으면 이상하다
+//   지금 회사의 재계약: (팬 × 15~30원 + 회사 크기 × 800만 원) × 붙잡고 싶은 만큼(0.3~1.5배 — 0.6 + v × 0.5). 알아보다 들켰으면 0.6배
+//   일찍 도장: (팬 × 20원 + 회사 크기 × 800만 원) × 붙잡고 싶은 만큼 × 0.8 (확실한 대신 조금 적다)
+//   다른 회사의 제안: 팬 × 15~45원 + 그 회사 크기 × 800만 원 (영입 제안과 같은 식)
+//   재 본 것(팬 10만 명 · 소형 회사 · 회사가 꽤 붙잡고 싶어 할 때): 재계약 1,240만~1,420만 원 · 일찍 도장 1,040만 원 · 다른 소형 회사 950만~1,250만 원 · 다른 중형 회사 1,750만~2,040만 원 (예전 값은 310만~380만 · 620만~990만 원이었다)
+const BAND_RN_PER = 800e4;
+function bandRnBonus(t, v, lo, hi, k = 1) { return Math.round((t.b.f * U.fl(lo, hi) + t.tier * BAND_RN_PER) * U.clamp(0.6 + v * 0.5, 0.3, 1.5) * k / 1e5) * 1e5; }
+// 회사가 내미는 재계약 조건. 성적이 많이 모자라면 아예 제안하지 않는다 (v -0.7이면 24% · -1이면 48% · -1.4부터 80%)
+//   회사 몫: 아주 잘됐으면 -15%p · 잘됐으면 -10%p · 무난하면 -5%p · 조금 모자라면 그대로 · 많이 모자라면 +5%p (계약금도 없다). 다른 회사를 알아보다 들켰으면 5%p 더 나쁘고 계약금은 0.6배
+function bandRnOffer(s, t, v) {
+  if (U.chance(U.clamp((-0.4 - v) * 0.8, 0, 0.8))) return null;
+  const d = (v >= 0.8 ? -0.15 : v >= 0.3 ? -0.1 : v >= -0.1 ? -0.05 : v >= -0.4 ? 0 : 0.05) + (t.rn === 'caught' ? 0.05 : 0);
+  const cut = Math.round(U.clamp(t.cut + d, Math.min(t.cut, 0.25), 0.75) * 100) / 100;
+  const bonus = v < -0.4 ? 0 : bandRnBonus(t, v, 15, 30, t.rn === 'caught' ? 0.6 : 1);
+  return { ag: t.ag, cut, bonus, months: v >= 0.3 ? 48 : v >= -0.4 ? 36 : 24 };
+}
+// 다른 회사의 제안 (0~2곳): 밴드 팬에 걸맞은 크기까지, 지금 회사보다 한 단계 작은 곳부터. 잘된 밴드일수록 · 미리 알아봤으면(t.rn 'look' · 'caught') 더 잘 온다
+function bandRnAlts(s, t, v) {
+  const top = bandRnTop(t.b.f), look = t.rn === 'look' || t.rn === 'caught', out = [];
+  let pool = musicAgencies().filter(a => a.mkt === 'kr' && !a.soloOnly && a.id !== t.ag && a.tier <= top && a.tier >= t.tier - 1 && !agCut(s, a.id) && langOK(s, a));
+  const p = U.clamp(0.2 + v * 0.35 + (look ? 0.4 : 0), 0.03, 0.95);
+  for (let i = 0; i < 2 && pool.length; i++) {
+    if (!U.chance(i ? p * 0.45 : p)) break;
+    const a = U.wpick(pool, x => x.tier > t.tier ? 3 : x.tier === t.tier ? 2 : 1);
+    pool = pool.filter(x => x !== a);
+    out.push({ ag: a.id, bonus: Math.round((t.b.f * U.fl(15, 45) + a.tier * BAND_RN_PER) / 1e5) * 1e5, cut: Math.round(U.clamp(a.cut - (top - a.tier) * 0.05 - (v >= 0.8 ? 0.05 : 0), 0.25, 0.7) * 100) / 100, months: U.pick([36, 48, 60]) + coLongC(a) });
+  }
+  return out;
+}
+// 멤버 한 명의 마음: 남고 싶다(stay) · 더 큰 회사로(big) · 인디로(indie) · 그만두고 싶다(quit). 성격 · 나와의 사이 · 정산 · 성적 · 나이로 무게를 주고 그 가운데 하나를 뽑는다
+//   strong: 그 마음이 다른 마음보다 훨씬 클 때 (마음을 굳혔다). why: 까닭. say: 창에 보일 말
+//   한 창에서 같은 말이 겹치지 않게, 까닭마다 말을 네 가지 둔다 (밴드 멤버는 나를 빼고 많아야 넷). 한 번 정한 말은 wish에 담아 두어 창을 다시 열어도 그 멤버는 같은 말을 한다
+//   말은 만료 창에서 한 줄에 들어오게 짧게 쓴다 (따옴표는 보여 줄 때 붙인다)
+const BAND_WISH = {
+  stay: { n: '남고 싶어 한다',
+    bond: ['여기까지 같이 왔잖아. 난 이대로가 좋아.', '우리끼리면 어디든 괜찮아. 그냥 남자.', '네가 있는 팀이면 돼. 굳이 안 옮겨도.', '다 같이 있는 지금이 좋아. 바꾸지 말자.'],
+    good: ['잘되고 있는데 굳이 판을 흔들어야 해?', '지금 흐름 좋잖아. 깨고 싶지 않아.', '회사랑 손발이 이제 맞기 시작했어.', '여기서 한 곡만 더 내 보자. 느낌이 좋아.'],
+    safe: ['새 회사에서 처음부터 다시는 자신 없어.', '옮긴다고 더 나아진다는 보장이 없잖아.', '익숙한 데가 낫지. 모험은 하기 싫어.', '여기 사람들은 그래도 우리를 알잖아.'] },
+  big: { n: '더 큰 회사로 가고 싶어 한다',
+    amb: ['더 큰 무대에 서 보고 싶어. 지금이 기회야.', '우리 이름이면 큰 회사도 받아 줄 거야.', '여기서 멈추긴 아까워. 더 위로 가자.', '판을 키울 때야. 작은 물에선 못 커.'],
+    fans: ['팬이 이만큼 늘었어. 회사도 맞춰 가야지.', '이 회사 힘으로는 여기까지인 것 같아.', '홍보가 팬 느는 속도를 못 따라오잖아.', '더 큰 데서 밀어 주면 훨씬 멀리 가.'] },
+  indie: { n: '인디로 돌아가고 싶어 한다',
+    pay: ['정산서 볼 때마다 힘이 빠져.', '빚만 갚다 끝나겠어. 우리끼리 하자.', '버는 족족 회사로 가잖아. 이게 맞아?', '우리끼리 하던 때가 차라리 나았어.'],
+    bad: ['회사에 있어도 달라진 게 없잖아.', '이럴 거면 우리 손으로 하는 게 낫지.', '회사가 해 준 게 뭔지 잘 모르겠어.', '성적도 안 나오는데 왜 묶여 있어야 해?'],
+    free: ['눈치 안 보고 하고 싶은 음악을 할래.', '곡마다 허락받는 거 이제 지쳤어.', '우리 색깔대로 가자. 회사 없이도 돼.', '작아도 우리 마음대로 하는 무대가 좋아.'] },
+  quit: { n: '밴드를 그만두고 싶어 한다',
+    age: ['나이도 있고, 다른 일을 알아봐야겠어.', '언제까지 이럴 순 없잖아. 나도 살아야지.', '집에서도 이제 그만하라고 해.', '더 늦기 전에 다른 길을 찾고 싶어.'],
+    rel: ['요즘은 합주실 오는 게 즐겁지 않아.', '우리 예전 같지 않잖아. 너도 알잖아.', '같이 있는 게 불편해진 지 좀 됐어.', '이 팀에 내 자리가 있는지 모르겠어.'],
+    tired: ['많이 지쳤어. 이번 계약까지만 할게.', '좀 쉬고 싶어. 음악이 싫어질 것 같아.', '무대에 서도 예전처럼 설레지 않아.', '몇 년을 쉬지 않고 달렸잖아. 이제 멈출래.'] },
+};
+// 그 마음 · 까닭의 말 가운데 이 창에서 아직 아무도 하지 않은 것을 고른다 (used: 이미 나온 말들 — 고른 말을 여기에 더한다). 다 나왔으면 같은 마음의 다른 까닭에서
+function bandWishPick(k, why, used) {
+  const B = BAND_WISH[k] || BAND_WISH.stay, own = B[why] || [], all = Object.keys(B).filter(x => x !== 'n').reduce((a, x) => a.concat(B[x]), []);
+  const free = own.filter(x => !used.includes(x)), rest = all.filter(x => !used.includes(x));
+  const say = free.length ? U.pick(free) : rest.length ? U.pick(rest) : U.pick(own.length ? own : all);
+  used.push(say);
+  return say;
+}
+// 말이 아직 없는 마음(이 값을 넣기 전에 만들어진 것)에 말을 채운다
+function bandWishFill(W) { const used = Object.keys(W).map(id => W[id].say).filter(Boolean); for (const id in W) if (!W[id].say) W[id].say = bandWishPick(W[id].k, W[id].why, used); return W; }
+function bandRnWish(s, t, m, v, upOK, used = []) {
+  const a = pAge(s, m), tr = m.trait, W = {};
+  W.stay = 1 + m.aff / 50 + (['calm', 'kind', 'clumsy'].includes(tr) ? 0.6 : 0) + (v > 0 ? 0.5 : 0);
+  W.big = upOK ? 0.4 + (tr === 'ambition' ? 1.2 : ['perfect', 'cool', 'leader'].includes(tr) ? 0.4 : 0) + Math.max(0, v) * 1.2 : 0;
+  W.indie = 0.3 + (tr === 'quirky' ? 0.8 : ['sensitive', 'blunt'].includes(tr) ? 0.4 : 0) + (t.debt > 0 ? 0.8 : 0) + (t.cut >= 0.55 ? 0.4 : 0) + (v < -0.3 ? 0.5 : 0);
+  W.quit = 0.1 + U.clamp((a - 29) * 0.15, 0, 1.2) + (m.aff < 35 ? 0.8 : 0) + (v < -0.5 ? 0.6 : 0) + ((m.slumpT || 0) > s.t ? 0.5 : 0);
+  const L = Object.keys(W).filter(k => W[k] > 0), k = U.wpick(L, x => W[x] * W[x]);
+  const rest = Math.max(0.01, ...L.filter(x => x !== k).map(x => W[x]));
+  const why = k === 'stay' ? (m.aff >= 60 ? 'bond' : v > 0 ? 'good' : 'safe') : k === 'big' ? (tr === 'ambition' ? 'amb' : 'fans') : k === 'indie' ? (t.debt > 0 ? 'pay' : v < -0.3 ? 'bad' : 'free') : a >= 30 ? 'age' : m.aff < 35 ? 'rel' : 'tired';
+  return { k, strong: W[k] >= rest * 1.5 ? 1 : 0, why, say: bandWishPick(k, why, used) };
+}
+function bandWishSay(w) { if (w.say) return w.say; const B = BAND_WISH[w.k] || BAND_WISH.stay; return (B[w.why] || B[Object.keys(B)[1]])[0]; }
+// 멤버들의 마음 줄 (detail: 마음을 얼마나 굳혔는지도 — 미리 상의했을 때)
+function bandWishLines(s, t, W, detail) {
+  return bandMembers(s, t).filter(m => W[m.id]).map(m => { const w = W[m.id], B = BAND_WISH[w.k] || BAND_WISH.stay; return `· ${partN(t.b.part[m.id])} ${m.name} — "${bandWishSay(w)}" (${B.n}${detail ? (w.strong ? ' · 마음을 굳혔다' : ' · 아직 흔들린다') : ''})`; }).join('\n');
+}
+// 뜻이 달라 나가겠다는 멤버의 말 (band_rn_mem). 한 번에 여러 명이 나가겠다고 해도 창마다 말이 다르게 (d.li)
+const BAND_LEAVE_SAY = {
+  big: ['나는 더 큰 데서 해 보고 싶었어. 이대로는 같이 못 갈 것 같아.', '여기 남을 거면 나는 빠질게. 더 큰 무대를 찾아볼래.', '기회가 왔는데 그냥 보내는 건 못 하겠어. 나는 따로 가 볼게.'],
+  indie: ['회사 밑에서 하는 음악은 여기까지만 할래. 나는 나가서 내 음악을 할게.', '또 몇 년을 묶이는 건 못 하겠어. 미안하지만 나는 여기까지야.', '계약서에 또 도장 찍을 자신이 없어. 나는 혼자라도 인디로 갈게.'],
+  stay: ['나는 {old}에 남고 싶었어. 다시 시작할 자신이 없어.', '{old} 없이 하는 건 생각해 본 적이 없어. 나는 여기서 내릴게.', '나는 {old} 사람들이 좋았어. 낯선 데서 또 버틸 힘이 없어.'],
+};
+// 만료 창의 내용 (한 번 정하면 그대로)
+function bandRnw(s, t) {
+  let R = t.rnw;
+  if (R && R.ag === t.ag) { bandWishFill(R.wish || {}); return R; }
+  const v = bandRnVal(s, t), alts = bandRnAlts(s, t, v);
+  const upOK = bandRnTop(t.b.f) > t.tier || alts.some(a => AG[a.ag].tier > t.tier);
+  const W0 = t.rnW && t.rnW.ag === t.ag ? bandWishFill(t.rnW.w || {}) : {}, wish = {}, used = Object.keys(W0).map(id => W0[id].say);
+  for (const m of bandMembers(s, t)) wish[m.id] = W0[m.id] || bandRnWish(s, t, m, v, upOK, used);
+  R = t.rnw = { ag: t.ag, v, offer: bandRnOffer(s, t, v), alts, wish, heard: t.rn === 'talk' ? 1 : 0, perf: bandCtrPerf(s, t) };
+  return R;
+}
+// 만료 창의 제안 한 줄. 협상에서 받아 낸 뒤 내려놓은 조건(o.keep)이 있으면 그 조건(몫 · 기간 · 계약금 · 특약)으로 보여 준다 (own: 지금 회사 — 몫이 어떻게 바뀌는지도)
+function bandRnTerms(t, o, own) {
+  const k = o.keep || o, sp = o.keep && o.keep.spec && BAND_SPEC[o.keep.spec];
+  return `${k.bonus ? `계약금 ${fmtWon(k.bonus)} · ` : ''}회사 몫 ${own ? (k.cut === t.cut ? `${pctN(t.cut)} 그대로` : `${pctN(t.cut)} → ${pctN(k.cut)}`) : pctN(k.cut)} · ${yrs(k.months)}${sp ? ` · 특약 — ${sp.n}` : ''}${o.keep && o.keep.chg ? ' (협상해서 바꾼 조건)' : ''}`;
+}
+// 조건 협상을 연다 (own: 지금 회사와의 재계약). 한 번 내려놓았던 협상은 요구했던 것 · 바뀐 조건 그대로 이어진다 (o.keep)
+//   협상력: 회사가 붙잡고 싶을수록 높다. 끝까지 따지기로 했으면 +0.2 · 다른 제안을 쥐고 있으면 +0.1 · 알아보다 들켰으면 -0.1
+function bandRnNego(s, t, o, own) {
+  const R = bandRnw(s, t), ag = AG[o.ag];
+  const lev = own ? U.clamp(0.3 + R.v * 0.25 + (t.rn === 'hold' ? 0.2 : 0) + (R.alts.length ? 0.1 : 0) - (t.rn === 'caught' ? 0.1 : 0), 0.05, 0.85) : U.clamp(0.3 + R.v * 0.2 + (R.offer ? 0.1 : 0), 0.1, 0.8);
+  return startNego(s, Object.assign({ kind: 'band', rnw: 1, renew: !!own, noJob: true, ag: o.ag, agN: ag.n, months: o.months, cut: o.cut, bonus: o.bonus || 0, lev }, o.keep || {}));
+}
+function bandRnFind(t, d) { const R = t.rnw; return !R ? null : d.ag === t.ag ? R.offer : (R.alts || []).find(a => a.ag === d.ag) || null; }
+// 협상을 내려놓았다 → 만료 창으로 돌아간다
+function bandRnBack(s, d) {
+  const t = s.tracks.band, o = bandRnOn(s) ? bandRnFind(t, d) : null;
+  if (o) o.keep = { months: d.months, cut: d.cut, bonus: d.bonus, spec: d.spec, tried: d.tried, orig: d.orig, chg: d.chg };
+  if (bandRnOn(s)) queueEv(s, 'band_contract', 0, {});
+  return `${d.agN}의 조건은 일단 내려놓았다.`;
+}
+// 회사가 제안을 거둬들였다 → 그 제안만 사라진 채 만료 창으로 돌아간다
+function bandRnLost(s, d) {
+  const t = s.tracks.band, own = d.ag === t.ag;
+  if (bandRnOn(s)) { const R = bandRnw(s, t); if (own) { R.offer = null; R.lost = 1; } else R.alts = (R.alts || []).filter(a => a.ag !== d.ag); queueEv(s, 'band_contract', 0, {}); }
+  return `${d.agN}에서 ${own ? '재계약' : '영입'} 이야기를 없던 일로 하자고 했다.` + fx(s, { stress: 5 });
+}
+// 정한 뒤 멤버들: got — 'stay' 재계약 · 'up' 더 큰 회사로 옮김 · 'move' 비슷하거나 작은 회사로 옮김 · 'indie' 인디로
+//   바람대로 됐으면 사이 +3. 아니면 사이가 내려간다 (마음을 굳혔으면 -12 · 흔들리던 마음이면 -7. 남고 싶었는데 회사만 옮겼거나, 큰 회사를 바랐는데 비슷한 회사로 옮겼으면 절반. 미리 상의했으면 0.6배)
+//   마음을 굳혔는데 뜻과 다르게 됐고 사이까지 낮으면(40 아래) 나가겠다고 한다. 그만두고 싶어 하던 멤버는 어떻게 정하든 이야기를 꺼낸다
+function bandRnAfter(s, t, got, oldN) {
+  const R = t.rnw, W = (R && R.wish) || {}, heard = !!(R && R.heard), sad = [], li = {};
+  for (const m of bandMembers(s, t)) {
+    const w = W[m.id]; if (!w) continue;
+    if (w.k === 'quit') { queueEv(s, 'band_rn_mem', 0, { id: m.id, k: 'quit', why: w.why, say: bandWishSay(w) }, true); continue; }
+    const ok = w.k === 'stay' ? got === 'stay' : w.k === 'big' ? got === 'up' : got === 'indie';
+    if (ok) { bond(s, m, 3); continue; }
+    const half = (w.k === 'stay' && (got === 'up' || got === 'move')) || (w.k === 'big' && got === 'move');
+    bond(s, m, -(w.strong ? 12 : 7) * (half ? 0.5 : 1) * (heard ? 0.6 : 1));
+    if (w.strong && !half && m.aff < 40) { queueEv(s, 'band_rn_mem', 0, { id: m.id, k: w.k, old: oldN || '', li: li[w.k] || 0 }, true); li[w.k] = (li[w.k] || 0) + 1; }
+    else sad.push(m.name);
+  }
+  t.rn = null; t.rnw = null; t.rnW = null;
+  return sad.length ? ` ${josa(sad.join(' · '), '은는')} 서운한 눈치다.` : '';
+}
+// 도장을 찍었다 (재계약 또는 다른 회사로). 옮기면 옛 회사에 남은 빚은 사라진다 (인디로 나올 때와 같다 — signBand가 0으로)
+function bandRnSign(s, d) {
+  const t = s.tracks.band, own = d.ag === t.ag, old = { ag: t.ag, n: t.agN, tier: t.tier, cut: t.cut };
+  let r;
+  if (own) {
+    t.cm = 0; t.contract = d.months; t.cut = d.cut;
+    milestone(s, `${age(s)}세에 밴드 ${josa(`「${t.b.name}」`, '이가')} ${josa(t.agN, '과와')} 재계약했다.`);
+    r = `${josa(t.agN, '과와')} 재계약했다. 회사 몫 ${pctN(old.cut)} → ${pctN(d.cut)}, 계약 ${ymLater(s, d.months)}까지.`;
+  } else {
+    t.hist.push(`${old.n} (계약 만료 · 이적)`); t.exAg = old.ag;
+    const R = t.rnw; // signBand가 재계약 값(t.rnw)을 비운다 — 멤버들의 마음은 bandRnAfter까지 들고 간다
+    r = `${josa(old.n, '을를')} 떠났다. ` + signBand(s, d);
+    t.rnw = R;
+  }
+  if (d.bonus) { earn(s, d.bonus, own ? '재계약 계약금' : '전속 계약금', 'band'); r += ` 계약금 ${fmtWon(d.bonus)}을 받았다.`; }
+  t.spec = d.spec && BAND_SPEC[d.spec] ? d.spec : null;
+  if (t.spec) r += ` 특약 — ${BAND_SPEC[t.spec].n}.`;
+  t.c0 = bandC0(t);
+  return r + bandRnAfter(s, t, own ? 'stay' : AG[d.ag].tier > old.tier ? 'up' : 'move', old.n);
+}
+function bandRnIndie(s, t) {
+  const ag = t.agN;
+  t.hist.push(`${ag} (계약 만료)`);
+  t.exAg = t.ag; t.st = 'indie'; t.ag = null; t.agN = ''; t.tier = 0; t.cut = 0; t.debt = 0; t.subSong = t.subLyr = false; t.spec = null; t.c0 = null;
+  return `${josa(ag, '을를')} 나와 다시 인디 밴드가 됐다.` + bandRnAfter(s, t, 'indie', ag);
+}
+// ① 만료 반년 전: 회사가 먼저 말을 꺼낸다 (성적이 많이 모자란 밴드에게는 꺼내지 않는다 — CAREERS.band.monthly)
 E({
-  id: 'band_contract', cat: '밴드', title: '밴드 계약 만료', tag: 'career',
-  cond: s => s.tracks.band.st === 'signed',
-  text: s => { const t = s.tracks.band; return `밴드 ${josa(`「${t.b.name}」`, '과와')} ${t.agN}의 계약이 끝났다. 밴드 팬 ${fmtFans(t.b.f)}.${t.debt > 0 ? ` 아직 갚을 비용이 ${fmtWon(t.debt)} 남아 있다.` : ''}`; },
-  // 재계약 조건 숫자와 남은 빚 (v118 UI C5): 솔로 재계약처럼 회사 몫 % · 계약 끝나는 달을 보여 준다
-  ch: s => {
-    const t = s.tracks.band, nc = Math.max(0.25, t.cut - 0.1), end = ymLater(s, 48);
+  id: 'band_renego', cat: '밴드', title: '재계약 이야기', tag: 'career', bg: 'meeting',
+  cond: s => { const t = s.tracks.band; return t.st === 'signed' && !!t.b && !t.rn && (t.cm || 0) < (t.contract || 0); },
+  init(s, d) {
+    const t = s.tracks.band, b = agBoss(s, t.ag), v = bandRnVal(s, t);
+    meetAt(s, b, `${t.agN} 대표`, 'band'); d.b = b.id;
+    d.cut = Math.round(Math.max(Math.min(t.cut, 0.25), t.cut - 0.05) * 100) / 100;
+    d.bonus = bandRnBonus(t, v, 20, 20, 0.8);
+    // 들킬 가능성: 사람을 잘 읽고 말을 잘할수록 낮다 (통찰력 · 전달력 50이면 33% · 둘 다 90이면 18%)
+    d.pc = U.clamp(0.52 - 0.3 * Math.pow(me(s).tal.insight / 100, 2) - 0.12 * Math.pow(me(s).tal.verbal / 100, 2), 0.12, 0.55);
+  },
+  text: (s, d) => { const t = s.tracks.band, b = s.people[d.b]; return `${josa(t.agN, '과와')}의 계약이 끝나기까지 반년. 대표 ${josa(b ? b.name : '', '이가')} 멤버들을 회의실로 불러 재계약 이야기를 꺼냈다. "다음도 우리랑 같이 가자."\n\n밴드 팬 ${fmtFans(t.b.f)} · 지금 회사 몫 ${pctN(t.cut)}${t.debt > 0 ? ` · 갚을 비용 ${fmtWon(t.debt)}` : ''}\n\n멤버들이 내 얼굴을 본다.`; },
+  ch: (s, d) => {
+    const t = s.tracks.band, b = s.people[d.b];
     return [
-      { t: '재계약한다', h: `회사 몫 ${pctN(t.cut)} → ${pctN(nc)} · 4년 (${end}까지)${t.debt > 0 ? ` · 남은 빚 ${fmtWon(t.debt)}은 정산에서 갚는다` : ''}`, f: s => { const c0 = t.cut; t.cm = 0; t.contract = 48; t.cut = nc; return `${josa(t.agN, '과와')} 재계약했다. 회사 몫 ${pctN(c0)} → ${pctN(nc)}, 계약 ${end}까지.`; } },
-      { t: '회사를 나와 다시 인디로', h: t.debt > 0 ? `남은 빚 ${fmtWon(t.debt)}은 갚지 않는다` : '', f: s => { const ag = t.agN; t.exAg = t.ag; t.st = 'indie'; t.ag = null; t.agN = ''; t.tier = 0; t.cut = 0; t.debt = 0; t.subSong = t.subLyr = false; return `${josa(ag, '을를')} 나와 다시 인디 밴드가 됐다.`; } },
+      { t: '일찍 도장을 찍는다', h: `계약금 ${fmtWon(d.bonus)} · 회사 몫 ${pctN(t.cut)} → ${pctN(d.cut)} · 지금 계약이 끝난 뒤로 4년 더 · 멤버들도 함께 남는다`, f: s => {
+        const c0 = t.cut; t.cut = d.cut; t.contract += 48; t.c0 = bandC0(t); t.rn = null; t.rnW = null; t.rnw = null;
+        if (b) bond(s, b, 6);
+        for (const m of bandMembers(s, t)) bond(s, m, 2); twAdd(t.b, 2);
+        if (d.bonus) earn(s, d.bonus, '재계약 계약금', 'band');
+        milestone(s, `${age(s)}세에 밴드 ${josa(`「${t.b.name}」`, '이가')} ${josa(t.agN, '과와')} 재계약했다.`);
+        return `멤버들과 함께 재계약서에 도장을 찍었다. 계약금 ${fmtWon(d.bonus)}, 회사 몫 ${pctN(c0)} → ${pctN(t.cut)}, 계약 ${ymLater(s, Math.max(0, t.contract - t.cm))}까지.` + fx(s, { stress: -4 });
+      } },
+      { t: '멤버들과 먼저 상의하겠다고 한다', h: '멤버들의 속마음을 미리 듣는다 · 멤버 사이 · 팀워크 ↑', f: s => {
+        const v = bandRnVal(s, t), upOK = bandRnTop(t.b.f) > t.tier, W = {}, used = [];
+        for (const m of bandMembers(s, t)) { W[m.id] = bandRnWish(s, t, m, v, upOK, used); bond(s, m, 3); }
+        t.rn = 'talk'; t.rnW = { ag: t.ag, w: W }; twAdd(t.b, 3);
+        const L = bandWishLines(s, t, W, true);
+        return `대표에게 멤버들과 먼저 이야기해 보겠다고 했다. 그날 밤 합주실에 둘러앉아 늦게까지 속마음을 나눴다.${L ? `\n\n${L}` : ''}` + fx(s, { stress: -2 });
+      } },
+      { t: '조건을 끝까지 따져 보겠다고 한다', h: '계약이 끝날 때 조건을 요구하기 쉬워진다', f: s => { t.rn = 'hold'; return '"조건을 다 보고 정하겠습니다." 대표가 천천히 고개를 끄덕였다.'; } },
+      { t: '다른 회사를 조용히 알아본다', h: `다른 회사의 제안이 오기 쉬워진다 · 회사가 눈치챌 가능성 ${fmtPct(d.pc)} (눈치채면 재계약 조건이 나빠진다)`, f: s => {
+        if (U.chance(d.pc)) { t.rn = 'caught'; if (b) bond(s, b, -10); return `아는 사람들에게 다른 회사 분위기를 물어봤다. 며칠 뒤 대표가 불렀다. "밖에서 말이 돌던데." 대표의 얼굴이 굳어 있었다.` + fx(s, { stress: 5 }); }
+        t.rn = 'look'; return '대표에게는 생각해 보겠다고만 하고, 아는 사람들을 통해 다른 회사들에 밴드 소식을 흘려 뒀다.';
+      } },
+    ];
+  },
+});
+// ② 만료
+E({
+  id: 'band_contract', cat: '밴드', title: '밴드 계약 만료', tag: 'career', bg: 'meeting', keepPop: true,
+  cond: s => s.tracks.band.st === 'signed' && !!s.tracks.band.b,
+  init(s, d) { bandRnw(s, s.tracks.band); },
+  // 예전 세이브에서 떠 있던 창(d가 비어 있다)도 여기서 내용을 만든다 (bandRnw)
+  text: s => {
+    const t = s.tracks.band, R = bandRnw(s, t), P = R.perf || bandCtrPerf(s, t), o = R.offer;
+    // v252: 성과는 한두 줄로 (창이 길어 한 화면에 안 들어왔다). 갚을 비용은 있을 때만
+    const perf = `지난 계약 동안 — 밴드 팬 ${P.f0 != null ? `${fmtFans(P.f0).replace(/ ?명$/, '')} → ` : ''}${fmtFans(t.b.f)} · ${P.rel ? `낸 곡 ${P.rel}곡 (${P.best ? `최고 ${P.best}위` : '차트에 든 곡 없음'})` : '낸 곡 없음'} · ${P.top >= 0 && SOLO_VENUE[P.top] ? `가장 큰 단독 공연 ${SOLO_VENUE[P.top].n}` : '단독 공연은 열지 못했다'}${t.debt > 0 ? ` · 갚을 비용 ${fmtWon(t.debt)}` : ''}`;
+    const co = o ? `${t.agN}의 재계약 조건\n· ${bandRnTerms(t, o, true)}\n${t.rn === 'caught' ? '다른 회사를 알아본 일로 대표의 얼굴이 굳어 있다.' : R.v >= 0.3 ? '회사는 꼭 붙잡고 싶어 하는 눈치다.' : o.cut > t.cut ? '성적이 기대에 못 미쳤다며 회사 몫을 올리겠다고 한다.' : o.cut === t.cut ? '성적이 기대에 못 미쳤다며 좋은 조건은 내밀지 않았다.' : '회사는 무난한 조건을 내밀었다.'}`
+      : R.lost ? `${josa(t.agN, '과와')}의 재계약 이야기는 깨졌다.` : `${josa(t.agN, '은는')} 재계약 이야기를 꺼내지 않았다. 성적이 회사 기대에 못 미쳤다는 말만 돌아왔다.`;
+    const mem = bandWishLines(s, t, R.wish || {}, !!R.heard);
+    const alt = (R.alts || []).length ? '다른 회사의 제안\n' + R.alts.map(a => { const g = AG[a.ag]; return `· ${g.n} (${TIER_N[g.tier]} 기획사) — ${bandRnTerms(t, a, false)}`; }).join('\n') : '다른 회사의 연락은 없었다.';
+    return `밴드 ${josa(`「${t.b.name}」`, '과와')} ${t.agN}의 계약이 끝났다.\n\n${perf}\n\n${co}${mem ? `\n\n멤버들의 마음\n${mem}` : ''}\n\n${alt}`;
+  },
+  ch: s => {
+    const t = s.tracks.band, R = bandRnw(s, t), C = [];
+    if (R.offer) C.push({ t: `${josa(t.agN, '과와')} 재계약 조건을 협상한다`, h: `회사 몫 · 기간 · 계약금을 하나씩 더 요구할 수 있고, 특약을 하나 넣을 수 있다${t.debt > 0 ? ` · 남은 빚 ${fmtWon(t.debt)}은 정산에서 갚는다` : ''}`, f: s => bandRnNego(s, t, R.offer, true) });
+    for (const a of R.alts || []) { const g = AG[a.ag]; C.push({ t: `${josa(g.n, '으로')} 옮긴다`, h: `${TIER_N[g.tier]} 기획사 · 조건은 협상할 수 있다${t.debt > 0 ? ` · 남은 빚 ${fmtWon(t.debt)}은 갚지 않는다` : ''}`, f: s => bandRnNego(s, t, a, false) }); }
+    C.push({ t: '회사를 나와 인디로 돌아간다', h: t.debt > 0 ? `남은 빚 ${fmtWon(t.debt)}은 갚지 않는다` : '', f: s => bandRnIndie(s, t) });
+    return C;
+  },
+});
+// ④ 정한 뒤 멤버 한 명의 뒷일: 그만두겠다(quit) · 뜻이 달라 나가겠다(stay · big · indie)
+E({
+  id: 'band_rn_mem', cat: '밴드', title: (s, d) => d.k === 'quit' ? '멤버가 그만두겠다고 한다' : '멤버가 나가겠다고 한다', tag: 'career', bg: 'jamroom',
+  cond: s => trackOn(s, 'band') && !!s.tracks.band.b && ['indie', 'signed'].includes(s.tracks.band.st),
+  init(s, d) { const t = s.tracks.band, m = s.people[d.id]; if (!m || !m.alive || !t.b.members.includes(d.id)) { d.skip = true; return; } d.pk = t.b.part[d.id]; },
+  text: (s, d) => {
+    const m = s.people[d.id];
+    if (d.k === 'quit') return `계약 이야기가 마무리된 날, ${partN(d.pk)} ${josa(m.name, '이가')} 잠깐 남아 달라고 했다. "${d.say || bandWishSay({ k: 'quit', why: d.why })}"\n\n${josa(m.name, '은는')} 내 눈을 피하지 않았다.`;
+    const L = BAND_LEAVE_SAY[d.k] || BAND_LEAVE_SAY.stay;
+    return `계약 이야기가 마무리된 날, ${partN(d.pk)} ${josa(m.name, '이가')} 악기를 내려놓고 말했다. "${L[(d.li || 0) % L.length].replace('{old}', d.old || '그 회사')}"`;
+  },
+  ch: (s, d) => {
+    const t = s.tracks.band, m = s.people[d.id], quit = d.k === 'quit';
+    const p = bandHoldP(s, m) * (quit && pAge(s, m) >= 33 ? 0.8 : 1);
+    const out = s => t.b.members.includes(m.id) ? bandMemOut(s, t, m) : '';
+    return [
+      { t: quit ? '조금만 더 같이 하자고 설득한다' : '붙잡는다', h: `마음을 돌릴 가능성 ${fmtPct(p)}`, f: s => { if (t.b.members.includes(m.id) && U.chance(p)) { bond(s, m, 8); return `${josa(m.name, '은는')} 한참 말이 없다가, 조금 더 해 보겠다고 했다.`; } return '마음을 돌리지 못했다. ' + out(s); } },
+      { t: quit ? '그동안 고마웠다고 보내 준다' : '보내 준다', h: "직업 창 '그룹' 탭에서 새 멤버를 구해야 한다", f: s => { bond(s, m, 5); return `${m.name}에게 그동안 고마웠다고 했다. ` + out(s); } },
     ];
   },
 });
@@ -2619,7 +3002,7 @@ E({
       b: subWeak ? ['춤은 좋은데 라이브가 불안하다', '라이브가 춤을 못 따라간다'] : { vocal: ['노래가 곡을 다 못 받쳐 준다'], rap: ['랩이 조금 어설프다'], perf: ['무대가 아직 덜 여물었다'] }[ty] },
       RX.q(d.q), RX.fans(totalFans(s), d.gain), RX.trend(!!d.tr, d.ht), RX.cf(cScoreB(cf)), RX.promo(signed ? t.tier : 0)];
     if (tire) F.push(cTireF(tire));
-    d.card = songCardMake({ dance: t.type === 'perf', fq: f0, t: d.title, by: actName(s, 'solo'), peak: d.peak, wins: d.wins, fans: [['내 팬', d.gain]], pay: gross > 0 ? d.sale : null, bill: d.bill }, F, sc, t);
+    d.card = songCardMake({ dance: t.type === 'perf', fq: f0, indie: !signed && !ownCo(s, 'solo'), t: d.title, by: actName(s, 'solo'), peak: d.peak, wins: d.wins, fans: [['내 팬', d.gain]], pay: gross > 0 ? d.sale : null, bill: d.bill }, F, sc, t);
     if (d.mk) d.card.mk = d.mk;
     if (d.ht) hitTrendGo(s, d.c, d.title, actName(s, 'solo'));
     // 실시간 창 (12-1): 데뷔 무대 · 컴백 음악방송. v167: 1위 후보에 들면 1위 발표 장면도 (아이돌과 같다)
@@ -2973,7 +3356,7 @@ function musAlbMonth(s, k) {
   queueEv(s, a && a.five ? k + '_sel' : t.st === 'signed' ? k + '_meet' : k + '_plan', 0, {});
 }
 // v230: 솔로는 같은 회사와 재계약하면 계약 개월(months)이 0으로 돌아가므로, 그 전까지 활동한 달을 sayM에 모아 함께 센다 (예전엔 재계약하면 회의에서 빠졌다). 밴드의 months는 활동 개월이라 그대로
-function musSay(s, k) { const t = s.tracks[k]; return musFans(s, k) >= 3e5 || (t.months || 0) + (t.sayM || 0) >= 48; }
+function musSay(s, k) { const t = s.tracks[k]; return (k === 'band' && bandSpec(t, 'say')) || musFans(s, k) >= 3e5 || (t.months || 0) + (t.sayM || 0) >= 48; } // v252: 밴드 특약 '음악은 우리가 정한다'
 // 그 컨셉이 무대에 서는 사람들에게 어울리는 정도 (곡 점수에 더해지는 만큼. 힙합은 랩 실력으로 본다: 랩 30레벨이 0)
 function cFitV(s, P, c) { const R = cFit(s, c, P, stageYrs(s)); return R.rap != null ? (R.rap - 30) / 5 : cScoreB(R); }
 function musFitV(s, k, c) { return cFitV(s, musPpl(s, k), c); }
@@ -2993,6 +3376,7 @@ function musAlbStart(s, k, c) {
   const t = s.tracks[k], ag = AG[t.ag] || { tier: t.tier || 1, plan: 50 }, P = musPpl(s, k), who = agProd(s, t.ag, k === 'band' ? t.b : t);
   const r = albNpc(s, { tier: ag.tier, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: P.slice(1), cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), fav: 6, my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric') });
   const a = albKeep(s, r, true);
+  if (k === 'band' && bandSpec(t, 'prod')) a.q += BAND_SPEC_PROD; // v252: 특약 '제작비를 더 쓴다'
   t.alb = a;
   if (who.p && who.p.ind) meetAt(s, who.p, k === 'band' ? `밴드 「${t.b.name}」 앨범` : '솔로 신곡', k);
   const o = { q: a.q, self: a.mine, lyr: a.lyrT, title: a.title, c: a.c, w: a.w, mk: a.mk, a, alb: 1 };
@@ -3008,9 +3392,10 @@ for (const k of ['solo', 'band']) E({
     d.c = musCoPick(s, k);
     d.alt = L.filter(x => x !== d.c).sort((a, b) => musFitV(s, k, b) - musFitV(s, k, a)).slice(0, 2);
     d.p = U.clamp(0.3 + Math.log10(1 + musFans(s, k)) / 20 + (s.rep - 50) / 200, 0.2, 0.85);
+    if (k === 'band' && bandSpec(t, 'say')) { d.p = Math.min(0.95, d.p + BAND_SPEC_SAY); d.spec = 1; } // v252: 특약
     d.who = agProd(s, t.ag, k === 'band' ? t.b : t).n;
   },
-  text: (s, d) => `${k === 'band' ? `밴드 「${s.tracks.band.b.name}」의 다음 앨범` : '다음 솔로 신곡'} 회의가 열렸다. ${josa(d.who, '은는')} '${d.c}' 컨셉으로 가려고 한다. 요즘 차트에선 '${s.trend}' 컨셉이 강세다.\n\n컨셉이 정해지면 회사가 데모곡을 모아 A&R 심사를 하고, 실을 곡을 정해 편곡 · 녹음을 거친다. 석 달쯤 걸린다.${s.tracks[k].subSong ? ' 내 곡도 데모곡 모집에 낸다.' : ''}\n\n활동이 쌓인 만큼 나도 의견을 낼 수 있다.`,
+  text: (s, d) => `${k === 'band' ? `밴드 「${s.tracks.band.b.name}」의 다음 앨범` : '다음 솔로 신곡'} 회의가 열렸다. ${josa(d.who, '은는')} '${d.c}' 컨셉으로 가려고 한다. 요즘 차트에선 '${s.trend}' 컨셉이 강세다.\n\n컨셉이 정해지면 회사가 데모곡을 모아 A&R 심사를 하고, 실을 곡을 정해 편곡 · 녹음을 거친다. 석 달쯤 걸린다.${s.tracks[k].subSong ? ' 내 곡도 데모곡 모집에 낸다.' : ''}\n\n${d.spec ? '계약서에 적은 대로, 새 곡 방향은 밴드가 먼저 말한다.' : '활동이 쌓인 만큼 나도 의견을 낼 수 있다.'}`,
   ch(s, d) {
     const go = c => { if (s.tracks[k].st === 'signed' && !s.tracks[k].alb) musAlbStart(s, k, c); };
     const nm = k === 'band' ? '새 곡' : '솔로 신곡';
@@ -3106,7 +3491,7 @@ for (const k of ['solo', 'band']) {
       if (my) { useSkill(s, me(s), 'compose', 2); cmGain(s, my.c, 10); }
       t.alb = { cs: r.cs, src: r.src, n: demos.length, five: sc.five, by: j ? j.id : null };
       queueEv(s, k + '_sel', 1, {}, true);
-      return { log: `${k === 'band' ? `밴드 「${t.b.name}」 ` : ''}${nm} 기획을 마쳤다. ${r.cs.map(c => `'${c}'`).join(' · ')} 컨셉으로 데모곡 ${demos.length}곡이 모였다.${my ? ' 나도 한 곡 썼다.' : ''}${cost ? ` (${fmtWon(cost)})` : ''}` };
+      return { log: `${k === 'band' ? `밴드 「${t.b.name}」 ` : ''}${nm} 기획을 마쳤다. ${albDemoSay(r.cs, demos)}이 모였다.${my ? ' 나도 한 곡 썼다.' : ''}${cost ? ` (${fmtWon(cost)})` : ''}` };
     },
   });
   // ② 곡 선정: 실을 세 곡 + 타이틀곡, 편곡 · 작사를 맡길지, 타이틀곡 가사를 내가 쓸지

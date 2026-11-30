@@ -72,6 +72,8 @@ const SKILLS = {
 const SKILL_IDS = Object.keys(SKILLS);
 // 서로 비슷해서 하나를 알면 다른 하나를 절반에서 시작하는 특기
 const SKILL_TWIN = { piano: 'keyboard', keyboard: 'piano' };
+// 학원 이름을 글에 넣을 때 (v252): 괄호는 뺀다 — '실용음악 학원 (키보드)에 가는 길에' → '실용음악 학원에 가는 길에'
+function lesN(k) { return SKILLS[k].les.n.split(' (')[0]; }
 function skillTalentText(k) {
   const t = SKILLS[k].tal;
   const by = (a, b) => Object.keys(t).filter(x => t[x] >= a && t[x] < b && !TALENT_BY[x].hidden).map(x => TALENT_BY[x].n);

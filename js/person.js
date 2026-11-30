@@ -173,6 +173,12 @@ function ageMult(s, p, k) {
 }
 // v228: 숨은 한계(포텐)의 90%를 넘으면 연습해도 아주 느리게 는다 (평소의 8% 아래). 일정 칸에 '더 이상 잘 오르지 않는다'로 알려 준다 (ui.js)
 function skCapNear(p, k) { const sk = p && p.sk && p.sk[k]; return !!sk && sk.lv >= 8 && sk.lv >= sk.pot * 0.9; }
+// v252: 주인공의 겹친 배율 누르기. 학원(mult) × 장비 × 학과 · 동아리(school)를 곱한 값이 1.5배(ME_STACK.at)를 넘으면, 넘는 만큼을 0.65제곱(ME_STACK.pow)으로 누른다 (클수록 더 많이 눌린다)
+//   1.5배까지는 그대로라, 일반 학원 하나만 다니는 보통 성장(음악 재능 80인 아이가 7세부터 학원을 다니면 20세에 40레벨 안팎)과 학창 시절 성공률은 거의 그대로다
+//   곱한 값(예전 → 지금): 1.5 → 1.5 · 1.8(강남 일반 학원) → 1.69 · 2.34(강남 명문 학원) → 2.0 · 3.0 → 2.35 · 3.9 → 2.79 · 4.68(명문 학원 × 장비 3단계) → 3.14 · 5.85(거기에 대학 학과) → 3.63 · 7.0 → 4.08
+//   어른이 된 뒤 흔히 겹치는 3~6배가 예전의 78~62%가 된다. 동료 · 자녀 · 회사 연습생은 건드리지 않는다 (isMe만)
+const ME_STACK = { at: 1.5, pow: 0.65 };
+function meStack(m) { return m > ME_STACK.at ? ME_STACK.at * Math.pow(m / ME_STACK.at, ME_STACK.pow) : m; }
 // 연습. base: 기본 양(혼자 연습 1), mult: 학원이면 1.7 등. 돌려주는 값: 오른 양
 function practice(s, p, k, base = 1, mult = 1) {
   if (!has(p, k)) return 0;
@@ -188,7 +194,7 @@ function practice(s, p, k, base = 1, mult = 1) {
   const per = isMe ? pm(s, 'growth') * (SKILLS[k].create ? pm(s, 'create') : 1) * (k === 'variety' ? pm(s, 'variety') : 1) : 1;
   const school = isMe ? schoolBonus(s, k) * equipBonus(s, k) : homeKid(s, p) ? equipBonus(s, k, true) : 1;
   const rich = k === 'biz' && (isMe || homeKid(s, p)) ? bizRichF(s) : 1;
-  const raw = 0.18 * base * mult * skillSpeed(p, k) * ageMult(s, p, k) * mood * per * school * rich, g = raw * dim;
+  const raw = 0.18 * base * (isMe ? meStack(mult * school) : mult * school) * skillSpeed(p, k) * ageMult(s, p, k) * mood * per * rich, g = raw * dim;
   const before = sk.lv;
   sk.lv = Math.min(sk.pot, sk.lv + g);
   sk.best = Math.max(sk.best, sk.lv);

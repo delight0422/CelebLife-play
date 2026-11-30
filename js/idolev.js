@@ -172,9 +172,12 @@ function bandWaysMonth(s, t) {
   if (idolWayHas(t, 'busk') && t.st !== 'forming' && !bandMissing(t).length) {
     const pw = U.clamp(bandPower(s, t), 0, 100), big = U.chance(bandBuskBigP(pw));
     // 클럽 공연처럼 밴드 팬이 많을수록 덜 는다 (팬 상한 starCap)
-    const g = Math.round(Math.max(5, Math.pow(10, pw / 20) * U.fl(0.6, 1.4) * access(s) * 0.25 * (big ? U.fl(4, 8) : 1)) * Math.max(0, 1 - t.b.f / starCap(55, 'kr')));
+    const g = Math.round(Math.max(5, Math.pow(10, pw / 20) * U.fl(0.6, 1.4) * access(s) * 0.25 * (big ? U.fl(4, 8) : 1)) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(55, 'kr'))); // v252: bandFanK (music.js)
+    const f0 = t.b.f;
     t.b.f += g; s.fans.kr += Math.round(g * 0.35 * myRoom(s, 'kr')); twAdd(t.b, 0.7); addStress(s, 1.5);
-    if (big && g >= 30) addLog(s, `버스킹을 찍은 영상이 크게 퍼졌다. ${U.pick(['지나가던 사람이 올린 영상이 하루 만에 여기저기로 퍼져 나갔다.', '"길에서 이런 연주를 듣다니"라는 댓글이 줄줄이 달렸다.', '"이 밴드 이름이 뭐냐"고 묻는 글이 잇따라 올라왔다.', '짧게 잘라 낸 영상이 추천 영상에 올라 조회수가 크게 뛰었다.', '영상을 보고 다음 버스킹 자리를 묻는 사람들이 생겼다.'])} (밴드 팬 +${fmtFans(g)})`, 'good');
+    // v252: '크게 퍼졌다'는 밴드 팬이 눈에 띄게(3%) 늘었을 때만. 그보다 적으면 조금 퍼진 이야기로
+    if (big && g >= 30 && g < f0 * 0.03) addLog(s, `버스킹을 찍은 영상이 조금 퍼졌다. ${U.pick(['댓글 창에 반가워하는 팬들이 보였다.', '지나가다 들었다는 사람들이 밴드 이름을 찾아 왔다.', '동네 사람들이 모인 곳에서 조금 이야기가 됐다.'])} (밴드 팬 +${fmtFans(g)})`, 'career');
+    else if (big && g >= 30) addLog(s, `버스킹을 찍은 영상이 크게 퍼졌다. ${U.pick(['지나가던 사람이 올린 영상이 하루 만에 여기저기로 퍼져 나갔다.', '"길에서 이런 연주를 듣다니"라는 댓글이 줄줄이 달렸다.', '"이 밴드 이름이 뭐냐"고 묻는 글이 잇따라 올라왔다.', '짧게 잘라 낸 영상이 추천 영상에 올라 조회수가 크게 뛰었다.', '영상을 보고 다음 버스킹 자리를 묻는 사람들이 생겼다.'])} (밴드 팬 +${fmtFans(g)})`, 'good');
   }
   // 멤버 봐 주기: 맡은 파트 실력이 가장 처지는 멤버 (같으면 덜 친한 쪽). 예전 멤버 코칭(두 달에 한 번)의 한 달 몫
   if (idolWayHas(t, 'coach') && mem.length) {
@@ -202,6 +205,9 @@ function bandWaysMonth(s, t) {
 const BAND_TICKET = [44000, 55000, 66000, 77000, 88000, 99000]; // SOLO_VENUE 차례대로
 const BAND_LIVE_GAP = 12, BAND_LIVE_REL = 2, BAND_LIVE_FANS = 1500, BAND_LIVE_RATE = 0.18;
 function bandOn(s) { const t = s.tracks.band; return !!t && !!t.b && (t.st === 'indie' || t.st === 'signed'); }
+// v252: 재계약 특약 '공연을 더 자주 잡는다'(music.js BAND_SPEC live)가 있으면 단독 공연 · 지방 투어 이야기가 1년이 아니라 여덟 달 뒤에 다시 나온다
+function bandLiveGap(t) { return bandSpec(t, 'live') ? BAND_SPEC_GAP : BAND_LIVE_GAP; }
+function bandTourGap(t) { return bandSpec(t, 'live') ? BAND_SPEC_GAP : BAND_TOUR_GAP; }
 // v251 (밴드 성장 너프 B): 팬이 많아질수록 공연에 오는 비율이 줄어든다. 팬 5,000명(BAND_LIVE_SOFT)까지는 예전 그대로 18%, 그 위는 (5,000 / 팬)^0.26을 곱한다 (5,000명에서 끊기지 않고 이어진다)
 //   팬 5,000명 18% · 2만 명 12.5% · 10만 명 8.3% · 30만 명 6.2% · 100만 명 4.5% (대중 호감도 50일 때)
 //   매진에 필요한 팬: 중극장 홀 1만 5천 명(예전 1만 1천) · 대형 공연장 5만 명(2만 8천) · 체육관 13만 명(5만 6천) · 돔 84만 명(22만)
@@ -266,7 +272,7 @@ E({
     // v251: 공연장은 한 번에 한 단계씩 (d.cap이 없는 예전 창은 여기서 구한다)
     const cap = d.cap != null ? d.cap : bandVenueCap(s, t);
     if (t.st === 'signed') { const vi = Math.min(SOLO_VENUE[d.cv] ? d.cv : 0, cap), V = SOLO_VENUE[vi]; return [
-      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + BAND_LIVE_GAP; queueEv(s, 'band_concertres', 1, { v: vi, signed: true, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)을 잡았다. 다음 달에 밴드 단독 공연 무대에 선다.`; } },
+      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: vi, signed: true, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)을 잡았다. 다음 달에 밴드 단독 공연 무대에 선다.`; } },
       Object.assign({ t: '이번엔 하지 않겠다고 한다' }, later),
     ]; }
     const v0 = Math.min(d.v0 != null ? d.v0 : bandVenue0(d.dm), cap);
@@ -275,7 +281,7 @@ E({
       // 아직 빌릴 수 없는 한 단계 위 공연장은 고를 수 없는 줄로 보여 준다 (무엇을 먼저 해야 하는지 알 수 있게)
       if (i > cap) return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${josa(SOLO_VENUE[cap].n, '을를')} 먼저 채워 봐야 빌릴 수 있다`, ok: () => false, f: () => '' };
       return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'} · 비용 ${fmtWon(V.cost)} 가운데 내 몫 ${fmtWon(my)}`, ok: s => jobMoney(s, 'band') >= my,
-        f: s => { jobPay(s, my, '단독 공연 대관 · 무대', 'band'); t.liveT = s.t + BAND_LIVE_GAP; queueEv(s, 'band_concertres', 1, { v: i, signed: false, cut: 0, cost: my }, true); return `${V.n}에서 밴드 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`; } };
+        f: s => { jobPay(s, my, '단독 공연 대관 · 무대', 'band'); t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: i, signed: false, cut: 0, cost: my }, true); return `${V.n}에서 밴드 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`; } };
     });
     C.push(Object.assign({ t: '이번엔 열지 않는다' }, later));
     return C;
@@ -312,7 +318,7 @@ E({
     }
     if (bill) { bill.t = `${V.n} 단독 공연 정산`; d.bill = bill; }
     // 팬: 밴드 팬이 늘고, 내 팬은 그 35% (다른 밴드 팬 증가와 같다). 팬 상한(starCap)에 가까울수록 덜 는다
-    d.gain = Math.round(Math.max(0, d.sold * (d.heat - 50) / 40) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))); t.b.f += d.gain;
+    d.gain = Math.round(Math.max(0, d.sold * (d.heat - 50) / 40) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))); t.b.f += d.gain; // v252: bandFanK
     d.my = Math.round(d.gain * 0.35 * myRoom(s, 'kr')); s.fans.kr += d.my;
     // 객석을 절반도 못 채우면 열기와 상관없이 대중 호감도가 크게 떨어지고, 스트레스가 크게 오른다 (솔로와 같다)
     d.empty = d.fill < 0.5;
@@ -320,7 +326,8 @@ E({
     // v251: 자리를 채웠으면(BAND_FILL_OK) 다음에는 한 단계 큰 공연장을 빌릴 수 있다 (예전 세이브의 기록은 이번 공연을 적기 전에 먼저 읽어 둔다)
     const top0 = bandLiveTop(s, t);
     if (d.fill >= BAND_FILL_OK && vi > top0) { t.liveTop = vi; if (vi >= 1 && SOLO_VENUE[vi + 1]) d.next = SOLO_VENUE[vi + 1].n; }
-    t.liveN = (t.liveN || 0) + 1; t.liveT = s.t + BAND_LIVE_GAP;
+    t.liveN = (t.liveN || 0) + 1; t.liveT = s.t + bandLiveGap(t);
+    if (t.c0 && t.st === 'signed') t.c0.top = Math.max(t.c0.top == null ? -1 : t.c0.top, vi); // v252: 이번 계약 동안 가장 큰 공연장 (music.js 밴드 재계약)
     practice(s, p, t.b.my, 2, 1); teamGrow(s, bandTm(s, t), 1, true); addStress(s, d.empty ? 22 : 8);
     // 큰 무대를 같이 치르면 멤버들과 가까워지고 손발이 맞는다 (객석이 텅 비면 가라앉는다)
     for (const m of mem) bond(s, m, d.empty ? 0 : d.heat >= 82 ? 5 : 3);
@@ -361,7 +368,7 @@ function bandPerson(s, id) { const x = id ? s.people[id] : null; return x && x.a
 function bandMatesAll(s, t, dAff, dTw) { for (const m of bandMembers(s, t)) bond(s, m, dAff); if (dTw) twAdd(t.b, dTw); }
 // 한 달 클럽 공연으로 느는 팬(music.js CAREERS.band.monthly의 가운데 값)을 잣대로 쓴다: 투어 · 합동 공연 · 정기 공연으로 느는 팬은 이 값의 몇 배로 정한다 (지방을 도는 일이라 사는 곳은 보지 않는다)
 function bandFanM(s, t) { return Math.max(0, (bandPower(s, t) - 6) * 2.1 * (1 + Math.log10(1 + t.b.f) / 3) * (t.st === 'signed' ? 1.8 : 1) * Math.max(0, 1 - t.b.f / starCap(55, 'kr'))); }
-function bandFansAdd(s, t, g) { g = Math.max(0, Math.round(g)); t.b.f += g; const my = Math.round(g * 0.35 * popSpeed(s) * myRoom(s, 'kr')); s.fans.kr += my; return my; }
+function bandFansAdd(s, t, g) { g = Math.max(0, Math.round(g * bandFanK(t.b.f))); t.b.f += g; const my = Math.round(g * 0.35 * popSpeed(s) * myRoom(s, 'kr')); s.fans.kr += my; return my; }
 // 같은 달에 무대가 둘 겹치지 않게: 그달에 서기로 한 무대가 있는가 · 단독 공연 · 지방 투어 · 선배 공연 오프닝 이야기가 오가는 중인가
 const BAND_BIG_EVS = ['band_concert', 'band_concertres', 'band_tour', 'band_tour_res', 'band_senior_open', 'band_senior_openres'];
 function bandStageAt(s, at) { return s.queue.some(q => q.at === at && (BAND_BIG_EVS.includes(q.id) || q.id === 'band_fest_play')); }
@@ -405,10 +412,10 @@ E({
       } },
       { t: '우리 공연 영상을 보여 주며 조언을 구한다', h: '내 파트 ↑ · 멤버 실력 ↑ · 연주가 좋을수록 눈여겨본다', f: s => {
         met(s);
-        const pw = U.clamp(bandPower(s, t), 0, 100);
+        const pw = U.clamp(bandPower(s, t), 0, 100), tw = twOf(t.b);
         practice(s, me(s), t.b.my, 2); teamGrow(s, bandTm(s, t), 0.8, true); twAdd(t.b, 1);
         bond(s, x, 7 + 9 * Math.pow(pw / 100, 2)); if (n) npcRel(s, n, 4);
-        return `휴대폰으로 우리 공연 영상을 보여 줬다. ${josa(x.name, '은는')} 끝까지 보더니 ${pw >= 60 ? '"합이 좋네. 후렴 들어갈 때 드럼만 조금 더 눌러 봐."' : '"악기끼리 서로를 안 듣고 있어. 합주를 녹음해서 다 같이 들어 봐."'}`;
+        return `휴대폰으로 우리 공연 영상을 보여 줬다. ${josa(x.name, '은는')} 끝까지 보더니 ${tw >= 60 ? pw >= 60 ? '"합이 좋네. 후렴 들어갈 때 드럼만 조금 더 눌러 봐."' : '"호흡은 잘 맞네. 이제 한 사람 한 사람 기본기만 더 다지면 되겠다."' : pw >= 60 ? '"다들 잘 치는데 따로 노네. 서로 소리를 더 들어 봐."' : '"악기끼리 서로를 안 듣고 있어. 합주를 녹음해서 다 같이 들어 봐."'}`;
       } },
       { t: '가볍게 인사만 한다', f: s => { met(s); bond(s, x, 1); return `「${d.bn}」 멤버들에게 고개 숙여 인사하고 우리 자리로 돌아왔다.`; } },
     ];
@@ -450,7 +457,7 @@ E({
     // 열기: 밴드 실력(곡선) · 합 · 내 스타성. 객석이 우리를 처음 보는 만큼 4 낮게 시작하고, 몹시 지쳐 있으면 더 깎인다
     d.heat = Math.round(U.clamp(bandHeatBase(bandPower(s, t)) - 4 + (twOf(t.b) - 50) * 0.08 + (p.tal.star - 50) * 0.06 - (s.stress >= 70 ? 5 : 0) + U.normal(0, 6), 5, 100));
     // 팬: 객석의 일부가 우리 팬이 된다 (bandOpenConv). 팬 상한(starCap)에 가까울수록 덜 는다
-    d.gain = Math.round(V.seat * 0.9 * bandOpenConv(d.heat) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))); t.b.f += d.gain;
+    d.gain = Math.round(V.seat * 0.9 * bandOpenConv(d.heat) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))); t.b.f += d.gain; // v252: bandFanK
     d.my = Math.round(d.gain * 0.35 * myRoom(s, 'kr')); s.fans.kr += d.my;
     // 출연료: 소속은 회사 몫을 떼고(갚을 비용이 있으면 먼저 갚는다), 인디는 멤버끼리 똑같이 나눈다
     let bill = null;
@@ -675,17 +682,20 @@ E({
   text: (s, d) => {
     const t = s.tracks.band, n = bandMembers(s, t).length + 1, V = BAND_TOUR_V[d.vi], co = ownCo(s, 'band'), C = d.cities.join(' · ');
     return t.st === 'signed' ? `${josa(t.agN, '이가')} 밴드 「${t.b.name}」의 지방 투어를 잡으려 한다. ${C} — ${V.n} ${d.cities.length}곳을 일주일 동안 돈다.\n\n차와 숙소, 대관은 회사가 맡는다. 그 비용을 뺀 수익을 회사와 나누고, 밴드 몫은 멤버 ${n}명이 똑같이 나눈다.${t.debt > 0 ? ' 내 몫은 갚을 비용부터 갚는다.' : ''}`
-      : `지방 ${V.n} 몇 곳에서 밴드 ${josa(`「${t.b.name}」`, '을를')} 불러 주겠다는 연락이 모였다. ${C} — ${d.cities.length}곳을 일주일 동안 도는 일정이다.\n\n승합차를 빌려 악기를 싣고 멤버들이 돌아가며 운전한다. 차와 기름, 숙소, 대관 비용은 멤버 ${n}명이 똑같이 나눠 먼저 내고, 표값도 똑같이 나눈다.${co ? ` 내 몫은 내 회사 ${josa(`「${co.name}」`, '이가')} 낸다.` : ''}`;
+      : `지방 ${V.n} 몇 곳에서 밴드 ${josa(`「${t.b.name}」`, '을를')} 불러 주겠다는 연락이 모였다. ${C} — ${d.cities.length}곳을 일주일 동안 도는 일정이다.\n\n${bandTourDrive(s, t)} 차와 기름, 숙소, 대관 비용은 멤버 ${n}명이 똑같이 나눠 먼저 내고, 표값도 똑같이 나눈다.${co ? ` 내 몫은 내 회사 ${josa(`「${co.name}」`, '이가')} 낸다.` : ''}`;
   },
   ch(s, d) {
     const t = s.tracks.band, n = bandMembers(s, t).length + 1, my = Math.round(d.tot / n);
     const seat = d.r >= 0.9 ? '가는 곳마다 자리를 거의 채울 듯하다' : d.r >= 0.6 ? '자리가 조금씩 빌 듯하다' : d.r >= 0.4 ? '자리가 절반쯤 찰 듯하다' : '객석이 한산할 듯하다';
-    const go = (s, x) => { t.tourT = s.t + BAND_TOUR_GAP; queueEv(s, 'band_tour_res', 1, Object.assign({ vi: d.vi, cities: d.cities, tot: d.tot }, x), true); return `${josa(d.cities.join(' · '), '을를')} 도는 지방 투어를 잡았다. 다음 달에 떠난다.`; };
+    const go = (s, x) => { t.tourT = s.t + bandTourGap(t); queueEv(s, 'band_tour_res', 1, Object.assign({ vi: d.vi, cities: d.cities, tot: d.tot }, x), true); return `${josa(d.cities.join(' · '), '을를')} 도는 지방 투어를 잡았다. 다음 달에 떠난다.`; };
     const later = { t: '이번엔 가지 않는다', h: '반년 뒤에 다시 이야기한다', f: s => { t.tourT = s.t + 6; return '지방 투어는 다음으로 미뤘다.'; } };
     if (t.st === 'signed') return [{ t: '가겠다고 한다', h: `${seat} · 다음 달에 떠난다 · 스트레스 ↑`, ok: s => !bandLiveNo(s, t), f: s => go(s, { signed: true, cut: t.cut || 0, cost: 0 }) }, Object.assign({}, later, { t: '이번엔 가지 않겠다고 한다' })];
     return [{ t: '간다', h: `${seat} · 비용 ${fmtWon(d.tot)} 가운데 내 몫 ${fmtWon(my)} · 다음 달에 떠난다 · 스트레스 ↑`, ok: s => !bandLiveNo(s, t) && jobMoney(s, 'band') >= my, f: s => { jobPay(s, my, '지방 투어 비용', 'band'); return go(s, { signed: false, cut: 0, cost: my }); } }, later];
   },
 });
+// 차를 누가 모는지 (v252): 어른이 둘 이상이면 돌아가며, 한 사람뿐이면 그 사람이, 모두 미성년자면 기사가 딸린 승합차를 빌린다
+function bandGrown(s, t) { return [me(s)].concat(bandMembers(s, t)).filter(p => pAge(s, p) >= 19).length; }
+function bandTourDrive(s, t) { const n = bandGrown(s, t); return n >= 2 ? '승합차를 빌려 악기를 싣고 멤버들이 돌아가며 운전한다.' : n === 1 ? '승합차를 빌려 악기를 싣고, 운전은 하나뿐인 어른 멤버가 맡는다.' : '아직 운전할 수 있는 나이가 아니라, 기사님이 딸린 승합차를 빌려 악기를 싣는다.'; }
 // 지방 투어 결과 글 (v251): 열기가 비슷한 도시가 이어져도 같은 글이 겹치지 않게, 단계마다 여러 글 가운데서 고른다
 const BAND_TOUR_HW = [
   [82, ['공연장이 터질 듯했다', '떼창이 끊이지 않았다', '끝나고도 한참 동안 아무도 나가지 않았다', '첫 곡부터 다 같이 따라 불렀다'], ['온 사람은 모두 끝까지 서서 즐겼다', '작은 목소리까지 하나로 모였다', '빈자리가 안 느껴질 만큼 뜨거웠다', '마지막 곡이 끝나고도 한참 박수가 이어졌다']],
@@ -706,8 +716,10 @@ E({
     if (!t || bandLiveNo(s, t)) { const miss = bandOn(s) && bandMissing(t).length > 0; d.skip = true; bandTourBack(s, d); if (bandOn(s)) t.tourT = s.t + 6; addLog(s, `잡아 둔 지방 투어가 취소됐다.${miss ? ' 멤버 자리가 비어 무대에 설 수 없었다.' : ''}${d.back ? ' 먼저 낸 비용은 돌려받았다.' : ''}`, 'career'); return; }
     const p = me(s), mem = bandMembers(s, t), n = mem.length + 1, V = BAND_TOUR_V[d.vi] || BAND_TOUR_V[0], C = d.cities, booked = !!d.signed, pw = bandPower(s, t), last = C.length - 1;
     // 길 위에서 생긴 일 하나: 차가 퍼짐(직접 모는 인디만. 회사가 잡은 투어는 길이 막힘) · 휴게소의 밤 · 찾아온 지방 팬 · 멤버의 감기
-    d.road = U.wpick(['van', 'talk', 'fan', 'cold'], k => ({ van: 25, talk: 30, fan: 30, cold: 15 })[k]);
-    if (d.road === 'van' && booked) d.road = 'jam';
+    //   v252: 지난 투어에 생긴 일은 이어서 또 생기지 않는다 (t.tourRoad)
+    d.road = U.wpick(['van', 'talk', 'fan', 'cold'].filter(k => k !== t.tourRoad), k => ({ van: 25, talk: 30, fan: 30, cold: 15 })[k]);
+    t.tourRoad = d.road;
+    if (d.road === 'van' && (booked || !bandGrown(s, t))) d.road = 'jam'; // v252: 기사가 딸린 차도 직접 모는 게 아니다
     const dm = bandTourDemand(s, t), M = bandFanM(s, t);
     let sold = 0, heat = 0, gain = 0;
     d.rows = C.map((c, i) => {
@@ -721,6 +733,8 @@ E({
     if (d.road === 'fan') gain += M * 0.4;
     if (d.road === 'van') { d.rep = Math.round(U.int(20, 45) * 1e4 / n / 1e3) * 1e3; jobPay(s, d.rep, '투어 차량 수리', 'band'); }
     if (d.road === 'cold') { const m = U.pick(mem); if (m) { d.sick = m.id; bond(s, m, 3); } else d.road = 'talk'; }
+    // v252: 같은 이야기라도 글이 그 이야기의 지난번과 다르게 (이야기마다 따로 기억한다)
+    { const M = t.tourTale && typeof t.tourTale === 'object' ? t.tourTale : t.tourTale = {}; d.tale = U.pick([0, 1, 2].filter(i => i !== M[d.road])); M[d.road] = d.tale; }
     // 표값에서 예매 수수료 10%를 뗀다. 회사가 잡은 투어는 비용을 뺀 나머지를 정산하고(적자는 회사가 진다), 멤버끼리 잡은 투어는 비용을 먼저 냈으니 표값을 그대로 나눈다
     const tix = Math.round(sold * V.tk * 0.9);
     let bill = null;
@@ -741,7 +755,7 @@ E({
     if (bill) { bill.t = '지방 투어 정산'; d.bill = bill; }
     const f0 = t.b.f; d.my = bandFansAdd(s, t, gain); d.gain = t.b.f - f0;
     d.pop = jpopAdd(s, 'band', d.heat >= 75 ? 1.5 : d.heat >= 60 ? 0.6 : d.heat >= 48 ? 0 : -0.3);
-    t.tourN = (t.tourN || 0) + 1; t.tourT = s.t + BAND_TOUR_GAP;
+    t.tourN = (t.tourN || 0) + 1; t.tourT = s.t + bandTourGap(t);
     practice(s, p, t.b.my, 2, 1); teamGrow(s, bandTm(s, t), 1, true); addStress(s, d.road === 'fan' ? 6 : 10);
     // 일주일을 같이 먹고 자면 가까워지고 손발이 맞는다. 휴게소에서 밤새 이야기한 투어는 더
     for (const m of mem) bond(s, m, d.road === 'talk' ? 8 : 3);
@@ -753,9 +767,9 @@ E({
     const t = s.tracks.band, C = d.cities, last = C[C.length - 1], sick = d.sick && s.people[d.sick];
     const road = d.road === 'van' ? `${josa(C[Math.min(1, C.length - 1)], '으로')} 가는 고속도로에서 승합차가 퍼졌다. 견인차를 부르고 정비소에서 반나절을 보냈다. (수리비 내 몫 ${fmtWon(d.rep || 0)})`
       : d.road === 'jam' ? `${josa(C[0], '으로')} 가는 길이 사고로 막혀, 첫날은 리허설도 못 하고 무대에 올랐다.`
-        : d.road === 'fan' ? `${last} 공연에는 손수 만든 현수막을 든 사람들이 맨 앞줄에 서 있었다. 첫 곡 때부터 듣고 있었다고 했다.`
+        : d.road === 'fan' ? [`${last} 공연에는 손수 만든 현수막을 든 사람들이 맨 앞줄에 서 있었다. 첫 곡 때부터 듣고 있었다고 했다.`, `${last} 공연이 끝난 뒤, 다른 도시에서부터 따라온 사람들이 공연장 앞에서 기다리고 있었다.`, `${last} 공연에서는 처음 온 사람들이 노래를 다 외워 왔다. 무대 아래에서 우리보다 더 크게 불렀다.`][d.tale || 0]
           : d.road === 'cold' && sick ? `투어 중에 ${josa(sick.name, '이가')} 감기에 걸려 마지막 ${last} 무대는 힘에 부쳤다. 그래도 끝까지 자리를 지켰다.`
-            : '돌아오는 길, 휴게소 주차장에서 멤버들과 밤새 이야기를 나눴다. 밴드를 처음 시작하던 때 이야기까지 나왔다.';
+            : ['돌아오는 길, 휴게소 주차장에서 멤버들과 밤새 이야기를 나눴다. 밴드를 처음 시작하던 때 이야기까지 나왔다.', '숙소 방 하나에 모여 야식을 펼쳐 놓고 새벽까지 이야기를 나눴다. 다음 곡 이야기가 여러 번 나왔다.', '공연이 없는 날 강가를 걸으며 한참 이야기를 나눴다. 서로 몰랐던 이야기도 나왔다.'][d.tale || 0];
     const money = d.signed ? (d.pay > 0 ? `정산 +${fmtWon(d.pay)}` : d.lost ? '정산금 없음 (비용이 표값보다 컸다)' : '정산금 없음') : d.net > 0 ? `내 몫 투어 수익 +${fmtWon(d.net)}` : d.net < 0 ? `내 몫 투어 적자 ${fmtWon(-d.net)}` : '';
     const fl = [money, d.gain > 0 ? `밴드 팬 +${fmtFans(d.gain)}` : '', d.my > 0 ? `내 팬 +${fmtFans(d.my)}` : '', d.pop > 0.3 ? '대중 호감도 ↑' : d.pop < -0.3 ? '대중 호감도 ↓' : '', '팀워크 ↑', '스트레스 ↑'].filter(Boolean).join(' · ');
     return `밴드 「${t.b.name}」의 지방 투어를 마쳤다. 일주일 동안 ${C.length}곳을 돌았다.\n\n${d.rows.map((r, i) => `· ${r[0]} — ${r[3] >= 98 ? '자리가 꽉 찼다' : r[3] >= 75 ? '자리를 거의 채웠다' : r[3] >= 45 ? '자리가 절반쯤 찼다' : '객석이 한산했다'} · ${(d.hw || [])[i] || soloHeatW(r[2])}`).join('\n')}\n\n${road}\n\n${fl}${d.signed && d.bill && d.bill.note ? `\n\n${d.bill.note}` : ''}`;
