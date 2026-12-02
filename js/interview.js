@@ -381,8 +381,13 @@ E({
     const pool = A.map(a => [a.ok, (a.ok ? ITV_K[a.k].ok : ITV_K[a.k].no).slice()]), used = new Set(), lines = [];
     for (let r = 0; r < 2; r++) for (const [ok, L] of pool) { const F = L.filter(x => !used.has(x)); if (!F.length || lines.length >= 5) continue; const x = U.pick(F); used.add(x); lines.push(ok ? evG(`"${x}"`) : evB(`"${x}"`)); }
     d.card = { tq: d.tq, lines };
+    // v253: 센 말이 빗나가면 이름이 알려진 만큼 진짜 논란으로 번질 수 있다 (아티스트는 팬 1만 명, 스태프는 인지도 35가 안 되면 아무도 문제 삼지 않는다). 빗나간 센 말이 많을수록 잘 번진다
+    const fm = typeof scFame === 'function' ? scFame(s) : 0, fa = s.fame || 0, nb = A.filter(a => a.k === 'b' && !a.ok).length;
+    const pSc = J.staff ? (fa >= 35 ? 0.12 + (fa - 35) / 150 : 0) : fm >= 1e4 ? 0.12 + 0.1 * Math.log10(fm / 1e4) : 0;
+    d.sc = slip && pSc > 0 && !s.scandal && !s.hiatus && U.chance(U.clamp(pSc + 0.1 * (nb - 1), 0.12, 0.5));
+    if (d.sc) d.scq = (A.find(a => a.k === 'b' && !a.ok) || {}).x || '';
   },
-  text: (s, d) => `${d.med}에 인터뷰 기사가 실렸다. ${d.slip ? '센 말 한마디가 제목이 되어 퍼졌다.' : d.nOk >= 3 ? '읽은 사람마다 좋은 말을 남겼다.' : d.nOk === 2 ? '반응이 좋은 편이다.' : d.nOk === 1 ? '조용히 지나갔다.' : '별다른 이야기 없이 묻혔다.'}`,
+  text: (s, d) => `${d.med}에 인터뷰 기사가 실렸다. ${d.slip ? `센 말 한마디가 제목이 되어 퍼졌다.${d.sc ? ' 비판하는 글이 꼬리를 물고 있다.' : ''}` : d.nOk >= 3 ? '읽은 사람마다 좋은 말을 남겼다.' : d.nOk === 2 ? '반응이 좋은 편이다.' : d.nOk === 1 ? '조용히 지나갔다.' : '별다른 이야기 없이 묻혔다.'}`,
   html: (s, d) => d.ans && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.itv_res.news(s, d)) : '',
   news(s, d) {
     const J = ITV[d.id] || {}, A = d.ans, rank = a => a.k === 'b' && !a.ok ? 9 : a.ok ? { b: 5, w: 4, s: 3, h: 2 }[a.k] : 0;
@@ -391,7 +396,7 @@ E({
     return {
       who: d.who, t: '', sc: 45 + (s.fame || 0) * 0.4 + d.tq * 3, out: (/「(.+)」/.exec(d.med) || [0, d.med])[1], sec0: J.sec0, sec: J.sec || '가요',
       heads: [`[인터뷰] ${d.who} "${top.x}"`], body,
-      ts: [['🎤', d.slip ? '인터뷰 속 한마디가 구설에 올랐다' : d.nOk >= 3 ? '인터뷰 반응이 아주 좋다' : d.nOk === 2 ? '인터뷰 반응이 좋다' : '인터뷰가 조용히 지나갔다', d.slip ? 'b' : d.nOk >= 2 ? 'g' : '']],
+      ts: [['🎤', d.sc ? '인터뷰 속 한마디가 논란으로 번졌다' : d.slip ? '인터뷰 속 한마디가 구설에 올랐다' : d.nOk >= 3 ? '인터뷰 반응이 아주 좋다' : d.nOk === 2 ? '인터뷰 반응이 좋다' : '인터뷰가 조용히 지나갔다', d.slip ? 'b' : d.nOk >= 2 ? 'g' : '']],
     };
   },
   ch: () => [{ t: '확인', f: (s, d) => {
@@ -404,6 +409,9 @@ E({
       const v = Math.round((s.jf && s.jf[d.id] != null ? s.jf[d.id] : totalFans(s)) * d.fr);
       if (v) { o.fkr = v; if (!evJobOf(s, 'itv_res', d)) jfAdd(s, d.id, v); } // 하는 일이 하나면 고른 뒤(choose)에 그 직업 몫으로 들어간다
     }
-    return `${d.med}에 실린 인터뷰가 ${d.slip ? '구설에 올랐다.' : d.nOk >= 3 ? '좋은 반응을 얻었다.' : d.nOk === 2 ? '괜찮은 반응을 얻었다.' : '조용히 지나갔다.'}` + (x => !ex.length ? x : x ? x.replace(' (', ` (${ex.join(' · ')} · `) : ` (${ex.join(' · ')})`)(fx(s, o));
+    // v253: 논란으로 번지면 논란 창이 이어서 뜬다 (그 사이 다른 논란이 시작됐으면 넘어간다)
+    const scGo = d.sc && !s.scandal && !s.hiatus && typeof startScandal === 'function';
+    if (scGo) { s.flags.itvSlip = { med: d.med, q: d.scq, t: s.t }; startScandal(s, 'itvslip'); }
+    return `${d.med}에 실린 인터뷰가 ${scGo ? '논란으로 번졌다.' : d.slip ? '구설에 올랐다.' : d.nOk >= 3 ? '좋은 반응을 얻었다.' : d.nOk === 2 ? '괜찮은 반응을 얻었다.' : '조용히 지나갔다.'}` + (x => !ex.length ? x : x ? x.replace(' (', ` (${ex.join(' · ')} · `) : ` (${ex.join(' · ')})`)(fx(s, o));
   } }],
 });

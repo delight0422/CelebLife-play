@@ -231,7 +231,26 @@ function givenList(g, by) {
   if (U.chance(0.2)) i = U.clamp(i + (U.chance(0.5) ? -1 : 1), 0, L.length - 1);
   return g === '여' ? L[i].f : L[i].m;
 }
-function genName(g, by) { return U.wpick(SURNAMES, x => x[1])[0] + U.pick(givenList(g, by)); }
+// v253: 동명이인 줄이기 — 살아 있는 아는 사람 · 업계 인물과 이름이 같으면 다시 짓는다 (이름 목록은 한 달에 한 번 만든다)
+const PNAME = { s: null, t: -1, set: null };
+function pnameSet() {
+  const s = typeof NAME_S !== 'undefined' ? NAME_S : null;
+  if (!s || !s.people) return null;
+  if (PNAME.s !== s || PNAME.t !== s.t) {
+    const set = new Set();
+    for (const id in s.people) { const x = s.people[id]; if (x && x.alive !== false && x.name) set.add(x.name); }
+    if (s.npc && s.npc.L) for (const n of s.npc.L) if (n && n.n) set.add(n.n);
+    PNAME.s = s; PNAME.t = s.t; PNAME.set = set;
+  }
+  return PNAME.set;
+}
+function genName(g, by) {
+  const set = pnameSet();
+  let n = '';
+  for (let i = 0; i < 12; i++) { n = U.wpick(SURNAMES, x => x[1])[0] + U.pick(givenList(g, by)); if (!set || !set.has(n)) break; }
+  if (set) set.add(n);
+  return n;
+}
 function genJpName(g) { return U.pick(JP_SUR) + ' ' + U.pick(g === '여' ? JP_F : JP_M); }
 // 한 그룹 안 동명이인 없애기 (AI가 만든 그룹, v163): 앞사람과 이름이 같으면 새 이름을 짓는다 (일본 · 미국식 이름은 그 꼴로). 맨 앞(나)은 그대로
 function uniqNames(s, ids) {

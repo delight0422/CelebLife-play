@@ -175,6 +175,12 @@ const SC = {
     know: { real: '하던 일을 내려놓고 새 제안을 받은 건 사실이다.' },
     lab: { apo: '갑자기 그만둔 일을 사과한다' },
   },
+  // v253: 인터뷰에서 센 말이 빗나가면(itv_res) 이름이 알려진 만큼 가끔 진짜 논란으로 번진다. 내가 한 말은 맞으니 지어낸 것은 없다
+  itvslip: {
+    n: '인터뷰 발언 논란', cm: '인터뷰 논란', who: () => false, truth: () => U.chance(0.6) ? 'real' : 'half', sev: 1, noLaw: true, // 내가 한 말이 맞아서 법적 대응은 없다
+    claim: s => { const x = s.flags.itvSlip || {}; return `${x.med || '인터뷰'}에 실린 내 말 ${x.q ? josa(`"${x.q}"`, '을를') : '한마디를'} 두고 말이 지나쳤다는 비판이 나왔다.`; },
+    know: { half: '기사에는 앞뒤가 잘려 실렸다. 실제로는 웃으며 덧붙인 말까지 있었다.', real: '자신감이 지나쳐 말을 가볍게 한 건 맞다.' },
+  },
   affair: {
     n: '불륜 보도', who: () => false, truth: () => 'real', sev: 3,
     claim: '누군가 찍은 사진이 기자에게 넘어가 불륜 기사가 났다.',
@@ -281,7 +287,7 @@ E({
       { t: L.deny || '사실이 아니라고 해명한다', f: go('deny', 1, `${T.n}에 대해 사실이 아니라는 입장문을 냈다.`) },
     ];
     if (!T.noFight && sc.truth !== 'real') C.push({ t: '증거를 모아 반박한다', h: `비용 ${fmtWon(SC_PROVE)}${s.money >= SC_PROVE ? '' : ' · 돈이 모자라다'}`, ok: s => s.money >= SC_PROVE, f: s => { addMoney(s, -SC_PROVE, '논란 대응 비용'); return go('prove', 2, '증거를 모으기 시작했다. 대화 기록과 사진, 함께 있던 사람들의 말을 찾는다.')(s); } });
-    if (!T.noFight && !T.soft) C.push({ t: '법적 대응을 한다', h: ag ? '비용은 회사가 낸다' : `변호사 비용 ${fmtWon(SC_SUE)}${s.money >= SC_SUE ? '' : ' · 돈이 모자라다'}`, ok: s => !!ag || s.money >= SC_SUE, f: s => { if (!ag) addMoney(s, -SC_SUE, '변호사 비용'); return go('sue', 2, '고소장을 냈다. 허위 사실을 퍼뜨린 사람을 법으로 다투겠다고 밝혔다.')(s); } });
+    if (!T.noFight && !T.soft && !T.noLaw) C.push({ t: '법적 대응을 한다', h: ag ? '비용은 회사가 낸다' : `변호사 비용 ${fmtWon(SC_SUE)}${s.money >= SC_SUE ? '' : ' · 돈이 모자라다'}`, ok: s => !!ag || s.money >= SC_SUE, f: s => { if (!ag) addMoney(s, -SC_SUE, '변호사 비용'); return go('sue', 2, '고소장을 냈다. 허위 사실을 퍼뜨린 사람을 법으로 다투겠다고 밝혔다.')(s); } });
     C.push({ t: '아무 말도 하지 않는다', f: go('quiet', 1, '아무 말도 하지 않고 지나가길 기다렸다.') });
     C.push({ t: L.hiatus || '사과하고 활동을 멈춘다 (자숙)', h: `${m}개월 동안 직업 활동을 할 수 없다`, f: s => { s.hiatus = { left: m, n: T.n }; dropShows(s); return go('hiatus', 1, `사과문을 올리고 ${m}개월 동안 활동을 멈추기로 했다.`)(s); } });
     return C;

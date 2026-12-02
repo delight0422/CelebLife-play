@@ -1691,6 +1691,14 @@ E({
   },
 });
 // 팀 사건 (모두 선택지가 있다)
+// v253: 이미 큰 팀인가 (출연료 없는 선배 공연 오프닝이 어울리지 않는다)
+function teamBig(tm) { return tm.k === 'band' ? (tm.t.b.f || 0) >= 3e4 : groupFans(tm.t.g) >= 1e5; }
+// 친한 음악 하는 사람 (가수 · 밴드 · 아이돌 · 래퍼, 사이 60 이상). 연습생 · 지망생(자기 공연이 없다) · 우리 팀 멤버 · 가족 · 친척 · 연인은 빼고, 친할수록 잘 뽑힌다
+function openFriend(s, tm) {
+  const not = new Set([s.me, s.partner, s.family && s.family.mom, s.family && s.family.dad].concat(tm.mem.map(m => m.id)));
+  const L = people(s, p => !not.has(p.id) && (p.aff || 0) >= 60 && !p.hidden && /가수|밴드|아이돌|래퍼|「.+」 멤버/.test(p.job || '') && !/연습생|지망생/.test(p.job || '') && !/엄마|아빠|어머니|아버지|형|누나|언니|오빠|동생|아들|딸|자녀|친척/.test(p.rel || ''));
+  return L.length ? U.wpick(L, p => p.aff) : null;
+}
 function teamPickRand(s, min = 1) { const L = myTeams(s).filter(x => x.mem.length >= min); return L.length ? U.pick(L) : null; }
 E({
   id: 'team_stay', cat: '팀', title: '같이 남아서 연습할래?', tag: 'career', cd: 8, p: 0.03,
@@ -1749,10 +1757,33 @@ E({
 E({
   id: 'team_open', cat: '팀', title: '선배 공연 오프닝 무대', tag: 'career', cd: 12, p: 0.015,
   cond: s => !s.army && myTeams(s).some(x => x.mem.length),
-  init(s, d) { const tm = teamPickRand(s); if (!tm) { d.skip = true; return; } d.k = tm.k; d.who = U.pick(['10년 차 선배 밴드', '대선배 가수', '요즘 잘나가는 선배 그룹', '전설적인 록 밴드']); },
-  text: (s, d) => { const tm = teamOf(s, d.k); return `${d.who}의 단독 공연 오프닝 무대에 ${tm ? tm.nm : '우리'}를 세우고 싶다는 연락이 왔다. 출연료는 거의 없다.`; },
+  init(s, d) {
+    const tm = teamPickRand(s); if (!tm) { d.skip = true; return; }
+    d.k = tm.k;
+    // v253: 이미 큰 팀(밴드 팬 3만 · 그룹 팬 10만 이상)에는 출연료 없는 오프닝 제안이 오지 않는다. 대신 친한 가수 · 밴드 · 아이돌이 자기 공연에 특별 게스트로 불러 준다 (친구 사이라 출연료는 받지 않는다)
+    if (teamBig(tm)) { const p = openFriend(s, tm); if (!p) { d.skip = true; return; } d.fr = p.id; return; }
+    d.who = U.pick(tm.k === 'band' ? ['10년 차 선배 밴드', '대선배 가수', '전설적인 록 밴드'] : ['요즘 잘나가는 선배 그룹', '대선배 가수']);
+  },
+  title: (s, d) => d.fr ? '친구 공연 특별 게스트' : '선배 공연 오프닝 무대',
+  text: (s, d) => {
+    const tm = teamOf(s, d.k), p = d.fr && s.people[d.fr];
+    if (p) return `친하게 지내는 ${(p.job || '').replace(/\s*\([^)]*\)\s*$/, '')} ${josa(p.name, '이가')} 연락해 왔다. 곧 열리는 공연에 ${tm ? josa(tm.nm, '이가') : '우리가'} 특별 게스트로 와서 한 곡 해 줄 수 있느냐고 한다.
+
+친구 공연이라 출연료는 받지 않는다.`;
+    return `${d.who}의 단독 공연 오프닝 무대에 ${tm ? josa(tm.nm, '을를') : '우리를'} 세우고 싶다는 연락이 왔다. 출연료는 거의 없다.`;
+  },
   ch(s, d) {
-    const tm = teamOf(s, d.k);
+    const tm = teamOf(s, d.k), p = d.fr && s.people[d.fr];
+    if (p) return [
+      { t: '특별 게스트로 나간다', h: `${p.name}${josa(p.name, '과와').slice(p.name.length)} 더 가까워진다`, f: s => {
+        if (!tm) return '';
+        const band = tm.k === 'band', g = Math.max(30, Math.round((band ? tm.t.b.f : groupFans(tm.t.g)) * U.fl(0.004, 0.01)));
+        if (band) tm.t.b.f += g; else tm.t.g.f.kr += g;
+        bond(s, p, 10); twAdd(tm.o, 1);
+        return `${p.name}의 공연에 특별 게스트로 올라 한 곡을 함께했다. 객석이 크게 술렁였고, 공연이 끝난 뒤 ${p.name}${josa(p.name, '이가').slice(p.name.length)} 몇 번이나 고맙다고 했다. ${band ? '밴드' : '그룹'} 팬 ${sgnFans(g)}.` + fx(s, { fkr: Math.round(g * 0.35), stress: 2 });
+      } },
+      { t: '일정이 안 된다고 미안해한다', f: s => { bond(s, p, -2); return `${p.name}에게 이번에는 일정이 안 된다고 미안하다고 했다.`; } },
+    ];
     return [
       { t: '무대에 선다', f: s => {
         if (!tm) return '';
@@ -2022,7 +2053,14 @@ NEGO.band = {
 // 계약을 중간에 깨면 남은 기간만큼 위약금을 문다 (밴드는 인디로 돌아간다)
 function bandBreakPen(t) { return Math.max(500e4, Math.max(0, t.contract - t.cm) * 50e4 * t.tier); }
 // 기획사 밴드 정산 (아이돌과 같은 방식): 회사 몫을 떼고 멤버 수로 나눈다. 연습생 비용과 제작비를 다 갚기 전에는 비용부터 갚는다
-const BAND_PROD = [0, 0.4e8, 0.8e8, 1.3e8];
+// v253: 앨범 제작비를 줄였다 (예전 0.4억 · 0.8억 · 1.3억). 곡 매출(BAND_SALE)이 줄어든 만큼 같이 줄여, 비용을 갚는 데 걸리는 시간은 예전과 비슷하다
+const BAND_PROD = [0, 0.15e8, 0.3e8, 0.5e8];
+// v253: 밴드 곡 매출 (회사 몫을 떼기 전) — 실제 음원 수익 추정치에 맞췄다
+//   lo ~ hi: 앨범을 사는 팬의 비율 (예전 0.15 ~ 0.3). 밴드는 실물 앨범보다 공연으로 번다
+//   k · d · m: 순위에 따른 음원 매출 k / (순위 + d) - m — 순위가 높을수록 기울기가 커지는 곡선 (예전 (101 - 순위) × 250만은 일직선)
+//              1위 약 12억 · 3위 약 8억 · 6위 약 5.6억 · 10위 약 3.8억 · 20위 약 2억 · 50위 약 0.6억 · 100위 약 0.1억. 순위 밖은 0
+const BAND_SALE = { lo: 0.04, hi: 0.07, k: 58.3e8, d: 3.68, m: 0.46e8 };
+function bandChartRev(peak) { return peak ? Math.max(0, Math.round(BAND_SALE.k / (peak + BAND_SALE.d) - BAND_SALE.m)) : 0; }
 // 정산서를 남긴다 (v118 UI C2). 비용을 다 갚는 순간은 창으로 (C4)
 function bandIncome(s, t, rev, label) {
   const n = bandMembers(s, t).length + 1;
@@ -2261,8 +2299,8 @@ E({
     if (t.st === 'signed') {
       d.signed = true; d.fromTr = !!t.fromTr;
       t.debt = (t.debt || 0) + BAND_PROD[t.tier] * (0.45 + 0.55 * Math.min(1, t.b.f / 1e5)) / (bandMembers(s, t).length + 1);
-      const albums = Math.round(t.b.f * U.fl(0.15, 0.3) * albBuyMul(ck.pure));
-      d.pay = bandIncome(s, t, albums * 14000 + (d.peak ? (101 - d.peak) * 250e4 : 0), '앨범·음원 정산'); d.debt = t.debt; d.gross = t.gross;
+      const albums = Math.round(t.b.f * U.fl(BAND_SALE.lo, BAND_SALE.hi) * albBuyMul(ck.pure)); // v253
+      d.pay = bandIncome(s, t, albums * 14000 + bandChartRev(d.peak), '앨범·음원 정산'); d.debt = t.debt; d.gross = t.gross;
       if (t.lastBill) { t.lastBill.t = `「${d.title}」 앨범 · 음원 정산`; d.bill = t.lastBill; }
     }
     if (d.c) cmGain(s, d.c, 3); // 아이돌처럼 그 컨셉으로 활동만 해도 숙련도 +3 (v116 버그 7)
@@ -2341,7 +2379,8 @@ function bandReactF(s, t, d, cf) {
     RX.q(d.q), RX.fans(t.b.f, d.gain), RX.trend(!!d.c && d.c === s.trend, d.ht), RX.tw(twOf(t.b)), RX.promo(t.tier || 0), cf ? RX.cf(cScoreB(cf)) : null,
   ];
   const ab = bandArrB(s, t, d), mp = partN(t.b.my);
-  if (d.arr) F.push({ z: ab / 3, g: { me: [`${josa(mp, '이가')} 앞에 나온 편곡이 시원하다`], voc: ['보컬을 살린 편곡이 귀에 쏙 들어온다'], trend: ['요즘 감성으로 잘 다듬었다'], own: ['역시 이 밴드다운 소리다'] }[d.arr], b: { me: [`${josa(mp, '이가')} 너무 앞에 나와 노래가 묻힌다`], voc: ['보컬만 덩그러니 남은 느낌이다'], trend: ['유행 따라가다 이 밴드 색이 흐려졌다'], own: ['늘 듣던 그 소리라 좀 지루하다'] }[d.arr] });
+  // v253: 편곡 댓글을 늘렸다 (예전에는 한 줄뿐이라 곡마다 같은 댓글이 달렸다)
+  if (d.arr) F.push({ z: ab / 3, g: { me: [`${josa(mp, '이가')} 앞에 나온 편곡이 시원하다`, `${mp} 소리가 선명해서 도입부부터 확 끌린다`, `${mp} 연주에 귀가 쏠리면서 곡 전체가 살아났네`, `${mp} 파트가 중심을 잡아 주니까 든든함`, `이번 곡은 ${mp} 소리가 치고 나올 때 쾌감이 장난 아니다`, `${mp} 연주 비중을 늘린 게 신의 한 수였다`, `${mp} 파트가 돋보이니까 합주 맛도 두 배네`, `깔끔하게 뻗는 ${mp} 소리 덕분에 계속 돌려 듣게 된다`], voc: [`보컬을 살린 편곡이 귀에 쏙 들어온다`, `목소리가 잘 들리게 반주를 비워 둔 게 좋네`, `숨소리까지 생생하게 들려서 몰입감이 엄청나다`, `노래하는 사람 매력을 끝까지 끌어올린 편곡임`, `후렴에서 보컬이 탁 트이면서 터지는 맛이 있다`, `악기들이 한 발 물러서 주니까 가사가 또렷하게 꽂힌다`, `담백한 반주 위에 목소리만 얹으니 오히려 더 묵직하네`, `감정이 고스란히 전해져서 끝까지 집중하게 됨`], trend: [`요즘 감성으로 잘 다듬었다`, `세련된 소리로 갈아입으니까 확실히 신선하네`, `요즘 듣는 사람들 취향에 맞게 비트를 잘 살렸다`, `무겁지 않고 산뜻해서 출퇴근길에 듣기 딱 좋음`, `요즘 질감을 얹었는데도 어색하지 않고 매끈하다`, `낡은 느낌 싹 빼고 깔끔하게 다듬은 게 먹히네`, `지금 차트 곡들 사이에 섞어 놔도 전혀 안 꿀린다`, `소리 배치에 감각이 살아 있어서 듣는 재미가 있음`], own: [`역시 이 밴드다운 소리다`, `첫 소절 듣자마자 누구 곡인지 바로 알겠네`, `유행 안 타고 자기들 색깔 지키는 게 멋짐`, `오래 호흡 맞춘 팀에서만 나오는 탄탄한 결이 있다`, `이 팀 특유의 질감이 살아 있어서 반갑네`, `남 눈치 안 보고 하고 싶은 음악 밀어붙인 게 느껴지네`, `처음부터 좋아하던 그 감성이 더 깊어져서 돌아왔다`, `이 밴드만의 에너지가 고스란히 담긴 편곡임`] }[d.arr], b: { me: [`${josa(mp, '이가')} 너무 앞에 나와 노래가 묻힌다`, `${mp} 소리가 혼자 튀어서 다른 악기랑 따로 노네`, `${mp} 연주만 과하게 들리고 정작 멜로디는 안 남음`, `${mp} 파트를 너무 몰아줘서 곡 균형이 살짝 깨졌다`, `계속 ${mp} 소리만 귀에 박혀서 듣다 보면 좀 피곤하다`, `${mp} 연주 힘은 좋은데 곡 분위기랑은 겉도는 느낌임`], voc: [`보컬만 덩그러니 남은 느낌이다`, `반주를 너무 줄여서 밴드 곡 맛이 안 사네`, `목소리만 계속 앞세우다 보니 소리가 좀 허전함`, `보컬에 힘이 너무 실려서 편곡이 단조롭게 들린다`, `연주가 받쳐 주질 못하니 후렴이 생각보다 심심하다`, `혼자 노래방 반주에 부르는 것처럼 들려서 아쉽네`], trend: [`유행 따라가다 이 밴드 색이 흐려졌다`, `남들 다 쓰는 소리라 어디서 들어 본 기분이네`, `괜히 멋 부리려다 곡 본래의 매력이 반으로 줄었음`, `유행하는 소리만 덕지덕지 붙여서 어딘가 어색하다`, `가볍게 다듬은 건 좋은데 깊이가 같이 빠져 버렸다`, `요즘 스타일 흉내 내다가 색깔만 애매해졌네`], own: [`늘 듣던 그 소리라 좀 지루하다`, `저번 곡이랑 흐름이 너무 비슷해서 어디서 들은 느낌이네`, `자기 색깔 지킨 건 좋은데 변화가 너무 없음`, `이번엔 새로운 시도를 할 줄 알았는데 아쉽네`, `익숙하긴 한데 새로운 게 없어서 금방 질린다`, `예전 곡 제목만 바꿔서 다시 낸 기분이라 심드렁함`] }[d.arr] });
   return F;
 }
 INBOX.band_fest = {

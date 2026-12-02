@@ -159,6 +159,8 @@ function npcApproach(s) {
       : n.ps === 'amb' ? U.wpick(['clash', 'diss', 'collab'], x => ({ clash: 3, diss: 1, collab: 1 })[x])
         : n.ps === 'trb' ? U.wpick(['diss', 'collab', 'clash'], x => ({ diss: 2, collab: 1, clash: 1 })[x])
           : U.wpick(['collab', 'cheer', 'clash'], x => ({ collab: 2, cheer: 1, clash: 2 })[x]);
+  // v253: 같은 사람이 2년 안에 또 응원하러 오지는 않는다
+  if (k === 'cheer' && n.chT != null && s.t - n.chT < 24) return;
   npcKnow(n);
   // v219: 곡으로 맞붙는 분야(아이돌 · 솔로 · 밴드)는 내 곡이 나오기 한 달 전에 창이 뜬다 (npcClashTick). 지금은 맞붙을 상대만 정해 둔다
   if (k === 'clash' && npcRq(s, n.f)) { if (!s.npc.cl) s.npc.cw = { id: n.id, t: s.t }; return; }
@@ -215,11 +217,38 @@ function npcCoLive(s, n) {
   return null;
 }
 // 응원: 고를 것 없이 요약의 특별한 일에 남는다
+// v253: 응원한 자리를 늘렸다 [그 사람이 한 일, 기록에 남는 말, 'p' 한 사람만(그룹 · 밴드는 빼고) · 'm' 무대에 서는 가수 · 밴드 · 아이돌만]. 최근 6번 나온 자리는 다시 고르지 않고, 같은 사람은 2년 안에 다시 응원하러 오지 않는다 (npcApproach)
+const NPC_CHEER = [
+  ['인터뷰에서 요즘 눈여겨보는 사람으로 내 이름을 말했다.', '인터뷰에서 내 이름을 꺼내 줬다'],
+  ['자기 채널에 내 작품을 추천했다.', '자기 채널에 내 작품을 추천해 줬다'],
+  ['방송에서 내 이야기를 좋게 꺼냈다.', '방송에서 내 이야기를 좋게 해 줬다'],
+  ['라디오 생방송 중에 내 이름을 부르며 응원을 보냈다.', '라디오에서 나를 응원해 줬다'],
+  ['시상식 소감 중에 요즘 자극을 주는 사람으로 내 이름을 꼽았다.', '시상식에서 내 이름을 꼽아 줬다'],
+  ['SNS에 내 새 소식을 반갑게 공유했다.', 'SNS에 내 소식을 공유해 줬다'],
+  ['팬 사인회에서 팬들에게 내 작품 이야기를 반갑게 꺼냈다.', '사인회에서 내 작품 이야기를 해 줬다'],
+  ['공연 중에 객석에 있던 나를 소개하며 박수를 청했다.', '공연 무대에서 나를 소개해 줬다', 'm'],
+  ['예능에서 같이 일해 보고 싶은 사람으로 나를 꼽았다.', '예능에서 같이 일하고 싶은 사람으로 나를 꼽아 줬다'],
+  ['잡지 인터뷰에서 내 작업을 빠짐없이 챙겨 본다고 말했다.', '인터뷰에서 내 작업을 챙겨 본다고 해 줬다'],
+  ['개인 방송에서 내 작업을 소개하며 꼭 보라고 권했다.', '개인 방송에서 내 작업을 권해 줬다', 'p'],
+  ['공개 토크 자리에서 내 요즘 행보를 높이 평가했다.', '토크 자리에서 내 행보를 좋게 봐 줬다'],
+  ['내 SNS 글에 정성스러운 칭찬 댓글을 직접 남겼다.', '내 글에 칭찬 댓글을 남겨 줬다'],
+  ['기자간담회에서 내 이름을 꺼내며 좋게 말했다.', '기자간담회에서 나를 좋게 말해 줬다'],
+  ['신문 칼럼 한 귀퉁이에 내 작업을 칭찬하는 글을 실었다.', '칼럼에 내 작업 칭찬을 실어 줬다', 'p'],
+  ['팟캐스트에서 내 매력을 한참 동안 늘어놓았다.', '팟캐스트에서 내 이야기를 한참 해 줬다', 'p'],
+  ['후배들을 만나는 강연에서 나를 좋은 예로 들었다.', '강연에서 나를 좋은 예로 들어 줬다', 'p'],
+  ['라이브 방송에서 팬들에게 내 근황을 좋게 전했다.', '라이브 방송에서 내 근황을 전해 줬다'],
+];
 E({
   id: 'npc_cheer', cat: '업계', title: '응원을 받았다', tag: 'career', cond: s => npcOn(s),
-  init(s, d) { if (!npcBy(s, d.id)) d.skip = true; },
-  text: (s, d) => { const n = npcBy(s, d.id); return `${NPC_F[n.f].n} ${josa(n.n, '이가')} ${U.pick(['인터뷰에서 요즘 눈여겨보는 사람으로 내 이름을 말했다.', '자기 채널에 내 작품을 추천했다.', '방송에서 내 이야기를 좋게 꺼냈다.'])}`; },
-  ch: (s, d) => [{ t: '고맙다고 연락한다', f: s => { const n = npcBy(s, d.id); npcRel(s, n, 15); return `${josa(n.n, '이가')} 공개적으로 나를 응원해 줬다. 고맙다고 연락했다.` + fx(s, { fkr: Math.round(npcFanGain(s, n) * 0.4) }); } }],
+  init(s, d) {
+    const n = npcBy(s, d.id); if (!n) { d.skip = true; return; }
+    const fit = i => { const g = NPC_CHEER[i][2]; return !g || (g === 'p' ? !NPC_F[n.f].team : ['idolg', 'band', 'solo'].includes(n.f)); };
+    const A = NPC_CHEER.map((x, i) => i).filter(fit), U6 = s.npc.chU = s.npc.chU || [], L = A.filter(i => !U6.includes(i));
+    d.k = U.pick(L.length ? L : A); U6.push(d.k); if (U6.length > 6) U6.shift();
+    n.chT = s.t;
+  },
+  text: (s, d) => { const n = npcBy(s, d.id); return `${NPC_F[n.f].n} ${josa(n.n, '이가')} ${NPC_CHEER[d.k != null ? d.k : 0][0]}`; },
+  ch: (s, d) => [{ t: '고맙다고 연락한다', f: s => { const n = npcBy(s, d.id); npcRel(s, n, 15); return `${josa(n.n, '이가')} ${NPC_CHEER[d.k != null ? d.k : 0][1]}. 고맙다고 연락했다.` + fx(s, { fkr: Math.round(npcFanGain(s, n) * 0.4) }); } }],
 });
 // 디스
 E({
@@ -235,6 +264,8 @@ E({
     ];
   },
 });
+// v253: 맞대결에서 앞선 쪽 — 밴드 · 아이돌 그룹으로 맞붙으면 '우리 밴드가 · 우리 그룹이', 혼자면 '내가'
+function npcWe(s, f) { return f === 'band' && trackOn(s, 'band') ? '우리 밴드가' : f === 'idolg' && trackOn(s, 'idol') ? '우리 그룹이' : '내가'; }
 // 같은 시기 경쟁
 E({
   id: 'npc_clash', cat: '업계', title: '같은 시기에 맞붙는다', tag: 'career', cond: s => npcOn(s),
@@ -245,7 +276,7 @@ E({
     // v219: 곡으로 맞붙을 때는 결과가 바로 나오지 않는다. 내 곡 성적이 나온 뒤에 맞대결 결과 창이 뜬다 (npc_clashres)
     const pre = d.pre ? [{ t: '정면으로 겨룬다', h: '결과는 곡이 나온 뒤에 · 이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { npcRel(s, n, -12, 'rival'); s.npc.cl = { id: n.id, f: n.f, t: s.t }; return `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결을 피하지 않기로 했다. 결과는 곡이 나온 뒤에 알 수 있다.` + fx(s, { stress: 3 }); } }] : null;
     return (pre || [
-      { t: '정면으로 겨룬다', h: '이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { const win = U.chance(U.clamp(0.5 + ((s.fame || 0) - n.pop) / 80, 0.15, 0.85)); npcRel(s, n, -12, 'rival'); if (win) n.pop = U.clamp(n.pop - 1, 1, 99); return win ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 내가 더 주목받았다.` + fx(s, { fkr: npcFanGain(s, n), fame: 1, stress: 4 }) : `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 밀렸다. 다음엔 이기고 싶다.` + fx(s, { stress: 6 }); } },
+      { t: '정면으로 겨룬다', h: '이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { const win = U.chance(U.clamp(0.5 + ((s.fame || 0) - n.pop) / 80, 0.15, 0.85)); npcRel(s, n, -12, 'rival'); if (win) n.pop = U.clamp(n.pop - 1, 1, 99); return win ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 ${npcWe(s, n.f)} 더 주목받았다.` + fx(s, { fkr: npcFanGain(s, n), fame: 1, stress: 4 }) : `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 밀렸다. 다음엔 이기고 싶다.` + fx(s, { stress: 6 }); } },
     ]).concat([
       { t: '신경 쓰지 않는다', f: s => { npcKnow(n); return `${n.n}${josa(n.n, '과와').slice(n.n.length)} 비교되는 걸 신경 쓰지 않고 내 일을 했다.` + fx(s, { stress: 1 }); } },
       { t: '먼저 응원을 보낸다', f: s => { npcRel(s, n, n.ps === 'amb' ? 4 : 12); return `${n.n}에게 먼저 응원을 보냈다. ${n.ps === 'amb' ? '답은 짧았다.' : '고맙다는 답이 왔다.'}` + fx(s, { rep: 1 }); } },
@@ -262,8 +293,8 @@ E({
     d.x = (d.win ? fx(s, { fkr: npcFanGain(s, n), fame: 1 }) : fx(s, { stress: 6 })).trim().replace(/^\(|\)$/g, '');
     if (d.win) n.pop = U.clamp(n.pop - 1, 1, 99);
   },
-  text: (s, d) => { const n = npcBy(s, d.id), w = `${NPC_F[n.f].n} ${n.n}${josa(n.n, '과와').slice(n.n.length)}`; return (d.win ? `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 더 주목받았다. 차트에서도, 화제에서도 내가 앞섰다.` : `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 밀렸다. 사람들의 이야기는 상대 쪽으로 쏠렸다.`) + (d.x ? `\n\n${d.win ? '이겨서 얻은 것: ' : ''}${d.x}` : ''); },
-  ch: (s, d) => [{ t: '확인', f: s => { const n = npcBy(s, d.id), nm = n ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 ` : ''; return (d.win ? `${nm}맞대결에서 내가 더 주목받았다.` : `${nm}맞대결에서 밀렸다. 다음엔 이기고 싶다.`) + (d.x ? ` (${d.x})` : ''); } }],
+  text: (s, d) => { const n = npcBy(s, d.id), w = `${NPC_F[n.f].n} ${n.n}${josa(n.n, '과와').slice(n.n.length)}`; return (d.win ? `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 더 주목받았다. 차트에서도, 화제에서도 ${npcWe(s, n.f)} 앞섰다.` : `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 밀렸다. 사람들의 이야기는 상대 쪽으로 쏠렸다.`) + (d.x ? `\n\n${d.win ? '이겨서 얻은 것: ' : ''}${d.x}` : ''); },
+  ch: (s, d) => [{ t: '확인', f: s => { const n = npcBy(s, d.id), nm = n ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 ` : ''; return (d.win ? `${nm}맞대결에서 ${n ? npcWe(s, n.f) : '내가'} 더 주목받았다.` : `${nm}맞대결에서 밀렸다. 다음엔 이기고 싶다.`) + (d.x ? ` (${d.x})` : ''); } }],
 });
 // 무대 창의 1위 발표에 같이 서는 팀: 실제 업계 인물 이름을 쓰고, 본 인물로 남긴다
 function npcStageRival(s, not) {
