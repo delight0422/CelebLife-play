@@ -496,8 +496,9 @@ function coRoomTxt(s, t, b) {
 }
 // 그 회사 연습생이 더 들어갈 자리가 없다
 function coBldFull(s, t, f) { return !!coBldB(t, coBld(t, f)) && coTrSeat(s, t, f) <= 0; }
-// 앨범 제작비: 회사 크기별 최대, 그룹 팬이 30만 명이 되면 다 쓴다. 밴드는 절반
-const CO_PROD = [0, 1.1e8, 3.3e8, 6.6e8];
+// 앨범 제작비: 회사 크기별 최대, 그룹 팬이 30만 명이 되면 다 쓴다. 밴드는 30% (CO_PROD_BAND)
+// v255: 밴드는 절반 → 30%. 밴드 앨범 · 음원 매출이 줄어든 만큼 같이 줄여, 보통 밴드가 연습생 · 제작 비용을 회수하는 데 걸리는 시간은 예전과 비슷하다 (주인공 밴드 BAND_PROD와 같은 뜻)
+const CO_PROD = [0, 1.1e8, 3.3e8, 6.6e8], CO_PROD_BAND = 0.3;
 const CO_CUT = 0.7, CO_TERM = 84;
 // 자본금이 모자라 빚을 낼 때 내 빚이 이만큼을 넘으면 더 빌려주는 곳이 없다
 const CO_DEBT_MAX = 5e8;
@@ -1699,7 +1700,7 @@ function coMeeting(s, g, fromTick) {
   const id = g.alb && g.alb.five && g.alb.five.length ? 'co_pick' : 'co_plan', d = { gid: g.id, debut: !g.debuted };
   if (fromTick || s.pending) { queueEv(s, id, 0, d, true); qFront(s, [id]); } else fireEvent(s, id, d);
 }
-function coProdCost(t, g) { return Math.round(CO_PROD[coTier(t, 'music')] * (0.4 + 0.6 * Math.min(1, coGFans(g) / 3e5)) * (g.kind === 'band' ? 0.5 : 1) / 1e5) * 1e5; }
+function coProdCost(t, g) { return Math.round(CO_PROD[coTier(t, 'music')] * (0.4 + 0.6 * Math.min(1, coGFans(g) / 3e5)) * (g.kind === 'band' ? CO_PROD_BAND : 1) / 1e5) * 1e5; }
 // 프로젝트 그룹은 두 번 미루면 계획을 접는다 (멤버를 보낸 그룹들이 컴백을 기다리고 있어서)
 function coLater(s, g) {
   g.ceoB = 0; // v216: 준비를 접으면 대표가 챙긴 보탬도 사라진다
@@ -1958,11 +1959,13 @@ function coAlbum(s, g, o) {
   // 음악방송 1위는 팬 투표가 받쳐 줘야 한다 (v131): 팬이 적은 그룹은 곡이 떠도 1위 횟수가 적다 (music.js showWins)
   const wins = band ? 0 : showWins(sc, coGFans(g)), ht = hitTrend(s, o.c, peak, wins);
   // 수록곡 (v153): 실린 나머지 곡들이 좋으면 앨범이 조금 더 팔린다
-  const albums = Math.round((g.f.kr * U.fl(0.25, 0.45) + g.f.jp * 0.25 + g.f.us * 0.1) * (band ? 0.5 : IDOL_ALBUM_MULT) * (o.side != null ? U.clamp(1 + (o.side - 40) / 250, 0.9, 1.15) : 1) * loySaleM(g));
+  // v255: 밴드 앨범은 국내 팬의 약 4~7%만 산다 (주인공 밴드와 같게 — music.js BAND_SALE. 0.45는 바로 앞 구매율의 위 끝). 예전 12.5~22.5%. 밴드는 앨범보다 공연으로 번다
+  const albums = Math.round((g.f.kr * U.fl(0.25, 0.45) + g.f.jp * 0.25 + g.f.us * 0.1) * (band ? BAND_SALE.hi / 0.45 : IDOL_ALBUM_MULT) * (o.side != null ? U.clamp(1 + (o.side - 40) / 250, 0.9, 1.15) : 1) * loySaleM(g));
   // v192: 팬 충성도는 곡 완성도(o.q)만 본다 (프로젝트 그룹은 없다)
   const lyD = g.proj ? 0 : loyAlbum(g, o.q, yrs);
   // 매출: 앨범 + 음원(차트 밖이어도 점수만큼 조금은 들어온다) + 차트 순위
-  const rev = albums * 14000 + Math.pow(Math.max(0, sc - 45), 2) * 10e4 + (peak ? (101 - peak) * 300e4 : 0);
+  // v255: 순위 몫은 주인공 아이돌 · 밴드 · 솔로와 같은 곡선 (music.js chartRev — 실제 음원 수익 추정치). 예전 (101 - 순위) × 300만보다 낮은 순위는 줄고 높은 순위는 늘었다
+  const rev = albums * 14000 + Math.pow(Math.max(0, sc - 45), 2) * 10e4 + chartRev(peak);
   coIn(t, rev, '앨범·음원', 'music');
   const debt0 = g.debt, pay = coSettle(s, t, g, rev), rec = debt0 - g.debt;
   const card = coAlbumCard(s, t, g, o, { sc, fq: f0, peak, wins, gs: gain.kr + gain.jp + gain.us, rev, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB });
@@ -4431,7 +4434,8 @@ function hireEstNet(s, t) {
   const f = coMainF(t); let v = 0;
   if (f !== 'music') return (HIRE_FLOOR_M[t.hire.cond] || 0) * coFixed(s, t, f);
   for (const g of t.groups.filter(g => g.debuted && coFOfKind(g.kind) === f)) {
-    const side = (g.f.kr * 200 + g.f.jp * 250 + g.f.us * 150) * coSideM(g) * 12, alb = 1.7 * (g.f.kr * 0.35 * IDOL_ALBUM_MULT * 14000 + 2000e4);
+    // v255: 밴드는 앨범을 팬의 4~7%만 산다 (coAlbum과 같게). 예전에는 밴드도 아이돌처럼 어림해서 앨범 어림이 열 배 넘게 높았다
+    const side = (g.f.kr * 200 + g.f.jp * 250 + g.f.us * 150) * coSideM(g) * 12, alb = 1.7 * (g.f.kr * (g.kind === 'band' ? (BAND_SALE.lo + BAND_SALE.hi) / 2 : 0.35 * IDOL_ALBUM_MULT) * 14000 + 2000e4);
     v += (side + alb) * CO_CUT - 1.7 * coProdCost(t, g);
   }
   v -= coFixed(s, t, f) * 12;

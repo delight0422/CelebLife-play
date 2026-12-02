@@ -72,7 +72,7 @@ function albBuyMul(pure) { return U.clamp(1 + (pure - CHART_MID) / 50, 0.7, 1.3)
 const CHART_MID = 70;
 // v253: 순위에 따른 음원 매출 (한 곡, 회사 몫을 떼기 전) — 실제 음원 수익 추정치에 맞췄다. k / (순위 + d) - m: 순위가 높을수록 기울기가 커지는 곡선
 //   1위 약 12억 · 3위 약 8억 · 6위 약 5.6억 · 10위 약 3.8억 · 20위 약 2억 · 50위 약 0.6억 · 100위 약 0.1억. 순위 밖은 0
-//   밴드(v253) · 아이돌 컴백 · 역주행(v254)이 같이 쓴다. 예전에는 일직선 (101 - 순위) × 250만 · 400만 · 600만
+//   밴드(v253) · 아이돌 컴백 · 역주행 · 프로젝트 앨범(v254) · 솔로 · 내 회사 소속 팀(v255, company.js coAlbum)이 같이 쓴다. 예전에는 일직선 (101 - 순위) × 250만 · 400만 · 600만
 const CHART_REV = { k: 58.3e8, d: 3.68, m: 0.46e8 };
 function chartRev(peak) { return peak ? Math.max(0, Math.round(CHART_REV.k / (peak + CHART_REV.d) - CHART_REV.m)) : 0; }
 function chartRank(s, sc, fans) {
@@ -2823,9 +2823,9 @@ function soloTypeOK(s, type) { const p = me(s); return type === 'perf' ? has(p, 
 function bestSoloType(s) { return SOLO_TYPES.map(x => x[0]).filter(k => soloTypeOK(s, k)).sort((a, b) => soloScore(s, b) - soloScore(s, a))[0] || 'vocal'; }
 // 퍼포먼스형이 무대에서 함께 쓰는 노래·랩 (둘 중 잘하는 쪽)
 function perfVoice(p) { return lv(p, 'rap') > lv(p, 'vocal') ? 'rap' : 'vocal'; }
-// 솔로 신곡의 음반·음원 판매 정산: 팬 중 사는 비율(최소~최대), 차트 순위 한 칸당 음원 수익
-// v233: promo = 회사 홍보 · 유통으로 팬이 아닌 사람에게 팔리는 음반 (회사 크기 한 단계마다 2,000장). 팬이 적을 때는 회사 소속이, 팬이 많을 때는 인디가 더 번다 (재 본 것: 중형 회사 · 회사 몫 47%면 팬 20만~40만 명 사이에서 갈린다. 인디가 곡값 · 제작비를 얼마나 쓰느냐에 따라 다르다)
-const SOLO_SALE = { lo: 0.017, hi: 0.027, chart: 60e4, promo: 2000 };
+// 솔로 신곡의 음반·음원 판매 정산: 팬 중 사는 비율(최소~최대). 차트 순위에 따른 음원 수익은 chartRev
+// v233: promo = 회사 홍보 · 유통으로 팬이 아닌 사람에게 팔리는 음반 (회사 크기 한 단계마다 2,000장). 팬이 적을 때는 회사 소속이, 팬이 많을 때는 인디가 더 번다 (재 본 것: 중형 회사 · 회사 몫 47%면 팬 20만~40만 명 사이에서 갈린다. 인디가 곡값 · 제작비를 얼마나 쓰느냐에 따라 다르다. v255에 순위 몫이 커지기 전, 예전 (101 - 순위) × 60만으로 잰 값)
+const SOLO_SALE = { lo: 0.017, hi: 0.027, promo: 2000 }; // v255: 순위에 따른 음원 매출은 밴드 · 아이돌과 같은 chartRev (예전 (101 - 순위) × 60만 — 1위여도 0.6억이라 실제보다 한참 작았다)
 function soloMain(t) { return t.type === 'rap' ? 'rap' : t.type === 'perf' ? 'dance' : 'vocal'; }
 function soloTypeN(type) { return type === 'rap' ? '래퍼' : type === 'perf' ? '퍼포머' : '보컬'; }
 function soloBlock(s) {
@@ -3030,7 +3030,7 @@ E({
     // 음반·음원 판매 정산: 팬 일부가 음반을 사고(아이돌 앨범보다 적게), 차트에 오르면 음원 수익이 붙는다. 소속이면 회사 몫을 뗀다
     const buyers = Math.round((totalFans(s) * U.fl(SOLO_SALE.lo, SOLO_SALE.hi) + (signed ? (t.tier || 0) * SOLO_SALE.promo : 0)) * albBuyMul(ck.pure));
     // 정산서 (v118 UI C2)
-    const gross = buyers * 14000 + (d.peak ? (101 - d.peak) * SOLO_SALE.chart : 0);
+    const gross = buyers * 14000 + chartRev(d.peak);
     d.sale = 0;
     if (gross > 0) { const owed = t.debt > 0; const r = billPay(s, { t, rev: gross, cut: signed ? t.cut : 0, n: 1, costN: '연습생 비용', what: '음반·음원 정산', job: 'solo', title: `「${d.title}」 음반 · 음원 정산` }); d.sale = Math.round(r.share); d.bill = r.bill; if (owed && t.debt <= 0 && !t.firstPay) { t.firstPay = true; debtClear(s, 'solo', t); } } // v223: 연습생 시절 비용을 다 갚으면 축하 창
     t.rel++; musicRookie(s, true); t.nextRel = U.int(3, 6); t.alb = null; t.yearBest = Math.max(t.yearBest || 0, sc);
