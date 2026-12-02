@@ -1495,13 +1495,23 @@ function holBankNote(s) {
   if (!s.flags.bankbook) { s.flags.bankbook = true; return who ? ` ${who}가 내 이름으로 통장을 만들어 주셨다. 명절에 받는 돈은 여기에 모아 두기로 했다.` : ' 내 이름으로 된 통장에 모아 두기로 했다.'; }
   return who && age(s) < 14 ? ` ${who}가 내 통장에 넣어 두셨다.` : ' 내 통장에 넣어 두었다.';
 }
+// v256: 명절에 바빠서 가족과 못 보낸 까닭은 하는 일에 맞게 — 방송에 나오는 일(아이돌 · 솔로 · 예능 · 배우)은 특집 촬영, 인터넷 방송(스트리머 · 버츄얼 아이돌)은 특집 방송, 밴드 · 연주가는 명절 공연, 그 밖은 밀린 일.
+//   부모님과 같이 살면 '본가에 못 갔다'가 아니라 집에서도 바빴다는 말로 (예전엔 누구에게나 '특집 촬영 때문에 본가에 못 갔다')
+//   데뷔 전(연습생 · 준비 · 결성 중)인 일은 세지 않는다 (trackOn은 데뷔 전도 켜져 있다고 본다)
+function holBusyLog(s, hol) {
+  const on = id => trackOn(s, id) && !['trainee', 'prep', 'forming'].includes(s.tracks[id].st);
+  const net = ['youtube', 'vidol'].some(on), why = ['idol', 'solo', 'variety', 'actor'].some(on) ? `${hol} 특집 촬영` : net ? `${hol} 특집 방송` : ['band', 'player'].some(on) ? `${hol} 공연` : '';
+  // 숙소에 사는 사람은 home.mode가 'parents'로 남아 있다 (isDorm — ui.js withParents와 같은 조건)
+  if (s.home.mode === 'parents' && !isDorm(s)) return !why ? `밀린 일 때문에 ${hol} 연휴에도 방에서 일만 했다.` : net && why.endsWith('방송') ? `${why} 때문에 연휴 내내 방에서 거의 못 나왔다.` : `${why} 때문에 연휴 내내 아침 일찍 나가 밤늦게 들어왔다.`;
+  return why ? `${why} 때문에 본가에 못 갔다.` : `밀린 일 때문에 ${hol}에 본가에 못 갔다.`;
+}
 function livingMoney(s) {
   const a = age(s), m = calM(s);
   if ((m === 1 || m === 8) && !s.army) {
     const hol = m === 1 ? '설날' : '추석';
     // 명절 용돈 (피드백 26): 4~18세는 설날·추석에 집안 형편만큼 용돈을 받는다. 매달 받는 용돈은 없다
     if (a < 19) { if (a >= 4) { const v = holidayMoney(s); addMoney(s, v, '명절 용돈'); addLog(s, `${hol}에 가족과 시간을 보냈다. ${hol === '설날' ? '세뱃돈' : '용돈'}으로 ${fmtWon(v)}을 받았다.` + holBankNote(s), 'flavor'); } }
-    else if (anyTrackActive(s) && totalFans(s) >= 1e5 && parentsAlive(s).length && U.chance(0.6)) addLog(s, `${hol} 특집 촬영 때문에 본가에 못 갔다.`); // v233: 부모님이 살아 계실 때만
+    else if (anyTrackActive(s) && totalFans(s) >= 1e5 && parentsAlive(s).length && U.chance(0.6)) addLog(s, holBusyLog(s, hol)); // v233: 부모님이 살아 계실 때만
     else if (s.home.mode === 'alone' && parentsAlive(s).length && U.chance(0.5)) addLog(s, `${hol}에 본가에 다녀왔다.` + fx(s, { money: -20e4, stress: -4 }));
   }
   // v252: 고등학교 학비 · 레슨비는 부모님이 낸다 (사용자). 부모님이 안 계실 때만 내 돈 (familyCanPay와 같다)

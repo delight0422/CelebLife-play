@@ -76,7 +76,7 @@ function albDemos(s, x) {
     if (!x.src.includes(z.k)) continue;
     if (z.k === 'me') { if (!has(p, 'compose')) continue; const c = x.cs.slice().sort((a, b) => cmGet(s, b) - cmGet(s, a))[0]; out.push({ mine: true, q: Math.round(U.clamp(lv(p, 'compose') * 0.9 + U.normal(0, 5) + cmBonus(s, c), 5, 95)), c, m: cmGet(s, c), price: 0, title: songTitle(c), src: 'me' }); continue; }
     if (z.k === 'in') { for (const P of x.inh || []) out.push(albInSong(s, x, P)); continue; }
-    if (z.k === 'mem') { for (const w of albWriters(x)) out.push({ cid: w.id, q: Math.round(U.clamp(lv(w, 'compose') * 0.85 + U.normal(0, 7), 5, 90)), c: U.pick(x.cs), m: null, price: 0, title: songTitle(), src: 'mem' }); continue; }
+    if (z.k === 'mem') { for (const w of albWriters(x)) { const c = U.pick(x.cs); out.push({ cid: w.id, q: Math.round(U.clamp(lv(w, 'compose') * 0.85 + U.normal(0, 7), 5, 90)), c, m: null, price: 0, title: songTitle(c), src: 'mem' }); } continue; } // v256: 멤버 곡도 제목을 그 컨셉으로 (예전엔 '강렬' 곡이 「우리의 여행」)
     const n = Math.max(1, albSrcCnt(x, z, x.cs.length) + (z.k === 'open' ? U.int(-1, 1) : 0));
     for (let i = 0; i < n; i++) out.push(albSong(s, x, z.k, used));
   }

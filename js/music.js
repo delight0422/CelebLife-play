@@ -269,14 +269,14 @@ E({
 // 반응 3줄: 점수에 들어간 것 중 가장 좋은 것, 가장 아쉬운 것, 그 밖 하나를 사람 말로. 숫자 · 강점 / 약점 표시는 없고 순서도 섞는다
 // 반응 재료: z(좋을수록 큼, 대략 -1~1), g(좋을 때 말), b(아쉬울 때 말)
 const RX = {
-  q: q => ({ z: (q - 40) / 15, g: ['멜로디가 귀에 착 감긴다', '후렴이 하루 종일 맴돈다'], b: ['곡이 조금 밋밋하다', '어디서 들어 본 듯한 곡이다'] }),
+  q: q => ({ z: (q - 40) / 15, g: ['멜로디가 귀에 착 감긴다', '후렴이 하루 종일 맴돈다', '훅이 귀에 확 꽂힌다', '사운드가 꽤 탄탄하게 잘 잡혔다', '멜로디 전개가 매끄럽게 이어진다', '한 번만 들어도 포인트가 확실하다'], b: ['곡이 조금 밋밋하다', '어디서 들어 본 듯한 곡이다', '인상 남는 구간이 딱히 없다', '멜로디가 귀에 잘 안 남는다', '편곡이 좀 헐겁게 느껴진다', '끝까지 들어도 심심한 편이다'] }),
   // 팬: 팬이 많을수록 좋게 보지만, 이번에 팬이 오히려 줄었으면 늘 아쉬운 쪽
-  fans: (f, gain) => gain < 0 ? { k: 'fans', z: -0.6, g: ['그래도 남은 팬들은 끝까지 들어 준다'], b: ['팬들 반응도 예전 같지 않다', '기존 팬들도 고개를 갸웃한다'] } : { k: 'fans', z: (Math.log10(1 + f) - 4) / 1.2, g: ['기다리던 팬들이 바로 반응했다', '나오자마자 팬들이 여기저기 퍼 날랐다'], b: ['아직 아는 사람이 적다', '들어 볼 사람한테까지 닿지를 않는다'] },
+  fans: (f, gain) => gain < 0 ? { k: 'fans', z: -0.6, g: ['그래도 남은 팬들은 끝까지 들어 준다'], b: ['팬들 반응도 예전 같지 않다', '기존 팬들도 고개를 갸웃한다', '예전처럼 뜨겁게 반응하는 팬이 줄었다', '팬들 사이에서도 화력이 예전만 못하다'] } : { k: 'fans', z: (Math.log10(1 + f) - 4) / 1.2, g: ['기다리던 팬들이 바로 반응했다', '나오자마자 팬들이 여기저기 퍼 날랐다', '발매 소식에 팬들이 벌써 들썩인다', '팬덤 화력이 대단하다', '팬들이 추천 글마다 이 곡을 올린다', '응원하는 목소리가 크다'], b: ['아직 아는 사람이 적다', '들어 볼 사람한테까지 닿지를 않는다', '팬층이 아직 두텁지 못하다', '열성적으로 밀어주는 팬이 적다'] },
   // v165: fresh면 유행이 아니던 곡이 크게 떠서 유행을 바꾼 것. '결이 다르다' 대신 신선하다는 말
-  trend: (on, fresh) => fresh ? { z: 0.8, g: ['요즘 이런 노래가 없었는데 신선하다', '다들 비슷한 노래만 낼 때 혼자 튄다', '처음 듣는 느낌인데 자꾸 생각난다'], b: ['요즘 이런 노래가 없었는데 신선하다'] } : { z: on ? 0.7 : -0.5, g: ['요즘 듣는 노래랑 결이 맞는다'], b: ['요즘 듣는 노래랑은 결이 다르다'] },
-  tw: tw => ({ z: (tw - 50) / 40, g: ['합이 착착 맞는다', '서로 숨소리까지 맞춘 느낌이다'], b: ['합이 조금 어긋난다', '각자 따로 노는 느낌이다'] }),
-  cf: b => ({ z: b / 4, g: ['컨셉이 잘 어울린다'], b: ['컨셉이 안 맞는 것 같다'] }),
-  promo: tier => ({ z: (tier - 1.2) / 1.2, g: ['홍보가 제대로 됐다'], b: ['어디서 나왔는지 모르는 사람이 많다'] }),
+  trend: (on, fresh) => fresh ? { z: 0.8, g: ['요즘 이런 노래가 없었는데 신선하다', '다들 비슷한 노래만 낼 때 혼자 튄다', '처음 듣는 느낌인데 자꾸 생각난다'], b: ['요즘 이런 노래가 없었는데 신선하다'] } : { z: on ? 0.7 : -0.5, g: ['요즘 듣는 노래랑 결이 맞는다', '요즘 차트 분위기에 딱 맞는다', '지금 듣기 좋은 감성을 잘 잡았다', '요즘 많이 찾는 스타일을 잘 살렸다', '지금 유행하는 사운드와 잘 어울린다'], b: ['요즘 듣는 노래랑은 결이 다르다', '요즘 유행하는 흐름과는 거리가 있다', '몇 년 전 스타일을 그대로 가져온 것 같다', '지금 대중 취향과는 살짝 빗나갔다', '요즘 분위기에는 다소 올드하게 들린다'] },
+  tw: tw => ({ z: (tw - 50) / 40, g: ['합이 착착 맞는다', '서로 숨소리까지 맞춘 느낌이다', '각자 파트가 자연스럽게 어우러진다', '팀 호흡이 한 몸처럼 잘 맞는다', '주고받는 호흡에서 내공이 느껴진다', '멤버들 음색 조합이 참 좋다'], b: ['합이 조금 어긋난다', '각자 따로 노는 느낌이다', '멤버 간 균형이 잘 안 맞는다', '파트 연결이 매끄럽지 못하다', '팀으로 모였을 때 시너지가 약하다', '호흡이 군데군데 어긋난다'] }),
+  cf: b => ({ z: b / 4, g: ['컨셉이 잘 어울린다', '이번 컨셉을 찰떡처럼 소화했다', '분위기와 이미지가 잘 맞아떨어진다', '곡 색깔이랑 매력이 딱 맞는다', '잡은 컨셉에 설득력이 있다'], b: ['컨셉이 안 맞는 것 같다', '컨셉이 억지스럽게 입혀진 느낌이다', '컨셉이 이미지에 잘 안 녹아들었다', '어색한 옷을 입은 것처럼 겉돈다', '컨셉 소화력이 좀 부족하다'] }),
+  promo: tier => ({ z: (tier - 1.2) / 1.2, g: ['홍보가 제대로 됐다', '홍보에 공을 많이 들였다', '발매 전부터 기대감을 잘 끌어올렸다', '발매 전부터 광고가 자주 보였다', '홍보 타이밍을 아주 잘 잡았다'], b: ['어디서 나왔는지 모르는 사람이 많다', '신곡이 나왔는데 조용히 묻히는 느낌이다', '알리는 데 힘을 거의 못 쓴 것 같다', '홍보가 부족해서 존재감이 약하다', '관심 있는 사람만 겨우 찾아서 들었다'] }),
 };
 // 평가 색 표시 (v132): 좋은 평은 초록, 나쁜 평은 빨강, 애매한 평은 표시 없이 검정. 화면(ui.js evCol · rich)이 색으로 바꾼다. 기록에 넣을 때는 evPlain으로 뗀다
 function evG(x) { return '\u0005' + x + '\u0007'; }
@@ -294,11 +294,11 @@ function songQual(sc, fans) { return sc - Math.log10(1 + Math.max(0, fans || 0))
 function songTier(ql) { return SQ_CUT.filter(c => ql >= c).length; }
 // 단계 댓글. 좋은 말 · 나쁜 말의 비율도 단계마다 다르다 (아래 songReact). 화면에는 커뮤니티 말투로 바뀌어 나온다 (ui.js CM_TONE)
 const SQ_SAY = [
-  ['이걸 왜 냈는지 모르겠다', '한 번 듣고 껐다', '준비가 덜 된 채로 나왔다', '다음에는 제대로 준비해서 나왔으면 한다'],
-  ['기대에는 못 미친다', '듣다가 중간에 넘기게 된다', '뭔가 하나가 빠진 느낌이다', '공들인 티가 잘 안 난다'],
-  ['무난하게 들을 만하다', '나쁘지는 않은데 기억에 남지는 않는다', '몇 번 듣고 말 것 같다', '딱 평범한 곡이다'],
-  ['곡이 잘 뽑혔다', '들을수록 좋아진다', '기대한 만큼 나왔다', '출근길에 계속 듣게 된다'],
-  ['올해 들은 노래 중에 제일 좋다', '처음부터 끝까지 흠잡을 데가 없다', '몇 년 뒤에도 찾아 들을 곡이다', '이 곡으로 완전히 다시 봤다', '한 번 틀면 멈출 수가 없다'],
+  ['이걸 왜 냈는지 모르겠다', '한 번 듣고 껐다', '준비가 덜 된 채로 나왔다', '다음에는 제대로 준비해서 나왔으면 한다', '끝까지 다 듣기가 고역이다', '듣는 내내 지루했다', '중간에 끄고 다른 노래를 틀었다', '여러 번 들어 봐도 정이 안 간다', '어디 하나 건질 구석이 없다', '역대급으로 실망스러운 곡이다'],
+  ['기대에는 못 미친다', '듣다가 중간에 넘기게 된다', '뭔가 하나가 빠진 느낌이다', '공들인 티가 잘 안 난다', '나쁘진 않은데 손이 잘 안 간다', '한 번 듣고 나면 다시 안 찾게 된다', '마무리가 덜 된 느낌이다', '듣고 나서 남는 게 별로 없다', '전체적으로 힘이 좀 빠져 있다', '금방 질릴 것 같은 구성이다'],
+  ['무난하게 들을 만하다', '나쁘지는 않은데 기억에 남지는 않는다', '몇 번 듣고 말 것 같다', '딱 평범한 곡이다', '크게 모난 곳 없이 무난하다', '틀어 놓으면 적당히 들을 만하다', '호불호 없이 편하게 넘길 수 있다', '특별하진 않아도 나쁘지 않다', '가볍게 한 번씩 듣기 좋다', '평타는 충분히 치는 곡이다'],
+  ['곡이 잘 뽑혔다', '들을수록 좋아진다', '기대한 만큼 나왔다', '출근길에 계속 듣게 된다', '재생 목록에 바로 넣어 뒀다', '들을 때마다 기분이 좋아진다', '꽤 신경 써서 만든 티가 난다', '요즘 자주 돌려 듣는 곡이 됐다', '완성도가 안정적이라 믿고 들을 만하다', '주변 사람한테도 추천할 만하다'],
+  ['올해 들은 노래 중에 제일 좋다', '처음부터 끝까지 흠잡을 데가 없다', '몇 년 뒤에도 찾아 들을 곡이다', '이 곡으로 완전히 다시 봤다', '한 번 틀면 멈출 수가 없다', '단번에 대표곡으로 자리 잡을 만하다', '들을 때마다 소름이 돋는다', '시간 지나서 들으면 더 좋을 명곡이다', '이 정도면 누구한테나 자신 있게 권한다', '퀄리티가 한 차원 다르게 느껴진다', '나올 수 있는 최선의 결과가 나왔다'],
 ];
 // 앨범(아이돌 · 내 회사 그룹 · 프로젝트 그룹)에만 섞이는 말
 const SQ_ALB = [['앨범을 끝까지 듣기가 힘들다'], ['수록곡은 손이 안 간다'], ['타이틀곡만 몇 번 들었다'], ['수록곡도 들을 만하다'], ['수록곡까지 버릴 곡이 없다']];
@@ -342,11 +342,13 @@ function songReact(F, tq, o) {
 // 쓴소리 한 줄 (댓글 모니터링에서 '쓴소리까지 다 본다'를 고르면 카드에 더해진다)
 // 위 반응에 이미 나온 말은 다시 쓰지 않는다 (남은 말이 없으면 쓴소리만)
 // v252: 처지에 맞는 것만 — 의상 · 뮤비는 회사가 있을 때(CO), '거품'은 이름이 알려졌을 때(팬 SQ_BIG부터 또는 30위 안, BIG), 혼자 내는 인디(내 회사 소속도 아님)가 아직 덜 알려졌을 때(팬 1만 명 아래)는 녹음 이야기(IN)
-const HARSH_NIT = ['노래는 좋은데 라이브가 좀 심하지 않음?', '음원이랑 무대랑 왜 이렇게 다름', '표정 어색한 거 나만 느낌?'], HARSH_NIT_CO = ['이번 의상 누가 골랐냐', '뮤비에 돈 안 쓴 티 난다'], HARSH_NIT_BIG = ['솔직히 거품 아님?'], HARSH_NIT_IN = ['녹음이 너무 먹먹하게 들림', '소리가 다 뭉개져서 뭐라는지 모르겠음', '아직 아마추어 티가 난다'], HARSH_NIT_D = ['댄스 연습은 더 해야 될 듯 ㅋㅋ', '춤선이 좀 아쉽네'];
-function songHarsh(F, used, o) { o = o || {}; const known = (o.fq || 0) >= SQ_BIG || !!o.peak && o.peak <= 30; const f = F.filter(f => f && isFinite(f.z)).sort((a, b) => a.z - b.z)[0], tail = U.pick(['솔직히 좀 아쉽다', '이번 건 그냥 넘길게', '전 곡이 더 낫지 않음?']); const seen = (used || []).map(evPlain), left = f ? f.b.filter(x => !seen.includes(`"${x}"`)) : [];
+const HARSH_NIT = ['노래는 좋은데 라이브가 좀 심하지 않음?', '음원이랑 무대랑 왜 이렇게 다름', '표정 어색한 거 나만 느낌?', '가사가 하나도 안 들리는데 나만 그럼?', '고음 올라갈 때마다 좀 불안함', '발음이 뭉개져서 자막 봐야 알겠음', '창법이 너무 느끼한 거 아님?', '숨소리까지 너무 크게 들어간 듯', '감정 과잉이라 듣기 좀 부담스러움', '무대 위에서 시선 처리가 왜 저렇게 어색함?'], HARSH_NIT_CO = ['이번 의상 누가 골랐냐', '뮤비에 돈 안 쓴 티 난다', '스타일리스트랑 싸웠나 머리 모양이 왜 저럼', '뮤비 색감이 너무 촌스러워서 못 보겠음', '티저가 너무 성의 없어 보였음', '의상이 컨셉이랑 하나도 안 어울림'], HARSH_NIT_BIG = ['솔직히 거품 아님?', '이름값에 비하면 너무 성의 없는 거 아님?', '유명한 거 빼면 남는 게 별로 없음', '이름값으로 대충 내는 느낌임', '솔직히 실력보다 띄워 주는 게 큰 듯'], HARSH_NIT_IN = ['녹음이 너무 먹먹하게 들림', '소리가 다 뭉개져서 뭐라는지 모르겠음', '아직 아마추어 티가 난다', '반주 소리만 크고 보컬은 다 묻히네', '집에서 마이크 대충 놓고 녹음한 티 남', '믹싱이 거칠어서 이어폰으로 듣기 힘듦'], HARSH_NIT_D = ['댄스 연습은 더 해야 될 듯 ㅋㅋ', '춤선이 좀 아쉽네', '안무가 너무 대충 짠 티 나는데?', '한 박자씩 계속 밀리는 거 보임', '동작이 작아서 무대가 텅 비어 보임'];
+// v256: 꼬리말도 늘렸다 · 요즘 단 쓴소리(s.hU, 최근 12줄)는 다른 곡에서 되도록 다시 쓰지 않는다 (예전엔 '어디서 들어 본 듯한 곡이다. 솔직히 좀 아쉽다'가 두 곡에 똑같이)
+const HARSH_TAIL = ['솔직히 좀 아쉬움', '이번 건 그냥 넘길게', '저번 곡이 더 낫지 않음?', '다음 거나 기다려 봐야겠음', '기대가 커서 그런지 더 아쉽네', '이번 활동은 좀 힘이 빠지는 듯', '나만 별로라고 느끼는 건 아닐 듯'];
+function songHarsh(F, used, o) { const S0 = typeof NAME_S !== 'undefined' && NAME_S ? NAME_S : null, R0 = S0 ? (S0.hU = S0.hU || []) : [], hFresh = L => { const L2 = L.filter(x => !R0.includes(x)); return L2.length ? L2 : L; }, keep = x => { if (S0) { R0.push(x); while (R0.length > 12) R0.shift(); } return x; }; o = o || {}; const known = (o.fq || 0) >= SQ_BIG || !!o.peak && o.peak <= 30; const f = F.filter(f => f && isFinite(f.z)).sort((a, b) => a.z - b.z)[0], tail = U.pick(hFresh(HARSH_TAIL)); const seen = (used || []).map(evPlain), left = f ? f.b.filter(x => !seen.includes(`"${x}"`)) : [];
   // v219: 절반은 트집 잡는 댓글 (곡이 잘돼도 달린다)
-  if (!left.length || U.chance(0.5)) return `"${U.pick(HARSH_NIT.concat(!o.indie ? HARSH_NIT_CO : (o.fq || 0) < 1e4 && !known ? HARSH_NIT_IN : [], known ? HARSH_NIT_BIG : [], o.dance ? HARSH_NIT_D : []))}"`;
-  return `"${U.pick(left)}. ${tail}"`; }
+  if (!left.length || U.chance(0.5)) return `"${keep(U.pick(hFresh(HARSH_NIT.concat(!o.indie ? HARSH_NIT_CO : (o.fq || 0) < 1e4 && !known ? HARSH_NIT_IN : [], known ? HARSH_NIT_BIG : [], o.dance ? HARSH_NIT_D : []))))}"`;
+  keep(tail); return `"${keep(U.pick(hFresh(left)))}. ${tail}"`; }
 // 지난 곡과 비교 (o.prevSc에 이번 점수를 남긴다)
 function songCmp(o, sc) { const p = o.prevSc; o.prevSc = sc; return p == null ? '' : sc - p >= 4 ? '저번보다 반응이 낫다' : sc - p <= -4 ? '저번보다 반응이 아쉽다' : '저번과 반응이 비슷하다'; }
 // v251: o.fq — 발매 전 팬 수 (곡 점수에 들어간 값). 주면 완성도 단계(card.tq)를 매겨 단계에 맞는 댓글을 만든다. o.alb — 앨범이면 수록곡 이야기도 섞는다
@@ -1783,7 +1785,7 @@ E({
       { t: '특별 게스트로 나간다', h: `${p.name}${josa(p.name, '과와').slice(p.name.length)} 더 가까워진다`, f: s => {
         if (!tm) return '';
         const band = tm.k === 'band', g = Math.max(30, Math.round((band ? tm.t.b.f : groupFans(tm.t.g)) * U.fl(0.004, 0.01)));
-        if (band) tm.t.b.f += g; else tm.t.g.f.kr += g;
+        if (band) { tm.t.b.f += g; bandLiveLog(s, tm.t, { k: 'guest', n: p.name, g }); } else tm.t.g.f.kr += g; // v256: 밴드 공연 기록
         bond(s, p, 10); twAdd(tm.o, 1);
         return `${p.name}의 공연에 특별 게스트로 올라 한 곡을 함께했다. 객석이 크게 술렁였고, 공연이 끝난 뒤 ${p.name}${josa(p.name, '이가').slice(p.name.length)} 몇 번이나 고맙다고 했다. ${band ? '밴드' : '그룹'} 팬 ${sgnFans(g)}.` + fx(s, { fkr: Math.round(g * 0.35), stress: 2 });
       } },
@@ -1793,7 +1795,7 @@ E({
       { t: '무대에 선다', f: s => {
         if (!tm) return '';
         const band = tm.k === 'band', pw = band ? bandPower(s, tm.t) : groupPower(s, tm.t.g), g = Math.max(50, Math.round(Math.pow(10, U.clamp(pw + U.normal(0, 6) + 10, 0, 100) / 20) * (band ? 1 : 2)));
-        if (band) tm.t.b.f += g; else tm.t.g.f.kr += g;
+        if (band) { tm.t.b.f += g; bandLiveLog(s, tm.t, { k: 'open', n: d.who, g }); } else tm.t.g.f.kr += g; // v256: 밴드 공연 기록
         twAdd(tm.o, 2); for (const m of tm.mem) m.motT = s.t + 6;
         return `${d.who}의 오프닝 무대에 섰다. 큰 무대를 겪고 나니 멤버들 눈빛이 달라졌다. ${band ? '밴드' : '그룹'} 팬 ${sgnFans(g)}.` + fx(s, { fkr: Math.round(g * 0.35), stress: 3 });
       } },
@@ -2026,7 +2028,7 @@ E({
     s.tracks.band.b.f = ag.tier * U.int(1500, 4000);
     s.tracks.band.c0 = bandC0(s.tracks.band); // v252
     t.st = 'ended'; t.endNote = `${ag.n} 연습생 → 밴드 ${josa(`「${d.name}」`, '으로')} 데뷔`; t.hist.push(t.endNote);
-    queueEv(s, 'band_relres', 1, { q: boughtQ(ag.tier), self: false, title: songTitle(), debut: true, c: U.chance(0.5) ? s.trend : U.pick(TRENDS) });
+    { const c = U.chance(0.5) ? s.trend : U.pick(TRENDS); queueEv(s, 'band_relres', 1, { q: boughtQ(ag.tier), self: false, title: songTitle(c), debut: true, c }); } // v256: 제목은 컨셉을 정한 뒤 그 컨셉으로
     milestone(s, `${age(s)}세에 ${ag.n} 밴드 「${d.name}」의 ${josa(partN(t.part), '으로')} 데뷔했다.`);
     askStageName(s, 'band', ag.n);
     return `밴드 「${d.name}」 ${partN(t.part)} 멤버로 데뷔 무대에 섰다!`;
@@ -2104,6 +2106,8 @@ CAREERS.band = {
     if (t.alb) R.push(['이번 새 곡', t.alb.at != null ? `${albStageW(s, t.alb)}${t.alb.mk ? ` · ${t.alb.mk.boss}` : ''}` : '실을 곡을 정할 차례']);
     const miss = bandMissing(t);
     R.push({ h: '멤버', items: [{ who: s.me, t: `${me(s).name} (나)`, sub: `${partN(t.b.my)} ${lvi(me(s), t.b.my)}레벨` }].concat(bandMembers(s, t).map(x => ({ who: x.id, t: `${x.name} · ${partN(t.b.part[x.id])}`, sub: `${x.g === '여' ? '여' : '남'} · ${pAge(s, x)}세 · ${partN(t.b.part[x.id])} ${lvi(x, t.b.part[x.id])}레벨 · ${relWord(x)}` }))).concat(miss.map(k => `${partN(k)}: 비어 있음`)) });
+    // v256: 공연 기록 (t.liveH — 아래 bandLiveLog). 직업 창 '그룹' 탭의 멤버 아래에 보인다 (ui.js GRP_HEADS)
+    if (t.st !== 'forming') R.push({ h: '공연 기록', items: bandLiveRows(s, t) });
     return R;
   },
   // v245: 행동 탭에는 켜 두는 일만 둔다 (사용자 규칙). 자작곡 · 가사 쓰기는 켜 두는 일(idolev.js BAND_WAYS)로, 멤버 구하기는 '그룹' 탭 맨 아래(grpActs)로 옮겼다. 여기에는 계약 해지 · 그만두기(정보 탭 맨 아래)만 남는다
@@ -2174,11 +2178,16 @@ CAREERS.band = {
     musAlbMonth(s, 'band'); // v154: 인디는 새 곡 기획 창, 회사 소속은 새 곡 회의
     if (t.st === 'indie' && t.b.f >= 3000 && U.chance(0.04)) maybeScout(s, 'band');
     // 페스티벌 섭외 (v117 밸런스 C2): 페스티벌마다 열리는 달이 정해져 있고, 섭외는 2~4달 전에 온다. 답장 기한은 페스티벌 한 달 전
-    if (t.b.f >= 1500 && t.festY !== calY(s) && U.chance(0.15 * offerPopM(s, 'band')) && !s.inbox.some(m => m.kind === 'band_fest') && !hasQ(s, 'band_fest_play')) {
-      // v247: 지난 페스티벌 무대가 아주 좋았으면(t.festUp: 그 무대에 선 해 — bandFestPlay) 다음 해 섭외는 메인 무대로 온다. 팬이 조금 모자라도(0.6배부터) 더 큰 페스티벌에서 부르고, 새로 반하는 관객 1.3배 · 출연료 1.6배. 2년 안에 섭외가 없으면 사라진다. 예전 세이브에는 없다
-      const up = !!t.festUp && t.festUp < calY(s) && calY(s) - t.festUp <= 2;
-      const c = BAND_FESTS.filter(x => x.m - calM(s) >= 2 && x.m - calM(s) <= 4 && t.b.f >= x.minF * (up ? 0.6 : 1));
-      if (c.length) { const x = up ? c.slice().sort((a, b) => b.mult - a.mult)[0] : U.pick(c); t.festY = calY(s); if (up) t.festUp = 0; sendMsg(s, 'band_fest', { from: x.n, title: up ? `${x.m + 1}월 페스티벌 메인 무대 섭외` : `${x.m + 1}월 페스티벌 섭외`, months: x.m - calM(s) - 1, d: { festM: x.m, mult: x.mult * (up ? 1.3 : 1), up: up ? 1 : 0, fee: Math.round((100 + t.b.f / 50) * (0.5 + 0.5 * x.mult) * (up ? 1.6 : 1)) * 1e4 } }); }
+    //   v247: 지난 페스티벌 무대가 아주 좋았으면(t.festUp: 그 무대에 선 해 — bandFestPlay) 다음 해 섭외는 메인 무대로 온다. 새로 반하는 관객 1.3배 · 출연료 1.6배. 2년 안에 섭외가 없으면 사라진다. 예전 세이브에는 없다
+    //   v256: 어느 페스티벌이 부를지를 한 해에 한 번 미리 정해 두고(bandFestPlan — t.festPY · t.festPN · t.festPU), 그 페스티벌의 섭외 창(개최 2~4달 전) 석 달 가운데 한 달에 섭외가 온다
+    //     예전에는 달마다 15%를 굴려 그달 창이 열린 곳 가운데서 골랐다 — 한 해에 62%(팬 5,000명부터) · 39%(팬 3,000명 아래)뿐이었고, 창이 먼저 열리는 작은 페스티벌에 치우쳤다
+    //     재 본 것(SIMC 밴드 240명 × 3번): 섭외가 온 해 71% → 92% (팬 3,000명 아래 38% → 77% · 10만 명부터 79% → 99%). '내년에도 꼭 와 달라'고 한 페스티벌이 이듬해 메인 무대로 부른 것 23% → 96%
+    //     '내년에도 꼭 와 달라'고 한 바로 그 페스티벌(t.festUpN)이 메인 무대로 부른다 (예전에는 그달 창이 열린 곳 가운데 가장 큰 곳이라, 2월이면 작은 페스티벌의 메인 무대가 됐다)
+    if (t.b.f >= 1500 && t.festY !== calY(s)) {
+      if (t.festPY !== calY(s)) bandFestPlan(s, t);
+      const x = t.festPN ? BAND_FESTS.find(x => x.n === t.festPN) : null, gap = x ? x.m - calM(s) : 0;
+      // 창이 열린 석 달(4 · 3 · 2달 전)에 고르게: 3분의 1 → 2분의 1 → 꼭
+      if (x && gap >= 2 && gap <= 4 && U.chance(1 / (gap - 1)) && !s.inbox.some(m => m.kind === 'band_fest') && !hasQ(s, 'band_fest_play')) bandFestOffer(s, t, x, !!t.festPU);
     }
     // 나가겠다는 멤버 (v123): 사이가 틀어졌거나(친밀도 35 아래) 밴드가 먹고살기 힘들 때만(인디 · 팬 5,000명 아래). 잘되는 밴드에서 '먹고살려고' 나가지 않는다
     if (mem.length && t.months >= 24 && (mem.some(m => m.aff < 35) || (t.st === 'indie' && t.b.f < 5000)) && U.chance(0.008)) queueEv(s, 'band_leave', 0);
@@ -2227,19 +2236,19 @@ E({
     const t = s.tracks.band, signed = t.st === 'signed', cost = signed ? 0 : 40e4;
     const o = [];
     // 컨셉 (v116 버그 7): 멤버 자작곡 · 산 곡은 컨셉 고르기 창(bandQ), 기획사가 구해 온 곡은 컨셉 회의(band_cb). 예전엔 내가 쓴 곡만 컨셉이 있었다
-    if (d.w) o.push({ t: '자작곡으로 낸다', h: `${d.w.id === s.me ? '내가' : josa(d.w.name, '이가')} 곡을 쓴다${cost ? ' · 녹음비 ' + fmtWon(cost) : ''}`, ok: s => jobMoney(s, 'band') >= cost, f: s => { if (cost) jobPay(s, cost, '녹음비', 'band'); if (d.w.id === s.me) { useSkill(s, me(s), 'compose', 2); return pickConcept(s, { cb: 'bandT', what: `밴드 「${t.b.name}」 자작곡의`, title: d.title }); } const q = lv(d.w, 'compose') * 0.9 + U.normal(0, 6); return pickConcept(s, { cb: 'bandQ', what: `${josa(d.w.name, '이가')} 쓴 밴드 새 곡 「${d.title}」의`, title: d.title, q, w: d.w.name }); } });
+    if (d.w) o.push({ t: '자작곡으로 낸다', h: `${d.w.id === s.me ? '내가' : josa(d.w.name, '이가')} 곡을 쓴다${cost ? ' · 녹음비 ' + fmtWon(cost) : ''}`, ok: s => jobMoney(s, 'band') >= cost, f: s => { if (cost) jobPay(s, cost, '녹음비', 'band'); if (d.w.id === s.me) { useSkill(s, me(s), 'compose', 2); return pickConcept(s, { cb: 'bandT', what: `밴드 「${t.b.name}」 자작곡의`, title: d.title }); } const q = lv(d.w, 'compose') * 0.9 + U.normal(0, 6); return pickConcept(s, { cb: 'bandQ', what: `${josa(d.w.name, '이가')} 쓴 밴드 새 곡의`, title: d.title, q, w: d.w.name }); } });
     o.push({ t: signed ? '회사가 구해 온 곡으로 낸다' : '아는 작곡가에게 곡을 받는다', h: signed ? '컨셉은 회사와 회의해서 정한다' : '곡값 150만 원', ok: s => signed || jobMoney(s, 'band') >= 150e4, f: s => {
       const x = { q: boughtQ(t.tier), title: d.title };
       if (signed) { if (s.pending) queueEv(s, 'band_cb', 0, x, true); else fireEvent(s, 'band_cb', x); return ''; }
       jobPay(s, 150e4, '곡 구입비', 'band');
-      return pickConcept(s, Object.assign(x, { cb: 'bandQ', what: `밴드 새 곡 「${d.title}」의` }));
+      return pickConcept(s, Object.assign(x, { cb: 'bandQ', what: '밴드 새 곡의' }));
     } });
     o.push({ t: '이번엔 공연만 한다', h: '석 달 뒤에 다시', f: s => { t.nextRel = 3; return '새 곡은 미루고 공연에 집중하기로 했다.'; } });
     return o;
   },
 });
 // 컨셉을 먼저 고르고 제목을 짓는다
-SONG_CB.bandT = (s, d, c) => askTitle(s, 'bandSelf', { title: d.title, what: `'${c}' 컨셉 ${d.what}`, c });
+SONG_CB.bandT = (s, d, c) => askTitle(s, 'bandSelf', { title: songTitle(c), what: `'${c}' 컨셉 ${d.what}`, c }); // v256: 제목 후보도 고른 컨셉으로
 TITLE_CB.bandSelf = (s, d) => d.c ? SONG_CB.band(s, d, d.c) : (pickConcept(s, { cb: 'band', what: `밴드 자작곡 「${d.title}」의`, title: d.title }), `밴드 자작곡 「${d.title}」 작업을 시작했다.`);
 SONG_CB.band = (s, d, c) => {
   const q = lv(me(s), 'compose') * 0.9 + U.normal(0, 6) + cmBonus(s, c);
@@ -2249,6 +2258,7 @@ SONG_CB.band = (s, d, c) => {
 };
 // 멤버 자작곡 · 산 곡: 고른 컨셉으로 녹음한다 (숙련도만큼 곡이 나아지는 건 내가 쓴 곡과 같다)
 SONG_CB.bandQ = (s, d, c) => {
+  d.title = songTitle(c); // v256: 제목은 컨셉을 고른 뒤 그 컨셉으로
   queueEv(s, 'band_arr', 0, { q: d.q + cmBonus(s, c), self: false, title: d.title, w: d.w, c });
   return `'${c}' 컨셉으로 밴드 새 곡 ${josa(`「${d.title}」`, '을를')} 녹음하기 시작했다.`;
 };
@@ -2264,11 +2274,12 @@ E({
     d.p = U.clamp(0.3 + Math.log10(1 + t.b.f) / 20 + (s.rep - 50) / 200, 0.2, 0.85);
     if (bandSpec(t, 'say')) d.p = Math.min(0.95, d.p + BAND_SPEC_SAY); // v252: 특약
   },
-  text: (s, d) => `${josa(s.tracks.band.agN, '이가')} 구해 온 새 곡 「${d.title}」 회의가 열렸다. 회사는 '${d.c}' 컨셉으로 가려고 한다. 요즘 차트에선 '${s.trend}' 컨셉이 강세다.`,
+  text: (s, d) => `${josa(s.tracks.band.agN, '이가')} 구해 온 새 곡 회의가 열렸다. 회사는 '${d.c}' 컨셉으로 가려고 한다. 요즘 차트에선 '${s.trend}' 컨셉이 강세다.`,
   ch(s, d) {
-    const go = (s, c) => queueEv(s, 'band_arr', 0, { q: d.q + cmBonus(s, c), self: false, title: d.title, c });
-    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: `숙련도 ${gauge(cmGet(s, d.c))} ${Math.floor(cmGet(s, d.c))}${cTireH(s.tracks.band.b, d.c)}`, f: s => { go(s, d.c); return `'${d.c}' 컨셉으로 새 곡 「${d.title}」 녹음을 시작했다.`; } }];
-    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, h: `받아들여질 가능성 ${fmtPct(d.p)} · 숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTireH(s.tracks.band.b, c)}`, f: s => { const ok = U.chance(d.p); go(s, ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 새 곡 ${josa(`「${d.title}」`, '을를')} 녹음하기로 했다.` : `제안은 받아들여지지 않았다. 회사 뜻대로 '${d.c}' 컨셉으로 간다.`; } }));
+    // v256: 제목은 컨셉이 정해진 뒤 그 컨셉으로 짓는다 (go가 지은 제목을 돌려준다)
+    const go = (s, c) => { const title = songTitle(c); queueEv(s, 'band_arr', 0, { q: d.q + cmBonus(s, c), self: false, title, c }); return title; };
+    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: `숙련도 ${gauge(cmGet(s, d.c))} ${Math.floor(cmGet(s, d.c))}${cTireH(s.tracks.band.b, d.c)}`, f: s => `'${d.c}' 컨셉으로 새 곡 「${go(s, d.c)}」 녹음을 시작했다.` }];
+    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, h: `받아들여질 가능성 ${fmtPct(d.p)} · 숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTireH(s.tracks.band.b, c)}`, f: s => { const ok = U.chance(d.p), title = go(s, ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 새 곡 ${josa(`「${title}」`, '을를')} 녹음하기로 했다.` : `제안은 받아들여지지 않았다. 회사 뜻대로 '${d.c}' 컨셉으로 간다.`; } }));
     return C;
   },
 });
@@ -2388,7 +2399,7 @@ function bandReactF(s, t, d, cf) {
 INBOX.band_fest = {
   ic: '🎪',
   to: s => `밴드 「${((s.tracks.band || {}).b || {}).name || ''}」`,
-  text: (s, m) => `「${m.from}」에서 밴드 ${josa(`「${(s.tracks.band.b || {}).name || ''}」`, '을를')} 섭외하고 싶다고 한다. ${m.d.festM != null ? `${m.d.festM + 1}월 첫 주말 · ` : ''}${m.d.up ? '해가 진 뒤 메인 무대 · ' : ''}출연료 ${fmtWon(m.d.fee)}. ${m.d.up ? '지난 페스티벌 무대를 눈여겨봤다며, 이번에는 가장 큰 무대의 좋은 시간을 맡기고 싶다고 한다.' : (m.d.mult || 1) >= 1.5 ? '큰 무대라 새 팬을 모으기 좋다.' : '아담한 무대지만 처음 보는 관객을 만날 수 있다.'}`,
+  text: (s, m) => `「${m.from}」에서 밴드 ${josa(`「${(s.tracks.band.b || {}).name || ''}」`, '을를')} 섭외하고 싶다고 한다. ${m.d.festM != null ? `${m.d.festM + 1}월 첫 주말 · ` : ''}${m.d.up ? '해가 진 뒤 메인 무대 · ' : ''}출연료 ${fmtWon(m.d.fee)}. ${m.d.up ? '지난 페스티벌 무대를 눈여겨봤다며, 이번에는 가장 큰 무대의 좋은 시간을 맡기고 싶다고 한다.' : (m.d.mult || 1) >= 1.5 ? '큰 무대라 새 팬을 모으기 좋다.' : '아담한 무대지만 처음 보는 관객을 만날 수 있다.'}${bandFestPast(s, s.tracks.band, m.from)}`, // v256: 그 페스티벌과의 지난 기록
   ch: (s, m) => [
     // 나간다 = 그 자리에서 공연하지 않고, 페스티벌 달에 무대에 서는 일정으로 잡는다. (예전 세이브의 날짜 없는 섭외는 바로 공연)
     { t: '나간다', ok: s => trackOn(s, 'band') && !s.army && (m.d.festM == null || calM(s) <= m.d.festM), f: s => {
@@ -2407,10 +2418,94 @@ const BAND_FESTS = [
   { n: '한여름 록 페스티벌', m: 7, mult: 2.0, minF: 1e4 },
   { n: '도시의 밤 페스티벌', m: 8, mult: 1.5, minF: 5000 },
 ];
+// ───── v256: 페스티벌 섭외 ─────
+// BAND_FEST_PY: 한 해에 섭외가 올 가능성 (대중 호감도 50일 때 85%. 호감도가 높으면 97%까지, 30이면 39% — game.js offerPopM) · BAND_FEST_UP_PY: '내년에도 꼭 와 달라'고 한 페스티벌이 메인 무대로 부를 가능성 (호감도가 낮으면 58%까지)
+const BAND_FEST_PY = 0.85, BAND_FEST_UP_PY = 0.97;
+// 올해 메인 무대로 부르기로 한 페스티벌 (없으면 null): 지난해나 지지난해에 무대가 아주 좋았던(80점부터) 그 페스티벌. 팬이 그 페스티벌 문턱의 0.6배는 돼야 한다
+//   예전 세이브(t.festUp만 있고 이름이 없다) · 지금은 없는 페스티벌 이름이면, 부를 만한 곳 가운데 가장 큰 페스티벌로 본다
+function bandFestInv(s, t) {
+  if (!t.festUp || !(t.festUp < calY(s)) || calY(s) - t.festUp > 2) return null;
+  const x = (t.festUpN && BAND_FESTS.find(x => x.n === t.festUpN)) || BAND_FESTS.filter(x => t.b.f >= x.minF * 0.6).sort((a, b) => b.mult - a.mult)[0];
+  return x && t.b.f >= x.minF * 0.6 ? x : null;
+}
+// 올해 어느 페스티벌이 부를지 정한다 (그해 처음 한 번 — 보통 1월. 예전 세이브 · 해 중간에 팬 문턱을 넘은 밴드는 그달에, 아직 섭외 창이 지나지 않은 페스티벌 가운데서)
+//   t.festPY 정한 해 · t.festPN 부를 페스티벌 ('' = 올해는 없다) · t.festPU 메인 무대면 1. 예전 세이브에는 없다
+//   약속한 페스티벌이 있으면 그곳이 메인 무대로, 없으면 부를 만한(팬 문턱을 넘은) 곳 가운데 하나 — 선 적이 있는 곳은 지난 무대가 좋았을수록 더 자주 (bandFestW)
+function bandFestPlan(s, t) {
+  t.festPY = calY(s); t.festPN = ''; t.festPU = 0;
+  const open = x => x.m - calM(s) >= 2, pm = offerPopM(s, 'band'), inv = bandFestInv(s, t);
+  if (inv && open(inv) && U.chance(BAND_FEST_UP_PY * U.clamp(pm, 0.6, 1))) { t.festPN = inv.n; t.festPU = 1; return; }
+  const c = BAND_FESTS.filter(x => open(x) && t.b.f >= x.minF);
+  if (c.length && U.chance(Math.min(0.97, BAND_FEST_PY * pm))) t.festPN = U.wpick(c, x => bandFestW(t, x)).n;
+}
+// 그 페스티벌 무대에 선 기록 (공연 기록 t.liveH에서, 오래된 것부터) · 다시 부를 무게: 선 적이 없으면 1, 지난 무대가 떠나갈 듯했으면 3 · 좋았으면 2 · 미지근했으면 0.5
+function bandFestHist(t, n) { return (t && Array.isArray(t.liveH) ? t.liveH : []).filter(x => x.k === 'fest' && x.n === n); }
+function bandFestW(t, x) { const H = bandFestHist(t, x.n), L = H[H.length - 1]; return !L ? 1 : L.sc >= 80 ? 3 : L.sc >= 60 ? 2 : 0.5; }
+// 섭외 글에 붙는 지난 기록 한 줄 (선 적이 없으면 빈 글)
+//   기록이 처음부터 다 남아 있을 때만 몇 번째 무대인지 적는다 (예전 세이브 · 오래돼 지운 기록이 있으면 '다시 부른다'고만)
+function bandFestPast(s, t, n) {
+  const H = bandFestHist(t, n), L = H[H.length - 1];
+  if (!L) return '';
+  const full = !t.liveHx && t.liveH.filter(x => x.k === 'solo').length >= (t.liveN || 0) && t.liveH.filter(x => x.k === 'tour').length >= (t.tourN || 0);
+  return ` ${bandLiveYM(s, L.t).y}년 ${L.u ? '메인 ' : ''}무대에 이어${full ? `, 이 페스티벌에서 서는 ${H.length + 1}번째 무대가 된다.` : ' 다시 부르는 것이다.'}`;
+}
+function bandFestOffer(s, t, x, up) {
+  t.festY = calY(s); if (up) { t.festUp = 0; t.festUpN = null; }
+  sendMsg(s, 'band_fest', { from: x.n, title: up ? `${x.m + 1}월 페스티벌 메인 무대 섭외` : `${x.m + 1}월 페스티벌 섭외`, months: x.m - calM(s) - 1, d: { festM: x.m, mult: x.mult * (up ? 1.3 : 1), up: up ? 1 : 0, fee: Math.round((100 + t.b.f / 50) * (0.5 + 0.5 * x.mult) * (up ? 1.6 : 1)) * 1e4 } });
+}
+// ───── v256: 밴드 공연 기록 (t.liveH) ─────
+// 밴드로 선 무대를 하나씩 적어 둔다: 페스티벌(fest) · 단독 공연(solo) · 지방 투어(tour) · 오프닝 무대(open) · 특별 게스트(guest) · 합동 공연(joint) · 클럽 정기 공연(reg — 반년을 마쳤을 때 한 줄)
+//   { t 달, k 종류, n 이름(페스티벌 · 공연장 · 도는 곳 · 같이 한 팀), v 공연장, seat 자리, sold 관객, c 곳 수, sc 무대 점수 · 열기, g 는 밴드 팬, pay 내 몫, u 메인 무대면 1 } — 없는 칸은 적지 않는다
+//   밴드를 새로 만들면 처음부터다 (s.tracks.band를 새로 만든다). 예전 세이브에는 없다 — 빈 목록에서 시작하고, 단독 공연 · 지방 투어 횟수는 t.liveN · t.tourN을 그대로 쓴다
+//   BAND_LIVEH_MAX개를 넘으면 가장 오래된 것부터 지우고, 지운 것은 종류별 횟수(t.liveHx)로만 남긴다
+const BAND_LIVEH_MAX = 80;
+const BAND_LIVE_K = { fest: '페스티벌', solo: '단독 공연', tour: '지방 투어', open: '오프닝 무대', guest: '특별 게스트', joint: '합동 공연', reg: '클럽 정기 공연' };
+function bandLiveLog(s, t, o) {
+  if (!t || !o || !BAND_LIVE_K[o.k]) return;
+  const H = Array.isArray(t.liveH) ? t.liveH : t.liveH = [], r = { t: s.t };
+  for (const k in o) { const v = o[k]; if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) continue; r[k] = typeof v === 'number' ? Math.round(v) : v; }
+  H.push(r);
+  while (H.length > BAND_LIVEH_MAX) { const x = H.shift(), X = t.liveHx && typeof t.liveHx === 'object' ? t.liveHx : t.liveHx = {}; X[x.k] = (X[x.k] || 0) + 1; }
+}
+function bandLiveYM(s, tt) { const m = s.birthMonth + tt; return { y: s.birthYear + Math.floor(m / 12), m: m % 12 + 1 }; }
+// 종류별 횟수 (지운 기록 · 기록을 남기기 전에 한 단독 공연 · 지방 투어까지)
+function bandLiveCnt(t) {
+  const C = Object.assign({}, t.liveHx && typeof t.liveHx === 'object' ? t.liveHx : {});
+  for (const x of Array.isArray(t.liveH) ? t.liveH : []) C[x.k] = (C[x.k] || 0) + 1;
+  C.solo = Math.max(C.solo || 0, t.liveN || 0); C.tour = Math.max(C.tour || 0, t.tourN || 0);
+  return C;
+}
+// 직업 창에 보이는 줄: 종류별 횟수 한 줄 + 최근 여섯 번 (새것부터). 무대 점수는 숫자 대신 그날 분위기로 적는다
+function bandLiveLine(s, x) {
+  const d = bandLiveYM(s, x.t), g = x.g > 0 ? ` · 밴드 팬 +${fmtFans(x.g)}` : '', ppl = x.sold > 0 ? ` · 관객 ${x.sold.toLocaleString()}명` : '';
+  const mood = x.sc == null ? '' : ' · ' + (x.k === 'fest' ? (x.sc >= 80 ? '객석이 떠나갈 듯했다' : x.sc >= 60 ? '반응이 좋았다' : '반응이 미지근했다') : typeof soloHeatW === 'function' ? soloHeatW(x.sc) : '');
+  const what = x.k === 'fest' ? `「${x.n}」${x.u ? ' 메인 무대' : ''}`
+    : x.k === 'solo' ? `단독 공연 · ${x.n}${x.seat > 0 && x.sold >= x.seat * 0.98 ? ' 매진' : ''}`
+      : x.k === 'tour' ? `지방 투어 · ${x.v || '공연장'} ${x.c || ''}곳 (${x.n})`
+        : x.k === 'open' ? `${x.n} 공연 오프닝${x.v ? ` · ${x.v}` : ''}`
+          : x.k === 'guest' ? `${x.n}의 공연 특별 게스트`
+            : x.k === 'joint' ? `${josa(x.n, '과와')} 합동 공연`
+              : `${x.n} 정기 공연 반년`;
+  return `${d.y}년 ${d.m}월 · ${what}${ppl}${mood}${g}`;
+}
+function bandLiveRows(s, t) {
+  const C = bandLiveCnt(t), R = [], cnt = Object.keys(BAND_LIVE_K).filter(k => C[k] > 0).map(k => `${BAND_LIVE_K[k]} ${C[k]}번`).join(' · ');
+  if (cnt) R.push(cnt);
+  for (const x of (Array.isArray(t.liveH) ? t.liveH : []).slice(-6).reverse()) R.push(bandLiveLine(s, x));
+  return R;
+}
 // 페스티벌 무대 (v117 밸런스 C1): 관객 대부분이 아직 우리 팬이 아니라서, 기존 팬 반응 없이 새로 반한 사람만 센다 (최소 100명)
+// v256: 그날 운에 따라 '새로 반한 관객'이 너무 크게 갈리지 않게 가운데로 모았다 (사용자 요청 — 같은 페스티벌 메인 무대가 +15만과 +1만으로 갈렸다)
+//   예전에는 그날 점수(밴드 실력 + 20 + 그날 운 ±8쯤)를 그대로 써서 18점마다 10배였다 (10^(점수/18)) — 운이 20점 갈리면 13배
+//   지금은 밴드의 평소 점수(실력 + 20, 운을 뺀 값 mu)와 그날 점수의 가운데(BAND_FEST_LUCK 0.5 — 그날 운은 절반만)로 센다: 운이 20점 갈려도 3.6배
+//     평소 점수가 80인 밴드: 그날 60 · 70 · 80 · 90 · 100점 → 예전 2,150 · 7,740 · 2.78만 · 10만 · 35.9만 / 지금 7,740 · 1.47만 · 2.78만 · 5.28만 · 10만 (페스티벌 크기 · 팬 수 보정을 곱하기 전)
+//   실력이 좋은 밴드일수록 갈수록 가파르게 더 얻는 것은 그대로다 (평소 점수 18점마다 10배). 운이 좋은 날의 몫이 줄어 한 번에 얻는 팬의 평균은 3분의 2쯤이 되지만, 섭외가 잦아져(BAND_FEST_PY) 한 해로 치면 예전과 비슷하다
+//   재 본 것(SIMC 밴드 240명 × 3번, 결성 뒤 밴드 팬 가운데값 — 예전 → 지금): 5년 1.37만 → 1.41만 · 8년 4.0만 → 4.1만 · 10년 7.5만 → 7.6만 · 15년 24.3만 → 23.9만 · 20년 52.8만 → 49.8만 (섭외 · 버스킹 · 투어 바뀐 것까지 넣은 값. 240명으로도 한 번에 ±10%쯤 흔들린다)
+const BAND_FEST_LUCK = 0.5;
+function bandFestBase(sc, mu) { return Math.pow(10, (mu + (sc - mu) * BAND_FEST_LUCK) / 18); }
 function bandFestPlay(s, d) {
-  const t = s.tracks.band, sc = U.clamp(bandPower(s, t) + U.normal(0, 8) + 20 - coldSc(s, 'band'), 0, 100);
-  const g = Math.max(100, Math.round(Math.pow(10, sc / 18) * (d.mult || 1) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))));
+  const t = s.tracks.band, raw = bandPower(s, t) + 20 - coldSc(s, 'band'), mu = U.clamp(raw, 0, 100), sc = U.clamp(raw + U.normal(0, 8), 0, 100); // 그날 점수(sc)는 예전과 똑같이 나온다
+  const g = Math.max(100, Math.round(bandFestBase(sc, mu) * (d.mult || 1) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))));
   t.b.f += g;
   // 정산서 (v118 UI C2): 소속사가 있으면 회사 몫을 떼고, 멤버끼리 나눈다
   d.pay = Math.round(t.st === 'signed' ? bandIncome(s, t, d.fee, '페스티벌 출연료') : billPay(s, { rev: d.fee, n: bandMembers(s, t).length + 1, team: '밴드', what: '페스티벌 출연료', job: 'band' }).share) || 0;
@@ -2421,7 +2516,9 @@ function bandFestPlay(s, d) {
   s.fans.kr += my;
   d.sc = sc; d.g = g; d.my = my;
   // v247: 객석이 떠나갈 듯한 무대(80점부터)였으면 다음 해 섭외는 메인 무대로 온다 (CAREERS.band.monthly)
-  if (sc >= 80) { t.festUp = calY(s); d.next = 1; }
+  //   v256: 어느 페스티벌이었는지도 적어 둔다 (t.festUpN — 다음 해에 바로 그 페스티벌이 부른다, bandFestInv). 공연 기록에도 남긴다
+  if (sc >= 80) { t.festUp = calY(s); t.festUpN = d.from; d.next = 1; }
+  bandLiveLog(s, t, { k: 'fest', n: d.from, u: d.up ? 1 : null, sc: Math.floor(sc), g, pay: d.pay }); // 점수는 내림 (79.6점이 '떠나갈 듯했다'(80점)로 적히지 않게)
   // 무대 창 (12-3): 페스티벌. 객석 대부분이 우리를 처음 본다 (nw). 객석 크기는 페스티벌 크기만큼
   d.live = bandLive(s, t, { vn: 'fest', place: d.up ? `${d.from} 메인 무대` : d.from, t: '', sc, nw: t.b.f < 5e4, z: { q: (sc - 60) / 15, fans: t.b.f >= 5e4 || d.up ? 1 : 0.5 } });
   d.say = sc >= 80 ? '객석이 떠나갈 듯했다.' : sc >= 60 ? '반응이 좋았다.' : '반응이 미지근했다.';

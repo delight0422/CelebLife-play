@@ -2690,7 +2690,7 @@ const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['info', '�
 const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨셉', '대표 컨셉', '팬덤', '기수 안 순위', '동기', '선배', '최근 평가'];
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
-const GRP_HEADS = /^(멤버|연습생 동기|선배)/, ORG_HEADS = GRP_HEADS;
+const GRP_HEADS = /^(멤버|연습생 동기|선배|공연 기록)/, ORG_HEADS = GRP_HEADS; // v256: 밴드 공연 기록 (music.js bandLiveRows)도 그룹 탭에
 const MONEY_ROWS = ['계약 기간', '특약', '정산', '갚을 비용', '쌓인 트레이닝 비용', '월급', '수입', '지난달', '지난달 강의료', '조건', '지금까지 번 돈'];
 // 줄 묶음을 소제목 하나 아래에 모은다. 비어 있는 묶음은 빼고
 function infoGroups(G) { return G.filter(([, L]) => L.length).map(([h, L]) => `<div class="ig"><div class="ig-h">${h}</div>${infoTable(L)}</div>`).join(''); }
@@ -3040,6 +3040,10 @@ function cmEnd(x) {
   if (last === '이') return b.slice(0, -1) + '임';
   if (c < 0 || c >= 11172) return x;
   const jong = c % 28;
+  // v256: ㅂ 불규칙은 ㅂ을 빼고 '움' (아쉽다 → 아쉬움, 새롭다 → 새로움 · 좁다 · 잡다 같은 규칙 활용은 그대로 '음')
+  if (jong === 17 && !'좁잡입뽑씹업접집굽'.includes(last)) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - 17) + '움';
+  // v256: ㄹ 줄기는 ㄻ 받침 (겉돈다 → 겉돎, 논다 → 놂, 만든다 → 만듦, 연다 → 엶 · 산다 · 안다 · 운다는 뜻이 둘이라 그대로)
+  if (jong === 4 && '돈논든연'.includes(last)) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - 4 + 10);
   if (jong === 4 || jong === 0) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - jong + 16); // ㄴ다 · 받침 없음 → ㅁ 받침 (감긴다 → 감김, 다르다 → 다름)
   return b + '음';
 }

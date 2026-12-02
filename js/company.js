@@ -1757,7 +1757,7 @@ E({
     return { log: `「${g.name}」 ${coAlbWord(g, d.debut)} 기획을 마쳤다. ${albDemoSay(r.cs, demos)}이 모였다. ${j ? `A&R 팀장 ${josa(j.name, '이가')} 심사한다.` : '내가 직접 들어 본다.'}${cost ? ` (${fmtWon(cost)})` : ''}` };
   },
 });
-SONG_CB.coT = (s, d, c) => askTitle(s, 'coSelf', { title: songTitle(), what: `'${c}' 컨셉 「${(coGroup(s, d.gid) || {}).name}」 타이틀곡의`, c, gid: d.gid });
+SONG_CB.coT = (s, d, c) => askTitle(s, 'coSelf', { title: songTitle(c), what: `'${c}' 컨셉 「${(coGroup(s, d.gid) || {}).name}」 타이틀곡의`, c, gid: d.gid });
 TITLE_CB.coSelf = (s, d) => {
   const g = coGroup(s, d.gid);
   if (!g || !coOn(s)) return '';
