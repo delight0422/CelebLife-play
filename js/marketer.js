@@ -121,7 +121,7 @@ function mkApplyP(s, key) { const c = coByKey(key); return audP(coFocus(s, 'mk',
 // v206: 회사마다 따로. v207: 댄스팀 · 대학을 뺀 모든 회사 (기획사 · 버츄얼 아이돌 기획사 · 배우 소속사 · 모델 에이전시 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사 · 학원 · 인강 회사). 같은 회사는 반년 뒤 다시
 function mkCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && MK_K[a.kind]).map(a => a.id).concat(coKeysOf('prod'), coKeysOf('ani'), coKeysOf('vo'), coKeysOf('tu')); }
 for (const key of mkCoKeys()) JOB_APPLY.push({
-  id: 'marketer_' + key, coKey: key, pos: '마케팅팀 채용', trk: 'marketer', g: '📣 마케터', get n() { return `${coByKey(key).n} 마케팅팀 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${Math.round(MK_SAL[0] * MK_AGM[c.tier])}만 원부터`; },
+  id: 'marketer_' + key, coKey: key, pos: '마케팅팀 채용', trk: 'marketer', g: '📣 마케터', get n() { return `${coByKey(key).n} 마케팅팀 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(Math.round(MK_SAL[0] * MK_AGM[c.tier]) * 1e4)}부터`; },
   show: s => !mkOn(s) && age(s) >= 20,
   h: s => `합격 가능성 ${fmtPct(mkApplyP(s, key))} · 결과는 다음 달`,
   ok: s => !s.army && !agencyContract(s) && !hasQ(s, 'mk_res') && !(s.cd['mk_' + key] > s.t),

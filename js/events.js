@@ -153,7 +153,7 @@ E({
   cond: s => age(s) >= 3 && age(s) <= 9,
   text: () => '엄마와 마트에 갔다가 아동복 브랜드 관계자에게 명함을 받았다. 아역 모델을 해 보지 않겠냐고 한다.',
   ch: s => [
-    { t: '해 본다', h: '촬영비 150만 원', f: s => { s.flags.childModel = true; earn(s, 150e4, '아역 모델'); milestone(s, `${age(s)}세에 아동복 모델을 했다.`); return '아동복 카탈로그 모델을 했다. 촬영비 150만 원을 받았다.' + fx(s, { fkr: 300 }); } },
+    { t: '해 본다', h: `촬영비 ${fmtWon(150e4)}`, f: s => { s.flags.childModel = true; earn(s, 150e4, '아역 모델'); milestone(s, `${age(s)}세에 아동복 모델을 했다.`); return `아동복 카탈로그 모델을 했다. 촬영비 ${fmtWon(150e4)}을 받았다.` + fx(s, { fkr: 300 }); } },
     { t: '아직 어리니까 안 한다', f: () => '아직 어리다며 거절했다.' },
   ],
 });
@@ -230,7 +230,7 @@ E({
     d.o = fitPick(s, all.filter(x => s.wealth >= x[2] && skOpen(s, x[1])), 3);
   },
   text: () => '이번 생일 선물로 하나를 고를 수 있다.',
-  ch: (s, d) => d.o.map(([n, k]) => ({ t: n, h: gainH(s, k), f: s => `생일 선물로 ${josa(n, '을를')} 받았다.` + learnMe(s, k) + fx(s, { sk: { [k]: 0.5 } }) })).concat([{ t: '용돈으로 받는다', h: '10만 원', f: s => { addMoney(s, 10e4, '생일 용돈'); return '생일 선물 대신 용돈을 받았다. 지갑이 두둑하다.'; } }]),
+  ch: (s, d) => d.o.map(([n, k]) => ({ t: n, h: gainH(s, k), f: s => `생일 선물로 ${josa(n, '을를')} 받았다.` + learnMe(s, k) + fx(s, { sk: { [k]: 0.5 } }) })).concat([{ t: '용돈으로 받는다', h: fmtWon(10e4), f: s => { addMoney(s, 10e4, '생일 용돈'); return '생일 선물 대신 용돈을 받았다. 지갑이 두둑하다.'; } }]),
 });
 E({
   id: 'talent_show', once: true, p: 0.0125, cat: '학교', title: '학예회 준비',
@@ -448,7 +448,7 @@ E({
 E({
   id: 'hs_choice', fixed: true, once: true, cat: '진학', title: '고등학교 진학',
   cond: s => schoolYear(s) === 9 && calM(s) >= 8,
-  text: s => '중학교 졸업이 다가온다. 어느 고등학교에 갈까?\n\n예술고나 특성화고에 가면 그 학과에서 배우는 특기(예: 실용음악과는 보컬·악기·작곡)가 1.25배 빨리 는다. 들어가려면 실기 시험을 봐야 한다.' + (s.wealth <= 3 && !parentsAlive(s).length ? '\n\n다만 예술고는 학비와 레슨비가 만만치 않다. 다니는 동안 매달 20만 원이 든다.' : ''),
+  text: s => '중학교 졸업이 다가온다. 어느 고등학교에 갈까?\n\n예술고나 특성화고에 가면 그 학과에서 배우는 특기(예: 실용음악과는 보컬·악기·작곡)가 1.25배 빨리 는다. 들어가려면 실기 시험을 봐야 한다.' + (s.wealth <= 3 && !parentsAlive(s).length ? `\n\n다만 예술고는 학비와 레슨비가 만만치 않다. 다니는 동안 매달 ${fmtWon(20e4)}이 든다.` : ''),
   ch(s) {
     const best = ks => Math.max(...ks.map(k => stageLv(s, k)));
     const o = [
@@ -479,7 +479,7 @@ E({
   id: 'college', fixed: true, once: true, cat: '진학', title: '수능과 대학',
   // 수능은 11월, 결과를 보고 대학을 고르는 건 12월 (v117 학사 일정). 다른 창에 밀리면 1~2월에
   cond: s => schoolYear(s) === 12 && (calM(s) === 11 || calM(s) <= 1),
-  text: s => `수능이 끝났다. 학업 ${lvi(me(s), 'study')}레벨. 대학에 갈까?` + (s.wealth >= 5 ? '\n\n등록금은 부모님이 내 주신다.' : '\n\n집 형편상 등록금은 학자금 대출(매달 70만 원씩 빚)로 내야 한다.'),
+  text: s => `수능이 끝났다. 학업 ${lvi(me(s), 'study')}레벨. 대학에 갈까?` + (s.wealth >= 5 ? '\n\n등록금은 부모님이 내 주신다.' : `\n\n집 형편상 등록금은 학자금 대출(매달 ${fmtWon(70e4)}씩 빚)로 내야 한다.`),
   ch(s) {
     const best = ks => Math.max(...ks.map(k => stageLv(s, k)));
     // 마지막 숫자: 또래 기준(18세 24레벨쯤)보다 얼마나 더 해야 하는지. 학업은 학교 수업만으로도 조금씩 오르니 기준을 따로 낮춘다
@@ -631,10 +631,10 @@ E({
     const r = REGION_BY[s.region], inSeoul = s.region === 'seoul' || s.region === 'gangnam';
     const go = (rid, x) => s => { const t = moveTo(s, rid, 'monthly'); s.flags.kickedOut = !!s.flags.homeWarned; milestone(s, `${age(s)}세에 본가를 나와 ${s.place}에서 자취를 시작했다.`); return x + ' ' + t; };
     const o = [
-      { t: `${s.place}에서 월세 원룸을 구한다`, h: `보증금 ${HOUSE[s.region].dep}만 원 · 월세·생활비 월 ${r.rent}만 원 · 돈이 모자라면 빚이 된다`, f: go(s.region, '짐을 싸서 본가를 나왔다.') },
+      { t: `${s.place}에서 월세 원룸을 구한다`, h: `보증금 ${fmtWon(HOUSE[s.region].dep * 1e4)} · 월세·생활비 월 ${fmtWon(r.rent * 1e4)} · 돈이 모자라면 빚이 된다`, f: go(s.region, '짐을 싸서 본가를 나왔다.') },
     ];
-    if (!inSeoul) o.push({ t: '이참에 서울로 올라간다', h: `보증금 ${HOUSE.seoul.dep}만 원 · 월세·생활비 월 ${REGION_BY.seoul.rent}만 원 · 기획사와 방송국이 가깝다`, f: go('seoul', '이참에 서울로 올라왔다.') });
-    if (!s.flags.homeWarned) o.push({ t: s.wealth <= 3 ? '집에 더 보태면서 조금만 더 있겠다고 한다' : '생활비를 더 내고 조금만 더 있겠다고 한다', h: '앞으로 생활비 월 30만 원 더 · 다음에 또 말이 나오면 그때는 나가야 한다', f: s => { s.flags.homeWarned = true; s.flags.homeFeeUp = true; return (s.wealth <= 3 ? '집에 더 보태기로 하고 조금만 더 있기로 했다. 부모님은 미안해하면서도 더 말리지 않으셨다.' : '생활비를 더 내기로 하고 조금만 더 있기로 했다. 집 안 공기가 조금 어색해졌다.') + fx(s, { stress: 5 }); } });
+    if (!inSeoul) o.push({ t: '이참에 서울로 올라간다', h: `보증금 ${fmtWon(HOUSE.seoul.dep * 1e4)} · 월세·생활비 월 ${fmtWon(REGION_BY.seoul.rent * 1e4)} · 기획사와 방송국이 가깝다`, f: go('seoul', '이참에 서울로 올라왔다.') });
+    if (!s.flags.homeWarned) o.push({ t: s.wealth <= 3 ? '집에 더 보태면서 조금만 더 있겠다고 한다' : '생활비를 더 내고 조금만 더 있겠다고 한다', h: `앞으로 생활비 월 ${fmtWon(30e4)} 더 · 다음에 또 말이 나오면 그때는 나가야 한다`, f: s => { s.flags.homeWarned = true; s.flags.homeFeeUp = true; return (s.wealth <= 3 ? '집에 더 보태기로 하고 조금만 더 있기로 했다. 부모님은 미안해하면서도 더 말리지 않으셨다.' : '생활비를 더 내기로 하고 조금만 더 있기로 했다. 집 안 공기가 조금 어색해졌다.') + fx(s, { stress: 5 }); } });
     return o;
   },
 });
@@ -647,9 +647,9 @@ E({
     const r = REGION_BY[s.region], inSeoul = s.region === 'seoul' || s.region === 'gangnam';
     // 이미 서울에 살면 '서울로 올라가기'는 보여 주지 않는다 (같은 말이 두 번 나오지 않게)
     return [
-      { t: '본가에 남는다', h: `생활비 월 ${homeBase(s)}만 원과 번 돈의 15% 보태기${homeFeeNote(s)} · 나이가 들수록 더 보탠다`, f: s => { s.home.mode = 'parents'; return '본가에 남기로 했다.'; } },
-      inSeoul ? null : { t: '서울로 올라가 월세 원룸을 구한다', h: `보증금 ${HOUSE.seoul.dep}만 원 · 월세·생활비 월 ${REGION_BY.seoul.rent}만 원 · 기획사와 방송국이 가깝다 · 돈이 모자라면 빚이 된다`, f: s => { const x = moveTo(s, 'seoul', 'monthly'); milestone(s, `${age(s)}세에 서울 ${s.place}에서 자취를 시작했다.`); return x; } },
-      { t: `${s.place}에서 월세 원룸을 구한다`, h: `보증금 ${HOUSE[s.region].dep}만 원 · 월세·생활비 월 ${r.rent}만 원`, f: s => moveTo(s, s.region, 'monthly') },
+      { t: '본가에 남는다', h: `생활비 월 ${fmtWon(homeBase(s) * 1e4)}과 번 돈의 15% 보태기${homeFeeNote(s)} · 나이가 들수록 더 보탠다`, f: s => { s.home.mode = 'parents'; return '본가에 남기로 했다.'; } },
+      inSeoul ? null : { t: '서울로 올라가 월세 원룸을 구한다', h: `보증금 ${fmtWon(HOUSE.seoul.dep * 1e4)} · 월세·생활비 월 ${fmtWon(REGION_BY.seoul.rent * 1e4)} · 기획사와 방송국이 가깝다 · 돈이 모자라면 빚이 된다`, f: s => { const x = moveTo(s, 'seoul', 'monthly'); milestone(s, `${age(s)}세에 서울 ${s.place}에서 자취를 시작했다.`); return x; } },
+      { t: `${s.place}에서 월세 원룸을 구한다`, h: `보증금 ${fmtWon(HOUSE[s.region].dep * 1e4)} · 월세·생활비 월 ${fmtWon(r.rent * 1e4)}`, f: s => moveTo(s, s.region, 'monthly') },
     ].filter(Boolean);
   },
 });
@@ -664,11 +664,11 @@ E({
     const o = [], hm = s.home, own = hm.mode === 'alone', hn = own ? homeNow(s) : null;
     if (own && (!needApt(s) || inApt(s))) o.push({ t: `원래 내 집으로 간다 (${hn.n})`, h: hn.d, f: () => `숙소를 나와 ${josa(hn.n, '으로')} 돌아갔다.` });
     // 결혼했으면 본가로 돌아가지 않고 둘이 살 집을 구한다
-    if (!isSpouse(partner(s))) o.push({ t: '본가로 돌아간다', ok: () => canHome, h: canHome ? `${s.birthPlace || '본가'} · 생활비 월 ${homeBase(s)}만 원과 번 돈의 15% 보태기${homeFeeNote(s)}` : (parentsAlive(s).length ? '부모님이 다시 들어오는 건 반대하신다' : '돌아갈 본가가 없다'), f: s => { moveHomeParents(s); s.done.leave_home = s.done.leave_home || 1; return '숙소를 나와 본가로 돌아갔다.'; } }); // v224: 여기서 본가를 골랐으면 열아홉 살의 '어디서 살까?'를 또 묻지 않는다
+    if (!isSpouse(partner(s))) o.push({ t: '본가로 돌아간다', ok: () => canHome, h: canHome ? `${s.birthPlace || '본가'} · 생활비 월 ${fmtWon(homeBase(s) * 1e4)}과 번 돈의 15% 보태기${homeFeeNote(s)}` : (parentsAlive(s).length ? '부모님이 다시 들어오는 건 반대하신다' : '돌아갈 본가가 없다'), f: s => { moveHomeParents(s); s.done.leave_home = s.done.leave_home || 1; return '숙소를 나와 본가로 돌아갔다.'; } }); // v224: 여기서 본가를 골랐으면 열아홉 살의 '어디서 살까?'를 또 묻지 않는다
     // 결혼했으면 원룸 대신 투룸
     const sz = needApt(s) ? 'l' : isSpouse(partner(s)) ? 'm' : 's', mn = homeName('monthly', sz);
-    if (!(own && hm.type === 'monthly')) o.push({ t: `${s.place}에서 ${josa(mn, '을를')} 구한다`, h: `보증금 ${fmtWon(homeNeed(s.region, 'monthly', sz))} · 월세·생활비 월 ${homeMonthly(s.region, 'monthly', sz)}만 원 · 돈이 모자라면 빚이 된다`, f: s => { const x = moveTo(s, s.region, 'monthly', sz); milestone(s, `${age(s)}세에 숙소를 나와 ${s.place}에서 자취를 시작했다.`); return x; } });
-    if (!inSeoul) o.push({ t: `서울에서 ${josa(mn, '을를')} 구한다`, h: `보증금 ${fmtWon(homeNeed('seoul', 'monthly', sz))} · 월세·생활비 월 ${homeMonthly('seoul', 'monthly', sz)}만 원 · 기획사와 방송국이 가깝다`, f: s => { const x = moveTo(s, 'seoul', 'monthly', sz); milestone(s, `${age(s)}세에 숙소를 나와 서울 ${s.place}에서 자취를 시작했다.`); return x; } });
+    if (!(own && hm.type === 'monthly')) o.push({ t: `${s.place}에서 ${josa(mn, '을를')} 구한다`, h: `보증금 ${fmtWon(homeNeed(s.region, 'monthly', sz))} · 월세·생활비 월 ${fmtWon(homeMonthly(s.region, 'monthly', sz) * 1e4)} · 돈이 모자라면 빚이 된다`, f: s => { const x = moveTo(s, s.region, 'monthly', sz); milestone(s, `${age(s)}세에 숙소를 나와 ${s.place}에서 자취를 시작했다.`); return x; } });
+    if (!inSeoul) o.push({ t: `서울에서 ${josa(mn, '을를')} 구한다`, h: `보증금 ${fmtWon(homeNeed('seoul', 'monthly', sz))} · 월세·생활비 월 ${fmtWon(homeMonthly('seoul', 'monthly', sz) * 1e4)} · 기획사와 방송국이 가깝다`, f: s => { const x = moveTo(s, 'seoul', 'monthly', sz); milestone(s, `${age(s)}세에 숙소를 나와 서울 ${s.place}에서 자취를 시작했다.`); return x; } });
     return o;
   },
 });
@@ -724,7 +724,7 @@ E({
 E({
   id: 'side_job', cd: 24, cat: '돈', title: '단기 알바 소개',
   p: s => age(s) >= 19 && s.money < 100e4 ? 0.03 : 0,
-  text: () => '지인이 주말 행사 스태프 단기 알바를 소개해 줬다. 2주에 150만 원.',
+  text: () => `지인이 주말 행사 스태프 단기 알바를 소개해 줬다. 2주에 ${fmtWon(150e4)}.`,
   ch: () => [
     { t: '한다', f: s => '행사장에서 2주 동안 박스를 날랐다.' + fx(s, { money: 150e4, stress: 6 }) },
     { t: '안 한다', f: () => '알바 제안을 거절했다.' },
@@ -735,7 +735,7 @@ E({
   p: s => age(s) >= 22 && s.wealth <= 4 && parentsAlive(s).length ? 0.02 : 0,
   text: () => '부모님 형편이 많이 어렵다. 조심스럽게 생활비 이야기를 꺼내셨다.',
   ch: s => [
-    { t: '200만 원 보내 드린다', ok: s => s.money >= 200e4, h: s.money >= 200e4 ? '' : '돈이 모자라다', f: s => '부모님께 200만 원을 보내 드렸다.' + fx(s, { money: -200e4, stress: -3 }) },
+    { t: `${fmtWon(200e4)} 보내 드린다`, ok: s => s.money >= 200e4, h: s.money >= 200e4 ? '' : '돈이 모자라다', f: s => `부모님께 ${fmtWon(200e4)}을 보내 드렸다.` + fx(s, { money: -200e4, stress: -3 }) },
     { t: '형편이 되는 만큼 보낸다', f: s => { const v = Math.min(s.money, 50e4); return v > 0 ? `부모님께 ${fmtWon(v)}을 보내 드렸다.` + fx(s, { money: -v }) : '보낼 돈이 없었다. 죄송하다는 말밖에 못 했다.' + fx(s, { stress: 5 }); } },
     { t: '지금은 어렵다고 말씀드린다', f: s => '지금은 어렵다고 말씀드렸다.' + fx(s, { stress: 4 }) },
   ],
@@ -746,8 +746,8 @@ E({
   init(s, d) { d.id = U.pick(parentsAlive(s)).id; },
   text: (s, d) => `새벽에 전화가 왔다. ${josa(s.people[d.id].rel, '이가')} 쓰러지셨다고 한다. 수술비가 필요하다.`,
   ch: s => [
-    { t: '병원비를 댄다', h: '500만 원 · 모자라면 빚이 된다', f: (s, d) => `병원비를 댔다. ${josa(s.people[d.id].rel, '은는')} 무사히 회복하셨다.` + fx(s, { money: -500e4, stress: 5 }) },
-    { t: '형제들과 나눈다', ok: s => s.olderSib + s.youngerSib > 0, h: s.olderSib + s.youngerSib > 0 ? '150만 원' : '형제가 없다', f: (s, d) => `형제들과 병원비를 나눠 냈다. ${josa(s.people[d.id].rel, '은는')} 무사히 회복하셨다.` + fx(s, { money: -150e4, stress: 3 }) },
+    { t: '병원비를 댄다', h: `${fmtWon(500e4)} · 모자라면 빚이 된다`, f: (s, d) => `병원비를 댔다. ${josa(s.people[d.id].rel, '은는')} 무사히 회복하셨다.` + fx(s, { money: -500e4, stress: 5 }) },
+    { t: '형제들과 나눈다', ok: s => s.olderSib + s.youngerSib > 0, h: s.olderSib + s.youngerSib > 0 ? fmtWon(150e4) : '형제가 없다', f: (s, d) => `형제들과 병원비를 나눠 냈다. ${josa(s.people[d.id].rel, '은는')} 무사히 회복하셨다.` + fx(s, { money: -150e4, stress: 3 }) },
   ],
 });
 E({
@@ -774,7 +774,7 @@ E({
   cond: s => !s.ill && age(s) >= 13,
   text: s => `요즘 아무것도 하기 싫다. 잠도 안 오고, 연습실 문 앞에서 숨이 막힌다.\n\n원인: 몇 달째 스트레스가 80을 넘었다 (지금 ${Math.round(s.stress)}).`,
   ch: () => [
-    { t: '상담 치료를 받으며 일정을 줄인다', h: '80만 원 · 넉 달 동안 한 칸이 치료로 고정된다', f: s => { s.ill = { n: '번아웃', left: 4, rest: true }; s.hiStressM = 0; return '상담 치료를 받기 시작했다.' + fx(s, { money: -80e4, stress: -15 }); } },
+    { t: '상담 치료를 받으며 일정을 줄인다', h: `${fmtWon(80e4)} · 넉 달 동안 한 칸이 치료로 고정된다`, f: s => { s.ill = { n: '번아웃', left: 4, rest: true }; s.hiStressM = 0; return '상담 치료를 받기 시작했다.' + fx(s, { money: -80e4, stress: -15 }); } },
     { t: '석 달 동안 모든 걸 멈추고 쉰다', h: '모든 일정이 쉬기로 바뀐다 · 회복이 빠르다', f: s => { s.ill = { n: '번아웃', left: 3, rest: true, all: true }; s.hiStressM = 0; return '모든 걸 멈추고 쉬기로 했다.' + fx(s, { stress: -40 }); } },
     { t: '버틴다', h: '치료하지 않으면 점점 나빠진다', f: s => '괜찮은 척 버텼다.' + fx(s, { stress: 8 }) },
   ],
@@ -785,7 +785,7 @@ E({
   p: s => !s.ill && s.hiStressM >= 8 && s.stress >= 90 ? 0.2 : 0,
   cond: s => age(s) >= 13,
   text: s => `연습 도중 눈앞이 하얘지더니 그대로 쓰러졌다. 눈을 떠 보니 병원이었다.\n\n원인: 여덟 달 넘게 스트레스가 80을 넘었고, 지금은 ${Math.round(s.stress)}까지 쌓였다.`,
-  ch: () => [{ t: '입원한다', h: '200만 원 · 두 달 동안 모든 일정이 멈춘다', f: s => { s.ill = { n: '과로', left: 2, rest: true, all: true }; s.hiStressM = 0; return '두 달 동안 입원해 쉬었다.' + fx(s, { money: -200e4, stress: -30 }); } }],
+  ch: () => [{ t: '입원한다', h: `${fmtWon(200e4)} · 두 달 동안 모든 일정이 멈춘다`, f: s => { s.ill = { n: '과로', left: 2, rest: true, all: true }; s.hiStressM = 0; return '두 달 동안 입원해 쉬었다.' + fx(s, { money: -200e4, stress: -30 }); } }],
 });
 E({
   id: 'nodule', cd: 24, cat: '몸과 마음', title: '목이 이상하다',
@@ -793,7 +793,7 @@ E({
   cond: s => !s.ill && age(s) >= 13,
   text: s => `노래할 때 고음이 갈라진다. 이비인후과에서 성대 결절 진단을 받았다.\n\n원인: 지친 상태(스트레스 ${Math.round(s.stress)})로 노래를 많이 했다.`,
   ch: () => [
-    { t: '수술을 받는다', h: '300만 원 · 두 달 쉰다 · 확실히 낫는다', f: s => { s.ill = { n: '성대 결절 수술', left: 2, rest: true }; return '성대 결절 수술을 받았다.' + fx(s, { money: -300e4 }); } },
+    { t: '수술을 받는다', h: `${fmtWon(300e4)} · 두 달 쉰다 · 확실히 낫는다`, f: s => { s.ill = { n: '성대 결절 수술', left: 2, rest: true }; return '성대 결절 수술을 받았다.' + fx(s, { money: -300e4 }); } },
     { t: '쉬면서 관리한다', h: '석 달 동안 실력이 잘 안 는다', f: s => { s.ill = { n: '성대 결절', left: 3 }; return '목을 아끼며 관리하기로 했다.'; } },
     { t: '무시하고 계속 부른다', h: '보컬이 떨어질 수 있다', f: s => U.chance(0.5) ? '무리해서 불렀다. 목소리가 예전 같지 않다.' + fx(s, { sk: { vocal: -5 }, stress: 5 }) : '다행히 크게 나빠지지는 않았다.' },
   ],
@@ -999,7 +999,7 @@ E({
   p: s => { const p = partner(s); return p && p.rel === '연인' && s.t - (p.dateT || s.t) >= 24 && age(s) >= 27 && p.aff >= 70 ? 0.06 : 0; },
   text: s => `${josa(partner(s).name, '과와')} 만난 지 ${Math.floor((s.t - partner(s).dateT) / 12)}년. 결혼 이야기가 나왔다.`,
   ch: () => [
-    { t: '결혼한다', h: '결혼식 2,000만 원 · 결혼하면 두 사람의 재산을 합친다', f: s => marryNow(s) },
+    { t: '결혼한다', h: `결혼식 ${fmtWon(2000e4)} · 결혼하면 두 사람의 재산을 합친다`, f: s => marryNow(s) },
     { t: '아직은 아니다', f: s => { aff(partner(s), -6); return '결혼은 조금 더 생각해 보자고 했다.'; } },
   ],
 });
@@ -1024,7 +1024,7 @@ E({
   text: s => `${josa(partner(s).name, '과와')} 둘이 살기에 ${s.home.mode === 'parents' ? '본가는 불편하다. 둘이 살 집을 구하자' : '지금 원룸은 너무 좁다. 이사할 집을 고르자'}.\n\n지금 사는 곳은 ${s.place}.`,
   ch: s => ['monthly', 'jeonse', 'own'].map(type => {
     const need = homeNeed(s.region, type, 'm'), mc = homeMonthly(s.region, type, 'm'), nm = homeName(type, 'm'), back = Math.max(0, houseAsset(s));
-    return { t: `${josa(nm, '으로')} 옮긴다`, h: `${type === 'monthly' ? `보증금 ${fmtWon(need)}` : `내 돈 ${fmtWon(need)} · 나머지는 대출`} · 매달 ${mc}만 원${type === 'monthly' ? ' · 돈이 모자라면 빚이 된다' : ''}`, ok: type === 'monthly' ? undefined : s => s.money + back >= need, f: s => moveTo(s, s.region, type, 'm') };
+    return { t: `${josa(nm, '으로')} 옮긴다`, h: `${type === 'monthly' ? `보증금 ${fmtWon(need)}` : `내 돈 ${fmtWon(need)} · 나머지는 대출`} · 매달 ${fmtWon(mc * 1e4)}${type === 'monthly' ? ' · 돈이 모자라면 빚이 된다' : ''}`, ok: type === 'monthly' ? undefined : s => s.money + back >= need, f: s => moveTo(s, s.region, type, 'm') };
   }),
 });
 // 자녀가 셋이 되면 아파트로 옮겨야 한다 (피드백 24): 월세 넓은 아파트는 돈이 모자라도 고를 수 있다 (빚이 된다)
@@ -1035,7 +1035,7 @@ E({
   text: s => `아이가 셋이 되니 지금 집은 너무 좁다. 아파트로 이사해야 한다.\n\n지금 사는 곳은 ${s.place}.`,
   ch: s => KID_APT.map(([type, size]) => {
     const need = homeNeed(s.region, type, size), mc = homeMonthly(s.region, type, size), nm = homeName(type, size), back = Math.max(0, houseAsset(s));
-    return { t: `${josa(nm, '으로')} 옮긴다`, h: `${type === 'monthly' ? `보증금 ${fmtWon(need)}` : `내 돈 ${fmtWon(need)} · 나머지는 대출`} · 매달 ${mc}만 원${type === 'monthly' ? ' · 돈이 모자라면 빚이 된다' : ''}`, ok: type === 'monthly' ? undefined : s => s.money + back >= need, f: s => moveTo(s, s.region, type, size) };
+    return { t: `${josa(nm, '으로')} 옮긴다`, h: `${type === 'monthly' ? `보증금 ${fmtWon(need)}` : `내 돈 ${fmtWon(need)} · 나머지는 대출`} · 매달 ${fmtWon(mc * 1e4)}${type === 'monthly' ? ' · 돈이 모자라면 빚이 된다' : ''}`, ok: type === 'monthly' ? undefined : s => s.money + back >= need, f: s => moveTo(s, s.region, type, size) };
   }),
 });
 // 청혼 (인간관계 창): 사귄 지 3년이 넘은 연인에게. 친밀도 50이면 0%, 100이면 100%
@@ -1058,7 +1058,7 @@ E({
   ch: (s, d) => {
     const p = s.people[d.id];
     return [
-      { t: '결혼한다', h: '결혼식 1,000만 원 · 결혼하면 두 사람의 재산을 합친다 · 아이는 일곱 달쯤 뒤에 태어난다', f: s => {
+      { t: '결혼한다', h: `결혼식 ${fmtWon(1000e4)} · 결혼하면 두 사람의 재산을 합친다 · 아이는 일곱 달쯤 뒤에 태어난다`, f: s => {
         const x = marryNow(s, 1000e4, `서둘러 ${josa(p.name, '과와')} 결혼했다. 작은 결혼식을 올렸다.`);
         queueEv(s, 'oops_birth', 7, {}, true);
         s.preg = { left: 7, me: myGender(s) === '여' };
@@ -1125,7 +1125,7 @@ E({
     return [
       { t: '선을 넘는다', f: s => { s.affair = { id: n.id, t: s.t }; aff(n, 15); n.contactT = s.t; return `${josa(n.name, '과와')} 몰래 만나기 시작했다.` + fx(s, { stress: -6 }); } },
       { t: '선을 긋는다', f: s => { aff(n, -10); return `${n.name}에게 더 이상 연락하지 말라고 했다.`; } },
-      { t: '배우자와 여행을 떠난다', h: '200만 원', ok: s => s.money >= 200e4, f: s => { aff(partner(s), 18); return `${josa(partner(s).name, '과와')} 둘이서 여행을 다녀왔다.` + fx(s, { money: -200e4, stress: -8 }); } },
+      { t: '배우자와 여행을 떠난다', h: fmtWon(200e4), ok: s => s.money >= 200e4, f: s => { aff(partner(s), 18); return `${josa(partner(s).name, '과와')} 둘이서 여행을 다녀왔다.` + fx(s, { money: -200e4, stress: -8 }); } },
     ];
   },
 });
@@ -1186,7 +1186,7 @@ function bankruptFriend(s) {
 E({
   id: 'bankrupt', fixed: true, cat: '돈', title: '빚더미',
   cond: s => s.debtM >= 12 && s.debt > 3000e4, // v252: 그달 창을 보는 동안 갚았으면 뜨지 않는다
-  text: s => `빚이 ${fmtWon(s.debt)} 쌓였다. 1년 넘게 3,000만 원을 넘긴 채다. 독촉 전화가 하루에도 몇 통씩 온다.`,
+  text: s => `빚이 ${fmtWon(s.debt)} 쌓였다. 1년 넘게 ${fmtWon(3000e4)}을 넘긴 채다. 독촉 전화가 하루에도 몇 통씩 온다.`,
   ch: s => [
     bankruptSib(s), bankruptFriend(s),
     { t: '개인회생을 신청한다', ok: s => !s.flags.rehab, h: s.flags.rehab ? '개인회생은 이미 한 번 받았다' : '빚이 크게 줄지만 평판이 떨어진다 · 평생 한 번' + (trackOn(s, 'agency') ? ' · 내 회사는 정리해야 한다' : ''), f: s => { s.flags.rehab = true; const co = trackOn(s, 'agency') ? coClose(s, '개인회생') + ' ' : ''; s.debt = Math.round(s.debt * 0.3); s.debtM = 0; return co + '개인회생을 신청했다. 빚이 크게 줄었다.' + fx(s, { rep: -8, stress: 5 }); } },

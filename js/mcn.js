@@ -113,7 +113,7 @@ for (const ag of mcnAgencies()) JOB_APPLY.push({
 });
 // MCN 편집팀 (피드백 24): 편집자가 MCN에 들어가 소속 스트리머·버튜버 영상을 편집한다 (영상 제작사 편집팀과 같은 직원 계약)
 for (const ag of mcnAgencies()) JOB_APPLY.push({
-  id: 'editor_mcn_' + ag.id, trk: 'editor', g: '🎞️ 편집자', get n() { return `${ag.n} 편집팀 채용 (MCN)`; }, get tag() { return `월급 ${EDIT_SAL[mcnTierOf(S, ag.id)]}만 원`; },
+  id: 'editor_mcn_' + ag.id, trk: 'editor', g: '🎞️ 편집자', get n() { return `${ag.n} 편집팀 채용 (MCN)`; }, get tag() { return `월급 ${fmtWon(EDIT_SAL[mcnTierOf(S, ag.id)] * 1e4)}`; },
   show: s => !(trackOn(s, 'editor') && s.tracks.editor.mode === 'emp') && age(s) >= 20,
   h: s => lv(me(s), 'edit') >= 30 ? `소속 스트리머·버튜버 영상을 편집한다 · 합격 가능성 ${fmtPct(audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[mcnTierOf(s, ag.id)]))} · 결과는 다음 달` : '영상 편집이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'edit') >= 30 && !hasQ(s, 'edit_res') && !(s.cd['editm_' + ag.id] > s.t),

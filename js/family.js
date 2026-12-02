@@ -139,7 +139,7 @@ E({
   text: (s, d) => { const k = s.people[d.id], ka = kidAge(s, k); return `${ka <= 4 ? `${josa(k.name, '이가')} 네 살이 됐다. 이제` : `${k.name}(${ka}세)에게`} 과외·코칭을 붙여 줄 수 있다.\n\n자녀 교육비를 내면 ${k.name}의 잘하는 특기 세 개가 매달 빨리 는다. 많이 낼수록 더 빨리 는다. 18세까지 내고, 생활 → 지속 관리에서 언제든 바꿀 수 있다.`; },
   kid: (s, d) => d.id,
   // v205: 이 창에 답해야 '알렸다'(eduTold)가 된다. 그 전에 창이 사라져도 다음 달에 다시 뜬다 (familyMonth)
-  ch: (s, d) => { const k = s.people[d.id]; return KIDEDU.slice(1).map((e, i) => ({ t: `${e.n} (월 ${e.c}만 원)`, ok: s => s.money >= e.c * 1e4, h: s.money >= e.c * 1e4 ? '' : '지금 가진 돈이 모자라다', f: s => { k.eduTold = true; s.kidEdu = s.kidEdu || {}; s.kidEdu[k.id] = i + 1; return `${k.name}의 자녀 교육비를 '${e.n}'${josa(e.n, '으로').slice(e.n.length)} 정했다. (월 ${e.c}만 원)`; } })).concat([{ t: '지금은 안 한다', h: '생활 → 지속 관리에서 나중에 정할 수 있다', f: () => { k.eduTold = true; return `${k.name}의 자녀 교육비는 나중에 정하기로 했다.`; } }]); },
+  ch: (s, d) => { const k = s.people[d.id]; return KIDEDU.slice(1).map((e, i) => ({ t: `${e.n} (월 ${fmtWon(e.c * 1e4)})`, ok: s => s.money >= e.c * 1e4, h: s.money >= e.c * 1e4 ? '' : '지금 가진 돈이 모자라다', f: s => { k.eduTold = true; s.kidEdu = s.kidEdu || {}; s.kidEdu[k.id] = i + 1; return `${k.name}의 자녀 교육비를 '${e.n}'${josa(e.n, '으로').slice(e.n.length)} 정했다. (월 ${fmtWon(e.c * 1e4)})`; } })).concat([{ t: '지금은 안 한다', h: '생활 → 지속 관리에서 나중에 정할 수 있다', f: () => { k.eduTold = true; return `${k.name}의 자녀 교육비는 나중에 정하기로 했다.`; } }]); },
 });
 // 자녀 교육비 창이 줄 서 있거나 떠 있는지 (그 아이 몫)
 function kidEduQ(s, k) { return s.queue.some(q => q.id === 'kid_edu_open' && q.d && q.d.id === k.id) || !!(s.pending && s.pending.id === 'kid_edu_open' && s.pending.d && s.pending.d.id === k.id); }
@@ -184,7 +184,7 @@ E({
     const sp = partner(s), n = kids(s).length, K = s.kidPlan;
     const like = (v, x) => { aff(sp, d.want === v ? 4 : d.want === 'any' ? 1 : -4); return x; };
     return [
-      { t: n ? '한 명 더 갖자' : '아이를 갖자', h: '아이 한 명마다 19세까지 매달 양육비 40만 원', warn: n === 2 && !inApt(s) ? '셋째를 키우려면 반드시 넓은 집이 필요하다' : '', f: s => { K.stop = false; K.trying = true; K.tryEnd = s.t + 18; return like('yes', `${josa(sp.name, '과와')} 아이를 ${n ? '한 명 더 ' : ''}갖기로 했다.`); } },
+      { t: n ? '한 명 더 갖자' : '아이를 갖자', h: `아이 한 명마다 19세까지 매달 양육비 ${fmtWon(40e4)}`, warn: n === 2 && !inApt(s) ? '셋째를 키우려면 반드시 넓은 집이 필요하다' : '', f: s => { K.stop = false; K.trying = true; K.tryEnd = s.t + 18; return like('yes', `${josa(sp.name, '과와')} 아이를 ${n ? '한 명 더 ' : ''}갖기로 했다.`); } },
       { t: '아직은 아니다', f: s => { K.stop = false; K.next = s.t + U.int(10, 16); kidOops(s, 0.04); return like('no', `${josa(sp.name, '과와')} 아이는 조금 더 있다가 생각하기로 했다.`); } },
       { t: n ? '아이는 이제 그만 낳는다' : '아이는 갖지 않는다', f: s => { K.stop = true; K.next = s.t + 60; kidOops(s, 0.04); return like('no', n ? '아이는 이제 그만 낳기로 했다.' : `${josa(sp.name, '과와')} 아이 없이 둘이 살기로 했다.`); } },
     ];
@@ -293,6 +293,8 @@ function continueAs(s, kidId) {
   ns.trend = s.trend; ns.trendTV = s.trendTV;
   // 같은 세상이 이어지니 회사 이름도 그대로 (v115: 예전엔 빠져서 다시 불러오면 처음 이름으로 돌아갔다)
   ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone;
+  // v257: 물가 · 금리도 같은 세상이라 그대로 이어진다 (물가 지수는 연도에 묶여 있다). 내 돈 굴리기만 처음(예금)으로
+  ns.econ = JSON.parse(JSON.stringify(econOf(s))); ns.econ.inv = 'dep'; ns.econ.myR = 1; ns.econ.myM = 0; econSync(ns);
   if (ka >= 19) { ns.edu.graduated = true; ns.money = ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4; }
   // 이미 지나간 나이의 정해진 사건은 다시 일어나지 않게 한다
   const passed = { dol: 1, can_schedule: 7, school_start: 7, english_class: 9, jp_class: 13, job_exp_kid: 7, job_exp: 15, club: 17, hs_choice: 16, college: 19, leave_home: 20, best_friend: 8 };

@@ -571,6 +571,8 @@ function coLedA(t, label, v, f) { if (typeof S !== 'undefined' && S && !CO_IO.in
 function coIn(t, v, label, f) { v = Math.round(v); if (!(v > 0)) return 0; const F = coF(t, f); F.money = (F.money || 0) + v; coSync(t); coLed(t, label, v, f); coLedA(t, label, v, f); return v; }
 function coOut(t, v, label, f) { v = Math.round(v); if (!(v > 0)) return 0; const F = coF(t, f); F.money = (F.money || 0) - v; coSync(t); coLed(t, label, -v, f); coLedA(t, label, -v, f); return v; }
 function coSum(L) { let inc = 0, exp = 0; for (const k in L || {}) { if (CO_IO.includes(k)) continue; if (L[k] > 0) inc += L[k]; else exp -= L[k]; } return { inc, exp, net: inc - exp }; }
+// v257: '사업을 잘했나'를 보는 순이익 (CEO 목표 · 보너스 · 고용 CEO 평가): 회사 돈에 붙은 예금 이자는 뺀다 (장부 수입 · 법인세 · 쌓인 이익에는 그대로 들어간다)
+function coBizNet(L) { return coSum(L).net - Math.max(0, (L || {})[ECON_LABELS[0]] || 0); }
 // 법인세를 매길 순이익: 법인세 낸 돈 · 돌려받은 돈은 빼고 센다
 function coTaxBase(L) { let n = 0; for (const k in L || {}) { if (CO_IO.includes(k) || CO_TAXL.includes(k)) continue; n += L[k]; } return n; }
 function coTaxOf(x) { let tax = 0, lo = 0; for (const [hi, r] of CO_TAX) { if (x <= lo) break; tax += (Math.min(x, hi) - lo) * r; lo = hi; } return Math.round(tax / 1e4) * 1e4; }
@@ -586,7 +588,8 @@ function coInvest(s, t, f, v) {
 // 배당할 수 있는 돈: 지난 결산까지 쌓인 이익(F.re)과 지금 자본금 중 작은 쪽 (상법: 이익이 남은 만큼만)
 function coDivMax(t, f) { const F = coF(t, f); return Math.max(0, Math.min(F.re || 0, F.money || 0)); }
 function coDividend(s, t, f, v) { v = Math.round(v); const m = coMainF(t), F = coF(t, f), P = coF(t, m); F.money -= v; F.re = (F.re || 0) - v; coLed(t, '배당', -v, f, true); P.money += v; coLed(t, '배당 받음', v, m, true); coSync(t); }
-function coSumText(L) { const x = coSum(L); return `수입 ${fmtWon(x.inc)} · 지출 ${fmtWon(x.exp)} · ${x.net >= 0 ? '+' : '-'}${fmtWon(Math.abs(x.net))}`; }
+// v257: px — 지난 해 장부는 그해 물가로 (안 주면 지금 물가)
+function coSumText(L, px) { const x = coSum(L), w = v => fmtWonP(v, px > 0 ? px : PX); return `수입 ${w(x.inc)} · 지출 ${w(x.exp)} · ${x.net >= 0 ? '+' : '-'}${w(Math.abs(x.net))}`; }
 // 매달 꼭 나가는 돈 (운영비·연습생·직원 월급·장비 유지비)
 // 연습생 한 명의 매달 비용: 버츄얼 아이돌 연습생은 춤 연습실이 필요 없어 덜 든다
 function coTrCost(t, f) { return CO_TR_COST[coTier(t, f)] * (f === 'vidol' ? 0.7 : 1); }
@@ -602,7 +605,8 @@ function coFixed(s, t, f) {
 
 // ───── 돈 넣기 · 돈 꺼내기 ─────
 // 돈 적는 칸 (v118 UI D4 → v205): 억 단위로 적는다. 1.5라고 적으면 1억 5천만 원 (0.1처럼 소수도 된다, 만 원 단위로 반올림)
-function wonVal(x) { const n = parseFloat(String(x == null ? '' : x).replace(/[^0-9.]/g, '')); return n > 0 ? Math.round(n * 1e4) * 1e4 : 0; }
+// v257: 적은 금액은 지금 물가의 금액이라, 물가 지수(PX)로 나눠 게임 안의 돈으로 되돌린다
+function wonVal(x) { const n = parseFloat(String(x == null ? '' : x).replace(/[^0-9.]/g, '')); return n > 0 ? Math.floor(Math.round(n * 1e4) * 1e4 / PX) : 0; }
 // 내 돈은 모회사에만 넣고 꺼낸다 (v169). 꺼내는 돈에는 한도 · 세금이 없다 (사용자 결정)
 function coDeposit(s, t, v) { if (t.hire) return; v = Math.round(v); addMoney(s, -v, '회사에 넣은 돈'); const F = coF(t); F.money = (F.money || 0) + v; coSync(t); t.inv += v; coLed(t, '내가 넣은 돈', v); }
 // 넣은 돈보다 많이 꺼낸 만큼만 '업계에서 번 돈'이 된다
@@ -620,7 +624,7 @@ E({
   title: (s, d) => d.dir === 'in' ? '회사에 돈 넣기' : '회사에서 돈 꺼내기',
   cond: s => coOn(s),
   text: (s, d) => { const t = coT(s), sub = coFields(t).length > 1; return `${sub ? `모회사 「${t.name}」 ` : ''}자본금 ${fmtWon(coM(t))} · 내 돈 ${fmtWon(s.money)}\n매달 꼭 나가는 돈 ${fmtWon(coFixed(s, t, coMainF(t)))}${sub ? '\n\n내 돈은 모회사에만 넣고 꺼낸다. 자회사 돈은 출자 · 배당으로 옮긴다.' : ''}\n\n얼마를 ${d.dir === 'in' ? '넣을까' : '꺼낼까'}? (억 단위 · 1.5라고 적으면 1억 5천만 원)`; },
-  form: (s, d) => { const mx = d.dir === 'in' ? s.money : coM(coT(s)); return [{ k: 'v', type: 'won', label: d.dir === 'in' ? '넣을 돈' : '꺼낼 돈', value: Math.min(mx, 1e8), max: mx }]; },
+  form: (s, d) => { const mx = d.dir === 'in' ? s.money : coM(coT(s)); return [{ k: 'v', type: 'won', label: d.dir === 'in' ? '넣을 돈' : '꺼낼 돈', value: Math.min(mx, 1e8 / PX), max: mx }]; },
   cancel: () => '',
   submit(s, d, v) {
     const t = coT(s), x = wonVal(v.v);
@@ -645,7 +649,7 @@ E({
     if (d.dir === 'inv') return `모회사 「${t.name}」 자본금 ${fmtWon(coM(t, m))} → 자회사 「${coFName(t, d.f)}」 자본금 ${fmtWon(coM(t, d.f))}\n\n출자한 돈은 자회사 자본금이 된다. 모회사로 돌려받으려면 자회사가 이익을 내서 배당해야 한다.\n등록면허세 ${coPctT(coRegRate(s, t, d.f))} (자회사가 낸다${coRegRate(s, t, d.f) > CO_REG_TAX ? ' · 서울 · 경기 · 인천에서 세운 지 5년이 안 돼 3배' : ''})\n\n얼마를 넣을까? (억 단위 · 1.5라고 적으면 1억 5천만 원)`;
     return `자회사 「${coFName(t, d.f)}」 자본금 ${fmtWon(coM(t, d.f))} · 쌓인 이익 ${fmtWon(Math.max(0, F.re || 0))}\n\n배당은 지난 결산까지 쌓인 이익 안에서만 할 수 있다 (지금 ${fmtWon(coDivMax(t, d.f))}까지). 모회사가 받는 배당에는 세금이 없다.\n\n얼마를 올릴까? (억 단위 · 1.5라고 적으면 1억 5천만 원)`;
   },
-  form: (s, d) => { const t = coT(s), mx = Math.max(0, d.dir === 'inv' ? coM(t, coMainF(t)) : coDivMax(t, d.f)); return [{ k: 'v', type: 'won', label: d.dir === 'inv' ? '출자할 돈' : '배당할 돈', value: Math.min(mx, 1e8), max: mx }]; },
+  form: (s, d) => { const t = coT(s), mx = Math.max(0, d.dir === 'inv' ? coM(t, coMainF(t)) : coDivMax(t, d.f)); return [{ k: 'v', type: 'won', label: d.dir === 'inv' ? '출자할 돈' : '배당할 돈', value: Math.min(mx, 1e8 / PX), max: mx }]; },
   cancel: () => '',
   submit(s, d, v) {
     const t = coT(s), x = wonVal(v.v);
@@ -2826,7 +2830,7 @@ const coCareM = (s, t) => [...new Set(coPhGrps(t).flatMap(g => g.members))].map(
 const CO_WAYS = [
   { id: 'teach', ic: '🏋️', n: '연습생 직접 가르치기', vis: coTrOwn, h: () => '연습생 실력 ↑ (내가 가진 특기만) · 교육 ↑ · 스트레스 조금 ↑' },
   { id: 'sales', ic: '🤝', n: '영업 뛰기', vis: () => true, h: (s, t) => coOwnFs(t).some(f => f === 'music' || f === 'vidol') ? '행사 · 광고를 따 온다 · 행사 · 광고 수입 ↑ · 스트레스 ↑' : '광고 · 제작 의뢰를 따 온다 · 수입 ↑ · 스트레스 ↑' },
-  { id: 'care', ic: '🍚', n: '소속 가수 챙기기', vis: (s, t) => coMyMusic(t), can: (s, t) => coCareM(s, t).length > 0, no: () => '소속 가수가 없다', h: (s, t) => `💸 매달 밥값 ${fmtWon(10e4 * Math.max(1, coCareM(s, t).length))}이 자본금에서 나간다 (한 사람에 10만 원) · 멤버와 사이 ↑ · 오래 챙길수록 재계약 때 남으려 한다 · 스트레스 ↓` },
+  { id: 'care', ic: '🍚', n: '소속 가수 챙기기', vis: (s, t) => coMyMusic(t), can: (s, t) => coCareM(s, t).length > 0, no: () => '소속 가수가 없다', h: (s, t) => `💸 매달 밥값 ${fmtWon(10e4 * Math.max(1, coCareM(s, t).length))}이 자본금에서 나간다 (한 사람에 ${fmtWon(10e4)}) · 멤버와 사이 ↑ · 오래 챙길수록 재계약 때 남으려 한다 · 스트레스 ↓` },
   { id: 'scout', ic: '🔍', n: '신인 발굴 다니기', sk: 'scout', vis: coTrOwn, h: () => '스카우트 ↑ · 오디션에 재능 있는 지원자가 더 온다 (여섯 달 꾸준히 다니면 가장 크다) · 스트레스 조금 ↑' },
   { id: 'fan', ic: '💗', n: '팬 반응 챙기기', vis: (s, t) => coMyMusic(t), can: (s, t) => coPhGrps(t).some(g => g.debuted && !g.proj), no: () => '데뷔한 그룹이 없다', h: () => '소속 그룹 팬 충성도 ↑ (그룹이 많으면 나눠서) · 스트레스 조금 ↑' },
 ];
@@ -3494,7 +3498,7 @@ function coTaxLine(t, f) {
 function coTabFin(s, t, f) {
   const subs = coFields(t).length > 1, F = t.f[f], m = coMainF(t), main = f === m;
   const Ly = F.lastY && Object.keys(F.lastY).length ? F.lastY : null;
-  const R = [['자본금', fmtWon(F.money || 0)], ['지난달', coSumText(F.lastL)], [Ly && t.lastYY ? `${t.lastYY}년` : '올해', coSumText(Ly || F.Y)], ['매달 꼭 나가는 돈', fmtWon(coFixed(s, t, f))], ['쌓인 이익', fmtWon(Math.max(0, F.re || 0))], ['법인세', coTaxLine(t, f)]];
+  const R = [['자본금', fmtWon(F.money || 0)], ['지난달', coSumText(F.lastL)], [Ly && t.lastYY ? `${t.lastYY}년` : '올해', coSumText(Ly || F.Y, Ly && t.lastYY ? econPy(s, t.lastYY) : 0)], ['매달 꼭 나가는 돈', fmtWon(coFixed(s, t, f))], ['쌓인 이익', fmtWon(Math.max(0, F.re || 0))], ['법인세', coTaxLine(t, f)]];
   if (main && !t.hire) R.push(['내가 넣은 돈 · 꺼낸 돈', `${fmtWon(t.inv)} · ${fmtWon(t.out)}`]);
   R.push({ h: '지난달 돈 흐름', items: coLedItems(F.lastL) });
   // v187: 그룹 전체 자본금 · 출자 · 배당은 그룹 창으로 옮겼다
@@ -3817,7 +3821,7 @@ function ceoDirs(t, f) { return Object.keys(CEO_DIR).filter(k => k !== 'rookie' 
 function ceoMoodW(m) { return m >= 70 ? '의욕이 넘친다' : m >= 45 ? '무난하다' : m >= 25 ? '불만이 쌓였다' : '마음이 떠났다'; }
 function ceoPlanText(C) { return C.plan === 'goal' ? `목표 달성 보너스 (한 해 순이익 ${fmtWon(C.goal || 0)} 이상이면 ${fmtWon(C.full * CEO_GOAL_M)})` : C.plan === 'share' ? `이익 나눔 (한 해 순이익의 ${pctN(CEO_SHARE)})` : '없음'; }
 // 목표 순이익: 작년 순이익의 1.1배, 적어도 꼭 나가는 돈(CEO 월급 포함) 3개월치
-function ceoGoal(s, t, f, add) { const F = t.f[f], net = F.lastY ? coSum(F.lastY).net : 0; return Math.round(Math.max((coFixed(s, t, f) + (add || 0)) * 3, net * 1.1) / 1e6) * 1e6; }
+function ceoGoal(s, t, f, add) { const F = t.f[f], net = F.lastY ? coBizNet(F.lastY) : 0; return Math.round(Math.max((coFixed(s, t, f) + (add || 0)) * 3, net * 1.1) / 1e6) * 1e6; }
 // 해임 위로금 (상법 385조): 정당한 이유(지난 평가에서 목표 미달) 없이 임기 중에 해임하면 남은 임기 월급을 물어 준다. 이유가 있으면 3개월치
 function ceoFireCost(s, t, f) {
   const C = coCeo(t, f), left = Math.max(1, C.end - s.t), bad = C.last && !C.last.hit;
@@ -3961,7 +3965,7 @@ function coCeoMonth(s, t) {
   }
 }
 function ceoYear(s, t, f, C) {
-  const F = t.f[f], net = coSum(F.lastY || {}).net, hit = net > 0 && net >= (C.goal || 0);
+  const F = t.f[f], net = coBizNet(F.lastY || {}), hit = net > 0 && net >= (C.goal || 0); // v257: 예금 이자는 뺀다
   let bonus = 0;
   if (C.plan === 'goal' && hit) bonus = C.full * CEO_GOAL_M;
   if (C.plan === 'share' && net > 0) bonus = Math.round(net * CEO_SHARE / 1e4) * 1e4;
@@ -4224,7 +4228,7 @@ function ceoManage(s, t, f, C) {
   if (f === 'video' && !t.vw.length && !coVWhy(s, t) && can(0)) { ceoOpen(s, 'co_vplan', {}); return; }
   if (f === 'anime' && !t.aw.length && !coAWhy(s, t) && can(0)) { ceoOpen(s, 'co_aplan', {}); return; }
 }
-function F_net(F) { return F.lastY ? coSum(F.lastY).net : 0; }
+function F_net(F) { return F.lastY ? coBizNet(F.lastY) : 0; }
 // 데뷔: 꼼꼼하면 보이는 실력으로 고른 멤버가 신인 기준을 넘을 때 (오래 기다렸으면 그냥), 대충이면 1년쯤 지나서 아무나
 function ceoDebut(s, t, f, kind, C, sm) {
   const L = coTrainees(s, kind), min = kind === 'vt' ? 3 : 4;
@@ -4259,8 +4263,8 @@ function coTabCeo(s, t, f) {
       actRow({ t: 'CEO 찾기', h: ceoInHH(s, t, f) ? `사내 헤드헌터가 후보 셋을 찾아온다 · 수수료 없음` : `헤드헌팅 회사가 후보 셋을 데려온다 · 뽑으면 수수료로 첫 해 기본급의 ${pctN(CEO_FEE)}`, ok: !why, why, btn: '찾기', run: s => { fireEvent(s, 'co_ceo_pick', { f }); return ''; } });
   }
   const x = ceoP(s, C), left = Math.max(0, C.end - s.t), fc = ceoFireCost(s, t, f);
-  const R = [['CEO', `${x.name} (${gNn(x)} · ${pAge(s, x)}세) · ${C.cv}`], ['사업 실력', String(lvi(x, 'biz'))], ['기본급', `월 ${fmtWon(C.sal)}`], ['보너스', ceoPlanText(C)], ['계약', `${left}개월 남음 · 맡은 지 ${C.m || 0}개월`], ['올해 순이익', `${fmtWon(coSum(F.Y).net)}${C.goal ? ` · 목표 ${fmtWon(C.goal)}` : ''}`], ['분위기', ceoMoodW(C.mood == null ? 60 : C.mood)]];
-  if (C.last) R.push(['지난 평가', `${C.last.y}년 순이익 ${fmtWon(C.last.net)} · ${C.last.hit ? '목표 달성' : '목표 미달'}${C.last.bonus ? ` · 보너스 ${fmtWon(C.last.bonus)}` : ''}`]);
+  const R = [['CEO', `${x.name} (${gNn(x)} · ${pAge(s, x)}세) · ${C.cv}`], ['사업 실력', String(lvi(x, 'biz'))], ['기본급', `월 ${fmtWon(C.sal)}`], ['보너스', ceoPlanText(C)], ['계약', `${left}개월 남음 · 맡은 지 ${C.m || 0}개월`], ['올해 순이익', `${fmtWon(coBizNet(F.Y))}${C.goal ? ` · 목표 ${fmtWon(C.goal)}` : ''}`], ['분위기', ceoMoodW(C.mood == null ? 60 : C.mood)]];
+  if (C.last) R.push(['지난 평가', `${C.last.y}년 순이익 ${fmtWonY(s, C.last.net, C.last.y)} · ${C.last.hit ? '목표 달성' : '목표 미달'}${C.last.bonus ? ` · 보너스 ${fmtWonY(s, C.last.bonus, C.last.y)}` : ''}`]); // v257: 그해 물가로
   const A = [{ t: '경영 방향', h: CEO_DIR[C.dir][1], opts: ceoDirs(t, f).map(k => ({ btn: CEO_DIR[k][0], on: C.dir === k, ok: true, run: () => { if (C.dir === k) return ''; C.dir = k; return `「${coFName(t, f)}」 CEO ${x.name}에게 경영 방향을 '${CEO_DIR[k][0]}'로 정해 주었다.`; } })) },
     { t: 'CEO 해임', h: `위로금 ${fmtWon(fc.v)} · ${fc.why}`, ok: true, danger: true, btn: '해임하기', confirm: `CEO ${josa(x.name, '을를')} 해임할까요?\n위로금 ${fmtWon(fc.v)}을 회사가 낸다.`, run: s => ceoFire(s, coT(s), f) }];
   return `<div class="pbn-list">${pbnHTML(x, `CEO ${x.name}`, `${gNn(x)} · ${pAge(s, x)}세 · ${C.cv}`)}</div>` + infoTable(R) + A.map(actRow).join('') + `<p class="hint" style="margin-top:var(--sp-2)">CEO가 이 회사의 오디션 · 데뷔 · 앨범 · 직원 · 작품 기획 · 영업을 맡는다. 해마다 1월에 지난해 성적을 보고, 보너스는 계약대로 준다. 정당한 이유(목표 미달) 없이 임기 중에 해임하면 남은 임기 월급을 물어 줘야 한다.</p>`;
@@ -4468,7 +4472,7 @@ function hireGoalText(s, t) {
 }
 function hireKPI(s, t) {
   const H = t.hire, F = t.f[coMainF(t)];
-  if (H.dir === 'profit') { const v = coSum(F.lastY || {}).net; return { v, hit: H.goal === 0 ? v > 0 : v >= H.goal, txt: `순이익 ${v < 0 ? '-' : ''}${fmtWon(Math.abs(v))}` }; }
+  if (H.dir === 'profit') { const v = coBizNet(F.lastY || {}); return { v, hit: H.goal === 0 ? v > 0 : v >= H.goal, txt: `순이익 ${v < 0 ? '-' : ''}${fmtWon(Math.abs(v))}` }; }
   if (H.dir === 'grow') { if (H.gk === 'fans') { const n = hireFans(s, t); return { v: n, hit: n >= H.goal, txt: `${coMainF(t) === 'mcn' ? '구독자' : '팬'} ${fmtFans(n)}` }; } return { v: F.rep, hit: Math.round(F.rep) >= H.goal, txt: `평판 ${Math.round(F.rep)}` }; }
   return { v: H.deb || 0, hit: (H.deb || 0) >= H.goal, txt: `데뷔 ${H.deb || 0}팀` };
 }

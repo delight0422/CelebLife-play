@@ -60,7 +60,7 @@ function turnGo(max) {
   // v244: 메인 화면 특기 판의 '+N'(지난 진행에서 오른 만큼)을 위해 지금 레벨을 적어 둔다
   s.skPrev = {}; for (const k of learnedSkills(p)) s.skPrev[k] = lvi(p, k);
   // 요약에는 이번에 넘어간 동안 생긴 일만 넣는다 (창에서 고른 결과 · 버튼으로 한 일은 이미 아는 일이라 넣지 않는다)
-  UI.turn = { max, kid: turnKid(s) && max > 1, sl0: slotCount(s), n: 0, last: s.log[s.log.length - 1] || null, t0: s.t, money: s.money, fans: totalFans(s), stress: Math.round(s.stress), g0: growSnap(s), why: '', co: trackOn(s, 'agency') ? s.tracks.agency.money : null, inc: (MONEY_TAP = {}), acc0: ledSnapA(s), gf0: ledGF(s) };
+  UI.turn = { max, kid: turnKid(s) && max > 1, sl0: slotCount(s), n: 0, last: s.log[s.log.length - 1] || null, t0: s.t, money: s.money, fans: totalFans(s), stress: Math.round(s.stress), g0: growSnap(s), why: '', co: trackOn(s, 'agency') ? s.tracks.agency.money : null, px: econOf(s).P, inc: (MONEY_TAP = {}), acc0: ledSnapA(s), gf0: ledGF(s) };
   $('#tcard').innerHTML = turnRunHTML(s); $('#tcard').classList.add('run'); // v205: 진행 중 화면은 작게 그대로
   $('#turn').classList.remove('hidden');
   UI.timer = setTimeout(turnStep, TURN_MS);
@@ -144,7 +144,8 @@ function logSp(x) { return x && x.sp && !(x.tk == null && /^[a-z0-9]{5,9}$/.test
 // v204: 결산표 — CEO 보고서 같은 종이 한 장. 대상(나 · 그룹 · 회사)마다 표 하나: 왼쪽 위에 대상, 오른쪽에 수입 · 지출 · 팬 · 평가, 왼쪽에 활동
 //   사건 줄(s.led)은 game.js ledPop이 남긴다. 사건에 들지 않은 돈 · 팬(월급 · 생활비 · 운영비 · 매달 늘고 준 팬)은 '그 밖에' 줄로 채워, 합계가 실제로 바뀐 만큼이 되게 한다
 //   돈: 나는 내 돈, 그룹 · 회사는 회사 돈. 평가: 나는 바뀐 평가 · 평판 · 인지도, 그룹 · 회사는 회사 평판. 결과 글(성과)은 활동 아래 작게. 줄이 없는 성과는 맨 아래 '그 밖의 성과'
-function ledWon(v) { v = Math.round(Math.abs(v)); return v >= 1e8 ? `${(Math.round(v / 1e7) / 10).toLocaleString()}억` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString()}만` : `${v.toLocaleString()}원`; }
+function ledWon(v) { v = Math.round(Math.abs(v) * PX); // v257: 물가
+  return v >= 1e8 ? `${(Math.round(v / 1e7) / 10).toLocaleString()}억` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString()}만` : `${v.toLocaleString()}원`; }
 function ledFans(v) { const a = Math.abs(Math.round(v)); return (v >= 0 ? '+' : '−') + (a >= 1e4 ? `${(Math.round(a / 1e3) / 10).toLocaleString()}만` : a.toLocaleString()); }
 function tsLed(s, T, P, W, inc, mo, range) {
   // 지난 결산표 뒤로 생긴 일 모두 (진행을 멈춘 창 · 진행 전에 고르고 누른 일도 다음 결산표에). 지금 떠 있는 창 몫은 그 창을 본 뒤 다음 결산표로
@@ -240,10 +241,11 @@ function turnSumHTML(s, T) {
   const range = T.n === 1 ? `${b.y}년 ${b.m}월` : `${a.y}년 ${a.m}월 ~ ${a.y === b.y ? '' : b.y + '년 '}${b.m}월`;
   let h = `<div class="ts-h"><div class="ts-t">${T.n === 1 ? '지난달' : T.n === 12 ? '지난 1년' : `지난 ${T.n}개월`}</div><div class="ts-r">${range}</div></div>`;
   // 바뀐 것: 돈 · 팬 · 스트레스
-  const dm = (pre ? pre.money : s.money) - T.money, df = (pre ? pre.fans : totalFans(s)) - T.fans, st = Math.round(pre ? pre.stress : s.stress);
+  const kx = (T.px || PX) / PX; // v257: 넘어가기 전 돈을 지금 물가의 실질 값으로 (화면 금액의 차이가 그대로 보이게)
+  const dm = (pre ? pre.money : s.money) - T.money * kx, df = (pre ? pre.fans : totalFans(s)) - T.fans, st = Math.round(pre ? pre.stress : s.stress);
   const ch = [`<span class="${dm >= 0 ? 'pos' : 'neg'}">돈 ${dm >= 0 ? '+' : '-'}${fmtWon(Math.abs(dm))}</span>`].concat(df ? [`팬 ${df > 0 ? '+' : '-'}${fmtFans(Math.abs(df))}`] : [], st !== T.stress ? [`스트레스 ${T.stress}→${st}`] : []);
   // 회사 대표면 자본금 변화도 (v118 UI A3)
-  if (T.co != null && trackOn(s, 'agency')) { const dc = (pre && pre.co != null ? pre.co : s.tracks.agency.money) - T.co; ch.splice(1, 0, `<span class="${dc >= 0 ? 'pos' : 'neg'}">자본금 ${dc >= 0 ? '+' : '-'}${fmtWon(Math.abs(dc))}</span>`); }
+  if (T.co != null && trackOn(s, 'agency')) { const dc = (pre && pre.co != null ? pre.co : s.tracks.agency.money) - T.co * kx; ch.splice(1, 0, `<span class="${dc >= 0 ? 'pos' : 'neg'}">자본금 ${dc >= 0 ? '+' : '-'}${fmtWon(Math.abs(dc))}</span>`); }
   MONEY_TAP = null;
   h += `<div class="ts-ch">${ch.map(x => `<span class="chip">${x}</span>`).join('')}</div>`;
   // 일상은 같은 문장을 한 요약에 한 번만 (v118 UI A2)
@@ -345,6 +347,7 @@ function showGame() {
 function goBtnSync() { const b = $('#btn-go'); if (!b) return; const w = !!(S && S.pending && UI.minimized); b.classList.toggle('waiting', w); b.innerHTML = w ? '선택 대기중 <kbd>Space</kbd>' : '진행 ▶ <kbd>Space</kbd>'; }
 function render() {
   if (!S) return;
+  econSync(S); // v257: 화면 금액에 곱할 물가 지수 (game.js)
   // 박스 하나를 그리다 오류가 나도 나머지는 그리고 게임은 계속 간다 (오류는 콘솔에 남긴다)
   UI.ceoD = null; // v242: 대표 화면 데이터는 그릴 때마다 한 번 새로 만든다 (g2CeoData)
   for (const f of [renderTop, renderSchedule, renderSide, renderMid, renderRight, renderActs, renderBld, g2Paint]) { try { f(); } catch (e) { console.error('화면 그리기 오류', f.name, e); } }
@@ -1013,7 +1016,7 @@ function renderSchedule() {
       const ll = lesLv(sl);
       h += `<div class="les"><label><input type="checkbox" data-les="${i}" ${sl.lesson ? 'checked' : ''}> ${U.esc(a.les.n)} 다니기</label>`;
       if (sl.lesson) {
-        h += `<div class="payer"><button data-leslv="${i}" data-v="1" class="${ll === 1 ? 'on' : ''}" ${lesOK(p, a.skill, 1) ? '' : 'disabled'}>일반 학원 · 월 ${lesCost(p, a.skill, 1)}만</button><button data-leslv="${i}" data-v="2" class="${ll === 2 ? 'on' : ''}">명문 학원 · 월 ${lesCost(p, a.skill, 2)}만</button></div>`;
+        h += `<div class="payer"><button data-leslv="${i}" data-v="1" class="${ll === 1 ? 'on' : ''}" ${lesOK(p, a.skill, 1) ? '' : 'disabled'}>일반 학원 · 월 ${fmtWon(lesCost(p, a.skill, 1) * 1e4).replace(/ 원$/, '')}</button><button data-leslv="${i}" data-v="2" class="${ll === 2 ? 'on' : ''}">명문 학원 · 월 ${fmtWon(lesCost(p, a.skill, 2) * 1e4).replace(/ 원$/, '')}</button></div>`;
         // 성인이 되기 전에는 늘 부모님이, 그 뒤에는 내 돈으로 (고르지 않는다, 피드백 24 · v234)
         sl.payer = !graduated(s) && familyCanPay(s, i) ? 'family' : 'me';
         if (sl.payer !== 'family' && s.money < lesCost(p, a.skill, ll) * 1e4) h += `<div class="why">지금 가진 돈으로는 학원비가 모자라다</div>`;
@@ -1477,7 +1480,8 @@ function evTblFilter(q) {
 function popBtnHTML(label, html) { UI.popMap = UI.popMap || {}; const k = UI.popN = (UI.popN || 0) + 1; UI.popMap[k] = html; delete UI.popMap[k - 200]; return `<button class="lv-re" data-pop="${k}">${U.esc(label)}</button>`; }
 // 돈 적는 칸 (v118 UI D4 → v205): 억 단위로 적고(1.5 = 1억 5천만 원, 0.1억 단위까지 알아듣는다), 아래 버튼으로 ±1억 · ±10억 (가진 돈까지만). 옆에 'X억 원'으로 읽어 준다
 function wonFieldHTML(f) {
-  const v = Math.max(0, Math.floor((f.value || 0) / 1e6) / 100), mx = f.max != null ? Math.max(0, Math.floor(f.max / 1e4) / 1e4) : '';
+  // v257: 적는 금액은 지금 물가의 금액이다 (company.js wonVal이 게임 안의 돈으로 되돌린다)
+  const v = Math.max(0, Math.floor((f.value || 0) * PX / 1e6) / 100), mx = f.max != null ? Math.max(0, Math.floor(f.max * PX / 1e4) / 1e4) : '';
   return `<div class="field won-f"><label>${U.esc(f.label)} (억 원)</label><div class="won-row"><input data-k="${f.k}" data-won data-wmax="${mx}" value="${v}" inputmode="decimal" maxlength="10"><span class="won-eq">${v > 0 ? '= ' + fmtWon(wonVal(v)) : ''}</span></div><div class="won-btns">${[-10, -1, 1, 10].map(n => `<button type="button" class="btn sm" data-wonadd="${n}" data-wk="${f.k}">${n < 0 ? '−' : '+'}${Math.abs(n)}억</button>`).join('')}</div></div>`;
 }
 function wonEq(i) { const e = i.parentNode.querySelector('.won-eq'), w = wonVal(i.value); if (e) e.textContent = w > 0 ? '= ' + fmtWon(w) : ''; }
@@ -1707,7 +1711,8 @@ function endYears(s) {
   return { L, fans: false };
 }
 // 숫자 칸에 들어갈 짧은 돈 (225억 8,347만 원 → 225.8억 원)
-function endWon(v) { v = Math.round(v || 0); return v >= 1e12 ? `${(v / 1e12).toFixed(1)}조 원` : v >= 1e8 ? `${(v / 1e8).toFixed(1)}억 원` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString()}만 원` : `${v.toLocaleString()}원`; }
+function endWon(v, p) { v = Math.round((v || 0) * (p > 0 ? p : PX)); // v257: 물가 (p를 주면 그 지수로)
+  return v >= 1e12 ? `${(v / 1e12).toFixed(1)}조 원` : v >= 1e8 ? `${(v / 1e8).toFixed(1)}억 원` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString()}만 원` : `${v.toLocaleString()}원`; }
 function endGraphHTML(s) {
   const D = endYears(s);
   if (!D) return '';
@@ -1830,7 +1835,7 @@ function panelPick() {
   const groups = {};
   for (const id of ids) {
     const a = actInfo(id);
-    const desc = a.skill ? `${SKILLS[a.skill].n} ${lvi(p, a.skill)}레벨${a.les ? (lesOK(p, a.skill) ? ` · 학원: ${a.les.n} 월 ${lesCost(p, a.skill)}만 원` : lesOK(p, a.skill, 2) ? ` · 학원: 명문 ${a.les.n} 월 ${lesCost(p, a.skill, 2)}만 원` : ' · 학원에서 배울 수준을 넘어섰다') : ' · 학원 없음'}` : a.trk ? (careerSkill(s, a.trk) || a.d || '') : (a.d || '');
+    const desc = a.skill ? `${SKILLS[a.skill].n} ${lvi(p, a.skill)}레벨${a.les ? (lesOK(p, a.skill) ? ` · 학원: ${a.les.n} 월 ${fmtWon(lesCost(p, a.skill) * 1e4)}` : lesOK(p, a.skill, 2) ? ` · 학원: 명문 ${a.les.n} 월 ${fmtWon(lesCost(p, a.skill, 2) * 1e4)}` : ' · 학원에서 배울 수준을 넘어섰다') : ' · 학원 없음'}` : a.trk ? (careerSkill(s, a.trk) || a.d || '') : (a.d || '');
     if (q && !(a.n + desc + (a.g || '')).includes(q)) continue;
     const g = a.trk ? '직업 활동' : a.skill ? `특기 연습 · ${a.g}` : '생활';
     (groups[g] = groups[g] || []).push({ id, a, desc });
@@ -2154,7 +2159,7 @@ function panelKid() {
   h += `<div class="sec-h">특기</div>` + (ls.length ? `<table class="list">` + ls.sort((a, b) => lv(k, b) - lv(k, a)).map(x => `<tr><td style="width:110px">${SKILLS[x].n}</td><td><b>${lvi(k, x)}레벨</b></td></tr>`).join('') + `</table>` : `<div class="muted">아직 배운 특기가 없다.</div>`);
   const les = Object.keys(k.lessons || {}).filter(x => k.lessons[x] > s.t);
   const kt = s.kidTeach && s.kidTeach.id === k.id ? s.kidTeach : null;
-  if (les.length || kt) h += `<div class="sec-h">배우는 중</div>` + les.map(x => `<div class="ms">${SKILLS[x].les ? SKILLS[x].les.n : SKILLS[x].n + ' 학원'} · ${k.lessons[x] - s.t}개월 남음 · 월 ${SKILLS[x].les ? lesCost(k, x) : 20}만 원</div>`).join('') + (kt ? `<div class="ms">내가 직접 ${josa(SKILLS[kt.sk].n, '을를')} 가르치는 중 · ${kt.left}개월 남음</div>` : '');
+  if (les.length || kt) h += `<div class="sec-h">배우는 중</div>` + les.map(x => `<div class="ms">${SKILLS[x].les ? SKILLS[x].les.n : SKILLS[x].n + ' 학원'} · ${k.lessons[x] - s.t}개월 남음 · 월 ${fmtWon((SKILLS[x].les ? lesCost(k, x) : 20) * 1e4)}</div>`).join('') + (kt ? `<div class="ms">내가 직접 ${josa(SKILLS[kt.sk].n, '을를')} 가르치는 중 · ${kt.left}개월 남음</div>` : '');
   return h;
 }
 // 정보 표: [이름, 값] 줄은 표로, { h, items } 는 제목 + 목록, { h, bars } 는 제목 + 막대 (숙련도)
@@ -2215,11 +2220,11 @@ function panelTrk() {
     if (!B.length) return gone;
     return `<h2>📺 광고 모델</h2>` + infoTable(B.map(x => { const b = BRAND_BY[x.id]; return [b.n, `${b.cat} · 모델료 ${fmtWon(x.fee)} · ${ymLater(s, x.end - s.t)}까지`]; }));
   }
-  if (key === 'army' && s.army) return `<h2>🪖 군 복무</h2>` + infoTable([['전역', `${ymLater(s, s.army.left)} (${s.army.left}개월 남음)`], ['월급', '100만 원 (생활비는 들지 않는다)'], ['일정', '복무하는 동안 모든 칸이 묶이고 특기를 연습할 수 없다']]);
+  if (key === 'army' && s.army) return `<h2>🪖 군 복무</h2>` + infoTable([['전역', `${ymLater(s, s.army.left)} (${s.army.left}개월 남음)`], ['월급', `${fmtWon(100e4)} (생활비는 들지 않는다)`], ['일정', '복무하는 동안 모든 칸이 묶이고 특기를 연습할 수 없다']]);
   if (key === 'ill' && s.ill) return `<h2>${s.ill.wander ? '🌀' : '🏥'} ${U.esc(s.ill.n)}</h2>` + infoTable([[s.ill.wander ? '남은 기간' : '회복', `${s.ill.left}개월 남음`], ['일정', s.ill.wander ? '회사 연습시간 · 촬영처럼 정해진 일 말고는 모든 칸이 묶인다' : s.ill.all ? '모든 칸이 치료로 묶인다' : '한 칸이 치료로 묶인다']]);
   const p = me(s);
   const bonus = ks => ks.map(x => `${SKILLS[x].n} ${has(p, x) ? lvi(p, x) + '레벨' : '(안 배움)'}`).join(' · ');
-  if (key === 'uni' && s.edu.uni) return `<h2>🎓 ${U.esc(s.edu.uni.n)}</h2>` + infoTable([['졸업', `${ymLater(s, s.edu.uni.end - s.t)} (${s.edu.uni.end - s.t}개월 남음)`], ['빨리 느는 특기', bonus(s.edu.uni.bonus)], ['등록금', s.wealth >= 5 && parentsAlive(s).length ? '부모님이 내 주신다' : '학자금 대출 (매달 70만 원씩 빚)']]);
+  if (key === 'uni' && s.edu.uni) return `<h2>🎓 ${U.esc(s.edu.uni.n)}</h2>` + infoTable([['졸업', `${ymLater(s, s.edu.uni.end - s.t)} (${s.edu.uni.end - s.t}개월 남음)`], ['빨리 느는 특기', bonus(s.edu.uni.bonus)], ['등록금', s.wealth >= 5 && parentsAlive(s).length ? '부모님이 내 주신다' : `학자금 대출 (매달 ${fmtWon(70e4)}씩 빚)`]]);
   if (key === 'hs' && s.edu.hs) return `<h2>🏫 ${U.esc(s.edu.hs)}</h2>` + infoTable([['졸업', `${ymLater(s, 19 * 12 - s.t)}`], ['빨리 느는 특기', bonus(s.edu.hsBonus || [])]]);
   const pt = partner(s);
   if (key === 'pt' && pt) return `<h2>${pt.rel === '배우자' ? '💍' : '💕'} ${U.esc(pt.name)}</h2>` + infoTable([['관계', pt.rel], ['나이 · 직업', `${pAge(s, pt)}세 · ${pt.job}`], ['성격', TRAIT_BY[pt.trait].n], ['친밀도', `${Math.round(pt.aff)}`], ['만난 곳', pt.met || '-'], ['특기', skillLine(pt, 3)]]);
@@ -2259,7 +2264,7 @@ const CAREER_REQ = {
   acttrainer: [['배우 소속사 연기 트레이너 채용', '20세부터 · 연기 30레벨 이상']],
   animator: [['프리랜서 애니메이터로 시작하기', '16세부터 · 그림 20레벨 이상'], ['애니 제작사 작화팀 채용', '18세부터 · 그림 30레벨 이상']],
   adir: [['단편 애니메이션 만들기', '16세부터 · 연출 · 그림 20레벨 이상 · 제작비가 든다'], ['애니 제작사 연출부 (각 화 연출)', '20세부터 · 연출 25레벨 이상']],
-  agency: [['회사 차리기 (메인 화면 왼쪽 「회사 설립」)', '20세부터 · 자본금 1억 원 · 다른 회사와 소속 계약이 없을 때']],
+  get agency() { return [['회사 차리기 (메인 화면 왼쪽 「회사 설립」)', `20세부터 · 자본금 ${fmtWon(1e8)} · 다른 회사와 소속 계약이 없을 때`]]; }, // v257: 물가가 곱해지게 볼 때마다 만든다
 };
 // 백과사전 한 칸: 제목 + [이름, 설명] 줄들 (+ 맨 아래 덧붙일 것)
 function dxBox(title, rows, foot) { return `<div class="dx-box">${title ? `<div class="dx-h">${title}</div>` : ''}${rows.map(([n, c]) => `<div class="dx-r"><b>${U.esc(n)}</b><span>${U.esc(c)}</span></div>`).join('')}${foot || ''}</div>`; }
@@ -2599,7 +2604,7 @@ function npcCard(s, n) {
   const called = calledThisHalf(s, n), kid = n.rel === '자녀', kidSib = n.rel === '형제자매' && pAge(s, n) < 19;
   // 자녀는 연락·고백 없이 능력만 본다. 형제자매는 그 형제자매가 성인이 된 뒤부터 연락한다
   h += `<div class="npc-btns">`;
-  if (!kid && !kidSib) h += `<button class="btn sm" data-npc="${n.id}" data-op="${love ? 'date' : 'call'}" ${used >= CONTACT_MAX || called || contactYoung(s) ? 'disabled' : ''}>${love ? `데이트하기 (${age(s) < 19 ? '1만 원' : '10만 원'})` : tog ? '같이 시간 보내기' : '연락하기'}</button>${contactYoung(s) ? `<span class="hint">${CONTACT_AGE}세부터 ${tog ? '할' : '연락할'} 수 있다</span>` : called ? `<span class="hint">이번 반년(${halfName(s)})에 이미 두 번 ${love ? '만났다' : tog ? '시간을 보냈다' : '연락했다'}</span>` : ''}`;
+  if (!kid && !kidSib) h += `<button class="btn sm" data-npc="${n.id}" data-op="${love ? 'date' : 'call'}" ${used >= CONTACT_MAX || called || contactYoung(s) ? 'disabled' : ''}>${love ? `데이트하기 (${fmtWon(age(s) < 19 ? 1e4 : 10e4)})` : tog ? '같이 시간 보내기' : '연락하기'}</button>${contactYoung(s) ? `<span class="hint">${CONTACT_AGE}세부터 ${tog ? '할' : '연락할'} 수 있다</span>` : called ? `<span class="hint">이번 반년(${halfName(s)})에 이미 두 번 ${love ? '만났다' : tog ? '시간을 보냈다' : '연락했다'}</span>` : ''}`;
   if (!kid && !love && !par && !n.married && age(s) >= 14 && !partner(s) && !['전 연인', '전 배우자', '형제자매'].includes(n.rel)) h += `<button class="btn sm" data-npc="${n.id}" data-op="confess">고백하기 · ${confessWord(s, n)}</button>`;
   // 청혼: 사귄 지 3년이 넘은 연인에게만 (둘 다 성인일 때). v234: 내 돈 2,000만 원이 있어야 한다 (PROPOSE_MONEY)
   if (n.rel === '연인' && canPropose(s, n)) { const cd = s.cd.propose > s.t, poor = s.money < PROPOSE_MONEY; h += `<button class="btn sm" data-npc="${n.id}" data-op="propose" ${cd || poor ? 'disabled' : ''}>청혼하기 · 받아 줄 가능성 ${fmtPct(proposeP(n))}</button>${cd ? `<span class="hint">${ymLater(s, s.cd.propose - s.t)}에 다시 할 수 있다</span>` : poor ? `<span class="hint">내 돈 ${fmtWon(PROPOSE_MONEY)}이 있어야 청혼할 수 있다</span>` : ''}`; }
@@ -2644,7 +2649,7 @@ function npcOp(id, op) {
     return;
   } else if (op === 'propose') {
     if (!canPropose(s, n) || s.cd.propose > s.t || s.money < PROPOSE_MONEY) return;
-    askConfirm(`${n.name}에게 청혼할까요?\n받아 줄 가능성 ${fmtPct(proposeP(n))}. 받아 주면 바로 결혼하고(결혼식 2,000만 원) 두 사람의 재산을 합쳐요.`, () => { const x = propose(S, S.people[id]); addLog(S, x, 'ev'); save(S); toast(x); renderPanel(); render(); });
+    askConfirm(`${n.name}에게 청혼할까요?\n받아 줄 가능성 ${fmtPct(proposeP(n))}. 받아 주면 바로 결혼하고(결혼식 ${fmtWon(2000e4)}) 두 사람의 재산을 합쳐요.`, () => { const x = propose(S, S.people[id]); addLog(S, x, 'ev'); save(S); toast(x); renderPanel(); render(); });
     return;
   } else if (op === 'break') {
     askConfirm(`${josa(n.name, '과와')} 헤어질까요?`, () => { const x = breakUp(S, S.people[id]); addLog(S, x, 'ev'); save(S); toast(x); renderPanel(); render(); });
@@ -2661,9 +2666,10 @@ function yearNetHTML(s) {
   N[calY(s)] = ySum(s.yinc);
   const all = Object.keys(N).map(Number).sort((a, b) => b - a), first = Math.min(...all.filter(y => Math.abs(N[y]) >= 1).concat([calY(s)]));
   const ys = all.filter(y => y >= first);
-  return `<div class="sec-h">해마다 순수익</div><table class="list y-net">${ys.map(y => `<tr><td>${y}년${y === calY(s) ? ' <span class="hint">(올해 지금까지)</span>' : ''}</td><td class="${N[y] >= 0 ? 'pos' : 'neg'}">${N[y] >= 0 ? '+' : '-'}${fmtWon(Math.abs(N[y]))}</td></tr>`).join('')}</table>`;
+  return `<div class="sec-h">해마다 순수익</div><table class="list y-net">${ys.map(y => `<tr><td>${y}년${y === calY(s) ? ' <span class="hint">(올해 지금까지)</span>' : ''}</td><td class="${N[y] >= 0 ? 'pos' : 'neg'}">${N[y] >= 0 ? '+' : '-'}${fmtWonY(s, Math.abs(N[y]), y)}</td></tr>`).join('')}</table>`; // v257: 지난 해는 그해 물가로
 }
-function incomeTable(title, y) {
+function incomeTable(title, y, px) {
+  const fmtWon = v => fmtWonP(v, px > 0 ? px : PX); // v257: 지난 해 표는 그해 물가로 (px)
   const rows = Object.entries(y || {}).filter(([, v]) => Math.abs(v) >= 1);
   if (!rows.length) return '';
   const inc = rows.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), exp = rows.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]);
@@ -2846,7 +2852,7 @@ function songCardHTML(c) {
   const fans = (c.fans || []).filter(([, v]) => v).map(([n, v]) => `<span class="${v >= 0 ? 'pos' : 'neg'}">${U.esc(n)} ${sgnFans(v)}</span>`).join(' · ');
   return `<div class="scard"><div class="sc-top"><span class="sc-t">${c.top != null ? U.esc(c.t) : `「${U.esc(c.t)}」`}</span><span class="sc-by">${U.esc(c.by || '')}</span></div>${c.c ? `<div class="sc-c">'${U.esc(c.c)}' 컨셉${c.y ? ` · ${c.y}년` : ''}</div>` : ''}`
     + (c.top != null ? `<div class="sc-peak${c.tp > 0 ? ' ev-g' : c.tp < 0 ? ' ev-b' : ''}">${U.esc(c.top)}</div>` : `<div class="sc-peak${c.peak ? '' : ' out'}">${c.peak ? `최고 ${c.peak}위` : '차트 100위 밖'}${c.wins ? ` · 음악방송 1위 ${c.wins}회` : ''}</div>`)
-    + (fans || c.pay != null ? `<div class="sc-fans">${[fans, c.pay != null ? `<span class="sc-pay">정산 ${fmtWon(c.pay)}</span>` : ''].filter(Boolean).join(' · ')}</div>` : '')
+    + (fans || c.pay != null ? `<div class="sc-fans">${[fans, c.pay != null ? `<span class="sc-pay">정산 ${fmtWonP(c.pay, c.px > 0 ? c.px : PX)}</span>` : ''].filter(Boolean).join(' · ')}</div>` : '')
     + (c.lines && c.lines.length ? `<div class="sc-h">${U.esc(c.lh || '듣는 사람 반응')}</div>${c.lines.map(x => `<div class="sc-l">${evCol(U.esc(x))}</div>`).join('')}` : '')
     + (c.cmp ? `<div class="sc-cmp${/낫다/.test(c.cmp) ? ' ev-g' : /아쉽다/.test(c.cmp) ? ' ev-b' : ''}">${U.esc(c.cmp)}</div>` : '') + (c.bill ? billBtnHTML(c.bill) : '') + (c.live ? liveBtnHTML(c.live) : '') + `</div>`;
 }
@@ -3165,7 +3171,7 @@ function rtClose() { if (Date.now() - (UI.rt0 || 0) > 600) rtFinish(); }
 function billKey(b) { UI.billMap = UI.billMap || {}; const k = UI.billN = (UI.billN || 0) + 1; UI.billMap[k] = b; delete UI.billMap[k - 400]; return k; }
 function billBtnHTML(b) { return `<button class="bill-bn" data-bill="${billKey(b)}">🧾 정산서<span class="bb-t">${U.esc(b.t || '')}</span></button>`; }
 function billHTML(b) {
-  return `<div class="bill"><div class="bill-h">🧾 ${U.esc(b.t || '정산서')}</div><table>${b.rows.map(r => r === '-' ? '<tr class="sep"><td colspan="2"></td></tr>' : `<tr${r[2] ? ' class="tot"' : ''}><td>${U.esc(r[0])}</td><td>${r[1] < 0 ? '− ' : ''}${fmtBill(r[1])}</td></tr>`).join('')}</table>${b.note ? `<div class="bill-note">${U.esc(b.note)}</div>` : ''}</div>`;
+  return `<div class="bill"><div class="bill-h">🧾 ${U.esc(b.t || '정산서')}</div><table>${b.rows.map(r => r === '-' ? '<tr class="sep"><td colspan="2"></td></tr>' : `<tr${r[2] ? ' class="tot"' : ''}><td>${U.esc(r[0])}</td><td>${r[1] < 0 ? '− ' : ''}${fmtBill(r[1], b.px)}</td></tr>`).join('')}</table>${b.note ? `<div class="bill-note">${U.esc(b.note)}</div>` : ''}</div>`;
 }
 // cls: 큰 팝업(라이브온 · 커뮤니티)은 실시간 창과 같은 크기 · 같은 어두운 바탕 ('live-card pf-card')
 function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : ''); c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
@@ -3191,16 +3197,16 @@ function pfWorksTab(s) {
   const cnt = {};
   for (const w of s.works) cnt[w.type] = (cnt[w.type] || 0) + 1;
   return `<div class="chips" style="margin:2px 0 var(--sp-3)">${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${U.esc(k)} ${v}</span>`).join('')}</div>`
-    + `<table class="list"><tr><th>해</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${s.works.map((w, i) => [w, i]).reverse().map(([w, i]) => `<tr${w.card ? ` class="has-card" data-song="${i}"` : ''}><td>${w.y}</td><td>${U.esc(w.type)}</td><td>「${U.esc(w.title)}」${w.card ? ' 🎧' : ''}</td><td>${U.esc(w.note || '')}</td><td style="white-space:nowrap">${w.pay ? fmtWon(w.pay) : '-'}</td></tr>`).join('')}</table>` + pfAwardsHTML(s);
+    + `<table class="list"><tr><th>해</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${s.works.map((w, i) => [w, i]).reverse().map(([w, i]) => `<tr${w.card ? ` class="has-card" data-song="${i}"` : ''}><td>${w.y}</td><td>${U.esc(w.type)}</td><td>「${U.esc(w.title)}」${w.card ? ' 🎧' : ''}</td><td>${U.esc(w.note || '')}</td><td style="white-space:nowrap">${w.pay ? fmtWonY(s, w.pay, w.y) : '-'}</td></tr>`).join('')}</table>` + pfAwardsHTML(s);
 }
 function homeNow(s) {
   const r = REGION_BY[s.region], hm = s.home, where = `${s.place}`;
   if (isDorm(s)) return { ic: '🏢', k: '기획사 숙소', n: '기획사 숙소', d: '집세가 들지 않는다' };
-  if (hm.mode === 'parents') return { ic: '👪', k: '본가', n: `${where} 본가`, d: age(s) >= 19 ? `부모님 집 · 매달 생활비 ${homeBase(s)}만 원과 번 돈의 15%를 보탠다${homeFeeNote(s)}` : '부모님 집' };
+  if (hm.mode === 'parents') return { ic: '👪', k: '본가', n: `${where} 본가`, d: age(s) >= 19 ? `부모님 집 · 매달 생활비 ${fmtWon(homeBase(s) * 1e4)}과 번 돈의 15%를 보탠다${homeFeeNote(s)}` : '부모님 집' };
   const t = hm.type || 'monthly', z = homeSize(hm), nm = homeName(t, z), mc = homeMonthly(s.region, t, z), eq = ` · 장비 ${SIZE_EQ[z]}개까지 · ${SIZE_REST_N[z]}`;
-  if (t === 'monthly') return { ic: '🔑', k: '월세', n: `${where} ${nm}`, d: `보증금 ${fmtWon(hm.deposit || 0)} · 매달 월세·생활비 ${mc}만 원${eq}` };
-  if (t === 'jeonse') return { ic: '📄', k: '전세', n: `${where} ${nm}`, d: `전세금 ${fmtWon(hm.deposit || 0)}${hm.loan ? ` (남은 대출 ${fmtWon(hm.loan)})` : ''} · 월세 없음 · 매달 관리비·생활비 ${mc}만 원${hm.loan ? ' + 대출 상환' : ''}${eq}` };
-  return { ic: '🏠', k: '매매 (내 집)', n: `${where} ${nm}`, d: `지금 집값 ${fmtWon(hm.value || 0)}${hm.loan ? ` (남은 대출 ${fmtWon(hm.loan)})` : ''} · 매달 관리비·생활비 ${mc}만 원${hm.loan ? ' + 대출 상환' : ''}${eq}` };
+  if (t === 'monthly') return { ic: '🔑', k: '월세', n: `${where} ${nm}`, d: `보증금 ${fmtWon(hm.deposit || 0)} · 매달 월세·생활비 ${fmtWon(mc * 1e4)}${eq}` };
+  if (t === 'jeonse') return { ic: '📄', k: '전세', n: `${where} ${nm}`, d: `전세금 ${fmtWon(hm.deposit || 0)}${hm.loan ? ` (남은 대출 ${fmtWon(hm.loan)})` : ''} · 월세 없음 · 매달 관리비·생활비 ${fmtWon(mc * 1e4)}${hm.loan ? ' + 대출 상환' : ''}${eq}` };
+  return { ic: '🏠', k: '매매 (내 집)', n: `${where} ${nm}`, d: `지금 집값 ${fmtWon(hm.value || 0)}${hm.loan ? ` (남은 대출 ${fmtWon(hm.loan)})` : ''} · 매달 관리비·생활비 ${fmtWon(mc * 1e4)}${hm.loan ? ' + 대출 상환' : ''}${eq}` };
 }
 // 생활: 오른쪽 아래 칸에는 네 묶음(집·지속 관리·장비 설치·기타)의 짧은 요약만 보이고, 누르면 그 묶음의 창이 뜬다 (진행 중인 일과 같은 방식)
 // 휴대폰의 생활 버튼 창도 같은 요약 목록을 보여 준다
@@ -3209,7 +3215,7 @@ const LIFE_SECS = [['home', '🏠', '집'], ['subs', '🥗', '지속 관리'], [
 function lifeSecSum(s, k) {
   if (k === 'home') {
     const hn = homeNow(s), r = REGION_BY[s.region], hm = s.home, t = hm.type || 'monthly';
-    const cost = isDorm(s) ? '집세 없음' : hm.mode === 'parents' ? (age(s) >= 19 ? `생활비 월 ${homeBase(s)}만 원 + 번 돈의 15%${homeFeeNote(s)}` : '부모님 집') : t === 'monthly' ? `월세·생활비 월 ${r.rent}만 원` : `관리비·생활비 월 ${Math.round(r.rent * (t === 'jeonse' ? 0.55 : 0.45))}만 원${hm.loan ? ' + 대출 상환' : ''}`;
+    const cost = isDorm(s) ? '집세 없음' : hm.mode === 'parents' ? (age(s) >= 19 ? `생활비 월 ${fmtWon(homeBase(s) * 1e4)} + 번 돈의 15%${homeFeeNote(s)}` : '부모님 집') : t === 'monthly' ? `월세·생활비 월 ${fmtWon(r.rent * 1e4)}` : `관리비·생활비 월 ${fmtWon(Math.round(r.rent * (t === 'jeonse' ? 0.55 : 0.45)) * 1e4)}${hm.loan ? ' + 대출 상환' : ''}`;
     const owe = (hm.loan || 0) + Math.max(0, s.debt) + (s.sibLoan ? s.sibLoan.left : 0) + (s.friendLoan ? s.friendLoan.left : 0);
     return { main: hn.n, sub: cost + (owe ? ` · 갚을 돈 ${fmtWon(owe)}` : '') };
   }
@@ -3217,12 +3223,12 @@ function lifeSecSum(s, k) {
     const on = Object.keys(SUBS).filter(id => !SUBS[id].kids && s.subs && s.subs[id]);
     const kidC = subCost(s, 'kidedu'), total = on.reduce((a, id) => a + subCost(s, id), 0) + kidC;
     const names = on.map(id => SUBS[id].n.replace(/ \(.*\)$/, '')).concat(kidC ? ['자녀 교육비'] : []);
-    return names.length ? { main: `${names.length}가지 이용 중 · 월 ${total}만 원`, sub: names.join(' · ') } : { main: '이용 중인 관리 없음', sub: '식단 · PT · 피부과 · 상담 등' };
+    return names.length ? { main: `${names.length}가지 이용 중 · 월 ${fmtWon(total * 1e4)}`, sub: names.join(' · ') } : { main: '이용 중인 관리 없음', sub: '식단 · PT · 피부과 · 상담 등' };
   }
   if (k === 'equip') {
     const have = Object.keys(EQUIP).filter(id => eqLv(s, id));
     const can = Object.keys(EQUIP).filter(id => !eqLv(s, id) && (EQUIP[id].slot ? age(s) >= EQUIP[id].min : EQUIP[id].k.some(x => has(me(s), x) || homeKids(s).some(c => has(c, x))))).length;
-    if (have.length) return { main: `${have.length}개 들여놓음 · 유지비 월 ${have.reduce((a, id) => a + eqUp(id, eqLv(s, id)), 0)}만 원`, sub: have.map(id => EQUIP[id].slot ? EQUIP[id].n : `${EQUIP[id].n} ${eqLv(s, id)}단계`).join(' · ') };
+    if (have.length) return { main: `${have.length}개 들여놓음 · 유지비 월 ${fmtWon(have.reduce((a, id) => a + eqUp(id, eqLv(s, id)), 0) * 1e4)}`, sub: have.map(id => EQUIP[id].slot ? EQUIP[id].n : `${EQUIP[id].n} ${eqLv(s, id)}단계`).join(' · ') };
     return { main: '들여놓은 장비 없음', sub: can ? `들일 수 있는 장비 ${can}개` : '배운 특기에 맞는 장비가 아직 없다' };
   }
   const L = etcCats(s), surg = Object.keys(SURGERY).filter(id => !s.flags[id] && age(s) >= SURGERY[id].min).length;
@@ -3243,6 +3249,7 @@ function lifeSecBody(s, k) {
     h += `<div class="home-now big"><span class="hn-ic">${hn.ic}</span><div><div class="hn-k">지금 사는 곳 · ${hn.k}</div><div class="hn-n">${U.esc(hn.n)}</div><div class="hn-d">${U.esc(hn.d)}</div>${houseAsset(s) ? `<div class="hn-a">${houseLabel(s)} <b>${fmtWon(houseAsset(s))}</b> · ${houseNote(s)}</div>` : ''}</div></div>`;
     h += `<div class="lnote">${r.d}. 서울에 가까울수록 오디션·섭외 기회가 많다.${typeof coOn === 'function' && coOn(s) && !coT(s).hire ? ` 회사(${REGION_BY[coLocR(s, coT(s))].n})까지 ${coDistTxt(coDist(s, coT(s)))}.` : ''}</div>`;
     h += sec('loan', '💳 대출 · 빚', '');
+    h += sec('invest', '💹 내 돈 굴리기', ''); // v257
     if (age(s) < 19) h += `<div class="sec-h">🏠 이사</div><div class="lnote">성인이 되면(19세) 혼자 나가 살 집을 구할 수 있다.</div>`;
     else {
       h += `<div class="sec-h">🏠 이사</div><div class="lnote">이사하면 지금 집의 보증금·전세금·집값은 돌려받는다</div>`;
@@ -3265,7 +3272,7 @@ function lifeSecBody(s, k) {
     if (ag) h += `<div class="lnote">지금은 ${ag.n} 숙소에 산다. 보컬·작곡·악기·댄스·연기·예능·어학은 기획사 연습실 장비(${ag.eq || 1}단계 · 상승률 +${eqPct(ag.eq || 1)}%)로 연습하고, 집에 들인 장비는 쓰지 못한다.</div>`;
     // 들여놓은 장비는 들여온 순서대로, 그 아래에 아직 안 들인 장비 (v130). 매달 나가는 유지비도 위에 적는다
     const ord = eqOrder(s).map(id => EQUIP[id].n), oi = a => a.lv ? (ord.indexOf(a.t) < 0 ? 99 : ord.indexOf(a.t)) : 100, em = eqMonthly(s);
-    if (ord.length) h += `<div class="lnote">장비 유지비 <b>월 ${em.mine}만 원</b>${em.fam ? ` · 부모님이 내 주시는 유지비 월 ${em.fam}만 원` : ''}</div>`;
+    if (ord.length) h += `<div class="lnote">장비 유지비 <b>월 ${fmtWon(em.mine * 1e4)}</b>${em.fam ? ` · 부모님이 내 주시는 유지비 월 ${fmtWon(em.fam * 1e4)}` : ''}</div>`;
     h += A.filter(a => a.sec === 'equip').sort((a, b) => oi(a) - oi(b)).map(actRow).join('') || '<div class="empty">배운 특기에 맞는 장비가 아직 없다.</div>';
   }
   if (k === 'etc') h += (sec('learn', '📚 특기 배우기', '') + sec('surgery', '💉 시술 (평생 한 번)', '') + sec('rest', '✈️ 쉬기', '', lifeAutoRow)) || '<div class="empty">지금 할 수 있는 게 없다. 새로 할 수 있는 게 생기면 기타 칸에 빨간 점이 뜬다.</div>';
@@ -3317,7 +3324,7 @@ function panelMoney() {
   const T = moneyTable(items), net = T.iSum - T.eSum;
   // 탭: 1개월 · 1년(최근 12달) · 연도별(올해와 작년, 예전 기록 창에 있던 표)
   let h = `<div class="pn-head"><h2>💰 재정</h2><div class="seg">${[['m', '1개월'], ['y', '1년'], ['cal', '연도별']].map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-montab="${k}">${n}</button>`).join('')}</div></div>`;
-  if (tab === 'cal') h += yearNetHTML(s) + (incomeTable(`${calY(s)}년 (올해)`, s.yinc) + incomeTable(`${s.lastYincY || calY(s) - 1}년 (작년)`, s.lastYinc) || '<div class="empty">아직 기록이 없다.</div>');
+  if (tab === 'cal') h += yearNetHTML(s) + (incomeTable(`${calY(s)}년 (올해)`, s.yinc) + incomeTable(`${s.lastYincY || calY(s) - 1}년 (작년)`, s.lastYinc, econPy(s, s.lastYincY || calY(s) - 1)) || '<div class="empty">아직 기록이 없다.</div>');
   else {
     h += `<div class="mon-when">${when}</div>`;
     h += `<div class="mon-sum"><div><div class="ms-k">들어온 돈</div><div class="ms-v pos">+${fmtWon(T.iSum)}</div></div><div><div class="ms-k">나간 돈</div><div class="ms-v neg">${Math.round(T.eSum) ? '-' : ''}${fmtWon(T.eSum)}</div></div><div><div class="ms-k">남은 돈</div><div class="ms-v ${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '-'}${fmtWon(Math.abs(net))}</div></div></div>`;
@@ -3332,14 +3339,17 @@ function panelMoney() {
   // 지금 가진 것: 현금, 집에 든 내 돈, 빚, 매달 들어오는 돈, 지금까지 번 돈, 맨 아래 총자산
   const ha = houseAsset(s), roy = s.catalog.reduce((a, c) => a + c.m, 0), sp = partner(s);
   h += `<div class="sec-h">지금</div><div class="mon-row"><span>현금</span><b>${fmtWon(s.money)}</b></div>`;
+  // v257: 내 돈이 지금 어디에 들어 있는지 (통장이 생긴 뒤부터)
+  if (age(s) >= ECON.invAge || s.flags.bankbook) h += `<div class="mon-row"><span>내 돈 굴리기 <span class="hint">올해 물가 ${econPct(econOf(s).pi)} · 예금 금리 ${econPct(econDepRate(s))}</span></span><b>${econInv(s) === 'stock' ? '주식' : '예금'}</b></div>`;
   if (ha) h += `<div class="mon-row"><span>${houseLabel(s)} <span class="hint">${houseNote(s)}</span></span><b>${fmtWon(ha)}</b></div>`;
   h += owe.map(([k, v]) => `<div class="mon-row"><span>${k}</span><b class="neg">${fmtWon(v)}</b></div>`).join('');
   if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">월급 ${fmtWon(spouseIncome(sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
   if (roy) h += `<div class="mon-row"><span>저작권료·음원 수익 <span class="hint">조금씩 줄어든다</span></span><b class="pos">매달 약 ${fmtWon(roy)}</b></div>`;
   h += `<div class="mon-row"><span>지금까지 업계에서 번 돈</span><b>${fmtWon(s.earned)}</b></div>`;
   h += `<div class="mon-row total"><span>총자산 (집 포함)</span><b>${fmtWon(s.money + ha)}</b></div>`;
-  const L = lifeActs(s).filter(a => a.sec === 'loan');
+  const LA = lifeActs(s), L = LA.filter(a => a.sec === 'loan'), IV = LA.filter(a => a.sec === 'invest');
   if (L.length) h += `<div class="sec-h">💳 갚기 · 빌리기</div>` + L.map(actRow).join('');
+  if (IV.length) h += `<div class="sec-h">💹 내 돈 굴리기</div>` + IV.map(actRow).join(''); // v257
   return h;
 }
 // 연예계 은퇴 (v163): 메뉴의 '이 인생을 그만두고 새로 시작'을 대신한다. 성인이 된 뒤에 할 수 있고, 누르면 정말 할지 한 번 묻는다
@@ -3368,7 +3378,7 @@ function panelHall() {
   if (!h.length) return x + `<div class="muted">아직 끝난 인생이 없다.</div>`;
   // 결산 창과 같은 모양의 작은 카드 (v150): 무대 그림 위에 이름 · 칭호, 아래에 숫자 셋
   x += `<div class="hall-list">` + h.map(e => `<div class="hall-c"><div class="hall-top"><div class="hall-n">${U.esc(e.name)}</div>${e.title ? `<div class="hall-t">${U.esc(e.title)}</div>` : ''}<div class="hall-y">${e.by}년생 · ${e.kind === 'handoff' ? `${e.retireAge}세에 아이에게 넘김` : `${e.retireAge}세 ${e.kind === 'fail' ? '꿈을 접음' : '은퇴'} · ${e.deathAge}세에 떠남`}${e.gen > 1 ? ` · ${e.gen}대째` : ''}</div></div>`
-    + `<div class="hall-nums"><div><b>${fmtFans(e.peakFans || 0)}</b><span>가장 많을 때 팬</span></div><div><b>${endWon(e.earned || 0)}</b><span>번 돈</span></div><div><b>${e.awards || 0}개</b><span>받은 상</span></div></div></div>`).join('') + `</div>`;
+    + `<div class="hall-nums"><div><b>${fmtFans(e.peakFans || 0)}</b><span>가장 많을 때 팬</span></div><div><b>${endWon(e.earned || 0, e.px || 1)}</b><span>번 돈</span></div><div><b>${e.awards || 0}개</b><span>받은 상</span></div></div></div>`).join('') + `</div>`;
   return x;
 }
 function panelHelp() {

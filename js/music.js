@@ -224,14 +224,15 @@ function billPay(s, o) {
   // 비용을 한 번 다 갚은 뒤(firstPay)에는 '빚을 갚았다'가 아니라 이번 비용을 제외했다고만 쓴다 (v124)
   const done = !!t && !!t.firstPay, cn = o.costN || '제작 비용';
   const note = !pay ? '' : done ? (share > 0 ? `${cn} ${fmtBill(pay)}을 제외한 ${fmtBill(share)}이 정산됐다.` : `내 몫 ${fmtBill(mine)}은 모두 ${cn}에 들어갔다. 다음 정산에서 제외할 비용 ${fmtWon(t.debt)}.`) : share > 0 ? `내 몫 ${fmtBill(mine)} 중 ${fmtBill(pay)}은 남은 비용을 갚는 데 들어갔다. 이걸로 비용을 다 갚았다.` : `내 몫 ${fmtBill(mine)}은 ${o.costN || '제작 비용'}을 갚는 데 들어갔다. 남은 비용 ${fmtWon(t.debt)}.`;
-  const bill = { t: o.title || o.what, rows: R, note };
+  const bill = { t: o.title || o.what, rows: R, note, px: PX }; // v257: px — 만든 때의 물가 지수
   if (t) t.lastBill = bill;
   (s.bills = s.bills || {})[o.what] = bill;
   if (share > 0) earn(s, share, o.what, o.job);
   return { share, pay, mine, bill };
 }
 // 정산서 숫자: 1억 원 밑은 만 원 아래 한 자리까지 (38.6만 원)
-function fmtBill(v) { const m = Math.round(Math.abs(v) / 1e3) / 10; return Math.abs(v) >= 1e8 ? fmtWon(Math.abs(v)) : `${m.toLocaleString()}만 원`; }
+// v257: 물가 지수 p를 곱해서 (안 주면 지금 물가). 정산서 · 곡 카드는 만든 때의 지수(px)를 함께 적어 둔다
+function fmtBill(v, p) { p = p > 0 ? p : PX; const a = Math.abs(v) * p, m = Math.round(a / 1e3) / 10; return a >= 1e8 ? fmtWonP(Math.abs(v), p) : `${m.toLocaleString()}만 원`; }
 // 연습생 · 제작 비용을 다 갚은 순간 (v118 UI C4): 기분 좋은 순간이라 창으로
 function debtClear(s, k, t) {
   milestone(s, k === 'solo' ? `${age(s)}세에 연습생 시절 비용을 다 갚았다.` : `${age(s)}세에 처음으로 ${k === 'band' ? '밴드' : '그룹'} 정산을 받았다.`);
@@ -352,7 +353,7 @@ function songHarsh(F, used, o) { const S0 = typeof NAME_S !== 'undefined' && NAM
 // 지난 곡과 비교 (o.prevSc에 이번 점수를 남긴다)
 function songCmp(o, sc) { const p = o.prevSc; o.prevSc = sc; return p == null ? '' : sc - p >= 4 ? '저번보다 반응이 낫다' : sc - p <= -4 ? '저번보다 반응이 아쉽다' : '저번과 반응이 비슷하다'; }
 // v251: o.fq — 발매 전 팬 수 (곡 점수에 들어간 값). 주면 완성도 단계(card.tq)를 매겨 단계에 맞는 댓글을 만든다. o.alb — 앨범이면 수록곡 이야기도 섞는다
-function songCardMake(o, F, sc, prevHolder) { const tq = o.fq != null ? songTier(songQual(sc, o.fq)) : null, L = songReact(F, tq, { alb: !!o.alb, big: (o.fq || 0) >= SQ_BIG }); const c = { t: o.t, by: o.by || '', peak: o.peak || 0, wins: o.wins || 0, fans: o.fans || [], lines: L, cmp: songCmp(prevHolder, sc), harsh: songHarsh(F, L, o), bill: o.bill || null, pay: o.pay != null ? Math.round(o.pay) : null }; if (tq != null) c.tq = tq; return c; }
+function songCardMake(o, F, sc, prevHolder) { const tq = o.fq != null ? songTier(songQual(sc, o.fq)) : null, L = songReact(F, tq, { alb: !!o.alb, big: (o.fq || 0) >= SQ_BIG }); const c = { t: o.t, by: o.by || '', peak: o.peak || 0, wins: o.wins || 0, fans: o.fans || [], lines: L, cmp: songCmp(prevHolder, sc), harsh: songHarsh(F, L, o), bill: o.bill || null, pay: o.pay != null ? Math.round(o.pay) : null, px: PX }; if (tq != null) c.tq = tq; return c; } // v257: px — 만든 때의 물가 지수 (정산 금액을 그때 돈으로 보여 준다)
 // 카드가 있는 결과 창 (v119): html이 있으면 창에 본문(text)이 안 나오므로 본문을 카드 위에 붙인다 (v118에서 본문이 빠져 있었다)
 function cardText(s, d) { const p = s.pending, ev = p && p.d === d ? EVENTS[p.id] : null; return ev && typeof rich === 'function' ? `<div class="m-text">${rich(ev.text(s, d))}</div>` : ''; }
 // 결과 창 선택지: 댓글 모니터링
@@ -2237,7 +2238,7 @@ E({
     const o = [];
     // 컨셉 (v116 버그 7): 멤버 자작곡 · 산 곡은 컨셉 고르기 창(bandQ), 기획사가 구해 온 곡은 컨셉 회의(band_cb). 예전엔 내가 쓴 곡만 컨셉이 있었다
     if (d.w) o.push({ t: '자작곡으로 낸다', h: `${d.w.id === s.me ? '내가' : josa(d.w.name, '이가')} 곡을 쓴다${cost ? ' · 녹음비 ' + fmtWon(cost) : ''}`, ok: s => jobMoney(s, 'band') >= cost, f: s => { if (cost) jobPay(s, cost, '녹음비', 'band'); if (d.w.id === s.me) { useSkill(s, me(s), 'compose', 2); return pickConcept(s, { cb: 'bandT', what: `밴드 「${t.b.name}」 자작곡의`, title: d.title }); } const q = lv(d.w, 'compose') * 0.9 + U.normal(0, 6); return pickConcept(s, { cb: 'bandQ', what: `${josa(d.w.name, '이가')} 쓴 밴드 새 곡의`, title: d.title, q, w: d.w.name }); } });
-    o.push({ t: signed ? '회사가 구해 온 곡으로 낸다' : '아는 작곡가에게 곡을 받는다', h: signed ? '컨셉은 회사와 회의해서 정한다' : '곡값 150만 원', ok: s => signed || jobMoney(s, 'band') >= 150e4, f: s => {
+    o.push({ t: signed ? '회사가 구해 온 곡으로 낸다' : '아는 작곡가에게 곡을 받는다', h: signed ? '컨셉은 회사와 회의해서 정한다' : `곡값 ${fmtWon(150e4)}`, ok: s => signed || jobMoney(s, 'band') >= 150e4, f: s => {
       const x = { q: boughtQ(t.tier), title: d.title };
       if (signed) { if (s.pending) queueEv(s, 'band_cb', 0, x, true); else fireEvent(s, 'band_cb', x); return ''; }
       jobPay(s, 150e4, '곡 구입비', 'band');

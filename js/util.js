@@ -36,7 +36,18 @@ const U = {
   esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
 };
 
-function fmtWon(n) {
+// v257: 물가 — 게임 안의 돈은 모두 '기준 해의 돈'(실질)으로 셈하고, 화면에는 지금 물가 지수(PX)를 곱한 금액을 보여 준다
+//   PX는 지금 진행 중인 인생의 s.econ.P (game.js econSync가 tick · 불러오기 · 새 인생 · 자녀로 이어 하기 때 맞춘다)
+//   fmtWon(n): 지금 돈으로 · fmtWonP(n, p): 물가 지수 p를 곱해서 (지난 해 기록은 그해 지수로 — game.js fmtWonY) · fmtWonR(n): 곱하지 않고 그대로 (개발 보고서 · 이미 명목인 금액)
+let PX = 1;
+function fmtWonP(n, p) {
+  if (p === 1 || !(p > 0)) return fmtWonR(n);
+  const v = n * p;
+  // 1억 원부터는 만 원 아래를 보여 주지 않으니, 곱하다 생긴 1원 차이로 '1억 4,999만 원'이 되지 않게 만 원에서 반올림한다
+  return fmtWonR(Math.abs(v) >= 1e8 ? Math.round(v / 1e4) * 1e4 : v);
+}
+function fmtWon(n) { return fmtWonP(n, PX); }
+function fmtWonR(n) {
   const neg = n < 0;
   n = Math.abs(Math.round(n));
   let s;

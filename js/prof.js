@@ -269,7 +269,7 @@ const PF_HIRE_THR = [0, 40, 48, 56];
 function pfHireSc(s) { const t = s.tracks.prof; if (!pfOn(s)) return 0; return t.pts * 4 + pfResearch(s, t) * 0.5 + (t.tier >= 2 ? t.rep * 0.1 : 0); }
 function pfHireP(s, u) { if (typeof u === 'number') u = UNIS.find(x => x.tier === u); return audP(coFocus(s, 'uni', u.con, pfHireSc(s)), PF_HIRE_THR[u.tier]); }
 UNIS.forEach((u, i) => JOB_APPLY.push({
-  id: 'prof_hire_u' + i, coKey: 'uni.' + i, pos: '교수 임용 지원', trk: 'prof', g: '🎓 교수', get n() { return `${u.n} 교수 임용 지원`; }, get tag() { return `${TIER_N[u.tier]} · 조교수 · 월급 ${PF_SAL[3]}만 원쯤`; },
+  id: 'prof_hire_u' + i, coKey: 'uni.' + i, pos: '교수 임용 지원', trk: 'prof', g: '🎓 교수', get n() { return `${u.n} 교수 임용 지원`; }, get tag() { return `${TIER_N[u.tier]} · 조교수 · 월급 ${fmtWon(PF_SAL[3] * 1e4)}쯤`; },
   show: s => pfOn(s) && s.tracks.prof.route === 'grad' && (s.tracks.prof.tier === 1 || s.tracks.prof.tier === 2),
   h: s => `합격 가능성 ${fmtPct(pfHireP(s, u))} · 결과는 다음 달`,
   ok: s => !s.army && !hasQ(s, 'pf_hire_res') && !(s.cd['pfh_' + i] > s.t),

@@ -188,7 +188,8 @@ function feelRich(s) { const w = homeWealth(s); return s.home && s.home.mode ===
 // v224: 돈 걱정하는 일상 문구(월세 날 · 축의금 · 편의점 도시락)는 형편 눈금만으로는 모자라다 — 현금이 수천만 원 있어도 눈금은 4 이하일 수 있다. 빚을 뺀 현금이 500만 원이 안 될 때만 나온다
 function moneyTight(s) { return feelRich(s) <= 4 && s.money - (s.debt || 0) < 500e4; }
 function homeWealth(s) {
-  const yr = (s.monHist || []).reduce((a, m) => a + Object.values(m.items || {}).reduce((x, v) => x + Math.max(0, v), 0), 0);
+  // v257: 예금 이자 · 주식 수익은 수입으로 세지 않는다 (재산은 아래 순자산으로 이미 세고, 주식은 오른 달만 더해져 부풀려진다)
+  const yr = (s.monHist || []).reduce((a, m) => a + Object.entries(m.items || {}).reduce((x, [k, v]) => x + (ECON_LABELS.includes(k) ? 0 : Math.max(0, v)), 0), 0);
   const v = netWorth(s) + yr * 3, cut = [0, 5e7, 1.5e8, 3e8, 6e8, 1e9, 2e9, 4e9, 1e10];
   return 1 + cut.filter(c => v >= c).length;
 }
@@ -205,6 +206,24 @@ function homeBase(s) { const a = age(s), poor = s.wealth <= 3; return (a < 23 ? 
 function homeFree(s) { return age(s) < 23 && !(s.wealth <= 3); }
 function homeFee(s) { const inc = (s.mon.ent || 0) + (s.mon.job || 0), none = inc <= 0 && !((s.lastMon || {}).ent > 0); return (homeFree(s) && none ? 0 : homeBase(s) * 1e4) + Math.min(100e4, Math.round(inc * 0.15 / 1e4) * 1e4); }
 function homeFeeNote(s) { return homeFree(s) ? ' · 22세까지는 버는 돈이 없는 달엔 내지 않는다' : ''; }
+// v257: 전세 · 월세 계약은 2년마다 다시 맺는다 (이사한 달부터 센다. 예전 세이브는 불러온 뒤 첫 달부터). 보증금을 그 집의 지금 값으로 맞춘다
+//   오른 만큼은 내 돈으로 낸다. 전세는 두 달 치 생활비를 남기고 모자란 만큼을 대출에 더하고, 월세 보증금은 모자라면 빚이 된다 (livingMoney). 값이 내렸으면 차액을 돌려받는다
+const HOME_RENEW = 24;
+function homeRenew(s) {
+  const h = s.home;
+  if (h.mode !== 'alone' || (h.type !== 'monthly' && h.type !== 'jeonse')) return;
+  if (h.rt == null) { h.rt = s.t; return; }
+  if (s.t - h.rt < HOME_RENEW) return;
+  h.rt = s.t;
+  const js = h.type === 'jeonse', v = homePrice(s.region, h.type, homeSize(h)) * 1e4, up = v - (h.deposit || 0), nm = js ? '전세' : '월세', dn = js ? '전세금' : '보증금';
+  if (Math.abs(up) < 1e4) return;
+  h.deposit = v;
+  if (up < 0) { addMoney(s, -up, `${dn} 돌려받은 돈`); addLog(s, `${nm} 계약을 2년 더 이었다. ${dn}이 ${fmtWon(-up)} 내려 그만큼 돌려받았다.`); return; }
+  const pay = js ? Math.min(up, Math.max(0, s.money - REGION_BY[s.region].rent * 2e4)) : up, rest = up - pay;
+  if (pay > 0) addMoney(s, -pay, `${dn} 올려 준 돈`);
+  if (rest > 0) h.loan = (h.loan || 0) + rest;
+  addLog(s, `${nm} 계약을 2년 더 이었다. ${dn}이 ${fmtWon(up)} 올라 ` + (rest <= 0 ? `${josa(fmtWon(pay), '을를')} 더 냈다.` : pay > 0 ? `내 돈 ${josa(fmtWon(pay), '을를')} 내고, 모자란 ${fmtWon(rest)}은 대출로 메웠다.` : `${fmtWon(rest)}을 대출로 메웠다.`));
+}
 function housingMonth(s) {
   const h = s.home, r = REGION_BY[s.region];
   // 결혼했는데 원룸에 살면 둘이 살 집으로 옮긴다 (events.js home_wed)
@@ -214,12 +233,14 @@ function housingMonth(s) {
   if (needApt(s) && !inApt(s) && free) { if (!hasQ(s, 'home_kids')) queueEv(s, 'home_kids', 0); }
   else if (married(s) && (h.mode === 'parents' || (h.mode === 'alone' && homeSize(h) === 's')) && free && !hasQ(s, 'home_wed')) queueEv(s, 'home_wed', 0);
   if (h.mode === 'parents' && parentsAlive(s).length) { addMoney(s, -homeFee(s), '생활비 보태기'); if (age(s) >= 28) addStress(s, 0.6); return; }
+  homeRenew(s); // v257: 2년마다 전세 · 월세 계약 갱신
   const type = h.type || 'monthly', mc = homeMonthly(s.region, type, homeSize(h));
   addMoney(s, -mc * 1e4, type === 'monthly' ? '월세·생활비' : '관리비·생활비');
-  if (type === 'own') h.value = Math.round((h.value || 0) * 1.0025);
+  // v257: 내 집 값은 물가보다 한 해 평균 1.5%쯤 더 오르고 해마다 오르내린다 (예전엔 늘 월 0.25%) · 대출 이자는 기준금리를 따라간다 (예전엔 늘 월 0.35%) — game.js ECON
+  if (type === 'own') h.value = Math.round((h.value || 0) * Math.pow(1 + econOf(s).hv, 1 / 12));
   if (h.loan > 0) {
     const pay = Math.min(h.loan, Math.round(h.loan * 0.004) + 30e4);
-    addMoney(s, -(pay + Math.round(h.loan * 0.0035)), '주택 대출 상환');
+    addMoney(s, -(pay + Math.round(h.loan * econLoanRate(s) / 12)), '주택 대출 상환');
     h.loan -= pay;
   }
 }
@@ -276,7 +297,7 @@ function moveTo(s, regionId, type, size) {
   const r = REGION_BY[regionId], v = homePrice(regionId, type, size) * 1e4, need = homeNeed(regionId, type, size);
   leaveHome(s);
   const h = s.home;
-  h.mode = 'alone'; h.type = type; h.size = size; s.flags.livedAlone = true;
+  h.mode = 'alone'; h.type = type; h.size = size; s.flags.livedAlone = true; h.rt = s.t; // v257: rt — 계약한 달 (homeRenew)
   if (type === 'monthly') { addMoney(s, -need, '월세 보증금'); h.deposit = need; }
   if (type === 'jeonse') { addMoney(s, -need, '전세금 (내 돈)'); h.deposit = v; h.loan = v - need; }
   if (type === 'own') { addMoney(s, -need, '집값 (내 돈)'); h.value = v; h.loan = v - need; }
@@ -286,7 +307,7 @@ function moveTo(s, regionId, type, size) {
 }
 function moveHomeParents(s) {
   leaveHome(s);
-  s.home.mode = 'parents'; s.home.type = null; s.home.size = null;
+  s.home.mode = 'parents'; s.home.type = null; s.home.size = null; s.home.rt = null;
   s.region = s.birthRegion; s.place = s.birthPlace || s.place;
   return '본가로 돌아갔다.' + eqFitText(s);
 }
@@ -308,9 +329,9 @@ function lifeActs(s) {
     const here = rid === s.region && h.mode === 'alone' && h.type === type && homeSize(h) === size && !isDorm(s);
     const eqTxt = `장비 ${SIZE_EQ[size]}개까지 · ${SIZE_REST_N[size]}`, pn = mvPlace(s, rid);
     const lose = !here && nEq > SIZE_EQ[size] ? ` · 지금 장비 ${nEq}개 중 ${nEq - SIZE_EQ[size]}개는 둘 자리가 없어 처분한다` : '';
-    const info = type === 'monthly' ? { price: `보증금 ${fmtWon(need)}`, eff: `매달 월세·생활비 ${monthly}만 원 · ${eqTxt}`, note: lose.slice(3) }
-      : type === 'jeonse' ? { price: `전세금 ${fmtWon(v)} · 내 돈 ${fmtWon(need)}`, eff: `월세 없음 · 매달 관리비·생활비 ${monthly}만 원 + 대출 상환 · ${eqTxt}`, note: `전세금 중 내 돈(20%)을 뺀 나머지는 대출 · 나갈 때 전세금을 돌려받는다${lose}` }
-        : { price: `집값 ${fmtWon(v)} · 내 돈 ${fmtWon(need)}`, eff: `매달 관리비·생활비 ${monthly}만 원 + 대출 상환 · ${eqTxt}`, note: `집값 중 내 돈(30%)을 뺀 나머지는 대출 · 집값이 조금씩 오르고, 팔 때 돌려받는다${lose}` };
+    const info = type === 'monthly' ? { price: `보증금 ${fmtWon(need)}`, eff: `매달 월세·생활비 ${fmtWon(monthly * 1e4)} · ${eqTxt}`, note: lose.slice(3) }
+      : type === 'jeonse' ? { price: `전세금 ${fmtWon(v)} · 내 돈 ${fmtWon(need)}`, eff: `월세 없음 · 매달 관리비·생활비 ${fmtWon(monthly * 1e4)} + 대출 상환 · ${eqTxt}`, note: `전세금 중 내 돈(20%)을 뺀 나머지는 대출 · 나갈 때 전세금을 돌려받는다${lose}` }
+        : { price: `집값 ${fmtWon(v)} · 내 돈 ${fmtWon(need)}`, eff: `매달 관리비·생활비 ${fmtWon(monthly * 1e4)} + 대출 상환 · ${eqTxt}`, note: `집값 중 내 돈(30%)을 뺀 나머지는 대출 · 집값은 길게 보면 오르지만 내리는 해도 있다 · 팔 때 돌려받는다${lose}` };
     const back = houseAsset(s);
     if (here) { A.push(Object.assign({ sec: 'home', homeType: type, t: `${pn} ${nm}`, tag: '지금 사는 집', ok: false, why: '', btn: '사는 중', run: () => '' }, info)); continue; }
     if (size === 's' && married(s)) continue; // 결혼하면 원룸에서 살 수 없다
@@ -326,13 +347,21 @@ function lifeActs(s) {
     A.push({ sec: 'home', homeType: 'own', t: '집 팔기', price: `받는 돈 ${fmtWon(got)}`, eff: `지금 집값 ${fmtWon(h.value || 0)}${h.loan ? ` · 남은 대출 ${fmtWon(h.loan)}을 먼저 갚는다` : ''}`, note: `같은 동네 ${josa(mn, '으로')} 옮긴다 (보증금 ${fmtWon(dep)})`, ok: !s.army && s.money + got >= dep, why: s.army ? '군 복무 중' : '돈이 모자라다', danger: true, btn: '팔기', confirm: `집을 팔까요?\n${josa(fmtWon(got), '을를')} 받고 같은 동네 ${josa(mn, '으로')} 옮겨요.`, run: s => { const g = houseAsset(s); moveTo(s, s.region, 'monthly', sz); return `집을 팔아 ${josa(fmtWon(g), '을를')} 받았다. 같은 동네 ${josa(mn, '으로')} 옮겼다.`; } });
   }
   // 대출·빚 한 번에 갚기, 형제자매에게 빌리기
-  if (h.loan > 0) A.push({ sec: 'loan', t: `${h.type === 'own' ? '주택' : '전세'} 대출 한 번에 갚기`, price: `남은 대출 ${fmtWon(h.loan)}`, eff: '다 갚으면 매달 나가던 대출 상환이 없어진다', ok: s.money >= h.loan, why: `돈이 모자라다 (${fmtWon(h.loan)} 필요)`, btn: '갚기', confirm: `남은 대출 ${josa(fmtWon(h.loan), '을를')} 한 번에 갚을까요?`, run: s => { const v = s.home.loan; addMoney(s, -v, '대출 한 번에 갚기'); s.home.loan = 0; return `남은 대출 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
-  if (s.debt > 0) A.push({ sec: 'loan', t: '빚 한 번에 갚기', price: `남은 빚 ${fmtWon(s.debt)}`, eff: '빚은 매달 이자가 붙는다', ok: s.money >= s.debt, why: `돈이 모자라다 (${fmtWon(s.debt)} 필요)`, btn: '갚기', confirm: `남은 빚 ${josa(fmtWon(s.debt), '을를')} 한 번에 갚을까요?`, run: s => { const v = s.debt; addMoney(s, -v, '빚 갚기'); s.debt = 0; return `남은 빚 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
+  if (h.loan > 0) A.push({ sec: 'loan', t: `${h.type === 'own' ? '주택' : '전세'} 대출 한 번에 갚기`, price: `남은 대출 ${fmtWon(h.loan)}`, eff: `다 갚으면 매달 나가던 대출 상환이 없어진다 · 대출 이자 한 해 ${econPct(econLoanRate(s))}`, ok: s.money >= h.loan, why: `돈이 모자라다 (${fmtWon(h.loan)} 필요)`, btn: '갚기', confirm: `남은 대출 ${josa(fmtWon(h.loan), '을를')} 한 번에 갚을까요?`, run: s => { const v = s.home.loan; addMoney(s, -v, '대출 한 번에 갚기'); s.home.loan = 0; return `남은 대출 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
+  if (s.debt > 0) A.push({ sec: 'loan', t: '빚 한 번에 갚기', price: `남은 빚 ${fmtWon(s.debt)}`, eff: `빚은 매달 이자가 붙는다 · 이자 한 해 ${econPct(econDebtRate(s))}`, ok: s.money >= s.debt, why: `돈이 모자라다 (${fmtWon(s.debt)} 필요)`, btn: '갚기', confirm: `남은 빚 ${josa(fmtWon(s.debt), '을를')} 한 번에 갚을까요?`, run: s => { const v = s.debt; addMoney(s, -v, '빚 갚기'); s.debt = 0; return `남은 빚 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
   if (s.sibLoan) A.push({ sec: 'loan', t: '형제자매에게 빌린 돈 한 번에 갚기', price: `남은 돈 ${fmtWon(s.sibLoan.left)}`, eff: `지금은 매달 ${fmtWon(s.sibLoan.pay)}씩 저절로 갚는 중`, ok: s.money >= s.sibLoan.left, why: '돈이 모자라다', btn: '갚기', run: s => { const v = s.sibLoan.left; addMoney(s, -v, '형제자매에게 갚은 돈'); s.sibLoan = null; s.cd.sibLoan = s.t + 12; return `형제자매에게 빌린 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
   if (s.friendLoan) A.push({ sec: 'loan', t: `${s.friendLoan.name}에게 빌린 돈 한 번에 갚기`, price: `남은 돈 ${fmtWon(s.friendLoan.left)}`, eff: `지금은 매달 ${fmtWon(s.friendLoan.pay)}씩 저절로 갚는 중`, ok: s.money >= s.friendLoan.left, why: '돈이 모자라다', btn: '갚기', run: s => { const L = s.friendLoan; addMoney(s, -L.left, `${L.name}에게 갚은 돈`); s.friendLoan = null; return `${L.name}에게 빌린 ${josa(fmtWon(L.left), '을를')} 다 갚았다.`; } });
   // 형제자매에게 빌리기: 가장 가까운 형제에게 빌린다
   { const b = bestSib(s); if (a >= 19 && b) { const v = sibLendAmt(s), no = sibLendWhy(s, b); A.push({ sec: 'loan', t: `${b.name}에게 돈 빌리기`, price: fmtWon(v), eff: `형제자매 · 이자 없음 · 매달 ${fmtWon(sibLoanPay(v))}씩 저절로 갚는다`, ok: !no, why: no, btn: '빌리기', confirm: `${b.name}에게 ${josa(fmtWon(v), '을를')} 빌릴까요?\n매달 ${fmtWon(sibLoanPay(v))}씩 저절로 갚아요.`, run: s => sibBorrow(s, b) }); } }
-  if (h.mode === 'alone' && parentsAlive(s).length) A.push({ sec: 'home', homeType: 'parents', t: '본가로 돌아가기', price: `생활비 월 ${homeBase(s)}만 원`, eff: `${josa(s.birthPlace || '본가', '으로')} 돌아간다 · 번 돈의 15%도 보탠다${homeFeeNote(s)}`, note: houseAsset(s) ? `지금 집은 정리한다 (${fmtWon(houseAsset(s))} 돌려받음)` : '', ok: canMove && !s.flags.kickedOut && !needApt(s) && !married(s), why: s.flags.kickedOut ? '부모님이 다시 들어오는 건 반대하신다' : needApt(s) ? '아이가 셋이라 아파트에서 살아야 한다' : married(s) ? '결혼했으면 둘이 살 집에서 산다' : why, btn: '돌아가기', run: moveHomeParents });
+  // v257: 내 돈 굴리기 — 예금 / 주식 중 한 곳 (game.js ECON · econMoneyMonth). 19세 전에는 부모님이 만들어 준 통장(예금)이고, 통장이 생긴 뒤에만 보인다
+  if (a >= ECON.invAge || s.flags.bankbook) {
+    const e = econOf(s), cur = econInv(s), yi = s.yinc || {}, got = cur === 'stock' ? (yi[ECON_LABELS[1]] || 0) + (yi[ECON_LABELS[2]] || 0) : yi[ECON_LABELS[0]] || 0;
+    const mine = cur === 'stock' ? (e.myM > 0 ? `올해 내 주식 수익률 ${econPctS(e.myR - 1)} (${got < 0 ? '-' : '+'}${fmtWon(Math.abs(got))})` : '올해 주식에 넣은 달이 아직 없다') : `올해 받은 예금 이자 ${fmtWon(got)}`;
+    const row = { sec: 'invest', t: cur === 'stock' ? '주식에 넣어 둠' : a < ECON.invAge ? '내 통장 (예금)' : '예금에 넣어 둠', price: fmtWon(Math.max(0, s.money)), eff: `올해 물가 ${econPct(e.pi)} · 기준금리 ${econPct(e.r)} · 예금 금리 ${econPct(econDepRate(s))} · 빚 이자 ${econPct(econDebtRate(s))}`, note: `${mine} · 예금은 이자가 꼬박꼬박 붙고, 주식은 길게 보면 더 벌지만 크게 잃는 해도 있다` };
+    if (a < ECON.invAge) A.push(Object.assign(row, { ok: false, noBtn: true, why: `${ECON.invAge}세부터 예금과 주식 중에서 고를 수 있다` }));
+    else A.push(Object.assign(row, { ok: true, opts: [['dep', '예금'], ['stock', '주식']].map(([k, n]) => ({ btn: n, on: k === cur, ok: true, run: s => { if (k === cur) return ''; econOf(s).inv = k; return k === 'stock' ? '내 돈을 주식에 넣기로 했다. 다음 달부터 주식 시장을 따라 오르내린다.' : '내 돈을 예금에 넣기로 했다. 다음 달부터 이자가 붙는다.'; } })) }));
+  }
+  if (h.mode === 'alone' && parentsAlive(s).length) A.push({ sec: 'home', homeType: 'parents', t: '본가로 돌아가기', price: `생활비 월 ${fmtWon(homeBase(s) * 1e4)}`, eff: `${josa(s.birthPlace || '본가', '으로')} 돌아간다 · 번 돈의 15%도 보탠다${homeFeeNote(s)}`, note: houseAsset(s) ? `지금 집은 정리한다 (${fmtWon(houseAsset(s))} 돌려받음)` : '', ok: canMove && !s.flags.kickedOut && !needApt(s) && !married(s), why: s.flags.kickedOut ? '부모님이 다시 들어오는 건 반대하신다' : needApt(s) ? '아이가 셋이라 아파트에서 살아야 한다' : married(s) ? '결혼했으면 둘이 살 집에서 산다' : why, btn: '돌아가기', run: moveHomeParents });
 
   for (const [id, x] of Object.entries(SUBS)) {
     const on = !!(s.subs && s.subs[id]);
@@ -342,33 +371,33 @@ function lifeActs(s) {
     if (x.kids) {
       if (!(typeof kids === 'function' && kids(s).length)) continue;
       const ks = kidsInEdu(s).sort((p, q) => p.by - q.by), total = subCost(s, id);
-      const row = { sec: 'subs', t: x.n, tag: total ? '내는 중' : '', price: total ? `월 ${total}만 원` : '아이마다 월 50만~200만 원', eff: x.d, note: `아이마다 약간 월 ${KIDEDU[1].c}만 · 보통 ${KIDEDU[2].c}만 · 많이 ${KIDEDU[3].c}만 원 · 4~18세`, ok: true };
+      const row = { sec: 'subs', t: x.n, tag: total ? '내는 중' : '', price: total ? `월 ${fmtWon(total * 1e4)}` : `아이마다 월 ${fmtWon(KIDEDU[1].c * 1e4)}~${fmtWon(KIDEDU[3].c * 1e4)}`, eff: x.d, note: `아이마다 약간 월 ${fmtWon(KIDEDU[1].c * 1e4)} · 보통 ${fmtWon(KIDEDU[2].c * 1e4)} · 많이 ${fmtWon(KIDEDU[3].c * 1e4)} · 4~18세`, ok: true };
       if (!ks.length) { A.push(Object.assign(row, { why: '교육받을 나이(4~18세)의 아이가 없다', opts: [] })); continue; }
       const sel = ks.find(k => k.id === (typeof UI !== 'undefined' && UI.kidEdu)) || ks[0], cur = kidEduOf(s, sel);
-      const opts = KIDEDU.map((e, lv) => ({ btn: e.n, on: lv === cur, ok: lv === cur || lv === 0 || s.money >= e.c * 1e4, run: s => { if (lv === cur) return ''; s.kidEdu = s.kidEdu || {}; if (lv) s.kidEdu[sel.id] = lv; else delete s.kidEdu[sel.id]; return lv ? `${sel.name}의 자녀 교육비를 '${e.n}'${josa(e.n, '으로').slice(e.n.length)} 정했다. (월 ${e.c}만 원)` : `${sel.name}의 자녀 교육비를 그만 냈다.`; } }));
+      const opts = KIDEDU.map((e, lv) => ({ btn: e.n, on: lv === cur, ok: lv === cur || lv === 0 || s.money >= e.c * 1e4, run: s => { if (lv === cur) return ''; s.kidEdu = s.kidEdu || {}; if (lv) s.kidEdu[sel.id] = lv; else delete s.kidEdu[sel.id]; return lv ? `${sel.name}의 자녀 교육비를 '${e.n}'${josa(e.n, '으로').slice(e.n.length)} 정했다. (월 ${fmtWon(e.c * 1e4)})` : `${sel.name}의 자녀 교육비를 그만 냈다.`; } }));
       A.push(Object.assign(row, { kidSel: { ks: ks.map(k => ({ id: k.id, n: `${k.name} (${kidAge(s, k)}세) · ${KIDEDU[kidEduOf(s, k)].n}` })), cur: sel.id }, opts }));
       continue;
     }
     // 심리 상담: 안 함·1단계·2단계·3단계 중에서 고른다
     if (x.lvs) {
       const cur = counselLv(s), young = a < (x.min || 14);
-      const opts = COUNSEL.map((e, lv) => ({ btn: e.n, on: lv === cur, ok: lv === cur || lv === 0 || (!young && s.money >= e.c * 1e4), run: s => { if (lv === cur) return ''; s.subs[id] = lv; return lv ? `${josa(x.n, '을를')} ${e.n}${josa(e.n, '으로').slice(e.n.length)} 받기로 했다. (월 ${e.c}만 원)` : `${josa(x.n, '을를')} 그만뒀다.`; } }));
+      const opts = COUNSEL.map((e, lv) => ({ btn: e.n, on: lv === cur, ok: lv === cur || lv === 0 || (!young && s.money >= e.c * 1e4), run: s => { if (lv === cur) return ''; s.subs[id] = lv; return lv ? `${josa(x.n, '을를')} ${e.n}${josa(e.n, '으로').slice(e.n.length)} 받기로 했다. (월 ${fmtWon(e.c * 1e4)})` : `${josa(x.n, '을를')} 그만뒀다.`; } }));
       if (young && !cur) continue; // v118 UI B3: 나이가 안 되는 항목은 목록에서 숨긴다
-      A.push({ sec: 'subs', t: x.n, tag: cur ? COUNSEL[cur].n : '', price: cur ? `월 ${COUNSEL[cur].c}만 원` : `월 ${COUNSEL[1].c}만~${COUNSEL[3].c}만 원`, eff, note: `1단계 월 ${COUNSEL[1].c}만 · 2단계 ${COUNSEL[2].c}만 · 3단계 ${COUNSEL[3].c}만 원`, ok: true, why: young ? `${x.min || 14}세부터` : '', opts });
+      A.push({ sec: 'subs', t: x.n, tag: cur ? COUNSEL[cur].n : '', price: cur ? `월 ${fmtWon(COUNSEL[cur].c * 1e4)}` : `월 ${fmtWon(COUNSEL[1].c * 1e4)}~${fmtWon(COUNSEL[3].c * 1e4)}`, eff, note: `1단계 월 ${fmtWon(COUNSEL[1].c * 1e4)} · 2단계 ${fmtWon(COUNSEL[2].c * 1e4)} · 3단계 ${fmtWon(COUNSEL[3].c * 1e4)}`, ok: true, why: young ? `${x.min || 14}세부터` : '', opts });
       continue;
     }
     // 개인 매니저는 아티스트, 업무 어시스턴트는 스태프로 일하는 동안만 보인다
     if (x.side && !on && !sideNow(s, x.side)) continue;
     if (!on && a < (x.min || 14)) continue;
     const cost = subCost(s, id);
-    A.push({ sec: 'subs', t: x.n, tag: on ? '이용 중' : '', price: `월 ${x.c}만 원`, eff, note: note || '', ok: on || (a >= (x.min || 14) && s.money >= cost * 1e4), why: a < (x.min || 14) ? `${x.min || 14}세부터` : '돈이 모자라다', btn: on ? '그만두기' : '시작하기', danger: on, run: s => { s.subs[id] = !on; return on ? `${josa(x.n, '을를')} 그만뒀다.` : `${josa(x.n, '을를')} 시작했다.`; } });
+    A.push({ sec: 'subs', t: x.n, tag: on ? '이용 중' : '', price: `월 ${fmtWon(x.c * 1e4)}`, eff, note: note || '', ok: on || (a >= (x.min || 14) && s.money >= cost * 1e4), why: a < (x.min || 14) ? `${x.min || 14}세부터` : '돈이 모자라다', btn: on ? '그만두기' : '시작하기', danger: on, run: s => { s.subs[id] = !on; return on ? `${josa(x.n, '을를')} 그만뒀다.` : `${josa(x.n, '을를')} 시작했다.`; } });
   }
   for (const [id, x] of Object.entries(EQUIP)) {
     const l = eqLv(s, id);
     // 일정 칸을 늘리는 장비: 단계 없이 들여놓기·처분하기만 있다
     if (x.slot) {
-      if (l) A.push({ sec: 'equip', emo: x.ic, lv: 0.5, t: x.n, tag: '이용 중', price: '일정 한 칸 더', eff: `유지비 월 ${x.up}만 원`, note: x.d, ok: true, btn: '처분하기', danger: true, confirm: `${josa(x.n, '을를')} 처분할까요?\n일정 칸이 하나 줄고, 들인 돈은 돌려받지 못해요.`, run: s => { s.equip[id] = 0; refreshSlots(s); return `${josa(x.n, '을를')} 처분했다. 일정 칸이 하나 줄었다.`; } });
-      else if (a >= x.min) A.push({ sec: 'equip', emo: x.ic, t: x.n, price: `설치 ${fmtWon(x.c * 1e4)}`, eff: '일정 한 칸 더', note: `${x.d} · 유지비 월 ${x.up}만 원`, ok: !eqBuyWhy(s) && a >= x.min && s.money >= x.c * 1e4, why: eqBuyWhy(s) || (a < x.min ? `${x.min}세부터` : '돈이 모자라다'), btn: '들여놓기', run: s => { addMoney(s, -x.c * 1e4, x.n); s.equip[id] = 1; const n0 = s.slots.length; refreshSlots(s); return `${josa(x.n, '을를')} 들여놓았다. 이동 시간이 줄어 일정이 ${n0}칸 → ${s.slots.length}칸으로 늘었다.`; } });
+      if (l) A.push({ sec: 'equip', emo: x.ic, lv: 0.5, t: x.n, tag: '이용 중', price: '일정 한 칸 더', eff: `유지비 월 ${fmtWon(x.up * 1e4)}`, note: x.d, ok: true, btn: '처분하기', danger: true, confirm: `${josa(x.n, '을를')} 처분할까요?\n일정 칸이 하나 줄고, 들인 돈은 돌려받지 못해요.`, run: s => { s.equip[id] = 0; refreshSlots(s); return `${josa(x.n, '을를')} 처분했다. 일정 칸이 하나 줄었다.`; } });
+      else if (a >= x.min) A.push({ sec: 'equip', emo: x.ic, t: x.n, price: `설치 ${fmtWon(x.c * 1e4)}`, eff: '일정 한 칸 더', note: `${x.d} · 유지비 월 ${fmtWon(x.up * 1e4)}`, ok: !eqBuyWhy(s) && a >= x.min && s.money >= x.c * 1e4, why: eqBuyWhy(s) || (a < x.min ? `${x.min}세부터` : '돈이 모자라다'), btn: '들여놓기', run: s => { addMoney(s, -x.c * 1e4, x.n); s.equip[id] = 1; const n0 = s.slots.length; refreshSlots(s); return `${josa(x.n, '을를')} 들여놓았다. 이동 시간이 줄어 일정이 ${n0}칸 → ${s.slots.length}칸으로 늘었다.`; } });
       continue;
     }
     // 내가 배운 특기이거나, 같이 사는 자녀가 배운 특기면 보인다
@@ -379,13 +408,13 @@ function lifeActs(s) {
       // 들여놓은 장비는 한 칸: 첫 줄은 지금 효과와 처분하기, 둘째 줄은 업그레이드 (3단계 +100%가 끝)
       // 독립 전에 부모님이 지원해 주신 장비는 처분할 수 없다 (v123): 버튼 없이 한 줄만. 독립하면 내 것이라 처분할 수 있다
       const par = (s.eqPar || {})[id] && s.home.mode !== 'alone';
-      const lines = [par ? { price: `${what} 상승률 +${eqPct(l)}%`, eff: '부모님이 지원해 주셨다 · 유지비도 부모님이 낸다' } : { price: `${what} 상승률 +${eqPct(l)}%`, eff: `유지비 월 ${eqUp(id, l)}만 원`, ok: true, btn: '처분하기', danger: true, confirm: `${josa(x.n, '을를')} 처분할까요?\n들인 돈은 돌려받지 못해요.`, run: s => { s.equip[id] = 0; if (s.eqPar) delete s.eqPar[id]; return `${josa(x.n, '을를')} 처분했다.`; } }];
-      if (l < EQ_MAX) { const c = eqCost(id, l) * 1e4; lines.push({ price: `업그레이드 ${fmtWon(c)}`, eff: `상승률 +${eqPct(l)}% → +${eqPct(l + 1)}% · 유지비 월 ${eqUp(id, l)}만 → ${eqUp(id, l + 1)}만 원`, ok: !eqBuyWhy(s) && s.money >= c, why: eqBuyWhy(s) || '돈이 모자라다', btn: '업그레이드', run: s => { addMoney(s, -c, `${x.n} 업그레이드`); s.equip[id] = l + 1; return `${josa(x.n, '을를')} ${l + 1}단계로 업그레이드했다. (상승률 +${eqPct(l + 1)}%)`; } }); }
+      const lines = [par ? { price: `${what} 상승률 +${eqPct(l)}%`, eff: '부모님이 지원해 주셨다 · 유지비도 부모님이 낸다' } : { price: `${what} 상승률 +${eqPct(l)}%`, eff: `유지비 월 ${fmtWon(eqUp(id, l) * 1e4)}`, ok: true, btn: '처분하기', danger: true, confirm: `${josa(x.n, '을를')} 처분할까요?\n들인 돈은 돌려받지 못해요.`, run: s => { s.equip[id] = 0; if (s.eqPar) delete s.eqPar[id]; return `${josa(x.n, '을를')} 처분했다.`; } }];
+      if (l < EQ_MAX) { const c = eqCost(id, l) * 1e4; lines.push({ price: `업그레이드 ${fmtWon(c)}`, eff: `상승률 +${eqPct(l)}% → +${eqPct(l + 1)}% · 유지비 월 ${fmtWon(eqUp(id, l) * 1e4)} → ${fmtWon(eqUp(id, l + 1) * 1e4)}`, ok: !eqBuyWhy(s) && s.money >= c, why: eqBuyWhy(s) || '돈이 모자라다', btn: '업그레이드', run: s => { addMoney(s, -c, `${x.n} 업그레이드`); s.equip[id] = l + 1; return `${josa(x.n, '을를')} ${l + 1}단계로 업그레이드했다. (상승률 +${eqPct(l + 1)}%)`; } }); }
       else lines.push({ eff: '가장 높은 단계다' });
       A.push({ sec: 'equip', emo: x.ic, lv: l, t: x.n, tag: `${l}단계${par ? ' · 부모님이 지원해 주심' : ''}`, lines });
       continue;
     }
-    A.push({ sec: 'equip', emo: x.ic, t: x.n, price: `설치 ${fmtWon(x.c * 1e4)}`, eff: `${what} 상승률 +${eqPct(1)}%`, note: `${gear ? gear + ' · ' : ''}유지비 월 ${x.up}만 원`, ok: !eqBuyWhy(s) && s.money >= x.c * 1e4 && (x.out || eqHomeIds(s).length < eqCap(s)), why: eqBuyWhy(s) ? eqBuyWhy(s) : !x.out && eqHomeIds(s).length >= eqCap(s) ? `집에 자리가 없다 (지금 집은 ${eqCap(s)}개까지)` : '돈이 모자라다', btn: '들여놓기', run: s => { addMoney(s, -x.c * 1e4, x.n); s.equip[id] = 1; return `${josa(x.n, '을를')} 들여놓았다.`; } });
+    A.push({ sec: 'equip', emo: x.ic, t: x.n, price: `설치 ${fmtWon(x.c * 1e4)}`, eff: `${what} 상승률 +${eqPct(1)}%`, note: `${gear ? gear + ' · ' : ''}유지비 월 ${fmtWon(x.up * 1e4)}`, ok: !eqBuyWhy(s) && s.money >= x.c * 1e4 && (x.out || eqHomeIds(s).length < eqCap(s)), why: eqBuyWhy(s) ? eqBuyWhy(s) : !x.out && eqHomeIds(s).length >= eqCap(s) ? `집에 자리가 없다 (지금 집은 ${eqCap(s)}개까지)` : '돈이 모자라다', btn: '들여놓기', run: s => { addMoney(s, -x.c * 1e4, x.n); s.equip[id] = 1; return `${josa(x.n, '을를')} 들여놓았다.`; } });
   }
   for (const [id, x] of Object.entries(SURGERY)) {
     if (s.flags[id] || a < x.min) continue;
@@ -400,7 +429,7 @@ function lifeActs(s) {
   // 새 특기 배우기: 성인이 되면 아직 안 배운 특기를 직접 골라 학원에 등록할 수 있다 (석 달에 한 번)
   if (a >= 19) { const left = learnable(s);
     A.push({ sec: 'learn', t: '새 특기 배우기', price: '학원비 한 달 치', eff: '아직 안 배운 특기를 골라 학원에 등록한다', note: '석 달에 한 번', ok: a >= 19 && !s.army && left.length > 0 && !(s.cd.learn > s.t), why: a < 19 ? '성인이 된 뒤에' : s.army ? '군 복무 중' : !left.length && !skRoom(s) ? `특기가 ${SKILL_CAP}개다. 특기 칸에서 하나를 그만둬야 새로 배울 수 있다` : !left.length ? '배울 수 있는 특기를 다 배웠다' : `${s.cd.learn - s.t}개월 뒤에 다시`, btn: '고르기', run: s => { fireEvent(s, 'learn_pick', {}); return ''; } }); }
-  if (a >= 19) A.push({ sec: 'rest', autoKey: 'trip', autoMin: 450e4, autoH: '반년마다, 가진 돈이 450만 원 이상일 때 저절로 다녀온다', t: '여행 다녀오기', price: '150만 원', eff: '스트레스가 크게 풀린다', note: '반년에 한 번', ok: a >= 19 && s.money >= 150e4 && !(s.cd.trip > s.t) && !s.army, why: a < 19 ? '성인이 된 뒤에' : s.cd.trip > s.t ? '얼마 전에 다녀왔다' : '돈이 모자라다', btn: '다녀오기', run: s => { s.cd.trip = s.t + 6; return U.pick(['제주도', '부산', '오사카', '방콕', '강릉']) + '에 다녀왔다.' + fx(s, { money: -150e4, stress: -35 }); } });
+  if (a >= 19) A.push({ sec: 'rest', autoKey: 'trip', autoMin: 450e4, autoH: `반년마다, 가진 돈이 ${fmtWon(450e4)} 이상일 때 저절로 다녀온다`, t: '여행 다녀오기', price: fmtWon(150e4), eff: '스트레스가 크게 풀린다', note: '반년에 한 번', ok: a >= 19 && s.money >= 150e4 && !(s.cd.trip > s.t) && !s.army, why: a < 19 ? '성인이 된 뒤에' : s.cd.trip > s.t ? '얼마 전에 다녀왔다' : '돈이 모자라다', btn: '다녀오기', run: s => { s.cd.trip = s.t + 6; return U.pick(['제주도', '부산', '오사카', '방콕', '강릉']) + '에 다녀왔다.' + fx(s, { money: -150e4, stress: -35 }); } });
   return A;
 }
 

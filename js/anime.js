@@ -138,7 +138,7 @@ JOB_APPLY.push({
 // v207: 애니 제작사마다 따로 지원한다 (회사 특징 CO_FOCUS.ani)
 function animApplyP(s, c) { return audP(coFocus(s, 'ani', c.con, animApply(s)), ANIM_THR[c.tier]); }
 ANIME_COS.forEach((x0, i) => { const key = 'ani.' + i; JOB_APPLY.push({
-  id: 'animator_a' + i, coKey: key, pos: '작화팀 채용', trk: 'animator', g: '✏️ 애니메이터', get n() { return `${coByKey(key).n} 작화팀 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${ANIM_SAL[c.tier]}만 원`; },
+  id: 'animator_a' + i, coKey: key, pos: '작화팀 채용', trk: 'animator', g: '✏️ 애니메이터', get n() { return `${coByKey(key).n} 작화팀 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(ANIM_SAL[c.tier] * 1e4)}`; },
   show: s => !(trackOn(s, 'animator') && s.tracks.animator.mode === 'emp') && age(s) >= 18,
   h: s => lv(me(s), 'art') >= 30 ? `합격 가능성 ${fmtPct(animApplyP(s, coByKey(key)))} · 결과는 다음 달` : '그림이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'art') >= 30 && !hasQ(s, 'an_res') && !(s.cd['anim_' + key] > s.t),
@@ -272,7 +272,7 @@ CAREERS.adir = {
 // 단편 애니 (데뷔 전): 내 돈으로 넉 달 동안 만든다. 잘 나오면 영화제에서 상을 받고 제작사의 연락이 온다
 const ADIR_SHORT_COST = 300e4;
 JOB_APPLY.push({
-  id: 'adir_short', trk: 'adir', g: '📽️ 애니메이션 감독', n: '단편 애니메이션 만들기', tag: `제작비 ${fmtWon(ADIR_SHORT_COST)}`,
+  id: 'adir_short', trk: 'adir', g: '📽️ 애니메이션 감독', n: '단편 애니메이션 만들기', get tag() { return `제작비 ${fmtWon(ADIR_SHORT_COST)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
   show: s => !(trackOn(s, 'adir') && s.tracks.adir.mode !== 'indie'),
   h: s => '넉 달 동안 혼자 단편 애니를 만든다 · 잘 나오면 영화제에 걸리고 제작사에서 연락이 온다 · 일정에 애니 연출 작업을 넣어야 진도가 나간다',
   ok: s => !s.army && age(s) >= 16 && lv(me(s), 'direct') >= 20 && lv(me(s), 'art') >= 20 && s.money >= ADIR_SHORT_COST && !(trackOn(s, 'adir') && s.tracks.adir.pj),

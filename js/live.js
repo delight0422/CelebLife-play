@@ -331,7 +331,7 @@ function liveStream(sp, R, pk, z, lvl) {
   const nk = () => uniq(LV_NICK, 'nk'), ch = (pool, n) => Array.from({ length: n }, () => [uniq(LV_CHAT[pool], pool), 'chat', nk()]);
   const base = Math.max(12, Math.round((X.subs || 500) * (0.02 + 0.03 * R()) * (sub === 'debut' || sub === 'd3' || sub === 'concert' || sub === 'grad' ? 2.2 : sub === 'avatar' || sub === 'mile' ? 1.6 : sub === 'collab' ? 1.4 : 1)));
   // 후원 줄의 넷째 값은 금액(만 원): 방송 성과의 '방송 중 후원'을 셀 때 쓴다 (liveStreamStat)
-  const don = (won) => [pk(LV_CHAT.don), 'don', `${nk()}님이 ${won}만 원 후원`, won];
+  const don = (won) => [pk(LV_CHAT.don), 'don', `${nk()}님이 ${fmtWon(won * 1e4)} 후원`, won];
   // 채팅을 지우는 사람: 매니저가 있으면 매니저, 혼자 하는 개인 방송이면 그냥 지워진 채팅
   const delT = X.mgr === false ? '삭제된 채팅입니다' : '매니저가 지운 채팅입니다';
   const tone = sv === 2 ? 'good' : sv === 1 ? 'mid' : 'bad', own = LV_CHAT[sub] ? sub : tone;

@@ -728,7 +728,8 @@ const TIER_N = ['', '소형', '중형', '대형'];
 const LIFE_ACTS = {
   play: { n: '친구와 놀기', ic: '🧸', g: '생활', min: 4, stress: -5, d: '친구와 가까워진다', eff: [['스트레스', '↓', 1], ['친구', '가까워진다', 1]] },
   rest: { n: '푹 쉬기', ic: '🛌', g: '생활', min: 0, stress: -10, eff: [['스트레스', '↓↓', 1]] },
-  job: { n: '아르바이트', ic: '💼', g: '일', min: 16, stress: 4, d: '칸마다 월 100·70·50만 원', eff: [['돈', '↑', 1], ['스트레스', '↑', 0]] },
+  job: { n: '아르바이트', ic: '💼', g: '일', min: 16, stress: 4, get d() { return `칸마다 월 ${fmtWon(100e4)} · ${fmtWon(70e4)} · ${fmtWon(50e4)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
+    eff: [['돈', '↑', 1], ['스트레스', '↑', 0]] },
 };
 // 일정이 묶이는 경우 (군대, 병 등)
 const SYS_ACTS = {
@@ -792,7 +793,8 @@ const FLAVOR = [
   { c: s => age(s) >= 19 && moneyTight(s), x: '월세 날이 돌아왔다. 통장을 한참 들여다봤다.', w: s => s.home.mode === 'alone' && (s.home.type || 'monthly') === 'monthly' && !isDorm(s) ? 1 : 0 },
   // 축의금: 내 집(자가)이 없거나 본가에 생활비를 내며 살면 10만 원. 내 집이 있으면 형편대로 넣고, 많이 넣으면 평판도 오른다
   { c: s => age(s) >= 23 && !ownHouse(s) && moneyTight(s), x: '친구 결혼식에 다녀왔다. 축의금이 부담됐다.', f: { money: -100000 } },
-  { c: s => age(s) >= 23 && !ownHouse(s) && !moneyTight(s), x: '친구 결혼식에 다녀왔다. 축의금은 10만 원을 냈다.', f: { money: -100000 } },
+  { c: s => age(s) >= 23 && !ownHouse(s) && !moneyTight(s), get x() { return `친구 결혼식에 다녀왔다. 축의금은 ${fmtWon(10e4)}을 냈다.`; }, // v257
+    f: { money: -100000 } },
   { c: s => age(s) >= 23 && ownHouse(s) && moneyTight(s), x: '친구 결혼식에 다녀왔다. 대출 이자를 생각하니 축의금이 부담됐다.', f: { money: -100000 } },
   { c: s => age(s) >= 23 && ownHouse(s) && !moneyTight(s) && feelRich(s) <= 7, x: '친구 결혼식에 다녀왔다. 축의금을 넉넉히 넣었다.', f: { money: -300000, rep: 0.5 } },
   { c: s => age(s) >= 23 && ownHouse(s) && feelRich(s) >= 8, x: '친구 결혼식에 다녀왔다. 축의금을 두둑이 넣었더니 신랑 신부가 몇 번이나 고맙다고 했다. 통 큰 사람이라는 말이 돌았다.', f: { money: -1000000, rep: 1.5 } },

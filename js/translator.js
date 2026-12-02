@@ -93,7 +93,7 @@ function tlCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && TL_CO[a.kind
 function tlApplySc(s, c) { const p = me(s), F = TL_CO[c.kind] || ['video'], lang = tlBest(p); return F.reduce((a, f) => a + trQual(p, lang, f), 0) / F.length + (uniDone(s) ? 3 : 0) + empExpBonus(s, 'translator') + ((s.tracks.translator || {}).tier || 0) * 2; }
 function tlApplyP(s, key) { const c = coByKey(key); return audP(tlApplySc(s, c), TL_THR[c.tier]); }
 for (const key of tlCoKeys()) JOB_APPLY.push({
-  id: 'translator_' + key, coKey: key, pos: '번역가 채용', trk: 'translator', g: '🔤 번역가', get n() { return `${coByKey(key).n} 번역가 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${Math.round(TL_SAL[0] * TL_AGM[c.tier])}만 원부터`; },
+  id: 'translator_' + key, coKey: key, pos: '번역가 채용', trk: 'translator', g: '🔤 번역가', get n() { return `${coByKey(key).n} 번역가 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(Math.round(TL_SAL[0] * TL_AGM[c.tier]) * 1e4)}부터`; },
   show: s => !tlEmp(s) && age(s) >= 20,
   h: s => tlLv(me(s)) >= TL_NEED.emp ? `합격 가능성 ${fmtPct(tlApplyP(s, key))} · 결과는 다음 달 · ${TL_CO[coByKey(key).kind].map(f => TR_FIELD[f].n).join(' · ')} 번역을 맡는다` : `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 지원할 수 있다`,
   ok: s => !s.army && !agencyContract(s) && tlLv(me(s)) >= TL_NEED.emp && !hasQ(s, 'tl_res') && !(s.cd['tlc_' + key] > s.t),

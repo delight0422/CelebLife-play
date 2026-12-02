@@ -1327,6 +1327,7 @@ function doActivity(s, sl, i) {
 // ───── 한 달 진행 ─────
 function tick(s) {
   NAME_S = s;
+  econSync(s); // v257: 화면 금액에 곱할 물가 지수
   PULL_MID = false;
   if (s.pending || s.ended) return;
   PULL_MID = true;
@@ -1335,6 +1336,7 @@ function tick(s) {
   if (s.t % 12 === 0) onBirthday(s);
   onSchoolMonth(s);
   if (calM(s) === 0) onNewYear(s);
+  econStep(s); // v257: 물가 · 금리 — 물가 지수를 한 달 치 올리고, 숫자가 굳어 있는 돈의 실질 값을 그만큼 줄인다
   refreshSlots(s);
   applyLocks(s);
   s.slots.forEach((sl, i) => doActivity(s, sl, i));
@@ -1426,6 +1428,7 @@ function onNewYear(s) {
   // 해마다 순수익을 적어 둔다 (재정 창 연도별 탭, UI 개편 시안)
   (s.yNet = s.yNet || {})[calY(s) - 1] = Object.values(s.yinc || {}).reduce((a, v) => a + v, 0);
   s.lastYinc = s.yinc || {}; s.lastYincY = calY(s) - 1; s.yinc = {};
+  econYear(s); // v257: 물가 · 금리 — 그해 물가 상승률 · 기준금리 · 집값 · 주식 시장
   peopleYear(s);
   familyYear(s);
   elderYear(s);
@@ -1505,6 +1508,131 @@ function holBusyLog(s, hol) {
   if (s.home.mode === 'parents' && !isDorm(s)) return !why ? `밀린 일 때문에 ${hol} 연휴에도 방에서 일만 했다.` : net && why.endsWith('방송') ? `${why} 때문에 연휴 내내 방에서 거의 못 나왔다.` : `${why} 때문에 연휴 내내 아침 일찍 나가 밤늦게 들어왔다.`;
   return why ? `${why} 때문에 본가에 못 갔다.` : `밀린 일 때문에 ${hol}에 본가에 못 갔다.`;
 }
+// ───── v257: 물가 · 금리 · 내 돈 굴리기 ─────
+// 게임 안의 돈(값 · 월급 · 제작비 · 가진 돈)은 모두 '기준 해(s.econ.y0)의 돈'으로 셈한다. 화면에는 지금 물가 지수(s.econ.P → util.js PX)를 곱한 금액이 보인다
+//   그래서 값 · 임금은 해마다 물가만큼 저절로 오르는 셈이고, 숫자가 굳어 있는 돈(현금 · 빚 · 보증금 · 대출 · 빌린 돈 · 회사 돈)은 달마다 물가만큼 실질 값이 줄어든다 (econStep)
+//   해마다 1월에 그해 물가 상승률 · 기준금리 · 집값 · 주식 시장을 정한다 (econYear → econRoll). 물가 지수는 연도에 묶여 있고, 자녀로 이어 하면 그대로 물려받는다 (family.js continueAs)
+//   예전 세이브는 불러온 해를 기준 해(지수 1)로 삼는다 (migrate → econOf). 그 전 해의 기록은 지수 1로 본다
+//   s.econ = { y0 기준 해, y 마지막으로 정한 해, P 지금 지수, pi 올해 물가 상승률, r 올해 기준금리, hv 올해 내 집 값 실질 상승률,
+//              Py · piY · rY · stY {연도: 그해 지수(한 해 가운데쯤) · 물가 상승률 · 기준금리 · 주식 시장 수익률}, st [올해 달마다 주식 수익률 12개], stR 올해 주식 수익률, stC 폭락한 달(없으면 -1),
+//              inv 'dep'(예금) | 'stock'(주식), myR 올해 내가 주식에 넣어 둔 동안의 누적 배수, myM 그 달 수, sd 난수 씨앗 }
+const ECON = {
+  piAvg: 0.023, piKeep: 0.5, piSd: 0.008,               // 물가 상승률: 평균 · 전년 값이 이어지는 정도 · 해마다 흔들림
+  piShockP: 0.04, piShock: [0.03, 0.06],                // 물가 충격: 한 해에 일어날 확률 · 더해지는 폭
+  piMin: -0.005, piMax: 0.09,
+  rGap: 0.005, rKeep: 0.5, rSd: 0.002, rMin: 0.005, rMax: 0.08, // 기준금리: (물가 + rGap)을 해마다 반쯤씩 따라간다
+  depAdd: 0.003, depTax: 0.154,                         // 예금 금리 = 기준금리 + depAdd · 이자에서 떼는 이자소득세
+  debtAdd: 0.045, loanAdd: 0.015,                       // 빚 · 주택(전세) 대출 금리 = 기준금리 + 이만큼
+  stPrem: 0.05, stSd: 0.13,                             // 주식: 한 해 수익률 평균 = 물가 + stPrem (폭락 해까지 넣은 평균) · 보통 해의 흔들림 (폭락 해까지 넣으면 약 16%)
+  stCrashP: 0.05, stCrash: [-0.45, -0.25],              // 폭락 해: 확률 · 그해 수익률
+  stMin: -0.5, stMax: 0.7, stMoSd: 0.035,               // 한 해 수익률 범위 · 달마다 흔들림
+  stCrashMo: [0.55, 0.75],                              // 폭락 해에 한 달에 몰리는 몫
+  hvAvg: 0.015, hvSd: 0.03, hvMin: -0.08, hvMax: 0.10,  // 내 집 값: 물가보다 한 해에 이만큼 더 오른다 (평균 · 흔들림 · 범위)
+  invAge: 19,                                           // 이 나이부터 예금 / 주식을 고른다 (그 전에는 부모님이 만들어 준 통장 = 예금)
+};
+// 내 돈 굴리기로 생긴 돈 항목 이름 (addMoney). 형편 눈금의 '최근 1년 수입'에서는 뺀다 (life.js homeWealth — 재산은 순자산으로 이미 센다)
+const ECON_LABELS = ['예금 이자', '주식 수익', '주식 손실'];
+// 물가 · 금리는 제 난수(e.sd)로 굴린다 — 인생의 다른 운(Math.random)과 섞이지 않게 (같은 씨앗으로 돌린 시험에서 경제 말고는 그대로)
+function econRnd(e) { let a = e.sd = (e.sd + 0x6D2B79F5) | 0, t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+function econNorm(e, mean, sd) { let u = 0; while (!u) u = econRnd(e); return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * econRnd(e)); }
+function econFl(e, a, b) { return a + econRnd(e) * (b - a); }
+function econSeed(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h | 0; }
+// 그해 값 정하기. first: 기준 해 (전년 값이 없어 평균에서 시작하고, 물가 충격 · 주식 폭락은 없다)
+function econRoll(e, y, first) {
+  const C = ECON, r3 = v => Math.round(v * 1000) / 1000;
+  let pi = C.piKeep * (first ? C.piAvg : e.pi) + (1 - C.piKeep) * C.piAvg + econNorm(e, 0, C.piSd);
+  if (econRnd(e) < C.piShockP && !first) pi += econFl(e, C.piShock[0], C.piShock[1]);
+  pi = r3(U.clamp(pi, C.piMin, C.piMax));
+  const r = r3(U.clamp(C.rKeep * (first ? C.piAvg + C.rGap : e.r) + (1 - C.rKeep) * (pi + C.rGap) + econNorm(e, 0, C.rSd), C.rMin, C.rMax));
+  const hv = r3(U.clamp(econNorm(e, C.hvAvg, C.hvSd), C.hvMin, C.hvMax));
+  // 주식: 폭락 해가 아니면 평균을 조금 높여서, 폭락 해까지 넣은 평균이 물가 + stPrem이 되게 한다
+  const crash = econRnd(e) < C.stCrashP && !first, cMid = (C.stCrash[0] + C.stCrash[1]) / 2;
+  const R = r3(U.clamp(crash ? econFl(e, C.stCrash[0], C.stCrash[1]) : econNorm(e, (pi + C.stPrem - C.stCrashP * cMid) / (1 - C.stCrashP), C.stSd), C.stMin, C.stMax));
+  // 달마다: 한 해 수익률(로그)을 열두 달에 나누고 달마다 흔든다 (열두 달을 곱하면 그해 수익률). 폭락 해는 한 달에 크게 빠진다
+  const L = Math.log(1 + R), cM = crash ? Math.floor(econRnd(e) * 12) : -1, big = crash ? L * econFl(e, C.stCrashMo[0], C.stCrashMo[1]) : 0;
+  const nz = Array.from({ length: 12 }, (_, i) => i === cM ? 0 : econNorm(e, 0, C.stMoSd)), k = crash ? 11 : 12, nm = nz.reduce((a, b) => a + b, 0) / k;
+  e.st = nz.map((x, i) => Math.round((Math.exp(i === cM ? big : (L - big) / k + x - nm) - 1) * 1e5) / 1e5);
+  e.stR = R; e.stC = cM; e.myR = 1; e.myM = 0;
+  // 그해 지수: 한 해 가운데쯤의 값 (그해 기록을 그때 돈으로 보여 줄 때 쓴다 — econPy)
+  e.Py[y] = first ? e.P : Math.round(e.P * Math.sqrt(1 + pi) * 1e4) / 1e4;
+  e.pi = pi; e.r = r; e.hv = hv; e.y = y;
+  e.piY[y] = pi; e.rY[y] = r; e.stY[y] = R;
+}
+function econNew(y, seed) {
+  const e = { y0: y, y, P: 1, pi: 0, r: 0, hv: 0, Py: {}, piY: {}, rY: {}, stY: {}, st: [], stR: 0, stC: -1, inv: 'dep', myR: 1, myM: 0, sd: econSeed(String(seed) + ':' + y) };
+  econRoll(e, y, true);
+  return e;
+}
+// 예전 세이브 · 시험용 상태에는 없을 수 있다: 지금 해를 기준 해(지수 1)로 만든다
+function econOf(s) { return s.econ || (s.econ = econNew(calY(s), s.id + ':' + s.t)); }
+function econSync(s) { PX = econOf(s).P; }
+// 그해 지수 · 그 달(t)이 든 해의 지수: 기준 해보다 앞선 해는 1, 올해는 지금 지수
+function econPy(s, y) { const e = s && s.econ; if (!e) return 1; if (y == null || y >= calY(s)) return e.P; const v = e.Py[y]; return v > 0 ? v : y < e.y0 ? 1 : e.P; }
+function econPt(s, t) { return econPy(s, s.birthYear + Math.floor((s.birthMonth + t) / 12)); }
+// 지난 해(y) · 지난 달(t)의 돈을 그때 금액으로
+function fmtWonY(s, n, y) { return fmtWonP(n, econPy(s, y)); }
+function fmtWonT(s, n, t) { return fmtWonP(n, econPt(s, t)); }
+// 금리 (한 해, 명목)
+function econDepRate(s) { return econOf(s).r + ECON.depAdd; }
+function econDebtRate(s) { return econOf(s).r + ECON.debtAdd; }
+function econLoanRate(s) { return econOf(s).r + ECON.loanAdd; }
+function econPct(v) { return (Math.round(Math.abs(v) * 1000) / 10).toFixed(1) + '%'; }
+function econPctS(v) { return (v < 0 ? '-' : '+') + econPct(v); }
+function econMove(v) { return Math.abs(v) < 0.0005 ? '제자리였다' : `${econPct(v)} ${v > 0 ? '올랐다' : '내렸다'}`; }
+// 내 돈이 들어 있는 곳: 19세 전에는 늘 예금 (부모님이 만들어 준 통장 — holBankNote)
+function econInv(s) { return age(s) >= ECON.invAge && econOf(s).inv === 'stock' ? 'stock' : 'dep'; }
+// 해마다 1월 (onNewYear): 그해 값을 정하고 기록 한 줄. 자녀로 이어 한 첫해처럼 이미 정한 해면 넘어간다
+function econYear(s) {
+  const e = econOf(s), y = calY(s);
+  if (y <= e.y) return;
+  const pi0 = e.pi, R0 = e.stR;
+  econRoll(e, y);
+  if (age(s) >= ECON.invAge) addLog(s, `📰 작년 물가는 ${econMove(pi0)}. 올해 기준금리는 ${econPct(e.r)}다.` + (econInv(s) === 'stock' ? ` 작년 주식 시장은 한 해 동안 ${econMove(R0)}.` : ''), 'news');
+}
+// 달마다 (tick, 1월이면 econYear 다음): 물가 지수를 한 달 치 올리고, 숫자가 굳어 있는 돈의 실질 값을 그만큼 줄인다
+//   현금 · 빚 · 보증금(전세금) · 주택 대출 · 가족과 친구에게 빌린 돈 · 회사 분야별 돈. 화면 금액(실질 × 지수)은 그대로다
+//   수입 · 지출이 아니라서 addMoney · coOut을 거치지 않는다 (통계에 잡히지 않는다)
+//   연습생 · 제작 비용(갚을 비용)과 회사 장부에 쌓인 숫자(넣은 돈 · 꺼낸 돈 · 쌓인 이익 · 자본금 · 이월 손해 · 낼 법인세)도 숫자가 굳은 돈이라 같이 줄인다
+//   여러 해 고정 계약(CEO 기본급 · 고용 CEO 월급 · 전담 편집자 월급 · 전속 감독 계약금 · 광고 모델료)은 계약할 때 금액으로 굳는다:
+//     달마다 물가만큼 줄이면 '실질 = 금액 × 계약 때 지수 ÷ 지금 지수'와 같아서, 화면 금액은 계약 동안 그대로다. 다시 계약하면 그때 금액으로 새로 적힌다
+//     고용 CEO의 순이익 목표(계약 때 회사 형편 b0 · fx0에서 나온다)도 계약 때 금액이라 같이 줄인다. 팬 · 평판 · 데뷔 목표는 돈이 아니라서 그대로다
+//     일반 직원 월급은 줄이지 않는다 (해마다 물가만큼 연봉이 오르는 셈). 내 회사 CEO의 목표(C.goal)는 해마다 다시 정해서 그대로 둔다
+function econStep(s) {
+  const e = econOf(s), g = Math.pow(1 + e.pi, 1 / 12), d = v => Math.round(v / g);
+  const dk = (o, ks) => { if (o) for (const k of ks) if (typeof o[k] === 'number' && o[k]) o[k] = d(o[k]); };
+  e.P *= g; PX = e.P;
+  if (g === 1) return;
+  s.money = d(s.money);
+  if (s.debt > 0) s.debt = d(s.debt);
+  dk(s.home, ['deposit', 'loan']);
+  for (const k of ['sibLoan', 'friendLoan']) dk(s[k], ['left', 'pay']);
+  const T = s.tracks || {};
+  for (const id of ['idol', 'solo', 'band']) dk(T[id], ['debt']);
+  if (T.editor && T.editor.mode === 'ded') dk(T.editor, ['sal']);
+  if (T.director && T.director.mode === 'excl') dk(T.director, ['bonus']);
+  if (T.adir) dk(T.adir.pj, ['fee']); // 애니 감독 연출료: 계약 때 절반, 끝날 때 나머지를 받는다
+  for (const b of s.brands || []) dk(b, ['fee']);
+  const t = T.agency;
+  if (t && t.f && trackOn(s, 'agency')) {
+    dk(t, ['inv', 'out']); dk(t.hire, ['sal', 'fx0']); if (t.hire && t.hire.dir === 'profit') dk(t.hire, ['b0', 'goal']);
+    for (const f in t.f) { const F = t.f[f]; dk(F, ['money', 're', 'cap', 'loss', 'lastTax', 'taxMid']); if (F.tax && !F.tax.paid) dk(F.tax, ['base', 'due', 'mid']); dk(F.ceo, ['sal', 'full']); }
+    for (const G of t.groups || []) dk(G, ['debt']);
+    if (typeof coSync === 'function') coSync(t);
+  }
+}
+// 달마다 (livingMoney): 내 돈 굴리기 — 0보다 많은 내 돈 전부가 고른 쪽에 들어 있다고 본다
+//   예금: 이자소득세를 뗀 이자 · 주식: 그달 시장 수익률만큼 (세금 없음). 업계에서 번 돈(s.earned) · 직업 수입에는 넣지 않는다 (addMoney의 ent 없이)
+//   회사 분야별 돈은 법인 예금처럼 예금 금리를 받는다 (이자소득세 없이 회사 수입으로 잡혀 법인세를 낸다)
+function econMoneyMonth(s) {
+  const e = econOf(s), m = calM(s), stock = econInv(s) === 'stock';
+  if (s.money > 0) {
+    if (stock) { const k = e.st[m] || 0, v = Math.round(s.money * k); if (v) addMoney(s, v, ECON_LABELS[v > 0 ? 1 : 2]); e.myR = (e.myR || 1) * (1 + k); e.myM = (e.myM || 0) + 1; }
+    else { const v = Math.round(s.money * econDepRate(s) / 12 * (1 - ECON.depTax)); if (v > 0) addMoney(s, v, ECON_LABELS[0]); }
+  }
+  if (e.stC === m && age(s) >= ECON.invAge) addLog(s, `📰 주식 시장이 크게 무너졌다. 이번 달에만 ${econPct(e.st[m])} 떨어졌다.` + (stock && s.money > 0 ? ' 주식에 넣어 둔 내 돈도 그만큼 줄었다.' : ''), 'news');
+  const t = s.tracks && s.tracks.agency;
+  if (t && t.f && trackOn(s, 'agency') && t.st === 'active' && typeof coIn === 'function') for (const f in t.f) if (t.f[f].money > 0) coIn(t, t.f[f].money * econDepRate(s) / 12, '예금 이자', f);
+}
 function livingMoney(s) {
   const a = age(s), m = calM(s);
   if ((m === 1 || m === 8) && !s.army) {
@@ -1524,7 +1652,8 @@ function livingMoney(s) {
   if (a >= 19 && !s.army) {
     if (!isDorm(s)) housingMonth(s);
   }
-  if (s.debt > 0) s.debt += Math.round(s.debt * 0.005);
+  econMoneyMonth(s); // v257: 내 돈 굴리기 (예금 이자 · 주식 수익) · 회사 돈 예금 이자
+  if (s.debt > 0) s.debt += Math.round(s.debt * econDebtRate(s) / 12); // v257: 빚 이자는 기준금리를 따라간다 (예전엔 늘 월 0.5%)
   if (s.money < 0) { s.debt += -s.money; s.money = 0; }
   if (s.debt > 0 && s.money > 0) {
     const reserve = a >= 19 ? REGION_BY[s.region].rent * 2e4 : 0;
@@ -1643,6 +1772,7 @@ function newLife() {
   for (const id of CAREER_IDS) s.tracks[id] = { st: 'none' };
   s.trend = U.pick(TRENDS); rollTV(s);
   s.awPremCut = true;
+  s.econ = econNew(s.birthYear, s.id); econSync(s); // v257: 물가 · 금리 — 태어난 해가 기준 해 (지수 1)
   return s;
 }
 // 이름은 주인공 사람 객체에 있다
@@ -1650,6 +1780,7 @@ function myName(s) { return me(s).name; }
 function myGender(s) { return me(s).g; }
 function startLife(s) {
   NAME_S = s; // v228: 첫 달이 지나기 전에도 이번 인생을 기억한다
+  econSync(s); // v257
   const r = REGION_BY[s.region], p = me(s);
   addLog(s, `${s.birthYear}년 ${s.birthMonth + 1}월, ${s.place}의 ${wealthWord(s.wealth)} 집에서 ${p.g === '여' ? '딸' : '아들'}로 태어났다. 이름은 ${p.name}.`, 'birth');
   const sib = s.olderSib ? `위로 ${p.g === '여' ? '언니·오빠' : '형·누나'}가 ${s.olderSib}명 있다. ` : '';
@@ -1685,6 +1816,10 @@ function migrate(s) {
   for (const k of ['solo', 'band']) { const t = s.tracks && s.tracks[k]; if (t && t.st === 'indie' && t.exAg == null && t.hist && t.hist.length && typeof AG !== 'undefined') { const n = String(t.hist[t.hist.length - 1]).replace(/ \([^)]*\)$/, ''), a = Object.values(AG).find(x => x && x.n === n); if (a) t.exAg = a.id; } } // v233: 직전 소속사
   { const t = s.tracks && s.tracks.solo; if (t && t.st === 'signed' && t.sayM == null) t.sayM = (s.log || []).some(l => l.e === 'solo_contract' && l.t >= s.t - (t.months || 0) - 1 && /재계약했다/.test(l.x || '')) ? 48 : 0; }
   NAME_S = s; // v228: 저장을 불러온 직후(첫 달이 지나기 전)에도 제목이 겹치는지 · 계절에 맞는지 볼 수 있게 (예전엔 한 달이 지나야 기억했다)
+  // v257: 물가 · 금리 — 예전 세이브는 불러온 해를 기준 해(지수 1)로 삼는다. 금액이 갑자기 달라지지 않고, 그 전 해의 기록도 그대로 보인다
+  //   이미 남아 있는 정산서 · 곡 카드에는 지수 1을 적어 둔다 (앞으로 물가가 올라도 그때 금액 그대로 보이게)
+  if (!s.econ) { const seen = new WeakSet(), walk = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (Array.isArray(o)) { for (const x of o) walk(x); return; } if (o.px == null && ((Array.isArray(o.rows) && 'note' in o) || (Array.isArray(o.lines) && 'peak' in o && 'pay' in o))) o.px = 1; for (const k in o) walk(o[k]); }; for (const k of ['works', 'bills', 'tracks', 'queue', 'pending', 'inbox', 'projects']) walk(s[k]); }
+  { const e = econOf(s); for (const k of ['Py', 'piY', 'rY', 'stY']) e[k] = e[k] || {}; if (!(e.P > 0)) e.P = 1; if (!Array.isArray(e.st)) e.st = []; if (e.inv !== 'stock') e.inv = 'dep'; econSync(s); }
   // v153: 컴백 회의 · 타이틀곡 고르기 창이 기획 창으로 바뀌었다 (줄 서 있던 것 · 떠 있던 것을 옮긴다)
   for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) if (q.id === 'co_cb' || q.id === 'co_song') { q.id = 'co_plan'; q.d = { gid: q.d && q.d.gid, debut: !!(q.d && q.d.debut) }; }
   if (!s.pfRen) { pfRename(s); s.pfRen = 1; }
@@ -1987,7 +2122,7 @@ function getHall() { try { return pfRename(JSON.parse(localStorage.getItem(HALL_
 function addHall(s, ep) {
   try {
     const h = getHall(), p = me(s);
-    h.unshift({ id: s.id, name: p.name, g: p.g, by: s.birthYear, gen: s.gen, kind: ep.kind, retireAge: ep.retireAge, deathAge: ep.deathAge, title: ep.title, summary: ep.summary, lines: ep.lines, peakFans: s.peak.fans, earned: s.earned, awards: s.awards.length, at: Date.now(), soul: soulCard(s, ep) });
+    h.unshift({ id: s.id, name: p.name, g: p.g, by: s.birthYear, gen: s.gen, kind: ep.kind, retireAge: ep.retireAge, deathAge: ep.deathAge, title: ep.title, summary: ep.summary, lines: ep.lines, peakFans: s.peak.fans, earned: s.earned, px: econOf(s).P, awards: s.awards.length, at: Date.now(), soul: soulCard(s, ep) }); // v257: px — 번 돈을 그때 금액으로 보여 줄 물가 지수
     localStorage.setItem(HALL_KEY, JSON.stringify(h.slice(0, 60)));
   } catch (e) { }
   SOULS = null;
@@ -2060,7 +2195,7 @@ function endBadges(s) {
   const B = [], f = Math.max(s.peak.fans || 0, totalFans(s)), jobs = new Set((s.careerLog || []).map(c => c.id).concat(Object.keys(s.carOn || {}))).size;
   if (f >= 1e6) B.push(['⭐', '밀리언 스타']); else if (f >= 1e5) B.push(['⭐', '이름난 얼굴']);
   if (s.awards.length >= 10) B.push(['🏆', '트로피 수집가']); else if (s.awards.length >= 1) B.push(['🏆', '수상자']);
-  if (s.earned >= 1e10) B.push(['💰', '백억 클럽']); else if (s.earned >= 1e9) B.push(['💰', '십억 클럽']);
+  { const en = s.earned * econOf(s).P; if (en >= 1e10) B.push(['💰', '백억 클럽']); else if (en >= 1e9) B.push(['💰', '십억 클럽']); } // v257: 화면에 보이는 금액 기준
   if (jobs >= 5) B.push(['🎭', '팔방미인']);
   if (s.works.length >= 100) B.push(['📚', '다작왕']);
   if (kids(s).length >= 3) B.push(['👶', '다둥이 부모']);

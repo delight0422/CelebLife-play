@@ -274,7 +274,7 @@ JOB_APPLY.push({
 // v207: 영상 제작사마다 따로 지원한다. 큰 회사일수록 문턱이 높다 (소형 29 · 중형 32 · 대형 35). 회사 특징 (CO_FOCUS.prod)
 function dirAdP(s, c) { return audP(coFocus(s, 'prod', c.con, dirScore(s)), 26 + c.tier * 3); }
 PROD_COS.forEach((x0, i) => { const key = 'prod.' + i; JOB_APPLY.push({
-  id: 'director_ad_p' + i, coKey: key, pos: '연출부 지원 (조감독)', trk: 'director', g: '🎥 연출감독', get n() { return `${coByKey(key).n} 연출부 지원 (조감독)`; }, get tag() { return `${TIER_N[coByKey(key).tier]} · 월급 200만 원`; },
+  id: 'director_ad_p' + i, coKey: key, pos: '연출부 지원 (조감독)', trk: 'director', g: '🎥 연출감독', get n() { return `${coByKey(key).n} 연출부 지원 (조감독)`; }, get tag() { return `${TIER_N[coByKey(key).tier]} · 월급 ${fmtWon(200e4)}`; },
   show: s => !(trackOn(s, 'director') && (s.tracks.director.mode === 'ad' || s.tracks.director.mode === 'excl' || s.tracks.director.tier >= 3)) && age(s) >= 20,
   h: s => lv(me(s), 'direct') >= 25 ? `합격 가능성 ${fmtPct(dirAdP(s, coByKey(key)))} · 결과는 다음 달` : '연출이 25레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && lv(me(s), 'direct') >= 25 && !agencyContract(s) && !hasQ(s, 'dir_ad_res') && !(s.cd['dirAd_' + key] > s.t) && !(trackOn(s, 'director') && s.tracks.director.proj),
@@ -284,7 +284,7 @@ PROD_COS.forEach((x0, i) => { const key = 'prod.' + i; JOB_APPLY.push({
 E({
   id: 'dir_ad_res', cat: '채용', title: '연출부 채용 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
-  text: (s, d) => d.pass ? `${d.co} 연출부에서 조감독으로 일해 보자는 연락이 왔다. 월급은 200만 원.` : `${d.co} 연출부 채용에 떨어졌다.`,
+  text: (s, d) => d.pass ? `${d.co} 연출부에서 조감독으로 일해 보자는 연락이 왔다. 월급은 ${fmtWon(200e4)}.` : `${d.co} 연출부 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '들어간다', nj: 'director', nm: ['emp'], ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => { if (trackOn(s, 'director')) Object.assign(s.tracks.director, { mode: 'ad', co: d.co, sal: 200e4, adM: 0 }); else startDirector(s, { mode: 'ad', co: d.co, sal: 200e4 }); return `${d.co} 연출부에 조감독으로 들어갔다.`; } },
     { t: '거절한다', f: () => '연출부 제안을 거절했다.' },

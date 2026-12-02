@@ -77,7 +77,7 @@ function tuMove(s, d) {
   return `${josa(was, '을를')} 떠나 ${josa(d.co, '으로')} 옮겼다.${kind === 'ol' ? `${d.sign ? ` 계약금 ${fmtWon(d.sign)}.` : ''} 계약 3년.` : ' 따라온 수강생도 있다.'}`;
 }
 function tuBookTitle(subj) { return freshName(() => `${subj} ${U.pick(['개념', '기출', 'N제', '파이널', '필기 노트', '실전 모의고사'])} ${U.pick(['완성', '정복', '끝장', '바이블', '마스터', '한 권'])}`); }
-function tuTerms(kind, coT) { return kind === 'ol' ? `매달 최저 ${fmtWon(TU_OL_MG[coT])} 보장 · 강의 수익의 ${Math.round(TU_OL_SHARE[coT] * 100)}% · 계약 3년` : `수강료 ${TU_FEE[coT]}만 원의 ${Math.round(TU_SHARE * 100)}%`; }
+function tuTerms(kind, coT) { return kind === 'ol' ? `매달 최저 ${fmtWon(TU_OL_MG[coT])} 보장 · 강의 수익의 ${Math.round(TU_OL_SHARE[coT] * 100)}% · 계약 3년` : `수강료 ${fmtWon(TU_FEE[coT] * 1e4)}의 ${Math.round(TU_SHARE * 100)}%`; }
 
 CAREERS.tutor = {
   n: '강사', ic: '👩‍🏫', auto: true,
