@@ -70,6 +70,11 @@ function chartRankOf(pw) {
 // 음반은 팬 수 × 구매율에 곡의 힘을 곱한다 (0.7~1.3배)
 function albBuyMul(pure) { return U.clamp(1 + (pure - CHART_MID) / 50, 0.7, 1.3); }
 const CHART_MID = 70;
+// v253: 순위에 따른 음원 매출 (한 곡, 회사 몫을 떼기 전) — 실제 음원 수익 추정치에 맞췄다. k / (순위 + d) - m: 순위가 높을수록 기울기가 커지는 곡선
+//   1위 약 12억 · 3위 약 8억 · 6위 약 5.6억 · 10위 약 3.8억 · 20위 약 2억 · 50위 약 0.6억 · 100위 약 0.1억. 순위 밖은 0
+//   밴드(v253) · 아이돌 컴백 · 역주행(v254)이 같이 쓴다. 예전에는 일직선 (101 - 순위) × 250만 · 400만 · 600만
+const CHART_REV = { k: 58.3e8, d: 3.68, m: 0.46e8 };
+function chartRev(peak) { return peak ? Math.max(0, Math.round(CHART_REV.k / (peak + CHART_REV.d) - CHART_REV.m)) : 0; }
 function chartRank(s, sc, fans) {
   const pure = songPure(sc, fans), pub = chartPub(pure), fd = chartFandom(fans, pure), pw = pub + fd;
   let peak = chartRankOf(pw), by = null;
@@ -1177,7 +1182,7 @@ E({
       // v224: 역주행 순위도 화력으로 (music.js chartRank): 화제가 된 뒤의 그룹 팬으로 셈하고, 처음 냈을 때 순위보다 낮게 나오지는 않는다
       d.peak = chartRank(s, U.clamp(best.sc + 2 + mag * 12 + U.normal(0, 4), 0, 100), d.gf).peak;
       { const old = best.card && best.card.peak; if (old && (!d.peak || d.peak > old)) d.peak = old; }
-      if (d.peak) d.pay = memberIncome(s, t, (101 - d.peak) * 600e4, '역주행 음원 정산');
+      if (d.peak) d.pay = memberIncome(s, t, chartRev(d.peak), '역주행 음원 정산'); // v254: 순위 몫은 컴백 · 밴드와 같은 곡선
       if (d.peak === 1 && !s.flags.no1) { s.flags.no1 = true; milestone(s, `${age(s)}세에 ${g.name}의 ${josa(`「${best.title}」`, '이가')} 역주행해 음원 차트 1위에 올랐다.`); }
     }
     t.buzz = 24; t.buzzB = 4 + mag * 6;
@@ -1307,7 +1312,7 @@ function idolRelease(s, t, c, debut, a) {
   const lyD = loyAlbum(g, q, t.months / 12);
   // 앨범 제작비: 아직 작은 그룹에는 회사도 돈을 덜 쓴다 (그룹 팬 30만 명이 되면 다 쓴다)
   t.debt += [0, 1.2e8, 2.5e8, 4e8][t.tier] * (0.45 + 0.55 * Math.min(1, gf / 3e5)) / (g.members.length + 1);
-  const pay = memberIncome(s, t, albums * 14000 + (peak ? (101 - peak) * 400e4 : 0), '앨범·음원 정산');
+  const pay = memberIncome(s, t, albums * 14000 + chartRev(peak), '앨범·음원 정산'); // v254: 순위 몫도 밴드와 같은 곡선
   // 내 곡 · 가사 (v154): 예전에는 주사위로 이름이 올랐다. 이제 '자작곡 쓰기 · 가사 쓰기'를 켜 두고 심사 · 선정을 거쳐 실려야 한다
   const wrote = a ? albRoyalty(s, a, sc, 'idol').txt : '';
   // 그 컨셉으로 활동하는 것만으로도 컨셉 숙련도가 조금 오른다 (직접 작곡의 30%)
@@ -2053,14 +2058,11 @@ NEGO.band = {
 // 계약을 중간에 깨면 남은 기간만큼 위약금을 문다 (밴드는 인디로 돌아간다)
 function bandBreakPen(t) { return Math.max(500e4, Math.max(0, t.contract - t.cm) * 50e4 * t.tier); }
 // 기획사 밴드 정산 (아이돌과 같은 방식): 회사 몫을 떼고 멤버 수로 나눈다. 연습생 비용과 제작비를 다 갚기 전에는 비용부터 갚는다
-// v253: 앨범 제작비를 줄였다 (예전 0.4억 · 0.8억 · 1.3억). 곡 매출(BAND_SALE)이 줄어든 만큼 같이 줄여, 비용을 갚는 데 걸리는 시간은 예전과 비슷하다
+// v253: 앨범 제작비를 줄였다 (예전 0.4억 · 0.8억 · 1.3억). 밴드 곡 매출(BAND_SALE 앨범 · chartRev 음원)이 줄어든 만큼 같이 줄여, 비용을 갚는 데 걸리는 시간은 예전과 비슷하다
 const BAND_PROD = [0, 0.15e8, 0.3e8, 0.5e8];
 // v253: 밴드 곡 매출 (회사 몫을 떼기 전) — 실제 음원 수익 추정치에 맞췄다
-//   lo ~ hi: 앨범을 사는 팬의 비율 (예전 0.15 ~ 0.3). 밴드는 실물 앨범보다 공연으로 번다
-//   k · d · m: 순위에 따른 음원 매출 k / (순위 + d) - m — 순위가 높을수록 기울기가 커지는 곡선 (예전 (101 - 순위) × 250만은 일직선)
-//              1위 약 12억 · 3위 약 8억 · 6위 약 5.6억 · 10위 약 3.8억 · 20위 약 2억 · 50위 약 0.6억 · 100위 약 0.1억. 순위 밖은 0
-const BAND_SALE = { lo: 0.04, hi: 0.07, k: 58.3e8, d: 3.68, m: 0.46e8 };
-function bandChartRev(peak) { return peak ? Math.max(0, Math.round(BAND_SALE.k / (peak + BAND_SALE.d) - BAND_SALE.m)) : 0; }
+//   lo ~ hi: 앨범을 사는 팬의 비율 (예전 0.15 ~ 0.3). 밴드는 실물 앨범보다 공연으로 번다. 순위에 따른 음원 매출은 chartRev (아이돌과 같이 쓴다)
+const BAND_SALE = { lo: 0.04, hi: 0.07 };
 // 정산서를 남긴다 (v118 UI C2). 비용을 다 갚는 순간은 창으로 (C4)
 function bandIncome(s, t, rev, label) {
   const n = bandMembers(s, t).length + 1;
@@ -2300,7 +2302,7 @@ E({
       d.signed = true; d.fromTr = !!t.fromTr;
       t.debt = (t.debt || 0) + BAND_PROD[t.tier] * (0.45 + 0.55 * Math.min(1, t.b.f / 1e5)) / (bandMembers(s, t).length + 1);
       const albums = Math.round(t.b.f * U.fl(BAND_SALE.lo, BAND_SALE.hi) * albBuyMul(ck.pure)); // v253
-      d.pay = bandIncome(s, t, albums * 14000 + bandChartRev(d.peak), '앨범·음원 정산'); d.debt = t.debt; d.gross = t.gross;
+      d.pay = bandIncome(s, t, albums * 14000 + chartRev(d.peak), '앨범·음원 정산'); d.debt = t.debt; d.gross = t.gross;
       if (t.lastBill) { t.lastBill.t = `「${d.title}」 앨범 · 음원 정산`; d.bill = t.lastBill; }
     }
     if (d.c) cmGain(s, d.c, 3); // 아이돌처럼 그 컨셉으로 활동만 해도 숙련도 +3 (v116 버그 7)
