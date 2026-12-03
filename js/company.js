@@ -2595,7 +2595,8 @@ const CO_SUB_REP = [10, 10, 14, 18, 24, 30, 36];
 // v264: 새 회사의 시작 평판은 경력이 아니라 그 분야에서의 인기로 정한다 (v213의 '그 분야 일을 해 본 적이 없으면 절반'을 없앴다)
 //   사용자: "경력 말고 그 분야에서 인기가 압도적으로 많으면 조금 높게 시작하는 정도로 · 마케팅 팀장으로 30년 일했다고 대중이 새 회사에 관심 갖지 않잖아"
 //   바탕: 첫 회사 5 (아무도 모르는 회사), 자회사는 그룹 등급 값 그대로(CO_SUB_REP, v169). 그 위에 그 분야 직업(CO_EXP)으로 모은 팬
-//   (s.jf — 아이돌로 활동 중이면 그룹 팬의 20%도)이 톱스타(100만)를 넘으면 조금씩, 1천만이면 +5 — 갈수록 가파른 곡선. 화면에는 따로 알리지 않는다
+//   (s.jf — 아이돌로 활동 중이면 그룹 팬의 20%도)이 10만을 넘으면 조금씩, 톱스타(100만)면 +5 — 갈수록 가파른 곡선. 화면에는 따로 알리지 않는다
+//   v265: 1천만에서 다 받던 것을 100만으로 낮췄다 (사용자: "한국 한정으로 1천만이면 사실상 세계 최고의 유명인인데 일반인보다 겨우 2배 평판 높은 게 맞나 / 좀 줄여야 될 거 같지 않아?")
 const CO_EXP = { music: ['idol', 'band', 'solo', 'player', 'composer', 'lyricist', 'producer', 'anr', 'trainer', 'dancer', 'marketer'], vidol: ['vidol', 'youtube', 'editor'], mcn: ['youtube', 'vidol', 'editor'], video: ['actor', 'director', 'writer', 'acttrainer', 'variety', 'editor', 'model'], anime: ['animator', 'adir', 'voice', 'webtoon', 'webnovel', 'illust'], label: ['band', 'solo', 'player', 'composer', 'lyricist', 'producer', 'anr', 'idol'] }; // 그 분야 인기를 셀 직업 (팬이 없는 스태프 직업은 0으로 셈)
 function coFieldFans(s, f) {
   const J = s.jf || {}, L = CO_EXP[f] || [], t = s.tracks.idol;
@@ -2603,7 +2604,7 @@ function coFieldFans(s, f) {
   if (L.includes('idol') && t && t.st === 'active' && t.g && typeof groupFans === 'function') n += groupFans(t.g) * 0.2;
   return n;
 }
-function coPopB(s, f) { const x = U.clamp(Math.log10(1 + coFieldFans(s, f)) - 6, 0, 1); return x * x; } // 0~1: 팬 100만 0 · 200만 0.09 · 500만 0.49 · 1천만 1
+function coPopB(s, f) { const x = U.clamp(Math.log10(1 + coFieldFans(s, f)) - 5, 0, 1); return x * x; } // 0~1: 팬 10만 0 · 20만 0.09 · 50만 0.49 · 100만 1
 const CO_POP_REP = 5;
 function coStartRep(s, f, base) { return base + Math.round(CO_POP_REP * coPopB(s, f)); }
 function coSubRep(t) { return CO_SUB_REP[Math.max(coRank(t), t.rankMax || 0)] || 10; }
