@@ -36,6 +36,8 @@ function sangSongs(s) { return (s.works || []).some(w => w.type === '싱글' || 
 function madeSongs(s) { return ['composer', 'producer', 'solo', 'band'].some(id => trackOn(s, id)) && (wroteSongs(s) || sangSongs(s)); }
 // 표절 의혹이 난 곡을 내가 썼는지: 논란이 시작될 때 정해 둔다 (own)
 function plOwn(s) { return s.scandal && s.scandal.own != null ? !!s.scandal.own : wroteSongs(s); }
+// v266: 노래를 부르지 않는 밴드 멤버(기타 · 키보드 · 베이스 · 드럼)는 '내가 부른 곡'이 아니라 '우리 밴드 곡'으로 (지금 솔로 가수로도 활동하면 부른 사람). 논란이 시작될 때 정해 둔다 (sang)
+function plSang(s) { if (s.scandal && s.scandal.sang != null) return !!s.scandal.sang; const b = s.tracks.band; return !(trackOn(s, 'band') && !trackOn(s, 'solo') && b && b.b && b.b.my && b.b.my !== 'vocal'); }
 
 // 논란 종류. who: 걸릴 수 있는지, w: 얼마나 자주, truth: 진실, sev: 무게(1~3)
 // claim: 사람들이 하는 말, know: 실제로는 어떤지 (claim 바로 뒤에 이어 붙는 문장), lab: 대응 버튼 이름 바꾸기, soft: 잘못은 아닌 일(열애·신상)
@@ -89,7 +91,11 @@ const SC = {
   plagiarism: {
     // v224: 곡을 쓴 적이 없는 가수는 '내가 부른 곡'으로 (곡을 쓴 사람이 따로 있어 무게도 가볍다)
     n: '표절 의혹', who: s => madeSongs(s), w: () => 1, truth: () => U.chance(0.15) ? 'real' : U.chance(0.6) ? 'half' : 'fake', sev: s => plOwn(s) ? 2 : 1,
-    claim: s => plOwn(s) ? '내가 만든 곡이 외국 노래와 비슷하다는 비교 영상이 올라왔다.' : '내가 부른 곡이 외국 노래와 비슷하다는 비교 영상이 올라왔다. 곡을 쓴 사람은 따로 있지만, 사람들은 노래를 부른 나를 먼저 찾았다.',
+    claim: s => plOwn(s) ? '내가 만든 곡이 외국 노래와 비슷하다는 비교 영상이 올라왔다.' : plSang(s) ? '내가 부른 곡이 외국 노래와 비슷하다는 비교 영상이 올라왔다. 곡을 쓴 사람은 따로 있지만, 사람들은 노래를 부른 나를 먼저 찾았다.' : '우리 밴드 곡이 외국 노래와 비슷하다는 비교 영상이 올라왔다. 곡을 쓴 사람은 따로 있지만, 사람들은 밴드 멤버인 나에게도 따져 묻는다.',
+    // v266: 증거를 모을 때 글 (다른 논란은 '대화 기록과 사진, 함께 있던 사람들의 말')
+    // v266: 해명이 받아들여질 때 글 (다른 논란은 '함께 있던 사람들이 내 말을 뒷받침해 줬다')
+    clearDeny: '해명 뒤에 두 곡을 나란히 들어 본 작곡가들이 흔한 코드 진행일 뿐이라고 짚어 줬다. 처음 비교 영상을 올린 사람이 영상을 내리고 사과했다.',
+    prove: s => plOwn(s) ? '증거를 모으기 시작했다. 곡을 쓰던 작업 파일과 데모 녹음, 날짜가 남은 기록을 찾는다.' : '증거를 모으기 시작했다. 곡을 쓴 작곡가에게 작업 파일과 데모 녹음을 받아 두 곡을 나란히 비교한다.',
     know: { fake: '하지만 전혀 다른 곡이다. 흔한 코드 진행 하나가 겹칠 뿐이다.',
       half: s => plOwn(s) ? '그 노래를 즐겨 듣긴 했다. 나도 모르게 비슷해졌을 수도 있다.' : '곡을 쓴 작곡가에게 물어보니 그 노래를 즐겨 듣긴 했다고 한다. 자기도 모르게 비슷해졌을 수도 있다고 했다.',
       real: s => plOwn(s) ? '마감에 쫓겨 그 노래를 많이 따라 한 게 맞다.' : '곡을 쓴 작곡가에게 물어보니, 마감에 쫓겨 그 노래를 많이 따라 했다고 털어놓았다.' },
@@ -202,7 +208,7 @@ function scCmN(id) { return SC[id].cm || SC[id].n; }
 function startScandal(s, id, truth) {
   const T = SC[id];
   s.scandal = { id, truth: truth || T.truth(s), t: s.t };
-  if (id === 'plagiarism') s.scandal.own = wroteSongs(s) ? 1 : 0;
+  if (id === 'plagiarism') { s.scandal.own = wroteSongs(s) ? 1 : 0; s.scandal.sang = plSang(s) ? 1 : 0; }
   queueEv(s, 'scandal', 0, {}, true);
 }
 // v237: 무책임한 하차 논란. 이미 다른 논란이 진행 중이면 덮어쓰지 않고, 그 논란이 끝난 뒤에 터진다 (달마다 다시 본다)
@@ -286,7 +292,7 @@ E({
       { t: L.apo || '사과문을 낸다', f: go('apo', 1, `${T.n}에 대해 ${L.apo ? '입장을 밝혔다.' : '사과문을 올렸다.'}`) },
       { t: L.deny || '사실이 아니라고 해명한다', f: go('deny', 1, `${T.n}에 대해 사실이 아니라는 입장문을 냈다.`) },
     ];
-    if (!T.noFight && sc.truth !== 'real') C.push({ t: '증거를 모아 반박한다', h: `비용 ${fmtWon(SC_PROVE)}${s.money >= SC_PROVE ? '' : ' · 돈이 모자라다'}`, ok: s => s.money >= SC_PROVE, f: s => { addMoney(s, -SC_PROVE, '논란 대응 비용'); return go('prove', 2, '증거를 모으기 시작했다. 대화 기록과 사진, 함께 있던 사람들의 말을 찾는다.')(s); } });
+    if (!T.noFight && sc.truth !== 'real') C.push({ t: '증거를 모아 반박한다', h: `비용 ${fmtWon(SC_PROVE)}${s.money >= SC_PROVE ? '' : ' · 돈이 모자라다'}`, ok: s => s.money >= SC_PROVE, f: s => { addMoney(s, -SC_PROVE, '논란 대응 비용'); return go('prove', 2, T.prove ? scText(T.prove, s) : '증거를 모으기 시작했다. 대화 기록과 사진, 함께 있던 사람들의 말을 찾는다.')(s); } });
     if (!T.noFight && !T.soft && !T.noLaw) C.push({ t: '법적 대응을 한다', h: ag ? '비용은 회사가 낸다' : `변호사 비용 ${fmtWon(SC_SUE)}${s.money >= SC_SUE ? '' : ' · 돈이 모자라다'}`, ok: s => !!ag || s.money >= SC_SUE, f: s => { if (!ag) addMoney(s, -SC_SUE, '변호사 비용'); return go('sue', 2, '고소장을 냈다. 허위 사실을 퍼뜨린 사람을 법으로 다투겠다고 밝혔다.')(s); } });
     C.push({ t: '아무 말도 하지 않는다', f: go('quiet', 1, '아무 말도 하지 않고 지나가길 기다렸다.') });
     C.push({ t: L.hiatus || '사과하고 활동을 멈춘다 (자숙)', h: `${m}개월 동안 직업 활동을 할 수 없다`, f: s => { s.hiatus = { left: m, n: T.n }; dropShows(s); return go('hiatus', 1, `사과문을 올리고 ${m}개월 동안 활동을 멈추기로 했다.`)(s); } });
@@ -399,7 +405,7 @@ E({
     const wk = d.id === 'walkout' && d.kind !== 'exposed' ? (d.kind === 'bad'
       ? ({ apo: '사과문을 올렸지만 말뿐인 사과라는 반응이 많았다. 함께 일하던 사람들의 서운하다는 말이 이어졌다.', hiatus: '자숙하겠다고 했지만 비난은 가라앉지 않았다. 일을 내던지고 쉬러 간다는 말까지 나왔다.', quiet: '아무 말도 하지 않자 무책임하다는 말이 더 퍼졌다.' })[r]
       : ({ apo: '사과하자 비난이 조금 잦아들었다.', hiatus: '자숙하겠다는 말에 비난이 조금 잦아들었다.', deny: '해명이 어느 정도 받아들여졌다.' })[r] + ' 그래도 업계에서는 쉽게 잊지 않을 분위기다.') : '';
-    const line = wk ? wk : d.kind === 'clear' ? ({ deny: '해명 뒤에 함께 있던 사람들이 내 말을 뒷받침해 줬다. 처음 글을 올린 사람이 글을 지우고 사과했다.', prove: '모은 증거를 공개하자 여론이 단번에 뒤집혔다. 사람들이 오히려 나를 걱정해 줬다.', sue: '수사 결과 허위로 밝혀졌다. 처음 퍼뜨린 사람이 공개 사과를 했다.' })[r] || '사실이 아닌 것으로 밝혀졌다.'
+    const line = wk ? wk : d.kind === 'clear' ? ({ deny: T.clearDeny ? scText(T.clearDeny, s) : '해명 뒤에 함께 있던 사람들이 내 말을 뒷받침해 줬다. 처음 글을 올린 사람이 글을 지우고 사과했다.', prove: '모은 증거를 공개하자 여론이 단번에 뒤집혔다. 사람들이 오히려 나를 걱정해 줬다.', sue: '수사 결과 허위로 밝혀졌다. 처음 퍼뜨린 사람이 공개 사과를 했다.' })[r] || '사실이 아닌 것으로 밝혀졌다.'
       : d.kind === 'exposed' ? (r === 'sue' ? '수사 과정에서 오히려 사실이라는 증거가 나왔다. 거짓말로 고소까지 했다는 비난이 쏟아졌다.' : '해명과 다른 증거가 나왔다. 거짓말까지 했다는 비난이 쏟아졌다.')
       : d.id === 'dating' && tr === 'real' && r === 'apo' ? ({ hard: '열애를 인정하자 팬들이 크게 반발했다. 팬 커뮤니티에 탈덕 인증 글이 줄을 이었다.', mid: '담담하게 밝히자 아쉬워하는 팬도, 응원하는 팬도 있었다.', soft: '열애를 인정하자 축하한다는 반응이 대부분이었다.' })[d.dl]
       : d.kind === 'bad' ? (tr === 'fake' && r === 'apo' ? (d.id === 'dating' ? '사귀지도 않는 사람과의 열애를 인정한 꼴이 됐다.' : '하지 않은 일을 사과한 꼴이 됐다. 사람들은 사실로 받아들였다.') : r === 'quiet' ? '아무 말도 하지 않자 사람들은 사실이라고 믿었다.' : r === 'sue' ? '반쯤은 맞는 이야기에 고소부터 하자 오히려 반감을 샀다.' : r === 'deny' && tr === 'perf' ? '변명처럼 들렸다. 비웃음만 더 커졌다.' : '해명이 잘 먹히지 않았다. 논란이 더 커졌다.')

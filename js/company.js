@@ -855,7 +855,7 @@ const CO_MK_NO = '마케터가 있어야 한다 (직원 탭에서 뽑는다)';
 function coFoundCap(s, job, f) { return coStaffCap(coT(s), job, f); }
 function coFoundHireWhy(s, job, f) {
   const cap = coFoundCap(s, job, f), cur = coStaff(s, job, f);
-  if (!cap) return cur.length ? `이미 ${cur[0].name}이 있다 (바꾸려면 회사 창 직원 탭에서)` : coHireSeatWhy(s, coT(s), job, f);
+  if (!cap) return cur.length ? `이미 ${josa(cur[0].name, '이가')} 있다 (바꾸려면 회사 창 직원 탭에서)` : coHireSeatWhy(s, coT(s), job, f);
   return cur.length >= cap ? `자리가 다 찼다 (${cap}명)` : coHireSeatWhy(s, coT(s), job, f);
 }
 const CO_NEW_JOB_H = { cast: '오디션 지원자를 보는 눈', anr: '곡 정보를 보는 눈', trainer: '연습생과 소속 아티스트를 가르친다', prod: '그룹 앨범 기획 · 선정을 맡는다', edit: '크리에이터 영상을 편집해 더 빨리 키운다', mfind: '영입할 크리에이터를 찾고 앞으로 1년을 내다본다', pd: '작품 기획 때 보는 눈', live: '소속 음악가와 내 밴드의 공연을 잡고 객석을 채운다' };
@@ -3676,7 +3676,7 @@ function coTabTr(s, t, f0) {
   const L = f0 ? coTrainees(s, null, f0) : coTrainees(s);
   h += `<div class="sec-h">연습생 ${L.length}명 <span class="n">한 명당 매달 ${fs.map(f => `${multi ? CO_FIELDS[f].n + ' ' : ''}${fmtWon(coTrCost(t, f))}`).join(' · ')}</span></div>`;
   if (!L.length) return h + `<div class="muted">아직 연습생이 없다.</div>`;
-  return h + L.map(x => actRow({ who: x.id, t: `${coCandLabel(s, x)} · ${coKindN(x.co.kind)}`, tag: x.co.worry ? '⚠️ 그만둘까 고민 중' : '', h: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월`, ok: true, danger: true, btn: '내보내기', confirm: `연습생 ${x.name}을 내보낼까요?`, run: s => coRelease(s, x) })).join('');
+  return h + L.map(x => actRow({ who: x.id, t: `${coCandLabel(s, x)} · ${coKindN(x.co.kind)}`, tag: x.co.worry ? '⚠️ 그만둘까 고민 중' : '', h: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월`, ok: true, danger: true, btn: '내보내기', confirm: `연습생 ${josa(x.name, '을를')} 내보낼까요?`, run: s => coRelease(s, x) })).join('');
 }
 // 그룹 탭 (피드백 31): 그룹 · 밴드 · 기수마다 작은 탭으로 나눈다. 해체·졸업한 그룹은 맨 끝 탭
 function coGrpTabN(g) { return `${g.proj ? '🔀' : g.solo ? '🎤' : g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${g.kind === 'vt' && g.gen && !g.name.includes(`${g.gen}기`) ? `${g.gen}기 ` : ''}${g.name}`; }
@@ -3752,7 +3752,7 @@ function coStaffActs(s, t, f0) {
   for (const job of ['cast', 'mkt', has('music') || has('label') ? 'anr' : '', has('video') || has('anime') ? 'pd' : '', has('label') ? 'live' : ''].filter(Boolean)) {
     const cur = coStaff(s, job, f)[0], why = coHireOK(s, job, f), hire = { btn: cur ? '바꾸기' : '뽑기', ok: !why, run: s => { fireEvent(s, 'co_hire', { job, f }); return ''; } };
     // 지금 직원이 있으면 한 줄에 '바꾸기'·'내보내기' 두 버튼
-    if (cur) rows.push({ job, who: cur.id, t: `${CO_JOBS[job]} · ${cur.name} (${gNn(cur)} · ${pAge(s, cur)}세)`, h: coStaffLine(cur), why, opts: [hire, { btn: '내보내기', ok: true, confirm: `${cur.name}을 내보낼까요?`, run: s => coFire(s, cur) }] });
+    if (cur) rows.push({ job, who: cur.id, t: `${CO_JOBS[job]} · ${cur.name} (${gNn(cur)} · ${pAge(s, cur)}세)`, h: coStaffLine(cur), why, opts: [hire, { btn: '내보내기', ok: true, confirm: `${josa(cur.name, '을를')} 내보낼까요?`, run: s => coFire(s, cur) }] });
     else rows.push(Object.assign({ job, t: CO_JOBS[job], h: job === 'live' ? `없음 · ${CO_NEW_JOB_H.live}` : job === 'cast' ? (f === 'label' ? '없음 · 영입 후보를 내 눈으로만 보고, 내가 직접 설득한다' : f === 'mcn' ? '없음 · 영입 후보를 내 눈으로만 본다 (앞으로 1년이 어떨지는 모른다)' : f === 'video' || f === 'anime' ? `없음 · ${CO_HH_H[f]}` : '없음 · 오디션 지원자를 내 눈으로만 본다') : job === 'mkt' ? `없음 · ${CO_MK_H[f]}` : job === 'pd' ? '없음 · 작품 기획 때 내 눈으로만 본다' : '없음 · 곡 정보를 내 눈으로만 본다', why }, hire));
   }
   const trs = coStaff(s, 'trainer', f), tw = coHireOK(s, 'trainer', f), eds = coStaff(s, 'edit', f);
@@ -3778,11 +3778,11 @@ function coTabStaff(s, t, f) {
       const L = trs.filter(x => x.co.k === k).sort((a, b) => teachLv(b, k) - teachLv(a, k)); if (!L.length) continue;
       const gk = `trf-${f}-${k}`, op = !!UI.openGroups[gk]; // v208: 처음엔 접혀 있다
       h += `<div class="sec-h tog dict-sub" data-grp="${gk}">${op ? '▾' : '▸'} ${trFieldN(k)} (${L.length}명)</div>`;
-      if (op) h += `<div class="dict-subb">` + L.map(x => actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${x.name}을 내보낼까요?`, run: s => coFire(s, x) })).join('') + `</div>`;
+      if (op) h += `<div class="dict-subb">` + L.map(x => actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) })).join('') + `</div>`;
     }
   }
-  if (has('music') && pds.length) h += `<div class="sec-h">사내 프로듀서</div>` + pds.map(x => { const g = t.groups.find(y => y.prod === x.id); return actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)${g ? ` · 「${g.name}」 전담` : ''}`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${x.name}을 내보낼까요?`, run: s => coFire(s, x) }); }).join('');
-  if (has('mcn') && eds.length) h += `<div class="sec-h">편집자</div>` + eds.map(x => actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${x.name}을 내보낼까요?`, run: s => coFire(s, x) })).join('');
+  if (has('music') && pds.length) h += `<div class="sec-h">사내 프로듀서</div>` + pds.map(x => { const g = t.groups.find(y => y.prod === x.id); return actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)${g ? ` · 「${g.name}」 전담` : ''}`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) }); }).join('');
+  if (has('mcn') && eds.length) h += `<div class="sec-h">편집자</div>` + eds.map(x => actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) })).join('');
   return h;
 }
 // 크리에이터 탭 (MCN): 영입 제안 · 합동 콘텐츠 · 소속 크리에이터 목록

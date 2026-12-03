@@ -2459,6 +2459,11 @@ function bandReactF(s, t, d, cf) {
 }
 // v258: 섭외 하나(예전 방식 — m.d에 바로 적혀 있다) 또는 여럿(m.d.L)을 같은 꼴의 목록으로. { n 페스티벌, m 열리는 달, mult, up 메인 무대, fee, prom 약속한 곳(예전 섭외에는 없다) }
 function bandFestL(m) { return Array.isArray(m.d.L) && m.d.L.length ? m.d.L : [{ n: m.from, m: m.d.festM, mult: m.d.mult || 1, up: m.d.up ? 1 : 0, fee: m.d.fee, prom: m.d.prom }]; }
+// v266: 섭외 창의 출연료는 밴드 전체 몫이라 내 몫도 적는다 (단독 공연 · 투어 창처럼). 소속사는 회사 몫(t.cut), 내 레이블 소속이면 레이블 몫(LB_CUT_MY)을 떼고 멤버끼리 똑같이 나눈다 (bandFestPlay와 같은 셈)
+function bandFestMy(s, t, fee) { const cut = t.st === 'signed' ? t.cut || 0 : typeof bandLb === 'function' && bandLb(s) ? LB_CUT_MY : 0; return Math.round(fee * (1 - cut) / (t.b && t.b.members ? bandMembers(s, t).length + 1 : 1)); }
+//   업계 냉대 중이면 받을 때 깎이는 만큼(billPay coldPayM) 출연료부터 깎아 적는다. 회사 소속이고 갚을 비용이 남았으면 내 몫은 그것부터 갚는다 (단독 공연 · 투어 창과 같은 말)
+function bandFestMyW(s, t, fee) { const f = Math.round(fee * (typeof coldPayM === 'function' ? coldPayM(s, 'band') : 1)); return `출연료 ${fmtWon(f)} 가운데 내 몫 ${fmtWon(bandFestMy(s, t, f))}`; }
+function bandFestDebtW(t) { return t && t.st === 'signed' && t.debt > 0 ? '내 몫은 갚을 비용부터 갚는다.' : ''; }
 function bandFestSizeW(n) { const x = BAND_FESTS.find(x => x.n === n), k = x ? x.mult : 1; return k >= 2 ? '가장 큰 페스티벌' : k >= 1.5 ? '큰 페스티벌' : k >= 1.2 ? '중간 크기 페스티벌' : '아담한 페스티벌'; }
 // 섭외를 거절한 것을 그 페스티벌이 기억한다 (t.festNo[이름] = 거절한 해 — 다음 두 해 동안 조금 덜 부른다, bandFestNoM)
 function bandFestNo(s, t, n) { if (t && n) (t.festNo = t.festNo && typeof t.festNo === 'object' ? t.festNo : {})[n] = calY(s); }
@@ -2469,14 +2474,14 @@ INBOX.band_fest = {
   text: (s, m) => {
     const L = bandFestL(m), t = s.tracks.band, bn = `「${(t.b || {}).name || ''}」`;
     // 한 곳뿐이면 예전 글 그대로
-    if (L.length === 1) { const o = L[0]; return `「${o.n}」에서 밴드 ${josa(bn, '을를')} 섭외하고 싶다고 한다. ${o.m != null ? `${o.m + 1}월 첫 주말 · ` : ''}${o.up ? '해가 진 뒤 메인 무대 · ' : ''}출연료 ${fmtWon(o.fee)}. ${o.up ? (o.prom === 0 ? '이만한 밴드라면 가장 큰 무대의 좋은 시간을 맡기고 싶다고 한다.' : '지난 페스티벌 무대를 눈여겨봤다며, 이번에는 가장 큰 무대의 좋은 시간을 맡기고 싶다고 한다.') : (o.mult || 1) >= 1.5 ? '큰 무대라 새 팬을 모으기 좋다.' : '아담한 무대지만 처음 보는 관객을 만날 수 있다.'}${bandFestPast(s, t, o.n)}`; } // v256: 그 페스티벌과의 지난 기록
+    if (L.length === 1) { const o = L[0]; return `「${o.n}」에서 밴드 ${josa(bn, '을를')} 섭외하고 싶다고 한다. ${o.m != null ? `${o.m + 1}월 첫 주말 · ` : ''}${o.up ? '해가 진 뒤 메인 무대 · ' : ''}${bandFestMyW(s, t, o.fee)}. ${o.up ? (o.prom === 0 ? '이만한 밴드라면 가장 큰 무대의 좋은 시간을 맡기고 싶다고 한다.' : '지난 페스티벌 무대를 눈여겨봤다며, 이번에는 가장 큰 무대의 좋은 시간을 맡기고 싶다고 한다.') : (o.mult || 1) >= 1.5 ? '큰 무대라 새 팬을 모으기 좋다.' : '아담한 무대지만 처음 보는 관객을 만날 수 있다.'}${bandFestPast(s, t, o.n)}${bandFestDebtW(t) ? ' ' + bandFestDebtW(t) : ''}`; } // v256: 그 페스티벌과의 지난 기록
     // v258: 둘 이상이면 견줘 볼 수 있게 한 줄씩 (큰 페스티벌부터)
-    return `올여름 페스티벌 ${L.length}곳에서 밴드 ${josa(bn, '을를')} 섭외하고 싶다고 한다. 올해는 이 가운데 한 곳에만 설 수 있다.\n\n` + bandFestSort(L).map(o => `· 「${o.n}」 — ${o.m + 1}월 첫 주말 · ${o.up ? '해가 진 뒤 메인 무대' : '낮 무대'} · 출연료 ${fmtWon(o.fee)} · ${bandFestSizeW(o.n)}.${o.prom ? ' 지난 무대를 보고 꼭 다시 와 달라던 곳이다.' : ''}${bandFestPast(s, t, o.n)}`).join('\n');
+    return `올여름 페스티벌 ${L.length}곳에서 밴드 ${josa(bn, '을를')} 섭외하고 싶다고 한다. 올해는 이 가운데 한 곳에만 설 수 있다.\n\n` + bandFestSort(L).map(o => `· 「${o.n}」 — ${o.m + 1}월 첫 주말 · ${o.up ? '해가 진 뒤 메인 무대' : '낮 무대'} · ${bandFestMyW(s, t, o.fee)} · ${bandFestSizeW(o.n)}.${o.prom ? ' 지난 무대를 보고 꼭 다시 와 달라던 곳이다.' : ''}${bandFestPast(s, t, o.n)}`).join('\n') + (bandFestDebtW(t) ? '\n\n' + bandFestDebtW(t) : '');
   },
   ch: (s, m) => {
     const L = bandFestSort(bandFestL(m)), t = s.tracks.band, many = L.length > 1;
     // 나간다 = 그 자리에서 공연하지 않고, 페스티벌 달에 무대에 서는 일정으로 잡는다. (예전 세이브의 날짜 없는 섭외는 바로 공연)
-    const C = L.map(o => ({ t: many ? `「${o.n}」 ${o.m + 1}월 ${o.up ? '메인 ' : ''}무대에 선다` : '나간다', h: many ? `출연료 ${fmtWon(o.fee)} · ${bandFestSizeW(o.n)}` : '', ok: s => trackOn(s, 'band') && !s.army && !matRest(s) && (o.m == null || calM(s) <= o.m), f: s => {
+    const C = L.map(o => ({ t: many ? `「${o.n}」 ${o.m + 1}월 ${o.up ? '메인 ' : ''}무대에 선다` : '나간다', h: many ? `${bandFestMyW(s, t, o.fee)} · ${bandFestSizeW(o.n)}` : '', ok: s => trackOn(s, 'band') && !s.army && !matRest(s) && (o.m == null || calM(s) <= o.m), f: s => {
       const d = { from: o.n, fee: o.fee, mult: o.mult || 1, festM: o.m, up: o.up ? 1 : 0 }, no = L.filter(x => x !== o);
       // v258: 고르지 않은 곳에는 거절을 알린다 (그 페스티벌이 기억한다)
       for (const x of no) bandFestNo(s, t, x.n);

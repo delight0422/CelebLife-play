@@ -701,8 +701,10 @@ E({
     // 곡이 좋았으면 새 소리가 통하고, 아니면 오래된 팬이 아쉬워한다. 운이 조금 섞인다 (점수 ± 8)
     const r = d.sc + U.normal(0, 8), f0 = t.b.f;
     d.out = r >= 62 ? 'new' : r >= 48 ? 'mix' : 'old';
+    // v266: 얻는 것도 밴드 팬에 비례해서 — 통하면 0.8~2.2%가 늘고(못 통해 1~3%가 빠지는 것과 대충 맞추되 조금 작게), 엇갈리면 0~0.4%. 아주 큰 밴드(starCap)는 덜 는다
+    //   (사용자: "리스크랑 리턴 대충 맞춰보되 리턴이 좀 더 작은 게 맞다고 보긴 함" — 예전에는 달마다 저절로 느는 팬(bandFanM)의 두 배쯤이라 큰 밴드는 거의 늘지 않았다)
     if (d.out === 'old') { const lost = Math.round(t.b.f * U.fl(0.01, 0.03)); t.b.f -= lost; s.fans.kr = Math.max(0, s.fans.kr - Math.round(lost * 0.2)); d.gain = -lost; }
-    else { const g = Math.round(bandFanM(s, t) * (d.out === 'new' ? U.fl(1.5, 2.5) : U.fl(0.3, 0.7))); d.my = bandFansAdd(s, t, g); d.gain = t.b.f - f0; }
+    else { const room = Math.max(0, 1 - t.b.f / starCap(60, 'kr')), g = Math.max(1, Math.round(t.b.f * (d.out === 'new' ? U.fl(0.008, 0.022) : U.fl(0, 0.004)) * room)); t.b.f += g; d.my = Math.round(g * 0.35 * popSpeed(s) * myRoom(s, 'kr')); s.fans.kr += d.my; d.gain = t.b.f - f0; }
     if (d.out === 'new') jpopAdd(s, 'band', 1);
   },
   text: (s, d) => {
