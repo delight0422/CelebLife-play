@@ -2595,13 +2595,21 @@ function meetHTML(s) {
 // v251 부모님: 같이 사는 동안에는 '연락' 대신 집에서 같이 보내는 시간이다 (본가에 살고, 숙소 · 군대에 가 있지 않을 때)
 function isParent(n) { return !!n && (n.rel === '엄마' || n.rel === '아빠'); }
 function withParents(s) { return s.home.mode === 'parents' && !isDorm(s) && !s.army; }
+// v259: 숨은 마음(포부 · 충성 — person.js)을 넌지시 알려 주는 한마디. 가까운 사이(친밀도 60부터)이고 한쪽으로 뚜렷할 때만, 숫자는 보이지 않는다
+function drvHint(s, n) {
+  if (!n || n.id === s.me || !(n.aff >= 60) || pAge(s, n) < 15 || typeof pAmb !== 'function') return '';
+  const a = pAmb(s, n), l = pLoy(s, n), H = [];
+  if (a >= 15) H.push('욕심이 많은 편'); else if (a <= 5) H.push('욕심이 없는 편');
+  if (l >= 15) H.push('의리가 있는 편'); else if (l <= 5) H.push('마음이 잘 바뀌는 편');
+  return H.join(' · ');
+}
 function npcCard(s, n) {
   const love = n.rel === '연인' || n.rel === '배우자', used = contactsUsed(s), par = isParent(n), tog = par && withParents(s);
   // v251: 부모님 카드는 이름 대신 '엄마' · '아빠', 정보는 한 줄 (성격 · 특기 둘)
   let h = par ? `<div class="npc"><div class="npc-h"><b>${n.rel} <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel">부모님</span></div>`
     : `<div class="npc"><div class="npc-h"><b>${U.esc(n.name)} <span class="gchip ${n.g === '여' ? 'f' : 'm'}">${n.g === '여' ? '여성' : '남성'}</span> <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel ${love ? 'love' : ''}">${n.rel}</span></div>`;
   if (par) h += `<div class="npc-d">${TRAIT_BY[n.trait].n} · ${skillLine(n, 2, s)}</div>`;
-  else h += `<div class="npc-d">${TRAIT_BY[n.trait].n}${n.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}${n.met ? ' · ' + U.esc(n.met) : ''}${n.married && !love ? ' · 기혼' : ''}${n.ind ? ` · <b>${relWord(n)}</b>${n.fame >= 1000 ? ' · 팬 ' + fmtFans(n.fame) : ''}` : ''}</div>`;
+  else h += `<div class="npc-d">${TRAIT_BY[n.trait].n}${drvHint(s, n) ? ' · ' + drvHint(s, n) : ''}${n.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}${n.met ? ' · ' + U.esc(n.met) : ''}${n.married && !love ? ' · 기혼' : ''}${n.ind ? ` · <b>${relWord(n)}</b>${n.fame >= 1000 ? ' · 팬 ' + fmtFans(n.fame) : ''}` : ''}</div>`;
   if (!par && (n.ind || n.rel === '자녀')) h += `<div class="npc-d">${scoutLine(s, n)}</div>`;
   h += `<div class="row" style="margin-top:var(--sp-1)"><span>친밀도</span><b>${Math.round(n.aff)}</b></div>${bar(n.aff, 100, 'aff')}`;
   const called = calledThisHalf(s, n), kid = n.rel === '자녀', kidSib = n.rel === '형제자매' && pAge(s, n) < 19;
@@ -3346,7 +3354,8 @@ function panelMoney() {
   if (age(s) >= ECON.invAge || s.flags.bankbook) h += `<div class="mon-row"><span>내 돈 굴리기 <span class="hint">올해 물가 ${econPct(econOf(s).pi)} · 예금 금리 ${econPct(econDepRate(s))}</span></span><b>${econInv(s) === 'stock' ? '주식' : '예금'}</b></div>`;
   if (ha) h += `<div class="mon-row"><span>${houseLabel(s)} <span class="hint">${houseNote(s)}</span></span><b>${fmtWon(ha)}</b></div>`;
   h += owe.map(([k, v]) => `<div class="mon-row"><span>${k}</span><b class="neg">${fmtWon(v)}</b></div>`).join('');
-  if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">월급 ${fmtWon(spouseIncome(sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
+  // v259: 실제 정산을 받는 배우자(같은 밴드 멤버 등)는 최근 1년에 실제로 번 돈의 한 달 평균으로
+  if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">${ernReal(s, sp) ? '최근 1년 한 달 평균 벌이' : '월급'} ${fmtWon(spouseIncome(s, sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
   if (roy) h += `<div class="mon-row"><span>저작권료·음원 수익 <span class="hint">조금씩 줄어든다</span></span><b class="pos">매달 약 ${fmtWon(roy)}</b></div>`;
   h += `<div class="mon-row"><span>지금까지 업계에서 번 돈</span><b>${fmtWon(s.earned)}</b></div>`;
   h += `<div class="mon-row total"><span>총자산 (집 포함)</span><b>${fmtWon(s.money + ha)}</b></div>`;
@@ -3723,7 +3732,8 @@ function pinfoHTML(s, x) {
   const t = piCo(s), co = !!(x.co && t && x.co.kind), org = piOrg(s, x);
   const R = [['나이', `${pAge(s, x)}세${x.alive === false ? ' (세상을 떠남)' : ''}`], ['소속', org || '-']];
   if (x.rel && x.rel !== '업계') R.push(['관계', x.rel]);
-  R.push(['성격', TRAIT_BY[x.trait] ? TRAIT_BY[x.trait].n : '-'], ['인상', x.look || '-']);
+  R.push(['성격', (TRAIT_BY[x.trait] ? TRAIT_BY[x.trait].n : '-') + (drvHint(s, x) ? ' · ' + drvHint(s, x) : '')], ['인상', x.look || '-']);
+  if (x.id !== s.me && typeof ernReal === 'function' && ernReal(s, x)) R.push(['최근 1년 번 돈', fmtWon(ern12(s, x))]); // v259: 실제 정산 · 월급을 받는 사람만 (person.js p.ern)
   if (co) R.push([x.co.kind === 'vt' ? '목소리' : '외모', talentWord(x.co.kind === 'vt' ? x.tal.voice : x.tal.looks)], ['스타성', grade5(coViewer(s, 'cast', null), x.tal.star, 'pot')]);
   // v192: 아이돌 · 밴드 멤버면 그룹이 낸 앨범 수 · 팬 충성도
   { const cg = co && x.co.gid && typeof coGroup === 'function' ? coGroup(s, x.co.gid) : null, it = s.tracks.idol, mg = it && it.g && (it.g.members || []).includes(x.id) ? it.g : null;

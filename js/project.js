@@ -85,8 +85,8 @@ function projRelease(s, t, P) {
   if (spill) t.g.f.kr = U.clamp(t.g.f.kr + spill, 0, FANCAP.kr);
   const albums = Math.round(fans * U.fl(0.2, 0.35) * 1.5);
   const rev = albums * 14000 + chartRev(peak); // v254: 순위 몫은 아이돌 컴백 · 밴드와 같은 곡선 (music.js chartRev)
-  const pay = k === 'idol' ? memberIncome(s, t, rev, '프로젝트 앨범 정산', PP.length) : Math.round(rev * (1 - (t.cut || 0.5)) / PP.length);
-  if (k !== 'idol' && pay > 0) earn(s, pay, '프로젝트 앨범 정산', k);
+  const pay = k === 'idol' ? memberIncome(s, t, rev, '프로젝트 앨범 정산', PP.length, M) : Math.round(rev * (1 - (t.cut || 0.5)) / PP.length);
+  if (k !== 'idol' && pay > 0) { earn(s, pay, '프로젝트 앨범 정산', k); for (const x of M) ernAdd(s, x, pay); } // v259: 같이 한 사람들도 같은 몫
   const wrote = albRoyalty(s, a, sc, k).txt;
   for (const x of M) { bond(s, x, sc >= 65 ? 6 : 3); x.pg.f = Math.round(x.pg.f + G * 0.15); }
   cmGain(s, P.c, 3);

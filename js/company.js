@@ -1936,7 +1936,12 @@ function coSettle(s, t, g, rev) {
     const x = Math.min(g.debt, pay); g.debt -= x; pay -= x;
     if (g.debt <= 0 && !g.paidOnce) { g.paidOnce = true; addLog(s, `「${g.name}」 연습생 시절 비용과 제작비를 다 회수했다. 이제부터 멤버들에게 정산이 나간다.`, 'career'); }
   }
-  if (pay > 0) { coOut(t, pay, '멤버 정산', coFOfKind(g.kind)); g.paid += pay; }
+  if (pay > 0) {
+    coOut(t, pay, '멤버 정산', coFOfKind(g.kind)); g.paid += pay;
+    // v259: 멤버 한 사람 한 사람에게 받은 몫을 적는다 (person.js ernAdd)
+    const M = (g.members || []).map(id => s.people[id]).filter(x => x && x.alive !== false);
+    for (const x of M) ernAdd(s, x, pay / M.length);
+  }
   return Math.max(0, pay);
 }
 function coAlbum(s, g, o) {
@@ -2589,7 +2594,7 @@ function coMcnMonth(s, t, sales) {
     y.subs = b < tg ? b + Math.round((tg - b) * U.fl(0.02, 0.05) + U.int(5, 30)) : Math.round(b * U.fl(0.985, 1));
     if (y.mode === 'vt' && pAge(s, x) > 36) y.subs = Math.round(y.subs * vtAgeFade(pAge(s, x)));
     y.peak = Math.max(y.peak || 0, y.subs); sum += y.subs;
-    rev += mcnCrRev(x) * x.co.cut;
+    rev += mcnCrRev(x) * x.co.cut; ernAdd(s, x, mcnCrRev(x) * (1 - x.co.cut)); // v259: 크리에이터 본인 몫을 그 사람에게 적는다 (person.js)
     if (b < 1e6 && y.subs >= 1e6) { milestone(s, `${age(s)}세에 우리 회사 크리에이터 ${josa(mcnCrName(x), '이가')} 구독자 100만 명을 넘었다.`); coVRepF(t, 'mcn', 1.5); }
     else if (b < 1e5 && y.subs >= 1e5) { addLog(s, `우리 회사 크리에이터 ${josa(mcnCrName(x), '이가')} 구독자 10만 명을 넘었다.`, 'good'); coVRepF(t, 'mcn', 0.5); }
     if (--x.co.left <= 0 && !x.co.renewQ) { x.co.renewQ = true; queueEv(s, 'co_mrenew', 0, { id: x.id }, true); }
@@ -2910,7 +2915,7 @@ function coMonth(s, t) {
   for (const f of coFields(t)) coOut(t, coOfficeF(t, f), '사옥 임대료', f);
   // 연습생 비용: 한 명마다 쌓아 두었다가 데뷔하면 그룹이 갚을 비용(g.debt)이 된다
   for (const x of coTrainees(s)) { const c = coTrCost(t, x.co.f); coOut(t, c, '연습생 비용', x.co.f); x.co.cost = (x.co.cost || 0) + c; }
-  for (const x of coStaff(s)) coOut(t, x.co.sal || 0, '직원 월급', coStaffF(t, x));
+  for (const x of coStaff(s)) { coOut(t, x.co.sal || 0, '직원 월급', coStaffF(t, x)); ernAdd(s, x, x.co.sal || 0); } // v259: 받은 월급을 그 사람에게 적는다
   // v195: 정기 교육 프로그램 (한 명마다 그 직원이 있는 회사 자본금에서)
   const EP = CO_EDU_PROG[coEdu(t).prog || 0];
   if (EP[1]) for (const x of coStaff(s)) coOut(t, EP[1], '직원교육', coStaffF(t, x));
@@ -3942,7 +3947,7 @@ E({
   init(s, d) { d.skip = true; },
   text: (s, d) => `"작년에 「${coFName(coT(s), d.f)}」에서 순이익 ${fmtWon(d.net)}을 냈습니다. 그만큼 애쓴 사람들 몫으로 보너스 ${fmtWon(d.v)}을 주셨으면 합니다."`,
   ch: (s, d) => {
-    const pay = (k, dm, x) => s => { const t = coT(s), C = coCeo(t, d.f); if (!C) return ''; const v = Math.round(d.v * k / 1e4) * 1e4; if (v) coOut(t, v, 'CEO 보너스', d.f); C.mood = U.clamp((C.mood || 60) + dm, 0, 100); return x(v); };
+    const pay = (k, dm, x) => s => { const t = coT(s), C = coCeo(t, d.f); if (!C) return ''; const v = Math.round(d.v * k / 1e4) * 1e4; if (v) { coOut(t, v, 'CEO 보너스', d.f); ernAdd(s, ceoP(s, C), v); } C.mood = U.clamp((C.mood || 60) + dm, 0, 100); return x(v); };
     return [{ t: '준다', h: `회사가 ${fmtWon(d.v)}을 낸다`, f: pay(1, 20, v => `CEO에게 보너스 ${fmtWon(v)}을 줬다. 무척 고마워한다.`) },
       { t: '반만 준다', h: `회사가 ${fmtWon(Math.round(d.v / 2 / 1e4) * 1e4)}을 낸다`, f: pay(0.5, -5, v => `CEO에게 보너스 ${fmtWon(v)}을 줬다. 조금 아쉬워한다.`) },
       { t: '거절한다', f: pay(0, -25, () => 'CEO의 보너스 부탁을 거절했다. 서운한 눈치다.') }];
@@ -3954,7 +3959,7 @@ function coCeoMonth(s, t) {
     const C = coCeo(t, f); if (!C) continue;
     const x = ceoP(s, C);
     if (!x) { coCeoGone(s, t, false, f); continue; }
-    coOut(t, C.sal, 'CEO 월급', f);
+    coOut(t, C.sal, 'CEO 월급', f); ernAdd(s, x, C.sal); // v259
     C.m = (C.m || 0) + 1;
     if (lv(x, 'biz') < 90) practice(s, x, 'biz', 0.4);
     if (calM(s) === 0 && C.m >= 6) ceoYear(s, t, f, C);
@@ -3969,7 +3974,7 @@ function ceoYear(s, t, f, C) {
   let bonus = 0;
   if (C.plan === 'goal' && hit) bonus = C.full * CEO_GOAL_M;
   if (C.plan === 'share' && net > 0) bonus = Math.round(net * CEO_SHARE / 1e4) * 1e4;
-  if (bonus) coOut(t, bonus, 'CEO 보너스', f);
+  if (bonus) { coOut(t, bonus, 'CEO 보너스', f); ernAdd(s, ceoP(s, C), bonus); } // v259
   C.mood = U.clamp((C.mood == null ? 60 : C.mood) + (hit ? 8 : -4) + (bonus ? 6 : 0), 0, 100);
   const d = { f, y: calY(s) - 1, net, goal: C.goal || 0, hit, bonus, rep0: C.rep0 != null ? C.rep0 : F.rep, rep1: F.rep };
   C.last = { y: d.y, net, hit, bonus }; C.rep0 = F.rep; C.goal = ceoGoal(s, t, f);

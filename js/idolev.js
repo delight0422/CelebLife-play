@@ -577,7 +577,8 @@ function bandTalkP(s, L) { const q = U.clamp((L.reduce((a, m) => a + m.aff, 0) /
 //   이야기를 들어 줬으면 절반, 내버려 뒀으면 1.3배, 편을 들었으면 반대쪽 멤버가 1.2배 (편을 들 때 그 멤버와의 사이가 이미 내려갔다). 사이가 괜찮은 멤버는 다퉜다고 나가지 않는다
 function bandQuitP(m) { return 0.3 * Math.pow(U.clamp((50 - m.aff) / 50, 0, 1), 2); }
 // 붙잡았을 때 남아 줄 가능성: 사이가 가까울수록 갈수록 가파르게 + 내 전달력 (사이 10이면 24% · 25면 30% · 40이면 41% · 55면 58%, 전달력 50일 때. 전달력 90이면 6%p 더)
-function bandHoldP(s, m) { return U.clamp(0.2 + 0.75 * Math.pow(U.clamp(m.aff, 0, 100) / 80, 2) + 0.1 * Math.pow(me(s).tal.verbal / 100, 2), 0.1, 0.85); }
+// v259: 그 멤버의 충성(숨은 마음 — person.js pLoy, 1~20)을 조금 더한다: 10이 보통, 한 칸에 0.8%p (충성 20이면 +8%p · 1이면 -7%p). 사이 · 전달력 몫은 그대로
+function bandHoldP(s, m) { return U.clamp(0.2 + 0.75 * Math.pow(U.clamp(m.aff, 0, 100) / 80, 2) + 0.1 * Math.pow(me(s).tal.verbal / 100, 2) + (pLoy(s, m) - 10) * 0.008, 0.1, 0.85); }
 const BAND_FIGHT_WHY = {
   // [멤버 둘이 다퉜을 때 (a, b 이름), 한 멤버와 내가 다퉜을 때 (a 이름)]
   time: [(a, b) => `${josa(b, '이가')} 요즘 합주에 자꾸 빠지는 걸 두고 ${josa(a, '이가')} 참다못해 한마디 한 것이 시작이었다.`, a => `내가 합주 시간을 더 늘리자고 하자 ${josa(a, '이가')} "지금도 벅차다"며 맞받은 것이 시작이었다.`],
@@ -973,7 +974,7 @@ function bandRegMonth(s, t) {
   const R = t.b.reg;
   if (!R || !(R.left > 0)) return;
   const n = bandMembers(s, t).length + 1, f0 = t.b.f;
-  earn(s, Math.round(R.pay / n * coldPayM(s, 'band')), '공연 수입', 'band');
+  { const v = Math.round(R.pay / n * coldPayM(s, 'band')); earn(s, v, '공연 수입', 'band'); bandMatesEarn(s, t, v); } // v259: 멤버들도 같은 몫
   bandFansAdd(s, t, bandFanM(s, t) * 0.25); R.g = (R.g || 0) + (t.b.f - f0);
   addStress(s, 1);
   if (--R.left > 0) return;

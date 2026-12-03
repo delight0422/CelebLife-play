@@ -53,10 +53,18 @@ function breakUp(s, n, why) { n.rel = '전 연인'; aff(n, -20); s.partner = nul
 // 배우자 수입(만 원). 매달 월급의 절반이 집으로 들어온다. 업계 사람은 이름값에 따라
 // 월급은 세금을 뗀 실수령 (피드백 24: 예전 값은 회사원 130만 원처럼 너무 낮았다). 절반을 집에 보탠다
 const SP_PAY = { '회사원': 320, '개발자': 450, '간호사': 340, '교사': 320, '공무원': 300, '은행원': 420, '디자이너': 280, '프리랜서 디자이너': 250, '카페 사장': 260, '대학원생': 80, '공무원 준비생': 0, '학생': 0, '대학생': 0, '전업주부': 0, '스트리머': 200 };
-function spouseIncome(p) { let v = SP_PAY[p.job]; if (v == null) v = p.ind ? Math.round(250 + Math.log10(1 + (p.fame || 0)) * 60) : 300; return v * 1e4; }
-function spousePay(s, p) { return Math.round(spouseIncome(p) * 0.5 / 1e4) * 1e4; }
-// 결혼할 때 배우자가 모아 둔 돈
-function spouseSavings(s, p) { return Math.round(spouseIncome(p) * 12 * U.clamp(pAge(s, p) - 24, 0, 15) * U.fl(0.15, 0.35) / 1e5) * 1e5; }
+// v259: 배우자 벌이는 사람마다 다르다 (person.js pIncM) — 밴드 · 그룹 멤버처럼 실제 정산을 받는 사람은 최근 12달에 실제로 받은 돈의 평균, 그 밖의 사람은 위 표의 월급 × 그 사람 몫(일솜씨 · 경력, payForm). 절반을 집에 보탠다
+//   (예전: 표의 월급 그대로. 표에 없는 업계 사람은 250 + log10(1 + 이름값) × 60만 원이라, 같은 밴드 멤버인 배우자는 밴드가 얼마를 벌든 늘 250만 원 → 집에 125만 원이었다)
+//   재 본 것(SIMC 밴드 240명, 결혼한 해마다): 같은 밴드 멤버인 배우자의 집 보탬 — 한 달 가운데값 3,200만 원 (하위 10% 570만~890만 · 상위 10% 7,300만~8,800만 원. 밴드가 버는 만큼이다 — 내 몫의 절반쯤) · 그 밖의 배우자 가운데값 142만~176만 원
+//   박민서 저장(밴드 팬 60만 · 배우자가 같은 밴드 기타): 한 달 125만 원 → 2,600만~4,900만 원 (최근 1년 정산 6억~11억 원의 절반 ÷ 12)
+function spouseIncome(s, p) { return pIncM(s, p); }
+function spousePay(s, p) { return Math.round(spouseIncome(s, p) * 0.5 / 1e4) * 1e4; }
+// 결혼할 때 배우자가 모아 둔 돈: 일한 햇수(24세부터, 많아야 15년) 치 공식 월급 + 실제 정산이 그보다 많으면 넘는 몫은 요 몇 해(많아야 4년) 치만 (큰 정산은 요 몇 해의 일이다) — 그 가운데 사람마다 정해진 비율(15~35%)을 모았다
+//   v259: 비율은 굴리지 않고 그 사람 id에서 나온다 (예전 U.fl(0.15, 0.35))
+function spouseSavings(s, p) {
+  const yrs = U.clamp(pAge(s, p) - 24, 0, 15), base = payForm(s, p) * 12, over = Math.max(0, spouseIncome(s, p) * 12 - base);
+  return Math.round((base * yrs + over * Math.min(yrs, 4)) * (0.15 + 0.2 * seedRnd(idSeed(p.id) ^ 0x5a17)()) / 1e5) * 1e5;
+}
 function isSpouse(p) { return !!p && p.rel === '배우자'; }
 // 이혼: 가진 돈의 절반을 나눠 준다
 function divorce(s, p, why) {

@@ -1737,7 +1737,8 @@ function bodyMonth(s) {
     const since = s.t - (p.callT != null ? p.callT : (p.dateT != null ? p.dateT : s.t));
     aff(p, (since <= 6 ? 0.4 : since <= 12 ? -0.4 : -1) - (p.trait === 'sensitive' && s.stress > 70 ? 1 : 0));
     p.contactT = s.t;
-    if (isSpouse(p)) { const v = spousePay(s, p); if (v > 0) addMoney(s, v, '배우자 수입'); }
+    // v259: 실제 정산 · 월급이 없는 배우자는 이달 공식 월급을 그 사람에게 적는다 (person.js p.ern). 집에는 그 사람 한 달 벌이의 절반이 들어온다 (events.js spousePay)
+    if (isSpouse(p)) { if (!ernReal(s, p)) ernAdd(s, p, payForm(s, p), true); const v = spousePay(s, p); if (v > 0) addMoney(s, v, '배우자 수입'); }
   }
 }
 // 대학 졸업: 4년이 지나면 알려 준다
@@ -1784,7 +1785,7 @@ function blankState() {
     home: { mode: 'parents', type: null }, edu: { hs: null, hsBonus: null, uni: null, graduated: false }, subs: {}, equip: {},
     money: 0, debt: 0, earned: 0, jobEarn: {}, jobEarn0: 0, everSuccess: false, peak: { fans: 0, money: 0 }, yinc: {},
     mon: { inc: 0, exp: 0, ent: 0, items: {} }, lastMon: null, pending: null, ended: null, gen: 1, inbox: [], projects: [],
-    apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {}, v258: 1,
+    apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {}, v258: 1, v259: 1,
   };
 }
 function newLife() {
@@ -1948,6 +1949,8 @@ function migrate(s) {
     // 공연장: 체육관과 돔 사이에 두 단계가 생겨 돔의 번호가 바뀌었다 (idolev.js SOLO_VENUE)
     if (typeof venueMig === 'function') venueMig(s);
   }
+  // v259: 한 번만 — 지난 12달 내 정산 기록에서 지금 밴드 · 그룹 멤버들의 번 돈을 채운다 (person.js ernMig). 숨은 마음(포부 · 충성)은 처음 물을 때 id로 채워진다 (drvOf)
+  if (!s.v259) { s.v259 = 1; if (typeof ernMig === 'function') ernMig(s); }
   // 같은 직업 활동은 한 칸만 (0단계): 예전 세이브에 두 칸 이상 들어 있으면 하나만 남긴다
   if (s.slots) dedupeJobSlots(s);
   if (!s.trendTV) rollTV(s);

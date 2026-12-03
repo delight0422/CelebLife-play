@@ -279,6 +279,7 @@ function makePerson(s, o = {}) {
   s.people[id] = p;
   if (o.skills) for (const k in o.skills) { learnSkill(s, p, k, o.skills[k]); p.sk[k].best = p.sk[k].lv; }
   soulMaybe(s, p, o);
+  drvOf(p); // v259: 숨은 마음 (포부 · 충성)
   return p;
 }
 // 환생 (v91): 새로 만드는 사람이 지난 인생 주인공의 영혼 카드와 성별이 같고, 그 영혼이 다시 태어나는 해(R)에 태어났으면(1년 차이면 R로 맞춘다) 절반 확률로 그 사람의 환생이 된다
@@ -306,6 +307,86 @@ function soulTag(p) { return p && p.soul ? ' · 어딘가 낯익은 얼굴' : ''
 function likes(p, g) { const o = p.orient || 's'; return o === 'b' || (o === 'g' ? p.g === g : p.g !== g); }
 function aff(p, d) { p.aff = U.clamp(p.aff + d, 0, 100); }
 function partner(s) { return s.partner ? s.people[s.partner] : null; }
+// ═════ v259: 사람마다 실제로 번 돈 (p.ern) ═════
+// 사용자: "사람마다 '실제로 받는 돈'을 제대로 계산할 수 없음?" — 게임 속 사람이 실제로 받은 돈을 그 사람에게 적고, 그 사람의 형편 · 판단(배우자의 집 보탬 · 결혼 때 저축 · 재계약 때 멤버 바람)이 그 돈을 따른다
+//   p.ern = { t: 마지막으로 적은 달(s.t) · t0: 처음 적은 달 · m: 최근 12달에 달마다 번 돈(만 원, 자리 = 달 % 12) · r: 실제 정산 · 월급을 마지막으로 받은 달 (공식 값만 적었으면 없다) }
+//   금액은 다른 돈처럼 기준 해의 실질 금액이다 (v257) — 화면에서 fmtWon이 물가를 곱한다
+//   적는 곳: 밴드 · 그룹 정산(music.js billPay — 나와 같은 몫) · 인디 밴드 공연 수입 · 정기 공연 · 계약금 · 내 회사 소속 그룹 정산(company.js coSettle) · 소속 크리에이터 몫 · 직원 월급 · CEO 월급과 보너스
+//   실제 정산이 없는 사람은 공식 값(payForm)으로 본다. 그 값은 배우자에게만 달마다 적는다 (game.js — 모든 사람에게 적으면 저장만 커지고, 값은 payForm으로 언제든 같게 나온다)
+function ernRoll(s, p) {
+  const e = p && p.ern; if (!e || !Array.isArray(e.m)) return null;
+  const gap = s.t - e.t;
+  if (gap > 0) { for (let i = 1; i <= Math.min(gap, 12); i++) e.m[(e.t + i) % 12] = 0; e.t = s.t; }
+  return e;
+}
+// form: 공식 값을 적는 것 (실제 정산이 아님)
+function ernAdd(s, p, v, form) {
+  if (!p || p.id === s.me || !(v >= 0) || (form && !(v > 0)) || p.alive === false) return; // 실제 정산은 0원이어도 적는다 (갚을 비용에 다 들어간 정산 — '정산을 받는 사람인데 받은 돈이 없다')
+  let e = ernRoll(s, p);
+  if (!e) e = p.ern = { t: s.t, t0: s.t, m: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+  e.m[((s.t % 12) + 12) % 12] += Math.round(v / 1e4);
+  if (!form) e.r = s.t;
+}
+// 최근 12달에 번 돈 (원)
+function ern12(s, p) { const e = ernRoll(s, p); return e ? e.m.reduce((a, x) => a + (x || 0), 0) * 1e4 : 0; }
+// 지금 실제 정산 · 월급을 받는 사람인가 (마지막으로 받은 지 1년이 안 됨)
+function ernReal(s, p) { const e = p && p.ern; return !!e && e.r != null && s.t - e.r < 12 && s.t >= e.r; }
+// 정산이 없는 사람의 한 달 벌이 (원): 직업별 월급(events.js SP_PAY) · 업계 사람은 이름값 — 여기까지는 예전 식 그대로 — 에 그 사람 몫(payK)을 곱한다. 매달 굴리지 않고 사람마다 정해져 있으며, 나이를 먹으면서 해마다 조금씩 바뀐다
+//   payK = 일솜씨(성실성 · 지능 평균 q — 0.88 + 0.6 × (q ÷ 100)², 갈수록 가파르게: q 20이면 0.90배 · 45면 1.00배 · 70이면 1.17배 · 90이면 1.37배)
+//        × 경력(24세까지 0.84배 → 32세 1.00배 → 40세부터 1.16배, 한 살에 0.02씩)
+function payK(s, p) { const T = p.tal || {}, q = ((T.grit != null ? T.grit : 45) + (T.intel != null ? T.intel : 45)) / 200; return (0.88 + 0.6 * q * q) * U.clamp(0.84 + (pAge(s, p) - 24) * 0.02, 0.84, 1.16); }
+function payForm(s, p) { let v = typeof SP_PAY !== 'undefined' ? SP_PAY[p.job] : null; if (v == null) v = p.ind ? 250 + Math.log10(1 + (p.fame || 0)) * 60 : 300; return Math.round(v * payK(s, p)) * 1e4; }
+// 그 사람의 한 달 벌이 (원): 실제 정산 · 월급을 받는 사람은 최근 12달 평균 (적기 시작한 지 1년이 안 됐으면 모자란 달은 공식 값으로 채운다), 아니면 공식 값
+//   밴드 · 그룹 멤버처럼 정산이 들쭉날쭉한 사람은 정산이 공식 값보다 적으면 공식 값으로 본다 (정산이 없는 달에는 레슨 · 아르바이트로 메운다 — 예전에도 밴드 멤버 배우자는 이 값이었다). 내 회사 사람(p.co)은 받은 그대로
+function pIncM(s, p) {
+  const base = payForm(s, p);
+  if (!ernReal(s, p)) return base;
+  const e = p.ern, n = U.clamp(s.t - e.t0 + 1, 1, 12), avg = (ern12(s, p) + base * (12 - n)) / 12;
+  return Math.round((p.co ? avg : Math.max(avg, base)) / 1e4) * 1e4;
+}
+// 예전 세이브 (v259 전): 지난 12달 내 수입 기록(s.monHist)에서 밴드 · 그룹 정산을 찾아 지금 멤버들에게 같은 몫으로 적어 준다 (나와 같은 몫을 받았으니까)
+const ERN_MIG_L = { band: ['공연 정산', '공연 수입', '앨범·음원 정산', '페스티벌 출연료', '단독 공연', '지방 투어', '오프닝 출연료', '합동 공연 출연료', '재계약 계약금', '전속 계약금'], idol: ['행사·광고·콘서트', '앨범·음원 정산', '팬미팅 정산', '역주행 음원 정산'] };
+function ernMig(s) {
+  const bt = s.tracks && s.tracks.band, it = s.tracks && s.tracks.idol;
+  const band = bt && bt.b && ['indie', 'signed'].includes(bt.st), k = band ? 'band' : it && it.st === 'active' && it.g ? 'idol' : '';
+  if (!k) return;
+  const M = (k === 'band' ? bt.b.members : it.g.members || []).map(id => s.people[id]).filter(x => x && x.alive !== false && !x.ern), t1 = s.t;
+  if (!M.length) return;
+  for (const h of (s.monHist || []).slice().sort((a, b) => a.t - b.t)) {
+    if (!(h.t <= t1) || t1 - h.t >= 12) continue;
+    const v = ERN_MIG_L[k].reduce((a, l) => a + Math.max(0, (h.items || {})[l] || 0), 0);
+    if (v > 0) { s.t = h.t; for (const m of M) ernAdd(s, m, v); }
+  }
+  s.t = t1;
+  for (const m of M) ernRoll(s, m);
+}
+// ═════ v259: 숨은 마음 — 포부(p.amb) · 충성(p.loy), 1~20 ═════
+// 사용자: "사람 마음은 바뀔 수 있는 거니까 … 완전 무작위는 아니었으면 좋겠음 … 아예 히든을 하나 추가하든지(fm의 포부 같은 거)"
+//   포부: 더 큰 무대 · 돈 · 이름을 바라는 마음. 충성: 지금 자리 · 사람을 지키는 마음. 화면에는 숫자로 보이지 않는다 (가까운 사이면 인물 카드에 '욕심이 많은 편' 같은 한마디만 — ui.js drvHint)
+//   만들 때 한 번 정하고 그대로 간다: 10 + 성격(DRV_TR) + 재능(포부는 스타성 — 45에서 15마다 1 · 충성은 성실성 — 12마다 1) + 사람마다 다른 흔들림(포부 ±3.5 · 충성 ±5, 가운데로 몰린다)
+//   흔들림은 그 사람 id에서 나온다 — 예전 세이브 사람도 처음 물을 때(drvOf) 늘 같은 값으로 채워진다
+//   재 본 것(SIMC 밴드 인생 240번에 나온 사람 2만 6천 명): 포부 평균 10.5 (5 이하 3% · 15 이상 9%) · 충성 평균 10.2 (5 이하 6% · 15 이상 8%)
+//     성격별 평균 (포부 · 충성): 야심가 15 · 7 / 완벽주의 13 · 10 / 리더형 13 · 11 / 시크함 11 · 8 / 다정함 9 · 13 / 허당 8 · 12 / 느긋함 7 · 13 / 4차원 10 · 8 / 그 밖 10 · 9~11
+const DRV_TR = {
+  amb: { ambition: 5, perfect: 3, leader: 3, cool: 1, kind: -1, clumsy: -2, calm: -3 },
+  loy: { kind: 3, calm: 3, clumsy: 2, leader: 1, chatty: 1, sensitive: -1, quirky: -2, cool: -2, ambition: -3 },
+};
+function idSeed(id) { let h = 2166136261; for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function seedRnd(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function drvOf(p) {
+  if (p && (p.amb == null || p.loy == null)) {
+    const r = seedRnd(idSeed(p.id)), tri = () => r() + r() - 1, T = p.tal || {};
+    p.amb = U.clamp(Math.round(10 + (DRV_TR.amb[p.trait] || 0) + ((T.star != null ? T.star : 45) - 45) / 15 + tri() * 3.5), 1, 20);
+    p.loy = U.clamp(Math.round(10 + (DRV_TR.loy[p.trait] || 0) + ((T.grit != null ? T.grit : 45) - 45) / 12 + tri() * 5), 1, 20);
+  }
+  return p;
+}
+// 결혼했는가 · 아이가 있는가 (아이는 내 배우자일 때만 안다)
+function pWed(s, p) { return !!p && (!!p.married || p.rel === '배우자'); }
+function pKid(s, p) { return !!p && p.rel === '배우자' && typeof kids === 'function' && kids(s).some(k => k.alive !== false); }
+// 지금의 포부 · 충성: 타고난 값에서 나이 · 가족으로 조금만 움직인다 (36세부터 포부 -1 · 44세부터 -2 · 아이가 있으면 -1 / 34세부터 충성 +1 · 42세부터 +2 · 결혼했으면 +1)
+function pAmb(s, p) { const a = pAge(s, p); return U.clamp(drvOf(p).amb - (a >= 44 ? 2 : a >= 36 ? 1 : 0) - (pKid(s, p) ? 1 : 0), 1, 20); }
+function pLoy(s, p) { const a = pAge(s, p); return U.clamp(drvOf(p).loy + (a >= 42 ? 2 : a >= 34 ? 1 : 0) + (pWed(s, p) ? 1 : 0), 1, 20); }
 function desc(s, p) { return `${p.name} (${p.g === '여' ? '여성' : '남성'} · ${pAge(s, p)}세 · ${p.look} · ${TRAIT_BY[p.trait].n}${soulTag(p)})`; }
 function skillLine(p, max = 3, s) {
   const ks = learnedSkills(p).sort((a, b) => lv(p, b) - lv(p, a)).slice(0, max);
