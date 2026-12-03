@@ -689,7 +689,7 @@ function coSubName(t, f) {
 //   분야마다 경력 달 수 s.expM[분야]를 달마다 센다 (coExpMonth — game.js tick). 한 달에 한 분야는 많아야 +1이고, 군 복무 중에는 세지 않는다. CO_EXP_M달이 차면 그 분야 첫 회사를 차릴 수 있다
 //   그달 켜진 직업마다 분야 하나 (coJobF): ① 늘 같은 분야인 직업(CO_JOB_FIX) ② 내 회사 소속 활동은 그 회사 분야(game.js ownCoF) ③ 회사에 소속 · 취직 중이면 그 회사 종류의 분야(CO_KIND_F) ④ 소속 없이 한 일(인디 · 프리랜서 · 개인)은 직업으로(CO_JOB_FREE)
 //   회사 대표 · 고용 CEO는 그 회사의 분야 모두(자회사 포함). 프리랜서 번역가 · 교수 · 강사와 학원 · 인강 회사 · 대학에서 한 일은 분야가 없다
-//   이미 회사를 꾸리고 있으면(사장) 자회사는 어느 분야든 세운다 (coSubWhy는 그대로). 시작 평판(coExp · CO_EXP, v213 — 경험이 없으면 절반)도 그대로다
+//   이미 회사를 꾸리고 있으면(사장) 자회사는 어느 분야든 세운다 (coSubWhy는 그대로). 시작 평판은 경력과 상관없이 그 분야 인기로 정한다 (coStartRep)
 const CO_EXP_M = 12;
 // 회사 종류(AGENCIES kind · game.js coByKey의 kind) → 분야. 학원 · 인강 회사 · 대학(acad · ol · uni)은 없다
 const CO_KIND_F = { music: 'music', vtuber: 'vidol', mcn: 'mcn', prod: 'video', bc: 'video', ani: 'anime', actor: 'video', model: 'video', dance: 'music', cp: 'anime' };
@@ -900,7 +900,7 @@ E({
     const o = coFoundBld(s, d), loc = o.loc, cap = o.start;
     if (cap > s.money) return { err: `내 돈이 모자라요 (시작 금액 ${fmtWon(cap)} · 지금 ${fmtWon(s.money)})` };
     const old = s.tracks.agency || {};
-    const t = s.tracks.agency = { st: 'active', name, main: d.f, loc, founded: calY(s), months: 0, money: 0, inv: 0, out: 0, f: { [d.f]: { rep: coExp(s, d.f) ? 10 : 5, tier: 1, money: 0, since: s.t, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], bld: coBldMake(d.f, o.fl, loc), audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0, hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []) };
+    const t = s.tracks.agency = { st: 'active', name, main: d.f, loc, founded: calY(s), months: 0, money: 0, inv: 0, out: 0, f: { [d.f]: { rep: coStartRep(s, d.f, 5), tier: 1, money: 0, since: s.t, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], bld: coBldMake(d.f, o.fl, loc), audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0, hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []) };
     coDeposit(s, t, cap); t.f[d.f].cap = cap;
     coOut(t, t.bld.dep, '사옥 보증금', d.f);
     // 설립 등기 등록면허세 (v169): 자본금의 0.48%, 서울 · 경기 · 인천이면 3배
@@ -2592,12 +2592,23 @@ function coViYear(s, t) {
 // 자회사 세우기: 어느 분야든 중형이 되면, 그룹 자본금으로 다른 분야의 자회사를 세운다 (새 자회사는 소형부터, 이름은 따로)
 // 새 자회사 (v169): 모회사가 5억을 출자하고, 처음 평판은 그룹 등급을 따른다 (그룹 이름값은 따로 두지 않는다, 사용자 결정)
 const CO_SUB_REP = [10, 10, 14, 18, 24, 30, 36];
-// v213: 그 분야에서 일해 본 적(연습생 포함)이 없으면 새 회사의 시작 평판이 절반이다. 화면에는 따로 알리지 않는다
-const CO_EXP = { music: ['idol', 'band', 'solo', 'player', 'composer', 'lyricist', 'producer', 'anr', 'trainer', 'dancer', 'marketer'], vidol: ['vidol', 'youtube', 'editor'], mcn: ['youtube', 'vidol', 'editor'], video: ['actor', 'director', 'writer', 'acttrainer', 'variety', 'editor', 'model'], anime: ['animator', 'adir', 'voice', 'webtoon', 'webnovel', 'illust'], label: ['band', 'solo', 'player', 'composer', 'lyricist', 'producer', 'anr', 'idol'] }; // v262: 레이블에 아이돌(밴드 · 솔로 연습생 포함)
-function coExp(s, f) { const done = new Set((s.careerLog || []).map(c => c.id).concat(Object.keys(s.carOn || {}))); return (CO_EXP[f] || []).some(id => done.has(id) || (s.tracks[id] && s.tracks[id].st && s.tracks[id].st !== 'none')); }
+// v264: 새 회사의 시작 평판은 경력이 아니라 그 분야에서의 인기로 정한다 (v213의 '그 분야 일을 해 본 적이 없으면 절반'을 없앴다)
+//   사용자: "경력 말고 그 분야에서 인기가 압도적으로 많으면 조금 높게 시작하는 정도로 · 마케팅 팀장으로 30년 일했다고 대중이 새 회사에 관심 갖지 않잖아"
+//   바탕: 첫 회사 5 (아무도 모르는 회사), 자회사는 그룹 등급 값 그대로(CO_SUB_REP, v169). 그 위에 그 분야 직업(CO_EXP)으로 모은 팬
+//   (s.jf — 아이돌로 활동 중이면 그룹 팬의 20%도)이 톱스타(100만)를 넘으면 조금씩, 1천만이면 +5 — 갈수록 가파른 곡선. 화면에는 따로 알리지 않는다
+const CO_EXP = { music: ['idol', 'band', 'solo', 'player', 'composer', 'lyricist', 'producer', 'anr', 'trainer', 'dancer', 'marketer'], vidol: ['vidol', 'youtube', 'editor'], mcn: ['youtube', 'vidol', 'editor'], video: ['actor', 'director', 'writer', 'acttrainer', 'variety', 'editor', 'model'], anime: ['animator', 'adir', 'voice', 'webtoon', 'webnovel', 'illust'], label: ['band', 'solo', 'player', 'composer', 'lyricist', 'producer', 'anr', 'idol'] }; // 그 분야 인기를 셀 직업 (팬이 없는 스태프 직업은 0으로 셈)
+function coFieldFans(s, f) {
+  const J = s.jf || {}, L = CO_EXP[f] || [], t = s.tracks.idol;
+  let n = 0; for (const id of L) n += J[id] || 0;
+  if (L.includes('idol') && t && t.st === 'active' && t.g && typeof groupFans === 'function') n += groupFans(t.g) * 0.2;
+  return n;
+}
+function coPopB(s, f) { const x = U.clamp(Math.log10(1 + coFieldFans(s, f)) - 6, 0, 1); return x * x; } // 0~1: 팬 100만 0 · 200만 0.09 · 500만 0.49 · 1천만 1
+const CO_POP_REP = 5;
+function coStartRep(s, f, base) { return base + Math.round(CO_POP_REP * coPopB(s, f)); }
 function coSubRep(t) { return CO_SUB_REP[Math.max(coRank(t), t.rankMax || 0)] || 10; }
 function coAddSub(s, t, f, name) {
-  const rep = Math.round(coSubRep(t) * (coExp(s, f) ? 1 : 0.5));
+  const rep = coStartRep(s, f, coSubRep(t));
   t.f[f] = { rep, tier: coTierOfRep(rep, 1), name, money: 0, since: s.t, cap: 0, re: 0, L: {}, Y: {} };
   coInvest(s, t, f, CO_ADD_COST);
   (s.usedNames = s.usedNames || []).push(name);
