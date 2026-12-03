@@ -196,6 +196,10 @@ h2 .sk-cnt { vertical-align: middle; margin-left: var(--sp-1); }
 .ck-row.rd { padding: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-1); align-items: center; }
 .ck-row.rd > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
 .ck-row:has(input:checked) { border-color: var(--violet); background: var(--violet-soft); }
+/* v260: 나이에 안 맞는 컨셉을 체크하면 빨갛게 (album.js albPlanForm warn) */
+.ck-row.ck-warn:has(input:checked) { border-color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--card)); }
+.ck-row.ck-warn:has(input:checked) .ck-t, .ck-row.ck-warn:has(input:checked) .ck-h { color: var(--red); }
+.ck-row.ck-warn input { accent-color: var(--red); }
 .ck-row input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--violet); }
 .ck-row .ck-t { display: block; font-weight: 700; font-size: var(--fs-3); }
 .ck-row .ck-h { display: block; font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }

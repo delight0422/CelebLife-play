@@ -251,6 +251,22 @@ function genName(g, by) {
   if (set) set.add(n);
   return n;
 }
+// v260: 예전 세이브 한 번만 — 가까운 사람(나 · 가족 · 배우자 · 연인 · 밴드 멤버)과 이름이 같은 다른 사람(업계 · 선후배 · 지인 등)은 새 이름을 짓는다 (v253 전에 만든 사람은 동명이인을 안 피했다)
+//   가까운 사람 이름은 그대로 두고, 다른 쪽만 바꾼다. 지난 기록 글은 그때 이름 그대로 남는다
+const NAME_NEAR = ['나', '엄마', '아빠', '형제자매', '자녀', '친척', '배우자', '연인', '멤버'];
+function nameClashFix(s) {
+  if (!s || !s.people) return 0;
+  const near = new Set(), P = Object.values(s.people).filter(x => x && x.alive !== false && x.name);
+  for (const x of P) if (NAME_NEAR.includes(x.rel) || x.id === s.me) near.add(x.name);
+  let n = 0;
+  for (const x of P) {
+    if (NAME_NEAR.includes(x.rel) || x.id === s.me || !near.has(x.name) || x.name.includes(' ')) continue;
+    for (let i = 0; i < 30 && near.has(x.name); i++) x.name = genName(x.g, x.by);
+    n++;
+  }
+  if (n) PNAME.t = -1;
+  return n;
+}
 function genJpName(g) { return U.pick(JP_SUR) + ' ' + U.pick(g === '여' ? JP_F : JP_M); }
 // 한 그룹 안 동명이인 없애기 (AI가 만든 그룹, v163): 앞사람과 이름이 같으면 새 이름을 짓는다 (일본 · 미국식 이름은 그 꼴로). 맨 앞(나)은 그대로
 function uniqNames(s, ids) {
@@ -277,6 +293,7 @@ function makePerson(s, o = {}) {
     tal: o.tal || randTalents(), sk: {},
   };
   s.people[id] = p;
+  if (PNAME.s === s && PNAME.set) PNAME.set.add(p.name); // v260: 정해 준 이름(새로 낳은 아이 등)도 이번 달 이름 목록에 넣어, 같은 달에 만드는 사람이 그 이름을 피하게
   if (o.skills) for (const k in o.skills) { learnSkill(s, p, k, o.skills[k]); p.sk[k].best = p.sk[k].lv; }
   soulMaybe(s, p, o);
   drvOf(p); // v259: 숨은 마음 (포부 · 충성)

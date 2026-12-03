@@ -28,7 +28,9 @@ function makeChild(s, other, o = {}) {
 // 아이 이름 추천: 가족(나 · 아이의 다른 부모 · 내 부모님 · 형제자매 · 이미 낳은 아이)과 같은 이름은 빼고 고른다
 function babyGiven(s, g, other) {
   const used = new Set([me(s), other || partner(s), mom(s), dad(s)].concat(kids(s), sibs(s)).filter(Boolean).map(p => p.name.slice(1)));
-  const all = g === '여' ? NAMES_F : NAMES_M, pool = all.filter(n => !used.has(n));
+  // v260: 살아 있는 아는 사람 · 업계 인물과 성까지 같은 이름도 피한다 (아들 최지한과 같은 이름의 업계 작곡가가 있었다)
+  const sur = babySur(s, other), taken = typeof pnameSet === 'function' ? pnameSet() : null;
+  const all = g === '여' ? NAMES_F : NAMES_M, pool = all.filter(n => !used.has(n) && !(taken && taken.has(sur + n)));
   return U.pick(pool.length ? pool : all);
 }
 // 아이의 성: 아빠 쪽 (아빠가 없으면 엄마 성)

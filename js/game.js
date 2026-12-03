@@ -1951,6 +1951,8 @@ function migrate(s) {
   }
   // v259: 한 번만 — 지난 12달 내 정산 기록에서 지금 밴드 · 그룹 멤버들의 번 돈을 채운다 (person.js ernMig). 숨은 마음(포부 · 충성)은 처음 물을 때 id로 채워진다 (drvOf)
   if (!s.v259) { s.v259 = 1; if (typeof ernMig === 'function') ernMig(s); }
+  // v260: 한 번만 — 가까운 사람과 이름이 같은 업계 인물에게 새 이름 (person.js nameClashFix)
+  if (!s.v260) { s.v260 = 1; if (typeof nameClashFix === 'function') nameClashFix(s); }
   // 같은 직업 활동은 한 칸만 (0단계): 예전 세이브에 두 칸 이상 들어 있으면 하나만 남긴다
   if (s.slots) dedupeJobSlots(s);
   if (!s.trendTV) rollTV(s);

@@ -290,6 +290,8 @@ const RX = {
   cf: b => ({ z: b / 4, g: ['컨셉이 잘 어울린다', '이번 컨셉을 찰떡처럼 소화했다', '분위기와 이미지가 잘 맞아떨어진다', '곡 색깔이랑 매력이 딱 맞는다', '잡은 컨셉에 설득력이 있다'], b: ['컨셉이 안 맞는 것 같다', '컨셉이 억지스럽게 입혀진 느낌이다', '컨셉이 이미지에 잘 안 녹아들었다', '어색한 옷을 입은 것처럼 겉돈다', '컨셉 소화력이 좀 부족하다'] }),
   promo: tier => ({ z: (tier - 1.2) / 1.2, g: ['홍보가 제대로 됐다', '홍보에 공을 많이 들였다', '발매 전부터 기대감을 잘 끌어올렸다', '발매 전부터 광고가 자주 보였다', '홍보 타이밍을 아주 잘 잡았다'], b: ['어디서 나왔는지 모르는 사람이 많다', '신곡이 나왔는데 조용히 묻히는 느낌이다', '알리는 데 힘을 거의 못 쓴 것 같다', '홍보가 부족해서 존재감이 약하다', '관심 있는 사람만 겨우 찾아서 들었다'] }),
 };
+// v260: 차트 30위 안에 든 곡에는 '홍보 부족' 쓴소리를 달지 않는다 — 인디(회사 홍보 없음)나 작은 회사 곡은 묻힌 곡에만 (1위 인디 곡에 '관심 있는 사람만 겨우 찾아서 들었음'이 달렸다). 홍보 칭찬은 그대로
+function rxPromo(tier, indie, peak) { const r = RX.promo(indie ? 0 : tier || 0); return peak && peak <= 30 && r.z < 0 ? null : r; }
 // 평가 색 표시 (v132): 좋은 평은 초록, 나쁜 평은 빨강, 애매한 평은 표시 없이 검정. 화면(ui.js evCol · rich)이 색으로 바꾼다. 기록에 넣을 때는 evPlain으로 뗀다
 function evG(x) { return '\u0005' + x + '\u0007'; }
 function evB(x) { return '\u0006' + x + '\u0007'; }
@@ -504,22 +506,27 @@ function mateGrow(s, p, k, amt) { if (p && has(p, k)) practice(s, p, k, amt); }
 
 // ───── 영입 제안 (메시지함) ─────
 // 소속 없이 활동하는데 팬이 모이면 회사들이 먼저 연락한다
+// v260: 제안은 그 지위의 인기로 정한다 — 밴드는 밴드 팬(t.b.f)으로 회사 크기(bandRnTop: 4천 · 2만 · 15만 — 재계약과 같은 문턱) · 계약금(내 몫) · 회사 몫을, 솔로는 내 팬으로
+//   밴드가 크면 어느 회사든 회사 몫을 깎아 준다 (bandSizeCut — 밴드 팬 2만부터 이어지게, 많아야 −30%p). 재계약 때 다른 회사 제안(bandRnAlts)도 같은 할인
+//   재 본 값 (회사 기본 몫 대형 60~65% · 중형 50~55% · 소형 45~50%): 밴드 팬 5천 소형 45~50% · 3만 중형 45~50% · 14.9만 중형 24~29% · 15만 대형 34~39% · 80만 대형 30~35%
+//   예전엔 밴드도 내 팬(19만)으로 정해서, 밴드 팬 80만 · 본상 밴드에 중형 기획사가 계약금 2,900만 원 · 회사 몫 47%를 내밀었다
+function bandSizeCut(f) { return U.clamp(Math.log10(Math.max(1, f) / 2e4) * 0.3, 0, 0.3); }
 function scoutOffer(s, kind) {
-  const f = totalFans(s);
-  const maxTier = f >= 1e6 ? 3 : f >= 1e5 ? 2 : f >= 8000 ? 1 : 0;
+  const band = kind === 'band' && s.tracks.band && s.tracks.band.b, f = band ? s.tracks.band.b.f || 0 : totalFans(s);
+  const maxTier = band ? bandRnTop(f) : f >= 1e6 ? 3 : f >= 1e5 ? 2 : f >= 8000 ? 1 : 0;
   if (!maxTier) return null;
   // v233: 방금 나온 회사(재계약 불발 · 계약 만료 · 해지 · 폐업, t.exAg)는 제안을 보내지 않는다. 다른 회사에 들어갔다 나오면 그 회사가 직전 소속사가 된다
   const ex = kind && s.tracks[kind] ? s.tracks[kind].exAg : null;
   const pool = musicAgencies().filter(a => a.tier <= maxTier && a.id !== ex && langOK(s, a) && (kind !== 'band' || a.mkt === 'kr'));
   if (!pool.length) return null;
   const a = U.shuffle(pool).sort((x, y) => y.tier - x.tier)[0];
-  return { ag: a.id, bonus: Math.round((f * U.fl(15, 45) + a.tier * 800e4) / 1e5) * 1e5, cut: Math.round(U.clamp(a.cut - (maxTier - a.tier) * 0.05 - (f >= 1e6 ? 0.15 : f >= 1e5 ? 0.08 : 0), 0.25, 0.7) * 100) / 100, months: U.pick([36, 48, 60]) + coLongC(a) };
+  return { ag: a.id, bonus: Math.round((f * U.fl(15, 45) + a.tier * 800e4) / 1e5) * 1e5, cut: Math.round(U.clamp(a.cut - (maxTier - a.tier) * 0.05 - (band ? bandSizeCut(f) : f >= 1e6 ? 0.15 : f >= 1e5 ? 0.08 : 0), band ? 0.2 : 0.25, 0.7) * 100) / 100, months: U.pick([36, 48, 60]) + coLongC(a) };
 }
 INBOX.ag_offer = {
   ic: '🤝',
   text: (s, m) => { const a = AG[m.d.ag]; return `${a.n}(${TIER_N[a.tier]} 기획사)에서 ${m.d.kind === 'band' ? '우리 밴드와' : '솔로 가수로'} 전속 계약을 하고 싶다는 연락이 왔다.\n\n계약금 ${fmtWon(m.d.bonus)} · 회사 몫 ${pctN(m.d.cut)} · ${yrs(m.d.months)} 계약`; },
   ch: (s, m) => [
-    { t: '계약 조건을 들어 본다', ok: s => !agencyContract(s) && trackOn(s, m.d.kind), h: agencyContract(s) ? contractWhy(s) : !trackOn(s, m.d.kind) ? '지금은 그 활동을 하고 있지 않다' : '계약서를 보고 조건을 협상할 수 있다 · 회사가 홍보와 제작비를 맡는다', f: s => startNego(s, { kind: m.d.kind, ag: m.d.ag, agN: AG[m.d.ag].n, months: m.d.months, cut: m.d.cut, bonus: m.d.bonus, type: m.d.kind === 'solo' ? s.tracks.solo.type : null, lev: U.clamp(Math.log10(1 + totalFans(s)) / 7, 0.2, 0.9) }) },
+    { t: '계약 조건을 들어 본다', ok: s => !agencyContract(s) && trackOn(s, m.d.kind), h: agencyContract(s) ? contractWhy(s) : !trackOn(s, m.d.kind) ? '지금은 그 활동을 하고 있지 않다' : '계약서를 보고 조건을 협상할 수 있다 · 회사가 홍보와 제작비를 맡는다', f: s => startNego(s, { kind: m.d.kind, ag: m.d.ag, agN: AG[m.d.ag].n, months: m.d.months, cut: m.d.cut, bonus: m.d.bonus, type: m.d.kind === 'solo' ? s.tracks.solo.type : null, lev: U.clamp(Math.log10(1 + (m.d.kind === 'band' && s.tracks.band && s.tracks.band.b ? s.tracks.band.b.f || 0 : totalFans(s))) / 7, 0.2, 0.9) }) }, // v260: 밴드 제안은 밴드 팬으로 협상력
     { t: '거절한다', f: s => `${AG[m.d.ag].n}의 영입 제안을 거절했다.` },
   ],
 };
@@ -2434,9 +2441,9 @@ function bandReactF(s, t, d, cf) {
   const L = [me(s)].concat(bandMembers(s, t)).map(x => ({ k: bandPl(s, t, x), v: lv(x, bandPl(s, t, x)) })).sort((a, b) => b.v - a.v), hi = L[0], lo = L[L.length - 1];
   const F = [
     // v258: 가장 잘하는 파트 칭찬을 늘렸다 (늘 같은 파트가 가장 잘해서 곡마다 같은 말이 달렸다)
-    { z: (hi.v - 45) / 18, g: hi.k === 'vocal' ? ['보컬이 곡을 꽉 채운다', '보컬 목소리가 귀에 확 들어온다', '보컬 음색이 곡이랑 딱 붙는다', '보컬 하나로 곡이 산다', '라이브로 들어도 보컬은 안 흔들릴 것 같다'] : [`${partN(hi.k)} 사운드가 꽉 찼다`, `${partN(hi.k)} 연주가 귀에 확 들어온다`, `${partN(hi.k)} 소리가 곡 분위기를 다 잡는다`, `${partN(hi.k)} 라인이 은근히 중독성 있다`, `${partN(hi.k)} 실력이 확실히 한 단계 위다`, `간주에서 ${partN(hi.k)} 나올 때 소름 돋았다`], b: ['연주가 전체적으로 아직 서툴다', '연주가 아직 곡을 못 따라간다'] },
+    { z: (hi.v - 45) / 18, g: hi.k === 'vocal' ? ['보컬이 곡을 꽉 채운다', '보컬 목소리가 귀에 확 들어온다', '보컬 음색이 곡이랑 딱 붙는다', '보컬 하나로 곡이 산다', '라이브로 들어도 보컬은 안 흔들릴 것 같다'] : [`${partN(hi.k)} 사운드가 꽉 찼다`, `${partN(hi.k)} 연주가 귀에 확 들어온다`, `${partN(hi.k)} 소리가 곡 분위기를 다 잡는다`, `${partN(hi.k)} 라인이 은근히 중독성 있다`, `${partN(hi.k)} 실력이 확실히 한 단계 위에 있다`, `간주에서 ${partN(hi.k)} 나올 때 소름 돋았다`], b: ['연주가 전체적으로 아직 서툴다', '연주가 아직 곡을 못 따라간다'] },
     { z: (lo.v - 32) / 15, g: ['빠지는 파트 없이 고르다'], b: [`${josa(partN(lo.k), '이가')} 조금 힘에 부친다`, `${josa(partN(lo.k), '이가')} 다른 파트를 못 따라간다`, `${partN(lo.k)} 쪽이 아직 덜 여문 느낌이다`, `${partN(lo.k)} 소리가 묻혀서 아쉽다`, `${partN(lo.k)}만 살짝 겉도는 느낌이다`] }, // v258: 약한 파트 쓴소리도 늘렸다
-    RX.q(d.q), RX.fans(t.b.f, d.gain), RX.trend(!!d.c && d.c === s.trend, d.ht), RX.tw(twOf(t.b)), RX.promo(t.tier || 0), cf ? RX.cf(cScoreB(cf)) : null,
+    RX.q(d.q), RX.fans(t.b.f, d.gain), RX.trend(!!d.c && d.c === s.trend, d.ht), RX.tw(twOf(t.b)), rxPromo(t.tier || 0, t.st !== 'signed', d.peak), cf ? RX.cf(cScoreB(cf)) : null,
   ];
   const ab = bandArrB(s, t, d), mp = partN(t.b.my);
   // v253: 편곡 댓글을 늘렸다 (예전에는 한 줄뿐이라 곡마다 같은 댓글이 달렸다)
@@ -2779,7 +2786,9 @@ function bandRnBonus(t, v, lo, hi, k = 1) { return Math.round((t.b.f * U.fl(lo, 
 function bandRnOffer(s, t, v) {
   if (U.chance(U.clamp((-0.4 - v) * 0.8, 0, 0.8))) return null;
   const d = (v >= 0.8 ? -0.15 : v >= 0.3 ? -0.1 : v >= -0.1 ? -0.05 : v >= -0.4 ? 0 : 0.05) + (t.rn === 'caught' ? 0.05 : 0);
-  const cut = Math.round(U.clamp(t.cut + d, Math.min(t.cut, 0.25), 0.75) * 100) / 100;
+  // v260: 계약 뒤 밴드가 커진 만큼(bandSizeCut 지금 − 계약 때) 지금 회사도 회사 몫을 깎아 준다 — 다른 회사 제안(bandRnAlts)이 큰 밴드에 깎아 주는 것과 맞춘다 (켄고 검수: 안 그러면 남는 쪽이 늘 손해). 계약 때 기록(t.c0)이 없는 예전 세이브는 없음
+  const P = bandCtrPerf(s, t), g = P.f0 != null ? Math.max(0, bandSizeCut(t.b.f) - bandSizeCut(P.f0)) : 0;
+  const cut = Math.round(U.clamp(t.cut + d - g, Math.min(t.cut, g > 0 ? 0.2 : 0.25), 0.75) * 100) / 100;
   const bonus = v < -0.4 ? 0 : bandRnBonus(t, v, 15, 30, t.rn === 'caught' ? 0.6 : 1);
   return { ag: t.ag, cut, bonus, months: v >= 0.3 ? 48 : v >= -0.4 ? 36 : 24 };
 }
@@ -2792,7 +2801,7 @@ function bandRnAlts(s, t, v) {
     if (!U.chance(i ? p * 0.45 : p)) break;
     const a = U.wpick(pool, x => x.tier > t.tier ? 3 : x.tier === t.tier ? 2 : 1);
     pool = pool.filter(x => x !== a);
-    out.push({ ag: a.id, bonus: Math.round((t.b.f * U.fl(15, 45) + a.tier * BAND_RN_PER) / 1e5) * 1e5, cut: Math.round(U.clamp(a.cut - (top - a.tier) * 0.05 - (v >= 0.8 ? 0.05 : 0), 0.25, 0.7) * 100) / 100, months: U.pick([36, 48, 60]) + coLongC(a) });
+    out.push({ ag: a.id, bonus: Math.round((t.b.f * U.fl(15, 45) + a.tier * BAND_RN_PER) / 1e5) * 1e5, cut: Math.round(U.clamp(a.cut - (top - a.tier) * 0.05 - (v >= 0.8 ? 0.05 : 0) - bandSizeCut(t.b.f), 0.2, 0.7) * 100) / 100, months: U.pick([36, 48, 60]) + coLongC(a) }); // v260: 큰 밴드에는 회사 몫을 깎아 준다 (bandSizeCut — 첫 영입 제안과 같은 할인)
   }
   return out;
 }
@@ -3311,7 +3320,7 @@ E({
     const mLv = lv(p, ty === 'perf' ? 'dance' : ty), sLv = Math.max(lv(p, 'vocal'), lv(p, 'rap')), subWeak = ty === 'perf' && mLv >= 45 && sLv < mLv - 10; // v234: 보컬형 · 래퍼형은 춤을 보지 않으니 춤을 탓하지 않는다 (v236부터 춤은 아주 작은 가산점뿐이라 여전히 탓하지 않는다)
     const F = [{ z: (sp - 45) / 18, g: { vocal: ['목소리가 곡을 꽉 채운다', '노래 실력이 확실하다'], rap: ['랩이 귀에 꽂힌다', '플로우가 살아 있다'], perf: ['퍼포먼스가 눈을 못 떼게 한다', '무대 장악력이 대단하다'] }[ty],
       b: subWeak ? ['춤은 좋은데 라이브가 불안하다', '라이브가 춤을 못 따라간다'] : { vocal: ['노래가 곡을 다 못 받쳐 준다'], rap: ['랩이 조금 어설프다'], perf: ['무대가 아직 덜 여물었다'] }[ty] },
-      RX.q(d.q), RX.fans(totalFans(s), d.gain), RX.trend(!!d.tr, d.ht), RX.cf(cScoreB(cf)), RX.promo(signed ? t.tier : 0)];
+      RX.q(d.q), RX.fans(totalFans(s), d.gain), RX.trend(!!d.tr, d.ht), RX.cf(cScoreB(cf)), rxPromo(t.tier, !signed, d.peak)];
     if (tire) F.push(cTireF(tire));
     d.card = songCardMake({ dance: t.type === 'perf', fq: f0, indie: !signed && !ownCo(s, 'solo'), t: d.title, by: actName(s, 'solo'), peak: d.peak, wins: d.wins, fans: [['내 팬', d.gain]], pay: gross > 0 ? d.sale : null, bill: d.bill }, F, sc, t);
     if (d.mk) d.card.mk = d.mk;

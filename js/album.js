@@ -82,7 +82,19 @@ function albDemos(s, x) {
   }
   // x.more: 밖에서 모으는 곡이 그만큼 더 온다 (대표 회사의 회의실, company.js coMeetMore). 공모를 골랐으면 공모로, 아니면 고른 곳 가운데 첫째로
   if (x.more) { const k = ['open'].concat(ALB_SRC.map(z => z.k)).find(k => x.src.includes(k) && !['me', 'in', 'mem'].includes(k)); if (k) for (let i = 0; i < x.more; i++) out.push(albSong(s, x, k, used)); }
+  albUniqTitles(s, out);
   return out;
+}
+// v260: 데모 제목이 겹치지 않게 — 같은 회차 안, 그리고 요즘 모인 데모(s.demoT 최근 60곡) 제목과도 피한다 (멤버 자작곡 둘이 모두 「잠든 별자리」였다)
+//   낸 곡 · 쓰인 이름은 songTitle(nameTaken)이 이미 피한다. 안 뽑힌 데모 제목은 그 기억이 없어서 다음 회차에 또 나왔다
+const ALB_DEMO_T_MAX = 60;
+function albUniqTitles(s, out) {
+  const R = Array.isArray(s.demoT) ? s.demoT : s.demoT = [], seen = new Set(R);
+  for (const d of out) {
+    for (let i = 0; i < 30 && seen.has(d.title); i++) d.title = songTitle(d.c);
+    seen.add(d.title); R.push(d.title);
+  }
+  if (R.length > ALB_DEMO_T_MAX) R.splice(0, R.length - ALB_DEMO_T_MAX);
 }
 // ③ 심사: 듣는 사람의 귀만큼 흐리게 들린다 (스카우트 · 작곡이 높을수록 정확). 내 곡(대표 · 전담 프로듀서의 곡)은 심사 없이 올라간다
 // 심사하는 사람은 회사 형편도 본다: 타이틀곡으로 쓰기엔 너무 비싼 곡(x.budget 넘는 곡)은 웬만큼 좋지 않으면 올리지 않는다
@@ -187,7 +199,8 @@ function albPlanForm(s, x, fit) {
   // v165: 지난번 기획 설정(x.last)이 있으면 그대로 체크해 둔다
   const CL = x.cl || TRENDS; // v251: 고를 수 있는 컨셉 (x.cl이 없으면 여덟 가지 다)
   const L = x.last && x.last.cs && x.last.cs.some(c => CL.includes(c)) ? x.last : null, SL = albSrcList(s, x), srcOn = L && L.src && L.src.some(k => SL.some(z => z.k === k)) ? k => L.src.includes(k) : k => k === 'open';
-  for (const c of CL) F.push({ k: 'c_' + c, type: 'check', on: L ? L.cs.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, sub: [c === x.sig ? '대표 컨셉' : '', fit ? fit(c) : ''].filter(Boolean).join(' · ') });
+  // v260: 나이에 안 맞는 컨셉은 체크하면 빨갛게 보인다 (warn — ui.js formFieldHTML · style.css ck-warn). 지난 기획 기억(x.last)은 그대로 둔다
+  for (const c of CL) { const w = fit ? fit(c) : ''; F.push({ k: 'c_' + c, type: 'check', on: L ? L.cs.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, warn: /나이에 안 맞는다/.test(w), sub: [c === x.sig ? '대표 컨셉' : '', w].filter(Boolean).join(' · ') }); }
   F.push({ type: 'head', label: '곡을 모으는 곳' });
   for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
   return F;
@@ -232,7 +245,7 @@ function albNpc(s, o) {
   if (o.tier >= 3 && U.chance(0.4)) src.push('camp');
   const x = { tier: o.tier, rep: o.rep, sig: o.sig, mem: o.mem || [], cs: o.cs.slice(), src, budget: null };
   if (albWriters(x).length) src.push('mem');
-  const demos = albDemos(s, x), my = o.my ? albMyDemo(s, x) : null;
+  const demos = albDemos(s, x), my = o.my ? albMyDemo(s, x) : null; if (my) albUniqTitles(s, [my]); // v260: 내 데모도 같은 회차 제목과 겹치지 않게
   if (my) demos.push(my);
   // v157 자작곡의 길: 심사 피드백을 들었으면 조금 더 잘 쓰고(myB), 공동 프로듀서면 늘 다섯 곡에 오르고 고를 때도 더 챙겨 본다(myPass)
   if (my && o.myB) my.q = Math.min(95, my.q + o.myB);

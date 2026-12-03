@@ -1427,7 +1427,7 @@ function showEventRaw() {
 // T = { cols: [[키, 이름]], rows: [{ k: 체크 칸 키(폼) 또는 ci: 선택지 번호, on, tr, ok, cells }], rest: 표 밖에 버튼으로 둘 선택지 번호들, go: 고르는 버튼 글 }
 // 칸 이름을 누르면 그 칸으로 줄을 세우고(다시 누르면 거꾸로), 찾기 칸에 적으면 그 글자가 든 줄만 남는다. 줄을 옮기기만 해서 체크는 그대로 남는다
 // 사건 창의 적는 칸 · 체크 줄 (v153): head = 묶음 제목(grid면 두세 칸으로), opt = 표가 있어도 그대로 보이는 체크 줄
-function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
 function formFieldsHTML(F) {
   let h = '', open = false;
   for (const f of F) {
@@ -3061,6 +3061,7 @@ function cmEnd(x) {
   if (jong === 17 && !'좁잡입뽑씹업접집굽'.includes(last)) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - 17) + '움';
   // v256: ㄹ 줄기는 ㄻ 받침 (겉돈다 → 겉돎, 논다 → 놂, 만든다 → 만듦, 연다 → 엶 · 산다 · 안다 · 운다는 뜻이 둘이라 그대로)
   if (jong === 4 && '돈논든연'.includes(last)) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - 4 + 10);
+  if (jong === 8) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - 8 + 10); // v260: ㄹ 줄기도 ㄻ 받침 (힘들다 → 힘듦, 길다 → 긺, 멀다 → 멂 — 예전엔 '힘들음')
   if (jong === 4 || jong === 0) return b.slice(0, -1) + String.fromCharCode(0xAC00 + c - jong + 16); // ㄴ다 · 받침 없음 → ㅁ 받침 (감긴다 → 감김, 다르다 → 다름)
   return b + '음';
 }

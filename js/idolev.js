@@ -313,7 +313,7 @@ E({
     // v251: 공연장은 한 번에 한 단계씩 (d.cap이 없는 예전 창은 여기서 구한다)
     const cap = d.cap != null ? d.cap : bandVenueCap(s, t);
     if (t.st === 'signed') { const vi = Math.min(SOLO_VENUE[d.cv] ? d.cv : 0, cap), V = SOLO_VENUE[vi]; return [
-      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: vi, signed: true, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)을 잡았다. 다음 달에 밴드 단독 공연 무대에 선다.`; } },
+      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: vi, signed: true, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)${josa(V.n, '을를').slice(V.n.length)} 잡았다. 다음 달에 밴드 단독 공연 무대에 선다.`; } },
       Object.assign({ t: '이번엔 하지 않겠다고 한다' }, later),
     ]; }
     const v0 = Math.min(d.v0 != null ? d.v0 : bandVenue0(d.dm), cap);
@@ -756,6 +756,15 @@ function bandTourV(s, t) { let vi = 0; BAND_TOUR_V.forEach((V, i) => { if (bandT
 // v256: 큰 단계(big)는 주말마다 한 곳씩 돈다 (글에 쓰는 말)
 function bandTourSpan(V) { return V.big ? '주말마다 한 곳씩' : '일주일 동안'; }
 function bandTourDemand(s, t) { return t.b.f * BAND_TOUR_RATE * (0.6 + jpop(s, 'band') / 100 * 0.8); }
+// v260: 큰 단계(대강당 · 전시홀) 투어 글의 첫마디. 처음 그 크기를 잡을 때만 '이제 ~도 잡을 만하다', 이미 잡아 봤으면 지난번 공연장을 말한다 (전시홀 투어 여섯 번째에도 '이제 잡을 만하다'가 나왔다)
+//   기록은 t.liveH의 지방 투어(k 'tour', v 공연장 · seat 자리). 기록이 없는 예전 세이브는 처음처럼 말한다
+function bandTourOpen(t, V) {
+  const H = (Array.isArray(t.liveH) ? t.liveH : []).filter(x => x.k === 'tour' && x.seat), last = H[H.length - 1], name = `「${t.b.name}」`;
+  // 이 크기(또는 더 큰 곳)를 한 번이라도 잡아 봤으면 '지난번엔 ~'으로 (지난 투어 하나만 보면 전시홀 → 대강당 → 전시홀일 때 또 '이제 ~도'가 나왔다 — 켄고 검수)
+  if (!last || !H.some(x => x.seat >= V.seat)) return `지방 큰 도시에서도 밴드 ${josa(name, '을를')} 기다리는 사람이 많아져, 이제 ${V.n}(한 곳에 ${V.seat.toLocaleString()}석)도 잡을 만하다는 이야기가 나왔다.`;
+  const lv = String(last.v), was = `밴드 ${josa(name, '이가')} 다시 지방을 돌 때가 됐다. 지난번엔 ${lv}(한 곳에 ${last.seat.toLocaleString()}석)${josa(lv, '을를').slice(lv.length)} 잡았다.`, vs = `${V.n}(한 곳에 ${V.seat.toLocaleString()}석)${josa(V.n, '으로').slice(V.n.length)}`;
+  return last.seat === V.seat ? `${was} 이번에도 ${josa(V.n, '으로')},` : last.seat > V.seat ? `${was} 이번엔 한 단계 작은 ${vs},` : `${was} 이번엔 ${H.some(x => x.seat === V.seat) ? '다시 ' : ''}${vs},`; // '다시'는 이 크기를 잡아 본 적이 있을 때만
+}
 function bandTourBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'band'); if (co) coIn(co, d.cost, '지방 투어 비용 환불', ownCoF(s, 'band')); else addMoney(s, d.cost, '지방 투어 비용 환불'); d.back = d.cost; d.cost = 0; }
 E({
   id: 'band_tour', cat: '투어', title: '지방 투어를 돌까?', tag: 'career', bg: 'van',
@@ -779,7 +788,7 @@ E({
     // v256: 공연장 크기를 적는다 (한 곳에 몇 석). 큰 단계(big)는 주말마다 한 곳씩 돌고, 장비는 화물차로 보낸다
     const seat = `${V.n}(한 곳에 ${V.seat.toLocaleString()}석)`, span = bandTourSpan(V);
     return t.st === 'signed' ? `${josa(t.agN, '이가')} 밴드 「${t.b.name}」의 지방 투어를 잡으려 한다. ${C} — ${seat} ${d.cities.length}곳을 ${span} 돈다.\n\n${V.big ? '장비 운송과 숙소, 대관은' : '차와 숙소, 대관은'} 회사가 맡는다. 그 비용을 뺀 수익을 회사와 나누고, 밴드 몫은 멤버 ${n}명이 똑같이 나눈다.${t.debt > 0 ? ' 내 몫은 갚을 비용부터 갚는다.' : ''}`
-      : V.big ? `지방 큰 도시에서도 밴드 ${josa(`「${t.b.name}」`, '을를')} 기다리는 사람이 많아져, 이제 ${V.n}(한 곳에 ${V.seat.toLocaleString()}석)도 잡을 만하다는 이야기가 나왔다. ${C} — ${d.cities.length}곳을 ${span} 도는 일정이다.\n\n악기와 장비는 화물차로 먼저 보내고, 멤버들은 기차로 움직인다. 장비 운송과 숙소, 대관 · 무대 비용은 멤버 ${n}명이 똑같이 나눠 먼저 내고, 표값도 똑같이 나눈다.${co ? ` 내 몫은 내 회사 ${josa(`「${co.name}」`, '이가')} 낸다.` : ''}`
+      : V.big ? `${bandTourOpen(t, V)} ${C} — ${d.cities.length}곳을 ${span} 도는 일정이다.\n\n악기와 장비는 화물차로 먼저 보내고, 멤버들은 기차로 움직인다. 장비 운송과 숙소, 대관 · 무대 비용은 멤버 ${n}명이 똑같이 나눠 먼저 내고, 표값도 똑같이 나눈다.${co ? ` 내 몫은 내 회사 ${josa(`「${co.name}」`, '이가')} 낸다.` : ''}`
         : `지방 ${seat} 몇 곳에서 밴드 ${josa(`「${t.b.name}」`, '을를')} 불러 주겠다는 연락이 모였다. ${C} — ${d.cities.length}곳을 ${span} 도는 일정이다.\n\n${bandTourDrive(s, t)} 차와 기름, 숙소, 대관 비용은 멤버 ${n}명이 똑같이 나눠 먼저 내고, 표값도 똑같이 나눈다.${co ? ` 내 몫은 내 회사 ${josa(`「${co.name}」`, '이가')} 낸다.` : ''}`;
   },
   ch(s, d) {
@@ -1161,7 +1170,7 @@ E({
     const t = s.tracks.solo, signed = t.st === 'signed';
     // v221: 회사 소속이면 공연장은 회사가 정하고, 나는 기획 전에 할지 말지만 답한다 (인디 · 내 회사 소속은 내가 고른다)
     if (signed) { const V = SOLO_VENUE[d.cv != null ? d.cv : SOLO_VENUE.reduce((b, x, i) => x.seat <= d.dm * 1.15 ? i : b, 0)]; return [
-      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: SOLO_VENUE.indexOf(V), signed, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)을 잡았다. 다음 달에 무대에 선다.`; } },
+      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: SOLO_VENUE.indexOf(V), signed, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)${josa(V.n, '을를').slice(V.n.length)} 잡았다. 다음 달에 무대에 선다.`; } },
       { t: '이번엔 하지 않겠다고 한다', h: '1년 뒤에 다시 이야기한다', f: s => { t.liveT = s.t + 12; return '단독 공연은 다음으로 미뤘다.'; } },
     ]; }
     let v0 = 0; SOLO_VENUE.forEach((V, i) => { if (V.seat <= d.dm * 1.15) v0 = i; });
