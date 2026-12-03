@@ -685,19 +685,91 @@ function coSubName(t, f) {
   for (let i = 2; used.has(n); i++) n = `${pre} ${CO_SUB_SFX[f] || CO_FIELDS[f].n} ${i}`;
   return n;
 }
-// v262: 회사는 그 분야 일을 해 본 사람만 차린다 (사용자: "내가 그쪽에 경험(아티스트든 스태프든)이 있거나 이미 다른 회사의 사장일 때만")
-//   경험 = 그 분야 직업(CO_EXP — 시작 평판에 쓰던 v213 표)을 지금 하거나 예전에 했다(연습생 포함), 또는 그 분야 회사를 꾸려 본 적이 있다(대표 · 고용 CEO — s.coRan · 지금 회사 트랙)
-//   이미 회사를 꾸리고 있으면(사장) 자회사는 어느 분야든 세운다 (coSubWhy는 그대로 — 경험이 없으면 시작 평판이 절반인 것도 그대로)
-const CO_EXP_N = { idol: '아이돌', band: '밴드', solo: '솔로 가수', player: '연주가', dancer: '댄서', composer: '작곡가', lyricist: '작사가', producer: '프로듀서', anr: 'A&R', trainer: '트레이너', marketer: '마케터', vidol: '버츄얼 아이돌', youtube: '스트리머', editor: '편집자', actor: '배우', director: '연출감독', writer: '시나리오 작가', acttrainer: '연기 트레이너', variety: '예능인', model: '모델', animator: '애니메이터', adir: '애니메이션 감독', voice: '성우', webtoon: '웹툰 작가', webnovel: '웹소설 작가', illust: '일러스트레이터' };
-function coRanF(s, f) { const a = s.tracks.agency; return !!((s.coRan && s.coRan[f]) || (a && a.f && a.f[f])); }
-function coRanMark(s) { const a = s.tracks.agency; if (a && a.f) { s.coRan = s.coRan || {}; for (const f of Object.keys(a.f)) s.coRan[f] = 1; } } // 회사 트랙을 새로 덮기 전에 (co_found · 고용 CEO)
-// 회사 직원으로 일한 곳(마케터 · 번역가 — 직원형 직업)도 그 분야 경험 (회사 종류 → 분야). 뽑힐 때 s.coWork에 남기고, 예전 저장은 마지막 직장(트랙의 kind)으로 본다
-const CO_WORK_F = { music: 'music', vtuber: 'vidol', mcn: 'mcn', prod: 'video', bc: 'video', ani: 'anime', vo: 'anime' };
-function coWorkMark(s, kind) { const f = CO_WORK_F[kind]; if (f) (s.coWork = s.coWork || {})[f] = 1; }
-function coWorkF(s, f) { if (s.coWork && s.coWork[f]) return true; const m = s.tracks.marketer, tl = s.tracks.translator; return !!((m && m.st && m.st !== 'none' && CO_WORK_F[m.kind] === f) || (tl && tl.mode === 'emp' && CO_WORK_F[tl.kind] === f)); }
-function coFoundExp(s, f) { return coExp(s, f) || coRanF(s, f) || coWorkF(s, f); }
-// 못 차리는 까닭: short = 분야 고르기 창의 선택지 아래 (분야 이름은 위에 있다)
-function coFoundExpWhy(f, short) { const L = (CO_EXP[f] || []).map(j => CO_EXP_N[j] || j).join(' · '); return short ? `해 봤어야 하는 일: ${L}` : `${josa(CO_FIELDS[f].n, '은는')} ${L} 가운데 하나를 해 봤어야 차릴 수 있다`; }
+// v263: 회사는 그 업계에서 1년 넘게 일해 본 사람만 차린다 (사용자: "그 분야 회사에 취직한 적이 있거나 소속된 적이 있으면 가능하도록 · 소속 없이 한 일도 경력으로 쳐서 · 최소 1년" — v262의 '그 분야 직업을 해 본 적(기간 없음)'을 바꿨다)
+//   분야마다 경력 달 수 s.expM[분야]를 달마다 센다 (coExpMonth — game.js tick). 한 달에 한 분야는 많아야 +1이고, 군 복무 중에는 세지 않는다. CO_EXP_M달이 차면 그 분야 첫 회사를 차릴 수 있다
+//   그달 켜진 직업마다 분야 하나 (coJobF): ① 늘 같은 분야인 직업(CO_JOB_FIX) ② 내 회사 소속 활동은 그 회사 분야(game.js ownCoF) ③ 회사에 소속 · 취직 중이면 그 회사 종류의 분야(CO_KIND_F) ④ 소속 없이 한 일(인디 · 프리랜서 · 개인)은 직업으로(CO_JOB_FREE)
+//   회사 대표 · 고용 CEO는 그 회사의 분야 모두(자회사 포함). 프리랜서 번역가 · 교수 · 강사와 학원 · 인강 회사 · 대학에서 한 일은 분야가 없다
+//   이미 회사를 꾸리고 있으면(사장) 자회사는 어느 분야든 세운다 (coSubWhy는 그대로). 시작 평판(coExp · CO_EXP, v213 — 경험이 없으면 절반)도 그대로다
+const CO_EXP_M = 12;
+// 회사 종류(AGENCIES kind · game.js coByKey의 kind) → 분야. 학원 · 인강 회사 · 대학(acad · ol · uni)은 없다
+const CO_KIND_F = { music: 'music', vtuber: 'vidol', mcn: 'mcn', prod: 'video', bc: 'video', ani: 'anime', actor: 'video', model: 'video', dance: 'music', cp: 'anime' };
+// 어디에 있든 늘 같은 분야인 직업 (성우는 방송사 전속이어도 애니메이션)
+const CO_JOB_FIX = { idol: 'music', vidol: 'vidol', voice: 'anime', animator: 'anime', adir: 'anime', director: 'video', webtoon: 'anime', webnovel: 'anime' };
+// 소속 없이 한 일 (인디 밴드 · 연주가는 레이블, 인디 솔로는 기획사. 스트리머는 MCN — 개인세 버튜버는 coJobF가 버츄얼 아이돌 기획사로)
+const CO_JOB_FREE = { band: 'label', solo: 'music', player: 'label', dancer: 'music', actor: 'video', model: 'video', variety: 'video', youtube: 'mcn', composer: 'music', lyricist: 'music', producer: 'music', writer: 'video', illust: 'anime', editor: 'video' };
+// 그 직업으로 지금 소속 · 취직한 회사의 종류 ('' = 소속 없음). 직업마다 회사를 적어 두는 칸이 다르다 (game.js CO_AFF와 같은 칸)
+function coJobKind(id, t) {
+  const ak = k => (k && AG[k] && AG[k].kind) || '';
+  if (id === 'band' || id === 'solo') return t.st === 'signed' ? ak(t.ag) : '';
+  if (id === 'actor' || id === 'model' || id === 'anr' || id === 'trainer' || id === 'acttrainer') return ak(t.ag); // 배우는 음악 소속사를 통해 연기할 때(via 'music')도 그 회사
+  if (id === 'producer') return t.mode === 'in' ? ak(t.ag) : '';
+  if (id === 'dancer') return ak(t.crew);
+  if (id === 'youtube') return t.mcn ? 'mcn' : ak(t.corp);
+  if (id === 'marketer') return t.kind || (typeof coByKey === 'function' && coByKey(t.ag) || {}).kind || '';
+  if (id === 'translator') return t.mode === 'emp' ? t.kind || (typeof coByKey === 'function' && coByKey(t.ag) || {}).kind || '' : '';
+  if (id === 'editor') return t.mode === 'emp' ? (t.mcn ? 'mcn' : t.agN ? 'prod' : '') : '';
+  return '';
+}
+// 그 직업으로 이번 달에 쌓는 경력의 분야 (없으면 null). 회사 대표(agency)는 coExpMonth가 따로 센다
+function coJobF(s, id, t) {
+  if (!t || id === 'agency') return null;
+  if (CO_JOB_FIX[id]) return CO_JOB_FIX[id];
+  if (ownCo(s, id)) return ownCoF(s, id);
+  const k = coJobKind(id, t);
+  if (k) return CO_KIND_F[k] || null;
+  return id === 'youtube' && t.mode === 'vt' ? 'vidol' : CO_JOB_FREE[id] || null;
+}
+// 달마다 (game.js tick): 그달 켜진 일의 분야마다 경력 한 달
+function coExpMonth(s) {
+  if (s.army) return;
+  const F = new Set();
+  for (const id of CAREER_IDS) {
+    if (!CAREERS[id] || !trackOn(s, id)) continue;
+    const t = s.tracks[id];
+    if (id === 'agency') { for (const f of Object.keys(t.f || {})) F.add(f); continue; }
+    const f = coJobF(s, id, t);
+    if (f) F.add(f);
+  }
+  const M = s.expM = s.expM || {};
+  for (const f of F) if (CO_FIELDS[f]) M[f] = (M[f] || 0) + 1;
+}
+function coFoundExp(s, f) { return ((s.expM || {})[f] || 0) >= CO_EXP_M; }
+// 경력이 모자라 못 차리는 까닭은 이 한마디만 (몇 달 모자란지 · 어떤 일을 해야 하는지는 적지 않는다)
+const CO_FOUND_NO = '업계에 너무 무지하다';
+// 예전 저장 (game.js migrate가 한 번 부른다 — s.v263): 지난 경력 기록(s.careerLog · 지금 하는 일 s.carOn)으로 분야별 경력 달 수를 어림한다. 분야마다 기간을 합쳐서(겹친 달은 한 번) 센다
+//   기록에는 일의 이름(seg)과 기간만 있다. 이름에 든 회사 이름으로 회사 종류를 찾고(CO_POOL — 문 닫은 회사의 이름도 여기서 나왔다), 못 찾으면 소속 없이 한 일로 본다 (밴드는 이름에 '소속'이 있으면 기획사 소속)
+//   가리지 못하는 것: 날짜 없는 옛 기록(세지 않는다) · 군 복무 기간(빼지 못한다) · 이름에 안 남는 소속(개인세 버튜버가 예전 채널에서 MCN에 들었던 기간 — 버츄얼 아이돌 기획사 쪽으로 센다)
+function coPoolKind(p) { const m = /^ag_([a-z]+)/.exec(p); return m ? m[1] : p === 'prod' || p === 'ani' || p === 'bc' ? p : /^vo_/.test(p) ? 'bc' : /^tu_/.test(p) ? 'acad' : /^uni/.test(p) ? 'uni' : ''; }
+function coNameKind(n) { let best = '', kind = ''; for (const [p, L] of Object.entries(CO_POOL)) { const k = coPoolKind(p); if (k) for (const x of L) if (x.length > best.length && n.includes(x)) { best = x; kind = k; } } return kind; }
+function coLogF(id, n) {
+  if (CO_JOB_FIX[id]) return CO_JOB_FIX[id];
+  const x = String(n || '').replace(/「[^」]*」/g, ''), k = coNameKind(x); // 내가 지은 이름(밴드 · 채널 · 내 회사)은 빼고 찾는다
+  if (k) return CO_KIND_F[k] || null;
+  if (id === 'band') return /소속/.test(x) ? 'music' : 'label';
+  return id === 'youtube' && /버튜버/.test(x) ? 'vidol' : CO_JOB_FREE[id] || { anr: 'music', trainer: 'music', acttrainer: 'video' }[id] || null;
+}
+// 예전에 꾸리던 다른 회사(지금 회사 트랙에 덮여 분야가 안 남았다): 고용 CEO로 있던 회사는 회사 이름으로, 내가 차린 회사는 추천 이름의 끝말(CO_NAME_SFX)로 어림한다. 모르면 세지 않는다
+function coOldCoF(n) { const k = coNameKind(n); return k ? CO_KIND_F[k] || null : /애니메이션/.test(n) ? 'anime' : /픽처스/.test(n) ? 'video' : /네트워크/.test(n) ? 'mcn' : /라이브/.test(n) ? 'vidol' : /레코즈|사운드/.test(n) ? 'label' : /엔터|뮤직|레이블|컴퍼니/.test(n) ? 'music' : null; }
+function coExpMig(s) {
+  const I = {}, add = (f, a, b) => { if (f && CO_FIELDS[f] && a != null && b != null && b > a) (I[f] = I[f] || []).push([a, b]); };
+  const T = s.tracks || {}, ag = T.agency && T.agency.f && T.agency.name ? T.agency : null;
+  const rows = (s.careerLog || []).map(c => ({ id: c.id, n: c.n, from: c.from, to: c.to })).concat(Object.keys(s.carOn || {}).map(id => ({ id, n: s.carOn[id].n, from: s.carOn[id].from, to: s.t, on: true })));
+  for (const c of rows) {
+    if (c.id === 'agency') {
+      // 회사 대표 · 고용 CEO: 지금(또는 마지막) 회사는 그 회사의 분야 모두 — 자회사는 세운 달(F.since)부터, 고용 CEO는 내가 맡은 달부터
+      if (ag && String(c.n).startsWith(ag.name + ' ')) for (const f of Object.keys(ag.f)) add(f, Math.max(c.from, ag.f[f].since == null ? c.from : ag.f[f].since), c.to);
+      else add(coOldCoF(String(c.n)), c.from, c.to);
+      continue;
+    }
+    // 지금 채널이 MCN에 들어 있으면 든 달(mcn.since)부터는 MCN (채널 이름에는 MCN이 안 남는다 — 개인세 버튜버는 그 앞까지만 버츄얼 아이돌 기획사 쪽)
+    if (c.id === 'youtube' && c.on && T.youtube && T.youtube.mcn && T.youtube.mcn.since != null && c.from != null) { const m = U.clamp(T.youtube.mcn.since, c.from, c.to); add(coLogF(c.id, c.n), c.from, m); add('mcn', m, c.to); continue; }
+    // 지금 하는 일인데 이름으로 못 가렸으면 지금 트랙으로
+    add(coLogF(c.id, c.n) || (c.on && trackOn(s, c.id) ? coJobF(s, c.id, T[c.id]) : null), c.from, c.to);
+  }
+  const M = {};
+  for (const f of Object.keys(I)) { let n = 0, end = -Infinity; for (const [a, b] of I[f].sort((x, y) => x[0] - y[0])) if (b > end) { n += b - Math.max(a, end); end = b; } M[f] = n; }
+  return M;
+}
 // 차릴 수 있는 분야 가운데 가장 싼 시작 금액 (차릴 수 있는 분야가 없으면 보통 시작 금액)
 function coFoundMin(s) { const F = Object.keys(CO_FIELDS).filter(x => coFoundExp(s, x)); return F.length ? Math.min(...F.map(x => coBldMinStart(x))) : coBldMinStart(); }
 function coFoundWhy(s, f) { // f: 차리려는 분야를 알 때 (시작 금액이 분야마다 다르다 — 레이블)
@@ -706,10 +778,9 @@ function coFoundWhy(s, f) { // f: 차리려는 분야를 알 때 (시작 금액�
   if (agencyContract(s)) return `지금 ${josa(agencyContract(s), '과와')} 계약 중이라 회사를 차릴 수 없다`;
   const jb = jobBlock(s, 'agency');
   if (jb) return jb;
-  // v262: 그 분야 일을 해 본 적이 있어야 차린다 (분야를 모르면 차릴 수 있는 분야가 하나라도 있어야)
-  if (f && !coFoundExp(s, f)) return coFoundExpWhy(f);
-  const F = f ? [f] : Object.keys(CO_FIELDS).filter(x => coFoundExp(s, x));
-  if (!F.length) return '회사는 해 본 일(아티스트 · 스태프)과 같은 분야만 차릴 수 있다';
+  // v263: 그 업계 경력이 1년은 있어야 차린다 (분야를 모르면 차릴 수 있는 분야가 하나라도 있어야)
+  const F = f ? [f].filter(x => coFoundExp(s, x)) : Object.keys(CO_FIELDS).filter(x => coFoundExp(s, x));
+  if (!F.length) return CO_FOUND_NO;
   // v241: 가장 싼 사옥의 시작 금액 (보증금 + 처음 자본금) — v262: 차릴 수 있는 분야 가운데 가장 싼 것
   const need = Math.min(...F.map(x => coBldMinStart(x)));
   if (s.money < need) return `시작 금액 ${fmtWon(need)}이 필요하다`;
@@ -731,8 +802,8 @@ E({
   title: (s, d) => d.sub ? '자회사 세우기 · 분야 고르기' : '회사 차리기 · 분야 고르기',
   text: (s, d) => d.sub ? `${coGrpName(coT(s))} 아래에 어떤 자회사를 세울까? 모회사가 ${fmtWon(CO_ADD_COST)}을 출자해 세운다 (자회사 자본금이 된다). 처음 평판은 그룹 등급을 따른다.\n\n모회사 자본금 ${fmtWon(coM(coT(s)))}`
     : `어떤 회사를 차릴까? 분야마다 하는 일이 다르다. 분야를 고르면 사옥을 고른다 (어디에 얼마나 큰 사옥을 얻느냐에 따라 시작 금액 ${fmtWon(coFoundMin(s))}부터 · 내 돈에서 나간다).\n\n내 돈 ${fmtWon(s.money)}`,
-  // v262: 첫 회사는 그 분야 일을 해 본 적이 있어야 고른다 (자회사는 어느 분야든)
-  ch: (s, d) => (d.sub ? coSubLeft(coT(s)) : Object.keys(CO_FIELDS)).map(f => { const x = !d.sub && !coFoundExp(s, f), w = d.sub ? '' : x ? coFoundExpWhy(f, true) : coFoundWhy(s, f); return { fid: f, t: `${CO_FIELDS[f].ic} ${CO_FIELDS[f].n}`, h: x ? w : w ? `${CO_FIELDS[f].what} · ${w}` : CO_FIELDS[f].what, ok: () => !w, f: s => { fireEvent(s, d.sub ? 'co_found' : 'co_bld_pick', { f, sub: !!d.sub }); return ''; } }; })
+  // v263: 첫 회사는 그 업계 경력이 1년은 있어야 고른다 — 잠긴 분야 아래에는 까닭 한마디만 (자회사는 어느 분야든)
+  ch: (s, d) => (d.sub ? coSubLeft(coT(s)) : Object.keys(CO_FIELDS)).map(f => { const x = !d.sub && !coFoundExp(s, f), w = d.sub ? '' : x ? CO_FOUND_NO : coFoundWhy(s, f); return { fid: f, t: `${CO_FIELDS[f].ic} ${CO_FIELDS[f].n}`, h: x ? w : w ? `${CO_FIELDS[f].what} · ${w}` : CO_FIELDS[f].what, ok: () => !w, f: s => { fireEvent(s, d.sub ? 'co_found' : 'co_bld_pick', { f, sub: !!d.sub }); return ''; } }; })
     .concat([{ t: '다음에 한다', f: () => '' }]),
 });
 // 사옥 고르기 (v241): 회사 차리기의 둘째 창. 입지(d.loc)를 바꿔 가며 규모 네 가지 가운데 하나를 고른다 (집 고르기처럼 돈이 모자라면 못 고른다)
@@ -745,7 +816,7 @@ function coBldPickCh(s, d) {
 E({
   id: 'co_bld_pick', cat: '창업', tag: 'career',
   title: (s, d) => `사옥 고르기 · ${CO_FIELDS[d.f].n}`,
-  init(s, d) { if (!CO_FIELDS[d.f] || coOn(s) || !coFoundExp(s, d.f)) { d.skip = true; return; } if (!CO_LOC[d.loc]) d.loc = coLocDef(s, d.f); }, // v262: 그 분야 경험이 없으면 열지 않는다
+  init(s, d) { if (!CO_FIELDS[d.f] || coOn(s) || !coFoundExp(s, d.f)) { d.skip = true; return; } if (!CO_LOC[d.loc]) d.loc = coLocDef(s, d.f); }, // v263: 그 업계 경력이 모자라면 열지 않는다
   text: (s, d) => `${josa(CO_FIELDS[d.f].n, '을를')} 차릴 사옥을 고른다. 지금 보는 곳은 ${REGION_BY[d.loc].n} (${coLocSub(s, d.loc)}).\n\n사옥이 클수록 방을 많이 들일 수 있지만 보증금과 매달 임대료가 비싸다. 시작 금액은 내 돈에서 나가고, 보증금을 뺀 나머지가 회사의 처음 자본금이 된다. 더 큰 사옥으로는 나중에 이사할 수 있다.\n\n내 돈 ${fmtWon(s.money)} · 지금 사는 곳 ${REGION_BY[s.region].n}`,
   ch: (s, d) => coBldPickCh(s, d),
 });
@@ -829,7 +900,7 @@ E({
     const o = coFoundBld(s, d), loc = o.loc, cap = o.start;
     if (cap > s.money) return { err: `내 돈이 모자라요 (시작 금액 ${fmtWon(cap)} · 지금 ${fmtWon(s.money)})` };
     const old = s.tracks.agency || {};
-    coRanMark(s); const t = s.tracks.agency = { st: 'active', name, main: d.f, loc, founded: calY(s), months: 0, money: 0, inv: 0, out: 0, f: { [d.f]: { rep: coExp(s, d.f) ? 10 : 5, tier: 1, money: 0, since: s.t, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], bld: coBldMake(d.f, o.fl, loc), audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0, hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []) };
+    const t = s.tracks.agency = { st: 'active', name, main: d.f, loc, founded: calY(s), months: 0, money: 0, inv: 0, out: 0, f: { [d.f]: { rep: coExp(s, d.f) ? 10 : 5, tier: 1, money: 0, since: s.t, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], bld: coBldMake(d.f, o.fl, loc), audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0, hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []) };
     coDeposit(s, t, cap); t.f[d.f].cap = cap;
     coOut(t, t.bld.dep, '사옥 보증금', d.f);
     // 설립 등기 등록면허세 (v169): 자본금의 0.48%, 서울 · 경기 · 인천이면 3배
@@ -870,7 +941,6 @@ function coClose(s, why) {
 function coCloseSub(s, f) {
   const t = coT(s), F = t.f[f], n = coFName(t, f), m = coMainF(t);
   if (!F || f === m) return '';
-  (s.coRan = s.coRan || {})[f] = 1; // v262: 꾸려 본 분야는 정리해도 경험으로 남는다
   for (const x of coTrainees(s, null, f)) coRelease(s, x);
   for (const g of t.groups.filter(g => coGF(g) === f)) coDisband(s, t, g, '회사 정리', true);
   for (const x of coStaff(s, null, f)) { t.staff = t.staff.filter(id => id !== x.id); x.job = `전 ${CO_JOBS[x.co.job]}`; x.co = null; }
@@ -4439,7 +4509,7 @@ function hireMake(s, d) {
   const rep = U.clamp([0, 24, 52, 78][k] + (d.cond === 'bad' ? -5 : d.cond === 'ok' ? 5 : 0) + U.int(-4, 4), 5, 95);
   const y0 = calY(s) - U.int(4, 18), rooms = {};
   for (const r of CO_ROOMS) rooms[r.id] = r.fs.includes(f) ? k - 1 : 0;
-  coRanMark(s); const t = s.tracks.agency = { st: 'active', name: d.n, main: f, founded: y0, months: 0, money: 0, inv: 0, out: 0, f: { [f]: { rep, tier: k, money: 0, since: s.t - (calY(s) - y0) * 12, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], rooms, audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0,
+  const t = s.tracks.agency = { st: 'active', name: d.n, main: f, founded: y0, months: 0, money: 0, inv: 0, out: 0, f: { [f]: { rep, tier: k, money: 0, since: s.t - (calY(s) - y0) * 12, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], rooms, audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0,
     hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []),
     hire: { owner: d.owner, keep: !!d.keep, job: d.job, dir: d.dir, cond: d.cond, sal: d.sal, since: s.t, y0: calY(s), c0: calM(s), end: s.t + HIRE_TERM, m: 0, miss: 0, hits: 0, bail: 0, deb: 0, goal: 0, mcn: d.mcn || null, log: [] } };
   const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const x = coStaffCand(s, t, job, kk, 0, f); x.co.role = 'staff'; x.co.since = s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); } };

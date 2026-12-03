@@ -1187,7 +1187,7 @@ function renderJobsCard() {
   // v244: 나이가 안 되면 숨긴다 — 구직활동은 가장 이른 지원(아역 배우 오디션)이 열리는 8세부터, 회사 설립은 성인(19세)부터 (20세에 차릴 수 있다)
   let m = typeof jobApplies === 'function' && age(s) >= G2_APPLY_AGE ? `<button type="button" class="g2-add" id="btn-applyjob" data-panel="applyjob"><em>📝</em>구직활동</button>` : '';
   if (!trackOn(s, 'agency') && typeof CO_SEED !== 'undefined' && age(s) >= G2_CO_AGE) {
-    // v262: 못 차리는 까닭(해 본 일 · 시작 금액)을 그대로 보인다. 차릴 수 있으면 차릴 수 있는 분야 가운데 가장 싼 시작 금액
+    // v262: 못 차리는 까닭(v263: 경력이 모자라면 '업계에 너무 무지하다' · 시작 금액)을 그대로 보인다. 차릴 수 있으면 차릴 수 있는 분야 가운데 가장 싼 시작 금액
     const w = coFoundWhy(s); m += w ? `<div class="g2-add lk"><em>🏢</em>회사 설립<small>${U.esc(w)}</small></div>` : `<button type="button" class="g2-add" data-cofound="new"><em>🏢</em>회사 설립<small>시작 금액 ${fmtWon(coFoundMin(s))}부터</small></button>`;
   }
   const soon = upcomingWorks(s);

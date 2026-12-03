@@ -1407,6 +1407,7 @@ function tick(s) {
   applyOpenMonth(s);
   if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)
   careerLogMonth(s);
+  if (typeof coExpMonth === 'function') coExpMonth(s); // v263: 분야별 경력 달 수 (company.js — 회사를 차릴 때 본다. 군 복무 중에는 세지 않는다)
   // 기획사 숙소 생활이 끝나면(그룹 해체·숙소 졸업 등) 어디서 살지 고른다
   // 내 집(월세·전세·자가)이 이미 있으면 묻지 않고 그 집에서 지낸다 (v89)
   dormCheck(s);
@@ -1790,7 +1791,7 @@ function blankState() {
     home: { mode: 'parents', type: null }, edu: { hs: null, hsBonus: null, uni: null, graduated: false }, subs: {}, equip: {},
     money: 0, debt: 0, earned: 0, jobEarn: {}, jobEarn0: 0, everSuccess: false, peak: { fans: 0, money: 0 }, yinc: {},
     mon: { inc: 0, exp: 0, ent: 0, items: {} }, lastMon: null, pending: null, ended: null, gen: 1, inbox: [], projects: [],
-    apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {}, v258: 1, v259: 1,
+    apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {}, v258: 1, v259: 1, expM: {}, v263: 1,
   };
 }
 function newLife() {
@@ -2019,6 +2020,8 @@ function migrate(s) {
       if (add.length) s.careerLog = s.careerLog.filter(c => c.from == null).concat(s.careerLog.filter(c => c.from != null).concat(add).sort((a, b) => a.from - b.from));
     }
   }
+  // v263: 한 번만 — 분야별 경력 달 수(s.expM, 회사를 차릴 때 본다)를 위에서 갖춘 경력 기록으로 어림해 채운다 (company.js coExpMig). 여기서 오류가 나도 저장은 그대로 불러온다
+  if (!s.v263) { s.v263 = 1; if (!s.expM) { s.expM = {}; if (typeof coExpMig === 'function') { try { s.expM = coExpMig(s); } catch (e) { console.error('경력 달 수 어림 오류', e); } } } }
   if (!s.apSeen) applySeenInit(s);
   // 예전 세이브: 집 전체로 정하던 자녀 교육비 단계를 지금 교육받을 나이의 아이마다 똑같이 나눠 준다
   if (s.subs.kidedu != null) {

@@ -3345,8 +3345,9 @@ E({
   },
 });
 // 밴드가 충분히 컸으면(LB_BAND_FANS) 가끔 '우리 레이블을 차릴까?' (3년에 한 번까지 — s.cd.lbAsk). 내 회사 소속이거나 회사를 운영 중이면 묻지 않는다
+//   v263: 레이블을 차릴 수 없을 때(lbBandWhy — 업계 경력 · 시작 금액 · 직업 수 등)에도 묻지 않는다 (잠긴 선택지만 있는 창이 뜨지 않게. 그때는 3년 기다림도 걸지 않는다)
 function bandLabelAsk(s, t) {
-  if (t.st !== 'indie' || trackOn(s, 'agency') || t.b.f < LB_BAND_FANS || (s.cd.lbAsk || 0) > s.t || t.months < 24 || age(s) < 20 || s.army || BAND_MOOD_BUSY.some(id => hasQ(s, id)) || !U.chance(0.04)) return;
+  if (t.st !== 'indie' || trackOn(s, 'agency') || t.b.f < LB_BAND_FANS || (s.cd.lbAsk || 0) > s.t || t.months < 24 || age(s) < 20 || s.army || BAND_MOOD_BUSY.some(id => hasQ(s, id)) || !U.chance(0.04) || lbBandWhy(s)) return;
   s.cd.lbAsk = s.t + 36;
   queueEv(s, 'band_label', 0, {});
 }

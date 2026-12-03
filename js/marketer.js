@@ -139,7 +139,6 @@ E({
 });
 function mkStart(s, d) {
   const c = coByKey(d.ag), old = s.tracks.marketer, tag = learnMe(s, 'biz', null, false, true);
-  if (typeof coWorkMark === 'function') coWorkMark(s, c.kind); // v262: 일한 회사 분야는 회사를 차릴 때 경험 (company.js)
   const t = s.tracks.marketer = { st: 'active', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: 0, tm: 0, cEnd: d.months, tier: old.tier || 0, pts: old.pts || 0, rep: empStartRep(s, 'marketer', false), sal: d.sal, salBase: d.sal, mi: 20, groups: [], cb: null, launch: null, lnext: U.int(18, 40), ad: null, done: old.done || 0, hist: old.hist || [] };
   for (let i = 0; i < 2 + (c.tier >= 3 ? 1 : 0); i++) t.groups.push(mkNewGroup(s, t));
   coMeetJob(s, 'marketer');
