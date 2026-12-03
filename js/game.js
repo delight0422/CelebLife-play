@@ -351,7 +351,7 @@ function ledSnapA(s) { const A = ledA(s), c = {}, g = {}; for (const f in A.c) c
 function ledCoOn(s) { return typeof coOn === 'function' && coOn(s); }
 function ledGF(s) { const o = {}; if (ledCoOn(s)) for (const g of coT(s).groups || []) o[g.id] = coGFans(g); return o; }
 function ledRep(s) { const o = {}; if (ledCoOn(s)) { const t = coT(s); for (const f in t.f) o[f] = t.f[f].rep || 0; } return o; }
-function ledGT(g) { return { k: 'g:' + g.id, n: g.name, kd: g.kind === 'band' ? '밴드' : g.kind === 'vt' ? '버츄얼 아이돌' : g.members.length === 1 ? '솔로' : '아이돌 그룹', f: coFOfKind(g.kind), g: g.id, ic: g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤' }; }
+function ledGT(g) { return { k: 'g:' + g.id, n: g.name, kd: g.kind === 'band' ? '밴드' : g.kind === 'vt' ? '버츄얼 아이돌' : g.members.length === 1 ? '솔로' : '아이돌 그룹', f: coGF(g), g: g.id, ic: g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤' }; }
 function ledCT(t, f) { return { k: 'c:' + f, n: coFName(t, f), kd: CO_FIELDS[f] ? CO_FIELDS[f].n : '회사', f, ic: CO_FIELDS[f] ? CO_FIELDS[f].ic : '🏢' }; }
 // 사건의 대상: 그룹(d.gid) → 그 그룹, 회사 일(co_) → 그 회사, 내 직업 일 → 나. 직업과 상관없는 생활 일은 줄을 만들지 않는다 ('그 밖에'로 간다)
 function ledTgt(s, id, d) {
@@ -459,7 +459,7 @@ function earn(s, v, label, job) {
 //  기획사 → 솔로 가수 · 밴드 · 연주가 / 버츄얼 아이돌 기획사 → 개인세 버튜버 / MCN → 스트리머 · 버튜버
 // 그 일의 비용과 수익은 모두 자본금에서 나가고 자본금으로 들어온다. 회사 그룹 · 기수 · 크리에이터 명단에 나를 넣지는 않는다
 const OWN_CO_N = { solo: '대표 솔로 활동', band: '대표 밴드 활동', player: '대표 연주 활동', youtube: '대표 채널 활동' };
-function ownCoFit(t, job, vt) { if (t.hire) return false; const f = t.f || {}; return job === 'youtube' ? !!(f.mcn || (vt && f.vidol)) : !!OWN_CO_N[job] && !!f.music; }
+function ownCoFit(t, job, vt) { if (t.hire) return false; const f = t.f || {}; return job === 'youtube' ? !!(f.mcn || (vt && f.vidol)) : !!OWN_CO_N[job] && !!(f.music || f.label); } // v261: 레이블도 (js/label.js)
 // 지금 그 일을 내 회사 소속으로 하고 있으면 회사(s.tracks.agency), 아니면 null
 function ownCo(s, job) {
   if (!job || !OWN_CO_N[job] || !trackOn(s, 'agency') || !trackOn(s, job)) return null;
@@ -469,10 +469,11 @@ function ownCo(s, job) {
 }
 // 아직 시작하지 않은 일을 시작할 때 (버튜버 아바타 맞추기)
 function ownCoNew(s, job, vt) { return trackOn(s, 'agency') && ownCoFit(s.tracks.agency, job, vt) ? s.tracks.agency : null; }
-function ownCoTag(s, job) { const t = ownCo(s, job); return t ? `내 회사 「${t.name}」 소속` : ''; }
+function ownCoTag(s, job) { const t = ownCo(s, job); return !t ? '' : ownCoF(s, job) === 'label' ? `내 레이블 「${coFName(t, 'label')}」 소속` : `내 회사 「${t.name}」 소속`; }
 // 그 일에 쓸 수 있는 돈 · 그 일의 비용 내기 (내 회사 소속이면 자본금에서)
 // 내 회사 소속 활동은 그 분야 회사 돈으로 (v169: 회사마다 자본금): 솔로 · 밴드 · 연주는 기획사, 채널은 MCN (버튜버는 버츄얼 아이돌 기획사가 있으면 거기)
-function ownCoF(s, job) { const t = s.tracks.agency || {}, f = t.f || {}; return job === 'youtube' ? (f.vidol && (!f.mcn || (s.tracks.youtube || {}).mode === 'vt') ? 'vidol' : 'mcn') : 'music'; }
+// v261: 레이블이 있으면 솔로 · 밴드 · 연주는 레이블 돈으로 (기획사와 레이블이 다 있어도 레이블)
+function ownCoF(s, job) { const t = s.tracks.agency || {}, f = t.f || {}; return job === 'youtube' ? (f.vidol && (!f.mcn || (s.tracks.youtube || {}).mode === 'vt') ? 'vidol' : 'mcn') : f.label ? 'label' : 'music'; }
 function jobMoney(s, job) { const t = ownCo(s, job); return t ? coM(t, ownCoF(s, job)) : s.money; }
 function jobPay(s, v, label, job) { const t = ownCo(s, job); if (t) coOut(t, v, OWN_CO_N[job] + ' 비용', ownCoF(s, job)); else addMoney(s, -v, label); }
 function addStress(s, v) { if (v > 0) v *= pm(s, 'stressGain'); s.stress = U.clamp(s.stress + v, 0, 100); }
@@ -610,6 +611,8 @@ function coBust(s) {
     if (id && s.mcnCo && s.mcnCo[id]) delete s.mcnCo[id];
     if (everWorked(s)) addLog(s, dance ? `🏚️ 댄스팀 「${old}」${jo(old, '이가')} 해체했다. 새 댄스팀 「${nn}」(${con})${jo(nn, '이가')} 생겼다.` : `🏚️ ${kn} 「${old}」${jo(old, '이가')} 문을 닫았다. 그 자리에 ${TIER_N[x.o.tier]} ${kn} 「${nn}」(${con})${jo(nn, '이가')} 새로 생겼다.`, 'news');
     if (aff.length) queueEv(s, 'co_closed', 0, { old, kn, dance, lines });
+    // v261: 밴드는 폐업 창에 이어 멤버 회의 (music.js band_closed — bandCloseSet이 멤버들의 마음을 t.clW에 담아 뒀다)
+    if (aff.includes('band') && s.tracks.band && s.tracks.band.clW) queueEv(s, 'band_closed', 0, {});
     return x.k;
   }
   return null;
@@ -633,8 +636,8 @@ const CO_AFF = {
 const coLeaveHist = (t, n, w) => { (t.hist = t.hist || []).push(`${n} (${w})`); };
 const CO_CLOSE = {
   idol: (s, t) => { if (t.st === 'trainee') { quitTrainee(s, '회사 폐업'); return '연습생 생활이 여기서 끝났다.'; } endGroup(s, '회사 폐업'); return '그룹도 함께 해체됐다.'; },
-  band: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', tier: 0, cut: 0, nextRel: U.int(3, 6), subSong: false, subLyr: false, spec: null, rn: null, rnw: null, rnW: null, c0: null }); return '밴드는 다시 인디가 됐다.'; }, // v252: 재계약 값(music.js)도 지운다
-  solo: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', cut: 0, tier: 0, nextRel: 3, subSong: false, subLyr: false }); return '이제 인디로 활동한다.'; },
+  band: (s, t, n) => { const meet = typeof bandCloseSet === 'function' && bandCloseSet(s, t, n); coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', tier: 0, cut: 0, debt: 0, nextRel: U.int(3, 6), subSong: false, subLyr: false, spec: null, rn: null, rnw: null, rnW: null, c0: null }); return meet ? '밴드는 소속을 잃었다. 멤버들과 앞날을 정해야 한다.' : '밴드는 다시 인디가 됐다.'; }, // v252: 재계약 값(music.js)도 지운다
+  solo: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { exAg: t.ag, st: 'indie', ag: null, agN: '', cut: 0, tier: 0, debt: 0, nextRel: 3, subSong: false, subLyr: false }); return '이제 인디로 활동한다.'; },
   actor: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { via: 'indie', ag: null, agN: '', cut: 0, contract: 0 }); return '이제 무소속으로 활동한다.'; },
   model: (s, t, n) => { coLeaveHist(t, n, '회사 폐업'); Object.assign(t, { ag: null, agN: '', cut: 0, contract: 0 }); return '이제 프리랜서로 활동한다.'; },
   vidol: (s, t) => { viEnd(s, t, '회사 폐업'); return '아바타가 회사 것이라 버츄얼 아이돌 활동도 끝났다.'; },
@@ -740,6 +743,8 @@ function coFocus(s, kind, con, base, x) { const f = (CO_FOCUS[kind] || {})[con];
 const CO_FIT = {
   music: { '보컬 그룹': ['idol', 'vocal'], '보컬 명가': ['idol', 'vocal'], '감성 발라드': ['idol', 'vocal'], '애니송': ['idol', 'vocal'], '팝 솔로': ['vocal'], '힙합 명가': ['idol', 'rap'], '힙합': ['idol', 'rap'], '퍼포먼스 명가': ['idol', 'perf'], '걸크러시': ['idol', 'rap', 'perf'], '밴드 사운드': ['band'] },
   cp: { '웹툰 스튜디오': ['webtoon'], '웹소설 전문': ['webnovel'] },
+  // v261 내 레이블 (js/label.js lbSignP): 밴드 · 싱어송라이터를 주로 받는다. 아이돌로 활동하던 가수 · 배우를 하다 온 가수는 영입 문턱이 오른다
+  label: { '레이블': ['band', 'ssw'] },
 };
 const CO_MISFIT = 10; // audP는 5점에 한 단계라 10점이면 합격 가능성 50% → 12%, 90% → 55%쯤. 재 본 것(17세 보컬형 · 대형 평균): 보컬 60 맞는 회사 76% · 안 맞는 회사 11%, 보컬 70 95% · 42%, 보컬 80 97% · 84%
 function coMisfit(kind, con, type) { const F = (CO_FIT[kind] || {})[con]; return !!F && !!type && !F.includes(type); }

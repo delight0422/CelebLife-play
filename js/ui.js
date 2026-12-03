@@ -688,7 +688,7 @@ function g2CeoData(s) {
   const W = coTrainees(s).filter(x => x.co.worry && !coCeo(t, x.co.f || coFOfKind(x.co.kind)));
   if (W.length) { const b = coUnitB(t, W[0]), R = coRoomById(t, b, W[0].co.rm); D.todo.push({ ic: '⚠️', n: `그만둘까 고민하는 연습생 ${W.length}명`, at: R ? coRoomName(t, b, R) : '', b, rid: R ? R.id : null, warn: 1 }); }
   for (const g of t.groups || []) {
-    const left = g.cEnd - g.months, f = coFOfKind(g.kind);
+    const left = g.cEnd - g.months, f = coGF(g);
     if (g.proj || !(left > 0 && left <= 6) || coCeo(t, f)) continue;
     const b = coBld(t, f), R = coRoomById(t, b, g.rm);
     D.todo.push({ ic: '📄', n: `「${g.name}」 계약 만료`, at: `${left}개월 뒤`, b, rid: R ? R.id : null, gid: g.id });
@@ -760,13 +760,14 @@ function g2CeoCards(s, lv) {
   const D = g2CeoData(s), t = D.t, m = coMainF(t), grp = coIsGrp(t), b = g2CeoB(t), V = D.V[b];
   const L0 = Object.values(t.lastL || {}), net = L0.reduce((a, v) => a + v, 0), out = -L0.filter(v => v < 0).reduce((a, v) => a + v, 0);
   const rk = (k, v, c) => `<span class="g2-rk"><span>${k}</span><b${c ? ` class="${c}"` : ''}>${U.esc(v)}</b></span>`;
-  const nv = t.groups.filter(g => g.kind === 'vt').length, nm = t.groups.length - nv;
+  const nv = t.groups.filter(g => g.kind === 'vt').length, nl = t.groups.filter(g => g.lf).length, nm = t.groups.length - nv - nl;
   let h = `<button type="button" class="g2-card g2p g2-co" data-panel="${grp ? 'group' : 'company'}"${grp ? '' : ` data-cofx="${m}"`}><span class="g2-ct">🏢 ${U.esc(grp ? coGrpName(t) : t.name)}<i>${U.esc(grp ? `회사 ${coFields(t).length}곳` : coSizeN(t, m))}</i></span>`
     + `<span class="g2-sub">${grp ? '그룹 자본금' : '자본금'}</span><b class="g2-big${t.money < 0 ? ' neg' : ''}">${fmtWon(t.money)}</b>`
     + rk('지난달 순수익', `${net >= 0 ? '+' : '-'}${fmtWon(Math.abs(net))}`, net >= 0 ? 'pos' : 'neg')
     + (net < 0 && out > 0 ? rk('버틸 수 있는 기간', t.money > 0 ? `약 ${Math.floor(t.money / out)}개월` : '바닥났다', 'neg') : '')
     + rk('회사 평판', `${Math.round(t.f[m].rep)}`)
     + (coTrFields(t).length ? rk(`연습생 · ${coGrpWord(t)}`, [`${coTrainees(s).length}명`, t.f.music && (nm || !nv) ? `${nm}팀` : '', t.f.vidol && (nv || !t.f.music) ? `${nv}개` : ''].filter(Boolean).join(' · ')) : '')
+    + (t.f.label ? rk('음악가', `${nl}팀`) : '')
     + (t.f.mcn ? rk('크리에이터', `${(t.crs || []).length}명`) : '')
     + (t.f.video ? rk('작품', `${(t.vdone || []).length}편${(t.vw || []).length ? ` · 만드는 중 ${t.vw.length}편` : ''}`) : '')
     + (t.f.anime ? rk('애니', `${(t.adone || []).length}편${(t.aw || []).length ? ` · 만드는 중 ${t.aw.length}편` : ''}`) : '')
@@ -775,7 +776,7 @@ function g2CeoCards(s, lv) {
   if (T.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">📌 이번 달 회사 일${T.length > nT ? `<i>${T.length}건</i>` : ''}</span>${T.slice(0, nT).map((x, i) => `<button type="button" class="g2-wr${x.warn ? ' warn' : ''}" data-btodo="${i}"><span>${x.ic} ${U.esc(x.n)}</span><b>${U.esc(x.at)}</b></button>`).join('')}</div>`;
   const G = t.groups || [], nG = lv >= 5 ? 2 : lv >= 2 ? 3 : 6;
   if (G.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">👥 소속 ${coGrpWord(t)}${G.length > nG ? `<i>${G.length}팀</i>` : ''}</span>${G.slice(0, nG).map(g => {
-    const R = g.proj ? null : coRoomById(t, coBld(t, coFOfKind(g.kind)), g.rm), bb = coBld(t, coFOfKind(g.kind));
+    const R = g.proj ? null : coRoomById(t, coBld(t, coGF(g)), g.rm), bb = coBld(t, coGF(g));
     const at = g.proj ? '프로젝트 그룹' : R ? coRoomName(t, bb, R) : '자리 없음';
     return `<button type="button" class="g2-wr" data-bgrp="${g.id}"><span>${g.proj ? '🔀' : g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}<small>${U.esc(at)}</small></span><b>${g.debuted ? (g.kind === 'vt' ? `구독자 ${fmtFans(coVSubs(s, g))}` : `팬 ${fmtFans(coGFans(g))}`) : '데뷔 준비 중'}</b></button>`;
   }).join('')}</div>`;
@@ -792,7 +793,7 @@ function g2TodoGo(i) {
 function g2GrpGo(gid) {
   if (!S || S.ended || !coOn(S)) return;
   const t = coT(S), g = coGroup(S, gid); if (!g) return;
-  const f = coFOfKind(g.kind), b = coBld(t, f);
+  const f = coGF(g), b = coBld(t, f);
   if (!g.proj && coRoomById(t, b, g.rm)) { g2RoomOpen(b, g.rm); return; }
   UI.coF = f; UI.coTab = 'grp'; UI.coGrp = g.id; openPanel('company');
 }
@@ -1212,7 +1213,7 @@ function renderPeopleCard() {
 // 자본금 · 지난달 순수익, 적자면 버틸 수 있는 기간. 누르면 회사 창. 회사를 차리기 전에는 사슬로 잠가 둔다
 // 회사 박스 안의 회사 배너: 첫 회사(모회사)는 돈 줄 + 규모 줄, 자회사는 분야 규모 줄. 누르면 그 회사 창 (회사마다 따로, UI.coF)
 function coFieldFacts(s, t, f) {
-  const v = t.groups.filter(g => g.kind === 'vt').length, m = t.groups.length - v, mk = (n, w) => w ? ` (만드는 중 ${w})` : '';
+  const v = t.groups.filter(g => g.kind === 'vt').length, lb = t.groups.filter(g => g.lf).length, m = t.groups.length - v - lb, mk = (n, w) => w ? ` (만드는 중 ${w})` : '';
   // v189: 연습실 정원 (그 회사가 든 사옥). 꽉 차면 빨갛게
   const room = () => { if (typeof coBldCap !== 'function') return []; const b = coBld(t, f), cap = coBldCap(t, b), n = coBldPpl(s, t, b).length; return cap ? [['연습실', `${n}/${cap}명${n >= cap ? ' 꽉 참' : ''}`, n > cap ? 'neg' : '']] : []; };
   if (f === 'music') return [['연습생', `${coTrainees(s, null, 'music').length}명`], ['그룹', `${m}팀`]].concat(room());
@@ -1220,6 +1221,7 @@ function coFieldFacts(s, t, f) {
   if (f === 'mcn') return [['크리에이터', `${(t.crs || []).length}명`]];
   if (f === 'video') return [['작품', `${(t.vdone || []).length}편${mk(0, (t.vw || []).length)}`]];
   if (f === 'anime') return [['애니', `${(t.adone || []).length}편${mk(0, (t.aw || []).length)}`]];
+  if (f === 'label') return [['음악가', `${lb}팀`]].concat(typeof bandLb === 'function' && bandLb(s) ? [['내 밴드', `「${s.tracks.band.b.name}」`]] : []); // v261
   return [];
 }
 // v187: grp = 그룹 창 안의 회사 배너 (자본금 · 지난달 순수익 · 분야 · 직원 · CEO)
@@ -2460,7 +2462,7 @@ const PPL_NPC_REL = {
   composer: ['idolg', 'solo', 'band'], lyricist: ['idolg', 'solo', 'band'], producer: ['idolg', 'solo', 'band'], anr: ['idolg', 'solo', 'band'], trainer: ['idolg', 'solo'], dancer: ['idolg', 'solo'],
   director: ['actor'], writer: ['actor'], acttrainer: ['actor'], editor: ['vtuber', 'actor'], animator: ['voice'], adir: ['voice'],
 };
-const PPL_NPC_CO = { music: ['idolg', 'solo', 'band'], vidol: ['vtuber'], mcn: ['vtuber'], video: ['actor'], anime: ['voice'] };
+const PPL_NPC_CO = { music: ['idolg', 'solo', 'band'], vidol: ['vtuber'], mcn: ['vtuber'], video: ['actor'], anime: ['voice'], label: ['band', 'solo'] };
 function pplNpcFs(s, role) {
   if (!role || role === 'none') return [];
   const F = NPC_FIDS.filter(f => NPC_F[f].trk.includes(role)).concat(PPL_NPC_REL[role] || []);
@@ -2904,7 +2906,7 @@ function newsAgQ(N, pick) {
     : g >= 2 ? pick(['좋게 들어 주셔서 감사하다. 남은 활동도 열심히 하겠다', '준비한 만큼 좋은 결과가 나와 기쁘다'])
     : g >= 1 ? pick(['조금씩 더 많은 분들께 닿고 있다', '찾아 들어 주시는 분들께 감사하다. 꾸준히 활동하겠다'])
     : pick(['아쉽지만 다음 앨범을 더 단단히 준비하겠다', '숫자보다 음악을 봐 주셨으면 한다']);
-  return `소속사 ${N.ag} 관계자는 "${x}"라고 전했다.`;
+  return `${N.agW || '소속사'} ${N.ag} 관계자는 "${x}"라고 전했다.`;
 }
 // 본문: 성적 → 곡 소개(컨셉 · 작곡 · 유행) → 앞으로의 활동 · 소속사 한마디. 사실만
 function newsBody(N, pick, ht) {
