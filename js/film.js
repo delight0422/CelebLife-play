@@ -209,8 +209,8 @@ CAREERS.director = {
     if (t.st !== 'active') return [];
     const A = [];
     // 서랍 속 내 각본으로 투자를 받아 직접 찍는다
-    for (const sc of (s.scripts || []).filter(x => x.st === 'done')) A.push({ t: `내 각본 「${sc.title}」 직접 연출하기`, h: `${DIR_PJ[sc.tk].n} · ${sc.genre} · 투자를 받아야 찍을 수 있다`, ok: !t.proj && !(sc.pitchT > s.t), why: t.proj ? '지금 다른 작품을 찍고 있다' : '얼마 전에 투자를 못 받았다 (1년 뒤 다시)', run: s => dirPitch(s, sc) });
-    if (t.mode === 'indie') A.push({ t: '연출 자리 찾기', h: '아는 제작사들에 연락을 돌린다 · 다음 달에 연출 제안이 온다', ok: !t.proj && !(s.cd.dirSeek > s.t) && !hasQ(s, 'dir_offer') && !s.hiatus, why: t.proj ? '지금 작품을 찍고 있다' : hasQ(s, 'dir_offer') ? '들어온 제안이 있다' : s.hiatus ? '자숙 중이다' : `${s.cd.dirSeek - s.t}개월 뒤에 다시 할 수 있다`, btn: '찾기', run: s => { s.cd.dirSeek = s.t + 3; queueEv(s, 'dir_offer', 1, { seek: true }); return '아는 제작사들에 연락을 돌렸다.'; } });
+    for (const sc of (s.scripts || []).filter(x => x.st === 'done')) A.push({ t: `내 각본 「${sc.title}」 직접 연출하기`, h: `${DIR_PJ[sc.tk].n} · ${sc.genre} · 투자를 받아야 찍을 수 있다`, ok: !t.proj && !(sc.pitchT > s.t) && !matRest(s), why: t.proj ? '지금 다른 작품을 찍고 있다' : matRest(s) ? matWhy(s) : '얼마 전에 투자를 못 받았다 (1년 뒤 다시)', run: s => dirPitch(s, sc) });
+    if (t.mode === 'indie') A.push({ t: '연출 자리 찾기', h: '아는 제작사들에 연락을 돌린다 · 다음 달에 연출 제안이 온다', ok: !t.proj && !(s.cd.dirSeek > s.t) && !hasQ(s, 'dir_offer') && !s.hiatus && !matRest(s), why: t.proj ? '지금 작품을 찍고 있다' : hasQ(s, 'dir_offer') ? '들어온 제안이 있다' : s.hiatus ? '자숙 중이다' : matRest(s) ? matWhy(s) : `${s.cd.dirSeek - s.t}개월 뒤에 다시 할 수 있다`, btn: '찾기', run: s => { s.cd.dirSeek = s.t + 3; queueEv(s, 'dir_offer', 1, { seek: true }); return '아는 제작사들에 연락을 돌렸다.'; } });
     if (t.mode === 'excl') { const pen = dirExclPen(s, t); A.push({ t: '전속 계약 깨기', h: `프리랜서 감독이 된다${pen ? ` · 위약금 ${fmtWon(pen)} (계약금 중 남은 기간 몫)` : ''}`, ok: !t.proj, why: '촬영 중에는 나갈 수 없다', danger: true, confirm: `${josa(t.co, '과와')}의 전속 계약을 깨고 프리랜서 감독이 될까요?`, run: s => { if (pen) addMoney(s, -pen, '전속 계약 위약금'); return dirGoFree(s, '계약 해지') + (pen ? ` 위약금 ${josa(fmtWon(pen), '을를')} 냈다.` : ''); } }); }
     if (t.mode === 'ad') A.push({ t: '연출부 그만두기', h: '혼자 단편영화부터 다시 시작한다', ok: !t.proj, danger: true, confirm: '연출부를 그만둘까요?', run: s => { t.hist.push(`${t.co} 연출부 (퇴사)`); t.mode = 'indie'; t.co = ''; t.sal = 0; return '연출부를 그만두고 혼자 작품을 준비하기로 했다.'; } });
     A.push({ t: '감독 일 그만두기', ok: !t.proj, why: '촬영 중에는 그만둘 수 없다', danger: true, confirm: '정말 감독 일을 그만둘까요?', run: s => { t.st = 'ended'; t.endNote = `${DIR_TIERS[t.tier]}, 연출작 ${t.works}편`; t.hist.push(t.endNote); return '감독 일을 그만뒀다.'; } });
@@ -222,6 +222,7 @@ CAREERS.director = {
     if (calM(s) === 11) dirAwards(s, t);
     const p = me(s), n = slotsOn(s, 'c_director');
     if (t.proj) {
+      if (matLate(s)) return; // v258: 만삭부터 산후조리 끝까지는 촬영을 쉰다 — 남은 촬영 달이 줄지 않고 그만큼 뒤로 밀린다
       practice(s, p, 'direct', 1.5 * Math.max(1, n)); useSkill(s, p, 'script', 0.2);
       // v95: 배우들을 디렉팅하며 교육이 조금씩 는다 (처음이면 교육 특기가 생긴다)
       if (!has(p, 'edu')) learnSkill(s, p, 'edu', 1);
@@ -306,7 +307,7 @@ E({
 function dirGoFree(s, why) { const t = s.tracks.director, co = t.co; t.hist.push(`${co} 전속 감독 (${why})`); Object.assign(t, { mode: 'indie', co: '', sal: 0, feeR: 0, renewQ: false, cEnd: null, cMonths: 0, bonus: 0 }); return `${josa(co, '을를')} 나와 프리랜서 감독이 됐다.`; }
 E({
   id: 'dir_assign', cat: '연출', title: '다음 작품', tag: 'career',
-  cond: s => trackOn(s, 'director') && s.tracks.director.mode === 'excl' && !s.tracks.director.proj && !s.hiatus && !pregMe(s),
+  cond: s => trackOn(s, 'director') && s.tracks.director.mode === 'excl' && !s.tracks.director.proj && !s.hiatus && !matRest(s),
   init(s, d) {
     const t = s.tracks.director;
     d.pj = U.pick(genDirProjects(s, 3).filter(x => x.tk !== 'short')) || Object.assign(genDirProjects(s, 1)[0], { tk: 'web' });
@@ -352,7 +353,7 @@ E({
 // 연출 제안: 두세 작품 중 하나에 손을 든다 (연출 자리 찾기로 받은 제안은 세 작품)
 E({
   id: 'dir_offer', cat: '연출 제안', title: '연출 제안', tag: 'career',
-  cond: s => trackOn(s, 'director') && !s.tracks.director.proj && s.tracks.director.mode === 'indie' && !s.hiatus && !pregMe(s),
+  cond: s => trackOn(s, 'director') && !s.tracks.director.proj && s.tracks.director.mode === 'indie' && !s.hiatus && !matRest(s),
   init(s, d) { d.ps = genDirProjects(s, d.seek ? 3 : U.int(2, 3)); },
   text: s => `연출 제안이 들어왔다. 하나를 고를 수 있다.\n\n'${DIR_TIERS[s.tracks.director.tier]}' · 연출 ${lvi(me(s), 'direct')}레벨`,
   ch: (s, d) => dirChoices(s, d.ps).concat([{ t: '이번엔 넘긴다', f: () => '들어온 제안을 모두 넘겼다.' }]),

@@ -169,6 +169,7 @@ CAREERS.actor = {
     if (t.via === 'music' && !musicAgOf(s)) { t.via = 'indie'; t.ag = null; t.agN = ''; t.cut = 0; }
     const p = me(s), n = slotsOn(s, 'c_actor');
     if (t.proj) {
+      if (matLate(s)) return; // v258: 만삭부터 산후조리 끝까지는 촬영을 쉰다 — 남은 촬영 달이 줄지 않고 그만큼 뒤로 밀린다
       // 촬영: 실전 연기로 실력이 빨리 는다. 함께 찍는 사람들과 가까워지거나 부딪힌다
       practice(s, p, 'acting', 1.5 * Math.max(1, n));
       addStress(s, t.proj.ri === 2 ? 4 : 2.5);
@@ -264,7 +265,7 @@ function projChoices(s, ps, onPass) {
 }
 E({
   id: 'actor_offer', cat: '캐스팅', title: '오디션 연락', tag: 'career',
-  cond: s => s.tracks.actor.st === 'active' && !s.tracks.actor.proj && !pregMe(s),
+  cond: s => s.tracks.actor.st === 'active' && !s.tracks.actor.proj && !matRest(s),
   init(s, d) { d.ps = genProjects(s, s.tracks.actor.tier, U.int(2, 3)); },
   text: s => { const t = s.tracks.actor; return `오디션을 보러 오라는 작품이 들어왔다. 하나만 고를 수 있다.\n\n연기 ${lvi(me(s), 'acting')}레벨 · '${ACTOR_TIERS[t.tier]}' · 요즘 드라마 유행 '${s.trendTV.drama}'`; },
   ch: (s, d) => projChoices(s, d.ps, () => {}).concat([{ t: '이번엔 다 넘긴다', f: () => '들어온 작품을 모두 거절했다.' }]),
@@ -378,7 +379,7 @@ E({
 // 작품 홍보 예능: 공개를 앞둔 작품의 배우들이 함께 예능에 나간다. 재밌게 나오면 작품 성적이 조금 오른다
 E({
   id: 'promo_show', cat: '예능 섭외', title: '작품 홍보 출연', tag: 'career',
-  cond: s => trackOn(s, 'actor') && !s.hiatus && !pregMe(s),
+  cond: s => trackOn(s, 'actor') && !s.hiatus && !matRest(s),
   init(s, d) {
     const t = s.tracks.actor, w = (t.wait || []).find(x => x.id === d.id);
     if (!w) { d.skip = true; return; }
@@ -655,7 +656,8 @@ CAREERS.variety = {
     if (t.st !== 'active') return;
     t.months++;
     // 고정 프로그램: 매달 출연료와 인지도. 반년마다 성적을 보고 폐지되거나 막을 내린다
-    for (const sh of t.shows.slice()) {
+    // v258: 만삭부터 산후조리 끝까지는 고정 프로그램 녹화를 쉰다 — 자리는 그대로 두고, 출연료 · 팬이 없고 달 수도 세지 않는다
+    for (const sh of matLate(s) ? [] : t.shows.slice()) {
       sh.m++;
       earn(s, sh.fee, '예능 출연료'); workPay(s, sh.title, sh.fee);
       s.fans.kr += Math.round(sh.reach * U.fl(0.5, 1.5) * myRoom(s, 'kr'));

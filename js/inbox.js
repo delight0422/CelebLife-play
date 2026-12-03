@@ -19,6 +19,7 @@ function msgJobs(s, m) {
   return J;
 }
 function sendMsg(s, kind, o) {
+  if (matMsgOff(s, kind)) return null; // v258: 임신 · 산후조리 중에는 몸으로 하는 일의 제의가 오지 않는다 (game.js MAT_MSG)
   const m = Object.assign({ id: 'm' + U.uid(), kind, at: s.t }, o);
   // v237: 업계 냉대가 걸린 직업으로 오는 제안은 거의 오지 않는다 (처음에는 열에 아홉이 사라지고, 시간이 지날수록 풀린다. game.js coldK)
   { const k = Math.max(0, ...msgJobs(s, m).map(j => coldK(s, j))); if (k > 0 && U.chance(COLD_OFFER * k)) return null; }
@@ -68,9 +69,12 @@ E({
   cond: s => true,
   init(s, d) { const m = offerMsg(s, d); if (!m || !INBOX[m.kind]) d.skip = true; },
   title: (s, d) => { const m = offerMsg(s, d); return m ? m.title : '제안'; },
-  text: (s, d) => { const m = offerMsg(s, d); if (!m) return '그사이 제안이 없던 일이 됐다.'; const K = INBOX[m.kind]; return `보낸 곳: ${m.from}${K.to ? ` → ${K.to(s, m)}` : ''}\n\n` + K.text(s, m); },
+  text: (s, d) => { const m = offerMsg(s, d); if (!m) return '그사이 제안이 없던 일이 됐다.'; const K = INBOX[m.kind]; return `보낸 곳: ${m.from}${K.to ? ` → ${K.to(s, m)}` : ''}\n\n` + K.text(s, m) + (matMsgOff(s, m.kind) ? `\n\n${pregMe(s) ? '지금은 아이를 가진 몸이라' : '지금은 산후조리 중이라'} 받을 수 없다.` : ''); },
   // 겸직 규칙은 msgChoices가 이미 씌웠으니 nj는 뺀다 (game.js evChoices가 또 씌우지 않게)
-  ch: (s, d) => { const m = offerMsg(s, d); if (!m) return [{ t: '확인', f: () => '' }]; return msgChoices(s, m).map((c, i) => Object.assign({}, c, { nj: null, nm: null, f: s => answerMsg(s, d.id, i) })); },
+  ch: (s, d) => { const m = offerMsg(s, d); if (!m) return [{ t: '확인', f: () => '' }];
+    // v258: 답하기 전에 임신 · 산후조리에 들어갔으면 몸으로 하는 일의 제의는 사양만 할 수 있다
+    if (matMsgOff(s, m.kind)) return [{ t: '지금은 쉬는 중이라고 답한다', f: s => { const i = s.inbox.indexOf(m); if (i >= 0) s.inbox.splice(i, 1); return `${m.from}의 제안은 ${pregMe(s) ? '아이를 가진 몸이라' : '산후조리 중이라'} 사양했다.`; } }];
+    return msgChoices(s, m).map((c, i) => Object.assign({}, c, { nj: null, nm: null, f: s => answerMsg(s, d.id, i) })); },
 });
 
 // ───── 못 받는 제안: 다른 일을 그만두고 받기 (v237) ─────
@@ -356,7 +360,7 @@ E({
   id: 'musical_res', cat: '지원', title: '뮤지컬 오디션 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
   text: (s, d) => d.pass ? `「${d.title}」 ${MUSICAL_ROLES.find(r => r.id === d.r).n} 오디션에 붙었다!` : `「${d.title}」 오디션에 떨어졌다.`,
-  ch: (s, d) => d.pass ? [{ t: '연습에 들어간다', f: s => startMusical(s, d.r, d.title, d.co) }] : [{ t: '다음에 다시', f: s => `뮤지컬 「${d.title}」 오디션에 떨어졌다. 다음 기회를 노리기로 했다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
+  ch: (s, d) => d.pass ? [matRest(s) ? { t: '이번에는 물러난다', h: matWhy(s), f: s => `뮤지컬 「${d.title}」 오디션에 붙었지만, ${pregMe(s) ? '아이를 가진 몸이라' : '산후조리 중이라'} 이번에는 물러났다.` } : { t: '연습에 들어간다', f: s => startMusical(s, d.r, d.title, d.co) }] : [{ t: '다음에 다시', f: s => `뮤지컬 「${d.title}」 오디션에 떨어졌다. 다음 기회를 노리기로 했다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 function startMusical(s, roleId, title, co) {
   const r = MUSICAL_ROLES.find(x => x.id === roleId);

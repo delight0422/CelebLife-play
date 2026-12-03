@@ -150,7 +150,7 @@ function tuMonth(s, t) {
       if (!t.cls1) { t.cls1 = 1; if (t.months <= 2) classShow(s, '첫 수업', `${t.co}에서 ${t.subj} 첫 수업을 했다.`, tuClass(s, t, 'first'), { boxes: tuClassBoxes(s, t) }); }
       else if (calM(s) === 2) classShow(s, '개강', `${t.co} ${t.subj} 새 학기 수업을 시작했다.`, tuClass(s, t, 'term', { key: false }), { quiet: true, boxes: tuClassBoxes(s, t) });
     }
-  } else if (!pregMe(s)) { // v214: 임신 중에는 쉬어도 수강생 · 평가가 그대로다
+  } else if (!matRest(s)) { // v214: 임신 중에는 쉬어도 수강생 · 평가가 그대로다 (v258: 산후조리 중에도)
     t.stu = Math.round(t.stu * (ol ? 0.97 : 0.9));
     t.rep = Math.max(0, t.rep - 1);
   }
@@ -160,8 +160,8 @@ function tuMonth(s, t) {
   const buy = ol ? 0.08 : 0.9;
   const roy = t.books.reduce((a, b) => a + t.stu * buy * U.clamp(b.q / 100, 0.1, 0.9) * 1500 * Math.max(0.3, 1 - (calY(s) - b.y) * 0.15), 0);
   if (roy >= 1e4) earn(s, Math.round(roy / 1e4) * 1e4, '교재 인세', 'tutor');
-  // 몇 달짜리 고정 프로그램
-  if (t.tv) { earn(s, t.tv.fee, '강사 방송 출연료', 'tutor'); addFame(s, 0.4); s.fans.kr += Math.round(800 * myRoom(s, 'kr')); if (--t.tv.left <= 0) { addLog(s, `${t.tv.bc} 「${t.tv.title}」 마지막 회를 찍었다.`, 'career'); t.tv = null; } }
+  // 몇 달짜리 고정 프로그램 (v258: 만삭부터 산후조리 끝까지는 녹화를 쉰다 — 자리는 그대로, 남은 달이 줄지 않는다)
+  if (t.tv && !matLate(s)) { earn(s, t.tv.fee, '강사 방송 출연료', 'tutor'); addFame(s, 0.4); s.fans.kr += Math.round(800 * myRoom(s, 'kr')); if (--t.tv.left <= 0) { addLog(s, `${t.tv.bc} 「${t.tv.title}」 마지막 회를 찍었다.`, 'career'); t.tv = null; } }
   if (calM(s) === 11 && t.months >= 6 && !hasQ(s, 'tu_sat')) queueEv(s, 'tu_sat', 0);
   if (ol && t.cEnd && t.months >= t.cEnd && !hasQ(s, 'tu_renew')) queueEv(s, 'tu_renew', 0);
   // 이름이 알려지면 다른 학원 · 인강 회사에서 연락이 온다

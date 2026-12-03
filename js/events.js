@@ -571,7 +571,7 @@ const JUDGE_SHOWS = ['스타 오디션 K', '라이징 스테이지', '넥스트 
   '꿈의 오디션', '한 소절의 기적', '무대 위의 신인', '첫 번째 마이크', '다음 스타를 찾아서', '오디션 로드'];
 E({
   id: 'judge_guest', cd: 36, p: 0.01, cat: '방송', title: '심사위원 섭외',
-  cond: s => age(s) >= 22 && !s.army && totalFans(s) >= 2e5 && !s.hiatus && !pregMe(s),
+  cond: s => age(s) >= 22 && !s.army && totalFans(s) >= 2e5 && !s.hiatus && !matRest(s),
   init(s, d) { d.show = U.pick(JUDGE_SHOWS); d.fee = Math.round((300 + Math.min(1700, totalFans(s) / 2000)) / 10) * 10 * 1e4; },
   text: (s, d) => `오디션 프로그램 「${d.show}」에서 심사위원으로 나와 달라고 한다. 출연료 ${fmtWon(d.fee)}.`,
   ch: (s, d) => [
@@ -1052,7 +1052,7 @@ function propose(s, n) {
 // 결혼하면 몇 달 뒤 아이가 태어난다. 결혼하지 않겠다고 하면 이름이 알려진 사람은 바로 논란이 된다
 E({
   id: 'oops_baby', cd: 24, cat: '연애', title: '두 줄',
-  p: s => { const p = partner(s); return p && p.rel === '연인' && p.g !== myGender(s) && age(s) >= 20 && pAge(s, p) >= 20 && canConceive(s, p) && s.t - (p.dateT || s.t) >= 6 && kids(s).length < 3 && !s.preg && !hasQ(s, 'baby') && !hasQ(s, 'oops_birth') && !hasQ(s, 'preg_news') ? 0.004 : 0; },
+  p: s => { const p = partner(s); return p && p.rel === '연인' && p.g !== myGender(s) && age(s) >= 20 && pAge(s, p) >= 20 && canConceive(s, p) && s.t - (p.dateT || s.t) >= 6 && kids(s).length < 3 && !matPost(s) && !s.preg && !hasQ(s, 'baby') && !hasQ(s, 'oops_birth') && !hasQ(s, 'preg_news') ? 0.004 : 0; },
   init(s, d) { const p = partner(s); if (!p) { d.skip = true; return; } d.id = p.id; d.fame = scFame(s) >= 3000 || anyTrackActive(s); },
   text: (s, d) => { const p = s.people[d.id]; return myGender(s) === '여' ? `요즘 몸이 이상해서 테스트기를 사 봤다. 선명한 두 줄이 떴다. ${p.name}의 아이다.` : `${josa(p.name, '이가')} 할 말이 있다며 테스트기를 내밀었다. 선명한 두 줄이 떠 있었다.`; },
   ch: (s, d) => {
@@ -1094,6 +1094,7 @@ E({
     if (!d.ex) { d.skip = true; fireEvent(s, 'baby', { late: true }); return; }
     const c = makeChild(s, ex || null);
     taeBoost(s, c); // 임신 상태를 지우기 전에 (고른 태교를 본다)
+    d.rest = matStart(s); // v258: 내가 낳았으면 산후조리 (game.js)
     s.preg = null;
     d.id = c.id;
     if (ex) { c.withEx = ex.id; aff(c, -35); }
@@ -1101,7 +1102,7 @@ E({
   },
   text: (s, d) => { const c = s.people[d.id], ex = d.ex && s.people[d.ex]; return ex ? (myGender(s) === '여' ? `${c.g === '여' ? '딸' : '아들'}을 낳았다. 이름은 ${c.name}. 약속대로 ${josa(ex.name, '이가')} 데려가 키우고, 나는 매달 양육비를 보내기로 했다.` : `${josa(ex.name, '이가')} ${c.g === '여' ? '딸' : '아들'}을 낳았다는 소식을 들었다. 이름은 ${c.name}. 매달 양육비를 보내기로 했다.`) : `${c.g === '여' ? '딸' : '아들'}이 태어났다. 이름은 ${c.name}.`; },
   kid: (s, d) => d.id,
-  ch: (s, d) => [{ t: '확인', f: s => { const c = s.people[d.id]; if (!d.ex) fireEvent(s, 'baby_heir', { id: c.id }); return d.ex ? `${c.name}의 양육비를 보내기 시작했다.` : `${c.g === '여' ? '딸' : '아들'} ${josa(c.name, '이가')} 태어났다.` + fx(s, { stress: -6 }); } }],
+  ch: (s, d) => [{ t: '확인', f: s => { const c = s.people[d.id]; if (!d.ex) fireEvent(s, 'baby_heir', { id: c.id }); return d.ex ? `${c.name}의 양육비를 보내기 시작했다.${d.rest || ''}` : `${c.g === '여' ? '딸' : '아들'} ${josa(c.name, '이가')} 태어났다.` + fx(s, { stress: -6 }); } }],
 });
 // 결혼 생활이 식으면(친밀도가 낮으면) 불륜 사건이 생긴다
 E({
@@ -1274,7 +1275,7 @@ function personTown(s, x) {
 E({
   id: 'home_call', cd: 18, cat: '섭외', title: '고향에서 온 연락', tag: 'career',
   p: s => (0.004 + (s.fame || 0) / 100 * 0.012) * (s.region === s.birthRegion ? 1.5 : 1),
-  cond: s => age(s) >= 16 && (s.fame || 0) >= 20 && !!homeTown(s) && !/^서울/.test(s.birthPlace || '') && !s.army && !s.hiatus && !pregMe(s) && !s.scandal,
+  cond: s => age(s) >= 16 && (s.fame || 0) >= 20 && !!homeTown(s) && !/^서울/.test(s.birthPlace || '') && !s.army && !s.hiatus && !matRest(s) && !s.scandal,
   init(s, d) {
     d.town = homeTown(s);
     // 솔로 가수 · 연주가로 활동하면 혼자, 아니면 활동 중인 그룹 전체가 간다 (v163). 그룹 없는 연습생은 예전처럼 혼자
@@ -1305,7 +1306,7 @@ E({
 E({
   id: 'member_home', cd: 24, cat: '섭외', title: '멤버 고향에서 온 연락', tag: 'career',
   p: s => 0.005 + (s.fame || 0) / 100 * 0.01,
-  cond: s => age(s) >= 16 && !s.army && !s.hiatus && !pregMe(s) && !s.scandal && !!homeGrp(s) && homeGrp(s).mem.length > 0,
+  cond: s => age(s) >= 16 && !s.army && !s.hiatus && !matRest(s) && !s.scandal && !!homeGrp(s) && homeGrp(s).mem.length > 0,
   init(s, d) {
     const G = homeGrp(s), x = U.pick(G.mem);
     d.mid = x.id; d.town = personTown(s, x);

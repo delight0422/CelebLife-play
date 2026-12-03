@@ -147,7 +147,7 @@ function npcNear(s, f) { const me0 = s.fame || 0; return npcList(s, f).filter(n 
 function npcApproach(s) {
   const F = npcMyFields(s);
   // 군 복무 · 자숙 · 입원 중에는 맞붙을 일도, 같이 일할 일도 없다 (v129)
-  if (s.army || s.hiatus || pregMe(s) || s.ill) return;
+  if (s.army || s.hiatus || matRest(s) || s.ill) return;
   if (!F.length || (s.cd.npc || 0) > s.t || s.pending || !U.chance(0.16)) return;
   const f = U.pick(F), near = npcNear(s, f);
   if (!near.length) return;
@@ -175,7 +175,7 @@ function npcClashTick(s) {
   const w = s.npc.cw; if (!w) return;
   const n = npcBy(s, w.id);
   if (!n || n.ph === 'rest' || s.t - w.t > 18 || !npcMyFields(s).includes(n.f)) { s.npc.cw = null; return; }
-  if (s.army || s.hiatus || pregMe(s) || s.ill || s.npc.cl || hasQ(s, 'npc_clash')) return;
+  if (s.army || s.hiatus || matRest(s) || s.ill || s.npc.cl || hasQ(s, 'npc_clash')) return;
   // 곡 성적 창이 다음 달(회사 소속)이거나 이번 달(예약한 다음 달에 바로 나오는 인디 · 자작곡: 곡 성적 창보다 먼저 뜨게 맨 앞에 세운다)
   const rq = npcRq(s, n.f), soon = s.queue.find(q => q.id === rq && (q.at === s.t + 1 || q.at === s.t));
   if (!rq || !soon) return;

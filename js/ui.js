@@ -423,6 +423,8 @@ function renderMid() {
   if (s.ill) h += `<button type="button" class="g2-al" data-trk="ill">${s.ill.wander ? '🌀' : '🏥'} ${U.esc(s.ill.n)} · ${s.ill.wander ? '끝날 때까지' : '회복까지'} ${s.ill.left}개월</button>`;
   // v214: 임신 (내가 임신했으면 직업 활동을 쉰다)
   if (s.preg) h += `<span class="g2-al">${pregMe(s) ? '🤰 임신 중' : `👶 ${U.esc((partner(s) || { name: '배우자' }).name)} 임신 중`} · ${s.preg.left > 0 ? `${s.preg.left}개월 뒤 출산 (${ymLater(s, s.preg.left)})` : '곧 출산'}${pregMe(s) ? ' · 직업 활동은 쉰다' : ''}</span>`;
+  // v258: 산후조리 (내가 낳은 뒤 두 달)
+  if (matPost(s)) h += `<span class="g2-al">🍼 산후조리 중 (${matEndM(s)}월까지) · 직업 활동은 쉰다</span>`;
   g2Set('#g2-mid', h);
 }
 // ───── v240: 직업별 화면 ─────
@@ -723,7 +725,7 @@ function g2RoomCard(s, t, R, o) {
 function g2BldHTML(s) {
   const D = g2CeoData(s), t = D.t, m = coMainF(t), b = g2CeoB(t), V = D.V[b], ro = !!coCeo(t, b);
   // 군 복무 · 병 · 임신 알림 줄(#g2-mid)이 있으면 그만큼 건물을 낮춘다
-  const top = s.army || s.ill || s.preg ? 38 : 0;
+  const top = s.army || s.ill || s.preg || matPost(s) ? 38 : 0;
   const fh = Math.min(G2B.FH, Math.floor((G2B.H - top - G2B.PAD - G2B.ROOF - G2B.GAP * V.fl) / V.fl)), cw = (G2B.W - G2B.PAD * 2 - G2B.FN - G2B.GAP * CO_BLD_W) / CO_BLD_W;
   // 캐릭터 키: 층 높이의 70% (6층이면 방이 납작해져 캐릭터도 작아진다)
   const chH = Math.round(U.clamp(fh * 0.7, 44, 138)), chW = chH * (typeof CH_PARTS !== 'undefined' ? CH_PARTS.w / CH_PARTS.h : 0.49);
@@ -974,6 +976,7 @@ function lockWhy(s, lock) {
   if (lock === 'army') return s.army ? `군 복무 중 · 전역까지 ${s.army.left}개월` : '전역';
   if (lock === 'sick') return s.ill ? `${s.ill.n} · ${s.ill.left}개월 쉰다` : '몸을 회복하는 중';
   if (lock === 'taegyo') { const x = s.preg && TAEGYO_BY[s.preg.tae]; return `${x ? `${josa(x.n, '으로')} 태교 중` : '태교'}${s.preg ? ` · ${s.preg.left > 0 ? `${s.preg.left}개월 뒤 출산` : '곧 출산'}` : ''}`; }
+  if (lock === 'postp') return `산후조리 중 (${matEndM(s)}월까지)`; // v258
   if (lock === 'kidteach') { const k = s.kidTeach && s.people[s.kidTeach.id]; return k ? `${k.name}에게 ${josa(SKILLS[s.kidTeach.sk].n, '을를')} 가르치는 중 · ${s.kidTeach.left}개월 남음` : '아이를 가르치는 중'; }
   if (lock === 'proj') { const w = s.projects.find(x => x.slot), W = w && WORK_TYPES[w.type]; return W && W.status ? W.status(s, w) : '맡은 작품'; }
   if (lock && lock[0] === '+') return jobName(lock.slice(3));

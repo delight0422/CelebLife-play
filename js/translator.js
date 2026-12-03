@@ -195,7 +195,7 @@ function tlMonth(s, t) {
     return;
   }
   // 의뢰 제안: 맡은 일이 없을 때만. 업계 평판이 높을수록 자주 온다 (평판 0이면 열 달에 여섯 번쯤, 35부터는 거의 달마다)
-  if (!s.hiatus && !pregMe(s) && !hasQ(s, 'tl_find') && !hasQ(s, 'tl_find_res') && !s.inbox.some(m => m.kind === 'tl_offer') && U.chance(Math.min(0.95, (0.6 + t.rep / 100) * pm(s, 'network')))) tlOffer(s, t);
+  if (!s.hiatus && !matRest(s) && !hasQ(s, 'tl_find') && !hasQ(s, 'tl_find_res') && !s.inbox.some(m => m.kind === 'tl_offer') && U.chance(Math.min(0.95, (0.6 + t.rep / 100) * pm(s, 'network')))) tlOffer(s, t);
 }
 // 회사: 석 달마다 평가. 그 회사 분야의 번역 품질이 자리 기준(tlBar)보다 높으면 성과가 쌓이고 평가가 오른다
 // 기준에 조금 못 미치면 평가가 조금씩만 내려간다 (승진한 자리가 버거워도 곧바로 쫓겨나지 않게). 크게 못 미칠 때만 많이 내려간다

@@ -91,7 +91,16 @@ function josa(word, t) {
   const ch = base.charCodeAt(base.length - 1);
   let has = false, rieul = false;
   if (ch >= 0xAC00 && ch <= 0xD7A3) { const j = (ch - 0xAC00) % 28; has = j > 0; rieul = j === 8; }
-  else has = /[136780LMNRlmnr]$/.test(base);
+  else {
+    // v258: 영어 낱말은 읽는 소리로 — 끝이 l · le · m · n · ng · ck, 모음 + me · ne, 모음 뒤 c · p면 받침 (Kingdom이 · Rock이 · Pop이 · Game이 · Purple이),
+    //   oo · ou 뒤 p는 '우프'라 받침 없음 (HYPERLOOP가), r은 받침 없음 (Mirror가 · Star가). l · le로 끝나면 ㄹ 받침이라 '으로' 대신 '로' (Girl로)
+    //   대문자 세 글자 이하나 모음이 없는 대문자 줄임말(BTS · SM · VIP)은 알파벳 이름으로 읽어 L(엘) · M(엠) · N(엔) · R(알)만 받침, L · R은 ㄹ 받침
+    const w = (base.match(/[A-Za-z]+$/) || [''])[0];
+    // 숫자: 영어 이름 뒤의 숫자는 영어로 읽는다 (LUMEN 7 = 세븐 → 이 · 으로, Song 1 = 원). 그 밖은 한국어로 (2061 = 이천육십일 → 이 · 로)
+    if (!w) { if (/[A-Za-z]/.test(base)) { has = /[1789]$/.test(base); rieul = false; } else { has = /[136780]$/.test(base); rieul = /[178]$/.test(base); } }
+    else if (w === w.toUpperCase() && (w.length <= 3 || /^[A-Z][^AEIOU]+$/.test(w))) { has = /[LMNR]$/.test(w); rieul = /[LR]$/.test(w); }
+    else { has = /(l|le|m|n|ng|ck|ook)$/i.test(w) || /[aeiou][mn]e$/i.test(w) || /[^aeiou][aeiou]t$/i.test(w) || /(tt|iot|cuit)$/i.test(w) || (/[aeiou][cp]$/i.test(w) && !/(oo|ou)p$/i.test(w)); rieul = /(l|le)$/i.test(w); } // 짧은 모음 + t는 ㅅ 받침 (Comet이 · Robot이 · Scott이 · Riot이 · Circuit이), ook은 ㄱ (Storybook이). 모음이 첫 글자뿐인 대문자는 줄임말 (ASMR이)
+  }
   const m = {
     '이가': has ? '이' : '가', '은는': has ? '은' : '는', '을를': has ? '을' : '를',
     '과와': has ? '과' : '와', '으로': (has && !rieul) ? '으로' : '로', '이': has ? '이' : '',

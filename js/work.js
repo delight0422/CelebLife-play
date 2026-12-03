@@ -253,6 +253,7 @@ function workPeople(s, w) { return w.cast.map(id => s.people[id]).filter(Boolean
 function worksMonth(s) {
   for (const w of s.projects.slice()) {
     const T = WORK_TYPES[w.type];
+    if (w.slot && matLate(s)) continue; // v258: 일정 칸을 잡는 작품(뮤지컬 · 프로듀싱)은 만삭부터 산후조리 끝까지 쉰다 — 남은 달이 줄지 않고 그만큼 뒤로 밀린다
     if (T.monthly) T.monthly(s, w);
     w.left--;
     if (w.left <= 0) { s.projects.splice(s.projects.indexOf(w), 1); queueEv(s, 'work_end', 0, { w }, true); }

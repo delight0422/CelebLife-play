@@ -218,11 +218,11 @@ function gateApplies() {
   for (const a of JOB_APPLY.concat(ACT_APPLY)) {
     const ok = a.ok, why = a.why, job = JOB_APPLY.includes(a), ex = jaTags(a.id);
     const jb = s => job ? (a.trk ? jobBlock(s, a.trk, ex) : '') : aaBlock(s, a);
-    const pg = s => pregMe(s);
+    const pg = s => matRest(s); // v258: 산후조리 중에도
     // v237: 업계 냉대가 걸린 직업의 지원은 막지 않고, 합격 점수만 깎는다 (설명 글의 합격 가능성 · 지원할 때 굴리는 가능성 모두. COLD_AUD → music.js audP)
     if (job && a.trk) { const h = a.h, run = a.run, cw = f => function (s) { const c = coldSc(s, a.trk, 1.5); if (!c) return f.call(a, s); const p0 = COLD_AUD; COLD_AUD = c; try { return f.call(a, s); } finally { COLD_AUD = p0; } }; if (typeof h === 'function') { const h2 = cw(h); a.h = s => { const x = h2(s); return coldK(s, a.trk) ? `${x ? x + ' · ' : ''}업계 분위기가 싸늘하다` : x; }; } if (typeof run === 'function') a.run = cw(run); }
     a.ok = s => !s.hiatus && !pg(s) && !jb(s) && (!ok || ok(s));
-    a.why = s => s.hiatus ? `자숙 중이다 (${s.hiatus.left}개월 남음)` : pg(s) ? `임신 중이다 (${s.preg.left}개월 뒤 출산)` : jb(s) || (why ? why(s) : '');
+    a.why = s => s.hiatus ? `자숙 중이다 (${s.hiatus.left}개월 남음)` : pg(s) ? matWhy(s) : jb(s) || (why ? why(s) : '');
   }
 }
 // 지금부터 m개월 뒤가 몇 년 몇 월인지
@@ -824,6 +824,7 @@ function evAvail(s, ev) {
   if (ev.once && s.done[ev.id]) return false;
   if (s.cd[ev.id] && s.cd[ev.id] > s.t) return false;
   if (s.army && !ev.army) return false;
+  if (matEvOff(s, ev)) return false; // v258: 임신 · 산후조리 중에는 몸으로 하는 일이 오지 않는다
   if (s.ill && s.ill.wander && evCat(ev, s) === '배움') return false; // v224: 사춘기 방황 중에는 새로 배워 보자는 사건이 뜨지 않는다
   try { return !ev.cond || ev.cond(s); } catch (e) { console.error(ev.id, e); return false; }
 }
@@ -941,6 +942,7 @@ function pickEvent(s) {
     const q = s.queue.splice(qi, 1)[0], ev = EVENTS[q.id];
     let ok = !!ev && !(typeof coAutoStale === 'function' && coAutoStale(s, q)); // v181: 자동을 꺼 둔 창은 버린다
     if (ok && ev.cond) { try { ok = ev.cond(s); } catch (e) { ok = false; } }
+    if (ok && !q.re && matEvOff(s, ev)) ok = false; // v258: 임신 · 산후조리 중에는 몸으로 하는 일(줄 서 있던 것도)이 없던 일이 된다
     if (!ok) continue;
     fireQ(s, q);
     if (s.pending) return true;
@@ -1054,6 +1056,7 @@ function pullNow(s) {
     if (typeof coAutoStale === 'function' && coAutoStale(s, q)) continue;
     if (!ev) continue;
     if (ev.cond) { let ok = false; try { ok = ev.cond(s); } catch (e) { } if (!ok) continue; }
+    if (!q.re && matEvOff(s, ev)) continue; // v258
     fireQ(s, q);
     autoEvs(s);
   }
@@ -1204,12 +1207,47 @@ function jobIdleMonth(s) {
 // v214: 임신은 상태다 (s.preg = { left: 태어날 때까지 남은 달, me: 내가 임신했나 }). 아이가 생긴 것을 안 때부터 태어날 때까지
 //   내가 임신했으면 직업 활동(모든 직업의 일정 칸 · 지원)을 쉰다. 군대와 달리 일정 칸 자체는 비어 있어 연습 · 생활은 그대로 한다
 function pregMe(s) { return !!s.preg && s.preg.me !== false; }
-function pregBlock(s, trk) { return pregMe(s); }
+// v258: 산후조리 — 내가 낳았으면 아이가 태어난 달부터 MAT_POST_M달 동안 쉰다 (s.postp = { end: 쉬는 마지막 달 }. 배우자가 낳았으면 없다. 예전 세이브에는 없다 — 없으면 쉬지 않는다)
+//   일을 막는 곳은 모두 matRest(임신 중이거나 산후조리 중)를 본다. 입덧 · 태교 같은 임신 이야기는 pregMe 그대로다
+//   matLate: 만삭(낳기 전 마지막 MAT_LATE_M달)부터 산후조리 끝까지 — 임신한 뒤에도 이어 가던 일(찍고 있던 작품 · 뮤지컬 · 고정 출연)까지 멈춘다. 자리는 그대로 두고 그만큼 뒤로 밀린다
+//   아이가 태어나는 달(M)의 다음 달 · 그다음 달이 통째로 쉬는 달이다 (그달들에 뜰 사건 · 무대도 막힌다). M+3달째 한 달을 시작할 때 끝난다 (matTick)
+const MAT_POST_M = 2, MAT_LATE_M = 2;
+function matPost(s) { return !!s.postp && s.t <= s.postp.end; }
+function matRest(s) { return pregMe(s) || matPost(s); }
+function matLate(s) { return (pregMe(s) && s.preg.left <= MAT_LATE_M) || matPost(s); }
+function matEndM(s) { return s.postp ? (s.birthMonth + s.postp.end) % 12 + 1 : 0; }
+// 지원 · 제의를 못 받는 까닭
+function matWhy(s) { return pregMe(s) ? `임신 중이다 (${s.preg.left > 0 ? `${s.preg.left}개월 뒤 출산` : '곧 출산'})` : matPost(s) ? `산후조리 중이다 (${matEndM(s)}월까지)` : ''; }
+// 출산 창이 임신 상태(s.preg)를 지우기 바로 전에 부른다 (family.js baby · events.js oops_birth). 돌려주는 값: 출산 기록 뒤에 붙일 말 (내가 낳지 않았으면 빈 글)
+function matStart(s) {
+  if (!pregMe(s)) return '';
+  s.postp = { end: s.t + MAT_POST_M };
+  return ` 산후조리에 들어갔다. ${matEndM(s)}월까지 직업 활동을 쉬며 몸을 추스른다.`;
+}
+// 매달 한 달을 시작할 때 (tick): 산후조리가 끝났으면 알린다
+function matTick(s) { if (s.postp && s.t > s.postp.end) { s.postp = null; addLog(s, '산후조리를 마쳤다. 다시 일을 시작할 수 있다.'); } }
+// 몸으로 하는 일 · 사람 앞에 서는 일 (무대 · 촬영 · 행사 · 방송 출연): 임신 · 산후조리 중(matRest)에는 새로 오지 않고, 줄 서 있던 것도 없던 일이 된다
+//   무작위 사건(evAvail) · 줄 선 사건(pickEvent · pullNow · pullBack) 모두 여기서 한 번에 막는다. 새 사건을 만들 때는 사건에 body: 1을 달아도 된다
+//   취소 글 · 환불이 필요한 무대(밴드 · 솔로 단독 공연 · 투어 · 오프닝 · 페스티벌)는 여기에 넣지 않고 그 사건이 스스로 처리한다 (idolev.js bandLiveNo 등)
+const MAT_EVS = new Set([
+  'idol_side', 'idol_jp', 'idol_us', 'idol_choreo', 'idol_ending', 'idol_var_fix', 'idol_senior', 'idol_fancam', 'idol_year_stage', 'idol_fansign', 'idol_act_offer', // 아이돌: 스케줄 · 해외 활동 · 무대 · 팬사인회 · 예능 · 연기 제안
+  'team_stay', 'team_camp', 'team_open', // 팀: 남아서 연습 · 합숙 · 오프닝과 특별 게스트
+  'solo_jp', 'solo_us', // 솔로: 해외 투어 · 싱글
+  'var_offer', 'var_fixed_gen', 'model_job', 'brand_offer_gen', 'musical_offer_gen', // 예능 섭외 · 모델 촬영 · 광고 · 뮤지컬 제안
+  'tu_tv', 'tu_fix', 'tu_cameo', 'dc_job', 'dc_var', 'vo_job', 'dir_debut', 'vi_live', // 강사 방송 · 댄서 일감 · 성우 녹음 · 감독 데뷔작 · 3D 라이브
+]);
+// 이미 하던 작품 안에서 생기는 일: 임신 초 · 중기에는 그대로, 만삭부터 산후조리 끝까지(matLate)만 막는다
+const MAT_LATE_EVS = new Set(['dir_set']);
+function matEvOff(s, ev) { return !!ev && (((ev.body || MAT_EVS.has(ev.id)) && matRest(s)) || (MAT_LATE_EVS.has(ev.id) && matLate(s))); }
+// 받은 제의(INBOX) 가운데 몸으로 하는 일 (inbox.js sendMsg · offer 창이 본다). 새 제의를 만들 때는 INBOX 항목에 body: 1을 달아도 된다
+const MAT_MSG = new Set(['band_fest', 'session', 'recital', 'cast_offer', 'var_fixed', 'musical_offer', 'brand_offer', 'choreo', 'dir_side']);
+function matMsgOff(s, kind) { return (MAT_MSG.has(kind) || !!(typeof INBOX !== 'undefined' && INBOX[kind] && INBOX[kind].body)) && matRest(s); }
+function pregBlock(s, trk) { return matRest(s); }
 function actOK(s, id) {
   const a = actInfo(id);
   if (a.sys) return false;
   // 특기 연습은 일정 칸이 생기면(초등학교 입학) 바로 (v121: 예전엔 만 7세부터라 생일이 늦으면 입학하고도 몇 달 연습을 못 했다)
-  if (a.skill) return has(me(s), a.skill) && slotCount(s) > 0 && !(pregMe(s) && PREG_NO_SK.includes(a.skill)); // v215: 임신 중에는 댄스 · 연기 연습도 쉰다
+  if (a.skill) return has(me(s), a.skill) && slotCount(s) > 0 && !(matRest(s) && PREG_NO_SK.includes(a.skill)); // v215: 임신 중에는 댄스 · 연기 연습도 쉰다 (v258: 산후조리 중에도)
   // 자숙 중에는 직업 활동을 못 한다
   if (a.trk) { const c = CAREERS[a.trk]; return trackOn(s, a.trk) && !s.hiatus && !pregBlock(s, a.trk) && !(c.slotOK && !c.slotOK(s, s.tracks[a.trk])); }
   return age(s) >= (a.min || 0);
@@ -1222,10 +1260,11 @@ function wantedLocks(s) {
   if (s.army) return s.slots.map(() => 'army');
   if (s.ill && s.ill.all && !s.ill.wander) return s.slots.map(() => 'sick');
   const L = [];
-  for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && c.locks && trackOn(s, id) && (!pregBlock(s, id) || s.tracks[id].proj)) L.push(...c.locks(s, s.tracks[id])); } // 임신 중에도 이미 찍고 있던 작품(proj)의 고정 칸은 남는다
-  if (s.projects.some(w => w.slot)) L.push('proj');
+  for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && c.locks && trackOn(s, id) && (!pregBlock(s, id) || (s.tracks[id].proj && !matLate(s)))) L.push(...c.locks(s, s.tracks[id])); } // 임신 중에도 이미 찍고 있던 작품(proj)의 고정 칸은 남는다 (v258: 만삭부터 산후조리 끝까지는 그 칸도 쉰다)
+  if (s.projects.some(w => w.slot) && !matLate(s)) L.push('proj');
   if (s.kidTeach) L.push('kidteach');
   if (pregMe(s)) L.push('taegyo'); // v215: 임신 중 고정 일정
+  if (matPost(s)) L.push('postp'); // v258: 산후조리 고정 일정
   if (s.ill && s.ill.rest && !s.ill.wander) L.push('sick');
   // 직업 활동은 늘 고정 (턴제 실험 6차): 하는 직업마다 한 칸. 회사 · 촬영이 이미 그 직업 칸을 잡아 두었으면 더 넣지 않는다 ('+c_직업')
   for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && c.act && actOK(s, 'c_' + id) && !L.includes('c_' + id)) L.push('+c_' + id); }
@@ -1264,7 +1303,7 @@ function applyLocks(s) {
   }
   // v215: 임신 때문에 쉬는 연습 칸(댄스 · 연기, 학원 설정째)은 따로 두었다가(s.pregHold) 출산 뒤 되돌린다
   { const held = e => !!e.act && e.act.startsWith('p_') && PREG_NO_SK.includes(e.act.slice(2));
-    if (pregMe(s)) { for (const e of mine.concat(s.slotOver || [])) if (held(e)) (s.pregHold = s.pregHold || []).push(Object.assign({}, e, { dflt: false })); }
+    if (matRest(s)) { for (const e of mine.concat(s.slotOver || [])) if (held(e)) (s.pregHold = s.pregHold || []).push(Object.assign({}, e, { dflt: false })); }
     else if (s.pregHold && s.pregHold.length) { mine.push(...s.pregHold); s.pregHold = null; } }
   // 직업 활동은 늘 고정이라 내 일정에서는 뺀다
   const ok = e => !!e.act && !e.act.startsWith('c_') && actOK(s, e.act);
@@ -1287,7 +1326,7 @@ function doActivity(s, sl, i) {
   if (sl.act === 'army' || sl.act === 'proj') return;
   if (sl.act === 'sick') { addStress(s, -6); return; }
   if (sl.act === 'kidteach') { kidTeachMonth(s); return; }
-  if (sl.act === 'taegyo') { addStress(s, -3); return; }
+  if (sl.act === 'taegyo' || sl.act === 'postp') { addStress(s, -3); return; } // v258: 산후조리
   if (a.skill) {
     const k = a.skill, sk = SKILLS[k];
     let lesson = !!(sl.lesson && sk.les);
@@ -1337,6 +1376,7 @@ function tick(s) {
   onSchoolMonth(s);
   if (calM(s) === 0) onNewYear(s);
   econStep(s); // v257: 물가 · 금리 — 물가 지수를 한 달 치 올리고, 숫자가 굳어 있는 돈의 실질 값을 그만큼 줄인다
+  matTick(s); // v258: 산후조리가 끝났는지
   refreshSlots(s);
   applyLocks(s);
   s.slots.forEach((sl, i) => doActivity(s, sl, i));
@@ -1429,6 +1469,8 @@ function onNewYear(s) {
   (s.yNet = s.yNet || {})[calY(s) - 1] = Object.values(s.yinc || {}).reduce((a, v) => a + v, 0);
   s.lastYinc = s.yinc || {}; s.lastYincY = calY(s) - 1; s.yinc = {};
   econYear(s); // v257: 물가 · 금리 — 그해 물가 상승률 · 기준금리 · 집값 · 주식 시장
+  // v258: 소속된 회사의 대표가 은퇴할 나이가 됐으면 해가 바뀔 때 바로 바뀐다 (agBoss가 기록을 남긴다 — 예전에는 그 회사 일이 생길 때에야 바뀌어 늦게 알았다)
+  if (typeof agBoss === 'function') for (const id in s.tracks || {}) { const t = s.tracks[id]; if (trackOn(s, id) && t.ag && AG[t.ag] && s.agBoss && s.agBoss[t.ag]) agBoss(s, t.ag); }
   peopleYear(s);
   familyYear(s);
   elderYear(s);
@@ -1742,7 +1784,7 @@ function blankState() {
     home: { mode: 'parents', type: null }, edu: { hs: null, hsBonus: null, uni: null, graduated: false }, subs: {}, equip: {},
     money: 0, debt: 0, earned: 0, jobEarn: {}, jobEarn0: 0, everSuccess: false, peak: { fans: 0, money: 0 }, yinc: {},
     mon: { inc: 0, exp: 0, ent: 0, items: {} }, lastMon: null, pending: null, ended: null, gen: 1, inbox: [], projects: [],
-    apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {},
+    apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {}, v258: 1,
   };
 }
 function newLife() {
@@ -1898,6 +1940,14 @@ function migrate(s) {
   for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) if (q.id === 'inbox_due') q.id = 'offer';
   s.jobCold = s.jobCold || {};
   s.cmast = s.cmast || {};
+  // v258: 한 번만 하는 옮기기 (s.v258)
+  if (!s.v258) {
+    s.v258 = 1;
+    // 페스티벌: 이미 와 있는 올해 섭외(예전 방식 — 한 곳)에, 다른 페스티벌들이 새 규칙으로 부를지를 더한다 (music.js)
+    if (typeof bandFestMig === 'function') bandFestMig(s);
+    // 공연장: 체육관과 돔 사이에 두 단계가 생겨 돔의 번호가 바뀌었다 (idolev.js SOLO_VENUE)
+    if (typeof venueMig === 'function') venueMig(s);
+  }
   // 같은 직업 활동은 한 칸만 (0단계): 예전 세이브에 두 칸 이상 들어 있으면 하나만 남긴다
   if (s.slots) dedupeJobSlots(s);
   if (!s.trendTV) rollTV(s);

@@ -65,7 +65,7 @@ E({
   init(s, d) { s.preg = { left: PREG_M, me: myGender(s) === '여' }; taeSpouse(s); queueEv(s, 'baby', PREG_M, { late: true }, true); },
   text: (s, d) => { const sp = partner(s), my = myGender(s) === '여', nth = kids(s).length ? ` ${kids(s).length + 1}번째 아이다.` : '';
     return (my ? `요즘 몸이 이상해서 테스트기를 사 봤다. 선명한 두 줄이 떴다.` : `${sp ? josa(sp.name, '이가') : '아내가'} 할 말이 있다며 테스트기를 내밀었다. 선명한 두 줄이 떠 있었다.`)
-      + `\n\n${d.oops ? '피임을 했는데도 ' : ''}아이가 생겼다.${nth} ${ymLater(s, PREG_M)}에 태어난다.` + (my ? '\n\n아이가 태어날 때까지 직업 활동은 쉰다. 연습과 생활은 그대로 할 수 있다.' : ''); },
+      + `\n\n${d.oops ? '피임을 했는데도 ' : ''}아이가 생겼다.${nth} ${ymLater(s, PREG_M)}에 태어난다.` + (my ? '\n\n아이가 태어날 때까지, 그리고 낳은 뒤 두 달은 산후조리로 직업 활동을 쉰다. 연습과 생활은 그대로 할 수 있다.' : ''); },
   ch: (s, d) => [{ t: '확인', f: s => { if (pregMe(s)) { queueEv(s, 'taegyo', 0, {}, true); qFront(s, ['taegyo']); } return `아이가 생겼다. ${ymLater(s, s.preg ? s.preg.left : PREG_M)}에 태어난다.` + fx(s, { stress: d.oops ? 4 : -4 }); } }],
 });
 // 아이가 생겼다: 성별을 알려 주고 이름을 직접 짓는다 (성은 아빠 쪽으로 정해져 있다). late: 혼전 임신 뒤 결혼해서 몇 달 뒤 태어난 아이
@@ -82,11 +82,12 @@ E({
     if (!given) return { err: '이름을 적어 주세요' };
     const c = makeChild(s, null, { g: d.g, name: d.sur + given });
     const tae = taeBoost(s, c);
+    const rest = matStart(s); // v258: 내가 낳았으면 산후조리 (game.js)
     s.preg = null;
     milestone(s, `${age(s)}세에 ${c.g === '여' ? '딸' : '아들'} ${josa(c.name, '이가')} 태어났다.`);
     const f = fx(s, { stress: -6 });
     fireEvent(s, 'baby_heir', { id: c.id, fx: f.replace(/[\[\]()]/g, '').trim() });
-    return { log: `${c.g === '여' ? '딸' : '아들'}이 태어났다. 이름은 ${c.name}.${tae}` + f };
+    return { log: `${c.g === '여' ? '딸' : '아들'}이 태어났다. 이름은 ${c.name}.${tae}${rest}` + f };
   },
 });
 // 자녀로 이어 하기는 아이가 태어난 바로 그때, 아이가 열여덟 살이 될 때(kid_heir18), 또는 내가 은퇴한 뒤에 할 수 있다
@@ -149,12 +150,12 @@ function kidEduQ(s, k) { return s.queue.some(q => q.id === 'kid_edu_open' && q.d
 // '아직은 아니다'·'갖지 않는다'를 골라도 4%는 피임에 실패해 아이가 생긴다. 갖지 않기로(그만 낳기로) 하면 그 배우자와는 다시 묻지 않고, 해마다 1.5%는 생긴다 (턴제 실험 7차: 5년 뒤 다시 묻던 것 없앰)
 const KID_MAX = 5;
 function kidPlanOK(s) { const sp = partner(s); return isSpouse(sp) && sp.g !== myGender(s) && age(s) >= 20 && pAge(s, sp) >= 20 && canConceive(s, sp) && kids(s).length < KID_MAX; }
-function kidOops(s, p) { if (U.chance(p) && !s.preg && !hasQ(s, 'baby') && !hasQ(s, 'preg_news')) queueEv(s, 'preg_news', U.int(1, 4), { oops: true }); }
+function kidOops(s, p) { if (U.chance(p) && !s.preg && !matPost(s) && !hasQ(s, 'baby') && !hasQ(s, 'preg_news')) queueEv(s, 'preg_news', U.int(1, 4), { oops: true }); } // v258: 산후조리 중에는 생기지 않는다
 function kidPlanMonth(s) {
   const K = s.kidPlan = s.kidPlan || {};
   if (!kidPlanOK(s)) { K.trying = false; return; }
   // v214: 임신 중에는 아이 계획 이야기를 하지 않는다 (속도위반 결혼 뒤 일곱 달도)
-  if (s.preg || hasQ(s, 'oops_birth') || hasQ(s, 'preg_news')) return;
+  if (s.preg || matPost(s) || hasQ(s, 'oops_birth') || hasQ(s, 'preg_news')) return; // v258: 산후조리 중에도
   if (K.next == null) { K.next = s.t + U.int(4, 10); return; }
   if (K.trying) {
     const m = momIn(s, partner(s)), ma = ageOf(s, m), p = ma < 35 ? 0.2 : ma < 40 ? 0.12 : 0.05;
@@ -177,7 +178,7 @@ E({
   },
   text: (s, d) => {
     const sp = partner(s), n = kids(s).length;
-    const w = d.want === 'yes' ? (n ? '한 명 더 낳고 싶다고 한다' : '아이를 갖고 싶다고 한다') : d.want === 'no' ? (n ? '지금 아이들로 충분하다고 한다' : '아직은 둘이 지내고 싶다고 한다') : '내 뜻을 따르겠다고 한다';
+    const w = d.want === 'yes' ? (n ? '한 명 더 낳고 싶다고 한다' : '아이를 갖고 싶다고 한다') : d.want === 'no' ? (n > 1 ? '지금 아이들로 충분하다고 한다' : n ? '아이는 하나로 충분하다고 한다' : '아직은 둘이 지내고 싶다고 한다') : '내 뜻을 따르겠다고 한다';
     return (d.miss ? '아이를 갖기로 한 지 1년 반이 지났지만 아직 소식이 없다.\n\n' : '') + `${josa(sp.name, '과와')} ${n ? `아이를 더 낳을지 이야기했다. 지금 자녀 ${n}명.` : '아이 이야기를 했다.'} ${josa(sp.name, '은는')} ${w}.`;
   },
   ch: (s, d) => {
