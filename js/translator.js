@@ -115,6 +115,7 @@ function tlStart(s, d) {
   const drop = was && old.job ? ' 맡고 있던 의뢰는 다른 번역가에게 넘겼다.' : '';
   const frep = Math.max(0, (old.mode === 'free' ? old.rep || 0 : old.frep || 0) - (drop ? 3 : 0));
   s.inbox = s.inbox.filter(m => m.kind !== 'tl_offer'); // 답하지 않은 번역 의뢰는 없던 일이 된다
+  if (typeof coWorkMark === 'function') coWorkMark(s, c.kind); // v262: 일한 회사 분야는 회사를 차릴 때 경험 (company.js)
   const t = s.tracks.translator = { st: 'active', mode: 'emp', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: m0, tm: 0, cEnd: m0 + d.months, tier: old.tier || 0, pts: old.pts || 0, rep: empStartRep(s, 'translator', false), frep, sal: d.sal, salBase: d.sal, rv: 0, job: null, jobs: old.jobs || 0, done: old.done || 0, hist: old.hist || [] };
   coMeetJob(s, 'translator');
   milestone(s, `${age(s)}세에 ${c.n} 번역가가 되었다.`);
