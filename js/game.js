@@ -1394,6 +1394,7 @@ function tick(s) {
   familyMonth(s);
   uniMonth(s);
   livingMoney(s);
+  if (typeof chartMonth === 'function') chartMonth(s); // v271: 진행 중인 내 곡의 주별 음원 차트 · 음원 몫 (music.js — 군 복무 중에도 돈다)
   royalties(s);
   bodyMonth(s);
   decayMonth(s, me(s));
@@ -1860,6 +1861,7 @@ function pfRename(o) {
   return o;
 }
 function migrate(s) {
+  if (!Array.isArray(s.chart)) s.chart = []; // v271: 주별 음원 차트에 올라 있는 곡 (music.js chartMonth) — 예전 저장의 곡은 모두 끝난 곡으로 친다
   twinFix(s); // v248: 피아노 · 키보드는 같이 배운다 — 하나만 가진 사람(예전 저장)에게 다른 쪽을 채운다
   // v230: 같은 회사와 재계약해 활동 개월이 0으로 돌아갔던 솔로 가수 (예전 저장) — 그 전 활동(4년 넘음)을 돌려줘서 신곡 회의에서 다시 의견을 낼 수 있게
   for (const k of ['solo', 'band']) { const t = s.tracks && s.tracks[k]; if (t && t.st === 'indie' && t.exAg == null && t.hist && t.hist.length && typeof AG !== 'undefined') { const n = String(t.hist[t.hist.length - 1]).replace(/ \([^)]*\)$/, ''), a = Object.values(AG).find(x => x && x.n === n); if (a) t.exAg = a.id; } } // v233: 직전 소속사

@@ -72,6 +72,14 @@ function turnStep() {
   try { tick(s); } catch (e) { console.error('한 달 진행 오류', e); toast('이번 달 계산에 문제가 있어 일부를 건너뛰었어요'); }
   T.n++;
   save(s); render();
+  // v271: 이번 달에 음원 차트의 새 주가 생겼으면 그 점들을 하나씩 그린 다음에 넘어간다 (그리는 동안 화면의 날짜는 그 주들이 속한 지난달 그대로다)
+  if (chartAnimStart(s, T)) return;
+  turnStepEnd();
+}
+// 한 달 처리 뒤: 멈출지 정하고, 멈추면 요약 창 · 아니면 다음 달로 (v271: 차트 점을 다 그린 뒤에도 여기로 온다)
+function turnStepEnd() {
+  const s = S, T = UI.turn;
+  if (!s || !T) return;
   // v196: 경고(s.warnT, 그만둘까 고민하는 연습생)가 생긴 달에도 멈춘다
   T.why = s.ended ? 'end' : s.pending ? 'ev' : s.warnT === s.t ? 'warn' : T.n >= T.max ? 'max' : T.kid && (slotCount(s) !== T.sl0 || !turnKid(s) || turnKidSpecial(s, T)) ? 'sp' : '';
   $('#tcard').innerHTML = T.why ? turnSumHTML(s, T) : turnRunHTML(s); $('#tcard').classList.toggle('run', !T.why);
@@ -84,15 +92,120 @@ function turnRunHTML(s) {
   const pips = T.max <= 12 ? `<div class="tr-pips">${Array.from({ length: T.max }, (_, i) => `<i class="${i < T.n ? 'on' : ''}"></i>`).join('')}</div>` : `<div class="tr-k">${T.n + 1}개월째</div>`;
   // 일상 기록은 생기는 대로 아래에 차례로 쌓인다 (v124). 최근 것이 맨 아래, 이번 달에 생긴 줄은 살짝 떠오른다
   const i0 = T.last ? s.log.lastIndexOf(T.last) + 1 : 0, F = s.log.slice(i0).filter(x => x.k === 'flavor' && x.t > T.t0).slice(-7);
-  const feed = `<div class="tr-feed">${F.map(x => `<div class="tr-f${x.t === s.t ? ' new' : ''}"><span class="ts-mo">${ymOfT(s, x.t).m}월</span><span>${nl(x.x)}</span></div>`).join('')}</div>`;
-  return `<div class="tr-run"><div class="tr-k">진행 중</div><div class="tr-date">${d.y}년 ${d.m}월</div>${pips}</div>${feed}`;
+  // v271: 진행 중인 내 곡이 있으면 날짜 · 점 아래에 음원 차트 그래프 (그래프가 있으면 일상 기록 칸을 조금 줄인다)
+  let cb = ''; try { cb = chartBoxHTML(s, chartViews(s)); } catch (e) { console.error('음원 차트 그래프 오류', e); }
+  const feed = `<div class="tr-feed${cb ? ' sm' : ''}">${F.map(x => `<div class="tr-f${x.t === s.t ? ' new' : ''}"><span class="ts-mo">${ymOfT(s, x.t).m}월</span><span>${nl(x.x)}</span></div>`).join('')}</div>`;
+  return `<div class="tr-run"><div class="tr-k">진행 중</div><div class="tr-date">${d.y}년 ${d.m}월</div>${pips}</div><div id="tr-chart" class="tr-chart${cb ? '' : ' hidden'}">${cb}</div>${feed}`;
+}
+// ───── v271: 음원 차트 그래프 (달을 넘기는 화면 · 최종 성적 창) ─────
+// 발매 뒤 8주 동안 내 곡의 주별 순위(s.chart — music.js chartMonth)를 그래프로 보여 준다. 사용자: "발매 후 2달동안은 아예 그래프로 매 달을 4주로 나눠서 ... 스페이스로 넘길 때 그래프로 1주-2주-3주-4주를 천천히 넘기는 느낌"
+// 가로는 두 달(달마다 4주), 세로는 순위 — 위쪽 순위일수록 넓게 보이게 눈금을 벌렸다(log). 10위 안은 노란 띠, 100위 밖은 그래프 아래 따로 둔 칸. 줄은 세 개까지 (보라 · 분홍 · 민트 — 곡마다 e.ci)
+// 달을 넘길 때: 그달에 새로 생긴 주의 점을 CH_MS마다 하나씩 그린다 (그 달만 느려진다). 그리는 중에 스페이스바를 누르거나 화면을 누르면 남은 점을 바로 다 그리고 이어 간다
+const CH_COL = ['#7b5cff', '#ff5c9a', '#19b58c'], CH_MS = 450;
+function chY(r, T, PH) { return r ? T + PH * (Math.log(r + 3) - Math.log(4)) / (Math.log(103) - Math.log(4)) : T + PH + 18; }
+// 그래프 너비: 창 안쪽 너비에 맞춘다 (좁은 화면에서는 글자 크기는 그대로 두고 칸만 좁힌다)
+function chW() { return Math.round(U.clamp((window.innerWidth || 640) - 68, 272, 540)); }
+// 그래프에 올릴 곡들: [{ e 곡, n 그릴 점 수, nu 방금 그린 점인가 }]. k를 주면 달을 넘기는 중 — 지난달의 k번째 주(0~3)까지 그린 모습 (방금 8주가 찬 곡은 넣고, 이번 달에 나와 아직 결과 창을 안 본 곡은 뺀다)
+function chartViews(s, k) {
+  const anim = k != null, L = (s.chart || []).filter(e => e && Array.isArray(e.wk) && (anim ? (!e.fin || e.fin === s.t) && e.t0 < s.t : !e.fin)).slice(-3);
+  return L.map(e => {
+    const nw = anim && e.nt === s.t ? e.nw || 0 : 0, old = e.wk.length - nw, add = U.clamp(k - old % 4 + 1, 0, nw);
+    return { e, n: anim ? old + add : e.wk.length, nu: anim && nw > 0 && add > 0 && old % 4 + add - 1 === k };
+  });
+}
+function chartSVG(s, V, o) {
+  const W = o.W || chW(), H = o.H || 250, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58, g = [], lab = [];
+  const x = c => L + PW * (c + 0.5) / 8, f1 = v => Math.round(v * 10) / 10;
+  for (let m = 0; m < 2; m++) g.push(`<rect x="${f1(L + m * (PW / 2 + 1))}" y="${T - 24}" width="${f1(PW / 2 - 1)}" height="18" rx="6" fill="#efeaff"/><text x="${f1(L + PW * (m * 2 + 1) / 4)}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#6a4fe0">${ymOfT(s, o.base + m).m}월</text>`);
+  g.push(`<rect x="${L}" y="${T}" width="${PW}" height="${f1(chY(10, T, PH) - T)}" fill="#fff6dc"/>`);
+  for (const r of [1, 10, 30, 50, 100]) { const y = f1(chY(r, T, PH)); g.push(`<line x1="${L}" x2="${L + PW}" y1="${y}" y2="${y}" stroke="#e7e2f1" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#8a82a0">${r}위</text>`); }
+  g.push(`<rect x="${L}" y="${T + PH + 8}" width="${PW}" height="20" rx="5" fill="#f4f1fa"/><text x="${L - 8}" y="${T + PH + 22}" text-anchor="end" font-size="10.5" fill="#8a82a0">100위 밖</text>`);
+  g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d9cfee" stroke-dasharray="3 3"/>`);
+  const maxC = Math.max(-1, ...V.map(v => (v.e.t0 - o.base) * 4 + v.n - 1));
+  // 주 이름: 그린 데까지 진하게, 맨 끝 주는 굵게 (칸이 좁은 휴대폰에서는 글자를 조금 줄인다)
+  for (let c = 0; c < 8; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW < 176 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
+  for (const v of V) {
+    const e = v.e, col = CH_COL[(e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
+    for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < 8) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH))]);
+    if (!Pt.length) continue;
+    // 방금 그린 점(nu): 앞 점에서 이어지는 줄이 먼저 그어지고 점이 톡 튀어나온다 (style.css ch-seg · ch-pt)
+    const n = Pt.length, st = v.nu && n > 1 ? Pt.slice(0, n - 1) : Pt, sw = o.big ? 3.2 : 3;
+    if (st.length > 1) g.push(`<path d="${st.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`);
+    if (v.nu && n > 1) g.push(`<path class="ch-seg" pathLength="1" d="M${Pt[n - 2][0]},${Pt[n - 2][1]} L${Pt[n - 1][0]},${Pt[n - 1][1]}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"/>`);
+    Pt.forEach((p, i) => {
+      const last = i === n - 1;
+      if (last && v.nu) g.push(`<circle class="ch-halo" cx="${p[0]}" cy="${p[1]}" r="11" fill="${col}" opacity=".18"/>`);
+      g.push(`<circle${last && v.nu ? ' class="ch-pt"' : ''} cx="${p[0]}" cy="${p[1]}" r="${last ? 5.5 : 3.6}" fill="#fff" stroke="${col}" stroke-width="${last ? 3 : 2.4}"/>`);
+    });
+    if (o.end) lab.push({ y: Pt[n - 1][1], col, r: e.wk[v.n - 1], pr: v.n > 1 ? e.wk[v.n - 2] : undefined, one: v.n < 2 });
+  }
+  // 오른쪽: 지금 순위와 지난주보다 오른 · 내린 칸. 순위가 붙어 있으면 글자가 겹치지 않게 위아래로 조금 벌린다
+  lab.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < lab.length; i++) if (lab[i].y - lab[i - 1].y < 17) lab[i].y = lab[i - 1].y + 17;
+  for (let i = lab.length - 1, lim = T + PH + 24; i >= 0; i--) { if (lab[i].y > lim) lab[i].y = lim; lim = lab[i].y - 17; }
+  for (const b of lab) {
+    const ch = b.one ? '' : b.r && b.pr ? (b.r < b.pr ? `▲${b.pr - b.r}` : b.r > b.pr ? `▼${b.r - b.pr}` : '–') : b.r ? '진입' : b.pr ? '▼' : '';
+    const cc = ch[0] === '▼' ? '#d6336c' : ch === '–' ? '#8a82a0' : '#0e9a70';
+    g.push(`<text x="${L + PW + 10}" y="${f1(b.y + 5)}"><tspan font-size="${b.r ? 15 : 13}" font-weight="800" fill="${b.col}">${b.r ? b.r + '위' : '100위 밖'}</tspan>${ch ? `<tspan dx="4" font-size="12" font-weight="800" fill="${cc}">${ch}</tspan>` : ''}</text>`);
+  }
+  return `<svg class="ch-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g.join('')}</svg>`;
+}
+// 달을 넘기는 화면의 그래프 상자: 제목 · 지금 몇 월 몇 주인지 · 곡 이름 칩 · 그래프
+function chartBoxHTML(s, V) {
+  if (!V || !V.length) return '';
+  const base = Math.min(...V.map(v => v.e.t0)), maxC = Math.max(0, ...V.map(v => (v.e.t0 - base) * 4 + v.n - 1));
+  const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」</span>`).join('');
+  return `<div class="ch-h"><b>🎵 음원 차트</b><span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, { base, end: true })}`;
+}
+// 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
+function chartFinHTML(s, e) {
+  const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0), col = CH_COL[(e.ci || 0) % 3];
+  const st = (k, v, c, sub) => `<div class="ch-st"><div class="ch-sk">${k}</div><div class="ch-sv${String(v).length > 6 ? ' sm' : ''}"${c ? ` style="color:${c}"` : ''}>${U.esc(v)}</div>${sub ? `<div class="ch-ss">${U.esc(sub)}</div>` : ''}</div>`;
+  const Tl = [st('최고 순위', best ? `${best}위` : '100위 밖', best ? col : ''), st('10위 안', `${W.filter(r => r && r <= 10).length}주`), st('100위 안', `${W.filter(r => r).length}주`)];
+  Tl.push(e.pay ? st('음원 매출', fmtWon(e.rev || 0), '', `내 몫 ${fmtWon(e.mine || 0)}`) : st('마지막 주', W.length ? chartRk(W[W.length - 1]) : '-'));
+  const debt = e.pay && (e.mine || 0) - (e.my || 0) >= 1e4 ? `<div class="ch-note">내 몫 가운데 ${fmtWon(e.mine - e.my)}은 비용을 갚는 데 들어갔다.</div>` : '';
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+}
+// 달을 넘긴 직후 (turnStep): 이번 달에 새로 생긴 주가 있으면 그리기를 시작한다. 그릴 것이 없으면 false
+function chartAnimStart(s, T) {
+  try {
+    const N = (s.chart || []).filter(e => e && Array.isArray(e.wk) && e.nt === s.t && e.nw > 0 && e.t0 < s.t);
+    if (!N.length || !$('#tr-chart')) return false;
+    T.cz = { k: Math.min(...N.map(e => (e.wk.length - e.nw) % 4)) - 1 };
+    UI.timer = setTimeout(chartAnimTick, 260);
+    return true;
+  } catch (e) { console.error('음원 차트 그리기 오류', e); T.cz = null; return false; }
+}
+function chartAnimDraw() {
+  const T = UI.turn, el = $('#tr-chart');
+  if (!T || !T.cz || !el || !S) return;
+  try { const h = chartBoxHTML(S, chartViews(S, T.cz.k)); el.innerHTML = h; el.classList.toggle('hidden', !h); const f = $('#tcard .tr-feed'); if (f) f.classList.toggle('sm', !!h); } catch (e) { console.error('음원 차트 그리기 오류', e); }
+}
+function chartAnimTick() {
+  const T = UI.turn;
+  if (!T || !T.cz) return;
+  T.cz.k++;
+  chartAnimDraw();
+  // 4주째까지 그렸으면 잠깐 보여 준 뒤 다음 달로
+  UI.timer = T.cz.k >= 3 ? setTimeout(chartAnimEnd, CH_MS + 250) : setTimeout(chartAnimTick, CH_MS);
+}
+function chartAnimEnd() { const T = UI.turn; if (!T) return; clearTimeout(UI.timer); T.cz = null; turnStepEnd(); }
+// 그리는 중에 스페이스바 · 화면 누르기: 남은 점을 바로 다 그리고 잠깐 뒤 이어 간다. 한 번 더 누르면 바로 이어 간다
+function chartAnimSkip() {
+  const T = UI.turn;
+  if (!T || !T.cz) return;
+  clearTimeout(UI.timer);
+  if (T.cz.sk) { chartAnimEnd(); return; }
+  T.cz.sk = 1; T.cz.k = 3;
+  chartAnimDraw();
+  UI.timer = setTimeout(chartAnimEnd, 400);
 }
 // 요약 창: '✨ 특별한 일'은 칸마다 상자에 나눠 담고(맨 아래는 성장), '☕ 일상'은 펼쳐 둔 트리 뷰
 // 칸: 직업 · 성과 · 제안 · 사람 · 학교 · 돈 · 소식 · 기타 · 성장. 기록 종류(k), 사건 분류(c) · 사건(e), 결과 표시(r), 글로 정한다
 const TS_CATS = [['warn', '⚠️', '경고'], ['job', '💼', '직업'], ['win', '🏆', '성과'], ['offer', '📨', '제안'], ['ppl', '👪', '사람'], ['school', '🏫', '학교'], ['money', '💰', '돈'], ['news', '📰', '소식'], ['etc', '🗂️', '기타'], ['grow', '📈', '성장']];
 const TS_BY_C = { 배움: 'grow', 재능: 'grow', 특기: 'grow', '연말 시상식': 'win', '작품 성적': 'win', '음원 성적': 'win', '앨범 성적': 'win', '애니 성적': 'win', 가족: 'ppl', 친구: 'ppl', 연애: 'ppl', 결혼: 'ppl', '첫 돌': 'ppl', 초등학교: 'school', 중학교: 'school', 학교: 'school', '학창 시절': 'school', 진학: 'school', 돈: 'money', 독립: 'money', 알림: 'news', '📝 지원': 'job', 병역: 'news', 캐스팅: 'job', 방송: 'job' };
 // 직업 활동의 결과로 뜨는 창 (고를 게 없어 창 없이 처리되면 '성과' 칸)
-const TS_RES_EV = new Set(['actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res']);
+const TS_RES_EV = new Set(['actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk']); // v271: chart_fin 음원 최종 성적 · chart_wk 달마다 남는 음원 차트 한 줄 (music.js chartMonth)
 function tsCat(x) {
   const t = x.x, c = x.c || '';
   // v196: 경고 (그만둘까 고민하는 연습생 등) — 맨 위 칸
@@ -2911,7 +3024,8 @@ function newsAgQ(N, pick) {
 // 본문: 성적 → 곡 소개(컨셉 · 작곡 · 유행) → 앞으로의 활동 · 소속사 한마디. 사실만
 function newsBody(N, pick, ht) {
   const A = N.who, T = N.t, pk = N.peak, w = N.wins, P = [];
-  let p = pk ? `${A}의 ${N.what} ${newsQ(T, '이가')} 발매 첫 주 음원 차트 최고 ${pk}위에 올랐다.` : `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 음원 차트 100위 안에는 들지 못했다.`;
+  // v271: 주 단위 차트를 쓰는 곡(N.wk1 — 내 아이돌 그룹 · 솔로 · 밴드)은 발매 첫 주 순위다 ('최고'는 8주 뒤 최종 성적 창에서)
+  let p = pk ? `${A}의 ${N.what} ${newsQ(T, '이가')} 발매 첫 주 음원 차트 ${N.wk1 ? '' : '최고 '}${pk}위에 올랐다.` : N.wk1 ? `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 발매 첫 주 음원 차트 100위 안에는 들지 못했다.` : `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 음원 차트 100위 안에는 들지 못했다.`;
   if (w) p += ` 음악방송에서는 ${w}번 1위에 올랐다.`; else if (N.show && pk && pk <= 20) p += ' 음악방송 1위는 아쉽게 놓쳤다.';
   if (N.albums) p += ` 앨범은 ${N.albums.toLocaleString()}장이 팔렸다.`;
   if (N.cn) p += ` ${N.cn}`; // v223: 순위가 그렇게 나온 까닭 한 줄 (팬덤 · 입소문 · 같은 때 나온 곡)
@@ -3109,7 +3223,7 @@ function newsHTML(s, d, N) {
 function newsToasts(N) {
   if (N.heads) return (N.ts || []).filter(Boolean); // 작품 기사(v174): 사건이 준 것만
   // v251: 순위 토스트 색도 그 회사의 컷으로 (성공부터 초록, 무난은 색 없음, 아쉬움은 빨강)
-  const gr = newsGrade(N), T = [N.peak ?['🎵', `음원 차트 최고 ${N.peak}위`, gr >= 2 ? 'g' : gr >= 1 ? '' : 'b'] : ['🎵', '음원 차트 100위 밖', 'b']];
+  const gr = newsGrade(N), T = [N.peak ?['🎵', `음원 차트 ${N.wk1 ? '첫 주' : '최고'} ${N.peak}위`, gr >= 2 ? 'g' : gr >= 1 ? '' : 'b'] : ['🎵', `음원 차트 ${N.wk1 ? '첫 주 ' : ''}100위 밖`, 'b']]; // v271: N.wk1 — 주 단위 차트를 쓰는 곡은 첫 주 순위
   if (N.wins) T.push(['🏆', `음악방송 1위 ${N.wins}회`, 'g']);
   return T.concat((N.ts || []).filter(Boolean));
 }
@@ -3191,7 +3305,7 @@ function billHTML(b) {
 function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : ''); c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
 function popClose() { $('#pop').classList.add('hidden'); UI.plioOpen = null; }
 // 요약 창의 발매 줄: 그 곡의 카드 번호 (없으면 -1). 내 회사 그룹 앨범(v119)은 'co|그룹 id|제목'
-const SONG_EVS = new Set(['band_relres', 'solo_relres', 'idol_cbres', 'co_res']);
+const SONG_EVS = new Set(['band_relres', 'solo_relres', 'idol_cbres', 'co_res', 'chart_fin', 'chart_wk']); // v271: 음원 차트 줄(달마다 · 최종 성적)을 눌러도 그 곡 카드가 뜬다
 function songIdx(s, x) {
   if (!SONG_EVS.has(x.e)) return -1;
   const T = [...(x.x || '').matchAll(/「([^」]+)」/g)].map(m => m[1]);
@@ -3455,6 +3569,8 @@ document.addEventListener('click', e => {
   // 캐릭터 배너 · 정보 버튼 (v177): 누르면 그 사람 정보 창 (표 줄 고르기보다 먼저)
   const pi = e.target.closest('[data-pinfo]');
   if (pi) { e.preventDefault(); e.stopImmediatePropagation(); pinfoOpen(pi.dataset.pinfo); return; }
+  // v271: 달을 넘기다 음원 차트 점을 그리는 중에 화면을 누르면 남은 점을 바로 다 그린다 (스페이스바와 같다 — 휴대폰에서도 넘길 수 있게)
+  if (UI.turn && UI.turn.cz && e.target.closest('#turn')) { chartAnimSkip(); return; }
   // 표 (v131): 칸 이름을 누르면 정렬, 줄을 누르면 고르기 (체크 칸이 있으면 체크)
   const tp0 = e.target.closest('[data-tpre]');
   if (tp0 && UI.tblT && UI.tblT.presets) { const ids = UI.tblT.presets[+tp0.dataset.tpre].ids; document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { const cb = tr.querySelector('input[type=checkbox]'); if (!cb) return; cb.checked = ids.includes(cb.dataset.k); tr.classList.toggle('sel', cb.checked); }); formSum(); return; }
@@ -3677,7 +3793,7 @@ document.addEventListener('keydown', e => {
   if (!S || $('#game-screen').classList.contains('hidden') || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.code === 'Space') {
     e.preventDefault();
-    if (UI.turn) { if (UI.turn.why) turnClose(''); return; }
+    if (UI.turn) { if (UI.turn.why) turnClose(''); else if (UI.turn.cz && !e.repeat) chartAnimSkip(); return; } // v271: 음원 차트 점을 그리는 중이면 남은 점을 바로 다 그린다
     if (!$('#modal').classList.contains('hidden') || !$('#confirm').classList.contains('hidden')) return;
     turnGo(turnMax(S));
   }

@@ -755,6 +755,32 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .tr-f .ts-mo { flex: none; }
 .tr-f.new { animation: trF .25s ease-out; color: var(--ink); }
 @keyframes trF { from { opacity: 0; transform: translateY(8px); } }
+/* v271: 음원 차트 그래프 — 달을 넘기는 화면의 날짜 아래 (ui.js chartBoxHTML). 그래프가 있으면 일상 기록 칸을 줄인다 */
+.tr-chart { border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.tr-feed.sm { height: 84px; }
+.ch-h { display: flex; justify-content: space-between; align-items: baseline; margin: 0 var(--sp-1) 2px; }
+.ch-h b { font-size: var(--fs-3); }
+.ch-h span { font-size: var(--fs-2); font-weight: 800; color: var(--violet); }
+.ch-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); justify-content: center; margin: 2px 0 var(--sp-1); }
+.ch-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px var(--sp-3); font-size: var(--fs-2); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-chip i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.ch-svg { display: block; margin: 0 auto; max-width: 100%; height: auto; font-family: inherit; }
+/* 방금 그린 주: 앞 점에서 줄이 먼저 그어지고 점이 톡 튀어나온다 */
+.ch-seg { stroke-dasharray: 1; stroke-dashoffset: 1; animation: chSeg .22s ease-out forwards; }
+.ch-pt, .ch-halo { transform-box: fill-box; transform-origin: center; animation: chPt .2s .18s ease-out both; }
+@keyframes chSeg { to { stroke-dashoffset: 0; } }
+@keyframes chPt { from { opacity: 0; transform: scale(.3); } }
+@media (prefers-reduced-motion: reduce) { .ch-seg, .ch-pt, .ch-halo { animation: none; stroke-dashoffset: 0; } }
+/* v271: 음원 최종 성적 창 (music.js chart_fin · ui.js chartFinHTML) — 작은 창에 8주 그래프와 칸 넷 */
+#mcard.chart-card { max-width: 600px; min-height: 0; }
+.ch-sts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); margin-top: var(--sp-2); }
+.ch-st { min-width: 0; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-1); text-align: center; }
+.ch-sk { font-size: var(--fs-1); color: var(--muted); font-weight: 700; }
+.ch-sv { font-size: var(--fs-5); line-height: 28px; font-weight: 800; white-space: nowrap; }
+.ch-sv.sm { font-size: var(--fs-3); }
+.ch-ss { font-size: var(--fs-1); color: var(--ink2); font-weight: 700; white-space: nowrap; }
+.ch-note { margin-top: var(--sp-2); font-size: var(--fs-2); color: var(--ink2); }
+@media (max-width: 700px) { .ch-sts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v125: 그림 캐릭터 (img/ch 부품을 겹쳐 그린 캔버스). 그림이 준비되면 도트 캐릭터 대신 보인다 */
 .lv-ch { display: block; position: relative; line-height: 0; }
 .lv-ch .lv-chc { display: none; height: 168px; width: auto; filter: drop-shadow(0 0 calc(10px * var(--glow)) hsla(var(--hue), 90%, 75%, .55)); }
