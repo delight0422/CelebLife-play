@@ -1699,7 +1699,10 @@ function coProjWhy(s, t) {
 function coProjHas(t, g) { return !g.proj && t.groups.some(p => p.proj && p.members.some(id => g.members.includes(id))); }
 // v261: 레이블 음악가는 '그룹 팬 · 회사 · 컴백' 대신 '팬 · 레이블 · 새 앨범'으로 부른다
 function coGW(g) { return g && g.lf ? { fan: '팬', co: '레이블', cb: '새', debt: '계약금·제작' } : { fan: '그룹 팬', co: '회사', cb: '컴백', debt: '연습생·제작' }; }
-function coAlbWord(g, debut) { return g && g.proj ? '프로젝트 앨범' : debut ? '데뷔 앨범' : '다음 앨범'; }
+function coAlbWord(g, debut) { return g && g.proj ? '프로젝트 앨범' : debut ? '데뷔 앨범' : g && g.lf && !(g.disc || []).length ? '첫 앨범' : '다음 앨범'; }
+// v270: 앨범 앞에 붙는 말 — 프로젝트 · 데뷔 · 컴백. 레이블 음악가는 우리 레이블에서 처음 내는 앨범이면 '첫', 그 뒤로 '새' (예전엔 첫 앨범도 '컴백'이었다)
+//   n: 이번 앨범이 이미 g.disc에 들어 있으면 1 (발매 뒤 결과 창 · 장부에서 부를 때)
+function coAlbKind(g, debut, n) { return g && g.proj ? '프로젝트' : debut ? '데뷔' : g && g.lf ? ((g.disc || []).length <= (n || 0) ? '첫' : '새') : '컴백'; }
 function coProjMake(s, t, name, ids) {
   const P = ids.map(id => s.people[id]), from = {};
   for (const x of P) { const o = coProjOf(t, x); if (o) from[x.id] = o.id; }
@@ -1816,8 +1819,8 @@ function coLater(s, g) {
   g.ceoB = 0; // v216: 준비를 접으면 대표가 챙긴 보탬도 사라진다
   if (g.proj) { g.proj.wait = (g.proj.wait || 0) + 1; if (g.proj.wait >= 2) return coProjEnd(s, coT(s), g, '계획을 접음', true); }
   const t = coT(s);
-  if (coCbManual(s, t, g)) { const F = t.f[coGF(g)]; if (F && F.cbG === g.id && F.cbT === s.t) F.cbT = -1; g.cbQ = false; g.nextCb = 0; g.cbRd = 2; return `「${g.name}」 ${g.debuted ? '컴백' : '데뷔'} 준비를 접었다. 그룹 창에서 다시 시작할 수 있다.`; }
-  g.cbQ = false; g.nextCb = 3; return `「${g.name}」 ${g.proj ? '프로젝트 앨범을' : g.debuted ? '컴백을' : '데뷔를'} 석 달 뒤로 미뤘다.`;
+  if (coCbManual(s, t, g)) { const F = t.f[coGF(g)]; if (F && F.cbG === g.id && F.cbT === s.t) F.cbT = -1; g.cbQ = false; g.nextCb = 0; g.cbRd = 2; return `「${g.name}」 ${g.lf ? '앨범' : g.debuted ? '컴백' : '데뷔'} 준비를 접었다. ${g.lf ? '음악가 탭' : '그룹 창'}에서 다시 시작할 수 있다.`; }
+  g.cbQ = false; g.nextCb = 3; return `「${g.name}」 ${g.proj ? '프로젝트 앨범을' : g.lf ? `${coAlbKind(g, false)} 앨범을` : g.debuted ? '컴백을' : '데뷔를'} 석 달 뒤로 미뤘다.`;
 }
 function coMeetText(s, g, debut) {
   return `「${g.name}」 ${coAlbWord(g, debut)}을 준비할 때다.\n\n${debut ? '' : `${coGW(g).fan} ${fmtFans(coGFans(g))} · `}대표 컨셉 '${g.sig}' · 요즘 유행 '${s.trend}'\n앨범 제작비 ${fmtWon(coProdCost(coT(s), g))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`;
@@ -1839,7 +1842,7 @@ function coStaleC(g, c) { return cRunN(g, c) >= C_TIRE_N - 1; }
 function coFreshC(s, g, c) { if (!c || !coStaleC(g, c)) return c; const L = TRENDS.filter(x => !coStaleC(g, x) && !['안 어울린다', '나이에 안 맞는다'].includes(coFitWord(s, g, x))); return !L.length ? c : L.includes(s.trend) ? s.trend : L.sort((a, b) => coFitV(s, g, b) - coFitV(s, g, a))[0]; }
 // ① 기획 · 데모곡 확보 (v153)
 E({
-  id: 'co_plan', cat: '컴백 회의', tag: 'career',
+  id: 'co_plan', cat: (s, d) => { const g = coGroup(s, d.gid); return g && g.lf ? '앨범 회의' : '컴백 회의'; }, tag: 'career', // v270: 레이블 음악가는 '앨범 회의'
   title: (s, d) => { const g = coGroup(s, d.gid); return `「${g ? g.name : ''}」 ${coAlbWord(g, d.debut)} 기획`; },
   cond: s => coOn(s),
   init(s, d) { if (!coGroup(s, d.gid)) d.skip = true; },
@@ -1850,7 +1853,7 @@ E({
   form: (s, d) => { const g = coGroup(s, d.gid), x = coAlbX(s, g); x.last = g.lastPlan; x.def = coFreshC(s, g, g.sig); x.tired = c => coStaleC(g, c); return albPlanForm(s, x, c => coFitWord(s, g, c) + cTireH(g, c, true)); }, // v269: 회사 그룹도 팬이 빠진다 — 그 분위기는 지난 기획에 있었어도 미리 체크하지 않는다
   sum: (s, d, v) => { const g = coGroup(s, d.gid), x = coAlbX(s, g), r = albPlanRead(s, x, v), n = ALB_SRC.filter(z => r.src.includes(z.k)).reduce((a, z) => a + albSrcCnt(x, z, r.cs.length), 0); return `컨셉 ${r.cs.length}개 · 데모곡 ${n}곡쯤 · 드는 돈 ${fmtWon(albPlanCost(x, r.cs, r.src))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; },
   cancel: (s, d) => { const g = coGroup(s, d.gid); return g ? coLater(s, g) : ''; },
-  cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : '컴백을 미룬다'; },
+  cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : g && g.lf ? '앨범을 미룬다' : '컴백을 미룬다'; },
   // 자동 플레이: 대표 컨셉 하나에 외부 공모만 (작곡을 잘하면 내 곡도)
   sim: (s, d) => { const g = coGroup(s, d.gid), v = { s_open: true }; v['c_' + coFreshC(s, g, g.sig)] = true; if (lv(me(s), 'compose') >= 50) v.s_me = true; return v; }, // v269: 질린 분위기는 coFreshC로 바꾼다
   submit(s, d, v) {
@@ -1902,7 +1905,7 @@ function coPolBase(s) {
 }
 function coPickRead(g, v) { const a = g.alb, idx = a.five.map((x, i) => i).filter(i => albOn(v, 'p' + i)), ti = v.ti ? +String(v.ti).slice(1) : -1; return { idx, ti: idx.includes(ti) ? ti : -1, pol: albPolRead(v) }; }
 E({
-  id: 'co_pick', cat: '컴백 회의', tag: 'career',
+  id: 'co_pick', cat: (s, d) => { const g = coGroup(s, d.gid); return g && g.lf ? '앨범 회의' : '컴백 회의'; }, tag: 'career',
   title: (s, d) => { const g = coGroup(s, d.gid); return `「${g ? g.name : ''}」 실을 곡 · 타이틀곡`; },
   cond: s => coOn(s),
   init(s, d) { const g = coGroup(s, d.gid); if (!g || !g.alb || !g.alb.five || !g.alb.five.length) { d.skip = true; return; } coPolC(s, g); },
@@ -1923,7 +1926,7 @@ E({
   sum: (s, d, v) => { const g = coGroup(s, d.gid), r = coPickRead(g, v), P = r.idx.map(i => g.alb.five[i]); return `체크 ${r.idx.length}곡${r.ti >= 0 ? ` · 타이틀 「${g.alb.five[r.ti].title}」` : ''} · 지금 드는 돈 ${fmtWon(coPickCost(s, g, P, r.ti >= 0 ? g.alb.five[r.ti] : null, r.pol))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; },
   // 두 번 미루면 추려 둔 곡들은 다른 회사로 넘어가고, 다음에는 기획부터 다시 한다
   cancel: (s, d) => { const g = coGroup(s, d.gid); if (!g) return ''; const a = g.alb; if (a) { a.wait = (a.wait || 0) + 1; if (a.wait >= 2) g.alb = null; } return coLater(s, g) + (a && !g.alb ? ' 추려 둔 곡들은 다른 회사로 넘어갔다.' : ''); },
-  cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : '컴백을 미룬다'; },
+  cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : g && g.lf ? '앨범을 미룬다' : '컴백을 미룬다'; },
   // 자동 플레이: 싼 곡 세 곡, 그중 하나를 타이틀로
   sim: (s, d) => { const g = coGroup(s, d.gid), F = g.alb.five, v = {}, I = U.shuffle(F.map((x, i) => i).sort((a, b) => F[a].price - F[b].price).slice(0, ALB_PICK)); I.forEach(i => v['p' + i] = true); v.ti = 'p' + I[0]; return v; },
   submit(s, d, v) {
@@ -1952,7 +1955,7 @@ function coAlbGo(s, g, boss) {
   if (a.lost && U.chance(0.6)) { const j = a.by && s.people[a.by]; queueEv(s, 'co_lost', U.int(4, 8), { title: a.lost.title, by: albBy(s, a.lost), q: a.lost.q, who: j ? j.name : '' }, true); }
   g.alb = null; g.cbQ = false; g.nextCb = 99; g.rel = s.t + 2;
   queueEv(s, 'co_res', 2, o, true);
-  return `${boss ? `${josa(boss, '이가')} ` : ''}「${g.name}」 ${g.proj ? '프로젝트' : g.debuted ? '컴백' : '데뷔'} 앨범에 실을 곡을 정했다. 타이틀곡은 ${ti.mine ? '내가 쓴' : `${albBy(s, ti)}의`} 「${ti.title}」 ('${ti.c}' 컨셉). 편곡과 녹음을 거쳐 두 달 뒤에 나온다.${songs + polC ? ` (${fmtWon(songs + polC)})` : ''}`;
+  return `${boss ? `${josa(boss, '이가')} ` : ''}「${g.name}」 ${coAlbKind(g, !g.debuted)} 앨범에 실을 곡을 정했다. 타이틀곡은 ${ti.mine ? '내가 쓴' : `${albBy(s, ti)}의`} 「${ti.title}」 ('${ti.c}' 컨셉). 편곡과 녹음을 거쳐 두 달 뒤에 나온다.${songs + polC ? ` (${fmtWon(songs + polC)})` : ''}`;
 }
 // 놓친 곡 (v153): A&R 팀장이 심사에서 떨어뜨린 곡이 올린 곡들보다 눈에 띄게 좋았을 때, 몇 달 뒤 다른 회사에서 나와 잘된다
 E({
@@ -2025,7 +2028,7 @@ function coStartAlbum(s, g, o) {
   let by = '내가 쓴';
   if (o.cid) { const c = s.people[o.cid]; if (c) { by = `${c.name}의`; meetAt(s, c, `「${g.name}」 「${o.title}」`, 'agency'); bond(s, c, 3); const cm = coCm(c); cm[o.c] = Math.min(100, cm[o.c] + (100 - cm[o.c]) * 0.06); } }
   queueEv(s, 'co_res', 1, Object.assign({ gid: g.id }, o), true);
-  return `「${g.name}」 ${g.debuted ? '컴백' : '데뷔'} 준비를 시작했다. 타이틀곡은 ${by} 「${o.title}」 ('${o.c}' 컨셉). (제작비 ${fmtWon(prod + (o.price || 0))})`;
+  return `「${g.name}」 ${g.lf ? `${coAlbKind(g, !g.debuted)} 앨범` : g.debuted ? '컴백' : '데뷔'} 준비를 시작했다. 타이틀곡은 ${by} 「${o.title}」 ('${o.c}' 컨셉). (제작비 ${fmtWon(prod + (o.price || 0))})`;
 }
 // 그룹 실력: 아이돌은 포지션(메인보컬·메인래퍼·비주얼)과 멤버 평균, 밴드는 파트 실력 평균과 보컬
 function coPower(s, g) {
@@ -2071,7 +2074,8 @@ function coAlbum(s, g, o) {
   const f0 = coGFans(g); // v251: 발매 전 팬 (완성도 단계에 쓴다 — music.js songCardMake)
   const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? tier * 4 : IDOL_TIER_B[tier]) + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
-  const peak = chartFromScore(sc);
+  // v270: 순위는 곡 점수와 팬 화력으로 (내 곡과 같은 music.js chartRank — v223). 예전 chartFromScore는 곡 점수만 봐서 팬이 아주 많은 그룹도 곡 점수만큼만 올랐다 (팬이 적은 음악가의 순위는 거의 같다)
+  const peak = chartRank(s, sc, f0, 1).peak;
   const gain = { kr: fanGainRaw(sc, g.f.kr, (0.4 + tier * 0.1) * (g.lf && typeof LB_GAIN === 'number' ? LB_GAIN : 1), starCap(g.star, 'kr')), jp: 0, us: 0 }; // v261: 레이블 음악가는 기획사 그룹보다 덜 알려진다 (label.js LB_GAIN)
   if (debut) gain.kr = Math.max(gain.kr, U.int(150, 800));
   const pos = Math.max(0, gain.kr); gain.jp = Math.round(pos * 0.04); gain.us = Math.round(pos * 0.02);
@@ -2133,7 +2137,7 @@ function coAlbumCard(s, t, g, o, r) {
 }
 E({
   // v131: 내가 아이돌일 때처럼 늘 창으로 뜬다 (예전엔 요약에만 남았다). 아이돌 그룹은 무대 창도 먼저 나온다
-  id: 'co_res', cat: '앨범 성적', tag: 'career', keepPop: true, ledA: (s, d) => { const g = coGroup(s, d.gid); return `${g && g.proj ? '프로젝트' : d.r && d.r.debut ? '데뷔' : '컴백'} 앨범 「${d.title}」`; },
+  id: 'co_res', cat: '앨범 성적', tag: 'career', keepPop: true, ledA: (s, d) => { const g = coGroup(s, d.gid); return `${coAlbKind(g, d.r && d.r.debut, 1)} 앨범 「${d.title}」`; },
   plio: (s, d) => typeof plioSong === 'function' ? plioSong(s, d, 'co') : null,
   // v177: 전담 프로듀서에게 맡긴 그룹 · CEO가 맡은 회사의 그룹은 무대 창 없이 결과 기사만 (무대는 기사 안 '무대 다시 보기'로 볼 수 있다)
   live: (s, d) => { const g = coGroup(s, d.gid); return g && (coGProd(s, g) || coCeo(coT(s), coGF(g))) ? null : d.card && d.card.live; },
@@ -2151,13 +2155,13 @@ E({
     if (d.up) ts.push(coTierToast(d.up));
     if (d.rank) ts.push(coRankToast(d.rank));
     const by = d.mine ? `타이틀곡은 ${t.name} 대표 ${josa(me(s).name, '이가')} 직접 썼다.` : d.mk && d.mk.pk && d.mk.pk[0] && d.mk.pk[0].by ? `작곡은 ${josa(d.mk.pk[0].by, '이가')} 맡았다.` : '';
-    return { who: A, what: g.proj ? '프로젝트 앨범 타이틀곡' : r.debut ? '데뷔 앨범 타이틀곡' : '새 앨범 타이틀곡', kind: r.debut ? 'debut' : '', t: d.title, c: d.c, peak: r.peak, wins: r.wins, show: !band, albums: r.albums, by, ag: g.lf ? coFName(t, 'label') : t.name, agW: g.lf ? '레이블' : '', tier: coTier(t, coGF(g)), sc: r.sc, mk: d.mk,
+    return { who: A, what: g.lf || g.proj || r.debut ? `${coAlbKind(g, r.debut, 1)} 앨범 타이틀곡` : '새 앨범 타이틀곡', kind: r.debut ? 'debut' : '', t: d.title, c: d.c, peak: r.peak, wins: r.wins, show: !band, albums: r.albums, by, ag: g.lf ? coFName(t, 'label') : t.name, agW: g.lf ? '레이블' : '', tier: coTier(t, coGF(g)), sc: r.sc, mk: d.mk,
       pl: typeof plioSong === 'function' ? plioSong(s, d, 'co') : null, ts };
   },
   text: (s, d) => {
     const g = coGroup(s, d.gid) || { name: '', f: { kr: 0, jp: 0, us: 0 }, debt: 0 }, r = d.r, gs = r.gain.kr + r.gain.jp + r.gain.us;
-    if (d.card) return `${g.proj ? '프로젝트' : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」 ('${d.c}' 컨셉 · ${d.mine ? '내가 쓴 곡' : d.mk ? `작곡 ${d.mk.pk[0].by}` : '외부 곡'})\n\n앨범 ${r.albums.toLocaleString()}장 · ${coGW(g).fan} ${fmtFans(coGFans(g))}\n${coGW(g).co} 평판 ${r.repD >= 0 ? '+' : ''}${Math.round(r.repD * 10) / 10} → ${Math.round((coT(s).f[coGF(g)] || { rep: 0 }).rep)}`;
-    let x = `${r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」 ('${d.c}' 컨셉 · ${d.mine ? '내가 쓴 곡' : '외부 곡'})\n\n${chartText(r.peak)}${g.kind === 'band' ? '' : ` · 음악방송 1위 ${r.wins}회`} · 앨범 ${r.albums.toLocaleString()}장\n${coGW(g).fan} ${sgnFans(gs)} → ${fmtFans(coGFans(g))}\n\n팬 반응: ${r.cm}`;
+    if (d.card) return `${g.lf ? coAlbKind(g, r.debut, 1) : g.proj ? '프로젝트' : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」 ('${d.c}' 컨셉 · ${d.mine ? '내가 쓴 곡' : d.mk ? `작곡 ${d.mk.pk[0].by}` : '외부 곡'})\n\n앨범 ${r.albums.toLocaleString()}장 · ${coGW(g).fan} ${fmtFans(coGFans(g))}\n${coGW(g).co} 평판 ${r.repD >= 0 ? '+' : ''}${Math.round(r.repD * 10) / 10} → ${Math.round((coT(s).f[coGF(g)] || { rep: 0 }).rep)}`;
+    let x = `${g.lf ? coAlbKind(g, r.debut, 1) : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」 ('${d.c}' 컨셉 · ${d.mine ? '내가 쓴 곡' : '외부 곡'})\n\n${chartText(r.peak)}${g.kind === 'band' ? '' : ` · 음악방송 1위 ${r.wins}회`} · 앨범 ${r.albums.toLocaleString()}장\n${coGW(g).fan} ${sgnFans(gs)} → ${fmtFans(coGFans(g))}\n\n팬 반응: ${r.cm}`;
     x += `\n\n매출 ${fmtWon(r.rev)} · ${r.pay ? `멤버 정산 ${fmtWon(r.pay)}` : `${coGW(g).debt} 비용 회수 중 (남은 ${fmtWon(g.debt)})`}\n${coGW(g).co} 평판 ${r.repD >= 0 ? '+' : ''}${Math.round(r.repD * 10) / 10} → ${Math.round((coT(s).f[coGF(g)] || { rep: 0 }).rep)}`;
     if (d.up) x += `\n\n${d.up}`;
     if (d.rank) x += `\n\n${d.rank}`;
@@ -2165,7 +2169,7 @@ E({
   },
   // v192: CEO가 맡은 회사면 창 대신 CEO 보고서에 한 줄로 (game.js fireEvent). 내가 쓴 타이틀곡이면 따로 창
   ceoRep: (s, d) => { const t = coT(s), g = coGroup(s, d.gid); if (!g || !d.r || d.mine) return null; const f = coGF(g); if (!coCeo(t, f)) return null; const r = d.r;
-    return { f, ic: g.kind === 'band' ? '🎸' : '🎤', gn: g.name, sh: `${g.proj ? '프로젝트' : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」`, t: `「${g.name}」 ${g.proj ? '프로젝트' : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」`, res: `${chartText(r.peak)}${g.kind === 'band' ? '' : r.wins ? ` · 음악방송 1위 ${r.wins}회` : ''} · 앨범 ${r.albums.toLocaleString()}장`, rows: d.card && d.card.bill ? d.card.bill.rows : [['매출', Math.round(r.rev)], '-', [`${coGW(g).co}에 남는 돈`, Math.round(r.rev - r.pay), 1]], net: r.rev - r.pay, rep: r.repD, up: d.up, rank: d.rank, log: `「${g.name}」 「${d.title}」 ${chartText(r.peak)}.` }; },
+    return { f, ic: g.kind === 'band' ? '🎸' : '🎤', gn: g.name, sh: `${g.lf ? coAlbKind(g, r.debut, 1) : g.proj ? '프로젝트' : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」`, t: `「${g.name}」 ${g.lf ? coAlbKind(g, r.debut, 1) : g.proj ? '프로젝트' : r.debut ? '데뷔' : coGW(g).cb} 앨범 「${d.title}」`, res: `${chartText(r.peak)}${g.kind === 'band' ? '' : r.wins ? ` · 음악방송 1위 ${r.wins}회` : ''} · 앨범 ${r.albums.toLocaleString()}장`, rows: d.card && d.card.bill ? d.card.bill.rows : [['매출', Math.round(r.rev)], '-', [`${coGW(g).co}에 남는 돈`, Math.round(r.rev - r.pay), 1]], net: r.rev - r.pay, rep: r.repD, up: d.up, rank: d.rank, log: `「${g.name}」 「${d.title}」 ${chartText(r.peak)}.` }; },
   ch: (s, d) => [{ t: '확인', f: () => `「${(coGroup(s, d.gid) || {}).name || ''}」 「${d.title}」 ${chartText(d.r.peak)}.` }],
 });
 // ───── 회사 이름 바꾸기 (v194) ─────
@@ -2233,7 +2237,7 @@ E({
 // ───── 그룹 한 달 ─────
 // 앨범 사이에는 행사·광고·콘서트(밴드는 공연) 수입이 들어온다. 대표가 선택 활동 '영업 뛰기'를 하면 더 들어온다
 // 회사 창에 보이는 제작 단계 (v153)
-function coAlbStage(s, g) { return g.rel > s.t ? (g.rel - s.t >= 2 ? '편곡 · 작사 중' : '녹음 중') : g.alb && g.alb.five ? g.alb.auto ? '전담 프로듀서가 곡을 고르는 중' : '데모곡 심사 중' : '컴백 준비 중'; }
+function coAlbStage(s, g) { return g.rel > s.t ? (g.rel - s.t >= 2 ? '편곡 · 작사 중' : '녹음 중') : g.alb && g.alb.five ? g.alb.auto ? '전담 프로듀서가 곡을 고르는 중' : '데모곡 심사 중' : g.lf ? '앨범 준비 중' : '컴백 준비 중'; }
 function coUnstick(s, g) {
   if (!(g.cbQ || g.nextCb >= 90)) return;
   if (g.alb && g.alb.auto) return;
@@ -2277,12 +2281,15 @@ function coAwardsF(s, t, f) {
   if (!F) return;
   const top = live.slice().sort((a, b) => b.yearBest - a.yearBest)[0];
   const y0 = top ? top.yearBest : 0;
-  F.rep += top && y0 >= 86 ? 5 : y0 >= 74 || live.some(g => g.debutY === calY(s) && g.yearBest >= 60) ? 2 : 0;
+  // v270: 상 문턱을 내 것(music.js musicAwards)과 맞춘다 — 대상 90점 + 팬 100만 명, 본상 80점, 신인상 60점 (예전 대상 86 · 본상 74, 팬은 안 봤다)
+  //   대상은 문턱을 넘은 팀 가운데 그해 점수가 가장 높은 한 팀
+  const dae = live.filter(g => g.yearBest >= 90 && coGFans(g) >= 1e6).sort((a, b) => b.yearBest - a.yearBest)[0];
+  F.rep += dae ? 5 : y0 >= 80 || live.some(g => g.debutY === calY(s) && g.yearBest >= 60) ? 2 : 0;
   for (const g of live) {
     const y = g.yearBest, got = [];
     if (g.debutY === calY(s) && y >= 60) { got.push('신인상'); }
-    if (g === top && y >= 86) { got.push('대상'); if (!t.daesang) { t.daesang = true; milestone(s, `${age(s)}세에 우리 회사 ${josa(`「${g.name}」`, '이가')} 연말 가요 시상식 대상을 받았다.`); } }
-    else if (y >= 74) got.push('본상');
+    if (g === dae) { got.push('대상'); if (!t.daesang) { t.daesang = true; milestone(s, `${age(s)}세에 우리 회사 ${josa(`「${g.name}」`, '이가')} 연말 가요 시상식 대상을 받았다.`); } }
+    else if (y >= 80) got.push('본상');
     for (const n of got) { g.aw.push(`${calY(s)} ${n}`); t.awN++; }
     if (got.length) lines.push(`「${g.name}」 ${got.join('·')}`);
     g.yearBest = 0;
@@ -3728,7 +3735,7 @@ function coTabGrp(s, t, f) {
     // v211: 직접 하는 그룹은 '시작할 수 있다' · '쉬는 중'으로 (주기로 돌지 않는다)
     const cbMan = coCbManual(s, t, g), cbW = g.lf ? '앨범' : g.debuted ? '컴백' : '데뷔', cbBusy = coCbBusy(s, g);
     if (g.cbRd === 1 && sel === g.id) g.cbRd = 2; // 봤다 (빨간 점 끔)
-    const st = cbBusy ? (!g.debuted && !(g.rel > s.t) && !(g.alb && g.alb.five) ? '데뷔 준비 중' : coAlbStage(s, g)) : (g.promo > 0 ? '앨범 활동 중 · ' : '') + (cbMan ? (g.nextCb > 0 ? `${g.nextCb}개월 뒤부터 ${cbW} 준비를 시작할 수 있다` : `${cbW} 준비를 시작할 수 있다`) : `${g.debuted ? '다음 컴백' : '데뷔'}까지 ${Math.max(1, g.nextCb)}개월`);
+    const st = cbBusy ? (!g.debuted && !(g.rel > s.t) && !(g.alb && g.alb.five) ? '데뷔 준비 중' : coAlbStage(s, g)) : (g.promo > 0 ? '앨범 활동 중 · ' : '') + (cbMan ? (g.nextCb > 0 ? `${g.nextCb}개월 뒤부터 ${cbW} 준비를 시작할 수 있다` : `${cbW} 준비를 시작할 수 있다`) : `${g.lf ? '다음 앨범' : g.debuted ? '다음 컴백' : '데뷔'}까지 ${Math.max(1, g.nextCb)}개월`);
     h += `<div class="sec-h">${U.esc(g.name)} <span class="n">${g.proj ? '프로젝트 그룹' : g.lf && typeof lbKindN === 'function' ? lbKindN(g) : coKindN(g.kind)} · ${g.debuted ? `${g.debutY}년 ${g.proj ? '발매' : '데뷔'}` : g.proj ? '앨범 준비 중' : '데뷔 전'}</span></div>`;
     // v211: 컴백 · 데뷔 준비 버튼은 그룹 이름 바로 아래 (가장 자주 누르는 줄)
     if (cbMan) h += actRow(coCbAct(s, t, g));

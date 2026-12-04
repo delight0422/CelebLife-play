@@ -16,7 +16,7 @@
 // 직원 (CO_NEW_JOBS.label): 헤드헌터(영입 후보를 찾고 설득) · 마케터(평판 · 곡 홍보 · 합동 공연은 마케터가 있어야 연다) · A&R 팀장(곡 고르기) · 트레이너(악기 · 보컬 — 소속 음악가와 내 밴드 멤버) · 공연 기획자('live')
 //   공연 기획자 효과 곡선 = (연출/100)² (헤드헌터 · 마케터와 같은 꼴 — 30이면 0.09 · 50이면 0.25 · 70이면 0.49 · 90이면 0.81):
 //     소속 음악가 · 내 밴드의 매달 공연 수입 +40% × 곡선 (lbLiveM) · 내 밴드 단독 공연 · 투어에 오는 사람 +15% × 곡선 (lbLiveDm) · 음악가 단독 공연 · 합동 공연 관객 +40% × 곡선
-// 새로 적는 값: g.lf · g.solo · g.lbType('band' · 'ssw' · 'idol') · g.f0(계약할 때 팬) · g.cb0(계약 전에 낸 곡 수 — g.cbCount에 들어 있다) · g.liveT, t.lscoutT · t.lnightT · t.lfirst. 예전 세이브에는 없다 (없으면 기획사 그룹 그대로)
+// 새로 적는 값: g.lf · g.solo · g.lbType('band' · 'ssw' · 'idol') · g.f0(계약할 때 팬) · g.cb0(계약 전에 낸 곡 수 — g.cbCount에 들어 있다) · g.liveT · g.sigOK(v270: 대표 컨셉을 나이에 맞게 본 뒤 — 한 번만 고친다), t.lscoutT · t.lnightT · t.lfirst. 예전 세이브에는 없다 (없으면 기획사 그룹 그대로)
 
 // 소속 음악가 수(크기별) · 영입 제안 때 고르는 레이블 몫 · 계약 기간 · 영입 후보를 다시 보기까지
 const LB_ACT_CAP = [0, 3, 6, 12], LB_CUTS = [0.2, 0.3, 0.4], LB_TERM = 36, LB_SCOUT_CD = 3;
@@ -59,9 +59,14 @@ function lbMakeAct(s, t) {
   // 헤드헌터가 고른 후보는 스타성이 높은 쪽으로 (곡선만큼의 가능성으로 한 번 더 뽑아 높은 쪽)
   if (U.chance(0.9 * hc)) star = Math.max(star, Math.round(U.clamp(U.int(35, 80) + U.normal(0, 8), 10, 98)));
   const name = type === 'band' ? freshName(() => U.pick(BAND_NAMES)) : P[0].name;
-  const fit = TRENDS.filter(c => type === 'idol' || c !== '큐티');
-  return { id: 'a' + U.uid(), name, type, ids, fans, sig: U.pick(fit), star, act, rel: U.int(1, 2 + act) };
+  return { id: 'a' + U.uid(), name, type, ids, fans, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) };
 }
+// v270: 대표 컨셉은 그 음악가에게 맞는 것(잘 어울린다 · 무난하다)에서 고른다. 예전엔 나이를 보지 않고 아무거나 골라 20대 후반 밴드가 '하이틴'이 되기도 했다
+//   맞는 것이 없으면 나이에만 맞는 것, 그것도 없으면 아무거나. 인디 밴드 · 싱어송라이터는 '큐티'를 빼고 (예전처럼)
+function lbSigPick(s, P, type) { const fit = TRENDS.filter(c => type === 'idol' || c !== '큐티'), fw = c => albFit(s, P, c); return U.pick([fit.filter(c => fw(c) === '잘 어울린다' || fw(c) === '무난하다'), fit.filter(c => fw(c) !== '나이에 안 맞는다'), fit].find(L => L.length)); }
+// v270: 예전 저장에서 이미 영입한 음악가의 대표 컨셉이 나이에 안 맞으면 저장을 열 때 맞는 것으로 바꾼다 (game.js migrate)
+//   그룹마다 한 번만 (g.sigOK). 새로 영입한 음악가는 처음부터 sigOK라 건드리지 않는다 — 나이가 들어 안 맞게 되거나 대표 컨셉을 직접 바꾼 것은 그대로 둔다
+function lbSigFix(s) { const t = s.tracks && s.tracks.agency && s.tracks.agency.groups ? s.tracks.agency : null; if (!t) return; for (const g of t.groups) { if (g.lf !== 'label' || g.sigOK) continue; g.sigOK = 1; const P = (g.members || []).map(id => s.people[id]).filter(Boolean); if (g.sig && P.length && !cAgeOK(s, P, g.sig, 1)) g.sig = lbSigPick(s, P, g.lbType); } }
 function lbActP(s, a) { return a.ids.map(id => s.people[id]).filter(Boolean); }
 // 그 음악가의 실력 (회사 밴드 그룹의 coPower와 같은 식 — 파트 실력 평균 0.7 + 가장 좋은 보컬 0.3)
 function lbActPow(s, a) { const P = lbActP(s, a); if (!P.length) return 0; return P.reduce((x, p) => x + lv(p, p.co.part), 0) / P.length * 0.7 + Math.max(...P.map(p => lv(p, 'vocal'))) * 0.3; }
@@ -89,7 +94,7 @@ function lbScoutWhy(s, t) {
 function lbActLabel(s, a) { const P = lbActP(s, a); return `${a.type === 'band' ? `「${a.name}」` : a.name} · ${a.type === 'band' ? `밴드 ${P.length}명` : a.type === 'idol' ? '솔로 가수 (아이돌로 활동했다)' : '싱어송라이터'} · '${a.sig}'`; }
 function lbSign(s, t, a, cut) {
   const P = lbActP(s, a), bonus = lbBonus(a.fans);
-  const g = { id: 'g' + U.uid(), kind: 'band', lf: 'label', solo: a.type === 'band' ? 0 : 1, lbType: a.type, name: a.name, fandom: U.pick(FANDOM_NAMES), members: a.ids.slice(), pos: Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])), sig: a.sig, star: a.star,
+  const g = { id: 'g' + U.uid(), kind: 'band', lf: 'label', solo: a.type === 'band' ? 0 : 1, lbType: a.type, sigOK: 1, name: a.name, fandom: U.pick(FANDOM_NAMES), members: a.ids.slice(), pos: Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])), sig: a.sig, star: a.star,
     f: { kr: a.fans, jp: 0, us: 0 }, f0: a.fans, t0: s.t, months: 0, debuted: true, debutT: s.t - a.act * 12, debutY: calY(s) - a.act, cut, cEnd: LB_TERM, debt: bonus, paid: 0, cbCount: a.rel, cb0: a.rel, promo: 0, nextCb: U.int(1, 3), cbQ: false, mo: U.normal(0, 4), flops: 0, yearBest: 0, best: 0, peakF: a.fans, disc: [], aw: [] };
   for (const x of P) { x.co.role = 'art'; x.co.gid = g.id; x.co.since = s.t; x.job = a.type === 'band' ? '밴드 멤버' : a.type === 'idol' ? '솔로 가수' : '싱어송라이터'; ernAdd(s, x, bonus / P.length); }
   t.groups.push(g);

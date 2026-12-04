@@ -369,7 +369,7 @@ function ledAct(s, id, d, T) {
   const ev = EVENTS[id] || {};
   if (ev.ledA) { try { return ev.ledA(s, d); } catch (e) { } }
   let ti = ''; try { ti = typeof ev.title === 'function' ? ev.title(s, d) : ev.title; } catch (e) { }
-  ti = String(ti || ev.cat || '').replace(/\s+/g, ' ');
+  ti = String(ti || evCat(ev, s, d) || '').replace(/\s+/g, ' ');
   return T && T.n ? ti.replace(`「${T.n}」의 `, '').replace(`「${T.n}」 `, '') : ti;
 }
 function ledZ() { return { pi: 0, po: 0, c: {}, fans: 0, gf: {}, rep: {}, dv: [] }; }
@@ -1901,6 +1901,7 @@ function migrate(s) {
   // 피드백 25: MCN 편집팀 사람들 (예전 세이브에서 이미 MCN에 있으면 담당 편집자·팀 동료를 만난 것으로)
   if (typeof mcnMeetOld === 'function') mcnMeetOld(s);
   coMigrateKeys(s);
+  if (typeof lbSigFix === 'function') lbSigFix(s); // v270: 레이블 음악가의 나이에 안 맞는 대표 컨셉 (label.js)
   // v83: 강사 회사를 학원 · 인강 9곳으로 합쳤다. 없어진 회사에 있던 강사는 같은 종류에서 크기가 가장 가까운 곳으로
   if (typeof tuMigrate === 'function') tuMigrate(s);
   // 피드백 24: 업계 감독의 직업 이름 '영화감독' → '연출감독'

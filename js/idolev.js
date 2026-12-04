@@ -294,6 +294,9 @@ function bandExtraMonth(s, t) {
   const A = t.b.sen, x = A && A.st === 1 && s.t - A.t >= 3 ? bandPerson(s, A.id) : null;
   if (x && x.aff >= BAND_SEN_AFF && !bandStageAt(s, s.t + 1) && U.chance(0.2)) { A.st = 2; queueEv(s, 'band_senior_open', 0, {}); }
 }
+// v270: 공연 · 투어 비용을 낼 돈이 모자라 고를 수 없는 줄에 까닭을 붙인다 (예전엔 까닭 없이 눌리지 않았다)
+//   비용을 내는 곳은 game.js jobMoney와 같다 — 내 회사가 있으면 그 회사 자본금(레이블이면 '레이블 자본금'), 없으면 내 돈. 밴드 공연 · 투어와 솔로 공연이 같이 쓴다
+function livePayShort(s, my, job = 'band') { const m = jobMoney(s, job); return m >= my ? '' : ` · ${ownCo(s, job) ? (ownCoF(s, job) === 'label' ? '레이블 자본금' : '회사 자본금') : '내 돈'}이 모자라다 (지금 ${fmtWon(Math.max(0, m))})`; }
 E({
   id: 'band_concert', cat: '단독 공연', title: '밴드 단독 공연을 열까?', tag: 'career',
   bg: s => s.tracks.band.st === 'signed' ? 'meeting' : 'jamroom',
@@ -321,7 +324,7 @@ E({
       const lb = bandLb(s) ? 1 : 0, V = SOLO_VENUE[i], r = d.dm / V.seat, my = lb ? V.cost : Math.round(V.cost / n); // v261: 내 레이블 소속이면 레이블이 비용을 다 낸다
       // 아직 빌릴 수 없는 한 단계 위 공연장은 고를 수 없는 줄로 보여 준다 (무엇을 먼저 해야 하는지 알 수 있게)
       if (i > cap) return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${josa(SOLO_VENUE[cap].n, '을를')} 먼저 채워 봐야 빌릴 수 있다`, ok: () => false, f: () => '' };
-      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'} · ${lb ? `비용 ${fmtWon(V.cost)} (레이블이 낸다)` : `비용 ${fmtWon(V.cost)} 가운데 내 몫 ${fmtWon(my)}`}`, ok: s => jobMoney(s, 'band') >= my,
+      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'} · ${lb ? `비용 ${fmtWon(V.cost)} (레이블이 낸다)` : `비용 ${fmtWon(V.cost)} 가운데 내 몫 ${fmtWon(my)}`}${livePayShort(s, my)}`, ok: s => jobMoney(s, 'band') >= my,
         f: s => { jobPay(s, my, '단독 공연 대관 · 무대', 'band'); t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: i, signed: false, cut: lb ? LB_CUT_MY : 0, cost: my, lb }, true); return `${V.n}에서 밴드 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`; } };
     });
     C.push(Object.assign({ t: '이번엔 열지 않는다' }, later));
@@ -807,10 +810,10 @@ E({
     const go = (s, x) => { t.tourT = s.t + bandTourGap(t); queueEv(s, 'band_tour_res', 1, Object.assign({ vi: d.vi, cities: d.cities, tot: d.tot }, x), true); return `${josa(d.cities.join(' · '), '을를')} 도는 지방 투어를 잡았다. 다음 달에 떠난다.`; };
     const later = { t: '이번엔 가지 않는다', h: '반년 뒤에 다시 이야기한다', f: s => { t.tourT = s.t + 6; return '지방 투어는 다음으로 미뤘다.'; } };
     if (t.st === 'signed') return [{ t: '가겠다고 한다', h: `${seat} · 다음 달에 떠난다 · 스트레스 ↑`, ok: s => !bandLiveNo(s, t), f: s => go(s, { signed: true, cut: t.cut || 0, cost: 0 }) }, Object.assign({}, later, { t: '이번엔 가지 않겠다고 한다' })];
-    const R = [{ t: '간다', h: `${seat} · ${lb ? `비용 ${fmtWon(d.tot)} (레이블이 낸다)` : `비용 ${fmtWon(d.tot)} 가운데 내 몫 ${fmtWon(my)}`} · 다음 달에 떠난다 · 스트레스 ↑`, ok: s => !bandLiveNo(s, t) && jobMoney(s, 'band') >= my, f: s => { jobPay(s, my, '지방 투어 비용', 'band'); return go(s, { signed: false, cut: lbc, cost: my, lb }); } }];
+    const R = [{ t: '간다', h: `${seat} · ${lb ? `비용 ${fmtWon(d.tot)} (레이블이 낸다)` : `비용 ${fmtWon(d.tot)} 가운데 내 몫 ${fmtWon(my)}`} · 다음 달에 떠난다 · 스트레스 ↑${livePayShort(s, my)}`, ok: s => !bandLiveNo(s, t) && jobMoney(s, 'band') >= my, f: s => { jobPay(s, my, '지방 투어 비용', 'band'); return go(s, { signed: false, cut: lbc, cost: my, lb }); } }];
     // v256: 큰 단계(대강당 · 전시홀)는 먼저 낼 돈이 크다. 한 단계 작은 곳으로 돌 수도 있다 (같은 도시들 · 표는 금방 동난다)
     const V0 = BAND_TOUR_V[d.vi], V1 = V0 && V0.big ? BAND_TOUR_V[d.vi - 1] : null;
-    if (V1) { const tot1 = V1.cost * d.cities.length, my1 = lb ? tot1 : Math.round(tot1 / n); R.push({ t: `한 단계 작은 ${josa(V1.n, '으로')} 돈다`, h: `한 곳에 ${V1.seat.toLocaleString()}석 · 표가 금방 동날 듯하다 · ${lb ? `비용 ${fmtWon(tot1)} (레이블이 낸다)` : `비용 ${fmtWon(tot1)} 가운데 내 몫 ${fmtWon(my1)}`} · 다음 달에 떠난다 · 스트레스 ↑`, ok: s => !bandLiveNo(s, t) && jobMoney(s, 'band') >= my1, f: s => { jobPay(s, my1, '지방 투어 비용', 'band'); return go(s, { vi: d.vi - 1, tot: tot1, signed: false, cut: lbc, cost: my1, lb }); } }); }
+    if (V1) { const tot1 = V1.cost * d.cities.length, my1 = lb ? tot1 : Math.round(tot1 / n); R.push({ t: `한 단계 작은 ${josa(V1.n, '으로')} 돈다`, h: `한 곳에 ${V1.seat.toLocaleString()}석 · 표가 금방 동날 듯하다 · ${lb ? `비용 ${fmtWon(tot1)} (레이블이 낸다)` : `비용 ${fmtWon(tot1)} 가운데 내 몫 ${fmtWon(my1)}`} · 다음 달에 떠난다 · 스트레스 ↑${livePayShort(s, my1)}`, ok: s => !bandLiveNo(s, t) && jobMoney(s, 'band') >= my1, f: s => { jobPay(s, my1, '지방 투어 비용', 'band'); return go(s, { vi: d.vi - 1, tot: tot1, signed: false, cut: lbc, cost: my1, lb }); } }); }
     R.push(later);
     return R;
   },
@@ -1192,7 +1195,7 @@ E({
     let v0 = 0; SOLO_VENUE.forEach((V, i) => { if (V.seat <= d.dm * 1.15) v0 = i; });
     const C = [v0 - 1, v0, v0 + 1].filter(i => i >= 0 && i < SOLO_VENUE.length).map(i => {
       const V = SOLO_VENUE[i], r = d.dm / V.seat, cost = signed ? 0 : V.cost;
-      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'}${cost ? ` · 비용 ${fmtWon(cost)}` : ''}`, ok: s => jobMoney(s, 'solo') >= cost,
+      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'}${cost ? ` · 비용 ${fmtWon(cost)}${livePayShort(s, cost, 'solo')}` : ''}`, ok: s => jobMoney(s, 'solo') >= cost,
         f: s => { if (cost) jobPay(s, cost, '단독 공연 대관 · 무대', 'solo'); t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: i, signed, cut: signed ? t.cut || 0 : 0, cost }, true); return `${V.n}에서 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`; } };
     });
     C.push({ t: '이번엔 열지 않는다', h: '1년 뒤에 다시 이야기한다', f: s => { t.liveT = s.t + 12; return '단독 공연은 다음으로 미뤘다.'; } });

@@ -75,13 +75,14 @@ const CHART_MID = 70;
 //   밴드(v253) · 아이돌 컴백 · 역주행 · 프로젝트 앨범(v254) · 솔로 · 내 회사 소속 팀(v255, company.js coAlbum)이 같이 쓴다. 예전에는 일직선 (101 - 순위) × 250만 · 400만 · 600만
 const CHART_REV = { k: 58.3e8, d: 3.68, m: 0.46e8 };
 function chartRev(peak) { return peak ? Math.max(0, Math.round(CHART_REV.k / (peak + CHART_REV.d) - CHART_REV.m)) : 0; }
-function chartRank(s, sc, fans) {
+// quiet: 까닭 글(cn)을 보여 주지 않는 곳(내 회사 그룹 — company.js coAlbum)에서는 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다 (v270)
+function chartRank(s, sc, fans, quiet) {
   const pure = songPure(sc, fans), pub = chartPub(pure), fd = chartFandom(fans, pure), pw = pub + fd;
   let peak = chartRankOf(pw), by = null;
   // 같은 때 곡을 낸 업계 인물 가운데 나보다 화력이 센 곡 하나마다 한 계단 밀린다
   if (peak && typeof npcChartAbove === 'function') { const A = npcChartAbove(s, pw); if (A.length) { peak += A.length; by = A[0]; if (peak > 100) peak = null; } }
   let cn = '';
-  if (by && peak && chartRankOf(pw) <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (typeof npcKnow === 'function') npcKnow(by); }
+  if (by && peak && chartRankOf(pw) <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!quiet && typeof npcKnow === 'function') npcKnow(by); }
   else if (peak && peak <= 50 && fd >= pub * 1.5 && U.chance(0.6)) cn = '팬들이 밤낮으로 스트리밍을 돌려 순위를 끌어올렸다.';
   else if (peak && peak <= 30 && pub >= fd * 4) cn = '팬이 아닌 사람들 사이에서도 입소문을 탔다.';
   else if (!peak && fans >= 3e4) cn = '팬들은 열심히 들었지만 대중의 귀에는 닿지 못했다.';
