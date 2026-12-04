@@ -120,11 +120,11 @@ const C_TIRE_N = 4, C_TIRE = [8, 11, 14];
 function cRunN(h, c) { return h && h.cRun && c && h.cRun.c === c ? h.cRun.n : 0; }
 function cTireB(h, c) { const n = cRunN(h, c); return n >= C_TIRE_N ? -C_TIRE[Math.min(C_TIRE.length - 1, n - C_TIRE_N)] : 0; }
 function cRunAdd(h, c) { if (!h || !c) return; h.cRun = { c, n: cRunN(h, c) + 1 }; }
-// v267: 내 밴드는 같은 분위기를 오래 이어 내면(네 번째 곡부터) 곡을 낼 때 질린 밴드 팬이 조금씩 떠난다 — 네 번째 0.2~0.4% · 다섯 번째 0.4~0.7% · 그 뒤 0.6~1% (다섯 번째부터는 곡 점수도 깎인다 — 큰 밴드는 둘이 겹쳐도 한 곡에 1~2%쯤)
+// v267: 내 밴드는 같은 분위기를 오래 이어 내면(네 번째 곡부터) 곡을 낼 때 질린 밴드 팬이 조금씩 떠난다 (v268: 내 아이돌 그룹 · 솔로도 같은 수치. 남의 회사 그룹 · 내 회사 그룹은 빼고) — 네 번째 0.2~0.4% · 다섯 번째 0.4~0.7% · 그 뒤 0.6~1% (다섯 번째부터는 곡 점수도 깎인다 — 큰 밴드는 둘이 겹쳐도 한 곡에 1~2%쯤)
 //   사용자: "한 컨셉으로 오래 유지하면 조금씩만 줄도록 만들어줘. 크게 줄이면 음원이랑 합쳐져서 사달 날 수도 있겠다". n = 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
 const C_STALE = [[0.002, 0.004], [0.004, 0.007], [0.006, 0.01]];
 function cStaleF(n) { const r = n >= C_TIRE_N - 1 ? C_STALE[Math.min(C_STALE.length - 1, n - C_TIRE_N + 1)] : null; return r ? U.fl(r[0], r[1]) : 0; }
-function cTireH(h, c) { const n = cRunN(h, c), band = !!(h && h.part && h.my); return n >= C_TIRE_N ? ` · 같은 분위기만 ${n}번 연달아 냈다 (또 내면 질려 한다${band ? ' · 팬도 조금 빠진다' : ''})` : n === C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째 (${band ? '팬이 조금 빠진다 · 다음부터 더 질려 한다' : '다음부터는 질려 한다'})` : ''; } // v267: 내 밴드(t.b — 파트 칸이 있다)는 팬이 빠지는 것도 알린다
+function cTireH(h, c, mine) { const n = cRunN(h, c), band = mine != null ? !!mine : !!(h && h.part && h.my); return n >= C_TIRE_N ? ` · 같은 분위기만 ${n}번 연달아 냈다 (또 내면 질려 한다${band ? ' · 팬도 조금 빠진다' : ''})` : n === C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째 (${band ? '팬이 조금 빠진다 · 다음부터 더 질려 한다' : '다음부터는 질려 한다'})` : ''; } // v267: 내 밴드(t.b — 파트 칸이 있다)는 팬이 빠지는 것도 알린다 · v268 mine: 내 아이돌 그룹 · 솔로도 (내 회사 그룹은 안 넘긴다)
 function cTireF(tire) { return { z: tire / 4, g: ['같은 분위기인데도 여전히 좋다'], b: ['또 같은 분위기라 질린다', '이번에도 똑같은 느낌이다'] }; } // 곡 반응 카드에 넣는 줄 (늘 맨 뒤에 붙인다)
 function cTireLog(s, h, c, who) { const n = cRunN(h, c); if (n >= C_TIRE_N) addLog(s, `${who || ''}같은 분위기의 곡이 ${n + 1}번째 이어져 사람들이 질려 했다.`, 'career'); }
 function cHolderOf(s, d) { return d.cb === 'solo' || d.cb === 'soloT' ? s.tracks.solo : d.cb === 'band' || d.cb === 'bandT' || d.cb === 'bandQ' ? s.tracks.band.b : d.cb === 'coT' && typeof coGroup === 'function' ? coGroup(s, d.gid) : null; }
@@ -178,7 +178,7 @@ E({
   cond: s => true,
   text: (s, d) => `${d.what} 컨셉을 정하자. 요즘 유행은 ${qIda(s.trend)}.${d.sig ? ` ${d.sigN || '우리'}의 대표 컨셉은 ${qIda(d.sig)}.` : ''}`,
   // v251: 인디 밴드의 곡은 큐티를 뺀다 (기획사 밴드는 그대로)
-  ch: (s, d) => { const P = cPplOf(s, d), indie = ['band', 'bandT', 'bandQ'].includes(d.cb) && bandIndie(s); return TRENDS.filter(c => !(indie && c === '큐티')).map(c => ({ t: c, tr: c === s.trend, sig: !!d.sig && c === d.sig, h: `숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTag(s, c, d.sig) ? ' · ' + cTag(s, c, d.sig) : ''}${d.cur === c ? ' · 지금 컨셉' : ''}${P && !cAgeOK(s, P, c) ? ' · 나이와 안 맞아 반응이 반토막' : ''}${cTireH(cHolderOf(s, d), c)}`, f: s => SONG_CB[d.cb](s, d, c) })); },
+  ch: (s, d) => { const P = cPplOf(s, d), indie = ['band', 'bandT', 'bandQ'].includes(d.cb) && bandIndie(s); return TRENDS.filter(c => !(indie && c === '큐티')).map(c => ({ t: c, tr: c === s.trend, sig: !!d.sig && c === d.sig, h: `숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTag(s, c, d.sig) ? ' · ' + cTag(s, c, d.sig) : ''}${d.cur === c ? ' · 지금 컨셉' : ''}${P && !cAgeOK(s, P, c) ? ' · 나이와 안 맞아 반응이 반토막' : ''}${cTireH(cHolderOf(s, d), c, d.cb !== 'coT')}`, f: s => SONG_CB[d.cb](s, d, c) })); },
 });
 // 제목 짓기: 내가 저작권을 가진 창작물(내가 쓴 곡·가사·원고)은 제목을 직접 정한다. 처음에는 무작위로 추천한 제목이 들어 있다
 // d: { cb: TITLE_CB 이름, title: 추천 제목, what: '○○의' (창 문장에 쓴다) } — 정한 제목은 d.title에 들어간 채로 TITLE_CB에 넘어간다
@@ -1333,7 +1333,7 @@ function idolRelease(s, t, c, debut, a) {
   const cf = cFit(s, c, [p].concat(g.members.map(id => s.people[id]).filter(Boolean)), stageYrs(s));
   // v157: 이번 한 번의 보탬 — 안무 수정(무대) · 내 파트가 늘거나 줄었으면 내 몫 (idolev.js)
   const ob = typeof idolTakeB === 'function' ? idolTakeB(t) : { st: 0, part: 0 };
-  const tire = cTireB(g, c); cTireLog(s, g, c, `「${g.name}」: `); cRunAdd(g, c); // v235: 같은 분위기가 다섯 번째부터
+  const run = cRunN(g, c), tire = cTireB(g, c); cTireLog(s, g, c, `「${g.name}」: `); cRunAdd(g, c); // v235: 같은 분위기가 다섯 번째부터 · v268 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
   const sc = songScore(s, { job: 'idol', perf: cPerf(groupPower(s, g), cf), q, fans: gf, tier: 0, trend: c === s.trend, bonus: IDOL_TIER_B[t.tier] + (g.star - 50) * 0.12 + (c === g.sig ? 3 : 0) + Math.min(t.cbCount, 6) * 0.6 + buzz + g.mo - tired + rookie + cScoreB(cf) + ob.st + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
   const ck = chartRank(s, sc, gf), peak = ck.peak; // v223: 순위는 화력으로
@@ -1354,6 +1354,10 @@ function idolRelease(s, t, c, debut, a) {
   const share = U.clamp(0.3 + ((p.tal.looks * 0.4 + p.tal.star * 0.3 + Math.max(lv(p, 'vocal'), lv(p, 'rap')) * 0.15 + lv(p, 'dance') * 0.15) - 45) / 80, 0.12, 0.85) * 3 / (g.members.length + 1) * (1 + ob.part);
   const my = {};
   MK.forEach(m => { my[m] = away ? 0 : Math.round(Math.max(0, gain[m]) * share * myRoom(s, m)); s.fans[m] += my[m]; });
+  // v268: 같은 분위기를 오래 이어 내면 질린 그룹 팬이 조금씩 떠난다 (cStaleF — 밴드와 같은 숫자, 나라마다 같은 비율). 내 팬은 그대로. gain은 빠진 뒤 숫자(카드 '그룹 팬'), gain0은 빠지기 전(반응 줄 · 토스트 첫 줄 · 해외 줄 — 해외 줄은 말 실력과 붙어 있어서 질린 팬을 섞지 않는다)
+  const gain0 = { kr: gain.kr, jp: gain.jp, us: gain.us }, g0 = gain.kr + gain.jp + gain.us, stf = cStaleF(run); let stale = 0;
+  if (stf > 0) MK.forEach(m => { const l = Math.round(g.f[m] * stf); if (l > 0) { g.f[m] -= l; gain[m] -= l; stale += l; } });
+  if (stale > 0) addLog(s, `「${g.name}」: ${run >= C_TIRE_N ? '' : `같은 분위기의 앨범이 ${run + 1}번째 이어져 `}질린 팬 일부가 떠났다. (그룹 팬 -${fmtFans(stale)})`, 'career');
   const title = a ? a.title : songTitle();
   cNote(s, cf, title);
   // 앨범 판매량: 앨범 간격이 길어서(6~9달) 한 번 낼 때 팬들이 여러 장씩 산다 (IDOL_ALBUM_MULT). v154: 수록곡이 좋으면 조금 더 팔린다 (평균이면 그대로)
@@ -1377,9 +1381,9 @@ function idolRelease(s, t, c, debut, a) {
   t.yearBest = Math.max(t.yearBest || 0, sc);
   // 발매 결과 카드 (v118 UI C1): 무대 실력 · 곡 · 팬 · 유행 · 팀워크 · 컨셉 궁합 · 스타성 · 피로도 · 대표 컨셉
   if (t.lastBill) t.lastBill.t = `「${title}」 앨범 · 음원 정산`;
-  const F = [{ z: (groupPower(s, g) - 45) / 18, g: ['퍼포먼스가 눈을 못 떼게 한다', '라이브가 안정적이다'], b: ['라이브가 조금 불안하다', '무대가 아직 덜 여물었다'] }, RX.q(q), RX.fans(gf, gain.kr + gain.jp + gain.us), RX.trend(c === s.trend, ht), RX.tw(twOf(g)), RX.cf(cScoreB(cf)), { z: (g.star - 50) / 25, g: ['멤버들 얼굴이 화면을 꽉 채운다'], b: ['눈에 확 띄는 멤버가 없다'] }];
+  const F = [{ z: (groupPower(s, g) - 45) / 18, g: ['퍼포먼스가 눈을 못 떼게 한다', '라이브가 안정적이다'], b: ['라이브가 조금 불안하다', '무대가 아직 덜 여물었다'] }, RX.q(q), RX.fans(gf, g0), RX.trend(c === s.trend, ht), RX.tw(twOf(g)), RX.cf(cScoreB(cf)), { z: (g.star - 50) / 25, g: ['멤버들 얼굴이 화면을 꽉 채운다'], b: ['눈에 확 띄는 멤버가 없다'] }];
   if (tired > 1) F.push({ z: -tired / 4, g: ['오래 봐도 질리지 않는다'], b: ['데뷔한 지 오래돼 새로움이 덜하다'] }); // v235: 이 줄은 데뷔 뒤 햇수 이야기라 글을 바꿨다 (같은 분위기가 이어진 것은 아래 tire)
-  if (tire) F.push(cTireF(tire));
+  if (tire) F.push(cTireF(tire)); else if (stale) F.push(cTireF(-2)); // v268
   if (c === g.sig) F.push({ z: 0.5, g: ['역시 이 그룹다운 컨셉이다'], b: ['늘 하던 컨셉이라 뻔하다'] });
   const card = songCardMake({ dance: true, alb: true, fq: gf, t: title, by: g.name, peak, wins, fans: away ? [['그룹 팬', gain.kr + gain.jp + gain.us]] : [['그룹 팬', gain.kr + gain.jp + gain.us], ['내 팬', my.kr + my.jp + my.us]], pay, bill: pay > 0 || t.debt > 0 ? t.lastBill : null }, F, sc, g);
   if (a && a.mk) card.mk = a.mk; // 제작 과정 (v154): 성적표 · 작품 탭에서 본다
@@ -1390,7 +1394,7 @@ function idolRelease(s, t, c, debut, a) {
   addWork(s, { type: debut ? '데뷔 앨범' : '앨범', title, by: g.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card });
   if (peak === 1 && !s.flags.no1) { s.flags.no1 = true; milestone(s, `${age(s)}세에 ${g.name}의 ${josa(`「${title}」`, '으로')} 음원 차트 1위를 했다.`); }
   for (const id of g.members) { const m = s.people[id]; if (m) bond(s, m, sc >= 65 ? 3 : 1); }
-  return { sc, peak, wins, albums, gain, my, pay, title, cm: comments(sc, away ? '' : actNick(s, 'idol')), wrote, debt: t.debt, card, lyD, cn: ck.cn, pw: ck.pw, away };
+  return { sc, peak, wins, albums, gain, my, pay, title, cm: comments(sc, away ? '' : actNick(s, 'idol')), wrote, debt: t.debt, card, lyD, cn: ck.cn, pw: ck.pw, away, stale, gain0 };
 }
 // v259: 내가 빠진 컴백의 까닭 말 (r.away: 1 임신 · 2 산후조리)
 function idolAwayW(r) { return r && r.away === 1 ? '임신 중이라' : '산후조리 중이라'; }
@@ -1508,8 +1512,8 @@ E({
 function idolSay(s, t) { return groupFans(t.g) >= 3e5 || t.months >= 48; }
 function idolNextComeback(s, t) {
   let c = fitConcept(s, t.g, U.chance(0.55) ? s.trend : t.g.sig);
-  // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다
-  if (cRunN(t.g, c) >= C_TIRE_N) { const L = TRENDS.filter(x => x !== c && fitConcept(s, t.g, x) === x); if (L.length) c = L.includes(s.trend) ? s.trend : U.pick(L); }
+  // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다 (v268: 내 그룹은 네 번째부터 팬이 빠져서 그 앞에서 바꾼다)
+  if (cRunN(t.g, c) >= C_TIRE_N - 1) { const L = TRENDS.filter(x => x !== c && fitConcept(s, t.g, x) === x); if (L.length) c = L.includes(s.trend) ? s.trend : U.pick(L); }
   t.nextCb = 99;
   // 회의는 그달 다른 일보다 먼저 뜬다 (한 달 밀리면 컴백이 6달을 넘는다)
   if (idolSay(s, t)) { if (queueEv(s, 'idol_cb', 0, { c })) s.queue.unshift(s.queue.pop()); return; }
@@ -1524,8 +1528,8 @@ E({
     const g = s.tracks.idol.g;
     // v154: 컨셉이 정해지면 회사가 데모곡을 모아 심사 · 선정을 하고, 석 달 뒤에 앨범이 나온다
     const go = c => { const t = s.tracks.idol; if (t.st === 'active' && !t.alb && !hasQ(s, 'idol_cbres')) idolAlbStart(s, t, c); };
-    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: cTireH(g, d.c).replace(/^ · /, '') || undefined, f: s => { go(d.c); return `'${d.c}' 컨셉으로 다음 앨범 준비를 시작했다.`; } }];
-    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, sig: c === g.sig, h: `받아들여질 가능성 ${fmtPct(d.p)}${c === g.sig ? ' · 그룹에 잘 어울린다' : ''}${cTireH(g, c)}`, f: s => { const ok = U.chance(d.p); go(ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 가기로 했다.` : `제안은 받아들여지지 않았다. '${d.c}' 컨셉으로 간다.`; } }));
+    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: cTireH(g, d.c, true).replace(/^ · /, '') || undefined, f: s => { go(d.c); return `'${d.c}' 컨셉으로 다음 앨범 준비를 시작했다.`; } }];
+    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, sig: c === g.sig, h: `받아들여질 가능성 ${fmtPct(d.p)}${c === g.sig ? ' · 그룹에 잘 어울린다' : ''}${cTireH(g, c, true)}`, f: s => { const ok = U.chance(d.p); go(ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 가기로 했다.` : `제안은 받아들여지지 않았다. '${d.c}' 컨셉으로 간다.`; } }));
     return C;
   },
 });
@@ -1539,10 +1543,11 @@ E({
   html: (s, d) => d.card && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.idol_cbres.news(s, d)) : '',
   news(s, d) {
     const r = d.r, t = s.tracks.idol, g = t.g, p = me(s), mk = d.card.mk, a = d.a, A = `그룹 ${g.name}`, gs = r.gain.kr + r.gain.jp + r.gain.us, my = r.my.kr + r.my.jp + r.my.us;
-    const ts = [['💜', `그룹 팬 ${sgnFans(gs)} → ${fmtFans(groupFans(g))}`, gs >= 0 ? 'g' : 'b']];
+    const ts = r.stale ? [['💜', `그룹 팬 ${sgnFans(gs + r.stale)}`, gs + r.stale >= 0 ? 'g' : 'b'], ['🥱', `같은 분위기에 질린 팬 -${fmtFans(r.stale)} → 그룹 팬 ${fmtFans(groupFans(g))}`, 'b']] : [['💜', `그룹 팬 ${sgnFans(gs)} → ${fmtFans(groupFans(g))}`, gs >= 0 ? 'g' : 'b']]; // v268
     if (my) ts.push(['⭐', `내 팬 +${fmtFans(my)}`, 'g']);
-    if (t.jpDebut && t.mkt !== 'jp') ts.push(['🇯🇵', `일본 그룹 팬 ${sgnFans(r.gain.jp)} · 내 일본어 ${has(p, 'jp') ? lvi(p, 'jp') + '레벨' : '못 함'}`, r.gain.jp >= 0 ? '' : 'b']);
-    if (t.usDebut) ts.push(['🇺🇸', `미국 그룹 팬 ${sgnFans(r.gain.us)} · 내 영어 ${has(p, 'en') ? lvi(p, 'en') + '레벨' : '못 함'}`, r.gain.us >= 0 ? '' : 'b']);
+    const G0 = r.gain0 || r.gain; // v268: 해외 줄은 질린 팬을 빼기 전 숫자 (질린 팬은 🥱 줄에 따로)
+    if (t.jpDebut && t.mkt !== 'jp') ts.push(['🇯🇵', `일본 그룹 팬 ${sgnFans(G0.jp)} · 내 일본어 ${has(p, 'jp') ? lvi(p, 'jp') + '레벨' : '못 함'}`, G0.jp >= 0 ? '' : 'b']);
+    if (t.usDebut) ts.push(['🇺🇸', `미국 그룹 팬 ${sgnFans(G0.us)} · 내 영어 ${has(p, 'en') ? lvi(p, 'en') + '레벨' : '못 함'}`, G0.us >= 0 ? '' : 'b']);
     if (r.lyD) ts.push(loyToast(r.lyD, g));
     if (r.wrote) ts.push(['✍️', r.wrote, 'g']);
     if (r.pay > 0) ts.push(['💰', `정산금 +${fmtWon(r.pay)}`, 'g']);
@@ -1555,9 +1560,9 @@ E({
     const r = d.r, g = s.tracks.idol.g;
     const my = MK.filter(m => r.my[m]).map(m => `${MK_N[m]} ${sgnFans(r.my[m])}`).join(' · ') || '변화 없음';
     // 진출한 나라의 반응과 내 그 나라 말 실력
-    const t = s.tracks.idol, p = me(s), abroad = [];
-    if (t.jpDebut && t.mkt !== 'jp') abroad.push(`일본 ${sgnFans(r.gain.jp)} (내 일본어 ${has(p, 'jp') ? lvi(p, 'jp') + '레벨' : '못 함'})`);
-    if (t.usDebut) abroad.push(`미국 ${sgnFans(r.gain.us)} (내 영어 ${has(p, 'en') ? lvi(p, 'en') + '레벨' : '못 함'})`);
+    const t = s.tracks.idol, p = me(s), abroad = [], G0 = r.gain0 || r.gain; // v268: 해외 줄은 질린 팬을 빼기 전 숫자
+    if (t.jpDebut && t.mkt !== 'jp') abroad.push(`일본 ${sgnFans(G0.jp)} (내 일본어 ${has(p, 'jp') ? lvi(p, 'jp') + '레벨' : '못 함'})`);
+    if (t.usDebut) abroad.push(`미국 ${sgnFans(G0.us)} (내 영어 ${has(p, 'en') ? lvi(p, 'en') + '레벨' : '못 함'})`);
     // 순위 · 팬 변화 · 반응은 카드에 있다 (v118 UI C1). 예전 세이브의 카드 없는 창은 예전처럼
     let x = d.card ? `${d.debut ? '데뷔' : '컴백'} 앨범 「${r.title}」 ('${d.c}' 컨셉)\n\n앨범 ${r.albums.toLocaleString()}장 · 그룹 팬 ${fmtFans(groupFans(g))}${abroad.length ? `\n해외 그룹 팬: ${abroad.join(' · ')}` : ''}`
       : `${d.debut ? '데뷔' : '컴백'} 앨범 「${r.title}」 ('${d.c}' 컨셉)\n\n${chartText(r.peak)} · 음악방송 1위 ${r.wins}회 · 앨범 ${r.albums.toLocaleString()}장\n그룹 팬 ${sgnFans(r.gain.kr + r.gain.jp + r.gain.us)} → ${fmtFans(groupFans(g))}${abroad.length ? `\n해외 그룹 팬: ${abroad.join(' · ')}` : ''}\n내 개인 팬 ${my}\n\n팬 반응: ${r.cm}`;
@@ -3606,7 +3611,7 @@ E({
     const mk = t.mkt || 'kr', signed = t.st === 'signed', p = me(s);
     // 컨셉 궁합 (v97): 내 재능 · 나이 · 랩
     const cf = cFit(s, d.c, [p], stageYrs(s));
-    const tire = cTireB(t, d.c); cTireLog(s, t, d.c); cRunAdd(t, d.c); // v235
+    const run = cRunN(t, d.c), tire = cTireB(t, d.c); cTireLog(s, t, d.c); cRunAdd(t, d.c); // v235 · v268 run: 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
     const f0 = totalFans(s); // v251: 발매 전 팬 (완성도 단계에 쓴다)
     const sc = songScore(s, { job: 'solo', perf: cPerf(soloScore(s, t.type), cf), q: d.q, fans: totalFans(s), tier: signed ? t.tier : 0, trend: (d.tr = d.c ? d.c === s.trend : U.chance(0.3)), bonus: (d.self ? 3 : 0) + (p.tal.star - 50) * 0.12 + cScoreB(cf) + tire });
     cNote(s, cf, d.title);
@@ -3616,6 +3621,9 @@ E({
     d.gain = Math.round(fanGain(s, sc, mk, signed ? 1.1 : 0.7, 58) * myRoom(s, mk)); // v228: 솔로 신곡은 50점대 후반부터 팬이 는다 (예전엔 팬이 5만이면 57점, 30만이면 63점부터)
     s.fans[mk] = Math.max(0, s.fans[mk] + d.gain);
     if (mk === 'kr') s.fans.jp += Math.round(Math.max(0, d.gain) * 0.03);
+    // v268: 같은 분위기를 오래 이어 내면 질린 팬이 조금씩 떠난다 (cStaleF — 밴드와 같은 숫자). 솔로로 모은 팬(s.jf.solo — 이번 곡 전 + 이번 곡으로 는 팬, 밴드 · 아이돌처럼 곡을 낸 뒤 팬에서)만큼에서, 활동하는 나라 팬에서 뺀다 (밴드 · 배우 같은 다른 일로 모은 팬은 안 건드린다)
+    const stf = cStaleF(run), sb = s.jf ? Math.min(Math.max(0, (s.jf.solo || 0) + d.gain), s.fans[mk]) : s.fans[mk], lost = stf > 0 ? Math.round(sb * stf) : 0;
+    if (lost > 0) { s.fans[mk] = Math.max(0, s.fans[mk] - lost); d.gain0 = d.gain; d.gain -= lost; d.stale = lost; addLog(s, `${run >= C_TIRE_N ? '' : `같은 분위기의 곡이 ${run + 1}번째 이어져 `}질린 팬 일부가 떠났다. (팬 -${fmtFans(lost)})`, 'career'); }
     d.roy = addCatalog(s, d.title, t.type === 'rap' ? '랩' : '가창', sc, signed ? 0.6 : 1.0, 'solo') + (d.self ? addCatalog(s, d.title, '작곡', sc, 0.8, 'solo') : 0) + (d.lyr ? addCatalog(s, d.title, '작사', sc, 0.35, 'solo') : 0);
     // v154: 수록곡에 실린 내 곡 · 가사
     if (d.a) { const r = albRoyalty(s, d.a, sc, 'solo', true); d.roy += r.m; d.side = r.txt; }
@@ -3633,8 +3641,8 @@ E({
     const mLv = lv(p, ty === 'perf' ? 'dance' : ty), sLv = Math.max(lv(p, 'vocal'), lv(p, 'rap')), subWeak = ty === 'perf' && mLv >= 45 && sLv < mLv - 10; // v234: 보컬형 · 래퍼형은 춤을 보지 않으니 춤을 탓하지 않는다 (v236부터 춤은 아주 작은 가산점뿐이라 여전히 탓하지 않는다)
     const F = [{ z: (sp - 45) / 18, g: { vocal: ['목소리가 곡을 꽉 채운다', '노래 실력이 확실하다'], rap: ['랩이 귀에 꽂힌다', '플로우가 살아 있다'], perf: ['퍼포먼스가 눈을 못 떼게 한다', '무대 장악력이 대단하다'] }[ty],
       b: subWeak ? ['춤은 좋은데 라이브가 불안하다', '라이브가 춤을 못 따라간다'] : { vocal: ['노래가 곡을 다 못 받쳐 준다'], rap: ['랩이 조금 어설프다'], perf: ['무대가 아직 덜 여물었다'] }[ty] },
-      RX.q(d.q), RX.fans(totalFans(s), d.gain), RX.trend(!!d.tr, d.ht), RX.cf(cScoreB(cf)), rxPromo(t.tier, !signed, d.peak)];
-    if (tire) F.push(cTireF(tire));
+      RX.q(d.q), RX.fans(totalFans(s), d.gain0 != null ? d.gain0 : d.gain), RX.trend(!!d.tr, d.ht), RX.cf(cScoreB(cf)), rxPromo(t.tier, !signed, d.peak)];
+    if (tire) F.push(cTireF(tire)); else if (d.stale) F.push(cTireF(-2)); // v268
     d.card = songCardMake({ dance: t.type === 'perf', fq: f0, indie: !signed && !ownCo(s, 'solo'), t: d.title, by: actName(s, 'solo'), peak: d.peak, wins: d.wins, fans: [['내 팬', d.gain]], pay: gross > 0 ? d.sale : null, bill: d.bill }, F, sc, t);
     if (d.mk) d.card.mk = d.mk;
     if (d.ht) hitTrendGo(s, d.c, d.title, actName(s, 'solo'));
@@ -3652,7 +3660,7 @@ E({
   // v172 시안: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 숫자는 토스트로
   html: (s, d) => d.card && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.solo_relres.news(s, d)) : '',
   news(s, d) {
-    const t = s.tracks.solo, A = `${t.type === 'rap' ? '래퍼' : '가수'} ${actName(s, 'solo')}`, first = t.rel === 1, ts = [['⭐', `내 팬 ${sgnFans(d.gain)} → ${fmtFans(totalFans(s))}`, d.gain >= 0 ? 'g' : 'b']];
+    const t = s.tracks.solo, A = `${t.type === 'rap' ? '래퍼' : '가수'} ${actName(s, 'solo')}`, first = t.rel === 1, ts = d.stale ? [['⭐', `내 팬 ${sgnFans(d.gain0)}`, d.gain0 >= 0 ? 'g' : 'b'], ['🥱', `같은 분위기에 질린 팬 -${fmtFans(d.stale)} → 내 팬 ${fmtFans(totalFans(s))}`, 'b']] : [['⭐', `내 팬 ${sgnFans(d.gain)} → ${fmtFans(totalFans(s))}`, d.gain >= 0 ? 'g' : 'b']]; // v268
     if (d.side) ts.push(['✍️', d.side, 'g']);
     if (d.sale) ts.push(['💰', `음반·음원 정산 +${fmtWon(d.sale)}`, 'g']);
     if (d.roy >= 1e4) ts.push(['🎧', `매달 들어올 음원·저작권 수익 약 ${fmtWon(d.roy)}`, 'g']);
@@ -4000,7 +4008,7 @@ function musCoPick(s, k) {
   const t = s.tracks[k];
   if (t.coCA !== t.ag) { t.coC = null; t.coCA = t.ag; } // 회사를 옮겼으면 새로 정한다
   // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다
-  const H = k === 'band' ? t.b : t, B2 = B.filter(c => cRunN(H, c) < (k === 'band' ? C_TIRE_N - 1 : C_TIRE_N)), BB = B2.length ? B2 : B; // v267: 밴드는 네 번째부터 팬이 빠진다
+  const H = k === 'band' ? t.b : t, B2 = B.filter(c => cRunN(H, c) < C_TIRE_N - 1), BB = B2.length ? B2 : B; // v267 · v268: 밴드 · 솔로는 네 번째부터 팬이 빠져서 그 앞에서 바꾼다
   if (t.coC && BB.includes(t.coC) && U.chance(0.5)) return t.coC;
   return t.coC = U.chance(0.5) && BB.includes(s.trend) ? s.trend : U.pick(BB);
 }
@@ -4032,8 +4040,8 @@ for (const k of ['solo', 'band']) E({
   ch(s, d) {
     const go = c => { if (s.tracks[k].st === 'signed' && !s.tracks[k].alb) musAlbStart(s, k, c); };
     const nm = k === 'band' ? '새 곡' : '솔로 신곡';
-    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: `숙련도 ${gauge(cmGet(s, d.c))} ${Math.floor(cmGet(s, d.c))}${cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, d.c)}`, f: s => { go(d.c); return `'${d.c}' 컨셉으로 ${nm} 준비를 시작했다.`; } }];
-    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, h: `받아들여질 가능성 ${fmtPct(d.p)} · ${k === 'band' ? '우리' : '나'}에게 ${albFit(s, musPpl(s, k), c)} · 숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, c)}`, f: s => { const ok = U.chance(d.p); go(ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 가기로 했다.` : `제안은 받아들여지지 않았다. 회사 뜻대로 '${d.c}' 컨셉으로 간다.`; } }));
+    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: `숙련도 ${gauge(cmGet(s, d.c))} ${Math.floor(cmGet(s, d.c))}${cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, d.c, true)}`, f: s => { go(d.c); return `'${d.c}' 컨셉으로 ${nm} 준비를 시작했다.`; } }];
+    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, h: `받아들여질 가능성 ${fmtPct(d.p)} · ${k === 'band' ? '우리' : '나'}에게 ${albFit(s, musPpl(s, k), c)} · 숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, c, true)}`, f: s => { const ok = U.chance(d.p); go(ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 가기로 했다.` : `제안은 받아들여지지 않았다. 회사 뜻대로 '${d.c}' 컨셉으로 간다.`; } }));
     return C;
   },
 });
@@ -4051,7 +4059,7 @@ function myAlbX(s, k) {
 }
 function myAlbJudge(s, k) { return ownCo(s, k) && typeof coAnrLead === 'function' ? coAnrLead(s, ownCoF(s, k)) : null; }
 function myMoneyN(s, k) { return ownCo(s, k) ? '자본금' : '내 돈'; }
-function myAlbFit(s, k, c) { return albFit(s, musPpl(s, k), c) + (has(me(s), 'compose') ? ` · 내 숙련도 ${gauge(cmGet(s, c))}` : '') + cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, c); }
+function myAlbFit(s, k, c) { return albFit(s, musPpl(s, k), c) + (has(me(s), 'compose') ? ` · 내 숙련도 ${gauge(cmGet(s, c))}` : '') + cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, c, true); }
 function myPickRead(a, v) { const idx = a.five.map((x, i) => i).filter(i => albOn(v, 'p' + i)), ti = v.ti ? +String(v.ti).slice(1) : -1, pol = albPolRead(v); return { idx, ti: idx.includes(ti) ? ti : -1, pol, ly: pol.lyr === 'me' }; }
 function myPickCost(s, x, ti, pol) { return (ti ? ti.price || 0 : 0) + albPolPay(s, x, pol) + x.prod; }
 // 편곡자 · 작사가 후보 (v165, 앨범마다 한 번 정해 둔다). 작사는 내가 직접 쓸 수도 있다 (작사 특기)
