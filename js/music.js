@@ -120,7 +120,11 @@ const C_TIRE_N = 4, C_TIRE = [8, 11, 14];
 function cRunN(h, c) { return h && h.cRun && c && h.cRun.c === c ? h.cRun.n : 0; }
 function cTireB(h, c) { const n = cRunN(h, c); return n >= C_TIRE_N ? -C_TIRE[Math.min(C_TIRE.length - 1, n - C_TIRE_N)] : 0; }
 function cRunAdd(h, c) { if (!h || !c) return; h.cRun = { c, n: cRunN(h, c) + 1 }; }
-function cTireH(h, c) { const n = cRunN(h, c); return n >= C_TIRE_N ? ` · 같은 분위기만 ${n}번 연달아 냈다 (또 내면 질려 한다)` : n === C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째 (다음부터는 질려 한다)` : ''; }
+// v267: 내 밴드는 같은 분위기를 오래 이어 내면(네 번째 곡부터) 곡을 낼 때 질린 밴드 팬이 조금씩 떠난다 — 네 번째 0.2~0.4% · 다섯 번째 0.4~0.7% · 그 뒤 0.6~1% (다섯 번째부터는 곡 점수도 깎인다 — 큰 밴드는 둘이 겹쳐도 한 곡에 1~2%쯤)
+//   사용자: "한 컨셉으로 오래 유지하면 조금씩만 줄도록 만들어줘. 크게 줄이면 음원이랑 합쳐져서 사달 날 수도 있겠다". n = 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
+const C_STALE = [[0.002, 0.004], [0.004, 0.007], [0.006, 0.01]];
+function cStaleF(n) { const r = n >= C_TIRE_N - 1 ? C_STALE[Math.min(C_STALE.length - 1, n - C_TIRE_N + 1)] : null; return r ? U.fl(r[0], r[1]) : 0; }
+function cTireH(h, c) { const n = cRunN(h, c), band = !!(h && h.part && h.my); return n >= C_TIRE_N ? ` · 같은 분위기만 ${n}번 연달아 냈다 (또 내면 질려 한다${band ? ' · 팬도 조금 빠진다' : ''})` : n === C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째 (${band ? '팬이 조금 빠진다 · 다음부터 더 질려 한다' : '다음부터는 질려 한다'})` : ''; } // v267: 내 밴드(t.b — 파트 칸이 있다)는 팬이 빠지는 것도 알린다
 function cTireF(tire) { return { z: tire / 4, g: ['같은 분위기인데도 여전히 좋다'], b: ['또 같은 분위기라 질린다', '이번에도 똑같은 느낌이다'] }; } // 곡 반응 카드에 넣는 줄 (늘 맨 뒤에 붙인다)
 function cTireLog(s, h, c, who) { const n = cRunN(h, c); if (n >= C_TIRE_N) addLog(s, `${who || ''}같은 분위기의 곡이 ${n + 1}번째 이어져 사람들이 질려 했다.`, 'career'); }
 function cHolderOf(s, d) { return d.cb === 'solo' || d.cb === 'soloT' ? s.tracks.solo : d.cb === 'band' || d.cb === 'bandT' || d.cb === 'bandQ' ? s.tracks.band.b : d.cb === 'coT' && typeof coGroup === 'function' ? coGroup(s, d.gid) : null; }
@@ -2327,7 +2331,7 @@ E({
   init(s, d) {
     const t = s.tracks.band;
     d.c = U.chance(0.5) ? s.trend : U.pick(TRENDS);
-    if (cRunN(t.b, d.c) >= C_TIRE_N) d.c = U.pick(TRENDS.filter(x => x !== d.c)); // v235: 회사는 질린 분위기를 또 밀지 않는다
+    if (cRunN(t.b, d.c) >= C_TIRE_N - 1) d.c = U.pick(TRENDS.filter(x => x !== d.c)); // v235: 회사는 질린 분위기를 또 밀지 않는다 (v267: 밴드는 네 번째부터 팬이 빠져서 그 앞에서 바꾼다)
     d.alt = U.shuffle(TRENDS.filter(x => x !== d.c)).slice(0, 2);
     d.p = U.clamp(0.3 + Math.log10(1 + t.b.f) / 20 + (s.rep - 50) / 200, 0.2, 0.85);
     if (bandSpec(t, 'say')) d.p = Math.min(0.95, d.p + BAND_SPEC_SAY); // v252: 특약
@@ -2351,7 +2355,7 @@ E({
     // 컨셉 궁합 (v97): 멤버들의 재능 · 나이, 힙합은 보컬의 랩
     const bp = [me(s)].concat(bandMembers(s, t)), cf = cFit(s, d.c, bp, stageYrs(s)), bv = bp.find(x => (x.id === s.me ? t.b.my : t.b.part[x.id]) === 'vocal');
     if (cf.rap != null) cf.rap = bv ? lv(bv, 'rap') : 0;
-    const tire = cTireB(t.b, d.c); cTireLog(s, t.b, d.c, `밴드 「${t.b.name}」: `); cRunAdd(t.b, d.c); // v235
+    const run = cRunN(t.b, d.c), tire = cTireB(t.b, d.c); cTireLog(s, t.b, d.c, `밴드 「${t.b.name}」: `); cRunAdd(t.b, d.c); // v235 · v267 run: 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
     const f0 = t.b.f; // v251: 발매 전 팬 (완성도 단계에 쓴다)
     const sc = songScore(s, { job: 'band', perf: cPerf(bandPower(s, t), cf), q: d.q, fans: t.b.f, tier: t.tier || lbPromo(s), trend: !!d.c && d.c === s.trend, bonus: (d.self ? 3 : 0) + cScoreB(cf) + bandArrB(s, t, d) + tire });
     cNote(s, cf, d.title);
@@ -2363,6 +2367,11 @@ E({
     // 흥행 실패: 소속사가 있는데 차트에 못 들었거나, 인디인데 팬이 오히려 줄었을 때 (멤버 의욕 · '가라앉은 연습실')
     teamRel(s, 'band', t, d.peak, !d.peak && (t.st === 'signed' || d.gain <= 0));
     const my = Math.round(Math.max(0, d.gain) * 0.35 * popSpeed(s) * myRoom(s, 'kr')); s.fans.kr += my; d.my = my;
+    // v267: 같은 분위기를 오래 이어 내면 질린 팬이 조금씩 떠난다 (cStaleF). 흥행 실패(teamRel)와는 따로 — 결과 카드 · 토스트의 밴드 팬 숫자에는 넣고, 질린 팬은 따로 한 줄
+    const stf = cStaleF(run);
+    const lost = stf > 0 ? Math.round(t.b.f * stf) : 0;
+    // 밴드 팬만 뺀다 (내 팬은 그대로 — 결과 카드 · 토스트의 '내 팬' 숫자가 맞게)
+    if (lost > 0) { t.b.f -= lost; d.gain0 = d.gain; d.gain -= lost; d.stale = lost; addLog(s, `밴드 「${t.b.name}」: ${run >= C_TIRE_N ? '' : `같은 분위기의 곡이 ${run + 1}번째 이어져 `}질린 팬 일부가 떠났다. (밴드 팬 -${fmtFans(lost)})`, 'career'); } // 다섯 번째부터는 cTireLog가 '질려 했다'를 먼저 적는다
     const share = 1 / (bandMembers(s, t).length + 1);
     d.roy = addCatalog(s, d.title, '연주', sc, (t.st === 'signed' ? 0.6 : 1) * share * 1.5, 'band') + (d.self ? addCatalog(s, d.title, '작곡', sc, 0.8, 'band') : 0) + (d.lyr ? addCatalog(s, d.title, '작사', sc, 0.35, 'band') : 0);
     // v154: 수록곡에 실린 내 곡 · 가사
@@ -2380,7 +2389,7 @@ E({
     if (d.peak && (!t.bestPeak || d.peak < t.bestPeak)) t.bestPeak = d.peak;
     if (t.c0 && t.st === 'signed' && d.peak && (!t.c0.best || d.peak < t.c0.best)) t.c0.best = d.peak; // v252: 이번 계약 동안 가장 좋은 순위
     // 발매 결과 카드 (v118 UI C1)
-    d.card = songCardMake({ fq: f0, indie: t.st !== 'signed' && !ownCo(s, 'band'), t: d.title, by: `밴드 「${t.b.name}」`, peak: d.peak, fans: [['밴드 팬', d.gain], ['내 팬', my]], pay: d.pay, bill: d.bill }, bandReactF(s, t, d, cf).concat(tire ? [cTireF(tire)] : []), sc, t);
+    d.card = songCardMake({ fq: f0, indie: t.st !== 'signed' && !ownCo(s, 'band'), t: d.title, by: `밴드 「${t.b.name}」`, peak: d.peak, fans: [['밴드 팬', d.gain], ['내 팬', my]], pay: d.pay, bill: d.bill }, bandReactF(s, t, d, cf).concat(tire ? [cTireF(tire)] : d.stale ? [cTireF(-2)] : []), sc, t);
     if (d.ht) hitTrendGo(s, d.c, d.title, `밴드 「${t.b.name}」`);
     if (d.mk) d.card.mk = d.mk;
     // 무대 창 (12-3): 인디는 클럽 공연, 소속사가 있으면 쇼케이스. 첫 곡이거나 차트에 든 곡이 '중요할 때'
@@ -2397,7 +2406,7 @@ E({
   // v172 시안: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 숫자는 토스트로
   html: (s, d) => d.card && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.band_relres.news(s, d)) : '',
   news(s, d) {
-    const t = s.tracks.band, A = `밴드 ${t.b.name}`, first = t.rel === 1, ts = [['🎸', `밴드 팬 ${sgnFans(d.gain)} → ${fmtFans(t.b.f)}`, d.gain >= 0 ? 'g' : 'b']];
+    const t = s.tracks.band, A = `밴드 ${t.b.name}`, first = t.rel === 1, ts = d.stale ? [['🎸', `밴드 팬 ${sgnFans(d.gain0)}`, d.gain0 >= 0 ? 'g' : 'b'], ['🥱', `같은 분위기에 질린 팬 -${fmtFans(d.stale)} → 밴드 팬 ${fmtFans(t.b.f)}`, 'b']] : [['🎸', `밴드 팬 ${sgnFans(d.gain)} → ${fmtFans(t.b.f)}`, d.gain >= 0 ? 'g' : 'b']]; // v267: 질린 팬이 있으면 늘어난 팬 → 질린 팬 → 지금 팬 순서로
     if (d.my) ts.push(['⭐', `내 팬 +${fmtFans(d.my)}`, 'g']);
     if (d.side) ts.push(['✍️', d.side, 'g']);
     if (d.roy >= 1e4) ts.push(['🎧', `매달 들어올 음원 수익 약 ${fmtWon(d.roy)}`, 'g']);
@@ -2450,7 +2459,7 @@ function bandReactF(s, t, d, cf) {
     // v258: 가장 잘하는 파트 칭찬을 늘렸다 (늘 같은 파트가 가장 잘해서 곡마다 같은 말이 달렸다)
     { z: (hi.v - 45) / 18, g: hi.k === 'vocal' ? ['보컬이 곡을 꽉 채운다', '보컬 목소리가 귀에 확 들어온다', '보컬 음색이 곡이랑 딱 붙는다', '보컬 하나로 곡이 산다', '라이브로 들어도 보컬은 안 흔들릴 것 같다'] : [`${partN(hi.k)} 사운드가 꽉 찼다`, `${partN(hi.k)} 연주가 귀에 확 들어온다`, `${partN(hi.k)} 소리가 곡 분위기를 다 잡는다`, `${partN(hi.k)} 라인이 은근히 중독성 있다`, `${partN(hi.k)} 실력이 확실히 한 단계 위에 있다`, `간주에서 ${partN(hi.k)} 나올 때 소름 돋았다`], b: ['연주가 전체적으로 아직 서툴다', '연주가 아직 곡을 못 따라간다'] },
     { z: (lo.v - 32) / 15, g: ['빠지는 파트 없이 고르다'], b: [`${josa(partN(lo.k), '이가')} 조금 힘에 부친다`, `${josa(partN(lo.k), '이가')} 다른 파트를 못 따라간다`, `${partN(lo.k)} 쪽이 아직 덜 여문 느낌이다`, `${partN(lo.k)} 소리가 묻혀서 아쉽다`, `${partN(lo.k)}만 살짝 겉도는 느낌이다`] }, // v258: 약한 파트 쓴소리도 늘렸다
-    RX.q(d.q), RX.fans(t.b.f, d.gain), RX.trend(!!d.c && d.c === s.trend, d.ht), RX.tw(twOf(t.b)), rxPromo(t.tier || lbPromo(s), t.st !== 'signed' && !bandLb(s), d.peak), cf ? RX.cf(cScoreB(cf)) : null,
+    RX.q(d.q), RX.fans(t.b.f, d.gain0 != null ? d.gain0 : d.gain), RX.trend(!!d.c && d.c === s.trend, d.ht), RX.tw(twOf(t.b)), rxPromo(t.tier || lbPromo(s), t.st !== 'signed' && !bandLb(s), d.peak), cf ? RX.cf(cScoreB(cf)) : null,
   ];
   const ab = bandArrB(s, t, d), mp = partN(t.b.my);
   // v253: 편곡 댓글을 늘렸다 (예전에는 한 줄뿐이라 곡마다 같은 댓글이 달렸다)
@@ -3991,7 +4000,7 @@ function musCoPick(s, k) {
   const t = s.tracks[k];
   if (t.coCA !== t.ag) { t.coC = null; t.coCA = t.ag; } // 회사를 옮겼으면 새로 정한다
   // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다
-  const H = k === 'band' ? t.b : t, B2 = B.filter(c => cRunN(H, c) < C_TIRE_N), BB = B2.length ? B2 : B;
+  const H = k === 'band' ? t.b : t, B2 = B.filter(c => cRunN(H, c) < (k === 'band' ? C_TIRE_N - 1 : C_TIRE_N)), BB = B2.length ? B2 : B; // v267: 밴드는 네 번째부터 팬이 빠진다
   if (t.coC && BB.includes(t.coC) && U.chance(0.5)) return t.coC;
   return t.coC = U.chance(0.5) && BB.includes(s.trend) ? s.trend : U.pick(BB);
 }
