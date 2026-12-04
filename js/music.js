@@ -120,11 +120,13 @@ const C_TIRE_N = 4, C_TIRE = [8, 11, 14];
 function cRunN(h, c) { return h && h.cRun && c && h.cRun.c === c ? h.cRun.n : 0; }
 function cTireB(h, c) { const n = cRunN(h, c); return n >= C_TIRE_N ? -C_TIRE[Math.min(C_TIRE.length - 1, n - C_TIRE_N)] : 0; }
 function cRunAdd(h, c) { if (!h || !c) return; h.cRun = { c, n: cRunN(h, c) + 1 }; }
-// v267: 내 밴드는 같은 분위기를 오래 이어 내면(네 번째 곡부터) 곡을 낼 때 질린 밴드 팬이 조금씩 떠난다 (v268: 내 아이돌 그룹 · 솔로도 같은 수치. 남의 회사 그룹 · 내 회사 그룹은 빼고) — 네 번째 0.2~0.4% · 다섯 번째 0.4~0.7% · 그 뒤 0.6~1% (다섯 번째부터는 곡 점수도 깎인다 — 큰 밴드는 둘이 겹쳐도 한 곡에 1~2%쯤)
+// v267: 내 밴드는 같은 분위기를 오래 이어 내면(네 번째 곡부터) 곡을 낼 때 질린 밴드 팬이 조금씩 떠난다 (v268: 내 아이돌 그룹 · 솔로도 같은 수치 · v269: 내 회사 그룹 · 레이블 음악가도 — company.js coAlbum. 남의 회사 그룹은 빼고) — 네 번째 0.2~0.4% · 다섯 번째 0.4~0.7% · 그 뒤 0.6~1% (다섯 번째부터는 곡 점수도 깎인다 — 큰 밴드는 둘이 겹쳐도 한 곡에 1~2%쯤)
 //   사용자: "한 컨셉으로 오래 유지하면 조금씩만 줄도록 만들어줘. 크게 줄이면 음원이랑 합쳐져서 사달 날 수도 있겠다". n = 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
 const C_STALE = [[0.002, 0.004], [0.004, 0.007], [0.006, 0.01]];
 function cStaleF(n) { const r = n >= C_TIRE_N - 1 ? C_STALE[Math.min(C_STALE.length - 1, n - C_TIRE_N + 1)] : null; return r ? U.fl(r[0], r[1]) : 0; }
-function cTireH(h, c, mine) { const n = cRunN(h, c), band = mine != null ? !!mine : !!(h && h.part && h.my); return n >= C_TIRE_N ? ` · 같은 분위기만 ${n}번 연달아 냈다 (또 내면 질려 한다${band ? ' · 팬도 조금 빠진다' : ''})` : n === C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째 (${band ? '팬이 조금 빠진다 · 다음부터 더 질려 한다' : '다음부터는 질려 한다'})` : ''; } // v267: 내 밴드(t.b — 파트 칸이 있다)는 팬이 빠지는 것도 알린다 · v268 mine: 내 아이돌 그룹 · 솔로도 (내 회사 그룹은 안 넘긴다)
+function cTireH(h, c, mine) { const n = cRunN(h, c), band = mine != null ? !!mine : !!(h && h.part && h.my); return n >= C_TIRE_N ? ` · 같은 분위기만 ${n}번 연달아 냈다 (또 내면 질려 한다${band ? ' · 팬도 조금 빠진다' : ''})` : n === C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째 (${band ? '팬이 조금 빠진다 · 다음부터 더 질려 한다' : '다음부터는 질려 한다'})` : ''; } // v267: 내 밴드(t.b — 파트 칸이 있다)는 팬이 빠지는 것도 알린다 · v268 mine: 내 아이돌 그룹 · 솔로도 · v269 내 회사 그룹도
+function cTireTi(h, c) { const n = cRunN(h, c); return n >= C_TIRE_N - 1 ? ` · 연달아 ${n + 1}번째` : ''; } // v269: 곡 고르는 표의 컨셉 칸 (그 곡을 타이틀로 내면 몇 번째인지 — 표가 넓어지지 않게 짧게, 뜻은 cTireNote)
+function cTireNote(h, L) { const n = Math.max(0, ...(L || []).map(z => cRunN(h, z.c))); return n >= C_TIRE_N - 1 ? `\n\n'연달아'가 붙은 곡을 타이틀로 내면 같은 분위기에 질린 팬이 조금 빠진다${n >= C_TIRE_N ? ' · 사람들도 질려 해서 반응이 식는다' : ''}.` : ''; } // v269: 곡 고르는 창 글 (표에 '연달아'가 붙은 곡이 있을 때만)
 function cTireF(tire) { return { z: tire / 4, g: ['같은 분위기인데도 여전히 좋다'], b: ['또 같은 분위기라 질린다', '이번에도 똑같은 느낌이다'] }; } // 곡 반응 카드에 넣는 줄 (늘 맨 뒤에 붙인다)
 function cTireLog(s, h, c, who) { const n = cRunN(h, c); if (n >= C_TIRE_N) addLog(s, `${who || ''}같은 분위기의 곡이 ${n + 1}번째 이어져 사람들이 질려 했다.`, 'career'); }
 function cHolderOf(s, d) { return d.cb === 'solo' || d.cb === 'soloT' ? s.tracks.solo : d.cb === 'band' || d.cb === 'bandT' || d.cb === 'bandQ' ? s.tracks.band.b : d.cb === 'coT' && typeof coGroup === 'function' ? coGroup(s, d.gid) : null; }
@@ -178,7 +180,7 @@ E({
   cond: s => true,
   text: (s, d) => `${d.what} 컨셉을 정하자. 요즘 유행은 ${qIda(s.trend)}.${d.sig ? ` ${d.sigN || '우리'}의 대표 컨셉은 ${qIda(d.sig)}.` : ''}`,
   // v251: 인디 밴드의 곡은 큐티를 뺀다 (기획사 밴드는 그대로)
-  ch: (s, d) => { const P = cPplOf(s, d), indie = ['band', 'bandT', 'bandQ'].includes(d.cb) && bandIndie(s); return TRENDS.filter(c => !(indie && c === '큐티')).map(c => ({ t: c, tr: c === s.trend, sig: !!d.sig && c === d.sig, h: `숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTag(s, c, d.sig) ? ' · ' + cTag(s, c, d.sig) : ''}${d.cur === c ? ' · 지금 컨셉' : ''}${P && !cAgeOK(s, P, c) ? ' · 나이와 안 맞아 반응이 반토막' : ''}${cTireH(cHolderOf(s, d), c, d.cb !== 'coT')}`, f: s => SONG_CB[d.cb](s, d, c) })); },
+  ch: (s, d) => { const P = cPplOf(s, d), indie = ['band', 'bandT', 'bandQ'].includes(d.cb) && bandIndie(s); return TRENDS.filter(c => !(indie && c === '큐티')).map(c => ({ t: c, tr: c === s.trend, sig: !!d.sig && c === d.sig, h: `숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTag(s, c, d.sig) ? ' · ' + cTag(s, c, d.sig) : ''}${d.cur === c ? ' · 지금 컨셉' : ''}${P && !cAgeOK(s, P, c) ? ' · 나이와 안 맞아 반응이 반토막' : ''}${cTireH(cHolderOf(s, d), c, true)}`, f: s => SONG_CB[d.cb](s, d, c) })); },
 });
 // 제목 짓기: 내가 저작권을 가진 창작물(내가 쓴 곡·가사·원고)은 제목을 직접 정한다. 처음에는 무작위로 추천한 제목이 들어 있다
 // d: { cb: TITLE_CB 이름, title: 추천 제목, what: '○○의' (창 문장에 쓴다) } — 정한 제목은 d.title에 들어간 채로 TITLE_CB에 넘어간다
@@ -4053,7 +4055,7 @@ function bandIndie(s) { const t = s.tracks.band; return !!t && t.st === 'indie' 
 function myAlbX(s, k) {
   const co = ownCo(s, k), of = ownCoF(s, k), tier = co ? coTier(co, of) : 0, prod = MY_ALB_PROD[k][tier], P = musPpl(s, k);
   // 처음부터 체크해 둘 컨셉: 내가 잘 아는 컨셉 · 나에게 어울리는 컨셉 · 유행 컨셉 순으로 따진다
-  const fitN = c => ({ '잘 어울린다': 20, '무난하다': 10, '나이에 안 맞는다': -50 })[albFit(s, P, c)] || 0, val = c => cmGet(s, c) + fitN(c) + (c === s.trend ? 5 : 0);
+  const fitN = c => ({ '잘 어울린다': 20, '무난하다': 10, '나이에 안 맞는다': -50 })[albFit(s, P, c)] || 0, H = k === 'band' ? s.tracks.band.b : s.tracks.solo, val = c => cmGet(s, c) + fitN(c) + (c === s.trend ? 5 : 0) - (cRunN(H, c) >= C_TIRE_N - 1 ? 99 : 0); // v269: 네 번째가 될 분위기는 처음 체크로 안 둔다
   const cl = k === 'band' && bandIndie(s) ? TRENDS.filter(c => c !== '큐티') : null, def = (cl || TRENDS).slice().sort((a, b) => val(b) - val(a))[0] || s.trend;
   return { tier, rep: co ? (co.f[of] || { rep: 0 }).rep : s.rep, sig: null, cl, def, mem: P.slice(1), prod, budget: Math.max(100e4, (jobMoney(s, k) - prod) * 0.5) };
 }
@@ -4073,8 +4075,9 @@ function myPolFields(s, k) {
 }
 function myAlbTbl(s, k) {
   const a = s.tracks[k].alb, v = ownCo(s, k) && typeof coViewer === 'function' ? coViewer(s, 'anr', 'compose', ownCoF(s, k)) : me(s);
+  const H = k === 'band' ? s.tracks.band.b : s.tracks.solo; // v269: 타이틀로 내면 팬이 빠지는 분위기 (cTireTi)
   const rows = a.five.map((x, i) => { const c = x.mine ? me(s) : x.cid && s.people[x.cid]; return { k: 'p' + i, tr: x.c === s.trend, cells: {
-    t: [x.title, `「${x.title}」`], by: [albBy(s, x), albBy(s, x)], c: [x.c, x.c], lv: c ? coCellLv(v, c, 'compose', !!x.mine || x.src === 'mem') : [-1, '?'],
+    t: [x.title, `「${x.title}」`], by: [albBy(s, x), albBy(s, x)], c: [x.c, x.c + cTireTi(H, x.c)], lv: c ? coCellLv(v, c, 'compose', !!x.mine || x.src === 'mem') : [-1, '?'],
     q: coCellG(grade5(v, x.q, 'q', 'compose'), 'q'), m: x.m == null ? [-1, '-'] : coCellG(grade5(v, x.m, 'pot', 'compose')), p: [x.price, x.price ? fmtWon(x.price) : '-'] } }; });
   return { cols: [['t', '제목'], ['by', '작곡가'], ['c', '컨셉'], ['lv', '작곡 레벨'], ['q', '완성도'], ['m', '컨셉 숙련도'], ['p', '곡값']], rows, radio: { k: 'ti', n: '타이틀' }, sort: ['q', -1] };
 }
@@ -4113,7 +4116,7 @@ for (const k of ['solo', 'band']) {
     init(s, d) { if (!live(s)) d.skip = true; },
     text: (s, d) => { const j = myAlbJudge(s, k); return myAlbHead(s, k) + `\n\n컨셉과 곡을 모을 곳을 정하자. 여러 개를 같이 고를 수 있고, 고른 만큼 돈이 든다. ${j ? `모인 곡은 A&R 팀장 ${josa(j.name, '이가')} 다섯 곡으로 추려 오고,` : '회사가 없어 A&R 팀도 없다. 모인 곡은 내가 전부 들어 보고,'} 한 달 뒤에 실을 곡을 정한다.`; },
     card: 'plan-card', // v208
-    form: (s, d) => { const x = myAlbX(s, k); x.last = s.tracks[k].lastPlan; return albPlanForm(s, x, c => myAlbFit(s, k, c)); },
+    form: (s, d) => { const x = myAlbX(s, k), H = k === 'band' ? s.tracks.band.b : s.tracks.solo; x.last = s.tracks[k].lastPlan; x.tired = c => cRunN(H, c) >= C_TIRE_N - 1; return albPlanForm(s, x, c => myAlbFit(s, k, c)); }, // v269: 네 번째가 될 분위기는 지난 기획에 있었어도 미리 체크하지 않는다
     sum: (s, d, v) => { const x = myAlbX(s, k), r = albPlanRead(s, x, v), n = ALB_SRC.filter(z => r.src.includes(z.k)).reduce((a, z) => a + albSrcCnt(x, z, r.cs.length), 0); return `컨셉 ${r.cs.length}개 · 데모곡 ${n}곡쯤 · 드는 돈 ${fmtWon(albPlanCost(x, r.cs, r.src))} · ${myMoneyN(s, k)} ${fmtWon(jobMoney(s, k))}`; },
     cancel: (s, d) => { s.tracks[k].nextRel = 3; return `${nm}은 석 달 뒤로 미뤘다.`; },
     cancelT: () => '이번엔 넘긴다',
@@ -4142,7 +4145,7 @@ for (const k of ['solo', 'band']) {
     init(s, d) { const a = s.tracks[k].alb; if (!live(s) || !a || !a.five || !a.five.length || a.at != null) { d.skip = true; return; } myPolC(s, k); },
     text: (s, d) => {
       const a = s.tracks[k].alb, j = a.by && s.people[a.by], need = Math.min(ALB_PICK, a.five.length), x = myAlbX(s, k);
-      return `${nm}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.\n\n타이틀곡 값과 제작비(${fmtWon(x.prod)})가 든다 · ${myMoneyN(s, k)} ${fmtWon(jobMoney(s, k))}`;
+      return `${nm}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.${cTireNote(k === 'band' ? s.tracks.band.b : s.tracks.solo, a.five)}\n\n타이틀곡 값과 제작비(${fmtWon(x.prod)})가 든다 · ${myMoneyN(s, k)} ${fmtWon(jobMoney(s, k))}`;
     },
     form: (s, d) => s.tracks[k].alb.five.map((z, i) => ({ k: 'p' + i, type: 'check', label: z.title })).concat(myPolFields(s, k)),
     tbl: (s, d) => myAlbTbl(s, k),

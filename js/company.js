@@ -1834,6 +1834,9 @@ function coAlbX(s, g) { const t = coT(s), gf = coGF(g), prod = coProdCost(t, g);
 function coAnrLead(s, f) { return coStaff(s, 'anr', f || 'music').sort((a, b) => scoutLv(b, 'compose') - scoutLv(a, 'compose'))[0] || null; }
 // 그 컨셉이 그룹에 어울리는 정도 (대표 컨셉을 정하는 창과 같은 말)
 function coFitWord(s, g, c) { return albFit(s, coP(s, g.members), c); }
+// v269: 같은 분위기를 네 번째 이어 낼 컨셉이면(팬이 빠진다) 어울리는 다른 분위기로 바꾼다 — 유행이 있으면 유행, 아니면 가장 어울리는 것. 하나도 없으면 그대로 (기획 창이 다시 그려져도 같은 답이 나오게 주사위는 안 쓴다)
+function coStaleC(g, c) { return cRunN(g, c) >= C_TIRE_N - 1; }
+function coFreshC(s, g, c) { if (!c || !coStaleC(g, c)) return c; const L = TRENDS.filter(x => !coStaleC(g, x) && !['안 어울린다', '나이에 안 맞는다'].includes(coFitWord(s, g, x))); return !L.length ? c : L.includes(s.trend) ? s.trend : L.sort((a, b) => coFitV(s, g, b) - coFitV(s, g, a))[0]; }
 // ① 기획 · 데모곡 확보 (v153)
 E({
   id: 'co_plan', cat: '컴백 회의', tag: 'career',
@@ -1844,12 +1847,12 @@ E({
   html: (s, d) => coMeetHTML(s, d, 'co_plan'),
   text: (s, d) => { const g = coGroup(s, d.gid), j = coAnrLead(s, coGF(g)); return coMeetText(s, g, d.debut) + `\n\n컨셉과 곡을 모을 곳을 정하자. 여러 개를 같이 고를 수 있고, 고른 만큼 돈이 든다. 모인 곡은 ${j ? `A&R 팀장 ${josa(j.name, '이가')} ${coMeetMore(coT(s), coGF(g)) ? '여섯' : '다섯'} 곡으로 추려 오고,` : '내가 전부 들어 보고,'} 한 달 뒤에 실을 곡을 정한다.`; },
   // v165: 그룹마다 지난번 기획 설정(컨셉 · 곡을 모을 곳)을 그대로 체크해 둔다 (g.lastPlan)
-  form: (s, d) => { const g = coGroup(s, d.gid), x = coAlbX(s, g); x.last = g.lastPlan; return albPlanForm(s, x, c => coFitWord(s, g, c) + cTireH(g, c)); },
+  form: (s, d) => { const g = coGroup(s, d.gid), x = coAlbX(s, g); x.last = g.lastPlan; x.def = coFreshC(s, g, g.sig); x.tired = c => coStaleC(g, c); return albPlanForm(s, x, c => coFitWord(s, g, c) + cTireH(g, c, true)); }, // v269: 회사 그룹도 팬이 빠진다 — 그 분위기는 지난 기획에 있었어도 미리 체크하지 않는다
   sum: (s, d, v) => { const g = coGroup(s, d.gid), x = coAlbX(s, g), r = albPlanRead(s, x, v), n = ALB_SRC.filter(z => r.src.includes(z.k)).reduce((a, z) => a + albSrcCnt(x, z, r.cs.length), 0); return `컨셉 ${r.cs.length}개 · 데모곡 ${n}곡쯤 · 드는 돈 ${fmtWon(albPlanCost(x, r.cs, r.src))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; },
   cancel: (s, d) => { const g = coGroup(s, d.gid); return g ? coLater(s, g) : ''; },
   cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : '컴백을 미룬다'; },
   // 자동 플레이: 대표 컨셉 하나에 외부 공모만 (작곡을 잘하면 내 곡도)
-  sim: (s, d) => { const g = coGroup(s, d.gid), v = { s_open: true }; v['c_' + g.sig] = true; if (lv(me(s), 'compose') >= 50) v.s_me = true; return v; },
+  sim: (s, d) => { const g = coGroup(s, d.gid), v = { s_open: true }; v['c_' + coFreshC(s, g, g.sig)] = true; if (lv(me(s), 'compose') >= 50) v.s_me = true; return v; }, // v269: 질린 분위기는 coFreshC로 바꾼다
   submit(s, d, v) {
     const g = coGroup(s, d.gid), t = coT(s), x = coAlbX(s, g), r = albPlanRead(s, x, v);
     if (!r.cs.length) return { err: '컨셉을 하나 이상 골라 주세요' };
@@ -1906,14 +1909,14 @@ E({
   html: (s, d) => coMeetHTML(s, d, 'co_pick'),
   text: (s, d) => {
     const g = coGroup(s, d.gid), a = g.alb, j = a.by && s.people[a.by], need = Math.min(ALB_PICK, a.five.length);
-    return `「${g.name}」 ${coAlbWord(g, d.debut)}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.\n\n지금은 타이틀곡 값만 낸다 · 앨범 제작비 ${fmtWon(coProdCost(coT(s), g))}은 발매 때 나간다 · 자본금 ${fmtWon(coM(coT(s), 'music'))}`;
+    return `「${g.name}」 ${coAlbWord(g, d.debut)}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.${cTireNote(g, a.five)}\n\n지금은 타이틀곡 값만 낸다 · 앨범 제작비 ${fmtWon(coProdCost(coT(s), g))}은 발매 때 나간다 · 자본금 ${fmtWon(coM(coT(s), 'music'))}`;
   },
   // v165: 편곡자 · 작사가를 따로 고른다 (그룹마다 지난번 고른 사람이 찍혀 있다, g.lastPol)
   form: (s, d) => { const g = coGroup(s, d.gid); return g.alb.five.map((x, i) => ({ k: 'p' + i, type: 'check', label: x.title })).concat(albPolFields(s, coAlbX(s, g), coPolC(s, g), g.lastPol, coPolBase(s), k => coViewer(s, 'anr', k, coGF(g)))); },
   tbl: (s, d) => {
     const g = coGroup(s, d.gid), v = coViewer(s, 'anr', 'compose', coGF(g));
     const rows = g.alb.five.map((x, i) => { const c = x.mine ? me(s) : x.cid && s.people[x.cid], tag = cTag(s, x.c, g.sig); return { k: 'p' + i, tr: x.c === s.trend, sig: x.c === g.sig, cells: {
-      t: [x.title, `「${x.title}」`], by: [albBy(s, x), albBy(s, x)], c: [x.c, `${x.c}${tag ? ` (${tag})` : ''}`], lv: c ? coCellLv(v, c, 'compose', !!x.mine || x.src === 'mem' || x.src === 'in') : [-1, '?'],
+      t: [x.title, `「${x.title}」`], by: [albBy(s, x), albBy(s, x)], c: [x.c, `${x.c}${tag ? ` (${tag})` : ''}${cTireTi(g, x.c)}`], lv: c ? coCellLv(v, c, 'compose', !!x.mine || x.src === 'mem' || x.src === 'in') : [-1, '?'], // v269 cTireTi: 타이틀로 내면 팬이 빠지는 분위기 (설명은 창 글 cTireNote)
       q: coCellG(grade5(v, x.q, 'q', 'compose'), 'q'), m: x.m == null ? [-1, '-'] : coCellG(grade5(v, x.m, 'pot', 'compose')), p: [x.price, x.price ? fmtWon(x.price) : '-'] } }; });
     return { cols: [['t', '제목'], ['by', '작곡가'], ['c', '컨셉'], ['lv', '작곡 레벨'], ['q', '완성도'], ['m', '컨셉 숙련도'], ['p', '곡값']], rows, radio: { k: 'ti', n: '타이틀' }, sort: ['q', -1] };
   },
@@ -1965,7 +1968,7 @@ E({
 function coFitV(s, g, c) { const w = coFitWord(s, g, c); return w === '잘 어울린다' ? 12 : w === '안 어울린다' ? -25 : w === '나이에 안 맞는다' ? -80 : 0; }
 function coProdPlan(s, g, P) {
   const t = coT(s), x = coAlbX(s, g), cm = coCm(P);
-  const R = TRENDS.map(c => ({ c, v: cm[c] * 0.4 + coFitV(s, g, c) + (c === g.sig ? 15 : 0) + (c === s.trend ? 10 : 0) - (cRunN(g, c) >= C_TIRE_N ? 40 : 0) + U.normal(0, 6) })).sort((a, b) => b.v - a.v);
+  const R = TRENDS.map(c => ({ c, v: cm[c] * 0.4 + coFitV(s, g, c) + (c === g.sig ? 15 : 0) + (c === s.trend ? 10 : 0) - (cRunN(g, c) >= C_TIRE_N - 1 ? 99 : 0) + U.normal(0, 6) })).sort((a, b) => b.v - a.v); // v269: 같은 분위기 네 번째부터 팬이 빠져서 그 앞에서 피한다 (예전 -40은 대표 컨셉 · 유행이 겹치면 또 골랐다. 99면 사실상 안 고른다)
   let cs = [R[0].c], src = ['open'].concat(albWriters(x).length ? ['mem'] : [], x.inh.length ? ['in'] : []);
   const cost = k => ALB_SRC.find(z => z.k === k).cost[x.tier], spare = () => coM(t, coGF(g)) - x.prod - albPlanCost(x, cs, src);
   if (R[1].v > R[0].v - 6 && spare() > albPlanFee(x) * 15) cs.push(R[1].c);
@@ -1991,7 +1994,9 @@ function coProdPick(s, g) {
   if (!P || P.id !== a.prod) { a.auto = 0; coMeeting(s, g, true); return; }
   const x = coAlbX(s, g), sd = albEarOf(P), fit = c => Math.min(0, coFitV(s, g, c)) * 0.6;
   const R = a.five.map((d, i) => ({ i, d, v: d.q + U.normal(0, sd) + (a.cs.includes(d.c) ? 10 : 0) + fit(d.c) + (d.cid === P.id ? 4 : 0) })).sort((p, q) => q.v - p.v);
-  const ok = z => z.d.price <= Math.max(0, coM(t, coGF(g)) - x.prod * 0.5), ti = R.find(ok) || R.slice().sort((p, q) => p.d.price - q.d.price)[0];
+  // v269: 네 번째가 될 분위기 곡은 타이틀로 안 찍는다 (그런 곡만 있으면 그대로). 수록곡으로는 그대로 싣는다 (분위기는 타이틀만 센다)
+  const RT = R.slice().sort((p, q) => (q.v - (coStaleC(g, q.d.c) ? 99 : 0)) - (p.v - (coStaleC(g, p.d.c) ? 99 : 0)));
+  const ok = z => z.d.price <= Math.max(0, coM(t, coGF(g)) - x.prod * 0.5), ti = RT.find(ok) || R.slice().sort((p, q) => p.d.price - q.d.price)[0];
   const sel = [ti].concat(R.filter(z => z !== ti).slice(0, ALB_PICK - 1));
   a.sel = { p: sel.map(z => z.i), ti: ti.i, pol: x.tier >= 2 && coM(t, coGF(g)) > albPolCost(x) * 10 + x.prod };
   const cm = coCm(P); cm[ti.d.c] = Math.min(100, cm[ti.d.c] + (100 - cm[ti.d.c]) * 0.04);
@@ -2062,7 +2067,7 @@ function coAlbum(s, g, o) {
   const P = coP(s, g.members), cf = cFit(s, o.c, P, yrs);
   if (cf.rap != null && band) { const bv = P.find(x => x.co && x.co.part === 'vocal'); cf.rap = bv ? lv(bv, 'rap') : 0; }
   const ceoB = coCeo(t, gf) ? 0 : Math.min(CO_CEOB_MAX, g.ceoB || 0); g.ceoB = 0; // v216: 대표가 제작을 챙긴 만큼
-  const tire = cTireB(g, o.c); cTireLog(s, g, o.c, `「${g.name}」: `); cRunAdd(g, o.c); // v235: 같은 분위기가 다섯 번째부터 크게 깎인다 (music.js)
+  const run = cRunN(g, o.c), tire = cTireB(g, o.c); cTireLog(s, g, o.c, `「${g.name}」: `); cRunAdd(g, o.c); // v235: 같은 분위기가 다섯 번째부터 크게 깎인다 (music.js) · v269 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
   const f0 = coGFans(g); // v251: 발매 전 팬 (완성도 단계에 쓴다 — music.js songCardMake)
   const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? tier * 4 : IDOL_TIER_B[tier]) + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
@@ -2073,6 +2078,10 @@ function coAlbum(s, g, o) {
   MK.forEach(m => { g.f[m] = U.clamp(g.f[m] + gain[m], 0, FANCAP[m]); });
   // 음악방송 1위는 팬 투표가 받쳐 줘야 한다 (v131): 팬이 적은 그룹은 곡이 떠도 1위 횟수가 적다 (music.js showWins)
   const wins = band ? 0 : showWins(sc, coGFans(g)), ht = hitTrend(s, o.c, peak, wins);
+  // v269: 내 회사 그룹 · 레이블 음악가도 같은 분위기를 오래 이어 내면 질린 팬이 조금씩 떠난다 (music.js cStaleF — 내 아이돌 그룹 · 밴드 · 솔로와 같은 숫자, 나라마다 같은 비율). gain은 빠진 뒤, gs0은 빠지기 전(반응 줄 · 토스트 첫 줄)
+  const gs0 = gain.kr + gain.jp + gain.us, stf = cStaleF(run); let stale = 0;
+  if (stf > 0) MK.forEach(m => { const l = Math.round(g.f[m] * stf); if (l > 0) { g.f[m] -= l; gain[m] -= l; stale += l; } });
+  if (stale > 0) addLog(s, `「${g.name}」: ${run >= C_TIRE_N ? '' : `같은 분위기의 앨범이 ${run + 1}번째 이어져 `}질린 팬 일부가 떠났다. (${coGW(g).fan} -${fmtFans(stale)})`, 'career');
   // 수록곡 (v153): 실린 나머지 곡들이 좋으면 앨범이 조금 더 팔린다
   // v255: 밴드 앨범은 국내 팬의 약 4~7%만 산다 (주인공 밴드와 같게 — music.js BAND_SALE. 0.45는 바로 앞 구매율의 위 끝). 예전 12.5~22.5%. 밴드는 앨범보다 공연으로 번다
   const albums = Math.round((g.f.kr * U.fl(0.25, 0.45) + g.f.jp * 0.25 + g.f.us * 0.1) * (band ? BAND_SALE.hi / 0.45 : IDOL_ALBUM_MULT) * (o.side != null ? U.clamp(1 + (o.side - 40) / 250, 0.9, 1.15) : 1) * loySaleM(g));
@@ -2083,7 +2092,7 @@ function coAlbum(s, g, o) {
   const rev = albums * 14000 + Math.pow(Math.max(0, sc - 45), 2) * 10e4 + chartRev(peak);
   coIn(t, rev, '앨범·음원', gf);
   const debt0 = g.debt, pay = coSettle(s, t, g, rev), rec = debt0 - g.debt;
-  const card = coAlbumCard(s, t, g, o, { sc, fq: f0, peak, wins, gs: gain.kr + gain.jp + gain.us, rev, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB });
+  const card = coAlbumCard(s, t, g, o, { sc, fq: f0, peak, wins, gs: gain.kr + gain.jp + gain.us, gs0, stale, rev, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB });
   if (ht) hitTrendGo(s, o.c, o.title, `우리 회사 ${g.name}`);
   if (o.mine) { addCatalog(s, o.title, '작곡', sc, 0.7, 'agency'); cmGain(s, o.c, 4); useSkill(s, p, 'compose', 2); addWork(s, { type: '작곡', title: o.title, by: g.name, sc, note: chartText(peak) }); }
   for (const tt of o.sub || []) addCatalog(s, tt, '작곡', sc, 0.25, 'agency');
@@ -2103,16 +2112,16 @@ function coAlbum(s, g, o) {
   g.disc.push({ y: calY(s), title: o.title, c: o.c, sc: Math.round(sc), q: Math.round(o.q || 0), peak, mine: !!o.mine, card, mk: o.mk || null });
   if (g.disc.length > 30) g.disc.shift();
   if (peak === 1 && !t.no1) { t.no1 = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」의 「${o.title}」가 음원 차트 1위를 했다.`); }
-  return { sc, peak, wins, albums, gain, rev, pay, repD, debut, cm: comments(sc, ''), card, lyD };
+  return { sc, peak, wins, albums, gain, rev, pay, repD, debut, cm: comments(sc, ''), card, lyD, stale };
 }
 // 회사 그룹 앨범 결과 카드 (v119): 내 그룹 곡 카드(v118 UI C1)와 같은 틀. 정산서는 회사 쪽에서 본 것
 // (멤버 몫에서 연습생 · 제작 비용을 먼저 회수하고, 다 회수한 뒤부터 멤버들에게 나간다)
 function coAlbumCard(s, t, g, o, r) {
   const pw = coPower(s, g);
   const F = [g.kind === 'band' ? { z: (pw - 48) / 18, g: ['연주가 탄탄하다', '합주가 귀에 착 붙는다'], b: ['연주가 아직 덜 여물었다', '라이브가 조금 불안하다'] } : { z: (pw - 45) / 18, g: ['퍼포먼스가 눈을 못 떼게 한다', '라이브가 안정적이다'], b: ['라이브가 조금 불안하다', '무대가 아직 덜 여물었다'] },
-    RX.q(o.q), RX.fans(coGFans(g), r.gs), RX.trend(o.c === s.trend, r.ht), RX.cf(r.cfB), rxPromo(t.f[coGF(g)].tier, false, r.peak), { z: (g.star - 50) / 25, g: ['멤버들 얼굴이 화면을 꽉 채운다'], b: ['눈에 확 띄는 멤버가 없다'] }];
+    RX.q(o.q), RX.fans(coGFans(g), r.gs0 != null ? r.gs0 : r.gs), RX.trend(o.c === s.trend, r.ht), RX.cf(r.cfB), rxPromo(t.f[coGF(g)].tier, false, r.peak), { z: (g.star - 50) / 25, g: ['멤버들 얼굴이 화면을 꽉 채운다'], b: ['눈에 확 띄는 멤버가 없다'] }];
   if (r.tired > 1) F.push({ z: -r.tired / 4, g: ['오래 봐도 질리지 않는다'], b: ['데뷔한 지 오래돼 새로움이 덜하다'] }); // v235: 데뷔 뒤 햇수 이야기라 글을 바꿨다
-  if (r.tire) F.push(cTireF(r.tire)); // v235: 같은 분위기가 다섯 번째부터 (music.js)
+  if (r.tire) F.push(cTireF(r.tire)); else if (r.stale) F.push(cTireF(-2)); // v235: 같은 분위기가 다섯 번째부터 (music.js) · v269: 네 번째는 질린 팬 줄
   if (o.c === g.sig) F.push({ z: 0.5, g: ['역시 이 그룹다운 컨셉이다'], b: ['늘 하던 컨셉이라 뻔하다'] });
   if (r.ceoB >= 1) F.push({ z: r.ceoB / 3, g: ['구석구석 공들인 티가 난다', '앨범 만듦새가 꼼꼼하다'], b: ['만듦새가 조금 거칠다'] });
   const mem = Math.round(r.rev * (1 - g.cut)), rows = [['앨범 · 음원 매출', Math.round(r.rev)], [`멤버 몫 (${Math.round((1 - g.cut) * 100)}%)`, -mem]];
@@ -2120,7 +2129,7 @@ function coAlbumCard(s, t, g, o, r) {
   rows.push('-', ['회사에 남는 돈', Math.round(r.rev - r.pay), 1]);
   const note = g.debt > 0 ? `멤버 몫 ${fmtBill(mem)}은 연습생 · 제작 비용을 회수하는 데 들어갔다. 남은 비용 ${fmtWon(g.debt)}.`
     : r.rec > 0 ? `멤버 몫 중 ${fmtBill(r.rec)}으로 연습생 · 제작 비용을 다 회수했다. 멤버들에게 ${fmtBill(r.pay)}이 나갔다.` : `멤버들에게 ${fmtBill(r.pay)}이 나갔다.`;
-  return songCardMake({ alb: true, fq: r.fq, t: o.title, by: g.name, peak: r.peak, wins: r.wins, fans: [['그룹 팬', r.gs]], bill: { t: `「${o.title}」 앨범 · 음원 정산`, rows, note } }, F, r.sc, g);
+  return songCardMake({ alb: true, fq: r.fq, t: o.title, by: g.name, peak: r.peak, wins: r.wins, fans: [[coGW(g).fan, r.gs]], bill: { t: `「${o.title}」 앨범 · 음원 정산`, rows, note } }, F, r.sc, g);
 }
 E({
   // v131: 내가 아이돌일 때처럼 늘 창으로 뜬다 (예전엔 요약에만 남았다). 아이돌 그룹은 무대 창도 먼저 나온다
@@ -2135,7 +2144,8 @@ E({
   html: (s, d) => d.card && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.co_res.news(s, d)) : '',
   news(s, d) {
     const g = coGroup(s, d.gid) || { name: '', kind: '', f: { kr: 0, jp: 0, us: 0 } }, r = d.r, t = coT(s), band = g.kind === 'band', A = `${g.lf && g.solo ? (g.lbType === 'idol' ? '가수' : '싱어송라이터') : band ? '밴드' : '그룹'} ${g.name}`, gs = r.gain.kr + r.gain.jp + r.gain.us;
-    const ts = [[band ? '🎸' : '💜', `${coGW(g).fan} ${sgnFans(gs)} → ${fmtFans(coGFans(g))}`, gs >= 0 ? 'g' : 'b'], ['🏢', `${coGW(g).co} 평판 ${r.repD >= 0 ? '+' : ''}${Math.round(r.repD * 10) / 10} → ${Math.round((t.f[coGF(g)] || { rep: 0 }).rep)}`, r.repD >= 0 ? 'g' : 'b']];
+    const ts = (r.stale ? [[band ? '🎸' : '💜', `${coGW(g).fan} ${sgnFans(gs + r.stale)}`, gs + r.stale >= 0 ? 'g' : 'b'], ['🥱', `같은 분위기에 질린 팬 -${fmtFans(r.stale)} → ${coGW(g).fan} ${fmtFans(coGFans(g))}`, 'b']] : [[band ? '🎸' : '💜', `${coGW(g).fan} ${sgnFans(gs)} → ${fmtFans(coGFans(g))}`, gs >= 0 ? 'g' : 'b']]).concat([ // v269
+      ['🏢', `${coGW(g).co} 평판 ${r.repD >= 0 ? '+' : ''}${Math.round(r.repD * 10) / 10} → ${Math.round((t.f[coGF(g)] || { rep: 0 }).rep)}`, r.repD >= 0 ? 'g' : 'b']]);
     if (r.lyD) ts.push(loyToast(r.lyD, g));
     if (r.rev > r.pay) ts.push(['💰', `${coGW(g).co}에 남는 돈 +${fmtWon(r.rev - r.pay)}`, 'g']);
     if (d.up) ts.push(coTierToast(d.up));
@@ -4207,14 +4217,16 @@ function ceoChoose(s, t, f, C) {
   }
   if (id === 'co_plan') {
     const g = coGroup(s, d.gid); if (!g) { if (ev.cancel) cancelForm(s); return; }
-    const x = coAlbX(s, g), v = { s_open: true }; v['c_' + g.sig] = true;
+    const x = coAlbX(s, g), v = { s_open: true }, fit = c => coFitWord(s, g, c), ok = c => fit(c) !== '안 어울린다' && fit(c) !== '나이에 안 맞는다';
+    // v269: 같은 분위기를 네 번째 이어 내면 팬이 빠져서, CEO도 그 앞에서 대표 컨셉 대신 어울리는 다른 분위기를 고른다 (coFreshC)
+    const c0 = coFreshC(s, g, g.sig);
+    v['c_' + c0] = true;
     if (sm) {
-      const fit = c => coFitWord(s, g, c);
-      if (s.trend !== g.sig && fit(s.trend) !== '안 어울린다' && fit(s.trend) !== '나이에 안 맞는다') v['c_' + s.trend] = true;
+      if (s.trend !== c0 && !coStaleC(g, s.trend) && ok(s.trend)) v['c_' + s.trend] = true;
       if (mo > ALB_SRC[1].cost[x.tier] * (C.dir === 'profit' ? 30 : 15)) v.s_name = true;
       if (mo > ALB_SRC[2].cost[x.tier] * (C.dir === 'profit' ? 80 : 40)) v.s_camp = true;
     }
-    if (submitForm(s, v) && s.pending) ceoSubmit(s, { s_open: true, ['c_' + g.sig]: true });
+    if (submitForm(s, v) && s.pending) ceoSubmit(s, { s_open: true, ['c_' + c0]: true });
     return;
   }
   if (id === 'co_pick') {
@@ -4224,10 +4236,10 @@ function ceoChoose(s, t, f, C) {
     let P;
     if (sm) {
       const vw = coViewer(s, 'anr', 'compose', 'music'), fw = c => coFitWord(s, g, c);
-      const qv = i => GRADE_W.q.indexOf(grade5(vw, F[i].q, 'q', 'compose')) * 10 + (F[i].c === s.trend ? 3 : 0) + (fw(F[i].c) === '잘 어울린다' ? 3 : fw(F[i].c) === '안 어울린다' ? -8 : 0);
-      const pool = (ok.length ? ok : byP(I).slice(0, 1)).sort((a, b) => qv(b) - qv(a)), ti = pool[0];
+      const qv = i => GRADE_W.q.indexOf(grade5(vw, F[i].q, 'q', 'compose')) * 10 + (F[i].c === s.trend ? 3 : 0) + (fw(F[i].c) === '잘 어울린다' ? 3 : fw(F[i].c) === '안 어울린다' ? -8 : 0), qt = i => qv(i) - (coStaleC(g, F[i].c) ? 99 : 0); // v269 qt: 네 번째가 될 분위기 곡은 타이틀로 안 찍는다 (수록곡은 qv 그대로)
+      const pool = (ok.length ? ok : byP(I).slice(0, 1)).sort((a, b) => qt(b) - qt(a)), ti = pool[0];
       P = [ti].concat(I.filter(i => i !== ti).sort((a, b) => qv(b) - qv(a)).slice(0, need - 1));
-    } else { const pool = ok.length ? ok : byP(I).slice(0, 2), ti = U.pick(pool); P = [ti].concat(U.shuffle(I.filter(i => i !== ti && F[i].price <= cap * 2)).slice(0, need - 1)); for (const i of byP(I)) if (P.length < need && !P.includes(i)) P.push(i); }
+    } else { const pool0 = ok.length ? ok : byP(I).slice(0, 2), pool1 = pool0.filter(i => !coStaleC(g, F[i].c)), pool = pool1.length ? pool1 : pool0, ti = U.pick(pool); P = [ti].concat(U.shuffle(I.filter(i => i !== ti && F[i].price <= cap * 2)).slice(0, need - 1)); for (const i of byP(I)) if (P.length < need && !P.includes(i)) P.push(i); } // v269: 덜 꼼꼼한 CEO도 네 번째가 될 분위기 곡은 타이틀로 안 찍는다
     const v = { ti: 'p' + P[0] }; P.forEach(i => v['p' + i] = true);
     // v173: '회사에서 편곡 · 작사'가 없어져, 일 없는 사내 프로듀서를 직접 찍는다 (꼼꼼한 CEO는 그 사람과 밖의 편곡자 · 작사가 중 나은 쪽, 덜 꼼꼼하면 아무나 한 명)
     const IN = coProdIdle(s);

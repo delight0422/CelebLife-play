@@ -198,9 +198,10 @@ function albPlanForm(s, x, fit) {
   const F = [{ type: 'head', label: '컨셉', grid: true }];
   // v165: 지난번 기획 설정(x.last)이 있으면 그대로 체크해 둔다
   const CL = x.cl || TRENDS; // v251: 고를 수 있는 컨셉 (x.cl이 없으면 여덟 가지 다)
-  const L = x.last && x.last.cs && x.last.cs.some(c => CL.includes(c)) ? x.last : null, SL = albSrcList(s, x), srcOn = L && L.src && L.src.some(k => SL.some(z => z.k === k)) ? k => L.src.includes(k) : k => k === 'open';
+  const L = x.last && x.last.cs && x.last.cs.some(c => CL.includes(c)) ? x.last : null, Lc = L ? L.cs.filter(c => CL.includes(c) && !(x.tired && x.tired(c))) : [], SL = albSrcList(s, x), srcOn = L && L.src && L.src.some(k => SL.some(z => z.k === k)) ? k => L.src.includes(k) : k => k === 'open';
+  // v269: x.tired(c)가 참이면(같은 분위기 네 번째 — 팬이 빠진다) 지난 기획에 있었어도 미리 체크하지 않는다. 지난 기획에 그것밖에 없었으면 x.def(대안 — 어울리는 대안이 없으면 그 분위기 그대로, 힌트에 팬이 빠진다고 나온다)를 체크한다 (곡을 모을 곳은 지난 기획 그대로)
   // v260: 나이에 안 맞는 컨셉은 체크하면 빨갛게 보인다 (warn — ui.js formFieldHTML · style.css ck-warn). 지난 기획 기억(x.last)은 그대로 둔다
-  for (const c of CL) { const w = fit ? fit(c) : ''; F.push({ k: 'c_' + c, type: 'check', on: L ? L.cs.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, warn: /나이에 안 맞는다/.test(w), sub: [c === x.sig ? '대표 컨셉' : '', w].filter(Boolean).join(' · ') }); }
+  for (const c of CL) { const w = fit ? fit(c) : ''; F.push({ k: 'c_' + c, type: 'check', on: Lc.length ? Lc.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, warn: /나이에 안 맞는다/.test(w), sub: [c === x.sig ? '대표 컨셉' : '', w].filter(Boolean).join(' · ') }); }
   F.push({ type: 'head', label: '곡을 모으는 곳' });
   for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
   return F;
