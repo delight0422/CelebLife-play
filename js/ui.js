@@ -113,21 +113,22 @@ function chartViews(s, k) {
     return { e, n: anim ? old + add : e.wk.length, nu: anim && nw > 0 && add > 0 && old % 4 + add - 1 === k };
   });
 }
+// v275: o.nc — 가로 칸 수 (없으면 8). 4주만 도는 역주행 곡의 성적 창은 한 달(4칸)만 그린다
 function chartSVG(s, V, o) {
-  const W = o.W || chW(), H = o.H || 250, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58, g = [], lab = [];
-  const x = c => L + PW * (c + 0.5) / 8, f1 = v => Math.round(v * 10) / 10;
-  for (let m = 0; m < 2; m++) g.push(`<rect x="${f1(L + m * (PW / 2 + 1))}" y="${T - 24}" width="${f1(PW / 2 - 1)}" height="18" rx="6" fill="#efeaff"/><text x="${f1(L + PW * (m * 2 + 1) / 4)}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#6a4fe0">${ymOfT(s, o.base + m).m}월</text>`);
+  const W = o.W || chW(), H = o.H || 250, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58, g = [], lab = [], NC = o.nc || 8, NM = NC / 4;
+  const x = c => L + PW * (c + 0.5) / NC, f1 = v => Math.round(v * 10) / 10;
+  for (let m = 0; m < NM; m++) g.push(`<rect x="${f1(L + m * (PW / NM + 1))}" y="${T - 24}" width="${f1(PW / NM - 1)}" height="18" rx="6" fill="#efeaff"/><text x="${f1(L + PW * (m * 2 + 1) / (NM * 2))}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#6a4fe0">${ymOfT(s, o.base + m).m}월</text>`);
   g.push(`<rect x="${L}" y="${T}" width="${PW}" height="${f1(chY(10, T, PH) - T)}" fill="#fff6dc"/>`);
   for (const r of [1, 10, 30, 50, 100]) { const y = f1(chY(r, T, PH)); g.push(`<line x1="${L}" x2="${L + PW}" y1="${y}" y2="${y}" stroke="#e7e2f1" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#8a82a0">${r}위</text>`); }
   g.push(`<rect x="${L}" y="${T + PH + 8}" width="${PW}" height="20" rx="5" fill="#f4f1fa"/><text x="${L - 8}" y="${T + PH + 22}" text-anchor="end" font-size="10.5" fill="#8a82a0">100위 밖</text>`);
-  g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d9cfee" stroke-dasharray="3 3"/>`);
+  if (NM > 1) g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d9cfee" stroke-dasharray="3 3"/>`);
   const maxC = Math.max(-1, ...V.map(v => (v.e.t0 - o.base) * 4 + v.n - 1));
   // 주 이름: 그린 데까지 진하게, 맨 끝 주는 굵게 (칸이 좁은 휴대폰에서는 글자를 조금 줄인다)
-  for (let c = 0; c < 8; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW < 176 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
+  for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
   const PIL = [], LN = [];
   for (const v of V) {
     const e = v.e, col = CH_COL[(e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
-    for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < 8) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH)), i]);
+    for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < NC) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH)), i]);
     if (!Pt.length) continue;
     // v274: 큰 변동이 난 주(e.mk)의 점을 모아 둔다 — 줄을 다 그린 뒤에 알약을 얹는다
     LN.push(Pt);
@@ -187,6 +188,7 @@ function chartBoxHTML(s, V) {
 // 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
 // v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
 // v274: bz — 마지막 달에 큰 변동(입소문 · 화제)이 났으면 그 까닭과 순위 변화를 짧게 한 줄로 그래프 아래에 (칸이 많은 창이라 긴 문장은 넣지 않는다). 역주행 곡(e.bk)은 '역주행 흥행'
+// v275: 4주만 도는 역주행 곡(e.n 4)은 한 달짜리 그래프로 (v274 때 시작한 8주짜리 역주행 곡은 e.n이 없어 예전처럼 두 달)
 function chartFinHTML(s, e, bz) {
   const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0), col = CH_COL[(e.ci || 0) % 3];
   const st = (k, v, c, sub) => `<div class="ch-st"><div class="ch-sk">${k}</div><div class="ch-sv${String(v).length > 6 ? ' sm' : ''}"${c ? ` style="color:${c}"` : ''}>${U.esc(v)}</div>${sub ? `<div class="ch-ss">${U.esc(sub)}</div>` : ''}</div>`;
@@ -195,7 +197,7 @@ function chartFinHTML(s, e, bz) {
   const debt = e.pay && (e.mine || 0) - (e.my || 0) >= 1e4 ? `<div class="ch-note">내 몫 가운데 ${fmtWon(e.mine - e.my)}은 비용을 갚는 데 들어갔다.</div>` : '';
   const hit = e.hit != null && CHART_HIT_N[e.hit] ? `<div class="ch-hit h${e.hit}">${e.bk ? '역주행' : '이번 곡'} 흥행<b>${CHART_HIT_N[e.hit]}</b></div>` : '';
   const why = bz ? `<div class="ch-bz">${U.esc(`${chartBzTag(bz)} · ${chartBzMove(bz)}`)}</div>` : '';
-  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}${why}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true, nc: e.n === 4 ? 4 : 8 })}${why}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
 }
 // v274: 큰 변동이 난 달의 작은 창 (music.js chart_buzz) — 지금까지의 그래프(알약이 붙은 점)와 까닭 · 순위 변화 한 줄
 function chartBuzzHTML(s, e, bz) {
