@@ -3000,17 +3000,24 @@ function newsTone(sc) { return sc >= 65 ? 'g' : sc < 45 ? 'b' : ''; }
 function newsUp(what, n) { return ['🏅', `${what} 등급 ↑ · ${n}`, 'g']; }
 // v251: 차트 성적은 회사 규모에 맞춰 본다 (music.js chartGrade — 3 대성공 · 2 성공 · 1 무난 · 0 아쉬움). 기사 제목 · 소속사 한마디 · 순위 토스트 색이 같은 컷을 쓴다
 //   N.tier: 회사 규모 (없으면 소형 · 인디로 본다). 데뷔곡(N.kind === 'debut')은 한 단계 너그럽게
-function newsGrade(N) { return chartGrade(N.peak, N.tier, N.kind === 'debut', N.wins); }
+// v272: 주 단위 차트를 쓰는 곡(N.wk1 = 'idol' · 'solo' · 'band')은 첫 주 속 순위(N.hx — 100위 아래까지 이어 센 순위)와 그 직업의 컷 표로 본다 (music.js chartGradeWk · CHART_CUT_WK). 차트 밖이어도 그 회사 규모에서는 무난한 성적일 수 있다
+//   속 순위가 없는 창(v271 때 준비된 창)은 보이는 순위로 본다
+function newsGrade(N) { return N.wk1 ? chartGradeWk(N.hx != null ? N.hx : N.peak, N.tier, N.kind === 'debut', N.wins, N.wk1) : chartGrade(N.peak, N.tier, N.kind === 'debut', N.wins); }
 function newsHead(N, pick) {
   const A = N.who, T = N.t, pk = N.peak, w = N.wins, g = newsGrade(N);
   // 차트에 든 데뷔곡에는 '아쉬운 성적'을 붙이지 않는다 (무난 아래는 모두 '첫발')
   if (N.kind === 'debut') return pick(pk && g >= 3 ? [`신인 ${A}, 데뷔곡 ${newsQ(T, '으로')} 차트 ${pk}위${w ? '…음악방송 1위까지' : ''}`, `'괴물 신인' ${A} 떴다…데뷔곡 ${newsQ(T)} 차트 ${pk}위`]
     : pk && g >= 2 ? [`신인 ${A}, 데뷔곡 ${newsQ(T, '으로')} 차트 ${pk}위${w ? '…음악방송 1위까지' : ''}`, `신인 ${A}, 데뷔곡 ${newsQ(T)} 차트 ${pk}위로 순조로운 출발`]
-    : pk ? [`신인 ${A} 데뷔…${newsQ(T)} 차트 ${pk}위로 첫발`, `${A}, 데뷔곡 ${newsQ(T, '으로')} 첫인사…차트 ${pk}위`] : [`신인 ${A} 데뷔…${newsQ(T)} 차트 진입은 다음 기회로`, `${A}, 데뷔곡 ${newsQ(T)} 발표…아직은 조용한 출발`]);
+    : pk ? [`신인 ${A} 데뷔…${newsQ(T)} 차트 ${pk}위로 첫발`, `${A}, 데뷔곡 ${newsQ(T, '으로')} 첫인사…차트 ${pk}위`]
+    : N.wk1 && g >= 2 ? [`신인 ${A} 데뷔…${newsQ(T)}${w ? ' 음악방송 1위' : ', 차트 100위 문턱까지'}`, `신인 ${A}, 데뷔곡 ${newsQ(T, '으로')} 눈도장…차트 진입은 아직`]
+    : [`신인 ${A} 데뷔…${newsQ(T)} 차트 진입은 다음 기회로`, `${A}, 데뷔곡 ${newsQ(T)} 발표…아직은 조용한 출발`]);
   if (pk && g >= 3) return pick([`${A}, ${newsQ(T, '으로')} 음원 차트 ${pk === 1 ? '정상' : `${pk}위`}${w >= 2 ? `…음악방송 ${w}관왕` : w ? '…음악방송 1위' : ''}`, `${A} ${newsQ(T)} 돌풍…차트 ${pk}위${w >= 2 ? ` · 음방 ${w}관왕` : w ? ' · 음방 1위' : ''}`]);
   if (pk && g >= 2) return pick([`${A} ${newsQ(T, '이가')} 차트 ${pk}위로 순항${w ? `…음방 1위 ${w}회` : ''}`, `${A}, ${newsQ(T, '으로')} 차트 ${pk}위${w ? ` · 음방 1위 ${w}회` : ''}`]);
   if (pk && g >= 1) return pick([`${A} ${newsQ(T)}, 차트 ${pk}위로 출발`, `${A} ${newsQ(T)} 차트 ${pk}위…무난한 성적`]);
   if (pk) return pick([`${A} ${newsQ(T)} 차트 ${pk}위…아쉬운 성적`, `${A}, ${newsQ(T, '으로')} 차트 ${pk}위에 그쳐`]);
+  // v272: 차트 밖이어도 그 회사 규모에서 무난한 성적이면(주 단위 차트를 쓰는 곡) '진입 실패'라고 하지 않는다. 음악방송 1위를 했으면 그것을 앞세운다
+  if (N.wk1 && g >= 2 && w) return pick([`${A} ${newsQ(T)}, 음악방송 1위…음원 차트는 100위 밖`, `${A}, ${newsQ(T, '으로')} 음악방송 1위${w >= 2 ? ` ${w}회` : ''}…음원은 아직 조용`]);
+  if (N.wk1 && g >= 1) return pick([`${A} ${newsQ(T)} 발매…차트 진입은 아직`, `${A}, ${newsQ(T, '으로')} 활동 시작…차트 100위에는 못 미쳐`]);
   return pick([`${A} ${newsQ(T)}, 차트 100위 진입 실패`, `${A} 새 ${N.unit || '곡'} ${newsQ(T)}…차트에선 안 보여`]);
 }
 // 소속사 관계자 한마디 (성적에 따라). v251: 그 회사의 컷으로 본다 — 대성공 · 성공 · 무난 · 아쉬움
@@ -3223,7 +3230,7 @@ function newsHTML(s, d, N) {
 function newsToasts(N) {
   if (N.heads) return (N.ts || []).filter(Boolean); // 작품 기사(v174): 사건이 준 것만
   // v251: 순위 토스트 색도 그 회사의 컷으로 (성공부터 초록, 무난은 색 없음, 아쉬움은 빨강)
-  const gr = newsGrade(N), T = [N.peak ?['🎵', `음원 차트 ${N.wk1 ? '첫 주' : '최고'} ${N.peak}위`, gr >= 2 ? 'g' : gr >= 1 ? '' : 'b'] : ['🎵', `음원 차트 ${N.wk1 ? '첫 주 ' : ''}100위 밖`, 'b']]; // v271: N.wk1 — 주 단위 차트를 쓰는 곡은 첫 주 순위
+  const gr = newsGrade(N), T = [N.peak ?['🎵', `음원 차트 ${N.wk1 ? '첫 주' : '최고'} ${N.peak}위`, gr >= 2 ? 'g' : gr >= 1 ? '' : 'b'] : ['🎵', `음원 차트 ${N.wk1 ? '첫 주 ' : ''}100위 밖`, N.wk1 && gr >= 2 ? 'g' : N.wk1 && gr >= 1 ? '' : 'b']]; // v271: N.wk1 — 주 단위 차트를 쓰는 곡은 첫 주 순위 · v272: 차트 밖이어도 그 회사 규모에서 무난하면 빨갛게 칠하지 않는다
   if (N.wins) T.push(['🏆', `음악방송 1위 ${N.wins}회`, 'g']);
   return T.concat((N.ts || []).filter(Boolean));
 }
