@@ -114,8 +114,12 @@ function chartViews(s, k) {
   });
 }
 // v275: o.nc — 가로 칸 수 (없으면 8). 4주만 도는 역주행 곡의 성적 창은 한 달(4칸)만 그린다
+// v276: 음악방송 1위를 한 주 — 그 주의 점을 금색으로 칠하고, 주 이름 바로 아래 트로피 줄에 '🏆2'(그 주에 1위를 한 횟수)를 그 곡의 줄 색으로 적는다
+//   트로피를 점 옆에 붙이지 않고 줄을 따로 둔 까닭: 1위를 하는 주는 순위도 높아 점들이 그래프 맨 위에 몰리고, 휴대폰에서는 주 칸이 24px쯤이라 점 옆에 붙이면 트로피끼리 · 큰 변동 알약과 겹친다. 그래프 칸 밖의 줄이라 어느 폭에서도 알약 · 줄과 겹치지 않는다
+//   트로피 줄(높이 TR)은 1위를 한 주가 있는 곡이 올라 있을 때만 생긴다 — 그래프 칸(PH)은 그대로 두고 그림만 그만큼 길어진다. 아직 안 그린 주의 트로피는 안 보여도 자리는 미리 잡는다 (달을 넘기는 화면에서 그림 높이가 흔들리지 않게)
 function chartSVG(s, V, o) {
-  const W = o.W || chW(), H = o.H || 250, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58, g = [], lab = [], NC = o.nc || 8, NM = NC / 4;
+  const TR = V.some(v => Array.isArray(v.e.ws) && v.e.ws.some(x => x > 0)) ? 20 : 0;
+  const W = o.W || chW(), H = (o.H || 250) + TR, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58 - TR, g = [], lab = [], NC = o.nc || 8, NM = NC / 4;
   const x = c => L + PW * (c + 0.5) / NC, f1 = v => Math.round(v * 10) / 10;
   for (let m = 0; m < NM; m++) g.push(`<rect x="${f1(L + m * (PW / NM + 1))}" y="${T - 24}" width="${f1(PW / NM - 1)}" height="18" rx="6" fill="#efeaff"/><text x="${f1(L + PW * (m * 2 + 1) / (NM * 2))}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#6a4fe0">${ymOfT(s, o.base + m).m}월</text>`);
   g.push(`<rect x="${L}" y="${T}" width="${PW}" height="${f1(chY(10, T, PH) - T)}" fill="#fff6dc"/>`);
@@ -125,7 +129,7 @@ function chartSVG(s, V, o) {
   const maxC = Math.max(-1, ...V.map(v => (v.e.t0 - o.base) * 4 + v.n - 1));
   // 주 이름: 그린 데까지 진하게, 맨 끝 주는 굵게 (칸이 좁은 휴대폰에서는 글자를 조금 줄인다)
   for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
-  const PIL = [], LN = [];
+  const PIL = [], LN = [], TW = [];
   for (const v of V) {
     const e = v.e, col = CH_COL[(e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
     for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < NC) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH)), i]);
@@ -137,10 +141,13 @@ function chartSVG(s, V, o) {
     const n = Pt.length, st = v.nu && n > 1 ? Pt.slice(0, n - 1) : Pt, sw = o.big ? 3.2 : 3;
     if (st.length > 1) g.push(`<path d="${st.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`);
     if (v.nu && n > 1) g.push(`<path class="ch-seg" pathLength="1" d="M${Pt[n - 2][0]},${Pt[n - 2][1]} L${Pt[n - 1][0]},${Pt[n - 1][1]}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"/>`);
+    // v276: 음악방송 1위를 한 주의 점은 금색으로 칠하고 조금 크게, 트로피 줄에 올릴 것을 모아 둔다 (TW)
+    const ws = Array.isArray(e.ws) ? e.ws : [];
     Pt.forEach((p, i) => {
-      const last = i === n - 1;
+      const last = i === n - 1, tw = ws[p[2]] > 0;
+      if (tw) TW.push({ c: c0 + p[2], n: ws[p[2]], col, nu: !!v.nu && last });
       if (last && v.nu) g.push(`<circle class="ch-halo" cx="${p[0]}" cy="${p[1]}" r="11" fill="${col}" opacity=".18"/>`);
-      g.push(`<circle${last && v.nu ? ' class="ch-pt"' : ''} cx="${p[0]}" cy="${p[1]}" r="${last ? 5.5 : 3.6}" fill="#fff" stroke="${col}" stroke-width="${last ? 3 : 2.4}"/>`);
+      g.push(`<circle${last && v.nu ? ' class="ch-pt"' : ''} cx="${p[0]}" cy="${p[1]}" r="${last ? 5.5 : tw ? 4.6 : 3.6}" fill="${tw ? '#ffc93c' : '#fff'}" stroke="${col}" stroke-width="${last ? 3 : 2.4}"/>`);
     });
     if (o.end) lab.push({ y: Pt[n - 1][1], col, r: e.wk[v.n - 1], pr: v.n > 1 ? e.wk[v.n - 2] : undefined, one: v.n < 2 });
   }
@@ -167,6 +174,13 @@ function chartSVG(s, V, o) {
     const b = best.b; put.push({ x: b.x, y: b.y, w });
     g.push(`<g class="ch-mk${k.nu ? ' nu' : ''}"><rect x="${f1(b.x)}" y="${f1(b.y)}" width="${w}" height="${h}" rx="9" fill="${k.col}"/><text x="${f1(b.x + w / 2)}" y="${f1(b.y + 13)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${N[0]} ${N[1]}</text></g>`);
   }
+  // v276: 트로피 줄 — 주 이름 아래에. 같은 주에 두 곡이 1위를 했으면 한 칸에 나란히 (글자를 조금 줄인다). 방금 그린 주의 트로피는 점과 같이 톡 튀어나온다
+  if (TR) {
+    g.push(`<text x="${L - 8}" y="${T + PH + 65}" text-anchor="end" font-size="10" fill="#8a82a0">음악방송</text>`);
+    const byC = {};
+    for (const k of TW) (byC[k.c] = byC[k.c] || []).push(k);
+    for (const c in byC) { const A = byC[c], fs = A.length > 1 || PW / NC < 20 ? 9.5 : PW / NC < 30 ? 10.5 : 12; g.push(`<text${A.some(k => k.nu) ? ' class="ch-mk nu"' : ''} x="${f1(x(+c))}" y="${T + PH + 65}" text-anchor="middle" font-size="${fs}" font-weight="800">${A.map(k => `<tspan fill="${k.col}">🏆${k.n}</tspan>`).join('')}</text>`); }
+  }
   // 오른쪽: 지금 순위와 지난주보다 오른 · 내린 칸. 순위가 붙어 있으면 글자가 겹치지 않게 위아래로 조금 벌린다
   lab.sort((a, b) => a.y - b.y);
   for (let i = 1; i < lab.length; i++) if (lab[i].y - lab[i - 1].y < 17) lab[i].y = lab[i - 1].y + 17;
@@ -189,7 +203,8 @@ function chartBoxHTML(s, V) {
 // v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
 // v274: bz — 마지막 달에 큰 변동(입소문 · 화제)이 났으면 그 까닭과 순위 변화를 짧게 한 줄로 그래프 아래에 (칸이 많은 창이라 긴 문장은 넣지 않는다). 역주행 곡(e.bk)은 '역주행 흥행'
 // v275: 4주만 도는 역주행 곡(e.n 4)은 한 달짜리 그래프로 (v274 때 시작한 8주짜리 역주행 곡은 e.n이 없어 예전처럼 두 달)
-function chartFinHTML(s, e, bz) {
+// v276: nw — 마지막 달의 큰일(차트 N주 연속 1위 · 차트 1위에 처음 오름)을 짧게 한 줄. 음악방송 1위를 한 곡은 그 아래 '🏆 음악방송 1위 N회' 한 줄 (music.js chartShowN — 주마다 몇 번인지는 그래프의 트로피 줄에)
+function chartFinHTML(s, e, bz, nw) {
   const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0), col = CH_COL[(e.ci || 0) % 3];
   const st = (k, v, c, sub) => `<div class="ch-st"><div class="ch-sk">${k}</div><div class="ch-sv${String(v).length > 6 ? ' sm' : ''}"${c ? ` style="color:${c}"` : ''}>${U.esc(v)}</div>${sub ? `<div class="ch-ss">${U.esc(sub)}</div>` : ''}</div>`;
   const Tl = [st('최고 순위', best ? `${best}위` : '100위 밖', best ? col : ''), st('10위 안', `${W.filter(r => r && r <= 10).length}주`), st('100위 안', `${W.filter(r => r).length}주`)];
@@ -197,12 +212,21 @@ function chartFinHTML(s, e, bz) {
   const debt = e.pay && (e.mine || 0) - (e.my || 0) >= 1e4 ? `<div class="ch-note">내 몫 가운데 ${fmtWon(e.mine - e.my)}은 비용을 갚는 데 들어갔다.</div>` : '';
   const hit = e.hit != null && CHART_HIT_N[e.hit] ? `<div class="ch-hit h${e.hit}">${e.bk ? '역주행' : '이번 곡'} 흥행<b>${CHART_HIT_N[e.hit]}</b></div>` : '';
   const why = bz ? `<div class="ch-bz">${U.esc(`${chartBzTag(bz)} · ${chartBzMove(bz)}`)}</div>` : '';
-  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true, nc: e.n === 4 ? 4 : 8 })}${why}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+  const big = nw && nw.run ? `음원 차트 ${nw.run}주 연속 1위` : nw && nw.c1 ? `발매 ${W.indexOf(1) + 1}주 차에 음원 차트 1위` : '';
+  const sw = typeof chartShowN === 'function' ? chartShowN(e) : 0;
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true, nc: e.n === 4 ? 4 : 8 })}${why}${big ? `<div class="ch-bz">${U.esc(big)}</div>` : ''}${sw ? `<div class="ch-bz tw">🏆 음악방송 1위<b>${sw}회</b></div>` : ''}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
 }
 // v274: 큰 변동이 난 달의 작은 창 (music.js chart_buzz) — 지금까지의 그래프(알약이 붙은 점)와 까닭 · 순위 변화 한 줄
 function chartBuzzHTML(s, e, bz) {
   const W = e.wk || [];
   return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}<div class="ch-bz">${U.esc(chartBzWhy(e, bz))}</div><div class="ch-bz mv">음원 차트 <b>${U.esc(chartBzMove(bz))}</b></div></div>`;
+}
+// v276: 주차별 기사 창 (music.js chart_news) — 위에 지금까지의 그래프(큰 변동 알약 · 트로피 줄), 그 아래 기사 (발매 결과 기사와 같은 틀 — newsHTML · 제목과 본문은 chartNewsHead · chartNewsBody)
+//   넓은 화면에서는 그래프가 기사 안으로 들어가 사진 옆에 나란히 선다 (style.css nw-chw — 위에 따로 두면 창이 한 화면을 넘는다). 그때는 그래프를 조금 낮게 그린다
+//   발매 결과 기사의 아래 버튼 줄(제작 과정 · 무대 · 성과 다시 보기 · 정산서)은 없다 — 이 창의 토스트는 한두 줄뿐이고, 정산은 달마다 기록 줄에 있다
+function chartNewsHTML(s, d, N) {
+  const e = d.e, W = e.wk || [], wide = (window.innerWidth || 0) >= 1000;
+  return `<div class="nw-chw"><div class="ch-fin nw-ch">${chartSVG(s, [{ e, n: W.length }], Object.assign({ base: e.t0, big: true }, wide ? { H: 214 } : null))}</div>${newsHTML(s, d, N)}</div>`;
 }
 // 달을 넘긴 직후 (turnStep): 이번 달에 새로 생긴 주가 있으면 그리기를 시작한다. 그릴 것이 없으면 false
 function chartAnimStart(s, T) {
@@ -1568,7 +1592,8 @@ function showEventRaw() {
   // 결과 기사: 처음 뜰 때 성과를 토스트 줄에 넣어 둔다. 줄 서 있는 창을 모두 넘긴 뒤에 '「제목」 결과' 줄부터 차례로 뜬다 (v175 · v229). 기사 사진 속 캐릭터를 칠한다
   // v192: 기사가 아닌 창도 ev.toasts가 있으면 처음 뜰 때 토스트 줄에 넣어 둔다 (CEO 보고서)
   if (!nw && ev.toasts && !d.tsSeen) { d.tsSeen = 1; try { rtQueue(s, ev.toasts(s, d).filter(Boolean)); } catch (e) { console.error('토스트 오류', e); } }
-  if (nw && !d.tsSeen) { d.tsSeen = 1; try { const N = ev.news(s, d); rtQueue(s, [['📰', N.t ? `「${N.t}」 결과` : '결과', 'h']].concat(newsToasts(N))); } catch (e) { console.error('성과 토스트 오류', e); } }
+  // v276: N.th — 토스트 맨 윗줄 글을 사건이 정한다 (주차별 기사는 '「곡」 소식')
+  if (nw && !d.tsSeen) { d.tsSeen = 1; try { const N = ev.news(s, d); rtQueue(s, [['📰', N.th || (N.t ? `「${N.t}」 결과` : '결과'), 'h']].concat(newsToasts(N))); } catch (e) { console.error('성과 토스트 오류', e); } }
   if (typeof chLoad === 'function' && $('#mcard canvas.lv-chc')) { chLoad(); chPaintAll(); }
 
   // 글자를 적는 창은 바로 적을 수 있게 첫 칸에 커서를 둔다 (Enter로 확인)
@@ -3040,7 +3065,9 @@ function newsUp(what, n) { return ['🏅', `${what} 등급 ↑ · ${n}`, 'g']; }
 //   N.tier: 회사 규모 (없으면 소형 · 인디로 본다). 데뷔곡(N.kind === 'debut')은 한 단계 너그럽게
 // v272: 주 단위 차트를 쓰는 곡(N.wk1 = 'idol' · 'solo' · 'band')은 첫 주 속 순위(N.hx — 100위 아래까지 이어 센 순위)와 그 직업의 컷 표로 본다 (music.js chartGradeWk · CHART_CUT_WK). 차트 밖이어도 그 회사 규모에서는 무난한 성적일 수 있다
 //   속 순위가 없는 창(v271 때 준비된 창)은 보이는 순위로 본다
-function newsGrade(N) { return N.wk1 ? chartGradeWk(N.hx != null ? N.hx : N.peak, N.tier, N.kind === 'debut', N.wins, N.wk1) : chartGrade(N.peak, N.tier, N.kind === 'debut', N.wins); }
+// v276: 주 단위 음악방송을 쓰는 곡(N.ww — 내 아이돌 그룹 · 솔로)은 기사에 첫 주의 1위만 들어온다 (예전엔 활동 내내 한 횟수). 첫 주에 두 번이면 예전의 '세 번'처럼 대성공으로 쳐 준다 — 그래야 기사 등급 비율이 예전과 같다
+//   재 본 것(자동 플레이 · 같은 곡을 두 식으로): 중형 아이돌의 대성공 기사가 예전 44% → 첫 주 세 번 기준이면 38% · 두 번 기준이면 43%, 대형 아이돌 71% → 56% · 68%
+function newsGrade(N) { const w = N.ww && N.wins >= 2 ? Math.max(3, N.wins) : N.wins; return N.wk1 ? chartGradeWk(N.hx != null ? N.hx : N.peak, N.tier, N.kind === 'debut', w, N.wk1) : chartGrade(N.peak, N.tier, N.kind === 'debut', w); }
 function newsHead(N, pick) {
   const A = N.who, T = N.t, pk = N.peak, w = N.wins, g = newsGrade(N);
   // 차트에 든 데뷔곡에는 '아쉬운 성적'을 붙이지 않는다 (무난 아래는 모두 '첫발')
@@ -3071,7 +3098,8 @@ function newsBody(N, pick, ht) {
   const A = N.who, T = N.t, pk = N.peak, w = N.wins, P = [];
   // v271: 주 단위 차트를 쓰는 곡(N.wk1 — 내 아이돌 그룹 · 솔로 · 밴드)은 발매 첫 주 순위다 ('최고'는 8주 뒤 최종 성적 창에서)
   let p = pk ? `${A}의 ${N.what} ${newsQ(T, '이가')} 발매 첫 주 음원 차트 ${N.wk1 ? '' : '최고 '}${pk}위에 올랐다.` : N.wk1 ? `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 발매 첫 주 음원 차트 100위 안에는 들지 못했다.` : `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 음원 차트 100위 안에는 들지 못했다.`;
-  if (w) p += ` 음악방송에서는 ${w}번 1위에 올랐다.`; else if (N.show && pk && pk <= 20) p += ' 음악방송 1위는 아쉽게 놓쳤다.';
+  // v276: 주 단위 음악방송을 쓰는 곡(N.ww — 내 아이돌 그룹 · 솔로)의 1위 횟수는 발매 첫 주 것이다 (둘째 주부터의 1위는 달마다 — 큰일이면 주차별 기사로)
+  if (w) p += ` ${N.ww ? '같은 주 ' : ''}음악방송에서는 ${w}번 1위에 올랐다.`; else if (N.show && pk && pk <= 20) p += ' 음악방송 1위는 아쉽게 놓쳤다.';
   if (N.albums) p += ` 앨범은 ${N.albums.toLocaleString()}장이 팔렸다.`;
   if (N.cn) p += ` ${N.cn}`; // v223: 순위가 그렇게 나온 까닭 한 줄 (팬덤 · 입소문 · 같은 때 나온 곡)
   P.push(p);
@@ -3080,6 +3108,35 @@ function newsBody(N, pick, ht) {
   const e = [N.end || '', N.ag ? newsAgQ(N, pick) : ''].filter(Boolean).join(' ');
   if (e) P.push(e);
   return P;
+}
+// ───── v276: 주차별 기사 (music.js chart_news) — 큰일이 있던 달에 그 곡의 기사 하나 ─────
+// N: music.js chartNewsN이 준 재료 { who, t, e 곡 기록, nw 큰일 { fw 뒤늦게 음악방송 첫 1위를 한 주 · cr N관왕 단계 · c1 차트 1위에 처음 오름 · run 연속 1위 주 수 · wm 이달의 1위 횟수 · ms1 처음 해 본 1위 }, bz 큰 변동, main 제목으로 세울 일, wn 지금까지 음악방송 1위 횟수, show 방송 이름 }
+// 사실만 적는다 (순위 · 1위 횟수 · 까닭 · 관계자 말). 사람들 반응은 댓글에
+function chartNewsHead(N) {
+  const A = N.who, T = N.t, nw = N.nw || {}, bz = N.bz, wn = N.wn, k1 = N.e.wk.indexOf(1) + 1;
+  if (N.main === 'cr') return [`${A}, ${newsQ(T, '으로')} 음악방송 ${wn}관왕`, `${A} ${newsQ(T)} 음악방송 ${wn}관왕…1위 트로피 ${wn}개째`];
+  if (N.main === 'c1') return [`${A} ${newsQ(T)}, 발매 ${k1}주 차에 음원 차트 1위`, `${A}, ${newsQ(T, '으로')} 음원 차트 정상에 올라`];
+  if (N.main === 'fw') return nw.ms1 ? [`${A}, 데뷔 후 첫 음악방송 1위…${newsQ(T, '으로')} 트로피`, `${A}, ${newsQ(T, '으로')} 데뷔 후 첫 음악방송 1위`] : [`${A} ${newsQ(T)}, 발매 ${nw.fw + 1}주 차에 음악방송 1위`, `${A}, ${newsQ(T, '으로')} 뒤늦게 음악방송 1위`];
+  if (N.main === 'run') return [`${A} ${newsQ(T)}, 음원 차트 ${nw.run}주 연속 1위`, `${A} ${newsQ(T)} ${nw.run}주째 음원 차트 정상`];
+  if (N.main === 's') return [`${A} ${newsQ(T)}, 음원 차트 ${bz.r1}위로 급상승`, `${A} ${newsQ(T)}, 화제 속 음원 차트 ${chartBzMove(bz)}`];
+  return [`${A} ${newsQ(T)} 입소문 타고 음원 차트 ${bz.r1}위`, `${A} ${newsQ(T)}, 뒤늦게 입소문…음원 차트 ${chartBzMove(bz)}`];
+}
+function chartNewsBody(N, pick) {
+  const A = N.who, T = N.t, e = N.e, nw = N.nw || {}, bz = N.bz, wn = N.wn, W = e.wk, n = W.length, last = W[n - 1], best = e.best, P = [], p = [];
+  const it = () => p.length ? '이 곡은' : `${A}의 ${newsQ(T, '은는')}`;
+  if (nw.fw != null) p.push(`${josa(A, '이가')} ${newsQ(T, '으로')} 음악방송 '${N.show}'에서 1위에 올랐다. 발매 ${nw.fw + 1}주 차에 받은 ${nw.ms1 ? '데뷔 후 첫' : '이 곡의 첫'} 1위 트로피다.`);
+  if (nw.cr) p.push(nw.fw != null ? `그 뒤로도 1위를 더해 발매 한 달 만에 ${wn}관왕이 됐다.` : `${A}의 ${newsQ(T, '이가')} 음악방송에서 ${wn}번째 1위 트로피를 받았다. 발매 한 달 만에 ${wn}관왕이다.`);
+  if (nw.c1) p.push(`${it()} 발매 ${W.indexOf(1) + 1}주 차에 음원 차트 1위에 올랐다. ${W[0] ? `첫 주 순위는 ${W[0]}위였다.` : '첫 주에는 100위 안에 들지 못했다.'}`);
+  if (nw.run) p.push(`${it()} 음원 차트에서 ${nw.run}주 연속 1위를 지키고 있다.`);
+  // 큰 변동(입소문 · 화제)은 문단을 따로 — 제목으로 세운 일이 큰 변동이면 그 문단이 앞에 온다. 곡 이름은 기사 안의 다른 곳처럼 작은따옴표로
+  const bzP = bz ? `${chartBzWhy(e, bz).split(`「${T}」`).join(`'${T}'`)} 음원 차트 순위는 ${bz.r0 ? `${bz.r0}위에서` : '100위 밖에서'} ${bz.r1}위까지 올랐다.` : '';
+  if (p.length && bzP && (N.main === 'w' || N.main === 's')) P.push(bzP, p.join(' ')); else P.push(p.join(' '), bzP);
+  let q = `발매 ${n}주 차인 지금 음원 차트 순위는 ${last ? `${last}위` : '100위 밖'}${best && best !== last ? `이고, 최고 순위는 ${best}위다` : last ? '다' : '이다'}.`;
+  if (wn > 0 && !nw.cr && nw.fw == null) q += ` 음악방송에서는 지금까지 ${wn}번 1위에 올랐다.`;
+  P.push(q);
+  const say = pick(['팬분들이 만들어 준 결과다. 남은 활동도 좋은 무대로 보답하겠다', '많은 분들이 찾아 들어 주셔서 감사하다', `예상하지 못한 반응에 ${N.solo ? '본인도' : '멤버들도'} 놀라고 있다`]);
+  P.push([n < 8 ? `${josa(A, '은는')} 남은 활동 기간에도 ${N.job === 'band' ? '공연을' : '방송과 무대를'} 이어 간다.` : '', N.ag ? `${N.agW || '소속사'} ${N.ag} 관계자는 "${say}"라고 전했다.` : ''].filter(Boolean).join(' '));
+  return P.filter(Boolean);
 }
 // ───── 기사 댓글 말투 (v173): 반응 줄을 커뮤니티 말투로 (~음 · ~함 · ~듯). 따옴표는 쓰지 않는다 ─────
 // 아는 말은 손으로 쓴 말 중 하나, 모르는 말(파트 이름이 들어간 밴드 반응 등)은 끝을 바꿔 쓴다 (cmEnd)
@@ -3254,6 +3311,8 @@ function newsHTML(s, d, N) {
   const seenC = new Set(), uniq = f => { for (let i = 0; i < 6; i++) { const x = f(); if (!seenC.has(x[0])) { seenC.add(x[0]); return x; } } return null; };
   const L = ((c && c.lines) || []).map(x => uniq(() => [cmSay(evPlain(x).replace(/^"|"$/g, ''), R), x[0] === '\u0005' || x[0] === '\u0006' ? x[0] : ''])).filter(Boolean);
   if (c && c.cmp) { const x = uniq(() => cmCmp(c.cmp, R)); if (x) L.push(x); }
+  // v276: 사건이 댓글을 직접 준 기사(N.cms — 주차별 기사, music.js chart_news): 커뮤니티 말투 글을 그대로 쓴다
+  if (!L.length && N.cms) for (const x of N.cms) if (!seenC.has(x)) { seenC.add(x); L.push([x, '\u0005']); }
   // 작품(드라마 · 영화 · 애니 · 남의 무대, v174): 카드 반응 줄이 없으면 영상 댓글(plioComments)을 그대로 쓴다. 분위기와 다른 의견(\u0007)에 싫어요가 붙는다
   if (!L.length && N.pl && typeof plioComments === 'function') plioComments(N.pl).slice(0, 5).forEach(x => L.push([x.x, x.dn > x.up * 0.3 ? '\u0007' : '']));
   const rk = m => m === mood ? 0 : m ? 2 : 1;
@@ -3269,7 +3328,7 @@ function newsToasts(N) {
   if (N.heads) return (N.ts || []).filter(Boolean); // 작품 기사(v174): 사건이 준 것만
   // v251: 순위 토스트 색도 그 회사의 컷으로 (성공부터 초록, 무난은 색 없음, 아쉬움은 빨강)
   const gr = newsGrade(N), T = [N.peak ?['🎵', `음원 차트 ${N.wk1 ? '첫 주' : '최고'} ${N.peak}위`, gr >= 2 ? 'g' : gr >= 1 ? '' : 'b'] : ['🎵', `음원 차트 ${N.wk1 ? '첫 주 ' : ''}100위 밖`, N.wk1 && gr >= 2 ? 'g' : N.wk1 && gr >= 1 ? '' : 'b']]; // v271: N.wk1 — 주 단위 차트를 쓰는 곡은 첫 주 순위 · v272: 차트 밖이어도 그 회사 규모에서 무난하면 빨갛게 칠하지 않는다
-  if (N.wins) T.push(['🏆', `음악방송 1위 ${N.wins}회`, 'g']);
+  if (N.wins) T.push(['🏆', `${N.ww ? '첫 주 ' : ''}음악방송 1위 ${N.wins}회`, 'g']);
   return T.concat((N.ts || []).filter(Boolean));
 }
 // 결과 창 본문: 기사 + 그 아래 버튼 한 줄 (제작 과정 · 무대 다시 보기 · 성과 다시 보기 · 정산서) + 덧붙이는 글

@@ -792,6 +792,24 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .ch-bz { margin-top: var(--sp-2); text-align: center; font-size: var(--fs-3); color: var(--ink2); }
 .ch-bz.mv { font-weight: 700; }
 .ch-bz.mv b { margin-left: var(--sp-1); font-size: var(--fs-4); font-weight: 800; color: var(--ink); }
+/* v276: 최종 성적 창의 '🏆 음악방송 1위 N회' 줄(tw) · 주차별 기사 창(music.js chart_news) 위의 그래프(nw-ch) */
+.ch-bz.tw { font-weight: 700; }
+.ch-bz.tw b { margin-left: var(--sp-2); font-size: var(--fs-4); font-weight: 800; color: #a86f00; }
+.nw-ch { margin-bottom: var(--sp-2); }
+/* 넓은 화면: 그래프가 기사 카드 안으로 들어가 사진 옆에 선다 — 카드 테두리는 바깥 상자(nw-chw)가 그리고, 기사(news)의 칸들은 그 상자의 격자에 바로 놓인다. 매체 · 제목 · 기자 → 사진 | 그래프 → 본문 → 댓글 */
+@media (min-width: 1000px) {
+  .nw-wide .nw-chw { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); column-gap: var(--sp-4); border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: var(--sp-3) var(--sp-4) var(--sp-2); margin-bottom: var(--sp-2); }
+  .nw-wide .nw-chw .news { display: contents; }
+  .nw-wide .nw-chw .nw-top { order: 1; }
+  .nw-wide .nw-chw .nw-h { order: 2; }
+  .nw-wide .nw-chw .nw-by { order: 3; }
+  .nw-wide .nw-chw .nw-ph { order: 4; grid-column: 1; align-self: center; }
+  .nw-wide .nw-chw .nw-ch { order: 5; grid-column: 2; align-self: center; margin-bottom: 0; }
+  .nw-wide .nw-chw:not(:has(.nw-ph)) .nw-ch { grid-column: 1 / -1; }
+  .nw-wide .nw-chw .nw-b { order: 6; grid-column: 1 / -1; margin-top: var(--sp-3); }
+  .nw-wide .nw-chw .nw-b p:last-child { margin-bottom: var(--sp-2); }
+  .nw-wide .nw-chw .nw-cm { order: 7; }
+}
 @media (max-width: 700px) { .ch-sts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v125: 그림 캐릭터 (img/ch 부품을 겹쳐 그린 캔버스). 그림이 준비되면 도트 캐릭터 대신 보인다 */
 .lv-ch { display: block; position: relative; line-height: 0; }
