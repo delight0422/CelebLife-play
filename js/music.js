@@ -103,6 +103,7 @@ function chartRank(s, sc, fans, quiet) {
 //   재 본 것(K 5.6): 팬 30만 · 100만 · 200만 × 곡 점수 65 · 75 · 85 아홉 칸의 평균이 예전의 0.94배(칸마다 0.75 ~ 1.14배), 자동 플레이(아이돌 · 솔로 · 밴드 봇 42명)에서 팬 30만 넘는 곡 394개의 평균이 1.03배
 // s.chart 한 줄: { id 곡 열쇠(결과 카드 card.cid와 같다), job, title, who 가수 · 팀 이름, gn 팀 이름 · ag 소속사 · st 소속 상태(그 팀 · 그 소속 그대로인지 볼 때), t0 발매한 달, wk 주별 순위(100위 밖은 null),
 //   sc · pure · pot · q · wom 모형 값, f 마지막으로 본 팬 수, tier 회사 등급, best 최고 순위, pay 음원 몫을 정산받는 곡인가, rev 음원 매출 합계(나누기 전) · mine 내 몫 합계 · my 비용을 갚고 실제로 받은 돈, ci 그래프 줄 색 번호, nw · nt 이번 달에 새로 생긴 주 수 · 그달, fin 8주가 찬 달 }
+//   v272 · v273: x1 첫 주 속 순위, gt · db · wn 평가 기준(회사 규모 · 데뷔곡인가 · 음악방송 1위 횟수), hj 8주 뒤에 흥행을 정하는 곡인가(v273부터 낸 곡), ps 주마다 더한 화력, fc '아쉬움'이면 흥행 실패로 세는 곡인가, hit 8주 뒤 흥행 등급
 const CHART_WK = { n: 8, fan: [1.00, 0.94, 0.88, 0.82, 0.60, 0.42, 0.29, 0.20], rMin: 0.03, rPow: 0.45, rTier: 0.04, wom: 0.03, late: 0.85, K: 5.6 };
 // ───── v272: 주 단위 차트를 쓰는 곡의 평가 · 흥행 실패는 회사 규모에 맞춰, 100위 아래까지 이어 센 '속 순위'로 본다 ─────
 // 사용자: "흥행 실패/아쉬운 성적 저건 원래 기획사 규모마다 차등을 줬었지 않아? 그 기준조차 지금 너무 높아진 거면 줄여주고 그게 제대로 안 돼 있었으면 일단 그것부터 구현한 다음에 비율을 다시 맞춰줘"
@@ -113,13 +114,13 @@ function chartRankXOf(pw) {
   for (let i = 1; i < L.length; i++) if (pw >= L[i][1]) { const f = Math.log(L[i - 1][1] / pw) / Math.log(L[i - 1][1] / L[i][1]); return Math.max(L[i - 1][0] >= 100 ? 101 : 1, Math.round(L[i - 1][0] * Math.pow(L[i][0] / L[i - 1][0], f))); }
   return 999;
 }
-// CHART_CUT_WK[직업][회사 규모] = [대성공 · 성공 · 무난]까지의 첫 주 속 순위. 그 아래는 아쉬움 = 흥행 실패. 회사 규모는 CHART_CUT과 같다 (0 인디 · 1 소형 · 2 중형 · 3 대형, 데뷔곡은 한 단계 작은 회사의 줄)
+// CHART_CUT_WK[직업][회사 규모] = [대성공 · 성공 · 무난]까지의 첫 주 속 순위. 그 아래는 아쉬움 (v273: 이 표는 발매 기사의 첫 주 평가에만 쓴다 — 흥행 실패는 8주 뒤 CHART_HIT_WK로 정한다). 회사 규모는 CHART_CUT과 같다 (0 인디 · 1 소형 · 2 중형 · 3 대형, 데뷔곡은 한 단계 작은 회사의 줄)
 //   규모가 클수록 컷이 좁아지고, 클수록 더 가파르게 좁아진다 (무난 컷: 아이돌 260 → 180 → 90 → 30 — 한 단계마다 0.7배 · 0.5배 · 0.33배). 대형은 팬이 많아 첫 주 순위가 예전 순위와 거의 같으니 예전 컷(3 · 10 · 30) 그대로다
 //   직업마다 줄이 다른 까닭: 같은 소형 기획사라도 아이돌 그룹은 그룹 팬이 0에서 시작해 첫 주에 대중에게 닿는 폭이 가장 좁고(소형 아이돌의 가운데 팬 3만), 솔로는 다른 일로 모은 내 팬까지 받쳐 준다(소형 솔로의 가운데 팬 7만) — 한 표로는 두 쪽을 같이 못 맞췄다 (소형 아이돌 · 소형 솔로가 9~12%p씩 어긋났다)
 //   맞춘 방법: 자동 플레이(아이돌 · 솔로 · 밴드 봇 206명, 곡 6,833개)에서 같은 곡을 예전 식 순위 + CHART_CUT과 첫 주 속 순위 + 이 표로 나란히 평가해, 묶음마다 네 등급의 비율이 예전과 같아지는 컷을 골랐다
 //   평범한 봇의 등급 비율(대성공 · 성공 · 무난 · 아쉬움 %, 예전 → 지금): 소형 아이돌 25·35·21·19 → 19·37·25·19, 중형 아이돌 54·31·11·4 → 54·30·11·4, 소형 솔로 10·37·30·23 → 11·37·29·23, 중형 솔로 35·38·14·13 → 38·35·14·13,
 //     인디 솔로 5·21·22·51 → 7·17·23·52, 소형 밴드 43·34·14·9 → 42·37·13·9, 중형 밴드 57·27·9·7 → 59·24·9·8, 인디 밴드 6·3·10·81 → 6·3·10·81. 컷을 따로 두지 않았다면(CHART_CUT 그대로) 아쉬움이 소형 아이돌 19 → 44% · 소형 솔로 23 → 33% · 소형 밴드 9 → 17%였다
-//   흥행 실패(아쉬움과 같은 기준): 소형 아이돌 19%(예전 '60위 밖'으로는 40%) · 중형 아이돌 4%(4%) · 소형 밴드 9%(예전 '차트 밖' 9%) · 중형 밴드 8%(3%)
+//   v272 때의 흥행 실패(첫 주 아쉬움과 같은 기준이었다 — v273부터는 8주 뒤에 정한다): 소형 아이돌 19%(예전 '60위 밖'으로는 40%) · 중형 아이돌 4%(4%) · 소형 밴드 9%(예전 '차트 밖' 9%) · 중형 밴드 8%(3%)
 const CHART_CUT_WK = {
   idol: [[35, 150, 260], [35, 100, 180], [13, 50, 90], [3, 10, 30]],
   solo: [[25, 70, 150], [25, 70, 115], [12, 40, 75], [3, 10, 30]],
@@ -131,12 +132,39 @@ function chartGradeWk(hx, tier, debut, wins, job) {
   const g = !hx ? 0 : hx <= C[0] ? 3 : hx <= C[1] ? 2 : hx <= C[2] ? 1 : 0;
   return Math.max(g, wins >= 3 ? 3 : wins > 0 ? 2 : 0);
 }
-// 발매 때: 그 곡을 어느 기준으로 평가할지 곡 기록에 적어 두고(gt 회사 규모 — 기사의 N.tier와 같은 값 · db 데뷔곡인가 · wn 음악방송 1위 횟수) 첫 주 등급을 돌려준다. 등급 0(아쉬움) = 흥행 실패
-function chartJudge(e, tier, debut, wins) { e.gt = tier || 0; e.db = debut ? 1 : 0; e.wn = wins || 0; return chartGradeWk(e.x1, e.gt, e.db, e.wn, e.job); }
-// 첫 주에 흥행 실패로 센 곡이 뒤늦게 올라 '아쉬움'을 벗어났으면(그때까지 가장 좋은 속 순위 e.bx로 본다) 실패로 세지 않는다. 그 뒤로 새 곡을 내지 않았을 때만 — 줄 서 있던 '가라앉은 연습실'도 거둔다
-function chartUnflop(s, e, t) {
-  if (!e.flop || !t || e.job === 'solo' || t.lastRelT !== e.t0 || chartGradeWk(e.bx, e.gt != null ? e.gt : e.tier, e.db, e.wn, e.job) === 0) return;
-  e.flop = 0; t.relFlops = 0; s.queue = s.queue.filter(q => !(q.id === 'team_flop' && q.d && q.d.k === e.job));
+// 발매 때: 그 곡을 어느 기준으로 평가할지 곡 기록에 적어 둔다 (gt 회사 규모 — 기사의 N.tier와 같은 값 · db 데뷔곡인가 · wn 음악방송 1위 횟수 · fc 8주 뒤 '아쉬움'이면 흥행 실패로 세는 곡인가). 8주 뒤 흥행 판정(chartHit)이 이 기준을 본다
+function chartJudge(e, tier, debut, wins, fc) { e.gt = tier || 0; e.db = debut ? 1 : 0; e.wn = wins || 0; e.fc = fc ? 1 : 0; }
+// ───── v273: 흥행(대성공 · 성공 · 무난 · 아쉬움)은 8주가 끝난 뒤 '두 달 동안 얼마나 들었나'로 한 번만 정한다 ─────
+// 사용자: "애초에 흥행 실패 판정 자체를 그냥 활동이 전부 끝난 후에 그 성적을 기준으로 하면 안 됨?" → "ㅇㅋ 최종 성적 기준으로 ㄱㄱ"
+// 발매 때는 기사만 첫 주 성적으로 평가하고(CHART_CUT_WK), 흥행 실패 · 팀 분위기는 건드리지 않는다. 8주가 차서 최종 성적 창이 줄 설 때 흥행 등급을 정하고, '아쉬움'이면 그때 흥행 실패로 센다 (teamHit)
+// 재는 것: 8주 동안의 화력을 모두 더한 값(e.ps — 음원 매출이 따라가는 값). 최고 순위로 재면 팬 많은 팀은 늘 첫 주가 최고라 첫 주 판정과 다를 것이 없다. 더한 값으로 재야 첫 주만 반짝한 곡과 오래 버틴 곡이 갈린다
+//   더한 값을 주 수로 나눠(한 주 평균 화력) 속 순위로 바꿔서 본다 (chartHitX — '8주 내내 이 순위에 있었던 셈'). 그래야 기준 표를 순위로 읽을 수 있다. 화면에는 이 순위도 기준도 보이지 않는다
+// CHART_HIT_WK[직업][회사 규모] = [대성공 · 성공 · 무난]까지의 8주 평균 속 순위. 그 아래는 아쉬움. 줄 고르는 법 · 음악방송 1위 규칙은 CHART_CUT_WK와 같다 (0 인디 · 1 소형 · 2 중형 · 3 대형, 데뷔곡은 한 단계 작은 회사의 줄, 음악방송 1위 3회면 대성공 · 1회면 성공)
+//   첫 주 컷(CHART_CUT_WK)보다 숫자가 1.1~1.3배쯤 크다: 팬 화력이 8주 동안 줄어서(주 평균이 첫 주의 0.64배) 8주 평균 순위가 첫 주 순위보다 낮게 나오기 때문이다 (소형 아이돌의 가운데 값: 첫 주 85위 → 8주 평균 95위)
+//   규모가 클수록 컷이 좁아지고, 클수록 더 가파르게 좁아진다 (무난 컷: 아이돌 310 → 215 → 100 → 38 — 한 단계마다 0.69배 · 0.47배 · 0.38배)
+//   맞춘 방법: 자동 플레이(아이돌 244명 · 솔로 140명 · 밴드 194명, 8주를 채운 곡 17,573개)에서 줄마다 8주 뒤 등급의 비율이 v272의 첫 주 등급 비율과 같아지는 컷을 골랐다
+//   평범한 봇의 등급 비율(대성공 · 성공 · 무난 · 아쉬움 %, 첫 주 → 8주 뒤): 소형 아이돌 19·40·23·18 → 19·41·23·18, 중형 아이돌 46·30·15·9 → 47·30·15·9, 소형 솔로 12·38·30·20 → 12·38·29·21, 중형 솔로 31·44·18·8 → 31·43·18·8,
+//     인디 솔로 6·16·23·56 → 6·16·22·57, 소형 밴드 46·33·12·9 → 46·32·13·9, 중형 밴드 63·19·11·7 → 63·20·10·7, 인디 밴드 7·12·16·65 → 6·13·15·66. 첫 주 등급과 8주 뒤 등급이 다른 곡은 100곡에 5~8곡이다 (오른 곡 · 내린 곡이 비슷하게)
+//   흥행 실패(v272 첫 주 기준 → 8주 뒤 기준): 소형 아이돌 18 → 18% · 중형 아이돌 9 → 9% · 소형 밴드 9 → 9% · 중형 밴드 7 → 7% · 인디 밴드 40 → 41%
+const CHART_HIT_WK = {
+  idol: [[40, 170, 310], [40, 115, 215], [17, 60, 100], [5, 13, 38]],
+  solo: [[35, 88, 195], [35, 88, 150], [16, 53, 92], [5, 13, 38]],
+  band: [[34, 100, 235], [34, 100, 180], [19, 54, 100], [5, 13, 38]],
+};
+const CHART_HIT_N = ['아쉬움', '무난', '성공', '대성공'];
+function chartHitX(e) { return chartRankXOf((e.ps || 0) / CHART_WK.n); }
+function chartHitGrade(e) {
+  const C = (CHART_HIT_WK[e.job] || CHART_HIT_WK.solo)[U.clamp(Math.round(e.gt || 0) - (e.db ? 1 : 0), 0, 3)], hx = chartHitX(e);
+  const g = hx <= C[0] ? 3 : hx <= C[1] ? 2 : hx <= C[2] ? 1 : 0;
+  return Math.max(g, e.wn >= 3 ? 3 : e.wn > 0 ? 2 : 0);
+}
+// 8주가 찼다: 흥행 등급을 곡 기록에 적고(e.hit), 그 팀이 그대로 있으면 팀 분위기에 알린다 (솔로는 팀이 없어 등급만 적는다)
+// v271 · v272 때 낸 곡(e.hj 없음)은 발매 때 이미 흥행 실패를 셌으니 여기서 다시 세지 않는다 — 최종 성적 창에 흥행 줄도 없다
+function chartHit(s, e) {
+  if (!e.hj || e.hit != null) return;
+  e.hit = chartHitGrade(e);
+  const t = e.job === 'solo' ? null : chartNow(s, e).t;
+  if (t) teamHit(s, e.job, t, e.hit, e.hit === 0 && !!e.fc);
 }
 function chartText1(peak) { return peak ? `음원 차트 첫 주 ${peak}위` : '음원 차트 첫 주 100위 밖'; }
 function chartRk(r) { return r ? `${r}위` : '100위 밖'; }
@@ -178,7 +206,8 @@ function chartStart(s, o) {
   else if (peak && peak <= 30 && w.pub >= w.fd * 4) cn = '팬이 아닌 사람들 사이에서도 입소문을 탔다.';
   else if (!peak && o.fans >= 3e4) cn = '팬들은 열심히 들었지만 대중의 귀에는 닿지 못했다.';
   e.wk.push(peak); e.best = peak || 0;
-  e.x1 = chartRankXOf(w.pw) + (r0 && by ? peak ? peak - r0 : 101 - r0 : 0); e.bx = e.x1; // v272: 첫 주 속 순위 (업계 인물에게 밀린 만큼 더한다 — 밀려서 차트 밖으로 나갔으면 101위로)
+  e.x1 = chartRankXOf(w.pw) + (r0 && by ? peak ? peak - r0 : 101 - r0 : 0); // v272: 첫 주 속 순위 (업계 인물에게 밀린 만큼 더한다 — 밀려서 차트 밖으로 나갔으면 101위로)
+  e.hj = 1; e.ps = Math.round(w.pw); // v273: 8주 뒤에 흥행을 정하는 곡 — 주마다 화력을 더해 둔다 (업계 인물에게 밀린 것은 순위에만 든다)
   L.push(e);
   return { e, peak, pw: w.pw, pub: w.pub, fd: w.fd, pure, cn };
 }
@@ -212,7 +241,7 @@ function chartBest(s, e, r, st) {
   if (t && e.job !== 'idol' && (!t.bestPeak || r < t.bestPeak)) t.bestPeak = r;
   if (t && e.job === 'band' && t.c0 && t.st === 'signed' && (!t.c0.best || r < t.c0.best)) t.c0.best = r;
   if (t && e.job === 'band' && r === 1) bandMoodEv(s, 'no1');
-  // 팀 사기(teamRel): 그 뒤로 새 곡을 내지 않았으면 가장 좋은 순위로 고친다 (v272: 흥행 실패를 되돌리는 일은 속 순위로 주마다 본다 — chartUnflop)
+  // 팀의 지난 곡 최고 순위(t.lastPeak): 그 뒤로 새 곡을 내지 않았으면 가장 좋은 순위로 고친다 (v273: 흥행 실패 · 멤버 의욕은 이 순위가 아니라 8주 뒤 흥행 등급으로 정한다 — chartHit)
   if (t && e.job !== 'solo' && t.lastRelT === e.t0) t.lastPeak = r;
   chartMs(s, e, r);
 }
@@ -240,8 +269,8 @@ function chartMonth(s) {
     if (to > i0) {
       const st = chartNow(s, e); e.f = st.fans; e.tier = st.tier;
       let rev = 0, got = 0;
-      // v272: 주마다 속 순위도 본다 — 그때까지 가장 좋은 속 순위(e.bx)가 오르면 흥행 실패를 되돌릴지 살핀다
-      while (e.wk.length < to) { const pw = chartWkPw(e, st.fans, st.tier).pw, r = chartRankOf(pw), hx = chartRankXOf(pw); e.wk.push(r); rev += chartWkRev(r); if (r && (!e.best || r < e.best)) chartBest(s, e, r, st); if (!e.bx || hx < e.bx) { e.bx = hx; chartUnflop(s, e, st.t); } }
+      // v273: 주마다 화력을 더해 둔다 (8주 뒤 흥행 판정에 쓴다 — chartHit). v272의 '뒤늦게 오르면 흥행 실패를 되돌리기'는 없앴다: 이제 발매 때 세지 않으니 되돌릴 것이 없다
+      while (e.wk.length < to) { const pw = chartWkPw(e, st.fans, st.tier).pw, r = chartRankOf(pw); e.wk.push(r); rev += chartWkRev(r); if (e.hj) e.ps = Math.round((e.ps || 0) + pw); if (r && (!e.best || r < e.best)) chartBest(s, e, r, st); }
       e.nw = to - i0; e.nt = s.t;
       // 음원 몫: 발매 때 정산받던 곡만 (인디 밴드는 발매 때도 음반 · 음원 정산이 없다). 그 팀 · 그 소속을 떠났으면 매출만 적고 내 몫은 없다
       if (e.pay && rev > 0) {
@@ -252,12 +281,14 @@ function chartMonth(s) {
       addLog(s, `「${e.title}」 음원 차트 ${mo}월: ${same ? `내내 ${chartRk(M[0])}` : `${chartRk(M[0])} → ${chartRk(M[M.length - 1])}`}${got > 0 ? ` · 음원 정산 +${fmtWon(got)}` : ''}`, 'career');
       { const lg = s.log[s.log.length - 1]; lg.e = 'chart_wk'; lg.c = '음원 성적'; }
     }
-    if (e.wk.length >= W.n) { e.fin = s.t; queueEv(s, 'chart_fin', 0, { e: JSON.parse(JSON.stringify(e)) }, true); }
+    if (e.wk.length >= W.n) { e.fin = s.t; chartHit(s, e); queueEv(s, 'chart_fin', 0, { e: JSON.parse(JSON.stringify(e)) }, true); }
   }
 }
 function chartFinText(e) {
   const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0);
-  return best ? `「${e.title}」 음원 차트 8주 성적: 최고 ${best}위 · 10위 안 ${W.filter(r => r && r <= 10).length}주 · 100위 안 ${W.filter(r => r).length}주` : `${josa(`「${e.title}」`, '은는')} 8주 동안 음원 차트 100위 안에 들지 못했다.`;
+  // v273: 흥행 등급이 정해진 곡은 끝에 한마디 (화력 합계 · 기준은 적지 않는다)
+  const hit = e.hit != null ? `이번 곡 흥행: ${CHART_HIT_N[e.hit]}` : '';
+  return best ? `「${e.title}」 음원 차트 8주 성적: 최고 ${best}위 · 10위 안 ${W.filter(r => r && r <= 10).length}주 · 100위 안 ${W.filter(r => r).length}주${hit ? ` · ${hit}` : ''}` : `${josa(`「${e.title}」`, '은는')} 8주 동안 음원 차트 100위 안에 들지 못했다.${hit ? ` ${hit}` : ''}`;
 }
 // 최종 성적 창: 8주 그래프와 숫자만 보여 준다 (공개 뒤 사람들 반응은 커뮤니티 · 영상 플랫폼 창에만 — 여기에는 넣지 않는다). 고를 것은 없지만 창으로 띄운다 (keepPop). 같은 달에 두 곡이 끝나면 창도 둘
 // 곡 기록은 사건에 통째로 실어 온다(d.e). 진행 목록(s.chart)의 그 줄은 이 창을 넘길 때 뺀다 — 창이 준비될 때(init) 빼면 달을 넘기는 화면이 마지막 네 주를 그리기도 전에 사라진다
@@ -1534,7 +1565,7 @@ function idolRelease(s, t, c, debut, a) {
   MK.forEach(m => { if (gain[m] > 0) gain[m] = Math.round(gain[m] * idolFanK(g.f[m])); }); // v252
   MK.forEach(m => { g.f[m] = U.clamp(g.f[m] + gain[m], 0, FANCAP[m]); });
   const wins = showWins(sc, groupFans(g)), ht = hitTrend(s, c, peak, wins);
-  ck.e.flop = chartJudge(ck.e, t.tier, debut, wins) === 0 ? 1 : 0; // v272: 흥행 실패 = 그 회사 규모의 기준으로 '아쉬움' (기사 평가와 같은 기준 — 예전엔 규모와 상관없이 60위 밖). 뒤늦게 오르면 chartUnflop이 되돌린다
+  chartJudge(ck.e, t.tier, debut, wins, 1); // v272 · v273: 흥행 실패 = 그 회사 규모의 기준으로 '아쉬움' (예전엔 규모와 상관없이 60위 밖). 발매 때는 기준만 적어 두고, 8주 뒤에 정한다 (chartHit)
   // 내 개인 팬 (v94): 외모 · 스타성, 그리고 노래(랩) · 춤 실력이 좋을수록 그룹 팬 중에서 나를 좋아하는 사람이 많다
   const share = U.clamp(0.3 + ((p.tal.looks * 0.4 + p.tal.star * 0.3 + Math.max(lv(p, 'vocal'), lv(p, 'rap')) * 0.15 + lv(p, 'dance') * 0.15) - 45) / 80, 0.12, 0.85) * 3 / (g.members.length + 1) * (1 + ob.part);
   const my = {};
@@ -1581,7 +1612,7 @@ function idolRelease(s, t, c, debut, a) {
   addWork(s, { type: debut ? '데뷔 앨범' : '앨범', title, by: g.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card });
   chartMs(s, ck.e, peak); // v271: 처음 해 본 1위 (2주째부터 1위에 오르면 그 주에 남긴다 — chartBest)
   for (const id of g.members) { const m = s.people[id]; if (m) bond(s, m, sc >= 65 ? 3 : 1); }
-  return { sc, peak, wins, albums, gain, my, pay, title, cm: comments(sc, away ? '' : actNick(s, 'idol')), wrote, debt: t.debt, card, lyD, cn: ck.cn, pw: ck.pw, away, stale, gain0, hx: ck.e.x1, flop: !!ck.e.flop };
+  return { sc, peak, wins, albums, gain, my, pay, title, cm: comments(sc, away ? '' : actNick(s, 'idol')), wrote, debt: t.debt, card, lyD, cn: ck.cn, pw: ck.pw, away, stale, gain0, hx: ck.e.x1 };
 }
 // v259: 내가 빠진 컴백의 까닭 말 (r.away: 1 임신 · 2 산후조리)
 function idolAwayW(r) { return r && r.away === 1 ? '임신 중이라' : '산후조리 중이라'; }
@@ -1724,7 +1755,7 @@ E({
   id: 'idol_cbres', cat: '앨범 성적', title: '앨범 성적표', tag: 'career',
   plio: (s, d) => typeof plioSong === 'function' ? plioSong(s, d, 'idol') : null,
   live: (s, d) => d.card && d.card.live,
-  init(s, d) { const t = s.tracks.idol; if (t.st !== 'active') { d.skip = true; return; } d.r = idolRelease(s, t, d.c, d.debut, d.a || null); d.card = d.r.card; if (typeof npcClashDue === 'function') npcClashDue(s, 'idolg', d.r.sc, d.r.title, d.r.pw); teamRel(s, 'idol', t, d.r.peak, d.r.flop); },
+  init(s, d) { const t = s.tracks.idol; if (t.st !== 'active') { d.skip = true; return; } d.r = idolRelease(s, t, d.c, d.debut, d.a || null); d.card = d.r.card; if (typeof npcClashDue === 'function') npcClashDue(s, 'idolg', d.r.sc, d.r.title, d.r.pw); teamRel(s, 'idol', t, d.r.peak); },
   // v154: 성적표 위에 '제작 과정' 배너
   // v172 시안: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 순위 · 팬 · 정산 같은 숫자는 창이 뜰 때 토스트로
   html: (s, d) => d.card && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.idol_cbres.news(s, d)) : '',
@@ -1860,19 +1891,30 @@ function myTeams(s) {
   return L;
 }
 function teamOf(s, k) { return myTeams(s).find(x => x.k === k) || null; }
-// 곡 성적을 기억해 둔다 (멤버 의욕). 흥행에 실패하면 가끔 '가라앉은 연습실' 사건이 다음 달에 난다
-function teamRel(s, k, t, peak, flop) {
-  t.lastRelT = s.t; t.lastPeak = peak || 0; t.relFlops = flop ? (t.relFlops || 0) + 1 : 0; // 아이돌 트랙의 flops(해체 위기용)와 따로
+// 곡을 냈다: 낸 달과 첫 주 순위만 적어 둔다
+// v273: 발매 때는 흥행 실패를 세지 않는다 (relFlops를 올리지도, 0으로 되돌리지도 않는다) — 8주 뒤 teamHit이 한다
+//   예전 저장: 지난 곡의 흥행 등급(lastHit)이 아직 없으면, 지난 곡의 최고 순위를 예전 기준(50위 안이면 좋은 성적)으로 한 번 옮겨 적는다 — 곧 새 곡의 첫 주 순위가 lastPeak를 덮어쓰기 때문
+function teamRel(s, k, t, peak) {
+  if (t.lastHit == null) { t.lastHit = t.lastPeak && t.lastPeak <= 50 ? 2 : 1; t.hitT = t.lastRelT != null ? t.lastRelT : s.t; }
+  t.lastRelT = s.t; t.lastPeak = peak || 0;
+}
+// v273: 곡의 8주가 끝나 흥행 등급이 정해졌다 (chartHit). g: 3 대성공 · 2 성공 · 1 무난 · 0 아쉬움, flop: 흥행 실패로 세는가 (아쉬움 — 인디 밴드는 발매 때 팬도 줄었을 때만)
+//   멤버 의욕이 이 등급을 본다 (mateMot). 흥행에 실패하면 가끔 '가라앉은 연습실' 사건이 다음 달에 난다 (최종 성적 창을 넘긴 뒤)
+function teamHit(s, k, t, g, flop) {
+  t.lastHit = g; t.hitT = s.t; t.relFlops = flop ? (t.relFlops || 0) + 1 : 0; // 아이돌 트랙의 flops(해체 위기용)와 따로
   const tm = teamOf(s, k);
   if (flop && tm && tm.mem.length && U.chance(0.5) && !hasQ(s, 'team_flop')) queueEv(s, 'team_flop', 1, { k });
 }
 function idolMain(g, m) { const p = (g.pos || {})[m.id] || ''; return p.includes('래퍼') ? 'rap' : p.includes('댄서') ? 'dance' : 'vocal'; }
 // 멤버의 의욕: 슬럼프 · 사이가 틀어짐 · 연달아 흥행 실패 · 먹고살 걱정이면 0.6, 친하거나 최근 성적이 좋거나 힘을 받았으면 1.2
+// v273: '최근'은 지난 곡의 흥행이 정해진 때(hitT — 발매 8주 뒤)부터 1년, '성적이 좋다'는 지난 곡의 흥행 등급이 성공 이상(lastHit) — 예전엔 규모와 상관없이 최고 순위 50위 안이었다
+//   예전 저장에서 아직 새 곡을 내지 않은 팀(hitT · lastHit 없음)은 예전 기준 그대로 본다 (지난 곡을 낸 때 · 최고 순위 50위 안)
 function mateMot(s, tm, m) {
-  const t = tm.t, recent = t.lastRelT != null && s.t - t.lastRelT <= 12;
+  const t = tm.t, hT = t.hitT != null ? t.hitT : t.lastRelT, recent = hT != null && s.t - hT <= 12;
+  const good = t.lastHit != null ? t.lastHit >= 2 : !!t.lastPeak && t.lastPeak <= 50;
   const worry = tm.k === 'band' && t.st === 'indie' && t.months >= 36 && t.b.f < 2000;
   if ((m.slumpT || 0) > s.t || m.aff < 30 || (recent && (t.relFlops || 0) >= 2) || worry) return 0.6;
-  if (m.aff >= 65 || (recent && t.lastPeak && t.lastPeak <= 50) || (m.motT || 0) > s.t) return 1.2;
+  if (m.aff >= 65 || (recent && good) || (m.motT || 0) > s.t) return 1.2;
   return 1;
 }
 // 멤버도 나처럼 재능만큼 클 여지가 있다 (예전에는 들어올 때 실력에서 조금 위가 끝이라 몇 년을 해도 거의 안 컸다)
@@ -2557,10 +2599,11 @@ E({
     if (d.gain > 0) d.gain = Math.round(d.gain * bandFanK(t.b.f)); // v252
     t.b.f = Math.max(0, t.b.f + d.gain);
     // 흥행 실패: 소속사가 있는데 성적이 그 회사 규모의 기준으로 '아쉬움'이거나, 인디인데 성적이 '아쉬움'이고 팬도 오히려 줄었을 때 (멤버 의욕 · '가라앉은 연습실')
-    // v272: 예전엔 규모와 상관없이 '차트 100위 밖'이었다 — 기사 평가와 같은 기준으로 (회사 규모는 기사의 N.tier와 같은 값 · 첫 곡은 한 단계 너그럽게). 뒤늦게 오르면 chartUnflop이 되돌린다
-    const fl = chartJudge(ck.e, t.st === 'signed' ? t.tier : bandLb(s) ? coTier(bandLb(s), 'label') : 0, !t.rel, 0) === 0 && (t.st === 'signed' || d.gain <= 0);
-    teamRel(s, 'band', t, d.peak, fl);
-    ck.e.flop = fl ? 1 : 0; d.hx = ck.e.x1;
+    // v272: 예전엔 규모와 상관없이 '차트 100위 밖'이었다 — 회사 규모에 맞춰 (회사 규모는 기사의 N.tier와 같은 값 · 첫 곡은 한 단계 너그럽게)
+    // v273: 발매 때는 기준만 적어 두고(소속사가 있나 · 팬이 줄었나는 지금 본 것을 적는다), 8주 뒤 흥행 등급이 '아쉬움'이면 그때 센다 (chartHit)
+    chartJudge(ck.e, t.st === 'signed' ? t.tier : bandLb(s) ? coTier(bandLb(s), 'label') : 0, !t.rel, 0, t.st === 'signed' || d.gain <= 0);
+    teamRel(s, 'band', t, d.peak);
+    d.hx = ck.e.x1;
     const my = Math.round(Math.max(0, d.gain) * 0.35 * popSpeed(s) * myRoom(s, 'kr')); s.fans.kr += my; d.my = my;
     // v267: 같은 분위기를 오래 이어 내면 질린 팬이 조금씩 떠난다 (cStaleF). 흥행 실패(teamRel)와는 따로 — 결과 카드 · 토스트의 밴드 팬 숫자에는 넣고, 질린 팬은 따로 한 줄
     const stf = cStaleF(run);
@@ -3811,7 +3854,7 @@ E({
     cNote(s, cf, d.title);
     // v167: 솔로도 아이돌처럼 음악방송에 나가 1위를 한다 (팬이 적으면 1위 횟수가 적다). 유행을 바꾸는 조건도 아이돌과 같다
     const ck = chartStart(s, { job: 'solo', title: d.title, who: actName(s, 'solo'), sc, fans: totalFans(s) }); d.peak = ck.peak; d.cn = ck.cn; d.wins = showWins(sc, totalFans(s)); d.ht = hitTrend(s, d.c, d.peak, d.wins); // v271: 주 단위 — d.peak는 첫 주 순위
-    chartJudge(ck.e, signed ? t.tier : 0, !t.rel, d.wins); d.hx = ck.e.x1; // v272: 기사 평가에 쓸 속 순위 (솔로는 팀이 없어 흥행 실패를 세지 않는다)
+    chartJudge(ck.e, signed ? t.tier : 0, !t.rel, d.wins, 0); d.hx = ck.e.x1; // v272: 기사 평가에 쓸 속 순위 (솔로는 팀이 없어 흥행 실패를 세지 않는다 — v273: 8주 뒤 최종 성적 창에 흥행 등급만 보인다)
     jpopWork(s, 'solo', sc);
     d.gain = Math.round(fanGain(s, sc, mk, signed ? 1.1 : 0.7, 58) * myRoom(s, mk)); // v228: 솔로 신곡은 50점대 후반부터 팬이 는다 (예전엔 팬이 5만이면 57점, 30만이면 63점부터)
     s.fans[mk] = Math.max(0, s.fans[mk] + d.gain);

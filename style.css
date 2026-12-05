@@ -780,6 +780,12 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .ch-sv.sm { font-size: var(--fs-3); }
 .ch-ss { font-size: var(--fs-1); color: var(--ink2); font-weight: 700; white-space: nowrap; }
 .ch-note { margin-top: var(--sp-2); font-size: var(--fs-2); color: var(--ink2); }
+/* v273: 최종 성적 창의 '이번 곡 흥행' 줄 — 등급 이름을 알약 모양으로. 대성공(h3) 금색 · 성공(h2) 초록 · 무난(h1) 회색 · 아쉬움(h0) 빨강 */
+.ch-hit { margin-top: var(--sp-2); text-align: center; font-size: var(--fs-3); font-weight: 700; color: var(--ink2); }
+.ch-hit b { display: inline-block; margin-left: var(--sp-2); padding: 2px var(--sp-3); border-radius: 999px; font-size: var(--fs-4); font-weight: 800; background: var(--card2); border: 1px solid var(--line); color: var(--ink2); }
+.ch-hit.h3 b { color: #a86f00; background: #fff6dc; border-color: #f0d68a; }
+.ch-hit.h2 b { color: #0e9a70; background: #e6f7f1; border-color: #bfe8da; }
+.ch-hit.h0 b { color: var(--red); background: #fdecef; border-color: #f6c5cd; }
 @media (max-width: 700px) { .ch-sts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v125: 그림 캐릭터 (img/ch 부품을 겹쳐 그린 캔버스). 그림이 준비되면 도트 캐릭터 대신 보인다 */
 .lv-ch { display: block; position: relative; line-height: 0; }

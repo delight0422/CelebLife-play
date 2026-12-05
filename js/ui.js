@@ -158,13 +158,15 @@ function chartBoxHTML(s, V) {
   return `<div class="ch-h"><b>🎵 음원 차트</b><span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, { base, end: true })}`;
 }
 // 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
+// v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
 function chartFinHTML(s, e) {
   const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0), col = CH_COL[(e.ci || 0) % 3];
   const st = (k, v, c, sub) => `<div class="ch-st"><div class="ch-sk">${k}</div><div class="ch-sv${String(v).length > 6 ? ' sm' : ''}"${c ? ` style="color:${c}"` : ''}>${U.esc(v)}</div>${sub ? `<div class="ch-ss">${U.esc(sub)}</div>` : ''}</div>`;
   const Tl = [st('최고 순위', best ? `${best}위` : '100위 밖', best ? col : ''), st('10위 안', `${W.filter(r => r && r <= 10).length}주`), st('100위 안', `${W.filter(r => r).length}주`)];
   Tl.push(e.pay ? st('음원 매출', fmtWon(e.rev || 0), '', `내 몫 ${fmtWon(e.mine || 0)}`) : st('마지막 주', W.length ? chartRk(W[W.length - 1]) : '-'));
   const debt = e.pay && (e.mine || 0) - (e.my || 0) >= 1e4 ? `<div class="ch-note">내 몫 가운데 ${fmtWon(e.mine - e.my)}은 비용을 갚는 데 들어갔다.</div>` : '';
-  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+  const hit = e.hit != null && CHART_HIT_N[e.hit] ? `<div class="ch-hit h${e.hit}">이번 곡 흥행<b>${CHART_HIT_N[e.hit]}</b></div>` : '';
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
 }
 // 달을 넘긴 직후 (turnStep): 이번 달에 새로 생긴 주가 있으면 그리기를 시작한다. 그릴 것이 없으면 false
 function chartAnimStart(s, T) {
