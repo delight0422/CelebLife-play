@@ -187,7 +187,8 @@ function npcClashTick(s) {
 const NPC_FANM = { idolg: 1, solo: 0.5, band: 0.3 };
 function npcSongPow(n, hit) { const pure = 38 + n.sk * 0.45 + (hit ? 10 : 0) + U.normal(0, 7), fans = Math.pow(10, 3.3 + n.pop * 0.03) * (NPC_FANM[n.f] || 0.5); return chartPub(pure) + chartFandom(fans, pure); }
 // 이번 달이나 지난달에 곡을 낸 인물 가운데 화력이 pw보다 센 사람들 (가까운 순)
-function npcChartAbove(s, pw) { return npcList(s).filter(n => n.rl && s.t - n.rl.t <= 1 && n.ph !== 'rest' && n.rl.pw > pw).sort((a, b) => a.rl.pw - b.rl.pw); }
+// v274: t — 기준 달 (없으면 이번 달). 진행 중인 곡의 주별 순위는 그 주가 든 달(지난달)을 기준으로 본다 (music.js chartWeek)
+function npcChartAbove(s, pw, t) { const T = t != null ? t : s.t; return npcList(s).filter(n => n.rl && T - n.rl.t <= 1 && T - n.rl.t >= 0 && n.ph !== 'rest' && n.rl.pw > pw).sort((a, b) => a.rl.pw - b.rl.pw); }
 function npcClashDue(s, f, sc, title, pw) {
   const c = s.npc && s.npc.cl; if (!c || c.f !== f) return;
   s.npc.cl = null;

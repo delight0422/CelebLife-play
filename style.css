@@ -786,6 +786,12 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .ch-hit.h3 b { color: #a86f00; background: #fff6dc; border-color: #f0d68a; }
 .ch-hit.h2 b { color: #0e9a70; background: #e6f7f1; border-color: #bfe8da; }
 .ch-hit.h0 b { color: var(--red); background: #fdecef; border-color: #f6c5cd; }
+/* v274: 큰 변동(입소문 · 화제 · 역주행) — 그래프 점 옆 알약(ch-mk, 방금 그린 점이면 톡 튀어나온다)과 그래프 아래 까닭 한 줄(ch-bz) · 순위 변화(mv) */
+.ch-mk.nu { transform-box: fill-box; transform-origin: center; animation: chPt .2s .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .ch-mk.nu { animation: none; } }
+.ch-bz { margin-top: var(--sp-2); text-align: center; font-size: var(--fs-3); color: var(--ink2); }
+.ch-bz.mv { font-weight: 700; }
+.ch-bz.mv b { margin-left: var(--sp-1); font-size: var(--fs-4); font-weight: 800; color: var(--ink); }
 @media (max-width: 700px) { .ch-sts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* v125: 그림 캐릭터 (img/ch 부품을 겹쳐 그린 캔버스). 그림이 준비되면 도트 캐릭터 대신 보인다 */
 .lv-ch { display: block; position: relative; line-height: 0; }

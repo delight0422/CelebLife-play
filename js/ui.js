@@ -124,10 +124,14 @@ function chartSVG(s, V, o) {
   const maxC = Math.max(-1, ...V.map(v => (v.e.t0 - o.base) * 4 + v.n - 1));
   // 주 이름: 그린 데까지 진하게, 맨 끝 주는 굵게 (칸이 좁은 휴대폰에서는 글자를 조금 줄인다)
   for (let c = 0; c < 8; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW < 176 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
+  const PIL = [], LN = [];
   for (const v of V) {
     const e = v.e, col = CH_COL[(e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
-    for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < 8) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH))]);
+    for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < 8) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH)), i]);
     if (!Pt.length) continue;
+    // v274: 큰 변동이 난 주(e.mk)의 점을 모아 둔다 — 줄을 다 그린 뒤에 알약을 얹는다
+    LN.push(Pt);
+    for (const m of Array.isArray(e.mk) ? e.mk : []) { const p = Pt.find(q => q[2] === m.i); if (p && CHART_MK[m.k]) PIL.push({ p, col, k: m.k, nu: !!v.nu && p === Pt[Pt.length - 1] }); }
     // 방금 그린 점(nu): 앞 점에서 이어지는 줄이 먼저 그어지고 점이 톡 튀어나온다 (style.css ch-seg · ch-pt)
     const n = Pt.length, st = v.nu && n > 1 ? Pt.slice(0, n - 1) : Pt, sw = o.big ? 3.2 : 3;
     if (st.length > 1) g.push(`<path d="${st.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ')}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`);
@@ -138,6 +142,29 @@ function chartSVG(s, V, o) {
       g.push(`<circle${last && v.nu ? ' class="ch-pt"' : ''} cx="${p[0]}" cy="${p[1]}" r="${last ? 5.5 : 3.6}" fill="#fff" stroke="${col}" stroke-width="${last ? 3 : 2.4}"/>`);
     });
     if (o.end) lab.push({ y: Pt[n - 1][1], col, r: e.wk[v.n - 1], pr: v.n > 1 ? e.wk[v.n - 2] : undefined, one: v.n < 2 });
+  }
+  // v274: 큰 변동 알약 ('🔥 입소문' · '⭐ 화제' · '🔁 역주행') — 그 주의 점 옆에, 그 곡의 줄 색으로. 자리 후보(오른쪽 · 위 · 아래 · 대각선 · 왼쪽) 가운데 줄 · 점 · 다른 알약과 가장 덜 겹치는 곳에 놓는다. 그래프 칸 밖으로는 안 나간다
+  const put = [];
+  for (const k of PIL) {
+    const N = CHART_MK[k.k], w = Math.round(32 + N[1].length * 11.2), h = 18, px = +k.p[0], py = +k.p[1];
+    // 앞의 여덟 자리는 점 바로 곁, 뒤의 여섯 자리는 한 칸 더 떨어진 곳 (곁이 모두 막혔을 때 — 조금 손해를 주고 본다)
+    const C = [[px + 11, py - h / 2], [px - w / 2, py - h - 9], [px - w / 2, py + 9], [px + 5, py - h - 7], [px - w - 5, py - h - 7], [px + 5, py + 7], [px - w - 5, py + 7], [px - w - 11, py - h / 2],
+      [px - w / 2, py - h - 28, 1], [px - w / 2, py + 28, 1], [px + 14, py - h - 18, 1], [px + 14, py + 18, 1], [px - w - 14, py - h - 18, 1], [px - w - 14, py + 18, 1], [px - w / 2, py + 50, 2], [px - w / 2, py - h - 50, 2], [px + 16, py + 40, 2], [px - w - 16, py + 40, 2]];
+    let best = null;
+    for (const [cx, cy, far] of C) {
+      const b = { x: U.clamp(cx, L + 1, L + PW - w - 1 + (o.end ? 0 : RM - 2)), y: U.clamp(cy, T + 1, T + PH + 27 - h) };
+      let bad = (b.x !== cx ? 2 : 0) + (b.y !== cy ? 2 : 0) + (far || 0);
+      const inB = (ax, ay, m) => ax > b.x - m && ax < b.x + w + m && ay > b.y - m && ay < b.y + h + m;
+      for (const Pt of LN) for (let i = 0; i < Pt.length; i++) {
+        if (inB(+Pt[i][0], +Pt[i][1], 7)) bad += 5;
+        if (i) for (let q = 1; q < 8; q++) if (inB(+Pt[i - 1][0] + (Pt[i][0] - Pt[i - 1][0]) * q / 8, +Pt[i - 1][1] + (Pt[i][1] - Pt[i - 1][1]) * q / 8, 4)) bad += 1;
+      }
+      for (const d of put) if (b.x < d.x + d.w + 2 && d.x < b.x + w + 2 && b.y < d.y + h + 2 && d.y < b.y + h + 2) bad += 40;
+      if (!best || bad < best.bad) best = { b, bad };
+      if (!bad) break;
+    }
+    const b = best.b; put.push({ x: b.x, y: b.y, w });
+    g.push(`<g class="ch-mk${k.nu ? ' nu' : ''}"><rect x="${f1(b.x)}" y="${f1(b.y)}" width="${w}" height="${h}" rx="9" fill="${k.col}"/><text x="${f1(b.x + w / 2)}" y="${f1(b.y + 13)}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${N[0]} ${N[1]}</text></g>`);
   }
   // 오른쪽: 지금 순위와 지난주보다 오른 · 내린 칸. 순위가 붙어 있으면 글자가 겹치지 않게 위아래로 조금 벌린다
   lab.sort((a, b) => a.y - b.y);
@@ -154,19 +181,26 @@ function chartSVG(s, V, o) {
 function chartBoxHTML(s, V) {
   if (!V || !V.length) return '';
   const base = Math.min(...V.map(v => v.e.t0)), maxC = Math.max(0, ...V.map(v => (v.e.t0 - base) * 4 + v.n - 1));
-  const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」</span>`).join('');
+  const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」${v.e.bk ? ' 역주행' : ''}</span>`).join('');
   return `<div class="ch-h"><b>🎵 음원 차트</b><span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, { base, end: true })}`;
 }
 // 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
 // v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
-function chartFinHTML(s, e) {
+// v274: bz — 마지막 달에 큰 변동(입소문 · 화제)이 났으면 그 까닭과 순위 변화를 짧게 한 줄로 그래프 아래에 (칸이 많은 창이라 긴 문장은 넣지 않는다). 역주행 곡(e.bk)은 '역주행 흥행'
+function chartFinHTML(s, e, bz) {
   const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0), col = CH_COL[(e.ci || 0) % 3];
   const st = (k, v, c, sub) => `<div class="ch-st"><div class="ch-sk">${k}</div><div class="ch-sv${String(v).length > 6 ? ' sm' : ''}"${c ? ` style="color:${c}"` : ''}>${U.esc(v)}</div>${sub ? `<div class="ch-ss">${U.esc(sub)}</div>` : ''}</div>`;
   const Tl = [st('최고 순위', best ? `${best}위` : '100위 밖', best ? col : ''), st('10위 안', `${W.filter(r => r && r <= 10).length}주`), st('100위 안', `${W.filter(r => r).length}주`)];
   Tl.push(e.pay ? st('음원 매출', fmtWon(e.rev || 0), '', `내 몫 ${fmtWon(e.mine || 0)}`) : st('마지막 주', W.length ? chartRk(W[W.length - 1]) : '-'));
   const debt = e.pay && (e.mine || 0) - (e.my || 0) >= 1e4 ? `<div class="ch-note">내 몫 가운데 ${fmtWon(e.mine - e.my)}은 비용을 갚는 데 들어갔다.</div>` : '';
-  const hit = e.hit != null && CHART_HIT_N[e.hit] ? `<div class="ch-hit h${e.hit}">이번 곡 흥행<b>${CHART_HIT_N[e.hit]}</b></div>` : '';
-  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+  const hit = e.hit != null && CHART_HIT_N[e.hit] ? `<div class="ch-hit h${e.hit}">${e.bk ? '역주행' : '이번 곡'} 흥행<b>${CHART_HIT_N[e.hit]}</b></div>` : '';
+  const why = bz ? `<div class="ch-bz">${U.esc(`${chartBzTag(bz)} · ${chartBzMove(bz)}`)}</div>` : '';
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}${why}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+}
+// v274: 큰 변동이 난 달의 작은 창 (music.js chart_buzz) — 지금까지의 그래프(알약이 붙은 점)와 까닭 · 순위 변화 한 줄
+function chartBuzzHTML(s, e, bz) {
+  const W = e.wk || [];
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true })}<div class="ch-bz">${U.esc(chartBzWhy(e, bz))}</div><div class="ch-bz mv">음원 차트 <b>${U.esc(chartBzMove(bz))}</b></div></div>`;
 }
 // 달을 넘긴 직후 (turnStep): 이번 달에 새로 생긴 주가 있으면 그리기를 시작한다. 그릴 것이 없으면 false
 function chartAnimStart(s, T) {
