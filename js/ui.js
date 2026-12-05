@@ -93,7 +93,7 @@ function turnRunHTML(s) {
   // 일상 기록은 생기는 대로 아래에 차례로 쌓인다 (v124). 최근 것이 맨 아래, 이번 달에 생긴 줄은 살짝 떠오른다
   const i0 = T.last ? s.log.lastIndexOf(T.last) + 1 : 0, F = s.log.slice(i0).filter(x => x.k === 'flavor' && x.t > T.t0).slice(-7);
   // v271: 진행 중인 내 곡이 있으면 날짜 · 점 아래에 음원 차트 그래프 (그래프가 있으면 일상 기록 칸을 조금 줄인다)
-  let cb = ''; try { cb = chartBoxHTML(s, chartViews(s)); } catch (e) { console.error('음원 차트 그래프 오류', e); }
+  let cb = ''; try { cb = chartBoxesHTML(s); } catch (e) { console.error('음원 차트 그래프 오류', e); }
   const feed = `<div class="tr-feed${cb ? ' sm' : ''}">${F.map(x => `<div class="tr-f${x.t === s.t ? ' new' : ''}"><span class="ts-mo">${ymOfT(s, x.t).m}월</span><span>${nl(x.x)}</span></div>`).join('')}</div>`;
   return `<div class="tr-run"><div class="tr-k">진행 중</div><div class="tr-date">${d.y}년 ${d.m}월</div>${pips}</div><div id="tr-chart" class="tr-chart${cb ? '' : ' hidden'}">${cb}</div>${feed}`;
 }
@@ -108,10 +108,26 @@ function chW() { return Math.round(U.clamp((window.innerWidth || 640) - 68, 272,
 // 그래프에 올릴 곡들: [{ e 곡, n 그릴 점 수, nu 방금 그린 점인가 }]. k를 주면 달을 넘기는 중 — 지난달의 k번째 주(0~3)까지 그린 모습 (방금 8주가 찬 곡은 넣고, 이번 달에 나와 아직 결과 창을 안 본 곡은 뺀다)
 function chartViews(s, k) {
   const anim = k != null, L = (s.chart || []).filter(e => e && Array.isArray(e.wk) && (anim ? (!e.fin || e.fin === s.t) && e.t0 < s.t : !e.fin)).slice(-3);
-  return L.map(e => {
-    const nw = anim && e.nt === s.t ? e.nw || 0 : 0, old = e.wk.length - nw, add = U.clamp(k - old % 4 + 1, 0, nw);
-    return { e, n: anim ? old + add : e.wk.length, nu: anim && nw > 0 && add > 0 && old % 4 + add - 1 === k };
-  });
+  return L.map(e => chartViewOf(s, e, k));
+}
+function chartViewOf(s, e, k) {
+  const anim = k != null, nw = anim && e.nt === s.t ? e.nw || 0 : 0, old = e.wk.length - nw, add = U.clamp(k - old % 4 + 1, 0, nw);
+  return { e, n: anim ? old + add : e.wk.length, nu: anim && nw > 0 && add > 0 && old % 4 + add - 1 === k };
+}
+// ───── v278: '🏢 회사 음원 차트' 상자 — 내 회사 그룹 · 레이블 음악가의 곡 (s.cochart — company.js coChartMonth) ─────
+// 내 곡 그래프와 따로 둔다 (대표와 아티스트를 겸하면 두 상자가 위아래로, 대표만 하면 회사 상자만). 회사 곡은 한꺼번에 여럿 돌 수 있어, 지금 순위가 높은 세 곡만 줄로 그리고 나머지는 칩 줄 끝에 '외 N곡'
+//   고르는 순위는 그달의 마지막 주 것이다 — 달을 넘기며 주를 하나씩 그리는 동안 곡이 바뀌지 않게. 줄 색은 곡마다 정해 둔 색(e.ci)을 쓰되, 고른 곡끼리 겹치면 남는 색으로 바꾼다 (v.ci)
+function coChartViews(s, k) {
+  const anim = k != null, A = (s.cochart || []).filter(e => e && Array.isArray(e.wk) && e.wk.length && (anim ? (!e.fin || e.fin === s.t) && e.t0 < s.t : !e.fin));
+  const last = e => e.wk[e.wk.length - 1] || 999, L = A.slice().sort((a, b) => last(a) - last(b) || b.t0 - a.t0).slice(0, 3), used = [];
+  const V = L.map(e => { const v = chartViewOf(s, e, k), c = (e.ci || 0) % 3; v.ci = used.includes(c) ? [0, 1, 2].find(i => !used.includes(i)) : c; used.push(v.ci); return v; });
+  V.more = A.length - L.length;
+  return V;
+}
+// 달을 넘기는 화면의 그래프 칸: 내 곡 상자 + 회사 곡 상자. 둘 다 있으면 그래프를 조금 낮게 그린다 (한 화면에 들어가게)
+function chartBoxesHTML(s, k) {
+  const V = chartViews(s, k), C = coChartViews(s, k), two = V.length && C.length;
+  return chartBoxHTML(s, V, two ? { H: 200 } : null) + chartBoxHTML(s, C, { co: 1, more: C.more, H: two ? 200 : 0 });
 }
 // v275: o.nc — 가로 칸 수 (없으면 8). 4주만 도는 역주행 곡의 성적 창은 한 달(4칸)만 그린다
 // v276: 음악방송 1위를 한 주 — 그 주의 점을 금색으로 칠하고, 주 이름 바로 아래 트로피 줄에 '🏆2'(그 주에 1위를 한 횟수)를 그 곡의 줄 색으로 적는다
@@ -131,7 +147,7 @@ function chartSVG(s, V, o) {
   for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
   const PIL = [], LN = [], TW = [];
   for (const v of V) {
-    const e = v.e, col = CH_COL[(e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
+    const e = v.e, col = CH_COL[(v.ci != null ? v.ci : e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
     for (let i = 0; i < v.n && i < e.wk.length; i++) if (c0 + i >= 0 && c0 + i < NC) Pt.push([f1(x(c0 + i)), f1(chY(e.wk[i], T, PH)), i]);
     if (!Pt.length) continue;
     // v274: 큰 변동이 난 주(e.mk)의 점을 모아 둔다 — 줄을 다 그린 뒤에 알약을 얹는다
@@ -193,11 +209,13 @@ function chartSVG(s, V, o) {
   return `<svg class="ch-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g.join('')}</svg>`;
 }
 // 달을 넘기는 화면의 그래프 상자: 제목 · 지금 몇 월 몇 주인지 · 곡 이름 칩 · 그래프
-function chartBoxHTML(s, V) {
+// v278: o — { co 회사 곡 상자인가('🏢 회사 음원 차트'), more 그래프에 못 올린 곡 수('외 N곡'), H 그래프 높이 }
+function chartBoxHTML(s, V, o) {
   if (!V || !V.length) return '';
+  o = o || {};
   const base = Math.min(...V.map(v => v.e.t0)), maxC = Math.max(0, ...V.map(v => (v.e.t0 - base) * 4 + v.n - 1));
-  const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」${v.e.bk ? ' 역주행' : ''}</span>`).join('');
-  return `<div class="ch-h"><b>🎵 음원 차트</b><span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, { base, end: true })}`;
+  const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.ci != null ? v.ci : v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」${v.e.bk ? ' 역주행' : ''}</span>`).join('') + (o.more > 0 ? `<span class="ch-chip more">외 ${o.more}곡</span>` : '');
+  return `<div class="ch-box${o.co ? ' co' : ''}"><div class="ch-h"><b>${o.co ? '🏢 회사 음원 차트' : '🎵 음원 차트'}</b><span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, Object.assign({ base, end: true }, o.H ? { H: o.H } : null))}</div>`;
 }
 // 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
 // v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
@@ -228,10 +246,30 @@ function chartNewsHTML(s, d, N) {
   const e = d.e, W = e.wk || [], wide = (window.innerWidth || 0) >= 1000;
   return `<div class="nw-chw"><div class="ch-fin nw-ch">${chartSVG(s, [{ e, n: W.length }], Object.assign({ base: e.t0, big: true }, wide ? { H: 214 } : null))}</div>${newsHTML(s, d, N)}</div>`;
 }
+// v278: 회사 곡 묶음 창 (company.js co_chart) — 한 달에 하나. 위에 그래프(창에 실린 곡 가운데 앞의 세 곡 — 큰일이 있던 곡이 먼저), 큰일이 있던 곡의 기사(N — 주차별 기사와 같은 틀), 둘째로 큰일이 있던 곡은 제목과 한 문단만,
+//   그 아래 곡마다 성적 한 줄(8주가 찬 곡은 흥행 등급 · 음원 매출까지 — 그달에 큰일이 있었으면 그 아래 한 줄), 맨 아래 버튼 줄(성과 다시 보기 · 이달 정산서). 기사가 없는 달(8주가 찬 곡만)은 그래프와 성적 줄만 있는 좁은 창
+function coChartWinHTML(s, d, N) {
+  const L = d.L || [], G = L.slice(0, 3), wide = (window.innerWidth || 0) >= 1000, base = Math.min(...G.map(x => x.e.t0));
+  const V = G.map((x, i) => ({ e: x.e, n: x.e.wk.length, ci: i }));
+  const chips = L.length > 1 ? `<div class="ch-chips">${G.map((x, i) => `<span class="ch-chip"><i style="background:${CH_COL[i]}"></i>${U.esc(x.e.who || '')} 「${U.esc(x.e.title)}」</span>`).join('')}${L.length > 3 ? `<span class="ch-chip more">외 ${L.length - 3}곡</span>` : ''}</div>` : '';
+  const svg = `<div class="ch-fin nw-ch">${chips}${chartSVG(s, V, Object.assign({ base, big: true, end: L.length > 1 }, N && wide ? { H: 214 } : null))}</div>`;
+  // 둘째 기사: 기사로 세운 곡 말고 큰일이 있던 다음 곡 하나 — 제목과 첫 문단만
+  const m = N ? N.e : null, m2 = L.find(x => (x.bz || x.nw) && !x.fin && x.e !== m);
+  let sub = '';
+  if (m2) { const N2 = chartNewsN(s, { e: m2.e, bz: m2.bz, nw: m2.nw, nseed: (d.nseed || 1) + 1, pl: null }), pick = a => a[0]; sub = `<div class="cc-sub"><b>${U.esc(chartNewsHead(N2)[0])}</b><p>${U.esc(chartNewsBody(N2, pick)[0] || '')}</p></div>`; }
+  const row = (x, i) => {
+    const e = x.e, W = e.wk || [], hit = x.fin && e.hit != null && CHART_HIT_N[e.hit] ? `<span class="cc-hit h${e.hit}">흥행 ${CHART_HIT_N[e.hit]}</span>` : '';
+    const st = [e.best ? `최고 ${e.best}위` : '100위 밖'].concat(x.fin && e.best ? [`10위 안 ${W.filter(r => r && r <= 10).length}주`, `100위 안 ${W.filter(r => r).length}주`] : [], !x.fin ? [`지금 ${chartRk(W[W.length - 1])}`] : [], chartShowN(e) ? [`🏆 음악방송 1위 ${e.wn}회`] : [], x.fin && e.pay ? [`음원 매출 ${fmtWon(e.rev || 0)}`] : []);
+    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9c2da'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b><span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}</div>`;
+  };
+  const bns = `<div class="co-last nw-bns"><button class="lv-re" data-rtoast="${rtKey(EVENTS.co_chart.toasts(s, d))}">📊 성과 다시 보기</button>${d.bill ? billBtnHTML(d.bill) : ''}</div>`;
+  return `<div class="cc-win${N ? '' : ' solo'}"><div class="nw-chw">${svg}${N ? newsHTML(s, d, N) : ''}</div>${sub}<div class="cc-rows">${L.map(row).join('')}</div>${bns}</div>`;
+}
 // 달을 넘긴 직후 (turnStep): 이번 달에 새로 생긴 주가 있으면 그리기를 시작한다. 그릴 것이 없으면 false
 function chartAnimStart(s, T) {
   try {
-    const N = (s.chart || []).filter(e => e && Array.isArray(e.wk) && e.nt === s.t && e.nw > 0 && e.t0 < s.t);
+    // v278: 회사 곡(s.cochart)에 새로 생긴 주가 있어도 그린다
+    const N = (s.chart || []).concat(s.cochart || []).filter(e => e && Array.isArray(e.wk) && e.nt === s.t && e.nw > 0 && e.t0 < s.t);
     if (!N.length || !$('#tr-chart')) return false;
     T.cz = { k: Math.min(...N.map(e => (e.wk.length - e.nw) % 4)) - 1 };
     UI.timer = setTimeout(chartAnimTick, 260);
@@ -241,7 +279,7 @@ function chartAnimStart(s, T) {
 function chartAnimDraw() {
   const T = UI.turn, el = $('#tr-chart');
   if (!T || !T.cz || !el || !S) return;
-  try { const h = chartBoxHTML(S, chartViews(S, T.cz.k)); el.innerHTML = h; el.classList.toggle('hidden', !h); const f = $('#tcard .tr-feed'); if (f) f.classList.toggle('sm', !!h); } catch (e) { console.error('음원 차트 그리기 오류', e); }
+  try { const h = chartBoxesHTML(S, T.cz.k); el.innerHTML = h; el.classList.toggle('hidden', !h); const f = $('#tcard .tr-feed'); if (f) f.classList.toggle('sm', !!h); } catch (e) { console.error('음원 차트 그리기 오류', e); }
 }
 function chartAnimTick() {
   const T = UI.turn;
@@ -267,7 +305,9 @@ function chartAnimSkip() {
 const TS_CATS = [['warn', '⚠️', '경고'], ['job', '💼', '직업'], ['win', '🏆', '성과'], ['offer', '📨', '제안'], ['ppl', '👪', '사람'], ['school', '🏫', '학교'], ['money', '💰', '돈'], ['news', '📰', '소식'], ['etc', '🗂️', '기타'], ['grow', '📈', '성장']];
 const TS_BY_C = { 배움: 'grow', 재능: 'grow', 특기: 'grow', '연말 시상식': 'win', '작품 성적': 'win', '음원 성적': 'win', '앨범 성적': 'win', '애니 성적': 'win', 가족: 'ppl', 친구: 'ppl', 연애: 'ppl', 결혼: 'ppl', '첫 돌': 'ppl', 초등학교: 'school', 중학교: 'school', 학교: 'school', '학창 시절': 'school', 진학: 'school', 돈: 'money', 독립: 'money', 알림: 'news', '📝 지원': 'job', 병역: 'news', 캐스팅: 'job', 방송: 'job' };
 // 직업 활동의 결과로 뜨는 창 (고를 게 없어 창 없이 처리되면 '성과' 칸)
-const TS_RES_EV = new Set(['actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk']); // v271: chart_fin 음원 최종 성적 · chart_wk 달마다 남는 음원 차트 한 줄 (music.js chartMonth)
+// v271: chart_fin 음원 최종 성적 · chart_wk 달마다 남는 음원 차트 한 줄 (music.js chartMonth)
+// v278: co_chart 회사 곡 묶음 창 · co_chart_wk 달마다 남는 회사 음원 차트 한 줄 (company.js coChartMonth)
+const TS_RES_EV = new Set(['actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk', 'co_chart', 'co_chart_wk']);
 function tsCat(x) {
   const t = x.x, c = x.c || '';
   // v196: 경고 (그만둘까 고민하는 연습생 등) — 맨 위 칸
@@ -3067,7 +3107,11 @@ function newsUp(what, n) { return ['🏅', `${what} 등급 ↑ · ${n}`, 'g']; }
 //   속 순위가 없는 창(v271 때 준비된 창)은 보이는 순위로 본다
 // v276: 주 단위 음악방송을 쓰는 곡(N.ww — 내 아이돌 그룹 · 솔로)은 기사에 첫 주의 1위만 들어온다 (예전엔 활동 내내 한 횟수). 첫 주에 두 번이면 예전의 '세 번'처럼 대성공으로 쳐 준다 — 그래야 기사 등급 비율이 예전과 같다
 //   재 본 것(자동 플레이 · 같은 곡을 두 식으로): 중형 아이돌의 대성공 기사가 예전 44% → 첫 주 세 번 기준이면 38% · 두 번 기준이면 43%, 대형 아이돌 71% → 56% · 68%
-function newsGrade(N) { const w = N.ww && N.wins >= 2 ? Math.max(3, N.wins) : N.wins; return N.wk1 ? chartGradeWk(N.hx != null ? N.hx : N.peak, N.tier, N.kind === 'debut', w, N.wk1) : chartGrade(N.peak, N.tier, N.kind === 'debut', w); }
+// v278: 내 회사 곡 · 프로젝트 앨범 곡의 기사(N.gc — company.js co_res · project.js proj_res)는 첫 주가 100위 밖이면 '무난'까지만 (8주 뒤 흥행 등급과 같은 규칙 — music.js chartHit)
+function newsGrade(N) {
+  const w = N.ww && N.wins >= 2 ? Math.max(3, N.wins) : N.wins, g = N.wk1 ? chartGradeWk(N.hx != null ? N.hx : N.peak, N.tier, N.kind === 'debut', w, N.wk1) : chartGrade(N.peak, N.tier, N.kind === 'debut', w);
+  return N.gc && !N.peak ? Math.min(g, 1) : g;
+}
 function newsHead(N, pick) {
   const A = N.who, T = N.t, pk = N.peak, w = N.wins, g = newsGrade(N);
   // 차트에 든 데뷔곡에는 '아쉬운 성적'을 붙이지 않는다 (무난 아래는 모두 '첫발')
@@ -3409,11 +3453,15 @@ function billHTML(b) {
 function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : ''); c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
 function popClose() { $('#pop').classList.add('hidden'); UI.plioOpen = null; }
 // 요약 창의 발매 줄: 그 곡의 카드 번호 (없으면 -1). 내 회사 그룹 앨범(v119)은 'co|그룹 id|제목'
-const SONG_EVS = new Set(['band_relres', 'solo_relres', 'idol_cbres', 'co_res', 'chart_fin', 'chart_wk']); // v271: 음원 차트 줄(달마다 · 최종 성적)을 눌러도 그 곡 카드가 뜬다
+// v271: 음원 차트 줄(달마다 · 최종 성적)을 눌러도 그 곡 카드가 뜬다
+// v278: co_chart_wk — 달마다 남는 회사 음원 차트 줄 (company.js coChartMonth)
+const SONG_EVS = new Set(['band_relres', 'solo_relres', 'idol_cbres', 'co_res', 'chart_fin', 'chart_wk', 'co_chart_wk']);
 function songIdx(s, x) {
   if (!SONG_EVS.has(x.e)) return -1;
   const T = [...(x.x || '').matchAll(/「([^」]+)」/g)].map(m => m[1]);
   if (!T.length) return -1;
+  // v278: 달마다 남는 회사 음원 차트 줄 — 줄에 적힌 곡 가운데 카드가 있는 첫 곡
+  if (x.e === 'co_chart_wk') { for (const g of coCardGroups(s)) { const a = (g.disc || []).slice().reverse().find(a => a.card && T.includes(a.title)); if (a) return `co|${g.id}|${a.title}`; } return -1; }
   if (x.e === 'co_res') { const g = coCardGroups(s).find(g => T.includes(g.name)); return g && g.disc.some(a => a.card && T.includes(a.title)) ? `co|${g.id}|${g.disc.slice().reverse().find(a => a.card && T.includes(a.title)).title}` : -1; }
   for (let i = s.works.length - 1; i >= 0; i--) if (s.works[i].card && s.works[i].card.t === T[0]) return i;
   return -1;

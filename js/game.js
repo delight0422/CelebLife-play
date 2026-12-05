@@ -1395,6 +1395,8 @@ function tick(s) {
   uniMonth(s);
   livingMoney(s);
   if (typeof chartMonth === 'function') chartMonth(s); // v271: 진행 중인 내 곡의 주별 음원 차트 · 음원 몫 (music.js — 군 복무 중에도 돈다)
+  // v278: 진행 중인 내 회사 곡(회사 그룹 · 레이블 음악가)의 주별 음원 차트 · 음원 몫 (company.js — 회사는 군 복무 중에도 돌아간다)
+  if (typeof coChartMonth === 'function') coChartMonth(s);
   royalties(s);
   bodyMonth(s);
   decayMonth(s, me(s));

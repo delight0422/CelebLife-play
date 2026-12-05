@@ -158,10 +158,24 @@ function chartRankXOf(pw) {
 //     대형 줄은 대형 소속 곡이 적어서 팬 30만 · 50만 넘는 곡을 대형 줄로 평가해 맞췄다. 아이돌은 음악방송 1위로 대성공이 되던 곡이 많아서 대성공 컷이 가장 넓다
 //     재 본 것 (다른 씨앗으로 돌린 두 번째 자동 플레이 — 곡 12,092개. 대성공 · 성공 · 무난 · 아쉬움 %, v276 → 지금): 소형 아이돌 20·40·25·15 → 21·38·25·15, 중형 아이돌 55·25·13·6 → 56·25·13·6, 대형 아이돌 87·7·4·2 → 87·7·4·3,
 //       소형 솔로 13·39·27·21 → 13·39·27·21, 중형 솔로 32·42·16·11 → 33·41·15·11, 대형 솔로 61·18·11·10 → 64·14·11·11, 인디 솔로 4·6·19·71 → 4·6·19·71, 소형 밴드 53·27·11·8 → 54·27·11·8, 중형 밴드 62·21·9·8 → 62·21·8·8, 인디 밴드 3·4·17·76 → 2·5·15·78
+//   v278: 내 회사 곡의 줄 (coidol 회사 아이돌 그룹 · coband 회사 밴드 · lb 레이블 음악가 — 곡 기록의 gk · company.js coChartKey). 내 곡의 줄을 그대로 쓰면 회사 곡의 등급이 예전보다 한참 낮게 나온다:
+//     회사 그룹은 팬이 0에서 시작하고 봇이 굴리는 회사는 작아서 같은 '소형'이라도 팬이 훨씬 적다 (소형 회사 아이돌 곡의 가운데 팬 1만 · 첫 주 속 순위 190위 — 내가 든 소형 기획사 아이돌은 3만 · 95위).
+//     예전 식 순위는 곡의 힘이 처음부터 다 닿는다고 봐서 소형 회사 곡도 62%가 차트에 들었지만, 주 단위로는 8주 안에 27%만 든다
+//     중형 · 대형 줄(셋째 · 넷째 줄) 맞춘 방법: 회사 봇(10억으로 시작해 10년 — 기획사 6,000곳 · 밴드만 뽑는 기획사 3,000곳 · 레이블 2,000곳, 곡 19.5만 개)에서 같은 곡을 예전 식 순위 + CHART_CUT(예전 발매 기사 등급)과 첫 주 속 순위 + 이 줄로 나란히 평가해, 줄마다 네 등급의 비율이 같아지는 컷. 레이블은 밴드와 솔로 음악가의 컷이 거의 같아 한 줄로 쓴다
+//       재 본 것 (다시 돌린 회사 봇 — 기획사 21,000곳 · 레이블 12,000곳, 곡 75만 개. 대성공 · 성공 · 무난 · 아쉬움 %, 예전 발매 기사 → 새 첫 주 기사): 회사 아이돌 중형 32·35·23·10 → 31·37·22·9, 대형 47·28·14·10 → 47·27·16·10, 레이블 중형 17·25·22·37 → 17·25·22·37, 대형 28·19·31·23 → 28·18·31·22
+//     소형 줄(소형 데뷔곡 줄 · 소형 줄 — 첫 두 줄)은 비율을 맞추지 않고 보이는 순위에 맞췄다: 대성공 컷은 내 곡의 같은 줄과 같게(아이돌 45 · 밴드 31 · 레이블은 솔로의 32), 성공 컷은 100위(차트에 들면 성공), 무난 컷은 비율을 맞춘 값 그대로
+//       비율을 맞춘 컷(대성공 75~100위 · 성공 147~330위)으로는 소형 회사 곡이 80위면 대성공이라, 같은 순위에 '성공'인 내 소형 기획사 곡과 어긋나 보였다 (대표와 아티스트를 겸할 때). 회사 곡의 등급은 보여 주기만 하니 예전 비율과 달라져도 된다
+//       그래서 소형은 '차트 윗부분 = 대성공 · 나머지 차트 안 = 성공 · 차트 밖 = 무난이나 아쉬움'이다. 레이블 음악가는 데뷔곡이 없어 첫 줄이 둘째 줄과 같다
+//       재 본 것 (예전 발매 기사 → 새 첫 주 기사): 회사 아이돌 소형 데뷔곡 5·19·25·51 → 0·1·47·51, 소형 9·23·26·42 → 3·13·42·42, 회사 밴드 소형 6·18·22·54 → 1·7·41·51, 레이블 소형 8·20·24·48 → 1·7·44·48
+//     차트 밖인 회사 곡 · 프로젝트 앨범 곡은 '무난'까지만 — 첫 주가 100위 밖이면 기사 등급을(ui.js newsGrade의 N.gc), 8주 동안 한 번도 100위 안에 못 들었으면 흥행 등급을(chartHit) 막는다. '8주 내내 100위 밖 · 흥행 성공'처럼 앞뒤가 안 맞는 창이 나왔기 때문이다
+//     중형 · 대형 회사의 데뷔곡은 한 단계 작은 회사의 줄을 쓴다 (중형 데뷔곡은 소형 줄: 예전 66·25·7·2 → 23·33·39·5, 대형 데뷔곡은 중형 줄: 74·19·5·2 → 46·25·19·11). 새 그룹은 팬이 0에서 시작해 첫 주 순위가 낮게 잡힌다 (가운데 값: 예전 식 10위 · 2위 → 첫 주 82위 · 37위)
 const CHART_CUT_WK = {
   idol: [[45, 175, 300], [45, 110, 205], [20, 60, 100], [8, 16, 35]],
   solo: [[32, 80, 170], [32, 80, 130], [16, 50, 86], [6, 14, 35]],
   band: [[31, 97, 225], [31, 97, 165], [19, 55, 95], [5, 13, 35]],
+  coidol: [[45, 100, 340], [45, 100, 230], [29, 66, 101], [15, 30, 55]],
+  coband: [[31, 100, 480], [31, 100, 303], [33, 70, 101], [9, 23, 52]],
+  lb: [[32, 100, 317], [32, 100, 317], [46, 98, 152], [13, 26, 70]],
 };
 // 3 대성공 · 2 성공 · 1 무난 · 0 아쉬움 (chartGrade와 같은 뜻 — 데뷔곡은 한 단계 작은 회사의 컷, 음악방송 1위는 따로 쳐 준다). hx: 속 순위, job: 'idol' · 'solo' · 'band'
 function chartGradeWk(hx, tier, debut, wins, job) {
@@ -187,10 +201,16 @@ function chartJudge(e, tier, debut, wins, fc) { e.gt = tier || 0; e.db = debut ?
 //     역주행 곡 · v276까지 낸 곡은 예전 모양으로 도니 예전 표(CHART_HIT_WK0)로 본다 (chartHitGrade)
 //     재 본 것 (두 번째 자동 플레이, v276 → 지금): 소형 아이돌 20·41·24·15 → 20·41·24·14, 중형 아이돌 55·30·9·7 → 55·29·9·7, 대형 아이돌 88·8·3·1 → 87·8·4·2, 소형 솔로 13·40·27·21 → 13·39·26·21, 중형 솔로 31·42·16·10 → 32·42·15·11,
 //       대형 솔로 57·23·10·10 → 56·22·11·11, 소형 밴드 52·28·12·8 → 53·28·12·8, 중형 밴드 61·22·9·7 → 61·22·9·7. 흥행 실패: 소형 아이돌 15.3 → 14.5% · 중형 아이돌 6.6 → 6.7% · 소형 밴드 8.4 → 8.2% · 중형 밴드 7.2 → 7.2% · 인디 밴드 82.3 → 82.3%
+//   v278: 내 회사 곡의 줄 (coidol · coband · lb — 위 CHART_CUT_WK의 'v278'과 같은 까닭 · 같은 방법). 중형 · 대형 줄은 8주 뒤 등급의 비율이 예전 발매 기사 등급 비율과 같아지는 컷, 소형 줄(첫 두 줄)은 대성공 컷을 내 곡의 같은 줄과 같게(아이돌 43 · 밴드 36 · 레이블은 솔로의 37) · 성공 컷은 100
+//     회사 곡의 흥행 등급은 보여 주기만 한다 (회사 쪽에는 흥행 실패 판정이 없다). 8주 동안 한 번도 100위 안에 못 든 곡은 '무난'까지만 (chartHit)
+//     재 본 것 (같은 봇, 예전 발매 기사 → 8주 뒤 흥행): 회사 아이돌 소형 9·23·26·42 → 4·13·41·42, 중형 32·35·23·10 → 33·35·22·11, 대형 47·28·14·10 → 49·27·13·12, 회사 밴드 소형 6·18·22·54 → 2·8·39·51, 레이블 소형 8·20·24·48 → 2·8·42·48, 중형 17·25·22·37 → 17·25·22·36, 대형 28·19·31·23 → 27·20·30·22
 const CHART_HIT_WK = {
   idol: [[43, 180, 325], [43, 121, 228], [19, 62, 105], [7, 14, 38]],
   solo: [[37, 90, 198], [37, 90, 152], [17, 55, 94], [5, 13, 38]],
   band: [[36, 105, 243], [36, 105, 188], [20, 57, 102], [6, 14, 38]],
+  coidol: [[43, 100, 355], [43, 100, 248], [28, 63, 105], [13, 20, 50]],
+  coband: [[36, 100, 459], [36, 100, 309], [26, 69, 107], [9, 20, 52]],
+  lb: [[37, 100, 330], [37, 100, 330], [38, 93, 156], [11, 25, 69]],
 };
 const CHART_HIT_WK0 = {
   idol: [[40, 170, 310], [40, 115, 215], [17, 60, 100], [5, 13, 38]],
@@ -200,7 +220,8 @@ const CHART_HIT_WK0 = {
 const CHART_HIT_N = ['아쉬움', '무난', '성공', '대성공'];
 function chartHitX(e) { return chartRankXOf((e.ps || 0) / chartN(e)); }
 function chartHitGrade(e) {
-  const H = e.w2 ? CHART_HIT_WK : CHART_HIT_WK0, C = (H[e.job] || H.solo)[U.clamp(Math.round(e.gt || 0) - (e.db ? 1 : 0), 0, 3)], hx = chartHitX(e);
+  // v278: gk — 평가 줄이 직업(job)과 다른 곡 (내 회사 곡: 'coidol' · 'coband' · 'lb')
+  const H = e.w2 ? CHART_HIT_WK : CHART_HIT_WK0, C = (H[e.gk || e.job] || H.solo)[U.clamp(Math.round(e.gt || 0) - (e.db ? 1 : 0), 0, 3)], hx = chartHitX(e);
   const g = hx <= C[0] ? 3 : hx <= C[1] ? 2 : hx <= C[2] ? 1 : 0;
   return Math.max(g, e.wn >= 3 ? 3 : e.wn > 0 ? 2 : 0);
 }
@@ -209,9 +230,13 @@ function chartHitGrade(e) {
 function chartHit(s, e) {
   if (!e.hj || e.hit != null) return;
   e.hit = chartHitGrade(e);
+  // v278: 내 회사 곡(e.co) · 프로젝트 앨범 곡(e.pj)은 8주 동안 한 번도 100위 안에 못 들었으면 '무난'까지만 — 회사 곡의 컷은 차트 밖까지 넓어서, 그대로 두면 '8주 내내 100위 밖 · 흥행 성공'처럼 앞뒤가 안 맞는 창이 나온다
+  //   이 곡들의 등급은 보여 주기만 한다 (흥행 실패 · 팀 분위기에 안 걸린다). 내 팀의 곡은 그대로다
+  if ((e.co || e.pj) && !(e.wk || []).some(r => r)) e.hit = Math.min(e.hit, 1);
   // v274: 역주행으로 다시 오른 옛 곡(e.bk)은 등급만 적는다 — 옛 곡의 성적으로 지금 팀 분위기를 바꾸지 않는다
   // v275: 역주행은 시작할 때 멤버 의욕을 올리고(teamBack), 4주 뒤 역주행 흥행 등급이 낮아도 의욕을 내리지 않는다 — 사용자: "역주행의 경우는 멤버 의욕에 항상 긍정적으로 영향을 주도록 해줘"
-  const t = e.job === 'solo' || e.bk ? null : chartNow(s, e).t;
+  // v278: 프로젝트 앨범 곡(e.pj) · 내 회사 곡(e.co)도 등급만 적는다 — 내 팀의 곡이 아니다
+  const t = e.job === 'solo' || e.bk || e.pj || e.co ? null : chartNow(s, e).t;
   if (t) teamHit(s, e.job, t, e.hit, e.hit === 0 && !!e.fc);
 }
 // ───── v274: 2단계 — 큰 변동(입소문 · 갑자기 유명해짐) · 업계 인물 곡과 주별 경쟁 · 역주행 ─────
@@ -272,12 +297,13 @@ function chartWeek(s, e, fans, tier) {
   return { i, vz, pw, pub: P.pub, fd: P.fd, hx, r, by };
 }
 // 큰 변동을 곡 기록에 표시하고(e.mk — 그래프의 알약), 알릴 것을 만든다: { k, y 까닭, nm, i, r0 뛰기 전 순위, r1 뛴 주 순위, pl 커뮤니티 글 }
+// v278: 내 회사 곡(e.co)의 '⭐ 화제' 까닭은 늘 '이름이 갑자기 알려지면서'다 (내 기록에서 까닭을 찾지 않는다 — 그 그룹의 일이 아니다)
 function chartMark(s, e, i, k, r0, r1) {
   const m = { i, k };
   if (k === 'w') {
     m.y = U.pick(CHART_VZ_JOB[e.job] || CHART_VZ_JOB.solo);
     if (m.y === 'celeb') { const L = typeof npcList === 'function' ? npcList(s).filter(n => n.pop >= 60 && n.ph !== 'rest' && n.n !== e.who) : []; if (L.length) { const n = U.pick(L); m.nm = josa(`${NPC_F[n.f].n} ${n.n}`, '이가'); } else m.y = 'tv'; }
-  } else if (k === 's') m.y = e.bm ? 'boom' : chartStarWhy(s, e.job);
+  } else if (k === 's') m.y = e.bm ? 'boom' : e.co ? 'etc' : chartStarWhy(s, e.pj || e.job);
   if (!Array.isArray(e.mk)) e.mk = [];
   e.mk.push(m);
   const bz = Object.assign({ r0: r0 || null, r1: r1 || null }, m);
@@ -364,11 +390,12 @@ function showWeek(s, e, i, pub, fd, fans, T) {
   return o;
 }
 // 발매 때(첫 주): 그 주의 음악방송 1위를 정하고, 곡 기록에 주별 횟수를 적기 시작한다 (e.ws). fans: 발매 전 팬, c: 컨셉 — 활동이 끝나는 넷째 주에 유행을 바꾸는지 볼 때 쓴다 (chartMonth). 돌려주는 값은 showWeek와 같다
-function showStart(s, ck, fans, c) {
+// v278: noMs — 내 회사 곡은 '처음 해 본 음악방송 1위' 마일스톤(내 것)을 남기지 않는다
+function showStart(s, ck, fans, c, noMs) {
   const e = ck.e, o = showWeek(s, e, 0, ck.pub, ck.fd, fans, s.t);
   e.ws = [o.w];
   if (c) e.cp = c;
-  if (o.w) showMs(s, e);
+  if (o.w && !noMs) showMs(s, e);
   return o;
 }
 // 처음 해 본 음악방송 1위 (s.flags.show1): 그 주에 마일스톤 한 줄. 예전 저장에서 이미 1위를 해 본 사람(작품 기록의 카드에 1위 횟수가 있다)은 표시만 해 둔다. 돌려주는 값: 이번이 처음인가
@@ -407,8 +434,19 @@ function chartWkPw(e, fans, tier) {
   const fd = chartFandom(fans, e.pure) * chartFanT(e, i);
   return { pub, fd, pw: pub + fd };
 }
+// ───── v278: 4단계 — 내 회사 그룹 · 레이블 음악가 · 프로젝트 앨범 곡도 주 단위 차트로 ─────
+// 사용자: "4단계 하고" (4단계 = "내 회사 그룹 · 레이블 · 프로젝트". 처음 바람: "곡을 발매함->발매한 곡의 첫 성적이 나옴->이후 곡이 아주 좋아서 입소문을 타거나 곡을 낸 사람이 어떤 이유로든 급격하게 유명해지거나 하면 크게 변동, 그렇지 않으면 작은 폭으로 왔다갔다 하는 정도로만 묘사->2달쯤 후 최종 성적을 보여주고 그 이후로는 안 보여줌")
+// 프로젝트 앨범 곡(project.js projRelease)은 내 곡처럼 내 목록(s.chart)에 오른다 — 곡 기록에 pj(내 트랙 'idol' · 'solo')를 적는다. 평가 줄 · 음악방송은 아이돌 그룹(job 'idol'), 회사 규모는 내 소속사
+//   팬 수는 주마다 다시 본다: 내 그룹(솔로면 내) 팬과 같이 한 멤버들의 원래 그룹 팬을 발매 때와 같은 비율로 (projFans). 음원 몫은 발매 때와 같은 방식으로 달마다 (chartPay — 아이돌은 그룹 정산, 솔로는 사람 수대로)
+//   최고 순위 · 음악방송 1위가 늘면 작품 기록('프로젝트 앨범')의 카드 · 메모가 같이 바뀐다. 프로젝트 그룹은 내 팀이 아니라 흥행 등급이 팀 분위기 · 흥행 실패에 들지 않고, 화제 사건의 '지금 활동 곡'으로도 치지 않는다 (boomNowSong)
+// 내 회사 그룹 · 레이블 음악가의 곡(company.js coAlbum)은 따로 둔 목록(s.cochart)에 오른다 — 곡 기록에 co(그룹 id). 달마다 company.js coChartMonth가 돌린다 (주 셈은 아래 chartRun · chartBig을 내 곡과 같이 쓴다)
 // 그 곡을 낸 가수 · 팀의 지금 팬 수와 회사 등급. t: 그 팀의 트랙(팀이 바뀌었으면 null), on: 그 팀 · 그 소속 그대로인가 (아니면 그 뒤 음원 몫은 받지 못한다 — 순위는 마지막으로 본 팬 수로 계속 셈한다)
 function chartNow(s, e) {
+  if (e.co) return typeof coChartNow === 'function' ? coChartNow(s, e) : { on: false, t: null, fans: e.f, tier: e.tier };
+  if (e.pj) {
+    const t = s.tracks && s.tracks[e.pj], on = !!t && (t.ag || null) === (e.ag || null) && (e.pj === 'idol' ? t.st === 'active' && !!t.g : t.st === 'signed');
+    return on ? { on, t, fans: typeof projFans === 'function' ? projFans(s, e.pj, t, e.pm || []) : e.f, tier: t.tier || 0 } : { on, t: null, fans: e.f, tier: e.tier };
+  }
   const t = s.tracks && s.tracks[e.job], ag = x => (x.ag || null) === (e.ag || null);
   if (e.job === 'idol') { const on = !!t && t.st === 'active' && !!t.g && t.g.name === e.gn && ag(t); return on ? { on, t, fans: groupFans(t.g), tier: t.tier || 0 } : { on, t: null, fans: e.f, tier: e.tier }; }
   if (e.job === 'band') {
@@ -421,10 +459,13 @@ function chartNow(s, e) {
 }
 // 곡을 냈다: 진행 목록에 올리고 첫 주 순위를 낸다. o: { job, title, who, sc, fans 발매 전 팬 }. 돌려주는 값은 chartRank와 같은 모양에 e(목록의 그 줄)를 더한 것
 // 첫 주는 같은 때 곡을 낸 업계 인물에게 밀린다 (chartRank와 같게). 2주째부터도 주마다 같은 규칙으로 밀린다 (v274 — chartWeek)
+// v278: o.co — 내 회사 그룹 · 레이블 음악가의 곡 { gid 그룹 id, tier 회사 규모 }: 회사 곡 목록(s.cochart)에 올린다. o.pj — 프로젝트 앨범 곡 { k 내 트랙, pm 같이 한 멤버들, tier 소속사 규모 }: 내 목록에. 둘 다 팀 이름(gn)은 who 그대로
 function chartStart(s, o) {
-  const t = s.tracks[o.job], pure = songPure(o.sc, o.fans), L = chartList(s), used = L.map(x => x.ci), ci = [0, 1, 2].find(i => !used.includes(i));
-  const e = { id: o.id || U.uid(), job: o.job, title: o.title, who: o.who, gn: o.job === 'idol' ? t.g.name : o.job === 'band' ? t.b.name : '', ag: t.ag || null, st: t.st, t0: s.t, wk: [], sc: Math.round(o.sc * 10) / 10, pure, pot: chartPub(pure), q: U.clamp((pure - 70) / 20, 0, 1), wom: o.bk ? CHART_BACK.wom : 0, f: o.fans, tier: 0, best: 0, pay: 0, rev: 0, mine: 0, my: 0, ci: ci != null ? ci : L.length % 3 };
-  e.tier = chartNow(s, e).tier;
+  const X = o.co || o.pj || null, t = o.co ? null : s.tracks[o.pj ? o.pj.k : o.job], pure = songPure(o.sc, o.fans), L = o.co ? coChartList(s) : chartList(s), used = L.map(x => x.ci), ci = [0, 1, 2].find(i => !used.includes(i));
+  const e = { id: o.id || U.uid(), job: o.job, title: o.title, who: o.who, gn: X ? o.who : o.job === 'idol' ? t.g.name : o.job === 'band' ? t.b.name : '', ag: t ? t.ag || null : null, st: t ? t.st : '', t0: s.t, wk: [], sc: Math.round(o.sc * 10) / 10, pure, pot: chartPub(pure), q: U.clamp((pure - 70) / 20, 0, 1), wom: o.bk ? CHART_BACK.wom : 0, f: o.fans, tier: 0, best: 0, pay: 0, rev: 0, mine: 0, my: 0, ci: ci != null ? ci : L.length % 3 };
+  if (o.co) e.co = o.co.gid;
+  if (o.pj) { e.pj = o.pj.k; e.pm = (o.pj.pm || []).slice(); }
+  e.tier = X ? X.tier || 0 : chartNow(s, e).tier;
   // v274: 역주행으로 다시 오른 옛 곡 — 첫 점에 '🔁 역주행' 알약. v275: 4주만 돈다 (e.n)
   if (o.bk) { e.bk = 1; e.n = CHART_BACK.n; e.mk = [{ i: 0, k: 'b' }]; }
   // v277: 새 곡은 둘째 주가 고점인 모양으로 돈다 (e.w2). 곡이 좋은 만큼의 입소문은 처음부터 들어 있다
@@ -433,7 +474,8 @@ function chartStart(s, o) {
   let peak = r0, by = null;
   if (peak && typeof npcChartAbove === 'function') { const A = npcChartAbove(s, w.pw); if (A.length) { peak += A.length; by = A[0]; if (peak > 100) peak = null; } }
   let cn = '';
-  if (by && peak && r0 <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (typeof npcKnow === 'function') npcKnow(by); }
+  // v278: 내 회사 곡은 까닭 글(cn)을 보여 주지 않으니 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다 (chartRank의 quiet와 같다 — v270)
+  if (by && peak && r0 <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!o.co && typeof npcKnow === 'function') npcKnow(by); }
   else if (peak && peak <= 50 && w.fd >= w.pub * 1.5 && U.chance(0.6)) cn = '팬들이 밤낮으로 스트리밍을 돌려 순위를 끌어올렸다.';
   else if (peak && peak <= 30 && w.pub >= w.fd * 4) cn = '팬이 아닌 사람들 사이에서도 입소문을 탔다.';
   else if (!peak && o.fans >= 3e4) cn = '팬들은 열심히 들었지만 대중의 귀에는 닿지 못했다.';
@@ -460,6 +502,8 @@ function chartWork(s, e) { for (let i = s.works.length - 1; i >= 0; i--) { const
 // 마일스톤: 아이돌은 처음 해 본 1위(s.flags.no1), 밴드 · 솔로는 10위 안에 든 곡마다 한 줄 (v233). 그 순위에 처음 닿은 주에 남기고, 같은 곡이 더 오르면 그 줄의 순위를 고친다
 function chartMs(s, e, r) {
   if (!r) return;
+  // v278: 프로젝트 앨범 곡은 1위에 처음 오른 주에 한 줄 (내 그룹의 '처음 해 본 1위'(s.flags.no1)와 따로 센다)
+  if (e.pj) { if (r === 1 && !e.msx) { e.msx = `${age(s)}세에 프로젝트 그룹 「${e.who}」의 ${josa(`「${e.title}」`, '으로')} 음원 차트 1위를 했다.`; milestone(s, e.msx); } return; }
   if (e.job === 'idol') { if (r === 1 && !s.flags.no1) { s.flags.no1 = true; milestone(s, e.bk ? `${age(s)}세에 ${e.who}의 ${josa(`「${e.title}」`, '이가')} 역주행해 음원 차트 1위에 올랐다.` : `${age(s)}세에 ${e.who}의 ${josa(`「${e.title}」`, '으로')} 음원 차트 1위를 했다.`); } return; }
   if (r > 10) return;
   if (e.msa == null) e.msa = age(s);
@@ -474,6 +518,8 @@ function chartBest(s, e, r, st) {
   const w = chartWork(s, e), t = st.t;
   // v274: 역주행 곡은 예전 최고 순위보다 좋아졌을 때만 카드를 고친다
   if (w && (!e.bk || !w.card.peak || r < w.card.peak)) { w.card.peak = r; if (typeof w.note === 'string') w.note = w.note.replace(/^음원 차트 (최고 \d+위|100위 밖)/, chartText(r)); }
+  // v278: 프로젝트 앨범 곡은 내 팀의 기록(최고 순위 · 지난 곡 순위)을 건드리지 않는다 — 지난 프로젝트 줄(t.projs)의 순위만 고친다
+  if (e.pj) { const pr = t && (t.projs || []).find(x => x.cid === e.id); if (pr) pr.peak = r; chartMs(s, e, r); return; }
   if (t && e.job !== 'idol' && (!t.bestPeak || r < t.bestPeak)) t.bestPeak = r;
   if (t && e.job === 'band' && t.c0 && t.st === 'signed' && (!t.c0.best || r < t.c0.best)) t.c0.best = r;
   if (t && e.job === 'band' && r === 1) bandMoodEv(s, 'no1');
@@ -485,7 +531,9 @@ function chartBest(s, e, r, st) {
 function chartPay(s, e, t, rev, wkN) {
   const ti = `「${e.title}」 ${e.bk ? '역주행 ' : ''}음원 정산 (${wkN})`;
   let share = 0, bill = null;
-  if (e.job === 'idol') { share = memberIncome(s, t, rev, e.bk ? '역주행 음원 정산' : '앨범·음원 정산'); bill = t.lastBill; }
+  // v278: 프로젝트 앨범 곡 — 발매 때와 같은 방식으로 (project.js projPay: 아이돌은 그룹 정산을 사람 수대로, 솔로는 회사 몫을 떼고 사람 수대로)
+  if (e.pj) { const r = projPay(s, e.pj, t, rev, (e.pm || []).map(id => s.people[id]).filter(Boolean), (e.pm || []).length + 1); share = r.pay; bill = r.bill; if (!bill) return { mine: Math.round(share || 0), share: Math.round(share || 0) }; }
+  else if (e.job === 'idol') { share = memberIncome(s, t, rev, e.bk ? '역주행 음원 정산' : '앨범·음원 정산'); bill = t.lastBill; }
   else if (e.job === 'band') { share = bandIncome(s, t, rev, '앨범·음원 정산'); bill = t.lastBill; }
   else { const owed = t.debt > 0, r = billPay(s, { t, rev, cut: t.st === 'signed' ? t.cut : 0, n: 1, costN: '연습생 비용', what: '음반·음원 정산', job: 'solo', title: ti }); share = r.share; bill = r.bill; if (owed && t.debt <= 0 && !t.firstPay) { t.firstPay = true; debtClear(s, 'solo', t); } }
   if (!bill || !Array.isArray(bill.rows) || !Array.isArray(bill.rows[0])) return { mine: 0, share: Math.round(share || 0) };
@@ -493,7 +541,58 @@ function chartPay(s, e, t, rev, wkN) {
   const last = bill.rows[bill.rows.length - 1];
   return { mine: Math.round(Math.max(0, Array.isArray(last) ? last[1] : 0)), share: Math.round(share || 0) };
 }
+// v278: 한 곡의 이달 몫 주들을 셈한다 — 내 곡(chartMonth)과 내 회사 곡(company.js coChartMonth)이 같이 쓴다. st: 그 곡의 지금 { fans, tier, on }, to: 이달에 채울 주 수
+//   H: 곡 주인 쪽에서 할 일 { rev(r) 그 주 순위의 음원 매출, best(r) 최고 순위가 올랐다, ms1() 처음 해 본 음악방송 1위인가, wins(n) 음악방송 1위가 n번 늘었다, quiet 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다 }
+//   돌려주는 값 R: { i0 이달 들어오기 전의 주 수, rev 이달 음원 매출, bz 큰 변동, by 10위 안에서 나를 민 업계 인물, wm 이달의 음악방송 1위 · fw 뒤늦게 첫 1위를 한 주 · ms1 처음 해 본 1위인가 · sby 놓친 방송에서 1위를 한 업계 인물, ht 유행을 바꿨나, wn0 · best0 이달 들어오기 전의 1위 횟수 · 최고 순위 }
+function chartRun(s, e, st, to, H) {
+  const i0 = e.wk.length, f0 = e.f, R = { i0, rev: 0, bz: null, by: null, wm: 0, fw: null, ms1: 0, sby: null, ht: false, wn0: e.wn || 0, best0: e.best };
+  e.f = st.fans; e.tier = st.tier;
+  // v274: 지난달보다 팬이 크게 늘었는가 ('⭐ 화제' 후보 — 그달 첫 주 순위가 크게 올랐을 때만 표시한다)
+  // v275: 활동 중에 화제 사건이 난 곡(e.bm)은 팬이 몇 배 늘었는지 따지지 않는다 — 이달 첫 주에 순위가 실제로 올랐으면 표시한다
+  const star = !e.bk && !e.sz && (!!e.bm || (f0 > 0 && st.fans >= f0 * CHART_STAR.r && st.fans - f0 >= CHART_STAR.n));
+  // v273: 주마다 화력을 더해 둔다 (8주 뒤 흥행 판정에 쓴다 — chartHit). v272의 '뒤늦게 오르면 흥행 실패를 되돌리기'는 없앴다: 이제 발매 때 세지 않으니 되돌릴 것이 없다
+  // v274: 주마다 입소문이 터지는지 굴리고, 그 주가 든 달에 곡을 낸 업계 인물에게 밀린다 (chartWeek). 큰 변동은 이달에 하나만 알린다 (bz)
+  while (e.wk.length < to) {
+    const lx = e.lx, r0 = e.wk[e.wk.length - 1], w = chartWeek(s, e, st.fans, st.tier), r = w.r;
+    e.wk.push(r); e.lx = w.hx; R.rev += H.rev(r); if (e.hj) e.ps = Math.round((e.ps || 0) + w.pw);
+    if (r && (!e.best || r < e.best)) H.best(r);
+    // v276: 음악방송 활동 주(첫 네 주)면 그 주의 1위를 정한다 (v276부터 낸 아이돌 · 솔로 곡만 — e.ws). 1위가 늘면 곡 기록 · 결과 카드 · 작품 메모를 그 주에 고친다 (showAdd)
+    //   그 팀 · 그 소속을 떠났으면(st.on 아님 — 해체 · 계약 끝) 음악방송에 나가지 않는다: 그 주는 0번
+    if (Array.isArray(e.ws) && w.i < MSHOW.n.length) {
+      const sw = st.on ? showWeek(s, e, w.i, w.pub, w.fd, st.fans, s.t - 1) : { w: 0, near: 0, by: null };
+      e.ws[w.i] = sw.w;
+      if (sw.w) { if (!R.wn0 && !R.wm) R.fw = w.i; R.wm += sw.w; if (H.ms1()) R.ms1 = 1; H.wins(sw.w); }
+      if (sw.by && !R.sby) R.sby = sw.by;
+      // 음악방송 활동이 끝났다(넷째 주): 차트 최고 1위 + 1위 6회 이상이면 유행을 바꿀 수 있다 (예전엔 발매 때 굴렸다 — hitTrend). 유행이 바뀌면 이달 창들 뒤에 '유행을 바꾼 곡' 창이 뜬다
+      if (w.i === MSHOW.n.length - 1 && e.cp && hitTrend(s, e.cp, e.best, e.wn)) R.ht = true;
+    }
+    const sOk = star && w.i === i0 && !R.bz && r && lx && (e.bm ? w.hx < lx && (!r0 || r < r0) : w.hx <= lx * CHART_STAR.up);
+    if (sOk && e.bm) { e.sz = 1; R.bz = chartMark(s, e, w.i, 's', r0, r); }
+    else if (w.vz && !R.bz && r && lx && w.hx <= lx * CHART_VZ.up) R.bz = chartMark(s, e, w.i, 'w', r0, r);
+    else if (sOk) { e.sz = 1; R.bz = chartMark(s, e, w.i, 's', r0, r); }
+    if (w.by && !e.pn) { e.pn = 1; R.by = w.by; if (!H.quiet && typeof npcKnow === 'function') npcKnow(R.by); }
+  }
+  if (e.bm) e.bm = 0;
+  e.nw = to - i0; e.nt = s.t;
+  return R;
+}
+// v278: 이달의 큰일을 R에 채운다 (chartRun 뒤, 음원 몫을 정산한 다음에 부른다) — R.cr N관왕(이달에 넘은 가장 높은 단계) · R.c1 음원 차트 1위에 처음 오름 · R.run 차트 N주 연속 1위(이미 알린 것보다 길 때만) · R.nw 알릴 것(없으면 null)
+//   v274: 큰 변동이 난 달은 뛰기 전 주의 순위 → 뛴 뒤 그달에 가장 높이 오른 순위 (bz.r1)
+function chartBig(s, e, R, to) {
+  if (R.bz) { const A = e.wk.slice(R.bz.i, to).filter(r => r); if (A.length) R.bz.r1 = Math.min(...A); }
+  // v276: 이달의 큰일 — 뒤늦은 음악방송 첫 1위(fw) · N관왕(cr: 이달에 넘은 가장 높은 단계) · 음원 차트 1위에 처음 오름(c1) · 차트 N주 연속 1위(run: 이달의 주가 든 가장 긴 연속 1위 — 이미 알린 것보다 길 때만)
+  const cr = MSHOW.step.filter(x => R.wn0 < x && (e.wn || 0) >= x).pop() || 0, c1 = R.best0 !== 1 && e.best === 1 ? 1 : 0;
+  let run = 0;
+  for (let j = 0, k = 0; j < e.wk.length; j++) { k = e.wk[j] === 1 ? k + 1 : 0; if (j >= R.i0 && k > run) run = k; }
+  if (run < MSHOW.run || run <= (e.r1 || 0)) run = 0; else e.r1 = run;
+  R.cr = cr; R.c1 = c1; R.run = run; R.nw = null;
+  if (R.fw != null || cr || c1 || run) {
+    R.nw = { fw: R.fw, cr, c1, run, wm: R.wm, ms1: R.ms1 };
+    if (!R.bz && typeof commSpec === 'function') R.nw.pl = commSpec(s, { k: 'chart', bd: '음악 게시판', t: e.title, me: e.who, tn: R.fw != null || cr ? 'win' : 'no1' });
+  }
+}
 // 달마다 (game.js tick — 직업별 달 처리와 따로, 군 복무 중에도 돈다): 진행 중인 곡마다 그달 몫의 주를 셈하고, 음원 몫을 정산하고, 기록 한 줄을 남긴다. 8주가 찼으면 최종 성적 창을 줄 세운다
+// v278: 주 셈(chartRun) · 큰일 고르기(chartBig)를 따로 떼어 내 회사 곡과 같이 쓴다 (셈하는 차례는 예전 그대로다)
 function chartMonth(s) {
   if (!Array.isArray(s.chart) || !s.chart.length) return;
   // 8주가 찬 곡은 보통 최종 성적 창이 뜰 때 목록에서 빠진다. 그 창이 못 떴어도 다음 달에는 뺀다
@@ -502,40 +601,11 @@ function chartMonth(s) {
   for (const e of s.chart) {
     const N = chartN(e), to = Math.min(N, (s.t - e.t0) * 4), i0 = e.wk.length;
     e.nw = 0;
-    let bz = null, by = null, nw = null, ht = false;
+    let bz = null, nw = null, ht = false;
     if (to > i0) {
-      const f0 = e.f, st = chartNow(s, e); e.f = st.fans; e.tier = st.tier;
-      let rev = 0, got = 0;
-      // v276: 이달 들어오기 전의 음악방송 1위 횟수 · 최고 순위(이달에 큰일이 있었나 볼 때), 이달에 한 1위(wm) · 뒤늦게 첫 1위를 한 주(fw) · 처음 해 본 1위인가(ms1) · 내가 놓친 방송에서 1위를 한 업계 인물(sby)
-      const wn0 = e.wn || 0, best0 = e.best;
-      let wm = 0, fw = null, ms1 = 0, sby = null;
-      // v274: 지난달보다 팬이 크게 늘었는가 ('⭐ 화제' 후보 — 그달 첫 주 순위가 크게 올랐을 때만 표시한다)
-      // v275: 활동 중에 화제 사건이 난 곡(e.bm)은 팬이 몇 배 늘었는지 따지지 않는다 — 이달 첫 주에 순위가 실제로 올랐으면 표시한다
-      const star = !e.bk && !e.sz && (!!e.bm || (f0 > 0 && st.fans >= f0 * CHART_STAR.r && st.fans - f0 >= CHART_STAR.n));
-      // v273: 주마다 화력을 더해 둔다 (8주 뒤 흥행 판정에 쓴다 — chartHit). v272의 '뒤늦게 오르면 흥행 실패를 되돌리기'는 없앴다: 이제 발매 때 세지 않으니 되돌릴 것이 없다
-      // v274: 주마다 입소문이 터지는지 굴리고, 그 주가 든 달에 곡을 낸 업계 인물에게 밀린다 (chartWeek). 큰 변동은 이달에 하나만 알린다 (bz)
-      while (e.wk.length < to) {
-        const lx = e.lx, r0 = e.wk[e.wk.length - 1], w = chartWeek(s, e, st.fans, st.tier), r = w.r;
-        e.wk.push(r); e.lx = w.hx; rev += chartWkRev(r, e.bk ? (e.n ? 1 : 8) : e.w2 ? 0 : 5); if (e.hj) e.ps = Math.round((e.ps || 0) + w.pw);
-        if (r && (!e.best || r < e.best)) chartBest(s, e, r, st);
-        // v276: 음악방송 활동 주(첫 네 주)면 그 주의 1위를 정한다 (v276부터 낸 아이돌 · 솔로 곡만 — e.ws). 1위가 늘면 곡 기록 · 결과 카드 · 작품 메모를 그 주에 고친다 (showAdd)
-        //   그 팀 · 그 소속을 떠났으면(st.on 아님 — 해체 · 계약 끝) 음악방송에 나가지 않는다: 그 주는 0번
-        if (Array.isArray(e.ws) && w.i < MSHOW.n.length) {
-          const sw = st.on ? showWeek(s, e, w.i, w.pub, w.fd, st.fans, s.t - 1) : { w: 0, near: 0, by: null };
-          e.ws[w.i] = sw.w;
-          if (sw.w) { if (!wn0 && !wm) fw = w.i; wm += sw.w; if (showMs(s, e)) ms1 = 1; showAdd(s, e, sw.w); }
-          if (sw.by && !sby) sby = sw.by;
-          // 음악방송 활동이 끝났다(넷째 주): 차트 최고 1위 + 1위 6회 이상이면 유행을 바꿀 수 있다 (예전엔 발매 때 굴렸다 — hitTrend). 유행이 바뀌면 이달 창들 뒤에 '유행을 바꾼 곡' 창이 뜬다
-          if (w.i === MSHOW.n.length - 1 && e.cp && hitTrend(s, e.cp, e.best, e.wn)) ht = true;
-        }
-        const sOk = star && w.i === i0 && !bz && r && lx && (e.bm ? w.hx < lx && (!r0 || r < r0) : w.hx <= lx * CHART_STAR.up);
-        if (sOk && e.bm) { e.sz = 1; bz = chartMark(s, e, w.i, 's', r0, r); }
-        else if (w.vz && !bz && r && lx && w.hx <= lx * CHART_VZ.up) bz = chartMark(s, e, w.i, 'w', r0, r);
-        else if (sOk) { e.sz = 1; bz = chartMark(s, e, w.i, 's', r0, r); }
-        if (w.by && !e.pn) { e.pn = 1; by = w.by; if (typeof npcKnow === 'function') npcKnow(by); }
-      }
-      if (e.bm) e.bm = 0;
-      e.nw = to - i0; e.nt = s.t;
+      const st = chartNow(s, e);
+      let got = 0;
+      const R = chartRun(s, e, st, to, { rev: r => chartWkRev(r, e.bk ? (e.n ? 1 : 8) : e.w2 ? 0 : 5), best: r => chartBest(s, e, r, st), ms1: () => showMs(s, e), wins: n => showAdd(s, e, n) }), rev = R.rev, by = R.by;
       // 음원 몫: 발매 때 정산받던 곡만 (인디 밴드는 발매 때도 음반 · 음원 정산이 없다). 그 팀 · 그 소속을 떠났으면 매출만 적고 내 몫은 없다
       if (e.pay && rev > 0) {
         e.rev += rev;
@@ -543,17 +613,11 @@ function chartMonth(s) {
       }
       const M = e.wk.slice(Math.floor((to - 1) / 4) * 4, to), same = M.every(r => r === M[0]);
       // v274: 큰 변동이 난 달은 까닭과 함께 (뛰기 전 주의 순위 → 뛴 뒤 그달에 가장 높이 오른 순위), 10위 안에서 업계 인물 곡에 밀렸으면 그 사람 이름을 한 번
-      if (bz) { const A = e.wk.slice(bz.i, to).filter(r => r); if (A.length) bz.r1 = Math.min(...A); }
-      // v276: 이달의 큰일 — 뒤늦은 음악방송 첫 1위(fw) · N관왕(cr: 이달에 넘은 가장 높은 단계) · 음원 차트 1위에 처음 오름(c1) · 차트 N주 연속 1위(run: 이달의 주가 든 가장 긴 연속 1위 — 이미 알린 것보다 길 때만)
-      const cr = MSHOW.step.filter(x => wn0 < x && (e.wn || 0) >= x).pop() || 0, c1 = best0 !== 1 && e.best === 1 ? 1 : 0;
-      let run = 0;
-      for (let j = 0, k = 0; j < e.wk.length; j++) { k = e.wk[j] === 1 ? k + 1 : 0; if (j >= i0 && k > run) run = k; }
-      if (run < MSHOW.run || run <= (e.r1 || 0)) run = 0; else e.r1 = run;
-      if (fw != null || cr || c1 || run) {
-        nw = { fw, cr, c1, run, wm, ms1 };
-        if (!bz && typeof commSpec === 'function') nw.pl = commSpec(s, { k: 'chart', bd: '음악 게시판', t: e.title, me: e.who, tn: fw != null || cr ? 'win' : 'no1' });
-      }
+      chartBig(s, e, R, to);
+      bz = R.bz; nw = R.nw; ht = R.ht;
+      const run = R.run, c1 = R.c1, cr = R.cr, wm = R.wm;
       // 음악방송 1위를 내준 업계 인물은 한 곡에 한 번만 이름을 남긴다 (이달에 1위 후보였는데 그 사람에게 밀렸을 때)
+      let sby = R.sby;
       if (sby && !e.sn) { e.sn = 1; if (typeof npcKnow === 'function') npcKnow(sby); } else sby = null;
       addLog(s, `「${e.title}」${e.bk ? ' 역주행' : ''} 음원 차트 ${mo}월: ${bz ? `${chartBzTag(bz)} — ${chartBzMove(bz)}` : same ? `내내 ${chartRk(M[0])}` : `${chartRk(M[0])} → ${chartRk(M[M.length - 1])}`}${run ? ` · ${run}주 연속 1위` : c1 ? ' · 처음으로 1위' : ''}${by ? ` · ${NPC_F[by.f].n} ${by.n}의 신곡에 밀림` : ''}${wm ? ` · 음악방송 1위 ${wm}회${cr ? ` (${e.wn}관왕)` : ''}` : ''}${sby ? ` · 음악방송 1위는 ${NPC_F[sby.f].n} ${sby.n}에게 내줌` : ''}${got > 0 ? ` · 음원 정산 +${fmtWon(got)}` : ''}`, 'career');
       { const lg = s.log[s.log.length - 1]; lg.e = 'chart_wk'; lg.c = '음원 성적'; if (bz && bz.pl) lg.pl = bz.pl; else if (nw && nw.pl) lg.pl = nw.pl; }
@@ -607,10 +671,12 @@ E({
 // 기사는 발매 결과 기사와 같은 틀이다 (ui.js newsHTML — 매체 · 기자 · 제목 · 사실만 적은 본문 · 무대 사진 · 댓글). 그 위에 지금까지의 그래프(알약 · 트로피가 붙은). 제목 · 본문 글은 ui.js chartNewsHead · chartNewsBody
 //   v274의 작은 창(chart_buzz)은 이 창으로 합쳤다 — 큰 변동이 난 달도 기사 창 하나. 예전 저장에 줄 서 있는 chart_buzz는 그대로 뜬다
 //   공개 뒤 사람들 반응은 기사 댓글과 커뮤니티 글에만 (본문은 순위 · 1위 · 관계자 말 같은 사실만). 토스트는 창을 넘긴 뒤 차례로
-function chartNewsWho(s, e) { const t = chartNow(s, e).t; return e.job === 'idol' ? `그룹 ${e.who}` : e.job === 'band' ? `밴드 ${e.who}` : `${t && t.type === 'rap' ? '래퍼' : '가수'} ${e.who}`; }
+function chartNewsWho(s, e) { if (e.co) return e.wl || e.who; if (e.pj) return `프로젝트 그룹 ${e.who}`; const t = chartNow(s, e).t; return e.job === 'idol' ? `그룹 ${e.who}` : e.job === 'band' ? `밴드 ${e.who}` : `${t && t.type === 'rap' ? '래퍼' : '가수'} ${e.who}`; }
 // 관계자 한마디를 할 회사: [이름, 부르는 말]. 그 팀 · 그 소속 그대로일 때만 (소속이 없으면 빈 이름 — 한마디를 뺀다)
 function chartNewsAg(s, e) {
   const st = chartNow(s, e), t = st.t;
+  // v278: 내 회사 곡은 그 회사 · 레이블 (company.js coChartAg)
+  if (e.co) return st.on && typeof coChartAg === 'function' ? coChartAg(s, st.g) : ['', ''];
   if (!st.on || !t) return ['', ''];
   if (e.job === 'band') { const lb = bandLb(s); return t.st === 'signed' ? [t.agN || '', ''] : lb ? [coFName(lb, 'label'), '레이블'] : ['', '']; }
   return e.job === 'idol' || t.st === 'signed' ? [t.agN || '', ''] : ['', ''];
@@ -1836,7 +1902,7 @@ const BOOM_JOB = {
 // 그 팀 · 가수의 곡 가운데 가장 좋았던 것
 function boomTop(s, job, t) { return BOOM_JOB[job].songs(s, t).sort((a, b) => b.sc - a.sc)[0] || null; }
 // v275: 활동 중인 곡 — 그 팀 · 가수의 새 곡(역주행 곡은 빼고)이 아직 음원 차트 8주를 돌고 있다. 없으면 null
-function boomNowSong(s, job, t) { const L = chartList(s).filter(e => e && e.job === job && !e.bk && !e.fin && Array.isArray(e.wk) && e.wk.length < chartN(e) && chartNow(s, e).t === t); return L[L.length - 1] || null; }
+function boomNowSong(s, job, t) { const L = chartList(s).filter(e => e && e.job === job && !e.pj && !e.bk && !e.fin && Array.isArray(e.wk) && e.wk.length < chartN(e) && chartNow(s, e).t === t); return L[L.length - 1] || null; }
 // 활동 중인가: 지금 곡이 차트를 돌고 있다. 아이돌은 활동기(t.promo)도
 function boomActive(s, job, t) { return !!boomNowSong(s, job, t) || (job === 'idol' && t.promo > 0); }
 // 화제성 보너스: 터진 뒤 2년 동안 줄어들며 다음 곡 점수에 붙는다 (o: 아이돌 · 솔로는 트랙, 밴드는 밴드)

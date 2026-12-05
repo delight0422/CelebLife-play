@@ -811,6 +811,26 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
   .nw-wide .nw-chw .nw-cm { order: 7; }
 }
 @media (max-width: 700px) { .ch-sts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* v278: 달을 넘기는 화면의 그래프 상자(ch-box — 내 곡 · 회사 곡이 위아래로) · '외 N곡' 칩 · 회사 곡 묶음 창(company.js co_chart — cc-win: 그래프 · 기사 · 곡마다 성적 한 줄) */
+.ch-box + .ch-box { margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px dashed var(--line); }
+.ch-chip.more { background: none; border-style: dashed; color: var(--ink2); }
+.cc-win.solo { max-width: 600px; margin: 0 auto; }
+.cc-win.solo .ch-fin { margin-bottom: var(--sp-2); }
+.cc-sub { margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--violet); background: var(--card2); border-radius: 0 10px 10px 0; }
+.cc-sub b { display: block; font-size: var(--fs-3); }
+.cc-sub p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--ink2); }
+.cc-rows { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
+.cc-row { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-3); }
+.cc-rt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); font-size: var(--fs-3); }
+.cc-rt i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.cc-rt b { min-width: 0; overflow-wrap: anywhere; }
+.cc-tag { font-size: var(--fs-1); font-weight: 700; color: var(--muted); }
+.cc-hit { margin-left: auto; padding: 1px var(--sp-2); border-radius: 999px; font-size: var(--fs-2); font-weight: 800; background: #fff; border: 1px solid var(--line); color: var(--ink2); white-space: nowrap; }
+.cc-hit.h3 { color: #a86f00; background: #fff6dc; border-color: #f0d68a; }
+.cc-hit.h2 { color: #0e9a70; background: #e6f7f1; border-color: #bfe8da; }
+.cc-hit.h0 { color: var(--red); background: #fdecef; border-color: #f6c5cd; }
+.cc-rs { margin-top: 2px; font-size: var(--fs-2); color: var(--ink2); }
+.cc-big { margin-top: 2px; font-size: var(--fs-2); font-weight: 700; color: var(--violet); }
 /* v125: 그림 캐릭터 (img/ch 부품을 겹쳐 그린 캔버스). 그림이 준비되면 도트 캐릭터 대신 보인다 */
 .lv-ch { display: block; position: relative; line-height: 0; }
 .lv-ch .lv-chc { display: none; height: 168px; width: auto; filter: drop-shadow(0 0 calc(10px * var(--glow)) hsla(var(--hue), 90%, 75%, .55)); }
