@@ -170,11 +170,14 @@ E({
     d.sc = U.clamp(lv(p, 'vocal') * 0.3 + X.reduce((n, x) => n + lv(x, 'vocal'), 0) / Math.max(1, X.length) * 0.2 + U0.a.q * 0.35 + Math.log10(1 + subs) * 3.2 + U.normal(0, 6) + 4, 0, 100);
     // 곡이 묻혀도 같이 부른 사람들의 구독자가 조금은 넘어온다
     d.gain = Math.round(Math.max(0, fanGainRaw(d.sc, t.subs, 0.5)) * 0.35 + X.reduce((n, x) => n + x.vi.subs, 0) * U.fl(0.002, 0.006));
+    // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 함께 부른 사람들의 구독자를 합한 수로 8주 내내). 순위는 여기서 한 번만 정한다 (vidol.js viSongRank)
+    const ck = sChartStart(s, { k: 'vunit', title: d.title, who: '단체곡', wl: `${t.corpN} 버츄얼 아이돌`, nm: t.corpN, sc: d.sc, fans: subs, tier: viAgOf(t).tier || 0 });
+    d.peak = ck.peak; d.wk1 = 1; d.ck = ck.e.id;
     t.unit = null; t.unitT = s.t + U.int(12, 24);
   },
   html: (s, d) => d.mk ? `<div class="m-text">${rich(EVENTS.vi_unit.text(s, d))}</div>` + albBannerHTML(d.mk) : '',
-  text: (s, d) => { const t = viT(s), X = d.ids.map(id => s.people[id]).filter(Boolean); return `${t.corpN} ${d.all ? '소속 버츄얼 아이돌' : `${t.gen}기 동기`} 단체곡 ${josa(`「${d.title}」`, '이가')} 나왔다. 함께 부른 사람: 나 · ${X.map(viName).join(' · ')}\n\n${chartText(chartFromScore(d.sc))} · 구독자 ${sgnFans(d.gain)}\n반응: ${comments(d.sc, t.sn && t.sn.nick)}`; },
-  ch: (s, d) => [{ t: '확인', f: s => { const t = viT(s); t.subs += d.gain; for (const id of d.ids) { const x = s.people[id]; if (x && x.vi) { bond(s, x, 3); x.vi.subs = Math.round(x.vi.subs * 1.03); } } jpopWork(s, 'vidol', d.sc); addCatalog(s, d.title, '가창', d.sc, 0.12, 'vidol'); addWork(s, { type: '단체곡', title: d.title, by: t.corpN, sc: d.sc, note: chartText(chartFromScore(d.sc)) }); useSkill(s, me(s), 'vocal', 1); return `단체곡 「${d.title}」 발매. ${chartText(chartFromScore(d.sc))}.`; } }],
+  text: (s, d) => { const t = viT(s), X = d.ids.map(id => s.people[id]).filter(Boolean); return `${t.corpN} ${d.all ? '소속 버츄얼 아이돌' : `${t.gen}기 동기`} 단체곡 ${josa(`「${d.title}」`, '이가')} 나왔다. 함께 부른 사람: 나 · ${X.map(viName).join(' · ')}\n\n${viSongRank(d)} · 구독자 ${sgnFans(d.gain)}\n반응: ${comments(d.sc, t.sn && t.sn.nick)}`; },
+  ch: (s, d) => [{ t: '확인', f: s => { const t = viT(s); t.subs += d.gain; for (const id of d.ids) { const x = s.people[id]; if (x && x.vi) { bond(s, x, 3); x.vi.subs = Math.round(x.vi.subs * 1.03); } } jpopWork(s, 'vidol', d.sc); addCatalog(s, d.title, '가창', d.sc, 0.12, 'vidol'); const rk = viSongRank(d); addWork(s, Object.assign({ type: '단체곡', title: d.title, by: t.corpN, sc: d.sc, note: chartText(d.peak) }, d.ck ? { ck: d.ck } : null)); useSkill(s, me(s), 'vocal', 1); return `단체곡 「${d.title}」 발매. ${rk}.`; } }],
 });
 
 // ── 다른 직업이 만나는 프로젝트 그룹 앨범 ──

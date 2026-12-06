@@ -226,6 +226,8 @@ function viAlbStart(s, t) {
   t.alb = albKeep(s, r, true);
   queueEv(s, 'vi_song', 3, { a: t.alb }); // v234: '오리지널 곡 제작에 들어갔다' 같은 과정 글은 남기지 않는다 (석 달 뒤 성적 창이 결과)
 }
+// v280: 오리지널 곡 · 단체곡(project.js vi_unit) 창의 순위 글. 순위는 한 번만 정한다 — 업데이트 전에 이미 떠 있던 창(d.peak가 없다)은 처음 읽을 때 한 번 뽑아 d에 적어 두고, 창 글 · 기록 줄 · 작품 기록이 그 값을 같이 쓴다
+function viSongRank(d) { if (d.peak === undefined) d.peak = chartFromScore(d.sc); return d.wk1 ? chartText1(d.peak) : chartText(d.peak); }
 // 오리지널 곡: 회사가 곡을 받아 와 낸다. 내 보컬이 좋을수록 잘된다 (가창 저작인접권 몫이 조금 들어온다)
 E({
   id: 'vi_song', cat: '회사 결정', title: '오리지널 곡 발매', tag: 'career',
@@ -236,11 +238,15 @@ E({
     // v154: 회사가 앨범 제작 틀로 만든 곡 (a). 예전 세이브는 회사 크기만큼의 곡
     d.sc = U.clamp(lv(p, 'vocal') * 0.5 + (a ? a.q : 24 + ag.tier * 7) * 0.35 + Math.log10(1 + t.subs) * 3.2 + (t.d3 ? 3 : 0) + U.normal(0, 7) + 4, 0, 100);
     d.gain = Math.round(Math.max(0, fanGainRaw(d.sc, t.subs, 0.5)) * 0.6);
+    // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 구독자 수는 지금 값으로 8주 내내 고정). 순위는 여기서 한 번만 정한다
+    //   예전에는 창 글 · 기록 줄 · 작품 기록이 저마다 chartFromScore를 다시 불러 순위가 서로 달랐다 (viSongRank)
+    const ck = sChartStart(s, { k: 'vsong', title: d.title, who: t.ch, wl: `버츄얼 아이돌 ${t.ch}`, nm: t.ch, sc: d.sc, fans: t.subs, tier: ag.tier || 0 });
+    d.peak = ck.peak; d.wk1 = 1; d.ck = ck.e.id;
     if (a) { t.alb = null; t.songT = s.t + U.int(15, 21); }
   },
   html: (s, d) => d.a && d.a.mk ? `<div class="m-text">${rich(EVENTS.vi_song.text(s, d))}</div>` + albBannerHTML(d.a.mk) : '',
-  text: (s, d) => { const t = viT(s); return `${t.corpN}에서 「${t.ch}」의 오리지널 곡 「${d.title}」을 냈다.\n\n${chartText(chartFromScore(d.sc))} · 구독자 ${sgnFans(d.gain)}\n반응: ${comments(d.sc, t.sn && t.sn.nick)}`; },
-  ch: (s, d) => [{ t: '확인', f: s => { const t = viT(s); t.songs = (t.songs || 0) + 1; t.subs += d.gain; jpopWork(s, 'vidol', d.sc); addCatalog(s, d.title, '가창', d.sc, 0.3, 'vidol'); addWork(s, { type: '오리지널 곡', title: d.title, by: t.ch, sc: d.sc, note: chartText(chartFromScore(d.sc)) }); useSkill(s, me(s), 'vocal', 1); return `오리지널 곡 「${d.title}」 발매. ${chartText(chartFromScore(d.sc))}.`; } }],
+  text: (s, d) => { const t = viT(s); return `${t.corpN}에서 「${t.ch}」의 오리지널 곡 「${d.title}」을 냈다.\n\n${viSongRank(d)} · 구독자 ${sgnFans(d.gain)}\n반응: ${comments(d.sc, t.sn && t.sn.nick)}`; },
+  ch: (s, d) => [{ t: '확인', f: s => { const t = viT(s); t.songs = (t.songs || 0) + 1; t.subs += d.gain; jpopWork(s, 'vidol', d.sc); addCatalog(s, d.title, '가창', d.sc, 0.3, 'vidol'); const rk = viSongRank(d); addWork(s, Object.assign({ type: '오리지널 곡', title: d.title, by: t.ch, sc: d.sc, note: chartText(d.peak) }, d.ck ? { ck: d.ck } : null)); useSkill(s, me(s), 'vocal', 1); return `오리지널 곡 「${d.title}」 발매. ${rk}.`; } }],
 });
 // 데뷔 기념일: 기수 합동 기념 방송과 기념 굿즈
 E({

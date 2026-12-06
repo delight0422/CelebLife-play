@@ -1399,6 +1399,8 @@ function tick(s) {
   if (typeof coChartMonth === 'function') coChartMonth(s);
   // v279: 진행 중인 참여곡(작곡 · 작사 · 프로듀싱 · A&R · 홍보로 참여한 남의 곡)의 주별 음원 차트 (musicstaff.js)
   if (typeof wChartMonth === 'function') wChartMonth(s);
+  // v280: 진행 중인 곁가지 곡(OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)의 주별 음원 차트 (music.js)
+  if (typeof sChartMonth === 'function') sChartMonth(s);
   royalties(s);
   bodyMonth(s);
   decayMonth(s, me(s));

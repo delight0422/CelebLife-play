@@ -1137,17 +1137,19 @@ E({
     // 드라마 흥행 (기대작 · 유행 장르면 조금 유리) + 내 노래. 팬이 많으면 조금 더
     d.hit = U.normal(d.big ? 0.5 : 0, 1) + (s.trendTV && d.genre === s.trendTV.drama ? 0.4 : 0);
     const sc = U.clamp(30 + lv(p, 'vocal') * 0.5 + (p.tal.voice - 50) * 0.1 + d.hit * 7 + Math.log10(1 + totalFans(s)) * 1.6 + U.normal(0, 5), 0, 100);
-    d.sc = Math.round(sc); d.peak = chartFromScore(sc);
+    // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 내 팬 수는 지금 값으로 8주 내내 고정). 10위 안 마일스톤은 첫 주에 넘으면 지금, 아니면 그 순위에 처음 오른 주에 (sChartMonth)
+    const ck = sChartStart(s, { k: 'ost', title: d.title, who: 'OST', wl: `가수 ${actName(s, 'solo')}`, nm: actName(s, 'solo'), sc, fans: totalFans(s), tier: t.st === 'signed' ? t.tier || 0 : 0, x: { dr: d.drama } });
+    d.sc = Math.round(sc); d.peak = ck.peak; d.wk1 = 1;
     d.mk = mk; d.gain = Math.round(Math.max(0, fanGain(s, sc, mk, 0.5)) * 0.8 * myRoom(s, mk)); s.fans[mk] += d.gain;
     d.pop = jpopAdd(s, 'solo', Math.max(0, (sc - 55) / 10));
     d.roy = addCatalog(s, d.title, 'OST 가창', sc, (d.sg != null ? d.sg : t.st === 'signed') ? 0.18 : 0.3, 'solo');
     if (sc >= 74) addFame(s, 1);
     t.ostN = (t.ostN || 0) + 1; if (sc >= 74) t.ostHit = (t.ostHit || 0) + 1;
-    addWork(s, { type: 'OST', title: d.title, by: actName(s, 'solo'), sc: d.sc, pay: d.pay || 0, note: `드라마 「${d.drama}」 · ${chartText(d.peak)}` });
+    addWork(s, { type: 'OST', title: d.title, by: actName(s, 'solo'), sc: d.sc, pay: d.pay || 0, note: `드라마 「${d.drama}」 · ${chartText(d.peak)}`, ck: ck.e.id });
     if (d.peak && d.peak <= 10 && !t.ostMs) { t.ostMs = true; milestone(s, `${age(s)}세에 드라마 「${d.drama}」 OST ${josa(`「${d.title}」`, '으로')} 음원 차트 ${d.peak}위에 올랐다.`); }
   },
-  text: (s, d) => { const fl = soloFxLine(d); return `${d.genre} 드라마 ${josa(`「${d.drama}」`, '이가')} ${d.hit >= 0.8 ? '큰 화제를 모으고 있다' : d.hit >= -0.4 ? '무난하게 방영되고 있다' : '별 화제 없이 방영되고 있다'}. 내가 부른 OST 「${d.title}」 — ${chartText(d.peak)}.${d.sc >= 74 ? ' 명장면마다 흘러나와 노래도 같이 떴다.' : d.sc < 58 ? ' 노래도 크게 알려지지 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
-  ch: (s, d) => [{ t: '확인', f: () => `드라마 「${d.drama}」 OST ${josa(`「${d.title}」`, '이가')} 공개됐다. ${chartText(d.peak)}.` }],
+  text: (s, d) => { const fl = soloFxLine(d); return `${d.genre} 드라마 ${josa(`「${d.drama}」`, '이가')} ${d.hit >= 0.8 ? '큰 화제를 모으고 있다' : d.hit >= -0.4 ? '무난하게 방영되고 있다' : '별 화제 없이 방영되고 있다'}. 내가 부른 OST 「${d.title}」 — ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.${d.sc >= 74 ? ' 명장면마다 흘러나와 노래도 같이 떴다.' : d.sc < 58 ? ' 노래도 크게 알려지지 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
+  ch: (s, d) => [{ t: '확인', f: () => `드라마 「${d.drama}」 OST ${josa(`「${d.title}」`, '이가')} 공개됐다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.` }],
 });
 INBOX.solo_feat = {
   ic: '🎤',
@@ -1168,16 +1170,18 @@ E({
     const p = me(s), mk = t.mkt || 'kr', n = npcBy(s, d.id), pop = n ? n.pop : 30, sk = n ? n.sk : 50;
     // 곡 주인의 실력 · 인기가 크고, 내 노래(랩)가 보탠다
     const sc = U.clamp(22 + sk * 0.35 + pop * 0.3 + lv(p, soloVoice(t, p)) * 0.2 + U.normal(0, 6), 0, 100);
-    d.sc = Math.round(sc); d.peak = chartFromScore(sc);
+    // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart). 팬 수는 곡 주인의 인기에서 나온 팬(업계 인물 곡의 화력과 같은 식 — npc.js npcSongPow)에 내 팬의 3할을 더한다
+    const ck = sChartStart(s, { k: 'feat', title: d.title, who: `${d.nn} (Feat. ${actName(s, 'solo')})`, wl: `${n && NPC_F[n.f] ? NPC_F[n.f].n : '가수'} ${d.nn}`, nm: d.nn, sc, fans: Math.pow(10, 3.3 + pop * 0.03) * (n && NPC_FANM[n.f] || 0.5) + totalFans(s) * 0.3, tier: 1 });
+    d.sc = Math.round(sc); d.peak = ck.peak; d.wk1 = 1;
     d.mk = mk; d.gain = Math.round(npcFanGain(s, { pop }) * (0.3 + Math.max(0, sc - 45) / 35) * myRoom(s, mk)); s.fans[mk] += d.gain;
     d.pop = jpopAdd(s, 'solo', Math.max(0, (sc - 55) / 12));
     d.roy = addCatalog(s, d.title, '피처링', sc, (d.sg != null ? d.sg : t.st === 'signed') ? 0.09 : 0.15, 'solo');
     if (n) { if (sc >= 70) n.pop = U.clamp(n.pop + 2, 1, 99); if (sc >= 66) npcRel(s, n, 8); }
     t.featN = (t.featN || 0) + 1; if (sc >= 74) t.featHit = (t.featHit || 0) + 1;
-    addWork(s, { type: '피처링', title: d.title, by: d.nn, sc: d.sc, pay: d.pay || 0, note: chartText(d.peak) });
+    addWork(s, { type: '피처링', title: d.title, by: d.nn, sc: d.sc, pay: d.pay || 0, note: chartText(d.peak), ck: ck.e.id });
   },
-  text: (s, d) => { const fl = soloFxLine(d); return `내가 피처링한 ${d.nn}의 신곡 ${josa(`「${d.title}」`, '이가')} 나왔다. ${chartText(d.peak)}.${d.sc >= 74 ? ' "피처링이 곡을 살렸다"는 말이 많다.' : d.sc < 58 ? ' 곡이 크게 알려지지는 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
-  ch: (s, d) => [{ t: '확인', f: () => `${d.nn}의 신곡 「${d.title}」에 피처링으로 참여했다. ${chartText(d.peak)}.` }],
+  text: (s, d) => { const fl = soloFxLine(d); return `내가 피처링한 ${d.nn}의 신곡 ${josa(`「${d.title}」`, '이가')} 나왔다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.${d.sc >= 74 ? ' "피처링이 곡을 살렸다"는 말이 많다.' : d.sc < 58 ? ' 곡이 크게 알려지지는 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
+  ch: (s, d) => [{ t: '확인', f: () => `${d.nn}의 신곡 「${d.title}」에 피처링으로 참여했다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.` }],
 });
 E({
   id: 'solo_concert', cat: '단독 공연', title: '단독 공연을 열까?', tag: 'career',

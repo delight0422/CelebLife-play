@@ -107,6 +107,8 @@ function chY(r, T, PH) { return r ? T + PH * (Math.log(r + 3) - Math.log(4)) / (
 function chW() { return Math.round(U.clamp((window.innerWidth || 640) - 68, 272, 540)); }
 // 그래프에 올릴 곡들: [{ e 곡, n 그릴 점 수, nu 방금 그린 점인가 }]. k를 주면 달을 넘기는 중 — 지난달의 k번째 주(0~3)까지 그린 모습 (방금 8주가 찬 곡은 넣고, 이번 달에 나와 아직 결과 창을 안 본 곡은 뺀다)
 function chartViews(s, k) {
+  // v280: 곁가지 곡(s.schart — OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)이 돌고 있으면 내 곡과 한 상자에 그린다. 셋보다 많으면 지금 순위가 높은 세 곡 + '외 N곡' (회사 상자와 같은 방식 — coChartViews)
+  if (coChartViews(s, k, s.schart || []).length) return coChartViews(s, k, (s.chart || []).concat(s.schart));
   const anim = k != null, L = (s.chart || []).filter(e => e && Array.isArray(e.wk) && (anim ? (!e.fin || e.fin === s.t) && e.t0 < s.t : !e.fin)).slice(-3);
   return L.map(e => chartViewOf(s, e, k));
 }
@@ -129,7 +131,7 @@ function coChartViews(s, k, A0) {
 // v279: 셋째 상자 '🎼 참여곡 음원 차트' (s.wchart — musicstaff.js wChartMonth: 남이 부르는 곡에 내가 작곡 · 작사 · 프로듀싱 · A&R · 홍보로 참여한 곡). 상자가 셋이면 그래프를 더 낮게(140) 그리고, 곡 이름 칩을 한 줄로 줄이고(넘치면 말줄임), 일상 기록 칸을 접는다 (tr-chart · tr-feed에 n3 — 1280 · 390 폭에서 한 화면)
 function chartBoxesHTML(s, k) {
   const V = chartViews(s, k), C = coChartViews(s, k), P = coChartViews(s, k, s.wchart || []), n = chartBoxN(s, k), H = n >= 3 ? 140 : n === 2 ? 200 : 0;
-  return chartBoxHTML(s, V, H ? { H } : null) + chartBoxHTML(s, C, { co: 1, more: C.more, H }) + chartBoxHTML(s, P, { w: 1, more: P.more, H });
+  return chartBoxHTML(s, V, Object.assign({ more: V.more || 0 }, H ? { H } : null)) + chartBoxHTML(s, C, { co: 1, more: C.more, H }) + chartBoxHTML(s, P, { w: 1, more: P.more, H });
 }
 function chartBoxN(s, k) { return [chartViews(s, k), coChartViews(s, k), coChartViews(s, k, s.wchart || [])].filter(x => x.length).length; }
 // v275: o.nc — 가로 칸 수 (없으면 8). 4주만 도는 역주행 곡의 성적 창은 한 달(4칸)만 그린다
@@ -266,7 +268,7 @@ function coChartWinHTML(s, d, N, ev) {
   const row = (x, i) => {
     const e = x.e, W = e.wk || [], hit = x.fin && e.hit != null && CHART_HIT_N[e.hit] ? `<span class="cc-hit h${e.hit}">흥행 ${CHART_HIT_N[e.hit]}</span>` : '';
     const st = [e.best ? `최고 ${e.best}위` : '100위 밖'].concat(x.fin && e.best ? [`10위 안 ${W.filter(r => r && r <= 10).length}주`, `100위 안 ${W.filter(r => r).length}주`] : [], !x.fin ? [`지금 ${chartRk(W[W.length - 1])}`] : [], chartShowN(e) ? [`🏆 음악방송 1위 ${e.wn}회`] : [], x.fin && e.pay ? [`음원 매출 ${fmtWon(e.rev || 0)}`] : []);
-    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9c2da'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}</div>`;
+    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9c2da'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}</div>`;
   };
   const bns = `<div class="co-last nw-bns"><button class="lv-re" data-rtoast="${rtKey(EVENTS[ev || 'co_chart'].toasts(s, d))}">📊 성과 다시 보기</button>${d.bill ? billBtnHTML(d.bill) : ''}</div>`;
   return `<div class="cc-win${N ? '' : ' solo'}"><div class="nw-chw">${svg}${N ? newsHTML(s, d, N) : ''}</div>${sub}<div class="cc-rows">${L.map(row).join('')}</div>${bns}</div>`;
@@ -276,7 +278,8 @@ function chartAnimStart(s, T) {
   try {
     // v278: 회사 곡(s.cochart)에 새로 생긴 주가 있어도 그린다
     // v279: 참여곡(s.wchart)도
-    const N = (s.chart || []).concat(s.cochart || [], s.wchart || []).filter(e => e && Array.isArray(e.wk) && e.nt === s.t && e.nw > 0 && e.t0 < s.t);
+    // v280: 곁가지 곡(s.schart)도
+    const N = (s.chart || []).concat(s.cochart || [], s.wchart || [], s.schart || []).filter(e => e && Array.isArray(e.wk) && e.nt === s.t && e.nw > 0 && e.t0 < s.t);
     if (!N.length || !$('#tr-chart')) return false;
     T.cz = { k: Math.min(...N.map(e => (e.wk.length - e.nw) % 4)) - 1 };
     UI.timer = setTimeout(chartAnimTick, 260);
@@ -315,7 +318,8 @@ const TS_BY_C = { 배움: 'grow', 재능: 'grow', 특기: 'grow', '연말 시상
 // v271: chart_fin 음원 최종 성적 · chart_wk 달마다 남는 음원 차트 한 줄 (music.js chartMonth)
 // v278: co_chart 회사 곡 묶음 창 · co_chart_wk 달마다 남는 회사 음원 차트 한 줄 (company.js coChartMonth)
 // v279: w_chart 참여곡 묶음 창 · w_chart_wk 달마다 남는 참여곡 음원 차트 한 줄 (musicstaff.js wChartMonth)
-const TS_RES_EV = new Set(['w_chart', 'w_chart_wk', 'actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk', 'co_chart', 'co_chart_wk']);
+// v280: s_chart 곁가지 곡 묶음 창 · s_chart_wk 달마다 남는 곁가지 곡 음원 차트 한 줄 (music.js sChartMonth)
+const TS_RES_EV = new Set(['s_chart', 's_chart_wk', 'w_chart', 'w_chart_wk', 'actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk', 'co_chart', 'co_chart_wk']);
 function tsCat(x) {
   const t = x.x, c = x.c || '';
   // v196: 경고 (그만둘까 고민하는 연습생 등) — 맨 위 칸
@@ -3187,7 +3191,8 @@ function chartNewsBody(N, pick) {
   if (wn > 0 && !nw.cr && nw.fw == null) q += ` 음악방송에서는 지금까지 ${wn}번 1위에 올랐다.`;
   P.push(q);
   const say = pick(['팬분들이 만들어 준 결과다. 남은 활동도 좋은 무대로 보답하겠다', '많은 분들이 찾아 들어 주셔서 감사하다', `예상하지 못한 반응에 ${N.solo ? '본인도' : '멤버들도'} 놀라고 있다`]);
-  P.push([n < 8 ? `${josa(A, '은는')} 남은 활동 기간에도 ${N.job === 'band' ? '공연을' : '방송과 무대를'} 이어 간다.` : '', N.ag ? `${N.agW || '소속사'} ${N.ag} 관계자는 "${say}"라고 전했다.` : ''].filter(Boolean).join(' '));
+  // v280: 곁가지 곡(e.sd — OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)은 음악방송 활동이 없으니 '남은 활동 기간' 문장을 뺀다
+  P.push([n < 8 && !e.sd ? `${josa(A, '은는')} 남은 활동 기간에도 ${N.job === 'band' ? '공연을' : '방송과 무대를'} 이어 간다.` : '', N.ag ? `${N.agW || '소속사'} ${N.ag} 관계자는 "${say}"라고 전했다.` : ''].filter(Boolean).join(' '));
   return P.filter(Boolean);
 }
 // ───── 기사 댓글 말투 (v173): 반응 줄을 커뮤니티 말투로 (~음 · ~함 · ~듯). 따옴표는 쓰지 않는다 ─────
