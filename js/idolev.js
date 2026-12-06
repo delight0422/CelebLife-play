@@ -430,12 +430,12 @@ function bandStageAt(s, at) { return s.queue.some(q => q.at === at && (BAND_BIG_
 //   먼저 다가가 이야기가 잘 풀리면 +14(처음 30 → 44), 공연 영상을 보여 주면 밴드 실력만큼 +7~16(실력 60부터 40을 넘는다), 인사만 하면 +1. 그 뒤 연락하며 가까워져도 된다. 2년이 지나도록 소식이 없으면 인연은 거기까지
 const BAND_SEN_AFF = 40;
 // v258: 선배 밴드는 '우리 밴드보다 이름이 알려진' 밴드다. 예전에는 내 개인 인지도(s.fame)와 견줘서, 밴드 팬이 60만 명이어도 선배 밴드를 만나고 오프닝 제의를 받았다
-//   bandPopEq: 우리 밴드 팬 수를 업계 밴드의 인기(n.pop 0~100)와 같은 잣대로 바꾼다 — 업계 밴드의 인기를 팬 수로 바꾸는 식(npc.js npcSongPow: 팬 = 10^(3.3 + 인기 × 0.03) × NPC_FANM.band)을 거꾸로 푼 것
-//     밴드 팬 1,500명 13 · 1만 명 41 · 3만 명 57 · 10만 명 74 · 30만 명 90 · 60만 명부터 100 (선배 밴드의 공연장을 정하는 선 — 인기 60 대형 공연장 · 80 체육관 — 과도 맞는다)
+//   bandPopEq: 우리 밴드 팬 수를 업계 밴드의 인기(n.pop 0~100)와 같은 잣대로 바꾼다 — 업계 밴드의 인기를 팬 수로 바꾸는 식(npc.js npcPopOf — v283부터 업계 밴드의 인기는 쌓인 팬 수에서 나온다. 팬 = 10^(3.6 + 인기 × 0.03) × NPC_FANM.band)을 거꾸로 푼 것
+//     밴드 팬 1,500명 3 · 1만 명 31 · 3만 명 47 · 10만 명 64 · 30만 명 80 · 60만 명 90 · 120만 명부터 99 (선배 밴드의 공연장을 정하는 선 — 인기 60 대형 공연장 · 80 체육관 — 과도 맞는다)
 //   BAND_SEN_UP: 처음 만날 때 · 특별 게스트로 부를 때 선배 밴드가 이만큼은 위여야 한다 (8 = 팬 수로 1.7배쯤) · BAND_SEN_KEEP: 오프닝 제의가 올 때 선배 밴드가 적어도 이만큼은 위여야 한다 (3 = 1.2배쯤. 그사이 우리가 따라잡았으면 오지 않는다)
 //   BAND_BIG_F: 이미 큰 팀 (music.js teamBig의 밴드 기준과 같다 — 출연료를 조금 받는 오프닝 무대가 어울리지 않는다)
 const BAND_SEN_UP = 8, BAND_SEN_KEEP = 3, BAND_BIG_F = 3e4;
-function bandPopEq(f) { return U.clamp((Math.log10(Math.max(1, f || 0) / (typeof NPC_FANM !== 'undefined' && NPC_FANM.band || 0.3)) - 3.3) / 0.03, 0, 100); }
+function bandPopEq(f) { return npcPopOf(f || 0, 'band'); }
 function bandSenPool(s, t) {
   const f = bandPopEq(t.b.f), y0 = calY(s) - Math.floor((t.months || 0) / 12), last = (t.b.sen || {}).nid;
   return npcList(s, 'band').filter(n => n.ph !== 'rest' && n.ph !== 'rookie' && n.pop >= f + BAND_SEN_UP && n.by <= y0 && n.n !== t.b.name && n.id !== last && n.id !== t.b.senLast);
@@ -1176,7 +1176,7 @@ E({
     d.mk = mk; d.gain = Math.round(npcFanGain(s, { pop }) * (0.3 + Math.max(0, sc - 45) / 35) * myRoom(s, mk)); s.fans[mk] += d.gain;
     d.pop = jpopAdd(s, 'solo', Math.max(0, (sc - 55) / 12));
     d.roy = addCatalog(s, d.title, '피처링', sc, (d.sg != null ? d.sg : t.st === 'signed') ? 0.09 : 0.15, 'solo');
-    if (n) { if (sc >= 70) n.pop = U.clamp(n.pop + 2, 1, 99); if (sc >= 66) npcRel(s, n, 8); }
+    if (n) { if (sc >= 70) npcPopAdd(n, 2); if (sc >= 66) npcRel(s, n, 8); }
     t.featN = (t.featN || 0) + 1; if (sc >= 74) t.featHit = (t.featHit || 0) + 1;
     addWork(s, { type: '피처링', title: d.title, by: d.nn, sc: d.sc, pay: d.pay || 0, note: chartText(d.peak), ck: ck.e.id });
   },

@@ -493,7 +493,10 @@ function schoolBonus(s, k) {
 // 지어낸 이름(그룹명·곡 제목·작품 제목)이 이번 인생에서 이미 나온 이름(내 그룹·밴드, 내 작품, 함께 일한 가수)과 겹치지 않게 한다
 // 지금 진행 중인 인생은 tick이 기억해 둔다 (NAME_S)
 let NAME_S = null;
-function nameTaken(n) { const s = NAME_S; return !!s && ((s.usedNames || []).includes(n) || (s.works || []).some(w => w.title === n || w.by === n)); }
+// v283: 업계 인물(npc.js s.npc.L)의 이름도 쓴 이름으로 본다 — 업계 가수가 크게 늘어서(밴드 26팀) 내 밴드 · 새로 만드는 이름이 업계 인물과 겹치기 쉬워졌다
+function npcNameUsed(s, n) { return !!(s && s.npc && Array.isArray(s.npc.L) && s.npc.L.some(x => x.n === n)); }
+function usedNameSet(s) { return new Set((s.usedNames || []).concat(s.npc && Array.isArray(s.npc.L) ? s.npc.L.map(x => x.n) : [])); }
+function nameTaken(n) { const s = NAME_S; return !!s && ((s.usedNames || []).includes(n) || (s.works || []).some(w => w.title === n || w.by === n) || npcNameUsed(s, n)); }
 function freshName(gen) { let n; for (let i = 0; i < 40; i++) { n = gen(); if (!nameTaken(n)) return n; } return n; }
 // 꾸밈말과 낱말이 같은 말을 품거나(새벽 새벽 · Moonlight Moon), 계절이 둘 다 들어가거나(한여름 겨울), 유명한 곡과 같으면 다시 뽑는다
 function songPair(A, B) { let a, b, t; for (let i = 0; i < 50; i++) { a = U.pick(A); b = U.pick(B); t = a + ' ' + b; if (!a.includes(b) && !b.includes(a) && !(/봄|여름|가을|겨울/.test(a) && /봄|여름|가을|겨울/.test(b)) && !SONG_BAN.includes(t)) break; } return t; }
@@ -1873,6 +1876,16 @@ function migrate(s) {
   for (const k of ['solo', 'band']) { const t = s.tracks && s.tracks[k]; if (t && t.st === 'indie' && t.exAg == null && t.hist && t.hist.length && typeof AG !== 'undefined') { const n = String(t.hist[t.hist.length - 1]).replace(/ \([^)]*\)$/, ''), a = Object.values(AG).find(x => x && x.n === n); if (a) t.exAg = a.id; } } // v233: 직전 소속사
   { const t = s.tracks && s.tracks.solo; if (t && t.st === 'signed' && t.sayM == null) t.sayM = (s.log || []).some(l => l.e === 'solo_contract' && l.t >= s.t - (t.months || 0) - 1 && /재계약했다/.test(l.x || '')) ? 48 : 0; }
   NAME_S = s; // v228: 저장을 불러온 직후(첫 달이 지나기 전)에도 제목이 겹치는지 · 계절에 맞는지 볼 수 있게 (예전엔 한 달이 지나야 기억했다)
+  // v283: 예전 저장의 업계 가수 — 불러올 때 한꺼번에 팬 수(n.fans)를 이어받고(인기가 새 눈금으로 바뀌는 때가 가수마다 달라 첫 달에 섞이지 않게 — npc.js npcFans), 크게 늘린 인원을 채운다 (npcFill3)
+  //   저장된 달은 업계 인물의 그달이 이미 끝난 달이다 (tick — 달을 올린 뒤 npcMonth). mt를 적어 두어야 그달 음악방송 판을 만들 때 npcPre가 끝난 달의 컴백을 다시 굴리지 않는다
+  //   여기서 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 채웠으면 다음 달 npcMonth가 채운다)
+  if (s.npc && Array.isArray(s.npc.L) && typeof npcFill3 === 'function') {
+    try {
+      if (s.npc.mt == null) s.npc.mt = s.t;
+      for (const n of s.npc.L) if (npcMus(n)) npcFans(n);
+      npcFill3(s);
+    } catch (e) { s.npc.c4 = 0; console.warn('업계 인물 채우기를 다음 달로 미룬다', e); }
+  }
   // v257: 물가 · 금리 — 예전 세이브는 불러온 해를 기준 해(지수 1)로 삼는다. 금액이 갑자기 달라지지 않고, 그 전 해의 기록도 그대로 보인다
   //   이미 남아 있는 정산서 · 곡 카드에는 지수 1을 적어 둔다 (앞으로 물가가 올라도 그때 금액 그대로 보이게)
   if (!s.econ) { const seen = new WeakSet(), walk = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (Array.isArray(o)) { for (const x of o) walk(x); return; } if (o.px == null && ((Array.isArray(o.rows) && 'note' in o) || (Array.isArray(o.lines) && 'peak' in o && 'pay' in o))) o.px = 1; for (const k in o) walk(o[k]); }; for (const k of ['works', 'bills', 'tracks', 'queue', 'pending', 'inbox', 'projects']) walk(s[k]); }

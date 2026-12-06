@@ -3182,6 +3182,8 @@ function chartNewsBody(N, pick) {
   const it = () => p.length ? '이 곡은' : `${A}의 ${newsQ(T, '은는')}`;
   if (nw.fw != null) p.push(`${josa(A, '이가')} ${newsQ(T, '으로')} 음악방송 '${N.show}'에서 1위에 올랐다. 발매 ${nw.fw + 1}주 차에 받은 ${nw.ms1 ? '데뷔 후 첫' : '이 곡의 첫'} 1위 트로피다.`);
   if (nw.cr) p.push(nw.fw != null ? `그 뒤로도 1위를 더해 발매 한 달 만에 ${wn}관왕이 됐다.` : `${A}의 ${newsQ(T, '이가')} 음악방송에서 ${wn}번째 1위 트로피를 받았다. 발매 한 달 만에 ${wn}관왕이다.`);
+  // v283: 음악방송 1위는 같은 시기에 활동한 곡끼리 겨룬다 — 같이 1위를 다툰 업계 가수를 한 줄 (music.js showWeek의 rv)
+  if ((nw.fw != null || nw.cr) && Array.isArray(nw.rv) && nw.rv.length) p.push(`같은 시기에 활동한 ${josa(nw.rv.join(' · ') + (nw.rv.length > 1 ? ' 등' : ''), '과와')} 1위를 다퉜다.`);
   if (nw.c1) p.push(`${it()} 발매 ${W.indexOf(1) + 1}주 차에 음원 차트 1위에 올랐다. ${W[0] ? `첫 주 순위는 ${W[0]}위였다.` : '첫 주에는 100위 안에 들지 못했다.'}`);
   if (nw.run) p.push(`${it()} 음원 차트에서 ${nw.run}주 연속 1위를 지키고 있다.`);
   // 큰 변동(입소문 · 화제)은 문단을 따로 — 제목으로 세운 일이 큰 변동이면 그 문단이 앞에 온다. 곡 이름은 기사 안의 다른 곳처럼 작은따옴표로

@@ -3,13 +3,21 @@
 // 분야마다 이름 있는 인물(팀)을 8~12명 둔다. 내가 아무것도 안 해도 매달 스스로 움직인다 (컴백 · 출연 · 이적 · 열애설 · 논란 · 공백 · 은퇴, 빈자리는 신인)
 // 명단 · 순위표는 화면에 두지 않는다. 내가 알게 된 인물만 인간관계 창의 '⭐ 업계 인물' 탭(ui.js pplNpcHTML)에 나오고, 거기서 '☆ 관심 인물'로 고른 인물의 근황만 요약 창 '📰 소식'에 가끔 나온다
 // 라이벌 · 가까운 동료 · 데뷔 동기는 저절로 관심 인물이 된다. 내 활동 분야의 인물은 먼저 다가온다 (협업 제안 · 같은 시기 경쟁 · 응원 · 디스)
-// 가벼운 기록(s.npc.L)으로만 둔다. 한 명에 100바이트쯤이라 세이브가 커지지 않는다
+// 가벼운 기록(s.npc.L)으로만 둔다. 한 명에 100~230바이트쯤이다 (v283: 업계 가수가 늘어 업계 인물 기록이 1만 5천 → 3만 5천 바이트쯤 — 세이브 전체는 30만 바이트쯤)
 // 기록: { id, f: 분야, n: 이름, g: 성별(팀은 ''), by: 태어난 해(팀은 결성한 해), sk: 실력, pop: 인기 0~100, ps: 성격, ph: 시기, pt: 그 시기가 된 달, ag: 소속,
 //         fol: 관심 인물, kn: 내가 아는 인물, r: 나와의 사이 -100~100, rk: 'rival' · 'pal' · 'dongi', nt: 마지막으로 소식에 나온 달 }
+// v283: 업계 가수(아이돌 그룹 · 솔로 가수 · 밴드)를 크게 늘리고 컴백도 잦게 — 사용자: "업계 인물 자체를 한 시기에 평균적으로 한 5~6팀씩 컴백할 정도로 확 늘려버릴 수는 없음? 어차피 밴드 아이돌 솔로 다 같이 경쟁할 거 아냐" · "컴백도 늘리고 실제 팀도 한 25%씩 늘려줘" · (세계에 있는 가수만으로 겨루자 음악방송 1위가 다섯 배 흔해지자) "크게 늘려"
+//   인원(cnt): 아이돌 그룹 12 → 56 · 솔로 가수 10 → 30 · 밴드 9 → 26. 다른 분야는 그대로다. 예전 저장은 처음 달을 넘길 때 모자란 만큼 채운다 (npcFill3 — 관심 인물로는 넣지 않는다)
+//   act: 한 달에 컴백할 확률 (성실파 1.5배 · 조용한 사람 0.6배 — npcCb). 없는 분야는 예전 값(NPC_ACT 0.07). 아이돌 그룹은 넉 달에 한 번쯤, 솔로 가수 · 밴드는 다섯 달에 한 번쯤 컴백한다
+//     봇에서 잰 것 (v282 → v283): 같은 시기(그달 · 지난달) 활동 — 아이돌 그룹 1.55 → 24.2팀 · 솔로 가수 1.30 → 9.9팀 · 밴드 1.17 → 9.0팀 (합쳐 4.0 → 43.1팀). 음악방송 1위를 예전만큼 드물게 하려면 이만큼 있어야 했다 (39팀이면 아이돌 인생 평균 1위 50번 · 112팀에 다섯 달마다 컴백하면 13.6번 · 지금 8.9번 — v282 9.6번)
+//   컴백이 잦아진 만큼 히트 확률은 줄이고(npcCb — NPC_ACT / act배), 평범한 컴백 소식도 그만큼 가끔만 알린다 (관심 인물 한 명의 컴백 소식 수가 예전과 같게). 팬 수 · 인기는 아래 NPC_FAN에
+//   n.fans: 쌓인 팬 수 (업계 가수만 — 인기 n.pop은 여기서 나온다). 곡 기록 n.rl: { t 낸 달, w 그달 몇째 주(0~3), pw 음원 차트 화력, sp · sd 음악방송에서 치는 대중 청취 · 팬덤 화력, pu 곡의 힘 }. n.cb: 이달 컴백을 미리 정해 둔 것 (npcPre — 그달 npcMonth가 쓰고 지운다)
+//   s.npc: c3 · c4 예전 저장의 인원을 채웠나 (c4 — 크게 늘린 뒤) · mt 업계 인물의 한 달을 마친 달 · pt 이달 컴백을 미리 정한 달
+const NPC_ACT = 0.07;
 const NPC_F = {
-  idolg: { n: '아이돌 그룹', ic: '💫', trk: ['idol'], cnt: 12, team: true, rel: ['새 미니 앨범으로 컴백했다', '정규 앨범을 냈다', '새 싱글로 돌아왔다'], hit: '음악방송 1위를 했다', clash: '컴백했다', pre: '컴백한다', mine: '우리 앨범', rq: 'idol_cbres' },
-  solo: { n: '솔로 가수', ic: '🎤', trk: ['solo'], cnt: 10, rel: ['신곡을 냈다', '새 앨범을 냈다'], hit: '신곡이 차트 상위권에 올랐다', clash: '신곡을 냈다', pre: '신곡을 낸다', mine: '내 신곡', rq: 'solo_relres' },
-  band: { n: '밴드', ic: '🎸', trk: ['band', 'player'], cnt: 9, team: true, rel: ['새 앨범을 냈다', '단독 공연을 열었다', '페스티벌 무대에 섰다'], hit: '공연이 전석 매진됐다', clash: '새 앨범을 냈다', pre: '새 앨범을 낸다', mine: '우리 새 곡', rq: 'band_relres' },
+  idolg: { n: '아이돌 그룹', ic: '💫', trk: ['idol'], cnt: 56, act: 0.26, team: true, rel: ['새 미니 앨범으로 컴백했다', '정규 앨범을 냈다', '새 싱글로 돌아왔다'], hit: '새 앨범이 크게 흥행했다', clash: '컴백했다', pre: '컴백한다', mine: '우리 앨범', rq: 'idol_cbres' },
+  solo: { n: '솔로 가수', ic: '🎤', trk: ['solo'], cnt: 30, act: 0.19, rel: ['신곡을 냈다', '새 앨범을 냈다'], hit: '신곡이 차트 상위권에 올랐다', clash: '신곡을 냈다', pre: '신곡을 낸다', mine: '내 신곡', rq: 'solo_relres' },
+  band: { n: '밴드', ic: '🎸', trk: ['band', 'player'], cnt: 26, act: 0.2, team: true, rel: ['새 앨범을 냈다', '단독 공연을 열었다', '페스티벌 무대에 섰다'], hit: '공연이 전석 매진됐다', clash: '새 앨범을 냈다', pre: '새 앨범을 낸다', mine: '우리 새 곡', rq: 'band_relres' },
   actor: { n: '배우', ic: '🎬', trk: ['actor'], cnt: 12, rel: ['새 드라마에 캐스팅됐다', '새 영화 촬영에 들어갔다', '새 작품으로 돌아왔다'], hit: '출연작이 크게 흥행했다', clash: '같은 시기에 작품이 공개됐다' },
   variety: { n: '예능인', ic: '😆', trk: ['variety'], cnt: 9, rel: ['새 예능의 고정 출연자가 됐다', '새 프로그램 MC를 맡았다'], hit: '맡은 프로그램이 화제가 됐다', clash: '같은 시간대 프로그램에 나온다' },
   vtuber: { n: '버튜버', ic: '🖥️', trk: ['vidol', 'youtube'], cnt: 10, rel: ['기념 방송을 했다', '새 의상을 공개했다', '3D 라이브를 했다'], hit: '방송 클립이 크게 퍼졌다', clash: '같은 시간에 큰 방송을 잡았다' },
@@ -41,12 +49,30 @@ function npcMake(s, f, rookie) {
   const base = { rookie: 12, rise: 38, peak: 68, fall: 45 }[ph];
   const yrs = { rookie: 0, rise: 3, peak: 7, fall: 12 }[ph] + U.int(0, 3);
   const n = { id: 'n' + U.uid(), f, n: nm.n, g: nm.g, by: F.team ? y - yrs : y - yrs - U.int(18, 26), sk, pop: Math.round(U.clamp(base + (sk - 55) * 0.5 + U.normal(0, 8), 2, 98)), ps: U.pick(Object.keys(NPC_PS)), ph, pt: s.t, ag: f === 'webtoon' || f === 'webnovel' ? '' : U.pick(NPC_AG), r: 0 };
+  // v283: 업계 가수는 지금까지 활동해 온 것처럼 팬을 쌓아서 시작한다 (인기는 그 팬 수에서 나온다)
+  if (NPC_FANM[f]) npcCareer(n, rookie ? 0 : yrs);
   s.npc.L.push(n);
   return n;
 }
+// v283: 새 신인이 세계에 들어오는 곳은 여기 하나다 (빈자리 채우기 · 데뷔 동기). 나중에 '세계에 늘 있는 연습생이 데뷔하는 것'으로 바꿀 때 여기만 고치면 된다
+function npcDebut(s, f) { return npcMake(s, f, true); }
 function npcInit(s) {
-  s.npc = { L: [], nm: 0, nc: 0, deb: {} };
+  s.npc = { L: [], nm: 0, nc: 0, deb: {}, c3: 1, c4: 1 };
   for (const f of NPC_FIDS) for (let i = 0; i < NPC_F[f].cnt; i++) npcMake(s, f, false);
+}
+// v283: 예전 저장은 처음 달을 넘길 때 늘어난 인원만큼 바로 채운다 (s.npc.c3 — 한 번만). 신인만이 아니라 여러 시기의 인물로 채우고, 관심 인물로 넣지 않는다 (소식이 쏟아지지 않게)
+//   그 뒤에 생기는 빈자리는 예전처럼 신인이 천천히 채운다 (npcMonth 끝)
+//   v283(둘째): 인원을 크게 늘리면서 깃발을 c4로 바꿨다 — v282 저장도, 인원이 15 · 13 · 11이던 작업본 저장도 한 번 더 채운다. 팬은 쌓아 온 것처럼 채운다 (npcMake → npcCareer)
+//     불러올 때(game.js migrate) 채운다 — 첫 달을 넘기기 전에 만드는 음악방송 판부터 상대가 다 있게
+function npcFill3(s) {
+  if (s.npc.c4) return;
+  s.npc.c3 = s.npc.c4 = 1;
+  for (const f of NPC_FIDS) if (NPC_F[f].act) for (let i = npcList(s, f).length; i < NPC_F[f].cnt; i++) {
+    const n = npcMake(s, f, false), a = NPC_F[f].act, k = U.chance(a) ? 0 : U.chance(a) ? 1 : -1;
+    // 이미 활동하던 가수이니 이달 · 지난달에 낸 곡도 있다 (그 사이 컴백할 확률대로). 없으면 이어 하는 첫 달의 음악방송 · 차트에 상대가 모자라 1위가 쉬워진다
+    //   저장된 달(s.t)은 업계 인물의 그달이 이미 끝난 달이다 (game.js tick — 달을 올린 뒤 npcMonth). 그래서 이달 곡도 '이미 낸 곡'이다
+    if (k >= 0 && n.ph !== 'rest' && typeof chartPub === 'function') n.rl = Object.assign({ t: s.t - k, w: U.int(0, 3) }, npcSong(n, false));
+  }
 }
 // 소식: 관심 인물만, 한 달에 두 줄까지, 같은 인물은 석 달에 한 번 (big이면 늘 나온다)
 function npcNews(s, n, x, big, poss) {
@@ -59,40 +85,73 @@ function npcNews(s, n, x, big, poss) {
 }
 function npcPhase(s, n, ph) { n.ph = ph; n.pt = s.t; }
 function npcMoveLine(n) { return n.f === 'webtoon' || n.f === 'webnovel' ? '연재 플랫폼을 옮겼다.' : '소속사를 옮겼다.'; }
+// v283: 컴백을 굴린다 — 컴백하면 { t 그달, hit 히트인가, rl 낸 곡(업계 가수만) }, 아니면 null
+//   분야마다 컴백 확률이 따로 있다 (NPC_F의 act — 성실파는 자주, 조용한 사람은 드물게). 예전보다 잦아진 만큼(kf) 히트 확률을 줄인다 (한 달에 나오는 히트 수가 예전과 같게)
+//   rl: 곡을 낸 달과 그 곡의 화력(v223 — 내 곡 순위 · 맞대결에 쓴다) · w 그달 몇째 주에 냈나(0~3) · sp · sd 음악방송에서 겨룰 때 쓰는 대중 청취 · 팬덤 화력 (npcSong — music.js showNpcVal)
+function npcCb(s, n) {
+  const a0 = NPC_F[n.f].act || NPC_ACT;
+  if (!U.chance(a0 * (n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1))) return null;
+  const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / a0);
+  return { t: s.t, hit: hit ? 1 : 0, rl: NPC_FANM[n.f] && typeof chartPub === 'function' ? Object.assign({ t: s.t, w: U.int(0, 3) }, npcSong(n, hit)) : null };
+}
+// v283: 이달에 컴백할 업계 가수를 미리 정해 둔다 (n.cb). music.js showSlots가 이달의 음악방송 판을 처음 만들 때 부른다
+//   달을 넘기는 도중에 나오는 곡(내 회사 곡)은 업계 인물의 한 달(npcMonth)보다 먼저 음악방송 첫 주를 치른다. 그때 이달 컴백하는 가수가 판에 없으면 지난달 가수하고만 겨뤄서 1위가 쉬워진다 (봇: 회사 아이돌의 첫 주 1위가 다른 주보다 두 배 가까이 더 늘었다)
+//   npcMonth는 여기서 정한 대로 따른다 (다시 굴리지 않는다 — s.npc.pt). 음원 차트에서 내 곡을 밀어내는 것(npcChartAbove — n.rl)은 예전처럼 npcMonth 뒤부터다
+function npcPre(s) {
+  if (!npcOn(s) || s.npc.mt === s.t || s.npc.pt === s.t) return;
+  s.npc.pt = s.t;
+  for (const n of s.npc.L) if (NPC_FANM[n.f] && n.ph !== 'rest') { const c = npcCb(s, n); if (c) n.cb = c; else delete n.cb; }
+}
 // 한 달: 인물마다 스스로 움직인다
 function npcMonth(s) {
   if (!npcOn(s)) npcInit(s);
+  npcFill3(s);
   const L = s.npc.L;
   for (const n of L.slice()) {
     const F = NPC_F[n.f], yrs = (s.t - n.pt) / 12, ps = n.ps;
+    // v283: 쉬는 동안에는 업계 가수의 팬이 달마다 조금씩 빠진다
+    if (n.ph === 'rest' && npcMus(n)) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest));
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
     if (n.ph === 'rest') { if (U.chance(0.12)) { npcPhase(s, n, n.ph0 || 'rise'); npcNews(s, n, '활동을 다시 시작했다.'); } continue; }
     if (n.ph === 'rookie' && yrs > 1 && U.chance(0.06)) { if (n.sk + U.normal(0, 12) >= 45) npcPhase(s, n, 'rise'); else npcPhase(s, n, 'fall'); }
     else if (n.ph === 'rise' && yrs > 2 && U.chance(0.04)) npcPhase(s, n, n.sk + U.normal(0, 12) >= 50 ? 'peak' : 'fall');
     else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) { npcPhase(s, n, 'fall'); npcNews(s, n, '예전만큼 이름이 들리지 않는다.'); }
     // 인기가 시기를 따라 움직인다
-    const tgt = { rookie: 14 + n.sk * 0.15, rise: 30 + n.sk * 0.35, peak: 45 + n.sk * 0.5, fall: 18 + n.sk * 0.2 }[n.ph];
-    n.pop = U.clamp(n.pop + (tgt - n.pop) * 0.03 + U.normal(0, 0.6), 1, 99);
+    // v283: 업계 가수는 인기를 끌어당기지 않는다 — 팬 수가 한 일만큼 쌓이고(컴백 때 npcSongFans), 내리막에는 달마다 빠진다. 인기는 팬 수에서 나온다
+    if (npcMus(n)) { if (NPC_FAN.ch[n.ph]) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch[n.ph])); else npcFans(n); }
+    else {
+      const tgt = { rookie: 14 + n.sk * 0.15, rise: 30 + n.sk * 0.35, peak: 45 + n.sk * 0.5, fall: 18 + n.sk * 0.2 }[n.ph];
+      n.pop = U.clamp(n.pop + (tgt - n.pop) * 0.03 + U.normal(0, 0.6), 1, 99);
+    }
     // 은퇴 · 해체: 내리막이 길어지고 인기가 떨어지면. 빈자리는 신인이 채운다
-    if (n.ph === 'fall' && yrs > 1 && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); continue; }
+    // v283: 이달 컴백이 미리 정해진 가수(pre)는 이달에는 은퇴 · 해체하지 않는다 (음악방송 판에 이미 올라 있다)
+    const due = s.npc.pt === s.t && !!NPC_FANM[n.f], pre = due && n.cb && n.cb.t === s.t ? n.cb : null;
+    if ('cb' in n) delete n.cb;
+    if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); continue; }
     // 활동: 성실파는 자주, 조용한 사람은 드물게
-    const act = 0.07 * (ps === 'dil' ? 1.5 : ps === 'shy' ? 0.6 : 1);
-    if (U.chance(act)) {
-      const hit = U.chance(0.1 + n.sk / 400);
+    // v283: 컴백은 npcCb가 굴린다 (이달 것을 미리 정해 뒀으면 그대로 — npcPre). 컴백이 잦아진 분야는 평범한 컴백의 인기 오름폭도 그만큼 줄인다 (한 달에 오르는 인기가 예전과 같게)
+    const cb = due ? pre : npcCb(s, n);
+    if (cb) {
+      const hit = !!cb.hit;
       if (hit) n.hitT = s.t;
-      if (NPC_FANM[n.f] && typeof chartPub === 'function') n.rl = { t: s.t, pw: npcSongPow(n, hit) }; // v223: 곡을 낸 달과 그 곡의 화력 (내 곡 순위 · 맞대결에 쓴다)
-      n.pop = U.clamp(n.pop + (hit ? U.fl(3, 7) : U.fl(0, 2)), 1, 99);
-      npcNews(s, n, hit ? F.hit + '.' : U.pick(F.rel) + '.', false, hit && n.f !== 'idolg');
+      if (cb.rl) n.rl = cb.rl;
+      if (cb.rl && cb.rl.pu != null) npcSongFans(n, cb.rl.pu);
+      else n.pop = U.clamp(n.pop + (hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT)), 1, 99);
+      // v283: 컴백이 잦아진 만큼 평범한 컴백 소식은 가끔만 알린다 (관심 인물 한 명의 컴백 소식 수가 예전과 같게 — 히트는 늘 알린다)
+      if (hit || U.chance(NPC_ACT / (F.act || NPC_ACT))) npcNews(s, n, hit ? F.hit + '.' : U.pick(F.rel) + '.', false, hit);
     } else if (U.chance(ps === 'trb' ? 0.012 : 0.003)) {
       const bad = U.chance(ps === 'trb' ? 0.6 : 0.35);
-      n.pop = U.clamp(n.pop + (bad ? -U.fl(4, 10) : U.fl(-2, 2)), 1, 99);
+      npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2));
       npcNews(s, n, bad ? U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.']) : (F.team ? '멤버 한 명의 열애설이 났다.' : '열애설이 났다.'), bad);
       if (bad && U.chance(0.4)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
     } else if (n.ag !== '' && U.chance(ps === 'amb' ? 0.006 : 0.003)) { n.ag = U.pick(NPC_AG.filter(a => a !== n.ag)); npcNews(s, n, npcMoveLine(n)); }
     else if (U.chance(ps === 'shy' ? 0.008 : 0.002)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); npcNews(s, n, '당분간 활동을 쉰다고 밝혔다.'); }
   }
   // 분야마다 인원을 채운다 (신인 데뷔)
-  for (const f of NPC_FIDS) if (npcList(s, f).length < NPC_F[f].cnt && U.chance(0.3)) npcMake(s, f, true);
+  // v283: 업계 가수는 인원이 많아 떠나는 팀도 잦다 — 빈자리마다 따로 굴려서 채운다 (다른 분야는 예전처럼 한 달에 한 명까지)
+  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(1, need)); i++) if (U.chance(0.3)) npcDebut(s, f); }
+  // v283: 이달의 컴백까지 정해졌다 (음악방송 판이 먼저 만들어진 달에는 npcPre가 정해 둔 대로, 아니면 위에서 npcCb가 굴린 대로)
+  s.npc.mt = s.t;
   npcDebutMates(s);
   npcClashTick(s);
   npcApproach(s);
@@ -135,7 +194,7 @@ function npcDebutMates(s) {
     s.npc.deb[f] = calY(s);
     if (vet) continue;
     const R = npcList(s, f).filter(n => n.ph === 'rookie' && s.t - n.pt <= 18);
-    while (R.length < 2) R.push(npcMake(s, f, true));
+    while (R.length < 2) R.push(npcDebut(s, f));
     const M = U.shuffle(R).slice(0, 2);
     for (const n of M) npcRel(s, n, 10, 'dongi');
     addLog(s, `${NPC_F[f].ic} 같은 해에 활동을 시작한 ${M.map(n => n.n).join(', ')}${josa(M[M.length - 1].n, '이가').slice(M[M.length - 1].n.length)} 데뷔 동기로 같이 묶여 불린다.`, 'news');
@@ -184,8 +243,50 @@ function npcClashTick(s) {
 }
 // 내 곡 성적이 나온 달: 정면으로 겨루기로 했으면 맞대결 결과 창이 이어서 뜬다 (music.js 성적 사건들이 부른다)
 // v223: 음악 쪽 인물(아이돌 그룹 · 솔로 가수 · 밴드)의 곡 화력. 곡의 힘은 실력에서, 팬덤은 인기에서 나온다 (music.js chartPub · chartFandom과 같은 눈금)
+// v283: 업계 가수의 팬 수는 그 인물에게 쌓이는 값이다 (n.fans) — 사용자: "앞으로 가수뿐만 아니라 어디서도 '이름 없는'은 금지야 … 실제로 게임 속에 존재하는 캐릭터들이 각자의 선택을 하는 걸 목표로 했고" · (업계 가수 팬도 내 팀처럼 활동한 만큼 쌓이게 하자는 안에) "ㅇㅋ 그쪽으로 설계해"
+//   예전에는 인기(n.pop)가 '그 시기 · 실력에 맞는 값'으로 달마다 끌려갔고 팬 수는 거기서 셈했다 (10^(3.3 + 인기 × 0.03)). 그래서 무슨 일이 있었든 제자리로 돌아왔고, 내 팀보다 훨씬 작았다 (아이돌 그룹 평균 4만쯤)
+//   이제는 곡을 낼 때마다 내 그룹과 같은 식으로 늘거나 준다 (npcSongFans — music.js fanGainRaw: 곡 점수가 '그 팬 수에 맞는 기대'를 넘으면 늘고 못 미치면 준다). 내리막 · 쉬는 중에는 달마다 조금씩 빠지고(ch), 논란이 나면 한꺼번에 빠진다
+//   인기(n.pop 0~100)는 팬 수에서 나온다 (npcPopOf — 팬이 10배면 인기 +33. 인기 80이 아이돌 그룹 팬 100만). 협업 · 맞대결 · 셀럽 피처링처럼 인기를 보는 곳은 그대로 두고, 인기를 바꾸던 곳은 팬 수를 바꾼다 (npcPopAdd)
+//   NPC_FANM: 분야마다 팬덤 크기의 비율 (아이돌 그룹 1 · 솔로 가수 0.5 · 밴드 0.3 — 예전 그대로). 같은 인기라도 솔로 · 밴드는 팬이 적다. 없애면 솔로 · 밴드가 아이돌만큼 커져 음원 차트 윗자리를 덮는다
+//   NPC_FAN: a 인기 0일 때 팬 수(10^a) · f0 데뷔 때 팬 · g 한 번의 컴백에 느는 팬의 배수(÷ 그 분야의 컴백 확률 — 한 해 활동이 한 번의 컴백에 담긴 셈. 컴백이 잦은 분야도 한 해에 쌓이는 팬은 같다)
+//     q 시기마다 곡의 힘에 더하는 값(떠오를 때 · 전성기에는 곡이 좋고 내리막에는 처진다) · ch 달마다 빠지는 비율
+//   봇에서 잰 분포 (아이돌 그룹, 석 달마다 본 것): 팬 가운데 4.2만 · 위 25%가 24만 · 위 10%가 75만 · 위 3%가 133만. 시기별 가운데: 신인 1.3만 · 떠오름 4.2만 · 전성기 42만 · 내리막 2.4만. 19만(내 중형 그룹쯤)을 넘는 팀 28% · 94만(내 대형 그룹쯤)을 넘는 팀 6% — 56팀이라 같은 때 큰 팀이 서너 팀 있다
 const NPC_FANM = { idolg: 1, solo: 0.5, band: 0.3 };
-function npcSongPow(n, hit) { const pure = 38 + n.sk * 0.45 + (hit ? 10 : 0) + U.normal(0, 7), fans = Math.pow(10, 3.3 + n.pop * 0.03) * (NPC_FANM[n.f] || 0.5); return chartPub(pure) + chartFandom(fans, pure); }
+const NPC_FAN = { a: 3.6, a0: 3.3, f0: 8000, g: 0.114, star: 45, q: { rookie: 0, rise: 3, peak: 6, fall: -6 }, ch: { fall: 0.03, rest: 0.02 } };
+function npcMus(n) { return !!NPC_FANM[n.f]; }
+function npcPopOf(fans, f) { return U.clamp((Math.log10(Math.max(1, fans) / (NPC_FANM[f] || 1)) - NPC_FAN.a) / 0.03, 1, 99); }
+// 예전 저장의 업계 가수(n.fans 없음)는 불러올 때(game.js migrate — 한꺼번에) 또는 처음 쓸 때 v282까지의 팬 수(10^(3.3 + 인기 × 0.03) × 분야 비율 — a0)를 그대로 이어받고, 인기는 그 팬 수에서 다시 낸다 (누가 큰 팀이었는지가 바뀌지 않게)
+//   v282의 인기를 새 식(a 3.6)에 그대로 넣으면 팬이 두 배가 되어, 이어 하는 저장의 원래 가수들이 새로 들어온 가수보다 세 배쯤 크게 시작했다 (켄고 검수)
+function npcFans(n) { if (!(n.fans > 0)) npcSetFans(n, Math.pow(10, NPC_FAN.a0 + n.pop * 0.03) * (NPC_FANM[n.f] || 1)); return n.fans; }
+function npcSetFans(n, v) { n.fans = Math.max(Math.round(300 * NPC_FANM[n.f]), Math.round(v)); n.pop = npcPopOf(n.fans, n.f); }
+// 인기를 d만큼 올리거나 내린다: 업계 가수는 그만큼 팬 수를 바꾼다 (인기 1 = 팬 1.07배)
+function npcPopAdd(n, d) { if (npcMus(n)) npcSetFans(n, npcFans(n) * Math.pow(10, d * 0.03)); else n.pop = U.clamp(n.pop + d, 1, 99); }
+// 곡을 낸 뒤의 팬: 내 그룹과 같은 식 (fanGainRaw). pure 곡의 힘 — 곡 점수는 거기에 팬 몫을 더한 값이다 (music.js songPure를 거꾸로). 솔로 · 밴드는 아이돌 그룹 눈금으로 바꿔 셈한 뒤 되돌린다
+function npcSongFans(n, pure) {
+  const m = NPC_FANM[n.f], x = npcFans(n) / m, sc = pure + Math.log10(1 + Math.max(400, x)) * 3.2 - CHART_K;
+  npcSetFans(n, (x + fanGainRaw(sc, x, 1, starCap(NPC_FAN.star, 'kr')) * NPC_FAN.g / (NPC_F[n.f].act || NPC_ACT)) * m);
+}
+// 새로 만드는 업계 가수의 팬 수: 데뷔 때부터 지금까지 활동해 온 것처럼 달마다 굴려서 쌓는다 (npcMonth와 같은 규칙 — 컴백마다 npcSongFans, 내리막이면 달마다 빠진다). yrs 데뷔한 지 몇 해
+//   지나온 시기는 어림한다: 첫 1년 반은 신인, 4년 반까지 떠오름, 그 뒤 전성기, 내리막이면 마지막 반 년~2년 반
+function npcCareer(n, yrs) {
+  const ph = n.ph, M = Math.round(yrs * 12), act = NPC_F[n.f].act || NPC_ACT, fallM = ph === 'fall' ? U.int(6, 30) : 0;
+  n.fans = 0; npcSetFans(n, NPC_FAN.f0 * NPC_FANM[n.f] * Math.pow(10, U.normal(0, 0.2)));
+  for (let m = 0; m < M; m++) {
+    n.ph = fallM && m >= M - fallM ? 'fall' : m < 18 || ph === 'rookie' ? 'rookie' : m < 54 || ph === 'rise' ? 'rise' : 'peak';
+    if (NPC_FAN.ch[n.ph]) npcSetFans(n, n.fans * (1 - NPC_FAN.ch[n.ph]));
+    if (U.chance(act)) npcSongFans(n, npcPure(n, U.chance((0.1 + n.sk / 400) * NPC_ACT / act)));
+  }
+  n.ph = ph;
+}
+// 곡 하나: pw 음원 차트 화력 · sp 음악방송에서 치는 대중 청취(내 곡과 같은 식 — 곡의 힘 × 닿는 정도) · sd 팬덤 화력 · pu 곡의 힘. 모두 그 인물의 팬 수(n.fans) 하나로 셈한다. noR: 흔들림 없이 (예전 저장의 곡 기록에 sp · sd가 없을 때)
+// 곡의 힘: 실력 + 시기(q) + 히트 + 그날의 흔들림. 내 곡과 같이 '아주 좋은 곡'은 덜 나온다 (music.js songTop — 팬 몫을 더한 곡 점수가 85점을 넘는 몫은 절반). 안 그러면 큰 팀의 히트곡이 음원 차트 1위를 달마다 막는다
+function npcPure(n, hit, noR) { const fp = Math.log10(1 + Math.max(400, npcFans(n))) * 3.2 - CHART_K; return songTop(38 + n.sk * 0.45 + (NPC_FAN.q[n.ph] || 0) + (hit ? 10 : 0) + (noR ? 0 : U.normal(0, 7)) + fp) - fp; }
+function npcSong(n, hit, noR) {
+  const pure = npcPure(n, hit, noR), pub = chartPub(pure), f = npcFans(n), rc = chartReach(f, n.ag && n.ag !== '소속 없음' ? 2 : 0), q = U.clamp((pure - 70) / 20, 0, 1), fd = chartFandom(f, pure);
+  return { pw: Math.round(pub + fd), sp: Math.round(pub * (rc + (1 - rc) * CHART_WK.wq * q)), sd: Math.round(fd), pu: Math.round(pure * 10) / 10 };
+}
+function npcSongPow(n, hit) { return npcSong(n, hit).pw; }
+function npcShowParts(n, rl) { return rl && rl.sp != null ? rl : npcSong(n, false, true); }
 // 이번 달이나 지난달에 곡을 낸 인물 가운데 화력이 pw보다 센 사람들 (가까운 순)
 // v274: t — 기준 달 (없으면 이번 달). 진행 중인 곡의 주별 순위는 그 주가 든 달(지난달)을 기준으로 본다 (music.js chartWeek)
 function npcChartAbove(s, pw, t) { const T = t != null ? t : s.t; return npcList(s).filter(n => n.rl && T - n.rl.t <= 1 && T - n.rl.t >= 0 && n.ph !== 'rest' && n.rl.pw > pw).sort((a, b) => a.rl.pw - b.rl.pw); }
@@ -205,7 +306,7 @@ INBOX.npc_collab = {
     const n = npcBy(s, m.d.id);
     if (!n) return [{ t: '확인', f: () => '제안은 없던 일이 됐다.' }];
     return [
-      { t: '같이 한다', h: `팬이 ${fanGrowW(s, npcFanGain(s, n, true))} 늘고 사이가 가까워진다`, f: s => { const v = npcFanGain(s, n), gw = fanGrowW(s, v); npcRel(s, n, 22); n.pop = U.clamp(n.pop + 1, 1, 99); const log = `${n.n}${josa(n.n, '과와').slice(n.n.length)} ${npcCollabN(n.f)}${josa(npcCollabN(n.f), '을를').slice(npcCollabN(n.f).length)} 했다. 서로의 팬들이 반가워했고, 내 팬이 ${gw} 늘었다.` + fx(s, { fkr: v, stress: 3 }); const co = n.f === 'vtuber' ? npcCoLive(s, n) : null; return co ? streamShow(s, co.job, 0, '합동 방송', log, co.sp, { noDon: true, gain: v, gainK: '팬' }) : log; } },
+      { t: '같이 한다', h: `팬이 ${fanGrowW(s, npcFanGain(s, n, true))} 늘고 사이가 가까워진다`, f: s => { const v = npcFanGain(s, n), gw = fanGrowW(s, v); npcRel(s, n, 22); npcPopAdd(n, 1); const log = `${n.n}${josa(n.n, '과와').slice(n.n.length)} ${npcCollabN(n.f)}${josa(npcCollabN(n.f), '을를').slice(npcCollabN(n.f).length)} 했다. 서로의 팬들이 반가워했고, 내 팬이 ${gw} 늘었다.` + fx(s, { fkr: v, stress: 3 }); const co = n.f === 'vtuber' ? npcCoLive(s, n) : null; return co ? streamShow(s, co.job, 0, '합동 방송', log, co.sp, { noDon: true, gain: v, gainK: '팬' }) : log; } },
       { t: '정중히 거절한다', f: s => { npcRel(s, n, n.ps === 'amb' ? -8 : -2); return `${n.n}의 ${npcCollabN(n.f)} 제안을 정중히 거절했다.`; } },
     ];
   },
@@ -277,7 +378,7 @@ E({
     // v219: 곡으로 맞붙을 때는 결과가 바로 나오지 않는다. 내 곡 성적이 나온 뒤에 맞대결 결과 창이 뜬다 (npc_clashres)
     const pre = d.pre ? [{ t: '정면으로 겨룬다', h: '결과는 곡이 나온 뒤에 · 이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { npcRel(s, n, -12, 'rival'); s.npc.cl = { id: n.id, f: n.f, t: s.t }; return `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결을 피하지 않기로 했다. 결과는 곡이 나온 뒤에 알 수 있다.` + fx(s, { stress: 3 }); } }] : null;
     return (pre || [
-      { t: '정면으로 겨룬다', h: '이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { const win = U.chance(U.clamp(0.5 + ((s.fame || 0) - n.pop) / 80, 0.15, 0.85)); npcRel(s, n, -12, 'rival'); if (win) n.pop = U.clamp(n.pop - 1, 1, 99); return win ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 ${npcWe(s, n.f)} 더 주목받았다.` + fx(s, { fkr: npcFanGain(s, n), fame: 1, stress: 4 }) : `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 밀렸다. 다음엔 이기고 싶다.` + fx(s, { stress: 6 }); } },
+      { t: '정면으로 겨룬다', h: '이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { const win = U.chance(U.clamp(0.5 + ((s.fame || 0) - n.pop) / 80, 0.15, 0.85)); npcRel(s, n, -12, 'rival'); if (win) npcPopAdd(n, -1); return win ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 ${npcWe(s, n.f)} 더 주목받았다.` + fx(s, { fkr: npcFanGain(s, n), fame: 1, stress: 4 }) : `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 밀렸다. 다음엔 이기고 싶다.` + fx(s, { stress: 6 }); } },
     ]).concat([
       { t: '신경 쓰지 않는다', f: s => { npcKnow(n); return `${n.n}${josa(n.n, '과와').slice(n.n.length)} 비교되는 걸 신경 쓰지 않고 내 일을 했다.` + fx(s, { stress: 1 }); } },
       { t: '먼저 응원을 보낸다', f: s => { npcRel(s, n, n.ps === 'amb' ? 4 : 12); return `${n.n}에게 먼저 응원을 보냈다. ${n.ps === 'amb' ? '답은 짧았다.' : '고맙다는 답이 왔다.'}` + fx(s, { rep: 1 }); } },
@@ -292,7 +393,7 @@ E({
     // v223: 내 곡의 화력을 상대 곡의 화력과 견준다 (상대가 요즘 낸 곡이 있으면 그 곡, 없으면 새로 잰다). 화력이 없는 예전 세이브는 예전 식
     d.win = d.pw != null ? d.pw >= (n.rl && s.t - n.rl.t <= 1 ? n.rl.pw : npcSongPow(n, U.chance(0.1 + n.sk / 400))) : d.sc >= U.clamp(42 + n.pop * 0.42 + U.normal(0, 6), 20, 98);
     d.x = (d.win ? fx(s, { fkr: npcFanGain(s, n), fame: 1 }) : fx(s, { stress: 6 })).trim().replace(/^\(|\)$/g, '');
-    if (d.win) n.pop = U.clamp(n.pop - 1, 1, 99);
+    if (d.win) npcPopAdd(n, -1);
   },
   text: (s, d) => { const n = npcBy(s, d.id), w = `${NPC_F[n.f].n} ${n.n}${josa(n.n, '과와').slice(n.n.length)}`; return (d.win ? `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 더 주목받았다. 차트에서도, 화제에서도 ${npcWe(s, n.f)} 앞섰다.` : `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 밀렸다. 사람들의 이야기는 상대 쪽으로 쏠렸다.`) + (d.x ? `\n\n${d.win ? '이겨서 얻은 것: ' : ''}${d.x}` : ''); },
   ch: (s, d) => [{ t: '확인', f: s => { const n = npcBy(s, d.id), nm = n ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 ` : ''; return (d.win ? `${nm}맞대결에서 ${n ? npcWe(s, n.f) : '내가'} 더 주목받았다.` : `${nm}맞대결에서 밀렸다. 다음엔 이기고 싶다.`) + (d.x ? ` (${d.x})` : ''); } }],
