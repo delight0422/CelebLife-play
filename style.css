@@ -825,6 +825,14 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .cc-rt i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .cc-rt b { min-width: 0; overflow-wrap: anywhere; }
 .cc-tag { font-size: var(--fs-1); font-weight: 700; color: var(--muted); }
+/* v279: 참여곡 묶음 창(musicstaff.js w_chart)의 곡 이름 옆 꼬리표 — 내가 한 일(작곡 · 작사 · 프로듀싱 · A&R · 홍보). 달을 넘기는 화면에 그래프 상자가 셋이면 일상 기록 칸을 접는다 (한 화면에 들어가게) */
+.cc-role { padding: 0 var(--sp-2); border-radius: 999px; font-size: var(--fs-1); font-weight: 800; color: var(--violet); background: #efeaff; white-space: nowrap; }
+.tr-feed.sm.n3 { height: 0; margin-top: 0; padding-top: 0; border-top: 0; }
+.tr-chart.n3 .ch-chips { flex-wrap: nowrap; margin: 0 0 2px; }
+.tr-chart.n3 .ch-chip { display: block; flex: 0 1 auto; min-width: 0; padding: 1px var(--sp-2); }
+.tr-chart.n3 .ch-chip i { display: inline-block; margin-right: 5px; }
+.tr-chart.n3 .ch-chip.more { flex: none; }
+.tr-chart.n3 .ch-box + .ch-box { margin-top: var(--sp-1); padding-top: var(--sp-1); }
 .cc-hit { margin-left: auto; padding: 1px var(--sp-2); border-radius: 999px; font-size: var(--fs-2); font-weight: 800; background: #fff; border: 1px solid var(--line); color: var(--ink2); white-space: nowrap; }
 .cc-hit.h3 { color: #a86f00; background: #fff6dc; border-color: #f0d68a; }
 .cc-hit.h2 { color: #0e9a70; background: #e6f7f1; border-color: #bfe8da; }

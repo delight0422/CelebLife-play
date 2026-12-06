@@ -262,16 +262,22 @@ E({
     g.next = U.int(6, 10);
     const pb = plan ? U.clamp((plan.q - 40) / 3, -4, 8) : -3;
     const sc = songScore(s, { perf: 20 + t.agT * 8 + U.normal(0, 4), q: boughtQ(t.agT), fans: g.f, tier: t.agT, trend: g.sig === mkTrend(s, t), bonus: pb + (g.mood - 50) / 10 });
-    d.peak = chartFromScore(sc); d.g = mkGN(t, g); d.plan = plan; d.res = mkRes(t, d.peak); d.cb = K.cb; d.fN = K.fN;
+    // v279: 음악 회사(기획사 · 버츄얼 아이돌 기획사)의 컴백 곡은 주 단위 차트로 — d.peak는 발매 첫 주 순위다 (musicstaff.js wChartStart: 그 그룹의 발매 전 팬 수로 첫 주, 그 뒤는 주마다 지금 팬 수). 곡 제목은 여기서 짓는다 (예전에는 제목이 없었다)
+    //   평가의 '20위 안' 가산 · 10위 안 성과급은 첫 주에 넘은 것만 지금, 나머지는 그 순위에 처음 오른 주에 (wChartUp — 그때 받았을 평가와의 차이만큼). 다른 회사(배우 · 웹툰 · 드라마 …)의 화제성 순위는 예전 그대로다
+    const wc = mkMusic(t) && typeof wChartStart === 'function' ? wChartStart(s, { wj: 'marketer', title: songTitle(), a: { name: g.name, kind: g.kind, tier: t.agT }, sc, fans: g.f, g, ag: t.ag }) : null;
+    d.peak = wc ? wc.peak : chartFromScore(sc); d.g = mkGN(t, g); d.plan = plan; d.res = wc ? chartText1(d.peak) : mkRes(t, d.peak); d.cb = K.cb; d.fN = K.fN;
+    if (wc) { d.title = wc.e.title; const e = wc.e; e.mq = plan ? plan.q : 25; e.mbar = mkBar(t); e.mth = 20; e.mcb = 1; e.sal = t.sal; }
     const b = g.f; g.f = Math.max(0, g.f + fanGainRaw(sc, g.f, 0.6 + t.agT * 0.2, starCap(60, 'kr'))); d.df = g.f - b;
+    // 이 곡으로 는 팬까지 넣은 수 — 다음 달에 '갑자기 유명해졌나'를 볼 때의 출발점 (music.js chartRun)
+    if (wc) wc.e.f = wChartFans(wc.e, g);
     d.k = mkEval(s, t, (plan ? plan.q : 25) + (d.peak && d.peak <= 20 ? 5 : 0));
     d.bonus = d.peak && d.peak <= 10 ? t.sal : 0; if (d.bonus) earn(s, d.bonus, '마케팅 성과급', 'marketer');
     t.done++;
-    addWork(s, { type: `${K.cb} 홍보`, title: `${d.g} ${K.cb}`, by: plan ? `${plan.pf} · ${plan.how}` : '회사 기본 홍보', sc: Math.round(sc), note: d.res, pay: d.bonus || 0 });
+    addWork(s, Object.assign({ type: `${K.cb} 홍보`, title: `${d.g} ${K.cb}`, by: plan ? `${plan.pf} · ${plan.how}` : '회사 기본 홍보', sc: Math.round(sc), note: wc ? chartText(d.peak) : d.res, pay: d.bonus || 0 }, wc ? { ck: wc.e.id } : null));
     d.up = mkTierUp(s, t);
   },
-  text: (s, d) => `${d.g}의 ${d.cb || '컴백'} 성적이 나왔다. ${d.plan ? `(${d.plan.pf} · ${d.plan.how})` : '(내가 계획을 세우지 않아 회사 기본 홍보로 나갔다)'}\n\n${d.res || chartText(d.peak)} · ${d.fN || '팬'} ${sgnFans(d.df)}\n${d.k === 2 ? '홍보가 크게 먹혔다는 평가를 받았다.' : d.k ? '홍보가 제 몫을 했다는 평가를 받았다.' : '홍보가 아쉬웠다는 말을 들었다.'}${d.bonus ? `\n성과급 ${fmtWon(d.bonus)}` : ''}\n업무 평가 ${Math.round(s.tracks.marketer.rep)}${d.up ? `\n\n🎉 ${d.up}` : ''}`,
-  ch: (s, d) => [{ t: '확인', f: () => `${d.g} ${d.cb || '컴백'} ${d.res || chartText(d.peak)}.${d.up ? ' ' + d.up : ''}` }],
+  text: (s, d) => `${d.g}의 ${d.cb || '컴백'} 성적이 나왔다. ${d.plan ? `(${d.plan.pf} · ${d.plan.how})` : '(내가 계획을 세우지 않아 회사 기본 홍보로 나갔다)'}\n\n${d.title ? `타이틀곡 「${d.title}」 · ` : ''}${d.res || chartText(d.peak)} · ${d.fN || '팬'} ${sgnFans(d.df)}\n${d.k === 2 ? '홍보가 크게 먹혔다는 평가를 받았다.' : d.k ? '홍보가 제 몫을 했다는 평가를 받았다.' : '홍보가 아쉬웠다는 말을 들었다.'}${d.bonus ? `\n성과급 ${fmtWon(d.bonus)}` : ''}\n업무 평가 ${Math.round(s.tracks.marketer.rep)}${d.up ? `\n\n🎉 ${d.up}` : ''}`,
+  ch: (s, d) => [{ t: '확인', f: () => `${d.g} ${d.cb || '컴백'}${d.title ? ` 「${d.title}」` : ''} ${d.res || chartText(d.peak)}.${d.up ? ' ' + d.up : ''}` }],
 });
 
 // ───── 골라서 하는 일: 신인 · 신작 런칭 기획 (타겟 → 컨셉) ─────
@@ -304,14 +310,17 @@ E({
     const g = mkNewGroup(s, t, { sig: c, tgt, f: 0, mood: 55, next: U.int(5, 8) });
     g.f = Math.max(500, fanGainRaw(sc, 0, 0.6 + t.agT * 0.2, starCap(60, 'kr')) * 3);
     t.groups.push(g);
-    d.g = mkGN(t, g); d.gj = mkGJ(t, g, '이가'); d.peak = chartFromScore(sc); d.f = g.f; d.plan = plan; d.res = mkRes(t, d.peak);
+    // v279: 음악 회사의 신인 런칭 곡도 주 단위 차트로 (데뷔곡 — 팬은 막 생긴 그 수에서 시작한다). 평가의 '40위 안' 가산은 첫 주에 넘으면 지금, 아니면 그 순위에 처음 오른 주에 (musicstaff.js wChartUp)
+    const wc = mkMusic(t) && typeof wChartStart === 'function' ? wChartStart(s, { wj: 'marketer', cal: 'launch', title: songTitle(), a: { name: g.name, kind: g.kind, tier: t.agT }, sc, fans: g.f, g, ag: t.ag, debut: 1 }) : null;
+    d.g = mkGN(t, g); d.gj = mkGJ(t, g, '이가'); d.peak = wc ? wc.peak : chartFromScore(sc); d.f = g.f; d.plan = plan; d.res = wc ? chartText1(d.peak) : mkRes(t, d.peak);
+    if (wc) { d.title = wc.e.title; const e = wc.e; e.mq = plan ? plan.q : 25; e.mbar = mkBar(t); e.mth = 40; e.sal = t.sal; }
     d.launch = K.launch; d.debutV = K.debutV; d.cN = K.cN; d.fN = K.fN;
     d.k = mkEval(s, t, (plan ? plan.q : 25) + (d.peak && d.peak <= 40 ? 5 : 0));
     t.done++;
-    addWork(s, { type: `${K.launch} 런칭`, title: d.g, by: `${tgt} · '${c}'`, sc: Math.round(sc), note: d.res });
+    addWork(s, Object.assign({ type: `${K.launch} 런칭`, title: d.g, by: `${tgt} · '${c}'`, sc: Math.round(sc), note: wc ? chartText(d.peak) : d.res }, wc ? { ck: wc.e.id } : null));
     d.up = mkTierUp(s, t);
   },
-  text: (s, d) => `${d.launch || '신인 그룹'} ${d.gj || josa(d.g, '이가')} ${d.debutV || '데뷔했다'}. ${d.plan ? `(${d.plan.tgt} 타겟 · '${d.plan.c}' ${d.cN || '컨셉'})` : '(내가 기획하지 않아 회사가 정한 대로 나갔다)'}\n\n${d.res || chartText(d.peak)} · ${d.fN || '팬'} ${fmtFans(d.f)}\n${d.k === 2 ? '올해 최고의 런칭이라는 말을 들었다.' : d.k ? '런칭이 무난하게 자리 잡았다.' : '첫 반응이 조용하다.'}${d.up ? `\n\n🎉 ${d.up}` : ''}`,
+  text: (s, d) => `${d.launch || '신인 그룹'} ${d.gj || josa(d.g, '이가')} ${d.debutV || '데뷔했다'}. ${d.plan ? `(${d.plan.tgt} 타겟 · '${d.plan.c}' ${d.cN || '컨셉'})` : '(내가 기획하지 않아 회사가 정한 대로 나갔다)'}\n\n${d.title ? `데뷔곡 「${d.title}」 · ` : ''}${d.res || chartText(d.peak)} · ${d.fN || '팬'} ${fmtFans(d.f)}\n${d.k === 2 ? '올해 최고의 런칭이라는 말을 들었다.' : d.k ? '런칭이 무난하게 자리 잡았다.' : '첫 반응이 조용하다.'}${d.up ? `\n\n🎉 ${d.up}` : ''}`,
   ch: (s, d) => [{ t: '확인', f: () => `${d.launch || '신인 그룹'} ${d.g} ${d.debutV || '데뷔했다'} · ${d.res || chartText(d.peak)}.${d.up ? ' ' + d.up : ''}` }],
 });
 

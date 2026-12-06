@@ -178,35 +178,37 @@ E({
     // 작사가는 그 곡 컨셉의 숙련도만큼 가사가 좋아지고, 숙련도가 오른다 (피드백 24. 작곡가는 곡을 쓸 때 이미 반영된다)
     const ly = d.kind === 'lyricist' && d.c;
     const sc = songScore(s, { perf: 20 + d.a.tier * 8 + U.normal(0, 4), q: d.q + (ly ? cmBonus(s, d.c) * 0.5 : 0), fans, tier: d.a.tier, trend: !!d.c && d.c === s.trend, bonus: d.main ? 3 : 0 });
-    d.peak = chartFromScore(sc);
+    // v279: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (wChartStart: 그 가수의 팬 수는 여기서 뽑은 값으로 8주 내내 고정). 20위 안(히트곡) · 10위 안(평판 +4 · 마일스톤)은 첫 주에 넘은 것만 지금 주고, 나머지는 그 순위에 처음 오른 주에 준다 (wChartUp)
+    const wc = wChartStart(s, { wj: d.kind, title: d.title, a: d.a, sc, fans });
+    d.peak = wc.peak; d.wk1 = wc.gk; d.hx = wc.hx; d.ww = wc.ww; d.wins = wc.wins;
     const mult = (d.kind === 'composer' ? (d.main ? 0.9 : 0.4) : (d.main ? 0.5 : 0.25)) * (t.team ? 0.7 : 1) * (d.mkt === 'us' ? 1.6 : d.mkt === 'jp' ? 1.2 : 1);
     d.roy = addCatalog(s, d.title, nm, sc, mult, d.kind);
     if (ly) cmGain(s, d.c, 3);
     const k0 = wTier(t, d.kind, s);
-    if (d.peak && d.peak <= 20) t.hits++;
+    wChartUp(s, wc.e, 0, d.peak, 1);
     // 단계가 오르면 결과 창에 알리고, 높은 단계는 인생 기록에 남긴다
     const k1 = wTier(t, d.kind, s); d.up = k1 > k0 ? k1 : 0;
     if (d.up && k1 >= 4) milestone(s, `${age(s)}세에 ${wN(d.kind)}로서 ${josa(W_TIERS[k1], '이가')} 되었다.`);
-    t.rep = U.clamp(t.rep + (sc - 55) / 6 + (d.peak && d.peak <= 10 ? 4 : 0), 0, 100);
-    addWork(s, { type: `${nm} 참여곡`, title: d.title, by: d.a.name, sc, note: chartText(d.peak), pay: Math.round((d.fee || 0) * (t.team ? 0.7 : 1)) });
-    if (d.peak && d.peak <= 10 && !t.hitMs) { t.hitMs = true; milestone(s, `${age(s)}세에 ${nm}한 ${josa(`「${d.title}」`, '이가')} 차트 ${d.peak}위에 올랐다.`); }
+    t.rep = U.clamp(t.rep + (sc - 55) / 6, 0, 100);
+    addWork(s, { type: `${nm} 참여곡`, title: d.title, by: d.a.name, sc, note: chartText(d.peak), pay: Math.round((d.fee || 0) * (t.team ? 0.7 : 1)), ck: wc.e.id });
     if (t.songs === 1) milestone(s, `${age(s)}세에 ${nm}한 곡이 처음으로 앨범에 실렸다 (${d.a.name} 「${d.title}」).`);
     const anr = s.people[d.anr]; if (anr) bond(s, anr, sc >= 60 ? 5 : 0);
     d.sc = sc;
     if (typeof liveWatch === 'function') d.live = liveWatch(s, { name: d.a.name, kind: d.a.kind, tier: d.a.tier, title: d.title, c: d.c, sc, peak: d.peak, trend: !!d.c && d.c === s.trend, key: t.songs === 1 || (d.peak && d.peak <= 10) || !!d.up });
     if (typeof plioSpec === 'function') d.pl = plioSpec({ k: 'stagew', t: `${d.a.name} 「${d.title}」 무대`, ch: `${PF.video.n} 뮤직`, me: `${actName(s, d.kind)} ${wN(d.kind)}`, sc, rv: sc >= 80 ? 2 : sc >= 65 ? 1 : 0, vw: Math.pow(10, 3.6 + sc / 22), one: d.a.kind === '솔로 가수' });
   },
-  text: (s, d) => `${d.a.name}의 ${josa(`「${d.title}」`, '이가')} 나왔다. (내가 ${wJob(d.kind)})\n\n${chartText(d.peak)}\n매달 들어올 저작권료 약 ${fmtWon(d.roy)} (조금씩 줄어든다)\n업계 평판 ${Math.round(s.tracks[d.kind].rep)}` + (d.up ? `\n\n🎉 ${wN(d.kind)} 단계가 ${qro(W_TIERS[d.up])} 올랐다!` : ''),
+  text: (s, d) => `${d.a.name}의 ${josa(`「${d.title}」`, '이가')} 나왔다. (내가 ${wJob(d.kind)})\n\n${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}\n매달 들어올 저작권료 약 ${fmtWon(d.roy)} (조금씩 줄어든다)\n업계 평판 ${Math.round(s.tracks[d.kind].rep)}` + (d.up ? `\n\n🎉 ${wN(d.kind)} 단계가 ${qro(W_TIERS[d.up])} 올랐다!` : ''),
   // v174: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 그 가수의 곡 기사 속에 내 이름이 한 줄 나온다
+  // v279: 기사 · 토스트의 순위는 발매 첫 주 성적이다 (wk1 평가 줄 · hx 첫 주 속 순위 · ww 첫 주 음악방송 — 첫 주가 100위 밖이면 기사 등급은 '무난'까지: gc). 예전 저장에서 이미 떠 있던 창은 예전 그대로
   html: (s, d) => d.sc != null && d.a && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.w_res.news(s, d)) : '',
   news(s, d) {
     const k = d.a.kind, A = `${k === '솔로 가수' ? '가수' : k} ${d.a.name}`, t = s.tracks[d.kind] || {};
     const ts = [['🎧', `매달 들어올 저작권료 약 ${fmtWon(d.roy)}`, 'g'], ['📈', `업계 평판 → ${Math.round(t.rep || 0)}`, newsTone(d.sc)]];
     if (d.up) ts.push(['🏅', `${wN(d.kind)} 단계 ↑ · ${W_TIERS[d.up]}`, 'g']);
-    return { who: A, solo: k === '솔로 가수', what: d.main ? '새 타이틀곡' : '새 앨범 수록곡', t: d.title, c: d.c, peak: d.peak, wins: 0, show: k !== '밴드', sc: d.sc, tier: d.a.tier || 0,
+    return { who: A, solo: k === '솔로 가수', what: d.main ? '새 타이틀곡' : '새 앨범 수록곡', t: d.title, c: d.c, peak: d.peak, wk1: d.wk1 || undefined, gc: d.wk1 ? 1 : 0, hx: d.hx, ww: d.wk1 ? d.ww : 0, wins: d.wk1 ? d.wins || 0 : 0, show: d.wk1 ? !!d.ww : k !== '밴드', sc: d.sc, tier: d.a.tier || 0,
       by: `${josa(wJob(d.kind), '은는')} ${actName(s, d.kind)} ${josa(wN(d.kind), '이가')} 맡았다.`, pl: d.pl || null, live: d.live, ts };
   },
-  ch: (s, d) => [{ t: '확인', f: () => `${wJob(d.kind)} 참여곡 「${d.title}」 (${d.a.name}) ${chartText(d.peak)}.` + (d.up ? ` ${wN(d.kind)} 단계가 ${qro(W_TIERS[d.up])} 올랐다.` : '') }],
+  ch: (s, d) => [{ t: '확인', f: () => `${wJob(d.kind)} 참여곡 「${d.title}」 (${d.a.name}) ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.` + (d.up ? ` ${wN(d.kind)} 단계가 ${qro(W_TIERS[d.up])} 올랐다.` : '') }],
 });
 INBOX.w_team = {
   ic: '👥',
@@ -474,23 +476,25 @@ WORK_TYPES.produce = {
     // v155: 타이틀곡 완성도 + 편곡 · 작사 (w.mk가 있으면 새 틀. 예전 세이브는 예전 식에 녹음 디렉팅 값)
     const q = w.mk ? w.sq + PROD_ADJ + t.rep * 0.05 : (w.sq != null ? w.sq : lv(p, 'compose') * 0.85 + cmBonus(s, c)) + (w.rq || 0) * 0.7 + t.rep * 0.05;
     const sc = songScore(s, { perf: 20 + w.a.tier * 8 + U.normal(0, 4), q, fans, tier: w.a.tier, trend: c === s.trend, bonus: 2 + (c === w.a.sig ? 3 : 0) });
-    const peak = chartFromScore(sc);
+    // v279: 주 단위 차트 — peak는 발매 첫 주 순위다 (wChartStart). 사내 프로듀서가 맡은 회사 그룹이면 주마다 그 그룹의 지금 팬 수로, 의뢰로 만난 가수면 여기서 뽑은 팬 수로 8주 내내 셈한다
+    //   10위 안(히트 · 단골 가수 · 성과급) · 5위 안(마일스톤) · 3위 안(성과급 두 배)은 첫 주에 넘은 것만 지금 주고, 나머지는 그 순위에 처음 오른 주에 준다 (wChartUp — 성과급은 차액만, 회사를 떠났으면 없다)
+    const wc = wChartStart(s, { wj: 'producer', cal: g ? 'prodin' : 'producer', title: w.tt || w.title, a: w.a, sc, fans, g, ag: g ? t.ag : null }), peak = wc.peak;
+    wc.e.inh = w.inh ? 1 : 0; wc.e.side = w.side ? 1 : 0; wc.e.art = { name: w.a.name, kind: w.a.kind, tier: w.a.tier, sig: w.a.sig }; wc.e.sal = w.inh && t.mode === 'in' ? t.sal : 0;
     // 사내 프로듀서는 판권을 회사가 가져서 저작권료가 적고, 대신 크게 잘되면 성과급이 나온다
     const roy = addCatalog(s, w.title, '프로듀싱', sc, (w.own ? 1.5 : 1) * (w.inh ? 0.5 : 1), 'producer') + (w.sub || []).reduce((m, tt) => m + addCatalog(s, tt, '작곡', sc, 0.25, 'producer'), 0);
     if (g) g.f = Math.max(0, g.f + fanGainRaw(sc, g.f, 0.6 + w.a.tier * 0.2, starCap(60, 'kr')));
-    const bonus = w.inh && t.mode === 'in' && peak && peak <= 10 ? Math.round(t.sal * (peak <= 3 ? 4 : 2)) : 0;
-    if (bonus) earn(s, bonus, '성과급');
-    t.albums++; if (peak && peak <= 10) t.hits++;
+    // 이 곡으로 는 팬까지 넣은 수 — 다음 달에 '갑자기 유명해졌나'를 볼 때의 출발점 (music.js chartRun)
+    if (g) wc.e.f = wChartFans(wc.e, g);
+    t.albums++;
+    const wu = wChartUp(s, wc.e, 0, peak, 1), bonus = wu.bonus || 0;
     t.rep = U.clamp(t.rep + (sc - 55) / 6, 0, 100);
-    // 크게 잘되면 그 가수가 단골이 된다
-    const fresh = !w.inh && !w.side && peak && peak <= 10 && !(t.clients || []).some(a => a.name === w.a.name);
-    if (fresh) t.clients = (t.clients || []).concat([w.a]).slice(-4);
-    addWork(s, { type: '프로듀싱 앨범', title: w.title, by: w.a.name, sc, note: chartText(peak) + (c ? ` · '${c}'` : ''), pay: (w.fee || 0) + bonus });
+    // 크게 잘되면 그 가수가 단골이 된다 (wChartUp)
+    const fresh = !!wu.cli;
+    addWork(s, { type: '프로듀싱 앨범', title: w.title, by: w.a.name, sc, note: chartText(peak) + (c ? ` · '${c}'` : ''), pay: (w.fee || 0) + bonus, ck: wc.e.id });
     if (t.albums === 1) milestone(s, `${age(s)}세에 처음으로 앨범을 프로듀싱했다 (${w.a.name} 「${w.title}」).`);
-    if (peak && peak <= 5 && !t.hitMs) { t.hitMs = true; milestone(s, `${age(s)}세에 프로듀싱한 ${josa(`「${w.title}」`, '이가')} 차트 ${peak}위에 올랐다.`); }
     const k1 = pTier(t, s), up = !w.side && k1 > k0;
     if (up && k1 >= 4) milestone(s, `${age(s)}세에 ${josa(P_TIERS[k1], '이가')} 되었다.`);
-    return { text: `${w.a.name}의 ${josa(`「${w.title}」`, '이가')} 나왔다. (내가 프로듀싱 · '${c}' 컨셉 · 타이틀곡 ${w.tt ? `「${w.tt}」 ${w.own ? '내 곡' : `작곡 ${w.mk.pk[0].by}`}` : w.own ? '내 곡' : w.sq != null ? '공모 곡' : '-'})${w.mk && w.mk.pk.length > 1 ? `\n실린 곡: ${w.mk.pk.map(x => `「${x.t}」 ${x.by}`).join(' · ')}` : ''}\n\n${chartText(peak)}\n매달 들어올 저작권료 약 ${fmtWon(roy)}\n프로듀서 평판 ${Math.round(t.rep)}` + (bonus ? `\n회사에서 성과급 ${fmtWon(bonus)}을 받았다.` : '') + (fresh ? `\n\n${josa(w.a.name, '이가')} 다음 앨범도 맡기고 싶어 한다. (단골 가수)` : '') + (up ? `\n\n🎉 ${josa(P_TIERS[k1], '으로')} 올라섰다!` : ''), log: `프로듀싱한 ${w.a.name}의 「${w.title}」 ${chartText(peak)}.` + (up ? ` ${josa(P_TIERS[k1], '으로')} 올라섰다.` : '') };
+    return { text: `${w.a.name}의 ${josa(`「${w.title}」`, '이가')} 나왔다. (내가 프로듀싱 · '${c}' 컨셉 · 타이틀곡 ${w.tt ? `「${w.tt}」 ${w.own ? '내 곡' : `작곡 ${w.mk.pk[0].by}`}` : w.own ? '내 곡' : w.sq != null ? '공모 곡' : '-'})${w.mk && w.mk.pk.length > 1 ? `\n실린 곡: ${w.mk.pk.map(x => `「${x.t}」 ${x.by}`).join(' · ')}` : ''}\n\n${chartText1(peak)}\n매달 들어올 저작권료 약 ${fmtWon(roy)}\n프로듀서 평판 ${Math.round(t.rep)}` + (bonus ? `\n회사에서 성과급 ${fmtWon(bonus)}을 받았다.` : '') + (fresh ? `\n\n${josa(w.a.name, '이가')} 다음 앨범도 맡기고 싶어 한다. (단골 가수)` : '') + (up ? `\n\n🎉 ${josa(P_TIERS[k1], '으로')} 올라섰다!` : ''), log: `프로듀싱한 ${w.a.name}의 「${w.title}」 ${chartText1(peak)}.` + (up ? ` ${josa(P_TIERS[k1], '으로')} 올라섰다.` : '') };
   },
 };
 
@@ -809,28 +813,33 @@ E({
     const t = s.tracks.anr, g = anrG(s, d);
     // v94: 내 듣는 귀(스카우트 강함 + 음감 가산점)가 곡을 다듬는 데 조금 들어간다
     const sc = songScore(s, { perf: 20 + t.tier * 8 + anrEar(me(s)) * 0.15 + U.normal(0, 4), q: d.q, fans: g.f, tier: t.tier, trend: !!d.cn && d.cn === s.trend, bonus: d.cn && d.cn === g.sig ? 3 : 0 });
-    d.peak = chartFromScore(sc);
+    // v279: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (wChartStart: 그 그룹의 발매 전 팬 수로 첫 주, 그 뒤는 주마다 지금 팬 수. 프로젝트 그룹은 팬 수 고정)
+    //   40위 안 · 10위 안(성과급) · 20위 안(히트)은 첫 주에 넘은 것만 지금 주고, 나머지는 그 순위에 처음 오른 주에 준다 (wChartUp — 성과급은 차액만, 회사를 떠났으면 없다)
+    const wc = wChartStart(s, { wj: 'anr', title: d.title, a: { name: g.name, kind: g.kind || '그룹', tier: t.tier }, sc, fans: g.f, g: d.pg ? null : g, ag: t.ag });
+    d.peak = wc.peak; d.wk1 = wc.gk;
     g.f = Math.max(0, g.f + fanGainRaw(sc, g.f, 0.6 + t.tier * 0.2, starCap(60, 'kr')));
+    // 이 곡으로 는 팬까지 넣은 수 — 다음 달에 '갑자기 유명해졌나'를 볼 때의 출발점 (music.js chartRun)
+    if (!d.pg) wc.e.f = wChartFans(wc.e, g);
     // v155: 내가 올린 곡이 얼마나 갔는지만큼 내 몫 (팀장은 다섯 곡이 다 내 책임. 예전 세이브는 내가 고른 곡)
     const my = d.my || { ti: true, in: 1, five: 1 }, w = t.lead || my.ti ? 1 : my.in ? 0.6 : my.five ? 0.4 : 0.25;
-    const full = d.peak && d.peak <= 10 ? t.sal * 2 : d.peak && d.peak <= 40 ? Math.round(t.sal * 0.5 / 1e5) * 1e5 : 0;
-    d.bonus = t.lead || my.ti ? full : my.in ? Math.round(full * 0.4 / 1e5) * 1e5 : 0;
-    if (d.bonus) earn(s, d.bonus, 'A&R 성과급');
-    t.picks++; if (d.peak && d.peak <= 20 && (t.lead || my.ti || my.in)) t.hits++;
+    wc.e.sal = t.sal; wc.e.as = t.lead || my.ti ? 1 : my.in ? 0.4 : 0; wc.e.ah = t.lead || my.ti || my.in ? 1 : 0;
+    if (d.pg) wc.e.ag = t.ag;
+    t.picks++;
+    d.bonus = wChartUp(s, wc.e, 0, d.peak, 1).bonus || 0;
     // 12-3 보는 쪽: 우리 팀이 고른 곡의 무대
     if (typeof liveWatch === 'function') d.live = liveWatch(s, { name: g.name, kind: '그룹', tier: Math.max(1, Math.min(3, t.tier)), title: d.title, c: d.cn, sc, peak: d.peak, trend: !!d.cn && d.cn === s.trend, key: t.picks === 1 || (d.peak && d.peak <= 10) });
     if (typeof plioSpec === 'function') d.pl = plioSpec({ k: 'stagew', t: `${g.name} 「${d.title}」 무대`, ch: `${PF.video.n} 뮤직`, me: '', sc, vw: Math.pow(10, 3.6 + sc / 22) });
     // 팀장이면 성적이 팀 평가에 1.8배로 반영된다. 팀장은 기대치가 높아서(곡 점수 55가 아니라 62부터 플러스) 웬만한 성적으로는 평가가 오르지 않는다
     d.lead0 = !!t.lead; d.lc = empRep(s, 'anr', t, (sc - (t.lead ? 62 : 55)) / 3 * w);
     const c = s.people[d.c]; if (c) bond(s, c, sc >= 60 ? 6 : -2);
-    addWork(s, { type: 'A&R 참여곡', title: d.title, by: g.name, sc, note: chartText(d.peak), pay: d.bonus || 0 });
+    addWork(s, { type: 'A&R 참여곡', title: d.title, by: g.name, sc, note: chartText(d.peak), pay: d.bonus || 0, ck: wc.e.id });
     d.promo = d.lc === 'up'; d.demote = d.lc === 'down';
     if (t.rep <= 3) d.fired = true;
     d.sc = sc; d.g = g.name;
   },
   html: (s, d) => d.mk ? `<div class="m-text">${rich(EVENTS.anr_out.text(s, d))}</div>` + albBannerHTML(d.mk) : '',
-  text: (s, d) => `${d.mk ? `${d.g}의 새 앨범이 나왔다. 타이틀곡 「${d.title}」 (${josa(d.boss || '', '이가')} 골랐다 · 내가 올린 곡 ${d.mk.my ? `「${d.mk.my.t}」: ${d.mk.my.r}` : '-'})` : `내가 고른 ${d.g}의 「${d.title}」 성적이 나왔다.`}\n\n${chartText(d.peak)}\n${d.bonus ? `성과급 ${fmtWon(d.bonus)}` : '이번엔 성과급이 없다.'}\n업무 평가 ${Math.round(s.tracks.anr.rep)}` + (d.promo ? '\n\n그동안의 성과를 인정받아 팀장이 되었다! 월급이 오른다.' : '') + (d.demote ? '\n\n평가가 떨어져 팀장 자리에서 내려왔다. 월급도 줄었다.' : '') + (d.fired ? '\n\n연달아 성적이 나빠서 회사에서 나가 달라는 이야기를 들었다.' : ''),
-  ch: (s, d) => [{ t: '확인', f: s => { if (d.fired) { const t = s.tracks.anr; t.st = 'ended'; t.endNote = `${t.agN} A&R (해고)`; return `${t.agN}에서 해고됐다.` + fx(s, { stress: 10 }); } return `${d.g} 「${d.title}」 ${chartText(d.peak)}.`; } }],
+  text: (s, d) => `${d.mk ? `${d.g}의 새 앨범이 나왔다. 타이틀곡 「${d.title}」 (${josa(d.boss || '', '이가')} 골랐다 · 내가 올린 곡 ${d.mk.my ? `「${d.mk.my.t}」: ${d.mk.my.r}` : '-'})` : `내가 고른 ${d.g}의 「${d.title}」 성적이 나왔다.`}\n\n${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}\n${d.bonus ? `성과급 ${fmtWon(d.bonus)}` : '이번엔 성과급이 없다.'}\n업무 평가 ${Math.round(s.tracks.anr.rep)}` + (d.promo ? '\n\n그동안의 성과를 인정받아 팀장이 되었다! 월급이 오른다.' : '') + (d.demote ? '\n\n평가가 떨어져 팀장 자리에서 내려왔다. 월급도 줄었다.' : '') + (d.fired ? '\n\n연달아 성적이 나빠서 회사에서 나가 달라는 이야기를 들었다.' : ''),
+  ch: (s, d) => [{ t: '확인', f: s => { if (d.fired) { const t = s.tracks.anr; t.st = 'ended'; t.endNote = `${t.agN} A&R (해고)`; return `${t.agN}에서 해고됐다.` + fx(s, { stress: 10 }); } return `${d.g} 「${d.title}」 ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.`; } }],
 });
 
 // ════════ 트레이너 ════════
@@ -1009,3 +1018,181 @@ INBOX.choreo = {
     { t: '거절한다', f: () => '안무 의뢰를 거절했다.' },
   ],
 };
+
+// ════════ v279: 참여곡 음원 차트 — 남이 부르는 곡에 내가 참여한 곡도 주 단위로 (음원 차트 5단계 전반) ════════
+// 사용자: "5단계 시작" (5단계 = 스태프 직업 곡. 처음 바람: "곡을 발매함->발매한 곡의 첫 성적이 나옴->이후 곡이 아주 좋아서 입소문을 타거나 곡을 낸 사람이 어떤 이유로든 급격하게 유명해지거나 하면 크게 변동, 그렇지 않으면 작은 폭으로 왔다갔다 하는 정도로만 묘사->2달쯤 후 최종 성적을 보여주고 그 이후로는 안 보여줌" · "곡이 좋아도 팬이 적으면 10위 안에는 들기 힘든데 보통")
+// 작곡 · 작사(w_res) · 프로듀싱(WORK_TYPES.produce.finish) · A&R(anr_out) · 음악 회사 마케터(marketer.js mk_cb_res · mk_launch_res)의 곡. 예전에는 발매 때 곡 점수만으로 최고 순위를 한 번에 정했다 (music.js chartFromScore — 팬 수 · 업계 인물 곡 · 주별 변화 없음)
+// 발매 때는 첫 주 성적만 정하고 곡을 참여곡 목록(s.wchart)에 올린다. 그 뒤 일곱 주는 달마다 wChartMonth가 돌린다 — 주 셈은 내 곡 · 내 회사 곡과 같은 함수다 (music.js chartRun · chartBig: 둘째 주가 고점 · 입소문 · 업계 인물 곡과 주별 경쟁 · 음악방송 1위 · 큰일)
+//   내 곡과 다른 것: 화제 사건 · 역주행이 없다. 흥행 등급(8주 뒤)은 보여 주기만 한다. 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다. 음악방송 1위 마일스톤이 없다. 돈은 순위와 상관없다 (계약금 · 저작권료는 예전 그대로 — 순위로 받는 것은 직장의 성과급뿐)
+// s.wchart 한 줄 = music.js s.chart 한 줄과 같은 모양 + wj 내 직업('composer' · 'lyricist' · 'producer' · 'anr' · 'marketer') · rl 내가 한 일('작곡' …) · wl 기사에 쓸 이름('걸그룹 ○○')
+//   가수: fx 발매 때 정한 그 가수의 팬 수 (의뢰로 만난 가수 · 프로젝트 그룹 — 8주 내내 그대로) / gn · ag 내가 다니는 회사의 그룹 이름과 그 회사 (주마다 그 그룹의 지금 팬 수를 읽는다. 내가 그 회사를 떠났거나 그룹이 없어졌으면 마지막 팬 수로 순위만 계속 셈한다)
+//   순위로 받는 것에 쓰는 값: sal 발매 때 월급 · bl 받은 성과급 단계(사내 프로듀서) · bp 받은 성과급(A&R) · as · ah 내 몫(A&R) · inh · side · art 프로듀싱 의뢰의 가수 · mq · mbar · mth · mcb 마케터 평가
+// 곡의 갈래(job — 입소문 까닭 · 음악방송 셈): 걸그룹 · 보이그룹 · 프로젝트 그룹 · 버츄얼 그룹은 'idol', 밴드는 'band', 솔로 가수는 'solo'. 음악방송 1위는 걸그룹 · 보이그룹 · 프로젝트 그룹만 (솔로 가수 · 밴드 · 버츄얼 그룹은 없다)
+// 평가 줄(gk — music.js CHART_CUT_WK · CHART_HIT_WK): 내 회사 곡의 줄을 같이 쓴다 (아이돌 그룹 'coidol' · 밴드 'coband' · 솔로 가수 'lb'). 규모는 그 가수 회사의 크기, 신인 런칭 곡은 데뷔곡 줄. 차트 밖이면 '무난'까지
+const W_ROLE = { composer: '작곡', lyricist: '작사', producer: '프로듀싱', anr: 'A&R', marketer: '홍보' };
+// 보정값 (직업 갈래 · 가수 규모 [소형, 중형, 대형]마다) — 문턱(3 · 5 · 10 · 20 · 40위 안)에 닿는 곡의 비율을 예전 식(chartFromScore)과 맞춘다. 예전 식은 곡 점수만 봤고, 주 단위 식은 팬 수를 훨씬 크게 본다:
+//   보정 없이 그대로 돌리면 작은 가수의 곡은 차트에 거의 못 들고(작곡가 봇: 소형 가수 곡 20위 안 10.4% → 0.2%, 중형 47.9% → 11.3%), 큰 가수의 곡은 팬 화력만으로 늘 20위 안이다(대형 90.9% → 99.6%) — 낮은 단계의 승급이 막히고 큰 회사의 성과급 · 평가가 는다
+//   pb: 대중 청취에 더하는 곡 점수(6점마다 2배 — music.js chartStart o.w.pm). 곡의 질(q) · 입소문 확률은 건드리지 않는다. fm: 순위에 치는 팬의 비율 (큰 가수 · 큰 회사 그룹은 팬 화력만으로 순위가 정해지지 않게 줄인다 — 곡 기록의 팬 수 fx · f가 이 값을 곱한 수다)
+//   잰 값(직업 봇 600명 · 45세까지, 문턱 3 · 5 · 10 · 20 · 40위 안에 8주 안에 닿은 곡 %, 예전 식 → 보정 뒤): 작곡 13.3 20.5 26.9 39.5 55.0 → 14.9 19.4 26.9 40.0 54.1 · 작사 11.5 18.4 24.9 37.0 51.4 → 12.8 16.8 24.3 38.1 52.7 · 프로듀싱(의뢰) 13.3 20.6 27.9 41.5 60.2 → 16.0 20.2 27.5 41.6 56.7
+//     A&R 소형 0.6 2.1 5.2 16.1 36.6 → 1.0 1.9 4.1 12.8 34.6 · 중형 19.4 33.8 49.3 71.9 91.1 → 21.7 32.6 48.4 70.8 86.4 · 대형 69.3 85.1 91.1 97.8 99.9 → 73.3 82.2 91.4 97.8 99.8 · 마케터(컴백) 중형 0.1 0.5 1.1 6.5 16.6 → 0.4 0.6 1.6 5.9 19.8 · 대형 6.9 14.6 26.3 50.9 77.3 → 9.9 14.9 27.1 51.0 80.0
+//     단계(45세 평균): 작곡가 4.60 → 4.62 · 작사가 4.82 → 4.80 · 프로듀서 3.89 → 3.94 · 사내 프로듀서 4.82 → 4.82 · 마케터 1.82 → 1.76. 곡당 성과급(월급 몇 달치, 소 · 중 · 대형): A&R 0.209 1.066 1.705 → 0.203 1.124 1.715 · 사내 프로듀서 0.375 1.046 2.835 → 0.391 1.020 2.983
+//   신인 런칭 곡(launch)은 팬이 막 생긴 그룹이라 fm 없이 pb만
+const W_CHART = {
+  pb: { composer: [18, 12, 6], lyricist: [18, 12, 6], producer: [16, 12, 6], anr: [11, -7, 0], marketer: [13, 13, 11], launch: [16, 16, 16] },
+  fm: { composer: [1, 1, 0.3], lyricist: [1, 1, 0.3], producer: [1, 1, 0.3], anr: [1, 1, 0.25], marketer: [1, 1, 0.15], launch: [1, 1, 1] },
+  // 사내 프로듀서(prodin)는 회사 규모가 아니라 맡은 그룹의 발매 전 팬 수(log10)로 읽는다 — 프로듀서 단계가 회사 규모와 따로 올라서, 규모로 맞추면 낮은 단계(팬이 아직 적은 그룹)의 히트가 줄어 승급이 늦어졌다 (35세 단계 3.51 → 3.15)
+  //   pb = p0 − k × (log10 팬 − lg0)을 lo~hi로, fm = 2^(−mk × (log10 팬 − m0))을 mlo~1로 (팬 1만 8천에서 14.5점, 열 배마다 7.5점씩 줄고, 18만부터 팬의 비율이 줄어 180만에서 1/4)
+  fn: { prodin: { p0: 14.5, lg0: 4.25, k: 7.5, lo: -3, hi: 17, m0: 5.25, mk: 2, mlo: 0.25 } },
+};
+function wChartFn(F, fans) { const lg = Math.log10(Math.max(1, fans || 0)); return { pb: U.clamp(F.p0 - F.k * (lg - F.lg0), F.lo, F.hi), fm: Math.round(U.clamp(Math.pow(2, -F.mk * (lg - F.m0)), F.mlo, 1) * 100) / 100 }; }
+function wChartK(A, tier, d) { return A && A.length ? A[U.clamp((tier || 1) - 1, 0, A.length - 1)] : d; }
+function wChartPm(cal, tier) { return Math.pow(2, wChartK(W_CHART.pb[cal], tier, 0) / 6); }
+// 순위에 치는 팬 수: 그 그룹의 지금 팬 수에 곡 기록의 비율(fm)을 곱한다
+function wChartFans(e, g) { return Math.max(0, Math.round((g.f || 0) * (e.fm || 1))); }
+function wChartList(s) { if (!Array.isArray(s.wchart)) s.wchart = []; return s.wchart; }
+// 내가 아직 그 곡을 낸 직장에 있는가 (성과급 · 업무 평가는 있을 때만. 프리랜서로 한 일은 늘 false)
+function wChartEmp(s, e) { const t = s.tracks[e.wj]; return !!e.ag && !!t && trackOn(s, e.wj) && t.ag === e.ag && (e.wj !== 'producer' || t.mode === 'in'); }
+// 그 곡을 부른 가수의 지금 팬 수 (music.js chartNow가 참여곡이면 여기로 보낸다). on: 음악방송에 나가는가 — 의뢰로 만난 가수는 늘, 직장 그룹은 내가 그 회사에 있고 그룹이 그대로일 때
+function wChartNow(s, e) {
+  if (e.fx != null) return { on: true, t: null, g: null, fans: e.fx, tier: e.tier };
+  const g = wChartEmp(s, e) ? (s.tracks[e.wj].groups || []).find(x => x && x.name === e.gn) : null;
+  return g ? { on: true, t: null, g, fans: wChartFans(e, g), tier: e.tier } : { on: false, t: null, g: null, fans: e.f, tier: e.tier };
+}
+// 기사에서 한마디를 할 회사: 내가 다니는 회사 그룹의 곡일 때만 [이름, 부르는 말] (music.js chartNewsAg)
+function wChartAg(s, e, st) { const t = s.tracks[e.wj]; return st.on && st.g && t && t.agN ? [t.agN, ''] : ['', '']; }
+// 발매: 첫 주 순위 · 첫 주 음악방송 1위를 정하고 참여곡 목록에 올린다. o: { wj, title, a { name, kind, tier }, sc, fans, g 직장 그룹(없으면 팬 수를 곡에 고정), ag 그 직장, debut 신인 런칭 곡인가, cal 보정값을 고를 열쇠(없으면 wj) }
+//   돌려주는 값: { e 곡 기록, peak 첫 주 순위, wins 첫 주 음악방송 1위, hx 첫 주 속 순위, gk 평가 줄, ww 음악방송을 하는 곡인가 }
+function wChartStart(s, o) {
+  const k = o.a.kind || '그룹', job = k === '밴드' ? 'band' : k === '솔로 가수' ? 'solo' : 'idol', tier = o.a.tier || 0, cal = o.cal || o.wj, F = W_CHART.fn[cal] ? wChartFn(W_CHART.fn[cal], o.fans) : null;
+  const fm = F ? F.fm : wChartK(W_CHART.fm[cal], tier, 1), fans = Math.max(0, Math.round((o.fans || 0) * fm));
+  const ck = chartStart(s, { job, title: o.title, who: o.a.name, sc: o.sc, fans, w: { tier, pm: F ? Math.pow(2, F.pb / 6) : wChartPm(cal, tier) } }), e = ck.e;
+  e.wj = o.wj; e.rl = W_ROLE[o.wj]; e.wl = `${k === '솔로 가수' ? '가수' : k} ${o.a.name}`;
+  e.gk = job === 'band' ? 'coband' : job === 'solo' ? 'lb' : 'coidol';
+  if (o.g) { e.gn = o.g.name; e.ag = o.ag || null; if (fm !== 1) e.fm = fm; } else e.fx = fans;
+  const ww = job === 'idol' && !/버츄얼/.test(k), sw = ww ? showStart(s, ck, fans, null, 1) : { w: 0 };
+  chartJudge(e, tier, !!o.debut, sw.w, 0);
+  return { e, peak: ck.peak, wins: sw.w, hx: e.x1, gk: e.gk, ww: ww ? 1 : 0 };
+}
+// 작품 기록의 순위 메모를 고친다 (작품 기록의 ck가 곡 기록의 id)
+function wChartNote(s, e, r) { const w = s.works.find(x => x && x.ck === e.id); if (w && typeof w.note === 'string') w.note = w.note.replace(/^(음원 차트 최고 \d+위|음원 차트 100위 밖)/, chartText(r)); }
+// 순위로 정하던 일 — 그 곡의 최고 순위가 r이 됐다 (b0: 그 전 최고 순위, 없었으면 0). 이번에 처음 넘은 문턱마다 한 번씩 준다: 실적(히트곡) · 평판 · 단골 가수 · 마일스톤 · 성과급 · 마케터 평가
+//   예전에는 발매 때 최고 순위로 한 번에 줬다. 이제 발매 창에서는 첫 주 순위로 넘은 것만(rel), 나머지는 그 문턱을 처음 넘은 주의 달 처리 때 준다. 성과급은 더 높은 문턱을 나중에 넘으면 차액만
+//   그 직장을 떠났으면 성과급 · 업무 평가는 없고, 실적 · 마일스톤은 남긴다. rel이면 단계가 오른 것은 부른 쪽이 알린다 (앨범 수처럼 순위와 상관없는 것도 같이 봐야 해서)
+//   돌려주는 값: 생긴 일 { hit 히트곡이 늘었다, rep 오른 평판, bonus 받은 성과급, bn 성과급 이름, up 오른 단계(토스트 글) · upl (기록 글), cli 단골이 된 가수, k 늘어난 홍보 성과 }
+function wChartUp(s, e, b0, r, rel) {
+  const X = th => !!r && r <= th && !(b0 && b0 <= th), t = s.tracks[e.wj], o = { bonus: 0 };
+  if (!t || !r) return o;
+  const emp = wChartEmp(s, e);
+  if (e.wj === 'composer' || e.wj === 'lyricist') {
+    if (X(20)) { const k0 = wTier(t, e.wj, s); t.hits = (t.hits || 0) + 1; o.hit = 1; const k1 = wTier(t, e.wj, s); if (!rel && k1 > k0) { o.up = `${wN(e.wj)} 단계 ↑ · ${W_TIERS[k1]}`; o.upl = `${wN(e.wj)} 단계가 ${qro(W_TIERS[k1])} 올랐다.`; if (k1 >= 4) milestone(s, `${age(s)}세에 ${wN(e.wj)}로서 ${josa(W_TIERS[k1], '이가')} 되었다.`); } }
+    if (X(10)) { t.rep = U.clamp((t.rep || 0) + 4, 0, 100); o.rep = 4; if (!t.hitMs) { t.hitMs = true; milestone(s, `${age(s)}세에 ${wJob(e.wj)}한 ${josa(`「${e.title}」`, '이가')} 차트 ${r}위에 올랐다.`); } }
+  } else if (e.wj === 'producer') {
+    if (X(10)) {
+      const k0 = pTier(t, s); t.hits = (t.hits || 0) + 1; o.hit = 1;
+      const k1 = pTier(t, s); if (!rel && !e.side && k1 > k0) { o.up = `프로듀서 단계 ↑ · ${P_TIERS[k1]}`; o.upl = `${josa(P_TIERS[k1], '으로')} 올라섰다.`; if (k1 >= 4) milestone(s, `${age(s)}세에 ${josa(P_TIERS[k1], '이가')} 되었다.`); }
+      if (!e.inh && !e.side && e.art && !(t.clients || []).some(a => a.name === e.art.name)) { t.clients = (t.clients || []).concat([e.art]).slice(-4); o.cli = e.art.name; }
+    }
+    if (X(5) && !t.hitMs) { t.hitMs = true; milestone(s, `${age(s)}세에 프로듀싱한 ${josa(`「${e.title}」`, '이가')} 차트 ${r}위에 올랐다.`); }
+    const lv = r <= 3 ? 4 : r <= 10 ? 2 : 0;
+    if (e.sal && lv > (e.bl || 0)) { if (emp) { o.bonus = Math.round(e.sal * (lv - (e.bl || 0))); o.bn = '성과급'; earn(s, o.bonus, '성과급'); } e.bl = lv; }
+  } else if (e.wj === 'anr') {
+    if (X(20) && e.ah) { t.hits = (t.hits || 0) + 1; o.hit = 1; }
+    const full = r <= 10 ? e.sal * 2 : r <= 40 ? Math.round(e.sal * 0.5 / 1e5) * 1e5 : 0, amt = e.as >= 1 ? full : e.as ? Math.round(full * 0.4 / 1e5) * 1e5 : 0;
+    if (amt > (e.bp || 0)) { if (emp) { o.bonus = amt - (e.bp || 0); o.bn = 'A&R 성과급'; earn(s, o.bonus, 'A&R 성과급'); } e.bp = amt; }
+  } else if (e.wj === 'marketer' && !rel) {
+    // 마케터: 발매 창에서는 첫 주 순위로 평가를 매긴다 (marketer.js). 그 뒤에 문턱을 넘으면 그때 받았을 평가와의 차이만큼 — 성과(pts)는 늘 남고, 업무 평가(rep)는 그 회사에 있을 때만
+    if (X(e.mth || 20)) { const G = v => v >= e.mbar + 10 ? 2 : v >= e.mbar ? 1 : 0, dk = G(e.mq + 5) - G(e.mq); if (dk > 0) { t.pts = (t.pts || 0) + dk; o.k = dk; } if (emp) { t.rep = U.clamp(t.rep + 5 / 3, 0, 100); o.rep = 5 / 3; const up = mkTierUp(s, t); if (up) { o.up = up; o.upl = up; } } }
+    if (e.mcb && X(10) && emp) { o.bonus = e.sal; o.bn = '마케팅 성과급'; earn(s, o.bonus, '마케팅 성과급', 'marketer'); }
+  }
+  return o;
+}
+// 한 곡의 성적 한 줄 (묶음 창의 글)
+function wChartRes(e) {
+  const W = e.wk || [], best = W.reduce((a, r) => r && (!a || r < a) ? r : a, 0);
+  return `${best ? `최고 ${best}위 · 10위 안 ${W.filter(r => r && r <= 10).length}주 · 100위 안 ${W.filter(r => r).length}주` : '음원 차트 100위 밖'}${chartShowN(e) ? ` · 음악방송 1위 ${e.wn}회` : ''}${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`;
+}
+// 달마다 (game.js tick — 내 곡 · 회사 곡 다음): 진행 중인 참여곡마다 그달 몫의 주를 셈하고, 처음 넘은 문턱의 몫을 주고, 기록 한 줄을 남긴다
+//   알릴 것(큰일이 있던 곡 · 차트에 든 적이 있는 곡이 8주를 마침)은 창 하나로 묶는다 (w_chart — 내 회사 곡의 co_chart와 같은 규칙). 차트에 한 번도 못 들고 별일 없이 끝난 곡은 창 없이 그달 기록 줄에 8주 성적만
+//   이달에 순위 문턱을 처음 넘어 받은 것(히트곡 · 단계 · 단골 가수 · 성과급 · 홍보 성과)이 있는 곡도 창에 싣는다 — 그 토스트가 창을 넘긴 뒤에 뜬다 (성과급은 토스트와 기록 줄에만 적는다)
+function wChartMonth(s) {
+  if (!Array.isArray(s.wchart) || !s.wchart.length) return;
+  // 8주가 찬 곡은 보통 묶음 창을 넘길 때 목록에서 빠진다. 창이 없었어도 다음 달에는 뺀다
+  s.wchart = s.wchart.filter(e => e && !e.fin && Array.isArray(e.wk));
+  const mo = (calM(s) + 11) % 12 + 1, W = [];
+  for (const e of s.wchart) {
+    const N = chartN(e), to = Math.min(N, (s.t - e.t0) * 4), i0 = e.wk.length;
+    e.nw = 0;
+    if (to <= i0) continue;
+    const st = wChartNow(s, e), up = { bonus: 0, hit: 0, k: 0, ups: [], cli: '', bn: '' };
+    // 최고 순위가 오른 주마다: 작품 기록의 메모를 고치고, 처음 넘은 문턱의 몫을 준다
+    const R = chartRun(s, e, st, to, { quiet: 1, rev: () => 0, ms1: () => false, wins: n => { e.wn = (e.wn || 0) + n; },
+      best: r => { const b0 = e.best; e.best = r; wChartNote(s, e, r); const o = wChartUp(s, e, b0, r); up.bonus += o.bonus || 0; up.hit += o.hit || 0; up.k += o.k || 0; if (o.bn) up.bn = o.bn; if (o.up) up.ups.push({ t: o.up, l: o.upl }); if (o.cli) up.cli = o.cli; } });
+    chartBig(s, e, R, to);
+    const fin = e.wk.length >= N;
+    if (fin) { e.fin = s.t; chartHit(s, e); }
+    W.push({ e, R, fin, up });
+  }
+  if (!W.length) return;
+  const last = e => e.wk[e.wk.length - 1] || 999, quiet = x => x.fin && !x.e.wk.some(r => r) && !x.R.bz && !x.R.nw;
+  // 기록 한 줄: 지금 순위가 높은 세 곡까지 적고 나머지는 '외 N곡'. 조용히 끝난 곡은 줄 끝에 8주 성적을 꼭 적는다 (창이 없으니 여기가 그 곡의 최종 성적이다)
+  const A = W.slice().sort((x, y) => last(x.e) - last(y.e)), Q = A.filter(quiet), M3 = A.filter(x => !Q.includes(x)), bonus = W.reduce((n, x) => n + x.up.bonus, 0);
+  const one = x => {
+    const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4), same = M.every(r => r === M[0]);
+    // 그달의 첫 주와 마지막 주가 같은데 사이에 움직였으면 가운데 순위도 적는다 ('14위 → 14위'처럼 보이지 않게): 더 올랐으면 가장 높았던 순위, 아니면 가장 낮았던 순위
+    const rk = r => r || 999, lo = Math.min(...M.map(rk)), hi = Math.max(...M.map(rk)), mid = lo < rk(M[0]) ? lo : hi;
+    const mv = same ? `내내 ${chartRk(M[0])}` : M[0] === M[M.length - 1] ? `${chartRk(M[0])} → ${chartRk(mid >= 999 ? null : mid)} → ${chartRk(M[M.length - 1])}` : `${chartRk(M[0])} → ${chartRk(M[M.length - 1])}`;
+    if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartN(e)}주 성적 — 100위 밖${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`;
+    return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : mv}${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
+  };
+  addLog(s, `🎼 참여곡 음원 차트 ${mo}월: ${[M3.slice(0, 3).map(one).join(' / ') + (M3.length > 3 ? ` 외 ${M3.length - 3}곡` : '')].concat(Q.map(one)).filter(Boolean).join(' / ')}${bonus > 0 ? ` · 성과급 +${fmtWon(bonus)}` : ''}`, 'career');
+  const lg = s.log[s.log.length - 1], pl = A.map(x => x.R.bz && x.R.bz.pl || x.R.nw && x.R.nw.pl).find(Boolean);
+  lg.e = 'w_chart_wk'; lg.c = '음원 성적'; if (pl) lg.pl = pl;
+  // 단계가 올랐으면 따로 한 줄 (창이 없는 달에도 남게)
+  for (const x of W) for (const u of x.up.ups) addLog(s, `${x.e.who} 「${x.e.title}」의 순위가 오르면서 ${u.l}`, 'good');
+  // 묶음 창: 큰일이 있던 곡이 앞에 (5관왕 이상 · 차트 1위 · N관왕 · 뒤늦은 첫 1위 · 연속 1위 · 큰 변동 순), 그다음 8주가 찬 곡을 최고 순위가 좋은 차례로
+  const big = x => { const nw = x.R.nw || {}; return nw.cr >= 5 ? 6 : nw.c1 ? 5 : nw.cr ? 4 : nw.fw != null ? 3 : nw.run ? 2 : x.R.bz ? 1 : 0; };
+  const got = x => !!(x.up.bonus || x.up.hit || x.up.k || x.up.ups.length || x.up.cli);
+  const L = W.filter(x => (x.fin || x.R.bz || x.R.nw || got(x)) && !quiet(x)).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
+  if (L.length) queueEv(s, 'w_chart', 0, { mo, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0 }, x.R.bz ? { bz: x.R.bz } : null, x.R.nw ? { nw: x.R.nw } : null)), up: W.filter(got).map(x => ({ who: x.e.who, title: x.e.title, rl: x.e.rl, bonus: x.up.bonus, bn: x.up.bn, hit: x.up.hit, k: x.up.k, ups: x.up.ups.map(u => u.t), cli: x.up.cli })) }, true);
+}
+// 묶음 창의 토스트: 곡마다 큰일 · 큰 변동 · 8주 성적, 그리고 이달에 순위 문턱을 넘어 생긴 일(히트곡 · 단계 · 단골 가수 · 성과급)
+function wChartToasts(s, d) {
+  const T = [];
+  for (const x of d.L) {
+    const e = x.e, h = `${e.who} 「${e.title}」 `;
+    for (const y of chartNwToasts(e, x.nw, 1)) T.push([y[0], h + y[1].replace('처음 해 본 음악방송 1위', '첫 음악방송 1위'), y[2]]);
+    if (x.bz) { const K = CHART_MK[x.bz.k] || CHART_MK.w; T.push([K[0], `${h}${K[1]} · 음원 차트 ${chartBzMove(x.bz)}`, 'g']); }
+    if (x.fin) T.push(['🎵', `${h}${chartN(e)}주 성적 · ${e.best ? `최고 ${e.best}위` : '100위 밖'}${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`, e.hit >= 2 ? 'g' : e.hit === 0 ? 'b' : '']);
+  }
+  for (const u of d.up || []) {
+    if (u.hit) T.push(['🎯', `${u.rl} 히트곡 +${u.hit} (「${u.title}」)`, 'g']);
+    if (u.k) T.push(['📈', `홍보 성과 +${u.k} (「${u.title}」)`, 'g']);
+    for (const x of u.ups || []) T.push(['🏅', x, 'g']);
+    if (u.cli) T.push(['🤝', `${u.cli} — 단골 가수`, 'g']);
+    if (u.bonus) T.push(['💰', `${u.bn || '성과급'} +${fmtWon(u.bonus)}`, 'g']);
+  }
+  return T;
+}
+// 묶음 창에서 기사로 세울 곡: 큰일 · 큰 변동이 있던 첫 곡 (없으면 null). 이달에 8주가 찬 곡의 큰일은 그 곡의 성적 줄에 한 줄로 적는다 (company.js coChartMain과 같다)
+function wChartMain(d) { return (d.L || []).find(x => (x.bz || x.nw) && !x.fin) || null; }
+E({
+  // 한 달에 참여곡 창은 이것 하나: 위에 그래프(세 곡까지), 큰일이 있던 곡의 기사(주차별 기사와 같은 틀), 그 아래 곡마다 성적 한 줄 — 내가 한 일(작곡 · 작사 · 프로듀싱 · A&R · 홍보)이 꼬리표로 붙는다 (ui.js coChartWinHTML). 정산서는 없다
+  // 기사 본문은 사실만 (순위 · 1위 횟수). 사람들 반응은 기사 댓글과 커뮤니티 글에만. 토스트는 창을 넘긴 뒤 차례로
+  id: 'w_chart', cat: '음원 성적', tag: 'career', keepPop: true,
+  title: (s, d) => d.L.length === 1 ? `${d.L[0].e.who} 「${d.L[0].e.title}」 ${d.L[0].fin ? '최종 성적' : '소식'}` : `참여곡 음원 차트 ${d.mo}월`,
+  init(s, d) { if (!Array.isArray(d.L) || !d.L.length) { d.skip = true; return; } d.nseed = U.int(1, 2e9); },
+  html: (s, d) => typeof coChartWinHTML === 'function' ? coChartWinHTML(s, d, EVENTS.w_chart.news(s, d), 'w_chart') : '',
+  news(s, d) {
+    const m = wChartMain(d);
+    if (!m || typeof chartNewsHead !== 'function') return null;
+    const N = chartNewsN(s, { e: m.e, bz: m.bz, nw: m.nw, nseed: d.nseed, pl: null });
+    N.heads = chartNewsHead(N); N.body = pick => chartNewsBody(N, pick);
+    N.th = d.L.length === 1 ? `「${m.e.title}」 소식` : '참여곡 음원 차트 소식'; N.ts = wChartToasts(s, d);
+    return N;
+  },
+  text: (s, d) => d.L.map(x => `${x.e.who} 「${x.e.title}」 (내가 ${x.e.rl}): ${[x.fin ? `${chartN(x.e)}주 성적 — ${wChartRes(x.e)}` : ''].concat(chartNwToasts(x.e, x.nw, 1).map(y => y[1]), x.bz ? [chartBzText(x.e, x.bz)] : []).filter(Boolean).join(' · ') || `발매 ${x.e.wk.length}주 차 — ${x.e.best ? `최고 ${x.e.best}위` : '100위 밖'}`}`).join('\n'),
+  plio: (s, d) => d.L.map(x => x.bz && x.bz.pl || x.nw && x.nw.pl).find(Boolean) || null,
+  toasts: (s, d) => [['🎼', d.L.length === 1 ? `「${d.L[0].e.title}」 ${d.L[0].fin ? '최종 성적' : '소식'}` : '참여곡 음원 차트', 'h']].concat(wChartToasts(s, d)),
+  // 8주가 찬 곡은 이 창을 넘길 때 목록에서 뺀다 (달을 넘기는 화면이 마지막 네 주를 그린 뒤에)
+  ch: (s, d) => [{ t: '확인', f: s => { const ids = d.L.filter(x => x.fin).map(x => x.e.id); s.wchart = wChartList(s).filter(x => !ids.includes(x.id)); return ''; } }],
+});

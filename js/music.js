@@ -232,11 +232,12 @@ function chartHit(s, e) {
   e.hit = chartHitGrade(e);
   // v278: 내 회사 곡(e.co) · 프로젝트 앨범 곡(e.pj)은 8주 동안 한 번도 100위 안에 못 들었으면 '무난'까지만 — 회사 곡의 컷은 차트 밖까지 넓어서, 그대로 두면 '8주 내내 100위 밖 · 흥행 성공'처럼 앞뒤가 안 맞는 창이 나온다
   //   이 곡들의 등급은 보여 주기만 한다 (흥행 실패 · 팀 분위기에 안 걸린다). 내 팀의 곡은 그대로다
-  if ((e.co || e.pj) && !(e.wk || []).some(r => r)) e.hit = Math.min(e.hit, 1);
+  // v279: 참여곡(e.wj)도 같다
+  if ((e.co || e.pj || e.wj) && !(e.wk || []).some(r => r)) e.hit = Math.min(e.hit, 1);
   // v274: 역주행으로 다시 오른 옛 곡(e.bk)은 등급만 적는다 — 옛 곡의 성적으로 지금 팀 분위기를 바꾸지 않는다
   // v275: 역주행은 시작할 때 멤버 의욕을 올리고(teamBack), 4주 뒤 역주행 흥행 등급이 낮아도 의욕을 내리지 않는다 — 사용자: "역주행의 경우는 멤버 의욕에 항상 긍정적으로 영향을 주도록 해줘"
   // v278: 프로젝트 앨범 곡(e.pj) · 내 회사 곡(e.co)도 등급만 적는다 — 내 팀의 곡이 아니다
-  const t = e.job === 'solo' || e.bk || e.pj || e.co ? null : chartNow(s, e).t;
+  const t = e.job === 'solo' || e.bk || e.pj || e.co || e.wj ? null : chartNow(s, e).t;
   if (t) teamHit(s, e.job, t, e.hit, e.hit === 0 && !!e.fc);
 }
 // ───── v274: 2단계 — 큰 변동(입소문 · 갑자기 유명해짐) · 업계 인물 곡과 주별 경쟁 · 역주행 ─────
@@ -303,7 +304,7 @@ function chartMark(s, e, i, k, r0, r1) {
   if (k === 'w') {
     m.y = U.pick(CHART_VZ_JOB[e.job] || CHART_VZ_JOB.solo);
     if (m.y === 'celeb') { const L = typeof npcList === 'function' ? npcList(s).filter(n => n.pop >= 60 && n.ph !== 'rest' && n.n !== e.who) : []; if (L.length) { const n = U.pick(L); m.nm = josa(`${NPC_F[n.f].n} ${n.n}`, '이가'); } else m.y = 'tv'; }
-  } else if (k === 's') m.y = e.bm ? 'boom' : e.co ? 'etc' : chartStarWhy(s, e.pj || e.job);
+  } else if (k === 's') m.y = e.bm ? 'boom' : e.co || e.wj ? 'etc' : chartStarWhy(s, e.pj || e.job);
   if (!Array.isArray(e.mk)) e.mk = [];
   e.mk.push(m);
   const bz = Object.assign({ r0: r0 || null, r1: r1 || null }, m);
@@ -443,6 +444,8 @@ function chartWkPw(e, fans, tier) {
 // 그 곡을 낸 가수 · 팀의 지금 팬 수와 회사 등급. t: 그 팀의 트랙(팀이 바뀌었으면 null), on: 그 팀 · 그 소속 그대로인가 (아니면 그 뒤 음원 몫은 받지 못한다 — 순위는 마지막으로 본 팬 수로 계속 셈한다)
 function chartNow(s, e) {
   if (e.co) return typeof coChartNow === 'function' ? coChartNow(s, e) : { on: false, t: null, fans: e.f, tier: e.tier };
+  // v279: 참여곡 — 남이 부르는 곡에 내가 작곡 · 작사 · 프로듀싱 · A&R · 홍보로 참여한 곡 (musicstaff.js wChartNow)
+  if (e.wj) return typeof wChartNow === 'function' ? wChartNow(s, e) : { on: false, t: null, fans: e.f, tier: e.tier };
   if (e.pj) {
     const t = s.tracks && s.tracks[e.pj], on = !!t && (t.ag || null) === (e.ag || null) && (e.pj === 'idol' ? t.st === 'active' && !!t.g : t.st === 'signed');
     return on ? { on, t, fans: typeof projFans === 'function' ? projFans(s, e.pj, t, e.pm || []) : e.f, tier: t.tier || 0 } : { on, t: null, fans: e.f, tier: e.tier };
@@ -459,10 +462,11 @@ function chartNow(s, e) {
 }
 // 곡을 냈다: 진행 목록에 올리고 첫 주 순위를 낸다. o: { job, title, who, sc, fans 발매 전 팬 }. 돌려주는 값은 chartRank와 같은 모양에 e(목록의 그 줄)를 더한 것
 // 첫 주는 같은 때 곡을 낸 업계 인물에게 밀린다 (chartRank와 같게). 2주째부터도 주마다 같은 규칙으로 밀린다 (v274 — chartWeek)
+// v279: o.w — 참여곡 { tier 그 가수 회사의 규모, pm 대중 청취 보정(배수 — 곡의 질 q · 입소문 확률은 그대로 둔다) }: 참여곡 목록(s.wchart — musicstaff.js)에 올린다. 팀 이름(gn)은 who 그대로, 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다
 // v278: o.co — 내 회사 그룹 · 레이블 음악가의 곡 { gid 그룹 id, tier 회사 규모 }: 회사 곡 목록(s.cochart)에 올린다. o.pj — 프로젝트 앨범 곡 { k 내 트랙, pm 같이 한 멤버들, tier 소속사 규모 }: 내 목록에. 둘 다 팀 이름(gn)은 who 그대로
 function chartStart(s, o) {
-  const X = o.co || o.pj || null, t = o.co ? null : s.tracks[o.pj ? o.pj.k : o.job], pure = songPure(o.sc, o.fans), L = o.co ? coChartList(s) : chartList(s), used = L.map(x => x.ci), ci = [0, 1, 2].find(i => !used.includes(i));
-  const e = { id: o.id || U.uid(), job: o.job, title: o.title, who: o.who, gn: X ? o.who : o.job === 'idol' ? t.g.name : o.job === 'band' ? t.b.name : '', ag: t ? t.ag || null : null, st: t ? t.st : '', t0: s.t, wk: [], sc: Math.round(o.sc * 10) / 10, pure, pot: chartPub(pure), q: U.clamp((pure - 70) / 20, 0, 1), wom: o.bk ? CHART_BACK.wom : 0, f: o.fans, tier: 0, best: 0, pay: 0, rev: 0, mine: 0, my: 0, ci: ci != null ? ci : L.length % 3 };
+  const X = o.co || o.pj || o.w || null, t = o.co || o.w ? null : s.tracks[o.pj ? o.pj.k : o.job], pure = songPure(o.sc, o.fans), L = o.co ? coChartList(s) : o.w ? wChartList(s) : chartList(s), used = L.map(x => x.ci), ci = [0, 1, 2].find(i => !used.includes(i));
+  const e = { id: o.id || U.uid(), job: o.job, title: o.title, who: o.who, gn: X ? o.who : o.job === 'idol' ? t.g.name : o.job === 'band' ? t.b.name : '', ag: t ? t.ag || null : null, st: t ? t.st : '', t0: s.t, wk: [], sc: Math.round(o.sc * 10) / 10, pure, pot: chartPub(pure) * (o.w && o.w.pm || 1), q: U.clamp((pure - 70) / 20, 0, 1), wom: o.bk ? CHART_BACK.wom : 0, f: o.fans, tier: 0, best: 0, pay: 0, rev: 0, mine: 0, my: 0, ci: ci != null ? ci : L.length % 3 };
   if (o.co) e.co = o.co.gid;
   if (o.pj) { e.pj = o.pj.k; e.pm = (o.pj.pm || []).slice(); }
   e.tier = X ? X.tier || 0 : chartNow(s, e).tier;
@@ -475,7 +479,7 @@ function chartStart(s, o) {
   if (peak && typeof npcChartAbove === 'function') { const A = npcChartAbove(s, w.pw); if (A.length) { peak += A.length; by = A[0]; if (peak > 100) peak = null; } }
   let cn = '';
   // v278: 내 회사 곡은 까닭 글(cn)을 보여 주지 않으니 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다 (chartRank의 quiet와 같다 — v270)
-  if (by && peak && r0 <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!o.co && typeof npcKnow === 'function') npcKnow(by); }
+  if (by && peak && r0 <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!o.co && !o.w && typeof npcKnow === 'function') npcKnow(by); }
   else if (peak && peak <= 50 && w.fd >= w.pub * 1.5 && U.chance(0.6)) cn = '팬들이 밤낮으로 스트리밍을 돌려 순위를 끌어올렸다.';
   else if (peak && peak <= 30 && w.pub >= w.fd * 4) cn = '팬이 아닌 사람들 사이에서도 입소문을 탔다.';
   else if (!peak && o.fans >= 3e4) cn = '팬들은 열심히 들었지만 대중의 귀에는 닿지 못했다.';
@@ -671,12 +675,14 @@ E({
 // 기사는 발매 결과 기사와 같은 틀이다 (ui.js newsHTML — 매체 · 기자 · 제목 · 사실만 적은 본문 · 무대 사진 · 댓글). 그 위에 지금까지의 그래프(알약 · 트로피가 붙은). 제목 · 본문 글은 ui.js chartNewsHead · chartNewsBody
 //   v274의 작은 창(chart_buzz)은 이 창으로 합쳤다 — 큰 변동이 난 달도 기사 창 하나. 예전 저장에 줄 서 있는 chart_buzz는 그대로 뜬다
 //   공개 뒤 사람들 반응은 기사 댓글과 커뮤니티 글에만 (본문은 순위 · 1위 · 관계자 말 같은 사실만). 토스트는 창을 넘긴 뒤 차례로
-function chartNewsWho(s, e) { if (e.co) return e.wl || e.who; if (e.pj) return `프로젝트 그룹 ${e.who}`; const t = chartNow(s, e).t; return e.job === 'idol' ? `그룹 ${e.who}` : e.job === 'band' ? `밴드 ${e.who}` : `${t && t.type === 'rap' ? '래퍼' : '가수'} ${e.who}`; }
+function chartNewsWho(s, e) { if (e.co || e.wj) return e.wl || e.who; if (e.pj) return `프로젝트 그룹 ${e.who}`; const t = chartNow(s, e).t; return e.job === 'idol' ? `그룹 ${e.who}` : e.job === 'band' ? `밴드 ${e.who}` : `${t && t.type === 'rap' ? '래퍼' : '가수'} ${e.who}`; }
 // 관계자 한마디를 할 회사: [이름, 부르는 말]. 그 팀 · 그 소속 그대로일 때만 (소속이 없으면 빈 이름 — 한마디를 뺀다)
 function chartNewsAg(s, e) {
   const st = chartNow(s, e), t = st.t;
   // v278: 내 회사 곡은 그 회사 · 레이블 (company.js coChartAg)
   if (e.co) return st.on && typeof coChartAg === 'function' ? coChartAg(s, st.g) : ['', ''];
+  // v279: 참여곡은 내가 다니는 회사 그룹의 곡일 때만 그 회사 (musicstaff.js wChartAg)
+  if (e.wj) return typeof wChartAg === 'function' ? wChartAg(s, e, st) : ['', ''];
   if (!st.on || !t) return ['', ''];
   if (e.job === 'band') { const lb = bandLb(s); return t.st === 'signed' ? [t.agN || '', ''] : lb ? [coFName(lb, 'label'), '레이블'] : ['', '']; }
   return e.job === 'idol' || t.st === 'signed' ? [t.agN || '', ''] : ['', ''];
