@@ -1413,6 +1413,8 @@ function tick(s) {
   if (typeof kidMonth === 'function') kidMonth(s); // v221: 사춘기 · 학창 시절 놀기 (events.js)
   scandalMonth(s);
   npcMonth(s); // 업계 인물이 스스로 움직인다 (12-2)
+  // v284: 연습생 풀의 지망생이 보이지 않게 자란다 (npc.js — 풀을 쓰기 시작한 저장만)
+  if (typeof tpMonth === 'function') tpMonth(s);
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
   applyOpenMonth(s);
   if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)

@@ -1249,7 +1249,8 @@ function coCand(s, t, kind, g) {
   x.co = { f, role: 'cand', kind, part };
   return x;
 }
-function coCandLabel(s, x) { return `${x.name} (${gNn(x)} · ${pAge(s, x)}세 · ${x.look}${soulTag(x)}${x.co.part ? ` · ${partN(x.co.part)}` : ''})`; }
+// v284: 전에 이 회사 오디션 최종에 올랐다가 안 뽑힌 사람이 다시 오면 '다시 지원'
+function coCandLabel(s, x) { return `${x.name} (${gNn(x)} · ${pAge(s, x)}세 · ${x.look}${soulTag(x)}${x.co.part ? ` · ${partN(x.co.part)}` : ''}${x.co.re ? ' · 다시 지원' : ''})`; }
 // 지원자: 특기 레벨은 범위, 성장성은 5단계. 외모는 보이는 대로, 스타성은 5단계 (내 스타성은 숨기지만 지원자 것은 보인다, 피드백 31)
 function coCandSub(s, x) {
   const sk = coSkillsOf(x).map(k => { const v = coViewer(s, 'cast', k, x.co.f || coXF(x)); return `${SKILLS[k].n} ${coLvSee(v, x, k)}${potTok(v, x, k, false)}`; }).join(' · ');
@@ -1271,7 +1272,7 @@ function coPplTbl(s, P, kind, exact, on) {
   const vt = kind === 'vt' || (mix && allVt);
   const cols = [['n', '이름'], ['g', '성별'], ['a', '나이']].concat(mix ? [['kd', '종류']] : [], (mix ? hasPart : kind === 'band') ? [['part', '파트']] : [], ks.map(k => [k, SKILLS[k].n]), [['lk', vt ? '목소리' : '외모'], ['st', '스타성']], exact ? [['mo', '연습']] : []);
   const rows = P.map(x => {
-    const c = { n: [x.name, x.name + soulTag(x)], g: [gNn(x), gNn(x)], a: [pAge(s, x), `${pAge(s, x)}세`], lk: coCellTal(vt ? x.tal.voice : x.tal.looks), st: coCellG(grade5(coViewer(s, 'cast', null), x.tal.star, 'pot')) };
+    const c = { n: [x.name, x.name + soulTag(x) + (x.co && x.co.re ? ' · 다시 지원' : '')], g: [gNn(x), gNn(x)], a: [pAge(s, x), `${pAge(s, x)}세`], lk: coCellTal(vt ? x.tal.voice : x.tal.looks), st: coCellG(grade5(coViewer(s, 'cast', null), x.tal.star, 'pot')) };
     if (mix) c.kd = [coKindN(x.co.kind), coKindN(x.co.kind)];
     c.part = x.co.part ? [partN(x.co.part), partN(x.co.part)] : ['', '-'];
     for (const k of ks) { const v = coViewer(s, 'cast', k, x.co.f || coXF(x)), l = coCellLv(v, x, k, exact); c[k] = has(x, k) ? [l[0], `${l[1]}${potTok(v, x, k, exact)}`] : [-1, '-']; }
@@ -1339,7 +1340,12 @@ E({
   title: (s, d) => `${coKindN(d.kind)} 오디션 지원자`,
   cond: s => coOn(s),
   // v241: 로비가 있으면 지원자가 한 명 더 온다 (coLobbyAud)
-  init(s, d) { const t = coT(s); d.ids = Array.from({ length: U.int(4, 6) + coLobbyAud(t, coFOfKind(d.kind)) }, () => coCand(s, t, d.kind, d.g === 'any' ? (U.chance(0.5) ? '여' : '남') : d.g).id); },
+  // v284: 지원자는 세계에 늘 있는 지망생 가운데서 온다 (npc.js tpAud — 그 자리에서 만들지 않는다). 지망생이 모자라면 그만큼 적게 오고, 아무도 없으면 창을 건너뛰고 기록에 한 줄 남긴다 (비용은 이미 썼다)
+  init(s, d) {
+    const t = coT(s);
+    d.ids = tpAud(s, t, d.kind, d.g === 'any' ? null : d.g, U.int(4, 6) + coLobbyAud(t, coFOfKind(d.kind)), `${t.name} 오디션`, true).map(x => x.id);
+    if (!d.ids.length) { d.skip = true; addLog(s, `「${t.name}」 ${coKindN(d.kind)} 오디션에는 최종까지 올라온 지원자가 없었다.`, 'career'); }
+  },
   text: (s, d) => { const t = coT(s), f = coFOfKind(d.kind), k = coTier(t, f), seat = coTrSeat(s, t, f); return `내 스카우트 ${lvi(me(s), 'scout')}\n\n${coKindN(d.kind)} 오디션에서 ${d.ids.length}명이 최종까지 올라왔다. 계약할 사람을 체크하자.\n\n${CO_FIELDS[f].n} 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${seat < 99 ? ` · 연습실 빈자리 ${seat}명` : ''} · 한 명당 매달 ${fmtWon(coTrCost(t, f))}`; },
   form: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ k: x.id, type: 'check', label: coCandLabel(s, x), sub: coCandSub(s, x) })),
   cancel: (s, d) => { coClean(s, d.ids, []); return '이번 오디션에서는 아무도 뽑지 않았다.'; },
@@ -1350,7 +1356,9 @@ E({
     if (pick.length > seat) return { err: `연습실 빈자리가 ${seat}명뿐이에요 (사옥 탭에서 방을 넓히거나 새로 들여요)` };
     coClean(s, d.ids, pick);
     if (!pick.length) return { log: '이번 오디션에서는 아무도 뽑지 않았다.' };
-    for (const id of pick) { const x = s.people[id]; x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; t.tr.push(id); coSeatAuto(s, t, x); }
+    // v284: 뽑힌 사람은 지망생 풀을 떠난다
+    tpTake(s, pick);
+    for (const id of pick) { const x = s.people[id]; x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; t.tr.push(id); coSeatAuto(s, t, x); }
     // 자리가 넘치면 바로 내보낼 사람을 고른다 (v132): 예전엔 자리가 없으면 뽑을 수 없었다
     if (pick.length > room) fireEvent(s, 'co_trn_out', { f, n: pick.length - Math.max(0, room), new: pick.slice() });
     return { log: `${josa(pick.map(id => s.people[id].name).join(', '), '과와')} 연습생 계약을 했다.` };
@@ -4747,9 +4755,10 @@ function hireMake(s, d) {
     for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, CO_TRAINER_CAP[k] - (k === 1 ? 0 : 1))) staff('trainer', kk, 1);
     const ng = Math.min(CO_GRP_CAP[k], [0, 1, 2, 3][k] + (d.cond === 'ok' && U.chance(0.5) ? 1 : 0));
     for (let i = 0; i < ng; i++) hireSeedGroup(s, t, k, d.cond, i === 0 && d.cond === 'bad');
-    for (let i = [0, U.int(3, 5), U.int(5, 9), U.int(8, 13)][k]; i > 0; i--) {
-      const x = coCand(s, t, 'idol'), m = U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * m; t.tr.push(x.id);
-    }
+    // v284: 연습생은 세계에 늘 있는 지망생 가운데 이 회사가 데려온 사람들이다 (npc.js tpAud — 회사 크기 · 헤드헌터만큼 좋은 사람을 데려온다). 데려온 사람은 풀을 떠난다
+    const TR = tpAud(s, t, 'idol', null, [0, U.int(3, 5), U.int(5, 9), U.int(8, 13)][k], `${t.name} 오디션`);
+    tpTake(s, TR.map(x => x.id));
+    for (const x of TR) { const m = U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * m; delete x.co.re; t.tr.push(x.id); }
   } else if (f === 'mcn') {
     staff('edit', null, k);
     const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], L = people(s, x => x.alive && x.yt && d.mcn && x.yt.mcn === d.mcn && !x.co).slice(0, want);

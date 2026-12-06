@@ -240,6 +240,8 @@ function pnameSet() {
     const set = new Set();
     for (const id in s.people) { const x = s.people[id]; if (x && x.alive !== false && x.name) set.add(x.name); }
     if (s.npc && s.npc.L) for (const n of s.npc.L) if (n && n.n) set.add(n.n);
+    // v284: 연습생 풀의 지망생 이름도 (npc.js s.tp)
+    if (s.tp && s.tp.L) for (const r of s.tp.L) if (r && r.n) set.add(r.n);
     PNAME.s = s; PNAME.t = s.t; PNAME.set = set;
   }
   return PNAME.set;
@@ -307,6 +309,9 @@ function soulMaybe(s, p, o) {
   const c = soulList().filter(e => e.id !== s.id && e.soul.g === p.g && Math.abs(p.by - e.soul.R) <= 1);
   if (!c.length || !U.chance(0.5)) return;
   const used = new Set(Object.values(s.people).filter(x => x.soul).map(x => x.soul));
+  // v284: 연습생 풀의 지망생에게 이미 정해진 영혼도 (npc.js tpPerson)
+  if (s.tp && s.tp.L) for (const r of s.tp.L) if (r.so) used.add(r.so);
+  if (s.tp && s.tp.su) for (const so of s.tp.su) used.add(so);
   const L = c.filter(e => !used.has(e.id));
   if (!L.length) return;
   const e = U.pick(L), so = e.soul;

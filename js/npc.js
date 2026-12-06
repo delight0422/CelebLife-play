@@ -414,3 +414,125 @@ function npcRowsHTML(s, L) {
   }
   return h;
 }
+// ───── v284: 연습생 풀 — 세계에 늘 있는 지망생 (1단계) ─────
+// 사용자: 대표가 만나는 연습생은 원래부터 세계에 있으며 안 보이게 성장하던 인물로 ("1단계 시작"). 오디션 지원자 · 회사를 맡을 때 있던 연습생을 그 자리에서 만들지 않고 여기서 데려온다
+//   지망생은 가벼운 기록(s.tp.L)으로만 둔다. 보이지 않게 달마다 자라고(재능이 좋을수록 빨리), 나이가 차면 꿈을 접고 떠나고, 가끔은 그 전에 그만둔다. 빈자리는 어린 지망생이 채운다
+//   지망생마다 수준이 다르다: 평범한 지망생 · 꽤 잘하는 지망생 · 아주 뛰어난 지망생이 섞여 있다 (예전 작은 · 중간 · 큰 회사 오디션 지원자와 같은 크기 — mix)
+//   오디션: 지망생이 각자 어디에 지원할지 고른다 — 잘하는 지망생일수록 큰 회사부터 지원하고 작은 회사에는 잘 안 온다. 헤드헌터 · 내 스카우트 눈이 좋으면 직접 찾아가 데려오기도 한다
+//     회사가 클수록 지원자가 많이 오고, 1차에서 본 사람 가운데 잘하는 사람이 최종에 오른다. 헤드헌터 · 내 눈이 좋을수록 숨은 원석(성장성)을 더 잘 알아본다
+//   최종에 올랐다가 안 뽑힌 사람은 풀에 그대로 남고, 1년이 지나면 다시 지원할 수 있다 (같은 회사에 다시 오면 '다시 지원'). 뽑힌 사람은 풀을 떠나 연습생이 된다
+//   처음 쓸 때(오디션 · 회사 맡기) 만든다. 그 전부터 세계에 있던 사람들이라, 나이가 고르게 섞이고 나이만큼 연습해 온 실력으로 들어온다
+//   기록: { id 사람이 될 때 쓰는 id, k 'idol' · 'band' · 'vt', g 성별, by 태어난 해, n 이름, lk 외모 말(외모 목록의 자리 — 환생으로 목록에 없는 말이면 그 말), tr 성격, tl 재능(s.tp.ti 순서), sk { 특기: [레벨, 성장성] }, pt 밴드 파트,
+//          so 환생한 영혼(처음 사람이 될 때 정한다 — 0이면 아님), ap 마지막으로 최종에 오른 달, ac 그때 지원한 회사 이름 }
+//   s.tp: { ti 재능 순서, L 기록, t0 풀을 만든 달, mt 지망생의 한 달을 마친 달, su 풀을 떠난 지망생의 영혼 (한 영혼은 한 사람만 — person.js soulMaybe) }
+const TP = {
+  // 풀 인원 (성별 반반)과 지원하는 나이 — 그 나이를 넘기면 떠난다
+  n: { idol: 300, band: 60, vt: 60 },
+  age: { idol: [12, 19], band: [15, 24], vt: [16, 25] },
+  // 그 일에 맞는 재능 (오디션 지원자는 이 재능이 조금 더 있다 — 예전 coCand와 같다)
+  boost: { idol: ['music', 'voice', 'rhythm', 'looks', 'star', 'athletic'], band: ['music', 'rhythm', 'hands', 'star'], vt: ['voice', 'humor', 'express', 'star', 'music'] },
+  // 지망생 실력을 볼 때 보는 특기 (밴드는 자기 파트와 보컬 가운데 잘하는 하나, 다른 쪽은 잘하는 두 개 — 환생 · 피아노처럼 그 일과 상관없는 특기는 보지 않는다)
+  sk: { idol: ['vocal', 'dance', 'rap'], vt: ['variety', 'vocal', 'game', 'acting', 'dance'] },
+  // quit: 달마다 그만두는 확률 · gr: 달마다 자라는 빠르기 · cd: 다시 지원할 수 있는 달 수 · add: 빈자리마다 이달에 새 지망생이 들어올 확률
+  quit: 0.004, gr: 0.15, cd: 12, add: 0.25,
+  // mix: 새 지망생이 평범한 · 꽤 잘하는 · 아주 뛰어난 지망생일 몫
+  mix: [0, 0.5, 0.3, 0.2],
+  // app: 그 크기의 회사에 지원하는 문턱 (지망생 수준이 이보다 높으면 잘 안 온다 — as 기울기, 큰 회사에는 다 온다) · ah: 헤드헌터 · 내 눈이 그런 사람을 데려오는 몫
+  app: [0, -0.35, 0.9, 99], as: 2.5, ah: 0.15,
+  // see: 1차에서 회사가 보는 사람 수 (최종 인원의 몇 배 — 소형 · 중형 · 대형). 헤드헌터 · 내 눈이 좋으면 더 많이 본다
+  //   봇에서 맞춘 것 (기획사 1,500개): 작은 회사 지원자 문턱 -0.2 · 1.2배면 첫 성공 19.1%, -0.5 · 1배면 14.1%, 지금 값이면 17.3% (v283 17.2%)
+  see: [0, 1.1, 4, 20],
+  // 지망생 수준 · 최종에 올릴 사람을 고르는 눈: s 나이에 비한 실력 · t 그 일에 맞는 재능(te — 헤드헌터 · 내 눈만큼 더) · p 성장성(pe — 헤드헌터 · 내 눈만큼 더) · nz 잘못 보는 정도
+  w: { s: 1, t: 0.7, te: 1, p: 0.6, pe: 1.5, nz: 0.5 },
+};
+function tpOn(s) { return !!(s.tp && Array.isArray(s.tp.L)); }
+function tpLook(r) { const L = r.g === '여' ? LOOKS_F : LOOKS_M; return typeof r.lk === 'number' ? L[r.lk % L.length] : r.lk; }
+function tpTal(s, r) { const o = {}; s.tp.ti.forEach((k, i) => { o[k] = r.tl[i]; }); for (const k of TALENT_IDS) if (o[k] == null) o[k] = 45; return o; }
+// 새 지망생: a세, 그 나이만큼 연습해 온 실력. 수준(q: 1 평범 · 2 꽤 잘함 · 3 아주 뛰어남)은 예전 작은 · 중간 · 큰 회사 오디션 지원자(coCand)와 같은 크기
+function tpNew(s, k, g, a) {
+  const q = U.wpick([1, 2, 3], x => TP.mix[x]), by = calY(s) - a, tal = randTalents(), p = { tal }, base = 2 + (a - 12) * 1.2 + (q - 1) * 4, sk = {};
+  for (const x of TP.boost[k]) if (U.chance(0.35 + q * 0.12)) tal[x] = Math.min(97, tal[x] + U.int(2, 10) + (q - 1) * 5);
+  let pt = null;
+  if (k === 'band') { pt = U.pick(['vocal', 'guitar', 'guitar', 'bass', 'drum', 'keyboard']); sk[pt] = base + 10; if (pt !== 'vocal' && U.chance(0.35)) sk.vocal = base; }
+  else if (k === 'vt') {
+    sk.variety = base + 6;
+    for (const x of U.shuffle(['vocal', 'game', 'acting']).slice(0, U.int(1, 2))) sk[x] = base + (x === 'vocal' ? 2 : 0);
+    if (U.chance(0.3)) sk.dance = base - 2;
+  } else {
+    const main = U.pick(['vocal', 'dance', 'rap', 'vocal', 'dance']);
+    sk.vocal = base + (main === 'vocal' ? 8 : 0); sk.dance = base + (main === 'dance' ? 8 : 0);
+    if (main === 'rap' || U.chance(0.3)) sk.rap = base + (main === 'rap' ? 8 : -3);
+    if (U.chance(0.4)) sk.variety = base - 4;
+  }
+  const r = { id: 'p' + U.uid(), k, g, by, n: genName(g, by), lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: s.tp.ti.map(x => tal[x]), sk: {} };
+  for (const x in sk) { const l = Math.round(U.clamp(U.normal(sk[x], 4), 1, 60)); r.sk[x] = [l, Math.round(U.clamp(Math.max(l + 4, rollPot(p, x) + [0, -6, -1, 4][q]), 1, 100))]; }
+  if (pt) r.pt = pt;
+  s.tp.L.push(r);
+  return r;
+}
+function tpInit(s) {
+  s.tp = { ti: TALENT_IDS.slice(), L: [], t0: s.t };
+  for (const k in TP.n) for (const g of ['여', '남']) for (let i = 0; i < TP.n[k] / 2; i++) tpNew(s, k, g, U.int(TP.age[k][0], TP.age[k][1]));
+}
+function tpEnsure(s) { if (!tpOn(s)) tpInit(s); }
+// 한 달: 보이지 않게 자라고, 나이가 차거나 그만두면 떠나고, 빈자리는 어린 지망생이 채운다 (풀을 쓰기 시작한 저장만)
+function tpMonth(s) {
+  if (!tpOn(s) || s.tp.mt === s.t) return;
+  s.tp.mt = s.t;
+  const y = calY(s), L = s.tp.L;
+  for (let i = L.length - 1; i >= 0; i--) {
+    const r = L[i];
+    if (y - r.by > TP.age[r.k][1] || U.chance(TP.quit)) { if (r.so) (s.tp.su = s.tp.su || []).push(r.so); L.splice(i, 1); continue; }
+    const p = { tal: tpTal(s, r) };
+    for (const k in r.sk) {
+      const v = r.sk[k], dim = Math.pow(Math.max(0, 1 - v[0] / Math.max(1, v[1])), 1.1);
+      v[0] = Math.round(Math.min(Math.max(v[0], v[1]), v[0] + TP.gr * skillSpeed(p, k) * dim * U.fl(0.5, 1.5)) * 100) / 100;
+    }
+  }
+  for (const k in TP.n) for (const g of ['여', '남']) {
+    const A = TP.age[k], need = TP.n[k] / 2 - L.filter(r => r.k === k && r.g === g).length;
+    for (let i = 0; i < need; i++) if (U.chance(TP.add)) tpNew(s, k, g, A[0] + Math.min(A[1] - A[0] - 1, Math.floor(Math.abs(U.normal(0, 1.5)))));
+  }
+}
+// 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
+function tpView(s, r, y) {
+  const a = y - r.by, base = 2 + (a - 12) * 1.2, ks = r.k === 'band' ? [r.pt, 'vocal'] : TP.sk[r.k] || [], V = ks.filter(k => k && r.sk[k]).map(k => r.sk[k]);
+  const top = V.map(v => v[0]).sort((p, q) => q - p).slice(0, r.k === 'band' ? 1 : 2), tl = tpTal(s, r);
+  return [top.reduce((p, q) => p + q, 0) / Math.max(1, top.length) - base, TP.boost[r.k].reduce((p, q) => p + tl[q], 0) / TP.boost[r.k].length, V.reduce((p, q) => p + q[1], 0) / Math.max(1, V.length)];
+}
+// 오디션 · 회사를 맡을 때: 회사가 1차에서 본 지망생 가운데 최종에 오를 n명을 골라 사람으로 만든다 (g: 성별, 없으면 무관)
+//   풀에서는 아직 떠나지 않는다 — 뽑으면 tpTake. 최종에 오른 것은 기록에 남긴다 (mark — 1년 뒤에 다시 지원할 수 있다)
+function tpAud(s, t, kind, g, n, met, mark) {
+  tpEnsure(s);
+  const f = coFOfKind(kind), tier = coGrpTier(t, f), cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f);
+  const h = 1 - (1 - 0.95 * coHHc(eye)) * (1 - 0.6 * my), y = calY(s), A = TP.age[kind];
+  const E = s.tp.L.filter(r => r.k === kind && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && !(r.ap != null && s.t - r.ap < TP.cd) && !s.people[r.id]);
+  if (!E.length || n <= 0) return [];
+  const V = E.map(r => tpView(s, r, y)), M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / V.length);
+  const D = [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / V.length) || 1), z = (i, j) => (V[i][j] - M[j]) / D[j], W = TP.w;
+  // 지망생이 지원할지 고른다: 자기 수준(Q)이 회사 크기에 비해 높으면 잘 안 온다. 헤드헌터 · 내 눈이 좋으면 직접 찾아가 데려오기도 한다
+  const Q = i => (W.s * z(i, 0) + W.t * z(i, 1) + W.p * z(i, 2)) / (W.s + W.t + W.p);
+  const ap = E.map((r, i) => i).filter(i => { const p = 1 / (1 + Math.exp(TP.as * (Q(i) - TP.app[tier]))); return U.chance(p + (1 - p) * TP.ah * h); });
+  const m = Math.min(ap.length, Math.max(n, Math.round(n * TP.see[tier] * (1 + h))));
+  const top = U.shuffle(ap).slice(0, m).map(i => [i, W.s * z(i, 0) + (W.t + W.te * h) * z(i, 1) + (W.p + W.pe * h) * z(i, 2) + U.normal(0, W.nz)]).sort((p, q) => q[1] - p[1]).slice(0, n);
+  // 최종에 오른 사람은 순서를 섞는다 (숨은 수준이 순서로 새지 않게)
+  return U.shuffle(top).map(([i]) => { const r = E[i], x = tpPerson(s, r, t, met); if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
+}
+// 지망생을 사람으로 만든다 (지원자 'cand'). 처음 사람이 될 때 환생인지 정하고, 그 뒤로는 같은 얼굴 · 성격 · 재능 그대로
+function tpPerson(s, r, t, met) {
+  const x = makePerson(s, { id: r.id, g: r.g, by: r.by, name: r.n, rel: '업계', job: '연습생 지원자', aff: 40, tal: tpTal(s, r), met, look: tpLook(r), trait: r.tr });
+  if (r.so == null) {
+    soulMaybe(s, x, {});
+    r.so = x.soul || 0;
+    // 환생이면 영혼의 성격 · 재능으로 숨은 마음(포부 · 충성)을 다시 정한다 (다음에 사람이 될 때도 같은 값)
+    if (x.soul) { const i = (r.g === '여' ? LOOKS_F : LOOKS_M).indexOf(x.look); r.by = x.by; r.lk = i >= 0 ? i : x.look; r.tr = x.trait; r.tl = s.tp.ti.map(k => x.tal[k]); delete x.amb; delete x.loy; drvOf(x); }
+  } else if (r.so) x.soul = r.so;
+  for (const k in r.sk) { const v = r.sk[k]; if (!has(x, k)) learnSkill(s, x, k, v[0]); Object.assign(x.sk[k], { lv: v[0], best: v[0], pot: v[1] }); }
+  // 환생으로 배운 특기 · 함께 배우는 특기(피아노 · 키보드)도 기록에 남긴다 (다음에 사람이 될 때 같게)
+  for (const k in x.sk) if (!r.sk[k]) r.sk[k] = [Math.round(x.sk[k].lv * 100) / 100, x.sk[k].pot];
+  x.co = { f: coFOfKind(r.k), role: 'cand', kind: r.k, part: r.pt || null };
+  if (t && r.ac === t.name) x.co.re = 1;
+  return x;
+}
+// 뽑힌 사람은 풀을 떠난다
+function tpTake(s, ids) { if (tpOn(s) && ids && ids.length) s.tp.L = s.tp.L.filter(r => !ids.includes(r.id)); }
