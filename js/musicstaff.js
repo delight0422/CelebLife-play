@@ -1137,10 +1137,7 @@ function wChartMonth(s) {
   // 기록 한 줄: 지금 순위가 높은 세 곡까지 적고 나머지는 '외 N곡'. 조용히 끝난 곡은 줄 끝에 8주 성적을 꼭 적는다 (창이 없으니 여기가 그 곡의 최종 성적이다)
   const A = W.slice().sort((x, y) => last(x.e) - last(y.e)), Q = A.filter(quiet), M3 = A.filter(x => !Q.includes(x)), bonus = W.reduce((n, x) => n + x.up.bonus, 0);
   const one = x => {
-    const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4), same = M.every(r => r === M[0]);
-    // 그달의 첫 주와 마지막 주가 같은데 사이에 움직였으면 가운데 순위도 적는다 ('14위 → 14위'처럼 보이지 않게): 더 올랐으면 가장 높았던 순위, 아니면 가장 낮았던 순위
-    const rk = r => r || 999, lo = Math.min(...M.map(rk)), hi = Math.max(...M.map(rk)), mid = lo < rk(M[0]) ? lo : hi;
-    const mv = same ? `내내 ${chartRk(M[0])}` : M[0] === M[M.length - 1] ? `${chartRk(M[0])} → ${chartRk(mid >= 999 ? null : mid)} → ${chartRk(M[M.length - 1])}` : `${chartRk(M[0])} → ${chartRk(M[M.length - 1])}`;
+    const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4), mv = chartMoveTxt(M);
     if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartN(e)}주 성적 — 100위 밖${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`;
     return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : mv}${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
   };

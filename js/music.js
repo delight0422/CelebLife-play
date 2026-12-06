@@ -423,6 +423,15 @@ function showRival(s, o, not) {
 }
 function chartText1(peak) { return peak ? `음원 차트 첫 주 ${peak}위` : '음원 차트 첫 주 100위 밖'; }
 function chartRk(r) { return r ? `${r}위` : '100위 밖'; }
+// v281: 한 달(그달의 주들) 순위가 어떻게 움직였는지 — 달마다 남는 기록 줄(내 곡 · 회사 곡 · 참여곡 · 곁가지 곡)에 쓴다. 사용자: "14위->14위 이건 그냥 평균 x위로 바꿔줘"
+//   주마다 다 같으면 '내내 N위', 첫 주와 마지막 주가 다르면 '첫 주 → 마지막 주', 같은데 사이에 움직였으면 '평균 N위'(100위 안에 든 주의 평균). 첫 주 · 마지막 주가 둘 다 100위 밖이면 평균이 맞지 않아 '100위 밖 (한때 N위)'
+function chartMoveTxt(M) {
+  const a = M[0], b = M[M.length - 1], X = M.filter(r => r);
+  if (M.every(r => r === a)) return `내내 ${chartRk(a)}`;
+  if (a !== b) return `${chartRk(a)} → ${chartRk(b)}`;
+  if (!a) return `100위 밖 (한때 ${Math.min(...X)}위)`;
+  return `평균 ${Math.round(X.reduce((n, r) => n + r, 0) / X.length)}위`;
+}
 function chartList(s) { if (!Array.isArray(s.chart)) s.chart = []; return s.chart; }
 function chartReach(fans, tier) { const W = CHART_WK; return Math.min(1, Math.max(W.rMin, Math.pow(Math.max(0, fans) / 1e6, W.rPow)) + W.rTier * (tier || 0)); }
 // v274: bk — 역주행 곡. v275: 8이면 v274 때 시작한 8주짜리 역주행 곡 (CHART_BACK.K8)
@@ -552,12 +561,9 @@ function sChartMonth(s) {
   // 기록 한 줄: 지금 순위가 높은 세 곡까지 적고 나머지는 '외 N곡'. 조용히 끝난 곡은 줄 끝에 8주 성적을 꼭 적는다 (창이 없으니 여기가 그 곡의 최종 성적이다)
   const A = W.slice().sort((x, y) => last(x.e) - last(y.e)), Q = A.filter(quiet), M3 = A.filter(x => !Q.includes(x));
   const one = x => {
-    const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4), same = M.every(r => r === M[0]);
+    const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4);
     if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartN(e)}주 성적 — 100위 밖${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`;
-    // 그달의 첫 주와 마지막 주가 같은데 사이에 움직였으면 가운데 순위도 적는다: 더 올랐으면 가장 높았던 순위, 아니면 가장 낮았던 순위
-    const rk = r => r || 999, lo = Math.min(...M.map(rk)), hi = Math.max(...M.map(rk)), mid = lo < rk(M[0]) ? lo : hi;
-    const mv = same ? `내내 ${chartRk(M[0])}` : M[0] === M[M.length - 1] ? `${chartRk(M[0])} → ${chartRk(mid >= 999 ? null : mid)} → ${chartRk(M[M.length - 1])}` : `${chartRk(M[0])} → ${chartRk(M[M.length - 1])}`;
-    return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : mv}${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}`;
+    return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : chartMoveTxt(M)}${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}`;
   };
   addLog(s, `🎵 음원 차트 ${mo}월: ${[M3.slice(0, 3).map(one).join(' / ') + (M3.length > 3 ? ` 외 ${M3.length - 3}곡` : '')].concat(Q.map(one)).filter(Boolean).join(' / ')}`, 'career');
   const lg = s.log[s.log.length - 1], pl = A.map(x => x.R.bz && x.R.bz.pl || x.R.nw && x.R.nw.pl).find(Boolean);
@@ -727,7 +733,7 @@ function chartMonth(s) {
         e.rev += rev;
         if (st.on && st.t) { const p = chartPay(s, e, st.t, rev, `${mo}월 ${i0 % 4 + 1}~${(to - 1) % 4 + 1}주`); e.mine += p.mine; e.my += p.share; got = p.share; if (got > 0 && e.job !== 'band') { const w = chartWork(s, e); if (w) w.pay = (w.pay || 0) + got; } }
       }
-      const M = e.wk.slice(Math.floor((to - 1) / 4) * 4, to), same = M.every(r => r === M[0]);
+      const M = e.wk.slice(Math.floor((to - 1) / 4) * 4, to);
       // v274: 큰 변동이 난 달은 까닭과 함께 (뛰기 전 주의 순위 → 뛴 뒤 그달에 가장 높이 오른 순위), 10위 안에서 업계 인물 곡에 밀렸으면 그 사람 이름을 한 번
       chartBig(s, e, R, to);
       bz = R.bz; nw = R.nw; ht = R.ht;
@@ -735,7 +741,7 @@ function chartMonth(s) {
       // 음악방송 1위를 내준 업계 인물은 한 곡에 한 번만 이름을 남긴다 (이달에 1위 후보였는데 그 사람에게 밀렸을 때)
       let sby = R.sby;
       if (sby && !e.sn) { e.sn = 1; if (typeof npcKnow === 'function') npcKnow(sby); } else sby = null;
-      addLog(s, `「${e.title}」${e.bk ? ' 역주행' : ''} 음원 차트 ${mo}월: ${bz ? `${chartBzTag(bz)} — ${chartBzMove(bz)}` : same ? `내내 ${chartRk(M[0])}` : `${chartRk(M[0])} → ${chartRk(M[M.length - 1])}`}${run ? ` · ${run}주 연속 1위` : c1 ? ' · 처음으로 1위' : ''}${by ? ` · ${NPC_F[by.f].n} ${by.n}의 신곡에 밀림` : ''}${wm ? ` · 음악방송 1위 ${wm}회${cr ? ` (${e.wn}관왕)` : ''}` : ''}${sby ? ` · 음악방송 1위는 ${NPC_F[sby.f].n} ${sby.n}에게 내줌` : ''}${got > 0 ? ` · 음원 정산 +${fmtWon(got)}` : ''}`, 'career');
+      addLog(s, `「${e.title}」${e.bk ? ' 역주행' : ''} 음원 차트 ${mo}월: ${bz ? `${chartBzTag(bz)} — ${chartBzMove(bz)}` : chartMoveTxt(M)}${run ? ` · ${run}주 연속 1위` : c1 ? ' · 처음으로 1위' : ''}${by ? ` · ${NPC_F[by.f].n} ${by.n}의 신곡에 밀림` : ''}${wm ? ` · 음악방송 1위 ${wm}회${cr ? ` (${e.wn}관왕)` : ''}` : ''}${sby ? ` · 음악방송 1위는 ${NPC_F[sby.f].n} ${sby.n}에게 내줌` : ''}${got > 0 ? ` · 음원 정산 +${fmtWon(got)}` : ''}`, 'career');
       { const lg = s.log[s.log.length - 1]; lg.e = 'chart_wk'; lg.c = '음원 성적'; if (bz && bz.pl) lg.pl = bz.pl; else if (nw && nw.pl) lg.pl = nw.pl; }
     }
     // v274: 큰 변동이 난 달 — 8주가 찼으면 최종 성적 창에 같이 알리고, 아니면 따로 창을 띄운다

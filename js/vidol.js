@@ -227,6 +227,8 @@ function viAlbStart(s, t) {
   queueEv(s, 'vi_song', 3, { a: t.alb }); // v234: '오리지널 곡 제작에 들어갔다' 같은 과정 글은 남기지 않는다 (석 달 뒤 성적 창이 결과)
 }
 // v280: 오리지널 곡 · 단체곡(project.js vi_unit) 창의 순위 글. 순위는 한 번만 정한다 — 업데이트 전에 이미 떠 있던 창(d.peak가 없다)은 처음 읽을 때 한 번 뽑아 d에 적어 두고, 창 글 · 기록 줄 · 작품 기록이 그 값을 같이 쓴다
+// v281: 결과 글의 구독자 몫 — 늘지 않았으면 적지 않는다 ('구독자 +0명'이 나오지 않게). 사람들 반응은 글 본문에 넣지 않는다 (공개 뒤 반응은 댓글 · 커뮤니티 글에만)
+function viSubTxt(n) { return n > 0 ? ` · 구독자 ${sgnFans(n)}` : ''; }
 function viSongRank(d) { if (d.peak === undefined) d.peak = chartFromScore(d.sc); return d.wk1 ? chartText1(d.peak) : chartText(d.peak); }
 // 오리지널 곡: 회사가 곡을 받아 와 낸다. 내 보컬이 좋을수록 잘된다 (가창 저작인접권 몫이 조금 들어온다)
 E({
@@ -245,7 +247,7 @@ E({
     if (a) { t.alb = null; t.songT = s.t + U.int(15, 21); }
   },
   html: (s, d) => d.a && d.a.mk ? `<div class="m-text">${rich(EVENTS.vi_song.text(s, d))}</div>` + albBannerHTML(d.a.mk) : '',
-  text: (s, d) => { const t = viT(s); return `${t.corpN}에서 「${t.ch}」의 오리지널 곡 「${d.title}」을 냈다.\n\n${viSongRank(d)} · 구독자 ${sgnFans(d.gain)}\n반응: ${comments(d.sc, t.sn && t.sn.nick)}`; },
+  text: (s, d) => { const t = viT(s); return `${t.corpN}에서 「${t.ch}」의 오리지널 곡 ${josa(`「${d.title}」`, '을를')} 냈다.\n\n${viSongRank(d)}${viSubTxt(d.gain)}`; },
   ch: (s, d) => [{ t: '확인', f: s => { const t = viT(s); t.songs = (t.songs || 0) + 1; t.subs += d.gain; jpopWork(s, 'vidol', d.sc); addCatalog(s, d.title, '가창', d.sc, 0.3, 'vidol'); const rk = viSongRank(d); addWork(s, Object.assign({ type: '오리지널 곡', title: d.title, by: t.ch, sc: d.sc, note: chartText(d.peak) }, d.ck ? { ck: d.ck } : null)); useSkill(s, me(s), 'vocal', 1); return `오리지널 곡 「${d.title}」 발매. ${rk}.`; } }],
 });
 // 데뷔 기념일: 기수 합동 기념 방송과 기념 굿즈

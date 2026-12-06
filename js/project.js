@@ -176,7 +176,7 @@ E({
     t.unit = null; t.unitT = s.t + U.int(12, 24);
   },
   html: (s, d) => d.mk ? `<div class="m-text">${rich(EVENTS.vi_unit.text(s, d))}</div>` + albBannerHTML(d.mk) : '',
-  text: (s, d) => { const t = viT(s), X = d.ids.map(id => s.people[id]).filter(Boolean); return `${t.corpN} ${d.all ? '소속 버츄얼 아이돌' : `${t.gen}기 동기`} 단체곡 ${josa(`「${d.title}」`, '이가')} 나왔다. 함께 부른 사람: 나 · ${X.map(viName).join(' · ')}\n\n${viSongRank(d)} · 구독자 ${sgnFans(d.gain)}\n반응: ${comments(d.sc, t.sn && t.sn.nick)}`; },
+  text: (s, d) => { const t = viT(s), X = d.ids.map(id => s.people[id]).filter(Boolean); return `${t.corpN} ${d.all ? '소속 버츄얼 아이돌' : `${t.gen}기 동기`} 단체곡 ${josa(`「${d.title}」`, '이가')} 나왔다. 함께 부른 사람: 나 · ${X.map(viName).join(' · ')}\n\n${viSongRank(d)}${viSubTxt(d.gain)}`; },
   ch: (s, d) => [{ t: '확인', f: s => { const t = viT(s); t.subs += d.gain; for (const id of d.ids) { const x = s.people[id]; if (x && x.vi) { bond(s, x, 3); x.vi.subs = Math.round(x.vi.subs * 1.03); } } jpopWork(s, 'vidol', d.sc); addCatalog(s, d.title, '가창', d.sc, 0.12, 'vidol'); const rk = viSongRank(d); addWork(s, Object.assign({ type: '단체곡', title: d.title, by: t.corpN, sc: d.sc, note: chartText(d.peak) }, d.ck ? { ck: d.ck } : null)); useSkill(s, me(s), 'vocal', 1); return `단체곡 「${d.title}」 발매. ${rk}.`; } }],
 });
 
