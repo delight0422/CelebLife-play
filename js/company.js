@@ -2281,15 +2281,17 @@ function coChartMonth(s) {
   }
   if (!W.length) return;
   const last = e => e.wk[e.wk.length - 1] || 999, ceo = x => !!coCeo(t, x.f) && !x.e.mn;
-  const quiet = x => x.fin && !x.e.wk.some(r => r) && !x.R.bz && !x.R.nw;
+  // v282: 창 없이 끝난 곡(music.js chartWinOk가 아님 — 최고 51위 밖 · 차트 밖)은 기록 줄 끝에 8주 성적을 꼭 적는다. silent: 8주 내내 100위 밖이고 별일 없던 곡 (CEO 보고서 줄을 만들지 않는다 — 예전 규칙 그대로)
+  const quiet = x => x.fin && !chartWinOk(x), silent = x => x.fin && !x.e.wk.some(r => r) && !x.R.bz && !x.R.nw;
   // 기록: 분야(기획사 · 레이블)마다 한 줄 — 지금 순위가 높은 세 곡까지 적고 나머지는 '외 N곡'. CEO가 맡은 회사의 줄은 맡긴 일의 기록으로 (dlRun)
   //   조용히 끝난 곡은 세 곡 안에 못 들어도 줄 끝에 8주 성적을 꼭 적는다 (창이 없으니 여기가 그 곡의 최종 성적이다)
   for (const f of [...new Set(W.map(x => x.f))]) {
     const A = W.filter(x => x.f === f).sort((x, y) => last(x.e) - last(y.e)), rev = A.reduce((n, x) => n + x.rev, 0), Q = A.filter(quiet), M3 = A.filter(x => !Q.includes(x));
     const one = x => {
       const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4);
-      if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartN(e)}주 성적 — 100위 밖${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`;
-      return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : chartMoveTxt(M)}${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
+      const bg = `${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
+      if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartFinLine(e)}${bg}`;
+      return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : chartMoveTxt(M)}${bg}`;
     };
     const put = () => {
       addLog(s, `🏢 ${coFName(t, f)} 음원 차트 ${mo}월: ${[M3.slice(0, 3).map(one).join(' / ') + (M3.length > 3 ? ` 외 ${M3.length - 3}곡` : '')].concat(Q.map(one)).filter(Boolean).join(' / ')}${rev > 0 ? ` · 음원 매출 +${fmtWon(rev)}` : ''}`, 'career');
@@ -2299,19 +2301,20 @@ function coChartMonth(s) {
     if (coCeo(t, f)) dlRun(put); else put();
   }
   // CEO가 맡은 회사: 8주가 찬 곡마다 CEO 보고서에 한 줄 (돈은 2주째부터 들어온 것 — 발매 때 들어온 음원 매출은 발매 줄에 이미 있다). 멤버에게 나간 돈이 없으면 '멤버 정산' 줄은 뺀다. 조용히 끝난 곡은 보고서 줄을 만들지 않는다 (들어온 돈도 알릴 일도 없다 — 기록 줄에만)
-  for (const x of W) if (x.fin && x.g && ceo(x) && !quiet(x)) {
+  for (const x of W) if (x.fin && x.g && ceo(x) && !silent(x)) {
     const e = x.e, g = x.g, rv = (e.rev || 0) - (e.r1v || 0);
     ceoRepAdd(s, { f: x.f, ic: g.kind === 'band' ? '🎸' : '🎤', gn: g.name, sh: `「${e.title}」 음원 차트 ${chartN(e)}주 성적`, t: `「${g.name}」 「${e.title}」 음원 차트 ${chartN(e)}주 성적`, res: coChartRes(e),
       rows: [['음원 매출 (2주째부터)', Math.round(rv)]].concat(Math.round(e.mp || 0) ? [['멤버 정산', -Math.round(e.mp)]] : [], ['-', [`${coGW(g).co}에 남는 돈`, Math.round(e.kp || 0), 1]]), net: e.kp || 0, rep: e.rpd || 0, log: `「${g.name}」 「${e.title}」 음원 차트 ${chartN(e)}주 성적: ${coChartRes(e)}.` });
   }
   // 묶음 창: 큰일이 있던 곡이 앞에 (5관왕 이상 · 차트 1위 · N관왕 · 뒤늦은 첫 1위 · 연속 1위 · 큰 변동 순), 그다음 8주가 찬 곡을 최고 순위가 좋은 차례로
   const big = x => { const nw = x.R.nw || {}; return nw.cr >= 5 ? 6 : nw.c1 ? 5 : nw.cr ? 4 : nw.fw != null ? 3 : nw.run ? 2 : x.R.bz ? 1 : 0; };
-  const L = W.filter(x => (x.fin || x.R.bz || x.R.nw) && !ceo(x) && !quiet(x)).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
+  // v282: 8주가 찬 곡은 최고 50위 안일 때만, 큰일은 차트 1위에 처음 오름 · 데뷔 뒤 첫 음악방송 1위(뒤늦게 받은 것)만 (N관왕 · 연속 1위는 기록 줄에만 — music.js chartWinOk)
+  const L = W.filter(x => !ceo(x) && chartWinOk(x)).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
   if (L.length) {
     // 정산서 한 장: 이달에 음원 몫이 들어온 곡들 (내가 직접 맡은 회사의 곡 + 내가 쓴 곡)
     const B = W.filter(x => x.rev > 0 && !ceo(x)), mem = B.reduce((n, x) => n + x.pay + x.rec, 0), rec = B.reduce((n, x) => n + x.rec, 0), keep = B.reduce((n, x) => n + x.rev - x.pay, 0);
     const rows = B.map(x => [`${x.e.who} 「${x.e.title}」`, Math.round(x.rev)]).concat([['멤버 몫', -Math.round(mem)]], rec > 0 ? [['멤버 몫에서 비용 회수', Math.round(rec)]] : [], ['-', [`${B.every(x => x.f === 'label') ? '레이블' : '회사'}에 남는 돈`, Math.round(keep), 1]]);
-    queueEv(s, 'co_chart', 0, { mo, keep: Math.round(keep), lb: B.length && B.every(x => x.f === 'label') ? 1 : 0, bill: B.length ? { t: `${mo}월 음원 정산`, rows, px: PX } : null, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0, rep: x.rep }, x.R.bz ? { bz: x.R.bz } : null, x.R.nw ? { nw: x.R.nw } : null)) }, true);
+    queueEv(s, 'co_chart', 0, { mo, keep: Math.round(keep), lb: B.length && B.every(x => x.f === 'label') ? 1 : 0, bill: B.length ? { t: `${mo}월 음원 정산`, rows, px: PX } : null, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0, rep: x.rep }, x.R.bz ? { bz: x.R.bz } : null, chartNwWin(x.R.nw) ? { nw: x.R.nw } : null)) }, true);
   }
   // 유행을 바꾼 곡: 이달 창들 뒤에 '유행을 바꾼 곡' 창이 뜬다
   for (const x of W) if (x.R.ht) hitTrendGo(s, x.e.cp, x.e.title, `우리 회사 ${x.e.who}`);

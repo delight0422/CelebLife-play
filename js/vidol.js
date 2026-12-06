@@ -238,7 +238,7 @@ E({
     const t = viT(s), p = me(s), ag = viAgOf(t), a = d.a;
     d.title = a ? a.title : songTitle();
     // v154: 회사가 앨범 제작 틀로 만든 곡 (a). 예전 세이브는 회사 크기만큼의 곡
-    d.sc = U.clamp(lv(p, 'vocal') * 0.5 + (a ? a.q : 24 + ag.tier * 7) * 0.35 + Math.log10(1 + t.subs) * 3.2 + (t.d3 ? 3 : 0) + U.normal(0, 7) + 4, 0, 100);
+    d.sc = U.clamp(songTop(lv(p, 'vocal') * 0.5 + (a ? a.q : 24 + ag.tier * 7) * 0.35 + Math.log10(1 + t.subs) * 3.2 + (t.d3 ? 3 : 0) + U.normal(0, 7) + 4), 0, 100); // v282: 85점 넘는 몫은 절반 (music.js songTop)
     d.gain = Math.round(Math.max(0, fanGainRaw(d.sc, t.subs, 0.5)) * 0.6);
     // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 구독자 수는 지금 값으로 8주 내내 고정). 순위는 여기서 한 번만 정한다
     //   예전에는 창 글 · 기록 줄 · 작품 기록이 저마다 chartFromScore를 다시 불러 순위가 서로 달랐다 (viSongRank)

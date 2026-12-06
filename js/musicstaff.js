@@ -1133,13 +1133,15 @@ function wChartMonth(s) {
     W.push({ e, R, fin, up });
   }
   if (!W.length) return;
-  const last = e => e.wk[e.wk.length - 1] || 999, quiet = x => x.fin && !x.e.wk.some(r => r) && !x.R.bz && !x.R.nw;
+  // v282: 창 없이 끝난 곡(music.js chartWinOk가 아님 — 최고 51위 밖 · 차트 밖)은 기록 줄 끝에 8주 성적을 꼭 적는다
+  const last = e => e.wk[e.wk.length - 1] || 999, quiet = x => x.fin && !chartWinOk(x);
   // 기록 한 줄: 지금 순위가 높은 세 곡까지 적고 나머지는 '외 N곡'. 조용히 끝난 곡은 줄 끝에 8주 성적을 꼭 적는다 (창이 없으니 여기가 그 곡의 최종 성적이다)
   const A = W.slice().sort((x, y) => last(x.e) - last(y.e)), Q = A.filter(quiet), M3 = A.filter(x => !Q.includes(x)), bonus = W.reduce((n, x) => n + x.up.bonus, 0);
   const one = x => {
     const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4), mv = chartMoveTxt(M);
-    if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartN(e)}주 성적 — 100위 밖${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`;
-    return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : mv}${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
+    const bg = `${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
+    if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartFinLine(e)}${bg}`;
+    return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : mv}${bg}`;
   };
   addLog(s, `🎼 참여곡 음원 차트 ${mo}월: ${[M3.slice(0, 3).map(one).join(' / ') + (M3.length > 3 ? ` 외 ${M3.length - 3}곡` : '')].concat(Q.map(one)).filter(Boolean).join(' / ')}${bonus > 0 ? ` · 성과급 +${fmtWon(bonus)}` : ''}`, 'career');
   const lg = s.log[s.log.length - 1], pl = A.map(x => x.R.bz && x.R.bz.pl || x.R.nw && x.R.nw.pl).find(Boolean);
@@ -1149,8 +1151,9 @@ function wChartMonth(s) {
   // 묶음 창: 큰일이 있던 곡이 앞에 (5관왕 이상 · 차트 1위 · N관왕 · 뒤늦은 첫 1위 · 연속 1위 · 큰 변동 순), 그다음 8주가 찬 곡을 최고 순위가 좋은 차례로
   const big = x => { const nw = x.R.nw || {}; return nw.cr >= 5 ? 6 : nw.c1 ? 5 : nw.cr ? 4 : nw.fw != null ? 3 : nw.run ? 2 : x.R.bz ? 1 : 0; };
   const got = x => !!(x.up.bonus || x.up.hit || x.up.k || x.up.ups.length || x.up.cli);
-  const L = W.filter(x => (x.fin || x.R.bz || x.R.nw || got(x)) && !quiet(x)).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
-  if (L.length) queueEv(s, 'w_chart', 0, { mo, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0 }, x.R.bz ? { bz: x.R.bz } : null, x.R.nw ? { nw: x.R.nw } : null)), up: W.filter(got).map(x => ({ who: x.e.who, title: x.e.title, rl: x.e.rl, bonus: x.up.bonus, bn: x.up.bn, hit: x.up.hit, k: x.up.k, ups: x.up.ups.map(u => u.t), cli: x.up.cli })) }, true);
+  // v282: 8주가 찬 곡은 최고 50위 안일 때만, 큰일은 차트 1위에 처음 오름만 (N관왕 · 연속 1위 · 뒤늦은 음악방송 1위는 기록 줄에만 — music.js chartWinOk). 순위 문턱을 넘어 생긴 일(got)은 그대로 창에
+  const L = W.filter(x => chartWinOk(x) || got(x)).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
+  if (L.length) queueEv(s, 'w_chart', 0, { mo, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0 }, x.R.bz ? { bz: x.R.bz } : null, chartNwWin(x.R.nw) ? { nw: x.R.nw } : null)), up: W.filter(got).map(x => ({ who: x.e.who, title: x.e.title, rl: x.e.rl, bonus: x.up.bonus, bn: x.up.bn, hit: x.up.hit, k: x.up.k, ups: x.up.ups.map(u => u.t), cli: x.up.cli })) }, true);
 }
 // 묶음 창의 토스트: 곡마다 큰일 · 큰 변동 · 8주 성적, 그리고 이달에 순위 문턱을 넘어 생긴 일(히트곡 · 단계 · 단골 가수 · 성과급)
 function wChartToasts(s, d) {

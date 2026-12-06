@@ -167,7 +167,7 @@ E({
     const t = viT(s), U0 = t.unit; if (!U0) { d.skip = true; return; }
     const p = me(s), X = U0.ids.map(id => s.people[id]).filter(x => x && x.vi), subs = t.subs + X.reduce((n, x) => n + x.vi.subs, 0);
     d.title = U0.a.title; d.all = U0.all; d.c = U0.c; d.ids = X.map(x => x.id); d.mk = U0.a.mk;
-    d.sc = U.clamp(lv(p, 'vocal') * 0.3 + X.reduce((n, x) => n + lv(x, 'vocal'), 0) / Math.max(1, X.length) * 0.2 + U0.a.q * 0.35 + Math.log10(1 + subs) * 3.2 + U.normal(0, 6) + 4, 0, 100);
+    d.sc = U.clamp(songTop(lv(p, 'vocal') * 0.3 + X.reduce((n, x) => n + lv(x, 'vocal'), 0) / Math.max(1, X.length) * 0.2 + U0.a.q * 0.35 + Math.log10(1 + subs) * 3.2 + U.normal(0, 6) + 4), 0, 100); // v282: 85점 넘는 몫은 절반 (music.js songTop)
     // 곡이 묻혀도 같이 부른 사람들의 구독자가 조금은 넘어온다
     d.gain = Math.round(Math.max(0, fanGainRaw(d.sc, t.subs, 0.5)) * 0.35 + X.reduce((n, x) => n + x.vi.subs, 0) * U.fl(0.002, 0.006));
     // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 함께 부른 사람들의 구독자를 합한 수로 8주 내내). 순위는 여기서 한 번만 정한다 (vidol.js viSongRank)

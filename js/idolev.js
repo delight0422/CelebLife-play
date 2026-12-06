@@ -1136,7 +1136,7 @@ E({
     const p = me(s), mk = t.mkt || 'kr';
     // 드라마 흥행 (기대작 · 유행 장르면 조금 유리) + 내 노래. 팬이 많으면 조금 더
     d.hit = U.normal(d.big ? 0.5 : 0, 1) + (s.trendTV && d.genre === s.trendTV.drama ? 0.4 : 0);
-    const sc = U.clamp(30 + lv(p, 'vocal') * 0.5 + (p.tal.voice - 50) * 0.1 + d.hit * 7 + Math.log10(1 + totalFans(s)) * 1.6 + U.normal(0, 5), 0, 100);
+    const sc = U.clamp(songTop(30 + lv(p, 'vocal') * 0.5 + (p.tal.voice - 50) * 0.1 + d.hit * 7 + Math.log10(1 + totalFans(s)) * 1.6 + U.normal(0, 5)), 0, 100); // v282: 85점 넘는 몫은 절반 (music.js songTop)
     // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 내 팬 수는 지금 값으로 8주 내내 고정). 10위 안 마일스톤은 첫 주에 넘으면 지금, 아니면 그 순위에 처음 오른 주에 (sChartMonth)
     const ck = sChartStart(s, { k: 'ost', title: d.title, who: 'OST', wl: `가수 ${actName(s, 'solo')}`, nm: actName(s, 'solo'), sc, fans: totalFans(s), tier: t.st === 'signed' ? t.tier || 0 : 0, x: { dr: d.drama } });
     d.sc = Math.round(sc); d.peak = ck.peak; d.wk1 = 1;
@@ -1169,7 +1169,7 @@ E({
     const t = s.tracks.solo;
     const p = me(s), mk = t.mkt || 'kr', n = npcBy(s, d.id), pop = n ? n.pop : 30, sk = n ? n.sk : 50;
     // 곡 주인의 실력 · 인기가 크고, 내 노래(랩)가 보탠다
-    const sc = U.clamp(22 + sk * 0.35 + pop * 0.3 + lv(p, soloVoice(t, p)) * 0.2 + U.normal(0, 6), 0, 100);
+    const sc = U.clamp(songTop(22 + sk * 0.35 + pop * 0.3 + lv(p, soloVoice(t, p)) * 0.2 + U.normal(0, 6)), 0, 100); // v282: 85점 넘는 몫은 절반 (music.js songTop)
     // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart). 팬 수는 곡 주인의 인기에서 나온 팬(업계 인물 곡의 화력과 같은 식 — npc.js npcSongPow)에 내 팬의 3할을 더한다
     const ck = sChartStart(s, { k: 'feat', title: d.title, who: `${d.nn} (Feat. ${actName(s, 'solo')})`, wl: `${n && NPC_F[n.f] ? NPC_F[n.f].n : '가수'} ${d.nn}`, nm: d.nn, sc, fans: Math.pow(10, 3.3 + pop * 0.03) * (n && NPC_FANM[n.f] || 0.5) + totalFans(s) * 0.3, tier: 1 });
     d.sc = Math.round(sc); d.peak = ck.peak; d.wk1 = 1;
