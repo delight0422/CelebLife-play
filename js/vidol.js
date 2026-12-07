@@ -49,8 +49,9 @@ function viTarget(ap, jp) { const raw = Math.pow(10, (ap + YT_REACH) / 16), cap 
 
 // ───── 동기·선배 (업계 사람) ─────
 // 같은 회사 버츄얼 아이돌. x.vi = { given: RP 이름, ch: 채널, ag, gen, subs, ap: 매력, d3 }
-function viMakeNpc(s, ag, gen, senior) {
-  const x = makeIndustry(s, '버튜버', { age: senior ? U.int(21, 32) : U.int(17, 26), aff: senior ? 40 : 50 });
+// v286: x0 — 이미 있는 사람 (동기는 버츄얼 지망생 가운데 회사가 뽑은 사람 — npc.js tpVtMate)
+function viMakeNpc(s, ag, gen, senior, x0) {
+  const x = x0 || makeIndustry(s, '버튜버', { age: senior ? U.int(21, 32) : U.int(17, 26), aff: senior ? 40 : 50 });
   const given = vtRpName(x.g);
   const sk = lv(x, 'variety') * 0.65 + lv(x, 'vocal') * 0.35, C = VI_CORP;
   const ap = sk * 0.8 + C.edit + VI_AV[ag.tier] * C.av + ag.tier * C.tier + (x.tal.star - 50) * 0.3 + U.normal(0, 4) + (senior ? C.d3 : 0);
@@ -127,8 +128,9 @@ function viStart(s, agId, cut, months, carry) {
   return `${ag.n} ${gen}기 버츄얼 아이돌로 데뷔를 준비하게 됐다. (${yrs(months)} · 회사 몫 ${pctN(cut)})` + note + ` ${viMateLine(s, t)}`;
 }
 // 데뷔 준비 중에 동기가 한 명씩 들어온다. 큰 회사일수록 오디션 지원자가 많아 빨리 모인다
+// v286: 동기는 버츄얼 지망생 가운데 그 회사가 뽑은 사람이다 (npc.js tpVtMate — 세계에 원래 있던 사람. 실력은 예전처럼 예능 20~70 · 노래 10~60). 일본 회사 · 지망생이 없을 때는 예전처럼 새로 만든다
 function viAddMate(s, t, quiet) {
-  const x = viMakeNpc(s, viAgOf(t), t.gen, false);
+  const ag = viAgOf(t), x = viMakeNpc(s, ag, t.gen, false, ag.mkt === 'kr' && typeof tpVtMate === 'function' ? tpVtMate(s, ag) : null);
   t.mates.push(x.id); meetAt(s, x, `${t.corpN} ${t.gen}기 데뷔 준비`, 'vidol', t.corpN);
   if (!quiet) addLog(s, `${t.corpN} ${t.gen}기 동기 ${josa(x.name, '이가')} 들어왔다. (${t.mates.length + 1}/${VI_GEN_N}명)`, 'career');
 }

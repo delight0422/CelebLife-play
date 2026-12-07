@@ -240,6 +240,8 @@ function pnameSet() {
     const set = new Set();
     for (const id in s.people) { const x = s.people[id]; if (x && x.alive !== false && x.name) set.add(x.name); }
     if (s.npc && s.npc.L) for (const n of s.npc.L) if (n && n.n) set.add(n.n);
+    // v285: 업계 아이돌 그룹 · 밴드의 멤버 이름도 (npc.js n.mb)
+    if (s.npc && s.npc.L) for (const n of s.npc.L) if (n && n.mb) for (const m of n.mb) set.add(m);
     // v284: 연습생 풀의 지망생 이름도 (npc.js s.tp)
     if (s.tp && s.tp.L) for (const r of s.tp.L) if (r && r.n) set.add(r.n);
     PNAME.s = s; PNAME.t = s.t; PNAME.set = set;

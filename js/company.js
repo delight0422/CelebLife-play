@@ -51,8 +51,11 @@ const CO_AUD_COST = [0, 300e4, 1000e4, 3000e4];
 // v189: 대형이 되면 연습생 · 그룹(활동 기수) · 크리에이터 수 제한이 사실상 없다 (CO_NOCAP, 보일 때는 'n명'만). 대신 사옥 연습실 정원이 차면 연습 효율이 떨어진다
 const CO_NOCAP = 999;
 function coCapN(n, cap, u) { return cap >= CO_NOCAP ? `${n}${u}` : `${n}/${cap}${u}`; }
-const CO_TR_CAP = [0, 8, 14, CO_NOCAP], CO_GRP_CAP = [0, 2, 3, CO_NOCAP], CO_TRAINER_CAP = [0, 2, 4, 8], CO_PROD_CAP = [0, 2, 3, 10];
-// v194: 버츄얼 아이돌 기획사의 활동 기수: 소형 2 · 중형 4 · 대형 10 (기획사 그룹은 대형이면 제한 없음)
+// v286: 그룹(밴드 포함)은 대형도 8팀까지 (예전에는 제한 없음). 사용자: "대형도 8팀 정도로 제한하는 게 나을 거 같은데" — 회사를 맡을 때 받는 팀도 8팀까지 (hireSeedNpc)
+//   봇(회사 맡기 120번): 대형은 늘 8팀을 받는다 (그때 업계에 그 회사 팀이 평균 9.7팀 · 많으면 12팀). 중형 평균 2.8팀 · 소형 1.8팀
+//   예전 저장에서 이미 8팀 넘게 가진 회사는 그대로 두고, 8팀 밑으로 줄 때까지 새 그룹만 못 낸다 (coMakeWhy). 내가 회사에 둔 CEO(ceoManage)는 원래 6팀까지만 만들어서 그대로
+const CO_TR_CAP = [0, 8, 14, CO_NOCAP], CO_GRP_CAP = [0, 2, 3, 8], CO_TRAINER_CAP = [0, 2, 4, 8], CO_PROD_CAP = [0, 2, 3, 10];
+// v194: 버츄얼 아이돌 기획사의 활동 기수: 소형 2 · 중형 4 · 대형 10 (기획사 그룹은 대형이면 제한 없음 — v286부터 대형 8팀)
 const CO_VGEN_CAP = [0, 2, 4, 10];
 function coGrpCap(t, f) { return (f === 'vidol' ? CO_VGEN_CAP : CO_GRP_CAP)[coTier(t, f)]; }
 // v117 밸런스 B: 연습실 차이를 키웠다 (1.25 · 1.5 · 2 → 1.4 · 1.8 · 2.4)
@@ -1090,7 +1093,8 @@ function coStTrain(s, x, base, ks) { let g = 0; for (const k of ks || coStKs(x))
 function coTopCm(x) { const cm = coCm(x), L = TRENDS.slice().sort((a, b) => cm[b] - cm[a]); return L.filter(c => cm[c] >= 45).concat(L.slice(0, 1)).filter((c, i, A) => A.indexOf(c) === i).slice(0, 2).map(c => `'${c}'`).join(' · '); }
 // 그룹에 붙은 전담 사내 프로듀서 (회사를 떠났으면 없다)
 function coGProd(s, g) { const P = g && g.prod && s.people[g.prod]; return P && P.alive && P.co && P.co.job === 'prod' && coT(s).staff.includes(P.id) ? P : null; }
-function coClean(s, ids, keep) { for (const id of ids || []) if (!keep.includes(id) && s.people[id] && s.people[id].co && s.people[id].co.role === 'cand') delete s.people[id]; }
+// v286: 이미 있던 사람(co.old — 업계 목록의 팀으로 돌아갔던 내 예전 소속 멤버를 다시 후보로 볼 때)은 지우지 않고 후보 표시만 뗀다
+function coClean(s, ids, keep) { for (const id of ids || []) { const x = s.people[id]; if (keep.includes(id) || !x || !x.co || x.co.role !== 'cand') continue; if (x.co.old) x.co = null; else delete s.people[id]; } }
 function coFire(s, x) {
   const t = coT(s);
   t.staff = t.staff.filter(id => id !== x.id);
@@ -1213,17 +1217,18 @@ E({
   } })).concat([{ t: '그만둔다', f: () => '' }]),
 });
 // 오디션 지원자: 회사가 클수록 재능 있는 지원자가 많이 오고, 헤드헌터가 좋을수록 숨은 원석(높은 성장성)을 더 잘 데려온다
-function coCand(s, t, kind, g) {
+// v286: o — 이미 정해진 사람 (회사를 맡을 때 업계 목록에서 데려온 팀의 멤버 — hireSeedGroup): { id, name, a 오디션 볼 때의 나이, part 밴드 파트 }
+function coCand(s, t, kind, g, o) {
   const f = coFOfKind(kind), tier = coGrpTier(t, f), cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f);
-  const a = kind === 'band' ? U.int(15, 24) : kind === 'vt' ? U.int(16, 25) : U.int(12, 19);
+  const a = o && o.a != null ? o.a : kind === 'band' ? U.int(15, 24) : kind === 'vt' ? U.int(16, 25) : U.int(12, 19);
   const tal = randTalents();
   const boost = kind === 'band' ? ['music', 'rhythm', 'hands', 'star'] : kind === 'vt' ? ['voice', 'humor', 'express', 'star', 'music'] : ['music', 'voice', 'rhythm', 'looks', 'star', 'athletic'];
   // v199: 헤드헌터 효과는 곡선 (coHHc): 스카우트 30이면 +0.9 · 70이면 +4.9 · 100이면 +10
   for (const k of boost) if (U.chance(0.35 + tier * 0.12)) tal[k] = Math.min(97, Math.round(tal[k] + U.int(2, 10) + (tier - 1) * 5 + 10 * coHHc(eye) + 6 * my));
-  const x = makePerson(s, { g, age: a, rel: '업계', job: '연습생 지원자', aff: 40, tal, met: `${t.name} 오디션` });
+  const x = makePerson(s, { id: o && o.id, name: o && o.name, g, age: a, rel: '업계', job: '연습생 지원자', aff: 40, tal, met: `${t.name} 오디션` });
   const base = 2 + (a - 12) * 1.2 + (tier - 1) * 4, sk = {};
   let part = null;
-  if (kind === 'band') { part = U.pick(['vocal', 'guitar', 'guitar', 'bass', 'drum', 'keyboard']); sk[part] = base + 10; if (part !== 'vocal' && U.chance(0.35)) sk.vocal = base; }
+  if (kind === 'band') { part = o && o.part || U.pick(['vocal', 'guitar', 'guitar', 'bass', 'drum', 'keyboard']); sk[part] = base + 10; if (part !== 'vocal' && U.chance(0.35)) sk.vocal = base; }
   else if (kind === 'vt') {
     // 버츄얼 아이돌: 예능(말솜씨)이 바탕이고, 노래·게임·연기 중 한두 가지를 더 한다
     sk.variety = base + 6;
@@ -4753,12 +4758,17 @@ function hireMake(s, d) {
   if (f === 'music') {
     staff('cast', null, 1); if (k >= 2) staff('anr', null, 1);
     for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, CO_TRAINER_CAP[k] - (k === 1 ? 0 : 1))) staff('trainer', kk, 1);
-    const ng = Math.min(CO_GRP_CAP[k], [0, 1, 2, 3][k] + (d.cond === 'ok' && U.chance(0.5) ? 1 : 0));
-    for (let i = 0; i < ng; i++) hireSeedGroup(s, t, k, d.cond, i === 0 && d.cond === 'bad');
+    hireSeedNpc(s, t, k, d.cond);
     // v284: 연습생은 세계에 늘 있는 지망생 가운데 이 회사가 데려온 사람들이다 (npc.js tpAud — 회사 크기 · 헤드헌터만큼 좋은 사람을 데려온다). 데려온 사람은 풀을 떠난다
-    const TR = tpAud(s, t, 'idol', null, [0, U.int(3, 5), U.int(5, 9), U.int(8, 13)][k], `${t.name} 오디션`);
+    // v286: 먼저 이 회사에 있던 연습생 (풀에서 이 기획사 소속 — r.ag. 들어온 달도 그대로), 모자라면 예전처럼 오디션으로. 인원은 예전 그대로 (소형 3~5 · 중형 5~9 · 대형 8~13명)
+    //   못 데려온 이 회사 연습생은 예전처럼 지망생으로 돌아간다 (npc.js tpAgMonth)
+    //   연습생 비용(데뷔하면 그룹이 갚는 돈)은 예전처럼 30달 치까지 — 그 회사에 몇 해씩 있던 연습생도 있어서 (기획사 연습생은 23세까지 남는다), 다 셈하면 빚이 예전보다 몇 배로 커진다
+    const ag = AGENCIES.find(a => a.kind === 'music' && a.mkt === 'kr' && a.n === t.name), want = [0, U.int(3, 5), U.int(5, 9), U.int(8, 13)][k];
+    const own = ag && tpOn(s) ? U.shuffle(s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && !s.people[r.id])).slice(0, want) : [], am = {};
+    for (const r of own) am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30)));
+    const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`));
     tpTake(s, TR.map(x => x.id));
-    for (const x of TR) { const m = U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * m; delete x.co.re; t.tr.push(x.id); }
+    for (const x of TR) { const m = am[x.id] || U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * Math.min(m, 30); delete x.co.re; t.tr.push(x.id); }
   } else if (f === 'mcn') {
     staff('edit', null, k);
     const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], L = people(s, x => x.alive && x.yt && d.mcn && x.yt.mcn === d.mcn && !x.co).slice(0, want);
@@ -4775,22 +4785,60 @@ function hireMake(s, d) {
   hireGoalSet(s, t, true);
   return t;
 }
-// 이미 데뷔한 그룹: 데뷔한 지 1~6년, 팬은 회사 크기 · 사정만큼. 사정이 나쁜 회사의 첫 그룹은 계약이 곧 끝난다
-function hireSeedGroup(s, t, k, cond, ending) {
-  const n = U.int(4, 7), ids = [], gm = ending ? CO_TERM - U.int(4, 14) : U.int(16, 80), yrs = Math.floor(gm / 12);
-  for (let i = 0; i < n; i++) {
-    const x = coCand(s, t, 'idol'); x.by -= yrs + 1;
-    for (const kk of learnedSkills(x)) { const sk = x.sk[kk]; sk.lv = Math.min(sk.pot, sk.lv + U.int(8, 18) + yrs * 2); sk.best = sk.lv; }
+// v286: 회사를 맡을 때 이미 데뷔해 있던 그룹 · 밴드는 업계 목록에서 이 회사 소속으로 활동하던 팀이다 (이름 · 멤버 · 팬 그대로. 데려온 팀은 업계 목록에서 빠진다)
+//   사용자: (그 자리에서 새로 만들던 그룹을 업계 목록에서 데려올까 묻자) "업계 목록에서 데려온다" — 소형은 2팀 · 중형은 3팀까지 (CO_GRP_CAP), 넘는 팀은 다른 회사로 옮긴다
+//   대형은 처음에 다 받았는데 봇에서 6~13팀이 되자 사용자: "대형도 8팀 정도로 제한하는 게 나을 거 같은데" — 대형도 8팀까지
+//   쉬는 중이 아닌 팀부터, 그 안에서는 최근에 데뷔한 팀부터 받는다. 이 회사 소속 솔로 가수도 다른 회사로 옮긴다 (회사 모드에는 솔로 가수가 없다)
+//   사용자: (회사에 아이돌 그룹이 있으면 하나는 꼭 받게 할까 묻자) "그냥 최근 데뷔순으로 ㄱㄱ" — 밴드가 더 최근이면 아이돌 그룹이 다른 회사로 옮겨 갈 수 있다 (봇: 소형 12번 가운데 2번)
+//   예전에는 소형 1~2팀 · 중형 2~3팀 · 대형 3~4팀을 그 자리에서 만들었다 (팬은 회사 크기만큼). 이 회사 소속 팀이 없으면 데뷔한 그룹 없이 시작한다
+//   '신인 키우기'(한 해에 새 그룹 1팀 데뷔) 목표로 맡으면 한 자리를 비워 두고 받는다 (대형 7 · 중형 2 · 소형 1팀). 꽉 찬 채 시작하면 새 그룹을 못 내서 두 해 연달아 목표를 못 채우고 물러나게 된다 (켄고 검수)
+//   사용자: (꽉 찬 채 시작하는 것을 어떻게 할까 묻자) "한 자리 비워 두고 받기"
+function hireSeedNpc(s, t, k, cond) {
+  if (!npcOn(s)) npcInit(s);
+  const L = s.npc.L.filter(n => n.ag === t.name && (n.f === 'idolg' || n.f === 'band')).sort((a, b) => (a.ph === 'rest') - (b.ph === 'rest') || b.by - a.by);
+  L.slice(0, CO_GRP_CAP[k] - (t.hire && t.hire.dir === 'rookie' ? 1 : 0)).forEach((n, i) => hireSeedGroup(s, t, k, cond, i === 0 && cond === 'bad', n));
+  for (const n of s.npc.L) if (n.ag === t.name && NPC_AGK[n.f] === 'music') { n.ag = npcAgPick(s, n.f, t.name); npcNews(s, n, npcMoveLine(n)); }
+}
+// 업계 팀 하나를 회사 그룹으로: 멤버는 기록에 있는 이름 그대로 (밴드는 파트 차례 — npc.js NPC_PARTS). 예전에 내 회사 · 레이블에 있다가 업계로 돌아간 팀이면 그 사람들 그대로 (n.pi)
+//   멤버 나이: 아이돌은 15~20세, 밴드는 17~24세에 데뷔한 것으로. 실력은 예전처럼 회사 눈금의 지원자(coCand)가 데뷔한 햇수만큼 자란 것에 그 팀의 실력 순위(npc.js npcZ — ±2.5)만큼 ±4씩 더한다
+//   팬은 업계에서 모은 그대로. 계약: 데뷔 7년(CO_TERM)에 첫 계약이 끝나고 그 뒤로는 5년마다 재계약한 것으로 (co_renew와 같게). 사정이 나쁜 회사의 첫 팀은 계약이 곧 끝난다 (4~14개월)
+function hireSeedGroup(s, t, k, cond, ending, n) {
+  const band = n.f === 'band', kind = band ? 'band' : 'idol', mb = npcMb(s, n).slice(0, band ? NPC_PARTS.length : 7), y = calY(s), cm = calM(s);
+  // 데뷔한 지 몇 달: 기록에는 데뷔한 해만 있다 — 그해 안의 달은 고르게 (올해 데뷔했으면 이달까지)
+  const dm = Math.max(1, (y - n.by) * 12 + cm - U.int(0, y > n.by ? 11 : cm)), gm = dm + 4, yrs = Math.floor(dm / 12), z = npcZ(n), gg = band ? null : npcTeamG(mb), ids = [];
+  mb.forEach((nm, i) => {
+    const part = band ? NPC_PARTS[i] : null, o = n.pi && s.people[n.pi[i]];
+    let x;
+    if (o && !o.alive) return;
+    if (o && (!o.co || o.co.role === 'cand')) { x = o; x.co = { f: 'music', role: 'cand', kind, part: band ? (o.sk[part] ? part : NPC_PARTS.find(p => o.sk[p]) || part) : null }; }
+    else {
+      const da = band ? U.int(17, 24) : U.int(15, 20);
+      x = coCand(s, t, kind, band ? npcNameG(nm) || (U.chance(0.5) ? '여' : '남') : gg, { id: n.pi && !o ? n.pi[i] : null, name: nm, a: da - 1, part });
+      x.by = n.by - da;
+      for (const kk of learnedSkills(x)) { const sk = x.sk[kk]; sk.lv = U.clamp(Math.round(Math.min(sk.pot, sk.lv + U.int(8, 18) + yrs * 2) + 4 * z), 1, 100); sk.pot = Math.max(sk.pot, sk.lv); sk.best = sk.lv; }
+    }
     x.co.role = 'tr'; x.co.since = s.t - gm - 12; x.co.cost = 0; t.tr.push(x.id); ids.push(x.id);
-  }
-  const g = coMakeGroup(s, t, 'idol', newGroupName(s, n), ids);
-  const fans = Math.round([0, 1.5e4, 6e4, 4e5][k] * U.fl(0.4, 1.8) * (cond === 'bad' ? 0.6 : cond === 'ok' ? 1.2 : 0.9));
+  });
+  if (!ids.length) return null;
+  const g = coMakeGroup(s, t, kind, n.n, ids), fans = npcFans(n);
   g.f = { kr: fans, jp: Math.round(fans * U.fl(0.02, 0.08)), us: Math.round(fans * U.fl(0.01, 0.04)) };
-  g.months = gm; g.debuted = true; g.debutT = s.t - Math.max(1, gm - 4); g.debutY = calY(s) - Math.round((gm - 4) / 12); g.t0 = s.t - gm;
-  g.cbCount = Math.max(1, Math.floor((gm - 4) / 7)); g.nextCb = U.int(1, 5); g.promo = 0; g.sig = U.pick(TRENDS);
-  g.best = U.int(45, 62) + k * 3; g.peakF = Math.round(coGFans(g) * U.fl(1, 1.5));
+  g.months = gm; g.debuted = true; g.debutT = s.t - dm; g.debutY = n.by; g.t0 = s.t - gm; g.nsk = n.sk;
+  if (ending) g.cEnd = gm + U.int(4, 14); else while (g.cEnd <= gm) g.cEnd += 60;
+  g.cbCount = Math.max(1, Math.floor(dm / 7)); g.nextCb = U.int(1, 5); g.promo = 0; g.sig = typeof lbSigPick === 'function' ? lbSigPick(s, coP(s, ids), kind) : U.pick(TRENDS);
+  g.best = U.int(45, 62) + k * 3 + Math.round(3 * z); g.peakF = Math.round(coGFans(g) * U.fl(1, 1.5));
   g.debt = cond === 'bad' && U.chance(0.6) ? Math.round(U.fl(0.3, 1.5) * k * 1e8 / 1e6) * 1e6 : 0; g.paidOnce = g.debt <= 0;
+  const i = s.npc.L.indexOf(n); if (i >= 0) s.npc.L.splice(i, 1);
   return g;
+}
+// v286: 회사 · 레이블을 떠나는 데뷔한 팀을 업계 목록 기록으로 (npc.js npcBack). 멤버는 사람으로 남고 기록에 그 사람들을 적어 둔다 (n.pi — 다시 만나면 같은 사람)
+//   밴드 멤버는 파트 차례로 (보컬 · 기타 · 베이스 · 드럼 · 키보드). 실력(업계 눈금): 업계에서 데려온 팀은 그때 실력, 우리 회사에서 곡을 더 잘 냈으면 그만큼 (업계 곡 점수 ≈ 38 + 실력 × 0.45 + 여러 곡 가운데 가장 좋은 곡 몫 8 — npc.js npcPure)
+function coNpcBack(s, g, ag) {
+  const P = coP(s, g.members).filter(x => x.alive);
+  if (!P.length || typeof npcBack !== 'function') return null;
+  const solo = g.solo || P.length === 1 && g.lf, band = g.kind === 'band' && !solo;
+  if (band) P.sort((a, b) => NPC_PARTS.indexOf(a.co && a.co.part) - NPC_PARTS.indexOf(b.co && b.co.part));
+  const est = U.clamp(Math.round(((g.best || 0) - 46) / 0.45), 20, 96), sk = g.nsk != null ? Math.max(g.nsk, est) : est;
+  return npcBack(s, { f: solo ? 'solo' : band ? 'band' : 'idolg', n: solo ? P[0].name : g.name, g: solo ? P[0].g : '', by: solo ? P[0].by : g.debutY || calY(s), mb: solo ? null : P.map(x => x.name), pi: P.map(x => x.id), ag, fans: coGFans(g), sk, dy: g.debutY || calY(s), io: g.lbType === 'idol' });
 }
 function coHistLine(o) { return o.hire ? `${o.name} CEO (${o.hire.y0}~${o.closed || ''})` : `${o.name} (${o.founded}~${o.closed || ''})`; }
 // 목표 (v170 실험으로 맞춤): 계약할 때의 회사 형편(b0)을 기준으로 해마다 정해진 만큼 오른다 (전해 성적을 따라 오르지 않는다 → 잘할수록 넉넉히 넘는다)
@@ -4896,6 +4944,10 @@ E({
 function hireEnd(s, why) {
   const t = coT(s), H = t && t.hire;
   if (!H || t.st !== 'active') return '';
+  // v286: 데뷔한 그룹 · 밴드는 이 회사 소속 그대로 업계 목록으로 돌아간다 (회사는 회장에게 돌아간다). 프로젝트 그룹은 흩어진다
+  //   음악 기획사 목록에 없는 이름이면(다른 분야 회사의 마케터가 맡은 회사 — 예전부터) 다른 음악 기획사 소속으로 (불러올 때 npcAgFix가 하던 것을 바로 — 켄고 검수)
+  const nag = typeof npcAgs !== 'function' || npcAgs('idolg').some(a => a.n === t.name) ? t.name : npcAgPick(s, 'idolg', '소속 없음');
+  for (const g of t.groups) if (g.debuted && !g.proj && coGF(g) === 'music') coNpcBack(s, g, nag);
   for (const x of coP(s, t.tr.concat(...t.groups.map(g => g.members)))) x.co = null;
   for (const x of coStaff(s)) x.co = null;
   for (const x of coCrs(s)) { x.co = null; x.yt.mcn = H.mcn || null; }

@@ -611,6 +611,8 @@ function coBust(s) {
     (s.coGone = s.coGone || []).push(old);
     (s.coNames = s.coNames || {})[x.k] = nn; (s.coMod = s.coMod || {})[x.k] = plan != null ? { con, plan } : { con };
     x.set(nn); x.o.con = con; if (plan != null) x.o.plan = plan;
+    // v285: 기획사가 문을 닫으면 그 회사의 연습생은 다시 지망생이 되고, 그 회사 소속이던 업계 인물은 다른 곳으로 옮긴다 (npc.js tpAgGone)
+    if (pf === 'ag' && typeof tpAgGone === 'function') tpAgGone(s, id, old);
     if (id && s.mcnCo && s.mcnCo[id]) delete s.mcnCo[id];
     if (everWorked(s)) addLog(s, dance ? `🏚️ 댄스팀 「${old}」${jo(old, '이가')} 해체했다. 새 댄스팀 「${nn}」(${con})${jo(nn, '이가')} 생겼다.` : `🏚️ ${kn} 「${old}」${jo(old, '이가')} 문을 닫았다. 그 자리에 ${TIER_N[x.o.tier]} ${kn} 「${nn}」(${con})${jo(nn, '이가')} 새로 생겼다.`, 'news');
     if (aff.length) queueEv(s, 'co_closed', 0, { old, kn, dance, lines });
@@ -1414,7 +1416,8 @@ function tick(s) {
   scandalMonth(s);
   npcMonth(s); // 업계 인물이 스스로 움직인다 (12-2)
   // v284: 연습생 풀의 지망생이 보이지 않게 자란다 (npc.js — 풀을 쓰기 시작한 저장만)
-  if (typeof tpMonth === 'function') tpMonth(s);
+  // v285: 이제 모든 저장에 풀이 있다. 풀에서 오류가 나도 그달의 다른 일(회사 문 닫기 · 자동 행동 등)은 이어서 하게 따로 감싼다 (켄고 검수)
+  if (typeof tpMonth === 'function') { try { tpMonth(s); } catch (e) { console.warn('연습생 풀의 한 달을 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
   applyOpenMonth(s);
   if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)
@@ -2172,6 +2175,12 @@ function migrate(s) {
   // v227: 대형 음악 기획사 세 곳은 보컬 · 춤 · 랩으로 나뉜다. 예전 저장에서 문을 닫고 새로 생긴 대형의 특징도 그 자리의 것으로 되돌린다
   if (!s.bigCon) { for (const k of ['ag:lum', 'ag:apex', 'ag:bw']) { const m = s.coMod && s.coMod[k]; if (m && m.con) delete m.con; } s.bigCon = 1; }
   applyCoNames(s);
+  // v285: 연습생 풀을 모든 저장에 둔다 (v284는 처음 오디션 · 회사 맡기 때만 만들었다) — 없으면 만들고, v284에 생긴 풀은 기획사 연습생 자리를 채운다 (npc.js tpEnsure · tpUp — 회사 이름을 이 저장의 것으로 맞춘 뒤에)
+  //   업계 인물의 예전 소속 이름(지어 붙인 이름)은 같은 분야의 실제 회사로 바꾼다 (npcAgFix). 오류가 나도 저장을 잃지 않게 따로 감싼다 (풀은 다음 달 tpMonth가 만든다)
+  if (typeof tpEnsure === 'function') {
+    try { tpEnsure(s); tpUp(s); } catch (e) { console.warn('연습생 풀 만들기를 다음 달로 미룬다', e); }
+    try { npcAgFix(s); } catch (e) { console.warn('업계 인물 소속 바꾸기를 미룬다', e); }
+  }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
   if (!s.popRen) {
     const ren = A => { if (Array.isArray(A)) for (const x of A) if (Array.isArray(x) && typeof x[0] === 'string') x[0] = x[0].replace(/ 인기$/, ' 대중 호감도'); };

@@ -30,7 +30,20 @@ const NPC_FIDS = Object.keys(NPC_F);
 // 성격: 야심(경쟁 · 디스) · 성실(꾸준히 활동) · 사고뭉치(논란 · 열애설) · 다정(응원 · 협업) · 조용함(공백)
 const NPC_PS = { amb: '야심가', dil: '성실파', trb: '사고뭉치', kind: '다정한 사람', shy: '조용한 사람' };
 const NPC_PH = { rookie: '신인', rise: '떠오르는 중', peak: '전성기', fall: '내리막', rest: '쉬는 중' };
-const NPC_AG = ['루멘 엔터', '하늘소리', '블루도어', '스튜디오 온', '모노리스', '페이퍼문', '소속 없음', '소속 없음'];
+// v285: 업계 인물의 소속사는 게임 속 실제 회사(data.js AGENCIES — 그 분야의 한국 회사)다 — (업계 인물 소속 이름을 실제 기획사 목록으로 맞출까 묻자) 사용자: "진짜 목록으로 맞춘다"
+//   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델은 모델 에이전시. 웹툰 · 웹소설 작가는 소속이 없다('')
+//   넷에 하나는 예전처럼 '소속 없음'이다. 연습생 풀에서 데뷔한 아이돌 그룹 · 솔로 가수는 데려간 기획사 소속이다 (tpDebut)
+//   NPC_AG0: v284까지 지어 붙이던 이름. 예전 저장은 불러올 때 같은 분야의 실제 회사로 바꾼다 (npcAgFix — game.js migrate, 회사 이름을 그 저장의 것으로 맞춘 뒤)
+//   그 밖에도 이 저장에 없는 회사 이름(아주 예전 저장에서 회사 이름을 맞추기 전에 채운 업계 인물 — game.js npcFill3)이면 같이 바꾼다 (켄고 검수)
+const NPC_AG0 = ['루멘 엔터', '하늘소리', '블루도어', '스튜디오 온', '모노리스', '페이퍼문'];
+const NPC_AGK = { idolg: 'music', solo: 'music', band: 'music', actor: 'actor', variety: 'actor', voice: 'actor', vtuber: 'vtuber', model: 'model' };
+function npcAgs(f) { const k = NPC_AGK[f]; return k ? AGENCIES.filter(a => a.kind === k && a.mkt === 'kr') : []; }
+// 새 소속: not(지금 소속)이 아닌 곳. 지금 소속이 없으면 회사로 옮긴다. 내가 대표로 있는 회사(tpMine)로는 들어오지 않는다
+function npcAgPick(s, f, not) { const A = npcAgs(f).filter(a => a.n !== not && !tpMine(s, a)); if (!A.length) return npcAgs(f).length ? '소속 없음' : ''; return not !== '소속 없음' && U.chance(0.25) ? '소속 없음' : U.pick(A).n; }
+function npcAgFix(s) {
+  if (!npcOn(s)) return;
+  for (const n of s.npc.L) if (n.ag && n.ag !== '소속 없음' && !npcAgs(n.f).some(a => a.n === n.ag)) n.ag = npcAgPick(s, n.f, '소속 없음');
+}
 function npcOn(s) { return !!(s.npc && s.npc.L); }
 function npcList(s, f) { return npcOn(s) ? s.npc.L.filter(n => !f || n.f === f) : []; }
 function npcBy(s, id) { return npcOn(s) ? s.npc.L.find(n => n.id === id) : null; }
@@ -42,23 +55,30 @@ function npcName(s, f) {
   return { n, g: F.team ? '' : g };
 }
 // 새 인물. rookie면 막 데뷔한 신인, 아니면 나이 · 시기를 섞는다
-function npcMake(s, f, rookie) {
-  const F = NPC_F[f], nm = npcName(s, f), y = calY(s);
+// v285: o — 연습생 풀에서 데뷔한 신인 (tpDebut): { n 이름 · g 성별 · by 태어난 해 (솔로 가수), sk 실력, ag 소속, mb 멤버 이름 (아이돌 그룹 · 밴드) }
+function npcMake(s, f, rookie, o) {
+  const F = NPC_F[f], nm = o && o.n ? { n: o.n, g: o.g } : npcName(s, f), y = calY(s);
   const ph = rookie ? 'rookie' : U.wpick(['rookie', 'rise', 'peak', 'fall'], x => ({ rookie: 2, rise: 3, peak: 3, fall: 2 })[x]);
-  const sk = Math.round(U.clamp(U.normal(rookie ? 48 : 58, 14), 20, 96));
+  const sk = o && o.sk != null ? o.sk : Math.round(U.clamp(U.normal(rookie ? 48 : 58, 14), 20, 96));
   const base = { rookie: 12, rise: 38, peak: 68, fall: 45 }[ph];
   const yrs = { rookie: 0, rise: 3, peak: 7, fall: 12 }[ph] + U.int(0, 3);
-  const n = { id: 'n' + U.uid(), f, n: nm.n, g: nm.g, by: F.team ? y - yrs : y - yrs - U.int(18, 26), sk, pop: Math.round(U.clamp(base + (sk - 55) * 0.5 + U.normal(0, 8), 2, 98)), ps: U.pick(Object.keys(NPC_PS)), ph, pt: s.t, ag: f === 'webtoon' || f === 'webnovel' ? '' : U.pick(NPC_AG), r: 0 };
+  const n = { id: 'n' + U.uid(), f, n: nm.n, g: nm.g, by: o && o.by ? o.by : F.team ? y - yrs : y - yrs - U.int(18, 26), sk, pop: Math.round(U.clamp(base + (sk - 55) * 0.5 + U.normal(0, 8), 2, 98)), ps: U.pick(Object.keys(NPC_PS)), ph, pt: s.t, ag: o && o.ag != null ? o.ag : npcAgPick(s, f), r: 0 };
+  if (o && o.mb) n.mb = o.mb;
+  // v286: 기획사 연습생에서 데뷔한 솔로 가수 (레이블이 영입할 때 '아이돌로 활동하던 가수'로 본다 — label.js)
+  if (o && o.io) n.io = 1;
   // v283: 업계 가수는 지금까지 활동해 온 것처럼 팬을 쌓아서 시작한다 (인기는 그 팬 수에서 나온다)
   if (NPC_FANM[f]) npcCareer(n, rookie ? 0 : yrs);
   s.npc.L.push(n);
   return n;
 }
-// v283: 새 신인이 세계에 들어오는 곳은 여기 하나다 (빈자리 채우기 · 데뷔 동기). 나중에 '세계에 늘 있는 연습생이 데뷔하는 것'으로 바꿀 때 여기만 고치면 된다
-function npcDebut(s, f) { return npcMake(s, f, true); }
+// v283: 새 신인이 세계에 들어오는 곳은 여기 하나다 (빈자리 채우기 · 데뷔 동기)
+// v285: 아이돌 그룹 · 솔로 가수 · 밴드의 신인은 세계에 늘 있는 연습생 · 지망생이 데뷔한다 (tpDebut). 데뷔할 만한 사람이 없으면 null — 그달 데뷔를 미룬다 (그 자리에서 만들지 않는다). 다른 분야는 예전처럼 새로 만든다
+function npcDebut(s, f) { return TP_DEB[f] ? tpDebut(s, f) : npcMake(s, f, true); }
 function npcInit(s) {
   s.npc = { L: [], nm: 0, nc: 0, deb: {}, c3: 1, c4: 1 };
   for (const f of NPC_FIDS) for (let i = 0; i < NPC_F[f].cnt; i++) npcMake(s, f, false);
+  // v285: 연습생 풀도 새 인생을 시작할 때 만든다 (예전에는 처음 오디션 · 회사 맡기 때)
+  tpEnsure(s);
 }
 // v283: 예전 저장은 처음 달을 넘길 때 늘어난 인원만큼 바로 채운다 (s.npc.c3 — 한 번만). 신인만이 아니라 여러 시기의 인물로 채우고, 관심 인물로 넣지 않는다 (소식이 쏟아지지 않게)
 //   그 뒤에 생기는 빈자리는 예전처럼 신인이 천천히 채운다 (npcMonth 끝)
@@ -144,7 +164,7 @@ function npcMonth(s) {
       npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2));
       npcNews(s, n, bad ? U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.']) : (F.team ? '멤버 한 명의 열애설이 났다.' : '열애설이 났다.'), bad);
       if (bad && U.chance(0.4)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
-    } else if (n.ag !== '' && U.chance(ps === 'amb' ? 0.006 : 0.003)) { n.ag = U.pick(NPC_AG.filter(a => a !== n.ag)); npcNews(s, n, npcMoveLine(n)); }
+    } else if (n.ag !== '' && U.chance(ps === 'amb' ? 0.006 : 0.003)) { n.ag = npcAgPick(s, n.f, n.ag); npcNews(s, n, npcMoveLine(n)); }
     else if (U.chance(ps === 'shy' ? 0.008 : 0.002)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); npcNews(s, n, '당분간 활동을 쉰다고 밝혔다.'); }
   }
   // 분야마다 인원을 채운다 (신인 데뷔)
@@ -191,10 +211,15 @@ function npcDebutMates(s) {
     if (s.npc.deb[f]) continue;
     // 이미 이름이 알려졌거나 다른 분야에서 먼저 데뷔한 사람은 신인들과 동기로 묶이지 않는다 (v130: 경력 차이가 난다)
     const vet = (s.fame || 0) >= 15 || Object.keys(s.npc.deb).length > 0;
-    s.npc.deb[f] = calY(s);
-    if (vet) continue;
+    if (vet) { s.npc.deb[f] = calY(s); continue; }
     const R = npcList(s, f).filter(n => n.ph === 'rookie' && s.t - n.pt <= 18);
-    while (R.length < 2) R.push(npcDebut(s, f));
+    while (R.length < 2) { const n = npcDebut(s, f); if (!n) break; R.push(n); }
+    // v285: 데뷔할 연습생이 모자라 동기가 둘이 안 되면 다음 달에 다시 찾는다 (처음 찾은 달부터 1년까지 — 그 뒤에는 있는 신인만 동기로, 아무도 없으면 없던 일)
+    const T = s.npc.debT = s.npc.debT || {};
+    if (T[f] == null) T[f] = s.t;
+    if (R.length < 2 && s.t - T[f] < 12) continue;
+    s.npc.deb[f] = calY(s); delete T[f];
+    if (!R.length) continue;
     const M = U.shuffle(R).slice(0, 2);
     for (const n of M) npcRel(s, n, 10, 'dongi');
     addLog(s, `${NPC_F[f].ic} 같은 해에 활동을 시작한 ${M.map(n => n.n).join(', ')}${josa(M[M.length - 1].n, '이가').slice(M[M.length - 1].n.length)} 데뷔 동기로 같이 묶여 불린다.`, 'news');
@@ -417,26 +442,38 @@ function npcRowsHTML(s, L) {
 // ───── v284: 연습생 풀 — 세계에 늘 있는 지망생 (1단계) ─────
 // 사용자: 대표가 만나는 연습생은 원래부터 세계에 있으며 안 보이게 성장하던 인물로 ("1단계 시작"). 오디션 지원자 · 회사를 맡을 때 있던 연습생을 그 자리에서 만들지 않고 여기서 데려온다
 //   지망생은 가벼운 기록(s.tp.L)으로만 둔다. 보이지 않게 달마다 자라고(재능이 좋을수록 빨리), 나이가 차면 꿈을 접고 떠나고, 가끔은 그 전에 그만둔다. 빈자리는 어린 지망생이 채운다
-//   지망생마다 수준이 다르다: 평범한 지망생 · 꽤 잘하는 지망생 · 아주 뛰어난 지망생이 섞여 있다 (예전 작은 · 중간 · 큰 회사 오디션 지원자와 같은 크기 — mix)
+//   지망생마다 수준이 다르다: 작은 회사급 · 중간 회사급 · 큰 회사급 지망생이 섞여 있다 (예전 작은 · 중간 · 큰 회사 오디션에 오던 지원자와 같은 크기 — mix)
 //   오디션: 지망생이 각자 어디에 지원할지 고른다 — 잘하는 지망생일수록 큰 회사부터 지원하고 작은 회사에는 잘 안 온다. 헤드헌터 · 내 스카우트 눈이 좋으면 직접 찾아가 데려오기도 한다
 //     회사가 클수록 지원자가 많이 오고, 1차에서 본 사람 가운데 잘하는 사람이 최종에 오른다. 헤드헌터 · 내 눈이 좋을수록 숨은 원석(성장성)을 더 잘 알아본다
 //   최종에 올랐다가 안 뽑힌 사람은 풀에 그대로 남고, 1년이 지나면 다시 지원할 수 있다 (같은 회사에 다시 오면 '다시 지원'). 뽑힌 사람은 풀을 떠나 연습생이 된다
 //   처음 쓸 때(오디션 · 회사 맡기) 만든다. 그 전부터 세계에 있던 사람들이라, 나이가 고르게 섞이고 나이만큼 연습해 온 실력으로 들어온다
-//   기록: { id 사람이 될 때 쓰는 id, k 'idol' · 'band' · 'vt', g 성별, by 태어난 해, n 이름, lk 외모 말(외모 목록의 자리 — 환생으로 목록에 없는 말이면 그 말), tr 성격, tl 재능(s.tp.ti 순서), sk { 특기: [레벨, 성장성] }, pt 밴드 파트,
-//          so 환생한 영혼(처음 사람이 될 때 정한다 — 0이면 아님), ap 마지막으로 최종에 오른 달, ac 그때 지원한 회사 이름 }
-//   s.tp: { ti 재능 순서, L 기록, t0 풀을 만든 달, mt 지망생의 한 달을 마친 달, su 풀을 떠난 지망생의 영혼 (한 영혼은 한 사람만 — person.js soulMaybe) }
+//   v285 (2단계): 새 인생을 시작할 때(npcInit) · 예전 저장을 불러올 때(game.js migrate) 만든다 — 모든 저장에 있다. 한국 음악 기획사도 여기서 아이돌 연습생을 데려가고 (tpAgTake),
+//     업계의 아이돌 그룹 · 솔로 가수 · 밴드 신인은 여기 있던 연습생 · 지망생이 데뷔한다 (tpDebut). 버츄얼 아이돌 · 내 동기 · 밴드 레이블 음악가는 3단계
+//   기록: { id 사람이 될 때 쓰는 id, k 'idol' · 'band' · 'vt', g 성별, by 태어난 해, n 이름, lk 외모 말(외모 목록의 자리 — 환생으로 목록에 없는 말이면 그 말), tr 성격, tl 재능(s.tp.ti 순서 — v285부터 두 자리 숫자를 이어 붙인 글), sk { 특기: [레벨(v285부터 소수 한 자리), 성장성] }, pt 밴드 파트,
+//          so 환생한 영혼(처음 사람이 될 때 정한다 — 0이면 아님), ap 마지막으로 최종에 오른 달, ac 그때 지원한 회사 이름,
+//          ag 연습생으로 데려간 기획사 id (v285 — 있으면 오디션에 지원하지 않는다), am 그 기획사에 들어간 달 }
+//   s.tp: { ti 재능 순서, L 기록, t0 풀을 만든 달, mt 지망생의 한 달을 마친 달, su 풀을 떠난 지망생의 영혼 (한 영혼은 한 사람만 — person.js soulMaybe), v 기록 형식 (v285: 2 · v286: 3 — 아이돌 지망생 재능을 올린 뒤) }
 const TP = {
   // 풀 인원 (성별 반반)과 지원하는 나이 — 그 나이를 넘기면 떠난다
-  n: { idol: 300, band: 60, vt: 60 },
+  n: { idol: 300, band: 80, vt: 60 },
   age: { idol: [12, 19], band: [15, 24], vt: [16, 25] },
   // 그 일에 맞는 재능 (오디션 지원자는 이 재능이 조금 더 있다 — 예전 coCand와 같다)
   boost: { idol: ['music', 'voice', 'rhythm', 'looks', 'star', 'athletic'], band: ['music', 'rhythm', 'hands', 'star'], vt: ['voice', 'humor', 'express', 'star', 'music'] },
+  // tb: 새 지망생의 그 일에 맞는 재능(boost)에 더 얹는 만큼 (모두에게 같게)
+  //   v286: 아이돌 8 — 내 동기 · 데뷔조가 풀 사람이 되면서 만들 때 재능을 올려 주던 것이 없어져(예전에는 음감 · 목소리 · 리듬감 · 외모를 8~22, 마지막 한 자리는 외모 · 스타성) 내 그룹 스타성이 낮아지고 음악방송 1위 · 차트 1위가 줄어서, 풀 쪽을 올린다
+  //   사용자: (아이돌 성적을 예전만큼 맞출 방법을 재 보이자) "아이돌 풀 자체의 재능을 조금만 올려줘"
+  //   봇에서 잰 것 (데뷔한 아이돌 인생 — 20인생 묶음 24개씩, 묶음 단위로 비교): 음악방송 1위 v285 9.5 · 올리기 전 8.4 · 4 9.3 · 6 9.0 · 8 11.8번, 한 번이라도 40.7 · 35.0 · 38.0 · 34.5 · 41.5%, 차트 1위 12.8 · 6.8 · 8.4 · 9.4 · 11.0%, 데뷔할 때 스타성(소형 · 중형) 53.6 · 55.8 / 47.4 · 51.7 / 50.4 · 56.3 / 52.0 · 57.4 / 54.5 · 59.5 — 1위 비율 · 차트 1위가 v285에 가장 가까운 8 (사용자: "+8로 ㄱㄱ")
+  //   업계 신인 실력은 그대로 두려고 dz를 옮겼다 (아래). 내 회사 오디션 지원자는 오른다 — 최종 다섯 가운데 잘하는 둘(회사 크기 1 · 2 · 3, 헤드헌터 없음) 61.7 · 72.5 · 81.2 → 69.6 · 80.7 · 88.7. 기획사 첫 성공은 PC에서 다시 잰다
+  tb: { idol: 8 },
   // 지망생 실력을 볼 때 보는 특기 (밴드는 자기 파트와 보컬 가운데 잘하는 하나, 다른 쪽은 잘하는 두 개 — 환생 · 피아노처럼 그 일과 상관없는 특기는 보지 않는다)
   sk: { idol: ['vocal', 'dance', 'rap'], vt: ['variety', 'vocal', 'game', 'acting', 'dance'] },
   // quit: 달마다 그만두는 확률 · gr: 달마다 자라는 빠르기 · cd: 다시 지원할 수 있는 달 수 · add: 빈자리마다 이달에 새 지망생이 들어올 확률
   quit: 0.004, gr: 0.15, cd: 12, add: 0.25,
-  // mix: 새 지망생이 평범한 · 꽤 잘하는 · 아주 뛰어난 지망생일 몫
-  mix: [0, 0.5, 0.3, 0.2],
+  // mix: 새 지망생이 작은 회사급 · 중간 회사급 · 큰 회사급일 몫 (밴드 · 버츄얼은 v284 그대로)
+  //   v285: 이름을 '평범 · 꽤 잘함 · 아주 뛰어남'에서 바꿨다 — 큰 회사급이 셋에 하나라 '아주 뛰어남'은 맞지 않는다 (사용자: "이름만 고치고")
+  //   v285: 아이돌은 0.5 · 0.3 · 0.2 → 0.3 · 0.38 · 0.32 — 다른 기획사가 좋은 지망생을 먼저 데려가므로 (tpAgTake) 내 회사 오디션에 오는 지망생 수준을 v284에 맞춘다
+  //   봇에서 잰 것 (최종 5명 가운데 잘하는 2명의 수준 — 소형 · 중형 · 대형, 헤드헌터 없음): v284 60.7 · 72.9 · 86.7 / v285 예전 몫 58.9 · 68.7 · 77.2 / 지금 몫 61.4 · 72.1 · 80.4
+  mix: { idol: [0, 0.3, 0.38, 0.32], band: [0, 0.5, 0.3, 0.2], vt: [0, 0.5, 0.3, 0.2] },
   // app: 그 크기의 회사에 지원하는 문턱 (지망생 수준이 이보다 높으면 잘 안 온다 — as 기울기, 큰 회사에는 다 온다) · ah: 헤드헌터 · 내 눈이 그런 사람을 데려오는 몫
   app: [0, -0.35, 0.9, 99], as: 2.5, ah: 0.15,
   // see: 1차에서 회사가 보는 사람 수 (최종 인원의 몇 배 — 소형 · 중형 · 대형). 헤드헌터 · 내 눈이 좋으면 더 많이 본다
@@ -444,14 +481,46 @@ const TP = {
   see: [0, 1.1, 4, 20],
   // 지망생 수준 · 최종에 올릴 사람을 고르는 눈: s 나이에 비한 실력 · t 그 일에 맞는 재능(te — 헤드헌터 · 내 눈만큼 더) · p 성장성(pe — 헤드헌터 · 내 눈만큼 더) · nz 잘못 보는 정도
   w: { s: 1, t: 0.7, te: 1, p: 0.6, pe: 1.5, nz: 0.5 },
+  // me: 내 회사 오디션에서 app · see · ah 대신 쓰는 값 (없으면 위 값 — see는 위 값 그대로). 이 값이 있으면 지원자가 최종 인원보다 적을 때 수준이 낮은 지망생부터 채운다 (tpPick)
+  //   v287: 아이돌 지망생 재능을 올린 만큼(tb) 내 회사 지원자도 좋아져 기획사 첫 성공이 v284 18.8% → v286 38.7%가 됐다 (재능을 올리지 않은 v286은 21.1%). 사용자: (맞출까 묻자) "맞추고 공개"
+  //   잘하는 지망생은 이름 있는 업계 기획사부터 가고 내 회사에는 덜 온다 · 헤드헌터가 데려오는 몫도 그만큼 작다 (업계 기획사 · 내 동기 · 밴드 · 버츄얼은 그대로)
+  //   봇에서 잰 것 (최종 다섯 가운데 잘하는 둘의 보이는 실력 — 회사 크기 1 · 2 · 3 × 헤드헌터 0 · 50 · 90): v284 63.6 · 60.1 · 63.9 / 68.6 · 67.2 · 70.4 / 73.8 · 78.5 · 79.7,
+  //     v286 68.5 · 66.5 / 74.1 · 74.9 / 85.9 · 84.5 (헤드헌터 90은 안 잼), 지금 63.0 · 62.0 · 66.7 / 69.4 · 67.9 · 71.8 / 75.5 · 74.9 · 76.5. 기획사 첫 성공 18.1% (1,500개)
+  //     작은 회사 문턱(채우기와 함께) -2.5 · -1.5 · -1.0 · -0.6에서 헤드헌터 0일 때 63.0 · 66.1 · 66.9 · 68.6. 채우기 전에는 작은 회사 · 헤드헌터 없음 · 성별을 정한 오디션의 최종이 평균 1.2명 · 31%가 0명이었다 (켄고 검수)
+  me: { idol: { app: [0, -2.5, -0.8, 0.3], ah: 0.03 } },
+  // ── v285: 2단계 — 다른 기획사도 데려가고, 업계 신인은 여기서 데뷔한다 ──
+  // tr: 한국 음악 기획사(AGENCIES — music · kr) 한 곳이 성별마다 두는 아이돌 연습생 자리 (소형 · 중형 · 대형). 자리가 비면 달마다 ag 확률로 오디션을 열어 한 번에 성별마다 tn명까지 채운다
+  // te: 그 기획사가 지망생을 보는 눈 (내 회사의 헤드헌터 · 내 눈과 같은 자리 — 회사가 클수록 숨은 원석을 더 알아본다)
+  // tage: 회사 연습생으로 버티는 나이 (넘기면 꿈을 접고 떠난다) · cg: 회사 연습생은 지망생보다 이만큼 빨리 자란다 (회사에서 가르친다)
+  tr: [0, 4, 5, 7], ag: 0.25, tn: 2, te: [0, 0.1, 0.25, 0.4], tage: { idol: 23, band: 27, vt: 27 }, cg: 1.3,
+  // deb: 데뷔할 수 있는 나이 · 회사에 들어간 지 몇 달 (아이돌 연습생만) · bag: 밴드가 데뷔할 때 기획사와 계약하고 나올 확률
+  //   bag 0.75 — v284까지 업계 밴드가 소속사가 있던 몫(넷에 셋)과 같게 (0.4로 두면 소속사가 있는 업계 밴드가 69% → 53%로 줄어 차트 상대가 약해진다)
+  deb: { idol: [15, 6], band: [17, 0] }, bag: 0.75,
+  // dz: 신인 실력 — 데뷔하는 멤버 수준(아이돌 그룹 · 솔로 가수는 잘하는 특기, 밴드는 자기 파트 레벨의 평균)을 [평균, 표준편차]로 나눠 순위(z)로 바꾸고, 예전 신인 실력 분포(평균 48 · 표준편차 14 · 20~96)에 얹는다 (tpSk)
+  //   v286: 아이돌 지망생 재능을 올리면(tb) 지망생이 빨리 자라 데뷔 멤버 수준이 오르므로 그만큼 아이돌 그룹 · 솔로를 옮겼다 (예전 idolg [22.1, 3.6] · solo [25.9, 4.85]) — 업계 신인 실력은 그대로
+  //     업계만 40인생 × 30년으로 잰 데뷔 멤버 수준 (평균 · 표준편차): tb 0 아이돌 그룹 22.2 · 3.75, 솔로 26.3 · 4.85 → tb 8 (네 번) 23.15 · 3.79, 27.12 · 5.09 (tb 4는 22.7 · 26.7, tb 12는 24.0 · 28.0)
+  //     신인 실력 평균이 v285(48.1~48.5)쯤 되게 맞춤. 맞춘 뒤 업계 신인 실력 평균(두 번) 아이돌 그룹 48.4 · 48.7, 솔로 48.9 · 48.4 (tb 0일 때 48.6 · 49.3)
+  dz: { idolg: [23.07, 3.67], solo: [27.01, 5.18], band: [23.35, 2.6] },
 };
 function tpOn(s) { return !!(s.tp && Array.isArray(s.tp.L)); }
 function tpLook(r) { const L = r.g === '여' ? LOOKS_F : LOOKS_M; return typeof r.lk === 'number' ? L[r.lk % L.length] : r.lk; }
-function tpTal(s, r) { const o = {}; s.tp.ti.forEach((k, i) => { o[k] = r.tl[i]; }); for (const k of TALENT_IDS) if (o[k] == null) o[k] = 45; return o; }
-// 새 지망생: a세, 그 나이만큼 연습해 온 실력. 수준(q: 1 평범 · 2 꽤 잘함 · 3 아주 뛰어남)은 예전 작은 · 중간 · 큰 회사 오디션 지원자(coCand)와 같은 크기
+// v285: 재능은 두 자리 숫자를 이어 붙인 글로 적는다 (배열보다 한 사람에 16바이트쯤 작다 — 풀 500여 명이면 8천 바이트쯤). 99를 넘는 재능은 99로 적는다
+function tpTlW(s, tal) { return s.tp.ti.map(k => String(Math.round(U.clamp(Number.isFinite(tal[k]) ? tal[k] : 45, 0, 99))).padStart(2, '0')).join(''); }
+function tpTal(s, r) {
+  const o = {};
+  s.tp.ti.forEach((k, i) => { const v = typeof r.tl === 'string' ? r.tl.substr(i * 2, 2) : r.tl[i]; if (v !== '' && v != null) o[k] = +v; });
+  for (const k of TALENT_IDS) if (o[k] == null) o[k] = 45;
+  return o;
+}
+// v285: 읽기만 할 때 쓰는 재능 (기록마다 한 번 풀어 두고 다시 쓴다 — 저장에는 들어가지 않는다). 풀이 모든 저장에 생겨 달마다 500여 명을 보므로
+//   봇에서 잰 것: 풀의 한 달(tpMonth) 2.3ms → 2.05ms
+const TP_TC = new WeakMap();
+function tpTalR(s, r) { const c = TP_TC.get(r); if (c && c[0] === r.tl) return c[1]; const o = tpTal(s, r); TP_TC.set(r, [r.tl, o]); return o; }
+// 새 지망생: a세, 그 나이만큼 연습해 온 실력. 수준(q: 1 작은 회사급 · 2 중간 회사급 · 3 큰 회사급)은 예전 작은 · 중간 · 큰 회사 오디션 지원자(coCand)와 같은 크기
 function tpNew(s, k, g, a) {
-  const q = U.wpick([1, 2, 3], x => TP.mix[x]), by = calY(s) - a, tal = randTalents(), p = { tal }, base = 2 + (a - 12) * 1.2 + (q - 1) * 4, sk = {};
+  const q = U.wpick([1, 2, 3], x => TP.mix[k][x]), by = calY(s) - a, tal = randTalents(), p = { tal }, base = 2 + (a - 12) * 1.2 + (q - 1) * 4, sk = {};
   for (const x of TP.boost[k]) if (U.chance(0.35 + q * 0.12)) tal[x] = Math.min(97, tal[x] + U.int(2, 10) + (q - 1) * 5);
+  if (TP.tb[k]) for (const x of TP.boost[k]) tal[x] = Math.min(97, tal[x] + TP.tb[k]);
   let pt = null;
   if (k === 'band') { pt = U.pick(['vocal', 'guitar', 'guitar', 'bass', 'drum', 'keyboard']); sk[pt] = base + 10; if (pt !== 'vocal' && U.chance(0.35)) sk.vocal = base; }
   else if (k === 'vt') {
@@ -464,75 +533,349 @@ function tpNew(s, k, g, a) {
     if (main === 'rap' || U.chance(0.3)) sk.rap = base + (main === 'rap' ? 8 : -3);
     if (U.chance(0.4)) sk.variety = base - 4;
   }
-  const r = { id: 'p' + U.uid(), k, g, by, n: genName(g, by), lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: s.tp.ti.map(x => tal[x]), sk: {} };
+  const r = { id: 'p' + U.uid(), k, g, by, n: genName(g, by), lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: tpTlW(s, tal), sk: {} };
   for (const x in sk) { const l = Math.round(U.clamp(U.normal(sk[x], 4), 1, 60)); r.sk[x] = [l, Math.round(U.clamp(Math.max(l + 4, rollPot(p, x) + [0, -6, -1, 4][q]), 1, 100))]; }
   if (pt) r.pt = pt;
   s.tp.L.push(r);
   return r;
 }
+// 지원하는 지망생 수 (기획사 연습생은 빼고)
+function tpCnt(s, k, g) { let c = 0; for (const r of s.tp.L) if (r.k === k && r.g === g && !r.ag) c++; return c; }
+// 모자란 지망생을 채운다 — 처음 만들 때처럼 나이가 고르게 섞인 채로
+function tpFill(s) { for (const k in TP.n) for (const g of ['여', '남']) for (let i = tpCnt(s, k, g); i < TP.n[k] / 2; i++) tpNew(s, k, g, U.int(TP.age[k][0], TP.age[k][1])); }
+// v285: 처음 만들 때 기획사마다 연습생 자리를 채워 둔다 (들어간 달은 지난 2년 반 사이에 고르게). 그만큼 빈 지망생 자리를 다시 채운다
 function tpInit(s) {
-  s.tp = { ti: TALENT_IDS.slice(), L: [], t0: s.t };
-  for (const k in TP.n) for (const g of ['여', '남']) for (let i = 0; i < TP.n[k] / 2; i++) tpNew(s, k, g, U.int(TP.age[k][0], TP.age[k][1]));
+  s.tp = { ti: TALENT_IDS.slice(), L: [], t0: s.t, v: 3 };
+  tpFill(s);
+  for (const a of tpAgs(s)) tpAgTake(s, a, true);
+  tpFill(s);
+}
+// v285: 예전 저장(v284에 풀이 생긴 저장) — 불러올 때 한 번: 기획사 연습생 자리를 채우고, 레벨을 소수 한 자리로 · 재능을 짧은 글로 줄인다
+// v286: 예전 저장의 풀(v285까지 — v 2 이하)은 불러올 때 한 번, 아이돌 지망생 · 기획사 연습생의 그 일에 맞는 재능에 TP.tb만큼 얹는다 (새 지망생과 같게 — 새로 채우는 지망생은 tpNew가 이미 얹으므로 그 전에)
+//   내 회사 오디션 최종에서 이미 본 사람(r.ap)은 본 그대로 둔다 (다시 지원해 왔을 때 재능이 달라 보이지 않게)
+function tpUp(s) {
+  if (!tpOn(s) || s.tp.v >= 3) return;
+  const v = s.tp.v || 1;
+  s.tp.v = 3;
+  for (const r of s.tp.L) {
+    if (v < 2) { for (const k in r.sk) r.sk[k][0] = Math.round(r.sk[k][0] * 10) / 10; if (Array.isArray(r.tl)) r.tl = tpTlW(s, tpTal(s, r)); }
+    if (TP.tb[r.k] && r.ap == null) { const t = tpTal(s, r); for (const x of TP.boost[r.k]) t[x] = Math.min(97, t[x] + TP.tb[r.k]); r.tl = tpTlW(s, t); }
+  }
+  if (v >= 2) return;
+  for (const a of tpAgs(s)) tpAgTake(s, a, true);
+  tpFill(s);
 }
 function tpEnsure(s) { if (!tpOn(s)) tpInit(s); }
+// 풀을 떠난다 (나이 · 그만둠 · 데뷔). 환생한 영혼은 다시 쓰지 않는다 (person.js soulMaybe)
+function tpGone(s, r) { if (r.so) (s.tp.su = s.tp.su || []).push(r.so); }
+// 레벨은 소수 한 자리로 적는다 (기록을 줄이려고). 한 달에 느는 만큼이 작아도 사라지지 않게 확률로 반올림한다 (평균은 그대로)
+function tpR1(v) { return Math.floor(v * 10 + U.fl(0, 1)) / 10; }
 // 한 달: 보이지 않게 자라고, 나이가 차거나 그만두면 떠나고, 빈자리는 어린 지망생이 채운다 (풀을 쓰기 시작한 저장만)
+// v285: 모든 저장에 있다 (새 인생은 npcInit, 예전 저장은 불러올 때 — game.js migrate). 기획사 연습생은 tage 나이까지 남고 cg배 빨리 자란다. 빈 지망생 자리는 기획사 연습생을 빼고 센다. 끝에 기획사들이 빈 연습생 자리를 채운다 (tpAgMonth)
 function tpMonth(s) {
-  if (!tpOn(s) || s.tp.mt === s.t) return;
+  tpEnsure(s);
+  if (s.tp.mt === s.t) return;
   s.tp.mt = s.t;
   const y = calY(s), L = s.tp.L;
   for (let i = L.length - 1; i >= 0; i--) {
     const r = L[i];
-    if (y - r.by > TP.age[r.k][1] || U.chance(TP.quit)) { if (r.so) (s.tp.su = s.tp.su || []).push(r.so); L.splice(i, 1); continue; }
-    const p = { tal: tpTal(s, r) };
+    if (y - r.by > (r.ag ? TP.tage[r.k] : TP.age[r.k][1]) || U.chance(TP.quit)) { tpGone(s, r); L.splice(i, 1); continue; }
+    const p = { tal: tpTalR(s, r) }, gr = TP.gr * (r.ag ? TP.cg : 1);
     for (const k in r.sk) {
       const v = r.sk[k], dim = Math.pow(Math.max(0, 1 - v[0] / Math.max(1, v[1])), 1.1);
-      v[0] = Math.round(Math.min(Math.max(v[0], v[1]), v[0] + TP.gr * skillSpeed(p, k) * dim * U.fl(0.5, 1.5)) * 100) / 100;
+      v[0] = tpR1(Math.min(Math.max(v[0], v[1]), v[0] + gr * skillSpeed(p, k) * dim * U.fl(0.5, 1.5)));
     }
   }
   for (const k in TP.n) for (const g of ['여', '남']) {
-    const A = TP.age[k], need = TP.n[k] / 2 - L.filter(r => r.k === k && r.g === g).length;
+    const A = TP.age[k], need = TP.n[k] / 2 - tpCnt(s, k, g);
     for (let i = 0; i < need; i++) if (U.chance(TP.add)) tpNew(s, k, g, A[0] + Math.min(A[1] - A[0] - 1, Math.floor(Math.abs(U.normal(0, 1.5)))));
   }
+  tpAgMonth(s);
 }
 // 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
 function tpView(s, r, y) {
   const a = y - r.by, base = 2 + (a - 12) * 1.2, ks = r.k === 'band' ? [r.pt, 'vocal'] : TP.sk[r.k] || [], V = ks.filter(k => k && r.sk[k]).map(k => r.sk[k]);
-  const top = V.map(v => v[0]).sort((p, q) => q - p).slice(0, r.k === 'band' ? 1 : 2), tl = tpTal(s, r);
+  const top = V.map(v => v[0]).sort((p, q) => q - p).slice(0, r.k === 'band' ? 1 : 2), tl = tpTalR(s, r);
   return [top.reduce((p, q) => p + q, 0) / Math.max(1, top.length) - base, TP.boost[r.k].reduce((p, q) => p + tl[q], 0) / TP.boost[r.k].length, V.reduce((p, q) => p + q[1], 0) / Math.max(1, V.length)];
 }
-// 오디션 · 회사를 맡을 때: 회사가 1차에서 본 지망생 가운데 최종에 오를 n명을 골라 사람으로 만든다 (g: 성별, 없으면 무관)
-//   풀에서는 아직 떠나지 않는다 — 뽑으면 tpTake. 최종에 오른 것은 기록에 남긴다 (mark — 1년 뒤에 다시 지원할 수 있다)
-function tpAud(s, t, kind, g, n, met, mark) {
-  tpEnsure(s);
-  const f = coFOfKind(kind), tier = coGrpTier(t, f), cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f);
-  const h = 1 - (1 - 0.95 * coHHc(eye)) * (1 - 0.6 * my), y = calY(s), A = TP.age[kind];
-  const E = s.tp.L.filter(r => r.k === kind && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && !(r.ap != null && s.t - r.ap < TP.cd) && !s.people[r.id]);
+// 오디션: 회사 크기(tier)와 회사의 눈(h — 헤드헌터 · 내 눈, 0~1)으로 지망생 가운데 최종에 오를 n명을 고른다 (g: 성별, 없으면 무관). 기록을 돌려준다 (좋은 순)
+//   v285: 내 회사(tpAud)와 다른 기획사(tpAgTake)가 같이 쓴다. 기획사 연습생(r.ag) · 지금 사람으로 나와 있는 지망생은 오지 않는다. ok: 더 걸러 낼 것 (내 회사 — 최종에 오른 지 1년이 안 된 사람)
+function tpPick(s, kind, g, n, tier, h, ok, P) {
+  const y = calY(s), A = TP.age[kind];
+  const E = s.tp.L.filter(r => r.k === kind && !r.ag && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && !s.people[r.id] && (!ok || ok(r)));
   if (!E.length || n <= 0) return [];
   const V = E.map(r => tpView(s, r, y)), M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / V.length);
   const D = [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / V.length) || 1), z = (i, j) => (V[i][j] - M[j]) / D[j], W = TP.w;
   // 지망생이 지원할지 고른다: 자기 수준(Q)이 회사 크기에 비해 높으면 잘 안 온다. 헤드헌터 · 내 눈이 좋으면 직접 찾아가 데려오기도 한다
   const Q = i => (W.s * z(i, 0) + W.t * z(i, 1) + W.p * z(i, 2)) / (W.s + W.t + W.p);
-  const ap = E.map((r, i) => i).filter(i => { const p = 1 / (1 + Math.exp(TP.as * (Q(i) - TP.app[tier]))); return U.chance(p + (1 - p) * TP.ah * h); });
-  const m = Math.min(ap.length, Math.max(n, Math.round(n * TP.see[tier] * (1 + h))));
+  //   P: 내 회사 오디션의 문턱 · 배수 (TP.me)
+  const app = (P && P.app || TP.app)[tier], see = (P && P.see || TP.see)[tier], ah = P && P.ah != null ? P.ah : TP.ah;
+  const ap = E.map((r, i) => i).filter(i => { const p = 1 / (1 + Math.exp(TP.as * (Q(i) - app))); return U.chance(p + (1 - p) * ah * h); });
+  // v287: 내 회사 오디션은 지원자가 최종 인원보다 적으면 수준이 낮은 지망생부터 더 온다 (작은 회사 오디션에 아무도 안 오는 일이 없게 — 켄고 검수)
+  if (P && ap.length < n) { const S = new Set(ap), k = n - ap.length; ap.push(...E.map((r, i) => i).filter(i => !S.has(i)).sort((a, b) => Q(a) - Q(b)).slice(0, k)); }
+  const m = Math.min(ap.length, Math.max(n, Math.round(n * see * (1 + h))));
   const top = U.shuffle(ap).slice(0, m).map(i => [i, W.s * z(i, 0) + (W.t + W.te * h) * z(i, 1) + (W.p + W.pe * h) * z(i, 2) + U.normal(0, W.nz)]).sort((p, q) => q[1] - p[1]).slice(0, n);
+  return top.map(([i]) => E[i]);
+}
+// 내 회사 오디션 · 회사를 맡을 때: 최종에 오른 n명을 사람으로 만든다
+//   풀에서는 아직 떠나지 않는다 — 뽑으면 tpTake. 최종에 오른 것은 기록에 남긴다 (mark — 1년 뒤에 다시 지원할 수 있다)
+function tpAud(s, t, kind, g, n, met, mark) {
+  tpEnsure(s);
+  const f = coFOfKind(kind), tier = coGrpTier(t, f), cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f);
+  const h = 1 - (1 - 0.95 * coHHc(eye)) * (1 - 0.6 * my);
   // 최종에 오른 사람은 순서를 섞는다 (숨은 수준이 순서로 새지 않게)
-  return U.shuffle(top).map(([i]) => { const r = E[i], x = tpPerson(s, r, t, met); if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
+  return U.shuffle(tpPick(s, kind, g, n, tier, h, r => !(r.ap != null && s.t - r.ap < TP.cd), TP.me[kind])).map(r => { const x = tpPerson(s, r, t, met); if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
 }
 // 지망생을 사람으로 만든다 (지원자 'cand'). 처음 사람이 될 때 환생인지 정하고, 그 뒤로는 같은 얼굴 · 성격 · 재능 그대로
 function tpPerson(s, r, t, met) {
-  const x = makePerson(s, { id: r.id, g: r.g, by: r.by, name: r.n, rel: '업계', job: '연습생 지원자', aff: 40, tal: tpTal(s, r), met, look: tpLook(r), trait: r.tr });
-  if (r.so == null) {
-    soulMaybe(s, x, {});
-    r.so = x.soul || 0;
-    // 환생이면 영혼의 성격 · 재능으로 숨은 마음(포부 · 충성)을 다시 정한다 (다음에 사람이 될 때도 같은 값)
-    if (x.soul) { const i = (r.g === '여' ? LOOKS_F : LOOKS_M).indexOf(x.look); r.by = x.by; r.lk = i >= 0 ? i : x.look; r.tr = x.trait; r.tl = s.tp.ti.map(k => x.tal[k]); delete x.amb; delete x.loy; drvOf(x); }
-  } else if (r.so) x.soul = r.so;
+  const x = tpMakeP(s, r, { rel: '업계', job: '연습생 지원자', aff: 40, met });
   for (const k in r.sk) { const v = r.sk[k]; if (!has(x, k)) learnSkill(s, x, k, v[0]); Object.assign(x.sk[k], { lv: v[0], best: v[0], pot: v[1] }); }
   // 환생으로 배운 특기 · 함께 배우는 특기(피아노 · 키보드)도 기록에 남긴다 (다음에 사람이 될 때 같게)
-  for (const k in x.sk) if (!r.sk[k]) r.sk[k] = [Math.round(x.sk[k].lv * 100) / 100, x.sk[k].pot];
+  for (const k in x.sk) if (!r.sk[k]) r.sk[k] = [Math.round(x.sk[k].lv * 10) / 10, x.sk[k].pot];
   x.co = { f: coFOfKind(r.k), role: 'cand', kind: r.k, part: r.pt || null };
   if (t && r.ac === t.name) x.co.re = 1;
   return x;
 }
+// v286: 풀 기록을 사람으로 (tpPerson · tpMate가 같이 쓴다). 처음 사람이 될 때 환생인지 정하고, 그 뒤로는 같은 얼굴 · 성격 · 재능 그대로
+function tpMakeP(s, r, o) {
+  const x = makePerson(s, Object.assign({ id: r.id, g: r.g, by: r.by, name: r.n, tal: tpTal(s, r), look: tpLook(r), trait: r.tr }, o));
+  if (r.so == null) {
+    soulMaybe(s, x, {});
+    r.so = x.soul || 0;
+    // 환생이면 영혼의 성격 · 재능으로 숨은 마음(포부 · 충성)을 다시 정한다 (다음에 사람이 될 때도 같은 값)
+    if (x.soul) { const i = (r.g === '여' ? LOOKS_F : LOOKS_M).indexOf(x.look); r.by = x.by; r.lk = i >= 0 ? i : x.look; r.tr = x.trait; r.tl = tpTlW(s, x.tal); delete x.amb; delete x.loy; drvOf(x); }
+  } else if (r.so) x.soul = r.so;
+  return x;
+}
 // 뽑힌 사람은 풀을 떠난다
 function tpTake(s, ids) { if (tpOn(s) && ids && ids.length) s.tp.L = s.tp.L.filter(r => !ids.includes(r.id)); }
+// ───── v285: 연습생 풀 2단계 — 다른 기획사의 연습생 · 업계 신인 데뷔 ─────
+// 사용자: "2단계를 할 건데" (2단계 = 다른 기획사도 풀에서 연습생을 데려가고, 업계 신인이 풀에서 데뷔한다)
+// 기획사 연습생: 한국 음악 기획사(AGENCIES — music · kr) 열 곳이 성별마다 연습생 자리(TP.tr)를 둔다. 자리가 비면 달마다 TP.ag 확률로 오디션을 열어, 내 회사와 같은 규칙(tpPick — 지망생이 회사 크기를 보고 지원 → 1차 → 최종)으로 데려간다
+//   데려간 지망생은 기록에 소속(r.ag 회사 id)과 들어간 달(r.am)을 적는다. 그 뒤로는 내 오디션에 오지 않고, 회사에서 배워 조금 빨리 자란다 (TP.cg)
+//   좋은 지망생은 한정돼 있으니, 내 회사에 오는 지원자는 다른 기획사와 겨룬다 (큰 회사일수록 좋은 지망생을 먼저 데려간다)
+// v285: 내가 대표로 있는 회사(회사 맡기 — 이름이 같은 기획사)는 그동안 세계의 기획사로 연습생을 데려가거나 업계 신인을 내지 않는다. 그 회사에 있던 연습생은 지망생으로 돌아간다 (tpAgMonth) (켄고 검수)
+function tpMine(s, a) { return !!(s && s.tracks && trackOn(s, 'agency') && s.tracks.agency.name === a.n); }
+function tpAgs(s) { return AGENCIES.filter(a => a.kind === 'music' && a.mkt === 'kr' && !tpMine(s, a)); }
+// init: 처음 만들 때 · 예전 저장 — 자리를 다 채우고, 들어간 달을 지난 2년 반 사이로 섞는다
+function tpAgTake(s, a, init) {
+  for (const g of ['여', '남']) {
+    let have = 0;
+    for (const r of s.tp.L) if (r.ag === a.id && r.g === g) have++;
+    const need = TP.tr[a.tier] - have;
+    if (need > 0) for (const r of tpPick(s, 'idol', g, init ? need : Math.min(TP.tn, need), a.tier, TP.te[a.tier])) { r.ag = a.id; r.am = init ? s.t - U.int(0, 30) : s.t; }
+  }
+}
+function tpAgMonth(s) {
+  for (const a of AGENCIES) if (a.kind === 'music' && a.mkt === 'kr' && tpMine(s, a)) for (const r of s.tp.L) if (r.ag === a.id) { delete r.ag; delete r.am; }
+  for (const a of tpAgs(s)) if (U.chance(TP.ag)) tpAgTake(s, a);
+}
+// 기획사가 문을 닫으면 (game.js coBust): 그 회사 연습생은 다시 지망생이 되고(나이가 지났으면 다음 달에 떠난다), 그 회사 소속이던 업계 인물은 다른 회사로 옮기거나 소속 없이 활동한다
+function tpAgGone(s, id, old) {
+  if (tpOn(s)) for (const r of s.tp.L) if (r.ag === id) { delete r.ag; delete r.am; }
+  if (npcOn(s)) for (const n of s.npc.L) if (n.ag === old) n.ag = npcAgPick(s, n.f, old);
+}
+// 업계 신인 데뷔 (npc.js npcDebut). 데뷔할 만한 사람이 없으면 null — 그달은 데뷔를 미룬다
+//   아이돌 그룹: 한 기획사의 같은 성별 연습생 4~7명 (데뷔할 나이 · 회사에서 반 년 넘게 배운 사람 가운데 잘하는 순). 데뷔할 사람이 넷 넘는 회사 · 성별 가운데 그런 사람이 많은 곳일수록 먼저
+//   솔로 가수: 기획사 연습생 한 명 — 보컬이 가장 잘하는 특기인 사람 가운데 보컬이 좋을수록 먼저
+//   밴드: 지망생 4~5명 (보컬 · 기타 · 베이스 · 드럼, 반은 키보드까지 — 파트가 겹치지 않게). 마음 맞는 사람끼리 모이니 실력으로 고르지 않는다. TP.bag 확률로 기획사와 계약하고 나온다
+//   멤버 이름은 그룹 기록에 남는다 (n.mb). 데뷔한 사람은 풀을 떠난다. 버츄얼 아이돌(버튜버)은 아직 예전처럼 새로 만든다
+const TP_DEB = { idolg: 1, solo: 1, band: 1 };
+function tpLv(r, ks) { const V = ks.filter(k => r.sk[k]).map(k => r.sk[k][0]).sort((p, q) => q - p).slice(0, 2); return V.reduce((p, q) => p + q, 0) / Math.max(1, V.length); }
+// 신인 실력: 멤버 수준의 평균(G)을 순위(z)로 바꿔 예전 신인 분포에 얹는다
+function tpSk(f, G) { const D = TP.dz[f]; return Math.round(U.clamp(48 + 14 * (G - D[0]) / D[1], 20, 96)); }
+// v286: free면 밴드가 소속 없이 나온다 (레이블이 영입할 소속 없는 음악가가 모자랄 때 — npcIndie)
+function tpDebut(s, f, free) {
+  tpEnsure(s);
+  const y = calY(s), L = s.tp.L;
+  let M = null, o = null;
+  if (f === 'band') {
+    const C = L.filter(r => r.k === 'band' && !r.ag && !s.people[r.id] && y - r.by >= TP.deb.band[0]);
+    M = [];
+    for (const pt of ['vocal', 'guitar', 'bass', 'drum'].concat(U.chance(0.5) ? ['keyboard'] : [])) {
+      const X = C.filter(r => r.pt === pt);
+      if (!X.length) { if (pt === 'keyboard') break; return null; }
+      const r = U.pick(X); M.push([r, r.sk[pt] ? r.sk[pt][0] : 0]);
+    }
+    o = { ag: !free && U.chance(TP.bag) ? U.wpick(tpAgs(s), a => a.con === '밴드 사운드' ? 3 : a.tier === 1 ? 2 : 1).n : '소속 없음' };
+  } else {
+    const ok = r => r.ag && r.k === 'idol' && !s.people[r.id] && y - r.by >= TP.deb.idol[0] && s.t - r.am >= TP.deb.idol[1] && AG[r.ag] && !tpMine(s, AG[r.ag]);
+    if (f === 'idolg') {
+      const P = {};
+      for (const r of L) if (ok(r)) (P[r.ag + r.g] = P[r.ag + r.g] || []).push(r);
+      const C = Object.values(P).filter(x => x.length >= 4);
+      if (!C.length) return null;
+      // v286: 아이돌 그룹이 하나도 없는 기획사의 연습생이 먼저 데뷔한다 (그런 곳이 여럿이면 그 가운데서 예전처럼 고른다. 데뷔할 연습생이 모자라면 기다린다)
+      //   사용자: "아무리 소형이라도 1팀은 있는 게 정상이지 않음? 아이돌 그룹이 없는 회사가 왜 기획사야" — 업계 쪽만 한다 (회사를 맡는 순간 신인 그룹을 만들지는 않는다)
+      //   봇(업계만 40인생 × 30년): 아이돌 그룹이 없는 달 소형 3.8% → 1.5% · 중형 1.5% → 0.3% · 대형 0.15% → 0.01%, 그런 때가 이어지는 길이 가운데값 17 → 7달(가장 길 때 102 → 46달)
+      //   남는 것은 새로 생긴 기획사(coBust)가 같은 성별 연습생 넷이 데뷔할 만큼 자라기를 기다리는 때다. 한 해 업계 신인 아이돌 그룹 수는 그대로 (3.29 → 3.40 — 흔들림 안)
+      const has = new Set((s.npc ? s.npc.L : []).filter(n => n.f === 'idolg').map(n => n.ag)), E = C.filter(x => !has.has(AG[x[0].ag].n));
+      const X = U.wpick(E.length ? E : C, x => x.length);
+      M = X.map(r => [r, tpLv(r, TP.sk.idol)]).sort((p, q) => q[1] - p[1]).slice(0, U.int(4, 7));
+    } else {
+      const C = L.filter(r => ok(r) && r.sk.vocal && TP.sk.idol.every(k => !r.sk[k] || r.sk[k][0] <= r.sk.vocal[0]));
+      if (!C.length) return null;
+      const r = U.wpick(C, x => Math.pow(x.sk.vocal[0], 2));
+      M = [[r, r.sk.vocal[0]]];
+      o = { n: r.n, g: r.g, by: r.by, io: 1 };
+    }
+    const a = AG[M[0][0].ag];
+    o = Object.assign(o || {}, { ag: a ? a.n : '소속 없음' });
+  }
+  if (M.length > 1) o.mb = M.map(x => x[0].n);
+  o.sk = tpSk(f, M.reduce((p, x) => p + x[1], 0) / M.length);
+  const ids = M.map(x => x[0].id);
+  for (const x of M) tpGone(s, x[0]);
+  s.tp.L = L.filter(r => !ids.includes(r.id));
+  return npcMake(s, f, true, o);
+}
+// ───── v286: 연습생 풀 3단계 — 내 동기 · 데뷔조 · 밴드 사람 · 버츄얼 아이돌 동기도 풀에서 ─────
+// 사용자: "3단계도 시작해" (3단계 = 내 동기 · 데뷔조, 버츄얼 아이돌 동기, 밴드 지원자 · 레이블 음악가, 회사를 맡을 때 이미 데뷔한 그룹 멤버)
+// 예전에 그 자리에서 만들던 사람 대신 풀의 지망생 · 기획사 연습생이 사람이 된다 — 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 환생은 풀 그대로. 사람이 되면 풀을 떠난다
+// 실력은 예전에 만들던 사람과 같은 크기로 옮긴다. 풀은 회사 모드 눈금이라(봇에서 잰 것 — 기획사 연습생이 잘하는 특기 두 개의 평균: 소형 16 · 중형 20 · 대형 22)
+//   예전 동기 · 멤버(그 기획사 오디션 문턱 thr에 맞춘 눈금 — 큰 회사 동기의 주특기 47쯤)보다 훨씬 낮다. 그대로 쓰면 내 그룹 · 밴드가 확 약해진다
+//   레벨 = 예전 목표 + sd × (rz × 풀에서의 순위 z + √(1 − rz²) × 무작위) — 평균은 예전 목표, 퍼짐은 예전과 같은 6. 풀에서 잘하던 사람이 동기 · 멤버 가운데서도 잘한다
+// 일본 · 미국 기획사의 동기 · 멤버는 예전처럼 새로 만든다 (풀에 그 나라 사람이 없다)
+const TP_LIFT = { sd: 6, rz: 0.7 };
+// 풀에서의 순위: 나이에 비한 실력(tpView 첫째 값)이 비교할 사람들(R) 가운데 어디쯤인지 (평균 0 · 표준편차 1, ±2.5에서 자른다). 비교할 사람이 다섯이 안 되면 무작위
+function tpZ(s, r, R) {
+  const y = calY(s), V = R.map(x => tpView(s, x, y)[0]);
+  if (V.length < 5) return U.normal(0, 1);
+  const m = V.reduce((p, q) => p + q, 0) / V.length, d = Math.sqrt(V.reduce((p, q) => p + (q - m) * (q - m), 0) / V.length) || 1;
+  return U.clamp((tpView(s, r, y)[0] - m) / d, -2.5, 2.5);
+}
+// 특기 레벨을 정한다. 한계는 예전(music.js makeMusicMate)처럼 레벨 위로 재능만큼 4~30
+function tpSkSet(s, x, k, l) {
+  l = Math.round(U.clamp(l, 3, 92));
+  learnSkill(s, x, k, l);
+  Object.assign(x.sk[k], { lv: l, best: l, pot: Math.min(100, Math.max(l, Math.round(l + U.int(4, 30) * (0.6 + talFactor(x, k) / 110)))) });
+}
+// 예전 크기의 특기: 목표(T — 특기마다 레벨)에 순위(z)를 얹는다
+function tpLift(s, x, T, z) { const a = TP_LIFT.rz, b = Math.sqrt(1 - a * a); for (const k in T) tpSkSet(s, x, k, T[k] + TP_LIFT.sd * (a * z + b * U.normal(0, 1))); }
+// 풀 사람을 동기 · 멤버로 (o: rel · job · met · aff). 풀을 떠난다
+function tpMate(s, r, o, T, z) {
+  const x = tpMakeP(s, r, Object.assign({ aff: 35 }, o));
+  tpLift(s, x, T, z);
+  x.ind = true; x.contactT = s.t;
+  tpTake(s, [r.id]);
+  return x;
+}
+// 그 사람이 풀에서 가장 잘하던 것 (보컬 · 댄스 · 랩) — 예전 동기 · 멤버의 주특기 자리
+function tpMain(r) { return ['vocal', 'dance', 'rap'].filter(k => r.sk[k]).sort((p, q) => r.sk[q][0] - r.sk[p][0])[0] || 'vocal'; }
+// ── 아이돌 · 솔로 연습생의 동기, 데뷔조 ──
+// 그 기획사(ag)의 아이돌 연습생 가운데 아직 사람이 아닌 g 성별이고 내 나이(a)와 4살 안쪽인 사람 (예전 동기 · 멤버도 내 나이 ±3살이었다 — music.js makeMusicMate)
+//   모자라면 기획사가 지망생에서 n명까지 더 데려온다 (그 회사 크기 · 눈으로 — tpAgTake와 같게)
+function tpAgTrs(s, ag, g, n, a) {
+  tpEnsure(s);
+  const y = calY(s), ok = r => Math.abs(y - r.by - a) <= 4, L = s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && r.g === g && !s.people[r.id] && ok(r));
+  if (L.length < n) for (const r of tpPick(s, 'idol', g, n - L.length, ag.tier, TP.te[ag.tier], ok)) { r.ag = ag.id; r.am = s.t; L.push(r); }
+  return L;
+}
+// 내 동기 · 데뷔조 멤버 n명 (music.js startTrainee · makeGroup, idolev.js 마지막 한 자리). T(main): 예전 목표 레벨, o: rel · job · met
+//   best면 잘하는 차례(데뷔조 — 업계 신인 tpDebut와 같게), 아니면 들어온 때가 나와 가까운 차례(동기). 순위는 같은 크기 기획사의 연습생들과 견준다
+function tpTrPpl(s, ag, g, n, a, T, o, best) {
+  if (n <= 0) return [];
+  const L = tpAgTrs(s, ag, g, n, a).sort(best ? (p, q) => tpLv(q, TP.sk.idol) - tpLv(p, TP.sk.idol) : (p, q) => Math.abs(s.t - p.am) - Math.abs(s.t - q.am)).slice(0, n);
+  const R = s.tp.L.filter(r => r.k === 'idol' && r.ag && AG[r.ag] && AG[r.ag].tier === ag.tier), Z = L.map(r => tpZ(s, r, R));
+  return L.map((r, i) => tpMate(s, r, o, T(tpMain(r)), Z[i]));
+}
+// ── 밴드 ──
+// 밴드 멤버의 재능은 지망생 그대로다. 예전에 그 자리에서 만들 때(bandMate)는 음악 · 리듬(보컬은 음악 · 스타성)을 8~22 올려 줬다
+//   봇: 구인 글 멤버 음악 재능 평균 60 → 50, 밴드로 차트 1위까지 가는 인생 36.8% → 28.4% (예전처럼 올려 보면 44.2%)
+//   사용자: "37%랑 28% 정도면 큰 차이는 아니라고 생각함. 일단 그대로 놔둬"
+function tpBandRef(s) { return s.tp.L.filter(r => r.k === 'band' && !r.ag); }
+// 밴드 지망생 가운데 파트(pts)가 맞고 아직 사람이 아닌 사람 — 내 나이(a)와 가까운 차례 (나이 차이가 같으면 섞어서)
+function tpBandNear(s, pts, a) {
+  tpEnsure(s);
+  const y = calY(s);
+  return U.shuffle(s.tp.L.filter(r => r.k === 'band' && !r.ag && !s.people[r.id] && pts.includes(r.pt))).sort((p, q) => Math.abs(y - p.by - a) - Math.abs(y - q.by - a));
+}
+// 밴드 지망생 한 명을 밴드 사람으로 (music.js — 기획사 밴드 연습생 동기 · 밴드 데뷔조 · 들어가는 인디 밴드의 멤버). 파트 k의 예전 목표 T, cp면 셋에 하나는 작곡(T−6)도 (예전 bandMate와 같게)
+//   그 파트 지망생이 없으면 null (부른 쪽이 예전처럼 만든다)
+function tpBandMate(s, k, T, o, a, cp) {
+  const r = tpBandNear(s, [k], a)[0];
+  if (!r) return null;
+  const x = tpMate(s, r, o, Object.assign({ [k]: T }, cp && U.chance(0.3) ? { compose: T - 6 } : {}), tpZ(s, r, tpBandRef(s)));
+  x.part = k;
+  return x;
+}
+// 구인 글을 보고 연락해 온 사람 (music.js band_cands): 그 파트 지망생 가운데 내 나이와 가까운 n명. V: 예전 실력(바탕 ± 벌어지는 폭) — 풀에서 잘하던 사람이 높은 쪽을 맡는다
+//   셋에 하나는 작곡도 한다 (파트 실력 −6쯤 — 예전 bandMate와 같게). 보여 주는 차례는 섞는다 (차례로 실력이 새지 않게)
+function tpBandAd(s, k, n, a, V, o) {
+  const C = tpBandNear(s, [k], a).slice(0, n), R = tpBandRef(s), Z = C.map(r => tpZ(s, r, R));
+  const W = V.slice(0, C.length).map(v => v + U.normal(0, TP_LIFT.sd)).sort((p, q) => q - p), I = C.map((r, i) => i).sort((p, q) => Z[q] - Z[p]);
+  return U.shuffle(I.map((i, j) => {
+    const r = C[i], x = tpMakeP(s, r, Object.assign({ aff: 45 }, o));
+    tpSkSet(s, x, k, W[j]);
+    if (U.chance(0.3)) tpSkSet(s, x, 'compose', W[j] - 6 + U.normal(0, 4));
+    x.ind = true; x.contactT = s.t; x.part = k;
+    tpTake(s, [r.id]);
+    return x;
+  }));
+}
+// ── 버츄얼 아이돌 ──
+// 버츄얼 아이돌 동기 (vidol.js viAddMate): 버츄얼 지망생 가운데 그 회사(ag)가 뽑은 한 명 (tpPick — 그 회사 크기 · 눈). 지망생이 없으면 null
+//   실력은 예전(work.js makeIndustry '버튜버')처럼 예능 20~70 · 노래 10~60 사이에 고르게 — 풀에서의 순위(z)를 얹어 그 자리를 정한다. 한계는 레벨 위로 0~15 (예전과 같게)
+function tpVtMate(s, ag) {
+  tpEnsure(s);
+  const k0 = ag.tier || 1, r = tpPick(s, 'vt', null, 1, k0, TP.te[k0])[0];
+  if (!r) return null;
+  const z = tpZ(s, r, s.tp.L.filter(x => x.k === 'vt' && !x.ag)), a = TP_LIFT.rz, b = Math.sqrt(1 - a * a);
+  const x = tpMakeP(s, r, { rel: '업계', job: '버튜버', aff: 50 });
+  for (const [k, lo] of [['variety', 20], ['vocal', 10]]) { const l = Math.round(lo + 50 * U.phi(a * z + b * U.normal(0, 1))); learnSkill(s, x, k, l); Object.assign(x.sk[k], { lv: l, best: l, pot: Math.max(l, Math.min(100, l + U.int(0, 15))) }); }
+  x.fame = Math.round(Math.pow(10, 1.5 + Math.max(lv(x, 'variety'), lv(x, 'vocal')) / 30) * U.fl(0.3, 1.5)); x.ind = true;
+  tpTake(s, [r.id]);
+  return x;
+}
+// ───── v286: 업계 목록에서 데려오기 — 회사를 맡을 때 그 회사 그룹 · 레이블 영입 후보 ─────
+// 사용자: 회사를 맡을 때 이미 데뷔해 있던 그룹 · 레이블 영입 후보를 "업계 목록에서 데려온다" (예전에는 그 자리에서 새로 만들었다)
+// 업계 그룹 · 밴드 기록에는 멤버 이름(n.mb)만 있다. 사람으로 만들 때 성별은 이름으로 찾는다 (이름 목록 — 여 · 남. 아이돌 그룹은 모두 같은 성별이라 여러 멤버의 표를 따른다)
+//   멤버 이름이 없는 예전 기록(v285 전에 만든 업계 그룹 · 밴드)은 그때 이름을 지어 기록에 남긴다 (다음에 봐도 같은 이름)
+let NPC_GN = null;
+function npcNameG(nm) {
+  if (!NPC_GN) { NPC_GN = { f: new Set(), m: new Set() }; for (const e of NAMES_ERA.concat([{ f: NAMES_F, m: NAMES_M }])) { for (const x of e.f) NPC_GN.f.add(x); for (const x of e.m) NPC_GN.m.add(x); } }
+  const sn = SURNAMES.map(x => x[0]).find(x => nm.startsWith(x)), gv = sn ? nm.slice(sn.length) : nm.slice(1), F = NPC_GN.f.has(gv), M = NPC_GN.m.has(gv);
+  return F && !M ? '여' : M && !F ? '남' : '';
+}
+function npcTeamG(L) { let f = 0, m = 0; for (const nm of L) { const g = npcNameG(nm); if (g === '여') f++; else if (g === '남') m++; } return f > m ? '여' : m > f ? '남' : U.chance(0.5) ? '여' : '남'; }
+// 멤버 이름 (밴드는 파트 차례 — 보컬 · 기타 · 베이스 · 드럼 · 키보드, tpDebut와 같게)
+const NPC_PARTS = ['vocal', 'guitar', 'bass', 'drum', 'keyboard'];
+function npcMb(s, n) {
+  if (!n.mb || !n.mb.length) {
+    const g = U.chance(0.5) ? '여' : '남', by = n.by - (n.f === 'band' ? 20 : 18);
+    n.mb = [];
+    for (let i = n.f === 'band' ? (U.chance(0.3) ? 5 : 4) : U.int(4, 7); i > 0; i--) n.mb.push(genName(n.f === 'band' ? (U.chance(0.5) ? '여' : '남') : g, by));
+  }
+  return n.mb;
+}
+// 업계 인물의 실력(n.sk — 처음 만든 인물 평균 58 · 신인 48, 표준편차 14)을 순위로 (가운데 52, ±2.5에서 자른다)
+function npcZ(n) { return U.clamp(((n.sk != null ? n.sk : 52) - 52) / 14, -2.5, 2.5); }
+// 같은 업계 인물을 다시 볼 때 같은 사람으로 — 그 인물 id에서 정한 난수로 만든다 (레이블 영입 후보를 볼 때마다 멤버 나이 · 재능 · 실력 · 컨셉이 바뀌지 않게)
+function npcSeeded(key, f) {
+  let h = econSeed(key) >>> 0;
+  const R = Math.random;
+  Math.random = () => { h = (h + 0x6D2B79F5) >>> 0; let x = h; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  try { return f(); } finally { Math.random = R; }
+}
+// 레이블이 영입할 만한 소속 없는 음악가가 모자라면 지망생들이 새로 활동을 시작한다 (업계 목록에 들어간다 — label.js lbActs0)
+//   밴드: 지망생 4~5명이 소속 없이 (tpDebut). 싱어송라이터: 기타 · 키보드를 치며 노래도 하는 지망생 한 명 (17세부터 — 밴드가 데뷔하는 나이와 같게)
+//   싱어송라이터 실력은 기획사 솔로 가수와 같은 눈금으로 (tpSk 'solo' — 기타 · 키보드 실력으로)
+function npcIndie(s, type) {
+  if (type === 'band') return tpDebut(s, 'band', true);
+  tpEnsure(s);
+  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && !s.people[r.id] && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && y - r.by >= TP.deb.band[0]);
+  if (!C.length) return null;
+  const r = U.pick(C);
+  tpGone(s, r); s.tp.L = s.tp.L.filter(x => x !== r);
+  return npcMake(s, 'solo', true, { n: r.n, g: r.g, by: r.by, sk: tpSk('solo', r.sk[r.pt][0]), ag: '소속 없음' });
+}
+// 회사 · 레이블을 떠난 그룹 · 음악가는 업계 목록으로 돌아간다 (company.js hireEnd · label.js lbRelease — coNpcBack). o: { f, n 이름, g, by, mb 멤버 이름, pi 멤버 사람 id, ag 소속, fans, sk 실력, dy 데뷔한 해, io }
+//   데뷔한 지 2년이 안 됐으면 신인, 아니면 시기는 처음 만든 인물처럼 섞는다 (npcMake). 팬은 회사에서 모은 그대로
+//   n.pi: 멤버는 사람으로 남아 있다 — 다음에 이 팀을 다시 데려오면 새로 만들지 않고 그 사람들을 쓴다 (company.js hireSeedGroup · label.js lbMakeAct)
+function npcBack(s, o) {
+  if (!npcOn(s) || !NPC_F[o.f]) return null;
+  const n = npcMake(s, o.f, calY(s) - o.dy < 2, { n: o.n, g: o.g, by: o.by, sk: o.sk != null ? o.sk : 52, ag: o.ag, mb: o.mb, io: o.io });
+  if (o.pi && o.pi.length) n.pi = o.pi.slice();
+  npcSetFans(n, Math.max(1, o.fans || 0));
+  return n;
+}

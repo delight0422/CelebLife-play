@@ -36,31 +36,64 @@ function lbLiveM(s) { return 1 + 0.4 * lbLivec(s); }
 function lbLiveDm(s) { return typeof bandLb === 'function' && bandLb(s) ? 1 + 0.15 * lbLivec(s) : 1; }
 
 // ───── 영입 후보 ─────
-// 헤드헌터가 좋을수록 팬이 많은 음악가까지 찾아오고(곡선), 스타성이 높은 쪽을 골라 온다. 열에 하나쯤은 아이돌로 활동하던 가수 — 레이블과는 결이 달라 영입 문턱이 오른다 (CO_FIT)
-//   돌려주는 값: { id, name, type, ids: 멤버 id, fans, sig: 컨셉, star, act: 활동한 햇수, rel: 낸 곡 수 }. 멤버는 업계 사람(x.co.role 'cand' — 계약하지 않으면 coClean이 지운다)
-function lbMakeAct(s, t) {
-  const tier = coTier(t, 'label'), hc = coHHc(coHHSc(s, 'label')), r = Math.random(), type = r < 0.6 ? 'band' : r < 0.9 ? 'ssw' : 'idol';
-  const fans = Math.round(Math.pow(10, U.fl(2.8, 3.9 + tier * 0.35 + 0.45 * hc)) * (type === 'band' ? 1 : 0.7));
-  const base = U.clamp(Math.round(22 + Math.log10(fans) * 7 + U.normal(0, 6)), 18, 88), act = U.int(1, 6);
-  const parts = type === 'band' ? BAND_NEED.concat(U.chance(0.3) ? ['keyboard'] : []) : type === 'ssw' ? [U.pick(['guitar', 'guitar', 'keyboard'])] : ['vocal'];
-  const ids = [];
-  for (const k of parts) {
-    const x = makeIndustry(s, type === 'band' ? '밴드 멤버' : type === 'idol' ? '솔로 가수' : '싱어송라이터', { age: U.int(21, 33), aff: 40 });
-    const L = U.clamp(base + U.int(-8, 8), 10, 92), sk = (kk, l) => { if (!learnSkill(s, x, kk, l) && x.sk[kk]) x.sk[kk].lv = Math.max(x.sk[kk].lv, l); if (x.sk[kk]) { x.sk[kk].best = x.sk[kk].lv; x.sk[kk].pot = Math.min(100, Math.max(x.sk[kk].pot || 0, Math.round(x.sk[kk].lv + U.int(4, 22)))); } };
-    sk(k, L);
-    if (k === 'vocal' || type !== 'band') sk('vocal', Math.max(10, L + (type === 'band' ? 0 : U.int(-4, 6)))); else if (U.chance(0.4)) sk('vocal', Math.max(5, Math.round(L * U.fl(0.3, 0.7))));
-    if (type === 'ssw' || (type === 'band' && U.chance(0.35))) sk('compose', Math.max(8, Math.round(L * U.fl(0.6, 1.05))));
-    if (type === 'idol') sk('dance', Math.max(10, L + U.int(-6, 6)));
-    x.co = { f: 'label', role: 'cand', kind: 'band', part: k };
-    ids.push(x.id);
-  }
-  const P = ids.map(id => s.people[id]);
-  let star = Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
-  // 헤드헌터가 고른 후보는 스타성이 높은 쪽으로 (곡선만큼의 가능성으로 한 번 더 뽑아 높은 쪽)
-  if (U.chance(0.9 * hc)) star = Math.max(star, Math.round(U.clamp(U.int(35, 80) + U.normal(0, 8), 10, 98)));
-  const name = type === 'band' ? freshName(() => U.pick(BAND_NAMES)) : P[0].name;
-  return { id: 'a' + U.uid(), name, type, ids, fans, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) };
+// 헤드헌터가 좋을수록 팬이 많은 음악가까지 찾아오고(곡선), 스타성이 높은 쪽을 골라 온다. 아이돌로 활동하던 가수는 레이블과 결이 달라 영입 문턱이 오른다 (CO_FIT)
+// v286: 영입 후보는 업계 목록에 있는 소속 없는 밴드 · 솔로 가수다 (npc.js — 이름 · 멤버 · 팬 그대로. 계약하면 업계 목록에서 빠지고, 계약이 끝나면 소속 없이 돌아간다 — lbRelease)
+//   사용자: (그 자리에서 새로 만들던 영입 후보를 업계 목록에서 데려올까 묻자) "업계 목록에서 데려온다"
+//   찾는 범위: 쉬는 중이 아닌 소속 없는 밴드 · 솔로 가수 가운데 팬이 lbFanCap 이하인 팀 (예전 후보 팬의 윗값 그대로 — 10^(3.9 + 크기 × 0.35 + 0.45 × 헤드헌터 곡선), 솔로는 0.7배)
+//   모자라면 지망생들이 새로 활동을 시작한다 (npc.js npcIndie — 밴드 2 : 싱어송라이터 1. 예전 후보의 밴드 · 싱어송라이터 몫 60 : 30과 같게. 업계 목록에 들어간다)
+//   종류: 밴드 · 싱어송라이터 · 아이돌로 활동하던 가수 (기획사 연습생에서 데뷔한 솔로 가수 — n.io. 예전에는 열에 하나를 그 자리에서 만들었다)
+//   헤드헌터가 고른 후보는 스타성이 높은 쪽으로: 곡선만큼의 가능성으로 한 팀을 더 보고 높은 쪽 (찾은 팀이 남을 때만. 예전에는 스타성을 한 번 더 뽑았다)
+// v287: 영입 후보 실력 바탕에 더하는 만큼. 업계 목록에서 데려오면서(v286) 후보 실력이 예전보다 1쯤 낮아져(45.9 → 44.8) 레이블 첫 성공이 42.4 → 34.9%가 됐다
+//   사용자: (맞출까 묻자) "맞추고 공개". 봇(레이블 1,500개): 0 34.9% · 1.5 41.8% · 3(헤드헌터가 세 팀까지 견줌과 함께) 53.0% · 헤드헌터가 세 팀까지 견줌만 34.0%
+const LB_SK = 1.5;
+function lbFanCap(t, hc, band) { return Math.pow(10, 3.9 + coTier(t, 'label') * 0.35 + 0.45 * hc) * (band ? 1 : 0.7); }
+// 예전에 우리 레이블 · 회사에 있던 멤버(n.pi)가 지금 다른 일로 내 회사에 있으면 그 팀은 빼고 본다 (후보 표시만 남은 사람은 괜찮다 — 후보 창이 닫히지 않고 사라졌을 때)
+function lbBusy(x) { return !!(x && x.co && x.co.role !== 'cand'); }
+function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f === 'solo') && n.ag === '소속 없음' && n.ph !== 'rest' && npcFans(n) <= lbFanCap(t, hc, n.f === 'band') && !(n.pi || []).some(id => lbBusy(s.people[id]))); }
+//   돌려주는 값: { id, npc 업계 인물 id, name, type, ids: 멤버 id, fans, sig: 컨셉, star, act: 활동한 햇수, rel: 낸 곡 수 }. 멤버는 업계 사람(x.co.role 'cand' — 계약하지 않으면 coClean이 지운다)
+//   같은 음악가는 다시 봐도 같은 멤버 · 나이 · 재능 · 실력 · 컨셉이다 (npc.js npcSeeded — 그 인물 id에서 정한 난수). 예전에 우리 회사에 있던 멤버는 그 사람 그대로 (n.pi — coClean이 지우지 않는다)
+//   실력 바탕은 예전처럼 팬 자릿수에서 (22 + 자릿수 × 7). 예전의 운(표준편차 6) 자리에 그 음악가의 업계 실력 순위(npcZ — ±2.5) × 6, 거기에 LB_SK (v287)
+//   멤버 나이: 밴드는 17~24세에 데뷔한 것으로, 솔로 가수는 기록에 있는 나이 그대로 (예전에는 모두 21~33세)
+//   활동한 햇수: 밴드는 데뷔한 해에서. 솔로 가수는 기록에 데뷔한 해가 없어 시기로 어림한다 (npc.js npcMake와 같은 눈금 — 신인 0 · 떠오름 3 · 전성기 7 · 내리막 12년)
+function lbMakeAct(s, t, n) {
+  // 멤버 이름이 없는 예전 밴드 기록은 정한 난수를 쓰기 전에 이름을 지어 남긴다 (안에서 지으면 처음 볼 때만 난수를 더 써서, 다음에 볼 때 멤버 나이 · 재능 · 실력이 달라진다 — 켄고 검수)
+  if (n.f === 'band') npcMb(s, n);
+  return npcSeeded(n.id + ':lb', () => {
+    const type = n.f === 'band' ? 'band' : n.io ? 'idol' : 'ssw', fans = Math.round(npcFans(n)), ids = [];
+    const base = U.clamp(Math.round(22 + Math.log10(Math.max(100, fans)) * 7 + 6 * npcZ(n) + LB_SK), 18, 88);
+    const act = type === 'band' ? Math.max(0, calY(s) - n.by) : ({ rookie: 0, rise: 3, peak: 7, fall: 12 }[n.ph] || 0) + U.int(0, 2);
+    (type === 'band' ? npcMb(s, n).slice(0, NPC_PARTS.length) : [n.n]).forEach((nm, i) => {
+      const k = type === 'band' ? NPC_PARTS[i] : type === 'ssw' ? U.pick(['guitar', 'guitar', 'keyboard']) : 'vocal', o = n.pi && s.people[n.pi[i]];
+      if (o && !o.alive) return;
+      if (o && !lbBusy(o)) { o.co = { f: 'label', role: 'cand', kind: 'band', part: o.sk[k] ? k : ['vocal'].concat(NPC_PARTS).find(p => o.sk[p]) || k, old: 1 }; ids.push(o.id); return; }
+      const x = makeIndustry(s, type === 'band' ? '밴드 멤버' : type === 'idol' ? '솔로 가수' : '싱어송라이터', { id: 'p' + n.id + i, name: nm, g: type === 'band' ? npcNameG(nm) || (U.chance(0.5) ? '여' : '남') : n.g, by: type === 'band' ? n.by - U.int(17, 24) : n.by, aff: 40 });
+      const L = U.clamp(base + U.int(-8, 8), 10, 92), sk = (kk, l) => { if (!learnSkill(s, x, kk, l) && x.sk[kk]) x.sk[kk].lv = Math.max(x.sk[kk].lv, l); if (x.sk[kk]) { x.sk[kk].best = x.sk[kk].lv; x.sk[kk].pot = Math.min(100, Math.max(x.sk[kk].pot || 0, Math.round(x.sk[kk].lv + U.int(4, 22)))); } };
+      sk(k, L);
+      if (k === 'vocal' || type !== 'band') sk('vocal', Math.max(10, L + (type === 'band' ? 0 : U.int(-4, 6)))); else if (U.chance(0.4)) sk('vocal', Math.max(5, Math.round(L * U.fl(0.3, 0.7))));
+      if (type === 'ssw' || (type === 'band' && U.chance(0.35))) sk('compose', Math.max(8, Math.round(L * U.fl(0.6, 1.05))));
+      if (type === 'idol') sk('dance', Math.max(10, L + U.int(-6, 6)));
+      x.co = { f: 'label', role: 'cand', kind: 'band', part: k };
+      ids.push(x.id);
+    });
+    if (!ids.length) return null;
+    const P = ids.map(id => s.people[id]), star = Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
+    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) };
+  });
 }
+// 영입 후보 고르기: 찾는 범위에서 섞어 want팀 (모자라면 지망생들이 새로 시작한다)
+function lbScout(s, t, want) {
+  if (!npcOn(s)) npcInit(s);
+  const hc = coHHc(coHHSc(s, 'label')), C = U.shuffle(lbFree(s, t, hc)), A = [];
+  for (let i = C.length; i < want; i++) { const n = npcIndie(s, U.chance(2 / 3) ? 'band' : 'ssw') || npcIndie(s, 'band'); if (n) C.push(n); }
+  while (A.length < want && C.length) {
+    let a = lbMakeAct(s, t, C.shift());
+    if (a && C.length > want - A.length - 1 && U.chance(0.9 * hc)) { const b = lbMakeAct(s, t, C.shift()); if (b && b.star > a.star) { coClean(s, a.ids, []); a = b; } else if (b) coClean(s, b.ids, []); }
+    if (a) A.push(a);
+  }
+  return A;
+}
+// 활동한 햇수 (올해 시작한 음악가는 '1년 안')
+function lbActYr(a) { return a.act > 0 ? `${a.act}년` : '1년 안'; }
 // v270: 대표 컨셉은 그 음악가에게 맞는 것(잘 어울린다 · 무난하다)에서 고른다. 예전엔 나이를 보지 않고 아무거나 골라 20대 후반 밴드가 '하이틴'이 되기도 했다
 //   맞는 것이 없으면 나이에만 맞는 것, 그것도 없으면 아무거나. 인디 밴드 · 싱어송라이터는 '큐티'를 빼고 (예전처럼)
 function lbSigPick(s, P, type) { const fit = TRENDS.filter(c => type === 'idol' || c !== '큐티'), fw = c => albFit(s, P, c); return U.pick([fit.filter(c => fw(c) === '잘 어울린다' || fw(c) === '무난하다'), fit.filter(c => fw(c) !== '나이에 안 맞는다'), fit].find(L => L.length)); }
@@ -96,7 +129,10 @@ function lbSign(s, t, a, cut) {
   const P = lbActP(s, a), bonus = lbBonus(a.fans);
   const g = { id: 'g' + U.uid(), kind: 'band', lf: 'label', solo: a.type === 'band' ? 0 : 1, lbType: a.type, sigOK: 1, name: a.name, fandom: U.pick(FANDOM_NAMES), members: a.ids.slice(), pos: Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])), sig: a.sig, star: a.star,
     f: { kr: a.fans, jp: 0, us: 0 }, f0: a.fans, t0: s.t, months: 0, debuted: true, debutT: s.t - a.act * 12, debutY: calY(s) - a.act, cut, cEnd: LB_TERM, debt: bonus, paid: 0, cbCount: a.rel, cb0: a.rel, promo: 0, nextCb: U.int(1, 3), cbQ: false, mo: U.normal(0, 4), flops: 0, yearBest: 0, best: 0, peakF: a.fans, disc: [], aw: [] };
-  for (const x of P) { x.co.role = 'art'; x.co.gid = g.id; x.co.since = s.t; x.job = a.type === 'band' ? '밴드 멤버' : a.type === 'idol' ? '솔로 가수' : '싱어송라이터'; ernAdd(s, x, bonus / P.length); }
+  for (const x of P) { x.co.role = 'art'; x.co.gid = g.id; x.co.since = s.t; delete x.co.old; x.job = a.type === 'band' ? '밴드 멤버' : a.type === 'idol' ? '솔로 가수' : '싱어송라이터'; ernAdd(s, x, bonus / P.length); }
+  // v286: 업계 목록에서 빠진다 (그때 업계 실력은 남겨 둔다 — 계약이 끝나 돌아갈 때 쓴다, company.js coNpcBack)
+  const n = a.npc && npcBy(s, a.npc);
+  if (n) { g.nsk = n.sk; s.npc.L.splice(s.npc.L.indexOf(n), 1); }
   t.groups.push(g);
   coOut(t, bonus, '계약금', 'label');
   (s.usedNames = s.usedNames || []).push(a.name);
@@ -113,7 +149,9 @@ function lbStayP(s, t, g, x) {
   return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + (coHH(s, 'label') ? 0.1 * coHHPers(s, 'label') : 0), 0.05, 0.95) * 100) / 100;
 }
 // 계약이 끝난다 (해지 · 재계약 불발 · 레이블 정리): 해체가 아니라 레이블을 떠나 따로 활동한다 (company.js coDisband가 레이블 음악가면 여기로 보낸다)
+// v286: 업계 목록으로 소속 없이 돌아간다 (팬 · 멤버 그대로 — company.js coNpcBack)
 function lbRelease(s, t, g, why, quiet) {
+  coNpcBack(s, g, '소속 없음');
   for (const x of coP(s, g.members)) x.co = null;
   t.groups = t.groups.filter(y => y !== g);
   t.past.push({ name: g.name, kind: g.kind, lf: 'label', y0: calY(s) - Math.floor(g.months / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why });
@@ -124,20 +162,19 @@ E({
   id: 'co_lscout', cat: '레이블', title: '영입 후보', tag: 'career',
   cond: s => coOn(s) && !!coT(s).f.label,
   init(s, d) {
-    const t = coT(s), hh = coHH(s, 'label'), A = [];
+    const t = coT(s), hh = coHH(s, 'label');
     if (!LB_CUTS.includes(d.cut)) d.cut = LB_CUTS[0];
-    for (let i = U.int(3, 4) + (hh ? (lv(hh, 'scout') >= 60 ? 2 : 1) : 0); i > 0; i--) A.push(lbMakeAct(s, t));
-    d.acts = A;
+    d.acts = lbScout(s, t, U.int(3, 4) + (hh ? (lv(hh, 'scout') >= 60 ? 2 : 1) : 0));
   },
   tbl: (s, d) => {
     const t = coT(s), v = coViewer(s, 'cast', null, 'label'), hh = coHH(s, 'label');
     const rows = d.acts.map(a => { const p = lbSignP(s, t, a, d.cut), P = lbActP(s, a); return { k: a.id, tr: a.sig === s.trend, cells: {
-      n: [a.name, a.type === 'band' ? `「${a.name}」` : a.name], kind: [a.type, a.type === 'band' ? `밴드 ${P.length}명` : a.type === 'idol' ? '솔로 가수' : '싱어송라이터'], c: [a.sig, a.sig], fans: [a.fans, fmtFans(a.fans)], yr: [a.act, `${a.act}년 · ${a.rel}곡`],
+      n: [a.name, a.type === 'band' ? `「${a.name}」` : a.name], kind: [a.type, a.type === 'band' ? `밴드 ${P.length}명` : a.type === 'idol' ? '솔로 가수' : '싱어송라이터'], c: [a.sig, a.sig], fans: [a.fans, fmtFans(a.fans)], yr: [a.act, `${lbActYr(a)} · ${a.rel}곡`],
       pw: coCellG(grade5(v, lbActPow(s, a), 'q', 'scout'), 'q'), st: hh ? coCellG(grade5(hh, a.star, 'pot', 'scout')) : [0, '-'], bn: [lbBonus(a.fans), fmtWon(lbBonus(a.fans))], p: [p, fmtPct(p)] } }; });
     return { cols: [['n', '이름'], ['kind', '종류'], ['c', '컨셉'], ['fans', '팬'], ['yr', '활동'], ['pw', '실력']].concat(hh ? [['st', '스타성']] : [], [['bn', '계약금'], ['p', '받아들일 가능성']]), rows };
   },
-  text: (s, d) => { const t = coT(s), hh = coHH(s, 'label'); return `영입 제안을 보낼 음악가를 체크하자. 레이블 몫 ${pctN(d.cut)} · 계약 ${yrs(LB_TERM)}. 계약금은 레이블이 먼저 주고, 그 음악가의 정산 몫에서 돌려받는다.${hh ? `\n헤드헌터 ${josa(hh.name, '이가')} 후보를 추려 왔고, 계약하면 직접 만나 설득한다.` : '\n헤드헌터가 없어 내가 직접 찾아보고 설득한다.'}\n\n소속 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`; },
-  form: (s, d) => { const t = coT(s); return d.acts.map(a => ({ k: a.id, type: 'check', label: lbActLabel(s, a), tr: a.sig === s.trend, sub: `팬 ${fmtFans(a.fans)} · 활동 ${a.act}년 · 계약금 ${fmtWon(lbBonus(a.fans))} · 받아들일 가능성 ${fmtPct(lbSignP(s, t, a, d.cut))}` })); },
+  text: (s, d) => { const t = coT(s), hh = coHH(s, 'label'); if (!d.acts.length) return '소속 없는 음악가 가운데 지금 영입할 만한 사람을 찾지 못했다.'; return `영입 제안을 보낼 음악가를 체크하자. 레이블 몫 ${pctN(d.cut)} · 계약 ${yrs(LB_TERM)}. 계약금은 레이블이 먼저 주고, 그 음악가의 정산 몫에서 돌려받는다.${hh ? `\n헤드헌터 ${josa(hh.name, '이가')} 후보를 추려 왔고, 계약하면 직접 만나 설득한다.` : '\n헤드헌터가 없어 내가 직접 찾아보고 설득한다.'}\n\n소속 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`; },
+  form: (s, d) => { const t = coT(s); return d.acts.map(a => ({ k: a.id, type: 'check', label: lbActLabel(s, a), tr: a.sig === s.trend, sub: `팬 ${fmtFans(a.fans)} · 활동 ${lbActYr(a)} · 계약금 ${fmtWon(lbBonus(a.fans))} · 받아들일 가능성 ${fmtPct(lbSignP(s, t, a, d.cut))}` })); },
   cancel: (s, d) => { for (const a of (d && d.acts) || []) coClean(s, a.ids, []); return '이번엔 영입 제안을 보내지 않았다.'; },
   submit(s, d, v) {
     const t = coT(s), pick = d.acts.filter(a => v[a.id]), room = LB_ACT_CAP[coTier(t, 'label')] - lbActs(t).length, cost = pick.reduce((x, a) => x + lbBonus(a.fans), 0);
