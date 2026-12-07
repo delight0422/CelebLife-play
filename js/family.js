@@ -298,6 +298,8 @@ function continueAs(s, kidId) {
   ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone;
   // v257: 물가 · 금리도 같은 세상이라 그대로 이어진다 (물가 지수는 연도에 묶여 있다). 내 돈 굴리기만 처음(예금)으로
   ns.econ = JSON.parse(JSON.stringify(econOf(s))); ns.econ.inv = 'dep'; ns.econ.myR = 1; ns.econ.myM = 0; econSync(ns);
+  // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)
+  if (typeof npcCarry === 'function') npcCarry(s, ns);
   if (ka >= 19) { ns.edu.graduated = true; ns.money = ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4; }
   // 이미 지나간 나이의 정해진 사건은 다시 일어나지 않게 한다
   const passed = { dol: 1, can_schedule: 7, school_start: 7, english_class: 9, jp_class: 13, job_exp_kid: 7, job_exp: 15, club: 17, hs_choice: 16, college: 19, leave_home: 20, best_friend: 8 };

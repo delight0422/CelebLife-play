@@ -66,6 +66,9 @@ function npcMake(s, f, rookie, o) {
   if (o && o.mb) n.mb = o.mb;
   // v286: 기획사 연습생에서 데뷔한 솔로 가수 (레이블이 영입할 때 '아이돌로 활동하던 가수'로 본다 — label.js)
   if (o && o.io) n.io = 1;
+  // v290: 그 사람(팀은 멤버들)을 세계에 둔다 (n.pi — 팀은 멤버 이름 n.mb와 같은 차례). 풀에서 데뷔했거나 내 회사에서 돌아온 사람이면 그 사람들 (o.pi)
+  //   활동을 시작한 해: 신인은 올해 (팀의 결성한 해는 0~3년 앞일 수 있다 — 켄고 검수), 팀은 결성한 해, 한 사람은 데뷔한 해 (내 회사 · 레이블에서 돌아온 사람은 돌아온 해 — o.ys)
+  wPpl(s, n, o && o.pi, o && o.ys != null ? o.ys : rookie ? y : F.team ? n.by : y - yrs);
   // v283: 업계 가수는 지금까지 활동해 온 것처럼 팬을 쌓아서 시작한다 (인기는 그 팬 수에서 나온다)
   if (NPC_FANM[f]) npcCareer(n, rookie ? 0 : yrs);
   s.npc.L.push(n);
@@ -176,12 +179,18 @@ function npcMonth(s) {
   npcClashTick(s);
   npcApproach(s);
 }
-function npcOut(s, n, line) {
-  npcNews(s, n, line, true);
+// v292: die — 세상을 떠나 끝나는 활동 (세계의 나이 듦 — wGone): 끝난 활동은 'die'로, '업계를 떠났다' 줄 대신 소식 한 줄. 라이벌 · 가까운 사이면 관심을 꺼도 사이 말과 함께 (켄고 검수)
+//   poss — 소식 문장에 주어가 따로 있을 때 (npcNews)
+function npcOut(s, n, line, die, poss) {
   // v232: 라이벌로 지낸 기간에 맞춰 말한다 (n.rkT: 그 사이가 된 달. 예전 저장에는 없다). 1년 안 · 4년 안 · 그보다 오래
   const ry = n.rkT != null ? (s.t - n.rkT) / 12 : null, rv = ry == null ? ' 서로 겨루던 상대였다.' : ry < 1 ? ' 얼마 전 맞붙었던 상대였다.' : ry < 4 ? ' 한동안 겨뤄 온 상대였다.' : ' 오래 겨뤄 온 상대였다.';
+  if (die && n.rk) addLog(s, `${NPC_F[n.f].ic} ${poss ? n.n + '의' : josa(n.n, '이가')} ${line}${n.rk === 'rival' ? rv : ' 가깝게 지내던 사이였다.'}`, 'news');
+  else npcNews(s, n, line, true, poss);
+  if (die) { s.npc.L.splice(s.npc.L.indexOf(n), 1); wEnd(s, n, 'die'); return; }
   if (n.rk || n.fol) addLog(s, `${NPC_F[n.f].ic} ${josa(n.n, '이가')} 업계를 떠났다.${n.rk === 'rival' ? rv : n.rk ? ' 가깝게 지내던 사이였다.' : ''}`, 'news');
   s.npc.L.splice(s.npc.L.indexOf(n), 1);
+  // v290: 지우지 않고 세계의 끝난 활동으로 남긴다. 그 사람(멤버)들은 은퇴한 사람으로 세계에 남는다
+  wEnd(s, n, 'out');
 }
 // ───── 나와의 사이 ─────
 // 내가 지금 활동하는 분야 (아이돌 · 기획사 밴드 연습생은 데뷔한 뒤부터)
@@ -725,8 +734,10 @@ function tpDebut(s, f, free) {
   if (M.length > 1) o.mb = M.map(x => x[0].n);
   o.sk = tpSk(f, M.reduce((p, x) => p + x[1], 0) / M.length);
   const ids = M.map(x => x[0].id);
-  for (const x of M) tpGone(s, x[0]);
+  // v290: 데뷔한 사람은 풀을 떠나 세계의 사람으로 남는다 (번호 · 이름 · 얼굴 · 성격 · 재능 · 특기 그대로 — wFromTp). 업계 기록은 그 번호로 잇는다 (n.pi)
+  for (const x of M) { tpGone(s, x[0]); wFromTp(s, x[0]); }
   s.tp.L = L.filter(r => !ids.includes(r.id));
+  o.pi = ids;
   return npcMake(s, f, true, o);
 }
 // ───── v286: 연습생 풀 3단계 — 내 동기 · 데뷔조 · 밴드 사람 · 버츄얼 아이돌 동기도 풀에서 ─────
@@ -866,16 +877,244 @@ function npcIndie(s, type) {
   const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && !s.people[r.id] && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && y - r.by >= TP.deb.band[0]);
   if (!C.length) return null;
   const r = U.pick(C);
-  tpGone(s, r); s.tp.L = s.tp.L.filter(x => x !== r);
-  return npcMake(s, 'solo', true, { n: r.n, g: r.g, by: r.by, sk: tpSk('solo', r.sk[r.pt][0]), ag: '소속 없음' });
+  tpGone(s, r); wFromTp(s, r); s.tp.L = s.tp.L.filter(x => x !== r);
+  return npcMake(s, 'solo', true, { n: r.n, g: r.g, by: r.by, sk: tpSk('solo', r.sk[r.pt][0]), ag: '소속 없음', pi: [r.id] });
 }
 // 회사 · 레이블을 떠난 그룹 · 음악가는 업계 목록으로 돌아간다 (company.js hireEnd · label.js lbRelease — coNpcBack). o: { f, n 이름, g, by, mb 멤버 이름, pi 멤버 사람 id, ag 소속, fans, sk 실력, dy 데뷔한 해, io }
 //   데뷔한 지 2년이 안 됐으면 신인, 아니면 시기는 처음 만든 인물처럼 섞는다 (npcMake). 팬은 회사에서 모은 그대로
 //   n.pi: 멤버는 사람으로 남아 있다 — 다음에 이 팀을 다시 데려오면 새로 만들지 않고 그 사람들을 쓴다 (company.js hireSeedGroup · label.js lbMakeAct)
 function npcBack(s, o) {
   if (!npcOn(s) || !NPC_F[o.f]) return null;
-  const n = npcMake(s, o.f, calY(s) - o.dy < 2, { n: o.n, g: o.g, by: o.by, sk: o.sk != null ? o.sk : 52, ag: o.ag, mb: o.mb, io: o.io });
-  if (o.pi && o.pi.length) n.pi = o.pi.slice();
+  // v290: 멤버 사람 번호(pi)는 npcMake가 세계에 이어 둔다 (그 사람들의 가벼운 기록도 — wPpl). 업계 목록의 활동은 돌아온 해에 다시 시작한다 (내 회사 · 레이블에 있던 동안은 지난 활동에 넣지 않는다)
+  const n = npcMake(s, o.f, calY(s) - o.dy < 2, { n: o.n, g: o.g, by: o.by, sk: o.sk != null ? o.sk : 52, ag: o.ag, mb: o.mb, io: o.io, pi: o.pi && o.pi.length ? o.pi : null, ys: calY(s) });
   npcSetFans(n, Math.max(1, o.fans || 0));
   return n;
+}
+// ───── v291: 자녀로 이어 하기 — 업계 · 연습생 풀 · 세계를 넘긴다 (family.js continueAs) ─────
+// 사용자 (기획서): 자녀에게 넘겨도 사람 · 회사 · 학교 · 그룹 · 작품 · 기록이 그대로 이어진다 (예전에는 업계 · 풀이 통째로 새로 만들어졌다)
+//   자녀의 달 번호(ns.t — 자녀 나이 × 12)는 부모(s.t)와 다르고 달력(연 · 월)은 같다. 그래서 '몇 번째 달' 값만 D = ns.t − s.t만큼 옮긴다 (기간 · 개월 수 · 연도는 그대로)
+//     업계: 한 달을 마친 달(mt) · 컴백을 미리 정한 달(pt) · 기록마다 시기가 된 달(pt) · 히트 낸 달(hitT) · 낸 곡의 달(rl.t) · 미리 정한 컴백(cb.t · cb.rl.t). 풀: 한 달을 마친 달(mt) · 만든 달(t0) · 기획사에 들어간 달(am)
+//     옮긴 뒤에도 그달을 마친 것으로 남는다 (mt = ns.t) — 넘긴 달을 다시 하지 않는다
+//   나와의 관계(아는 사람 · 관심 · 사이 · 라이벌 · 동기 · 소식에 나온 달 · 응원 · 맞대결 · 데뷔 동기 · 내 오디션에서 본 것)는 지운다 — 자녀는 처음 만나는 사이다
+//   세계(s.w)는 달 값이 없어 그대로 넘긴다 (사람 번호 차례 c도 이어져 번호가 겹치지 않는다)
+function npcCarry(s, ns) {
+  const D = ns.t - s.t, sh = (o, k) => { if (o && typeof o[k] === 'number') o[k] += D; };
+  if (npcOn(s)) {
+    const N = ns.npc = s.npc, seen = new Set();
+    sh(N, 'mt'); sh(N, 'pt');
+    delete N.nm; delete N.nc; delete N.debT; delete N.cl; delete N.cw;
+    N.deb = {};
+    for (const n of N.L) {
+      sh(n, 'pt'); sh(n, 'hitT');
+      // 같은 곡 기록을 두 번 옮기지 않게 (미리 정한 컴백의 곡이 낸 곡과 같은 것일 수 있다)
+      for (const o of [n.rl, n.cb, n.cb && n.cb.rl]) if (o && !seen.has(o)) { seen.add(o); sh(o, 't'); }
+      for (const k of ['kn', 'fol', 'rk', 'rkT', 'nt', 'chT']) delete n[k];
+      n.r = 0;
+    }
+  }
+  if (tpOn(s)) {
+    const P = ns.tp = s.tp;
+    sh(P, 'mt'); sh(P, 't0');
+    for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
+  }
+  if (wOn(s)) ns.w = s.w;
+  // 창을 내려 둔 채 끝난 오디션 · 영입 후보(진짜 사람 'cand')는 정리한다 — 남아 있으면 같은 번호의 풀 기록이 자녀 인생 내내 어디에도 못 간다 (company.js coClean, 켄고 검수)
+  if (typeof coClean === 'function' && ns.people) coClean(ns, Object.keys(ns.people), []);
+}
+// ───── 세계 (14 세계 · 교육 개편 — 14-1 세계 바탕, v290) ─────
+// 사용자 (2026-12-07 기획서): 게임 속 사람 · 회사 · 학교가 내가 무엇을 하든 스스로 자라고 바뀌는 세계. 한 번 생긴 사람은 200년이 지나도 지워지지 않는다
+//   자세한 기록 모양 · 규칙 · 숫자는 저장소의 세계-설계.md. 아티팩트의 index.html을 고치지 않으려고 새 파일 대신 여기에 둔다
+// s.w: { v 기록 형식, id 세계 번호(자녀에게 넘겨도 그대로), y0 세계를 만든 해, ti 재능 순서, c 사람 번호 차례, P 사람(가벼운 기록), T 업계 목록을 떠난 활동 }
+//   P[번호]: { id, n 이름, g 성별, by 태어난 해, j 하는 일(업계 분야), tm 지금 활동(업계 기록 id), ys 그 활동을 시작한 해, pt 밴드 파트,
+//             st 1 은퇴 · 2 세상을 떠남, dy 세상을 떠난 해, h 지난 활동 [[시작한 해, 끝난 해, 끝난 활동 열쇠(T의 열쇠 — 팀이 아직 활동 중이면 그 업계 기록 id, 팀이 끝나면 T에 생긴다)], …], lk 외모 · tr 성격 · tl 재능 · sk { 특기: [레벨, 한계] } · so 환생 (아는 것만) }
+//     같은 번호의 진짜 사람(s.people — 내가 만난 사람)이 있으면 그쪽이 먼저다 (wGet). 가벼운 기록은 남겨 두고, 진짜 사람에게서 알게 된 것을 채운다 (wSeen)
+//   T[업계 기록 id]: { f 분야, n 이름, by 결성한 해(팀) · 태어난 해(한 사람), ag 소속, pi 끝날 때의 멤버, y1 떠난 해, why 'out' 은퇴 · 해체 · 'co' 내 회사로 · 'lb' 내 레이블로 · 'die' 세상을 떠나 끝남, fans, sk }
+//   사람 번호: 새로 생기는 세계 사람은 'h' + 차례 번호(36진수 — 200년에 60만 명이 생겨도 겹치지 않는다). 연습생 풀에서 온 사람은 풀 번호 그대로
+//   ar 보관함 묶음 이름들 · aq 아직 보관함에 다 쓰지 못한 묶음 { 묶음 이름: { v, y 옮긴 해, P, T } } (v293 — wArc)
+const W_V = 1;
+function wOn(s) { return !!(s && s.w && s.w.P); }
+// 새 세계의 사람 번호 차례는 이미 있는 진짜 사람(s.people — 예전 세계에서 진짜 사람이 된 'h' 번호)의 다음부터 (번호가 겹치지 않게 — 켄고 검수)
+function wEnsure(s) {
+  if (wOn(s)) return s.w;
+  let c = 0;
+  for (const id in s.people || {}) if (/^h[0-9a-z]+$/.test(id)) c = Math.max(c, parseInt(id.slice(1), 36) || 0);
+  s.w = { v: W_V, id: 'w' + U.uid(), y0: calY(s), ti: TALENT_IDS.slice(), c, P: {}, T: {} };
+  return s.w;
+}
+function wGet(s, id) { return id == null ? null : (s.people && s.people[id]) || (wOn(s) && s.w.P[id]) || null; }
+function wNew(s, o) { const w = wEnsure(s), r = Object.assign({ id: 'h' + (++w.c).toString(36) }, o); w.P[r.id] = r; return r; }
+// 재능: s.w.ti 차례로 두 자리씩 (연습생 풀과 같은 꼴 — tpTlW · tpTal)
+function wTlW(s, tal) { return s.w.ti.map(k => String(Math.round(U.clamp(Number.isFinite(tal[k]) ? tal[k] : 45, 0, 99))).padStart(2, '0')).join(''); }
+function wTal(s, r) { const o = {}; s.w.ti.forEach((k, i) => { const v = r.tl.substr(i * 2, 2); if (v !== '') o[k] = +v; }); for (const k of TALENT_IDS) if (o[k] == null) o[k] = 45; return o; }
+function wLook(r) { const L = r.g === '여' ? LOOKS_F : LOOKS_M; return typeof r.lk === 'number' ? L[r.lk % L.length] : r.lk; }
+// 풀 기록 → 세계의 사람 (데뷔할 때 — tpDebut · npcIndie). 번호 · 이름 · 얼굴 · 성격 · 재능 · 특기 · 환생 그대로. 풀 기록은 부른 쪽이 풀에서 뺀다
+function wFromTp(s, r) {
+  const w = wEnsure(s), x = { id: r.id, n: r.n, g: r.g, by: r.by };
+  if (r.lk != null) x.lk = r.lk;
+  if (r.tr) x.tr = r.tr;
+  if (r.tl) x.tl = typeof r.tl === 'string' && s.tp.ti.join() === w.ti.join() ? r.tl : wTlW(s, tpTal(s, r));
+  if (r.sk) { x.sk = {}; for (const k in r.sk) x.sk[k] = r.sk[k].slice(); }
+  if (r.pt) x.pt = r.pt;
+  if (r.so) x.so = r.so;
+  w.P[x.id] = x;
+  return x;
+}
+// 진짜 사람(x)에게서 알게 된 것을 가벼운 기록에 채운다: 얼굴 · 성격 · 재능은 처음 알게 됐을 때, 환생은 늘. sk면 특기도 진짜 사람 것으로 (진짜 사람이 떠날 때 — 실제로 자란 값 그대로 이어지게)
+function wSeen(s, x, sk) {
+  const r = wOn(s) && x && s.w.P[x.id];
+  if (!r) return null;
+  if (r.lk == null && x.look) { const i = (x.g === '여' ? LOOKS_F : LOOKS_M).indexOf(x.look); r.lk = i >= 0 ? i : x.look; }
+  if (!r.tr && x.trait) r.tr = x.trait;
+  if (!r.tl && x.tal) r.tl = wTlW(s, x.tal);
+  if (x.soul) r.so = x.soul;
+  if (sk && x.sk && Object.keys(x.sk).length) { r.sk = {}; for (const k in x.sk) r.sk[k] = [Math.round(x.sk[k].lv * 10) / 10, x.sk[k].pot]; }
+  return r;
+}
+// 진짜 사람의 가벼운 기록 — 없으면 만든다 (내 회사 · 레이블에서 업계로 돌아간 사람 등). 특기도 그때의 것으로
+function wReg(s, x) {
+  const w = wEnsure(s);
+  if (!w.P[x.id]) w.P[x.id] = { id: x.id, n: x.name, g: x.g, by: x.by };
+  return wSeen(s, x, true);
+}
+// 세계의 사람(r)을 진짜 사람(x — 같은 번호로 막 만든 사람)으로: 아는 것을 그대로 옮긴다 (이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 환생). 모르는 것은 x를 보고 채운다
+//   특기는 아직 부른 쪽이 예전처럼 정한다 (회사 맡기 · 레이블 영입 후보의 눈금 — 14-2에서 실제로 자란 값으로 바꾼다)
+//   성격 · 재능을 바꿨으면 숨은 마음(포부 · 충성)을 다시 정한다 (번호로 정한 난수라 어디서 만나도 같다 — tpMakeP와 같게, 켄고 검수)
+function wApply(s, x, r) {
+  x.name = r.n; x.g = r.g; x.by = r.by;
+  if (r.lk != null) x.look = wLook(r);
+  const ch = !!(r.tr || r.tl);
+  if (r.tr) x.trait = r.tr;
+  if (r.tl) x.tal = wTal(s, r);
+  if (r.so) x.soul = r.so;
+  if (ch) { delete x.amb; delete x.loy; drvOf(x); }
+  wSeen(s, x);
+  return x;
+}
+// 업계 기록의 사람들 (n.pi — 팀은 멤버 이름 n.mb와 같은 차례, 한 사람이면 [그 사람]). pi가 없으면 새로 만든다
+//   팀: 멤버 이름(n.mb — 없으면 짓는다)으로. 아이돌 그룹은 모두 같은 성별, 밴드는 멤버마다. 태어난 해는 결성한 해에서 아이돌 15~20세 · 밴드 17~24세를 뺀 해 (회사 맡기 hireSeedGroup와 같게)
+//   한 사람: 그 기록의 이름 · 성별 · 태어난 해 그대로
+//   pi가 있으면 그 사람들 — 진짜 사람뿐이면 가벼운 기록을 만들어 두고(wReg), 어디에도 없으면(예전 저장) 기록의 이름으로 그 번호에 만든다
+//   ys: 이 활동을 시작한 해 (팀은 결성한 해, 한 사람은 데뷔한 해)
+function wPpl(s, n, pi, ys) {
+  const w = wEnsure(s), team = !!NPC_F[n.f].team, band = n.f === 'band';
+  if (pi && pi.length) n.pi = pi.slice();
+  else {
+    n.pi = [];
+    if (team) {
+      const had = !!(n.mb && n.mb.length), tg = band ? null : had ? npcTeamG(n.mb) : U.chance(0.5) ? '여' : '남';
+      if (!had) n.mb = [];
+      const cnt = had ? n.mb.length : band ? (U.chance(0.3) ? 5 : 4) : U.int(4, 7);
+      for (let i = 0; i < cnt; i++) {
+        const g = tg || (had && npcNameG(n.mb[i])) || (U.chance(0.5) ? '여' : '남'), by = n.by - (band ? U.int(17, 24) : U.int(15, 20));
+        if (!had) n.mb.push(genName(g, by));
+        const o = { n: n.mb[i], g, by };
+        if (band) o.pt = NPC_PARTS[i] || 'vocal';
+        n.pi.push(wNew(s, o).id);
+      }
+    } else {
+      // 버튜버는 캐릭터 이름, 웹툰 · 웹소설 작가는 이름 꼴이 아니면 필명이라 본명을 따로 짓는다
+      const g = n.g || (U.chance(0.5) ? '여' : '남'), real = n.f !== 'vtuber' && (n.f !== 'webtoon' && n.f !== 'webnovel' || npcNameG(n.n));
+      n.pi.push(wNew(s, { n: real ? n.n : genName(g, n.by), g, by: n.by }).id);
+    }
+  }
+  n.pi.forEach((id, i) => {
+    // 진짜 사람(내 회사 · 레이블에서 돌아온 사람 등)이면 그 사람의 지금 값을 가벼운 기록에 옮긴다 (실력도 — wReg)
+    const x = s.people[id];
+    let r = x ? wReg(s, x) : w.P[id];
+    if (!r) {
+      // 어디에도 없는 번호 (예전 저장): 기록의 이름으로. 성별은 아이돌 그룹이면 멤버들 이름의 표, 밴드면 그 멤버 이름으로 (켄고 검수)
+      const nm = team && n.mb && n.mb[i] || n.n, g = !team ? n.g : band ? npcNameG(nm) : n.mb && n.mb.length ? npcTeamG(n.mb) : '';
+      r = w.P[id] = { id, n: nm, g: g || (U.chance(0.5) ? '여' : '남'), by: team ? n.by - 18 : n.by };
+    }
+    // 세상을 떠난 사람은 활동에 들어가지 않는다 (지금은 들어올 길이 없다 — 지킴, 켄고 검수)
+    if (r.st === 2) return;
+    r.j = n.f; r.tm = n.id; r.ys = ys;
+    if (r.st === 1) delete r.st;
+  });
+}
+// 업계 목록을 떠난다 (은퇴 · 해체 'out' · 내 회사가 데려감 'co' · 내 레이블과 계약 'lb'): 지우지 않고 끝난 활동으로 남긴다
+//   그 사람들의 지난 활동에 적는다 (분야 · 이름은 끝난 활동에 한 번만 — 멤버마다 되풀이하지 않고, 이름이 같은 활동끼리도 가린다). 은퇴 · 해체면 은퇴한 사람이 된다 (내 회사 · 레이블로 간 사람은 거기서 활동한다)
+function wEnd(s, n, why) {
+  const w = wEnsure(s), y = calY(s), e = { f: n.f, n: n.n, by: n.by, ag: n.ag, pi: (n.pi || []).slice(), y1: y, why };
+  if (n.fans != null) e.fans = Math.round(n.fans);
+  if (n.sk != null) e.sk = n.sk;
+  w.T[n.id] = e;
+  for (const id of e.pi) {
+    const r = w.P[id];
+    if (!r || r.tm !== n.id) continue;
+    (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, y, n.id]);
+    delete r.tm; delete r.ys;
+    if (why === 'out') r.st = 1;
+  }
+}
+// ───── v292: 세계 사람의 나이 듦과 죽음 (해마다 — game.js onNewYear → wYear) ─────
+// 가벼운 기록만 본다 (같은 번호의 진짜 사람은 예전처럼 — 지금 게임에서는 부모님만 세상을 떠난다. 14-10 인간관계에서 함께 본다)
+//   한 해에 세상을 떠날 확률은 부모님과 같은 눈금 (game.js onBirthday): 일흔 전에는 0.08%에서 마흔을 넘으면 한 살마다 0.02%p씩 더 (50세 0.28% · 65세 0.58%), 일흔부터 (나이 − 68) × 2%
+//   난수는 세계 번호 · 사람 번호 · 그해로 정한다 — 다른 난수의 차례를 바꾸지 않고, 같은 해를 다시 굴려도 같다
+function wDieP(a) { return a >= 70 ? (a - 68) * 0.02 : 0.0008 + Math.max(0, a - 40) * 0.0002; }
+function wYear(s) {
+  if (!wOn(s)) return;
+  const w = s.w, y = calY(s);
+  for (const id in w.P) {
+    const r = w.P[id];
+    // 태어난 해가 숫자가 아니면(있으면 안 되는 일) 살아남게 비교한다 (켄고 검수)
+    if (r.st === 2 || s.people[id] || !(seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by))) continue;
+    r.st = 2; r.dy = y;
+    if (r.tm) wGone(s, r, y);
+  }
+  wArc(s, y);
+}
+// 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
+//   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)
+function wGone(s, r, y) {
+  const n = npcBy(s, r.tm), i = n && n.pi ? n.pi.indexOf(r.id) : -1;
+  if (!n || i < 0) { delete r.tm; delete r.ys; return; }
+  const team = !!NPC_F[n.f].team;
+  //   버튜버는 캐릭터 이름이라 '활동을 마쳤다'로 (켄고 검수)
+  if (n.pi.length <= 1) { npcOut(s, n, team ? `마지막 멤버 ${josa(r.n, '이가')} 세상을 떠나 활동을 마쳤다.` : n.f === 'vtuber' ? '활동을 마쳤다.' : '세상을 떠났다.', true, team); return; }
+  (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, y, n.id]);
+  delete r.tm; delete r.ys;
+  n.pi.splice(i, 1);
+  if (n.mb && n.mb.length > i) n.mb.splice(i, 1);
+  const x = `멤버 ${josa(r.n, '이가')} 세상을 떠났다.`;
+  if (n.rk && !n.fol) addLog(s, `${NPC_F[n.f].ic} ${n.n}의 ${x}`, 'news'); else npcNews(s, n, x, true, true);
+}
+// ───── v293: 기록 보관함 (해마다 — wYear 끝에) ─────
+// 오래된 기록을 본 저장에서 빼서 보관함(브라우저 큰 저장소의 따로 된 칸)으로 옮긴다: 세상을 떠난 지 W_ARC년이 지난 사람(진짜 사람은 빼고) · 끝난 지 W_ARC년이 지난 활동
+//   은퇴한 사람은 옮기지 않는다 (나중에 트레이너 · 교사 · 대표로 돌아올 수 있다 — 세상을 떠난 뒤에 옮긴다)
+//   한 해에 한 묶음: 묶음 이름은 '그해:표' (표는 만든 때로 정한 글자 — 되돌려 같은 해를 다시 굴려도 앞 흐름의 묶음을 덮지 않는다). 보관함의 열쇠는 'arc:세계 번호:묶음 이름' (game.js arcKey)
+//   w.ar: 이 세계의 묶음 이름 차례 · w.aq: 아직 보관함에 다 쓰지 못한 묶음 (본 저장에 함께 있다 — 보관함에 다 쓴 다음 저장 때 뺀다, game.js save · arcPrune)
+//   보관함을 못 쓰는 곳(예전 저장 칸 · 시험용 서버)에서는 w.aq에 그대로 있어 본 저장과 함께 남는다 (잃지 않는다)
+//   옮긴 기록을 가리키는 열쇠(지난 활동 h의 열쇠 · 끝난 활동의 멤버 pi)는 그대로 둔다. 찾을 때는 본 저장 → 보관함 차례로 본다 (검색 창은 14-3)
+const W_ARC = 10;
+let W_TK = 0;
+function wArc(s, y) {
+  const w = s.w, P = {}, T = {};
+  let n = 0;
+  for (const id in w.P) { const r = w.P[id]; if (r.st === 2 && r.dy <= y - W_ARC && !s.people[id]) { P[id] = r; n++; } }
+  for (const id in w.T) if (w.T[id].y1 <= y - W_ARC) { T[id] = w.T[id]; n++; }
+  if (!n) return null;
+  //   표: 만든 때(36진수) '.' 차례 — 정리(game.js arcGc)가 만든 때를 읽는다. 묶음에 먼저 넣고 나서 본 기록에서 뺀다 (중간에 멈춰도 기록이 어디에도 없게 되지 않게 — 켄고 검수)
+  const k = y + ':' + Date.now().toString(36) + '.' + (++W_TK).toString(36);
+  if (!Array.isArray(w.ar)) w.ar = [];
+  if (!w.aq || typeof w.aq !== 'object') w.aq = {};
+  w.aq[k] = { v: 1, y, P, T };
+  w.ar.push(k);
+  for (const id in P) delete w.P[id];
+  for (const id in T) delete w.T[id];
+  return k;
+}
+// 예전 저장 (v289까지 — 세계가 없다): 불러올 때 세계를 만들고 업계 기록마다 그 사람들을 둔다 (팀은 멤버 이름 그대로 — 없으면 짓는다)
+//   활동을 시작한 해: 팀은 결성한 해, 한 사람은 시기로 어림한다 (신인 0 · 떠오름 3 · 전성기 7 · 내리막 12 · 쉬는 중 5년 전 — npcMake와 같은 눈금)
+function wFix(s) {
+  if (!npcOn(s)) return;
+  wEnsure(s);
+  const y = calY(s);
+  //   기록마다 그 기록 id로 정한 난수로 만든다 (처음 연 뒤 저장하기 전에 다시 열어도 같은 멤버 나이 · 성별 — 켄고 검수)
+  for (const n of s.npc.L) if (NPC_F[n.f] && (!n.pi || !n.pi.length || n.pi.some(id => !s.w.P[id]))) npcSeeded(n.id + ':w', () => wPpl(s, n, n.pi, NPC_F[n.f].team ? n.by : y - ({ rookie: 0, rise: 3, peak: 7, fall: 12, rest: 5 }[n.ph] || 0)));
+}
+// 세계의 크기 (봇 · 시험에서 본다): 사람 수(지금 활동 · 은퇴 · 세상을 떠남) · 끝난 활동 수 · 기록마다 글자 수
+function wStat(s) {
+  const w = wOn(s) ? s.w : null, P = w ? Object.values(w.P) : [], j = o => o ? JSON.stringify(o).length : 0;
+  return { P: P.length, act: P.filter(r => r.tm).length, ret: P.filter(r => r.st === 1).length, dead: P.filter(r => r.st === 2).length, T: w ? Object.keys(w.T).length : 0, ar: w && w.ar ? w.ar.length : 0, aq: w && w.aq ? Object.keys(w.aq).length : 0, bAq: j(w && w.aq), people: Object.keys(s.people).length, npc: npcOn(s) ? s.npc.L.length : 0, tp: tpOn(s) ? s.tp.L.length : 0, bW: j(w), bNpc: j(s.npc), bTp: j(s.tp), bPeople: j(s.people), bAll: j(s) };
 }

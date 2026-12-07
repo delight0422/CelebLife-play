@@ -53,7 +53,7 @@ function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f
 //   돌려주는 값: { id, npc 업계 인물 id, name, type, ids: 멤버 id, fans, sig: 컨셉, star, act: 활동한 햇수, rel: 낸 곡 수 }. 멤버는 업계 사람(x.co.role 'cand' — 계약하지 않으면 coClean이 지운다)
 //   같은 음악가는 다시 봐도 같은 멤버 · 나이 · 재능 · 실력 · 컨셉이다 (npc.js npcSeeded — 그 인물 id에서 정한 난수). 예전에 우리 회사에 있던 멤버는 그 사람 그대로 (n.pi — coClean이 지우지 않는다)
 //   실력 바탕은 예전처럼 팬 자릿수에서 (22 + 자릿수 × 7). 예전의 운(표준편차 6) 자리에 그 음악가의 업계 실력 순위(npcZ — ±2.5) × 6, 거기에 LB_SK (v287)
-//   멤버 나이: 밴드는 17~24세에 데뷔한 것으로, 솔로 가수는 기록에 있는 나이 그대로 (예전에는 모두 21~33세)
+//   멤버 나이: 밴드는 17~24세에 데뷔한 것으로, 솔로 가수는 기록에 있는 나이 그대로 (v290: 세계의 그 사람이면 그 사람의 태어난 해 · 파트) (예전에는 모두 21~33세)
 //   활동한 햇수: 밴드는 데뷔한 해에서. 솔로 가수는 기록에 데뷔한 해가 없어 시기로 어림한다 (npc.js npcMake와 같은 눈금 — 신인 0 · 떠오름 3 · 전성기 7 · 내리막 12년)
 function lbMakeAct(s, t, n) {
   // 멤버 이름이 없는 예전 밴드 기록은 정한 난수를 쓰기 전에 이름을 지어 남긴다 (안에서 지으면 처음 볼 때만 난수를 더 써서, 다음에 볼 때 멤버 나이 · 재능 · 실력이 달라진다 — 켄고 검수)
@@ -63,10 +63,19 @@ function lbMakeAct(s, t, n) {
     const base = U.clamp(Math.round(22 + Math.log10(Math.max(100, fans)) * 7 + 6 * npcZ(n) + LB_SK), 18, 88);
     const act = type === 'band' ? Math.max(0, calY(s) - n.by) : ({ rookie: 0, rise: 3, peak: 7, fall: 12 }[n.ph] || 0) + U.int(0, 2);
     (type === 'band' ? npcMb(s, n).slice(0, NPC_PARTS.length) : [n.n]).forEach((nm, i) => {
-      const k = type === 'band' ? NPC_PARTS[i] : type === 'ssw' ? U.pick(['guitar', 'guitar', 'keyboard']) : 'vocal', o = n.pi && s.people[n.pi[i]];
-      if (o && !o.alive) return;
+      const k0 = type === 'band' ? NPC_PARTS[i] : type === 'ssw' ? U.pick(['guitar', 'guitar', 'keyboard']) : 'vocal';
+      // v290: 지난번에 보고 정리되지 않은 후보(창이 닫히지 않고 사라졌을 때)는 없는 것으로 본다 — 같은 번호로 다시 만들면 같은 사람으로 덮인다 (켄고 검수)
+      let o = n.pi && s.people[n.pi[i]];
+      if (o && o.co && o.co.role === 'cand' && !o.co.old) o = null;
+      // v290: 업계 기록의 그 사람 (세계의 가벼운 기록 — npc.js wPpl). 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 파트(밴드 · 싱어송라이터)는 그 사람 그대로, 실력은 예전처럼 (14-2에서 실제로 자란 값으로)
+      //   파트는 정한 난수 차례가 그대로이게 예전처럼 뽑은 뒤 바꾼다
+      const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, k = type !== 'idol' && r && r.pt ? r.pt : k0;
+      if (o && !o.alive || r && r.st === 2) return;
       if (o && !lbBusy(o)) { o.co = { f: 'label', role: 'cand', kind: 'band', part: o.sk[k] ? k : ['vocal'].concat(NPC_PARTS).find(p => o.sk[p]) || k, old: 1 }; ids.push(o.id); return; }
-      const x = makeIndustry(s, type === 'band' ? '밴드 멤버' : type === 'idol' ? '솔로 가수' : '싱어송라이터', { id: 'p' + n.id + i, name: nm, g: type === 'band' ? npcNameG(nm) || (U.chance(0.5) ? '여' : '남') : n.g, by: type === 'band' ? n.by - U.int(17, 24) : n.by, aff: 40 });
+      //   정한 난수의 차례가 그대로이게 예전 성별 · 태어난 해를 먼저 뽑는다 (다시 봐도 같은 멤버 · 실력)
+      const g0 = type === 'band' ? npcNameG(nm) || (U.chance(0.5) ? '여' : '남') : n.g, by0 = type === 'band' ? n.by - U.int(17, 24) : n.by;
+      const x = makeIndustry(s, type === 'band' ? '밴드 멤버' : type === 'idol' ? '솔로 가수' : '싱어송라이터', { id: r ? r.id : 'p' + n.id + i, name: r ? r.n : nm, g: r ? r.g : g0, by: r ? r.by : by0, aff: 40 });
+      if (r) wApply(s, x, r);
       const L = U.clamp(base + U.int(-8, 8), 10, 92), sk = (kk, l) => { if (!learnSkill(s, x, kk, l) && x.sk[kk]) x.sk[kk].lv = Math.max(x.sk[kk].lv, l); if (x.sk[kk]) { x.sk[kk].best = x.sk[kk].lv; x.sk[kk].pot = Math.min(100, Math.max(x.sk[kk].pot || 0, Math.round(x.sk[kk].lv + U.int(4, 22)))); } };
       sk(k, L);
       if (k === 'vocal' || type !== 'band') sk('vocal', Math.max(10, L + (type === 'band' ? 0 : U.int(-4, 6)))); else if (U.chance(0.4)) sk('vocal', Math.max(5, Math.round(L * U.fl(0.3, 0.7))));
@@ -132,7 +141,8 @@ function lbSign(s, t, a, cut) {
   for (const x of P) { x.co.role = 'art'; x.co.gid = g.id; x.co.since = s.t; delete x.co.old; x.job = a.type === 'band' ? '밴드 멤버' : a.type === 'idol' ? '솔로 가수' : '싱어송라이터'; ernAdd(s, x, bonus / P.length); }
   // v286: 업계 목록에서 빠진다 (그때 업계 실력은 남겨 둔다 — 계약이 끝나 돌아갈 때 쓴다, company.js coNpcBack)
   const n = a.npc && npcBy(s, a.npc);
-  if (n) { g.nsk = n.sk; s.npc.L.splice(s.npc.L.indexOf(n), 1); }
+  //   v290: 빠진 기록은 세계의 끝난 활동으로 남는다 (멤버는 내 레이블에서 활동한다)
+  if (n) { g.nsk = n.sk; s.npc.L.splice(s.npc.L.indexOf(n), 1); wEnd(s, n, 'lb'); }
   t.groups.push(g);
   coOut(t, bonus, '계약금', 'label');
   (s.usedNames = s.usedNames || []).push(a.name);

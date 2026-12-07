@@ -1094,7 +1094,8 @@ function coTopCm(x) { const cm = coCm(x), L = TRENDS.slice().sort((a, b) => cm[b
 // 그룹에 붙은 전담 사내 프로듀서 (회사를 떠났으면 없다)
 function coGProd(s, g) { const P = g && g.prod && s.people[g.prod]; return P && P.alive && P.co && P.co.job === 'prod' && coT(s).staff.includes(P.id) ? P : null; }
 // v286: 이미 있던 사람(co.old — 업계 목록의 팀으로 돌아갔던 내 예전 소속 멤버를 다시 후보로 볼 때)은 지우지 않고 후보 표시만 뗀다
-function coClean(s, ids, keep) { for (const id of ids || []) { const x = s.people[id]; if (keep.includes(id) || !x || !x.co || x.co.role !== 'cand') continue; if (x.co.old) x.co = null; else delete s.people[id]; } }
+// v290: 지우는 후보가 세계의 사람이면 본 것(얼굴 · 성격 · 재능)을 세계의 가벼운 기록에 남긴다 (다시 만나도 같은 사람 — npc.js wSeen)
+function coClean(s, ids, keep) { for (const id of ids || []) { const x = s.people[id]; if (keep.includes(id) || !x || !x.co || x.co.role !== 'cand') continue; if (x.co.old) x.co = null; else { wSeen(s, x); delete s.people[id]; } } }
 function coFire(s, x) {
   const t = coT(s);
   t.staff = t.staff.filter(id => id !== x.id);
@@ -4800,21 +4801,23 @@ function hireSeedNpc(s, t, k, cond) {
   for (const n of s.npc.L) if (n.ag === t.name && NPC_AGK[n.f] === 'music') { n.ag = npcAgPick(s, n.f, t.name); npcNews(s, n, npcMoveLine(n)); }
 }
 // 업계 팀 하나를 회사 그룹으로: 멤버는 기록에 있는 이름 그대로 (밴드는 파트 차례 — npc.js NPC_PARTS). 예전에 내 회사 · 레이블에 있다가 업계로 돌아간 팀이면 그 사람들 그대로 (n.pi)
-//   멤버 나이: 아이돌은 15~20세, 밴드는 17~24세에 데뷔한 것으로. 실력은 예전처럼 회사 눈금의 지원자(coCand)가 데뷔한 햇수만큼 자란 것에 그 팀의 실력 순위(npc.js npcZ — ±2.5)만큼 ±4씩 더한다
+//   멤버 나이: 아이돌은 15~20세, 밴드는 17~24세에 데뷔한 것으로 (v290: 세계의 그 사람이면 그 사람의 태어난 해 — 연습생 풀에서 데뷔한 사람은 실제로 데뷔한 나이). 실력은 예전처럼 회사 눈금의 지원자(coCand)가 데뷔한 햇수만큼 자란 것에 그 팀의 실력 순위(npc.js npcZ — ±2.5)만큼 ±4씩 더한다
 //   팬은 업계에서 모은 그대로. 계약: 데뷔 7년(CO_TERM)에 첫 계약이 끝나고 그 뒤로는 5년마다 재계약한 것으로 (co_renew와 같게). 사정이 나쁜 회사의 첫 팀은 계약이 곧 끝난다 (4~14개월)
 function hireSeedGroup(s, t, k, cond, ending, n) {
   const band = n.f === 'band', kind = band ? 'band' : 'idol', mb = npcMb(s, n).slice(0, band ? NPC_PARTS.length : 7), y = calY(s), cm = calM(s);
   // 데뷔한 지 몇 달: 기록에는 데뷔한 해만 있다 — 그해 안의 달은 고르게 (올해 데뷔했으면 이달까지)
   const dm = Math.max(1, (y - n.by) * 12 + cm - U.int(0, y > n.by ? 11 : cm)), gm = dm + 4, yrs = Math.floor(dm / 12), z = npcZ(n), gg = band ? null : npcTeamG(mb), ids = [];
   mb.forEach((nm, i) => {
-    const part = band ? NPC_PARTS[i] : null, o = n.pi && s.people[n.pi[i]];
+    const o = n.pi && s.people[n.pi[i]];
+    // v290: 업계 기록의 그 사람 (세계의 가벼운 기록 — npc.js wPpl). 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 밴드 파트는 그 사람 그대로, 실력은 예전처럼 (14-2에서 실제로 자란 값으로)
+    const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, part = band ? r && r.pt || NPC_PARTS[i] : null;
     let x;
-    if (o && !o.alive) return;
+    if (o && !o.alive || r && r.st === 2) return;
     if (o && (!o.co || o.co.role === 'cand')) { x = o; x.co = { f: 'music', role: 'cand', kind, part: band ? (o.sk[part] ? part : NPC_PARTS.find(p => o.sk[p]) || part) : null }; }
     else {
       const da = band ? U.int(17, 24) : U.int(15, 20);
-      x = coCand(s, t, kind, band ? npcNameG(nm) || (U.chance(0.5) ? '여' : '남') : gg, { id: n.pi && !o ? n.pi[i] : null, name: nm, a: da - 1, part });
-      x.by = n.by - da;
+      x = coCand(s, t, kind, r ? r.g : band ? npcNameG(nm) || (U.chance(0.5) ? '여' : '남') : gg, { id: n.pi && !o ? n.pi[i] : null, name: r ? r.n : nm, a: (r ? U.clamp((r.ys != null ? r.ys : n.by) - r.by, 14, 30) : da) - 1, part });
+      if (r) wApply(s, x, r); else x.by = n.by - da;
       for (const kk of learnedSkills(x)) { const sk = x.sk[kk]; sk.lv = U.clamp(Math.round(Math.min(sk.pot, sk.lv + U.int(8, 18) + yrs * 2) + 4 * z), 1, 100); sk.pot = Math.max(sk.pot, sk.lv); sk.best = sk.lv; }
     }
     x.co.role = 'tr'; x.co.since = s.t - gm - 12; x.co.cost = 0; t.tr.push(x.id); ids.push(x.id);
@@ -4827,7 +4830,8 @@ function hireSeedGroup(s, t, k, cond, ending, n) {
   g.cbCount = Math.max(1, Math.floor(dm / 7)); g.nextCb = U.int(1, 5); g.promo = 0; g.sig = typeof lbSigPick === 'function' ? lbSigPick(s, coP(s, ids), kind) : U.pick(TRENDS);
   g.best = U.int(45, 62) + k * 3 + Math.round(3 * z); g.peakF = Math.round(coGFans(g) * U.fl(1, 1.5));
   g.debt = cond === 'bad' && U.chance(0.6) ? Math.round(U.fl(0.3, 1.5) * k * 1e8 / 1e6) * 1e6 : 0; g.paidOnce = g.debt <= 0;
-  const i = s.npc.L.indexOf(n); if (i >= 0) s.npc.L.splice(i, 1);
+  // v290: 업계 목록에서 빠진 기록은 세계의 끝난 활동으로 남는다 (멤버는 내 회사에서 활동한다)
+  const i = s.npc.L.indexOf(n); if (i >= 0) { s.npc.L.splice(i, 1); wEnd(s, n, 'co'); }
   return g;
 }
 // v286: 회사 · 레이블을 떠나는 데뷔한 팀을 업계 목록 기록으로 (npc.js npcBack). 멤버는 사람으로 남고 기록에 그 사람들을 적어 둔다 (n.pi — 다시 만나면 같은 사람)

@@ -1484,6 +1484,9 @@ function onNewYear(s) {
   if (U.chance(0.5)) s.trendTV.drama = U.pick(DRAMA_TRENDS.filter(x => x !== s.trendTV.drama));
   if (U.chance(0.5)) s.trendTV.show = U.pick(SHOW_TRENDS.filter(x => x !== s.trendTV.show));
   ytTrendCheck(s, true);
+  // v292: 세계 사람의 나이 듦과 죽음 (npc.js wYear — 정한 난수라 아래 유행 난수의 차례를 바꾸지 않는다)
+  //   오류가 나도 새해의 다른 일이 멈추지 않게 따로 감싼다 (켄고 검수)
+  if (typeof wYear === 'function') { try { wYear(s); } catch (e) { console.warn('세계의 한 해를 건너뛴다', e); } }
   if (!s.trendTV.anime || U.chance(0.5)) s.trendTV.anime = U.pick(ANIME_TRENDS.filter(x => x !== s.trendTV.anime));
   if (!s.trendTV.web || U.chance(0.5)) s.trendTV.web = U.pick(ANIME_TRENDS.filter(x => x !== s.trendTV.web));
   // 해마다 순수익을 적어 둔다 (재정 창 연도별 탭, UI 개편 시안)
@@ -1865,8 +1868,29 @@ function startLife(s) {
 //   되돌리기 바로 전: 백업으로 되돌리거나 세이브 파일 · 코드를 불러오기 바로 전의 저장 하나 (UNDO — 하던 진행을 잃지 않게)
 //   저장이 안 되면 창을 띄워 세이브 파일 · 세이브 코드로 받게 한다 (saveFailUI — ui.js)
 //   CL_HOOK: 시험용 서버(dev/serve.py)가 저장을 파일로도 남기는 자리 (공개 사이트에는 없다)
+// v289: 큰 저장소에 넣는 저장 · 백업 · 되돌리기 바로 전 · 비상용은 압축해서 둔다 (브라우저 gzip — 4분의 1쯤으로 준다. 못 쓰는 브라우저는 글 그대로)
+//   읽을 때는 압축본과 글을 다 읽는다 (v288까지의 저장은 글이다). 메모리(SAVE_J)와 시험용 서버(CL_HOOK)에는 글 그대로 둔다
+//   비상용은 탭을 닫는 순간에 압축할 수 없어서, 쓰고 있던 저장의 압축본(RESCUE_Z)을 미리 들고 있다가 글이 예전 저장 칸에 안 들어가면 그것을 남긴다
+//   v288까지의 코드는 압축본을 '저장 없음'으로 읽는다. 그래서 공개 코드를 v288 이하로 되돌리지 않는다 (문제가 생기면 고쳐서 올린다)
+//   값은 있는데 읽지 못한 저장(압축이 깨짐 등)은 새 인생이 덮기 전에 'lost'에 따로 둔다 (storeInit)
 const DB_NAME = 'celebLife', DB_ST = 'kv', BAK_LIFE = 2, BAK_AGE = 5, DB_WAIT = 5000, RESCUE_KEY = 'celebLife.save.rescue';
-let DB = null, SAVE_J = null, BAK = [], UNDO = null, SAVE_Q = null, SAVE_BUSY = false, SAVE_BAD = false, SAVE_PERSIST = false, SAVE_GEN = 0, SAVE_N = 0, STORE_READY = false, STORE_OLD = false, RESCUE_N = 0;
+let DB = null, SAVE_J = null, BAK = [], UNDO = null, SAVE_Q = null, SAVE_BUSY = false, SAVE_BAD = false, SAVE_PERSIST = false, SAVE_GEN = 0, SAVE_N = 0, STORE_READY = false, STORE_OLD = false, RESCUE_N = 0, RESCUE_Z = null;
+const GZ = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+// 글 → 압축본 (ArrayBuffer). 압축을 못 쓰거나 실패하면 글 그대로 돌려준다
+async function gzPack(j) {
+  if (!GZ || typeof j !== 'string') return j;
+  try { return await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); } catch (e) { console.warn('[저장] 압축하지 못해 글 그대로 둔다', e); return j; }
+}
+// 저장소에서 읽은 값 → 글 (압축본이면 풀고, 글이면 그대로). 없거나 못 풀면 null
+async function gzOpen(v) {
+  if (v == null) return null;
+  if (typeof v === 'string') return v;
+  if (!GZ) return null;
+  try { return await new Response(new Blob([v]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); } catch (e) { console.warn('[저장] 압축을 풀지 못했다', e); return null; }
+}
+// 압축본 ↔ 예전 저장 칸에 넣을 수 있는 글 (base64)
+function b64Of(buf) { const u = new Uint8Array(buf); let x = ''; for (let i = 0; i < u.length; i += 0x8000) x += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(x); }
+function bufOf(b) { const x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return u; }
 function dbReq(r) { return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 // 열기가 DB_WAIT 넘게 걸리면 못 쓰는 것으로 본다 (예전 일부 브라우저는 열기가 끝나지 않았다)
 function dbOpen() {
@@ -1890,7 +1914,13 @@ function dbPut(put, del) {
 }
 function saveOk(j) { try { const s = typeof j === 'string' && JSON.parse(j); return !!(s && s.v === 4 && s.people && s.people[s.me]); } catch (e) { return false; } }
 // 백업 이름표 (인생 id · 이름 · 나이 · 그때 연월)
-function bakTag(s) { return s && s.id != null && s.people && s.people[s.me] ? { id: String(s.id), n: s.people[s.me].name, a: age(s), y: calY(s), m: calM(s) + 1 } : null; }
+//   v293: 세계 번호(w)도 — 보관함 정리(arcGc)가 백업이 쓰는 세계의 묶음을 남기게
+function bakTag(s) {
+  if (!(s && s.id != null && s.people && s.people[s.me])) return null;
+  const t = { id: String(s.id), n: s.people[s.me].name, a: age(s), y: calY(s), m: calM(s) + 1 };
+  if (s.w && s.w.id) t.w = s.w.id;
+  return t;
+}
 // 백업 목록 L을 지금 저장의 이름표 b에 맞춘다. 돌려주는 것: keep 새 목록 · put 새로 남길 열쇠(없으면 null) · del 지울 열쇠들 · ch 목록이 바뀌었는지
 function bakPlan(L, b) {
   let ch = false, put = null;
@@ -1913,7 +1943,8 @@ async function storeInit() {
     DB = await dbOpen();
     const st = DB.transaction(DB_ST, 'readonly').objectStore(DB_ST);
     const [j, b, u, n] = await Promise.all([dbReq(st.get('save')), dbReq(st.get('bakIdx')), dbReq(st.get('undoIdx')), dbReq(st.get('seq'))]);
-    SAVE_J = typeof j === 'string' ? j : null; BAK = Array.isArray(b) ? b : []; UNDO = u && u.id != null ? u : null; SAVE_N = typeof n === 'number' ? n : 0;
+    SAVE_J = await gzOpen(j); BAK = Array.isArray(b) ? b : []; UNDO = u && u.id != null ? u : null; SAVE_N = typeof n === 'number' ? n : 0;
+    if (j != null && !saveOk(SAVE_J)) { console.warn('[저장] 저장을 읽지 못해 따로 둔다 (lost)'); SAVE_J = null; await dbPut({ lost: j }).catch(() => { }); }
     // 예전 저장 칸에 있던 저장 (v287까지 · 큰 저장소를 못 쓰던 때): 큰 저장소에 없거나 같은 인생인데 같거나 더 나아가 있으면 옮기고, 다른 인생이면 백업으로 넣는다
     let old = null; try { old = localStorage.getItem(SAVE_KEY); } catch (e) { }
     if (old != null) {
@@ -1925,9 +1956,11 @@ async function storeInit() {
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
     }
     // 비상용: 큰 저장소에 마지막으로 다 쓴 것보다 뒤의 저장이면 인생 · 나이를 따지지 않고 받는다 (늘 마지막으로 저장한 것이라서)
-    let rs = null; try { rs = JSON.parse(localStorage.getItem(RESCUE_KEY) || 'null'); } catch (e) { }
-    if (rs && rs.n > SAVE_N && saveOk(rs.j)) { SAVE_J = rs.j; SAVE_N = rs.n; SAVE_Q = { j: rs.j, b: bakTag(JSON.parse(rs.j)), n: rs.n }; }
-    try { localStorage.removeItem(RESCUE_KEY); } catch (e) { }
+    //   v289: 글(j)이 아니면 압축본(z — base64)이다. 받은 비상용은 큰 저장소에 다 쓴 뒤에 지운다 (RESCUE_N — 다 쓰기 전에 탭을 또 닫아도 남게)
+    let rs = null, rj = null; try { rs = JSON.parse(localStorage.getItem(RESCUE_KEY) || 'null'); } catch (e) { }
+    if (rs && rs.n > SAVE_N) { rj = rs.j != null ? rs.j : null; if (rj == null && rs.z) { try { rj = await gzOpen(bufOf(rs.z)); } catch (e) { rj = null; } } }
+    if (saveOk(rj)) { SAVE_J = rj; SAVE_N = rs.n; SAVE_Q = { j: rj, b: bakTag(JSON.parse(rj)), n: rs.n }; RESCUE_N = rs.n; if (rs.z) RESCUE_Z = { n: rs.n, z: bufOf(rs.z) }; }
+    else try { localStorage.removeItem(RESCUE_KEY); } catch (e) { }
   } catch (e) {
     console.warn('[저장] 큰 저장소를 못 써서 예전 저장 칸을 쓴다', e);
     DB = null; BAK = []; UNDO = null; STORE_OLD = true;
@@ -1937,10 +1970,72 @@ async function storeInit() {
   if (H && H.open) { const j = H.open(saveOk(SAVE_J) ? SAVE_J : null); if (j !== SAVE_J && saveOk(j)) { SAVE_J = j; SAVE_Q = { j, b: null, quiet: true, n: ++SAVE_N }; } }
   STORE_READY = true; storeFlush();
 }
+// v293: 기록 보관함 (npc.js wArc — 오래된 세계 기록을 해마다 한 묶음씩). 묶음은 본 저장과 같은 거래에서 보관함 칸 'arc:세계 번호:묶음 이름'에 쓰고(dbSave),
+//   다 쓴 묶음(ARC_OK)은 다음 저장 때 본 저장에서 뺀다(arcPrune). 다 쓰기 전에 탭을 닫아도 본 저장(비상용 포함)에 묶음이 그대로 있어 잃지 않는다
+//   시험용 서버(CL_HOOK — 파일에는 본 저장만 남긴다)와 예전 저장 칸에서는 쓰지 않고 본 저장에 둔다 (시험용 서버가 묶음을 받는 것은 기록이 많아지는 14-2에서)
+const ARC_OK = new Set();
+let ARC_GC = false;
+function arcKey(s, k) { return 'arc:' + s.w.id + ':' + k; }
+function arcPrune(s) {
+  const q = wOn(s) && s.w.aq;
+  if (!q) return;
+  for (const k in q) if (ARC_OK.has(arcKey(s, k))) delete q[k];
+  if (!Object.keys(q).length) delete s.w.aq;
+}
+function arcOut(s) {
+  const q = wOn(s) && s.w.aq;
+  if (!q || window.CL_HOOK) return null;
+  const o = {};
+  for (const k in q) o[arcKey(s, k)] = q[k];
+  return o;
+}
+// 보관함 정리 (이번에 처음 저장한 뒤 한 번): 지금 저장 · 백업 · 되돌리기 바로 전 어디에도 없는 세계의 묶음 가운데 만든 지 ARC_KEEP이 지난 것을 지운다. 못 읽은 저장(lost)이 있으면 지우지 않는다
+//   백업 이름표에 세계 번호가 없는 것(v292까지)은 보관함을 쓰기 전의 저장이라 묶음을 가리키지 않는다
+//   만든 때(묶음 이름의 표 — npc.js wArc)를 보는 것은 다른 탭에서 하던 인생 · 되돌리기와 겹치는 동안 지우지 않으려고 (켄고 검수). 만든 때를 못 읽으면 남긴다
+const ARC_KEEP = 30 * 864e5;
+function arcGc(wid) {
+  return new Promise(ok => {
+    const tx = DB.transaction(DB_ST, 'readwrite'), st = tx.objectStore(DB_ST), now = Date.now();
+    const rb = st.get('bakIdx'), ru = st.get('undoIdx'), rl = st.count('lost'), rk = st.getAllKeys(IDBKeyRange.bound('arc:', 'arc:￿'));
+    rk.onsuccess = () => {
+      if (rl.result) return;
+      const keep = new Set([wid]);
+      for (const e of (Array.isArray(rb.result) ? rb.result : []).concat([ru.result])) if (e && e.w) keep.add(e.w);
+      for (const k of rk.result) {
+        const p = String(k).split(':'), tk = p[3] || '', at = tk.includes('.') ? parseInt(tk.split('.')[0], 36) : NaN;
+        if (!keep.has(p[1]) && at > 0 && now - at > ARC_KEEP) st.delete(k);
+      }
+    };
+    tx.oncomplete = () => ok(); tx.onerror = () => ok(); tx.onabort = () => ok();
+  });
+}
+// 이 세계의 보관함 묶음 (세이브 파일에 함께 넣는다 — ui.js exportSave): skip(아직 본 저장에 있는 묶음 이름)은 빼고, 한 거래에서 읽는다 (켄고 검수)
+//   돌려주는 것: { o 묶음 이름 → 묶음 (없으면 null), miss 읽지 못한 묶음 수 }
+async function arcAll(s, skip) {
+  const want = wOn(s) && Array.isArray(s.w.ar) ? s.w.ar.filter(k => !(skip && skip.has(k))) : [];
+  if (!want.length) return { o: null, miss: 0 };
+  if (!DB) return { o: null, miss: want.length };
+  const pre = 'arc:' + s.w.id + ':', rg = IDBKeyRange.bound(pre, pre + '￿'), st = DB.transaction(DB_ST, 'readonly').objectStore(DB_ST);
+  const [ks, vs] = await Promise.all([dbReq(st.getAllKeys(rg)), dbReq(st.getAll(rg))]);
+  const at = {}, o = {};
+  ks.forEach((k, i) => { at[String(k).slice(pre.length)] = vs[i]; });
+  let miss = 0;
+  await Promise.all(want.map(async k => {
+    try { const j = at[k] != null ? await gzOpen(at[k]) : null; if (j) o[k] = JSON.parse(j); else miss++; } catch (e) { miss++; console.warn('[보관함] 묶음을 읽지 못했다', k, e); }
+  }));
+  return { o: Object.keys(o).length ? o : null, miss };
+}
+// 세이브 파일에 함께 온 묶음(_arc)은 '아직 다 쓰지 못한 묶음'으로 넣는다 (다음 저장 때 이 기기의 보관함에 쓴다)
+function arcIn(s) {
+  if (!s || !s._arc) return;
+  if (s.w && s.w.P) s.w.aq = Object.assign({}, s._arc, s.w.aq || {});
+  delete s._arc;
+}
 function save(s) {
   if (!s || window.CL_HOOK && CL_HOOK.block && CL_HOOK.block()) return;
+  arcPrune(s);
   let j; try { j = JSON.stringify(s); } catch (e) { saveFail(e); return; }
-  SAVE_J = j; SAVE_Q = { j, b: bakTag(s), n: ++SAVE_N }; storeFlush();
+  SAVE_J = j; SAVE_Q = { j, b: bakTag(s), n: ++SAVE_N, a: arcOut(s), w: wOn(s) ? s.w.id : null }; storeFlush();
 }
 // 쓰기는 하나씩 차례로 (쓰는 동안 또 저장하면 마지막 것만 이어서 쓴다). 다 읽기 전(storeInit)에는 기다린다
 //   시험용 서버에는 쓰기 전에 보낸다 (브라우저 저장이 실패해도 파일에는 남게). 새 인생으로 지운 뒤(SAVE_GEN이 바뀜)에는 다시 쓰지 않는다
@@ -1950,8 +2045,16 @@ async function storeFlush() {
   if (!q.quiet && window.CL_HOOK && CL_HOOK.put) CL_HOOK.put(q.j);
   try {
     if (DB) {
-      // 백업까지 넣다가 자리가 모자라면 저장만이라도 한다
-      try { BAK = await dbSave(q.j, q.b, q.n); } catch (e) { if (!q.b || g !== SAVE_GEN) throw e; await dbPut({ save: q.j, seq: q.n }); }
+      // v289: 압축해서 쓴다 (압축본은 비상용으로도 들고 있는다). 압축하는 사이에 새 인생으로 지웠으면 쓰지 않는다 (지운 뒤에 앞 인생이 다시 써지지 않게)
+      const z = await gzPack(q.j);
+      if (g !== SAVE_GEN) return;
+      if (z !== q.j) RESCUE_Z = { n: q.n, z };
+      // v293: 보관함 묶음도 압축해서 같은 거래에 넣는다
+      let A = null;
+      if (q.a) { A = {}; for (const k in q.a) A[k] = await gzPack(JSON.stringify(q.a[k])); if (g !== SAVE_GEN) return; }
+      // 백업 · 보관함까지 넣다가 자리가 모자라면 저장만이라도 한다 (묶음은 본 저장에 그대로 있다)
+      try { BAK = await dbSave(z, q.b, q.n, A); if (A) for (const k in A) ARC_OK.add(k); } catch (e) { if (!q.b && !A || g !== SAVE_GEN) throw e; await dbPut({ save: z, seq: q.n }); }
+      if (!ARC_GC && q.w) { ARC_GC = true; arcGc(q.w); }
       if (RESCUE_N && q.n >= RESCUE_N) { RESCUE_N = 0; try { localStorage.removeItem(RESCUE_KEY); } catch (e) { } }
       if (!SAVE_PERSIST) { SAVE_PERSIST = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { } }
     } else localStorage.setItem(SAVE_KEY, q.j);
@@ -1960,11 +2063,13 @@ async function storeFlush() {
   finally { SAVE_BUSY = false; storeFlush(); }
 }
 // 저장과 백업을 한 번에 (백업 목록은 같은 거래 안에서 읽어 맞춘다 — 탭이 둘이어도 어긋나지 않게). 돌려주는 것: 새 백업 목록
-function dbSave(j, b, n) {
+//   v293: A 보관함 묶음 {열쇠: 압축본}도 같은 거래에
+function dbSave(j, b, n, A) {
   return new Promise((ok, no) => {
     const tx = DB.transaction(DB_ST, 'readwrite'), st = tx.objectStore(DB_ST);
     let keep = null;
     st.put(j, 'save'); st.put(n || 0, 'seq');
+    for (const k in A || {}) st.put(A[k], k);
     if (b) {
       const r = st.get('bakIdx');
       r.onsuccess = () => {
@@ -1978,7 +2083,12 @@ function dbSave(j, b, n) {
   });
 }
 // 탭을 닫거나 가릴 때 아직 다 못 쓴 저장이 있으면 예전 저장 칸에 비상용으로 남긴다 (다음에 열 때 storeInit이 받는다). 예전 저장 칸(5MB쯤)에 들어가는 크기일 때만 된다
-function storeRescue() { if (DB && (SAVE_BUSY || SAVE_Q) && SAVE_J) { try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: SAVE_N, j: SAVE_J })); RESCUE_N = SAVE_N; } catch (e) { } } }
+//   v289: 마지막 저장의 글이 안 들어가면 미리 들고 있던 압축본(쓰고 있던 저장 — 마지막 것보다 한 번 앞설 수 있다)을 남긴다
+function storeRescue() {
+  if (!(DB && (SAVE_BUSY || SAVE_Q) && SAVE_J)) return;
+  try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: SAVE_N, j: SAVE_J })); RESCUE_N = SAVE_N; return; } catch (e) { }
+  if (RESCUE_Z && RESCUE_Z.n > RESCUE_N) { try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: RESCUE_Z.n, z: b64Of(RESCUE_Z.z) })); RESCUE_N = RESCUE_Z.n; } catch (e) { } }
+}
 if (typeof window !== 'undefined') { window.addEventListener('pagehide', storeRescue); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') storeRescue(); }); }
 // 저장이 안 되면 한 번 알린다 (다시 저장되면 그다음 실패 때 또 알린다)
 function saveFail(e) {
@@ -1990,7 +2100,7 @@ function saveFail(e) {
 // 백업 하나를 읽는다 (id '__undo'는 되돌리기 바로 전). 없거나 깨졌으면 null
 async function bakLoad(id, a) {
   if (!DB) return null;
-  const j = await dbReq(DB.transaction(DB_ST, 'readonly').objectStore(DB_ST).get(id === '__undo' ? 'undo' : `bak:${id}:${a}`));
+  const j = await gzOpen(await dbReq(DB.transaction(DB_ST, 'readonly').objectStore(DB_ST).get(id === '__undo' ? 'undo' : `bak:${id}:${a}`)));
   return saveOk(j) ? j : null;
 }
 // 지금 저장을 '되돌리기 바로 전'으로 남긴다 (백업으로 되돌리기 · 세이브 파일 · 코드 불러오기 바로 전). 지금 저장을 곧바로 읽어 두므로 뒤이어 저장해도 된다
@@ -1998,7 +2108,7 @@ async function bakLoad(id, a) {
 function keepUndo() {
   const j = SAVE_J, u = saveOk(j) ? bakTag(JSON.parse(j)) : null;
   if (!DB || !u) return Promise.resolve(true);
-  return dbPut({ undo: j, undoIdx: u }).then(() => { UNDO = u; return true; }).catch(e => { console.warn('[저장] 되돌리기 바로 전을 남기지 못했다', e); return false; });
+  return gzPack(j).then(z => dbPut({ undo: z, undoIdx: u })).then(() => { UNDO = u; return true; }).catch(e => { console.warn('[저장] 되돌리기 바로 전을 남기지 못했다', e); return false; });
 }
 function loadSave() {
   try { const j = SAVE_J; if (!j) return null; const s = JSON.parse(j); return s && s.v === 4 ? migrate(s) : null; } catch (e) { return null; }
@@ -2325,6 +2435,8 @@ function migrate(s) {
     try { tpEnsure(s); tpUp(s); } catch (e) { console.warn('연습생 풀 만들기를 다음 달로 미룬다', e); }
     try { npcAgFix(s); } catch (e) { console.warn('업계 인물 소속 바꾸기를 미룬다', e); }
   }
+  // v290: 세계 (14-1 세계 바탕 — npc.js wFix). 예전 저장은 세계를 만들고 업계 기록마다 그 사람들을 둔다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음에 열 때 다시 한다)
+  if (typeof wFix === 'function') { try { wFix(s); } catch (e) { console.warn('세계 만들기를 다음에 한다', e); } }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
   if (!s.popRen) {
     const ren = A => { if (Array.isArray(A)) for (const x of A) if (Array.isArray(x) && typeof x[0] === 'string') x[0] = x[0].replace(/ 인기$/, ' 대중 호감도'); };
@@ -2360,7 +2472,7 @@ function careerLogMonth(s) {
 // v288: 백업은 남긴다 (새로 태어난 뒤에도 앞 인생으로 되돌릴 수 있게 — 인생 BAK_LIFE개까지)
 function clearSave() {
   if (window.CL_HOOK && CL_HOOK.block && CL_HOOK.block()) return;
-  SAVE_GEN++; SAVE_J = null; SAVE_Q = null; RESCUE_N = 0;
+  SAVE_GEN++; SAVE_J = null; SAVE_Q = null; RESCUE_N = 0; RESCUE_Z = null;
   if (DB) dbPut({}, ['save']).catch(e => console.warn('[저장] 지우지 못했다', e));
   try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(RESCUE_KEY); } catch (e) { }
   if (window.CL_HOOK && CL_HOOK.del) CL_HOOK.del();

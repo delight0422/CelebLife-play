@@ -68,10 +68,14 @@ function turnGo(max) {
 function turnStep() {
   const s = S, T = UI.turn;
   if (!s || !T) return;
+  const a0 = age(s);
   // 한 달 진행 중에 오류가 나도 게임이 멈추지 않게 한다 (오류는 콘솔에 남긴다)
   try { tick(s); } catch (e) { console.error('한 달 진행 오류', e); toast('이번 달 계산에 문제가 있어 일부를 건너뛰었어요'); }
   T.n++;
-  save(s); render();
+  // v289: 저장은 달마다 하지 않고 턴이 멈출 때 한 번 한다 (turnStepEnd). 한 턴이 도는 사이에 탭을 닫으면 그 턴은 남지 않는다
+  //   생일 달에는 멈추지 않아도 저장한다 (한 해에 한 번) — 나이별 백업이 그 나이가 됐을 때의 저장이 되게 (game.js bakPlan은 그 나이의 첫 저장을 백업한다)
+  if (age(s) !== a0) T.sv = true;
+  render();
   // v271: 이번 달에 음원 차트의 새 주가 생겼으면 그 점들을 하나씩 그린 다음에 넘어간다 (그리는 동안 화면의 날짜는 그 주들이 속한 지난달 그대로다)
   if (chartAnimStart(s, T)) return;
   turnStepEnd();
@@ -82,6 +86,7 @@ function turnStepEnd() {
   if (!s || !T) return;
   // v196: 경고(s.warnT, 그만둘까 고민하는 연습생)가 생긴 달에도 멈춘다
   T.why = s.ended ? 'end' : s.pending ? 'ev' : s.warnT === s.t ? 'warn' : T.n >= T.max ? 'max' : T.kid && (slotCount(s) !== T.sl0 || !turnKid(s) || turnKidSpecial(s, T)) ? 'sp' : '';
+  if (T.why || T.sv) { T.sv = false; save(s); }
   $('#tcard').innerHTML = T.why ? turnSumHTML(s, T) : turnRunHTML(s); $('#tcard').classList.toggle('run', !T.why);
   if (!T.why) UI.timer = setTimeout(turnStep, TURN_MS);
 }
@@ -3700,13 +3705,17 @@ function loadCode(code) {
     const j = code.startsWith('CL4:') ? decodeURIComponent(escape(atob(code.slice(4)))) : code;
     const s = JSON.parse(j);
     if (!s || s.v !== 4) return '이 버전의 세이브 코드가 아니에요';
+    // v293: 세이브 파일 내용을 붙여 넣었으면 함께 온 보관함 묶음을 받는다 (켄고 검수)
+    arcIn(s);
     keepUndo().then(ok => { if (!ok) { toast('지금 저장을 \'되돌리기 바로 전\'으로 남기지 못해서 멈췄어요. 메뉴에서 세이브 파일로 먼저 받아 두세요.', 'pt'); return; } S = migrate(s); save(S); closePanel(); showGame(); toast('불러왔어요'); });
     return '';
   } catch (e) { return '코드를 읽지 못했어요. 처음부터 끝까지 빠짐없이 붙여넣었는지 확인해 주세요'; }
 }
 function copyCode() {
   const code = saveCode();
-  const done = () => toast('세이브 코드를 복사했어요. 다른 기기의 메뉴 → 세이브 코드 붙여넣기에 넣으면 돼요');
+  // v293: 보관함으로 옮긴 오래된 기록은 세이브 코드에 들어가지 않는다 (세이브 파일에는 들어간다)
+  const arc = S && S.w && Array.isArray(S.w.ar) && S.w.ar.some(k => !(S.w.aq && S.w.aq[k]));
+  const done = () => toast('세이브 코드를 복사했어요. 다른 기기의 메뉴 → 세이브 코드 붙여넣기에 넣으면 돼요' + (arc ? '. 오래된 세계 기록(보관함)은 세이브 파일로만 옮겨져요' : ''));
   const fallback = () => { UI.overlay = 'pastecode'; UI.showCode = code; renderPanel(); $('#panel').classList.remove('hidden'); const t = $('#code-box'); if (t) { t.focus(); t.select(); } };
   try { navigator.clipboard.writeText(code).then(done, fallback); } catch (e) { fallback(); }
 }
@@ -3750,17 +3759,33 @@ function saveFailUI() {
 }
 
 // ───── 세이브 파일 ─────
-function exportSave() {
-  const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `연예인으로살아가기_${me(S).name}_${age(S)}세.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+// v293: 보관함 묶음도 함께 넣는다 (_arc — 불러오면 본 저장의 '아직 다 쓰지 못한 묶음'으로 들어가 다시 보관함에 쓴다 · arcIn)
+//   본 저장은 누른 순간의 것을 먼저 글로 떠 둔다 (읽는 사이에 저장이 돌아 본 저장에서 빠진 묶음이 어디에도 없게 되지 않게). 제때(DB_WAIT) 못 읽었거나 못 읽은 묶음이 있으면 알린다 (켄고 검수)
+let EXPORTING = false;
+async function exportSave() {
+  if (EXPORTING || !S) return;
+  EXPORTING = true;
+  try {
+    const j = JSON.stringify(S), nm = `연예인으로살아가기_${me(S).name}_${age(S)}세.json`, skip = new Set(Object.keys((S.w && S.w.aq) || {}));
+    const need = S.w && Array.isArray(S.w.ar) ? S.w.ar.filter(k => !skip.has(k)).length : 0;
+    let A = null, miss = 0;
+    if (need) {
+      toast('세이브 파일을 담는 중이에요');
+      let r = null; try { r = await Promise.race([arcAll(S, skip), new Promise(ok => setTimeout(() => ok(null), DB_WAIT))]); } catch (e) { r = null; }
+      if (r) { A = r.o; miss = r.miss; } else miss = need;
+    }
+    const blob = new Blob([A ? j.slice(0, -1) + ',"_arc":' + JSON.stringify(A) + '}' : j], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nm;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    if (miss) toast(`세이브 파일에 오래된 세계 기록 ${miss}묶음을 넣지 못했어요. 지금 인생의 기록은 다 들어 있어요`, 'pt');
+  } finally { EXPORTING = false; }
 }
 function importSave(file) {
   const r = new FileReader();
-  r.onload = () => { try { const s = JSON.parse(r.result); if (!s || s.v !== 4) { toast('이 버전의 세이브 파일이 아니에요'); return; } keepUndo().then(ok => { if (!ok) { toast('지금 저장을 \'되돌리기 바로 전\'으로 남기지 못해서 멈췄어요. 메뉴에서 세이브 파일로 먼저 받아 두세요.', 'pt'); return; } S = migrate(s); save(S); showGame(); toast('불러왔어요'); }); } catch (e) { toast('파일을 읽지 못했어요'); } };
+  r.onload = () => { try { const s = JSON.parse(r.result); if (!s || s.v !== 4) { toast('이 버전의 세이브 파일이 아니에요'); return; } arcIn(s); keepUndo().then(ok => { if (!ok) { toast('지금 저장을 \'되돌리기 바로 전\'으로 남기지 못해서 멈췄어요. 메뉴에서 세이브 파일로 먼저 받아 두세요.', 'pt'); return; } S = migrate(s); save(S); showGame(); toast('불러왔어요'); }); } catch (e) { toast('파일을 읽지 못했어요'); } };
   r.readAsText(file);
 }
 // 인생 기록 글자 크기 (메뉴의 가− · 가+ 한 줄, v183)
