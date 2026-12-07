@@ -1855,9 +1855,153 @@ function startLife(s) {
 }
 
 // ───── 저장 ─────
-function save(s) { try { if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* 저장 공간 부족 등 */ } }
+// v288: 저장은 브라우저의 큰 저장소(IndexedDB — 컴퓨터 남은 공간만큼, 수백 MB 넘게)에 둔다. 예전 저장 칸(localStorage — 5MB쯤)은 큰 저장소를 못 쓰는 브라우저에서만 쓴다
+//   사용자: (저장 칸이 넘치면 알리지 않고 저장이 멈춘다고 하자) "저장이 실패했다고 화면에 알리면 내 입장에선 뭘 할 수 있음? 다른 방식으로 저장할 방법 있어?" → "저장부터"
+//   처음 열 때(storeInit) 저장을 읽어 SAVE_J에 둔다 (loadSave는 바로 돌려줘야 해서). 다 읽기 전에는 쓰지 않고(STORE_READY) 첫 화면 버튼도 막는다 (ui.js)
+//   예전 저장 칸에 있던 저장(v287까지)은 큰 저장소로 옮기고 지운다. 다른 인생이면 지우지 않고 백업으로 넣는다
+//   비상용: 탭을 닫을 때 다 못 쓴 저장은 예전 저장 칸의 따로 된 열쇠(RESCUE_KEY)에 차례 번호와 함께 남긴다. 큰 저장소의 번호(seq)보다 크면 다음에 열 때 그대로 받는다
+//   백업: 나이마다 그 나이에 처음 저장한 것 — 인생 BAK_LIFE개까지(최근에 저장한 차례, 새로 태어나도 앞 인생을 되돌릴 수 있게) · 인생마다 BAK_AGE개 나이. 목록은 BAK
+//     되돌리거나 예전 파일을 불러와 더 어린 나이로 가면, 같은 인생의 더 높은 나이 백업은 '버린 흐름'(st)이 된다 — 그 나이가 되면 새 저장으로 바뀌고, 넘치면 먼저 지운다
+//   되돌리기 바로 전: 백업으로 되돌리거나 세이브 파일 · 코드를 불러오기 바로 전의 저장 하나 (UNDO — 하던 진행을 잃지 않게)
+//   저장이 안 되면 창을 띄워 세이브 파일 · 세이브 코드로 받게 한다 (saveFailUI — ui.js)
+//   CL_HOOK: 시험용 서버(dev/serve.py)가 저장을 파일로도 남기는 자리 (공개 사이트에는 없다)
+const DB_NAME = 'celebLife', DB_ST = 'kv', BAK_LIFE = 2, BAK_AGE = 5, DB_WAIT = 5000, RESCUE_KEY = 'celebLife.save.rescue';
+let DB = null, SAVE_J = null, BAK = [], UNDO = null, SAVE_Q = null, SAVE_BUSY = false, SAVE_BAD = false, SAVE_PERSIST = false, SAVE_GEN = 0, SAVE_N = 0, STORE_READY = false, STORE_OLD = false, RESCUE_N = 0;
+function dbReq(r) { return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+// 열기가 DB_WAIT 넘게 걸리면 못 쓰는 것으로 본다 (예전 일부 브라우저는 열기가 끝나지 않았다)
+function dbOpen() {
+  return new Promise((ok, no) => {
+    const tm = setTimeout(() => no(new Error('timeout')), DB_WAIT);
+    try {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(DB_ST);
+      r.onsuccess = () => { clearTimeout(tm); ok(r.result); }; r.onerror = () => { clearTimeout(tm); no(r.error); }; r.onblocked = () => { clearTimeout(tm); no(new Error('blocked')); };
+    } catch (e) { clearTimeout(tm); no(e); }
+  });
+}
+// put: 넣을 것 {열쇠: 값} · del: 지울 열쇠들 — 한 번에 (중간에 끊기면 아무것도 바뀌지 않는다)
+function dbPut(put, del) {
+  return new Promise((ok, no) => {
+    const tx = DB.transaction(DB_ST, 'readwrite'), st = tx.objectStore(DB_ST);
+    for (const k in put) st.put(put[k], k);
+    for (const k of del || []) st.delete(k);
+    tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error || new Error('abort'));
+  });
+}
+function saveOk(j) { try { const s = typeof j === 'string' && JSON.parse(j); return !!(s && s.v === 4 && s.people && s.people[s.me]); } catch (e) { return false; } }
+// 백업 이름표 (인생 id · 이름 · 나이 · 그때 연월)
+function bakTag(s) { return s && s.id != null && s.people && s.people[s.me] ? { id: String(s.id), n: s.people[s.me].name, a: age(s), y: calY(s), m: calM(s) + 1 } : null; }
+// 백업 목록 L을 지금 저장의 이름표 b에 맞춘다. 돌려주는 것: keep 새 목록 · put 새로 남길 열쇠(없으면 null) · del 지울 열쇠들 · ch 목록이 바뀌었는지
+function bakPlan(L, b) {
+  let ch = false, put = null;
+  // 같은 인생의 더 높은 나이는 버린 흐름
+  const B = L.map(e => { if (e.id === b.id && e.a > b.a && !e.st) { ch = true; return Object.assign({}, e, { st: 1 }); } return e; });
+  const i = B.findIndex(e => e.id === b.id && e.a === b.a);
+  if (i < 0 || B[i].st) { if (i >= 0) B.splice(i, 1); B.unshift(Object.assign({ at: Date.now() }, b)); put = `bak:${b.id}:${b.a}`; ch = true; }
+  // 지금 인생을 맨 앞으로 (인생 BAK_LIFE개는 최근에 저장한 차례)
+  const C = B.filter(e => e.id === b.id).concat(B.filter(e => e.id !== b.id));
+  if (C.some((e, k) => e !== L[k])) ch = true;
+  const ids = []; for (const e of C) if (!ids.includes(e.id)) ids.push(e.id);
+  // 인생마다 BAK_AGE개: 버린 흐름이 아닌 것부터, 나이가 높은 차례
+  const rank = e => C.filter(x => x.id === e.id && ((x.st ? 1 : 0) < (e.st ? 1 : 0) || !x.st === !e.st && x.a > e.a)).length;
+  const keep = C.filter(e => ids.indexOf(e.id) < BAK_LIFE && rank(e) < BAK_AGE), del = C.filter(e => !keep.includes(e)).map(e => `bak:${e.id}:${e.a}`);
+  if (put && del.includes(put)) put = null;
+  return { keep, put, del, ch: ch || del.length > 0 };
+}
+async function storeInit() {
+  try {
+    DB = await dbOpen();
+    const st = DB.transaction(DB_ST, 'readonly').objectStore(DB_ST);
+    const [j, b, u, n] = await Promise.all([dbReq(st.get('save')), dbReq(st.get('bakIdx')), dbReq(st.get('undoIdx')), dbReq(st.get('seq'))]);
+    SAVE_J = typeof j === 'string' ? j : null; BAK = Array.isArray(b) ? b : []; UNDO = u && u.id != null ? u : null; SAVE_N = typeof n === 'number' ? n : 0;
+    // 예전 저장 칸에 있던 저장 (v287까지 · 큰 저장소를 못 쓰던 때): 큰 저장소에 없거나 같은 인생인데 같거나 더 나아가 있으면 옮기고, 다른 인생이면 백업으로 넣는다
+    let old = null; try { old = localStorage.getItem(SAVE_KEY); } catch (e) { }
+    if (old != null) {
+      if (saveOk(old)) {
+        const a = saveOk(SAVE_J) ? JSON.parse(SAVE_J) : null, o = JSON.parse(old);
+        if (!a || a.id === o.id && o.t >= a.t) { await dbPut({ save: old }); SAVE_J = old; }
+        else if (a.id !== o.id && bakTag(o)) { const P = bakPlan(BAK, bakTag(o)), put = { bakIdx: P.keep }; if (P.put) put[P.put] = old; await dbPut(put, P.del); BAK = P.keep; }
+      }
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+    }
+    // 비상용: 큰 저장소에 마지막으로 다 쓴 것보다 뒤의 저장이면 인생 · 나이를 따지지 않고 받는다 (늘 마지막으로 저장한 것이라서)
+    let rs = null; try { rs = JSON.parse(localStorage.getItem(RESCUE_KEY) || 'null'); } catch (e) { }
+    if (rs && rs.n > SAVE_N && saveOk(rs.j)) { SAVE_J = rs.j; SAVE_N = rs.n; SAVE_Q = { j: rs.j, b: bakTag(JSON.parse(rs.j)), n: rs.n }; }
+    try { localStorage.removeItem(RESCUE_KEY); } catch (e) { }
+  } catch (e) {
+    console.warn('[저장] 큰 저장소를 못 써서 예전 저장 칸을 쓴다', e);
+    DB = null; BAK = []; UNDO = null; STORE_OLD = true;
+    try { SAVE_J = localStorage.getItem(SAVE_KEY); } catch (e2) { SAVE_J = null; }
+  }
+  const H = window.CL_HOOK;
+  if (H && H.open) { const j = H.open(saveOk(SAVE_J) ? SAVE_J : null); if (j !== SAVE_J && saveOk(j)) { SAVE_J = j; SAVE_Q = { j, b: null, quiet: true, n: ++SAVE_N }; } }
+  STORE_READY = true; storeFlush();
+}
+function save(s) {
+  if (!s || window.CL_HOOK && CL_HOOK.block && CL_HOOK.block()) return;
+  let j; try { j = JSON.stringify(s); } catch (e) { saveFail(e); return; }
+  SAVE_J = j; SAVE_Q = { j, b: bakTag(s), n: ++SAVE_N }; storeFlush();
+}
+// 쓰기는 하나씩 차례로 (쓰는 동안 또 저장하면 마지막 것만 이어서 쓴다). 다 읽기 전(storeInit)에는 기다린다
+//   시험용 서버에는 쓰기 전에 보낸다 (브라우저 저장이 실패해도 파일에는 남게). 새 인생으로 지운 뒤(SAVE_GEN이 바뀜)에는 다시 쓰지 않는다
+async function storeFlush() {
+  if (!STORE_READY || SAVE_BUSY || !SAVE_Q) return;
+  const q = SAVE_Q, g = SAVE_GEN; SAVE_Q = null; SAVE_BUSY = true;
+  if (!q.quiet && window.CL_HOOK && CL_HOOK.put) CL_HOOK.put(q.j);
+  try {
+    if (DB) {
+      // 백업까지 넣다가 자리가 모자라면 저장만이라도 한다
+      try { BAK = await dbSave(q.j, q.b, q.n); } catch (e) { if (!q.b || g !== SAVE_GEN) throw e; await dbPut({ save: q.j, seq: q.n }); }
+      if (RESCUE_N && q.n >= RESCUE_N) { RESCUE_N = 0; try { localStorage.removeItem(RESCUE_KEY); } catch (e) { } }
+      if (!SAVE_PERSIST) { SAVE_PERSIST = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { } }
+    } else localStorage.setItem(SAVE_KEY, q.j);
+    SAVE_BAD = false;
+  } catch (e) { if (g === SAVE_GEN) saveFail(e); }
+  finally { SAVE_BUSY = false; storeFlush(); }
+}
+// 저장과 백업을 한 번에 (백업 목록은 같은 거래 안에서 읽어 맞춘다 — 탭이 둘이어도 어긋나지 않게). 돌려주는 것: 새 백업 목록
+function dbSave(j, b, n) {
+  return new Promise((ok, no) => {
+    const tx = DB.transaction(DB_ST, 'readwrite'), st = tx.objectStore(DB_ST);
+    let keep = null;
+    st.put(j, 'save'); st.put(n || 0, 'seq');
+    if (b) {
+      const r = st.get('bakIdx');
+      r.onsuccess = () => {
+        const P = bakPlan(Array.isArray(r.result) ? r.result : [], b); keep = P.keep;
+        if (P.put) st.put(j, P.put);
+        for (const k of P.del) st.delete(k);
+        if (P.ch) st.put(P.keep, 'bakIdx');
+      };
+    }
+    tx.oncomplete = () => ok(keep || BAK); tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error || new Error('abort'));
+  });
+}
+// 탭을 닫거나 가릴 때 아직 다 못 쓴 저장이 있으면 예전 저장 칸에 비상용으로 남긴다 (다음에 열 때 storeInit이 받는다). 예전 저장 칸(5MB쯤)에 들어가는 크기일 때만 된다
+function storeRescue() { if (DB && (SAVE_BUSY || SAVE_Q) && SAVE_J) { try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: SAVE_N, j: SAVE_J })); RESCUE_N = SAVE_N; } catch (e) { } } }
+if (typeof window !== 'undefined') { window.addEventListener('pagehide', storeRescue); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') storeRescue(); }); }
+// 저장이 안 되면 한 번 알린다 (다시 저장되면 그다음 실패 때 또 알린다)
+function saveFail(e) {
+  console.warn('[저장] 저장하지 못했다', e);
+  if (SAVE_BAD) return;
+  SAVE_BAD = true;
+  if (typeof saveFailUI === 'function') saveFailUI();
+}
+// 백업 하나를 읽는다 (id '__undo'는 되돌리기 바로 전). 없거나 깨졌으면 null
+async function bakLoad(id, a) {
+  if (!DB) return null;
+  const j = await dbReq(DB.transaction(DB_ST, 'readonly').objectStore(DB_ST).get(id === '__undo' ? 'undo' : `bak:${id}:${a}`));
+  return saveOk(j) ? j : null;
+}
+// 지금 저장을 '되돌리기 바로 전'으로 남긴다 (백업으로 되돌리기 · 세이브 파일 · 코드 불러오기 바로 전). 지금 저장을 곧바로 읽어 두므로 뒤이어 저장해도 된다
+//   돌려주는 것: 남겼거나 남길 것이 없으면 true, 남기지 못했으면 false (그러면 덮지 않는다 — ui.js)
+function keepUndo() {
+  const j = SAVE_J, u = saveOk(j) ? bakTag(JSON.parse(j)) : null;
+  if (!DB || !u) return Promise.resolve(true);
+  return dbPut({ undo: j, undoIdx: u }).then(() => { UNDO = u; return true; }).catch(e => { console.warn('[저장] 되돌리기 바로 전을 남기지 못했다', e); return false; });
+}
 function loadSave() {
-  try { const j = localStorage.getItem(SAVE_KEY); if (!j) return null; const s = JSON.parse(j); return s && s.v === 4 ? migrate(s) : null; } catch (e) { return null; }
+  try { const j = SAVE_J; if (!j) return null; const s = JSON.parse(j); return s && s.v === 4 ? migrate(s) : null; } catch (e) { return null; }
 }
 // v144: 영상 플랫폼 이름을 지어낸 '라이브온'로, 직업 이름을 '스트리머'로 바꿨다. 예전 세이브에 남은 글 · 직업 이름 · 돈 항목 이름도 한 번에 바꾼다 (값과 열쇠 모두)
 function pfRename(o) {
@@ -2213,11 +2357,19 @@ function careerLogMonth(s) {
     if (on && !s.carOn[id]) s.carOn[id] = { n: seg, from: s.t };
   }
 }
-function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+// v288: 백업은 남긴다 (새로 태어난 뒤에도 앞 인생으로 되돌릴 수 있게 — 인생 BAK_LIFE개까지)
+function clearSave() {
+  if (window.CL_HOOK && CL_HOOK.block && CL_HOOK.block()) return;
+  SAVE_GEN++; SAVE_J = null; SAVE_Q = null; RESCUE_N = 0;
+  if (DB) dbPut({}, ['save']).catch(e => console.warn('[저장] 지우지 못했다', e));
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(RESCUE_KEY); } catch (e) { }
+  if (window.CL_HOOK && CL_HOOK.del) CL_HOOK.del();
+}
 function getHall() { try { return pfRename(JSON.parse(localStorage.getItem(HALL_KEY) || '[]')); } catch (e) { return []; } }
 function addHall(s, ep) {
   try {
-    const h = getHall(), p = me(s);
+    // v288: 백업으로 되돌려 같은 인생을 다시 끝내면 앞의 것을 뺀다 (같은 인생 · 같은 세대가 두 번 남지 않게)
+    const h = getHall().filter(e => !(e.id === s.id && e.gen === s.gen)), p = me(s);
     h.unshift({ id: s.id, name: p.name, g: p.g, by: s.birthYear, gen: s.gen, kind: ep.kind, retireAge: ep.retireAge, deathAge: ep.deathAge, title: ep.title, summary: ep.summary, lines: ep.lines, peakFans: s.peak.fans, earned: s.earned, px: econOf(s).P, awards: s.awards.length, at: Date.now(), soul: soulCard(s, ep) }); // v257: px — 번 돈을 그때 금액으로 보여 줄 물가 지수
     localStorage.setItem(HALL_KEY, JSON.stringify(h.slice(0, 60)));
   } catch (e) { }

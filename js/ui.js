@@ -537,7 +537,12 @@ function showTitle() {
   const sv = loadSave();
   $('#btn-continue').classList.toggle('hidden', !sv || !!sv.ended);
   if (sv && !sv.ended) $('#continue-info').textContent = `(${sv.people[sv.me].name} · ${age(sv)}세)`;
+  // v288: 백업에서 되돌리기 (index.html을 바꾸지 않으려고 여기서 붙인다 — 아티팩트의 index.html은 따로라서)
+  let bb = $('#btn-bak-title');
+  if (!bb && $('#btn-code-title')) { bb = document.createElement('button'); bb.className = 'btn ghost'; bb.id = 'btn-bak-title'; bb.textContent = '백업에서 되돌리기'; $('#btn-code-title').after(bb); }
+  if (bb) bb.classList.toggle('hidden', !BAK.length && !UNDO);
   show('title-screen');
+  if (STORE_OLD && !UI.oldTold) { UI.oldTold = true; toast('브라우저의 큰 저장소를 열지 못해서 예전 저장 칸에 저장해요.\n이어하기가 안 보이면 새로 고쳐 보세요. 메뉴에서 세이브 파일로 따로 받아 둘 수 있어요.', 'pt'); }
 }
 function closeAll() { ['#modal', '#panel', '#confirm', '#turn'].forEach(id => $(id).classList.add('hidden'));  UI.overlay = null; UI.turn = null; UI.pickNew = null; UI.skFrom = null; clearTimeout(UI.timer); }
 
@@ -2013,7 +2018,7 @@ function showEnding(preview) {
 
 // ───── 패널 ─────
 // v194: 인간관계 창은 다시 열어도 저번에 펼치고 접은 그대로 (UI.pplOpen을 지우지 않는다). 스크롤만 맨 위로 (top0)
-function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode') return; if (kind === 'people') UI.pplTab = '0'; if (kind === 'people' && S.pplSeenT !== S.t) { S.pplSeenT = S.t; renderPeopleCard(); } UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
+function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode' && kind !== 'bak') return; if (kind === 'people') UI.pplTab = '0'; if (kind === 'people' && S.pplSeenT !== S.t) { S.pplSeenT = S.t; renderPeopleCard(); } UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
 function closePanel() { $('#panel').classList.add('hidden'); UI.overlay = null; UI.apjFrom = null; UI.dictFrom = null; UI.skFrom = null; UI.pickNew = null; UI.aaNew = null; UI.skDrop = false; UI.pickSlot = null; if (S) render(); }
 // 행동 버튼 한 줄. 버튼이 누를 일은 UI.acts(창) 또는 UI.lacts(오른쪽 생활 카드)에 모아 둔다
 function actRow(a) {
@@ -2045,7 +2050,8 @@ function renderPanel() {
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
   $('#pcard').classList.toggle('wide', k === 'company' || k === 'group'); // 회사 창은 넓게 (v131)
-  $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode'); // v205: 메뉴 · 세이브 코드 창은 작게 그대로
+  // v205: 메뉴 · 세이브 코드 창은 작게 그대로 (v288: 백업 창도)
+  $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode' || k === 'bak');
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)
   for (const [c, on] of [['g2w', k === 'coroom' || k === 'cobuild'], ['rw', k === 'coroom'], ['bw', k === 'cobuild']]) $('#pcard').classList.toggle(c, on);
   $('#panel').classList.toggle('top', panelTop(k));
@@ -2055,8 +2061,8 @@ function renderPanel() {
   if (k === 'pick') { const q = $('#pick-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
 // 위쪽에 붙는 창 (v183): 탭 · 펼치기 · 찾기 · 행동 결과 띠로 높이가 바뀌는 창은 가운데 정렬이면 누를 때마다 위치가 튄다.
-// 안에서 높이가 안 바뀌는 창(메뉴 · 도움말 · 세이브 코드 · 프로필 · 가족)만 가운데에 두고, 나머지는 위쪽에 붙인다
-const PANEL_MID = new Set(['menu', 'help', 'pastecode', 'soon', 'family']);
+// 안에서 높이가 안 바뀌는 창(메뉴 · 도움말 · 세이브 코드 · 프로필 · 가족 · 백업)만 가운데에 두고, 나머지는 위쪽에 붙인다
+const PANEL_MID = new Set(['menu', 'help', 'pastecode', 'soon', 'family', 'bak']);
 function panelTop(k) { return !(PANEL_MID.has(k) || ((k === 'profile' || k === 'me') && ['born', 'fam'].includes(UI.pfTab))); }
 // 일정 칸 고르기: 검색과 설명
 function panelPick() {
@@ -3660,6 +3666,7 @@ function panelMenu() {
     <button class="btn" data-panel="pastecode">세이브 코드 붙여넣기</button>
     <button class="btn" id="m-export">세이브 파일로 내보내기 (PC에서만)</button>
     <button class="btn" id="m-import">세이브 파일 불러오기</button>
+    ${BAK.length || UNDO ? `<button class="btn" data-panel="bak">백업에서 되돌리기</button>` : ''}
     <button class="btn" data-endprev>인생 결산 창 미리 보기</button>
     <div class="lv-set"><span>인생 기록 글자</span><button class="btn sm" data-logsize="-1"${logSize() <= LOG_MIN ? ' disabled' : ''}>가−</button><b class="ls-v">${logSize()}</b><button class="btn sm" data-logsize="1"${logSize() >= LOG_MAX ? ' disabled' : ''}>가+</button></div>
     <div class="lv-set"><span>실시간 창</span>${LIVE_MODES.map(([k, n]) => `<button class="btn sm${liveMode() === k ? ' primary' : ''}" data-livemode="${k}">${n}</button>`).join('')}</div>
@@ -3693,7 +3700,7 @@ function loadCode(code) {
     const j = code.startsWith('CL4:') ? decodeURIComponent(escape(atob(code.slice(4)))) : code;
     const s = JSON.parse(j);
     if (!s || s.v !== 4) return '이 버전의 세이브 코드가 아니에요';
-    S = migrate(s); save(S); closePanel(); showGame(); toast('불러왔어요');
+    keepUndo().then(ok => { if (!ok) { toast('지금 저장을 \'되돌리기 바로 전\'으로 남기지 못해서 멈췄어요. 메뉴에서 세이브 파일로 먼저 받아 두세요.', 'pt'); return; } S = migrate(s); save(S); closePanel(); showGame(); toast('불러왔어요'); });
     return '';
   } catch (e) { return '코드를 읽지 못했어요. 처음부터 끝까지 빠짐없이 붙여넣었는지 확인해 주세요'; }
 }
@@ -3708,6 +3715,40 @@ function panelPasteCode() {
   return `<h2>세이브 코드 붙여넣기</h2><p class="p-intro">다른 기기에서 "세이브 코드 복사하기"로 복사한 코드를 아래 칸에 붙여넣고 불러오기를 눌러요. 지금 하던 인생은 불러온 인생으로 바뀌어요.</p><textarea id="code-in" class="search" style="height:160px" placeholder="CL4:로 시작하는 코드"></textarea><div class="choices"><button class="btn primary" id="m-loadcode">불러오기</button></div><div class="why" id="code-err"></div>`;
 }
 
+// ───── 백업 (v288) ─────
+// 나이마다 그 나이가 됐을 때의 저장 (game.js bakPlan — 인생 둘까지 · 인생마다 다섯 나이) · 되돌리기 바로 전의 저장 하나 (keepUndo)
+function panel_bak() {
+  let h = `<h2>백업에서 되돌리기</h2><p class="p-intro">나이마다 그 나이가 됐을 때의 저장을 남겨 둬요. 되돌리면 지금 하던 진행은 '되돌리기 바로 전'으로 남아요.</p>`;
+  if (!BAK.length && !UNDO) return h + `<div class="muted">아직 백업이 없어요.</div>`;
+  if (UNDO) h += `<div class="sec-h">되돌리기 바로 전</div><div class="choices"><button class="btn" data-bakload="__undo|0">${U.esc(UNDO.n)} · ${UNDO.a}세 (${UNDO.y}년 ${UNDO.m}월)</button></div>`;
+  const ids = []; for (const e of BAK) if (!ids.includes(e.id)) ids.push(e.id);
+  for (const id of ids) {
+    // 지금 흐름부터 나이가 높은 차례, 되돌리기 전 흐름은 아래에
+    const L = BAK.filter(e => e.id === id).sort((p, q) => (p.st ? 1 : 0) - (q.st ? 1 : 0) || q.a - p.a);
+    h += `<div class="sec-h">${U.esc(L[0].n)}</div><div class="choices">` + L.map(e => `<button class="btn" data-bakload="${U.esc(e.id)}|${e.a}">${e.a}세가 됐을 때 (${e.y}년 ${e.m}월)${e.st ? ' · 되돌리기 전 흐름' : ''}</button>`).join('') + `</div>`;
+  }
+  return h;
+}
+function bakAsk(id, a) {
+  const e = id === '__undo' ? UNDO : BAK.find(x => x.id === id && x.a === a); if (!e) return;
+  // 첫 화면에서는 S가 없으므로 이어하기 저장을 본다
+  const c = S || loadSave(), cur = c && !c.ended ? `\n지금 하던 인생(${me(c).name} · ${age(c)}세)은 '되돌리기 바로 전'으로 남겨 둬요.` : '';
+  const q = id === '__undo' ? `되돌리기 바로 전(${e.n} · ${e.a}세)으로 돌아갈까요?` : `${e.n} ${e.a}세가 됐을 때로 되돌릴까요?`;
+  // '되돌리기 바로 전'은 하나뿐이라 이미 있으면 바뀐다고 알린다
+  const was = cur && UNDO && id !== '__undo' ? ` 지금 있는 '되돌리기 바로 전'(${UNDO.n} · ${UNDO.a}세)은 이것으로 바뀌어요.` : '';
+  askConfirm(q + cur + was, () => bakLoad(id, a).then(async j => {
+    if (!j) { toast('백업을 읽지 못했어요'); return; }
+    if (!await keepUndo()) { toast('지금 저장을 \'되돌리기 바로 전\'으로 남기지 못해서 멈췄어요. 메뉴에서 세이브 파일로 먼저 받아 두세요.', 'pt'); return; }
+    S = migrate(JSON.parse(j)); save(S); closeAll(); UI.speed = 1; UI.lastSpeed = 1; showGame(); toast('백업으로 되돌렸어요');
+  }).catch(() => toast('백업을 읽지 못했어요')));
+}
+// 저장이 안 될 때 (game.js saveFail): 지금까지 한 것을 파일이나 코드로 받게 한다
+function saveFailUI() {
+  UI.onConfirm = null;
+  $('#ccard').innerHTML = `<div class="m-text">${nl('저장하지 못했어요.\n브라우저 저장 공간이 모자라거나 막혀 있어요. 지금까지 한 것을 세이브 파일이나 세이브 코드로 받아 두세요.\n받아 둔 것은 첫 화면의 세이브 파일 불러오기 · 세이브 코드 붙여넣기로 이어 할 수 있어요.')}</div><div class="choices"><button class="btn primary" data-savefail="file">세이브 파일로 받기 (PC에서)</button><button class="btn" data-savefail="code">세이브 코드 복사하기</button><button class="btn" data-savefail="0">닫기</button></div>`;
+  $('#confirm').classList.remove('hidden');
+}
+
 // ───── 세이브 파일 ─────
 function exportSave() {
   const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
@@ -3719,7 +3760,7 @@ function exportSave() {
 }
 function importSave(file) {
   const r = new FileReader();
-  r.onload = () => { try { const s = JSON.parse(r.result); if (!s || s.v !== 4) { toast('이 버전의 세이브 파일이 아니에요'); return; } S = migrate(s); save(S); showGame(); toast('불러왔어요'); } catch (e) { toast('파일을 읽지 못했어요'); } };
+  r.onload = () => { try { const s = JSON.parse(r.result); if (!s || s.v !== 4) { toast('이 버전의 세이브 파일이 아니에요'); return; } keepUndo().then(ok => { if (!ok) { toast('지금 저장을 \'되돌리기 바로 전\'으로 남기지 못해서 멈췄어요. 메뉴에서 세이브 파일로 먼저 받아 두세요.', 'pt'); return; } S = migrate(s); save(S); showGame(); toast('불러왔어요'); }); } catch (e) { toast('파일을 읽지 못했어요'); } };
   r.readAsText(file);
 }
 // 인생 기록 글자 크기 (메뉴의 가− · 가+ 한 줄, v183)
@@ -3772,11 +3813,18 @@ document.addEventListener('click', e => {
   if (!t) return;
   if (t.dataset.wonadd) { wonAdd(t.dataset.wk, +t.dataset.wonadd); return; }
   // 이어할 인생이 있으면 먼저 묻는다 (v116 버그 2: 확인 없이 덮어써서 진행 중인 인생이 사라졌다)
+  // v288: 저장을 다 읽기 전에는 첫 화면 버튼을 막는다 (이어하기가 아직 안 보일 때 새 인생으로 덮지 않게)
+  if (!STORE_READY && ['btn-new', 'btn-continue', 'btn-import-title', 'btn-code-title', 'btn-bak-title'].includes(t.id)) { toast('저장을 불러오는 중이에요'); return; }
+  // 큰 저장소를 못 열었는데 이어할 저장이 안 보이면, 새로 시작하기 전에 한 번 더 묻는다 (새로 고치면 하던 인생이 보일 수 있어서)
+  if (t.id === 'btn-new' && STORE_OLD && !loadSave() && !UI.oldAsked) { UI.oldAsked = true; askConfirm('브라우저의 큰 저장소를 열지 못했어요.\n하던 인생이 있었다면 새로 고쳐 보세요. 그래도 새 인생을 시작할까요?', showBirth); return; }
   if (t.id === 'btn-new') { const sv = loadSave(); if (sv && !sv.ended) { askConfirm(`진행 중인 인생(${sv.people[sv.me].name} · ${age(sv)}세)이 있어요.\n새로 시작하면 이 인생은 지워져요. 계속할까요?`, showBirth); return; } return showBirth(); }
   if (t.id === 'btn-reroll') { S = newLife(); renderBirth(); return; }
   if (t.id === 'btn-born') { startLife(S); save(S); UI.speed = 1; UI.lastSpeed = 1; showGame(); return; }
   if (t.id === 'btn-continue') { S = loadSave(); if (S) showGame(); return; }
   if (t.id === 'btn-hall') return openPanel('hall');
+  if (t.id === 'btn-bak-title') { UI.overlay = 'bak'; renderPanel(); $('#panel').classList.remove('hidden'); return; }
+  if (t.dataset.bakload) { const i = t.dataset.bakload.lastIndexOf('|'); bakAsk(t.dataset.bakload.slice(0, i), +t.dataset.bakload.slice(i + 1)); return; }
+  if (t.dataset.savefail != null) { $('#confirm').classList.add('hidden'); if (!S) return; if (t.dataset.savefail === 'file') exportSave(); else if (t.dataset.savefail === 'code') copyCode(); return; }
   if (t.id === 'btn-code-title') { UI.overlay = 'pastecode'; renderPanel(); $('#panel').classList.remove('hidden'); return; }
   if (t.id === 'btn-import-title' || t.id === 'm-import') { $('#file-input').click(); return; }
   if (t.id === 'm-export') return exportSave();
@@ -3971,7 +4019,7 @@ document.addEventListener('keydown', e => {
     turnGo(1);
   }
 });
-(function init() { try { const v = localStorage.getItem('celebLife.logSize'); if (v) document.documentElement.style.setProperty('--log-size', v + 'px'); } catch (e) { } showTitle(); })();
+(function init() { try { const v = localStorage.getItem('celebLife.logSize'); if (v) document.documentElement.style.setProperty('--log-size', v + 'px'); } catch (e) { } storeInit().catch(e => console.warn('[저장] 열지 못했다', e)).finally(() => { if (!STORE_READY) { STORE_READY = true; storeFlush(); } showTitle(); }); })();
 // 확인이 안 되는 까닭 (v177): 창 아래 작은 빨간 글씨만으로는 잘 안 보여서, 누른 버튼 바로 위에 잠깐 떴다가 사라지는 알림으로도 띄운다
 function errTip(btn, msg) {
   document.querySelectorAll('.err-tip').forEach(e => e.remove());
