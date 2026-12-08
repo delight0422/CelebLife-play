@@ -1872,6 +1872,7 @@ function startLife(s) {
 //   읽을 때는 압축본과 글을 다 읽는다 (v288까지의 저장은 글이다). 메모리(SAVE_J)와 시험용 서버(CL_HOOK)에는 글 그대로 둔다
 //   비상용은 탭을 닫는 순간에 압축할 수 없어서, 쓰고 있던 저장의 압축본(RESCUE_Z)을 미리 들고 있다가 글이 예전 저장 칸에 안 들어가면 그것을 남긴다
 //   v288까지의 코드는 압축본을 '저장 없음'으로 읽는다. 그래서 공개 코드를 v288 이하로 되돌리지 않는다 (문제가 생기면 고쳐서 올린다)
+//   v299: 예전 저장 칸에도 압축본을 넣어서 v298까지의 코드는 그 칸을 '저장 없음'으로 읽는다. 그래서 v298 이하로도 되돌리지 않는다 (켄고 검수)
 //   값은 있는데 읽지 못한 저장(압축이 깨짐 등)은 새 인생이 덮기 전에 'lost'에 따로 둔다 (storeInit)
 const DB_NAME = 'celebLife', DB_ST = 'kv', BAK_LIFE = 2, BAK_AGE = 5, DB_WAIT = 5000, RESCUE_KEY = 'celebLife.save.rescue';
 let DB = null, SAVE_J = null, BAK = [], UNDO = null, SAVE_Q = null, SAVE_BUSY = false, SAVE_BAD = false, SAVE_PERSIST = false, SAVE_GEN = 0, SAVE_N = 0, STORE_READY = false, STORE_OLD = false, RESCUE_N = 0, RESCUE_Z = null;
@@ -1890,6 +1891,12 @@ async function gzOpen(v) {
 }
 // 압축본 ↔ 예전 저장 칸에 넣을 수 있는 글 (base64)
 function b64Of(buf) { const u = new Uint8Array(buf); let x = ''; for (let i = 0; i < u.length; i += 0x8000) x += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(x); }
+// v299: 예전 저장 칸(큰 저장소를 못 쓰는 브라우저)에도 압축본을 넣는다 — 글 그대로는 2.5MB쯤을 넘으면 넣지 못한다 (켄고 검수 — 14-2에서 본 저장이 200년에 3MB)
+//   압축본은 앞에 OLD_Z를 붙인 base64 글 (저장 글은 '{'로 시작해 섞이지 않는다). 압축을 못 쓰면 글 그대로 (예전처럼)
+const OLD_Z = '~gz~';
+async function oldPack(j) { const z = await gzPack(j); return z === j ? j : OLD_Z + b64Of(z); }
+//   읽기: 압축본이면 풀고 글이면 그대로. 못 풀면 null
+async function oldOpen(v) { if (typeof v !== 'string' || !v.startsWith(OLD_Z)) return v; try { return await gzOpen(bufOf(v.slice(OLD_Z.length))); } catch (e) { return null; } }
 function bufOf(b) { const x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return u; }
 function dbReq(r) { return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 // 열기가 DB_WAIT 넘게 걸리면 못 쓰는 것으로 본다 (예전 일부 브라우저는 열기가 끝나지 않았다)
@@ -1946,7 +1953,8 @@ async function storeInit() {
     SAVE_J = await gzOpen(j); BAK = Array.isArray(b) ? b : []; UNDO = u && u.id != null ? u : null; SAVE_N = typeof n === 'number' ? n : 0;
     if (j != null && !saveOk(SAVE_J)) { console.warn('[저장] 저장을 읽지 못해 따로 둔다 (lost)'); SAVE_J = null; await dbPut({ lost: j }).catch(() => { }); }
     // 예전 저장 칸에 있던 저장 (v287까지 · 큰 저장소를 못 쓰던 때): 큰 저장소에 없거나 같은 인생인데 같거나 더 나아가 있으면 옮기고, 다른 인생이면 백업으로 넣는다
-    let old = null; try { old = localStorage.getItem(SAVE_KEY); } catch (e) { }
+    //   v299: 압축본이면 풀어서 본다 (oldOpen — 못 풀면 지우지 않고 둔다)
+    let old = null; try { old = await oldOpen(localStorage.getItem(SAVE_KEY)); } catch (e) { }
     if (old != null) {
       if (saveOk(old)) {
         const a = saveOk(SAVE_J) ? JSON.parse(SAVE_J) : null, o = JSON.parse(old);
@@ -1964,7 +1972,7 @@ async function storeInit() {
   } catch (e) {
     console.warn('[저장] 큰 저장소를 못 써서 예전 저장 칸을 쓴다', e);
     DB = null; BAK = []; UNDO = null; STORE_OLD = true;
-    try { SAVE_J = localStorage.getItem(SAVE_KEY); } catch (e2) { SAVE_J = null; }
+    try { SAVE_J = await oldOpen(localStorage.getItem(SAVE_KEY)); } catch (e2) { SAVE_J = null; }
   }
   const H = window.CL_HOOK;
   if (H && H.open) { const j = H.open(saveOk(SAVE_J) ? SAVE_J : null); if (j !== SAVE_J && saveOk(j)) { SAVE_J = j; SAVE_Q = { j, b: null, quiet: true, n: ++SAVE_N }; } }
@@ -1973,7 +1981,13 @@ async function storeInit() {
 // v293: 기록 보관함 (npc.js wArc — 오래된 세계 기록을 해마다 한 묶음씩). 묶음은 본 저장과 같은 거래에서 보관함 칸 'arc:세계 번호:묶음 이름'에 쓰고(dbSave),
 //   다 쓴 묶음(ARC_OK)은 다음 저장 때 본 저장에서 뺀다(arcPrune). 다 쓰기 전에 탭을 닫아도 본 저장(비상용 포함)에 묶음이 그대로 있어 잃지 않는다
 //   시험용 서버(CL_HOOK — 파일에는 본 저장만 남긴다)와 예전 저장 칸에서는 쓰지 않고 본 저장에 둔다 (시험용 서버가 묶음을 받는 것은 기록이 많아지는 14-2에서)
+//   v294: 시험용 서버도 묶음을 파일로 받는다 (CL_HOOK.arc — dev/serve.py). 서버가 받았다고 답한 묶음만 다 쓴 것으로 본다 (브라우저 저장이 비워져도 남는 쪽이 파일이라)
+//     CL_HOOK.arc가 없는 예전 서버(다시 켜기 전)는 예전처럼 본 저장에 둔다. v294부터 묶음이 한 해 100KB쯤이라 본 저장에 쌓아 두면 저장이 계속 커진다 (켄고 검수)
 const ARC_OK = new Set();
+// v294: 시험용 서버(CL_HOOK.arc)에서는 서버가 받았고(sv) 큰 저장소에도 들어간 묶음만 다 쓴 것으로 본다 (켄고 검수 — 한쪽만이면 세이브 파일 받기에서 묶음이 빠지거나, 잠깐 어디에도 없는 틈이 생긴다)
+//   큰 저장소를 못 쓰는 브라우저(예전 저장 칸)는 예전처럼 본 저장에 둔다 (본 저장이 서버 파일에 가므로 묶음도 거기 남는다 — 따로 보내지 않는다). hk가 아니면 큰 저장소에 들어간 것만으로
+const ARC_SV = new Set(), ARC_DB = new Set();
+function arcDone(k, sv, hk) { (sv ? ARC_SV : ARC_DB).add(k); if (!hk || ARC_SV.has(k) && ARC_DB.has(k)) ARC_OK.add(k); }
 let ARC_GC = false;
 function arcKey(s, k) { return 'arc:' + s.w.id + ':' + k; }
 function arcPrune(s) {
@@ -1984,7 +1998,7 @@ function arcPrune(s) {
 }
 function arcOut(s) {
   const q = wOn(s) && s.w.aq;
-  if (!q || window.CL_HOOK) return null;
+  if (!q || window.CL_HOOK && !CL_HOOK.arc) return null;
   const o = {};
   for (const k in q) o[arcKey(s, k)] = q[k];
   return o;
@@ -2043,6 +2057,9 @@ async function storeFlush() {
   if (!STORE_READY || SAVE_BUSY || !SAVE_Q) return;
   const q = SAVE_Q, g = SAVE_GEN; SAVE_Q = null; SAVE_BUSY = true;
   if (!q.quiet && window.CL_HOOK && CL_HOOK.put) CL_HOOK.put(q.j);
+  // v294: 시험용 서버는 보관함 묶음도 파일로 받는다 — 서버가 받았고 큰 저장소에도 들어간 묶음만 다 쓴 것으로 (arcDone). 큰 저장소에도 넣는다 (세이브 파일 받기가 거기서 묶음을 읽는다)
+  const hk = !!(window.CL_HOOK && CL_HOOK.arc);
+  if (hk && DB && q.a && !q.quiet) CL_HOOK.arc(q.a, ks => { for (const k of ks) if (q.a[k]) arcDone(k, true, true); });
   try {
     if (DB) {
       // v289: 압축해서 쓴다 (압축본은 비상용으로도 들고 있는다). 압축하는 사이에 새 인생으로 지웠으면 쓰지 않는다 (지운 뒤에 앞 인생이 다시 써지지 않게)
@@ -2053,11 +2070,16 @@ async function storeFlush() {
       let A = null;
       if (q.a) { A = {}; for (const k in q.a) A[k] = await gzPack(JSON.stringify(q.a[k])); if (g !== SAVE_GEN) return; }
       // 백업 · 보관함까지 넣다가 자리가 모자라면 저장만이라도 한다 (묶음은 본 저장에 그대로 있다)
-      try { BAK = await dbSave(z, q.b, q.n, A); if (A) for (const k in A) ARC_OK.add(k); } catch (e) { if (!q.b && !A || g !== SAVE_GEN) throw e; await dbPut({ save: z, seq: q.n }); }
+      try { BAK = await dbSave(z, q.b, q.n, A); if (A) for (const k in A) arcDone(k, false, hk); } catch (e) { if (!q.b && !A || g !== SAVE_GEN) throw e; await dbPut({ save: z, seq: q.n }); }
       if (!ARC_GC && q.w) { ARC_GC = true; arcGc(q.w); }
       if (RESCUE_N && q.n >= RESCUE_N) { RESCUE_N = 0; try { localStorage.removeItem(RESCUE_KEY); } catch (e) { } }
       if (!SAVE_PERSIST) { SAVE_PERSIST = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { } }
-    } else localStorage.setItem(SAVE_KEY, q.j);
+    } else {
+      // v299: 예전 저장 칸에도 압축본 (oldPack). 압축하는 사이에 새 인생으로 지웠으면 쓰지 않는다
+      const v = await oldPack(q.j);
+      if (g !== SAVE_GEN) return;
+      localStorage.setItem(SAVE_KEY, v);
+    }
     SAVE_BAD = false;
   } catch (e) { if (g === SAVE_GEN) saveFail(e); }
   finally { SAVE_BUSY = false; storeFlush(); }
@@ -2085,6 +2107,8 @@ function dbSave(j, b, n, A) {
 // 탭을 닫거나 가릴 때 아직 다 못 쓴 저장이 있으면 예전 저장 칸에 비상용으로 남긴다 (다음에 열 때 storeInit이 받는다). 예전 저장 칸(5MB쯤)에 들어가는 크기일 때만 된다
 //   v289: 마지막 저장의 글이 안 들어가면 미리 들고 있던 압축본(쓰고 있던 저장 — 마지막 것보다 한 번 앞설 수 있다)을 남긴다
 function storeRescue() {
+  // v299: 예전 저장 칸 모드는 쓰기가 비동기(압축)라, 밀려 있으면 마지막 저장을 글 그대로 넣어 본다 (안 들어가면 앞 저장이 그대로 남는다 — 켄고 검수)
+  if (!DB && STORE_OLD && (SAVE_BUSY || SAVE_Q) && SAVE_J) { try { localStorage.setItem(SAVE_KEY, SAVE_J); } catch (e) { } return; }
   if (!(DB && (SAVE_BUSY || SAVE_Q) && SAVE_J)) return;
   try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: SAVE_N, j: SAVE_J })); RESCUE_N = SAVE_N; return; } catch (e) { }
   if (RESCUE_Z && RESCUE_Z.n > RESCUE_N) { try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: RESCUE_Z.n, z: b64Of(RESCUE_Z.z) })); RESCUE_N = RESCUE_Z.n; } catch (e) { } }
@@ -2429,14 +2453,15 @@ function migrate(s) {
   // v227: 대형 음악 기획사 세 곳은 보컬 · 춤 · 랩으로 나뉜다. 예전 저장에서 문을 닫고 새로 생긴 대형의 특징도 그 자리의 것으로 되돌린다
   if (!s.bigCon) { for (const k of ['ag:lum', 'ag:apex', 'ag:bw']) { const m = s.coMod && s.coMod[k]; if (m && m.con) delete m.con; } s.bigCon = 1; }
   applyCoNames(s);
+  // v290: 세계 (14-1 세계 바탕 — npc.js wFix). 예전 저장은 세계를 만들고 업계 기록마다 그 사람들을 둔다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음에 열 때 다시 한다)
+  //   v294: 세계를 풀 채우기(tpUp)보다 먼저 만든다 — 풀 아이 수천 명의 이름이 세계 사람의 이름 짓기(정한 난수 — 저장 전에 다시 열어도 같은 멤버)를 흔들지 않게 (켄고 검수)
+  if (typeof wFix === 'function') { try { wFix(s); } catch (e) { console.warn('세계 만들기를 다음에 한다', e); } }
   // v285: 연습생 풀을 모든 저장에 둔다 (v284는 처음 오디션 · 회사 맡기 때만 만들었다) — 없으면 만들고, v284에 생긴 풀은 기획사 연습생 자리를 채운다 (npc.js tpEnsure · tpUp — 회사 이름을 이 저장의 것으로 맞춘 뒤에)
   //   업계 인물의 예전 소속 이름(지어 붙인 이름)은 같은 분야의 실제 회사로 바꾼다 (npcAgFix). 오류가 나도 저장을 잃지 않게 따로 감싼다 (풀은 다음 달 tpMonth가 만든다)
   if (typeof tpEnsure === 'function') {
     try { tpEnsure(s); tpUp(s); } catch (e) { console.warn('연습생 풀 만들기를 다음 달로 미룬다', e); }
     try { npcAgFix(s); } catch (e) { console.warn('업계 인물 소속 바꾸기를 미룬다', e); }
   }
-  // v290: 세계 (14-1 세계 바탕 — npc.js wFix). 예전 저장은 세계를 만들고 업계 기록마다 그 사람들을 둔다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음에 열 때 다시 한다)
-  if (typeof wFix === 'function') { try { wFix(s); } catch (e) { console.warn('세계 만들기를 다음에 한다', e); } }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
   if (!s.popRen) {
     const ren = A => { if (Array.isArray(A)) for (const x of A) if (Array.isArray(x) && typeof x[0] === 'string') x[0] = x[0].replace(/ 인기$/, ' 대중 호감도'); };

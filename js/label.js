@@ -53,6 +53,7 @@ function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f
 //   돌려주는 값: { id, npc 업계 인물 id, name, type, ids: 멤버 id, fans, sig: 컨셉, star, act: 활동한 햇수, rel: 낸 곡 수 }. 멤버는 업계 사람(x.co.role 'cand' — 계약하지 않으면 coClean이 지운다)
 //   같은 음악가는 다시 봐도 같은 멤버 · 나이 · 재능 · 실력 · 컨셉이다 (npc.js npcSeeded — 그 인물 id에서 정한 난수). 예전에 우리 회사에 있던 멤버는 그 사람 그대로 (n.pi — coClean이 지우지 않는다)
 //   실력 바탕은 예전처럼 팬 자릿수에서 (22 + 자릿수 × 7). 예전의 운(표준편차 6) 자리에 그 음악가의 업계 실력 순위(npcZ — ±2.5) × 6, 거기에 LB_SK (v287)
+//   v298: 실제 특기를 아는 멤버(세계 기록의 sk)는 그 값 그대로 (npc.js wRealSk). 위 눈금은 특기를 모르는 멤버(처음 세계의 업계 기록)만
 //   멤버 나이: 밴드는 17~24세에 데뷔한 것으로, 솔로 가수는 기록에 있는 나이 그대로 (v290: 세계의 그 사람이면 그 사람의 태어난 해 · 파트) (예전에는 모두 21~33세)
 //   활동한 햇수: 밴드는 데뷔한 해에서. 솔로 가수는 기록에 데뷔한 해가 없어 시기로 어림한다 (npc.js npcMake와 같은 눈금 — 신인 0 · 떠오름 3 · 전성기 7 · 내리막 12년)
 function lbMakeAct(s, t, n) {
@@ -67,7 +68,7 @@ function lbMakeAct(s, t, n) {
       // v290: 지난번에 보고 정리되지 않은 후보(창이 닫히지 않고 사라졌을 때)는 없는 것으로 본다 — 같은 번호로 다시 만들면 같은 사람으로 덮인다 (켄고 검수)
       let o = n.pi && s.people[n.pi[i]];
       if (o && o.co && o.co.role === 'cand' && !o.co.old) o = null;
-      // v290: 업계 기록의 그 사람 (세계의 가벼운 기록 — npc.js wPpl). 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 파트(밴드 · 싱어송라이터)는 그 사람 그대로, 실력은 예전처럼 (14-2에서 실제로 자란 값으로)
+      // v290: 업계 기록의 그 사람 (세계의 가벼운 기록 — npc.js wPpl). 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 파트(밴드 · 싱어송라이터)는 그 사람 그대로, 실력은 실제 특기를 아는 사람이면 그 값 (v298 — npc.js wRealSk), 모르면 예전 눈금
       //   파트는 정한 난수 차례가 그대로이게 예전처럼 뽑은 뒤 바꾼다
       const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, k = type !== 'idol' && r && r.pt ? r.pt : k0;
       if (o && !o.alive || r && r.st === 2) return;
@@ -81,11 +82,15 @@ function lbMakeAct(s, t, n) {
       if (k === 'vocal' || type !== 'band') sk('vocal', Math.max(10, L + (type === 'band' ? 0 : U.int(-4, 6)))); else if (U.chance(0.4)) sk('vocal', Math.max(5, Math.round(L * U.fl(0.3, 0.7))));
       if (type === 'ssw' || (type === 'band' && U.chance(0.35))) sk('compose', Math.max(8, Math.round(L * U.fl(0.6, 1.05))));
       if (type === 'idol') sk('dance', Math.max(10, L + U.int(-6, 6)));
+      // v298: 실제 특기를 아는 사람(풀에서 데뷔한 음악가 — 업계에서 활동하며 자란 값)이면 그 값 그대로 (npc.js wRealSk — 곡을 쓰는 사람은 작곡도 풀에서 자란 값, TP.bc)
+      //   정한 난수의 차례가 그대로이게 예전 눈금을 먼저 뽑은 뒤 바꾼다 (다시 봐도 같은 사람 · 실력)
+      if (r) wRealSk(s, x, r, k);
       x.co = { f: 'label', role: 'cand', kind: 'band', part: k };
       ids.push(x.id);
     });
     if (!ids.length) return null;
-    const P = ids.map(id => s.people[id]), star = Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
+    // v296: 업계 목록에 스타성이 있으면 그대로 (npc.js tpStar · coNpcBack — 같은 팀이 오갈 때마다 다시 뽑지 않는다)
+    const P = ids.map(id => s.people[id]), star = n.st != null ? n.st : Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
     return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) };
   });
 }

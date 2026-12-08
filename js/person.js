@@ -232,7 +232,7 @@ function givenList(g, by) {
   return g === '여' ? L[i].f : L[i].m;
 }
 // v253: 동명이인 줄이기 — 살아 있는 아는 사람 · 업계 인물과 이름이 같으면 다시 짓는다 (이름 목록은 한 달에 한 번 만든다)
-const PNAME = { s: null, t: -1, set: null };
+const PNAME = { s: null, t: -1, set: null, tp: null };
 function pnameSet() {
   const s = typeof NAME_S !== 'undefined' ? NAME_S : null;
   if (!s || !s.people) return null;
@@ -243,16 +243,21 @@ function pnameSet() {
     // v285: 업계 아이돌 그룹 · 밴드의 멤버 이름도 (npc.js n.mb)
     if (s.npc && s.npc.L) for (const n of s.npc.L) if (n && n.mb) for (const m of n.mb) set.add(m);
     // v284: 연습생 풀의 지망생 이름도 (npc.js s.tp)
-    if (s.tp && s.tp.L) for (const r of s.tp.L) if (r && r.n) set.add(r.n);
-    PNAME.s = s; PNAME.t = s.t; PNAME.set = set;
+    // v294: 지망생 이름은 따로 둔다 (PNAME.tp) — 해마다 600명이 들어와 이름 목록이 거의 다 차서, 함께 두면 새로 만나는 사람이 보이는 사람과 같은 이름이 되기 쉬웠다
+    //   봇 (새로 만난 사람 300명이 살아 있는 아는 사람 · 업계 기록 · 멤버와 이름이 같은 비율): v293 0~0.3% → 함께 두면 1.7~8.7%
+    const tp = new Set();
+    if (s.tp && s.tp.L) for (const r of s.tp.L) if (r && r.n) tp.add(r.n);
+    PNAME.s = s; PNAME.t = s.t; PNAME.set = set; PNAME.tp = tp;
   }
   return PNAME.set;
 }
-function genName(g, by) {
-  const set = pnameSet();
+// v294: 보이는 사람(살아 있는 아는 사람 · 업계 인물 · 멤버)과 같은 이름은 예전처럼 피하고, 지망생 이름(아직 보이지 않는다)은 처음 여섯 번만 피한다
+//   pool: 지망생 이름을 지을 때 (npc.js tpKid) — 지은 이름은 지망생 목록에 넣는다 (그달에 새로 만나는 사람이 피할 이름이 지망생 이름으로 차지 않게)
+function genName(g, by, pool) {
+  const set = pnameSet(), tp = PNAME.tp;
   let n = '';
-  for (let i = 0; i < 12; i++) { n = U.wpick(SURNAMES, x => x[1])[0] + U.pick(givenList(g, by)); if (!set || !set.has(n)) break; }
-  if (set) set.add(n);
+  for (let i = 0; i < 18; i++) { n = U.wpick(SURNAMES, x => x[1])[0] + U.pick(givenList(g, by)); if (!set || !set.has(n) && (i >= 6 || !tp.has(n))) break; }
+  if (set) (pool ? tp : set).add(n);
   return n;
 }
 // v260: 예전 세이브 한 번만 — 가까운 사람(나 · 가족 · 배우자 · 연인 · 밴드 멤버)과 이름이 같은 다른 사람(업계 · 선후배 · 지인 등)은 새 이름을 짓는다 (v253 전에 만든 사람은 동명이인을 안 피했다)

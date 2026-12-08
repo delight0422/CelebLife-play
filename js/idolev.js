@@ -1367,8 +1367,8 @@ E({
   init(s, d) {
     const t = idT(s), L = idMates(s, t);
     let r = L.length ? U.pick(L) : null;
-    // v286: 동기가 없으면 그 기획사 연습생 가운데 한 명 (npc.js tpTrPpl — 세계에 원래 있던 사람. 실력은 예전처럼 보컬 · 댄스 문턱 · 랩 문턱−10쯤). 일본 기획사는 예전처럼 새로 만든다
-    if (!r) { const ag = AG[t.ag]; r = (ag.mkt === 'kr' && typeof tpTrPpl === 'function' && tpTrPpl(s, ag, me(s).g, 1, age(s), () => ({ vocal: ag.thr, dance: ag.thr, rap: ag.thr - 10 }), { rel: '동기', job: '연습생', met: `${t.agN} 연습생 동기` })[0]) || makeMusicMate(s, { g: me(s).g, rel: '동기', job: '연습생', met: `${t.agN} 연습생 동기`, mkt: ag.mkt, tal: ['looks', 'star'], sk: { vocal: ag.thr, dance: ag.thr, rap: ag.thr - 10 } }); r.trainee = t.ag; }
+    // v286: 동기가 없으면 그 기획사 연습생 가운데 한 명 (npc.js tpTrPpl — 세계에 원래 있던 사람. v297: 실력은 그 회사에서 실제로 자란 그대로. v298: 일본 · 미국 기획사도)
+    if (!r) { const ag = AG[t.ag]; r = (typeof tpTrPpl === 'function' && tpTrPpl(s, ag, me(s).g, 1, age(s), { rel: '동기', job: '연습생', met: `${t.agN} 연습생 동기` })[0]) || makeMusicMate(s, { g: me(s).g, rel: '동기', job: '연습생', met: `${t.agN} 연습생 동기`, mkt: ag.mkt, tal: ['looks', 'star'], sk: { vocal: ag.thr, dance: ag.thr, rap: ag.thr - 10 } }); r.trainee = t.ag; }
     d.r = r.id; d.pb = U.clamp(0.55 + (t.pool * 0.35 - (t.rank || t.pool * 0.3)) / t.pool * 0.8, 0.3, 0.8);
     d.ps = U.clamp(0.35 + (me(s).tal.star + me(s).tal.looks - 110) / 120, 0.2, 0.85);
   },

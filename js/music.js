@@ -1703,11 +1703,13 @@ function startTrainee(s, agId, o = {}) {
   const ag = AG[agId], p = me(s);
   s.tracks.idol = { st: 'trainee', kind: o.kind || 'idol', part: o.part || null, ag: agId, agN: ag.n, tier: ag.tier, cut: o.cut != null ? o.cut : ag.cut, gMonths: o.months || 84, mkt: ag.mkt, months: 0, cEnd: trFirstMonths(s), fails: 0, rank: 0, pool: U.int(18, 30), team: false, prep: 0, debt: 0, hist: s.tracks.idol.hist || [], sn: s.tracks.idol.sn, stype: o.kind === 'solo' ? o.stype || bestSoloType(s) : null };
   // v286: 한국 기획사면 동기는 세계에 원래 있던 사람이다 (npc.js) — 아이돌 · 솔로 연습생은 그 기획사 연습생 가운데 나와 같은 성별 · 들어온 때가 가까운 사람(tpTrPpl),
-  //   밴드 연습생은 내 파트가 아닌 밴드 지망생 가운데 나이가 가까운 사람(tpBandMate). 실력은 예전 동기와 같은 크기(아래 목표)로 옮긴다. 일본 · 미국 기획사는 예전처럼 새로 만든다
+  //   밴드 연습생은 내 파트가 아닌 밴드 지망생 가운데 나이가 가까운 사람(tpBandMate — 그 기획사 문턱 + 6쯤인 사람을 찾는다)
+  //   v297: 실력은 풀에서 실제로 자란 그대로 (예전에는 예전 동기와 같은 크기로 옮겼다 — 아래 새로 만드는 동기의 목표)
+  //   v298: 일본 · 미국 기획사도 그 회사 연습생 가운데서 (그 나라에서 10살부터 자라 그 회사에 들어간 사람 — npc.js TP.km. 밴드 연습생은 한국 기획사만 뽑는다)
   //   풀에서 셋이 안 나오면(내 나이 ±4살 연습생이 없을 때 — 풀 아이돌 연습생은 23세까지라 오디션을 늦게 보면 흔하다) 모자란 만큼 예전처럼 새로 만든다 (켄고 검수: 예전에는 늘 셋)
-  const M = [], kr = ag.mkt === 'kr' && typeof tpTrPpl === 'function', met = `${ag.n} 연습생 동기`;
+  const M = [], kr = typeof tpTrPpl === 'function', met = `${ag.n} 연습생 동기`;
   if (kr && o.kind === 'band') for (const k of U.shuffle(BAND_PARTS.map(x => x[0]).filter(x => x !== o.part)).slice(0, 3)) { const n = tpBandMate(s, k, ag.thr + 6, { rel: '동기', job: '밴드 연습생', met }, age(s)); if (n) M.push(n); }
-  else if (kr) M.push(...tpTrPpl(s, ag, p.g, 3, age(s), main => ({ vocal: ag.thr + (main === 'vocal' ? 8 : -2), dance: ag.thr + (main === 'dance' ? 8 : -2), rap: main === 'rap' ? ag.thr + 8 : ag.thr - 10 }), { rel: '동기', job: '연습생', met }));
+  else if (kr) M.push(...tpTrPpl(s, ag, p.g, 3, age(s), { rel: '동기', job: '연습생', met }));
   for (let i = M.length; i < 3; i++) {
     let n;
     if (o.kind === 'band') { const k = U.pick(BAND_PARTS.map(x => x[0]).filter(x => x !== o.part)); n = makeMusicMate(s, { g: U.chance(0.5) ? '여' : '남', rel: '동기', job: '밴드 연습생', met, mkt: ag.mkt, tal: ['music', 'rhythm', 'hands'], sk: { [k]: ag.thr + 6 } }); n.part = k; }
@@ -2472,8 +2474,9 @@ function makeGroup(s, t, surv) {
   const ag = AG[t.ag], p = me(s);
   const size = U.int(4, 7), ids = [];
   for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag && n.g === p.g)) if (ids.length < size - 1 && U.chance(0.6)) ids.push(n.id);
-  // v286: 나머지 멤버는 그 기획사 연습생 가운데 잘하는 사람 (npc.js tpTrPpl — 세계에 원래 있던 사람. 실력은 예전 멤버와 같은 크기로). 일본 기획사는 예전처럼 새로 만든다
-  if (ag.mkt === 'kr' && typeof tpTrPpl === 'function') for (const x of tpTrPpl(s, ag, p.g, size - 1 - ids.length, age(s), main => ({ vocal: ag.thr + (main === 'vocal' ? 10 : 0), dance: ag.thr + (main === 'dance' ? 10 : 0), rap: main === 'rap' ? ag.thr + 10 : ag.thr - 8, variety: ag.thr - 12 }), { rel: '멤버', job: '아이돌', met: '같은 그룹 멤버' }, true)) ids.push(x.id);
+  // v286: 나머지 멤버는 그 기획사 연습생 가운데 잘하는 사람 (npc.js tpTrPpl — 세계에 원래 있던 사람)
+  //   v297: 실력은 그 회사에서 실제로 자란 그대로 (예전에는 예전 멤버와 같은 크기로 옮겼다). v298: 일본 기획사도 (모자라면 예전처럼 새로 만든다)
+  if (typeof tpTrPpl === 'function') for (const x of tpTrPpl(s, ag, p.g, size - 1 - ids.length, age(s), { rel: '멤버', job: '아이돌', met: '같은 그룹 멤버' }, true)) ids.push(x.id);
   while (ids.length < size - 1) {
     const main = U.pick(['vocal', 'dance', 'rap', 'vocal']);
     ids.push(makeMusicMate(s, { g: p.g, rel: '멤버', job: '아이돌', met: '같은 그룹 멤버', mkt: ag.mkt, tal: ['music', 'voice', 'rhythm', 'looks', 'star'], sk: { vocal: ag.thr + (main === 'vocal' ? 10 : 0), dance: ag.thr + (main === 'dance' ? 10 : 0), rap: main === 'rap' ? ag.thr + 10 : ag.thr - 8, variety: ag.thr - 12 } }).id);
@@ -3218,7 +3221,8 @@ E({
   id: 'band_name', cat: '밴드', title: '밴드 결성', tag: 'career',
   init(s, d) {
     d.mem = [];
-    // v286: 들어가는 밴드의 멤버는 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람 (npc.js tpBandMate — 세계에 원래 있던 사람. 실력은 예전처럼 22~32쯤). 그 파트 지망생이 없으면 예전처럼 새로 만든다
+    // v286: 들어가는 밴드의 멤버는 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람 (npc.js tpBandMate — 세계에 원래 있던 사람). 그 파트 지망생이 없으면 예전처럼 새로 만든다
+    //   v297: 실력은 그 사람 그대로 — 22~32쯤이고 나이도 가까운 사람을 찾는다 (npc.js tpBandFit — 예전에는 나이가 가까운 사람의 실력을 22~32로 옮겼다)
     if (d.join) for (const k of BAND_NEED.concat(U.chance(0.45) ? ['keyboard'] : [])) if (k !== d.k) { const T = U.int(22, 32), m = (typeof tpBandMate === 'function' && tpBandMate(s, k, T, { rel: '업계', job: '밴드 멤버', met: '같은 밴드 멤버', aff: 45 }, age(s), true)) || bandMate(s, k, T, { rel: '업계' }); d.mem.push([m.id, k]); }
     const used = usedNameSet(s);
     d.names = U.shuffle(BAND_NAMES.filter(n => !used.has(n))).slice(0, d.join ? 1 : 3);
@@ -3252,11 +3256,11 @@ E({
     //   바탕 = 이름값(10 + 팬 자릿수 × 3, 소속이면 +8) × 0.35 + 나이 몫(14세 6 → 한 살에 2씩 → 26세부터 30) × 0.2 + 내 파트 레벨 × 0.45
     //     14세 · 내 27레벨 · 팬 0명이면 17 (예전 10) · 20세 · 45레벨 · 팬 3천 명이면 31 (예전 20) · 25세 · 67레벨 · 팬 3만 명이면 44 (예전 23)
     //   세 명은 실력이 눈에 띄게 갈린다: 한 명은 바탕보다 위, 한 명은 바탕쯤, 한 명은 아래 (벌어지는 폭 5 + 바탕 × 0.2 — 바탕 17이면 ±8 · 44면 ±14). 한두 명만 올 때는 셋 가운데 아무나
-    //   나이: v286부터 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람부터 (npc.js tpBandAd). 지망생은 15~24세라 내가 스물다섯이 넘으면 나보다 어린 사람이 온다 (예전에는 내 나이 ±3살, 13세부터)
+    //   나이: v286부터 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람부터 (npc.js tpBandAd — v297: 찾는 수준에 실력이 가깝고 나이도 가까운 사람, tpBandFit). 지망생은 15~24세라 내가 스물다섯이 넘으면 나보다 어린 사람이 온다 (예전에는 내 나이 ±3살, 13세부터)
     const fanB = 10 + Math.log10(1 + t.b.f) * 3 + (t.st === 'signed' ? 8 : 0), ageB = U.clamp(6 + (age(s) - 14) * 2, 6, 30);
     const base = fanB * BAND_CAND.fan + ageB * BAND_CAND.age + lv(me(s), t.b.my) * BAND_CAND.me, gap = BAND_CAND.gap0 + base * BAND_CAND.gap1, off = U.shuffle([1, 0, -1]);
     // v286: 연락해 오는 사람은 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람이다 (npc.js tpBandAd — 세계에 원래 있던 사람, 예전에는 그 자리에서 만들었다)
-    //   실력은 예전 그대로 바탕 ± 벌어지는 폭이고, 풀에서 잘하던 사람이 높은 쪽을 맡는다. 그 파트 지망생이 모자라면 그만큼 적게 온다
+    //   v297: 바탕 ± 벌어지는 폭은 찾는 수준이다 — 그 수준에 실력이 가장 가까운 지망생이 연락해 온다 (실력은 그 사람 그대로 — 예전에는 그 수준으로 옮겼다). 그 파트 지망생이 모자라면 그만큼 적게 온다
     const V = []; for (let i = 0; i < n; i++) V.push(base + off[i] * gap);
     d.c = (typeof tpBandAd === 'function' ? tpBandAd(s, d.k, n, age(s), V, { rel: '업계', job: '밴드 지망생', met: '밴드 구인 글' }) : V.map(v => bandMate(s, d.k, v, { rel: '업계', job: '밴드 지망생', met: '밴드 구인 글' }))).map(x => x.id);
   },
@@ -3272,7 +3276,7 @@ E({
     d.mem = [];
     for (const k of BAND_NEED.concat(U.chance(0.5) ? ['keyboard'] : []).filter(k => k !== t.part)) {
       const mate = people(s, x => x.trainee === t.ag && x.part === k && !d.mem.some(m => m[0] === x.id))[0];
-      // v286: 동기 가운데 그 파트가 없으면 회사가 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람을 데려온다 (npc.js tpBandMate — 세계에 원래 있던 사람). 그 파트 지망생이 없으면 예전처럼 새로 만든다
+      // v286: 동기 가운데 그 파트가 없으면 회사가 그 파트 밴드 지망생 가운데 나와 나이가 가까운 사람을 데려온다 (npc.js tpBandMate — 세계에 원래 있던 사람. v297: 기획사 문턱 + 6쯤이고 나이도 가까운 사람, 실력은 그 사람 그대로). 그 파트 지망생이 없으면 예전처럼 새로 만든다
       d.mem.push([(mate || (typeof tpBandMate === 'function' && tpBandMate(s, k, ag.thr + 6, { rel: '업계', job: '밴드 멤버', met: `${ag.n} 밴드 데뷔조`, aff: 45 }, age(s), true)) || bandMate(s, k, ag.thr + 6, { rel: '업계', met: `${ag.n} 밴드 데뷔조` })).id, k]);
     }
     const used = usedNameSet(s);
