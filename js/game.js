@@ -1418,6 +1418,8 @@ function tick(s) {
   // v284: 연습생 풀의 지망생이 보이지 않게 자란다 (npc.js — 풀을 쓰기 시작한 저장만)
   // v285: 이제 모든 저장에 풀이 있다. 풀에서 오류가 나도 그달의 다른 일(회사 문 닫기 · 자동 행동 등)은 이어서 하게 따로 감싼다 (켄고 검수)
   if (typeof tpMonth === 'function') { try { tpMonth(s); } catch (e) { console.warn('연습생 풀의 한 달을 건너뛴다', e); } }
+  // v300: 학교 (school.js — 없으면 세우고, 3월마다 선생님을 챙긴다). 풀과 같이 따로 감싼다
+  if (typeof schMonth === 'function') { try { schMonth(s); } catch (e) { console.warn('학교의 한 달을 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
   applyOpenMonth(s);
   if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)
@@ -1873,6 +1875,7 @@ function startLife(s) {
 //   비상용은 탭을 닫는 순간에 압축할 수 없어서, 쓰고 있던 저장의 압축본(RESCUE_Z)을 미리 들고 있다가 글이 예전 저장 칸에 안 들어가면 그것을 남긴다
 //   v288까지의 코드는 압축본을 '저장 없음'으로 읽는다. 그래서 공개 코드를 v288 이하로 되돌리지 않는다 (문제가 생기면 고쳐서 올린다)
 //   v299: 예전 저장 칸에도 압축본을 넣어서 v298까지의 코드는 그 칸을 '저장 없음'으로 읽는다. 그래서 v298 이하로도 되돌리지 않는다 (켄고 검수)
+//   v300: 풀에 다른 꿈을 가진 아이가 생겨서 v299까지의 코드는 그 저장의 연습생 풀이 달마다 멈춘다 (그 꿈의 나이 값이 없다). 그래서 v299 이하로도 되돌리지 않는다 (켄고 검수)
 //   값은 있는데 읽지 못한 저장(압축이 깨짐 등)은 새 인생이 덮기 전에 'lost'에 따로 둔다 (storeInit)
 const DB_NAME = 'celebLife', DB_ST = 'kv', BAK_LIFE = 2, BAK_AGE = 5, DB_WAIT = 5000, RESCUE_KEY = 'celebLife.save.rescue';
 let DB = null, SAVE_J = null, BAK = [], UNDO = null, SAVE_Q = null, SAVE_BUSY = false, SAVE_BAD = false, SAVE_PERSIST = false, SAVE_GEN = 0, SAVE_N = 0, STORE_READY = false, STORE_OLD = false, RESCUE_N = 0, RESCUE_Z = null;
@@ -2462,6 +2465,8 @@ function migrate(s) {
     try { tpEnsure(s); tpUp(s); } catch (e) { console.warn('연습생 풀 만들기를 다음 달로 미룬다', e); }
     try { npcAgFix(s); } catch (e) { console.warn('업계 인물 소속 바꾸기를 미룬다', e); }
   }
+  // v300: 학교 24곳 (14-3 — school.js). 없으면 세우고 선생님을 채운다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음 달 schMonth가 다시 한다)
+  if (typeof schEnsure === 'function') { try { schEnsure(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
   if (!s.popRen) {
     const ren = A => { if (Array.isArray(A)) for (const x of A) if (Array.isArray(x) && typeof x[0] === 'string') x[0] = x[0].replace(/ 인기$/, ' 대중 호감도'); };
