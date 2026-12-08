@@ -562,7 +562,7 @@ const TP = {
 // ── v300: 다른 꿈을 가진 아이 (14-3 학교 24곳) ──
 // 사용자 (2026-12-08 — 다른 꿈 비율을 여쭙자 추천대로): 해마다 들어오는 아이 3,000명 가운데 가수 20%(TP.kid) · 배우 15 · 모델 5 · 댄서 3 · 작곡 · 연주 5 · 방송 10 · 웹툰 · 그림 · 애니 10 · 사업 10 · 외국어 5 · 그 밖 17% (14-11의 손잡이)
 //   '그 밖'은 연예계와 상관없는 평범한 꿈을 가진 아이다 (주로 일반고 → 대학 · 직장). 사라지지 않고 세계에 남는다
-//   가수 지망 아이와 같은 풀(s.tp.L)에 있고 같은 식으로 자란다 (tpKid · tpGrowY — 연습 시간 · 성실성 · 형편만큼 학원, v302: 1~3학년 학과 특기는 학교 수업과 큰 쪽). 오디션에는 오지 않는다 (tpPick은 그 꿈만 본다)
+//   가수 지망 아이와 같은 풀(s.tp.L)에 있고 같은 식으로 자란다 (tpKid · tpGrowY — 연습 시간 · 성실성 · 형편만큼 학원, v302: 1~3학년 학과 특기는 학교 수업도 — v307부터 학원에 더한다). 오디션에는 오지 않는다 (tpPick은 그 꿈만 본다)
 //   한 해에 두 번 자란다 (v301 tpKidsH — 5월 · 11월에 지난 반년. 한 번에 2만 명이 넘어 달마다 보지 않는다. 가수 지망 아이는 예전처럼 달마다). 19살이 지나면 풀을 떠나 세계의 사람이 된다 (졸업 뒤 진로는 14-3 뒤 버전에서)
 //   n: 꿈 이름 · c: 해마다 들어오는 아이 수 (성별 반반) · b: 그 꿈에 맞는 재능 (TP.boost처럼 덤을 얹는다 — 아이가 잘하는 쪽을 꿈꾼다)
 //   처음 배우는 특기는 tpOdSk. 꿈마다 덤의 크기(수준 1~3)는 밴드 · 버츄얼 지망생과 같은 몫 (odMix)
@@ -649,7 +649,7 @@ function tpKid(s, k, g, a, m) {
   for (let y = TP_ST[0]; y <= a; y++) { const n = tpKhN(s, r, y); if (n) tpStudyY(s, r, y, null, n); }
   return r;
 }
-// v300: 학업 — 학교에 다니는 나이(초등학교 1학년 7살 ~ 고등학교 3학년 18살)에 학교 수업 + 스스로 공부, 형편만큼 학원 (v302: tpLesS — 금융경영과 1~3학년은 학원과 학교 수업 가운데 큰 쪽)
+// v300: 학업 — 학교에 다니는 나이(초등학교 1학년 7살 ~ 고등학교 3학년 18살)에 학교 수업 + 스스로 공부, 형편만큼 학원 (v302: tpLesS — 금융경영과 1~3학년은 학교 수업도, v307부터 학원에 더한다)
 //   학교 수업은 내가 학교에서 저절로 배우는 만큼 (game.js tick — 한 달 0.25), 스스로 공부는 꿈의 특기를 연습하는 만큼 (연습 시간 × 성실성 — tpBase. 나는 19살 전 일정 첫 칸이 '공부' — game.js defaultAct)
 //   봇 (처음 세계 — 18살 평균, 형편 어려움 · 보통 · 넉넉): 학교 수업만이면 6.2 · 8.7 · 10.7이라 게임이 보는 또래 수준(events.js peerLv — 18살 24)에 한참 모자랐다
 //   모든 아이 (가수 지망 · 다른 꿈 · 기획사 연습생 · 일본 · 미국 아이도). 한 해를 반년씩 두 번에 (tpGrowY와 같게). 처음 배울 때 1레벨, 한계는 재능대로 (rollPot)
@@ -687,7 +687,7 @@ function tpKidsH(s, Y) {
 // v300: 학교에 다닐 나이(19살까지)의 한국 아이가 가수의 꿈을 접으면 풀을 떠나지 않고 '그 밖'의 꿈을 가진 아이가 된다 (학교에 계속 다닌다 — 예전에는 바로 세계의 사람이 됐다)
 //   기획사 연습생이었으면 회사를 나온다 (그 자리는 비어 다른 지망생이 들어간다). 그 꿈의 특기는 그때 값 그대로 남고 더 연습하지 않는다 (tpKidsH)
 //   v302: 1~3학년이면 학과 특기 하나는 학교 수업 시간만큼 는다 (school.js schLesson — 접은 달 qt(해 × 12 + 달)부터. 접기 전 달은 꿈의 특기로 연습했다)
-function tpOdTurn(s, r) { r.k = 'etc'; delete r.ag; delete r.am; delete r.ap; delete r.ac; r.qt = calY(s) * 12 + calM(s); }
+function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); r.k = 'etc'; delete r.ag; delete r.am; delete r.ap; delete r.ac; r.qt = calY(s) * 12 + calM(s); }
 // v294: 한 달 연습 — 내가 연습할 때와 같은 식 (person.js practice: 0.18 × base × mult × 재능 빠르기 × 나이 배율 × (1 − 레벨/한계)^1.1). 레벨은 소수 한 자리 (tpR1)
 //   v: [레벨, 한계] · p: { tal, by } — 나이 배율은 p.by로 본다 (지난 나이를 빨리 돌릴 때는 by를 그 나이에 맞춰 넘긴다)
 function wGrow(s, v, k, base, mult, p) {
@@ -697,15 +697,15 @@ function wGrow(s, v, k, base, mult, p) {
 // 회사 밖 아이 · 지망생의 한 달 연습량(연습 시간 × 성실성 곡선 — tal은 그 사람의 재능)과 학원 배율 (형편 — 학원 상한 레벨을 넘은 특기는 1). 예전 기록(형편이 없는 사람)은 보통으로 본다
 function tpBase(tal) { const g = U.clamp((tal.grit != null ? tal.grit : 45) / 100, 0, 1); return TP.kt * (TP.dg[0] + TP.dg[1] * g * g); }
 function tpLesM(r, v) { const L = LES_LV[tpWl(r)]; return L && v[0] < L.max ? L.mult : 1; }
-// v302: 지금 자라는 반년 · 달에는 학교 실기 수업도 (school.js schLesM — 학원과 학교 가운데 큰 쪽, 1~3학년 학과 특기만). 지난해를 따라잡는 아이(새로 만든 아이 · 예전 저장)는 아직 학교 기록이 없어 학원만
-function tpLesS(s, r, k, v) { return typeof schLesM === 'function' ? schLesM(s, r, k, v) : tpLesM(r, v); }
+// v302: 지금 자라는 반년 · 달에는 학교 실기 수업도 (school.js schLesM — 학원 배율 + 학교 수업 시간, v307 (전에는 큰 쪽), 1~3학년 학과 특기만). 지난해를 따라잡는 아이(새로 만든 아이 · 예전 저장)는 아직 학교 기록이 없어 학원만
+function tpLesS(s, r, k, v, m) { return typeof schLesM === 'function' ? schLesM(s, r, k, v, m) : tpLesM(r, v); }
 // 지난 한 해 (그해 a세)를 빨리 자라게 한다 — 열두 달을 반년씩 두 번에 (한계에 가까워지는 만큼을 반영)
 // v300: 학업은 따로 (tpStudyY — 학교에서 배운다), 교육(가르치는 법)도 혼자 배우지 않는다 (tpMonth와 같게)
 // v301: n — 반년 몇 번 (없으면 두 번 — 한 해)
 function tpGrowY(s, r, a, n) {
   if (a < (r.sa || TP.kid.a)) return;
   const p = { tal: tpTalR(s, r), by: calY(s) - a }, b = tpBase(p.tal) * 6;
-  for (const k in r.sk) { if (k === 'study' || k === 'edu') continue; const v = r.sk[k], m = tpPracM(r, k, a); for (let h = 0; h < (n || 2); h++) wGrow(s, v, k, b * m, tpLesS(s, r, k, v), p); }
+  for (const k in r.sk) { if (k === 'study' || k === 'edu') continue; const v = r.sk[k], m = tpPracM(r, k, a); for (let h = 0; h < (n || 2); h++) wGrow(s, v, k, b * m, tpLesS(s, r, k, v, m), p); }
 }
 // v296: 밴드 지망생 연습 보강 (TP.bp) — 그 나이부터 자기 파트와 보컬은 배수만큼 더 연습한다
 // v297: 버츄얼 지망생 연습 보강 (TP.vp) — 그 나이부터 가진 방송 특기(TP.sk.vt)를 모두 배수만큼 더 연습한다 (환생 · 짝으로 생긴 다른 특기는 아니다 — 켄고 검수). 기획사 연습생은 보강하지 않는다 (회사에서 배운다 — tpAgGrow)
@@ -838,7 +838,7 @@ function tpGone(s, r) { if (r.so) (s.tp.su = s.tp.su || []).push(r.so); }
 function tpR1(v) { return Math.floor(v * 10 + U.fl(0, 1)) / 10; }
 // 한 달: 보이지 않게 자라고, 나이가 차거나 그만두면 떠난다 (v294 전에는 빈자리를 어린 지망생이 채웠다)
 // v294: 빈자리 채우기 대신 해가 바뀐 첫 달에 그해 10살이 되는 아이가 들어온다 (tpCohort). 떠난 사람은 세계에 남는다 (tpLeave)
-//   회사 밖 아이 · 지망생은 내가 연습할 때와 같은 식 (wGrow — 연습 시간 · 성실성 · 학원 · 나이 배율, 늦깎이는 시작 나이부터. v302: 1~3학년 학과 특기는 학원과 학교 수업 가운데 큰 쪽 — tpLesS)
+//   회사 밖 아이 · 지망생은 내가 연습할 때와 같은 식 (wGrow — 연습 시간 · 성실성 · 학원 · 나이 배율, 늦깎이는 시작 나이부터. v302: 1~3학년 학과 특기는 학교 수업도, v307부터 학원에 더한다 — tpLesS)
 // v295: 기획사 연습생은 내 회사 연습생과 같은 식으로 그 회사 트레이너 · 연습실만큼 자란다 (tpAgGrow). 먼저 기획사마다 트레이너를 챙긴다 (tpTrMonth — 은퇴 · 세상을 떠남 · 새로 데려오기 · 일하며 늘기)
 // v285: 모든 저장에 있다 (새 인생은 npcInit, 예전 저장은 불러올 때 — game.js migrate). 기획사 연습생은 tage 나이까지 남는다. 끝에 기획사들이 빈 연습생 자리를 채운다 (tpAgMonth)
 function tpMonth(s) {
@@ -871,7 +871,7 @@ function tpMonth(s) {
     // v296: 회사 밖에서는 교육을 배우지 않는다 (기획사가 문을 닫아 지망생으로 돌아간 트레이너감이 들고 있는 교육은 그대로 — 켄고 검수)
     // v300: 학업도 여기서 연습하지 않는다 (학교에서 배운다 — tpKidsH · tpStudyY)
     if (r.ag) tpAgGrow(s, r, p, TR[r.ag] || {});
-    else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal); for (const k in r.sk) if (k !== 'edu' && k !== 'study') wGrow(s, r.sk[k], k, b * tpPracM(r, k, a), tpLesS(s, r, k, r.sk[k]), p); }
+    else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal); for (const k in r.sk) if (k !== 'edu' && k !== 'study') { const m = tpPracM(r, k, a); wGrow(s, r.sk[k], k, b * m, tpLesS(s, r, k, r.sk[k], m), p); } }
   }
   tpAgMonth(s);
 }
@@ -882,7 +882,7 @@ function tpCohort(s) { for (const [m, K] of tpMk()) for (const k of K) for (cons
 //   진짜 사람(아직 정하지 않은 오디션 후보)이면 떠난 해와 풀 기록을 들고 있다가(tpOut { y, r }), 후보를 정리할 때 세계에 꿈을 접은 사람으로 남긴다 (company.js coClean — 켄고 검수: 어디에도 없는 사람이 되던 길)
 //   풀 기록 그대로 남긴다 — 떠날 때까지 실제로 자란 특기 · 밴드 파트까지 (뽑지 않고 정리한 후보가 풀로 돌아갈 때와 같다)
 //   v305: 연습생 · 가수 지망생으로 졸업한 사람의 진로는 대학 · 일반 취업으로 다시 (school.js schCrLeave — 켄고 검수)
-function tpLeave(s, r) { tpGone(s, r); const p = s.people[r.id]; if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
+function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); const p = s.people[r.id]; if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
 // 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
 // v295: 나이에 비한 실력의 '그 나이에 흔한 실력'을 꿈마다 잰 값으로 (TP_VB — [나이, 그 나이의 평균, 해마다 느는 만큼])
 //   v297: 기획사 연습생 값(ag — 15살 50 · 2.85)은 없앴다. 동기 · 멤버를 풀에서의 순위로 옮기던 것(tpZ)에만 썼다 (오디션 tpPick은 회사 밖 지망생만 본다)
