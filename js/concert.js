@@ -95,7 +95,7 @@ function ccArrange(s, g, keys, hl, n) {
 // 예전 이름 (자동 · 시험): 고르고 짜기까지
 function ccAutoSet(s, g, pl) { const keys = ccAutoPick(s, g), n = ccTurns(keys.length), hl = pl ? ccHlFor(pl, n) : ccHlRoll(n); if (pl) pl.songs = keys; return ccArrange(s, g, keys, hl, n); }
 function ccAutoTalk(s, g, set) {
-  const P = coP(s, g.members).sort((a, b) => ccTalkP(b) - ccTalkP(a)), T = {};
+  const P = coPA(s, g).sort((a, b) => ccTalkP(b) - ccTalkP(a)), T = {};
   let k = 0;
   set.forEach((c, i) => { if (c === 't') { T[i] = k === 0 || !P.length ? 'all' : P[(k - 1) % P.length].id; k++; } });
   return T;
@@ -134,7 +134,7 @@ function ccAutoRun(s, t, g, mode) { const pl = ccAutoPlan(s, t, g, mode); if (co
 // 셋리스트 짜임(곡 수 · 쉬지 않고 이어 부른 곡 · 쉬는 시간 · 같은 곡 · 첫 곡 · 마지막 곡)은 조금 더하고 빼는 정도. 관객 수 · 팬 충성도는 열기가 아니라 관객 수에 들어간다
 function ccStage(x) { return Math.max(lv(x, 'vocal'), lv(x, 'rap')) * 0.5 + lv(x, 'dance') * 0.5; }
 function ccRun(s, t, g, pl) {
-  const P = coP(s, g.members), SB = ccSongBy(s, g), V = CC_VENUE[pl.v] || CC_VENUE[0], price = CC_PRICE[pl.p] || 121000;
+  const P = coPA(s, g), SB = ccSongBy(s, g), V = CC_VENUE[pl.v] || CC_VENUE[0], price = CC_PRICE[pl.p] || 121000;
   const perf = P.reduce((a, x) => a + ccStage(x), 0) / Math.max(1, P.length);
   const cap = V.seat * CC_SHOWS, sold = Math.round(Math.min(cap, ccDemand(s, g, price, U.fl(0.85, 1.15)))), fill = sold / cap;
   const set = (pl.set || []).filter(c => c === 't' || c === 'v' || (c.startsWith('s:') && SB[c.slice(2)]));
@@ -362,7 +362,7 @@ E({
   init(s, d) { if (!coGroup(s, d.gid) || !d.pl) d.skip = true; },
   text: () => '토크 시간마다 누가 이야기를 이끌지 정한다. 예능 레벨이 높을수록 객석이 즐거워한다. 모두 함께면 멤버들 평균보다 조금 낫다.',
   form: (s, d) => {
-    const { g, pl } = ccPlanD(s, d), SB = ccSongBy(s, g), P = coP(s, g.members), F = [];
+    const { g, pl } = ccPlanD(s, d), SB = ccSongBy(s, g), P = coPA(s, g), F = [];
     let k = 0;
     pl.set.forEach((c, i) => {
       if (c !== 't') return; k++;

@@ -535,6 +535,8 @@ const CO_REG_TAX = 0.0048, CO_REG_CROWD = ['gangnam', 'seoul', 'metro'];
 function coT(s) { return s.tracks.agency; }
 function coOn(s) { return trackOn(s, 'agency'); }
 function coP(s, ids) { return (ids || []).map(id => s.people[id]).filter(p => p && p.alive && p.co); }
+// v315: 그룹에서 지금 활동하는 멤버 — 활동을 쉬는 멤버(music.js gHz)는 뺀다 (모두 쉬면 모두). 무대 · 콘서트 · 프로젝트 그룹 고르기
+function coPA(s, g) { const A = coP(s, g.members), B = A.filter(x => !gHz(g, x.id)); return B.length ? B : A; }
 function coTrainees(s, kind, f) { return coP(s, coT(s).tr).filter(x => (!kind || x.co.kind === kind) && (!f || x.co.f === f)); }
 // 직원은 회사(분야)마다 따로 (UI 개편 v161): x.co.f = 소속 회사. 예전 세이브에서 소속이 없는 직원은 모회사 소속으로 친다
 // f를 주면 그 회사 직원만, 안 주면 그룹 전체
@@ -1765,7 +1767,7 @@ E({
   cond: s => coOn(s),
   init(s, d) { if (coProjWhy(s, coT(s)) && !d.name) { d.skip = true; return; } if (!d.name) d.name = newGroupName(s, 0); },
   text: (s, d) => '여러 그룹에서 멤버를 뽑아 프로젝트 그룹을 만든다 (2~9명, 두 그룹 이상에서). 앨범 한 장을 내고 두 달 활동한 뒤 흩어진다.\n\n시작 팬은 멤버들의 원래 그룹 팬에서 모이고, 잘되면 늘어난 팬 일부가 원래 그룹으로 간다. 그동안 멤버를 보낸 그룹의 컴백은 기다린다.\n\n다음 달부터 기획 회의가 열린다 (그 달에 다른 팀이 먼저 시작했으면 한 달 밀린다). 그 전에 그룹 탭에서 전담 프로듀서를 붙이면 그 사람이 맡는다.',
-  form: (s, d) => [{ k: 'name', label: '프로젝트 그룹 이름', value: d.name, max: 16 }].concat(coProjSrc(coT(s)).flatMap(g => coP(s, g.members)).map(x => ({ k: x.id, type: 'check', label: x.name }))),
+  form: (s, d) => [{ k: 'name', label: '프로젝트 그룹 이름', value: d.name, max: 16 }].concat(coProjSrc(coT(s)).flatMap(g => coPA(s, g)).map(x => ({ k: x.id, type: 'check', label: x.name }))),
   tbl: (s, d) => {
     const t = coT(s), P = coProjSrc(t).flatMap(g => coP(s, g.members)), T = coPplTbl(s, P, 'idol', true, []);
     T.cols.splice(3, 0, ['gr', '그룹']); T.ckN = '뽑기'; T.cnt = { n: '뽑은 멤버', min: 2, max: 9 };
@@ -2060,15 +2062,16 @@ function coStartAlbum(s, g, o) {
   return `「${g.name}」 ${g.lf ? `${coAlbKind(g, !g.debuted)} 앨범` : g.debuted ? '컴백' : '데뷔'} 준비를 시작했다. 타이틀곡은 ${by} 「${o.title}」 ('${o.c}' 컨셉). (제작비 ${fmtWon(prod + (o.price || 0))})`;
 }
 // 그룹 실력: 아이돌은 포지션(메인보컬·메인래퍼·비주얼)과 멤버 평균, 밴드는 파트 실력 평균과 보컬
+//   v315: 활동을 쉬는 멤버(music.js gHz)는 빼고 센다 (모두 쉬면 그대로). 쉬는 멤버의 포지션은 남은 사람 가운데 그 일을 가장 잘하는 사람이 (gPosAt)
 function coPower(s, g) {
-  const all = coP(s, g.members);
+  const all = coPA(s, g);
   if (!all.length) return 0;
   const avg = f => all.reduce((a, x) => a + f(x), 0) / all.length;
   // 데뷔조로 맞춘 합 (v131): 최대 +10%
   const twM = 1 + U.clamp(g.tw0 || 0, 0, CO_SQ_MAX) / 400;
   if (g.kind === 'band') return (avg(x => lv(x, x.co.part)) * 0.7 + Math.max(...all.map(x => lv(x, 'vocal'))) * 0.3 + (Math.max(...all.map(x => x.tal.looks)) - 50) * 0.05) * twM;
-  const at = n => all.find(x => (g.pos[x.id] || '').startsWith(n));
-  const mv = at('메인보컬'), mr = at('메인래퍼'), vs = at('비주얼');
+  const at = (n, f) => gPosAt(g, all, n, f);
+  const mv = at('메인보컬', x => lv(x, 'vocal')), mr = at('메인래퍼', x => lv(x, 'rap')), vs = at('비주얼', x => x.tal.looks);
   return twM * ((mv ? lv(mv, 'vocal') : 0) * 0.25 + (mr ? lv(mr, 'rap') : 0) * 0.15 + avg(x => lv(x, 'dance')) * 0.25 + avg(x => Math.max(lv(x, 'vocal'), lv(x, 'rap'))) * 0.25 + avg(x => lv(x, 'variety')) * 0.1 + (vs ? (vs.tal.looks - 50) * 0.15 : 0));
 }
 // 정산 (내가 아이돌일 때와 같은 방식): 매출의 회사 몫은 늘 회사가 갖는다
@@ -2097,7 +2100,7 @@ function coAlbum(s, g, o) {
   const yrs = (s.t - g.debutT) / 12;
   const tired = Math.min(IDOL_CURVE.max, Math.max(0, yrs - 3) * IDOL_CURVE.rate), rookie = yrs < 1 ? IDOL_CURVE.rookie : 0;
   // 컨셉 궁합 (v97): 멤버들의 재능 · 나이 · 랩 (밴드는 보컬의 랩)
-  const P = coP(s, g.members), cf = cFit(s, o.c, P, yrs);
+  const P = coPA(s, g), cf = cFit(s, o.c, P, yrs);
   if (cf.rap != null && band) { const bv = P.find(x => x.co && x.co.part === 'vocal'); cf.rap = bv ? lv(bv, 'rap') : 0; }
   const ceoB = coCeo(t, gf) ? 0 : Math.min(CO_CEOB_MAX, g.ceoB || 0); g.ceoB = 0; // v216: 대표가 제작을 챙긴 만큼
   const run = cRunN(g, o.c), tire = cTireB(g, o.c); cTireLog(s, g, o.c, `「${g.name}」: `); cRunAdd(g, o.c); // v235: 같은 분위기가 다섯 번째부터 크게 깎인다 (music.js) · v269 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
@@ -2492,6 +2495,8 @@ function coGroupMonth(s, t, g, sales) {
   const ages = coP(s, g.members).map(x => pAge(s, x)), avg = ages.reduce((a, b) => a + b, 0) / Math.max(1, ages.length);
   // v192: 아이돌 그룹은 평균 30세가 넘으면 빠르게 (music.js idolAgeFade)
   if (avg > 28) { const f = idolAgeFade(avg, g.kind === 'idol'); MK.forEach(m => { g.f[m] = Math.round(g.f[m] * f); }); if (g.kind === 'idol' && avg > 30 && !g.old30) { g.old30 = 1; addLog(s, `「${g.name}」 멤버 평균 나이가 30세를 넘었다. 팬들이 눈에 띄게 줄고 있다.`, 'career'); } }
+  // v315: 멤버의 활동 중단 · 대형 사건 (둘보다 적게 남아 해체하면 여기서 끝)
+  if (!coMemMonth(s, t, g)) return;
   // v192: 가끔 멤버 · 그룹 논란 (co_gsc). 그룹마다 한 해에 8%쯤
   // v241: 그룹 대기실에 있는 그룹은 덜 지쳐서 논란이 덜 난다
   if (!g.proj && g.kind !== 'vt' && !g.lf && !hasQ(s, 'co_gsc') && U.chance(0.007 * (coWaitOn(t, g) ? CO_WAIT_M : 1))) queueEv(s, 'co_gsc', 0, { gid: g.id, lvl: U.chance(0.7) ? 'mem' : 'grp' });
@@ -2572,6 +2577,35 @@ function coRenewEach(s, t, g, d) {
   g.tw0 = Math.max(0, (g.tw0 || 0) - 5);
   const nm = out.map(x => x.name).join(', ');
   return `${josa(nm, '은는')} 재계약하지 않고 떠났다. 「${g.name}」 ${g.members.length}명이 5년 재계약을 하고 이어 간다. ${coGW(g).fan} ${Math.round((1 - keep) * 100)}%쯤이 함께 떠났다.\n\n${coGW(g).co} 몫 ${pctN(d.nc)} · 재계약금 ${fmtWon(cost)} (남은 멤버 몫만)`;
+}
+// ───── v315 (14-5): 내 회사 아이돌 그룹 멤버의 활동 중단 · 대형 사건 (music.js 'v315' 구역 — 내 그룹과 같은 확률. 갈등의 상대는 내 회사라 작은 회사 배율이 없다) ─────
+//   데뷔한 아이돌 그룹만 (밴드 · 버츄얼 · 솔로 · 프로젝트 그룹 · 레이블 음악가는 아직). 둘보다 적게 남으면 해체 (coDisband — 재계약 불발과 같게)
+function coMemMonth(s, t, g) {
+  if (g.kind !== 'idol' || g.proj || g.lf || g.solo || coP(s, g.members).length < 2) return true;
+  const ok = id => g.members.includes(id) && s.people[id] && s.people[id].alive && s.people[id].co;
+  if (!memHzTick(s, g, ok, x => memHzBack(s, g, x), x => coMemQuit(s, t, g, x, 'hz'))) return false;
+  for (const x of coP(s, g.members)) {
+    if (!ok(x.id) || gHz(g, x.id)) continue;
+    const k = memRoll(1);
+    if (k === 'hz') memHzStart(s, g, x, coP(s, g.members).length > 2 ? '남은 멤버들로' : '혼자 남은 멤버가');
+    else if (k && !coMemQuit(s, t, g, x, k)) return false;
+  }
+  return true;
+}
+function coMemQuit(s, t, g, x, why) {
+  const n0 = coP(s, g.members).length, ln = memOutTx(g, x, why, true);
+  x.job = '전 아이돌'; x.co = null; g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; if (g.hz) delete g.hz[x.id];
+  addLog(s, ln, 'career');
+  if (coP(s, g.members).length < 2) {
+    coDisband(s, t, g, '멤버 탈퇴', true);
+    queueEv(s, 'mem_out', 0, { co: 1, end: 1, tt: `「${g.name}」 해체`, tx: `${ln}\n\n혼자 남은 멤버로는 그룹을 이어 갈 수 없다. 「${g.name}」${josa(g.name, '을를').slice(g.name.length)} 해체했다.` }, true);
+    return false;
+  }
+  const fr = memFanCut(g, n0, why);
+  g.pos = assignIdolPos(s, g.members.slice());
+  g.tw0 = Math.max(0, (g.tw0 || 0) - 5);
+  queueEv(s, 'mem_out', 0, { co: 1, tt: '소속 그룹 멤버의 탈퇴', tx: `${ln}\n\n「${g.name}」 ${g.members.length}명이 계속한다. 그룹 팬 ${Math.round(fr * 100)}%쯤이 함께 떠났다. 포지션을 다시 나눴다.` }, true);
+  return true;
 }
 // ───── 그룹 · 멤버 · 회사 논란 (v192) ─────
 // 데뷔한 아이돌 · 밴드는 가끔 논란이 난다 (멤버 하나 · 그룹 · 회사). 팬 충성도가 떨어지고 팬도 조금 빠진다. 회사 논란은 우리 회사 그룹 모두에 번진다

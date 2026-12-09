@@ -307,15 +307,15 @@ function npcCtEnd(s, n) {
 // 기획서: "아이돌 그룹: 활동 중에는 원칙적으로 멤버가 탈퇴하거나 전직하지 않는다. 예외는 대형 사건뿐이다 (중국런, 사고로 인한 중상, 계약 위반·항명 등)" · "밴드: 멤버가 탈퇴하거나 전직할 수 있다" · "밴드: 멤버 모집·교체"
 // 사용자 (2026-12-09 — 대형 사건 탈퇴가 7년에 37%라는 첫 안을 보고): "매우 적은 대형 사고 / 다수의 건강 및 기타 사유(적당한 수준) 수준으로 가야 됨. 3팀 중에 한 팀이 항명 또는 논란으로 탈퇴는 아무리 봐도 이상하잖아"
 //   아이돌 그룹 멤버 한 명이 한 해에 (현실 통계가 없어 어림한 첫 기준 — 14-11 손잡이):
-//     big 대형 사건 — 곧바로 탈퇴: sc 큰 논란 · 범죄 (사고뭉치 그룹은 3배 — 성격은 그룹 것) · ct 소속사와 분쟁 · 이탈 · 항명 (작은 회사는 2배, 소속 없는 그룹은 없음) · ac 사고로 크게 다침. 합쳐 0.1% (6인조가 7년 동안 한 번이라도 겪을 확률 4%쯤)
+//     big 대형 사건 — 곧바로 탈퇴: bl 학폭 의혹 · sc 사생활 · 범죄 논란 (둘 다 사고뭉치 그룹은 3배 — 성격은 그룹 것. v315: 사용자 "대형 사건에 학폭 같은 논란 없으면 넣어주고 대형 사건 전체 비율은 똑같이 유지해줘" — 예전 큰 논란 0.04%를 반씩 나눔) · ct 소속사와 분쟁 · 이탈 · 항명 (작은 회사는 2배, 소속 없는 그룹은 없음) · ac 사고로 크게 다침. 합쳐 0.1% (6인조가 7년 동안 한 번이라도 겪을 확률 4%쯤)
 //     hz 건강 · 개인 사정으로 활동 중단 1.5% → hm[0]~hm[1]달 뒤 bk 60%는 돌아오고 나머지는 탈퇴 (탈퇴 0.6% — 6인조 7년에 22%쯤)
 //   밴드 멤버 한 명이 한 해에: bq 2.5% 탈퇴 (생계 · 진로 · 음악적 차이 — 어림) → bf[0]~bf[1]달 뒤 그 파트 밴드 지망생 가운데 업계 데뷔 나이가 된 · 남은 멤버 실력 · 나이에 가까운 사람이 새 멤버 (tpBandFit과 같은 식). 못 찾으면 석 달 뒤 다시
-//   멤버가 떠나면 팬이 떠난 몫(fl × 1/인원)만큼 함께 떠난다 (논란은 그 위에 인기 -4~-10 — 예전 논란과 같게). 남은 멤버가 둘보다 적으면 해체 (끝난 활동의 wy 'mem')
+//   멤버가 떠나면 팬이 떠난 몫(fl × 1/인원)만큼 함께 떠난다 (학폭 · 사생활 · 범죄 논란은 그 위에 인기 -4~-10 — 예전 논란과 같게). 남은 멤버가 둘보다 적으면 해체 (끝난 활동의 wy 'mem')
 //   소식은 관심 인물이면 늘 (석 달 제한 없이 — 쉰다는 소식 없이 '끝내 떠났다'만 보이지 않게. 켄고 검수)
 //   기록: n.hz [[사람 번호, 정하는 달], …] 활동을 쉬는 멤버 · n.nb [[파트, 새 멤버가 들어오는 달], …] 밴드 빈자리 (달 값은 자녀에게 넘길 때 옮긴다 — npcCarry)
 //   떠난 멤버는 은퇴한 사람으로 세계에 남는다 (npcMemOut — 각자 진로는 v319). 이달 컴백이 미리 정해진 팀은 이달에는 건너뛴다 (음악방송 판에 이미 올라 있다)
-const NPC_MB = { big: { sc: 0.0004, ct: 0.0004, ac: 0.0002 }, hz: 0.015, hm: [3, 9], bk: 0.6, fl: 0.5, bq: 0.025, bf: [2, 6] };
-const NPC_MB_LN = { sc: '큰 논란에 휩싸여 팀을 떠났다.', ct: '소속사와 갈등 끝에 팀을 떠났다.', ac: '사고로 크게 다쳐 팀을 떠났다.', hz: '끝내 팀을 떠났다.', bq: '팀을 떠났다.' };
+const NPC_MB = { big: { bl: 0.0002, sc: 0.0002, ct: 0.0004, ac: 0.0002 }, hz: 0.015, hm: [3, 9], bk: 0.6, fl: 0.5, bq: 0.025, bf: [2, 6] };
+const NPC_MB_LN = { bl: '학폭 의혹이 불거져 팀을 떠났다.', sc: '사생활 · 범죄 논란에 휩싸여 팀을 떠났다.', ct: '소속사와 갈등 끝에 팀을 떠났다.', ac: '사고로 크게 다쳐 팀을 떠났다.', hz: '끝내 팀을 떠났다.', bq: '팀을 떠났다.' };
 function npcMemNm(s, n, id) { const r = wOn(s) && s.w.P[id], i = n.pi.indexOf(id); return r ? r.n : n.mb && n.mb[i] || '한 멤버'; }
 // 밴드 멤버의 파트를 세계 기록에 적어 둔다 (멤버를 빼기 전에 — 파트가 없는 기록은 멤버 차례 NPC_PARTS[i]로 짐작하는데, 멤버가 빠지면 차례가 당겨진다. 진짜 사람은 그 사람의 파트)
 //   켄고 검수: 내 회사 · 레이블에서 돌아간 밴드(진짜 사람 — 가벼운 기록에 pt가 없다)에서 기타가 떠난 뒤 베이스가 떠나면 '기타'로 적히고 빈자리도 기타였다
@@ -332,7 +332,7 @@ function npcMemQuit(s, n, id, why) {
   npcMemOut(s, n, id);
   if (n.hz) { n.hz = n.hz.filter(h => h[0] !== id); if (!n.hz.length) delete n.hz; }
   npcSetFans(n, npcFans(n) * (1 - NPC_MB.fl / Math.max(1, k0)));
-  if (why === 'sc') npcPopAdd(n, -U.fl(4, 10));
+  if (why === 'sc' || why === 'bl') npcPopAdd(n, -U.fl(4, 10));
   if (n.pi.length < 2) { npcOut(s, n, `${line} 팀은 결국 해체를 발표했다.`, false, true); npcWy(s, n, 'mem'); return false; }
   if (pt) (n.nb = n.nb || []).push([pt, s.t + U.int(NPC_MB.bf[0], NPC_MB.bf[1])]);
   npcNews(s, n, line, true, true);
@@ -386,13 +386,13 @@ function npcMemMonth(s, n) {
     for (const id of n.pi.slice()) if (U.chance(B.bq / 12) && !npcMemQuit(s, n, id, 'bq')) return false;
     return true;
   }
-  const a = AGENCIES.find(x => x.n === n.ag), p = [B.big.sc * (n.ps === 'trb' ? 3 : 1), (a ? B.big.ct * (a.tier === 1 ? 2 : 1) : 0), B.big.ac, B.hz].map(v => v / 12);
+  const a = AGENCIES.find(x => x.n === n.ag), tr = n.ps === 'trb' ? 3 : 1, p = [B.big.bl * tr, B.big.sc * tr, (a ? B.big.ct * (a.tier === 1 ? 2 : 1) : 0), B.big.ac, B.hz].map(v => v / 12);
   for (const id of n.pi.slice()) {
     if (n.hz && n.hz.some(h => h[0] === id)) continue;
     let r = Math.random(), k = -1;
     for (let i = 0; i < p.length; i++) { if (r < p[i]) { k = i; break; } r -= p[i]; }
-    if (k === 3) npcHzStart(s, n, id);
-    else if (k >= 0 && !npcMemQuit(s, n, id, ['sc', 'ct', 'ac'][k])) return false;
+    if (k === 4) npcHzStart(s, n, id);
+    else if (k >= 0 && !npcMemQuit(s, n, id, ['bl', 'sc', 'ct', 'ac'][k])) return false;
   }
   return true;
 }

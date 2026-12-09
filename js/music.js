@@ -1734,6 +1734,101 @@ function quitTrainee(s, why) {
   for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
   t.st = 'ended'; t.endNote = `${t.agN} 연습생 (${why})`; t.hist.push(t.endNote);
 }
+// ───── v315 (14-5 살아 있는 업계): 내 아이돌 그룹 · 내 회사 아이돌 그룹 멤버의 활동 중단 · 대형 사건 — 업계 그룹과 같은 확률 (npc.js NPC_MB) ─────
+// 사용자 (2026-12-09): "매우 적은 대형 사고 / 다수의 건강 및 기타 사유(적당한 수준) 수준으로 가야 됨" · (2026-12-10) "대형 사건에 학폭 같은 논란 없으면 넣어주고 대형 사건 전체 비율은 똑같이 유지해줘"
+//   멤버(나 빼고) 한 명이 한 해에: 학폭 의혹 · 사생활 · 범죄 논란 · 소속사와 갈등 · 사고로 곧바로 탈퇴 (합쳐 0.1% — 작은 기획사는 갈등 2배, 내 회사는 1배) · 건강 · 개인 사정으로 활동 중단 1.5% → 3~9달 뒤 60% 복귀 · 나머지 탈퇴
+//   g.hz {사람 번호: 남은 달} — 쉬는 멤버는 그룹 실력 · 스케줄 · 무대 · 멤버 사건에서 빠진다 (gHz). 남은 달 수로 적어 자녀에게 넘겨도 옮길 것이 없다
+//   떠나면 재계약 때 몇 명이 떠나는 것과 같게: 팬이 0.5 ÷ 인원만큼 함께 떠나고 (학폭 · 논란이면 팬 충성도 -5 더), 포지션을 다시 나누고 팀워크가 흔들린다
+//   내 그룹은 나 혼자 남으면 해체 (재계약 해체처럼 다른 회사 제안이 온다), 회사 그룹은 둘보다 적어지면 해체 (company.js coMemMonth)
+//   소식: 활동 중단 · 복귀는 기록 줄과 알림, 떠남은 창 (mem_out). 쉬는 멤버는 그룹 창 멤버 목록에 '활동 중단'
+//   켄고 검수: 회사 그룹의 쉬는 멤버도 무대 · 콘서트 · 프로젝트 그룹 고르기에서 뺀다 (company.js coPA), 사건이 쉬는 멤버를 고르지 않게 (안무 · 고향 무대 · 컨셉 궁합)
+function gHz(g, id) { return !!(g && g.hz && g.hz[id]); }
+// 포지션을 맡은 사람 — 그 사람이 쉬는 중이면 남은 사람(all) 가운데 f가 가장 높은 사람. 원래 그 포지션이 없던 그룹은 그대로 없다
+function gPosAt(g, all, name, f) {
+  const x = all.find(x => (g.pos[x.id] || '').startsWith(name));
+  if (x || !g.hz || !Object.keys(g.hz).some(id => (g.pos[id] || '').startsWith(name))) return x;
+  return all.slice().sort((a, b) => f(b) - f(a))[0];
+}
+// 멤버 한 명의 이달: 'bl' 학폭 의혹 · 'sc' 사생활 · 범죄 논란 · 'ct' 소속사와 갈등 · 'ac' 사고 · 'hz' 활동 중단 · null 아무 일 없음
+function memRoll(ctK) {
+  const B = NPC_MB, K = ['bl', 'sc', 'ct', 'ac', 'hz'], p = [B.big.bl, B.big.sc, B.big.ct * ctK, B.big.ac, B.hz];
+  let r = Math.random() * 12;
+  for (let i = 0; i < p.length; i++) { if (r < p[i]) return K[i]; r -= p[i]; }
+  return null;
+}
+// 쉬는 멤버의 남은 달을 줄이고, 다 되면 돌아오거나(back) 떠난다(quit — 그룹이 이어지면 true). 그룹이 이어지면 true
+function memHzTick(s, g, ok, back, quit) {
+  for (const id of Object.keys(g.hz || {})) {
+    if (!g.hz || g.hz[id] == null) continue;
+    if (!ok(id)) { delete g.hz[id]; continue; }
+    if (--g.hz[id] > 0) continue;
+    delete g.hz[id];
+    if (U.chance(NPC_MB.bk)) back(s.people[id]);
+    else if (!quit(s.people[id])) return false;
+  }
+  if (g.hz && !Object.keys(g.hz).length) delete g.hz;
+  return true;
+}
+function memHzStart(s, g, x, who) {
+  (g.hz = g.hz || {})[x.id] = U.int(NPC_MB.hm[0], NPC_MB.hm[1]);
+  const why = U.pick(['건강 문제로', '건강 문제로', '개인 사정으로']);
+  addLog(s, `「${g.name}」 멤버 ${josa(x.name, '이가')} ${why} 활동을 잠시 쉰다. 당분간 ${who} 활동한다.`, 'career');
+  if (typeof rtQueue === 'function') rtQueue(s, [['🩹', `${x.name} ${why} 활동 중단`, 'b']]);
+}
+function memHzBack(s, g, x) {
+  addLog(s, `활동을 쉬던 「${g.name}」 멤버 ${josa(x.name, '이가')} 돌아왔다.`, 'career');
+  if (typeof rtQueue === 'function') rtQueue(s, [['🤝', `${x.name} 활동 복귀`, 'g']]);
+}
+// 떠나는 까닭 문장 (co: 내 회사 그룹 — 갈등의 상대가 내 회사다)
+function memOutTx(g, x, why, co) {
+  if (why === 'hz') return `활동을 쉬던 「${g.name}」 멤버 ${josa(x.name, '이가')} 끝내 팀을 떠나기로 했다.`;
+  return `「${g.name}」 멤버 ${josa(x.name, '이가')} ${why === 'ct' && co ? '회사와 갈등 끝에 전속계약 해지를 요구했고, 결국 팀을 떠났다.' : NPC_MB_LN[why]}`;
+}
+// 떠난 멤버 몫만큼 팬이 함께 떠난다 (n0: 떠나기 전 인원). 학폭 · 논란이면 팬 충성도도. 돌려주는 값: 떠난 팬 비율
+function memFanCut(g, n0, why) {
+  const keep = 1 - NPC_MB.fl / Math.max(1, n0);
+  MK.forEach(m => { g.f[m] = Math.round(g.f[m] * keep); });
+  if (why === 'bl' || why === 'sc') loyAdd(g, -5);
+  return 1 - keep;
+}
+// 내 그룹: 한 달 — 나 혼자 남아 해체하면 false
+function idolMemMonth(s, t) {
+  const g = t.g, ok = id => g.members.includes(id) && s.people[id] && s.people[id].alive !== false;
+  if (!memHzTick(s, g, ok, x => memHzBack(s, g, x), x => idolMemQuit(s, t, x, 'hz'))) return false;
+  const a = AG[t.ag], ctK = a && a.tier === 1 ? 2 : 1;
+  for (const id of g.members.slice()) {
+    if (!ok(id) || gHz(g, id)) continue;
+    const k = memRoll(ctK);
+    if (k === 'hz') memHzStart(s, g, s.people[id], g.members.length > 1 ? '나머지 멤버들끼리' : '나 혼자');
+    else if (k && !idolMemQuit(s, t, s.people[id], k)) return false;
+  }
+  return true;
+}
+// 내 그룹에서 멤버 한 명이 떠난다 (재계약 때 몇 명이 떠나는 것과 같게 — idolev.js idolRenew). 나 혼자 남으면 해체하고 false
+function idolMemQuit(s, t, x, why) {
+  const g = t.g, n0 = g.members.length + 1, ln = memOutTx(g, x, why);
+  x.rel = '전 멤버'; g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; if (g.hz) delete g.hz[x.id];
+  const fr = memFanCut(g, n0, why);
+  twAdd(g, -10);
+  addLog(s, ln, 'career');
+  if (!g.members.length) {
+    endGroup(s, '멤버 탈퇴로 해체'); idolMoveQ(s);
+    queueEv(s, 'mem_out', 0, { end: 1, tt: `「${g.name}」 해체`, tx: `${ln}\n\n나 혼자서는 그룹을 이어 갈 수 없다. 「${g.name}」 활동을 마쳤다.` }, true);
+    return false;
+  }
+  g.pos = assignIdolPos(s, [s.me].concat(g.members)); t.pos = g.pos[s.me];
+  milestone(s, `${age(s)}세에 「${g.name}」 멤버 ${josa(x.name, '이가')} 팀을 떠났다.`);
+  queueEv(s, 'mem_out', 0, { tt: '멤버의 탈퇴', tx: `${ln}\n\n「${g.name}」 ${g.members.length + 1}명이 계속한다. 그룹 팬 ${Math.round(fr * 100)}%쯤이 함께 떠났다. 파트를 다시 나눴다 — 내 포지션은 ${t.pos}.` }, true);
+  return true;
+}
+E({
+  id: 'mem_out', cat: '그룹', tag: 'career', army: true,
+  title: (s, d) => d.tt || '멤버의 탈퇴',
+  text: (s, d) => d.tx || '',
+  //   켄고 검수: 해체한 때(end)는 '남은 멤버'가 없다
+  ch: (s, d) => [d.end ? (d.co ? { t: '그룹을 정리한다', f: () => '그룹 활동을 정리하고, 멤버들에게 그동안 고마웠다고 전했다.' } : { t: '마음을 추스른다', f: s => '함께한 시간을 떠올리며 마음을 추스렀다.' + fx(s, { stress: 6 }) })
+    : d.co ? { t: '남은 멤버들을 다독인다', f: () => '남은 멤버들을 불러 앞으로의 활동을 함께 이야기했다.' } : { t: '남은 멤버들과 마음을 다잡는다', f: s => '남은 멤버들과 다시 마음을 다잡았다.' + fx(s, { stress: 4 }) }],
+});
 function endGroup(s, why) {
   const t = s.tracks.idol;
   if (t.g) {
@@ -1797,7 +1892,7 @@ CAREERS.idol = {
       // 이번 앨범 (v154): 어느 단계인지, 누가 맡았는지
       if (t.alb) R.push(['이번 앨범', `${albStageW(s, t.alb)} · ${t.alb.mk ? t.alb.mk.boss : ''}`]);
       { const pr = typeof projInfoRow === 'function' && projInfoRow(s, t); if (pr) R.push(pr); }
-      R.push({ h: '멤버', items: [{ who: s.me, t: `${me(s).name} (나)`, sub: t.pos }].concat(g.members.map(id => s.people[id]).filter(Boolean).map(x => ({ who: x.id, t: `${x.name}${g.pos[x.id] ? ` · ${g.pos[x.id]}` : ''}`, sub: `${pAge(s, x)}세 · ${relWord(x)}${soulTag(x)}` }))) });
+      R.push({ h: '멤버', items: [{ who: s.me, t: `${me(s).name} (나)`, sub: t.pos }].concat(g.members.map(id => s.people[id]).filter(Boolean).map(x => ({ who: x.id, t: `${x.name}${g.pos[x.id] ? ` · ${g.pos[x.id]}` : ''}`, sub: `${pAge(s, x)}세 · ${relWord(x)}${soulTag(x)}${gHz(g, x.id) ? ' · 활동 중단' : ''}` }))) });
     }
     return R;
   },
@@ -1904,6 +1999,8 @@ function idolActiveMonth(s, t) {
   // 프로젝트 그룹 (v156): 회사가 여러 그룹 멤버를 모아 한 번 활동시킨다 (project.js)
   if (typeof projMonth === 'function') projMonth(s, 'idol', t);
   MK.forEach(m => { g.f[m] = Math.round(g.f[m] * loyDecay(g, t.promo > 0 ? 1 : t.months > 84 ? 0.993 : 0.996)); });
+  // v315: 멤버의 활동 중단 · 대형 사건 (나 혼자 남아 해체하면 여기서 끝)
+  if (!idolMemMonth(s, t)) return;
   // 멤버 평균 나이가 28세를 넘으면 인기가 꾸준히 떨어진다 (한 살 많을수록 더). v192: 30세가 넘으면 빠르게 (idolAgeFade)
   const ga = groupAges(s, g);
   if (ga.avg > 28) {
@@ -2057,7 +2154,7 @@ const IDOL_SIDE = [
 ];
 // 이번 스케줄에 나갈 사람 (나를 포함한 멤버 중 점수 높은 순, 회사 판단이라 조금 운이 섞인다). 점수는 정수로 반올림하고, 같으면 나를 먼저 뽑는다
 function sideCast(s, g, kind) {
-  const all = [s.me].concat(g.members.filter(id => s.people[id] && s.people[id].alive !== false));
+  const all = [s.me].concat(g.members.filter(id => s.people[id] && s.people[id].alive !== false && !gHz(g, id)));
   const take = kind.take();
   if (!take || take >= all.length) return all;
   return all.map(id => ({ id, v: Math.round(kind.sc(s.people[id]) + U.normal(0, 4)) })).sort((a, b) => b.v - a.v || (a.id === s.me ? -1 : b.id === s.me ? 1 : 0)).slice(0, take).map(x => x.id);
@@ -2446,12 +2543,13 @@ function assignIdolPos(s, ids) {
   return pos;
 }
 // 그룹 실력: 주인공이 절반(50%)을 차지하고, 나머지 절반은 다른 멤버들이 똑같이 나눈다 (내가 잘하면 그룹이 같이 산다)
+//   v315: 활동을 쉬는 멤버(gHz)는 빼고 센다. 쉬는 멤버의 포지션(메인보컬 · 메인래퍼 · 비주얼)은 남은 사람 가운데 그 일을 가장 잘하는 사람이 맡는다 (gPosAt)
 function groupPower(s, g) {
-  const all = [s.me].concat(g.members).map(id => s.people[id]).filter(Boolean);
-  const at = name => all.find(x => (g.pos[x.id] || '').startsWith(name));
+  const all = [s.me].concat(g.members.filter(id => !gHz(g, id))).map(id => s.people[id]).filter(Boolean);
+  const at = (name, f) => gPosAt(g, all, name, f);
   const mine = s.people[s.me], others = all.filter(x => x.id !== s.me);
   const avg = f => !others.length ? f(mine) : f(mine) * 0.5 + others.reduce((a, x) => a + f(x), 0) / others.length * 0.5;
-  const mv = at('메인보컬'), mr = at('메인래퍼'), vs = at('비주얼');
+  const mv = at('메인보컬', x => lv(x, 'vocal')), mr = at('메인래퍼', x => lv(x, 'rap')), vs = at('비주얼', x => x.tal.looks);
   // v117: 팀워크만큼 0.8~1.2배
   return ((mv ? lv(mv, 'vocal') : 0) * 0.25 + (mr ? lv(mr, 'rap') : 0) * 0.15 + avg(x => lv(x, 'dance')) * 0.25 + avg(x => Math.max(lv(x, 'vocal'), lv(x, 'rap'))) * 0.25 + avg(x => lv(x, 'variety')) * 0.1 + (vs ? (vs.tal.looks - 50) * 0.15 : 0)) * twMul(g);
 }
@@ -2467,7 +2565,7 @@ function newGroupName(s, size) {
   return n;
 }
 // 내가 속한 아이돌 그룹의 멤버들 (나 포함)
-function idolPpl(s, g) { return [me(s)].concat(g.members.map(id => s.people[id]).filter(Boolean)); }
+function idolPpl(s, g) { return [me(s)].concat(g.members.filter(id => !gHz(g, id)).map(id => s.people[id]).filter(Boolean)); }
 // 그룹 나이에 맞지 않는 컨셉(반토막 나는 것)는 대표 컨셉으로, 대표 컨셉도 안 맞으면 맞는 것 중에서 고른다 (v97)
 function fitConcept(s, g, c) { const P = idolPpl(s, g); return cAgeOK(s, P, c, 1) ? c : cAgeOK(s, P, g.sig, 1) ? g.sig : U.pick(TRENDS.filter(x => cAgeOK(s, P, x, 1))); }
 function makeGroup(s, t, surv) {
@@ -2506,7 +2604,7 @@ function idolRelease(s, t, c, debut, a) {
   const rookie = t.months < 12 ? IDOL_CURVE.rookie : 0;
   // 회사 크기 보너스는 아이돌만 따로
   // 컨셉 궁합 (v97): 멤버들의 재능 · 나이 · 랩
-  const cf = cFit(s, c, [p].concat(g.members.map(id => s.people[id]).filter(Boolean)), stageYrs(s));
+  const cf = cFit(s, c, idolPpl(s, g), stageYrs(s));
   // v157: 이번 한 번의 보탬 — 안무 수정(무대) · 내 파트가 늘거나 줄었으면 내 몫 (idolev.js)
   const ob = typeof idolTakeB === 'function' ? idolTakeB(t) : { st: 0, part: 0 };
   const run = cRunN(g, c), tire = cTireB(g, c); cTireLog(s, g, c, `「${g.name}」: `); cRunAdd(g, c); // v235: 같은 분위기가 다섯 번째부터 · v268 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
@@ -2853,7 +2951,7 @@ function twWord(o) { const v = twOf(o); return v < 25 ? '아직 서먹하다' : 
 function myTeams(s) {
   const L = [], b = s.tracks.band, i = s.tracks.idol;
   if (b && b.b && ['indie', 'signed'].includes(b.st)) L.push({ k: 'band', t: b, o: b.b, nm: `밴드 「${b.b.name}」`, mem: bandMembers(s, b), part: m => b.b.part[m.id], my: b.b.my });
-  if (i && i.g && i.st === 'active') L.push({ k: 'idol', t: i, o: i.g, nm: `「${i.g.name}」`, mem: i.g.members.map(id => s.people[id]).filter(Boolean), part: m => idolMain(i.g, m), my: 'dance' });
+  if (i && i.g && i.st === 'active') L.push({ k: 'idol', t: i, o: i.g, nm: `「${i.g.name}」`, mem: i.g.members.filter(id => !gHz(i.g, id)).map(id => s.people[id]).filter(Boolean), part: m => idolMain(i.g, m), my: 'dance' });
   return L;
 }
 function teamOf(s, k) { return myTeams(s).find(x => x.k === k) || null; }

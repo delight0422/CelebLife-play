@@ -4,7 +4,8 @@ function idT(s) { return s.tracks.idol; }
 function idOn(s) { const t = s.tracks.idol; return !!t && t.st === 'active' && !!t.g; }
 function idTr(s) { const t = s.tracks.idol; return !!t && t.st === 'trainee' && t.kind !== 'band'; }
 function idMates(s, t) { return people(s, x => x.rel === '동기' && x.trainee === t.ag); }
-function idMem(s, t) { return t.g.members.map(id => s.people[id]).filter(Boolean); }
+// v315: 활동을 쉬는 멤버(music.js gHz)는 빼고
+function idMem(s, t) { return t.g.members.filter(id => !gHz(t.g, id)).map(id => s.people[id]).filter(Boolean); }
 function idMain(t) { return t.mkt === 'jp' ? 'jp' : 'kr'; }
 
 // ───── 자동으로 하는 일: 시기에 따라 저절로 바뀐다 ─────
@@ -1459,7 +1460,7 @@ E({
 E({
   id: 'idol_choreo', cat: '앨범', title: '안무 수정', tag: 'career', bg: 'practice', p: 0.04, cd: 12,
   cond: s => idOn(s) && !!idT(s).alb && !idT(s).alb.deb && idT(s).g.members.length > 0,
-  init(s, d) { const t = idT(s), c = pickIndustry(s, '안무가'); meetAt(s, c, `「${t.g.name}」 안무`, 'idol'); d.c = c.id; d.m = U.pick(t.g.members); },
+  init(s, d) { const t = idT(s), c = pickIndustry(s, '안무가'); meetAt(s, c, `「${t.g.name}」 안무`, 'idol'); d.c = c.id; d.m = U.pick(idMem(s, t).length ? idMem(s, t).map(x => x.id) : t.g.members); },
   text: (s, d) => { const c = s.people[d.c]; return `안무가 ${josa(c.name, '이가')} 내 파트 안무를 다시 짰다. 박자를 쪼갠 동작이 쉴 틈 없이 이어진다.\n\n"이게 되면 이번 무대 킬링 파트야. 안 되면 원래대로 가고."`; },
   ch: (s, d) => {
     const t = idT(s), c = s.people[d.c], m = s.people[d.m], p = me(s), ok = U.clamp((lv(p, 'dance') - 25) / 40, 0.15, 0.9);
@@ -1808,8 +1809,9 @@ function idolLeavers(s, t, M, k) {
   while (out.length < k && W.length) { let r = Math.random() * W.reduce((a, o) => a + o.w, 0), i = 0; while (i < W.length - 1 && (r -= W[i].w) > 0) i++; out.push(W.splice(i, 1)[0].x); }
   return out;
 }
+//   v315: 쉬는 멤버도 재계약을 정한다 (idMem은 쉬는 멤버를 빼므로 멤버 전부 — 켄고 검수: 줄어든 그룹에서 한 명이 쉬면 '몇 명만 남아 계속'이 해체로 갔다)
 function idolRenew(s, t, pa, pc, cut1) {
-  const g = t.g, r = Math.random(), M = idMem(s, t), c0 = t.cut;
+  const g = t.g, r = Math.random(), M = g.members.map(id => s.people[id]).filter(Boolean), c0 = t.cut;
   t.rn = null;
   if (r < pa || (r < pc && !M.length)) {
     t.contract += 48; t.cut = cut1;

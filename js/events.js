@@ -1313,7 +1313,7 @@ function homeTown(s) { const P = String(s.birthPlace || '').split(' '); return /
 // 고향 무대에 같이 갈 그룹 (v163): 활동 중인 아이돌 그룹 · 밴드. 솔로 가수 · 연주가로 활동하면 혼자 간다
 function homeGrp(s) {
   const ti = trackOn(s, 'idol') && s.tracks.idol.st === 'active' && s.tracks.idol.g ? s.tracks.idol : null;
-  if (ti) return { k: 'idol', t: ti, g: ti.g, nm: ti.g.name, mem: ti.g.members.map(id => s.people[id]).filter(x => x && x.alive) };
+  if (ti) return { k: 'idol', t: ti, g: ti.g, nm: ti.g.name, mem: ti.g.members.filter(id => !gHz(ti.g, id)).map(id => s.people[id]).filter(x => x && x.alive) }; // v315: 쉬는 멤버는 빼고
   const tb = trackOn(s, 'band') && s.tracks.band.b && ['indie', 'signed'].includes(s.tracks.band.st) ? s.tracks.band : null;
   if (tb) return { k: 'band', t: tb, g: tb.b, nm: tb.b.name, mem: bandMembers(s, tb).filter(x => x.alive) };
   return null;
