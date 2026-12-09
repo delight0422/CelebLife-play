@@ -42,7 +42,7 @@ function npcAgs(f) { const k = NPC_AGK[f]; return k ? AGENCIES.filter(a => a.kin
 function npcAgPick(s, f, not) { const A = npcAgs(f).filter(a => a.n !== not && !tpMine(s, a)); if (!A.length) return npcAgs(f).length ? '소속 없음' : ''; return not !== '소속 없음' && U.chance(0.25) ? '소속 없음' : U.pick(A).n; }
 function npcAgFix(s) {
   if (!npcOn(s)) return;
-  for (const n of s.npc.L) if (n.ag && n.ag !== '소속 없음' && !npcAgs(n.f).some(a => a.n === n.ag)) n.ag = npcAgPick(s, n.f, '소속 없음');
+  for (const n of s.npc.L) if (n.ag && n.ag !== '소속 없음' && !npcAgs(n.f).some(a => a.n === n.ag)) { n.ag = npcAgPick(s, n.f, '소속 없음'); if (n.ce != null) npcCtMove(s, n); }
 }
 function npcOn(s) { return !!(s.npc && s.npc.L); }
 function npcList(s, f) { return npcOn(s) ? s.npc.L.filter(n => !f || n.f === f) : []; }
@@ -73,6 +73,10 @@ function npcMake(s, f, rookie, o) {
   wPpl(s, n, o && o.pi, o && o.ys != null ? o.ys : rookie ? y : F.team ? n.by : y - yrs);
   // v283: 업계 가수는 지금까지 활동해 온 것처럼 팬을 쌓아서 시작한다 (인기는 그 팬 수에서 나온다)
   if (NPC_FANM[f]) npcCareer(n, rookie ? 0 : yrs);
+  // v313: 데뷔한 달과 계약 (이미 활동하던 인물은 데뷔한 달부터 계약해 온 것으로 — npcCtFix)
+  //   켄고 검수: 내 회사 · 레이블에서 돌아온 팀(npcBack — o.dy 데뷔한 해)은 그 해로. 시기로 고른 햇수(yrs)를 쓰면 3년 전에 데뷔한 팀이 14년 차가 되기도 했다
+  n.d0 = o && o.dy != null ? s.t - Math.max(0, y - o.dy) * 12 - (y > o.dy ? U.int(0, 11) : 0) : s.t - (rookie ? 0 : yrs * 12 + U.int(0, 11));
+  npcCtFix(s, n);
   s.npc.L.push(n);
   return n;
 }
@@ -132,8 +136,16 @@ function npcMonth(s) {
   if (!npcOn(s)) npcInit(s);
   npcFill3(s);
   const L = s.npc.L;
+  // v313: 성적이 부진한 아이돌 그룹 (데뷔한 지 ey[0]달이 넘은 그룹 가운데 팬 수 아래 ey[1]) — 달마다 ey[2]로 해체한다
+  const lowI = new Set(), G0 = L.filter(n => n.f === 'idolg' && s.t - npcD0(s, n) >= NPC_CT.ey[0]).sort((a, b) => npcFans(a) - npcFans(b));
+  for (let i = 0; i < Math.floor(G0.length * NPC_CT.ey[1]); i++) lowI.add(G0[i].id);
   for (const n of L.slice()) {
     const F = NPC_F[n.f], yrs = (s.t - n.pt) / 12, ps = n.ps;
+    // v313: 계약이 끝나는 달 — 재계약 · 이적 · 독립이면 이어 가고, 떠나면 여기서 끝 (이달 컴백이 미리 정해진 가수는 다음 달에 — 음악방송 판에 이미 올라 있다)
+    npcCtFix(s, n);
+    //   켄고 검수: 이달에 계약을 정한 인물(ctM)은 같은 달에 무작위로 회사에 들어가지 않는다 ('독립했다'와 '소속사를 옮겼다'가 한 달에 나왔다)
+    const ctM = n.ce != null && s.t >= n.ce && !(s.npc.pt === s.t && n.cb && n.cb.t === s.t);
+    if (ctM && !npcCtEnd(s, n)) continue;
     // v283: 쉬는 동안에는 업계 가수의 팬이 달마다 조금씩 빠진다
     if (n.ph === 'rest' && npcMus(n)) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest));
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
@@ -152,7 +164,9 @@ function npcMonth(s) {
     // v283: 이달 컴백이 미리 정해진 가수(pre)는 이달에는 은퇴 · 해체하지 않는다 (음악방송 판에 이미 올라 있다)
     const due = s.npc.pt === s.t && !!NPC_FANM[n.f], pre = due && n.cb && n.cb.t === s.t ? n.cb : null;
     if ('cb' in n) delete n.cb;
-    if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); continue; }
+    // v313: 아이돌 그룹은 내리막이 아니라 성적으로 (lowI — 데뷔한 지 두 해 반이 넘었는데 팬 수가 아래쪽인 그룹). 나머지 그룹은 계약이 끝날 때 정한다 (npcIdolRenew)
+    if (n.f === 'idolg') { if (lowI.has(n.id) && !pre && !(n.hitT > s.t - 18) && U.chance(NPC_CT.ey[2])) { npcOut(s, n, '해체를 발표했다.'); npcWy(s, n, 'low'); continue; } }
+    else if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); continue; }
     // 활동: 성실파는 자주, 조용한 사람은 드물게
     // v283: 컴백은 npcCb가 굴린다 (이달 것을 미리 정해 뒀으면 그대로 — npcPre). 컴백이 잦아진 분야는 평범한 컴백의 인기 오름폭도 그만큼 줄인다 (한 달에 오르는 인기가 예전과 같게)
     const cb = due ? pre : npcCb(s, n);
@@ -169,7 +183,7 @@ function npcMonth(s) {
       npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2));
       npcNews(s, n, bad ? U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.']) : (F.team ? '멤버 한 명의 열애설이 났다.' : '열애설이 났다.'), bad);
       if (bad && U.chance(0.4)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
-    } else if (n.ag !== '' && U.chance(ps === 'amb' ? 0.006 : 0.003)) { n.ag = npcAgPick(s, n.f, n.ag); npcNews(s, n, npcMoveLine(n)); }
+    } else if (n.ag !== '' && n.ce == null && !ctM && U.chance(ps === 'amb' ? 0.006 : 0.003)) { /* v313: 계약 중에는 옮기지 않는다 (이적은 계약이 끝날 때 — npcCtEnd). 소속 없는 인물이 회사에 들어가는 길 */ n.ag = npcAgPick(s, n.f, n.ag); npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); }
     else if (U.chance(ps === 'shy' ? 0.008 : 0.002)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); npcNews(s, n, '당분간 활동을 쉰다고 밝혔다.'); }
   }
   // 분야마다 인원을 채운다 (신인 데뷔)
@@ -193,6 +207,99 @@ function npcOut(s, n, line, die, poss) {
   s.npc.L.splice(s.npc.L.indexOf(n), 1);
   // v290: 지우지 않고 세계의 끝난 활동으로 남긴다. 그 사람(멤버)들은 은퇴한 사람으로 세계에 남는다
   wEnd(s, n, 'out');
+}
+// ───── v313 (14-5 살아 있는 업계): 업계 인물의 계약 ─────
+// 기획서: "계약에는 기간, 급여·수익 배분, 계약금이 있다. 끝나면 재계약, 이적, 독립, 전직, 은퇴 중 하나를 고른다."
+// 사용자 (2026-12-09): "아직 정할 것은 최대한 현실의 사례를 참조해서 첫 기준을 잡아줘" · "아이돌 평균은 8년으로 줄여줘" (업계 아이돌 그룹의 평균 수명 — v312는 dev/bot/life.sh로 잰 값)
+//   회사에 소속된 인물(n.ag가 회사)은 계약이 있다: n.ce 끝나는 달 · n.cc 회사 몫(%) · n.cn 재계약한 횟수. n.d0 데뷔한 달
+//   기간은 주인공의 계약과 같다 (m — 아이돌 84달 · 밴드 48 · 솔로 60 · 배우 48 · 모델 36 · 버튜버 48. 주인공 규칙이 없는 예능인 36 · 성우 24는 첫 기준 — 성우는 전속 2년이 끝나면 고르지 않고 프리랜서가 된다), 재계약은 r (아이돌 48달 — 주인공과 같게, 다른 분야는 첫 계약과 같은 기간)
+//   몫은 그 회사의 몫 (data.js AGENCIES cut). 재계약하면 내린다 (아이돌 15%p — 바닥 30%, 다른 분야 5%p — 바닥 10%). 아직 돈으로 셈하는 곳은 없다 (기록 — 독립 · 회사 흥망에서 쓴다)
+//   end: 계약이 끝날 때 고르는 것 [재계약, 이적, 독립, 전직, 은퇴] — 성적(같은 분야 안의 인기 순위)이 위 rk[0] · 가운데 · 아래 rk[1]. 현실 통계가 없어 어림한 첫 기준 (14-11 손잡이)
+//     전직은 갈 직업이 생기는 v319 전까지 활동을 마치는 것으로 둔다 (세계에는 남는다 — 끝난 활동의 wy 'job')
+//   아이돌 그룹은 그룹째로 정한다 — 주인공 그룹의 재계약과 같은 식 (idolev.js idolRenewP: 팬 40만쯤이면 반반 · 평균 28세를 넘으면 급감): 전원 재계약 · 몇 명만 남아 계속 · 해체
+//   ey: 아이돌 그룹이 7년을 못 채우는 길 — 데뷔한 지 ey[0]달이 넘은 그룹 가운데 팬 수가 아래 ey[1]이면 달마다 ey[2]로 해체 (성적 부진). 예전의 '내리막이면 달마다 2~4%'는 아이돌 그룹에는 쓰지 않는다
+//   끝난 활동의 까닭 (세계 기록 wy): 'ct' 계약 만료 · 'low' 성적 부진 · 'job' 전직(예정)
+const NPC_CT = {
+  m: { idolg: 84, band: 48, solo: 60, actor: 48, variety: 36, voice: 24, vtuber: 48, model: 36 }, r: { idolg: 48 },
+  end: { hi: [55, 25, 12, 5, 3], mid: [50, 25, 3, 12, 10], lo: [20, 15, 2, 28, 35] }, rk: [0.25, 0.35],
+  ey: [30, 0.3, 0.022],
+};
+// 데뷔한 달. 없으면(예전 저장) 어림한다 — 팀은 결성한 해, 한 사람은 세계 기록의 데뷔한 해, 그것도 없으면 시기로
+function npcD0(s, n) {
+  if (n.d0 == null) {
+    const y = calY(s), r = wOn(s) && n.pi && n.pi[0] ? s.w.P[n.pi[0]] : null;
+    const ys = NPC_F[n.f].team ? n.by : r && r.ys != null ? r.ys : y - ({ rookie: 1, rise: 4, peak: 8, fall: 13 }[n.ph] || 6);
+    n.d0 = s.t - Math.max(0, y - ys) * 12 - U.int(0, 11);
+  }
+  return n.d0;
+}
+function npcCtOn(n) { return !!NPC_CT.m[n.f] && !!n.ag && n.ag !== '소속 없음'; }
+function npcCtCut(n) { return n.f === 'idolg' ? Math.max(30, n.cc - 15) : Math.max(10, n.cc - 5); }
+// 새 계약 (데뷔 · 이적 · 소속 없던 인물이 회사에 들어감). t0: 계약을 시작한 달 (없으면 이달)
+function npcCtNew(s, n, t0) {
+  if (!npcCtOn(n)) { delete n.ce; delete n.cc; delete n.cn; return; }
+  const a = AGENCIES.find(x => x.n === n.ag);
+  n.ce = (t0 != null ? t0 : s.t) + NPC_CT.m[n.f]; n.cc = Math.round((a && a.cut != null ? a.cut : 0.3) * 100); n.cn = 0;
+}
+// 계약이 없는 소속 인물 (예전 저장 · 처음 세계 · 다른 길로 소속이 바뀐 인물)은 데뷔한 달부터 계약해 온 것으로 — 이미 끝난 기간은 그동안 재계약한 것으로 (다음 만료가 앞으로 오게)
+function npcCtFix(s, n) {
+  if (!npcCtOn(n)) { if (n.ce != null) npcCtNew(s, n); return; }
+  if (n.ce != null) return;
+  npcCtNew(s, n, npcD0(s, n));
+  while (n.ce <= s.t) { n.ce += NPC_CT.r[n.f] || NPC_CT.m[n.f]; n.cn++; n.cc = npcCtCut(n); }
+}
+// 활동하던 인물이 회사를 옮겼다 (이적 · 회사가 문을 닫음 · 내가 맡은 회사에서 나감 · 내 회사에서 업계로 돌아옴): 그 회사와 이달부터 새 계약 — 첫 계약 기간을 이미 넘긴 인물은 재계약 기간으로
+//   켄고 검수: 소속만 바꾸면 예전 회사의 끝나는 달 · 몫이 새 회사에 그대로 남았다
+function npcCtMove(s, n) {
+  npcCtNew(s, n);
+  if (n.ce != null && s.t - npcD0(s, n) >= NPC_CT.m[n.f]) { n.ce = s.t + (NPC_CT.r[n.f] || NPC_CT.m[n.f]); n.cn = 1; }
+}
+function npcCtMore(n) { n.ce += NPC_CT.r[n.f] || NPC_CT.m[n.f]; n.cn = (n.cn || 0) + 1; n.cc = npcCtCut(n); }
+function npcWy(s, n, wy) { const e = wOn(s) && s.w.T[n.id]; if (e) e.wy = wy; }
+// 성적: 같은 분야 인물 가운데 인기 순위 (0 맨 위 ~ 1 맨 아래)
+function npcRank(s, n) { const L = npcList(s, n.f); return L.length < 2 ? 0.5 : L.filter(x => x.pop > n.pop).length / (L.length - 1); }
+// 팀에서 한 사람이 나간다 (재계약하지 않은 멤버): 세계에는 은퇴한 사람으로 남고, 지난 활동에 적는다 (wGone과 같은 꼴)
+function npcMemOut(s, n, id) {
+  const i = n.pi ? n.pi.indexOf(id) : -1, r = wOn(s) ? s.w.P[id] : null;
+  if (i < 0) return;
+  if (r && r.tm === n.id) { (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, calY(s), n.id]); delete r.tm; delete r.ys; if (r.st !== 2) r.st = 1; }
+  n.pi.splice(i, 1);
+  if (n.mb && n.mb.length > i) n.mb.splice(i, 1);
+}
+// 아이돌 그룹의 계약 만료: 그룹이 이어지면 true, 해체하면 false
+function npcIdolRenew(s, n) {
+  const y = calY(s), P = (n.pi || []).map(id => wOn(s) ? s.w.P[id] : null).filter(Boolean), A = P.map(r => y - r.by);
+  const avg = A.length ? A.reduce((a, b) => a + b, 0) / A.length : 25, n30 = A.filter(a => a >= 30).length, L = Math.log10(1 + npcFans(n));
+  const am = avg <= 28 ? 1 : avg <= 30 ? 1 - (avg - 28) * 0.15 : Math.max(0.08, 0.7 - (avg - 30) * 0.2);
+  const pc = U.clamp(U.sig((L - 5.6) * 2) * am, 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30), r = Math.random();
+  if (r < pa || (r < pc && P.length < 3)) { npcCtMore(n); npcNews(s, n, '멤버 전원이 재계약했다.', false, true); return true; }
+  if (r < pc) {
+    // 몇 명만 남는다 (주인공 그룹과 같게 절반까지): 나이가 많을수록 떠나기 쉽다. 떠난 멤버 몫만큼 팬이 함께 떠난다
+    const k = U.int(1, Math.max(1, Math.floor((P.length - 1) / 2))), W = P.slice(), out = [];
+    while (out.length < k && W.length > 2) { const x = U.wpick(W, q => 1 + Math.max(0, y - q.by - avg + 2) * 0.4); W.splice(W.indexOf(x), 1); out.push(x); }
+    for (const x of out) npcMemOut(s, n, x.id);
+    npcSetFans(n, npcFans(n) * (1 - 0.5 * out.length / P.length));
+    npcCtMore(n);
+    npcNews(s, n, `멤버 ${josa(out.map(x => x.n).join(', '), '이가')} 떠나고 ${n.pi.length}명이 재계약했다.`, true, true);
+    return true;
+  }
+  npcOut(s, n, '계약이 끝나 해체를 발표했다.'); npcWy(s, n, 'ct');
+  return false;
+}
+// 계약이 끝나는 달: 업계에 남으면 true, 떠나면 false
+function npcCtEnd(s, n) {
+  if (n.f === 'idolg') return npcIdolRenew(s, n);
+  // 성우: 전속 기간(2년)을 마치면 프리랜서가 된다 (현실 — 방송사 전속 2년 뒤 프리랜서). 2년마다 은퇴를 굴리면 활동 기간 가운데값이 4년이 됐다 (life.sh)
+  if (n.f === 'voice') { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, '전속 기간을 마치고 프리랜서가 됐다.'); return true; }
+  const F = NPC_F[n.f], k = npcRank(s, n), W = NPC_CT.end[k < NPC_CT.rk[0] ? 'hi' : k > 1 - NPC_CT.rk[1] ? 'lo' : 'mid'];
+  const A = npcAgs(n.f).filter(a => a.n !== n.ag && !tpMine(s, a));
+  let c = U.wpick([0, 1, 2, 3, 4], i => W[i] * (i === 1 && n.ps === 'amb' ? 1.5 : 1));
+  if (c === 1 && !A.length) c = 0;
+  if (c === 0) { npcCtMore(n); npcNews(s, n, '소속사와 재계약했다.'); return true; }
+  if (c === 1) { n.ag = U.pick(A).n; npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); return true; }
+  if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
+  npcOut(s, n, F.team ? '계약이 끝나 해체를 발표했다.' : c === 3 ? '계약이 끝나 활동을 마무리한다고 밝혔다.' : '계약이 끝나 은퇴를 발표했다.'); npcWy(s, n, c === 3 && !F.team ? 'job' : 'ct');
+  return false;
 }
 // ───── 나와의 사이 ─────
 // 내가 지금 활동하는 분야 (아이돌 · 기획사 밴드 연습생은 데뷔한 뒤부터)
@@ -1004,7 +1111,7 @@ function tpAgMonth(s) {
 // v295: 그 회사 트레이너는 일을 그만두고 세계에 남는다 (같은 자리에 생긴 새 회사가 다음 달에 트레이너를 데려온다 — 그 사람일 수도 있다)
 function tpAgGone(s, id, old) {
   if (tpOn(s)) { for (const r of s.tp.L) if (r.ag === id) { delete r.ag; delete r.am; } tpTrOut(s, id, old); }
-  if (npcOn(s)) for (const n of s.npc.L) if (n.ag === old) n.ag = npcAgPick(s, n.f, old);
+  if (npcOn(s)) for (const n of s.npc.L) if (n.ag === old) { n.ag = npcAgPick(s, n.f, old); npcCtMove(s, n); }
 }
 // ───── v295: 기획사 트레이너 · 연습실 (14-2) ─────
 // 기획서 14-2: 한국 음악 기획사마다 트레이너(보컬 · 댄스 · 랩 · 예능)가 있고, 그 회사 연습생은 내 회사 연습생과 같은 식(트레이너 실력 · 연습실 등급)으로 자란다
@@ -1386,14 +1493,16 @@ function npcBack(s, o) {
   if (!npcOn(s) || !NPC_F[o.f]) return null;
   // v290: 멤버 사람 번호(pi)는 npcMake가 세계에 이어 둔다 (그 사람들의 가벼운 기록도 — wPpl). 업계 목록의 활동은 돌아온 해에 다시 시작한다 (내 회사 · 레이블에 있던 동안은 지난 활동에 넣지 않는다)
   // v296: 스타성도 회사 · 레이블에서 쓰던 그대로 (g.star — 업계 곡의 스타성 덤 · 팬 끝 · npcPure · npcSongFans)
-  const n = npcMake(s, o.f, calY(s) - o.dy < 2, { n: o.n, g: o.g, by: o.by, sk: o.sk != null ? o.sk : 52, st: o.st, ag: o.ag, mb: o.mb, io: o.io, pi: o.pi && o.pi.length ? o.pi : null, ys: calY(s) });
+  const n = npcMake(s, o.f, calY(s) - o.dy < 2, { n: o.n, g: o.g, by: o.by, sk: o.sk != null ? o.sk : 52, st: o.st, ag: o.ag, mb: o.mb, io: o.io, pi: o.pi && o.pi.length ? o.pi : null, ys: calY(s), dy: o.dy });
+  // v313: 돌아와 들어간 회사와 새로 계약한다 (데뷔한 달부터 그 회사에 있던 것이 아니다 — 켄고 검수)
+  npcCtMove(s, n);
   npcSetFans(n, Math.max(1, o.fans || 0));
   return n;
 }
 // ───── v291: 자녀로 이어 하기 — 업계 · 연습생 풀 · 세계를 넘긴다 (family.js continueAs) ─────
 // 사용자 (기획서): 자녀에게 넘겨도 사람 · 회사 · 학교 · 그룹 · 작품 · 기록이 그대로 이어진다 (예전에는 업계 · 풀이 통째로 새로 만들어졌다)
 //   자녀의 달 번호(ns.t — 자녀 나이 × 12)는 부모(s.t)와 다르고 달력(연 · 월)은 같다. 그래서 '몇 번째 달' 값만 D = ns.t − s.t만큼 옮긴다 (기간 · 개월 수 · 연도는 그대로)
-//     업계: 한 달을 마친 달(mt) · 컴백을 미리 정한 달(pt) · 기록마다 시기가 된 달(pt) · 히트 낸 달(hitT) · 낸 곡의 달(rl.t) · 미리 정한 컴백(cb.t · cb.rl.t). 풀: 한 달을 마친 달(mt) · 만든 달(t0) · 기획사에 들어간 달(am)
+//     업계: 한 달을 마친 달(mt) · 컴백을 미리 정한 달(pt) · 기록마다 시기가 된 달(pt) · 히트 낸 달(hitT) · 데뷔한 달(d0 — v313) · 계약이 끝나는 달(ce — v313) · 낸 곡의 달(rl.t) · 미리 정한 컴백(cb.t · cb.rl.t). 풀: 한 달을 마친 달(mt) · 만든 달(t0) · 기획사에 들어간 달(am)
 //     옮긴 뒤에도 그달을 마친 것으로 남는다 (mt = ns.t) — 넘긴 달을 다시 하지 않는다
 //   나와의 관계(아는 사람 · 관심 · 사이 · 라이벌 · 동기 · 소식에 나온 달 · 응원 · 맞대결 · 데뷔 동기 · 내 오디션에서 본 것)는 지운다 — 자녀는 처음 만나는 사이다
 //   세계(s.w)는 그대로 넘긴다 (사람 번호 차례 c도 이어져 번호가 겹치지 않는다). v300: 달 값은 학교의 한 달을 마친 달(sm — school.js)만 옮긴다
@@ -1406,6 +1515,8 @@ function npcCarry(s, ns) {
     N.deb = {};
     for (const n of N.L) {
       sh(n, 'pt'); sh(n, 'hitT');
+      // v313: 데뷔한 달 · 계약이 끝나는 달도
+      sh(n, 'd0'); sh(n, 'ce');
       // 같은 곡 기록을 두 번 옮기지 않게 (미리 정한 컴백의 곡이 낸 곡과 같은 것일 수 있다)
       for (const o of [n.rl, n.cb, n.cb && n.cb.rl]) if (o && !seen.has(o)) { seen.add(o); sh(o, 't'); }
       for (const k of ['kn', 'fol', 'rk', 'rkT', 'nt', 'chT']) delete n[k];

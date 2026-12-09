@@ -4819,7 +4819,7 @@ function hireSeedNpc(s, t, k, cond) {
   if (!npcOn(s)) npcInit(s);
   const L = s.npc.L.filter(n => n.ag === t.name && (n.f === 'idolg' || n.f === 'band')).sort((a, b) => (a.ph === 'rest') - (b.ph === 'rest') || b.by - a.by);
   L.slice(0, CO_GRP_CAP[k] - (t.hire && t.hire.dir === 'rookie' ? 1 : 0)).forEach((n, i) => hireSeedGroup(s, t, k, cond, i === 0 && cond === 'bad', n));
-  for (const n of s.npc.L) if (n.ag === t.name && NPC_AGK[n.f] === 'music') { n.ag = npcAgPick(s, n.f, t.name); npcNews(s, n, npcMoveLine(n)); }
+  for (const n of s.npc.L) if (n.ag === t.name && NPC_AGK[n.f] === 'music') { n.ag = npcAgPick(s, n.f, t.name); npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); }
 }
 // 업계 팀 하나를 회사 그룹으로: 멤버는 기록에 있는 이름 그대로 (밴드는 파트 차례 — npc.js NPC_PARTS). 예전에 내 회사 · 레이블에 있다가 업계로 돌아간 팀이면 그 사람들 그대로 (n.pi)
 //   멤버 나이: 아이돌은 15~20세, 밴드는 17~24세에 데뷔한 것으로 (v290: 세계의 그 사람이면 그 사람의 태어난 해 — 연습생 풀에서 데뷔한 사람은 실제로 데뷔한 나이). 실력은 예전처럼 회사 눈금의 지원자(coCand)가 데뷔한 햇수만큼 자란 것에 그 팀의 실력 순위(npc.js npcZ — ±2.5)만큼 ±4씩 더한다
