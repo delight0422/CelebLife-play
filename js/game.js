@@ -1457,7 +1457,9 @@ function onSchoolMonth(s) {
   if (m === 10 && y === 12 && !e.graduated) addLog(s, '수능을 봤다.');
   // 고교 졸업 (예전 세이브에서 이미 지난 경우도 여기서 한 번에)
   if (!e.graduated && (y > 12 || (y === 12 && m === 1))) {
-    e.graduated = true; addLog(s, '고등학교를 졸업했다.');
+    //   v310: 학교 기록이 있으면 학교 · 학과 이름으로 (school.js 졸업 소식은 졸업 수석만)
+    const gx = typeof meSchNow === 'function' ? meSchNow(s) : null;
+    e.graduated = true; addLog(s, gx ? `${josa(`${gx.sc.n} ${gx.D.d.n}`, '을를')} 졸업했다.` : '고등학교를 졸업했다.');
     // 부모님 돈으로 다니던 학원은 끊긴다 (피드백 24). 다시 다니려면 내 돈으로
     const cut = s.slots.filter(sl => sl.lesson && sl.payer === 'family' && actInfo(sl.act).les).map(sl => { sl.lesson = false; return actInfo(sl.act).les.n.split(' (')[0]; });
     if (cut.length) addLog(s, `부모님이 이제 학원비는 알아서 내라고 하셨다. ${josa([...new Set(cut)].join('·'), '을를')} 그만뒀다.`);

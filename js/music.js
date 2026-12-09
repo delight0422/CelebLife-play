@@ -2583,15 +2583,16 @@ function idolRelease(s, t, c, debut, a) {
 function idolAwayW(r) { return r && r.away === 1 ? '임신 중이라' : '산후조리 중이라'; }
 E({
   id: 'idol_aud', cat: '오디션', title: (s, d) => d.kind === 'band' ? '밴드 연습생 오디션 결과' : '아이돌 오디션 결과', tag: 'career',
-  init(s, d) { d.pass = U.chance(d.p); },
+  //   v310: 교내 오디션(school.js sch_aud)은 붙었는지를 미리 정해 d.pass로 넘긴다 (d.p는 그 회사의 합격 가능성 그대로 — 계약 협상력 lev에 쓴다, 켄고 검수). d.schN: 교내 오디션에서 본 회사들
+  init(s, d) { if (d.pass == null) d.pass = U.chance(d.p); },
   text(s, d) {
     const ag = AG[d.ag];
-    if (!d.pass) return `${ag.n}에서 끝내 연락이 오지 않았다. 불합격이다.`;
+    if (!d.pass) return d.schN ? `교내 오디션에서 본 ${d.schN} 어디에서도 끝내 연락이 오지 않았다. 불합격이다.` : `${ag.n}에서 끝내 연락이 오지 않았다. 불합격이다.`;
     return `${ag.n} ${d.kind === 'band' ? '밴드 연습생 ' : ''}오디션에 합격했다! 연습생 계약서를 받았다. 연습생 계약은 ${trContractText(s)}.\n\n연습생이 되면 숙소에서 지내고, 일정 ${age(s) < 19 ? '한 칸' : '두 칸'}이 회사 트레이닝으로 고정된다. 트레이닝 비용은 데뷔한 뒤 번 돈에서 먼저 갚는다.\n계약 기간 안에 데뷔조에 들지 못하면 회사가 내보낼 수 있다.`;
   },
   ch(s, d) {
     const ag = AG[d.ag];
-    if (!d.pass) return [{ t: '다시 준비한다', f: s => `${ag.n} 오디션에 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }) }];
+    if (!d.pass) return [{ t: '다시 준비한다', f: s => `${d.schN ? '교내' : ag.n} 오디션에 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }) }];
     return [
       { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '정산 비율과 데뷔 뒤 계약 기간을 협상할 수 있다', f: s => startNego(s, { kind: 'idol', ag: d.ag, agN: ag.n, months: 84 + coLongC(ag), cut: ag.cut, k2: d.kind, part: d.part, trC: trContractText(s), lev: U.clamp((d.p - 0.5) * 0.8 + 0.15, 0.05, 0.6) }) },
       { t: '거절한다', f: () => `${ag.n} 연습생 제안을 거절했다.` },

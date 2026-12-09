@@ -331,6 +331,8 @@ function tsCat(x) {
   if (x.k === 'warn') return 'warn';
   // 다른 사람 소식 (친구 취업 · 청첩장 · 아이 입학)
   if (x.k === 'news') return 'news';
+  // v310: 🏫 학교 소식 (school.js meSchNews — 시험 · 장학금 · 대회 · 교내 공연 · 졸업)
+  if (x.k === 'school') return 'school';
   // 입학식 · 영어 시간처럼 학교에서 생긴 일은 새 특기를 배웠어도 학교 칸에
   if (TS_BY_C[c] === 'school') return 'school';
   if (/\[새 특기:/.test(t)) return 'grow';

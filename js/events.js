@@ -289,12 +289,24 @@ E({
     ];
   },
 });
+// v310 (14-4 — 사용자 2026-12-09 "정할 것은 추천대로": 어린이 · 청소년 대회 사건은 학교 세계의 대회에 합친다, 13살 아래는 어린이 대회)
+//   13살부터 (학교 세계가 있으면)는 전국 청소년 대회(school.js SCH_CT — 가요제 · 댄스 대회 · 만화 · 애니메이션 공모전)에 참가 신청만 한다. 결과는 그 대회 날 NPC와 함께 (meSchCtE · meSchCtRes)
+//   학교 대표로 저절로 나가는 대회 · 그해 이미 신청한 대회는 뜨지 않는다. 피아노 콩쿠르는 청소년 대회가 없어 13살부터 뜨지 않는다
+function kidCtYt(s) { return age(s) >= 13 && typeof SCH_CT !== 'undefined' && typeof schOn === 'function' && schOn(s); }
+function kidCtOf(k) { return SCH_CT.findIndex(c => c.k[0] === k); }
+function kidCtYr(s, C) { return calM(s) < C.m ? calY(s) : calY(s) + 1; }
+function kidCtOK(s, k) { if (!kidCtYt(s)) return true; const i = kidCtOf(k), C = SCH_CT[i], x = typeof meSchNow === 'function' ? meSchNow(s) : null; return i >= 0 && !(x && C.d.includes(x.D.d.id)) && !(s.edu.ct && s.edu.ct[C.id] >= kidCtYr(s, C)); }
+//   연습생 · 회사와 계약 중이면 13살부터 신청 창이 뜨지 않는다 (대회 날 나가지 못한다 — 켄고 검수)
+function kidCtKs(s) { if (kidCtYt(s) && (trackOn(s, 'idol') || (typeof agencyContract === 'function' && agencyContract(s)))) return []; return (kidCtYt(s) ? ['vocal', 'dance', 'art'] : ['vocal', 'dance', 'piano', 'art']).filter(k => kidCtOK(s, k)); }
 E({
   id: 'kid_contest', cd: 24, p: 0.015, cat: '대회', title: '대회 참가자 모집',
-  cond: s => age(s) >= 8 && age(s) <= 15 && ['vocal', 'dance', 'piano', 'art'].some(k => lv(me(s), k) >= Math.max(3, peerLv(s) * 0.6)),
-  init(s, d) { const k = ['vocal', 'dance', 'piano', 'art'].filter(k => has(me(s), k)).sort((a, b) => lv(me(s), b) - lv(me(s), a))[0]; d.k = k; d.show = (age(s) >= 13 ? { vocal: '청소년 가요제', dance: '청소년 댄스 페스티벌', piano: '학생 피아노 콩쿠르', art: '학생 미술 대회' } : { vocal: '전국 어린이 동요대회', dance: '키즈 댄스 페스티벌', piano: '어린이 피아노 콩쿠르', art: '어린이 미술 대회' })[k]; },
+  cond: s => age(s) >= 8 && age(s) <= 15 && kidCtKs(s).some(k => lv(me(s), k) >= Math.max(3, peerLv(s) * 0.6)),
+  init(s, d) { const k = kidCtKs(s).filter(k => has(me(s), k)).sort((a, b) => lv(me(s), b) - lv(me(s), a))[0]; d.k = k; d.show = (age(s) >= 13 ? { vocal: '청소년 가요제', dance: '청소년 댄스 페스티벌', piano: '학생 피아노 콩쿠르', art: '학생 미술 대회' } : { vocal: '전국 어린이 동요대회', dance: '키즈 댄스 페스티벌', piano: '어린이 피아노 콩쿠르', art: '어린이 미술 대회' })[k];
+    if (kidCtYt(s)) { d.ct = kidCtOf(d.k); d.show = SCH_CT[d.ct].n; }
+  },
   text: (s, d) => `「${d.show}」 참가자를 모집한다.`,
   ch(s, d) {
+    if (d.ct != null && kidCtYt(s)) { const C = SCH_CT[d.ct], yr = kidCtYr(s, C); return [{ t: '참가 신청을 한다', h: `대회는 ${yr > calY(s) ? '내년 ' : ''}${C.m + 1}월 · 학교 학생들과 함께 겨룬다 · 결과는 대회 날`, f: s => { (s.edu.ct = s.edu.ct || {})[C.id] = yr; return `「${C.n}」에 참가 신청을 했다. 대회는 ${yr > calY(s) ? '내년 ' : ''}${C.m + 1}월이다.`; } }, { t: '안 나간다', f: () => `「${C.n}」에는 나가지 않았다.` }]; }
     // 또래 기준보다 조금 낮아도 상은 받을 수 있다. 대상은 또래 기준보다 8레벨쯤 높아야 반반
     const st = stageLv(s, d.k) - peerLv(s);
     return [
