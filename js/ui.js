@@ -612,7 +612,7 @@ function g2Role(s) { const J = g2Jobs(s); if (!J.includes(UI.role)) UI.role = J[
 // 바뀌었을 때만 다시 넣는다 (캐릭터 그림이 달마다 깜빡이지 않게)
 function g2Set(q, h) { const el = $(q); if (!el) return null; if (el._h !== h) { el._h = h; el.innerHTML = h; } return el; }
 // 내 캐릭터 (실시간 창과 같은 그림 조각): 이름마다 머리 · 얼굴이 정해진다
-function g2Me(p, o) { return typeof liveChar === 'function' ? liveChar('me/' + p.id + '/' + p.name, 265, 'me/' + p.id, Object.assign({ sx: p.g === '여' ? 'f' : 'm' }, o || {})) : ''; }
+function g2Me(p, o) { o = o || {}; return typeof liveChar === 'function' ? liveChar('me/' + p.id + '/' + p.name, o.hue != null ? o.hue : 265, o.gk || 'me/' + p.id, Object.assign({ sx: p.g === '여' ? 'f' : 'm' }, o)) : ''; } // v309: o.hue · o.gk — 교복 색 (학교마다)
 function g2Paint() { if (typeof chLoad !== 'function') return; chLoad(); if (CH.ok) document.querySelectorAll('#g2 canvas.lv-chc').forEach(c => { if (c._k !== c.dataset.ch) { c._k = c.dataset.ch; chPaint(c); } }); }
 // 창 크기에 맞춰 화면을 통째로 줄이거나 키운다 (넓은 화면에서만. 좁은 화면은 위에서 아래로 쌓는다)
 function g2Fit() {
@@ -679,18 +679,22 @@ const G2_SCENE = {
 function g2SceneKey(s) {
   const r = g2Role(s), f = G2_SCENE[r]; let k = null;
   if (f && s.tracks[r]) { try { k = typeof f === 'function' ? f(s, s.tracks[r]) : f; } catch (e) { k = null; } }
-  return k || 'bg/' + homeBgKey(s);
+  // v309: 고등학생은 집 대신 교실 (school.js meSchBg — 그림이 없으면 homeBgSync가 집으로)
+  return k || (typeof meSchBg === 'function' && meSchBg(s) ? 'bg/classroom' : 'bg/' + homeBgKey(s));
 }
 // 옷: 가수는 준비 중인 곡의 분위기 옷(없으면 그 사람 기본 옷), 연습실에서는 연습복. 솔로 가수는 마이크
 function g2Cos(s) {
-  const r = g2Role(s), t = s.tracks[r]; if (!t || r === 'none') return {};
+  // v309: 교실 장면이면 교복 (하이틴 의상에 학교 색 — school.js meSchCos)
+  //   교실 그림을 못 읽었으면 (집 배경이 대신 나온다) 교복도 입지 않는다 (켄고 검수)
+  const sch = () => (typeof meSchCos === 'function' && g2SceneKey(s) === 'bg/classroom' && !(UI.bgOK && UI.bgOK['bg/classroom'] === -1) && meSchCos(s)) || {};
+  const r = g2Role(s), t = s.tracks[r]; if (!t || r === 'none') return sch();
   const c = (t.alb && typeof CH_COS !== 'undefined' && CH_COS[t.alb.c]) || '';
   if (r === 'idol') return t.st === 'active' && t.promo > 0 ? { cos: c } : { cos: 'practice' };
   if (r === 'solo') return { cos: c, mic: 1 };
   // v246: 밴드 멤버는 내 파트의 악기를 든다 (보컬은 스탠드 마이크 — live.js liveInst)
   if (r === 'band') return { cos: c, inst: t.b && typeof liveInst === 'function' ? liveInst(partN(t.b.my)) : '' };
   if (r === 'dancer' || r === 'trainer' || r === 'acttrainer') return { cos: 'practice' };
-  return {};
+  return sch();
 }
 // 지금 하는 일: [{ k: 작은 제목, big: 큰 글, sub: 덧붙임, pct: 진행 막대(없으면 안 그림) }] — 직업 상태 글(status)과 같은 값을 읽는다
 // 인디는 실을 곡을 고르는 동안 at이 없다 (직업 창도 '실을 곡을 정할 차례'). 곡 이름은 게임이 '곡이 정해졌다'고 알린 달부터 보인다
@@ -790,7 +794,7 @@ function g2SkCard(s, p, ks) {
     const L = lvi(p, k), v = U.clamp(p.sk[k].lv, 0, 100), was = P0 ? P0[k] : undefined, nw = !!P0 && was == null, d = was == null ? 0 : L - was;
     if (d > 0 || nw) up++;
     const v0 = d > 0 ? U.clamp(Math.min(v, was), 0, 100) : v;
-    return `<span class="g2-sk${MS.has(k) ? ' ms' : ''}${d > 0 || nw ? ' up' : ''}"><span class="g2-skr"><span>${skIc(k)}${U.esc(SKILLS[k].n)}</span><b>${L}레벨</b></span><span class="g2-skbw"><span class="bar g2-skb"><i style="width:${v0}%"></i>${d > 0 ? `<u style="left:${v0}%;width:${Math.max(1.5, v - v0)}%"></u>` : ''}</span>${d > 0 ? `<i>+${d}</i>` : nw ? '<i>새로</i>' : ''}</span></span>`;
+    return `<span class="g2-sk${MS.has(k) ? ' ms' : ''}${d > 0 || nw ? ' up' : ''}"><span class="g2-skr"><span>${skIc(k)}${U.esc(SKILLS[k].n)}${typeof meSchM === 'function' && meSchM(s, k) ? '<span class="sbadge" title="학교 수업으로 배운다">🏫</span>' : ''}</span><b>${L}레벨</b></span><span class="g2-skbw"><span class="bar g2-skb"><i style="width:${v0}%"></i>${d > 0 ? `<u style="left:${v0}%;width:${Math.max(1.5, v - v0)}%"></u>` : ''}</span>${d > 0 ? `<i>+${d}</i>` : nw ? '<i>새로</i>' : ''}</span></span>`;
   };
   const R = ks.map(row).join(''), c3 = ks.length > 10;
   const lg = [MS.size && ks.some(k => MS.has(k)) ? '<b class="ms">금색</b> 하는 일의 주특기' : '', up ? `<b class="up">+N</b> 지난 진행에서 오름` : ''].filter(Boolean).join(' · ');
@@ -1341,7 +1345,7 @@ function idLabel(s) {
   if (y < 1 && a < 19) return a < 1 ? '아기' : '유년기';
   if (y < 7) return '초등학생';
   if (y < 10) return '중학생';
-  if (!s.edu.graduated && y <= 12) return `고등학생${s.edu.hs && s.edu.hs !== '일반고' ? ' · ' + s.edu.hs : ''}`;
+  if (!s.edu.graduated && y <= 12) { const x = typeof meSchNow === 'function' ? meSchNow(s) : null; return x ? `고등학생 · ${x.sc.n} ${x.D.d.n} ${x.g}학년` : `고등학생${s.edu.hs && s.edu.hs !== '일반고' ? ' · ' + s.edu.hs : ''}`; } // v309: 학교 기록이 있으면 학년까지
   if (inUni(s)) return `대학생 · ${s.edu.uni.n}`;
   const jobs = CAREER_IDS.filter(id => CAREERS[id] && trackOn(s, id));
   if (jobs.length) return jobs.map(jobName).join(' · ');
@@ -1396,6 +1400,9 @@ function renderJobsCard() {
   if (!$('#g2-roles')) return;
   const role = g2Role(s);
   let h = '', any = false;
+  // v309: 학교에 다니면 (학교 기록 — 1~3학년) 맨 위에 학교 배지 (school.js meSchRoleHTML — 누르면 학교 창). 하는 직업이 없으면 무직(학생) 배지 대신 (학교 창에 행동 · 지원 탭)
+  const ms = typeof meSchNow === 'function' ? meSchNow(s) : null;
+  if (ms) h += meSchRoleHTML(s, ms, !g2Jobs(s).length);
   for (const id of g2Jobs(s)) {
     const c = CAREERS[id];
     any = true;
@@ -1413,7 +1420,7 @@ function renderJobsCard() {
     h += `<button type="button" class="g2-role${id === role ? ' on' : ''}${cls}" data-role="${id}">${dot ? '<i class="rdot"></i>' : ''}<span class="g2-ri">${jobIc(id)}</span><span class="g2-rt"><b>${U.esc(jobName(id))}</b>${st ? `<small>${U.esc(st)}</small>` : ''}</span></button>`;
   }
   // v238: 하는 직업이 하나도 없으면 '무직'(학생 · 군 복무) 배지. 누르면 무직 창 (panelNoJob) — 직업이 없을 때 하는 지원이 여기 있다
-  const nj = any ? null : noJobLabel(s);
+  const nj = any || ms ? null : noJobLabel(s);
   if (nj) {
     // v248: 무직 창의 지원은 없어도 구직활동(오디션 · 입사)에 열린 곳이 있으면 그 수를 알려 준다 (예전에는 오디션이 열려 있어도 '없다'고 나왔다)
     const n = aaList(s, 'none').filter(a => applyOKNow(s, a)).length, jn = n ? 0 : jobApplies(s).filter(a => a.ok(s)).length;
@@ -1523,11 +1530,14 @@ for (const [k, L] of Object.entries({
   studio: ['band_rel', 'band_plan', 'band_sel', 'band_arr'],
   // v246: 합주실 — 밴드 멤버를 구하거나 잃는 일, 합주에 안 나온 지 오래됐을 때. 인디 밴드의 단독 공연 이야기(band_concert)는 사건에 적어 뒀다 (idolev.js)
   jamroom: ['band_cands', 'band_join_res', 'band_idle', 'band_leave'],
+  // v309: 교문 — 고등학교 진학 · 입시 결과. 강당 — 학예회 · 학교 축제 · 대회 (교내 공연 · 교내 오디션 · 졸업은 v310)
+  schoolgate: ['hs_choice', 'hs_result'],
+  auditorium: ['talent_show', 'festival', 'kid_contest'],
   // van(이동하는 차 안)은 v247 투어 사건에서 쓴다 (그림만 미리 읽어 둔다)
 })) for (const id of L) SC_OF[id] = k;
 function scLoad() {
   UI.scOK = UI.scOK || {};
-  for (const k of ['meeting', 'practice', 'street', 'waiting', 'fansign', 'jamroom', 'studio', 'van']) {
+  for (const k of ['meeting', 'practice', 'street', 'waiting', 'fansign', 'jamroom', 'studio', 'van', 'schoolgate', 'auditorium']) {
     if (UI.scOK[k] != null) continue;
     UI.scOK[k] = 0; const im = new Image(); im.onload = () => { UI.scOK[k] = 1; }; im.onerror = () => { UI.scOK[k] = -1; }; im.src = `img/sc/${k}.webp`;
   }
@@ -2056,8 +2066,8 @@ function renderPanel() {
   const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
-  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp'); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
-  $('#pcard').classList.toggle('hsa', k === 'hsapp');
+  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || (k === 'job' && UI.jobId === 'school')); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
+  $('#pcard').classList.toggle('hsa', k === 'hsapp' || (k === 'job' && UI.jobId === 'school')); // v309: 학교 창도 넓게
   // v205: 메뉴 · 세이브 코드 창은 작게 그대로 (v288: 백업 창도)
   $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode' || k === 'bak');
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)
@@ -2957,7 +2967,10 @@ const MONEY_ROWS = ['계약 기간', '특약', '정산', '갚을 비용', '쌓�
 function infoGroups(G) { return G.filter(([, L]) => L.length).map(([h, L]) => `<div class="ig"><div class="ig-h">${h}</div>${infoTable(L)}</div>`).join(''); }
 const GROUP_JOBS = ['idol', 'band', 'vidol'];
 function panelJob() {
+  // v309: 학교에 다니면 무직(학생) 창 대신 학교 창 (오른쪽 '새로 지원할 수 있는 곳' · 알림의 '지원하러 가기'도 — 그 탭 그대로, 켄고 검수)
+  if (UI.jobId === 'none' && typeof meSchNow === 'function' && meSchNow(S)) UI.jobId = 'school';
   if (UI.jobId === 'none') return panelNoJob(); // v238: 무직 창
+  if (UI.jobId === 'school') return typeof panel_school === 'function' ? panel_school() : ''; // v309: 학교 창 (school.js)
   const s = S, id = UI.jobId, c = CAREERS[id], t = s.tracks[id];
   const back = UI.jobFrom === 'profile' ? '<button class="btn sm ghost back-btn" data-pftab="rec">← 기록</button>' : UI.jobFrom === 'company' ? '<button class="btn sm ghost back-btn" data-panel="company">← 회사</button>' : '';
   if (!c || !trackOn(s, id)) return back + '<div class="empty">지금은 하지 않는 일이다.</div>';

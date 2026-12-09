@@ -2346,3 +2346,35 @@ table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
   table.hsa-t td.hsa-bt .btn { display: block; margin: 2px 0 0 auto; }
   table.hsa-t td.hsa-bt .btn + .btn { margin-left: auto; }
 }
+
+/* v309: 학교 창 (school.js panel_school) · 특기 🏫 표시 */
+.sch3 { display: grid; grid-template-columns: 1.05fr .8fr 1.25fr; gap: 16px; align-items: start; }
+.sch-box { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.sch-box h4 { margin: 0 0 8px; font-size: var(--fs-3); display: flex; gap: 6px; align-items: center; }
+.sch-box h4 .n { color: var(--muted); font-weight: 600; font-size: var(--fs-2); }
+.sch-box .sec-h { margin: 12px 0 6px; }
+.sch-box .hint { margin: 4px 0; }
+.sch-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f2eff7; font-size: var(--fs-2); }
+.sch-row:last-child { border-bottom: 0; }
+.sch-row span:first-child { color: var(--muted); white-space: nowrap; }
+.sch-row span:last-child { text-align: right; }
+.sch-row.now { font-weight: 800; }
+.sch-row.now span:first-child { color: var(--violet); }
+.sch-row.done span { color: #b9b2c8 !important; }
+.sch-big { display: flex; gap: 10px; margin-bottom: 8px; }
+.sch-big div { flex: 1; background: #f6f3fb; border-radius: 12px; padding: 8px 10px; }
+.sch-big b { display: block; font-size: 20px; }
+.sch-big small { color: var(--muted); font-size: var(--fs-1); }
+.sch-te { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #f2eff7; font-size: var(--fs-2); }
+.sch-te:last-child { border-bottom: 0; }
+.sch-te .k { width: 56px; flex: none; color: var(--muted); font-size: var(--fs-1); }
+.sch-te small { color: var(--muted); }
+.sch-te .st { margin-left: auto; color: var(--gold); letter-spacing: -1px; white-space: nowrap; }
+.sch-te .hr { font-size: var(--fs-1); background: var(--violet); color: #fff; border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+.sch-fr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.sch-f { border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; font-size: var(--fs-1); line-height: 1.35; min-width: 0; }
+.sch-f b { font-size: var(--fs-2); }
+.sch-f.me { background: var(--violet-soft); border-color: var(--violet); }
+.sch-f small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g2-sk .sbadge { font-size: 11px; margin-left: 4px; opacity: .9; }
+@media (max-width: 900px) { .sch3 { grid-template-columns: 1fr; } .sch-fr { grid-template-columns: repeat(2, 1fr); } }

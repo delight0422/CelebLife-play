@@ -1035,7 +1035,7 @@ function meSchRes(s, e) {
 //   NPC는 학원 배율 + 수업 시간(SCH_LS.cl) × 학교 배율 — 주인공도 연습 배율(학원 · 혼자)에 같은 몫을 더한다 (schoolBonus)
 function meSchM(s, k) {
   const p = me(s), h = p && p.hs;
-  if (!h || !schOn(s) || !p.sk[k]) return 0;
+  if (!h || !schOn(s) || !p.sk[k] || s.edu.graduated || h[9] != null) return 0;
   const g = schYr(s) - h[2] + 1, sc = s.w.S[h[0]], D = SCH_D[h[1]];
   if (g < 1 || g > 3 || !sc || !D || !D.d.k.includes(k)) return 0;
   const o = schLm(s, sc, k);
@@ -1124,3 +1124,102 @@ document.addEventListener('click', e => {
   else if (d.hsok != null) { if (a && meSchOpen(S) && !a.ok) { a.ok = 1; addLog(S, meSchL(a).length ? `고등학교 지원서를 냈다 (${meSchL(a).map(x => S.w.S[x[0]].n + ' ' + SCH_D[x[1]].d.n).join(' · ')}).` : '고등학교는 집 근처 일반고에 가기로 했다.'); save(S); } closePanel(); return; }
   renderPanel();
 });
+
+// ───── v309: 내 학교 화면 (14-4) ─────
+// 사용자 (2026-12-09 — 화면 시안 3장을 보고 "정할 것은 추천대로"): 학교에 다니면 왼쪽 직업 자리 맨 위에 학교 배지, 누르면 학교 창 (학교 · 행동 · 지원 탭 — 내 학교생활 · 시험 · 상 · 학교 일정 · 선생님 · 같은 반)
+//   메인 화면 배경은 교실 (직업을 고르면 그 직업 장면), 옷은 하이틴 의상 도트에 학교마다 색 (교복), 학교 수업을 받는 특기에 🏫
+//   지금 다니는 학교: 학교 기록(hs)이 있고 1~3학년 (2월 졸업 뒤 3월 전 · 진로가 정해진 뒤는 아님)
+function meSchNow(s) {
+  const p = me(s), h = p && p.hs;
+  if (!h || !schOn(s) || s.edu.graduated || h[9] != null) return null;
+  const g = schYr(s) - h[2] + 1, sc = s.w.S[h[0]], D = SCH_D[h[1]];
+  if (g < 1 || g > 3 || !sc || !D) return null;
+  return { h, g, sc, D };
+}
+// 교실 배경 · 교복: 고등학생 (일반고도 — 학교 기록이 없어도), 군 복무 아님
+function meSchBg(s) { const y = schoolYear(s); return y >= 10 && y <= 12 && !s.edu.graduated && !s.army; }
+// 학교 색 (교복): 학교마다 정해진 색 (갈색 언저리는 물들지 않아 비킨다). 일반고는 남색
+//   옷 물들이기(live.js chFit)는 묶음 이름마다 흰 옷 · 검은 옷 · 색 옷을 고른다 — 교복은 늘 학교 색이 되게 색 옷이 나오는 묶음 이름을 찾는다
+function meSchHue(sc) { let h = sc ? hashN('schc' + sc.id) % 360 : 222; if (typeof chBrown === 'function' && chBrown(h)) h = (h + 60) % 360; return h; }
+function meSchGk(sc, hue) { const b = 'sch/' + (sc ? sc.id : 'gen'); if (typeof chFit !== 'function') return b; for (let i = 0; i < 40; i++) { const k = i ? b + '/' + i : b; if (chFit(k, 'teen', hue) === 'c') return k; } return b; }
+function meSchCos(s) { if (!meSchBg(s)) return null; const x = meSchNow(s), sc = x && x.sc, hue = meSchHue(sc); return { cos: 'teen', hue, gk: meSchGk(sc, hue) }; }
+// 담임: 그 학과 선생님 가운데 반 번호대로 (해마다 같은 반은 같은 선생님)
+function meSchTeachL(s, sc, k) { return (sc.T[k] || []).map(i => s.w.P[i]).filter(r => r && r.sct === sc.id && r.st !== 2); }
+function meSchHr(s, x) {
+  const L = [];
+  for (const k of x.D.d.k) for (const r of meSchTeachL(s, x.sc, k)) if (!L.includes(r)) L.push(r);
+  return L.length ? L[((x.h[4] || 1) - 1 + x.g - 1) % L.length] : null;
+}
+// 학교 일정 (이 학년도 3월 ~ 2월): [달(0~11), 글]
+function meSchCal(s, x) {
+  const sc = x.sc, d = x.D.d, sh = SCH_SH.ty.includes(sc.ty) ? (sc.ty === 'ani' ? '작품 발표' : '교내 공연') : '', o = [];
+  o.push([2, x.g === 1 ? '입학 · 반 배정' : '반 배정 · 장학금 심사']);
+  if ((sc.pa || []).length) o.push([SCH_AU.m, '제휴 기획사 교내 오디션']);
+  for (const c of SCH_CT) if (c.d.includes(d.id)) o.push([c.m, c.n]);
+  o.push([6, '1학기 기말 시험' + (sh ? ' · ' + sh : '')]);
+  o.push([11, '2학기 기말 시험' + (sh ? ' · ' + sh : '')]);
+  if (x.g === 3) o.push([1, (sh ? '졸업 공연 · ' : '') + '졸업식']);
+  const ix = m => (m + 10) % 12;
+  return o.sort((a, b) => ix(a[0]) - ix(b[0]));
+}
+// 이번 달 또는 다음 학교 일
+function meSchNext(s, x) { const ix = m => (m + 10) % 12, cm = ix(calM(s)), e = meSchCal(s, x).find(z => ix(z[0]) >= cm); return e ? (ix(e[0]) === cm ? `이번 달 ${e[1]}` : `${e[0] + 1}월 ${e[1]}`) : ''; }
+// 왼쪽 직업 자리의 학교 배지 (ui.js renderJobsCard) — on: 하는 직업이 없어 무직(학생) 배지 대신일 때
+function meSchRoleHTML(s, x, on) {
+  const dot = on && aaFresh(s, 'none').length;
+  return `<button type="button" class="g2-role${on ? ' on' : ''}" data-job="school" data-jt="sch">${dot ? '<i class="rdot"></i>' : ''}<span class="g2-ri">🏫</span><span class="g2-rt"><b>${U.esc(`${x.sc.n} ${x.g}학년${x.h[4] ? ` ${x.h[4]}반` : ''}`)}</b><small>${U.esc([x.D.d.n, meSchNext(s, x)].filter(Boolean).join(' · '))}</small></span></button>`;
+}
+// 선생님 실력 별 (가르치는 실력 tpTeach — 학교 선생님 전체에서 대충 다섯 몫으로: 새 세계 선생님 400명쯤이 14~93, 가운데 55쯤)
+function meSchStar(t) { const n = t >= 66 ? 5 : t >= 58 ? 4 : t >= 50 ? 3 : t >= 40 ? 2 : 1; return '★'.repeat(n) + '☆'.repeat(5 - n); }
+// 같은 반 사람의 꿈 · 잘하는 특기 (풀 기록 [레벨, 한계] · 진짜 사람 { lv })
+function meSchLv(x, k) { const v = x.sk && x.sk[k]; return v == null ? 0 : Array.isArray(v) ? v[0] : v.lv || 0; }
+function meSchDream(s, r) {
+  if (r.ag && AG[r.ag]) return `${AG[r.ag].n} 연습생`;
+  const t = { idol: '가수', band: '밴드', vt: '버츄얼' }[r.k] || (TP_OD[r.k] ? TP_OD[r.k].n : '');
+  return t === '그 밖' ? '' : t;
+}
+function meSchTop(x, n) { return Object.keys(x.sk || {}).filter(k => k !== 'study' && k !== 'edu' && SKILLS[k] && meSchLv(x, k) >= 1).sort((a, b) => meSchLv(x, b) - meSchLv(x, a)).slice(0, n); }
+function meSchRow(a, b, c) { return `<div class="sch-row${c ? ' ' + c : ''}"><span>${a}</span><span>${b}</span></div>`; }
+function panel_school() {
+  const s = S, x = meSchNow(s), solo = !g2Jobs(s).length;
+  if (!x) return `<h2>🏫 학교</h2><p class="empty">지금 다니는 학교가 없다.</p>`;
+  const { h, g, sc, D } = x, ty = SCH_TY[sc.ty], tab = solo && (UI.jobTab === 'act' || UI.jobTab === 'apply') ? UI.jobTab : 'sch';
+  let o = `<h2>🏫 ${U.esc(sc.n)}</h2><div class="hsa-sub">${U.esc(`${ty.n} · ${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${srRg(sc.rg)}`)}</div>`;
+  if (solo) {
+    const fresh = tab !== 'apply' && aaFresh(s, 'none').length > 0;
+    o += `<div class="ap-row pf-tabs">${[['sch', '🏫 학교'], ['act', '🎬 행동'], ['apply', '📝 지원']].map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${n}${k === 'apply' && fresh ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
+    if (tab === 'act') return o + (jobAutoApplyHTML(s, 'none') || `<div class="empty">지금 할 수 있는 일이 없다.</div>`);
+    if (tab === 'apply') return o + jobApplyTab(s, 'none');
+  }
+  const p = me(s), hr = meSchHr(s, x), ix = m => (m + 10) % 12, cm = ix(calM(s));
+  // ① 내 학교생활
+  //   선생님이 없는 과목(schLm 상한 0 — 3월에 새로 온다)은 '선생님 없음' (켄고 검수: '다 배움'으로 나왔다)
+  const les = D.d.k.filter(k => has(p, k)).map(k => meSchM(s, k) ? SKILLS[k].n : `${SKILLS[k].n} (${schLm(s, sc, k)[1] ? '학교에서 배울 만큼 다 배움' : '지금 선생님이 없음'})`);
+  let c1 = `<div class="sch-box"><h4>📋 내 학교생활</h4>`
+    + meSchRow('학교', U.esc(`${D.d.n} ${g}학년${h[4] ? ` ${h[4]}반` : ''}`))
+    + meSchRow('담임', hr ? U.esc(`${srNm(hr)} 선생님 (${srSkN(hr.sck)})`) : '-')
+    + meSchRow('장학금', h[3] ? `${h[3] === 2 ? '전액' : '반액'}${g === 1 ? ' (입학 장학금)' : ''}` : '없음')
+    + meSchRow('졸업', `${h[2] + 3}년 2월`)
+    + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다');
+  c1 += `<div class="sec-h">📝 시험</div>` + (h[5] && h[6] ? `<div class="sch-big"><div><small>지난 시험 석차</small><b>${h[5]} / ${h[6]}</b><small>${U.esc(D.d.n)}</small></div></div>` : `<p class="hint">아직 본 시험이 없다. 시험은 7월 · 12월 기말이다.</p>`);
+  const aw = (p.aw || []).slice().sort((a, b) => b - a);
+  c1 += `<div class="sec-h">🏆 상</div>` + (aw.length ? aw.map(c => meSchRow(`${Math.floor(c / 100)}년`, U.esc(srAwLine(c).replace(/^\d+년 /, '')))).join('') : `<p class="hint">아직 받은 상이 없다.</p>`);
+  c1 += `<div class="sec-h">🗓️ 학교 일정</div>` + meSchCal(s, x).map(([m, t]) => meSchRow(`${m + 1}월`, U.esc(t), ix(m) < cm ? 'done' : ix(m) === cm ? 'now' : '')).join('') + `</div>`;
+  // ② 선생님 (학과 특기 · 학업)
+  const ks = D.d.k.concat(D.d.k.includes('study') ? [] : ['study']);
+  let c2 = `<div class="sch-box"><h4>🧑‍🏫 선생님 <span class="n">${U.esc(D.d.n)}</span></h4>`, tn = 0;
+  for (const k of ks) {
+    const L = meSchTeachL(s, sc, k).sort((a, b) => tpTeach(b, k) - tpTeach(a, k));
+    if (!L.length) continue;
+    const show = k === 'study' ? [L.includes(hr) ? hr : L[0]] : L; // 학업은 한 명만 (담임이 학업 선생님이면 담임을 — 켄고 검수)
+    for (const r of show) { tn++; c2 += `<div class="sch-te"><span class="k">${U.esc(srSkN(k))}</span><b>${U.esc(srNm(r))}${k === 'study' && L.length > 1 ? ` 외 ${L.length - 1}명` : ''}</b>${r === hr ? '<span class="hr">담임</span>' : ''}<small>${calY(s) - r.by}세</small><span class="st">${meSchStar(tpTeach(r, k))}</span></div>`; }
+  }
+  if (!tn) c2 += `<p class="hint">선생님 기록이 없다.</p>`;
+  c2 += `</div>`;
+  // ③ 같은 반
+  const St = schStudents(s, sc)[g] || [], cl = St.filter(r => r.hs[1] === h[1] && r.hs[4] === h[4] && r !== p);
+  cl.sort((a, b) => { const ta = meSchTop(a, 1)[0], tb = meSchTop(b, 1)[0]; return (tb ? meSchLv(b, tb) : 0) - (ta ? meSchLv(a, ta) : 0); });
+  const fx = (z, me1) => { const T = meSchTop(z, 2), dr = me1 ? '나' : meSchDream(s, z); return `<div class="sch-f${me1 ? ' me' : ''}"><b>${U.esc(srNm(z))}</b>${dr ? ` · ${U.esc(dr)}` : ''}<small>${T.length ? U.esc(T.map(k => `${SKILLS[k].n} ${Math.floor(meSchLv(z, k))}`).join(' · ')) : '&nbsp;'}</small></div>`; };
+  const c3 = `<div class="sch-box"><h4>👥 같은 반 <span class="n">${cl.length + 1}명</span></h4><div class="sch-fr">${fx(p, true)}${cl.map(z => fx(z)).join('')}</div></div>`;
+  return o + `<div class="sch3">${c1}${c2}${c3}</div>`;
+}
