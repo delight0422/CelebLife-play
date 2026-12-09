@@ -172,6 +172,8 @@ function schMonth(s) {
   if (m === 2) { try { schTeachY(s, y); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
   if (!s.w.sf) return;
   if (m >= 2 && s.w.ey !== y) { try { schEnter(s, y); s.w.ey = y; } catch (e) { console.warn('[학교] 반 나누기를 다음 달로 미룬다', e); } }
+  //   v312: 예전 저장의 고등학생(이름뿐인 예전 고등학교)을 학교 24곳으로 (meSchOld — 한 번)
+  try { meSchOld(s); } catch (e) { console.warn('[학교] 예전 고등학생 옮기기를 다음 달로 미룬다', e); }
   //   v304 (켄고 검수): 예전 저장 · 새 세계를 처음 열 때 한 번 — 장학금은 7월 시험이 지났으면 (m > 5) 그해를 건너뛰고 (4~6월은 성적이 3월과 같아 그해 것을 한다),
   //     교내 오디션은 4월이 지났으면 그해를 건너뛴다 (지난 달 일을 연 달에 하지 않게). 아니면 지난해로 적어 그해 3월 · 4월에 한다 — 그 뒤로는 못 했으면 다음 달에 다시 (켄고 다시 검수: 그해로만 적으면 첫해에 오류가 한 번 나면 그해를 건너뛸 수 있었다)
   if (s.w.jy == null) s.w.jy = m > 5 ? y : y - 1;
@@ -723,7 +725,8 @@ function schSchY(s) {
   if (tpOn(s)) for (const r of s.tp.L) if (r.hs) T[r.id] = r;
   schEach(s, (r, id) => {
     const h = r.hs, g = y - h[2] + 1;
-    if (g < 2 || g > 3 || r.st === 2 || schPpl(s, id)) return;
+    //   v312: 시험을 한 번도 보지 않은 주인공(예전 저장에서 옮겨 온 학생 — meSchOld)은 옮길 때 받은 장학금을 그대로 (켄고 검수: 같은 달에 맨 뒤로 밀려 끊겼다)
+    if (g < 2 || g > 3 || r.st === 2 || schPpl(s, id) || (id === s.me && !r.hs[8])) return;
     const key = h[0] + '.' + g + '.' + h[1];
     (G[key] = G[key] || []).push([h[8] ? h[7] : -1, r, id]);
   });
@@ -1392,3 +1395,44 @@ function kidFrSync(s) {
   const M = new Map(s.tp.L.map(r => [r.id, r]));
   for (const n of K) { const r = M.get(n.id); if (r) kidFrSet(n, r); else delete n.kp; }
 }
+
+// ───── v312: 예전 저장의 고등학생을 학교 24곳으로 (14-4) ─────
+// 사용자 (14-4 계획): 예전 저장의 학생을 맞는 학교로 (미술과 → 만화애니메이션고 만화창작과)
+//   v308 전 고등학교(예전 events.js hs_choice — 이름뿐인 '예술고 ○○과' · '특성화고 방송영상과')에 다니거나 붙은 주인공을 그 학과가 있는 학교로 옮긴다 (학교 세계가 선 뒤 한 번 — 학교 기록 hs가 생기면 다시 하지 않는다)
+//   학교: 그 종류 학교 가운데 지금 실력으로 붙을 만한 곳(meSchP 50% 이상 — 작년 합격선 · 형편 밖 학교는 장학금 문턱으로, NPC 입시와 같은 문턱) 중 명성이 가장 높은 곳.
+//     붙을 만한 곳이 없으면 가능성이 가장 높은 곳 (이미 붙어서 다니던 학생이라 어디든 간다). 장학금은 입학처럼 작년 장학금 문턱으로 (형편 하위는 반액감이면 전액)
+//   반: 그해 반 나누기를 이미 했으면 같은 학과 반 가운데 하나 (없으면 새 반), 아직이면 3월 반 나누기(schEnter)가 나눈다
+//   예전 학과 배율(hsBonus 1.25) · 예술고 레슨비(artFee)는 v308 규칙(학교 수업 · 형편)으로 바뀐다
+const SCH_OLD = { '예술고 실용음악과': ['mus', 'pm'], '예술고 연극영화과': ['act', 'th'], '예술고 무용과': ['mus', 'pd'], '예술고 미술과': ['ani', 'cm'], '특성화고 방송영상과': ['brd', 'bv'] };
+function meSchOld(s) {
+  const e = s.edu, p = me(s), o = e && SCH_OLD[e.hs];
+  if (!o || !p || p.hs || e.graduated || !s.w.sf) return;
+  //   입학 전인지는 학년으로 (켄고 검수: 아주 예전 저장은 15살 고1의 hsIn이 꺼져 있다)
+  const sy = schoolYear(s), pre = sy === 9;
+  if (!pre && (sy < 10 || sy > 12)) return;
+  const ye = pre ? schYr(s) + 1 : schYr(s) - (sy - 10), D = SCH_D[o[1]], r = meSchRec(s);
+  const O = Object.values(s.w.S).filter(sc => sc.ty === o[0]).map(sc => ({ sc, q: meSchP(s, sc, D.d, r) }));
+  if (!O.length) return;
+  const ok = O.filter(x => x.q.p == null || x.q.p >= 0.5);
+  const b = ok.length ? ok.sort((x, y) => y.sc.fm - x.sc.fm)[0] : O.sort((x, y) => (y.q.p || 0) - (x.q.p || 0) || x.sc.fm - y.sc.fm)[0];
+  const sc = b.sc, q = sc.ad && sc.ad[o[1]], S = b.q.S, wt = schWealthT(r);
+  const j = q && q[2] != null && S >= q[2] ? 2 : q && q[1] != null && S >= q[1] ? (wt === 1 ? 2 : 1) : 0;
+  const h = [sc.id, o[1], ye, j];
+  if (!pre && s.w.ey >= ye) {
+    const C = {};
+    let mx = 0;
+    schEach(s, (z, id) => { if (z.hs[0] !== sc.id || z.hs[2] !== ye || z.hs[4] == null || z.st === 2 || id === s.me) return; mx = Math.max(mx, z.hs[4]); if (z.hs[1] === o[1]) C[z.hs[4]] = (C[z.hs[4]] || 0) + 1; });
+    const K = Object.keys(C).map(Number).sort((x, y) => C[x] - C[y]);
+    h[4] = K.length ? K[0] : mx + 1;
+  }
+  const old = e.hs;
+  p.hs = h;
+  e.hs = `${sc.n} ${D.d.n}`; e.hsBonus = D.d.k.filter(k => k !== 'study');
+  delete s.flags.artFee;
+  meSchNews(s, `다니${pre ? '게 될' : '던'} ${josa(old, '은는')} 이제 ${sc.n} ${D.d.n}${pre ? '' : ` ${sy - 9}학년${h[4] ? ` ${h[4]}반` : ''}`}이다.${j ? ` ${j === 2 ? '전액' : '반액'} 장학생이다.` : ''}`);
+}
+// v312: 방송사 공채 가산점 (앞으로-할-일 14-3 '사용자가 정한 것' — 사용자: "성우 추가"): 방송영상고 방송연예과 졸업생은 개그맨 공채 +3점, 연극영화과 · 방송연예과 졸업생은 성우 공채 +3점
+//   졸업한 고등학교 기록(hs — 학과)으로. 합격 가능성의 점수(audP)에 더한다 (video.js variety_gong · anime.js voAudP)
+const SCH_GB = { n: 3, gong: ['be'], vo: ['th', 'be'] };
+function schGradB(s, k) { const p = me(s), h = p && p.hs; return h && s.edu.graduated && SCH_GB[k].includes(h[1]) ? SCH_GB.n : 0; }
+function schGradBH(s, k) { const b = schGradB(s, k); return b ? ` · ${SCH_D[me(s).hs[1]].d.n} 졸업 가산점 +${b}점` : ''; }

@@ -415,11 +415,12 @@ CAREERS.voice = {
   },
 };
 // v207: 방송사 특징 (CO_FOCUS.bc). 다큐멘터리 방송사는 목소리 재능을 크게 본다 (내레이션)
-function voAudP(s, x) { return audP(coFocus(s, 'bc', x.con, voScore(s)) + pm(s, 'audition', 0) + VO_POW[(s.tracks.voice || {}).tier || 0] * 2, VO_THR[x.tier]); }
+// v312: 연극영화과 · 방송연예과 졸업생은 +3점 (school.js schGradB)
+function voAudP(s, x) { return audP(coFocus(s, 'bc', x.con, voScore(s)) + pm(s, 'audition', 0) + VO_POW[(s.tracks.voice || {}).tier || 0] * 2 + (typeof schGradB === 'function' ? schGradB(s, 'vo') : 0), VO_THR[x.tier]); }
 for (const x of VO_BCS) JOB_APPLY.push({
   id: 'voice_bc_' + VO_BCS.indexOf(x), coKey: 'vo.' + VO_BCS.indexOf(x), pos: '전속 성우 공채', trk: 'voice', g: '🗣️ 성우', get n() { return `${x.n} 전속 성우 공채`; }, get tag() { return coTagOf(x); },
   show: s => !(trackOn(s, 'voice') && s.tracks.voice.mode === 'bc') && age(s) >= 18 && age(s) <= 35,
-  h: s => lv(me(s), 'acting') >= 25 ? `합격 가능성 ${fmtPct(voAudP(s, x))} · 결과는 다음 달 · 붙으면 2년 동안 그 방송사 전속 성우로 월급을 받는다` : '연기가 25레벨 이상이어야 지원할 수 있다',
+  h: s => lv(me(s), 'acting') >= 25 ? `합격 가능성 ${fmtPct(voAudP(s, x))} · 결과는 다음 달 · 붙으면 2년 동안 그 방송사 전속 성우로 월급을 받는다${typeof schGradBH === 'function' ? schGradBH(s, 'vo') : ''}` : '연기가 25레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'acting') >= 25 && !hasQ(s, 'vo_exam') && !(s.cd['vo_' + x.n] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'acting') < 25 ? '연기를 더 배워야 한다' : hasQ(s, 'vo_exam') ? '결과를 기다리는 중' : '같은 방송사는 1년 뒤에 다시 볼 수 있다',
   run: s => { s.cd['vo_' + x.n] = s.t + 12; queueEv(s, 'vo_exam', 1, { bc: x.n, p: voAudP(s, x) }); return `${x.n} 전속 성우 공채 시험을 봤다.`; },

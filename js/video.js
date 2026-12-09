@@ -696,10 +696,11 @@ function varAwards(s, t) {
 JOB_APPLY.push({
   id: 'variety_gong', trk: 'variety', g: '😆 예능인', n: '방송사 개그맨 공채 시험',
   show: s => !(trackOn(s, 'variety') && s.tracks.variety.gong) && age(s) >= 19 && age(s) <= 34,
-  h: s => `합격 가능성 ${fmtPct(audP(varScore(s) + pm(s, 'audition', 0), 34))} · 결과는 두 달 뒤 · 합격하면 1년 동안 방송국에서 월급이 나온다`,
+  //   v312: 방송연예과 졸업생은 +3점 (school.js schGradB)
+  h: s => `합격 가능성 ${fmtPct(audP(varScore(s) + pm(s, 'audition', 0) + (typeof schGradB === 'function' ? schGradB(s, 'gong') : 0), 34))} · 결과는 두 달 뒤 · 합격하면 1년 동안 방송국에서 월급이 나온다${typeof schGradBH === 'function' ? schGradBH(s, 'gong') : ''}`,
   ok: s => !s.army && lv(me(s), 'variety') >= 25 && !(s.cd.gong > s.t) && !hasQ(s, 'var_exam'),
   why: s => s.army ? '군 복무 중' : lv(me(s), 'variety') < 25 ? '예능을 더 배워야 한다' : s.cd.gong > s.t ? '공채 시험은 1년에 한 번' : '결과를 기다리는 중',
-  run: s => { s.cd.gong = s.t + 12; queueEv(s, 'var_exam', 2, { p: audP(varScore(s) + pm(s, 'audition', 0), 34) }); return '방송사 개그맨 공채 시험을 봤다.'; },
+  run: s => { s.cd.gong = s.t + 12; queueEv(s, 'var_exam', 2, { p: audP(varScore(s) + pm(s, 'audition', 0) + (typeof schGradB === 'function' ? schGradB(s, 'gong') : 0), 34) }); return '방송사 개그맨 공채 시험을 봤다.'; },
 });
 JOB_APPLY.push({
   id: 'variety_start', trk: 'variety', g: '😆 예능인', n: '예능인으로 활동 시작하기',
