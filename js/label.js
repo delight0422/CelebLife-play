@@ -70,7 +70,7 @@ function lbMakeAct(s, t, n) {
       if (o && o.co && o.co.role === 'cand' && !o.co.old) o = null;
       // v290: 업계 기록의 그 사람 (세계의 가벼운 기록 — npc.js wPpl). 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 파트(밴드 · 싱어송라이터)는 그 사람 그대로, 실력은 실제 특기를 아는 사람이면 그 값 (v298 — npc.js wRealSk), 모르면 예전 눈금
       //   파트는 정한 난수 차례가 그대로이게 예전처럼 뽑은 뒤 바꾼다
-      const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, k = type !== 'idol' && r && r.pt ? r.pt : k0;
+      const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, rp = r || (n.pi && wOn(s) ? s.w.P[n.pi[i]] : null), k = type !== 'idol' && rp && rp.pt ? rp.pt : k0;
       if (o && !o.alive || r && r.st === 2) return;
       if (o && !lbBusy(o)) { o.co = { f: 'label', role: 'cand', kind: 'band', part: o.sk[k] ? k : ['vocal'].concat(NPC_PARTS).find(p => o.sk[p]) || k, old: 1 }; ids.push(o.id); return; }
       //   정한 난수의 차례가 그대로이게 예전 성별 · 태어난 해를 먼저 뽑는다 (다시 봐도 같은 멤버 · 실력)

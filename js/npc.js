@@ -146,6 +146,8 @@ function npcMonth(s) {
     //   켄고 검수: 이달에 계약을 정한 인물(ctM)은 같은 달에 무작위로 회사에 들어가지 않는다 ('독립했다'와 '소속사를 옮겼다'가 한 달에 나왔다)
     const ctM = n.ce != null && s.t >= n.ce && !(s.npc.pt === s.t && n.cb && n.cb.t === s.t);
     if (ctM && !npcCtEnd(s, n)) continue;
+    // v314: 팀 멤버의 활동 중단 · 탈퇴 · 새 멤버 (남은 멤버가 둘보다 적어 해체하면 여기서 끝)
+    if ((n.f === 'idolg' || n.f === 'band') && !npcMemMonth(s, n)) continue;
     // v283: 쉬는 동안에는 업계 가수의 팬이 달마다 조금씩 빠진다
     if (n.ph === 'rest' && npcMus(n)) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest));
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
@@ -218,7 +220,7 @@ function npcOut(s, n, line, die, poss) {
 //     전직은 갈 직업이 생기는 v319 전까지 활동을 마치는 것으로 둔다 (세계에는 남는다 — 끝난 활동의 wy 'job')
 //   아이돌 그룹은 그룹째로 정한다 — 주인공 그룹의 재계약과 같은 식 (idolev.js idolRenewP: 팬 40만쯤이면 반반 · 평균 28세를 넘으면 급감): 전원 재계약 · 몇 명만 남아 계속 · 해체
 //   ey: 아이돌 그룹이 7년을 못 채우는 길 — 데뷔한 지 ey[0]달이 넘은 그룹 가운데 팬 수가 아래 ey[1]이면 달마다 ey[2]로 해체 (성적 부진). 예전의 '내리막이면 달마다 2~4%'는 아이돌 그룹에는 쓰지 않는다
-//   끝난 활동의 까닭 (세계 기록 wy): 'ct' 계약 만료 · 'low' 성적 부진 · 'job' 전직(예정)
+//   끝난 활동의 까닭 (세계 기록 wy): 'ct' 계약 만료 · 'low' 성적 부진 · 'job' 전직(예정) · 'mem' 멤버가 떠나 둘보다 적어짐 (v314)
 const NPC_CT = {
   m: { idolg: 84, band: 48, solo: 60, actor: 48, variety: 36, voice: 24, vtuber: 48, model: 36 }, r: { idolg: 48 },
   end: { hi: [55, 25, 12, 5, 3], mid: [50, 25, 3, 12, 10], lo: [20, 15, 2, 28, 35] }, rk: [0.25, 0.35],
@@ -300,6 +302,99 @@ function npcCtEnd(s, n) {
   if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
   npcOut(s, n, F.team ? '계약이 끝나 해체를 발표했다.' : c === 3 ? '계약이 끝나 활동을 마무리한다고 밝혔다.' : '계약이 끝나 은퇴를 발표했다.'); npcWy(s, n, c === 3 && !F.team ? 'job' : 'ct');
   return false;
+}
+// ───── v314 (14-5): 업계 팀 멤버의 활동 중단 · 탈퇴 · 새 멤버 ─────
+// 기획서: "아이돌 그룹: 활동 중에는 원칙적으로 멤버가 탈퇴하거나 전직하지 않는다. 예외는 대형 사건뿐이다 (중국런, 사고로 인한 중상, 계약 위반·항명 등)" · "밴드: 멤버가 탈퇴하거나 전직할 수 있다" · "밴드: 멤버 모집·교체"
+// 사용자 (2026-12-09 — 대형 사건 탈퇴가 7년에 37%라는 첫 안을 보고): "매우 적은 대형 사고 / 다수의 건강 및 기타 사유(적당한 수준) 수준으로 가야 됨. 3팀 중에 한 팀이 항명 또는 논란으로 탈퇴는 아무리 봐도 이상하잖아"
+//   아이돌 그룹 멤버 한 명이 한 해에 (현실 통계가 없어 어림한 첫 기준 — 14-11 손잡이):
+//     big 대형 사건 — 곧바로 탈퇴: sc 큰 논란 · 범죄 (사고뭉치 그룹은 3배 — 성격은 그룹 것) · ct 소속사와 분쟁 · 이탈 · 항명 (작은 회사는 2배, 소속 없는 그룹은 없음) · ac 사고로 크게 다침. 합쳐 0.1% (6인조가 7년 동안 한 번이라도 겪을 확률 4%쯤)
+//     hz 건강 · 개인 사정으로 활동 중단 1.5% → hm[0]~hm[1]달 뒤 bk 60%는 돌아오고 나머지는 탈퇴 (탈퇴 0.6% — 6인조 7년에 22%쯤)
+//   밴드 멤버 한 명이 한 해에: bq 2.5% 탈퇴 (생계 · 진로 · 음악적 차이 — 어림) → bf[0]~bf[1]달 뒤 그 파트 밴드 지망생 가운데 업계 데뷔 나이가 된 · 남은 멤버 실력 · 나이에 가까운 사람이 새 멤버 (tpBandFit과 같은 식). 못 찾으면 석 달 뒤 다시
+//   멤버가 떠나면 팬이 떠난 몫(fl × 1/인원)만큼 함께 떠난다 (논란은 그 위에 인기 -4~-10 — 예전 논란과 같게). 남은 멤버가 둘보다 적으면 해체 (끝난 활동의 wy 'mem')
+//   소식은 관심 인물이면 늘 (석 달 제한 없이 — 쉰다는 소식 없이 '끝내 떠났다'만 보이지 않게. 켄고 검수)
+//   기록: n.hz [[사람 번호, 정하는 달], …] 활동을 쉬는 멤버 · n.nb [[파트, 새 멤버가 들어오는 달], …] 밴드 빈자리 (달 값은 자녀에게 넘길 때 옮긴다 — npcCarry)
+//   떠난 멤버는 은퇴한 사람으로 세계에 남는다 (npcMemOut — 각자 진로는 v319). 이달 컴백이 미리 정해진 팀은 이달에는 건너뛴다 (음악방송 판에 이미 올라 있다)
+const NPC_MB = { big: { sc: 0.0004, ct: 0.0004, ac: 0.0002 }, hz: 0.015, hm: [3, 9], bk: 0.6, fl: 0.5, bq: 0.025, bf: [2, 6] };
+const NPC_MB_LN = { sc: '큰 논란에 휩싸여 팀을 떠났다.', ct: '소속사와 갈등 끝에 팀을 떠났다.', ac: '사고로 크게 다쳐 팀을 떠났다.', hz: '끝내 팀을 떠났다.', bq: '팀을 떠났다.' };
+function npcMemNm(s, n, id) { const r = wOn(s) && s.w.P[id], i = n.pi.indexOf(id); return r ? r.n : n.mb && n.mb[i] || '한 멤버'; }
+// 밴드 멤버의 파트를 세계 기록에 적어 둔다 (멤버를 빼기 전에 — 파트가 없는 기록은 멤버 차례 NPC_PARTS[i]로 짐작하는데, 멤버가 빠지면 차례가 당겨진다. 진짜 사람은 그 사람의 파트)
+//   켄고 검수: 내 회사 · 레이블에서 돌아간 밴드(진짜 사람 — 가벼운 기록에 pt가 없다)에서 기타가 떠난 뒤 베이스가 떠나면 '기타'로 적히고 빈자리도 기타였다
+function npcBandPt(s, n) {
+  if (n.f !== 'band' || !wOn(s)) return;
+  n.pi.forEach((id, i) => { const r = s.w.P[id], x = s.people[id]; if (r && !r.pt) r.pt = x && (x.part || x.co && x.co.part) || NPC_PARTS[i] || 'vocal'; });
+}
+function npcPartNm(pt) { const p = typeof BAND_PARTS !== 'undefined' && BAND_PARTS.find(x => x[0] === pt); return p ? p[1] : '멤버'; }
+// 멤버 한 명이 떠난다 (why — NPC_MB_LN): 팀이 이어지면 true, 남은 멤버가 둘보다 적어 해체하면 false
+function npcMemQuit(s, n, id, why) {
+  npcBandPt(s, n);
+  const k0 = n.pi.length, r = wOn(s) && s.w.P[id], nm = npcMemNm(s, n, id), pt = n.f === 'band' ? r && r.pt || NPC_PARTS[n.pi.indexOf(id)] || 'vocal' : null;
+  const line = n.f === 'band' ? `${npcPartNm(pt)} ${josa(nm, '이가')} ${NPC_MB_LN[why]}` : why === 'hz' ? `활동을 쉬던 멤버 ${josa(nm, '이가')} ${NPC_MB_LN[why]}` : `멤버 ${josa(nm, '이가')} ${NPC_MB_LN[why]}`;
+  npcMemOut(s, n, id);
+  if (n.hz) { n.hz = n.hz.filter(h => h[0] !== id); if (!n.hz.length) delete n.hz; }
+  npcSetFans(n, npcFans(n) * (1 - NPC_MB.fl / Math.max(1, k0)));
+  if (why === 'sc') npcPopAdd(n, -U.fl(4, 10));
+  if (n.pi.length < 2) { npcOut(s, n, `${line} 팀은 결국 해체를 발표했다.`, false, true); npcWy(s, n, 'mem'); return false; }
+  if (pt) (n.nb = n.nb || []).push([pt, s.t + U.int(NPC_MB.bf[0], NPC_MB.bf[1])]);
+  npcNews(s, n, line, true, true);
+  return true;
+}
+// 활동 중단을 시작한다
+function npcHzStart(s, n, id) {
+  (n.hz = n.hz || []).push([id, s.t + U.int(NPC_MB.hm[0], NPC_MB.hm[1])]);
+  npcNews(s, n, `멤버 ${josa(npcMemNm(s, n, id), '이가')} ${U.pick(['건강 문제로', '건강 문제로', '개인 사정으로'])} 활동을 잠시 쉰다.`, true, true);
+}
+// 밴드 지망생 한 명이 새 멤버로 들어온다 (풀을 떠나 세계의 사람 — tpDebut와 같게. 재학생 · 졸업한 지 5년 안 졸업생이면 그 학교 실적)
+function npcMemIn(s, n, r) {
+  tpGone(s, r);
+  const x = wFromTp(s, r);
+  if (typeof schDebut === 'function') schDebut(s, r);
+  s.tp.L = s.tp.L.filter(q => q !== r);
+  x.j = n.f; x.tm = n.id; x.ys = calY(s);
+  n.pi.push(x.id); (n.mb = n.mb || []).push(x.n);
+  npcNews(s, n, `새 ${npcPartNm(x.pt)} ${josa(x.n, '을를')} 맞이했다.`, true);
+}
+// 한 달: 팀이 이어지면 true, 해체하면 false
+function npcMemMonth(s, n) {
+  if (!n.pi || !n.pi.length || (s.npc.pt === s.t && n.cb && n.cb.t === s.t)) return true;
+  const B = NPC_MB, y = calY(s);
+  if (n.hz) {
+    for (const h of n.hz.slice()) {
+      if (h[1] > s.t || !n.hz) continue;
+      const hi = n.hz.indexOf(h);
+      if (hi < 0) continue;
+      if (!n.pi.includes(h[0])) { n.hz.splice(hi, 1); continue; }
+      if (U.chance(B.bk)) { n.hz.splice(hi, 1); npcNews(s, n, `활동을 쉬던 멤버 ${josa(npcMemNm(s, n, h[0]), '이가')} 돌아왔다.`, true, true); }
+      else if (!npcMemQuit(s, n, h[0], 'hz')) return false;
+    }
+    if (n.hz && !n.hz.length) delete n.hz;
+  }
+  if (n.nb) {
+    for (const b of n.nb.slice()) {
+      if (b[1] > s.t) continue;
+      const M = n.pi.map(i => wOn(s) && s.w.P[i]).filter(Boolean), K = M.filter(r => r.sk && r.pt && r.sk[r.pt]);
+      const lv = K.length ? K.reduce((a, r) => a + r.sk[r.pt][0], 0) / K.length : n.sk, a = M.length ? Math.round(M.reduce((q, r) => q + y - r.by, 0) / M.length) : 25;
+      // tpBandFit과 같은 식 — 업계 밴드 데뷔 나이(TP.deb.band)부터 (켄고 검수: 구인 글 나이 15세부터 보면 15~16세가 들어왔다)
+      let c = null, cc = 0;
+      for (const r of tpOn(s) ? tpBandNear(s, [b[0]], a) : []) { if (y - r.by < TP.deb.band[0] || !r.sk[b[0]]) continue; const v = Math.abs(r.sk[b[0]][0] - lv) + TP.bw * Math.abs(y - r.by - a); if (!c || v < cc) { c = r; cc = v; } }
+      if (!c) { b[1] = s.t + 3; continue; }
+      n.nb.splice(n.nb.indexOf(b), 1);
+      npcMemIn(s, n, c);
+    }
+    if (!n.nb.length) delete n.nb;
+  }
+  if (n.f === 'band') {
+    for (const id of n.pi.slice()) if (U.chance(B.bq / 12) && !npcMemQuit(s, n, id, 'bq')) return false;
+    return true;
+  }
+  const a = AGENCIES.find(x => x.n === n.ag), p = [B.big.sc * (n.ps === 'trb' ? 3 : 1), (a ? B.big.ct * (a.tier === 1 ? 2 : 1) : 0), B.big.ac, B.hz].map(v => v / 12);
+  for (const id of n.pi.slice()) {
+    if (n.hz && n.hz.some(h => h[0] === id)) continue;
+    let r = Math.random(), k = -1;
+    for (let i = 0; i < p.length; i++) { if (r < p[i]) { k = i; break; } r -= p[i]; }
+    if (k === 3) npcHzStart(s, n, id);
+    else if (k >= 0 && !npcMemQuit(s, n, id, ['sc', 'ct', 'ac'][k])) return false;
+  }
+  return true;
 }
 // ───── 나와의 사이 ─────
 // 내가 지금 활동하는 분야 (아이돌 · 기획사 밴드 연습생은 데뷔한 뒤부터)
@@ -1517,6 +1612,8 @@ function npcCarry(s, ns) {
       sh(n, 'pt'); sh(n, 'hitT');
       // v313: 데뷔한 달 · 계약이 끝나는 달도
       sh(n, 'd0'); sh(n, 'ce');
+      // v314: 활동을 쉬는 멤버가 정하는 달 · 밴드 새 멤버가 들어오는 달
+      for (const h of (n.hz || []).concat(n.nb || [])) h[1] += D;
       // 같은 곡 기록을 두 번 옮기지 않게 (미리 정한 컴백의 곡이 낸 곡과 같은 것일 수 있다)
       for (const o of [n.rl, n.cb, n.cb && n.cb.rl]) if (o && !seen.has(o)) { seen.add(o); sh(o, 't'); }
       for (const k of ['kn', 'fol', 'rk', 'rkT', 'nt', 'chT']) delete n[k];

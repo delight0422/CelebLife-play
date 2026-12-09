@@ -4832,7 +4832,7 @@ function hireSeedGroup(s, t, k, cond, ending, n) {
   mb.forEach((nm, i) => {
     const o = n.pi && s.people[n.pi[i]];
     // v290: 업계 기록의 그 사람 (세계의 가벼운 기록 — npc.js wPpl). 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 밴드 파트는 그 사람 그대로, 실력은 실제 특기를 아는 사람이면 그 값 (v298 — npc.js wRealSk), 모르면 예전 눈금
-    const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, part = band ? r && r.pt || NPC_PARTS[i] : null;
+    const r = !o && n.pi && wOn(s) ? s.w.P[n.pi[i]] : null, part = band ? (r || (n.pi && wOn(s) && s.w.P[n.pi[i]]) || {}).pt || NPC_PARTS[i] : null;
     let x;
     if (o && !o.alive || r && r.st === 2) return;
     if (o && (!o.co || o.co.role === 'cand')) { x = o; x.co = { f: 'music', role: 'cand', kind, part: band ? (o.sk[part] ? part : NPC_PARTS.find(p => o.sk[p]) || part) : null }; }
