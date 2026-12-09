@@ -202,9 +202,10 @@ E({
 E({
   id: 'best_friend', fixed: true, once: true, cat: '초등학교', title: '첫 짝꿍', noRes: 'toast',
   cond: s => schoolYear(s) === 1 && calM(s) >= 3,
-  init(s, d) { const g0 = myGender(s); d.c = [0, 1].map(() => { const g = U.chance(0.6) ? g0 : (g0 === '여' ? '남' : '여'); return { g, name: genName(g), trait: U.pick(TRAITS).id, look: U.pick(g === '여' ? LOOKS_F : LOOKS_M) }; }); },
+  //   v311: 후보는 세계에 실제로 있는 같은 나이 아이 (school.js kidFrC — 10살 아래는 그 해에 태어난 아이를 세계에 들인다)
+  init(s, d) { const g0 = myGender(s); d.c = kidFrC(s, [0, 1].map(() => U.chance(0.6) ? g0 : (g0 === '여' ? '남' : '여'))); },
   text: (s, d) => '초등학교에서 새 친구들을 만났다. 누구랑 친해질까?\n\n' + d.c.map(c => `· ${c.name} (${c.g === '여' ? '여자아이' : '남자아이'}) — ${TRAIT_BY[c.trait].n}`).join('\n'),
-  ch: (s, d) => d.c.map(c => ({ t: c.name, f: s => { makePerson(s, { g: c.g, name: c.name, trait: c.trait, look: c.look, age: age(s), rel: '친구', aff: 55, met: '초등학교 단짝' }); return `${josa(c.name, '과와')} 단짝 친구가 되었다.`; } })),
+  ch: (s, d) => d.c.map(c => ({ t: c.name, f: s => { kidFrMk(s, c, { rel: '친구', aff: 55, met: '초등학교 단짝' }); return `${josa(c.name, '과와')} 단짝 친구가 되었다.`; } })),
 });
 E({
   id: 'after_school', once: true, p: 0.075, cat: '초등학교', title: '방과후 교실',
@@ -328,7 +329,8 @@ E({
 });
 E({
   id: 'transfer', once: true, p: 0.004, cat: '가족', title: '이사',
-  cond: s => age(s) >= 8 && age(s) <= 15,
+  //   v311: 고등학교에 들어간 뒤로는 이사 · 전학이 없다 (학교 세계에 전학이 없다 — 전학 간 학교 친구가 다니던 학교 같은 반에서 나왔다, 켄고 검수)
+  cond: s => age(s) >= 8 && age(s) <= 15 && !s.edu.hsIn,
   init(s, d) { d.r = U.wpick(REGIONS.filter(r => r.id !== s.region), r => r.w).id; d.place = U.pick(REGION_BY[d.r].places); },
   text: (s, d) => `부모님 일 때문에 ${josa(d.place, '으로')} 이사를 가게 됐다. 전학을 가야 한다.`,
   ch: (s, d) => [{ t: '새 학교에 적응한다', f: s => {
@@ -342,9 +344,10 @@ E({
 E({
   id: 'new_friend', cat: '학교', title: '전학 간 학교', noRes: 'toast',
   cond: s => age(s) < 19,
-  init(s, d) { const g0 = myGender(s); d.c = [0, 1].map(() => { const g = U.chance(0.6) ? g0 : (g0 === '여' ? '남' : '여'); return { g, name: genName(g), trait: U.pick(TRAITS).id, look: U.pick(g === '여' ? LOOKS_F : LOOKS_M) }; }); },
+  //   v311: 같은 나이 아이 (고등학생이면 같은 반부터 — kidFrC)
+  init(s, d) { const g0 = myGender(s); d.c = kidFrC(s, [0, 1].map(() => U.chance(0.6) ? g0 : (g0 === '여' ? '남' : '여')), { w: 'cls' }); },
   text: (s, d) => `전학 온 지 얼마 안 됐는데, 반 아이들 몇 명이 먼저 말을 걸어 왔다. 누구랑 친해질까?\n\n` + d.c.map(c => `· ${c.name} (${c.g === '여' ? '여자아이' : '남자아이'}) — ${TRAIT_BY[c.trait].n}`).join('\n'),
-  ch: (s, d) => d.c.map(c => ({ t: c.name, f: s => { makePerson(s, { g: c.g, name: c.name, trait: c.trait, look: c.look, age: age(s), rel: '친구', aff: 55, met: `${s.place} 전학 간 학교 친구` }); return `전학 간 학교에서 ${josa(c.name, '과와')} 친구가 되었다.`; } })),
+  ch: (s, d) => d.c.map(c => ({ t: c.name, f: s => { kidFrMk(s, c, { rel: '친구', aff: 55, met: `${s.place} 전학 간 학교 친구` }); return `전학 간 학교에서 ${josa(c.name, '과와')} 친구가 되었다.`; } })),
 });
 
 // ════════ 재능이 이끄는 사건 (재능이 높을수록 자주 일어난다) ════════
@@ -432,12 +435,13 @@ E({
 E({
   id: 'first_love', once: true, p: s => 0.04 * kidFreeM(s), cat: '학창 시절', title: '좋아하는 사람',
   cond: s => age(s) >= 14 && age(s) <= 18 && !partner(s),
-  init(s, d) { const g0 = myGender(s); d.g = g0 === '여' ? '남' : '여'; d.name = genName(d.g); d.trait = U.pick(TRAITS).id; d.look = U.pick(d.g === '여' ? LOOKS_F : LOOKS_M); d.orient = 's'; },
-  text: (s, d) => `같은 반 ${d.name}(${d.g === '여' ? '여자' : '남자'})${josa(d.name, '이가').slice(d.name.length)} 자꾸 눈에 들어온다. ${traitLine(d.trait)}`,
+  //   v311: 같은 반 아이 (고등학생 — 없으면 옆 반) · 중학생까지는 같은 나이 아이 (school.js kidFrC)
+  init(s, d) { const g0 = myGender(s); d.g = g0 === '여' ? '남' : '여'; d.c = kidFrC(s, [d.g], { w: 'cls' })[0]; d.name = d.c.name; d.trait = d.c.trait; d.look = d.c.look; d.orient = 's'; },
+  text: (s, d) => `${d.c && d.c.w === 'grd' ? '옆 반' : '같은 반'} ${d.name}(${d.g === '여' ? '여자' : '남자'})${josa(d.name, '이가').slice(d.name.length)} 자꾸 눈에 들어온다. ${traitLine(d.trait)}`,
   ch(s, d) {
     const fits = likes({ g: d.g, orient: d.orient }, myGender(s));
     const p = fits ? U.clamp(0.3 + me(s).tal.looks / 200 + me(s).tal.humor / 300, 0.1, 0.8) : 0;
-    const mk = (rel, a) => makePerson(s, { g: d.g, name: d.name, trait: d.trait, look: d.look, orient: d.orient, age: age(s), rel, aff: a, met: '학창 시절 첫사랑' });
+    const mk = (rel, a) => kidFrMk(s, d.c || { g: d.g, name: d.name, trait: d.trait, look: d.look }, { orient: d.orient, rel, aff: a, met: '학창 시절 첫사랑' });
     return [
       { t: '고백한다', h: `받아 줄 가능성 ${pct(p)}${p > 0 ? loveRiskH(s) : ''}`, f: s => { if (U.chance(p)) { const n = mk('연인', 70); n.dateT = s.t; s.partner = n.id; milestone(s, `${age(s)}세에 첫사랑 ${josa(d.name, '과와')} 사귀었다.`); return `${d.name}에게 고백했다. 사귀게 됐다!` + fx(s, { stress: -10 }); } mk('친구', 20); return `${d.name}에게 고백했다가 거절당했다.`; } },
       { t: '마음에 묻어 둔다', f: s => { mk('친구', 40); return '마음은 일기장에만 적어 두었다.' + fx(s, { sk: { lyric: 1 } }); } },
@@ -921,8 +925,13 @@ E({
     if (cand.length && U.chance(0.6)) { d.id = U.pick(cand).id; d.old = true; return; }
     const g0 = myGender(s), g = g0 === '여' ? '남' : '여', a = age(s), kid = a < 19;
     const job = kid ? '학생' : U.pick(MEET_JOBS.concat(['스태프', '방송 작가', '매니저']));
-    const met = kid ? U.pick(['옆 반 학생', '같은 학원 학생', '같은 반 친구']) : U.pick(['일하며 알게 된 사람', '단골 카페에서 알게 된 사람', '친구의 친구']);
-    const n = makePerson(s, { g, orient: 's', age: kid ? a + U.int(-1, 1) : a + U.int(-4, 4), rel: '지인', job, aff: 55, met });
+    let met = kid ? U.pick(['옆 반 학생', '같은 학원 학생', '같은 반 친구']) : U.pick(['일하며 알게 된 사람', '단골 카페에서 알게 된 사람', '친구의 친구']);
+    //   v311: 학생이면 세계에 실제로 있는 같은 반 · 옆 반 · 같은 학원 아이 (school.js kidFrC — 학원에 안 다니면 같은 반). 만난 곳은 실제로 고른 곳대로 (켄고 검수)
+    const L = kid ? kidLesson(s) : [];
+    if (met === '같은 학원 학생' && !L.length) met = '같은 반 친구';
+    let n;
+    if (kid) { const c = kidFrC(s, [g], met === '옆 반 학생' ? { w: 'grd' } : met === '같은 반 친구' ? { w: 'cls' } : { w: 'acad', k: actInfo(U.pick(L).act).skill })[0]; met = c.w === 'grd' ? '옆 반 학생' : c.w === 'acad' ? '같은 학원 학생' : '같은 반 친구'; n = kidFrMk(s, c, { orient: 's', rel: '지인', job, aff: 55, met }); }
+    else n = makePerson(s, { g, orient: 's', age: a + U.int(-4, 4), rel: '지인', job, aff: 55, met });
     d.id = n.id;
   },
   text: (s, d) => {
@@ -1423,9 +1432,10 @@ E({
 E({
   id: 'acad_friend', cd: 30, p: 0.03, cat: '학원', title: '학원 친구', noRes: 'toast',
   cond: s => age(s) < 19 && schoolYear(s) >= 1 && !s.edu.graduated && !s.ill && kidLesson(s).length > 0 && people(s, n => n.acad).length < 3,
-  init(s, d) { const g0 = myGender(s); d.k = actInfo(U.pick(kidLesson(s)).act).skill; d.g = U.chance(0.65) ? g0 : (g0 === '여' ? '남' : '여'); d.name = genName(d.g); d.trait = U.pick(TRAITS).id; d.look = U.pick(d.g === '여' ? LOOKS_F : LOOKS_M); },
+  //   v311: 같은 나이 가운데 그 특기를 배우는 아이 (school.js kidFrC)
+  init(s, d) { const g0 = myGender(s); d.k = actInfo(U.pick(kidLesson(s)).act).skill; d.g = U.chance(0.65) ? g0 : (g0 === '여' ? '남' : '여'); d.c = kidFrC(s, [d.g], { w: 'acad', k: d.k })[0]; d.name = d.c.name; d.trait = d.c.trait; d.look = d.c.look; },
   text: (s, d) => `${lesN(d.k)}에서 같은 반 ${josa(d.name, '과와')} 자주 마주친다. 쉬는 시간마다 붙어 다니다 보니 어느새 친해졌다.`,
-  ch: (s, d) => [{ t: '친구가 생겼다', f: s => { const n = makePerson(s, { g: d.g, name: d.name, trait: d.trait, look: d.look, age: age(s), rel: '친구', aff: 50, met: `${lesN(d.k)} 친구` }); if (n) n.acad = d.k; return `${lesN(d.k)}에서 ${josa(d.name, '과와')} 친구가 되었다.`; } }],
+  ch: (s, d) => [{ t: '친구가 생겼다', f: s => { const n = kidFrMk(s, d.c || { g: d.g, name: d.name, trait: d.trait, look: d.look }, { rel: '친구', aff: 50, met: `${lesN(d.k)} 친구` }); if (n) n.acad = d.k; return `${lesN(d.k)}에서 ${josa(d.name, '과와')} 친구가 되었다.`; } }],
 });
 // 학원 빠지고 놀자는 친구
 E({

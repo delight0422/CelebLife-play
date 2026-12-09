@@ -862,7 +862,8 @@ function tpMonth(s) {
     const r = L[i], a = y - r.by;
     // v300: 다른 꿈을 가진 아이는 19살이 지나면 떠나고 (꿈을 접지 않는다), 반년마다 자란다 (v301 tpKidsH)
     if (TP_OD[r.k]) { if (a > TP.age[r.k][1]) { tpLeave(s, r); L.splice(i, 1); } continue; }
-    if (a > (r.ag ? TP.tage[r.k] : TP.age[r.k][1]) || U.chance(TP.quit)) {
+    //   v311: 10살 아래(학교 사건의 친구로 세계에 들인 아이 — school.js kidFrC)는 꿈을 접지 않는다 (해마다 들어오는 아이처럼 10살부터 — 켄고 검수)
+    if (a > (r.ag ? TP.tage[r.k] : TP.age[r.k][1]) || (a >= TP.kid.a && U.chance(TP.quit))) {
       // v300: 학교에 다닐 나이(19살까지 — 그 나이는 꿈을 접을 때만 여기 온다)의 한국 아이는 '그 밖'의 꿈을 가진 아이가 되어 풀에 남는다 (tpOdTurn)
       if (a <= TP.age.etc[1] && !r.m) { tpOdTurn(s, r); continue; }
       if (!tpTrJoin(s, r)) tpLeave(s, r); L.splice(i, 1); continue;
@@ -882,7 +883,8 @@ function tpCohort(s) { for (const [m, K] of tpMk()) for (const k of K) for (cons
 //   진짜 사람(아직 정하지 않은 오디션 후보)이면 떠난 해와 풀 기록을 들고 있다가(tpOut { y, r }), 후보를 정리할 때 세계에 꿈을 접은 사람으로 남긴다 (company.js coClean — 켄고 검수: 어디에도 없는 사람이 되던 길)
 //   풀 기록 그대로 남긴다 — 떠날 때까지 실제로 자란 특기 · 밴드 파트까지 (뽑지 않고 정리한 후보가 풀로 돌아갈 때와 같다)
 //   v305: 연습생 · 가수 지망생으로 졸업한 사람의 진로는 대학 · 일반 취업으로 다시 (school.js schCrLeave — 켄고 검수)
-function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); const p = s.people[r.id]; if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
+//   v311: 세계의 아이인 채로 진짜 사람이 된 친구(kp — school.js kidFrMk)는 마지막으로 풀 기록대로 맞추고 진짜 사람으로만 남는다
+function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); const p = s.people[r.id]; if (p && p.kp) { kidFrSet(p, r); delete p.kp; return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
 // 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
 // v295: 나이에 비한 실력의 '그 나이에 흔한 실력'을 꿈마다 잰 값으로 (TP_VB — [나이, 그 나이의 평균, 해마다 느는 만큼])
 //   v297: 기획사 연습생 값(ag — 15살 50 · 2.85)은 없앴다. 동기 · 멤버를 풀에서의 순위로 옮기던 것(tpZ)에만 썼다 (오디션 tpPick은 회사 밖 지망생만 본다)

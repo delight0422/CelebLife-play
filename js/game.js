@@ -1425,6 +1425,8 @@ function tick(s) {
   if (typeof tpMonth === 'function') { try { tpMonth(s); } catch (e) { console.warn('연습생 풀의 한 달을 건너뛴다', e); } }
   // v300: 학교 (school.js — 없으면 세우고, 3월마다 선생님을 챙긴다). 풀과 같이 따로 감싼다
   if (typeof schMonth === 'function') { try { schMonth(s); } catch (e) { console.warn('학교의 한 달을 건너뛴다', e); } }
+  //   v311: 세계의 아이인 채로 진짜 사람이 된 친구는 그달 풀 기록대로 (school.js kidFrSync)
+  if (typeof kidFrSync === 'function') { try { kidFrSync(s); } catch (e) { console.warn('친구 맞추기를 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
   applyOpenMonth(s);
   if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)

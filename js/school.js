@@ -417,9 +417,10 @@ function schHsAll(s, id, h, r) {
   for (const x of [r, p, w]) if (x && x.hs !== h) x.hs = h.slice();
 }
 // 고등학교(hs)가 있는 사람마다 한 번 (진짜 사람 → 세계의 기록 → 풀 차례). f(기록, 번호)
+//   v311: 세계의 아이인 채로 진짜 사람이 된 친구(kp — kidFrMk)는 풀 기록으로 본다 (NPC 학교 일을 그대로 — 진짜 사람은 kidFrSync가 따라 맞춘다)
 function schEach(s, f) {
   const seen = new Set(), g = (r, id) => { if (!r || !r.hs || seen.has(id)) return; seen.add(id); f(r, id); };
-  for (const id in s.people) g(s.people[id], id);
+  for (const id in s.people) if (!s.people[id].kp) g(s.people[id], id);
   if (wOn(s)) for (const id in s.w.P) g(s.w.P[id], id);
   if (tpOn(s)) for (const r of s.tp.L) g(r, r.id);
 }
@@ -473,6 +474,8 @@ function schFill(s) {
   w.sf = 1;
 }
 // 그 학교 지금 학생 (학년마다 — 기록 목록, 세상을 떠난 사람은 빼고). 검색 창 · 봇이 본다
+// v311: 학교 일에서 따로 사는 진짜 사람 (주인공 · 세계의 아이인 채인 친구 kp는 아니다 — 다른 진짜 사람은 14-10)
+function schPpl(s, id) { const p = s.people[id]; return !!p && id !== s.me && !p.kp; }
 function schStudents(s, sc) {
   const o = { 1: [], 2: [], 3: [] };
   schEach(s, r => { if (r.hs[0] !== sc.id || r.st === 2) return; const g = schGr(s, r); if (o[g]) o[g].push(r); });
@@ -570,7 +573,7 @@ function schExam(s) {
   //   v310: 주인공도 같은 식으로 본다 (다른 진짜 사람은 14-10). 특기 모양이 달라 schSkV로 읽는다
   schEach(s, (r, id) => {
     const h = r.hs, g = y - h[2] + 1;
-    if (g < 1 || g > 3 || r.st === 2 || (s.people[id] && id !== s.me) || !r.sk) return;
+    if (g < 1 || g > 3 || r.st === 2 || schPpl(s, id) || !r.sk) return;
     const sc = s.w.S[h[0]], D = SCH_D[h[1]];
     if (!sc || !D) return;
     let b = 0;
@@ -635,7 +638,7 @@ function schContest(s, i) {
   for (const id in s.w.S) { const sc = s.w.S[id]; if (sc.pl && sc.pl.length && sc.pl[0][0] <= y - SCH_CE.ar) sc.pl = sc.pl.filter(e => e[0] > y - SCH_CE.ar); }
   for (const r of s.tp.L) {
     const a = y - r.by;
-    if (r.m || r.ag || s.people[r.id] || a < SCH_CE.a[0] || a > SCH_CE.a[1] || !r.sk) continue;
+    if (r.m || r.ag || schPpl(s, r.id) || a < SCH_CE.a[0] || a > SCH_CE.a[1] || !r.sk) continue;
     let b = 0, kb = null;
     for (const k of C.k) if (r.sk[k] && r.sk[k][0] > b) { b = r.sk[k][0]; kb = k; }
     if (b < SCH_CE.mn) continue;
@@ -685,7 +688,7 @@ function schShow(s, kind) {
   let mk = null;
   schEach(s, (r, id) => {
     const h = r.hs, g = ys - h[2] + 1;
-    if (g < 1 || g > 3 || (kind === 2 && g !== 3) || r.st === 2 || (s.people[id] && id !== s.me) || !r.sk) return;
+    if (g < 1 || g > 3 || (kind === 2 && g !== 3) || r.st === 2 || schPpl(s, id) || !r.sk) return;
     const sc = s.w.S[h[0]], D = SCH_D[h[1]];
     if (!sc || !D || !SCH_SH.ty.includes(sc.ty)) return;
     let b = 0;
@@ -720,7 +723,7 @@ function schSchY(s) {
   if (tpOn(s)) for (const r of s.tp.L) if (r.hs) T[r.id] = r;
   schEach(s, (r, id) => {
     const h = r.hs, g = y - h[2] + 1;
-    if (g < 2 || g > 3 || r.st === 2 || (s.people[id] && id !== s.me)) return;
+    if (g < 2 || g > 3 || r.st === 2 || schPpl(s, id)) return;
     const key = h[0] + '.' + g + '.' + h[1];
     (G[key] = G[key] || []).push([h[8] ? h[7] : -1, r, id]);
   });
@@ -840,9 +843,9 @@ function schGrad(s) {
     if (!Lg.length || (sc.gd || []).some(e => e[0] === y)) continue;
     let v = null;
     //   v310: 주인공도 졸업 수석 후보 · 진로 (meSchCr — 졸업할 때 하고 있는 일)
-    for (const [r, id] of Lg) if ((!s.people[id] || id === s.me) && r.hs[8] && (!v || schTopB(r.hs, v[0].hs))) v = [r, id];
+    for (const [r, id] of Lg) if (!schPpl(s, id) && r.hs[8] && (!v || schTopB(r.hs, v[0].hs))) v = [r, id];
     for (const [r, id] of Lg) {
-      if (s.people[id] && id !== s.me) continue;
+      if (schPpl(s, id)) continue;
       const h = r.hs;
       for (let i = 4; i < 9; i++) if (h[i] === undefined) h[i] = null;
       if (h[9] == null) h[9] = schCrN(id === s.me ? meSchCr(s) : T[id] === r ? schCareer(s, r, C) : r.tm ? 'ind' : schCrUW(r));
@@ -886,7 +889,7 @@ function schCrUW(r) {
 // 같은 꿈 풀 졸업생 가운데 그 꿈 실력 차례 { 번호: 0 아래 ~ 1 위 } ('그 밖' · 가수 지망생 · 연습생은 빼고)
 function schCrPct(s, G) {
   const D = {}, o = {};
-  for (const sid in G) for (const [r, id] of G[sid]) if (!s.people[id] && TP_OD[r.k] && r.k !== 'etc' && !r.ag) (D[r.k] = D[r.k] || []).push([schCrLv(s, r), id]);
+  for (const sid in G) for (const [r, id] of G[sid]) if (!schPpl(s, id) && TP_OD[r.k] && r.k !== 'etc' && !r.ag) (D[r.k] = D[r.k] || []).push([schCrLv(s, r), id]);
   for (const k in D) { const Lk = D[k].sort((p, q) => p[0] - q[0]); Lk.forEach(([, id], i) => { o[id] = Lk.length > 1 ? i / (Lk.length - 1) : 0.5; }); }
   return o;
 }
@@ -1332,3 +1335,60 @@ E({
     ];
   },
 });
+
+// ───── v311: 학교 사건의 친구는 세계에 실제로 있는 같은 반 · 같은 나이 아이 (14-4) ─────
+// 사용자 (14-4 계획 — "친구와 선생님이 실제 사람이에요"): 단짝 · 전학 간 학교 친구 · 학원 친구 · 첫사랑 · 고백해 온 학생을 즉석으로 만들지 않고, 같은 반 · 같은 나이의 실제 사람으로
+//   후보는 풀(s.tp.L)의 한국 아이 (기획사 연습생 · 이미 진짜 사람인 아이 · 세상을 떠난 사람은 빼고). 고르는 곳 w:
+//     'cls' 같은 반 (고등학생 — 학교 · 학과 · 학년 · 반이 같은 아이) → 옆 반 → 같은 나이 · 'grd' 옆 반 (같은 학교 같은 학년) → 같은 반 → 같은 나이
+//     'acad' 학원 친구 (같은 나이 가운데 그 특기 k를 배우는 아이) → 같은 나이 · 그 밖은 같은 나이 (나와 같은 해에 태어난 아이)
+//   같은 나이 아이가 풀에 없으면 (10살 아래 — 풀은 10살부터) 그 해에 태어난 아이를 세계에 새로 들인다 (tpKid — 꿈은 해마다 들어오는 아이와 같은 몫. 고르지 않은 아이는 세계에 그대로 남아 자란다)
+//   후보 { id, g, name, trait, look, w(고른 곳) }. 풀이 없는 예전 세계는 예전처럼 이름만 지어 둔다 (id 없음)
+//   일반고 학생(학교 기록이 없다)의 같은 반 · 옆 반은 지금 24곳 학교에 다니지 않는 같은 나이 아이 (켄고 검수: 예고 학생이 '같은 반'으로 왔다)
+function kidFrPool(s) { return s.tp.L.filter(r => !r.m && !r.ag && r.st !== 2 && !s.people[r.id]); }
+function kidFrC(s, gs, o) {
+  o = o || {};
+  if (!tpOn(s)) return gs.map(g => ({ g, name: genName(g), trait: U.pick(TRAITS).id, look: U.pick(g === '여' ? LOOKS_F : LOOKS_M) }));
+  const p = me(s), x = meSchNow(s), h = x && x.h, P = kidFrPool(s), ex = new Set(), gen = !h && s.edu.hsIn && !s.edu.graduated && (o.w === 'cls' || o.w === 'grd');
+  const age0 = P.filter(r => r.by === p.by && !(gen && r.hs && schGr(s, r) >= 1 && schGr(s, r) <= 3));
+  const cls = h ? P.filter(r => r.hs && r.hs[0] === h[0] && schGr(s, r) === x.g) : [], inC = r => r.hs[1] === h[1] && r.hs[4] === h[4];
+  const T = { cls: () => cls.filter(inC), grd: () => cls.filter(r => !inC(r)), acad: () => age0.filter(r => r.sk[o.k]), age: () => age0 };
+  const order = o.w === 'cls' ? ['cls', 'grd', 'age'] : o.w === 'grd' ? ['grd', 'cls', 'age'] : o.w === 'acad' && o.k ? ['acad', 'age'] : ['age'];
+  return gs.map(g => {
+    let r = null, w = 'new';
+    for (const t of order) { if (t !== 'acad' && t !== 'age' && !h) continue; const L = T[t]().filter(z => z.g === g && !ex.has(z.id)); if (L.length) { r = U.pick(L); w = t; break; } }
+    if (!r) { const K = tpMk()[0][1]; r = tpKid(s, U.wpick(K, k => tpKidN(k, null)), g, calY(s) - p.by, null); }
+    ex.add(r.id);
+    return { id: r.id, g: r.g, name: r.n, trait: r.tr, look: tpLook(r), w };
+  });
+}
+// 고른 후보를 진짜 사람으로 (풀 기록 그대로 — 이름 · 얼굴 · 성격 · 재능 · 특기 · 학교 · 상)
+//   켄고 검수: 풀을 떠나면(tpMate처럼) 그 뒤로 자라지 않고 학교 일(시험 · 장학금 · 졸업 · 입시)에서도 빠졌다 → 세계의 아이로 풀에 그대로 두고 (kp),
+//     풀 · 학교는 그 기록을 예전처럼 키우고 (schEach · schPpl), 진짜 사람은 달마다 그 기록대로 맞춘다 (kidFrSync). 풀을 떠날 때(19살 — tpLeave) 진짜 사람으로만 남는다
+//     기획사 오디션 · 캐스팅 · 데뷔는 지금처럼 진짜 사람을 데려가지 않는다 (14-10)
+//   환생은 정하지 않는다 (이름 · 성격을 먼저 보여 주므로 — 예전에도 이름이 정해진 사람은 환생으로 보지 않았다, person.js soulMaybe)
+//   그사이 이미 진짜 사람이 됐으면 그 사람을 (켄고 검수: 같은 아이가 둘 생겼다). 풀에서 이미 떠났거나 예전 저장의 후보(id 없음)면 예전처럼 그 이름 · 성격 · 얼굴로 만든다
+function kidFrMk(s, c, o) {
+  if (c.id && s.people[c.id]) return s.people[c.id];
+  const r = c.id && tpOn(s) ? s.tp.L.find(z => z.id === c.id) : null;
+  if (!r) return makePerson(s, Object.assign({ g: c.g, name: c.name, trait: c.trait, look: c.look, age: age(s) }, o));
+  if (r.so == null) r.so = 0;
+  const n = tpMakeP(s, r, o);
+  tpReal(s, n, r);
+  n.kp = 1;
+  return n;
+}
+// 진짜 사람을 풀 기록대로 (특기 [레벨, 한계] · 학교 · 상). 가장 높았던 레벨(best)은 내려가지 않게
+function kidFrSet(n, r) {
+  for (const k in r.sk) { const v = r.sk[k]; if (!n.sk[k]) n.sk[k] = { lv: v[0], best: v[0], pot: v[1], potUp: 1 }; else Object.assign(n.sk[k], { lv: v[0], best: Math.max(n.sk[k].best || 0, v[0]), pot: v[1] }); }
+  if (r.hs) n.hs = r.hs.slice();
+  if (r.aw) n.aw = r.aw.slice();
+}
+// 달마다 (game.js tick — 풀 · 학교 다음): 세계의 아이인 친구를 그 기록대로. 기록이 풀에 없으면 (다른 길로 떠남) 진짜 사람으로만 남는다
+function kidFrSync(s) {
+  if (!tpOn(s)) return;
+  let K = null;
+  for (const id in s.people) if (s.people[id].kp) (K = K || []).push(s.people[id]);
+  if (!K) return;
+  const M = new Map(s.tp.L.map(r => [r.id, r]));
+  for (const n of K) { const r = M.get(n.id); if (r) kidFrSet(n, r); else delete n.kp; }
+}
