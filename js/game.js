@@ -480,9 +480,11 @@ function addStress(s, v) { if (v > 0) v *= pm(s, 'stressGain'); s.stress = U.cla
 function schoolBonus(s, k) {
   const a = age(s), e = s.edu;
   // 예술고 · 특성화고 학과(1.25)와 고등학교 동아리(1.2)는 서로, 그리고 장비와 곱한다 (v117 동아리)
+  // v308: 학교 24곳에 다니면 (학교 기록 hs) 학과 특기는 연습마다 곱하지 않고 달마다 따로 학교 수업을 받는다 (school.js meSchLesson — NPC schLesM · schLesson과 같게)
+  //   예전 학과 이름표(hsBonus 1.25)는 학교 기록이 없는 예전 저장 학생만 (v312에서 맞는 학교로 옮긴다)
   const hs = schoolYear(s) >= 10 && !e.graduated;
   let b = 1;
-  if (e.hsBonus && hs && e.hsBonus.includes(k)) b *= 1.25;
+  if (e.hsBonus && hs && !me(s).hs && e.hsBonus.includes(k)) b *= 1.25;
   if (e.club === k && hs) b *= CLUB_MULT;
   if (b > 1) return b;
   if (inUni(s) && e.uni.bonus.includes(k)) return 1.25;
@@ -1357,6 +1359,7 @@ function doActivity(s, sl, i) {
     }
     const mult = lesson ? LES_LV[ll].mult * REGION_BY[s.region].lessonMult : 1;
     practice(s, p, k, 1, mult);
+    (s.mon.pk = s.mon.pk || {})[k] = 1; // v308: 이달 일정 칸에서 스스로 연습한 특기 (학교 수업 meSchLesson)
     addStress(s, sk.fun ? -1 : 1.5 + (lesson ? 0.5 : 0));
     return;
   }
@@ -1406,6 +1409,8 @@ function tick(s) {
   if (typeof wChartMonth === 'function') wChartMonth(s);
   // v280: 진행 중인 곁가지 곡(OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)의 주별 음원 차트 (music.js)
   if (typeof sChartMonth === 'function') sChartMonth(s);
+  // v308: 학교 실기 수업 (school.js — 회사 연습 · 일이 끝난 뒤에 본다: 이달 회사에서 배우거나 일에 쓴 특기는 수업을 받지 않는다)
+  if (!s.army && typeof meSchLesson === 'function') { try { meSchLesson(s); } catch (e) { console.warn('학교 수업을 건너뛴다', e); } }
   royalties(s);
   bodyMonth(s);
   decayMonth(s, me(s));

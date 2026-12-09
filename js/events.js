@@ -404,8 +404,8 @@ E({
   id: 'club', fixed: true, once: true, cat: '고등학교', title: '동아리 고르기',
   cond: s => schoolYear(s) >= 10 && !s.edu.graduated && (schoolYear(s) > 10 || calM(s) >= 3),
   text: () => '고등학교 동아리 신청 기간이다. 어디에 들어갈까?\n\n동아리에서 하는 특기는 졸업할 때까지 더 빨리 는다.',
-  // v220: 예술고 실용음악과에는 합창부 대신 밴드부 (보컬)이 있다 (다른 학교는 합창부만)
-  init(s, d) { const mus = s.edu.hs === '예술고 실용음악과'; d.o = fitPick(s, CLUBS.map(x => mus && x[1] === 'vocal' ? ['밴드부 (보컬)', 'vocal'] : x).filter(x => skOpen(s, x[1])), 5); },
+  // v220: 예술고 실용음악과에는 합창부 대신 밴드부 (보컬)이 있다 (다른 학교는 합창부만) — v308: 학교 24곳의 실용음악과(hs[1] 'pm')도
+  init(s, d) { const mus = s.edu.hs === '예술고 실용음악과' || (me(s).hs && me(s).hs[1] === 'pm'); d.o = fitPick(s, CLUBS.map(x => mus && x[1] === 'vocal' ? ['밴드부 (보컬)', 'vocal'] : x).filter(x => skOpen(s, x[1])), 5); },
   ch: (s, d) => d.o.map(([t, k]) => ({ t, f: s => { s.edu.club = k; return `${t.replace(/ \(.*\)/, '')}에 들어갔다.` + learnMe(s, k) + fx(s, { sk: { [k]: 1 } }); } })).concat([{ t: '귀가부', h: '집에 일찍 와서 공부한다 · 학업이 오른다', f: s => { s.flags.homeClub = true; return '동아리는 들지 않았다. 집에 일찍 와서 공부하는 시간이 늘었다.' + fx(s, { sk: { study: 3 } }); } }]),
 });
 E({
@@ -453,11 +453,23 @@ E({
     return o;
   },
 });
+// v308: 학교 24곳이 있는 세계(schOn)에서는 지원서를 쓴다 (school.js meSchStart — 추천 두 곳을 미리 적어 두고 왼쪽 '🏫 고등학교 지원서' 창에서 바꾼다). 11월 입시에 NPC와 같이 붙고 떨어진다 (hs_result)
+//   학교가 없는 세계(아주 예전 저장 — 세계가 생기기 전)만 예전 고르기 그대로
+function hsNew(s) { return typeof schOn === 'function' && schOn(s); }
 E({
   id: 'hs_choice', fixed: true, once: true, cat: '진학', title: '고등학교 진학',
-  cond: s => schoolYear(s) === 9 && calM(s) >= 8,
-  text: s => '중학교 졸업이 다가온다. 어느 고등학교에 갈까?\n\n예술고나 특성화고에 가면 그 학과에서 배우는 특기(예: 실용음악과는 보컬·악기·작곡)가 1.25배 빨리 는다. 들어가려면 실기 시험을 봐야 한다.' + (s.wealth <= 3 && !parentsAlive(s).length ? `\n\n다만 예술고는 학비와 레슨비가 만만치 않다. 다니는 동안 매달 ${fmtWon(20e4)}이 든다.` : ''),
+  //   이미 지원서가 있으면 (다른 길로 냈다) 뜨지 않는다 — 입시가 끝난 뒤 늦게 뜬 이 창(일반고 하나)이 저절로 골라져 붙은 결과를 덮었다 (v308 시험)
+  cond: s => schoolYear(s) === 9 && calM(s) >= 8 && !s.edu.app,
+  text: s => hsNew(s) ? (meSchLate(s) ? '중학교 졸업이 다가온다. 그런데 올해 고등학교 입시가 이미 끝나 버렸다.' : '중학교 졸업이 다가온다. 11월 고등학교 입시에 낼 지원서를 써야 한다.\n\n지원은 두 곳까지 할 수 있다. 학교마다 명성 · 특색 · 선생님 · 시설이 다르고, 붙으면 그 학과의 실기 수업을 받는다. 둘 다 떨어지면 집 근처 일반고에 간다.')
+    : '중학교 졸업이 다가온다. 어느 고등학교에 갈까?\n\n예술고나 특성화고에 가면 그 학과에서 배우는 특기(예: 실용음악과는 보컬·악기·작곡)가 1.25배 빨리 는다. 들어가려면 실기 시험을 봐야 한다.' + (s.wealth <= 3 && !parentsAlive(s).length ? `\n\n다만 예술고는 학비와 레슨비가 만만치 않다. 다니는 동안 매달 ${fmtWon(20e4)}이 든다.` : ''),
   ch(s) {
+    if (hsNew(s)) {
+      if (meSchLate(s)) return [{ t: '일반고에 간다', f: s => { s.edu.hs = '일반고'; return '집 근처 일반고에 가게 됐다.'; } }];
+      return [
+        { t: '지원서를 쓴다', h: '왼쪽 「🏫 고등학교 지원서」에서 학교와 학과를 고른다', f: s => { const a = meSchStart(s); return a.P.length ? `지원서를 쓰기 시작했다. 갈 만한 곳 두 곳을 먼저 적어 두었다 (${a.P.map(x => s.w.S[x[0]].n + ' ' + SCH_D[x[1]].d.n).join(' · ')}). 11월 입시 전까지 바꿀 수 있다.` : '지원서를 쓰기 시작했다. 아직 실기로 지원할 만한 학과가 없다. 11월 입시 전까지 고를 수 있다.'; } },
+        { t: '일반고에 간다', f: s => { s.edu.hs = '일반고'; return '집 근처 일반고에 가기로 했다.'; } },
+      ];
+    }
     const best = ks => Math.max(...ks.map(k => stageLv(s, k)));
     const o = [
       ['예술고 실용음악과', ['vocal', 'rap', 'guitar', 'bass', 'piano', 'keyboard', 'drum', 'compose'], 'vocal'],
@@ -472,6 +484,26 @@ E({
     o.push({ t: '일반고에 간다', f: s => { s.edu.hs = '일반고'; return '집 근처 일반고에 가기로 했다.'; } });
     return o;
   },
+});
+// v308: 11월 고등학교 입시 결과 (school.js meSchRes가 s.edu.app.r에 적는다 — 0 떨어짐 · [학교 id, 학과 id, 장학금, 몇 지망])
+//   붙은 학과 특기를 하나도 배우지 않았으면(외고 · 상업고에 학업으로 붙음) 그 학과의 첫 특기를 배우기 시작한다 (NPC와 같게 — schLesson)
+E({
+  id: 'hs_result', fixed: true, once: true, keepPop: true, cat: '진학', title: '고등학교 입시 결과',
+  cond: s => !!(s.edu.app && s.edu.app.r != null && !s.edu.app.told),
+  text(s) {
+    const a = s.edu.app, r = a.r;
+    if (!r) return `지원한 ${meSchL(a).length > 1 ? '두 곳 모두' : '곳에'} 떨어졌다.${a.dr ? ' 형편 밖 학교는 장학금을 받을 만큼 잘해야 다닐 수 있었다.' : ''}\n\n3월부터 집 근처 일반고에 다닌다.`;
+    const sc = s.w.S[r[0]], D = SCH_D[r[1]], fee = SCH_TY[sc.ty].fee;
+    return `${sc.n} ${D.d.n}에 합격했다!${meSchL(a).length > 1 ? ` (${r[3] + 1}지망)` : ''}${r[2] ? (fee ? ` 입학 장학금으로 학비를 ${r[2] === 2 ? '모두' : '절반'} 받는다.` : ' 장학생으로 뽑혔다.') : ''}\n\n3월부터 ${sc.n}에 다닌다. ${josa(D.d.k.map(k => SKILLS[k].n).join(' · '), '은는')} 학교 수업으로 더 빨리 는다.`;
+  },
+  ch: s => [{ t: s.edu.app.r ? '좋다!' : '알겠다', f: s => {
+    const a = s.edu.app, r = a.r;
+    a.told = 1;
+    if (!r) return '' + fx(s, { stress: 5 });
+    const sc = s.w.S[r[0]], D = SCH_D[r[1]].d, K = D.k.filter(k => k !== 'study');
+    milestone(s, `${sc.n} ${D.n}에 합격했다.`);
+    return (K.length && !K.some(k => has(me(s), k)) ? learnMe(s, K[0]) : '') + fx(s, { stress: -6 });
+  } }],
 });
 E({
   // v219: 방학 달(1 · 7 · 8월)에만, 이미 직업(연습생은 빼고)이 있으면 나오지 않는다

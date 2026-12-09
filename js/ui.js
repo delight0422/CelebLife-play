@@ -1423,6 +1423,8 @@ function renderJobsCard() {
   // 역할 아래: 구직활동 · 회사 설립 · 공개 예정 작품 · 맡은 작품 · 광고 · 논란 · 자숙 · 결과를 기다리는 곳
   // v244: 나이가 안 되면 숨긴다 — 구직활동은 가장 이른 지원(아역 배우 오디션)이 열리는 8세부터, 회사 설립은 성인(19세)부터 (20세에 차릴 수 있다)
   let m = typeof jobApplies === 'function' && age(s) >= G2_APPLY_AGE ? `<button type="button" class="g2-add" id="btn-applyjob" data-panel="applyjob"><em>📝</em>구직활동</button>` : '';
+  // v308: 고등학교 지원서 (중3 9월 ~ 11월 입시 전 — school.js panel_hsapp)
+  if (typeof meSchOpen === 'function' && meSchOpen(s)) { const a = s.edu.app; m = `<button type="button" class="g2-add" data-panel="hsapp">${a.ok ? '' : '<i class="rdot"></i>'}<em>🏫</em>고등학교 지원서<small>${a.ok ? '냈다' : meSchL(a).length ? `${meSchL(a).length}곳 적음` : '아직 비어 있음'} · 11월 입시</small></button>` + m; }
   if (!trackOn(s, 'agency') && typeof CO_SEED !== 'undefined' && age(s) >= G2_CO_AGE) {
     // v262: 못 차리는 까닭(v263: 경력이 모자라면 '업계에 너무 무지하다' · 시작 금액)을 그대로 보인다. 차릴 수 있으면 차릴 수 있는 분야 가운데 가장 싼 시작 금액
     const w = coFoundWhy(s); m += w ? `<div class="g2-add lk"><em>🏢</em>회사 설립<small>${U.esc(w)}</small></div>` : `<button type="button" class="g2-add" data-cofound="new"><em>🏢</em>회사 설립<small>시작 금액 ${fmtWon(coFoundMin(s))}부터</small></button>`;
@@ -2054,7 +2056,8 @@ function renderPanel() {
   const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
-  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group'); // 회사 창은 넓게 (v131)
+  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp'); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
+  $('#pcard').classList.toggle('hsa', k === 'hsapp');
   // v205: 메뉴 · 세이브 코드 창은 작게 그대로 (v288: 백업 창도)
   $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode' || k === 'bak');
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)

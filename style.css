@@ -2302,3 +2302,47 @@ button.g2-wr:hover span { text-decoration: underline; }
   .rw-list { max-height: none; }
   .fw-r { flex-wrap: wrap; }
 }
+/* v308: 고등학교 지원서 창 (school.js panel_hsapp) · 왼쪽 '🏫 고등학교 지원서' */
+#g2 .g2-add { position: relative; }
+#g2 .g2-add > .rdot { top: -2px; left: 8px; right: auto; }
+#pcard.hsa { max-width: min(1280px, 100%); }
+.hsa-sub { color: var(--muted); font-size: var(--fs-2); margin-bottom: var(--sp-3); }
+.hsa-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.hsa-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+.hsa-list { display: flex; flex-direction: column; gap: 6px; }
+.hsa-sc { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--card); font: inherit; text-align: left; cursor: pointer; color: var(--ink); }
+.hsa-sc:hover { border-color: var(--violet); }
+.hsa-sc.on { border-color: var(--violet); box-shadow: 0 0 0 2px var(--violet-soft); }
+.hsa-sc.off:not(.on) { opacity: .6; }
+.hsa-sc .ic { font-size: 20px; }
+.hsa-sc b { display: block; font-size: var(--fs-3); }
+.hsa-sc small { color: var(--muted); font-size: var(--fs-1); }
+.hsa-sc .tg { margin-left: auto; font-size: var(--fs-1); font-weight: 800; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.hsa-sc .tg.w1 { background: var(--violet); color: #fff; }
+.hsa-sc .tg.w2 { background: var(--violet-soft); color: var(--violet); }
+.hsa-sc .tg.no { background: #f4f1f8; color: var(--muted); }
+.hsa-d { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.hsa-dh { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.hsa-dh b { font-size: var(--fs-4); }
+.hsa-chips, .hsa-co { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.hsa-chip { background: #f6f3fb; border-radius: 999px; padding: 3px 10px; font-size: var(--fs-1); font-weight: 700; }
+.hsa-chip i { font-style: normal; color: var(--muted); font-weight: 600; margin-right: 4px; }
+table.hsa-t { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
+table.hsa-t th { text-align: left; color: var(--muted); font-weight: 700; padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.hsa-t td { padding: 7px 6px; border-bottom: 1px solid #f2eff7; vertical-align: middle; }
+table.hsa-t td.hsa-bt { white-space: nowrap; text-align: right; }
+table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
+.hsa-pp { font-weight: 800; } .hsa-pp.hi { color: #1f9d6b; } .hsa-pp.lo { color: var(--red); }
+.hsa-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: #f6f3fb; }
+.hsa-w { flex: 1; min-width: 0; background: var(--card); border-radius: 10px; padding: 6px 12px; font-size: var(--fs-2); border: 1px solid var(--line); }
+.hsa-w small { display: block; color: var(--muted); font-size: var(--fs-1); }
+.hsa-w.hsa-wt { flex: .45; }
+@media (max-width: 760px) {
+  .hsa-grid { grid-template-columns: 1fr; }
+  .hsa-bar { flex-wrap: wrap; }
+  .hsa-w { flex: 1 1 100%; }
+  table.hsa-t th:nth-child(3), table.hsa-t td:nth-child(3), table.hsa-t th:nth-child(4), table.hsa-t td:nth-child(4) { display: none; }
+  table.hsa-t td.hsa-bt { white-space: normal; }
+  table.hsa-t td.hsa-bt .btn { display: block; margin: 2px 0 0 auto; }
+  table.hsa-t td.hsa-bt .btn + .btn { margin-left: auto; }
+}
