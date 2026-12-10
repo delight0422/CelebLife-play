@@ -1063,7 +1063,7 @@ function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [t
 function coWLv(r, job, k) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * SCOUT_W + v('compose') * (1 - SCOUT_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : v('scout'); }
 function coWOk(s, r, job, k, y) {
   const a = y - r.by;
-  if (s.people[r.id] || r.st === 2 || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct) return false;
+  if (s.people[r.id] || r.st === 2 || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va) return false;
   if (r.sj && !(CO_SW.ms[job] || '').includes(r.sj)) return false;
   return coWKs(job, k).every(kk => r.sk[kk]);
 }

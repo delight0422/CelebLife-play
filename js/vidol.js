@@ -22,7 +22,8 @@ const VI_CAP = { kr: 200e4, jp: 400e4 };
 function viT(s) { return s.tracks.vidol; }
 function viOn(s) { return trackOn(s, 'vidol'); }
 function viAgOf(t) { return AG[t.corp] || { tier: 1, n: t.corpN || '', mkt: 'kr' }; }
-function viPeople(s, ids) { return (ids || []).map(id => s.people[id]).filter(p => p && p.alive && p.vi); }
+//   v323: 졸업한 선배 (vi.gone — npc.js vrEnd)는 빼고
+function viPeople(s, ids) { return (ids || []).map(id => s.people[id]).filter(p => p && p.alive && p.vi && !p.vi.gone); }
 function viMates(s, t) { return viPeople(s, t.mates); }
 function viSeniors(s, t) { return viPeople(s, t.seniors); }
 function viName(x) { return x.vi ? x.vi.given : x.name; }
@@ -50,14 +51,15 @@ function viTarget(ap, jp) { const raw = Math.pow(10, (ap + YT_REACH) / 16), cap 
 // ───── 동기·선배 (업계 사람) ─────
 // 같은 회사 버츄얼 아이돌. x.vi = { given: RP 이름, ch: 채널, ag, gen, subs, ap: 매력, d3 }
 // v286: x0 — 이미 있는 사람 (동기는 버츄얼 지망생 가운데 회사가 뽑은 사람 — npc.js tpVtMate)
-function viMakeNpc(s, ag, gen, senior, x0) {
+//   v323: given0 — 이미 있는 활동 이름 (소속사 기수 명단의 선배 — npc.js vrSenior)
+function viMakeNpc(s, ag, gen, senior, x0, given0) {
   const x = x0 || makeIndustry(s, '버튜버', { age: senior ? U.int(21, 32) : U.int(17, 26), aff: senior ? 40 : 50 });
-  const given = vtRpName(x.g);
+  const given = given0 || vtRpName(x.g);
   const sk = viNpcSk(x), C = VI_CORP;
   const ap = sk * 0.8 + C.edit + VI_AV[ag.tier] * C.av + ag.tier * C.tier + (x.tal.star - 50) * 0.3 + U.normal(0, 4) + (senior ? C.d3 : 0);
   const subs = senior ? Math.round(viTarget(ap, ag.mkt === 'jp') * U.fl(0.5, 1)) : 0;
   x.vi = { given, ch: given, ag: ag.id, gen, subs, ap, d3: !!senior && subs >= VI_3D[ag.tier] };
-  (s.usedNames = s.usedNames || []).push(given);
+  if (!given0) (s.usedNames = s.usedNames || []).push(given);
   return x;
 }
 // 동기 · 선배의 방송 실력 (매력 ap의 특기 몫 — 예능 · 노래)
@@ -81,7 +83,8 @@ function viCoInfo(s, ag) {
   const F = s.flags.viCo = s.flags.viCo || {};
   return F[ag.id] = F[ag.id] || { g0: U.int(1, 2) + ag.tier - 1, rate: 0.8 + ag.tier * 0.2 };
 }
-function viCoGen(s, ag) { const c = viCoInfo(s, ag); return c.g0 + Math.floor(Math.max(0, age(s) - 14) * c.rate); }
+//   v323: 세계가 있으면 세계의 달력 해로 센다 (npc.js vrGen — 다음 생에도 이어진다)
+function viCoGen(s, ag) { if (typeof vrGen === 'function' && wOn(s)) return vrGen(s, ag, calY(s)); const c = viCoInfo(s, ag); return c.g0 + Math.floor(Math.max(0, age(s) - 14) * c.rate); }
 // 지금 활동 중인 선배 수: 기수마다 3~4명, 오래된 기수일수록 졸업한 사람이 많다
 function viSeniorN(s, ag, gen) {
   const c = viCoInfo(s, ag); let n = 0;
@@ -130,7 +133,9 @@ function viStart(s, agId, cut, months, carry) {
   }
   s.flags.viGen = s.flags.viGen || {};
   const gen = s.flags.viGen[agId] = Math.max(viCoGen(s, ag), s.flags.viGen[agId] || 0) + 1;
-  const t = s.tracks.vidol = { st: 'prep', corp: agId, corpN: ag.n, cut, contract: months, months: 0, prepM: 0, need: U.int(VI_PREP[0], VI_PREP[1]), left: 3, gen, av: VI_AV[ag.tier], d3: false, tier: old.tier || 0, lives: old.lives || 0, songs: 0, subs: 0, peak: 0, carry, mates: [], seniors: [], seniorN: viSeniorN(s, ag, gen), jp: ag.mkt === 'jp', sn: null, hist: old.hist || [] };
+  //   v323: 내 기수는 세계에도 적는다 (다음 생에도 그 기수에 소속사 명단 사람을 넣지 않게 — npc.js vrMine)
+  if (wOn(s)) { const M = s.w.vmy = s.w.vmy || {}; (M[agId] = M[agId] || []).push(gen); }
+  const t = s.tracks.vidol = { st: 'prep', corp: agId, corpN: ag.n, cut, contract: months, months: 0, prepM: 0, need: U.int(VI_PREP[0], VI_PREP[1]), left: 3, gen, av: VI_AV[ag.tier], d3: false, tier: old.tier || 0, lives: old.lives || 0, songs: 0, subs: 0, peak: 0, carry, mates: [], seniors: [], seniorN: viSenN0(s, ag, gen), jp: ag.mkt === 'jp', sn: null, hist: old.hist || [] };
   // 먼저 붙어서 기다리던 동기가 있을 수 있다
   for (let i = U.int(0, 2); i > 0; i--) viAddMate(s, t, true);
   return `${ag.n} ${gen}기 버츄얼 아이돌로 데뷔를 준비하게 됐다. (${yrs(months)} · 회사 몫 ${pctN(cut)})` + note + ` ${viMateLine(s, t)}`;
@@ -145,11 +150,21 @@ function viAddMate(s, t, quiet) {
 }
 function viMateLine(s, t) { const n = t.mates.length + 1, m = t.need || VI_PREP[0]; return n >= VI_GEN_N ? `${t.gen}기 ${VI_GEN_N}명이 다 모였다. 회사 트레이닝 ${m}개월을 마치면 데뷔한다.` : `${t.gen}기는 지금 ${n}/${VI_GEN_N}명이다. 동기가 다 모이고 회사 트레이닝 ${m}개월을 마치면 데뷔한다.`; }
 // 처음 보는 선배: 데뷔할 때 인사한 선배 몇 명부터 알고, 합방을 하며 더 알게 된다 (활동 중인 선배 수까지)
+// v323: 세계에 소속사 기수 명단이 있으면 그 명단의 앞 기수 사람 (npc.js vrSenior — 세계 사람 그대로, 활동 이름 · 기수도). 남은 선배가 없으면 null
 function viAddSenior(s, t) {
-  const x = viMakeNpc(s, viAgOf(t), U.int(1, Math.max(1, t.gen - 1)), true);
+  const ag = viAgOf(t);
+  let x;
+  if (typeof vrOn === 'function' && vrOn(s) && AG[t.corp]) {
+    const o = vrSenior(s, ag, t.gen, (t.seniors || []).concat(t.mates || []));
+    if (!o) return null;
+    x = o.x;
+    //   구독자는 데뷔한 지 오래될수록 (막 데뷔한 선배는 작게 — 켄고 검수)
+    if (!x.vi || x.vi.ag !== ag.id || x.vi.gone) { viMakeNpc(s, ag, o.r.vg, true, x, o.r.vn); x.vi.subs = Math.round(x.vi.subs * U.clamp(0.3 + (calY(s) - o.r.vy) * 0.2, 0.3, 1)); x.vi.d3 = x.vi.subs >= VI_3D[ag.tier]; }
+  } else x = viMakeNpc(s, ag, U.int(1, Math.max(1, t.gen - 1)), true);
   t.seniors.push(x.id); meetAt(s, x, `${t.corpN} 선배`, 'vidol', t.corpN);
   return x;
 }
+function viSenN0(s, ag, gen) { if (typeof vrEnsure === 'function' && wOn(s)) vrEnsure(s); return typeof vrOn === 'function' && vrOn(s) && AG[ag.id] ? vrSenN(s, ag, gen) : viSeniorN(s, ag, gen); }
 // 데뷔 준비가 끝나면: 방송 컨셉 → 채널·RP 이름 → 동기들과 함께 데뷔
 E({
   id: 'vi_cat', cat: '데뷔 준비', title: '방송 컨셉', tag: 'career',
@@ -187,15 +202,15 @@ function viDebut(s, given, nick) {
   t.sn = { sur: '', given, nick, self: false };
   (s.usedNames = s.usedNames || []).push(given);
   while (t.mates.length < VI_GEN_N - 1) viAddMate(s, t, true);
-  if (t.seniorN == null) t.seniorN = viSeniorN(s, ag, t.gen);
-  while (t.seniors.length < Math.min(3, t.seniorN)) viAddSenior(s, t);
+  if (t.seniorN == null) t.seniorN = viSenN0(s, ag, t.gen);
+  for (let i = 0; t.seniors.length < Math.min(3, t.seniorN) && i < 6; i++) if (!viAddSenior(s, t)) break;
   // 첫 구독자: 회사 크기 + 내 팬 일부 + 따라온 구독자
   const start = ag.tier * 2500 + Math.round(s.fans.kr * 0.05) + (t.carry || 0);
   delete t.carry;
   for (const x of viMates(s, t)) x.vi.subs = Math.round(ag.tier * 2500 * U.fl(0.7, 1.3));
   Object.assign(t, { st: 'active', ch: given, cat: t.cat || '게임 방송', subs: start, months: 0, peak: start, debutT: s.t });
   milestone(s, `${age(s)}세에 ${t.corpN} ${t.gen}기 버츄얼 아이돌 ${qn(given, '라는')} 이름으로 데뷔했다.`);
-  return `${t.corpN} ${t.gen}기 ${given}${josa(given, '으로').slice(given.length)} 데뷔했다! 동기 ${josa(viMates(s, t).map(viName).join(', '), '과와')} 함께다.${t.seniorN ? ` 활동 중인 선배는 ${t.seniorN}명이다.` : ` ${t.corpN}의 첫 기수다.`} 일정에 버츄얼 아이돌 활동을 넣어야 방송을 한다.`;
+  return `${t.corpN} ${t.gen}기 ${given}${josa(given, '으로').slice(given.length)} 데뷔했다! 동기 ${josa(viMates(s, t).map(viName).join(', '), '과와')} 함께다.${t.seniorN ? ` 활동 중인 선배는 ${t.seniorN}명이다.` : t.gen > 1 ? ' 지금 활동 중인 선배는 없다.' : ` ${t.corpN}의 첫 기수다.`} 일정에 버츄얼 아이돌 활동을 넣어야 방송을 한다.`;
 }
 
 // ───── 할 일 ─────

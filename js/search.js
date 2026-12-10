@@ -58,6 +58,8 @@ function srNow(s, x, L) {
   if (!L.pool && r.ij != null) o.push(`학원 ${srSkN(r.ik)} 강사`);
   if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(`${MS_J[r.sj].n} (참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
   if (!L.pool && r.tm && npcOn(s)) { const n = s.npc.L.find(z => z.id === r.tm); if (n) o.push(`${NPC_F[n.f].n} 「${n.n}」`); }
+  //   v323: 버츄얼 소속사 기수 명단 (npc.js vrAdd)
+  if (!L.pool && r.va && AG[r.va]) o.push(`${AG[r.va].n} ${r.vg}기 버츄얼 아이돌 「${r.vn}」`);
   if (L.pool && r.ag && AG[r.ag]) o.push(`${AG[r.ag].n} 연습생`);
   const g = r.hs && r.hs[9] == null ? schGr(s, r) : 0;
   if (g >= 1 && g <= 3 && schOn(s) && s.w.S[r.hs[0]]) o.push(`${s.w.S[r.hs[0]].n} ${g}학년`);
@@ -120,6 +122,8 @@ function srPastLines(s, r) {
   for (const e of r.h || []) { const t = s.w.T && s.w.T[e[2]], n = !t && npcOn(s) ? s.npc.L.find(z => z.id === e[2]) : null, f = t || n; if (f) o.push([e[0], `${e[0]}~${e[1] || ''}년 ${NPC_F[f.f] ? NPC_F[f.f].n : ''} 「${f.n}」`]); }
   //   v316: 음악 쪽 스태프 ([시작, 끝, '', 특기, 하는 일 이름])
   for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : e[2] === '' && e[4] ? `${e[0]}~${e[1]}년 ${e[4]}` : `${e[0]}~${e[1]}년 ${e[2]} ${srSkN(e[3])} ${e[4] ? '선생님' : '트레이너'}`]);
+  //   v323: 버츄얼 아이돌 ([데뷔한 해, 끝난 해, 소속사, 기수, 활동 이름])
+  for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${AG[e[2]] ? AG[e[2]].n : ''} ${e[3]}기 버츄얼 아이돌 「${e[4]}」`]);
   return o.sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 function srPHTML(s, id) {
@@ -191,7 +195,7 @@ function srSHTML(s, id) {
   h += srSec('학과') + infoTable(DR) + (ty.d.some(d => ad[d.id]) ? `<p class="hint">지원은 한 사람이 두 곳까지 해요. 다른 곳에 붙었거나 형편이 안 되는 사람은 합격자에 들지 않아서, 지원이 많아도 미달일 수 있어요.</p>` : '');
   // 학년마다 반 · 재학생
   const GR = [1, 2, 3].map(g => { const L = St[g], c = new Set(L.map(r => r.hs[4]).filter(Boolean)).size; return [`${g}학년`, `${L.length}명${c ? ` · ${c}반` : ''}`]; });
-  const debut = wOn(s) ? Object.values(s.w.P).filter(r => r.hs && r.hs[0] === sc.id && (r.tm || (r.h && r.h.length))).length : 0;
+  const debut = wOn(s) ? Object.values(s.w.P).filter(r => r.hs && r.hs[0] === sc.id && (r.tm || r.va || (r.h && r.h.length) || (r.vh && r.vh.length))).length : 0;
   GR.push(['졸업생', `${sc.gn || 0}명${s.w.g0 ? ` (${s.w.g0}년 졸업부터)` : ' (첫 졸업은 2월)'}`], ['데뷔한 사람', `${debut}명 (재학생 · 졸업생)`]);
   h += srSec('학생', St[1].length + St[2].length + St[3].length) + infoTable(GR);
   // 15장 기록
