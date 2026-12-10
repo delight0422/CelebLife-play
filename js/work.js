@@ -44,8 +44,9 @@ function makeIndustry(s, job, o = {}) {
 function industry(s, job, f) { return people(s, p => p.job === job && p.ind && !p.coT && (!f || f(p))); }
 // 업계 사람 고르기: 이미 아는 업계 사람이 있으면 다시 만나기도 한다
 //   v318: 세계 스태프 일(작곡가 · 작사가 · 프로듀서 · 안무가 · 연출감독 · 시나리오 작가 · 애니메이션 감독 · 애니메이터 · 편집자)은 세계의 사람 (npc.js msReal)
+//   v321: 배우 · 성우도 세계의 사람 (npc.js wActReal — 업계 배우 · 일 없는 세계 사람)
 function pickIndustry(s, job, f, reuse = 0.55) {
-  const w = typeof msReal === 'function' ? msReal(s, job, f, reuse) : null;
+  const w = typeof msReal === 'function' ? msReal(s, job, f, reuse) || (typeof wActReal === 'function' ? wActReal(s, job, f, reuse) : null) : null;
   if (w) return w;
   const have = industry(s, job, f);
   if (have.length && U.chance(reuse)) return U.pick(have);

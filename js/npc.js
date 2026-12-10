@@ -1522,6 +1522,8 @@ function npcWdName(s, f, r) {
   for (let i = 0; i < 40; i++) { n = gen(); if (!nameTaken(n) && !s.npc.L.some(x => x.n === n) && n !== me(s).name) break; }
   return n;
 }
+// v321: 내 작품에 나온 무명 배우 · 성우 (세계 사람으로 만든 업계 사람 — 내 회사 사람이 아닌)도 그 분야 업계 신인이 될 수 있다 (그 사람 그대로)
+function npcWdMet(x, f) { return x.ind && !x.coT && x.alive !== false && typeof WA !== 'undefined' && WA.f[x.job] === f; }
 function npcWDebut(s, f) {
   const y = calY(s);
   let r = null, v = 0;
@@ -1541,7 +1543,7 @@ function npcWDebut(s, f) {
     const C = [], CR = [], cr = NPC_WD.cr[f] || [], nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), lv = q => npcWdLv(q, ks, f, s);
     for (const id in s.w.P) {
       const q = s.w.P[id], a = y - q.by;
-      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || s.people[id] || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
+      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || s.people[id] && !npcWdMet(s.people[id], f) || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
       C.push(q);
       if (typeof schCrOf === 'function' && cr.includes(schCrOf(q.hs))) CR.push(q);
     }
@@ -1877,6 +1879,9 @@ function wEnd(s, n, why) {
     (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, y, n.id]);
     delete r.tm; delete r.ys;
     if (why === 'out') r.st = 1;
+    //   v321: 진짜 사람이 된 업계 배우 · 성우는 직업도 '은퇴'로 (켄고 검수: '배우'로 남아 캐스팅 후보 · 함께 나오는 배우로 계속 나왔다 — v318 스태프 msEnd와 같게)
+    const x = s.people[id];
+    if (x && x.ind && !x.coT && typeof WA !== 'undefined' && WA.f[x.job] === n.f) x.job = '은퇴';
   }
 }
 // ───── v292: 세계 사람의 나이 듦과 죽음 (해마다 — game.js onNewYear → wYear) ─────
@@ -2196,6 +2201,57 @@ function msReal(s, job, f, reuse) {
   const J = MS_J[j], r = msFree(s, J.k, J.lv[0] - 15, 100, o => (!J.l2 || (s.w.P[o.id].sk[J.k2] && s.w.P[o.id].sk[J.k2][0] >= J.l2)) && (!f || f(o)));
   if (r) return msMake(s, j, r);
   return met.length ? msSync(s, U.pick(met)) : null;
+}
+// ───── v321 (14-5): 지어낸 사람 걷어 내기 ④ — 배우 · 성우는 세계의 사람 ─────
+// 사용자 (2026-12-10): "걷어 내기 ④". 내 회사 작품의 캐스팅 후보 (studio.js coCastPool) · 내 연기 · 연출 작품에 함께 나오는 배우 (work.js pickIndustry → wActReal)
+//   이름난 배우 · 성우: 업계 인물 (s.npc.L 배우 · 성우 — 세계 기록 n.pi[0], 쉬는 중이 아닌 사람). 이름값은 예전 makeIndustry 식 (연기 실력으로) × 인기
+//     (예전에는 0.3~1.5배를 무작위로 — 이제 인기 1이면 0.3배 · 99면 1.5배)
+//   무명 배우: 일 없는 세계 사람 가운데 연기 특기가 lo 넘는 사람 (msFree — 꿈을 접은 사람 · 은퇴한 사람). 이름값은 같은 식 × fu (예전 무작위의 가장 낮은 쪽)
+//   신인 (꼭 해 준다): 지난 활동(h)이 없는 일 없는 사람, 연기 rlo 넘음. 이름값 × fr (예전처럼 20~300 안)
+//   이미 만난 사람은 그대로 다시 (업계 인물이면 지금 인기로 이름값을 맞춘다 — wActSync)
+//   np: 캐스팅 후보 한 자리에 업계 인물을 먼저 볼 몫 · co: 함께 나오는 배우가 업계 인물일 몫 (나머지는 무명 배우)
+const WA = { f: { '배우': 'actor', '성우': 'voice' }, lo: 35, rlo: 20, fu: 0.3, fr: 0.1, np: 0.6, co: 0.4 };
+function wActFame(lv, m) { return Math.round(Math.pow(10, 1.5 + lv / 30) * m); }
+function wActLv(x) { return x.sk && x.sk.acting ? x.sk.acting.lv : 0; }
+// 업계 배우 · 성우 기록 → 진짜 사람. 처음이면 만든다 (세계 기록의 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 특기 그대로)
+//   특기를 모르는 처음 세계의 인물은 업계 기록의 실력(n.sk — 업계에서 쓰는 그 사람의 실력)을 연기로 (켄고 검수: makeIndustry가 35~85에서 아무렇게나 정했다)
+function wActNpc(s, n, job) {
+  const id = n.pi[0], r = s.w.P[id];
+  let x = s.people[id];
+  if (!x) {
+    x = makeIndustry(s, job, { id, name: r.n, g: r.g, by: r.by }); wApply(s, x, r); wRealSk(s, x, r);
+    if (!(r.sk && r.sk.acting) && n.sk != null) { const l = Math.round(U.clamp(n.sk, 1, 100)); if (!has(x, 'acting')) learnSkill(s, x, 'acting', l); Object.assign(x.sk.acting, { lv: l, best: l, pot: Math.max(l, x.sk.acting.pot || 0) }); }
+  }
+  else if (r && r.sk && r.sk.acting) wRealSk(s, x, r);
+  x.fame = wActFame(wActLv(x), 0.3 + 1.2 * U.clamp(n.pop || 1, 1, 99) / 99);
+  return x;
+}
+function wActNpcOf(s, x, job) { return WA.f[job] && npcOn(s) ? npcList(s, WA.f[job]).find(n => n.pi && n.pi[0] === x.id) : null; }
+function wActSync(s, x, job) { const n = wOn(s) && wActNpcOf(s, x, job); return n && s.w.P[x.id] ? wActNpc(s, n, job) : x; }
+// 업계 배우 · 성우 가운데 ok(세계 기록, 진짜 사람이면 그 사람)를 지나는 사람
+function wActNpcs(s, job, ok) {
+  return npcList(s, WA.f[job]).filter(n => { const id = n.pi && n.pi[0], r = id && s.w.P[id]; return n.ph !== 'rest' && r && !r.m && r.st !== 2 && (!ok || ok(r, s.people[id])); });
+}
+// 일 없는 세계 사람 가운데 연기 lo 넘는 사람 하나 (g 성별 · a0~a1살 · rk면 업계 활동(h)도 지난 일(th — 트레이너 · 스태프 · 강사)도 없는 사람 · no에 든 사람은 빼고 · f — { id, g, by })
+function wActFree(s, lo, g, a0, a1, rk, no, f) {
+  return msFree(s, 'acting', lo, 100, o => (!g || o.g === g) && !(no || []).includes(o.id) && (!rk || !(s.w.P[o.id].h || []).length && !(s.w.P[o.id].th || []).length) && (!f || f(o)), a0, a1);
+}
+function wActMake(s, job, r, m) {
+  const x = makeIndustry(s, job, { id: r.id, name: r.n, g: r.g, by: r.by, fame: wActFame(r.sk.acting[0], m) });
+  wApply(s, x, r); wRealSk(s, x, r);
+  return x;
+}
+// work.js pickIndustry가 부른다: 내 연기 · 연출 작품에 함께 나오는 배우 (배우 · 성우가 아니면 null — 예전대로)
+//   이미 만난 배우 (reuse) → 업계 배우 (co) → 무명 배우 → 남은 쪽
+function wActReal(s, job, f, reuse) {
+  if (!WA.f[job] || !wOn(s) || !npcOn(s)) return null;
+  const ok = x => x.alive !== false && (!f || f(x)), met = industry(s, job, ok);
+  if (met.length && U.chance(reuse)) return wActSync(s, U.pick(met), job);
+  const C = wActNpcs(s, job, (r, x) => x ? !x.coT && ok(x) : !f || f({ id: r.id, g: r.g, by: r.by }));
+  if (C.length && U.chance(WA.co)) return wActNpc(s, U.pick(C), job);
+  const r = wActFree(s, WA.lo, null, 20, 60, false, null, f);
+  if (r) return wActMake(s, job, r, WA.fu);
+  return C.length ? wActNpc(s, U.pick(C), job) : met.length ? wActSync(s, U.pick(met), job) : null;
 }
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)

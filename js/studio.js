@@ -82,7 +82,22 @@ function coPKindN(P) { return coPK(P).n; }
 // 창 왼쪽 위 (v186): '작품 기획 - 드라마' · '작품 기획 - TV 애니'. 종류를 고르기 전에는 '작품 기획 - 영상' · '작품 기획 - 애니메이션'. 배우 섭외는 '캐스팅 - 드라마'
 function coCat(d, ani, pre) { const P = d && d.P, K = P && P.kind && (P.f === 'anime' ? A_KIND : V_KIND)[P.kind]; return `${pre || '작품 기획'} - ${K ? K.n : (P ? P.f === 'anime' : ani) ? '애니메이션' : '영상'}`; }// 창 왼쪽 위 (v186): '작품 기획 - 드라마' · '작품 기획 - TV 애니'. 종류를 고르기 전에는 '작품 기획 - 영상' · '작품 기획 - 애니메이션'. 배우 섭외는 '캐스팅 - 드라마'function coCat(d, ani, pre) { const P = d && d.P, K = P && P.kind && (P.f === 'anime' ? A_KIND : V_KIND)[P.kind]; return `${pre || '작품 기획'} - ${K ? K.n : (P ? P.f === 'anime' : ani) ? '애니메이션' : '영상'}`; }
 // 목록 고정 (v182): 회사마다 6개월 동안 같은 목록 (key마다 처음 부를 때 gen으로 만든다)
-function coMkt(s, t, key, gen) { const per = Math.floor(s.t / 6); if (!t.mkt || t.mkt.per !== per) t.mkt = { per, L: {} }; return t.mkt.L[key] || (t.mkt.L[key] = gen()); }
+function coMkt(s, t, key, gen) { const per = Math.floor(s.t / 6); if (!t.mkt || t.mkt.per !== per) { coCastEnd(s, t); t.mkt = { per, L: {} }; } return t.mkt.L[key] || (t.mkt.L[key] = gen()); }
+// v321: 지난 6개월 캐스팅 후보 가운데 만나지도 (rel '업계' 그대로) 섭외하지도 않은 세계 사람은 세계로 돌려보낸다 (내 회사 직원 지원자 coClean과 같게)
+//   켄고 검수: 진짜 사람이 되면 세계의 한 해(나이 듦 · 세상을 떠남) · 다른 일 (트레이너 · 선생님 · 직원 지원자 · 업계 데뷔) · 보관함에서 빠진 채로 쌓였다
+//   남기는 사람: 회사 기록(작품 · 출연 · 거절 — 지난 후보 목록 t.mkt는 빼고) · 대기 중인 창 (기획 중인 작품)에 번호가 있는 사람, 세계 기록이 없는 사람 (예전 저장의 즉석 인물)
+function coCastEnd(s, t) {
+  if (!t.mkt || !t.mkt.L || !wOn(s)) return;
+  const ids = new Set();
+  for (const k in t.mkt.L) { const o = t.mkt.L[k]; if (k.startsWith('cast:') && o) for (const id of (o.ids || []).concat(o.rk || [])) ids.add(id); }
+  if (!ids.size) return;
+  const keep = JSON.stringify(Object.assign({}, t, { mkt: null })) + JSON.stringify(s.pending || null) + JSON.stringify(s.queue || null);
+  for (const id of ids) {
+    const x = s.people[id];
+    if (!x || !x.ind || x.rel !== '업계' || x.coT || x.co || !s.w.P[id] || keep.includes(`"${id}"`)) continue;
+    wSeen(s, x); delete s.people[id];
+  }
+}
 // 시장에서 산 작품은 목록에서 뺀다 (제작을 시작할 때)
 function coMktUse(t, P) { const L = P.mk && t.mkt && t.mkt.L[P.mk]; const m = Array.isArray(L) && L.find(x => x.id === P.mkId); if (m) m.used = 1; }
 // 받아 줄지: 사람(곳)마다 그해 정해진 수(0~1)가 섭외 가능성보다 작으면 받는다. 같은 해에 다시 물어도 같은 답 (가능성이 오르면 바뀔 수 있다)
@@ -294,18 +309,44 @@ function coPjPpl(s, P) { const L = []; const add = (id, r) => { if (id && id !==
 // 성별 조건(P.need, 작품마다)을 채워야 다음으로 넘어간다
 // v182: 후보는 회사마다 6개월 동안 같다 (coCastPool). 거절한 사람은 흐리게 남고, 새 사람이 더 들어오지 않는다. 신인(꼭 해 준다)이 남녀 몇 명씩 있어 조건은 언제나 채울 수 있다
 //   영상 주연 후보는 나이대가 비슷하다 (가운데 나이 ±3세, 성우는 상관없다)
+// v321: 후보는 세계의 사람 (npc.js 'v321' 구역 — 이미 만난 배우 35% · 업계 배우 · 성우 · 일 없는 세계 사람 가운데 연기를 하는 무명 배우). 맞는 사람이 모자라면 후보가 그만큼 적다
+//   신인은 업계 활동도 지난 일도 없는 일 없는 세계 사람 (주연은 나이대 → 가까운 나이, 조연은 19~27 → 18~35살). 세계에 아무도 없을 때만 예전처럼 새 사람 (성별 조건을 언제나 채울 수 있게)
 function coRookieFee(P, role) { return Math.round(coPK(P).cast * (role === 'lead' ? 0.3 : 0.15) / 1e5) * 1e5; }
 function coCastPool(s, t, P, role) {
   const f = coPF(P), ani = f === 'anime', job = ani ? '성우' : '배우', lead = role === 'lead';
   return coMkt(s, t, `cast:${f}:${P.kind}:${role}`, () => {
     const band = !ani && lead ? (a => [a - 3, a + 3])(U.int(23, 38)) : null, inBand = x => !band || (pAge(s, x) >= band[0] && pAge(s, x) <= band[1]);
     const L = [], ok = y => y.alive !== false && y.id !== s.me && !L.includes(y) && inBand(y) && has(y, 'acting');
+    const W = wOn(s) && npcOn(s) && typeof wActNpc === 'function', y0 = calY(s), inB = r => !band || y0 - r.by >= band[0] && y0 - r.by <= band[1];
     const known = people(s, x => x.job === job && ok(x));
-    if (known.length) L.push(U.pick(known));
-    const pickG = g => { const have = industry(s, job, y => gNn(y) === g && ok(y)); return have.length && U.chance(0.35) ? U.pick(have) : makeIndustry(s, job, Object.assign({ g }, band ? { age: U.int(band[0], band[1]) } : {})); };
-    while (L.length < (lead ? 6 : 8)) { const nm = L.filter(x => gNn(x) === '남').length, nf = L.length - nm; L.push(pickG(nm < nf ? '남' : nf < nm ? '여' : U.pick(['남', '여']))); }
+    if (known.length) L.push(W ? wActSync(s, U.pick(known), job) : U.pick(known));
+    const pickG = g => {
+      const have = industry(s, job, y => gNn(y) === g && ok(y));
+      if (!W) return have.length && U.chance(0.35) ? U.pick(have) : makeIndustry(s, job, Object.assign({ g }, band ? { age: U.int(band[0], band[1]) } : {}));
+      if (have.length && U.chance(0.35)) return wActSync(s, U.pick(have), job);
+      const no = L.map(x => x.id), C = wActNpcs(s, job, (r, x) => r.g === g && inB(r) && !no.includes(r.id) && (!x || ok(x) && !x.coT));
+      if (C.length && U.chance(WA.np)) return wActNpc(s, U.pick(C), job);
+      const r = wActFree(s, WA.lo, g, band ? band[0] : 20, band ? band[1] : 60, false, no);
+      if (r) return wActMake(s, job, r, WA.fu);
+      return C.length ? wActNpc(s, U.pick(C), job) : have.length ? wActSync(s, U.pick(have), job) : null;
+    };
+    for (let i = 0; L.length < (lead ? 6 : 8) && i < 20; i++) {
+      const nm = L.filter(x => gNn(x) === '남').length, nf = L.length - nm, g = nm < nf ? '남' : nf < nm ? '여' : U.pick(['남', '여']), x = pickG(g) || pickG(g === '남' ? '여' : '남');
+      if (!x) break;
+      if (!L.includes(x)) L.push(x);
+    }
     // 신인: 성별 조건을 언제나 채울 수 있게 주연은 남녀 2명씩, 조연은 3명씩
-    const rk = []; for (const g of ['남', '여']) for (let i = 0; i < (lead ? 2 : 3); i++) rk.push(makeIndustry(s, job, { g, age: band ? U.int(band[0], band[1]) : U.int(19, 27), fame: U.int(20, 300) }).id);
+    const rk = [];
+    for (const g of ['남', '여']) for (let i = 0; i < (lead ? 2 : 3); i++) {
+      //   세계에 맞는 신인이 없으면 넓혀 본다 — 주연은 나이대에서 3살씩 가까운 나이로 (18~45살, 창에 '나이대 밖인 신인도 있다'고 적는다), 조연은 18~35살
+      //     봇: 지난 활동이 없는 일 없는 사람은 대부분 20대 초반이라 (꿈을 접은 지 3년이면 보관함 — W_ARC_Q) 30대 주연 나이대에는 거의 없다
+      const no = L.map(x => x.id).concat(rk);
+      let r = W ? wActFree(s, WA.rlo, g, band ? band[0] : 19, band ? band[1] : 27, true, no) : null;
+      if (W && !r && !band) r = wActFree(s, WA.rlo, g, 18, 35, true, no);
+      for (let k = 3; W && !r && band && k <= 24; k += 3) r = wActFree(s, WA.rlo, g, Math.max(18, band[0] - k), Math.min(45, band[1] + k), true, no);
+      if (r) { const x = wActMake(s, job, r, WA.fr); x.fame = U.clamp(x.fame, 20, 300); rk.push(x.id); }
+      else rk.push(makeIndustry(s, job, { g, age: band ? U.int(band[0], band[1]) : U.int(19, 27), fame: U.int(20, 300) }).id);
+    }
     return { ids: L.map(x => x.id), rk, band };
   });
 }
@@ -327,7 +368,9 @@ E({
   },
   text: (s, d) => {
     const P = d.P, lead = d.role === 'lead', nn = P.f === 'anime' ? '성우' : '배우', lk = coLackTxt(coCastLack(s, P, d.role), nn), n = coVCast(P).length, N = P.need || CO_NEED0;
-    return `「${P.title}」 ${lead ? '주연' : '조연'} ${nn}를 섭외한다.${coRep(s, 'acting', P.f)} 여러 명을 체크해 한꺼번에 제안할 수 있다${lead ? ` (주연은 ${CO_V_CAST.leads}명까지)` : ''}.${lead && d.band ? ` 주연 후보는 ${d.band[0]}~${d.band[1]}세다.` : ''}`
+    //   v321: 나이대에 맞는 신인이 세계에 없으면 가까운 나이의 신인이 온다 (coCastPool)
+    const bo = lead && d.band && d.c.some(c => { const x = c.rk && s.people[c.id]; return x && (pAge(s, x) < d.band[0] || pAge(s, x) > d.band[1]); });
+    return `「${P.title}」 ${lead ? '주연' : '조연'} ${nn}를 섭외한다.${coRep(s, 'acting', P.f)} 여러 명을 체크해 한꺼번에 제안할 수 있다${lead ? ` (주연은 ${CO_V_CAST.leads}명까지)` : ''}.${lead && d.band ? ` 주연 후보는 ${d.band[0]}~${d.band[1]}세다${bo ? ' (신인은 그 나이대에 맞는 사람이 없어 가까운 나이)' : ''}.` : ''}`
       + `\n\n이 작품에 필요한 ${nn}: 주연 ${coNeedTxt(N.lead)} · 조연 ${coNeedTxt(N.sup)}${lk ? `\n아직 모자란 ${lead ? '주연' : '조연'}: ${lk}` : ''}`
       + `${n ? `\n섭외한 ${nn} ${n}명: ${coVCastLine(s, P)} · 출연료 ${fmtWon(coVCastFees(P))}` : ''}${!lead && n >= CO_V_CAST.min ? `\n${CO_V_CAST.min}명을 넘겨 더 쓰려면 자본금이 출연료를 감당해야 한다 (자본금 ${fmtWon(coM(coT(s), coPF(P)))})` : ''}`
       + `${d.no ? `\n\n${d.no}` : ''}`;
