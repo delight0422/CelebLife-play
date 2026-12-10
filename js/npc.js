@@ -1730,6 +1730,8 @@ function npcCarry(s, ns) {
     for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
   }
   if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); }
+  //   v325: 다음 생에서 그 자리가 아니게 된 사람 (팀 기록 · 내 그룹 매니저 — 새로 생긴다)은 바로 정리 (켄고 다시 검수: 첫 1월까지 지난 생의 회사 소속으로 보였다)
+  if (wOn(ns) && ns.people && typeof wPosYear === 'function') wPosYear(ns, calY(ns));
   // 창을 내려 둔 채 끝난 오디션 · 영입 후보(진짜 사람 'cand')는 정리한다 — 남아 있으면 같은 번호의 풀 기록이 자녀 인생 내내 어디에도 못 간다 (company.js coClean, 켄고 검수)
   if (typeof coClean === 'function' && ns.people) coClean(ns, Object.keys(ns.people), []);
 }
@@ -2010,6 +2012,11 @@ const MS_J = {
   t: { n: '예능 작가', r: '구성', u: '', k: 'script', k2: 'variety', cnt: 20, lv: [35, 85], tl: ['verbal', 'humor'], nw: 1, fm: 0.01 },
   //   경영인 (회사를 맡아 꾸리는 사람 — CEO 후보 · 회장 · 창업자가 여기서): 30살부터 (a0)
   x: { n: '경영인', r: '경영', u: '', k: 'biz', sc: 1, cnt: 30, lv: [30, 85], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 30 },
+  //   v325: 회사에서 일하는 사람 (다른 회사의 팀 · 내 회사 직원 지원자가 여기서 — 세계의 일 없는 사람은 거의 꿈을 접은 젊은 사람이라 실력이 낮다)
+  m: { n: '마케터', r: '마케팅', u: '', k: 'biz', cnt: 60, lv: [25, 80], tl: ['insight', 'verbal'], nw: 1, fm: 0.01, a0: 22 },
+  k: { n: '영상 편집자', r: '편집', u: '', k: 'edit', sc: 1, cnt: 30, lv: [30, 85], tl: ['aesth', 'creative'], nw: 1, fm: 0.01, a0: 22 },
+  q: { n: '연출가', r: '연출', u: '', k: 'direct', k2: 'script', sc: 1, cnt: 30, lv: [35, 85], tl: ['aesth', 'insight'], nw: 1, fm: 0.01, a0: 24 },
+  r: { n: '작화가', r: '작화', u: '', k: 'art', cnt: 40, lv: [30, 85], tl: ['aesth', 'hands'], nw: 1, fm: 0.01, a0: 22 },
 };
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
@@ -2140,7 +2147,10 @@ function msFill(s, y, init) {
     const r = s.w.P[id], a = y - r.by;
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
     if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] && !msIndP(s.people[id]) || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
-    for (const j in C) if (a >= (MS_J[j].a0 || 0) && msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
+    //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)
+    //     주 특기는 학업 · 외국어 (acad)와 게임 · 교육을 빼고 센다 (켄고 다시 검수: 학교에서 기른 학업이 거의 늘 가장 높아 일 없는 사람을 거의 받지 못했다)
+    const top = Math.max(0, ...Object.keys(r.sk).filter(k => k !== 'game' && k !== 'edu' && !(SKILLS[k] && SKILLS[k].cat === 'acad')).map(k => r.sk[k][0]));
+    for (const j in C) if (a >= (MS_J[j].a0 || 0) && msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].nw || msLv(r, j) >= top - 5) && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
   }
   for (const j in C) {
     const L = C[j].sort((p, q) => msLv(q, j) - msLv(p, j));
@@ -2500,6 +2510,8 @@ function wPosOk(s, r) {
   if (k === 'mgr') { const t = s.tracks && s.tracks.idol; return !!t && t.st === 'active' && t.mgr === r.id; }
   //   회장은 그 회사가 문을 닫으면 (game.js coBust — s.coGone) 물러난다
   if (k === 'own') return !!s.w.wo && s.w.wo[at] === r.id && calY(s) - r.by < WP.oe && !(s.coGone || []).includes(at);
+  //   v325: 다른 회사의 팀 사람 — 그 팀 기록에 아직 있나 (work.js coTeamHas — 팀은 인생마다 새로 만든다)
+  if (k === 'team') return typeof coTeamHas === 'function' && coTeamHas(s, at, r.id);
   return true;
 }
 function wPosEndR(s, r, y, dead) {
@@ -2508,7 +2520,14 @@ function wPosEndR(s, r, y, dead) {
   delete r.ps;
   if (dead || r.st === 2) { r.st = 2; r.dy = r.dy || y; } else r.st = 1;
 }
-function wPosEnd(s, x) { const r = wOn(s) && x && s.w.P[x.id]; if (r && r.ps) wPosEndR(s, r, calY(s), x.alive === false); }
+//   팀 자리 (team)가 끝나면 진짜 사람의 팀 표시 (coT)도 지우고, 직업은 60살이 넘었으면 '은퇴' 아니면 '전 회사 팀 직함' (켄고 검수: 다음 생 · 팀을 떠난 뒤에도 coT가 남아
+//   세계의 모든 고르기에서 영영 빠졌고, 직업은 팀 직함 그대로였다)
+function wPosTeamOut(s, x, r) {
+  if (!x || x.alive === false || r.ps[3] !== 'team' || (x.coT && x.coT !== r.ps[4])) return;
+  x.coT = null;
+  x.job = pAge(s, x) >= WT.old ? '은퇴' : `전 ${r.ps[1]}`;
+}
+function wPosEnd(s, x) { const r = wOn(s) && x && s.w.P[x.id]; if (r && r.ps) { wPosTeamOut(s, x, r); wPosEndR(s, r, calY(s), x.alive === false); } }
 //   살아 있는 진짜 사람이면 직업도 '전 …' (켄고 검수: 세계 기록만 끝나 검색 카드에 '지금 · 매니저'와 지난 일이 함께 보였다)
 function wPosYear(s, y) {
   for (const id in s.w.P) {
@@ -2517,6 +2536,7 @@ function wPosYear(s, y) {
     const x = s.people[id];
     if (x && x.alive !== false && wPosOk(s, r)) continue;
     if (x && x.alive !== false && x.job === ({ mgr: '매니저', boss: '대표' }[r.ps[3]] || r.ps[1])) x.job = `전 ${r.ps[1]}`;
+    wPosTeamOut(s, x, r);
     wPosEndR(s, r, y, x && x.alive === false);
   }
 }
@@ -2563,6 +2583,39 @@ function wPosOwner(s, a0, a1, job, key, mk) {
 function wPosCeo(s, L) {
   const r = wPosNear(wPosMs(s, 'x', WP.ceo[0], WP.ceo[1]).concat(wPosC(s, WP.ceo[0], WP.ceo[1], r => r.sk.biz)), r => wPosLv(r, 'biz'), L);
   return r ? wPosMake(s, r, 'CEO 후보', null, null, false) : null;
+}
+// ───── v325 (14-5): 지어낸 사람 걷어 내기 ⑧ — 다른 회사의 팀 사람도 세계 사람 ─────
+// 사용자 (2026-12-10): "걷어내기 8로 ㄱㄱ". 내가 일하는 회사 · 얽힌 회사의 팀 (트레이너팀 · A&R팀 · 프로듀싱팀 · 마케팅팀 · 연출부 · 작화팀 · 성우극회 · 편집팀 · 작곡팀 · 댄스팀 ·
+//   캐스팅팀 · 편집부 · 어시스턴트팀 · 학과장 · 원장 · 담당 PD)의 팀장 · 직원 (work.js coHire — 예전에는 그 회사와 처음 얽힐 때 넷씩 눈금으로 만들었다)
+//   그 자리의 특기가 있는 세계 사람 가운데 회사 크기 · 자리에 맞는 실력 (예전 눈금 — 팀장 48 + 크기×10, 직원은 11 · 16 · 21 낮게 — 에 ±8, 없으면 가까운 다섯, WT.far 넘게 떨어진 사람은 빼고)
+//     후보: 일 없는 사람 (msFC — 꿈을 접은 사람 · 은퇴한 사람) + 그 특기의 스태프 명단 사람 (WT.ms — 회사에 들어가며 그 일을 그만둔다)
+//       회사에서 일하는 사람 명단 (MS_J m 마케터 60 · k 영상 편집자 30 · q 연출가 30 · r 작화가 40 — 봇: 일 없는 사람은 편집 · 사업 · 그림 · 연출 가장 잘하는 사람이 27~36이라
+//       팀 눈금 47~79에 닿지 않아 팀 사람의 46%가 새 사람이었다)
+//     나이 창을 먼저: 예전 눈금 (팀장 35 + 크기×3 · 직원 29 · 25 · 22 + 크기×2)에서 −8 ~ +15살 (59살까지), 없으면 20~59살 (60살이면 coRefill이 바꾼다)
+//     그 안에서 둘째 특기가 있는 자리 (트레이너의 교육 · A&R의 작곡 · 팀장의 작사 · 대본 등)는 그 특기도 있는 사람을 먼저. 해외 회사는 그 나라 사람 (명단은 한국만)
+//   이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 특기가 세계 그대로. 맡으면 자리 (ps — 종류 team · 어느 곳 팀 열쇠), 팀을 떠나면 (60살 · 세상을 떠남 · MCN이 커짐 · 다음 생) 해마다 정리
+//   세계에 맞는 사람이 없으면 예전처럼 새 사람 (부른 쪽)
+const WT = { far: 20, a: [-8, 15], lo: 20, old: 60, ms: { compose: 'cp', lyric: 'l', dance: 'd', direct: 'qv', script: 'w', art: 'ra', edit: 'ke', biz: 'mx', scout: 'pv' } };
+function wTeamC(s, k, k2, a0, a1, mk) {
+  const ok = r => r.sk[k] && (!k2 || r.sk[k2]), kr = !mk || mk === 'kr';
+  let C = wPosC(s, a0, a1, ok, mk);
+  if (kr) for (const j of WT.ms[k] || '') C = C.concat(wPosMs(s, j, a0, a1).filter(ok));
+  return C;
+}
+function wTeam(s, tk, R, L, A, mk, where) {
+  if (!wOn(s)) return null;
+  //   나이 (예전 눈금 근처 → 20~59살)를 먼저, 그 안에서 둘째 특기가 있는 사람을 먼저 (켄고 검수: 둘째 특기를 먼저 보면 큰 회사 총괄 프로듀서가 20살일 수 있었다)
+  //   60살은 뽑지 않는다 (coRefill이 60살이면 바꾼다)
+  const k = R[1], v = r => wPosLv(r, k);
+  for (const [a0, a1] of [[Math.max(WT.lo, A + WT.a[0]), Math.min(WT.old - 1, A + WT.a[1])], [WT.lo, WT.old - 1]]) {
+    for (const k2 of R[2] ? [R[2], null] : [null]) {
+      const r = wPosNear(wTeamC(s, k, k2, a0, a1, mk).filter(q => Math.abs(v(q) - L) <= WT.far), v, L);
+      if (!r) continue;
+      if (r.sj) msEnd(s, r, calY(s));
+      return wPosMake(s, r, R[0], null, [`${where} ${R[0]}`.trim(), k, 'team', tk], false);
+    }
+  }
+  return null;
 }
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)

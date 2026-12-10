@@ -50,9 +50,11 @@ function mcnGrow(s, id, v) {
   c.tier = nt;
   const old = s.people[c.lead], lead = coHire(s, id + '#ed', nt, 0), top = coHire(s, id + '#ed', nt, 1);
   const L = mcnStaffSorted(s, c);
-  if (old) { old.job = '편집자'; L.push(old); }
+  //   v325: 전 팀장이 세계 사람이면 자리 이름도 편집자로, 새로 데려온 편집자는 남는다 (켄고 검수: 명단을 그만두고 온 사람이 그 자리에서 잘렸다)
+  if (old) { old.job = '편집자'; L.push(old); const ro = typeof wOn === 'function' && wOn(s) && s.w.P[old.id]; if (ro && ro.ps) ro.ps[1] = `${coTeamName(id + '#ed')} 편집자`.trim(); }
   L.push(top); L.sort((a, b) => lv(b, 'edit') - lv(a, 'edit'));
-  for (const p of L.slice(3)) coLeaveTeam(p, id + '#ed');
+  if (L.indexOf(top) >= 3) { L.splice(L.indexOf(top), 1); L.splice(2, 0, top); }
+  for (const p of L.slice(3)) coLeaveTeam(p, id + '#ed', s);
   c.staff = L.slice(0, 3).map(p => p.id); c.lead = lead.id;
   const ag = AG[id], mine = !!mcnOf(s) && mcnOf(s).id === id, ed = mcnEdHere(s, id);
   if (!mine && !ed) return;

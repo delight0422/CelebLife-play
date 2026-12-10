@@ -126,6 +126,9 @@ function coOfs(key) {
 function coRoleVals(tier, slot) { const lead = 48 + 10 * tier; return { lv: slot ? lead - [0, 11, 16, 21][slot] : lead, age: slot ? [0, 29, 25, 22][slot] + 2 * tier : 35 + 3 * tier }; }
 function coHire(s, tk, tier, slot) {
   const R = coTeamDef(tk).roles[slot], k = R[1], v = coRoleVals(tier, slot), o = coOfs(tk), b = coBase(tk), j = () => U.int(-2, 2);
+  //   v325: 그 자리의 특기가 있는 세계 사람 (npc.js wTeam — 실제 값 그대로). 없으면 아래 예전 눈금대로
+  const w = typeof wTeam === 'function' ? wTeam(s, tk, R, v.lv + o, v.age, b && b.mkt || 'kr', coTeamName(tk)) : null;
+  if (w) { w.ind = true; w.coT = tk; w.coSk = k; w.fame = 0; return w; }
   const tal = randTalents();
   Object.entries(SKILLS[k].tal).sort((x, y) => y[1] - x[1]).forEach(([t], i) => { tal[t] = U.clamp(Math.round((v.lv + o) * 0.6 + [32, 27, 20, 18][i]) + j(), 1, 99); });
   const p = makePerson(s, { age: v.age + j(), rel: '업계', job: R[0], aff: 40, tal, mkt: b ? b.mkt : 'kr' });
@@ -144,16 +147,19 @@ function coTeamRec(s, tk) {
   if (!C[tk]) C[tk] = { lead: coHire(s, tk, b.tier, 0).id, staff: coTeamDef(tk).roles.slice(1).map((r, i) => coHire(s, tk, b.tier, i + 1).id) };
   return C[tk];
 }
+//   v325: 그 팀 기록에 그 사람이 있나 (만들지 않고 본다 — npc.js wPosOk)
+function coTeamHas(s, tk, id) { const [key, t] = coSplit(tk), c = coKindOf(key) === 'mcn' && t === 'ed' ? (s.mcnCo || {})[key] : (s.coTeam || {})[tk]; return !!c && (c.lead === id || (c.staff || []).includes(id)); }
 function coTeamPeople(s, tk) { const c = coTeamRec(s, tk); return c ? [c.lead].concat(c.staff).map(x => s.people[x]).filter(Boolean) : []; }
 function coStaffSorted(s, c) { return c.staff.map(x => s.people[x]).filter(Boolean).sort((a, b) => lv(b, b.coSk || 'edit') - lv(a, a.coSk || 'edit')); }
 function coTeamName(tk) { const b = coBase(tk), d = coTeamDef(tk); return b && d ? b.n + (d.n ? ' ' + d.n : '') : ''; }
 // 팀을 떠난 사람은 업계 사람으로 남는다 (팀장이었으면 직원 직함으로)
-function coLeaveTeam(p, tk) { if (!p) return; p.coT = null; const d = coTeamDef(tk); if (d && p.job === d.roles[0][0]) p.job = d.roles[1] ? d.roles[1][0] : d.ex || p.job; }
+//   v325: 세계 사람이면 그 자리를 바로 끝낸다 (npc.js wPosEnd — 켄고 검수: 다음 1월에야 정리돼 떠난 해가 한 해 늦었다)
+function coLeaveTeam(p, tk, s) { if (!p) return; if (s && typeof wPosEnd === 'function') wPosEnd(s, p); p.coT = null; const d = coTeamDef(tk); if (d && p.job === d.roles[0][0]) p.job = d.roles[1] ? d.roles[1][0] : d.ex || p.job; }
 // 해마다: 60세가 넘었거나 세상을 떠난 사람은 같은 자리의 새 사람으로 바뀐다
 function coRefill(s, tk, c, tier) {
   const gone = p => !p || !p.alive || pAge(s, p) >= 60;
-  if (gone(s.people[c.lead])) { coLeaveTeam(s.people[c.lead], tk); c.lead = coHire(s, tk, tier, 0).id; }
-  c.staff = c.staff.map((x, i) => { const p = s.people[x]; if (!gone(p)) return x; coLeaveTeam(p, tk); return coHire(s, tk, tier, Math.min(i + 1, 3)).id; });
+  if (gone(s.people[c.lead])) { coLeaveTeam(s.people[c.lead], tk, s); c.lead = coHire(s, tk, tier, 0).id; }
+  c.staff = c.staff.map((x, i) => { const p = s.people[x]; if (!gone(p)) return x; coLeaveTeam(p, tk, s); return coHire(s, tk, tier, Math.min(i + 1, 3)).id; });
 }
 function coTeamYear(s) { for (const tk in (s.coTeam || {})) { const b = coBase(tk); if (b && coTeamDef(tk)) coRefill(s, tk, s.coTeam[tk], b.tier); } }
 // 그 일에서 함께 일하는 팀들: [{ tk 팀 열쇠, me 내가 그 팀 사람이면 내 주 특기, lead 내가 그 팀 팀장인가 }]
