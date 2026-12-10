@@ -1047,8 +1047,65 @@ function coStaffL(tier, job, boost) {
 }
 // 직원 월급 (그 일의 실력 lvl만큼)
 function coStaffSal(job, f, lvl) { return Math.round((job === 'edit' ? 100 + lvl * 2.5 : job === 'pd' ? 150 + lvl * 4 : (job === 'prod' ? 180 + lvl * 5 : 150 + lvl * 4) * (f === 'label' ? 1 : CO_SAL_M)) / 10) * 10 * 1e4; }
-function coStaffCand(s, t, job, k, boost, f) {
+// v320 (14-5 지어낸 사람 걷어 내기 ③): 직원 지원자도 세계의 사람 (coStaffW) — 그 일에 쓰는 특기가 있는 사람 가운데 회사 크기만큼의 실력(L — 예전 그대로)에 가까운 사람
+//   누가 오나 (coWOk): 일 없는 사람 (꿈을 접은 사람 · 그만둔 트레이너 · 스태프 · 선생님 · 은퇴한 업계 인물), 자리를 옮기는 사람 — 업계 기획사 트레이너 · 학원 강사,
+//     업계 스태프 (사내 프로듀서 · A&R ← 작곡가 · 프로듀서, 기획 PD ← 연출감독 · 시나리오 작가, 편집자 · 크리에이터 발굴 ← 편집자, 공연 기획자 ← 연출감독). 뽑으면 하던 일을 그만둔다 (coWHired). 26~60살 한국 사람
+//     봇 (새 세계 15년): 일 없는 사람만 보면 큰 회사(실력 75) 헤드헌터 자리에 맞는 사람이 없어 43짜리가 왔다 — 일하는 트레이너 · 강사도 옮겨 오게 했다
+//     학교 선생님은 데려오지 않는다 (기획사가 트레이너를 데려갈 때와 같게 — tpTrFind. 켄고 검수: 데려가면 다음 3월까지 그 과목 수업 · 대회 지도가 비었다)
+//   그 일에 쓰는 특기 가운데 없는 것은 1부터 배우기 시작한다 (기획사가 교육이 없는 사람을 트레이너로 데려갈 때와 같게 — 켄고 검수: 직원은 가진 특기만 자라 영영 0이었다)
+//   ±CO_SW.d 안이면 그 가운데 아무나, 없으면 가장 가까운 CO_SW.n명 가운데. 이름 · 얼굴 · 성격 · 재능 · 특기는 세계 기록 그대로 (coStaffOfW와 같게)
+//   세계에 없으면 null — 지원자가 그만큼 적게 온다. any: 세계에 없으면 예전처럼 새 사람 (회사를 맡을 때 · 설립 절차처럼 꼭 채워야 하는 자리)
+//   fb: 세계에 그 특기를 가진 어른이 아직 드문 일 (마케터 사업 · 편집자 편집 — 봇: 새 세계 15년에 1명 · 7명. 꿈을 접은 사람은 3년 뒤 보관함으로 가서 — W_ARC_Q)
+//     세계에 맞는 사람이 없을 때만 예전처럼 새 사람 (마케터는 모든 회사에 꼭 있어야 하는 자리 — 대학 · 일반 직업이 생길 때 다시)
+const CO_SW = { d: 8, n: 5, a: [26, 60], ms: { prod: 'pc', anr: 'pc', pd: 'vw', edit: 'e', live: 'v', mfind: 'e' }, fb: ['mkt', 'edit'] };
+function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [teachSk(k)] : job === 'anr' ? ['scout', 'compose'] : job === 'edit' ? ['edit'] : job === 'prod' ? ['compose'] : job === 'live' ? ['direct'] : ['scout']; }
+// 그 일의 실력 (아래 coStaffCand의 lvl과 같은 식 — 세계 기록으로)
+function coWLv(r, job, k) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * SCOUT_W + v('compose') * (1 - SCOUT_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : v('scout'); }
+function coWOk(s, r, job, k, y) {
+  const a = y - r.by;
+  if (s.people[r.id] || r.st === 2 || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct) return false;
+  if (r.sj && !(CO_SW.ms[job] || '').includes(r.sj)) return false;
+  return coWKs(job, k).every(kk => r.sk[kk]);
+}
+// 세계에 그 자리에 지원할 사람이 있나 (CEO가 사람이 없는 자리를 열어 한 달을 버리지 않게 — 켄고 검수)
+function coStaffHas(s, job, k) { if (!wOn(s) || CO_SW.fb.includes(job)) return true; const y = calY(s); for (const id in s.w.P) if (coWOk(s, s.w.P[id], job, k, y)) return true; return false; }
+function coStaffW(s, t, job, k, f, L) {
+  if (!wOn(s)) return null;
+  if (typeof wScoutFix === 'function') wScoutFix(s);
+  const y = calY(s), C = [];
+  for (const id in s.w.P) { const r = s.w.P[id]; if (coWOk(s, r, job, k, y)) C.push([r, Math.abs(coWLv(r, job, k) - L)]); }
+  if (!C.length) return null;
+  const near = C.filter(c => c[1] <= CO_SW.d);
+  //   세계에 드문 일(fb)은 회사 크기에 맞는 사람이 있을 때만 (없으면 예전처럼 — 한두 명뿐인 사람이 어느 회사에나 가지 않게)
+  if (!near.length && CO_SW.fb.includes(job)) return null;
+  const r = (near.length ? U.pick(near) : U.pick(C.sort((p, q) => p[1] - q[1]).slice(0, CO_SW.n)))[0];
+  const x = makePerson(s, { id: r.id, g: r.g, by: r.by, name: r.n, rel: '업계', job: `${job === 'trainer' ? trFieldN(k) : CO_JOBS[job]} 지원자`, aff: 40 });
+  wApply(s, x, r);
+  for (const kk in r.sk) { const v = r.sk[kk]; if (!has(x, kk)) learnSkill(s, x, kk, v[0]); Object.assign(x.sk[kk], { lv: v[0], best: v[0], pot: Math.max(v[0], v[1]) }); }
+  for (const kk of coJobKs(job, k, f)) if (!has(x, kk) && SKILLS[kk]) { learnSkill(s, x, kk, 1); Object.assign(x.sk[kk], { lv: 1, best: 1, pot: Math.max(1, rollPot(x, kk)) }); }
+  if (job === 'prod') coCm(x);
+  x.co = { room: 1, f: f && t.f[f] ? f : job === 'edit' || job === 'mfind' ? 'mcn' : job === 'pd' ? (t.f.video ? 'video' : 'anime') : 'music', role: 'cand', job, k: k || null, sal: coStaffSal(job, f, coWLv(r, job, k)) };
+  return x;
+}
+// 뽑힌 세계 사람: 하던 일(스태프 · 학원 강사 · 기획사 트레이너)을 그만두고 이제 일하는 사람. 스태프 빈자리는 세계가 다음 해에 채운다 (msFill)
+//   기획사 트레이너: 그 자리 목록을 다시 읽으면 진짜 사람이 된 이 사람의 일을 끝내고 자리에서 뺀다 (tpTrL). 가장 잘 가르치던 사람이 떠났으면 그 기획사가 바로 새 트레이너를 찾는다
+//     (tpTrMonth의 h0 규칙과 같게 — 남은 사람이 회사 크기 실력보다 trt 넘게 못하거나 아무도 없으면. 켄고 검수: 목록에서 먼저 빠지면 다음 달 그 규칙이 건너뛰어졌다)
+function coWHired(s, x) {
+  const r = wOn(s) && s.w.P[x.id], y = calY(s);
+  if (!r) return;
+  if (r.sj && typeof msEnd === 'function') msEnd(s, r, y);
+  if (r.ij != null && typeof wInstEnd === 'function') wInstEnd(r, y);
+  if (r.ag && r.tk && typeof tpTrL === 'function') {
+    const a = AG[r.ag], k = r.tk, ids = tpTrIds(s.tp.at && s.tp.at[r.ag], k).map(i => s.w.P[i]).filter(q => q && q.ag === r.ag && q.tk === k), h0 = tpTrBest(ids, k);
+    const L = tpTrL(s, r.ag, k, a ? a.n : '');
+    if (a && h0 === r && !tpMine(s, a)) { const L0 = coStaffL(a.tier, 'trainer'); if (!L.length || tpTeach(tpTrBest(L, k), k) < L0 - TP.trt) tpTrHire(s, a, k, L0); }
+  }
+  delete r.st; delete r.ly;
+}
+function coStaffCand(s, t, job, k, boost, f, any) {
   const tier = f && t.f[f] ? coGrpTier(t, f) : coTopTier(t), L = coStaffL(tier, job, boost);
+  const w = coStaffW(s, t, job, k, f, L);
+  if (w || wOn(s) && !any && !CO_SW.fb.includes(job)) return w;
   const x = makePerson(s, { age: U.int(26, 52), rel: '업계', job: `${job === 'trainer' ? trFieldN(k) : CO_JOBS[job]} 지원자`, aff: 40 });
   // v199: 헤드헌터는 회사마다 같이 쓰는 특기가 다르다 (기획사 · 버츄얼: 연습생 특기들, MCN: 편집, 영상: 연출 · 연기, 애니: 그림)
   if (job === 'cast' && (f === 'mcn' || f === 'video' || f === 'anime')) { learnSkill(s, x, 'scout', L); for (const kk of coHHKs(f).slice(1)) if (kk !== 'acting' || U.chance(0.6)) learnSkill(s, x, kk, Math.max(1, Math.round(L * U.fl(0.4, 0.9)))); }
@@ -1181,14 +1238,22 @@ E({
   title: (s, d) => `${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 지원자`,
   cond: s => coOn(s),
   // 설립 절차에서 뽑을 때(d.then)는 다시 뽑기까지 기다리는 시간을 두지 않는다 (필요한 자리를 한 번에 채운다)
-  init(s, d) { const t = coT(s); d.f = d.f || coMainF(t); d.ids = [0, 1, 2].map(() => coStaffCand(s, t, d.job, d.k, d.boost, d.f).id); if (!d.then) (t.hireCd = t.hireCd || {})[`${d.job}:${d.f}`] = s.t + CO_HIRE_CD; },
-  text: (s, d) => { const cur = !CO_MULTI.includes(d.job) && coStaff(s, d.job, d.f)[0], same = d.job === 'trainer' ? coStaff(s, 'trainer', d.f).filter(x => x.co.k === d.k) : []; return (same.length ? `지금 우리 회사 ${trFieldN(d.k)}: ${same.map(x => `${x.name} (${coStaffLine(x)})`).join(', ')}\n\n` : '') + `${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 자리에 세 명이 지원했다.${cur ? `\n\n지금 ${CO_JOBS[d.job]}: ${cur.name} (${coStaffLine(cur)}). 새로 뽑으면 지금 사람은 회사를 떠난다.` : ''}`; },
+  //   v320: 지원자는 세계의 사람 (coStaffW) — 맞는 사람이 모자라면 그만큼 적게 오고, 아무도 없으면 창을 건너뛰고 기록에 한 줄 (설립 절차 d.then은 예전처럼 꼭 채운다)
+  init(s, d) {
+    const t = coT(s); d.f = d.f || coMainF(t);
+    d.ids = [0, 1, 2].map(() => coStaffCand(s, t, d.job, d.k, d.boost, d.f, !!d.then)).filter(Boolean).map(x => x.id);
+    //   켄고 검수: 아무도 없으면 다시 뽑기를 기다리지 않는다 (트레이너는 분야가 달라도 기다림을 같이 써서, 한 분야에 사람이 없으면 다른 분야도 석 달 막혔다)
+    if (!d.then && d.ids.length) (t.hireCd = t.hireCd || {})[`${d.job}:${d.f}`] = s.t + CO_HIRE_CD;
+    if (!d.ids.length) { d.skip = true; addLog(s, `「${t.name}」 ${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 자리에 지원한 사람이 없었다.`, 'career'); }
+  },
+  text: (s, d) => { const cur = !CO_MULTI.includes(d.job) && coStaff(s, d.job, d.f)[0], same = d.job === 'trainer' ? coStaff(s, 'trainer', d.f).filter(x => x.co.k === d.k) : []; return (same.length ? `지금 우리 회사 ${trFieldN(d.k)}: ${same.map(x => `${x.name} (${coStaffLine(x)})`).join(', ')}\n\n` : '') + `${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 자리에 ${['', '한 명이', '두 명이', '세 명이'][d.ids.length] || `${d.ids.length}명이`} 지원했다.${cur ? `\n\n지금 ${CO_JOBS[d.job]}: ${cur.name} (${coStaffLine(cur)}). 새로 뽑으면 지금 사람은 회사를 떠난다.` : ''}`; },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), coJobCols(d.job, d.k, d.f).concat([['sal', '월급']]), '이 사람을 뽑는다'); },
   ch: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ pid: x.id, row: Object.assign(coJobRow(s, x, d.job, d.k, d.f), { sal: [x.co.sal, fmtWon(x.co.sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), f: s => {
     const t = coT(s), old = !CO_MULTI.includes(d.job) ? coStaff(s, d.job, d.f)[0] : null;
     coClean(s, d.ids, [x.id]);
     let tail = '';
     if (old) tail = ' ' + coFire(s, old);
+    coWHired(s, x);
     x.co.role = 'staff'; x.co.since = s.t; x.co.f = d.f; x.job = d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job];
     t.staff.push(x.id);
     coSeatAuto(s, t, x); // v241: 알맞은 방에 앉힌다
@@ -4604,8 +4669,9 @@ function ceoManage(s, t, f, C) {
   // v241: 사옥 주인 회사 CEO는 자리가 모자라면 알맞은 방을 넓히거나 들인다 (꼭 나가는 돈 R개월치는 남기고)
   //       빈 칸이 없으면 한 단계 큰 사옥으로 이사한다
   if (coBld(t, f) === f) { if (coBldAutoGrow(s, t, f, fixed * R)) return; const mv = coBldUpsize(s, t, f, fixed * R); if (mv) { addLog(s, `「${coFName(t, f)}」 CEO가 ${mv}`, 'career'); return; } }
-  for (const job of need) if (!coStaff(s, job, f).length && !coHireOK(s, job, f) && can(fixed * 6) && (job !== 'anr' || t.groups.some(g => coGF(g) === f) || coTrainees(s, null, f).length >= 4)) { ceoOpen(s, 'co_hire', { job, f }); return; }
-  if (f === 'mcn' && coStaff(s, 'edit', 'mcn').length < Math.min(CO_ED_CAP[coTier(t, 'mcn')], Math.ceil(coCrs(s).length / CO_ED_PER)) && !coHireOK(s, 'edit', 'mcn') && can(fixed * 6)) { ceoOpen(s, 'co_hire', { job: 'edit', f }); return; }
+  //   v320: 세계에 지원할 사람이 없는 자리는 열지 않는다 (coStaffHas — 켄고 검수: 마케터 · 편집자가 드물어 석 달마다 그달 할 일을 버리고 '지원한 사람이 없었다'만 쌓였다)
+  for (const job of need) if (!coStaff(s, job, f).length && !coHireOK(s, job, f) && can(fixed * 6) && (job !== 'anr' || t.groups.some(g => coGF(g) === f) || coTrainees(s, null, f).length >= 4) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', { job, f }); return; }
+  if (f === 'mcn' && coStaff(s, 'edit', 'mcn').length < Math.min(CO_ED_CAP[coTier(t, 'mcn')], Math.ceil(coCrs(s).length / CO_ED_PER)) && !coHireOK(s, 'edit', 'mcn') && can(fixed * 6) && coStaffHas(s, 'edit')) { ceoOpen(s, 'co_hire', { job: 'edit', f }); return; }
   if (coTrFields(t).includes(f)) {
     const k = coTier(t, f), kind = f === 'vidol' ? 'vt' : 'idol', nTr = coTrainees(s, null, f).length, deb = coGroupsF(t, f).filter(g => g.debuted);
     if (coStaff(s, 'trainer', f).length < Math.min(f === 'music' && (C.dir !== 'profit' || deb.length) ? 2 : 1, coStaffCap(t, 'trainer', f)) && nTr >= 2 && !coHireOK(s, 'trainer', f) && can(fixed * 6)) { ceoOpen(s, 'co_hire_tf', { f }); return; }
@@ -4809,7 +4875,7 @@ function hireMake(s, d) {
   // v295: 업계 기획사를 맡으면 그 회사에서 일하던 트레이너(세계의 사람)가 그대로 내 회사 트레이너가 된다 — 분야마다 잘 가르치는 사람부터 내 회사 자리만큼 (v296: 연습생 출신 막내 트레이너까지), 모자라면 예전처럼 새 지원자
   //   일한 달은 그 회사에서 일한 해부터. 자리가 없어 남는 트레이너는 일을 그만두고 세계에 남는다 (npc.js tpTrOut)
   const ag0 = f === 'music' && typeof tpTrOut === 'function' && tpOn(s) ? AGENCIES.find(a => a.kind === 'music' && a.mkt === 'kr' && a.n === d.n) : null, wt = ag0 ? tpTrOut(s, ag0.id) : {};
-  const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' && wt[kk] && wt[kk].shift(), x = w ? coStaffOfW(s, t, w[0], kk, f) : coStaffCand(s, t, job, kk, 0, f); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); } };
+  const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' && wt[kk] && wt[kk].shift(), x = w ? coStaffOfW(s, t, w[0], kk, f) : coStaffCand(s, t, job, kk, 0, f, true); coWHired(s, x); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); } };
   staff('mkt', null, 1); // v203: 마케터는 어느 회사에나
   if (f === 'music') {
     staff('cast', null, 1); if (k >= 2) staff('anr', null, 1);

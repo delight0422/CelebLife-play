@@ -1280,11 +1280,40 @@ function tpTrFind(s, k, L, y, mk) {
 }
 // 새 트레이너 (세계의 사람 — 내 회사 트레이너 지원자와 같게: company.js coStaffCand — 26~52세, 가르치는 특기 L + 0~10 · 교육 L − 0~8, 한계는 나이만큼 coStaffRoom)
 // v298: mk — 해외 기획사면 그 나라 사람 (이름 · 기록의 m)
+// ───── v320 (14-5): 스카우트 (사람을 보는 눈)도 세계 사람이 일하면서 기른다 ─────
+// 사용자: (직원 지원자를 세계 사람으로 바꾸려는데 세계에 스카우트를 가진 사람이 없다고 하자) "교육 특기는 교수 교사 강사에도 써야 돼서 많이 필요하지 않아? 스카우트도 그렇고"
+//   교육이 트레이너 · 선생님 · 강사로 일하며 자라듯, 사람을 가려 보는 일을 하는 동안 자란다: 기획사 트레이너 (연습생 · 데뷔 멤버) · 학교 선생님 · 학원 강사 (학생)
+//   · 프로듀서 (곡 · 가수) · 연출감독 · 애니메이션 감독 (배우 · 성우 캐스팅) · 편집자 (크리에이터) — MS_J sc
+//   빠르기는 그 일의 주 특기가 느는 빠르기와 같다 (WS_SC — 사람을 가려 보는 것이 그 일의 큰 몫이라). 처음 일할 때 1에서 (한계는 그 사람 재능 — rollPot)
+//     봇 (새 세계 15년, 절반 빠르기): 스카우트 20 넘는 사람 498 · 40 넘음 136 · 60 넘음 9명뿐이었다
+//   처음 세계 · 빈자리에 새로 만드는 트레이너 · 선생님 (tpTrNew) · 스태프 (msNew)는 일해 온 만큼 이미 있다 (교육 · 둘째 특기처럼 — 가르치는 실력의 30~70%)
+const WS_SC = 1;
+function wScout(s, r, p, n) { if (!r.sk) return; if (!r.sk.scout) r.sk.scout = [1, Math.max(1, rollPot(p, 'scout'))]; for (let i = 0; i < n; i++) wGrow(s, r.sk.scout, 'scout', CO_ST_GROW, WS_SC, p); }
+// 켄고 검수: v320 전 세계 (예전 저장 · 처음 세계에서 이미 일하던 사람)는 스카우트가 없다 — 한 번만 (w.sc), 사람을 가려 보는 일을 한 햇수만큼 (지금 하는 일 + 지난 일 th, 40년까지) 길렀다고 본다
+//   지금 일: 기획사 트레이너 (ty) · 학교 선생님 (scy) · 학원 강사 (ij) · 스태프 sc (sy). 지난 일: 트레이너 · 학원 강사 [시작, 끝, 회사 · '학원 강사', 분야] · 선생님 [시작, 끝, 학교, 과목, 학교 번호] · 스태프 [시작, 끝, '', 특기, 일 이름]
+function wScoutFix(s) {
+  if (!wOn(s) || s.w.sc) return;
+  s.w.sc = 1;
+  const y = calY(s), SC = new Set(Object.keys(MS_J).filter(j => MS_J[j].sc).map(j => MS_J[j].n));
+  for (const id in s.w.P) {
+    const r = s.w.P[id];
+    if (!r.sk || !r.tl || r.sk.scout || r.st === 2 || s.people[id]) continue;
+    let n = 0;
+    if (r.ag && r.tk) n += y - (r.ty != null ? r.ty : y);
+    if (r.sct) n += y - (r.scy != null ? r.scy : y);
+    if (r.ij != null) n += y - r.ij;
+    if (r.sj && MS_J[r.sj] && MS_J[r.sj].sc) n += y - (r.sy != null ? r.sy : y);
+    for (const e of r.th || []) if (e.length === 4 || e.length === 5 && (e[2] !== '' || SC.has(e[4]))) n += Math.max(0, e[1] - e[0]);
+    n = Math.min(40, n);
+    if (n > 0) wScout(s, r, { tal: wTalR(s, r), by: r.by }, n * 12);
+  }
+}
 function tpTrNew(s, k, L, mk) {
   const g = U.chance(0.5) ? '여' : '남', a = U.int(26, 52), by = calY(s) - a, tal = randTalents(), room = coStaffRoom(a), sk = {};
   const put = (kk, l) => { sk[kk] = [l, Math.min(100, Math.max(l, Math.round(l + room * U.fl(0.7, 1.3))))]; };
   put(teachSk(k), Math.min(92, L + U.int(0, 10)));
   put('edu', Math.max(1, L - U.int(0, 8)));
+  put('scout', Math.max(1, Math.round(L * U.fl(0.3, 0.7))));
   const o = { n: mk === 'jp' ? genJpName(g) : mk === 'us' ? genUsName(g) : genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk };
   if (mk && mk !== 'kr') o.m = mk;
   return wNew(s, o);
@@ -1315,7 +1344,7 @@ function tpTrMonth(s) {
       const L0 = L.length && h0 && !L.includes(h0) ? coStaffL(a.tier, 'trainer') : null;
       if (!L.length || L0 != null && tpTeach(tpTrBest(L, k), k) < L0 - TP.trt) L.push(tpTrHire(s, a, k, L0));
       T[k] = tpTrBest(L, k);
-      for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p); }
+      for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p); wScout(s, r, p, 1); }
     }
   }
   return o;
@@ -1932,6 +1961,7 @@ function wInst(s, r, y, k) {
   const p = { tal: wTalR(s, r), by: r.by };
   if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot(p, 'edu'))];
   for (const kk of [teachSk(r.ik), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p);
+  wScout(s, r, p, 12);
 }
 function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
 // ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 (v317: 영상 · 그 밖 스태프도 — MS_F) ─────
@@ -1952,18 +1982,19 @@ function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.
 // v317 (영상 · 그 밖): 연출감독 · 시나리오 작가 (업계 배우의 작품) · 애니메이션 감독 · 애니메이터 (업계 성우의 애니메이션 — 작화 둘) · 편집자 (업계 버튜버의 영상)
 //   r: 작품 카드에 붙는 맡은 일 이름. 사람 수는 계획서 1년 일감 (연출 드라마 1~2년에 1편 · 극본 1~2년에 1편 · 애니 감독 1~2년에 1편 · 애니메이터 1~2편 · 편집자 전담 1~2명)에
 //   업계 활동 수 (배우 12명 · 성우 8명 · 버튜버 10명 × 한 해 0.84번 — NPC_ACT)를 맞춰 어림
+//   sc: 일하면서 스카우트도 기른다 (v320 — wScout)
 //   u: 참여한 것을 세는 말 (곡 · 작품) · l2: 빈자리에 데려올 때 둘째 특기(k2)도 이만큼 (켄고 검수: 애니메이션 감독을 연출만 보고 골라 그림을 못 하는 사람이 됐다)
 //   켄고 검수: 연출감독 · 시나리오 작가 8명이면 한 해 1.5편 (계획서 1~2년에 1편) — 14명으로
 const MS_J = {
   c: { n: '작곡가', r: '작곡', u: '곡', k: 'compose', cnt: 45, lv: [45, 88], tl: ['music', 'creative'] },
   l: { n: '작사가', r: '작사', u: '곡', k: 'lyric', cnt: 30, lv: [45, 88], tl: ['verbal', 'creative'] },
-  p: { n: '프로듀서', r: '프로듀서', u: '곡', k: 'compose', k2: 'lyric', cnt: 40, lv: [55, 90], tl: ['music', 'insight'] },
+  p: { n: '프로듀서', r: '프로듀서', u: '곡', k: 'compose', k2: 'lyric', sc: 1, cnt: 40, lv: [55, 90], tl: ['music', 'insight'] },
   d: { n: '안무가', r: '안무', u: '곡', k: 'dance', cnt: 30, lv: [60, 90], tl: ['rhythm', 'express'] },
-  v: { n: '연출감독', r: '연출', u: '작품', k: 'direct', k2: 'script', cnt: 14, lv: [50, 90], tl: ['aesth', 'insight'] },
+  v: { n: '연출감독', r: '연출', u: '작품', k: 'direct', k2: 'script', sc: 1, cnt: 14, lv: [50, 90], tl: ['aesth', 'insight'] },
   w: { n: '시나리오 작가', r: '극본', u: '작품', k: 'script', cnt: 14, lv: [45, 88], tl: ['verbal', 'creative'] },
-  g: { n: '애니메이션 감독', r: '감독', u: '작품', k: 'direct', k2: 'art', l2: 30, cnt: 5, lv: [45, 88], tl: ['aesth', 'creative'] },
+  g: { n: '애니메이션 감독', r: '감독', u: '작품', k: 'direct', k2: 'art', l2: 30, sc: 1, cnt: 5, lv: [45, 88], tl: ['aesth', 'creative'] },
   a: { n: '애니메이터', r: '작화', u: '작품', k: 'art', cnt: 10, lv: [35, 88], tl: ['aesth', 'hands'] },
-  e: { n: '편집자', r: '편집', u: '영상', k: 'edit', cnt: 6, lv: [40, 88], tl: ['aesth', 'creative'] },
+  e: { n: '편집자', r: '편집', u: '영상', k: 'edit', sc: 1, cnt: 6, lv: [40, 88], tl: ['aesth', 'creative'] },
 };
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
@@ -1986,6 +2017,7 @@ function msNew(s, j) {
   const L = U.int(J.lv[0], J.lv[1]);
   put(J.k, L);
   if (J.k2) put(J.k2, Math.max(1, L - U.int(10, 25)));
+  if (J.sc) put('scout', Math.max(1, Math.round(L * U.fl(0.3, 0.7))));
   return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
 }
 //   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)
@@ -2055,6 +2087,7 @@ function msCredit(s, by, hit) {
 //   켄고 검수: 예전에는 작곡가를 볼 때 프로듀서 자리가 아직 차 있어(그해 그만두는 프로듀서는 뒤에서 봄) 프로듀서가 되는 일이 거의 없었다 — 그만둠을 모두 본 뒤에 올린다
 function msYear(s, y) {
   msEnsure(s);
+  wScoutFix(s);
   if (!msOn(s)) return;
   const M = s.w.ms;
   for (const j in M) for (const id of M[j].slice()) {
@@ -2068,6 +2101,7 @@ function msYear(s, y) {
     if ((a >= MS.old[0] && Math.random() < MS.old[1]) || (idle && Math.random() < MS.idle)) { msEnd(s, r, y); continue; }
     const p = { tal: wTalR(s, r), by: r.by }, J = MS_J[j];
     for (const k of [J.k, J.k2]) if (k && r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
+    if (J.sc) wScout(s, r, p, 12);
     r.s0 = r.sn; r.sn = 0;
     //   v318 (켄고 검수): 진짜 사람이 된 스태프는 해마다 특기 · 이름값을 세계 기록으로 (지난번 사람을 그대로 다시 부르는 곳 — 앨범 keep · 드라마 back — 도 자란 값)
     if (s.people[id]) msSync(s, s.people[id]);

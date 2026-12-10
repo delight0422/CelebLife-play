@@ -147,7 +147,8 @@ function schTeachY(s, y, init) {
       }
       //   자리는 남은 사람으로 먼저 적고, 새로 데려오는 사람은 한 명씩 바로 더한다 (켄고 검수: 다 데려온 뒤에 적어서, 채우다 멈추면 일하는 학교는 있는데 어느 자리에도 없는 선생님이 생겼다)
       if (L.length) sc.T[k] = L.map(r => r.id); else delete sc.T[k];
-      if (!init) for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p); }
+      //   v320: 학생을 가려 보는 눈(스카우트)도 (npc.js wScout)
+      if (!init) for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p); wScout(s, r, p, 12); }
       if (K.includes(k)) for (let n = schTN(sc, k); L.length < n;) { P = P || schTPool(s, y); const r = schTHire(s, sc, k, y, P, init); L.push(r); (sc.T[k] = sc.T[k] || []).push(r.id); }
     }
   }
