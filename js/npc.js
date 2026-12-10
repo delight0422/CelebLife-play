@@ -82,7 +82,8 @@ function npcMake(s, f, rookie, o) {
 }
 // v283: 새 신인이 세계에 들어오는 곳은 여기 하나다 (빈자리 채우기 · 데뷔 동기)
 // v285: 아이돌 그룹 · 솔로 가수 · 밴드의 신인은 세계에 늘 있는 연습생 · 지망생이 데뷔한다 (tpDebut). 데뷔할 만한 사람이 없으면 null — 그달 데뷔를 미룬다 (그 자리에서 만들지 않는다). 다른 분야는 예전처럼 새로 만든다
-function npcDebut(s, f) { return TP_DEB[f] ? tpDebut(s, f) : npcMake(s, f, true); }
+//   v319: 다른 분야(배우 · 예능인 · 모델 · 성우 · 웹툰 · 웹소설 작가 · 버튜버)도 세계에 있는 사람이 데뷔한다 (npcWDebut — 세계가 없는 아주 예전 저장만 예전처럼)
+function npcDebut(s, f) { return TP_DEB[f] ? tpDebut(s, f) : wOn(s) ? npcWDebut(s, f) : npcMake(s, f, true); }
 function npcInit(s) {
   s.npc = { L: [], nm: 0, nc: 0, deb: {}, c3: 1, c4: 1 };
   for (const f of NPC_FIDS) for (let i = 0; i < NPC_F[f].cnt; i++) npcMake(s, f, false);
@@ -225,7 +226,7 @@ function npcOut(s, n, line, die, poss) {
 //   기간은 주인공의 계약과 같다 (m — 아이돌 84달 · 밴드 48 · 솔로 60 · 배우 48 · 모델 36 · 버튜버 48. 주인공 규칙이 없는 예능인 36 · 성우 24는 첫 기준 — 성우는 전속 2년이 끝나면 고르지 않고 프리랜서가 된다), 재계약은 r (아이돌 48달 — 주인공과 같게, 다른 분야는 첫 계약과 같은 기간)
 //   몫은 그 회사의 몫 (data.js AGENCIES cut). 재계약하면 내린다 (아이돌 15%p — 바닥 30%, 다른 분야 5%p — 바닥 10%). 아직 돈으로 셈하는 곳은 없다 (기록 — 독립 · 회사 흥망에서 쓴다)
 //   end: 계약이 끝날 때 고르는 것 [재계약, 이적, 독립, 전직, 은퇴] — 성적(같은 분야 안의 인기 순위)이 위 rk[0] · 가운데 · 아래 rk[1]. 현실 통계가 없어 어림한 첫 기준 (14-11 손잡이)
-//     전직은 갈 직업이 생기는 v319 전까지 활동을 마치는 것으로 둔다 (세계에는 남는다 — 끝난 활동의 wy 'job')
+//     전직은 갈 직업이 생기는 버전(14-5 전직 · 복귀) 전까지 활동을 마치는 것으로 둔다 (세계에는 남는다 — 끝난 활동의 wy 'job')
 //   아이돌 그룹은 그룹째로 정한다 — 주인공 그룹의 재계약과 같은 식 (idolev.js idolRenewP: 팬 40만쯤이면 반반 · 평균 28세를 넘으면 급감): 전원 재계약 · 몇 명만 남아 계속 · 해체
 //   ey: 아이돌 그룹이 7년을 못 채우는 길 — 데뷔한 지 ey[0]달이 넘은 그룹 가운데 팬 수가 아래 ey[1]이면 달마다 ey[2]로 해체 (성적 부진). 예전의 '내리막이면 달마다 2~4%'는 아이돌 그룹에는 쓰지 않는다
 //   끝난 활동의 까닭 (세계 기록 wy): 'ct' 계약 만료 · 'low' 성적 부진 · 'job' 전직(예정) · 'mem' 멤버가 떠나 둘보다 적어짐 (v314)
@@ -1393,7 +1394,7 @@ function tpAgGrow(s, r, p, T, ne) {
 //   아이돌 그룹: 한 기획사의 같은 성별 연습생 4~7명 (데뷔할 나이 · 회사에서 반 년 넘게 배운 사람 가운데 잘하는 순). 데뷔할 사람이 넷 넘는 회사 · 성별 가운데 그런 사람이 많은 곳일수록 먼저
 //   솔로 가수: 기획사 연습생 한 명 — 보컬이 가장 잘하는 특기인 사람 가운데 보컬이 좋을수록 먼저
 //   밴드: 지망생 4~5명 (보컬 · 기타 · 베이스 · 드럼, 반은 키보드까지 — 파트가 겹치지 않게). 마음 맞는 사람끼리 모이니 실력으로 고르지 않는다. TP.bag 확률로 기획사와 계약하고 나온다
-//   멤버 이름은 그룹 기록에 남는다 (n.mb). 데뷔한 사람은 풀을 떠난다. 버츄얼 아이돌(버튜버)은 아직 예전처럼 새로 만든다
+//   멤버 이름은 그룹 기록에 남는다 (n.mb). 데뷔한 사람은 풀을 떠난다. 버튜버 · 배우 · 예능인 · 모델 · 성우 · 웹툰 · 웹소설 작가는 v319부터 npcWDebut
 const TP_DEB = { idolg: 1, solo: 1, band: 1 };
 function tpLv(r, ks) { const V = ks.filter(k => r.sk[k]).map(k => r.sk[k][0]).sort((p, q) => q - p).slice(0, 2); return V.reduce((p, q) => p + q, 0) / Math.max(1, V.length); }
 // v296: 신인 실력 · 스타성 — 멤버의 실제 값으로 내 쪽과 같은 식 (예전에는 멤버 수준의 평균을 예전 신인 분포에 얹었다 — TP.dz)
@@ -1462,6 +1463,67 @@ function tpDebut(s, f, free) {
   s.tp.L = L.filter(r => !ids.includes(r.id));
   o.pi = ids;
   return npcMake(s, f, true, o);
+}
+// ───── v319 (14-5): 지어낸 사람 걷어 내기 ② — 업계 신인 (배우 · 예능인 · 모델 · 성우 · 웹툰 · 웹소설 작가 · 버튜버)도 세계의 지망생에서 ─────
+// 예전에는 이 분야의 빈자리에 그 자리에서 지어낸 신인이 들어왔다 (npcMake rookie — 이름 · 실력 모두 새로). 이제 음악 쪽(tpDebut)처럼 세계에 실제로 있는 사람이 데뷔한다
+//   버튜버: 지망생 풀의 버츄얼 지망생 (기획사에 들지 않은 NPC_WD.vt살 넘은 사람 — 실력은 TP.sk.vt 가운데 잘하는 둘, tpLv)
+//   다른 분야: 19살에 풀을 떠난 세계 사람 (꿈을 접음 st 3 · 일 없음 · 한국 사람 · 19~32살) 가운데 그 일의 특기(work.js IND_JOBS — 배우 연기, 예능인 예능, 웹툰 작가 그림 · 극본 …)가 min 넘는 사람
+//     켄고 검수: 학교를 마칠 때 정한 진로(school.js hs[9] — schCrOf: 배우 · 모델 · 예능인 · 성우 · 웹툰)가 그 분야인 사람이 먼저 (NPC_WD.cr — school.js가 '14-5에서 이 기록을 보고 시작한다'고 둔 것).
+//     그런 사람이 없을 때만 진로와 상관없이 (학교 기록이 없는 앞 세대 · 웹소설 — 진로 코드가 없어 웹툰 진로)
+//     모델은 연기 30% · 외모와 운동신경 70% (school.js schCrLv와 같게), 성우는 연기 70% · 목소리 재능 30%. 업계 인물과 이름이 같은 사람은 빼고 (본명을 쓰는 분야 — 이름으로 찾는 곳이 헷갈리지 않게)
+//   고르기: 그 분야에서 가장 잘하는 NPC_WD.top명 가운데 하나 (회사가 눈에 띄는 사람을 데려간다). 신인 실력(n.sk)은 그 사람의 실제 특기 — 둘이면 주 특기 70% · 둘째 30% (웹툰 작가 그림 · 극본)
+//     봇 (20년, 10년째 후보): 배우 · 모델 · 성우 후보 2천여 명 — 가장 잘하는 사람 81 · 다섯째 69 · 상위 10% 27 · 가운데 18 (예능인 84 · 78 · 41 · 16, 웹툰 35 · 30 · 22 · 14, 웹소설 34 · 31 · 23 · 16)
+//     실력² 무게로 고르면 배우 41 · 웹툰 22, 아무나 넷 가운데 가장 잘하는 사람이면 배우 35 · 웹툰 30이라 예전 지어낸 신인(평균 48)보다 크게 낮았다
+//   이름 · 얼굴 · 성격 · 재능 · 특기는 세계 기록 그대로
+//   버튜버는 캐릭터 이름, 웹툰 · 웹소설 작가는 반은 필명 (예전 npcName과 같게)
+//   데뷔할 만한 사람이 없으면 null — 그달 데뷔를 미룬다 (그 자리에서 만들지 않는다)
+const NPC_WD = { age: [19, 32], vt: 18, min: 20, top: 10, cr: { actor: ['actor'], variety: ['variety'], model: ['model'], voice: ['voice'], webtoon: ['webtoon', 'illust'], webnovel: ['webtoon'] } };
+function npcWdKs(f) { const J = typeof IND_JOBS !== 'undefined' && IND_JOBS[NPC_F[f].n]; return J ? Object.keys(J.sk) : []; }
+function npcWdLv(r, ks, f, s) {
+  const v = k => r.sk && r.sk[k] ? r.sk[k][0] : 0;
+  if (f === 'model' || f === 'voice') { const tl = wTalR(s, r); return f === 'model' ? v('acting') * 0.3 + (tl.looks + tl.athletic) / 2 * 0.7 : v('acting') * 0.7 + tl.voice * 0.3; }
+  return ks.length > 1 ? v(ks[0]) * 0.7 + v(ks[1]) * 0.3 : v(ks[0]);
+}
+// 후보 가운데 가장 잘하는 top명 가운데 하나 (lv: 실력)
+function npcWdBest(C, lv) { return U.pick(C.map(q => [q, lv(q)]).sort((p, q) => q[1] - p[1]).slice(0, NPC_WD.top))[0]; }
+function npcWdName(s, f, r) {
+  const gen = f === 'vtuber' ? () => vtRpRaw(r.g) : (f === 'webtoon' || f === 'webnovel') && U.chance(0.5) ? () => ytNick() : null;
+  if (!gen) return r.n;
+  let n = '';
+  for (let i = 0; i < 40; i++) { n = gen(); if (!nameTaken(n) && !s.npc.L.some(x => x.n === n) && n !== me(s).name) break; }
+  return n;
+}
+function npcWDebut(s, f) {
+  const y = calY(s);
+  let r = null, v = 0;
+  if (f === 'vtuber') {
+    tpEnsure(s);
+    //   켄고 검수: 일본 버츄얼 지망생(m)은 업계에 데뷔하지 않는다 (해외 연습생과 같게)
+    const C = s.tp.L.filter(q => q.k === 'vt' && !q.ag && !q.m && !s.people[q.id] && y - q.by >= NPC_WD.vt);
+    if (!C.length) return null;
+    const q = npcWdBest(C, q => tpLv(q, TP.sk.vt));
+    v = tpLv(q, TP.sk.vt);
+    tpGone(s, q); wFromTp(s, q); if (typeof schDebut === 'function') schDebut(s, q);
+    s.tp.L = s.tp.L.filter(x => x !== q);
+    r = s.w.P[q.id];
+  } else {
+    const ks = npcWdKs(f);
+    if (!ks.length) return null;
+    const C = [], CR = [], cr = NPC_WD.cr[f] || [], nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), lv = q => npcWdLv(q, ks, f, s);
+    for (const id in s.w.P) {
+      const q = s.w.P[id], a = y - q.by;
+      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || s.people[id] || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
+      C.push(q);
+      if (typeof schCrOf === 'function' && cr.includes(schCrOf(q.hs))) CR.push(q);
+    }
+    if (!C.length) return null;
+    r = npcWdBest(CR.length ? CR : C, lv);
+    v = lv(r);
+    if (typeof schDebut === 'function') schDebut(s, r);
+  }
+  if (!r) return null;
+  delete r.st; delete r.ly;
+  return npcMake(s, f, true, { n: npcWdName(s, f, r), g: r.g, by: r.by, sk: Math.round(U.clamp(v, 1, 100)), pi: [r.id] });
 }
 // ───── v286: 연습생 풀 3단계 — 내 동기 · 데뷔조 · 밴드 사람 · 버츄얼 아이돌 동기도 풀에서 ─────
 // 사용자: "3단계도 시작해" (3단계 = 내 동기 · 데뷔조, 버츄얼 아이돌 동기, 밴드 지원자 · 레이블 음악가, 회사를 맡을 때 이미 데뷔한 그룹 멤버)
@@ -2072,7 +2134,8 @@ function msFree(s, k, lo, hi, f, a0, a1) {
     for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.m && r.sk && r.tl && !s.people[id]) L.push(r); }
     MS_FC = { w: s.w, t: s.t, L };
   }
-  const y = calY(s), C = MS_FC.L.filter(r => !s.people[r.id] && !r.sj && r.sk[k] && r.sk[k][0] >= lo && r.sk[k][0] <= hi && y - r.by >= (a0 || 18) && y - r.by <= (a1 || 60) && (!f || f({ id: r.id, g: r.g, by: r.by })));
+  //   켄고 검수 (v319): 묶음을 만든 뒤 같은 달에 데뷔 · 트레이너 · 선생님이 된 사람도 빼게 지금 일을 다시 본다
+  const y = calY(s), C = MS_FC.L.filter(r => !s.people[r.id] && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && (r.st === 1 || r.st === 3) && r.sk[k] && r.sk[k][0] >= lo && r.sk[k][0] <= hi && y - r.by >= (a0 || 18) && y - r.by <= (a1 || 60) && (!f || f({ id: r.id, g: r.g, by: r.by })));
   return C.length ? U.pick(C) : null;
 }
 // 그 일의 스태프 가운데 나이 a1 아래인 사람 (no에 든 사람 · 세상을 떠난 사람 · 내 회사 직원은 빼고) — 실력 hi 아래가 있으면 그 가운데 하나, 없으면 가장 못하는 사람
