@@ -778,7 +778,8 @@ const YT_FIT = { 먹방: ['variety'], 챌린지: ['dance', 'variety'], 브이로
 // 채널 활동으로 연습하는 특기 두 개 (분야의 특기, 모자라면 예능)
 const YT_SK = Object.fromEntries(Object.entries(YT_FIT).map(([c, L]) => { const k = L.filter(x => !TALENT_BY[x]); return [c, [k[0] || 'variety', k[1] || k[0] || 'variety']]; }));
 // 컨셉 고르기 목록: 그 분야로 했을 때 채널 점수(내 예능 · 편집 · 분야 특기와 재능)가 높은 것부터 보여 준다
-function ytCatAvg(s, c) { const p = me(s), F = YT_FIT[c] || ['variety'], w = F.length > 1 ? JM_ : JS_; return jobMix([[lv(p, 'variety'), JS_], [lv(p, 'edit'), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [lv(p, k), w]))) + F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0); }
+//   v322: p0 — 다른 사람 (세계 사람이 채널을 열 때 가장 잘할 분야 — npc.js wCrSc)
+function ytCatAvg(s, c, p0) { const p = p0 || me(s), F = YT_FIT[c] || ['variety'], w = F.length > 1 ? JM_ : JS_; return jobMix([[lv(p, 'variety'), JS_], [lv(p, 'edit'), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [lv(p, k), w]))) + F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0); }
 function ytCatSort(s, cats) { return cats.map((c, i) => [c, ytCatAvg(s, c), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]); }
 function ytCatH(s, c) { const p = me(s); return (YT_FIT[c] || ['variety']).map(k => TALENT_BY[k] ? TALENT_BY[k].n : `${SKILLS[k].n} ${has(p, k) ? lvi(p, k) + '레벨' : '못 함'}`).join(' · '); }
 const VT_AV = [null, { n: '무료 툴로 만든 아바타', c: 0, m: 1, q: 1 }, { n: 'Live2D 아바타', c: 300e4, m: 3, q: 2 }, { n: '고급 Live2D 아바타', c: 800e4, m: 4, q: 3 }, { n: '3D 모델', c: 1600e4, m: 5, q: 4 }, { n: '직접 그린 Live2D 아바타', c: 0, m: 4, q: 2, art: 50 }, { n: '직접 그린 고급 아바타', c: 0, m: 5, q: 3, art: 75 }];
@@ -1188,13 +1189,16 @@ Object.assign(IND_JOBS, {
 function dedPay(subs) { return Math.round(U.clamp(100 + Math.sqrt(subs) * 0.5, 100, 1500)) * 1e4; }
 function dedThr(subs) { return 15 + 10 * Math.log10(Math.max(1e3, subs) / 1e3); }
 function dedScore(s) { return editScore(s, true) + empExpBonus(s, 'editor') + ((s.tracks.editor || {}).rep || 0) * 0.08; }
-// 전담 편집자를 구하는 방송인. size: 구독자 자릿수 (3.5면 3천~3만)
-function makeCreator(s, size, ch) {
-  const vt = U.chance(0.3), p = makeIndustry(s, vt ? '버튜버' : '스트리머', { age: U.int(20, 36) });
-  const subs = Math.round(Math.pow(10, size + U.fl(0, 1)));
-  const cat = U.pick(ytCats(vt));
+// 전담 편집자를 구하는 방송인. size: 구독자 자릿수 (3.5면 3천~3만). vt0: 버튜버인지 (없으면 30%)
+// v322: 세계의 사람 (npc.js wCrPick — mcn.js mcnMakeCreator와 같게). 세계에 맞는 사람이 없으면 예전처럼 새 사람
+function makeCreator(s, size, ch, vt0) {
+  const vt = vt0 != null ? vt0 : U.chance(0.3), subs = Math.round(Math.pow(10, size + U.fl(0, 1))), w = typeof wCrPick === 'function' ? wCrPick(s, vt, subs) : null;
+  const p = w ? wCrMake(s, vt ? '버튜버' : '스트리머', w) : makeIndustry(s, vt ? '버튜버' : '스트리머', { age: U.int(20, 36) });
+  const cat = w ? w.cat : U.pick(ytCats(vt));
   return { id: p.id, ch: ch || (vt ? vtRpName(p.g) : ytChName(cat)), cat, vt, subs, appeal: 16 * Math.log10(subs) - 15 + U.fl(-2, 5), st: 'ok' };
 }
+// v322: 함께하지 않게 된 방송인 (세계 사람)은 세계로 돌려보낸다 (npc.js wCrBack — 지금 전담하는 방송인은 빼고)
+function dedBack(s, L) { const e = s.tracks.editor, cur = e && e.cr && e.cr.id; if (typeof wCrBack === 'function') wCrBack(s, L.map(c => c.id).filter(id => id !== cur)); }
 function creatorName(s, cr) { const c = s.people[cr.id]; return `${cr.vt ? '버튜버' : '스트리머'} ${c ? c.name : ''}`; }
 function startDed(s, cr, pay) {
   const t = s.tracks.editor;
@@ -1252,7 +1256,8 @@ E({
   id: 'ded_pick', cat: '구직활동', title: '전담 편집자 구함', tag: 'career',
   init(s, d) { d.cs = [3.4, 4.4, 5.4].map(sz => { const cr = makeCreator(s, sz); return { cr, pay: dedPay(cr.subs), p: audP(dedScore(s), dedThr(cr.subs)) }; }); },
   text: s => `전담 편집자를 찾는 방송인들이 있다. 한 명에게 지원할 수 있다.\n\n영상 편집 ${lvi(me(s), 'edit')}레벨`,
-  ch: (s, d) => d.cs.map(x => ({ t: `${creatorName(s, x.cr)} 「${x.cr.ch}」`, tr: (x.cr.vt ? '버튜버' : '캠튜버') === s.trendTV.yt, h: `${x.cr.cat} · 구독자 ${fmtFans(x.cr.subs)} · 월급 ${fmtWon(x.pay)} · 합격 가능성 ${fmtPct(x.p)}`, f: s => { queueEv(s, 'ded_res', 1, x); return `${creatorName(s, x.cr)}의 전담 편집자 자리에 지원했다.`; } })).concat([{ t: '그만둔다', f: () => '이번엔 지원하지 않기로 했다.' }]),
+  //   v322: 지원하지 않은 방송인은 세계로 (npc.js wCrBack)
+  ch: (s, d) => d.cs.map(x => ({ t: `${creatorName(s, x.cr)} 「${x.cr.ch}」`, tr: (x.cr.vt ? '버튜버' : '캠튜버') === s.trendTV.yt, h: `${x.cr.cat} · 구독자 ${fmtFans(x.cr.subs)} · 월급 ${fmtWon(x.pay)} · 합격 가능성 ${fmtPct(x.p)}`, f: s => { queueEv(s, 'ded_res', 1, x); dedBack(s, d.cs.filter(y => y !== x).map(y => y.cr)); return `${creatorName(s, x.cr)}의 전담 편집자 자리에 지원했다.`; } })).concat([{ t: '그만둔다', f: () => { dedBack(s, d.cs.map(y => y.cr)); return '이번엔 지원하지 않기로 했다.'; } }]),
 });
 E({
   id: 'ded_res', cat: '채용', title: '전담 편집자 결과', tag: 'career',
@@ -1260,13 +1265,13 @@ E({
   text: (s, d) => d.pass ? `${creatorName(s, d.cr)}에게서 함께하자는 연락이 왔다! 월급 ${fmtWon(d.pay)}, 1년 계약이다.` : `${josa(creatorName(s, d.cr), "은는")} 다른 편집자를 골랐다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약한다', nj: 'editor', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => startDed(s, d.cr, d.pay) },
-    { t: '거절한다', f: () => '전담 편집 제안을 거절했다.' },
-  ] : [{ t: '확인', f: () => `${creatorName(s, d.cr)}의 전담 편집자 자리에 떨어졌다.` }],
+    { t: '거절한다', f: () => { dedBack(s, [d.cr]); return '전담 편집 제안을 거절했다.'; } },
+  ] : [{ t: '확인', f: () => { const r = `${creatorName(s, d.cr)}의 전담 편집자 자리에 떨어졌다.`; dedBack(s, [d.cr]); return r; } }],
 });
 // 프리랜서로 맡은 스트리머 영상이 마음에 들면, 그 스트리머가 전담을 제안하기도 한다 (메시지함)
 function dedOfferMaybe(s, ch) {
   if (!U.chance(0.15) || s.inbox.some(m => m.kind === 'ded_offer')) return;
-  const cr = makeCreator(s, 3.3, ch); cr.vt = false;
+  const cr = makeCreator(s, 3.3, ch, false);
   sendMsg(s, 'ded_offer', { from: `스트리머 「${cr.ch}」`, title: '전담 편집자 제안', months: 3, d: { cr, pay: dedPay(cr.subs) } });
 }
 INBOX.ded_offer = {
@@ -1274,7 +1279,7 @@ INBOX.ded_offer = {
   text: (s, m) => `지난번에 영상을 맡겼던 ${josa(creatorName(s, m.d.cr), "이가")} 아예 전담 편집자가 되어 달라고 한다. 채널 「${m.d.cr.ch}」 · ${m.d.cr.cat} · 구독자 ${fmtFans(m.d.cr.subs)}.\n\n월급 ${fmtWon(m.d.pay)} · 1년 계약`,
   ch: (s, m) => [
     { t: '계약한다', ok: s => !agencyContract(s) && trackOn(s, 'editor'), h: !trackOn(s, 'editor') ? '지금은 편집 일을 하고 있지 않다' : agencyContract(s) ? contractWhy(s) : '', f: s => startDed(s, m.d.cr, m.d.pay) },
-    { t: '거절한다', f: () => '전담 편집 제안을 거절했다.' },
+    { t: '거절한다', f: () => { dedBack(s, [m.d.cr]); return '전담 편집 제안을 거절했다.'; } },
   ],
 };
 // 1년마다 재계약: 채널 크기에 맞춰 월급을 다시 정한다

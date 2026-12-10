@@ -2157,7 +2157,8 @@ for (const j in MS_J) MS_JOB[MS_J[j].n] = j;
 //   켄고 검수: 히트 0이면 예전 makeIndustry 평균(0.9배)과 같게, 히트 11번부터 2배
 function msFame(r, j, k) { const L = r.sk && r.sk[k || MS_J[j].k] ? r.sk[k || MS_J[j].k][0] : 30; return Math.round(Math.pow(10, 1.5 + L / 30) * (0.9 + Math.min(1.1, (r.sh || 0) * 0.1))); }
 // 스태프 일에 다시 쓸 수 있는 진짜 사람: 내가 만난 업계 사람 (세상을 떠나지 않았고 내 회사 직원이 아닌)
-function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co; }
+//   v322: 채널을 운영하는 크리에이터 (세계 사람이 연 채널 — wCrPick)는 빼고 (켄고 검수: 춤 · 그림 · 편집을 잘하는 크리에이터가 안무가 · 애니메이터 · 편집자로 뽑혀 직업과 채널이 엇갈렸다)
+function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co && !x.yt && x.job !== '스트리머' && x.job !== '버튜버'; }
 function msMake(s, j, r, fm) {
   const x = makeIndustry(s, MS_J[j].n, { id: r.id, name: r.n, g: r.g, by: r.by, fame: Math.round(msFame(r, j) * (fm || 1)) });
   wApply(s, x, r); wRealSk(s, x, r);
@@ -2252,6 +2253,51 @@ function wActReal(s, job, f, reuse) {
   const r = wActFree(s, WA.lo, null, 20, 60, false, null, f);
   if (r) return wActMake(s, job, r, WA.fu);
   return C.length ? wActNpc(s, U.pick(C), job) : met.length ? wActSync(s, U.pick(met), job) : null;
+}
+// ───── v322 (14-5): 지어낸 사람 걷어 내기 ⑤ — 크리에이터 (스트리머 · 개인 버튜버)는 세계의 사람 ─────
+// 사용자 (2026-12-10): "걷어 내기 ⑤". MCN 영입 후보 (company.js coMcnCand) · MCN 합작 상대 (mcn.js mcn_collab) — mcn.js mcnMakeCreator, 편집자 일의 방송인 (video.js makeCreator)
+//   누가: 일 없는 세계 사람 (꿈을 접은 사람 · 은퇴한 사람 — 18~40살 한국 사람) 가운데 방송 분야 특기(YT_SK)가 있는 사람이 채널을 연다 (그 사람 그대로 — 이름 · 얼굴 · 성격 · 재능 · 특기)
+//   분야: 그 사람이 가장 잘할 분야 — 게임 안 채널 점수와 같은 식 (video.js ytCatAvg — 예능 · 편집 · 분야 특기, 분야 재능 가산점. 켄고 검수: 특기만 보면 ASMR · 리뷰가 재능을 안 봤다)
+//     같으면 무작위. 채널이 클수록(구독자) 잘하는 사람 (방송 점수 차례에서 그 자리 ±10% — 차례 끝에서는 가운데를 안으로 당겨 맨 끝 한 사람에게 몰리지 않게)
+//     예전 크리에이터는 특기가 없었다 (makeIndustry에 스트리머 · 버튜버 특기가 없음). 채널 크기 · 채널 이름은 예전처럼 부른 쪽이 정한다
+//   나이: 18~40살, 버튜버는 34살까지 (36살부터 구독자가 줄어서 — company.js vtAgeFade. 예전 MCN 크리에이터 18~34살)
+//   이름값: 예전 makeIndustry 식 그대로 실제 특기로 (방송 분야 특기 가운데 가장 높은 것)
+//   세계에 맞는 사람이 없으면 null (부른 쪽이 예전처럼 새 사람)
+const WC = { a: [18, 40], av: 34, w: 0.1 };
+function wCrSc(s, r, c, P) { if (!P) { P = { sk: {}, tal: wTalR(s, r) }; for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] }; } return ytCatAvg(s, c, P); }
+function wCrPick(s, vt, subs) {
+  if (!wOn(s) || typeof YT_SK === 'undefined') return null;
+  const y = calY(s), cats = ytCats(vt), ks = new Set([].concat(...cats.map(c => YT_SK[c] || []))), C = [], a1 = vt ? WC.av : WC.a[1];
+  for (const id in s.w.P) {
+    const r = s.w.P[id], a = y - r.by;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k))) continue;
+    const P = { sk: {}, tal: wTalR(s, r) };
+    for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] };
+    let best = -1e9, bc = [];
+    for (const c of cats) { const v = wCrSc(s, r, c, P); if (v > best) { best = v; bc = [c]; } else if (v === best) bc.push(c); }
+    C.push([r, best, bc]);
+  }
+  if (!C.length) return null;
+  C.sort((p, q) => p[1] - q[1]);
+  const n = C.length, f = U.clamp((Math.log10(Math.max(1, subs || 1e3)) - 3) / 3, 0, 1), d = Math.max(2, Math.round(n * WC.w)), i0 = Math.round(f * (n - 1)), i = n > d * 2 + 1 ? U.clamp(i0, d, n - 1 - d) : i0;
+  const c = C[U.clamp(i + U.int(-d, d), 0, n - 1)];
+  return { r: c[0], cat: U.pick(c[2]) };
+}
+function wCrMake(s, job, w) {
+  const r = w.r, top = Math.max(0, ...Object.keys(r.sk).filter(k => Object.values(YT_SK).some(L => L.includes(k))).map(k => r.sk[k][0]));
+  const x = makeIndustry(s, job, { id: r.id, name: r.n, g: r.g, by: r.by, aff: 40, fame: Math.round(Math.pow(10, 1.5 + top / 30) * U.fl(0.3, 1.5)) });
+  wApply(s, x, r); wRealSk(s, x, r);
+  return x;
+}
+// 뽑히지 않은 크리에이터 후보는 세계로 돌려보낸다 (내 회사 직원 지원자 coClean · 캐스팅 후보 coCastEnd와 같게 — 켄고 검수: 진짜 사람인 채로 남으면 세계의 한 해 · 다른 일에서 영영 빠졌다)
+//   돌려보내는 사람: 세계 기록이 있고, 아직 만나지 않았고 (rel '업계'), 내 회사 · 내 MCN 사람이 아닌 사람. MCN 영입 창 (company.js co_mscout) · 전담 편집 구인 (video.js ded_pick · ded_res · ded_offer)
+function wCrBack(s, ids) {
+  if (!wOn(s)) return;
+  for (const id of ids || []) {
+    const x = s.people[id];
+    if (!x || !x.ind || x.rel !== '업계' || x.co || x.coT || x.yt && x.yt.mcn === 'me' || !s.w.P[id]) continue;
+    wSeen(s, x); delete s.people[id];
+  }
 }
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)

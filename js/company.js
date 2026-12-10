@@ -3024,12 +3024,13 @@ E({
   init(s, d) { const t = coT(s), F = coMFind(s), L = []; for (let i = U.int(4, 6) + (F ? (lv(F, 'scout') >= 60 ? 2 : 1) : 0); i > 0; i--) { const x = coMcnCand(s, t); if (!L.includes(x.id)) L.push(x.id); } d.ids = L; },
   text: (s, d) => { const t = coT(s), F = coMFind(s); return `영입 제안을 보낼 크리에이터를 체크하자. 기본 회사 몫 ${pctN(d.cut)} · 계약 2년.${F ? `\n헤드헌터 ${josa(F.name, '이가')} 후보를 추려 왔다. '앞으로 1년'은 헤드헌터가 내다본 것이다.` : ''}\n\n크리에이터 ${coCapN(coCrs(s).length, CO_CR_CAP[coTier(t, 'mcn')], '명')}`; },
   form: (s, d) => { const t = coT(s); return d.ids.map(id => s.people[id]).filter(Boolean).map(x => { const nx = coMFindSee(s, x); return { k: x.id, type: 'check', label: coCrLabel(s, x), tr: (x.yt.mode === 'vt' ? '버튜버' : '캠튜버') === s.trendTV.yt, sub: `구독자 ${fmtFans(x.yt.subs)} · 최근 1년 ${mcnTrend(x) >= 0 ? '+' : ''}${mcnTrend(x)}%${nx ? ` · 앞으로 1년 ${nx[1]}` : ''} · ${x.yt.mcn ? `지금 ${AG[x.yt.mcn] ? AG[x.yt.mcn].n : '다른 MCN'} 소속` : '소속 없음'} · 회사 몫 ${pctN(coMcnCut(t, x, d.cut))} · 받아들일 가능성 ${fmtPct(coMcnP(s, t, x, coMcnCut(t, x, d.cut)))}` }; }); },
-  cancel: () => '이번엔 영입 제안을 보내지 않았다.',
+  //   v322: 영입하지 않은 후보 (거절한 사람 포함 — 아직 만나지 않은 세계 사람)는 세계로 (npc.js wCrBack)
+  cancel: (s, d) => { if (typeof wCrBack === 'function') wCrBack(s, d.ids); return '이번엔 영입 제안을 보내지 않았다.'; },
   submit(s, d, v) {
     const t = coT(s), pick = d.ids.filter(id => v[id] && s.people[id]), room = CO_CR_CAP[coTier(t, 'mcn')] - coCrs(s).length;
     if (pick.length > room) return { err: `크리에이터는 ${Math.max(0, room)}명까지 더 둘 수 있어요` };
     if (pick.length > coCrSeat(s, t)) return { err: `사무실 빈자리가 ${coCrSeat(s, t)}명뿐이에요 (사옥 탭에서 사무실을 넓히거나 새로 들여요)` }; // v241
-    if (!pick.length) return { log: '이번엔 영입 제안을 보내지 않았다.' };
+    if (!pick.length) { if (typeof wCrBack === 'function') wCrBack(s, d.ids); return { log: '이번엔 영입 제안을 보내지 않았다.' }; }
     t.mscoutT = s.t + 3;
     const yes = [], no = [];
     for (const id of pick) {
@@ -3041,6 +3042,7 @@ E({
       coSeatAuto(s, t, x); // v241: 사무실(없으면 로비)에 앉힌다
       if (x.yt.subs >= 1e6) coVRepF(t, 'mcn', 1.5); else if (x.yt.subs >= 1e5) coVRepF(t, 'mcn', 0.5);
     }
+    if (typeof wCrBack === 'function') wCrBack(s, d.ids);
     if (yes.length && !t.mfirst) { t.mfirst = true; milestone(s, `${age(s)}세에 「${t.name}」에 첫 크리에이터 ${yes[0]}${josa(yes[0], '이가').slice(yes[0].length)} 들어왔다.`); }
     return { log: (yes.length ? `${josa(yes.join(', '), '이가')} ${josa(`「${t.name}」`, '과와')} 계약했다.` : '') + (no.length ? ` ${josa(no.join(', '), '은는')} 제안을 거절했다.` : '') };
   },

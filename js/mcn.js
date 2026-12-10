@@ -76,12 +76,13 @@ function mcnCutMe(s, ag) { return mcnCutFor(s.tracks.youtube.subs, mcnTierOf(s, 
 
 // ───── 업계 크리에이터 (스트리머·버튜버) ─────
 // x.yt = { ch: 채널, cat, mode: yt|vt, subs, tg: 혼자 크면 닿을 구독자, mcn: 소속 MCN id 또는 내 회사 'me' }
+// v322: 세계의 사람이 채널을 연다 (npc.js wCrPick — 분야는 그 사람이 가장 잘할 분야, 채널이 클수록 잘하는 사람). 세계에 맞는 사람이 없으면 예전처럼 새 사람
 function mcnMakeCreator(s, o = {}) {
   const vt = o.vt != null ? o.vt : U.chance(0.3);
-  const x = makeIndustry(s, vt ? '버튜버' : '스트리머', { age: U.int(18, 34), aff: 40 });
-  const cat = U.pick(ytCats(vt)), ch = vt ? vtRpName(x.g) : ytChName(cat);
+  const subs = Math.round(o.subs || Math.pow(10, U.fl(3, 4.5))), w = typeof wCrPick === 'function' ? wCrPick(s, vt, subs) : null;
+  const x = w ? wCrMake(s, vt ? '버튜버' : '스트리머', w) : makeIndustry(s, vt ? '버튜버' : '스트리머', { age: U.int(18, 34), aff: 40 });
+  const cat = w ? w.cat : U.pick(ytCats(vt)), ch = vt ? vtRpName(x.g) : ytChName(cat);
   (s.usedNames = s.usedNames || []).push(ch);
-  const subs = Math.round(o.subs || Math.pow(10, U.fl(3, 4.5)));
   x.yt = { ch, cat, mode: vt ? 'vt' : 'yt', subs, peak: subs, tg: Math.round(subs * U.fl(0.6, 2.5)), mcn: o.mcn || null };
   return x;
 }

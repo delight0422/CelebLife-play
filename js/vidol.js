@@ -488,7 +488,8 @@ function viMigrate(s) {
   const gen = s.flags.viGen[ag.id] = Math.max(viCoGen(s, ag), s.flags.viGen[ag.id] || 0) + 1;
   const t = s.tracks.vidol = { st: y.st, corp: ag.id, corpN: ag.n, cut: y.cut || ag.cut, contract: y.contract || 48, months: y.months || 0, left: y.left || 1, gen, av: Math.max(VI_AV[ag.tier], Math.min(4, y.av || 2)), d3: false, tier: 0, lives: 0, songs: 0, ch: y.ch, cat: y.cat, subs: y.subs || 0, peak: y.peak || y.subs || 0, carry: y.carry, mates: [], seniors: [], jp: !!y.jp, tamper: y.tamper || null, sn: y.sn, hist: [] };
   if (t.st === 'active') {
-    t.mates = Array.from({ length: 3 }, () => viMakeNpc(s, ag, gen, false).id);
+    //   v322: 동기는 버츄얼 지망생 가운데 그 회사가 뽑은 사람 (viAddMate와 같게 — 없으면 예전처럼). 풀이 이미 있을 때만 (켄고 검수: 불러오는 도중에 풀을 먼저 만들면 세계 · 회사 이름 맞추기 차례가 뒤집혔다)
+    t.mates = Array.from({ length: 3 }, () => viMakeNpc(s, ag, gen, false, typeof tpVtMate === 'function' && tpOn(s) ? tpVtMate(s, ag) : null).id);
     t.seniors = Array.from({ length: 2 }, () => viMakeNpc(s, ag, U.int(1, gen - 1), true).id); t.seniorN = Math.max(2, viSeniorN(s, ag, gen));
     for (const x of viMates(s, t)) x.vi.subs = Math.round(t.subs * U.fl(0.5, 1.5));
     viTierUp(s, t);
