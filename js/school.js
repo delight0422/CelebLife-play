@@ -101,8 +101,10 @@ function schTPool(s, y) {
 }
 // 그 과목을 가르치는 실력(교육 반 + 그 특기 반 — 교육이 없으면 1로 본다, tpTrFind와 같게)이 L에 가까운 사람 (TP.trt — 트레이너와 같은 폭)
 function schTFind(P, k, L) {
-  const ts = teachSk(k), C = (P[ts] || []).filter(r => !r.sct && !r.ag && Math.abs((r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L) <= TP.trt);
-  return C.length ? U.pick(C) : null;
+  const ts = teachSk(k), Q = (P[ts] || []).filter(r => !r.sct && !r.ag), d = r => (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L, C = Q.filter(r => Math.abs(d(r)) <= TP.trt);
+  //   v328: 선생님으로 전직하고 싶은 사람 (r.wj 'sc' — npc.js wJobs)이 먼저 — 가르치는 실력이 학교가 바라는 것보다 WJ.tw까지 높아도 (트레이너와 같게 — 낮은 쪽은 넓히지 않는다)
+  const W = Q.filter(r => r.wj === 'sc' && d(r) >= -TP.trt && d(r) <= (typeof WJ !== 'undefined' ? WJ.tw : TP.trt));
+  return W.length ? U.pick(W) : C.length ? U.pick(C) : null;
 }
 // 그 학교 그 과목에 선생님을 데려온다: 명성만큼의 실력(coStaffL — 상위 39~66 · 중위 27~54 · 하위 15~42, 가끔 10~25 더)을 정하고, 세계에서 그만큼 가르치는 사람을 찾는다
 //   없으면 새로 만든다 (기획사 트레이너를 새로 만들 때와 같게 — npc.js tpTrNew: 26~52살, 가르치는 특기 L + 0~10 · 교육 L − 0~8)
@@ -112,7 +114,7 @@ function schTFind(P, k, L) {
 function schTHire(s, sc, k, y, P, init) {
   const L = coStaffL(schTier(sc), 'trainer');
   let r = P ? schTFind(P, k, L) : null, e = 0;
-  if (r) { e = r.ij != null ? y : Math.min(y, wLastY(r)); if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; }
+  if (r) { e = r.ij != null ? y : Math.min(y, wLastY(r)); if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
   else r = tpTrNew(s, k, L);
   r.sct = sc.id; r.sck = k;
   r.scy = init ? Math.max(e, y - U.int(0, Math.max(0, Math.min(SCH.ts, y - r.by - SCH.ta[0])))) : y;

@@ -175,8 +175,8 @@ function npcMonth(s) {
     const due = s.npc.pt === s.t && !!NPC_FANM[n.f], pre = due && n.cb && n.cb.t === s.t ? n.cb : null;
     if ('cb' in n) delete n.cb;
     // v313: 아이돌 그룹은 내리막이 아니라 성적으로 (lowI — 데뷔한 지 두 해 반이 넘었는데 팬 수가 아래쪽인 그룹). 나머지 그룹은 계약이 끝날 때 정한다 (npcIdolRenew)
-    if (n.f === 'idolg') { if (lowI.has(n.id) && !pre && !(n.hitT > s.t - 18) && U.chance(NPC_CT.ey[2])) { npcOut(s, n, '해체를 발표했다.'); npcWy(s, n, 'low'); continue; } }
-    else if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); continue; }
+    if (n.f === 'idolg') { if (lowI.has(n.id) && !pre && !(n.hitT > s.t - 18) && U.chance(NPC_CT.ey[2])) { npcOut(s, n, '해체를 발표했다.'); npcWy(s, n, 'low'); wJobs(s, n, n.pi || []); continue; } }
+    else if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); if (F.team) wJobs(s, n, n.pi || []); continue; }
     // 활동: 성실파는 자주, 조용한 사람은 드물게
     // v283: 컴백은 npcCb가 굴린다 (이달 것을 미리 정해 뒀으면 그대로 — npcPre). 컴백이 잦아진 분야는 평범한 컴백의 인기 오름폭도 그만큼 줄인다 (한 달에 오르는 인기가 예전과 같게)
     const cb = due ? pre : npcCb(s, n);
@@ -199,7 +199,8 @@ function npcMonth(s) {
   }
   // 분야마다 인원을 채운다 (신인 데뷔)
   // v283: 업계 가수는 인원이 많아 떠나는 팀도 잦다 — 빈자리마다 따로 굴려서 채운다 (다른 분야는 예전처럼 한 달에 한 명까지)
-  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(1, need)); i++) if (U.chance(0.3)) npcDebut(s, f); }
+  //   v328: 그 분야로 가고 싶은 사람 (전직 바람)과 돌아오는 사람 (복귀)이 먼저 (wJobFill — 몫만큼, 나머지는 신인)
+  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(1, need)); i++) if (U.chance(0.3) && !wJobFill(s, f)) npcDebut(s, f); }
   // v283: 이달의 컴백까지 정해졌다 (음악방송 판이 먼저 만들어진 달에는 npcPre가 정해 둔 대로, 아니면 위에서 npcCb가 굴린 대로)
   s.npc.mt = s.t;
   npcDebutMates(s);
@@ -275,7 +276,8 @@ function npcMemOut(s, n, id) {
   if (i < 0) return;
   if (r && r.tm === n.id) { (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, calY(s), n.id]); delete r.tm; delete r.ys; if (r.st !== 2) r.st = 1; }
   //   v327: 예전 주인공의 그룹에서 혼자 빠지면 그 사람 직업도 '은퇴' (켄고 다시 검수 — wEnd와 같게)
-  const x = n.me0 && s.people[id]; if (x && x.alive !== false) x.job = '은퇴';
+  //   v328: 그 활동의 직업 이름으로 일하던 진짜 사람도 (켄고 검수)
+  const x = s.people[id]; if (x && x.alive !== false && !x.coT && (n.me0 || x.job === NPC_F[n.f].n)) x.job = '은퇴';
   n.pi.splice(i, 1);
   if (n.mb && n.mb.length > i) n.mb.splice(i, 1);
 }
@@ -294,9 +296,11 @@ function npcIdolRenew(s, n) {
     npcSetFans(n, npcFans(n) * (1 - 0.5 * out.length / P.length));
     npcCtMore(n);
     npcNews(s, n, `멤버 ${josa(out.map(x => x.n).join(', '), '이가')} 떠나고 ${n.pi.length}명이 재계약했다.`, true, true);
+    //   v328: 떠난 멤버는 진로를 정한다 (팀 소식 뒤에 — 켄고 검수)
+    wJobs(s, n, out.map(x => x.id));
     return true;
   }
-  npcOut(s, n, '계약이 끝나 해체를 발표했다.'); npcWy(s, n, 'ct');
+  npcOut(s, n, '계약이 끝나 해체를 발표했다.'); npcWy(s, n, 'ct'); wJobs(s, n, n.pi || []);
   return false;
 }
 // 계약이 끝나는 달: 업계에 남으면 true, 떠나면 false
@@ -312,6 +316,8 @@ function npcCtEnd(s, n) {
   if (c === 1) { n.ag = U.pick(A).n; npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); return true; }
   if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
   npcOut(s, n, F.team ? '계약이 끝나 해체를 발표했다.' : c === 3 ? '계약이 끝나 활동을 마무리한다고 밝혔다.' : '계약이 끝나 은퇴를 발표했다.'); npcWy(s, n, c === 3 && !F.team ? 'job' : 'ct');
+  //   v328: 전직을 고른 사람은 다른 일을 찾고, 해체한 팀은 멤버마다 진로를 정한다 (wJobs)
+  if (F.team || c === 3) wJobs(s, n, n.pi || [], c === 3 && !F.team);
   return false;
 }
 // ───── v314 (14-5): 업계 팀 멤버의 활동 중단 · 탈퇴 · 새 멤버 ─────
@@ -341,12 +347,15 @@ function npcMemQuit(s, n, id, why) {
   const k0 = n.pi.length, r = wOn(s) && s.w.P[id], nm = npcMemNm(s, n, id), pt = n.f === 'band' ? r && r.pt || NPC_PARTS[n.pi.indexOf(id)] || 'vocal' : null;
   const line = n.f === 'band' ? `${npcPartNm(pt)} ${josa(nm, '이가')} ${NPC_MB_LN[why]}` : why === 'hz' ? `활동을 쉬던 멤버 ${josa(nm, '이가')} ${NPC_MB_LN[why]}` : `멤버 ${josa(nm, '이가')} ${NPC_MB_LN[why]}`;
   npcMemOut(s, n, id);
+  //   v328: 밴드를 떠난 멤버 · 활동을 쉬다 떠난 멤버는 진로를 정한다 (큰 논란 · 범죄 · 회사와 갈등 · 큰 사고로 떠난 멤버는 아니다). 팀 소식 뒤에 (켄고 검수)
+  const go = why === 'bq' || why === 'hz' ? [id] : [];
   if (n.hz) { n.hz = n.hz.filter(h => h[0] !== id); if (!n.hz.length) delete n.hz; }
   npcSetFans(n, npcFans(n) * (1 - NPC_MB.fl / Math.max(1, k0)));
   if (why === 'sc' || why === 'bl') npcPopAdd(n, -U.fl(4, 10));
-  if (n.pi.length < 2) { npcOut(s, n, `${line} 팀은 결국 해체를 발표했다.`, false, true); npcWy(s, n, 'mem'); return false; }
+  if (n.pi.length < 2) { npcOut(s, n, `${line} 팀은 결국 해체를 발표했다.`, false, true); npcWy(s, n, 'mem'); wJobs(s, n, go.concat(n.pi || [])); return false; }
   if (pt) (n.nb = n.nb || []).push([pt, s.t + U.int(NPC_MB.bf[0], NPC_MB.bf[1])]);
   npcNews(s, n, line, true, true);
+  wJobs(s, n, go);
   return true;
 }
 // 활동 중단을 시작한다
@@ -1274,14 +1283,17 @@ function tpTrOut(s, id, n) {
 //   특기 · 재능을 아는 사람만 (업계 목록에서 생긴 사람은 특기를 모른다 — 14-3 이후)
 // v298: mk — 그 나라 사람만 (해외 기획사는 그 나라 사람 — 기록의 m, 한국은 없음). 학원 강사(wInst)도 데려올 수 있다
 function tpTrFind(s, k, L, y, mk) {
-  const C = [], ts = teachSk(k), m = mk && mk !== 'kr' ? mk : null;
+  const C = [], W = [], ts = teachSk(k), m = mk && mk !== 'kr' ? mk : null;
   for (const id in s.w.P) {
     const r = s.w.P[id];
     //   v300: 학교 선생님(sct)은 데려오지 않는다 (school.js)
     if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.va || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1]) continue;
-    if (Math.abs((r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L) <= TP.trt) C.push(r);
+    const d = (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L;
+    if (Math.abs(d) <= TP.trt) C.push(r);
+    if (r.wj === 'tr' && d >= -TP.trt && d <= WJ.tw) W.push(r);
   }
-  return C.length ? U.pick(C) : null;
+  //   v328: 트레이너로 전직하고 싶은 사람 (r.wj 'tr')이 먼저 — 가르치는 실력이 회사가 바라는 것보다 WJ.tw까지 높아도 (켄고 검수: 같은 폭이면 맞는 사람이 드물었다. 낮은 쪽은 넓히지 않는다 — 다시 검수: 남은 막내보다 못한 사람을 데려왔다)
+  return W.length ? U.pick(W) : C.length ? U.pick(C) : null;
 }
 // 새 트레이너 (세계의 사람 — 내 회사 트레이너 지원자와 같게: company.js coStaffCand — 26~52세, 가르치는 특기 L + 0~10 · 교육 L − 0~8, 한계는 나이만큼 coStaffRoom)
 // v298: mk — 해외 기획사면 그 나라 사람 (이름 · 기록의 m)
@@ -1328,7 +1340,7 @@ function tpTrNew(s, k, L, mk) {
 function tpTrHire(s, a, k, L0) {
   const L = L0 != null ? L0 : coStaffL(a.tier, 'trainer'), y = calY(s);
   let r = tpTrFind(s, k, L, y, a.mkt);
-  if (r) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; }
+  if (r) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
   else r = tpTrNew(s, k, L, a.mkt);
   tpTrPut(s, a.id, k, r, y);
   return r;
@@ -1734,7 +1746,7 @@ function npcCarry(s, ns) {
     sh(P, 'mt'); sh(P, 't0');
     for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
   }
-  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); }
+  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
   //   v325: 다음 생에서 그 자리가 아니게 된 사람 (팀 기록 · 내 그룹 매니저 — 새로 생긴다)은 바로 정리 (켄고 다시 검수: 첫 1월까지 지난 생의 회사 소속으로 보였다)
   if (wOn(ns) && ns.people && typeof wPosYear === 'function') wPosYear(ns, calY(ns));
   // 창을 내려 둔 채 끝난 오디션 · 영입 후보(진짜 사람 'cand')는 정리한다 — 남아 있으면 같은 번호의 풀 기록이 자녀 인생 내내 어디에도 못 간다 (company.js coClean, 켄고 검수)
@@ -1880,6 +1892,9 @@ function wPpl(s, n, pi, ys) {
 function wEnd(s, n, why) {
   const w = wEnsure(s), y = calY(s), e = { f: n.f, n: n.n, by: n.by, ag: n.ag, pi: (n.pi || []).slice(), y1: y, why };
   if (n.fans != null) e.fans = Math.round(n.fans);
+  //   v328: 팬 수가 없는 분야는 인기도 (복귀할 때 — wBackC), 아이돌 출신 솔로 표시도 (켄고 다시 검수: 복귀하면 사라졌다)
+  else if (n.pop != null) e.pop = Math.round(n.pop);
+  if (n.io) e.io = 1;
   if (n.sk != null) e.sk = n.sk;
   //   v327: 예전 주인공의 활동이었다는 표시도 (전 주인공을 NPC로)
   if (n.me0) e.me0 = 1;
@@ -1894,7 +1909,8 @@ function wEnd(s, n, why) {
     const x = s.people[id];
     if (x && x.ind && !x.coT && typeof WA !== 'undefined' && WA.f[x.job] === n.f) x.job = '은퇴';
     //   v327: 예전 주인공의 활동이 끝나면 (은퇴 · 해체) 그 사람들도 '은퇴' (켄고 검수: '아이돌' 등으로 남았다)
-    else if (x && n.me0 && why === 'out' && x.alive !== false) x.job = '은퇴';
+    //   v328: 전직해 그 활동의 직업 이름 (솔로 가수 · 예능인 등)으로 일하던 진짜 사람도 (켄고 검수)
+    else if (x && why === 'out' && x.alive !== false && !x.coT && (n.me0 || x.job === NPC_F[n.f].n)) x.job = '은퇴';
   }
 }
 // ───── v292: 세계 사람의 나이 듦과 죽음 (해마다 — game.js onNewYear → wYear) ─────
@@ -1908,6 +1924,7 @@ function wYear(s) {
   const w = s.w, y = calY(s), A = {}, TR = {}, NB = {};
   //   v327: 세상을 떠난 진짜 사람 (부모님 · 예전 주인공)
   wPeopleDie(s, y);
+  wJobY(s, y);
   for (const a of AGENCIES) if (a.kind === 'music') A[a.n] = a;
   if (npcOn(s)) for (const n of s.npc.L) NB[n.id] = n;
   // 자라기 · 강사 일의 난수도 세계 번호 · 그해로 정한다 (npcSeeded — 다른 난수의 차례를 바꾸지 않고 같은 해를 다시 굴려도 같게. 켄고 검수: 게임 난수를 썼다)
@@ -2054,7 +2071,7 @@ function msNew(s, j) {
   return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
 }
 //   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)
-function msStart(r, j, y, s) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; const x = s && s.people[r.id]; if (x && x.ind) x.job = MS_J[j].n; return r; }
+function msStart(r, j, y, s) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; const x = s && s.people[r.id]; if (x && (x.ind || r.wj)) { x.job = MS_J[j].n; x.ind = true; } delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; return r; }
 // 스태프 일을 그만둔 지 MS.back년이 안 된 사람 (켄고 검수: 일이 없어 그만둔 사람이 그해 빈자리로 바로 돌아왔다)
 function msRecent(r, y) { const e = r.th && r.th[r.th.length - 1]; return !!e && e[2] === '' && !!e[4] && y - e[1] < MS.back; }
 // 일을 그만둔다 (die — 세상을 떠남): 지난 일에 남기고, 은퇴한 사람이 된다
@@ -2157,16 +2174,19 @@ function msFill(s, y, init) {
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] && !msIndP(s.people[id]) || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
+    //   v328: 이 일로 전직하고 싶은 진짜 사람 (부모님 등 — r.wj)은 그 일에만
+    const wx = s.people[id] && !msIndP(s.people[id]) ? (r.wj && MS_J[r.wj] && wJobRealOk(s.people[id]) ? r.wj : '-') : null;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
     //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 (켄고 검수: 명단에 들면 해마다 msSync가 세계 기록 값으로 덮어, 진짜 사람으로 지내며 는 실력이 되돌아갔다)
     if (s.people[id]) wSeen(s, s.people[id], true);
     //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)
     //     주 특기는 학업 · 외국어 (acad)와 게임 · 교육을 빼고 센다 (켄고 다시 검수: 학교에서 기른 학업이 거의 늘 가장 높아 일 없는 사람을 거의 받지 못했다)
     const top = Math.max(0, ...Object.keys(r.sk).filter(k => k !== 'game' && k !== 'edu' && !(SKILLS[k] && SKILLS[k].cat === 'acad')).map(k => r.sk[k][0]));
-    for (const j in C) if (a >= (MS_J[j].a0 || 0) && msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].nw || msLv(r, j) >= top - 5) && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
+    for (const j in C) if ((!wx || wx === j) && a >= (MS_J[j].a0 || 0) && msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].nw || msLv(r, j) >= top - 5) && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
   }
   for (const j in C) {
-    const L = C[j].sort((p, q) => msLv(q, j) - msLv(p, j));
+    //   v328: 이 일로 전직하고 싶은 사람 (r.wj)이 먼저
+    const L = C[j].sort((p, q) => (q.wj === j) - (p.wj === j) || msLv(q, j) - msLv(p, j));
     while (M[j].length < MS_J[j].cnt) {
       let r = L.shift();
       if (r && r.sj) continue;
@@ -2775,6 +2795,8 @@ function wMeOut(s, x) {
   if (id === 'band') P.forEach(p => { const q = s.w.P[p.id]; if (q) q.pt = (p === x ? t.b.my : (t.b.part || {})[p.id]) || 'vocal'; });
   const left = CAREERS[id] && CAREERS[id].cLeft ? CAREERS[id].cLeft(s, t) : null;
   if (n.ag && n.ag !== '소속 없음' && left > 0) { n.ce = s.t + left; if (t.cut != null) n.cc = Math.round(t.cut * 100); }
+  //   v328: 예전 주인공이라는 표시 (세계 기록 pm — 전직 · 복귀한 활동도 예전 주인공의 활동으로)
+  r.pm = 1;
   if (mus) npcSetFans(n, Math.max(1, fans)); else n.pop = Math.round(U.clamp(jpop(s, id), 2, 98));
   //   10년이 넘었어도 아직 인기가 높으면 (인기 WM.hi 넘음 — 음악은 팬으로 정한 인기) 내리막이 아니라 전성기 (켄고 다시 검수: 햇수로만 정해 팬 100만인 그룹이 내리막이 됐다)
   if (n.ph === 'fall' && n.pop >= WM.hi) n.ph = 'peak';
@@ -2792,6 +2814,167 @@ function wDie1(s, x, y) {
   if (r.va) vrEnd(s, r, y, 'die');
 }
 function wPeopleDie(s, y) { for (const id in s.people) if (s.people[id].alive === false) wDie1(s, s.people[id], y); }
+// ───── v328 (14-5 살아 있는 업계): 전직 · 복귀 ─────
+// 사용자: "v328 ㄱ" (전직 · 복귀). 기획서 8 · 10: "계약이 끝나면 재계약, 이적, 독립, 전직, 은퇴 중 하나를 고른다" · "밴드: 멤버가 탈퇴하거나 전직할 수 있다"
+//   "그룹이 해체되거나 계약이 끝난 뒤에는 멤버마다 각자 진로를 정한다" · "전직할 때 재능, 실력, 인기, 경력, 인간관계는 그대로 가져간다
+//   (예: 아이돌 → 솔로 가수 · 배우 · 프로듀서 · 트레이너 · 교사, 밴드 멤버 → 작곡가, 배우 → 감독 · 연기 트레이너, 작곡가 → 프로듀서)"
+//   "은퇴하거나 업계를 떠나면 활동은 멈추지만 기록은 남는다. 나중에 교사, 트레이너, 회사 대표로 돌아올 수도 있다" (은퇴한 사람이 트레이너 · 선생님 · 스태프 · 경영인 빈자리에 뽑히는 길은 예전부터 있다)
+// 전직 (wJobs): 활동이 끝난 사람이 다른 일을 찾는다
+//   누가: 계약이 끝나 전직을 고른 한 사람 (npcCtEnd — 늘 찾는다), 해체한 팀의 멤버 · 팀을 떠난 멤버 (계약 만료 · 성적 부진 · 내리막 · 재계약에서 빠짐 · 밴드 탈퇴 · 활동 중단 끝 탈퇴, 멤버가 모자라 해체)
+//     — WJ.p 몫 (WJ.a[0]살부터 한 살마다 WJ.a[1]씩 줄고 바닥 WJ.a[2]배). 큰 논란 · 범죄 · 회사와 갈등 · 큰 사고로 떠난 멤버, 은퇴를 고른 한 사람은 찾지 않는다 (나중에 복귀할 수는 있다)
+//   어디로: 그 사람의 실제 특기로 문턱을 넘는 일 가운데 무게 (WJ.w)대로 하나
+//     다른 분야 업계 인물 (WJ.f — 솔로 가수 · 배우 · 예능인 · 성우, 하던 분야는 빼고 · 나이 상한 a1 · 실력 문턱 lv — 업계 신인과 같은 실력 식). 하던 활동의 인기가 높을수록 더 (1 + 인기 / WJ.pw배)
+//       업계 인물과 이름이 같은 사람은 빼고 (본명을 쓰는 분야 — npcWDebut과 같게)
+//     스태프 명단 (MS_J — 작곡가 · 작사가 · 프로듀서 · 안무가 · 연출감독 · 시나리오 작가 · 편집자 · 경영인 등): 빈자리에 데려오는 문턱 그대로 (msFill — 나이 · 그 특기 · 방송 · 회사 일은 주 특기)
+//     기획사 트레이너 (보컬 · 춤 · 랩 · 예능이 WJ.tr 넘음 — 나이 TP.tra) · 학교 선생님 (학교 실기 과목 특기가 WJ.sc 넘음 — 나이 SCH.ta[0]~SCH.th)
+//   업계 분야에 빈자리가 있으면 바로 업계 인물이 된다 (wJobNpc). 나머지는 바람 (r.wj 일 · r.wjy 바란 해 · r.wjf 하던 팀을 내가 알았나 — s.w.wq 명단)으로 두고 자리가 나면 먼저 데려간다:
+//     업계 빈자리 (WJ.q 몫 — wJobFill), 스태프 명단 (msFill — 문턱을 넘는 사람 가운데 바라는 사람 먼저),
+//     트레이너 (tpTrFind) · 선생님 (schTFind — 가르치는 실력이 그 자리에서 WJ.tw 안이면 바라는 사람 먼저. 켄고 검수: 다른 사람과 같은 폭 TP.trt면 교육 특기가 없는 전 가수는 거의 맞지 않았다)
+//     WJ.wait년이 지나도 자리가 안 나면 바람을 접는다 (은퇴한 사람으로 — 예전처럼 빈자리에 뽑힐 수는 있다 · wJobY)
+//   진짜 사람 (내가 만난 사람 · 부모님)도 (세상을 떠나지 않았고 내 회사 사람 · 제자가 아닌). 트레이너 · 선생님은 빼고 (그 둘은 세계 사람만 데려간다). 직업도 바꾼다
+// 업계 인물이 될 때 (wJobNpc): 그 사람 그대로 (이름 · 얼굴 · 재능 · 실제 특기 · 스타성 재능), 이름은 본명 (복귀해 같은 분야면 예전 활동명), 올해 데뷔 · 새 계약 · 떠오르는 시기 (rise)
+//   실력은 업계에서 해마다 다시 세는 식 그대로 (wTeamSk · wPowF — 아이돌 출신 솔로 io는 노래 식, 밴드 출신은 자기 파트 식. 켄고 검수: 랩을 노래 자리에 넣고 세면 해 바뀜에 떨어졌다)
+//   인기: 같은 분야면 그대로, 다른 분야면 WJ.fan 몫 (음악은 팬 · 다른 분야는 인기), 복귀면 WBK.pop을 더 곱한다. 하던 활동을 모르면 신인 값 (npcMake 신인)
+//   인간관계: 하던 팀을 내가 알았으면 아는 사이 (kn), 관심 인물이었으면 관심 인물 (소식), 관계 값은 WJ.rel 몫 (라이벌 · 동기 같은 사이는 팀의 것이라 넘기지 않는다). 복귀는 새로
+//   예전 주인공 (세계 기록 pm — v327 저장은 부모님 관계)이면 새 활동도 예전 주인공의 활동 (me0 — 자녀에게 다가오지 않음 등, v327)이고 자녀가 관심 있게 본다
+//   새 활동 표시 jb: 1 전직 · 2 복귀 (기록)
+// 복귀 (wBackC): 은퇴한 지 WBK.gap년 된 세계 사람이 하던 분야로 (아이돌 그룹 · 밴드 멤버는 솔로 가수로 — 솔로 문턱), 업계 빈자리를 채울 때 WBK.q 몫 (전직 바람 다음)
+//   지금 하는 일이 없고 마지막 일이 그 활동인 사람 (그 뒤 트레이너 · 선생님 · 스태프로 일했으면 아니다), 그 분야 나이 상한 WBK.age. 세상을 떠나 끝난 활동 · 내 회사로 간 활동은 빼고, 진짜 사람도 빼고
+//   현실 통계가 없어 어림한 첫 기준 (14-11 손잡이)
+const WJ = {
+  p: 0.45, a: [30, 0.04, 0.15], wait: 3, q: 0.5, fan: 0.25, pw: 30, rel: 0.5, tw: 12,
+  f: {
+    solo: { from: ['idolg', 'band'], lv: 50, a1: 34, pt: ['vocal', 'guitar', 'keyboard'] },
+    actor: { from: ['idolg', 'solo', 'band', 'model', 'variety', 'vtuber'], lv: 40, a1: 45 },
+    variety: { from: ['idolg', 'solo', 'band', 'actor', 'model'], lv: 45, a1: 50 },
+    voice: { from: ['actor', 'vtuber'], lv: 45, a1: 50 },
+  },
+  tr: 50, sc: 45, w: { f: 3, ms: 2, tr: 1.5, sc: 1 },
+};
+const WBK = { gap: [2, 10], q: 0.15, pop: 0.6, age: { solo: 40, actor: 60, variety: 55, vtuber: 35, model: 40, voice: 60, webtoon: 60, webnovel: 65 } };
+function wJobRealOk(x) { return !!x && x.alive !== false && !x.coT && !x.co && !x.yt && x.rel !== '제자'; }
+function wJobAge(a) { return a < WJ.a[0] ? 1 : Math.max(WJ.a[2], 1 - (a - WJ.a[0]) * WJ.a[1]); }
+// 지금 하는 일이 없는 은퇴한 사람
+function wJobIdle(r) { return r.st === 1 && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.ps && !r.m && !!r.sk && !!r.tl; }
+// 업계 분야의 실력 (업계에서 해마다 다시 세는 식 — wTeamSk): 솔로는 아이돌 출신 (io)이면 노래 식, 밴드 출신 (파트가 노래가 아님)이면 자기 파트 식 (wPowF)
+function wJobLv(s, r, f, io) {
+  if (f === 'solo') return tpPowQ(wPowF({ f, io: io ? 1 : 0 }, r), [wQ(s, r)]);
+  if (f === 'vtuber') return tpLv(r, TP.sk.vt);
+  return npcWdLv(r, npcWdKs(f), f, s);
+}
+// 밴드 멤버는 노래 · 기타 · 키보드 파트만 솔로 가수로 (싱어송라이터 — 켄고 다시 검수: 드럼 · 베이스도 연주 실력만으로 넘었다)
+function wJobPt(r, f, f0) { return f !== 'solo' || f0 !== 'band' || !r.pt || WJ.f.solo.pt.includes(r.pt); }
+// 학교 과목 (학업 study는 빼고 — 외국어 · 사업 과목도 든다)
+let WJ_SC = null;
+function wJobScK() { if (!WJ_SC) { const o = new Set(); for (const k in SCH_TY) for (const d of SCH_TY[k].d) for (const q of d.k) if (q !== 'study') o.add(teachSk(q)); WJ_SC = [...o]; } return WJ_SC; }
+// 갈 수 있는 일: [[일, 무게]] — 일은 업계 분야 · 스태프 일 (MS_J) · 'tr' 트레이너 · 'sc' 선생님
+function wJobOpts(s, r, f0, pop0, real) {
+  const y = calY(s), a = y - r.by, O = [], v = k => r.sk[k] ? r.sk[k][0] : 0;
+  const nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
+  for (const f in WJ.f) { const J = WJ.f[f]; if (f !== f0 && J.from.includes(f0) && a <= J.a1 && !nm.has(r.n) && wJobPt(r, f, f0) && wJobLv(s, r, f, f0 === 'idolg') >= J.lv) O.push([f, WJ.w.f * (1 + (pop0 || 0) / WJ.pw)]); }
+  const top = Math.max(0, ...Object.keys(r.sk).filter(k => k !== 'game' && k !== 'edu' && !(SKILLS[k] && SKILLS[k].cat === 'acad')).map(v));
+  for (const j in MS_J) { const J = MS_J[j], l = msLv(r, j); if (a >= Math.max(MS.age[0], J.a0 || 0) && a <= MS.age[1] && l >= J.lv[0] && (!J.nw || l >= top - 5) && (!J.l2 || v(J.k2) >= J.l2)) O.push([j, WJ.w.ms]); }
+  if (!real) {
+    if (a >= TP.tra[0] && a <= TP.tra[1] && TP.trk.some(k => v(teachSk(k)) >= WJ.tr)) O.push(['tr', WJ.w.tr]);
+    if (typeof SCH_TY !== 'undefined' && a >= SCH.ta[0] && a <= SCH.th && wJobScK().some(k => v(k) >= WJ.sc)) O.push(['sc', WJ.w.sc]);
+  }
+  return O;
+}
+// 활동이 끝난 사람들 (ids — 그 활동 n의 멤버)이 진로를 정한다. must: 늘 찾는다 (전직을 고른 한 사람)
+function wJobs(s, n, ids, must) {
+  if (!wOn(s) || !npcOn(s)) return;
+  const y = calY(s);
+  for (const id of ids) {
+    const r = s.w.P[id], x = s.people[id];
+    if (!r || !wJobIdle(r) || x && !wJobRealOk(x)) continue;
+    if (x) wSeen(s, x, true);
+    if (!must && !U.chance(WJ.p * wJobAge(y - r.by))) continue;
+    const O = wJobOpts(s, r, n.f, n.pop, !!x);
+    if (!O.length) continue;
+    const k = U.wpick(O, o => o[1])[0];
+    if (WJ.f[k] && npcList(s, k).length < NPC_F[k].cnt) wJobNpc(s, r, k, wJobSrc(n));
+    else { r.wj = k; r.wjy = y; if (n.fol || n.kn) r.wjf = n.fol ? 2 : 1; if (n.r) r.wjr = Math.round(n.r * WJ.rel); const q = s.w.wq = s.w.wq || []; if (!q.includes(id)) q.push(id); }
+  }
+}
+// 하던 활동 (지금 업계 인물이거나 끝난 활동 기록): 분야 · 이름 · 인기 · 팬 · 내가 알았나 · 관심 · 관계
+function wJobSrc(n) { return { f: n.f, n: n.n, pop: n.pop != null ? n.pop : n.fans ? npcPopOf(n.fans, n.f) : 30, fans: n.fans || null, kn: !!n.kn, fol: !!n.fol, r: n.r || 0, io: n.f === 'idolg' || !!n.io }; }
+// 업계 인물이 된다 (전직 · 복귀). src: 하던 활동 (모르면 null), back: 복귀
+function wJobNpc(s, r, f, src, back) {
+  const y = calY(s), x = s.people[r.id], same = src && src.f === f, m = (same ? 1 : WJ.fan) * (back ? WBK.pop : 1), io = !!src && src.io, kf = r.wjf || 0, kr = r.wjr || 0;
+  if (x) wSeen(s, x, true);
+  delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr;
+  if (s.w.wq) { const i = s.w.wq.indexOf(r.id); if (i >= 0) s.w.wq.splice(i, 1); }
+  const n = npcMake(s, f, true, { n: same ? src.n : r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(wJobLv(s, r, f, io), 1, 100)), pi: [r.id], ys: y, dy: y, io: io && f === 'solo' ? 1 : 0, st: NPC_FANM[f] ? Math.round(U.clamp(wTalR(s, r).star, 1, 99)) : null });
+  npcPhase(s, n, 'rise');
+  n.jb = back ? 2 : 1;
+  if (src) { if (!NPC_FANM[f]) n.pop = Math.round(U.clamp(src.pop * m, 2, 98)); else if (src.fans && NPC_FANM[src.f]) npcSetFans(n, Math.max(1, src.fans * m)); }
+  const pm = !!(r.pm || x && (x.rel === '엄마' || x.rel === '아빠'));
+  if (pm) n.me0 = 1;
+  if (x && !x.coT) { x.job = NPC_F[f].n; x.ind = true; }
+  const fol = pm || !back && (src && src.fol || kf === 2), kn = fol || !back && (src && src.kn || kf >= 1);
+  if (!back && (src && src.r || kr)) n.r = src && src.r ? Math.round(src.r * WJ.rel) : kr;
+  if (kn) npcKnow(n);
+  if (fol) {
+    npcFollow(n, true);
+    //   소식 앞에 새 분야 이름이 붙는다 (npcNews — '📰 솔로 가수 ○○가 …')
+    const line = !src ? '새 길에 나섰다.' : NPC_F[src.f].team ? `${src.n}에서 나와 새 출발했다.` : `${NPC_F[src.f].n} 일을 마치고 새 길에 나섰다.`;
+    npcNews(s, n, line, true);
+  }
+  return n;
+}
+// 빈자리를 채울 때 (npcMonth 끝): 그 분야로 전직하고 싶은 사람 (WJ.q 몫 — 잘하는 사람 먼저), 아니면 복귀하는 사람 (WBK.q 몫). 없으면 null (신인)
+function wJobFill(s, f) {
+  if (!wOn(s) || NPC_F[f].team) return null;
+  const y = calY(s), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
+  if (s.w.wq && s.w.wq.length && U.chance(WJ.q)) {
+    //   진짜 사람은 지금 실력으로 (켄고 검수: 바람을 낸 때의 값으로 봤다)
+    const C = s.w.wq.map(id => s.w.P[id]).filter(r => r && r.wj === f && wJobIdle(r) && (!s.people[r.id] || wJobRealOk(s.people[r.id]) && wSeen(s, s.people[r.id], true)) && y - r.by <= WJ.f[f].a1 && !nm.has(r.n));
+    if (C.length) {
+      const L = C.map(r => { const e = wJobLast(s, r); return [r, e, wJobLv(s, r, f, !!e && e.io)]; }).sort((p, q) => q[2] - p[2])[0];
+      return wJobNpc(s, L[0], f, L[1]);
+    }
+  }
+  if (!U.chance(WBK.q)) return null;
+  const C = (wBackC(s)[f] || []).filter(r => wJobIdle(r) && !nm.has(r.n));
+  if (!C.length) return null;
+  const r = U.pick(C), e = wJobLast(s, r);
+  if (e && e.f === f && nm.has(e.n)) return null;
+  return wJobNpc(s, r, f, e, true);
+}
+// 마지막 활동 (지난 활동 h의 끝 — 끝난 활동 기록, 팀을 떠난 멤버면 아직 활동하는 팀)
+function wJobLast(s, r) {
+  const e = r.h && r.h[r.h.length - 1], E = e && (s.w.T[e[2]] || npcBy(s, e[2]));
+  return E ? wJobSrc(E) : null;
+}
+// 복귀할 사람 (한 달에 한 번 모아 둔다): { 분야: [기록] }
+let WB_C = null;
+function wBackC(s) {
+  if (WB_C && WB_C.w === s.w && WB_C.t === s.t) return WB_C.o;
+  const o = {}, y = calY(s);
+  for (const id in s.w.P) {
+    const r = s.w.P[id], e = r.h && r.h[r.h.length - 1];
+    if (!e || r.st !== 1 || r.wj || s.people[id] || !wJobIdle(r) || y - e[1] < WBK.gap[0] || y - e[1] > WBK.gap[1] || wLastY(r) > e[1]) continue;
+    const T = s.w.T[e[2]], E = T || npcBy(s, e[2]);
+    if (!E || T && T.why !== 'out') continue;
+    const f = NPC_F[E.f] && NPC_F[E.f].team ? 'solo' : E.f;
+    if (!NPC_F[f] || NPC_F[f].team || y - r.by > (WBK.age[f] || 40) || f === 'solo' && (!wJobPt(r, f, E.f) || wJobLv(s, r, 'solo', E.f === 'idolg' || !!E.io) < WJ.f.solo.lv)) continue;
+    (o[f] = o[f] || []).push(r);
+  }
+  WB_C = { w: s.w, t: s.t, o };
+  return o;
+}
+// 해마다: 바람을 접는다 (WJ.wait년이 지났거나 · 다른 일을 시작했거나 · 세상을 떠났거나 · 보관함으로 갔으면)
+function wJobY(s, y) {
+  const q = s.w.wq;
+  if (!q) return;
+  for (const id of q.slice()) {
+    const r = s.w.P[id];
+    if (r && r.wj && wJobIdle(r) && y - r.wjy <= WJ.wait) continue;
+    if (r) { delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
+    q.splice(q.indexOf(id), 1);
+  }
+  if (!q.length) delete s.w.wq;
+}
 
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)

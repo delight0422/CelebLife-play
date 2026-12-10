@@ -4887,10 +4887,12 @@ function hireMake(s, d) {
   //   일한 달은 그 회사에서 일한 해부터. 자리가 없어 남는 트레이너는 일을 그만두고 세계에 남는다 (npc.js tpTrOut)
   const ag0 = f === 'music' && typeof tpTrOut === 'function' && tpOn(s) ? AGENCIES.find(a => a.kind === 'music' && a.mkt === 'kr' && a.n === d.n) : null, wt = ag0 ? tpTrOut(s, ag0.id) : {};
   const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' && wt[kk] && wt[kk].shift(), x = w ? coStaffOfW(s, t, w[0], kk, f) : coStaffCand(s, t, job, kk, 0, f, true); coWHired(s, x); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); } };
+  //   v328: 트레이너를 먼저 (그 회사에서 일하던 트레이너 — 켄고 · 봇: 마케터 · 헤드헌터를 먼저 세계에서 뽑으면 막 일을 그만둔 그 회사 트레이너가 뽑혀, 같은 사람이 트레이너 자리에도 들 수 있었다.
+  //     자리가 없어 남은 트레이너는 마케터 · 헤드헌터로 뽑힐 수 있다)
+  if (f === 'music') for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, CO_TRAINER_CAP[k] - (k === 1 ? 0 : 1))) staff('trainer', kk, 1);
   staff('mkt', null, 1); // v203: 마케터는 어느 회사에나
   if (f === 'music') {
     staff('cast', null, 1); if (k >= 2) staff('anr', null, 1);
-    for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, CO_TRAINER_CAP[k] - (k === 1 ? 0 : 1))) staff('trainer', kk, 1);
     hireSeedNpc(s, t, k, d.cond);
     // v284: 연습생은 세계에 늘 있는 지망생 가운데 이 회사가 데려온 사람들이다 (npc.js tpAud — 회사 크기 · 헤드헌터만큼 좋은 사람을 데려온다). 데려온 사람은 풀을 떠난다
     // v286: 먼저 이 회사에 있던 연습생 (풀에서 이 기획사 소속 — r.ag. 들어온 달도 그대로), 모자라면 예전처럼 오디션으로. 인원은 예전 그대로 (소형 3~5 · 중형 5~9 · 대형 8~13명)
