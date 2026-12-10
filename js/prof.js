@@ -169,9 +169,10 @@ function pfOutput(s, t) {
   addRes(s, `${t.dept} ${PF_DEPTS[t.dept].sk.some(x => ['art', 'acting', 'dance', 'vocal', 'compose'].includes(x)) ? '작품' : '연구'} 실적이 ${k === 2 ? '학계에서 크게 주목받았다' : '인정받았다'}. (실적 ${t.pts})`, 'career');
   const up = pfPromote(s, t); if (up) addLog(s, up, 'good');
 }
+//   v326: 대학에 간 세계 사람 (npc.js wPfStud — 그 학과 첫 특기가 예전 눈금 15~35에 가까운 사람, 그 사람 그대로). 세계에 맞는 사람이 없으면 예전처럼 새 사람
 function pfStudent(s, t) {
-  const d = PF_DEPTS[t.dept], k = d.sk[0];
-  const x = makePerson(s, { age: U.int(19, 23), rel: '제자', job: '대학생', aff: 45, met: `${t.uni} ${t.dept} (내 제자)`, skills: { [k]: U.int(15, 35) } });
+  const d = PF_DEPTS[t.dept], k = d.sk[0], met = `${t.uni} ${t.dept} (내 제자)`;
+  const x = (typeof wPfStud === 'function' ? wPfStud(s, k, U.int(15, 35), met) : null) || makePerson(s, { age: U.int(19, 23), rel: '제자', job: '대학생', aff: 45, met, skills: { [k]: U.int(15, 35) } });
   x.ind = true;
   (t.studs = t.studs || []).push(x.id);
   addLog(s, `수업에서 눈에 띄는 학생 ${josa(x.name, '을를')} 만났다. 제자로 삼아 따로 봐 주기로 했다.`, 'career');

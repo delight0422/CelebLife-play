@@ -449,8 +449,11 @@ E({
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 연기 트레이너 채용에 떨어졌다.` }],
 });
 // 맡은 신인: 연기 특기에 숨은 한계가 있다. 큰 회사일수록 가능성 있는 신인을 뽑는다
+//   v326: 데뷔한 적 없는 배우 지망생 — 풀의 배우 지망 아이 · 세계 사람 (npc.js wActStud — 그 사람 그대로). 세계에 맞는 사람이 없으면 예전처럼 새 사람
 function makeActStudent(s, t) {
   const tb = Math.max(0, (t.tier || 1) - 1);
+  const w = typeof wActStud === 'function' ? wActStud(s, U.int(8, 22) + tb * 4, tb, `${t.agN} 신인 (내 제자)`, t.ag && AG[t.ag]) : null;
+  if (w) { w.ind = true; w.trSince = s.t; w.trPrev = lv(w, 'acting'); return w.id; }
   const st = makePerson(s, { age: U.int(15, 24), rel: '제자', job: '신인 배우', met: `${t.agN} 신인 (내 제자)`, aff: 45 });
   learnSkill(s, st, 'acting', U.int(8, 22) + tb * 4); st.sk.acting.best = st.sk.acting.lv;
   const x = st.sk.acting;
@@ -1030,6 +1033,24 @@ const EDIT_WAYS = [
 // 내 평소 편집 품질과 일감 난이도를 비교한 말
 function editMean(s, k) { const p = me(s); return lv(p, 'edit') * 0.85 + lv(p, 'direct') * 0.1 + emBonus(s, k); }
 function editDiffWord(s, dem) { const g = editMean(s) - dem; return g >= 8 ? '여유' : g >= -4 ? '알맞음' : '버거움'; }
+// v326: 작은 스트리머 의뢰인은 채널을 여는 세계 사람 (npc.js wCrPick — 전담 편집 구인과 같은 채널 크기). 진짜 사람으로 만들지 않고 세계 번호 · 채널만 (cl에 적는다)
+//   w: 세계에서 찾아본다 (같은 일감에 같은 의뢰인이 겹치면 몇 번 다시). 세계에 맞는 사람이 없으면 예전처럼 지어낸 이름
+//   이미 단골인 사람이면 그 채널 그대로 (켄고 검수: 뽑을 때마다 채널 이름을 새로 지어 한 사람이 두 의뢰인 · 두 단골이 됐다)
+function editClient(s, cl, w, regs) {
+  const c = w && typeof wCrPick === 'function' ? wCrPick(s, false, Math.round(Math.pow(10, 3.3 + U.fl(0, 1)))) : null;
+  if (!c) return `스트리머 ${ytNick()}`;
+  const rg = (regs || []).find(r => r.wid === c.r.id);
+  Object.assign(cl, rg ? { wid: rg.wid, cat: rg.cat, ch: rg.ch, rg: 1 } : { wid: c.r.id, cat: c.cat, ch: ytChName(c.cat) });
+  return `스트리머 ${cl.ch}`;
+}
+//   단골 (세계 사람 의뢰인)은 아직 채널을 열 수 있는 사람이거나 (wCrOf — 세상을 떠났거나 보관함으로 갔거나 다른 일을 맡았으면 더 오지 않는다), 내가 전담했던 그 방송인
+//     (진짜 사람이 된 스트리머 — 다른 채널을 하는 사람이면 아니다: MCN 크리에이터 x.yt.ch · 지금 전담하는 방송인 t.cr. 켄고 검수)
+function editRegOk(s, r) {
+  if (!r.wid || typeof wOn !== 'function' || !wOn(s)) return true;
+  const p = s.people[r.wid], cr = s.tracks.editor && s.tracks.editor.cr;
+  if (!p) return !!(typeof wCrOf === 'function' && wCrOf(s, r.wid, r.cat));
+  return p.alive !== false && p.job === '스트리머' && (!p.yt || p.yt.ch === r.ch) && (!cr || cr.id !== r.wid || cr.ch === r.ch);
+}
 // 맡은 일감이 끝나면: 결과가 난이도보다 좋으면 평판이 오르고 못하면 떨어진다. 잘 끝낸 의뢰처는 단골이 된다
 function editJobDone(s, t) {
   const j = t.job, w = EDIT_WAYS[j.way || 0], q = editQ(s, j.mk) + w.q, gap = q - j.dem;
@@ -1042,8 +1063,10 @@ function editJobDone(s, t) {
   if (t.jobs === 1) milestone(s, `${age(s)}세에 처음으로 영상 편집 일감을 맡았다.`);
   let reg = '';
   t.regs = t.regs || [];
-  if (gap >= 5 && !t.regs.some(r => r.who === j.who)) { t.regs.push({ who: j.who, n: j.n }); if (t.regs.length > 6) t.regs.shift(); reg = ` ${josa(j.who, '이가')} 단골이 됐다.`; }
-  if (j.rep === 0 && gap >= 10) dedOfferMaybe(s, j.who.replace('스트리머 ', ''));
+  if (gap >= 5 && !t.regs.some(r => r.who === j.who || j.wid && r.wid === j.wid)) { t.regs.push(Object.assign({ who: j.who, n: j.n }, j.wid ? { wid: j.wid, ch: j.ch, cat: j.cat } : {})); if (t.regs.length > 6) t.regs.shift(); reg = ` ${josa(j.who, '이가')} 단골이 됐다.`; }
+  //   v326: 세계 사람 의뢰인이 이제 채널을 열 수 없으면 (다른 일 · 진짜 사람이 됨) 제안하지 않는다 (켄고 검수: 다른 사람이 그 채널 주인이 됐다)
+  const cw = j.wid && typeof wCrOf === 'function' ? wCrOf(s, j.wid, j.cat) : null;
+  if (j.rep === 0 && gap >= 10 && (!j.wid || cw)) dedOfferMaybe(s, j.ch || j.who.replace('스트리머 ', ''), cw);
   const word = gap >= 10 ? '의뢰인이 아주 만족했다' : gap >= 0 ? '좋다는 말을 들었다' : gap >= -10 ? '수정 요청을 받고 겨우 맞췄다' : '수정이 계속되다 편집비가 깎였다';
   addRes(s, `${j.who}의 ${josa(j.n, '을를')} 끝냈다. ${word}. 편집비 ${fmtWon(fee)} · 업계 평판 ${Math.round(r0)} → ${Math.round(t.rep)}.${reg}`);
 }
@@ -1154,16 +1177,19 @@ E({
   id: 'edit_job', cat: '편집 일감', title: '편집 의뢰', tag: 'career',
   cond: s => trackOn(s, 'editor') && s.tracks.editor.mode === 'free' && !s.tracks.editor.job,
   init(s, d) {
-    const t = s.tracks.editor, can = EDIT_CLIENTS.filter(c => t.rep >= c.rep - 10), regs = (t.regs || []).filter(r => can.some(c => c.n === r.n));
+    //   v326: 세상을 떠났거나 보관함으로 간 단골 (세계 사람 의뢰인)은 더 오지 않는다
+    const t = s.tracks.editor, can = EDIT_CLIENTS.filter(c => t.rep >= c.rep - 10), regs = (t.regs || []).filter(r => can.some(c => c.n === r.n) && editRegOk(s, r));
     const two = can.length >= 2 ? U.shuffle(can).slice(0, 2) : [can[0], can[0]];
     const reg = regs.length && U.chance(0.5) ? U.pick(regs) : null;
     if (reg) two[0] = can.find(c => c.n === reg.n);
     d.js = [];
     two.forEach((c, i) => {
       const isReg = i === 0 && !!reg;
-      let who = isReg ? reg.who : null;
-      while (!who || d.js.some(j => j.who === who && j.n === c.n)) who = c.rep === 0 ? `스트리머 ${ytNick()}` : U.pick(PROD_CO);
-      d.js.push({ n: c.n, mk: c.mk, rep: c.rep, m: c.m, dem: c.dem + U.int(-4, 6), rw: c.rw, reg: isReg, fee: Math.round(c.fee * (1 + t.rep / 50) * (isReg ? 1.25 : 1) * U.fl(0.8, 1.2)) * 1e4, who });
+      let who = isReg ? reg.who : null, cl = isReg ? { wid: reg.wid, ch: reg.ch, cat: reg.cat } : {};
+      for (let k = 0; !who || d.js.some(j => j.who === who && j.n === c.n || cl.wid && j.wid === cl.wid); k++) { cl = {}; who = c.rep === 0 ? editClient(s, cl, k < 5, t.regs) : U.pick(PROD_CO); }
+      //   v326: 새로 뽑은 의뢰인이 단골이면 단골 대우 (켄고 검수)
+      const rr = isReg || !!cl.rg;
+      d.js.push(Object.assign({ n: c.n, mk: c.mk, rep: c.rep, m: c.m, dem: c.dem + U.int(-4, 6), rw: c.rw, reg: rr, fee: Math.round(c.fee * (1 + t.rep / 50) * (rr ? 1.25 : 1) * U.fl(0.8, 1.2)) * 1e4, who }, cl.wid ? { wid: cl.wid, ch: cl.ch, cat: cl.cat } : {}));
     });
   },
   text: (s, d) => `편집 일감이 ${d.js.length === 1 ? '하나' : '두 개'} 들어왔다. ${d.js.length === 1 ? '맡을지 정하자.' : '하나를 맡을 수 있다.'}\n\n영상 편집 ${lvi(me(s), 'edit')}레벨 · 업계 평판 ${Math.round(s.tracks.editor.rep)}`,
@@ -1191,8 +1217,9 @@ function dedThr(subs) { return 15 + 10 * Math.log10(Math.max(1e3, subs) / 1e3); 
 function dedScore(s) { return editScore(s, true) + empExpBonus(s, 'editor') + ((s.tracks.editor || {}).rep || 0) * 0.08; }
 // 전담 편집자를 구하는 방송인. size: 구독자 자릿수 (3.5면 3천~3만). vt0: 버튜버인지 (없으면 30%)
 // v322: 세계의 사람 (npc.js wCrPick — mcn.js mcnMakeCreator와 같게). 세계에 맞는 사람이 없으면 예전처럼 새 사람
-function makeCreator(s, size, ch, vt0) {
-  const vt = vt0 != null ? vt0 : U.chance(0.3), subs = Math.round(Math.pow(10, size + U.fl(0, 1))), w = typeof wCrPick === 'function' ? wCrPick(s, vt, subs) : null;
+//   v326: w0 — 이미 정한 세계 사람 { r, cat } (편집 일감을 맡겼던 스트리머 — npc.js wCrOf)
+function makeCreator(s, size, ch, vt0, w0) {
+  const vt = vt0 != null ? vt0 : U.chance(0.3), subs = Math.round(Math.pow(10, size + U.fl(0, 1))), w = w0 || (typeof wCrPick === 'function' ? wCrPick(s, vt, subs) : null);
   const p = w ? wCrMake(s, vt ? '버튜버' : '스트리머', w) : makeIndustry(s, vt ? '버튜버' : '스트리머', { age: U.int(20, 36) });
   const cat = w ? w.cat : U.pick(ytCats(vt));
   return { id: p.id, ch: ch || (vt ? vtRpName(p.g) : ytChName(cat)), cat, vt, subs, appeal: 16 * Math.log10(subs) - 15 + U.fl(-2, 5), st: 'ok' };
@@ -1269,9 +1296,9 @@ E({
   ] : [{ t: '확인', f: () => { const r = `${creatorName(s, d.cr)}의 전담 편집자 자리에 떨어졌다.`; dedBack(s, [d.cr]); return r; } }],
 });
 // 프리랜서로 맡은 스트리머 영상이 마음에 들면, 그 스트리머가 전담을 제안하기도 한다 (메시지함)
-function dedOfferMaybe(s, ch) {
+function dedOfferMaybe(s, ch, w) {
   if (!U.chance(0.15) || s.inbox.some(m => m.kind === 'ded_offer')) return;
-  const cr = makeCreator(s, 3.3, ch, false);
+  const cr = makeCreator(s, 3.3, ch, false, w);
   sendMsg(s, 'ded_offer', { from: `스트리머 「${cr.ch}」`, title: '전담 편집자 제안', months: 3, d: { cr, pay: dedPay(cr.subs) } });
 }
 INBOX.ded_offer = {

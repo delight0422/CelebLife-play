@@ -32,17 +32,19 @@ function sendAdopt(s, kind, t, o) {
 const W_SUB = 2.4;
 // 공모에 내는 곡의 완성도: 요즘 쓴 곡 가운데 가장 나은 곡(t.best)에서 이만큼 (예전 채택 수 · 곡 점수에 맞춘 값)
 const W_ADJ = -6;
-// 경쟁하는 다른 데모곡 (사람은 만들지 않는다): 회사가 클수록 이름난 작곡가의 곡이 많고, 작은 회사에는 아껴 둔 곡을 주지 않는다
-function wGhost(x, kind) {
-  const L = kind === 'name' ? U.int(45, 85) : U.chance(kind === 'camp' ? 0.5 : 0.25 + x.tier * 0.17) ? U.int(35, 80) : U.int(18, 44);
-  const c = kind === 'open' && U.chance(0.5) ? U.pick(TRENDS) : U.pick(x.cs), m = U.int(0, 90);
+// 경쟁하는 다른 데모곡: 회사가 클수록 이름난 작곡가의 곡이 많고, 작은 회사에는 아껴 둔 곡을 주지 않는다
+//   v326: 세계의 작곡가가 쓴 곡 (npc.js wGhostBy — 작곡 실력 · 그 컨셉 숙련도. 진짜 사람으로 만들지는 않는다). 세계에 맞는 사람이 없으면 예전 눈금대로
+function wGhost(s, x, kind, used) {
+  const nm = kind === 'name' || U.chance(kind === 'camp' ? 0.5 : 0.25 + x.tier * 0.17), w = typeof wGhostBy === 'function' ? wGhostBy(s, x, kind, used || [], nm) : null;
+  const L = w ? w.L : kind === 'name' ? U.int(45, 85) : nm ? U.int(35, 80) : U.int(18, 44);
+  const c = kind === 'open' && U.chance(0.5) ? U.pick(TRENDS) : U.pick(x.cs), m = w ? w.cm[c] || 0 : U.int(0, 90);
   const q0 = U.clamp(L * 0.6 + (m - 30) / 6 + U.normal(0, 7) + 4 + (kind === 'name' ? 2 : kind === 'camp' ? 1 : 0), 5, 90), qc = 40 + x.tier * 10 + x.rep / 8;
-  return { q: Math.round(q0 > qc ? qc + (q0 - qc) * 0.3 : q0), c, price: 0, title: '', src: kind };
+  return { q: Math.round(q0 > qc ? qc + (q0 - qc) * 0.3 : q0), c, price: 0, title: '', src: kind, wid: w ? w.id : null };
 }
 // 내 곡이 어디까지 가는가: main 타이틀 · side 수록곡 · five 다섯 곡엔 들었지만 빠짐 · cut 심사에서 떨어짐
 function wCompete(s, x, my, anr, boss) {
-  const demos = [my];
-  for (const z of ALB_SRC) if (['open', 'name', 'camp'].includes(z.k) && x.src.includes(z.k)) { const n = Math.max(1, albSrcCnt(x, z, 1) + (z.k === 'open' ? U.int(-1, 1) : 0)); for (let i = 0; i < n; i++) demos.push(wGhost(x, z.k)); }
+  const demos = [my], used = [];
+  for (const z of ALB_SRC) if (['open', 'name', 'camp'].includes(z.k) && x.src.includes(z.k)) { const n = Math.max(1, albSrcCnt(x, z, 1) + (z.k === 'open' ? U.int(-1, 1) : 0)); for (let i = 0; i < n; i++) demos.push(wGhost(s, x, z.k, used)); }
   const five = albScreen(s, x, demos, anr).five, sd = albEarOf(boss);
   const picks = five.map(y => ({ y, v: y.q + U.normal(0, sd) + (x.cs.includes(y.c) ? 10 : 0) })).sort((a, b) => b.v - a.v).slice(0, ALB_PICK).map(z => z.y);
   return picks[0] === my ? 'main' : picks.includes(my) ? 'side' : five.includes(my) ? 'five' : 'cut';

@@ -1525,7 +1525,8 @@ function npcWdName(s, f, r) {
   return n;
 }
 // v321: 내 작품에 나온 무명 배우 · 성우 (세계 사람으로 만든 업계 사람 — 내 회사 사람이 아닌)도 그 분야 업계 신인이 될 수 있다 (그 사람 그대로)
-function npcWdMet(x, f) { return x.ind && !x.coT && x.alive !== false && typeof WA !== 'undefined' && WA.f[x.job] === f; }
+//   v326: 지금 내 제자 (데뷔한 연기 신인)는 빼고 (켄고 검수)
+function npcWdMet(x, f) { return x.ind && !x.coT && x.alive !== false && x.rel !== '제자' && typeof WA !== 'undefined' && WA.f[x.job] === f; }
 function npcWDebut(s, f) {
   const y = calY(s);
   let r = null, v = 0;
@@ -1545,7 +1546,8 @@ function npcWDebut(s, f) {
     const C = [], CR = [], cr = NPC_WD.cr[f] || [], nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), lv = q => npcWdLv(q, ks, f, s);
     for (const id in s.w.P) {
       const q = s.w.P[id], a = y - q.by;
-      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || s.people[id] && !npcWdMet(s.people[id], f) || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
+      //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 맞추고 본다 (wSeen — 켄고 검수: 멈춘 세계 기록 값으로 실력을 봤다)
+      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || s.people[id] && !(npcWdMet(s.people[id], f) && wSeen(s, s.people[id], true)) || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
       C.push(q);
       if (typeof schCrOf === 'function' && cr.includes(schCrOf(q.hs))) CR.push(q);
     }
@@ -2147,6 +2149,8 @@ function msFill(s, y, init) {
     const r = s.w.P[id], a = y - r.by;
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
     if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] && !msIndP(s.people[id]) || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
+    //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 (켄고 검수: 명단에 들면 해마다 msSync가 세계 기록 값으로 덮어, 진짜 사람으로 지내며 는 실력이 되돌아갔다)
+    if (s.people[id]) wSeen(s, s.people[id], true);
     //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)
     //     주 특기는 학업 · 외국어 (acad)와 게임 · 교육을 빼고 센다 (켄고 다시 검수: 학교에서 기른 학업이 거의 늘 가장 높아 일 없는 사람을 거의 받지 못했다)
     const top = Math.max(0, ...Object.keys(r.sk).filter(k => k !== 'game' && k !== 'edu' && !(SKILLS[k] && SKILLS[k].cat === 'acad')).map(k => r.sk[k][0]));
@@ -2178,7 +2182,8 @@ for (const j in MS_J) MS_JOB[MS_J[j].n] = j;
 function msFame(r, j, k) { const L = r.sk && r.sk[k || MS_J[j].k] ? r.sk[k || MS_J[j].k][0] : 30; return Math.round(Math.pow(10, 1.5 + L / 30) * (0.9 + Math.min(1.1, (r.sh || 0) * 0.1)) * (MS_J[j].fm || 1)); }
 // 스태프 일에 다시 쓸 수 있는 진짜 사람: 내가 만난 업계 사람 (세상을 떠나지 않았고 내 회사 직원이 아닌)
 //   v322: 채널을 운영하는 크리에이터 (세계 사람이 연 채널 — wCrPick)는 빼고 (켄고 검수: 춤 · 그림 · 편집을 잘하는 크리에이터가 안무가 · 애니메이터 · 편집자로 뽑혀 직업과 채널이 엇갈렸다)
-function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co && !x.yt && x.job !== '스트리머' && x.job !== '버튜버'; }
+//   v326: 지금 내 제자 (연기 트레이너 신인 · 교수 제자 — 세계 사람이 올 수 있다)도 빼고 (켄고 검수: 명단이 데려가 직업이 바뀌었다)
+function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co && !x.yt && x.rel !== '제자' && x.job !== '스트리머' && x.job !== '버튜버'; }
 function msMake(s, j, r, fm) {
   const x = makeIndustry(s, MS_J[j].n, { id: r.id, name: r.n, g: r.g, by: r.by, fame: Math.round(msFame(r, j) * (fm || 1)) });
   wApply(s, x, r); wRealSk(s, x, r);
@@ -2289,8 +2294,21 @@ function wActReal(s, job, f, reuse) {
 //   세계에 맞는 사람이 없으면 null (부른 쪽이 예전처럼 새 사람)
 const WC = { a: [18, 40], av: 34, w: 0.1 };
 function wCrSc(s, r, c, P) { if (!P) { P = { sk: {}, tal: wTalR(s, r) }; for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] }; } return ytCatAvg(s, c, P); }
+//   v326: 후보 · 점수는 달마다 한 번 모아 둔다 (WC_C — 편집 일감의 의뢰인이 달마다 부른다. 켄고 검수). 그 뒤 같은 달에 진짜 사람이 되거나 일을 맡은 사람은 고를 때 뺀다
+let WC_C = null;
+function wCrFree(s, r) { return (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.ps && !r.va && !s.people[r.id]; }
 function wCrPick(s, vt, subs) {
   if (!wOn(s) || typeof YT_SK === 'undefined') return null;
+  const key = vt ? 1 : 0;
+  if (!WC_C || WC_C.w !== s.w || WC_C.t !== s.t) WC_C = { w: s.w, t: s.t, C: [] };
+  if (!WC_C.C[key]) WC_C.C[key] = wCrList(s, vt);
+  const C = WC_C.C[key].filter(c => wCrFree(s, c[0]));
+  if (!C.length) return null;
+  const n = C.length, f = U.clamp((Math.log10(Math.max(1, subs || 1e3)) - 3) / 3, 0, 1), d = Math.max(2, Math.round(n * WC.w)), i0 = Math.round(f * (n - 1)), i = n > d * 2 + 1 ? U.clamp(i0, d, n - 1 - d) : i0;
+  const c = C[U.clamp(i + U.int(-d, d), 0, n - 1)];
+  return { r: c[0], cat: U.pick(c[2]) };
+}
+function wCrList(s, vt) {
   const y = calY(s), cats = ytCats(vt), ks = new Set([].concat(...cats.map(c => YT_SK[c] || []))), C = [], a1 = vt ? WC.av : WC.a[1];
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
@@ -2301,11 +2319,7 @@ function wCrPick(s, vt, subs) {
     for (const c of cats) { const v = wCrSc(s, r, c, P); if (v > best) { best = v; bc = [c]; } else if (v === best) bc.push(c); }
     C.push([r, best, bc]);
   }
-  if (!C.length) return null;
-  C.sort((p, q) => p[1] - q[1]);
-  const n = C.length, f = U.clamp((Math.log10(Math.max(1, subs || 1e3)) - 3) / 3, 0, 1), d = Math.max(2, Math.round(n * WC.w)), i0 = Math.round(f * (n - 1)), i = n > d * 2 + 1 ? U.clamp(i0, d, n - 1 - d) : i0;
-  const c = C[U.clamp(i + U.int(-d, d), 0, n - 1)];
-  return { r: c[0], cat: U.pick(c[2]) };
+  return C.sort((p, q) => p[1] - q[1]);
 }
 function wCrMake(s, job, w) {
   const r = w.r, top = Math.max(0, ...Object.keys(r.sk).filter(k => Object.values(YT_SK).some(L => L.includes(k))).map(k => r.sk[k][0]));
@@ -2617,6 +2631,71 @@ function wTeam(s, tk, R, L, A, mk, where) {
   }
   return null;
 }
+// ───── v326 (14-5): 지어낸 사람 걷어 내기 ⑧ 둘째 — 제자 · 데모곡 · 편집 의뢰인도 세계의 사람 ─────
+// 사용자 (2026-12-10): "v326 ㄱ" (⑧을 둘로 나눈 둘째)
+//   연기 트레이너가 맡는 신인 (video.js makeActStudent): 데뷔한 적 없는 배우 지망생 — 15~19살은 풀의 배우 지망 아이 (아직 학교 — 풀을 떠나 진짜 사람으로 · tpTake),
+//     20~24살은 세계 사람 (활동 · 지난 일이 없는 일 없는 사람). 예전 눈금 (연기 8~22 + 회사 크기 × 4)에 ±8 (없으면 가까운 다섯 — 20 넘게 떨어지면 빼고),
+//     큰 회사일수록 그 가운데 한계가 높은 사람 (소형 아무나 · 중형 셋 · 대형 다섯 가운데 한계가 가장 높은 사람 — 예전에는 회사 크기만큼 한계를 얹었다)
+//   교수의 제자 (prof.js pfStudent): 대학에 간 19~23살 세계 사람 (고등학교 진로가 대학 — 기록이 없으면 누구나) 가운데 그 학과 첫 특기가 예전 눈금 (15~35)에 가까운 사람
+//   작곡가가 낸 데모곡과 겨루는 곡 (musicstaff.js wGhost): 세계 작곡가가 쓴 곡 — 내 회사 앨범의 작곡가 고르기 (album.js albComposer)와 같게
+//     이름난 작곡가 (회사가 클수록 · 지명 의뢰는 둘 가운데 잘하는 쪽)는 작곡가 명단, 나머지는 작곡을 배운 일 없는 사람 (작곡 18~44)의 싼 곡
+//     진짜 사람으로 만들지 않고 작곡 실력 · 그 컨셉 숙련도만 본다 (곡마다 한 사람 — 사람이 쌓이지 않게)
+//     컨셉 숙련도는 사람 번호로 정한다 (wCmOf — 진짜 사람이 되어도 같은 값. company.js coCm)
+//   편집 일감의 작은 스트리머 의뢰인 (video.js edit_job): 채널을 여는 세계 사람 (wCrPick — 전담 편집 구인과 같게). 세계 번호 · 채널만 들고 있고,
+//     전담 편집 제안이 오면 그 사람으로 (wCrOf — 아직 그럴 수 있을 때만. 다른 일을 맡았거나 진짜 사람이 됐으면 제안하지 않는다)
+//   세계에 맞는 사람이 없으면 예전처럼 새 사람 · 예전 눈금 (부른 쪽)
+//   풀의 배우 지망 아이는 19살까지 (TP.age — 켄고 검수: 19살이 어느 쪽에도 들지 않았다), 세계 사람은 20살부터
+//   풀 아이가 고등학생이면 그 학교 기록에도 (school.js schAgIn — 아이돌 연습생처럼. ag 그 배우 소속사)
+const WS = { d: 8, n: 5, far: 20, kid: [15, 19], act: 24, stu: [19, 23], cm: 0x5bd1e995 };
+function wActStud(s, L, tb, met, ag) {
+  if (!wOn(s)) return null;
+  const y = calY(s), v = r => r.sk && r.sk.acting ? r.sk.acting[0] : -99, ok = r => Math.abs(v(r) - L) <= WS.far;
+  const K = tpOn(s) ? s.tp.L.filter(r => r.k === 'act' && !r.m && !r.ag && !s.people[r.id] && y - r.by >= WS.kid[0] && y - r.by <= WS.kid[1] && ok(r)) : [];
+  const W = wPosC(s, WS.kid[1] + 1, WS.act, r => ok(r) && !(r.h || []).length && !(r.th || []).length && !(r.vh || []).length);
+  const C = K.concat(W);
+  if (!C.length) return null;
+  const near = C.filter(r => Math.abs(v(r) - L) <= WS.d), P = near.length ? near : C.sort((p, q) => Math.abs(v(p) - L) - Math.abs(v(q) - L)).slice(0, WS.n);
+  const r = U.shuffle(P).slice(0, 1 + tb * 2).sort((p, q) => q.sk.acting[1] - p.sk.acting[1])[0], o = { rel: '제자', job: '신인 배우', met, aff: 45 };
+  if (K.includes(r)) { if (ag && typeof schAgIn === 'function') schAgIn(s, r, ag); const x = tpMakeP(s, r, o); tpReal(s, x, r); tpTake(s, [r.id]); return x; }
+  return wPosMake(s, r, '신인 배우', o, null, false);
+}
+function wPfStud(s, k, L, met) {
+  if (!wOn(s)) return null;
+  const C = wPosC(s, WS.stu[0], WS.stu[1], r => r.sk[k] && Math.abs(r.sk[k][0] - L) <= WS.far && (!r.hs || typeof schCrOf !== 'function' || schCrOf(r.hs) === 'uni'));
+  const r = wPosNear(C, q => q.sk[k][0], L);
+  return r ? wPosMake(s, r, '대학생', { rel: '제자', met, aff: 45 }, null, false) : null;
+}
+// 사람 번호로 정한 컨셉 숙련도 (예전 coCm처럼 잘하는 컨셉 한두 개는 45~90, 나머지 0~40)
+function wCmOf(id) {
+  const R = seedRnd(idSeed(id) ^ WS.cm), T = TRENDS.slice(), top = [], o = {};
+  for (let i = R() < 0.5 ? 1 : 2; i > 0; i--) top.push(T.splice(Math.floor(R() * T.length), 1)[0]);
+  for (const c of TRENDS) o[c] = top.includes(c) ? 45 + Math.floor(R() * 46) : Math.floor(R() * 41);
+  return o;
+}
+//   nm: 이름난 작곡가 갈래인가 (부른 쪽 musicstaff.js wGhost가 정한다 — 세계에 없을 때 예전 눈금도 같은 갈래로. 켄고 검수)
+function wGhostBy(s, x, kind, used, nm) {
+  if (!wOn(s)) return null;
+  msEnsure(s);
+  const lvOf = id => { const p = s.people[id], r = s.w.P[id]; return p ? lv(p, 'compose') : r && r.sk && r.sk.compose ? r.sk.compose[0] : 0; };
+  let id = null;
+  if (nm) {
+    const C = (s.w.ms.c || []).filter(i => !used.includes(i) && s.w.P[i] && s.w.P[i].st !== 2 && (!s.people[i] || s.people[i].alive !== false));
+    if (C.length) { id = U.pick(C); if (kind === 'name' && C.length > 1) { const j = U.pick(C.filter(i => i !== id)); if (lvOf(j) > lvOf(id)) id = j; } }
+  } else {
+    const r = msFree(s, 'compose', 18, 44, o => !used.includes(o.id));
+    if (r) id = r.id;
+  }
+  if (!id) return null;
+  used.push(id);
+  return { id, L: lvOf(id), cm: s.people[id] ? coCm(s.people[id]) : wCmOf(id) };
+}
+// 편집 의뢰인 · 전담 편집 제안의 방송인: 그 세계 사람이 아직 채널을 열 수 있으면 (wCrPick과 같은 조건) { r, cat }
+function wCrOf(s, id, cat) {
+  const r = wOn(s) && id && s.w.P[id], a = r ? calY(s) - r.by : 0;
+  if (!r || !wCrFree(s, r) || r.m || !r.sk || !r.tl || a < WC.a[0] || a > WC.a[1]) return null;
+  return { r, cat };
+}
+
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)
 function wGone(s, r, y) {

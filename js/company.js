@@ -1979,7 +1979,9 @@ TITLE_CB.coSelf = (s, d) => {
   return coStartAlbum(s, g, { mine: true, c: d.c, title: d.title, q, price: 0 });
 };
 // 업계 작곡가의 컨셉 숙련도 (처음 볼 때 정한다): 잘하는 컨셉 한두 개는 높고 나머지는 낮다
+//   v326: 사람 번호로 정한다 (npc.js wCmOf — 세계 작곡가의 곡과 겨룰 때 진짜 사람이 아니어도 같은 값)
 function coCm(x) {
+  if (!x.cm && typeof wCmOf === 'function' && x.id) x.cm = wCmOf(x.id);
   if (!x.cm) { x.cm = {}; const top = U.shuffle(TRENDS).slice(0, U.int(1, 2)); for (const c of TRENDS) x.cm[c] = top.includes(c) ? U.int(45, 90) : U.int(0, 40); }
   return x.cm;
 }
