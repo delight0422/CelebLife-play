@@ -120,10 +120,12 @@ function npcMoveLine(n) { return n.f === 'webtoon' || n.f === 'webnovel' ? '연�
 function npcCb(s, n) {
   const a0 = NPC_F[n.f].act || NPC_ACT;
   if (!U.chance(a0 * (n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1))) return null;
-  const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / a0);
-  //   v316: 곡을 만든 사람 (msCredits — rl.by [작곡, 작사, 프로듀서, 안무])
-  if (!NPC_FANM[n.f] || typeof chartPub !== 'function') return { t: s.t, hit: hit ? 1 : 0, rl: null };
+  //   v317: 업계 배우 · 성우 · 버튜버의 작품에 참여한 사람 (msWork — wk.by, 실력이 히트 확률에)
   msEnsure(s);
+  const wk = NPC_FANM[n.f] ? null : msWork(s, n);
+  const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / a0 + (wk ? wk.dp : 0));
+  //   v316: 곡을 만든 사람 (msCredits — rl.by [작곡, 작사, 프로듀서, 안무])
+  if (!NPC_FANM[n.f] || typeof chartPub !== 'function') return wk ? { t: s.t, hit: hit ? 1 : 0, rl: null, wk: { t: s.t, by: wk.by } } : { t: s.t, hit: hit ? 1 : 0, rl: null };
   const cr = msCredits(s, n), rl = Object.assign({ t: s.t, w: U.int(0, 3) }, npcSong(n, hit, false, cr ? cr.dq : 0));
   if (cr) rl.by = cr.by;
   return { t: s.t, hit: hit ? 1 : 0, rl };
@@ -181,6 +183,7 @@ function npcMonth(s) {
       const hit = !!cb.hit;
       if (hit) n.hitT = s.t;
       if (cb.rl) { n.rl = cb.rl; msCredit(s, cb.rl.by, hit); }
+      if (cb.wk) { n.wk = cb.wk; msCredit(s, cb.wk.by, hit); }
       if (cb.rl && cb.rl.pu != null) npcSongFans(n, cb.rl.pu);
       else n.pop = U.clamp(n.pop + (hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT)), 1, 99);
       // v283: 컴백이 잦아진 만큼 평범한 컴백 소식은 가끔만 알린다 (관심 인물 한 명의 컴백 소식 수가 예전과 같게 — 히트는 늘 알린다)
@@ -1621,7 +1624,7 @@ function npcCarry(s, ns) {
       // v314: 활동을 쉬는 멤버가 정하는 달 · 밴드 새 멤버가 들어오는 달
       for (const h of (n.hz || []).concat(n.nb || [])) h[1] += D;
       // 같은 곡 기록을 두 번 옮기지 않게 (미리 정한 컴백의 곡이 낸 곡과 같은 것일 수 있다)
-      for (const o of [n.rl, n.cb, n.cb && n.cb.rl]) if (o && !seen.has(o)) { seen.add(o); sh(o, 't'); }
+      for (const o of [n.rl, n.cb, n.cb && n.cb.rl, n.wk, n.cb && n.cb.wk]) if (o && !seen.has(o)) { seen.add(o); sh(o, 't'); }
       for (const k of ['kn', 'fol', 'rk', 'rkT', 'nt', 'chT']) delete n[k];
       n.r = 0;
     }
@@ -1869,10 +1872,10 @@ function wInst(s, r, y, k) {
   for (const kk of [teachSk(r.ik), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p);
 }
 function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
-// ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 ─────
+// ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 (v317: 영상 · 그 밖 스태프도 — MS_F) ─────
 // 기획서: "작곡가·작사가: 곡 쓰기, 곡 채택, 협업, 히트곡, 저작권 수입 · 프로듀서·A&R: 앨범 제작, 곡 고르기, 담당 아티스트 키우기" · 메모: 경쟁 · 선발은 세계에 실제로 있는 인물로 (지어낸 사람 · 숨은 눈금 금지)
 //   s.w.ms {c 작곡가 · l 작사가 · p 프로듀서 · d 안무가: [세계 사람 번호, …]} — 지금 그 일을 하는 사람. 그 사람의 가벼운 기록(s.w.P)에:
-//     sj 하는 일 · sy 시작한 해 · sc 지금까지 참여한 곡 · sh 그 가운데 히트 · sn 올해 참여한 곡 · s0 지난해 참여한 곡. 그만두면 지난 일(th)에 [시작한 해, 끝난 해, '', 주 특기, 하는 일 이름]
+//     sj 하는 일 · sy 시작한 해 · sc 지금까지 참여한 곡 · 작품 (u) · sh 그 가운데 히트 · sn 올해 참여한 수 · s0 지난해 참여한 수. 그만두면 지난 일(th)에 [시작한 해, 끝난 해, '', 주 특기, 하는 일 이름]
 //   일: 업계 아이돌 그룹 · 기획사 솔로(싱어송라이터 말고 — 밴드 · 싱어송라이터는 자기 곡을 쓴다)가 컴백할 때마다 작곡 · 작사 · 프로듀싱 (아이돌 그룹은 안무까지) 한 사람씩 (msPick)
 //     팬이 많은 팀일수록 더 잘하는 사람을 데려온다 (무작위로 k명을 보고 가장 잘하는 사람 — k는 팬 1천 1명 · 1만 2명 · 10만 3명 · 100만 4명). 히트를 많이 낸 사람은 조금 더 (sh, 10까지)
 //     곡의 힘에 작곡 · 프로듀싱 · 작사 실력이 들어간다 (npcPure — (작곡 0.45 · 프로듀서 0.35 · 작사 0.2 평균 − 업계 평균 w.mq) × q[1]. 업계 평균만큼이면 예전과 같다)
@@ -1884,19 +1887,34 @@ function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.
 //     작곡가로 pro[0]년 넘게 일하고 작곡 pro[1] 넘는 사람은 한 해 pro[2]로 프로듀서가 된다 (기획서: "작곡가 → 프로듀서")
 //     빈자리: 일이 없는 세계의 사람(꿈을 접은 사람 · 은퇴한 사람 — 트레이너 · 학교 선생님 · 학원 강사는 빼고) 가운데 그 특기가 lv[0] 넘는 사람을 잘하는 차례로. 없으면 새 사람 (기획사 트레이너와 같게 — tpTrNew)
 //   처음 세계 · 예전 저장은 처음 볼 때 cnt만큼 채운다 (msEnsure — 일 없는 세계 사람 먼저, 모자라면 새 사람: 기획사 트레이너와 같게 실력 lv · 나이 26~55)
+// v317 (영상 · 그 밖): 연출감독 · 시나리오 작가 (업계 배우의 작품) · 애니메이션 감독 · 애니메이터 (업계 성우의 애니메이션 — 작화 둘) · 편집자 (업계 버튜버의 영상)
+//   r: 작품 카드에 붙는 맡은 일 이름. 사람 수는 계획서 1년 일감 (연출 드라마 1~2년에 1편 · 극본 1~2년에 1편 · 애니 감독 1~2년에 1편 · 애니메이터 1~2편 · 편집자 전담 1~2명)에
+//   업계 활동 수 (배우 12명 · 성우 8명 · 버튜버 10명 × 한 해 0.84번 — NPC_ACT)를 맞춰 어림
+//   u: 참여한 것을 세는 말 (곡 · 작품) · l2: 빈자리에 데려올 때 둘째 특기(k2)도 이만큼 (켄고 검수: 애니메이션 감독을 연출만 보고 골라 그림을 못 하는 사람이 됐다)
+//   켄고 검수: 연출감독 · 시나리오 작가 8명이면 한 해 1.5편 (계획서 1~2년에 1편) — 14명으로
 const MS_J = {
-  c: { n: '작곡가', k: 'compose', cnt: 45, lv: [45, 88], tl: ['music', 'creative'] },
-  l: { n: '작사가', k: 'lyric', cnt: 30, lv: [45, 88], tl: ['verbal', 'creative'] },
-  p: { n: '프로듀서', k: 'compose', k2: 'lyric', cnt: 40, lv: [55, 90], tl: ['music', 'insight'] },
-  d: { n: '안무가', k: 'dance', cnt: 30, lv: [60, 90], tl: ['rhythm', 'express'] },
+  c: { n: '작곡가', r: '작곡', u: '곡', k: 'compose', cnt: 45, lv: [45, 88], tl: ['music', 'creative'] },
+  l: { n: '작사가', r: '작사', u: '곡', k: 'lyric', cnt: 30, lv: [45, 88], tl: ['verbal', 'creative'] },
+  p: { n: '프로듀서', r: '프로듀서', u: '곡', k: 'compose', k2: 'lyric', cnt: 40, lv: [55, 90], tl: ['music', 'insight'] },
+  d: { n: '안무가', r: '안무', u: '곡', k: 'dance', cnt: 30, lv: [60, 90], tl: ['rhythm', 'express'] },
+  v: { n: '연출감독', r: '연출', u: '작품', k: 'direct', k2: 'script', cnt: 14, lv: [50, 90], tl: ['aesth', 'insight'] },
+  w: { n: '시나리오 작가', r: '극본', u: '작품', k: 'script', cnt: 14, lv: [45, 88], tl: ['verbal', 'creative'] },
+  g: { n: '애니메이션 감독', r: '감독', u: '작품', k: 'direct', k2: 'art', l2: 30, cnt: 5, lv: [45, 88], tl: ['aesth', 'creative'] },
+  a: { n: '애니메이터', r: '작화', u: '작품', k: 'art', cnt: 10, lv: [35, 88], tl: ['aesth', 'hands'] },
+  e: { n: '편집자', r: '편집', u: '영상', k: 'edit', cnt: 6, lv: [40, 88], tl: ['aesth', 'creative'] },
 };
-const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.2], q: [70, 0.15, 0.01], w: [0.45, 0.2, 0.35] };
+// v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
+const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
+const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.2], q: [70, 0.15, 0.01, 0.08], w: [0.45, 0.2, 0.35] };
 function msOn(s) { return wOn(s) && !!s.w.ms; }
 //   켄고 검수: 처음 채운 사람은 지난해 일감(s0)을 모르므로 첫해에는 '일 없음'으로 그만두지 않는다 (s0을 비워 둔다). 예전 저장도 일 없는 세계 사람을 먼저 (msFill)
+//   v317: 새 일(영상 · 그 밖)이 생긴 저장도 그 일만 처음 채움으로
 function msEnsure(s) {
-  if (!wOn(s) || s.w.ms) return;
-  s.w.ms = { c: [], l: [], p: [], d: [] };
-  msFill(s, calY(s), true);
+  if (!wOn(s)) return;
+  const M = s.w.ms || (s.w.ms = {});
+  let add = false;
+  for (const j in MS_J) if (!M[j]) { M[j] = []; add = true; }
+  if (add) msFill(s, calY(s), true);
 }
 // 새 사람 (세계의 사람 — 기획사 트레이너와 같은 꼴: 26~55세, 그 일에 맞는 재능 둘을 10~25 올리고, 주 특기는 lv 안, 한계는 나이만큼 coStaffRoom)
 function msNew(s, j) {
@@ -1928,19 +1946,35 @@ function msNeed(s, n) {
   return wPowF(n, r) === 'band' ? '' : 'clp';
 }
 function msLv(r, j) { const v = r && r.sk && r.sk[MS_J[j].k]; return v ? v[0] : 0; }
-function msPick(s, j, n) {
+//   k: 몇 명을 보고 고르나 (업계 가수는 팬 수, 다른 분야는 인기 — msK). no: 이 작품에 이미 들어간 사람 (애니메이터 둘이 같은 사람이 되지 않게)
+function msPick(s, j, k, no) {
   const L = s.w.ms[j];
   if (!L || !L.length) return null;
-  const k = U.clamp(Math.round(Math.log10(1 + npcFans(n)) - 2), 1, 4);
+  //   켄고 검수: 이미 들어간 사람을 뽑으면 그 차례를 버려서, 한 명만 보는 작품은 열에 하나쯤 작화가 한 명뿐이었다 — 다른 사람을 볼 때까지 (3k번까지)
   let b = null, bv = -1;
-  for (let i = 0; i < k; i++) { const r = s.w.P[U.pick(L)]; if (!r) continue; const v = msLv(r, j) + Math.min(10, r.sh || 0); if (v > bv) { b = r; bv = v; } }
+  for (let i = 0, got = 0; got < k && i < k * 3; i++) { const r = s.w.P[U.pick(L)]; if (!r || (no && no.includes(r))) continue; got++; const v = msLv(r, j) + Math.min(10, r.sh || 0); if (v > bv) { b = r; bv = v; } }
   return b;
+}
+// 팬 1천 1명 · 1만 2명 · 10만 3명 · 100만 4명 (업계 가수), 인기 25마다 한 명 더 (다른 분야)
+function msK(n) { return NPC_FANM[n.f] ? U.clamp(Math.round(Math.log10(1 + npcFans(n)) - 2), 1, 4) : U.clamp(1 + Math.floor((n.pop || 0) / 25), 1, 4); }
+// v317: 업계 배우 · 성우 · 버튜버의 작품 한 편 (MS_F): 참여한 사람과 히트 확률에 더할 몫 (스태프 실력 평균 − 그 분야 이동 평균 w.mv) × q[1] ÷ 100 — 평균만큼이면 예전과 같다
+function msWork(s, n) {
+  const need = msOn(s) && MS_F[n.f];
+  if (!need) return null;
+  const k = msK(n), P = [];
+  for (const j of need) P.push(msPick(s, j, k, P));
+  const Q = need.split('').map((j, i) => P[i] ? msLv(P[i], j) : null).filter(v => v != null);
+  if (!Q.length) return null;
+  //   켄고 검수: 분야마다 한 해 작품이 5~12편뿐이라 곡과 같은 속도(1%)로는 처음 값(70)에 10년 넘게 묶여 히트 확률이 한쪽으로 기울었다 — 첫 작품 실력에서 시작해 작품마다 MS.q[3]씩
+  const V = s.w.mv || (s.w.mv = {}), q = Q.reduce((a, v) => a + v, 0) / Q.length, c0 = V[n.f] != null ? V[n.f] : q;
+  V[n.f] = Math.round((c0 + (q - c0) * MS.q[3]) * 100) / 100;
+  return { by: P.map(r => r ? r.id : null), dp: (q - c0) * MS.q[1] / 100 };
 }
 // 컴백 한 번의 스태프: [작곡, 작사, 프로듀서, 안무] 번호 (없는 자리는 null)와 곡의 힘에 더할 몫
 function msCredits(s, n) {
   const need = msOn(s) ? msNeed(s, n) : '';
   if (!need) return null;
-  const P = 'clpd'.split('').map(j => need.includes(j) ? msPick(s, j, n) : null);
+  const k = msK(n), P = 'clpd'.split('').map(j => need.includes(j) ? msPick(s, j, k) : null);
   if (!P[0] && !P[1] && !P[2]) return null;
   const W = MS.w, c0 = s.w.mq != null ? s.w.mq : MS.q[0], q = [msLv(P[0], 'c') || c0, msLv(P[1], 'l') || c0, msLv(P[2], 'p') || c0], qq = q[0] * W[0] + q[1] * W[1] + q[2] * W[2];
   s.w.mq = Math.round((c0 + (qq - c0) * MS.q[2]) * 100) / 100;
@@ -1986,7 +2020,7 @@ function msFill(s, y, init) {
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
     if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
-    for (const j in C) if (msLv(r, j) >= MS_J[j].lv[0]) C[j].push(r);
+    for (const j in C) if (msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
   }
   for (const j in C) {
     const L = C[j].sort((p, q) => msLv(q, j) - msLv(p, j));
