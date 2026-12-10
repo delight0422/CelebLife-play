@@ -2048,12 +2048,14 @@ function agBoss(s, agId) {
   let p = B[agId] && s.people[B[agId]];
   if (!p || !p.alive || pAge(s, p) >= 68) {
     const o = p;
-    p = makeIndustry(s, '프로듀서', { age: U.int(38, 56) }); p.job = '대표';
-    const l = U.int(25, 60); learnSkill(s, p, 'scout', l); p.sk.scout.best = l; p.sk.scout.pot = l;
+    //   v324: 일 없는 세계 사람 가운데 스카우트 · 작곡을 하는 사람 (npc.js wPosBoss — 실제 값 그대로). 없으면 예전처럼
+    p = typeof wPosBoss === 'function' ? wPosBoss(s, agId) : null;
+    if (!p) { p = makeIndustry(s, '프로듀서', { age: U.int(38, 56), mkt: AG[agId] ? AG[agId].mkt : 'kr' }); p.job = '대표'; const l = U.int(25, 60); learnSkill(s, p, 'scout', l); p.sk.scout.best = l; p.sk.scout.pot = l; }
     B[agId] = p.id;
     // v258: 대표가 바뀌면 알린다 (예전엔 68세가 된 대표가 말없이 다른 사람으로 바뀌었다). 은퇴한 대표는 '전 대표'로 남는다. 내가 그 회사 소속일 때만 기록한다
     if (o) {
       if (o.alive) o.job = `전 대표 (${AG[agId] ? AG[agId].n : '회사'})`;
+      if (typeof wPosEnd === 'function') wPosEnd(s, o);
       if (Object.keys(s.tracks || {}).some(id => trackOn(s, id) && s.tracks[id].ag === agId)) addLog(s, `${AG[agId] ? AG[agId].n : '회사'} 대표가 바뀌었다. ${josa(o.name, '이가')} ${o.alive ? '은퇴하고' : '세상을 떠나고'} ${josa(p.name, '이가')} 새 대표가 됐다.`, 'career');
     }
   }

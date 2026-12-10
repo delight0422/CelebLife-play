@@ -1057,7 +1057,8 @@ function coStaffSal(job, f, lvl) { return Math.round((job === 'edit' ? 100 + lvl
 //   세계에 없으면 null — 지원자가 그만큼 적게 온다. any: 세계에 없으면 예전처럼 새 사람 (회사를 맡을 때 · 설립 절차처럼 꼭 채워야 하는 자리)
 //   fb: 세계에 그 특기를 가진 어른이 아직 드문 일 (마케터 사업 · 편집자 편집 — 봇: 새 세계 15년에 1명 · 7명. 꿈을 접은 사람은 3년 뒤 보관함으로 가서 — W_ARC_Q)
 //     세계에 맞는 사람이 없을 때만 예전처럼 새 사람 (마케터는 모든 회사에 꼭 있어야 하는 자리 — 대학 · 일반 직업이 생길 때 다시)
-const CO_SW = { d: 8, n: 5, a: [26, 60], ms: { prod: 'pc', anr: 'pc', pd: 'vw', edit: 'e', live: 'v', mfind: 'e' }, fb: ['mkt', 'edit'] };
+//   v324: 마케터는 세계의 경영인 (npc.js MS_J x)도 자리를 옮겨 온다 (켄고 검수: 사업 특기 사람이 경영인으로 묶여 마케터 지원자가 새 사람으로 더 채워졌다)
+const CO_SW = { d: 8, n: 5, a: [26, 60], ms: { prod: 'pc', anr: 'pc', pd: 'vw', edit: 'e', live: 'v', mfind: 'e', mkt: 'x' }, fb: ['mkt', 'edit'] };
 function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [teachSk(k)] : job === 'anr' ? ['scout', 'compose'] : job === 'edit' ? ['edit'] : job === 'prod' ? ['compose'] : job === 'live' ? ['direct'] : ['scout']; }
 // 그 일의 실력 (아래 coStaffCand의 lvl과 같은 식 — 세계 기록으로)
 function coWLv(r, job, k) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * SCOUT_W + v('compose') * (1 - SCOUT_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : v('scout'); }
@@ -4326,8 +4327,9 @@ function coCeoGone(s, t, quiet, f) {
 function ceoCand(s, t, f) {
   const k = coGrpTier(t, f), star = U.chance(0.04 + k * 0.04);
   const L = Math.round(U.clamp(U.int(16, 44) + (k - 1) * 13 + (star ? U.int(12, 25) : 0), 10, 95));
-  const x = makePerson(s, { age: U.int(36, 60), rel: '업계', job: 'CEO 후보', aff: 40 });
-  learnSkill(s, x, 'biz', L); learnSkill(s, x, 'scout', Math.max(1, Math.round(L * U.fl(0.5, 0.95))));
+  //   v324: 사업 특기가 이 눈금에 가까운 일 없는 세계 사람 (npc.js wPosCeo — 실제 값 그대로). 없으면 예전처럼
+  const w = typeof wPosCeo === 'function' ? wPosCeo(s, L) : null, x = w || makePerson(s, { age: U.int(36, 60), rel: '업계', job: 'CEO 후보', aff: 40 });
+  if (!w) { learnSkill(s, x, 'biz', L); learnSkill(s, x, 'scout', Math.max(1, Math.round(L * U.fl(0.5, 0.95)))); }
   for (const kk of learnedSkills(x)) { const sk = x.sk[kk]; sk.lv = Math.min(sk.lv, 100); sk.best = sk.lv; sk.pot = Math.max(sk.pot, sk.lv); }
   x.co = { role: 'cand', job: 'ceo', f, ask: Math.round(ceoPay(coGrpTier(t, f), lv(x, 'biz')) * U.fl(0.85, 1.2) / 10e4) * 10e4, cv: U.pick(CEO_CV) };
   return x;
@@ -4363,6 +4365,8 @@ E({
     const plan = CEO_PLAN[v.plan] ? v.plan : 'goal', yr = U.clamp(parseInt(v.yr, 10) || 2, 1, 3), dir = ceoDirs(t, f).includes(v.dir) ? v.dir : 'grow';
     const full = x.co.ask, sal = Math.round(full * CEO_PLAN[plan][1] / 10e4) * 10e4, fee = ceoInHH(s, t, f) ? 0 : Math.round(sal * 12 * CEO_FEE / 1e5) * 1e5, cv = x.co.cv;
     x.co = null; x.job = `「${coFName(t, f)}」 CEO`;
+    //   v324: 세계 사람이면 일하는 사람으로 (직원 채용과 같게)
+    coWHired(s, x);
     t.f[f].ceo = { id: x.id, sal, full, plan, yr, dir, goal: d.goal, end: s.t + yr * 12, since: s.t, m: 0, mood: 60, cv, rep0: t.f[f].rep };
     coOut(t, fee, '헤드헌팅 수수료', f);
     return { log: `${josa(x.name, '을를')} 「${coFName(t, f)}」 CEO로 뽑았다. ${yr}년 계약 · 기본급 월 ${fmtWon(sal)} · 보너스 ${CEO_PLAN[plan][0]} · 경영 방향 '${CEO_DIR[dir][0]}'.${fee ? ` 헤드헌팅 수수료 ${fmtWon(fee)}.` : ' 사내 헤드헌터가 찾아서 수수료는 없었다.'}` };
@@ -4828,7 +4832,9 @@ E({
     d.dir = d.cond === 'bad' ? 'profit' : d.cond === 'flat' ? U.pick(['grow', 'profit']) : U.pick(['grow', 'profit'].concat(d.f === 'music' ? ['rookie'] : []));
     // 큰 회사는 평판이 이미 높아 '회사 키우기'보다 '돈 벌기'를 바란다
     if (d.tier >= 3 && d.dir === 'grow') d.dir = 'profit';
-    d.owner = makePerson(s, { age: d.keep ? U.int(62, 76) : U.int(52, 72), rel: '업계', job: `${d.n} ${d.keep ? '창업자' : '회장'}`, aff: 50 }).id;
+    //   v324: 그 회사의 회장이 이미 있으면 그 사람, 아니면 그 나이대의 경영인 · 일 없는 세계 사람 가운데 사업 특기가 좋은 사람 (npc.js wPosOwner — 해외 회사는 그 나라 사람). 없으면 예전처럼
+    const ow = `${d.n} ${d.keep ? '창업자' : '회장'}`, oa = d.keep ? [62, 76] : [52, 72], mk = jt.ag && AG[jt.ag] ? AG[jt.ag].mkt || 'kr' : 'kr';
+    d.owner = ((typeof wPosOwner === 'function' && wPosOwner(s, oa[0], oa[1], ow, d.n, mk)) || makePerson(s, { age: U.int(oa[0], oa[1]), rel: '업계', job: ow, aff: 50, mkt: mk })).id;
     d.sal = ceoPay(d.tier, lv(me(s), 'biz'));
     d.mcn = job === 'editor' ? jt.mcn || null : null;
   },
@@ -4859,7 +4865,7 @@ function hireStart(s, d) {
   hireLeaveJob(s, d.job);
   const t = hireMake(s, d);
   milestone(s, `${age(s)}세에 「${t.name}」 CEO가 되었다.`);
-  if (d.keep) { const o = s.people[d.owner]; if (o) o.job = `${t.name} 창업자 (은퇴)`; }
+  if (d.keep) { const o = s.people[d.owner]; if (o) { o.job = `${t.name} 창업자 (은퇴)`; if (typeof wPosEnd === 'function') wPosEnd(s, o); } }
   return `${josa(d.role, '으로')} 일하던 「${t.name}」의 CEO가 되었다!${d.keep ? ' 창업자는 일선에서 물러나 쉬기로 했다.' : ''} 월급 ${fmtWon(t.hire.sal)} · 3년 계약. 첫 목표는 ${hireGoalText(s, t)}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 꾸릴 수 있다.`;
 }
 // 회사 만들기: 크기 · 사정에 맞게 이미 데뷔한 그룹 · 연습생 · 직원 · 크리에이터를 채운다. 자본금은 꼭 나가는 돈 몇 달 치 (사정이 나쁠수록 적게)

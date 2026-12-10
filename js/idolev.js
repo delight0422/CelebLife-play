@@ -1475,7 +1475,8 @@ E({
   id: 'idol_ending', cat: '음악방송', title: '엔딩 컷', tag: 'career', bg: 'waiting', p: 0.06, cd: 10,
   cond: s => idOn(s) && idT(s).promo > 0 && idT(s).g.members.length > 0,
   init(s, d) {
-    const t = idT(s), x = makeIndustry(s, '음악방송 PD', { age: U.int(30, 48) }); meetAt(s, x, '음악방송', 'idol'); d.pd = x.id;
+    //   v324: 세계의 음악방송 PD (npc.js MS_J b — 이미 만난 PD를 다시 만나기도)
+    const t = idT(s), x = pickIndustry(s, '음악방송 PD', o => calY(s) - o.by >= 28 && calY(s) - o.by <= 55, 0.6); meetAt(s, x, '음악방송', 'idol'); d.pd = x.id;
     const L = idMem(s, t).sort((a, b) => b.by - a.by); d.m = (L[0] || {}).id;
   },
   text: (s, d) => { const x = s.people[d.pd]; return `음악방송 리허설이 끝나고 PD ${josa(x.name, '이가')} 엔딩 포즈를 누가 할지 정해 오라고 했다.\n\n엔딩 컷은 방송이 끝난 뒤에도 몇 번이고 돈다.`; },
@@ -1497,7 +1498,8 @@ E({
   id: 'idol_var_fix', cat: '스케줄', title: '고정 예능 제안', tag: 'career', cd: 24,
   p: s => { const t = idT(s), v = has(me(s), 'variety') ? lv(me(s), 'variety') : 0; return 0.007 * (idolWayHas(t, 'var') ? 3 : 1) * (v >= 30 ? 1.6 : v >= 15 ? 1 : 0.5); },
   cond: s => idOn(s) && !idT(s).varFix && !(idT(s).promo > 0),
-  init(s, d) { const w = makeIndustry(s, '예능 작가', { age: U.int(28, 45) }); meetAt(s, w, '예능', 'idol'); d.w = w.id; d.n = U.pick(VAR_SHOWS); },
+  //   v324: 세계의 예능 작가 (npc.js MS_J t)
+  init(s, d) { const w = pickIndustry(s, '예능 작가', o => calY(s) - o.by >= 26 && calY(s) - o.by <= 50, 0.4); meetAt(s, w, '예능', 'idol'); d.w = w.id; d.n = U.pick(VAR_SHOWS); },
   text: (s, d) => { const w = s.people[d.w]; return `예능 작가 ${josa(w.name, '이가')} 연락해 왔다. 예능 「${d.n}」 고정 출연자 자리가 비었는데, 지난번 방송에서 내 리액션이 좋았다고 한다.\n\n반년 동안 매주 녹화한다. 출연료는 회사와 나눈다. 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') : 0}레벨.`; },
   ch: (s, d) => {
     const t = idT(s), w = s.people[d.w];
@@ -1548,7 +1550,9 @@ E({
   id: 'idol_manager', cat: '그룹', title: '매니저 교체', tag: 'career', p: 0.008, cd: 36,
   cond: s => idOn(s) && idT(s).months >= 6,
   init(s, d) {
-    const t = idT(s), old = t.mgr && s.people[t.mgr], x = makeIndustry(s, '매니저', { age: U.int(25, 38) });
+    //   v324: 새 매니저는 일 없는 세계 사람 (npc.js wPosMgr), 떠난 매니저는 그 일을 지난 일로 (wPosEnd)
+    const t = idT(s), old = t.mgr && s.people[t.mgr], x = (typeof wPosMgr === 'function' && wPosMgr(s, t.agN || '기획사')) || makeIndustry(s, '매니저', { age: U.int(25, 38) });
+    if (old && typeof wPosEnd === 'function') wPosEnd(s, old);
     d.old = old ? old.id : null; d.x = x.id; d.k = U.pick(['꼼꼼', '무심', '열정']); t.mgr = x.id; t.mgrK = d.k; meetAt(s, x, `「${t.g.name}」 매니저`, 'idol');
   },
   text: (s, d) => { const o = d.old && s.people[d.old], x = s.people[d.x]; return `${o ? `매니저 ${josa(o.name, '이가')} 회사를 떠났다.` : '데뷔 때부터 함께한 매니저가 다른 팀으로 옮겼다.'} 새 매니저는 ${x.name}.\n\n${({ 꼼꼼: '스케줄표를 분 단위로 짜 오고, 멤버들 컨디션을 수첩에 적는다.', 무심: '차 안에서 내내 휴대폰만 본다. 스케줄 시간을 자주 헷갈린다.', 열정: '일을 더 따 오겠다며 의욕이 넘친다. 쉬는 날이 줄 것 같다.' })[d.k]}`; },

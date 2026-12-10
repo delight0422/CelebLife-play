@@ -56,7 +56,9 @@ function srNow(s, x, L) {
   if (!L.pool && r.sct && schOn(s) && s.w.S[r.sct]) o.push(`${s.w.S[r.sct].n} 선생님 (${srSkN(r.sck)})`);
   if (!L.pool && r.ag && r.tk && AG[r.ag]) o.push(`${AG[r.ag].n} ${srSkN(r.tk)} 트레이너`);
   if (!L.pool && r.ij != null) o.push(`학원 ${srSkN(r.ik)} 강사`);
-  if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(`${MS_J[r.sj].n} (참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
+  if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(MS_J[r.sj].nw ? MS_J[r.sj].n : `${MS_J[r.sj].n} (참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
+  //   v324: 맡은 자리 (매니저 · 기획사 대표 · 회장)
+  if (!L.pool && r.ps) o.push(r.ps[1]);
   if (!L.pool && r.tm && npcOn(s)) { const n = s.npc.L.find(z => z.id === r.tm); if (n) o.push(`${NPC_F[n.f].n} 「${n.n}」`); }
   //   v323: 버츄얼 소속사 기수 명단 (npc.js vrAdd)
   if (!L.pool && r.va && AG[r.va]) o.push(`${AG[r.va].n} ${r.vg}기 버츄얼 아이돌 「${r.vn}」`);
@@ -147,7 +149,7 @@ function srPHTML(s, id) {
 }
 
 // v316: 최근 곡을 만든 사람 줄 — 지금도 그 일을 하면 참여곡 · 히트, 아니면 지금 하는 일 (켄고 검수: '작곡 · 작곡가 (…)'처럼 되풀이했다)
-function msCrSub(s, b) { const L = srRec(s, b[0]), r = L && L.r; if (r && r.sj) return `${b[1]} · 참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''}`; const w = srNow(s, null, L); return w ? `${b[1]} · ${w}` : b[1]; }
+function msCrSub(s, b) { const L = srRec(s, b[0]), r = L && L.r; if (r && r.sj) return MS_J[r.sj].nw ? `${b[1]} · ${MS_J[r.sj].n}` : `${b[1]} · 참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''}`; const w = srNow(s, null, L); return w ? `${b[1]} · ${w}` : b[1]; }
 // ── 업계 인물 · 팀 카드 ──
 function srNHTML(s, id) {
   const n = npcOn(s) ? s.npc.L.find(z => z.id === id) : null;
