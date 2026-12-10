@@ -745,8 +745,10 @@ E({
 // v182: 작화감독 후보 3명 · 젊은 작화감독 · 원화 애니메이터도 6개월 동안 같다 (coMkt)
 function coAKeyFee(kind, x) { return Math.round(A_KIND[kind].key * (0.5 + lv(x, 'art') / 80) * coFeeF(x.id) / 1e5) * 1e5; }
 function coAAnimFee(kind, x) { return Math.round(A_KIND[kind].anim * (0.5 + lv(x, 'art') / 100) * coFeeF(x.id) / 1e5) * 1e5; }
-function coAYoungKey(s, t, P) {
-  const id = coMkt(s, t, `ykey:${P.kind}`, () => { const x = makeIndustry(s, '애니메이터', { age: U.int(26, 33), fame: U.int(10, 200) }), l = Math.min(lv(x, 'art'), U.int(30, 52)); x.sk.art.lv = x.sk.art.best = l; return x.id; });
+//   no: 화면에 함께 나온 작화감독 후보 (반년 시장이 바뀌어 akey가 비었을 때도 겹치지 않게 — 켄고 검수)
+function coAYoungKey(s, t, P, no) {
+  //   v318: 작화 30~52 · 26~33세인 일 없는 세계 사람 (npc.js msFree — 없으면 22~40세, 그래도 없으면 작화감독 후보가 아닌 40세 아래 애니메이터 가운데 작화 52 아래 · 없으면 가장 못하는 사람 — msLow). 세계에 없으면 예전처럼
+  const id = coMkt(s, t, `ykey:${P.kind}`, () => { const r = typeof msFree === 'function' ? msFree(s, 'art', 30, 52, null, 26, 33) || msFree(s, 'art', 30, 52, null, 22, 40) || msLow(s, 'a', 52, 40, (t.mkt.L[`akey:${P.kind}`] || []).concat(no || [])) : null; if (r) return (s.people[r.id] ? msSync(s, s.people[r.id]) : msMake(s, 'a', r, 0.3)).id; const x = makeIndustry(s, '애니메이터', { age: U.int(26, 33), fame: U.int(10, 200) }), l = Math.min(lv(x, 'art'), U.int(30, 52)); x.sk.art.lv = x.sk.art.best = l; return x.id; });
   const x = s.people[id]; return x && x.alive !== false ? x : null;
 }
 E({
@@ -761,7 +763,7 @@ E({
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat(CO_PJ_COLS.art), '섭외 제안을 한다'); },
   text: (s, d) => `「${d.P.title}」 작화를 이끌 작화감독을 섭외한다.${coRep(s, 'art', d.P.f)}${d.no ? `\n\n${d.no}` : ''}`,
   ch: (s, d) => {
-    const P = d.P, t = coT(s), v = coVView(s, 'art', d.P.f), nf = Math.round(A_KIND[P.kind].key * 0.4 / 1e5) * 1e5, yk = coAYoungKey(s, t, P);
+    const P = d.P, t = coT(s), v = coVView(s, 'art', d.P.f), nf = Math.round(A_KIND[P.kind].key * 0.4 / 1e5) * 1e5, yk = coAYoungKey(s, t, P, d.c.map(c => c.id));
     return d.c.filter(c => s.people[c.id]).map(c => {
       const x = s.people[c.id], no = coNoIs(P, x.id);
       return { pid: x.id, ok: () => !no, row: coPjRow(s, x, v, ['art'], c, '계약금', no ? '거절했다' : ''), t: `${x.name} — 그림 ${coLvSee(v, x, 'art')} · 팬 ${fmtFans(x.fame || 0)}`, h: `계약금 ${fmtWon(c.fee)} · 섭외 가능성 ${fmtPct(c.p)} · ${relWord(x)}`, f: s => {

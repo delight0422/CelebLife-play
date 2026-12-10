@@ -1927,7 +1927,7 @@ function msNew(s, j) {
   return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
 }
 //   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)
-function msStart(r, j, y) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; return r; }
+function msStart(r, j, y, s) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; const x = s && s.people[r.id]; if (x && x.ind) x.job = MS_J[j].n; return r; }
 // 스태프 일을 그만둔 지 MS.back년이 안 된 사람 (켄고 검수: 일이 없어 그만둔 사람이 그해 빈자리로 바로 돌아왔다)
 function msRecent(r, y) { const e = r.th && r.th[r.th.length - 1]; return !!e && e[2] === '' && !!e[4] && y - e[1] < MS.back; }
 // 일을 그만둔다 (die — 세상을 떠남): 지난 일에 남기고, 은퇴한 사람이 된다
@@ -1937,6 +1937,10 @@ function msEnd(s, r, y, die) {
   (r.th = r.th || []).push([r.sy, y, '', MS_J[r.sj].k, MS_J[r.sj].n]);
   for (const k of ['sj', 'sy', 'sn', 's0']) delete r[k];
   if (!die) r.st = 1;
+  //   v318 (켄고 검수): 진짜 사람이 된 스태프는 직업도 (예전엔 은퇴해도 '작곡가'로 남아 검색 · 다시 만나기에 나왔다). 세상을 떠났으면 세계 기록에도 남긴다
+  const x = s.people && s.people[r.id];
+  if (x && die) { r.st = 2; r.dy = r.dy || y; }
+  else if (x && x.ind) x.job = '은퇴';
 }
 // 이 업계 가수의 곡에 필요한 스태프 (아이돌 그룹 — 작곡 · 작사 · 프로듀서 · 안무, 기획사 솔로 · 아이돌 출신 솔로 — 안무 빼고, 밴드 · 싱어송라이터 — 없음)
 function msNeed(s, n) {
@@ -1993,6 +1997,8 @@ function msYear(s, y) {
   const M = s.w.ms;
   for (const j in M) for (const id of M[j].slice()) {
     const r = s.w.P[id];
+    //   v318: 진짜 사람이 된 스태프가 세상을 떠났으면 그 일도 끝 (세계의 한 해는 진짜 사람을 건너뛴다)
+    if (r && r.st !== 2 && s.people[id] && s.people[id].alive === false) { msEnd(s, r, y, true); continue; }
     if (!r || r.st === 2) { M[j].splice(M[j].indexOf(id), 1); continue; }
     //   올해 시작한 사람(처음 채움 · 빈자리)은 다음 해부터
     if (r.sy >= y) continue;
@@ -2001,12 +2007,14 @@ function msYear(s, y) {
     const p = { tal: wTalR(s, r), by: r.by }, J = MS_J[j];
     for (const k of [J.k, J.k2]) if (k && r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
     r.s0 = r.sn; r.sn = 0;
+    //   v318 (켄고 검수): 진짜 사람이 된 스태프는 해마다 특기 · 이름값을 세계 기록으로 (지난번 사람을 그대로 다시 부르는 곳 — 앨범 keep · 드라마 back — 도 자란 값)
+    if (s.people[id]) msSync(s, s.people[id]);
   }
   for (const id of M.c.slice()) {
     const r = s.w.P[id];
     if (M.p.length >= MS_J.p.cnt) break;
     if (!r || y - r.sy < MS.pro[0] || msLv(r, 'c') < MS.pro[1] || Math.random() >= MS.pro[2]) continue;
-    msEnd(s, r, y); msStart(r, 'p', y); M.p.push(r.id);
+    msEnd(s, r, y); msStart(r, 'p', y, s); M.p.push(r.id);
     if (!r.sk.lyric) r.sk.lyric = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'lyric'))];
   }
   msFill(s, y);
@@ -2019,7 +2027,8 @@ function msFill(s, y, init) {
   if (!Object.keys(C).length) return;
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
+    //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] && !msIndP(s.people[id]) || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
     for (const j in C) if (msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
   }
   for (const j in C) {
@@ -2027,11 +2036,69 @@ function msFill(s, y, init) {
     while (M[j].length < MS_J[j].cnt) {
       let r = L.shift();
       if (r && r.sj) continue;
-      if (!r) { r = msNew(s, j); msStart(r, j, init ? y - U.int(0, 15) : y); } else msStart(r, j, y);
+      if (!r) { r = msNew(s, j); msStart(r, j, init ? y - U.int(0, 15) : y); } else msStart(r, j, y, s);
       if (init) delete r.s0;
       M[j].push(r.id);
     }
   }
+}
+// ───── v318 (14-5): 지어낸 사람 걷어 내기 ① — 내가 만나는 스태프는 세계의 사람 ─────
+// 메모 (사용자): 어디서도 '이름 없는' · 즉석 생성 인물을 쓰지 않고, 세계에 실제로 있는 인물이 각자 선택하게. 인물 특기 · 재능은 실제로 자란 값 그대로
+//   내 앨범의 작곡가 · 편곡자(프로듀서) · 작사가, 안무가, 드라마 · 영화 연출감독 · 시나리오 작가, 애니메이터 · 애니메이션 감독, 편집자를 고를 때 (work.js pickIndustry):
+//     ① 이미 만난 그 일의 세계 사람 (예전처럼 reuse 확률로 다시 만난다 — 만날 때마다 세계에서 자란 특기로 맞춘다, msSync)
+//     ② 아직 만나지 않은 그 일의 사람 (s.w.ms — v316 · v317) ③ 그 특기가 있는 일 없는 세계 사람 (꿈을 접은 사람 · 은퇴한 사람 — 프리랜서로 한 번 일한다, msFree)
+//     ④ 그래도 없으면 만난 사람 아무나 · 그것도 없으면 예전처럼 새 사람 (부른 쪽 — 거의 없다)
+//   만난 사람은 진짜 사람이 된다 (s.people — 회사 맡기 · 레이블 영입과 같게 wApply · wRealSk: 이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 특기 그대로)
+//   이름값(fame)은 실력과 히트 수로 (예전 makeIndustry의 식에 히트 몫을 곱한다 — msFame)
+//   신인의 싼 곡 (album.js albComposer) · 젊은 작화감독 (studio.js coAYoungKey)은 그 실력대의 일 없는 세계 사람 (msFree — 예전에는 새 사람의 실력을 깎았다)
+const MS_JOB = {};
+for (const j in MS_J) MS_JOB[MS_J[j].n] = j;
+//   켄고 검수: 히트 0이면 예전 makeIndustry 평균(0.9배)과 같게, 히트 11번부터 2배
+function msFame(r, j, k) { const L = r.sk && r.sk[k || MS_J[j].k] ? r.sk[k || MS_J[j].k][0] : 30; return Math.round(Math.pow(10, 1.5 + L / 30) * (0.9 + Math.min(1.1, (r.sh || 0) * 0.1))); }
+// 스태프 일에 다시 쓸 수 있는 진짜 사람: 내가 만난 업계 사람 (세상을 떠나지 않았고 내 회사 직원이 아닌)
+function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co; }
+function msMake(s, j, r, fm) {
+  const x = makeIndustry(s, MS_J[j].n, { id: r.id, name: r.n, g: r.g, by: r.by, fame: Math.round(msFame(r, j) * (fm || 1)) });
+  wApply(s, x, r); wRealSk(s, x, r);
+  return x;
+}
+function msSync(s, x) { const r = wOn(s) && s.w.P[x.id]; if (r && r.sk && r.sj) { wRealSk(s, x, r); x.fame = Math.max(x.fame || 0, msFame(r, r.sj)); } return x; }
+// 일 없는 세계 사람 (한 달에 한 번 모아 둔다 — 세계를 부를 때마다 다시 보지 않게): 그 특기가 lo~hi, 나이 a0~a1, f를 지나는 사람 하나 (무작위)
+let MS_FC = null;
+function msFree(s, k, lo, hi, f, a0, a1) {
+  if (!wOn(s)) return null;
+  if (!MS_FC || MS_FC.w !== s.w || MS_FC.t !== s.t) {
+    const L = [];
+    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.m && r.sk && r.tl && !s.people[id]) L.push(r); }
+    MS_FC = { w: s.w, t: s.t, L };
+  }
+  const y = calY(s), C = MS_FC.L.filter(r => !s.people[r.id] && !r.sj && r.sk[k] && r.sk[k][0] >= lo && r.sk[k][0] <= hi && y - r.by >= (a0 || 18) && y - r.by <= (a1 || 60) && (!f || f({ id: r.id, g: r.g, by: r.by })));
+  return C.length ? U.pick(C) : null;
+}
+// 그 일의 스태프 가운데 나이 a1 아래인 사람 (no에 든 사람 · 세상을 떠난 사람 · 내 회사 직원은 빼고) — 실력 hi 아래가 있으면 그 가운데 하나, 없으면 가장 못하는 사람
+//   studio.js 젊은 작화감독 — 일 없는 세계 사람이 없을 때. 이미 만난 사람이면 부른 쪽이 그 사람을 그대로 (msSync)
+function msLow(s, j, hi, a1, no) {
+  if (!msOn(s)) return null;
+  msEnsure(s);
+  const y = calY(s), k = MS_J[j].k, ok = id => { const x = s.people[id]; return !(no || []).includes(id) && (!x || x.alive !== false && !x.coT); };
+  const C = (s.w.ms[j] || []).map(id => s.w.P[id]).filter(r => r && ok(r.id) && r.sk && r.sk[k] && y - r.by <= a1);
+  const lo = C.filter(r => r.sk[k][0] <= hi);
+  return lo.length ? U.pick(lo) : C.sort((p, q) => p.sk[k][0] - q.sk[k][0])[0] || null;
+}
+// work.js pickIndustry가 부른다: 그 직업이 세계 스태프 일이 아니면 null (예전대로)
+function msReal(s, job, f, reuse) {
+  const j = MS_JOB[job];
+  if (!j || !wOn(s)) return null;
+  msEnsure(s);
+  const L = s.w.ms[j] || [], ok = x => x && x.alive !== false && !x.coT && (!f || f(x));
+  const met = L.map(id => s.people[id]).filter(ok);
+  if (met.length && U.chance(reuse)) return msSync(s, U.pick(met));
+  const C = L.filter(id => !s.people[id] && s.w.P[id] && (!f || f({ id, g: s.w.P[id].g, by: s.w.P[id].by })));
+  if (C.length) return msMake(s, j, s.w.P[U.pick(C)]);
+  //   켄고 검수: 둘째 특기를 함께 보는 일(애니메이션 감독 — 그림)은 그것도
+  const J = MS_J[j], r = msFree(s, J.k, J.lv[0] - 15, 100, o => (!J.l2 || (s.w.P[o.id].sk[J.k2] && s.w.P[o.id].sk[J.k2][0] >= J.l2)) && (!f || f(o)));
+  if (r) return msMake(s, j, r);
+  return met.length ? msSync(s, U.pick(met)) : null;
 }
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)

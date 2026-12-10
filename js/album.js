@@ -44,7 +44,12 @@ function albComposer(s, x, kind, used) {
     if (kind === 'name') { used.push(c.id); const c2 = pickIndustry(s, '작곡가', free, 0.6); used.pop(); if (lv(c2, 'compose') > lv(c, 'compose')) c = c2; }
   } else {
     c = industry(s, '작곡가', y => free(y) && lv(y, 'compose') < 45)[0];
-    if (!c || U.chance(0.5)) { c = makeIndustry(s, '작곡가'); const l = U.int(18, 44); c.sk.compose.lv = c.sk.compose.best = l; c.sk.compose.pot = Math.max(c.sk.compose.pot, l + U.int(5, 25)); c.fame = Math.round(c.fame * 0.2); }
+    //   v318: 신인은 작곡 18~44인 일 없는 세계 사람 (npc.js msFree — 작곡을 배운 지망생이 꿈을 접고 곡을 판다). 세계에 없으면 예전처럼
+    if (!c || U.chance(0.5)) {
+      const r = typeof msFree === 'function' ? msFree(s, 'compose', 18, 44, free) : null;
+      if (r) c = msMake(s, 'c', r, 0.2);
+      else { c = makeIndustry(s, '작곡가'); const l = U.int(18, 44); c.sk.compose.lv = c.sk.compose.best = l; c.sk.compose.pot = Math.max(c.sk.compose.pot, l + U.int(5, 25)); c.fame = Math.round(c.fame * 0.2); }
+    }
   }
   used.push(c.id);
   return c;
