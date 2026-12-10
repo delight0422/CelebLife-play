@@ -4928,7 +4928,8 @@ function hireMake(s, d) {
 //   사용자: (꽉 찬 채 시작하는 것을 어떻게 할까 묻자) "한 자리 비워 두고 받기"
 function hireSeedNpc(s, t, k, cond) {
   if (!npcOn(s)) npcInit(s);
-  const L = s.npc.L.filter(n => n.ag === t.name && (n.f === 'idolg' || n.f === 'band')).sort((a, b) => (a.ph === 'rest') - (b.ph === 'rest') || b.by - a.by);
+  //   v327: 부모님 (예전 주인공)의 그룹은 회사 그룹으로 데려오지 않는다 (진짜 사람인 부모님이 회사 멤버가 되지 않게 — 아래에서 다른 회사로 옮긴다)
+  const L = s.npc.L.filter(n => n.ag === t.name && (n.f === 'idolg' || n.f === 'band') && !n.me0).sort((a, b) => (a.ph === 'rest') - (b.ph === 'rest') || b.by - a.by);
   L.slice(0, CO_GRP_CAP[k] - (t.hire && t.hire.dir === 'rookie' ? 1 : 0)).forEach((n, i) => hireSeedGroup(s, t, k, cond, i === 0 && cond === 'bad', n));
   for (const n of s.npc.L) if (n.ag === t.name && NPC_AGK[n.f] === 'music') { n.ag = npcAgPick(s, n.f, t.name); npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); }
 }

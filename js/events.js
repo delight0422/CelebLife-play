@@ -811,7 +811,7 @@ E({
   cond: (s) => parentsAlive(s).length > 0,
   init(s, d) { if (!d.id || !s.people[d.id] || !s.people[d.id].alive) { const a = parentsAlive(s); if (!a.length) { d.skip = true; return; } d.id = U.pick(a).id; } },
   text: (s, d) => { const p = s.people[d.id]; return `${josa(p.rel, '이가')} 돌아가셨다. 향년 ${pAge(s, p)}세.`; },
-  ch: (s, d) => [{ t: '…', f: s => { const p = s.people[d.id]; const a = pAge(s, p); p.alive = false; milestone(s, `${age(s)}세에 ${josa(p.rel, '을를')} 떠나보냈다.`); return `${josa(p.rel, '이가')} 돌아가셨다. 향년 ${a}세. ${josa(p.rel, '을를')} 떠나보냈다.` + fx(s, { stress: 10 }); } }],
+  ch: (s, d) => [{ t: '…', f: s => { const p = s.people[d.id]; const a = pAge(s, p); p.alive = false; if (typeof wDie1 === 'function') wDie1(s, p, calY(s)); milestone(s, `${age(s)}세에 ${josa(p.rel, '을를')} 떠나보냈다.`); return `${josa(p.rel, '이가')} 돌아가셨다. 향년 ${a}세. ${josa(p.rel, '을를')} 떠나보냈다.` + fx(s, { stress: 10 }); } }],
 });
 
 // ════════ 몸과 마음 ════════

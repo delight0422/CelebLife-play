@@ -439,7 +439,8 @@ const BAND_SEN_UP = 8, BAND_SEN_KEEP = 3, BAND_BIG_F = 3e4;
 function bandPopEq(f) { return npcPopOf(f || 0, 'band'); }
 function bandSenPool(s, t) {
   const f = bandPopEq(t.b.f), y0 = calY(s) - Math.floor((t.months || 0) / 12), last = (t.b.sen || {}).nid;
-  return npcList(s, 'band').filter(n => n.ph !== 'rest' && n.ph !== 'rookie' && n.pop >= f + BAND_SEN_UP && n.by <= y0 && n.n !== t.b.name && n.id !== last && n.id !== t.b.senLast);
+  //   v327: 부모님 (예전 주인공)의 밴드는 빼고 (켄고 검수)
+  return npcList(s, 'band').filter(n => n.ph !== 'rest' && n.ph !== 'rookie' && !n.me0 && n.pop >= f + BAND_SEN_UP && n.by <= y0 && n.n !== t.b.name && n.id !== last && n.id !== t.b.senLast);
 }
 // 먼저 다가갔을 때 이야기가 잘 풀릴 가능성: 전달력 · 유머 감각이 좋을수록 갈수록 가파르게 (둘의 평균 30이면 49% · 50이면 55% · 70이면 65% · 90이면 77%. 외향적이면 8%p 더, 내향적이면 5%p 덜)
 function bandSenTalkP(s) { const p = me(s), q = U.clamp((p.tal.verbal + p.tal.humor) / 200, 0, 1); return U.clamp(0.45 + 0.4 * q * q + (s.persona === 'outgoing' ? 0.08 : s.persona === 'introvert' ? -0.05 : 0), 0.3, 0.9); }

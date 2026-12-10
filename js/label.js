@@ -49,7 +49,8 @@ const LB_SK = 1.5;
 function lbFanCap(t, hc, band) { return Math.pow(10, 3.9 + coTier(t, 'label') * 0.35 + 0.45 * hc) * (band ? 1 : 0.7); }
 // 예전에 우리 레이블 · 회사에 있던 멤버(n.pi)가 지금 다른 일로 내 회사에 있으면 그 팀은 빼고 본다 (후보 표시만 남은 사람은 괜찮다 — 후보 창이 닫히지 않고 사라졌을 때)
 function lbBusy(x) { return !!(x && x.co && x.co.role !== 'cand'); }
-function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f === 'solo') && n.ag === '소속 없음' && n.ph !== 'rest' && npcFans(n) <= lbFanCap(t, hc, n.f === 'band') && !(n.pi || []).some(id => lbBusy(s.people[id]))); }
+//   v327: 부모님 (예전 주인공)의 활동은 빼고
+function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f === 'solo') && n.ag === '소속 없음' && n.ph !== 'rest' && !n.me0 && npcFans(n) <= lbFanCap(t, hc, n.f === 'band') && !(n.pi || []).some(id => lbBusy(s.people[id]))); }
 //   돌려주는 값: { id, npc 업계 인물 id, name, type, ids: 멤버 id, fans, sig: 컨셉, star, act: 활동한 햇수, rel: 낸 곡 수 }. 멤버는 업계 사람(x.co.role 'cand' — 계약하지 않으면 coClean이 지운다)
 //   같은 음악가는 다시 봐도 같은 멤버 · 나이 · 재능 · 실력 · 컨셉이다 (npc.js npcSeeded — 그 인물 id에서 정한 난수). 예전에 우리 회사에 있던 멤버는 그 사람 그대로 (n.pi — coClean이 지우지 않는다)
 //   실력 바탕은 예전처럼 팬 자릿수에서 (22 + 자릿수 × 7). 예전의 운(표준편차 6) 자리에 그 음악가의 업계 실력 순위(npcZ — ±2.5) × 6, 거기에 LB_SK (v287)

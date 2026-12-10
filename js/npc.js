@@ -274,6 +274,8 @@ function npcMemOut(s, n, id) {
   const i = n.pi ? n.pi.indexOf(id) : -1, r = wOn(s) ? s.w.P[id] : null;
   if (i < 0) return;
   if (r && r.tm === n.id) { (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, calY(s), n.id]); delete r.tm; delete r.ys; if (r.st !== 2) r.st = 1; }
+  //   v327: 예전 주인공의 그룹에서 혼자 빠지면 그 사람 직업도 '은퇴' (켄고 다시 검수 — wEnd와 같게)
+  const x = n.me0 && s.people[id]; if (x && x.alive !== false) x.job = '은퇴';
   n.pi.splice(i, 1);
   if (n.mb && n.mb.length > i) n.mb.splice(i, 1);
 }
@@ -434,7 +436,7 @@ function npcDebutMates(s) {
     // 이미 이름이 알려졌거나 다른 분야에서 먼저 데뷔한 사람은 신인들과 동기로 묶이지 않는다 (v130: 경력 차이가 난다)
     const vet = (s.fame || 0) >= 15 || Object.keys(s.npc.deb).length > 0;
     if (vet) { s.npc.deb[f] = calY(s); continue; }
-    const R = npcList(s, f).filter(n => n.ph === 'rookie' && s.t - n.pt <= 18);
+    const R = npcList(s, f).filter(n => n.ph === 'rookie' && !n.me0 && s.t - n.pt <= 18);
     while (R.length < 2) { const n = npcDebut(s, f); if (!n) break; R.push(n); }
     // v285: 데뷔할 연습생이 모자라 동기가 둘이 안 되면 다음 달에 다시 찾는다 (처음 찾은 달부터 1년까지 — 그 뒤에는 있는 신인만 동기로, 아무도 없으면 없던 일)
     const T = s.npc.debT = s.npc.debT || {};
@@ -448,7 +450,8 @@ function npcDebutMates(s) {
   }
 }
 // 내 인지도와 비슷한 급의 인물 (너무 위나 아래는 먼저 다가오지 않는다)
-function npcNear(s, f) { const me0 = s.fame || 0; return npcList(s, f).filter(n => n.ph !== 'rest' && Math.abs(n.pop - me0) <= 28); }
+//   v327: 부모님 (예전 주인공)의 활동은 빼고
+function npcNear(s, f) { const me0 = s.fame || 0; return npcList(s, f).filter(n => n.ph !== 'rest' && !n.me0 && Math.abs(n.pop - me0) <= 28); }
 // 먼저 다가온다: 1년에 두 번쯤. 성격에 따라 협업 제안 · 응원 · 디스 · 같은 시기 경쟁
 function npcApproach(s) {
   const F = npcMyFields(s);
@@ -1878,6 +1881,8 @@ function wEnd(s, n, why) {
   const w = wEnsure(s), y = calY(s), e = { f: n.f, n: n.n, by: n.by, ag: n.ag, pi: (n.pi || []).slice(), y1: y, why };
   if (n.fans != null) e.fans = Math.round(n.fans);
   if (n.sk != null) e.sk = n.sk;
+  //   v327: 예전 주인공의 활동이었다는 표시도 (전 주인공을 NPC로)
+  if (n.me0) e.me0 = 1;
   w.T[n.id] = e;
   for (const id of e.pi) {
     const r = w.P[id];
@@ -1888,6 +1893,8 @@ function wEnd(s, n, why) {
     //   v321: 진짜 사람이 된 업계 배우 · 성우는 직업도 '은퇴'로 (켄고 검수: '배우'로 남아 캐스팅 후보 · 함께 나오는 배우로 계속 나왔다 — v318 스태프 msEnd와 같게)
     const x = s.people[id];
     if (x && x.ind && !x.coT && typeof WA !== 'undefined' && WA.f[x.job] === n.f) x.job = '은퇴';
+    //   v327: 예전 주인공의 활동이 끝나면 (은퇴 · 해체) 그 사람들도 '은퇴' (켄고 검수: '아이돌' 등으로 남았다)
+    else if (x && n.me0 && why === 'out' && x.alive !== false) x.job = '은퇴';
   }
 }
 // ───── v292: 세계 사람의 나이 듦과 죽음 (해마다 — game.js onNewYear → wYear) ─────
@@ -1899,6 +1906,8 @@ function wDieP(a) { return a >= 70 ? (a - 68) * 0.02 : 0.0008 + Math.max(0, a - 
 function wYear(s) {
   if (!wOn(s)) return;
   const w = s.w, y = calY(s), A = {}, TR = {}, NB = {};
+  //   v327: 세상을 떠난 진짜 사람 (부모님 · 예전 주인공)
+  wPeopleDie(s, y);
   for (const a of AGENCIES) if (a.kind === 'music') A[a.n] = a;
   if (npcOn(s)) for (const n of s.npc.L) NB[n.id] = n;
   // 자라기 · 강사 일의 난수도 세계 번호 · 그해로 정한다 (npcSeeded — 다른 난수의 차례를 바꾸지 않고 같은 해를 다시 굴려도 같게. 켄고 검수: 게임 난수를 썼다)
@@ -2183,7 +2192,8 @@ function msFame(r, j, k) { const L = r.sk && r.sk[k || MS_J[j].k] ? r.sk[k || MS
 // 스태프 일에 다시 쓸 수 있는 진짜 사람: 내가 만난 업계 사람 (세상을 떠나지 않았고 내 회사 직원이 아닌)
 //   v322: 채널을 운영하는 크리에이터 (세계 사람이 연 채널 — wCrPick)는 빼고 (켄고 검수: 춤 · 그림 · 편집을 잘하는 크리에이터가 안무가 · 애니메이터 · 편집자로 뽑혀 직업과 채널이 엇갈렸다)
 //   v326: 지금 내 제자 (연기 트레이너 신인 · 교수 제자 — 세계 사람이 올 수 있다)도 빼고 (켄고 검수: 명단이 데려가 직업이 바뀌었다)
-function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co && !x.yt && x.rel !== '제자' && x.job !== '스트리머' && x.job !== '버튜버'; }
+//   v327: 부모님 (예전 주인공 · 그 배우자)도 빼고 (켄고 검수 — 다른 일로 옮기는 것은 v328 전직에서)
+function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co && !x.yt && x.rel !== '제자' && x.rel !== '엄마' && x.rel !== '아빠' && x.job !== '스트리머' && x.job !== '버튜버'; }
 function msMake(s, j, r, fm) {
   const x = makeIndustry(s, MS_J[j].n, { id: r.id, name: r.n, g: r.g, by: r.by, fame: Math.round(msFame(r, j) * (fm || 1)) });
   wApply(s, x, r); wRealSk(s, x, r);
@@ -2695,6 +2705,93 @@ function wCrOf(s, id, cat) {
   if (!r || !wCrFree(s, r) || r.m || !r.sk || !r.tl || a < WC.a[0] || a > WC.a[1]) return null;
   return { r, cat };
 }
+
+// ───── v327 (14-5): 전 주인공을 NPC로 ─────
+// 사용자 (2026-12-10): "ㄱㄱ" (전직 · 복귀 · 전 주인공을 NPC로 — 그 첫째. 기획서 12 세대 계승: "전 주인공도 세계의 사람으로 남는다")
+//   자녀에게 넘길 때 (family.js continueAs — npcCarry 앞, 예전 주인공의 직업 상태가 아직 있을 때) wMeOut:
+//   예전 주인공은 세계 사람이 된다 (wReg — 이름 · 얼굴 · 성격 · 재능 · 실제 특기). 업계 활동을 이어 가지 않으면 은퇴한 사람 (st 1)
+//   아이에게 넘긴 (handoff) 때 하던 활동이 업계 분야면 업계 인물로 이어 간다 (내 회사 그룹을 업계로 돌려보내는 npcBack과 같은 길 — 아이돌 그룹 · 밴드는 멤버 (진짜 사람)와 함께):
+//     WM.o — 아이돌 그룹 (데뷔한 뒤) · 밴드 (인디 · 계약 — 결성 중은 아님) · 솔로 가수 · 배우 · 예능인 · 버튜버 (버츄얼 아이돌 · 개인세 버튜버) · 모델 · 성우 · 웹툰 · 웹소설 작가
+//     여럿 하고 있었으면 팀 (아이돌 그룹 · 밴드)이 먼저, 아니면 인기 (jpop)가 가장 높은 하나 (한 사람은 한 활동만 — 세계 기록의 tm)
+//     연주가 · 일러스트 · 영상 스트리머 · 연습생은 맞는 업계 분야가 없어 세계 사람으로만
+//   업계 실력 · 팬: 음악 셋은 업계 신인과 같은 식 (tpPowQ — coNpcBack과 같게), 팬은 그 활동의 팬 (그룹 · 밴드 팬, 솔로는 솔로로 모은 팬). 스타성은 그룹 스타성 (밴드 · 솔로는 멤버 · 나의 스타성 재능)
+//     다른 분야는 업계 신인의 실력 식 (npcWdLv — 실제 특기 · 재능), 인기는 그 직업의 인기 (jpop — 다른 분야 업계 기록은 팬 수가 없다: npcSetFans는 음악 셋만)
+//   회사: 그 활동의 회사 이름 (그 업계 분야의 회사가 아니면 '소속 없음' — 방송사 공채 · 성우 전속 · 음악 소속사로 하던 배우 등. 웹툰 · 웹소설은 '')
+//   데뷔한 해: 그 직업으로 일한 달 수 (prof.js jobMonths — 재계약해도 이어 센다. 아이돌 · 밴드는 그 활동의 달 수, 버츄얼 아이돌은 데뷔한 달). 시기 (ph)도 그 햇수로 (npcMake의 신인 0 · 성장 3 · 전성 7 · 내리막 12년과 같게 — WM.ph)
+//   계약: 하던 계약의 남은 달 · 회사 몫 그대로 (CAREERS cLeft · t.cut — 켄고 검수: 지금부터 새 계약으로 했다). 계약이 없던 활동은 데뷔한 달부터 해 온 것으로 (npcCtFix)
+//   곡을 낸 적 없는 솔로 · 밴드 (npcDebuted), 해외 회사 소속 (업계 목록은 한국 — 업계 신인 데뷔와 같게)이면 세계 사람으로만
+//   자녀는 부모님의 활동을 알고 관심 있게 본다 (npcFollow — family.js). 부모님의 활동은 나에게 먼저 다가오지 않고 (npcApproach) 데뷔 동기가 되지 않으며,
+//     자녀가 맡은 회사 · 레이블의 멤버로 들어오지 않는다 (hireSeedNpc · lbFree — 부모님이 진짜 사람인 회사 멤버가 되지 않게). 활동을 마치면 직업은 '은퇴' (wEnd)
+//   진짜 사람이 세상을 떠나면 (부모님 — events.js parent_loss · 예전 주인공 diesY) 세계 기록에도 (st 2 · 업계 활동에서 빠짐 wGone · 스태프 명단 msEnd — 그 자리에서 wDie1, 해 바뀜에 다시 한 번 wPeopleDie.
+//     예전에는 업계 기록에 영영 남았다)
+const WM = { o: [['idol', 'idolg'], ['band', 'band'], ['solo', 'solo'], ['actor', 'actor'], ['variety', 'variety'], ['vidol', 'vtuber'], ['youtube', 'vtuber'], ['model', 'model'], ['voice', 'voice'], ['webtoon', 'webtoon'], ['webnovel', 'webnovel']], rk: 2, ph: [[10, 'fall'], [5, 'peak'], [2, 'rise']], hi: 50 };
+function wMeOn(s, id, t) {
+  if (!t || !trackOn(s, id)) return false;
+  const a = AG[id === 'vidol' || id === 'youtube' ? t.corp : t.ag];
+  if (a && a.mkt && a.mkt !== 'kr') return false;
+  if (id === 'idol') return t.st === 'active' && !!t.g;
+  if (id === 'band') return (t.st === 'indie' || t.st === 'signed') && !!t.b && npcDebuted(s, id);
+  if (id === 'solo') return (t.st === 'indie' || t.st === 'signed') && npcDebuted(s, id);
+  if (id === 'youtube') return t.st === 'active' && t.mode === 'vt';
+  return t.st === 'active';
+}
+function wMeAct(s) {
+  const C = WM.o.filter(([id]) => wMeOn(s, id, s.tracks[id]));
+  return C.find(c => NPC_F[c[1]].team) || C.sort((a, b) => jpop(s, b[0]) - jpop(s, a[0]))[0] || null;
+}
+function wMeAg(s, f, id, t) {
+  const n = id === 'idol' ? t.agN : id === 'band' || id === 'solo' ? (t.st === 'signed' ? t.agN : '') : id === 'actor' ? (t.via === 'agency' ? t.agN : '') : id === 'model' ? (t.ag ? t.agN : '') : id === 'vidol' ? t.corpN : id === 'youtube' ? t.corpN : '';
+  const A = npcAgs(f);
+  return !A.length ? '' : A.some(a => a.n === n) ? n : '소속 없음';
+}
+function wMeOut(s, x) {
+  if (!wOn(s) || !x) return null;
+  const r = wReg(s, x), y = calY(s), c = s.ended && s.ended.kind === 'handoff' && npcOn(s) ? wMeAct(s) : null;
+  if (!c) { if (r && !r.tm && r.st !== 2) r.st = 1; return null; }
+  const [id, f] = c, t = s.tracks[id], team = !!NPC_F[f].team, mus = !!NPC_FANM[f];
+  const mo = id === 'idol' || id === 'band' ? t.months || 0 : id === 'vidol' && t.debutT != null ? s.t - t.debutT : jobMonths(s, id), yrs = Math.floor(Math.max(0, mo) / 12), dy = y - yrs;
+  let P = [x], nm = actName(s, id), sk, st, fans = 0;
+  if (id === 'idol') {
+    P = P.concat((t.g.members || []).map(i => s.people[i]).filter(p => p && p.alive !== false));
+    nm = t.g.name; st = t.g.star; fans = groupFans(t.g);
+    sk = tpPowQ('idolg', P.map(p => ({ sk: p.sk, tal: p.tal })));
+  } else if (id === 'band') {
+    const pt = p => p === x ? t.b.my : (t.b.part || {})[p.id];
+    P = P.concat((t.b.members || []).map(i => s.people[i]).filter(p => p && p.alive !== false)).sort((a, b) => NPC_PARTS.indexOf(pt(a)) - NPC_PARTS.indexOf(pt(b)));
+    nm = t.b.name; fans = t.b.f || 0; st = Math.round(P.reduce((a, p) => a + (p.tal.star || 45), 0) / P.length);
+    sk = tpPowQ('band', P.map(p => ({ sk: p.sk, tal: p.tal, pt: pt(p) || 'vocal' })));
+  } else if (id === 'solo') {
+    //   솔로 종류 (보컬형 · 래퍼형 · 퍼포먼스형)대로 (music.js soloScore — 켄고 검수: 보컬 식만 써서 래퍼형이 낮았다)
+    fans = (s.jf || {}).solo || 0; st = Math.round(x.tal.star || 45);
+    sk = soloScore(s, t.type);
+  } else if (f === 'vtuber') {
+    //   버츄얼 아이돌은 채널 이름이 캐릭터 이름, 개인세는 캐릭터 이름 (actName — 채널 이름이 아니라). 실력은 업계 버튜버 신인과 같게 (tpLv TP.sk.vt)
+    nm = id === 'vidol' ? t.ch || nm : nm;
+    sk = tpLv(r, TP.sk.vt);
+  } else sk = npcWdLv(r, npcWdKs(f), f, s);
+  const n = npcMake(s, f, yrs < WM.rk, { n: nm, g: team ? '' : x.g, by: team ? dy : x.by, mb: team ? P.map(p => p.name) : null, pi: P.map(p => p.id), sk: Math.round(U.clamp(sk, 1, 100)), st, ag: wMeAg(s, f, id, t), io: id === 'solo' && t.fromTr ? 1 : 0, ys: dy, dy });
+  if (yrs >= WM.rk) n.ph = (WM.ph.find(e => yrs >= e[0]) || [0, 'rise'])[1];
+  //   밴드 파트는 세계 기록에도 (켄고 검수: 넘긴 뒤에는 차례로 짐작해 빈 파트가 있으면 밀렸다)
+  if (id === 'band') P.forEach(p => { const q = s.w.P[p.id]; if (q) q.pt = (p === x ? t.b.my : (t.b.part || {})[p.id]) || 'vocal'; });
+  const left = CAREERS[id] && CAREERS[id].cLeft ? CAREERS[id].cLeft(s, t) : null;
+  if (n.ag && n.ag !== '소속 없음' && left > 0) { n.ce = s.t + left; if (t.cut != null) n.cc = Math.round(t.cut * 100); }
+  if (mus) npcSetFans(n, Math.max(1, fans)); else n.pop = Math.round(U.clamp(jpop(s, id), 2, 98));
+  //   10년이 넘었어도 아직 인기가 높으면 (인기 WM.hi 넘음 — 음악은 팬으로 정한 인기) 내리막이 아니라 전성기 (켄고 다시 검수: 햇수로만 정해 팬 100만인 그룹이 내리막이 됐다)
+  if (n.ph === 'fall' && n.pop >= WM.hi) n.ph = 'peak';
+  n.me0 = 1;
+  return n;
+}
+// 진짜 사람이 세상을 떠났으면 세계 기록에도 (events.js parent_loss — 그 자리에서, wYear — 해 바뀜에 남은 사람). 자리 (ps)는 wPosYear가 따로 본다
+//   스태프 명단은 st 2보다 먼저 끝낸다 (msEnd — 켄고 검수: st 2를 먼저 세우면 msYear가 지난 일을 적지 않고 명단에서만 뺐다)
+function wDie1(s, x, y) {
+  const r = wOn(s) && x && x.alive === false && s.w.P[x.id];
+  if (!r || r.st === 2) return;
+  if (r.sj) msEnd(s, r, y, true);
+  r.st = 2; r.dy = r.dy || y; wInstEnd(r, y);
+  if (r.tm) wGone(s, r, y);
+  if (r.va) vrEnd(s, r, y, 'die');
+}
+function wPeopleDie(s, y) { for (const id in s.people) if (s.people[id].alive === false) wDie1(s, s.people[id], y); }
 
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)
