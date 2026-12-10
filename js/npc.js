@@ -121,7 +121,12 @@ function npcCb(s, n) {
   const a0 = NPC_F[n.f].act || NPC_ACT;
   if (!U.chance(a0 * (n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1))) return null;
   const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / a0);
-  return { t: s.t, hit: hit ? 1 : 0, rl: NPC_FANM[n.f] && typeof chartPub === 'function' ? Object.assign({ t: s.t, w: U.int(0, 3) }, npcSong(n, hit)) : null };
+  //   v316: 곡을 만든 사람 (msCredits — rl.by [작곡, 작사, 프로듀서, 안무])
+  if (!NPC_FANM[n.f] || typeof chartPub !== 'function') return { t: s.t, hit: hit ? 1 : 0, rl: null };
+  msEnsure(s);
+  const cr = msCredits(s, n), rl = Object.assign({ t: s.t, w: U.int(0, 3) }, npcSong(n, hit, false, cr ? cr.dq : 0));
+  if (cr) rl.by = cr.by;
+  return { t: s.t, hit: hit ? 1 : 0, rl };
 }
 // v283: 이달에 컴백할 업계 가수를 미리 정해 둔다 (n.cb). music.js showSlots가 이달의 음악방송 판을 처음 만들 때 부른다
 //   달을 넘기는 도중에 나오는 곡(내 회사 곡)은 업계 인물의 한 달(npcMonth)보다 먼저 음악방송 첫 주를 치른다. 그때 이달 컴백하는 가수가 판에 없으면 지난달 가수하고만 겨뤄서 1위가 쉬워진다 (봇: 회사 아이돌의 첫 주 1위가 다른 주보다 두 배 가까이 더 늘었다)
@@ -175,7 +180,7 @@ function npcMonth(s) {
     if (cb) {
       const hit = !!cb.hit;
       if (hit) n.hitT = s.t;
-      if (cb.rl) n.rl = cb.rl;
+      if (cb.rl) { n.rl = cb.rl; msCredit(s, cb.rl.by, hit); }
       if (cb.rl && cb.rl.pu != null) npcSongFans(n, cb.rl.pu);
       else n.pop = U.clamp(n.pop + (hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT)), 1, 99);
       // v283: 컴백이 잦아진 만큼 평범한 컴백 소식은 가끔만 알린다 (관심 인물 한 명의 컴백 소식 수가 예전과 같게 — 히트는 늘 알린다)
@@ -519,9 +524,10 @@ function npcCareer(n, yrs) {
 // 곡 하나: pw 음원 차트 화력 · sp 음악방송에서 치는 대중 청취(내 곡과 같은 식 — 곡의 힘 × 닿는 정도) · sd 팬덤 화력 · pu 곡의 힘. 모두 그 인물의 팬 수(n.fans) 하나로 셈한다. noR: 흔들림 없이 (예전 저장의 곡 기록에 sp · sd가 없을 때)
 // 곡의 힘: 실력 + 시기(q) + 히트 + 그날의 흔들림. 내 곡과 같이 '아주 좋은 곡'은 덜 나온다 (music.js songTop — 팬 몫을 더한 곡 점수가 85점을 넘는 몫은 절반). 안 그러면 큰 팀의 히트곡이 음원 차트 1위를 달마다 막는다
 // v296: 스타성(n.st)이 있으면 내 그룹 곡과 같게 (스타성 − 50) × 0.12를 더한다 (music.js · company.js 곡 점수의 bonus)
-function npcPure(n, hit, noR) { const fp = Math.log10(1 + Math.max(400, npcFans(n))) * 3.2 - CHART_K; return songTop(38 + n.sk * 0.45 + (n.st != null ? (n.st - 50) * 0.12 : 0) + (NPC_FAN.q[n.ph] || 0) + (hit ? 10 : 0) + (noR ? 0 : U.normal(0, 7)) + fp) - fp; }
-function npcSong(n, hit, noR) {
-  const pure = npcPure(n, hit, noR), pub = chartPub(pure), f = npcFans(n), rc = chartReach(f, n.ag && n.ag !== '소속 없음' ? 2 : 0), q = U.clamp((pure - 70) / 20, 0, 1), fd = chartFandom(f, pure);
+// v316: dq — 스태프 실력 몫 (msCredits — 컴백할 때만. 가늠해 보는 곡(npcShowParts)에는 없다)
+function npcPure(n, hit, noR, dq) { const fp = Math.log10(1 + Math.max(400, npcFans(n))) * 3.2 - CHART_K; return songTop(38 + n.sk * 0.45 + (n.st != null ? (n.st - 50) * 0.12 : 0) + (NPC_FAN.q[n.ph] || 0) + (hit ? 10 : 0) + (dq || 0) + (noR ? 0 : U.normal(0, 7)) + fp) - fp; }
+function npcSong(n, hit, noR, dq) {
+  const pure = npcPure(n, hit, noR, dq), pub = chartPub(pure), f = npcFans(n), rc = chartReach(f, n.ag && n.ag !== '소속 없음' ? 2 : 0), q = U.clamp((pure - 70) / 20, 0, 1), fd = chartFandom(f, pure);
   return { pw: Math.round(pub + fd), sp: Math.round(pub * (rc + (1 - rc) * CHART_WK.wq * q)), sd: Math.round(fd), pu: Math.round(pure * 10) / 10 };
 }
 function npcSongPow(n, hit) { return npcSong(n, hit).pw; }
@@ -1263,7 +1269,7 @@ function tpTrFind(s, k, L, y, mk) {
   for (const id in s.w.P) {
     const r = s.w.P[id];
     //   v300: 학교 선생님(sct)은 데려오지 않는다 (school.js)
-    if (r.st === 2 || r.tm || r.ag || r.sct || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1]) continue;
+    if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1]) continue;
     if (Math.abs((r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L) <= TP.trt) C.push(r);
   }
   return C.length ? U.pick(C) : null;
@@ -1797,10 +1803,12 @@ function wYear(s) {
       if (r.st === 2 || s.people[id]) continue;
       // 태어난 해가 숫자가 아니면(있으면 안 되는 일) 살아남게 비교한다 (켄고 검수)
       //   학원 강사였으면 강사 일도 끝나 지난 일에 남는다 (켄고 검수)
-      if (seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { r.st = 2; r.dy = y; wInstEnd(r, y); if (r.tm) wGone(s, r, y); continue; }
+      if (seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); continue; }
       if (r.tm && r.sk) wSingY(s, r, A, TR, NB);
       else if (r.st === 3) { const k = wTeach(s, r, y); if (k) wInst(s, r, y, k); else if (r.ij != null) wInstEnd(r, y); }
     }
+    // v316: 음악 쪽 스태프 (자라기 · 그만둠 · 프로듀서가 됨 · 빈자리)
+    msYear(s, y);
   });
   wTeamSk(s, NB);
   wArc(s, y);
@@ -1861,6 +1869,136 @@ function wInst(s, r, y, k) {
   for (const kk of [teachSk(r.ik), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p);
 }
 function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
+// ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 ─────
+// 기획서: "작곡가·작사가: 곡 쓰기, 곡 채택, 협업, 히트곡, 저작권 수입 · 프로듀서·A&R: 앨범 제작, 곡 고르기, 담당 아티스트 키우기" · 메모: 경쟁 · 선발은 세계에 실제로 있는 인물로 (지어낸 사람 · 숨은 눈금 금지)
+//   s.w.ms {c 작곡가 · l 작사가 · p 프로듀서 · d 안무가: [세계 사람 번호, …]} — 지금 그 일을 하는 사람. 그 사람의 가벼운 기록(s.w.P)에:
+//     sj 하는 일 · sy 시작한 해 · sc 지금까지 참여한 곡 · sh 그 가운데 히트 · sn 올해 참여한 곡 · s0 지난해 참여한 곡. 그만두면 지난 일(th)에 [시작한 해, 끝난 해, '', 주 특기, 하는 일 이름]
+//   일: 업계 아이돌 그룹 · 기획사 솔로(싱어송라이터 말고 — 밴드 · 싱어송라이터는 자기 곡을 쓴다)가 컴백할 때마다 작곡 · 작사 · 프로듀싱 (아이돌 그룹은 안무까지) 한 사람씩 (msPick)
+//     팬이 많은 팀일수록 더 잘하는 사람을 데려온다 (무작위로 k명을 보고 가장 잘하는 사람 — k는 팬 1천 1명 · 1만 2명 · 10만 3명 · 100만 4명). 히트를 많이 낸 사람은 조금 더 (sh, 10까지)
+//     곡의 힘에 작곡 · 프로듀싱 · 작사 실력이 들어간다 (npcPure — (작곡 0.45 · 프로듀서 0.35 · 작사 0.2 평균 − 업계 평균 w.mq) × q[1]. 업계 평균만큼이면 예전과 같다)
+//       w.mq: 업계 곡에 참여한 스태프 실력의 이동 평균 (곡마다 q[2]만큼 따라간다, 처음 q[0]). 처음에 고정 기준(62)으로 두니 고른 스태프가 잘하는 쪽이라 곡의 힘이 평균 +3 올랐다 (세계 시험 ㉙)
+//   사람 수 (cnt — 한 해 업계 컴백 220번쯤을 계획서의 1년 일감(작곡 채택 3~6 · 작사 4~8 · 프로듀서 앨범 2~3 · 안무 1~2)에 맞춰 어림. 안무가 · 프로듀서는 더 적게 — 저장 크기)
+//   해마다 (msYear — wYear 안, 세계 번호 · 그해로 정한 난수):
+//     일하는 만큼 주 특기가 는다 (학원 강사 · 기획사 트레이너와 같은 식 — 열두 달 CO_ST_GROW)
+//     그만둠: 늦은 나이(old[0]세부터 한 해 old[1]) · 두 해 내리 일이 없으면 idle (그만둔 뒤 back년은 빈자리로 돌아오지 않는다). 세상을 떠나면 일도 끝난다
+//     작곡가로 pro[0]년 넘게 일하고 작곡 pro[1] 넘는 사람은 한 해 pro[2]로 프로듀서가 된다 (기획서: "작곡가 → 프로듀서")
+//     빈자리: 일이 없는 세계의 사람(꿈을 접은 사람 · 은퇴한 사람 — 트레이너 · 학교 선생님 · 학원 강사는 빼고) 가운데 그 특기가 lv[0] 넘는 사람을 잘하는 차례로. 없으면 새 사람 (기획사 트레이너와 같게 — tpTrNew)
+//   처음 세계 · 예전 저장은 처음 볼 때 cnt만큼 채운다 (msEnsure — 일 없는 세계 사람 먼저, 모자라면 새 사람: 기획사 트레이너와 같게 실력 lv · 나이 26~55)
+const MS_J = {
+  c: { n: '작곡가', k: 'compose', cnt: 45, lv: [45, 88], tl: ['music', 'creative'] },
+  l: { n: '작사가', k: 'lyric', cnt: 30, lv: [45, 88], tl: ['verbal', 'creative'] },
+  p: { n: '프로듀서', k: 'compose', k2: 'lyric', cnt: 40, lv: [55, 90], tl: ['music', 'insight'] },
+  d: { n: '안무가', k: 'dance', cnt: 30, lv: [60, 90], tl: ['rhythm', 'express'] },
+};
+const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.2], q: [70, 0.15, 0.01], w: [0.45, 0.2, 0.35] };
+function msOn(s) { return wOn(s) && !!s.w.ms; }
+//   켄고 검수: 처음 채운 사람은 지난해 일감(s0)을 모르므로 첫해에는 '일 없음'으로 그만두지 않는다 (s0을 비워 둔다). 예전 저장도 일 없는 세계 사람을 먼저 (msFill)
+function msEnsure(s) {
+  if (!wOn(s) || s.w.ms) return;
+  s.w.ms = { c: [], l: [], p: [], d: [] };
+  msFill(s, calY(s), true);
+}
+// 새 사람 (세계의 사람 — 기획사 트레이너와 같은 꼴: 26~55세, 그 일에 맞는 재능 둘을 10~25 올리고, 주 특기는 lv 안, 한계는 나이만큼 coStaffRoom)
+function msNew(s, j) {
+  const J = MS_J[j], g = U.chance(0.5) ? '여' : '남', a = U.int(26, 55), by = calY(s) - a, tal = randTalents(), room = coStaffRoom(a), sk = {};
+  for (const k of J.tl) tal[k] = Math.min(98, tal[k] + U.int(10, 25));
+  const put = (k, l) => { sk[k] = [l, Math.min(100, Math.max(l, Math.round(l + room * U.fl(0.7, 1.3))))]; };
+  const L = U.int(J.lv[0], J.lv[1]);
+  put(J.k, L);
+  if (J.k2) put(J.k2, Math.max(1, L - U.int(10, 25)));
+  return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
+}
+//   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)
+function msStart(r, j, y) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; return r; }
+// 스태프 일을 그만둔 지 MS.back년이 안 된 사람 (켄고 검수: 일이 없어 그만둔 사람이 그해 빈자리로 바로 돌아왔다)
+function msRecent(r, y) { const e = r.th && r.th[r.th.length - 1]; return !!e && e[2] === '' && !!e[4] && y - e[1] < MS.back; }
+// 일을 그만둔다 (die — 세상을 떠남): 지난 일에 남기고, 은퇴한 사람이 된다
+function msEnd(s, r, y, die) {
+  const M = s.w.ms && s.w.ms[r.sj], i = M ? M.indexOf(r.id) : -1;
+  if (i >= 0) M.splice(i, 1);
+  (r.th = r.th || []).push([r.sy, y, '', MS_J[r.sj].k, MS_J[r.sj].n]);
+  for (const k of ['sj', 'sy', 'sn', 's0']) delete r[k];
+  if (!die) r.st = 1;
+}
+// 이 업계 가수의 곡에 필요한 스태프 (아이돌 그룹 — 작곡 · 작사 · 프로듀서 · 안무, 기획사 솔로 · 아이돌 출신 솔로 — 안무 빼고, 밴드 · 싱어송라이터 — 없음)
+function msNeed(s, n) {
+  if (n.f === 'idolg') return 'clpd';
+  if (n.f !== 'solo') return '';
+  const r = wOn(s) && n.pi && n.pi[0] ? s.w.P[n.pi[0]] : null;
+  return wPowF(n, r) === 'band' ? '' : 'clp';
+}
+function msLv(r, j) { const v = r && r.sk && r.sk[MS_J[j].k]; return v ? v[0] : 0; }
+function msPick(s, j, n) {
+  const L = s.w.ms[j];
+  if (!L || !L.length) return null;
+  const k = U.clamp(Math.round(Math.log10(1 + npcFans(n)) - 2), 1, 4);
+  let b = null, bv = -1;
+  for (let i = 0; i < k; i++) { const r = s.w.P[U.pick(L)]; if (!r) continue; const v = msLv(r, j) + Math.min(10, r.sh || 0); if (v > bv) { b = r; bv = v; } }
+  return b;
+}
+// 컴백 한 번의 스태프: [작곡, 작사, 프로듀서, 안무] 번호 (없는 자리는 null)와 곡의 힘에 더할 몫
+function msCredits(s, n) {
+  const need = msOn(s) ? msNeed(s, n) : '';
+  if (!need) return null;
+  const P = 'clpd'.split('').map(j => need.includes(j) ? msPick(s, j, n) : null);
+  if (!P[0] && !P[1] && !P[2]) return null;
+  const W = MS.w, c0 = s.w.mq != null ? s.w.mq : MS.q[0], q = [msLv(P[0], 'c') || c0, msLv(P[1], 'l') || c0, msLv(P[2], 'p') || c0], qq = q[0] * W[0] + q[1] * W[1] + q[2] * W[2];
+  s.w.mq = Math.round((c0 + (qq - c0) * MS.q[2]) * 100) / 100;
+  return { by: P.map(r => r ? r.id : null), dq: (qq - c0) * MS.q[1] };
+}
+// 곡이 나왔다: 참여한 사람마다 곡 수 · 히트 수
+function msCredit(s, by, hit) {
+  if (!by || !msOn(s)) return;
+  for (const id of by) { const r = id && s.w.P[id]; if (!r || !r.sj) continue; r.sc++; r.sn++; if (hit) r.sh++; }
+}
+// 해마다 (wYear — 세계 번호 · 그해로 정한 난수 안에서): 그만둠 · 자라기 → 작곡가가 프로듀서로 → 빈자리
+//   켄고 검수: 예전에는 작곡가를 볼 때 프로듀서 자리가 아직 차 있어(그해 그만두는 프로듀서는 뒤에서 봄) 프로듀서가 되는 일이 거의 없었다 — 그만둠을 모두 본 뒤에 올린다
+function msYear(s, y) {
+  msEnsure(s);
+  if (!msOn(s)) return;
+  const M = s.w.ms;
+  for (const j in M) for (const id of M[j].slice()) {
+    const r = s.w.P[id];
+    if (!r || r.st === 2) { M[j].splice(M[j].indexOf(id), 1); continue; }
+    //   올해 시작한 사람(처음 채움 · 빈자리)은 다음 해부터
+    if (r.sy >= y) continue;
+    const a = y - r.by, idle = r.s0 === 0 && !r.sn && y - r.sy >= 2;
+    if ((a >= MS.old[0] && Math.random() < MS.old[1]) || (idle && Math.random() < MS.idle)) { msEnd(s, r, y); continue; }
+    const p = { tal: wTalR(s, r), by: r.by }, J = MS_J[j];
+    for (const k of [J.k, J.k2]) if (k && r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
+    r.s0 = r.sn; r.sn = 0;
+  }
+  for (const id of M.c.slice()) {
+    const r = s.w.P[id];
+    if (M.p.length >= MS_J.p.cnt) break;
+    if (!r || y - r.sy < MS.pro[0] || msLv(r, 'c') < MS.pro[1] || Math.random() >= MS.pro[2]) continue;
+    msEnd(s, r, y); msStart(r, 'p', y); M.p.push(r.id);
+    if (!r.sk.lyric) r.sk.lyric = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'lyric'))];
+  }
+  msFill(s, y);
+}
+// 빈자리: 일이 없는 세계의 사람(꿈을 접음 · 은퇴, 20~55세 — 트레이너 · 학교 선생님 · 학원 강사 · 다른 나라 사람 · 스태프를 그만둔 지 얼마 안 된 사람은 빼고) 가운데 그 특기가 lv[0] 넘는 사람을 잘하는 차례로, 없으면 새 사람
+//   init: 처음 채움 — 새 사람은 일을 0~15년 전에 시작한 것으로, 모두 지난해 일감을 모른다 (s0 없음 — 첫해에는 '일 없음'으로 그만두지 않는다)
+function msFill(s, y, init) {
+  const M = s.w.ms, C = {};
+  for (const j in MS_J) if (M[j].length < MS_J[j].cnt) C[j] = [];
+  if (!Object.keys(C).length) return;
+  for (const id in s.w.P) {
+    const r = s.w.P[id], a = y - r.by;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
+    for (const j in C) if (msLv(r, j) >= MS_J[j].lv[0]) C[j].push(r);
+  }
+  for (const j in C) {
+    const L = C[j].sort((p, q) => msLv(q, j) - msLv(p, j));
+    while (M[j].length < MS_J[j].cnt) {
+      let r = L.shift();
+      if (r && r.sj) continue;
+      if (!r) { r = msNew(s, j); msStart(r, j, init ? y - U.int(0, 15) : y); } else msStart(r, j, y);
+      if (init) delete r.s0;
+      M[j].push(r.id);
+    }
+  }
+}
 // 업계에서 활동하던 사람이 세상을 떠나면: 혼자 하던 활동은 끝나고, 팀이면 그 멤버만 빠진다 (멤버가 아무도 안 남으면 팀도 끝난다). 소식은 관심 인물일 때만 (npcNews)
 //   팀에서 빠진 멤버의 지난 활동 열쇠는 아직 활동 중인 기록 id다 (그 팀이 끝나면 끝난 활동 T에 생긴다)
 function wGone(s, r, y) {
@@ -1893,6 +2031,8 @@ let W_TK = 0;
 function wArcOk(s, r, y) {
   // v300: 학교 선생님으로 일하는 사람은 남는다 (school.js — 세상을 떠난 선생님은 그 학교가 3월에 일을 끝낸다)
   if (r.sct) return false;
+  //   v316: 음악 쪽 스태프로 일하는 사람도 남는다
+  if (r.sj) return false;
   if (r.st === 2) return r.dy <= y - W_ARC;
   if (r.st === 3) return r.ly <= y - W_ARC_Q && !wTeach(s, r, y);
   //   일이 없는 전 트레이너(기획사가 문을 닫거나 내가 맡아 일이 끝나 st 없이 지난 트레이너 일만 있는 사람)도 같은 규칙 (켄고 검수)

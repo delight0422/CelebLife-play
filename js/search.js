@@ -56,6 +56,7 @@ function srNow(s, x, L) {
   if (!L.pool && r.sct && schOn(s) && s.w.S[r.sct]) o.push(`${s.w.S[r.sct].n} 선생님 (${srSkN(r.sck)})`);
   if (!L.pool && r.ag && r.tk && AG[r.ag]) o.push(`${AG[r.ag].n} ${srSkN(r.tk)} 트레이너`);
   if (!L.pool && r.ij != null) o.push(`학원 ${srSkN(r.ik)} 강사`);
+  if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(`${MS_J[r.sj].n} (참여곡 ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
   if (!L.pool && r.tm && npcOn(s)) { const n = s.npc.L.find(z => z.id === r.tm); if (n) o.push(`${NPC_F[n.f].n} 「${n.n}」`); }
   if (L.pool && r.ag && AG[r.ag]) o.push(`${AG[r.ag].n} 연습생`);
   const g = r.hs && r.hs[9] == null ? schGr(s, r) : 0;
@@ -117,7 +118,8 @@ function srAwLine(c) { const y = Math.floor(c / 100), ct = SCH_CT[Math.floor(c /
 function srPastLines(s, r) {
   const o = [];
   for (const e of r.h || []) { const t = s.w.T && s.w.T[e[2]], n = !t && npcOn(s) ? s.npc.L.find(z => z.id === e[2]) : null, f = t || n; if (f) o.push([e[0], `${e[0]}~${e[1] || ''}년 ${NPC_F[f.f] ? NPC_F[f.f].n : ''} 「${f.n}」`]); }
-  for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : `${e[0]}~${e[1]}년 ${e[2]} ${srSkN(e[3])} ${e[4] ? '선생님' : '트레이너'}`]);
+  //   v316: 음악 쪽 스태프 ([시작, 끝, '', 특기, 하는 일 이름])
+  for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : e[2] === '' && e[4] ? `${e[0]}~${e[1]}년 ${e[4]}` : `${e[0]}~${e[1]}년 ${e[2]} ${srSkN(e[3])} ${e[4] ? '선생님' : '트레이너'}`]);
   return o.sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 function srPHTML(s, id) {
@@ -140,6 +142,8 @@ function srPHTML(s, id) {
   return h + `</div>`;
 }
 
+// v316: 최근 곡을 만든 사람 줄 — 지금도 그 일을 하면 참여곡 · 히트, 아니면 지금 하는 일 (켄고 검수: '작곡 · 작곡가 (…)'처럼 되풀이했다)
+function msCrSub(s, b) { const L = srRec(s, b[0]), r = L && L.r; if (r && r.sj) return `${b[1]} · 참여곡 ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''}`; const w = srNow(s, null, L); return w ? `${b[1]} · ${w}` : b[1]; }
 // ── 업계 인물 · 팀 카드 ──
 function srNHTML(s, id) {
   const n = npcOn(s) ? s.npc.L.find(z => z.id === id) : null;
@@ -148,6 +152,9 @@ function srNHTML(s, id) {
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;
+  //   v316: 최근 곡을 만든 사람 (작곡 · 작사 · 프로듀서 · 안무 — npc.js msCredits)
+  const B = n.rl && n.rl.by ? n.rl.by.map((pid, i) => pid && srRec(s, pid) ? [pid, ['작곡', '작사', '프로듀서', '안무'][i]] : null).filter(Boolean) : [];
+  if (B.length) h += srSec('최근 곡을 만든 사람', B.length) + `<div class="pbn-list">${B.map(b => srPRow(s, b[0], msCrSub(s, b))).join('')}</div>`;
   return h + `</div>`;
 }
 

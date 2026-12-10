@@ -94,7 +94,7 @@ function schTPool(s, y) {
   const o = {};
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (r.st === 2 || r.tm || r.ag || r.sct || r.m || !r.sk || !r.tl || s.people[id] || !(a >= SCH.ta[0] && a <= SCH.th)) continue;
+    if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.m || !r.sk || !r.tl || s.people[id] || !(a >= SCH.ta[0] && a <= SCH.th)) continue;
     for (const k in r.sk) if (k !== 'edu') (o[k] = o[k] || []).push(r);
   }
   return o;
