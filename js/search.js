@@ -141,6 +141,9 @@ function srPHTML(s, id) {
   let h = `<div class="pinfo"><div class="pi-h">${pAvHTML({ name: nm, g: z.g }, true)}<div><div class="pi-name">${U.esc(nm)} <span class="gchip ${z.g === '여' ? 'f' : 'm'}">${z.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(now || '')}</div></div></div>` + infoTable(R);
   const aw = z.aw || (r && r.aw) || [];
   if (aw.length) h += srSec('대회 상', aw.length) + `<ul class="sr-ul">${aw.slice().sort((a, b) => b - a).map(c => `<li>${U.esc(srAwLine(c))}</li>`).join('')}</ul>`;
+  //   v330: 가요 시상식 (팀으로 받은 상 — r.aw2 [해, 상 차례, 팀 이름])
+  const aw2 = (r && r.aw2) || [];
+  if (aw2.length && typeof mktAwName === 'function') h += srSec('시상식', aw2.length) + `<ul class="sr-ul">${aw2.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `<li>${U.esc(`${a[0]} 연말 가요 시상식 ${mktAwName(a[1])}${a[2] ? ` (${a[2]})` : ''}`)}</li>`).join('')}</ul>`;
   const past = r ? srPastLines(s, r) : [];
   if (past.length) h += srSec('지난 일', past.length) + `<ul class="sr-ul">${past.map(t => `<li>${U.esc(t)}</li>`).join('')}</ul>`;
   if (x) h += `<div class="sr-more"><button type="button" class="btn sm primary" data-pinfo="${U.esc(id)}">자세히 ›</button><span class="hint">내가 만난 사람이에요. 특기 · 성격은 정보 창에서 봐요.</span></div>`;
@@ -155,6 +158,8 @@ function srNHTML(s, id) {
   const n = npcOn(s) ? s.npc.L.find(z => z.id === id) : null;
   if (!n) return `<p class="empty">지금 업계 목록에 없어요.</p>`;
   const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag || '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', srPop(n.pop || 0)]];
+  //   v330: 가수 · 팀의 기록 (대표곡 · 차트 1위 · 음악방송 1위 · 수상 — market.js mktNRows)
+  if (typeof mktNRows === 'function' && NPC_FANM[n.f]) for (const r of mktNRows(s, n)) R.push(r);
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;

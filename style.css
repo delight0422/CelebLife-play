@@ -2397,3 +2397,8 @@ table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
 .mkc-t span { display: block; font-size: var(--fs-2); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mkc-x { font-size: var(--fs-1); color: var(--muted); font-weight: 700; text-align: right; line-height: 1.35; }
 .mkc-sep { margin: var(--sp-2) 2px 4px; font-size: var(--fs-2); font-weight: 800; color: var(--ink2); }
+/* v330: 차트의 업계 곡 줄은 누를 수 있다 (그 가수 · 팀 카드) · 시상식 창에서 상을 받은 내 팀 */
+button.mkc-r { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.mkc-r:hover { border-color: var(--violet); }
+.aw-nom.me.win { background: var(--violet); border-color: var(--violet); color: #fff; }
+.aw-badge { white-space: nowrap; flex: none; }

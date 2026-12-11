@@ -3852,6 +3852,8 @@ document.addEventListener('click', e => {
   if (t && t.dataset.popclose != null) { popClose(); return; }
   // v329: 이번 주 차트 (market.js)
   if (t && t.dataset.mkchart != null && S && typeof mktChartHTML === 'function') { popOpen(mktChartHTML(S), 'mkc-card'); return; }
+  // v330: 차트의 업계 곡 → 그 가수 · 팀 카드
+  if (t && t.dataset.mkn && S && typeof mktNHTML === 'function') { popOpen(mktNHTML(S, t.dataset.mkn), 'mkc-card'); return; }
   if (t && t.dataset.plio) { plioToggle(+t.dataset.plio); return; }
   if (t && t.dataset.commnow != null) { const sp = commNow(S); if (!UI.cmNow.key || !(UI.plioMap || {})[UI.cmNow.key]) UI.cmNow.key = plioKey(sp); plioToggle(UI.cmNow.key); return; }
   if (t && t.dataset.rtoast) { const L = (UI.rtMap || {})[t.dataset.rtoast]; if (L) resToast(L, false, null, true); return; }

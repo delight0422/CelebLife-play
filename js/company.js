@@ -2194,6 +2194,7 @@ function coAlbum(s, g, o) {
   // 수록곡 (v153): 실린 나머지 곡들이 좋으면 앨범이 조금 더 팔린다
   // v255: 밴드 앨범은 국내 팬의 약 4~7%만 산다 (주인공 밴드와 같게 — music.js BAND_SALE. 0.45는 바로 앞 구매율의 위 끝). 예전 12.5~22.5%. 밴드는 앨범보다 공연으로 번다
   const albums = Math.round((g.f.kr * U.fl(0.25, 0.45) + g.f.jp * 0.25 + g.f.us * 0.1) * (band ? BAND_SALE.hi / 0.45 : IDOL_ALBUM_MULT) * (o.side != null ? U.clamp(1 + (o.side - 40) / 250, 0.9, 1.15) : 1) * loySaleM(g));
+  if (typeof mktAlb === 'function') mktAlb(s, 'co:' + g.id, albums, g.name, coChartJob(g) === 'idol' ? 'idolg' : coChartJob(g));
   // v192: 팬 충성도는 곡 완성도(o.q)만 본다 (프로젝트 그룹은 없다)
   const lyD = g.proj ? 0 : loyAlbum(g, o.q, yrs);
   // 매출: 앨범 + 음원(차트 밖이어도 점수만큼 조금은 들어온다) + 차트 순위
@@ -2575,26 +2576,24 @@ function coGroupMonth(s, t, g, sales) {
   if (g.months >= g.cEnd && !g.renewQ) { g.renewQ = true; queueEv(s, 'co_renew', 0, { gid: g.id }, true); }
 }
 // 연말 가요 시상식: 소속 그룹이 상을 받으면 회사 평판이 오른다 (그해 가장 큰 상 하나만큼: 대상 +5, 본상 +2, 신인상 +2)
-function coAwards(s, t) { coAwardsF(s, t, 'music'); if (t.f.label) coAwardsF(s, t, 'label'); }
+//   v330: 데뷔한 팀이 있는 해에는 대표도 시상식 창을 본다 (상마다 실제 후보 · 수상자 — 내 회사 팀은 '(내 회사)'로. music.js award_show)
+function coAwards(s, t) { coAwardsF(s, t, 'music'); if (t.f.label) coAwardsF(s, t, 'label'); if (typeof cereSeen === 'function' && t.groups.some(g => g.debuted && g.kind !== 'vt')) cereSeen(s, '가요'); }
 function coAwardsF(s, t, f) {
   const F = t.f[f], lines = [], live = t.groups.filter(g => g.debuted && g.kind !== 'vt' && coGF(g) === f);
   if (!F) return;
-  const top = live.slice().sort((a, b) => b.yearBest - a.yearBest)[0];
-  const y0 = top ? top.yearBest : 0;
-  // v270: 상 문턱을 내 것(music.js musicAwards)과 맞춘다 — 대상 90점 + 팬 100만 명, 본상 80점, 신인상 60점 (예전 대상 86 · 본상 74, 팬은 안 봤다)
-  //   대상은 문턱을 넘은 팀 가운데 그해 점수가 가장 높은 한 팀
-  const dae = live.filter(g => g.yearBest >= 90 && coGFans(g) >= 1e6).sort((a, b) => b.yearBest - a.yearBest)[0];
-  F.rep += dae ? 5 : y0 >= 80 || live.some(g => g.debutY === calY(s) && g.yearBest >= 60) ? 2 : 0;
+  // v330: 고정 문턱(대상 90점 + 팬 100만 명 · 본상 80점 · 신인상 60점 — v270) 대신 그해 음원 성적 + 음반 판매의 실제 순위 (market.js mktAwards — 업계 가수 · 내 팀과 같은 줄에 선다)
+  //   평판은 예전처럼 그해 가장 큰 상 하나만큼: 대상 +5, 다른 상 +2
+  const A = typeof mktAwards === 'function' ? mktAwards(s) : null;
+  let rep = 0;
   for (const g of live) {
-    const y = g.yearBest, got = [];
-    if (g.debutY === calY(s) && y >= 60) { got.push('신인상'); }
-    if (g === dae) { got.push('대상'); if (!t.daesang) { t.daesang = true; milestone(s, `${age(s)}세에 우리 회사 ${josa(`「${g.name}」`, '이가')} 연말 가요 시상식 대상을 받았다.`); } }
-    else if (y >= 80) got.push('본상');
+    const got = A ? A.c.filter(c => c.w.includes('co:' + g.id)).map(c => c.t) : [];
+    if (got.includes('대상')) { rep = 5; if (!t.daesang) { t.daesang = true; milestone(s, `${age(s)}세에 우리 회사 ${josa(`「${g.name}」`, '이가')} 연말 가요 시상식 대상을 받았다.`); } }
+    else if (got.length) rep = Math.max(rep, 2);
     for (const n of got) { g.aw.push(`${calY(s)} ${n}`); t.awN++; }
     if (got.length) lines.push(`「${g.name}」 ${got.join('·')}`);
     g.yearBest = 0;
   }
-  F.rep = Math.min(100, F.rep);
+  F.rep = Math.min(100, F.rep + rep);
   if (lines.length) addLog(s, `🏆 연말 가요 시상식에서 우리 회사 ${lines.join(', ')}을 받았다.`, 'career');
 }
 function coDisband(s, t, g, why, quiet) {

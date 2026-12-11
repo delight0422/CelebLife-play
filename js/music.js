@@ -453,7 +453,7 @@ function showNpcAdd(s, K, T, k) {
   const L = typeof npcList === 'function' && typeof npcShowParts === 'function' ? npcList(s) : [];
   for (const n of L) {
     const x = showNpcVal(n, T, k), v0 = x ? x.v : 0;
-    if (v0 > 0) for (let j = 0; j < K.length; j++) { const c = K[j]; if ((n.f === 'band' && j >= MSHOW.bn)) continue; const v = Math.round(v0 * showLuck()); if (v > (c.nv || 0)) { c.n2 = c.nv; c.m2 = c.nn; c.f2 = c.nf; c.nv = v; c.nn = n.n; c.nf = n.f; } else if (v > (c.n2 || 0) && n.n !== c.nn) { c.n2 = v; c.m2 = n.n; c.f2 = n.f; } }
+    if (v0 > 0) for (let j = 0; j < K.length; j++) { const c = K[j]; if ((n.f === 'band' && j >= MSHOW.bn)) continue; const v = Math.round(v0 * showLuck()); if (v > (c.nv || 0)) { c.n2 = c.nv; c.m2 = c.nn; c.f2 = c.nf; c.nv = v; c.nn = n.n; c.nf = n.f; c.ni = n.id; } else if (v > (c.n2 || 0) && n.n !== c.nn) { c.n2 = v; c.m2 = n.n; c.f2 = n.f; } }
   }
 }
 // 그달 k째 주의 방송 칸들 (없으면 만든다). 이달 판이면 이달에 컴백할 업계 가수부터 정해 둔다 (npc.js npcPre — 달을 넘기는 도중에 나온 회사 곡도 이달 컴백하는 가수와 겨루게)
@@ -1491,21 +1491,23 @@ function maybeScout(s, kind) {
 // 연말 시상식 (음악 직업 공통). best: 올해 가장 좋았던 점수, who: 상 이름 뒤에 붙일 말
 // 받으면 상을 남기고, 후보에만 올라도 시상식 창(award_show)에 나온다. 한 해에 여러 직업이 후보면 한 창에 모은다
 // 가수 신인상은 데뷔한 해에만: 아이돌 그룹·솔로·밴드 중 처음 데뷔한 해(s.flags.musicDebutY). 그 뒤로는 어떤 형태로 다시 데뷔해도 신인이 아니다
-function musicRookie(s, debuted) { if (debuted && !s.flags.musicDebutY) s.flags.musicDebutY = calY(s); return !!s.flags.musicDebutY && s.flags.musicDebutY === calY(s); }
+//   v330: 데뷔한 달도 적는다 (musicDebutT — 가요 시상식의 신인상은 데뷔한 지 13달 안: market.js mktAwards. 예전 저장은 데뷔한 해로 본다)
+function musicRookie(s, debuted) { if (debuted && !s.flags.musicDebutY) { s.flags.musicDebutY = calY(s); s.flags.musicDebutT = s.t; } return !!s.flags.musicDebutY && s.flags.musicDebutY === calY(s); }
 function musicAwards(s, t, who, rookie, job) {
   if ((job === 'solo' || job === 'band' || job === 'player') && !t.rel && !t.yearBest) return; // v219: 곡을 한 번도 안 냈으면(데뷔 전) 시상식 이야기가 나오지 않는다
   cereSeen(s, '가요');
-  const yb = t.yearBest || 0; t.yearBest = 0;
-  if (!yb) return;
-  const newbie = rookie && !t.rookie;
-  let won = null;
-  if (newbie && yb >= 60) { t.rookie = true; won = '신인상'; }
-  else if (yb >= 90 && totalFans(s) >= 1e6) won = '대상';
-  else if (yb >= 80) won = '본상';
-  const cat = won || (newbie && yb >= 50 ? '신인상' : yb >= 85 ? '대상' : yb >= 70 ? '본상' : null);
-  if (!cat) return;
-  if (won) award(s, `연말 시상식 ${won} (${who})`);
-  ceremony(s, '가요', who, cat, !!won, job);
+  t.yearBest = 0;
+  // v330: 고정 문턱(그해 최고 점수 90 · 80 · 60점) 대신 그해 음원 성적 + 음반 판매의 실제 순위 (market.js mktAwards — 업계 가수 · 내 회사 그룹과 같은 줄에 선다). 후보에 든 상마다 한 줄
+  //   대상은 본상을 받은 다섯 팀이 후보라, 대상을 받으면 본상도 함께 받는다 (예전에는 한 해에 상 하나)
+  const A = typeof mktAwards === 'function' ? mktAwards(s) : null, key = 'me:' + job;
+  if (!A) return;
+  for (const c of A.c) {
+    if (!c.n.some(x => x[0] === key)) continue;
+    const won = c.w.includes(key);
+    if (c.k === 'new' && won) t.rookie = true;
+    if (won) award(s, `연말 시상식 ${c.t} (${who})`);
+    ceremony(s, '가요', who, c.t, won, job);
+  }
 }
 // 연말 시상식 창에 올릴 줄 (show: 가요·연기·연예). 한 해에 여러 시상식 후보면 한 창에 모은다
 const CERE_N = { 가요: '연말 가요 시상식', 연기: '연기대상', 연예: '연예대상' };
@@ -1526,11 +1528,12 @@ function cereSeen(s, show) {
   queueEv(s, 'award_show', 0);
 }
 // 받은 상마다 늘어나는 팬(지금 팬의 비율 + 1,000명). 크지 않게
-const AW_FAN = { 대상: 0.05, 작품상: 0.05, 최우수상: 0.03, 감독상: 0.03, 본상: 0.03, 우수상: 0.02, 각본상: 0.02, 신인상: 0.02, 신인감독상: 0.02, 아역상: 0.02 };
+//   v330: 베스트 솔로상 · 베스트 밴드상 (가요 시상식의 부문상)은 우수상만큼
+const AW_FAN = { 대상: 0.05, 작품상: 0.05, 최우수상: 0.03, 감독상: 0.03, 본상: 0.03, 우수상: 0.02, '베스트 솔로상': 0.02, '베스트 밴드상': 0.02, 각본상: 0.02, 신인상: 0.02, 신인감독상: 0.02, 아역상: 0.02 };
 // 수상 프리미엄 (피드백 24): 어느 시상식이든 상을 받으면 상금 대신 그 분야 보수에 프리미엄이 쌓인다 (예전 연예대상 방식을 모든 시상식에)
 // 피드백 25: 화면에는 보여 주지 않고(숨긴 규칙), 크기를 예전의 60% 정도로 줄였다
 // s.awPrem[직업] 더해진 배율, s.awN[직업] 받은 상 수. 보수를 정하는 곳마다 awMul(s, 직업)을 곱한다
-const AW_PREM = { 신인상: 0.02, 아역상: 0.02, 신인감독상: 0.02, 우수상: 0.03, 본상: 0.03, 각본상: 0.035, 최우수상: 0.05, 감독상: 0.05, 대상: 0.07, 작품상: 0.07 };
+const AW_PREM = { 신인상: 0.02, 아역상: 0.02, 신인감독상: 0.02, 우수상: 0.03, '베스트 솔로상': 0.03, '베스트 밴드상': 0.03, 본상: 0.03, 각본상: 0.035, 최우수상: 0.05, 감독상: 0.05, 대상: 0.07, 작품상: 0.07 };
 const AW_PAY_N = { variety: '예능 출연료', actor: '출연료', director: '연출료', writer: '원고료', idol: '행사·광고·방송 수입', band: '공연 수입', solo: '공연·행사 수입', player: '세션 연주비' };
 function awMul(s, job) { return 1 + ((s.awPrem || {})[job] || 0); }
 function awAddPrem(s, job, v) {
@@ -1551,24 +1554,35 @@ function ceremony(s, show, who, cat, won, job) {
   queueEv(s, 'award_show', 0);
 }
 // 시상식 후보로 함께 오르는 다른 사람들 (지어낸 이름). 가요는 가수·그룹, 연기·연예는 사람 이름
+//   v330: 가요 시상식은 쓰지 않는다 — 후보 · 수상자가 실제 가수 · 팀이다 (market.js mktAwards). 연기 · 연예 · 영화는 v333 · v334에서 걷어 낸다
 function fakeNominees(s, n, not, show) {
   const out = [];
   while (out.length < n) { const x = freshName(() => show && show !== '가요' ? genName(U.chance(0.5) ? '여' : '남', calY(s) - U.int(20, 45)) : U.chance(0.5) ? groupNameRaw() : U.chance(0.5) ? U.pick(BAND_NAMES) : genName(U.chance(0.5) ? '여' : '남', calY(s) - U.int(20, 45))); if (x !== not && !out.includes(x)) out.push(x); }
   return out;
 }
 // v258: 만삭 · 산후조리 중이라 시상식에 가지 못한 해에 덧붙이는 말 (d.away: 1 만삭 · 2 산후조리)
+// v330: 가요 시상식에서 내가 후보가 아닌 상의 수상자 (자동으로 넘길 때의 글 · 확인을 누른 뒤의 기록 줄)
+function cereMkText(d) { const L = (d.mk || []).filter(c => !d.rows.some(r => r.show === '가요' && r.cat === c.t)); return L.length ? `[${CERE_N['가요']}] ` + L.map(c => `${c.t} ${c.w.join(', ')}`).join(' · ') + '\n\n' : ''; }
+function cereMkLine(d) { const c = (d.mk || []).find(z => z.t === '대상'); return c && c.w.length ? `${d.y} ${CERE_N['가요']} 대상은 ${josa(c.w[0], '이가')} 받았다.` : ''; }
+// 내 회사 팀이 받은 상 (대표 — 시상식 창 위쪽 띠): [[팀 이름, 상 이름]…]
+function cereCoWins(d) { const out = []; for (const c of d.mk || []) for (const x of c.n) if (x[1] === 2 && c.w.includes(x[0])) out.push([x[0], c.t]); return out; }
 function cereAway(d, pre) { return d && d.away ? `${pre}${d.away === 1 ? '만삭이라' : '산후조리 중이라'} 시상식에는 가지 못하고 집에서 중계로 지켜봤다.${d.won ? ' 상은 대신 받아 주었고, 소감은 영상으로 전했다.' : ''}` : ''; }
 E({
   // 후보에 오른 해만 발표 창을 띄운다. 후보에도 못 들면 창 없이 요약의 특별한 일에만 남는다 (턴제 실험 7차)
-  id: 'award_show', cat: '연말 시상식', tag: 'career', keepPop: (s, d) => !!(d.rows && d.rows.length), autoNoHtml: true,
+  id: 'award_show', cat: '연말 시상식', tag: 'career', keepPop: (s, d) => !!((d.rows && d.rows.length) || d.mk), autoNoHtml: true,
   live: (s, d) => d.live,
   cond: s => true,
   init(s, d) {
     if (!s.cere || (!s.cere.rows.length && !(s.cere.seen || []).length)) { d.skip = true; return; }
     d.y = s.cere.y;
-    const order = { 대상: 0, 작품상: 0, 최우수상: 1, 감독상: 1, 본상: 2, 각본상: 2, 우수상: 3, 신인상: 4, 신인감독상: 4, 아역상: 5 }, so = { 가요: 0, 연기: 1, 연예: 2, 영화: 3 };
+    const order = { 대상: 0, 작품상: 0, 최우수상: 1, 감독상: 1, 본상: 2, 각본상: 2, 우수상: 3, 신인상: 4, 신인감독상: 4, 아역상: 5, '베스트 솔로상': 6, '베스트 밴드상': 6 }, so = { 가요: 0, 연기: 1, 연예: 2, 영화: 3 };
+    // v330: 가요 시상식의 후보 · 수상자는 실제 가수 · 팀 (market.js mktAwards). 가요 쪽에서 활동하는 해에는 내가 후보가 아니어도 상마다 후보와 수상자를 보여 준다 (d.mk)
+    const A = typeof mktOn === 'function' && mktOn(s) && s.w.mk.aw && s.w.mk.aw.y === s.cere.y && (s.cere.rows.some(r => (r.show || '가요') === '가요') || (s.cere.seen || []).includes('가요')) ? s.w.mk.aw : null;
+    if (A) d.mk = A.c.map(c => ({ t: c.t, n: c.n.map(x => [x[1], x[2]]), w: c.w.map(k => (c.n.find(x => x[0] === k) || [])[1]).filter(Boolean) }));
     d.rows = s.cere.rows.slice().sort((a, b) => (so[a.show || '가요'] - so[b.show || '가요']) || (order[a.cat] - order[b.cat])).map(r => {
-      const show = r.show || '가요', others = fakeNominees(s, 4, r.who, show), noms = U.shuffle(others.concat(r.who));
+      const show = r.show || '가요', mc = show === '가요' && d.mk ? d.mk.find(c => c.t === r.cat) : null;
+      if (mc) return { show, who: r.who, cat: r.cat, won: r.won, job: cereJob(s, r), noms: mc.n.map(x => x[0]), winner: r.won ? r.who : mc.w.join(' · ') };
+      const others = fakeNominees(s, 4, r.who, show), noms = U.shuffle(others.concat(r.who));
       return { show, who: r.who, cat: r.cat, won: r.won, job: cereJob(s, r), noms, winner: r.won ? r.who : U.pick(others) };
     });
     d.shows = [...new Set(d.rows.map(r => r.show).concat(s.cere.seen || []))].sort((a, b) => so[a] - so[b]);
@@ -1589,18 +1603,27 @@ E({
   },
   // 제목에는 결과를 쓰지 않는다 (발표 전까지 모른다)
   title: (s, d) => d.shows && d.shows.length === 1 ? CERE_N[d.shows[0]] : '올해의 시상식',
-  text: (s, d) => (d.rows.length ? d.rows.map(r => `[${CERE_N[r.show]}] ${r.cat} 후보: ${r.noms.join(', ')}\n→ ${r.won ? `${r.who} 수상!` : `수상은 ${r.winner}.`}`).join('\n\n') + '\n\n' : '') + (d.won ? `${cereWinList(d)} 받았습니다!` : '올해는 어떤 상도 받지 못했습니다...') + cereAway(d, '\n\n'),
+  text: (s, d) => (d.rows.length ? d.rows.map(r => `[${CERE_N[r.show]}] ${r.cat} 후보: ${r.noms.join(', ')}\n→ ${r.won ? `${r.who} 수상!` : `수상은 ${r.winner}.`}`).join('\n\n') + '\n\n' : '') + cereMkText(d) + (d.won ? `${cereWinList(d)} 받았습니다!` : '올해는 어떤 상도 받지 못했습니다...') + cereAway(d, '\n\n'),
   html(s, d) {
     const wins = d.rows.filter(r => r.won), sub = `${d.y} ${d.shows.map(x => CERE_N[x]).join(' · ')}`, open = !!d.revealed;
     // 발표 전: 2~3초 동안 후보만 보인다. 발표 뒤: 받은 상은 위쪽 띠에 크게 쓰고 꽃가루를 날린다
     let h = `<div class="aw">`;
     if (!open) h += `<div class="aw-top drum"><div class="aw-trophy">🥁</div><div><div class="aw-y">${sub}</div><div class="aw-t">수상자 발표<span class="aw-dots"><i>.</i><i>.</i><i>.</i></span></div></div></div>`;
     else if (wins.length) h += awardBanner(sub, wins.map(r => cereName(r.show, r.cat)));
-    else h += `<div class="aw-top lose"><div class="aw-trophy">🎤</div><div><div class="aw-y">${sub}</div><div class="aw-t">올해는 어떤 상도 받지 못했습니다...</div></div></div>`;
+    else if (cereCoWins(d).length) { const cw = cereCoWins(d), by = {}; for (const x of cw) (by[x[0]] = by[x[0]] || []).push(x[1]); h += `<div class="aw-top win"><div class="aw-trophy">🏆</div><div class="aw-tx"><div class="aw-y">${U.esc(sub)}</div><div class="aw-t">우리 회사 ${Object.keys(by).map(n => `「${U.esc(n)}」 ${by[n].join(' · ')}`).join(', ')} 수상!</div></div></div>`; }
+    else h += `<div class="aw-top lose"><div class="aw-trophy">🎤</div><div><div class="aw-y">${sub}</div><div class="aw-t">${d.rows.length || (d.mk || []).some(c => c.n.some(x => x[1])) ? '올해는 어떤 상도 받지 못했습니다...' : '올해는 후보에 오르지 못했습니다...'}</div></div></div>`;
     if (open && d.fans) h += `<div class="aw-none">${[d.prize ? `상금 ${fmtWon(d.prize)}` : ''].concat(`한국 팬 +${fmtFans(d.fans)}`).filter(Boolean).join(' · ')}</div>`;
-    if (open && !d.rows.length) h += `<div class="aw-none">올해는 ${d.shows.map(x => CERE_N[x]).join(' · ')}에서 수상 후보에도 들지 못했다.</div>`;
+    if (open && !d.rows.length && !d.mk) h += `<div class="aw-none">올해는 ${d.shows.map(x => CERE_N[x]).join(' · ')}에서 수상 후보에도 들지 못했다.</div>`;
     if (open && d.away) h += `<div class="aw-none">${U.esc(cereAway(d, ''))}</div>`; // v258
+    // v330: 가요 시상식은 상마다 실제 후보 · 수상자 (내가 후보가 아닌 상도). 내 줄(d.rows)은 아래에서 다시 그리지 않는다
+    for (const c of d.mk || []) {
+      const r = d.rows.find(z => z.show === '가요' && z.cat === c.t && z.won) || d.rows.find(z => z.show === '가요' && z.cat === c.t), won = open && r && r.won;
+      h += `<div class="aw-cat ${won ? 'won' : ''}"><div class="aw-cat-h"><span class="aw-badge ${c.t === '대상' ? 'gold' : c.t === '신인상' ? 'new' : 'silver'}">${d.shows.length > 1 ? cereName('가요', c.t) : c.t}</span>${!open ? '' : won ? `<b class="aw-res win">🏆 ${U.esc(r.who)} 수상!</b>` : `<span class="aw-res">${c.w.length > 1 ? `${c.w.length}팀 수상` : `수상 ${U.esc(c.w[0] || '')}`}</span>`}</div><div class="aw-noms">`;
+      h += c.n.map(x => `<span class="aw-nom ${open && c.w.includes(x[0]) ? 'win' : ''} ${x[1] ? 'me' : ''}">${U.esc(x[0])}${x[1] === 1 ? ' (나)' : x[1] === 2 ? ' (내 회사)' : ''}</span>`).join('');
+      h += `</div></div>`;
+    }
     for (const r of d.rows) {
+      if (d.mk && r.show === '가요') continue;
       h += `<div class="aw-cat ${open && r.won ? 'won' : ''}"><div class="aw-cat-h"><span class="aw-badge ${r.cat === '대상' || r.cat === '작품상' ? 'gold' : r.cat === '신인상' || r.cat === '신인감독상' || r.cat === '아역상' ? 'new' : 'silver'}">${d.shows.length > 1 ? cereName(r.show, r.cat) : r.cat}</span>${!open ? '' : r.won ? '<b class="aw-res win">🏆 수상</b>' : '<span class="aw-res">수상 못 함</span>'}</div><div class="aw-noms">`;
       h += r.noms.map(n => { const w = open && n === r.winner; return `<span class="aw-nom ${w ? 'win' : ''} ${n === r.who ? 'me' : ''}">${w ? '🏆 ' : ''}${U.esc(n)}${n === r.who ? ' (나)' : ''}</span>`; }).join('');
       h += `</div></div>`;
@@ -1620,7 +1643,7 @@ E({
       showEventRaw();
     }, 2100);
   },
-  ch: (s, d) => [{ t: '확인', f: s => { const P = awPremOf(d); if (d.prize) earn(s, d.prize, '시상식 상금'); for (const j in P) awAddPrem(s, j, P[j]); return (d.rows.length ? `${d.y} ` + d.rows.map(r => `${cereName(r.show, r.cat)} ${r.won ? '수상' : '후보'} (${r.who})`).join(' · ') + '.' : `올해는 ${d.shows.map(x => CERE_N[x]).join(' · ')}에서 수상 후보에도 들지 못했다.`) + (d.prize ? ` 상금 ${fmtWon(d.prize)}.` : '') + cereAway(d, ' ') + (d.fans ? fx(s, { fkr: d.fans }) : ''); } }],
+  ch: (s, d) => [{ t: '확인', f: s => { const P = awPremOf(d); if (d.prize) earn(s, d.prize, '시상식 상금'); for (const j in P) awAddPrem(s, j, P[j]); return (d.rows.length ? `${d.y} ` + d.rows.map(r => `${cereName(r.show, r.cat)} ${r.won ? '수상' : '후보'} (${r.who})`).join(' · ') + '.' : cereMkLine(d) || `올해는 ${d.shows.map(x => CERE_N[x]).join(' · ')}에서 수상 후보에도 들지 못했다.`) + (d.prize ? ` 상금 ${fmtWon(d.prize)}.` : '') + cereAway(d, ' ') + (d.fans ? fx(s, { fkr: d.fans }) : ''); } }],
 });
 
 // ════════ 아이돌 ════════
@@ -2640,6 +2663,7 @@ function idolRelease(s, t, c, debut, a) {
   // 앨범 판매량: 앨범 간격이 길어서(6~9달) 한 번 낼 때 팬들이 여러 장씩 산다 (IDOL_ALBUM_MULT). v154: 수록곡이 좋으면 조금 더 팔린다 (평균이면 그대로)
   const sideM = a && a.side != null ? U.clamp(1 + (a.side + (ALB_NPC_ADJ[t.tier] || 0) - (16 + t.tier * 7)) / 250, 0.9, 1.15) : 1;
   const albums = Math.round((g.f.kr * U.fl(0.25, 0.45) + g.f.jp * 0.25 + g.f.us * 0.1) * IDOL_ALBUM_MULT * sideM * loySaleM(g) * albBuyMul(ck.pure));
+  if (typeof mktAlb === 'function') mktAlb(s, 'me:idol', albums, g.name, 'idolg');
   // v192: 팬 충성도는 곡 완성도(q)만 본다
   const lyD = loyAlbum(g, q, t.months / 12);
   // 앨범 제작비: 아직 작은 그룹에는 회사도 돈을 덜 쓴다 (그룹 팬 30만 명이 되면 다 쓴다)
@@ -3701,6 +3725,7 @@ E({
       d.signed = true; d.fromTr = !!t.fromTr;
       t.debt = (t.debt || 0) + BAND_PROD[t.tier] * (0.45 + 0.55 * Math.min(1, t.b.f / 1e5)) / (bandMembers(s, t).length + 1);
       const albums = Math.round(t.b.f * U.fl(BAND_SALE.lo, BAND_SALE.hi) * albBuyMul(ck.pure)); // v253
+      if (typeof mktAlb === 'function') mktAlb(s, 'me:band', albums, t.b.name, 'band');
       // v271: 음원 몫은 주마다 (chartWkRev) — 발매 때는 앨범 매출과 첫 주 몫만, 나머지 주는 달이 넘어갈 때 (chartMonth)
       const w1 = chartWkRev(d.peak);
       d.pay = bandIncome(s, t, albums * 14000 + w1, '앨범·음원 정산'); d.debt = t.debt; d.gross = t.gross;
@@ -4959,6 +4984,7 @@ E({
     if (d.a) { const r = albRoyalty(s, d.a, sc, 'solo', true); d.roy += r.m; d.side = r.txt; }
     // 음반·음원 판매 정산: 팬 일부가 음반을 사고(아이돌 앨범보다 적게), 차트에 오르면 음원 수익이 붙는다. 소속이면 회사 몫을 뗀다
     const buyers = Math.round((totalFans(s) * U.fl(SOLO_SALE.lo, SOLO_SALE.hi) + (signed ? (t.tier || 0) * SOLO_SALE.promo : 0)) * albBuyMul(ck.pure));
+    if (typeof mktAlb === 'function') mktAlb(s, 'me:solo', buyers, actName(s, 'solo'), 'solo');
     // 정산서 (v118 UI C2)
     // v271: 음원 몫은 주마다 (chartWkRev) — 발매 때는 음반 매출과 첫 주 몫만, 나머지 주는 달이 넘어갈 때 (chartMonth)
     const w1 = chartWkRev(d.peak), gross = buyers * 14000 + w1;
