@@ -279,7 +279,7 @@ function mktNRows(s, n) {
   return R;
 }
 // 자녀에게 넘길 때: 달 번호가 D만큼 바뀐다 (npc.js npcCarry)
-function mktCarry(mk, D) {
+function mktCarry(mk, D, w) {
   if (!mk) return;
   //   내 쪽 곡은 지난 주인공의 곡이 된다 (m 9 — 차트에는 남고 '(나)'는 떼어진다. 자녀가 이어받은 회사의 곡은 창을 그릴 때 다시 '내 회사'가 된다 — 켄고 검수)
   //   v330: 그해 성적의 내 몫('me:')도 비운다 (회사 그룹 'co:'는 자녀가 회사를 이어받으면 그대로 — 아니면 시상식에서 빠진다)
@@ -288,7 +288,12 @@ function mktCarry(mk, D) {
   if (mk.bw != null) mk.bw += D * 4;
   //   v333: 차트를 적기 시작한 달 · 업계 작품의 달 번호도 옮긴다
   for (const k of ['t0', 'p0']) if (mk[k] != null) mk[k] += D;
-  for (const v of mk.V || []) { for (const k of ['t0', 'sh', 'at']) if (v[k] != null) v[k] += D; if (v.me) v.me = 'old'; }
+  //   v336: 지난 주인공이 맡았던 자리 (v.my)는 비운다 — 아직 공개 전이면 빠졌던 사람을 되돌린다
+  for (const v of mk.V || []) {
+    for (const k of ['t0', 'sh', 'at']) if (v[k] != null) v[k] += D;
+    if (v.me) v.me = 'old';
+    if (v.my) mktVBack(mk, v, w ? w.P : null, null);
+  }
 }
 // ── 화면: '이번 주 차트' (달을 넘기는 화면의 음원 차트 상자 → 버튼. ui.js) ──
 // 보여 주는 주: 내 쪽 곡이 가장 멀리 간 주 (이달에 낸 곡이 있으면 이달 첫 주 · 아니면 지난달 마지막 주)
@@ -521,7 +526,13 @@ function mktProdMonth(s) {
   for (const n of s.npc.L) N[n.id] = n;
   if (!mk.vs) { mk.vs = 1; for (let i = 1; i <= 9; i++) mktVPlans(s, mk, N, s.t + i); }
   //   v335: 이달 공개작의 점수를 먼저 모두 낸 뒤 성적을 셈한다 (같은 달 공개작끼리 서로를 본다)
-  const OP = mk.V.filter(v => !v.o && v.at <= s.t);
+  //   v336: 내 자리가 있는 작품 (v.my)은 내 결과 창이 공개한다 (mktVMine). 결과가 끝내 오지 않으면 (dl 지남) 빠졌던 사람을 되돌리고 여기서 공개한다
+  //     아직 그 작품을 찍는 중이면 (입대 · 만삭 · 산후조리로 촬영이 멈췄다 — 켄고 검수) 되돌리지 않고 공개를 미룬다
+  for (const v of mk.V) if (v.my && !v.o) {
+    if (mktVShooting(s, v)) { if (v.at <= s.t + 1) { v.sh = Math.max(v.sh, s.t + 1); v.at = s.t + 2; } v.my.dl = Math.max(v.my.dl, v.at + MKR.dl); }
+    else if (s.t > v.my.dl) mktVDrop(s, v);
+  }
+  const OP = mk.V.filter(v => !v.o && !v.my && v.at <= s.t);
   for (const v of OP) v.sc = Math.round(mktVScore(s, v, N));
   for (const v of OP) mktVOpen(s, v, N);
   mktVPlans(s, mk, N);
@@ -589,4 +600,146 @@ function mktVReg(s, tk, sc, R, o) {
   const mk = s.w.mk, v = { id: 'm' + (mk.vc = (mk.vc || 0) + 1).toString(36), k: o.k || tk, n: o.title, g: o.genre || '', t0: s.t, sh: s.t, at: s.t, o: 1, sc: Math.round(sc), c: [], me: o.me || 'me' };
   if (R && R.r != null) v.r = R.r;
   mk.V.push(v);
+}
+
+// ───── v336: 실제 배역 — 내 출연 · 연출 제안은 업계가 지금 캐스팅 중인 실제 작품의 자리 ─────
+// 계획 (14-6): 예전에는 배우의 출연 제안 (video.js genProjects) · 연출감독의 연출 제안 (film.js genDirProjects)이 그 자리에서 지어낸 작품이었다 (제목 · 대본 · 함께 나오는 배우가 업계 작품과 상관없었다)
+//   이제 드라마 · OTT 시리즈 · 영화 제안은 이달 (늦어도 지난달) 업계가 기획한 작품 (s.w.mk.V)의 자리다: 제목 · 장르 · 대본 (v.q — 그 작가의 실제 각본) · 감독 · 작가 · 함께 나오는 배우가 그 작품 그대로
+//     배우: 주연 제안은 그 작품의 주연 한 자리 (되도록 나와 같은 성별), 조연 제안은 조연 한 자리 (업계 배우의 자리 먼저). 단역은 누구의 자리도 아니다
+//     연출감독: 그 작품의 감독 자리
+//     내가 붙으면 그 자리에 있던 사람은 빠진다 (mktVTake — 그해 출연 수도 하나 돌려준다). 떨어지거나 넘기면 그 사람이 그대로 한다 (pj.wc — 결과 글에 이름이 나온다)
+//     캐스팅 중인 작품이 없으면 그 자리에서 새로 기획한다 (한 달에 plan편까지 — 감독 · 작가 · 출연진은 실제 사람). 그것도 안 되면 웹드라마 제안으로 (웹드라마 · 단편 · 뮤직비디오는 판 밖 — 예전대로)
+//   일정: 내 촬영 달수에 맞춘다 (v.sh · v.at를 뒤로 — 늦게 합류했으면 그만큼 늦어진다). 공개는 촬영이 끝나고 그 작품의 공개 달에 (mktVWait — 예전: 드라마 2~8달 · OTT 3~9달 · 영화 6~14달 뒤 → 드라마 1 · OTT 2 · 영화 4달 뒤)
+//   공개: 내 결과 창이 그 작품을 공개한다 (mktVMine — 점수는 내 결과의 점수 하나. 그 점수로 시청률 · 관객 · 순위, 감독 · 작가의 참여 기록, 함께 나온 배우의 출연작 · 인기 · 소식, 무명의 데뷔 — mktVOpen)
+//     달 넘김 (mktProdMonth)은 내 자리가 있는 작품 (v.my)을 공개하지 않는다. 내 결과가 끝내 안 오면 (은퇴 · 사망 — dl달 지남) 빠졌던 사람을 되돌리고 (mktVDrop) 업계 작품으로 공개한다
+//   v.my: { j 'actor' · 'dir', ri 배역, x 빠진 출연 칸 · xi 그 자리, d0 빠진 감독, dl 기다리는 마지막 달 }
+const MKR = { late: 1, plan: 2, cast: 4, dl: 3 };
+function mktVFind(s, id) { const V = id && s.w && s.w.mk && s.w.mk.V; return V ? V.find(v => v.id === id) : null; }
+function mktVBusy(s, mk) {
+  const busy = new Set(), sbusy = [];
+  for (const v of mk.V) if (!v.o && v.sh > s.t) { for (const c of v.c) busy.add(c[2] || c[0]); for (const id of [v.d, v.wr].concat(v.a || [])) if (id && s.w.P[id]) sbusy.push(s.w.P[id]); }
+  return [busy, sbusy];
+}
+// 그 배역으로 들어갈 자리 (v.c의 번호 — 없으면 -1). wc: 제안할 때 정해 둔 사람 (아직 그 자리에 있으면 그 자리)
+function mktVSlot(s, v, ri, g, wc) {
+  const L = v.c.map((c, i) => [c, i]).filter(x => x[0][1] === (ri === 2 ? 1 : 0));
+  if (!L.length) return -1;
+  const w = wc ? L.find(x => x[0][0] === wc) : null;
+  if (w) return w[1];
+  const sc = x => (ri === 1 && x[0][2] ? 2 : 0) + (g && s.w.P[x[0][0]] && s.w.P[x[0][0]].g === g ? 1 : 0);
+  return L.slice().sort((a, b) => sc(b) - sc(a))[0][1];
+}
+// 제안할 작품 하나 ({ v, wc 지금 그 자리에 있는 사람 — 세계 사람 번호 · 없으면 0 }). ri: 2 주연 · 1 조연 · 0 단역 · 'dir' 감독. used: 이번에 이미 제안한 작품들
+function mktVOffer(s, tk, ri, g, used) {
+  const mk = s.w && s.w.mk;
+  if (!mktVOn(s) || !mk || !mk.V || !mk.vs || !MKV.K[tk] || tk === 'anime') return null;
+  const ok = v => !v.o && !v.my && v.k === tk && v.t0 >= s.t - MKR.late && v.at > s.t && !(used || []).includes(v.id) && (ri === 'dir' || ri === 0 || mktVSlot(s, v, ri, g) >= 0);
+  const L = mk.V.filter(ok);
+  let v = L.length ? U.pick(L) : null;
+  if (!v) {
+    const x = mk.vx && mk.vx[0] === s.t ? mk.vx : (mk.vx = [s.t, 0]);
+    if (x[1] >= MKR.plan) return null;
+    x[1]++;
+    const N = {}, B = mktVBusy(s, mk);
+    for (const n of s.npc.L) N[n.id] = n;
+    v = mktVPlan(s, mk, tk, B[0], B[1], N, null, mktVUk(s));
+    if (!ok(v)) return null;
+  }
+  const i = ri === 'dir' || ri === 0 ? -1 : mktVSlot(s, v, ri, g);
+  return { v, wc: ri === 'dir' ? v.d || 0 : i >= 0 ? v.c[i][0] : 0 };
+}
+// 판이 켜져 있는가 (제안을 실제 작품에서 줄 수 있는가 — 꺼져 있으면 예전대로 지어낸 작품)
+function mktVLive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.V && s.w.mk.vs); }
+// 그 제안의 자리가 아직 비어 있는가 (메시지함에 묵은 제안 — 실제 작품의 자리가 아니면 늘 참)
+// 내가 지금 그 작품을 찍는 중인가
+function mktVShooting(s, v) { return ['actor', 'director'].some(k => { const t = s.tracks && s.tracks[k]; return !!(t && t.proj && t.proj.wid === v.id); }); }
+function mktVFree(s, pj) { if (!pj || !pj.wid) return true; const v = mktVFind(s, pj.wid); return !!v && !v.o && !v.my && v.at > s.t; }
+// 떨어졌을 때 그 자리를 맡는 사람의 이름 (없으면 '')
+function mktVHolder(s, pj) {
+  const v = pj && pj.wid && pj.wc ? mktVFind(s, pj.wid) : null, r = v && s.w.P[pj.wc];
+  if (!r) return '';
+  const c = v.c.find(x => x[0] === pj.wc), n = c && c[2] && typeof npcBy === 'function' ? npcBy(s, c[2]) : null;
+  return n ? n.n : c && c[3] ? c[3] : r.n || '';
+}
+// 세계 사람을 화면의 인물로 (출연 칸 하나 · 스태프 번호 하나)
+function mktVActor(s, c) {
+  const n = c[2] && typeof npcBy === 'function' ? npcBy(s, c[2]) : null, r = s.w.P[c[0]];
+  if (n && n.pi && s.w.P[n.pi[0]] && typeof wActNpc === 'function') return wActNpc(s, n, '배우');
+  return r && r.st !== 2 ? s.people[r.id] || (r.sk && r.sk.acting && typeof wActMake === 'function' ? wActMake(s, '배우', r, WA.fu) : null) : null;
+}
+function mktVStaff(s, id, j) {
+  const r = id && s.w.P[id];
+  if (!r || r.st === 2) return null;
+  return s.people[id] ? (typeof msSync === 'function' ? msSync(s, s.people[id]) : s.people[id]) : typeof msMake === 'function' ? msMake(s, j, r) : null;
+}
+// 내가 그 자리를 맡는다 (j: 'actor' · 'dir', mon: 내 촬영 달수) → { v, cast 함께하는 배우들 (화면의 인물 — cast명까지), wr 작가 }. 자리가 이미 없으면 null
+function mktVTake(s, pj, j, mon) {
+  const v = pj && pj.wid ? mktVFind(s, pj.wid) : null;
+  if (!v || v.o || v.my || v.k !== pj.tk || !mktVOn(s)) return null;
+  const K = MKV.K[v.k], y = calY(s), my = { j }, cast = () => v.c.slice().sort((a, b) => (b[1] * 2 + (b[2] ? 1 : 0)) - (a[1] * 2 + (a[2] ? 1 : 0))).slice(0, MKR.cast).map(c => mktVActor(s, c)).filter(Boolean);
+  //   단역은 그 작품에 얹힐 뿐이다: 자리도 일정도 건드리지 않고, 작품은 업계 작품으로 공개된다 (내 결과 창은 그 작품의 실제 성적을 보여 준다 — mktVMine. 켄고 검수: 단역의 점수가 작품 전체의 점수가 됐다)
+  if (j === 'actor' && !pj.ri) return { v, cast: cast(), wr: mktVStaff(s, v.wr, 'w') };
+  if (j === 'dir') { my.d0 = v.d || 0; v.d = null; }
+  else {
+    my.ri = pj.ri;
+    const i = pj.ri ? mktVSlot(s, v, pj.ri, me(s).g, pj.wc) : -1;
+    if (i >= 0) {
+      const c = v.c.splice(i, 1)[0], n = c[2] && typeof npcBy === 'function' ? npcBy(s, c[2]) : null;
+      my.x = c; my.xi = i;
+      if (n && n.wy && n.wy[0] === y && n.wy[1] > 0) n.wy[1]--;
+      if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc;
+    }
+  }
+  v.sh = Math.max(v.sh, s.t + mon); v.at = Math.max(v.at, v.sh + K.air); my.dl = v.at + MKR.dl;
+  v.my = my;
+  return { v, cast: cast(), wr: mktVStaff(s, v.wr, 'w') };
+}
+// 촬영을 마쳤다: 공개까지 남은 달 (그 작품의 공개 달에 — 적어도 한 달 뒤). 내 자리가 없는 작품이면 0 (부른 쪽이 예전 식으로)
+function mktVWait(s, pj) {
+  const v = pj && pj.wid ? mktVFind(s, pj.wid) : null;
+  if (!v) return 0;
+  //   단역 (내 자리가 없다): 그 작품이 공개되는 달에 — 이미 공개됐으면 다음 달
+  if (!v.my) return v.o ? 1 : Math.max(1, v.at - s.t);
+  if (v.o) return 0;
+  const w = Math.max(1, v.at - s.t);
+  v.at = s.t + w; v.my.dl = v.at + MKR.dl;
+  return w;
+}
+// 내 결과가 그 작품을 공개한다 (sc: 내 결과의 점수) → 성적 (mktVResult와 같은 꼴 + w: 1). 그 작품이 없으면 null (부른 쪽이 mktVMy · mktVReg로)
+function mktVMine(s, pj, sc) {
+  const v = pj && pj.wid ? mktVFind(s, pj.wid) : null;
+  if (!v || !mktVOn(s)) return null;
+  let R;
+  //   이미 업계 작품으로 공개됐으면 (단역 — 내 자리가 없다 · 결과가 늦어 dl이 지났다) 그 작품의 실제 성적을 보여 준다 (점수는 그 작품의 점수 — 내 결과의 점수와 따로)
+  if (v.o) R = mktVResult(s, v.k, v.sc, v.at, v.id);
+  //   단역인데 아직 공개 전이면 (드묾) 성적만 지금 판에서 셈한다
+  else if (!v.my) R = mktVResult(s, v.k, sc, s.t, v.id);
+  else {
+    const N = {};
+    for (const n of s.npc.L) N[n.id] = n;
+    v.sc = Math.round(sc); v.at = s.t; v.me = v.my ? v.my.j : 'me';
+    mktVOpen(s, v, N);
+    R = mktVResult(s, v.k, v.sc, v.at, v.id);
+  }
+  if (R) R.w = 1;
+  return R;
+}
+// 내 자리를 물린다 (내 결과가 끝내 오지 않았다): 빠졌던 사람을 되돌린다
+function mktVDrop(s, v) { mktVBack(s.w.mk, v, s.w.P, id => typeof npcBy === 'function' ? npcBy(s, id) : null); }
+// 되돌리기 (달 넘김 · 세대 넘김 — mktCarry는 s 없이 부른다: P 세계 사람 표, nb 업계 기록 찾기 (없으면 그 확인은 건너뛴다))
+//   켄고 검수: 세상을 떠난 사람 · 그사이 다른 작품에 들어간 사람 (이 작품보다 늦게 기획된 공개 전 작품 — 촬영을 마치고 공개를 기다리는 예전 작품은 겹쳐도 된다)은 되돌리지 않는다. 무명은 출연 중 표시 (vc)를 다시 켠다, 업계 배우는 그해 출연 수를 다시 센다
+function mktVBack(mk, v, P, nb) {
+  const my = v.my;
+  if (!my) return;
+  delete v.my;
+  if (v.o) return;
+  const live = id => !P || (P[id] && P[id].st !== 2), busy = id => (mk.V || []).some(x => x !== v && !x.o && x.t0 >= v.t0 && (x.d === id || x.wr === id || x.c.some(c => c[0] === id)));
+  if (my.j === 'dir') { if (my.d0 && live(my.d0) && !busy(my.d0)) v.d = my.d0; return; }
+  const c = my.x;
+  if (!c || !live(c[0]) || busy(c[0])) return;
+  const n = c[2] && nb ? nb(c[2]) : null;
+  if (c[2] && nb && !n) return;
+  v.c.splice(Math.min(my.xi || 0, v.c.length), 0, c);
+  if (n && n.wy) n.wy[1]++;
+  if (!c[2] && P && P[c[0]]) P[c[0]].vc = 1;
 }

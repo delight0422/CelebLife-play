@@ -60,20 +60,25 @@ function genProjects(s, tier, n) {
   const out = [], a = age(s), p = me(s);
   const roles = ACT_ROLES[tier];
   for (let i = 0; i < n; i++) {
-    const tk = U.chance(0.04) ? 'mv' : U.pick(tier <= 1 ? ['web', 'web', 'drama', 'film'] : ['web', 'drama', 'drama', 'ott', 'film']), T = PJ_TYPES[tk];
+    let tk = U.chance(0.04) ? 'mv' : U.pick(tier <= 1 ? ['web', 'web', 'drama', 'film'] : ['web', 'drama', 'drama', 'ott', 'film']), T = PJ_TYPES[tk];
     let ri = U.pick(roles);
     if (a < 19 && ri === 2 && tk !== 'web' && !T.mv) ri = 1;
     if (T.mv) ri = Math.max(1, ri);
+    //   v336: 드라마 · OTT 시리즈 · 영화 제안은 업계가 지금 캐스팅 중인 실제 작품의 자리 (market.js mktVOffer — 제목 · 장르 · 대본 · 감독이 그 작품 그대로). 그런 작품이 없으면 웹드라마 제안으로
+    let W = null;
+    if (!T.mv && tk !== 'web' && typeof mktVLive === 'function' && mktVLive(s)) { W = mktVOffer(s, tk, ri, p.g, out.map(x => x.wid).filter(Boolean)); if (!W) { tk = 'web'; T = PJ_TYPES[tk]; } }
     const singer = T.mv ? pickIndustry(s, '가수') : null;
-    const genre = T.mv ? `가수 ${singer.name}` : U.chance(0.35) ? s.trendTV.drama : U.pick(DRAMA_TRENDS);
+    const genre = T.mv ? `가수 ${singer.name}` : W ? W.v.g : U.chance(0.35) ? s.trendTV.drama : U.pick(DRAMA_TRENDS);
     const demand = (T.mv ? [22, 30, 40] : [22, 38, 54])[ri] + (T.film ? 4 : 0);
-    const q = U.int(30, 92);
+    const q = W ? W.v.q : U.int(30, 92);
     const base = [50, 150, 300, 1000, 3000, 5500, 9000][tier] * 1e4 * [0.3, 0.7, 1][ri] * awMul(s, 'actor') * coldPayM(s, 'actor'); // v237: 업계 냉대 — 출연료가 깎이고(여기), 오디션에 붙기 어렵다(아래 sc)
     const fee = Math.round(base * (T.film ? 10 : T.ep) * T.fee / 1e4) * 1e4;
     const sc = actorScore(s) + ACT_POW[tier] * 4 + Math.log10(1 + totalFans(s)) * 2 + pm(s, 'audition', 0) - coldSc(s, 'actor');
     const pp = U.clamp(U.sig((sc - demand) / 6), 0.03, 0.95);
-    const dir = pickIndustry(s, '연출감독');
-    out.push({ title: T.mv ? songTitle() : dramaTitle(genre), tk, ri, genre, demand, q, fee, p: pp, dir: dir.id, co: U.pick(PROD_CO), singer: singer ? singer.id : null, teacher: genre === '학원물' && a >= 40 });
+    const dir = (W && mktVStaff(s, W.v.d, 'v')) || pickIndustry(s, '연출감독');
+    const o = { title: T.mv ? songTitle() : W ? W.v.n : dramaTitle(genre), tk, ri, genre, demand, q, fee, p: pp, dir: dir.id, co: U.pick(PROD_CO), singer: singer ? singer.id : null, teacher: genre === '학원물' && a >= 40 };
+    if (W) { o.wid = W.v.id; o.wc = W.wc; }
+    out.push(o);
   }
   return out;
 }
@@ -101,12 +106,17 @@ function pjLabel(pj) { return `${PJ_TYPES[pj.tk].n} · ${pj.genre} · ${roleTxt(
 // 작품에 붙으면 촬영을 시작한다 (함께 나오는 배우들과 감독을 만난다)
 function startProject(s, pj) {
   const t = s.tracks.actor, T = PJ_TYPES[pj.tk];
-  const cast = [];
-  for (let i = 0, n = T.mv ? 1 : U.int(2, 4); i < n; i++) cast.push(pickIndustry(s, '배우', x => !cast.includes(x)));
+  //   v336: 실제 작품의 자리면 그 자리를 맡고 (market.js mktVTake — 그 자리에 있던 배우는 빠진다), 함께 나오는 배우는 그 작품의 출연진
+  const B = pj.wid && typeof mktVTake === 'function' ? mktVTake(s, pj, 'actor', T.months) : null;
+  //   그 자리를 못 맡았으면 (그사이 공개됐거나 남이 맡았다) 그 작품이 아니다 — 제목을 새로 짓는다 (켄고 검수: 같은 제목이 판에 두 번 올랐다)
+  if (pj.wid && !B) pj = Object.assign({}, pj, { title: dramaTitle(pj.genre) });
+  const cast = B ? B.cast : [];
+  if (!B) for (let i = 0, n = T.mv ? 1 : U.int(2, 4); i < n; i++) cast.push(pickIndustry(s, '배우', x => !cast.includes(x)));
   const dir = s.people[pj.dir] || pickIndustry(s, '연출감독');
   for (const c of cast.concat(dir)) meetAt(s, c, `${T.n} 「${pj.title}」`, 'actor');
   if (s.people[pj.singer]) meetAt(s, s.people[pj.singer], `뮤직비디오 「${pj.title}」`, 'actor');
   t.proj = Object.assign({}, pj, { id: 'pj' + U.uid(), left: T.months, cast: cast.map(c => c.id), dir: dir.id });
+  if (!B) { delete t.proj.wid; delete t.proj.wc; }
   if (!t.sn) askStageName(s, 'actor');
   return `${T.n} 「${pj.title}」 ${ROLE_N[pj.ri]}${josa(ROLE_N[pj.ri], '으로').slice(ROLE_N[pj.ri].length)} 캐스팅됐다!${pj.teacher ? ' 학생들을 맡은 교사 역이다.' : ''} ${T.months}개월 동안 촬영한다. 감독은 ${dir.name}.`;
 }
@@ -178,7 +188,8 @@ CAREERS.actor = {
       if (t.proj.left <= 0) {
         // 촬영을 마치면 작품 종류(플랫폼)에 따라 공개까지 기다린다. 그사이 홍보 예능 섭외가 오기도 한다
         t.proj.id = t.proj.id || 'pj' + U.uid();
-        const wait = airDelay(t.proj.tk);
+        //   v336: 실제 작품이면 그 작품의 공개 달에 (market.js mktVWait)
+        const wait = (t.proj.wid && typeof mktVWait === 'function' && mktVWait(s, t.proj)) || airDelay(t.proj.tk);
         t.wait = (t.wait || []).concat({ id: t.proj.id, title: t.proj.title, tk: t.proj.tk, ri: t.proj.ri, at: s.t + wait });
         t.proj.pn = U.normal(0, 6);
         queueEv(s, 'actor_res', wait, { pj: t.proj }, true); actorWrap(s, t, t.proj, wait); t.proj = null;
@@ -257,7 +268,9 @@ function projChoices(s, ps, onPass) {
     t: `「${pj.title}」 ${pjLabel(pj)}`, tr: pj.genre === s.trendTV.drama,
     h: `붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${fmtWon(Math.round(pj.fee * (1 - cut)))} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
     f: s => {
-      if (!U.chance(pj.p)) return `「${pj.title}」 오디션에서 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') });
+      //   v336: 실제 작품의 자리면 그 배역을 맡는 사람이 나온다 (market.js mktVHolder)
+      const hn = typeof mktVHolder === 'function' ? mktVHolder(s, pj) : '';
+      if (!U.chance(pj.p)) return `「${pj.title}」 오디션에서 떨어졌다.${hn ? ` 그 배역은 ${hn}에게 돌아갔다.` : ''}` + fx(s, { stress: 3 * pm(s, 'loseStress') });
       onPass(s);
       return startProject(s, pj) + fx(s, { stress: -3 });
     },
@@ -289,7 +302,7 @@ INBOX.cast_offer = {
   ic: '🎬',
   text: (s, m) => { const pj = m.d.pj; return `${m.from}에서 ${PJ_TYPES[pj.tk].n} 「${pj.title}」 ${ROLE_N[pj.ri]}${pj.teacher ? " (교사)" : ""} 역할을 제안했다. 오디션 없이 바로 들어간다.\n\n${pj.genre} · 출연료 약 ${fmtWon(Math.round(pj.fee * (1 - (s.tracks.actor.cut || 0))))} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`; },
   ch: (s, m) => [
-    { t: '수락한다', ok: s => trackOn(s, 'actor') && !s.tracks.actor.proj, h: !trackOn(s, 'actor') ? '지금은 배우 일을 하고 있지 않다' : s.tracks.actor.proj ? '지금 다른 작품을 찍고 있다' : '', f: s => startProject(s, m.d.pj) },
+    { t: '수락한다', ok: s => trackOn(s, 'actor') && !s.tracks.actor.proj && (typeof mktVFree !== 'function' || mktVFree(s, m.d.pj)), h: !trackOn(s, 'actor') ? '지금은 배우 일을 하고 있지 않다' : s.tracks.actor.proj ? '지금 다른 작품을 찍고 있다' : typeof mktVFree === 'function' && !mktVFree(s, m.d.pj) ? '그 배역은 이미 다른 배우가 맡았다' : '', f: s => startProject(s, m.d.pj) },
     { t: '거절한다', f: () => `${m.from}의 배역 제안을 거절했다.` },
   ],
 };
@@ -312,10 +325,12 @@ E({
     d.review = perf > ACT_BIG.hi ? '연기 대호평' : perf > 12 ? '연기 호평' : perf > -5 ? '무난한 연기' : perf > ACT_BIG.lo ? '연기 혹평' : '연기 대혹평';
     d.good = /호평/.test(d.review); d.bad = /혹평/.test(d.review);
     //   v335: 드라마 시청률 · 영화 관객 · OTT 순위는 같은 때 나온 실제 작품끼리 (market.js mktVMy — 그 뒤 내 작품도 판에 올린다)
-    const MV = !T.mv && typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null;
+    //   v336: 실제 작품의 자리였으면 내 결과가 그 작품을 공개한다 (market.js mktVMine — 판에 따로 올리지 않는다)
+    const MW = pj.wid && typeof mktVMine === 'function' ? mktVMine(s, pj, sc) : null;
+    const MV = MW || (!T.mv && typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null);
     d.res = MV ? MV.res : T.mv ? `조회수 ${fmtFans(Math.round(Math.pow(10, 4.5 + sc / 25) * PL_VW)).replace('명', '회')}` : pj.tk === 'drama' ?`최고 시청률 ${U.clamp((sc - 30) / 3.5, 0.6, 32).toFixed(1)}%` : pj.tk === 'web' ? `누적 조회수 ${fmtFans(Math.round(Math.pow(10, 4 + sc / 22))).replace('명', '회')}` : pj.tk === 'ott' ? `OTT 주간 순위 ${sc >= 80 ? '1위' : sc >= 70 ? U.int(2, 5) + '위' : sc >= 58 ? U.int(5, 15) + '위' : '20위 밖'}` : `관객 ${fmtFans(Math.min(1.7e7, Math.round(Math.pow(10, 4.3 + sc / 30))))}`;
     if (MV) d.cmp = MV.line;
-    if (!T.mv && typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'actor' });
+    if (!MW && !T.mv && typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'actor' });
     d.gain = Math.max(0, fanGain(s, sc, 'kr', [0.3, 0.8, 1.6][pj.ri] * (T.mv ? 0.4 : 1)));
     s.fans.kr += d.gain; s.fans.jp += Math.round(d.gain * 0.03);
     d.fee = Math.round(pj.fee * (1 - (t.cut || 0)));

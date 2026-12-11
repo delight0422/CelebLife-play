@@ -144,14 +144,19 @@ function genDirProjects(s, n) {
   // 제작사 작품을 한 번이라도 찍었으면(pro) 내 돈으로 찍는 단편영화 제안은 오지 않고, 등급이 낮으면 웹드라마·드라마가 온다
   const K = !t.pro ? kinds : tier < 2 ? ['web', 'web', 'drama'] : kinds.filter(k => k !== 'short');
   for (let i = 0; i < n; i++) {
-    const tk = U.pick(K), T = DIR_PJ[tk];
-    const genre = U.chance(0.35) ? s.trendTV.drama : U.pick(DRAMA_TRENDS);
-    const writer = pickIndustry(s, '시나리오 작가');
-    const q = U.clamp(Math.round(lv(writer, 'script') * 0.6 + U.int(5, 40)), 10, 95);
+    let tk = U.pick(K), T = DIR_PJ[tk];
+    //   v336: 드라마 · OTT 시리즈 · 영화 연출 제안은 업계가 지금 기획하는 실제 작품의 감독 자리 (market.js mktVOffer — 제목 · 장르 · 각본 · 작가 · 출연진이 그 작품 그대로). 그런 작품이 없으면 웹드라마 제안으로
+    let W = null;
+    if (tk !== 'short' && tk !== 'web' && typeof mktVLive === 'function' && mktVLive(s)) { W = mktVOffer(s, tk, 'dir', null, out.map(x => x.wid).filter(Boolean)); if (!W) { tk = 'web'; T = DIR_PJ[tk]; } }
+    const genre = W ? W.v.g : U.chance(0.35) ? s.trendTV.drama : U.pick(DRAMA_TRENDS);
+    const writer = (W && mktVStaff(s, W.v.wr, 'w')) || pickIndustry(s, '시나리오 작가');
+    const q = W ? W.v.q : U.clamp(Math.round(lv(writer, 'script') * 0.6 + U.int(5, 40)), 10, 95);
     const demand = T.demand + (tier >= 5 && tk === 'film' ? 8 : 0);
     const p = tk === 'short' ? 1 : U.clamp(U.sig((dirScore(s) + pm(s, 'audition', 0) - demand) / 6), 0.05, 0.95);
     const cost = tk === 'short' ? U.int(3, 15) * 100e4 : 0;
-    out.push({ title: dramaTitle(genre), tk, genre, q, writer: writer.id, co: tk === 'short' ? '' : U.pick(PROD_CO), fee: tk === 'short' ? 0 : dirFee(tier, tk, s), cost, p, demand });
+    const o = { title: W ? W.v.n : dramaTitle(genre), tk, genre, q, writer: writer.id, co: tk === 'short' ? '' : U.pick(PROD_CO), fee: tk === 'short' ? 0 : dirFee(tier, tk, s), cost, p, demand };
+    if (W) { o.wid = W.v.id; o.wc = W.wc; }
+    out.push(o);
   }
   return out;
 }
@@ -159,14 +164,19 @@ function dirLabel(pj) { return `${DIR_PJ[pj.tk].n} · ${pj.genre}`; }
 // 촬영 시작: 배우들과 작가를 만난다. 촬영하는 동안 일정 두 칸이 묶인다
 function startDirProject(s, pj) {
   const t = s.tracks.director, T = DIR_PJ[pj.tk];
-  const cast = [];
-  for (let i = 0, n = pj.tk === 'short' ? 2 : U.int(2, 4); i < n; i++) cast.push(pickIndustry(s, '배우', x => !cast.includes(x)));
+  //   v336: 실제 작품이면 그 감독 자리를 맡고 (market.js mktVTake — 원래 감독은 빠진다), 배우들은 그 작품의 출연진
+  const B = pj.wid && pj.writer !== 'me' && typeof mktVTake === 'function' ? mktVTake(s, pj, 'dir', T.months) : null;
+  //   그 자리를 못 맡았으면 (그사이 공개됐거나 남이 맡았다 · 종류가 바뀌었다) 그 작품이 아니다 — 제목을 새로 짓는다 (켄고 검수)
+  if (pj.wid && !B) pj = Object.assign({}, pj, { title: dramaTitle(pj.genre) });
+  const cast = B ? B.cast : [];
+  if (!B) for (let i = 0, n = pj.tk === 'short' ? 2 : U.int(2, 4); i < n; i++) cast.push(pickIndustry(s, '배우', x => !cast.includes(x)));
   for (const c of cast) meetAt(s, c, `${T.n} 「${pj.title}」`, 'director');
   if (pj.writer !== 'me' && s.people[pj.writer]) meetAt(s, s.people[pj.writer], `${T.n} 「${pj.title}」`, 'director');
   if (pj.cost) addMoney(s, -pj.cost, '단편영화 제작비');
   if (t.mode === 'ad') { t.hist.push(`${t.co} 연출부 (감독 데뷔)`); t.mode = 'indie'; t.co = ''; t.sal = 0; }
   if (pj.tk !== 'short') t.pro = true;
   t.proj = Object.assign({}, pj, { id: 'dp' + U.uid(), left: T.months, cast: cast.map(c => c.id), setQ: 0 });
+  if (!B) { delete t.proj.wid; delete t.proj.wc; }
   if (pj.tk !== 'short' && T.months >= 2) queueEv(s, 'dir_set', Math.max(1, Math.floor(T.months / 2)), { id: t.proj.id });
   return `${T.n} 「${pj.title}」 연출을 맡았다! ${T.months}개월 동안 촬영한다.${pj.cost ? ` 제작비 ${fmtWon(pj.cost)}은 내 돈으로 댔다.` : ''}${pj.writer === 'me' ? ' 각본은 내가 썼다.' : ''}`;
 }
@@ -177,7 +187,7 @@ function dirChoices(s, ps) {
       t: `「${pj.title}」 ${dirLabel(pj)}`, tr: pj.genre === s.trendTV.drama,
       h: pj.tk === 'short' ? `제작비 ${fmtWon(pj.cost)} (내 돈) · 촬영 1개월 · ${wr} · ${dmHint(s, pj.genre, pj.tk)}${s.money < pj.cost ? ' · 돈이 모자라다' : ''}` : `${pj.co} · 맡을 가능성 ${fmtPct(pj.p)} · 연출료 약 ${fmtWon(pj.fee)} · 촬영 ${DIR_PJ[pj.tk].months}개월 · ${wr} · ${dmHint(s, pj.genre, pj.tk)}`,
       ok: s => s.money >= (pj.cost || 0),
-      f: s => U.chance(pj.p) ? startDirProject(s, pj) + fx(s, { stress: -3 }) : `${pj.co}에서 다른 감독을 골랐다.` + fx(s, { stress: 2 * pm(s, 'loseStress') }),
+      f: s => U.chance(pj.p) ? startDirProject(s, pj) + fx(s, { stress: -3 }) : `${pj.co}에서 ${typeof mktVHolder === 'function' && mktVHolder(s, pj) ? mktVHolder(s, pj) + ' 감독' : '다른 감독'}을 골랐다.` + fx(s, { stress: 2 * pm(s, 'loseStress') }),
     };
   });
 }
@@ -231,7 +241,8 @@ CAREERS.director = {
       addStress(s, 3.5);
       for (const id of t.proj.cast) { const c = s.people[id]; if (c) bond(s, c, U.chance(0.12) ? -U.int(4, 10) : U.int(0, 3)); }
       if (--t.proj.left <= 0) {
-        const wait = airDelay(t.proj.tk); queueEv(s, 'dir_res', wait, { pj: t.proj }, true);
+        //   v336: 실제 작품이면 그 작품의 공개 달에 (market.js mktVWait)
+        const wait = (t.proj.wid && typeof mktVWait === 'function' && mktVWait(s, t.proj)) || airDelay(t.proj.tk); queueEv(s, 'dir_res', wait, { pj: t.proj }, true);
         addLog(s, `「${t.proj.title}」 촬영을 마쳤다. 후반 작업에 들어간다. ${ymLater(s, wait)}쯤 공개된다.`, 'career');
         // 제작사 작품은 후반 작업에서 편집 방향을 정한다. 전속 감독은 몇 달 뒤 회사가 다음 작품을 맡긴다
         if (t.proj.tk !== 'short') queueEv(s, 'dir_edit', 0, { id: t.proj.id }, true);
@@ -387,10 +398,12 @@ E({
     if (pj.tk === 'short') { d.fest = U.pick(SHORT_FEST); d.prizeN = sc >= 72 ? '대상' : sc >= 65 ? '우수상' : ''; d.res = d.prizeN ? `${d.fest} ${d.prizeN}` : sc >= 58 ? `${d.fest} 본선 진출` : `${d.fest} 예선 탈락`; }
     else {
       //   v335: 같은 때 나온 실제 작품끼리 (market.js mktVMy) — 그 뒤 내 작품도 판에 올린다
-      const MV = typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null;
+      //   v336: 실제 작품의 감독 자리였으면 내 결과가 그 작품을 공개한다 (market.js mktVMine — 판에 따로 올리지 않는다)
+      const MW = pj.wid && typeof mktVMine === 'function' ? mktVMine(s, pj, sc) : null;
+      const MV = MW || (typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null);
       d.res = MV ? MV.res : filmRes(pj.tk, sc);
       if (MV) d.cmp = MV.line;
-      if (typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'dir' });
+      if (!MW && typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'dir' });
     }
     d.fee = pj.fee || 0; d.plsc = Math.round(sc);
     // 흥행 인센티브: 잘될수록 연출료의 일부를 더 받는다 (작가와 같은 셈법)

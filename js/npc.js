@@ -1774,7 +1774,7 @@ function npcCarry(s, ns) {
     for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
   }
   //   v329: 음원 차트(s.w.mk — market.js)의 주 번호도 옮긴다
-  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); if (typeof mktCarry === 'function') mktCarry(ns.w.mk, D); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
+  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); if (typeof mktCarry === 'function') mktCarry(ns.w.mk, D, ns.w); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
   //   v325: 다음 생에서 그 자리가 아니게 된 사람 (팀 기록 · 내 그룹 매니저 — 새로 생긴다)은 바로 정리 (켄고 다시 검수: 첫 1월까지 지난 생의 회사 소속으로 보였다)
   if (wOn(ns) && ns.people && typeof wPosYear === 'function') wPosYear(ns, calY(ns));
   // 창을 내려 둔 채 끝난 오디션 · 영입 후보(진짜 사람 'cand')는 정리한다 — 남아 있으면 같은 번호의 풀 기록이 자녀 인생 내내 어디에도 못 간다 (company.js coClean, 켄고 검수)
