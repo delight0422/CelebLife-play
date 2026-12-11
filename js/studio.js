@@ -647,6 +647,17 @@ function coWorkNews(s, d, f) {
 }
 // 연말: 올해 공개한 작품 중 가장 잘된 작품이 시상식 작품상을 받으면 회사 평판이 오른다
 function coVidYear(s, t) {
+  //   v337: 판이 켜져 있으면 작품상은 그해 실제 작품들과 겨룬 순위 (market.js mktVAwards — 영화는 영화상, 드라마 · OTT는 연기대상). 후보에 오른 해에는 시상식 창이 뜬다
+  if (typeof mktVAwMine === 'function' && mktVLive(s)) {
+    t.vyBest = null;
+    for (const x of mktVAwMine(s, 'me:co')) {
+      const show = x.show === '영화' ? '영화상' : '연기대상';
+      if (typeof cereSeen === 'function') cereSeen(s, x.show);
+      if (x.won) { t.awN++; t.f.video.rep = Math.min(100, t.f.video.rep + 3); award(s, `${show} 작품상 ${x.nm} (제작)`); addLog(s, `🏆 연말 ${show}에서 우리 회사 ${josa(x.nm, '이가')} 작품상을 받았다.`, 'good'); }
+      else addLog(s, `연말 ${show}에서 우리 회사 ${josa(x.nm, '이가')} 작품상 후보에 올랐다.`, 'career');
+    }
+    return;
+  }
   const b = t.vyBest; t.vyBest = null;
   if (!b) return;
   const show = b.kind === 'film' ? '영화상' : '드라마 시상식';

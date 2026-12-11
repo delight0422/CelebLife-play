@@ -420,6 +420,8 @@ E({
     dirReviewFx(s, d, sc, pj.tk === 'short' ? 0.3 : pj.tk === 'web' ? 0.6 : 1);
     t.works++; t.rep = U.clamp(t.rep + (sc - 52) / 4 + DIR_RV_REP[d.review], 0, 100);
     t.yearBest = Math.max(t.yearBest || 0, sc + DIR_RV_YB[d.review]);
+    //   v337: 시상식마다 따로 (market.js mktVYb — 드라마 · OTT · 웹드라마는 연기대상 연출상, 영화 · 단편은 영화상)
+    if (typeof mktVYb === 'function') mktVYb(t, pj.tk, sc + DIR_RV_YB[d.review], pj.title);
     const big = pj.tk !== 'short' && pj.tk !== 'web';
     // 신인감독상은 첫 큰 작품(드라마·OTT·영화)이 나온 뒤 1년 동안만 후보가 될 수 있다
     if (big && t.debutT == null) t.debutT = s.t;
@@ -505,7 +507,16 @@ INBOX.dir_side = {
 };
 // 연말 영화상: 신인감독상 · 감독상 · 작품상
 function dirAwards(s, t) {
-  const yb = t.yearBest || 0; t.yearBest = 0;
+  //   v337: 판이 켜져 있으면 후보 · 수상은 그해 실제 순위 (market.js mktVAwards — 영화상 작품상 · 감독상 · 신인감독상, 연기대상 작품상 · 연출상). 감독으로 활동하는 해에는 후보가 아니어도 영화상 창이 뜬다
+  if (typeof mktVAwMine === 'function' && mktVLive(s)) {
+    const L = mktVAwMine(s, 'me:dir'), had = (mktVAwards(s).my || {}).director || {};
+    t.yearBest = 0; delete t.yb;
+    cereSeen(s, '영화');
+    if (had.tv) cereSeen(s, '연기');
+    for (const x of L) { if (x.won) { award(s, x.name); if (x.cat === '신인감독상') t.rookie = true; } ceremony(s, x.show, me(s).name, x.cat, x.won, 'director', x.lab); }
+    return;
+  }
+  const yb = t.yearBest || 0; t.yearBest = 0; delete t.yb;
   if (!yb) return;
   const who = me(s).name, newbie = !t.rookie && t.debutT != null && s.t - t.debutT < 12;
   let cat = null, won = false;
@@ -844,6 +855,8 @@ function writerCredit(s, w, sc, pay) {
   jpopWork(s, 'writer', sc);
   t.made++; t.rep = U.clamp(t.rep + (sc - 52) / 4, 0, 100);
   t.yearBest = Math.max(t.yearBest || 0, sc);
+  //   v337: 시상식마다 따로 (market.js mktVYb — 연기대상 작가상 · 영화상 각본상)
+  if (typeof mktVYb === 'function') mktVYb(t, w.tk, sc, w.title);
   const big = w.tk !== 'web';
   const k = t.tier, WU = WRITER_UP;
   // 스타 작가는 큰 작품(드라마·OTT·영화)이 문턱을 두 번 넘어야 한다 (WU.hits)
@@ -853,7 +866,16 @@ function writerCredit(s, w, sc, pay) {
   return up;
 }
 function writerAwards(s, t) {
-  const yb = t.yearBest || 0; t.yearBest = 0;
+  //   v337: 판이 켜져 있으면 후보 · 수상은 그해 실제 순위 (market.js mktVAwards — 영화상 각본상 · 연기대상 작가상). 작가로 활동하는 해에는 후보가 아니어도 영화상 창이 뜬다
+  if (typeof mktVAwMine === 'function' && mktVLive(s)) {
+    const L = mktVAwMine(s, 'me:writer'), had = (mktVAwards(s).my || {}).writer || {};
+    t.yearBest = 0; delete t.yb;
+    cereSeen(s, '영화');
+    if (had.tv) cereSeen(s, '연기');
+    for (const x of L) { if (x.won) award(s, x.name); ceremony(s, x.show, me(s).name, x.cat, x.won, 'writer', x.lab); }
+    return;
+  }
+  const yb = t.yearBest || 0; t.yearBest = 0; delete t.yb;
   if (!yb || yb < 74) return;
   const won = yb >= 84;
   if (won) award(s, '영화상 각본상');

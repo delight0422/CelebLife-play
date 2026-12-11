@@ -535,6 +535,8 @@ function mktProdMonth(s) {
   const OP = mk.V.filter(v => !v.o && !v.my && v.at <= s.t);
   for (const v of OP) v.sc = Math.round(mktVScore(s, v, N));
   for (const v of OP) mktVOpen(s, v, N);
+  //   v337: 12월 — 연기대상 · 영화상 (직업의 12월이 이미 열었으면 그대로 — 내가 그 직업이 아니어도 업계의 수상 기록은 남는다)
+  if (calM(s) === 11) mktVAwards(s);
   mktVPlans(s, mk, N);
   mk.V = mk.V.filter(v => !v.o || s.t - v.at < MKV.keep);
 }
@@ -543,6 +545,8 @@ function mktVRows(s, n) {
   const R = [], L = (n.fw || []).slice(-3).reverse();
   if (L.length) R.push(['출연작', L.map(w => `${MKV.K[w[1]] ? MKV.K[w[1]].n : ''} 「${w[2]}」 (${w[0]}${w[3] ? ' · 주연' : ''}${w[4] >= MKV.hit ? ' · 흥행' : ''})`).join(' / ')]);
   if (n.bo) R.push(['데뷔', `${n.bo[0]}년 「${n.bo[1]}」에서 발탁`]);
+  //   v337: 연기대상 · 영화상 수상
+  if ((n.aw || []).length) R.push(['수상', n.aw.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `${a[0]} ${mktAwFull(a[1])}`).join(' · ')]);
   return R;
 }
 
@@ -742,4 +746,126 @@ function mktVBack(mk, v, P, nb) {
   v.c.splice(Math.min(my.xi || 0, v.c.length), 0, c);
   if (n && n.wy) n.wy[1]++;
   if (!c[2] && P && P[c[0]]) P[c[0]].vc = 1;
+}
+
+// ───── v337: 연기대상 · 영화상 — 후보 · 수상자는 그해 실제 작품의 실제 사람 ─────
+// 계획 (14-6 — 사용자 2026-12-11: "연기 쪽은 수상자를 줄이는 게 아니라 배우를 늘리는 게 안 낫나"): 예전에는 내 그해 최고 점수가 정해진 문턱을 넘으면 받았고 (video.js actorAwards · film.js dirAwards · writerAwards · studio.js coVidYear), 함께 오른 후보는 지어낸 이름이었다
+//   연기대상 (드라마 · OTT 시리즈 — 내 웹드라마도): 대상 · 작품상 · 연출상 · 작가상 · 최우수상 남녀 · 우수상 남녀 · 신인상 남녀 · 아역상
+//   영화상 (영화 — 내 단편도): 작품상 · 감독상 · 주연상 남녀 · 조연상 남녀 · 신인상 남녀 · 신인감독상 · 각본상
+//   집계: 지난해 12월 ~ 올해 11월에 공개된 작품 (12월에 직업의 한 달이 시상식을 열 때 12월 공개작은 아직 없다 — 다음 해로)
+//   사람마다 그해 점수 = 가장 잘된 한 작품의 (작품 점수 + 연기 평가 − 조연이면 sup). 연기 평가 = (연기 − 55) × pf를 pfLo~pfHi로 (내 쪽은 결과 창의 연기 평 — 대호평 +14 · 호평 +8 · 혹평 −8 · 대혹평 −14: 예전 yearBest와 같은 값)
+//     감독 · 작가: 작품 점수 + (연출 · 각본 − 55) × sf (내 쪽은 연출 평 — film.js DIR_RV_YB)
+//   상마다 후보는 위에서 다섯 (nom), 수상은 맨 위 한 사람
+//     연기대상: 대상 = 주연 가운데 맨 위. 최우수상 = 대상을 뺀 주연 가운데 성별마다 맨 위. 우수상 = 앞의 수상자를 뺀 모든 배우 (조연 포함) 가운데 성별마다 맨 위. 19세 미만은 아역상만 (예전 그대로 — kidNom 넘어야 후보 · kidWin 넘어야 수상)
+//     영화상: 주연상 = 주연 가운데, 조연상 = 조연 가운데 성별마다 맨 위
+//     신인상: 데뷔한 지 rk달 안 (또는 시기가 신인)이고 신인상을 받은 적 없는 배우. 신인감독상: 스태프 일을 시작한 지 rkS해 안이고 받은 적 없는 감독 (내 쪽은 예전 조건 그대로 — 배우: 성인이 된 뒤 세 편까지 · 감독: 첫 큰 작품 뒤 1년)
+//   업계 배우가 받으면: 수상 기록 (n.aw [해, 상 번호] · 세계의 사람 r.aw2 [해, 상 번호, '']) · 인기가 오른다 (pop). 감독 · 작가는 r.aw2만
+//   내 쪽 (열쇠 'me:actor' · 'me:dir' · 'me:writer' · 'me:co'): 직업의 12월이 mktVAwMine으로 읽어 시상식 창에 올린다. 군 복무 중 · 그만둔 활동은 후보에서 뺀다
+//   s.w.mk.va — 올해 것만: { y, tv: [상…], film: [상…] }, 상 = { k, t 상 이름 (창), a 프리미엄 · 팬의 열쇠, ci 기록 번호, n 후보 [[열쇠, 이름, 누구 (0 업계 · 1 나 · 2 내 회사), 작품 제목]…], w 수상한 열쇠들 }
+//   지난 수상: s.w.mk.YV[해] = [연기대상 대상, 드라마 작품상, 영화 작품상, 영화 감독상] 이름
+const MKW = {
+  nom: 5, sup: 6, pf: 0.35, pfLo: -12, pfHi: 14, sf: 0.2, rk: 24, rkS: 2, kid: 19, kidNom: 60, kidWin: 70,
+  pop: { dae: 6, topM: 4, topF: 4, excM: 3, excF: 3, newM: 3, newF: 3, kid: 2, leadM: 4, leadF: 4, supM: 3, supF: 3 },
+  tv: [['dae', '대상', '대상', 20], ['work', '작품상', '작품상', 21], ['dir', '연출상', '연출상', 22], ['wr', '작가상', '작가상', 23], ['topM', '남자 최우수상', '최우수상', 24], ['topF', '여자 최우수상', '최우수상', 25], ['excM', '남자 우수상', '우수상', 26], ['excF', '여자 우수상', '우수상', 27], ['newM', '남자 신인상', '신인상', 28], ['newF', '여자 신인상', '신인상', 29], ['kid', '아역상', '아역상', 30]],
+  film: [['work', '작품상', '작품상', 40], ['dir', '감독상', '감독상', 41], ['leadM', '남우주연상', '주연상', 42], ['leadF', '여우주연상', '주연상', 43], ['supM', '남우조연상', '조연상', 44], ['supF', '여우조연상', '조연상', 45], ['newM', '남자 신인상', '신인상', 46], ['newF', '여자 신인상', '신인상', 47], ['newDir', '신인감독상', '신인감독상', 48], ['wr', '각본상', '각본상', 49]],
+  newA: [28, 29, 46, 47], newD: 48, show: { tv: '연기', film: '영화' },
+};
+// 상 번호 → 온전한 이름 (검색 창 · 카드: '연말 가요 시상식 본상' · '연기대상 최우수상' · '영화상 남우주연상')
+function mktAwFull(ci) {
+  const t = MKW.tv.find(c => c[3] === ci), f = MKW.film.find(c => c[3] === ci);
+  if (t) return t[0] === 'dae' ? '연기대상' : `연기대상 ${t[1]}`;
+  if (f) return `영화상 ${f[1]}`;
+  return `연말 가요 시상식 ${mktAwName(ci)}`;
+}
+// 내 그해 최고를 적는다 (직업의 결과 창 — t.yb[tv · film] = [점수, 제목, 배역]). 종류: 영화 · 단편 → film, 그 밖 → tv
+//   배우 (ri가 있다)의 조연 · 단역은 업계 배우와 같이 sup만큼 뺀 값으로 견준다 (켄고 검수: 내 점수에는 배역 보너스가 있어 단역이 오히려 높게 나왔다)
+function mktVYb(t, tk, p, title, ri) { const sh = tk === 'film' || tk === 'short' ? 'film' : 'tv', v = p - (ri != null && ri < 2 ? MKW.sup : 0); t.yb = t.yb || {}; if (!t.yb[sh] || v > t.yb[sh][0]) t.yb[sh] = [Math.round(v * 10) / 10, title, ri == null ? 2 : ri]; }
+function mktVAwards(s) {
+  if (!mktVLive(s)) return null;
+  const mk = s.w.mk, y = calY(s);
+  if (mk.va && mk.va.y === y) return mk.va;
+  const N = {}, byP = {}, A = { tv: {}, film: {} }, D = { tv: {}, film: {} }, WR = { tv: {}, film: {} }, WK = { tv: {}, film: {} };
+  for (const n of s.npc.L) { N[n.id] = n; if (n.f === 'actor' && n.pi) byP[n.pi[0]] = n; }
+  const cl = (x, m) => U.clamp(((x || 55) - 55) * m, MKW.pfLo, MKW.pfHi), best = (M, k, e) => { if (!M[k] || e.p > M[k].p) M[k] = e; };
+  const alive = id => id && s.w.P[id] && s.w.P[id].st !== 2;
+  for (const v of mk.V) {
+    if (!v.o || v.sc == null || !(v.at >= s.t - 12 && v.at < s.t) || !(v.k === 'drama' || v.k === 'ott' || v.k === 'film')) continue;
+    const sh = v.k === 'film' ? 'film' : 'tv', mine = v.me === 'co' ? 'me:co' : v.me === 'dir' ? 'me:dir' : null;
+    best(WK[sh], mine || 'w:' + v.id, { k: mine || 'w:' + v.id, nm: `「${v.n}」`, p: v.sc, w: '', who: v.me === 'co' ? 2 : v.me === 'dir' ? 1 : 0 });
+    for (const c of v.c) {
+      const r = s.w.P[c[0]], n = (c[2] && N[c[2]]) || byP[c[0]];
+      if (!r || r.st === 2 || !n || n.f !== 'actor') continue;
+      const a = mktVLv(s, c[0], 'acting') || n.sk || 35;
+      best(A[sh], n.id, { k: n.id, nm: n.n, g: r.g, lead: !!c[1], p: v.sc + cl(a, MKW.pf) - (c[1] ? 0 : MKW.sup), w: v.n, who: 0, kid: y - r.by < MKW.kid,
+        rk: (n.ph === 'rookie' || npcD0(s, n) >= s.t - MKW.rk) && !(n.aw || []).concat(r.aw2 || []).some(z => MKW.newA.includes(z[1])) });
+    }
+    if (alive(v.d)) { const r = s.w.P[v.d]; best(D[sh], v.d, { k: 'p:' + v.d, nm: r.n, p: v.sc + cl(mktVLv(s, v.d, 'direct'), MKW.sf), w: v.n, who: 0, rk: r.sy != null && r.sy >= y - MKW.rkS && !(r.aw2 || []).some(z => z[1] === MKW.newD) }); }
+    if (alive(v.wr)) { const r = s.w.P[v.wr]; best(WR[sh], v.wr, { k: 'p:' + v.wr, nm: r.n, p: v.sc + cl(mktVLv(s, v.wr, 'script'), MKW.sf), w: v.n, who: 0 }); }
+  }
+  //   내 쪽: 지금 하고 있는 활동만 (군 복무 중에는 직업의 한 달이 돌지 않아 상을 받을 수 없다 — 자리만 차지하지 않게)
+  const T = s.tracks || {}, act = j => !s.army && typeof trackOn === 'function' && trackOn(s, j) && T[j].st === 'active', on = j => act(j) && T[j].yb, p0 = me(s), a0 = age(s);
+  //   업데이트한 저장의 첫 12월: 그해 결과가 예전 값 (t.yearBest)에만 있으면 그것으로 (제목은 그해 기록에서 — 켄고 검수)
+  const old = (j, re) => { const t = T[j]; if (!act(j) || t.yb || !(t.yearBest > 0)) return; const w = (s.works || []).filter(x => x && x.y === y && re.test(x.by || '')).sort((a, b) => (b.sc || 0) - (a.sc || 0))[0]; if (w) t.yb = { [/영화/.test(w.type || '') ? 'film' : 'tv']: [t.yearBest, w.title, /주연|연출|각본/.test(w.by) ? 2 : 1] }; };
+  old('actor', /주연|조연|단역/); old('director', /연출/); old('writer', /^각본$/);
+  for (const sh of ['tv', 'film']) {
+    if (on('actor') && T.actor.yb[sh]) { const b = T.actor.yb[sh]; A[sh]['me'] = { k: 'me:actor', nm: actName(s, 'actor'), g: p0.g, lead: b[2] === 2, p: b[0], w: b[1], who: 1, kid: a0 < MKW.kid, rk: a0 >= MKW.kid && !T.actor.rookie && (T.actor.adultWorks || 0) <= 3 }; }
+    if (on('director') && T.director.yb[sh]) { const b = T.director.yb[sh]; D[sh]['me'] = { k: 'me:dir', nm: p0.name, p: b[0], w: b[1], who: 1, rk: !T.director.rookie && T.director.debutT != null && s.t - T.director.debutT < 12 }; }
+    if (on('writer') && T.writer.yb[sh]) { const b = T.writer.yb[sh]; WR[sh]['me'] = { k: 'me:writer', nm: p0.name, p: b[0], w: b[1], who: 1 }; }
+  }
+  const out = { y, tv: [], film: [], my: {} }, top = L => L.slice().sort((a, b) => b.p - a.p).slice(0, MKW.nom);
+  //   내 그해 최고는 여기서 비운다 (한 해에 한 번 — 군 복무 중 · 쉬는 중이라 후보에서 빠진 해의 값이 다음 해로 넘어가지 않게: 켄고 검수). 그해 어느 시상식에 작품이 있었는지만 남긴다 (out.my — 직업의 12월이 창을 띄울 때 읽는다)
+  for (const j of ['actor', 'director', 'writer']) if (T[j] && T[j].yb) { if (act(j)) out.my[j] = { tv: T[j].yb.tv ? 1 : 0, film: T[j].yb.film ? 1 : 0 }; delete T[j].yb; }
+  const cat = (sh, key, L, win) => {
+    const def = MKW[sh].find(c => c[0] === key), X = top(L);
+    if (!X.length) return null;
+    const c = { k: key, t: def[1], a: def[2], ci: def[3], n: X.map(x => [x.k, x.nm, x.who, x.w || '']), w: win === false ? [] : [X[0].k] };
+    out[sh].push(c);
+    return win === false ? null : X[0];
+  };
+  const G = [['M', '남'], ['F', '여']];
+  {
+    const L = Object.values(A.tv), ad = L.filter(x => !x.kid), got = [], kids = L.filter(x => x.kid && x.p >= MKW.kidNom).sort((a, b) => b.p - a.p);
+    const d = cat('tv', 'dae', ad.filter(x => x.lead)); if (d) got.push(d);
+    cat('tv', 'work', Object.values(WK.tv)); cat('tv', 'dir', Object.values(D.tv)); cat('tv', 'wr', Object.values(WR.tv));
+    for (const g of G) { const w = cat('tv', 'top' + g[0], ad.filter(x => x.lead && x.g === g[1] && !got.includes(x))); if (w) got.push(w); }
+    for (const g of G) { const w = cat('tv', 'exc' + g[0], ad.filter(x => x.g === g[1] && !got.includes(x))); if (w) got.push(w); }
+    for (const g of G) cat('tv', 'new' + g[0], ad.filter(x => x.rk && x.g === g[1]));
+    cat('tv', 'kid', kids, kids.length ? kids[0].p >= MKW.kidWin : false);
+  }
+  {
+    const L = Object.values(A.film);
+    cat('film', 'work', Object.values(WK.film)); cat('film', 'dir', Object.values(D.film));
+    for (const g of G) cat('film', 'lead' + g[0], L.filter(x => x.lead && x.g === g[1]));
+    for (const g of G) cat('film', 'sup' + g[0], L.filter(x => !x.lead && x.g === g[1]));
+    for (const g of G) cat('film', 'new' + g[0], L.filter(x => x.rk && x.g === g[1]));
+    cat('film', 'newDir', Object.values(D.film).filter(x => x.rk)); cat('film', 'wr', Object.values(WR.film));
+  }
+  //   상의 차례는 표 (MKW.tv · MKW.film)대로
+  for (const sh of ['tv', 'film']) out[sh].sort((a, b) => a.ci - b.ci);
+  //   업계 수상자에게 적는다
+  for (const sh of ['tv', 'film']) for (const c of out[sh]) for (const k of c.w) {
+    const n = N[k], pid = n ? n.pi && n.pi[0] : k.slice(0, 2) === 'p:' ? k.slice(2) : null, r = pid && s.w.P[pid];
+    if (n) { n.aw = (n.aw || []).concat([[y, c.ci]]); if (MKW.pop[c.k]) n.pop = U.clamp((n.pop || 1) + MKW.pop[c.k], 1, 99); }
+    if (r && (n || k.slice(0, 2) === 'p:')) r.aw2 = (r.aw2 || []).concat([[y, c.ci, '']]);
+  }
+  const nm = (sh, key) => { const c = out[sh].find(z => z.k === key), z = c && c.w.length ? c.n.find(q => q[0] === c.w[0]) : null; return z ? z[1] : ''; };
+  mk.YV = mk.YV || {};
+  mk.YV[y] = [nm('tv', 'dae'), nm('tv', 'work'), nm('film', 'work'), nm('film', 'dir')];
+  mk.va = out;
+  return out;
+}
+// 내가 후보에 오른 상들 (key: 'me:actor' · 'me:dir' · 'me:writer' · 'me:co') → [{ show '연기' · '영화', cat 프리미엄 · 팬의 열쇠, lab 상 이름 (창), name 기록에 남는 이름, won, k }]
+function mktVAwMine(s, key) {
+  const A = mktVAwards(s), out = [];
+  if (!A) return out;
+  for (const sh of ['tv', 'film']) for (const c of A[sh]) if (c.n.some(x => x[0] === key)) {
+    out.push({ show: MKW.show[sh], cat: c.a, lab: c.t, name: sh === 'tv' ? (c.k === 'dae' ? '연기대상' : `연기대상 ${c.a}`) : `영화상 ${c.t}`, won: c.w.includes(key), k: c.k, nm: c.n.find(x => x[0] === key)[1] });
+  }
+  return out;
+}
+// 시상식 창에 올릴 꼴 (music.js award_show — show: '연기' · '영화'): [{ t 상 이름, n [[이름, 누구, 작품]…], w 수상자 이름들, me 내가 후보인가 }]
+function mktVAwShow(s, show, y) {
+  const A = s.w && s.w.mk && s.w.mk.va, sh = show === '연기' ? 'tv' : show === '영화' ? 'film' : null;
+  if (!A || A.y !== y || !sh) return null;
+  return A[sh].map(c => ({ t: c.t, n: c.n.map(x => [x[1], x[2], x[3]]), w: c.w.map(k => (c.n.find(x => x[0] === k) || [])[1]).filter(Boolean), ww: c.w.map(k => (c.n.find(x => x[0] === k) || [])[3] || ''), me: c.n.some(x => x[2]) }));
 }

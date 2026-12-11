@@ -143,7 +143,7 @@ function srPHTML(s, id) {
   if (aw.length) h += srSec('대회 상', aw.length) + `<ul class="sr-ul">${aw.slice().sort((a, b) => b - a).map(c => `<li>${U.esc(srAwLine(c))}</li>`).join('')}</ul>`;
   //   v330: 가요 시상식 (팀으로 받은 상 — r.aw2 [해, 상 차례, 팀 이름])
   const aw2 = (r && r.aw2) || [];
-  if (aw2.length && typeof mktAwName === 'function') h += srSec('시상식', aw2.length) + `<ul class="sr-ul">${aw2.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `<li>${U.esc(`${a[0]} 연말 가요 시상식 ${mktAwName(a[1])}${a[2] ? ` (${a[2]})` : ''}`)}</li>`).join('')}</ul>`;
+  if (aw2.length && typeof mktAwName === 'function') h += srSec('시상식', aw2.length) + `<ul class="sr-ul">${aw2.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `<li>${U.esc(`${a[0]} ${typeof mktAwFull === 'function' ? mktAwFull(a[1]) : '연말 가요 시상식 ' + mktAwName(a[1])}${a[2] ? ` (${a[2]})` : ''}`)}</li>`).join('')}</ul>`;
   const past = r ? srPastLines(s, r) : [];
   if (past.length) h += srSec('지난 일', past.length) + `<ul class="sr-ul">${past.map(t => `<li>${U.esc(t)}</li>`).join('')}</ul>`;
   if (x) h += `<div class="sr-more"><button type="button" class="btn sm primary" data-pinfo="${U.esc(id)}">자세히 ›</button><span class="hint">내가 만난 사람이에요. 특기 · 성격은 정보 창에서 봐요.</span></div>`;

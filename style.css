@@ -2402,3 +2402,10 @@ button.mkc-r { width: 100%; font: inherit; color: inherit; text-align: left; cur
 button.mkc-r:hover { border-color: var(--violet); }
 .aw-nom.me.win { background: var(--violet); border-color: var(--violet); color: #fff; }
 .aw-badge { white-space: nowrap; flex: none; }
+/* v337: 연기대상 · 영화상 — 내가 후보가 아닌 상은 수상자만 한 줄씩 */
+.aw-list { border: 1px solid var(--line); border-radius: 14px; padding: 2px var(--sp-3); margin-bottom: var(--sp-2); }
+.aw-li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 7px 0; border-bottom: 1px solid var(--line); }
+.aw-li:last-child { border-bottom: 0; }
+.aw-li-w { font-size: var(--fs-3); color: var(--ink); text-align: right; }
+.aw-li-w small { font-size: var(--fs-2); color: var(--muted); margin-left: 4px; }
+.aw-nom small { font-weight: 400; opacity: .75; }

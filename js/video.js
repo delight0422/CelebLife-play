@@ -337,7 +337,11 @@ E({
     earn(s, d.fee, '출연료');
     t.works++; if (age(s) >= 19) t.adultWorks = (t.adultWorks || 0) + 1;
     const big = d.review === '연기 대호평' ? 1 : d.review === '연기 대혹평' ? -1 : 0;
-    t.yearBest = Math.max(t.yearBest || 0, sc + ({ '연기 대호평': 14, '연기 호평': 8, '연기 혹평': -8, '연기 대혹평': -14 })[d.review] || 0);
+    //   v337: 그해 최고 (연기 평을 더한 값)를 시상식마다 따로 적는다 (market.js mktVYb — 드라마 · OTT · 웹드라마는 연기대상, 영화는 영화상). 뮤직비디오는 세지 않는다
+    //     '무난한 연기'면 더할 값이 없어 그해 최고가 0이 되던 것도 고침 (sc + undefined)
+    const ybv = sc + (({ '연기 대호평': 14, '연기 호평': 8, '연기 혹평': -8, '연기 대혹평': -14 })[d.review] || 0);
+    t.yearBest = Math.max(t.yearBest || 0, ybv);
+    if (!T.mv && typeof mktVYb === 'function') mktVYb(t, pj.tk, ybv, pj.title, pj.ri);
     // 등급: 좋은 평과 성적이 쌓이면 한 칸씩 오른다. 위로 갈수록 팬과 배역 크기도 따라와야 한다 (ACT_UP)
     const k = t.tier, AU = ACT_UP, fameOK = k < 6 && totalFans(s) >= AU.fans[k] && (k < 5 || p.tal.star >= AU.star);
     d.up = !T.mv && fameOK && pj.ri >= AU.ri[k] && big >= 0 && (sc >= AU.b[k] || (d.good && sc >= AU.a[k]));
@@ -423,7 +427,15 @@ E({
 // 연말 연기대상: 그해 가장 좋았던 작품 점수로 정한다
 function actorAwards(s, t) {
   cereSeen(s, '연기');
-  const yb = t.yearBest || 0; t.yearBest = 0;
+  //   v337: 판이 켜져 있으면 후보 · 수상은 그해 실제 작품의 실제 배우들과 겨룬 순위 (market.js mktVAwards — 연기대상 · 영화상). 영화가 있었던 해에는 영화상 창도
+  if (typeof mktVAwMine === 'function' && mktVLive(s)) {
+    const who = actName(s, 'actor'), L = mktVAwMine(s, 'me:actor'), had = (mktVAwards(s).my || {}).actor || {};
+    t.yearBest = 0; delete t.yb;
+    if (had.film) cereSeen(s, '영화');
+    for (const x of L) { if (x.won) { award(s, x.name); if (x.cat === '신인상') t.rookie = true; } ceremony(s, x.show, who, x.cat, x.won, 'actor', x.lab); }
+    return;
+  }
+  const yb = t.yearBest || 0; t.yearBest = 0; delete t.yb;
   if (!yb) return;
   const who = actName(s, 'actor');
   // 성인이 되기 전에는 아역상. 신인상은 성인이 된 뒤 첫 작품 세 편까지 (아역 때 작품은 세지 않는다)
