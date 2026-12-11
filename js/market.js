@@ -238,6 +238,7 @@ function mktAwards(s) {
 //   그해 성적 = 차트에 든 주의 화력 합 + pa × 음반 판매. 한 해에 곡을 몇 번 냈느냐로 크게 흔들려서 (컴백은 달마다 주사위 — 한 번도 못 내는 해가 열에 하나), 판정은 최근 두 해를 6 : 4로 섞은 값으로 한다 (n.ye — 자기 최고 n.yb도 이 값의 최고)
 //   내리막이면 예전처럼 달마다 팬이 빠지고 (npc.js NPC_FAN.ch.fall), 솔로 가수 · 밴드는 내리막이 한 해 넘게 이어지면 은퇴 · 해체를 굴린다 (npcMonth — 그 주사위는 그대로, 내리막이 되는 까닭만 성적으로 바뀌었다). 성적이 다시 오르면 내리막에서 나온다 (예전에는 한번 내리막이면 끝이었다)
 //   쉬는 중인 가수는 돌아올 때의 시기(n.ph0)만 바꿔 둔다
+//   v332 (사용자 2026-12-12: "시기에 제 2의 전성기(내리막 이후에 다시 전성기 조건을 충족한 경우) 개념을 추가해줘"): 내리막을 한 번이라도 겪은 가수(n.fl)가 다시 전성기 조건을 채우면 '제2의 전성기' (peak2 — 효과는 전성기와 같고 이름만 다르다. 그 뒤에 다시 내리막을 거쳐 또 올라와도 같은 이름). 소식은 내리막 한 번에 한 번만 (n.fl 1 → 2 — 켄고 검수: 제2의 전성기 ↔ 꾸준히 활동 중을 오갈 때마다 뜨지 않게)
 const MKP = { pa: 10, minM: 10, mix: [0.6, 0.4], top: 0.2, keep: 0.7, half: 0.5, lo: 0.85, loN: 2, loA: 36, up: 1.15, rk: 18, riseA: 60 };
 //   첫 해 (켄고 검수): 집계가 열 달이 안 되는 해 (새 인생의 첫 12월 · 업데이트한 저장의 첫 12월 — s.w.mk.t0 차트를 적기 시작한 달, s.w.mk.p0 성적을 세기 시작한 달)는 판정하지 않는다 — 몇 달 치 성적으로 줄 세우면 다음 해에 모두가 '올랐다'가 된다
 //     처음 판정하는 가수 (자기 최고가 아직 없음)는 예전 주사위의 내리막을 그대로 둔다 (자기 최고와 견줄 수 없어 모두 내리막에서 나오면 솔로 · 밴드의 은퇴가 두세 해 멈춘다)
@@ -254,13 +255,16 @@ function mktPhases(s, yr) {
       const age = s.t - npcD0(s, n), e0 = n.ye || 0, first = n.yb == null, prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph;
       n.y1 = x.y1; n.ye = e; n.yb = Math.max(n.yb || 0, e);
       if (low < 1 - MKP.lo) n.lo = (n.lo || 0) + 1; else delete n.lo;
-      const ph = age <= MKP.rk && prev === 'rookie' ? 'rookie' : e < MKP.half * n.yb || ((n.lo || 0) >= MKP.loN && age > MKP.loA) ? 'fall' : hi < MKP.top && e > 0 && e >= MKP.keep * n.yb ? 'peak'
+      const p1 = age <= MKP.rk && prev === 'rookie' ? 'rookie' : e < MKP.half * n.yb || ((n.lo || 0) >= MKP.loN && age > MKP.loA) ? 'fall' : hi < MKP.top && e > 0 && e >= MKP.keep * n.yb ? 'peak'
         : first && prev === 'fall' ? 'fall' : prev === 'rookie' || (e0 > 0 && e > e0 * MKP.up) || (prev === 'rise' && age <= MKP.riseA) ? 'rise' : 'mid';
+      if (p1 === 'fall' || prev === 'fall') n.fl = 1;
+      const ph = p1 === 'peak' && n.fl ? 'peak2' : p1;
       if (n.ph === 'rest') { n.ph0 = ph; return; }
       if (ph === n.ph) return;
       const was = n.ph;
       npcPhase(s, n, ph);
-      if (ph === 'fall' && (was === 'peak' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
+      if (ph === 'fall' && (was === 'peak' || was === 'peak2' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
+      if (ph === 'peak2' && n.fl === 1) { n.fl = 2; npcNews(s, n, '제2의 전성기를 맞았다.'); }
     });
   }
 }

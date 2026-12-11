@@ -30,7 +30,7 @@ const NPC_FIDS = Object.keys(NPC_F);
 // 성격: 야심(경쟁 · 디스) · 성실(꾸준히 활동) · 사고뭉치(논란 · 열애설) · 다정(응원 · 협업) · 조용함(공백)
 const NPC_PS = { amb: '야심가', dil: '성실파', trb: '사고뭉치', kind: '다정한 사람', shy: '조용한 사람' };
 //   v331: mid — 꾸준히 활동 중 (가수만: 전성기도 내리막도 아닌 해 — market.js mktPhases)
-const NPC_PH = { rookie: '신인', rise: '떠오르는 중', mid: '꾸준히 활동 중', peak: '전성기', fall: '내리막', rest: '쉬는 중' };
+const NPC_PH = { rookie: '신인', rise: '떠오르는 중', mid: '꾸준히 활동 중', peak: '전성기', peak2: '제2의 전성기', fall: '내리막', rest: '쉬는 중' };
 // v285: 업계 인물의 소속사는 게임 속 실제 회사(data.js AGENCIES — 그 분야의 한국 회사)다 — (업계 인물 소속 이름을 실제 기획사 목록으로 맞출까 묻자) 사용자: "진짜 목록으로 맞춘다"
 //   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델은 모델 에이전시. 웹툰 · 웹소설 작가는 소속이 없다('')
 //   넷에 하나는 예전처럼 '소속 없음'이다. 연습생 풀에서 데뷔한 아이돌 그룹 · 솔로 가수는 데려간 기획사 소속이다 (tpDebut)
@@ -247,7 +247,7 @@ const NPC_CT = {
 function npcD0(s, n) {
   if (n.d0 == null) {
     const y = calY(s), r = wOn(s) && n.pi && n.pi[0] ? s.w.P[n.pi[0]] : null;
-    const ys = NPC_F[n.f].team ? n.by : r && r.ys != null ? r.ys : y - ({ rookie: 1, rise: 4, mid: 8, peak: 8, fall: 13 }[n.ph] || 6);
+    const ys = NPC_F[n.f].team ? n.by : r && r.ys != null ? r.ys : y - ({ rookie: 1, rise: 4, mid: 8, peak: 8, peak2: 13, fall: 13 }[n.ph] || 6);
     n.d0 = s.t - Math.max(0, y - ys) * 12 - U.int(0, 11);
   }
   return n.d0;
@@ -530,7 +530,7 @@ const NPC_FAN = { a: 3.6, a0: 3.3, f0: 8000, g: 0.114, star: 45, ch: { fall: 0.0
 //     지금 값: 아이돌 가운데 15만 · 위 25% 44만 · 위 10% 89만 (v330 15 · 42 · 80) · 솔로 14 · 25 · 46만 (16 · 40 · 68) · 밴드 2.4 · 6 · 14만 (3.7 · 9.4 · 20.5) · 차트 1 · 10 · 50 · 100위 화력 133 · 38 · 11 · 5.1만 (112 · 38 · 12 · 5.4)
 //     솔로 · 밴드의 위쪽이 예전보다 작다 — 맞추지 않고 기록만 (14-11)
 //   am: 데뷔한 달을 아직 모를 때 (예전 저장의 첫 달 · 팬 수를 처음 채울 때) 시기로 어림하는 달 수
-const NPC_FR = { ts: { solo: 1.6, band: 1.5 }, up: 48, h0: 12, hk: 2.4, hp: 40, dn: 1.5, lo: -8, p0: 38, pw: 25, q: 4, am: { rookie: 9, rise: 36, mid: 72, peak: 72, fall: 132, rest: 60 } };
+const NPC_FR = { ts: { solo: 1.6, band: 1.5 }, up: 48, h0: 12, hk: 2.4, hp: 40, dn: 1.5, lo: -8, p0: 38, pw: 25, q: 4, am: { rookie: 9, rise: 36, mid: 72, peak: 72, peak2: 132, fall: 132, rest: 60 } };
 function npcPot(n) { return n.sk + (n.st != null ? (n.st - 50) * 0.5 : 0); }
 function npcFresh(n) {
   const R = NPC_FR, a = (n.am != null ? n.am : R.am[n.ph] || 48) / (R.ts[n.f] || 1), pot = npcPot(n), qm = R.q * U.clamp((pot - R.p0) / R.pw, 0, 1), hold = Math.max(R.h0, R.h0 + (pot - R.hp) * R.hk);
@@ -3076,7 +3076,7 @@ function wFix(s) {
   wEnsure(s);
   const y = calY(s);
   //   기록마다 그 기록 id로 정한 난수로 만든다 (처음 연 뒤 저장하기 전에 다시 열어도 같은 멤버 나이 · 성별 — 켄고 검수)
-  for (const n of s.npc.L) if (NPC_F[n.f] && (!n.pi || !n.pi.length || n.pi.some(id => !s.w.P[id]))) npcSeeded(n.id + ':w', () => wPpl(s, n, n.pi, NPC_F[n.f].team ? n.by : y - ({ rookie: 0, rise: 3, mid: 7, peak: 7, fall: 12, rest: 5 }[n.ph] || 0)));
+  for (const n of s.npc.L) if (NPC_F[n.f] && (!n.pi || !n.pi.length || n.pi.some(id => !s.w.P[id]))) npcSeeded(n.id + ':w', () => wPpl(s, n, n.pi, NPC_F[n.f].team ? n.by : y - ({ rookie: 0, rise: 3, mid: 7, peak: 7, peak2: 12, fall: 12, rest: 5 }[n.ph] || 0)));
 }
 // 세계의 크기 (봇 · 시험에서 본다): 사람 수(지금 활동 · 은퇴 · 세상을 떠남) · 끝난 활동 수 · 기록마다 글자 수
 function wStat(s) {

@@ -63,7 +63,7 @@ function lbMakeAct(s, t, n) {
   return npcSeeded(n.id + ':lb', () => {
     const type = n.f === 'band' ? 'band' : n.io ? 'idol' : 'ssw', fans = Math.round(npcFans(n)), ids = [];
     const base = U.clamp(Math.round(22 + Math.log10(Math.max(100, fans)) * 7 + 6 * npcZ(n) + LB_SK), 18, 88);
-    const act = type === 'band' ? Math.max(0, calY(s) - n.by) : ({ rookie: 0, rise: 3, mid: 7, peak: 7, fall: 12 }[n.ph] || 0) + U.int(0, 2);
+    const act = type === 'band' ? Math.max(0, calY(s) - n.by) : ({ rookie: 0, rise: 3, mid: 7, peak: 7, peak2: 12, fall: 12 }[n.ph] || 0) + U.int(0, 2);
     (type === 'band' ? npcMb(s, n).slice(0, NPC_PARTS.length) : [n.n]).forEach((nm, i) => {
       const k0 = type === 'band' ? NPC_PARTS[i] : type === 'ssw' ? U.pick(['guitar', 'guitar', 'keyboard']) : 'vocal';
       // v290: 지난번에 보고 정리되지 않은 후보(창이 닫히지 않고 사라졌을 때)는 없는 것으로 본다 — 같은 번호로 다시 만들면 같은 사람으로 덮인다 (켄고 검수)
