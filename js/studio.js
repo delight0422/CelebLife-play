@@ -562,16 +562,23 @@ function coVScore(s, t, pj) {
 function coVRev(s, t, pj, sc) {
   const B = pj.bud, D = DIST[pj.dist], T = DIST_T[D.tier], r = Math.min(4, Math.pow(2, (sc - 62) / 12)), L = [];
   const seqF = pj.seq ? 1 + U.clamp((pj.seq.prevSc - 60) / 40, 0, 0.5) * (pj.seq.n === 2 ? 1 : 0.6) : 1;
-  let res;
+  let res, mv = null, rsc = sc;
   if (pj.kind === 'film') {
-    const aud = Math.min(1.7e7, Math.round(B / FM_TICKET * r * T.pow * seqF / 100) * 100);
+    //   v335: 같은 때 개봉작과 관객을 나눈다 (market.js mktVMy — 제작비에서 나온 관객 수에 경쟁 배수만 곱한다. 극장 수익도 그만큼)
+    const aud0 = Math.min(1.7e7, Math.round(B / FM_TICKET * r * T.pow * seqF / 100) * 100);
+    mv = typeof mktVMy === 'function' ? mktVMy(s, 'film', sc, aud0) : null;
+    const aud = mv ? mv.r : aud0;
     res = `관객 ${fmtFans(aud)}`;
     L.push([`극장 수익 (배급 수수료 ${Math.round(T.fee * 100)}% 뗌)`, aud * FM_TICKET * (1 - T.fee)], ['VOD·해외 판매', B * 0.2 * Math.min(r, 3)]);
   } else if (pj.kind === 'drama') {
-    res = filmRes('drama', sc + (T.pow - 1) * 10);
+    //   판에는 방송사 힘을 더한 점수로 올린다 (rsc — 시청률이 그 점수에서 나왔으니 경쟁작으로서의 세기도 같게. 켄고 검수)
+    rsc = U.clamp(sc + (T.pow - 1) * 10, 0, 100);
+    mv = typeof mktVMy === 'function' ? mktVMy(s, 'drama', sc + (T.pow - 1) * 10) : null;
+    res = mv ? mv.res : filmRes('drama', sc + (T.pow - 1) * 10);
     L.push(['방영권', B * 0.6 * T.pow], ['간접광고', B * 0.1], [`해외·OTT 판매 (수수료 ${Math.round(T.fee * 100)}% 뗌)`, B * 0.45 * Math.min(r, 3) * seqF * (1 - T.fee)]);
   } else if (pj.kind === 'ott') {
-    res = filmRes('ott', sc);
+    mv = typeof mktVMy === 'function' ? mktVMy(s, 'ott', sc) : null;
+    res = mv ? mv.res : filmRes('ott', sc);
     L.push([`OTT 구매 (제작비·출연료 + 이윤 ${Math.round((T.margin - 1) * 100)}%)`, (B + pj.up) * T.margin]);
     if (sc >= 75) L.push(['흥행 보너스', B * 0.1 * (sc - 75) / 5]);
   } else {
@@ -580,7 +587,7 @@ function coVRev(s, t, pj, sc) {
     L.push(['플랫폼 구매', B * 0.75], [`조회수 광고 수익 (수수료 ${Math.round(T.fee * 100)}% 뗌)`, views * 30 * (1 - T.fee)]);
   }
   for (const x of L) x[1] = Math.round(x[1] / 1e5) * 1e5;
-  return { L, res, total: L.reduce((a, x) => a + x[1], 0) };
+  return { L, res, mv, rsc, total: L.reduce((a, x) => a + x[1], 0) };
 }
 E({
   id: 'co_vres', cat: '작품 성적', title: '우리 회사 작품 공개', tag: 'career', ledA: (s, d) => `${vKindN(d.pj.kind)} 「${d.pj.title}」 공개`,
@@ -589,6 +596,9 @@ E({
   init(s, d) {
     const t = coT(s), pj = d.pj, V = V_KIND[pj.kind], p = me(s);
     const sc = d.sc = coVScore(s, t, pj), R = coVRev(s, t, pj, sc);
+    //   v335: 경쟁작을 말하는 문장 · 내 회사 작품도 판에 올린다 (market.js mktVReg)
+    if (R.mv) d.cmp = R.mv.line;
+    if (pj.kind !== 'web' && typeof mktVReg === 'function') mktVReg(s, pj.kind, R.rsc, R.mv, { title: pj.title, genre: pj.genre, me: 'co' });
     //   v333: 흥행작에 나온 무명 배우는 정식 배우로 데뷔한다 (market.js mktBreakout)
     if (typeof mktBreakout === 'function') { try { mktBreakout(s, 'actor', sc, coVCast(pj).map(c => [c.id, c.role === 'lead' ? 1 : 0]), pj.title, vKindN(pj.kind), true); } catch (e) { console.warn('무명의 데뷔를 건너뛴다', e); } }
     d.res = R.res; d.L = R.L; d.rev = R.total; d.cost = pj.bud + pj.up + (pj.ent || 0); d.profit = d.rev - d.cost;
@@ -606,11 +616,11 @@ E({
     coAuto(t).want.video = true;
     for (const id of [pj.dir, ...coVCast(pj).map(c => c.id)]) { const x = id && id !== 'me' && s.people[id]; if (x) bond(s, x, sc >= 60 ? U.int(2, 6) : U.int(-4, 1)); }
     addWork(s, { type: `${V.n} 제작`, title: pj.title, by: pj.dir === 'me' ? '제작·연출' : '제작', sc, note: `${t.name} · ${d.res}`, pay: 0 });
-    if (pj.writer === 'me') d.wup = writerCredit(s, { title: pj.title, tk: pj.kind }, sc);
+    if (pj.writer === 'me') d.wup = writerCredit(s, { title: pj.title, tk: pj.kind, note: d.res }, sc);
     if (!t.vfirst) { t.vfirst = true; milestone(s, `${age(s)}세에 「${t.name}」의 첫 작품 ${V.n} ${josa(`「${pj.title}」`, '을를')} 공개했다.`); }
     if (pj.kind === 'film' && sc >= 80 && !t.vhit) { t.vhit = true; milestone(s, `${age(s)}세에 우리 회사 영화 ${josa(`「${pj.title}」`, '이가')} ${d.res}을 모았다.`); }
   },
-  text: (s, d) => { const pj = d.pj, D = DIST[pj.dist]; return `${vKindN(pj.kind)} ${josa(`「${pj.title}」`, '이가')} ${D.ch === 'film' ? `${D.n.replace(/ ?배급$/, '')} 배급으로 개봉했다` : D.ch === 'tv' ? `${D.n}에서 방영됐다` : `${D.n}에서 공개됐다`}.\n\n${d.res}${d.review ? ` · ${d.review}` : ''}\n\n${d.L.map(([n, v]) => `· ${n} ${fmtWon(v)}`).join('\n')}\n들어온 돈 ${fmtWon(d.rev)} · 쓴 돈 ${fmtWon(d.cost)} (제작비 ${fmtWon(pj.bud)} + 각본·연출·출연료 ${fmtWon(pj.up)})\n${d.profit >= 0 ? `남은 돈 ${fmtWon(d.profit)}` : `손해 ${fmtWon(-d.profit)}`}` + wupText(s, d); },
+  text: (s, d) => { const pj = d.pj, D = DIST[pj.dist]; return `${vKindN(pj.kind)} ${josa(`「${pj.title}」`, '이가')} ${D.ch === 'film' ? `${D.n.replace(/ ?배급$/, '')} 배급으로 개봉했다` : D.ch === 'tv' ? `${D.n}에서 방영됐다` : `${D.n}에서 공개됐다`}.\n\n${d.res}${d.review ? ` · ${d.review}` : ''}${d.cmp ? `\n${d.cmp}.` : ''}\n\n${d.L.map(([n, v]) => `· ${n} ${fmtWon(v)}`).join('\n')}\n들어온 돈 ${fmtWon(d.rev)} · 쓴 돈 ${fmtWon(d.cost)} (제작비 ${fmtWon(pj.bud)} + 각본·연출·출연료 ${fmtWon(pj.up)})\n${d.profit >= 0 ? `남은 돈 ${fmtWon(d.profit)}` : `손해 ${fmtWon(-d.profit)}`}` + wupText(s, d); },
   // v174: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 들어온 돈 · 쓴 돈은 정산서로
   html: (s, d) => d.sc != null && d.L && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, coWorkNews(s, d, 'video')) : '',
   news: (s, d) => coWorkNews(s, d, 'video'),
@@ -624,7 +634,7 @@ function coWorkNews(s, d, f) {
   const dn = pj.dir === 'me' ? '' : (s.people[pj.dir] || {}).name, lead = coVCastN(s, pj, 'lead'), hit = d.sc >= 75, low = d.sc < 45, film = D.ch === 'film';
   const heads = hit ? [`${co} 제작 ${Q}, ${R}`, `${Q} ${R}…${co} 웃었다`] : low ? [`${co} 제작 ${Q}, ${R}에 그쳐`, `${co}의 ${Q}…아쉬운 성적`] : [`${co} 제작 ${K} ${Q} 공개…${R}`, `${K} ${Q}, ${R}`];
   const body = [
-    `${josa(co, '이가')} 제작한 ${pj.genre ? pj.genre + ' ' : ''}${K} ${josa(Q, '이가')} ${film ? `${D.n.replace(/ ?배급$/, '')} 배급으로 개봉했다` : D.ch === 'tv' ? `${D.n}에서 방영됐다` : `${D.n}에서 공개됐다`}. 작품은 ${newsOut(R)}.`,
+    `${josa(co, '이가')} 제작한 ${pj.genre ? pj.genre + ' ' : ''}${K} ${josa(Q, '이가')} ${film ? `${D.n.replace(/ ?배급$/, '')} 배급으로 개봉했다` : D.ch === 'tv' ? `${D.n}에서 방영됐다` : `${D.n}에서 공개됐다`}. 작품은 ${newsOut(R, d.cmp)}.`,
     [pj.dir === 'me' ? `연출은 ${me(s).name} 대표가 직접 맡았다.` : dn ? `연출은 ${dn} 감독이 맡았다.` : '', pj.writer === 'me' ? `각본도 ${me(s).name} 대표가 썼다.` : '', lead && lead !== '-' ? `${an ? '주인공 목소리는' : '주연은'} ${josa(lead, '이가')} 맡았다.` : '', pj.seq && pj.seq.n > 1 ? `${josa(Q, '은는')} ${pj.seq.base ? `'${pj.seq.base}'의 ` : ''}${pj.seq.n}번째 이야기다.` : ''].filter(Boolean).join(' '),
   ];
   const ts = [[an ? '🎨' : '🎬', R, newsTone(d.sc)]];
@@ -913,7 +923,7 @@ function coARev(s, t, pj, sc) {
   const B = pj.bud, A = A_KIND[pj.kind], D = DIST[pj.dist], T = DIST_T[D.tier], r = Math.min(4, Math.pow(2, (sc - 62) / 12)), L = [];
   const seqF = pj.seq ? 1 + U.clamp((pj.seq.prevSc - 60) / 40, 0, 0.5) * (pj.seq.n === 2 ? 1 : 0.6) : 1;
   const srcF = pj.src && pj.src.fans ? 1 + U.clamp(Math.log10(pj.src.fans) - 5, 0, 1) * 0.3 : 1;
-  let res;
+  let res, mv = null;
   if (pj.kind === 'film') {
     const aud = Math.min(4e6, Math.round(B / FM_TICKET * Math.min(r, 3) * T.pow * seqF * 0.85 / 100) * 100);
     res = `관객 ${fmtFans(aud)}`;
@@ -922,7 +932,8 @@ function coARev(s, t, pj, sc) {
     res = `최고 시청률 ${U.clamp((sc - 35) / 6, 0.3, 9).toFixed(1)}%`;
     L.push(['방영권', B * 0.35 * T.pow], [`해외·OTT 판매 (수수료 ${Math.round(T.fee * 100)}% 뗌)`, B * 0.45 * Math.min(r, 3) * seqF * (1 - T.fee)]);
   } else if (pj.kind === 'ott') {
-    res = filmRes('ott', sc);
+    mv = typeof mktVMy === 'function' ? mktVMy(s, 'ott', sc) : null;
+    res = mv ? mv.res : filmRes('ott', sc);
     L.push([`OTT 구매 (제작비·계약금 + 이윤 ${Math.round((T.margin - 1) * 100)}%)`, (B + pj.up) * T.margin]);
     if (sc >= 75) L.push(['흥행 보너스', B * 0.1 * (sc - 75) / 5]);
   } else {
@@ -932,7 +943,7 @@ function coARev(s, t, pj, sc) {
   }
   L.push(['굿즈·캐릭터 라이선스', B * A.goods * Math.min(r, 3) * srcF]);
   for (const x of L) x[1] = Math.round(x[1] / 1e5) * 1e5;
-  return { L, res, total: L.reduce((a, x) => a + x[1], 0) };
+  return { L, res, mv, total: L.reduce((a, x) => a + x[1], 0) };
 }
 E({
   id: 'co_ares', cat: '애니 성적', title: '우리 회사 애니 공개', tag: 'career', ledA: (s, d) => `${aKindN(d.pj.kind)} 「${d.pj.title}」 공개`,
@@ -941,6 +952,9 @@ E({
   init(s, d) {
     const t = coT(s), pj = d.pj, A = A_KIND[pj.kind], p = me(s);
     const sc = d.sc = coAScore(s, t, pj), R = coARev(s, t, pj, sc);
+    //   v335: 내 회사 애니도 판에 올린다 (OTT 순위의 줄에 선다 — market.js mktVReg)
+    if (R.mv) d.cmp = R.mv.line;
+    if (pj.kind !== 'web' && typeof mktVReg === 'function') mktVReg(s, 'anime', sc, R.mv, { title: pj.title, genre: pj.genre, me: 'co', k: 'anime' });
     //   v333: 흥행작에 나온 무명 성우는 정식 성우로 데뷔한다 (market.js mktBreakout)
     if (typeof mktBreakout === 'function') { try { mktBreakout(s, 'voice', sc, coVCast(pj).map(c => [c.id, c.role === 'lead' ? 1 : 0]), pj.title, aKindN(pj.kind), true); } catch (e) { console.warn('무명의 데뷔를 건너뛴다', e); } }
     d.res = R.res; d.L = R.L; d.rev = R.total; d.cost = pj.bud + pj.up + (pj.ent || 0); d.profit = d.rev - d.cost;
@@ -961,7 +975,7 @@ E({
     if (!t.afirst) { t.afirst = true; milestone(s, `${age(s)}세에 「${t.name}」의 첫 애니 ${josa(`「${pj.title}」`, '을를')} 공개했다.`); }
     if (pj.kind === 'film' && sc >= 80 && !t.ahit) { t.ahit = true; milestone(s, `${age(s)}세에 우리 회사 극장판 애니 ${josa(`「${pj.title}」`, '이가')} ${d.res}을 모았다.`); }
   },
-  text: (s, d) => { const pj = d.pj, D = DIST[pj.dist]; return `${aKindN(pj.kind)} ${josa(`「${pj.title}」`, '이가')} ${D.ch === 'film' ? `${D.n.replace(/ ?배급$/, '')} 배급으로 개봉했다` : D.ch === 'tv' ? `${D.n}에서 방영됐다` : `${D.n}에서 공개됐다`}.\n\n${d.res}${d.review ? ` · ${d.review}` : ''}\n\n${d.L.map(([n, v]) => `· ${n} ${fmtWon(v)}`).join('\n')}\n들어온 돈 ${fmtWon(d.rev)} · 쓴 돈 ${fmtWon(d.cost)} (제작비 ${fmtWon(pj.bud)} + 원작·연출·작화팀·성우 ${fmtWon(pj.up)})\n${d.profit >= 0 ? `남은 돈 ${fmtWon(d.profit)}` : `손해 ${fmtWon(-d.profit)}`}` + wupText(s, d); },
+  text: (s, d) => { const pj = d.pj, D = DIST[pj.dist]; return `${aKindN(pj.kind)} ${josa(`「${pj.title}」`, '이가')} ${D.ch === 'film' ? `${D.n.replace(/ ?배급$/, '')} 배급으로 개봉했다` : D.ch === 'tv' ? `${D.n}에서 방영됐다` : `${D.n}에서 공개됐다`}.\n\n${d.res}${d.review ? ` · ${d.review}` : ''}${d.cmp ? `\n${d.cmp}.` : ''}\n\n${d.L.map(([n, v]) => `· ${n} ${fmtWon(v)}`).join('\n')}\n들어온 돈 ${fmtWon(d.rev)} · 쓴 돈 ${fmtWon(d.cost)} (제작비 ${fmtWon(pj.bud)} + 원작·연출·작화팀·성우 ${fmtWon(pj.up)})\n${d.profit >= 0 ? `남은 돈 ${fmtWon(d.profit)}` : `손해 ${fmtWon(-d.profit)}`}` + wupText(s, d); },
   // v174: 결과 창을 인터넷 기사로 (studio.js coWorkNews)
   html: (s, d) => d.sc != null && d.L && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, coWorkNews(s, d, 'anime')) : '',
   news: (s, d) => coWorkNews(s, d, 'anime'),

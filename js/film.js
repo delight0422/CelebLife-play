@@ -385,7 +385,13 @@ E({
     d.review = dirReview(dirPerf(p, T.demand) + (pj.edit === 'art' ? 6 : 0) + dmPerf(s, pj.tk));
     dmGain(s, pj.genre, pj.tk, 5);
     if (pj.tk === 'short') { d.fest = U.pick(SHORT_FEST); d.prizeN = sc >= 72 ? '대상' : sc >= 65 ? '우수상' : ''; d.res = d.prizeN ? `${d.fest} ${d.prizeN}` : sc >= 58 ? `${d.fest} 본선 진출` : `${d.fest} 예선 탈락`; }
-    else d.res = filmRes(pj.tk, sc);
+    else {
+      //   v335: 같은 때 나온 실제 작품끼리 (market.js mktVMy) — 그 뒤 내 작품도 판에 올린다
+      const MV = typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null;
+      d.res = MV ? MV.res : filmRes(pj.tk, sc);
+      if (MV) d.cmp = MV.line;
+      if (typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'dir' });
+    }
     d.fee = pj.fee || 0; d.plsc = Math.round(sc);
     // 흥행 인센티브: 잘될수록 연출료의 일부를 더 받는다 (작가와 같은 셈법)
     if (d.fee) { const hit = U.clamp((sc - 62) / 25, 0, 1.2); if (hit) d.bonus = Math.round(d.fee * hit * 0.6 / 1e5) * 1e5; }
@@ -417,11 +423,11 @@ E({
     if (t.works === 1) milestone(s, `${age(s)}세에 ${T.n} ${josa(`「${pj.title}」`, '으로')} 첫 연출작을 냈다.`);
     if (d.up && t.tier >= 5) milestone(s, `${age(s)}세에 ${josa(`「${pj.title}」`, '으로')} ${josa(DIR_TIERS[t.tier], '이가')} 되었다.`);
     // 내가 쓴 각본이면 작가로서의 성과도 함께 남는다
-    if (pj.writer === 'me') d.wup = writerCredit(s, pj, sc);
+    if (pj.writer === 'me') d.wup = writerCredit(s, Object.assign({}, pj, { note: d.res }), sc);
     // 대작이 크게 잘되면 몇 달 뒤 부가 판권(해외 배급·VOD 등) 수익이 들어온다
     if (big && d.fee && sc >= 76) queueEv(s, 'dir_ip', U.int(3, 8), { t: pj.title, fee: d.fee, sc }, true);
   },
-  text: (s, d) => `${DIR_PJ[d.pj.tk].n} ${josa(`「${d.pj.title}」`, "이가")} 공개됐다.\n\n${d.res} · ${d.review}\n한국 팬 ${sgnFans(d.gain + (d.boom || 0))}${d.fee ? ` · 연출료 ${fmtWon(d.fee)}` : d.pj.tk === 'short' ? ' · 연출료 없음 (내 돈으로 찍은 단편영화)' : ''}${d.bonus ? ` · ${d.fest ? '상금' : '흥행 인센티브'} ${fmtWon(d.bonus)}` : ''}${d.sale ? ` · ${d.buyer}에 상영권 판매 ${fmtWon(d.sale)}` : ''}` + dirReviewText(d) + (d.up ? `\n\n이 작품으로 '${DIR_TIERS[s.tracks.director.tier]}' 소리를 듣게 됐다.` : '') + wupText(s, d),
+  text: (s, d) => `${DIR_PJ[d.pj.tk].n} ${josa(`「${d.pj.title}」`, "이가")} 공개됐다.\n\n${d.res} · ${d.review}${d.cmp ? `\n${d.cmp}.` : ''}\n한국 팬 ${sgnFans(d.gain + (d.boom || 0))}${d.fee ? ` · 연출료 ${fmtWon(d.fee)}` : d.pj.tk === 'short' ? ' · 연출료 없음 (내 돈으로 찍은 단편영화)' : ''}${d.bonus ? ` · ${d.fest ? '상금' : '흥행 인센티브'} ${fmtWon(d.bonus)}` : ''}${d.sale ? ` · ${d.buyer}에 상영권 판매 ${fmtWon(d.sale)}` : ''}` + dirReviewText(d) + (d.up ? `\n\n이 작품으로 '${DIR_TIERS[s.tracks.director.tier]}' 소리를 듣게 됐다.` : '') + wupText(s, d),
   // v174: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 기사는 사실만, 반응은 댓글(영상 댓글), 얻은 것은 토스트로
   html: (s, d) => d.sc != null && d.res && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.dir_res.news(s, d)) : '',
   news(s, d) {
@@ -435,7 +441,7 @@ E({
       : [`${A} 신작 ${Q} 공개…${R}`, `${T.n} ${Q}, ${R}`];
     const body = [
       sh ? `${josa(A, '이가')} 연출한 단편영화 ${josa(Q, '이가')} ${d.fest}${d.prizeN ? `에서 ${josa(d.prizeN, '을를')} 받았다` : pass ? ' 본선에 올랐다' : ' 예선에서 떨어졌다'}.`
-        : `${josa(A, '이가')} 연출한 ${pj.genre ? pj.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${pj.tk === 'film' ? '개봉했다' : '공개됐다'}. 작품은 ${newsOut(R)}.`,
+        : `${josa(A, '이가')} 연출한 ${pj.genre ? pj.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${pj.tk === 'film' ? '개봉했다' : '공개됐다'}. 작품은 ${newsOut(R, d.cmp)}.`,
       [pj.writer === 'me' ? `각본도 ${josa(A, '이가')} 직접 썼다.` : '', cast.length ? `${josa(cast.join(', '), '이가')} 출연했다.` : '', d.buyer ? `${d.buyer}에 상영권이 팔렸다.` : ''].filter(Boolean).join(' '),
       rv === '연출 대호평' && !sh ? '명장면을 풀이하는 영상이 온라인에서 퍼지고 있다.' : rv === '연출 대혹평' && !sh ? `${A}의 이름을 붙인 패러디 영상이 온라인에 돌고 있다.` : '',
     ];
@@ -765,18 +771,22 @@ E({
     const dir = pickIndustry(s, '연출감독');
     // 작품 점수: 원고 완성도가 가장 크고, 맡은 감독과 운은 조금만 (완성도 좋음이면 대개 잘된다)
     d.dir = dir.name; d.sc = U.clamp(sc.q * 0.65 + lv(dir, 'direct') * 0.15 + 15 + (sc.genre === s.trendTV.drama ? 5 : 0) + U.normal(0, 5), 0, 100);
-    d.res = filmRes(sc.tk, d.sc);
+    //   v335: 같은 때 나온 실제 작품끼리 (market.js mktVMy) — 그 뒤 내 작품도 판에 올린다
+    const MV = typeof mktVMy === 'function' ? mktVMy(s, sc.tk, d.sc) : null;
+    d.res = MV ? MV.res : filmRes(sc.tk, d.sc);
+    if (MV) d.cmp = MV.line;
+    if (typeof mktVReg === 'function') mktVReg(s, sc.tk, d.sc, MV, { title: sc.title, genre: sc.genre, me: 'writer' });
     d.bonus = scriptBonus(sc, d.sc, d.fix);
     if (d.bonus) earn(s, d.bonus, '흥행 인센티브', 'writer');
     d.t = sc.title; d.tk = sc.tk; d.by = sc.by;
     // 각본 수정 작품은 기록에만 남는다 (등급·연말 각본상은 내가 쓴 원고로만)
     if (d.fix) { addWork(s, { type: `${DIR_PJ[sc.tk].n} 각본 수정`, title: sc.title, by: '각본 수정', sc: d.sc, note: d.res, pay: (sc.price || 0) + (d.bonus || 0) }); const t = s.tracks.writer; if (t && t.st === 'active') t.rep = U.clamp(t.rep + (d.sc - 55) / 8, 0, 100); }
-    else d.up = writerCredit(s, { title: sc.title, tk: sc.tk }, d.sc, (sc.price || 0) + (d.bonus || 0));
+    else d.up = writerCredit(s, { title: sc.title, tk: sc.tk, note: d.res }, d.sc, (sc.price || 0) + (d.bonus || 0));
     // 크게 잘되면 몇 달 뒤 2차 판권(웹툰·OST·굿즈·해외 리메이크 등) 수익이 들어온다. 원작자인 내 원고만
     if (!d.fix && d.sc >= 74) queueEv(s, 'script_ip', U.int(3, 8), { id: sc.id, sc: d.sc }, true);
   },
   title: (s, d) => d.fix ? '손본 원고가 작품으로' : '내 원고가 작품으로',
-  text: (s, d) => (d.fix ? `내가 손본 ${DIR_PJ[d.tk].n} ${josa(`「${d.t}」`, "이가")} 공개됐다. 원작 ${d.by} 작가, 연출 ${d.dir} 감독.` : `내가 쓴 ${DIR_PJ[d.tk].n} ${josa(`「${d.t}」`, "이가")} 공개됐다. 연출은 ${d.dir} 감독.`) + `\n\n${d.res}${d.bonus ? ` · 흥행 인센티브 ${fmtWon(d.bonus)}` : ''}` + (d.up ? `\n\n이 작품으로 '${WRITER_TIERS[s.tracks.writer.tier]}' 소리를 듣게 됐다.` : ''),
+  text: (s, d) => (d.fix ? `내가 손본 ${DIR_PJ[d.tk].n} ${josa(`「${d.t}」`, "이가")} 공개됐다. 원작 ${d.by} 작가, 연출 ${d.dir} 감독.` : `내가 쓴 ${DIR_PJ[d.tk].n} ${josa(`「${d.t}」`, "이가")} 공개됐다. 연출은 ${d.dir} 감독.`) + `\n\n${d.res}${d.bonus ? ` · 흥행 인센티브 ${fmtWon(d.bonus)}` : ''}${d.cmp ? `\n${d.cmp}.` : ''}` + (d.up ? `\n\n이 작품으로 '${WRITER_TIERS[s.tracks.writer.tier]}' 소리를 듣게 됐다.` : ''),
   // v174: 결과 창을 인터넷 기사로 (ui.js newsEvHTML)
   html: (s, d) => d.sc != null && d.t && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.script_res.news(s, d)) : '',
   news(s, d) {
@@ -784,8 +794,8 @@ E({
     const heads = d.fix ? [`${T.n} ${Q} 공개…${R}`, `${d.dir} 감독의 ${Q}, ${R}`]
       : hit ? [`${A}의 ${Q}, ${R}`, `${A} 각본 ${Q} 흥행…${R}`] : low ? [`${A}의 ${Q}, ${R}에 그쳐`, `${A} 각본 ${Q}…아쉬운 성적`] : [`${A} 각본 ${Q} 공개…${R}`, `${T.n} ${Q}, ${R}`];
     const body = [
-      d.fix ? `${T.n} ${josa(Q, '이가')} ${d.tk === 'film' ? '개봉했다' : '공개됐다'}. 원작은 ${d.by} 작가가 썼고, 각본 수정은 ${josa(A, '이가')} 맡았다. 작품은 ${newsOut(R)}.`
-        : `${josa(A, '이가')} 쓴 ${sc.genre ? sc.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${d.tk === 'film' ? '개봉했다' : '공개됐다'}. 작품은 ${newsOut(R)}.`,
+      d.fix ? `${T.n} ${josa(Q, '이가')} ${d.tk === 'film' ? '개봉했다' : '공개됐다'}. 원작은 ${d.by} 작가가 썼고, 각본 수정은 ${josa(A, '이가')} 맡았다. 작품은 ${newsOut(R, d.cmp)}.`
+        : `${josa(A, '이가')} 쓴 ${sc.genre ? sc.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${d.tk === 'film' ? '개봉했다' : '공개됐다'}. 작품은 ${newsOut(R, d.cmp)}.`,
       d.dir ? `연출은 ${d.dir} 감독이 맡았다.` : '',
     ];
     const ts = [['🎬', R, newsTone(d.sc)]];

@@ -288,7 +288,7 @@ function mktCarry(mk, D) {
   if (mk.bw != null) mk.bw += D * 4;
   //   v333: 차트를 적기 시작한 달 · 업계 작품의 달 번호도 옮긴다
   for (const k of ['t0', 'p0']) if (mk[k] != null) mk[k] += D;
-  for (const v of mk.V || []) for (const k of ['t0', 'sh', 'at']) if (v[k] != null) v[k] += D;
+  for (const v of mk.V || []) { for (const k of ['t0', 'sh', 'at']) if (v[k] != null) v[k] += D; if (v.me) v.me = 'old'; }
 }
 // ── 화면: '이번 주 차트' (달을 넘기는 화면의 음원 차트 상자 → 버튼. ui.js) ──
 // 보여 주는 주: 내 쪽 곡이 가장 멀리 간 주 (이달에 낸 곡이 있으면 이달 첫 주 · 아니면 지난달 마지막 주)
@@ -433,11 +433,12 @@ function mktVScore(s, v, N) {
 function mktVFw(n, y, v, lead) { (n.fw = n.fw || []).push([y, v.k, v.n, lead ? 1 : 0, v.sc]); if (n.fw.length > MKV.fw) n.fw.splice(0, n.fw.length - MKV.fw); }
 // 공개: 점수 · 성적 · 참여 기록 · 출연작 · 소식 · 무명의 데뷔
 function mktVOpen(s, v, N) {
-  const K = MKV.K[v.k], y = calY(s), sc = v.sc = Math.round(mktVScore(s, v, N)), hit = sc >= MKV.hit, big = sc >= MKV.big, by = v.k === 'anime' ? [v.d || null].concat(v.a || []) : [v.d || null, v.wr || null];
+  const K = MKV.K[v.k], y = calY(s), sc = v.sc != null ? v.sc : (v.sc = Math.round(mktVScore(s, v, N))), hit = sc >= MKV.hit, big = sc >= MKV.big, by = v.k === 'anime' ? [v.d || null].concat(v.a || []) : [v.d || null, v.wr || null];
   v.o = 1;
   for (const c of v.c) if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc;
-  if (v.k === 'drama') v.r = Math.round(U.clamp((sc - 30) / 3.5, 0.6, 32) * 10) / 10;
-  else if (v.k === 'film') v.r = typeof filmAud === 'function' ? filmAud(sc) : 0;
+  //   v335: 성적은 같은 때 나온 작품끼리 (mktVResult — 드라마 시청률 · 영화 관객 · OTT 순위)
+  const RS = mktVResult(s, v.k, sc, v.at, v.id);
+  if (RS) v.r = RS.r;
   msCredit(s, by, hit);
   for (const c of v.c) {
     const n = c[2] && N[c[2]];
@@ -519,7 +520,10 @@ function mktProdMonth(s) {
   mktVFill(s, mk);
   for (const n of s.npc.L) N[n.id] = n;
   if (!mk.vs) { mk.vs = 1; for (let i = 1; i <= 9; i++) mktVPlans(s, mk, N, s.t + i); }
-  for (const v of mk.V.slice()) if (!v.o && v.at <= s.t) mktVOpen(s, v, N);
+  //   v335: 이달 공개작의 점수를 먼저 모두 낸 뒤 성적을 셈한다 (같은 달 공개작끼리 서로를 본다)
+  const OP = mk.V.filter(v => !v.o && v.at <= s.t);
+  for (const v of OP) v.sc = Math.round(mktVScore(s, v, N));
+  for (const v of OP) mktVOpen(s, v, N);
   mktVPlans(s, mk, N);
   mk.V = mk.V.filter(v => !v.o || s.t - v.at < MKV.keep);
 }
@@ -529,4 +533,60 @@ function mktVRows(s, n) {
   if (L.length) R.push(['출연작', L.map(w => `${MKV.K[w[1]] ? MKV.K[w[1]].n : ''} 「${w[2]}」 (${w[0]}${w[3] ? ' · 주연' : ''}${w[4] >= MKV.hit ? ' · 흥행' : ''})`).join(' / ')]);
   if (n.bo) R.push(['데뷔', `${n.bo[0]}년 「${n.bo[1]}」에서 발탁`]);
   return R;
+}
+
+// ───── v335: 같은 때 나온 작품끼리 (시청률 · 관객 · OTT 순위) ─────
+// 계획 (14-6): 예전에는 드라마 시청률 · 영화 관객 · OTT 순위가 그 작품의 점수 하나로 정해졌다 (같은 때 나온 다른 작품이 없었다). 이제 같은 때 나온 실제 작품끼리 나눈다 — 업계 작품도 · 내 작품도
+//   드라마: 방영을 두 달로 본다 — 이달과 지난달에 시작한 다른 드라마가 경쟁작. 영화: 이달 개봉작 + 지난달 개봉작 (절반만)
+//     경쟁작의 힘 S = Σ 2^((점수 - base) / k) (제작사 수입의 흥행 배수와 같은 꼴). 시청률 · 관객 = 예전 식 × m, m = S0 × (1 + c) / (S + S0 × c) (lo~hi로 묶음)
+//     S0: 평소 경쟁작의 힘 (영화 — 한 달 1.33편 + 지난달 절반, 편마다 평균 1.145. 드라마 — 잰 값: 새 세계 5년의 경쟁작 힘이 세계에 따라 1.9~2.6). 경쟁작이 평소만큼이면 예전 값 그대로, 두 배면 0.8배, 없으면 1.25배
+//     경쟁이 평소보다 셌으면 (m이 hot 아래) 결과 글에 '쟁쟁한 경쟁작과 맞붙었다'
+//   OTT: 지난 여섯 달에 나온 모든 작품 (드라마 · 영화 · 애니 · OTT 시리즈 — 플랫폼에 올라 있는 것들)과 줄 세운다. 다른 작품은 나온 지 한 달마다 4점씩 식는다. 순위 = 1 + 나보다 뜨거운 작품 수, 10위를 넘으면 '10위 밖'
+//     (예전: 80점 넘으면 1위 · 70점 2~5위 · 58점 5~15위 · 그 아래 20위 밖 — 주사위. 실제 작품으로 줄 세우면 80점 1~2위 · 70점 3위쯤 · 58점 9위쯤 · 그 아래는 10위 밖
+//      — 줄 선 작품이 스물네 편쯤이라 20위까지 세면 거의 모두 순위 안이다. 그래서 10위까지만 순위로 보인다: 순위에 드는 문턱이 예전 (58점)과 비슷하다)
+//   내 작품: 성적을 낼 때 이 판의 경쟁작과 견주고 (mktVMy — video.js actor_res · film.js dir_res · script_res · studio.js coVRev · coARev), 그 뒤 판에 올린다 (mktVReg — me: 어느 직업으로 한 작품인가). 다음 달 업계 작품의 경쟁작이 된다
+//     (이달 먼저 공개된 업계 작품은 내 작품을 보지 못했다 — 업계 작품은 달을 넘길 때, 내 작품은 그 뒤 결과 창에서 셈한다)
+//   첫 기준값은 세계-설계.md 12장 (밸런스는 14-11)
+const MKC = { base: 63, k: 12, S0: { drama: 2.3, film: 2.29 }, c: 3, lo: 0.8, hi: 1.25, old: 0.5, ott: { m: 5, cool: 4, out: 10 }, hot: 0.92 };
+// 같은 때 경쟁작 (그 종류 · 이달과 지난달에 나온 것 · 점수가 난 것 · 자기는 빼고)
+function mktVRivals(s, k, at, id) { const V = s.w && s.w.mk && s.w.mk.V; return V ? V.filter(v => v.k === k && v.id !== id && v.sc != null && v.at <= at && v.at >= at - 1) : []; }
+function mktVMul(s, k, at, id) {
+  const S0 = MKC.S0[k];
+  if (!S0 || !mktVOn(s) || !s.w.mk || !s.w.mk.V) return 1;
+  //   판이 막 켜진 달 (예전 저장의 첫 달 — 공개된 업계 작품이 아직 하나도 없다)은 경쟁작이 없는 것이 아니다: 예전 값 그대로 (켄고 검수)
+  if (!s.w.mk.V.some(v => v.o && !v.me)) return 1;
+  const S = mktVRivals(s, k, at, id).reduce((a, v) => a + (k === 'film' && v.at < at ? MKC.old : 1) * Math.pow(2, (v.sc - MKC.base) / MKC.k), 0);
+  return U.clamp(S0 * (1 + MKC.c) / (S + S0 * MKC.c), MKC.lo, MKC.hi);
+}
+function mktVRate(sc, m) { return Math.round(U.clamp(U.clamp((sc - 30) / 3.5, 0.6, 32) * m, 0.6, 32) * 10) / 10; }
+// OTT 순위: { rank, top — 1위 작품 (내가 1위면 2위 작품), n 줄 선 작품 수 }
+function mktOttRank(s, sc, at, id) {
+  const V = s.w && s.w.mk && s.w.mk.V, O = MKC.ott;
+  const L = (V || []).filter(v => v.id !== id && v.sc != null && v.at <= at && v.at >= at - O.m).map(v => [v.sc - O.cool * (at - v.at), v]).sort((a, b) => b[0] - a[0]);
+  return { rank: 1 + L.filter(x => x[0] > sc).length, top: L.length ? L[0][1] : null, n: L.length };
+}
+// 한 작품의 성적: { r 숫자 (드라마 시청률 % · 영화 관객 수 · OTT 순위), m 경쟁 배수, res 문장, line 경쟁작을 말하는 문장 (없으면 '') }. aud: 관객 수를 따로 셈한 쪽 (제작사 — 제작비에서)은 그 값에 m만 곱한다
+function mktVResult(s, k, sc, at, id, aud) {
+  const q = v => `「${v.n}」`;
+  if (k === 'ott') {
+    const R = mktOttRank(s, sc, at, id), out = R.rank > MKC.ott.out;
+    return { r: R.rank, m: 1, res: `OTT 주간 순위 ${out ? MKC.ott.out + '위 밖' : R.rank + '위'}`, line: !R.top ? '' : R.rank > 1 ? `그 주 1위는 ${josa(q(R.top), '이가')} 차지했다` : `${josa(q(R.top), '이가')} 2위로 뒤를 이었다` };
+  }
+  if (k !== 'drama' && k !== 'film') return null;
+  const m = mktVMul(s, k, at, id), L = mktVRivals(s, k, at, id).filter(v => v.r != null).sort((a, b) => b.sc - a.sc).slice(0, 2), tone = L.length && m <= MKC.hot ? ' 쟁쟁한 경쟁작과 맞붙었다' : '';
+  if (k === 'drama') {
+    const r = mktVRate(sc, m);
+    return { r, m, res: `최고 시청률 ${r.toFixed(1)}%`, line: L.length ? `같은 때 방영한 ${L.map(v => `${josa(q(v), '은는')} ${(+v.r).toFixed(1)}%`).join(', ')}였다.${tone}`.replace(/\.$/, '') : '' };
+  }
+  const r = Math.min(1.7e7, Math.round((aud != null ? aud : typeof filmAud === 'function' ? filmAud(sc) : 0) * m / 100) * 100);
+  return { r, m, res: `관객 ${fmtFans(r)}`, line: L.length ? `같은 때 개봉한 ${L.map(v => `${josa(q(v), '은는')} ${fmtFans(v.r)}`).join(', ')}을 모았다.${tone}`.replace(/\.$/, '') : '' };
+}
+// 내 작품의 성적 (드라마 · OTT · 영화만 — 그 밖은 null: 부른 쪽이 예전 식을 쓴다)
+function mktVMy(s, tk, sc, aud) { return mktVOn(s) && s.w.mk && s.w.mk.V && (tk === 'drama' || tk === 'ott' || tk === 'film') ? mktVResult(s, tk, sc, s.t, null, aud) : null; }
+// 내 작품을 판에 올린다 (o: { title, genre, me 직업, k 판에 올릴 종류 — 애니는 'anime' }). R: mktVMy의 결과 (없어도 된다 — 순위 없이 올린다)
+function mktVReg(s, tk, sc, R, o) {
+  if (!mktVOn(s) || !s.w.mk || !s.w.mk.V || !o || !o.title || !MKV.K[o.k || tk]) return;
+  const mk = s.w.mk, v = { id: 'm' + (mk.vc = (mk.vc || 0) + 1).toString(36), k: o.k || tk, n: o.title, g: o.genre || '', t0: s.t, sh: s.t, at: s.t, o: 1, sc: Math.round(sc), c: [], me: o.me || 'me' };
+  if (R && R.r != null) v.r = R.r;
+  mk.V.push(v);
 }

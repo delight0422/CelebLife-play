@@ -3140,7 +3140,8 @@ const NEWS_OUT = ['팝콘일보', '스테이지K', '엔터픽', '데일리스타
 const NEWS_SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '한'], NEWS_GIV = ['수진', '민호', '지은', '현우', '서연', '도윤', '하늘', '태희', '유진', '성민', '예린', '준서'];
 function newsQ(t, p) { return p ? josa(`'${t}'`, p) : `'${t}'`; }
 // 작품 기사 (v174): 성적 글('최고 시청률 12.3%' · '관객 120만 명' · 'OTT 주간 순위 20위 밖')을 문장으로, 점수로 토스트 색
-function newsOut(res) { return /밖$/.test(res) ? `${res.replace(/\s*\S+ 밖$/, '')} 20위 안에는 들지 못했다` : `${josa(res, '을를')} 기록했다`; }
+//   v335: cmp — 같은 때 나온 경쟁작을 말하는 문장 (market.js mktVResult의 line. 있으면 이어 붙인다)
+function newsOut(res, cmp) { return (/밖$/.test(res) ? res.replace(/\s*(\S+) 밖$/, ' $1 안에는 들지 못했다') : `${josa(res, '을를')} 기록했다`) + (cmp ? `. ${cmp}` : ''); }
 function newsTone(sc) { return sc >= 65 ? 'g' : sc < 45 ? 'b' : ''; }
 // 작품 기사의 등급 오름 토스트
 function newsUp(what, n) { return ['🏅', `${what} 등급 ↑ · ${n}`, 'g']; }

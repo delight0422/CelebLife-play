@@ -311,7 +311,11 @@ E({
     d.oldSchool = pf.old;
     d.review = perf > ACT_BIG.hi ? '연기 대호평' : perf > 12 ? '연기 호평' : perf > -5 ? '무난한 연기' : perf > ACT_BIG.lo ? '연기 혹평' : '연기 대혹평';
     d.good = /호평/.test(d.review); d.bad = /혹평/.test(d.review);
-    d.res = T.mv ? `조회수 ${fmtFans(Math.round(Math.pow(10, 4.5 + sc / 25) * PL_VW)).replace('명', '회')}` : pj.tk === 'drama' ?`최고 시청률 ${U.clamp((sc - 30) / 3.5, 0.6, 32).toFixed(1)}%` : pj.tk === 'web' ? `누적 조회수 ${fmtFans(Math.round(Math.pow(10, 4 + sc / 22))).replace('명', '회')}` : pj.tk === 'ott' ? `OTT 주간 순위 ${sc >= 80 ? '1위' : sc >= 70 ? U.int(2, 5) + '위' : sc >= 58 ? U.int(5, 15) + '위' : '20위 밖'}` : `관객 ${fmtFans(Math.min(1.7e7, Math.round(Math.pow(10, 4.3 + sc / 30))))}`;
+    //   v335: 드라마 시청률 · 영화 관객 · OTT 순위는 같은 때 나온 실제 작품끼리 (market.js mktVMy — 그 뒤 내 작품도 판에 올린다)
+    const MV = !T.mv && typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null;
+    d.res = MV ? MV.res : T.mv ? `조회수 ${fmtFans(Math.round(Math.pow(10, 4.5 + sc / 25) * PL_VW)).replace('명', '회')}` : pj.tk === 'drama' ?`최고 시청률 ${U.clamp((sc - 30) / 3.5, 0.6, 32).toFixed(1)}%` : pj.tk === 'web' ? `누적 조회수 ${fmtFans(Math.round(Math.pow(10, 4 + sc / 22))).replace('명', '회')}` : pj.tk === 'ott' ? `OTT 주간 순위 ${sc >= 80 ? '1위' : sc >= 70 ? U.int(2, 5) + '위' : sc >= 58 ? U.int(5, 15) + '위' : '20위 밖'}` : `관객 ${fmtFans(Math.min(1.7e7, Math.round(Math.pow(10, 4.3 + sc / 30))))}`;
+    if (MV) d.cmp = MV.line;
+    if (!T.mv && typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'actor' });
     d.gain = Math.max(0, fanGain(s, sc, 'kr', [0.3, 0.8, 1.6][pj.ri] * (T.mv ? 0.4 : 1)));
     s.fans.kr += d.gain; s.fans.jp += Math.round(d.gain * 0.03);
     d.fee = Math.round(pj.fee * (1 - (t.cut || 0)));
@@ -348,7 +352,7 @@ E({
     if (t.works === 1) milestone(s, `${age(s)}세에 ${T.n} ${josa(`「${pj.title}」`, '으로')} 첫 작품에 출연했다.`);
     if (d.up && t.tier >= 4 && !t.leadMs) { t.leadMs = true; milestone(s, `${age(s)}세에 ${josa(`「${pj.title}」`, '으로')} ${josa(ACTOR_TIERS[t.tier], '이가')} 되었다.`); }
   },
-  text: (s, d) => `${PJ_TYPES[d.pj.tk].n} 「${d.pj.title}」(${roleTxt(d.pj)})이 공개됐다.\n\n${d.res} · ${d.review}\n한국 팬 ${sgnFans(d.gain + (d.boom || 0))} · 출연료 ${fmtWon(d.fee)}`
+  text: (s, d) => `${PJ_TYPES[d.pj.tk].n} 「${d.pj.title}」(${roleTxt(d.pj)})이 공개됐다.\n\n${d.res} · ${d.review}${d.cmp ? `\n${d.cmp}.` : ''}\n한국 팬 ${sgnFans(d.gain + (d.boom || 0))} · 출연료 ${fmtWon(d.fee)}`
     + (d.review === '연기 대호평' ? (d.flop ? `\n\n작품 성적은 아쉬웠지만, 본 사람들 사이에서 '인생 연기'라는 말이 돌았다. 명장면 클립이 조금씩 퍼졌다.` : `\n\n'인생 연기'라는 말이 쏟아졌다. 명장면 클립이 여기저기 퍼졌다.`) : '')
     + (d.review === '연기 대혹평' ? `\n\n연기 장면만 모은 영상이 조롱거리가 됐다. 작품을 본 사람이 많을수록 비웃음도 커졌다.` : d.bad ? '\n\n연기력 논란 기사가 났다.' : '')
     + (d.oldSchool && d.bad ? '\n\n교복 입은 모습이 어색해서 몰입이 안 된다는 말이 많았다.' : '')
@@ -365,7 +369,7 @@ E({
       : rv === '연기 혹평' ? [`${Q} ${A}, 연기력 논란`, `${A}, ${Q}에서 아쉬운 연기`]
       : [`${T.n} ${Q} 공개…${d.res}`, `${A} 출연 ${Q} 공개…${d.res}`];
     const body = [
-      `${!T.mv && pj.genre ? pj.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${film ? '개봉했다' : '공개됐다'}. ${josa(A, '은는')} 이 작품에서 ${josa(roleTxt(pj), '을를')} 맡았다. ${T.mv ? '뮤직비디오는' : '작품은'} ${newsOut(d.res)}.`,
+      `${!T.mv && pj.genre ? pj.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${film ? '개봉했다' : '공개됐다'}. ${josa(A, '은는')} 이 작품에서 ${josa(roleTxt(pj), '을를')} 맡았다. ${T.mv ? '뮤직비디오는' : '작품은'} ${newsOut(d.res, d.cmp)}.`,
       [dir ? `연출은 ${dir.name} 감독이 맡았다.` : '', cast.length ? `${josa(cast.join(', '), '이가')} 함께 출연했다.` : ''].filter(Boolean).join(' '),
       rv === '연기 대호평' ? `${A}의 명장면을 모은 영상이 온라인에서 퍼지고 있다.` : rv === '연기 대혹평' ? `${A}의 연기 장면을 모은 영상이 온라인에 돌고 있다.` : '',
     ];
