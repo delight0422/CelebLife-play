@@ -1579,7 +1579,7 @@ function cereCoWins(d) {
   return out;
 }
 // v337: 연기대상 · 영화상에서 내가 후보가 아닌 상의 수상자 (자동으로 넘길 때의 글)
-function cereMvText(d) { let h = ''; for (const sh in d.mv || {}) { const L = d.mv[sh].filter(c => !c.me && c.w.length); if (L.length) h += `[${CERE_N[sh]}] ` + L.map(c => `${c.t} ${c.w[0]}`).join(' · ') + '\n\n'; } return h; }
+function cereMvText(d) { let h = ''; for (const sh in d.mv || {}) { const L = d.mv[sh].filter(c => !c.me && c.w.length); if (L.length) h += `[${CERE_N[sh]}] ` + L.map(c => `${c.t} ${c.w.join(', ')}`).join(' · ') + '\n\n'; } return h; }
 function cereAway(d, pre) { return d && d.away ? `${pre}${d.away === 1 ? '만삭이라' : '산후조리 중이라'} 시상식에는 가지 못하고 집에서 중계로 지켜봤다.${d.won ? ' 상은 대신 받아 주었고, 소감은 영상으로 전했다.' : ''}` : ''; }
 E({
   // 후보에 오른 해만 발표 창을 띄운다. 후보에도 못 들면 창 없이 요약의 특별한 일에만 남는다 (턴제 실험 7차)
@@ -1595,7 +1595,7 @@ E({
     if (A) d.mk = A.c.map(c => ({ t: c.t, n: c.n.map(x => [x[1], x[2]]), w: c.w.map(k => (c.n.find(x => x[0] === k) || [])[1]).filter(Boolean) }));
     // v337: 연기대상 · 영화상도 상마다 실제 후보 · 수상자 (market.js mktVAwards). 그 분야에서 활동하는 해에는 내가 후보가 아니어도 수상자를 보여 준다 (d.mv[시상식])
     d.mv = {};
-    for (const sh of ['연기', '영화']) if (typeof mktVAwShow === 'function' && (s.cere.rows.some(r => r.show === sh) || (s.cere.seen || []).includes(sh))) { const C = mktVAwShow(s, sh, s.cere.y); if (C && C.length) d.mv[sh] = C; }
+    for (const sh of ['연기', '영화', '연예']) if (typeof mktVAwShow === 'function' && (s.cere.rows.some(r => r.show === sh) || (s.cere.seen || []).includes(sh))) { const C = mktVAwShow(s, sh, s.cere.y); if (C && C.length) d.mv[sh] = C; }
     d.rows = s.cere.rows.slice().sort((a, b) => (so[a.show || '가요'] - so[b.show || '가요']) || (order[a.cat] - order[b.cat])).map(r => {
       const show = r.show || '가요', mc = show === '가요' && d.mk ? d.mk.find(c => c.t === r.cat) : null, vc = d.mv[show] ? d.mv[show].find(c => c.t === (r.lab || r.cat)) : null;
       if (vc) return { show, who: r.who, cat: r.cat, lab: r.lab || r.cat, won: r.won, job: cereJob(s, r), noms: vc.n.map(x => x[0]), winner: r.won ? r.who : vc.w.join(' · ') };
@@ -1647,12 +1647,12 @@ E({
       const bd = t => t === '대상' || t === '작품상' ? 'gold' : /신인|아역/.test(t) ? 'new' : 'silver', lb = t => d.shows.length > 1 ? cereName(sh, t) : t;
       for (const c of C.filter(z => z.me)) {
         const r = d.rows.find(z => z.show === sh && (z.lab || z.cat) === c.t), won = open && ((r && r.won) || c.n.some(x => x[1] === 2 && c.w.includes(x[0])));
-        h += `<div class="aw-cat ${won ? 'won' : ''}"><div class="aw-cat-h"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span>${!open ? '' : won ? `<b class="aw-res win">🏆 ${U.esc(r && r.won ? r.who : c.w[0] || '')} 수상!</b>` : `<span class="aw-res">${c.w.length ? `수상 ${U.esc(c.w[0])}` : '수상자 없음'}</span>`}</div><div class="aw-noms">`;
+        h += `<div class="aw-cat ${won ? 'won' : ''}"><div class="aw-cat-h"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span>${!open ? '' : won ? `<b class="aw-res win">🏆 ${U.esc(r && r.won ? r.who : c.w[0] || '')} 수상!</b>` : `<span class="aw-res">${c.w.length ? `수상 ${U.esc(c.w.join(' · '))}` : '수상자 없음'}</span>`}</div><div class="aw-noms">`;
         h += c.n.map(x => `<span class="aw-nom ${open && c.w.includes(x[0]) ? 'win' : ''} ${x[1] ? 'me' : ''}">${U.esc(x[0])}${x[1] === 1 ? ' (나)' : x[1] === 2 ? ' (내 회사)' : ''}${x[2] ? ` <small>「${U.esc(x[2])}」</small>` : ''}</span>`).join('');
         h += `</div></div>`;
       }
       const O = C.filter(z => !z.me);
-      if (open && O.length) h += `<div class="aw-list">${O.map(c => `<div class="aw-li"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span><span class="aw-li-w">${c.w.length ? `<b>${U.esc(c.w[0])}</b>${c.ww && c.ww[0] ? ` <small>「${U.esc(c.ww[0])}」</small>` : ''}` : '<small>수상자 없음</small>'}</span></div>`).join('')}</div>`;
+      if (open && O.length) h += `<div class="aw-list">${O.map(c => `<div class="aw-li"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span><span class="aw-li-w">${c.w.length ? c.w.map((w, i) => `<b>${U.esc(w)}</b>${c.ww && c.ww[i] ? ` <small>「${U.esc(c.ww[i])}」</small>` : ''}`).join(' · ') : '<small>수상자 없음</small>'}</span></div>`).join('')}</div>`;
     }
     for (const r of d.rows) {
       if (d.mk && r.show === '가요') continue;

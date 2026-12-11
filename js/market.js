@@ -289,6 +289,8 @@ function mktCarry(mk, D, w) {
   //   v333: 차트를 적기 시작한 달 · 업계 작품의 달 번호도 옮긴다
   for (const k of ['t0', 'p0']) if (mk[k] != null) mk[k] += D;
   //   v336: 지난 주인공이 맡았던 자리 (v.my)는 비운다 — 아직 공개 전이면 빠졌던 사람을 되돌린다
+  //   v338: 지난 주인공이 고정이던 예능 프로그램은 업계의 것으로
+  for (const e of mk.E || []) { delete e.my; e.t0 += D; }
   for (const v of mk.V || []) {
     for (const k of ['t0', 'sh', 'at']) if (v[k] != null) v[k] += D;
     if (v.me) v.me = 'old';
@@ -348,7 +350,8 @@ const MKV = {
 };
 function mktVOn(s) { return typeof npcOn === 'function' && npcOn(s) && typeof wOn === 'function' && wOn(s) && typeof msEnsure === 'function'; }
 // 그 분야의 활동을 실제 작품이 정하는가 (npc.js npcMonth — 배우 · 성우는 컴백 주사위를 타지 않는다)
-function mktVField(s, f) { return (f === 'actor' || f === 'voice') && mktVOn(s); }
+//   v338: 예능인도 — 업계 예능 프로그램의 반년 성적이 정한다 (mktEMonth)
+function mktVField(s, f) { return ((f === 'actor' || f === 'voice') && mktVOn(s)) || (f === 'variety' && mktELive(s)); }
 function mktVLv(s, id, k) { const r = id && s.w.P[id]; return r && r.sk && r.sk[k] ? r.sk[k][0] : 0; }
 // 업계 배우의 이름값 — 내 작품에 나오는 업계 배우의 fame과 같은 식 (npc.js wActNpc: 연기 + 인기. 켄고 검수: 따로 만든 식은 열 배쯤 컸다)
 function mktFame(a, pop) { return typeof wActFame === 'function' ? wActFame(a, 0.3 + 1.2 * U.clamp(pop || 1, 1, 99) / 99) : 0; }
@@ -524,6 +527,9 @@ function mktProdMonth(s) {
   if (!mk.V) mk.V = [];
   mktVFill(s, mk);
   for (const n of s.npc.L) N[n.id] = n;
+  //   v338: 예능 프로그램의 한 달 (예능인 채우기 · 반년 성적 · 폐지 · 새 편성 · 12월 연예대상)
+  //     여기서 터져도 배우 쪽 작품의 한 달은 돈다 (켄고 검수)
+  try { mktEMonth(s, mk, N); } catch (e) { console.warn('예능 프로그램의 한 달을 건너뛴다', e); }
   if (!mk.vs) { mk.vs = 1; for (let i = 1; i <= 9; i++) mktVPlans(s, mk, N, s.t + i); }
   //   v335: 이달 공개작의 점수를 먼저 모두 낸 뒤 성적을 셈한다 (같은 달 공개작끼리 서로를 본다)
   //   v336: 내 자리가 있는 작품 (v.my)은 내 결과 창이 공개한다 (mktVMine). 결과가 끝내 오지 않으면 (dl 지남) 빠졌던 사람을 되돌리고 여기서 공개한다
@@ -775,6 +781,8 @@ function mktAwFull(ci) {
   const t = MKW.tv.find(c => c[3] === ci), f = MKW.film.find(c => c[3] === ci);
   if (t) return t[0] === 'dae' ? '연기대상' : `연기대상 ${t[1]}`;
   if (f) return `영화상 ${f[1]}`;
+  const e = typeof MKE !== 'undefined' ? MKE.A.find(c => c[2] === ci) : null;
+  if (e) return e[0] === 'dae' ? '연예대상' : `연예대상 ${e[1]}`;
   return `연말 가요 시상식 ${mktAwName(ci)}`;
 }
 // 내 그해 최고를 적는다 (직업의 결과 창 — t.yb[tv · film] = [점수, 제목, 배역]). 종류: 영화 · 단편 → film, 그 밖 → tv
@@ -865,7 +873,234 @@ function mktVAwMine(s, key) {
 }
 // 시상식 창에 올릴 꼴 (music.js award_show — show: '연기' · '영화'): [{ t 상 이름, n [[이름, 누구, 작품]…], w 수상자 이름들, me 내가 후보인가 }]
 function mktVAwShow(s, show, y) {
-  const A = s.w && s.w.mk && s.w.mk.va, sh = show === '연기' ? 'tv' : show === '영화' ? 'film' : null;
+  //   v338: 연예대상 (mk.ea)도 같은 꼴로
+  const mk = s.w && s.w.mk, A = mk && (show === '연예' ? mk.ea : mk.va), sh = show === '연기' ? 'tv' : show === '영화' ? 'film' : show === '연예' ? 'c' : null;
   if (!A || A.y !== y || !sh) return null;
   return A[sh].map(c => ({ t: c.t, n: c.n.map(x => [x[1], x[2], x[3]]), w: c.w.map(k => (c.n.find(x => x[0] === k) || [])[1]).filter(Boolean), ww: c.w.map(k => (c.n.find(x => x[0] === k) || [])[3] || ''), me: c.n.some(x => x[2]) }));
+}
+
+// ───── v338: 예능 — 업계 예능 프로그램 · 실제 고정 출연 · 연예대상 ─────
+// 계획 (14-6 — 사용자 2026-12-11: 예능인 9 → 30쯤 · 예능 프로그램 12개쯤 · 연예대상 대상 1 · 최우수상 1 · 우수상 2 · 신인상 1)
+//   예전: 업계 예능인 (9명)은 주사위로 '맡은 프로그램이 화제가 됐다'가 나왔고 프로그램은 없었다. 내가 받는 예능 제안은 그 자리에서 지어낸 프로그램, 연예대상은 내 점수가 문턱을 넘으면 수상 · 후보는 지어낸 이름
+//   사람: 예능인 30명 (npc.js NPC_F.variety.cnt). 처음 한 번 세계의 사람으로 채운다 (mktEFill — 배우 · 성우와 같은 길: 꿈을 접은 예능 특기 있는 사람, 실제 값 그대로)
+//   프로그램 (s.w.mk.E — n개): { id 'e…', n 제목, bc 방송사, g 형식, t0 시작한 달, m 방송한 달 수, life 수명, c [업계 예능인 id…] 고정 (맨 앞이 MC), wr 예능 작가 (세계의 사람 번호), sc 최근 반년 성적, my 내가 고정인가 }
+//     편성: 방송사마다 고르게 (프로그램이 가장 적은 방송사), 형식은 내 제안과 같이 (trend 확률로 요즘 유행 · 아니면 아무거나), 제목은 game.js tvShowTitle
+//     고정: cast명. 인기가 높을수록 잘 뽑히고, 한 사람은 per개까지
+//     반년마다 성적 (내 고정 프로그램의 반년 성적과 같은 눈금 — video.js): 고정들의 평균 (예능 × 0.5 + 인기 / 25 × 3) + 유행이면 4 + 작가 (구성 − 55) × wf + 6 + 운 N(0, 12)
+//       hit 이상이면 화제 — 고정들의 인기가 오르고 소식 (예전 주사위의 '맡은 프로그램이 화제가 됐다'를 대신한다. 폭은 예전 한 해 기대값에 맞춤)
+//       방송한 지 min달이 넘었고 최근 성적이 전체에서 아래 cut개 안이면 폐지, 수명 (life달)이 차면 막을 내린다. 빈자리는 새 프로그램으로
+//     사람마다 그해 최고 (n.vy [시상식 해, 점수, 제목]): 프로그램 성적 + 20 + (내 예능 − 고정 평균) × 0.25 + (내 인기 − 고정 평균) / 25 × 1.5 — 내 쪽 yearBest (성적 + 20)와 같은 눈금
+//   내 쪽 (video.js): 고정 · 게스트 제안이 지금 방송 중인 실제 프로그램 (제목 · 방송사 · 형식 그대로 — genShow). 고정으로 합류하면 그 프로그램의 성적은 내 반년 성적이 정한다 (mktEMine — 함께 고정인 예능인들에게도 그 성적이 간다)
+//     폐지 문턱은 예전 식 + 같은 형식 프로그램 (없으면 전체)의 최근 성적이 평소 (E0)보다 높은 만큼 × c (lo~hi) — 경쟁작이 잘 나갈수록 버티기 어렵다 (v335와 같은 생각: 평소면 예전 그대로)
+//     내 프로그램이 폐지 · 종영하면 업계의 그 프로그램도 끝난다. 내가 하차하면 (예능 활동을 그만둠) 프로그램은 업계의 것으로 계속된다
+//   연예대상 (mktEAwards — 12월, 한 해 한 번 · s.w.mk.ea): 그해 최고 순서로 대상 1 → 최우수상 1 → 우수상 2 (앞의 수상자는 빼고, 후보는 상마다 다섯 · 우수상은 여섯). 신인 (데뷔 rk달 안이고 신인상을 받은 적 없음 — 내 쪽은 예전 조건: 활동 24달 안)은 신인상만
+//     내 쪽은 열쇠 'me:variety' (video.js varAwards — t.vb [점수, 제목]). 업계 수상자: n.aw [해, 상 번호 60~63] · r.aw2 · 인기
+const MKE = {
+  n: 12, cast: [3, 4], per: 2, life: [12, 48], chk: 6, min: 12, cut: 2, trend: 0.35, wf: 0.1, hit: 55,
+  pop: [1.5, 3, 0, 0.4], E0: 47, c: 0.4, lo: -5, hi: 5, nom: 5, rk: 24,
+  A: [['dae', '대상', 60, 1, 6], ['top', '최우수상', 61, 1, 4], ['exc', '우수상', 62, 2, 3], ['new', '신인상', 63, 1, 3]],
+};
+function mktELive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.E); }
+// 분야 하나를 정원까지 세계의 사람으로 채운다 (mktVFill과 같은 길)
+function mktFillF(s, f, y) {
+  const F = MKV.fill, need = NPC_F[f].cnt - npcList(s, f).length;
+  if (need <= 0) return;
+  const ks = npcWdKs(f), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), C = [];
+  if (!ks.length) return;
+  for (const id in s.w.P) {
+    const r = s.w.P[id], a = y - r.by;
+    if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || s.people[id] || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
+    const lv = npcWdLv(r, ks, f, s);
+    if (lv >= F.min) C.push([r, lv]);
+  }
+  C.sort((a, b) => b[1] - a[1]);
+  for (const [r, lv] of U.shuffle(C.slice(0, need * 2)).slice(0, need)) {
+    if (nm.has(r.n)) continue;
+    const a = y - r.by, ph = a <= 22 ? 'rookie' : a <= 29 ? 'rise' : lv + U.normal(0, 12) >= 50 ? 'peak' : 'fall', yrs = Math.min(Math.max(0, a - 19), { rookie: 0, rise: 3, peak: 7, fall: 12 }[ph] + U.int(0, 3));
+    delete r.st; delete r.ly;
+    const n = npcMake(s, f, false, { n: npcWdName(s, f, r), g: r.g, by: r.by, sk: Math.round(U.clamp(lv, 1, 100)), pi: [r.id], ph, ys: y - yrs, dy: y - yrs });
+    nm.add(n.n);
+  }
+}
+function mktESk(s, n) { return (n.pi && mktVLv(s, n.pi[0], 'variety')) || n.sk || 35; }
+// 고정을 k명 고른다 (인기가 높을수록 · 한 사람은 per개까지 · no에 있는 사람은 빼고)
+function mktECast(s, mk, k, no) {
+  const cnt = {}, out = [];
+  for (const e of mk.E) for (const id of e.c) cnt[id] = (cnt[id] || 0) + 1;
+  const C = npcList(s, 'variety').filter(n => (cnt[n.id] || 0) < MKE.per && n.ph !== 'rest' && !(no || []).includes(n.id));
+  while (out.length < k && C.length) {
+    let tot = 0; for (const n of C) tot += (n.pop || 1) + 5;
+    let x = U.fl(0, tot), i = 0;
+    for (; i < C.length - 1; i++) { x -= (C[i].pop || 1) + 5; if (x <= 0) break; }
+    out.push(C.splice(i, 1)[0]);
+  }
+  //   맨 앞이 MC: 인기가 가장 높은 사람
+  return out.sort((a, b) => (b.pop || 0) - (a.pop || 0)).map(n => n.id);
+}
+function mktEPlan(s, mk, m0) {
+  const bn = {}; for (const b of BROADCASTERS) bn[b] = 0;
+  for (const e of mk.E) bn[e.bc] = (bn[e.bc] || 0) + 1;
+  const lo = Math.min(...BROADCASTERS.map(b => bn[b])), bc = U.pick(BROADCASTERS.filter(b => bn[b] === lo));
+  const g = U.chance(MKE.trend) && s.trendTV ? s.trendTV.show : U.pick(SHOW_TRENDS), c = mktECast(s, mk, U.int(MKE.cast[0], MKE.cast[1]));
+  if (c.length < 2) return null;
+  const wr = typeof msPick === 'function' && s.w.ms && s.w.ms.t ? msPick(s, 't', 2) : null;
+  mk.eq = (mk.eq || 0) + 1;
+  const e = { id: 'e' + mk.eq, n: tvShowTitle(g), bc, g, t0: s.t - (m0 || 0), m: m0 || 0, life: U.int(MKE.life[0], MKE.life[1]), c, wr: wr ? wr.id : 0 };
+  mk.E.push(e);
+  return e;
+}
+// 반년 성적 (운 포함)
+function mktEScore(s, e, N) {
+  const L = e.c.map(id => N[id]).filter(Boolean);
+  if (!L.length) return 0;
+  let a = 0; for (const n of L) a += mktESk(s, n) * 0.5 + (n.pop || 1) / 25 * 3;
+  const w = e.wr ? mktVLv(s, e.wr, 'script') : 0;
+  return a / L.length + (s.trendTV && e.g === s.trendTV.show ? 4 : 0) + (w ? (w - 55) * MKE.wf : 0) + 6 + U.normal(0, 12);
+}
+// 시상식 해: 12월에 그해 연예대상을 셈한 뒤의 성적은 다음 해 것 (셈하기 전 — 내 직업의 12월 반년 점검 — 은 그해 것: 내 쪽 그해 최고와 같은 해로)
+function mktEAy(s) { const mk = s.w.mk, y = calY(s); return y + (calM(s) === 11 && mk.ea && mk.ea.y === y ? 1 : 0); }
+// 프로그램의 반년 성적을 적고 고정들에게 돌린다 (그해 최고 · 인기 · 소식)
+function mktEApply(s, e, sc, N) {
+  e.sc = Math.round(sc * 10) / 10;
+  const L = e.c.map(id => N[id]).filter(Boolean), hit = sc >= MKE.hit, ay = mktEAy(s), P = MKE.pop;
+  let ak = 0, ap = 0; for (const n of L) { ak += mktESk(s, n); ap += n.pop || 1; }
+  ak /= L.length || 1; ap /= L.length || 1;
+  L.forEach((n, i) => {
+    const p = Math.round((sc + 20 + (mktESk(s, n) - ak) * 0.25 + ((n.pop || 1) - ap) / 25 * 1.5) * 10) / 10;
+    if (!n.vy || n.vy[0] !== ay || p > n.vy[1]) n.vy = [ay, p, e.n];
+    n.pop = U.clamp((n.pop || 1) + (hit ? U.fl(P[0], P[1]) : U.fl(P[2], P[3])), 1, 99);
+    if (hit) { n.hitT = s.t; if (i === 0 || U.chance(0.3)) npcNews(s, n, `${e.bc} 「${e.n}」${i === 0 ? '의 진행으로' : '에서'} 화제가 됐다.`, false, true); }
+  });
+}
+function mktEEnd(s, mk, e, why, N) {
+  const i = mk.E.indexOf(e);
+  if (i < 0) return;
+  mk.E.splice(i, 1);
+  const n = N && N[e.c[0]];
+  if (n && U.chance(0.5)) npcNews(s, n, `진행하던 ${e.bc} ${josa(`「${e.n}」`, '이가')} ${why === 'life' ? '막을 내렸다' : '폐지됐다'}.`, false, false);
+}
+function mktEFind(s, id) { const mk = s.w && s.w.mk; return id && mk && mk.E ? mk.E.find(e => e.id === id) || null : null; }
+// 한 달 (mktProdMonth가 부른다)
+function mktEMonth(s, mk, N) {
+  if (!mk.ep) { mk.ep = 1; mktFillF(s, 'variety', calY(s)); for (const n of s.npc.L) N[n.id] = n; }
+  const first = !mk.E;
+  if (first) mk.E = [];
+  //   12월: 연예대상을 먼저 (이달의 반년 성적은 다음 해 것이다 — 먼저 셈하지 않으면 이달 성적이 그해 최고를 덮어쓴다)
+  if (calM(s) === 11) mktEAwards(s);
+  const t = typeof trackOn === 'function' && trackOn(s, 'variety') ? s.tracks.variety : null;
+  for (const e of mk.E.slice()) {
+    //   그만둔 · 세상을 떠난 고정은 빠지고, 둘이 안 되면 새 고정을 들인다
+    e.c = e.c.filter(id => N[id]);
+    if (e.c.length < MKE.cast[0]) { for (const id of mktECast(s, mk, MKE.cast[0] - e.c.length, e.c)) e.c.push(id); e.c.sort((a, b) => (N[b].pop || 0) - (N[a].pop || 0)); }
+    if (!e.c.length) { mktEEnd(s, mk, e, 'cut', N); continue; }
+    //   내가 고정인 프로그램은 내 한 달이 성적 · 폐지를 정한다 (video.js). 내가 하차했으면 업계의 것으로
+    if (e.my && !(t && t.st === 'active' && (t.shows || []).some(x => x.eid === e.id))) delete e.my;
+    e.m++;
+    //   내 한 달이 돌지 않는 동안 (군 복무 · 만삭~산후조리)은 업계가 성적을 낸다 — 함께 고정인 예능인들의 그해 기록이 비지 않게. 내 자리는 그대로라 폐지 · 종영은 하지 않는다 (켄고 검수)
+    const away = e.my && (!!s.army || (typeof matLate === 'function' && matLate(s)));
+    if ((e.my && !away) || e.m % MKE.chk) continue;
+    mktEApply(s, e, mktEScore(s, e, N), N);
+    if (e.my) continue;
+    if (e.m >= e.life) mktEEnd(s, mk, e, 'life', N);
+    else if (e.m >= MKE.min) {
+      const R = mk.E.filter(x => x.sc != null).sort((a, b) => a.sc - b.sc);
+      if (R.length >= MKE.n - 2 && R.indexOf(e) >= 0 && R.indexOf(e) < MKE.cut) mktEEnd(s, mk, e, 'cut', N);
+    }
+  }
+  for (let i = 0; i < (first ? MKE.n : 2) && mk.E.length < MKE.n; i++) {
+    const e = mktEPlan(s, mk, first ? U.int(0, 23) : 0);
+    if (!e) break;
+    //   처음 채울 때는 이미 방송 중이던 것으로 (최근 성적도 하나 — 인기 · 소식 없이)
+    if (first) { if (e.m >= MKE.chk) e.sc = Math.round(mktEScore(s, e, N) * 10) / 10; }
+    else if (N[e.c[0]] && U.chance(0.5)) npcNews(s, N[e.c[0]], `${e.bc}의 새 예능 「${e.n}」 진행을 맡았다.`, false, false);
+  }
+}
+// 내 제안에 쓸 실제 프로그램 (video.js genShow — 내가 이미 고정인 것은 빼고)
+function mktEOffer(s, fixed, no) {
+  if (!mktELive(s)) return null;
+  const mk = s.w.mk, t = s.tracks && s.tracks.variety, mine = t && t.shows ? t.shows.map(x => x.eid) : [];
+  //   내가 고정인 프로그램은 게스트 제안에서도 뺀다 (켄고 검수)
+  const C = mk.E.filter(e => !e.my && !mine.includes(e.id) && !(no || []).includes(e.id));
+  if (!C.length) return null;
+  //   예전처럼 trend 확률로는 요즘 유행 형식에서 (있으면)
+  const T = s.trendTV ? C.filter(e => e.g === s.trendTV.show) : [];
+  return T.length && U.chance(MKE.trend) ? U.pick(T) : U.pick(C);
+}
+// 고정으로 합류 (video.js doShow)
+//   이미 내가 고정인 프로그램이면 (묵은 제안 메시지를 뒤늦게 수락) 이어 붙이지 않는다 (켄고 검수)
+function mktEJoin(s, id) { const e = mktEFind(s, id); if (!e || e.my) return false; e.my = 1; return true; }
+// 함께 고정인 예능인들 (이름 — 내 직업 창 · 결과 글)
+function mktEMates(s, id) { const e = mktEFind(s, id); return e ? e.c.map(x => npcBy(s, x)).filter(Boolean).map(n => n.n) : []; }
+// 내 폐지 문턱에 더할 값 + 가장 센 경쟁 프로그램 (같은 형식 — 없으면 전체)
+function mktERival(s, sh) {
+  if (!mktELive(s)) return { d: 0, top: null };
+  const L = s.w.mk.E.filter(e => e.id !== sh.eid && e.sc != null), G = L.filter(e => e.g === sh.genre), R = G.length ? G : L;
+  if (!R.length) return { d: 0, top: null };
+  let a = 0; for (const e of R) a += e.sc;
+  return { d: U.clamp((a / R.length - MKE.E0) * MKE.c, MKE.lo, MKE.hi), top: R.slice().sort((x, y) => y.sc - x.sc)[0] };
+}
+// 내 반년 성적을 그 프로그램의 성적으로 (함께 고정인 예능인들에게도 간다). end: 폐지 'cut' · 종영 'life'
+function mktEMine(s, sh, sc, end) {
+  const e = mktEFind(s, sh.eid);
+  if (!e) return;
+  const N = {}; for (const n of s.npc.L) N[n.id] = n;
+  mktEApply(s, e, sc, N);
+  if (end) mktEEnd(s, s.w.mk, e, end, N);
+}
+// 내 그해 최고 (video.js — t.vb [점수, 제목])
+function mktEYb(t, p, title) { if (!t.vb || p > t.vb[0]) t.vb = [Math.round(p * 10) / 10, title]; }
+function mktEAwards(s) {
+  if (!mktELive(s)) return null;
+  const mk = s.w.mk, y = calY(s);
+  if (mk.ea && mk.ea.y === y) return mk.ea;
+  const L = [];
+  for (const n of npcList(s, 'variety')) {
+    if (!n.vy || n.vy[0] !== y) continue;
+    const r = n.pi && s.w.P[n.pi[0]];
+    L.push({ k: n.id, nm: n.n, p: n.vy[1], w: n.vy[2], who: 0, rk: (n.ph === 'rookie' || npcD0(s, n) >= s.t - MKE.rk) && !(n.aw || []).concat((r && r.aw2) || []).some(z => z[1] === 63) });
+  }
+  const t = s.tracks && s.tracks.variety, on = !s.army && t && typeof trackOn === 'function' && trackOn(s, 'variety') && t.st === 'active';
+  const out = { y, c: [], my: 0 };
+  if (t) {
+    //   업데이트한 저장의 첫 12월: 그해 결과가 예전 값 (t.yearBest)에만 있으면 그것으로 (제목은 그해 예능 기록에서)
+    if (on && !t.vb && t.yearBest > 0) { const w = (s.works || []).filter(x => x && x.y === y && x.type === '예능').pop(); if (w) t.vb = [t.yearBest, w.title]; }
+    if (on && t.vb) { out.my = 1; L.push({ k: 'me:variety', nm: actName(s, 'variety'), p: t.vb[0], w: t.vb[1], who: 1, rk: !t.rookie && t.months + (t.pastM || 0) <= 24 }); }
+    //   한 해에 한 번 여기서 비운다 (군 복무 중 · 쉬는 해의 값이 다음 해로 넘어가지 않게)
+    delete t.vb;
+  }
+  L.sort((a, b) => b.p - a.p);
+  const got = [], cat = (key, C) => {
+    const D = MKE.A.find(a => a[0] === key), X = C.slice(0, MKE.nom + D[3] - 1);
+    if (!X.length) return;
+    const W = X.slice(0, D[3]);
+    out.c.push({ k: key, t: D[1], a: D[1], ci: D[2], n: X.map(x => [x.k, x.nm, x.who, x.w || '']), w: W.map(x => x.k) });
+    for (const x of W) got.push(x);
+  };
+  const ad = L.filter(x => !x.rk);
+  cat('dae', ad); cat('top', ad.filter(x => !got.includes(x))); cat('exc', ad.filter(x => !got.includes(x))); cat('new', L.filter(x => x.rk));
+  for (const c of out.c) for (const k of c.w) {
+    const n = npcBy(s, k), r = n && n.pi && s.w.P[n.pi[0]], D = MKE.A.find(a => a[0] === c.k);
+    if (!n) continue;
+    n.aw = (n.aw || []).concat([[y, c.ci]]); n.pop = U.clamp((n.pop || 1) + D[4], 1, 99);
+    if (r) r.aw2 = (r.aw2 || []).concat([[y, c.ci, '']]);
+  }
+  const d = out.c.find(c => c.k === 'dae'), z = d ? d.n.find(q => q[0] === d.w[0]) : null;
+  mk.YE = mk.YE || {};
+  mk.YE[y] = z ? z[1] : '';
+  mk.ea = out;
+  return out;
+}
+// 내가 후보에 오른 상들 → [{ cat, won }]
+function mktEAwMine(s) {
+  const A = mktEAwards(s), out = [];
+  if (!A) return out;
+  for (const c of A.c) if (c.n.some(x => x[0] === 'me:variety')) out.push({ cat: c.a, won: c.w.includes('me:variety') });
+  return out;
+}
+// 예능인 카드 줄 (search.js): 고정 프로그램 · 수상
+function mktERows(s, n) {
+  const R = [], mk = s.w && s.w.mk, L = mk && mk.E ? mk.E.filter(e => e.c.includes(n.id)) : [];
+  if (L.length) R.push(['고정', L.map(e => `${e.bc} 「${e.n}」${e.c[0] === n.id ? ' (진행)' : ''}`).join(' / ')]);
+  if ((n.aw || []).length) R.push(['수상', n.aw.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `${a[0]} ${mktAwFull(a[1])}`).join(' · ')]);
+  return R;
 }

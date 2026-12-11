@@ -614,11 +614,15 @@ function startVariety(s, o = {}) {
   if (!old.months && !(old.hist || []).length) milestone(s, `${age(s)}세에 예능인의 길에 들어섰다.`);
 }
 // 들어온 예능: fixed 고정·게스트, 형식(요즘 예능 유행과 맞으면 잘 나온다), 출연료, 재밌게 나올 가능성
-function genShow(s, tier, fixed) {
-  const genre = U.chance(0.35) ? s.trendTV.show : U.pick(SHOW_TRENDS);
+//   v338: 지금 방송 중인 실제 프로그램에서 (market.js mktEOffer — 제목 · 방송사 · 형식 그대로, eid). 판이 꺼져 있으면 예전대로 지어낸다. no: 빼고 고를 프로그램들
+function genShow(s, tier, fixed, no) {
+  const E = typeof mktEOffer === 'function' ? mktEOffer(s, fixed, no) : null;
+  const genre = E ? E.g : U.chance(0.35) ? s.trendTV.show : U.pick(SHOW_TRENDS);
   const fee = Math.round((fixed ? [100, 300, 450, 700, 1500, 2500, 3500] : [30, 80, 130, 200, 500, 750, 1000])[tier] * awMul(s, 'variety') * coldPayM(s, 'variety')) * 1e4; // v237: 업계 냉대 — 출연료가 깎이고(여기), 재밌게 나오기 어렵다(아래 p)
   const p = U.clamp(U.sig((varScore(s) + showFit(s, genre) + pm(s, 'audition', 0) / 2 + (genre === s.trendTV.show ? 4 : 0) - coldSc(s, 'variety') - (36 + VAR_POW[tier] * 6)) / 6), 0.05, 0.95);
-  return { title: tvShowTitle(genre), bc: U.pick(BROADCASTERS), genre, fixed, fee, p };
+  const sh = { title: E ? E.n : tvShowTitle(genre), bc: E ? E.bc : U.pick(BROADCASTERS), genre, fixed, fee, p };
+  if (E) sh.eid = E.id;
+  return sh;
 }
 // 예능 한 번 나가기 (게스트) 또는 고정 합류. 잘 나오면 클립이 퍼지고 예능 점수가 쌓인다
 function doShow(s, sh) {
@@ -627,19 +631,29 @@ function doShow(s, sh) {
   const gain = Math.round((good ? Math.pow(10, 3 + VAR_POW[tier] * 0.4) * U.fl(1, 3) * (big > 0 ? 3 : 1) : Math.pow(10, 2 + VAR_POW[tier] * 0.3)) * popSpeed(s) * myRoom(s, 'kr'));
   if (has(p, 'variety')) practice(s, p, 'variety', 2);
   if (t) {
-    if (sh.fixed) t.shows.push({ title: sh.title, bc: sh.bc, genre: sh.genre, fee: sh.fee, reach: Math.round(gain / 20), life: U.int(12, 48), m: 0 });
+    if (sh.fixed) {
+      const x = { title: sh.title, bc: sh.bc, genre: sh.genre, fee: sh.fee, reach: Math.round(gain / 20), life: U.int(12, 48), m: 0 };
+      //   v338: 실제 프로그램의 고정이 된다 (그 프로그램이 그사이 끝났으면 이어 붙이지 않는다)
+      if (sh.eid && typeof mktEJoin === 'function' && mktEJoin(s, sh.eid)) x.eid = sh.eid;
+      t.shows.push(x);
+    }
     if (good) t.pts += (sh.fixed ? 2 : 1) + (big > 0 ? 1 : 0);
-    t.yearBest = Math.max(t.yearBest || 0, good ? 70 + VAR_POW[tier] * 4 + (sh.genre === s.trendTV.show ? 4 : 0) + (big > 0 ? 8 : 0) : 45);
+    const ybv = good ? 70 + VAR_POW[tier] * 4 + (sh.genre === s.trendTV.show ? 4 : 0) + (big > 0 ? 8 : 0) : 45;
+    t.yearBest = Math.max(t.yearBest || 0, ybv);
+    //   v338: 그해 최고와 그 프로그램 (연예대상 후보에 프로그램 이름이 함께 오른다 — market.js mktEYb)
+    if (typeof mktEYb === 'function') mktEYb(t, ybv, sh.title);
   } else if (good) s.flags.varGood = (s.flags.varGood || 0) + 1;
   if (!sh.fixed) earn(s, sh.fee, '예능 출연료');
   addWork(s, { type: '예능', title: sh.title, pay: sh.fixed ? 0 : sh.fee, by: sh.fixed ? '고정' : '게스트', sc: big > 0 ? 85 : good ? 70 : big < 0 ? 30 : 45, note: `${sh.bc} · ${sh.genre}${big > 0 ? ' · 레전드 회차' : good ? ' · 클립이 퍼졌다' : big < 0 ? ' · 노잼 논란' : ''}` });
   const how = big > 0 ? "방송이 크게 터졌다. 내가 나온 장면이 '레전드 회차'로 불리며 클립이 쏟아졌다." : good ? '방송이 재밌게 나와 클립이 퍼졌다.' : big < 0 ? '재미없다는 말이 쏟아졌다. 내 분량이 통째로 놀림거리가 됐다.' : '분량이 별로 없었다.';
-  const x = `${sh.bc} 「${sh.title}」에 ${sh.fixed ? '고정 멤버로 합류했다' : '게스트로 나갔다'}. ${how}` + fx(s, { fkr: big < 0 ? -Math.round(s.fans.kr * 0.03) : gain, jp: t ? { variety: big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0 } : null, pop: t ? 0 : (big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0) / 2, fame: big > 0 ? 4 : good ? 1 : 0, stress: big < 0 ? 6 : 3 }) + varLearn(s, good);
+  //   v338: 함께하는 고정 (실제 예능인)
+  const MT = sh.eid && typeof mktEMates === 'function' ? mktEMates(s, sh.eid) : [];
+  const x = `${sh.bc} 「${sh.title}」에 ${sh.fixed ? '고정 멤버로 합류했다' : '게스트로 나갔다'}.${MT.length ? ` ${sh.fixed ? '함께하는 고정은' : '고정 출연자는'} ${MT.join(' · ')}.` : ''} ${how}` + fx(s, { fkr: big < 0 ? -Math.round(s.fans.kr * 0.03) : gain, jp: t ? { variety: big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0 } : null, pop: t ? 0 : (big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0) / 2, fame: big > 0 ? 4 : good ? 1 : 0, stress: big < 0 ? 6 : 3 }) + varLearn(s, good);
   // 등급은 방송이 나간 뒤에 오른다 (방송 결과창에 같이 쓴다)
   const up = t ? varTierUp(s, t) : '';
   // 실시간 창 (12-3): 예능 스튜디오 (여행 · 리얼 버라이어티는 야외 촬영). 레전드 회차 · 노잼 · 고정 합류 · 첫 예능이 '중요할 때'
   const out = /여행|리얼/.test(sh.genre), first = !s.works.some(w => w.type === '예능' && w.title !== sh.title);
-  const live = typeof liveStage === 'function' ? liveStage({ k: 'show', vn: out ? 'outdoor' : 'studio', place: out ? '야외 촬영' : '예능 스튜디오', t: sh.title, g: sh.bc, cn: callName(p.name), mem: [[callName(p.name), '']].concat(['MC', '고정', '게스트'].slice(0, U.int(2, 3)).map(n => [n, ''])), mi: 0,
+  const live = typeof liveStage === 'function' ? liveStage({ k: 'show', vn: out ? 'outdoor' : 'studio', place: out ? '야외 촬영' : '예능 스튜디오', t: sh.title, g: sh.bc, cn: callName(p.name), mem: [[callName(p.name), '']].concat((MT.length >= 2 ? MT.slice(0, 3) : ['MC', '고정', '게스트'].slice(0, U.int(2, 3))).map(n => [n, ''])), mi: 0,
     key: big !== 0 || !!sh.fixed || first, big, fixed: sh.fixed, z: { var: (varScore(s) - 45) / 18 }, sc: big > 0 ? 90 : good ? 70 : big < 0 ? 25 : 45 }) : null;
   // 방송이 나간 뒤 반응은 라이브온 팝업에서
   const plio = typeof plioSpec === 'function' ? plioSpec({ k: 'show', t: `「${sh.title}」 ${big > 0 ? '레전드 장면 모음' : '이번 주 클립'}`, ch: sh.bc, me: actName(s, 'variety'), sc: big > 0 ? 90 : good ? 70 : big < 0 ? 25 : 45, rv: big > 0 ? 2 : good ? 1 : big < 0 ? -2 : 0, mul: 1 + VAR_POW[tier] * 0.5 }) : null;
@@ -683,7 +697,7 @@ CAREERS.variety = {
   info(s, t) {
     const p = me(s);
     return [['등급', VAR_TIERS[t.tier]], ['내 실력', ['variety', 'acting'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.gong ? ['공채', `${t.gong}${t.gongM > 0 ? ` (월급 ${t.gongM}개월 남음)` : ''}`] : null,
-      { h: `고정 프로그램 (${t.shows.length}개)`, items: t.shows.length ? t.shows.map(x => `${x.bc} 「${x.title}」 · ${x.genre} · 매달 ${fmtWon(x.fee)} · ${x.m}개월째`) : ['아직 없다'] }].filter(Boolean);
+      { h: `고정 프로그램 (${t.shows.length}개)`, items: t.shows.length ? t.shows.map(x => { const M = x.eid && typeof mktEMates === 'function' ? mktEMates(s, x.eid) : []; return `${x.bc} 「${x.title}」 · ${x.genre} · 매달 ${fmtWon(x.fee)} · ${x.m}개월째${M.length ? ` · 고정 ${M.join(' · ')}` : ''}`; }) : ['아직 없다'] }].filter(Boolean);
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '예능 활동 그만두기', h: '고정 프로그램에서도 모두 하차한다', ok: true, danger: true, confirm: '정말 예능 활동을 그만둘까요?', run: s => { t.st = 'ended'; t.endNote = VAR_TIERS[t.tier]; t.hist.push(t.endNote); t.shows = []; return '예능 활동을 그만뒀다.'; } }] : []; },
   monthly(s, t) {
@@ -699,7 +713,11 @@ CAREERS.variety = {
       if (sh.m % 6 === 0) {
         const sc = (varScore(s) + showFit(s, sh.genre)) * 0.5 + (me(s).tal.star - 50) * 0.2 + VAR_POW[t.tier] * 3 + (sh.genre === s.trendTV.show ? 4 : 0) + U.normal(0, 12) + 6 - coldSc(s, 'variety');
         t.yearBest = Math.max(t.yearBest || 0, sc + 20);
-        if (sc < 34 + VAR_POW[t.tier] * 5 || sh.m >= sh.life) { t.shows.splice(t.shows.indexOf(sh), 1); addLog(s, `${sh.bc} 「${sh.title}」${sh.m >= sh.life ? '이 막을 내렸다.' : '이 시청률 부진으로 폐지됐다.'}`, 'career'); }
+        //   v338: 실제 프로그램 — 같은 형식 프로그램들이 평소보다 잘 나가면 폐지 문턱이 오른다 (market.js mktERival). 이 성적이 그 프로그램의 성적이 되고 (함께 고정인 예능인들에게도), 폐지 · 종영하면 업계의 그 프로그램도 끝난다
+        if (typeof mktEYb === 'function') mktEYb(t, sc + 20, sh.title);
+        const RV = sh.eid && typeof mktERival === 'function' ? mktERival(s, sh) : { d: 0, top: null }, cut = sc < 34 + VAR_POW[t.tier] * 5 + RV.d, over = sh.m >= sh.life;
+        if (sh.eid && typeof mktEMine === 'function') mktEMine(s, sh, sc, over ? 'life' : cut ? 'cut' : null);
+        if (cut || over) { t.shows.splice(t.shows.indexOf(sh), 1); addLog(s, `${sh.bc} ${josa(`「${sh.title}」`, '이가')} ${over ? '막을 내렸다.' : RV.d >= 2 && RV.top ? `${RV.top.bc} 「${RV.top.n}」에 밀려 폐지됐다.` : '시청률 부진으로 폐지됐다.'}`, 'career'); }
         else t.pts++;
       }
     }
@@ -714,6 +732,14 @@ CAREERS.variety = {
 };
 function varAwards(s, t) {
   cereSeen(s, '연예');
+  //   v338: 판이 켜져 있으면 후보 · 수상은 그해 실제 예능인들과 겨룬 순위 (market.js mktEAwards — 대상 1 · 최우수상 1 · 우수상 2 · 신인상 1)
+  if (typeof mktEAwMine === 'function' && mktELive(s)) {
+    const who = actName(s, 'variety'), L = mktEAwMine(s);
+    t.yearBest = 0; delete t.vb;
+    for (const x of L) { if (x.won) { award(s, cereName('연예', x.cat)); if (x.cat === '신인상') t.rookie = true; } ceremony(s, '연예', who, x.cat, x.won, 'variety'); }
+    return;
+  }
+  delete t.vb;
   const yb = t.yearBest || 0; t.yearBest = 0;
   if (!yb) return;
   const who = actName(s, 'variety'), newbie = !t.rookie && t.months + (t.pastM || 0) <= 24;
@@ -780,7 +806,7 @@ ACT_APPLY.push({
 });
 E({
   id: 'var_guest', cat: '지원', title: '예능 출연 신청', tag: 'career',
-  init(s, d) { const tier = trackOn(s, 'variety') ? s.tracks.variety.tier : 0; d.ss = [0, 1, 2].map(() => genShow(s, tier, false)); },
+  init(s, d) { const tier = trackOn(s, 'variety') ? s.tracks.variety.tier : 0; d.ss = []; for (let i = 0; i < 3; i++) d.ss.push(genShow(s, tier, false, d.ss.map(x => x.eid).filter(Boolean))); },
   text: s => `게스트를 찾는 예능들이다. 하나에 나갈 수 있다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') + '레벨' : '못 함'}`,
   ch: (s, d) => d.ss.map(sh => showChoice(s, sh)).concat([{ t: '그만둔다', f: () => '이번엔 신청하지 않았다.' }]),
 });

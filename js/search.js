@@ -162,6 +162,8 @@ function srNHTML(s, id) {
   if (typeof mktNRows === 'function' && NPC_FANM[n.f]) for (const r of mktNRows(s, n)) R.push(r);
   //   v333: 배우 · 성우의 출연작 · 데뷔작 (market.js mktVRows)
   if (typeof mktVRows === 'function' && (n.f === 'actor' || n.f === 'voice')) for (const r of mktVRows(s, n)) R.push(r);
+  //   v338: 예능인의 고정 프로그램 · 수상 (market.js mktERows)
+  if (typeof mktERows === 'function' && n.f === 'variety') for (const r of mktERows(s, n)) R.push(r);
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;
