@@ -35,7 +35,7 @@ function mktW(t, w) { return t * 4 + (w || 0); }
 function mktOn(s) { return typeof wOn === 'function' && wOn(s) && !!s.w.mk; }
 function mktEnsure(s) {
   const w = wEnsure(s);
-  if (!w.mk) w.mk = { v: MKT_V, c: 0, S: [], bw: null };
+  if (!w.mk) w.mk = { v: MKT_V, c: 0, S: [], bw: null, t0: s.t };
   if (!w.mk.sd && typeof npcOn === 'function' && npcOn(s)) { w.mk.sd = 1; mktSeed(s); }
   return w.mk;
 }
@@ -228,8 +228,41 @@ function mktAwards(s) {
   const nmOf = (c, k) => { const z = c.n.find(q => q[0] === k); return z ? z[1] : ''; }, one = k => { const c = aw.c.find(z => z.k === k); return c && c.w.length ? nmOf(c, c.w[0]) : ''; }, cb = aw.c.find(z => z.k === 'bon');
   mk.Y = mk.Y || {};
   mk.Y[y] = [one('dae'), cb ? cb.w.map(k => nmOf(cb, k)) : [], one('new'), one('solo'), one('band')];
+  // v331: 가수의 시기를 올해 성적으로 정한다
+  mktPhases(s, yr);
   mk.aw = aw; mk.yr = { D: {}, A: {}, M: {} };
   return aw;
+}
+// ───── v331: 가수의 시기를 성적으로 (해마다 12월 — 시상식과 같은 집계) ─────
+// 계획 (14-5에서 넘긴 것): 신인 — 데뷔 18달까지 / 전성기 — 분야 상위 20% 안이고 자기 최고의 70% 이상 / 내리막 — 자기 최고의 절반 아래, 또는 분야 아래쪽 15%에 두 해 내리 (데뷔 3년 뒤부터 — 처음 값 25%는 밴드 · 솔로가 너무 많이 내리막이 됐다) / 떠오름 — 성적이 한 해 전보다 15% 넘게 오름 (신인을 막 벗어난 해 · 데뷔 5년까지는 이어 감) / 그 밖 — 꾸준히 활동 중
+//   그해 성적 = 차트에 든 주의 화력 합 + pa × 음반 판매. 한 해에 곡을 몇 번 냈느냐로 크게 흔들려서 (컴백은 달마다 주사위 — 한 번도 못 내는 해가 열에 하나), 판정은 최근 두 해를 6 : 4로 섞은 값으로 한다 (n.ye — 자기 최고 n.yb도 이 값의 최고)
+//   내리막이면 예전처럼 달마다 팬이 빠지고 (npc.js NPC_FAN.ch.fall), 솔로 가수 · 밴드는 내리막이 한 해 넘게 이어지면 은퇴 · 해체를 굴린다 (npcMonth — 그 주사위는 그대로, 내리막이 되는 까닭만 성적으로 바뀌었다). 성적이 다시 오르면 내리막에서 나온다 (예전에는 한번 내리막이면 끝이었다)
+//   쉬는 중인 가수는 돌아올 때의 시기(n.ph0)만 바꿔 둔다
+const MKP = { pa: 10, minM: 10, mix: [0.6, 0.4], top: 0.2, keep: 0.7, half: 0.5, lo: 0.85, loN: 2, loA: 36, up: 1.15, rk: 18, riseA: 60 };
+//   첫 해 (켄고 검수): 집계가 열 달이 안 되는 해 (새 인생의 첫 12월 · 업데이트한 저장의 첫 12월 — s.w.mk.t0 차트를 적기 시작한 달, s.w.mk.p0 성적을 세기 시작한 달)는 판정하지 않는다 — 몇 달 치 성적으로 줄 세우면 다음 해에 모두가 '올랐다'가 된다
+//     처음 판정하는 가수 (자기 최고가 아직 없음)는 예전 주사위의 내리막을 그대로 둔다 (자기 최고와 견줄 수 없어 모두 내리막에서 나오면 솔로 · 밴드의 은퇴가 두세 해 멈춘다)
+//   전직 · 복귀해 새로 시작한 가수 (npc.js wJobNpc — 떠오름으로 들어온다)를 신인으로 되돌리지 않는다. 성적이 같은 가수는 같은 자리로 본다 (곡을 안 낸 해의 0점이 목록 차례로 갈리지 않게)
+function mktPhases(s, yr) {
+  if (typeof npcOn !== 'function' || !npcOn(s)) return;
+  const mk = s.w.mk, from = mk.p0 != null ? mk.p0 : mk.t0 != null ? mk.t0 : s.t;
+  if (mk.p0 == null) mk.p0 = s.t;
+  if (s.t - from < MKP.minM) return;
+  for (const f of ['idolg', 'solo', 'band']) {
+    const L = npcList(s, f).map(n => { const y1 = Math.round((yr.D[n.id] || 0) + MKP.pa * (yr.A[n.id] || 0)); return { n, y1, e: n.y1 != null ? Math.round(MKP.mix[0] * y1 + MKP.mix[1] * n.y1) : y1 }; }).sort((a, b) => b.e - a.e);
+    L.forEach(x => {
+      const n = x.n, e = x.e, D = Math.max(1, L.length - 1), hi = L.filter(z => z.e > e).length / D, low = L.filter(z => z.e < e).length / D;
+      const age = s.t - npcD0(s, n), e0 = n.ye || 0, first = n.yb == null, prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph;
+      n.y1 = x.y1; n.ye = e; n.yb = Math.max(n.yb || 0, e);
+      if (low < 1 - MKP.lo) n.lo = (n.lo || 0) + 1; else delete n.lo;
+      const ph = age <= MKP.rk && prev === 'rookie' ? 'rookie' : e < MKP.half * n.yb || ((n.lo || 0) >= MKP.loN && age > MKP.loA) ? 'fall' : hi < MKP.top && e > 0 && e >= MKP.keep * n.yb ? 'peak'
+        : first && prev === 'fall' ? 'fall' : prev === 'rookie' || (e0 > 0 && e > e0 * MKP.up) || (prev === 'rise' && age <= MKP.riseA) ? 'rise' : 'mid';
+      if (n.ph === 'rest') { n.ph0 = ph; return; }
+      if (ph === n.ph) return;
+      const was = n.ph;
+      npcPhase(s, n, ph);
+      if (ph === 'fall' && (was === 'peak' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
+    });
+  }
 }
 function mktAwName(ci) { return MKA.C[ci] ? MKA.C[ci][1] : '상'; }
 // 업계 가수의 기록 줄 (검색 창 · 차트 창의 팀 카드): 대표곡 · 차트 1위 · 음악방송 1위 · 수상

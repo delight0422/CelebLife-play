@@ -29,7 +29,8 @@ const NPC_F = {
 const NPC_FIDS = Object.keys(NPC_F);
 // 성격: 야심(경쟁 · 디스) · 성실(꾸준히 활동) · 사고뭉치(논란 · 열애설) · 다정(응원 · 협업) · 조용함(공백)
 const NPC_PS = { amb: '야심가', dil: '성실파', trb: '사고뭉치', kind: '다정한 사람', shy: '조용한 사람' };
-const NPC_PH = { rookie: '신인', rise: '떠오르는 중', peak: '전성기', fall: '내리막', rest: '쉬는 중' };
+//   v331: mid — 꾸준히 활동 중 (가수만: 전성기도 내리막도 아닌 해 — market.js mktPhases)
+const NPC_PH = { rookie: '신인', rise: '떠오르는 중', mid: '꾸준히 활동 중', peak: '전성기', fall: '내리막', rest: '쉬는 중' };
 // v285: 업계 인물의 소속사는 게임 속 실제 회사(data.js AGENCIES — 그 분야의 한국 회사)다 — (업계 인물 소속 이름을 실제 기획사 목록으로 맞출까 묻자) 사용자: "진짜 목록으로 맞춘다"
 //   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델은 모델 에이전시. 웹툰 · 웹소설 작가는 소속이 없다('')
 //   넷에 하나는 예전처럼 '소속 없음'이다. 연습생 풀에서 데뷔한 아이돌 그룹 · 솔로 가수는 데려간 기획사 소속이다 (tpDebut)
@@ -157,10 +158,15 @@ function npcMonth(s) {
     // v314: 팀 멤버의 활동 중단 · 탈퇴 · 새 멤버 (남은 멤버가 둘보다 적어 해체하면 여기서 끝)
     if ((n.f === 'idolg' || n.f === 'band') && !npcMemMonth(s, n)) continue;
     // v283: 쉬는 동안에는 업계 가수의 팬이 달마다 조금씩 빠진다
+    //   v331: 데뷔한 지 몇 달인지 (곡의 신선함 — npcFresh. 쉬는 동안에도 센다 — 켄고 검수)
+    if (npcMus(n)) n.am = Math.max(0, s.t - npcD0(s, n));
     if (n.ph === 'rest' && npcMus(n)) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest));
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
-    if (n.ph === 'rest') { if (U.chance(0.12)) { npcPhase(s, n, n.ph0 || 'rise'); npcNews(s, n, '활동을 다시 시작했다.'); } continue; }
-    if (n.ph === 'rookie' && yrs > 1 && U.chance(0.06)) { if (n.sk + U.normal(0, 12) >= 45) npcPhase(s, n, 'rise'); else npcPhase(s, n, 'fall'); }
+    if (n.ph === 'rest') { if (U.chance(0.12)) { npcPhase(s, n, npcMus(n) && n.ph0 === 'rookie' && n.am > 18 ? 'rise' : n.ph0 || 'rise'); npcNews(s, n, '활동을 다시 시작했다.'); } continue; }
+    // v331: 가수(아이돌 그룹 · 솔로 가수 · 밴드)의 시기는 주사위가 아니라 그해 성적으로 정한다 (해마다 12월 — market.js mktPhases). 여기서는 데뷔한 지 몇 달인지만 적어 둔다 (n.am — 곡의 신선함: npcFresh)
+    //   신인은 데뷔 18달까지 — 넘으면 다음 12월의 판정을 기다리지 않고 떠오름으로 (market.js MKP.rk와 같은 달 수)
+    if (npcMus(n)) { if (n.ph === 'rookie' && n.am > 18) npcPhase(s, n, 'rise'); }
+    else if (n.ph === 'rookie' && yrs > 1 && U.chance(0.06)) { if (n.sk + U.normal(0, 12) >= 45) npcPhase(s, n, 'rise'); else npcPhase(s, n, 'fall'); }
     else if (n.ph === 'rise' && yrs > 2 && U.chance(0.04)) npcPhase(s, n, n.sk + U.normal(0, 12) >= 50 ? 'peak' : 'fall');
     else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) { npcPhase(s, n, 'fall'); npcNews(s, n, '예전만큼 이름이 들리지 않는다.'); }
     // 인기가 시기를 따라 움직인다
@@ -241,7 +247,7 @@ const NPC_CT = {
 function npcD0(s, n) {
   if (n.d0 == null) {
     const y = calY(s), r = wOn(s) && n.pi && n.pi[0] ? s.w.P[n.pi[0]] : null;
-    const ys = NPC_F[n.f].team ? n.by : r && r.ys != null ? r.ys : y - ({ rookie: 1, rise: 4, peak: 8, fall: 13 }[n.ph] || 6);
+    const ys = NPC_F[n.f].team ? n.by : r && r.ys != null ? r.ys : y - ({ rookie: 1, rise: 4, mid: 8, peak: 8, fall: 13 }[n.ph] || 6);
     n.d0 = s.t - Math.max(0, y - ys) * 12 - U.int(0, 11);
   }
   return n.d0;
@@ -512,7 +518,24 @@ function npcClashTick(s) {
 //     q 시기마다 곡의 힘에 더하는 값(떠오를 때 · 전성기에는 곡이 좋고 내리막에는 처진다) · ch 달마다 빠지는 비율
 //   봇에서 잰 분포 (아이돌 그룹, 석 달마다 본 것): 팬 가운데 4.2만 · 위 25%가 24만 · 위 10%가 75만 · 위 3%가 133만. 시기별 가운데: 신인 1.3만 · 떠오름 4.2만 · 전성기 42만 · 내리막 2.4만. 19만(내 중형 그룹쯤)을 넘는 팀 28% · 94만(내 대형 그룹쯤)을 넘는 팀 6% — 56팀이라 같은 때 큰 팀이 서너 팀 있다
 const NPC_FANM = { idolg: 1, solo: 0.5, band: 0.3 };
-const NPC_FAN = { a: 3.6, a0: 3.3, f0: 8000, g: 0.114, star: 45, q: { rookie: 0, rise: 3, peak: 6, fall: -6 }, ch: { fall: 0.03, rest: 0.02 } };
+//   v331: q(시기마다 곡의 힘에 더하던 값 — 신인 0 · 떠오름 +3 · 전성기 +6 · 내리막 -6)는 없앴다. 곡의 신선함은 데뷔한 지 몇 달인지와 잠재력에서 나온다 (npcFresh). ch.fall은 그대로 — 내리막이 이제 성적에서 나온다
+const NPC_FAN = { a: 3.6, a0: 3.3, f0: 8000, g: 0.114, star: 45, ch: { fall: 0.03, rest: 0.02 } };
+// ───── v331: 곡의 신선함 — 시기 주사위 대신 연차에 따른 곡선 ─────
+// 사용자가 14-5에서 넘긴 것: "시기(신인 → 떠오름 → 전성기 → 내리막)를 성적으로 판정". 예전에는 달마다 주사위로 시기가 넘어갔고 (신인 1년 뒤 달마다 6% · 떠오름 2년 뒤 4% · 전성기 3년 뒤 0.8%~), 시기가 곡의 힘(q)과 팬 이탈을 정했다
+//   이제 흐름을 만드는 것은 주사위가 아니라 연차다: 데뷔 뒤 up달 동안 오르고, 잠재력만큼 머문 뒤, 한 해에 dn씩 내려간다 (바닥 lo). 시기는 그 결과로 나온 성적에 붙는 이름표다 (market.js mktPhases)
+//   잠재력 = 실력 + (스타성 - 50) × 0.5 (스타성은 풀에서 데뷔한 사람만 있다). 가장 높을 때의 값: q × (잠재력 - p0) / pw (0~q) · 머무는 달: h0 + (잠재력 - hp) × hk (적어도 h0)
+//     잠재력 38 아래: 오르지 않고 5년 뒤부터 내려간다 (9년째 -6) · 50: +1.9까지, 7년째까지 머물고 12년째 -6 · 63 넘음: +4까지, 잠재력 70이면 11년째까지 머물고 18년째 -6
+//   ts: 솔로 가수 · 밴드는 같은 곡선을 1.6배 · 1.5배 길게 지난다 (활동 기간이 아이돌 그룹보다 길다 — 14-5 끝: 아이돌 8.2년 · 솔로 14.0년 · 밴드 11.9년)
+//   재 본 것 (봇 — 세계 셋을 18년, 뒤 12년. 씨앗마다 20%쯤 흔들린다): 처음 값 (가장 높을 때 +6 · p0 35)은 아이돌 팬 가운데 15 → 19만 · 위 10% 80 → 122만, 차트 10위 화력 38 → 44만으로 예전(v330)보다 커졌다
+//     지금 값: 아이돌 가운데 15만 · 위 25% 44만 · 위 10% 89만 (v330 15 · 42 · 80) · 솔로 14 · 25 · 46만 (16 · 40 · 68) · 밴드 2.4 · 6 · 14만 (3.7 · 9.4 · 20.5) · 차트 1 · 10 · 50 · 100위 화력 133 · 38 · 11 · 5.1만 (112 · 38 · 12 · 5.4)
+//     솔로 · 밴드의 위쪽이 예전보다 작다 — 맞추지 않고 기록만 (14-11)
+//   am: 데뷔한 달을 아직 모를 때 (예전 저장의 첫 달 · 팬 수를 처음 채울 때) 시기로 어림하는 달 수
+const NPC_FR = { ts: { solo: 1.6, band: 1.5 }, up: 48, h0: 12, hk: 2.4, hp: 40, dn: 1.5, lo: -8, p0: 38, pw: 25, q: 4, am: { rookie: 9, rise: 36, mid: 72, peak: 72, fall: 132, rest: 60 } };
+function npcPot(n) { return n.sk + (n.st != null ? (n.st - 50) * 0.5 : 0); }
+function npcFresh(n) {
+  const R = NPC_FR, a = (n.am != null ? n.am : R.am[n.ph] || 48) / (R.ts[n.f] || 1), pot = npcPot(n), qm = R.q * U.clamp((pot - R.p0) / R.pw, 0, 1), hold = Math.max(R.h0, R.h0 + (pot - R.hp) * R.hk);
+  return a <= R.up ? qm * a / R.up : a <= R.up + hold ? qm : Math.max(R.lo, qm - (a - R.up - hold) / 12 * R.dn);
+}
 function npcMus(n) { return !!NPC_FANM[n.f]; }
 function npcPopOf(fans, f) { return U.clamp((Math.log10(Math.max(1, fans) / (NPC_FANM[f] || 1)) - NPC_FAN.a) / 0.03, 1, 99); }
 // 예전 저장의 업계 가수(n.fans 없음)는 불러올 때(game.js migrate — 한꺼번에) 또는 처음 쓸 때 v282까지의 팬 수(10^(3.3 + 인기 × 0.03) × 분야 비율 — a0)를 그대로 이어받고, 인기는 그 팬 수에서 다시 낸다 (누가 큰 팀이었는지가 바뀌지 않게)
@@ -531,18 +554,20 @@ function npcSongFans(n, pure) {
 function npcCareer(n, yrs) {
   const ph = n.ph, M = Math.round(yrs * 12), act = NPC_F[n.f].act || NPC_ACT, fallM = ph === 'fall' ? U.int(6, 30) : 0;
   n.fans = 0; npcSetFans(n, NPC_FAN.f0 * NPC_FANM[n.f] * Math.pow(10, U.normal(0, 0.2)));
+  //   v331: 곡의 신선함은 그때의 연차로 (n.am — npcFresh)
   for (let m = 0; m < M; m++) {
+    n.am = m;
     n.ph = fallM && m >= M - fallM ? 'fall' : m < 18 || ph === 'rookie' ? 'rookie' : m < 54 || ph === 'rise' ? 'rise' : 'peak';
     if (NPC_FAN.ch[n.ph]) npcSetFans(n, n.fans * (1 - NPC_FAN.ch[n.ph]));
     if (U.chance(act)) npcSongFans(n, npcPure(n, U.chance((0.1 + n.sk / 400) * NPC_ACT / act)));
   }
-  n.ph = ph;
+  n.ph = ph; n.am = M;
 }
 // 곡 하나: pw 음원 차트 화력 · sp 음악방송에서 치는 대중 청취(내 곡과 같은 식 — 곡의 힘 × 닿는 정도) · sd 팬덤 화력 · pu 곡의 힘. 모두 그 인물의 팬 수(n.fans) 하나로 셈한다. noR: 흔들림 없이 (예전 저장의 곡 기록에 sp · sd가 없을 때)
 // 곡의 힘: 실력 + 시기(q) + 히트 + 그날의 흔들림. 내 곡과 같이 '아주 좋은 곡'은 덜 나온다 (music.js songTop — 팬 몫을 더한 곡 점수가 85점을 넘는 몫은 절반). 안 그러면 큰 팀의 히트곡이 음원 차트 1위를 달마다 막는다
 // v296: 스타성(n.st)이 있으면 내 그룹 곡과 같게 (스타성 − 50) × 0.12를 더한다 (music.js · company.js 곡 점수의 bonus)
 // v316: dq — 스태프 실력 몫 (msCredits — 컴백할 때만. 가늠해 보는 곡(npcShowParts)에는 없다)
-function npcPure(n, hit, noR, dq) { const fp = Math.log10(1 + Math.max(400, npcFans(n))) * 3.2 - CHART_K; return songTop(38 + n.sk * 0.45 + (n.st != null ? (n.st - 50) * 0.12 : 0) + (NPC_FAN.q[n.ph] || 0) + (hit ? 10 : 0) + (dq || 0) + (noR ? 0 : U.normal(0, 7)) + fp) - fp; }
+function npcPure(n, hit, noR, dq) { const fp = Math.log10(1 + Math.max(400, npcFans(n))) * 3.2 - CHART_K; return songTop(38 + n.sk * 0.45 + (n.st != null ? (n.st - 50) * 0.12 : 0) + npcFresh(n) + (hit ? 10 : 0) + (dq || 0) + (noR ? 0 : U.normal(0, 7)) + fp) - fp; }
 function npcSong(n, hit, noR, dq) {
   const pure = npcPure(n, hit, noR, dq), pub = chartPub(pure), f = npcFans(n), rc = chartReach(f, n.ag && n.ag !== '소속 없음' ? 2 : 0), q = U.clamp((pure - 70) / 20, 0, 1), fd = chartFandom(f, pure);
   return { pw: Math.round(pub + fd), sp: Math.round(pub * (rc + (1 - rc) * CHART_WK.wq * q)), sd: Math.round(fd), pu: Math.round(pure * 10) / 10 };
@@ -3051,7 +3076,7 @@ function wFix(s) {
   wEnsure(s);
   const y = calY(s);
   //   기록마다 그 기록 id로 정한 난수로 만든다 (처음 연 뒤 저장하기 전에 다시 열어도 같은 멤버 나이 · 성별 — 켄고 검수)
-  for (const n of s.npc.L) if (NPC_F[n.f] && (!n.pi || !n.pi.length || n.pi.some(id => !s.w.P[id]))) npcSeeded(n.id + ':w', () => wPpl(s, n, n.pi, NPC_F[n.f].team ? n.by : y - ({ rookie: 0, rise: 3, peak: 7, fall: 12, rest: 5 }[n.ph] || 0)));
+  for (const n of s.npc.L) if (NPC_F[n.f] && (!n.pi || !n.pi.length || n.pi.some(id => !s.w.P[id]))) npcSeeded(n.id + ':w', () => wPpl(s, n, n.pi, NPC_F[n.f].team ? n.by : y - ({ rookie: 0, rise: 3, mid: 7, peak: 7, fall: 12, rest: 5 }[n.ph] || 0)));
 }
 // 세계의 크기 (봇 · 시험에서 본다): 사람 수(지금 활동 · 은퇴 · 세상을 떠남) · 끝난 활동 수 · 기록마다 글자 수
 function wStat(s) {
