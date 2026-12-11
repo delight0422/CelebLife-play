@@ -136,7 +136,9 @@ function coChartViews(s, k, A0) {
 // v279: 셋째 상자 '🎼 참여곡 음원 차트' (s.wchart — musicstaff.js wChartMonth: 남이 부르는 곡에 내가 작곡 · 작사 · 프로듀싱 · A&R · 홍보로 참여한 곡). 상자가 셋이면 그래프를 더 낮게(140) 그리고, 곡 이름 칩을 한 줄로 줄이고(넘치면 말줄임), 일상 기록 칸을 접는다 (tr-chart · tr-feed에 n3 — 1280 · 390 폭에서 한 화면)
 function chartBoxesHTML(s, k) {
   const V = chartViews(s, k), C = coChartViews(s, k), P = coChartViews(s, k, s.wchart || []), n = chartBoxN(s, k), H = n >= 3 ? 140 : n === 2 ? 200 : 0;
-  return chartBoxHTML(s, V, Object.assign({ more: V.more || 0 }, H ? { H } : null)) + chartBoxHTML(s, C, { co: 1, more: C.more, H }) + chartBoxHTML(s, P, { w: 1, more: P.more, H });
+  // v329: '이번 주 차트' 버튼은 맨 위 상자에만 (market.js mktChartHTML — 10위까지의 실제 곡과 내 곡 자리)
+  const b = V.length ? 0 : C.length ? 1 : 2;
+  return chartBoxHTML(s, V, Object.assign({ more: V.more || 0, btn: b === 0 }, H ? { H } : null)) + chartBoxHTML(s, C, { co: 1, more: C.more, H, btn: b === 1 }) + chartBoxHTML(s, P, { w: 1, more: P.more, H, btn: b === 2 });
 }
 function chartBoxN(s, k) { return [chartViews(s, k), coChartViews(s, k), coChartViews(s, k, s.wchart || [])].filter(x => x.length).length; }
 // v275: o.nc — 가로 칸 수 (없으면 8). 4주만 도는 역주행 곡의 성적 창은 한 달(4칸)만 그린다
@@ -227,7 +229,7 @@ function chartBoxHTML(s, V, o) {
   o = o || {};
   const base = Math.min(...V.map(v => v.e.t0)), maxC = Math.max(0, ...V.map(v => (v.e.t0 - base) * 4 + v.n - 1));
   const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.ci != null ? v.ci : v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」${v.e.bk ? ' 역주행' : ''}</span>`).join('') + (o.more > 0 ? `<span class="ch-chip more">외 ${o.more}곡</span>` : '');
-  return `<div class="ch-box${o.co ? ' co' : o.w ? ' w' : ''}"><div class="ch-h"><b>${o.co ? '🏢 회사 음원 차트' : o.w ? '🎼 참여곡 음원 차트' : '🎵 음원 차트'}</b><span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, Object.assign({ base, end: true }, o.H ? { H: o.H } : null))}</div>`;
+  return `<div class="ch-box${o.co ? ' co' : o.w ? ' w' : ''}"><div class="ch-h"><b>${o.co ? '🏢 회사 음원 차트' : o.w ? '🎼 참여곡 음원 차트' : '🎵 음원 차트'}</b>${o.btn && typeof mktChartHTML === 'function' ? '<button type="button" class="btn sm ch-open" data-mkchart>이번 주 차트 ›</button>' : ''}<span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, Object.assign({ base, end: true }, o.H ? { H: o.H } : null))}</div>`;
 }
 // 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
 // v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
@@ -3848,6 +3850,8 @@ document.addEventListener('click', e => {
   if (t && t.dataset.livemode) { liveSetMode(t.dataset.livemode); renderPanel(); return; }
   // 곡 결과 카드 · 정산서 작은 창 (v118 UI C1 · C2)
   if (t && t.dataset.popclose != null) { popClose(); return; }
+  // v329: 이번 주 차트 (market.js)
+  if (t && t.dataset.mkchart != null && S && typeof mktChartHTML === 'function') { popOpen(mktChartHTML(S), 'mkc-card'); return; }
   if (t && t.dataset.plio) { plioToggle(+t.dataset.plio); return; }
   if (t && t.dataset.commnow != null) { const sp = commNow(S); if (!UI.cmNow.key || !(UI.plioMap || {})[UI.cmNow.key]) UI.cmNow.key = plioKey(sp); plioToggle(UI.cmNow.key); return; }
   if (t && t.dataset.rtoast) { const L = (UI.rtMap || {})[t.dataset.rtoast]; if (L) resToast(L, false, null, true); return; }

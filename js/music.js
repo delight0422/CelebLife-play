@@ -56,24 +56,20 @@ function chartGrade(peak, tier, debut, wins) {
   return Math.max(g, wins >= 3 ? 3 : wins > 0 ? 2 : 0);
 }
 // ───── v223: 내 곡(아이돌 · 솔로 · 밴드)의 차트 순위는 '화력'으로 정한다 ─────
-// 화력 = 대중 청취(곡의 힘만 본다) + 팬덤 스트리밍(팬 수가 받친다). 그달 차트의 다른 곡(CHART_LAD)과, 같은 때 곡을 낸 업계 인물(npc.js)과 견줘 순위를 매긴다
+// 화력 = 대중 청취(곡의 힘만 본다) + 팬덤 스트리밍(팬 수가 받친다). 그 주 차트의 다른 실제 곡들과 견줘 순위를 매긴다 (v329 — market.js mktRank. v328까지는 이름 없는 곡 사다리 CHART_LAD + 같은 때 곡을 낸 업계 인물)
 // 곡이 약해도 팬덤이 크면 상위권에 든다 (일부러 그렇게 둔다). 팬 증가 · 음악방송 1위 · 저작권료는 예전처럼 곡 점수(sc)로 정한다
 // [순위, 그 순위에 필요한 화력]
 // v283: 업계 가수가 크게 늘고(같은 시기에 곡을 낸 가수 4.0팀 → 43.1팀) 팬 수도 한 일만큼 쌓이게 되면서(npc.js n.fans) 차트 윗자리를 실제 곡이 채운다. 그만큼 이름 없는 곡들의 사다리를 낮춰 순위 분포를 v282와 비슷하게 둔다
 //   같은 시기에 활동 중인 업계 곡 가운데 화력이 넘는 곡 (봇, v282 → v283): 100만 0.07 → 0.85곡 · 30만 0.67 → 8.3곡 · 7만 2.4 → 24.1곡 · 2.5만 3.4 → 34.6곡. 사다리는 45만이 넘으면 이름 없는 곡이 위에 없고, 30만이면 하나쯤 · 10만이면 열둘쯤이다 — 1~10위는 거의 모두 실제 곡이고, 100위까지는 3분의 1쯤이 실제 곡이다
 //   재 본 것 (v282 → v283, 1위 · 10위 안 · 100위 안 %): 내 아이돌 2.3 · 15.2 · 68.6 → 1.1 · 14.6 · 68.3, 솔로 1.2 · 7.3 · 64.1 → 0.8 · 7.8 · 63.7, 밴드 3.7 · 29.1 · 81.5 → 2.9 · 32.7 · 81.3, 회사 아이돌 0.3 · 4.2 · 36.6 → 0.2 · 4.5 · 36.8, 레이블 곡 0.8 · 9.1 · 41.7 → 0.7 · 9.9 · 40.7
 //   차트 1위는 조금 어려워졌다 — 큰 업계 가수의 곡과 같은 때 나오면 막힌다 (차트 1위를 해 본 인생: 아이돌 11.9% → 8.2% · 솔로 8.5% → 8.2% · 밴드 31.3% → 36.9%). 사다리를 100위까지 다 없애려면 같은 때 활동하는 실제 곡이 지금의 세 배쯤 있어야 한다
-const CHART_LAD = [[1, 45e4], [2, 25e4], [6.3, 15e4], [13.7, 10e4], [24.3, 7e4], [35.1, 5.1e4], [51, 3.65e4], [68.2, 2.65e4], [82.6, 2.12e4], [100, 1.7e4]];
+// v329: 이름 없는 곡 사다리(CHART_LAD — [[1, 45만], [2, 25만], [6.3, 15만], [13.7, 10만], [24.3, 7만], [35.1, 5.1만], [51, 3.65만], [68.2, 2.65만], [82.6, 2.12만], [100, 1.7만]])와 chartRankOf를 없앴다 — 사용자: "차트는 100위 그대로, 지어낸 곡은 0"
+//   순위는 그 주 차트에 있는 실제 곡(업계 곡 · 오래 남은 히트곡 · 수록곡 · 내 쪽 곡)들 사이에서의 자리다 (market.js mktRank). 사다리의 100위 화력(1.7만)은 차트에 드는 바닥으로 남았다 (MKT.floor)
 const CHART_K = 13; // 곡 점수에서 팬 몫을 뺀 뒤 더하는 값: 팬 400명쯤인 가수의 순위가 예전과 같게 나오도록 맞춘 숫자
 // 팬이 400명도 안 되는 무명 · 데뷔곡은 곡이 좋아도 들어 볼 사람이 적다: 팬 몫을 400명까지만 빼서, 그 아래는 예전 순위 그대로 나온다
 function songPure(sc, fans) { return sc - Math.log10(1 + Math.max(400, fans)) * 3.2 + CHART_K; }
 function chartPub(pure) { return 1e4 * Math.pow(2, (pure - 50) / 6); } // 대중 청취: 50점 1만, 12점마다 4배
 function chartFandom(fans, pure) { return 1.6 * Math.pow(Math.max(0, fans), 0.9) * U.clamp(1 + (pure - 60) / 160, 0.85, 1.2); } // 팬덤 스트리밍: 팬 1만 6천 · 10만 5만 · 100만 40만쯤, 곡이 좋으면 조금 더
-function chartRankOf(pw) {
-  const L = CHART_LAD; if (pw >= L[0][1]) return 1;
-  for (let i = 1; i < L.length; i++) if (pw >= L[i][1]) { const f = Math.log(L[i - 1][1] / pw) / Math.log(L[i - 1][1] / L[i][1]); return Math.max(1, Math.round(L[i - 1][0] * Math.pow(L[i][0] / L[i - 1][0], f))); }
-  return null;
-}
 // 음반은 팬 수 × 구매율에 곡의 힘을 곱한다 (0.7~1.3배)
 function albBuyMul(pure) { return U.clamp(1 + (pure - CHART_MID) / 50, 0.7, 1.3); }
 const CHART_MID = 70;
@@ -85,11 +81,10 @@ function chartRev(peak) { return peak ? Math.max(0, Math.round(CHART_REV.k / (pe
 // quiet: 까닭 글(cn)을 보여 주지 않는 곳(내 회사 그룹 — company.js coAlbum)에서는 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다 (v270)
 function chartRank(s, sc, fans, quiet) {
   const pure = songPure(sc, fans), pub = chartPub(pure), fd = chartFandom(fans, pure), pw = pub + fd;
-  let peak = chartRankOf(pw), by = null;
-  // 같은 때 곡을 낸 업계 인물 가운데 나보다 화력이 센 곡 하나마다 한 계단 밀린다
-  if (peak && typeof npcChartAbove === 'function') { const A = npcChartAbove(s, pw); if (A.length) { peak += A.length; by = A[0]; if (peak > 100) peak = null; } }
+  // v329: 순위는 그 주 차트의 실제 곡들 사이에서의 자리다 (market.js mktRank — 이름 없는 곡 사다리 CHART_LAD는 없앴다)
+  const mr = mktRank(s, pw, mktW(s.t, 0), null), peak = mr.r, by = mr.by;
   let cn = '';
-  if (by && peak && chartRankOf(pw) <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!quiet && typeof npcKnow === 'function') npcKnow(by); }
+  if (by && peak && peak <= 11 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!quiet && typeof npcKnow === 'function') npcKnow(by); }
   else if (peak && peak <= 50 && fd >= pub * 1.5 && U.chance(0.6)) cn = '팬들이 밤낮으로 스트리밍을 돌려 순위를 끌어올렸다.';
   else if (peak && peak <= 30 && pub >= fd * 4) cn = '팬이 아닌 사람들 사이에서도 입소문을 탔다.';
   else if (!peak && fans >= 3e4) cn = '팬들은 열심히 들었지만 대중의 귀에는 닿지 못했다.';
@@ -143,7 +138,7 @@ function chartPubT(e, i) {
 }
 // ───── v272: 주 단위 차트를 쓰는 곡의 평가 · 흥행 실패는 회사 규모에 맞춰, 100위 아래까지 이어 센 '속 순위'로 본다 ─────
 // 사용자: "흥행 실패/아쉬운 성적 저건 원래 기획사 규모마다 차등을 줬었지 않아? 그 기준조차 지금 너무 높아진 거면 줄여주고 그게 제대로 안 돼 있었으면 일단 그것부터 구현한 다음에 비율을 다시 맞춰줘"
-// 속 순위(chartRankXOf): 차트 사다리(CHART_LAD)를 100위 아래로 같은 기울기로 이어 쓴 순위다 (순위가 두 배 내려갈 때마다 화력이 0.36배쯤). 100위 안에서는 보이는 순위와 같고, 차트 밖이면 101위부터다 (화력이 100위에 아슬아슬하게 못 미쳐도 100위로 반올림하지 않는다). 평가와 흥행 실패 판정에만 쓰고, 화면 글 · 그래프는 그대로 '100위 밖'이다
+// 속 순위(chartRankXOf): v328까지의 차트 사다리(CHART_LAD)를 100위 아래로 같은 기울기로 이어 쓴 순위다 (순위가 두 배 내려갈 때마다 화력이 0.36배쯤). 100위 안에서는 보이는 순위와 같고, 차트 밖이면 101위부터다 (화력이 100위에 아슬아슬하게 못 미쳐도 100위로 반올림하지 않는다). 평가와 흥행 실패 판정에만 쓰고, 화면 글 · 그래프는 그대로 '100위 밖'이다
 // v283: 속 순위는 '그 화력이면 평소에 몇 위쯤인가'다 — 이름 없는 곡 사다리(CHART_LAD)를 낮춘 만큼 실제 업계 곡이 그 자리를 채우므로, 둘을 합친 예전 사다리(v282까지의 CHART_LAD)로 잰다. 흥행 등급의 기준(CHART_HIT_WK)이 사다리를 낮춰도 그대로다
 const CHART_LAD_X = [[1, 100e4], [10, 30e4], [50, 7e4], [100, 2.5e4], [200, 0.9e4], [400, 0.32e4], [800, 0.115e4]];
 function chartRankXOf(pw) {
@@ -311,14 +306,15 @@ function chartWomP(e, fans, tier) {
   if (e.vz || e.bk || !i || room < Z.room || e.pot * chartPubT(e, i) < Z.pot) return 0;
   return (Z.base + Z.k * e.q * e.q) * Math.pow(room, Z.pw);
 }
-// 다음 한 주: 입소문이 터지는지 굴리고, 그 주의 화력 · 속 순위 · 순위를 낸다. 순위는 그 주가 든 달(s.t - 1)에 곡을 낸 업계 인물에게 밀린 것까지 (첫 주와 같은 규칙 — npc.js npcChartAbove). s가 없으면 업계 인물 없이 셈한다 (시험용)
+// 다음 한 주: 입소문이 터지는지 굴리고, 그 주의 화력 · 속 순위 · 순위를 낸다. 순위는 그 주 차트의 실제 곡들 사이에서의 자리 (첫 주와 같은 규칙 — v329 market.js mktRank). s가 없으면 업계 인물 없이 셈한다 (시험용)
 function chartWeek(s, e, fans, tier) {
   const i = e.wk.length, vz = U.chance(chartWomP(e, fans, tier));
   if (vz) { e.wom = Math.min(1, (e.wom || 0) + U.fl(CHART_VZ.lo, CHART_VZ.hi)); e.vz = i + 1; }
   // v276: 그 주의 대중 청취(pub) · 팬덤 화력(fd)도 돌려준다 — 그 주 음악방송 1위를 정할 때 쓴다 (showWeek)
   const P = chartWkPw(e, fans, tier), pw = P.pw, hx = chartRankXOf(pw);
-  let r = chartRankOf(pw), by = null;
-  if (r && s && typeof npcChartAbove === 'function') { const A = npcChartAbove(s, pw, s.t - 1); if (A.length) { by = r <= 10 ? A[0] : null; r += A.length; if (r > 100) r = null; } }
+  // v329: 그 주(곡이 나온 달부터 i째 주) 차트의 실제 곡들 사이에서의 자리 (market.js mktRank). 내 쪽 곡의 그 주 화력도 차트에 적어 둔다 (mktMine)
+  const mr = s ? mktRank(s, pw, mktW(e.t0, 0) + i, e.id) : { r: pw >= MKT.floor ? 1 : null, by: null }, r = mr.r, by = r && r <= 11 ? mr.by : null;
+  if (s) mktMine(s, e, i, pw);
   return { i, vz, pw, pub: P.pub, fd: P.fd, hx, r, by };
 }
 // 큰 변동을 곡 기록에 표시하고(e.mk — 그래프의 알약), 알릴 것을 만든다: { k, y 까닭, nm, i, r0 뛰기 전 순위, r1 뛴 주 순위, pl 커뮤니티 글 }
@@ -350,7 +346,7 @@ function chartBzToast(e, bz) { const K = CHART_MK[bz.k] || CHART_MK.w; return [K
 function chartBack(s, job, t, w, sc, fans) {
   if (w.card && !w.card.cid) w.card.cid = U.uid();
   const ck = chartStart(s, { job, title: w.title, who: job === 'idol' ? t.g.name : job === 'band' ? t.b.name : actName(s, 'solo'), sc, fans, bk: 1, id: w.card ? w.card.cid : null });
-  if (!ck.peak) { s.chart = chartList(s).filter(x => x !== ck.e); return null; }
+  if (!ck.peak) { s.chart = chartList(s).filter(x => x !== ck.e); if (typeof mktDrop === 'function') mktDrop(s, ck.e.id); return null; }
   chartJudge(ck.e, job === 'idol' || t.st === 'signed' ? t.tier : job === 'band' && bandLb(s) ? coTier(bandLb(s), 'label') : 0, false, 0, 0);
   if (w.card && (!w.card.peak || ck.peak < w.card.peak)) { w.card.peak = ck.peak; if (typeof w.note === 'string') w.note = w.note.replace(/^음원 차트 (최고 \d+위|100위 밖)/, chartText(ck.peak)); }
   chartMs(s, ck.e, ck.peak);
@@ -632,19 +628,20 @@ function chartStart(s, o) {
   if (o.bk) { e.bk = 1; e.n = CHART_BACK.n; e.mk = [{ i: 0, k: 'b' }]; }
   // v277: 새 곡은 둘째 주가 고점인 모양으로 돈다 (e.w2). 곡이 좋은 만큼의 입소문은 처음부터 들어 있다
   else { e.w2 = 1; e.wom = CHART_WK.wq * e.q; }
-  const w = chartWkPw(e, o.fans, e.tier), r0 = chartRankOf(w.pw);
-  let peak = r0, by = null;
-  if (peak && typeof npcChartAbove === 'function') { const A = npcChartAbove(s, w.pw); if (A.length) { peak += A.length; by = A[0]; if (peak > 100) peak = null; } }
+  // v329: 첫 주 순위도 그 주 차트의 실제 곡들 사이에서의 자리다 (market.js mktRank · mktMine)
+  const w = chartWkPw(e, o.fans, e.tier), mr = mktRank(s, w.pw, mktW(e.t0, 0), e.id), peak = mr.r, by = mr.by;
+  mktMine(s, e, 0, w.pw);
   let cn = '';
   // v278: 내 회사 곡은 까닭 글(cn)을 보여 주지 않으니 밀어낸 업계 인물을 '아는 사람'에 넣지 않는다 (chartRank의 quiet와 같다 — v270)
-  if (by && peak && r0 <= 10 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!o.co && !o.w && typeof npcKnow === 'function') npcKnow(by); }
+  if (by && peak && peak <= 11 && U.chance(0.6)) { cn = `같은 때 나온 ${NPC_F[by.f].n} ${by.n}의 신곡에 밀려 순위가 조금 내려갔다.`; if (!o.co && !o.w && typeof npcKnow === 'function') npcKnow(by); }
   else if (peak && peak <= 50 && w.fd >= w.pub * 1.5 && U.chance(0.6)) cn = '팬들이 밤낮으로 스트리밍을 돌려 순위를 끌어올렸다.';
   else if (peak && peak <= 30 && w.pub >= w.fd * 4) cn = '팬이 아닌 사람들 사이에서도 입소문을 탔다.';
   else if (!peak && o.fans >= 3e4) cn = '팬들은 열심히 들었지만 대중의 귀에는 닿지 못했다.';
   e.wk.push(peak); e.best = peak || 0;
   // v272: 첫 주 속 순위 (업계 인물에게 밀려서 차트 밖으로 나갔으면 101위로)
   // v283: 차트에 든 곡은 실제 순위 그대로다 — 속 순위의 사다리(CHART_LAD_X)는 업계 곡까지 합친 것이라, 거기에 밀린 계단을 또 더하면 두 번 센다
-  e.x1 = r0 ? peak || 101 : chartRankXOf(w.pw);
+  //   v329: 차트에 든 곡은 실제 순위, 못 든 곡은 속 순위 (101위부터)
+  e.x1 = peak || Math.max(101, chartRankXOf(w.pw));
   e.hj = 1; e.ps = Math.round(w.pw); // v273: 8주 뒤에 흥행을 정하는 곡 — 주마다 화력을 더해 둔다 (업계 인물에게 밀린 것은 순위에만 든다)
   // v274: 지난주 속 순위 (다음 주에 순위가 크게 뛰었는지 볼 때)
   // v277: 첫 주는 덜 찬 주라 둘째 주에는 별일 없어도 순위가 오른다. 그래서 새 곡은 '별일 없으면 둘째 주에 나올 속 순위'를 적어 둔다 — 그보다 크게 올라야 입소문 · 화제로 친다

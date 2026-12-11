@@ -1409,6 +1409,8 @@ function tick(s) {
   if (typeof wChartMonth === 'function') wChartMonth(s);
   // v280: 진행 중인 곁가지 곡(OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)의 주별 음원 차트 (music.js)
   if (typeof sChartMonth === 'function') sChartMonth(s);
+  // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
+  if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
   // v308: 학교 실기 수업 (school.js — 회사 연습 · 일이 끝난 뒤에 본다: 이달 회사에서 배우거나 일에 쓴 특기는 수업을 받지 않는다)
   if (!s.army && typeof meSchLesson === 'function') { try { meSchLesson(s); } catch (e) { console.warn('학교 수업을 건너뛴다', e); } }
   royalties(s);
@@ -2468,6 +2470,8 @@ function migrate(s) {
   // v290: 세계 (14-1 세계 바탕 — npc.js wFix). 예전 저장은 세계를 만들고 업계 기록마다 그 사람들을 둔다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음에 열 때 다시 한다)
   //   v294: 세계를 풀 채우기(tpUp)보다 먼저 만든다 — 풀 아이 수천 명의 이름이 세계 사람의 이름 짓기(정한 난수 — 저장 전에 다시 열어도 같은 멤버)를 흔들지 않게 (켄고 검수)
   if (typeof wFix === 'function') { try { wFix(s); } catch (e) { console.warn('세계 만들기를 다음에 한다', e); } }
+  // v329: 음원 차트 (market.js) — 예전 저장은 불러올 때 지난 열두 달의 업계 곡으로 차트를 채운다 (달을 넘기기 전에 '이번 주 차트'를 열어도 화면을 그리다 채우지 않게 — 켄고 검수)
+  if (typeof mktEnsure === 'function') { try { mktEnsure(s); } catch (e) { console.warn('음원 차트 채우기를 다음에 한다', e); } }
   // v285: 연습생 풀을 모든 저장에 둔다 (v284는 처음 오디션 · 회사 맡기 때만 만들었다) — 없으면 만들고, v284에 생긴 풀은 기획사 연습생 자리를 채운다 (npc.js tpEnsure · tpUp — 회사 이름을 이 저장의 것으로 맞춘 뒤에)
   //   업계 인물의 예전 소속 이름(지어 붙인 이름)은 같은 분야의 실제 회사로 바꾼다 (npcAgFix). 오류가 나도 저장을 잃지 않게 따로 감싼다 (풀은 다음 달 tpMonth가 만든다)
   if (typeof tpEnsure === 'function') {

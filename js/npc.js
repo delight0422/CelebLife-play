@@ -133,7 +133,7 @@ function npcCb(s, n) {
 }
 // v283: 이달에 컴백할 업계 가수를 미리 정해 둔다 (n.cb). music.js showSlots가 이달의 음악방송 판을 처음 만들 때 부른다
 //   달을 넘기는 도중에 나오는 곡(내 회사 곡)은 업계 인물의 한 달(npcMonth)보다 먼저 음악방송 첫 주를 치른다. 그때 이달 컴백하는 가수가 판에 없으면 지난달 가수하고만 겨뤄서 1위가 쉬워진다 (봇: 회사 아이돌의 첫 주 1위가 다른 주보다 두 배 가까이 더 늘었다)
-//   npcMonth는 여기서 정한 대로 따른다 (다시 굴리지 않는다 — s.npc.pt). 음원 차트에서 내 곡을 밀어내는 것(npcChartAbove — n.rl)은 예전처럼 npcMonth 뒤부터다
+//   npcMonth는 여기서 정한 대로 따른다 (다시 굴리지 않는다 — s.npc.pt). 음원 차트에는 npcMonth가 곡을 올린 뒤부터 든다 (market.js mktAdd — 그 전에 나오는 내 회사 곡의 첫 주에는 미리 정해 둔 컴백도 함께 센다: mktPend, v329)
 function npcPre(s) {
   if (!npcOn(s) || s.npc.mt === s.t || s.npc.pt === s.t) return;
   s.npc.pt = s.t;
@@ -183,7 +183,8 @@ function npcMonth(s) {
     if (cb) {
       const hit = !!cb.hit;
       if (hit) n.hitT = s.t;
-      if (cb.rl) { n.rl = cb.rl; msCredit(s, cb.rl.by, hit); }
+      // v329: 낸 곡을 음원 차트에 올린다 (market.js mktAdd — 제목 · 주마다의 화력 · 수록곡)
+      if (cb.rl) { n.rl = cb.rl; msCredit(s, cb.rl.by, hit); if (typeof mktAdd === 'function') mktAdd(s, n, cb.rl, hit); }
       if (cb.wk) { n.wk = cb.wk; msCredit(s, cb.wk.by, hit); }
       if (cb.rl && cb.rl.pu != null) npcSongFans(n, cb.rl.pu);
       else n.pop = U.clamp(n.pop + (hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT)), 1, 99);
@@ -550,7 +551,7 @@ function npcSongPow(n, hit) { return npcSong(n, hit).pw; }
 function npcShowParts(n, rl) { return rl && rl.sp != null ? rl : npcSong(n, false, true); }
 // 이번 달이나 지난달에 곡을 낸 인물 가운데 화력이 pw보다 센 사람들 (가까운 순)
 // v274: t — 기준 달 (없으면 이번 달). 진행 중인 곡의 주별 순위는 그 주가 든 달(지난달)을 기준으로 본다 (music.js chartWeek)
-function npcChartAbove(s, pw, t) { const T = t != null ? t : s.t; return npcList(s).filter(n => n.rl && T - n.rl.t <= 1 && T - n.rl.t >= 0 && n.ph !== 'rest' && n.rl.pw > pw).sort((a, b) => a.rl.pw - b.rl.pw); }
+// v329: 없앴다 (npcChartAbove) — 업계 곡은 차트에 주 단위로 올라 있고 (market.js mktAdd · s.w.mk.S), 내 곡 순위는 그 주의 실제 곡들 사이에서의 자리다 (mktRank)
 function npcClashDue(s, f, sc, title, pw) {
   const c = s.npc && s.npc.cl; if (!c || c.f !== f) return;
   s.npc.cl = null;
@@ -1746,7 +1747,8 @@ function npcCarry(s, ns) {
     sh(P, 'mt'); sh(P, 't0');
     for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
   }
-  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
+  //   v329: 음원 차트(s.w.mk — market.js)의 주 번호도 옮긴다
+  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); if (typeof mktCarry === 'function') mktCarry(ns.w.mk, D); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
   //   v325: 다음 생에서 그 자리가 아니게 된 사람 (팀 기록 · 내 그룹 매니저 — 새로 생긴다)은 바로 정리 (켄고 다시 검수: 첫 1월까지 지난 생의 회사 소속으로 보였다)
   if (wOn(ns) && ns.people && typeof wPosYear === 'function') wPosYear(ns, calY(ns));
   // 창을 내려 둔 채 끝난 오디션 · 영입 후보(진짜 사람 'cand')는 정리한다 — 남아 있으면 같은 번호의 풀 기록이 자녀 인생 내내 어디에도 못 간다 (company.js coClean, 켄고 검수)

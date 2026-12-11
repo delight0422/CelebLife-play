@@ -2378,3 +2378,22 @@ table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
 .sch-f small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g2-sk .sbadge { font-size: 11px; margin-left: 4px; opacity: .9; }
 @media (max-width: 900px) { .sch3 { grid-template-columns: 1fr; } .sch-fr { grid-template-columns: repeat(2, 1fr); } }
+
+/* v329: 이번 주 차트 (market.js mkChartHTML) */
+.ch-h { align-items: center; }
+.ch-open { margin-left: auto; margin-right: var(--sp-2); }
+.mcard.mkc-card { max-width: 470px; }
+.mkc-wk { color: var(--violet); font-weight: 800; font-size: var(--fs-3); margin-left: var(--sp-2); }
+.mkc { display: grid; gap: 4px; margin-top: 4px; }
+.mkc-r { display: grid; grid-template-columns: 34px 46px 1fr auto; align-items: center; gap: var(--sp-2); padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); }
+.mkc-r.top { background: #fff8e6; border-color: #f0d68a; }
+.mkc-r.me { border-color: var(--violet); background: var(--violet-soft); }
+.mkc-n { font-size: 18px; font-weight: 800; text-align: center; }
+.mkc-r.top .mkc-n { color: #a86f00; }
+.mkc-d { font-size: 11.5px; font-weight: 800; text-align: center; }
+.mkc-d.up { color: #0e9a70; } .mkc-d.dn { color: #d6336c; } .mkc-d.eq { color: var(--muted); } .mkc-d.nw { color: var(--violet); }
+.mkc-t { min-width: 0; }
+.mkc-t b { display: block; font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkc-t span { display: block; font-size: var(--fs-2); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkc-x { font-size: var(--fs-1); color: var(--muted); font-weight: 700; text-align: right; line-height: 1.35; }
+.mkc-sep { margin: var(--sp-2) 2px 4px; font-size: var(--fs-2); font-weight: 800; color: var(--ink2); }
