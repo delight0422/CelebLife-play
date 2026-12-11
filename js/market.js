@@ -351,7 +351,8 @@ const MKV = {
 function mktVOn(s) { return typeof npcOn === 'function' && npcOn(s) && typeof wOn === 'function' && wOn(s) && typeof msEnsure === 'function'; }
 // 그 분야의 활동을 실제 작품이 정하는가 (npc.js npcMonth — 배우 · 성우는 컴백 주사위를 타지 않는다)
 //   v338: 예능인도 — 업계 예능 프로그램의 반년 성적이 정한다 (mktEMonth)
-function mktVField(s, f) { return ((f === 'actor' || f === 'voice') && mktVOn(s)) || (f === 'variety' && mktELive(s)); }
+//   v339: 웹툰 · 웹소설 작가도 — 연재작의 플랫폼 순위가 정한다 (mktWMonth)
+function mktVField(s, f) { return ((f === 'actor' || f === 'voice') && mktVOn(s)) || (f === 'variety' && mktELive(s)) || ((f === 'webtoon' || f === 'webnovel') && mktWLive(s)); }
 function mktVLv(s, id, k) { const r = id && s.w.P[id]; return r && r.sk && r.sk[k] ? r.sk[k][0] : 0; }
 // 업계 배우의 이름값 — 내 작품에 나오는 업계 배우의 fame과 같은 식 (npc.js wActNpc: 연기 + 인기. 켄고 검수: 따로 만든 식은 열 배쯤 컸다)
 function mktFame(a, pop) { return typeof wActFame === 'function' ? wActFame(a, 0.3 + 1.2 * U.clamp(pop || 1, 1, 99) / 99) : 0; }
@@ -530,6 +531,8 @@ function mktProdMonth(s) {
   //   v338: 예능 프로그램의 한 달 (예능인 채우기 · 반년 성적 · 폐지 · 새 편성 · 12월 연예대상)
   //     여기서 터져도 배우 쪽 작품의 한 달은 돈다 (켄고 검수)
   try { mktEMonth(s, mk, N); } catch (e) { console.warn('예능 프로그램의 한 달을 건너뛴다', e); }
+  //   v339: 웹툰 · 웹소설 연재작의 한 달 (작가 채우기 · 독자 · 순위 · 완결 · 새 연재)
+  try { mktWMonth(s, mk); for (const n of s.npc.L) N[n.id] = n; } catch (e) { console.warn('웹툰 · 웹소설 연재의 한 달을 건너뛴다', e); }
   if (!mk.vs) { mk.vs = 1; for (let i = 1; i <= 9; i++) mktVPlans(s, mk, N, s.t + i); }
   //   v335: 이달 공개작의 점수를 먼저 모두 낸 뒤 성적을 셈한다 (같은 달 공개작끼리 서로를 본다)
   //   v336: 내 자리가 있는 작품 (v.my)은 내 결과 창이 공개한다 (mktVMine). 결과가 끝내 오지 않으면 (dl 지남) 빠졌던 사람을 되돌리고 여기서 공개한다
@@ -1102,5 +1105,103 @@ function mktERows(s, n) {
   const R = [], mk = s.w && s.w.mk, L = mk && mk.E ? mk.E.filter(e => e.c.includes(n.id)) : [];
   if (L.length) R.push(['고정', L.map(e => `${e.bc} 「${e.n}」${e.c[0] === n.id ? ' (진행)' : ''}`).join(' / ')]);
   if ((n.aw || []).length) R.push(['수상', n.aw.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `${a[0]} ${mktAwFull(a[1])}`).join(' · ')]);
+  return R;
+}
+
+// ───── v339: 웹툰 · 웹소설 — 업계 작가의 연재작 · 플랫폼 순위는 실제 작품끼리 ─────
+// 계획 (14-6 — 사용자 2026-12-11: 웹툰 · 웹소설 작가 8 → 40쯤씩)
+//   예전: 업계 작가 (8명씩)는 주사위로 '새 연재를 시작했다 · 연재작이 1위에 올랐다'만 나왔고 작품은 없었다. 내 플랫폼 순위는 고정 눈금 (webnovel.js WB_R1 — 독자가 이만큼이면 1위, 그 r분의 1이면 r위)
+//   사람: 작가 40명씩 (npc.js NPC_F). 예전 저장은 처음 한 번 세계의 사람으로 채운다 (mktFillF — 깃발 mk.wp)
+//   연재작 (작가의 업계 기록 n.ws — 한 번에 한 편): { n 제목, g 장르, p 플랫폼 크기 (1~3 — 이름은 판마다 달라 크기로 적는다), m 연재한 달, len 연재할 달 (내 작품과 같은 범위), rd 독자, pk 최고 독자, lk 작품 운 N(0, 6), top 1위를 했나 }
+//     매력은 내 작품의 식과 같은 눈금 (webnovel.js wbAppeal): 0.8 × 실력 + (웹툰 13 · 웹소설 8) + 운 + 인기 / 25 + 플랫폼 크기 × 2 + 유행 장르면 3. 독자의 높이 = 10^((매력 + WB_REACH) / 16) (800만까지)
+//     달마다 내 작품처럼 그 높이로 다가간다 (모자란 만큼의 6~14% · 넘으면 조금씩 내려감). 쉬는 작가의 작품은 휴재 (독자 ×0.97)
+//     플랫폼: 그 분야 작가들 가운데 (인기 + 실력)의 자리 (0~1)와 운 (0~1)을 mix로 섞은 값이 big 아래면 큰 플랫폼, mid 아래면 가운데, 나머지는 작은 플랫폼 — 잘나가는 작가일수록 큰 플랫폼이지만 작은 플랫폼에도 좋은 작가가 있다
+//     다 채우면 완결 (대표작 n.wd [해, 제목, 최고 독자, 플랫폼 크기, 1위 했나] — keep편), 쉬었다가 (달마다 gap) 새 연재
+//     인기: 처음 플랫폼 1위에 오르면 +3~7 · 소식 (예전 주사위의 히트). 반년마다 3위 안이면 +1~2.5, 아니면 +0~0.5. 작가는 주사위를 타지 않는다 (mktVField)
+//   내 순위 (webnovel.js wbRank): 같은 플랫폼에서 지금 연재 중인 실제 작품들 사이의 자리. show위까지 보여 주고 그 아래는 'show위 밖'. 그 플랫폼의 실제 연재작이 thin편이 안 되면 예전 눈금 그대로 (mktWThick)
+//     등급 점수는 예전에 10위 안 (독자가 1위 눈금의 10분의 1)이면 쌓였다 — 이제 gate위 안 (잰 값: 실제 판의 1위 독자 ≈ 예전 1위 눈금, 3위 ≈ 예전 5위, 웹툰 5위 · 웹소설 4위 ≈ 예전 10위. 세계-설계.md 12장 v339)
+//     big · mid는 섞은 값 (세모꼴 분포)에서 세 플랫폼의 작품 수가 비슷해지는 자리
+const MKS = { F: ['webtoon', 'webnovel'], mix: 0.5, big: 0.42, mid: 0.61, gap: 0.4, trend: 0.3, gate: { webtoon: 5, webnovel: 4 }, show: 10, thin: 6, chk: 6, keep: 4, pop1: [3, 7], pop3: [1, 2.5], pop0: [0, 0.5] };
+function mktWLive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.wp); }
+function mktWSk(s, n) { const r = n.pi && s.w.P[n.pi[0]], ks = npcWdKs(n.f), v = r && r.sk && ks.length && r.sk[ks[0]] ? npcWdLv(r, ks, n.f, s) : 0; return v || n.sk || 35; }
+function mktWPlatN(f, p) { const x = wbPlatOf(f, p); return x ? x.n : ''; }
+function mktWTarget(s, n, ws) {
+  const a = 0.8 * mktWSk(s, n) + (n.f === 'webtoon' ? 13 : 8) + ws.lk + (n.pop || 1) / 25 + ws.p * 2 + (s.trendTV && ws.g === s.trendTV.web ? 3 : 0);
+  return Math.min(8e6, Math.pow(10, (a + WB_REACH) / 16));
+}
+function mktWStart(s, n, L, mid) {
+  const v = ((n.pop || 1) + mktWSk(s, n)) / 2, fr = L.filter(x => x !== n && ((x.pop || 1) + mktWSk(s, x)) / 2 > v).length / Math.max(1, L.length - 1) * (1 - MKS.mix) + U.fl(0, 1) * MKS.mix;
+  const g = U.chance(MKS.trend) && s.trendTV && s.trendTV.web ? s.trendTV.web : U.pick(ANIME_TRENDS), W = WB[n.f];
+  const ws = { n: freshName(() => animeTitle(g)), g, p: fr < MKS.big ? 3 : fr < MKS.mid ? 2 : 1, m: 0, len: U.int(W.len[0], W.len[1]), rd: 0, pk: 0, lk: Math.round(U.normal(0, 6) * 10) / 10 };
+  //   이미 이름 있는 작가의 새 연재는 독자를 안고 시작한다. 처음 채울 때 (mid)는 연재 도중인 것으로
+  if (mid) ws.m = U.int(0, ws.len - 1);
+  ws.rd = ws.pk = Math.round(mktWTarget(s, n, ws) * Math.min(1, U.fl(0.15, 0.35) + ws.m * 0.08));
+  n.ws = ws;
+  return ws;
+}
+// 그 플랫폼의 연재작들 (독자 많은 순). 내 정식 연재작도 같은 판에 선다 ({ me: 1 })
+function mktWBoard(s, f, p) {
+  const B = [];
+  for (const n of npcList(s, f)) if (n.ws && n.ws.p === p) B.push({ k: n.id, t: n.ws.n, who: n.n, rd: n.ws.rd });
+  const t = s.tracks && s.tracks[f], w = t && t.st === 'active' ? t.w : null;
+  if (w && w.pro && wbPlat(f, w.plat).tier === p) B.push({ k: 'me', t: w.title, who: me(s).name, rd: w.readers, me: 1 });
+  //   독자 수가 같으면 내가 앞 (mktWRank와 같은 셈 — 켄고 검수)
+  return B.sort((a, b) => b.rd - a.rd || (b.me ? 1 : 0) - (a.me ? 1 : 0));
+}
+// 그 플랫폼에 실제 연재작이 thin편은 있어야 실제 자리로 순위를 낸다 (webnovel.js wbLive). 예전 저장은 작가가 8명에서 시작해 플랫폼마다 두세 편뿐이다 — 그때는 누구나 3위 안이라 예전 눈금을 그대로 쓴다 (켄고 검수)
+function mktWThick(s, f, w) { const p = wbPlat(f, w.plat).tier; let k = 0; for (const n of npcList(s, f)) if (n.ws && n.ws.p === p) k++; return k >= MKS.thin; }
+// 내 연재작의 자리 (webnovel.js wbRank)
+function mktWRank(s, f, w) {
+  const p = wbPlat(f, w.plat).tier; let r = 1;
+  for (const n of npcList(s, f)) if (n.ws && n.ws.p === p && n.ws.rd > w.readers) r++;
+  return r;
+}
+// 직업 창의 '플랫폼 순위' 줄: 위 셋 + (내가 그 아래면) 내 자리
+function mktWTopLine(s, f, w) {
+  const B = mktWBoard(s, f, wbPlat(f, w.plat).tier), i = B.findIndex(x => x.me), one = (x, j) => `${j + 1}위 「${x.t}」 (${x.me ? '나' : x.who})`;
+  const L = B.slice(0, 3).map(one);
+  if (i >= 3) L.push((i > 3 ? '… ' : '') + one(B[i], i));
+  return L.join(' · ');
+}
+// 한 달 (mktProdMonth가 부른다)
+function mktWMonth(s, mk) {
+  const first = !mk.wp, y = calY(s);
+  if (first) { mk.wp = 1; for (const f of MKS.F) mktFillF(s, f, y); }
+  for (const f of MKS.F) {
+    const L = npcList(s, f);
+    for (const n of L) {
+      const ws = n.ws;
+      if (!ws) {
+        if (n.ph === 'rest' || !(first || U.chance(MKS.gap))) continue;
+        const x = mktWStart(s, n, L, first);
+        if (!first && U.chance(0.3)) npcNews(s, n, `${mktWPlatN(f, x.p)}에서 새 연재 ${josa(`「${x.n}」`, '을를')} 시작했다.`, false, false);
+        continue;
+      }
+      if (first) continue;
+      if (n.ph === 'rest') { ws.rd = Math.round(ws.rd * 0.97); continue; }
+      ws.m++;
+      const tg = mktWTarget(s, n, ws);
+      if (ws.rd < tg) ws.rd += Math.round((tg - ws.rd) * U.fl(0.06, 0.14) + U.int(5, 40));
+      else ws.rd = Math.round(ws.rd * U.fl(0.97, 1));
+      ws.pk = Math.max(ws.pk, ws.rd);
+      const r = mktWBoard(s, f, ws.p).findIndex(x => x.k === n.id) + 1;
+      if (r === 1 && !ws.top) {
+        ws.top = 1; n.hitT = s.t;
+        n.pop = U.clamp((n.pop || 1) + U.fl(MKS.pop1[0], MKS.pop1[1]), 1, 99);
+        npcNews(s, n, `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, false, true);
+      } else if (ws.m % MKS.chk === 0) { const P = r <= 3 ? MKS.pop3 : MKS.pop0; n.pop = U.clamp((n.pop || 1) + U.fl(P[0], P[1]), 1, 99); }
+      if (ws.m >= ws.len) {
+        n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0]]).slice(-MKS.keep);
+        delete n.ws;
+        if (U.chance(0.3)) npcNews(s, n, `${mktWPlatN(f, ws.p)} 연재작 ${josa(`「${ws.n}」`, '을를')} 완결했다.`, false, false);
+      }
+    }
+  }
+}
+// 작가 카드 줄 (search.js): 연재 중 · 대표작
+function mktWRows(s, n) {
+  const R = [], ws = n.ws;
+  if (ws) R.push([n.ph === 'rest' ? '연재 중 (휴재)' : '연재 중', `${mktWPlatN(n.f, ws.p)} 「${ws.n}」 · ${ws.g} · 독자 ${fmtFans(ws.rd)} · ${mktWBoard(s, n.f, ws.p).findIndex(x => x.k === n.id) + 1}위`]);
+  if ((n.wd || []).length) R.push(['대표작', n.wd.slice().reverse().map(w => `「${w[1]}」 (${w[0]} 완결 · 독자 ${fmtFans(w[2])}${w[4] ? ' · 1위' : ''})`).join(' / ')]);
   return R;
 }

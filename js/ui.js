@@ -704,7 +704,7 @@ function g2Cos(s) {
 // 인디는 실을 곡을 고르는 동안 at이 없다 (직업 창도 '실을 곡을 정할 차례'). 곡 이름은 게임이 '곡이 정해졌다'고 알린 달부터 보인다
 function g2Alb(s, t, k) { const a = t.alb; if (!a) return null; if (a.at == null) return { k, big: '실을 곡을 정할 차례' }; const n = a.deb ? 2 : U.clamp(s.t - a.at, 0, 2); return { k, big: a.title && n >= 1 ? `「${a.title}」` : '곡을 고르는 중', sub: albStageW(s, a), pct: (n + 1) * 25 }; }
 function g2Rel(s, t, k, q) { return g2Alb(s, t, k) || (t.nextRel > 12 || musRelQ(s, q) ? { k, big: '준비 중' } : t.nextRel > 0 ? { k, big: `${t.nextRel}개월 뒤` } : null); }
-function g2Wb(s, t, id) { const w = t.w; return [w ? { k: '연재 중', big: `「${w.title}」`, sub: `${w.pro ? w.plat + ' 연재' : WB[id].free} · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w) : ''}` } : { k: '연재', big: '다음 작품 준비 중' }]; }
+function g2Wb(s, t, id) { const w = t.w; return [w ? { k: '연재 중', big: `「${w.title}」`, sub: `${w.pro ? w.plat + ' 연재' : WB[id].free} · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w, s) : ''}` } : { k: '연재', big: '다음 작품 준비 중' }]; }
 function g2Sub(s, t) { return [(t.subs || []).length ? { k: '심사 중', big: `보낸 곡 ${t.subs.length}곡` } : null]; }
 const G2_NOW = {
   idol(s, t) {

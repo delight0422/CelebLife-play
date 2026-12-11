@@ -67,8 +67,11 @@ function wbAppeal(s, id, t, w) {
 function wbTarget(s, id, t, w) { return Math.min(8e6, Math.pow(10, (wbAppeal(s, id, t, w) + WB_REACH) / 16) * (w.pro ? 1 : 0.06)); }
 // 플랫폼 순위: 독자가 이만큼이면 1위 (플랫폼 크기별)
 const WB_R1 = [0, 4e5, 1.2e6, 3e6];
-function wbRank(id, w) { return w.pro ? Math.max(1, Math.round(WB_R1[wbPlat(id, w.plat).tier] / Math.max(1, w.readers))) : 0; }
-function wbRankN(id, w) { const r = wbRank(id, w); return r <= 100 ? `${w.plat} ${r}위` : '순위 밖'; }
+//   v339: 판이 켜져 있으면 (s를 넘겼을 때) 같은 플랫폼에서 지금 연재 중인 실제 작품들 사이의 자리 (market.js mktWRank). 꺼져 있으면 예전 눈금
+//     그 플랫폼에 실제 연재작이 몇 편 안 되면 (예전 저장의 처음 몇 해) 예전 눈금 (mktWThick)
+function wbLive(s, id, w) { return !!s && typeof mktWLive === 'function' && mktWLive(s) && (!w || mktWThick(s, id, w)); }
+function wbRank(id, w, s) { return !w.pro ? 0 : wbLive(s, id, w) ? mktWRank(s, id, w) : Math.max(1, Math.round(WB_R1[wbPlat(id, w.plat).tier] / Math.max(1, w.readers))); }
+function wbRankN(id, w, s) { const r = wbRank(id, w, s); return wbLive(s, id, w) ? (r <= MKS.show ? `${w.plat} ${r}위` : `${w.plat} ${MKS.show}위 밖`) : r <= 100 ? `${w.plat} ${r}위` : '순위 밖'; }
 
 function wbStart(s, id, o = {}) {
   const old = s.tracks[id];
@@ -89,7 +92,7 @@ for (const id of WB_IDS) {
     status(s, t) {
       if (t.st !== 'active') return t.endNote || '';
       const w = t.w;
-      return `${W.tiers[t.tier]}${t.cp ? ` · ${t.cpN} 소속` : ''} · ${w ? `「${w.title}」 ${w.pro ? w.plat + ' 연재' : W.free} · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w) : ''}` : '다음 작품 준비 중'}`;
+      return `${W.tiers[t.tier]}${t.cp ? ` · ${t.cpN} 소속` : ''} · ${w ? `「${w.title}」 ${w.pro ? w.plat + ' 연재' : W.free} · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w, s) : ''}` : '다음 작품 준비 중'}`;
     },
     short(s, t) { return W.n; },
     seg(s, t) { return t.w ? `${W.sn} 「${t.w.title}」 연재` : W.n; },
@@ -99,7 +102,9 @@ for (const id of WB_IDS) {
     mainSk() { return id === 'webtoon' ? 'art' : 'script'; },
     info(s, t) {
       const w = t.w, R = [['소속', t.cp ? `${t.cpN} (${agTag(AG[t.cp])} CP사) · CP 몫 ${pctN(t.cut)}` : '없음'], ['등급', W.tiers[t.tier]]];
-      R.push(['연재 중', w ? `「${w.title}」 · ${w.g} · ${w.pro ? `${w.plat} 정식 연재` : W.free} · ${w.ep}화 · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w) : ''}` : '없음']);
+      R.push(['연재 중', w ? `「${w.title}」 · ${w.g} · ${w.pro ? `${w.plat} 정식 연재` : W.free} · ${w.ep}화 · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w, s) : ''}` : '없음']);
+      //   v339: 같은 플랫폼의 실제 연재작들 (위 셋 + 내 자리)
+      if (w && w.pro && wbLive(s, id, w)) R.push(['플랫폼 순위', mktWTopLine(s, id, w)]);
       R.push(['완결작', t.done ? `${t.done}편 · 가장 잘된 작품 「${t.best.title}」 (독자 ${fmtFans(t.best.peak)})` : '없음']);
       if (t.cmv && w && typeof plioBtnHTML === 'function') R.push({ h: '이번 달 연재 반응', html: plioBtnHTML(t.cmv) });
       R.push({ h: `${W.sn} 장르 숙련도`, bars: wbMBars(s, id) });
@@ -186,8 +191,9 @@ function wbMonth(s, id, t) {
     if (n) earn(s, mg, `${W.sn} 원고료`, id);
     const pay = Math.round(w.readers * W.rate * U.fl(0.8, 1.2) * (1 - (t.cp ? t.cut : 0)));
     if (pay > 0) earn(s, pay, `${W.sn} 유료 결제`, id);
-    const r = wbRank(id, w);
-    if (n && r <= 10) {
+    //   v339: 실제 판이면 등급 점수는 gate위 안에서 (플랫폼마다 연재작이 열 몇 편이라 예전 '10위 안'은 거의 누구나였다 — market.js MKS.gate)
+    const r = wbRank(id, w, s);
+    if (n && r <= (wbLive(s, id, w) ? MKS.gate[id] : 10)) {
       t.pts += r === 1 ? 1 : r <= 3 ? 0.6 : 0.3;
       if (r === 1 && !w.top) { w.top = true; jpopAdd(s, id, 4); addFame(s, 1.5); addLog(s, `「${w.title}」이 ${w.plat} 1위에 올랐다!`, 'good'); t.cmv = wbComm(s, id, w, 'top'); s.log[s.log.length - 1].pl = t.cmv; milestone(s, `${age(s)}세에 ${W.sn} 「${w.title}」로 ${w.plat} 1위를 했다.`); }
       const up = wbTierUp(s, id, t); if (up) addLog(s, up, 'good');
