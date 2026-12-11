@@ -330,13 +330,14 @@ function mktNHTML(s, id) {
 //   작품 (s.w.mk.V): { id, k 종류, n 제목, g 장르, q 대본, lv 제작 규모(0~3), d 감독 · wr 작가 · a 애니메이터 (세계 사람 번호), c 출연진 [[세계 사람 번호, 1 주연 · 0 조연, 업계 기록 id (무명이면 0)]],
 //     t0 기획한 달, sh 촬영이 끝나는 달 (그때까지 출연진은 다른 작품을 못 한다), at 공개하는 달, o 공개했나, sc 점수, r 성적 (드라마 시청률 % · 영화 관객 수) }
 //   출연진: 업계 배우(애니는 성우)에서 — 한 해에 두 편까지 (성우 세 편), 촬영 중 (bz달 — 성우는 녹음 두 달)에는 다른 작품에 못 나온다. 주연은 인기가 높을수록, 조연은 인기 위쪽 (top명)을 뺀 사람들에서
+//     v334 (사용자 2026-12-12: "60:120 정도로 맞추는 게 낫지 않나? 주연 2+조연 4~5면 실제 배우 비율도 거기 맞춰야"): 주연급 60 · 조연급 120 (성우 12 · 18) — 한 작품의 자리가 주연 2 · 조연 4 (무명 한 자리를 빼고)라서. 주연은 주연급에서 (열에 한 번은 누구나 — up), 조연은 조연급에서
 //     (처음에는 주연을 한 해 한 편으로 묶었는데, 조연으로 두 편을 채운 배우가 많아 연말에 주연을 맡을 사람이 없는 작품이 나왔다 — 주연을 맡을 사람이 없으면 무명, 무명도 없으면 한도를 넘겨서라도 업계 배우) 작품마다 조연 한 자리는 무명 (일 없는 세계 사람 가운데 연기 35 넘는 사람 — npc.js wActFree), 가끔 주연도 무명 (uk.lead). 맡을 배우가 모자라도 무명
 //   점수: 내 제작사 작품과 같은 조각 (studio.js coVScore · coAScore — 감독 연출 · 대본 · 주연 · 조연 연기 · 이름값 · 출연진 수 · 제작 규모 · 유행 · 운). 내 회사 몫 (회사 규모 · 배급 · 마케팅)은 없다
 //   공개하면: 감독 · 작가의 참여 기록 (msCredit), 출연한 배우의 출연작 (n.fw — 여섯 편까지) · 히트 (n.hitT — 흥행작의 주연, 큰 흥행이면 조연도) · 소식, 흥행작의 무명은 정식 배우 · 성우로 (mktBreakout)
 //   첫 기준값은 세계-설계.md 12장 (밸런스는 14-11)
 const MKV = {
   K: { drama: { n: '드라마', m: 5, bz: 5, air: 1, f: 'actor', sup: 5 }, ott: { n: 'OTT 시리즈', m: 4, bz: 4, air: 2, f: 'actor', sup: 5 }, film: { n: '영화', m: 3, bz: 3, air: 4, f: 'actor', sup: 5 }, anime: { n: '애니메이션', m: 8, bz: 2, air: 2, f: 'voice', sup: 4 } },
-  per: { tv: 2, ott: 0.4, film: 1 / 3, anime: 0.75 }, lead: 2, yr: { actor: 2, voice: 3 }, top: { actor: 60, voice: 8 },
+  per: { tv: 2, ott: 0.4, film: 1 / 3, anime: 0.75 }, lead: 2, yr: { actor: 2, voice: 3 }, top: { actor: 60, voice: 12 }, up: 0.1,
   uk: { lead: 0.06, sup: 1, lo: 35 }, bud: [[0, 2], [1, 4], [2, 3], [3, 1]], budSc: [-3, 0, 2, 3], hit: 72, big: 78, keep: 14, fw: 6,
   bo: { lead: [40, 0.8], sup: [55, 0.25], age: [18, 55], over: 1.1 }, fill: { age: [19, 58], min: 20 },
 };
@@ -368,14 +369,19 @@ function mktVCast(s, K, busy, N, UK) {
     if (uk) { C.push([uk.id, 1, 0, uk.n]); continue; }
     let P = pool(true);
     const g0 = C.length && s.w.P[C[0][0]] ? s.w.P[C[0][0]].g : null, G = g0 ? P.filter(n => n.g !== g0) : [];
-    if (G.length) P = G;
+    //   v334: 주연은 주연급 (인기 위쪽 top명)에서 — 열에 한 번은 조연급에서 (발탁). 주연급에 맡을 사람이 없을 때도 조연급에서
+    //     발탁은 조연급 안에서 고른다 (켄고 검수: 누구나에서 인기로 고르면 발탁 자리도 거의 주연급이 가져가 조연급의 주연이 5%뿐이었다)
+    const top = n => (n.pop || 0) >= thr, T = P.filter(top), TG = G.filter(top), S2 = P.filter(n => !top(n)), SG = G.filter(n => !top(n));
+    if (S2.length && (!T.length || U.chance(MKV.up))) P = SG.length ? SG : S2;
+    else if (T.length) P = TG.length ? TG : T;
     if (P.length) put(U.wpick(P, n => Math.pow((n.pop || 0) + 5, 2) * ps(n)), true);
     else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2)), true); }
   }
   for (let i = 0; i < K.sup; i++) {
     const P = i < MKV.uk.sup ? [] : pool(false);
     if (P.length) put(U.wpick(P, n => (130 - (n.pop || 0)) * ps(n)), false);
-    else { const r = free(18, 60), X = r ? [] : pool(true); if (r) C.push([r.id, 0, 0, r.n]); else if (X.length) put(U.wpick(X, n => (130 - (n.pop || 0)) * ps(n)), false); }
+    //   조연급도 무명도 없으면 주연급에서, 그래도 없으면 한 해 한도를 넘겨서 (연말에 성우가 모자라 조연이 빈 애니가 200편에 서너 편 나왔다)
+    else { const r = free(18, 60), X0 = r ? [] : pool(true), X = r || X0.length ? X0 : pool(true, true); if (r) C.push([r.id, 0, 0, r.n]); else if (X.length) put(U.wpick(X, n => (130 - (n.pop || 0)) * ps(n)), false); }
   }
   //   출연 중인 무명은 공개할 때까지 보관함으로 가지 않는다 (r.vc — npc.js wArcOk. 꿈을 접은 지 세 해가 지나면 보관함으로 가는데, 그러면 공개할 때 그 사람을 찾을 수 없었다)
   for (const c of C) if (!c[2]) { busy.add(c[0]); s.w.P[c[0]].vc = 1; }
