@@ -589,6 +589,8 @@ E({
   init(s, d) {
     const t = coT(s), pj = d.pj, V = V_KIND[pj.kind], p = me(s);
     const sc = d.sc = coVScore(s, t, pj), R = coVRev(s, t, pj, sc);
+    //   v333: 흥행작에 나온 무명 배우는 정식 배우로 데뷔한다 (market.js mktBreakout)
+    if (typeof mktBreakout === 'function') { try { mktBreakout(s, 'actor', sc, coVCast(pj).map(c => [c.id, c.role === 'lead' ? 1 : 0]), pj.title, vKindN(pj.kind), true); } catch (e) { console.warn('무명의 데뷔를 건너뛴다', e); } }
     d.res = R.res; d.L = R.L; d.rev = R.total; d.cost = pj.bud + pj.up + (pj.ent || 0); d.profit = d.rev - d.cost;
     for (const [n, v] of R.L) coIn(t, v, n, 'video');
     if (pj.dir === 'me') d.review = dirReview(dirPerf(p, V.demand));
@@ -939,6 +941,8 @@ E({
   init(s, d) {
     const t = coT(s), pj = d.pj, A = A_KIND[pj.kind], p = me(s);
     const sc = d.sc = coAScore(s, t, pj), R = coARev(s, t, pj, sc);
+    //   v333: 흥행작에 나온 무명 성우는 정식 성우로 데뷔한다 (market.js mktBreakout)
+    if (typeof mktBreakout === 'function') { try { mktBreakout(s, 'voice', sc, coVCast(pj).map(c => [c.id, c.role === 'lead' ? 1 : 0]), pj.title, aKindN(pj.kind), true); } catch (e) { console.warn('무명의 데뷔를 건너뛴다', e); } }
     d.res = R.res; d.L = R.L; d.rev = R.total; d.cost = pj.bud + pj.up + (pj.ent || 0); d.profit = d.rev - d.cost;
     for (const [n, v] of R.L) coIn(t, v, n, 'anime');
     if (pj.dir === 'me') d.review = dirReview(dirPerf(p, A.demand));

@@ -286,6 +286,9 @@ function mktCarry(mk, D) {
   for (const e of mk.S) { e.w0 += D * 4; if (e.m) { e.m = 9; delete e.g; } }
   if (mk.yr) for (const k of ['D', 'A', 'M']) for (const g in mk.yr[k]) if (g.slice(0, 3) === 'me:') delete mk.yr[k][g];
   if (mk.bw != null) mk.bw += D * 4;
+  //   v333: 차트를 적기 시작한 달 · 업계 작품의 달 번호도 옮긴다
+  for (const k of ['t0', 'p0']) if (mk[k] != null) mk[k] += D;
+  for (const v of mk.V || []) for (const k of ['t0', 'sh', 'at']) if (v[k] != null) v[k] += D;
 }
 // ── 화면: '이번 주 차트' (달을 넘기는 화면의 음원 차트 상자 → 버튼. ui.js) ──
 // 보여 주는 주: 내 쪽 곡이 가장 멀리 간 주 (이달에 낸 곡이 있으면 이달 첫 주 · 아니면 지난달 마지막 주)
@@ -319,4 +322,205 @@ function mktNHTML(s, id) {
   if (!n) return mktChartHTML(s);
   const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag || '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', typeof srPop === 'function' ? srPop(n.pop || 0) : `${Math.round(n.pop || 0)}`]].concat(mktNRows(s, n));
   return `<button type="button" class="btn sm ghost back-btn" data-mkchart>← 차트</button><div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>${infoTable(R)}</div>`;
+}
+
+// ───── v333: 업계가 만드는 영상 작품 (드라마 · OTT 시리즈 · 영화 · 애니메이션) ─────
+// 계획 (14-6 — 사용자 2026-12-11): 배우 180 · 성우 30 · 연출감독 · 시나리오 작가 50씩 · 애니메이션 감독 12 · 애니메이터 30 (npc.js NPC_F · MS_J의 cnt). 한 해에 드라마 · OTT 24편 · 영화 16편 · 애니 8~10편
+//   예전: 배우 · 성우는 달마다 주사위로 '작품을 했다 · 히트했다'만 굴렸다 (npcCb — 제목도 함께 나온 사람도 없었다). 이제 그 주사위를 타지 않고 (mktVField), 업계가 실제 작품을 만든다
+//   작품 (s.w.mk.V): { id, k 종류, n 제목, g 장르, q 대본, lv 제작 규모(0~3), d 감독 · wr 작가 · a 애니메이터 (세계 사람 번호), c 출연진 [[세계 사람 번호, 1 주연 · 0 조연, 업계 기록 id (무명이면 0)]],
+//     t0 기획한 달, sh 촬영이 끝나는 달 (그때까지 출연진은 다른 작품을 못 한다), at 공개하는 달, o 공개했나, sc 점수, r 성적 (드라마 시청률 % · 영화 관객 수) }
+//   출연진: 업계 배우(애니는 성우)에서 — 한 해에 두 편까지 (성우 세 편), 촬영 중 (bz달 — 성우는 녹음 두 달)에는 다른 작품에 못 나온다. 주연은 인기가 높을수록, 조연은 인기 위쪽 (top명)을 뺀 사람들에서
+//     (처음에는 주연을 한 해 한 편으로 묶었는데, 조연으로 두 편을 채운 배우가 많아 연말에 주연을 맡을 사람이 없는 작품이 나왔다 — 주연을 맡을 사람이 없으면 무명, 무명도 없으면 한도를 넘겨서라도 업계 배우) 작품마다 조연 한 자리는 무명 (일 없는 세계 사람 가운데 연기 35 넘는 사람 — npc.js wActFree), 가끔 주연도 무명 (uk.lead). 맡을 배우가 모자라도 무명
+//   점수: 내 제작사 작품과 같은 조각 (studio.js coVScore · coAScore — 감독 연출 · 대본 · 주연 · 조연 연기 · 이름값 · 출연진 수 · 제작 규모 · 유행 · 운). 내 회사 몫 (회사 규모 · 배급 · 마케팅)은 없다
+//   공개하면: 감독 · 작가의 참여 기록 (msCredit), 출연한 배우의 출연작 (n.fw — 여섯 편까지) · 히트 (n.hitT — 흥행작의 주연, 큰 흥행이면 조연도) · 소식, 흥행작의 무명은 정식 배우 · 성우로 (mktBreakout)
+//   첫 기준값은 세계-설계.md 12장 (밸런스는 14-11)
+const MKV = {
+  K: { drama: { n: '드라마', m: 5, bz: 5, air: 1, f: 'actor', sup: 5 }, ott: { n: 'OTT 시리즈', m: 4, bz: 4, air: 2, f: 'actor', sup: 5 }, film: { n: '영화', m: 3, bz: 3, air: 4, f: 'actor', sup: 5 }, anime: { n: '애니메이션', m: 8, bz: 2, air: 2, f: 'voice', sup: 4 } },
+  per: { tv: 2, ott: 0.4, film: 1 / 3, anime: 0.75 }, lead: 2, yr: { actor: 2, voice: 3 }, top: { actor: 60, voice: 8 },
+  uk: { lead: 0.06, sup: 1, lo: 35 }, bud: [[0, 2], [1, 4], [2, 3], [3, 1]], budSc: [-3, 0, 2, 3], hit: 72, big: 78, keep: 14, fw: 6,
+  bo: { lead: [40, 0.8], sup: [55, 0.25], age: [18, 55], over: 1.1 }, fill: { age: [19, 58], min: 20 },
+};
+function mktVOn(s) { return typeof npcOn === 'function' && npcOn(s) && typeof wOn === 'function' && wOn(s) && typeof msEnsure === 'function'; }
+// 그 분야의 활동을 실제 작품이 정하는가 (npc.js npcMonth — 배우 · 성우는 컴백 주사위를 타지 않는다)
+function mktVField(s, f) { return (f === 'actor' || f === 'voice') && mktVOn(s); }
+function mktVLv(s, id, k) { const r = id && s.w.P[id]; return r && r.sk && r.sk[k] ? r.sk[k][0] : 0; }
+// 업계 배우의 이름값 — 내 작품에 나오는 업계 배우의 fame과 같은 식 (npc.js wActNpc: 연기 + 인기. 켄고 검수: 따로 만든 식은 열 배쯤 컸다)
+function mktFame(a, pop) { return typeof wActFame === 'function' ? wActFame(a, 0.3 + 1.2 * U.clamp(pop || 1, 1, 99) / 99) : 0; }
+function mktVCnt(n, y) { return n.wy && n.wy[0] === y ? n.wy[1] : 0; }
+// 이달의 무명 후보: 일 없는 세계 사람 (npc.js msFC — 한 달에 한 번 모아 둔 것) 가운데 연기가 되는 사람. 작품마다 세계를 다시 훑지 않게 한 번만 거른다 (자리마다 wActFree를 부르면 한 달에 6밀리초쯤 걸렸다)
+//   석 달에 한 번만 다시 모은다 (세계 사람 만여 명을 달마다 훑으면 한 달에 4밀리초쯤 — 그사이 일이 생겼거나 보관함으로 간 사람은 고를 때 뺀다)
+let MKT_UK = null;
+function mktVUk(s) {
+  const q = Math.floor(s.t / 3);
+  if (!MKT_UK || MKT_UK.w !== s.w || MKT_UK.q !== q) MKT_UK = { w: s.w, q, L: typeof msFC === 'function' ? msFC(s).filter(r => r.sk.acting && r.sk.acting[0] >= MKV.uk.lo) : [] };
+  return MKT_UK.L;
+}
+// 출연진 고르기 (출연진 한 칸: [세계 사람 번호, 주연인가, 업계 기록 id — 무명이면 0, 무명이면 이름])
+function mktVCast(s, K, busy, N, UK) {
+  const y = calY(s), Q = MKV.yr[K.f], C = [], no = [], ps = n => n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1, ALL = npcList(s, K.f);
+  const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
+  const pool = (lead, over) => ALL.filter(n => n.ph !== 'rest' && !busy.has(n.id) && n.pi && s.w.P[n.pi[0]] && s.w.P[n.pi[0]].st !== 2 && !C.some(c => c[2] === n.id) && (over || mktVCnt(n, y) < Q) && (lead || over || (n.pop || 0) < thr));
+  //   무명: 이달의 무명 후보 (UK — mktVUk) 가운데 그 나이대에서 하나. 촬영 중인 다른 작품에 겹쳐 나오지 않는다 (busy · r.vc — 켄고 검수). 그사이 일이 생긴 사람은 뺀다
+  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && !s.people[r.id] && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
+  const put = (n, lead) => { n.wy = [y, mktVCnt(n, y) + 1]; busy.add(n.id); C.push([n.pi[0], lead ? 1 : 0, n.id]); };
+  for (let i = 0; i < MKV.lead; i++) {
+    const uk = U.chance(MKV.uk.lead) ? free(18, 40) : null;
+    if (uk) { C.push([uk.id, 1, 0, uk.n]); continue; }
+    let P = pool(true);
+    const g0 = C.length && s.w.P[C[0][0]] ? s.w.P[C[0][0]].g : null, G = g0 ? P.filter(n => n.g !== g0) : [];
+    if (G.length) P = G;
+    if (P.length) put(U.wpick(P, n => Math.pow((n.pop || 0) + 5, 2) * ps(n)), true);
+    else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2)), true); }
+  }
+  for (let i = 0; i < K.sup; i++) {
+    const P = i < MKV.uk.sup ? [] : pool(false);
+    if (P.length) put(U.wpick(P, n => (130 - (n.pop || 0)) * ps(n)), false);
+    else { const r = free(18, 60), X = r ? [] : pool(true); if (r) C.push([r.id, 0, 0, r.n]); else if (X.length) put(U.wpick(X, n => (130 - (n.pop || 0)) * ps(n)), false); }
+  }
+  //   출연 중인 무명은 공개할 때까지 보관함으로 가지 않는다 (r.vc — npc.js wArcOk. 꿈을 접은 지 세 해가 지나면 보관함으로 가는데, 그러면 공개할 때 그 사람을 찾을 수 없었다)
+  for (const c of C) if (!c[2]) { busy.add(c[0]); s.w.P[c[0]].vc = 1; }
+  return C;
+}
+// 새 작품 하나를 기획한다 (at: 공개하는 달을 정해 줄 때 — 처음 채울 때)
+function mktVPlan(s, mk, k, busy, sbusy, N, at, UK) {
+  const K = MKV.K[k], an = k === 'anime', tv = s.trendTV || {};
+  const g = an ? (typeof aniGenre === 'function' ? aniGenre(s) : U.pick(ANIME_TRENDS)) : U.chance(0.3) && tv.drama ? tv.drama : U.pick(DRAMA_TRENDS);
+  const d = msPick(s, an ? 'g' : 'v', 3, sbusy), S = d ? [d] : [], wr = an ? null : msPick(s, 'w', 3, sbusy.concat(S)), A = [];
+  if (wr) S.push(wr);
+  if (an) for (let i = 0; i < 2; i++) { const r = msPick(s, 'a', 2, sbusy.concat(S)); if (r) { A.push(r.id); S.push(r); } }
+  for (const r of S) sbusy.push(r);
+  const dl = d ? mktVLv(s, d.id, 'direct') : 40, q0 = wr ? mktVLv(s, wr.id, 'script') : d ? dl * 0.6 + (mktVLv(s, d.id, 'script') || dl * 0.8) * 0.4 : 45;
+  const v = { id: 'w' + (mk.vc = (mk.vc || 0) + 1).toString(36), k, n: an ? animeTitle(g) : dramaTitle(g), g, q: Math.round(U.clamp(q0 + U.normal(0, 8), 20, 98)), lv: U.wpick(MKV.bud, x => x[1])[0], d: d ? d.id : null, t0: s.t };
+  if (wr) v.wr = wr.id;
+  if (A.length) v.a = A;
+  v.at = at != null ? at : s.t + K.m + K.air;
+  //   촬영이 끝나는 달: 기획한 달 + bz (처음 채울 때는 공개하는 달에서 거꾸로 — 이미 촬영이 끝난 작품의 출연진은 묶이지 않는다)
+  v.sh = Math.max(s.t, v.at - K.air - K.m + K.bz);
+  v.c = mktVCast(s, K, busy, N, UK);
+  mk.V.push(v);
+  return v;
+}
+// 이달 기획할 작품들 (at: 처음 채울 때 — 그 달에 공개할 작품들. 기획에서 공개까지가 그보다 짧은 종류만)
+function mktVPlans(s, mk, N, at) {
+  const busy = new Set(), sbusy = [], P = MKV.per, L = [], UK = mktVUk(s);
+  for (const v of mk.V) if (!v.o && v.sh > s.t) { for (const c of v.c) busy.add(c[2] || c[0]); for (const id of [v.d, v.wr].concat(v.a || [])) if (id && s.w.P[id]) sbusy.push(s.w.P[id]); }
+  for (let i = 0; i < P.tv; i++) L.push(U.chance(P.ott) ? 'ott' : 'drama');
+  L.push('film'); if (U.chance(P.film)) L.push('film');
+  if (U.chance(P.anime)) L.push('anime');
+  for (const k of L) { const K = MKV.K[k]; if (at == null || at - s.t < K.m + K.air) mktVPlan(s, mk, k, busy, sbusy, N, at, UK); }
+}
+function mktVScore(s, v, N) {
+  const an = v.k === 'anime', tv = s.trendTV || {};
+  const A = v.c.map(c => { const n = c[2] && N[c[2]], a = mktVLv(s, c[0], 'acting') || (n ? n.sk : 35); return { lead: c[1], a, fame: n ? mktFame(a, n.pop) : typeof wActFame === 'function' ? wActFame(a, WA.fu) : 0 }; });
+  const avg = (L, d) => L.length ? L.reduce((x, y) => x + y, 0) / L.length : d;
+  const la = avg(A.filter(x => x.lead).map(x => x.a), 35), sa = avg(A.filter(x => !x.lead).map(x => x.a).sort((a, b) => b - a).slice(0, 2), 35);
+  const star = Math.log10(1 + A.reduce((x, y) => x + y.fame * (y.lead ? 1 : 0.25), 0)), ens = Math.min(3, A.slice(4).reduce((x, y) => x + 0.3 + y.a / 100, 0));
+  const bud = MKV.budSc[v.lv] || 0, luck = U.normal(0, 7);
+  if (an) {
+    const dl = v.d ? mktVLv(s, v.d, 'direct') * 0.75 + mktVLv(s, v.d, 'art') * 0.25 : 40, AR = (v.a || []).map(id => mktVLv(s, id, 'art')), ka = AR.length ? AR[0] : 35, ta = avg(AR, 30);
+    return U.clamp(dl * 0.24 + ka * 0.16 + ta * 0.08 + v.q * 0.26 + la * 0.05 + sa * 0.03 + star * 0.6 + ens + bud + (v.g === tv.anime ? 4 : 0) - 2 + luck, 0, 100);
+  }
+  const dl = v.d ? mktVLv(s, v.d, 'direct') : 40;
+  return U.clamp(dl * 0.32 + v.q * 0.28 + la * 0.1 + sa * 0.05 + star + ens + bud + (v.g === tv.drama ? 4 : 0) - 1 + luck, 0, 100);
+}
+// 출연작 한 줄을 업계 기록에 (여섯 편까지)
+function mktVFw(n, y, v, lead) { (n.fw = n.fw || []).push([y, v.k, v.n, lead ? 1 : 0, v.sc]); if (n.fw.length > MKV.fw) n.fw.splice(0, n.fw.length - MKV.fw); }
+// 공개: 점수 · 성적 · 참여 기록 · 출연작 · 소식 · 무명의 데뷔
+function mktVOpen(s, v, N) {
+  const K = MKV.K[v.k], y = calY(s), sc = v.sc = Math.round(mktVScore(s, v, N)), hit = sc >= MKV.hit, big = sc >= MKV.big, by = v.k === 'anime' ? [v.d || null].concat(v.a || []) : [v.d || null, v.wr || null];
+  v.o = 1;
+  for (const c of v.c) if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc;
+  if (v.k === 'drama') v.r = Math.round(U.clamp((sc - 30) / 3.5, 0.6, 32) * 10) / 10;
+  else if (v.k === 'film') v.r = typeof filmAud === 'function' ? filmAud(sc) : 0;
+  msCredit(s, by, hit);
+  for (const c of v.c) {
+    const n = c[2] && N[c[2]];
+    if (!n) continue;
+    n.wk = { t: s.t, by };
+    if (hit && (c[1] || big)) n.hitT = s.t;
+    //   인기: 예전 주사위와 같은 폭 (히트면 3~7 · 아니면 0~2 — npcMonth), 조연은 그 절반쯤 (켄고 검수: 작품 성적이 인기에 닿지 않았다)
+    n.pop = U.clamp(n.pop + (c[1] ? (hit ? U.fl(3, 7) : U.fl(0, 2)) : big ? U.fl(1, 3) : U.fl(0, 1)), 1, 99);
+    mktVFw(n, y, v, c[1]);
+    const T = `${K.n} 「${v.n}」`;
+    if (c[1]) npcNews(s, n, hit ? `${T} 주연으로 큰 사랑을 받았다.` : `${T}에 주연으로 ${K.f === 'voice' ? '참여했다' : '출연했다'}.`, false, false);
+    else if (big || U.chance(0.3)) npcNews(s, n, big ? `${T}의 흥행으로 얼굴을 알렸다.` : `${T}에 ${K.f === 'voice' ? '참여했다' : '출연했다'}.`, false, false);
+  }
+  const B = mktBreakout(s, K.f, sc, v.c.filter(c => !c[2]).map(c => [c[0], c[1]]), v.n, K.n);
+  for (const n of B) { N[n.id] = n; mktVFw(n, y, v, v.c.some(c => c[0] === n.pi[0] && c[1])); }
+  if (B.length) v.bo = B.map(n => n.pi[0]);
+}
+// 무명 → 정식 (사용자 2026-12-11: "성우로 연기한 사람이 작품이 잘 되면 아예 정식 성우로 전환되도록" — 배우도 · 내 작품도 · 업계 작품도)
+//   흥행작 (hit 넘음)에 나온 무명 가운데 배역 평가 (그 사람의 연기 + 작품이 잘된 만큼 + 운)가 좋은 사람: 주연이면 열에 여덟, 조연이면 넷에 하나. 활동한 적 없이 꿈을 접었던 세계 사람만 (은퇴한 사람은 전직 · 복귀 길 — npc.js wJobFill)
+//   그 사람 그대로 신인 배우 · 성우가 된다 (npcWDebut과 같은 길 — 특기 · 재능은 세계 기록의 값). 분야 인원이 넘치면 (cnt의 1.1배) 받지 않는다 — 이렇게 는 만큼 달마다 채우는 신인(npcMonth)이 준다
+//   cast: [[세계 사람 번호, 주연인가]…], mine: 내 작품이면 소식을 늘 알린다. 데뷔한 업계 기록들을 돌려준다
+function mktBreakout(s, f, sc, cast, title, kn, mine) {
+  const out = [], B = MKV.bo;
+  if (sc < MKV.hit || !mktVOn(s) || !NPC_F[f]) return out;
+  const y = calY(s), ks = npcWdKs(f), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
+  for (const [id, lead] of cast || []) {
+    if (npcList(s, f).length >= NPC_F[f].cnt * B.over) break;
+    const r = s.w.P[id], x = s.people[id];
+    if (!r || r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk.acting) continue;
+    if (x && !(npcWdMet(x, f) && wSeen(s, x, true))) continue;
+    const a = y - r.by, T = lead ? B.lead : B.sup;
+    if (a < B.age[0] || a > B.age[1] || nm.has(r.n)) continue;
+    if (r.sk.acting[0] + (sc - MKV.hit) * 0.5 + U.normal(0, 8) < T[0] || !U.chance(T[1])) continue;
+    const lv = npcWdLv(r, ks, f, s);
+    if (typeof schDebut === 'function') schDebut(s, r);
+    delete r.st; delete r.ly;
+    const n = npcMake(s, f, true, { n: npcWdName(s, f, r), g: r.g, by: r.by, sk: Math.round(U.clamp(lv, 1, 100)), pi: [r.id] });
+    n.bo = [y, title]; n.hitT = s.t;
+    if (mine) { n.kn = 1; n.fol = 1; }
+    nm.add(n.n); out.push(n);
+    npcNews(s, n, `${kn} 「${title}」에서 눈도장을 찍고 정식으로 데뷔했다.`, !!mine, false);
+  }
+  return out;
+}
+// 예전 저장 · 처음 한 번: 배우 · 성우 자리를 세계 사람으로 채운다 (지어내지 않는다 — 활동한 적 없이 꿈을 접었던 사람 가운데 연기가 되는 사람. 특기는 세계 기록의 값 그대로)
+//   시기는 나이로 (스물둘까지 신인 · 스물아홉까지 떠오름 · 그 위는 실력 + 운으로 전성기 · 내리막 — 예전 주사위의 갈림과 같은 식), 인기는 npcMake의 식 (시기 + 실력). 스태프 빈자리도 이때 채운다 (msFill — 원래는 해가 바뀔 때)
+function mktVFill(s, mk) {
+  if (mk.vp) return;
+  mk.vp = 1;
+  const y = calY(s), F = MKV.fill;
+  if (typeof msFill === 'function') msFill(s, y);
+  for (const f of ['actor', 'voice']) {
+    const need = NPC_F[f].cnt - npcList(s, f).length;
+    if (need <= 0) continue;
+    const ks = npcWdKs(f), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), C = [];
+    if (!ks.length) continue;
+    for (const id in s.w.P) {
+      const r = s.w.P[id], a = y - r.by;
+      if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || s.people[id] || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
+      const lv = npcWdLv(r, ks, f, s);
+      if (lv >= F.min) C.push([r, lv]);
+    }
+    C.sort((a, b) => b[1] - a[1]);
+    for (const [r, lv] of U.shuffle(C.slice(0, need * 2)).slice(0, need)) {
+      if (nm.has(r.n)) continue;
+      const a = y - r.by, ph = a <= 22 ? 'rookie' : a <= 29 ? 'rise' : lv + U.normal(0, 12) >= 50 ? 'peak' : 'fall', yrs = Math.min(Math.max(0, a - 19), { rookie: 0, rise: 3, peak: 7, fall: 12 }[ph] + U.int(0, 3));
+      delete r.st; delete r.ly;
+      const n = npcMake(s, f, false, { n: npcWdName(s, f, r), g: r.g, by: r.by, sk: Math.round(U.clamp(lv, 1, 100)), pi: [r.id], ph, ys: y - yrs, dy: y - yrs });
+      nm.add(n.n);
+    }
+  }
+}
+// 한 달: 채우기 (처음 한 번) → 이달 공개 → 새 기획 → 오래된 작품 지우기 (공개한 지 keep달 — 연말 시상식은 v334)
+function mktProdMonth(s) {
+  if (!mktVOn(s)) return;
+  msEnsure(s);
+  const mk = mktEnsure(s), N = {};
+  if (!mk.V) mk.V = [];
+  mktVFill(s, mk);
+  for (const n of s.npc.L) N[n.id] = n;
+  if (!mk.vs) { mk.vs = 1; for (let i = 1; i <= 9; i++) mktVPlans(s, mk, N, s.t + i); }
+  for (const v of mk.V.slice()) if (!v.o && v.at <= s.t) mktVOpen(s, v, N);
+  mktVPlans(s, mk, N);
+  mk.V = mk.V.filter(v => !v.o || s.t - v.at < MKV.keep);
+}
+// 검색 창 · 팀 카드: 배우 · 성우의 출연작 (가장 최근 셋) · 데뷔작
+function mktVRows(s, n) {
+  const R = [], L = (n.fw || []).slice(-3).reverse();
+  if (L.length) R.push(['출연작', L.map(w => `${MKV.K[w[1]] ? MKV.K[w[1]].n : ''} 「${w[2]}」 (${w[0]}${w[3] ? ' · 주연' : ''}${w[4] >= MKV.hit ? ' · 흥행' : ''})`).join(' / ')]);
+  if (n.bo) R.push(['데뷔', `${n.bo[0]}년 「${n.bo[1]}」에서 발탁`]);
+  return R;
 }

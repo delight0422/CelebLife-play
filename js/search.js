@@ -160,6 +160,8 @@ function srNHTML(s, id) {
   const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag || '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', srPop(n.pop || 0)]];
   //   v330: 가수 · 팀의 기록 (대표곡 · 차트 1위 · 음악방송 1위 · 수상 — market.js mktNRows)
   if (typeof mktNRows === 'function' && NPC_FANM[n.f]) for (const r of mktNRows(s, n)) R.push(r);
+  //   v333: 배우 · 성우의 출연작 · 데뷔작 (market.js mktVRows)
+  if (typeof mktVRows === 'function' && (n.f === 'actor' || n.f === 'voice')) for (const r of mktVRows(s, n)) R.push(r);
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;

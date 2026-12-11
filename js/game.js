@@ -1411,6 +1411,8 @@ function tick(s) {
   if (typeof sChartMonth === 'function') sChartMonth(s);
   // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
   if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
+  // v333: 업계가 만드는 영상 작품의 한 달 (공개 · 새 기획 — market.js)
+  if (typeof mktProdMonth === 'function') { try { mktProdMonth(s); } catch (e) { console.warn('업계 작품의 한 달을 건너뛴다', e); } }
   // v308: 학교 실기 수업 (school.js — 회사 연습 · 일이 끝난 뒤에 본다: 이달 회사에서 배우거나 일에 쓴 특기는 수업을 받지 않는다)
   if (!s.army && typeof meSchLesson === 'function') { try { meSchLesson(s); } catch (e) { console.warn('학교 수업을 건너뛴다', e); } }
   royalties(s);

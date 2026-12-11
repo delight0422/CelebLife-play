@@ -18,11 +18,11 @@ const NPC_F = {
   idolg: { n: '아이돌 그룹', ic: '💫', trk: ['idol'], cnt: 56, act: 0.26, team: true, rel: ['새 미니 앨범으로 컴백했다', '정규 앨범을 냈다', '새 싱글로 돌아왔다'], hit: '새 앨범이 크게 흥행했다', clash: '컴백했다', pre: '컴백한다', mine: '우리 앨범', rq: 'idol_cbres' },
   solo: { n: '솔로 가수', ic: '🎤', trk: ['solo'], cnt: 30, act: 0.19, rel: ['신곡을 냈다', '새 앨범을 냈다'], hit: '신곡이 차트 상위권에 올랐다', clash: '신곡을 냈다', pre: '신곡을 낸다', mine: '내 신곡', rq: 'solo_relres' },
   band: { n: '밴드', ic: '🎸', trk: ['band', 'player'], cnt: 26, act: 0.2, team: true, rel: ['새 앨범을 냈다', '단독 공연을 열었다', '페스티벌 무대에 섰다'], hit: '공연이 전석 매진됐다', clash: '새 앨범을 냈다', pre: '새 앨범을 낸다', mine: '우리 새 곡', rq: 'band_relres' },
-  actor: { n: '배우', ic: '🎬', trk: ['actor'], cnt: 12, rel: ['새 드라마에 캐스팅됐다', '새 영화 촬영에 들어갔다', '새 작품으로 돌아왔다'], hit: '출연작이 크게 흥행했다', clash: '같은 시기에 작품이 공개됐다' },
+  actor: { n: '배우', ic: '🎬', trk: ['actor'], cnt: 180, rel: ['새 드라마에 캐스팅됐다', '새 영화 촬영에 들어갔다', '새 작품으로 돌아왔다'], hit: '출연작이 크게 흥행했다', clash: '같은 시기에 작품이 공개됐다' },
   variety: { n: '예능인', ic: '😆', trk: ['variety'], cnt: 9, rel: ['새 예능의 고정 출연자가 됐다', '새 프로그램 MC를 맡았다'], hit: '맡은 프로그램이 화제가 됐다', clash: '같은 시간대 프로그램에 나온다' },
   vtuber: { n: '버튜버', ic: '🖥️', trk: ['vidol', 'youtube'], cnt: 10, rel: ['기념 방송을 했다', '새 의상을 공개했다', '3D 라이브를 했다'], hit: '방송 클립이 크게 퍼졌다', clash: '같은 시간에 큰 방송을 잡았다' },
   model: { n: '모델', ic: '👠', trk: ['model'], cnt: 8, rel: ['패션위크 런웨이에 섰다', '잡지 표지를 찍었다', '브랜드 모델이 됐다'], hit: '화보가 화제가 됐다', clash: '같은 쇼에 선다' },
-  voice: { n: '성우', ic: '🎙️', trk: ['voice'], cnt: 8, rel: ['새 애니메이션의 주연을 맡았다', '게임 캐릭터 목소리를 맡았다'], hit: '맡은 캐릭터가 큰 인기를 얻었다', clash: '같은 작품 오디션을 봤다' },
+  voice: { n: '성우', ic: '🎙️', trk: ['voice'], cnt: 30, rel: ['새 애니메이션의 주연을 맡았다', '게임 캐릭터 목소리를 맡았다'], hit: '맡은 캐릭터가 큰 인기를 얻었다', clash: '같은 작품 오디션을 봤다' },
   webtoon: { n: '웹툰 작가', ic: '🖌️', trk: ['webtoon', 'illust'], cnt: 8, rel: ['새 연재를 시작했다', '연재작을 완결했다'], hit: '연재작이 요일 1위에 올랐다', clash: '같은 요일에 새 연재를 시작했다' },
   webnovel: { n: '웹소설 작가', ic: '📖', trk: ['webnovel'], cnt: 8, rel: ['새 연재를 시작했다', '연재작을 완결했다'], hit: '연재작이 플랫폼 1위에 올랐다', clash: '같은 날 새 연재를 시작했다' },
 };
@@ -59,7 +59,7 @@ function npcName(s, f) {
 // v285: o — 연습생 풀에서 데뷔한 신인 (tpDebut): { n 이름 · g 성별 · by 태어난 해 (솔로 가수), sk 실력, ag 소속, mb 멤버 이름 (아이돌 그룹 · 밴드) }
 function npcMake(s, f, rookie, o) {
   const F = NPC_F[f], nm = o && o.n ? { n: o.n, g: o.g } : npcName(s, f), y = calY(s);
-  const ph = rookie ? 'rookie' : U.wpick(['rookie', 'rise', 'peak', 'fall'], x => ({ rookie: 2, rise: 3, peak: 3, fall: 2 })[x]);
+  const ph = rookie ? 'rookie' : o && o.ph ? o.ph : U.wpick(['rookie', 'rise', 'peak', 'fall'], x => ({ rookie: 2, rise: 3, peak: 3, fall: 2 })[x]);
   const sk = o && o.sk != null ? o.sk : Math.round(U.clamp(U.normal(rookie ? 48 : 58, 14), 20, 96));
   const base = { rookie: 12, rise: 38, peak: 68, fall: 45 }[ph];
   const yrs = { rookie: 0, rise: 3, peak: 7, fall: 12 }[ph] + U.int(0, 3);
@@ -185,7 +185,8 @@ function npcMonth(s) {
     else if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); if (F.team) wJobs(s, n, n.pi || []); continue; }
     // 활동: 성실파는 자주, 조용한 사람은 드물게
     // v283: 컴백은 npcCb가 굴린다 (이달 것을 미리 정해 뒀으면 그대로 — npcPre). 컴백이 잦아진 분야는 평범한 컴백의 인기 오름폭도 그만큼 줄인다 (한 달에 오르는 인기가 예전과 같게)
-    const cb = due ? pre : npcCb(s, n);
+    //   v333: 배우 · 성우는 주사위를 타지 않는다 — 업계가 만드는 실제 작품에 나온다 (market.js mktProdMonth)
+    const cb = due ? pre : typeof mktVField === 'function' && mktVField(s, n.f) ? null : npcCb(s, n);
     if (cb) {
       const hit = !!cb.hit;
       if (hit) n.hitT = s.t;
@@ -207,7 +208,7 @@ function npcMonth(s) {
   // 분야마다 인원을 채운다 (신인 데뷔)
   // v283: 업계 가수는 인원이 많아 떠나는 팀도 잦다 — 빈자리마다 따로 굴려서 채운다 (다른 분야는 예전처럼 한 달에 한 명까지)
   //   v328: 그 분야로 가고 싶은 사람 (전직 바람)과 돌아오는 사람 (복귀)이 먼저 (wJobFill — 몫만큼, 나머지는 신인)
-  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(1, need)); i++) if (U.chance(0.3) && !wJobFill(s, f)) npcDebut(s, f); }
+  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(need, Math.max(1, Math.round(NPC_F[f].cnt / 36)))); i++) if (U.chance(0.3) && !wJobFill(s, f)) npcDebut(s, f); }
   // v283: 이달의 컴백까지 정해졌다 (음악방송 판이 먼저 만들어진 달에는 npcPre가 정해 둔 대로, 아니면 위에서 npcCb가 굴린 대로)
   s.npc.mt = s.t;
   npcDebutMates(s);
@@ -2057,10 +2058,10 @@ const MS_J = {
   l: { n: '작사가', r: '작사', u: '곡', k: 'lyric', cnt: 30, lv: [45, 88], tl: ['verbal', 'creative'] },
   p: { n: '프로듀서', r: '프로듀서', u: '곡', k: 'compose', k2: 'lyric', sc: 1, cnt: 40, lv: [55, 90], tl: ['music', 'insight'] },
   d: { n: '안무가', r: '안무', u: '곡', k: 'dance', cnt: 30, lv: [60, 90], tl: ['rhythm', 'express'] },
-  v: { n: '연출감독', r: '연출', u: '작품', k: 'direct', k2: 'script', sc: 1, cnt: 14, lv: [50, 90], tl: ['aesth', 'insight'] },
-  w: { n: '시나리오 작가', r: '극본', u: '작품', k: 'script', cnt: 14, lv: [45, 88], tl: ['verbal', 'creative'] },
-  g: { n: '애니메이션 감독', r: '감독', u: '작품', k: 'direct', k2: 'art', l2: 30, sc: 1, cnt: 5, lv: [45, 88], tl: ['aesth', 'creative'] },
-  a: { n: '애니메이터', r: '작화', u: '작품', k: 'art', cnt: 10, lv: [35, 88], tl: ['aesth', 'hands'] },
+  v: { n: '연출감독', r: '연출', u: '작품', k: 'direct', k2: 'script', sc: 1, cnt: 50, lv: [50, 90], tl: ['aesth', 'insight'] },
+  w: { n: '시나리오 작가', r: '극본', u: '작품', k: 'script', cnt: 50, lv: [45, 88], tl: ['verbal', 'creative'] },
+  g: { n: '애니메이션 감독', r: '감독', u: '작품', k: 'direct', k2: 'art', l2: 30, sc: 1, cnt: 12, lv: [45, 88], tl: ['aesth', 'creative'] },
+  a: { n: '애니메이터', r: '작화', u: '작품', k: 'art', cnt: 30, lv: [35, 88], tl: ['aesth', 'hands'] },
   e: { n: '편집자', r: '편집', u: '영상', k: 'edit', sc: 1, cnt: 6, lv: [40, 88], tl: ['aesth', 'creative'] },
   //   v324: 방송 쪽 (작품에 참여하지 않는 일 — nw: 일감이 없다고 그만두지 않는다, fm: 이름값 배수 — 예전 makeIndustry처럼 낮게)
   b: { n: '음악방송 PD', r: '연출', u: '', k: 'direct', cnt: 12, lv: [40, 85], tl: ['aesth', 'insight'], nw: 1, fm: 0.01 },
@@ -3041,6 +3042,8 @@ function wArcOk(s, r, y) {
   if (r.va) return false;
   //   v324: 자리를 맡고 있는 사람도 (매니저 · 기획사 대표 · 회장)
   if (r.ps) return false;
+  //   v333: 업계 작품에 무명으로 출연 중인 사람도 공개할 때까지 (market.js mktVCast)
+  if (r.vc) return false;
   if (r.st === 2) return r.dy <= y - W_ARC;
   if (r.st === 3) return r.ly <= y - W_ARC_Q && !wTeach(s, r, y);
   //   일이 없는 전 트레이너(기획사가 문을 닫거나 내가 맡아 일이 끝나 st 없이 지난 트레이너 일만 있는 사람)도 같은 규칙 (켄고 검수)
