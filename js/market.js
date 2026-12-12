@@ -144,7 +144,8 @@ function mktMonth(s) {
     const e = x.e, g = e.m ? e.g : e.o;
     if (!e.bp || x.r < e.bp) e.bp = x.r;
     e.wn = (e.wn || 0) + 1;
-    if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) N[e.o].c1 = (N[e.o].c1 || 0) + 1; }
+    //   v345: 업계 곡의 첫 1위는 소속 회사 평판에도 (worldco.js)
+    if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) { N[e.o].c1 = (N[e.o].c1 || 0) + 1; if (typeof wcoEv === 'function') wcoEv(s, N[e.o].ag, WCO.ev.c1, `음원 차트 첫 1위 — 「${e.n}」 (${N[e.o].n})`); } }
     //   v330: 그해 음원 성적 — 차트에 든 주의 화력을 더한다
     if (g) { yr.D[g] = (yr.D[g] || 0) + Math.round(x.pw); if (!yr.M[g]) yr.M[g] = [e.a, e.m ? (g === 'me:player' ? 'solo' : { idol: 'idolg', band: 'band' }[e.j] || 'solo') : e.f]; }
   }
@@ -187,6 +188,7 @@ function mktShows(s, mk, N) {
     const n = (c.ni && N[c.ni]) || Object.values(N).find(x => x.n === c.nn);
     if (!n) continue;
     n.s1 = (n.s1 || 0) + 1;
+    if (typeof wcoEv === 'function') wcoEv(s, n.ag, WCO.ev.s1); // v345: 소속 회사 평판 (worldco.js)
     const W = mktW(T, k), e = mk.S.filter(x => x.o === n.id && !x.k && x.w0 <= W).sort((a, b) => b.w0 - a.w0)[0];
     if (e) e.s1 = (e.s1 || 0) + 1;
   }
@@ -223,6 +225,7 @@ function mktAwards(s) {
       n.aw = (n.aw || []).concat([[y, ci]]);
       if (typeof AW_FAN !== 'undefined' && n.fans > 0) npcSetFans(n, n.fans * (1 + (AW_FAN[c.t] || 0.02)));
       if (wOn(s)) for (const pid of n.pi || []) { const r = s.w.P[pid]; if (r) r.aw2 = (r.aw2 || []).concat([[y, ci, n.n]]); }
+      if (typeof wcoEv === 'function') wcoEv(s, n.ag, WCO.maw[c.k] || 1, `${mktAwFull(ci)} — ${n.n}`); // v345: 소속 회사 평판 (worldco.js)
     }
   });
   const nmOf = (c, k) => { const z = c.n.find(q => q[0] === k); return z ? z[1] : ''; }, one = k => { const c = aw.c.find(z => z.k === k); return c && c.w.length ? nmOf(c, c.w[0]) : ''; }, cb = aw.c.find(z => z.k === 'bon');
@@ -457,6 +460,8 @@ function mktVOpen(s, v, N) {
     if (hit && (c[1] || big)) n.hitT = s.t;
     //   인기: v342 — 내 인기만큼의 기대보다 잘되면 오르고 못하면 내린다 (mktVPop)
     mktVPop(s, n, v, c, hit, big);
+    //   v345: 흥행 · 대흥행은 출연한 사람의 소속 회사 평판에도 (worldco.js)
+    if (hit && typeof wcoEv === 'function') wcoEv(s, n.ag, big ? WCO.ev.vbig : WCO.ev.vhit, big ? `${K.n} 「${v.n}」 대흥행 — ${n.n}` : null);
     mktVFw(n, y, v, c[1]);
     const T = `${K.n} 「${v.n}」`;
     if (c[1]) npcNews(s, n, hit ? `${T} 주연으로 큰 사랑을 받았다.` : `${T}에 주연으로 ${K.f === 'voice' ? '참여했다' : '출연했다'}.`, false, false);
@@ -864,6 +869,8 @@ function mktVAwards(s) {
   for (const sh of ['tv', 'film']) for (const c of out[sh]) for (const k of c.w) {
     const n = N[k], pid = n ? n.pi && n.pi[0] : k.slice(0, 2) === 'p:' ? k.slice(2) : null, r = pid && s.w.P[pid];
     if (n) { n.aw = (n.aw || []).concat([[y, c.ci]]); if (MKW.pop[c.k]) n.pop = U.clamp((n.pop || 1) + MKW.pop[c.k], 1, 99); }
+    //   v345: 배우의 상은 소속 회사 평판에도 (worldco.js — 인기 오름폭만큼)
+    if (n && MKW.pop[c.k] && typeof wcoEv === 'function') wcoEv(s, n.ag, MKW.pop[c.k] * WCO.aw, `${mktAwFull(c.ci)} — ${n.n}`);
     if (r && (n || k.slice(0, 2) === 'p:')) r.aw2 = (r.aw2 || []).concat([[y, c.ci, '']]);
   }
   const nm = (sh, key) => { const c = out[sh].find(z => z.k === key), z = c && c.w.length ? c.n.find(q => q[0] === c.w[0]) : null; return z ? z[1] : ''; };
@@ -1095,6 +1102,7 @@ function mktEAwards(s) {
     const n = npcBy(s, k), r = n && n.pi && s.w.P[n.pi[0]], D = MKE.A.find(a => a[0] === c.k);
     if (!n) continue;
     n.aw = (n.aw || []).concat([[y, c.ci]]); n.pop = U.clamp((n.pop || 1) + D[4], 1, 99);
+    if (typeof wcoEv === 'function') wcoEv(s, n.ag, D[4] * WCO.aw, `${mktAwFull(c.ci)} — ${n.n}`); // v345: 소속 회사 평판 (worldco.js)
     if (r) r.aw2 = (r.aw2 || []).concat([[y, c.ci, '']]);
   }
   const d = out.c.find(c => c.k === 'dae'), z = d ? d.n.find(q => q[0] === d.w[0]) : null;
@@ -1144,7 +1152,9 @@ function mktWTarget(s, n, ws) {
 function mktWStart(s, n, L, mid) {
   const v = ((n.pop || 1) + mktWSk(s, n)) / 2, fr = L.filter(x => x !== n && ((x.pop || 1) + mktWSk(s, x)) / 2 > v).length / Math.max(1, L.length - 1) * (1 - MKS.mix) + U.fl(0, 1) * MKS.mix;
   const g = U.chance(MKS.trend) && s.trendTV && s.trendTV.web ? s.trendTV.web : U.pick(ANIME_TRENDS), W = WB[n.f];
-  const ws = { n: freshName(() => animeTitle(g)), g, p: fr < MKS.big ? 3 : fr < MKS.mid ? 2 : 1, m: 0, len: U.int(W.len[0], W.len[1]), rd: 0, pk: 0, lk: Math.round(U.normal(0, 6) * 10) / 10 };
+  //   지금 연재 중인 다른 작품과 같은 제목은 피한다 (freshName은 지난 작품만 본다 — 봇 v339: 「수호신 퇴마록」이 둘)
+  const on = new Set(L.map(x => x.ws && x.ws.n).filter(Boolean));
+  const ws = { n: freshName(() => { let t = animeTitle(g); for (let i = 0; i < 20 && on.has(t); i++) t = animeTitle(g); return t; }), g, p: fr < MKS.big ? 3 : fr < MKS.mid ? 2 : 1, m: 0, len: U.int(W.len[0], W.len[1]), rd: 0, pk: 0, lk: Math.round(U.normal(0, 6) * 10) / 10 };
   //   이미 이름 있는 작가의 새 연재는 독자를 안고 시작한다. 처음 채울 때 (mid)는 연재 도중인 것으로
   if (mid) ws.m = U.int(0, ws.len - 1);
   ws.rd = ws.pk = Math.round(mktWTarget(s, n, ws) * Math.min(1, U.fl(0.15, 0.35) + ws.m * 0.08));

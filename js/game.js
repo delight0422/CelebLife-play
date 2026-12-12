@@ -597,6 +597,8 @@ function coBust(s) {
   let tied = null;
   for (const x of U.shuffle(L.slice())) {
     if (!U.chance((CO_BUST[x.o.tier] || 0) / 12)) continue;
+    //   v345: 내가 CEO로 맡은 회사는 닫지 않는다 (worldco.js wcoMine — Codex 검수: 세계에는 새 회사가 생기는데 나는 닫힌 회사를 계속 꾸렸다. 내 회사의 흥망은 14-7 v350)
+    if (typeof wcoMine === 'function' && wcoMine(s, x.k)) continue;
     if (tied == null) tied = JSON.stringify([s.queue, s.pending, s.projects, s.inbox, s.co || null]);
     const [pf, ix] = x.k.split(':'), id = pf === 'ag' ? ix : null, key = id || `${pf}.${ix}`;
     if ((id && tied.includes(`"${id}"`)) || tied.includes(`"${key}"`) || tied.includes(x.o.n)) continue;
@@ -616,6 +618,8 @@ function coBust(s) {
     x.set(nn); x.o.con = con; if (plan != null) x.o.plan = plan;
     // v285: 기획사가 문을 닫으면 그 회사의 연습생은 다시 지망생이 되고, 그 회사 소속이던 업계 인물은 다른 곳으로 옮긴다 (npc.js tpAgGone)
     if (pf === 'ag' && typeof tpAgGone === 'function') tpAgGone(s, id, old);
+    // v345: 대표 · 직원은 일자리를 잃고 (사라지지 않는다), 새 회사의 기록 · 대표 · 직원 (worldco.js)
+    if (typeof wcoGone === 'function') wcoGone(s, x.k, old);
     if (id && s.mcnCo && s.mcnCo[id]) delete s.mcnCo[id];
     if (everWorked(s)) addLog(s, dance ? `🏚️ 댄스팀 「${old}」${jo(old, '이가')} 해체했다. 새 댄스팀 「${nn}」(${con})${jo(nn, '이가')} 생겼다.` : `🏚️ ${kn} 「${old}」${jo(old, '이가')} 문을 닫았다. 그 자리에 ${TIER_N[x.o.tier]} ${kn} 「${nn}」(${con})${jo(nn, '이가')} 새로 생겼다.`, 'news');
     if (aff.length) queueEv(s, 'co_closed', 0, { old, kn, dance, lines });
@@ -1433,6 +1437,8 @@ function tick(s) {
   if (typeof schMonth === 'function') { try { schMonth(s); } catch (e) { console.warn('학교의 한 달을 건너뛴다', e); } }
   //   v311: 세계의 아이인 채로 진짜 사람이 된 친구는 그달 풀 기록대로 (school.js kidFrSync)
   if (typeof kidFrSync === 'function') { try { kidFrSync(s); } catch (e) { console.warn('친구 맞추기를 건너뛴다', e); } }
+  // v345: 세계 회사의 평판이 그 회사의 기준으로 조금씩 (worldco.js — 이달 성적은 생길 때 바로 적었다)
+  if (typeof wcoMonth === 'function') { try { wcoMonth(s); } catch (e) { console.warn('회사 기록의 한 달을 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
   applyOpenMonth(s);
   if (typeof itvMonth === 'function') itvMonth(s); // v252: 인터뷰 요청 (interview.js)
@@ -2484,6 +2490,8 @@ function migrate(s) {
   }
   // v300: 학교 24곳 (14-3 — school.js). 없으면 세우고 선생님을 채운다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음 달 schMonth가 다시 한다)
   if (typeof schEnsure === 'function') { try { schEnsure(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
+  // v345: 세계의 회사 기록 · 대표 · 직원 (worldco.js — 없으면 만들고 자리를 채운다). 못 했으면 다음 달 wcoMonth가 다시 한다
+  if (typeof wcoEnsure === 'function') { try { wcoEnsure(s); } catch (e) { console.warn('회사 기록 만들기를 다음 달로 미룬다', e); } }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
   if (!s.popRen) {
     const ren = A => { if (Array.isArray(A)) for (const x of A) if (Array.isArray(x) && typeof x[0] === 'string') x[0] = x[0].replace(/ 인기$/, ' 대중 호감도'); };

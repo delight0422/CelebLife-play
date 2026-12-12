@@ -2098,6 +2098,18 @@ const IDOL_SIDE_P = 0.045;
 // 소형 회사 대표 (회사마다 한 명. 처음 볼 때 만든다)
 function agBoss(s, agId) {
   const B = s.agBoss = s.agBoss || {};
+  //   v345: 세계 회사 기록의 대표 (worldco.js wcoHead — 한 회사에 대표는 한 사람. 크기와 상관없이). 빈자리면 세계에서 바로, 그래도 없으면 아래 예전 길
+  const w = typeof wcoHead === 'function' ? wcoHead(s, 'ag:' + agId) : null;
+  if (w) {
+    const o = B[agId] && B[agId] !== w.id ? s.people[B[agId]] : null;
+    B[agId] = w.id;
+    if (o && Object.keys(s.tracks || {}).some(id => trackOn(s, id) && s.tracks[id].ag === agId)) addLog(s, `${AG[agId] ? AG[agId].n : '회사'} 대표가 바뀌었다. 새 대표는 ${w.name}.`, 'career');
+    return w;
+  }
+  //   빈 대표 자리를 못 채웠으면 (worldco.js): 지금 그 회사 대표 자리가 아닌 사람 (은퇴 · 문 닫은 회사의 대표)을 다시 쓰지 않고, 새로 고른 세계 사람을 그 자리에 앉힌다 (Codex 검수)
+  const wk = typeof wcoOn === 'function' && wcoOn(s) && s.w.C['ag:' + agId] && !wcoMine(s, 'ag:' + agId) ? 'ag:' + agId : null;
+  //   세계 기록이 없는 대표 (예전 길로 지은 사람)는 아래 나이 · 살아 있음으로만 본다 (조언자: 부를 때마다 새로 지었다)
+  if (wk && B[agId]) { const r0 = s.w.P[B[agId]]; if (r0 && (!r0.ps || r0.ps[4] !== wk)) delete B[agId]; }
   let p = B[agId] && s.people[B[agId]];
   if (!p || !p.alive || pAge(s, p) >= 68) {
     const o = p;
@@ -2105,6 +2117,7 @@ function agBoss(s, agId) {
     p = typeof wPosBoss === 'function' ? wPosBoss(s, agId) : null;
     if (!p) { p = makeIndustry(s, '프로듀서', { age: U.int(38, 56), mkt: AG[agId] ? AG[agId].mkt : 'kr' }); p.job = '대표'; const l = U.int(25, 60); learnSkill(s, p, 'scout', l); p.sk.scout.best = l; p.sk.scout.pot = l; }
     B[agId] = p.id;
+    if (wk && !s.w.C[wk].ceo && s.w.P[p.id] && s.w.P[p.id].st !== 2) wcoSit(s, wk, 'ceo', s.w.P[p.id], calY(s));
     // v258: 대표가 바뀌면 알린다 (예전엔 68세가 된 대표가 말없이 다른 사람으로 바뀌었다). 은퇴한 대표는 '전 대표'로 남는다. 내가 그 회사 소속일 때만 기록한다
     if (o) {
       if (o.alive) o.job = `전 대표 (${AG[agId] ? AG[agId].n : '회사'})`;
