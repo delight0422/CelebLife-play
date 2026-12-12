@@ -162,12 +162,16 @@ function npcMonth(s) {
     if (npcMus(n)) n.am = Math.max(0, s.t - npcD0(s, n));
     if (n.ph === 'rest' && npcMus(n)) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest));
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
-    if (n.ph === 'rest') { if (U.chance(0.12)) { npcPhase(s, n, npcMus(n) && n.ph0 === 'rookie' && n.am > 18 ? 'rise' : n.ph0 || 'rise'); npcNews(s, n, '활동을 다시 시작했다.'); } continue; }
+    //   v342: 배우 · 성우 · 예능인 · 작가는 쉬는 동안 인기가 식고, 데뷔 18달이 지났으면 신인이 아니라 떠오름으로 돌아온다 (market.js mktPopMonth)
+    const phF = npcPhF(s, n);
+    if (n.ph === 'rest') { if (phF) mktPopMonth(s, n); if (U.chance(0.12)) { npcPhase(s, n, n.ph0 === 'rookie' && (npcMus(n) ? n.am > 18 : phF && s.t - npcD0(s, n) > MKP2.rk) ? 'rise' : n.ph0 || 'rise'); npcNews(s, n, '활동을 다시 시작했다.'); } continue; }
     // v331: 가수(아이돌 그룹 · 솔로 가수 · 밴드)의 시기는 주사위가 아니라 그해 성적으로 정한다 (해마다 12월 — market.js mktPhases). 여기서는 데뷔한 지 몇 달인지만 적어 둔다 (n.am — 곡의 신선함: npcFresh)
     //   신인은 데뷔 18달까지 — 넘으면 다음 12월의 판정을 기다리지 않고 떠오름으로 (market.js MKP.rk와 같은 달 수)
     if (npcMus(n)) { if (n.ph === 'rookie' && n.am > 18) npcPhase(s, n, 'rise'); }
     //   v341: 업계 버튜버의 시기는 구독자 성적으로 (해마다 1월 — market.js mktBNpcPhase). 여기서는 신인 18달만
     else if (npcVtLive(s, n)) { if (n.ph === 'rookie' && s.t - npcD0(s, n) > MKB2.rk) npcPhase(s, n, 'rise'); }
+    //   v342: 배우 · 성우 · 예능인 · 작가의 시기는 그해 성적으로 (해마다 12월 — market.js mktPh2Run). 여기서는 신인 18달만
+    else if (phF) { if (n.ph === 'rookie' && s.t - npcD0(s, n) > MKP2.rk) npcPhase(s, n, 'rise'); }
     else if (n.ph === 'rookie' && yrs > 1 && U.chance(0.06)) { if (n.sk + U.normal(0, 12) >= 45) npcPhase(s, n, 'rise'); else npcPhase(s, n, 'fall'); }
     else if (n.ph === 'rise' && yrs > 2 && U.chance(0.04)) npcPhase(s, n, n.sk + U.normal(0, 12) >= 50 ? 'peak' : 'fall');
     else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) { npcPhase(s, n, 'fall'); npcNews(s, n, '예전만큼 이름이 들리지 않는다.'); }
@@ -175,8 +179,11 @@ function npcMonth(s) {
     // v283: 업계 가수는 인기를 끌어당기지 않는다 — 팬 수가 한 일만큼 쌓이고(컴백 때 npcSongFans), 내리막에는 달마다 빠진다. 인기는 팬 수에서 나온다
     if (npcMus(n)) { if (NPC_FAN.ch[n.ph]) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch[n.ph])); else npcFans(n); }
     //   v341: 업계 버튜버의 인기는 구독자에서 (market.js mktBPopOf — 구독자가 바뀌는 곳에서 맞춘다)
+    //   v342: 배우 · 성우 · 예능인 · 작가의 인기는 일의 성적으로 오르내리고 달마다 조금씩 식는다 (market.js mktPopMonth · mktVPop · mktEPop · mktWPop)
+    else if (phF) mktPopMonth(s, n);
     else if (!npcVtLive(s, n)) {
-      const tgt = { rookie: 14 + n.sk * 0.15, rise: 30 + n.sk * 0.35, peak: 45 + n.sk * 0.5, fall: 18 + n.sk * 0.2 }[n.ph];
+      //   모델 · 업계 판이 아직 꺼진 분야 · 구독자가 아직 없는 버튜버: 시기별 목표값 (꾸준히 · 제2의 전성기는 지킴 — 성적으로 정한 시기가 판이 꺼진 뒤 남아도 NaN이 되지 않게)
+      const tgt = { rookie: 14 + n.sk * 0.15, rise: 30 + n.sk * 0.35, mid: 30 + n.sk * 0.35, peak: 45 + n.sk * 0.5, peak2: 45 + n.sk * 0.5, fall: 18 + n.sk * 0.2 }[n.ph];
       n.pop = U.clamp(n.pop + (tgt - n.pop) * 0.03 + U.normal(0, 0.6), 1, 99);
     }
     // 은퇴 · 해체: 내리막이 길어지고 인기가 떨어지면. 빈자리는 신인이 채운다
@@ -557,6 +564,8 @@ function npcSetFans(n, v) { n.fans = Math.max(Math.round(300 * NPC_FANM[n.f]), M
 //   v341: 업계 버튜버는 구독자를 바꾼다 (인기 d → 구독자 10^(d × 0.35 / 23)배 — market.js mktBNpcMul). s를 넘기지 않으면 예전처럼 인기에
 function npcPopAdd(n, d, s) { if (npcMus(n)) npcSetFans(n, npcFans(n) * Math.pow(10, d * 0.03)); else if (!(s && npcVtLive(s, n) && mktBNpcMul(s, n, Math.pow(10, d * MKB2.dK / MKB2.pk)))) n.pop = U.clamp(n.pop + d, 1, 99); }
 function npcVtLive(s, n) { return n.f === 'vtuber' && typeof mktBNpcLive === 'function' && mktBNpcLive(s); }
+//   v342: 배우 · 성우 · 예능인 · 웹툰 · 웹소설 작가의 시기 · 인기를 성적이 정하는가 (market.js mktPhF)
+function npcPhF(s, n) { return typeof mktPhF === 'function' && mktPhF(s, n); }
 // 곡을 낸 뒤의 팬: 내 그룹과 같은 식 (fanGainRaw). pure 곡의 힘 — 곡 점수는 거기에 팬 몫을 더한 값이다 (music.js songPure를 거꾸로). 솔로 · 밴드는 아이돌 그룹 눈금으로 바꿔 셈한 뒤 되돌린다
 function npcSongFans(n, pure) {
   const m = NPC_FANM[n.f], x = npcFans(n) / m, sc = pure + Math.log10(1 + Math.max(400, x)) * 3.2 - CHART_K;

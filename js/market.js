@@ -287,7 +287,8 @@ function mktCarry(mk, D, w) {
   if (mk.yr) for (const k of ['D', 'A', 'M']) for (const g in mk.yr[k]) if (g.slice(0, 3) === 'me:') delete mk.yr[k][g];
   if (mk.bw != null) mk.bw += D * 4;
   //   v333: 차트를 적기 시작한 달 · 업계 작품의 달 번호도 옮긴다
-  for (const k of ['t0', 'p0']) if (mk[k] != null) mk[k] += D;
+  //   v342: 배우 · 예능인 · 작가의 성적을 세기 시작한 달 (p1)도
+  for (const k of ['t0', 'p0', 'p1']) if (mk[k] != null) mk[k] += D;
   //   v336: 지난 주인공이 맡았던 자리 (v.my)는 비운다 — 아직 공개 전이면 빠졌던 사람을 되돌린다
   //   v338: 지난 주인공이 고정이던 예능 프로그램은 업계의 것으로
   for (const e of mk.E || []) { delete e.my; e.t0 += D; }
@@ -454,8 +455,8 @@ function mktVOpen(s, v, N) {
     if (!n) continue;
     n.wk = { t: s.t, by };
     if (hit && (c[1] || big)) n.hitT = s.t;
-    //   인기: 예전 주사위와 같은 폭 (히트면 3~7 · 아니면 0~2 — npcMonth), 조연은 그 절반쯤 (켄고 검수: 작품 성적이 인기에 닿지 않았다)
-    n.pop = U.clamp(n.pop + (c[1] ? (hit ? U.fl(3, 7) : U.fl(0, 2)) : big ? U.fl(1, 3) : U.fl(0, 1)), 1, 99);
+    //   인기: v342 — 내 인기만큼의 기대보다 잘되면 오르고 못하면 내린다 (mktVPop)
+    mktVPop(s, n, v, c, hit, big);
     mktVFw(n, y, v, c[1]);
     const T = `${K.n} 「${v.n}」`;
     if (c[1]) npcNews(s, n, hit ? `${T} 주연으로 큰 사랑을 받았다.` : `${T}에 주연으로 ${K.f === 'voice' ? '참여했다' : '출연했다'}.`, false, false);
@@ -526,6 +527,8 @@ function mktProdMonth(s) {
   msEnsure(s);
   const mk = mktEnsure(s), N = {};
   if (!mk.V) mk.V = [];
+  //   v342: 배우 · 예능인 · 작가의 성적을 세기 시작한 달 (첫 판정은 열 달이 지난 12월부터 — MKP2.minM)
+  if (mk.p1 == null) mk.p1 = s.t;
   mktVFill(s, mk);
   for (const n of s.npc.L) N[n.id] = n;
   //   v338: 예능 프로그램의 한 달 (예능인 채우기 · 반년 성적 · 폐지 · 새 편성 · 12월 연예대상)
@@ -548,6 +551,8 @@ function mktProdMonth(s) {
   for (const v of OP) mktVOpen(s, v, N);
   //   v337: 12월 — 연기대상 · 영화상 (직업의 12월이 이미 열었으면 그대로 — 내가 그 직업이 아니어도 업계의 수상 기록은 남는다)
   if (calM(s) === 11) mktVAwards(s);
+  //   v342: 12월 — 배우 · 성우 · 웹툰 · 웹소설 작가의 시기를 그해 성적으로 (예능인은 연예대상 안에서 — mktEAwards)
+  if (calM(s) === 11) try { mktPh2Year(s, mk); } catch (e) { console.warn('배우 · 작가 시기 판정을 건너뛴다', e); }
   mktVPlans(s, mk, N);
   mk.V = mk.V.filter(v => !v.o || s.t - v.at < MKV.keep);
 }
@@ -892,7 +897,7 @@ function mktVAwShow(s, show, y) {
 //     편성: 방송사마다 고르게 (프로그램이 가장 적은 방송사), 형식은 내 제안과 같이 (trend 확률로 요즘 유행 · 아니면 아무거나), 제목은 game.js tvShowTitle
 //     고정: cast명. 인기가 높을수록 잘 뽑히고, 한 사람은 per개까지
 //     반년마다 성적 (내 고정 프로그램의 반년 성적과 같은 눈금 — video.js): 고정들의 평균 (예능 × 0.5 + 인기 / 25 × 3) + 유행이면 4 + 작가 (구성 − 55) × wf + 6 + 운 N(0, 12)
-//       hit 이상이면 화제 — 고정들의 인기가 오르고 소식 (예전 주사위의 '맡은 프로그램이 화제가 됐다'를 대신한다. 폭은 예전 한 해 기대값에 맞춤)
+//       hit 이상이면 화제 — 소식 (예전 주사위의 '맡은 프로그램이 화제가 됐다'를 대신한다). 고정들의 인기는 v342부터 성적과 기대로 (mktEPop — 'v342' 구역)
 //       방송한 지 min달이 넘었고 최근 성적이 전체에서 아래 cut개 안이면 폐지, 수명 (life달)이 차면 막을 내린다. 빈자리는 새 프로그램으로
 //     사람마다 그해 최고 (n.vy [시상식 해, 점수, 제목]): 프로그램 성적 + 20 + (내 예능 − 고정 평균) × 0.25 + (내 인기 − 고정 평균) / 25 × 1.5 — 내 쪽 yearBest (성적 + 20)와 같은 눈금
 //   내 쪽 (video.js): 고정 · 게스트 제안이 지금 방송 중인 실제 프로그램 (제목 · 방송사 · 형식 그대로 — genShow). 고정으로 합류하면 그 프로그램의 성적은 내 반년 성적이 정한다 (mktEMine — 함께 고정인 예능인들에게도 그 성적이 간다)
@@ -902,7 +907,7 @@ function mktVAwShow(s, show, y) {
 //     내 쪽은 열쇠 'me:variety' (video.js varAwards — t.vb [점수, 제목]). 업계 수상자: n.aw [해, 상 번호 60~63] · r.aw2 · 인기
 const MKE = {
   n: 12, cast: [3, 4], per: 2, life: [12, 48], chk: 6, min: 12, cut: 2, trend: 0.35, wf: 0.1, hit: 55,
-  pop: [1.5, 3, 0, 0.4], E0: 47, c: 0.4, lo: -5, hi: 5, nom: 5, rk: 24,
+  E0: 47, c: 0.4, lo: -5, hi: 5, nom: 5, rk: 24,
   A: [['dae', '대상', 60, 1, 6], ['top', '최우수상', 61, 1, 4], ['exc', '우수상', 62, 2, 3], ['new', '신인상', 63, 1, 3]],
 };
 function mktELive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.E); }
@@ -967,13 +972,14 @@ function mktEAy(s) { const mk = s.w.mk, y = calY(s); return y + (calM(s) === 11 
 // 프로그램의 반년 성적을 적고 고정들에게 돌린다 (그해 최고 · 인기 · 소식)
 function mktEApply(s, e, sc, N) {
   e.sc = Math.round(sc * 10) / 10;
-  const L = e.c.map(id => N[id]).filter(Boolean), hit = sc >= MKE.hit, ay = mktEAy(s), P = MKE.pop;
+  const L = e.c.map(id => N[id]).filter(Boolean), hit = sc >= MKE.hit, ay = mktEAy(s);
   let ak = 0, ap = 0; for (const n of L) { ak += mktESk(s, n); ap += n.pop || 1; }
   ak /= L.length || 1; ap /= L.length || 1;
   L.forEach((n, i) => {
     const p = Math.round((sc + 20 + (mktESk(s, n) - ak) * 0.25 + ((n.pop || 1) - ap) / 25 * 1.5) * 10) / 10;
     if (!n.vy || n.vy[0] !== ay || p > n.vy[1]) n.vy = [ay, p, e.n];
-    n.pop = U.clamp((n.pop || 1) + (hit ? U.fl(P[0], P[1]) : U.fl(P[2], P[3])), 1, 99);
+    //   v342: 인기는 내 인기만큼의 기대보다 잘되면 오르고 못하면 내린다 (MC는 조금 더 — mktEPop)
+    mktEPop(s, n, sc, i === 0);
     if (hit) { n.hitT = s.t; if (i === 0 || U.chance(0.3)) npcNews(s, n, `${e.bc} 「${e.n}」${i === 0 ? '의 진행으로' : '에서'} 화제가 됐다.`, false, true); }
   });
 }
@@ -1093,6 +1099,8 @@ function mktEAwards(s) {
   mk.YE = mk.YE || {};
   mk.YE[y] = z ? z[1] : '';
   mk.ea = out;
+  //   v342: 예능인의 시기를 그해 성적 (n.vy — 그해 가장 좋았던 반년)으로. 이달 반년 점검이 n.vy를 다음 해 것으로 덮기 전에 (mktEMonth) · 한 해 한 번 (mk.pe)
+  if (mk.p1 != null && s.t - mk.p1 >= MKP2.minM && mk.pe !== y) { mk.pe = y; try { mktPh2Run(s, npcList(s, 'variety'), n => n.vy && n.vy[0] === y ? Math.pow(2, (n.vy[1] - MKP2.ent.base) / MKP2.ent.step) * MKP2.ent.mul : 0); } catch (e) { console.warn('예능인 시기 판정을 건너뛴다', e); } }
   return out;
 }
 // 내가 후보에 오른 상들 → [{ cat, won }]
@@ -1119,11 +1127,11 @@ function mktERows(s, n) {
 //     달마다 내 작품처럼 그 높이로 다가간다 (모자란 만큼의 6~14% · 넘으면 조금씩 내려감). 쉬는 작가의 작품은 휴재 (독자 ×0.97)
 //     플랫폼: 그 분야 작가들 가운데 (인기 + 실력)의 자리 (0~1)와 운 (0~1)을 mix로 섞은 값이 big 아래면 큰 플랫폼, mid 아래면 가운데, 나머지는 작은 플랫폼 — 잘나가는 작가일수록 큰 플랫폼이지만 작은 플랫폼에도 좋은 작가가 있다
 //     다 채우면 완결 (대표작 n.wd [해, 제목, 최고 독자, 플랫폼 크기, 1위 했나] — keep편), 쉬었다가 (달마다 gap) 새 연재
-//     인기: 처음 플랫폼 1위에 오르면 +3~7 · 소식 (예전 주사위의 히트). 반년마다 3위 안이면 +1~2.5, 아니면 +0~0.5. 작가는 주사위를 타지 않는다 (mktVField)
+//     처음 플랫폼 1위에 오르면 소식 (예전 주사위의 히트). 인기는 v342부터 독자 · 순위와 기대로 (mktWPop — 'v342' 구역). 작가는 주사위를 타지 않는다 (mktVField)
 //   내 순위 (webnovel.js wbRank): 같은 플랫폼에서 지금 연재 중인 실제 작품들 사이의 자리. show위까지 보여 주고 그 아래는 'show위 밖'. 그 플랫폼의 실제 연재작이 thin편이 안 되면 예전 눈금 그대로 (mktWThick)
 //     등급 점수는 예전에 10위 안 (독자가 1위 눈금의 10분의 1)이면 쌓였다 — 이제 gate위 안 (잰 값: 실제 판의 1위 독자 ≈ 예전 1위 눈금, 3위 ≈ 예전 5위, 웹툰 5위 · 웹소설 4위 ≈ 예전 10위. 세계-설계.md 12장 v339)
 //     big · mid는 섞은 값 (세모꼴 분포)에서 세 플랫폼의 작품 수가 비슷해지는 자리
-const MKS = { F: ['webtoon', 'webnovel'], mix: 0.5, big: 0.42, mid: 0.61, gap: 0.4, trend: 0.3, gate: { webtoon: 5, webnovel: 4 }, show: 10, thin: 6, chk: 6, keep: 4, pop1: [3, 7], pop3: [1, 2.5], pop0: [0, 0.5] };
+const MKS = { F: ['webtoon', 'webnovel'], mix: 0.5, big: 0.42, mid: 0.61, gap: 0.4, trend: 0.3, gate: { webtoon: 5, webnovel: 4 }, show: 10, thin: 6, chk: 6, keep: 4 };
 function mktWLive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.wp); }
 function mktWSk(s, n) { const r = n.pi && s.w.P[n.pi[0]], ks = npcWdKs(n.f), v = r && r.sk && ks.length && r.sk[ks[0]] ? npcWdLv(r, ks, n.f, s) : 0; return v || n.sk || 35; }
 function mktWPlatN(f, p) { const x = wbPlatOf(f, p); return x ? x.n : ''; }
@@ -1187,11 +1195,13 @@ function mktWMonth(s, mk) {
       else ws.rd = Math.round(ws.rd * U.fl(0.97, 1));
       ws.pk = Math.max(ws.pk, ws.rd);
       const r = mktWBoard(s, f, ws.p).findIndex(x => x.k === n.id) + 1;
+      //   v342: 그해 성적 (연재한 달 가운데 가장 좋았던 달 — 완결한 뒤 12월을 맞아도 남는다)
+      mktWRec(n, y, ws, r);
       if (r === 1 && !ws.top) {
         ws.top = 1; n.hitT = s.t;
-        n.pop = U.clamp((n.pop || 1) + U.fl(MKS.pop1[0], MKS.pop1[1]), 1, 99);
+        mktWPop(s, n, ws, r, true);
         npcNews(s, n, `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, false, true);
-      } else if (ws.m % MKS.chk === 0) { const P = r <= 3 ? MKS.pop3 : MKS.pop0; n.pop = U.clamp((n.pop || 1) + U.fl(P[0], P[1]), 1, 99); }
+      } else if (ws.m % MKS.chk === 0) mktWPop(s, n, ws, r, false);
       if (ws.m >= ws.len) {
         n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0]]).slice(-MKS.keep);
         delete n.ws;
@@ -1829,4 +1839,107 @@ function mktBNpcAsk(s, n) {
   if (!o || !o.npc || o.mk !== me.mk || mktBCold(o) || mktBCoWhy(s, me, o)) return false;
   if (!s.inbox.some(m => m.kind === 'npc_collab')) sendMsg(s, 'npc_collab', { from: o.n, title: me.vt ? '합동 방송 제안' : '합작 영상 제안', months: 4, d: { pid: o.id, pids: [o.id], kind: 'b' } });
   return true;
+}
+// ───── v342 (14-6): 배우 · 성우 · 예능인 · 웹툰 · 웹소설 작가의 시기 · 인기를 성적으로 ─────
+// 사용자 (2026-12-12 기획-v341.md — '시기를 성적으로'를 "나눠서 진행"한 둘째 버전): 시기 (신인 → 떠오르는 중 → 꾸준히 활동 중 → 전성기 · 제2의 전성기 → 내리막)는 달마다 주사위가 아니라 해마다 12월 그해 성적으로, 인기는 시기별 목표값으로 끌려가지 않고 한 일의 성적이 기대보다 좋으면 오르고 나쁘면 내리며 달마다 조금씩 식는다
+//   그해 성적 (y1 — 분야마다 '자기 최고의 절반'이 자연스럽게 걸리는 눈금으로):
+//     배우 · 성우: 지난 열두 달 공개작마다 2^((점수 + 연기 보정 − 50) / 10) × (주연 100 · 조연 45)의 합 (연기대상과 같은 창 · 같은 보정 — 무명에서 발탁된 사람도)
+//     예능인: 그해 가장 좋았던 반년 (n.vy) 2^((값 − 55) / 10) × 100 (고정이 없던 해는 0)
+//     웹툰 · 웹소설 작가: 연재한 달 가운데 가장 좋았던 달 독자^0.45 × 순위 배수 (1위 1.25 · 3위까지 1.12 · 5위까지 1.05 — n.wr [해, 값])
+//   판정 값 e = 올해 45% + 지난 판정 값 55% (한 해 공백은 '꾸준히'로 버티고 두 해 내리 공백 · 부진이면 내리막 — 가수는 6 : 4), 기록 칸은 가수와 같은 이름 (n.y1 · n.ye · n.yb · n.lo · n.fl)
+//   시기 (mktPhases와 같은 차례): 신인 18달 · 내리막 = 자기 최고의 절반 아래 또는 분야 아래쪽 15%에 두 해 내리 (데뷔 3년 뒤부터) · 전성기 = 분야 위쪽 20% 안 + 자기 최고의 70% 이상 (내리막을 겪었으면 제2의 전성기) · 처음 판정 때 내리막은 그대로 · 떠오름 = 지난 판정보다 15% 넘게 올랐거나 떠오름인 채 데뷔 5년까지 · 그 밖 꾸준히
+//   인기: 달마다 1.2%씩 식고 (내리막 +1.2% · 데뷔 한 해가 지났는데 한 해 넘게 공개작 없음 / 데뷔 반년이 지났는데 지금 고정 · 연재 없음 +0.8% · 쉬는 중 2.5%), 일의 성적이 '내 인기만큼의 기대'를 넘으면 오른다
+//     배우 · 성우 작품 공개: 기대 52 + 인기 × 0.22 · 주연 (히트 6 · 평작 3 · 대흥행 +3 + (점수 + 연기 보정 − 기대) × 0.45/0.35) · 조연은 오를 때 0.6배 · 내릴 때 0.3배 (−8~+14)
+//     예능 반년 점검: 기대 34 + 인기 × 0.24 · (화제 3.2 · 아니면 1) + (점수 − 기대) × 0.22, MC 1.15배 (−4~+7)
+//     연재 반년: 기대 log10 독자 3.5 + 인기 × 0.032 (웹소설은 독자에 +0.3) · 순위 보너스 (1위 3.5 · 3위까지 2 · 5위까지 0.8) × 플랫폼 (소형 0.7 · 중형 1 · 대형 1.2) + (log 독자 − 기대) × 3.5 (−5~+8), 처음 1위는 2~5 × 플랫폼
+//   모델은 그대로 (성적 기록이 없다 — '아직 정할 것' 14-6 "모델은 그대로"). 내리막 은퇴 주사위 (npcMonth — 인기 35 아래면 4%)도 그대로
+//   기준값만 잰다 — 밸런스는 14-11 (봇: v341 코드와 같은 씨앗으로 나란히). 판정은 한 해 한 번 (mk.pv 배우 · 작가 · mk.pe 예능인 — 그해)
+const MKP2 = {
+  F: ['actor', 'voice', 'variety', 'webtoon', 'webnovel'],
+  minM: 10, mix: [0.45, 0.55], top: 0.2, keep: 0.7, half: 0.5, lo: 0.85, loN: 2, loA: 36, up: 1.15, rk: 18, riseA: 60,
+  act: { base: 50, step: 10, lead: 100, sup: 45, pf: 0.35, pfLo: -12, pfHi: 14 },
+  ent: { base: 55, step: 10, mul: 100 },
+  web: { pow: 0.45, r1: 1.25, r3: 1.12, r5: 1.05 },
+  cool: 0.012, fall: 0.012, rest: 0.025, idle: 0.008, idleM: 12, entIdleM: 6, noise: 0.3,
+  vPop: { exp0: 52, expK: 0.22, pf: 0.25, pfLo: -8, pfHi: 10, hit: 6, mid: 3, midSc: 55, big: 3, kHit: 0.45, kMid: 0.35, supUp: 0.6, supDn: 0.3, lo: -8, hi: 14 },
+  ePop: { exp0: 34, expK: 0.24, hit: 3.2, mid: 1.0, k: 0.22, mc: 1.15, lo: -4, hi: 7 },
+  wPop: { exp0: 3.5, expK: 0.032, nov: 0.3, k: 3.5, r1: 3.5, r3: 2.0, r5: 0.8, pMul: [0, 0.7, 1, 1.2], top1: [2, 5], lo: -5, hi: 8 },
+};
+// 이 분야의 시기 · 인기를 성적이 정하는가 (그 분야의 업계 일이 실제로 돌 때 — mktVField)
+function mktPhF(s, n) { return !!n && MKP2.F.includes(n.f) && mktVField(s, n.f); }
+// 12월 판정 (분야 하나 — y1Of: 그해 성적)
+function mktPh2Run(s, L, y1Of) {
+  const X = L.map(n => { const y1 = Math.round(y1Of(n) || 0); return { n, y1, e: n.ye != null ? Math.round(MKP2.mix[0] * y1 + MKP2.mix[1] * n.ye) : y1 }; });
+  const D = Math.max(1, X.length - 1);
+  for (const x of X) {
+    const n = x.n, e = x.e, hi = X.filter(z => z.e > e).length / D, low = X.filter(z => z.e < e).length / D;
+    const age = s.t - npcD0(s, n), e0 = n.ye || 0, first = n.yb == null, prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph;
+    n.y1 = x.y1; n.ye = e; n.yb = Math.max(n.yb || 0, e);
+    if (low < 1 - MKP2.lo) n.lo = (n.lo || 0) + 1; else delete n.lo;
+    const p1 = age <= MKP2.rk && prev === 'rookie' ? 'rookie' : e < MKP2.half * n.yb || ((n.lo || 0) >= MKP2.loN && age > MKP2.loA) ? 'fall' : hi < MKP2.top && e > 0 && e >= MKP2.keep * n.yb ? 'peak'
+      : first && prev === 'fall' ? 'fall' : prev === 'rookie' || (e0 > 0 && e > e0 * MKP2.up) || (prev === 'rise' && age <= MKP2.riseA) ? 'rise' : 'mid';
+    if (p1 === 'fall' || prev === 'fall') n.fl = 1;
+    const ph = p1 === 'peak' && n.fl ? 'peak2' : p1;
+    if (n.ph === 'rest') { n.ph0 = ph; continue; }
+    if (ph === n.ph) continue;
+    const was = n.ph;
+    npcPhase(s, n, ph);
+    if (ph === 'fall' && (was === 'peak' || was === 'peak2' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
+    if (ph === 'peak2' && n.fl === 1) { n.fl = 2; npcNews(s, n, '제2의 전성기를 맞았다.'); }
+  }
+}
+// 12월 (mktProdMonth — 연기대상 뒤): 배우 · 성우 · 웹툰 · 웹소설 작가
+function mktPh2Year(s, mk) {
+  const y = calY(s);
+  if (mk.p1 == null || s.t - mk.p1 < MKP2.minM || mk.pv === y) return;
+  mk.pv = y;
+  const N = {}, byP = {}, A = {}, P = MKP2.act;
+  for (const n of s.npc.L) { N[n.id] = n; if ((n.f === 'actor' || n.f === 'voice') && n.pi) byP[n.pi[0]] = n; }
+  for (const v of mk.V || []) {
+    if (!v.o || v.sc == null || !(v.at >= s.t - 12 && v.at < s.t) || !MKV.K[v.k]) continue;
+    const f = MKV.K[v.k].f;
+    for (const c of v.c) {
+      const n = (c[2] && N[c[2]]) || byP[c[0]];
+      if (!n || n.f !== f) continue;
+      const a = mktVLv(s, c[0], 'acting') || n.sk || 35, q = v.sc + U.clamp((a - 55) * P.pf, P.pfLo, P.pfHi);
+      A[n.id] = (A[n.id] || 0) + Math.pow(2, (q - P.base) / P.step) * (c[1] ? P.lead : P.sup);
+    }
+  }
+  for (const f of ['actor', 'voice']) if (mktVField(s, f)) mktPh2Run(s, npcList(s, f), n => A[n.id] || 0);
+  for (const f of ['webtoon', 'webnovel']) if (mktVField(s, f)) mktPh2Run(s, npcList(s, f), n => n.wr && n.wr[0] === y ? n.wr[1] : 0);
+}
+// 달마다 (npc.js npcMonth): 인기가 조금씩 식는다
+function mktPopMonth(s, n) {
+  if (n.ph === 'rest') { n.pop = U.clamp((n.pop || 1) * (1 - MKP2.rest), 1, 99); return; }
+  const age = s.t - npcD0(s, n), mk = s.w.mk || {};
+  const idle = n.f === 'actor' || n.f === 'voice' ? age >= MKP2.idleM && (!n.wk || s.t - n.wk.t >= MKP2.idleM)
+    : n.f === 'variety' ? age >= MKP2.entIdleM && !(mk.E || []).some(e => e.c.includes(n.id))
+    : age >= MKP2.entIdleM && !n.ws;
+  const rate = MKP2.cool + (n.ph === 'fall' ? MKP2.fall : 0) + (idle ? MKP2.idle : 0);
+  n.pop = U.clamp((n.pop || 1) * (1 - rate) + U.normal(0, MKP2.noise), 1, 99);
+}
+// 배우 · 성우 작품 공개 (mktVOpen): c = [사람, 주연이면 1, 업계 인물]
+function mktVPop(s, n, v, c, hit, big) {
+  const V = MKP2.vPop, ex = V.exp0 + (n.pop || 1) * V.expK, a = mktVLv(s, c[0], 'acting') || n.sk || 35, q = v.sc + U.clamp((a - 55) * V.pf, V.pfLo, V.pfHi);
+  let d = (hit ? V.hit : v.sc >= V.midSc ? V.mid : 0) + (big ? V.big : 0) + (q - ex) * (hit ? V.kHit : V.kMid);
+  if (!c[1]) d *= d >= 0 ? V.supUp : V.supDn;
+  n.pop = U.clamp((n.pop || 1) + U.clamp(d, V.lo, V.hi), 1, 99);
+}
+// 예능 반년 점검 (mktEApply): sc 프로그램 성적, mc 진행자
+function mktEPop(s, n, sc, mc) {
+  const E = MKP2.ePop, ex = E.exp0 + (n.pop || 1) * E.expK;
+  const d = ((sc >= MKE.hit ? E.hit : E.mid) + (sc - ex) * E.k) * (mc ? E.mc : 1);
+  n.pop = U.clamp((n.pop || 1) + U.clamp(d, E.lo, E.hi), 1, 99);
+}
+// 연재 (mktWMonth): 그해 성적 · 반년마다 인기 (top: 처음 1위)
+function mktWRk(r, W) { return r === 1 ? W.r1 : r > 0 && r <= 3 ? W.r3 : r > 0 && r <= 5 ? W.r5 : 0; }
+function mktWRec(n, y, ws, r) {
+  const W = MKP2.web, v = Math.round(Math.pow(Math.max(1, ws.rd), W.pow) * (mktWRk(r, W) || 1));
+  if (!n.wr || n.wr[0] !== y) n.wr = [y, v]; else if (v > n.wr[1]) n.wr[1] = v;
+}
+function mktWPop(s, n, ws, r, top) {
+  const W = MKP2.wPop, pm = W.pMul[ws.p] || 1;
+  if (top) { n.pop = U.clamp((n.pop || 1) + U.fl(W.top1[0], W.top1[1]) * pm, 1, 99); return; }
+  const lr = Math.log10(Math.max(100, ws.rd)) + (n.f === 'webnovel' ? W.nov : 0), ex = W.exp0 + (n.pop || 1) * W.expK;
+  n.pop = U.clamp((n.pop || 1) + U.clamp(mktWRk(r, W) * pm + (lr - ex) * W.k, W.lo, W.hi), 1, 99);
 }
