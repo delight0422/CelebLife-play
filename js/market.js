@@ -1251,6 +1251,9 @@ function mktBNewSb(s, r, ag) { const R = mktBRnd(s, r.id, 'd' + (r.vy || 0)); re
 // 구독자 읽기 (한 곳): 나 → 진짜 사람 (버츄얼 아이돌 · 내 회사 버튜버 · 크리에이터) → 세계 기록
 function mktBSubs(s, id) {
   if (id === s.me) { const v = s.tracks.vidol, y = s.tracks.youtube; return v && v.st === 'active' ? v.subs || 0 : y && y.st === 'active' ? y.subs || 0 : 0; }
+  //   v341: 업계 버튜버는 세계 기록이 먼저 (전 주인공의 진짜 사람 구독자는 넘길 때 값에 멈춰 있다)
+  const nv = mktBNpcOf(s, id);
+  if (nv && nv.bs && s.w.P[id].sb != null) return s.w.P[id].sb;
   const x = s.people[id], r = wOn(s) ? s.w.P[id] : null;
   if (x) {
     if (x.vi && !x.vi.gone && (!r || !r.yc)) return x.vi.subs || 0;
@@ -1339,9 +1342,11 @@ function mktBYear(s, y) {
     mktBMcnMove(s, r, R);
   }
   mktBFill(s, y);
+  //   v341: 업계 버튜버 (자라기 · 시기)
+  mktBNpcYear(s, y);
 }
 // 순위 (사람 목록 — 많은 순, 같으면 내가 앞): 실제 구독자를 가진 사람만 (소속사 명단 · 개인 크리에이터 · 나 · 내 동기 · 내 회사 버튜버 · 크리에이터)
-//   scope 'vt' 버튜버만 · 'all' 스트리머까지. mk 시장 ('kr' · 'jp' · 'us'). 업계 버튜버 (s.npc.L)는 인기 눈금이라 v341까지 넣지 않는다
+//   scope 'vt' 버튜버만 · 'all' 스트리머까지. mk 시장 ('kr' · 'jp' · 'us'). v341: 업계 버튜버 (s.npc.L)도 — 구독자를 가진 뒤 (mktBNpcLive)
 //   줄: { id, n 이름, sub 작은 글자, sb 구독자, vt, me (나) }
 function mktBBoard(s, scope, mk) {
   const L = [], seen = new Set(), add = o => { if (seen.has(o.id)) return; seen.add(o.id); L.push(o); };
@@ -1356,6 +1361,8 @@ function mktBBoard(s, scope, mk) {
       const x = s.people[id];
       if (!(x && x.alive === false)) add({ id, vt: r.yc[0], n: r.yc[2], sub: (r.yc[0] === 1 ? '개인세 버튜버' : '스트리머') + (r.yc[4] && AG[r.yc[4]] ? ' · ' + AG[r.yc[4]].n : ''), sb: mktBSubs(s, id) });
     }
+    //   v341: 업계 버튜버 (한국)
+    if (mk === 'kr' && mktBNpcLive(s)) for (const n of npcList(s, 'vtuber')) { const r = mktBNpcR(s, n), x = r && s.people[r.id]; if (r && n.bs && r.sb != null && !(x && x.alive === false)) add({ id: r.id, vt: 1, n: n.n, sub: n.ag && n.ag !== '소속 없음' ? n.ag : '개인세 버튜버', sb: r.sb }); }
   }
   if (vOn) for (const x of viMates(s, v)) add({ id: x.id, vt: 1, n: viName(x), sub: `${v.corpN} ${v.gen}기`, sb: x.vi.subs || 0 });
   if (mk === 'kr' && typeof coOn === 'function' && coOn(s)) {
@@ -1378,6 +1385,8 @@ function mktBTopLine(s, scope, mk) {
 function mktBMonth(s, mk) {
   if (!wOn(s)) return;
   if (!mk.bp) { mk.bp = 1; if (typeof vrEnsure === 'function') vrEnsure(s); s.w.yc = s.w.yc || []; mktBFill(s, calY(s)); if (s.actAuto) delete s.actAuto.mcn_collab; if (s.cd) delete s.cd.mcnCo; }
+  //   v341: 업계 버튜버의 구독자 (처음 · 새로 들어온 사람)
+  mktBNpcEnsure(s, mk);
   mktBCoInit(s);
 }
 // ── 버튜버 소속사 사이 (우호 · 보통 · 불화)와 회사 지침 (v340 2단계) ──
@@ -1415,6 +1424,10 @@ function mktBSideOf(s, id) {
   if (r && r.va && AG[r.va]) return { id, x, r, ag: r.va, n: r.vn, sub: `${AG[r.va].n} ${r.vg}기`, sb: mktBSubs(s, id), mk: AG[r.va].mkt || 'kr', vt: 1 };
   //   sub: 개인 방송인은 '스트리머 · MCN' (n이 채널 이름 — 켄고 검수: 채널 이름이 두 번 나왔다)
   if (r && r.yc) return { id, x, r, ag: null, solo: 1, n: r.yc[2], sub: mktBSoloSub(r.yc[0] === 1, r.yc[4]), sb: mktBSubs(s, id), mk: mktBMk(r), vt: r.yc[0] === 1 ? 1 : 0 };
+  //   v341: 업계 버튜버 (진짜 사람으로 만들지 않는다 — 합방은 업계 기록에 적는다: npc). 쉬는 중 · 전 주인공은 합방 상대가 아니다 (켄고 검수: 받아 둔 제안 · 회사 기획이 그대로 진행됐다)
+  const nv = r && !r.va ? mktBNpcOf(s, id) : null;
+  if (nv && (nv.ph === 'rest' || nv.me0)) return null;
+  if (nv && nv.bs && r.sb != null) { const a = mktBNpcAg(nv); return { id, x, r, npc: nv, ag: a ? a.id : null, solo: a ? 0 : 1, n: nv.n, sub: a ? a.n : '개인세 버튜버', sb: r.sb, mk: 'kr', vt: 1 }; }
   //   내 기수 동기 (명단에 없다) · 세계 명단 밖의 진짜 크리에이터 (MCN 동료)
   if (x && x.vi && !x.vi.gone && AG[x.vi.ag]) return { id, x, r, ag: x.vi.ag, n: viName(x), sub: `${AG[x.vi.ag].n} ${x.vi.gen}기`, sb: x.vi.subs || 0, mk: AG[x.vi.ag].mkt || 'kr', vt: 1 };
   if (x && x.yt && !x.yt.gone) return { id, x, r, ag: null, solo: 1, n: x.yt.ch, sub: mktBSoloSub(x.yt.mode === 'vt', x.yt.mcn), sb: x.yt.subs || 0, mk: 'kr', vt: x.yt.mode === 'vt' ? 1 : 0 };
@@ -1439,23 +1452,25 @@ function mktBGroupOk(s, L) { for (let i = 0; i < L.length; i++) for (let j = i +
 function mktBWhyLine(g) { return g.a.me ? `${josa(g.b.n, '은는')} 부를 수 없다 (${g.why})` : `${josa(g.a.n, '과와')} ${josa(g.b.n, '은는')} 회사 방침상 함께 부를 수 없다 (${g.why})`; }
 // ── 합방 후보 (나와 같은 시장): 내 동기 · 소속사 명단 (후배까지) · 개인 크리에이터. 세상을 떠난 사람 · 사이가 나쁜 사람은 빼고 ──
 //   near: 다른 소속사 · 개인 방송인은 구독자가 내 1/5~5배 (친하면 10배)까지 — 같은 소속사는 크기와 상관없이
-function mktBNear(s, me, o) { const a = Math.max(300, me.sb), b = Math.max(300, o.sb), f = o.x && (o.x.aff >= 60 || (o.x.viCo || 0) >= 2) ? 10 : 5; return b <= a * f && b >= a / f; }
+function mktBNear(s, me, o) { const a = Math.max(300, me.sb), b = Math.max(300, o.sb), f = (o.npc ? (o.npc.r || 0) >= 40 : o.x && o.x.aff >= 60) || mktBCoN(o) >= 2 ? 10 : 5; return b <= a * f && b >= a / f; }
 function mktBCands(s, me, near) {
   const L = [], seen = new Set([s.me]), push = id => {
     if (seen.has(id)) return; seen.add(id);
     const o = mktBSideOf(s, id);
-    if (!o || o.mk !== me.mk || o.x && (o.x.bad || o.x.aff < 20)) return;
+    if (!o || o.mk !== me.mk || mktBCold(o)) return;
     if (!near || o.ag && o.ag === me.ag || mktBNear(s, me, o)) L.push(o);
   };
   const v = s.tracks.vidol;
   if (me.ag && v && v.st === 'active') for (const x of viMates(s, v)) push(x.id);
   if (wOn(s)) { for (const ag of vtAgencies()) for (const r of vrL(s, ag)) push(r.id); for (const id of s.w.yc || []) push(id); }
+  //   v341: 업계 버튜버 (전 주인공 · 쉬는 사람은 빼고)
+  if (mktBNpcLive(s)) for (const n of npcList(s, 'vtuber')) if (!n.me0 && n.ph !== 'rest' && n.pi) push(n.pi[0]);
   return L;
 }
 // 고르는 무게: 같은 소속사 · 우호 회사 · 합방을 해 본 사람 (단골) · 비슷한 크기. 직전 상대는 연달아 잘 안 걸린다
 function mktBW(s, me, o, t) {
   const x = o.x, sim = 1 / (1 + Math.abs(Math.log10(Math.max(300, o.sb) / Math.max(300, me.sb))));
-  return (o.ag && o.ag === me.ag ? 4 : 1) * (mktBCoRel(s, me.ag, o.ag) === 1 ? 1.5 : 1) * (1 + Math.min(3, (x && x.viCo) || 0) * 0.5) * (0.3 + sim) * (t && t.lastCo === o.id ? 0.2 : 1);
+  return (o.ag && o.ag === me.ag ? 4 : 1) * (mktBCoRel(s, me.ag, o.ag) === 1 ? 1.5 : 1) * (1 + Math.min(3, mktBCoN(o)) * 0.5) * (0.3 + sim) * (t && t.lastCo === o.id ? 0.2 : 1);
 }
 // 함께할 사람 k명: 첫 사람은 무게대로, 나머지는 지금까지 모인 모두와 함께해도 되는 사람 가운데서 (같은 회사 사람이 더 잘 붙는다). 모자라면 모인 만큼
 function mktBPickGrp(s, me, C, k, t) {
@@ -1471,8 +1486,8 @@ function mktBPickGrp(s, me, C, k, t) {
 }
 // 내 제안을 받아들일 가능성: 같은 소속사 · 우호 회사 · 사이 · 합방 횟수, 상대가 나보다 크면 낮다
 function mktBAcceptP(s, me, o) {
-  const x = o.x, aff = x && x.aff != null ? x.aff : 40, ratio = Math.max(300, o.sb) / Math.max(300, me.sb), same = !!(o.ag && o.ag === me.ag);
-  return U.clamp(0.5 + (same ? 0.25 : 0) + (mktBCoRel(s, me.ag, o.ag) === 1 ? 0.1 : 0) + (aff - 40) / 100 + Math.min(0.15, ((x && x.viCo) || 0) * 0.05) - (ratio > 1 ? 0.25 * Math.log10(ratio) * (same ? 0.4 : 1) : 0), 0.05, 0.95);
+  const x = o.x, aff = o.npc ? 40 + (o.npc.r || 0) * 0.4 : x && x.aff != null ? x.aff : 40, ratio = Math.max(300, o.sb) / Math.max(300, me.sb), same = !!(o.ag && o.ag === me.ag);
+  return U.clamp(0.5 + (same ? 0.25 : 0) + (mktBCoRel(s, me.ag, o.ag) === 1 ? 0.1 : 0) + (aff - 40) / 100 + Math.min(0.15, mktBCoN(o) * 0.05) - (ratio > 1 ? 0.25 * Math.log10(ratio) * (same ? 0.4 : 1) : 0), 0.05, 0.95);
 }
 // 진짜 사람으로 (합방을 하는 순간 — 소속사 명단 · 크리에이터 기록 그대로). 같은 소속사 선배면 아는 선배가 된다 (vidol.js — 달마다 함께 자란다)
 function mktBReal(s, o) {
@@ -1491,16 +1506,18 @@ function mktBCoRun(s, opps, o) {
   o = o || {};
   const v = s.tracks.vidol, y = s.tracks.youtube, vi = !!(v && v.st === 'active'), t = vi ? v : y;
   if (!t || t.st !== 'active') return null;
-  const P = opps.filter(p => mktBReal(s, p));
+  const P = opps.filter(p => p.npc || mktBReal(s, p));
   if (!P.length) return null;
-  const myAp = vi ? viAppeal(s, v) : ytAppeal(s, y), apOf = p => p.x.vi && !p.x.vi.gone ? p.x.vi.ap : p.r && p.r.yc ? mktBCrAp(s, p.r) : 50;
-  const oAp = P.reduce((a, p) => a + apOf(p), 0) / P.length, co = P.reduce((a, p) => a + (p.x.viCo || 0), 0) / P.length;
+  const myAp = vi ? viAppeal(s, v) : ytAppeal(s, y), apOf = p => p.npc ? mktBNpcAp(s, p.npc, p.r) : p.x.vi && !p.x.vi.gone ? p.x.vi.ap : p.r && p.r.yc ? mktBCrAp(s, p.r) : 50;
+  const oAp = P.reduce((a, p) => a + apOf(p), 0) / P.length, co = P.reduce((a, p) => a + mktBCoN(p), 0) / P.length;
   const sc = myAp * 0.45 + oAp * 0.45 + Math.min(8, co * 2) + U.normal(0, 10), res = sc >= 68 ? 1.3 : sc >= 45 ? 1 : 0.7;
   const m = MKB.grpM[Math.min(3, P.length)], k = (o.plan ? 1.4 : 1) * (o.mcn ? 2.5 : 1), n = o.n || 1, apM = U.clamp(myAp / 60, 0.3, 1.5);
   const sb = P.map(p => mktBSubs(s, p.id)), sum = sb.reduce((a, b) => a + b, 0), my0 = t.subs || 0;
   const gain = Math.round(sb.reduce((a, b) => a + b * U.fl(0.002, 0.006), 0) * n * apM * m * res * k + (o.mcn ? 100 : 0));
   P.forEach((p, i) => {
     const x = p.x, g = Math.round((my0 + sum - sb[i]) * U.fl(0.001, 0.003) * n * m * res * k), si = sc + U.normal(0, 6);
+    //   v341: 업계 버튜버는 업계 기록에 (구독자 · 사이 · 합방 횟수)
+    if (p.npc) { p.r.sb = (p.r.sb || 0) + g; p.npc.pop = mktBPopOf(p.r.sb); npcRel(s, p.npc, si >= 68 ? 6 : si >= 45 ? 3 : -2); p.npc.vco = (p.npc.vco || 0) + 1; return; }
     if (x.vi && !x.vi.gone && !(p.r && p.r.yc)) { x.vi.subs = (x.vi.subs || 0) + g; if (p.r && p.r.va) p.r.sb = x.vi.subs; }
     else if (x.yt && !x.yt.gone) { x.yt.subs = (x.yt.subs || 0) + g; x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); if (p.r && p.r.yc) p.r.sb = x.yt.subs; }
     meetAt(s, x, o.where || '합방', vi ? 'vidol' : 'youtube', p.ag && AG[p.ag] ? AG[p.ag].n : '');
@@ -1510,7 +1527,7 @@ function mktBCoRun(s, opps, o) {
   t.subs = my0 + gain; t.peak = Math.max(t.peak || 0, t.subs);
   //   단골 기억 (화면에는 없다 — 다음 합방 상대를 고를 때 · 직전 상대)
   t.peers = [...new Set(P.map(p => p.id).concat(t.peers || []))].slice(0, 12); t.lastCo = P[0].id;
-  return { gain, res: res > 1 ? 'big' : res < 1 ? 'awk' : 'ok', sc, P, names: P.map(p => mktBNameOf(p.x)) };
+  return { gain, res: res > 1 ? 'big' : res < 1 ? 'awk' : 'ok', sc, P, names: P.map(mktBPN) };
 }
 // 합방을 하고 결과 창 (버튜버는 라이브온 실시간 창 · 스트리머는 합작 영상 결과). o.show — 늘 창을 띄운다 (아니면 처음 하는 상대 · 3~4인만, 실시간 창을 볼 차례일 때)
 //   o.mon — 한 달 진행 중에 하는 합방 (회사 기획): 창은 '중요한 방송'으로 차례를 기다린다 (실시간 창을 '안 보기'로 두면 기록만 — streamShow queue)
@@ -1518,13 +1535,13 @@ function mktBCoDo(s, P, o) {
   o = o || {};
   const v = s.tracks.vidol, vi = !!(v && v.st === 'active'), y = s.tracks.youtube, t = vi ? v : y;
   if (!t || t.st !== 'active') return '합방은 없던 일이 됐다.';
-  const first = P.some(p => !(p.x && p.x.viCo)), R = mktBCoRun(s, P, o);
+  const first = P.some(p => !mktBCoN(p)), R = mktBCoRun(s, P, o);
   if (!R) return '합방은 없던 일이 됐다.';
   const nm = R.names, who = nm.join(', '), many = nm.length > 1;
   const how = R.res === 'big' ? '채팅창이 쉬지 않고 올라갔다.' : R.res === 'awk' ? '서로 호흡이 잘 맞지 않아 조금 어색했다.' : '무난하게 방송을 마쳤다.';
   const pre = o.plan ? `회사 기획 ${josa(`「${o.plan}」`, '으로')} ` : o.mcn ? `${josa(o.mcnN || 'MCN', '이가')} 잡아 준 합방으로 ` : '';
   if (vi || y.mode === 'vt') {
-    const cos = R.P.map(p => [mktBNameOf(p.x), p.x.g === '남' ? 'm' : 'f']), sc = U.clamp(R.sc + 4, 0, 100);
+    const cos = R.P.map(p => [mktBPN(p), (p.npc || p.x).g === '남' ? 'm' : 'f']), sc = U.clamp(R.sc + 4, 0, 100);
     const lo = { co: nm.join(' × '), coSx: cos[0][1], cos, title: o.plan || '', sc, key: !!(o.show || first || many) };
     const sp = vi ? viLive(s, v, 'collab', lo) : ytLive(s, y, 'collab', lo);
     return streamShow(s, vi ? 'vidol' : 'youtube', vi ? v.cut : ytCut(y), o.plan || (many ? `${nm.length + 1}인 합방` : '합방'), `${pre}${josa(who, '과와')} 합방을 했다. ${how}`, sp, { noDon: true, gain: R.gain, queue: !o.show || !!o.mon });
@@ -1569,10 +1586,10 @@ function mktBMsgSides(s, m) {
 }
 function mktBMsgText(s, m) {
   const o = mktBMsgSides(s, m);
-  if (!o || !o.P.length) return '연락을 준 사람이 그사이 활동을 그만뒀다.';
-  const P = o.P, a = P[0], what = o.me.vt ? '합동 방송' : '합작 영상', rel = x => x && x.viCo ? `합방 ${x.viCo}번${x.aff >= 60 ? ' · 호의적' : ''}` : '처음';
-  if (P.length === 1) return `${mktBWho(a)} 쪽에서 ${what}을 같이 하자는 연락이 왔다.\n\n· 구독자: ${fmtFans(a.sb)} · 나와의 관계: ${rel(a.x)}`;
-  return `${mktBWho(a)} 쪽에서 ${P.length + 1}인 ${what}에 함께하자는 연락이 왔다.\n\n· 함께하는 사람: ${P.map(p => `${p.n} (${p.sub} · ${fmtFans(p.sb)})`).join(', ')}\n· 나와의 관계: ${P.map(p => `${p.n} (${rel(p.x)})`).join(' · ')}`;
+  if (!o || !o.P.length) return '연락을 준 사람이 그사이 활동을 쉬거나 그만뒀다.';
+  const P = o.P, a = P[0], what = o.me.vt ? '합동 방송' : '합작 영상', rel = p => mktBCoN(p) ? `합방 ${mktBCoN(p)}번${(p.npc ? (p.npc.r || 0) >= 40 : p.x && p.x.aff >= 60) ? ' · 호의적' : ''}` : '처음';
+  if (P.length === 1) return `${mktBWho(a)} 쪽에서 ${what}을 같이 하자는 연락이 왔다.\n\n· 구독자: ${fmtFans(a.sb)} · 나와의 관계: ${rel(a)}`;
+  return `${mktBWho(a)} 쪽에서 ${P.length + 1}인 ${what}에 함께하자는 연락이 왔다.\n\n· 함께하는 사람: ${P.map(p => `${p.n} (${p.sub} · ${fmtFans(p.sb)})`).join(', ')}\n· 나와의 관계: ${P.map(p => `${p.n} (${rel(p)})`).join(' · ')}`;
 }
 function mktBMsgCh(s, m) {
   const o = mktBMsgSides(s, m);
@@ -1580,7 +1597,7 @@ function mktBMsgCh(s, m) {
   const P = o.P, mid = P.reduce((a, p) => a + p.sb, 0) * 0.004 * MKB.grpM[Math.min(3, P.length)];
   return [
     { t: '같이 한다', h: `구독자가 ${fmtFans(Math.max(50, Math.round(mid * 0.5)))}~${fmtFans(Math.max(200, Math.round(mid * 1.5)))}쯤 늘고, 결과에 따라 사이가 달라진다`, f: s => { const q = mktBMsgSides(s, m); return q && q.P.length ? mktBCoDo(s, q.P, { n: 1, show: true }) : '합방 제안은 없던 일이 됐다.'; } },
-    { t: '정중히 거절한다', f: s => { if (P[0].x) bond(s, P[0].x, -4); return `${P[0].n}의 합방 제안을 정중히 거절했다.`; } },
+    { t: '정중히 거절한다', f: s => { if (P[0].npc) npcRel(s, P[0].npc, -4); else if (P[0].x) bond(s, P[0].x, -4); return `${P[0].n}의 합방 제안을 정중히 거절했다.`; } },
   ];
 }
 // ── 내가 합방을 제안한다 (vidol.js vi_co_pick — 버츄얼 아이돌 · 스트리머 창의 지원 탭): 후보 8~10명 (막힌 사람은 까닭과 함께) ──
@@ -1602,7 +1619,7 @@ function mktBAskForm(s, d) {
     if (!o) return null;
     const why = mktBCoWhy(s, me, o), rl = mktBCoRel(s, me.ag, o.ag), x = o.x;
     const tag = o.ag && o.ag === me.ag ? '같은 소속사' + (v && v.st === 'active' && o.r && o.r.vg > v.gen ? ' · 후배' : '') : rl === 1 ? '우호 회사' : rl === -1 ? '불화 회사' : '';
-    return { k: 'c_' + e.id, type: 'check', warn: !!why, dis: !!why, label: `${o.n} · ${o.sub}${tag ? ` (${tag})` : ''}`, sub: why || `구독자 ${fmtFans(o.sb)} · ${x && x.viCo ? `합방 ${x.viCo}번` : '처음'} · 수락 가능성 ${fmtPct(e.p)}` };
+    return { k: 'c_' + e.id, type: 'check', warn: !!why, dis: !!why, label: `${o.n} · ${o.sub}${tag ? ` (${tag})` : ''}`, sub: why || `구독자 ${fmtFans(o.sb)} · ${mktBCoN(o) ? `합방 ${mktBCoN(o)}번` : '처음'} · 수락 가능성 ${fmtPct(e.p)}` };
   }).filter(Boolean);
 }
 function mktBAskSum(s, d, v) {
@@ -1622,14 +1639,14 @@ function mktBAskSubmit(s, d, v) {
   if (!g.ok) return { err: mktBWhyLine(g) };
   s.cd.coAsk = s.t + 3;
   const yes = P.filter(o => U.chance((d.L.find(e => e.id === o.id) || {}).p || 0)), no = P.filter(o => !yes.includes(o));
-  for (const o of no) if (o.x) bond(s, o.x, -1);
+  for (const o of no) if (o.npc) npcRel(s, o.npc, -1); else if (o.x) bond(s, o.x, -1);
   if (!yes.length) return { log: `${P.map(o => o.n).join(', ')}에게 합방을 제안했지만 ${P.length > 1 ? '모두 ' : ''}거절했다.` };
   const r = mktBCoDo(s, yes, { n: 1, show: true });
   return { log: (no.length ? `${josa(no.map(o => o.n).join(', '), '은는')} 제안을 거절했다. ` : '') + (r || '') };
 }
 // 'MCN에 맡긴다' (합방 제안 창의 따로 할 일 버튼 — 예전 'MCN 합작 영상'을 합쳤다): 같은 MCN의 실제 크리에이터 1~2명 (세계 명단 · 이미 아는 사람). 새로 지어내지 않는다
 function mktBMcnCands(s, mid) {
-  const L = [], seen = new Set([s.me]), push = id => { if (seen.has(id)) return; seen.add(id); const o = mktBSideOf(s, id); if (o && !(o.x && (o.x.bad || o.x.aff < 20))) L.push(o); };
+  const L = [], seen = new Set([s.me]), push = id => { if (seen.has(id)) return; seen.add(id); const o = mktBSideOf(s, id); if (o && !mktBCold(o)) L.push(o); };
   for (const id of (wOn(s) && s.w.yc) || []) { const r = s.w.P[id]; if (r && r.yc && r.yc[4] === mid) push(id); }
   if (typeof mcnMates === 'function') for (const x of mcnMates(s, mid)) if (!x.yt.gone) push(x.id);
   return L;
@@ -1693,8 +1710,11 @@ const MKB_MKN = { kr: '한국', jp: '일본', us: '해외' };
 function mktBPHTML(s, id, tab) { return `<button type="button" class="btn sm ghost back-btn" data-mkbchart="${tab == null ? '' : tab}">← 순위표</button>` + (typeof srPHTML === 'function' ? srPHTML(s, id) : ''); }
 // 검색 카드의 구독자 줄 (search.js srPHTML): 지금 소속사 버튜버 · 개인 크리에이터면 구독자와 그 시장의 순위 (버튜버는 버튜버 사이, 스트리머는 라이브온 전체)
 function mktBSrRow(s, r) {
-  if (!wOn(s) || !r || !(r.va && AG[r.va] || r.yc) || r.st === 2) return null;
-  const vt = r.va || r.yc[0] === 1, mk = r.va ? AG[r.va].mkt || 'kr' : mktBMk(r), n = mktBRank(s, vt ? 'vt' : 'all', mk, r.id);
+  if (!wOn(s) || !r || r.st === 2) return null;
+  //   v341: 활동 중인 업계 버튜버도 (한국 버튜버 사이의 순위)
+  const nv = !(r.va && AG[r.va]) && !r.yc ? mktBNpcOf(s, r.id) : null;
+  if (!(r.va && AG[r.va] || r.yc || nv && nv.bs && r.sb != null)) return null;
+  const vt = r.va || nv || r.yc[0] === 1, mk = r.va ? AG[r.va].mkt || 'kr' : nv ? 'kr' : mktBMk(r), n = mktBRank(s, vt ? 'vt' : 'all', mk, r.id);
   return ['구독자', `${fmtFans(Math.round(mktBSubs(s, r.id)))}${n ? ` (${MKB_MKN[mk]} ${vt ? '버튜버' : PF.live.n} ${n === 1 ? '👑 ' : ''}${n}위)` : ''}`];
 }
 function mktBYcLine(r) { return `${r.yc[0] === 1 ? '개인세 버튜버' : '스트리머'} 「${r.yc[2]}」 (${r.yc[1]}${r.yc[4] && AG[r.yc[4]] ? ' · ' + AG[r.yc[4]].n : ''})`; }
@@ -1704,4 +1724,109 @@ function mktBNpcWhy(s, n) {
   if (!me) return '';
   const a = vtAgencies().find(g => g.n === n.ag);
   return mktBCoWhy(s, me, { ag: a ? a.id : null, solo: a ? 0 : 1, n: n.n });
+}
+// ───── v341 (14-6): 업계 버튜버의 구독자 · 순위 · 합방 · 시기 ─────
+// 사용자 (2026-12-12 기획-v341.md — '시기를 성적으로'를 "나눠서 진행"한 첫 버전): 업계 버튜버 (s.npc.L — 전 주인공 버튜버 포함)가 실제 구독자를 갖고 해마다 자란다. 구독자 순위표 · 검색 카드 · 합방 후보에 소속사 명단 · 개인 크리에이터와 나란히 나온다
+//   구독자는 그 사람의 세계 기록 r.sb (소속사 명단 · 크리에이터와 같은 칸 — 읽는 곳은 mktBSubs). 인기 n.pop은 구독자에서 나온다 (mktBPopOf — 10배면 +23: 2,500명 21 · 5만 53 · 58만 77 · 225만 89)
+//   목표: 소속사가 있으면 소속사 버튜버와 같은 식 (mktBAp — 세계 기록의 예능 · 노래, 그 특기가 없으면 업계 실력), 소속 없음이면 개인세 버튜버와 같은 식 (mktBCrTg — 가장 잘 맞는 방송 분야로)
+//   처음 값 (그 활동에서 처음 맞는 달 — n.bs): 데뷔한 지 반년이 안 되면 소속사 크기 × 2,500 (mktBNewSb) · 소속 없음 100~1,000, 아니면 활동한 햇수만큼 (mktBSeedSb). 전 주인공은 실제 키운 구독자 그대로 (npc.js wMeOut → mktBNpcMe)
+//   해마다 1월 (mktBYear 끝): 목표 쪽으로 (mktBStep — 36살부터 줄어든다), 쉬는 중이면 3~10% 빠진다. 그 뒤 시기 (mktBNpcPhase)
+//   달마다: 클립이 크게 퍼지면 (npcCb의 히트 — 예전 인기 +3~7) 5~12% 는다 · 논란 · 맞대결 · 협업 (npcPopAdd)의 인기 d는 구독자 10^(d × 0.35 / 23)배 (논란 −10이면 30% 빠짐)
+//   시기 (가수 mktPhases와 같은 이름표): 신인 18달 (npcMonth) · 내리막 = 자기 최고의 70% 아래 또는 두 해 내리 줄었다 · 전성기 = 한국 버튜버 순위 위쪽 20% 안 + 자기 최고의 85% 이상 (내리막을 겪었으면 제2의 전성기) · 떠오름 = 한 해에 15% 넘게 늘었거나 떠오름인 채 데뷔 5년까지 · 그 밖은 꾸준히 활동 중
+//     처음 한 해는 기준만 적는다 (n.y1 지난 1월 구독자 · n.yb 자기 최고 · n.dn 내리 줄어든 해 수 · n.fl 내리막을 겪었나 — 가수와 같은 이름). 처음 판정 (n.yj) 때 내리막이던 사람은 그대로 (가수와 같게)
+//   합방: 내 합방 후보에도 (mktBCands — 전 주인공 · 쉬는 사람 · 사이가 나쁜 사람은 빼고). 진짜 사람으로 만들지 않고 업계 기록에 적는다 (구독자 · 사이 npcRel · 합방 횟수 n.vco)
+const MKB2 = { pa: 2.5, pk: 23, hit: 0.017, rest: [0.9, 0.97], dK: 0.35, top: 0.2, keep: 0.85, half: 0.7, dnN: 2, up: 1.15, rk: 18, riseA: 60, new: 6, solo: [100, 1000] };
+function mktBPopOf(sb) { return U.clamp((Math.log10(Math.max(1, sb)) - MKB2.pa) * MKB2.pk, 1, 99); }
+function mktBNpcLive(s) { return wOn(s) && npcOn(s) && !!(s.w.mk && s.w.mk.bn); }
+function mktBNpcR(s, n) { return wOn(s) && n && n.pi && n.pi[0] ? s.w.P[n.pi[0]] || null : null; }
+function mktBNpcAg(n) { return n.ag && n.ag !== '소속 없음' ? vtAgencies().find(a => a.n === n.ag) || null : null; }
+// 활동 중인 업계 버튜버 (세계 기록의 tm이 그 업계 기록 — 활동이 끝나면 wEnd가 지운다)
+function mktBNpcOf(s, id) {
+  const r = wOn(s) && npcOn(s) ? s.w.P[id] : null;
+  if (!r || !r.tm || r.j !== 'vtuber') return null;
+  const n = npcBy(s, r.tm);
+  return n && n.f === 'vtuber' ? n : null;
+}
+// 소속 없는 업계 버튜버는 개인세 버튜버와 같은 식 — 가장 잘 맞는 방송 분야를 붙인 사본으로 (세계 기록에는 남기지 않는다)
+function mktBNpcCr(s, r) { const P = mktBP(s, r), c = ytCats(true).map(k => [k, ytCatAvg(s, k, P)]).sort((p, q) => q[1] - p[1])[0]; return Object.assign({}, r, { yc: [1, c ? c[0] : '잡담', '', 0, 0] }); }
+//   특기를 모르는 사람 (처음 세계의 업계 인물 — 세계 기록에 특기가 없다)은 업계 실력으로 (켄고 검수: 소속 없음이면 구독자 100명대 · 인기 1로 굳었다)
+function mktBNpcAp(s, n, r) { const ag = mktBNpcAg(n), k = r.sk && Object.keys(r.sk).length ? 0 : (n.sk || 0) * 0.8; return (ag ? mktBAp(s, r, ag) : mktBCrAp(s, mktBNpcCr(s, r))) + k; }
+function mktBNpcTg(s, n, r, sb) {
+  const ag = mktBNpcAg(n);
+  //   소속 없음: 개인세 버튜버와 같은 식 (mktBCrTg) — 매력은 특기를 모르면 업계 실력으로 (mktBNpcAp)
+  if (!ag) { const mk = mktBMk(r); return Math.min(MKB.vcap[mk], Math.pow(10, (mktBNpcAp(s, n, r) + YT_REACH) / 16) * MKB.mul[mk]); }
+  return viTarget(mktBNpcAp(s, n, r) + (sb >= VI_3D[ag.tier || 1] ? VI_CORP.d3 : 0), ag.mkt === 'jp');
+}
+function mktBNpcSeed(s, n, r) {
+  const d0 = npcD0(s, n), ag = mktBNpcAg(n);
+  if (s.t - d0 < MKB2.new) r.sb = ag ? mktBNewSb(s, r, ag) : Math.round(MKB2.solo[0] + (MKB2.solo[1] - MKB2.solo[0]) * mktBRnd(s, r.id, 'n' + d0)());
+  else r.sb = mktBSeedSb(s, r.id, mktBNpcTg(s, n, r, 0), (s.t - d0) / 12);
+  n.bs = 1; n.pop = mktBPopOf(r.sb);
+}
+// 달마다 (mktBMonth): 그 활동에서 처음 맞는 달이면 구독자를 정한다 (처음 세계 · 새로 데뷔 · 전직 · 복귀)
+function mktBNpcEnsure(s, mk) {
+  if (!npcOn(s)) return;
+  for (const n of npcList(s, 'vtuber')) { const r = mktBNpcR(s, n); if (r && !n.bs) mktBNpcSeed(s, n, r); }
+  mk.bn = 1;
+}
+// 전 주인공 버튜버 (npc.js wMeOut): 실제 키운 구독자 · 최고 그대로
+function mktBNpcMe(s, n, t) {
+  const r = mktBNpcR(s, n);
+  if (!r || !t) return;
+  r.sb = Math.max(0, Math.round(t.subs || 0)); n.bs = 1; n.pop = mktBPopOf(r.sb);
+  n.y1 = r.sb; n.yb = Math.max(r.sb, Math.round(t.peak || 0));
+}
+// 구독자를 m배로 (클립 히트 · 논란 · 맞대결 · 협업 — 인기는 구독자에서 다시). 구독자가 아직 없으면 false (부른 곳이 예전처럼 인기에 더한다)
+function mktBNpcMul(s, n, m) {
+  const r = mktBNpcR(s, n);
+  if (!r || r.sb == null || !n.bs) return false;
+  r.sb = Math.max(0, Math.round(r.sb * m)); n.pop = mktBPopOf(r.sb);
+  return true;
+}
+// 해마다 1월 (mktBYear 끝): 자라기 → 시기
+function mktBNpcYear(s, y) {
+  if (!mktBNpcLive(s)) return;
+  const L = npcList(s, 'vtuber').filter(n => n.bs && mktBNpcR(s, n));
+  for (const n of L) {
+    const r = mktBNpcR(s, n);
+    if (n.ph === 'rest') { const R = mktBRnd(s, r.id, 'r' + y); r.sb = Math.round((r.sb || 0) * (MKB2.rest[0] + (MKB2.rest[1] - MKB2.rest[0]) * R())); }
+    else r.sb = mktBStep(s, r.id, r.sb || 0, mktBNpcTg(s, n, r, r.sb || 0), y - r.by, true, y);
+    n.pop = mktBPopOf(r.sb);
+  }
+  mktBNpcPhase(s, L);
+}
+function mktBNpcPhase(s, L) {
+  const B = mktBBoard(s, 'vt', 'kr'), D = Math.max(1, B.length - 1);
+  for (const n of L) {
+    const r = mktBNpcR(s, n), e = r.sb || 0, e0 = n.y1;
+    if (e0 == null) { n.y1 = e; n.yb = Math.max(n.yb || 0, e); continue; }
+    const age = s.t - npcD0(s, n), prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph, hi = B.filter(z => z.sb > e).length / D, first = !n.yj;
+    n.yj = 1;
+    if (e < e0) n.dn = (n.dn || 0) + 1; else delete n.dn;
+    n.yb = Math.max(n.yb || 0, e); n.y1 = e;
+    const p1 = age <= MKB2.rk && prev === 'rookie' ? 'rookie' : e < MKB2.half * n.yb || (n.dn || 0) >= MKB2.dnN ? 'fall' : hi < MKB2.top && e >= MKB2.keep * n.yb ? 'peak'
+      : first && prev === 'fall' ? 'fall' : prev === 'rookie' || e > e0 * MKB2.up || (prev === 'rise' && age <= MKB2.riseA) ? 'rise' : 'mid';
+    if (p1 === 'fall' || prev === 'fall') n.fl = 1;
+    const ph = p1 === 'peak' && n.fl ? 'peak2' : p1;
+    if (n.ph === 'rest') { n.ph0 = ph; continue; }
+    if (ph === n.ph) continue;
+    const was = n.ph;
+    npcPhase(s, n, ph);
+    if (ph === 'fall' && (was === 'peak' || was === 'peak2' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
+    if (ph === 'peak2' && n.fl === 1) { n.fl = 2; npcNews(s, n, '제2의 전성기를 맞았다.'); }
+  }
+}
+// 업계 버튜버 카드의 구독자 줄 (search.js srNHTML)
+function mktBNRows(s, n) { const r = mktBNpcR(s, n), row = r && n.bs ? mktBSrRow(s, r) : null; return row ? [row] : []; }
+// 합방 횟수 (진짜 사람은 x.viCo · 업계 버튜버는 업계 기록 n.vco) · 이름
+function mktBCoN(o) { return o.npc ? o.npc.vco || 0 : (o.x && o.x.viCo) || 0; }
+function mktBPN(p) { return p.npc ? p.npc.n : mktBNameOf(p.x); }
+// 사이가 나빠 합방 후보에서 빠지나 (업계 버튜버는 업계 기록의 사이 n.r — 진짜 사람이기도 해도)
+function mktBCold(o) { return o.npc ? (o.npc.r || 0) < -20 || !!(o.x && o.x.bad) : !!(o.x && (o.x.bad || o.x.aff < 20)); }
+// 업계 버튜버가 먼저 합방을 제안할 때 (npc.js npcApproach): 내가 버튜버 · 스트리머면 구독자 합방 제안으로 (예전 길은 팬만 늘었다). 아니면 false (예전 길)
+function mktBNpcAsk(s, n) {
+  const me = mktBNpcLive(s) ? mktBSideMe(s) : null, o = me && n.pi ? mktBSideOf(s, n.pi[0]) : null;
+  if (!o || !o.npc || o.mk !== me.mk || mktBCold(o) || mktBCoWhy(s, me, o)) return false;
+  if (!s.inbox.some(m => m.kind === 'npc_collab')) sendMsg(s, 'npc_collab', { from: o.n, title: me.vt ? '합동 방송 제안' : '합작 영상 제안', months: 4, d: { pid: o.id, pids: [o.id], kind: 'b' } });
+  return true;
 }

@@ -166,13 +166,16 @@ function npcMonth(s) {
     // v331: 가수(아이돌 그룹 · 솔로 가수 · 밴드)의 시기는 주사위가 아니라 그해 성적으로 정한다 (해마다 12월 — market.js mktPhases). 여기서는 데뷔한 지 몇 달인지만 적어 둔다 (n.am — 곡의 신선함: npcFresh)
     //   신인은 데뷔 18달까지 — 넘으면 다음 12월의 판정을 기다리지 않고 떠오름으로 (market.js MKP.rk와 같은 달 수)
     if (npcMus(n)) { if (n.ph === 'rookie' && n.am > 18) npcPhase(s, n, 'rise'); }
+    //   v341: 업계 버튜버의 시기는 구독자 성적으로 (해마다 1월 — market.js mktBNpcPhase). 여기서는 신인 18달만
+    else if (npcVtLive(s, n)) { if (n.ph === 'rookie' && s.t - npcD0(s, n) > MKB2.rk) npcPhase(s, n, 'rise'); }
     else if (n.ph === 'rookie' && yrs > 1 && U.chance(0.06)) { if (n.sk + U.normal(0, 12) >= 45) npcPhase(s, n, 'rise'); else npcPhase(s, n, 'fall'); }
     else if (n.ph === 'rise' && yrs > 2 && U.chance(0.04)) npcPhase(s, n, n.sk + U.normal(0, 12) >= 50 ? 'peak' : 'fall');
     else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) { npcPhase(s, n, 'fall'); npcNews(s, n, '예전만큼 이름이 들리지 않는다.'); }
     // 인기가 시기를 따라 움직인다
     // v283: 업계 가수는 인기를 끌어당기지 않는다 — 팬 수가 한 일만큼 쌓이고(컴백 때 npcSongFans), 내리막에는 달마다 빠진다. 인기는 팬 수에서 나온다
     if (npcMus(n)) { if (NPC_FAN.ch[n.ph]) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch[n.ph])); else npcFans(n); }
-    else {
+    //   v341: 업계 버튜버의 인기는 구독자에서 (market.js mktBPopOf — 구독자가 바뀌는 곳에서 맞춘다)
+    else if (!npcVtLive(s, n)) {
       const tgt = { rookie: 14 + n.sk * 0.15, rise: 30 + n.sk * 0.35, peak: 45 + n.sk * 0.5, fall: 18 + n.sk * 0.2 }[n.ph];
       n.pop = U.clamp(n.pop + (tgt - n.pop) * 0.03 + U.normal(0, 0.6), 1, 99);
     }
@@ -194,12 +197,13 @@ function npcMonth(s) {
       if (cb.rl) { n.rl = cb.rl; msCredit(s, cb.rl.by, hit); if (typeof mktAdd === 'function') mktAdd(s, n, cb.rl, hit); }
       if (cb.wk) { n.wk = cb.wk; msCredit(s, cb.wk.by, hit); }
       if (cb.rl && cb.rl.pu != null) npcSongFans(n, cb.rl.pu);
-      else n.pop = U.clamp(n.pop + (hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT)), 1, 99);
+      //   v341: 업계 버튜버는 클립이 크게 퍼지면 구독자가 는다 (예전 인기 +3~7 → 5~12% — market.js MKB2.hit). 평범한 방송은 해마다 자라는 몫에 들어 있다
+      else { const d = hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT); if (!npcVtLive(s, n)) n.pop = U.clamp(n.pop + d, 1, 99); else if (hit) mktBNpcMul(s, n, 1 + d * MKB2.hit); }
       // v283: 컴백이 잦아진 만큼 평범한 컴백 소식은 가끔만 알린다 (관심 인물 한 명의 컴백 소식 수가 예전과 같게 — 히트는 늘 알린다)
       if (hit || U.chance(NPC_ACT / (F.act || NPC_ACT))) npcNews(s, n, hit ? F.hit + '.' : U.pick(F.rel) + '.', false, hit);
     } else if (U.chance(ps === 'trb' ? 0.012 : 0.003)) {
       const bad = U.chance(ps === 'trb' ? 0.6 : 0.35);
-      npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2));
+      npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2), s);
       npcNews(s, n, bad ? U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.']) : (F.team ? '멤버 한 명의 열애설이 났다.' : '열애설이 났다.'), bad);
       if (bad && U.chance(0.4)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
     } else if (n.ag !== '' && n.ce == null && !ctM && U.chance(ps === 'amb' ? 0.006 : 0.003)) { /* v313: 계약 중에는 옮기지 않는다 (이적은 계약이 끝날 때 — npcCtEnd). 소속 없는 인물이 회사에 들어가는 길 */ n.ag = npcAgPick(s, n.f, n.ag); npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); }
@@ -494,6 +498,8 @@ function npcApproach(s) {
   if (k === 'clash' && npcRq(s, n.f)) { if (!s.npc.cl) s.npc.cw = { id: n.id, t: s.t }; return; }
   //   v340: 업계 버튜버와의 합방도 회사 사이 · 지침에 걸리면 오지 않는다 (market.js mktBNpcWhy)
   if (k === 'collab' && n.f === 'vtuber' && typeof mktBNpcWhy === 'function' && mktBNpcWhy(s, n)) return;
+  //   v341: 내가 버튜버 · 스트리머면 업계 버튜버의 합방 제안은 구독자 합방으로 (market.js mktBNpcAsk — 켄고 검수: 예전 길은 팬만 늘고 합방 횟수 · 구독자와 상관없었다)
+  if (k === 'collab' && n.f === 'vtuber' && typeof mktBNpcAsk === 'function' && mktBNpcAsk(s, n)) return;
   if (k === 'collab') { if (!s.inbox.some(m => m.kind === 'npc_collab')) sendMsg(s, 'npc_collab', { from: n.n, title: npcCollabN(n.f) + ' 제안', months: 4, d: { id: n.id } }); }
   else queueEv(s, 'npc_' + k, 0, { id: n.id });
 }
@@ -548,7 +554,9 @@ function npcPopOf(fans, f) { return U.clamp((Math.log10(Math.max(1, fans) / (NPC
 function npcFans(n) { if (!(n.fans > 0)) npcSetFans(n, Math.pow(10, NPC_FAN.a0 + n.pop * 0.03) * (NPC_FANM[n.f] || 1)); return n.fans; }
 function npcSetFans(n, v) { n.fans = Math.max(Math.round(300 * NPC_FANM[n.f]), Math.round(v)); n.pop = npcPopOf(n.fans, n.f); }
 // 인기를 d만큼 올리거나 내린다: 업계 가수는 그만큼 팬 수를 바꾼다 (인기 1 = 팬 1.07배)
-function npcPopAdd(n, d) { if (npcMus(n)) npcSetFans(n, npcFans(n) * Math.pow(10, d * 0.03)); else n.pop = U.clamp(n.pop + d, 1, 99); }
+//   v341: 업계 버튜버는 구독자를 바꾼다 (인기 d → 구독자 10^(d × 0.35 / 23)배 — market.js mktBNpcMul). s를 넘기지 않으면 예전처럼 인기에
+function npcPopAdd(n, d, s) { if (npcMus(n)) npcSetFans(n, npcFans(n) * Math.pow(10, d * 0.03)); else if (!(s && npcVtLive(s, n) && mktBNpcMul(s, n, Math.pow(10, d * MKB2.dK / MKB2.pk)))) n.pop = U.clamp(n.pop + d, 1, 99); }
+function npcVtLive(s, n) { return n.f === 'vtuber' && typeof mktBNpcLive === 'function' && mktBNpcLive(s); }
 // 곡을 낸 뒤의 팬: 내 그룹과 같은 식 (fanGainRaw). pure 곡의 힘 — 곡 점수는 거기에 팬 몫을 더한 값이다 (music.js songPure를 거꾸로). 솔로 · 밴드는 아이돌 그룹 눈금으로 바꿔 셈한 뒤 되돌린다
 function npcSongFans(n, pure) {
   const m = NPC_FANM[n.f], x = npcFans(n) / m, sc = pure + Math.log10(1 + Math.max(400, x)) * 3.2 - CHART_K;
@@ -600,7 +608,7 @@ INBOX.npc_collab = {
     const n = npcBy(s, m.d.id);
     if (!n) return [{ t: '확인', f: () => '제안은 없던 일이 됐다.' }];
     return [
-      { t: '같이 한다', h: `팬이 ${fanGrowW(s, npcFanGain(s, n, true))} 늘고 사이가 가까워진다`, f: s => { const v = npcFanGain(s, n), gw = fanGrowW(s, v); npcRel(s, n, 22); npcPopAdd(n, 1); const log = `${n.n}${josa(n.n, '과와').slice(n.n.length)} ${npcCollabN(n.f)}${josa(npcCollabN(n.f), '을를').slice(npcCollabN(n.f).length)} 했다. 서로의 팬들이 반가워했고, 내 팬이 ${gw} 늘었다.` + fx(s, { fkr: v, stress: 3 }); const co = n.f === 'vtuber' ? npcCoLive(s, n) : null; return co ? streamShow(s, co.job, 0, '합동 방송', log, co.sp, { noDon: true, gain: v, gainK: '팬' }) : log; } },
+      { t: '같이 한다', h: `팬이 ${fanGrowW(s, npcFanGain(s, n, true))} 늘고 사이가 가까워진다`, f: s => { const v = npcFanGain(s, n), gw = fanGrowW(s, v); npcRel(s, n, 22); npcPopAdd(n, 1, s); const log = `${n.n}${josa(n.n, '과와').slice(n.n.length)} ${npcCollabN(n.f)}${josa(npcCollabN(n.f), '을를').slice(npcCollabN(n.f).length)} 했다. 서로의 팬들이 반가워했고, 내 팬이 ${gw} 늘었다.` + fx(s, { fkr: v, stress: 3 }); const co = n.f === 'vtuber' ? npcCoLive(s, n) : null; return co ? streamShow(s, co.job, 0, '합동 방송', log, co.sp, { noDon: true, gain: v, gainK: '팬' }) : log; } },
       { t: '정중히 거절한다', f: s => { npcRel(s, n, n.ps === 'amb' ? -8 : -2); return `${n.n}의 ${npcCollabN(n.f)} 제안을 정중히 거절했다.`; } },
     ];
   },
@@ -672,7 +680,7 @@ E({
     // v219: 곡으로 맞붙을 때는 결과가 바로 나오지 않는다. 내 곡 성적이 나온 뒤에 맞대결 결과 창이 뜬다 (npc_clashres)
     const pre = d.pre ? [{ t: '정면으로 겨룬다', h: '결과는 곡이 나온 뒤에 · 이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { npcRel(s, n, -12, 'rival'); s.npc.cl = { id: n.id, f: n.f, t: s.t }; return `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결을 피하지 않기로 했다. 결과는 곡이 나온 뒤에 알 수 있다.` + fx(s, { stress: 3 }); } }] : null;
     return (pre || [
-      { t: '정면으로 겨룬다', h: '이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { const win = U.chance(U.clamp(0.5 + ((s.fame || 0) - n.pop) / 80, 0.15, 0.85)); npcRel(s, n, -12, 'rival'); if (win) npcPopAdd(n, -1); return win ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 ${npcWe(s, n.f)} 더 주목받았다.` + fx(s, { fkr: npcFanGain(s, n), fame: 1, stress: 4 }) : `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 밀렸다. 다음엔 이기고 싶다.` + fx(s, { stress: 6 }); } },
+      { t: '정면으로 겨룬다', h: '이기면 팬이 늘고, 어느 쪽이든 라이벌이 된다', f: s => { const win = U.chance(U.clamp(0.5 + ((s.fame || 0) - n.pop) / 80, 0.15, 0.85)); npcRel(s, n, -12, 'rival'); if (win) npcPopAdd(n, -1, s); return win ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 ${npcWe(s, n.f)} 더 주목받았다.` + fx(s, { fkr: npcFanGain(s, n), fame: 1, stress: 4 }) : `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 맞대결에서 밀렸다. 다음엔 이기고 싶다.` + fx(s, { stress: 6 }); } },
     ]).concat([
       { t: '신경 쓰지 않는다', f: s => { npcKnow(n); return `${n.n}${josa(n.n, '과와').slice(n.n.length)} 비교되는 걸 신경 쓰지 않고 내 일을 했다.` + fx(s, { stress: 1 }); } },
       { t: '먼저 응원을 보낸다', f: s => { npcRel(s, n, n.ps === 'amb' ? 4 : 12); return `${n.n}에게 먼저 응원을 보냈다. ${n.ps === 'amb' ? '답은 짧았다.' : '고맙다는 답이 왔다.'}` + fx(s, { rep: 1 }); } },
@@ -687,7 +695,7 @@ E({
     // v223: 내 곡의 화력을 상대 곡의 화력과 견준다 (상대가 요즘 낸 곡이 있으면 그 곡, 없으면 새로 잰다). 화력이 없는 예전 세이브는 예전 식
     d.win = d.pw != null ? d.pw >= (n.rl && s.t - n.rl.t <= 1 ? n.rl.pw : npcSongPow(n, U.chance(0.1 + n.sk / 400))) : d.sc >= U.clamp(42 + n.pop * 0.42 + U.normal(0, 6), 20, 98);
     d.x = (d.win ? fx(s, { fkr: npcFanGain(s, n), fame: 1 }) : fx(s, { stress: 6 })).trim().replace(/^\(|\)$/g, '');
-    if (d.win) npcPopAdd(n, -1);
+    if (d.win) npcPopAdd(n, -1, s);
   },
   text: (s, d) => { const n = npcBy(s, d.id), w = `${NPC_F[n.f].n} ${n.n}${josa(n.n, '과와').slice(n.n.length)}`; return (d.win ? `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 더 주목받았다. 차트에서도, 화제에서도 ${npcWe(s, n.f)} 앞섰다.` : `같은 시기에 나온 ${w}의 맞대결에서 ${josa(`「${d.title}」`, '이가')} 밀렸다. 사람들의 이야기는 상대 쪽으로 쏠렸다.`) + (d.x ? `\n\n${d.win ? '이겨서 얻은 것: ' : ''}${d.x}` : ''); },
   ch: (s, d) => [{ t: '확인', f: s => { const n = npcBy(s, d.id), nm = n ? `${n.n}${josa(n.n, '과와').slice(n.n.length)}의 ` : ''; return (d.win ? `${nm}맞대결에서 ${n ? npcWe(s, n.f) : '내가'} 더 주목받았다.` : `${nm}맞대결에서 밀렸다. 다음엔 이기고 싶다.`) + (d.x ? ` (${d.x})` : ''); } }],
@@ -1476,7 +1484,7 @@ function tpAgGrow(s, r, p, T, ne) {
 //   밴드: 지망생 4~5명 (보컬 · 기타 · 베이스 · 드럼, 반은 키보드까지 — 파트가 겹치지 않게). 마음 맞는 사람끼리 모이니 실력으로 고르지 않는다. TP.bag 확률로 기획사와 계약하고 나온다
 //   멤버 이름은 그룹 기록에 남는다 (n.mb). 데뷔한 사람은 풀을 떠난다. 버튜버 · 배우 · 예능인 · 모델 · 성우 · 웹툰 · 웹소설 작가는 v319부터 npcWDebut
 const TP_DEB = { idolg: 1, solo: 1, band: 1 };
-function tpLv(r, ks) { const V = ks.filter(k => r.sk[k]).map(k => r.sk[k][0]).sort((p, q) => q - p).slice(0, 2); return V.reduce((p, q) => p + q, 0) / Math.max(1, V.length); }
+function tpLv(r, ks) { const V = ks.filter(k => r.sk && r.sk[k]).map(k => r.sk[k][0]).sort((p, q) => q - p).slice(0, 2); return V.reduce((p, q) => p + q, 0) / Math.max(1, V.length); }
 // v296: 신인 실력 · 스타성 — 멤버의 실제 값으로 내 쪽과 같은 식 (예전에는 멤버 수준의 평균을 예전 신인 분포에 얹었다 — TP.dz)
 //   아이돌 그룹: 내 회사 그룹과 같은 식 (company.js coPower — 메인보컬 · 메인래퍼 · 비주얼은 music.js assignIdolPos 차례로, 데뷔조로 맞춘 합은 없음)
 //   솔로 가수(기획사 연습생 — 보컬이 가장 잘하는 특기): 내가 보컬형 솔로일 때와 같은 식 (music.js soloScore — 보컬 · 춤 조금 · 외모)
@@ -1944,6 +1952,8 @@ function wEnd(s, n, why) {
     if (!r || r.tm !== n.id) continue;
     (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, y, n.id]);
     delete r.tm; delete r.ys;
+    //   v341: 업계 버튜버의 구독자는 끝난 활동 기록으로 (복귀하면 그 값에서 — wJobNpc)
+    if (n.f === 'vtuber' && r.sb != null) { e.sb = Math.round(r.sb); delete r.sb; }
     if (why === 'out') r.st = 1;
     //   v321: 진짜 사람이 된 업계 배우 · 성우는 직업도 '은퇴'로 (켄고 검수: '배우'로 남아 캐스팅 후보 · 함께 나오는 배우로 계속 나왔다 — v318 스태프 msEnd와 같게)
     const x = s.people[id];
@@ -2918,6 +2928,8 @@ function wMeOut(s, x) {
   //   v328: 예전 주인공이라는 표시 (세계 기록 pm — 전직 · 복귀한 활동도 예전 주인공의 활동으로)
   r.pm = 1;
   if (mus) npcSetFans(n, Math.max(1, fans)); else n.pop = Math.round(U.clamp(jpop(s, id), 2, 98));
+  //   v341: 버튜버는 실제로 키운 구독자 · 최고 그대로 (인기는 그 구독자에서 — market.js mktBNpcMe)
+  if (f === 'vtuber' && typeof mktBNpcMe === 'function') mktBNpcMe(s, n, t);
   //   10년이 넘었어도 아직 인기가 높으면 (인기 WM.hi 넘음 — 음악은 팬으로 정한 인기) 내리막이 아니라 전성기 (켄고 다시 검수: 햇수로만 정해 팬 100만인 그룹이 내리막이 됐다)
   if (n.ph === 'fall' && n.pop >= WM.hi) n.ph = 'peak';
   n.me0 = 1;
@@ -3018,17 +3030,20 @@ function wJobs(s, n, ids, must) {
   }
 }
 // 하던 활동 (지금 업계 인물이거나 끝난 활동 기록): 분야 · 이름 · 인기 · 팬 · 내가 알았나 · 관심 · 관계
-function wJobSrc(n) { return { f: n.f, n: n.n, pop: n.pop != null ? n.pop : n.fans ? npcPopOf(n.fans, n.f) : 30, fans: n.fans || null, kn: !!n.kn, fol: !!n.fol, r: n.r || 0, io: n.f === 'idolg' || !!n.io }; }
+function wJobSrc(n) { return { f: n.f, n: n.n, pop: n.pop != null ? n.pop : n.fans ? npcPopOf(n.fans, n.f) : 30, fans: n.fans || null, kn: !!n.kn, fol: !!n.fol, r: n.r || 0, io: n.f === 'idolg' || !!n.io, sb: n.sb != null ? n.sb : null, sk: n.sk != null ? n.sk : null }; }
 // 업계 인물이 된다 (전직 · 복귀). src: 하던 활동 (모르면 null), back: 복귀
 function wJobNpc(s, r, f, src, back) {
   const y = calY(s), x = s.people[r.id], same = src && src.f === f, m = (same ? 1 : WJ.fan) * (back ? WBK.pop : 1), io = !!src && src.io, kf = r.wjf || 0, kr = r.wjr || 0;
   if (x) wSeen(s, x, true);
   delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr;
   if (s.w.wq) { const i = s.w.wq.indexOf(r.id); if (i >= 0) s.w.wq.splice(i, 1); }
-  const n = npcMake(s, f, true, { n: same ? src.n : r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(wJobLv(s, r, f, io), 1, 100)), pi: [r.id], ys: y, dy: y, io: io && f === 'solo' ? 1 : 0, st: NPC_FANM[f] ? Math.round(U.clamp(wTalR(s, r).star, 1, 99)) : null });
+  const n = npcMake(s, f, true, { n: same ? src.n : r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(!r.sk && same && src.sk != null ? src.sk : wJobLv(s, r, f, io), 1, 100)), pi: [r.id], ys: y, dy: y, io: io && f === 'solo' ? 1 : 0, st: NPC_FANM[f] ? Math.round(U.clamp(wTalR(s, r).star, 1, 99)) : null });
   npcPhase(s, n, 'rise');
   n.jb = back ? 2 : 1;
   if (src) { if (!NPC_FANM[f]) n.pop = Math.round(U.clamp(src.pop * m, 2, 98)); else if (src.fans && NPC_FANM[src.f]) npcSetFans(n, Math.max(1, src.fans * m)); }
+  //   v341: 특기 기록이 없는 사람 (처음 세계의 업계 인물)이 같은 분야로 돌아오면 그때의 업계 실력 그대로 — 지금은 wJobIdle이 특기 기록을 요구해 닿지 않는다 (지킴만 — tpLv도)
+  //   v341: 버튜버로 돌아오면 끝날 때 구독자 × 복귀 배율 그대로 (같은 이름 · 같은 채널 — 켄고 검수: 새 데뷔 값으로 처음부터였다)
+  if (same && f === 'vtuber' && src.sb != null && typeof mktBNpcMe === 'function') mktBNpcMe(s, n, { subs: src.sb * m });
   const pm = !!(r.pm || x && (x.rel === '엄마' || x.rel === '아빠'));
   if (pm) n.me0 = 1;
   if (x && !x.coT) { x.job = NPC_F[f].n; x.ind = true; }

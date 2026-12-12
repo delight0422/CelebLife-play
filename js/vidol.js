@@ -374,7 +374,7 @@ E({
   cond: s => viOn(s) && viT(s).st === 'active' && !viT(s).coPlan,
   text: (s, d) => {
     const t = viT(s), ym = ymOfT(s, d.at), P = (d.pids || []).map(id => mktBSideOf(s, id)).filter(Boolean);
-    const who = P.map(p => p.ag === t.corp ? `${p.n} (${p.r && p.r.va ? p.r.vg : p.x && p.x.vi ? p.x.vi.gen : t.gen}기)` : `${p.n} (${p.sub}${mktBCoRel(s, t.corp, p.ag) === 1 ? ' · 우호 회사' : ''})`).join(', ');
+    const who = P.map(p => p.ag === t.corp && !p.npc ? `${p.n} (${p.r && p.r.va ? p.r.vg : p.x && p.x.vi ? p.x.vi.gen : t.gen}기)` : `${p.n} (${p.sub}${mktBCoRel(s, t.corp, p.ag) === 1 ? ' · 우호 회사' : ''})`).join(', ');
     return `${t.corpN}에서 다음 달 기획 합방 일정을 잡았다.\n\n· 일자: ${ym.y}년 ${ym.m}월 (다음 달)\n· 기획: ${d.plan}\n· 함께하는 사람: ${who}\n\n참여하면 평소 합방보다 홍보 효과가 크다.`;
   },
   ch: (s, d) => [

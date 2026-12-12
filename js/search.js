@@ -174,6 +174,8 @@ function srNHTML(s, id) {
   if (typeof mktERows === 'function' && n.f === 'variety') for (const r of mktERows(s, n)) R.push(r);
   //   v339: 웹툰 · 웹소설 작가의 연재작 · 대표작 (market.js mktWRows)
   if (typeof mktWRows === 'function' && (n.f === 'webtoon' || n.f === 'webnovel')) for (const r of mktWRows(s, n)) R.push(r);
+  //   v341: 업계 버튜버의 구독자 · 순위 (market.js mktBNRows)
+  if (typeof mktBNRows === 'function' && n.f === 'vtuber') for (const r of mktBNRows(s, n)) R.push(r);
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;
