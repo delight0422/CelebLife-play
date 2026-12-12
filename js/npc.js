@@ -214,6 +214,8 @@ function npcMonth(s) {
   npcDebutMates(s);
   npcClashTick(s);
   npcApproach(s);
+  //   v340: 소속사 버튜버 · 개인 크리에이터가 먼저 합방을 제안한다 (market.js)
+  if (typeof mktBApproach === 'function') mktBApproach(s);
 }
 // v292: die — 세상을 떠나 끝나는 활동 (세계의 나이 듦 — wGone): 끝난 활동은 'die'로, '업계를 떠났다' 줄 대신 소식 한 줄. 라이벌 · 가까운 사이면 관심을 꺼도 사이 말과 함께 (켄고 검수)
 //   poss — 소식 문장에 주어가 따로 있을 때 (npcNews)
@@ -490,6 +492,8 @@ function npcApproach(s) {
   npcKnow(n);
   // v219: 곡으로 맞붙는 분야(아이돌 · 솔로 · 밴드)는 내 곡이 나오기 한 달 전에 창이 뜬다 (npcClashTick). 지금은 맞붙을 상대만 정해 둔다
   if (k === 'clash' && npcRq(s, n.f)) { if (!s.npc.cl) s.npc.cw = { id: n.id, t: s.t }; return; }
+  //   v340: 업계 버튜버와의 합방도 회사 사이 · 지침에 걸리면 오지 않는다 (market.js mktBNpcWhy)
+  if (k === 'collab' && n.f === 'vtuber' && typeof mktBNpcWhy === 'function' && mktBNpcWhy(s, n)) return;
   if (k === 'collab') { if (!s.inbox.some(m => m.kind === 'npc_collab')) sendMsg(s, 'npc_collab', { from: n.n, title: npcCollabN(n.f) + ' 제안', months: 4, d: { id: n.id } }); }
   else queueEv(s, 'npc_' + k, 0, { id: n.id });
 }
@@ -587,10 +591,12 @@ function npcCollabN(f) { return f === 'vtuber' ? '합동 방송' : f === 'idolg'
 // 같이 일해서 느는 팬: 상대 인기가 높을수록. 크지 않게
 // v252: mid면 흔들림 없는 가운데값 (고르기 전에 얼마나 늘지 말로 알려 줄 때 — fanGrowW)
 function npcFanGain(s, n, mid) { return Math.round((150 + Math.pow(n.pop, 2) * 3) * (mid ? 0.9 : U.fl(0.6, 1.2)) * (typeof popSpeed === 'function' ? popSpeed(s) : 1)); }
+//   v340: m.d.pids — 소속사 버튜버 · 개인 크리에이터의 합방 제안 (2~4인 — market.js mktBApproach · mktBMsgText · mktBMsgCh)
 INBOX.npc_collab = {
   ic: '🤝',
-  text: (s, m) => { const n = npcBy(s, m.d.id); return n ? `${NPC_F[n.f].n} ${n.n}${n.ag && n.ag !== '소속 없음' ? ` (${n.ag})` : ''} 쪽에서 ${npcCollabN(n.f)}${josa(npcCollabN(n.f), '을를').slice(npcCollabN(n.f).length)} 같이 하자는 연락이 왔다.\n\n나와의 관계: ${npcRelWord(n)}` : '연락을 준 사람이 그사이 업계를 떠났다.'; },
+  text: (s, m) => { if (m.d.pids || m.d.pid) return mktBMsgText(s, m); const n = npcBy(s, m.d.id); return n ? `${NPC_F[n.f].n} ${n.n}${n.ag && n.ag !== '소속 없음' ? ` (${n.ag})` : ''} 쪽에서 ${npcCollabN(n.f)}${josa(npcCollabN(n.f), '을를').slice(npcCollabN(n.f).length)} 같이 하자는 연락이 왔다.\n\n나와의 관계: ${npcRelWord(n)}` : '연락을 준 사람이 그사이 업계를 떠났다.'; },
   ch: (s, m) => {
+    if (m.d.pids || m.d.pid) return mktBMsgCh(s, m);
     const n = npcBy(s, m.d.id);
     if (!n) return [{ t: '확인', f: () => '제안은 없던 일이 됐다.' }];
     return [
@@ -1314,7 +1320,8 @@ function tpTrFind(s, k, L, y, mk) {
   for (const id in s.w.P) {
     const r = s.w.P[id];
     //   v300: 학교 선생님(sct)은 데려오지 않는다 (school.js)
-    if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.va || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1]) continue;
+    //   v340: 채널을 하고 있는 개인 크리에이터 (yc)도
+    if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1]) continue;
     const d = (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L;
     if (Math.abs(d) <= TP.trt) C.push(r);
     if (r.wj === 'tr' && d >= -TP.trt && d <= WJ.tw) W.push(r);
@@ -1773,6 +1780,8 @@ function npcCarry(s, ns) {
     sh(P, 'mt'); sh(P, 't0');
     for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
   }
+  //   v340: 진짜 사람이 된 소속사 버튜버 · 개인 크리에이터의 구독자를 세계 기록에 (자녀 인생에서는 세계 기록부터 읽는다)
+  if (wOn(s)) for (const id in s.people) { const r = s.w.P[id]; if (r && (r.va || r.yc)) wSeen(s, s.people[id]); }
   //   v329: 음원 차트(s.w.mk — market.js)의 주 번호도 옮긴다
   if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); if (typeof mktCarry === 'function') mktCarry(ns.w.mk, D, ns.w); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
   //   v325: 다음 생에서 그 자리가 아니게 된 사람 (팀 기록 · 내 그룹 매니저 — 새로 생긴다)은 바로 정리 (켄고 다시 검수: 첫 1월까지 지난 생의 회사 소속으로 보였다)
@@ -1837,6 +1846,9 @@ function wSeen(s, x, sk) {
   //   v303: 대회 상 (school.js aw — 진짜 사람 쪽이 늘 같거나 새 값)
   if (x.aw) r.aw = x.aw.slice();
   if (sk && x.sk && Object.keys(x.sk).length) { r.sk = {}; for (const k in x.sk) r.sk[k] = [Math.round(x.sk[k].lv * 10) / 10, x.sk[k].pot]; }
+  //   v340: 구독자 (소속사 명단 · 개인 크리에이터 — 진짜 사람 쪽이 새 값)
+  if (r.va && x.vi && x.vi.ag === r.va && !x.vi.gone && x.vi.subs != null) r.sb = Math.round(x.vi.subs);
+  else if (r.yc && x.yt && !x.yt.gone && x.yt.subs != null) r.sb = Math.round(x.yt.subs);
   return r;
 }
 // 진짜 사람의 가벼운 기록 — 없으면 만든다 (내 회사 · 레이블에서 업계로 돌아간 사람 등). 특기도 그때의 것으로
@@ -1962,7 +1974,7 @@ function wYear(s) {
       if (r.st === 2 || s.people[id]) continue;
       // 태어난 해가 숫자가 아니면(있으면 안 되는 일) 살아남게 비교한다 (켄고 검수)
       //   학원 강사였으면 강사 일도 끝나 지난 일에 남는다 (켄고 검수)
-      if (seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); if (r.va) vrEnd(s, r, y, 'die'); continue; }
+      if (seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); if (r.va) vrEnd(s, r, y, 'die'); if (r.yc) wCrEnd(s, r, y, 'die'); continue; }
       if (r.tm && r.sk) wSingY(s, r, A, TR, NB);
       else if (r.st === 3) { const k = wTeach(s, r, y); if (k) wInst(s, r, y, k); else if (r.ij != null) wInstEnd(r, y); }
     }
@@ -1971,6 +1983,8 @@ function wYear(s) {
     // v323: 버츄얼 소속사 기수 명단 (자라기 · 졸업 · 새 기수)
     vrYear(s, y);
     wPosYear(s, y);
+    // v340: 개인 크리에이터 (자라기 · 채널 접기 · MCN · 빈 정원 — market.js mktBYear). 자리 정리 뒤에 (다른 일이 사람을 먼저 데려간 뒤 · 그 난수 차례를 밀지 않게)
+    if (typeof mktBYear === 'function') mktBYear(s, y);
   });
   wTeamSk(s, NB);
   wArc(s, y);
@@ -2354,7 +2368,8 @@ const WC = { a: [18, 40], av: 34, w: 0.1 };
 function wCrSc(s, r, c, P) { if (!P) { P = { sk: {}, tal: wTalR(s, r) }; for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] }; } return ytCatAvg(s, c, P); }
 //   v326: 후보 · 점수는 달마다 한 번 모아 둔다 (WC_C — 편집 일감의 의뢰인이 달마다 부른다. 켄고 검수). 그 뒤 같은 달에 진짜 사람이 되거나 일을 맡은 사람은 고를 때 뺀다
 let WC_C = null;
-function wCrFree(s, r) { return (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.ps && !r.va && !s.people[r.id]; }
+//   v340: 채널을 하고 있는 개인 크리에이터 (r.yc — market.js mktBFill)는 빼고
+function wCrFree(s, r) { return (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.ps && !r.va && !r.yc && !s.people[r.id]; }
 function wCrPick(s, vt, subs) {
   if (!wOn(s) || typeof YT_SK === 'undefined') return null;
   const key = vt ? 1 : 0;
@@ -2366,11 +2381,12 @@ function wCrPick(s, vt, subs) {
   const c = C[U.clamp(i + U.int(-d, d), 0, n - 1)];
   return { r: c[0], cat: U.pick(c[2]) };
 }
-function wCrList(s, vt) {
-  const y = calY(s), cats = ytCats(vt), ks = new Set([].concat(...cats.map(c => YT_SK[c] || []))), C = [], a1 = vt ? WC.av : WC.a[1];
+//   v340: mkt — 그 시장의 사람 ('jp' · 'us' — 세계에 이미 있는 외국 사람만. 없으면 예전처럼 한국 사람)
+function wCrList(s, vt, mkt) {
+  const mm = mkt && mkt !== 'kr' ? mkt : null, y = calY(s), cats = ytCats(vt), ks = new Set([].concat(...cats.map(c => YT_SK[c] || []))), C = [], a1 = vt ? WC.av : WC.a[1];
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || s.people[id] || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k))) continue;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || (r.m || null) !== mm || r.yc || r.va || !r.sk || !r.tl || s.people[id] || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k))) continue;
     const P = { sk: {}, tal: wTalR(s, r) };
     for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] };
     let best = -1e9, bc = [];
@@ -2395,6 +2411,53 @@ function wCrBack(s, ids) {
     wSeen(s, x); delete s.people[id];
   }
 }
+// v340: 개인 크리에이터 명단 s.w.yc (market.js mktBFill · mktBYear). 채널을 여는 사람은 일하는 사람 (st 없음 — 다른 세계 일에 뽑히지 않는다)
+//   분야는 그 사람이 가장 잘할 분야 (wCrSc), 채널 이름은 한국 · 버튜버는 예전 식 · 일본 · 영어권 스트리머는 그 사람 이름으로. est: 이미 활동하던 채널 (세계가 막 생겼을 때 — 시작한 해를 0~8년 앞으로)
+function wCrAdd(s, r, mode, y, est) {
+  const vt = mode === 1, P = mktBP(s, r), mk = r.m || 'kr';
+  let best = -1e9, bc = [];
+  for (const c of ytCats(vt)) { const v = ytCatAvg(s, c, P); if (v > best) { best = v; bc = [c]; } else if (v === best) bc.push(c); }
+  const cat = U.pick(bc), ch = vt ? vtRpName(r.g) : mk === 'kr' ? ytChName(cat) : mktBFgnCh(r);
+  (s.usedNames = s.usedNames || []).push(ch);
+  delete r.st; delete r.ly;
+  const R = mktBRnd(s, r.id, 'a' + y), y0 = est ? y - Math.floor(R() * 9) : y;
+  r.yc = [mode, cat, ch, y0, 0];
+  r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900);
+  mktBMcnMove(s, r, R);
+  (s.w.yc = s.w.yc || []).push(r.id);
+  return r;
+}
+// 채널을 접는다 — why 'out' 그만둠 (은퇴한 사람 st 1), 'die' 세상을 떠남. 지난 일에 [시작한 해, 끝난 해, 종류, 채널, 구독자]
+function wCrEnd(s, r, y, why) {
+  const L = s.w.yc;
+  if (L) { const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); }
+  if (!r.yc) return;
+  (r.ych = r.ych || []).push([r.yc[3], y, r.yc[0], r.yc[2], Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
+  const x = s.people[r.id];
+  if (x && x.yt && !x.yt.gone && x.yt.ch === r.yc[2]) { x.yt.gone = y; if (x.ind && !x.coT && !x.co) x.job = '은퇴'; }
+  delete r.yc; delete r.sb;
+  if (why === 'out' && r.st !== 2) r.st = 1;
+}
+// 개인 크리에이터를 만난다 (합방 — 세계 기록 그대로 진짜 사람. 채널 · 구독자 · MCN도)
+function wCrPeer(s, r) {
+  if (!r || !r.yc) return null;
+  let x = s.people[r.id];
+  if (!x) { x = makeIndustry(s, r.yc[0] === 1 ? '버튜버' : '스트리머', { id: r.id, name: r.n, g: r.g, by: r.by, aff: 40 }); wApply(s, x, r); wRealSk(s, x, r); }
+  if (!x.yt || x.yt.gone || x.yt.ch !== r.yc[2]) { const v = mktBSubs(s, r.id); x.yt = { ch: r.yc[2], cat: r.yc[1], mode: r.yc[0] === 1 ? 'vt' : 'yt', subs: v, peak: v, tg: v, mcn: r.yc[4] || null }; }
+  return x;
+}
+// 다른 소속사 버튜버를 만난다 (합방 — 소속사 명단 사람 그대로 진짜 사람. 활동 이름 · 기수 · 구독자도)
+function vrPeer(s, r) {
+  const ag = r && AG[r.va];
+  if (!ag) return null;
+  let x = s.people[r.id];
+  if (!x) {
+    x = makeIndustry(s, '버튜버', { id: r.id, name: r.n, g: r.g, by: r.by, aff: 40 }); wApply(s, x, r); wRealSk(s, x, r);
+    x.fame = Math.round(Math.pow(10, 1.5 + Math.max(lv(x, 'variety'), lv(x, 'vocal')) / 30) * U.fl(0.3, 1.5));
+  }
+  if (!x.vi || x.vi.ag !== ag.id || x.vi.gone) viMakeNpc(s, ag, r.vg, true, x, r.vn);
+  return x;
+}
 // ───── v323 (14-5): 지어낸 사람 걷어 내기 ⑥ — 버츄얼 소속사 기수 명단 (내 소속사 선배가 세계의 사람) ─────
 // 사용자 (2026-12-10): "걷어 내기 ⑥". 버츄얼 아이돌 선배 (vidol.js viAddSenior)는 그 자리에서 지어냈다 — 업계 버튜버는 10명뿐이고 한국 버츄얼 소속사는 9곳이라 세계 사람으로 댈 수 없었다
 //   그래서 소속사마다 활동 중인 버튜버 명단 s.w.vr[소속사 id] = [세계 번호] (스태프 명단 s.w.ms와 같은 꼴). s.w.vgn[소속사 id]: 명단에 넣은 마지막 기수
@@ -2409,12 +2472,15 @@ function wCrBack(s, ids) {
 //   해마다: 예능 · 노래가 자라고 (방송 — 스태프와 같은 빠르기), 졸업한다 (해마다 6% — 32살부터 두 배, 36살부터 네 배). 졸업하면 은퇴한 사람 (st 1 — 개인 크리에이터가 되기도 한다, wCrPick)
 //   선배: 내 소속사 명단에서 내 기수보다 앞 기수인 사람 (vrSenior — 처음이면 진짜 사람을 만든다). 활동 중인 선배 수도 명단의 수 (vrSenN)
 //   명단에 있는 사람은 일하는 사람 (st 없음): 다른 세계 일 (트레이너 · 선생님 · 직원 지원자 · 스태프 · 업계 데뷔 · 크리에이터 · 캐스팅)에 뽑히지 않는다
-const VR = { n: [3, 4], a: [18, 25], am: 40, fa: 27, g: 0.06, ga: [32, 36], sk: ['variety', 'vocal'], top: [1, 1, 0.6, 0.3] };
+// v340: 인원을 현실처럼 (사용자 2026-12-12 기획서: 회사당 4~20명 · 평균 8명 안팎) — 새 기수 2~3명 (n), 회사 크기마다 상한 cap (소형 7 · 중형 12 · 대형 20 — 차 있으면 새 기수를 쉬어 간다),
+//   4명 밑 (min)이면 차례가 아니어도 바로 보충 기수. 기수 빠르기는 해마다 0.25 + 회사 크기 × 0.1기 (vrRate — 예전 0.8 + 크기 × 0.2), 졸업은 해마다 8% (예전 6%)
+const VR = { n: [2, 3], min: 4, cap: [0, 7, 12, 20], a: [18, 25], am: 40, fa: 27, g: 0.08, ga: [32, 36], sk: ['variety', 'vocal'], top: [1, 1, 0.6, 0.3] };
+function vrRate(tier) { return 0.25 + (tier || 1) * 0.1; }
 function vrOn(s) { return wOn(s) && !!s.w.vr; }
 // 소속사 기수 셈 s.w.vc[소속사 id] = { g0 기준 해의 기수, r 해마다 몇 기, y0 기준 해 }. 처음 만들 때 이번 인생의 소속사 정보(s.flags.viCo)가 있으면 그대로 (예전과 같은 기수)
 function vrCo(s, ag) {
   const W = s.w.vc = s.w.vc || {};
-  if (!W[ag.id]) { const F = s.flags.viCo && s.flags.viCo[ag.id], y0 = calY(s) - age(s) + 14; W[ag.id] = F ? { g0: F.g0, r: F.rate, y0 } : { g0: U.int(1, 2) + ag.tier - 1, r: 0.8 + ag.tier * 0.2, y0 }; }
+  if (!W[ag.id]) { const F = s.flags.viCo && s.flags.viCo[ag.id], y0 = calY(s) - age(s) + 14; W[ag.id] = F ? { g0: F.g0, r: F.rate, y0 } : { g0: U.int(1, 2) + ag.tier - 1, r: vrRate(ag.tier), y0 }; }
   return W[ag.id];
 }
 function vrGen(s, ag, y) { const c = vrCo(s, ag); return Math.max(0, c.g0 + Math.floor((y - c.y0) * c.r), (s.w.vgn || {})[ag.id] || 0); }
@@ -2433,18 +2499,22 @@ function vrAdd(s, ag, r, gen, y) {
   Object.assign(r, { va: ag.id, vg: gen, vy: y, vn: vtRpName(r.g) });
   (s.usedNames = s.usedNames || []).push(r.vn);
   (s.w.vr[ag.id] = s.w.vr[ag.id] || []).push(r.id);
+  //   v340: 구독자 — 막 데뷔했으면 첫 구독자, 예전에 데뷔한 기수 (처음 채울 때)면 그동안 자란 만큼 (market.js)
+  delete r.sb;
+  if (typeof mktBNewSb === 'function') { if (y >= calY(s)) r.sb = mktBNewSb(s, r, ag); else mktBEnsureSb(s, r); }
 }
 // 명단에서 뺀다 — why 'out' 졸업 (은퇴한 사람 st 1), 'die' 세상을 떠남. 진짜 사람이 된 선배는 졸업 (x.vi.gone — 합방 상대에서 빠진다)
 function vrEnd(s, r, y, why) {
   const L = s.w.vr && s.w.vr[r.va];
   if (L) { const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); }
-  (r.vh = r.vh || []).push([r.vy, y, r.va, r.vg, r.vn]);
+  //   v340: 여섯째 칸 — 졸업할 때 구독자
+  (r.vh = r.vh || []).push([r.vy, y, r.va, r.vg, r.vn, Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
   const x = s.people[r.id], t = typeof viT === 'function' ? viT(s) : null;
   if (x && x.vi && x.vi.ag === r.va && !x.vi.gone) {
     x.vi.gone = y; if (x.ind && !x.coT) x.job = '은퇴';
     if (t && (t.st === 'active' || t.st === 'prep') && t.corp === r.va && (t.seniors || []).includes(x.id) && why === 'out') addLog(s, `${t.corpN} 선배 ${josa(x.vi.given, '이가')} 졸업했다.`, 'news');
   }
-  delete r.va; delete r.vg; delete r.vy; delete r.vn;
+  delete r.va; delete r.vg; delete r.vy; delete r.vn; delete r.sb;
   if (why === 'out') r.st = 1;
 }
 // 예능 · 노래를 하는 일 없는 세계 사람 하나 (a0~a1살, 마지막 일 · 활동이 끝난 해가 dy보다 늦지 않은 사람 — 켄고 검수: 꿈을 접은 해만 보면 작년까지 아이돌이던 사람이 8년 전 데뷔한 기수로 들어갔다,
@@ -2453,18 +2523,19 @@ let VR_FC = null;
 function vrFree(s, ag, y, a0, a1, dy) {
   if (!VR_FC || VR_FC.w !== s.w || VR_FC.t !== s.t) {
     const L = [];
-    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && r.sk && r.tl && (r.sk.variety || r.sk.vocal) && !s.people[id]) L.push(r); }
+    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && r.sk && r.tl && (r.sk.variety || r.sk.vocal) && !s.people[id]) L.push(r); }
     VR_FC = { w: s.w, t: s.t, L };
   }
   const mk = ag.mkt && ag.mkt !== 'kr' ? ag.mkt : null;
-  const C = VR_FC.L.filter(r => (r.st === 1 || r.st === 3) && !r.va && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !s.people[r.id] && (r.m || null) === mk && y - r.by >= a0 && y - r.by <= a1 && wLastY(r) <= dy);
+  const C = VR_FC.L.filter(r => (r.st === 1 || r.st === 3) && !r.va && !r.yc && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !s.people[r.id] && (r.m || null) === mk && y - r.by >= a0 && y - r.by <= a1 && wLastY(r) <= dy);
   if (!C.length) return null;
   C.sort((p, q) => vrSk(q) - vrSk(p));
   return U.pick(C.slice(0, Math.max(1, Math.ceil(C.length * (VR.top[ag.tier] || 1)))));
 }
 // 새 기수 데뷔
-function vrNew(s, ag, gen, y) {
-  const k0 = ag.tier || 1, n = U.int(VR.n[0], VR.n[1]);
+//   v340: lim — 넣을 수 있는 자리 (상한 VR.cap까지). 몇 명 넣었는지 돌려준다
+function vrNew(s, ag, gen, y, lim) {
+  const k0 = ag.tier || 1, n = Math.min(U.int(VR.n[0], VR.n[1]), lim != null ? Math.max(0, lim) : 99);
   let c = 0;
   if (tpOn(s)) for (const q of tpPick(s, 'vt', null, n, k0, TP.te[k0], q => y - q.by >= VR.a[0], null, ag.mkt)) {
     tpGone(s, q); wFromTp(s, q); if (typeof schDebut === 'function') schDebut(s, q);
@@ -2473,15 +2544,21 @@ function vrNew(s, ag, gen, y) {
     if (r) { vrAdd(s, ag, r, gen, y); c++; }
   }
   for (; c < n; c++) { const r = vrFree(s, ag, y, VR.a[0], VR.fa, y); if (!r) break; vrAdd(s, ag, r, gen, y); }
+  return c;
 }
+//   v340: 처음 인원은 회사 크기마다 4명부터 (소형 4~6 · 중형 4~11 · 대형 4~16명) — 최근 기수부터 2~3명씩 (예전: 기수마다 3.5명 — 회사당 25~50명)
+//     아직 첫 기수를 내지 않은 소속사 (기수 셈 0 — 새 세계에서 내가 어릴 때 · 문을 닫고 새로 생긴 회사)는 비어 있다. 명단이 비면 다시 여기로 (세계가 막 생겨 사람이 없었을 때 — vrYear)
 function vrInitAg(s, ag, y) {
   const c = vrCo(s, ag), G = vrGen(s, ag, y);
   s.w.vgn[ag.id] = G;
-  for (let k = 1; k <= G; k++) {
+  if (G < 1) return;
+  const k0 = ag.tier || 1, T = U.int(VR.min, VR.cap[k0] - (k0 === 3 ? 4 : 1));
+  let n = 0;
+  for (let k = G; k >= 1 && n < T; k--) {
     if (vrMine(s, ag, k)) continue;
-    const yr = Math.round((G - k) / c.r), a1 = Math.min(VR.a[1] + yr, VR.am), f = Math.max(0.2, 1 - (G + 1 - k) / c.r * 0.06), n = Math.floor(3.5 * f + U.fl(0, 1));
+    const yr = Math.round((G - k) / c.r), a1 = Math.min(VR.a[1] + yr, VR.am), m = Math.min(T - n, U.int(VR.n[0], VR.n[1]));
     if (VR.a[0] + yr > a1) continue;
-    for (let i = 0; i < n; i++) { const r = vrFree(s, ag, y, VR.a[0] + yr, a1, y - yr); if (!r) break; vrAdd(s, ag, r, k, y - yr); }
+    for (let i = 0; i < m; i++) { const r = vrFree(s, ag, y, VR.a[0] + yr, a1, y - yr); if (!r) break; vrAdd(s, ag, r, k, y - yr); n++; }
   }
 }
 // 해마다 (wYear — 세계 번호 · 그해로 정한 난수 안). 새 기수는 큰 소속사부터 지망생을 고른다 (켄고 검수: 데이터 차례로 돌면 대형 일부가 소형보다 나중에 골랐다)
@@ -2489,18 +2566,30 @@ function vrYear(s, y) {
   if (!wOn(s) || typeof vtAgencies !== 'function') return;
   if (!s.w.vr) { s.w.vr = {}; s.w.vgn = {}; }
   for (const ag of vtAgencies().slice().sort((p, q) => q.tier - p.tier)) {
-    if (s.w.vgn[ag.id] == null) { vrInitAg(s, ag, y); continue; }
+    if (s.w.vgn[ag.id] == null || !vrL(s, ag).length) { vrInitAg(s, ag, y); continue; }
     for (const r of vrL(s, ag)) {
       const a = y - r.by, p = { tal: wTalR(s, r), by: r.by };
       for (const k of VR.sk) if (r.sk && r.sk[k]) for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
-      //   만난 선배 (진짜 사람)도 자란 값 그대로 (켄고 검수 — 스태프 msSync와 같게). 방송 매력(ap)도 는 만큼
+      //   만난 선배 (진짜 사람)도 자란 값 그대로 (켄고 검수 — 스태프 msSync와 같게). v340: 방송 매력 · 구독자는 세계 기록 그대로 다시 센다 (market.js mktBVrYear)
       const x = s.people[r.id];
-      if (x && x.vi && !x.vi.gone && r.sk && typeof viNpcSk === 'function') { const b0 = viNpcSk(x); wRealSk(s, x, r); x.vi.ap += (viNpcSk(x) - b0) * 0.8; }
+      if (x && x.vi && !x.vi.gone && r.sk && typeof viNpcSk === 'function') wRealSk(s, x, r);
       if (U.chance(VR.g * (a >= VR.ga[1] ? 4 : a >= VR.ga[0] ? 2 : 1))) vrEnd(s, r, y, 'out');
+      else if (typeof mktBVrYear === 'function') mktBVrYear(s, r, ag, y);
     }
-    const G = vrGen(s, ag, y);
-    for (let k = (s.w.vgn[ag.id] || 0) + 1; k <= G; k++) if (!vrMine(s, ag, k)) vrNew(s, ag, k, y);
-    s.w.vgn[ag.id] = Math.max(G, s.w.vgn[ag.id] || 0);
+    //   v340: 새 기수 — 기수 차례가 됐고 상한 안이면 2~3명 (상한에 차 있으면 쉬어 간다 — 기수 셈도 그만큼 멈춘다). 4명 밑이면 차례가 아니어도 바로 보충 기수
+    const c = vrCo(s, ag), cap = VR.cap[ag.tier || 1] || VR.cap[1], G = vrGen(s, ag, y);
+    let k = s.w.vgn[ag.id] || 0, len = vrL(s, ag).length;
+    for (let i = 0; i < 12; i++) {
+      const low = len < VR.min;
+      if (k >= G && !low) break;
+      if (!low && len + VR.n[0] > cap) { c.g0 -= G - k; break; }
+      k++;
+      if (vrMine(s, ag, k)) continue;
+      const m = vrNew(s, ag, k, y, cap - len);
+      if (!m) { k--; break; }
+      len += m;
+    }
+    s.w.vgn[ag.id] = Math.max(k, s.w.vgn[ag.id] || 0);
   }
   //   내 버츄얼 아이돌 소속사의 활동 중인 선배 수 (데뷔 준비 중에도)
   const t = typeof viT === 'function' ? viT(s) : null;
@@ -2512,9 +2601,12 @@ function vrAgGone(s, id) {
   const y = calY(s), ag = AG[id];
   for (const r of vrL(s, { id })) vrEnd(s, r, y, 'out');
   s.w.vgn[id] = 0;
-  if (ag) s.w.vc[id] = { g0: 0, r: 0.8 + ag.tier * 0.2, y0: y };
+  if (ag) s.w.vc[id] = { g0: 0, r: vrRate(ag.tier), y0: y };
   if (s.flags.viGen) delete s.flags.viGen[id];
   if (s.w.vmy) delete s.w.vmy[id];
+  //   v340: 새 회사의 지침 · 다른 소속사와의 사이는 다시 정한다 (market.js mktBCoInit)
+  if (s.w.vrPol) delete s.w.vrPol[id];
+  if (s.w.vrRel) for (const k of Object.keys(s.w.vrRel)) if (k.split('|').includes(id)) delete s.w.vrRel[k];
 }
 function vrSenN(s, ag, gen) { return vrL(s, ag).filter(r => r.vg < gen).length; }
 // 내 소속사 선배 하나 (명단에서 gen보다 앞 기수 · no에 든 사람은 빼고) → { x 진짜 사람 (처음이면 세계 기록 그대로 만든다), r }. 없으면 null
@@ -2840,6 +2932,7 @@ function wDie1(s, x, y) {
   r.st = 2; r.dy = r.dy || y; wInstEnd(r, y);
   if (r.tm) wGone(s, r, y);
   if (r.va) vrEnd(s, r, y, 'die');
+  if (r.yc) wCrEnd(s, r, y, 'die');
 }
 function wPeopleDie(s, y) { for (const id in s.people) if (s.people[id].alive === false) wDie1(s, s.people[id], y); }
 // ───── v328 (14-5 살아 있는 업계): 전직 · 복귀 ─────
@@ -3040,6 +3133,8 @@ function wArcOk(s, r, y) {
   if (r.sj) return false;
   //   v323: 버츄얼 소속사 명단에 있는 사람도 (켄고 검수)
   if (r.va) return false;
+  //   v340: 채널을 하고 있는 개인 크리에이터도
+  if (r.yc) return false;
   //   v324: 자리를 맡고 있는 사람도 (매니저 · 기획사 대표 · 회장)
   if (r.ps) return false;
   //   v333: 업계 작품에 무명으로 출연 중인 사람도 공개할 때까지 (market.js mktVCast)
@@ -3052,7 +3147,7 @@ function wArcOk(s, r, y) {
   return false;
 }
 // 마지막으로 일이 끝난 해 — 활동(h) · 트레이너(th) · 꿈을 접은 해(ly) 가운데 늦은 해
-function wLastY(r) { let v = r.ly || 0; for (const H of [r.h, r.th, r.vh]) if (H && H.length) v = Math.max(v, H[H.length - 1][1] || 0); return v; }
+function wLastY(r) { let v = r.ly || 0; for (const H of [r.h, r.th, r.vh, r.ych]) if (H && H.length) v = Math.max(v, H[H.length - 1][1] || 0); return v; }
 function wArc(s, y) {
   const w = s.w, P = {}, T = {};
   let n = 0;

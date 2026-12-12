@@ -321,6 +321,8 @@ const LV_CHAT = {
   mile: ['축하해!!', '처음부터 봤다ㅠㅠ', '더 올라가자', '버튼 뜯는 것도 보여 줘', '여기까지 오다니', '내가 다 뿌듯하다'],
   grad: ['가지 마ㅠㅠ', '그동안 고마웠어', '잊지 않을게', '울고 있다ㅠㅠ', '어디서든 응원할게', '마지막까지 본다'],
   collab: ['둘이 케미 뭐야ㅋㅋ', '이 조합 찬성', '합방 자주 해 줘', '티키타카 미쳤다', '둘 다 귀엽다', '여기가 맛집이네'],
+  // v340: 3~4인 합방
+  collabG: ['다 같이 모이니까 정신없음ㅋㅋ', '티키타카 미쳤다', '다들 너무 웃김ㅋㅋ', '이 멤버 조합 찬성', '단체 합방 자주 해 줘', '누구 목소리인지 헷갈려ㅋㅋ'],
   don: ['축하해요!', '밥 사 먹어요', '오늘도 고마워요', '응원합니다!!', '목 관리 잘해요'],
 };
 function liveStream(sp, R, pk, z, lvl) {
@@ -334,9 +336,11 @@ function liveStream(sp, R, pk, z, lvl) {
   const don = (won) => [pk(LV_CHAT.don), 'don', `${nk()}님이 ${fmtWon(won * 1e4)} 후원`, won];
   // 채팅을 지우는 사람: 매니저가 있으면 매니저, 혼자 하는 개인 방송이면 그냥 지워진 채팅
   const delT = X.mgr === false ? '삭제된 채팅입니다' : '매니저가 지운 채팅입니다';
-  const tone = sv === 2 ? 'good' : sv === 1 ? 'mid' : 'bad', own = LV_CHAT[sub] ? sub : tone;
+  //   v340: 3~4인 합방 (X.cos) — 다 같이 모인 채팅 · 입장 줄에 모두 · 마무리 '다들'
+  const gco = sub === 'collab' && X.cos && X.cos.length > 1, coN = gco ? X.cos.map(c => c[0]).join(', ') : X.co;
+  const tone = sv === 2 ? 'good' : sv === 1 ? 'mid' : 'bad', own = gco ? 'collabG' : LV_CHAT[sub] ? sub : tone;
   // 1. 방송 시작
-  B.push({ cap: '방송 시작', glow: 0.5, view: Math.round(base * 0.4), L: (X.co ? [[`${X.co}님과 합방을 시작합니다`, 'join', '']] : []).concat(ch('hi', X.co ? 2 : 3), [[`${nick} 하이~`, 'chat', nk()]]) });
+  B.push({ cap: '방송 시작', glow: 0.5, view: Math.round(base * 0.4), L: (X.co ? [[`${coN}님과 합방을 시작합니다`, 'join', '']] : []).concat(ch('hi', X.co ? 2 : 3), [[`${nick} 하이~`, 'chat', nk()]]) });
   // 2. 본 방송: 그 방송만의 채팅 + 후원
   B.push({ cap: '본 방송', glow: 0.65, view: Math.round(base * (sv === 0 ? 0.6 : 0.9)), L: ch(own, 3).concat(sv >= 1 ? [don(pk([1, 1, 3, 5]))] : [], sub === 'grad' ? [] : ch(tone, 1)) });
   // 3. 다른 방송인이 들어온다 (동기 · 선배)
@@ -345,11 +349,13 @@ function liveStream(sp, R, pk, z, lvl) {
   B.push({ cap: '중반', glow: sv === 2 ? 0.85 : 0.55, view: Math.round(base * (sv === 2 ? 1.35 : sv === 1 ? 1 : 0.5)), L: sub === 'grad' ? ch('grad', 3).concat([don(pk([5, 10, 30]))]) : sv === 2 ? ch('good', 4).concat([don(pk([5, 10, 10, 30]))]) : sv === 1 ? ch('mid', 2).concat(ch('good', 1), ch(own, 1)) : ch('bad', 2).concat([[delT, 'del', ''], [delT, 'del', '']], ch('mid', 1)) });
   // 5. 마무리
   const sc = sp.sc;
-  B.push({ cap: '방송 끝', glow: sc >= 70 ? 1 : 0.6, view: Math.round(base * (sc >= 70 ? 1.5 : sc >= 50 ? 1 : 0.45)), L: (sub === 'grad' ? [don(pk([10, 30, 50])), ['그동안 고마웠어ㅠㅠ', 'chat', nk()], ['잘 가…', 'chat', nk()], [`${nick} 사랑해!!`, 'chat', nk()]] : sc >= 70 ? [don(pk([10, 30, 50])), ['오늘 레전드였다', 'chat', nk()], ['내일도 와!!', 'chat', nk()], [X.co ? '둘 다 수고했어!!' : `${nick} 수고했어!!`, 'chat', nk()]] : sc >= 50 ? [['수고했어~', 'chat', nk()], ['잘 봤어!', 'chat', nk()], ['ㅂㅂ', 'chat', nk()]] : [['ㅂㅂ', 'chat', nk()], ['다음엔 더 재밌게 해 줘', 'chat', nk()]]) });
+  B.push({ cap: '방송 끝', glow: sc >= 70 ? 1 : 0.6, view: Math.round(base * (sc >= 70 ? 1.5 : sc >= 50 ? 1 : 0.45)), L: (sub === 'grad' ? [don(pk([10, 30, 50])), ['그동안 고마웠어ㅠㅠ', 'chat', nk()], ['잘 가…', 'chat', nk()], [`${nick} 사랑해!!`, 'chat', nk()]] : sc >= 70 ? [don(pk([10, 30, 50])), ['오늘 레전드였다', 'chat', nk()], ['내일도 와!!', 'chat', nk()], [gco ? '다들 수고했어!!' : X.co ? '둘 다 수고했어!!' : `${nick} 수고했어!!`, 'chat', nk()]] : sc >= 50 ? [['수고했어~', 'chat', nk()], ['잘 봤어!', 'chat', nk()], ['ㅂㅂ', 'chat', nk()]] : [['ㅂㅂ', 'chat', nk()], ['다음엔 더 재밌게 해 줘', 'chat', nk()]]) });
   return B;
 }
 // v209: 방송 화면의 캐릭터. X.sx: 방송하는 사람의 성별(m · f, 예전엔 채널 이름으로 정해서 여자 버튜버가 남자로 나오기도 했다) · X.grp: 기수 멤버 [[키, 성별]] (회사 기수 3D 라이브)
 function liveStAv(sp, X) {
+  //   v340: 3~4인 합방 — 나와 상대 2~3명을 나란히 (회사 3D 라이브와 같은 칸)
+  if (X.cos && X.cos.length > 1) { const all = [[sp.g, X.sx, sp.hue]].concat(X.cos.slice(0, 3).map(([k, sx]) => [k, sx, hashN('hue' + k) % 360])); return `<div class="st-av lm grp" style="--n:${all.length}">${all.map(([k, sx, h]) => liveChar('vt/' + k, h, 'vt/' + k, sx ? { sx } : undefined)).join('')}</div>`; }
   if (X.grp && X.grp.length > 1) return `<div class="st-av lm grp" style="--n:${Math.min(6, X.grp.length)}">${X.grp.slice(0, 6).map(([k, sx], i) => liveChar('vt/' + k, (sp.hue + i * 47) % 360, 'vt/' + k, { sx })).join('')}</div>`;
   return `<div class="st-av lm${X.co ? ' duo' : ''}">${liveChar('vt/' + sp.g, sp.hue, 'vt/' + sp.g, { sx: X.sx })}${X.co ? liveChar('vt/' + X.co, hashN('hue' + X.co) % 360, 'vt/' + X.co, X.cosx ? { sx: X.cosx } : undefined) : ''}</div>`;
 }

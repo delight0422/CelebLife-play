@@ -1683,7 +1683,7 @@ function showEventRaw() {
 // T = { cols: [[키, 이름]], rows: [{ k: 체크 칸 키(폼) 또는 ci: 선택지 번호, on, tr, ok, cells }], rest: 표 밖에 버튼으로 둘 선택지 번호들, go: 고르는 버튼 글 }
 // 칸 이름을 누르면 그 칸으로 줄을 세우고(다시 누르면 거꾸로), 찾기 칸에 적으면 그 글자가 든 줄만 남는다. 줄을 옮기기만 해서 체크는 그대로 남는다
 // 사건 창의 적는 칸 · 체크 줄 (v153): head = 묶음 제목(grid면 두세 칸으로), opt = 표가 있어도 그대로 보이는 체크 줄
-function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
 function formFieldsHTML(F) {
   let h = '', open = false;
   for (const f of F) {
@@ -2306,7 +2306,7 @@ function jobApplyTab(s, own) {
 // 행동 탭 맨 아래: 한 번 하는 지원을 매달 알아서 하게 맡긴다 (s.actAuto — game.js actAutoMonth, 피드백 24). 빨간 점은 달지 않는다
 //   나이 때문에 못 할 때만 막는다: 결과를 기다리는 동안 · 실력이 모자랄 때는 맡겨 두면 할 수 있게 될 때 알아서 지원한다. 맡겨 둔 것은 언제든 끌 수 있다
 function jobAutoApplyHTML(s, own) {
-  const L = aaList(s, own);
+  const L = aaList(s, own).filter(a => !a.noAuto); // v340: 창을 여는 지원 (합방 제안하기)은 맡겨 둘 수 없다
   if (!L.length) return '';
   return `<div class="sec-h">🔁 매달 알아서 지원</div><div class="lnote">다시 지원할 수 있게 될 때마다 알아서 지원한다</div>` + L.map(a => {
     const ok = applyOKNow(s, a), on = !!(s.actAuto || {})[a.id], why = ok ? '' : (a.why ? a.why(s) : '');
@@ -2428,7 +2428,8 @@ function panelKid() {
 function tierStars(k) { k = U.clamp(Math.round(k), 0, 6); return ` <span class="tstars">${'★'.repeat(k + 1)}<i>${'☆'.repeat(6 - k)}</i></span>`; }
 function infoTable(rows) {
   let h = '', tb = [];
-  const flush = () => { if (tb.length) h += `<table class="list">` + tb.map(([k, v, st]) => `<tr><td style="width:130px;color:var(--muted)">${U.esc(k)}</td><td>${U.esc(v)}${st != null ? tierStars(st) : ''}</td></tr>`).join('') + `</table>`; tb = []; };
+  //   v340: r.btn — 줄 끝에 붙는 버튼 (미리 만든 조각 — 구독자 순위의 [순위표 ›])
+  const flush = () => { if (tb.length) h += `<table class="list">` + tb.map(r => `<tr><td style="width:130px;color:var(--muted)">${U.esc(r[0])}</td><td>${U.esc(r[1])}${r[2] != null ? tierStars(r[2]) : ''}${r.btn || ''}</td></tr>`).join('') + `</table>`; tb = []; };
   for (const r of rows) {
     if (!r) continue;
     if (Array.isArray(r)) { tb.push(r); continue; }
@@ -2990,7 +2991,9 @@ function panelJob() {
   const coOwn = id === 'agency';
   for (const r of ci) {
     if (!r) continue;
-    if (Array.isArray(r)) (ORG_ROWS.includes(r[0]) || (coOwn && r[0] !== '내 실력' && !MONEY_ROWS.includes(r[0])) ? org : info).push(r);
+    //   v340: r.tab ('grp' 그룹 · 'org' 회사) — 줄이 놓일 탭을 직업이 정한다 (버츄얼 아이돌의 버튜버 순위 · 동기 · 선배)
+    if (r.tab) org.push(r);
+    else if (Array.isArray(r)) (ORG_ROWS.includes(r[0]) || (coOwn && r[0] !== '내 실력' && !MONEY_ROWS.includes(r[0])) ? org : info).push(r);
     else if (r.bars) (GROUP_JOBS.includes(id) ? org : info).push(r);
     else (ORG_HEADS.test(r.h) || coOwn ? org : info).push(r);
   }
@@ -3004,7 +3007,7 @@ function panelJob() {
   // 등급(자리) 칸에는 몇 번째 등급인지 별로 보인다. 교수는 대학원 길에만 등급이 있다
   const tk = id === 'prof' ? (t.route === 'grad' ? t.tier || 0 : null) : typeof t.tier === 'number' ? t.tier : null;
   if (tk != null) { const i = info.findIndex(r => Array.isArray(r) && (r[0] === '등급' || r[0] === '자리')); if (i >= 0) info[i] = [info[i][0], info[i][1], tk]; }
-  const isG = r => Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
+  const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length)), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
   let h = back + `<h2>${jobIc(id)} ${U.esc(jobName(id))}</h2>`;
@@ -3855,6 +3858,9 @@ document.addEventListener('click', e => {
   if (t && t.dataset.mkchart != null && S && typeof mktChartHTML === 'function') { popOpen(mktChartHTML(S), 'mkc-card'); return; }
   // v330: 차트의 업계 곡 → 그 가수 · 팀 카드
   if (t && t.dataset.mkn && S && typeof mktNHTML === 'function') { popOpen(mktNHTML(S, t.dataset.mkn), 'mkc-card'); return; }
+  // v340: 구독자 순위표 (market.js mktBChartHTML — 탭 0 버튜버 · 1 전체 라이브온, 처음은 내 쪽) → 줄을 누르면 그 사람 카드 (← 순위표로 그 탭에 돌아온다)
+  if (t && t.dataset.mkbchart != null && S && typeof mktBChartHTML === 'function') { UI.mkbTab = t.dataset.mkbchart === '' ? null : +t.dataset.mkbchart; popOpen(mktBChartHTML(S, UI.mkbTab), 'mkc-card'); return; }
+  if (t && t.dataset.mkbp && S && typeof mktBPHTML === 'function') { popOpen(mktBPHTML(S, t.dataset.mkbp, UI.mkbTab), 'mkc-card'); return; }
   if (t && t.dataset.plio) { plioToggle(+t.dataset.plio); return; }
   if (t && t.dataset.commnow != null) { const sp = commNow(S); if (!UI.cmNow.key || !(UI.plioMap || {})[UI.cmNow.key]) UI.cmNow.key = plioKey(sp); plioToggle(UI.cmNow.key); return; }
   if (t && t.dataset.rtoast) { const L = (UI.rtMap || {})[t.dataset.rtoast]; if (L) resToast(L, false, null, true); return; }

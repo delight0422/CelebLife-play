@@ -872,12 +872,13 @@ function ytLive(s, t, sub, o) {
   o = o || {};
   if (typeof liveStage !== 'function' || t.mode !== 'vt') return null;
   const ap = ytAppeal(s, t), who = (t.sn && t.sn.given) || t.ch, nick = (t.sn && t.sn.nick) || who;
-  const T = { debut: `【데뷔】 처음 뵙겠습니다, ${who}입니다!`, avatar: `【새 아바타 공개】 ${who}, 새 모습으로`, mile: `【구독자 ${o.n || ''} 기념】 고마워요 방송`, grad: `【졸업】 ${who}의 마지막 방송`, collab: `【합방】 ${who} × ${o.co || ''}` };
+  const T = { debut: `【데뷔】 처음 뵙겠습니다, ${who}입니다!`, avatar: `【새 아바타 공개】 ${who}, 새 모습으로`, mile: `【구독자 ${o.n || ''} 기념】 고마워요 방송`, grad: `【졸업】 ${who}의 마지막 방송`, collab: `【${o.title || '합방'}】 ${who} × ${o.co || ''}` };
   const all = typeof npcList === 'function' ? npcList(s, 'vtuber').filter(n => n.ph !== 'rest') : [];
   let mates = all.filter(n => n.kn || n.fol).map(n => n.n);
   if (!mates.length && sub !== 'debut' && all.length && U.chance(0.4)) mates = [U.pick(all).n];
   return liveStage({ k: 'stream', place: PF.live.n, t: T[sub], g: t.ch, cn: nick, mem: [[t.ch, '']], mi: 0, key: o.key !== false, sc: o.sc != null ? o.sc : U.clamp(50 + (ap - 45) * 1.5, 0, 100), z: { sk: (ap - 45) / 12 },
-    x: { sx: liveSx([me(s)]), sub, subs: Math.max(300, t.subs || 0), nick, co: o.co || '', cosx: o.coSx || '', mgr: !!t.corp, mates: mates.slice(0, 4), d3: avQ(t) >= 4 } });
+    //   v340: cos — 3~4인 합방의 상대들 (live.js liveStAv)
+    x: { sx: liveSx([me(s)]), sub, subs: Math.max(300, t.subs || 0), nick, co: o.co || '', cosx: o.coSx || '', cos: o.cos && o.cos.length > 1 ? o.cos : null, mgr: !!t.corp, mates: mates.slice(0, 4), d3: avQ(t) >= 4 } });
 }
 CAREERS.youtube = {
   n: '스트리머', ic: '▶️',
@@ -898,7 +899,7 @@ CAREERS.youtube = {
   info(s, t) {
     const p = me(s), ks = [...new Set(YT_SK[t.cat] || ['variety'])];
     if (t.st === 'prep') return [['준비', `${VT_AV[t.av].n} (${t.left}개월 남음)`], ['소속', t.corpN || '개인세']];
-    return [['채널', `「${t.ch}」 · ${t.cat}`], ['방송 타겟', YT_TGT[ytMk(t)].n], ['소속', t.mcn ? `${t.mcn.n} (${TIER_N[mcnTierT(s, t)]} MCN) · MCN 몫 ${pctN(t.mcn.cut)}` : t.corpN ? `${t.corpN} · 회사 몫 ${pctN(t.cut)}` : '개인'], t.mcn ? ['MCN 지원', `광고 연결 · 편집팀 (무료) · 기획·썸네일 · 합작 주선 · 굿즈 · 개인 행사 · 논란 대응`] : null, ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.concat('edit').filter((k, i, a) => a.indexOf(k) === i && has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.mode === 'vt' ? ['아바타', VT_AV[t.av].n] : null, t.mode !== 'vt' && t.vid && typeof plioBtnHTML === 'function' ? { h: '가장 최근 영상', html: plioBtnHTML(t.vid, '이번 달 영상 반응 보기') } : null, ['편집', t.editor ? `편집자 고용 중 (월 ${fmtWon(150e4)})` : t.mcn ? `${t.mcn.n} 편집팀 (무료) · 담당 ${mcnEdLine(s, mcnMyEd(s, t))}` : '혼자 한다']].filter(Boolean);
+    return [['채널', `「${t.ch}」 · ${t.cat}`], ['방송 타겟', YT_TGT[ytMk(t)].n], ['소속', t.mcn ? `${t.mcn.n} (${TIER_N[mcnTierT(s, t)]} MCN) · MCN 몫 ${pctN(t.mcn.cut)}` : t.corpN ? `${t.corpN} · 회사 몫 ${pctN(t.cut)}` : '개인'], t.mcn ? ['MCN 지원', `광고 연결 · 편집팀 (무료) · 기획·썸네일 · 합방 주선 · 굿즈 · 개인 행사 · 논란 대응`] : null, ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' && t.st === 'active' ? mktBRankRow(s, t.mode === 'vt' ? 'vt' : 'all') : null, ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.concat('edit').filter((k, i, a) => a.indexOf(k) === i && has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.mode === 'vt' ? ['아바타', VT_AV[t.av].n] : null, t.mode !== 'vt' && t.vid && typeof plioBtnHTML === 'function' ? { h: '가장 최근 영상', html: plioBtnHTML(t.vid, '이번 달 영상 반응 보기') } : null, ['편집', t.editor ? `편집자 고용 중 (월 ${fmtWon(150e4)})` : t.mcn ? `${t.mcn.n} 편집팀 (무료) · 담당 ${mcnEdLine(s, mcnMyEd(s, t))}` : '혼자 한다']].filter(Boolean);
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
@@ -924,7 +925,8 @@ CAREERS.youtube = {
     practice(s, p, ks[0], 1.1 * n); if (ks[1] !== ks[0]) practice(s, p, ks[1], 0.5 * n); if (!t.editor) useSkill(s, p, 'edit', 0.5 * n);
     addStress(s, 2 * n);
     // 매력으로 정해지는 '닿을 수 있는 구독자 수'를 향해 조금씩 다가간다 (칸을 많이 쓰면 더 빨리)
-    const target = Math.min(t.mode === 'vt' ? 3e6 : 2e7, Math.pow(10, (ytAppeal(s, t) + YT_REACH) / 16)) * ytTgtMul(s, t);
+    //   v340: 개인세 버튜버 상한은 기업세 (vidol.js VI_CAP 한국 300만 · 일본 600만)보다 낮게 — 한국 225만 · 일본 · 영어권 375만 (market.js MKB.vcap — 시장 크기를 곱한 뒤에). 스트리머는 그대로
+    const target = t.mode === 'vt' ? Math.min(MKB.vcap[ytMk(t)] || MKB.vcap.kr, Math.pow(10, (ytAppeal(s, t) + YT_REACH) / 16) * ytTgtMul(s, t)) : Math.min(2e7, Math.pow(10, (ytAppeal(s, t) + YT_REACH) / 16)) * ytTgtMul(s, t);
     const before = t.subs;
     if (t.subs < target) t.subs += Math.round((target - t.subs) * U.fl(0.02, 0.06) * Math.min(2, n) + U.int(3, 20));
     else t.subs = Math.round(t.subs * U.fl(0.99, 1.0));
@@ -951,6 +953,15 @@ CAREERS.youtube = {
       if (t.mode === 'vt') streamShow(s, 'youtube', ytCut(t), '구독자 기념 방송', `「${t.ch}」 구독자 ${fmtFans(v)} 기념 방송을 했다.`, ytLive(s, t, 'mile', { n: fmtFans(v), sc: 78 }), { queue: true, gain: v, gainK: '구독자', gainAbs: true }); }
   },
 };
+// v340: 합방 제안하기 (스트리머 · 개인세 버튜버 — 비슷한 규모 1~3명, 3개월에 한 번. 창은 버츄얼 아이돌과 같다 — vidol.js vi_co_pick · MCN 소속이면 'MCN에 맡긴다')
+ACT_APPLY.push({
+  id: 'yt_collab_ask', cat: 'video', n: '합방 제안하기', ic: '🤝', noAuto: true,
+  show: s => trackOn(s, 'youtube') && s.tracks.youtube.st === 'active' && wOn(s),
+  h: s => '비슷한 규모의 스트리머 · 버튜버 1~3명에게 합방을 제안한다 · 3개월에 한 번',
+  ok: s => !(s.cd.coAsk > s.t),
+  why: s => `${s.cd.coAsk - s.t}개월 뒤에 다시 할 수 있다`,
+  run: s => { fireEvent(s, 'vi_co_pick', {}); return ''; },
+});
 // 그림 · 단편 애니메이션 채널이 크게 되면(구독자 10만 이상) 가끔 애니 제작사에서 연락이 온다
 // 그림 → 작화팀 스카우트 (애니메이터), 단편 애니메이션 → 감독 데뷔 제안 (애니메이션 감독). 거절하면 2년 동안은 다시 안 온다
 const YT_OFFER = { min: 1e5, p: 0.012 };

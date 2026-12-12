@@ -9,15 +9,17 @@
 const VI_TIERS = ['신인 버츄얼 아이돌', '주목받는 버츄얼 아이돌', '인기 버츄얼 아이돌', '간판 버츄얼 아이돌', '톱 버츄얼 아이돌', '버츄얼 아이돌 스타', '전설의 버츄얼 아이돌'];
 // 등급 문턱: 가장 많을 때 구독자 (지금 아바타 기준). 맨 위 두 등급은 3D 라이브를 연 적이 있어야 한다
 // v99 (8-5): 아티스트는 모두 맨 위 등급에 스타성을 본다. 전설의 버츄얼 아이돌은 스타성 48 이상
-const VI_UP = { subs: [0, 1e4, 4e4, 15e4, 40e4, 100e4, 160e4], live: 5, star: 48 };
+// v340: 구독자 상한을 1.5배로 올리며 (VI_CAP) 등급 문턱 · 3D 문턱 · 3D 라이브 문턱도 1.5배 (사용자 2026-12-12 — 이상하면 14-11에서 다시)
+const VI_UP = { subs: [0, 1.5e4, 6e4, 22.5e4, 60e4, 150e4, 240e4], live: 5, star: 48 };
 // 회사 크기별: 회사가 만들어 주는 아바타(VT_AV 번호), 회사가 3D 데뷔를 정하는 구독자, 동기 수
 const VI_AV = [0, 2, 3, 3];
-const VI_3D = [0, 15e4, 8e4, 5e4];
-const VI_LIVE = 20e4;
+const VI_3D = [0, 22.5e4, 12e4, 7.5e4];
+const VI_LIVE = 30e4;
 // 회사 편집팀(클립·썸네일)과 회사 크기가 보태는 매력
 const VI_CORP = { edit: 4, tier: 3, av: 3, d3: 4 };
-// 구독자가 닿을 수 있는 높이는 시장 크기에 가까울수록 잘 안 오른다 (한국 200만, 일본 400만을 넘지 못한다)
-const VI_CAP = { kr: 200e4, jp: 400e4 };
+// 구독자가 닿을 수 있는 높이는 시장 크기에 가까울수록 잘 안 오른다 (한국 300만, 일본 600만을 넘지 못한다)
+//   v340: 200만 · 400만 → 300만 · 600만 (사용자 2026-12-12: 개인세 버튜버 상한 300만이 기업세보다 높던 것을 — 개인세는 225만 · 375만으로 낮춘다, market.js MKB · video.js)
+const VI_CAP = { kr: 300e4, jp: 600e4 };
 
 function viT(s) { return s.tracks.vidol; }
 function viOn(s) { return trackOn(s, 'vidol'); }
@@ -55,9 +57,11 @@ function viTarget(ap, jp) { const raw = Math.pow(10, (ap + YT_REACH) / 16), cap 
 function viMakeNpc(s, ag, gen, senior, x0, given0) {
   const x = x0 || makeIndustry(s, '버튜버', { age: senior ? U.int(21, 32) : U.int(17, 26), aff: senior ? 40 : 50 });
   const given = given0 || vtRpName(x.g);
+  //   v340: 소속사 명단의 세계 사람이면 매력 · 구독자가 세계 기록 그대로 (market.js mktBAp · r.sb — 만날 때마다 새로 뽑지 않는다. 3D는 목표를 셀 때만 더한다)
+  const r = x0 && wOn(s) && s.w.P[x0.id] && s.w.P[x0.id].va === ag.id && typeof mktBAp === 'function' ? s.w.P[x0.id] : null;
   const sk = viNpcSk(x), C = VI_CORP;
-  const ap = sk * 0.8 + C.edit + VI_AV[ag.tier] * C.av + ag.tier * C.tier + (x.tal.star - 50) * 0.3 + U.normal(0, 4) + (senior ? C.d3 : 0);
-  const subs = senior ? Math.round(viTarget(ap, ag.mkt === 'jp') * U.fl(0.5, 1)) : 0;
+  const ap = r ? mktBAp(s, r, ag) : sk * 0.8 + C.edit + VI_AV[ag.tier] * C.av + ag.tier * C.tier + (x.tal.star - 50) * 0.3 + U.normal(0, 4) + (senior ? C.d3 : 0);
+  const subs = r ? Math.round(r.sb != null ? r.sb : mktBEnsureSb(s, r)) : senior ? Math.round(viTarget(ap, ag.mkt === 'jp') * U.fl(0.5, 1)) : 0;
   x.vi = { given, ch: given, ag: ag.id, gen, subs, ap, d3: !!senior && subs >= VI_3D[ag.tier] };
   if (!given0) (s.usedNames = s.usedNames || []).push(given);
   return x;
@@ -72,6 +76,7 @@ function viMateMonth(s, x) {
 }
 // 회사의 기수: 내가 14세(버튜버 지원을 할 수 있게 되는 나이)일 때 회사마다 이미 몇 기가 있고(큰 회사일수록 많다),
 // 그 뒤로 해마다 1.0~1.4기씩 데뷔한다. 늦게 들어갈수록 기수 번호가 크고 선배가 많다
+//   v340: 해마다 0.35~0.55기 · 기수마다 2~3명 (npc.js VR · vrRate — 소속사 인원을 현실처럼)
 const VI_GEN_N = 4;   // 한 기수 인원 (나 포함). 동기가 다 모여야 데뷔한다
 // v297: 데뷔 준비 기간 — 회사가 기수마다 VI_PREP[0]~VI_PREP[1]개월로 정하고 (t.need — 평균 1년 3개월), 그동안 회사 트레이닝을 한다
 //   예전에는 아바타 석 달 · 동기가 다 모이면 바로 (평균 일곱 달쯤), 그동안 방송 연습만 했다
@@ -81,14 +86,14 @@ const VI_GEN_N = 4;   // 한 기수 인원 (나 포함). 동기가 다 모여야
 const VI_PREP = [12, 18], VI_TR = ['variety', 'vocal'];
 function viCoInfo(s, ag) {
   const F = s.flags.viCo = s.flags.viCo || {};
-  return F[ag.id] = F[ag.id] || { g0: U.int(1, 2) + ag.tier - 1, rate: 0.8 + ag.tier * 0.2 };
+  return F[ag.id] = F[ag.id] || { g0: U.int(1, 2) + ag.tier - 1, rate: 0.25 + ag.tier * 0.1 };
 }
 //   v323: 세계가 있으면 세계의 달력 해로 센다 (npc.js vrGen — 다음 생에도 이어진다)
 function viCoGen(s, ag) { if (typeof vrGen === 'function' && wOn(s)) return vrGen(s, ag, calY(s)); const c = viCoInfo(s, ag); return c.g0 + Math.floor(Math.max(0, age(s) - 14) * c.rate); }
 // 지금 활동 중인 선배 수: 기수마다 3~4명, 오래된 기수일수록 졸업한 사람이 많다
 function viSeniorN(s, ag, gen) {
   const c = viCoInfo(s, ag); let n = 0;
-  for (let k = 1; k < gen; k++) n += 3.5 * Math.max(0.2, 1 - (gen - k) / c.rate * 0.06);
+  for (let k = 1; k < gen; k++) n += 2.5 * Math.max(0.2, 1 - (gen - k) / c.rate * 0.08);
   return Math.round(n);
 }
 // 기수 안 순위: 나와 동기들의 구독자 (1위부터)
@@ -158,8 +163,8 @@ function viAddSenior(s, t) {
     const o = vrSenior(s, ag, t.gen, (t.seniors || []).concat(t.mates || []));
     if (!o) return null;
     x = o.x;
-    //   구독자는 데뷔한 지 오래될수록 (막 데뷔한 선배는 작게 — 켄고 검수)
-    if (!x.vi || x.vi.ag !== ag.id || x.vi.gone) { viMakeNpc(s, ag, o.r.vg, true, x, o.r.vn); x.vi.subs = Math.round(x.vi.subs * U.clamp(0.3 + (calY(s) - o.r.vy) * 0.2, 0.3, 1)); x.vi.d3 = x.vi.subs >= VI_3D[ag.tier]; }
+    //   v340: 구독자는 세계 기록 그대로 (해마다 자란 값 — 막 데뷔한 선배는 작다)
+    if (!x.vi || x.vi.ag !== ag.id || x.vi.gone) viMakeNpc(s, ag, o.r.vg, true, x, o.r.vn);
   } else x = viMakeNpc(s, ag, U.int(1, Math.max(1, t.gen - 1)), true);
   t.seniors.push(x.id); meetAt(s, x, `${t.corpN} 선배`, 'vidol', t.corpN);
   return x;
@@ -193,9 +198,10 @@ function viLive(s, t, sub, o) {
   o = o || {};
   if (typeof liveStage !== 'function') return null;
   const ap = viAppeal(s, t), nick = (t.sn && t.sn.nick) || t.ch;
-  const T = { debut: `【데뷔】 처음 뵙겠습니다, ${t.ch}입니다!`, d3: `【3D 공개】 ${t.ch}, 움직입니다`, anniv: `【${o.y || 1}주년】 기념 방송`, concert: `【3D LIVE】 ${t.ch} 콘서트`, endure: '【켠왕】 깰 때까지 안 끕니다', grad: `【졸업】 ${t.ch}의 마지막 방송`, collab: `【합방】 ${t.ch} × ${o.co || ''}` };
+  const T = { debut: `【데뷔】 처음 뵙겠습니다, ${t.ch}입니다!`, d3: `【3D 공개】 ${t.ch}, 움직입니다`, anniv: `【${o.y || 1}주년】 기념 방송`, concert: `【3D LIVE】 ${t.ch} 콘서트`, endure: '【켠왕】 깰 때까지 안 끕니다', grad: `【졸업】 ${t.ch}의 마지막 방송`, collab: `【${o.title || '합방'}】 ${t.ch} × ${o.co || ''}` };
   return liveStage({ k: 'stream', place: PF.live.n, t: T[sub], g: t.ch, cn: nick, mem: [[t.ch, '']], mi: 0, key: o.key !== false, sc: o.sc != null ? o.sc : U.clamp(50 + (ap - 55) * 1.5, 0, 100), z: { sk: (ap - 55) / 12 },
-    x: { sx: liveSx([me(s)]), sub, subs: t.subs, nick, co: o.co || '', cosx: o.coSx || '', mgr: true, mates: viMates(s, t).concat(viSeniors(s, t)).slice(0, 4).map(viName), d3: sub === 'd3' || sub === 'concert' || !!t.d3 } });
+    //   v340: cos — 3~4인 합방의 상대들 [[이름, 성별]] (live.js liveStAv — 나란히 그린다), title — 회사 기획 합방의 기획 이름
+    x: { sx: liveSx([me(s)]), sub, subs: t.subs, nick, co: o.co || '', cosx: o.coSx || '', cos: o.cos && o.cos.length > 1 ? o.cos : null, mgr: true, mates: viMates(s, t).concat(viSeniors(s, t)).slice(0, 4).map(viName), d3: sub === 'd3' || sub === 'concert' || !!t.d3 } });
 }
 function viDebut(s, given, nick) {
   const t = viT(s), ag = viAgOf(t);
@@ -216,11 +222,14 @@ function viDebut(s, given, nick) {
 // ───── 할 일 ─────
 JOB_TASKS.vidol = [
   { id: 'stream', n: '개인 방송', ic: '🎙️', eff: [['구독자', '↑', 1], ['컨셉 특기', '↑', 1], ['스트레스', '↑', 0]] },
-  { id: 'collab', n: '합방 (동기·선배)', ic: '🤝', eff: [['구독자', '↑', 1], ['예능', '↑', 1], ['동기와 친해짐', '↑', 1]] },
+  // v340: 동기 · 선배만이 아니라 다른 소속사 버튜버 · 개인 크리에이터와도 (2~4인 — market.js mktBTaskCo)
+  { id: 'collab', n: '합방 (버튜버)', ic: '🤝', eff: [['구독자', '↑', 1], ['예능', '↑', 1], ['함께한 사람과 친해짐', '↑', 1]] },
   { id: 'sing', n: '노래 연습 (커버·오리지널 곡)', ic: '🎤', eff: [['보컬', '↑', 1], ['구독자', '↑', 0]] },
 ];
 // 합방 상대: 동기나 선배 중 한 명 (선배는 구독자가 많아 더 많이 넘어온다)
 function viCollab(s, t, n) {
+  //   v340: 세계의 버튜버 · 크리에이터와 (같은 소속사 · 다른 소속사 · 개인 방송인 — 평소 2인, 가끔 3~4인. 회사 사이 · 지침을 본다 — market.js mktBTaskCo). 세계가 없는 예전 저장은 아래 예전 식
+  if (typeof mktBTaskCo === 'function' && wOn(s) && mktBTaskCo(s, t, n)) return;
   // 아직 모르는 선배가 있으면 가끔 처음 보는 선배와 합방한다
   if (viSeniors(s, t).length < Math.min(12, t.seniorN || 0) && U.chance(0.15)) viAddSenior(s, t);
   const pool = viMates(s, t).concat(viSeniors(s, t));
@@ -335,6 +344,45 @@ ACT_APPLY.push({
   },
 });
 
+// v340: 합방 제안하기 (1~3명 — 3개월에 한 번. 스트리머 창의 같은 지원은 video.js yt_collab_ask). 창을 열 때는 쿨다운이 걸리지 않고, 제안을 보내야 걸린다 (그만두면 그대로)
+//   noAuto: 창을 여는 지원이라 '매달 알아서 지원'에 맡길 수 없다 (game.js actAutoMonth · ui.js jobAutoApplyHTML)
+ACT_APPLY.push({
+  id: 'vi_collab_ask', cat: 'video', n: '합방 제안하기', ic: '🤝', noAuto: true,
+  show: s => viOn(s) && wOn(s),
+  h: s => '같은 소속사 · 타사 버튜버나 크리에이터 1~3명에게 합방을 제안한다 · 3개월에 한 번',
+  ok: s => !viActWhy(s, 'coAsk'),
+  why: s => viActWhy(s, 'coAsk'),
+  run: s => { fireEvent(s, 'vi_co_pick', {}); return ''; },
+});
+// 합방 제안 창: 후보 8~10명 (막힌 사람은 까닭과 함께 — market.js mktBAskInit). 고른 두 사람끼리 회사 사이 · 지침이 어긋나면 합계 줄에 경고가 뜨고 보낼 수 없다
+//   MCN 소속 스트리머 · 개인세 버튜버면 'MCN에 맡긴다' (같은 MCN의 실제 크리에이터와 — 쿨다운을 같이 쓴다)
+E({
+  id: 'vi_co_pick', cat: '📝 지원', title: '합방 제안하기', tag: 'career',
+  cond: s => typeof mktBSideMe === 'function' && !!mktBSideMe(s),
+  init: (s, d) => mktBAskInit(s, d),
+  text: (s, d) => { const me = mktBSideMe(s); return `함께 합방할 상대를 1~3명 고르자. 회사 사이가 나쁘거나 지침에 걸리는 조합은 함께 부를 수 없다.${me && me.ag ? `\n우리 회사 지침: ${MKB_POL[mktBCoPol(s, me.ag)]}` : ''}${(d.L || []).length ? '' : '\n\n지금은 합방할 만한 사람이 없다.'}`; },
+  form: (s, d) => mktBAskForm(s, d),
+  sum: (s, d, v) => mktBAskSum(s, d, v),
+  submitT: () => '제안 보내기',
+  submit: (s, d, v) => mktBAskSubmit(s, d, v),
+  fbtn: (s, d) => mktBMcnBtn(s, d),
+  cancel: () => '합방 제안을 그만뒀다.',
+});
+// v340: 회사 기획 합방 (기획 주도형 소속사 — market.js mktBCorpPlan): 참여하면 다음 달에 (t.coPlan — 달마다 mktBCorpRun), 빠지면 회사 평가가 깎인다 (t.skip — 세 번이면 재계약을 원하지 않는다)
+E({
+  id: 'vi_corp_co', cat: '회사 결정', title: '회사 기획 합방', tag: 'career',
+  cond: s => viOn(s) && viT(s).st === 'active' && !viT(s).coPlan,
+  text: (s, d) => {
+    const t = viT(s), ym = ymOfT(s, d.at), P = (d.pids || []).map(id => mktBSideOf(s, id)).filter(Boolean);
+    const who = P.map(p => p.ag === t.corp ? `${p.n} (${p.r && p.r.va ? p.r.vg : p.x && p.x.vi ? p.x.vi.gen : t.gen}기)` : `${p.n} (${p.sub}${mktBCoRel(s, t.corp, p.ag) === 1 ? ' · 우호 회사' : ''})`).join(', ');
+    return `${t.corpN}에서 다음 달 기획 합방 일정을 잡았다.\n\n· 일자: ${ym.y}년 ${ym.m}월 (다음 달)\n· 기획: ${d.plan}\n· 함께하는 사람: ${who}\n\n참여하면 평소 합방보다 홍보 효과가 크다.`;
+  },
+  ch: (s, d) => [
+    { t: '참여한다', h: '구독자가 평소 합방보다 크게 늘고, 결과에 따라 사이가 달라진다', f: s => { const t = viT(s); t.coPlan = { at: d.at, pids: d.pids, plan: d.plan }; return `다음 달 ${t.corpN} 기획 「${d.plan}」에 참여하기로 했다.`; } },
+    { t: '이번엔 빠진다', h: '스트레스는 줄지만, 자주 빠지면 회사가 재계약을 꺼린다', f: s => { const t = viT(s); t.skip = (t.skip || 0) + 1; addStress(s, -4); return `회사 기획 「${d.plan}」에서 빠졌다. 회사 사람들의 눈치가 보인다.`; } },
+  ],
+});
+
 // ───── 등급 ─────
 function viTierUp(s, t) {
   const k0 = t.tier || 0;
@@ -363,8 +411,9 @@ function viGoSolo(s, t) {
 E({
   id: 'vi_contract', cat: '계약', title: '버츄얼 아이돌 계약 만료', tag: 'career',
   cond: s => viOn(s) && viT(s).st === 'active',
-  init(s, d) { const t = viT(s), r = viRank(s, t); d.r = r; d.want = t.subs >= 2e4 || r.r <= Math.ceil(r.n / 2); },
-  text: (s, d) => { const t = viT(s); return `${josa(t.corpN, '과와')}의 계약이 끝났다. 구독자 ${fmtFans(t.subs)} · ${t.gen}기 ${d.r.n}명 중 ${d.r.r}위.${d.want ? '' : '\n\n회사는 재계약을 원하지 않는다.'}`; },
+  //   v340: 회사 기획 합방에 세 번 넘게 빠졌으면 (t.skip) 회사가 재계약을 원하지 않는다
+  init(s, d) { const t = viT(s), r = viRank(s, t); d.r = r; d.want = (t.subs >= 2e4 || r.r <= Math.ceil(r.n / 2)) && (t.skip || 0) < 3; },
+  text: (s, d) => { const t = viT(s); return `${josa(t.corpN, '과와')}의 계약이 끝났다. 구독자 ${fmtFans(t.subs)} · ${t.gen}기 ${d.r.n}명 중 ${d.r.r}위.${d.want ? '' : (t.skip || 0) >= 3 ? '\n\n회사 기획 합방에 자주 빠져 회사는 재계약을 원하지 않는다.' : '\n\n회사는 재계약을 원하지 않는다.'}`; },
   ch: (s, d) => { const t = viT(s), tp = t.tamper, C = [];
     if (tp) C.push({ t: `약속대로 ${josa(tp.agN, '으로')} 옮긴다`, h: `회사 몫 ${pctN(tp.cut)} · 계약금 ${fmtWon(tp.bonus)} · 3년 · 새 회사 아바타로 다시 데뷔하고, 구독자 일부가 따라온다`, f: s => {
       const carry = Math.round(t.subs * 0.5), from = t.corpN;
@@ -373,7 +422,7 @@ E({
       milestone(s, `${age(s)}세에 ${from}에서 ${josa(tp.agN, '으로')} 옮겼다.`);
       return viStart(s, tp.ag, tp.cut, 36, carry) + ` 계약금 ${fmtWon(tp.bonus)}을 받았다.`;
     } });
-    if (d.want) C.push({ t: `${josa(t.corpN, '과와')} 재계약`, h: `회사 몫 ${pctN(Math.max(0.2, t.cut - 0.1))} · 3년`, f: s => { t.tamper = null; t.cut = Math.max(0.2, Math.round((t.cut - 0.1) * 100) / 100); t.months = 0; t.contract = 36; return `${josa(t.corpN, '과와')} 재계약했다.`; } });
+    if (d.want) C.push({ t: `${josa(t.corpN, '과와')} 재계약`, h: `회사 몫 ${pctN(Math.max(0.2, t.cut - 0.1))} · 3년`, f: s => { t.tamper = null; t.skip = 0; t.cut = Math.max(0.2, Math.round((t.cut - 0.1) * 100) / 100); t.months = 0; t.contract = 36; return `${josa(t.corpN, '과와')} 재계약했다.`; } });
     C.push({ t: '개인세로 독립한다', h: '아바타는 회사 것이라 새 아바타로 다시 태어나고, 구독자 일부만 따라온다', f: s => viGoSolo(s, t) });
     C.push({ t: '졸업한다', h: '버츄얼 아이돌 활동을 마친다', f: s => { const live = viLive(s, t, 'grad', { sc: 75 }); viEnd(s, t, '졸업'); milestone(s, `${age(s)}세에 「${t.ch}」 졸업 방송을 했다.`); return streamShow(s, 'vidol', t.cut, '졸업 방송', `「${t.ch}」 졸업 방송을 했다.`, live); } });
     return C; },
@@ -425,12 +474,14 @@ CAREERS.vidol = {
   slotOK: (s, t) => t.st === 'active' || t.st === 'prep',
   mainSk(s, t) { return (YT_SK[t.cat] || ['variety'])[0]; },
   info(s, t) {
-    if (t.st === 'prep') return [['소속', `${t.corpN} ${t.gen}기 · 회사 몫 ${pctN(t.cut)}`], ['준비', `${t.left > 0 ? `아바타 제작 중 (${t.left}개월 남음)` : '아바타 완성'} · 회사 트레이닝 ${(t.prepM || 0) < (t.need || VI_PREP[0]) ? `${t.prepM || 0}/${t.need || VI_PREP[0]}개월` : `${t.prepM}개월째 (마침)`}`], ['동기', `${t.mates.length + 1}/${VI_GEN_N}명 (다 모이고 트레이닝을 마치면 데뷔)`], ['선배', `활동 중 ${t.seniorN || 0}명`],
-      t.mates.length ? { h: `${t.gen}기 동기`, items: viMates(s, t).map(x => ({ who: x.id, t: x.name, sub: `${gNn(x)} · ${pAge(s, x)}세` })) } : null];
+    if (t.st === 'prep') return [['소속', `${t.corpN} ${t.gen}기 · 회사 몫 ${pctN(t.cut)}`], ['준비', `${t.left > 0 ? `아바타 제작 중 (${t.left}개월 남음)` : '아바타 완성'} · 회사 트레이닝 ${(t.prepM || 0) < (t.need || VI_PREP[0]) ? `${t.prepM || 0}/${t.need || VI_PREP[0]}개월` : `${t.prepM}개월째 (마침)`}`], ['동기', `${t.mates.length + 1}/${VI_GEN_N}명 (다 모이고 트레이닝을 마치면 데뷔)`], Object.assign(['선배', `활동 중 ${t.seniorN || 0}명`], { tab: 'org' }),
+      //   v340: 데뷔 준비 때도 동기는 그룹 탭 · 선배는 회사 탭 (켄고 검수)
+      t.mates.length ? { h: `${t.gen}기 동기`, tab: 'grp', items: viMates(s, t).map(x => ({ who: x.id, t: x.name, sub: `${gNn(x)} · ${pAge(s, x)}세` })) } : null];
     const p = me(s), ks = [...new Set((YT_SK[t.cat] || ['variety']).concat('vocal'))].filter(k => has(p, k)), r = viRank(s, t);
-    return [['채널', `「${t.ch}」 · ${t.cat}`], ['소속', `${t.corpN} ${t.gen}기 · 회사 몫 ${pctN(t.cut)}`], ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], ['기수 안 순위', `${r.n}명 중 ${r.r}위`], ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ['아바타', t.d3 ? '3D 모델' : VT_AV[t.av].n], ['오리지널 곡 · 3D 라이브', `${t.songs || 0}곡 · ${t.lives || 0}번${t.alb ? ` · 새 곡 ${albStageW(s, t.alb)}` : ''}`],
-      { h: `${t.gen}기 동기`, items: viMates(s, t).map(x => `${viName(x)} · 구독자 ${fmtFans(x.vi.subs)}${x.vi.d3 ? ' · 3D' : ''}${x.viCo ? ` · 합방 ${x.viCo}번` : ''}`) },
-      { h: `선배 ${t.seniorN != null ? t.seniorN : viSeniors(s, t).length}명 · 아는 선배 ${viSeniors(s, t).length}명`, items: viSeniors(s, t).map(x => `${viName(x)} (${x.vi.gen}기) · 구독자 ${fmtFans(x.vi.subs)}${x.viCo ? ` · 합방 ${x.viCo}번` : ''}`) }];
+    return [['채널', `「${t.ch}」 · ${t.cat}`], ['소속', `${t.corpN} ${t.gen}기${wOn(s) && typeof mktBCoPol === 'function' ? ` · ${MKB_POL[mktBCoPol(s, t.corp)]}` : ''} · 회사 몫 ${pctN(t.cut)}`], ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' ? mktBRankRow(s, 'vt', 'grp') : null, ['기수 안 순위', `${r.n}명 중 ${r.r}위`], ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ['아바타', t.d3 ? '3D 모델' : VT_AV[t.av].n], ['오리지널 곡 · 3D 라이브', `${t.songs || 0}곡 · ${t.lives || 0}번${t.alb ? ` · 새 곡 ${albStageW(s, t.alb)}` : ''}`],
+      //   v340: 동기는 그룹 탭 · 선배는 회사 탭 (사용자 2026-12-12: "선배/아는 선배는 회사 탭으로 이동" — ui.js panelJob r.tab)
+      { h: `${t.gen}기 동기`, tab: 'grp', items: viMates(s, t).map(x => `${viName(x)} · 구독자 ${fmtFans(x.vi.subs)}${x.vi.d3 ? ' · 3D' : ''}${x.viCo ? ` · 합방 ${x.viCo}번` : ''}`) },
+      { h: `선배 ${t.seniorN != null ? t.seniorN : viSeniors(s, t).length}명 · 아는 선배 ${viSeniors(s, t).length}명`, tab: 'org', items: viSeniors(s, t).map(x => `${viName(x)} (${x.vi.gen}기) · 구독자 ${fmtFans(x.vi.subs)}${x.viCo ? ` · 합방 ${x.viCo}번` : ''}`) }];
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
@@ -456,6 +507,9 @@ CAREERS.vidol = {
     if (t.seniorN == null) t.seniorN = Math.max(viSeniors(s, t).length, viSeniorN(s, viAgOf(t), t.gen));
     t.months++;
     for (const x of viMates(s, t).concat(viSeniors(s, t))) viMateMonth(s, x);
+    //   v340: 회사 기획 합방 — 참여하기로 한 달이면 한다 · 기획 주도형 소속사는 분기~반년에 한 번꼴로 잡는다 (market.js mktBCorpPlan · mktBCorpRun)
+    if (t.coPlan && t.coPlan.at <= s.t && typeof mktBCorpRun === 'function') mktBCorpRun(s, t);
+    else if (typeof mktBCorpPlan === 'function' && wOn(s) && AG[t.corp] && mktBCoPol(s, t.corp) === 'plan' && !(s.cd.coPlan > s.t) && !t.coPlan && !hasQ(s, 'vi_corp_co') && U.chance(0.18)) mktBCorpPlan(s, t);
     if (t.tamper && t.months < t.contract && !s.scandal && !s.hiatus && U.chance(VT_TAMPER_CATCH)) { viTamperCaught(s, t); return; }
     if (t.months >= t.contract) { if (!hasQ(s, 'vi_contract')) queueEv(s, 'vi_contract', 0); }
     const mk = t.jp ? 'jp' : 'kr', before = t.subs;

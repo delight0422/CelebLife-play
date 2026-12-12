@@ -214,28 +214,10 @@ E({
     return C; },
 });
 
-// ───── 합작 영상 (스트리머 창의 지원 탭 — game.js AA_OWN) ─────
-// MCN이 같은 소속 크리에이터와 합작을 잡아 준다. 상대 구독자가 많을수록 많이 넘어온다
+// ───── 같은 MCN 크리에이터 (합방 제안 창의 'MCN에 맡긴다' — market.js mktBMcnCands) ─────
 function mcnMates(s, id) { return people(s, x => x.yt && x.yt.mcn === id && x.alive); }
-ACT_APPLY.push({
-  id: 'mcn_collab', cat: 'video', n: 'MCN 합작 영상', ic: '🤝',
-  show: s => !!mcnOf(s),
-  h: s => `${josa((mcnOf(s) || {}).n || 'MCN', '이가')} 같은 소속 크리에이터와 합작을 잡아 준다 · 4개월에 한 번`,
-  ok: s => !!mcnOf(s) && !(s.cd.mcnCo > s.t),
-  why: s => !mcnOf(s) ? 'MCN 소속이어야 한다' : `${s.cd.mcnCo - s.t}개월 뒤에 다시 할 수 있다`,
-  run: s => {
-    const t = s.tracks.youtube, m = t.mcn; s.cd.mcnCo = s.t + 4;
-    let L = mcnMates(s, m.id);
-    if (L.length < 4 || U.chance(0.3)) { const x = mcnMakeCreator(s, { mcn: m.id, subs: Math.max(2000, t.subs * U.fl(0.3, 3)), vt: t.mode === 'vt' ? U.chance(0.7) : U.chance(0.2) }); L = [x]; }
-    const x = U.pick(L), y = x.yt;
-    meetAt(s, x, `${m.n} 합작`, 'youtube', m.n); bond(s, x, 3);
-    const gain = Math.round(y.subs * U.fl(0.005, 0.02) * Math.min(1.5, Math.max(0.4, ytAppeal(s, t) / 55)) + 100);
-    t.subs += gain; y.subs += Math.round(t.subs * U.fl(0.005, 0.015));
-    t.peak = Math.max(t.peak || 0, t.subs);
-    return showResult(s, 'MCN 합작 영상', `${josa(m.n, '이가')} 잡아 준 합작으로 ${y.mode === 'vt' ? '버튜버' : '스트리머'} ${josa(mcnCrName(x), '과와')} 함께 영상을 찍었다. (상대 구독자 ${fmtFans(y.subs)})\n\n구독자 ${sgnFans(gain)}`, `${josa(mcnCrName(x), '과와')} 합작 영상. 구독자 ${sgnFans(gain)}.`, null, null,
-      typeof plioSpec === 'function' ? (sc => plioSpec({ k: 'collab', t: `${t.ch} × ${mcnCrName(x)}`, ch: t.ch, me: (t.sn && t.sn.nick) || t.ch, sc, rv: sc >= 72 ? 2 : sc >= 55 ? 1 : 0, vw: (t.subs + y.subs) * U.fl(0.1, 0.4) }))(U.clamp(ytAppeal(s, t) + 12 + U.normal(0, 7), 0, 100)) : null);
-  },
-});
+//   v340: 'MCN 합작 영상'을 없앴다 — 합방 제안 창의 'MCN에 맡긴다'로 (market.js mktBMcnRun · 사용자 2026-12-12: "합방이 너무 잦아질 거 같음" — 직접 제안과 쿨다운 3개월을 같이 쓴다)
+//     예전엔 같은 MCN 사람이 4명 밑이거나 30%로 크리에이터를 새로 지어냈다 (mcnMakeCreator). 이제는 세계의 같은 MCN 크리에이터 · 이미 아는 사람만
 
 // ───── 굿즈 판매 · 개인 행사 (스트리머 창의 지원 탭) ─────
 // MCN이 굿즈를 만들어 팔아 주고, 팬미팅·토크 콘서트 같은 개인 행사를 열어 준다. 번 돈은 계약한 몫대로 나눈다

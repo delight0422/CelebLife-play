@@ -193,7 +193,8 @@ const AA_JOB = { drama_aud: 'actor' };
 //   하는 직업이 없으면 none 항목만, 직업이 있으면 그 직업이 주인인 항목만 지원할 수 있다 (자동 지원도 같다 — actAutoMonth가 a.ok를 본다)
 //   새 항목을 만들면 여기에 주인을 적는다. 적지 않으면 none
 const AA_OWN = { drama_aud: ['none', 'actor'], musical: ['none', 'actor'], var_guest: ['none', 'variety'], mask: ['none', 'solo'], tv_aud_vocal: ['none'], tv_aud_rap: ['none'],
-  mcn_collab: ['youtube'], mcn_goods: ['youtube'], mcn_event: ['youtube'], vi_cover: ['vidol'], vi_endure: ['vidol'], band_lesson: ['band'], // v245: 밴드 멤버 외부 레슨 (music.js)
+  vi_collab_ask: ['vidol'], yt_collab_ask: ['youtube'], mcn_goods: ['youtube'], // v340: 합방 제안하기 (MCN 합작 영상은 없앴다)
+  mcn_event: ['youtube'], vi_cover: ['vidol'], vi_endure: ['vidol'], band_lesson: ['band'], // v245: 밴드 멤버 외부 레슨 (music.js)
   tl_find: ['translator'] }; // v250: 프리랜서 번역가의 번역 공고 지원 (translator.js)
 function aaOwners(a) { return AA_OWN[a.id] || ['none']; }
 function aaOwnWhy(s, a) {
@@ -1195,7 +1196,8 @@ function actAutoMonth(s) {
   for (const id in A) {
     if (!A[id]) continue;
     const a = ACT_APPLY.find(x => x.id === id);
-    if (!a || (a.show && !a.show(s)) || !a.ok(s)) continue;
+    //   v340: noAuto — 창을 여는 지원 (합방 제안하기)은 맡겨 둘 수 없다 (석 달마다 창이 저절로 뜨지 않게)
+    if (!a || a.noAuto || (a.show && !a.show(s)) || !a.ok(s)) continue;
     const r = a.run(s);
     if (r) addLog(s, '🔁 ' + r, 'career');
     if (s.pending) break;

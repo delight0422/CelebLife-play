@@ -1065,7 +1065,7 @@ function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [t
 function coWLv(r, job, k) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * SCOUT_W + v('compose') * (1 - SCOUT_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : v('scout'); }
 function coWOk(s, r, job, k, y) {
   const a = y - r.by;
-  if (s.people[r.id] || r.st === 2 || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va) return false;
+  if (s.people[r.id] || r.st === 2 || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc) return false; // v340: 개인 크리에이터 (yc)도
   if (r.sj && !(CO_SW.ms[job] || '').includes(r.sj)) return false;
   return coWKs(job, k).every(kk => r.sk[kk]);
 }
@@ -2710,7 +2710,8 @@ E({
 // 기수를 데뷔시킬 때 아바타를 고른다 (멤버마다 자본금). 데뷔하면 멤버마다 자기 채널로 방송하고 구독자가 따로 는다 (버츄얼 아이돌 직업과 같은 눈금)
 // 수입: 방송 후원·멤버십(매달) · 광고·협업(영업을 하면 더) · 굿즈 · 3D 라이브 콘서트. 3D 모델·굿즈·라이브는 대표가 정한다
 const CO_VAV = [[2, 'Live2D 아바타', 300e4], [3, '고급 Live2D 아바타', 800e4], [4, '처음부터 3D 모델', 3000e4]];
-const CO_V3D = { cost: 3000e4 }, CO_VGOODS = 300e4, CO_VLIVE = { cost: 2e8, min: 20e4 }, CO_VSAT = 300e4;
+//   v340: 3D 라이브 문턱 30만 (vidol.js VI_LIVE와 같이 1.5배)
+const CO_V3D = { cost: 3000e4 }, CO_VGOODS = 300e4, CO_VLIVE = { cost: 2e8, min: 30e4 }, CO_VSAT = 300e4;
 function coVAppeal(s, t, x) {
   // v205: 춤도 조금 본다 (가산점, 없어도 손해는 없다: 춤 60이면 +2.4)
   const C = VI_CORP, sk = lv(x, 'variety') * 0.6 + Math.max(lv(x, 'vocal'), lv(x, 'game'), lv(x, 'acting')) * 0.4 + lv(x, 'dance') * 0.04;
@@ -3062,7 +3063,8 @@ function coMcnMonth(s, t, sales) {
   const L = coCrs(s), mult = Math.pow(10, coMcnBoost(s, t) / 24);
   let rev = 0, sum = 0;
   for (const x of L) {
-    const y = x.yt, cap = y.mode === 'vt' ? 3e6 : 2e7, tg = Math.min(cap, y.tg * mult), b = y.subs;
+    //   v340: 개인세 버튜버 상한 225만 (market.js MKB.vcap — 기업세 한국 300만보다 낮게)
+    const y = x.yt, cap = y.mode === 'vt' ? MKB.vcap.kr : 2e7, tg = Math.min(cap, y.tg * mult), b = y.subs;
     y.subs = b < tg ? b + Math.round((tg - b) * U.fl(0.02, 0.05) + U.int(5, 30)) : Math.round(b * U.fl(0.985, 1));
     if (y.mode === 'vt' && pAge(s, x) > 36) y.subs = Math.round(y.subs * vtAgeFade(pAge(s, x)));
     y.peak = Math.max(y.peak || 0, y.subs); sum += y.subs;
@@ -3081,7 +3083,7 @@ function coMcnMonth(s, t, sales) {
 function coMcnYear(s, t) {
   const L = coCrs(s), sum = L.reduce((a, x) => a + x.yt.subs, 0);
   // v196: 내년 배수를 미리 정해 둔 크리에이터(mcnNx, 발굴 팀장이 내다본 것)는 그 값으로
-  for (const x of L) { x.yt.tg = Math.round(U.clamp(x.yt.tg * (x.yt.nx != null ? x.yt.nx : U.fl(0.75, 1.3)), 1000, x.yt.mode === 'vt' ? 3e6 : 2e7)); delete x.yt.nx; }
+  for (const x of L) { x.yt.tg = Math.round(U.clamp(x.yt.tg * (x.yt.nx != null ? x.yt.nx : U.fl(0.75, 1.3)), 1000, x.yt.mode === 'vt' ? MKB.vcap.kr : 2e7)); delete x.yt.nx; }
   if (!L.length) return;
   t.f.mcn.rep = U.clamp(t.f.mcn.rep + U.clamp((Math.log10(1 + sum) - 4.8) * 2.2, -2, 3.5), 0, 100);
   addRes(s, `📡 MCN 연말 결산: 크리에이터 ${L.length}명 · 구독자 합 ${fmtFans(sum)}.`);

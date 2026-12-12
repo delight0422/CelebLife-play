@@ -200,6 +200,8 @@ h2 .sk-cnt { vertical-align: middle; margin-left: var(--sp-1); }
 .ck-row.ck-warn:has(input:checked) { border-color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--card)); }
 .ck-row.ck-warn:has(input:checked) .ck-t, .ck-row.ck-warn:has(input:checked) .ck-h { color: var(--red); }
 .ck-row.ck-warn input { accent-color: var(--red); }
+/* v340: 고를 수 없는 줄 (합방 제안 창의 막힌 사람 — 까닭은 작은 글자로) */
+.ck-row.ck-dis { opacity: .55; cursor: not-allowed; }
 .ck-row input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--violet); }
 .ck-row .ck-t { display: block; font-weight: 700; font-size: var(--fs-3); }
 .ck-row .ck-h { display: block; font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }
@@ -2400,6 +2402,8 @@ table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
 /* v330: 차트의 업계 곡 줄은 누를 수 있다 (그 가수 · 팀 카드) · 시상식 창에서 상을 받은 내 팀 */
 button.mkc-r { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.mkc-r:hover { border-color: var(--violet); }
+/* v340: 직업 창 구독자 순위 줄 끝의 [순위표 ›] */
+.mkb-btn { margin-left: 8px; padding: 2px 10px; }
 .aw-nom.me.win { background: var(--violet); border-color: var(--violet); color: #fff; }
 .aw-badge { white-space: nowrap; flex: none; }
 /* v337: 연기대상 · 영화상 — 내가 후보가 아닌 상은 수상자만 한 줄씩 */

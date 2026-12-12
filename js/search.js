@@ -62,6 +62,8 @@ function srNow(s, x, L) {
   if (!L.pool && r.tm && npcOn(s)) { const n = s.npc.L.find(z => z.id === r.tm); if (n) o.push(`${NPC_F[n.f].n} 「${n.n}」`); }
   //   v323: 버츄얼 소속사 기수 명단 (npc.js vrAdd)
   if (!L.pool && r.va && AG[r.va]) o.push(`${AG[r.va].n} ${r.vg}기 버츄얼 아이돌 「${r.vn}」`);
+  //   v340: 채널을 하는 개인 크리에이터 (npc.js wCrAdd)
+  if (!L.pool && r.yc && typeof mktBYcLine === 'function') o.push(mktBYcLine(r));
   if (L.pool && r.ag && AG[r.ag]) o.push(`${AG[r.ag].n} 연습생`);
   const g = r.hs && r.hs[9] == null ? schGr(s, r) : 0;
   if (g >= 1 && g <= 3 && schOn(s) && s.w.S[r.hs[0]]) o.push(`${s.w.S[r.hs[0]].n} ${g}학년`);
@@ -125,7 +127,10 @@ function srPastLines(s, r) {
   //   v316: 음악 쪽 스태프 ([시작, 끝, '', 특기, 하는 일 이름])
   for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : e[2] === '' && e[4] ? `${e[0]}~${e[1]}년 ${e[4]}` : `${e[0]}~${e[1]}년 ${e[2]} ${srSkN(e[3])} ${e[4] ? '선생님' : '트레이너'}`]);
   //   v323: 버츄얼 아이돌 ([데뷔한 해, 끝난 해, 소속사, 기수, 활동 이름])
-  for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${AG[e[2]] ? AG[e[2]].n : ''} ${e[3]}기 버츄얼 아이돌 「${e[4]}」`]);
+  //   v340: 끝날 때의 구독자 (여섯째 칸) · 개인 크리에이터로 일한 기록 (r.ych [시작, 끝, 1 버튜버 · 0 스트리머, 채널, 구독자])
+  const sbT = n => n != null ? ` (구독자 ${fmtFans(n)})` : '';
+  for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${AG[e[2]] ? AG[e[2]].n : ''} ${e[3]}기 버츄얼 아이돌 「${e[4]}」${sbT(e[5])}`]);
+  for (const e of r.ych || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[2] === 1 ? '개인세 버튜버' : '스트리머'} 「${e[3]}」${sbT(e[4])}`]);
   return o.sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 function srPHTML(s, id) {
@@ -133,6 +138,9 @@ function srPHTML(s, id) {
   if (!x && !r) return `<p class="empty">기록이 없어요.</p>`;
   const z = x || r, nm = srNm(z), R = [['나이', `${srAge(s, x, r)}세`]], now = srNow(s, x, x ? null : L);
   if (now) R.push(['지금', now]);
+  //   v340: 소속사 버튜버 · 개인 크리에이터의 구독자와 순위 (market.js mktBSrRow)
+  const sb = typeof mktBSrRow === 'function' ? mktBSrRow(s, r) : null;
+  if (sb) R.push(sb);
   const hs = z.hs || (r && r.hs);
   if (hs) R.push(['학교', srHsLine(s, hs)]);
   if (r && r.m && r.m !== 'kr') R.push(['나라', SR_MKT[r.m] || r.m]);
