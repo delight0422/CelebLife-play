@@ -1324,8 +1324,14 @@ function mktBFill(s, y) {
   }
   return n;
 }
+// 개인 채널과 내 MCN에 소속된 채널이 같은 방식으로 연습한다.
+function mktBCrTrain(s, r, x) {
+  const ks = new Set((YT_SK[r.yc[1]] || []).concat('variety', 'edit')), p = { tal: wTalR(s, r), by: r.by };
+  for (const k of ks) if (r.sk && r.sk[k]) for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
+  if (x && r.sk) wRealSk(s, x, r);
+}
 // 세계의 한 해 (npc.js wYear — 세계 번호 · 그해로 정한 난수 안, 자리 정리 wPosYear 뒤): 개인 크리에이터가 자라고 · 채널을 접고 · MCN을 옮기고, 빈 정원을 채운다
-//   진짜 사람이 된 크리에이터도 여기서 (세계의 한 해는 진짜 사람을 건너뛴다). 내 회사 MCN에 든 사람은 회사가 키운다 (company.js coMcnMonth)
+//   내 회사에 속한 채널의 구독자는 회사에서 관리한다 (company.js coMcnMonth).
 function mktBYear(s, y) {
   if (!wOn(s) || typeof YT_SK === 'undefined') return;
   const w = s.w, L = w.yc = w.yc || [];
@@ -1335,7 +1341,12 @@ function mktBYear(s, y) {
     if (r.st === 2) { wCrEnd(s, r, y, 'die'); continue; }
     const x = s.people[id];
     if (x && x.alive === false) continue;
-    if (x && x.co) { if (x.yt && x.yt.subs != null) r.sb = Math.round(x.yt.subs); continue; }
+    // 내 MCN에서도 특기는 자란다. 계약 중 구독자와 이적은 회사에서만 처리한다.
+    if (x && x.co) {
+      if (x.co.kind === 'cr') mktBCrTrain(s, r, x);
+      if (x.yt && x.yt.subs != null) r.sb = Math.round(x.yt.subs);
+      continue;
+    }
     const vt = r.yc[0] === 1, a = y - r.by, R = mktBRnd(s, id, 'o' + y);
     let po = MKB.out[0];
     if (!vt && a > 40) po = MKB.out[1];
@@ -1343,9 +1354,7 @@ function mktBYear(s, y) {
     if (y - r.yc[3] >= 3 && (r.sb || 0) < 1000) po = Math.max(po, MKB.out[3]);
     if (R() < po) { wCrEnd(s, r, y, 'out'); continue; }
     //   방송 특기 · 편집이 자란다 (소속사 버튜버와 같은 빠르기 — vrYear). 진짜 사람도 자란 값 그대로
-    const ks = new Set((YT_SK[r.yc[1]] || []).concat('variety', 'edit')), p = { tal: wTalR(s, r), by: r.by };
-    for (const k of ks) if (r.sk && r.sk[k]) for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
-    if (x && r.sk) wRealSk(s, x, r);
+    mktBCrTrain(s, r, x);
     if (r.sb == null) mktBEnsureSb(s, r);
     r.sb = mktBStep(s, id, r.sb, mktBCrTg(s, r), a, vt, y);
     if (x && x.yt && !x.yt.gone) { x.yt.subs = r.sb; x.yt.peak = Math.max(x.yt.peak || 0, r.sb); }
@@ -1369,7 +1378,7 @@ function mktBBoard(s, scope, mk) {
       const r = s.w.P[id];
       if (!r || !r.yc || mktBMk(r) !== mk || scope === 'vt' && r.yc[0] !== 1) continue;
       const x = s.people[id];
-      if (!(x && x.alive === false)) add({ id, vt: r.yc[0], n: r.yc[2], sub: (r.yc[0] === 1 ? '개인세 버튜버' : '스트리머') + (r.yc[4] && AG[r.yc[4]] ? ' · ' + AG[r.yc[4]].n : ''), sb: mktBSubs(s, id) });
+      if (!(x && (x.alive === false || x.yt && x.yt.mcn === 'me'))) add({ id, vt: r.yc[0], n: r.yc[2], sub: mktBSoloSub(r.yc[0] === 1, r.yc[4]), sb: mktBSubs(s, id) });
     }
     //   v341: 업계 버튜버 (한국)
     if (mk === 'kr' && mktBNpcLive(s)) for (const n of npcList(s, 'vtuber')) { const r = mktBNpcR(s, n), x = r && s.people[r.id]; if (r && n.bs && r.sb != null && !(x && x.alive === false)) add({ id: r.id, vt: 1, n: n.n, sub: n.ag && n.ag !== '소속 없음' ? n.ag : '개인세 버튜버', sb: r.sb }); }
@@ -1793,6 +1802,22 @@ function mktBNpcMul(s, n, m) {
   r.sb = Math.max(0, Math.round(r.sb * m)); n.pop = mktBPopOf(r.sb);
   return true;
 }
+// v343: 소속사 명단(vrYear)과 같은 연습량. 업계 명단에 들어온 뒤 활동한 달만, 이미 배운 특기만 키운다.
+function mktBNpcTrain(s, n, r) {
+  if (!r.sk || !r.tl || r.st === 2 || r.va || r.yc || n.ph === 'rest' || !VR.sk.some(k => r.sk[k])) return false;
+  const months = Math.min(12, s.t - npcD0(s, n)), x = s.people[r.id];
+  if (months <= 0 || x && (x.alive === false || x.co)) return false;
+  const p = { tal: wTalR(s, r), by: r.by };
+  for (const k of VR.sk) {
+    const v = r.sk[k];
+    if (!v) continue;
+    for (let i = 0; i < months; i++) wGrow(s, v, k, CO_ST_GROW, 1, p);
+    const a = x && x.sk && x.sk[k];
+    if (a) { a.lv = Math.max(a.lv, v[0]); a.best = Math.max(a.best || 0, a.lv); a.pot = Math.max(a.pot || 0, a.lv); }
+  }
+  n.sk = Math.round(U.clamp(tpLv(r, TP.sk.vt), 1, 100));
+  return true;
+}
 // 해마다 1월 (mktBYear 끝): 자라기 → 시기
 function mktBNpcYear(s, y) {
   if (!mktBNpcLive(s)) return;
@@ -1800,7 +1825,10 @@ function mktBNpcYear(s, y) {
   for (const n of L) {
     const r = mktBNpcR(s, n);
     if (n.ph === 'rest') { const R = mktBRnd(s, r.id, 'r' + y); r.sb = Math.round((r.sb || 0) * (MKB2.rest[0] + (MKB2.rest[1] - MKB2.rest[0]) * R())); }
-    else r.sb = mktBStep(s, r.id, r.sb || 0, mktBNpcTg(s, n, r, r.sb || 0), y - r.by, true, y);
+    else {
+      mktBNpcTrain(s, n, r);
+      r.sb = mktBStep(s, r.id, r.sb || 0, mktBNpcTg(s, n, r, r.sb || 0), y - r.by, true, y);
+    }
     n.pop = mktBPopOf(r.sb);
   }
   mktBNpcPhase(s, L);

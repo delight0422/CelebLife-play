@@ -926,7 +926,7 @@ function coClose(s, why) {
   for (const x of coTrainees(s)) { x.co = null; x.job = '전 연습생'; }
   for (const g of t.groups.slice()) coDisband(s, t, g, '회사 정리', true);
   for (const x of coStaff(s)) { x.job = `전 ${CO_JOBS[x.co.job]}`; x.co = null; }
-  for (const x of coCrs(s)) { x.co = null; x.yt.mcn = null; }
+  for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, null); }
   t.tr = []; t.staff = []; t.crs = []; t.vw = []; t.aw = [];
   // v241: 사옥을 내놓으며 낸 보증금을 돌려받는다
   for (const b of coBlds(t)) { const B = coBldB(t, b); if (B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', b); B.dep = 0; } }
@@ -949,7 +949,7 @@ function coCloseSub(s, f) {
   for (const x of coTrainees(s, null, f)) coRelease(s, x);
   for (const g of t.groups.filter(g => coGF(g) === f)) coDisband(s, t, g, '회사 정리', true);
   for (const x of coStaff(s, null, f)) { t.staff = t.staff.filter(id => id !== x.id); x.job = `전 ${CO_JOBS[x.co.job]}`; x.co = null; }
-  if (f === 'mcn') { for (const x of coCrs(s)) { x.co = null; x.yt.mcn = null; } t.crs = []; }
+  if (f === 'mcn') { for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, null); } t.crs = []; }
   if (f === 'video') t.vw = [];
   if (f === 'anime') t.aw = [];
   // v241: 따로 얻은 사옥은 내놓고 낸 보증금을 돌려받는다
@@ -2989,6 +2989,7 @@ function coMcnWhy(s, t) {
   if (t.mscoutT > s.t) return `${t.mscoutT - s.t}개월 뒤에 다시 보낼 수 있다`;
   if (coCrs(s).length >= CO_CR_CAP[coTier(t, 'mcn')]) return `${coSizeN(t, 'mcn')}은 크리에이터를 ${CO_CR_CAP[coTier(t, 'mcn')]}명까지 둔다`;
   if (coCrSeat(s, t) <= 0) return `사무실에 빈자리가 없다 · ${CO_SEAT_NO}`; // v241
+  if (!coMcnPool(s, t).length) return '지금 영입을 제안할 채널이 없다';
   return '';
 }
 // v241: 크리에이터가 더 들어갈 자리 (MCN이 든 사옥의 사무실 · 로비 임시 자리)
@@ -3001,15 +3002,46 @@ E({
 회사와 크기 차이가 아주 큰 크리에이터는 몫을 5%씩 다르게 부른다.`,
   ch: s => CO_MCN_CUTS.map(c => ({ t: `회사 몫 ${pctN(c)}`, f: s => { fireEvent(s, 'co_mscout', { cut: c }); return ''; } })).concat([{ t: '그만둔다', f: () => '' }]),
 });
-function coMcnCand(s, t) {
-  const tier = coTier(t, 'mcn');
-  const old = people(s, x => x.yt && x.yt.mcn !== 'me' && !x.co && x.alive && x.yt.subs < Math.pow(10, 4.4 + tier * 0.4));
-  if (old.length && U.chance(0.3)) return U.pick(old);
-  // v196: 발굴 팀장이 있으면 조금 더 큰 크리에이터까지 찾아오고, 스카우트만큼 크게 클 사람을 골라 온다
-  const fb = coMFindB(s), x = mcnMakeCreator(s, { subs: Math.pow(10, U.fl(3.3, 4.4 + tier * 0.4 + 0.45 * coHHc(fb))) });
-  if (fb && U.chance(0.9 * coHHc(fb))) x.yt.tg = Math.max(x.yt.tg, Math.round(x.yt.subs * U.fl(0.6, 2.5)));
-  if (U.chance(0.4)) x.yt.mcn = U.pick(mcnAgencies()).id;
-  return x;
+// v343: 순위표에 있는 국내 개인 채널에서 고른다. 회사를 맡을 때는 그 회사 소속을 먼저 데려온다.
+function coMcnPool(s, t, own) {
+  if (!wOn(s)) return [];
+  const max = Math.pow(10, 4.4 + coTier(t, 'mcn') * 0.4 + 0.45 * coHHc(coMFindB(s)));
+  return (s.w.yc || []).map(id => s.w.P[id]).filter(r => {
+    if (!r || !r.yc || r.id === s.me || r.st === 2 || mktBMk(r) !== 'kr') return false;
+    const x = s.people[r.id];
+    if (x && (x.alive === false || x.co || x.coT || x.yt && (x.yt.gone || x.yt.mcn === 'me'))) return false;
+    const subs = mktBSubs(s, r.id);
+    return (own && r.yc[4] === own) || (subs >= 10 ** 3.3 && subs < max);
+  });
+}
+function coMcnScout(s, t, want, own) {
+  const pool = U.shuffle(coMcnPool(s, t, own)), eye = coHHc(coMFindB(s));
+  const picked = own ? pool.filter(r => r.yc[4] === own).slice(0, want) : [];
+  const rest = pool.filter(r => !picked.includes(r));
+  while (picked.length < want && rest.length) {
+    // 헤드헌터가 유망한 채널을 발견하면 둘 중 성장 여력이 큰 쪽을 제안한다.
+    const a = rest.pop(), b = rest[rest.length - 1];
+    if (b && U.chance(0.9 * eye) && mktBCrTg(s, b) / mktBSubs(s, b.id) > mktBCrTg(s, a) / mktBSubs(s, a.id)) {
+      picked.push(rest.pop()); rest.push(a);
+    } else picked.push(a);
+  }
+  return picked.map(r => wCrPeer(s, r));
+}
+// 후보 화면에서 보는 전망은 영입할 때만 실제 채널에 넘긴다.
+function coMcnView(s, d, x) {
+  const p = d.forecast && d.forecast[x.id];
+  return p ? { ...x, yt: { ...x.yt, ...p } } : x;
+}
+// 계약 중에는 내 회사가 구독자를 관리한다. 계약이 끝날 때에도 마지막 구독자와 새 소속이 세계에 남는다.
+function coMcnMove(s, x, to) {
+  x.yt.mcn = to || null;
+  const r = wOn(s) && s.w.P[x.id];
+  if (r && r.yc) {
+    r.yc[4] = to && to !== 'me' ? to : 0;
+    r.sb = Math.round(x.yt.subs);
+    // 기존 MCN 지원은 빼고 새 회사의 지원은 coMcnMonth에서 한 번만 더한다.
+    if (to === 'me') x.yt.tg = Math.round(mktBCrTg(s, r));
+  }
 }
 // 크리에이터마다 회사 몫: 대표가 고른 기본 몫에서, 회사 크기와 열 배 넘게 차이 나면 5%씩 바뀐다 (큰 크리에이터는 낮게, 아주 작은 크리에이터는 높게)
 function coMcnCut(t, x, base) { const g = mcnGap(x.yt.subs, coTier(t, 'mcn')), adj = g >= 2 ? -(g - 1) : g <= -2 ? -g - 1 : 0; return U.clamp(Math.round((base + adj * 0.05) * 100) / 100, 0.1, 0.4); }
@@ -3018,23 +3050,34 @@ E({
   id: 'co_mscout', cat: 'MCN', title: '영입 후보', tag: 'career',
   tbl: (s, d) => {
     const t = coT(s);
-    const rows = d.ids.map(id => s.people[id]).filter(Boolean).map(x => { const cut = coMcnCut(t, x, d.cut), p = coMcnP(s, t, x, cut), tr = mcnTrend(x); return { k: x.id, tr: (x.yt.mode === 'vt' ? '버튜버' : '캠튜버') === s.trendTV.yt, cells: {
+    const rows = d.ids.map(id => s.people[id]).filter(Boolean).map(person => { const x = coMcnView(s, d, person), cut = coMcnCut(t, x, d.cut), p = coMcnP(s, t, x, cut), tr = mcnTrend(x); return { k: x.id, tr: (x.yt.mode === 'vt' ? '버튜버' : '캠튜버') === s.trendTV.yt, cells: {
       ch: [x.yt.ch, mcnCrName(x)], kind: [x.yt.mode, x.yt.mode === 'vt' ? '버튜버' : '스트리머'], cat: [x.yt.cat, x.yt.cat], who: [x.name, `${x.name} (${pAge(s, x)}세)`], subs: [x.yt.subs, fmtFans(x.yt.subs)], tr: [tr, `${tr >= 0 ? '+' : ''}${tr}%`],
       ag: [x.yt.mcn ? 1 : 0, x.yt.mcn ? (AG[x.yt.mcn] ? AG[x.yt.mcn].n : '다른 MCN') : '없음'], cut: [cut, pctN(cut)], p: [p, fmtPct(p)], nx: coMFindSee(s, x) || [0, '-'] } }; });
     // v196: 발굴 팀장이 있으면 '앞으로 1년' 칸
     return { cols: [['ch', '채널'], ['kind', '종류'], ['cat', '분야'], ['who', '이름'], ['subs', '구독자'], ['tr', '최근 1년']].concat(coMFind(s) ? [['nx', '앞으로 1년']] : [], [['ag', '소속'], ['cut', '회사 몫'], ['p', '받아들일 가능성']]), rows };
   },
   cond: s => coOn(s),
-  init(s, d) { const t = coT(s), F = coMFind(s), L = []; for (let i = U.int(4, 6) + (F ? (lv(F, 'scout') >= 60 ? 2 : 1) : 0); i > 0; i--) { const x = coMcnCand(s, t); if (!L.includes(x.id)) L.push(x.id); } d.ids = L; },
+  init(s, d) {
+    const F = coMFind(s), want = U.int(4, 6) + (F ? (lv(F, 'scout') >= 60 ? 2 : 1) : 0);
+    const known = new Set(Object.keys(s.people));
+    d.ids = coMcnScout(s, coT(s), want).map(x => x.id);
+    d.fresh = d.ids.filter(id => !known.has(id));
+    d.forecast = {};
+    for (const id of d.ids) {
+      const p = d.forecast[id] = { tg: Math.round(mktBCrTg(s, s.w.P[id])) };
+      if (F) mcnNx({ yt: p });
+    }
+    if (!d.ids.length) d.skip = true;
+  },
   text: (s, d) => { const t = coT(s), F = coMFind(s); return `영입 제안을 보낼 크리에이터를 체크하자. 기본 회사 몫 ${pctN(d.cut)} · 계약 2년.${F ? `\n헤드헌터 ${josa(F.name, '이가')} 후보를 추려 왔다. '앞으로 1년'은 헤드헌터가 내다본 것이다.` : ''}\n\n크리에이터 ${coCapN(coCrs(s).length, CO_CR_CAP[coTier(t, 'mcn')], '명')}`; },
-  form: (s, d) => { const t = coT(s); return d.ids.map(id => s.people[id]).filter(Boolean).map(x => { const nx = coMFindSee(s, x); return { k: x.id, type: 'check', label: coCrLabel(s, x), tr: (x.yt.mode === 'vt' ? '버튜버' : '캠튜버') === s.trendTV.yt, sub: `구독자 ${fmtFans(x.yt.subs)} · 최근 1년 ${mcnTrend(x) >= 0 ? '+' : ''}${mcnTrend(x)}%${nx ? ` · 앞으로 1년 ${nx[1]}` : ''} · ${x.yt.mcn ? `지금 ${AG[x.yt.mcn] ? AG[x.yt.mcn].n : '다른 MCN'} 소속` : '소속 없음'} · 회사 몫 ${pctN(coMcnCut(t, x, d.cut))} · 받아들일 가능성 ${fmtPct(coMcnP(s, t, x, coMcnCut(t, x, d.cut)))}` }; }); },
+  form: (s, d) => { const t = coT(s); return d.ids.map(id => s.people[id]).filter(Boolean).map(person => { const x = coMcnView(s, d, person), nx = coMFindSee(s, x); return { k: x.id, type: 'check', label: coCrLabel(s, x), tr: (x.yt.mode === 'vt' ? '버튜버' : '캠튜버') === s.trendTV.yt, sub: `구독자 ${fmtFans(x.yt.subs)} · 최근 1년 ${mcnTrend(x) >= 0 ? '+' : ''}${mcnTrend(x)}%${nx ? ` · 앞으로 1년 ${nx[1]}` : ''} · ${x.yt.mcn ? `지금 ${AG[x.yt.mcn] ? AG[x.yt.mcn].n : '다른 MCN'} 소속` : '소속 없음'} · 회사 몫 ${pctN(coMcnCut(t, x, d.cut))} · 받아들일 가능성 ${fmtPct(coMcnP(s, t, x, coMcnCut(t, x, d.cut)))}` }; }); },
   //   v322: 영입하지 않은 후보 (거절한 사람 포함 — 아직 만나지 않은 세계 사람)는 세계로 (npc.js wCrBack)
-  cancel: (s, d) => { if (typeof wCrBack === 'function') wCrBack(s, d.ids); return '이번엔 영입 제안을 보내지 않았다.'; },
+  cancel: (s, d) => { if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids); return '이번엔 영입 제안을 보내지 않았다.'; },
   submit(s, d, v) {
     const t = coT(s), pick = d.ids.filter(id => v[id] && s.people[id]), room = CO_CR_CAP[coTier(t, 'mcn')] - coCrs(s).length;
     if (pick.length > room) return { err: `크리에이터는 ${Math.max(0, room)}명까지 더 둘 수 있어요` };
     if (pick.length > coCrSeat(s, t)) return { err: `사무실 빈자리가 ${coCrSeat(s, t)}명뿐이에요 (사옥 탭에서 사무실을 넓히거나 새로 들여요)` }; // v241
-    if (!pick.length) { if (typeof wCrBack === 'function') wCrBack(s, d.ids); return { log: '이번엔 영입 제안을 보내지 않았다.' }; }
+    if (!pick.length) { if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids); return { log: '이번엔 영입 제안을 보내지 않았다.' }; }
     t.mscoutT = s.t + 3;
     const yes = [], no = [];
     for (const id of pick) {
@@ -3042,11 +3085,13 @@ E({
       const cut = coMcnCut(t, x, d.cut);
       if (!U.chance(coMcnP(s, t, x, cut))) { no.push(mcnCrName(x)); continue; }
       x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: 24, months: 24, since: s.t, subs0: x.yt.subs };
-      x.yt.mcn = 'me'; x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(id); yes.push(mcnCrName(x));
+      const p = d.forecast && d.forecast[id];
+      if (p && p.nx != null) x.yt.nx = p.nx;
+      coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(id); yes.push(mcnCrName(x));
       coSeatAuto(s, t, x); // v241: 사무실(없으면 로비)에 앉힌다
       if (x.yt.subs >= 1e6) coVRepF(t, 'mcn', 1.5); else if (x.yt.subs >= 1e5) coVRepF(t, 'mcn', 0.5);
     }
-    if (typeof wCrBack === 'function') wCrBack(s, d.ids);
+    if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids);
     if (yes.length && !t.mfirst) { t.mfirst = true; milestone(s, `${age(s)}세에 「${t.name}」에 첫 크리에이터 ${yes[0]}${josa(yes[0], '이가').slice(yes[0].length)} 들어왔다.`); }
     return { log: (yes.length ? `${josa(yes.join(', '), '이가')} ${josa(`「${t.name}」`, '과와')} 계약했다.` : '') + (no.length ? ` ${josa(no.join(', '), '은는')} 제안을 거절했다.` : '') };
   },
@@ -3091,7 +3136,7 @@ function coMcnYear(s, t) {
 // 계약 만료: 크리에이터가 남을지 정한다 (회사 몫을 낮춰 붙잡을 수 있다)
 // v196: 발굴 팀장이 붙잡으면 조금 더 남는다 (스카우트 100이면 +약 17%p)
 function coMcnStay(s, t, x, cut) { const g = x.yt.subs / Math.max(1, x.co.subs0); return U.clamp(0.35 + U.clamp((g - 1) * 0.5, -0.3, 0.35) + coTier(t, 'mcn') * 0.08 + t.f.mcn.rep / 200 - (cut - 0.2) * 1.5 - Math.max(0, Math.log10(x.yt.subs) - 5.5) * 0.35 + 0.28 * coHHPers(s, 'mcn'), 0.05, 0.95); }
-function coMcnRelease(s, t, x, to) { t.crs = t.crs.filter(id => id !== x.id); x.co = null; x.yt.mcn = to || null; }
+function coMcnRelease(s, t, x, to) { t.crs = t.crs.filter(id => id !== x.id); x.co = null; coMcnMove(s, x, to); }
 E({
   id: 'co_mrenew', cat: 'MCN', title: (s, d) => `${mcnCrName(s.people[d.id] || { yt: { ch: '' } })} 계약 만료`, tag: 'career',
   cond: s => coOn(s),
@@ -4907,9 +4952,8 @@ function hireMake(s, d) {
     for (const x of TR) { const m = am[x.id] || U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * Math.min(m, 30); delete x.co.re; t.tr.push(x.id); }
   } else if (f === 'mcn') {
     staff('edit', null, k);
-    const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], L = people(s, x => x.alive && x.yt && d.mcn && x.yt.mcn === d.mcn && !x.co).slice(0, want);
-    for (let i = 0; i < want * 3 && L.length < want; i++) { const x = coMcnCand(s, t); if (!x.co && !L.includes(x)) L.push(x); }
-    for (const x of L) { const cut = coMcnCut(t, x, 0.25); x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: U.int(4, 24), months: 24, since: s.t - U.int(1, 20), subs0: x.yt.subs }; x.yt.mcn = 'me'; x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(x.id); }
+    const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], L = coMcnScout(s, t, want, d.mcn);
+    for (const x of L) { const cut = coMcnCut(t, x, 0.25); x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: U.int(4, 24), months: 24, since: s.t - U.int(1, 20), subs0: x.yt.subs }; coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(x.id); }
   } else staff('pd', null, 1);
   t.peakF = Math.max(0, ...t.groups.map(g => g.peakF || 0));
   // v241: 회사 규모 · 사람에 맞는 사옥을 만든다 (위의 rooms = 예전 연습실 단계는 그 등급의 특기 연습실이 된다). 임대료 · 방 유지비가 꼭 나가는 돈에 들어가게 자본금 계산보다 먼저
@@ -5097,7 +5141,7 @@ function hireEnd(s, why) {
   for (const g of t.groups) if (g.debuted && !g.proj && coGF(g) === 'music') coNpcBack(s, g, nag);
   for (const x of coP(s, t.tr.concat(...t.groups.map(g => g.members)))) x.co = null;
   for (const x of coStaff(s)) x.co = null;
-  for (const x of coCrs(s)) { x.co = null; x.yt.mcn = H.mcn || null; }
+  for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, H.mcn); }
   t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = [];
   t.st = 'ended'; t.closed = calY(s); t.endNote = `${t.name} CEO (${why})`;
   s.cd.ceoOffer = s.t + HIRE_CD;
