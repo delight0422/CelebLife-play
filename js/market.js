@@ -955,7 +955,9 @@ function mktEPlan(s, mk, m0) {
   if (c.length < 2) return null;
   const wr = typeof msPick === 'function' && s.w.ms && s.w.ms.t ? msPick(s, 't', 2) : null;
   mk.eq = (mk.eq || 0) + 1;
-  const e = { id: 'e' + mk.eq, n: tvShowTitle(g), bc, g, t0: s.t - (m0 || 0), m: m0 || 0, life: U.int(MKE.life[0], MKE.life[1]), c, wr: wr ? wr.id : 0 };
+  //   v344: 지금 방송 중인 프로그램과 같은 제목은 다시 짓는다 (tvShowTitle의 freshName은 업계 예능 제목을 보지 않는다 — 봇에서 같은 제목 둘이 함께 방송됨)
+  let nm = tvShowTitle(g); for (let i = 0; i < 20 && mk.E.some(x => x.n === nm); i++) nm = tvShowTitle(g);
+  const e = { id: 'e' + mk.eq, n: nm, bc, g, t0: s.t - (m0 || 0), m: m0 || 0, life: U.int(MKE.life[0], MKE.life[1]), c, wr: wr ? wr.id : 0 };
   mk.E.push(e);
   return e;
 }

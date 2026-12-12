@@ -567,13 +567,27 @@ const AGENCIES = [
   { id: 'lum', n: '루미에르 엔터테인먼트', tier: 3, eq: 3, thr: 39, mkt: 'kr', kind: 'music', cut: 0.65, plan: 95, con: '보컬 명가' },
   { id: 'apex', n: '에이펙스 뮤직', tier: 3, eq: 3, thr: 39, mkt: 'kr', kind: 'music', cut: 0.65, plan: 85, con: '퍼포먼스 명가' },
   { id: 'bw', n: '블루웨이브 엔터', tier: 3, eq: 3, thr: 39, mkt: 'kr', kind: 'music', cut: 0.6, plan: 75, con: '힙합 명가' },
+  // v344 (14-7): 업계 아이돌 그룹 56 → 112팀에 맞춰 한국 음악 기획사도 10 → 20곳 (대형 3 · 중형 4 · 소형 3 — 예전 열 곳과 같은 크기 비율 · 같은 특징 나눔)
+  //   대형 셋은 예전처럼 보컬 · 춤 · 랩으로 하나씩. 이름은 CO_POOL(폐업 뒤 새 회사 이름)에 없는 이름이라 예전 저장에서 새로 생긴 회사와 겹치지 않는다
+  //   연습생 자리(npc.js TP.tr)는 회사 크기마다 그대로라 성별마다 53 → 106석 (모두 212석)
+  //   크기 차례를 지키려고 크기마다 옛 회사 바로 뒤에 둔다 — 처음 세계(tpInit)와 달마다(tpAgMonth) 이 차례로 연습생을 데려간다 (큰 회사가 먼저 · 켄고 검수). 새 대형 셋의 문턱도 v227대로 셋이 같다 (38)
+  { id: 'srn', n: '세레나데 엔터테인먼트', tier: 3, eq: 3, thr: 38, mkt: 'kr', kind: 'music', cut: 0.65, plan: 90, con: '보컬 명가' },
+  { id: 'kin', n: '키네틱 뮤직', tier: 3, eq: 3, thr: 38, mkt: 'kr', kind: 'music', cut: 0.6, plan: 80, con: '퍼포먼스 명가' },
+  { id: 'stc', n: '붐박스 엔터', tier: 3, eq: 3, thr: 38, mkt: 'kr', kind: 'music', cut: 0.6, plan: 78, con: '힙합 명가' },
   { id: 'hn', n: '하이노트 엔터', tier: 2, eq: 2, thr: 30, mkt: 'kr', kind: 'music', cut: 0.55, plan: 70, con: '보컬 그룹' },
   { id: 'mo', n: '모먼트 엔터', tier: 2, eq: 2, thr: 29, mkt: 'kr', kind: 'music', cut: 0.55, plan: 55, con: '감성 발라드' },
   { id: 'sb', n: '새벽별 엔터', tier: 2, eq: 2, thr: 27, mkt: 'kr', kind: 'music', cut: 0.5, plan: 65, con: '걸크러시' },
   { id: 'ot', n: '오렌지트리 뮤직', tier: 2, eq: 2, thr: 28, mkt: 'kr', kind: 'music', cut: 0.5, plan: 45, con: '밴드 사운드' },
+  { id: 'ebw', n: '은방울 엔터', tier: 2, eq: 2, thr: 29, mkt: 'kr', kind: 'music', cut: 0.55, plan: 62, con: '보컬 그룹' },
+  { id: 'nol', n: '노을빛 뮤직', tier: 2, eq: 2, thr: 28, mkt: 'kr', kind: 'music', cut: 0.5, plan: 58, con: '감성 발라드' },
+  { id: 'hjm', n: '흑장미 엔터', tier: 2, eq: 2, thr: 28, mkt: 'kr', kind: 'music', cut: 0.55, plan: 60, con: '걸크러시' },
+  { id: 'amp', n: '앰프하우스 뮤직', tier: 2, eq: 2, thr: 27, mkt: 'kr', kind: 'music', cut: 0.5, plan: 50, con: '밴드 사운드' },
   { id: 'dt', n: '도토리 엔터', tier: 1, eq: 1, thr: 20, mkt: 'kr', kind: 'music', cut: 0.5, plan: 30, con: '신인 발굴' },
   { id: 'jb', n: '작은방 스튜디오', tier: 1, eq: 1, thr: 18, mkt: 'kr', kind: 'music', cut: 0.45, plan: 65, con: '자체 제작' },
   { id: 'bd', n: '반딧불 엔터', tier: 1, eq: 1, thr: 21, mkt: 'kr', kind: 'music', cut: 0.5, plan: 45, con: '힙합' },
+  { id: 'pgs', n: '풋사과 엔터', tier: 1, eq: 1, thr: 19, mkt: 'kr', kind: 'music', cut: 0.5, plan: 40, con: '신인 발굴' },
+  { id: 'shp', n: '손편지 뮤직', tier: 1, eq: 1, thr: 18, mkt: 'kr', kind: 'music', cut: 0.45, plan: 55, con: '자체 제작' },
+  { id: 'brk', n: '벽돌담 엔터', tier: 1, eq: 1, thr: 20, mkt: 'kr', kind: 'music', cut: 0.5, plan: 35, con: '힙합' },
   { id: 'aoz', n: '아오조라 프로덕션 (일본)', tier: 2, eq: 2, thr: 30, mkt: 'jp', kind: 'music', cut: 0.6, needJp: 25, plan: 60, con: '애니송' },
   { id: 'hina', n: '히나타 뮤직 (일본)', tier: 3, eq: 3, thr: 38, mkt: 'jp', kind: 'music', cut: 0.65, needJp: 32, plan: 80, con: '정통 J-POP' },
   { id: 'north', n: 'Northline Records (미국)', tier: 3, eq: 3, thr: 38, mkt: 'us', kind: 'music', cut: 0.6, needEn: 32, soloOnly: true, plan: 80, con: '팝 솔로' },
