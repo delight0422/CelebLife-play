@@ -767,7 +767,7 @@ function schAud(s) {
       const a = p.startsWith('ag:') ? AG[p.slice(3)] : null;
       if (!a || a.kind !== 'music' || a.mkt !== 'kr' || tpMine(s, a)) continue;
       for (const g of ['여', '남']) {
-        const n = Math.min(SCH_AU.n - (D[id + '.' + a.id + '.' + g] || 0), TP.tr[a.tier] - (R[a.id + '.' + g] || 0));
+        const n = Math.min(SCH_AU.n - (D[id + '.' + a.id + '.' + g] || 0), tpSeats(s, a) - (R[a.id + '.' + g] || 0));
         if (n > 0) for (const r of tpPick(s, 'idol', g, n, a.tier, SCH_AU.h, r => !!r.hs && r.hs[0] === id && ys - r.hs[2] >= 0 && ys - r.hs[2] <= 2, null, a.mkt, true)) schJoin(s, r, a, 0, sc, R);
       }
     }
@@ -814,7 +814,7 @@ function schCast(s, L, how) {
     if (r.k !== 'idol' || r.ag || r.m || s.people[r.id] || a0 < TP.age.idol[0] || a0 > TP.age.idol[1]) continue;
     const h = r.hs, g = h ? ys - h[2] + 1 : 0, sc = g >= 1 && g <= 3 ? s.w.S[h[0]] : null, p0 = typeof why === 'number' ? SCH_CS.p[why] : SCH_CS[why];
     for (const a of U.shuffle(A.slice()).sort((p, q) => q.tier - p.tier)) {
-      if (TP.tr[a.tier] - (R[a.id + '.' + r.g] || 0) <= 0) continue;
+      if (tpSeats(s, a) - (R[a.id + '.' + r.g] || 0) <= 0) continue;
       if (!U.chance(Math.min(1, p0 * SCH_CS.t[a.tier] * (sc && sc.pa.includes('ag:' + a.id) ? SCH_CS.pa : 1)))) continue;
       if (a.tier === 1 && !U.chance(SCH_CS.ac)) continue;
       schJoin(s, r, a, how, sc, R);

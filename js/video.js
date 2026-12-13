@@ -295,7 +295,7 @@ function projChoices(s, ps, onPass) {
   const tier = trackOn(s, 'actor') ? s.tracks.actor.tier : 0, cut = trackOn(s, 'actor') ? s.tracks.actor.cut : 0;
   return ps.map(pj => ({
     t: `「${pj.title}」 ${pjLabel(pj)}`, tr: pj.genre === s.trendTV.drama,
-    h: `${pj.co && !PJ_TYPES[pj.tk].mv ? pj.co + ' · ' : ''}${pj.ot ? '극장 없이 OTT 공개 · ' : ''}붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - cut)), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
+    h: `${pj.co && !PJ_TYPES[pj.tk].mv ? pj.co + (typeof wcoCoTag === 'function' ? wcoCoTag(s, pj.co, 1) : '') + ' · ' : ''}${pj.ot ? '극장 없이 OTT 공개 · ' : ''}붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - cut)), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
     f: s => {
       //   v336: 실제 작품의 자리면 그 배역을 맡는 사람이 나온다 (market.js mktVHolder)
       const hn = typeof mktVHolder === 'function' ? mktVHolder(s, pj) : '';
@@ -329,7 +329,7 @@ E({
 });
 INBOX.cast_offer = {
   ic: '🎬',
-  text: (s, m) => { const pj = m.d.pj; return `${m.from}에서 ${pjKn(pj)} 「${pj.title}」 ${ROLE_N[pj.ri]}${pj.teacher ? " (교사)" : ""} 역할을 제안했다. 오디션 없이 바로 들어간다.\n\n${pj.genre}${pj.ot ? ' · 극장 없이 OTT 공개' : ''} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - (s.tracks.actor.cut || 0))), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`; },
+  text: (s, m) => { const pj = m.d.pj; return `${m.from}${typeof wcoCoTag === 'function' ? wcoCoTag(s, m.from, 1) : ''}에서 ${pjKn(pj)} 「${pj.title}」 ${ROLE_N[pj.ri]}${pj.teacher ? " (교사)" : ""} 역할을 제안했다. 오디션 없이 바로 들어간다.\n\n${pj.genre}${pj.ot ? ' · 극장 없이 OTT 공개' : ''} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - (s.tracks.actor.cut || 0))), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`; },
   ch: (s, m) => [
     { t: '수락한다', ok: s => trackOn(s, 'actor') && !s.tracks.actor.proj && (typeof mktVFree !== 'function' || mktVFree(s, m.d.pj)), h: !trackOn(s, 'actor') ? '지금은 배우 일을 하고 있지 않다' : s.tracks.actor.proj ? '지금 다른 작품을 찍고 있다' : typeof mktVFree === 'function' && !mktVFree(s, m.d.pj) ? '그 배역은 이미 다른 배우가 맡았다' : '', f: s => startProject(s, m.d.pj) },
     { t: '거절한다', f: () => `${m.from}의 배역 제안을 거절했다.` },

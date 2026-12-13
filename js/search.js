@@ -153,6 +153,8 @@ function srPHTML(s, id) {
   if (r && r.m && r.m !== 'kr') R.push(['나라', SR_MKT[r.m] || r.m]);
   const sk = (r && r.sk) || null;
   if (!x && sk) { const ks = Object.keys(sk).filter(k => k !== 'study' && k !== 'edu' && SKILLS[k] && sk[k][0] >= 5).sort((a, b) => sk[b][0] - sk[a][0]).slice(0, SR.sk); if (ks.length) R.push(['잘하는 것', ks.map(k => SKILLS[k].n).join(' · ')]); }
+  //   v351: 경영 성향 (회사 대표 · 전 대표 · 경영인 — worldco.js wcoTdOf. 대표가 되면 그 회사의 운영 성향)
+  if (r && typeof wcoTdOf === 'function' && wOn(s) && (r.td || r.sj === 'x' || (r.ps && r.ps[3] === 'wceo'))) R.push(['경영 성향', WCO_TD[wcoTdOf(s, r)]]);
   let h = `<div class="pinfo"><div class="pi-h">${pAvHTML({ name: nm, g: z.g }, true)}<div><div class="pi-name">${U.esc(nm)} <span class="gchip ${z.g === '여' ? 'f' : 'm'}">${z.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(now || '')}</div></div></div>` + infoTable(R);
   const aw = z.aw || (r && r.aw) || [];
   if (aw.length) h += srSec('대회 상', aw.length) + `<ul class="sr-ul">${aw.slice().sort((a, b) => b - a).map(c => `<li>${U.esc(srAwLine(c))}</li>`).join('')}</ul>`;
@@ -172,7 +174,7 @@ function msCrSub(s, b) { const L = srRec(s, b[0]), r = L && L.r; if (r && r.sj) 
 function srNHTML(s, id) {
   const n = npcOn(s) ? s.npc.L.find(z => z.id === id) : null;
   if (!n) return `<p class="empty">지금 업계 목록에 없어요.</p>`;
-  const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag || '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', srPop(n.pop || 0)]];
+  const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag ? n.ag + (typeof wcoCoTag === 'function' ? wcoCoTag(s, n.ag) : '') : '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', srPop(n.pop || 0)]];
   //   v330: 가수 · 팀의 기록 (대표곡 · 차트 1위 · 음악방송 1위 · 수상 — market.js mktNRows)
   if (typeof mktNRows === 'function' && NPC_FANM[n.f]) for (const r of mktNRows(s, n)) R.push(r);
   //   v333: 배우 · 성우의 출연작 · 데뷔작 (market.js mktVRows)

@@ -337,7 +337,7 @@ function mktChartHTML(s) {
 function mktNHTML(s, id) {
   const n = typeof npcBy === 'function' ? npcBy(s, id) : null;
   if (!n) return mktChartHTML(s);
-  const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag || '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', typeof srPop === 'function' ? srPop(n.pop || 0) : `${Math.round(n.pop || 0)}`]].concat(mktNRows(s, n));
+  const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag ? n.ag + (typeof wcoCoTag === 'function' ? wcoCoTag(s, n.ag) : '') : '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', typeof srPop === 'function' ? srPop(n.pop || 0) : `${Math.round(n.pop || 0)}`]].concat(mktNRows(s, n));
   return `<button type="button" class="btn sm ghost back-btn" data-mkchart>← 차트</button><div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>${infoTable(R)}</div>`;
 }
 
@@ -382,7 +382,9 @@ function mktVUk(s) {
   return MKT_UK.L;
 }
 // 출연진 고르기 (출연진 한 칸: [세계 사람 번호, 주연인가, 업계 기록 id — 무명이면 0, 무명이면 이름])
-function mktVCast(s, K, busy, N, UK) {
+// v351: um — 맡은 제작사의 운영 성향이 무명 주연 · 조연급 주연을 발탁하는 배수 (worldco.js WCO_TDB.uk — 같은 분야 평균으로 나눈 값)
+function mktVCast(s, K, busy, N, UK, um) {
+  um = um || 1;
   const y = calY(s), Q = MKV.yr[K.f], C = [], no = [], ps = n => n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1, ALL = npcList(s, K.f);
   const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
   const pool = (lead, over) => ALL.filter(n => n.ph !== 'rest' && !busy.has(n.id) && n.pi && s.w.P[n.pi[0]] && s.w.P[n.pi[0]].st !== 2 && !C.some(c => c[2] === n.id) && (over || mktVCnt(n, y) < Q) && (lead || over || (n.pop || 0) < thr));
@@ -390,14 +392,14 @@ function mktVCast(s, K, busy, N, UK) {
   const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && !s.people[r.id] && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
   const put = (n, lead) => { n.wy = [y, mktVCnt(n, y) + 1]; busy.add(n.id); C.push([n.pi[0], lead ? 1 : 0, n.id]); };
   for (let i = 0; i < MKV.lead; i++) {
-    const uk = U.chance(MKV.uk.lead) ? free(18, 40) : null;
+    const uk = U.chance(Math.min(0.5, MKV.uk.lead * um)) ? free(18, 40) : null;
     if (uk) { C.push([uk.id, 1, 0, uk.n]); continue; }
     let P = pool(true);
     const g0 = C.length && s.w.P[C[0][0]] ? s.w.P[C[0][0]].g : null, G = g0 ? P.filter(n => n.g !== g0) : [];
     //   v334: 주연은 주연급 (인기 위쪽 top명)에서 — 열에 한 번은 조연급에서 (발탁). 주연급에 맡을 사람이 없을 때도 조연급에서
     //     발탁은 조연급 안에서 고른다 (켄고 검수: 누구나에서 인기로 고르면 발탁 자리도 거의 주연급이 가져가 조연급의 주연이 5%뿐이었다)
     const top = n => (n.pop || 0) >= thr, T = P.filter(top), TG = G.filter(top), S2 = P.filter(n => !top(n)), SG = G.filter(n => !top(n));
-    if (S2.length && (!T.length || U.chance(MKV.up))) P = SG.length ? SG : S2;
+    if (S2.length && (!T.length || U.chance(Math.min(0.6, MKV.up * um)))) P = SG.length ? SG : S2;
     else if (T.length) P = TG.length ? TG : T;
     if (P.length) put(U.wpick(P, n => Math.pow((n.pop || 0) + 5, 2) * ps(n)), true);
     else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2)), true); }
@@ -413,15 +415,23 @@ function mktVCast(s, K, busy, N, UK) {
   return C;
 }
 // 새 작품 하나를 기획한다 (at: 공개하는 달을 정해 줄 때 — 처음 채울 때)
-function mktVPlan(s, mk, k, busy, sbusy, N, at, UK) {
+// v351: 규모 (v.lv — 세계 규모 분포 그대로)를 먼저 정하고 바로 맡을 제작사를 고른다 (worldco.js wcoProdPick — 운영 성향이 좋아하는 규모). 그 제작사의 운영 성향 · 헤드헌터로
+//   유행 장르를 고르는 몫 (WCO_TDB.tp — 같은 분야 평균으로 나눈 값) · 스태프를 몇 명 보고 고르나 (wcoStaffK — 헤드헌터 스카우트) · 무명 주연 발탁 (mktVCast um)
+//   cn0: 그 제작사가 맡는 작품으로 (제안 mktVOffer — 그 회사 작품이 없을 때. Codex 검수: 아무 제작사로 기획한 뒤 이름만 바꾸면 장르 · 스태프 · 발탁이 다른 회사의 것이었다)
+function mktVPlan(s, mk, k, busy, sbusy, N, at, UK, cn0) {
   const K = MKV.K[k], an = k === 'anime', tv = s.trendTV || {};
-  const g = an ? (typeof aniGenre === 'function' ? aniGenre(s) : U.pick(ANIME_TRENDS)) : U.chance(0.3) && tv.drama ? tv.drama : U.pick(DRAMA_TRENDS);
-  const d = msPick(s, an ? 'g' : 'v', 3, sbusy), S = d ? [d] : [], wr = an ? null : msPick(s, 'w', 3, sbusy.concat(S)), A = [];
+  const id = 'w' + (mk.vc = (mk.vc || 0) + 1).toString(36), lv = U.wpick(MKV.bud, x => x[1])[0];
+  //   v346: 이 작품을 맡을 제작사 (worldco.js wcoProdPick — 이름으로)
+  const cn = cn0 || (typeof wcoProdPick === 'function' ? wcoProdPick(s, k, lv, id) : null), ck = cn && typeof wcoKeyC === 'function' ? wcoKeyC(s, cn) : null;
+  const tm = ck ? wcoTdM(s, ck, 'tp') : 1, sk = n => ck ? wcoStaffK(s, ck, n) : n;
+  //   애니는 anime.js aniGenre와 같은 몫 (0.4)에 제작사 성향 (Codex 검수: 애니 제작사의 성향이 빠져 있었다)
+  const g = an ? (U.chance(Math.min(0.9, 0.4 * tm)) && tv.anime ? tv.anime : U.pick(ANIME_TRENDS)) : U.chance(Math.min(0.9, 0.3 * tm)) && tv.drama ? tv.drama : U.pick(DRAMA_TRENDS);
+  const d = msPick(s, an ? 'g' : 'v', sk(3), sbusy), S = d ? [d] : [], wr = an ? null : msPick(s, 'w', sk(3), sbusy.concat(S)), A = [];
   if (wr) S.push(wr);
-  if (an) for (let i = 0; i < 2; i++) { const r = msPick(s, 'a', 2, sbusy.concat(S)); if (r) { A.push(r.id); S.push(r); } }
+  if (an) for (let i = 0; i < 2; i++) { const r = msPick(s, 'a', sk(2), sbusy.concat(S)); if (r) { A.push(r.id); S.push(r); } }
   for (const r of S) sbusy.push(r);
   const dl = d ? mktVLv(s, d.id, 'direct') : 40, q0 = wr ? mktVLv(s, wr.id, 'script') : d ? dl * 0.6 + (mktVLv(s, d.id, 'script') || dl * 0.8) * 0.4 : 45;
-  const v = { id: 'w' + (mk.vc = (mk.vc || 0) + 1).toString(36), k, n: an ? animeTitle(g) : dramaTitle(g), g, q: Math.round(U.clamp(q0 + U.normal(0, 8), 20, 98)), lv: U.wpick(MKV.bud, x => x[1])[0], d: d ? d.id : null, t0: s.t };
+  const v = { id, k, n: an ? animeTitle(g) : dramaTitle(g), g, q: Math.round(U.clamp(q0 + U.normal(0, 8), 20, 98)), lv, d: d ? d.id : null, t0: s.t };
   if (wr) v.wr = wr.id;
   if (A.length) v.a = A;
   //   v348: 애니의 종류 (TV · OTT · 극장판 — MKV.ak). 작품 번호로 정한 난수 (npcSeeded — 게임 난수의 차례를 밀지 않게)
@@ -430,12 +440,10 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK) {
   if (k === 'film' && npcSeeded(s.w.id + ':ot:' + v.id, () => U.chance(MKV.otFilm))) v.ot = 1;
   const air = mktVAir(v);
   v.at = at != null ? at : s.t + K.m + air;
-  //   v346: 이 작품을 맡을 제작사 (worldco.js wcoProdPick — 이름으로)
-  const cn = typeof wcoProdPick === 'function' ? wcoProdPick(s, k, v.lv, v.id) : null;
   if (cn) v.cn = cn;
   //   촬영이 끝나는 달: 기획한 달 + bz (처음 채울 때는 공개하는 달에서 거꾸로 — 이미 촬영이 끝난 작품의 출연진은 묶이지 않는다)
   v.sh = Math.max(s.t, v.at - air - K.m + K.bz);
-  v.c = mktVCast(s, K, busy, N, UK);
+  v.c = mktVCast(s, K, busy, N, UK, ck ? wcoTdM(s, ck, 'uk') : 1);
   mk.V.push(v);
   return v;
 }
@@ -568,7 +576,7 @@ function mktVFill(s, mk) {
 //   자리: 거는 곳마다 최근 12개월 (w)에 거는 작품 수 (data.js DISTRIBUTORS sl) — 공개하는 달을 품는 어느 12개월에도 넘지 않는다. 업계 작품과 내 회사 작품이 나눈다
 //     v349: 내 회사 작품은 기획 때 자리를 잡는다 (그때 다 찬 곳은 못 고른다 · 공개를 미루거나 · 거는 곳 없이 먼저 만들어 다 만든 뒤 찾는다 — studio.js co_vdist · co_vshelf. 창고 · OTT 직행 · 무산은 업계와 같은 눈금)
 //     따로 적어 두지 않는다: 업계 작품 목록 (v.di — 공개한 작품은 MKV.keep달 남는다)과 내 회사가 만드는 작품 (studio.js coPjAt)에서 그때그때 센다
-//   심사: 공개 ld달 전 (드라마 한 달 · 그 밖 두 달 — 촬영 · 작화를 마칠 때). 이달 심사할 작품을 점수 순으로 줄 세워, 하나씩 자리가 남은 가장 큰 곳에 (같은 크기면 자리가 더 빈 곳 · 목록 순서)
+//   심사: 공개 ld달 전 (드라마 한 달 · 그 밖 두 달 — 촬영 · 작화를 마칠 때). 이달 심사할 작품을 점수 순으로 줄 세워, 하나씩 자리가 남은 가장 큰 곳에 (같은 크기면 남은 자리 + 운영 성향 궁합 · 최근 함께 흥행한 제작사 — v351 mktVPick · 목록 순서)
 //     문턱 때문에 자리를 비워 두지 않는다. 심사 점수 = 기대 점수 (운을 뺀 점수 — mktVScore est) + 제작 규모 × 4 + (제작사 크기 − 1) × 4 + 마케터 × 8 (내 회사가 거는 곳을 찾을 때 studio.js coVDistP와 같은 조각)
 //     기대 점수가 바닥 (flo) 아래인 작품은 어디서도 받지 않는다 (무산의 길 — 드물게: 잰 기대 점수는 아래 1%가 47 · 가운데 63, 한 해 60편쯤에서 두세 해에 한 편꼴)
 //   못 따면 창고 (v.sk 들어간 달): 다음 달 다시. 묵을수록 점수가 깎이고 (st — 낡아 보임, 공개할 때도), dump달부터는 OTT 직행도 (OTT 수입 × df), max달이 지나면 무산
@@ -603,10 +611,11 @@ function mktSlotRoom(s, D, sk, a, skip) {
   for (let w0 = a - w + 1; w0 <= a; w0++) r = Math.min(r, cap - L.filter(x => x >= w0 && x < w0 + w).length);
   return r;
 }
-// 자리가 남은 가장 큰 곳 (같은 크기면 자리가 더 빈 곳 · 목록 순서). 없으면 null
+// 자리가 남은 가장 큰 곳 (같은 크기면 남은 자리 + 운영 성향 궁합 · 최근 함께 흥행한 제작사 (v351 — worldco.js wcoDistFit)가 큰 곳 · 목록 순서). 없으면 null
 function mktVPick(s, v, sk, a) {
   let B = null, br = 0;
-  for (const D of distOf(sk)) { const r = mktSlotRoom(s, D, sk, a, v); if (r > 0 && (!B || D.tier > B.tier || (D.tier === B.tier && r > br))) { B = D; br = r; } }
+  //   v351: 같은 크기 안에서는 남은 자리 + 운영 성향 궁합 · 최근 함께 흥행한 제작사 (worldco.js wcoDistFit)
+  for (const D of distOf(sk)) { const r = mktSlotRoom(s, D, sk, a, v); if (r <= 0) continue; const f = r + (typeof wcoDistFit === 'function' ? wcoDistFit(s, D, v) : 0); if (!B || D.tier > B.tier || (D.tier === B.tier && f > br)) { B = D; br = f; } }
   return B;
 }
 // v350: 그 작품을 기다리는 내 결과 창들 (배우 actor_res — 주연 · 조연 · 단역, 감독 dir_res)
@@ -795,7 +804,9 @@ function mktAniFilmAud(sc, promo, pow, mkc) { return Math.min(MKF.aniCap, Math.r
 // 업계 영화의 홍보: { lv 적게 0 · 보통 1 · 크게 2, w 홍보비, pow 배급 힘, mkc 마케터 실력 곡선 } (같은 작품은 늘 같게 — 작품 id에서 정한 난수)
 function mktFilmPr(s, v) {
   const k = v.cn && typeof wcoKeyOf === 'function' ? wcoKeyOf(v.cn) : null, c = k && s.w.C ? s.w.C[k] : null, pp = c && c.pp != null ? c.pp : 1, D = v.di && DIST[v.di];
-  const lv = npcSeeded(s.w.id + ':wpr:' + v.id, () => U.chance(MKF.pick) ? pp : U.pick([0, 1, 2].filter(x => x !== pp)));
+  //   v351: 올해 기조 (worldco.js wcoJudge) — 긴축이면 한 단계 덜, 확장이고 대작 (규모 2 · 3)이면 한 단계 더.
+  //     한 번 정한 홍보 (v.pr — 처음 성적을 낼 때)는 그대로 (1월에 기조가 바뀌어도 공개 · 내 결과 창이 같은 값 — 봇 시험 57)
+  const l0 = npcSeeded(s.w.id + ':wpr:' + v.id, () => U.chance(MKF.pick) ? pp : U.pick([0, 1, 2].filter(x => x !== pp))), lv = v.pr != null ? v.pr : c && c.st && !(typeof wcoMine === 'function' && wcoMine(s, k)) ? U.clamp(l0 + (c.st < 0 ? -1 : v.lv >= 2 ? 1 : 0), 0, 2) : l0;
   const mkc = c && c.mk && typeof coHHc === 'function' ? coHHc(mktVLv(s, c.mk, 'biz')) : 0;
   return { lv, w: Math.round(((v.k === 'anime' ? A_KIND : V_KIND).film.bud[v.lv] || 0) * MKF.pr[lv] / 1e6) * 1e6, pow: D ? DIST_T[D.tier].pow : 1, mkc };
 }
@@ -887,6 +898,7 @@ function mktVOffer(s, tk, ri, g, used, co) {
   const ck = co && typeof wcoKeyOf === 'function' ? wcoKeyOf(co) : null;
   if (co && !(ck && ck.split(':')[0] === (tk === 'anime' ? 'ani' : 'prod') && !wcoMine(s, ck))) co = null;
   const L = mk.V.filter(ok), L2 = co ? L.filter(v => v.cn === co) : L;
+  //   v351: 다른 회사 작품을 따낼 때 그 회사의 성향에 맞는 규모로 고르는 것 (worldco.js wcoLvW)은 v355 (내가 소속일 때 받는 작품이 바뀐다 — Codex 검수)
   let v = L2.length ? U.pick(L2) : L.length ? U.pick(L) : null;
   if (v && co) v.cn = co;
   if (!v) {
@@ -895,7 +907,7 @@ function mktVOffer(s, tk, ri, g, used, co) {
     x[1]++;
     const N = {}, B = mktVBusy(s, mk);
     for (const n of s.npc.L) N[n.id] = n;
-    v = mktVPlan(s, mk, tk, B[0], B[1], N, null, mktVUk(s));
+    v = mktVPlan(s, mk, tk, B[0], B[1], N, null, mktVUk(s), co || null);
     if (co) v.cn = co;
     if (!ok(v)) return null;
   }
@@ -1545,8 +1557,13 @@ function mktBMcnMove(s, r, R) {
   if (!ok.length || R() >= (cur ? 0.08 : 0.3)) return;
   const top = Math.max(...ok.map(a => a.tier));
   if (cur && cur.tier >= top) return;
-  const C = ok.filter(a => a.tier === top), a = C[Math.floor(R() * C.length) % C.length];
+  //   v351: 같은 크기 MCN 가운데 운영 성향 (큰 채널 · 작은 채널) · 헤드헌터 설득력 · 평판으로 (worldco.js wcoAgW — 구독자 1만이면 인기 30 · 30만이면 50으로 본다)
+  const C = ok.filter(a => a.tier === top), W = C.map(a => typeof wcoAgW === 'function' ? wcoAgW(s, a, { pop: 30 + 20 * U.clamp((Math.log10(Math.max(1, sb)) - 4) / 1.5, 0, 1) }) : 1);
+  let u = R() * W.reduce((p, x) => p + x, 0), i = 0;
+  while (i < C.length - 1 && (u -= W[i]) >= 0) i++;
+  const a = C[i];
   r.yc[4] = a.id;
+  if (typeof wcoAc === 'function') wcoAc(s, 'ag:' + a.id, 0);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.mcn !== 'me') x.yt.mcn = a.id;
 }

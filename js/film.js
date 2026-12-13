@@ -188,7 +188,7 @@ function dirChoices(s, ps) {
     const wr = pj.writer === 'me' ? '내 각본' : `각본 ${grade5(me(s), pj.q, 'q', 'script')}`;
     return {
       t: `「${pj.title}」 ${dirLabel(pj)}`, tr: pj.genre === s.trendTV.drama,
-      h: pj.tk === 'short' ? `제작비 ${fmtWon(pj.cost)} (내 돈) · 촬영 1개월 · ${wr} · ${dmHint(s, pj.genre, pj.tk)}${s.money < pj.cost ? ' · 돈이 모자라다' : ''}` : `${pj.co} · ${pj.ot ? '극장 없이 OTT 공개 · ' : ''}맡을 가능성 ${fmtPct(pj.p)} · 연출료 약 ${pjPayH(pj.fee, DIR_PJ[pj.tk].months)} · 촬영 ${DIR_PJ[pj.tk].months}개월 · ${wr} · ${dmHint(s, pj.genre, pj.tk)}`,
+      h: pj.tk === 'short' ? `제작비 ${fmtWon(pj.cost)} (내 돈) · 촬영 1개월 · ${wr} · ${dmHint(s, pj.genre, pj.tk)}${s.money < pj.cost ? ' · 돈이 모자라다' : ''}` : `${pj.co}${typeof wcoCoTag === 'function' ? wcoCoTag(s, pj.co, 1) : ''} · ${pj.ot ? '극장 없이 OTT 공개 · ' : ''}맡을 가능성 ${fmtPct(pj.p)} · 연출료 약 ${pjPayH(pj.fee, DIR_PJ[pj.tk].months)} · 촬영 ${DIR_PJ[pj.tk].months}개월 · ${wr} · ${dmHint(s, pj.genre, pj.tk)}`,
       ok: s => s.money >= (pj.cost || 0),
       f: s => U.chance(pj.p) ? startDirProject(s, pj) + fx(s, { stress: -3 }) : `${pj.co}에서 ${typeof mktVHolder === 'function' && mktVHolder(s, pj) ? mktVHolder(s, pj) + ' 감독' : '다른 감독'}을 골랐다.` + fx(s, { stress: 2 * pm(s, 'loseStress') }),
     };
