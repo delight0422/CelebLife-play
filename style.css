@@ -206,6 +206,9 @@ h2 .sk-cnt { vertical-align: middle; margin-left: var(--sp-1); }
 .ck-row .ck-t { display: block; font-weight: 700; font-size: var(--fs-3); }
 .ck-row .ck-h { display: block; font-size: var(--fs-2); color: var(--muted); margin-top: 2px; }
 .p-intro { color: var(--ink2); font-size: var(--fs-3); margin: 0 0 var(--sp-3); }
+/* v350: 직업 창 제목 — 이름 뒤에 작은 글씨로 직업 이름 · 경력 탭에서 지금 만드는 · 공개 예정 줄 */
+.jt-job { font-size: .62em; font-weight: 500; color: var(--ink2); margin-left: 8px; }
+tr.car-now td { background: #f6f3ff; }
 .sec-h { font-weight: 800; margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-3); display: flex; align-items: center; gap: var(--sp-2); cursor: default; }
 .sec-h.tog { cursor: pointer; }
 /* v196 백과사전 하위 분류 (트리 둘째 단) */

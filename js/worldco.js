@@ -603,9 +603,19 @@ function wcoWorkCost(s, v, N) {
   const ru = an ? 1e5 : 1e6, dr = v.d && s.w.P[v.d], dl = v.d ? mktVLv(s, v.d, 'direct') : 40, df = dr && typeof msFame === 'function' ? msFame(dr, an ? 'g' : 'v') : 0;
   const up = cast + Math.round(K.script * (0.6 + (v.q || 50) / 100) / ru) * ru + (v.d ? Math.round((K.dir * (0.5 + dl / 80) + df * K.star * 0.3) * coFeeF(v.d) / ru) * ru : 0)
     + (an ? (v.a || []).reduce((a, id, i) => a + Math.round((i ? K.anim * (0.5 + mktVLv(s, id, 'art') / 100) : K.key * (0.5 + mktVLv(s, id, 'art') / 80)) * coFeeF(id) / 1e5) * 1e5, 0) : 0);
+  //   v350: 내가 맡은 자리 (주연 · 조연 · 단역 · 감독)의 출연료 · 연출료도 (내가 맡으면 그 자리가 비어 0원이었다 — 지어낸 돈). 내 소속사 몫은 그 소속사 장부로 (업계 배우와 같게)
+  //     몫은 촬영하며 실제로 뗀 만큼 그 소속사 이름으로 (pj.cutBy — video.js. Codex 검수). 예전 저장의 작품 (나눠 받기 전)은 지금 소속사 · 몫으로
+  let mine = 0;
+  for (const q of typeof mktVMyQ === 'function' ? mktVMyQ(s, v) : []) {
+    const pj = q.d.pj, fee = pj.fee > 0 ? pj.fee : 0, t = q.id === 'actor_res' ? s.tracks.actor : null;
+    mine += fee;
+    if (!t || !fee) continue;
+    const C = pj.cutBy || (pj.paid == null && t.cut > 0 && t.agN ? { [t.agN]: fee * t.cut } : {});
+    for (const n in C) { const A = C[n] > 0 ? wcoMoneyAt(s, n) : null; if (A) wcoBook(A, C[n], '소속 배우 출연료 몫'); }
+  }
   //   OTT 구매는 제작비 + 이 돈에 이윤을 얹는다 (공개할 때 — wcoWorkMoney)
-  v.up = up;
-  if (P) wcoBook(P, -(B + up), `${mktVKn(v)} 「${v.n}」 제작비 · 출연료`);
+  v.up = up + mine;
+  if (P) wcoBook(P, -(B + v.up), `${mktVKn(v)} 「${v.n}」 제작비 · 출연료`);
 }
 function wcoWorkMoney(s, v, sc, RS, N) {
   const an = v.k === 'anime', K = wcoVK(v);

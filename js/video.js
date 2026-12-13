@@ -39,7 +39,8 @@ function actorAgencies() { return AGENCIES.filter(a => a.kind === 'actor'); }
 // 음악 소속사(아이돌 그룹·솔로 계약)에 있으면 연기도 그 회사를 통해서 한다
 function musicAgOf(s) { const T = s.tracks; return T.idol.st === 'active' ? T.idol.ag : T.solo.st === 'signed' ? T.solo.ag : null; }
 // 성인이 된 뒤(19세~) 출연한 작품 수를 작품 기록에서 센다 (신인상 기준)
-function adultActWorks(s) { return (s.works || []).filter(w => ROLE_N.includes(w.by) && w.a >= 19).length; }
+//   v350: 무산된 작품 (w.scrap)은 세지 않는다
+function adultActWorks(s) { return (s.works || []).filter(w => ROLE_N.includes(w.by) && w.a >= 19 && !w.scrap).length; }
 // 배우를 시작한다. via: 'agency'(배우 소속사) · 'music'(음악 소속사를 통해) · 'indie'(무소속)
 function startActor(s, o = {}) {
   const old = s.tracks.actor, ag = o.ag ? AG[o.ag] : null, via = o.via || (ag ? 'agency' : 'indie');
@@ -77,7 +78,7 @@ function genProjects(s, tier, n) {
     const pp = U.clamp(U.sig((sc - demand) / 6), 0.03, 0.95);
     const dir = (W && mktVStaff(s, W.v.d, 'v')) || pickIndustry(s, '연출감독');
     const o = { title: T.mv ? songTitle() : W ? W.v.n : dramaTitle(genre), tk, ri, genre, demand, q, fee, p: pp, dir: dir.id, co: (x => W && W.v.cn || x)(U.pick(PROD_CO)), singer: singer ? singer.id : null, teacher: genre === '학원물' && a >= 40 };
-    if (W) { o.wid = W.v.id; o.wc = W.wc; }
+    if (W) { o.wid = W.v.id; o.wc = W.wc; if (W.v.ot) o.ot = 1; } // v350: 처음부터 OTT에 거는 영화
     out.push(o);
   }
   return out;
@@ -102,7 +103,17 @@ function actPerf(s, pj, p = me(s)) {
   return { v, old };
 }
 function roleTxt(pj) { return `${ROLE_N[pj.ri]}${pj.teacher ? ' (교사 역)' : ''}`; }
-function pjLabel(pj) { return `${PJ_TYPES[pj.tk].n} · ${pj.genre} · ${roleTxt(pj)}`; }
+// v350: 작품 종류 이름 — 처음부터 OTT에 거는 영화 (pj.ot)는 'OTT 영화'
+function pjKn(pj) { return pj.ot ? 'OTT 영화' : PJ_TYPES[pj.tk].n; }
+function pjLabel(pj) { return `${pjKn(pj)} · ${pj.genre} · ${roleTxt(pj)}`; }
+// v350: 출연료 · 연출료는 촬영하는 동안 달마다 같은 액수로 받는다 (마지막 달에 남은 것). 받은 합계는 pj.paid — 결과 창은 다시 주지 않는다 (사용자 2026-12-13)
+function pjPayInit(pj, months) { if (pj.fee > 0 && months > 0) { pj.payM = Math.floor(pj.fee / months); pj.payRem = pj.fee; pj.paid = 0; } }
+//   그달 받을 액수 (아직 덜 받았으면 — 촬영이 늘어도 총액은 같다)
+function pjPayTake(pj) { if (!(pj.payRem > 0)) return 0; const g = pj.left <= 0 ? pj.payRem : Math.min(pj.payRem, pj.payM); pj.payRem -= g; return g; }
+// 직업 창 촬영 중 줄: ' · 달마다 출연료 X · 지금까지 Y' (cut: 소속사 몫 — 내 손에 들어오는 돈으로. 예전 저장의 촬영 중 작품은 없음)
+function pjPayLine(pj, nm, cut) { if (!(pj.payM > 0)) return ''; const k = 1 - (cut || 0); return ` · 달마다 ${nm} ${fmtWon(Math.round(pj.payM * k))}${pj.paid ? ` · 지금까지 ${fmtWon(pj.paid)}` : ''}`; }
+// 제안 창의 출연료 · 연출료 한 줄 (두 달 넘게 찍으면 달마다 액수도)
+function pjPayH(net, months) { return `${fmtWon(net)}${months >= 2 ? ` (촬영하는 동안 달마다 ${fmtWon(Math.round(net / months))})` : ''}`; }
 // 작품에 붙으면 촬영을 시작한다 (함께 나오는 배우들과 감독을 만난다)
 function startProject(s, pj) {
   const t = s.tracks.actor, T = PJ_TYPES[pj.tk];
@@ -116,7 +127,8 @@ function startProject(s, pj) {
   for (const c of cast.concat(dir)) meetAt(s, c, `${T.n} 「${pj.title}」`, 'actor');
   if (s.people[pj.singer]) meetAt(s, s.people[pj.singer], `뮤직비디오 「${pj.title}」`, 'actor');
   t.proj = Object.assign({}, pj, { id: 'pj' + U.uid(), left: T.months, cast: cast.map(c => c.id), dir: dir.id });
-  if (!B) { delete t.proj.wid; delete t.proj.wc; }
+  if (!B) { delete t.proj.wid; delete t.proj.wc; delete t.proj.ot; }
+  pjPayInit(t.proj, T.months);
   if (!t.sn) askStageName(s, 'actor');
   return `${T.n} 「${pj.title}」 ${ROLE_N[pj.ri]}${josa(ROLE_N[pj.ri], '으로').slice(ROLE_N[pj.ri].length)} 캐스팅됐다!${pj.teacher ? ' 학생들을 맡은 교사 역이다.' : ''} ${T.months}개월 동안 촬영한다. 감독은 ${dir.name}.`;
 }
@@ -129,14 +141,21 @@ function actorWrap(s, t, pj, wait) {
     mem: [[actCall(s, 'actor'), ROLE_N[pj.ri]]].concat(cast.slice(0, 4).map(c => [callName(c.name), ''])), mi: 0, key: pj.ri === 2 || !t.works, old: pf.old,
     z: { perf: v / 14, emo: (p.tal.express - 50) / 20, co: (castAvg - 45) / 18, vis: (p.tal.looks - 55) / 20 }, sc: U.clamp(50 + v * 2, 0, 100) }) : null;
   const mood = v > 12 ? evG('감독이 오늘 연기를 크게 칭찬했다.') : v < -5 ? evB('NG가 많아 진땀을 뺐다.') : '무난하게 마무리했다.';
-  queueEv(s, 'actor_wrap', 0, { title: pj.title, when: ymLater(s, wait), live, mood }, true);
+  queueEv(s, 'actor_wrap', 0, { title: pj.title, when: ymLater(s, wait), live, mood, wid: pj.wid }, true);
+}
+// v350: 촬영 끝 창의 공개 때 — 같은 달 심사 (market.js mktVAssign — 직업의 달 뒤, 창 고르기 앞)에서 자리를 받았으면 그곳 · 그 달, 창고에 갔으면 기다린다고
+function actorWrapWhen(s, d) {
+  const v = d.wid && typeof mktVFind === 'function' ? mktVFind(s, d.wid) : null, D = v && !v.o && v.di && DIST[v.di];
+  if (v && !v.o && v.sk != null) return `아직 ${mktVSlotW(v)} 자리를 잡지 못해 기다리게 됐다.`;
+  if (D) { const vb = wcoVb(v); return `${D.n}에서 ${ymLater(s, Math.max(0, v.at - s.t))}쯤 ${vb}${vb === '개봉' ? '한다' : '된다'}.`; }
+  return `${d.when}쯤 공개된다.`;
 }
 E({
   id: 'actor_wrap', cat: '촬영', title: (s, d) => `「${d.title}」 촬영 끝`, tag: 'career',
   keepPop: (s, d) => typeof liveShow === 'function' && liveShow(d.live),
   live: (s, d) => d.live,
-  text: (s, d) => `「${d.title}」 마지막 촬영을 마쳤다. ${d.mood}\n\n${d.when}쯤 공개된다.`,
-  ch: (s, d) => [{ t: '확인', f: () => `「${d.title}」 촬영을 마쳤다. ${d.when}쯤 공개된다.` }],
+  text: (s, d) => `「${d.title}」 마지막 촬영을 마쳤다. ${d.mood}\n\n${actorWrapWhen(s, d)}`,
+  ch: (s, d) => [{ t: '확인', f: () => `「${d.title}」 촬영을 마쳤다. ${actorWrapWhen(s, d)}` }],
 });
 CAREERS.actor = {
   n: '배우', ic: '🎬',
@@ -144,7 +163,7 @@ CAREERS.actor = {
   act: { n: '배우 활동 (오디션·촬영)', ic: '🎬', g: '직업 활동', eff: [['연기', '↑↑', 1], ['스트레스', '↑', 0]] },
   status(s, t) {
     if (t.st !== 'active') return t.endNote || '';
-    return `${ACTOR_TIERS[t.tier]} · ${t.via === 'indie' ? '무소속' : t.agN + ' 소속'} · 출연작 ${t.works}편` + (t.proj ? ` · 「${t.proj.title}」 촬영 중 (${t.proj.left}개월 남음)` : '') + ((t.wait || []).length ? ` · 공개 대기 ${t.wait.length}편` : '');
+    return `${ACTOR_TIERS[t.tier]} · ${t.via === 'indie' ? '무소속' : t.agN + ' 소속'} · 출연작 ${t.works}편` + (t.proj ? ` · 「${t.proj.title}」 촬영 중 (${t.proj.left}개월 남음)${pjPayLine(t.proj, '출연료', t.cut)}` : '') + ((t.wait || []).length ? ` · 공개 대기 ${t.wait.length}편` : '');
   },
   short(s, t) { return `배우 ${actName(s, 'actor')}`; },
   seg(s, t) { return `${t.via === 'indie' ? '무소속' : t.agN + ' 소속'} 배우`; },
@@ -158,8 +177,8 @@ CAREERS.actor = {
     R.push(['등급', ACTOR_TIERS[t.tier]]);
     R.push(['내 실력', ['acting', 'variety'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-']);
     R.push(['출연작', `${t.works}편`]);
-    if (t.proj) R.push({ h: `「${t.proj.title}」 촬영 중 (${t.proj.left}개월 남음)`, items: [`${pjLabel(t.proj)} · 감독 ${(s.people[t.proj.dir] || {}).name || '-'}`].concat(t.proj.cast.map(id => s.people[id]).filter(Boolean).map(x => ({ who: x.id, t: x.name, sub: `연기 ${lvSee(s, x, 'acting')} · ${relWord(x)}` }))) });
-    if ((t.wait || []).length) R.push({ h: '공개를 기다리는 작품', items: t.wait.map(w => `「${w.title}」 ${PJ_TYPES[w.tk].n} · ${ROLE_N[w.ri]} · ${ymLater(s, Math.max(0, w.at - s.t))} 공개${w.promo ? ' · 예능에서 홍보함' : ''}`) });
+    if (t.proj) R.push({ h: `「${t.proj.title}」 촬영 중 (${t.proj.left}개월 남음)${pjPayLine(t.proj, '출연료', t.cut)}`, items: [`${pjLabel(t.proj)} · 감독 ${(s.people[t.proj.dir] || {}).name || '-'}`].concat(t.proj.cast.map(id => s.people[id]).filter(Boolean).map(x => ({ who: x.id, t: x.name, sub: `연기 ${lvSee(s, x, 'acting')} · ${relWord(x)}` }))) });
+    //   v350: '공개를 기다리는 작품'은 정보 탭에서 뺐다 — 직업 창 '경력' 탭에 (ui.js jobCarTab. 사용자 2026-12-13)
     return R;
   },
   // 촬영 중에는 주연이면 두 칸, 조연·단역이면 한 칸이 묶인다
@@ -174,7 +193,8 @@ CAREERS.actor = {
     t.months++;
     if (calM(s) === 11) actorAwards(s, t);
     // 공개를 두 달쯤 앞둔 작품(조연·주연)은 예능에서 홍보 출연 섭외가 온다 (작품마다 한 번)
-    for (const w of (t.wait || [])) if (!w.asked && w.ri >= 1 && w.tk !== 'mv' && w.at - s.t <= 2 && !hasQ(s, 'promo_show') && U.chance((0.3 + w.ri * 0.15 + ACT_POW[t.tier] * 0.04) * stigmaMul(s))) { w.asked = true; queueEv(s, 'promo_show', 0, { id: w.id }); }
+    //   v350: 공개 자리를 아직 못 받은 작품 (창고 · 심사 전)은 섭외가 오지 않는다
+    for (const w of (t.wait || [])) actorPromoRoll(s, t, w);
     // 음악 소속사를 통해 하던 연기는 그 계약이 끝나면 무소속이 된다
     if (t.via === 'music' && !musicAgOf(s)) { t.via = 'indie'; t.ag = null; t.agN = ''; t.cut = 0; }
     const p = me(s), n = slotsOn(s, 'c_actor');
@@ -185,14 +205,23 @@ CAREERS.actor = {
       addStress(s, t.proj.ri === 2 ? 4 : 2.5);
       for (const id of t.proj.cast) { const c = s.people[id]; if (c) bond(s, c, U.chance(0.1) ? -U.int(4, 10) : U.int(0, 3)); }
       t.proj.left--;
+      //   v350: 출연료는 촬영하는 동안 달마다 (소속사 몫은 달마다 뗀다)
+      //     마지막 달에는 합계가 출연료 × (1 − 몫)이 되게 맞춘다 · 실제로 뗀 소속사 몫은 그 소속사 이름으로 적는다 (업계 제작비 — worldco.js wcoWorkCost. Codex 검수)
+      //     맞추는 것은 반올림 끝수만 (몇 원 — 촬영 중에 소속사가 바뀌면 지난달 몫을 되돌려주지 않는다. 조언자)
+      { const pj = t.proj, g = pjPayTake(pj), k = 1 - (t.cut || 0), base = g <= 0 ? 0 : Math.round(g * k), fix = g > 0 && !(pj.payRem > 0) ? Math.round(pj.fee * k) - pj.paid - base : 0, net = Math.max(0, base + (Math.abs(fix) <= 10 ? fix : 0));
+        if (net > 0) { earn(s, net, '출연료'); pj.paid += net; }
+        if (g > net && t.agN) { pj.cutBy = pj.cutBy || {}; pj.cutBy[t.agN] = (pj.cutBy[t.agN] || 0) + g - net; } }
       if (t.proj.left <= 0) {
         // 촬영을 마치면 작품 종류(플랫폼)에 따라 공개까지 기다린다. 그사이 홍보 예능 섭외가 오기도 한다
         t.proj.id = t.proj.id || 'pj' + U.uid();
         //   v336: 실제 작품이면 그 작품의 공개 달에 (market.js mktVWait)
         const wait = (t.proj.wid && typeof mktVWait === 'function' && mktVWait(s, t.proj)) || airDelay(t.proj.tk);
-        t.wait = (t.wait || []).concat({ id: t.proj.id, title: t.proj.title, tk: t.proj.tk, ri: t.proj.ri, at: s.t + wait });
+        t.wait = (t.wait || []).concat(Object.assign({ id: t.proj.id, title: t.proj.title, tk: t.proj.tk, ri: t.proj.ri, at: s.t + wait }, t.proj.wid ? { wid: t.proj.wid } : {}));
         t.proj.pn = U.normal(0, 6);
-        queueEv(s, 'actor_res', wait, { pj: t.proj }, true); actorWrap(s, t, t.proj, wait); t.proj = null;
+        queueEv(s, 'actor_res', wait, { pj: t.proj }, true); actorWrap(s, t, t.proj, wait);
+        //   v350: 촬영을 마친 달에도 홍보 예능 섭외를 묻는다 (실제 작품은 다음 달에 공개된다 — 다음 달에 물으면 결과 창이 먼저 떠서 섭외가 없어졌다. v336부터. 조언자)
+        actorPromoRoll(s, t, t.wait[t.wait.length - 1]);
+        t.proj = null;
       }
       return;
     }
@@ -203,7 +232,7 @@ CAREERS.actor = {
     const chance = stigmaMul(s) * (0.1 + ACT_POW[t.tier] * 0.03 + (t.via !== 'indie' ? 0.05 : 0) + Math.min(0.12, Math.log10(1 + totalFans(s)) / 45)) * access(s) * (n ? 1 : 0.45) * (0.8 + s.rep / 250) * (0.75 + jpop(s, 'actor') / 200) * coldOfferM(s, 'actor');
     if (!hasQ(s, 'actor_offer') && U.chance(chance)) queueEv(s, 'actor_offer', 0);
     // 이름이 알려지면 제작사가 오디션 없이 배역을 제안한다 (메시지함)
-    if (t.tier >= 3 && !s.inbox.some(m => m.kind === 'cast_offer') && U.chance((0.02 + ACT_POW[t.tier] * 0.01) * stigmaMul(s) * offerPopM(s, 'actor'))) { const pj = genProjects(s, t.tier, 1)[0]; pj.ri = Math.max(pj.ri, t.tier >= 4 ? 2 : 1); sendMsg(s, 'cast_offer', { from: pj.co, title: `${PJ_TYPES[pj.tk].n} ${ROLE_N[pj.ri]} 제안`, months: 3, d: { pj } }); }
+    if (t.tier >= 3 && !s.inbox.some(m => m.kind === 'cast_offer') && U.chance((0.02 + ACT_POW[t.tier] * 0.01) * stigmaMul(s) * offerPopM(s, 'actor'))) { const pj = genProjects(s, t.tier, 1)[0]; pj.ri = Math.max(pj.ri, t.tier >= 4 ? 2 : 1); sendMsg(s, 'cast_offer', { from: pj.co, title: `${pjKn(pj)} ${ROLE_N[pj.ri]} 제안`, months: 3, d: { pj } }); }
   },
 };
 // 배우 소속사 오디션 (직업 지원). v207: 회사 특징 (CO_FOCUS.actor)
@@ -266,7 +295,7 @@ function projChoices(s, ps, onPass) {
   const tier = trackOn(s, 'actor') ? s.tracks.actor.tier : 0, cut = trackOn(s, 'actor') ? s.tracks.actor.cut : 0;
   return ps.map(pj => ({
     t: `「${pj.title}」 ${pjLabel(pj)}`, tr: pj.genre === s.trendTV.drama,
-    h: `${pj.co && !PJ_TYPES[pj.tk].mv ? pj.co + ' · ' : ''}붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${fmtWon(Math.round(pj.fee * (1 - cut)))} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
+    h: `${pj.co && !PJ_TYPES[pj.tk].mv ? pj.co + ' · ' : ''}${pj.ot ? '극장 없이 OTT 공개 · ' : ''}붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - cut)), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
     f: s => {
       //   v336: 실제 작품의 자리면 그 배역을 맡는 사람이 나온다 (market.js mktVHolder)
       const hn = typeof mktVHolder === 'function' ? mktVHolder(s, pj) : '';
@@ -300,24 +329,53 @@ E({
 });
 INBOX.cast_offer = {
   ic: '🎬',
-  text: (s, m) => { const pj = m.d.pj; return `${m.from}에서 ${PJ_TYPES[pj.tk].n} 「${pj.title}」 ${ROLE_N[pj.ri]}${pj.teacher ? " (교사)" : ""} 역할을 제안했다. 오디션 없이 바로 들어간다.\n\n${pj.genre} · 출연료 약 ${fmtWon(Math.round(pj.fee * (1 - (s.tracks.actor.cut || 0))))} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`; },
+  text: (s, m) => { const pj = m.d.pj; return `${m.from}에서 ${pjKn(pj)} 「${pj.title}」 ${ROLE_N[pj.ri]}${pj.teacher ? " (교사)" : ""} 역할을 제안했다. 오디션 없이 바로 들어간다.\n\n${pj.genre}${pj.ot ? ' · 극장 없이 OTT 공개' : ''} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - (s.tracks.actor.cut || 0))), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`; },
   ch: (s, m) => [
     { t: '수락한다', ok: s => trackOn(s, 'actor') && !s.tracks.actor.proj && (typeof mktVFree !== 'function' || mktVFree(s, m.d.pj)), h: !trackOn(s, 'actor') ? '지금은 배우 일을 하고 있지 않다' : s.tracks.actor.proj ? '지금 다른 작품을 찍고 있다' : typeof mktVFree === 'function' && !mktVFree(s, m.d.pj) ? '그 배역은 이미 다른 배우가 맡았다' : '', f: s => startProject(s, m.d.pj) },
     { t: '거절한다', f: () => `${m.from}의 배역 제안을 거절했다.` },
   ],
 };
+// v350: 배우 결과 점수에서 운만 뺀 값 (결과 창 actor_res와 같은 식 — 편성 · 개봉 심사의 기대 점수 market.js mktVMyEst도 이것). promo: 홍보 예능 (없으면 공개 대기 줄에서)
+function actorEstSc(s, pj, promo) {
+  const p = me(s), cast = (pj.cast || []).map(id => s.people[id]).filter(Boolean), dir = s.people[pj.dir];
+  const castAvg = cast.length ? cast.reduce((a, c) => a + lv(c, 'acting'), 0) / cast.length : 40;
+  if (promo == null) { const wt = ((s.tracks.actor || {}).wait || []).find(x => x.id === pj.id); promo = wt ? wt.promo || 0 : 0; }
+  return pj.q * 0.35 + lv(p, 'acting') * [0.1, 0.2, 0.3][pj.ri] + castAvg * 0.1 + (dir ? lv(dir, 'direct') * 0.08 : 3) + visB(p) * 0.6 + Math.log10(1 + totalFans(s)) * 2.2 + (p.tal.star - 50) * 0.1 + (pj.genre === s.trendTV.drama ? 5 : 0) + promo + [10, 6, 0][pj.ri] - coldSc(s, 'actor', 0.5);
+}
+// 홍보 예능 섭외: 공개를 두 달쯤 앞둔 작품 (조연 · 주연 — 작품마다 한 번)
+function actorPromoRoll(s, t, w) { if (w && !w.asked && w.ri >= 1 && w.tk !== 'mv' && w.at - s.t <= 2 && actorWaitSet(s, w) && !hasQ(s, 'promo_show') && U.chance((0.3 + w.ri * 0.15 + ACT_POW[t.tier] * 0.04) * stigmaMul(s))) { w.asked = true; queueEv(s, 'promo_show', 0, { id: w.id }); } }
+// v350: 공개 대기 줄의 작품이 창고에 있지 않은가 (홍보 예능 — 창고에 들어간 작품은 섭외가 오지 않는다. 심사 전은 온다: 드라마는 공개 한 달 앞에야 자리를 받아 그때부터 막으면 섭외가 없어진다 — 조언자)
+function actorWaitSet(s, w) { const v = w.wid && typeof mktVFind === 'function' ? mktVFind(s, w.wid) : null; return !v || !!v.o || v.sk == null; }
+// v350: 내가 찍은 작품이 끝내 나오지 못했다 (market.js mktVMyScrap — 창고 MKSL.max달). 성적 · 팬 · 시상식 · 등급은 없고 받은 출연료는 그대로. 단역은 창 없이 기록 한 줄
+//   기록 (s.works)에는 점수 없이 (sc null — 대표작 · 신인상 출연작 수에 들지 않는다) '무산' 한 줄
+E({
+  id: 'actor_scrap', cat: '작품 무산', title: '작품 공개 무산', tag: 'career',
+  cond: s => true, keepPop: true, // 고를 것이 하나뿐이어도 창으로 (요약 창으로 넘기지 않는다 — 사용자가 본 시안)
+  init(s, d) {
+    const pj = d.pj;
+    addWork(s, { type: pjKn(pj), title: pj.title, by: roleTxt(pj), sc: null, note: `${d.vb} 무산 (창고 ${d.sm}개월)`, pay: pj.paid != null ? pj.paid : undefined, scrap: 1 });
+    if (!(pj.ri >= 1)) { d.skip = true; addLog(s, `단역으로 나온 ${d.kn} 「${pj.title}」의 ${josa(d.vb, '이가')} 끝내 무산됐다.`, 'career'); }
+  },
+  text: (s, d) => `${d.kn} 「${d.pj.title}」(${roleTxt(d.pj)})의 ${josa(d.vb, '이가')} 끝내 무산됐다.\n\n${josa(d.cn || '제작사', '은는')} ${d.sm}개월 동안 ${josa(d.who, '을를')} 찾았지만 끝내 자리를 잡지 못했다. 작품은 세상에 나오지 못한다.`,
+  ch: (s, d) => [{ t: '확인', f: s => `${d.kn} 「${d.pj.title}」의 ${josa(d.vb, '이가')} 무산됐다.` + fx(s, { stress: d.pj.ri === 2 ? 4 : 2 }) }],
+});
 // 작품 공개: 성적과 연기 평, 팬과 출연료, 등급 오르기
 E({
   id: 'actor_res', cat: '작품 성적', title: '작품 공개', tag: 'career',
   cond: s => true,
   init(s, d) {
     const pj = d.pj, t = s.tracks.actor, p = me(s), T = PJ_TYPES[pj.tk];
+    //   v350: 그 작품이 아직 나오지 않았으면 (창고 · 심사 전 · 단역은 업계 공개 전) 그 작품이 나오는 달로 미룬다 — 공개 전에 결과 창이 뜨지 않게
+    const v0 = pj.wid && typeof mktVFind === 'function' ? mktVFind(s, pj.wid) : null;
+    if (v0 && !v0.o && (!v0.my || !v0.di || v0.at > s.t)) { queueEv(s, 'actor_res', Math.max(1, v0.at - s.t), { pj }, true); d.skip = true; return; }
     // 공개 대기 목록에서 빼고, 홍보 예능에 나갔으면 성적에 조금 보탠다
     const wt = (t.wait || []).find(x => x.id === pj.id), promo = wt ? wt.promo || 0 : 0;
     t.wait = (t.wait || []).filter(x => x.id !== pj.id);
     const cast = (pj.cast || []).map(id => s.people[id]).filter(Boolean), dir = s.people[pj.dir];
     const castAvg = cast.length ? cast.reduce((a, c) => a + lv(c, 'acting'), 0) / cast.length : 40;
-    const sc = U.clamp(pj.q * 0.35 + lv(p, 'acting') * [0.1, 0.2, 0.3][pj.ri] + castAvg * 0.1 + (dir ? lv(dir, 'direct') * 0.08 : 3) + visB(p) * 0.6 + Math.log10(1 + totalFans(s)) * 2.2 + (p.tal.star - 50) * 0.1 + (pj.genre === s.trendTV.drama ? 5 : 0) + promo + [10, 6, 0][pj.ri] + U.normal(0, 7) - coldSc(s, 'actor', 0.5), 0, 100); // v237: 업계 냉대 (작품 성적은 절반만 — 나 혼자 만드는 작품이 아니다)
+    //   v350: 운을 뺀 값은 actorEstSc (편성 · 개봉 심사의 기대 점수와 같은 식). 창고에 묵은 작품은 낡아 보인다 (업계와 같게 — MKSL.st, stMax까지)
+    const v1 = pj.wid && typeof mktVFind === 'function' ? mktVFind(s, pj.wid) : null, stale = v1 && v1.my ? Math.min(MKSL.stMax, (v1.sm || 0) * MKSL.st) : 0;
+    const sc = U.clamp(actorEstSc(s, pj, promo) + U.normal(0, 7) - stale, 0, 100); // v237: 업계 냉대는 actorEstSc 안에 (작품 성적은 절반만 — 나 혼자 만드는 작품이 아니다)
     const pf = actPerf(s, pj);
     // 연기 평의 운(pn)은 촬영을 마칠 때 이미 정해 뒀다 (12-3: 촬영장 창이 그 연기를 보여 준다). 예전 세이브의 작품은 여기서 굴린다
     const perf = pf.v + (pj.pn != null ? pj.pn : U.normal(0, 6));
@@ -327,14 +385,16 @@ E({
     //   v335: 드라마 시청률 · 영화 관객 · OTT 순위는 같은 때 나온 실제 작품끼리 (market.js mktVMy — 그 뒤 내 작품도 판에 올린다)
     //   v336: 실제 작품의 자리였으면 내 결과가 그 작품을 공개한다 (market.js mktVMine — 판에 따로 올리지 않는다)
     const MW = pj.wid && typeof mktVMine === 'function' ? mktVMine(s, pj, sc) : null;
+    //   v350: OTT로 나왔다 (처음부터 OTT 영화 · 창고에서 OTT 직행) — 기사에서 '개봉' 대신 '공개' (Codex 검수)
+    if (MW) { const v = mktVFind(s, pj.wid); if (v && (v.ot || v.dump)) d.ott = 1; }
     const MV = MW || (!T.mv && typeof mktVMy === 'function' ? mktVMy(s, pj.tk, sc) : null);
     d.res = MV ? MV.res : T.mv ? `조회수 ${fmtFans(Math.round(Math.pow(10, 4.5 + sc / 25) * PL_VW)).replace('명', '회')}` : pj.tk === 'drama' ?`최고 시청률 ${U.clamp((sc - 30) / 3.5, 0.6, 32).toFixed(1)}%` : pj.tk === 'web' ? `누적 조회수 ${fmtFans(Math.round(Math.pow(10, 4 + sc / 22))).replace('명', '회')}` : pj.tk === 'ott' ? `OTT 주간 순위 ${sc >= 80 ? '1위' : sc >= 70 ? U.int(2, 5) + '위' : sc >= 58 ? U.int(5, 15) + '위' : '20위 밖'}` : `관객 ${fmtFans(Math.min(1.7e7, Math.round(Math.pow(10, 4.3 + sc / 30))))}`;
     if (MV) d.cmp = MV.line;
     if (!MW && !T.mv && typeof mktVReg === 'function') mktVReg(s, pj.tk, sc, MV, { title: pj.title, genre: pj.genre, me: 'actor' });
     d.gain = Math.max(0, fanGain(s, sc, 'kr', [0.3, 0.8, 1.6][pj.ri] * (T.mv ? 0.4 : 1)));
     s.fans.kr += d.gain; s.fans.jp += Math.round(d.gain * 0.03);
-    d.fee = Math.round(pj.fee * (1 - (t.cut || 0)));
-    earn(s, d.fee, '출연료');
+    //   v350: 출연료는 촬영하는 동안 나눠 받았다 (pj.paid — 여기서는 합계만). 예전 저장의 촬영 중이던 작품은 예전대로 여기서
+    if (pj.paid != null) { d.fee = pj.paid; d.pre = 1; } else { d.fee = Math.round(pj.fee * (1 - (t.cut || 0))); earn(s, d.fee, '출연료'); }
     t.works++; if (age(s) >= 19) t.adultWorks = (t.adultWorks || 0) + 1;
     const big = d.review === '연기 대호평' ? 1 : d.review === '연기 대혹평' ? -1 : 0;
     //   v337: 그해 최고 (연기 평을 더한 값)를 시상식마다 따로 적는다 (market.js mktVYb — 드라마 · OTT · 웹드라마는 연기대상, 영화는 영화상). 뮤직비디오는 세지 않는다
@@ -367,11 +427,11 @@ E({
     d.sc = sc;
     // 방영 · 공개 뒤 반응은 라이브온 팝업에서 (12-3)
     if (typeof plioSpec === 'function') d.plio = plioSpec({ k: T.mv ? 'mv' : 'drama', t: `「${pj.title}」 ${T.mv ? '뮤직비디오' : pj.tk === 'movie' ? '예고편 · 명장면' : '하이라이트'}`, ch: `${T.n} 「${pj.title}」`, me: actName(s, 'actor'), sc, rv: ({ '연기 대호평': 2, '연기 호평': 1, '연기 혹평': -1, '연기 대혹평': -2 })[d.review] || 0, vw: Math.pow(10, (T.mv ? 4.5 : 3.8) + sc / 25) });
-    addWork(s, { type: T.n, title: pj.title, by: roleTxt(pj), sc, pay: d.fee, note: `${d.res} · ${d.review}` });
+    addWork(s, { type: pjKn(pj), title: pj.title, by: roleTxt(pj), sc, pay: d.fee, note: `${d.res} · ${d.review}` });
     if (t.works === 1) milestone(s, `${age(s)}세에 ${T.n} ${josa(`「${pj.title}」`, '으로')} 첫 작품에 출연했다.`);
     if (d.up && t.tier >= 4 && !t.leadMs) { t.leadMs = true; milestone(s, `${age(s)}세에 ${josa(`「${pj.title}」`, '으로')} ${josa(ACTOR_TIERS[t.tier], '이가')} 되었다.`); }
   },
-  text: (s, d) => `${PJ_TYPES[d.pj.tk].n} 「${d.pj.title}」(${roleTxt(d.pj)})이 공개됐다.\n\n${d.res} · ${d.review}${d.cmp ? `\n${d.cmp}.` : ''}\n한국 팬 ${sgnFans(d.gain + (d.boom || 0))} · 출연료 ${fmtWon(d.fee)}`
+  text: (s, d) => `${pjKn(d.pj)} 「${d.pj.title}」(${roleTxt(d.pj)})이 공개됐다.\n\n${d.res} · ${d.review}${d.cmp ? `\n${d.cmp}.` : ''}\n한국 팬 ${sgnFans(d.gain + (d.boom || 0))} · 출연료 ${fmtWon(d.fee)}${d.pre ? ' (촬영하며 받음)' : ''}`
     + (d.review === '연기 대호평' ? (d.flop ? `\n\n작품 성적은 아쉬웠지만, 본 사람들 사이에서 '인생 연기'라는 말이 돌았다. 명장면 클립이 조금씩 퍼졌다.` : `\n\n'인생 연기'라는 말이 쏟아졌다. 명장면 클립이 여기저기 퍼졌다.`) : '')
     + (d.review === '연기 대혹평' ? `\n\n연기 장면만 모은 영상이 조롱거리가 됐다. 작품을 본 사람이 많을수록 비웃음도 커졌다.` : d.bad ? '\n\n연기력 논란 기사가 났다.' : '')
     + (d.oldSchool && d.bad ? '\n\n교복 입은 모습이 어색해서 몰입이 안 된다는 말이 많았다.' : '')
@@ -379,20 +439,20 @@ E({
   // v174: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 기사는 사실만, 반응은 댓글(영상 댓글), 얻은 것은 토스트로
   html: (s, d) => d.sc != null && d.res && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.actor_res.news(s, d)) : '',
   news(s, d) {
-    const pj = d.pj, T = PJ_TYPES[pj.tk], A = `배우 ${actName(s, 'actor')}`, Q = newsQ(pj.title), rv = d.review, f = (d.gain || 0) + (d.boom || 0), film = pj.tk === 'film';
+    const pj = d.pj, T = PJ_TYPES[pj.tk], A = `배우 ${actName(s, 'actor')}`, Q = newsQ(pj.title), rv = d.review, f = (d.gain || 0) + (d.boom || 0), film = pj.tk === 'film' && !pj.ot && !d.ott, kn = pjKn(pj);
     const dir = s.people[pj.dir], cast = (pj.cast || []).map(id => s.people[id]).filter(Boolean).slice(0, 2).map(c => c.name), role = ROLE_N[pj.ri];
     const heads = T.mv ? [`${A}, 뮤직비디오 ${Q} 출연…${d.res}`, `뮤직비디오 ${Q} 공개…${A} 출연`]
       : rv === '연기 대호평' ? [`${A}, ${Q}에서 인생 연기…${d.res}`, `${Q} ${A}, 연기로 존재감 입증`]
       : rv === '연기 호평' ? [`${Q} ${A}, 안정적인 연기로 눈길`, `${A}, ${Q} ${josa(role, '으로')} 호평…${d.res}`]
       : rv === '연기 대혹평' ? [`${A}, ${Q} 연기력 논란 확산`, `${Q} ${A} 연기 도마 위에`]
       : rv === '연기 혹평' ? [`${Q} ${A}, 연기력 논란`, `${A}, ${Q}에서 아쉬운 연기`]
-      : [`${T.n} ${Q} 공개…${d.res}`, `${A} 출연 ${Q} 공개…${d.res}`];
+      : [`${kn} ${Q} 공개…${d.res}`, `${A} 출연 ${Q} 공개…${d.res}`];
     const body = [
-      `${!T.mv && pj.genre ? pj.genre + ' ' : ''}${T.n} ${josa(Q, '이가')} ${film ? '개봉했다' : '공개됐다'}. ${josa(A, '은는')} 이 작품에서 ${josa(roleTxt(pj), '을를')} 맡았다. ${T.mv ? '뮤직비디오는' : '작품은'} ${newsOut(d.res, d.cmp)}.`,
+      `${!T.mv && pj.genre ? pj.genre + ' ' : ''}${kn} ${josa(Q, '이가')} ${film ? '개봉했다' : '공개됐다'}. ${josa(A, '은는')} 이 작품에서 ${josa(roleTxt(pj), '을를')} 맡았다. ${T.mv ? '뮤직비디오는' : '작품은'} ${newsOut(d.res, d.cmp)}.`,
       [dir ? `연출은 ${dir.name} 감독이 맡았다.` : '', cast.length ? `${josa(cast.join(', '), '이가')} 함께 출연했다.` : ''].filter(Boolean).join(' '),
       rv === '연기 대호평' ? `${A}의 명장면을 모은 영상이 온라인에서 퍼지고 있다.` : rv === '연기 대혹평' ? `${A}의 연기 장면을 모은 영상이 온라인에 돌고 있다.` : '',
     ];
-    const ts = [[film ? '🎬' : '📺', d.res, newsTone(d.sc)], ['🎭', rv, d.good ? 'g' : d.bad ? 'b' : ''], ['⭐', `내 팬 ${sgnFans(f)} → ${fmtFans(totalFans(s))}`, f >= 0 ? 'g' : 'b'], d.fee ? ['💰', `출연료 +${fmtWon(d.fee)}`, 'g'] : null].filter(Boolean);
+    const ts = [[film ? '🎬' : '📺', d.res, newsTone(d.sc)], ['🎭', rv, d.good ? 'g' : d.bad ? 'b' : ''], ['⭐', `내 팬 ${sgnFans(f)} → ${fmtFans(totalFans(s))}`, f >= 0 ? 'g' : 'b'], d.fee ? ['💰', d.pre ? `출연료 ${fmtWon(d.fee)} (촬영하며 받음)` : `출연료 +${fmtWon(d.fee)}`, d.pre ? '' : 'g'] : null].filter(Boolean);
     if (d.up) ts.push(newsUp('배우', d.upN || ACTOR_TIERS[s.tracks.actor.tier]));
     return { who: A, heads, body, sec: film ? '영화' : T.mv ? '가요' : '방송', t: pj.title, sc: d.sc, pl: d.plio, cap: `${Q} ${T.mv ? '뮤직비디오' : film ? '예고편' : '하이라이트'} 속 ${A}`, ts };
   },

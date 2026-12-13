@@ -738,7 +738,7 @@ const G2_WK = {
   composer: ['작곡 참여곡'], lyricist: ['작사 참여곡'], producer: ['프로듀싱 앨범'], anr: ['A&R 참여곡'], dancer: ['댄서', '안무'],
   variety: ['예능'], model: ['모델'], voice: ['성우'], vidol: ['오리지널 곡', '단체곡'], webtoon: ['웹툰'], webnovel: ['웹소설'], illust: ['일러스트'],
   animator: ['작화'], adir: ['애니 연출'], editor: ['영상 편집'], tutor: ['교재', '드라마 특별출연'], translator: ['번역'],
-  actor: w => w.type === '뮤지컬' || (typeof PJ_TYPES !== 'undefined' && Object.values(PJ_TYPES).some(T => T.n === w.type)),
+  actor: w => w.type === '뮤지컬' || w.type === 'OTT 영화' || (typeof PJ_TYPES !== 'undefined' && Object.values(PJ_TYPES).some(T => T.n === w.type)),
   director: w => / 연출$/.test(w.type) && w.type !== '애니 연출', writer: w => / 각본/.test(w.type), marketer: w => / (홍보|런칭)$/.test(w.type),
 };
 function g2Works(s, id) {
@@ -1299,16 +1299,22 @@ function panelLifelog() { UI.pfTab = 'log'; UI.overlay = 'profile'; return panel
 const WORK_TRKS = ['actor', 'director', 'writer', 'composer', 'lyricist', 'solo', 'band'];
 function upcomingWorks(s) {
   const L = [], q = id => s.queue.filter(x => x.id === id);
-  const at = (m, title, what) => L.push({ m, title, what, when: `${ymLater(s, Math.max(0, m - s.t))} 공개` });
+  //   v350: j 그 직업 · kn 종류 이름 (직업 창 '경력' 탭 — jobCarRows)
+  //   v350: pay 촬영하며 받은 출연료 · 연출료, wid 실제 작품 — 자리를 받았으면 '거는 곳 · 언제 개봉 · 방송 · 공개', 못 받았으면 '개봉 기다림 (창고 N개월째)'
+  const at = (m, title, what, j, kn, pay, wid) => {
+    const v = wid && typeof mktVFind === 'function' ? mktVFind(s, wid) : null, D = v && !v.o && v.di && DIST[v.di], vb = v && typeof wcoVb === 'function' ? wcoVb(v) : '공개';
+    const when = v && !v.o && !v.di ? `${vb} 기다림${v.sk != null ? ` (창고 ${s.t - v.sk}개월째)` : ''}` : D ? `${D.n} · ${ymLater(s, Math.max(0, v.at - s.t))} ${vb}` : `${ymLater(s, Math.max(0, m - s.t))} 공개`;
+    L.push({ m, title, what, j, kn, pay, when });
+  };
   const ta = s.tracks.actor;
-  if (ta) for (const w of (ta.wait || [])) at(w.at, w.title, `${PJ_TYPES[w.tk].n} · ${ROLE_N[w.ri]}${w.promo ? ' · 예능에서 홍보함' : ''}`);
-  for (const x of q('dir_res')) at(x.at, x.d.pj.title, `${DIR_PJ[x.d.pj.tk].n} · ${x.d.pj.writer === 'me' ? '각본·연출' : '연출'}`);
-  for (const sc of (s.scripts || []).filter(x => x.st === 'sold' || x.st === 'fixsold')) at(sc.madeAt, sc.title, `${DIR_PJ[sc.tk].n} · ${sc.genre} · ${sc.st === 'fixsold' ? '각본 수정' : '각본'} · ${sc.co}`);
-  for (const x of q('w_res')) at(x.at, x.d.title, `${x.d.a.name} ${x.d.main ? '타이틀곡' : '수록곡'} · ${wJob(x.d.kind)}`);
-  for (const x of q('solo_relres')) at(x.at, x.d.title, `내 신곡${x.d.self ? ' · 자작곡' : ''}`);
-  for (const x of q('band_relres')) if (s.tracks.band && s.tracks.band.b) at(x.at, x.d.title, `밴드 「${s.tracks.band.b.name}」 신곡${x.d.self ? ' · 자작곡' : ''}`);
+  if (ta) for (const w of (ta.wait || [])) { const r = q('actor_res').find(x => x.d.pj && x.d.pj.id === w.id), pj = r ? r.d.pj : null; at(w.at, w.title, `${pj ? pjKn(pj) : PJ_TYPES[w.tk].n} · ${ROLE_N[w.ri]}${w.promo ? ' · 예능에서 홍보함' : ''}`, 'actor', pj ? pjKn(pj) : PJ_TYPES[w.tk].n, pj && pj.paid, pj && pj.wid); }
+  for (const x of q('dir_res')) at(x.at, x.d.pj.title, `${dirKn(x.d.pj)} · ${x.d.pj.writer === 'me' ? '각본·연출' : '연출'}`, 'director', `${dirKn(x.d.pj)} 연출`, x.d.pj.paid, x.d.pj.wid);
+  for (const sc of (s.scripts || []).filter(x => x.st === 'sold' || x.st === 'fixsold')) at(sc.madeAt, sc.title, `${DIR_PJ[sc.tk].n} · ${sc.genre} · ${sc.st === 'fixsold' ? '각본 수정' : '각본'} · ${sc.co}`, 'writer', `${DIR_PJ[sc.tk].n} ${sc.st === 'fixsold' ? '각본 수정' : '각본'}`);
+  for (const x of q('w_res')) at(x.at, x.d.title, `${x.d.a.name} ${x.d.main ? '타이틀곡' : '수록곡'} · ${wJob(x.d.kind)}`, x.d.kind === 'composer' ? 'composer' : 'lyricist', `${wJob(x.d.kind)} 참여곡`);
+  for (const x of q('solo_relres')) at(x.at, x.d.title, `내 신곡${x.d.self ? ' · 자작곡' : ''}`, 'solo', '싱글');
+  for (const x of q('band_relres')) if (s.tracks.band && s.tracks.band.b) at(x.at, x.d.title, `밴드 「${s.tracks.band.b.name}」 신곡${x.d.self ? ' · 자작곡' : ''}`, 'band', '밴드 싱글');
   // 수락한 페스티벌 무대 (v117 밸런스 C2)
-  for (const x of q('band_fest_play')) if (s.tracks.band && s.tracks.band.b) L.push({ m: x.at, title: x.d.from, what: `🗓️ 밴드 「${s.tracks.band.b.name}」 페스티벌 출연 예정`, when: `${ymLater(s, Math.max(0, x.at - s.t))} 첫 주말 출연` });
+  for (const x of q('band_fest_play')) if (s.tracks.band && s.tracks.band.b) L.push({ m: x.at, title: x.d.from, what: `🗓️ 밴드 「${s.tracks.band.b.name}」 페스티벌 출연 예정`, j: 'band', kn: '페스티벌', when: `${ymLater(s, Math.max(0, x.at - s.t))} 첫 주말 출연` });
   return L.sort((a, b) => a.m - b.m);
 }
 // 공개 예정 작품 창
@@ -2962,7 +2968,7 @@ function careerTab(s) {
 // 직업 창 (UI 개편 시안): 행동 · 지원 · 정보 · 소속 탭 (v234: 행동 탭이 맨 앞이고, 창을 열면 행동 탭부터 보인다. v243: 업계 인물 탭은 인간관계 창으로 옮김)
 // v238: '지원' 탭 — 그 직업이 주인인 한 번 하는 지원(game.js AA_OWN)이 있을 때만 보인다. 행동 탭에는 매달 하는 일만 (사용자 규칙)
 // 직업마다 정보 줄(c.info)을 이름으로 나눈다: 회사 · 그룹 · 팀에 대한 줄은 소속, 나에 대한 줄은 정보
-const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['info', '📋 정보'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
+const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
 const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨셉', '대표 컨셉', '팬덤', '기수 안 순위', '동기', '선배', '최근 평가'];
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
@@ -3009,8 +3015,10 @@ function panelJob() {
   if (tk != null) { const i = info.findIndex(r => Array.isArray(r) && (r[0] === '등급' || r[0] === '자리')); if (i >= 0) info[i] = [info[i][0], info[i][1], tk]; }
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
-  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length)), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
-  let h = back + `<h2>${jobIc(id)} ${U.esc(jobName(id))}</h2>`;
+  //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
+  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
+  //   v350: 제목은 그 일에서 쓰는 이름 (활동명이 있으면 활동명) + 작은 글씨로 직업 이름 (사용자 2026-12-13 — 모든 직업)
+  let h = back + `<h2>${jobIc(id)} ${U.esc(actName(s, id))}<small class="jt-job">${U.esc(jobName(id))}</small></h2>`;
   if (JOB_FIELD[id]) h += trendRowHTML(s, JOB_FIELD[id]);
   if (c.status) h += `<p class="p-intro">${U.esc(careerStatus(s, id))}</p>`;
   h += `<div class="ap-row pf-tabs">${tabs.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${n}${(k === 'act' && tab !== 'act' && jobDot(s, id)) || (k === 'apply' && tab !== 'apply' && aaFresh(s, id).length) || (k === 'grp' && tab !== 'grp' && CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
@@ -3018,10 +3026,26 @@ function panelJob() {
   if (tab === 'apply') return h + jobApplyTab(s, id);
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
   if (tab === 'org') return h + (co.length ? infoTable(co) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`);
+  if (tab === 'car') return h + jobCarTab(s, id);
   const isM = r => Array.isArray(r) && MONEY_ROWS.includes(r[0]), isB = r => !Array.isArray(r) && r.bars;
   // 활동명 (v162): 직업 지원 창이 아니라 여기서만 바꾼다
   const sn = snRowHTML(s, id);
-  return h + sn + infoGroups([['⭐ 나', info.filter(r => !isM(r) && !isB(r))], ['📈 숙련도', info.filter(isB)], ['💰 계약 · 돈', info.filter(isM)]]) + (c.desc ? `<p class="hint" style="margin-top:var(--sp-3)">${U.esc(id === 'idol' && typeof idolIsSoloTr === 'function' && idolIsSoloTr(s) ? SOLO_TR_DESC : c.desc)}</p>` : '') + jobQuitHTML(s, id);
+  return h + sn + infoGroups([['⭐ 나', info.filter(r => !isM(r) && !isB(r))], ['📈 숙련도', info.filter(isB)], ['💰 계약 · 돈', info.filter(isM)]]) + jobQuitHTML(s, id); // v350: 직업 설명은 빼고 백과사전에만 (사용자 2026-12-13)
+}
+// v350: 경력 탭 — 지금 만드는 작품 · 공개 예정 작품 · 이미 나온 작품과 그 수입. 가장 최근 것이 위 (사용자 2026-12-13 — 모든 직업)
+//   이미 나온 작품은 기록 (s.works)에서 그 직업 것 (G2_WK — 종류 이름으로 고른다), 공개 예정은 upcomingWorks의 그 직업 것 (늦게 나오는 것이 위)
+function jobCarRows(s, id) {
+  const R = [], t = s.tracks[id];
+  if ((id === 'actor' || id === 'director') && t && t.proj) { const pj = t.proj, T = (id === 'actor' ? PJ_TYPES : DIR_PJ)[pj.tk]; R.push({ y: '촬영 중', type: T ? (id === 'director' ? dirKn(pj) + ' 연출' : pjKn(pj)) : '', title: pj.title, note: `${pj.left}개월 남음`, pay: pj.paid || 0, now: 1 }); }
+  for (const w of upcomingWorks(s).filter(w => w.j === id).reverse()) R.push({ y: '공개 예정', type: w.kn || '', title: w.title, note: w.when, pay: w.pay || 0, now: 1 });
+  const m = G2_WK[id], ok = !m ? null : typeof m === 'function' ? m : w => m.includes(w.type);
+  if (ok) for (let i = s.works.length - 1; i >= 0; i--) { const w = s.works[i]; if (ok(w)) R.push({ y: w.y, type: w.type, title: w.title, note: w.note || '', pay: w.pay, i, card: w.card }); }
+  return R;
+}
+function jobCarTab(s, id) {
+  const R = jobCarRows(s, id);
+  if (!R.length) return `<div class="empty">아직 만든 작품이 없다.</div>`;
+  return `<table class="list"><tr><th>때</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${R.map(r => `<tr class="${r.card ? 'has-card' : ''}${r.now ? ' car-now' : ''}"${r.card ? ` data-song="${r.i}"` : ''}><td style="white-space:nowrap">${U.esc(String(r.y))}</td><td>${U.esc(r.type)}</td><td>「${U.esc(r.title)}」${r.card ? ' 🎧' : ''}</td><td>${U.esc(r.note)}</td><td style="white-space:nowrap">${r.pay ? (r.now ? fmtWon(r.pay) : fmtWonY(s, r.pay, r.y)) : '-'}</td></tr>`).join('')}</table>`;
 }
 // 탈퇴 · 그만두기 (v163: 정보 탭 맨 아래). 누르면 정말 할지 한 번 묻는다
 function jobQuitHTML(s, id) {

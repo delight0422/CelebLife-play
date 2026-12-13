@@ -359,7 +359,11 @@ const MKV = {
   bo: { lead: [40, 0.8], sup: [55, 0.25], age: [18, 55], over: 1.1 }, fill: { age: [19, 58], min: 20 },
   //   v348: 업계 애니의 종류 (v.ak — TV 애니 · OTT 애니 · 극장판 애니)의 무게. 첫 어림 — 14-11에서 맞춤
   ak: { tv: 55, ott: 25, film: 20 },
+  //   v350: 업계 영화 가운데 처음부터 OTT 플랫폼에 거는 영화 (v.ot — OTT 오리지널 영화)의 몫. 첫 어림 — 14-11에서 맞춤 (넷플릭스 한국 영화 — 2020년부터 · 2024년까지 23편)
+  otFilm: 0.2,
 };
+// 촬영이 끝나고 공개까지 달 수: OTT 오리지널 영화는 OTT 시리즈와 같이 (MKSL.ld.ott — 극장 개봉 일정을 기다리지 않는다)
+function mktVAir(v) { return v.ot ? MKSL.ld.ott : MKV.K[v.k].air; }
 function mktVOn(s) { return typeof npcOn === 'function' && npcOn(s) && typeof wOn === 'function' && wOn(s) && typeof msEnsure === 'function'; }
 // 그 분야의 활동을 실제 작품이 정하는가 (npc.js npcMonth — 배우 · 성우는 컴백 주사위를 타지 않는다)
 //   v338: 예능인도 — 업계 예능 프로그램의 반년 성적이 정한다 (mktEMonth)
@@ -422,12 +426,15 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK) {
   if (A.length) v.a = A;
   //   v348: 애니의 종류 (TV · OTT · 극장판 — MKV.ak). 작품 번호로 정한 난수 (npcSeeded — 게임 난수의 차례를 밀지 않게)
   if (an) v.ak = npcSeeded(s.w.id + ':ak:' + v.id, () => U.wpick(Object.keys(MKV.ak), x => MKV.ak[x]));
-  v.at = at != null ? at : s.t + K.m + K.air;
+  //   v350: 영화는 처음부터 OTT에 거는지 (작품 번호로 정한 난수 — 게임 난수의 차례를 밀지 않게)
+  if (k === 'film' && npcSeeded(s.w.id + ':ot:' + v.id, () => U.chance(MKV.otFilm))) v.ot = 1;
+  const air = mktVAir(v);
+  v.at = at != null ? at : s.t + K.m + air;
   //   v346: 이 작품을 맡을 제작사 (worldco.js wcoProdPick — 이름으로)
   const cn = typeof wcoProdPick === 'function' ? wcoProdPick(s, k, v.lv, v.id) : null;
   if (cn) v.cn = cn;
   //   촬영이 끝나는 달: 기획한 달 + bz (처음 채울 때는 공개하는 달에서 거꾸로 — 이미 촬영이 끝난 작품의 출연진은 묶이지 않는다)
-  v.sh = Math.max(s.t, v.at - K.air - K.m + K.bz);
+  v.sh = Math.max(s.t, v.at - air - K.m + K.bz);
   v.c = mktVCast(s, K, busy, N, UK);
   mk.V.push(v);
   return v;
@@ -463,6 +470,7 @@ function mktVFw(n, y, v, lead) { (n.fw = n.fw || []).push([y, v.k, v.n, lead ? 1
 // 공개: 점수 · 성적 · 참여 기록 · 출연작 · 소식 · 무명의 데뷔
 function mktVOpen(s, v, N) {
   //   v348: 거는 곳이 아직 없으면 (심사 전에 내 결과 창이 공개했다) 지금 정한다 · 창고에 묵은 달 (sm)
+  //   v350: 내 결과 창은 자리를 받은 뒤에만 공개하므로 (actor_res · dir_res가 미룬다) 닿지 않는다 — 만일을 위한 안전망
   if (!v.di) mktVForce(s, v);
   if (v.sk != null) { v.sm = s.t - v.sk; delete v.sk; }
   const K = MKV.K[v.k], y = calY(s), sc = v.sc != null ? v.sc : (v.sc = Math.round(mktVScore(s, v, N))), hit = sc >= MKV.hit, big = sc >= MKV.big, by = v.k === 'anime' ? [v.d || null].concat(v.a || []) : [v.d || null, v.wr || null];
@@ -601,8 +609,18 @@ function mktVPick(s, v, sk, a) {
   for (const D of distOf(sk)) { const r = mktSlotRoom(s, D, sk, a, v); if (r > 0 && (!B || D.tier > B.tier || (D.tier === B.tier && r > br))) { B = D; br = r; } }
   return B;
 }
-// 내가 낀 작품인가 (주연 · 조연 · 연출 자리 · 지금 찍는 중 · 결과를 기다리는 단역)
-function mktVMeIn(s, v) { return !!v.my || mktVShooting(s, v) || (s.queue || []).some(q => q.d && q.d.pj && q.d.pj.wid === v.id); }
+// v350: 그 작품을 기다리는 내 결과 창들 (배우 actor_res — 주연 · 조연 · 단역, 감독 dir_res)
+function mktVMyQ(s, v) { return (s.queue || []).filter(q => (q.id === 'actor_res' || q.id === 'dir_res') && q.d && q.d.pj && q.d.pj.wid === v.id); }
+// v350: 내가 낀 작품 (v.my — 주연 · 조연 · 감독)의 기대 점수: 줄 선 내 결과 창의 식에서 운만 뺀 값 (video.js actorEstSc · film.js dirEstSc) − 창고에 묵은 만큼. 결과 창이 없으면 업계 식
+//   잰 값 (v350 ② — SIMC 배우 · 감독 8명, 내 작품 440편, 1/5/50/95%): 조연 57/59/68/79 · 주연 56/59/69/79 · 감독 54/58/71/78 (업계 작품 53/57/67/73)
+//     업계 식에 나를 넣으면 감독이 39/44/53/59 (45 아래 8%)라 쓰지 않는다. 이 식이면 바닥 (MKSL.flo) 아래가 없어 무산은 18개월 내내 모든 곳이 찼을 때만 (사용자: 세계 전체에서도 드물게)
+function mktVMyEst(s, v, N) {
+  const q = v.my && mktVMyQ(s, v).find(q => (q.id === 'dir_res') === (v.my.j === 'dir'));
+  const e = !q ? null : q.id === 'dir_res' ? (typeof dirEstSc === 'function' ? dirEstSc(s, q.d.pj) : null) : (typeof actorEstSc === 'function' ? actorEstSc(s, q.d.pj) : null);
+  if (e == null) return mktVScore(s, v, N, true);
+  const sm = v.sk != null ? s.t - v.sk : v.sm || 0;
+  return U.clamp(e - Math.min(MKSL.stMax, sm * MKSL.st), 0, 100);
+}
 // 심사 점수에서 회사 몫: 제작 규모 × 4 + (제작사 크기 − 1) × 4 + 마케터 × 8 (studio.js coVDistP와 같은 조각)
 function mktVBid(s, v) {
   const k = v.cn && typeof wcoKeyOf === 'function' ? wcoKeyOf(v.cn) : null, sl = k ? wcoSlot(k) : null, c = k && s.w.C ? s.w.C[k] : null;
@@ -613,30 +631,62 @@ function mktVBid(s, v) {
 function mktVGive(s, v, D) {
   v.di = D.id;
   if (v.sk != null) { v.sm = s.t - v.sk; delete v.sk; v.at = s.t + MKSL.ld[mktVSk(v)]; }
+  else if (v.at < s.t) v.at = s.t; // v350: 내가 찍느라 심사가 밀린 작품 (단역)은 이달에
 }
-// 내가 낀 작품: 자리가 없어도 준다 (그 종류에서 가장 작은 곳)
+// 자리가 없어도 준다 (그 종류에서 가장 작은 곳) — v350부터 심사에서 쓰지 않는다 (mktVOpen의 안전망만)
 function mktVForce(s, v) {
   const sk = mktVSk(v), D = mktVPick(s, v, sk, Math.max(v.at, s.t)) || distOf(sk).reduce((a, b) => !a || b.tier < a.tier ? b : a, null);
   if (D) v.di = D.id;
 }
 // 창고에 넣는다: 다음 달 다시 심사
 function mktVShelf(s, v) { if (v.sk == null) v.sk = s.t; v.at = s.t + 1 + MKSL.ld[mktVSk(v)]; }
+// v350: 내 결과 창을 그 작품이 나오는 달에 맞춘다 (mktProdMonth — 심사 뒤): 자리를 받았으면 그 달, 창고 · 심사 전이면 적어도 다음 달 (공개 전에 뜨지 않게)
+//   내 자리 (v.my)는 결과를 기다리는 마지막 달 (dl)도 늘린다 (결과 창이 없어진 작품만 dl 뒤 되돌린다 — mktVDrop). 창고에 들어갈 때 · 창고에서 자리를 받을 때 소식 한 줄
+function mktVSlotW(v) { const sk = mktVSk(v); return sk === 'film' ? '개봉' : sk === 'drama' ? '편성' : '공개'; }
+function mktVMySync(s) {
+  for (const q of s.queue || []) {
+    const pj = (q.id === 'actor_res' || q.id === 'dir_res') && q.d && q.d.pj, v = pj && pj.wid ? mktVFind(s, pj.wid) : null;
+    if (!v || v.o) continue;
+    q.at = v.di ? Math.max(v.at, s.t) : Math.max(v.at, s.t + 1);
+    if (v.my) v.my.dl = Math.max(v.my.dl, q.at + MKR.dl);
+    const w = q.id === 'actor_res' && ((s.tracks.actor || {}).wait || []).find(x => x.id === pj.id);
+    if (w) w.at = q.at;
+    const kn = v.ot ? 'OTT 영화' : mktVKn(v), D = v.di && DIST[v.di], vb = typeof wcoVb === 'function' ? wcoVb(v) : '공개';
+    if (v.sk != null && !q.d.shf) { q.d.shf = 1; addLog(s, `촬영을 마친 ${kn} ${josa(`「${v.n}」`, '이가')} ${mktVSlotW(v)} 자리를 잡지 못해 기다리게 됐다.`, 'career'); }
+    else if (D && q.d.shf === 1) { q.d.shf = 2; addLog(s, `${v.sm || 0}개월을 기다린 ${kn} ${josa(`「${v.n}」`, '이가')} ${D.n}${v.dump ? `에 팔려 ${v.k === 'film' ? '극장' : '방송'} 대신 OTT로` : '에 잡혀'} ${ymLater(s, Math.max(0, v.at - s.t))} ${vb}${vb === '개봉' ? '한다' : '된다'}.`, 'career'); }
+  }
+}
+// v350: 내가 찍은 작품이 무산되면 결과 창 대신 무산 창 (actor_scrap · dir_scrap — 받은 출연료 · 연출료는 그대로, 성적 · 팬 · 시상식은 없다. 사용자 2026-12-13)
+//   그 작품의 편집 방향 · 홍보 예능 창과 배우의 공개 대기 줄도 뺀다
+function mktVMyScrap(s, v) {
+  const Q = mktVMyQ(s, v);
+  if (!Q.length) return;
+  const sk = mktVSk(v), sm = v.sk != null ? s.t - v.sk : MKSL.max, kn = v.ot ? 'OTT 영화' : mktVKn(v);
+  const who = sk === 'film' ? '배급사' : sk === 'drama' ? '방송사' : 'OTT 플랫폼', vb = sk === 'film' ? '개봉' : sk === 'drama' ? '방송' : '공개';
+  for (const q of Q) {
+    const pj = q.d.pj;
+    s.queue = s.queue.filter(x => x !== q && !((x.id === 'dir_edit' || x.id === 'promo_show') && x.d && x.d.id === pj.id));
+    const ta = s.tracks.actor;
+    if (q.id === 'actor_res' && ta && ta.wait) ta.wait = ta.wait.filter(w => w.id !== pj.id);
+    queueEv(s, q.id === 'dir_res' ? 'dir_scrap' : 'actor_scrap', 0, { pj, kn, vb, who, sm, cn: v.cn || '' }, true);
+  }
+  delete v.my;
+}
 // 무산: 목록에서 빼고, 무명 출연진의 출연 중 표시를 끈다 · 제작사 '최근 작품'에 한 줄 · 평판 (worldco.js wcoScrap)
 function mktVScrap(s, mk, v) {
+  mktVMyScrap(s, v);
   for (const c of v.c) if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc;
   const i = mk.V.indexOf(v);
   if (i >= 0) mk.V.splice(i, 1);
   if (typeof wcoScrap === 'function') wcoScrap(s, v);
 }
 // 이달 심사 (mktProdMonth — 공개 앞)
+//   v350: 내가 낀 작품도 같은 줄에 선다 (예전에는 먼저 · 자리가 없어도 가장 작은 곳에 억지로 — mktVForce). 기대 점수는 내 결과 식 (mktVMyEst). 내가 아직 찍는 작품은 (단역도 — Codex 검수) 다 찍은 뒤에
 function mktVAssign(s, mk, N) {
-  const due = mk.V.filter(v => !v.o && !v.di && MKV.K[v.k] && v.at - MKSL.ld[mktVSk(v)] <= s.t);
+  const due = mk.V.filter(v => !v.o && !v.di && MKV.K[v.k] && v.at - MKSL.ld[mktVSk(v)] <= s.t && !mktVShooting(s, v));
   if (!due.length) return;
   const cost = v => { if (!v.pd && typeof wcoWorkCost === 'function') wcoWorkCost(s, v, N); };
-  //   내가 낀 작품이 먼저
-  const M = due.filter(v => mktVMeIn(s, v));
-  for (const v of M) { cost(v); mktVForce(s, v); }
-  const L = due.filter(v => !M.includes(v)).map(v => { const e = mktVScore(s, v, N, true); return { v, e, b: e + mktVBid(s, v) }; }).sort((a, b) => b.b - a.b);
+  const L = due.map(v => { const e = v.my ? mktVMyEst(s, v, N) : mktVScore(s, v, N, true); return { v, e, b: e + mktVBid(s, v) }; }).sort((a, b) => b.b - a.b);
   for (const x of L) {
     const v = x.v, sk = mktVSk(v), sh = v.sk != null ? s.t - v.sk : 0, ok = x.e >= MKSL.flo;
     cost(v);
@@ -686,6 +736,7 @@ function mktProdMonth(s) {
   }
   //   v348: 이달 심사 — 편성 · 개봉 자리 (창고 · OTT 직행 · 무산). 자리를 받은 작품만 공개한다
   mktVAssign(s, mk, N);
+  mktVMySync(s);
   const OP = mk.V.filter(v => !v.o && !v.my && v.di && v.at <= s.t);
   for (const v of OP) v.sc = Math.round(mktVScore(s, v, N));
   for (const v of OP) mktVOpen(s, v, N);
@@ -832,7 +883,7 @@ function mktVSlot(s, v, ri, g, wc) {
 function mktVOffer(s, tk, ri, g, used, co) {
   const mk = s.w && s.w.mk;
   if (!mktVOn(s) || !mk || !mk.V || !mk.vs || !MKV.K[tk] || tk === 'anime') return null;
-  const ok = v => !v.o && !v.my && v.k === tk && v.t0 >= s.t - MKR.late && v.at > s.t && !(used || []).includes(v.id) && (ri === 'dir' || ri === 0 || mktVSlot(s, v, ri, g) >= 0);
+  const ok = v => !v.o && !v.my && !v.di && v.sk == null && v.k === tk && v.t0 >= s.t - MKR.late && v.at > s.t && !(used || []).includes(v.id) && (ri === 'dir' || ri === 0 || mktVSlot(s, v, ri, g) >= 0);
   const ck = co && typeof wcoKeyOf === 'function' ? wcoKeyOf(co) : null;
   if (co && !(ck && ck.split(':')[0] === (tk === 'anime' ? 'ani' : 'prod') && !wcoMine(s, ck))) co = null;
   const L = mk.V.filter(ok), L2 = co ? L.filter(v => v.cn === co) : L;
@@ -856,7 +907,8 @@ function mktVLive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.V && s.w.m
 // 그 제안의 자리가 아직 비어 있는가 (메시지함에 묵은 제안 — 실제 작품의 자리가 아니면 늘 참)
 // 내가 지금 그 작품을 찍는 중인가
 function mktVShooting(s, v) { return ['actor', 'director'].some(k => { const t = s.tracks && s.tracks[k]; return !!(t && t.proj && t.proj.wid === v.id); }); }
-function mktVFree(s, pj) { if (!pj || !pj.wid) return true; const v = mktVFind(s, pj.wid); return !!v && !v.o && !v.my && v.at > s.t; }
+//   v350: 심사를 받은 작품 (자리를 받았거나 창고 — 다 찍었다)의 묵은 제안도 끝났다
+function mktVFree(s, pj) { if (!pj || !pj.wid) return true; const v = mktVFind(s, pj.wid); return !!v && !v.o && !v.my && !v.di && v.sk == null && v.at > s.t; }
 // 떨어졌을 때 그 자리를 맡는 사람의 이름 (없으면 '')
 function mktVHolder(s, pj) {
   const v = pj && pj.wid && pj.wc ? mktVFind(s, pj.wid) : null, r = v && s.w.P[pj.wc];
@@ -878,7 +930,8 @@ function mktVStaff(s, id, j) {
 // 내가 그 자리를 맡는다 (j: 'actor' · 'dir', mon: 내 촬영 달수) → { v, cast 함께하는 배우들 (화면의 인물 — cast명까지), wr 작가 }. 자리가 이미 없으면 null
 function mktVTake(s, pj, j, mon) {
   const v = pj && pj.wid ? mktVFind(s, pj.wid) : null;
-  if (!v || v.o || v.my || v.k !== pj.tk || !mktVOn(s)) return null;
+  //   v350: 심사를 받은 작품 (자리를 받았거나 창고)은 이미 다 찍은 작품이다
+  if (!v || v.o || v.my || v.di || v.sk != null || v.k !== pj.tk || !mktVOn(s)) return null;
   const K = MKV.K[v.k], y = calY(s), my = { j }, cast = () => v.c.slice().sort((a, b) => (b[1] * 2 + (b[2] ? 1 : 0)) - (a[1] * 2 + (a[2] ? 1 : 0))).slice(0, MKR.cast).map(c => mktVActor(s, c)).filter(Boolean);
   //   단역은 그 작품에 얹힐 뿐이다: 자리도 일정도 건드리지 않고, 작품은 업계 작품으로 공개된다 (내 결과 창은 그 작품의 실제 성적을 보여 준다 — mktVMine. 켄고 검수: 단역의 점수가 작품 전체의 점수가 됐다)
   if (j === 'actor' && !pj.ri) return { v, cast: cast(), wr: mktVStaff(s, v.wr, 'w') };
@@ -893,7 +946,7 @@ function mktVTake(s, pj, j, mon) {
       if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc;
     }
   }
-  v.sh = Math.max(v.sh, s.t + mon); v.at = Math.max(v.at, v.sh + K.air); my.dl = v.at + MKR.dl;
+  v.sh = Math.max(v.sh, s.t + mon); v.at = Math.max(v.at, v.sh + mktVAir(v)); my.dl = v.at + MKR.dl;
   v.my = my;
   return { v, cast: cast(), wr: mktVStaff(s, v.wr, 'w') };
 }
@@ -993,8 +1046,8 @@ function mktVAwards(s) {
   const alive = id => id && s.w.P[id] && s.w.P[id].st !== 2;
   for (const v of mk.V) {
     if (!v.o || v.sc == null || !(v.at >= s.t - 12 && v.at < s.t) || !(v.k === 'drama' || v.k === 'ott' || v.k === 'film')) continue;
-    //   v348: OTT로 직행한 영화는 연기대상 쪽 (mktVRk)
-    const sh = mktVRk(v) === 'film' ? 'film' : 'tv', mine = v.me === 'co' ? 'me:co' : v.me === 'dir' ? 'me:dir' : null;
+    //   v350: 영화는 OTT에 걸려도 (처음부터 · 창고에서 직행) 영화상 쪽 — 실제로 넷플릭스 영화도 청룡영화상 · 백상 영화 부문에서 겨룬다 (v348은 OTT 직행 영화를 연기대상 쪽에 두었다)
+    const sh = v.k === 'film' ? 'film' : 'tv', mine = v.me === 'co' ? 'me:co' : v.me === 'dir' ? 'me:dir' : null;
     best(WK[sh], mine || 'w:' + v.id, { k: mine || 'w:' + v.id, nm: `「${v.n}」`, p: v.sc, w: '', who: v.me === 'co' ? 2 : v.me === 'dir' ? 1 : 0, vid: v.id });
     for (const c of v.c) {
       const r = s.w.P[c[0]], n = (c[2] && N[c[2]]) || byP[c[0]];
