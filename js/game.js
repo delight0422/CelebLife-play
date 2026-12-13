@@ -581,13 +581,13 @@ function applyCoNames(s) {
 }
 // v206: 가끔 회사가 문을 닫고 그 자리에 새 회사가 생긴다 (요약의 특별한 일 · 소식에 한 줄)
 // 1년에 문 닫을 확률: 소형 1% >> 중형 0.2% >>>>>> 대형 0.01% (모두 합쳐 3년에 한 곳쯤). 한 달에 한 곳까지
-// 기획사 · 배우 소속사 · 버츄얼 아이돌 기획사 · 모델 에이전시 · MCN · 댄스팀(해체) · CP사 · 영상 제작사 · 애니 제작사 · 학원 · 인강 회사 (방송사 · 대학 · 플랫폼은 닫지 않는다)
+// 기획사 · 배우 · 모델 소속사 (v347: 모델 에이전시를 합쳤다) · 버츄얼 아이돌 기획사 · MCN · 댄스팀(해체 — v347부터 회사가 아니지만 팀 해체는 그대로) · CP사 · 영상 제작사 · 애니 제작사 · 학원 · 인강 회사 (방송사 · 대학 · 플랫폼은 닫지 않는다)
 // v207: 내가 소속된 회사도 닫힐 수 있다. 그러면 그 회사와의 일이 위약금 없이 끝나고 실직 창이 뜬다 (co_closed)
 //   지원 결과를 기다리거나 · 메시지 · 하는 작품에 얽힌 회사는 그동안 닫지 않는다
 // 새 회사는 크기가 같고, 이름은 아직 안 쓴 이름, 특징은 같은 종류 · 같은 크기 회사의 특징 가운데 하나
 const CO_BUST = [0, 0.01, 0.002, 0.0001];
 // 회사 종류 이름 (coByKey의 kind)
-const CO_KIND_N = { music: '기획사', vtuber: '버츄얼 아이돌 기획사', actor: '배우 소속사', model: '모델 에이전시', mcn: 'MCN', dance: '댄스팀', cp: 'CP사', prod: '영상 제작사', ani: '애니 제작사', bc: '방송사', uni: '대학', acad: '학원', ol: '인강 회사' };
+const CO_KIND_N = { music: '기획사', vtuber: '버츄얼 아이돌 기획사', actor: '배우 · 모델 소속사', model: '모델 에이전시', mcn: 'MCN', dance: '댄스팀', cp: 'CP사', prod: '영상 제작사', ani: '애니 제작사', bc: '방송사', uni: '대학', acad: '학원', ol: '인강 회사' };
 const CO_PLAN = [null, [30, 65], [45, 70], [75, 95]];
 function coBustKind(x) { const k = x.k.split(':')[0]; return k === 'ag' ? CO_KIND_N[x.o.kind] || '회사' : k === 'prod' ? '영상 제작사' : k === 'ani' ? '애니 제작사' : k === 'tu' ? (x.o.kind === 'ol' ? '인강 회사' : '학원') : '회사'; }
 function jo(n, j) { return josa(n, j).slice(String(n).length); }
@@ -717,10 +717,6 @@ const CO_FOCUS = {
   actor: {
     '톱스타 관리': (s, p) => fAvg(p.tal.looks, p.tal.star), '해외 진출': (s, p) => fLang(p), '연기파 배우': fSk('acting'), '영화 전문': fSk('acting'), '예능형 배우': fSk('variety'),
     '신인 육성': (s, p) => fTal(p, ['express', 'looks', 'verbal']), '연극 출신': fSk('acting'), '아역 전문': (s, p) => lv(p, 'acting') + (age(s) <= 15 ? 25 : age(s) >= 20 ? -25 : 0),
-  },
-  model: {
-    '하이패션': (s, p) => p.tal.athletic, '해외 컬렉션': (s, p) => fLang(p), '런웨이': (s, p) => p.tal.athletic, '화보': (s, p) => p.tal.looks, '뷰티': (s, p) => p.tal.looks,
-    '광고 모델': (s, p) => fAvg(p.tal.star, lv(p, 'acting')), '온라인 쇼핑몰': (s, p) => p.tal.athletic, '신인 발굴': (s, p) => fAvg(p.tal.looks, p.tal.athletic) + (age(s) <= 19 ? 15 : 0), '피팅 모델': (s, p) => p.tal.athletic,
   },
   // 힙합 댄스팀은 랩이 아니라 얼굴 인상을 본다 (센 인상이 유리)
   dance: {
@@ -1390,6 +1386,8 @@ function tick(s) {
   if (s.pending || s.ended) return;
   PULL_MID = true;
   s.t++;
+  // v347: 새해 첫 달 — 세계 회사의 지난해 결산 (worldco.js wcoNewYear — 그달 작품 · 컴백 돈보다 먼저)
+  if (calM(s) === 0 && typeof wcoNewYear === 'function') { try { wcoNewYear(s); } catch (e) { console.warn('회사 결산을 건너뛴다', e); } }
   s.mon = { inc: 0, exp: 0, ent: 0, items: {}, familyPaid: 0 };
   if (s.t % 12 === 0) onBirthday(s);
   onSchoolMonth(s);

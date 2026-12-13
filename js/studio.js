@@ -15,6 +15,8 @@ const V_KIND = {
 };
 const V_BUD_N = ['저예산', '보통', '대작', '블록버스터'];
 const V_BUD_SC = [-3, 0, 2, 3]; // 제작비가 화면에 보태는 점수 (볼거리)
+// v347: 영화는 제작비가 점수에 더 크게 — 관객은 점수 × 경쟁 × 마케팅 (홍보비)으로만 정한다 (market.js MKF — 업계 영화도 같은 표. 첫 어림)
+const V_BUD_SC_F = [-6, 0, 3, 5];
 const V_WEB_VIEW = [0.5, 1, 1.4, 1.8];
 // 거는 곳: 영화는 배급사, 드라마는 방송사(공중파·케이블), OTT 시리즈는 유료 플랫폼, 웹드라마는 무료 플랫폼
 const V_CH_N = { film: '배급사', tv: '방송사', ott: '유료 플랫폼', web: '무료 플랫폼' };
@@ -431,7 +433,7 @@ E({
 // ───── 6. 거는 곳 (배급사 · 방송사 · 플랫폼) ─────
 // 받아 줄 가능성: 각본·감독·주연을 정확히 보고 작품이 얼마나 될지 가늠한다. 큰 곳일수록 까다롭다
 // v182: 받아 줄지는 곳 · 작품마다 그해 정해져 있다 (coRoll). 거절한 곳은 흐리게 남는다 (P.dno). 다 거절하면 뒤로 가서 제작비를 늘리거나 그만둔다
-function coVEst(s, P) { const dir = P.dir === 'me' ? me(s) : s.people[P.dir], lead = s.people[P.lead]; return P.q * 0.28 + (dir ? lv(dir, 'direct') : 40) * 0.32 + (lead ? lv(lead, 'acting') : 35) * 0.1 + (lead ? Math.log10(1 + (lead.fame || 0)) : 1) + coASrcHype(P) + V_BUD_SC[P.lvl] + 9; }
+function coVEst(s, P) { const dir = P.dir === 'me' ? me(s) : s.people[P.dir], lead = s.people[P.lead]; return P.q * 0.28 + (dir ? lv(dir, 'direct') : 40) * 0.32 + (lead ? lv(lead, 'acting') : 35) * 0.1 + (lead ? Math.log10(1 + (lead.fame || 0)) : 1) + coASrcHype(P) + (P.kind === 'film' ? V_BUD_SC_F : V_BUD_SC)[P.lvl] + 9; }
 // v209: 거는 곳을 찾아갈 때마다 접대비가 나간다 (받아 주든 거절하든). 큰 곳일수록 · 큰 작품(제작비)일수록 많이
 const DIST_ENT = [null, [300e4, 0.004], [1000e4, 0.008], [3000e4, 0.015]];
 function coVDistCost(P, D) { const [b, r] = DIST_ENT[D.tier] || DIST_ENT[1]; return Math.round(Math.max(b, (P.bud || 0) * r) / 1e5) * 1e5; }
@@ -509,10 +511,14 @@ function coVidMonth(s, t, sales) {
   for (const pj of t.vw.slice()) {
     if (pj.stage === 'prep' || pj.stage === 'shoot') { const m = Math.min(pj.perM, pj.bud - pj.paidB); if (m > 0) { coOut(t, m, '제작비', 'video'); pj.paidB += m; } }
     if (pj.stage === 'shoot' && pj.dir === 'me') { practice(s, p, 'direct', 1.2); addStress(s, 2); }
-    if (--pj.left > 0) continue;
+    --pj.left;
+    //   v347: 영화는 개봉 두 달쯤 전에 홍보비를 고른다 (co_vpromo)
+    //   영상 회사를 CEO가 맡고 있으면 CEO가 고른다 (coVPromoAuto — 보통, 모자라면 적게)
+    if (pj.kind === 'film' && pj.stage === 'post' && pj.left === MKF.at && pj.prW == null) { if (coCeo(t, 'video')) coVPromoAuto(t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
+    if (pj.left > 0) continue;
     if (pj.stage === 'prep') { pj.stage = 'shoot'; pj.left = pj.shootN; addLog(s, `🎬 「${pj.title}」 촬영을 시작했다. ${pj.left}개월 동안 찍는다.`, 'career'); }
     else if (pj.stage === 'shoot') { pj.stage = 'post'; pj.left = V_KIND[pj.kind].post; addLog(s, `🎬 「${pj.title}」 촬영을 마쳤다. 후반 작업에 들어간다.`, 'career'); }
-    else { t.vw = t.vw.filter(x => x !== pj); queueEv(s, 'co_vres', 0, { pj }, true); }
+    else { if (pj.kind === 'film' && pj.prW == null) coVPromoAuto(t, pj); t.vw = t.vw.filter(x => x !== pj); queueEv(s, 'co_vres', 0, { pj }, true); }
   }
   // 광고·뮤직비디오 제작 의뢰 (대표가 영업을 하면 더 자주)
   const k = coVTier(t);
@@ -556,7 +562,9 @@ function coVScore(s, t, pj) {
   // 후속작: 전작이 잘됐을수록 기대가 크지만, 여러 편 이어질수록 질린다. 전작 감독·주연이 돌아오면 반응이 좋다
   hype = coASrcHype(pj);
   if (pj.seq) hype += U.clamp((pj.seq.prevSc - 60) / 4, -4, 5) - 3 * Math.max(0, pj.seq.n - 2) + (pj.dir === pj.seq.prevDir ? 1.5 : 0) + (leads.some(c => c.x.id === pj.seq.prevLead) ? 1.5 : 0);
-  return U.clamp(dl * 0.32 + pj.q * 0.28 + la * 0.1 + sa * 0.05 + star + ens + V_BUD_SC[pj.lvl] + coVTier(t) + DIST_T[DIST[pj.dist].tier].promo + (pj.genre === s.trendTV.drama ? 4 : 0) + hype - 1 + 5 * coMkc(s, 'video') + U.normal(0, 7), 0, 100);
+  //   v347: 영화는 배급사 홍보 · 마케터가 점수가 아니라 마케팅 (관객)으로 간다 (coVRev — market.js mktFilmMk). 제작비는 점수에 더 크게 (V_BUD_SC_F)
+  const fm = pj.kind === 'film';
+  return U.clamp(dl * 0.32 + pj.q * 0.28 + la * 0.1 + sa * 0.05 + star + ens + (fm ? V_BUD_SC_F : V_BUD_SC)[pj.lvl] + coVTier(t) + (fm ? 0 : DIST_T[DIST[pj.dist].tier].promo) + (pj.genre === s.trendTV.drama ? 4 : 0) + hype - 1 + (fm ? 0 : 5 * coMkc(s, 'video')) + U.normal(0, 7), 0, 100);
 }
 // 수입 (회사로 들어오는 돈). 점수 62가 대략 본전이고, 12점 오를 때마다 극장·해외 쪽 수입이 두 배가 된다 (네 배까지)
 function coVRev(s, t, pj, sc) {
@@ -564,8 +572,10 @@ function coVRev(s, t, pj, sc) {
   const seqF = pj.seq ? 1 + U.clamp((pj.seq.prevSc - 60) / 40, 0, 0.5) * (pj.seq.n === 2 ? 1 : 0.6) : 1;
   let res, mv = null, rsc = sc;
   if (pj.kind === 'film') {
-    //   v335: 같은 때 개봉작과 관객을 나눈다 (market.js mktVMy — 제작비에서 나온 관객 수에 경쟁 배수만 곱한다. 극장 수익도 그만큼)
-    const aud0 = Math.min(1.7e7, Math.round(B / FM_TICKET * r * T.pow * seqF / 100) * 100);
+    //   v335: 같은 때 개봉작과 관객을 나눈다 (market.js mktVMy — 경쟁 전 관객 수에 경쟁 배수만 곱한다. 극장 수익도 그만큼)
+    //   v347: 경쟁 전 관객은 점수 × 마케팅 (홍보비 pj.prW · 배급 힘 · 마케터 — market.js mktFilmMk). 업계 영화와 같은 식 — 제작비는 점수로만
+    //   잘된 전작이 있는 속편은 전작 관객이 찾아온다 (seqF — 예전과 같게)
+    const aud0 = Math.min(1.7e7, Math.round(mktFilmAud(sc, mktFilmMk(pj.prW || 0, T.pow, coMkc(s, 'video'))) * seqF / 100) * 100);
     mv = typeof mktVMy === 'function' ? mktVMy(s, 'film', sc, aud0) : null;
     const aud = mv ? mv.r : aud0;
     res = `관객 ${fmtFans(aud)}`;
@@ -601,7 +611,7 @@ E({
     if (pj.kind !== 'web' && typeof mktVReg === 'function') mktVReg(s, pj.kind, R.rsc, R.mv, { title: pj.title, genre: pj.genre, me: 'co' });
     //   v333: 흥행작에 나온 무명 배우는 정식 배우로 데뷔한다 (market.js mktBreakout)
     if (typeof mktBreakout === 'function') { try { mktBreakout(s, 'actor', sc, coVCast(pj).map(c => [c.id, c.role === 'lead' ? 1 : 0]), pj.title, vKindN(pj.kind), true); } catch (e) { console.warn('무명의 데뷔를 건너뛴다', e); } }
-    d.res = R.res; d.L = R.L; d.rev = R.total; d.cost = pj.bud + pj.up + (pj.ent || 0); d.profit = d.rev - d.cost;
+    d.res = R.res; d.L = R.L; d.rev = R.total; d.cost = pj.bud + pj.up + (pj.ent || 0) + (pj.prW || 0); d.profit = d.rev - d.cost;
     for (const [n, v] of R.L) coIn(t, v, n, 'video');
     if (pj.dir === 'me') d.review = dirReview(dirPerf(p, V.demand));
     // 평판: 점수가 52보다 높으면 오르고 낮으면 떨어진다 (작품이 클수록 크게)
@@ -628,6 +638,27 @@ E({
   ceoRep: (s, d) => coWorkRep(s, d, 'video'),
   ch: (s, d) => [{ t: '확인', f: () => `「${d.pj.title}」 공개. ${d.res} · ${d.profit >= 0 ? `남은 돈 ${fmtWon(d.profit)}` : `손해 ${fmtWon(-d.profit)}`}.` }],
 });
+// v347: 영화 홍보비 — 개봉 두 달쯤 전에 제작비의 10% · 25% · 50% 가운데서 고른다 (market.js MKF). 홍보비가 클수록 · 큰 배급사일수록 · 마케터가 잘할수록 관객을 모으는 힘이 크다
+//   돈이 모자라면 낼 수 있는 것만 · 하나도 못 내면 홍보 없이. 고르지 못한 채 개봉하면 (창이 밀렸을 때) 보통 이하에서 낼 수 있는 만큼 (coVPromoAuto)
+const CO_PR_N = ['적게', '보통', '크게'];
+function coVPromoW(pj, i) { return Math.round(pj.bud * MKF.pr[i] / 1e6) * 1e6; }
+function coVPromoSet(t, pj, i) { const w = i == null ? 0 : coVPromoW(pj, i); if (w > 0) coOut(t, w, '홍보비', coPF(pj)); pj.prL = i == null ? -1 : i; pj.prW = w; return w; }
+function coVPromoAuto(t, pj) { const i = [1, 0].find(i => coM(t, coPF(pj)) >= coVPromoW(pj, i)); return coVPromoSet(t, pj, i); }
+E({
+  id: 'co_vpromo', cat: '작품 제작 - 영화', title: '영화 홍보비', tag: 'career',
+  cond: s => coOn(s),
+  init(s, d) { const pj = (coT(s).vw || []).find(x => x.id === d.id); d.title = pj ? pj.title : ''; },
+  text: (s, d) => { const t = coT(s), pj = (t.vw || []).find(x => x.id === d.id); return !pj ? `「${d.title}」 홍보는 없던 일이 됐다.` : `영화 ${josa(`「${pj.title}」`, '이가')} 두 달 뒤 개봉한다. 홍보비를 얼마나 쓸까?\n\n홍보를 크게 할수록 관객을 모으는 힘이 커지지만, 쓴 만큼 관객이 늘지는 않는다. 큰 배급사일수록 · 마케터가 잘할수록 같은 돈으로 더 많이 알린다.`; },
+  ch: (s, d) => {
+    const t = coT(s), pj = (t.vw || []).find(x => x.id === d.id);
+    if (!pj || pj.prW != null) return [{ t: '확인', f: () => '' }];
+    const T = DIST_T[DIST[pj.dist].tier], mkc = coMkc(s, 'video'), L = [0, 1, 2].map(i => {
+      const w = coVPromoW(pj, i), poor = coM(t, coPF(pj)) < w;
+      return { t: `${CO_PR_N[i]} (${fmtWon(w)})`, ok: () => !poor, h: poor ? '자본금이 모자라다' : `관객을 모으는 힘 ${mktFilmMk(w, T.pow, mkc).toFixed(1)}배`, f: s => { coVPromoSet(coT(s), pj, i); return `「${pj.title}」 홍보비로 ${fmtWon(w)}을 쓰기로 했다.`; } };
+    });
+    return L.some(x => x.ok()) ? L : L.concat([{ t: '홍보 없이 개봉한다', h: `관객을 모으는 힘 ${mktFilmMk(0, T.pow, mkc).toFixed(1)}배`, f: s => { coVPromoSet(coT(s), pj, null); return `「${pj.title}」${jo(pj.title, '은는')} 홍보 없이 개봉한다.`; } }]);
+  },
+});
 // 우리 회사 작품(드라마 · 영화 · 애니) 기사 (v174): f 'video' 또는 'anime'
 function coWorkNews(s, d, f) {
   const t = coT(s), pj = d.pj, an = f === 'anime', D = DIST[pj.dist] || { n: '', ch: 'web' }, K = an ? aKindN(pj.kind) : vKindN(pj.kind), co = coFName(t, f), Q = newsQ(pj.title), R = d.res;
@@ -642,7 +673,7 @@ function coWorkNews(s, d, f) {
   ts.push(['💰', d.profit >= 0 ? `회사에 남은 돈 +${fmtWon(d.profit)}` : `손해 −${fmtWon(-d.profit)}`, d.profit >= 0 ? 'g' : 'b']);
   if (d.rd != null) ts.push(['🏢', `회사 평판 ${d.rd >= 0 ? '+' : ''}${Math.round(d.rd * 10) / 10} → ${Math.round(t.f[f].rep)}`, d.rd >= 0 ? 'g' : 'b']);
   if (d.wup && s.tracks.writer) ts.push(newsUp('작가', WRITER_TIERS[s.tracks.writer.tier]));
-  const bill = { t: `${pj.title} 정산`, rows: d.L.map(([n, v]) => [n, v]).concat(['-', ['제작비', -pj.bud], [an ? '원작·연출·작화팀·성우' : '각본·연출·출연료', -pj.up], ...(pj.ent ? [['배급사 접대비', -pj.ent]] : []), '-', [d.profit >= 0 ? '남은 돈' : '손해', d.profit, true]]) };
+  const bill = { t: `${pj.title} 정산`, rows: d.L.map(([n, v]) => [n, v]).concat(['-', ['제작비', -pj.bud], [an ? '원작·연출·작화팀·성우' : '각본·연출·출연료', -pj.up], ...(pj.ent ? [['배급사 접대비', -pj.ent]] : []), ...(pj.prW ? [['홍보비', -pj.prW]] : []), '-', [d.profit >= 0 ? '남은 돈' : '손해', d.profit, true]]) };
   return { who: co, heads, body, sec: an ? '애니' : film ? '영화' : '방송', t: pj.title, sc: d.sc, pl: EVENTS[an ? 'co_ares' : 'co_vres'].plio(s, d), cap: `${Q}의 한 장면`, bill, ts };
 }
 // 연말: 올해 공개한 작품 중 가장 잘된 작품이 시상식 작품상을 받으면 회사 평판이 오른다

@@ -32,7 +32,7 @@ const SCH_TY = {
 };
 // 처음 학교 24곳 — [id, 이름, 종류, 처음 등급, 지역, 특색 특기, 특색 학과, 제휴 회사 자리, 처음 명성, 세운 지 몇 해]
 //   이름은 실제 학교 · 게임 속 회사 · 방송사 이름과 겹치지 않는 말로 지었다 (2026-12-08 — js 전체에서 찾아 없는 말만)
-//   제휴는 학교 등급과 같은 크기의 회사 (아이돌 예고는 음악 기획사, 배우 예고는 배우 소속사 · 모델 에이전시, 방송영상고는 영상 제작사, 만화애니메이션고는 애니 제작사). 상업고 · 외고는 없다
+//   제휴는 학교 등급과 같은 크기의 회사 (아이돌 예고는 음악 기획사, 배우 예고는 배우 · 모델 소속사 (v347: 모델 에이전시를 배우 소속사로 합쳤다), 방송영상고는 영상 제작사, 만화애니메이션고는 애니 제작사). 상업고 · 외고는 없다
 //   특색은 제휴 회사를 따른다 (예: 보컬 명가 · 힙합 명가와 제휴한 선율예고는 보컬 · 랩)
 const SCH0 = [
   ['m1', '선율예고', 'mus', 3, 'seoul', ['vocal', 'rap'], null, ['ag:lum', 'ag:bw'], 82, 41],
@@ -41,12 +41,12 @@ const SCH0 = [
   ['m4', '새솔예고', 'mus', 2, 'metro', ['dance', 'guitar'], null, ['ag:sb', 'ag:ot'], 54, 26],
   ['m5', '해람예고', 'mus', 1, 'metro', ['compose'], null, ['ag:dt', 'ag:jb'], 32, 18],
   ['m6', '도람예고', 'mus', 1, 'city', ['rap'], null, ['ag:bd'], 28, 14],
-  ['a1', '서담예고', 'act', 3, 'seoul', ['acting'], null, ['ag:prime', 'ag:signa', 'ag:atel'], 80, 45],
-  ['a2', '예담예고', 'act', 3, 'gangnam', ['acting'], 'md', ['ag:grand', 'ag:glow', 'ag:runw'], 77, 29],
-  ['a3', '온결예고', 'act', 2, 'metro', ['acting'], null, ['ag:raon', 'ag:ondam', 'ag:esm'], 56, 31],
-  ['a4', '서온예고', 'act', 2, 'seoul', ['direct'], null, ['ag:move', 'ag:mono', 'ag:lilac'], 55, 24],
-  ['a5', '은결예고', 'act', 1, 'metro', ['acting'], null, ['ag:ssi', 'ag:hanbit', 'ag:newf'], 31, 16],
-  ['a6', '담솔예고', 'act', 1, 'city', ['script'], null, ['ag:dodam', 'ag:fitl', 'ag:styl'], 27, 21],
+  ['a1', '서담예고', 'act', 3, 'seoul', ['acting'], null, ['ag:prime', 'ag:signa'], 80, 45],
+  ['a2', '예담예고', 'act', 3, 'gangnam', ['acting'], 'md', ['ag:grand'], 77, 29],
+  ['a3', '온결예고', 'act', 2, 'metro', ['acting'], null, ['ag:raon', 'ag:ondam'], 56, 31],
+  ['a4', '서온예고', 'act', 2, 'seoul', ['direct'], null, ['ag:move'], 55, 24],
+  ['a5', '은결예고', 'act', 1, 'metro', ['acting'], null, ['ag:ssi', 'ag:hanbit'], 31, 16],
+  ['a6', '담솔예고', 'act', 1, 'city', ['script'], null, ['ag:dodam'], 27, 21],
   ['b1', '늘품방송고', 'brd', 3, 'seoul', ['direct'], null, ['prod:0', 'prod:1', 'prod:2'], 76, 38],
   ['b2', '새온방송고', 'brd', 2, 'metro', ['variety'], 'be', ['prod:3', 'prod:4', 'prod:5'], 52, 27],
   ['b3', '해담방송고', 'brd', 1, 'city', ['edit'], null, ['prod:6', 'prod:7', 'prod:8'], 30, 19],

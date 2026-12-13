@@ -38,13 +38,13 @@ const NPC_PS = { amb: '야심가', dil: '성실파', trb: '사고뭉치', kind: 
 //   v331: mid — 꾸준히 활동 중 (가수만: 전성기도 내리막도 아닌 해 — market.js mktPhases)
 const NPC_PH = { rookie: '신인', rise: '떠오르는 중', mid: '꾸준히 활동 중', peak: '전성기', peak2: '제2의 전성기', fall: '내리막', rest: '쉬는 중' };
 // v285: 업계 인물의 소속사는 게임 속 실제 회사(data.js AGENCIES — 그 분야의 한국 회사)다 — (업계 인물 소속 이름을 실제 기획사 목록으로 맞출까 묻자) 사용자: "진짜 목록으로 맞춘다"
-//   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델은 모델 에이전시
+//   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델도 배우 매니지먼트 (v347: 모델 에이전시를 합쳤다 — 사용자: "그냥 배우 기획사랑 통합해야 될 거 같은데? 업계 모델이 8명인데 에이전시가 있는 것도 좀 이상하고")
 //   v346 (14-7): 웹툰 · 웹소설 작가는 CP사 (예전에는 소속이 없었다 '' — 다른 업계 인물과 같은 계약 · 재계약 · 이적 · 독립. 계약이 끝나도 은퇴하지는 않는다 — npcCtEnd)
 //   넷에 하나는 예전처럼 '소속 없음'이다. 연습생 풀에서 데뷔한 아이돌 그룹 · 솔로 가수는 데려간 기획사 소속이다 (tpDebut)
 //   NPC_AG0: v284까지 지어 붙이던 이름. 예전 저장은 불러올 때 같은 분야의 실제 회사로 바꾼다 (npcAgFix — game.js migrate, 회사 이름을 그 저장의 것으로 맞춘 뒤)
 //   그 밖에도 이 저장에 없는 회사 이름(아주 예전 저장에서 회사 이름을 맞추기 전에 채운 업계 인물 — game.js npcFill3)이면 같이 바꾼다 (켄고 검수)
 const NPC_AG0 = ['루멘 엔터', '하늘소리', '블루도어', '스튜디오 온', '모노리스', '페이퍼문'];
-const NPC_AGK = { idolg: 'music', solo: 'music', band: 'music', actor: 'actor', variety: 'actor', voice: 'actor', vtuber: 'vtuber', model: 'model', webtoon: 'cp', webnovel: 'cp' };
+const NPC_AGK = { idolg: 'music', solo: 'music', band: 'music', actor: 'actor', variety: 'actor', voice: 'actor', vtuber: 'vtuber', model: 'actor', webtoon: 'cp', webnovel: 'cp' };
 //   소속 회사를 부르는 말 (소식 글 — 작가는 CP사)
 function npcAgW(n) { return NPC_AGK[n.f] === 'cp' ? 'CP사' : '소속사'; }
 function npcAgs(f) { const k = NPC_AGK[f]; return k ? AGENCIES.filter(a => a.kind === k && a.mkt === 'kr') : []; }

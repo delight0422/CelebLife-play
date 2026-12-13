@@ -2201,15 +2201,15 @@ function apSizeList(s, g) {
 // ───── 구직활동 회사별 보기 (v205) ─────
 // 회사 종류 → 회사(대형 · 중형 · 소형 순) → 그 회사에 지원할 수 있는 자리. 어느 회사인지 붙은 뒤에 정해지는 채용(대형 배우 소속사 연기 트레이너 등)은 '대형 배우 소속사' 한 곳으로 묶는다
 // v206: 회사 없이 혼자 시작하는 일(인디 · 프리랜서 · 채널 열기 등)은 그 분야 회사 종류 맨 아래 '🧑 프리랜서'에. 지금 지원할 수 없는 곳은 보이지 않는다
-const AP_CO_TY = [['label', '🎤', '기획사'], ['vidol', '🎙️', '버츄얼 아이돌 기획사'], ['mcn', '📡', 'MCN'], ['dance', '🕺', '댄스팀'], ['actor', '🎬', '배우 소속사'], ['model', '📸', '모델 에이전시'], ['bc', '📺', '방송사'], ['vprod', '🎞️', '영상 제작사'], ['anime', '✏️', '애니메이션 제작사'], ['web', '📚', '웹툰 · 웹소설 플랫폼'], ['univ', '🎓', '대학'], ['acad', '👩‍🏫', '학원 · 인강 회사'], ['etc', '🧩', '그 밖에']];
+const AP_CO_TY = [['label', '🎤', '기획사'], ['vidol', '🎙️', '버츄얼 아이돌 기획사'], ['mcn', '📡', 'MCN'], ['dance', '🕺', '댄스팀'], ['actor', '🎬', '배우 · 모델 소속사'], ['bc', '📺', '방송사'], ['vprod', '🎞️', '영상 제작사'], ['anime', '✏️', '애니메이션 제작사'], ['web', '📚', '웹툰 · 웹소설 플랫폼'], ['univ', '🎓', '대학'], ['acad', '👩‍🏫', '학원 · 인강 회사'], ['etc', '🧩', '그 밖에']];
 // 회사 종류 이름 아래 작은 설명
 const AP_CO_DESC = { web: '작가가 웹툰 · 웹소설을 회차마다 올리고 독자가 돈을 내거나 광고를 보며 읽는 인터넷 사이트 · 앱. 플랫폼 공모전에 붙거나, CP사(작가와 계약해 작품을 다듬고 플랫폼에 연재를 넣어 주는 회사)를 거쳐 연재한다.' };
-const AP_CO_RULE = [[/^(idol|bandtr|bandsign)_|^solo_(?!indie$)/, 'label'], [/^vidol_aud_/, 'vidol'], [/^(mcn_join|editor_mcn)_/, 'mcn'], [/^dancer_dc_/, 'dance'], [/^actor_(?!indie$)/, 'actor'], [/^model_(?!free$)/, 'model'], [/^voice_bc_|^variety_gong$/, 'bc'], [/^(webtoon|webnovel)_contest\d$/, 'web'], [/^prof_/, 'univ'], [/^tutor_/, 'acad']];
+const AP_CO_RULE = [[/^(idol|bandtr|bandsign)_|^solo_(?!indie$)/, 'label'], [/^vidol_aud_/, 'vidol'], [/^(mcn_join|editor_mcn)_/, 'mcn'], [/^dancer_dc_/, 'dance'], [/^actor_(?!indie$)/, 'actor'], [/^model_(?!free$)/, 'actor'], [/^voice_bc_|^variety_gong$/, 'bc'], [/^(webtoon|webnovel)_contest\d$/, 'web'], [/^prof_/, 'univ'], [/^tutor_/, 'acad']];
 // 프리랜서: 회사 없이 혼자 시작하는 일이 어느 회사 종류 아래에 들어가나
-const AP_FREE = [[/^(band_make|band_join|solo_indie|player_start|composer_start|lyricist_start|producer_start)$/, 'label'], [/^youtube_vt\d$/, 'vidol'], [/^(youtube_open|editor_ded)$/, 'mcn'], [/^dancer_free$/, 'dance'], [/^actor_indie$/, 'actor'], [/^model_free$/, 'model'], [/^(variety_start|voice_free)$/, 'bc'], [/^(editor_free|director_short|writer_start)$/, 'vprod'], [/^(animator_free|adir_short)$/, 'anime'], [/^(webtoon_free|webnovel_free|illust_start)$/, 'web'], [/^translator_free$/, 'etc']]; // v250: 프리랜서 번역가 (무소속 묶음 · 사무직)
+const AP_FREE = [[/^(band_make|band_join|solo_indie|player_start|composer_start|lyricist_start|producer_start)$/, 'label'], [/^youtube_vt\d$/, 'vidol'], [/^(youtube_open|editor_ded)$/, 'mcn'], [/^dancer_free$/, 'dance'], [/^actor_indie$/, 'actor'], [/^model_free$/, 'actor'], [/^(variety_start|voice_free)$/, 'bc'], [/^(editor_free|director_short|writer_start)$/, 'vprod'], [/^(animator_free|adir_short)$/, 'anime'], [/^(webtoon_free|webnovel_free|illust_start)$/, 'web'], [/^translator_free$/, 'etc']]; // v250: 프리랜서 번역가 (무소속 묶음 · 사무직)
 // 지원 하나가 어느 회사의 어떤 자리인가: { ty 회사 종류, co 회사 이름(없으면 그 종류 바로 아래), pos 자리, free 프리랜서 }
 // v207: 회사마다 따로 지원하는 자리(coKey)는 회사 열쇠로 바로 찾는다 (CP사 · 영상 제작사 · 애니 제작사 · 연기 트레이너 · 대학 · 학원 · 마케팅팀 등)
-const AP_KIND_TY = { music: 'label', vtuber: 'vidol', mcn: 'mcn', dance: 'dance', actor: 'actor', model: 'model', bc: 'bc', prod: 'vprod', ani: 'anime', cp: 'web', uni: 'univ', acad: 'acad', ol: 'acad' };
+const AP_KIND_TY = { music: 'label', vtuber: 'vidol', mcn: 'mcn', dance: 'dance', actor: 'actor', model: 'actor', bc: 'bc', prod: 'vprod', ani: 'anime', cp: 'web', uni: 'univ', acad: 'acad', ol: 'acad' };
 function apCoOf(a) {
   const n = String(a.n);
   if (a.coKey) { const c = coByKey(a.coKey); if (c && AP_KIND_TY[c.kind]) return { ty: AP_KIND_TY[c.kind], co: c.n, pos: a.pos || n, spec: c.con || '', tier: c.tier }; }
@@ -2505,7 +2505,7 @@ const CAREER_REQ = {
   variety: [['예능 출연 신청 (직업이 없을 때 · 예능인 창의 지원 탭)', '10세부터'], ['예능인으로 활동 시작하기', '16세부터 · 예능 25레벨 이상 · 팬 5천 명이 넘거나 예능에 나가 좋은 반응을 얻은 적이 있어야 한다'], ['방송사 개그맨 공채 시험', '19~34세 · 예능 25레벨 이상 · 1년에 한 번']],
   youtube: [['라이브온 채널 열기', '14세부터 · 아이돌 연습생은 열 수 없다'], ['버튜버 개인세 준비', '14세부터 · 아바타 값이 든다 · 그림 실력이 있어야 고를 수 있는 아바타도 있다'], ['MCN 가입 신청', '채널을 하는 중 · MCN마다 정한 구독자 수를 넘어야 한다']],
   vidol: [['버츄얼 아이돌 기획사 오디션', '14세부터 · 개인 채널이 없거나 개인세 버튜버일 때 · 일본 회사는 일본어도 본다']],
-  model: [['모델 에이전시 오디션', '14~32세'], ['프리랜서 모델로 시작하기', '16세부터 · 외모 · 운동신경 재능과 연기로 본다']],
+  model: [['배우 · 모델 소속사 모델 오디션', '14~32세'], ['프리랜서 모델로 시작하기', '16세부터 · 외모 · 운동신경 재능과 연기로 본다']],
   voice: [['방송사 전속 성우 공채', '18~35세 · 연기 25레벨 이상 · 방송사마다 1년에 한 번'], ['프리랜서 성우로 시작하기', '18세부터 · 연기 30레벨 이상']],
   composer: [['작곡가로 활동 시작', '14세부터 · 작곡 15레벨 이상']],
   lyricist: [['작사가로 활동 시작', '14세부터 · 작사 15레벨 이상']],

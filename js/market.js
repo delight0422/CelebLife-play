@@ -62,7 +62,10 @@ function mktAdd(s, n, rl, hit) {
   const mk = mktEnsure(s);
   mktPut(s, mk, n, rl, null, hit);
   // v330: 그 앨범의 음반 판매를 그해 성적에 더한다 (가요 시상식 — mktAwards)
-  mktAlb(s, n.id, mktNpcAlb(n, rl.pu), n.n, n.f);
+  //   v347: 같은 음반 수로 소속 기획사의 돈 (worldco.js wcoAlbum — 앨범 제작비 · 음반 · 발매 음원)
+  const al = mktNpcAlb(n, rl.pu);
+  mktAlb(s, n.id, al, n.n, n.f);
+  if (typeof wcoAlbum === 'function') wcoAlbum(s, n, rl, al);
 }
 // hit: 히트곡 — 입소문이 터진 내 곡처럼 대중 청취가 닿는 정도에 막히지 않는다 (곡의 힘 그대로 — music.js chartPub)
 function mktPut(s, mk, n, rl, W, hit) {
@@ -146,6 +149,8 @@ function mktMonth(s) {
     e.wn = (e.wn || 0) + 1;
     //   v345: 업계 곡의 첫 1위는 소속 회사 평판에도 (worldco.js)
     if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) { N[e.o].c1 = (N[e.o].c1 || 0) + 1; if (typeof wcoEv === 'function') wcoEv(s, N[e.o].ag, WCO.ev.c1, `음원 차트 첫 1위 — 「${e.n}」 (${N[e.o].n})`); } }
+    //   v347: 업계 타이틀곡의 주간 순위 몫은 소속 기획사로 (발매 8주까지 — 내 회사 coChartMonth와 같게. worldco.js wcoChart)
+    if (!e.m && !e.k && N[e.o] && W - e.w0 < 8 && typeof wcoChart === 'function') wcoChart(s, N[e.o], coWkRev(x.r));
     //   v330: 그해 음원 성적 — 차트에 든 주의 화력을 더한다
     if (g) { yr.D[g] = (yr.D[g] || 0) + Math.round(x.pw); if (!yr.M[g]) yr.M[g] = [e.a, e.m ? (g === 'me:player' ? 'solo' : { idol: 'idolg', band: 'band' }[e.j] || 'solo') : e.f]; }
   }
@@ -437,7 +442,8 @@ function mktVScore(s, v, N) {
   const avg = (L, d) => L.length ? L.reduce((x, y) => x + y, 0) / L.length : d;
   const la = avg(A.filter(x => x.lead).map(x => x.a), 35), sa = avg(A.filter(x => !x.lead).map(x => x.a).sort((a, b) => b - a).slice(0, 2), 35);
   const star = Math.log10(1 + A.reduce((x, y) => x + y.fame * (y.lead ? 1 : 0.25), 0)), ens = Math.min(3, A.slice(4).reduce((x, y) => x + 0.3 + y.a / 100, 0));
-  const bud = MKV.budSc[v.lv] || 0, luck = U.normal(0, 7);
+  //   v347: 영화는 제작비가 점수에 더 크게 (관객에는 바로 곱하지 않는다 — studio.js V_BUD_SC_F, 내 영화와 같게)
+  const bud = (v.k === 'film' ? V_BUD_SC_F : MKV.budSc)[v.lv] || 0, luck = U.normal(0, 7);
   if (an) {
     const dl = v.d ? mktVLv(s, v.d, 'direct') * 0.75 + mktVLv(s, v.d, 'art') * 0.25 : 40, AR = (v.a || []).map(id => mktVLv(s, id, 'art')), ka = AR.length ? AR[0] : 35, ta = avg(AR, 30);
     return U.clamp(dl * 0.24 + ka * 0.16 + ta * 0.08 + v.q * 0.26 + la * 0.05 + sa * 0.03 + star * 0.6 + ens + bud + (v.g === tv.anime ? 4 : 0) - 2 + luck, 0, 100);
@@ -453,8 +459,13 @@ function mktVOpen(s, v, N) {
   v.o = 1;
   for (const c of v.c) if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc;
   //   v335: 성적은 같은 때 나온 작품끼리 (mktVResult — 드라마 시청률 · 영화 관객 · OTT 순위)
-  const RS = mktVResult(s, v.k, sc, v.at, v.id);
+  //   v347: 영화 관객은 점수 × 마케팅 (제작사의 홍보 — mktFilmPr. v.pr 적게 · 보통 · 크게, v.pw 홍보비)에 경쟁 배수
+  let aud;
+  if (v.k === 'film') aud = mktFilmAudV(s, v, sc);
+  const RS = mktVResult(s, v.k, sc, v.at, v.id, aud);
   if (RS) v.r = RS.r;
+  //   v347: 돈은 공개할 때 한 번에 — 맡은 제작사 · 출연자의 소속사 (worldco.js wcoWorkMoney)
+  if (typeof wcoWorkMoney === 'function') wcoWorkMoney(s, v, sc, RS, N);
   //   v346: 맡은 제작사의 평판 · 최근 작품 (worldco.js)
   if (v.cn && typeof wcoWork === 'function') wcoWork(s, v, hit, big);
   msCredit(s, by, hit);
@@ -599,6 +610,23 @@ function mktVMul(s, k, at, id) {
   const S = mktVRivals(s, k, at, id).reduce((a, v) => a + (k === 'film' && v.at < at ? MKC.old : 1) * Math.pow(2, (v.sc - MKC.base) / MKC.k), 0);
   return U.clamp(S0 * (1 + MKC.c) / (S + S0 * MKC.c), MKC.lo, MKC.hi);
 }
+// v347: 영화 관객 = 점수 × 경쟁 × 마케팅 — 내 영화와 업계 영화가 같은 식 (사용자: "관객수=점수+경쟁작+마케팅에만 영향을 받는 대신 제작비가 점수에/홍보비가 마케팅에 미치는 영향을 키우는 쪽이 나을 거 같음")
+//   제작비는 관객에 바로 곱하지 않고 점수로만 (볼거리 — studio.js V_BUD_SC_F). 마케팅 = 홍보비 (p0에서 1배, 지수 e — 쓸수록 덜 는다, lo ~ hi) × 배급 힘 (DIST_T pow) × (1 + mk × 마케터 실력 곡선 coHHc)
+//   홍보비는 개봉 at달 전에 제작비의 pr [적게 · 보통 · 크게] — 내 영화는 내가 고르고 (studio.js co_vpromo — 사용자: "개봉할 때 말고 개봉 2달쯤 전에 정하는 걸로"),
+//     업계 영화는 제작사의 홍보 성향대로 (사용자: "제작사 성향에 따라 적게/보통/크게 중에 고르는 걸로 해줘(홍보 성향을 따로 만들되 화면에 보여주지는 말란 뜻임)" — worldco.js c.pp: pick 만큼은 성향대로, 나머지는 다른 둘 가운데)
+//     업계 영화의 배급 힘은 제작사 크기 pw (큰 제작사는 큰 배급사와) · 마케터는 그 제작사 마케터 자리 사람. 첫 어림 — 14-11에서 맞춘다
+const MKF = { p0: 40e8, e: 0.5, lo: 0.15, hi: 2, mk: 0.25, pr: [0.1, 0.25, 0.5], at: 2, pick: 0.75, pw: [0, 0.8, 1, 1.25] };
+function mktFilmMk(promo, pow, mkc) { return U.clamp(Math.pow(Math.max(0, promo || 0) / MKF.p0, MKF.e), MKF.lo, MKF.hi) * (pow || 1) * (1 + MKF.mk * (mkc || 0)); }
+function mktFilmAud(sc, mk) { return Math.min(1.7e7, Math.round(filmAud(sc) * mk / 100) * 100); }
+// 업계 영화의 홍보: { lv 적게 0 · 보통 1 · 크게 2, w 홍보비, pow 배급 힘, mkc 마케터 실력 곡선 } (같은 작품은 늘 같게 — 작품 id에서 정한 난수)
+function mktFilmPr(s, v) {
+  const k = v.cn && typeof wcoKeyOf === 'function' ? wcoKeyOf(v.cn) : null, c = k && s.w.C ? s.w.C[k] : null, sl = k ? wcoSlot(k) : null, pp = c && c.pp != null ? c.pp : 1;
+  const lv = npcSeeded(s.w.id + ':wpr:' + v.id, () => U.chance(MKF.pick) ? pp : U.pick([0, 1, 2].filter(x => x !== pp)));
+  const mkc = c && c.mk && typeof coHHc === 'function' ? coHHc(mktVLv(s, c.mk, 'biz')) : 0;
+  return { lv, w: Math.round((V_KIND.film.bud[v.lv] || 0) * MKF.pr[lv] / 1e6) * 1e6, pow: sl ? MKF.pw[sl.t] || 1 : 1, mkc };
+}
+// 업계 영화의 경쟁 전 관객 (홍보 v.pr · v.pw를 적는다 — 같은 작품은 늘 같은 홍보: 공개 · 내가 참여한 작품의 결과가 같은 값. Codex 검수)
+function mktFilmAudV(s, v, sc) { const P = mktFilmPr(s, v); v.pr = P.lv; v.pw = P.w; return mktFilmAud(sc, mktFilmMk(P.w, P.pow, P.mkc)); }
 function mktVRate(sc, m) { return Math.round(U.clamp(U.clamp((sc - 30) / 3.5, 0.6, 32) * m, 0.6, 32) * 10) / 10; }
 // OTT 순위: { rank, top — 1위 작품 (내가 1위면 2위 작품), n 줄 선 작품 수 }
 function mktOttRank(s, sc, at, id) {
@@ -606,7 +634,7 @@ function mktOttRank(s, sc, at, id) {
   const L = (V || []).filter(v => v.id !== id && v.sc != null && v.at <= at && v.at >= at - O.m).map(v => [v.sc - O.cool * (at - v.at), v]).sort((a, b) => b[0] - a[0]);
   return { rank: 1 + L.filter(x => x[0] > sc).length, top: L.length ? L[0][1] : null, n: L.length };
 }
-// 한 작품의 성적: { r 숫자 (드라마 시청률 % · 영화 관객 수 · OTT 순위), m 경쟁 배수, res 문장, line 경쟁작을 말하는 문장 (없으면 '') }. aud: 관객 수를 따로 셈한 쪽 (제작사 — 제작비에서)은 그 값에 m만 곱한다
+// 한 작품의 성적: { r 숫자 (드라마 시청률 % · 영화 관객 수 · OTT 순위), m 경쟁 배수, res 문장, line 경쟁작을 말하는 문장 (없으면 '') }. aud: 경쟁 전 관객 수 (v347: 점수 × 마케팅 — mktFilmAud)는 그 값에 m만 곱한다
 function mktVResult(s, k, sc, at, id, aud) {
   const q = v => `「${v.n}」`;
   if (k === 'ott') {
@@ -747,15 +775,17 @@ function mktVMine(s, pj, sc) {
   if (!v || !mktVOn(s)) return null;
   let R;
   //   이미 업계 작품으로 공개됐으면 (단역 — 내 자리가 없다 · 결과가 늦어 dl이 지났다) 그 작품의 실제 성적을 보여 준다 (점수는 그 작품의 점수 — 내 결과의 점수와 따로)
-  if (v.o) R = mktVResult(s, v.k, v.sc, v.at, v.id);
+  //   v347: 영화는 홍보까지 넣은 관객 (mktFilmAudV — 공개할 때와 같은 값)
+  const fa = (x) => v.k === 'film' ? mktFilmAudV(s, v, x) : undefined;
+  if (v.o) R = mktVResult(s, v.k, v.sc, v.at, v.id, fa(v.sc));
   //   단역인데 아직 공개 전이면 (드묾) 성적만 지금 판에서 셈한다
-  else if (!v.my) R = mktVResult(s, v.k, sc, s.t, v.id);
+  else if (!v.my) R = mktVResult(s, v.k, sc, s.t, v.id, fa(sc));
   else {
     const N = {};
     for (const n of s.npc.L) N[n.id] = n;
     v.sc = Math.round(sc); v.at = s.t; v.me = v.my ? v.my.j : 'me';
     mktVOpen(s, v, N);
-    R = mktVResult(s, v.k, v.sc, v.at, v.id);
+    R = mktVResult(s, v.k, v.sc, v.at, v.id, fa(v.sc));
   }
   if (R) R.w = 1;
   return R;
@@ -1220,6 +1250,8 @@ function mktWMonth(s, mk) {
       if (ws.rd < tg) ws.rd += Math.round((tg - ws.rd) * U.fl(0.06, 0.14) + U.int(5, 40));
       else ws.rd = Math.round(ws.rd * U.fl(0.97, 1));
       ws.pk = Math.max(ws.pk, ws.rd);
+      //   v347: 그달 연재 수입의 소속 CP사 몫 (worldco.js wcoCp)
+      if (typeof wcoCp === 'function') wcoCp(s, n, ws);
       const r = mktWBoard(s, f, ws.p).findIndex(x => x.k === n.id) + 1;
       //   v342: 그해 성적 (연재한 달 가운데 가장 좋았던 달 — 완결한 뒤 12월을 맞아도 남는다)
       mktWRec(n, y, ws, r);

@@ -1444,7 +1444,10 @@ const MODEL_JOBS = [
 const MAGS = ['모드 매거진', '시크 위클리', '캔버스 매거진', '더 무드', '루크북 코리아', '스냅 매거진', '룩앤필', '스크랩 노트', '보야지 매거진', '라이크 매거진', '오롯 매거진', '렌즈 매거진',
   '아웃핏 저널', '시즌 매거진', '핀보드', '컬러 칩', '하이라이트 매거진', '뮤즈 매거진'];
 function modelClient(j) { return j.by === 'mag' ? U.pick(MAGS) : U.pick(BRANDS.filter(b => j.by === 'any' || b.cat === '패션')).n; }
-function modelAgencies() { return AGENCIES.filter(a => a.kind === 'model'); }
+// v347: 모델 에이전시를 배우 소속사로 합쳤다 — 모델도 배우 소속사와 계약한다. 합격 문턱은 모델 점수로, 크기마다 (예전 모델 에이전시와 같은 높이)
+const MODEL_THR = [0, 45, 52, 59];
+function modelAgencies() { return AGENCIES.filter(a => a.kind === 'actor' && a.mkt === 'kr'); }
+function modelThr(ag) { return MODEL_THR[ag.tier] || MODEL_THR[2]; }
 function modelAgeAdj(a) { return a < 19 ? 2 : a < 26 ? 4 : a < 30 ? 0 : a < 35 ? -5 : -10; }
 function startModel(s, o = {}) {
   const old = s.tracks.model, ag = o.ag ? AG[o.ag] : null;
@@ -1464,10 +1467,10 @@ CAREERS.model = {
   contract(s, t) { return t.st === 'active' && t.ag ? t.agN : ''; },
   cLeft(s, t) { return t.st === 'active' && t.ag ? t.contract - t.months : null; },
   mainSk() { return 'acting'; },
-  info(s, t) { return [['소속', t.agN ? `${t.agN} (${TIER_N[AG[t.ag].tier]} 모델 에이전시) · 회사 몫 ${pctN(t.cut)}` : '프리랜서'], ['등급', MODEL_TIERS[t.tier]], ['한 일', `${t.jobs}건`]]; },
+  info(s, t) { return [['소속', t.agN ? `${t.agN} (${TIER_N[AG[t.ag].tier]} ${CO_KIND_N.actor}) · 회사 몫 ${pctN(t.cut)}` : '프리랜서'], ['등급', MODEL_TIERS[t.tier]], ['한 일', `${t.jobs}건`]]; },
   actions(s, t) {
     if (t.st !== 'active') return [];
-    if (t.ag) { const pen = Math.max(500e4, Math.max(0, t.contract - t.months) * 30e4 * AG[t.ag].tier); return [{ t: '에이전시와 계약 해지', h: `계약이 ${Math.max(0, t.contract - t.months)}개월 남았다 · 위약금 ${fmtWon(pen)} · 해지하면 프리랜서로 활동한다`, ok: true, danger: true, confirm: `${josa(t.agN, '과와')}의 계약을 해지할까요? 위약금 ${fmtWon(pen)}을 물어야 해요.`, run: s => { s.debt += pen; t.hist.push(`${t.agN} (계약 해지)`); t.ag = null; t.agN = ''; t.cut = 0; t.contract = 0; return '모델 에이전시와의 계약을 해지했다. 이제 프리랜서로 활동한다.'; } }]; }
+    if (t.ag) { const pen = Math.max(500e4, Math.max(0, t.contract - t.months) * 30e4 * AG[t.ag].tier); return [{ t: '소속사와 계약 해지', h: `계약이 ${Math.max(0, t.contract - t.months)}개월 남았다 · 위약금 ${fmtWon(pen)} · 해지하면 프리랜서로 활동한다`, ok: true, danger: true, confirm: `${josa(t.agN, '과와')}의 계약을 해지할까요? 위약금 ${fmtWon(pen)}을 물어야 해요.`, run: s => { s.debt += pen; t.hist.push(`${t.agN} (계약 해지)`); t.ag = null; t.agN = ''; t.cut = 0; t.contract = 0; return '모델 에이전시와의 계약을 해지했다. 이제 프리랜서로 활동한다.'; } }]; }
     return [{ t: '모델 일 그만두기', ok: true, danger: true, confirm: '정말 모델 일을 그만둘까요?', run: s => { t.st = 'ended'; t.endNote = `${MODEL_TIERS[t.tier]}, 한 일 ${t.jobs}건`; t.hist.push(t.endNote); return '모델 일을 그만뒀다.'; } }];
   },
   monthly(s, t) {
@@ -1477,13 +1480,13 @@ CAREERS.model = {
     const n = slotsOn(s, 'c_model'), p = me(s);
     if (n) { practice(s, p, 'acting', 0.8 * n); addStress(s, 1.5); }
     if (!n && !t.ag) return;
-    // 나이가 들수록 일감이 준다. 에이전시가 있으면 일정에 넣지 않아도 가끔 일을 잡아 준다
+    // 나이가 들수록 일감이 준다. 소속사가 있으면 일정에 넣지 않아도 가끔 일을 잡아 준다
     const chance = stigmaMul(s) * (0.25 + MODEL_POW[t.tier] * 0.04 + (t.ag ? 0.08 : 0)) * (n ? 1 : 0.4) * Math.max(0.2, 1 + modelAgeAdj(age(s)) / 15) * access(s) * coldOfferM(s, 'model');
     if (!hasQ(s, 'model_job') && U.chance(chance)) queueEv(s, 'model_job', 0);
   },
 };
-// v207: 회사 특징 (CO_FOCUS.model). 뷰티 에이전시는 여성 모델 위주로 계약한다
-function modelAudP(s, ag) { const p = audP(coFocus(s, 'model', ag.con, modelScore(s)) + modelAgeAdj(age(s)) + pm(s, 'audition', 0), ag.thr); return ag.con === '뷰티' && me(s).g !== '여' ? p * 0.25 : p; }
+// v347: 배우 소속사의 모델 오디션 — 회사 특징은 배우 기준이라 섞지 않는다 (예전 모델 에이전시 특징 CO_FOCUS.model은 없앴다)
+function modelAudP(s, ag) { return audP(modelScore(s) + modelAgeAdj(age(s)) + pm(s, 'audition', 0), modelThr(ag)); }
 for (const ag of modelAgencies()) JOB_APPLY.push({
   id: 'model_' + ag.id, trk: 'model', g: '📸 모델', get n() { return `${ag.n} 모델 오디션`; }, get tag() { return agTag(ag); },
   show: s => !(trackOn(s, 'model') && s.tracks.model.ag) && age(s) >= 14 && age(s) <= 32,
@@ -1501,7 +1504,7 @@ JOB_APPLY.push({
   run: s => startModel(s, {}),
 });
 NEGO.model = {
-  what: d => '모델 전속 계약이다. 에이전시가 촬영과 쇼를 잡아 준다.',
+  what: d => '모델 전속 계약이다. 소속사가 촬영과 쇼를 잡아 준다.',
   block: s => agencyContract(s) ? contractWhy(s) : '',
   sign: (s, d) => startModel(s, { ag: d.ag, months: d.months, cut: d.cut }),
   refuse: (s, d) => `${d.agN}의 모델 계약 제안을 거절했다.`,
@@ -1518,10 +1521,10 @@ E({
 E({
   id: 'model_contract', cat: '계약', title: '모델 계약 만료', tag: 'career',
   cond: s => trackOn(s, 'model') && !!s.tracks.model.ag,
-  text: s => { const t = s.tracks.model; return `${josa(t.agN, '과와')}의 계약이 끝났다. ${MODEL_TIERS[t.tier]}, 한 일 ${t.jobs}건.${age(s) >= 30 ? ' 나이가 있어서 에이전시도 재계약을 망설이는 눈치다.' : ''}`; },
+  text: s => { const t = s.tracks.model; return `${josa(t.agN, '과와')}의 계약이 끝났다. ${MODEL_TIERS[t.tier]}, 한 일 ${t.jobs}건.${age(s) >= 30 ? ' 나이가 있어서 소속사도 재계약을 망설이는 눈치다.' : ''}`; },
   ch: s => { const t = s.tracks.model, p = age(s) < 30 ? 1 : Math.max(0.15, 1 - (age(s) - 29) * 0.15); return [
-    { t: `${josa(t.agN, '과와')} 재계약`, h: `3년${p < 1 ? ` · 받아 줄 가능성 ${fmtPct(p)}` : ''}`, f: s => { if (!U.chance(p)) { t.hist.push(`${t.agN} (재계약 불발)`); t.ag = null; t.agN = ''; t.cut = 0; t.contract = 0; return '에이전시가 재계약을 거절했다. 이제 프리랜서로 활동한다.' + fx(s, { stress: 5 }); } t.months = 0; t.contract = 36; return `${josa(t.agN, '과와')} 재계약했다.`; } },
-    { t: '에이전시를 나와 프리랜서로 활동한다', f: s => { t.hist.push(`${t.agN} (계약 만료)`); t.ag = null; t.agN = ''; t.cut = 0; t.contract = 0; return '에이전시를 나와 프리랜서로 일하기로 했다.'; } },
+    { t: `${josa(t.agN, '과와')} 재계약`, h: `3년${p < 1 ? ` · 받아 줄 가능성 ${fmtPct(p)}` : ''}`, f: s => { if (!U.chance(p)) { t.hist.push(`${t.agN} (재계약 불발)`); t.ag = null; t.agN = ''; t.cut = 0; t.contract = 0; return '소속사가 재계약을 거절했다. 이제 프리랜서로 활동한다.' + fx(s, { stress: 5 }); } t.months = 0; t.contract = 36; return `${josa(t.agN, '과와')} 재계약했다.`; } },
+    { t: '소속사를 나와 프리랜서로 활동한다', f: s => { t.hist.push(`${t.agN} (계약 만료)`); t.ag = null; t.agN = ''; t.cut = 0; t.contract = 0; return '소속사를 나와 프리랜서로 일하기로 했다.'; } },
   ]; },
 });
 // 일감 두세 개 중 하나를 맡는다. 등급이 오를수록 큰 일이 들어온다

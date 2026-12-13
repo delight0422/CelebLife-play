@@ -1282,7 +1282,7 @@ function idolWaysMonth(s, t) {
 function idolTakeB(t) { const r = { st: t.stB || 0, part: U.clamp(t.partB || 0, -0.5, 0.6) }; t.stB = 0; t.partB = 0; return r; }
 
 // ═════════ 연습생 사건 ═════════
-// ① 길거리 캐스팅: 청소년 · 광역시 이상. 기획사 명함 / 모델 에이전시 명함 / 수상한 명함
+// ① 길거리 캐스팅: 청소년 · 광역시 이상. 기획사 명함 / 배우 · 모델 소속사 명함 (v347) / 수상한 명함
 E({
   id: 'idol_street', cat: '캐스팅', title: '길거리 캐스팅', tag: 'career', cast: true, bg: 'street',
   p: s => (s.done.idol_street || 0) >= 2 ? 0 : me(s).tal.looks >= 70 ? 0.012 : me(s).tal.looks >= 55 ? 0.005 : 0,
@@ -1297,7 +1297,7 @@ E({
   text: (s, d) => {
     const a = d.ag && AG[d.ag];
     const card = d.k === 'ag' ? `명함에는 ${a.n} 로고와 '캐스팅팀 ${d.who}'라는 이름, 회사 대표 번호가 찍혀 있다. 검색해 보니 아는 그룹이 소속된 회사다.`
-      : d.k === 'model' ? `명함에는 ${a.n} 로고와 '모델 캐스팅 ${d.who}'라는 이름이 있다. 잡지 화보에서 본 모델들이 소속된 에이전시다.`
+      : d.k === 'model' ? `명함에는 ${a.n} 로고와 '모델 캐스팅 ${d.who}'라는 이름이 있다. 잡지 화보에서 본 모델들과 드라마에서 본 배우들이 소속된 회사다.`
         : `명함에는 회사 이름 대신 '실장 ${d.who}'와 휴대폰 번호만 적혀 있다. 이름을 검색해도 아무것도 나오지 않는다.`;
     return `${d.where}에서 누군가 말을 걸었다. "혹시 연예인 해 볼 생각 없어요?"\n\n${card}`;
   },
@@ -1306,7 +1306,7 @@ E({
       if (d.k === 'scam') { queueEv(s, 'idol_scam', wait, { who: d.who }); return '명함에 적힌 번호로 연락해 봤다.'; }
       const a = AG[d.ag];
       if (d.k === 'ag') { const p = U.clamp(idolAudP(s, a) + 0.2 + (me(s).tal.looks - 60) / 200, 0.05, 0.92); s.cd['aud_' + a.id] = s.t + 12; queueEv(s, 'idol_aud', wait, { ag: a.id, p }); return `${a.n} 캐스팅팀의 연락을 받고 오디션을 봤다.`; }
-      const p = audP(modelScore(s) + modelAgeAdj(age(s)) + 6, a.thr); s.cd['maud_' + a.id] = s.t + 12; queueEv(s, 'model_aud', wait, { ag: a.id, p }); return `${a.n}에 찾아가 프로필 사진을 찍고 테스트를 봤다.`;
+      const p = audP(modelScore(s) + modelAgeAdj(age(s)) + 6, modelThr(a)); s.cd['maud_' + a.id] = s.t + 12; queueEv(s, 'model_aud', wait, { ag: a.id, p }); return `${a.n}에 찾아가 프로필 사진을 찍고 테스트를 봤다.`;
     };
     return [
       { t: '연락해 본다', h: '어떤 곳인지는 가 봐야 안다', f: go(1) },

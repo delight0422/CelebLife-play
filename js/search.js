@@ -5,8 +5,8 @@
 //   업계 인물 명단 · 순위표는 화면에 두지 않는다 (npc.js 맨 위 — 12-2): 사람은 이름을 써야 나온다. 학교 · 회사는 종류마다 이름을 줄 세운다
 //   사람 — 나이 · 지금 하는 일 · 학교 기록 · 대회 상 · 잘하는 특기 이름 (숫자는 14-10 스카우트) · 지난 일. 내가 만난 사람(진짜 사람)이면 '자세히'로 정보 창 (pinfoOpen)
 //   학교 — 기획서 5-5 (명성 · 등급 · 특색 · 선생님 · 시설 · 반 크기 · 제휴 회사 · 학비 · 장학금 · 학과마다 정원과 지난 입시 · 학년마다 반 · 재학생 · 졸업생) + 15장 기록 (대회 상 · 연습생이 된 재학생 · 교내 공연 · 졸업 · 데뷔)
-//   회사 — 분야 · 크기 · 시장 · 특징 · 연습생 · 트레이너 · 소속 업계 인물 · 제휴 학교 (자금 · 계약은 보이지 않는다)
-//     v345: 평판 · 운영 성향 · 세운 해 · 대표 (댄스팀 리더 · 학원 원장) · 직원 (헤드헌터 · 마케터) · 최근 평판이 오른 일 (worldco.js) — 학원 · 인강 회사도 목록에
+//   회사 — 분야 · 크기 · 시장 · 특징 · 연습생 · 트레이너 · 소속 업계 인물 · 제휴 학교 (계약은 보이지 않는다 — v347: 돈이 붙는 회사는 '재정' 탭에 정확한 금액)
+//     v345: 평판 · 운영 성향 · 세운 해 · 대표 (학원 원장 — v347부터 댄스팀은 회사가 아니다) · 직원 (헤드헌터 · 마케터) · 최근 평판이 오른 일 (worldco.js) — 학원 · 인강 회사도 목록에
 // UI.srTab 'p' 사람 · 's' 학교 · 'c' 회사 · UI.srQ 사람 찾기 글 · UI.srSt 펼친 카드 차례 [{ k: 'p' 사람 · 'n' 업계 인물(팀) · 's' 학교 · 'c' 회사, id }] ('← 뒤로'는 하나 앞 카드로)
 //   찾기 글을 쓰는 동안은 결과 칸(#sr-res)만 다시 그린다 — 입력칸까지 다시 그리면 한글 조합이 끊긴다
 // SR: max 사람 찾기 결과 (넘으면 '이름을 더 써 주세요') · sk 보여 주는 잘하는 특기 수 · rec 학교 · 회사 카드의 최근 기록 줄 수 · st 카드 차례 길이
@@ -240,7 +240,8 @@ function srSHTML(s, id) {
 // ── 회사 ──
 function srCosHTML(s) {
   let h = '';
-  const K = ['music', 'actor', 'model', 'vtuber', 'mcn', 'dance', 'cp'];
+  // v347: 모델 에이전시는 배우 소속사로 합쳤고, 댄스팀은 회사가 아니다 (사용자: "'회사' 개념으로 애초에 취급을 안 하는 게 맞는듯")
+  const K = ['music', 'actor', 'vtuber', 'mcn', 'cp'];
   for (const kind of K) {
     const L = AGENCIES.filter(a => a.kind === kind).sort((a, b) => (a.mkt === 'kr' ? 0 : 1) - (b.mkt === 'kr' ? 0 : 1) || b.tier - a.tier).map(a => srCo('ag:' + a.id)).filter(Boolean);
     if (L.length) h += srSec(CO_KIND_N[kind] || kind, L.length) + `<div class="pbn-list">${L.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
@@ -265,7 +266,12 @@ function srCHTML(s, k) {
   //   v345: 평판 · 운영 성향 · 세운 해, 대표 · 직원 · 최근 평판이 오른 일 (worldco.js)
   if (typeof wcoCardRows === 'function') R.push(...wcoCardRows(s, k));
   if ((a && tpMine(s, a)) || (typeof wcoMine === 'function' && wcoMine(s, k))) R.push(['', '내가 맡은 회사예요']);
-  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([CO_KIND_N[c.kind], SR_SIZE[c.tier]].filter(Boolean).join(' · '))}</div></div></div>` + infoTable(R) + (typeof wcoCardHTML === 'function' ? wcoCardHTML(s, k) : '');
+  //   v347: 돈이 붙는 회사는 '회사' · '재정' 두 탭 (사용자: "정확한 금액을 보여주되 아예 '재정' 탭을 따로 분리해주고" — worldco.js wcoFinRows). UI.srCt 'c' 회사 · 'f' 재정
+  const FR = typeof wcoFinRows === 'function' ? wcoFinRows(s, k) : null, ft = !!FR && UI.srCt === 'f';
+  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([CO_KIND_N[c.kind], SR_SIZE[c.tier]].filter(Boolean).join(' · '))}</div></div></div>`;
+  if (FR) h += `<div class="ap-row pf-tabs">${[['c', '회사'], ['f', '재정']].map(([x, n]) => `<button type="button" class="ap-tab${(ft ? 'f' : 'c') === x ? ' on' : ''}" data-srct="${x}">${n}</button>`).join('')}</div>`;
+  if (ft) return h + infoTable(FR) + `<p class="hint">금액은 지금 물가로 보여요. 법인세는 1월에 정해 3월에 내고, 남는 돈이 많으면 3월에 배당해요.</p></div>`;
+  h += infoTable(R) + (typeof wcoCardHTML === 'function' ? wcoCardHTML(s, k) : '');
   if (a && tpOn(s)) {
     const TR = s.tp.L.filter(r => r.ag === a.id && !(s.people && s.people[r.id]));
     if (TR.length) h += srSec('연습생', `${TR.length}명 (여 ${TR.filter(r => r.g === '여').length} · 남 ${TR.filter(r => r.g !== '여').length})`) + `<div class="pbn-list">${TR.map(r => srPRow(s, r.id)).join('')}</div>`;
@@ -275,7 +281,7 @@ function srCHTML(s, k) {
   }
   if (a && npcOn(s)) { const N = s.npc.L.filter(n => n.ag === a.n); if (N.length) h += srSec(a.kind === 'cp' ? '소속 작가' : '소속 업계 인물 · 팀', N.length) + `<div class="pbn-list">${N.map(srNRow).join('')}</div>`; }
   if (schOn(s)) { const SC = Object.values(s.w.S).filter(sc => (sc.pa || []).includes(k)); if (SC.length) h += srSec('제휴 학교', SC.length) + `<div class="pbn-list">${SC.map(sc => srSRow(sc)).join('')}</div>`; }
-  return h + `<p class="hint">회사 돈 · 계약은 보이지 않아요.</p></div>`;
+  return h + `<p class="hint">${FR ? '계약은 보이지 않아요.' : '회사 돈 · 계약은 보이지 않아요.'}</p></div>`;
 }
 
 // ── 창 ──
@@ -301,14 +307,16 @@ document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)
   const pb = e.target && e.target.closest ? e.target.closest('[data-panel="search"]') : null;
   if (pb) { UI.srSt = []; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length && (UI.srTab || 'p') === 'p') srFocus(); }, 0); return; }
-  const t = e.target && e.target.closest ? e.target.closest('[data-srtab],[data-srp],[data-srn],[data-srs],[data-src],[data-srback]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('[data-srtab],[data-srp],[data-srn],[data-srs],[data-src],[data-srback],[data-srct]') : null;
   if (!t || UI.overlay !== 'search' || !S) return;
   const d = t.dataset;
   if (d.srtab) { UI.srTab = d.srtab; UI.srSt = []; }
+  else if (d.srct) UI.srCt = d.srct;
   else if (d.srback != null) UI.srSt = (UI.srSt || []).slice(0, -1);
   else {
     const k = d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : 'c';
     UI.srSt = (UI.srSt || []).concat({ k, id: d.srp || d.srn || d.srs || d.src }).slice(-SR.st);
+    UI.srCt = 'c';
   }
   renderPanel();
   const c = document.getElementById('pcard'); if (c) c.scrollTop = 0;

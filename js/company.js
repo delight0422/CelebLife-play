@@ -4883,7 +4883,10 @@ E({
     d.f = hireJobF(s, job); d.n = jt.agN; d.tier = hireTier(s, job); d.role = hireRoleN(s, job); d.yrs = Math.floor(hireMonthsAt(s, job) / 12);
     // 소형 회사 (v171): 창업자가 일선에서 물러나며 대신 맡긴다. 망해서라기보다 쉬고 싶어서라 사정이 덜 나쁘다
     d.keep = d.tier === 1;
-    const r = Math.random(); d.cond = d.keep ? (r < 0.3 ? 'bad' : r < 0.8 ? 'flat' : 'ok') : (r < 0.55 ? 'bad' : r < 0.85 ? 'flat' : 'ok');
+    //   v347: 세계 회사의 실제 돈이 있으면 회사 사정은 그 기록대로 (worldco.js — 연속 적자 · 지난해 손익 · 자본금이 고정비 몇 달치인가. 첫 어림), 없으면 예전처럼
+    const wk0 = typeof wcoKeyOf === 'function' ? wcoKeyOf(d.n) : null, wc = wk0 && wcoMoneyOn(s, wk0) ? s.w.C[wk0] : null;
+    if (wc) { const fx = wcoFixed(s, wk0); d.cond = wc.dl >= 2 || wc.m < fx * 6 || (wc.ly < 0 && wc.m < fx * 12) ? 'bad' : !wc.dl && wc.ly > 0 && wc.m >= fx * 18 ? 'ok' : 'flat'; }
+    else { const r = Math.random(); d.cond = d.keep ? (r < 0.3 ? 'bad' : r < 0.8 ? 'flat' : 'ok') : (r < 0.55 ? 'bad' : r < 0.85 ? 'flat' : 'ok'); }
     d.dir = d.cond === 'bad' ? 'profit' : d.cond === 'flat' ? U.pick(['grow', 'profit']) : U.pick(['grow', 'profit'].concat(d.f === 'music' ? ['rookie'] : []));
     // 큰 회사는 평판이 이미 높아 '회사 키우기'보다 '돈 벌기'를 바란다
     if (d.tier >= 3 && d.dir === 'grow') d.dir = 'profit';
@@ -4975,8 +4978,15 @@ function hireMake(s, d) {
   // v241: 회사 규모 · 사람에 맞는 사옥을 만든다 (위의 rooms = 예전 연습실 단계는 그 등급의 특기 연습실이 된다). 임대료 · 방 유지비가 꼭 나가는 돈에 들어가게 자본금 계산보다 먼저
   coBldEnsure(s, t);
   const F = t.f[f], fx = coFixed(s, t, f);
-  F.money = Math.round(fx * (d.cond === 'bad' ? U.int(8, 12) : d.cond === 'flat' ? U.int(12, 18) : U.int(20, 30)) / 1e6) * 1e6; F.cap = F.money;
-  if (d.cond === 'bad') F.loss = Math.round(fx * U.int(6, 18) / 1e6) * 1e6;
+  //   v347: 세계 회사의 실제 돈 · 이월결손금 그대로 (worldco.js wcoTake). 운영 자금이 모자라면 회장이 고정비 WCO_FIN.ceo달치 (제작사는 더 길게)까지 채워 준다 (t.hire.seed — 긴급 지원 한 번은 그대로)
+  if (ws.m != null) {
+    const mn = Math.round(fx * WCO_FIN.ceo[f === 'video' || f === 'anime' ? 1 : 0] / 1e6) * 1e6;
+    F.money = Math.max(Math.round(ws.m / 1e4) * 1e4, mn); F.cap = F.money; t.hire.seed = Math.max(0, F.money - Math.round(ws.m / 1e4) * 1e4);
+    if (ws.ls > 0) F.loss = ws.ls;
+  } else {
+    F.money = Math.round(fx * (d.cond === 'bad' ? U.int(8, 12) : d.cond === 'flat' ? U.int(12, 18) : U.int(20, 30)) / 1e6) * 1e6; F.cap = F.money;
+    if (d.cond === 'bad') F.loss = Math.round(fx * U.int(6, 18) / 1e6) * 1e6;
+  }
   coSync(t); t.rankMax = coRank(t);
   hireGoalSet(s, t, true);
   return t;
@@ -5029,7 +5039,9 @@ function hireSeedGroup(s, t, k, cond, ending, n) {
   if (ending) g.cEnd = gm + U.int(4, 14); else while (g.cEnd <= gm) g.cEnd += 60;
   g.cbCount = Math.max(1, Math.floor(dm / 7)); g.nextCb = U.int(1, 5); g.promo = 0; g.sig = typeof lbSigPick === 'function' ? lbSigPick(s, coP(s, ids), kind) : U.pick(TRENDS);
   g.best = U.int(45, 62) + k * 3 + Math.round(3 * z); g.peakF = Math.round(coGFans(g) * U.fl(1, 1.5));
-  g.debt = cond === 'bad' && U.chance(0.6) ? Math.round(U.fl(0.3, 1.5) * k * 1e8 / 1e6) * 1e6 : 0; g.paidOnce = g.debt <= 0;
+  //   v347: 세계 회사의 돈이 있으면 그 팀이 실제로 갚을 앨범 제작비 (worldco.js n.db), 없으면 예전처럼
+  const wdb = typeof wcoNpcDebt === 'function' ? wcoNpcDebt(s, n) : null;
+  g.debt = wdb != null ? wdb : cond === 'bad' && U.chance(0.6) ? Math.round(U.fl(0.3, 1.5) * k * 1e8 / 1e6) * 1e6 : 0; g.paidOnce = g.debt <= 0;
   // v290: 업계 목록에서 빠진 기록은 세계의 끝난 활동으로 남는다 (멤버는 내 회사에서 활동한다)
   const i = s.npc.L.indexOf(n); if (i >= 0) { s.npc.L.splice(i, 1); wEnd(s, n, 'co'); }
   return g;
@@ -5154,7 +5166,8 @@ function hireEnd(s, why) {
   // v286: 데뷔한 그룹 · 밴드는 이 회사 소속 그대로 업계 목록으로 돌아간다 (회사는 회장에게 돌아간다). 프로젝트 그룹은 흩어진다
   //   음악 기획사 목록에 없는 이름이면(다른 분야 회사의 마케터가 맡은 회사 — 예전부터) 다른 음악 기획사 소속으로 (불러올 때 npcAgFix가 하던 것을 바로 — 켄고 검수)
   const nag = typeof npcAgs !== 'function' || npcAgs('idolg').some(a => a.n === t.name) ? t.name : npcAgPick(s, 'idolg', '소속 없음');
-  for (const g of t.groups) if (g.debuted && !g.proj && coGF(g) === 'music') coNpcBack(s, g, nag);
+  //   v347: 남은 앨범 제작비는 업계 팀이 그대로 갚는다 (worldco.js n.db)
+  for (const g of t.groups) if (g.debuted && !g.proj && coGF(g) === 'music') { const n = coNpcBack(s, g, nag); if (g.debt > 0 && typeof wcoNpcDebtSet === 'function') wcoNpcDebtSet(n, nag, g.debt); }
   for (const x of coP(s, t.tr.concat(...t.groups.map(g => g.members)))) x.co = null;
   // v345: 세계의 그 회사 기록 (worldco.js wcoGive — 직원과의 연결을 끊기 전에): 평판은 내 회사 그대로, 헤드헌터 · 마케터는 그 회사에 남고, 대표는 물러났던 사람이 (없으면 세계에서)
   if (typeof wcoGive === 'function') wcoGive(s, t);

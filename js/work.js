@@ -74,8 +74,9 @@ const CO_TEAMS = {
     // 7-4단계: 마케팅팀 (마케터)
     { id: 'mk', n: '마케팅팀', roles: [['마케팅 팀장', 'biz', 'script', 20], ['마케터', 'biz'], ['마케터', 'biz'], ['마케터', 'biz']] },
   ],
-  actor: [{ id: 'tr', n: '연기 트레이너팀', roles: [['연기 트레이너 팀장', 'acting', 'edu'], ['연기 트레이너', 'acting', 'edu'], ['연기 트레이너', 'acting', 'edu'], ['연기 트레이너', 'acting', 'edu']] }],
-  model: [{ id: 'cast', n: '캐스팅팀', roles: [['캐스팅 디렉터', 'scout'], ['캐스팅 담당자', 'scout'], ['캐스팅 담당자', 'scout'], ['캐스팅 담당자', 'scout']] }],
+  // v347: 모델 에이전시를 배우 소속사로 합쳤다 — 모델을 맡는 캐스팅팀이 배우 소속사에
+  actor: [{ id: 'tr', n: '연기 트레이너팀', roles: [['연기 트레이너 팀장', 'acting', 'edu'], ['연기 트레이너', 'acting', 'edu'], ['연기 트레이너', 'acting', 'edu'], ['연기 트레이너', 'acting', 'edu']] },
+    { id: 'cast', n: '캐스팅팀', roles: [['캐스팅 디렉터', 'scout'], ['캐스팅 담당자', 'scout'], ['캐스팅 담당자', 'scout'], ['캐스팅 담당자', 'scout']] }],
   // v207: 버츄얼 아이돌 기획사 트레이너팀 (예능 트레이너 포함)
   vtuber: [{ id: 'tr', n: '트레이너팀', roles: [['트레이너 팀장', 'vocal', 'edu'], ['보컬 트레이너', 'vocal', 'edu'], ['댄스 트레이너', 'dance', 'edu'], ['예능 트레이너', 'variety', 'edu']] }, CO_ED],
   mcn: [CO_ED],
@@ -100,7 +101,7 @@ const CO_TEAMS = {
     { id: 'as', n: '어시스턴트팀', roles: [['어시스턴트 팀장', 'art'], ['채색 어시스턴트', 'art'], ['배경 어시스턴트', 'art'], ['선화 어시스턴트', 'art']] },
   ],
 };
-for (const k of ['vtuber', 'actor', 'model', 'mcn', 'cp', 'prod', 'ani', 'bc', 'acad', 'ol']) CO_TEAMS[k].push(CO_MK);
+for (const k of ['vtuber', 'actor', 'mcn', 'cp', 'prod', 'ani', 'bc', 'acad', 'ol']) CO_TEAMS[k].push(CO_MK);
 // 회사 열쇠: 기획사·소속사·MCN·댄스팀·CP사는 AGENCIES의 id, 영상 제작사는 'prod:이름', 작곡팀은 'song:이름', 애니 제작사는 'ani:이름', 성우 공채 방송사는 'bc:이름', 대학은 'uni:이름', 학원은 'acad:이름', 인강 회사는 'ol:이름'
 // 팀 열쇠: '회사 열쇠#팀' (예: 'golmok#ed', 'prod:해든 제작소#dir', 'lum#anr')
 function coSplit(tk) { tk = String(tk); const i = tk.lastIndexOf('#'); return i < 0 ? [tk, ''] : [tk.slice(0, i), tk.slice(i + 1)]; }

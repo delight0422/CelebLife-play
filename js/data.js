@@ -609,16 +609,6 @@ const AGENCIES = [
   { id: 'coco', n: '코코 라이브', tier: 2, thr: 25, mkt: 'kr', kind: 'vtuber', cut: 0.5, con: '게임 방송' },
   { id: 'aurora', n: '오로라 라이브', tier: 3, thr: 34, mkt: 'kr', kind: 'vtuber', cut: 0.5, con: '3D 라이브' },
   { id: 'harmony', n: '하모니 버스', tier: 3, thr: 35, mkt: 'kr', kind: 'vtuber', cut: 0.5, con: '음악 중심' },
-  // 모델 에이전시: 문턱은 모델 점수(외모·운동신경 재능과 연기 특기) 기준
-  { id: 'fitl', n: '핏라인 모델스', tier: 1, thr: 44, mkt: 'kr', kind: 'model', cut: 0.25, con: '온라인 쇼핑몰' },
-  { id: 'newf', n: '뉴페이스 에이전시', tier: 1, thr: 46, mkt: 'kr', kind: 'model', cut: 0.25, con: '신인 발굴' },
-  { id: 'mono', n: '모노 모델 매니지먼트', tier: 2, thr: 52, mkt: 'kr', kind: 'model', cut: 0.3, con: '화보' },
-  { id: 'lilac', n: '라일락 모델스', tier: 2, thr: 51, mkt: 'kr', kind: 'model', cut: 0.3, con: '뷰티' },
-  { id: 'atel', n: '아틀리에 모델스', tier: 3, thr: 59, mkt: 'kr', kind: 'model', cut: 0.35, con: '하이패션' },
-  { id: 'glow', n: '글로우 에이전시', tier: 3, thr: 60, mkt: 'kr', kind: 'model', cut: 0.35, con: '해외 컬렉션' },
-  { id: 'styl', n: '스타일라인 모델스', tier: 1, thr: 45, mkt: 'kr', kind: 'model', cut: 0.25, con: '피팅 모델' },
-  { id: 'esm', n: '에스모델 매니지먼트', tier: 2, thr: 52, mkt: 'kr', kind: 'model', cut: 0.3, con: '광고 모델' },
-  { id: 'runw', n: '런웨이 에이전시', tier: 3, thr: 59, mkt: 'kr', kind: 'model', cut: 0.35, con: '런웨이' },
   { id: 'mirai', n: '미라이 커넥트 (일본)', tier: 3, thr: 34, mkt: 'jp', kind: 'vtuber', cut: 0.5, needJp: 30, con: '일본 활동' },
   // MCN: 스트리머·개인세 버튜버 소속 회사. min: 가입 신청을 받는 구독자 수. cut: MCN이 가져가는 수익 몫 (클수록 많이 가져가고 많이 도와준다)
   { id: 'haeil', n: '해일 네트워크', tier: 3, mkt: 'kr', kind: 'mcn', cut: 0.25, min: 5e4, con: '종합 대형' },
