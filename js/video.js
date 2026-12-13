@@ -606,7 +606,8 @@ const VAR_TIERS = ['신인 예능인', '얼굴 알린 예능인', '게스트 단
 const VAR_POW = [0, 1, 1.5, 2, 3, 3.5, 4];
 // 등급 문턱: pts 쌓인 점수, fans 필요한 팬, star 국민 MC가 되는 스타성
 const VAR_UP = { pts: [0, 4, 9, 16, 28, 44, 57], fans: [0, 0, 0, 0, 6e4, 1.5e5, 3e5], star: 46 };
-const BROADCASTERS = ['HBS', 'KTN', '누리방송', 'STV'];
+// v348: 예능을 하는 방송사 — 합친 목록 (data.js DISTRIBUTORS의 sl.var). 이름이 바뀌면 game.js applyCoNames가 다시 만든다
+const BROADCASTERS = DISTRIBUTORS.filter(d => d.sl && d.sl.var).map(d => d.n);
 // 연예대상 수상 프리미엄은 모든 시상식 공통(music.js awMul·awAddPrem)으로 옮겼다 (피드백 24)
 function startVariety(s, o = {}) {
   const old = s.tracks.variety;
@@ -772,7 +773,8 @@ JOB_APPLY.push({
 });
 E({
   id: 'var_exam', cat: '공채 시험', title: '공채 시험 결과', tag: 'career',
-  init(s, d) { d.pass = U.chance(d.p); d.bc = U.pick(BROADCASTERS); d.gi = U.int(28, 40); },
+  //   v348: 공채 개그맨은 공중파 (data.js DISTRIBUTORS의 gag)
+  init(s, d) { d.pass = U.chance(d.p); d.bc = U.pick(DISTRIBUTORS.filter(x => x.gag)).n; d.gi = U.int(28, 40); },
   text: (s, d) => d.pass ? `${d.bc} ${d.gi}기 공채 개그맨 시험에 합격했다! 1년 동안 방송국에서 월급을 받으며 무대에 선다.` : `${d.bc} 공채 개그맨 시험에 떨어졌다.`,
   ch: (s, d) => [{ t: '확인', f: s => { if (!d.pass) return `${d.bc} 공채 시험에 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }); const jb = jobBlock(s, 'variety', ['gong']); if (jb) return `${d.bc} 공채 시험에 붙었지만 들어가지 못했다. ${jb}.`; const t = s.tracks.variety, g = `${d.bc} ${d.gi}기 공채`; if (trackOn(s, 'variety')) Object.assign(t, { gong: g, gongM: 12 }); else startVariety(s, { gong: g, gongM: 12 }); askStageName(s, 'variety', d.bc); milestone(s, `${age(s)}세에 ${d.bc} ${d.gi}기 공채 개그맨이 되었다.`); return `${d.bc} ${d.gi}기 공채 개그맨이 되었다!` + fx(s, { stress: -8 }); } }],
 });

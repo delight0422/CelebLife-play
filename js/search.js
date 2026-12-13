@@ -27,10 +27,13 @@ function srNm(x) { return x ? String(x.name || x.n || '') : ''; }
 function srSkN(k) { return SKILLS[k] ? SKILLS[k].n : SKILLS[teachSk(k)] ? SKILLS[teachSk(k)].n : k; }
 function srPop(p) { return p >= 85 ? '최정상' : p >= 65 ? '큰 인기' : p >= 45 ? '인기 있음' : p >= 25 ? '알려지는 중' : '아직 무명'; }
 // 회사 열쇠 (학교 pa와 같은 꼴 — 'ag:기획사 id' · 'prod:차례' · 'ani:차례' · v345 'tu:차례' 학원 · 인강 회사) → { n, tier, con, kind, a (기획사면) }
+//   v348: 방송사 · OTT · 배급사 · 애니 · 영화 채널 ('dist:' — 웹 플랫폼은 없다)
+const SR_DIST_N = { tv: '방송사', ani_tv: '애니 채널', mov_tv: '영화 채널', ott: 'OTT 플랫폼', film: '배급사' };
 function srCo(k) {
-  const m = String(k || '').match(/^(ag|prod|ani|tu):(.+)$/);
+  const m = String(k || '').match(/^(ag|prod|ani|tu|dist):(.+)$/);
   if (!m) return null;
   if (m[1] === 'ag') { const a = AG[m[2]]; return a ? { k, n: a.n, tier: a.tier, con: a.con, kind: a.kind, mkt: a.mkt, a } : null; }
+  if (m[1] === 'dist') { const D = DIST[m[2]]; return D && SR_DIST_N[D.ch] ? { k, n: D.n, tier: D.tier, con: D.con, kind: 'dist', ch: D.ch, g: D.g } : null; }
   const o = coByKey(m[1] + '.' + m[2]);
   return o ? { k, n: o.n, tier: o.tier, con: o.con, kind: o.kind } : null;
 }
@@ -250,6 +253,11 @@ function srCosHTML(s) {
     const C = L.map((x, i) => srCo(`${p}:${i}`)).filter(Boolean);
     if (C.length) h += srSec(CO_KIND_N[p], C.length) + `<div class="pbn-list">${C.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
   }
+  //   v348: 방송사 · 애니 · 영화 채널 · OTT · 배급사
+  for (const chs of [['tv'], ['ani_tv', 'mov_tv'], ['ott'], ['film']]) {
+    const C = DISTRIBUTORS.filter(D => chs.includes(D.ch)).map(D => srCo('dist:' + D.id)).filter(Boolean).sort((a, b) => b.tier - a.tier);
+    if (C.length) h += srSec(chs.map(x => SR_DIST_N[x]).join(' · '), C.length) + `<div class="pbn-list">${C.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
+  }
   //   v345: 학원 · 인강 회사
   for (const kd of ['acad', 'ol']) {
     const C = TU_COS.map((x, i) => x.kind === kd ? srCo('tu:' + i) : null).filter(Boolean).sort((a, b) => b.tier - a.tier);
@@ -260,7 +268,7 @@ function srCosHTML(s) {
 function srCHTML(s, k) {
   const c = srCo(k);
   if (!c) return `<p class="empty">기록이 없어요.</p>`;
-  const a = c.a, R = [['분야', CO_KIND_N[c.kind] || c.kind], ['크기', SR_SIZE[c.tier] || '-']];
+  const a = c.a, kn = c.kind === 'dist' ? SR_DIST_N[c.ch] : CO_KIND_N[c.kind] || c.kind, R = [['분야', c.g ? `${kn} (${c.g})` : kn], ['크기', SR_SIZE[c.tier] || '-']];
   if (c.mkt) R.push(['시장', SR_MKT[c.mkt] || c.mkt]);
   if (c.con) R.push(['특징', c.con]);
   //   v345: 평판 · 운영 성향 · 세운 해, 대표 · 직원 · 최근 평판이 오른 일 (worldco.js)
@@ -268,7 +276,7 @@ function srCHTML(s, k) {
   if ((a && tpMine(s, a)) || (typeof wcoMine === 'function' && wcoMine(s, k))) R.push(['', '내가 맡은 회사예요']);
   //   v347: 돈이 붙는 회사는 '회사' · '재정' 두 탭 (사용자: "정확한 금액을 보여주되 아예 '재정' 탭을 따로 분리해주고" — worldco.js wcoFinRows). UI.srCt 'c' 회사 · 'f' 재정
   const FR = typeof wcoFinRows === 'function' ? wcoFinRows(s, k) : null, ft = !!FR && UI.srCt === 'f';
-  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([CO_KIND_N[c.kind], SR_SIZE[c.tier]].filter(Boolean).join(' · '))}</div></div></div>`;
+  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([kn, SR_SIZE[c.tier]].filter(Boolean).join(' · '))}</div></div></div>`;
   if (FR) h += `<div class="ap-row pf-tabs">${[['c', '회사'], ['f', '재정']].map(([x, n]) => `<button type="button" class="ap-tab${(ft ? 'f' : 'c') === x ? ' on' : ''}" data-srct="${x}">${n}</button>`).join('')}</div>`;
   if (ft) return h + infoTable(FR) + `<p class="hint">금액은 지금 물가로 보여요. 법인세는 1월에 정해 3월에 내고, 남는 돈이 많으면 3월에 배당해요.</p></div>`;
   h += infoTable(R) + (typeof wcoCardHTML === 'function' ? wcoCardHTML(s, k) : '');

@@ -644,21 +644,37 @@ const AGENCIES = [
 const AG = Object.fromEntries(AGENCIES.map(a => [a.id, a]));
 // 회사 이름 옆 꼬리표: 크기 · 컨셉 (피드백 26: 컨셉은 지금은 이름표뿐이고, 무엇이 달라지는지는 12단계 직업별 디테일에서 정한다)
 function agTag(ag, tier) { return `${TIER_N[tier || ag.tier]}${ag.con ? ' · ' + ag.con : ''}`; }
-// 작품을 거는 곳 (6-4 영상 제작사): 직접 할 수는 없고 정보만 있는 회사. ch: film 영화 배급사 · tv 방송사(g 공중파·케이블) · ott 유료 플랫폼 · web 무료 플랫폼
+// 작품을 거는 곳 (6-4 영상 제작사): 직접 할 수는 없고 정보만 있는 회사. ch: film 영화 배급사 · tv 방송사(g 공중파 · 종편 · 케이블) · ani_tv 애니 · 키즈 채널 · mov_tv 영화 채널 · ott 유료 플랫폼 · web 무료 플랫폼
 // 크기가 클수록 수수료가 높고 상영관·편성 힘과 홍보 힘이 세다. 큰 곳은 작은 작품을 거절하기도 한다 (js/studio.js의 DIST_T)
+// v348 (14-7 다섯째): 방송사 (예능 · 성우 공채 · 공채 개그맨 — 예전 video.js BROADCASTERS · anime.js VO_BCS)와 배급사 목록을 하나로 합쳤다 (같은 방송사가 드라마 · 예능 · 애니를 틀고 성우 · 개그맨을 뽑는다)
+//   사용자 (2026-12-13 — 목록 크기는 추천대로): 방송사 6 · 애니 채널 4 · 영화 채널 1 · OTT 4 · 배급사 5 · 웹 3
+//   sl 최근 12개월에 거는 작품 수 (자리): drama 드라마 · var 예능 (늘 방송하는 수) · ani TV 애니 · ott OTT (시리즈 · OTT 애니 · 창고 작품의 OTT 직행) · film 개봉 (영화 · 극장판 애니)
+//     업계 작품과 내 회사 작품이 나눈다 (market.js mktVAssign). 사용자: "편성/개봉 자리를 늘려야 되는 거 아님?" — 자리는 한 해에 나오는 작품 수쯤 (첫 어림 — 14-11에서 맞춤)
+//   vo 전속 성우 공채 (VO_BCS — 순서는 예전 그대로) · gag 공채 개그맨 · pool 새 이름 목록 (CO_POOL). 웹 플랫폼은 자리 · 세계 회사 기록이 없다
 const DISTRIBUTORS = [
-  { id: 'cinewave', n: '씨네웨이브', ch: 'film', tier: 3 },
-  { id: 'baramgil', n: '바람길 배급', ch: 'film', tier: 2 },
-  { id: 'jageunbyeol', n: '모퉁이 시네마', ch: 'film', tier: 1 },
-  { id: 'haneul', n: '은하방송', ch: 'tv', tier: 3, g: '공중파' },
-  { id: 'nuri', n: '누리TV', ch: 'tv', tier: 2, g: '공중파' },
-  { id: 'badachannel', n: '바다채널', ch: 'tv', tier: 1, g: '케이블' },
-  { id: 'streamone', n: '비전플러스', ch: 'ott', tier: 3 },
-  { id: 'playon', n: '플레이온', ch: 'ott', tier: 2 },
-  { id: 'moabogi', n: '모아보기', ch: 'ott', tier: 1 },
-  { id: 'webbox', n: '웹박스', ch: 'web', tier: 3 },
-  { id: 'jjalmak', n: '짤막극장', ch: 'web', tier: 2 },
-  { id: 'saebyeok', n: '톡톡 쇼츠', ch: 'web', tier: 1 },
+  { id: 'hbs', n: 'HBS', ch: 'tv', tier: 3, g: '공중파', con: '종합 방송', pool: 'bc', vo: 1, gag: 1, sl: { drama: 3, var: 3, ani: 1 } },
+  { id: 'ktn', n: 'KTN', ch: 'tv', tier: 3, g: '공중파', con: '외화 더빙', pool: 'bc', vo: 1, gag: 1, sl: { drama: 3, var: 3 } },
+  { id: 'nuri', n: '누리방송', ch: 'tv', tier: 3, g: '공중파', con: '다큐멘터리', pool: 'bc', vo: 1, gag: 1, sl: { drama: 3, var: 3 } },
+  { id: 'stv', n: 'STV', ch: 'tv', tier: 2, g: '종편', con: '드라마 더빙', pool: 'bc', vo: 1, sl: { drama: 3, var: 2 } },
+  { id: 'haneul', n: '은하방송', ch: 'tv', tier: 2, g: '종편', con: '종합 방송', pool: 'dist_tv', sl: { drama: 3, var: 1 } },
+  { id: 'badachannel', n: '바다채널', ch: 'tv', tier: 1, g: '케이블', con: '종합 방송', pool: 'dist_tv', sl: { drama: 2 } },
+  { id: 'poptoon', n: '팝콘툰 채널', ch: 'ani_tv', tier: 2, con: '애니 전문', pool: 'vo_kids', vo: 1, sl: { ani: 2 } },
+  { id: 'starkids', n: '별빛키즈 TV', ch: 'ani_tv', tier: 1, con: '키즈', pool: 'vo_kids', vo: 1, sl: { ani: 1 } },
+  { id: 'pongdang', n: '퐁당 애니', ch: 'ani_tv', tier: 1, con: '유아 애니', pool: 'vo_kids', vo: 1, sl: { ani: 1 } },
+  { id: 'mallang', n: '말랑키즈 TV', ch: 'ani_tv', tier: 1, con: '교육 애니', pool: 'vo_kids', vo: 1, sl: { ani: 1 } },
+  { id: 'cinemach', n: '시네마채널', ch: 'mov_tv', tier: 2, con: '영화 채널', pool: 'vo_movie', vo: 1, sl: {} },
+  { id: 'streamone', n: '비전플러스', ch: 'ott', tier: 3, pool: 'dist_ott', sl: { ott: 4 } },
+  { id: 'streambox', n: '스트림박스', ch: 'ott', tier: 3, pool: 'dist_ott', sl: { ott: 4 } },
+  { id: 'playon', n: '플레이온', ch: 'ott', tier: 2, pool: 'dist_ott', sl: { ott: 3 } },
+  { id: 'moabogi', n: '모아보기', ch: 'ott', tier: 1, pool: 'dist_ott', sl: { ott: 3 } },
+  { id: 'cinewave', n: '씨네웨이브', ch: 'film', tier: 3, pool: 'dist_film', sl: { film: 5 } },
+  { id: 'cinemahouse', n: '시네마하우스 배급', ch: 'film', tier: 3, pool: 'dist_film', sl: { film: 5 } },
+  { id: 'baramgil', n: '바람길 배급', ch: 'film', tier: 2, pool: 'dist_film', sl: { film: 4 } },
+  { id: 'eunmak', n: '은막 배급', ch: 'film', tier: 2, pool: 'dist_film', sl: { film: 4 } },
+  { id: 'jageunbyeol', n: '모퉁이 시네마', ch: 'film', tier: 1, pool: 'dist_film', sl: { film: 3 } },
+  { id: 'webbox', n: '웹박스', ch: 'web', tier: 3, pool: 'dist_web', sl: {} },
+  { id: 'jjalmak', n: '짤막극장', ch: 'web', tier: 2, pool: 'dist_web', sl: {} },
+  { id: 'saebyeok', n: '톡톡 쇼츠', ch: 'web', tier: 1, pool: 'dist_web', sl: {} },
 ];
 // 회사 이름 목록 (10-7, v114): 회사 수 · 등급 · 특징은 그대로 두고, 인생마다 이름만 여기서 새로 뽑는다 (rollCoNames · applyCoNames, js/game.js)
 // 열쇠: ag_종류(_jp · _us), prod 영상 제작사, ani 애니 제작사, dist_배급 경로, bc 방송사, vo_movie · vo_kids 성우 일하는 영화 · 키즈 · 애니 채널, plat_웹툰 · 웹소설 플랫폼, tu_학원 · 인강_등급
@@ -695,7 +711,7 @@ const CO_POOL = {
     '스튜디오 연필', '프레임박스 애니메이션', '코마 픽처스', '셀화 스튜디오', '팔레트 애니메이션', '움직그림 스튜디오', '스톱모션 하우스', '드로잉박스', '스튜디오 무지개',
     '키프레임 스튜디오', '스튜디오 바람꽃', '동그라미 애니웍스', '별그림 애니메이션', '스튜디오 다람쥐', '원화 공방', '스튜디오 초롱'],
   dist_film: ['씨네웨이브', '바람길 배급', '모퉁이 시네마', '시네마하우스 배급', '은막 배급', '빛줄기 시네마', '필름로드 배급', '스크린웨이 배급', '극장가 배급', '레드커튼 배급'],
-  dist_tv: ['은하방송', '누리TV', '바다채널', '새날방송', '큰별TV', '푸른방송', '해오름TV', '파도채널', '두레방송', '온가족TV'],
+  dist_tv: ['은하방송', '새별방송', '바다채널', '새날방송', '큰별TV', '푸른방송', '해오름TV', '파도채널', '두레방송', '온가족TV'],
   dist_ott: ['비전플러스', '플레이온', '모아보기', '스트림박스', '온에어플러스', '시청각', '무비앤', '나우플레이', '보다플러스', '스크린온'],
   dist_web: ['웹박스', '짤막극장', '톡톡 쇼츠', '숏무비', '클립하우스', '틈새극장', '쪽극장', '미니시리즈박스', '모바일극장', '스낵무비'],
   bc: ['HBS', 'KTN', '누리방송', 'STV', '새빛방송', '하늘방송', '한마루방송', '동녘방송', '가람방송'],

@@ -11,11 +11,9 @@ const ANIME_COS = [
 ];
 function aniCoOf(tier) { return U.pick(ANIME_COS.filter(x => x.tier === tier)); }
 function aniCoTier(n) { const x = ANIME_COS.find(c => c.n === n); return x ? x.tier : 1; }
-const VO_BCS = [
-  { n: 'HBS', tier: 3, con: '종합 방송' }, { n: 'KTN', tier: 3, con: '외화 더빙' }, { n: '누리방송', tier: 3, con: '다큐멘터리' },
-  { n: 'STV', tier: 2, con: '드라마 더빙' }, { n: '팝콘툰 채널', tier: 2, con: '애니 전문' }, { n: '씨네웨이브', tier: 2, con: '영화 채널' },
-  { n: '별빛키즈 TV', tier: 1, con: '키즈' }, { n: '퐁당 애니', tier: 1, con: '유아 애니' }, { n: '말랑키즈 TV', tier: 1, con: '교육 애니' },
-];
+// v348: 성우 공채를 하는 방송사 · 채널은 합친 목록 (data.js DISTRIBUTORS의 vo)의 그 회사 그대로 — 순서는 예전 그대로 (성우 공채 voice_bc_N · 회사 열쇠 vo.N이 이 순서를 쓴다)
+//   예전 영화 채널의 처음 이름 (씨네웨이브)은 영화 배급사와 같아서 '시네마채널'로
+const VO_BCS = ['hbs', 'ktn', 'nuri', 'stv', 'poptoon', 'cinemach', 'starkids', 'pongdang', 'mallang'].map(id => DIST[id]);
 function coTagOf(x) { return `${TIER_N[x.tier]} · ${x.con}`; }
 function aniGenre(s) { return U.chance(0.4) && (s.trendTV || {}).anime ? s.trendTV.anime : U.pick(ANIME_TRENDS); }
 // 숙련도 (애니 장르마다 따로, 0~100): 그 장르로 일할수록 오르고 창의력이 높으면 빨리 오른다 (곡 컨셉 숙련도와 같은 셈)

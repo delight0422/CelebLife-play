@@ -4838,6 +4838,8 @@ function hireOK(s, job) { return hireLead(s, job) && hireMonthsAt(s, job) >= HIR
 function hireJobF(s, job) { const t = s.tracks[job]; return job === 'editor' ? (t.mcn ? 'mcn' : 'video') : HIRE_JOBS[job]; }
 function hireLead(s, job) {
   const t = s.tracks[job]; if (!t || !trackOn(s, job) || !t.agN) return false;
+  //   v348: 방송사 · OTT · 배급사 (마케터가 일하는 방송사)는 CEO로 맡지 않는다 — 돈이 없는 세계 회사 기록 (worldco.js 'dist:')
+  if (typeof wcoKeyOf === 'function' && /^dist:/.test(wcoKeyOf(t.agN) || '')) return false;
   if (job === 'marketer') return t.tier >= 4;
   if (job === 'editor' || job === 'animator') return t.mode === 'emp' && !!t.lead;
   return !!t.lead;

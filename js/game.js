@@ -537,18 +537,16 @@ function vtRpName(g) { return freshName(() => vtRpRaw(g)); }
 // ───── 회사 이름 (10-7) ─────
 // v206: 처음부터 있는 회사의 이름 · 특징은 늘 같다 (예전엔 인생마다 이름을 CO_POOL에서 새로 뽑았다: 그 세이브는 s.coNames 그대로)
 // 회사가 문을 닫고 새 회사가 생기면(coBust) 그 자리의 이름은 s.coNames, 특징 · 기획력은 s.coMod에 남는다
-// 예전 세이브(s.coNames 없음)는 처음 이름 그대로. 성우 방송사(VO_BCS) 중 방송사(BROADCASTERS)와 같은 곳은 그 이름을 따라간다
+// 예전 세이브(s.coNames 없음)는 처음 이름 그대로
+// v348: 방송사 · 성우 공채 채널 · 배급사는 한 목록 (data.js DISTRIBUTORS — 'dist:' 자리 하나). 예능 방송사 (BROADCASTERS)는 이름을 정한 뒤 그 목록에서 다시 만든다 (applyCoNames)
 function coSlots() {
   const S = [], add = (k, pool, o, after, bust) => S.push({ k, pool, o, bust, get: () => o.n, set: n => { o.n = n; if (after) after(n); } });
   for (const a of AGENCIES) add('ag:' + a.id, 'ag_' + a.kind + (a.mkt === 'kr' ? '' : '_' + a.mkt), a, null, true);
   PROD_COS.forEach((x, i) => add('prod:' + i, 'prod', x, n => { PROD_CO[i] = n; }, true));
   ANIME_COS.forEach((x, i) => add('ani:' + i, 'ani', x, null, true));
-  for (const d of DISTRIBUTORS) add('dist:' + d.id, 'dist_' + d.ch, d);
-  BROADCASTERS.forEach((x, i) => S.push({ k: 'bc:' + i, pool: 'bc', get: () => BROADCASTERS[i], set: n => { BROADCASTERS[i] = n; } }));
+  for (const d of DISTRIBUTORS) add('dist:' + d.id, d.pool || 'dist_' + d.ch, d);
   for (const id of Object.keys(WB_PLATS)) WB_PLATS[id].forEach((x, i) => add(`plat:${id}:${i}`, 'plat_' + id, x));
   TU_COS.forEach((x, i) => add('tu:' + i, `tu_${x.kind}_${x.tier}`, x, null, true));
-  // 성우 방송사: 방송사와 처음 이름이 같은 곳은 따로 뽑지 않는다 (coVoLink). 영화 채널 · 키즈 · 애니 채널은 따로
-  VO_BCS.forEach((x, i) => { if (!coVoLink(i)) add('vo:' + i, x.con === '영화 채널' ? 'vo_movie' : 'vo_kids', x); });
   // 광고 브랜드 · 대학 (v115). 둘 다 뒤에 읽히는 파일(video.js · prof.js)에 있지만, 이 함수는 게임을 시작하거나 불러올 때만 불린다
   const BC = { 화장품: 'cos', 음료: 'drk', 게임: 'gam', 패션: 'fas', 식품: 'fod', 통신: 'tel' };
   for (const b of BRANDS) add('br:' + b.id, 'br_' + BC[b.cat] + (b.img === '고급' ? '_lux' : ''), b);
@@ -556,12 +554,8 @@ function coSlots() {
   return S;
 }
 let CO_DEF = null;
-// 처음 이름을 한 번만 담아 둔다 (아직 CO_DEF가 없을 때는 성우 방송사 연결을 몰라서 모두 담긴다)
-function coDefaults() { if (!CO_DEF) { const D = { mod: {} }; for (const x of coSlots()) { D[x.k] = x.get(); if (x.o && x.o.con) D.mod[x.k] = { con: x.o.con, plan: x.o.plan }; } D.vo = VO_BCS.map(v => v.n); CO_DEF = D; } return CO_DEF; }
-function coVoLink(i) {
-  const D = CO_DEF; if (!D) return null; const n = D.vo[i];
-  const b = BROADCASTERS.findIndex((x, j) => D['bc:' + j] === n); return b >= 0 ? 'bc:' + b : null;
-}
+// 처음 이름을 한 번만 담아 둔다
+function coDefaults() { if (!CO_DEF) { const D = { mod: {} }; for (const x of coSlots()) { D[x.k] = x.get(); if (x.o && x.o.con) D.mod[x.k] = { con: x.o.con, plan: x.o.plan }; } CO_DEF = D; } return CO_DEF; }
 function rollCoNames(s) {
   coDefaults();
   const by = {}, out = {};
@@ -577,7 +571,7 @@ function applyCoNames(s) {
     const d = D.mod[x.k], m = M[x.k]; if (!d) continue;
     x.o.con = (m && m.con) || d.con; if (d.plan != null) x.o.plan = m && m.plan != null ? m.plan : d.plan;
   }
-  VO_BCS.forEach((v, i) => { const k = coVoLink(i); if (k) v.n = cur[k]; });
+  if (typeof BROADCASTERS !== 'undefined') BROADCASTERS.splice(0, BROADCASTERS.length, ...DISTRIBUTORS.filter(d => d.sl && d.sl.var).map(d => d.n));
 }
 // v206: 가끔 회사가 문을 닫고 그 자리에 새 회사가 생긴다 (요약의 특별한 일 · 소식에 한 줄)
 // 1년에 문 닫을 확률: 소형 1% >> 중형 0.2% >>>>>> 대형 0.01% (모두 합쳐 3년에 한 곳쯤). 한 달에 한 곳까지
