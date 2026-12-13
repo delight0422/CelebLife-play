@@ -557,7 +557,8 @@ function mktVFill(s, mk) {
 // ───── v348 (14-7 다섯째): 편성 · 개봉 자리 — 방송사 · OTT · 배급사 ─────
 // 사용자 (2026-12-13): "자리를 못 딴 작품이 버려져서 세상에 나오는 작품이 줄면 기획이 아니라 편성/개봉 자리를 늘려야 되는 거 아님?" — 자리는 한 해에 나오는 작품 수쯤, 기획 수는 그대로
 //   한 달이 붐비면 자리를 못 딴 작품은 창고에 들어갔다가 자리가 나면 나온다. 무산은 세계 전체에서 드물게 (사용자: "무산되는 게 많으면 좀 어색할 거 같음")
-//   자리: 거는 곳마다 최근 12개월 (w)에 거는 작품 수 (data.js DISTRIBUTORS sl) — 공개하는 달을 품는 어느 12개월에도 넘지 않는다. 업계 작품과 내 회사 작품이 나눈다 (내 회사 작품은 v348에서는 세기만 — 거절 · 미루기는 v349)
+//   자리: 거는 곳마다 최근 12개월 (w)에 거는 작품 수 (data.js DISTRIBUTORS sl) — 공개하는 달을 품는 어느 12개월에도 넘지 않는다. 업계 작품과 내 회사 작품이 나눈다
+//     v349: 내 회사 작품은 기획 때 자리를 잡는다 (그때 다 찬 곳은 못 고른다 · 공개를 미루거나 · 거는 곳 없이 먼저 만들어 다 만든 뒤 찾는다 — studio.js co_vdist · co_vshelf. 창고 · OTT 직행 · 무산은 업계와 같은 눈금)
 //     따로 적어 두지 않는다: 업계 작품 목록 (v.di — 공개한 작품은 MKV.keep달 남는다)과 내 회사가 만드는 작품 (studio.js coPjAt)에서 그때그때 센다
 //   심사: 공개 ld달 전 (드라마 한 달 · 그 밖 두 달 — 촬영 · 작화를 마칠 때). 이달 심사할 작품을 점수 순으로 줄 세워, 하나씩 자리가 남은 가장 큰 곳에 (같은 크기면 자리가 더 빈 곳 · 목록 순서)
 //     문턱 때문에 자리를 비워 두지 않는다. 심사 점수 = 기대 점수 (운을 뺀 점수 — mktVScore est) + 제작 규모 × 4 + (제작사 크기 − 1) × 4 + 마케터 × 8 (내 회사가 거는 곳을 찾을 때 studio.js coVDistP와 같은 조각)
@@ -568,9 +569,10 @@ function mktVFill(s, mk) {
 //   난수를 쓰지 않는다 (같은 세계는 늘 같은 편성). 첫 어림 — 14-11에서 맞춤
 const MKSL = { ld: { drama: 1, ott: 2, film: 2, ani: 2 }, w: 12, flo: 45, st: 0.4, stMax: 8, dump: 6, df: 0.85, max: 18 };
 // 자리의 종류: drama · ott · film · ani (TV 애니). OTT로 직행했으면 ott
-function mktVSk(v) { return v.dump ? 'ott' : v.k === 'anime' ? (v.ak === 'film' ? 'film' : v.ak === 'ott' ? 'ott' : 'ani') : v.k; }
+//   v349: OTT 오리지널 (v.ot — 처음부터 OTT 플랫폼에 건 영화 · 창고에서 OTT로 간 내 회사 작품)도 ott
+function mktVSk(v) { return v.dump || v.ot ? 'ott' : v.k === 'anime' ? (v.ak === 'film' ? 'film' : v.ak === 'ott' ? 'ott' : 'ani') : v.k; }
 // 성적의 종류: 드라마 · OTT · 영화는 그대로, 애니는 atv (시청률) · ott (순위) · film (관객 — 영화와 같은 극장). OTT로 직행했으면 ott
-function mktVRk(v) { return v.dump ? 'ott' : v.k === 'anime' ? (v.ak === 'film' ? 'film' : v.ak === 'ott' ? 'ott' : 'atv') : v.k; }
+function mktVRk(v) { return v.dump || v.ot ? 'ott' : v.k === 'anime' ? (v.ak === 'film' ? 'film' : v.ak === 'ott' ? 'ott' : 'atv') : v.k; }
 // 작품 종류 이름 (애니는 TV 애니 · OTT 애니 · 극장판 애니)
 function mktVKn(v) { return v.k === 'anime' && v.ak && A_KIND[v.ak] ? A_KIND[v.ak].n : MKV.K[v.k] ? MKV.K[v.k].n : ''; }
 // 그 자리 종류를 거는 곳들
@@ -784,6 +786,10 @@ function mktVReg(s, tk, sc, R, o) {
   //   v348: 내 회사 애니의 종류 (극장판은 영화와 경쟁 — mktVRk) · 거는 곳 (자리를 센다 — mktSlotAts)
   if (o.ak) v.ak = o.ak;
   if (o.di) v.di = o.di;
+  //   v349: OTT에 건 내 회사 영화 · 창고에서 OTT로 간 작품 (자리 · 성적은 OTT) · 창고에 묵은 달 (건 곳의 최근 작품 줄 — worldco.js wcoWkE)
+  if (o.ot) v.ot = 1;
+  if (o.dump) v.dump = 1;
+  if (o.sm) v.sm = o.sm;
   if (R && R.r != null) v.r = R.r;
   mk.V.push(v);
   //   v348: 건 곳 (방송사 · OTT · 배급사)의 평판 · 최근 작품 · OTT 애니 1위 — 업계 작품과 같게 (o.cn 만든 회사 이름. Codex 검수)

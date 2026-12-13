@@ -400,7 +400,8 @@ function wcoProdPick(s, k, lv, id) {
 // 작품이 공개되면: 맡은 제작사의 평판 (흥행 · 대흥행 — 출연한 사람의 소속 회사와 같은 값) · 최근 작품 (셋까지). 그 회사가 문을 닫았으면 (이름이 없으면) 아무 회사에도 가지 않는다
 //   v348: 건 곳 (방송사 · OTT · 배급사)도 — 평판 (흥행 · 대흥행) · 최근 작품 (만든 제작사와 함께)
 //   작품 한 줄: [해, 종류 (애니는 atv · aott · afilm), 제목, 성적, 흥행 0 · 1 · 2 (무산 −1), 상대 이름 (제작사 카드는 건 곳 · 건 곳 카드는 만든 제작사), 창고에 묵은 달, OTT 직행 1]
-function wcoWkE(s, v, r, h, nm) { const e = [calY(s), v.k === 'anime' ? 'a' + (v.ak || 'tv') : v.k, v.n, r, h, nm || '']; if (v.sm || v.dump) e.push(v.sm || 0); if (v.dump) e.push(1); return e; }
+//   v349: 처음부터 OTT에 건 영화 (v.ot — 창고 직행이 아니다)는 e[7] 2 (성적은 OTT 순위 · '공개' — wcoWkLine. Codex 검수)
+function wcoWkE(s, v, r, h, nm) { const e = [calY(s), v.k === 'anime' ? 'a' + (v.ak || 'tv') : v.k, v.n, r, h, nm || '']; if (v.sm || v.dump || v.ot) e.push(v.sm || 0); if (v.dump) e.push(1); else if (v.ot) e.push(2); return e; }
 function wcoWkPush(c, e) { (c.wk = c.wk || []).push(e); if (c.wk.length > WCO_WK.keep) c.wk.splice(0, c.wk.length - WCO_WK.keep); }
 function wcoWork(s, v, hit, big, cn) {
   if (!wcoOn(s)) return;
@@ -422,12 +423,12 @@ function wcoScrap(s, v) {
 const WCO_WKN = { atv: 'TV 애니', aott: 'OTT 애니', afilm: '극장판 애니' }, WCO_SH = 3;
 // 작품 한 줄 (wcoWkE) — 창고에서 늦게 나왔으면 · OTT로 직행했으면 · 무산이면 그 말
 function wcoWkLine(e) {
-  const k = e[1], r = e[3], kn = WCO_WKN[k] || (MKV.K[k] ? MKV.K[k].n : ''), fm = k === 'film' || k === 'afilm', vb = fm ? '개봉' : k === 'drama' || k === 'atv' ? '방송' : '공개';
+  const k = e[1], r = e[3], kn = (WCO_WKN[k] || (MKV.K[k] ? MKV.K[k].n : '')) + (e[7] === 2 ? ' (OTT)' : ''), fm = (k === 'film' || k === 'afilm') && !e[7], vb = fm ? '개봉' : k === 'drama' || k === 'atv' ? '방송' : '공개';
   if (e[4] === -1) return `${kn} 「${e[2]}」 · ${vb === '방송' ? '편성' : vb} 무산${e[6] ? ` (창고 ${e[6]}개월)` : ''}`;
   const rk = e[7] ? 'ott' : fm ? 'film' : k === 'drama' || k === 'atv' ? 'tv' : k === 'ott' || k === 'aott' ? 'ott' : '';
   const res = r == null ? '' : rk === 'tv' ? `시청률 ${(+r).toFixed(1)}%` : rk === 'film' ? `관객 ${fmtFans(r)}` : rk === 'ott' ? `OTT ${r > MKC.ott.out ? MKC.ott.out + '위 밖' : r + '위'}` : '';
   //   석 달 안 (WCO_SH)은 창고가 아니라 한두 달 밀린 것
-  const sh = e[7] ? `창고 ${e[6] || 0}개월 뒤 OTT 직행` : e[6] >= WCO_SH ? `창고에서 ${e[6]}개월 만에 ${vb}` : e[6] ? `${josa(vb, '이가')} ${e[6]}개월 밀림` : '';
+  const sh = e[7] === 1 ? `창고 ${e[6] || 0}개월 뒤 OTT 직행` : e[6] >= WCO_SH ? `창고에서 ${e[6]}개월 만에 ${vb}` : e[6] ? `${josa(vb, '이가')} ${e[6]}개월 밀림` : '';
   return [`${kn} 「${e[2]}」`, e[5] || '', sh, res, e[4] === 2 ? '대흥행' : e[4] === 1 ? '흥행' : ''].filter(Boolean).join(' · ');
 }
 function wcoAtY(s, at) { return calY(s) + Math.floor((calM(s) + at - s.t) / 12); }

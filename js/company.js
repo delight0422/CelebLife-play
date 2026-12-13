@@ -3530,8 +3530,8 @@ CAREERS.agency = {
     if (coTrFields(t).length) R.push(['연습생', `${coTrainees(s).length}명`], { h: coGrpWord(t), items: t.groups.map(coGrpLine) });
     else if (t.f.label) R.push({ h: '소속 음악가', items: t.groups.map(coGrpLine) });
     if (t.f.mcn) R.push({ h: '크리에이터', items: coCrs(s).map(x => `${mcnCrName(x)} · 구독자 ${fmtFans(x.yt.subs)}`) });
-    if (t.f.anime) R.push({ h: '애니', items: (t.aw || []).map(pj => `「${pj.title}」 ${aKindN(pj.kind)} · ${A_STAGE[pj.stage]} · ${coRelYM(s, pj, A_KIND)} 공개 예정`).concat((t.adone || []).slice(-4).reverse().map(w => `${w.y} 「${w.title}」 ${aKindN(w.kind)} · ${w.res}`)) });
-    if (t.f.video) R.push({ h: '작품', items: (t.vw || []).map(pj => `「${pj.title}」 ${vKindN(pj.kind)} · ${V_STAGE[pj.stage]} · ${coRelYM(s, pj, V_KIND)} 공개 예정`).concat((t.vdone || []).slice(-4).reverse().map(w => `${w.y} 「${w.title}」 ${vKindN(w.kind)} · ${w.res}`)) });
+    if (t.f.anime) R.push({ h: '애니', items: (t.aw || []).map(pj => `「${pj.title}」 ${aKindN(pj.kind)} · ${A_STAGE[pj.stage]} · ${coRelS(s, pj, A_KIND)}`).concat((t.adone || []).slice(-4).reverse().map(w => `${w.y} 「${w.title}」 ${aKindN(w.kind)} · ${w.res}`)) });
+    if (t.f.video) R.push({ h: '작품', items: (t.vw || []).map(pj => `「${pj.title}」 ${vKindN(pj.kind)} · ${V_STAGE[pj.stage]} · ${coRelS(s, pj, V_KIND)}`).concat((t.vdone || []).slice(-4).reverse().map(w => `${w.y} 「${w.title}」 ${vKindN(w.kind)} · ${w.res}`)) });
     return R;
   },
   actions(s, t) { return []; },
@@ -3999,8 +3999,8 @@ function coRoomActs(s, t, b, R) {
   if (on('meet')) {
     for (const g of GS) if (g.kind !== 'vt' && coCbManual(s, t, g)) { const a = coCbAct(s, t, g); A.push(Object.assign({}, a, { t: `「${g.name}」 ${a.t}` })); }
     if (fs.includes('music')) A.push(coProjAct(s, t));
-    if (fs.includes('video') && typeof coVWhy === 'function') { const w = coVWhy(s, t); A.push({ now: !w && !(t.vw || []).length, emo: '🎬', t: '작품 기획 회의', h: '새 작품을 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_vplan', {}); return ''; } }); }
-    if (fs.includes('anime') && typeof coAWhy === 'function') { const w = coAWhy(s, t); A.push({ now: !w && !(t.aw || []).length, emo: '🎨', t: '애니 기획 회의', h: '새 애니를 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_aplan', {}); return ''; } }); }
+    if (fs.includes('video') && typeof coVWhy === 'function') { const w = coVWhy(s, t); A.push({ now: !w && !coBusy(t.vw), emo: '🎬', t: '작품 기획 회의', h: '새 작품을 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_vplan', {}); return ''; } }); }
+    if (fs.includes('anime') && typeof coAWhy === 'function') { const w = coAWhy(s, t); A.push({ now: !w && !coBusy(t.aw), emo: '🎨', t: '애니 기획 회의', h: '새 애니를 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_aplan', {}); return ''; } }); }
   }
   if (on('office')) {
     for (const f of fs) A.push(...coStaffActs(s, t, f).map(a => fs.length > 1 ? Object.assign({}, a, { t: `${a.t} · 「${coFName(t, f)}」` }) : a));
@@ -4253,7 +4253,8 @@ function coAutoMonth(s, t) {
   for (const f of TF) { const k = 'trainer_' + f; if (coTrAutoOn(A, f) && (A.nx[k] || 0) <= s.t && !coHireOK(s, 'trainer', f) && coM(t, f) >= coFixed(s, t, f) * CO_AUTO_RES) coAutoQ(s, A, k, 'co_hire_tf', { f }); }
   for (const [f, L, why, ev] of [['video', t.vw, coVWhy, 'co_vplan'], ['anime', t.aw, coAWhy, 'co_aplan']]) {
     if (!t.f[f] || !A.on[f] || coCeo(t, f) || neg(f) || why(s, t)) continue;
-    if (A.want[f] || (!L.length && (A.nx[f] || 0) <= s.t)) { A.want[f] = false; coAutoQ(s, A, f, ev, {}); }
+    //   v349: 공개를 기다리거나 창고에 있는 작품은 만드는 중으로 세지 않는다 (studio.js coBusy)
+    if (A.want[f] || (!coBusy(L) && (A.nx[f] || 0) <= s.t)) { A.want[f] = false; coAutoQ(s, A, f, ev, {}); }
   }
   // v188: 크리에이터 자리가 꽉 차면 (예전엔 말없이 안 열렸다) 자동을 끌지 묻는다
   if (t.f.mcn && !coCeo(t, 'mcn')) fullAsk('mcn', coCrs(s).length >= CO_CR_CAP[coTier(t, 'mcn')]);
@@ -4709,7 +4710,8 @@ function ceoChoose(s, t, f, C) {
     if (!ceoPickI(s, L.length)) ceoFirstOk(s); return;
   }
   if (id === 'co_vbud') { const P = d.P, V = coPK(P), up = coVUpfront(P); let l = 0; for (let k = 0; k <= coTier(t, coPF(P)); k++) if (mo > up + V.bud[k] * (C.dir === 'profit' ? 1.2 : 0.7)) l = k; if (!sm) l = U.int(0, l); if (!ceoPickI(s, l)) ceoFirstOk(s); return; }
-  if (id === 'co_vdist') { const P = d.P; let bi = -1, bs = -1; (d.ids || []).map(i => DIST[i]).forEach((D, i) => { if ((P.dno || []).includes(D.id)) return; const x = sm ? coVDistP(s, t, P, D) * (0.8 + D.tier * 0.15) : U.fl(0, 1); if (x > bs) { bs = x; bi = i; } }); if (bi < 0 || !ceoPickI(s, bi)) ceoFirstOk(s); return; }
+  //   v349: 그때 자리가 다 찬 곳 · 막힌 곳 (거절 · 마케터 · 자본금)은 빼고 고른다 (ok). 고를 곳이 없으면 공개를 미루고, 그래도 없으면 접는다 (먼저 만들기는 고르지 않는다 — 예전처럼 다 거절당하면 접는다)
+  if (id === 'co_vdist') { const P = d.P; let bi = -1, bs = -1; (d.ids || []).map(i => DIST[i]).forEach((D, i) => { const c = ch[i]; if (!c || (c.ok && !c.ok(s))) return; const x = sm ? coVDistP(s, t, P, D) * (0.8 + D.tier * 0.15) : U.fl(0, 1); if (x > bs) { bs = x; bi = i; } }); if (bi >= 0 && ceoPickI(s, bi)) return; const k = ch.findIndex(c => c.defer); if (k >= 0 && ceoPickI(s, k)) return; const q = ch.findIndex(c => c.quit); if (q >= 0) choose(s, q); else ceoFirstOk(s); return; }
   if (id === 'co_ateam') {
     const v = coVView(s, 'art'), P = d.P, L = (d.c || []).filter(c => s.people[c.id]).map(c => { const r = lvRange(v, s.people[c.id], 'art'); return Object.assign({ m: sm ? (r[0] + r[1]) / 2 : U.fl(0, 50) }, c); }).sort((a, b) => b.m - a.m);
     let n = 3 + (U.chance(0.5) ? U.int(1, 2) : 0);
@@ -4768,8 +4770,8 @@ function ceoManage(s, t, f, C) {
     if (!coMcnEventWhy(s, t) && can(CO_MEVENT_MIN) && coMcnBig(s).some(x => x.yt.subs >= 3e5)) { ceoOpen(s, 'co_mevent', {}); return; }
   }
   if (f === 'label' && typeof lbCeoManage === 'function' && lbCeoManage(s, t, C, can)) return; // v261
-  if (f === 'video' && !t.vw.length && !coVWhy(s, t) && can(0)) { ceoOpen(s, 'co_vplan', {}); return; }
-  if (f === 'anime' && !t.aw.length && !coAWhy(s, t) && can(0)) { ceoOpen(s, 'co_aplan', {}); return; }
+  if (f === 'video' && !coBusy(t.vw) && !coVWhy(s, t) && can(0)) { ceoOpen(s, 'co_vplan', {}); return; }
+  if (f === 'anime' && !coBusy(t.aw) && !coAWhy(s, t) && can(0)) { ceoOpen(s, 'co_aplan', {}); return; }
 }
 function F_net(F) { return F.lastY ? coBizNet(F.lastY) : 0; }
 // 데뷔: 꼼꼼하면 보이는 실력으로 고른 멤버가 신인 기준을 넘을 때 (오래 기다렸으면 그냥), 대충이면 1년쯤 지나서 아무나
