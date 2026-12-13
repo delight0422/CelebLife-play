@@ -38,12 +38,15 @@ const NPC_PS = { amb: '야심가', dil: '성실파', trb: '사고뭉치', kind: 
 //   v331: mid — 꾸준히 활동 중 (가수만: 전성기도 내리막도 아닌 해 — market.js mktPhases)
 const NPC_PH = { rookie: '신인', rise: '떠오르는 중', mid: '꾸준히 활동 중', peak: '전성기', peak2: '제2의 전성기', fall: '내리막', rest: '쉬는 중' };
 // v285: 업계 인물의 소속사는 게임 속 실제 회사(data.js AGENCIES — 그 분야의 한국 회사)다 — (업계 인물 소속 이름을 실제 기획사 목록으로 맞출까 묻자) 사용자: "진짜 목록으로 맞춘다"
-//   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델은 모델 에이전시. 웹툰 · 웹소설 작가는 소속이 없다('')
+//   분야 → 회사 종류(NPC_AGK): 아이돌 그룹 · 솔로 가수 · 밴드는 음악 기획사, 배우 · 예능인 · 성우는 배우 매니지먼트, 버튜버는 버츄얼 아이돌 기획사, 모델은 모델 에이전시
+//   v346 (14-7): 웹툰 · 웹소설 작가는 CP사 (예전에는 소속이 없었다 '' — 다른 업계 인물과 같은 계약 · 재계약 · 이적 · 독립. 계약이 끝나도 은퇴하지는 않는다 — npcCtEnd)
 //   넷에 하나는 예전처럼 '소속 없음'이다. 연습생 풀에서 데뷔한 아이돌 그룹 · 솔로 가수는 데려간 기획사 소속이다 (tpDebut)
 //   NPC_AG0: v284까지 지어 붙이던 이름. 예전 저장은 불러올 때 같은 분야의 실제 회사로 바꾼다 (npcAgFix — game.js migrate, 회사 이름을 그 저장의 것으로 맞춘 뒤)
 //   그 밖에도 이 저장에 없는 회사 이름(아주 예전 저장에서 회사 이름을 맞추기 전에 채운 업계 인물 — game.js npcFill3)이면 같이 바꾼다 (켄고 검수)
 const NPC_AG0 = ['루멘 엔터', '하늘소리', '블루도어', '스튜디오 온', '모노리스', '페이퍼문'];
-const NPC_AGK = { idolg: 'music', solo: 'music', band: 'music', actor: 'actor', variety: 'actor', voice: 'actor', vtuber: 'vtuber', model: 'model' };
+const NPC_AGK = { idolg: 'music', solo: 'music', band: 'music', actor: 'actor', variety: 'actor', voice: 'actor', vtuber: 'vtuber', model: 'model', webtoon: 'cp', webnovel: 'cp' };
+//   소속 회사를 부르는 말 (소식 글 — 작가는 CP사)
+function npcAgW(n) { return NPC_AGK[n.f] === 'cp' ? 'CP사' : '소속사'; }
 function npcAgs(f) { const k = NPC_AGK[f]; return k ? AGENCIES.filter(a => a.kind === k && a.mkt === 'kr') : []; }
 // 새 소속: not(지금 소속)이 아닌 곳. 지금 소속이 없으면 회사로 옮긴다. 내가 대표로 있는 회사(tpMine)로는 들어오지 않는다
 function npcAgPick(s, f, not) { const A = npcAgs(f).filter(a => a.n !== not && !tpMine(s, a)); if (!A.length) return npcAgs(f).length ? '소속 없음' : ''; return not !== '소속 없음' && U.chance(0.25) ? '소속 없음' : U.pick(A).n; }
@@ -69,7 +72,9 @@ function npcMake(s, f, rookie, o) {
   const sk = o && o.sk != null ? o.sk : Math.round(U.clamp(U.normal(rookie ? 48 : 58, 14), 20, 96));
   const base = { rookie: 12, rise: 38, peak: 68, fall: 45 }[ph];
   const yrs = { rookie: 0, rise: 3, peak: 7, fall: 12 }[ph] + U.int(0, 3);
-  const n = { id: 'n' + U.uid(), f, n: nm.n, g: nm.g, by: o && o.by ? o.by : F.team ? y - yrs : y - yrs - U.int(18, 26), sk, pop: Math.round(U.clamp(base + (sk - 55) * 0.5 + U.normal(0, 8), 2, 98)), ps: U.pick(Object.keys(NPC_PS)), ph, pt: s.t, ag: o && o.ag != null ? o.ag : npcAgPick(s, f), r: 0 };
+  const n = { id: 'n' + U.uid(), f, n: nm.n, g: nm.g, by: o && o.by ? o.by : F.team ? y - yrs : y - yrs - U.int(18, 26), sk, pop: Math.round(U.clamp(base + (sk - 55) * 0.5 + U.normal(0, 8), 2, 98)), ps: U.pick(Object.keys(NPC_PS)), ph, pt: s.t, ag: o && o.ag != null ? o.ag : NPC_AGK[f] === 'cp' ? '' : npcAgPick(s, f), r: 0 };
+  //   v346: 작가의 CP사는 그 사람 번호로 정한 난수로 고른다 (게임 난수 차례를 밀지 않게 — 예전 세계 시험이 한꺼번에 흔들리지 않게)
+  if (NPC_AGK[f] === 'cp' && !(o && o.ag != null)) n.ag = npcSeeded('cp:' + n.id, () => npcAgPick(s, f));
   if (o && o.mb) n.mb = o.mb;
   // v296: 스타성 — 연습생 풀에서 데뷔한 신인은 멤버의 실제 스타성으로 (tpStar). 없으면 곡에서 예전처럼 NPC_FAN.star
   if (o && o.st != null) n.st = o.st;
@@ -121,7 +126,7 @@ function npcNews(s, n, x, big, poss) {
   addLog(s, `📰 ${NPC_F[n.f].n} ${poss ? n.n + '의' : josa(n.n, '이가')} ${x}`, 'news');
 }
 function npcPhase(s, n, ph) { n.ph = ph; n.pt = s.t; }
-function npcMoveLine(n) { return n.f === 'webtoon' || n.f === 'webnovel' ? '연재 플랫폼을 옮겼다.' : '소속사를 옮겼다.'; }
+function npcMoveLine(n) { return `${npcAgW(n)}를 옮겼다.`; }
 // v283: 컴백을 굴린다 — 컴백하면 { t 그달, hit 히트인가, rl 낸 곡(업계 가수만) }, 아니면 null
 //   분야마다 컴백 확률이 따로 있다 (NPC_F의 act — 성실파는 자주, 조용한 사람은 드물게). 예전보다 잦아진 만큼(kf) 히트 확률을 줄인다 (한 달에 나오는 히트 수가 예전과 같게)
 //   rl: 곡을 낸 달과 그 곡의 화력(v223 — 내 곡 순위 · 맞대결에 쓴다) · w 그달 몇째 주에 냈나(0~3) · sp · sd 음악방송에서 겨룰 때 쓰는 대중 청취 · 팬덤 화력 (npcSong — music.js showNpcVal)
@@ -259,7 +264,7 @@ function npcOut(s, n, line, die, poss) {
 //   ey: 아이돌 그룹이 7년을 못 채우는 길 — 데뷔한 지 ey[0]달이 넘은 그룹 가운데 팬 수가 아래 ey[1]이면 달마다 ey[2]로 해체 (성적 부진). 예전의 '내리막이면 달마다 2~4%'는 아이돌 그룹에는 쓰지 않는다
 //   끝난 활동의 까닭 (세계 기록 wy): 'ct' 계약 만료 · 'low' 성적 부진 · 'job' 전직(예정) · 'mem' 멤버가 떠나 둘보다 적어짐 (v314)
 const NPC_CT = {
-  m: { idolg: 84, band: 48, solo: 60, actor: 48, variety: 36, voice: 24, vtuber: 48, model: 36 }, r: { idolg: 48 },
+  m: { idolg: 84, band: 48, solo: 60, actor: 48, variety: 36, voice: 24, vtuber: 48, model: 36, webtoon: 36, webnovel: 36 }, r: { idolg: 48 },
   end: { hi: [55, 25, 12, 5, 3], mid: [50, 25, 3, 12, 10], lo: [20, 15, 2, 28, 35] }, rk: [0.25, 0.35],
   ey: [30, 0.3, 0.022],
 };
@@ -337,11 +342,13 @@ function npcCtEnd(s, n) {
   if (n.f === 'voice') { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, '전속 기간을 마치고 프리랜서가 됐다.'); return true; }
   const F = NPC_F[n.f], k = npcRank(s, n), W = NPC_CT.end[k < NPC_CT.rk[0] ? 'hi' : k > 1 - NPC_CT.rk[1] ? 'lo' : 'mid'];
   const A = npcAgs(n.f).filter(a => a.n !== n.ag && !tpMine(s, a));
-  let c = U.wpick([0, 1, 2, 3, 4], i => W[i] * (i === 1 && n.ps === 'amb' ? 1.5 : 1));
+  //   v346: 작가는 CP사 계약이 끝나도 연재를 그만두지 않는다 (재계약 · 이적 · 독립만 — 은퇴는 예전 작가의 길 그대로)
+  const cp = NPC_AGK[n.f] === 'cp';
+  let c = U.wpick(cp ? [0, 1, 2] : [0, 1, 2, 3, 4], i => W[i] * (i === 1 && n.ps === 'amb' ? 1.5 : 1));
   if (c === 1 && !A.length) c = 0;
-  if (c === 0) { npcCtMore(n); npcNews(s, n, '소속사와 재계약했다.'); return true; }
+  if (c === 0) { npcCtMore(n); npcNews(s, n, `${npcAgW(n)}와 재계약했다.`); return true; }
   if (c === 1) { n.ag = U.pick(A).n; npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); return true; }
-  if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
+  if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, cp ? 'CP사를 나와 혼자 연재하기로 했다.' : F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
   npcOut(s, n, F.team ? '계약이 끝나 해체를 발표했다.' : c === 3 ? '계약이 끝나 활동을 마무리한다고 밝혔다.' : '계약이 끝나 은퇴를 발표했다.'); npcWy(s, n, c === 3 && !F.team ? 'job' : 'ct');
   //   v328: 전직을 고른 사람은 다른 일을 찾고, 해체한 팀은 멤버마다 진로를 정한다 (wJobs)
   if (F.team || c === 3) wJobs(s, n, n.pi || [], c === 3 && !F.team);
@@ -2917,7 +2924,7 @@ function wMeAct(s) {
   return C.find(c => NPC_F[c[1]].team) || C.sort((a, b) => jpop(s, b[0]) - jpop(s, a[0]))[0] || null;
 }
 function wMeAg(s, f, id, t) {
-  const n = id === 'idol' ? t.agN : id === 'band' || id === 'solo' ? (t.st === 'signed' ? t.agN : '') : id === 'actor' ? (t.via === 'agency' ? t.agN : '') : id === 'model' ? (t.ag ? t.agN : '') : id === 'vidol' ? t.corpN : id === 'youtube' ? t.corpN : '';
+  const n = id === 'idol' ? t.agN : id === 'band' || id === 'solo' ? (t.st === 'signed' ? t.agN : '') : id === 'actor' ? (t.via === 'agency' ? t.agN : '') : id === 'model' ? (t.ag ? t.agN : '') : id === 'vidol' ? t.corpN : id === 'youtube' ? t.corpN : id === 'webtoon' || id === 'webnovel' ? (t.cp ? t.cpN : '') : '';
   const A = npcAgs(f);
   return !A.length ? '' : A.some(a => a.n === n) ? n : '소속 없음';
 }

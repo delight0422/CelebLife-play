@@ -147,14 +147,14 @@ function genDirProjects(s, n) {
     let tk = U.pick(K), T = DIR_PJ[tk];
     //   v336: 드라마 · OTT 시리즈 · 영화 연출 제안은 업계가 지금 기획하는 실제 작품의 감독 자리 (market.js mktVOffer — 제목 · 장르 · 각본 · 작가 · 출연진이 그 작품 그대로). 그런 작품이 없으면 웹드라마 제안으로
     let W = null;
-    if (tk !== 'short' && tk !== 'web' && typeof mktVLive === 'function' && mktVLive(s)) { W = mktVOffer(s, tk, 'dir', null, out.map(x => x.wid).filter(Boolean)); if (!W) { tk = 'web'; T = DIR_PJ[tk]; } }
+    if (tk !== 'short' && tk !== 'web' && typeof mktVLive === 'function' && mktVLive(s)) { W = mktVOffer(s, tk, 'dir', null, out.map(x => x.wid).filter(Boolean), t.mode === 'excl' || t.mode === 'ad' ? t.co : null); if (!W) { tk = 'web'; T = DIR_PJ[tk]; } }
     const genre = W ? W.v.g : U.chance(0.35) ? s.trendTV.drama : U.pick(DRAMA_TRENDS);
     const writer = (W && mktVStaff(s, W.v.wr, 'w')) || pickIndustry(s, '시나리오 작가');
     const q = W ? W.v.q : U.clamp(Math.round(lv(writer, 'script') * 0.6 + U.int(5, 40)), 10, 95);
     const demand = T.demand + (tier >= 5 && tk === 'film' ? 8 : 0);
     const p = tk === 'short' ? 1 : U.clamp(U.sig((dirScore(s) + pm(s, 'audition', 0) - demand) / 6), 0.05, 0.95);
     const cost = tk === 'short' ? U.int(3, 15) * 100e4 : 0;
-    const o = { title: W ? W.v.n : dramaTitle(genre), tk, genre, q, writer: writer.id, co: tk === 'short' ? '' : U.pick(PROD_CO), fee: tk === 'short' ? 0 : dirFee(tier, tk, s), cost, p, demand };
+    const o = { title: W ? W.v.n : dramaTitle(genre), tk, genre, q, writer: writer.id, co: tk === 'short' ? '' : (x => W && W.v.cn || x)(U.pick(PROD_CO)), fee: tk === 'short' ? 0 : dirFee(tier, tk, s), cost, p, demand };
     if (W) { o.wid = W.v.id; o.wc = W.wc; }
     out.push(o);
   }
@@ -302,11 +302,13 @@ E({
     { t: '거절한다', f: () => '연출부 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.co} 연출부 채용에 떨어졌다.` }],
 });
+// v346: 회사가 맡기는 작품은 한 편씩 뽑는다 (여러 편을 뽑고 하나만 고르면 고르지 않은 편도 그 회사 작품이 되었다 — 조언자 검토). 단편은 건너뛴다
+function dirOne(s, n) { for (let i = 0; i < n; i++) { const x = genDirProjects(s, 1)[0]; if (x && x.tk !== 'short') return x; } return null; }
 // 조감독으로 실력을 인정받으면 제작사가 데뷔작을 맡긴다
 E({
   id: 'dir_debut', cat: '연출 제안', title: '감독 데뷔 제안', tag: 'career',
   cond: s => trackOn(s, 'director') && s.tracks.director.mode === 'ad' && !s.tracks.director.proj,
-  init(s, d) { if (d.pj) return; const t = s.tracks.director; d.pj = genDirProjects(s, 4).find(x => x.tk !== 'short') || Object.assign(genDirProjects(s, 1)[0], { tk: 'web' }); d.pj.co = t.co; d.pj.p = 1; d.pj.fee = dirFee(Math.max(2, t.tier), d.pj.tk, s); d.pj.cost = 0; },
+  init(s, d) { if (d.pj) return; const t = s.tracks.director; d.pj = dirOne(s, 4) || Object.assign(genDirProjects(s, 1)[0], { tk: 'web' }); d.pj.co = t.co; d.pj.p = 1; d.pj.fee = dirFee(Math.max(2, t.tier), d.pj.tk, s); d.pj.cost = 0; },
   text: (s, d) => `${s.tracks.director.co}에서 내 데뷔작을 맡기겠다고 한다.\n\n${DIR_PJ[d.pj.tk].n} 「${d.pj.title}」 · ${d.pj.genre} · 연출료 약 ${fmtWon(d.pj.fee)} · 각본 ${grade5(me(s), d.pj.q, 'q', 'script')}\n\n${d.noExcl ? '전속 계약 없이 프리랜서로 나가서 찍을지 정해야 한다.' : '이 회사와 전속 계약을 맺을지, 프리랜서로 나가서 찍을지 정해야 한다.'}`,
   ch: (s, d) => [
     d.noExcl ? null : { t: '전속 계약서를 받아 본다', h: '계약금을 한 번에 받는다 · 작품마다 연출료 · 다음 작품은 회사가 맡긴다', f: s => startNego(s, dirNego(s, false, d.pj)) },
@@ -321,7 +323,7 @@ E({
   cond: s => trackOn(s, 'director') && s.tracks.director.mode === 'excl' && !s.tracks.director.proj && !s.hiatus && !matRest(s),
   init(s, d) {
     const t = s.tracks.director;
-    d.pj = U.pick(genDirProjects(s, 3).filter(x => x.tk !== 'short')) || Object.assign(genDirProjects(s, 1)[0], { tk: 'web' });
+    d.pj = dirOne(s, 3) || Object.assign(genDirProjects(s, 1)[0], { tk: 'web' });
     Object.assign(d.pj, { co: t.co, p: 1, cost: 0, fee: dirExclFee(t, dirFee(t.tier, d.pj.tk, s)) });
   },
   text: (s, d) => `${s.tracks.director.co}에서 다음 작품을 맡겼다.\n\n${DIR_PJ[d.pj.tk].n} 「${d.pj.title}」 · ${d.pj.genre} · 각본 ${grade5(me(s), d.pj.q, 'q', 'script')}\n촬영 ${DIR_PJ[d.pj.tk].months}개월 · 연출료 ${fmtWon(d.pj.fee)}\n${dmHint(s, d.pj.genre, d.pj.tk)}`,

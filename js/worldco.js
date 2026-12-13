@@ -30,7 +30,7 @@ const WCO_TDW = [null, { tr: 2, st: 0.5, lo: 3, ag: 0.5, ql: 1, td: 3, sf: 1, lg
 // rn 오르는 일은 × (100 − 평판) / rn, 내리는 일은 × 평판 / rn · rw 이만큼 넘게 오른 일은 카드에 (rwN줄까지)
 // ev 성적마다 평판 (음원 차트 첫 1위 · 음악방송 1위 한 번 · 히트 · 작품 흥행 · 대흥행) · maw 가요 시상식 (상마다) · aw 연기 · 연예 시상식 (인기 오름폭 MKW.pop × aw)
 // sb 버츄얼 · MCN: 한 해 구독자 합이 두 배면 +sb[0] (log2) — sb[1] ~ sb[2] · far 자리 실력과 이만큼 넘게 다른 사람은 뽑지 않는다
-const WCO = { r0: [0, 24, 53, 80], rj: 5, pl: 0.2, nw: -6, rv: 0.03, mg: 8, rn: 50, rw: 1, rwN: 3, ev: { c1: 1.5, s1: 0.1, hit: 0.5, vhit: 0.5, vbig: 1.5 }, maw: { dae: 5, bon: 2.5, new: 2, solo: 1.5, band: 1.5 }, aw: 0.6, sb: [4, -2, 3], far: 15 };
+const WCO = { r0: [0, 24, 53, 80], rj: 5, pl: 0.2, nw: -6, rv: 0.03, mg: 8, rn: 50, rw: 1, rwN: 3, ev: { c1: 1.5, s1: 0.1, hit: 0.5, vhit: 0.5, vbig: 1.5, w1: [0, 0.4, 0.8, 1.5], vaw: 2 }, maw: { dae: 5, bon: 2.5, new: 2, solo: 1.5, band: 1.5 }, aw: 0.6, sb: [4, -2, 3], far: 15 };
 // 자리 (k 주 특기 · k2 둘째 특기 · sc 스카우트도 · L 크기마다 실력 · a 맡는 나이 · tl 재능 (새 사람) · ret [이 나이부터, 한 해에 이만큼, 이 나이면 꼭] 그만둠 · ms 데려오는 업계 명단 (npc.js MS_J))
 const WCO_J = {
   ceo: { n: '대표', k: 'biz', sc: 1, L: [0, 45, 58, 70], a: [38, 64], tl: ['insight', 'intel'], ret: [65, 0.15, 75], ms: 'x' },
@@ -325,6 +325,48 @@ function wcoCardHTML(s, k) {
     else for (const seat of seats) if (c[seat] && wcoAlive(s, c[seat])) L.push([c[seat], `${y - s.w.P[c[seat]].by}세 · ${WCO_J[seat].n}`]);
     h += srSec('직원', L.length) + (L.length ? `<div class="pbn-list">${L.map(e => row(e[0], e[1])).join('')}</div>` : `<p class="sr-p">지금은 비어 있어요.</p>`);
   }
+  //   v346: 제작사 — 최근 작품 (공개한 것 셋) · 만드는 중 (업계 작품 가운데 이 회사가 맡은 것)
+  if (sl.kd === 'prod' || sl.kd === 'ani') {
+    const M = ((s.w.mk && s.w.mk.V) || []).filter(v => !v.o && v.cn === sl.n).sort((a, b) => a.at - b.at).slice(0, WCO_WK.mk);
+    const R = (c.wk || []).slice().reverse().map(e => [`${e[0]}년`, wcoWkLine(e)]).concat(M.map(v => ['만드는 중', `${MKV.K[v.k] ? MKV.K[v.k].n : ''} 「${v.n}」 · ${wcoAtY(s, v.at)}년 공개 예정`]));
+    if (R.length) h += srSec('최근 작품') + infoTable(R);
+  }
   if ((c.rw || []).length) h += srSec('최근 평판이 오른 일') + infoTable(c.rw.map(e => [`${e[0]}년 ${e[1]}월`, e[2]]));
   return h;
 }
+
+// ───── v346 (14-7 셋째): 업계 작품을 맡는 제작사 ─────
+// 사용자 (2026-12-13): 나오는 작품 수는 지금처럼 정해져 있고 (v335 경쟁 그대로), 기획할 때 그 작품을 맡을 제작사를 고른다 (현실의 '방송사 편성 자리는 정해져 있고 제작사가 따낸다'와 비슷 —
+//   회사가 성향대로 고르는 것은 v349, 편성 자리 · 못 딴 작품 (창고)은 v348 방송사 · OTT · 배급사에서)
+//   작품 한 칸 v.cn = 맡은 제작사의 그때 이름 (업계 인물의 소속 n.ag처럼 이름 — 회사가 문을 닫아 그 자리에 새 회사가 생겨도 예전 작품이 새 회사 것이 되지 않는다)
+//   고르기: 규모 (v.lv 0~3)와 회사 크기의 궁합 (WCO_LV) × 평판 곡선 (0.5 + (평판/100)²) ÷ (1 + 지금 만드는 작품 수 × WCO_WK.bz — 애니는 회사당 한 해 한 편꼴이라 더 세게)
+//   내가 CEO로 맡은 제작사에는 맡기지 않는다. 난수는 세계 번호 · 작품 번호로 정한다 (npcSeeded — 게임 난수의 차례를 밀지 않게)
+const WCO_LV = [[0, 1, 0.5, 0.2], [0, 0.8, 1, 0.4], [0, 0.3, 1, 0.8], [0, 0.05, 0.4, 1]];
+const WCO_WK = { bz: { prod: 0.8, ani: 2.5 }, keep: 3, mk: 2 };
+function wcoProdPick(s, k, lv, id) {
+  if (typeof wOn !== 'function' || !wOn(s)) return null;
+  const pf = k === 'anime' ? 'ani' : 'prod', C = s.w.C || {}, V = (s.w.mk && s.w.mk.V) || [], busy = {};
+  const L = wcoKeys().filter(x => x.split(':')[0] === pf && !wcoMine(s, x));
+  if (!L.length) return null;
+  for (const v of V) if (!v.o && v.cn) busy[v.cn] = (busy[v.cn] || 0) + 1;
+  const W = WCO_LV[lv] || WCO_LV[1];
+  return npcSeeded(s.w.id + ':wcov:' + id, () => {
+    const x = U.wpick(L, q => { const sl = wcoSlot(q), r = C[q] ? C[q].r : WCO.r0[sl.t]; return W[sl.t] * (0.5 + Math.pow(r / 100, 2)) / (1 + (busy[sl.n] || 0) * WCO_WK.bz[pf]); });
+    return wcoSlot(x).n;
+  });
+}
+// 작품이 공개되면: 맡은 제작사의 평판 (흥행 · 대흥행 — 출연한 사람의 소속 회사와 같은 값) · 최근 작품 (셋까지). 그 회사가 문을 닫았으면 (이름이 없으면) 아무 회사에도 가지 않는다
+function wcoWork(s, v, hit, big) {
+  const k = v.cn && wcoOn(s) && wcoKeyOf(v.cn), c = k && s.w.C[k];
+  if (!c) return;
+  const K = MKV.K[v.k];
+  if (hit) wcoEv(s, k, big ? WCO.ev.vbig : WCO.ev.vhit, big ? `${K ? K.n : ''} 「${v.n}」 대흥행` : null);
+  (c.wk = c.wk || []).push([calY(s), v.k, v.n, v.r != null ? v.r : null, big ? 2 : hit ? 1 : 0]);
+  if (c.wk.length > WCO_WK.keep) c.wk.splice(0, c.wk.length - WCO_WK.keep);
+}
+// 작품 한 줄 ([해, 종류, 제목, 성적, 흥행 0 · 1 · 2])
+function wcoWkLine(e) {
+  const K = MKV.K[e[1]], r = e[3], res = r == null ? '' : e[1] === 'drama' ? `시청률 ${(+r).toFixed(1)}%` : e[1] === 'film' ? `관객 ${fmtFans(r)}` : e[1] === 'ott' ? `OTT ${r > MKC.ott.out ? MKC.ott.out + '위 밖' : r + '위'}` : '';
+  return [`${K ? K.n : ''} 「${e[2]}」`, res, e[4] === 2 ? '대흥행' : e[4] === 1 ? '흥행' : ''].filter(Boolean).join(' · ');
+}
+function wcoAtY(s, at) { return calY(s) + Math.floor((calM(s) + at - s.t) / 12); }

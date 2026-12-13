@@ -273,7 +273,7 @@ function srCHTML(s, k) {
     if (M && wOn(s)) for (const tk of Object.keys(M)) for (const i of tpTrIds(M, tk)) { const r = s.w.P[i]; if (r && r.ag === a.id && r.tk === tk && r.st !== 2) TT.push([i, tk]); }
     if (TT.length) h += srSec('트레이너', TT.length) + `<div class="pbn-list">${TT.map(([i, tk]) => srPRow(s, i, `${srSkN(tk)} 트레이너`)).join('')}</div>`;
   }
-  if (a && npcOn(s)) { const N = s.npc.L.filter(n => n.ag === a.n); if (N.length) h += srSec('소속 업계 인물 · 팀', N.length) + `<div class="pbn-list">${N.map(srNRow).join('')}</div>`; }
+  if (a && npcOn(s)) { const N = s.npc.L.filter(n => n.ag === a.n); if (N.length) h += srSec(a.kind === 'cp' ? '소속 작가' : '소속 업계 인물 · 팀', N.length) + `<div class="pbn-list">${N.map(srNRow).join('')}</div>`; }
   if (schOn(s)) { const SC = Object.values(s.w.S).filter(sc => (sc.pa || []).includes(k)); if (SC.length) h += srSec('제휴 학교', SC.length) + `<div class="pbn-list">${SC.map(sc => srSRow(sc)).join('')}</div>`; }
   return h + `<p class="hint">회사 돈 · 계약은 보이지 않아요.</p></div>`;
 }

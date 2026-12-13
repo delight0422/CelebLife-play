@@ -413,6 +413,9 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK) {
   if (wr) v.wr = wr.id;
   if (A.length) v.a = A;
   v.at = at != null ? at : s.t + K.m + K.air;
+  //   v346: 이 작품을 맡을 제작사 (worldco.js wcoProdPick — 이름으로)
+  const cn = typeof wcoProdPick === 'function' ? wcoProdPick(s, k, v.lv, v.id) : null;
+  if (cn) v.cn = cn;
   //   촬영이 끝나는 달: 기획한 달 + bz (처음 채울 때는 공개하는 달에서 거꾸로 — 이미 촬영이 끝난 작품의 출연진은 묶이지 않는다)
   v.sh = Math.max(s.t, v.at - K.air - K.m + K.bz);
   v.c = mktVCast(s, K, busy, N, UK);
@@ -452,6 +455,8 @@ function mktVOpen(s, v, N) {
   //   v335: 성적은 같은 때 나온 작품끼리 (mktVResult — 드라마 시청률 · 영화 관객 · OTT 순위)
   const RS = mktVResult(s, v.k, sc, v.at, v.id);
   if (RS) v.r = RS.r;
+  //   v346: 맡은 제작사의 평판 · 최근 작품 (worldco.js)
+  if (v.cn && typeof wcoWork === 'function') wcoWork(s, v, hit, big);
   msCredit(s, by, hit);
   for (const c of v.c) {
     const n = c[2] && N[c[2]];
@@ -655,12 +660,17 @@ function mktVSlot(s, v, ri, g, wc) {
   return L.slice().sort((a, b) => sc(b) - sc(a))[0][1];
 }
 // 제안할 작품 하나 ({ v, wc 지금 그 자리에 있는 사람 — 세계 사람 번호 · 없으면 0 }). ri: 2 주연 · 1 조연 · 0 단역 · 'dir' 감독. used: 이번에 이미 제안한 작품들
-function mktVOffer(s, tk, ri, g, used) {
+//   co: 그 제작사의 작품 (v346 — 전속 감독 · 조감독은 일하는 회사의 작품. Codex 검수: 다른 회사 작품을 회사가 맡긴 것처럼 보였다)
+//     그 회사가 맡은 작품이 없으면 지금 기획 중인 다른 작품을 그 회사가 따낸다 (v.cn을 바꿈 — 새로 기획하면 업계 작품 수가 늘었다: 조언자 검토). 그것도 없을 때만 새로 기획 (예전과 같음)
+function mktVOffer(s, tk, ri, g, used, co) {
   const mk = s.w && s.w.mk;
   if (!mktVOn(s) || !mk || !mk.V || !mk.vs || !MKV.K[tk] || tk === 'anime') return null;
   const ok = v => !v.o && !v.my && v.k === tk && v.t0 >= s.t - MKR.late && v.at > s.t && !(used || []).includes(v.id) && (ri === 'dir' || ri === 0 || mktVSlot(s, v, ri, g) >= 0);
-  const L = mk.V.filter(ok);
-  let v = L.length ? U.pick(L) : null;
+  const ck = co && typeof wcoKeyOf === 'function' ? wcoKeyOf(co) : null;
+  if (co && !(ck && ck.split(':')[0] === (tk === 'anime' ? 'ani' : 'prod') && !wcoMine(s, ck))) co = null;
+  const L = mk.V.filter(ok), L2 = co ? L.filter(v => v.cn === co) : L;
+  let v = L2.length ? U.pick(L2) : L.length ? U.pick(L) : null;
+  if (v && co) v.cn = co;
   if (!v) {
     const x = mk.vx && mk.vx[0] === s.t ? mk.vx : (mk.vx = [s.t, 0]);
     if (x[1] >= MKR.plan) return null;
@@ -668,6 +678,7 @@ function mktVOffer(s, tk, ri, g, used) {
     const N = {}, B = mktVBusy(s, mk);
     for (const n of s.npc.L) N[n.id] = n;
     v = mktVPlan(s, mk, tk, B[0], B[1], N, null, mktVUk(s));
+    if (co) v.cn = co;
     if (!ok(v)) return null;
   }
   const i = ri === 'dir' || ri === 0 ? -1 : mktVSlot(s, v, ri, g);
@@ -814,7 +825,7 @@ function mktVAwards(s) {
   for (const v of mk.V) {
     if (!v.o || v.sc == null || !(v.at >= s.t - 12 && v.at < s.t) || !(v.k === 'drama' || v.k === 'ott' || v.k === 'film')) continue;
     const sh = v.k === 'film' ? 'film' : 'tv', mine = v.me === 'co' ? 'me:co' : v.me === 'dir' ? 'me:dir' : null;
-    best(WK[sh], mine || 'w:' + v.id, { k: mine || 'w:' + v.id, nm: `「${v.n}」`, p: v.sc, w: '', who: v.me === 'co' ? 2 : v.me === 'dir' ? 1 : 0 });
+    best(WK[sh], mine || 'w:' + v.id, { k: mine || 'w:' + v.id, nm: `「${v.n}」`, p: v.sc, w: '', who: v.me === 'co' ? 2 : v.me === 'dir' ? 1 : 0, vid: v.id });
     for (const c of v.c) {
       const r = s.w.P[c[0]], n = (c[2] && N[c[2]]) || byP[c[0]];
       if (!r || r.st === 2 || !n || n.f !== 'actor') continue;
@@ -871,6 +882,9 @@ function mktVAwards(s) {
     if (n) { n.aw = (n.aw || []).concat([[y, c.ci]]); if (MKW.pop[c.k]) n.pop = U.clamp((n.pop || 1) + MKW.pop[c.k], 1, 99); }
     //   v345: 배우의 상은 소속 회사 평판에도 (worldco.js — 인기 오름폭만큼)
     if (n && MKW.pop[c.k] && typeof wcoEv === 'function') wcoEv(s, n.ag, MKW.pop[c.k] * WCO.aw, `${mktAwFull(c.ci)} — ${n.n}`);
+    //   v346: 작품상은 그 작품을 맡은 제작사 평판에도
+    //     내가 연출한 업계 작품 (me:dir)도 — 그 작품 번호는 후보에 적어 둔 것 (Codex 검수)
+    if (c.k === 'work' && typeof wcoEv === 'function') { const o = WK[sh][k], v = o && o.vid && mk.V.find(x => x.id === o.vid); if (v && v.cn) wcoEv(s, v.cn, WCO.ev.vaw, `${mktAwFull(c.ci)} — 「${v.n}」`); }
     if (r && (n || k.slice(0, 2) === 'p:')) r.aw2 = (r.aw2 || []).concat([[y, c.ci, '']]);
   }
   const nm = (sh, key) => { const c = out[sh].find(z => z.k === key), z = c && c.w.length ? c.n.find(q => q[0] === c.w[0]) : null; return z ? z[1] : ''; };
@@ -1212,6 +1226,8 @@ function mktWMonth(s, mk) {
       if (r === 1 && !ws.top) {
         ws.top = 1; n.hitT = s.t;
         mktWPop(s, n, ws, r, true);
+        //   v346: 소속 CP사의 평판 (플랫폼이 클수록 — worldco.js WCO.ev.w1)
+        if (typeof wcoEv === 'function' && n.ag && n.ag !== '소속 없음') wcoEv(s, wcoKeyOf(n.ag), WCO.ev.w1[ws.p] || 0, `${mktWPlatN(f, ws.p)} 1위 — 「${ws.n}」 (${n.n})`);
         npcNews(s, n, `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, false, true);
       } else if (ws.m % MKS.chk === 0) mktWPop(s, n, ws, r, false);
       if (ws.m >= ws.len) {

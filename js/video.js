@@ -76,7 +76,7 @@ function genProjects(s, tier, n) {
     const sc = actorScore(s) + ACT_POW[tier] * 4 + Math.log10(1 + totalFans(s)) * 2 + pm(s, 'audition', 0) - coldSc(s, 'actor');
     const pp = U.clamp(U.sig((sc - demand) / 6), 0.03, 0.95);
     const dir = (W && mktVStaff(s, W.v.d, 'v')) || pickIndustry(s, '연출감독');
-    const o = { title: T.mv ? songTitle() : W ? W.v.n : dramaTitle(genre), tk, ri, genre, demand, q, fee, p: pp, dir: dir.id, co: U.pick(PROD_CO), singer: singer ? singer.id : null, teacher: genre === '학원물' && a >= 40 };
+    const o = { title: T.mv ? songTitle() : W ? W.v.n : dramaTitle(genre), tk, ri, genre, demand, q, fee, p: pp, dir: dir.id, co: (x => W && W.v.cn || x)(U.pick(PROD_CO)), singer: singer ? singer.id : null, teacher: genre === '학원물' && a >= 40 };
     if (W) { o.wid = W.v.id; o.wc = W.wc; }
     out.push(o);
   }
@@ -266,7 +266,7 @@ function projChoices(s, ps, onPass) {
   const tier = trackOn(s, 'actor') ? s.tracks.actor.tier : 0, cut = trackOn(s, 'actor') ? s.tracks.actor.cut : 0;
   return ps.map(pj => ({
     t: `「${pj.title}」 ${pjLabel(pj)}`, tr: pj.genre === s.trendTV.drama,
-    h: `붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${fmtWon(Math.round(pj.fee * (1 - cut)))} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
+    h: `${pj.co && !PJ_TYPES[pj.tk].mv ? pj.co + ' · ' : ''}붙을 가능성 ${fmtPct(pj.p)} · 출연료 약 ${fmtWon(Math.round(pj.fee * (1 - cut)))} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`,
     f: s => {
       //   v336: 실제 작품의 자리면 그 배역을 맡는 사람이 나온다 (market.js mktVHolder)
       const hn = typeof mktVHolder === 'function' ? mktVHolder(s, pj) : '';
