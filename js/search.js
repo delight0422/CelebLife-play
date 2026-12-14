@@ -102,7 +102,7 @@ function srSec(t, n) { return `<div class="sec-h">${U.esc(t)}${n != null ? ` <sp
 // ── 사람 찾기 결과 (입력할 때마다 이 칸만) ──
 function srResHTML(s, q0) {
   const q = String(q0 || '').trim();
-  if (!q) return `<p class="hint">이름을 써 주세요. 세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)과 업계 인물 · 팀이 나와요.</p>`;
+  if (!q) return `<p class="hint">이름을 써 주세요.</p>`; // v355: 설명 글은 백과사전에만 (사용자: "저런 설명류는 다 삭제")
   const { P, N } = srFind(s, q);
   if (!P.length && !N.length) return `<p class="empty">'${U.esc(q)}' 이름을 가진 사람이 없어요.</p>`;
   if (P.length + N.length > SR.max) return `<p class="hint">'${U.esc(q)}'${jo(q, '이가')} 들어간 이름이 ${P.length + N.length}명이에요. 이름을 더 써 주세요.</p>`;
@@ -166,8 +166,7 @@ function srPHTML(s, id) {
   if (aw2.length && typeof mktAwName === 'function') h += srSec('시상식', aw2.length) + `<ul class="sr-ul">${aw2.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `<li>${U.esc(`${a[0]} ${typeof mktAwFull === 'function' ? mktAwFull(a[1]) : '연말 가요 시상식 ' + mktAwName(a[1])}${a[2] ? ` (${a[2]})` : ''}`)}</li>`).join('')}</ul>`;
   const past = r ? srPastLines(s, r) : [];
   if (past.length) h += srSec('지난 일', past.length) + `<ul class="sr-ul">${past.map(t => `<li>${U.esc(t)}</li>`).join('')}</ul>`;
-  if (x) h += `<div class="sr-more"><button type="button" class="btn sm primary" data-pinfo="${U.esc(id)}">자세히 ›</button><span class="hint">내가 만난 사람이에요. 특기 · 성격은 정보 창에서 봐요.</span></div>`;
-  else h += `<p class="hint">특기 레벨 · 재능은 아직 보이지 않아요 (스카우트 눈으로 보는 것은 나중에).</p>`;
+  if (x) h += `<div class="sr-more"><button type="button" class="btn sm primary" data-pinfo="${U.esc(id)}">자세히 ›</button></div>`;
   return h + `</div>`;
 }
 
@@ -224,13 +223,16 @@ function srSHTML(s, id) {
   const cos = (sc.pa || []).map(srCo).filter(Boolean);
   const R = [['종류', ty.n], ['지역', srRg(sc.rg) || '-'], ['세운 해', `${sc.y0}년`], ['명성', `${Math.round(sc.fm)} (${SR_TIER[schTier(sc)]} 학교)`], ['특색', ft || '-'],
     ['선생님', `${tn}명 · ${srTeachW(ta)}`], ['시설', SR_FC[sc.fc] || '-'], ['한 반', `${sc.cs}명쯤`],
-    ['학비', ty.fee ? '있음 — 형편 상위 30%는 상위 학교까지 · 중위 40%는 중위까지 · 하위 30%는 하위 학교까지 (장학금감이면 위로)' : '없음 (특성화고)'],
+    ['학비', ty.fee ? '있음' : '없음'],
     ['장학금', `${SCH_SJ.n[schSj(sc)]}${ty.fee ? '' : ` (장학생은 1년에 ${SCH_SJ.won}만 원)`}`]];
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(sc.n)}</div><div class="pi-sub">${U.esc(`${ty.n} · ${SR_TIER[schTier(sc)]}`)}</div></div></div>` + infoTable(R);
-  if (cos.length) h += srSec('제휴 회사', cos.length) + `<div class="pbn-list">${cos.map(c => srCRow(c)).join('')}</div>`;
+  //   v355: 제휴 회사 수 / 한도 · 맺은 해 · 지난 제휴 (접힌 칸 — 최근 SCH_PA.h줄)
+  const pl = typeof schPaLim === 'function' ? schPaLim(sc) : 0, ph = (sc.ph || []).slice().reverse();
+  if (cos.length || pl) h += srSec('제휴 회사', pl ? `${cos.length} / ${pl}` : cos.length) + (cos.length ? `<div class="pbn-list">${cos.map(c => srCRow(c, [SR_SIZE[c.tier], c.con, sc.pm && sc.pm[c.k] ? `${sc.pm[c.k][0]}년 제휴` : ''].filter(Boolean).join(' · '))).join('')}</div>` : '');
+  if (ph.length) h += `<details class="sr-ch sr-ph"${UI.srPhOpen ? ' open' : ''}><summary class="sec-h">지난 제휴 <span class="n">${ph.length}</span></summary><div class="pbn-list">${ph.map(e => { const c = srCo(e[2]), t = `${e[0]}~${e[1]}년 · ${SCH_PA.why[e[4]] || ''}`; return c && c.n === e[3] ? srCRow(c, t) : `<div class="pbn"><span class="pav sr-ic">🏢</span><span class="pbn-b"><b>${U.esc(e[3] || '문 닫은 회사')}</b><span class="pbn-s">${U.esc(t)}</span></span></div>`; }).join('')}</div></details>`;
   // 학과마다 정원 · 지난 입시
   const ad = sc.ad || {}, DR = ty.d.map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, `정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, st)).toFixed(1)} 대 1`}` : ''}`]; });
-  h += srSec('학과') + infoTable(DR) + (ty.d.some(d => ad[d.id]) ? `<p class="hint">지원은 한 사람이 두 곳까지 해요. 다른 곳에 붙었거나 형편이 안 되는 사람은 합격자에 들지 않아서, 지원이 많아도 미달일 수 있어요.</p>` : '');
+  h += srSec('학과') + infoTable(DR);
   // 학년마다 반 · 재학생
   const GR = [1, 2, 3].map(g => { const L = St[g], c = new Set(L.map(r => r.hs[4]).filter(Boolean)).size; return [`${g}학년`, `${L.length}명${c ? ` · ${c}반` : ''}`]; });
   const debut = wOn(s) ? Object.values(s.w.P).filter(r => r.hs && r.hs[0] === sc.id && (r.tm || r.va || (r.h && r.h.length) || (r.vh && r.vh.length))).length : 0;
@@ -312,7 +314,7 @@ function srCHTML(s, k) {
   const FR = typeof wcoFinRows === 'function' ? wcoFinRows(s, k) : null, ft = !!FR && UI.srCt === 'f';
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([kn, SR_SIZE[c.tier]].filter(Boolean).join(' · '))}</div></div></div>`;
   if (FR) h += `<div class="ap-row pf-tabs">${[['c', '회사'], ['f', '재정']].map(([x, n]) => `<button type="button" class="ap-tab${(ft ? 'f' : 'c') === x ? ' on' : ''}" data-srct="${x}">${n}</button>`).join('')}</div>`;
-  if (ft) return h + infoTable(FR) + `<p class="hint">금액은 지금 물가로 보여요. 법인세는 1월에 정해 3월에 내고, 남는 돈이 많으면 3월에 배당해요.</p></div>`;
+  if (ft) return h + infoTable(FR) + `</div>`;
   h += infoTable(R) + (typeof wcoCardHTML === 'function' ? wcoCardHTML(s, k) : '');
   if (a && tpOn(s)) {
     const TR = s.tp.L.filter(r => r.ag === a.id && !(s.people && s.people[r.id]));
@@ -322,8 +324,9 @@ function srCHTML(s, k) {
     if (TT.length) h += srSec('트레이너', TT.length) + `<div class="pbn-list">${TT.map(([i, tk]) => srPRow(s, i, `${srSkN(tk)} 트레이너`)).join('')}</div>`;
   }
   if (a && npcOn(s)) { const N = s.npc.L.filter(n => n.ag === a.n); if (N.length) h += srSec(a.kind === 'cp' ? '소속 작가' : '소속 업계 인물 · 팀', N.length) + `<div class="pbn-list">${N.map(srNRow).join('')}</div>`; }
-  if (schOn(s)) { const SC = Object.values(s.w.S).filter(sc => (sc.pa || []).includes(k)); if (SC.length) h += srSec('제휴 학교', SC.length) + `<div class="pbn-list">${SC.map(sc => srSRow(sc)).join('')}</div>`; }
-  return h + `<p class="hint">${FR ? '계약은 보이지 않아요.' : '회사 돈 · 계약은 보이지 않아요.'}</p></div>`;
+  //   v355: 제휴 학교 수 / 한도 · 맺은 해
+  if (schOn(s)) { const SC = Object.values(s.w.S).filter(sc => (sc.pa || []).includes(k)), sl = typeof wcoSlot === 'function' && wcoSlot(k), cl = sl && typeof schPaCoLim === 'function' ? schPaCoLim(sl) : 0; if (SC.length || cl) h += srSec('제휴 학교', cl ? `${SC.length} / ${cl}` : SC.length) + (SC.length ? `<div class="pbn-list">${SC.map(sc => srSRow(sc, [SR_TIER[schTier(sc)], `명성 ${Math.round(sc.fm)}`, sc.pm && sc.pm[k] ? `${sc.pm[k][0]}년 제휴` : ''].filter(Boolean).join(' · '))).join('')}</div>` : ''); }
+  return h + `</div>`;
 }
 
 // ── 창 ──
@@ -339,7 +342,7 @@ function panel_search() {
   return h + (tab === 's' ? srSchoolsHTML(s) : srCosHTML(s));
 }
 // v354: 문 닫은 회사 칸을 펼친 채로 두기 (카드를 보고 돌아와도 — toggle은 거품이 없어 잡는 단계에서)
-document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('sr-ch')) UI.srChOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { const L = e.target && e.target.classList; if (L && L.contains('sr-ph')) UI.srPhOpen = e.target.open; else if (L && L.contains('sr-ch')) UI.srChOpen = e.target.open; }, true); // v355: 학교 카드의 지난 제휴 칸도
 function srFocus() { const q = document.getElementById('sr-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 document.addEventListener('input', e => {
   if (!e.target || e.target.id !== 'sr-q' || UI.overlay !== 'search' || !S) return;

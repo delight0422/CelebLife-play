@@ -669,6 +669,7 @@ function coClose1(s, x, L, why, fd) {
   if (!nn) return null;
   const kn = coBustKind(x), old = x.o.n, t = x.o.tier, nt = fd ? fd.t : t, dance = x.o.kind === 'dance';
   if (typeof wcoChPush === 'function') wcoChPush(s, x.k, why); // v354: 문 닫은 회사 목록 (이름 · 기록이 바뀌기 전에)
+  if (typeof schPaGone === 'function') schPaGone(s, x.k, old); // v355: 학교 제휴도 끝난다 — 그 자리의 새 회사는 1월에 다시 겨룬다 (사용자 답 3)
   // 소속된 일 (이름이 바뀌기 전에 찾는다)
   const c = { id, key, n: old, p: pf }, aff = CAREER_IDS.filter(j => CO_AFF[j] && trackOn(s, j) && CO_AFF[j](s.tracks[j], c));
   // 특징은 같은 종류 · 새 크기 회사의 특징에서 (없으면 같은 종류 아무 크기)
@@ -719,7 +720,7 @@ function coCloseOnly(s, x, why) {
     if (s.cutAg) delete s.cutAg[id]; // 나를 내보낸 회사 기록 (다른 회사가 이 자리에 열리면 이어지지 않게)
     if (s.w && s.w.vc) delete s.w.vc[id]; // 버츄얼 기수 셈 (열 때 다시 — worldco.js wcoOpen)
   }
-  if (s.w && s.w.S) for (const sid in s.w.S) { const sc = s.w.S[sid]; if (sc.pa && sc.pa.includes(x.k)) sc.pa = sc.pa.filter(p => p !== x.k); } // 학교 제휴 (새 제휴는 v355)
+  if (typeof schPaGone === 'function') schPaGone(s, x.k, old); // 학교 제휴 (v355: 지난 제휴에 남기고 내 학교면 알린다 — 빈 자리는 1월에 다른 회사가 겨룬다)
   if (s.coNames) delete s.coNames[x.k];
   if (s.coMod) delete s.coMod[x.k];
   x.set(CO_OFF_N(x.k));
@@ -2639,6 +2640,8 @@ function migrate(s) {
   if (typeof schEnsure === 'function') { try { schEnsure(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
   // v345: 세계의 회사 기록 · 대표 · 직원 (worldco.js — 없으면 만들고 자리를 채운다). 못 했으면 다음 달 wcoMonth가 다시 한다
   if (typeof wcoEnsure === 'function') { try { wcoEnsure(s); } catch (e) { console.warn('회사 기록 만들기를 다음 달로 미룬다', e); } }
+  // v355: 학교 제휴 (school.js — 회사 기록이 있어야 짝짓는다. 예전 저장은 기간만 나눠 준다). 못 했으면 다음 달 schMonth가 다시 한다
+  if (typeof schPaEnsure === 'function') { try { schPaEnsure(s); } catch (e) { console.warn('학교 제휴 정리를 다음 달로 미룬다', e); } }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
   if (!s.popRen) {
     const ren = A => { if (Array.isArray(A)) for (const x of A) if (Array.isArray(x) && typeof x[0] === 'string') x[0] = x[0].replace(/ 인기$/, ' 대중 호감도'); };
