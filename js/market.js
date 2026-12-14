@@ -1555,14 +1555,14 @@ function mktBVrYear(s, r, ag, y) {
   if (live) { x.vi.subs = r.sb; x.vi.ap = mktBAp(s, r, ag); if (r.sb >= VI_3D[ag.tier || 1]) x.vi.d3 = true; }
 }
 // 개인 크리에이터: MCN에 들어가고 더 큰 MCN으로 옮긴다 (한국 — MCN 가입 문턱 min). 없으면 해마다 30%, 있으면 8%가 움직인다
+//   v353: 들어갈 수 있는 MCN 모두에서 크기 무게 (MKT_MCNW — 큰 곳을 더 자주)로 고른다 (예전엔 들어갈 수 있는 가장 큰 크기만 — 소형 · 중형 MCN에는 작은 채널만 남아 수입이 거의 없었다. 잼: 기획-v353.md). 옮기는 것은 더 큰 크기로만. 첫 어림 — 14-11에서 맞춤
+const MKT_MCNW = [0, 1, 1.6, 2.4];
 function mktBMcnMove(s, r, R) {
   if (mktBMk(r) !== 'kr' || typeof mcnAgencies !== 'function') return;
-  const sb = r.sb || 0, cur = r.yc[4] && AG[r.yc[4]] ? AG[r.yc[4]] : null, ok = mcnAgencies().filter(a => sb >= (a.min || 0));
-  if (!ok.length || R() >= (cur ? 0.08 : 0.3)) return;
-  const top = Math.max(...ok.map(a => a.tier));
-  if (cur && cur.tier >= top) return;
-  //   v351: 같은 크기 MCN 가운데 운영 성향 (큰 채널 · 작은 채널) · 헤드헌터 설득력 · 평판으로 (worldco.js wcoAgW — 구독자 1만이면 인기 30 · 30만이면 50으로 본다)
-  const C = ok.filter(a => a.tier === top), W = C.map(a => typeof wcoAgW === 'function' ? wcoAgW(s, a, { pop: 30 + 20 * U.clamp((Math.log10(Math.max(1, sb)) - 4) / 1.5, 0, 1) }) : 1);
+  const sb = r.sb || 0, cur = r.yc[4] && AG[r.yc[4]] ? AG[r.yc[4]] : null, C = mcnAgencies().filter(a => sb >= (a.min || 0) && (!cur || a.tier > cur.tier));
+  if (!C.length || R() >= (cur ? 0.08 : 0.3)) return;
+  //   v351: 운영 성향 (큰 채널 · 작은 채널) · 헤드헌터 설득력 · 평판으로 (worldco.js wcoAgW — 구독자 1만이면 인기 30 · 30만이면 50으로 본다)
+  const W = C.map(a => MKT_MCNW[a.tier] * (typeof wcoAgW === 'function' ? wcoAgW(s, a, { pop: 30 + 20 * U.clamp((Math.log10(Math.max(1, sb)) - 4) / 1.5, 0, 1) }) : 1));
   let u = R() * W.reduce((p, x) => p + x, 0), i = 0;
   while (i < C.length - 1 && (u -= W[i]) >= 0) i++;
   const a = C[i];

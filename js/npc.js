@@ -1273,7 +1273,8 @@ function tpTake(s, ids) {
 // v285: 내가 대표로 있는 회사(회사 맡기 — 이름이 같은 기획사)는 그동안 세계의 기획사로 연습생을 데려가거나 업계 신인을 내지 않는다. 그 회사에 있던 연습생은 지망생으로 돌아간다 (tpAgMonth) (켄고 검수)
 function tpMine(s, a) { return !!(s && s.tracks && trackOn(s, 'agency') && s.tracks.agency.name === a.n); }
 // v298: 일본 · 미국 음악 기획사도 (그 나라 지망생을 데려가고 트레이너가 가르친다 — 업계 데뷔는 한국만, tpDebut)
-function tpAgs(s) { return AGENCIES.filter(a => a.kind === 'music' && !tpMine(s, a)); }
+//   v353: 한국 기획사는 지금 크기 차례로 (1월 평가로 크기가 바뀌어도 큰 회사가 먼저 — 조언자. 처음 차례는 그대로) · 해외는 그 뒤에 예전 차례
+function tpAgs(s) { const L = AGENCIES.filter(a => a.kind === 'music' && !tpMine(s, a)); return L.filter(a => a.mkt === 'kr').sort((a, b) => b.tier - a.tier).concat(L.filter(a => a.mkt !== 'kr')); }
 // init: 처음 만들 때 · 예전 저장 — 자리를 다 채우고, 들어간 달을 지난 2년 반 사이로 섞는다
 // v304: 재학생이 연습생이 되면 그 학교 au에 (school.js schAgIn — 길 4 기획사 오디션. 처음 채우기는 빼고)
 function tpAgTake(s, a, init) {
@@ -1293,7 +1294,8 @@ function tpAgMonth(s) {
   for (const a of tpAgs(s)) if (U.chance(TP.ag * (typeof wcoTdM === 'function' ? wcoTdM(s, 'ag:' + a.id, 'au') : 1))) tpAgTake(s, a);
 }
 // v351: 그 기획사의 연습생 자리 (성별마다 — 크기마다 TP.tr × 운영 성향 배수, 넷 아래로는 줄지 않는다 — 넷이 모여야 데뷔) · 지원자를 보는 눈 (그 회사 헤드헌터 · 대표 스카우트 — worldco.js wcoEye)
-function tpSeats(s, a) { return Math.max(4, Math.round(TP.tr[a.tier] * (typeof wcoTdM === 'function' ? wcoTdM(s, 'ag:' + a.id, 'tr') : 1))); }
+//   v353: 한국 기획사는 크기 구성이 바뀌어도 자리 합이 처음과 같게 (worldco.js wcoTierQ)
+function tpSeats(s, a) { const q = a.mkt === 'kr' && typeof wcoTierQ === 'function' ? wcoTierQ(s, 'music', TP.tr, a.id) : null; return Math.max(4, Math.round((q != null ? q : TP.tr[a.tier]) * (typeof wcoTdM === 'function' ? wcoTdM(s, 'ag:' + a.id, 'tr') : 1))); }
 function tpEyeOf(s, a) { return typeof wcoEye === 'function' ? wcoEye(s, 'ag:' + a.id, a.tier) : TP.te[a.tier]; }
 // 기획사가 문을 닫으면 (game.js coBust): 그 회사 연습생은 다시 지망생이 되고(나이가 지났으면 다음 달에 떠난다), 그 회사 소속이던 업계 인물은 다른 회사로 옮기거나 소속 없이 활동한다
 // v295: 그 회사 트레이너는 일을 그만두고 세계에 남는다 (같은 자리에 생긴 새 회사가 다음 달에 트레이너를 데려온다 — 그 사람일 수도 있다)
@@ -2532,6 +2534,8 @@ function vrPeer(s, r) {
 //   4명 밑 (min)이면 차례가 아니어도 바로 보충 기수. 기수 빠르기는 해마다 0.25 + 회사 크기 × 0.1기 (vrRate — 예전 0.8 + 크기 × 0.2), 졸업은 해마다 8% (예전 6%)
 const VR = { n: [2, 3], min: 4, cap: [0, 7, 12, 20], a: [18, 25], am: 40, fa: 27, g: 0.08, ga: [32, 36], sk: ['variety', 'vocal'], top: [1, 1, 0.6, 0.3] };
 function vrRate(tier) { return 0.25 + (tier || 1) * 0.1; }
+//   v353: 기수 상한 — 한국 소속사는 크기 구성이 바뀌어도 상한 합이 처음과 같게 (worldco.js wcoTierQ)
+function vrCap(s, ag) { const c = VR.cap[ag.tier || 1] || VR.cap[1], q = ag.mkt === 'kr' && typeof wcoTierQ === 'function' ? wcoTierQ(s, 'vtuber', VR.cap, ag.id) : null; return q != null ? Math.max(VR.min + VR.n[1], q) : c; }
 function vrOn(s) { return wOn(s) && !!s.w.vr; }
 // 소속사 기수 셈 s.w.vc[소속사 id] = { g0 기준 해의 기수, r 해마다 몇 기, y0 기준 해 }. 처음 만들 때 이번 인생의 소속사 정보(s.flags.viCo)가 있으면 그대로 (예전과 같은 기수)
 function vrCo(s, ag) {
@@ -2608,7 +2612,7 @@ function vrInitAg(s, ag, y) {
   const c = vrCo(s, ag), G = vrGen(s, ag, y);
   s.w.vgn[ag.id] = G;
   if (G < 1) return;
-  const k0 = ag.tier || 1, T = U.int(VR.min, VR.cap[k0] - (k0 === 3 ? 4 : 1));
+  const k0 = ag.tier || 1, T = U.int(VR.min, vrCap(s, ag) - (k0 === 3 ? 4 : 1));
   let n = 0;
   for (let k = G; k >= 1 && n < T; k--) {
     if (vrMine(s, ag, k)) continue;
@@ -2633,7 +2637,7 @@ function vrYear(s, y) {
       else if (typeof mktBVrYear === 'function') mktBVrYear(s, r, ag, y);
     }
     //   v340: 새 기수 — 기수 차례가 됐고 상한 안이면 2~3명 (상한에 차 있으면 쉬어 간다 — 기수 셈도 그만큼 멈춘다). 4명 밑이면 차례가 아니어도 바로 보충 기수
-    const c = vrCo(s, ag), cap = VR.cap[ag.tier || 1] || VR.cap[1], G = vrGen(s, ag, y);
+    const c = vrCo(s, ag), cap = vrCap(s, ag), G = vrGen(s, ag, y);
     let k = s.w.vgn[ag.id] || 0, len = vrL(s, ag).length;
     for (let i = 0; i < 12; i++) {
       const low = len < VR.min;
@@ -2657,7 +2661,9 @@ function vrAgGone(s, id) {
   const y = calY(s), ag = AG[id];
   for (const r of vrL(s, { id })) vrEnd(s, r, y, 'out');
   s.w.vgn[id] = 0;
-  if (ag) s.w.vc[id] = { g0: 0, r: vrRate(ag.tier), y0: y };
+  //   v353: 새 회사는 다음 1월에 첫 기수 (예전에는 첫 기수까지 3년쯤 비어 있어 1월 평가의 빈 회사로 다시 문을 닫았다) — 기수 셈은 0 그대로 두고 (그 전에 들어가면 1기),
+  //   기준 해를 옮겨 다음 해에 1이 되게 (Codex 검수: 셈을 1부터 두면 첫 1월 전에 들어간 나는 2기였다)
+  if (ag) { const r = vrRate(ag.tier); s.w.vc[id] = { g0: 0, r, y0: y + 1 - (1 + 1e-6) / r }; }
   if (s.flags.viGen) delete s.flags.viGen[id];
   if (s.w.vmy) delete s.w.vmy[id];
   //   v340: 새 회사의 지침 · 다른 소속사와의 사이는 다시 정한다 (market.js mktBCoInit)

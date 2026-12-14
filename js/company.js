@@ -41,9 +41,12 @@ const CO_REP_UP = [0, 0, 40, 70], CO_REP_DOWN = 8;
 // 봇 실험 (10억 시작 · 10년 · 본전 회수 + 그해 흑자 = 자리 잡음): 예전엔 잘하는 봇 93% · 못하는 봇 59~78%. 비용 2.2배 + 행사 수입 경사로 49~53% · 7%
 // 운영비 · 연습생 비용 · 앨범 제작비 2.2배, 기획사 직원 월급 1.6배. 영상 · 애니 · MCN 사무실은 예전 값 그대로 (그 분야 밸런스는 따로 본다)
 // v241: 운영비(사무실 임대료)는 회사 규모가 아니라 사옥 규모 × 입지로 정한다 (CO_BLD_SIZES). 분야 배율(CO_OFFICE_F)은 사옥 주인 회사 것을 그대로 쓴다
-const CO_OFFICE_F ={ music: 1, vidol: 1, mcn: 0.41, video: 0.45, anime: 0.45, label: 0.45 };
+//   v353 (14-7): MCN 사무실 배율 0.41 → 0.2 (세계 배우 · CP · MCN과 같은 식 — 오피스 몇 층을 쓰는 회사. worldco.js WCO_FIN.off). 사용자 2026-12-14: 세계와 내 MCN 함께
+const CO_OFFICE_F ={ music: 1, vidol: 1, mcn: 0.2, video: 0.45, anime: 0.45, label: 0.45 };
 const CO_TR_COST = [0, 110e4, 180e4, 260e4];
 const CO_SAL_M = 1.6;
+//   v353: 직원 월급 배율을 분야마다 — CO_SAL_M (1.6)은 v169 음악 기획사 밸런스 배율이라 배우 · CP · MCN은 0.65 (세계 회사와 내 MCN 같은 식. 편집자 · PD 식은 그대로). 첫 어림 — 14-11에서 맞춤
+const CO_SAL_F = { label: 1, mcn: 0.65, actor: 0.65, cp: 0.65 };
 // 행사 · 광고 · 콘서트 수입 (v169): 팬이 적은 그룹은 팬 한 명당 덜 번다 (팬 10만 명이 되면 다 받는다). 1만 명이면 20%, 3만 명이면 43%, 5만 명이면 62%
 const CO_SIDE_FULL = 10e4, CO_SIDE_P = 0.7;
 function coSideM(g) { return Math.pow(Math.min(1, coGFans(g) / CO_SIDE_FULL), CO_SIDE_P); }
@@ -1046,7 +1049,7 @@ function coStaffL(tier, job, boost) {
   return Math.round(U.clamp(U.int(15, 42) + (tier - 1) * 12 + (star ? U.int(10, 25) : 0) + (boost || 0), 8, 95));
 }
 // 직원 월급 (그 일의 실력 lvl만큼)
-function coStaffSal(job, f, lvl) { return Math.round((job === 'edit' ? 100 + lvl * 2.5 : job === 'pd' ? 150 + lvl * 4 : (job === 'prod' ? 180 + lvl * 5 : 150 + lvl * 4) * (f === 'label' ? 1 : CO_SAL_M)) / 10) * 10 * 1e4; }
+function coStaffSal(job, f, lvl) { return Math.round((job === 'edit' ? 100 + lvl * 2.5 : job === 'pd' ? 150 + lvl * 4 : (job === 'prod' ? 180 + lvl * 5 : 150 + lvl * 4) * (CO_SAL_F[f] != null ? CO_SAL_F[f] : CO_SAL_M)) / 10) * 10 * 1e4; }
 // v320 (14-5 지어낸 사람 걷어 내기 ③): 직원 지원자도 세계의 사람 (coStaffW) — 그 일에 쓰는 특기가 있는 사람 가운데 회사 크기만큼의 실력(L — 예전 그대로)에 가까운 사람
 //   누가 오나 (coWOk): 일 없는 사람 (꿈을 접은 사람 · 그만둔 트레이너 · 스태프 · 선생님 · 은퇴한 업계 인물), 자리를 옮기는 사람 — 업계 기획사 트레이너 · 학원 강사,
 //     업계 스태프 (사내 프로듀서 · A&R ← 작곡가 · 프로듀서, 기획 PD ← 연출감독 · 시나리오 작가, 편집자 · 크리에이터 발굴 ← 편집자, 공연 기획자 ← 연출감독). 뽑으면 하던 일을 그만둔다 (coWHired). 26~60살 한국 사람
@@ -3286,7 +3289,8 @@ function coBldMigrate(s, t, b) {
   for (const r of CO_ROOMS) { const l = Math.min(3, Math.round(old[r.id] || 0)); if (l >= 1 && r.fs.some(f => fs.includes(f))) R0.push({ k: r.id, w: 1, lv: l }); }
   if (trF) R0.push({ k: 'prac', w: 1 });
   if (!trF || L.some(u => !coIsGrpU(u) && (u.co.kind === 'cr' || (u.co.job && u.co.job !== 'trainer')))) R0.push({ k: 'office', w: 1 });
-  const P = coBldPlan(s, L, R0), need = coBldLayout(P.rooms), base = [0, 2, 4, 6][Math.max(1, ...fs.map(f => coTier(t, f)))] || 2;
+  //   v353: MCN만 있는 사옥은 오피스 몇 층 (세계 MCN과 같게 — worldco.js WCO_FIN.flo. 맡을 때 · 물러날 때 고정비가 튀지 않게)
+  const P = coBldPlan(s, L, R0), need = coBldLayout(P.rooms), base = (fs.every(f => f === 'mcn') ? [0, 2, 3, 4] : [0, 2, 4, 6])[Math.max(1, ...fs.map(f => coTier(t, f)))] || 2;
   const B = { fl: need <= base ? base : (CO_BLD_SIZES.find(z => z.fl >= need) || { fl: need }).fl, dep: 0, mig: 1, rooms: P.rooms.map(R => ({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv, paid: coRoomVal(R.k, R.w, R.lv) })) };
   if (b === m) { t.bld = B; delete t.rooms; delete t.eq; } else { F.bld = B; delete F.rooms; }
   for (const [u, R] of P.seat) coSeatSet(u, R.id);
@@ -4344,8 +4348,9 @@ function ceoP(s, C) { return C ? s.people[C.id] || null : null; }
 function ceoLv(s, C) { const x = ceoP(s, C); return x ? lv(x, 'biz') : 0; }
 function ceoName(s, t, f) { const x = ceoP(s, coCeo(t, f)); return x ? x.name : 'CEO'; }
 // v170: 회사 크기 × 실력. 같은 실력이라도 작은 회사는 많이 못 준다 (소형 300만 · 중형 600만 · 대형 1,500만이 실력 30 기준, 실력 60이면 2.2배 · 90이면 4.2배)
-const CEO_PAY_S = [0, 300e4, 600e4, 1500e4];
-function ceoPay(tier, L) { return Math.round(CEO_PAY_S[U.clamp(tier || 1, 1, 3)] * (0.6 + 0.4 * Math.pow(L / 30, 2)) / 10e4) * 10e4; }
+//   v353 (14-7): 분야 배율 (f — 배우 · CP · MCN은 수수료 회사라 음악 기획사보다 훨씬 적게 받는다. 바닥 180만). 세계 회사 (worldco.js wcoFixed)와 내 MCN · 내가 맡는 회사 같은 식. 첫 어림 — 14-11에서 맞춤
+const CEO_PAY_S = [0, 300e4, 600e4, 1500e4], CEO_PAY_F = { actor: 0.2, cp: 0.2, mcn: 0.25 }, CEO_PAY_MIN = 180e4;
+function ceoPay(tier, L, f) { const v = CEO_PAY_S[U.clamp(tier || 1, 1, 3)] * (0.6 + 0.4 * Math.pow(L / 30, 2)), m = f && CEO_PAY_F[f]; return Math.round((m ? Math.max(CEO_PAY_MIN, v * m) : v) / 10e4) * 10e4; }
 function coCeoSal(t, f) { if (!t || !t.f) return 0; if (f) { const C = coCeo(t, f); return (C ? C.sal : 0) + (t.hire && f === coMainF(t) ? t.hire.sal : 0); } return coFields(t).reduce((a, k) => a + coCeoSal(t, k), 0); }
 function ceoBizF(s, C) { return U.clamp(0.8 + ceoLv(s, C) / 100, 0.8, 1.8); }
 function ceoEye(s, C) { return U.clamp((ceoLv(s, C) - 15) / 70 - ((C.mood == null ? 60 : C.mood) < 30 ? 0.1 : 0), 0.05, 0.95); }
@@ -4386,7 +4391,7 @@ function ceoCand(s, t, f) {
   const w = typeof wPosCeo === 'function' ? wPosCeo(s, L) : null, x = w || makePerson(s, { age: U.int(36, 60), rel: '업계', job: 'CEO 후보', aff: 40 });
   if (!w) { learnSkill(s, x, 'biz', L); learnSkill(s, x, 'scout', Math.max(1, Math.round(L * U.fl(0.5, 0.95)))); }
   for (const kk of learnedSkills(x)) { const sk = x.sk[kk]; sk.lv = Math.min(sk.lv, 100); sk.best = sk.lv; sk.pot = Math.max(sk.pot, sk.lv); }
-  x.co = { role: 'cand', job: 'ceo', f, ask: Math.round(ceoPay(coGrpTier(t, f), lv(x, 'biz')) * U.fl(0.85, 1.2) / 10e4) * 10e4, cv: U.pick(CEO_CV) };
+  x.co = { role: 'cand', job: 'ceo', f, ask: Math.round(ceoPay(coGrpTier(t, f), lv(x, 'biz'), f) * U.fl(0.85, 1.2) / 10e4) * 10e4, cv: U.pick(CEO_CV) };
   return x;
 }
 // 사내 헤드헌터 (v170, 예전 '캐스팅 담당자'): 그 회사나 모회사에 있으면 CEO도 찾아 준다 (수수료 없음)
@@ -4460,7 +4465,7 @@ E({
   init(s, d) {
     const t = coT(s), C = coCeo(t, d.f); if (!C) { d.skip = true; return; }
     d.no = (C.mood == null ? 60 : C.mood) < 25;
-    d.ask = Math.round(ceoPay(coGrpTier(t, d.f), ceoLv(s, C)) * (C.last && C.last.hit ? 1.1 : 1) * U.fl(0.95, 1.1) / 10e4) * 10e4;
+    d.ask = Math.round(ceoPay(coGrpTier(t, d.f), ceoLv(s, C), d.f) * (C.last && C.last.hit ? 1.1 : 1) * U.fl(0.95, 1.1) / 10e4) * 10e4;
   },
   text: (s, d) => { const t = coT(s), C = coCeo(t, d.f), n = ceoName(s, t, d.f); return d.no ? `${josa(n, '은는')} 재계약하지 않겠다고 한다. (${ceoMoodW(C.mood)})` : `${n} · 사업 ${lvi(ceoP(s, C), 'biz')} · 맡은 지 ${C.m || 0}개월\n재계약하려면 기본급 월 ${fmtWon(d.ask)}을 원한다 (보너스 방식 '${CEO_PLAN[C.plan][0]}' 그대로면 월 ${fmtWon(Math.round(d.ask * CEO_PLAN[C.plan][1] / 10e4) * 10e4)}).`; },
   ch: (s, d) => {
@@ -4900,7 +4905,7 @@ E({
     const wk = d.keep && typeof wcoKeyOf === 'function' ? wcoKeyOf(d.n) : null, wb = wk ? wcoHead(s, wk) : null;
     if (wb) d.fd = wcoFounder(s, wk);
     d.owner = (wb || (typeof wPosOwner === 'function' && wPosOwner(s, oa[0], oa[1], ow, d.n, mk)) || makePerson(s, { age: U.int(oa[0], oa[1]), rel: '업계', job: ow, aff: 50, mkt: mk })).id;
-    d.sal = ceoPay(d.tier, lv(me(s), 'biz'));
+    d.sal = ceoPay(d.tier, lv(me(s), 'biz'), d.f);
     d.mcn = job === 'editor' ? jt.mcn || null : null;
   },
   text: (s, d) => {
@@ -5150,7 +5155,7 @@ E({
   init(s, d) {
     const t = coOn(s) && coT(s); if (!t || !t.hire) { d.skip = true; return; }
     const H = t.hire; d.ev = H.cEv || 0; d.hit = H.cHit || 0; d.ok = d.hit * 2 > d.ev;
-    if (d.ok) d.sal = Math.max(H.sal, Math.round(ceoPay(coTier(t, coMainF(t)), lv(me(s), 'biz')) * 1.1 / 10e4) * 10e4);
+    if (d.ok) d.sal = Math.max(H.sal, Math.round(ceoPay(coTier(t, coMainF(t)), lv(me(s), 'biz'), coMainF(t)) * 1.1 / 10e4) * 10e4);
   },
   text: (s, d) => { const t = coT(s), on = hireOwnerN(s, t); return d.ok ? `3년 계약이 끝났다. ${hireOwnT(t)} ${josa(on, '이가')} 말했다. "자네 덕에 회사가 제대로 굴러가네. 3년 더 맡아 주게."\n\n재계약하면 월급 ${fmtWon(d.sal)} (지금 ${fmtWon(t.hire.sal)})` : `3년 계약이 끝났다. 평가 ${d.ev}번 중 목표를 이룬 해가 ${d.hit}번뿐이라, ${hireOwnT(t)} ${josa(on, '은는')} 재계약하지 않겠다고 한다.`; },
   ch: (s, d) => d.ok ? [{ t: '3년 더 맡는다', f: s => { const t = coT(s), H = t.hire; if (!H) return ''; H.sal = d.sal; H.end = s.t + HIRE_TERM; H.endQ = 0; H.renew = (H.renew || 0) + 1; H.cEv = 0; H.cHit = 0; H.b0 = null; return `「${t.name}」 CEO로 3년 재계약했다. 월급 ${fmtWon(d.sal)}.`; } },

@@ -555,7 +555,23 @@ function coSlots() {
 }
 let CO_DEF = null;
 // 처음 이름을 한 번만 담아 둔다
-function coDefaults() { if (!CO_DEF) { const D = { mod: {} }; for (const x of coSlots()) { D[x.k] = x.get(); if (x.o && x.o.con) D.mod[x.k] = { con: x.o.con, plan: x.o.plan }; } CO_DEF = D; } return CO_DEF; }
+//   v353: tv — 처음 크기와 크기에 따라 바뀌는 값 (coTierApply)
+function coDefaults() { if (!CO_DEF) { const D = { mod: {}, tv: {} }; for (const x of coSlots()) { D[x.k] = x.get(); if (x.o && x.o.con) D.mod[x.k] = { con: x.o.con, plan: x.o.plan }; if (x.bust && x.o && x.o.tier) D.tv[x.k] = { tier: x.o.tier, eq: x.o.eq, thr: x.o.thr, cut: x.o.cut, min: x.o.min }; } CO_DEF = D; } return CO_DEF; }
+// v353 (14-7): 크기에 따라 바뀌는 값 (오디션 문턱 thr · 기본 계약 몫 cut · 연습실 장비 eq · MCN 가입 문턱 min) — 처음 크기면 처음 값,
+//   바뀌었으면 그 크기의 표 값에 처음 값이 처음 크기의 표 값에서 떨어진 만큼을 더한다 (회사마다 다른 문턱 · 몫을 그대로). 이미 맺은 계약은 그대로 (새 계약부터). 첫 어림 — 14-11에서 맞춤
+//   버츄얼 기본 몫은 바꾸지 않는다 (Codex 검수: 세계 기수 정산이 지금 몫 sl.o.cut을 써서 이미 데뷔한 기수의 몫까지 바뀌었다)
+const CO_TV = { thr: { music: [0, 20, 28, 38], actor: [0, 15, 24, 34], vtuber: [0, 18, 26, 34] }, cut: { music: [0, 0.48, 0.53, 0.62], actor: [0, 0.2, 0.25, 0.3], cp: [0, 0.3, 0.35, 0.4] }, min: { mcn: [0, 2000, 1e4, 5e4] } };
+function coTierApply(k, o, nt) {
+  const d = coDefaults().tv[k];
+  if (!d || !o || !nt) return;
+  o.tier = nt;
+  if (d.eq != null) o.eq = nt === d.tier ? d.eq : nt;
+  for (const f of ['thr', 'cut', 'min']) {
+    if (d[f] == null) continue;
+    const T = CO_TV[f][o.kind];
+    o[f] = nt === d.tier || !T ? d[f] : f === 'min' ? T[nt] : f === 'cut' ? Math.round((T[nt] + d[f] - T[d.tier]) * 100) / 100 : Math.round(T[nt] + d[f] - T[d.tier]);
+  }
+}
 function rollCoNames(s) {
   coDefaults();
   const by = {}, out = {};
@@ -568,7 +584,9 @@ function applyCoNames(s) {
   const M = (s && s.coMod) || {};
   for (const x of coSlots()) {
     const n = N[x.k] || D[x.k]; x.set(n); cur[x.k] = n;
-    const d = D.mod[x.k], m = M[x.k]; if (!d) continue;
+    const d = D.mod[x.k], m = M[x.k];
+    if (D.tv[x.k]) coTierApply(x.k, x.o, (m && m.tier) || D.tv[x.k].tier); // v353: 1월 평가 · 새 회사로 바뀐 크기 (없으면 처음 크기)
+    if (!d) continue;
     x.o.con = (m && m.con) || d.con; if (d.plan != null) x.o.plan = m && m.plan != null ? m.plan : d.plan;
   }
   if (typeof BROADCASTERS !== 'undefined') BROADCASTERS.splice(0, BROADCASTERS.length, ...DISTRIBUTORS.filter(d => d.sl && d.sl.var).map(d => d.n));
@@ -585,43 +603,106 @@ const CO_KIND_N = { music: '기획사', vtuber: '버츄얼 아이돌 기획사',
 const CO_PLAN = [null, [30, 65], [45, 70], [75, 95]];
 function coBustKind(x) { const k = x.k.split(':')[0]; return k === 'ag' ? CO_KIND_N[x.o.kind] || '회사' : k === 'prod' ? '영상 제작사' : k === 'ani' ? '애니 제작사' : k === 'tu' ? (x.o.kind === 'ol' ? '인강 회사' : '학원') : '회사'; }
 function jo(n, j) { return josa(n, j).slice(String(n).length); }
+//   v353 (14-7): 돈이 붙는 세계 회사 (한국 음악 · 버츄얼 · MCN · 배우 · CP · 영상 · 애니 제작사)는 1월 평가 (worldco.js wcoEvalYear)가 정한 대로만 문을 닫는다 (파산 · 빈 회사 — s.w.cq).
+//     그 자리에는 세계에 사는 사람이 새 회사를 세운다 (wcoFoundPick — 크기는 보통 소형). 얽힌 일이 있거나 세울 사람이 없으면 다음 달에 다시. 한 달에 한 곳까지
+//   그 밖 (댄스팀 · 학원 · 인강 · 해외 음악 기획사)은 예전처럼 드물게 (CO_BUST) 같은 크기 새 회사
 function coBust(s) {
   coDefaults();
-  const L = coSlots().filter(x => x.bust && x.o && x.o.tier);
+  const all = coSlots(), L = all.filter(x => x.bust && x.o && x.o.tier), wq = typeof wcoOn === 'function' && wcoOn(s);
   let tied = null;
+  const isTied = x => {
+    if (tied == null) tied = JSON.stringify([s.queue, s.pending, s.projects, s.inbox, s.co || null]);
+    const [pf, ix] = x.k.split(':'), id = pf === 'ag' ? ix : null, key = id || `${pf}.${ix}`;
+    return (id && tied.includes(`"${id}"`)) || tied.includes(`"${key}"`) || tied.includes(x.o.n);
+  };
+  const Q = wq && s.w.cq;
+  if (Q && Q.length) for (const q of Q.slice()) {
+    const x = L.find(z => z.k === q[0]);
+    if (!x || !wcoMoneyOK(wcoSlot(x.k)) || wcoMine(s, x.k)) { Q.splice(Q.indexOf(q), 1); continue; }
+    if (isTied(x)) continue;
+    //   Codex 검수: 1월 뒤 맡은 작품이 있는 제작사는 다 만들어 공개할 때까지 (wcoProdPick은 차례인 곳에 새 작품을 주지 않는다)
+    { const sl = wcoSlot(x.k); if (wcoPA(sl) && wcoMaking(s, sl)) continue; }
+    const fd = wcoFoundPick(s, x.k), r = fd && coClose1(s, x, L, q[1], fd);
+    if (!r) continue;
+    Q.splice(Q.indexOf(q), 1);
+    return r;
+  }
   for (const x of U.shuffle(L.slice())) {
+    if (wq && wcoMoneyOK(wcoSlot(x.k))) continue;
     if (!U.chance((CO_BUST[x.o.tier] || 0) / 12)) continue;
     //   v345: 내가 CEO로 맡은 회사는 닫지 않는다 (worldco.js wcoMine — Codex 검수: 세계에는 새 회사가 생기는데 나는 닫힌 회사를 계속 꾸렸다. 내 회사의 흥망은 14-7 v350)
     if (typeof wcoMine === 'function' && wcoMine(s, x.k)) continue;
-    if (tied == null) tied = JSON.stringify([s.queue, s.pending, s.projects, s.inbox, s.co || null]);
-    const [pf, ix] = x.k.split(':'), id = pf === 'ag' ? ix : null, key = id || `${pf}.${ix}`;
-    if ((id && tied.includes(`"${id}"`)) || tied.includes(`"${key}"`) || tied.includes(x.o.n)) continue;
-    const used = new Set(coSlots().map(y => y.get()).concat(s.coGone || [])), names = (CO_POOL[x.pool] || []).filter(n => !used.has(n));
-    if (!names.length) continue;
-    const kn = coBustKind(x), old = x.o.n, nn = U.pick(names), dance = x.o.kind === 'dance';
-    // 소속된 일 (이름이 바뀌기 전에 찾는다)
-    const c = { id, key, n: old, p: pf }, aff = CAREER_IDS.filter(j => CO_AFF[j] && trackOn(s, j) && CO_AFF[j](s.tracks[j], c));
-    // 특징은 같은 종류 · 같은 크기 회사의 특징에서 (없으면 같은 종류 아무 크기)
-    // v227: 한국 대형 음악 기획사는 그 자리의 특징을 그대로 잇는다 (보컬 · 춤 · 랩이 한 곳씩 남게)
-    const conOf = M => [...new Set(M.map(y => y.o.con).filter(v => v && v !== x.o.con))], K = L.filter(y => coBustKind(y) === kn && (!x.o.mkt || y.o.mkt === x.o.mkt));
-    let cons = conOf(K.filter(y => y.o.tier === x.o.tier)); if (!cons.length) cons = conOf(K);
-    const con = cons.length && !(pf === 'ag' && x.o.kind === 'music' && x.o.tier === 3 && x.o.mkt === 'kr') ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[x.o.tier], plan = pr ? U.int(pr[0], pr[1]) : null;
-    const lines = aff.map(j => `· ${jobName(j)}: ${CO_CLOSE[j](s, s.tracks[j], old, j)}`);
-    (s.coGone = s.coGone || []).push(old);
-    (s.coNames = s.coNames || {})[x.k] = nn; (s.coMod = s.coMod || {})[x.k] = plan != null ? { con, plan } : { con };
-    x.set(nn); x.o.con = con; if (plan != null) x.o.plan = plan;
-    // v285: 기획사가 문을 닫으면 그 회사의 연습생은 다시 지망생이 되고, 그 회사 소속이던 업계 인물은 다른 곳으로 옮긴다 (npc.js tpAgGone)
-    if (pf === 'ag' && typeof tpAgGone === 'function') tpAgGone(s, id, old);
-    // v345: 대표 · 직원은 일자리를 잃고 (사라지지 않는다), 새 회사의 기록 · 대표 · 직원 (worldco.js)
-    if (typeof wcoGone === 'function') wcoGone(s, x.k, old);
-    if (id && s.mcnCo && s.mcnCo[id]) delete s.mcnCo[id];
-    if (everWorked(s)) addLog(s, dance ? `🏚️ 댄스팀 「${old}」${jo(old, '이가')} 해체했다. 새 댄스팀 「${nn}」(${con})${jo(nn, '이가')} 생겼다.` : `🏚️ ${kn} 「${old}」${jo(old, '이가')} 문을 닫았다. 그 자리에 ${TIER_N[x.o.tier]} ${kn} 「${nn}」(${con})${jo(nn, '이가')} 새로 생겼다.`, 'news');
-    if (aff.length) queueEv(s, 'co_closed', 0, { old, kn, dance, lines });
-    // v261: 밴드는 폐업 창에 이어 멤버 회의 (music.js band_closed — bandCloseSet이 멤버들의 마음을 t.clW에 담아 뒀다)
-    if (aff.includes('band') && s.tracks.band && s.tracks.band.clW) queueEv(s, 'band_closed', 0, {});
-    return x.k;
+    if (isTied(x)) continue;
+    const r = coClose1(s, x, L, null, null);
+    if (r) return r;
   }
   return null;
+}
+// 한 곳이 문을 닫고 그 자리에 새 회사 (why: 'bk' 파산 · 'em' 빈 회사 · null 드문 폐업 · fd: 새 회사를 세운 사람 { r, t 크기, lb 이력 } — 없으면 같은 크기, 대표는 wcoFill)
+function coClose1(s, x, L, why, fd) {
+  const [pf, ix] = x.k.split(':'), id = pf === 'ag' ? ix : null, key = id || `${pf}.${ix}`;
+  const nn = coNewName(s, x);
+  if (!nn) return null;
+  const kn = coBustKind(x), old = x.o.n, t = x.o.tier, nt = fd ? fd.t : t, dance = x.o.kind === 'dance';
+  // 소속된 일 (이름이 바뀌기 전에 찾는다)
+  const c = { id, key, n: old, p: pf }, aff = CAREER_IDS.filter(j => CO_AFF[j] && trackOn(s, j) && CO_AFF[j](s.tracks[j], c));
+  // 특징은 같은 종류 · 새 크기 회사의 특징에서 (없으면 같은 종류 아무 크기)
+  // v227: 한국 대형 음악 기획사는 그 자리의 특징을 그대로 잇는다 (보컬 · 춤 · 랩이 한 곳씩 남게)
+  const conOf = M => [...new Set(M.map(y => y.o.con).filter(v => v && v !== x.o.con))], K = L.filter(y => coBustKind(y) === kn && (!x.o.mkt || y.o.mkt === x.o.mkt));
+  let cons = conOf(K.filter(y => y.o.tier === nt)); if (!cons.length) cons = conOf(K);
+  const con = cons.length && !(pf === 'ag' && x.o.kind === 'music' && t === 3 && nt === 3 && x.o.mkt === 'kr') ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[nt], plan = pr ? U.int(pr[0], pr[1]) : null;
+  const lines = aff.map(j => `· ${jobName(j)}: ${CO_CLOSE[j](s, s.tracks[j], old, j)}`);
+  (s.coGone = s.coGone || []).push(old);
+  const md = { con };
+  if (plan != null) md.plan = plan;
+  if (fd) md.tier = nt; // v353: 새 회사의 크기 (applyCoNames · coTierApply)
+  (s.coNames = s.coNames || {})[x.k] = nn; (s.coMod = s.coMod || {})[x.k] = md;
+  x.set(nn); x.o.con = con; if (plan != null) x.o.plan = plan;
+  if (fd) coTierApply(x.k, x.o, nt);
+  // v285: 기획사가 문을 닫으면 그 회사의 연습생은 다시 지망생이 되고, 그 회사 소속이던 업계 인물은 다른 곳으로 옮긴다 (npc.js tpAgGone)
+  if (pf === 'ag' && typeof tpAgGone === 'function') tpAgGone(s, id, old);
+  //   v353: MCN 소속 크리에이터도 소속이 없어진다 (worldco.js wcoMcnFree — 예전엔 같은 자리의 새 MCN으로 조용히 넘어갔다)
+  if (id && x.o.kind === 'mcn' && typeof wcoMcnFree === 'function') wcoMcnFree(s, id);
+  // v345: 대표 · 직원은 일자리를 잃고 (사라지지 않는다), 새 회사의 기록 · 대표 · 직원 (worldco.js — v353: 세운 사람이 대표)
+  if (typeof wcoGone === 'function') wcoGone(s, x.k, old, fd && fd.r);
+  if (id && s.mcnCo && s.mcnCo[id]) delete s.mcnCo[id];
+  if (everWorked(s)) {
+    const head = why === 'bk' ? `🏚️ ${TIER_N[t]} ${kn} 「${old}」${jo(old, '이가')} 빚을 감당하지 못해 파산했다.` : `🏚️ ${fd ? TIER_N[t] + ' ' : ''}${kn} 「${old}」${jo(old, '이가')} 문을 닫았다.`;
+    addLog(s, dance ? `🏚️ 댄스팀 「${old}」${jo(old, '이가')} 해체했다. 새 댄스팀 「${nn}」(${con})${jo(nn, '이가')} 생겼다.`
+      : fd ? `${head} 그 자리에 ${fd.lb} ${fd.r.n}${jo(fd.r.n, '이가')} ${TIER_N[nt]} ${kn} 「${nn}」(${con})${jo(nn, '을를')} 세웠다.` : `${head} 그 자리에 ${TIER_N[nt]} ${kn} 「${nn}」(${con})${jo(nn, '이가')} 새로 생겼다.`, 'news');
+  }
+  if (aff.length) queueEv(s, 'co_closed', 0, { old, kn, dance, lines, bk: why === 'bk' });
+  // v261: 밴드는 폐업 창에 이어 멤버 회의 (music.js band_closed — bandCloseSet이 멤버들의 마음을 t.clW에 담아 뒀다)
+  if (aff.includes('band') && s.tracks.band && s.tracks.band.clW) queueEv(s, 'band_closed', 0, {});
+  return x.k;
+}
+// v353: 새 회사 이름 — CO_POOL에서 아직 안 쓴 이름, 다 쓰면 낱말 + 분야 꼬리 (200년 — 지금 있는 회사의 첫 낱말과 겹치지 않게 · 문 닫은 회사 이름은 다시 쓰지 않는다). 돈이 붙는 분야만 (그 밖은 드물어 목록이면 된다)
+const CO_NW = ['가온', '나래', '다온', '바름', '아라', '자람', '하람', '한결', '늘봄', '단비', '들꽃', '맑음', '보람', '새봄', '솔빛', '시나브로', '아름드리', '윤슬', '은결', '이랑', '초롱', '푸름', '해솔', '햇살',
+  '별빛', '달무리', '물결', '바람꽃', '산들', '구름결', '하늬', '마중', '나들목', '꽃내음', '다솜', '가람', '벼리', '슬기', '온새미로', '그루', '모래알', '징검다리', '느티나무', '해바라기', '민들레', '코스모스',
+  '포레스트', '오션', '스카이', '스텔라', '루나', '노바', '아스트로', '베가', '시리우스', '오리온', '메리디안', '호라이즌', '에코', '모멘텀', '프리즘', '스펙트럼', '팔레트', '캔버스', '에버그린', '블루밍',
+  '라이트하우스', '하버', '게이트웨이', '써클', '큐브', '서밋', '시그널', '앵커', '셔터', '리플', '플레어', '코랄', '앰버', '제이드', '오닉스', '사파이어', '토파즈', '실버라인', '골드문', '새싹', '꿈길',
+  '한빛나래', '초록별', '파란달', '하얀새', '푸른숲', '봄날', '여름밤', '가을빛', '겨울잠', '아침해', '저녁놀', '새벽녘', '한낮', '첫눈', '단풍', '이슬', '무지개', '반달', '보름달', '샛별'];
+const CO_NWJ = ['사쿠라', '아사히', '소라', '유키', '카제', '히카리', '미나미', '코하루', '아카네', '시즈쿠', '하루', '나츠', '아키', '후유', '이로하', '사쿠야', '미즈키', '렌게', '모미지', '츠바사'];
+const CO_NWS = { ag_music: ['엔터', '엔터테인먼트', '뮤직', '레코드'], ag_actor: ['액터스', '아티스트', '매니지먼트'], ag_vtuber: ['라이브', '스튜디오', '버스'], ag_vtuber_jp: ['라이브 (일본)', '프로덕션 (일본)', '커넥트 (일본)'],
+  ag_mcn: ['네트워크', '미디어', '크리에이터스'], ag_cp: ['스토리', '콘텐츠', '스튜디오'], prod: ['픽처스', '필름', '제작소'], ani: ['애니메이션', '애니웍스', '스튜디오'] };
+function coNewName(s, x) {
+  const all = coSlots(), used = new Set(all.map(y => y.get()).concat(s.coGone || [])), names = (CO_POOL[x.pool] || []).filter(n => !used.has(n));
+  if (names.length) return U.pick(names);
+  const S = CO_NWS[x.pool];
+  if (!S) return null;
+  const w0 = new Set(all.map(y => String(y.get()).split(' ')[0])), C = [];
+  for (const w of /_jp$/.test(x.pool) ? CO_NWJ : CO_NW) if (!w0.has(w)) for (const sf of S) { const n = w + ' ' + sf; if (!used.has(n)) C.push(n); }
+  return C.length ? U.pick(C) : null;
+}
+// v353: 크기가 바뀐 소식 — 대형이 되거나 대형에서 줄면, 아니면 내가 그 회사 소속일 때만 (도배하지 않게)
+function coTierNews(s, k, t, nt) {
+  if (!everWorked(s)) return;
+  const x = coSlots().find(z => z.k === k);
+  if (!x) return;
+  const [pf, ix] = k.split(':'), id = pf === 'ag' ? ix : null, c = { id, key: id || `${pf}.${ix}`, n: x.o.n, p: pf };
+  if (t !== 3 && nt !== 3 && !CAREER_IDS.some(j => CO_AFF[j] && trackOn(s, j) && CO_AFF[j](s.tracks[j], c))) return;
+  const kn = coBustKind(x), n = x.o.n;
+  addLog(s, `${nt > t ? '📈' : '📉'} ${kn} 「${n}」${jo(n, '이가')} ${TIER_N[nt]}으로 ${nt > t ? '커졌다' : '줄었다'}.`, 'news');
 }
 // ───── v207: 소속 회사가 문을 닫으면 ─────
 // 어느 일이 그 회사 소속인가. c: { id AGENCIES id(아니면 null), key 회사 열쇠(coByKey), n 이름, p 'ag' · 'prod' · 'ani' · 'tu' }
@@ -665,7 +746,7 @@ const CO_CLOSE = {
 };
 E({
   id: 'co_closed', cat: '실직', title: (s, d) => d.dance ? '댄스팀 해체' : '회사 폐업', tag: 'career',
-  text: (s, d) => `${d.dance ? `댄스팀 「${d.old}」${jo(d.old, '이가')} 해체했다.` : `${d.kn} 「${d.old}」${jo(d.old, '이가')} 문을 닫았다.`} 하루아침에 소속이 사라졌다.\n\n${d.lines.join('\n')}`,
+  text: (s, d) => `${d.dance ? `댄스팀 「${d.old}」${jo(d.old, '이가')} 해체했다.` : `${d.kn} 「${d.old}」${jo(d.old, '이가')} ${d.bk ? '빚을 감당하지 못해 파산했다' : '문을 닫았다'}.`} 하루아침에 소속이 사라졌다.\n\n${d.lines.join('\n')}`,
   ch: (s, d) => [{ t: '받아들인다', f: s => `「${d.old}」${jo(d.old, '이가')} ${d.dance ? '해체해' : '문을 닫아'} 소속을 잃었다.` + fx(s, { stress: 6 }) }],
 });
 // ───── v207: 회사 하나를 바뀌지 않는 열쇠로 ─────
@@ -1830,6 +1911,7 @@ function blankState() {
 function newLife() {
   const s = blankState();
   s.coNames = {}; applyCoNames(s); // v206: 처음부터 있는 회사는 늘 같은 이름 · 특징
+  s.bigCon = 1; // v353 Codex 검수: 새 인생은 v227 옮기기가 필요 없다 (첫 불러오기에서 줄어 문 닫은 대형 자리의 새 특징을 지우지 않게)
   const r = U.wpick(REGIONS, x => x.w);
   s.region = r.id; s.birthRegion = r.id; s.place = U.pick(r.places); s.birthPlace = s.place;
   s.wealth = U.int(1, 10);
