@@ -1345,10 +1345,12 @@ function tpTrBest(L, k) { let b = null; for (const r of L) if (!b || tpTeach(r, 
 function tpTrAt(s, id, k, n) { return tpTrBest(tpTrL(s, id, k, n), k); }
 // 그 기획사에서 가르치는 트레이너들 { 분야: 기록 }
 function tpTrOf(s, id) { const o = {}; for (const k of TP.trk) { const r = tpTrAt(s, id, k); if (r) o[k] = r; } return o; }
+// v356: 내보낸 트레이너는 일 없는 사람 (st 1 — 나이 · 회사가 줄어 그만둘 때와 같게). 예전에는 상태가 비어 (들일 때 tpTrHire가 지웠다) 일 없는 사람을 고르는 곳 (wCrFree · 음악 스태프 등 — st 1 · 3만)에 들지 않았다
+//   내 회사로 데려가는 사람은 coWHired가 다시 지운다
 // 기획사의 트레이너를 모두 내보낸다 (회사가 문을 닫거나 내가 맡을 때 — n은 그때의 회사 이름). 돌려주는 값: { 분야: [[기록, 시작한 해], …] } — 분야마다 잘 가르치는 차례. 내가 맡을 때 내 회사 트레이너로 (company.js hireMake)
 function tpTrOut(s, id, n) {
   const o = {}, y = calY(s), nm = n || (AG[id] ? AG[id].n : ''), M = s.tp.at && s.tp.at[id];
-  for (const k of new Set(TP.trk.concat(Object.keys(M || {})))) for (const r of tpTrL(s, id, k, nm).sort((p, q) => tpTeach(q, k) - tpTeach(p, k))) { (o[k] = o[k] || []).push([r, r.ty]); tpTrEnd(s, r, y, nm); }
+  for (const k of new Set(TP.trk.concat(Object.keys(M || {})))) for (const r of tpTrL(s, id, k, nm).sort((p, q) => tpTeach(q, k) - tpTeach(p, k))) { (o[k] = o[k] || []).push([r, r.ty]); tpTrEnd(s, r, y, nm, true); }
   if (s.tp.at) delete s.tp.at[id];
   return o;
 }
@@ -2427,6 +2429,15 @@ function wCrSc(s, r, c, P) { if (!P) { P = { sk: {}, tal: wTalR(s, r) }; for (co
 //   v326: 후보 · 점수는 달마다 한 번 모아 둔다 (WC_C — 편집 일감의 의뢰인이 달마다 부른다. 켄고 검수). 그 뒤 같은 달에 진짜 사람이 되거나 일을 맡은 사람은 고를 때 뺀다
 let WC_C = null;
 //   v340: 채널을 하고 있는 개인 크리에이터 (r.yc — market.js mktBFill)는 빼고
+// v356: 예전 저장 한 번 — 트레이너 (기획사가 문을 닫거나 내가 맡아서 — tpTrOut) · 학교 선생님 (학과가 없어져서 — school.js schTKs)을 그만두고 상태가 빈 채 남은 사람을 일 없는 사람 (st 1)으로.
+//   지금 하는 일이 있으면 (wCrFree와 같은 칸 — 업계 활동 · 트레이너 · 선생님 · 강사 · 음악 스태프 · 회사 자리 · 버츄얼 · 개인 채널) · 진짜 사람이면 그대로
+function wStFix(s) {
+  if (!wOn(s) || s.w.sf1) return 0;
+  let n = 0;
+  for (const id in s.w.P) { const r = s.w.P[id]; if (r.st == null && r.th && r.th.length && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.ps && !r.va && !r.yc && !s.people[id]) { r.st = 1; n++; } }
+  s.w.sf1 = 1;
+  return n;
+}
 function wCrFree(s, r) { return (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.ps && !r.va && !r.yc && !s.people[r.id]; }
 function wCrPick(s, vt, subs) {
   if (!wOn(s) || typeof YT_SK === 'undefined') return null;

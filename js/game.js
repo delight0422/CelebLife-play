@@ -2640,6 +2640,8 @@ function migrate(s) {
   if (typeof schEnsure === 'function') { try { schEnsure(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
   // v345: 세계의 회사 기록 · 대표 · 직원 (worldco.js — 없으면 만들고 자리를 채운다). 못 했으면 다음 달 wcoMonth가 다시 한다
   if (typeof wcoEnsure === 'function') { try { wcoEnsure(s); } catch (e) { console.warn('회사 기록 만들기를 다음 달로 미룬다', e); } }
+  // v356: 트레이너 · 선생님을 그만두고 상태가 빈 채 남은 세계 사람을 일 없는 사람으로 (npc.js wStFix — 한 번)
+  if (typeof wStFix === 'function') { try { wStFix(s); } catch (e) { console.warn('세계 사람 상태 고치기를 다음에 한다', e); } }
   // v355: 학교 제휴 (school.js — 회사 기록이 있어야 짝짓는다. 예전 저장은 기간만 나눠 준다). 못 했으면 다음 달 schMonth가 다시 한다
   if (typeof schPaEnsure === 'function') { try { schPaEnsure(s); } catch (e) { console.warn('학교 제휴 정리를 다음 달로 미룬다', e); } }
   // v226: '인기'의 화면 이름이 '대중 호감도'로 바뀌었다. 지난 기록 · 결산 줄에 남은 '○○ 인기 +2' · '인기 ↑' 표기도 옮긴다
