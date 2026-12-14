@@ -16,7 +16,7 @@ function wJob(kind) { return kind === 'composer' ? '작곡' : '작사'; }
 function sendAdopt(s, kind, t, o) {
   o = o || {};
   const a = o.a || makeArtist(s, t.rep), p = me(s);
-  const ag = (o.ag && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
+  const ag = (o.ag && AG[o.ag] && !AG[o.ag].off && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
   const anr = (o.anr && s.people[o.anr]) || U.pick(coTeamPeople(s, ag.id + '#anr'));
   const mkt = o.a ? 'kr' : lv(p, 'jp') >= 20 && U.chance(0.2) ? 'jp' : lv(p, 'en') >= 20 && U.chance(0.15) ? 'us' : 'kr';
   const main = o.main != null ? o.main : t.best >= 45 && U.chance(0.4);
@@ -51,18 +51,19 @@ function wCompete(s, x, my, anr, boss) {
 }
 function wSubmit(s, t, o) {
   o = o || {};
-  const a = o.a || projArtist(s, makeArtist(s, t.rep)), ag = (o.ag && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
+  const a = o.a || projArtist(s, makeArtist(s, t.rep)), ag = (o.ag && AG[o.ag] && !AG[o.ag].off && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
   const c = o.c || (U.chance(0.6) && t.cc ? t.cc : U.chance(0.5) ? s.trend : U.pick(TRENDS));
   const x = { tier: a.tier, rep: 20 + a.tier * 15, cs: [c], src: ['open'].concat(o.name || (a.tier >= 2 && U.chance(a.tier >= 3 ? 0.8 : 0.5)) ? ['name'] : [], a.tier >= 3 && U.chance(0.4) ? ['camp'] : []), budget: null };
   const anr = agAnr(s, ag.id), boss = agProd(s, ag.id, {}).p, q = o.q != null ? o.q : t.best + W_ADJ;
   const r = wCompete(s, x, { w: 1, q, c: o.c || t.cc || c, price: 0, title: '', src: o.name ? 'name' : 'open' }, anr || { sd: 8 }, boss);
-  (t.subs = t.subs || []).push({ at: s.t, a, ag: ag.id, anr: anr ? anr.id : null, c, q, r, name: !!o.name });
+  (t.subs = t.subs || []).push({ at: s.t, a, ag: ag.id, agN: ag.n, anr: anr ? anr.id : null, c, q, r, name: !!o.name });
   if (!o.name) addLog(s, `${ag.n} ${a.name} 앨범 공모('${c}' 컨셉)에 데모곡을 냈다.`, 'career');
 }
 // 낸 곡의 소식: 한 달 뒤 심사 결과, 두 달 뒤 선정 결과 (뽑혔으면 채택 제안이 온다)
 function wSubTick(s, t) {
   for (const x of (t.subs || []).slice()) {
-    const k = s.t - x.at, ag = AG[x.ag] || { n: '' }, w = `${ag.n} ${x.a.name} 앨범${x.name ? ' 지명 의뢰' : ' 공모'}에 낸 곡`;
+    if (AG[x.ag] && AG[x.ag].off) { t.subs.splice(t.subs.indexOf(x), 1); addLog(s, `${x.agN || '그 회사'} ${x.a.name} 앨범에 낸 곡은 회사가 문을 닫아 결과를 받지 못했다.`, 'career'); continue; } // v354 (Codex 검수: 다른 회사를 다시 뽑았다)
+    const k = s.t - x.at, ag = (AG[x.ag] && !AG[x.ag].off && AG[x.ag]) || { n: x.agN || '' }, w = `${ag.n} ${x.a.name} 앨범${x.name ? ' 지명 의뢰' : ' 공모'}에 낸 곡`;
     if (k >= 1 && !x.l1) { x.l1 = 1; addLog(s, x.r === 'cut' ? `${josa(w, '이가')} A&R 심사에서 떨어졌다.` : `${josa(w, '이가')} A&R 심사를 통과해 다섯 곡에 들었다!`, 'career'); if (x.r === 'cut') t.subs.splice(t.subs.indexOf(x), 1); continue; }
     if (k >= 2 && x.l1) { t.subs.splice(t.subs.indexOf(x), 1); if (x.r === 'five') addLog(s, `${w}은 아쉽게도 실을 세 곡에 들지 못했다.`, 'career'); else sendAdopt(s, 'composer', t, { a: x.a, ag: x.ag, anr: x.anr, main: x.r === 'main', c: x.c, q: x.q, name: x.name }); }
   }
@@ -588,9 +589,10 @@ const PIN_THR = [0, 28, 38, 48];
 function pinScore(s) { const p = me(s), t = s.tracks.producer || {}; return jobMix([[lv(p, 'compose'), JS_], [lv(p, 'scout'), JM_]]) + Math.max(t.rep || 0, (s.tracks.composer.rep || 0) * 0.6) * 0.25 + Math.min(10, (t.albums || 0) * 1.5) + talB(p.tal.insight, false); }
 function pinReady(s) { return producerReady(s) || (s.tracks.producer.albums || 0) > 0; }
 // v206: 회사마다 따로 (구직활동 회사별 보기에서 그 회사 아래에). 같은 회사는 반년 뒤 다시
-function staffAgs(kinds) { return AGENCIES.filter(a => kinds.includes(a.kind) && a.mkt === 'kr'); }
-for (const ag of staffAgs(['music'])) JOB_APPLY.push({
-  id: 'pin_' + ag.id, trk: 'producer', g: '🎛️ 프로듀서', get n() { return `${ag.n} 사내 프로듀서 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(PIN_SAL[ag.tier] * 1e4)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
+// v354: all — 빈 자리 (game.js coIsOff)까지 (불러올 때 회사마다 지원 항목을 만드는 곳만 — 지원 항목은 gateApplies가 빈 자리면 숨긴다)
+function staffAgs(kinds, all) { return AGENCIES.filter(a => kinds.includes(a.kind) && a.mkt === 'kr' && (all || !a.off)); }
+for (const ag of staffAgs(['music'], true)) JOB_APPLY.push({
+  id: 'pin_' + ag.id, co: ag, trk: 'producer', g: '🎛️ 프로듀서', get n() { return `${ag.n} 사내 프로듀서 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(PIN_SAL[ag.tier] * 1e4)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
   show: s => !pinOn(s) && age(s) >= 20,
   h: s => `합격 가능성 ${fmtPct(audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier]))} · 결과는 다음 달 · 회사 소속 그룹의 앨범을 맡는다 · 작곡 실력과 평판을 본다`,
   ok: s => pinReady(s) && !s.army && !agencyContract(s) && !busyWith(s, 'produce') && !hasQ(s, 'pin_res') && !(s.cd['pin_' + ag.id] > s.t),
@@ -630,8 +632,8 @@ const ANR_SAL = [0, 170, 200, 240];
 const ANR_THR = [0, 12, 20, 28];
 // v99 (8-5): 스카우트(강함) · 학업(보통, 서류) + 음감(강함, 가산점: '귀') + 면접 통찰력(보통, 가산점). 음악 특기는 음감이 대신 본다
 function anrScore(s) { const p = me(s); return jobMix([[lv(p, 'scout'), JS_], [lv(p, 'study'), JM_]]) + talB(p.tal.music, true) + talB(p.tal.insight, false); }
-for (const ag of staffAgs(['music'])) JOB_APPLY.push({
-  id: 'anr_' + ag.id, trk: 'anr', g: '🎧 A&R 담당자', get n() { return `${ag.n} A&R 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(ANR_SAL[ag.tier] * 1e4)}`; }, // v257
+for (const ag of staffAgs(['music'], true)) JOB_APPLY.push({
+  id: 'anr_' + ag.id, co: ag, trk: 'anr', g: '🎧 A&R 담당자', get n() { return `${ag.n} A&R 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(ANR_SAL[ag.tier] * 1e4)}`; }, // v257
   show: s => !trackOn(s, 'anr') && age(s) >= 20,
   h: s => `합격 가능성 ${fmtPct(audP(anrScore(s) + empExpBonus(s, 'anr'), ANR_THR[ag.tier]))} · 결과는 다음 달 · 곡을 고르는 안목(스카우트)과 소리를 듣는 귀, 학업을 본다`,
   ok: s => !s.army && !agencyContract(s) && !hasQ(s, 'anr_res') && !(s.cd['anr_' + ag.id] > s.t),
@@ -859,8 +861,8 @@ function trFieldsOf(ag) { return ag && ag.kind === 'vtuber' ? ['vocal', 'dance',
 function trFields(s, ag) { return trFieldsOf(ag).filter(k => lv(me(s), k) >= 30); }
 // v207: 그 회사가 특화한 분야 트레이너는 붙기 쉽다 (coTrFocusB)
 function trApplyP(s, ag, k) { return audP(trScore(s, k) + empExpBonus(s, 'trainer') + coTrFocusB(ag, k), TR_THR[ag.tier]); }
-for (const ag of staffAgs(['music', 'vtuber'])) JOB_APPLY.push({
-  id: 'tr_' + ag.id, trk: 'trainer', g: '🏋️ 트레이너', get n() { return `${ag.n} 트레이너 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(TR_SAL[ag.tier] * 1e4)}`; }, // v257
+for (const ag of staffAgs(['music', 'vtuber'], true)) JOB_APPLY.push({
+  id: 'tr_' + ag.id, co: ag, trk: 'trainer', g: '🏋️ 트레이너', get n() { return `${ag.n} 트레이너 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(TR_SAL[ag.tier] * 1e4)}`; }, // v257
   show: s => !trackOn(s, 'trainer') && age(s) >= 20,
   h: s => { const f = trFields(s, ag); return f.length ? f.map(k => `${SKILLS[k].n} ${fmtPct(trApplyP(s, ag, k))}`).join(' · ') + ' · 결과는 다음 달' : (ag.kind === 'vtuber' ? '보컬·댄스·예능' : '보컬·랩·댄스·악기') + ' 중 하나가 30레벨 이상이어야 지원할 수 있다'; },
   ok: s => !s.army && !agencyContract(s) && trFields(s, ag).length && !hasQ(s, 'tr_res') && !(s.cd['tr_' + ag.id] > s.t),

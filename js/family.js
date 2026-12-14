@@ -295,7 +295,7 @@ function continueAs(s, kidId) {
   for (const id of CAREER_IDS) ns.tracks[id] = { st: 'none' };
   ns.trend = s.trend; ns.trendTV = s.trendTV;
   // 같은 세상이 이어지니 회사 이름도 그대로 (v115: 예전엔 빠져서 다시 불러오면 처음 이름으로 돌아갔다)
-  ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone; ns.bigCon = 1; // v353: 크기 (coMod.tier)도 · v227 옮기기는 끝난 세상 (자녀 저장을 처음 열 때 새 특징을 지우지 않게)
+  ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone; ns.coOff = s.coOff; /* v354: 빈 자리 */ ns.bigCon = 1; // v353: 크기 (coMod.tier)도 · v227 옮기기는 끝난 세상 (자녀 저장을 처음 열 때 새 특징을 지우지 않게)
   //   v324: 기획사 대표도 그대로 (세계 사람 — npc.js wPosBoss. 예전에는 다음 생에 같은 기획사의 대표를 또 뽑았다)
   if (s.agBoss) ns.agBoss = s.agBoss;
   // v257: 물가 · 금리도 같은 세상이라 그대로 이어진다 (물가 지수는 연도에 묶여 있다). 내 돈 굴리기만 처음(예금)으로

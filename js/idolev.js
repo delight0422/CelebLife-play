@@ -1770,7 +1770,7 @@ function idolMoveOffers(s) {
   if (trackOn(s, 'agency') || agencyContract(s) || (trackOn(s, 'solo') && s.tracks.solo.st === 'signed')) return [];
   // 내 팬 · 등급이 클수록 큰 회사에서 연락이 온다
   const top = mf >= 3e5 || jt >= 4 ? 3 : mf >= 4e4 || jt >= 2 ? 2 : 1;
-  const P = AGENCIES.filter(x => x.kind === 'music' && x.id !== t.ag && !x.soloOnly && x.mkt !== 'us' && x.tier <= top && (x.mkt !== 'jp' || lv(p, 'jp') >= (x.needJp || 0)));
+  const P = AGENCIES.filter(x => x.kind === 'music' && !x.off && x.id !== t.ag && !x.soloOnly && x.mkt !== 'us' && x.tier <= top && (x.mkt !== 'jp' || lv(p, 'jp') >= (x.needJp || 0)));
   const near = L => L.filter(x => x.tier >= top - 1), out = [];
   if (a <= 26 && U.chance(0.25 + top * 0.1)) { const L = near(P); if (L.length) out.push({ ag: U.pick(L).id, k: 'group' }); }
   if (!trackOn(s, 'solo') && (has(p, 'vocal') || has(p, 'rap')) && U.chance(0.15 + top * 0.15)) { const L = near(P).filter(x => !out.some(o => o.ag === x.id)); if (L.length) out.push({ ag: U.pick(L).id, k: 'solo', type: bestSoloType(s) }); }

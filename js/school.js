@@ -765,7 +765,7 @@ function schAud(s) {
     const sc = s.w.S[id];
     for (const p of sc.pa) {
       const a = p.startsWith('ag:') ? AG[p.slice(3)] : null;
-      if (!a || a.kind !== 'music' || a.mkt !== 'kr' || tpMine(s, a)) continue;
+      if (!a || a.off || a.kind !== 'music' || a.mkt !== 'kr' || tpMine(s, a)) continue; // v354: 빈 자리 빼고
       for (const g of ['여', '남']) {
         const n = Math.min(SCH_AU.n - (D[id + '.' + a.id + '.' + g] || 0), tpSeats(s, a) - (R[a.id + '.' + g] || 0));
         if (n > 0) for (const r of tpPick(s, 'idol', g, n, a.tier, SCH_AU.h, r => !!r.hs && r.hs[0] === id && ys - r.hs[2] >= 0 && ys - r.hs[2] <= 2, null, a.mkt, true)) schJoin(s, r, a, 0, sc, R);
@@ -808,7 +808,7 @@ function schCur(s, r, x) { const h = r && r.hs; if (!h || !schOn(s)) return null
 const SCH_CS = { p: [0.6, 0.45, 0.3, 0.2], sh: 0.15, ex: 0.1, t: [0, 0.6, 0.8, 1], pa: 2, ac: 0.5, ct: ['sg', 'dc'], d: ['pm', 'pd', 'bm'] };
 function schCast(s, L, how) {
   if (!tpOn(s) || !L.length) return;
-  const y = calY(s), ys = schYr(s), A = AGENCIES.filter(a => a.kind === 'music' && a.mkt === 'kr' && !tpMine(s, a)), R = schAgHave(s);
+  const y = calY(s), ys = schYr(s), A = AGENCIES.filter(a => a.kind === 'music' && a.mkt === 'kr' && !a.off && !tpMine(s, a)), R = schAgHave(s);
   for (const [r, why] of L) {
     const a0 = y - r.by;
     if (r.k !== 'idol' || r.ag || r.m || s.people[r.id] || a0 < TP.age.idol[0] || a0 > TP.age.idol[1]) continue;
@@ -1321,7 +1321,7 @@ function meSchAudL(s) {
   const x = meSchNow(s);
   if (!x || !tpOn(s)) return [];
   //   그 회사 오디션을 본 지 1년이 안 됐거나 말이 안 되면 빼고 (보통 오디션과 같게 — 켄고 검수)
-  return (x.sc.pa || []).map(p => p.startsWith('ag:') ? AG[p.slice(3)] : null).filter(a => a && a.kind === 'music' && a.mkt === 'kr' && !tpMine(s, a) && !agCut(s, a.id) && !(s.cd['aud_' + a.id] > s.t) && langOK(s, a)).sort((a, b) => b.tier - a.tier);
+  return (x.sc.pa || []).map(p => p.startsWith('ag:') ? AG[p.slice(3)] : null).filter(a => a && !a.off && a.kind === 'music' && a.mkt === 'kr' && !tpMine(s, a) && !agCut(s, a.id) && !(s.cd['aud_' + a.id] > s.t) && langOK(s, a)).sort((a, b) => b.tier - a.tier);
 }
 // 붙을 가능성: 회사마다 아이돌 오디션과 같은 식 (idolAudP) — 큰 회사부터 보고 처음 붙은 곳에서 연락이 온다
 function meSchAudP(s, L) { let q = 1; for (const a of L) q *= 1 - U.clamp(idolAudP(s, a), 0, 1); return 1 - q; }

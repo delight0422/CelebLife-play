@@ -47,7 +47,7 @@ const NPC_AG0 = ['루멘 엔터', '하늘소리', '블루도어', '스튜디오 
 const NPC_AGK = { idolg: 'music', solo: 'music', band: 'music', actor: 'actor', variety: 'actor', voice: 'actor', vtuber: 'vtuber', model: 'actor', webtoon: 'cp', webnovel: 'cp' };
 //   소속 회사를 부르는 말 (소식 글 — 작가는 CP사)
 function npcAgW(n) { return NPC_AGK[n.f] === 'cp' ? 'CP사' : '소속사'; }
-function npcAgs(f) { const k = NPC_AGK[f]; return k ? AGENCIES.filter(a => a.kind === k && a.mkt === 'kr') : []; }
+function npcAgs(f) { const k = NPC_AGK[f]; return k ? AGENCIES.filter(a => a.kind === k && a.mkt === 'kr' && !a.off) : []; } // v354: 빈 자리 빼고
 // 새 소속: not(지금 소속)이 아닌 곳. 지금 소속이 없으면 회사로 옮긴다. 내가 대표로 있는 회사(tpMine)로는 들어오지 않는다
 // v351: n — 옮기는 사람 (회사마다 운영 성향 · 헤드헌터 설득력 · 평판으로 데려가는 무게 — worldco.js wcoAgW). 없으면 인기 40으로 본다
 function npcAgPick(s, f, not, n) { const A = npcAgs(f).filter(a => a.n !== not && !tpMine(s, a)); if (!A.length) return npcAgs(f).length ? '소속 없음' : ''; return not !== '소속 없음' && U.chance(0.25) ? '소속 없음' : U.wpick(A, a => npcAgWt(s, a, n)).n; }
@@ -1274,7 +1274,7 @@ function tpTake(s, ids) {
 function tpMine(s, a) { return !!(s && s.tracks && trackOn(s, 'agency') && s.tracks.agency.name === a.n); }
 // v298: 일본 · 미국 음악 기획사도 (그 나라 지망생을 데려가고 트레이너가 가르친다 — 업계 데뷔는 한국만, tpDebut)
 //   v353: 한국 기획사는 지금 크기 차례로 (1월 평가로 크기가 바뀌어도 큰 회사가 먼저 — 조언자. 처음 차례는 그대로) · 해외는 그 뒤에 예전 차례
-function tpAgs(s) { const L = AGENCIES.filter(a => a.kind === 'music' && !tpMine(s, a)); return L.filter(a => a.mkt === 'kr').sort((a, b) => b.tier - a.tier).concat(L.filter(a => a.mkt !== 'kr')); }
+function tpAgs(s) { const L = AGENCIES.filter(a => a.kind === 'music' && !a.off && !tpMine(s, a)); return L.filter(a => a.mkt === 'kr').sort((a, b) => b.tier - a.tier).concat(L.filter(a => a.mkt !== 'kr')); }
 // init: 처음 만들 때 · 예전 저장 — 자리를 다 채우고, 들어간 달을 지난 2년 반 사이로 섞는다
 // v304: 재학생이 연습생이 되면 그 학교 au에 (school.js schAgIn — 길 4 기획사 오디션. 처음 채우기는 빼고)
 function tpAgTake(s, a, init) {
@@ -1301,7 +1301,7 @@ function tpEyeOf(s, a) { return typeof wcoEye === 'function' ? wcoEye(s, 'ag:' +
 // v295: 그 회사 트레이너는 일을 그만두고 세계에 남는다 (같은 자리에 생긴 새 회사가 다음 달에 트레이너를 데려온다 — 그 사람일 수도 있다)
 function tpAgGone(s, id, old) {
   //   v323: 버츄얼 소속사 기수 명단
-  vrAgGone(s, id);
+  vrAgGone(s, id, old);
   if (tpOn(s)) { for (const r of s.tp.L) if (r.ag === id) { delete r.ag; delete r.am; } tpTrOut(s, id, old); }
   if (npcOn(s)) for (const n of s.npc.L) if (n.ag === old) { n.ag = npcAgPick(s, n.f, old, n); npcCtMove(s, n); }
 }
@@ -2020,7 +2020,7 @@ function wYear(s) {
   //   v327: 세상을 떠난 진짜 사람 (부모님 · 예전 주인공)
   wPeopleDie(s, y);
   wJobY(s, y);
-  for (const a of AGENCIES) if (a.kind === 'music') A[a.n] = a;
+  for (const a of AGENCIES) if (a.kind === 'music' && !a.off) A[a.n] = a;
   if (npcOn(s)) for (const n of s.npc.L) NB[n.id] = n;
   // 자라기 · 강사 일의 난수도 세계 번호 · 그해로 정한다 (npcSeeded — 다른 난수의 차례를 바꾸지 않고 같은 해를 다시 굴려도 같게. 켄고 검수: 게임 난수를 썼다)
   npcSeeded(w.id + ':wy:' + y, () => {
@@ -2564,11 +2564,11 @@ function vrAdd(s, ag, r, gen, y) {
   if (typeof mktBNewSb === 'function') { if (y >= calY(s)) r.sb = mktBNewSb(s, r, ag); else mktBEnsureSb(s, r); }
 }
 // 명단에서 뺀다 — why 'out' 졸업 (은퇴한 사람 st 1), 'die' 세상을 떠남. 진짜 사람이 된 선배는 졸업 (x.vi.gone — 합방 상대에서 빠진다)
-function vrEnd(s, r, y, why) {
+function vrEnd(s, r, y, why, n) { // n: 회사 이름 (문을 닫은 회사 — 이름이 바뀌기 전 이름. v354)
   const L = s.w.vr && s.w.vr[r.va];
   if (L) { const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); }
   //   v340: 여섯째 칸 — 졸업할 때 구독자
-  (r.vh = r.vh || []).push([r.vy, y, r.va, r.vg, r.vn, Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
+  (r.vh = r.vh || []).push([r.vy, y, r.va, r.vg, r.vn, Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0), n || (AG[r.va] ? AG[r.va].n : '')]); // v354: 그때 회사 이름 (자리가 비거나 다른 회사가 열려도 그대로)
   const x = s.people[r.id], t = typeof viT === 'function' ? viT(s) : null;
   if (x && x.vi && x.vi.ag === r.va && !x.vi.gone) {
     x.vi.gone = y; if (x.ind && !x.coT) x.job = '은퇴';
@@ -2656,10 +2656,10 @@ function vrYear(s, y) {
   if (t && (t.st === 'active' || t.st === 'prep') && AG[t.corp]) t.seniorN = vrSenN(s, AG[t.corp], t.gen);
 }
 // 버츄얼 소속사가 문을 닫으면 (game.js coBust → tpAgGone): 명단 사람은 모두 졸업 (은퇴), 그 자리의 새 회사는 0기부터 (켄고 검수: 이름만 바뀌고 명단 · 기수가 새 회사로 이어졌다)
-function vrAgGone(s, id) {
+function vrAgGone(s, id, n) {
   if (!vrOn(s) || !s.w.vr[id]) return;
   const y = calY(s), ag = AG[id];
-  for (const r of vrL(s, { id })) vrEnd(s, r, y, 'out');
+  for (const r of vrL(s, { id })) vrEnd(s, r, y, 'out', n);
   s.w.vgn[id] = 0;
   //   v353: 새 회사는 다음 1월에 첫 기수 (예전에는 첫 기수까지 3년쯤 비어 있어 1월 평가의 빈 회사로 다시 문을 닫았다) — 기수 셈은 0 그대로 두고 (그 전에 들어가면 1기),
   //   기준 해를 옮겨 다음 해에 1이 되게 (Codex 검수: 셈을 1부터 두면 첫 1월 전에 들어간 나는 2기였다)

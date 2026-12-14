@@ -8,7 +8,8 @@
 // MCN 크기별 도움: 성장(채널 매력에 더한다) · 유료 광고 영상 · 논란 피해를 줄이는 몫
 // 편집은 MCN 편집팀의 실제 사람이 맡는다 (피드백 24: 무료 · 피드백 25: 정해진 사람들)
 const MCN_HELP = { grow: [0, 2, 3.5, 5], ppl: [0, 0.15, 0.25, 0.35], shield: [0, 0.15, 0.25, 0.35] };
-function mcnAgencies() { return AGENCIES.filter(a => a.kind === 'mcn'); }
+// v354: all — 빈 자리 (game.js coIsOff)까지 (불러올 때 회사마다 지원 항목을 만드는 곳만 — 지원 항목은 gateApplies가 빈 자리면 숨긴다)
+function mcnAgencies(all) { return AGENCIES.filter(a => a.kind === 'mcn' && (all || !a.off)); }
 // MCN 크기는 판마다 따로 자란다 (s.mcnCo[id].tier). 아직 한 번도 얽힌 적 없는 MCN은 처음 크기 그대로
 function mcnTierOf(s, id) { return s && s.mcnCo && s.mcnCo[id] ? s.mcnCo[id].tier : (AG[id] || { tier: 1 }).tier; }
 function mcnTierT(s, t) { return t && t.mcn ? mcnTierOf(s, t.mcn.id) : 0; }
@@ -106,8 +107,8 @@ function mcnBlock(s) {
 const MCN_FIT = { '게임 특화': ['게임 방송'], '라이프스타일': ['브이로그', '먹방'], '먹방·일상': ['먹방', '브이로그'], '교육·리뷰': ['리뷰'], '숏폼': ['숏폼 밈', '챌린지'] };
 function mcnFit(s, ag) { const t = s.tracks.youtube, c = ag.con; if (c === '버튜버 전문') return t.mode === 'vt' ? 1.8 : 0.7; if (c === '해외 진출') return ytMk(t) !== 'kr' ? 1.8 : 0.7; const L = MCN_FIT[c]; return !L ? 1 : L.includes(t.cat) ? 1.8 : 0.7; }
 function mcnJoinP(s, ag) { return U.clamp((0.3 + Math.log10(Math.max(1, s.tracks.youtube.subs) / ag.min) * 0.45) * mcnFit(s, ag), 0.05, 0.95); }
-for (const ag of mcnAgencies()) JOB_APPLY.push({
-  id: 'mcn_join_' + ag.id, trk: 'youtube', g: '▶️ 스트리머', get n() { return `${ag.n} 가입 신청 (MCN)`; }, get tag() { return agTag(ag, mcnTierOf(S, ag.id)); },
+for (const ag of mcnAgencies(true)) JOB_APPLY.push({
+  id: 'mcn_join_' + ag.id, co: ag, trk: 'youtube', g: '▶️ 스트리머', get n() { return `${ag.n} 가입 신청 (MCN)`; }, get tag() { return agTag(ag, mcnTierOf(S, ag.id)); },
   show: s => trackOn(s, 'youtube') && s.tracks.youtube.st === 'active' && !s.tracks.youtube.mcn,
   h: s => `구독자 ${fmtFans(ag.min)}부터 · 수익의 ${pctN(mcnCutMe(s, ag))}를 MCN이 가져간다${s.tracks.youtube.subs >= ag.min ? ` · 받아 줄 가능성 ${fmtPct(mcnJoinP(s, ag))}` : ''} · 결과는 다음 달`,
   ok: s => !mcnBlock(s) && s.tracks.youtube.subs >= ag.min && !(s.cd['mcn_' + ag.id] > s.t) && !hasQ(s, 'mcn_res'),
@@ -115,8 +116,8 @@ for (const ag of mcnAgencies()) JOB_APPLY.push({
   run: s => { s.cd['mcn_' + ag.id] = s.t + 12; queueEv(s, 'mcn_res', 1, { ag: ag.id, p: mcnJoinP(s, ag) }); return `${ag.n}에 가입 신청을 했다.`; },
 });
 // MCN 편집팀 (피드백 24): 편집자가 MCN에 들어가 소속 스트리머·버튜버 영상을 편집한다 (영상 제작사 편집팀과 같은 직원 계약)
-for (const ag of mcnAgencies()) JOB_APPLY.push({
-  id: 'editor_mcn_' + ag.id, trk: 'editor', g: '🎞️ 편집자', get n() { return `${ag.n} 편집팀 채용 (MCN)`; }, get tag() { return `월급 ${fmtWon(EDIT_SAL[mcnTierOf(S, ag.id)] * 1e4)}`; },
+for (const ag of mcnAgencies(true)) JOB_APPLY.push({
+  id: 'editor_mcn_' + ag.id, co: ag, trk: 'editor', g: '🎞️ 편집자', get n() { return `${ag.n} 편집팀 채용 (MCN)`; }, get tag() { return `월급 ${fmtWon(EDIT_SAL[mcnTierOf(S, ag.id)] * 1e4)}`; },
   show: s => !(trackOn(s, 'editor') && s.tracks.editor.mode === 'emp') && age(s) >= 20,
   h: s => lv(me(s), 'edit') >= 30 ? `소속 스트리머·버튜버 영상을 편집한다 · 합격 가능성 ${fmtPct(audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[mcnTierOf(s, ag.id)]))} · 결과는 다음 달` : '영상 편집이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'edit') >= 30 && !hasQ(s, 'edit_res') && !(s.cd['editm_' + ag.id] > s.t),

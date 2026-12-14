@@ -9,8 +9,10 @@ const ANIME_COS = [
   { n: '스튜디오 반디', tier: 2, con: '판타지 액션' }, { n: '모모 애니웍스', tier: 2, con: '일상·코미디' }, { n: '아크라이트 스튜디오', tier: 2, con: 'SF' },
   { n: '스튜디오 조약돌', tier: 1, con: '웹 애니' }, { n: '스케치북 스튜디오', tier: 1, con: '광고·게임 영상' }, { n: '꿈틀 애니메이션', tier: 1, con: '숏폼 애니' },
 ];
-function aniCoOf(tier) { return U.pick(ANIME_COS.filter(x => x.tier === tier)); }
-function aniCoTier(n) { const x = ANIME_COS.find(c => c.n === n); return x ? x.tier : 1; }
+// v354: 예비 자리 셋 (ani:9 ~ ani:11)
+for (let i = ANIME_COS.length; i < 12; i++) ANIME_COS.push({ n: '∅ani:' + i, tier: 1, con: '웹 애니', res: 1, off: 1 });
+function aniCoOf(tier) { const L = ANIME_COS.filter(x => !x.off); return U.pick(L.filter(x => x.tier === tier).length ? L.filter(x => x.tier === tier) : L); }
+function aniCoTier(n) { const x = ANIME_COS.find(c => !c.off && c.n === n); return x ? x.tier : 1; }
 // v348: 성우 공채를 하는 방송사 · 채널은 합친 목록 (data.js DISTRIBUTORS의 vo)의 그 회사 그대로 — 순서는 예전 그대로 (성우 공채 voice_bc_N · 회사 열쇠 vo.N이 이 순서를 쓴다)
 //   예전 영화 채널의 처음 이름 (씨네웨이브)은 영화 배급사와 같아서 '시네마채널'로
 const VO_BCS = ['hbs', 'ktn', 'nuri', 'stv', 'poptoon', 'cinemach', 'starkids', 'pongdang', 'mallang'].map(id => DIST[id]);
@@ -170,7 +172,7 @@ NEGO.animator = empNego('animator', (s, d) => {
   return `${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
 });
 // 프리랜서 일감: 두세 곳 중 하나를 맡는다. 등급이 오를수록 큰 일이 들어온다
-function anClient(s, j) { return j.by === 'ad' ? U.pick(BRANDS).n : j.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(ANIME_COS.filter(x => x.tier <= 1 + Math.ceil(j.min / 2))).n; }
+function anClient(s, j) { return j.by === 'ad' ? U.pick(BRANDS).n : j.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(ANIME_COS.filter(x => !x.off && x.tier <= 1 + Math.ceil(j.min / 2))).n; } // v354: 빈 자리 빼고
 function anJobP(s, j, g) { const t = s.tracks.animator; return U.clamp(U.sig((animScore(s, g) + fitB(me(s), j.fit) + ANIM_POW[t.tier] * 3 + (g === (s.trendTV || {}).anime ? 3 : 0) - j.demand) / 6), 0.05, 0.95); }
 E({
   id: 'an_job', cat: '작화 일감', title: '작화 의뢰', tag: 'career',
@@ -446,7 +448,7 @@ E({
   text: s => `${s.tracks.voice.bc} 전속 성우 2년이 끝났다. 이제부터는 프리랜서로 일한다.`,
   ch: () => [{ t: '확인', f: s => { const t = s.tracks.voice; t.hist.push(`${t.bc} ${t.gi}기 전속 성우`); t.mode = 'free'; t.sal = 0; t.bc = ''; return '전속 기간이 끝나 프리랜서 성우가 되었다.'; } }],
 });
-function voClient(s, j) { return j.by === 'ad' ? U.pick(BRANDS).n : j.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : j.by === 'bc' ? (s.tracks.voice.mode === 'bc' ? s.tracks.voice.bc : U.pick(VO_BCS).n) : U.pick(ANIME_COS).n; }
+function voClient(s, j) { return j.by === 'ad' ? U.pick(BRANDS).n : j.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : j.by === 'bc' ? (s.tracks.voice.mode === 'bc' ? s.tracks.voice.bc : U.pick(VO_BCS).n) : U.pick(ANIME_COS.filter(x => !x.off)).n; }
 function voJobP(s, j) { const t = s.tracks.voice; return U.clamp(U.sig((voScore(s) + fitB(me(s), j.fit) + VO_POW[t.tier] * 3 - j.demand) / 6), 0.05, 0.95); }
 E({
   id: 'vo_job', cat: '성우 일감', title: '녹음 제안', tag: 'career',

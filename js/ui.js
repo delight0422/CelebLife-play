@@ -2817,7 +2817,7 @@ function orgKidN(c, p) { const nm = p.replace(/^\S+\s/, ''); return c.replace(` 
 // 소속을 남기기 전(예전 세이브)에 만난 사람: 관계와 만난 곳 글자로 짐작한다. 모르면 ''
 function orgGuess(s, n, job) {
   if (n.coT && coBase(n.coT)) return coBase(n.coT).n;
-  if (n.trainee && AG[n.trainee]) return AG[n.trainee].n;
+  if (n.trainee && AG[n.trainee] && !AG[n.trainee].off) return AG[n.trainee].n; // v354: 빈 자리 빼고
   const m = (n.met || '').match(/^(.+?) (편집팀|연습생 동기|연습생 \(내 제자\)|신인 \(내 제자\)|A&R팀|선배|\d+기 데뷔 준비|합방|합작)$/);
   if (m) return m[1];
   if (['멤버', '전 멤버'].includes(n.rel)) { if (job === 'band') { const b = (s.tracks.band || {}).b; return b && b.name ? `밴드 「${b.name}」` : ''; } return (s.tracks.idol || {}).agN || ''; }

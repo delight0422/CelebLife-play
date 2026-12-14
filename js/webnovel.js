@@ -19,7 +19,7 @@ const WB_PLATS = {
 function wbPlat(id, n) { return WB_PLATS[id].find(x => x.n === n) || WB_PLATS[id][2]; }
 function wbPlatOf(id, tier) { return WB_PLATS[id].find(x => x.tier === tier); }
 // CP사 9곳 (크기마다 3곳, 컨셉 있음)은 js/data.js의 AGENCIES (kind 'cp'). 팀(편집부 · 어시스턴트팀)은 js/work.js의 회사 직원 규칙으로 만든다
-function cpList() { return AGENCIES.filter(a => a.kind === 'cp'); }
+function cpList(all) { return AGENCIES.filter(a => a.kind === 'cp' && (all || !a.off)); } // v354: all — 빈 자리까지 (불러올 때 지원 항목을 만드는 곳만)
 
 // 직업마다 다른 값: len 작품 하나에 드는 개월(연재 작업을 넣은 달), ep 한 달에 올리는 화 수, mg 정식 연재 원고료(만 원, 등급별), rate 독자 한 명이 한 달에 내는 유료 결제(원)
 // promo 자유 연재에서 정식 연재 제안이 오기 시작하는 독자 수, UP 등급 문턱 (맨 위는 tal 재능이 min 이상)
@@ -329,7 +329,7 @@ const WB_CP_THR = [0, 40, 48, 56];
 // 투고: 공모전이 아니라 CP사에 원고(웹툰은 포트폴리오)를 보내 전속 계약을 맺자고 하는 것. 실력 · 작가 등급 · 지난 대표작 · 지금 연재작 독자 수를 본다
 function wbCpSc(s, id) { const t = s.tracks[id], on = trackOn(s, id); return wbScore(s, id) + WB_POW[t.tier || 0] * 3 + (t.best ? Math.log10(1 + t.best.peak / 1000) * 3 : 0) + (on && t.w ? Math.log10(1 + t.w.readers / 1000) * 2 : 0); }
 function wbCpP(s, id, ag) { if (typeof ag === 'number') ag = cpList().find(a => a.tier === ag); return audP(coFocusT(s, 'cp', ag.con, wbCpSc(s, id), id, { id }), WB_CP_THR[ag.tier] + coCutT('cp', ag.con, id)); } // v235: 웹툰만 · 웹소설만 뽑는 CP사는 다른 쪽 지원자의 문턱이 높다 (game.js CO_FIT)
-for (const id of WB_IDS) for (const ag of cpList()) {
+for (const id of WB_IDS) for (const ag of cpList(true)) {
   const W = WB[id];
   JOB_APPLY.push({
     id: `${id}_cp_${ag.id}`, coKey: ag.id, pos: `${W.n.replace(/ 작가$/, '')} 투고`, trk: id, g: `${W.ic} ${W.n}`, get n() { return `${ag.n} 투고`; }, get tag() { return `${TIER_N[ag.tier]} · CP 몫 ${pctN(ag.cut)}`; },
@@ -407,7 +407,7 @@ E({
     if (!w || !left.length) { d.skip = true; return; }
     d.kind = U.pick(left); d.title = w.title;
     const I = WB_IP[d.kind];
-    d.by = I.by === 'ani' ? aniCoOf(w.peak >= 1e6 ? 3 : U.pick([1, 2])).n : I.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(PROD_COS).n;
+    d.by = I.by === 'ani' ? aniCoOf(w.peak >= 1e6 ? 3 : U.pick([1, 2])).n : I.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(PROD_COS.filter(x => !x.off)).n; // v354: 빈 자리 빼고
     d.price = Math.round(I.base * Math.sqrt(w.peak / WB_IP_MIN) * U.fl(0.8, 1.2) / 1e6) * 1e6;
   },
   text: (s, d) => { const t = s.tracks[d.id]; return `${d.by}에서 ${WB[d.id].sn} 「${d.title}」을 ${josa(d.kind, '으로')} 만들고 싶다며 판권을 사겠다고 한다. 판권료 ${fmtWon(d.price)}${t.cp ? ` (CP 몫 ${pctN(t.cut)}를 뗀다)` : ''}.`; },

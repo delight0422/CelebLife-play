@@ -641,6 +641,18 @@ const AGENCIES = [
   { id: 'cp_bluebird', n: '파랑새 스토리', tier: 1, mkt: 'kr', kind: 'cp', cut: 0.3, con: '로맨스' },
   { id: 'cp_ink', n: '먹물 스튜디오', tier: 1, mkt: 'kr', kind: 'cp', cut: 0.3, con: '웹소설 전문' },
 ];
+// v354 (14-7): 예비 자리 — 분야마다 회사 수가 늘 수 있는 만큼 (위 한도 − 처음 수: worldco.js WCO_LIM). 처음엔 비어 있고 (off — 저장은 game.js s.coOff), 세계 사람이 새 회사를 세우면 연다 (coOpen1)
+//   이름은 빈 자리 표시 (∅ + 자리 열쇠 — 어디에도 보이면 안 되는 값이라 봇이 새는 곳을 찾는다). 크기 · 문턱 · 몫 · 특징은 그 분야 소형 처음 값 (열 때 새 회사의 값으로 — coTierApply)
+//   분야 · 시장마다 맨 뒤에 붙인다 (자리 열쇠 ag:id는 바뀌지 않는다). 문을 닫아 비는 자리는 처음 자리여도 같다
+const CO_RES = [
+  ['mu_r', 4, { tier: 1, eq: 1, thr: 19, mkt: 'kr', kind: 'music', cut: 0.5, plan: 40, con: '신인 발굴' }],
+  ['ac_r', 3, { tier: 1, thr: 15, mkt: 'kr', kind: 'actor', cut: 0.2, con: '신인 육성' }],
+  ['vt_r', 3, { tier: 1, thr: 18, mkt: 'kr', kind: 'vtuber', cut: 0.4, con: '게임 방송' }],
+  ['vt_jp_r', 2, { tier: 1, thr: 18, mkt: 'jp', kind: 'vtuber', cut: 0.4, needJp: 30, con: '일본 활동' }], // 사용자: 일본 버츄얼 기획사 "1~3곳까지 있을 수 있도록"
+  ['mc_r', 3, { tier: 1, mkt: 'kr', kind: 'mcn', cut: 0.25, min: 2000, con: '먹방·일상' }],
+  ['cp_r', 3, { tier: 1, mkt: 'kr', kind: 'cp', cut: 0.3, con: '신인 발굴' }],
+];
+for (const [p, n, o] of CO_RES) for (let i = 1; i <= n; i++) AGENCIES.push(Object.assign({ id: p + i, n: '∅ag:' + p + i, res: 1, off: 1 }, o));
 const AG = Object.fromEntries(AGENCIES.map(a => [a.id, a]));
 // 회사 이름 옆 꼬리표: 크기 · 컨셉 (피드백 26: 컨셉은 지금은 이름표뿐이고, 무엇이 달라지는지는 12단계 직업별 디테일에서 정한다)
 function agTag(ag, tier) { return `${TIER_N[tier || ag.tier]}${ag.con ? ' · ' + ag.con : ''}`; }

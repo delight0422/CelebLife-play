@@ -108,14 +108,14 @@ function coSplit(tk) { tk = String(tk); const i = tk.lastIndexOf('#'); return i 
 function coKindOf(key) { key = coSplit(key)[0]; const m = key.match(/^(prod|song|ani|bc|uni|acad|ol):/); return m ? m[1] : (AG[key] || {}).kind || ''; }
 // 같은 종류 회사들 (차례 = 목록 차례. 작곡팀은 크기가 없어서 차례대로 소형 · 중형 · 대형을 돌려 쓴다)
 function coList(kind) {
-  if (kind === 'prod') return (typeof PROD_COS !== 'undefined' ? PROD_COS : []).map(x => ({ key: 'prod:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
+  if (kind === 'prod') return (typeof PROD_COS !== 'undefined' ? PROD_COS : []).filter(x => !x.off).map(x => ({ key: 'prod:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
   if (kind === 'song') return (typeof TEAMS !== 'undefined' ? TEAMS : []).map((n, i) => ({ key: 'song:' + n, n, tier: i % 3 + 1, mkt: 'kr' }));
-  if (kind === 'ani') return (typeof ANIME_COS !== 'undefined' ? ANIME_COS : []).map(x => ({ key: 'ani:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
+  if (kind === 'ani') return (typeof ANIME_COS !== 'undefined' ? ANIME_COS : []).filter(x => !x.off).map(x => ({ key: 'ani:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
   if (kind === 'bc') return (typeof VO_BCS !== 'undefined' ? VO_BCS : []).map(x => ({ key: 'bc:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
   if (kind === 'uni') return (typeof UNIS !== 'undefined' ? UNIS : []).map(x => ({ key: 'uni:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
   if (kind === 'acad') return (typeof TU_ACADS !== 'undefined' ? TU_ACADS : []).map(x => ({ key: 'acad:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
   if (kind === 'ol') return (typeof TU_OLS !== 'undefined' ? TU_OLS : []).map(x => ({ key: 'ol:' + x.n, n: x.n, tier: x.tier, mkt: 'kr' }));
-  return AGENCIES.filter(a => a.kind === kind).map(a => ({ key: a.id, n: a.n, tier: a.tier, mkt: a.mkt }));
+  return AGENCIES.filter(a => a.kind === kind && !a.off).map(a => ({ key: a.id, n: a.n, tier: a.tier, mkt: a.mkt }));
 }
 function coBase(key) { key = coSplit(key)[0]; const kind = coKindOf(key); return CO_TEAMS[kind] ? coList(kind).find(x => x.key === key) || null : null; }
 function coTeamDef(tk) { const [k, id] = coSplit(tk); return (CO_TEAMS[coKindOf(k)] || []).find(x => x.id === id) || null; }

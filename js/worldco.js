@@ -168,7 +168,11 @@ const WCO_TDD = [
   ['요즘 긴축 중 · 확장 중', '돈이 붙는 업계 회사 (기획사 · 버츄얼 기획사 · MCN · 배우 · 모델 소속사 · CP사 · 영상 · 애니 제작사)는 해마다 1월에 지난해 장부를 같은 분야 회사들과 견준다. 손해가 크거나 적자가 이어져 돈이 마르면 긴축 (오디션 · 영입 · 대작 · 영화 홍보 · 정기 교육을 줄인다 — 있는 사람은 내보내지 않는다), 남는 게 많고 돈이 넉넉하면 확장. 대표가 유능할수록 그때를 잘 알아챈다'],
   ['회사 커짐 · 줄어듦', '해마다 1월에 지난해 장부 · 평판 · 소속 인물 (제작사는 작품)을 같은 분야 회사들과 견준다. 잘 벌고 평판 · 자본이 넉넉하면 한 단계 커지고, 적자가 이어지거나 평판이 크게 떨어지면 한 단계 줄어든다 · 줄어도 이미 있는 연습생 · 소속 인물은 내보내지 않는다 · 공격 투자형 · 유행형은 커지기도 줄기도 쉽고, 안정형 · 저비용형은 덜 크지만 잘 버틴다 · 대표가 유능할수록 잘 크고 덜 준다'],
   ['파산 · 폐업', '회사의 빚이 한도 (소형 5억 · 중형 20억 · 대형 80억 원 — 영상 · 애니 제작사는 그 크기 작품 한 편 제작비)를 넘고 적자가 이어지면 문을 닫는다. 중형 · 대형은 먼저 한 단계 줄고 한 해 동안 다시 일어설 기회를 얻는다 · 만드는 작품이 있는 제작사는 공개를 기다린다 · 소속이 3년 넘게 텅 빈 소형 회사도 문을 닫는다 · 남은 빚은 회사와 함께 사라진다'],
-  ['새 회사', '문을 닫은 회사 자리에는 세계에 사는 사람 (은퇴한 가수 · 배우 · 작가 · 버츄얼 아이돌 · 크리에이터, 프로듀서 · 감독 · 애니메이터, 전 대표 · 경영인)이 새 회사를 세운다. 보통 소형이고 아주 이름난 사람은 중형으로 시작하기도 한다 · 세운 사람이 대표가 되고, 그 사람의 경영 성향이 회사의 운영 성향이 된다 · 사업을 해 본 적 없는 사람은 사업 실력이 낮게 시작해 일하며 는다'],
+  ['회사 수', '분야마다 회사 수가 늘고 준다 (기획사 12~24곳 · 배우 · 모델 소속사 · 버츄얼 기획사 · MCN · CP사 · 영상 · 애니 제작사 5~12곳 · 일본 버츄얼 기획사 1~3곳). 문을 닫은 회사의 자리는 한동안 비어 있다가 새 회사가 들어선다 · 그 분야 회사가 너무 적어지거나 그 크기의 마지막 회사가 문을 닫으면 그 자리에 바로 새 회사가 선다 · 학원 · 인강 회사 · 해외 음악 기획사 · 방송사 · OTT · 배급사는 수가 그대로다'],
+  ['그냥 생기는 회사', '다른 회사가 망하지 않아도 해마다 1월에 새 회사가 생길 수 있다. 그 분야에 흑자 회사가 많을수록, 처음보다 회사가 적을수록 (MCN은 소속 없는 크리에이터가 많을수록), 회사 수가 아직 넉넉하지 않을수록, 세울 만한 이름난 사람 · 실력자가 있을수록 잘 생긴다 · 세계 모두 한 해 세 곳까지'],
+  ['독립', '중형 · 대형 회사에서 5년 넘게 일한 실력 좋은 헤드헌터 · 마케터 · 기획사 트레이너는 회사를 나와 같은 분야에 새 회사를 세우기도 한다 · 다니던 회사는 그 자리에 새 사람을 들인다'],
+  ['문 닫은 회사', '최근 문을 닫은 40곳은 검색 창 회사 목록 맨 아래에서 볼 수 있다 (문을 닫을 때의 크기 · 평판 · 자본금 · 대표 · 소속)'],
+  ['새 회사', '새 회사는 세계에 사는 사람 (은퇴한 가수 · 배우 · 작가 · 버츄얼 아이돌 · 크리에이터, 프로듀서 · 감독 · 애니메이터, 전 대표 · 경영인, 큰 회사에서 독립한 직원)이 세운다. 이름값 · 실력이 높을수록 훨씬 자주 세운다 · 보통 소형이고 아주 이름난 사람은 중형으로 시작하기도 한다 · 세운 사람이 대표가 되고, 그 사람의 경영 성향이 회사의 운영 성향이 된다 · 사업을 해 본 적 없는 사람은 사업 실력이 낮게 시작해 일하며 는다'],
   ['대표 · 헤드헌터 · 마케터', '실력이 높을수록 효과가 가파르게 커진다 · 헤드헌터와 대표의 스카우트 실력이 오디션의 눈이 되고, 헤드헌터가 좋으면 영입에서 이기고 감독 · 작가를 더 잘 고른다 · 해마다 일하며 자란다'],
   ['방송사 · OTT · 배급사', '같은 크기 가운데 운영 성향에 맞는 작품과 최근 함께 흥행한 제작사의 작품을 먼저 받는다'],
   ['웹툰 · 웹소설 원작', '유행형 · 안정형 · 공격 투자형 제작사는 업계 웹툰 · 웹소설을 원작으로 자주 고르고, 완성도형은 오리지널을 주로 만든다 · 판권료는 그 작가의 CP사가 계약 몫만큼 받는다'],
@@ -212,12 +216,13 @@ function wcoSlot(k) {
 //   v347: 댄스팀은 회사가 아니다 (WCO_NOT)
 const WCO_NOT = { dance: 1 };
 //   v348: 작품을 거는 곳 (웹 플랫폼은 빼고 — 사용자: 돈은 붙이지 않고 기록 · 평판 · 대표 · 헤드헌터 · 마케터만)
-function wcoKeys() { return AGENCIES.filter(a => !WCO_NOT[a.kind]).map(a => 'ag:' + a.id).concat(PROD_COS.map((x, i) => 'prod:' + i), ANIME_COS.map((x, i) => 'ani:' + i), TU_COS.map((x, i) => 'tu:' + i), DISTRIBUTORS.filter(d => d.ch !== 'web').map(d => 'dist:' + d.id)); }
+//   v354: 빈 자리 (game.js coIsOff — o.off)는 빼고 (wcoEnsure가 기록을 다시 만들지 않게)
+function wcoKeys() { const on = (L, p) => L.map((x, i) => x.off ? null : p + ':' + i).filter(Boolean); return AGENCIES.filter(a => !WCO_NOT[a.kind] && !a.off).map(a => 'ag:' + a.id).concat(on(PROD_COS, 'prod'), on(ANIME_COS, 'ani'), TU_COS.map((x, i) => 'tu:' + i), DISTRIBUTORS.filter(d => d.ch !== 'web').map(d => 'dist:' + d.id)); }
 // 회사 이름 → 자리 열쇠
 function wcoKeyOf(n) {
   if (!n) return null;
-  for (const a of AGENCIES) if (a.n === n) return WCO_NOT[a.kind] ? null : 'ag:' + a.id;
-  for (const [p, L] of [['prod', PROD_COS], ['ani', ANIME_COS], ['tu', TU_COS]]) { const i = L.findIndex(x => x.n === n); if (i >= 0) return p + ':' + i; }
+  for (const a of AGENCIES) if (a.n === n && !a.off) return WCO_NOT[a.kind] ? null : 'ag:' + a.id;
+  for (const [p, L] of [['prod', PROD_COS], ['ani', ANIME_COS], ['tu', TU_COS]]) { const i = L.findIndex(x => x.n === n && !x.off); if (i >= 0) return p + ':' + i; }
   const D = DISTRIBUTORS.find(d => d.n === n && d.ch !== 'web');
   return D ? 'dist:' + D.id : null;
 }
@@ -255,6 +260,7 @@ function wcoEnsure(s) {
   if (typeof wOn !== 'function' || !wOn(s)) return null;
   if (!s.w.C) s.w.e353 = 1; // v353: 새 세계는 처음부터 새 고정비 (예전 저장의 빚을 다시 정하는 일 — wcoNewYear — 이 필요 없다)
   const C = s.w.C = s.w.C || {}, y = calY(s), add = wcoKeys().filter(k => !C[k] && wcoSlot(k));
+  for (const k in C) { const sl = wcoSlot(k); if (sl && sl.o.off) delete C[k]; } // v354: 빈 자리에 남은 기록은 지운다 (문을 닫을 때 지우지만 — 만일을 위해)
   //   v351: 예전 저장 — 지금 앉아 있는 대표는 그 성향으로 회사를 꾸려 온 사람 (경영 성향 = 회사 성향)
   if (!s.w.tdv) { s.w.tdv = 1; for (const k in C) { const c = C[k], r = c.ceo && s.w.P[c.ceo]; if (r && !r.td && c.td) r.td = c.td; } }
   if (!add.length) return C;
@@ -435,13 +441,14 @@ function wcoBack(s, k, y) {
 
 // ── 회사가 문을 닫으면 (game.js coBust — 이름을 바꾼 뒤): 대표 · 직원은 일자리를 잃고, 새 회사의 기록 · 사람 ──
 //   v353: fr — 그 자리에 새 회사를 세운 세계 사람 (wcoFoundPick — 대표로 앉는다. 회사의 운영 성향은 그 사람의 경영 성향)
-function wcoGone(s, k, old, fr) {
+function wcoGone(s, k, old, fr, sp) {
   const C = wcoOn(s) && s.w.C, c = C && C[k];
   if (!c) return;
   const y = calY(s);
   for (const seat of WCO_SEATS) if (c[seat]) wcoOut(s, k, c, seat, y, 'gone');
   C[k] = wcoRec(s, k, y, true);
   //   업계 명단 (프로듀서 · 감독 · 경영인 등)에서 나왔으면 그 빈자리를 바로 채운다 (1월 msFill과 같게 — 명단 수는 늘 그대로)
+  if (fr && sp && wcoAlive(s, fr.id)) wcoSpinOut(s, fr, sp, y); // v354: 현직에서 나와 세운 사람
   if (fr && wcoAlive(s, fr.id) && !fr.ps) { const ms = !!fr.sj; if (ms) msEnd(s, fr, y); wcoSit(s, k, 'ceo', fr, y); if (ms && typeof msFill === 'function') msFill(s, y); }
   const P = wcoPool(s, y);
   for (const seat of wcoSeatsOf(wcoSlot(k))) if (!C[k][seat]) wcoFill(s, k, seat, y, P, false);
@@ -1165,12 +1172,15 @@ function wcoMeIn(s, k) {
 }
 // 크기 구성 (분야 · 시장마다): n 크기마다 수 · b 처음에 있던 크기 · all 모두 · con 대형의 특징마다 수
 function wcoTierCnt(s) {
-  const D = coDefaults().tv, M = {};
+//   v354: 빈 자리는 세지 않는다 (off — 빈 자리 열쇠는 G.off에). 처음에 있던 크기 (b)는 예비 자리를 빼고
+  const DD = coDefaults(), D = DD.tv, M = {};
   for (const k in D) {
     const sl = wcoSlot(k);
     if (!sl || !wcoMoneyOK(sl)) continue;
-    const g = sl.kd + ':' + sl.mk, G = M[g] = M[g] || { n: [0, 0, 0, 0], b: {}, all: 0, con: {} };
-    G.n[sl.t]++; G.b[D[k].tier] = 1; G.all++;
+    const g = sl.kd + ':' + sl.mk, G = M[g] = M[g] || { n: [0, 0, 0, 0], b: {}, all: 0, con: {}, off: [], base: 0 };
+    if (!DD.res[k]) { G.b[D[k].tier] = 1; G.base++; }
+    if (sl.o.off) { G.off.push(k); continue; }
+    G.n[sl.t]++; G.all++;
     if (sl.t === 3 && sl.o.con) G.con[sl.o.con] = (G.con[sl.o.con] || 0) + 1;
   }
   return M;
@@ -1201,13 +1211,21 @@ function wcoTierSet(s, k, nt, M, T) {
   const W = sl.kd === 'vtuber' && s.w.vc && s.w.vc[o.id];
   if (W) { const p = W.g0 + (y - W.y0) * W.r; W.r = vrRate(nt); W.g0 = 0; W.y0 = y - (p + 1e-6) / W.r; }
   c.tm = [y, nt > t ? 1 : -1]; c.t0 = y;
+  //   v354 (봇이 찾음): 줄어든 기획사는 크기에 맞는 수의 막내 트레이너만 남긴다 (TP.trj — 가르치는 실력이 낮은 사람부터 회사를 나와 세계에 남는다)
+  const TA = nt < t && k.startsWith('ag:') && !wcoMine(s, k) && typeof tpTrIds === 'function' && s.tp && s.tp.at && s.tp.at[o.id];
+  if (TA) {
+    const J = [], tv = (r, tk) => (r.sk && r.sk[teachSk(tk)] ? r.sk[teachSk(tk)][0] : 0);
+    for (const tk of Object.keys(TA)) for (const i of tpTrIds(TA, tk).slice(1)) { const r = s.w.P[i]; if (r) J.push([r, tk]); }
+    J.sort((p, q) => tv(p[0], p[1]) - tv(q[0], q[1]));
+    for (let n = J.length - (TP.trj[nt] || 0); n > 0; n--) { const [r, tk] = J.shift(); tpTrEnd(s, r, y, o.n, true); tpTrSet(s, o.id, tk, tpTrIds(TA, tk).filter(i => i !== r.id).map(i => s.w.P[i]).filter(Boolean)); }
+  }
   //   Codex 검수: 내가 소속된 일 (연습생 · 가수 · 직원)의 회사 크기도 함께 (계약 몫 · 기간은 그대로). 회사 크기를 담는 일만 (배우 · 모델의 tier는 내 등급 — 조언자)
   if (k.startsWith('ag:')) for (const j of WCO_TRK_T) { const tr = s.tracks && s.tracks[j]; if (tr && tr.ag === o.id && tr.tier != null) tr.tier = nt; }
   if (T) T.push([k, t, nt]);
   WCO_TDC = null;
 }
 function wcoEvalYear(s) {
-  const C = s.w.C, y = calY(s), X = wcoIdxC(s), M = wcoTierCnt(s), Q = s.w.cq = s.w.cq || [], T = [];
+  const C = s.w.C, y = calY(s), X = wcoIdxC(s), M = wcoMPend(s, wcoTierCnt(s)), Q = s.w.cq = s.w.cq || [], T = [];
   npcSeeded(s.w.id + ':wcoev:' + y, () => {
     const G = {};
     for (const k in C) {
@@ -1224,6 +1242,7 @@ function wcoEvalYear(s) {
       for (const f of ['pr', 'rr']) L.slice().sort((a, b) => a[f] - b[f]).forEach((o, i) => { o[f + 'R'] = n > 1 ? i / (n - 1) : 0.5; });
       for (const o of U.shuffle(L.slice())) wcoEval1(s, o, y, X, M, Q, T);
     }
+    wcoOpenEval(s, y, M); // v354: 새 회사 (아래 한도 채우기 · 그냥 생기는 회사)
   });
   WCO_TDC = null;
   for (const [k, t, nt] of T) if (typeof coTierNews === 'function') coTierNews(s, k, t, nt);
@@ -1237,12 +1256,12 @@ function wcoEval1(s, o, y, X, M, Q, T) {
   //   파산 (빚이 한도를 넘고 지난해 적자 — 만드는 작품이 있는 제작사는 다음 해에)
   if (over && c.ly < 0) {
     if (mk) return;
-    if (c.br || (t === 1 && c.dl >= E.dl[pa ? 1 : 0])) { Q.push([k, 'bk', y]); return; }
+    if (c.br || (t === 1 && c.dl >= E.dl[pa ? 1 : 0])) { wcoQPush(M, Q, k, sl, t, 'bk', y); return; }
     if (t >= 2) { if (wcoTierOK(M, sl, t)) { wcoTierSet(s, k, t - 1, M, T); c.br = y; } else c.pf = 1; }
     return;
   }
   //   빈 회사 (소형)
-  if (t === 1 && old >= 3 && c.em >= E.em[0] && (c.em >= E.em[1] || U.chance(E.emP * (E.cl[c.td] || 1)))) { Q.push([k, 'em', y]); return; }
+  if (t === 1 && old >= 3 && c.em >= E.em[0] && (c.em >= E.em[1] || U.chance(E.emP * (E.cl[c.td] || 1)))) { wcoQPush(M, Q, k, sl, t, 'em', y); return; }
   if (c.t0) return;
   //   줄어듦
   if (t >= 2 && old >= E.age[0]) {
@@ -1264,51 +1283,187 @@ function wcoEval1(s, o, y, X, M, Q, T) {
 //   사업 특기가 없으면 내가 처음 회사를 차릴 때처럼 10~22에서 (일하며 자란다 — wcoGrow). 처음 돈은 고정비 12달치 (wcoSeed nw — 세운 사람이 낸다). 맞는 사람이 없으면 null (다음 달에 다시)
 //   돌려주는 값 { r 세계 기록, t 크기, lb 소식에 쓰는 이력 }. 모두 첫 어림 — 14-11에서 맞춤
 const WCO_FD = {
-  a: [30, 62], big: 0.2, bigR: 0.65, w: { fame: 3, sk: 2, ceo: 2, biz: 1 },
+  a: [30, 62], big: 0.2, bigR: 0.65, w: { fame: 3, sk: 2, ceo: 2, biz: 1, spin: 2.4 },
+  //   v354: 현직 독립 (사용자: 큰 회사 직원도 "2. 1") — 같은 분야 · 시장 중형 · 대형 회사에서 yr년 넘게 일한 헤드헌터 · 마케터 · 트레이너, 나이 a · 그 일 특기 lv 넘음
+  //   운영 성향마다 회사를 차리는 무게 (도전하는 성향일수록 자주). 무게 곡선은 볼록 (WCO_CV — v353은 0.5 + x 일직선)
+  spin: { a: [33, 58], yr: 5, lv: 70 }, tdW: { ag: 1.3, td: 1.15, st: 1.1, sf: 0.8, lo: 0.85 },
   fame: { music: ['idolg', 'solo', 'band'], actor: ['actor', 'variety', 'model', 'voice'], vtuber: ['vtuber'], cp: ['webtoon', 'webnovel'], prod: ['actor'] },
   fn: { idolg: '아이돌 출신', solo: '가수 출신', band: '밴드 출신', actor: '배우 출신', variety: '예능인 출신', model: '모델 출신', voice: '성우 출신', vtuber: '버튜버 출신', webtoon: '웹툰 작가 출신', webnovel: '웹소설 작가 출신' },
   fan: [3e4, 1e6], pop: [55, 80], popP: 75, vh: 5e4, ych: 1e5, sub: [5e4, 1e6],
   sk: { music: [['compose', '프로듀서'], ['vocal', '보컬 트레이너'], ['dance', '안무가']], vtuber: [['compose', '프로듀서']], mcn: [['edit', '영상 편집자']], cp: [['script', '작가']], prod: [['direct', '감독'], ['script', '작가']], ani: [['direct', '애니메이션 감독'], ['art', '애니메이터']] },
   skL: [65, 85], biz: [50, 75], ceo: 40, top: 40,
 };
-function wcoFoundPick(s, k) {
-  if (!wcoOn(s)) return null;
+const WCO_CV = x => 0.35 + 1.65 * x * x;
+// 세울 만한 사람 (무게가 큰 차례로 top명까지): [기록, 무게, 이력, 큰 사람, 현직 독립 (wcoSpinOf)]
+function wcoFoundCands(s, k) {
   const sl = wcoSlot(k), y = calY(s), F = WCO_FD, c = s.w.C[k], ex = new Set(c ? WCO_SEATS.map(x => c[x]).filter(Boolean) : []);
   const fam = F.fame[sl.kd] || [], SK = F.sk[sl.kd] || [], L = [];
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (a < F.a[0] || a > F.a[1] || r.st === 2 || ex.has(id) || s.people[id] || r.tm || r.ag || r.sct || r.ij != null || r.va || r.yc || r.ps || r.vc || !r.sk || !r.tl || (r.m || 'kr') !== sl.mk || !(r.st === 1 || r.st === 3 || r.sj)) continue;
+    if (a < F.a[0] || a > F.a[1] || r.st === 2 || ex.has(id) || s.people[id] || r.tm || r.sct || r.ij != null || r.va || r.yc || r.vc || !r.sk || !r.tl || (r.m || 'kr') !== sl.mk) continue;
+    const sp = r.ps || r.ag ? wcoSpinOf(s, r, sl, y) : null;
+    if ((r.ps || r.ag) && !sp) continue;
+    if (!sp && !(r.st === 1 || r.st === 3 || r.sj)) continue;
     let w = 0, lb = '', big = false;
+    if (sp) { w = F.w.spin * WCO_CV((sp.v - F.spin.lv) / (100 - F.spin.lv)); lb = sp.lb; big = sp.v >= 90; }
     const put = (ww, l, b) => { if (ww > w) { w = ww; lb = l; big = b; } };
     //   이름값 (끝난 활동 — 팬 수 · 인기도)
     if (fam.length) for (const e of r.h || []) {
       const E = s.w.T[e[2]];
       if (!E || !fam.includes(E.f)) continue;
-      if (E.fans != null) { if (E.fans >= (sl.kd === 'prod' ? F.fan[1] : F.fan[0])) put(F.w.fame * (0.5 + U.clamp((Math.log10(E.fans) - 4.5) / 2.5, 0.05, 1)), F.fn[E.f], E.fans >= F.fan[1]); }
-      else if (E.pop != null && E.pop >= (sl.kd === 'prod' ? F.popP : F.pop[0])) put(F.w.fame * (0.5 + U.clamp((E.pop - 50) / 40, 0.05, 1)), F.fn[E.f], E.pop >= F.pop[1]);
+      if (E.fans != null) { if (E.fans >= (sl.kd === 'prod' ? F.fan[1] : F.fan[0])) put(F.w.fame * WCO_CV(U.clamp((Math.log10(E.fans) - 4.5) / 2.5, 0.05, 1)), F.fn[E.f], E.fans >= F.fan[1]); }
+      else if (E.pop != null && E.pop >= (sl.kd === 'prod' ? F.popP : F.pop[0])) put(F.w.fame * WCO_CV(U.clamp((E.pop - 50) / 40, 0.05, 1)), F.fn[E.f], E.pop >= F.pop[1]);
     }
-    if (sl.kd === 'vtuber') for (const e of r.vh || []) if ((e[5] || 0) >= F.vh) put(F.w.fame * (0.5 + U.clamp((Math.log10(e[5]) - 4.5) / 2, 0.05, 1)), '버츄얼 아이돌 출신', e[5] >= F.sub[1]);
-    if (sl.kd === 'mcn') for (const e of r.ych || []) if ((e[4] || 0) >= F.ych) put(F.w.fame * (0.5 + U.clamp((Math.log10(e[4]) - 5) / 1.5, 0.05, 1)), e[2] === 1 ? '개인세 버튜버 출신' : '크리에이터 출신', e[4] >= F.sub[1]);
+    if (sl.kd === 'vtuber') for (const e of r.vh || []) if ((e[5] || 0) >= F.vh) put(F.w.fame * WCO_CV(U.clamp((Math.log10(e[5]) - 4.5) / 2, 0.05, 1)), '버츄얼 아이돌 출신', e[5] >= F.sub[1]);
+    if (sl.kd === 'mcn') for (const e of r.ych || []) if ((e[4] || 0) >= F.ych) put(F.w.fame * WCO_CV(U.clamp((Math.log10(e[4]) - 5) / 1.5, 0.05, 1)), e[2] === 1 ? '개인세 버튜버 출신' : '크리에이터 출신', e[4] >= F.sub[1]);
     //   그 분야 일 실력
-    for (const [kk, nm] of SK) { const v = r.sk[kk] ? r.sk[kk][0] : 0; if (v >= F.skL[0]) put(F.w.sk * (0.5 + (v - F.skL[0]) / (100 - F.skL[0])), nm, v >= F.skL[1]); }
+    for (const [kk, nm] of SK) { const v = r.sk[kk] ? r.sk[kk][0] : 0; if (v >= F.skL[0]) put(F.w.sk * WCO_CV((v - F.skL[0]) / (100 - F.skL[0])), nm, v >= F.skL[1]); }
     //   회사를 꾸려 본 사람 · 경영인 (사업 특기)
     const bz = r.sk.biz ? r.sk.biz[0] : 0;
-    if (bz >= F.ceo && (r.th || []).some(e => / 대표$/.test(e[4] || ''))) put(F.w.ceo * (0.5 + bz / 100), '전 회사 대표', bz >= F.biz[1]);
-    if (bz >= F.biz[0]) put(F.w.biz * (0.5 + (bz - F.biz[0]) / (100 - F.biz[0])), '경영인', bz >= F.biz[1]);
-    if (w > 0) L.push([r, w, lb, big]);
+    if (bz >= F.ceo && (r.th || []).some(e => / 대표$/.test(e[4] || ''))) put(F.w.ceo * WCO_CV(bz / 100), '전 회사 대표', bz >= F.biz[1]);
+    if (bz >= F.biz[0]) put(F.w.biz * WCO_CV((bz - F.biz[0]) / (100 - F.biz[0])), '경영인', bz >= F.biz[1]);
+    if (w > 0) L.push([r, w, lb, big, sp]);
   }
-  if (!L.length) return null;
   L.sort((p, q) => q[1] - p[1]);
-  const [r, , lb, big] = U.wpick(L.slice(0, F.top), e => e[1]), M = wcoTierCnt(s), G = M[sl.kd + ':' + sl.mk];
-  let t = big && U.chance(F.big) && G && (G.n[2] + G.n[3]) / G.all < F.bigR ? 2 : 1;
-  if (t !== sl.t && !wcoTierOK(M, sl, sl.t)) t = sl.t;
+  const T = L.slice(0, F.top);
+  for (const e of T) e[1] *= F.tdW[wcoTdOf(s, e[0])] || 1; // v354: 운영 성향 (wcoTdOf는 제 난수 — 바깥 난수 차례는 그대로)
+  return T.sort((p, q) => q[1] - p[1]);
+}
+// 현직에서 나와 회사를 세울 수 있나 → { k 다니던 회사 · seat 자리 (트레이너면 ag · tk), v 그 일 특기, lb 이력 } 또는 null
+function wcoSpinOf(s, r, sl, y) {
+  const F = WCO_FD.spin, a = y - r.by;
+  if (a < F.a[0] || a > F.a[1]) return null;
+  if (r.ps) {
+    const k2 = r.ps[4], s2 = r.ps[3] === 'wstf' && wcoSlot(k2), c2 = s2 && s.w.C[k2], seat = c2 && WCO_SEATS.find(x => x !== 'ceo' && c2[x] === r.id);
+    if (!seat || s2.kd !== sl.kd || s2.mk !== sl.mk || s2.t < 2 || wcoMine(s, k2) || y - r.ps[0] < F.yr) return null;
+    const v = wcoLv(s, r.id, WCO_J[seat].k);
+    return v >= F.lv ? { k: k2, seat, v, lb: `「${s2.n}」 출신 ${WCO_J[seat].n}` } : null;
+  }
+  const a2 = r.ag && r.tk && sl.kd === 'music' ? AG[r.ag] : null;
+  if (!a2 || a2.off || a2.kind !== 'music' || (a2.mkt || 'kr') !== sl.mk || a2.tier < 2 || (typeof tpMine === 'function' && tpMine(s, a2)) || y - (r.ty != null ? r.ty : y) < F.yr) return null;
+  const sk = typeof teachSk === 'function' ? teachSk(r.tk) : r.tk, v = r.sk && r.sk[sk] ? r.sk[sk][0] : 0;
+  return v >= F.lv ? { ag: r.ag, tk: r.tk, v, lb: `「${a2.n}」 출신 트레이너` } : null;
+}
+// 현직에서 나온다 (다니던 회사의 빈자리는 바로 채운다 — 트레이너는 다음 달 tpTrMonth)
+function wcoSpinOut(s, r, sp, y) {
+  if (sp.k) { const c = s.w.C[sp.k]; if (c && c[sp.seat] === r.id) { wcoOut(s, sp.k, c, sp.seat, y, 'spin'); const P = wcoPool(s, y); for (const m in P) P[m] = P[m].filter(x => x !== r); wcoFill(s, sp.k, sp.seat, y, P, false, true); } return; } // Codex 검수: 나온 사람이 바로 다시 뽑혔다 · 해마다 채울 때처럼 업계 명단에서도 (봇: 마케터 자리가 비어 남았다)
+  if (sp.ag && r.ag === sp.ag && typeof tpTrEnd === 'function') {
+    const M = s.tp && s.tp.at && s.tp.at[sp.ag], tk = r.tk;
+    tpTrEnd(s, r, y, AG[sp.ag].n, true);
+    if (M) tpTrSet(s, sp.ag, tk, tpTrIds(M, tk).filter(i => i !== r.id).map(i => s.w.P[i]).filter(Boolean));
+  }
+}
+//   open: 빈 자리에 여는 새 회사 (그 자리는 크기 구성에 없다 — 크기를 지킬 까닭이 없다)
+function wcoFoundPick(s, k, open) {
+  if (!wcoOn(s)) return null;
+  const sl = wcoSlot(k), F = WCO_FD, L = wcoFoundCands(s, k);
+  if (!L.length) return null;
+  const [r, , lb, big, sp] = U.wpick(L, e => e[1]), M = wcoMPend(s, wcoTierCnt(s)), G = M[sl.kd + ':' + sl.mk];
+  let t = big && U.chance(F.big) && G && G.all && (G.n[2] + G.n[3]) / G.all < F.bigR ? 2 : 1;
+  if (!open && t !== sl.t && !wcoTierOK(M, sl, sl.t)) t = sl.t;
   if (!r.sk.biz) { const lv = U.int(10, 22); r.sk.biz = [lv, Math.max(lv, rollPot({ tal: wTalR(s, r), by: r.by }, 'biz'))]; }
-  return { r, t, lb };
+  return { r, t, lb, sp };
 }
 // MCN이 문을 닫으면 소속 크리에이터는 소속이 없어진다 (예전엔 같은 자리의 새 MCN으로 조용히 넘어갔다 — 해마다 다시 고른다: market.js mktBMcnMove)
 function wcoMcnFree(s, id) {
   for (const cid of (s.w && s.w.yc) || []) { const r = s.w.P[cid]; if (r && r.yc && r.yc[4] === id) r.yc[4] = 0; }
   for (const pid in s.people || {}) { const x = s.people[pid]; if (x && x.yt && x.yt.mcn === id) x.yt.mcn = null; }
+}
+// ───── v354 (14-7): 회사 수가 늘고 준다 · 다른 회사가 망하지 않아도 세계 사람이 새 회사를 세운다 ─────
+// 사용자 (2026-12-14): "새 회사가 다른 회사 망하기 전에도 그냥 누군가에 의해서 설립될 수 있게 할 수 있어?" (기획-v354.md) · 일본 버츄얼 "1~3곳까지 있을 수 있도록" · 큰 회사 직원 독립 넣기 ·
+//   문 닫은 회사는 검색 창 회사 목록 맨 아래 접힌 칸 · 최근 40곳
+//   자리: 분야 · 시장마다 처음 자리 + 예비 자리 (data.js CO_RES · video.js · anime.js). 빈 자리는 game.js s.coOff (o.off)
+//   회사 수 한도 WCO_LIM [아래, 위] (위 = 자리 수). 1월 평가의 문 닫음 (파산 · 빈 회사)은 아래 한도를 지키고 그 크기의 마지막 회사가 아니면 자리를 비우고 (game.js coCloseOnly),
+//     아니면 v353처럼 그 자리에 바로 새 회사 (coClose1) — s.w.cq [열쇠, 까닭, 해, 0 비움 · 1 바로 새 회사]
+//   새 회사 (1월 평가 뒤 — wcoOpenEval): 아래 한도 밑이면 반드시 (fl), 아니면 분야마다 한 해 한 곳까지 · 세계 모두 한 해 WCO_OP.n곳까지 (sp — 그냥 생김)
+//     확률 = p0 × 흑자 곡선 (분야에서 지난해 흑자 회사 비율 x — 0.25 + 1.15 x²) × 모자람 (처음 수 ÷ 지금 수 — MCN은 소속 없는 크리에이터 비율만큼 더) ×
+//       여유 곡선 (((위 − 지금) ÷ (위 − 아래))^1.35 — 위 한도에 붙지 않게) × 세울 사람 곡선 (가장 나은 사람의 무게 x — 0.6 + 0.8 x², 없으면 0)
+//     정해진 난수 (npcSeeded) 안에서 판정만. 세우는 것은 s.w.oq [열쇠, 까닭, 해]에 넣어 그달부터 game.js coBust 자리에서 (coOpen1 — 한 달에 한 곳 · 세울 사람이 없으면 다음 달에,
+//     해가 바뀌면 버린다. 아래 한도 채우기는 버리지 않는다). 모두 첫 어림 — 14-11에서 맞춤
+const WCO_LIM = { 'music:kr': [12, 24], 'actor:kr': [5, 12], 'vtuber:kr': [5, 12], 'vtuber:jp': [1, 3], 'mcn:kr': [5, 12], 'cp:kr': [5, 12], 'prod:kr': [5, 12], 'ani:kr': [5, 12] };
+const WCO_OP = { p0: 0.28, pMax: 0.65, n: 3, prof: [0.25, 1.15], need: [0.5, 1.8], free: 0.4, room: 1.35, cand: [0.6, 0.8], cw: 4.5 };
+function wcoG(sl) { return sl ? sl.kd + ':' + sl.mk : ''; }
+// 1월 평가가 문을 닫기로 한 회사: 자리를 비워도 되면 (아래 한도 · 그 크기의 마지막 회사 — wcoTierOK) 비우고 크기 구성에서 뺀다, 아니면 바로 새 회사
+function wcoQPush(M, Q, k, sl, t, why, y) {
+  const G = M[wcoG(sl)], L = WCO_LIM[wcoG(sl)], e = !!G && !!L && G.all - 1 >= L[0] && wcoTierOK(M, sl, t);
+  Q.push([k, why, y, e ? 0 : 1]);
+  if (e) wcoMOut(M, sl, t);
+}
+function wcoMOut(M, sl, t) { const G = M[wcoG(sl)]; if (!G) return; G.n[t]--; G.all--; if (t === 3 && sl.o.con && G.con[sl.o.con]) G.con[sl.o.con]--; }
+// 크기 구성에서 비우기로 한 (아직 문을 닫지 않은 — 얽힌 일 · 만드는 작품으로 밀린) 회사를 뺀다 (Codex 검수: 해를 넘겨 밀린 회사를 세어 하한 · 마지막 크기를 깼다)
+function wcoMPend(s, M) { for (const q of (s.w && s.w.cq) || []) { if (q[3] !== 0) continue; const sl = wcoSlot(q[0]); if (sl && !sl.o.off && wcoMoneyOK(sl)) wcoMOut(M, sl, sl.t); } return M; }
+function wcoOpenEval(s, y, M) {
+  //   Codex 검수: 지난해 세우지 못한 그냥 생김 · 이미 연 자리는 먼저 버린다 (자리를 차지해 새 판정이 빠졌다)
+  s.w.oq = (s.w.oq || []).filter(q => { const sl = wcoSlot(q[0]); return sl && sl.o.off && (q[1] === 'fl' || q[2] >= y); });
+  const OQ = s.w.oq, O = WCO_OP, C = s.w.C;
+  let sp = 0;
+  for (const g of U.shuffle(Object.keys(WCO_LIM))) {
+    const G = M[g], L = WCO_LIM[g];
+    if (!G) continue;
+    const wait = OQ.filter(q => wcoG(wcoSlot(q[0])) === g).length, cur = G.all + wait, free = G.off.filter(k => !OQ.some(q => q[0] === k));
+    if (!free.length || cur >= L[1]) continue;
+    if (cur < L[0]) { free.slice(0, L[0] - cur).forEach(k => OQ.push([k, 'fl', y])); continue; }
+    if (sp >= O.n) continue;
+    let n = 0, pos = 0;
+    for (const k in C) { if (C[k].ly == null || wcoG(wcoSlot(k)) !== g || wcoMine(s, k)) continue; n++; if (C[k].ly > 0) pos++; }
+    const pr = n ? pos / n : 0.5, prof = O.prof[0] + O.prof[1] * pr * pr;
+    let need = U.clamp(G.base / Math.max(1, G.all), O.need[0], O.need[1]);
+    if (g === 'mcn:kr') { const Y = (s.w.yc || []).map(id => s.w.P[id]).filter(r => r && r.yc); if (Y.length) need *= 1 + O.free * Y.filter(r => !r.yc[4]).length / Y.length; }
+    const room = Math.pow((L[1] - cur) / (L[1] - L[0]), O.room), CL = wcoFoundCands(s, free[0]), x = CL.length ? U.clamp(CL[0][1] / O.cw, 0, 1) : 0, cand = CL.length ? O.cand[0] + O.cand[1] * x * x : 0;
+    if (U.chance(U.clamp(O.p0 * prof * need * room * cand, 0, O.pMax))) { OQ.push([free[0], 'sp', y]); sp++; }
+  }
+}
+// 빈 자리에 새 회사 (game.js coOpen1 — 이름 · 특징 · 크기를 정한 뒤): 기록 · 세운 사람이 대표 · 직원 · 처음 돈 (고정비 12달치 — 세운 사람이 낸다) · 버츄얼은 다음 1월에 첫 기수
+function wcoOpen(s, k, fd) {
+  if (!wcoOn(s)) return;
+  const C = s.w.C, y = calY(s), sl = wcoSlot(k), fr = fd && fd.r;
+  C[k] = wcoRec(s, k, y, true);
+  if (fr && fd.sp && wcoAlive(s, fr.id)) wcoSpinOut(s, fr, fd.sp, y);
+  if (fr && wcoAlive(s, fr.id) && !fr.ps) { const ms = !!fr.sj; if (ms) msEnd(s, fr, y); wcoSit(s, k, 'ceo', fr, y); if (ms && typeof msFill === 'function') msFill(s, y); }
+  const P = wcoPool(s, y);
+  for (const seat of wcoSeatsOf(sl)) if (!C[k][seat]) wcoFill(s, k, seat, y, P, false);
+  delete C[k].tc; // 새 회사는 처음부터 그 대표의 성향 (Codex 검수: '대표가 바뀜' 행보가 떴다)
+  if (wcoMoneyOK(sl)) wcoSeed(s, k, C[k], wcoIdxC(s, true));
+  if (C[k].pp != null) C[k].pp = U.wpick([0, 1, 2], x => (WCO_TDB.pp[C[k].td] || WCO_PP)[x]);
+  //   버츄얼: 다음 1월에 첫 기수 (기수 셈은 명단이 아직 없는 세계에도 — 봇이 찾음: 없으면 나중에 처음 채울 때 지난 기수를 지어냈다)
+  if (sl.kd === 'vtuber' && typeof vrRate === 'function') { const id = sl.o.id, r = vrRate(sl.t); if (s.w.vr) { s.w.vr[id] = []; s.w.vgn[id] = 0; } (s.w.vc = s.w.vc || {})[id] = { g0: 0, r, y0: y + 1 - (1 + 1e-6) / r }; }
+  WCO_TDC = null;
+}
+// 자리가 빈다 (game.js coCloseOnly — 소속 정리 뒤): 대표 · 직원은 일자리를 잃고 기록은 지운다 (문 닫은 회사 목록에 남긴 뒤 — wcoChPush)
+function wcoClose(s, k) {
+  const c = wcoOn(s) && s.w.C[k];
+  if (!c) return;
+  const y = calY(s);
+  for (const seat of WCO_SEATS) if (c[seat]) wcoOut(s, k, c, seat, y, 'gone');
+  delete s.w.C[k];
+  if (s.w.oq) s.w.oq = s.w.oq.filter(q => q[0] !== k);
+  WCO_TDC = null;
+}
+// 문 닫은 회사 목록 (검색 창 — 최근 WCO_CH곳, 문을 닫을 때의 실제 기록만): i 번호 · n 이름 · kd 분야 · mk 시장 · t 크기 · con 특징 · td 운영 성향 · y0 세운 해 · y1 문 닫은 해 · why 까닭 (bk 파산 · em 빈 회사 · 없으면 폐업)
+//   r 평판 · m 자본금 (음수면 빚) · ly 지난해 영업 손익 · ceo · cn 마지막 대표 (번호 · 이름) · sub 문 닫을 때 소속 (np 업계 인물 · tp 연습생 · vr 버츄얼 · cr 크리에이터 · wk 최근 3년 작품 · st 직원) · rw 평판이 오른 일
+const WCO_CH = 40; // 사용자: "4. 2" (최근 40곳)
+function wcoChPush(s, k, why) {
+  const c = wcoOn(s) && s.w.C[k], sl = c && wcoSlot(k);
+  if (!sl) return;
+  const y = calY(s), id = k.startsWith('ag:') ? sl.o.id : null, o = {};
+  if (id && typeof npcOn === 'function' && npcOn(s)) o.np = s.npc.L.filter(n => n.ag === sl.n).length;
+  if (id && typeof tpOn === 'function' && tpOn(s)) o.tp = s.tp.L.filter(r => r.ag === id).length;
+  if (sl.kd === 'vtuber' && typeof vrL === 'function' && s.w.vr) o.vr = vrL(s, sl.o).filter(r => r.va === id).length;
+  if (sl.kd === 'mcn') o.cr = (s.w.yc || []).filter(i => { const r = s.w.P[i]; return r && r.yc && r.yc[4] === id; }).length;
+  if (sl.kd === 'prod' || sl.kd === 'ani') o.wk = (c.wk || []).filter(e => y - e[0] <= 2).length;
+  o.st = WCO_SEATS.filter(x => x !== 'ceo' && c[x]).length;
+  const ceo = c.ceo && s.w.P[c.ceo], e = { i: s.w.ChN = (s.w.ChN || 0) + 1, k, n: sl.n, kd: sl.kd, mk: sl.mk, t: sl.t, y0: c.y0, y1: y, r: Math.round(c.r) };
+  if (why) e.why = why;
+  if (sl.o.con) e.con = sl.o.con;
+  if (c.td) e.td = c.td;
+  if (c.m != null) e.m = Math.round(c.m);
+  if (c.ly != null) e.ly = c.ly;
+  if (ceo) { e.ceo = ceo.id; e.cn = ceo.n; }
+  for (const x in o) if (o[x]) (e.sub = e.sub || {})[x] = o[x];
+  if ((c.rw || []).length) e.rw = c.rw.slice(-3);
+  const L = s.w.Ch = s.w.Ch || [];
+  L.push(e);
+  if (L.length > WCO_CH) L.splice(0, L.length - WCO_CH);
 }
 // 크기 정원 나누기: 크기 구성이 바뀌어도 분야의 정원 합 (연습생 자리 · 버츄얼 기수 상한)은 처음 구성 때와 같게 — 처음 합 (T[처음 크기]의 합)을 지금 크기 무게 (T[지금 크기])로 나누고,
 //   남은 자리는 나머지가 큰 회사부터 하나씩 (Codex 검수: 반올림으로 합이 늘었다). 한국 회사만 · 한 달에 한 번 셈 (조언자). 처음 구성이면 T[크기] 그대로. 그 회사 몫 (없으면 null)
@@ -1317,9 +1472,10 @@ function wcoTierQ(s, kd, T, id) {
   const Cc = wcoTdCache(s), ck = 'tq:' + kd;
   let Q = Cc.m[ck];
   if (!Q) {
-    const D = coDefaults().tv, L = [];
+    const DD = coDefaults(), D = DD.tv, L = [];
     let a = 0, b = 0;
-    for (const x of AGENCIES) { const d = D['ag:' + x.id]; if (x.kind === kd && x.mkt === 'kr' && d) { a += T[d.tier] || 0; b += T[x.tier] || 0; L.push(x); } }
+    //   v354: 처음 합은 처음 회사들 (예비 자리 빼고), 나누는 무게는 지금 문을 연 회사들만 (회사 수가 줄면 남은 회사의 몫이 는다)
+    for (const x of AGENCIES) { const k = 'ag:' + x.id, d = D[k]; if (x.kind === kd && x.mkt === 'kr' && d) { if (!DD.res[k]) a += T[d.tier] || 0; if (!x.off) { b += T[x.tier] || 0; L.push(x); } } }
     Q = Cc.m[ck] = {};
     if (b > 0) {
       let left = a;

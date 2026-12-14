@@ -87,10 +87,10 @@ function ilClient(s, j) {
   const pick = L => (U.pick(L) || {}).n || '';
   if (j.by === 'fan') return '개인 의뢰인';
   if (j.by === 'store') return '메신저 이모티콘 스토어';
-  if (j.by === 'idol') return pick(AGENCIES.filter(a => a.kind === 'music'));
+  if (j.by === 'idol') return pick(AGENCIES.filter(a => a.kind === 'music' && !a.off));
   if (j.by === 'book') return pick(typeof cpList === 'function' ? cpList() : []) || '출판사';
-  if (j.by === 'prod') return pick(PROD_COS);
-  if (j.by === 'game') return U.chance(0.6) ? pick(BRANDS.filter(b => b.cat === '게임')) : pick(ANIME_COS);
+  if (j.by === 'prod') return pick(PROD_COS.filter(x => !x.off)); // v354: 빈 자리 빼고
+  if (j.by === 'game') return U.chance(0.6) ? pick(BRANDS.filter(b => b.cat === '게임')) : pick(ANIME_COS.filter(x => !x.off));
   return pick(vtAgencies());
 }
 // 의뢰 종류마다 아이콘. 고르는 창에서 종류가 맨 앞에 오고, 큰 일이 위에 온다 (피드백 30)

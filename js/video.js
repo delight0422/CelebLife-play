@@ -33,9 +33,12 @@ const PROD_COS = [
   { n: '해든 제작소', tier: 2, con: '장르물' }, { n: '온스크린 픽처스', tier: 2, con: '로맨스' }, { n: '여울필름', tier: 2, con: '작가주의 영화' },
   { n: '프레임원 스튜디오', tier: 1, con: '웹드라마' }, { n: '청춘필름', tier: 1, con: '청춘물' }, { n: '소나기 픽처스', tier: 1, con: '단편·광고' },
 ];
-const PROD_CO = PROD_COS.map(x => x.n);
-function prodCoOf(tier) { return U.pick(PROD_COS.filter(x => x.tier === tier)).n; }
-function actorAgencies() { return AGENCIES.filter(a => a.kind === 'actor'); }
+// v354: 예비 자리 셋 (data.js CO_RES와 같게 — prod:9 ~ prod:11). PROD_CO는 문을 연 제작사 이름만 (game.js coProdCo가 다시 채운다)
+for (let i = PROD_COS.length; i < 12; i++) PROD_COS.push({ n: '∅prod:' + i, tier: 1, con: '웹드라마', res: 1, off: 1 });
+const PROD_CO = PROD_COS.filter(x => !x.off).map(x => x.n);
+function prodCoOf(tier) { const L = PROD_COS.filter(x => !x.off); return U.pick(L.filter(x => x.tier === tier).length ? L.filter(x => x.tier === tier) : L).n; }
+// v354: all — 빈 자리 (game.js coIsOff)까지 (불러올 때 회사마다 지원 항목을 만드는 곳만 — 지원 항목은 gateApplies가 빈 자리면 숨긴다)
+function actorAgencies(all) { return AGENCIES.filter(a => a.kind === 'actor' && (all || !a.off)); }
 // 음악 소속사(아이돌 그룹·솔로 계약)에 있으면 연기도 그 회사를 통해서 한다
 function musicAgOf(s) { const T = s.tracks; return T.idol.st === 'active' ? T.idol.ag : T.solo.st === 'signed' ? T.solo.ag : null; }
 // 성인이 된 뒤(19세~) 출연한 작품 수를 작품 기록에서 센다 (신인상 기준)
@@ -237,7 +240,7 @@ CAREERS.actor = {
 };
 // 배우 소속사 오디션 (직업 지원). v207: 회사 특징 (CO_FOCUS.actor)
 function actorAudP(s, ag) { return audP(coFocus(s, 'actor', ag.con, actorScore(s)) + pm(s, 'audition', 0) + (age(s) < 19 ? 4 : 0), ag.thr); }
-for (const ag of actorAgencies()) JOB_APPLY.push({
+for (const ag of actorAgencies(true)) JOB_APPLY.push({ co: ag,
   id: 'actor_' + ag.id, trk: 'actor', g: '🎬 배우', get n() { return `${ag.n} 배우 오디션`; }, get tag() { return agTag(ag); },
   show: s => !(trackOn(s, 'actor') && s.tracks.actor.via === 'agency') && age(s) >= 8 && age(s) <= 40,
   h: s => `합격 가능성 ${fmtPct(actorAudP(s, ag))} · 결과는 다음 달${age(s) < 19 ? ' · 아역 배우로 시작' : ''}`,
@@ -522,7 +525,7 @@ EMP_N.acttrainer = '연기 트레이너';
 function atrScore(s) { const p = me(s); return lv(p, 'acting') * 0.6 + eduLv(p) * 0.5; }
 // v207: 배우 소속사마다 따로 지원한다 (회사 특징 CO_FOCUS.actTr)
 function atrApplyP(s, ag) { return audP(coFocus(s, 'actTr', ag.con, atrScore(s)) + empExpBonus(s, 'acttrainer'), ATR_THR[ag.tier]); }
-for (const ag of actorAgencies().filter(a => a.mkt === 'kr')) JOB_APPLY.push({
+for (const ag of actorAgencies(true).filter(a => a.mkt === 'kr')) JOB_APPLY.push({ co: ag, // v354: 예비 자리까지 (Codex 검수)
   id: 'acttrainer_' + ag.id, coKey: ag.id, pos: '연기 트레이너 채용', trk: 'acttrainer', g: '🎭 연기 트레이너', get n() { return `${ag.n} 연기 트레이너 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(ATR_SAL[ag.tier] * 1e4)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
   show: s => !trackOn(s, 'acttrainer') && age(s) >= 20,
   h: s => lv(me(s), 'acting') >= 30 ? `합격 가능성 ${fmtPct(atrApplyP(s, ag))} · 결과는 다음 달` : '연기가 30레벨 이상이어야 지원할 수 있다',
@@ -905,7 +908,7 @@ function ytCatAvg(s, c, p0) { const p = p0 || me(s), F = YT_FIT[c] || ['variety'
 function ytCatSort(s, cats) { return cats.map((c, i) => [c, ytCatAvg(s, c), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]); }
 function ytCatH(s, c) { const p = me(s); return (YT_FIT[c] || ['variety']).map(k => TALENT_BY[k] ? TALENT_BY[k].n : `${SKILLS[k].n} ${has(p, k) ? lvi(p, k) + '레벨' : '못 함'}`).join(' · '); }
 const VT_AV = [null, { n: '무료 툴로 만든 아바타', c: 0, m: 1, q: 1 }, { n: 'Live2D 아바타', c: 300e4, m: 3, q: 2 }, { n: '고급 Live2D 아바타', c: 800e4, m: 4, q: 3 }, { n: '3D 모델', c: 1600e4, m: 5, q: 4 }, { n: '직접 그린 Live2D 아바타', c: 0, m: 4, q: 2, art: 50 }, { n: '직접 그린 고급 아바타', c: 0, m: 5, q: 3, art: 75 }];
-function vtAgencies() { return AGENCIES.filter(a => a.kind === 'vtuber'); }
+function vtAgencies(all) { return AGENCIES.filter(a => a.kind === 'vtuber' && (all || !a.off)); } // v354: all — 빈 자리까지
 function avQ(t) { return (VT_AV[t.av] || VT_AV[1]).q; }
 // 편집 품질: 내 실력, 고용한 편집자(60), MCN 편집팀 담당 편집자의 실력 중 가장 높은 것
 function ytEditQ(s, t) { return Math.max(lv(me(s), 'edit'), t.editor ? 60 : 0, t.mcn ? lv(mcnMyEd(s, t), 'edit') : 0); }
@@ -1508,7 +1511,7 @@ const MAGS = ['모드 매거진', '시크 위클리', '캔버스 매거진', '�
 function modelClient(j) { return j.by === 'mag' ? U.pick(MAGS) : U.pick(BRANDS.filter(b => j.by === 'any' || b.cat === '패션')).n; }
 // v347: 모델 에이전시를 배우 소속사로 합쳤다 — 모델도 배우 소속사와 계약한다. 합격 문턱은 모델 점수로, 크기마다 (예전 모델 에이전시와 같은 높이)
 const MODEL_THR = [0, 45, 52, 59];
-function modelAgencies() { return AGENCIES.filter(a => a.kind === 'actor' && a.mkt === 'kr'); }
+function modelAgencies(all) { return AGENCIES.filter(a => a.kind === 'actor' && a.mkt === 'kr' && (all || !a.off)); } // v354: all — 빈 자리까지
 function modelThr(ag) { return MODEL_THR[ag.tier] || MODEL_THR[2]; }
 function modelAgeAdj(a) { return a < 19 ? 2 : a < 26 ? 4 : a < 30 ? 0 : a < 35 ? -5 : -10; }
 function startModel(s, o = {}) {
@@ -1549,7 +1552,7 @@ CAREERS.model = {
 };
 // v347: 배우 소속사의 모델 오디션 — 회사 특징은 배우 기준이라 섞지 않는다 (예전 모델 에이전시 특징 CO_FOCUS.model은 없앴다)
 function modelAudP(s, ag) { return audP(modelScore(s) + modelAgeAdj(age(s)) + pm(s, 'audition', 0), modelThr(ag)); }
-for (const ag of modelAgencies()) JOB_APPLY.push({
+for (const ag of modelAgencies(true)) JOB_APPLY.push({ co: ag,
   id: 'model_' + ag.id, trk: 'model', g: '📸 모델', get n() { return `${ag.n} 모델 오디션`; }, get tag() { return agTag(ag); },
   show: s => !(trackOn(s, 'model') && s.tracks.model.ag) && age(s) >= 14 && age(s) <= 32,
   h: s => `합격 가능성 ${fmtPct(modelAudP(s, ag))} · 결과는 다음 달`,

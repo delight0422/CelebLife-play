@@ -32,10 +32,10 @@ const SR_DIST_N = { tv: '방송사', ani_tv: '애니 채널', mov_tv: '영화 �
 function srCo(k) {
   const m = String(k || '').match(/^(ag|prod|ani|tu|dist):(.+)$/);
   if (!m) return null;
-  if (m[1] === 'ag') { const a = AG[m[2]]; return a ? { k, n: a.n, tier: a.tier, con: a.con, kind: a.kind, mkt: a.mkt, a } : null; }
+  if (m[1] === 'ag') { const a = AG[m[2]]; return a && !a.off ? { k, n: a.n, tier: a.tier, con: a.con, kind: a.kind, mkt: a.mkt, a } : null; }
   if (m[1] === 'dist') { const D = DIST[m[2]]; return D && SR_DIST_N[D.ch] ? { k, n: D.n, tier: D.tier, con: D.con, kind: 'dist', ch: D.ch, g: D.g } : null; }
   const o = coByKey(m[1] + '.' + m[2]);
-  return o ? { k, n: o.n, tier: o.tier, con: o.con, kind: o.kind } : null;
+  return o && !o.o.off ? { k, n: o.n, tier: o.tier, con: o.con, kind: o.kind } : null; // v354: 빈 자리는 없다 (문 닫은 회사는 'ch:번호' — srChHTML)
 }
 // 가벼운 기록 (세계의 사람 → 지망생 풀). 진짜 사람(s.people)은 따로 본다
 function srRec(s, id) {
@@ -136,7 +136,7 @@ function srPastLines(s, r) {
   //   v323: 버츄얼 아이돌 ([데뷔한 해, 끝난 해, 소속사, 기수, 활동 이름])
   //   v340: 끝날 때의 구독자 (여섯째 칸) · 개인 크리에이터로 일한 기록 (r.ych [시작, 끝, 1 버튜버 · 0 스트리머, 채널, 구독자])
   const sbT = n => n != null ? ` (구독자 ${fmtFans(n)})` : '';
-  for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${AG[e[2]] ? AG[e[2]].n : ''} ${e[3]}기 버츄얼 아이돌 「${e[4]}」${sbT(e[5])}`]);
+  for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[6] || (AG[e[2]] && !AG[e[2]].off ? AG[e[2]].n : '')} ${e[3]}기 버츄얼 아이돌 「${e[4]}」${sbT(e[5])}`]);
   for (const e of r.ych || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[2] === 1 ? '개인세 버튜버' : '스트리머'} 「${e[3]}」${sbT(e[4])}`]);
   return o.sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
@@ -254,7 +254,7 @@ function srCosHTML(s) {
   // v347: 모델 에이전시는 배우 소속사로 합쳤고, 댄스팀은 회사가 아니다 (사용자: "'회사' 개념으로 애초에 취급을 안 하는 게 맞는듯")
   const K = ['music', 'actor', 'vtuber', 'mcn', 'cp'];
   for (const kind of K) {
-    const L = AGENCIES.filter(a => a.kind === kind).sort((a, b) => (a.mkt === 'kr' ? 0 : 1) - (b.mkt === 'kr' ? 0 : 1) || b.tier - a.tier).map(a => srCo('ag:' + a.id)).filter(Boolean);
+    const L = AGENCIES.filter(a => a.kind === kind && !a.off).sort((a, b) => (a.mkt === 'kr' ? 0 : 1) - (b.mkt === 'kr' ? 0 : 1) || b.tier - a.tier).map(a => srCo('ag:' + a.id)).filter(Boolean);
     if (L.length) h += srSec(CO_KIND_N[kind] || kind, L.length) + `<div class="pbn-list">${L.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
   }
   for (const [p, L] of [['prod', PROD_COS], ['ani', ANIME_COS]]) {
@@ -271,9 +271,35 @@ function srCosHTML(s) {
     const C = TU_COS.map((x, i) => x.kind === kd ? srCo('tu:' + i) : null).filter(Boolean).sort((a, b) => b.tier - a.tier);
     if (C.length) h += srSec(CO_KIND_N[kd], C.length) + `<div class="pbn-list">${C.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
   }
+  //   v354: 문 닫은 회사 (최근 40곳 — worldco.js wcoChPush). 목록 맨 아래 접힌 칸 (사용자: "3. 2")
+  const Ch = typeof wcoOn === 'function' && wcoOn(s) ? (s.w.Ch || []).slice().reverse() : [];
+  if (Ch.length) h += `<details class="sr-ch"${UI.srChOpen ? ' open' : ''}><summary class="sec-h">문 닫은 회사 <span class="n">${Ch.length}</span></summary><div class="pbn-list">${Ch.map(e => `<button type="button" class="pbn" data-src="ch:${e.i}"><span class="pav sr-ic">🏚️</span><span class="pbn-b"><b>${U.esc(e.n)}</b><span class="pbn-s">${U.esc(srChSub(e))}</span></span></button>`).join('')}</div></details>`;
   return h;
 }
+// 문 닫은 회사 한 줄 · 카드 (실제 기록만 — 뜻 풀이는 백과사전)
+const SR_CH_WHY = { bk: '파산', em: '소속이 없어 문 닫음' };
+function srChKn(e) { return CO_KIND_N[e.kd] || e.kd; }
+function srChSub(e) { return [srChKn(e), SR_SIZE[e.t], `${e.y0}~${e.y1}년`, SR_CH_WHY[e.why] || '문 닫음'].filter(Boolean).join(' · '); }
+function srChHTML(s, i) {
+  const e = (s.w && s.w.Ch || []).find(x => x.i === i);
+  if (!e) return `<p class="empty">기록이 없어요.</p>`;
+  const R = [['분야', srChKn(e)], ['마지막 크기', SR_SIZE[e.t] || '-']];
+  if (e.mk && e.mk !== 'kr') R.push(['시장', SR_MKT[e.mk] || e.mk]);
+  if (e.con) R.push(['특징', e.con]);
+  if (e.td) R.push(['운영 성향', WCO_TD[e.td] || '-']);
+  R.push(['세운 해', `${e.y0}년`], ['문 닫은 해', `${e.y1}년`], ['까닭', SR_CH_WHY[e.why] || '문 닫음']);
+  if (e.r != null) R.push(['마지막 평판', `${wcoRepW(e.r)} · ${e.r}`]);
+  if (e.m != null) R.push(e.m >= 0 ? ['마지막 자본금', fmtWon(e.m)] : ['마지막 빚', fmtWon(-e.m)]);
+  if (e.ly != null) R.push(['마지막 해 영업 손익', `${e.ly >= 0 ? '+' : '−'}${fmtWon(Math.abs(e.ly))}`]);
+  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏚️</span><div><div class="pi-name">${U.esc(e.n)}</div><div class="pi-sub">${U.esc([srChKn(e), SR_SIZE[e.t], '문 닫은 회사'].filter(Boolean).join(' · '))}</div></div></div>` + infoTable(R);
+  if (e.ceo || e.cn) h += srSec('마지막 대표') + (e.ceo && s.w.P[e.ceo] ? `<div class="pbn-list">${srPRow(s, e.ceo)}</div>` : `<p class="sr-p">${U.esc(e.cn || '')}</p>`);
+  const S = e.sub || {}, SN = [['np', '업계 인물', '명'], ['tp', '연습생', '명'], ['vr', '버츄얼 아이돌', '명'], ['cr', '크리에이터', '명'], ['wk', '최근 3년 작품', '편'], ['st', '직원', '명']].filter(x => S[x[0]]).map(x => `${x[1]} ${S[x[0]]}${x[2]}`);
+  if (SN.length) h += srSec('문 닫을 때 소속') + `<p class="sr-p">${SN.join(' · ')}</p>`;
+  if ((e.rw || []).length) h += srSec('평판이 오른 일') + infoTable(e.rw.map(x => [`${x[0]}년 ${x[1]}월`, x[2]]));
+  return h + `</div>`;
+}
 function srCHTML(s, k) {
+  if (/^ch:\d+$/.test(k)) return srChHTML(s, +k.slice(3)); // v354: 문 닫은 회사
   const c = srCo(k);
   if (!c) return `<p class="empty">기록이 없어요.</p>`;
   const a = c.a, kn = c.kind === 'dist' ? SR_DIST_N[c.ch] : CO_KIND_N[c.kind] || c.kind, R = [['분야', c.g ? `${kn} (${c.g})` : kn], ['크기', SR_SIZE[c.tier] || '-']];
@@ -312,6 +338,8 @@ function panel_search() {
   if (tab === 'p') return h + `<input id="sr-q" class="search" placeholder="이름 (예: 김민)" value="${U.esc(UI.srQ || '')}" autocomplete="off"><div id="sr-res">${srResHTML(s, UI.srQ)}</div>`;
   return h + (tab === 's' ? srSchoolsHTML(s) : srCosHTML(s));
 }
+// v354: 문 닫은 회사 칸을 펼친 채로 두기 (카드를 보고 돌아와도 — toggle은 거품이 없어 잡는 단계에서)
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('sr-ch')) UI.srChOpen = e.target.open; }, true);
 function srFocus() { const q = document.getElementById('sr-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 document.addEventListener('input', e => {
   if (!e.target || e.target.id !== 'sr-q' || UI.overlay !== 'search' || !S) return;

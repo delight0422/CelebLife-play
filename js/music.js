@@ -5,7 +5,8 @@
 
 // ───── 공통 ─────
 function audP(score, thr) { return U.clamp(U.sig((score - COLD_AUD - thr) / 5), 0.01, 0.97); } // v237: COLD_AUD — 업계 냉대가 걸린 직업의 구직활동 지원을 보는 동안만 0이 아니다 (game.js gateApplies)
-function musicAgencies() { return AGENCIES.filter(a => a.kind === 'music'); }
+// v354: all — 빈 자리 (game.js coIsOff)까지 (불러올 때 회사마다 지원 항목을 만드는 곳만 — 지원 항목은 gateApplies가 빈 자리면 숨긴다)
+function musicAgencies(all) { return AGENCIES.filter(a => a.kind === 'music' && (all || !a.off)); }
 function langOK(s, ag) { const p = me(s); return (!ag.needJp || lv(p, 'jp') >= ag.needJp) && (!ag.needEn || lv(p, 'en') >= ag.needEn); }
 function langMult(p, k) { return 0.3 + lv(p, k) / 60; }
 function langWhy(ag) { return ag.needJp ? `일본어 ${ag.needJp}레벨 이상 필요` : ag.needEn ? `영어 ${ag.needEn}레벨 이상 필요` : ''; }
@@ -1721,8 +1722,8 @@ function idolBlock(s, band) {
   if (!band && !['vocal', 'rap', 'dance'].some(k => has(p, k))) return '노래·랩·춤 중 하나는 할 줄 알아야 한다';
   return '';
 }
-for (const ag of musicAgencies().filter(a => !a.soloOnly)) JOB_APPLY.push({
-  id: 'idol_' + ag.id, trk: 'idol', g: '💫 아이돌', get n() { return `${ag.n} 아이돌 오디션`; }, get tag() { return agTag(ag); },
+for (const ag of musicAgencies(true).filter(a => !a.soloOnly)) JOB_APPLY.push({
+  id: 'idol_' + ag.id, co: ag, trk: 'idol', g: '💫 아이돌', get n() { return `${ag.n} 아이돌 오디션`; }, get tag() { return agTag(ag); },
   show: s => !trackOn(s, 'idol') && age(s) >= 10 && age(s) <= 26,
   h: s => `합격 가능성 ${fmtPct(idolAudP(s, ag))}${coMisfit('music', ag.con, 'idol') ? ' · 이 회사가 잘 안 뽑는 유형' : ''} · 결과는 다음 달 · 붙으면 연습생이 되어 숙소에서 지낸다`,
   ok: s => !idolBlock(s) && !agCut(s, ag.id) && !(s.cd['aud_' + ag.id] > s.t) && langOK(s, ag),
@@ -1735,8 +1736,8 @@ function bandTrTal(p, k) { const T = Object.entries(SKILLS[k].tal).filter(([, w]
 function bandTrScore(s, k) { const p = me(s), w = idolTalW(age(s)); return lv(p, k) * (1 - w) + (20 + (bandTrTal(p, k) - 45) * 1.5) * w; }
 function bandTrP(s, ag, k) { return audP(coFocusT(s, 'music', ag.con, bandTrScore(s, k), 'band') + idolAgeAdj(age(s)) * 0.5, ag.thr - 2 + coCutT('music', ag.con, 'band')); } // v235: 보컬 · 랩 · 춤을 주로 뽑는 회사는 밴드 연습생 문턱이 높다
 function bandTrParts(s) { return BAND_PARTS.map(x => x[0]).filter(k => lv(me(s), k) >= 12); }
-for (const ag of musicAgencies().filter(a => a.mkt === 'kr' && a.tier <= 2)) JOB_APPLY.push({
-  id: 'bandtr_' + ag.id, trk: 'band', g: '🎸 밴드 멤버', get n() { return `${ag.n} 밴드 연습생 오디션`; }, get tag() { return agTag(ag); },
+for (const ag of musicAgencies(true).filter(a => a.mkt === 'kr' && a.tier <= 2)) JOB_APPLY.push({
+  id: 'bandtr_' + ag.id, co: ag, trk: 'band', g: '🎸 밴드 멤버', get n() { return `${ag.n} 밴드 연습생 오디션`; }, get tag() { return agTag(ag); },
   show: s => !trackOn(s, 'idol') && !trackOn(s, 'band') && age(s) >= 13 && age(s) <= 26,
   h: s => { const ps = bandTrParts(s); return (ps.length ? ps.map(k => `${partN(k)} ${fmtPct(bandTrP(s, ag, k))}`).join(' · ') + ' · ' : '') + (coMisfit('music', ag.con, 'band') ? '이 회사가 잘 안 뽑는 유형 · ' : '') + '붙으면 연습생이 되고, 회사가 밴드 데뷔조를 꾸린다'; },
   ok: s => !idolBlock(s, true) && !agCut(s, ag.id) && bandTrParts(s).length && !(s.cd['aud_' + ag.id] > s.t),
@@ -3332,8 +3333,8 @@ JOB_APPLY.push({
 });
 // 인디 밴드: 영입 제안을 기다리지 않고 기획사에 데모를 보내 전속 계약을 노린다
 function bandSignScore(s) { const t = s.tracks.band; return bandPower(s, t) + Math.log10(1 + t.b.f) * 2.5 - 10; }
-for (const ag of musicAgencies().filter(a => a.mkt === 'kr')) JOB_APPLY.push({
-  id: 'bandsign_' + ag.id, trk: 'band', g: '🎸 밴드 멤버', get n() { return `${ag.n}에 밴드 데모 보내기`; }, tag: TIER_N[ag.tier],
+for (const ag of musicAgencies(true).filter(a => a.mkt === 'kr')) JOB_APPLY.push({
+  id: 'bandsign_' + ag.id, co: ag, trk: 'band', g: '🎸 밴드 멤버', get n() { return `${ag.n}에 밴드 데모 보내기`; }, tag: TIER_N[ag.tier],
   show: s => s.tracks.band.st === 'indie',
   h: s => `인디 밴드로 기획사 전속 계약을 노린다 · 밴드 실력과 밴드 팬을 본다 · 합격 가능성 ${fmtPct(audP(bandSignScore(s), ag.thr))} · 결과는 다음 달`,
   ok: s => !s.army && !agencyContract(s) && !bandMissing(s.tracks.band).length && !agCut(s, ag.id) && !hasQ(s, 'band_sign_res') && !(s.cd['bsign_' + ag.id] > s.t),
@@ -4329,7 +4330,7 @@ const BAND_LEAVE_SAY = {
 // 만료 창의 내용 (한 번 정하면 그대로)
 function bandRnw(s, t) {
   let R = t.rnw;
-  if (R && R.ag === t.ag) { bandWishFill(R.wish || {}); return R; }
+  if (R && R.ag === t.ag && !(R.alts || []).some(a => !AG[a.ag] || AG[a.ag].off)) { bandWishFill(R.wish || {}); return R; } // v354: 그새 문 닫은 회사의 제안이 있으면 다시
   const v = bandRnVal(s, t), alts = bandRnAlts(s, t, v);
   const upOK = bandRnTop(t.b.f) > t.tier || alts.some(a => AG[a.ag].tier > t.tier);
   const W0 = t.rnW && t.rnW.ag === t.ag ? bandWishFill(t.rnW.w || {}) : {}, wish = {}, used = Object.keys(W0).map(id => W0[id].say);
@@ -4846,8 +4847,8 @@ function soloTrBlock(s) { return soloIndieOn(s) ? '' : jobBlock(s, 'idol', ['tra
 function soloAudP(s, ag, type) { const a = age(s); if (soloIndieOn(s)) return audP(soloFocus(s, ag.con, type, soloScore(s, type)) + pm(s, 'audition', 0) + (a <= 22 ? 2 : -3), ag.thr + ag.tier * 2 - 2 + coCutT('music', ag.con, type)); return audP(soloFocus(s, ag.con, type, soloTrAudScore(s, type)) + (a <= 13 ? 2.5 : a <= 16 ? 1.5 : a <= 24 ? 0 : -2) + pm(s, 'audition', 0) - soloAudGate(s, ag, type), ag.thr - 2 + audTierB(SOLO_AUD_B, ag, 'solo') + coCutT('music', ag.con, type)); }
 // 솔로로 데뷔할 만한 실력인가 (예전 솔로 오디션의 합격선: 회사 문턱 + 소형 0 · 중형 2 · 대형 4)
 function soloTrReady(s, t, type) { const ag = AG[t.ag]; return !!ag && soloFocus(s, ag.con, type, soloScore(s, type) - talB(me(s).tal.looks, false) * 0.5) + pm(s, 'audition', 0) >= ag.thr + ag.tier * 2 - 2; }
-for (const ag of musicAgencies()) JOB_APPLY.push({
-  id: 'solo_' + ag.id, trk: 'solo', g: '🎙️ 솔로 가수', get n() { return `${ag.n} 솔로 오디션`; }, get tag() { return agTag(ag); },
+for (const ag of musicAgencies(true)) JOB_APPLY.push({
+  id: 'solo_' + ag.id, co: ag, trk: 'solo', g: '🎙️ 솔로 가수', get n() { return `${ag.n} 솔로 오디션`; }, get tag() { return agTag(ag); },
   show: s => (!trackOn(s, 'solo') || s.tracks.solo.st === 'indie') && age(s) >= 14 && age(s) <= 32,
   h: s => (soloIndieOn(s) ? [] : ['붙으면 솔로 연습생이 되어 숙소에서 지낸다']).concat(SOLO_TYPES.filter(([k]) => soloTypeOK(s, k)).map(([k, n]) => `${n} ${fmtPct(soloAudP(s, ag, k))}${coMisfit('music', ag.con, k) ? ' (잘 안 뽑는 유형)' : ''}`), ['결과는 다음 달']).join(' · '),
   ok: s => !soloBlock(s) && !soloTrBlock(s) && !agencyContract(s) && age(s) <= 30 && !agCut(s, ag.id) && !(s.cd['saud_' + ag.id] > s.t) && langOK(s, ag) && !hasQ(s, 'solo_aud'),

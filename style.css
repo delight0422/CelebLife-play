@@ -1431,6 +1431,11 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .pav.big.sr-ic { font-size: 26px; }
 .sr-ul { margin: var(--sp-1) 0 var(--sp-2); padding-left: 20px; font-size: var(--fs-2); line-height: 1.6; }
 .sr-p { margin: var(--sp-1) 0; font-size: var(--fs-2); }
+/* v354: 문 닫은 회사 접는 칸 (게임의 다른 접는 칸처럼 ▸ · ▾) */
+.sr-ch > summary { cursor: pointer; list-style: none; }
+.sr-ch > summary::-webkit-details-marker { display: none; }
+.sr-ch > summary::before { content: '▸'; }
+.sr-ch[open] > summary::before { content: '▾'; }
 .sr-more { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-3); }
 /* 할 일 줄 안의 배너 (연습생 · 직원 · 크리에이터): 왼쪽이 배너, 오른쪽이 버튼 */
 .act.act-who { align-items: center; gap: var(--sp-3); }

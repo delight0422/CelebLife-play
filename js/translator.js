@@ -88,13 +88,14 @@ JOB_APPLY.push({
 
 // ───── 시작: 회사 번역가 채용 ─────
 // 해외로 내보낼 콘텐츠가 있는 회사 가운데 중형 · 대형만 번역가를 따로 둔다 (소형 회사는 프리랜서에게 맡긴다). 같은 회사는 반년 뒤 다시
-function tlCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && TL_CO[a.kind]).map(a => a.id).concat(coKeysOf('prod'), coKeysOf('ani'), coKeysOf('vo')).filter(k => coByKey(k).tier >= 2); }
+// v354: 크기는 지원할 때의 크기로 (Codex 검수: 불러올 때의 크기로 굳어 커진 · 새로 생긴 회사의 번역가 채용이 없었다) — 모두 등록하고 show에서 본다
+function tlCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && TL_CO[a.kind]).map(a => a.id).concat(coKeysOf('prod'), coKeysOf('ani'), coKeysOf('vo')); }
 // 합격 점수: 그 회사 분야의 번역 품질(잘하는 쪽 외국어) + 대학 졸업 · 경력 · 등급
 function tlApplySc(s, c) { const p = me(s), F = TL_CO[c.kind] || ['video'], lang = tlBest(p); return F.reduce((a, f) => a + trQual(p, lang, f), 0) / F.length + (uniDone(s) ? 3 : 0) + empExpBonus(s, 'translator') + ((s.tracks.translator || {}).tier || 0) * 2; }
 function tlApplyP(s, key) { const c = coByKey(key); return audP(tlApplySc(s, c), TL_THR[c.tier]); }
 for (const key of tlCoKeys()) JOB_APPLY.push({
   id: 'translator_' + key, coKey: key, pos: '번역가 채용', trk: 'translator', g: '🔤 번역가', get n() { return `${coByKey(key).n} 번역가 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(Math.round(TL_SAL[0] * TL_AGM[c.tier]) * 1e4)}부터`; },
-  show: s => !tlEmp(s) && age(s) >= 20,
+  show: s => coByKey(key).tier >= 2 && !tlEmp(s) && age(s) >= 20,
   h: s => tlLv(me(s)) >= TL_NEED.emp ? `합격 가능성 ${fmtPct(tlApplyP(s, key))} · 결과는 다음 달 · ${TL_CO[coByKey(key).kind].map(f => TR_FIELD[f].n).join(' · ')} 번역을 맡는다` : `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 지원할 수 있다`,
   ok: s => !s.army && !agencyContract(s) && tlLv(me(s)) >= TL_NEED.emp && !hasQ(s, 'tl_res') && !(s.cd['tlc_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : tlLv(me(s)) < TL_NEED.emp ? `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 한다` : hasQ(s, 'tl_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
@@ -235,11 +236,11 @@ function tlClient(by) {
   const pick = L => (U.pick(L) || {}).n || '';
   switch (by) {
     case 'yt': return `스트리머 ${ytNick()}`;
-    case 'label': return pick(AGENCIES.filter(a => a.kind === 'music' && a.mkt === 'kr')) || '기획사';
-    case 'cp': return pick(AGENCIES.filter(a => a.kind === 'cp')) || 'CP사';
+    case 'label': return pick(AGENCIES.filter(a => a.kind === 'music' && a.mkt === 'kr' && !a.off)) || '기획사';
+    case 'cp': return pick(AGENCIES.filter(a => a.kind === 'cp' && !a.off)) || 'CP사';
     case 'bc': return pick(VO_BCS) || '방송사';
-    case 'ani': return pick(ANIME_COS) || '애니 제작사';
-    case 'prod': return pick(PROD_COS) || '영상 제작사';
+    case 'ani': return pick(ANIME_COS.filter(x => !x.off)) || '애니 제작사';
+    case 'prod': return pick(PROD_COS.filter(x => !x.off)) || '영상 제작사';
     case 'game': return pick(BRANDS.filter(b => b.cat === '게임')) || '게임 회사';
   }
   return '의뢰처';
