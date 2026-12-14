@@ -167,7 +167,7 @@ const WCO_TDD = [
   ['경영 성향', '회사를 꾸리는 사람마다 하나씩 있다 (대표 · 전 대표 · 경영인 카드). 회사의 운영 성향은 지금 대표의 경영 성향이고, 회사는 같은 성향의 대표를 주로 데려온다'],
   ['요즘 긴축 중 · 확장 중', '돈이 붙는 업계 회사 (기획사 · 버츄얼 기획사 · MCN · 배우 · 모델 소속사 · CP사 · 영상 · 애니 제작사)는 해마다 1월에 지난해 장부를 같은 분야 회사들과 견준다. 손해가 크거나 적자가 이어져 돈이 마르면 긴축 (오디션 · 영입 · 대작 · 영화 홍보 · 정기 교육을 줄인다 — 있는 사람은 내보내지 않는다), 남는 게 많고 돈이 넉넉하면 확장. 대표가 유능할수록 그때를 잘 알아챈다'],
   ['회사 커짐 · 줄어듦', '해마다 1월에 지난해 장부 · 평판 · 소속 인물 (제작사는 작품)을 같은 분야 회사들과 견준다. 잘 벌고 평판 · 자본이 넉넉하면 한 단계 커지고, 적자가 이어지거나 평판이 크게 떨어지면 한 단계 줄어든다 · 줄어도 이미 있는 연습생 · 소속 인물은 내보내지 않는다 · 공격 투자형 · 유행형은 커지기도 줄기도 쉽고, 안정형 · 저비용형은 덜 크지만 잘 버틴다 · 대표가 유능할수록 잘 크고 덜 준다'],
-  ['파산 · 폐업', '회사의 빚이 한도 (소형 5억 · 중형 20억 · 대형 80억 원 — 영상 · 애니 제작사는 그 크기 작품 한 편 제작비)를 넘고 적자가 이어지면 문을 닫는다. 중형 · 대형은 먼저 한 단계 줄고 한 해 동안 다시 일어설 기회를 얻는다 · 만드는 작품이 있는 제작사는 공개를 기다린다 · 소속이 3년 넘게 텅 빈 소형 회사도 문을 닫는다 · 남은 빚은 회사와 함께 사라진다'],
+  ['파산 · 폐업', '회사의 빚이 한도 (처음 물가로 소형 5억 · 중형 20억 · 대형 80억 원 — 영상 · 애니 제작사는 그 크기 작품 한 편 제작비)를 넘고 적자가 이어지면 문을 닫는다. 중형 · 대형은 먼저 한 단계 줄고 한 해 동안 다시 일어설 기회를 얻는다 · 만드는 작품이 있는 제작사는 공개를 기다린다 · 소속이 3년 넘게 텅 빈 소형 회사도 문을 닫는다 · 남은 빚은 회사와 함께 사라진다'],
   ['회사 수', '분야마다 회사 수가 늘고 준다 (기획사 12~24곳 · 배우 · 모델 소속사 · 버츄얼 기획사 · MCN · CP사 · 영상 · 애니 제작사 5~12곳 · 일본 버츄얼 기획사 1~3곳). 문을 닫은 회사의 자리는 한동안 비어 있다가 새 회사가 들어선다 · 그 분야 회사가 너무 적어지거나 그 크기의 마지막 회사가 문을 닫으면 그 자리에 바로 새 회사가 선다 · 학원 · 인강 회사 · 해외 음악 기획사 · 방송사 · OTT · 배급사는 수가 그대로다'],
   ['그냥 생기는 회사', '다른 회사가 망하지 않아도 해마다 1월에 새 회사가 생길 수 있다. 그 분야에 흑자 회사가 많을수록, 처음보다 회사가 적을수록 (MCN은 소속 없는 크리에이터가 많을수록), 회사 수가 아직 넉넉하지 않을수록, 세울 만한 이름난 사람 · 실력자가 있을수록 잘 생긴다 · 세계 모두 한 해 세 곳까지'],
   ['독립', '중형 · 대형 회사에서 5년 넘게 일한 실력 좋은 헤드헌터 · 마케터 · 기획사 트레이너는 회사를 나와 같은 분야에 새 회사를 세우기도 한다 · 다니던 회사는 그 자리에 새 사람을 들인다'],
@@ -482,6 +482,7 @@ function wcoTake(s, n) {
   const C = wcoEnsure(s), k = C && wcoKeyOf(n), c = k && C[k];
   if (!c) return null;
   const y = calY(s), o = { k, r: c.r, y0: c.y0 };
+  for (const x of ['dl', 'br', 't0', 'tm']) if (c[x] != null) o[x] = c[x]; // v357: 1월 평가 기록도 내 회사로 (company.js hireMake)
   //   v347: 그 회사의 실제 돈 · 이월결손금 (company.js hireMake — 맡은 동안은 내 회사 장부가 돈다. 아직 안 낸 법인세 · 배당할 돈은 내 회사가 따로 셈한다)
   //   아직 안 낸 법인세 (1~3월)는 넘기기 전에 낸다 (Codex 검수: 지우기만 해서 세금이 사라졌다) · 맡은 해 tk (물러날 때 올해 장부를 이어 붙인다)
   if (c.m != null) { if (c.tx) { c.m -= c.tx; c.lt = c.tx; delete c.tx; } delete c.ni; o.m = c.m; o.ls = c.ls || 0; c.tk = y; }
@@ -513,12 +514,18 @@ function wcoGive(s, t) {
   //   8월에 미리 낸 중간예납 (F.taxMid)은 1월 결산에서 빼고, 3월에 낼 내 회사의 지난해 법인세가 남았으면 세계 회사가 3월에 낸다
   if (F && wcoMoneyOK(sl)) {
     let bi = 0, be = 0, ii = 0;
-    for (const x in F.Y || {}) { const v = F.Y[x]; if (CO_IO.includes(x) || CO_TAXL.includes(x)) continue; if (x === ECON_LABELS[0]) { ii += Math.max(0, v); continue; } if (v > 0) bi += v; else be -= v; }
+    //   v357: 빚 이자 (company.js CO_DEBT_INT)는 영업이 아닌 이자 (세계 회사의 ie)
+    let ie = 0;
+    for (const x in F.Y || {}) { const v = F.Y[x]; if (CO_IO.includes(x) || CO_TAXL.includes(x)) continue; if (x === ECON_LABELS[0]) { ii += Math.max(0, v); continue; } if (x === CO_DEBT_INT) { ie += Math.max(0, -v); continue; } if (v > 0) bi += v; else be -= v; }
     const same = c.tk === y;
-    Object.assign(c, { m: Math.round(F.money || 0), bi: Math.round((same ? c.bi || 0 : 0) + bi), be: Math.round((same ? c.be || 0 : 0) + be), ii: Math.round((same ? c.ii || 0 : 0) + ii), ie: same ? c.ie || 0 : 0 });
+    Object.assign(c, { m: Math.round(F.money || 0), bi: Math.round((same ? c.bi || 0 : 0) + bi), be: Math.round((same ? c.be || 0 : 0) + be), ii: Math.round((same ? c.ii || 0 : 0) + ii), ie: Math.round((same ? c.ie || 0 : 0) + ie) });
     if (F.loss > 0) c.ls = Math.round(F.loss); else delete c.ls;
     delete c.bk; delete c.vd; // v352: 내 회사 장부에는 수입 갈래가 없어 올해 수입 내역은 돌려준 뒤부터 다시 센다 · 3D 제작비는 내 회사가 그룹 빚으로 셌다
-    if (F.lastY) { c.ly = Math.round(coBizNet(F.lastY)); c.dl = c.ly < 0 ? Math.max(1, c.dl || 0) : 0; }
+    if (F.lastY) { c.ly = Math.round(coEvLy(F.lastY)); c.dl = F.dl != null ? F.dl : c.ly < 0 ? Math.max(1, c.dl || 0) : 0; }
+    //   v357: 맡은 동안의 1월 평가 (company.js coEvalYear — 연속 적자 · 1년 기회 · 크기가 바뀐 해)도 세계 기록에
+    if (F.br) c.br = F.br; else delete c.br;
+    if (F.pf) c.pf = 1;
+    if (F.t0) c.t0 = F.t0;
     if (F.taxMid > 0) c.pt = Math.round(F.taxMid); else delete c.pt;
     const T = F.tax, due = T && !T.paid ? T.due - (T.mid || 0) : 0;
     if (due > 0) c.tx = due; else delete c.tx;
@@ -1247,35 +1254,66 @@ function wcoEvalYear(s) {
   WCO_TDC = null;
   for (const [k, t, nt] of T) if (typeof coTierNews === 'function') coTierNews(s, k, t, nt);
 }
+// v357: 1월 평가 판정 (wcoEvalJ) — 세계 회사 (아래 wcoEval1)와 내 회사 (company.js coEvalYear)가 같은 규칙. 무엇을 할지만 돌려준다 (난수를 쓰는 차례는 예전 wcoEval1과 같다)
+//   (이름: wcoJudge는 1월 긴축 · 확장 기조 — Codex 검수: 같은 이름이라 덮어써 기조가 사라졌다)
+//   'bk' 파산 · 'cut' 한 단계 줄고 1년 기회 (br) · 'pf' 크기 구성 때문에 못 줄어 버팀 · 'em' 빈 회사 문 닫음 · 'down' 줄어듦 · 'up' 커짐 · '' 그대로
+//   x: t 크기 · pa 제작사 · over 빚이 한도를 넘음 · mk 만드는 작품 · ly 지난해 영업 손익 · dl 연속 적자 해 · br 기회를 받았나 · em 빈 해 (null이면 빈 회사 닫기를 보지 않는다) · old 세운 지 몇 해
+//      t0 크기가 바뀐 지 얼마 안 됨 · prR · rrR 같은 분야 안 손익 · 평판 순위 (0~1) · r 평판 · m 자본금 · lim 빚 한도 · nb 실체 수 · kd 분야 · td 운영 성향 · biz 대표 사업 곡선 (대표가 없으면 null)
+//      need() 커지는 데 드는 돈 · ok(t) 그 크기를 떠나도 되나 · big() 대형 몫이 남았나
+function wcoEvalJ(x) {
+  const E = WCO_EV, t = x.t;
+  //   파산 (빚이 한도를 넘고 지난해 적자 — 만드는 작품이 있는 제작사는 다음 해에)
+  if (x.over && x.ly < 0) {
+    if (x.mk) return '';
+    if (x.br || (t === 1 && x.dl >= E.dl[x.pa ? 1 : 0])) return 'bk';
+    return t >= 2 ? (x.ok(t) ? 'cut' : 'pf') : '';
+  }
+  //   빈 회사 (소형)
+  if (x.em != null && t === 1 && x.old >= 3 && x.em >= E.em[0] && (x.em >= E.em[1] || U.chance(E.emP * (E.cl[x.td] || 1)))) return 'em';
+  if (x.t0) return '';
+  //   줄어듦
+  if (t >= 2 && x.old >= E.age[0]) {
+    const bad = (x.dl >= E.dl[x.pa ? 1 : 0] + 1 && x.prR < E.q) || (-x.m >= x.lim * E.dbt && x.dl >= 2) || (x.rrR < E.qr && x.r < E.rlow[t] && (x.ly < 0 || x.prR < 0.5 || (x.em || 0) >= 2));
+    if (bad) return U.chance(E.pd[t] * (x.dl >= 4 ? 1.5 : 1) * (E.dn[x.td] || 1) * (x.biz == null ? 1.3 : 1.25 - 0.5 * x.biz)) && x.ok(t) ? 'down' : '';
+  }
+  //   커짐
+  if (t <= 2 && x.old >= E.age[1] && x.ly > 0 && !x.dl && x.prR >= 1 - E.q && x.rrR >= 1 - E.q && x.r >= E.rmin[t] && x.nb >= E.sub[x.kd][t]) {
+    if (x.m >= x.need() && x.big() && x.ok(t) && U.chance(E.pu[t] * (E.up[x.td] || 1) * (x.biz == null ? 0.5 : 0.6 + 0.8 * x.biz))) return 'up';
+  }
+  return '';
+}
 function wcoEval1(s, o, y, X, M, Q, T) {
   const { k, sl, c } = o, E = WCO_EV, t = sl.t, pa = wcoPA(sl), lim = wcoLim(sl), over = -c.m > lim, mk = pa && wcoMaking(s, sl), [nb, empty] = wcoBody(s, sl, c, X, y, k), old = y - c.y0;
   if (empty && !mk && old >= 1) c.em = (c.em || 0) + 1; else delete c.em; // 세운 해는 세지 않는다 (첫 소속 · 첫 기수를 기다린다)
   delete c.pf;
   if (c.br && (!over || c.ly > 0)) delete c.br;
-  const biz = c.ceo && wcoAlive(s, c.ceo) ? wcoBizC(s, k) : null;
-  //   파산 (빚이 한도를 넘고 지난해 적자 — 만드는 작품이 있는 제작사는 다음 해에)
-  if (over && c.ly < 0) {
-    if (mk) return;
-    if (c.br || (t === 1 && c.dl >= E.dl[pa ? 1 : 0])) { wcoQPush(M, Q, k, sl, t, 'bk', y); return; }
-    if (t >= 2) { if (wcoTierOK(M, sl, t)) { wcoTierSet(s, k, t - 1, M, T); c.br = y; } else c.pf = 1; }
-    return;
+  const G = M[sl.kd + ':' + sl.mk], r = wcoEvalJ({ t, pa, over, mk, ly: c.ly, dl: c.dl, br: c.br, em: c.em, old, t0: c.t0, prR: o.prR, rrR: o.rrR, r: c.r, m: c.m, lim, nb, kd: sl.kd, td: c.td,
+    biz: c.ceo && wcoAlive(s, c.ceo) ? wcoBizC(s, k) : null, ok: tt => wcoTierOK(M, sl, tt), big: () => t < 2 || !G || G.n[3] + 1 <= Math.ceil(G.all * E.big),
+    need: () => Math.max(E.buf * wcoFixed(s, k, X, t + 1), sl.kd === 'prod' ? V_KIND.drama.bud[t + 1] : sl.kd === 'ani' ? A_KIND.tv.bud[t + 1] : 0) });
+  if (r === 'bk' || r === 'em') wcoQPush(M, Q, k, sl, t, r, y);
+  else if (r === 'cut') { wcoTierSet(s, k, t - 1, M, T); c.br = y; }
+  else if (r === 'pf') c.pf = 1;
+  else if (r === 'down' || r === 'up') wcoTierSet(s, k, t + (r === 'up' ? 1 : -1), M, T);
+}
+// v357: 내 회사의 순위 (0~1, 클수록 위) — 같은 분야 세계 회사들 사이에서 (wcoEvalYear가 견주는 회사만 · 세계 회사들의 순위는 그대로). 견줄 회사가 없으면 null
+function wcoRankMine(s, kd, pr, rr) {
+  if (!wcoOn(s)) return null;
+  const C = s.w.C, y = calY(s), X = wcoIdxC(s), Q = s.w.cq || [], P = [], R = [];
+  for (const k in C) {
+    const sl = wcoSlot(k), c = C[k];
+    if (!sl || sl.kd !== kd || sl.o.off || !wcoMoneyOK(sl) || wcoMine(s, k) || c.m == null || c.nw || c.ly == null || Q.some(q => q[0] === k) || wcoDorm(s, sl, y, X)) continue;
+    P.push(c.ly / Math.max(1, wcoFixed(s, k, X))); R.push(c.r - WCO.r0[sl.t]);
   }
-  //   빈 회사 (소형)
-  if (t === 1 && old >= 3 && c.em >= E.em[0] && (c.em >= E.em[1] || U.chance(E.emP * (E.cl[c.td] || 1)))) { wcoQPush(M, Q, k, sl, t, 'em', y); return; }
-  if (c.t0) return;
-  //   줄어듦
-  if (t >= 2 && old >= E.age[0]) {
-    const bad = (c.dl >= E.dl[pa ? 1 : 0] + 1 && o.prR < E.q) || (-c.m >= lim * E.dbt && c.dl >= 2) || (o.rrR < E.qr && c.r < E.rlow[t] && (c.ly < 0 || o.prR < 0.5 || c.em >= 2));
-    if (bad) {
-      if (U.chance(E.pd[t] * (c.dl >= 4 ? 1.5 : 1) * (E.dn[c.td] || 1) * (biz == null ? 1.3 : 1.25 - 0.5 * biz)) && wcoTierOK(M, sl, t)) wcoTierSet(s, k, t - 1, M, T);
-      return;
-    }
-  }
-  //   커짐
-  if (t <= 2 && old >= E.age[1] && c.ly > 0 && !c.dl && o.prR >= 1 - E.q && o.rrR >= 1 - E.q && c.r >= E.rmin[t] && nb >= E.sub[sl.kd][t]) {
-    const G = M[sl.kd + ':' + sl.mk], need = Math.max(E.buf * wcoFixed(s, k, X, t + 1), sl.kd === 'prod' ? V_KIND.drama.bud[t + 1] : sl.kd === 'ani' ? A_KIND.tv.bud[t + 1] : 0);
-    if (c.m >= need && (t < 2 || !G || G.n[3] + 1 <= Math.ceil(G.all * E.big)) && wcoTierOK(M, sl, t) && U.chance(E.pu[t] * (E.up[c.td] || 1) * (biz == null ? 0.5 : 0.6 + 0.8 * biz))) wcoTierSet(s, k, t + 1, M, T);
-  }
+  if (!P.length) return null;
+  const at = (L, v) => (L.filter(z => z < v).length + 0.5 * L.filter(z => z === v).length) / L.length;
+  return { pr: at(P, pr), rr: at(R, rr), n: P.length };
+}
+// v357: 내가 세운 회사도 문을 닫으면 문 닫은 회사 목록에 (company.js coChMine — 세계 회사와 같은 칸, 검색 창 맨 아래)
+function wcoChMine(s, e) {
+  if (!wcoOn(s)) return;
+  const L = s.w.Ch = s.w.Ch || [];
+  L.push(Object.assign({ i: s.w.ChN = (s.w.ChN || 0) + 1 }, e));
+  if (L.length > WCO_CH) L.splice(0, L.length - WCO_CH);
 }
 // 문 닫은 자리에 새 회사를 세울 사람 — 세계에 실제로 사는 사람 가운데 그 분야에서 이름을 얻었거나 (은퇴한 가수 · 배우 · 작가 · 버츄얼 아이돌 · 크리에이터), 그 분야 일을 잘하거나 (프로듀서 · 감독 · 작가 · 애니메이터 · 편집자),
 //   회사를 꾸려 본 사람 (전 대표 · 경영인). 일 없는 사람 (업계 명단 스태프는 명단을 나와서 — msEnd) · 나이 a · 그 시장 사람 · 진짜 사람 (내가 만난 사람)과 문 닫은 회사의 대표 · 직원은 빼고

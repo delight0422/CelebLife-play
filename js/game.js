@@ -1867,7 +1867,8 @@ function econMoneyMonth(s) {
   }
   if (e.stC === m && age(s) >= ECON.invAge) addLog(s, `📰 주식 시장이 크게 무너졌다. 이번 달에만 ${econPct(e.st[m])} 떨어졌다.` + (stock && s.money > 0 ? ' 주식에 넣어 둔 내 돈도 그만큼 줄었다.' : ''), 'news');
   const t = s.tracks && s.tracks.agency;
-  if (t && t.f && trackOn(s, 'agency') && t.st === 'active' && typeof coIn === 'function') for (const f in t.f) if (t.f[f].money > 0) coIn(t, t.f[f].money * econDepRate(s) / 12, '예금 이자', f);
+  //   v357: 회사 빚에는 빚 이자 (세계 회사와 같게 빚 모두에 — worldco.js wcoMoneyMonth)
+  if (t && t.f && trackOn(s, 'agency') && t.st === 'active' && typeof coIn === 'function') for (const f in t.f) { const v = t.f[f].money || 0; if (v > 0) coIn(t, v * econDepRate(s) / 12, '예금 이자', f); else if (v < 0) coOut(t, (t.f[f].pf ? Math.min(-v, coLim(t, f)) : -v) * econLoanRate(s) / 12, CO_DEBT_INT, f); } // 맡은 회사가 크기 구성 때문에 못 줄면 (pf) 한도까지만
 }
 function livingMoney(s) {
   const a = age(s), m = calM(s);

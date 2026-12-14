@@ -280,7 +280,7 @@ function srCosHTML(s) {
 }
 // 문 닫은 회사 한 줄 · 카드 (실제 기록만 — 뜻 풀이는 백과사전)
 const SR_CH_WHY = { bk: '파산', em: '소속이 없어 문 닫음' };
-function srChKn(e) { return CO_KIND_N[e.kd] || e.kd; }
+function srChKn(e) { return e.fn || CO_KIND_N[e.kd] || e.kd; } // v357: 내가 세운 회사는 내 회사 분야 이름 (fn — 레이블 등)
 function srChSub(e) { return [srChKn(e), SR_SIZE[e.t], `${e.y0}~${e.y1}년`, SR_CH_WHY[e.why] || '문 닫음'].filter(Boolean).join(' · '); }
 function srChHTML(s, i) {
   const e = (s.w && s.w.Ch || []).find(x => x.i === i);
