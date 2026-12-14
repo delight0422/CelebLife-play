@@ -1643,22 +1643,29 @@ const BRANDS = [
 ];
 const BRAND_BY = Object.fromEntries(BRANDS.map(b => [b.id, b]));
 // 내 이미지가 그 브랜드가 원하는 이미지와 얼마나 맞는지 (0~100)
-function imageFit(s, img) {
-  const p = me(s), t = p.tal;
+//   v352: 업계 사람도 같은 식 (worldco.js wcoJobsMonth — 그 사람의 실제 재능 · 특기 · 인기 · 나이)
+function imageFitOf(t, vLv, dLv, rep, a, img) {
   if (img === '청순') return t.looks * 0.5 + t.express * 0.5;
-  if (img === '친근') return lv(p, 'variety') * 0.5 + t.humor * 0.5;
+  if (img === '친근') return vLv * 0.5 + t.humor * 0.5;
   if (img === '고급') return t.looks * 0.5 + t.voice * 0.5;
-  if (img === '에너지') return t.athletic * 0.5 + lv(p, 'dance') * 0.5;
-  return s.rep * 0.7 + Math.min(age(s), 50) * 0.6;
+  if (img === '에너지') return t.athletic * 0.5 + dLv * 0.5;
+  return rep * 0.7 + Math.min(a, 50) * 0.6;
 }
+function imageFit(s, img) { const p = me(s); return imageFitOf(p.tal, lv(p, 'variety'), lv(p, 'dance'), s.rep, age(s), img); }
 // 인지도로 닿을 수 있는 브랜드 가치 (피드백 23: 예전 팬 1만 2, 10만 3, 50만 4, 200만 5와 같은 눈금. 논란·예능으로 화제가 되면 잠깐 더 올라간다)
 // v260: 밴드 멤버는 밴드 인기도 본다 — 광고에 쓰는 팬(brandFans)을 인지도 눈금(game.js FAME_PTS)에 대어 본 값과 지금 인지도 가운데 큰 쪽 (광고에만)
-function brandFame(s) { const t = s.tracks.band; if (!(t && t.b && typeof bandOn === 'function' && bandOn(s))) return s.fame || 0; const x = Math.log10(1 + brandFans(s)), P = FAME_PTS; let v = 100; if (x <= P[0][0]) v = 0; else for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { v = P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); break; } return Math.max(s.fame || 0, v); }
-function brandReach(s) { const f = brandFame(s); return f >= 67 ? 5 : f >= 52 ? 4 : f >= 35 ? 3 : f >= 15 ? 2 : f >= 9.8 ? 1 : 0; }
+//   v352: 팬 → 인지도 눈금 · 그 거꾸로 (업계 사람의 인기는 내 인지도와 같은 눈금으로 본다 — worldco.js wcoJobsMonth)
+function fameOfFans(f) { const x = Math.log10(1 + f), P = FAME_PTS; if (x <= P[0][0]) return 0; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 100; }
+function fansOfFame(v) { const P = FAME_PTS; if (!(v > 0)) return Math.pow(10, P[0][0]) - 1; for (let i = 1; i < P.length; i++) if (v <= P[i][1]) return Math.pow(10, P[i - 1][0] + (P[i][0] - P[i - 1][0]) * (v - P[i - 1][1]) / (P[i][1] - P[i - 1][1])) - 1; return Math.pow(10, P[P.length - 1][0]) - 1; } // log10(1 + 팬)의 거꾸로 (Codex 검수)
+function brandFame(s) { const t = s.tracks.band; if (!(t && t.b && typeof bandOn === 'function' && bandOn(s))) return s.fame || 0; return Math.max(s.fame || 0, fameOfFans(brandFans(s))); }
+function brandReachOf(f) { return f >= 67 ? 5 : f >= 52 ? 4 : f >= 35 ? 3 : f >= 15 ? 2 : f >= 9.8 ? 1 : 0; }
+function brandReach(s) { return brandReachOf(brandFame(s)); }
 // MCN 소속이면 MCN이 광고 단가를 올려 준다 (크기마다 10%씩)
 // v260: 광고에 쓰는 팬 — 내 팬 + 아이돌이면 그룹 팬 20% + 밴드 멤버면 밴드 팬 30%. 예전엔 본상 밴드(팬 78만) 멤버에게 내 팬(18.8만)만 봐서 식품 광고 1년 1,971만 원 → 이제 약 2,360만 원. 닿는 브랜드 등급(brandFame)도 이 팬으로 봐서, 광고에 쓰는 팬이 약 48만을 넘으면 한 단계 위(등급 4)까지
 function brandFans(s) { const t = s.tracks.band; return totalFans(s) + (s.tracks.idol.st === 'active' ? groupFans(s.tracks.idol.g) * 0.2 : 0) + (t && t.b && typeof bandOn === 'function' && bandOn(s) ? (t.b.f || 0) * 0.3 : 0); }
-function brandFee(s, b) { const f = brandFans(s); return Math.round([0, 800, 2000, 5000, 12000, 30000][b.v] * U.clamp(Math.log10(1 + f) - 3.5, 0.2, 3) / 2 * (0.8 + imageFit(s, b.img) / 250) * (1 + (mcnOf(s) ? mcnTierT(s.tracks.youtube) * 0.1 : 0))) * 1e4; }
+//   v352: MCN 단가 보너스가 늘 0이었다 (mcnTierT에 s를 빠뜨림 — 바로잡음). 업계 사람도 같은 식 (brandFeeOf — 팬 · 이미지 궁합 · MCN 보너스)
+function brandFeeOf(b, f, fit, tb) { return Math.round([0, 800, 2000, 5000, 12000, 30000][b.v] * U.clamp(Math.log10(1 + f) - 3.5, 0.2, 3) / 2 * (0.8 + fit / 250) * (1 + (tb || 0))) * 1e4; }
+function brandFee(s, b) { return brandFeeOf(b, brandFans(s), imageFit(s, b.img), mcnOf(s) ? mcnTierT(s, s.tracks.youtube) * 0.1 : 0); }
 function brandCats(s) { return (s.brands || []).map(x => BRAND_BY[x.id].cat); }
 // 이름이 알려지면 브랜드가 광고 모델을 제안한다 (이미지가 맞을수록 자주)
 E({

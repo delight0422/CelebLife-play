@@ -148,6 +148,9 @@ function srPHTML(s, id) {
   //   v340: 소속사 버튜버 · 개인 크리에이터의 구독자와 순위 (market.js mktBSrRow)
   const sb = typeof mktBSrRow === 'function' ? mktBSrRow(s, r) : null;
   if (sb) R.push(sb);
+  //   v352: 지금 맡은 광고 (worldco.js wcoJobsMonth — 크리에이터)
+  const ad = r && r.ad && typeof wcoAdLine === 'function' ? wcoAdLine(r.ad) : '';
+  if (ad) R.push(['광고 모델', ad]);
   const hs = z.hs || (r && r.hs);
   if (hs) R.push(['학교', srHsLine(s, hs)]);
   if (r && r.m && r.m !== 'kr') R.push(['나라', SR_MKT[r.m] || r.m]);
@@ -185,6 +188,9 @@ function srNHTML(s, id) {
   if (typeof mktWRows === 'function' && (n.f === 'webtoon' || n.f === 'webnovel')) for (const r of mktWRows(s, n)) R.push(r);
   //   v341: 업계 버튜버의 구독자 · 순위 (market.js mktBNRows)
   if (typeof mktBNRows === 'function' && n.f === 'vtuber') for (const r of mktBNRows(s, n)) R.push(r);
+  //   v352: 지금 맡은 광고 (worldco.js wcoJobsMonth — 업계 배우 · 예능인 · 성우 · 모델)
+  const ad = n.ad && typeof wcoAdLine === 'function' ? wcoAdLine(n.ad) : '';
+  if (ad) R.push(['광고 모델', ad]);
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;

@@ -434,6 +434,8 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK, cn0) {
   const v = { id, k, n: an ? animeTitle(g) : dramaTitle(g), g, q: Math.round(U.clamp(q0 + U.normal(0, 8), 20, 98)), lv, d: d ? d.id : null, t0: s.t };
   if (wr) v.wr = wr.id;
   if (A.length) v.a = A;
+  //   v352: 웹툰 · 웹소설 원작 (worldco.js wcoSrcPick — 실제 업계 작가의 작품. 판권료는 제작사가 각본료 자리에 내고 그 작가의 CP사가 몫을 받는다)
+  if (typeof wcoSrcPick === 'function') wcoSrcPick(s, v, ck);
   //   v348: 애니의 종류 (TV · OTT · 극장판 — MKV.ak). 작품 번호로 정한 난수 (npcSeeded — 게임 난수의 차례를 밀지 않게)
   if (an) v.ak = npcSeeded(s.w.id + ':ak:' + v.id, () => U.wpick(Object.keys(MKV.ak), x => MKV.ak[x]));
   //   v350: 영화는 처음부터 OTT에 거는지 (작품 번호로 정한 난수 — 게임 난수의 차례를 밀지 않게)
@@ -1482,6 +1484,8 @@ function mktWRows(s, n) {
   const R = [], ws = n.ws;
   if (ws) R.push([n.ph === 'rest' ? '연재 중 (휴재)' : '연재 중', `${mktWPlatN(n.f, ws.p)} 「${ws.n}」 · ${ws.g} · 독자 ${fmtFans(ws.rd)} · ${mktWBoard(s, n.f, ws.p).findIndex(x => x.k === n.id) + 1}위`]);
   if ((n.wd || []).length) R.push(['대표작', n.wd.slice().reverse().map(w => `「${w[1]}」 (${w[0]} 완결 · 독자 ${fmtFans(w[2])}${w[4] ? ' · 1위' : ''})`).join(' / ')]);
+  //   v352: 판권 (worldco.js — 업계 작품의 원작 · 게임 판권, 최근 것부터 넷)
+  if ((n.ip || []).length) R.push(['판권', n.ip.slice(-4).reverse().map(e => `「${e[1]}」 ${e[2] === 'game' ? '게임' : MKV.K[e[2]] ? MKV.K[e[2]].n : e[2]} (${e[0]})`).join(' · ')]);
   return R;
 }
 // ───── v340 (14-6): 구독자 · 버튜버 합방 ─────

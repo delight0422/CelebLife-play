@@ -2491,7 +2491,7 @@ function wCrEnd(s, r, y, why) {
   (r.ych = r.ych || []).push([r.yc[3], y, r.yc[0], r.yc[2], Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.ch === r.yc[2]) { x.yt.gone = y; if (x.ind && !x.coT && !x.co) x.job = '은퇴'; }
-  delete r.yc; delete r.sb;
+  delete r.yc; delete r.sb; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
   if (why === 'out' && r.st !== 2) r.st = 1;
 }
 // 개인 크리에이터를 만난다 (합방 — 세계 기록 그대로 진짜 사람. 채널 · 구독자 · MCN도)
@@ -2570,7 +2570,7 @@ function vrEnd(s, r, y, why) {
     x.vi.gone = y; if (x.ind && !x.coT) x.job = '은퇴';
     if (t && (t.st === 'active' || t.st === 'prep') && t.corp === r.va && (t.seniors || []).includes(x.id) && why === 'out') addLog(s, `${t.corpN} 선배 ${josa(x.vi.given, '이가')} 졸업했다.`, 'news');
   }
-  delete r.va; delete r.vg; delete r.vy; delete r.vn; delete r.sb;
+  delete r.va; delete r.vg; delete r.vy; delete r.vn; delete r.sb; delete r.v3d; // v352: 3D는 그 기획사의 것 (Codex 검수)
   if (why === 'out') r.st = 1;
 }
 // 예능 · 노래를 하는 일 없는 세계 사람 하나 (a0~a1살, 마지막 일 · 활동이 끝난 해가 dy보다 늦지 않은 사람 — 켄고 검수: 꿈을 접은 해만 보면 작년까지 아이돌이던 사람이 8년 전 데뷔한 기수로 들어갔다,
