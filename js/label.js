@@ -213,7 +213,9 @@ E({
 function lbCeoPick(s, t, d, sm) {
   const room = Math.min(2, LB_ACT_CAP[coTier(t, 'label')] - lbActs(t).length), vals = {};
   let L = (d.acts || []).slice(), mo = coM(t, 'label');
-  L = sm ? L.sort((a, b) => lbSignP(s, t, b, d.cut) * Math.log10(b.fans) - lbSignP(s, t, a, d.cut) * Math.log10(a.fans)) : U.shuffle(L);
+  //   v359: 성향 무게 (세계 회사가 업계 인물을 데려가는 무게 — company.js ceoHiW · 인기 눈금은 내 기록 coTdAdd 'hiS'와 같게). 대충 고를 때도 성향은 걸린다
+  const C = coCeo(t, 'label'), hw = a => typeof ceoHiW === 'function' && C ? ceoHiW(s, C, U.clamp(((a.pop != null ? a.pop : 30 + 20 * U.clamp((Math.log10(Math.max(1, a.fans || 0)) - 4) / 1.5, 0, 1)) - 30) / 20, 0, 1)) : 1;
+  L = sm ? L.sort((a, b) => lbSignP(s, t, b, d.cut) * Math.log10(b.fans) * hw(b) - lbSignP(s, t, a, d.cut) * Math.log10(a.fans) * hw(a)) : C && typeof ceoWShuffle === 'function' ? ceoWShuffle(L, hw) : U.shuffle(L);
   for (const a of L.slice(0, Math.max(0, room))) { if (lbBonus(a.fans) > mo * 0.3) continue; mo -= lbBonus(a.fans); vals[a.id] = true; }
   return vals;
 }

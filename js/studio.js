@@ -570,13 +570,13 @@ function coVidMonth(s, t, sales) {
     //   v347: 영화는 개봉 두 달쯤 전에 홍보비를 고른다 (co_vpromo)
     //   영상 회사를 CEO가 맡고 있으면 CEO가 고른다 (coVPromoAuto — 보통, 모자라면 적게)
     //   v349: 극장에 거는 영화만 (OTT 오리지널 영화는 없다) · 공개를 미뤘으면 실제 공개 두 달 전
-    if (coPjFilm(pj) && coPjLeft(pj, V_KIND[pj.kind]) === MKF.at && pj.prW == null) { if (coCeo(t, 'video')) coVPromoAuto(t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
+    if (coPjFilm(pj) && coPjLeft(pj, V_KIND[pj.kind]) === MKF.at && pj.prW == null) { if (coCeo(t, 'video')) coVPromoCeo(s, t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
     if (pj.left > 0) continue;
     if (pj.stage === 'prep') { pj.stage = 'shoot'; pj.left = pj.shootN; addLog(s, `🎬 「${pj.title}」 촬영을 시작했다. ${pj.left}개월 동안 찍는다.`, 'career'); }
     else if (pj.stage === 'shoot') { pj.stage = 'post'; pj.left = V_KIND[pj.kind].post; addLog(s, `🎬 「${pj.title}」 촬영을 마쳤다. 후반 작업에 들어간다.`, 'career'); }
     else if (pj.stage === 'post' && pj.waitN) coWaitIn(s, pj, '🎬');
     else if (pj.stage === 'post' && !pj.dist) coShelfIn(s, t, pj, 'video');
-    else { if (coPjFilm(pj) && pj.prW == null) coVPromoAuto(t, pj); t.vw = t.vw.filter(x => x !== pj); queueEv(s, 'co_vres', 0, { pj }, true); }
+    else { if (coPjFilm(pj) && pj.prW == null) { if (coCeo(t, 'video')) coVPromoCeo(s, t, pj); else coVPromoAuto(t, pj); } t.vw = t.vw.filter(x => x !== pj); queueEv(s, 'co_vres', 0, { pj }, true); }
   }
   // 광고·뮤직비디오 제작 의뢰 (대표가 영업을 하면 더 자주)
   const k = coVTier(t);
@@ -715,6 +715,14 @@ function coVPromoW(pj, i) { return Math.round(pj.bud * MKF.pr[i] / 1e6) * 1e6; }
 function coTdPP(s, pj, i) { const t = coT(s), f = coPF(pj); if (typeof coTdOn !== 'function' || !coTdOn(s, t, f)) return; const r = coTdR(s), P = r.pp = r.pp || [0, 0, 0]; P[U.clamp(i | 0, 0, 2)]++; }
 function coVPromoSet(t, pj, i) { const w = i == null ? 0 : coVPromoW(pj, i); if (w > 0) coOut(t, w, '홍보비', coPF(pj)); pj.prL = i == null ? -1 : i; pj.prW = w; return w; }
 function coVPromoAuto(t, pj) { const i = [1, 0].find(i => coM(t, coPF(pj)) >= coVPromoW(pj, i)); return coVPromoSet(t, pj, i); }
+// v359: CEO가 정할 때는 낼 수 있는 단계 [적게 · 보통 · 크게] 가운데 세계 제작사와 같은 무게 (영화 홍보 성향 WCO_TDB.pp · 없으면 WCO_PP — worldco.js)로. 성향을 모르면 예전처럼
+//   (내가 꾸리다 창이 밀려 자동으로 정할 때는 그대로 coVPromoAuto)
+function coVPromoCeo(s, t, pj) {
+  const C = coCeo(t, coPF(pj)), td = C && typeof ceoTd === 'function' ? ceoTd(s, C) : null;
+  if (!td || typeof WCO_PP === 'undefined') return coVPromoAuto(t, pj);
+  const W = WCO_TDB.pp[td] || WCO_PP, O = [0, 1, 2].filter(i => coM(t, coPF(pj)) >= coVPromoW(pj, i));
+  return coVPromoSet(t, pj, O.length ? U.wpick(O, i => W[i]) : undefined);
+}
 // v348: 극장판 애니도 (t.aw — 내 회사 작품 번호는 영상 'v' · 애니 'a'로 겹치지 않는다)
 function coVPromoPj(t, id) { return (t.vw || []).concat(t.aw || []).find(x => x.id === id); }
 E({
@@ -774,7 +782,7 @@ function coShelfGive(s, t, pj, f, D, dump, ceo) {
   pj.sm = s.t - pj.sk; delete pj.sk;
   pj.stage = 'wait'; pj.left = MKSL.ld[coPjSk(pj)];
   s.queue = (s.queue || []).filter(q => !(q.id === 'co_vshelf' && q.d && q.d.id === pj.id));
-  if (coPjFilm(pj) && pj.prW == null) { if (coCeo(t, f)) coVPromoAuto(t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
+  if (coPjFilm(pj) && pj.prW == null) { if (coCeo(t, f)) coVPromoCeo(s, t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
   const msg = `${josa(D.n, '이가')} ${josa(`「${pj.title}」`, '을를')} 받아 줬다. ${coYmS(s, s.t + pj.left)}에 ${dump ? 'OTT로 바로 ' : ''}공개한다.`;
   if (ceo) addLog(s, `${f === 'anime' ? '🎨' : '🎬'} ${msg}`, 'good');
   return msg;
@@ -1119,13 +1127,13 @@ function coAniMonth(s, t, sales) {
     if (pj.stage === 'shoot' && pj.dir === 'me') { practice(s, p, 'direct', 1); if (has(p, 'art')) practice(s, p, 'art', 0.6); addStress(s, 1.5); }
     --pj.left;
     //   v348: 극장판 애니도 개봉 두 달쯤 전에 홍보비를 고른다 (co_vpromo — 실사 영화와 같게). 애니 회사를 CEO가 맡고 있으면 CEO가
-    if (coPjFilm(pj) && coPjLeft(pj, A_KIND[pj.kind]) === MKF.at && pj.prW == null) { if (coCeo(t, 'anime')) coVPromoAuto(t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
+    if (coPjFilm(pj) && coPjLeft(pj, A_KIND[pj.kind]) === MKF.at && pj.prW == null) { if (coCeo(t, 'anime')) coVPromoCeo(s, t, pj); else queueEv(s, 'co_vpromo', 0, { id: pj.id }, true); }
     if (pj.left > 0) continue;
     if (pj.stage === 'prep') { pj.stage = 'shoot'; pj.left = pj.shootN; addLog(s, `🎨 「${pj.title}」 작화에 들어갔다. ${pj.left}개월 동안 그린다.`, 'career'); }
     else if (pj.stage === 'shoot') { pj.stage = 'post'; pj.left = A_KIND[pj.kind].post; addLog(s, `🎨 「${pj.title}」 작화를 마쳤다. 녹음과 후반 작업에 들어간다.`, 'career'); }
     else if (pj.stage === 'post' && pj.waitN) coWaitIn(s, pj, '🎨');
     else if (pj.stage === 'post' && !pj.dist) coShelfIn(s, t, pj, 'anime');
-    else { if (coPjFilm(pj) && pj.prW == null) coVPromoAuto(t, pj); t.aw = t.aw.filter(x => x !== pj); queueEv(s, 'co_ares', 0, { pj }, true); }
+    else { if (coPjFilm(pj) && pj.prW == null) { if (coCeo(t, 'anime')) coVPromoCeo(s, t, pj); else coVPromoAuto(t, pj); } t.aw = t.aw.filter(x => x !== pj); queueEv(s, 'co_ares', 0, { pj }, true); }
   }
   // 광고 애니메이션·게임 영상 제작 의뢰 (대표가 영업을 하면 더 자주)
   const k = coATier(t);
