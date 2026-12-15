@@ -1295,6 +1295,9 @@ function tpAgMonth(s) {
 }
 // v351: 그 기획사의 연습생 자리 (성별마다 — 크기마다 TP.tr × 운영 성향 배수, 넷 아래로는 줄지 않는다 — 넷이 모여야 데뷔) · 지원자를 보는 눈 (그 회사 헤드헌터 · 대표 스카우트 — worldco.js wcoEye)
 //   v353: 한국 기획사는 크기 구성이 바뀌어도 자리 합이 처음과 같게 (worldco.js wcoTierQ)
+// v358: 세계 한국 기획사 데뷔조가 실제로 연습한 달 (해마다 [합, 명] — 지난 세 해만). 내 데뷔조와 견준다 (company.js coTdNear)
+function tpDmRec(s, P) { const y = calY(s), D = s.tp.dmY = s.tp.dmY || {}, e = D[y] = D[y] || [0, 0]; for (const r of P) if (r.am != null) { e[0] += Math.max(0, s.t - r.am); e[1]++; } for (const k in D) if (+k < y - 3) delete D[k]; }
+function tpDmAvg(s) { const D = s.tp && s.tp.dmY, y = calY(s); if (!D) return null; let a = 0, n = 0; for (const k in D) if (+k >= y - 3 && +k < y) { a += D[k][0]; n += D[k][1]; } return n >= 8 ? a / n : null; } // 지난 세 해만 (Codex 검수)
 function tpSeats(s, a) { const q = a.mkt === 'kr' && typeof wcoTierQ === 'function' ? wcoTierQ(s, 'music', TP.tr, a.id) : null; return Math.max(4, Math.round((q != null ? q : TP.tr[a.tier]) * (typeof wcoTdM === 'function' ? wcoTdM(s, 'ag:' + a.id, 'tr') : 1))); }
 function tpEyeOf(s, a) { return typeof wcoEye === 'function' ? wcoEye(s, 'ag:' + a.id, a.tier) : TP.te[a.tier]; }
 // 기획사가 문을 닫으면 (game.js coBust): 그 회사 연습생은 다시 지망생이 되고(나이가 지났으면 다음 달에 떠난다), 그 회사 소속이던 업계 인물은 다른 회사로 옮기거나 소속 없이 활동한다
@@ -1581,6 +1584,7 @@ function tpDebut(s, f, free) {
       o = { n: r.n, g: r.g, by: r.by, io: 1 };
     }
     const a = AG[M[0][0].ag];
+    if (f === 'idolg' && M.length > 1) tpDmRec(s, M.map(x => x[0])); // v358: 세계 데뷔조가 실제로 연습한 달 (내 경영 성향의 기준 — company.js coTdNear)
     o = Object.assign(o || {}, { ag: a ? a.n : '소속 없음' });
   }
   if (M.length > 1) o.mb = M.map(x => x[0].n);
@@ -2965,6 +2969,7 @@ function wMeAg(s, f, id, t) {
 function wMeOut(s, x) {
   if (!wOn(s) || !x) return null;
   const r = wReg(s, x), y = calY(s), c = s.ended && s.ended.kind === 'handoff' && npcOn(s) ? wMeAct(s) : null;
+  if (r && s.coTd && s.coTd.td) r.td = s.coTd.td; // v358: 내 경영 성향은 세계 사람이 된 뒤에는 평생 그대로 (company.js coTdYear)
   if (!c) { if (r && !r.tm && r.st !== 2) r.st = 1; return null; }
   const [id, f] = c, t = s.tracks[id], team = !!NPC_F[f].team, mus = !!NPC_FANM[f];
   const mo = id === 'idol' || id === 'band' ? t.months || 0 : id === 'vidol' && t.debutT != null ? s.t - t.debutT : jobMonths(s, id), yrs = Math.floor(Math.max(0, mo) / 12), dy = y - yrs;

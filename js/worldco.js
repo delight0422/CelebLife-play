@@ -69,7 +69,15 @@ function wcoTdOf(s, r) {
   return npcSeeded(s.w.id + ':mtd:' + r.id, () => U.wpick(Object.keys(WCO_TD), x => WCO_TDB0[x] * (B[x] || 1)));
 }
 // 대표 후보의 무게 (회사 성향 td · 크기 t)
-function wcoCeoW(s, r, td, t) { const x = wcoTdOf(s, r); return x === td ? WCO_TDK.same : (WCO_TDW[t] ? WCO_TDW[t][x] : 1) / WCO_TDB0[x]; }
+function wcoCeoW(s, r, td, t) { return wcoCeoWTd(wcoTdOf(s, r), td, t); }
+// v358: 같은 무게를 성향 열쇠로 (내 대표 제의 — company.js ceoOfferMonth). x 후보 성향 · td 회사 성향 · t 크기
+function wcoCeoWTd(x, td, t) { return x === td ? WCO_TDK.same : (WCO_TDW[t] ? WCO_TDW[t][x] : 1) / WCO_TDB0[x]; }
+//   궁합 = 내 무게 ÷ 사람들의 평균 무게 (사람들의 성향 몫은 처음 무게 WCO_TDB0 — 세계 대표 뽑기에서 내가 뽑힐 몫이 평균보다 몇 배인가). 사용자 2026-12-15 v358 ③ 답 2 '세계와 같은 식'
+function wcoCeoFit(x, td, t) {
+  if (!x || !td || !WCO_TD[td]) return 1;
+  const K = Object.keys(WCO_TD), z = K.reduce((a, k) => a + WCO_TDB0[k], 0), m = K.reduce((a, k) => a + WCO_TDB0[k] / z * wcoCeoWTd(k, td, t), 0);
+  return m > 0 ? wcoCeoWTd(x, td, t) / m : 1;
+}
 // 대표 고르기: 자리 실력 ± far × wide 안의 후보 모두 (가까운 사람 — npc.js wPosNear의 폭 WP.d 안 — 이 1, far 안은 WCO_TDK.far, 그보다 먼 사람은 far2) × 성향 무게
 //   가까운 사람만 보면 후보가 서넛뿐이라 같은 성향이 없을 때가 잦았다 (시험: 대표가 바뀔 때 절반쯤 성향이 바뀜)
 function wcoCeoPick(s, k, C, v, L) {
@@ -101,9 +109,14 @@ function wcoTdWt(s, q, o, what) {
 function wcoTdM(s, key, what) {
   const k = wcoKeyC(s, key), c = k && s.w.C[k], sl = c && wcoSlot(k);
   if (!c || !sl || wcoMine(s, k)) return 1;
-  const T = wcoTdCache(s), id = what + ':' + sl.kd;
-  if (T.m[id] == null) { let n = 0, sum = 0; for (const q in s.w.C) { const o = wcoSlot(q); if (!o || o.kd !== sl.kd || wcoMine(s, q)) continue; const w = wcoTdWt(s, q, o, what); n += w; sum += w * wcoTdRaw(s.w.C[q], what); } T.m[id] = n > 0 && sum > 0 ? sum / n : 1; }
-  return wcoTdRaw(c, what) / T.m[id];
+  return wcoTdRaw(c, what) / wcoTdAvg(s, sl.kd, what);
+}
+// 같은 분야 회사들의 평균 배수 (위 wcoTdM의 나누는 값 — v358: 내 경영 성향을 거꾸로 읽을 때도 company.js coTdNear)
+function wcoTdAvg(s, kd, what) {
+  if (!wcoOn(s)) return 1;
+  const T = wcoTdCache(s), id = what + ':' + kd;
+  if (T.m[id] == null) { let n = 0, sum = 0; for (const q in s.w.C) { const o = wcoSlot(q); if (!o || o.kd !== kd || wcoMine(s, q)) continue; const w = wcoTdWt(s, q, o, what); n += w; sum += w * wcoTdRaw(s.w.C[q], what); } T.m[id] = n > 0 && sum > 0 ? sum / n : 1; }
+  return T.m[id];
 }
 // 고르는 무게 (나누지 않는다) · 더하는 값 (sl) · 그 밖 (bz · bf · dm — 없으면 d)
 function wcoTdW(s, key, what) { const k = wcoKeyC(s, key), c = k && s.w.C[k]; return c && !wcoMine(s, k) ? wcoTdRaw(c, what) : 1; }
@@ -1307,6 +1320,20 @@ function wcoRankMine(s, kd, pr, rr) {
   if (!P.length) return null;
   const at = (L, v) => (L.filter(z => z < v).length + 0.5 * L.filter(z => z === v).length) / L.length;
   return { pr: at(P, pr), rr: at(R, rr), n: P.length };
+}
+// v358: 브랜드 가치 — 같은 분야 회사 (업계 회사 + 내 회사 · 음악은 한국 회사만 — wcoMoneyOK) 가운데 지금 평판 순위 (company.js coEvRow)
+//   사용자 2026-12-15: "손익/평판 상위 y%는 삭제하고 … 브랜드 가치 같은 이름으로 순위 매겨서 보여주든지 해"
+//   X: 같은 종류로 세는 내 다른 분야의 평판 (Codex 검수: 기획사와 레이블을 함께 가지면 둘 다 음악 회사로 센다)
+function wcoBrandRank(s, kd, rep, X) {
+  if (!wcoOn(s)) return null;
+  const C = s.w.C, Q = s.w.cq || []; let n = 1, hi = 0;
+  for (const r of X || []) { n++; if (r > rep) hi++; }
+  for (const k in C) {
+    const sl = wcoSlot(k), c = C[k];
+    if (!sl || sl.kd !== kd || sl.o.off || !wcoMoneyOK(sl) || wcoMine(s, k) || c.m == null || Q.some(q => q[0] === k)) continue;
+    n++; if ((c.r || 0) > rep) hi++;
+  }
+  return { i: hi + 1, n };
 }
 // v357: 내가 세운 회사도 문을 닫으면 문 닫은 회사 목록에 (company.js coChMine — 세계 회사와 같은 칸, 검색 창 맨 아래)
 function wcoChMine(s, e) {

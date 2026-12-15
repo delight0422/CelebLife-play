@@ -92,7 +92,7 @@ function lbMakeAct(s, t, n) {
     if (!ids.length) return null;
     // v296: 업계 목록에 스타성이 있으면 그대로 (npc.js tpStar · coNpcBack — 같은 팀이 오갈 때마다 다시 뽑지 않는다)
     const P = ids.map(id => s.people[id]), star = n.st != null ? n.st : Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
-    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) };
+    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, pop: n.pop, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) }; // v358: pop — 내 경영 성향 기록 (lbSign · Codex 검수)
   });
 }
 // 영입 후보 고르기: 찾는 범위에서 섞어 want팀 (모자라면 지망생들이 새로 시작한다)
@@ -141,6 +141,8 @@ function lbScoutWhy(s, t) {
 }
 function lbActLabel(s, a) { const P = lbActP(s, a); return `${a.type === 'band' ? `「${a.name}」` : a.name} · ${a.type === 'band' ? `밴드 ${P.length}명` : a.type === 'idol' ? '솔로 가수 (아이돌로 활동했다)' : '싱어송라이터'} · '${a.sig}'`; }
 function lbSign(s, t, a, cut) {
+  //   v358: 내 경영 성향 기록 (데려온 사람의 인지도 — 세계 wcoAgW 눈금. 업계 인물의 인기가 없으면 팬 수에서 MCN 영입과 같은 식)
+  if (typeof coTdAdd === 'function') coTdAdd(s, t, 'label', 'hiS', U.clamp(((a.pop != null ? a.pop : 30 + 20 * U.clamp((Math.log10(Math.max(1, a.fans || 0)) - 4) / 1.5, 0, 1)) - 30) / 20, 0, 1), 'hiN');
   const P = lbActP(s, a), bonus = lbBonus(a.fans);
   const g = { id: 'g' + U.uid(), kind: 'band', lf: 'label', solo: a.type === 'band' ? 0 : 1, lbType: a.type, sigOK: 1, name: a.name, fandom: U.pick(FANDOM_NAMES), members: a.ids.slice(), pos: Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])), sig: a.sig, star: a.star,
     f: { kr: a.fans, jp: 0, us: 0 }, f0: a.fans, t0: s.t, months: 0, debuted: true, debutT: s.t - a.act * 12, debutY: calY(s) - a.act, cut, cEnd: LB_TERM, debt: bonus, paid: 0, cbCount: a.rel, cb0: a.rel, promo: 0, nextCb: U.int(1, 3), cbQ: false, mo: U.normal(0, 4), flops: 0, yearBest: 0, best: 0, peakF: a.fans, disc: [], aw: [] };

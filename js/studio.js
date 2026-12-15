@@ -518,6 +518,7 @@ function coVStart(s, t, P) {
   const shoot = V.shoot + (P.kind === 'film' && P.lvl >= 2 ? 1 : 0);
   const pj = Object.assign({}, P, { id: 'v' + U.uid(), stage: 'prep', left: V.prep, shootN: shoot, paidB: 0, perM: Math.ceil(P.bud / (V.prep + shoot) / 1e4) * 1e4, up, t0: s.t });
   (t.vw = t.vw || []).push(pj);
+  if (typeof coTdWork === 'function') coTdWork(s, t, 'video', P); // v358: 내 경영 성향 기록 (규모 · 유행 장르 · 원작 · 무명 주연)
   return `「${P.title}」 제작을 시작했다! ${coStartWith(P)} 각본료·연출료·출연료 ${fmtWon(up)}을 냈고, 제작비 ${fmtWon(P.bud)}은 ${V.prep + shoot}개월 동안 나눠 낸다.`;
 }
 // v349: 누구와 손잡았나 · 거는 곳 없이 먼저 만들면 다 만든 뒤 찾는다 · 공개를 미뤘으면
@@ -710,6 +711,8 @@ E({
 //   돈이 모자라면 낼 수 있는 것만 · 하나도 못 내면 홍보 없이. 고르지 못한 채 개봉하면 (창이 밀렸을 때) 보통 이하에서 낼 수 있는 만큼 (coVPromoAuto)
 const CO_PR_N = ['적게', '보통', '크게'];
 function coVPromoW(pj, i) { return Math.round(pj.bud * MKF.pr[i] / 1e6) * 1e6; }
+// v358: 내 경영 성향 기록 (영화 · 극장판 홍보 단계 — 내가 고른 것만. 자동 · CEO는 세지 않는다)
+function coTdPP(s, pj, i) { const t = coT(s), f = coPF(pj); if (typeof coTdOn !== 'function' || !coTdOn(s, t, f)) return; const r = coTdR(s), P = r.pp = r.pp || [0, 0, 0]; P[U.clamp(i | 0, 0, 2)]++; }
 function coVPromoSet(t, pj, i) { const w = i == null ? 0 : coVPromoW(pj, i); if (w > 0) coOut(t, w, '홍보비', coPF(pj)); pj.prL = i == null ? -1 : i; pj.prW = w; return w; }
 function coVPromoAuto(t, pj) { const i = [1, 0].find(i => coM(t, coPF(pj)) >= coVPromoW(pj, i)); return coVPromoSet(t, pj, i); }
 // v348: 극장판 애니도 (t.aw — 내 회사 작품 번호는 영상 'v' · 애니 'a'로 겹치지 않는다)
@@ -725,9 +728,9 @@ E({
     //   v348: 극장판 애니는 애니 마케터 · 극장판 애니의 기준 홍보비 (market.js MKF.aniP0)
     const an = coPF(pj) === 'anime', T = DIST_T[DIST[pj.dist].tier], mkc = coMkc(s, coPF(pj)), p0 = an ? MKF.aniP0 : MKF.p0, L = [0, 1, 2].map(i => {
       const w = coVPromoW(pj, i), poor = coM(t, coPF(pj)) < w;
-      return { t: `${CO_PR_N[i]} (${fmtWon(w)})`, ok: () => !poor, h: poor ? '자본금이 모자라다' : `관객을 모으는 힘 ${mktFilmMk(w, T.pow, mkc, p0).toFixed(1)}배`, f: s => { coVPromoSet(coT(s), pj, i); return `「${pj.title}」 홍보비로 ${fmtWon(w)}을 쓰기로 했다.`; } };
+      return { t: `${CO_PR_N[i]} (${fmtWon(w)})`, ok: () => !poor, h: poor ? '자본금이 모자라다' : `관객을 모으는 힘 ${mktFilmMk(w, T.pow, mkc, p0).toFixed(1)}배`, f: s => { coVPromoSet(coT(s), pj, i); coTdPP(s, pj, i); return `「${pj.title}」 홍보비로 ${fmtWon(w)}을 쓰기로 했다.`; } };
     });
-    return L.some(x => x.ok()) ? L : L.concat([{ t: '홍보 없이 개봉한다', h: `관객을 모으는 힘 ${mktFilmMk(0, T.pow, mkc, p0).toFixed(1)}배`, f: s => { coVPromoSet(coT(s), pj, null); return `「${pj.title}」${jo(pj.title, '은는')} 홍보 없이 개봉한다.`; } }]);
+    return L.some(x => x.ok()) ? L : L.concat([{ t: '홍보 없이 개봉한다', h: `관객을 모으는 힘 ${mktFilmMk(0, T.pow, mkc, p0).toFixed(1)}배`, f: s => { coVPromoSet(coT(s), pj, null); coTdPP(s, pj, 0); return `「${pj.title}」${jo(pj.title, '은는')} 홍보 없이 개봉한다.`; } }]);
   },
 });
 // ───── v349: 공개 기다림 · 창고 ─────
@@ -1101,6 +1104,7 @@ function coAStart(s, t, P) {
   coMarkDeb(s, P);
   const pj = Object.assign({}, P, { id: 'a' + U.uid(), stage: 'prep', left: A.prep, shootN: A.shoot, paidB: 0, perM: Math.ceil(P.bud / (A.prep + A.shoot) / 1e4) * 1e4, up, t0: s.t });
   (t.aw = t.aw || []).push(pj);
+  if (typeof coTdWork === 'function') coTdWork(s, t, 'anime', P); // v358
   return `「${P.title}」 제작을 시작했다! ${coStartWith(P)} 원작·연출·작화팀·성우에 ${fmtWon(up)}을 냈고, 제작비 ${fmtWon(P.bud)}은 ${A.prep + A.shoot}개월 동안 나눠 낸다.`;
 }
 function coADrop(s, t, pj) { t.aw = t.aw.filter(x => x !== pj); coVRepF(t, 'anime', -2); return `「${pj.title}」 제작을 중단했다. 들인 돈은 돌려받지 못한다.`; }
