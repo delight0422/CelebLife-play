@@ -872,6 +872,10 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 #pcard.wide { max-width: 1040px; }
 .tbl-tools { display: flex; gap: var(--sp-3); align-items: center; margin: var(--sp-3) 0 var(--sp-2); }
 .tbl-tools .search { flex: 0 1 220px; margin: 0; }
+/* v361: 오디션 표 거르기 · 학교 탭 */
+.tbl-flt { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-2); color: var(--muted); font-weight: 700; }
+.tbl-flt select { width: 130px; margin: 0; }
+.tbl-tabs { flex-wrap: wrap; margin-top: var(--sp-3); }
 /* 좁은 화면 (v182): 고른 수 · 찾기 칸을 한 줄에, 안내 글은 다음 줄로 */
 @media (max-width: 640px) { .tbl-tools { flex-wrap: wrap; row-gap: var(--sp-2); } .tbl-tools .search { flex: 1 1 120px; min-width: 0; } .tbl-tools .hint { flex: 1 1 100%; } }
 .tbl-wrap { overflow: auto; max-height: min(52vh, 520px); border: 1px solid var(--line); border-radius: 12px; }
@@ -1221,9 +1225,12 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .ck-head { font-size: var(--fs-2); font-weight: 800; color: var(--muted); letter-spacing: .04em; margin: var(--sp-3) 0 var(--sp-2); }
 .ck-grp.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2); }
 .ck-grp.grid .ck-row { margin-bottom: 0; padding: var(--sp-2) var(--sp-3); }
+.ck-grp.grid.gw { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } /* v361: 'xxx(헤드헌터)'가 꺾이지 않게 (교내 오디션 파견) */
 .ck-grp.grid + .ck-head { margin-top: var(--sp-4); }
 .form-sum { margin: var(--sp-3) 0 2px; padding: var(--sp-2) var(--sp-3); border-radius: 12px; background: var(--violet-soft); font-size: var(--fs-3); font-weight: 700; }
 .form-sum:empty { display: none; }
+/* v361: 노란 줄 (교내 오디션 — 한 사람이 둘 이상을 심사할 때) */
+.form-sum.warn { background: #fbeccb; color: #a86b00; }
 .ev-tbl input[type=radio] { width: 18px; height: 18px; accent-color: var(--violet); cursor: pointer; }
 .alb-mk { margin-top: var(--sp-3); text-align: left; }
 .scard + .alb-mk { border-top: 1px solid var(--line); padding-top: var(--sp-1); }

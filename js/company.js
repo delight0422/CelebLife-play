@@ -704,7 +704,7 @@ function coSubName(t, f) {
 //   분야마다 경력 달 수 s.expM[분야]를 달마다 센다 (coExpMonth — game.js tick). 한 달에 한 분야는 많아야 +1이고, 군 복무 중에는 세지 않는다. CO_EXP_M달이 차면 그 분야 첫 회사를 차릴 수 있다
 //   그달 켜진 직업마다 분야 하나 (coJobF): ① 늘 같은 분야인 직업(CO_JOB_FIX) ② 내 회사 소속 활동은 그 회사 분야(game.js ownCoF) ③ 회사에 소속 · 취직 중이면 그 회사 종류의 분야(CO_KIND_F) ④ 소속 없이 한 일(인디 · 프리랜서 · 개인)은 직업으로(CO_JOB_FREE)
 //   회사 대표 · 고용 CEO는 그 회사의 분야 모두(자회사 포함). 프리랜서 번역가 · 교수 · 강사와 학원 · 인강 회사 · 대학에서 한 일은 분야가 없다
-//   이미 회사를 꾸리고 있으면(사장) 자회사는 어느 분야든 세운다 (coSubWhy는 그대로). 시작 평판은 경력과 상관없이 그 분야 인기로 정한다 (coStartRep)
+//   이미 회사를 운영하고 있으면(사장) 자회사는 어느 분야든 세운다 (coSubWhy는 그대로). 시작 평판은 경력과 상관없이 그 분야 인기로 정한다 (coStartRep)
 const CO_EXP_M = 12;
 // 회사 종류(AGENCIES kind · game.js coByKey의 kind) → 분야. 학원 · 인강 회사 · 대학(acad · ol · uni)은 없다
 const CO_KIND_F = { music: 'music', vtuber: 'vidol', mcn: 'mcn', prod: 'video', bc: 'video', ani: 'anime', actor: 'video', model: 'video', dance: 'music', cp: 'anime' };
@@ -763,7 +763,7 @@ function coLogF(id, n) {
   if (id === 'band') return /소속/.test(x) ? 'music' : 'label';
   return id === 'youtube' && /버튜버/.test(x) ? 'vidol' : CO_JOB_FREE[id] || { anr: 'music', trainer: 'music', acttrainer: 'video' }[id] || null;
 }
-// 예전에 꾸리던 다른 회사(지금 회사 트랙에 덮여 분야가 안 남았다): 고용 CEO로 있던 회사는 회사 이름으로, 내가 차린 회사는 추천 이름의 끝말(CO_NAME_SFX)로 어림한다. 모르면 세지 않는다
+// 예전에 운영하던 다른 회사(지금 회사 트랙에 덮여 분야가 안 남았다): 고용 CEO로 있던 회사는 회사 이름으로, 내가 차린 회사는 추천 이름의 끝말(CO_NAME_SFX)로 어림한다. 모르면 세지 않는다
 function coOldCoF(n) { const k = coNameKind(n); return k ? CO_KIND_F[k] || null : /애니메이션/.test(n) ? 'anime' : /픽처스/.test(n) ? 'video' : /네트워크/.test(n) ? 'mcn' : /라이브/.test(n) ? 'vidol' : /레코즈|사운드/.test(n) ? 'label' : /엔터|뮤직|레이블|컴퍼니/.test(n) ? 'music' : null; }
 function coExpMig(s) {
   const I = {}, add = (f, a, b) => { if (f && CO_FIELDS[f] && a != null && b != null && b > a) (I[f] = I[f] || []).push([a, b]); };
@@ -1295,8 +1295,9 @@ E({
 });
 
 // ───── 오디션과 연습생 ─────
-// 오디션은 분야마다 3개월에 한 번. 연습생 수는 그 분야 크기만큼
+// 오디션은 분야마다 6개월에 한 번 (v361 — 예전 3개월. 사용자: "교내 오디션이 생긴 김에 일반 오디션 텀은 좀 늘려줘. 지금 3개월이면 6개월로"). 연습생 수는 그 분야 크기만큼
 const CO_AUD_KINDS = { music: [['idol', '여', '아이돌 연습생 (여)'], ['idol', '남', '아이돌 연습생 (남)'], ['idol', 'any', '아이돌 연습생 (성별 무관)'], ['band', 'any', '밴드 연습생']], vidol: [['vt', '여', '버츄얼 아이돌 연습생 (여)'], ['vt', '남', '버츄얼 아이돌 연습생 (남)'], ['vt', 'any', '버츄얼 아이돌 연습생 (성별 무관)']] };
+const CO_AUD_CD = 6;
 function coTrRoom(s, t, f) { return CO_TR_CAP[coTier(t, f)] - coTrainees(s, null, f).length; }
 // v241: 지금 더 받을 수 있는 연습생 수 — 회사 규모의 남은 자리와 연습실 빈자리(coTrSeat) 가운데 적은 쪽 (CEO · 시험 봇이 뽑을 때 쓴다)
 function coTrFree(s, t, f) { return Math.min(coTrRoom(s, t, f), coTrSeat(s, t, f)); }
@@ -1324,9 +1325,10 @@ E({
   ch: (s, d) => CO_AUD_KINDS[d.f].map(([kind, g, n]) => ({ t: n, f: s => {
     const t = coT(s);
     coOut(t, CO_AUD_COST[coTier(t, d.f)], '오디션', d.f);
-    //   v359: 음악 기획사 CEO는 쉬는 기간을 성향으로 나눈다 (세계 오디션 몫 WCO_TDB.au ÷ 세계 평균 — npc.js tpAgs). 내가 열 때의 석 달보다 짧게는 안 된다 (사용자 v359 ③ 답 2)
+    //   v359: 음악 기획사 CEO는 쉬는 기간을 성향으로 나눈다 (세계 오디션 몫 WCO_TDB.au ÷ 세계 평균 — npc.js tpAgs). 내가 열 때보다 짧게는 안 된다 (사용자 v359 ③ 답 2)
+    //   v361: 3 → 6개월 (CO_AUD_CD)
     const Ca = d.f === 'music' && coCeo(t, d.f);
-    t.audCd[d.f] = s.t + (Ca ? Math.max(3, Math.round(3 / ceoTdM(s, Ca, d.f, 'au'))) : 3);
+    t.audCd[d.f] = s.t + (Ca ? Math.max(CO_AUD_CD, Math.round(CO_AUD_CD / ceoTdM(s, Ca, d.f, 'au'))) : CO_AUD_CD);
     queueEv(s, 'co_aud', 1, { kind, g }, true);
     return `「${t.name}」 ${n} 오디션을 열었다.`;
   } })).concat([{ t: '그만둔다', f: () => '' }]),
@@ -1456,7 +1458,8 @@ function coRecCol(s, T, kind) {
 }
 E({
   id: 'co_aud', cat: '오디션', tag: 'career',
-  tbl: (s, d) => Object.assign(coPplTbl(s, d.ids.map(id => s.people[id]).filter(Boolean), d.kind, false, []), { sort: ['a', 1] }),
+  //   v361: 찾기 칸 대신 거르기 (성별 · 외모 · 스타성 — ui.js evTblFlt)
+  tbl: (s, d) => Object.assign(coPplTbl(s, d.ids.map(id => s.people[id]).filter(Boolean), d.kind, false, []), { sort: ['a', 1], flt: true }),
   title: (s, d) => `${coKindN(d.kind)} 오디션 지원자`,
   cond: s => coOn(s),
   // v241: 로비가 있으면 지원자가 한 명 더 온다 (coLobbyAud)
@@ -2259,7 +2262,7 @@ function coAlbum(s, g, o) {
   // 활동 2달 → 쉬는 2~3달 → 컴백 회의 · 준비 한 달: 5~6달마다 컴백 (턴제 실험 6차)
   // v153: 기획(활동 둘째 달) → 선정 한 달 → 편곡 한 달 → 녹음 한 달. 컴백 간격은 그대로 5~6달
   // v165: 다음 앨범 기획은 발매 3~5달 뒤 (예전 1~2달 뒤: 활동 끝나자마자 또 기획해야 해서 바빴다). 컴백 주기는 6~8달쯤
-  //   v359: 음악 기획사 CEO가 맡은 그룹은 쉬는 기간을 성향으로 나눈다 (세계 컴백 몫 WCO_TDB.cb ÷ 세계 평균 — npc.js npcCb). 내가 꾸릴 때의 석 달보다 짧게는 안 된다
+  //   v359: 음악 기획사 CEO가 맡은 그룹은 쉬는 기간을 성향으로 나눈다 (세계 컴백 몫 WCO_TDB.cb ÷ 세계 평균 — npc.js npcCb). 내가 운영할 때의 석 달보다 짧게는 안 된다
   const Ccb = !g.proj && gf === 'music' && coCeo(coT(s), gf);
   g.cbCount++; g.promo = 2; g.nextCb = g.proj ? 99 : coCbManual(s, coT(s), g) ? 3 : Ccb ? Math.max(3, Math.round(U.int(3, 5) / ceoTdM(s, Ccb, gf, 'cb'))) : U.int(3, 5); g.cbQ = false; g.rel = 0; g.cbRd = 0;
   g.flops = sc < 50 ? g.flops + 1 : Math.max(0, g.flops - 1);
@@ -3266,7 +3269,7 @@ function coBody(s, t, f, y) {
 // 회사 탭 첫 줄 (평판 · 크기 · 최근 2년 안에 크기가 바뀌었으면 그 해) · (v357) 최근 평가 줄 — v358부터 브랜드 가치 줄 (1월 평가에서 같은 분야 세계 회사들 사이 순위)
 function coRepLine(s, t, f) { const F = t.f[f], tm = F.tm && calY(s) - F.tm[0] <= 2 ? ` · ${F.tm[0]}년 ${josa(TIER_N[F.tier], '으로')} ${F.tm[1] > 0 ? '커짐' : '줄어듦'}` : ''; return `평판 ${Math.round(F.rep)} · ${TIER_N[F.tier]}${tm}`; }
 // v358: 손익 · 평판 상위 % 줄 대신 브랜드 가치 순위 (worldco.js wcoBrandRank — 1월 평가 값 F.ev는 그대로 남긴다)
-// v358: 경영 성향 줄 (그 분야를 꾸리는 사람 — 전문 CEO면 그 사람, 아니면 나. 정해지기 전에는 없다)
+// v358: 경영 성향 줄 (그 분야를 운영하는 사람 — 전문 CEO면 그 사람, 아니면 나. 정해지기 전에는 없다)
 function coTdRow(s, t, f) { const td = coFieldTd(s, t, f); return WCO_TD[td] ? [['경영 성향', WCO_TD[td]]] : []; }
 function coEvRow(s, t, f) { const kd = CO_WKD[f], B = kd && typeof wcoBrandRank === 'function' ? wcoBrandRank(s, kd, t.f[f].rep || 0, coFields(t).filter(g => g !== f && CO_WKD[g] === kd).map(g => t.f[g].rep || 0)) : null; return B ? [['브랜드 가치', `${B.n}곳 중 ${B.i}위`]] : []; }
 // 백과사전 (진로 — 회사 대표 칸, ui.js). 회사 창 · 자금난 창의 풀이 글을 여기로 옮겼다 (v357)
@@ -3282,17 +3285,17 @@ const CO_DD = [
   ['법인세', '회사마다 한 해 순이익의 10~25%. 8월에 작년 몫의 절반을 미리 내고 3월에 나머지를 낸다. 손해 본 해의 손해는 다음 해들 이익에서 빼 준다'],
   ['맡은 회사 (고용 CEO)', '남의 회사라 자본금은 회장 돈이다. 내 돈을 넣거나 꺼낼 수 없고, 자회사도 세울 수 없다. 빚이 한도를 넘으면 회장이 한 번은 메워 주지만, 두 번째에는 물러나야 한다. 1월 평가는 업계 회사와 똑같고 (크기 구성 한도까지), 파산하면 물러나고 회사는 문을 닫는다'],
   // v358
-  ['경영 성향 (나)', '업계 회사의 운영 성향 여덟 가지 가운데 하나. 처음에는 업계 사람처럼 성격에서 나온 성향으로 시작한다. 그 뒤 내가 직접 꾸린 지난 세 해의 기록 — 연습생 수 · 데뷔까지 연습한 달 · 트레이너 실력 (기획사), 작품 규모 · 홍보 · 유행 장르 · 원작 · 무명 주연 (제작사), 데려온 사람의 인지도 (MCN · 레이블), 3D 라이브 시청권 (버츄얼), 돈을 꺼낼 때 남긴 돈 · 정기 직원교육 (업계에서는 장기 성장형만 늘 한다) — 을 업계 회사가 실제로 하는 평균과 성향 차이에 견준다. 직접 꾸린 지 1년이 지난 1월마다 보고, 다른 성향이 뚜렷하게 더 가까운 해가 2년 이어지면 바뀐다 (업계 사람의 경영 성향은 평생 그대로). 1월 평가에서 업계 회사와 같은 성향 차이를 받는다. 전문 CEO가 맡은 분야 · 군 복무 중은 세지 않는다'],
-  ['CEO (전문 경영인)', 'CEO를 두면 그 회사의 대표 일을 CEO가 모두 맡는다 (회사 운영 · 영업 · 오디션 · 데뷔 · 앨범 · 직원 · 작품 기획). 나는 주인으로서 경영 방향을 정하고, 해마다 1월에 지난해 성적을 보고 계속 맡길지 정한다 (보너스는 계약대로). 후보는 업계에 실제로 있는 사람이고, 그 사람의 경영 성향을 그대로 지닌다. CEO는 그 경영 성향대로 회사를 꾸려 업계 회사 대표와 같은 쪽으로 기운다 (성향마다 무엇을 달리 하는지는 각 성향 항목). 내가 정한 경영 방향이 바탕이고 성향이 그 위에 곱해진다 (예: 남겨 두는 돈은 방향의 달 수 × 성향의 배수). 오디션 · 컴백은 내가 직접 꾸릴 때보다 잦게 하지 않는다. 장기 성장형 CEO는 본사 정기 직원교육이 꺼져 있으면 한 번 \'기본\'으로 켠다. 굿즈 · 공연 · 시설 · 앨범 컨셉처럼 업계 회사에 성향 차이가 없는 일은 성향과 상관없다. 사업 실력이 높을수록 판단이 꼼꼼하지만 기본급이 비싸다 (회사가 클수록 더). 정당한 이유 (목표 미달) 없이 임기 중에 해임하면 남은 임기 월급을 물어 줘야 한다'],
-  ['대표 제의', '업계 회사에서 팀장급으로 5년 넘게 일하고 사업 실력이 30 이상이면, 회장 (작은 회사는 은퇴하는 창업자)이 CEO를 맡아 달라고 하기도 한다. 사업 실력이 높을수록 가파르게 잦아진다. 업계 회사가 대표를 뽑을 때처럼 내 경영 성향이 그 회사 성향과 같으면 훨씬 잦고, 다르면 드물다 (아직 회사를 꾸려 본 적이 없으면 성격에서 나온 성향으로 본다). 맡은 동안에는 그 회사의 성향이 내 경영 성향이 된다'],
+  ['경영 성향 (나)', '업계 회사의 운영 성향 여덟 가지 가운데 하나. 처음에는 업계 사람처럼 성격에서 나온 성향으로 시작한다. 그 뒤 내가 직접 운영한 지난 세 해의 기록 — 연습생 수 · 데뷔까지 연습한 달 · 트레이너 실력 (기획사), 작품 규모 · 홍보 · 유행 장르 · 원작 · 무명 주연 (제작사), 데려온 사람의 인지도 (MCN · 레이블), 3D 라이브 시청권 (버츄얼), 돈을 꺼낼 때 남긴 돈 · 정기 직원교육 (업계에서는 장기 성장형만 늘 한다) — 을 업계 회사가 실제로 하는 평균과 성향 차이에 견준다. 직접 운영한 지 1년이 지난 1월마다 보고, 다른 성향이 뚜렷하게 더 가까운 해가 2년 이어지면 바뀐다 (업계 사람의 경영 성향은 평생 그대로). 1월 평가에서 업계 회사와 같은 성향 차이를 받는다. 전문 CEO가 맡은 분야 · 군 복무 중은 세지 않는다'],
+  ['CEO (전문 경영인)', 'CEO를 두면 그 회사의 대표 일을 CEO가 모두 맡는다 (회사 운영 · 영업 · 오디션 · 데뷔 · 앨범 · 직원 · 작품 기획). 나는 주인으로서 경영 방향을 정하고, 해마다 1월에 지난해 성적을 보고 계속 맡길지 정한다 (보너스는 계약대로). 후보는 업계에 실제로 있는 사람이고, 그 사람의 경영 성향을 그대로 지닌다. CEO는 그 경영 성향대로 회사를 운영해 업계 회사 대표와 같은 쪽으로 기운다 (성향마다 무엇을 달리 하는지는 각 성향 항목). 내가 정한 경영 방향이 바탕이고 성향이 그 위에 곱해진다 (예: 남겨 두는 돈은 방향의 달 수 × 성향의 배수). 오디션 · 컴백은 내가 직접 운영할 때보다 잦게 하지 않는다. 장기 성장형 CEO는 본사 정기 직원교육이 꺼져 있으면 한 번 \'기본\'으로 켠다. 굿즈 · 공연 · 시설 · 앨범 컨셉처럼 업계 회사에 성향 차이가 없는 일은 성향과 상관없다. 사업 실력이 높을수록 판단이 꼼꼼하지만 기본급이 비싸다 (회사가 클수록 더). 정당한 이유 (목표 미달) 없이 임기 중에 해임하면 남은 임기 월급을 물어 줘야 한다'],
+  ['대표 제의', '업계 회사에서 팀장급으로 5년 넘게 일하고 사업 실력이 30 이상이면, 회장 (작은 회사는 은퇴하는 창업자)이 CEO를 맡아 달라고 하기도 한다. 사업 실력이 높을수록 가파르게 잦아진다. 업계 회사가 대표를 뽑을 때처럼 내 경영 성향이 그 회사 성향과 같으면 훨씬 잦고, 다르면 드물다 (아직 회사를 운영해 본 적이 없으면 성격에서 나온 성향으로 본다). 맡은 동안에는 그 회사의 성향이 내 경영 성향이 된다'],
   // v360
-  ['군 복무 중 회사', '입대하면 회사를 직접 꾸릴 수 없다. 직접 꾸리던 회사마다 CEO를 맡긴다 (계약 기간 \'전역할 때까지\'를 고르면 전역하는 달에 위로금 없이 끝난다). 맡길 사람이 없으면 그 회사 직원 가운데 사업 실력이 가장 높은 사람이 전역할 때까지 대신 맡는다. 회사 창은 보기만 한다. 맡은 회사의 CEO는 입대하면 그만둔다'],
+  ['군 복무 중 회사', '입대하면 회사를 직접 운영할 수 없다. 직접 운영하던 회사마다 CEO를 맡긴다 (계약 기간 \'전역할 때까지\'를 고르면 전역하는 달에 위로금 없이 끝난다). 맡길 사람이 없으면 그 회사 직원 가운데 사업 실력이 가장 높은 사람이 전역할 때까지 대신 맡는다. 회사 창은 보기만 한다. 맡은 회사의 CEO는 입대하면 그만둔다'],
 ];
-// ───── v358 (14-7): 내 경영 성향 — 내가 직접 꾸린 기록에서 거꾸로 (FM처럼) ─────
+// ───── v358 (14-7): 내 경영 성향 — 내가 직접 운영한 기록에서 거꾸로 (FM처럼) ─────
 // 사용자 (2026-12-15 — 기획-v358.md ③ "1~4까지는 다 추천대로"). 숨은 게이지 없이 내가 실제로 고른 것만 적고, 세계 회사의 성향 배수 (worldco.js WCO_TDB —
 //   횟수는 같은 분야 평균으로 나눈 값 wcoTdM과 같게)와 견주어 가장 가까운 성향을 고른다. 세계 사람의 경영 성향은 평생 그대로지만 내 것은 바뀐다
-//   s.coTd = { L: 해마다 기록 (최근 네 해 — 200년에도 크기 그대로), m: 직접 꾸린 달, td: 정해진 성향, ty: 정해진 · 바뀐 해, p: [다음 후보, 연속 해], n: 지난 판단에 쓴 축 수 }
-//   적는 것 — 내가 직접 꾸리는 분야만 (군 복무 중 · 전문 CEO가 맡은 분야는 빼고. '자동' 탭으로 열린 창도 내가 답하니 넣는다):
+//   s.coTd = { L: 해마다 기록 (최근 네 해 — 200년에도 크기 그대로), m: 직접 운영한 달, td: 정해진 성향, ty: 정해진 · 바뀐 해, p: [다음 후보, 연속 해], n: 지난 판단에 쓴 축 수 }
+//   적는 것 — 내가 직접 운영하는 분야만 (군 복무 중 · 전문 CEO가 맡은 분야는 빼고. '자동' 탭으로 열린 창도 내가 답하니 넣는다):
 //     음악 기획사 (세계 짝 — npc.js tpSeats 연습생 자리 · TP.ag 오디션 · npcCb 컴백 (NPC_F act) · 데뷔까지 최소 달 (TP.deb · WCO_TDB.dm) · tpTrL0 트레이너 실력)
 //       trS / trN 달마다 연습생 수 ÷ 세계 정원 (TP.tr) · am 달 수 · au 오디션 · cb / cbE 컴백 · 세계 기본 컴백 확률의 합 (데뷔한 팀 · 달마다)
 //       dmS / dmN 데뷔한 멤버들이 연습한 달 · slS / slN 트레이너를 뽑을 때 실력 − 세계 기준 (coStaffL 기댓값)
@@ -3301,10 +3304,10 @@ const CO_DD = [
 //     MCN · 레이블 hiS / hiN 데려온 사람의 인지도 눈금 (wcoAgW · market.js MCN 영입과 같은 눈금) · 버츄얼 vlS / vlN 3D 라이브 시청권 단계 (WCO_VLP)
 //     모든 회사 bfS / bfN 돈을 꺼낸 뒤 남긴 자본 ÷ (고정비 × WCO_FIN.bufM)의 로그 · edS / edN 정기 직원교육 배수 (내가 세운 회사만 — 맡은 회사는 교육 탭이 없다)
 //   v358 봇으로 잰 뒤 (사용자 "1번으로 해" — 성격에서 시작하고 기준 고치기):
-//     처음 성향 = 세계 사람과 같은 식의 성격 성향 (coMyTd0 — 회사를 직접 꾸린 첫 달에 적는다). 기록이 다른 성향을 뚜렷하게 가리킬 때만 바뀐다
+//     처음 성향 = 세계 사람과 같은 식의 성격 성향 (coMyTd0 — 회사를 직접 운영한 첫 달에 적는다). 기록이 다른 성향을 뚜렷하게 가리킬 때만 바뀐다
 //     기준은 세계 회사가 실제로 하는 평균: 연습생 수는 성별마다 자리 (TP.tr × 2)와 세계 기획사들이 실제로 채운 몫 (coTdFill), 데뷔까지 연습한 달은 세계 데뷔조가 실제로 연습한 달 (npc.js tpDmRec)
 //     오디션 횟수는 뺐다: 나는 몇 년에 한 번 여럿을 뽑고 세계는 달마다 몇 명씩이라 횟수로는 견줄 수 없고, 세계 회사의 오디션 성향 차이는 결국 채운 연습생 수로 나타난다 (tr 축)
-//   바꾸기: 직접 꾸린 달이 12달을 넘은 1월마다 지난 세 해 기록으로 (축이 둘 이상일 때). 가장 가까운 성향의 점수가 지금 성향보다 CO_TD_GAP 이상 높은 해가 2년 이어지면 바뀐다
+//   바꾸기: 직접 운영한 달이 12달을 넘은 1월마다 지난 세 해 기록으로 (축이 둘 이상일 때). 가장 가까운 성향의 점수가 지금 성향보다 CO_TD_GAP 이상 높은 해가 2년 이어지면 바뀐다
 //   가까움: 축마다 '그 성향이면 내 값이 나올 가능성' (로그) — 이어진 값은 여덟 성향 값의 퍼짐으로 나눈 거리, 고르는 것 (규모 · 홍보 · 영입)은 그 성향의 무게로 고를 몫. 축마다 한 몫씩 (첫 어림 — 14-11에서 맞춤)
 //     여덟 성향 값의 범위 밖에 있는 내 값은 범위 끝에서 한 퍼짐 바깥으로 본다 (한 축이 다른 축을 모두 덮지 않게 — 봇: 컴백이 업계의 0.3배라 그 축 하나로 47명 중 32명이 완성도형이었다)
 //     CO_TD_GAP 2 = 한 축에서 지금 성향 값이 내 값에서 여덟 성향 퍼짐의 두 배만큼 떨어진 정도 (가능성 e² ≈ 7배)
@@ -3389,7 +3392,7 @@ function coMyTd(s) { return (s.coTd && s.coTd.td) || null; }
 function coMyTd0(s) { const td = coMyTd(s); if (td) return td; if (typeof wcoOn !== 'function' || !wcoOn(s) || typeof wcoTdOf !== 'function') return null; return wcoTdOf(s, { id: s.me, tr: me(s).trait }); }
 // 전문 CEO의 경영 성향 (세계 사람의 것 — 예전 저장의 CEO는 처음 볼 때 적는다)
 function ceoTd(s, C) { if (!C) return null; if (C.td) return C.td; const r = typeof wOn === 'function' && wOn(s) && s.w.P && s.w.P[C.id]; return r && typeof wcoTdOf === 'function' ? (C.td = r.td = wcoTdOf(s, r)) : null; }
-// 그 분야를 꾸리는 사람의 경영 성향 (전문 CEO가 있으면 그 사람, 아니면 나)
+// 그 분야를 운영하는 사람의 경영 성향 (전문 CEO가 있으면 그 사람, 아니면 나)
 function coFieldTd(s, t, f) { const C = coCeo(t, f); return C ? ceoTd(s, C) : coMyTd(s); }
 // 맡은 회사는 세계 회사 자리다: 대표인 내 경영 성향이 그 회사의 성향 (세계 wcoSit과 같게 — 사용자 v358 ③ 답 3). 물러나면 예전 대표가 돌아올 때 (wcoBack → wcoSit) 그 사람 성향으로
 function coTdSync(s, t0) {
@@ -3767,8 +3770,8 @@ function coTaxMid(s, t) {
 // 군 복무 중에도 회사는 돌아간다 (대표의 할 일은 못 한다)
 function coArmy(s) { if (coOn(s)) { coMonth(s, coT(s)); coArmyCeoQ(s); } }
 // ── v360: 군 복무와 회사 (사용자 2026-12-16: "군복무 중에 회사 운영이 가능함? 못 하게 바꿔줘. ceo한테 강제로 맡기게 하든가" — 기획-v360.md ③-2) ──
-//   입대: 맡은 세계 회사의 대표는 그만둔다 (위로금 없음 — 회사는 회장에게) · 내가 세운 회사는 직접 꾸리던 분야마다 CEO를 맡긴다 (그만두기가 없는 후보 · 계약 창)
-//   계약 기간에 '전역할 때까지' (C.army — 전역하는 달에 위로금 없이 끝나고 다시 직접 꾸린다). 1 · 2 · 3년을 고르면 전역 뒤에도 맡겨 둔다
+//   입대: 맡은 세계 회사의 대표는 그만둔다 (위로금 없음 — 회사는 회장에게) · 내가 세운 회사는 직접 운영하던 분야마다 CEO를 맡긴다 (그만두기가 없는 후보 · 계약 창)
+//   계약 기간에 '전역할 때까지' (C.army — 전역하는 달에 위로금 없이 끝나고 다시 직접 운영한다). 1 · 2 · 3년을 고르면 전역 뒤에도 맡겨 둔다
 //   후보가 없으면 그 분야 직원 가운데 사업 실력이 가장 높은 사람이 전역할 때까지 대신 맡는다 (C.act — 직원 자리 그대로 · 기본급은 그 사람이 원하는 값 — 직원 월급에 얹어 그 값까지 · 보너스 없음). 직원도 없으면 그 분야는 새 일 없이 쉬고 CEO_CD달 뒤에 다시 찾는다 (F.armyCd)
 //   Codex 검수: 입대 전에 후보를 보고 뽑지 않아 생긴 대기 (F.ceoCd)는 보지 않는다 — 군 복무 CEO 창은 그 대기를 건드리지 않는다
 //   군 복무 중 빚 한도를 넘으면 창 없이 '한도 넘긴 채 둔다' (co_short — 1월 평가에서 세계 회사처럼)
@@ -3804,7 +3807,7 @@ function coArmyAct(s, t, f) {
   t.f[f].ceo = { id: x.id, sal, full: want, plan: 'none', yr: 0, dir: 'grow', goal: 0, end: coArmyEnd(s), since: s.t, m: 0, mood: 60, td: r && typeof wcoTdOf === 'function' ? wcoTdOf(s, r) : null, rep0: t.f[f].rep, army: 1, act: 1 };
   addLog(s, `CEO를 맡을 사람을 찾지 못해 ${CO_JOBS[x.co.job] || '직원'} ${josa(x.name, '이가')} 전역할 때까지 「${coFName(t, f)}」${jo(coFName(t, f), '을를')} 대신 맡는다. 기본급 월 ${fmtWon(want)} (직원 월급 포함).`, 'career');
 }
-// 전역: '전역할 때까지' 맡긴 CEO는 위로금 없이 끝나고 다시 직접 꾸린다 (대신 맡은 직원은 원래 자리로)
+// 전역: '전역할 때까지' 맡긴 CEO는 위로금 없이 끝나고 다시 직접 운영한다 (대신 맡은 직원은 원래 자리로)
 function coArmyOut(s) {
   if (!coOn(s)) return;
   const t = coT(s);
@@ -3813,8 +3816,8 @@ function coArmyOut(s) {
     delete t.f[f].armyCd;
     if (!C || !C.army) continue;
     const x = ceoP(s, C), n = coFName(t, f);
-    if (C.act) { delete t.f[f].ceo; addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 꾸린다.${x ? ` 대신 맡던 ${josa(x.name, '은는')} 원래 자리로 돌아갔다.` : ''}`, 'career'); }
-    else { coCeoGone(s, t, true, f); addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 꾸린다. CEO ${x ? josa(x.name, '과와') : 'CEO와'} 맺은 계약이 끝났다.`, 'career'); }
+    if (C.act) { delete t.f[f].ceo; addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 운영한다.${x ? ` 대신 맡던 ${josa(x.name, '은는')} 원래 자리로 돌아갔다.` : ''}`, 'career'); }
+    else { coCeoGone(s, t, true, f); addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 운영한다. CEO ${x ? josa(x.name, '과와') : 'CEO와'} 맺은 계약이 끝났다.`, 'career'); }
   }
 }
 // 회사 · 그룹 · 방 창에서 군 복무 중 막는 버튼 (보기 · 탭 옮기기는 된다)
@@ -4367,7 +4370,7 @@ function coAudAct(s, t, f, multi) {
   const k = coTier(t, f), aw = coAudWhy(s, f);
   // 오디션 줄에서 바로 자동을 켜고 끈다 (🔁 자동 탭과 같은 스위치, 피드백 30)
   const AU = coAuto(t), au = !!AU.on[f];
-  return { now: !aw, t: multi ? `${CO_FIELDS[f].n} 오디션` : '오디션 열기', h: `${fmtWon(CO_AUD_COST[k])} · 3개월에 한 번 · 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${au ? ` · 자동: 자본금 ${fmtWon(coAutoAudLine(s, t, f))} 이상일 때` : ''}`, why: aw, opts: [
+  return { now: !aw, t: multi ? `${CO_FIELDS[f].n} 오디션` : '오디션 열기', h: `${fmtWon(CO_AUD_COST[k])} · ${CO_AUD_CD}개월에 한 번 · 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${au ? ` · 자동: 자본금 ${fmtWon(coAutoAudLine(s, t, f))} 이상일 때` : ''}`, why: aw, opts: [
     { btn: '열기', on: true, ok: !aw, run: s => { fireEvent(s, 'co_aud_pick', { f }); return ''; } },
     { btn: au ? '🔁 자동 켜짐' : '🔁 자동', on: au, ok: true, run: () => { AU.on[f] = !au; return ''; } }] };
 }
@@ -4619,7 +4622,7 @@ function coTabAuto(s, t, f) {
   const sw = (k, n, h) => ({ t: n, h, opts: [
     { btn: '켜기', on: !!A.on[k], ok: true, run: () => { A.on[k] = true; return ''; } },
     { btn: '끄기', on: !A.on[k], ok: true, run: () => { A.on[k] = false; return ''; } }] });
-  for (const f of fs) R.push(sw(f, `${multi ? CO_FIELDS[f].n + ' ' : ''}오디션`, `3개월마다 · 자본금 ${fmtWon(coAutoAudLine(s, t, f))} 이상일 때`));
+  for (const f of fs) R.push(sw(f, `${multi ? CO_FIELDS[f].n + ' ' : ''}오디션`, `${CO_AUD_CD}개월마다 · 자본금 ${fmtWon(coAutoAudLine(s, t, f))} 이상일 때`));
   for (const f2 of fs) R.push(sw('trainer_' + f2, `${multi ? CO_FIELDS[f2].n + ' ' : ''}트레이너 뽑기`, `3개월마다 (자리가 꽉 차 있어도 면접은 본다) · 자본금 ${fmtWon(coFixed(s, t) * CO_AUTO_RES)} 이상일 때`));
   if (has('video')) R.push(sw('video', '작품 기획 회의', '작품이 끝날 때마다 · 만드는 작품이 없으면 3개월마다'));
   if (has('anime')) R.push(sw('anime', '애니 기획 회의', '애니가 끝날 때마다 · 만드는 애니가 없으면 3개월마다'));
@@ -4831,7 +4834,7 @@ E({
   title: (s, d) => `「${coFName(coT(s), d.f)}」 경영 방향`,
   cond: s => coOn(s),
   init(s, d) { if (!coCeo(coT(s), d.f)) d.skip = true; },
-  text: (s, d) => `CEO ${ceoName(s, coT(s), d.f)}에게 어떤 방향으로 회사를 꾸려 달라고 할까?`,
+  text: (s, d) => `CEO ${ceoName(s, coT(s), d.f)}에게 어떤 방향으로 회사를 운영해 달라고 할까?`,
   ch: (s, d) => { const t = coT(s), C = coCeo(t, d.f); return ceoDirs(t, d.f).map(k => ({ t: CEO_DIR[k][0] + (C && C.dir === k ? ' (지금)' : ''), h: ceoDirH(k, C && ceoTd(s, C)), f: s => { const C2 = coCeo(coT(s), d.f); if (!C2 || C2.dir === k) return ''; C2.dir = k; return `「${coFName(coT(s), d.f)}」 CEO에게 경영 방향을 '${CEO_DIR[k][0]}'로 정해 주었다.`; } })); },
 });
 E({
@@ -4904,11 +4907,12 @@ function ceoYear(s, t, f, C) {
 
 // ───── CEO의 판단 ─────
 // 보이는 점수 (잘하는 사람처럼): 특기 레벨(지원자는 범위의 가운데, 연습생은 정확히) + 성장성 등급 + 외모 · 스타성
-function ceoVis(s, x, exact) {
+//   v361: V — 보는 사람을 정해 준다 (교내 오디션: 그 학교에 보낸 사람의 눈 — 다른 직원의 눈을 빌리지 않는다)
+function ceoVis(s, x, exact, V) {
   const ks = coSkillsOf(x).filter(k => k !== 'variety'); let a = 0;
-  for (const k of ks) { const v = coViewer(s, 'cast', k, x.co.f || 'music'), r = exact ? [lv(x, k), lv(x, k)] : lvRange(v, x, k); a += (r[0] + r[1]) / 2 + GRADE_W.pot.indexOf(potGrade(v, x, k)) * 9; }
+  for (const k of ks) { const v = V || coViewer(s, 'cast', k, x.co.f || 'music'), r = exact ? [lv(x, k), lv(x, k)] : lvRange(v, x, k); a += (r[0] + r[1]) / 2 + GRADE_W.pot.indexOf(potGrade(v, x, k)) * 9; }
   a = a / Math.max(1, ks.length);
-  const looks = ['부족', '보통', '괜찮음', '뛰어남', '타고남'].indexOf(talentWord(x.tal.looks)), star = GRADE_W.pot.indexOf(grade5(coViewer(s, 'cast', null), x.tal.star, 'pot'));
+  const looks = ['부족', '보통', '괜찮음', '뛰어남', '타고남'].indexOf(talentWord(x.tal.looks)), star = GRADE_W.pot.indexOf(grade5(V || coViewer(s, 'cast', null), x.tal.star, 'pot'));
   return a + looks * 5 + star * 6 - Math.max(0, pAge(s, x) - 19) * 2;
 }
 // 대충 보는 점수: 외모 위주
@@ -5368,7 +5372,7 @@ function hireStart(s, d) {
   const t = hireMake(s, d);
   milestone(s, `${age(s)}세에 「${t.name}」 CEO가 되었다.`);
   if (d.keep) { const o = s.people[d.owner]; if (o) { o.job = d.fd === false ? `전 ${t.name} 대표` : `${t.name} 창업자 (은퇴)`; if (typeof wPosEnd === 'function') wPosEnd(s, o); } }
-  return `${josa(d.role, '으로')} 일하던 「${t.name}」의 CEO가 되었다!${d.keep ? ` ${d.fd === false ? '대표' : '창업자'}는 일선에서 물러나 쉬기로 했다.` : ''} 월급 ${fmtWon(t.hire.sal)} · 3년 계약. 첫 목표는 ${hireGoalText(s, t)}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 꾸릴 수 있다.`;
+  return `${josa(d.role, '으로')} 일하던 「${t.name}」의 CEO가 되었다!${d.keep ? ` ${d.fd === false ? '대표' : '창업자'}는 일선에서 물러나 쉬기로 했다.` : ''} 월급 ${fmtWon(t.hire.sal)} · 3년 계약. 첫 목표는 ${hireGoalText(s, t)}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 운영할 수 있다.`;
 }
 // 회사 만들기: 크기 · 사정에 맞게 이미 데뷔한 그룹 · 연습생 · 직원 · 크리에이터를 채운다. 자본금은 꼭 나가는 돈 몇 달 치 (사정이 나쁠수록 적게)
 function hireMake(s, d) {

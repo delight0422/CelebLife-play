@@ -1693,7 +1693,7 @@ function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type =
 function formFieldsHTML(F) {
   let h = '', open = false;
   for (const f of F) {
-    if (f.type === 'head') { h += (open ? '</div>' : '') + `<div class="ck-head">${U.esc(f.label)}</div><div class="ck-grp${f.grid ? ' grid' : ''}">`; open = true; continue; }
+    if (f.type === 'head') { h += (open ? '</div>' : '') + `<div class="ck-head">${U.esc(f.label)}</div><div class="ck-grp${f.grid ? ' grid' : ''}${f.grid === 'w' ? ' gw' : ''}">`; open = true; continue; }
     h += formFieldHTML(f);
   }
   return h + (open ? '</div>' : '');
@@ -1701,7 +1701,7 @@ function formFieldsHTML(F) {
 // 지금 창에 적힌 값 (체크 칸은 참 · 거짓, 동그라미 칸은 찍힌 것만)
 function formVals() { const vals = {}; document.querySelectorAll('#mcard input[data-k]').forEach(i => { if (i.type === 'radio') { if (i.checked) vals[i.dataset.k] = i.value; } else vals[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; }); return vals; }
 // 체크할 때마다 바뀌는 합계 줄 (사건의 sum)
-function formSum() { tblCnt(); const el = $('#form-sum'), p = S && S.pending, ev = p && EVENTS[p.id]; if (!el || !ev || !ev.sum) return; let x = ''; try { x = ev.sum(S, p.d, formVals()) || ''; } catch (e) { } el.textContent = x; }
+function formSum() { tblCnt(); const el = $('#form-sum'), p = S && S.pending, ev = p && EVENTS[p.id]; if (!el || !ev || !ev.sum) return; let x = ''; try { x = ev.sum(S, p.d, formVals()) || ''; } catch (e) { } el.textContent = x; el.classList.toggle('warn', !!(x && ev.sumWarn)); /* v361: 노란 줄 (교내 오디션 겸임) */ }
 // 표에서 고른 수 (v177): T.cnt = { n: 이름, min, max } → '고른 멤버 7/9명'. 모자라거나 넘치면 빨강
 // v182: cnt.need가 있으면(배우 · 성우 섭외) 성별 조건도 같이: 이미 섭외한 사람(cnt.have) + 지금 체크한 사람, 채우면 초록 · 모자라면 빨강
 function tblCnt() {
@@ -1736,7 +1736,10 @@ function evTblHTML(T, form) {
   const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
   // 추천 묶음 (v132): 버튼을 누르면 그 줄들만 체크된다 (트레이너가 권하는 데뷔 멤버 등)
   const pre = form && T.presets && T.presets.length ? `<div class="tbl-pre">${T.presets.map((p, i) => `<button type="button" class="btn sm rec" data-tpre="${i}">${U.esc(p.n)}</button>`).join('')}</div>` : '';
-  return pre + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}<input class="search" id="tbl-q" placeholder="찾기"><span class="hint">칸 이름을 누르면 그 순서로 줄을 세워요</span></div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc">${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc">${U.esc(T.radio.n)}</th>` : ''}${th}</tr></thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
+  //   v361: 학교마다 탭 (T.tabs — [[열쇠, 이름]], 줄의 r.tab) · 표는 하나 (체크 · 정렬 · 고른 수가 그대로)
+  UI.tblTab = ''; UI.tblF = {};
+  const tabs = T.tabs && T.tabs.length > 1 ? `<div class="seg tbl-tabs">${T.tabs.map(([k, n], i) => `<button type="button" class="ap-tab${i ? '' : ' on'}" data-ttab="${U.esc(k)}">${U.esc(n)}</button>`).join('')}</div>` : '';
+  return pre + tabs + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}${form && T.flt ? tblFltHTML(T) : '<input class="search" id="tbl-q" placeholder="찾기">'}<span class="hint">칸 이름을 누르면 그 순서로 줄을 세워요</span></div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc">${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc">${U.esc(T.radio.n)}</th>` : ''}${th}</tr></thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
 }
 function evTblSort(k) {
   const T = UI.tblT, tb = $('#ev-tbl tbody');
@@ -1746,6 +1749,24 @@ function evTblSort(k) {
   UI.tblS = { k, dir };
   rows.sort((a, b) => { const x = val(a), y = val(b); return (num ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'ko')) * dir; }).forEach(r => tb.appendChild(r));
   document.querySelectorAll('#ev-tbl th[data-tsort]').forEach(h => { h.classList.toggle('on', h.dataset.tsort === k); h.querySelector('i').textContent = h.dataset.tsort === k ? (dir > 0 ? ' ▲' : ' ▼') : ''; });
+}
+// v361: 오디션 표 거르기 (사용자: "오디션에 필터링 기능 좀 만들어줘. 성별(남녀)/외모,스타성(xx 이상) 정도만" · 찾기 칸은 뺌 — "이름으로 검색할 일이 없을 거 같은데")
+//   보이는 단계 (칸의 정렬 값 — 외모 coCellTal · 스타성 coCellG 0~4)로만 거른다 (숨은 값으로 거르지 않는다). 줄을 숨기기만 해서 체크는 그대로
+const TBL_FLT = { g: [['', '전체'], ['여', '여'], ['남', '남']], lk: [['', '전체'], ['1', '보통 이상'], ['2', '괜찮음 이상'], ['3', '뛰어남 이상'], ['4', '타고남']], st: [['', '전체'], ['1', '낮음 이상'], ['2', '보통 이상'], ['3', '높음 이상'], ['4', '매우 높음']] };
+function tblFltHTML(T) {
+  return ['g', 'lk', 'st'].map(k => T.cols.find(c => c[0] === k)).filter(Boolean).map(([k, n]) => `<label class="tbl-flt"><span>${U.esc(n)}</span><select data-tflt="${k}">${TBL_FLT[k].map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select></label>`).join('');
+}
+function evTblFlt() {
+  const T = UI.tblT, F = UI.tblF || {}, tab = UI.tblTab || '';
+  if (!T) return;
+  document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => {
+    const r = T.rows[+tr.dataset.ti], c = r.cells;
+    let ok = !tab || r.tab === tab;
+    if (ok && F.g) ok = !!c.g && c.g[0] === F.g;
+    if (ok && F.lk) ok = !!c.lk && c.lk[0] >= +F.lk;
+    if (ok && F.st) ok = !!c.st && c.st[0] >= +F.st;
+    tr.style.display = ok ? '' : 'none';
+  });
 }
 function evTblFilter(q) {
   const T = UI.tblT; q = String(q || '').trim();
@@ -2638,9 +2659,12 @@ function dictLifeHTML(s) {
     ['제휴', '예고 · 방송영상고 · 만화애니메이션고는 같은 분야의 한국 회사 (음악 기획사 · 배우 · 모델 소속사 · 영상 제작사 · 애니 제작사)와 제휴한다. 예고는 하위 1 · 중위 2 · 상위 3곳, 방송영상고 · 만화애니메이션고는 2 · 3 · 4곳까지, 회사는 소형 1 · 중형 2 · 대형 3곳까지 (내가 세운 회사 · 맡은 회사도). 학교와 회사의 크기는 한 단계 차이까지'],
     ['제휴 찾기', '해마다 1월에 빈 자리와 기간이 끝난 제휴를 두고 학교와 회사가 서로 원하는 짝을 찾는다. 회사는 학교의 명성 · 특색 · 그 학교에서 데려간 연습생을, 학교는 회사의 평판 · 크기 · 헤드헌터 · 돈 사정을 본다. 제휴는 3년마다 다시 살피고, 지금 제휴한 회사가 조금 유리하다'],
     //   v360: 내 회사
-    ['제휴 신청 (내 회사)', '직접 꾸리는 회사는 1월에 신청 창에서 지망을 3곳까지 고른다 (올해 끝나는 제휴를 이어 가는 것도 지망 하나). 고른 차례대로 겨루고, 학교는 다른 회사와 같은 잣대로 본다. 다른 제휴가 남은 회사는 첫 번째 차례에서 올해 끝나는 자기 학교에만 다시 겨룬다. CEO가 맡은 회사는 CEO가 경영 성향대로 고른다'],
+    ['제휴 신청 (내 회사)', '직접 운영하는 회사는 1월에 신청 창에서 지망을 3곳까지 고른다 (올해 끝나는 제휴를 이어 가는 것도 지망 하나). 고른 차례대로 겨루고, 학교는 다른 회사와 같은 잣대로 본다. 다른 제휴가 남은 회사는 첫 번째 차례에서 올해 끝나는 자기 학교에만 다시 겨룬다. CEO가 맡은 회사는 CEO가 경영 성향대로 고른다'],
     ['남은 자리', '학교 한도에서 올해 뒤에도 이어지는 제휴를 뺀 수 (올해 끝나는 제휴의 자리는 다시 겨룬다)'],
-    ['제휴 기획사', '음악 예고와 제휴한 기획사는 4월에 교내 오디션을 열고, 그 학교 학생을 더 자주 캐스팅한다'],
+    ['제휴 기획사', '음악 예고와 제휴한 기획사는 5월 · 11월에 교내 연합 오디션을 열고, 그 학교 학생을 더 자주 캐스팅한다'],
+    //   v361: 교내 연합 오디션 (school.js SCH_AU)
+    ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 헤드헌터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 둘 이상의 학교를 맡으면 그만큼 정확도가 떨어진다 (발휘 스카우트가 30 아래면 성장성은 ?). 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
+    ['기업 오디션', '회사가 여는 일반 오디션은 분야마다 6개월에 한 번. 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
     ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람)']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
     ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록'],
@@ -3886,6 +3910,8 @@ document.addEventListener('click', e => {
   // v271: 달을 넘기다 음원 차트 점을 그리는 중에 화면을 누르면 남은 점을 바로 다 그린다 (스페이스바와 같다 — 휴대폰에서도 넘길 수 있게)
   if (UI.turn && UI.turn.cz && e.target.closest('#turn')) { chartAnimSkip(); return; }
   // 표 (v131): 칸 이름을 누르면 정렬, 줄을 누르면 고르기 (체크 칸이 있으면 체크)
+  const tt0 = e.target.closest('[data-ttab]');
+  if (tt0 && UI.tblT) { UI.tblTab = tt0.dataset.ttab; document.querySelectorAll('[data-ttab]').forEach(b => b.classList.toggle('on', b === tt0)); evTblFlt(); return; }
   const tp0 = e.target.closest('[data-tpre]');
   if (tp0 && UI.tblT && UI.tblT.presets) { const ids = UI.tblT.presets[+tp0.dataset.tpre].ids; document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { const cb = tr.querySelector('input[type=checkbox]'); if (!cb) return; cb.checked = ids.includes(cb.dataset.k); tr.classList.toggle('sel', cb.checked); }); formSum(); return; }
   // v203: 표 아래 '전체 해제' — 체크를 모두 푼다
@@ -4061,7 +4087,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilter(e.target.value); if (e.target.id === 'pick-q') { UI.pickQ = e.target.value; renderPanel(); } if (e.target.dataset && e.target.dataset.won != null) wonEq(e.target); });
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
-document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
 $('#file-input').addEventListener('change', e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });
 // ESC: 맨 위에 떠 있는 창부터 하나씩 닫는다 (확인 창 → 패널 → 사건 창은 잠시 내리기 → 인생 결산은 기록 보기로)
 function escClose() {

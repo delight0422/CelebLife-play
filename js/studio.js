@@ -716,7 +716,7 @@ function coTdPP(s, pj, i) { const t = coT(s), f = coPF(pj); if (typeof coTdOn !=
 function coVPromoSet(t, pj, i) { const w = i == null ? 0 : coVPromoW(pj, i); if (w > 0) coOut(t, w, '홍보비', coPF(pj)); pj.prL = i == null ? -1 : i; pj.prW = w; return w; }
 function coVPromoAuto(t, pj) { const i = [1, 0].find(i => coM(t, coPF(pj)) >= coVPromoW(pj, i)); return coVPromoSet(t, pj, i); }
 // v359: CEO가 정할 때는 낼 수 있는 단계 [적게 · 보통 · 크게] 가운데 세계 제작사와 같은 무게 (영화 홍보 성향 WCO_TDB.pp · 없으면 WCO_PP — worldco.js)로. 성향을 모르면 예전처럼
-//   (내가 꾸리다 창이 밀려 자동으로 정할 때는 그대로 coVPromoAuto)
+//   (내가 운영하다 창이 밀려 자동으로 정할 때는 그대로 coVPromoAuto)
 function coVPromoCeo(s, t, pj) {
   const C = coCeo(t, coPF(pj)), td = C && typeof ceoTd === 'function' ? ceoTd(s, C) : null;
   if (!td || typeof WCO_PP === 'undefined') return coVPromoAuto(t, pj);

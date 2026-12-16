@@ -736,7 +736,7 @@ function startArmy(s) {
   const cut = Object.keys(s.subs || {}).filter(id => s.subs[id] && SUBS[id] && !SUBS[id].kids);
   for (const id of cut) delete s.subs[id];
   const u = s.edu.uni, leave = u && !u.done && s.t < u.end;
-  //   v360: 회사 — 맡은 회사 대표는 그만두고, 내가 세운 회사는 직접 꾸리던 분야마다 CEO를 맡긴다 (company.js coArmyIn)
+  //   v360: 회사 — 맡은 회사 대표는 그만두고, 내가 세운 회사는 직접 운영하던 분야마다 CEO를 맡긴다 (company.js coArmyIn)
   const co = typeof coArmyIn === 'function' ? coArmyIn(s) : '';
   milestone(s, `${age(s)}세에 입대했다.`); return `입대했다. 머리를 짧게 잘랐다.${leave ? ` ${josa(u.n, '은는')} 휴학했다.` : ''}${cut.length ? ` 이용하던 지속 관리(${cut.map(id => SUBS[id].n).join(' · ')})는 모두 끊었다.` : ''}${co ? ' ' + co : ''}` + fx(s, { stress: 6 }); }
 // 전역 상태 창: 들어갈 때 → 지금 (돈·팬·스트레스·특기)
