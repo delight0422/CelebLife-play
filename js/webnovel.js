@@ -337,7 +337,7 @@ for (const id of WB_IDS) for (const ag of cpList(true)) {
     h: s => W.pro(s) ? `합격 가능성 ${fmtPct(wbCpP(s, id, ag))}${coMisfit('cp', ag.con, id) ? ' · 이 회사가 잘 안 받는 분야' : ''} · 결과는 다음 달` : W.proN,
     ok: s => !s.army && W.pro(s) && !agencyContract(s) && !hasQ(s, 'wb_cp_res') && !(s.cd[`wbcp_${id}_${ag.id}`] > s.t),
     why: s => s.army ? '군 복무 중' : !W.pro(s) ? W.proN : agencyContract(s) ? contractWhy(s) : hasQ(s, 'wb_cp_res') ? '결과를 기다리는 중' : '얼마 전에 투고했다 (반년 뒤 다시)',
-    run: s => { s.cd[`wbcp_${id}_${ag.id}`] = s.t + 6; queueEv(s, 'wb_cp_res', 1, { id, ag: ag.id, p: wbCpP(s, id, ag) }); return `CP사 ${ag.n}에 원고를 투고했다.`; },
+    cdk: `wbcp_${id}_${ag.id}`, run: s => { s.cd[`wbcp_${id}_${ag.id}`] = s.t + 6; queueEv(s, 'wb_cp_res', 1, { id, ag: ag.id, p: wbCpP(s, id, ag) }); return `CP사 ${ag.n}에 원고를 투고했다.`; },
   });
 }
 function wbNego(s, id, ag, lev) { return startNego(s, { kind: 'wbcp', id, ag: ag.id, agN: ag.n, months: 36 + coLongC(ag), cut: ag.cut, lev }); }

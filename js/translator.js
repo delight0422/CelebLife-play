@@ -99,7 +99,7 @@ for (const key of tlCoKeys()) JOB_APPLY.push({
   h: s => tlLv(me(s)) >= TL_NEED.emp ? `합격 가능성 ${fmtPct(tlApplyP(s, key))} · 결과는 다음 달 · ${TL_CO[coByKey(key).kind].map(f => TR_FIELD[f].n).join(' · ')} 번역을 맡는다` : `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 지원할 수 있다`,
   ok: s => !s.army && !agencyContract(s) && tlLv(me(s)) >= TL_NEED.emp && !hasQ(s, 'tl_res') && !(s.cd['tlc_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : tlLv(me(s)) < TL_NEED.emp ? `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 한다` : hasQ(s, 'tl_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { const c = coByKey(key); s.cd['tlc_' + key] = s.t + 6; queueEv(s, 'tl_res', 1, { ag: key, co: c.n, p: tlApplyP(s, key) }); return `${c.n} 번역가 채용에 지원했다.`; },
+  cdk: 'tlc_' + key, run: s => { const c = coByKey(key); s.cd['tlc_' + key] = s.t + 6; queueEv(s, 'tl_res', 1, { ag: key, co: c.n, p: tlApplyP(s, key) }); return `${c.n} 번역가 채용에 지원했다.`; },
 });
 E({
   id: 'tl_res', cat: '채용', title: '번역가 채용 결과', tag: 'career',

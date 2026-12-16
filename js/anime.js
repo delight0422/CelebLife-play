@@ -143,7 +143,7 @@ ANIME_COS.forEach((x0, i) => { const key = 'ani.' + i; JOB_APPLY.push({
   h: s => lv(me(s), 'art') >= 30 ? `합격 가능성 ${fmtPct(animApplyP(s, coByKey(key)))} · 결과는 다음 달` : '그림이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'art') >= 30 && !hasQ(s, 'an_res') && !(s.cd['anim_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'art') < 30 ? '그림을 더 배워야 한다' : hasQ(s, 'an_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { const c = coByKey(key); s.cd['anim_' + key] = s.t + 6; queueEv(s, 'an_res', 1, { tier: c.tier, co: c.n, p: animApplyP(s, c) }); return `${c.n} 작화팀 채용에 지원했다.`; },
+  cdk: 'anim_' + key, run: s => { const c = coByKey(key); s.cd['anim_' + key] = s.t + 6; queueEv(s, 'an_res', 1, { tier: c.tier, co: c.n, p: animApplyP(s, c) }); return `${c.n} 작화팀 채용에 지원했다.`; },
 }); });
 E({
   id: 'an_res', cat: '채용', title: '작화팀 채용 결과', tag: 'career',
@@ -287,7 +287,7 @@ ANIME_COS.forEach((x0, i) => { const key = 'ani.' + i; JOB_APPLY.push({
   h: s => `합격 가능성 ${fmtPct(adirEpP(s, coByKey(key)))} · 결과는 다음 달 · 월급을 받으며 회차 연출을 배운다`,
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'direct') >= 25 && !(trackOn(s, 'adir') && s.tracks.adir.pj) && !hasQ(s, 'adir_ep_res') && !(s.cd['adirEp_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'direct') < 25 ? '연출이 25레벨 이상이어야 한다' : trackOn(s, 'adir') && s.tracks.adir.pj ? '만드는 작품이 있다' : hasQ(s, 'adir_ep_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { const c = coByKey(key); s.cd['adirEp_' + key] = s.t + 6; queueEv(s, 'adir_ep_res', 1, { co: c.n, p: adirEpP(s, c) }); return `${c.n} 연출부에 지원했다.`; },
+  cdk: 'adirEp_' + key, run: s => { const c = coByKey(key); s.cd['adirEp_' + key] = s.t + 6; queueEv(s, 'adir_ep_res', 1, { co: c.n, p: adirEpP(s, c) }); return `${c.n} 연출부에 지원했다.`; },
 }); });
 E({
   id: 'adir_ep_res', cat: '채용', title: '연출부 채용 결과', tag: 'career',
@@ -418,12 +418,13 @@ CAREERS.voice = {
 // v312: 연극영화과 · 방송연예과 졸업생은 +3점 (school.js schGradB)
 function voAudP(s, x) { return audP(coFocus(s, 'bc', x.con, voScore(s)) + pm(s, 'audition', 0) + VO_POW[(s.tracks.voice || {}).tier || 0] * 2 + (typeof schGradB === 'function' ? schGradB(s, 'vo') : 0), VO_THR[x.tier]); }
 for (const x of VO_BCS) JOB_APPLY.push({
-  id: 'voice_bc_' + VO_BCS.indexOf(x), coKey: 'vo.' + VO_BCS.indexOf(x), pos: '전속 성우 공채', trk: 'voice', g: '🗣️ 성우', get n() { return `${x.n} 전속 성우 공채`; }, get tag() { return coTagOf(x); },
+  id: 'voice_bc_' + VO_BCS.indexOf(x), coKey: 'vo.' + VO_BCS.indexOf(x), pos: '전속 성우 공채', gong: { k: 'vo', x }, trk: 'voice', g: '🗣️ 성우', get n() { return `${x.n} 전속 성우 공채`; }, get tag() { return coTagOf(x); },
   show: s => !(trackOn(s, 'voice') && s.tracks.voice.mode === 'bc') && age(s) >= 18 && age(s) <= 35,
   h: s => lv(me(s), 'acting') >= 25 ? `합격 가능성 ${fmtPct(voAudP(s, x))} · 결과는 다음 달 · 붙으면 2년 동안 그 방송사 전속 성우로 월급을 받는다${typeof schGradBH === 'function' ? schGradBH(s, 'vo') : ''}` : '연기가 25레벨 이상이어야 지원할 수 있다',
-  ok: s => !s.army && !agencyContract(s) && lv(me(s), 'acting') >= 25 && !hasQ(s, 'vo_exam') && !(s.cd['vo_' + x.n] > s.t),
-  why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'acting') < 25 ? '연기를 더 배워야 한다' : hasQ(s, 'vo_exam') ? '결과를 기다리는 중' : '같은 방송사는 1년 뒤에 다시 볼 수 있다',
-  run: s => { s.cd['vo_' + x.n] = s.t + 12; queueEv(s, 'vo_exam', 1, { bc: x.n, p: voAudP(s, x) }); return `${x.n} 전속 성우 공채 시험을 봤다.`; },
+  //   v364: 방송사마다 정한 달의 공채 (game.js gongMap · gongWhy) — 예전 1년 기다림 없음. 방송사마다 따로 (그 방송사 결과를 기다리는 동안만)
+  ok: s => !s.army && !agencyContract(s) && lv(me(s), 'acting') >= 25 && !hasQd(s, 'vo_exam', d => d.bc === x.n),
+  why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'acting') < 25 ? '연기를 더 배워야 한다' : '결과를 기다리는 중',
+  run: s => { queueEv(s, 'vo_exam', 1, { bc: x.n, p: voAudP(s, x) }, true); return `${x.n} 전속 성우 공채 시험을 봤다.`; },
 });
 JOB_APPLY.push({
   id: 'voice_free', trk: 'voice', g: '🗣️ 성우', n: '프리랜서 성우로 시작하기',
@@ -438,7 +439,7 @@ E({
   init(s, d) { d.pass = U.chance(d.p); d.gi = U.int(20, 45); },
   text: (s, d) => d.pass ? `${d.bc} ${d.gi}기 전속 성우 공채에 합격했다! 2년 동안 ${d.bc} 전속 성우로 일한다.` : `${d.bc} 전속 성우 공채에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '전속 계약을 한다', nj: 'voice', nm: ['emp', 'bcvoice'], ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => { const x = VO_BCS.find(b => b.n === d.bc), t = voStart(s, { mode: 'bc', bc: d.bc, bcTier: x.tier, gi: d.gi, sal: VO_SAL[x.tier] * 1e4, bcEnd: (trackOn(s, 'voice') ? s.tracks.voice.months : 0) + 24 }); t.bcEnd = t.months + 24; milestone(s, `${age(s)}세에 ${d.bc} ${d.gi}기 전속 성우가 되었다.`); coMeetJob(s, 'voice'); return `${d.bc} ${d.gi}기 전속 성우가 되었다. 월급 ${fmtWon(t.sal)} · 2년.`; } },
+    { t: '전속 계약을 한다', nj: 'voice', nm: ['emp', 'bcvoice'], ok: s => !agencyContract(s) && !(trackOn(s, 'voice') && s.tracks.voice.mode === 'bc'), h: agencyContract(s) ? contractWhy(s) : trackOn(s, 'voice') && s.tracks.voice.mode === 'bc' ? '이미 다른 방송사 전속 성우다' : '', f: s => { const x = VO_BCS.find(b => b.n === d.bc), t = voStart(s, { mode: 'bc', bc: d.bc, bcTier: x.tier, gi: d.gi, sal: VO_SAL[x.tier] * 1e4, bcEnd: (trackOn(s, 'voice') ? s.tracks.voice.months : 0) + 24 }); t.bcEnd = t.months + 24; milestone(s, `${age(s)}세에 ${d.bc} ${d.gi}기 전속 성우가 되었다.`); coMeetJob(s, 'voice'); return `${d.bc} ${d.gi}기 전속 성우가 되었다. 월급 ${fmtWon(t.sal)} · 2년.`; } },
     { t: '거절한다', f: () => '전속 성우 자리를 거절했다.' },
   ] : [{ t: '다시 준비한다', f: s => `${d.bc} 성우 공채에 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });

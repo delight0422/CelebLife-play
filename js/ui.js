@@ -589,7 +589,14 @@ function showGame() {
 }
 // 진행 버튼 (v118 UI A1): 선택 창을 내려 둔 동안에는 '선택 대기중'. 누르거나 스페이스를 치면 그 창이 다시 뜬다 (떠 있던 '다시 보기' 버튼은 없앴다)
 function goBtnSync() { const b = $('#btn-go'); if (!b) return; const w = !!(S && S.pending && UI.minimized); b.classList.toggle('waiting', w); b.innerHTML = w ? '선택 대기중 <kbd>Space</kbd>' : '진행 ▶ <kbd>Space</kbd>'; }
+// v364: 모든 팝업 오른쪽 위에 지금 날짜 (사용자: "지금이 몇월인지를 모든 팝업의 오른쪽 위에 항상 적어줘. 이거 하나 보겠다고 껐다켰다 하기 불편할듯") — style.css .mcard[data-ym]
+//   진행 중 창 (#tcard)은 따로 날짜가 있어서 뺀다
+function popYM() {
+  const s = S, d = s ? ymOfT(s, s.t) : null, v = d ? `${d.y}년 ${d.m}월` : '';
+  for (const id of ['mcard', 'pop-card', 'live-card', 'pcard', 'ccard', 'rtoast']) { const el = document.getElementById(id); if (!el) continue; if (v) el.dataset.ym = v; else delete el.dataset.ym; }
+}
 function render() {
+  popYM();
   if (!S) return;
   econSync(S); // v257: 화면 금액에 곱할 물가 지수 (game.js)
   // 박스 하나를 그리다 오류가 나도 나머지는 그리고 게임은 계속 간다 (오류는 콘솔에 남긴다)
@@ -2166,9 +2173,12 @@ function apP(s, a) {
   return m ? Math.max(...m.map(Number)) / 100 : 1;
 }
 // v362: 구직활동에 보이는 것 — 지금 지원할 수 있는 곳 + 그 달이 아니라서 (또는 이달 다른 곳에 지원해서) 닫힌 공개 오디션 (game.js gateApplies ok0)
-function apVis(s, a) { return !!a.ok(s) || !!(a.ok0 && a.ok0(s)); }
+//   v364: 닫힌 공채 (ok0) · 다시 지원할 날만 남은 수시 (okWait — game.js gateApplies cdk)도
+function apVis(s, a) { return !!a.ok(s) || !!(a.ok0 && a.ok0(s)) || !!(a.okWait && a.okWait(s)); }
+// 지금 지원할 수 있는지 (구직활동 화면) — 예약 취소 때문에 남긴 자리 (나이 · 학위 단계처럼 보이기 조건 show가 안 맞게 된 것)는 지원하지 못한다 (켄고 검수 v364)
+function apOk(s, a) { return (!a.show || !!a.show(s)) && !!a.ok(s); }
 function apSorted(s, L) {
-  const ok = L.filter(a => a.ok(s)), no = L.filter(a => !a.ok(s));
+  const ok = L.filter(a => apOk(s, a)), no = L.filter(a => !apOk(s, a));
   return ok.map((a, i) => [a, apP(s, a), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]).concat(no);
 }
 // ───── v363: 구직활동을 회사 검색창처럼 (기획-v363.md) ─────
@@ -2185,7 +2195,7 @@ function apKey(a, c) {
   const k = a.coKey != null ? String(a.coKey) : '';
   if (k) {
     if (AG[k]) return 'ag:' + k;
-    const m = k.match(/^(prod|ani|tu|vo)\.(\d+)$/);
+    const m = k.match(/^(prod|ani|tu|vo|uni)\.(\d+)$/); // v364: 대학 (uni.N → 'uni:N' — 공채 예약 열쇠와 같게)
     if (m && m[1] === 'vo') { const x = VO_BCS[+m[2]]; if (x && x.id != null && DIST[x.id]) return 'dist:' + x.id; }
     else if (m) return m[1] + ':' + m[2];
   }
@@ -2200,7 +2210,8 @@ function apKey(a, c) {
 function apItems(s) {
   const R = [];
   const bk = new Set((s.apBook || []).map(b => b.id)); // 예약한 자리는 지금 조건이 안 맞아도 남긴다 (예약한 달 전에 취소할 수 있게 — 켄고 검수)
-  for (const a of jobApplies(s)) { if (!apVis(s, a) && !bk.has(a.id)) continue; const c = apCoOf(a); c.k = apKey(a, c); c.tab = c.free ? 'free' : c.ty; const g = /^ag:/.test(c.k) && AG[c.k.slice(3)]; if (g) { if (!c.tier && !apSize(s, a)) c.tier = g.tier; if (!c.spec) c.spec = g.con || ''; } R.push([a, c]); } // 크기는 지원 줄 것이 먼저 (커진 MCN — mcnTierOf)
+  const L = jobApplies(s); for (const id of bk) if (!L.some(a => a.id === id)) { const a = JOB_APPLY.find(x => x.id === id); if (a && (!a.co || !a.co.off)) L.push(a); } // v364: 예약 뒤 조건이 바뀌어 안 보이게 된 자리도 (예약 취소 — 켄고 기획)
+  for (const a of L) { if (!apVis(s, a) && !bk.has(a.id)) continue; const c = apCoOf(a); c.k = apKey(a, c); c.tab = c.free ? 'free' : c.ty; const g = /^ag:/.test(c.k) && AG[c.k.slice(3)]; if (g) { if (!c.tier && !apSize(s, a)) c.tier = g.tier; if (!c.spec) c.spec = g.con || ''; } R.push([a, c]); } // 크기는 지원 줄 것이 먼저 (커진 MCN — mcnTierOf)
   return R;
 }
 const AP_FREE_TY = ['free', '🧑', '무소속'];
@@ -2227,13 +2238,19 @@ function apCards(s, X) {
 //   켄고 검수 (v363): 예약을 맨 앞에 두면 다른 직업으로 걸러도 예약이 보이고 지원 가능한 자리 수가 가려졌다
 function apStat(s, C) {
   if (C.free) return ['시작 가능', 1];
-  const OK = C.L.filter(x => x[0].ok(s)), ok = OK.length;
+  const OK = C.L.filter(x => apOk(s, x[0])), ok = OK.length;
   if (ok) return [apF().job ? (OK.some(x => x[0].aud) ? '오디션 열림' : '지원 가능') : ok > 1 ? `지원 가능 ${ok}` : '지원 가능', 1];
   const ids = new Set(C.L.map(x => x[0].id)), bk = (s.apBook || []).filter(b => b.k === C.k && ids.has(b.id)).sort((p, q) => p.at - q.at)[0];
   if (bk) return [`예약 · ${apBookMon(s, bk)}월`, 1];
-  const au = C.L.find(x => x[0].aud);
-  if (au) return audOpen(s, au[0].aud) ? ['이달 지원 완료', 0] : [`다음 ${audNext(s, au[0].aud)}월`, 0];
-  return ['', 0];
+  if (C.L.some(x => x[0].aud && audOpen(s, x[0].aud))) return ['이달 지원 완료', 0];
+  //   v364: 닫힌 공개 오디션 · 공채 · 다시 지원할 날을 기다리는 수시 가운데 가장 가까운 달 (해를 넘겨도 맞게 — 달 숫자가 아니라 때로 견준다)
+  const T = C.L.map(x => apNextT(s, x[0])).filter(t => t > s.t);
+  return T.length ? [`다음 ${ymOfT(s, Math.min(...T)).m}월`, 0] : ['', 0];
+}
+function apNextT(s, a) {
+  if (a.aud) return audOpen(s, a.aud) ? 0 : s.t + (audNext(s, a.aud) - (calM(s) + 1) + 12) % 12;
+  if (a.gong) return gongNextT(s, a);
+  return a.okWait && a.okWait(s) ? s.cd[a.cdk] : 0;
 }
 function apCardRow(s, C) {
   const [st, on] = apStat(s, C), [a] = C.L[0];
@@ -2260,7 +2277,7 @@ function apResHTML(s, J) {
   const F = apF(), q = F.q.trim().toLowerCase();
   let X = J.filter(x => x[1].tab === F.ty);
   if (F.sz) X = X.filter(x => apSzOf(s, x) === F.sz);
-  if (F.now) X = X.filter(x => x[0].ok(s));
+  if (F.now) X = X.filter(x => apOk(s, x[0]));
   if (q) X = X.filter(x => [x[1].co, x[0].n, x[1].pos, x[0].g].some(v => String(v || '').toLowerCase().includes(q)));
   const C = apCards(s, X);
   return C.length ? `<div class="ap-cos">${C.map(c => apCardRow(s, c)).join('')}</div>` : `<p class="empty">조건에 맞는 곳이 없다.</p>`;
@@ -2305,22 +2322,25 @@ function apHireHTML(s, k, job) { // job: 구직활동에서 고른 직업 (검�
 }
 // 자리 한 줄: 꼬리표는 구인 방식 (공개 오디션 · 달 / 공채) + 원래 꼬리표 (회사 크기 · 특징은 머리에 있어서 뗀다)
 function apHireRow(s, a, c) {
-  const ok = !!a.ok(s);
+  const ok = apOk(s, a), wt = !ok && !!(a.okWait && a.okWait(s));
   let tag = String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, ''); if (tag === c.spec) tag = '';
-  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : /^(variety_gong$|voice_bc_)/.test(a.id) ? '공채' : '';
+  //   v364: 공채 (개그맨 · 전속 성우 · 교수 임용)는 그 달 · 수시는 꼬리표 없이 (달이 없으면 수시), 다시 지원할 날을 기다리면 그 달
+  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `공채 · ${gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
   const bk = apBookRowOpt(s, a, c);
   tag = [meth, bk && bk.tag, tag].filter(Boolean).join(' · ');
   if (bk && bk.btn) return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok: true, why: '', btn: bk.btn, run: bk.run, cls: '' });
-  return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok, why: a.why ? a.why(s) : '', btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' });
+  const why = a.why ? a.why(s) : '';
+  return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok, why: wt && /^다시 지원/.test(why) ? '' : why, btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' });
 }
 // 예약 (game.js apBookAt · apBookSet · apBookDel — 회사 창 구인활동에서만 건다): 회사 카드 상태 '예약 · N월' · 줄마다 'N월 예약' · 'N월 예약됨' + '예약 취소'
 function apBookOf(s, k) { const B = (s.apBook || []).filter(b => b.k === k); return B.length ? B.reduce((p, q) => q.at < p.at ? q : p) : null; }
 function apBookMon(s, b) { return ymOfT(s, b.at).m; }
+//   v364: 공채 (a.gong)도 — 자리마다 따로 (같은 회사의 다른 자리로 '바꾸기'는 공개 오디션만)
 function apBookRowOpt(s, a, c) {
-  if (!a.aud) return null;
-  const k = 'ag:' + a.aud.id, B = (s.apBook || []).filter(b => b.k === k), mine = B.find(b => b.id === a.id);
-  if (a.ok(s)) return mine && mine.at === s.t ? { tag: '이달 예약' } : null; // 지금 지원할 수 있으면 지원하기
-  if (mine) return { tag: `${apBookMon(s, mine)}월 예약됨`, btn: '예약 취소', run: s => { apBookDel(s, k, a.id); return ''; } };
+  if (!a.aud && !a.gong) return null;
+  const k = a.aud ? 'ag:' + a.aud.id : '', B = a.aud ? (s.apBook || []).filter(b => b.k === k) : [], mine = (s.apBook || []).find(b => b.id === a.id && (!k || b.k === k));
+  if (apOk(s, a)) return mine && mine.at === s.t ? { tag: '이달 예약' } : null; // 지금 지원할 수 있으면 지원하기
+  if (mine) return { tag: `${apBookMon(s, mine)}월 예약됨`, btn: '예약 취소', run: s => { apBookDel(s, mine.k, a.id); return ''; } };
   const at = apBookAt(s, a); if (!at) return null;
   const m = ymOfT(s, at).m;
   return { btn: B.some(b => b.at === at) ? `${m}월 예약으로 바꾸기` : `${m}월 예약`, run: s => { apBookSet(s, a); return ''; } };
@@ -2734,9 +2754,9 @@ function dictLifeHTML(s) {
     //   v361: 교내 연합 오디션 (school.js SCH_AU)
     ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 헤드헌터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 둘 이상의 학교를 맡으면 그만큼 정확도가 떨어진다 (발휘 스카우트가 30 아래면 성장성은 ?). 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
     //   v363: 구직활동 (회사 검색창처럼 — 화면에 있던 풀이 글을 여기로)
-    ['구직활동', `맨 위 직업 목록 (분야마다 묶음)에서 직업을 고르면 그 직업을 시작할 수 있는 회사 종류 탭과 회사만 남는다. 회사 · 자리 이름으로 찾을 수 있고, 크기와 '지금 지원 가능'으로 거른다. 회사를 누르면 그 회사의 구인활동 (공개 오디션 · 공채 · 채용 · 가입 신청 · 투고)이 따로따로 나오고, '회사' · '재정' 탭은 검색 창과 같다. 무소속은 회사 없이 혼자 시작하는 일이다. 지금 지원할 수 없는 곳은 보이지 않는다 — 닫힌 공개 오디션만 다음 달과 함께 보인다. 직업은 ${JOB_CAP}개까지 같이 할 수 있다.`],
+    ['구직활동', `맨 위 직업 목록 (분야마다 묶음)에서 직업을 고르면 그 직업을 시작할 수 있는 회사 종류 탭과 회사만 남는다. 회사 · 자리 이름으로 찾을 수 있고, 크기와 '지금 지원 가능'으로 거른다. 회사를 누르면 그 회사의 구인활동 (공개 오디션 · 공채 · 채용 · 가입 신청 · 투고)이 따로따로 나오고, '회사' · '재정' 탭은 검색 창과 같다. 무소속은 회사 없이 혼자 시작하는 일이다. 지금 지원할 수 없는 곳은 보이지 않는다 — 닫힌 공개 오디션 · 공채와 다시 지원할 날을 기다리는 자리는 다음 달과 함께 보인다. 개그맨 공채는 해마다 3월, 교수 임용은 해마다 10월에 열리고, 전속 성우 공채는 방송사마다 정한 달에 한 번 열린다. 닫힌 공채는 구인활동에서 예약할 수 있고, 같은 달에 서로 다른 공채에는 각각 지원할 수 있다. 그 밖의 채용은 수시라 달에 관계없이 지원하고, 같은 회사의 같은 자리에 다시 지원하려면 지원한 달부터 6개월을 기다린다 (붙거나 그만둬도 다시 세지 않는다). 수시는 예약할 수 없다. 직업은 ${JOB_CAP}개까지 같이 할 수 있다.`],
     //   v362: 공개 오디션 시기 (game.js AUD_PM · audWhy · npc.js tpAudRound)
-    ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다 닫힌 공개 오디션은 회사 창 \'구인활동\'에서 예약할 수 있다 (그달 이미 다른 곳에 냈으면 그 회사의 다음 회차도). 같은 회사는 한 회차에 한 자리만. 예약한 달이 되면 진행이 멈추고 지원할지 묻는다 — 같은 달 예약이 여럿이면 한 창에서 한 곳만 고른다. 지원하거나 \'이번엔 안 함\'을 고르면 예약은 끝나고, 회사가 문을 닫으면 풀린다.'],
+    ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다. 공개 오디션의 한 달 한 곳은 개그맨 · 전속 성우 공채와 교수 임용에는 걸리지 않는다. 닫힌 공개 오디션은 회사 창 \'구인활동\'에서 예약할 수 있다 (그달 이미 다른 곳에 냈으면 그 회사의 다음 회차도). 같은 회사는 한 회차에 한 자리만. 예약한 달이 되면 진행이 멈추고 지원할지 묻는다 — 같은 달 예약이 여럿이면 한 창에서 한 곳만 고른다. 지원하거나 \'이번엔 안 함\'을 고르면 예약은 끝나고, 회사가 문을 닫으면 풀린다.'],
     ['기업 오디션', '내 회사가 여는 일반 오디션은 분야마다 6개월에 한 번 (달은 아무 때나). 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
     ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람)']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
@@ -3607,7 +3627,7 @@ function resToast(L, add, done, all) {
     ov.addEventListener('click', e => { e.stopPropagation(); rtSkip(); });
     document.body.appendChild(ov);
   }
-  const box = $('#rtoast');
+  const box = $('#rtoast'); popYM(); // v364: 날짜 (켄고 검수)
   if (!add || !UI.rtT || !rtOn()) { (UI.rtT || []).forEach(clearTimeout); clearTimeout(UI.rtP); clearTimeout(UI.rtFin); UI.rtT = []; UI.rtQ = []; UI.rtP = 0; UI.rtFast = 0; box.innerHTML = ''; UI.rtCnt = 0; UI.rt0 = Date.now(); }
   if (done) (UI.rtDone = UI.rtDone || []).push(done);
   ov.classList.remove('hidden');

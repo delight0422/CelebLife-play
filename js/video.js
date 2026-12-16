@@ -531,7 +531,7 @@ for (const ag of actorAgencies(true).filter(a => a.mkt === 'kr')) JOB_APPLY.push
   h: s => lv(me(s), 'acting') >= 30 ? `합격 가능성 ${fmtPct(atrApplyP(s, ag))} · 결과는 다음 달` : '연기가 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'acting') >= 30 && !hasQ(s, 'atr_res') && !(s.cd['atr_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'acting') < 30 ? '가르칠 만큼 연기를 잘하지 못한다' : hasQ(s, 'atr_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { s.cd['atr_' + ag.id] = s.t + 6; queueEv(s, 'atr_res', 1, { ag: ag.id, p: atrApplyP(s, ag) }); return `${ag.n} 연기 트레이너 채용에 지원했다.`; },
+  cdk: 'atr_' + ag.id, run: s => { s.cd['atr_' + ag.id] = s.t + 6; queueEv(s, 'atr_res', 1, { ag: ag.id, p: atrApplyP(s, ag) }); return `${ag.n} 연기 트레이너 채용에 지원했다.`; },
 });
 E({
   id: 'atr_res', cat: '채용', title: '연기 트레이너 채용 결과', tag: 'career',
@@ -818,13 +818,13 @@ function varAwards(s, t) {
   ceremony(s, '연예', who, cat, !!won, 'variety');
 }
 JOB_APPLY.push({
-  id: 'variety_gong', trk: 'variety', g: '😆 예능인', n: '방송사 개그맨 공채 시험',
+  id: 'variety_gong', trk: 'variety', g: '😆 예능인', n: '방송사 개그맨 공채 시험', gong: { k: 'gag' }, // v364: 3월 공채 (game.js gongWhy) — 예전 1년 기다림 없음
   show: s => !(trackOn(s, 'variety') && s.tracks.variety.gong) && age(s) >= 19 && age(s) <= 34,
   //   v312: 방송연예과 졸업생은 +3점 (school.js schGradB)
   h: s => `합격 가능성 ${fmtPct(audP(varScore(s) + pm(s, 'audition', 0) + (typeof schGradB === 'function' ? schGradB(s, 'gong') : 0), 34))} · 결과는 두 달 뒤 · 합격하면 1년 동안 방송국에서 월급이 나온다${typeof schGradBH === 'function' ? schGradBH(s, 'gong') : ''}`,
-  ok: s => !s.army && lv(me(s), 'variety') >= 25 && !(s.cd.gong > s.t) && !hasQ(s, 'var_exam'),
-  why: s => s.army ? '군 복무 중' : lv(me(s), 'variety') < 25 ? '예능을 더 배워야 한다' : s.cd.gong > s.t ? '공채 시험은 1년에 한 번' : '결과를 기다리는 중',
-  run: s => { s.cd.gong = s.t + 12; queueEv(s, 'var_exam', 2, { p: audP(varScore(s) + pm(s, 'audition', 0) + (typeof schGradB === 'function' ? schGradB(s, 'gong') : 0), 34) }); return '방송사 개그맨 공채 시험을 봤다.'; },
+  ok: s => !s.army && lv(me(s), 'variety') >= 25 && !hasQ(s, 'var_exam'),
+  why: s => s.army ? '군 복무 중' : lv(me(s), 'variety') < 25 ? '예능을 더 배워야 한다' : '결과를 기다리는 중',
+  run: s => { queueEv(s, 'var_exam', 2, { p: audP(varScore(s) + pm(s, 'audition', 0) + (typeof schGradB === 'function' ? schGradB(s, 'gong') : 0), 34) }); return '방송사 개그맨 공채 시험을 봤다.'; },
 });
 JOB_APPLY.push({
   id: 'variety_start', trk: 'variety', g: '😆 예능인', n: '예능인으로 활동 시작하기',
@@ -1285,7 +1285,7 @@ PROD_COS.forEach((x0, i) => { const key = 'prod.' + i; JOB_APPLY.push({
   h: s => lv(me(s), 'edit') >= 30 ? `합격 가능성 ${fmtPct(editApplyP(s, coByKey(key)))} · 결과는 다음 달` : '영상 편집이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'edit') >= 30 && !hasQ(s, 'edit_res') && !(s.cd['edit_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'edit') < 30 ? '영상 편집을 더 배워야 한다' : hasQ(s, 'edit_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { const c = coByKey(key); s.cd['edit_' + key] = s.t + 6; queueEv(s, 'edit_res', 1, { tier: c.tier, co: c.n, p: editApplyP(s, c) }); return `${c.n} 편집팀 채용에 지원했다.`; },
+  cdk: 'edit_' + key, run: s => { const c = coByKey(key); s.cd['edit_' + key] = s.t + 6; queueEv(s, 'edit_res', 1, { tier: c.tier, co: c.n, p: editApplyP(s, c) }); return `${c.n} 편집팀 채용에 지원했다.`; },
 }); });
 E({
   id: 'edit_res', cat: '채용', title: '편집팀 채용 결과', tag: 'career',

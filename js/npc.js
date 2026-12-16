@@ -234,7 +234,9 @@ function npcMonth(s) {
   // 분야마다 인원을 채운다 (신인 데뷔)
   // v283: 업계 가수는 인원이 많아 떠나는 팀도 잦다 — 빈자리마다 따로 굴려서 채운다 (다른 분야는 예전처럼 한 달에 한 명까지)
   //   v328: 그 분야로 가고 싶은 사람 (전직 바람)과 돌아오는 사람 (복귀)이 먼저 (wJobFill — 몫만큼, 나머지는 신인)
-  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(need, Math.max(1, Math.round(NPC_F[f].cnt / 36)))); i++) if (U.chance(0.3) && !wJobFill(s, f)) npcDebut(s, f); }
+  //   v364: 예능인 · 성우 신인은 공채 결과 달에만 들어온다 (npcGongQ · npcGongMonth — 사용자: "실제 세계 신인도 공채 달에만 들어오는 게 몰입감이 좋을 거 같음"). 전직 · 복귀 (wJobFill)는 그대로 아무 달
+  npcGongMonth(s);
+  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(need, Math.max(1, Math.round(NPC_F[f].cnt / 36)))); i++) if (U.chance(0.3) && !wJobFill(s, f)) { if (NPC_GONG[f]) npcGongQ(s, f, need); else npcDebut(s, f); } }
   // v283: 이달의 컴백까지 정해졌다 (음악방송 판이 먼저 만들어진 달에는 npcPre가 정해 둔 대로, 아니면 위에서 npcCb가 굴린 대로)
   s.npc.mt = s.t;
   npcDebutMates(s);
@@ -1759,6 +1761,27 @@ function npcWDebut(s, f) {
   if (!r) return null;
   delete r.st; delete r.ly;
   return npcMake(s, f, true, { n: npcWdName(s, f, r), g: r.g, by: r.by, sk: Math.round(U.clamp(v, 1, 100)), pi: [r.id] });
+}
+// ───── v364: 세계 공채 신인 (14-7 — 기획-v364.md) ─────
+// 예능인 신인은 3월 개그맨 공채 (결과 5월 — 플레이어와 같게 두 달 뒤), 성우 신인은 방송사마다 다른 공채 달 (결과 다음 달 — game.js gongMap)에만 들어온다
+//   s.npc.gq: { variety: 몫, vo: { 방송사 번호: 몫 } } — 빈자리마다 굴려 신인이 필요하면 (예전에 바로 데뷔하던 자리) 다음 회차 몫에 더한다 (빈자리 수까지만)
+//   결과 달에 그때 빈자리만큼만 세계에 있는 실제 인물이 데뷔한다 (npcDebut — 데뷔할 만한 사람이 없으면 미달). 남은 몫은 버린다. 처음 채우기 · 작품 발탁은 그대로
+const NPC_GONG = { variety: 1, voice: 1 };
+function npcGq(s) { return s.npc.gq = s.npc.gq || { variety: 0, vo: {} }; }
+function npcGongQ(s, f, need) {
+  const G = npcGq(s);
+  if (f === 'variety') { if (G.variety < need) G.variety++; return; }
+  if (Object.values(G.vo).reduce((a, b) => a + b, 0) >= need) return;
+  //   가장 먼저 열리는 방송사 공채에 (이달이 그 방송사 공채 달이면 이달 — 결과는 다음 달)
+  const c = calM(s) + 1, L = VO_BCS.filter(x => x && !x.off), dd = x => (gongBcM(s, x) - c + 12) % 12; if (!L.length) return;
+  const x = L.reduce((p, q) => dd(q) < dd(p) ? q : p);
+  G.vo[x.id] = (G.vo[x.id] || 0) + 1;
+}
+function npcGongMonth(s) {
+  const G = s.npc.gq; if (!G) return;
+  const c = calM(s) + 1, go = (f, k) => { const n = Math.min(k, NPC_F[f].cnt - npcList(s, f).length); for (let i = 0; i < n; i++) npcDebut(s, f); };
+  if (c === (GONG_GAG + 1) % 12 + 1 && G.variety) { go('variety', G.variety); G.variety = 0; }
+  for (const id in G.vo) { const x = DIST[id]; if (!x || x.off) { delete G.vo[id]; continue; } if (c === gongBcM(s, x) % 12 + 1) { go('voice', G.vo[id]); delete G.vo[id]; } }
 }
 // ───── v286: 연습생 풀 3단계 — 내 동기 · 데뷔조 · 밴드 사람 · 버츄얼 아이돌 동기도 풀에서 ─────
 // 사용자: "3단계도 시작해" (3단계 = 내 동기 · 데뷔조, 버츄얼 아이돌 동기, 밴드 지원자 · 레이블 음악가, 회사를 맡을 때 이미 데뷔한 그룹 멤버)

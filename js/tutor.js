@@ -229,7 +229,7 @@ TU_COS.forEach((x, i) => { const key = 'tu.' + i, ol = () => x.kind === 'ol'; JO
   h: s => `합격 가능성 ${fmtPct(tuApplyP(s, x))} · 결과는 다음 달${tuOn(s) ? ` · 붙으면 ${ol() ? '인강 회사로' : '학원을'} 옮긴다` : ''}`,
   ok: s => !s.army && tuSubLv(s, tuOn(s) ? s.tracks.tutor.subj : tuBestSubj(s)) >= 25 && !hasQ(s, 'tu_res') && !(s.cd['tu_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : tuSubLv(s, tuOn(s) ? s.tracks.tutor.subj : tuBestSubj(s)) < 25 ? '가르칠 과목 실력(학업·영어)이 25레벨 이상이어야 한다' : hasQ(s, 'tu_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다',
-  run: s => { s.cd['tu_' + key] = s.t + 6; queueEv(s, 'tu_res', 1, { co: x.n, kind: x.kind, coT: x.tier, p: tuApplyP(s, x) }); return ol() ? `${x.n} 인강 오디션을 봤다. 시범 강의를 찍었다.` : `${x.n} 강사 모집에 지원했다.`; },
+  cdk: 'tu_' + key, run: s => { s.cd['tu_' + key] = s.t + 6; queueEv(s, 'tu_res', 1, { co: x.n, kind: x.kind, coT: x.tier, p: tuApplyP(s, x) }); return ol() ? `${x.n} 인강 오디션을 봤다. 시범 강의를 찍었다.` : `${x.n} 강사 모집에 지원했다.`; },
 }); });
 // 채용 결과 (예전 세이브의 인강 오디션 결과 'tu_ol_res'도 같은 방식으로 받는다)
 function tuResEv(id, kind0) {

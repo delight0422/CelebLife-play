@@ -126,7 +126,7 @@ for (const key of mkCoKeys()) JOB_APPLY.push({
   h: s => `합격 가능성 ${fmtPct(mkApplyP(s, key))} · 결과는 다음 달`,
   ok: s => !s.army && !agencyContract(s) && !hasQ(s, 'mk_res') && !(s.cd['mk_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : hasQ(s, 'mk_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { s.cd['mk_' + key] = s.t + 6; queueEv(s, 'mk_res', 1, { ag: key, p: mkApplyP(s, key) }); return `${coByKey(key).n} 마케팅팀 채용에 지원했다.`; },
+  cdk: 'mk_' + key, run: s => { s.cd['mk_' + key] = s.t + 6; queueEv(s, 'mk_res', 1, { ag: key, p: mkApplyP(s, key) }); return `${coByKey(key).n} 마케팅팀 채용에 지원했다.`; },
 });
 E({
   id: 'mk_res', cat: '채용', title: '마케팅팀 채용 결과', tag: 'career',

@@ -246,8 +246,8 @@ UNIS.forEach((u, i) => JOB_APPLY.push({
   show: s => !pfOn(s) && !!s.edu.uni && age(s) >= 21 && age(s) <= 45 && (s.tracks.prof.deg || '') !== '박사',
   h: s => uniDone(s) ? `합격 가능성 ${fmtPct(pfGradP(s, u))} · 결과는 다음 달 · 석사 2년 → 박사 3년 → 시간강사 → 교수` : '대학을 졸업해야 지원할 수 있다',
   ok: s => !s.army && uniDone(s) && !hasQ(s, 'pf_grad_res') && !(s.cd['pfg_' + i] > s.t),
-  why: s => s.army ? '군 복무 중' : !uniDone(s) ? '대학을 졸업해야 한다' : hasQ(s, 'pf_grad_res') ? '결과를 기다리는 중' : '올해는 이미 지원했다',
-  run: s => { s.cd['pfg_' + i] = s.t + 12; queueEv(s, 'pf_grad_res', 1, { ut: u.tier, uni: u.n, p: pfGradP(s, u) }); return `${u.n} 대학원에 원서를 냈다.`; },
+  why: s => s.army ? '군 복무 중' : !uniDone(s) ? '대학을 졸업해야 한다' : hasQ(s, 'pf_grad_res') ? '결과를 기다리는 중' : '같은 대학은 6개월 뒤에 다시 지원할 수 있다',
+  cdk: 'pfg_' + i, run: s => { s.cd['pfg_' + i] = s.t + 6; queueEv(s, 'pf_grad_res', 1, { ut: u.tier, uni: u.n, p: pfGradP(s, u) }); return `${u.n} 대학원에 원서를 냈다.`; },
 }));
 E({
   id: 'pf_grad_res', cat: '대학원', title: '대학원 합격 발표', tag: 'career',
@@ -270,19 +270,21 @@ const PF_HIRE_THR = [0, 40, 48, 56];
 function pfHireSc(s) { const t = s.tracks.prof; if (!pfOn(s)) return 0; return t.pts * 4 + pfResearch(s, t) * 0.5 + (t.tier >= 2 ? t.rep * 0.1 : 0); }
 function pfHireP(s, u) { if (typeof u === 'number') u = UNIS.find(x => x.tier === u); return audP(coFocus(s, 'uni', u.con, pfHireSc(s)), PF_HIRE_THR[u.tier]); }
 UNIS.forEach((u, i) => JOB_APPLY.push({
-  id: 'prof_hire_u' + i, coKey: 'uni.' + i, pos: '교수 임용 지원', trk: 'prof', g: '🎓 교수', get n() { return `${u.n} 교수 임용 지원`; }, get tag() { return `${TIER_N[u.tier]} · 조교수 · 월급 ${fmtWon(PF_SAL[3] * 1e4)}쯤`; },
+  id: 'prof_hire_u' + i, coKey: 'uni.' + i, pos: '교수 임용 지원', gong: { k: 'pf' }, trk: 'prof', g: '🎓 교수', get n() { return `${u.n} 교수 임용 지원`; }, get tag() { return `${TIER_N[u.tier]} · 조교수 · 월급 ${fmtWon(PF_SAL[3] * 1e4)}쯤`; },
   show: s => pfOn(s) && s.tracks.prof.route === 'grad' && (s.tracks.prof.tier === 1 || s.tracks.prof.tier === 2),
   h: s => `합격 가능성 ${fmtPct(pfHireP(s, u))} · 결과는 다음 달`,
-  ok: s => !s.army && !hasQ(s, 'pf_hire_res') && !(s.cd['pfh_' + i] > s.t),
-  why: s => s.army ? '군 복무 중' : hasQ(s, 'pf_hire_res') ? '결과를 기다리는 중' : '올해는 이미 지원했다',
-  run: s => { s.cd['pfh_' + i] = s.t + 12; queueEv(s, 'pf_hire_res', 1, { ut: u.tier, uni: u.n, p: pfHireP(s, u) }); return `${u.n} 교수 임용에 지원했다.`; },
+  //   v364: 10월 공채 (game.js gongWhy) — 대학마다 따로 (같은 달 여러 대학), 같은 대학은 결과를 기다리는 동안만
+  ok: s => !s.army && !hasQd(s, 'pf_hire_res', d => d.uni === u.n),
+  why: s => s.army ? '군 복무 중' : '결과를 기다리는 중',
+  run: s => { queueEv(s, 'pf_hire_res', 1, { ut: u.tier, uni: u.n, p: pfHireP(s, u) }, true); return `${u.n} 교수 임용에 지원했다.`; },
 }));
 E({
   id: 'pf_hire_res', cat: '임용', title: '교수 임용 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
   text: (s, d) => d.pass ? `${d.uni} ${s.tracks.prof.dept} 조교수로 임용됐다!` : `${d.uni} 교수 임용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '부임한다', nj: 'prof', nm: ['prof2', 'fullprof'], f: s => { const t = s.tracks.prof; Object.assign(t, { tier: 3, uni: d.uni, uniT: uniTier(d.uni), stM: 0 }); coMeetJob(s, 'prof'); milestone(s, `${age(s)}세에 ${d.uni} 조교수가 되었다.`); return `${d.uni} ${t.dept} 조교수가 되었다.`; } },
+    //   v364: 여러 대학에 붙었으면 먼저 부임한 곳만 (남은 합격은 거절만)
+    { t: '부임한다', nj: 'prof', nm: ['prof2', 'fullprof'], ok: s => pfOn(s) && s.tracks.prof.route === 'grad' && s.tracks.prof.tier < 3, h: pfOn(s) && s.tracks.prof.tier >= 3 ? '이미 다른 대학에 부임했다' : '', f: s => { const t = s.tracks.prof; Object.assign(t, { tier: 3, uni: d.uni, uniT: uniTier(d.uni), stM: 0 }); coMeetJob(s, 'prof'); milestone(s, `${age(s)}세에 ${d.uni} 조교수가 되었다.`); return `${d.uni} ${t.dept} 조교수가 되었다.`; } },
     { t: '거절한다', f: () => `${d.uni}의 임용을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${d.uni} 교수 임용에 떨어졌다.` + fx(s, { stress: 3 }) }],
 });
@@ -307,12 +309,13 @@ function pfIndWhy(s, type) {
 }
 function pfIndUniT(b) { return U.clamp((b.tier >= 5 ? 3 : b.tier >= 3 ? 2 : 1) + U.int(-1, 0), 1, 3); }
 for (const type of ['adj', 'ind', 'full']) JOB_APPLY.push({
-  id: 'prof_' + type, trk: 'prof', g: '🎓 교수', n: `${PF_TYPES[type].n} 지원`, tag: type === 'full' ? '정년까지' : `${yrs(PF_TYPES[type].months)} 계약`,
+  id: 'prof_' + type, trk: 'prof', g: '🎓 교수', gong: { k: 'pf' }, n: `${PF_TYPES[type].n} 지원`, tag: type === 'full' ? '정년까지' : `${yrs(PF_TYPES[type].months)} 계약`,
   show: s => !pfOn(s) && age(s) >= 25,
   h: s => { const w = pfIndWhy(s, type), b = pfBestJob(s); return w || `${b.dept} · 합격 가능성 ${fmtPct(audP(PF_IND[type].sc(s, b), PF_IND[type].thr))} · 결과는 다음 달`; },
-  ok: s => !s.army && !pfIndWhy(s, type) && !hasQ(s, 'pf_ind_res') && !(s.cd['pfi' + type] > s.t),
-  why: s => s.army ? '군 복무 중' : pfIndWhy(s, type) || (hasQ(s, 'pf_ind_res') ? '결과를 기다리는 중' : '올해는 이미 지원했다'),
-  run: s => { s.cd['pfi' + type] = s.t + 12; const b = pfBestJob(s); queueEv(s, 'pf_ind_res', 1, { type, dept: b.dept, uni: uniOf(pfIndUniT(b)).n, p: audP(PF_IND[type].sc(s, b), PF_IND[type].thr) }); return `${PF_TYPES[type].n} 자리에 지원했다.`; },
+  //   v364: 10월 공채 — 자리 종류마다 따로 (같은 달 겸임 · 산학 · 전임 모두), 같은 종류는 결과를 기다리는 동안만
+  ok: s => !s.army && !pfIndWhy(s, type) && !hasQd(s, 'pf_ind_res', d => d.type === type),
+  why: s => s.army ? '군 복무 중' : pfIndWhy(s, type) || '결과를 기다리는 중',
+  run: s => { const b = pfBestJob(s); queueEv(s, 'pf_ind_res', 1, { type, dept: b.dept, uni: uniOf(pfIndUniT(b)).n, p: audP(PF_IND[type].sc(s, b), PF_IND[type].thr) }, true); return `${PF_TYPES[type].n} 자리에 지원했다.`; },
 });
 function pfIndTake(s, d) {
   const T = PF_TYPES[d.type];
@@ -323,7 +326,7 @@ E({
   id: 'pf_ind_res', cat: '임용', title: '교수 임용 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
   text: (s, d) => d.pass ? `${d.uni} ${d.dept}에서 ${PF_TYPES[d.type].n}로 와 달라고 한다!` : `${d.uni} ${PF_TYPES[d.type].n} 자리에 떨어졌다.`,
-  ch: (s, d) => d.pass ? [{ t: '부임한다', nj: 'prof', nm: d.type === 'full' ? ['prof2', 'fullprof'] : [], ok: s => !pfOn(s), f: s => pfIndTake(s, d) }, { t: '거절한다', f: () => '교수 자리를 거절했다.' }]
+  ch: (s, d) => d.pass ? [{ t: '부임한다', nj: 'prof', nm: d.type === 'full' ? ['prof2', 'fullprof'] : [], ok: s => !pfOn(s), h: pfOn(s) ? '이미 교수로 일하고 있다' : '', f: s => pfIndTake(s, d) }, { t: '거절한다', f: () => '교수 자리를 거절했다.' }]
     : [{ t: '확인', f: () => `${d.uni} ${PF_TYPES[d.type].n} 자리에 떨어졌다.` }],
 });
 // 초빙교수 제안 (메시지함): 그 직업 6등급 이상이거나 인지도 60 이상이면 해마다 가끔

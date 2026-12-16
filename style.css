@@ -176,6 +176,15 @@ h2 .sk-cnt { vertical-align: middle; margin-left: var(--sp-1); }
 .m-text { font-size: var(--fs-4); color: var(--ink2); white-space: pre-line; margin-bottom: var(--sp-4); line-height: 1.65; }
 .m-close, .m-min { position: absolute; top: 12px; border: none; background: none; font-size: var(--fs-4); cursor: pointer; color: var(--muted); }
 .m-close { right: 14px; } .m-min { right: 14px; }
+/* v364: 모든 팝업 오른쪽 위에 지금 날짜 (ui.js popYM이 data-ym을 단다) — 닫기 (×) · 창 내리기 단추 옆. 창 맨 위에 그 한 줄만큼 띄워서 창마다 오른쪽 위에 있는 단추 (재정 기간 등)와 겹치지 않게
+   맨 위에 붙어 있다 (sticky — 긴 창을 스크롤해도 남는다 · 켄고 검수. 붙는 기준이 창 안쪽 여백 아래라 top은 음수). 결과 알림 (가운데 큰 토스트)은 줄들 위 오른쪽 */
+.overlay > .mcard[data-ym] { padding-top: calc(var(--sp-4) + 18px); }
+.mcard[data-ym]::before { content: attr(data-ym); position: sticky; top: -21px; display: block; width: fit-content; height: 20px; margin: -21px 0 1px auto; padding: 0 6px; border-radius: 6px; background: var(--card); z-index: 3; line-height: 20px; font-size: var(--fs-2); font-weight: 700; color: var(--ink2); pointer-events: none; white-space: nowrap; }
+.mcard[data-ym]:has(> .m-close)::before { margin-right: 26px; }
+.mcard[data-ym]:has(> .m-min)::before { margin: -17px 92px -3px auto; top: -17px; }
+.mcard.live-card[data-ym]::before { color: #a99fc4; background: #130e24; }
+.mcard.go-card[data-ym]::before { color: #a99fc4; background: transparent; margin: -21px 0 1px auto; top: -21px; } /* 게임 끝 창은 창 내리기 단추를 숨긴다 */
+.rtoast[data-ym]::before { content: attr(data-ym); align-self: flex-end; font-size: var(--fs-2); font-weight: 700; color: #f3eefe; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
 .choices { display: flex; flex-direction: column; gap: var(--sp-2); }
 .choice { text-align: left; border: 1px solid var(--line); background: var(--card2); border-radius: 14px; padding: var(--sp-3) var(--sp-4); cursor: pointer; }
 .choice:hover:not(:disabled) { border-color: var(--violet); background: #f6f2ff; }

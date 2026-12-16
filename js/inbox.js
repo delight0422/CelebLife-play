@@ -189,7 +189,7 @@ function busyWith(s, type) { return s.projects.some(w => w.type === type); }
 // 오디션·채용·한 번 하는 지원이 처음으로 지원 가능해지면 알려 준다 (한 곳마다 한 번만)
 // 혼자 시작하는 일도 처음 할 수 있게 되면 알린다 (돈만 있으면 되는 버튜버 아바타·밴드 데모처럼 자주 바뀌는 것은 뺀다)
 const AP_NOTIFY = new Set(['band_make', 'band_join', 'solo_indie', 'player_start', 'composer_start', 'lyricist_start', 'producer_start', 'actor_music', 'actor_indie', 'variety_start', 'editor_free', 'model_free', 'director_short', 'writer_start', 'webtoon_free', 'webnovel_free', 'illust_start', 'prof_adj', 'translator_free']); // v250: 프리랜서 번역가
-function isAudition(a) { return ACT_APPLY.includes(a) || /오디션|채용/.test(a.n) || AP_NOTIFY.has(a.id); }
+function isAudition(a) { return ACT_APPLY.includes(a) || /오디션|채용/.test(a.n) || AP_NOTIFY.has(a.id) || !!a.gong; } // v364: 공채 (개그맨 · 전속 성우 · 교수 임용)도 — 달과 관계없이 처음 낼 수 있게 됐을 때 한 번
 // v362: 공개 오디션은 그 달이 아니어도 (ok0) 처음 지원할 수 있게 되면 알린다 — 달마다 처음 열리는 곳을 한 해 내내 알리지 않게
 function applyOKNow(s, a) { try { return !!(a.ok0 ? a.ok0(s) : a.ok(s)); } catch (e) { return false; } }
 // 예전 세이브: 이미 지원할 수 있는 곳은 알린 것으로 친다
@@ -244,13 +244,27 @@ E({
 E({
   id: 'ap_book_due', cat: '📝 지원', tag: 'career', keepPop: true,
   title: s => `${calM(s) + 1}월 공개 오디션 예약`,
-  cond: s => apBookNow(s).length > 0,
-  text: s => { const n = apBookNow(s).length; return n > 1 ? `예약 ${n}곳 · 이달 지원 1곳` : '예약 1곳'; },
-  ch: s => apBookNow(s).map(b => {
+  cond: s => apBookNow(s, 'aud').length > 0 && !apBookWait(s),
+  text: s => { const n = apBookNow(s, 'aud').length; return n > 1 ? `예약 ${n}곳 · 이달 지원 1곳` : '예약 1곳'; },
+  ch: s => apBookNow(s, 'aud').map(b => {
     const a = jobApplies(s).find(x => x.id === b.id && x.aud && 'ag:' + x.aud.id === b.k && x.aud.n === b.n), g = AG[b.k.slice(3)];
     const nm = `${a ? a.n : b.n}${g ? ` (${['', '소형', '중형', '대형'][g.tier] || ''})` : ''}`;
     return { t: `${nm} 지원`, h: a ? (a.ok(s) ? (a.h ? a.h(s) : '') : (a.why ? a.why(s) : '')) : '지금은 지원할 수 있는 자리가 아니다', ok: s => !!a && !!a.ok(s), f: s => a.run(s) || '' };
   }).concat([{ t: '이번엔 안 함', f: s => { apBookUse(s); return ''; } }]),
+});
+// v364: 돌려 둔 창 (다른 창에 밀린 지난달 결과 등 — re)이 이달 줄에 있으면 예약 창은 지금 띄우지 않는다 (그 창 다음 — 진행 전에 game.js apBookHold가 다시 띄운다 · 켄고 검수)
+function apBookWait(s) { return s.queue.some(q => q.re && q.at <= s.t); }
+// v364: 공채 예약한 달 (공개 오디션 예약 창 다음 — 줄 선 차례대로 · 저절로 고르지 않음). 공채는 같은 달 여러 곳에 낼 수 있어서, 한 곳을 내면 남은 예약으로 창이 다시 뜬다
+//   지원은 그 행동 그대로 (결과 · 예약 끝내기 game.js apGongUse도 구직활동에서 낸 것과 같다). 조건이 안 맞게 됐으면 이유를 보여 주고 그 줄만 막는다
+E({
+  id: 'ap_gong_due', cat: '📝 지원', tag: 'career', keepPop: true,
+  title: s => `${calM(s) + 1}월 공채 예약`,
+  cond: s => apBookNow(s, 'gong').length > 0 && !apBookWait(s),
+  text: s => `예약 ${apBookNow(s, 'gong').length}곳`,
+  ch: s => apBookNow(s, 'gong').map(b => {
+    const a = jobApplies(s).find(x => x.id === b.id && x.gong);
+    return { t: `${String(a ? a.n : b.n).replace(/ 지원$/, '')} 지원`, h: a ? (a.ok(s) ? (a.h ? a.h(s) : '') : (a.why ? a.why(s) : '')) : '지금은 지원할 수 있는 자리가 아니다', ok: s => !!a && !!a.ok(s), f: s => { const r = a.run(s) || ''; if (apBookNow(s, 'gong').length) queueEv(s, 'ap_gong_due', 0, {}); return r; } };
+  }).concat([{ t: '이번엔 안 함', f: s => { apGongUse(s); return ''; } }]),
 });
 
 // ───── 계약 협상 ─────

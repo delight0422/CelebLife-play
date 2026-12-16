@@ -3338,8 +3338,8 @@ for (const ag of musicAgencies(true).filter(a => a.mkt === 'kr')) JOB_APPLY.push
   show: s => s.tracks.band.st === 'indie',
   h: s => `인디 밴드로 기획사 전속 계약을 노린다 · 밴드 실력과 밴드 팬을 본다 · 합격 가능성 ${fmtPct(audP(bandSignScore(s), ag.thr))} · 결과는 다음 달`,
   ok: s => !s.army && !agencyContract(s) && !bandMissing(s.tracks.band).length && !agCut(s, ag.id) && !hasQ(s, 'band_sign_res') && !(s.cd['bsign_' + ag.id] > s.t),
-  why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : bandMissing(s.tracks.band).length ? '멤버가 다 모여야 한다' : agCut(s, ag.id) ? AG_CUT_WHY : hasQ(s, 'band_sign_res') ? '다른 회사의 답을 기다리는 중' : '같은 회사에는 1년 뒤에 다시 보낼 수 있다',
-  run: s => { s.cd['bsign_' + ag.id] = s.t + 12; queueEv(s, 'band_sign_res', 1, { ag: ag.id, p: audP(bandSignScore(s), ag.thr) }); return `${ag.n}에 밴드 「${s.tracks.band.b.name}」의 데모를 보냈다.`; },
+  why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : bandMissing(s.tracks.band).length ? '멤버가 다 모여야 한다' : agCut(s, ag.id) ? AG_CUT_WHY : hasQ(s, 'band_sign_res') ? '다른 회사의 답을 기다리는 중' : '같은 회사에는 6개월 뒤에 다시 보낼 수 있다',
+  cdk: 'bsign_' + ag.id, run: s => { s.cd['bsign_' + ag.id] = s.t + 6; queueEv(s, 'band_sign_res', 1, { ag: ag.id, p: audP(bandSignScore(s), ag.thr) }); return `${ag.n}에 밴드 「${s.tracks.band.b.name}」의 데모를 보냈다.`; },
 });
 E({
   id: 'band_sign_res', cat: '밴드', title: '데모를 보낸 회사의 답', tag: 'career',

@@ -597,7 +597,7 @@ for (const ag of staffAgs(['music'], true)) JOB_APPLY.push({
   h: s => `합격 가능성 ${fmtPct(audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier]))} · 결과는 다음 달 · 회사 소속 그룹의 앨범을 맡는다 · 작곡 실력과 평판을 본다`,
   ok: s => pinReady(s) && !s.army && !agencyContract(s) && !busyWith(s, 'produce') && !hasQ(s, 'pin_res') && !(s.cd['pin_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : busyWith(s, 'produce') ? '맡은 앨범 작업을 먼저 끝내야 한다' : !pinReady(s) ? `아직 조건이 안 된다 (작곡 ${lvi(me(s), 'compose')}레벨 · 작곡가 평판 ${Math.round(s.tracks.composer.rep || 0)} · 히트 ${s.tracks.composer.hits || 0}곡)` : hasQ(s, 'pin_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { s.cd['pin_' + ag.id] = s.t + 6; queueEv(s, 'pin_res', 1, { ag: ag.id, p: audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier]) }); return `${ag.n} 사내 프로듀서 채용에 지원했다.`; },
+  cdk: 'pin_' + ag.id, run: s => { s.cd['pin_' + ag.id] = s.t + 6; queueEv(s, 'pin_res', 1, { ag: ag.id, p: audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier]) }); return `${ag.n} 사내 프로듀서 채용에 지원했다.`; },
 });
 E({
   id: 'pin_res', cat: '채용', title: '사내 프로듀서 채용 결과', tag: 'career',
@@ -638,7 +638,7 @@ for (const ag of staffAgs(['music'], true)) JOB_APPLY.push({
   h: s => `합격 가능성 ${fmtPct(audP(anrScore(s) + empExpBonus(s, 'anr'), ANR_THR[ag.tier]))} · 결과는 다음 달 · 곡을 고르는 안목(스카우트)과 소리를 듣는 귀, 학업을 본다`,
   ok: s => !s.army && !agencyContract(s) && !hasQ(s, 'anr_res') && !(s.cd['anr_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : hasQ(s, 'anr_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { s.cd['anr_' + ag.id] = s.t + 6; queueEv(s, 'anr_res', 1, { ag: ag.id, p: audP(anrScore(s) + empExpBonus(s, 'anr'), ANR_THR[ag.tier]) }); return `${ag.n} A&R 채용에 지원했다.`; },
+  cdk: 'anr_' + ag.id, run: s => { s.cd['anr_' + ag.id] = s.t + 6; queueEv(s, 'anr_res', 1, { ag: ag.id, p: audP(anrScore(s) + empExpBonus(s, 'anr'), ANR_THR[ag.tier]) }); return `${ag.n} A&R 채용에 지원했다.`; },
 });
 E({
   id: 'anr_res', cat: '채용', title: 'A&R 채용 결과', tag: 'career',
@@ -867,7 +867,7 @@ for (const ag of staffAgs(['music', 'vtuber'], true)) JOB_APPLY.push({
   h: s => { const f = trFields(s, ag); return f.length ? f.map(k => `${SKILLS[k].n} ${fmtPct(trApplyP(s, ag, k))}`).join(' · ') + ' · 결과는 다음 달' : (ag.kind === 'vtuber' ? '보컬·댄스·예능' : '보컬·랩·댄스·악기') + ' 중 하나가 30레벨 이상이어야 지원할 수 있다'; },
   ok: s => !s.army && !agencyContract(s) && trFields(s, ag).length && !hasQ(s, 'tr_res') && !(s.cd['tr_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : !trFields(s, ag).length ? '가르칠 만한 특기가 아직 없다' : hasQ(s, 'tr_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { fireEvent(s, 'tr_pick', { ag: ag.id, tier: ag.tier }); return ''; },
+  cdk: 'tr_' + ag.id, run: s => { fireEvent(s, 'tr_pick', { ag: ag.id, tier: ag.tier }); return ''; },
 });
 E({
   id: 'tr_pick', cat: '채용', title: '무엇을 가르칠까?', tag: 'career',

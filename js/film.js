@@ -298,7 +298,7 @@ PROD_COS.forEach((x0, i) => { const key = 'prod.' + i; JOB_APPLY.push({
   h: s => lv(me(s), 'direct') >= 25 ? `합격 가능성 ${fmtPct(dirAdP(s, coByKey(key)))} · 결과는 다음 달` : '연출이 25레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && lv(me(s), 'direct') >= 25 && !agencyContract(s) && !hasQ(s, 'dir_ad_res') && !(s.cd['dirAd_' + key] > s.t) && !(trackOn(s, 'director') && s.tracks.director.proj),
   why: s => s.army ? '군 복무 중' : lv(me(s), 'direct') < 25 ? '연출을 더 배워야 한다' : agencyContract(s) ? contractWhy(s) : hasQ(s, 'dir_ad_res') ? '결과를 기다리는 중' : trackOn(s, 'director') && s.tracks.director.proj ? '지금 작품을 찍고 있다' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { const c = coByKey(key); s.cd['dirAd_' + key] = s.t + 6; queueEv(s, 'dir_ad_res', 1, { co: c.n, p: dirAdP(s, c) }); return `${c.n} 연출부에 지원했다.`; },
+  cdk: 'dirAd_' + key, run: s => { const c = coByKey(key); s.cd['dirAd_' + key] = s.t + 6; queueEv(s, 'dir_ad_res', 1, { co: c.n, p: dirAdP(s, c) }); return `${c.n} 연출부에 지원했다.`; },
 }); });
 E({
   id: 'dir_ad_res', cat: '채용', title: '연출부 채용 결과', tag: 'career',

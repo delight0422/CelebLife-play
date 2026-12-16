@@ -112,8 +112,8 @@ for (const ag of mcnAgencies(true)) JOB_APPLY.push({
   show: s => trackOn(s, 'youtube') && s.tracks.youtube.st === 'active' && !s.tracks.youtube.mcn,
   h: s => `구독자 ${fmtFans(ag.min)}부터 · 수익의 ${pctN(mcnCutMe(s, ag))}를 MCN이 가져간다${s.tracks.youtube.subs >= ag.min ? ` · 받아 줄 가능성 ${fmtPct(mcnJoinP(s, ag))}` : ''} · 결과는 다음 달`,
   ok: s => !mcnBlock(s) && s.tracks.youtube.subs >= ag.min && !(s.cd['mcn_' + ag.id] > s.t) && !hasQ(s, 'mcn_res'),
-  why: s => mcnBlock(s) || (s.tracks.youtube.subs < ag.min ? `구독자가 ${fmtFans(ag.min)}을 넘어야 한다` : s.cd['mcn_' + ag.id] > s.t ? '같은 MCN은 1년 뒤에 다시 신청할 수 있다' : '다른 MCN 결과를 기다리는 중'),
-  run: s => { s.cd['mcn_' + ag.id] = s.t + 12; queueEv(s, 'mcn_res', 1, { ag: ag.id, p: mcnJoinP(s, ag) }); return `${ag.n}에 가입 신청을 했다.`; },
+  why: s => mcnBlock(s) || (s.tracks.youtube.subs < ag.min ? `구독자가 ${fmtFans(ag.min)}을 넘어야 한다` : s.cd['mcn_' + ag.id] > s.t ? '같은 MCN은 6개월 뒤에 다시 신청할 수 있다' : '다른 MCN 결과를 기다리는 중'),
+  cdk: 'mcn_' + ag.id, run: s => { s.cd['mcn_' + ag.id] = s.t + 6; queueEv(s, 'mcn_res', 1, { ag: ag.id, p: mcnJoinP(s, ag) }); return `${ag.n}에 가입 신청을 했다.`; },
 });
 // MCN 편집팀 (피드백 24): 편집자가 MCN에 들어가 소속 스트리머·버튜버 영상을 편집한다 (영상 제작사 편집팀과 같은 직원 계약)
 for (const ag of mcnAgencies(true)) JOB_APPLY.push({
@@ -122,7 +122,7 @@ for (const ag of mcnAgencies(true)) JOB_APPLY.push({
   h: s => lv(me(s), 'edit') >= 30 ? `소속 스트리머·버튜버 영상을 편집한다 · 합격 가능성 ${fmtPct(audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[mcnTierOf(s, ag.id)]))} · 결과는 다음 달` : '영상 편집이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'edit') >= 30 && !hasQ(s, 'edit_res') && !(s.cd['editm_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'edit') < 30 ? '영상 편집을 더 배워야 한다' : hasQ(s, 'edit_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  run: s => { s.cd['editm_' + ag.id] = s.t + 6; { const k = mcnTierOf(s, ag.id); queueEv(s, 'edit_res', 1, { tier: k, co: ag.n, mcn: ag.id, p: audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[k]) }); } return `${ag.n} 편집팀 채용에 지원했다.`; },
+  cdk: 'editm_' + ag.id, run: s => { s.cd['editm_' + ag.id] = s.t + 6; { const k = mcnTierOf(s, ag.id); queueEv(s, 'edit_res', 1, { tier: k, co: ag.n, mcn: ag.id, p: audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[k]) }); } return `${ag.n} 편집팀 채용에 지원했다.`; },
 });
 function mcnNego(s, ag, o = {}) { return startNego(s, Object.assign({ kind: 'mcn', ag: ag.id, agN: ag.n, months: (mcnTierOf(s, ag.id) === 3 ? 36 : 24) + coLongC(ag), cut: mcnCutMe(s, ag), cutStep: 0.05, cutMin: 0.1, lev: U.clamp(Math.log10(1 + s.tracks.youtube.subs / ag.min) * 0.3 + 0.15, 0.05, 0.8) }, o)); }
 E({
