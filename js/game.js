@@ -237,7 +237,51 @@ function audNext(s, a) { const m = audM(s, a), c = calM(s) + 1; return c < m ? m
 function audMonTxt(s, a) { const m = audM(s, a); return `${m}·${m + 6}월`; }
 // 주인공: 그 회사의 달이 아니면 · 이달 다른 공개 오디션에 이미 지원했으면 (7종 통틀어 한 곳 — s.audLast: 마지막으로 지원한 달 · 회사)
 function audWhy(s, a) { if (!audOpen(s, a)) return `다음 오디션: ${audNext(s, a)}월`; const L = s.audLast; return L && L.t === s.t ? `이달은 ${L.n}에 지원했다` : ''; }
-function audMark(s, a) { s.audLast = { t: s.t, id: a.id, n: a.n }; }
+function audMark(s, a) { s.audLast = { t: s.t, id: a.id, n: a.n }; apBookUse(s); } // v363: 이달 예약은 끝난다
+// ───── v363: 공개 오디션 예약 (기획-v363.md — 사용자: "오디션 예약을 걸어놓을 수 있도록 해줘. 지금 시스템이면 스페이스 한 번 눌렀다가 내가 가려던 기획사 자동스킵될 거 같다")
+// s.apBook: [{ k 회사 열쇠 ('ag:회사 번호'), n 회사 이름, id 지원 행동 번호, at 열리는 달 (s.t) }] — 주인공 것 (자녀로 이어 하면 새 상태라 비어 있다). 한 회차만 (지원하거나 '이번엔 안 함'이면 끝)
+//   예약할 수 있는 것: 공개 오디션 (a.aud) 가운데 달 · 한 달 한 곳만 빼면 지원할 수 있고 (a.ok0), 지금 닫혀 있거나 이달은 이미 공개 오디션을 냈을 때 (그러면 다음 회차 — 6개월 뒤)
+//   같은 회사 · 같은 회차는 한 건 (다른 자리를 고르면 바뀐다). 개수 한도는 없다 (같은 달 예약은 창 하나에 모인다)
+function apBookAt(s, a) {
+  if (!a || !a.aud || !a.ok0 || !a.ok0(s)) return 0;
+  if (audOpen(s, a.aud)) return s.audLast && s.audLast.t === s.t ? s.t + 6 : 0;
+  return s.t + (audNext(s, a.aud) - (calM(s) + 1) + 12) % 12;
+}
+function apBookSet(s, a) {
+  const at = apBookAt(s, a); if (!at) return false;
+  const k = 'ag:' + a.aud.id, B = s.apBook = (s.apBook || []).filter(b => !(b.k === k && b.at === at));
+  B.push({ k, n: a.aud.n, id: a.id, at }); return true;
+}
+function apBookDel(s, k, id) { if (s.apBook) s.apBook = s.apBook.filter(b => !(b.k === k && b.id === id)); }
+function apBookNow(s) { return (s.apBook || []).filter(b => b.at === s.t); }
+function apBookUse(s) {
+  if (s.apBook && s.apBook.length) s.apBook = s.apBook.filter(b => b.at !== s.t);
+  //   조언자 검토: 예약 창을 내려 두고 구직활동에서 바로 지원하면 빈 예약 창이 남았다 — 이달 예약이 끝나면 줄 선 · 떠 있는 예약 창도 치운다 (그 창의 고르기 안에서는 choose가 이미 pending을 비웠다)
+  s.queue = s.queue.filter(q => q.id !== 'ap_book_due');
+  if (s.pending && s.pending.id === 'ap_book_due') s.pending = null;
+}
+// 달마다 (한 달 처리 끝 — pickEvent 앞): 지난 예약 · 문을 닫았거나 같은 번호에 다른 회사가 선 예약은 지우고, 이달 예약이 있으면 묻는 창을 줄 세운다
+function apBookMonth(s) {
+  const B = s.apBook; if (!B || !B.length) return;
+  const gone = [];
+  s.apBook = B.filter(b => { const g = AG[b.k.slice(3)]; if (b.at < s.t) return false; if (!g || g.off || g.n !== b.n) { gone.push(b.n); return false; } return true; });
+  if (gone.length) addLog(s, `${[...new Set(gone)].join(' · ')} 공개 오디션 예약이 풀렸다 (회사가 문을 닫았다).`, 'career');
+  apBookDue(s);
+}
+// 이달 예약이 남았으면 묻는 창 — 이달 이미 공개 오디션을 냈으면 이달 예약은 끝낸다
+function apBookDue(s) {
+  if (!apBookNow(s).length) return false;
+  if (s.audLast && s.audLast.t === s.t) { apBookUse(s); return false; }
+  queueEv(s, 'ap_book_due', 0, {});
+  return true;
+}
+// 달을 넘기기 전 (tick 첫머리): 이달 예약에 아직 답하지 않았으면 달을 넘기지 않고 창을 다시 띄운다 (창을 내렸거나 · 다른 창에 밀렸거나 · 밴드 · 솔로 중간 창에서 '그만둔다'를 골랐거나 · 불러온 뒤)
+function apBookHold(s) {
+  if (!apBookDue(s)) return false;
+  const i = s.queue.findIndex(q => q.id === 'ap_book_due'); if (i >= 0) s.queue.splice(i, 1);
+  fireEvent(s, 'ap_book_due', {});
+  return !!s.pending;
+}
 // 내 회사 아이돌 오디션인데 아직 그달 지원자를 배정받지 않은 것 (npc.js tpAudRound가 d.pre를 적는다 · 한 번 뜬 창 (re · ids)은 빼고)
 function audUnassigned(q) { return q.id === 'co_aud' && !q.re && !!q.d && q.d.kind === 'idol' && !q.d.pre && !q.d.ids; }
 // 모든 직업 지원 · 한 번 하는 지원에 자숙과 겸직 규칙(한 번 하는 지원은 주인 조건도)을 씌운다. 모든 직업 파일이 JOB_APPLY · ACT_APPLY를 채운 뒤 ui.js가 한 번 부른다
@@ -1232,7 +1276,7 @@ const LOG_HTML = new WeakMap();
 // 다른 창이 떠 있어 줄을 섰으면, 다음 달까지 기다리지 않고 앞의 창을 닫자마자 띄운다
 // 예: 작곡가로 처음 곡을 팔면 활동명 창이 먼저 뜨고, 제목 창은 그 다음 달로 밀렸다
 // 컴백 회의 · 앨범 발매(내 그룹 · 회사 그룹)도 그달에 와 있으면 앞 창에 답하자마자 이어서 뜬다 (그룹이 여럿이어도 한 달씩 밀리지 않게, 턴제 실험 6차)
-const NOW_EVS = new Set(['sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_trn_out', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'sk_swap', 'sk_drop', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'band_arr']);
+const NOW_EVS = new Set(['ap_book_due', 'sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_trn_out', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'sk_swap', 'sk_drop', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'band_arr']);
 // 숙소를 나오게 되면 바로 '숙소를 나와야 한다' 창을 띄운다 (v130: 예전엔 다음 달로 넘어가야 떴다). 한 달 진행과 선택 · 행동 뒤에 본다
 function dormCheck(s) { const dorm = isDorm(s); if (s.dormWas && !dorm && age(s) >= 19 && !s.army && s.home.mode !== 'alone' && !hasQ(s, 'dorm_out') && !(s.pending && s.pending.id === 'dorm_out')) queueEv(s, 'dorm_out', 0); s.dormWas = dorm; }
 // v208: NOW_EVS가 아니어도 이번 달 차례가 된 창(자동으로 연 기획 · 오디션 · 결과 등)은 모두 앞 창에 답하자마자 이어서 띄운다
@@ -1567,6 +1611,7 @@ function tick(s) {
   econSync(s); // v257: 화면 금액에 곱할 물가 지수
   PULL_MID = false;
   if (s.pending || s.ended) return;
+  if (apBookHold(s)) return; // v363: 이달 예약에 답하기 전에는 달을 넘기지 않는다
   PULL_MID = true;
   s.t++;
   // v347: 새해 첫 달 — 세계 회사의 지난해 결산 (worldco.js wcoNewYear — 그달 작품 · 컴백 돈보다 먼저)
@@ -1632,6 +1677,7 @@ function tick(s) {
   if (!s.army) { actAutoMonth(s); lifeAutoMonth(s); coMeetMonth(s); if (typeof ceoOfferMonth === 'function') ceoOfferMonth(s); if (typeof pfInvMaybe === 'function') pfInvMaybe(s); }
   PULL_MID = false;
   pickEvent(s);
+  apBookMonth(s); // v363: 공개 오디션 예약 (지난 것 · 문 닫은 회사 지우기 · 이달 예약이면 묻는 창) — pickEvent 뒤 (그달 무작위 사건을 건너뛰지 않게 · 바로 뜨는 창이라 pullNow가 그달 안에 꺼낸다)
   autoEvs(s); pullNow(s);
   s.lastMon = s.mon;
   // 돈 흐름 창의 '1년': 최근 12달의 항목별 수입·지출을 남겨 둔다

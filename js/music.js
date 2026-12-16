@@ -1748,7 +1748,7 @@ for (const ag of musicAgencies(true).filter(a => a.mkt === 'kr' && a.tier <= 2))
 E({
   id: 'bandtr_pick', cat: '오디션', title: '어떤 파트로 오디션을 볼까?', tag: 'career',
   text: (s, d) => `${AG[d.ag].n} 밴드 연습생 오디션. 어떤 파트로 볼까?`,
-  ch: (s, d) => bandTrParts(s).map(k => { const p = bandTrP(s, AG[d.ag], k); return { t: `${partN(k)} (${lvi(me(s), k)}레벨)`, h: `합격 가능성 ${fmtPct(p)} · 결과는 다음 달`, f: s => { audMark(s, AG[d.ag]); queueEv(s, 'idol_aud', 1, { ag: d.ag, p, kind: 'band', part: k }); return `${AG[d.ag].n} 밴드 연습생 오디션을 ${partN(k)}${josa(partN(k), '으로').slice(partN(k).length)} 봤다.`; } }; }).concat([{ t: '그만둔다', f: () => '오디션을 보지 않기로 했다.' }]),
+  ch: (s, d) => bandTrParts(s).map(k => { const p = bandTrP(s, AG[d.ag], k); const w = audWhy(s, AG[d.ag]); return { t: `${partN(k)} (${lvi(me(s), k)}레벨)`, h: w || `합격 가능성 ${fmtPct(p)} · 결과는 다음 달`, ok: s => !audWhy(s, AG[d.ag]), f: s => { audMark(s, AG[d.ag]); queueEv(s, 'idol_aud', 1, { ag: d.ag, p, kind: 'band', part: k }); return `${AG[d.ag].n} 밴드 연습생 오디션을 ${partN(k)}${josa(partN(k), '으로').slice(partN(k).length)} 봤다.`; } }; }).concat([{ t: '그만둔다', f: () => '오디션을 보지 않기로 했다.' }]),
 });
 function traineeScore(s, t) { return t.kind === 'band' ? bandTrScore(s, t.part) : t.kind === 'solo' ? soloTrScore(s, t.stype || bestSoloType(s)) : idolScore(s); }
 // 첫 연습생 계약: 17세가 될 때까지 (17세가 넘어서 들어오면 1년). 그 뒤로는 1년마다 재계약을 통보받는다
@@ -4869,7 +4869,8 @@ E({
     const p = me(s), ag = d.ag ? AG[d.ag] : null;
     return SOLO_TYPES.filter(([type]) => soloTypeOK(s, type)).map(([type, , n]) => { const k = type === 'perf' ? 'dance' : type;
       const pp = ag ? soloAudP(s, ag, type) : 0;
-      return { t: n, h: `${SKILLS[k].n} ${lvi(p, k)}레벨` + (type === 'perf' ? ` · ${SKILLS[perfVoice(p)].n} ${lvi(p, perfVoice(p))}레벨` : '') + (ag ? ` · 합격 가능성 ${fmtPct(pp)}${coMisfit('music', ag.con, type) ? ' · 이 회사가 잘 안 뽑는 유형' : ''}` : ''), f: s => {
+      const aw = ag && !d.indie ? audWhy(s, ag) : ''; // v363 켄고 검수: 마지막 고르기에서도 이달 공개 오디션을 다시 본다 (창을 내려 두고 다른 곳에 낸 뒤 돌아오면 한 달에 두 곳이 되던 것)
+      return { t: n, ok: s => !(ag && !d.indie && audWhy(s, ag)), h: (aw ? aw + ' · ' : '') + `${SKILLS[k].n} ${lvi(p, k)}레벨` + (type === 'perf' ? ` · ${SKILLS[perfVoice(p)].n} ${lvi(p, perfVoice(p))}레벨` : '') + (ag ? ` · 합격 가능성 ${fmtPct(pp)}${coMisfit('music', ag.con, type) ? ' · 이 회사가 잘 안 뽑는 유형' : ''}` : ''), f: s => {
         if (d.indie) { const old = s.tracks.solo; s.tracks.solo = { st: 'indie', type, exAg: old.exAg, cRun: old.cRun, months: 0, rel: old.rel || 0, nextRel: 3, bestPeak: old.bestPeak || null, yearBest: 0, mkt: 'kr', cut: 0, tier: 0, sn: old.sn, hist: old.hist || [], liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit }; milestone(s, `${age(s)}세에 인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다.`); return `인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다. 일정에 '가수 활동'을 넣어야 공연을 한다.`; }
         audMark(s, ag); queueEv(s, 'solo_aud', 1, { ag: d.ag, p: pp, type }); return `${ag.n} 솔로 오디션을 ${josa(type === 'rap' ? '랩' : type === 'perf' ? '퍼포먼스' : '노래', '으로')} 봤다. 결과는 다음 달에 나온다.`;
       } };

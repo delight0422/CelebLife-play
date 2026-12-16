@@ -55,6 +55,7 @@ function turnGo(max) {
   const s = S;
   if (!s || s.ended || UI.turn) return;
   if (s.pending) { UI.minimized = false; showEvent(); return; }
+  if (apBookHold(s)) { if (UI.overlay) closePanel(); UI.minimized = false; showEvent(); return; } // v363: 이달 공개 오디션 예약에 답하기 전에는 달을 넘기지 않는다
   if (UI.overlay) closePanel();
   const p = me(s);
   // v244: 메인 화면 특기 판의 '+N'(지난 진행에서 오른 만큼)을 위해 지금 레벨을 적어 둔다
@@ -70,8 +71,9 @@ function turnStep() {
   if (!s || !T) return;
   const a0 = age(s);
   // 한 달 진행 중에 오류가 나도 게임이 멈추지 않게 한다 (오류는 콘솔에 남긴다)
+  const t1 = s.t;
   try { tick(s); } catch (e) { console.error('한 달 진행 오류', e); toast('이번 달 계산에 문제가 있어 일부를 건너뛰었어요'); }
-  T.n++;
+  if (s.t !== t1 || !s.pending) T.n++; // v363: 예약 창 때문에 달을 넘기지 않고 돌아오면 세지 않는다 (같은 달 '지난달' 요약이 두 번 뜨지 않게) · 창 없이 못 넘긴 달 (오류)은 세서 턴이 끝나게
   // v289: 저장은 달마다 하지 않고 턴이 멈출 때 한 번 한다 (turnStepEnd). 한 턴이 도는 사이에 탭을 닫으면 그 턴은 남지 않는다
   //   생일 달에는 멈추지 않아도 저장한다 (한 해에 한 번) — 나이별 백업이 그 나이가 됐을 때의 저장이 되게 (game.js bakPlan은 그 나이의 첫 저장을 백업한다)
   if (age(s) !== a0) T.sv = true;
@@ -87,6 +89,7 @@ function turnStepEnd() {
   // v196: 경고(s.warnT, 그만둘까 고민하는 연습생)가 생긴 달에도 멈춘다
   T.why = s.ended ? 'end' : s.pending ? 'ev' : s.warnT === s.t ? 'warn' : T.n >= T.max ? 'max' : T.kid && (slotCount(s) !== T.sl0 || !turnKid(s) || turnKidSpecial(s, T)) ? 'sp' : '';
   if (T.why || T.sv) { T.sv = false; save(s); }
+  if (T.why && !T.n) { turnClose(); return; } // v363: 한 달도 안 넘어갔으면 요약 없이 창으로
   $('#tcard').innerHTML = T.why ? turnSumHTML(s, T) : turnRunHTML(s); $('#tcard').classList.toggle('run', !T.why);
   if (!T.why) UI.timer = setTimeout(turnStep, TURN_MS);
 }
@@ -579,7 +582,7 @@ function renderBirth() {
 
 // ───── 게임 화면 ─────
 function showGame() {
-  closeAll(); UI.logLen = -1; UI.minimized = false;
+  closeAll(); UI.logLen = -1; UI.minimized = false; UI.apF = null; UI.apCard = null; UI.srAp = false; // v363
   show('game-screen');
   render();
   if (S.ended) showEnding(); else if (S.pending) showEvent(); else startLoop();
@@ -2078,7 +2081,7 @@ function showEnding(preview) {
 // ───── 패널 ─────
 // v194: 인간관계 창은 다시 열어도 저번에 펼치고 접은 그대로 (UI.pplOpen을 지우지 않는다). 스크롤만 맨 위로 (top0)
 function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode' && kind !== 'bak') return; if (kind === 'people') UI.pplTab = '0'; if (kind === 'people' && S.pplSeenT !== S.t) { S.pplSeenT = S.t; renderPeopleCard(); } UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
-function closePanel() { $('#panel').classList.add('hidden'); UI.overlay = null; UI.apjFrom = null; UI.dictFrom = null; UI.skFrom = null; UI.pickNew = null; UI.aaNew = null; UI.skDrop = false; UI.pickSlot = null; if (S) render(); }
+function closePanel() { $('#panel').classList.add('hidden'); UI.overlay = null; UI.srAp = false; UI.apCard = null; UI.apjFrom = null; UI.dictFrom = null; UI.skFrom = null; UI.pickNew = null; UI.aaNew = null; UI.skDrop = false; UI.pickSlot = null; if (S) render(); }
 // 행동 버튼 한 줄. 버튼이 누를 일은 UI.acts(창) 또는 UI.lacts(오른쪽 생활 카드)에 모아 둔다
 function actRow(a) {
   const reg = UI.rowReg || UI.acts, at = UI.rowReg ? 'lact' : 'act';
@@ -2164,48 +2167,167 @@ function apP(s, a) {
 }
 // v362: 구직활동에 보이는 것 — 지금 지원할 수 있는 곳 + 그 달이 아니라서 (또는 이달 다른 곳에 지원해서) 닫힌 공개 오디션 (game.js gateApplies ok0)
 function apVis(s, a) { return !!a.ok(s) || !!(a.ok0 && a.ok0(s)); }
-// v362: 이달 공개 오디션을 여는 회사 수 (회사 종류마다 — 지금 구직활동에 보이는 공개 오디션만)
-function apAudLine(s, list) {
-  const by = {};
-  for (const a of list) if (a.aud && apVis(s, a) && audOpen(s, a.aud)) (by[apCoOf(a).ty] = by[apCoOf(a).ty] || new Set()).add(a.aud.id);
-  const L = AP_CO_TY.filter(([ty]) => by[ty]).map(([ty, , tn]) => `${tn} ${by[ty].size}곳`);
-  return L.length ? `<p class="hint ap-aud">이달 공개 오디션 (${calM(s) + 1}월) · ${L.join(' · ')}</p>` : '';
-}
 function apSorted(s, L) {
   const ok = L.filter(a => a.ok(s)), no = L.filter(a => !a.ok(s));
   return ok.map((a, i) => [a, apP(s, a), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]).concat(no);
 }
-// v205: 구직활동은 '회사별'(처음 보는 방식)과 '직업별' 두 가지로 본다. 백과사전에서 넘어오면 그 직업이 보이게 직업별로 (UI.apForce)
-function panelApplyJob() {
-  // v206: 지금 지원할 수 없는 곳은 보이지 않는다 (조건은 백과사전에). 숫자는 (지금 지원 가능 / 전체)
-  const s = S, list = jobApplies(s), view = UI.apForce || UI.apView || 'co';
-  let h = `${UI.apjFrom ? '<button class="btn sm ghost back-btn" data-dictback>← 백과사전</button>' : ''}<h2>📝 구직활동 <button type="button" class="btn sm ghost ren-btn" data-tstab="tal" data-skfrom="applyjob">🎯 재능/특기 보기</button></h2><p class="hint ap-note">${list.some(a => !a.ok(s)) ? `지금 지원 불가능한 곳: ${list.filter(a => !a.ok(s)).length}곳 · ` : ''}직업마다 필요한 나이 · 특기는 백과사전에 있다. <button type="button" class="btn sm primary ren-btn" data-apdict>📚 지원 조건 보기</button></p><div class="ap-row pf-tabs">${[['co', '🏢 회사별'], ['job', '💼 직업별']].map(([k, n]) => `<button class="ap-tab ${view === k ? 'on' : ''}" data-apview="${k}">${n}</button>`).join('')}</div>`
-    + `<p class="p-intro">${view === 'co' ? '회사 종류를 누르면 회사가 나오고, 회사를 누르면 그 회사에 지원할 수 있는 자리가 나온다. 회사 없이 혼자 시작하는 일은 맨 위 \'무소속\'에 분야별로 있다.' : '분야를 누르면 직업이 나오고, 직업을 누르면 그 바로 아래에 지원할 수 있는 곳이 나온다. 직업 옆 숫자는 지금 바로 지원할 수 있는 곳의 수다.'}<br>지금 지원할 수 있는 곳과 공개 오디션이 열릴 곳이 보인다. 괄호 안은 (지금 지원 가능 / 전체). 직업은 ${JOB_CAP}개까지 같이 할 수 있다.</p>`;
-  UI.apjOpen = UI.apjOpen || {};
-  if (!list.some(a => apVis(s, a))) return h + `<div class="empty">지금 지원할 수 있는 곳이 없다. 위의 '📚 지원 조건 보기'를 누르면 직업마다 조건이 나온다.</div>`;
-  h += apAudLine(s, list);
-  if (view === 'co') return h + apCoHTML(s, list);
-  for (const [cid, cn] of APPLY_CATS) {
-    const all = list.filter(a => applyCatOf(a) === cid), items = all.filter(a => apVis(s, a));
-    if (!items.length) continue;
-    const okAll = items.filter(a => a.ok(s)).length;
-    // 분야: 처음에는 접어 둔다 (직업을 골라 둔 분야는 펼친 채로)
-    const sel = UI.apTab[cid], open = UI.apjOpen[cid] != null ? UI.apjOpen[cid] : !!sel;
-    h += `<div class="ap-cat"><button class="ap-cat-h ap-tog" data-apjcat="${cid}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${cn}<span class="hint">(${okAll}/${all.length})</span></button>`;
-    if (!open) { h += `</div>`; continue; }
-    // 직업별 탭: 아티스트 줄, 스태프 줄
-    const groups = [];
-    for (const a of all) { const gn = a.g || '기타'; let g = groups.find(x => x.n === gn); if (!g) groups.push(g = { n: gn, side: applySideOf(a), items: [], all: [] }); g.all.push(a); if (apVis(s, a)) g.items.push(a); }
-    for (let i = groups.length - 1; i >= 0; i--) if (!groups[i].items.length) groups.splice(i, 1);
-    for (const [side, sn] of [['artist', '아티스트'], ['staff', '스태프'], ['biz', '']]) {
-      const gs = groups.filter(g => g.side === side);
-      if (!gs.length) continue;
-      h += `<div class="ap-row">${sn ? `<span class="ap-side">${sn}</span>` : ''}${gs.map(g => { const n = g.items.filter(a => a.ok(s)).length; return `<button class="ap-tab ${sel === g.n ? 'on' : ''}" data-aptab="${cid}" data-apg="${U.esc(g.n)}">${U.esc(g.n)}${n ? `<span class="ap-n">${n}</span>` : ''}</button>` + (sel === g.n ? `<div class="ap-drop">${apSizeList(s, g)}</div>` : ''); }).join('')}</div>`;
-    }
-    h += `</div>`;
+// ───── v363: 구직활동을 회사 검색창처럼 (기획-v363.md) ─────
+// 사용자 (2026-12-16): "구직활동 탭을 검색창처럼 회사 유형별로 탭 분리+검색 및 필터링 기능 추가+직업별 삭제+예약은 회사 창 내에서(구직활동에서 들어갔을 때 맨 처음으로 나오는 탭으로 '구인활동'을 추가해주고, 오디션과 다른 구인방식(마케터 공채 등)을 따로따로 써놓은 다음 예약 가능하도록 …)"
+//   · "탭 위에 드롭다운 형태로 직업 필터를 넣어주되 30개 넘게 한 번에 보여주면 좀 힘드니까 분야별로 나눠서 보여줘"
+//   · "윗줄의 '전체'는 지워주고 아랫줄의 '지금 지원 가능' 오른쪽으로는 싹 지워줘. 아랫줄의 맨 왼쪽 '전체'는 지우면 안 된다"
+// 지원 하나 (jobApplies의 한 줄)는 회사 하나 (열쇠)에 붙는다: 검색 창 열쇠 ('ag:' · 'prod:' · 'ani:' · 'tu:' · 'dist:')가 있으면 그것,
+//   없으면 'n:종류:이름' (대학 · 웹 플랫폼 등) · 'direct:행동' (회사 없이 종류 바로 아래 — 개그맨 공채 · 교수) · 'free:행동' (무소속)
+// UI.apF (화면에서만 — 저장 안 함): job 직업 (a.g, ''는 전체) · ty 회사 종류 탭 · q 찾을 이름 · sz 크기 ('' 전체) · now 지금 지원 가능만 · dd 직업 목록 펼침
+// UI.apCard: 구직활동에서 연 회사 열쇠 (회사 창 — UI.apCt 'h' 구인활동 · 'c' 회사 · 'f' 재정) · UI.apY 목록 위치
+function apF() { return UI.apF = UI.apF || { job: '', ty: '', q: '', sz: '', now: false, dd: false }; }
+function apKey(a, c) {
+  if (c.free) return 'free:' + a.id;
+  const k = a.coKey != null ? String(a.coKey) : '';
+  if (k) {
+    if (AG[k]) return 'ag:' + k;
+    const m = k.match(/^(prod|ani|tu|vo)\.(\d+)$/);
+    if (m && m[1] === 'vo') { const x = VO_BCS[+m[2]]; if (x && x.id != null && DIST[x.id]) return 'dist:' + x.id; }
+    else if (m) return m[1] + ':' + m[2];
   }
-  return h;
+  const o = a.co || a.aud;
+  if (o && o.id != null && AG[o.id] && AG[o.id].n === o.n) return 'ag:' + o.id;
+  const m2 = a.id.match(/^(pin|anr|tr|marketer)_(.+)$/);
+  if (m2 && AG[m2[2]]) return 'ag:' + m2[2];
+  if (c.co) { const g = AGENCIES.find(x => x.n === c.co && !x.off); return g ? 'ag:' + g.id : 'n:' + c.ty + ':' + c.co; } // 이름만 아는 기획사 (밴드 데모 등)도 같은 카드에
+  return 'direct:' + a.id;
 }
+// 지금 구직활동에 보이는 것 (apVis) 하나하나: [행동, { ty, co, pos, spec, tier, free, k 열쇠, tab 탭 }]
+function apItems(s) {
+  const R = [];
+  const bk = new Set((s.apBook || []).map(b => b.id)); // 예약한 자리는 지금 조건이 안 맞아도 남긴다 (예약한 달 전에 취소할 수 있게 — 켄고 검수)
+  for (const a of jobApplies(s)) { if (!apVis(s, a) && !bk.has(a.id)) continue; const c = apCoOf(a); c.k = apKey(a, c); c.tab = c.free ? 'free' : c.ty; const g = /^ag:/.test(c.k) && AG[c.k.slice(3)]; if (g) { if (!c.tier && !apSize(s, a)) c.tier = g.tier; if (!c.spec) c.spec = g.con || ''; } R.push([a, c]); } // 크기는 지원 줄 것이 먼저 (커진 MCN — mcnTierOf)
+  return R;
+}
+const AP_FREE_TY = ['free', '🧑', '무소속'];
+function apTyOf(t) { return t === 'free' ? AP_FREE_TY : AP_CO_TY.find(x => x[0] === t) || ['etc', '🧩', '그 밖에']; }
+// 탭 이름은 짧게 (한 줄에 들어가게)
+const AP_TY_SHORT = { vidol: '버츄얼', actor: '배우·모델', vprod: '영상 제작', anime: '애니', web: '웹툰·웹소설', acad: '학원·인강', etc: '기타' };
+function apSzOf(s, x) { return x[1].tier ? AP_SZ[x[1].tier] || '' : apSize(s, x[0]); }
+// 회사 카드 묶기 (지원 단위로 먼저 거른 뒤 — 기획 후반부 2번)
+function apCards(s, X) {
+  const by = new Map();
+  for (const x of X) { let C = by.get(x[1].k); if (!C) by.set(x[1].k, C = { k: x[1].k, tab: x[1].tab, L: [] }); C.L.push(x); }
+  const W = typeof wcoOn === 'function' && wcoOn(s) && s.w.C;
+  for (const C of by.values()) {
+    const [a, c] = C.L[0];
+    C.direct = /^direct:/.test(C.k); C.free = C.tab === 'free';
+    C.n = C.free || C.direct ? apPosT(a, c.pos).replace(/^\S+\s/, '') : String(c.co || '').replace(/^(대형|중형|소형) /, '');
+    C.sz = apSzOf(s, C.L[0]); C.spec = (C.L.find(x => x[1].spec) || [0, {}])[1].spec || '';
+    C.rep = W && W[C.k] && W[C.k].r != null ? W[C.k].r : -1;
+  }
+  const szI = z => ['대형', '중형', '소형'].indexOf(z) + 1 || 4;
+  return [...by.values()].sort((x, y) => (y.direct - x.direct) || szI(x.sz) - szI(y.sz) || y.rep - x.rep || x.n.localeCompare(y.n, 'ko'));
+}
+// 카드 오른쪽 상태 하나 (카드에 든 자리만 — 직업을 골랐으면 그 직업 자리): 무소속 '시작 가능' · 지금 지원할 수 있는 자리 · 예약 · 공개 오디션 (이달 지원 완료 · 다음 달)
+//   켄고 검수 (v363): 예약을 맨 앞에 두면 다른 직업으로 걸러도 예약이 보이고 지원 가능한 자리 수가 가려졌다
+function apStat(s, C) {
+  if (C.free) return ['시작 가능', 1];
+  const OK = C.L.filter(x => x[0].ok(s)), ok = OK.length;
+  if (ok) return [apF().job ? (OK.some(x => x[0].aud) ? '오디션 열림' : '지원 가능') : ok > 1 ? `지원 가능 ${ok}` : '지원 가능', 1];
+  const ids = new Set(C.L.map(x => x[0].id)), bk = (s.apBook || []).filter(b => b.k === C.k && ids.has(b.id)).sort((p, q) => p.at - q.at)[0];
+  if (bk) return [`예약 · ${apBookMon(s, bk)}월`, 1];
+  const au = C.L.find(x => x[0].aud);
+  if (au) return audOpen(s, au[0].aud) ? ['이달 지원 완료', 0] : [`다음 ${audNext(s, au[0].aud)}월`, 0];
+  return ['', 0];
+}
+function apCardRow(s, C) {
+  const [st, on] = apStat(s, C), [a] = C.L[0];
+  const sub = C.free ? (APPLY_CATS.find(x => x[0] === applyCatOf(a)) || ['', ''])[1] : C.direct ? String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, '') : [C.sz, C.spec].filter(Boolean).join(' · ');
+  return `<button type="button" class="pbn" data-apco="${U.esc(C.k)}"><span class="pav sr-ic">${C.free || C.direct ? (String(a.g || '').match(/^\S+/) || [apTyOf(C.tab)[1]])[0] : apTyOf(C.tab)[1]}</span><span class="pbn-b"><b>${U.esc(C.n)}</b><span class="pbn-s">${U.esc(sub)}</span></span><span class="pbn-go${on ? ' ap-go-on' : ''}">${U.esc(st)} ›</span></button>`;
+}
+// 직업 고르기 (분야마다 한 칸 — 아티스트 다음 스태프). 숫자는 그 직업으로 갈 수 있는 곳 수
+function apDDHTML(s, all) {
+  const F = apF(), G = {};
+  for (const [a, c] of all) { const cid = applyCatOf(a), g = a.g || '기타', o = (G[cid] = G[cid] || {}); (o[g] = o[g] || { side: applySideOf(a), K: new Set() }).K.add(c.k); }
+  let h = `<button type="button" class="ap-dd" data-apdd>${U.esc(F.job || '전체 직업')} <span>▾</span></button>`;
+  if (!F.dd) return h;
+  h += `<div class="ap-ddm"><button type="button" class="ap-ddi all${F.job ? '' : ' on'}" data-apjob="">전체 직업</button>`;
+  for (const [cid, cn] of APPLY_CATS) {
+    if (!G[cid]) continue;
+    const L = Object.keys(G[cid]).sort((x, y) => (G[cid][x].side === 'artist' ? 0 : 1) - (G[cid][y].side === 'artist' ? 0 : 1));
+    h += `<div class="ap-ddc"><div class="ap-ddg">${cn}</div>${L.map(g => `<button type="button" class="ap-ddi${F.job === g ? ' on' : ''}" data-apjob="${U.esc(g)}">${U.esc(g)}<span>${G[cid][g].K.size}</span></button>`).join('')}</div>`;
+  }
+  return h + `</div>`;
+}
+function apJobItems(s) { const F = apF(), all = apItems(s); if (F.job && !all.some(x => (x[0].g || '기타') === F.job)) F.job = ''; return [all, F.job ? all.filter(x => (x[0].g || '기타') === F.job) : all]; }
+// 찾기 칸에 쓰는 동안은 결과 칸 (#ap-res)만 다시 그린다 (search.js와 같게 — 한글 조합이 끊기지 않게)
+function apResHTML(s, J) {
+  const F = apF(), q = F.q.trim().toLowerCase();
+  let X = J.filter(x => x[1].tab === F.ty);
+  if (F.sz) X = X.filter(x => apSzOf(s, x) === F.sz);
+  if (F.now) X = X.filter(x => x[0].ok(s));
+  if (q) X = X.filter(x => [x[1].co, x[0].n, x[1].pos, x[0].g].some(v => String(v || '').toLowerCase().includes(q)));
+  const C = apCards(s, X);
+  return C.length ? `<div class="ap-cos">${C.map(c => apCardRow(s, c)).join('')}</div>` : `<p class="empty">조건에 맞는 곳이 없다.</p>`;
+}
+function panelApplyJob() {
+  const s = S, F = apF();
+  const back = UI.apjFrom ? '<button class="btn sm ghost back-btn" data-dictback>← 백과사전</button>' : '';
+  if (UI.apCard) { const h = apCardHTML(s, UI.apCard); if (h) return h; UI.apCard = null; }
+  let h = `${back}<h2>📝 구직활동 <button type="button" class="btn sm ghost ren-btn" data-tstab="tal" data-skfrom="applyjob">🎯 재능/특기 보기</button> <button type="button" class="btn sm ghost ren-btn" data-apdict>📚 지원 조건 보기</button></h2>`;
+  const [all, J] = apJobItems(s);
+  if (!all.length) return h + `<div class="empty">지금 지원할 수 있는 곳이 없다. 위의 '📚 지원 조건 보기'를 누르면 직업마다 조건이 나온다.</div>`;
+  const tabs = AP_CO_TY.map(x => x[0]).concat('free').filter(t => J.some(x => x[1].tab === t));
+  if (!tabs.includes(F.ty)) F.ty = tabs[0];
+  h += `<div class="ap-bar"><div class="ap-ddw">${apDDHTML(s, all)}</div><input id="ap-q" class="search" placeholder="회사 · 자리 이름" value="${U.esc(F.q)}" autocomplete="off"></div>`;
+  h += `<div class="ap-row pf-tabs ap-tys">${tabs.map(t => `<button type="button" class="ap-tab${t === F.ty ? ' on' : ''}" data-apty="${t}">${AP_TY_SHORT[t] || apTyOf(t)[2]}</button>`).join('')}</div>`;
+  h += `<div class="ap-chips">${['', '대형', '중형', '소형'].map(z => `<button type="button" class="ap-tab${F.sz === z ? ' on' : ''}" data-apszf="${z}">${z || '전체'}</button>`).join('')}<span class="ap-sep"></span><button type="button" class="ap-tab${F.now ? ' on' : ''}" data-apnow>지금 지원 가능</button></div>`;
+  return h + `<div id="ap-res">${apResHTML(s, J)}</div>`;
+}
+// ── 회사 창 (구직활동에서 회사를 누르면 — 맨 처음 탭 '구인활동') ──
+//   검색 카드가 있는 회사는 검색 카드 (search.js srCHTML — '회사' · '재정' 탭)를 함께 쓴다. 없는 곳 (대학 · 웹 플랫폼 · 공채 · 무소속)은 이름 머리와 '구인활동' 하나
+function apCardHTML(s, k) {
+  const back = `<button type="button" class="btn sm ghost back-btn" data-apback>← 구직활동</button>`;
+  const sc = /^(ag|prod|ani|tu|dist):/.test(k) && typeof srCo === 'function' ? srCo(k) : null;
+  if (sc && !sc.me) return back + srCHTML(s, k, { ap: true });
+  const L = apItems(s).filter(x => x[1].k === k);
+  if (!L.length) return '';
+  const C = apCards(s, L)[0], [a] = L[0];
+  const sub = C.free ? '무소속' : C.direct ? apTyOf(C.tab)[2] : [apTyOf(C.tab)[2], C.sz].filter(Boolean).join(' · ');
+  return back + `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${C.free || C.direct ? (String(a.g || '').match(/^\S+/) || ['🏢'])[0] : apTyOf(C.tab)[1]}</span><div><div class="pi-name">${U.esc(C.n)}</div><div class="pi-sub">${U.esc(sub)}</div></div></div>`
+    + `<div class="ap-row pf-tabs"><button type="button" class="ap-tab on">구인활동</button></div>${apHireHTML(s, k, apF().job)}</div>`;
+}
+// 검색 창 회사 카드에도 '구인활동' 탭 (v363 ③ 답 1 "추천대로" — 맨 끝): 지원 자리가 있거나, 사람을 뽑을 수 있는 종류의 회사
+function apHireOn(s, k, c) { return !!(c && !c.me && (AP_KIND_TY[c.kind] || c.kind === 'dist')) || apItems(s).some(x => x[1].k === k); }
+// 구인활동: 그 회사의 자리 하나하나 (오디션 · 공채 · 채용 · 가입 · 투고). 구직활동에서 직업을 골라 왔으면 그 직업 자리가 맨 위
+function apHireHTML(s, k, job) { // job: 구직활동에서 고른 직업 (검색 창에서는 없음)
+  const L = apItems(s).filter(x => x[1].k === k);
+  if (!L.length) return `<p class="empty">지금 지원할 수 있는 자리가 없다.</p>`;
+  const list = X => `<div class="ap-list">${apSorted(s, X.map(x => x[0])).map(a => apHireRow(s, a, X.find(x => x[0] === a)[1])).join('')}</div>`;
+  const mine = job ? L.filter(x => (x[0].g || '기타') === job) : [], rest = L.filter(x => !mine.includes(x));
+  if (mine.length && rest.length) return srSec(job.replace(/^\S+\s/, ''), mine.length) + list(mine) + srSec('그 밖의 구인', rest.length) + list(rest);
+  return list(L);
+}
+// 자리 한 줄: 꼬리표는 구인 방식 (공개 오디션 · 달 / 공채) + 원래 꼬리표 (회사 크기 · 특징은 머리에 있어서 뗀다)
+function apHireRow(s, a, c) {
+  const ok = !!a.ok(s);
+  let tag = String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, ''); if (tag === c.spec) tag = '';
+  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : /^(variety_gong$|voice_bc_)/.test(a.id) ? '공채' : '';
+  const bk = apBookRowOpt(s, a, c);
+  tag = [meth, bk && bk.tag, tag].filter(Boolean).join(' · ');
+  if (bk && bk.btn) return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok: true, why: '', btn: bk.btn, run: bk.run, cls: '' });
+  return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok, why: a.why ? a.why(s) : '', btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' });
+}
+// 예약 (game.js apBookAt · apBookSet · apBookDel — 회사 창 구인활동에서만 건다): 회사 카드 상태 '예약 · N월' · 줄마다 'N월 예약' · 'N월 예약됨' + '예약 취소'
+function apBookOf(s, k) { const B = (s.apBook || []).filter(b => b.k === k); return B.length ? B.reduce((p, q) => q.at < p.at ? q : p) : null; }
+function apBookMon(s, b) { return ymOfT(s, b.at).m; }
+function apBookRowOpt(s, a, c) {
+  if (!a.aud) return null;
+  const k = 'ag:' + a.aud.id, B = (s.apBook || []).filter(b => b.k === k), mine = B.find(b => b.id === a.id);
+  if (a.ok(s)) return mine && mine.at === s.t ? { tag: '이달 예약' } : null; // 지금 지원할 수 있으면 지원하기
+  if (mine) return { tag: `${apBookMon(s, mine)}월 예약됨`, btn: '예약 취소', run: s => { apBookDel(s, k, a.id); return ''; } };
+  const at = apBookAt(s, a); if (!at) return null;
+  const m = ymOfT(s, at).m;
+  return { btn: B.some(b => b.at === at) ? `${m}월 예약으로 바꾸기` : `${m}월 예약`, run: s => { apBookSet(s, a); return ''; } };
+}
+// 찾기 칸: 쓰는 동안은 결과 칸만 · 직업 목록은 바깥을 누르면 닫는다 (먼저 잡는 단계에서 — 누른 단추의 일은 그대로)
+document.addEventListener('input', e => { if (!e.target || e.target.id !== 'ap-q' || UI.overlay !== 'applyjob' || !S) return; apF().q = e.target.value; const b = document.getElementById('ap-res'); if (b) b.innerHTML = apResHTML(S, apJobItems(S)[1]); });
+document.addEventListener('click', e => { if (UI.overlay !== 'applyjob' || !UI.apF || !UI.apF.dd || (e.target.closest && e.target.closest('.ap-ddw'))) return; UI.apF.dd = false; renderPanel(); }, true);
 // 고른 직업의 목록(ap-drop): 그 탭이 있는 줄(화면에 보이는 한 줄) 바로 아래에, 칸 왼쪽 끝부터. 줄이 어디서 꺾이는지는 그려 본 뒤에 안다
 function apPlace() {
   document.querySelectorAll('#pcard .ap-drop').forEach(dp => {
@@ -2231,20 +2353,6 @@ function apSize(s, a) {
   x = a.id.match(/_contest(\d)$/);
   if (x) return AP_SZ[+x[1]] || '';
   return '';
-}
-// 크기 묶음 안에서는 꼬리표의 '중형 · '을 뗀다 (묶음 이름과 겹친다)
-function apJobRow(s, a, inSz) { let tag = inSz ? String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, '') : a.tag; const ok = !!a.ok(s); if (a.aud) tag = `오디션 ${audMonTxt(s, a.aud)}${tag ? ' · ' + tag : ''}`; /* v362: 직업별 보기엔 회사 줄이 없어서 자리 줄에 */ return actRow({ t: a.n, tag, h: a.h ? a.h(s) : '', ok, why: a.why ? a.why(s) : '', btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' }); }
-function apSizeList(s, g) {
-  const free = g.items.filter(a => !apSize(s, a));
-  let h = free.length ? `<div class="ap-list">${apSorted(s, free).map(a => apJobRow(s, a)).join('')}</div>` : '';
-  UI.apSz = UI.apSz || {};
-  for (const sz of ['소형', '중형', '대형']) {
-    const L = g.items.filter(a => apSize(s, a) === sz);
-    if (!L.length) continue;
-    const key = `${g.n}|${sz}`, open = !!UI.apSz[key], N = (g.all || g.items).filter(a => apSize(s, a) === sz).length;
-    h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apsz="${U.esc(key)}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${sz}<span class="hint">(${L.filter(a => a.ok(s)).length}/${N})</span></button>${open ? `<div class="ap-list">${apSorted(s, L).map(a => apJobRow(s, a, true)).join('')}</div>` : ''}</div>`;
-  }
-  return h;
 }
 // ───── 구직활동 회사별 보기 (v205) ─────
 // 회사 종류 → 회사(대형 · 중형 · 소형 순) → 그 회사에 지원할 수 있는 자리. 어느 회사인지 붙은 뒤에 정해지는 채용(대형 배우 소속사 연기 트레이너 등)은 '대형 배우 소속사' 한 곳으로 묶는다
@@ -2281,55 +2389,6 @@ function apPosT(a, pos) {
 }
 // v205: 접고 펼치는 제목 (그룹 창 등의 트리 뷰). key마다 UI.tsec에 기억하고, 처음에는 def대로
 function treeSec(key, title, hint, body, def) { UI.tsec = UI.tsec || {}; const open = UI.tsec[key] != null ? UI.tsec[key] : !!def; return `<div class="ap-cat tsec"><button class="ap-cat-h ap-tog" data-tsec="${U.esc(key)}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${title}${hint ? `<span class="hint">${hint}</span>` : ''}</button>${open ? body : ''}</div>`; }
-// 꼬리표: 회사 크기는 회사 줄에 있어서 떼고, 회사 특징과 같으면 뺀다 (월급 등만 남는다)
-function apCoRow(s, a, pos, spec) { const ok = !!a.ok(s); let tag = String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, ''); if (tag === spec) tag = ''; return actRow({ t: apPosT(a, pos), tag, h: a.h ? a.h(s) : '', ok, why: a.why ? a.why(s) : '', btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' }); }
-function apCoHTML(s, list) {
-  UI.apcTy = UI.apcTy || {}; UI.apcCo = UI.apcCo || {};
-  const by = {};
-  for (const a of list) { const c = apCoOf(a); c.ok = !!a.ok(s); c.vis = c.ok || apVis(s, a); (by[c.ty] = by[c.ty] || []).push([a, c]); }
-  //   v362: 닫힌 공개 오디션도 보인다 (visN — 펼칠지는 보이는 것으로, 괄호 숫자는 지금 지원할 수 있는 것으로)
-  const okN = L => L.filter(x => x[1].ok).length, visN = L => L.filter(x => x[1].vis).length, frac = L => `(${okN(L)}/${L.length})`, szI = sz => ['대형', '중형', '소형'].indexOf(sz) + 1 || 4;
-  // 지금 지원할 수 있는 자리만, 합격 가능성 순으로
-  const rows = (L, spec) => { const K = L.filter(x => x[1].vis); return `<div class="ap-list">${apSorted(s, K.map(x => x[0])).map(a => apCoRow(s, a, K.find(x => x[0] === a)[1].pos, spec)).join('')}</div>`; };
-  let h = '';
-  // v212: 무소속 — 회사 없이 혼자 시작하는 일 (인디 · 프리랜서 · 채널 열기 등). 회사 종류 아래가 아니라 맨 위에 따로, 분야(음악 · 방송·영상 등)마다
-  { const F = [].concat(...Object.values(by)).filter(x => x[1].free);
-    if (okN(F)) {
-      const open = !!UI.apcTy.free;
-      h += `<div class="ap-cat"><button class="ap-cat-h ap-tog" data-apcty="free" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} 🧑 무소속<span class="hint">회사 없이 혼자 시작한다 ${frac(F)}</span></button>`;
-      if (open) for (const [cid, cn] of APPLY_CATS) {
-        const L = F.filter(x => applyCatOf(x[0]) === cid); if (!okN(L)) continue;
-        const key = `free|${cid}`, op = !!UI.apcCo[key];
-        h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apcco="${key}" data-open="${op ? 1 : 0}">${op ? '▾' : '▸'} ${cn}<span class="hint">${frac(L)}</span></button>${op ? rows(L) : ''}</div>`;
-      }
-      h += `</div>`;
-    } }
-  for (const [ty, ic, tn] of AP_CO_TY) {
-    const L = (by[ty] || []).filter(x => !x[1].free); if (!visN(L)) continue;
-    const open = !!UI.apcTy[ty], cos = [], ci = {}, desc = AP_CO_DESC[ty];
-    for (const x of L) { const k = x[1].co; if (!k) continue; if (ci[k] == null) { ci[k] = cos.length; cos.push({ n: k, gen: x[1].gen, L: [] }); } cos[ci[k]].L.push(x); }
-    h += `<div class="ap-cat"><button class="ap-cat-h ap-tog" data-apcty="${ty}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${ic} ${tn}<span class="hint">${frac(L)}</span></button>${desc ? `<div class="ap-tydesc">${desc}</div>` : ''}`;
-    if (!open) { h += `</div>`; continue; }
-    // 회사가 따로 없는 자리 (방송사 개그맨 공채 · 겸임교수 등)는 종류 바로 아래에
-    const direct = L.filter(x => !x[1].co && !x[1].free);
-    if (visN(direct)) h += rows(direct);
-    for (const C of cos) {
-      const tr = C.L.find(x => x[1].tier);
-      C.sz = C.gen ? C.n.split(' ')[0] : tr ? AP_SZ[tr[1].tier] : apSize(s, C.L[0][0]) || '';
-      C.spec = (C.L.find(x => x[1].spec) || [0, {}])[1].spec || (C.L.map(x => String(x[0].tag || '').match(/^(?:대형|중형|소형) · (?!월급)(.+)$/)).find(Boolean) || [])[1] || '';
-    }
-    cos.sort((x, y) => szI(x.sz) - szI(y.sz) || (okN(y.L) > 0) - (okN(x.L) > 0)); // v362: 같은 크기 안에서는 지금 지원할 수 있는 회사부터
-    for (const C of cos) {
-      if (!visN(C.L)) continue;
-      const au = (C.L.find(x => x[0].aud) || [])[0];
-      const key = `${ty}|${C.n}`, op = !!UI.apcCo[key], nm = C.gen ? C.n.replace(/^(대형|중형|소형) /, '') : C.n;
-      h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apcco="${U.esc(key)}" data-open="${op ? 1 : 0}">${op ? '▾' : '▸'} ${C.sz ? `<span class="ap-szc">${C.sz}</span>` : ''}${U.esc(nm)}${au ? ` <span class="tag">오디션 ${audMonTxt(s, au.aud)}</span>` : ''}<span class="hint">${C.gen ? '어느 회사인지는 붙은 뒤에 정해진다 ' : C.spec ? `${U.esc(C.spec)} ` : ''}${frac(C.L)}</span></button>`
-        + (op ? rows(C.L, C.spec) : '') + `</div>`;
-    }
-    h += `</div>`;
-  }
-  return h;
-}
 // 생활 행동 한 줄 (여행): 하기 + 자동 (켜 두면 할 수 있게 될 때마다 저절로 한다, 턴제 실험 6차)
 function lifeAutoRow(a) {
   if (!a.autoKey) return actRow(a);
@@ -2583,7 +2642,7 @@ function dxBox(title, rows, foot) { return `<div class="dx-box">${title ? `<div 
 // 백과사전 → 구직활동 (v185): '시작하는 법' 칸의 '(직업) 지원하러 가기'. 구직활동에 지금 그 직업이 있으면 그 직업 탭을 고른 채로 연다
 // 회사 대표는 구직활동이 아니라 메인 화면 회사 박스에서 차려서 버튼이 없다
 // v206: 지원할 수 없는 곳은 구직활동에 보이지 않아서, 지금 지원할 수 있는 곳이 있어야 넘어간다
-function apjFor(s, id) { return jobApplies(s).find(a => a.trk === id && a.ok(s)); }
+function apjFor(s, id) { return jobApplies(s).find(a => a.trk === id && apVis(s, a)); } // v363: 닫힌 공개 오디션밖에 없는 직업도 (예약하러)
 function dxGoHTML(s, id) {
   if (!JOB_APPLY.some(a => a.trk === id)) return '';
   const C = CAREERS[id], has = !!apjFor(s, id);
@@ -2592,12 +2651,10 @@ function dxGoHTML(s, id) {
 function goApplyJob(id) {
   const a = S && apjFor(S, id);
   if (!a) return;
-  const cid = applyCatOf(a), y = $('#pcard').scrollTop;
-  UI.apTab[cid] = a.g || '기타'; UI.apjOpen = UI.apjOpen || {}; UI.apjOpen[cid] = true;
-  UI.apForce = 'job'; // v205: 백과사전에서 넘어오면 그 직업이 보이게 직업별로
+  const y = $('#pcard').scrollTop;
+  UI.apF = { job: a.g || '기타', ty: '', q: '', sz: '', now: false, dd: false }; UI.apCard = null; // v363: 그 직업을 골라 둔 채로
   openPanel('applyjob');
   UI.apjFrom = { y }; renderPanel();
-  requestAnimationFrame(() => requestAnimationFrame(() => { const b = $('#pcard .ap-tab.on'); if (b) b.scrollIntoView({ block: 'center' }); }));
 }
 // 구직활동 → 백과사전으로 돌아가기: 보던 자리로
 function dictBack() { const y = UI.apjFrom ? UI.apjFrom.y : 0; UI.apjFrom = null; openPanel('career'); requestAnimationFrame(() => requestAnimationFrame(() => { $('#pcard').scrollTop = y; })); }
@@ -2676,8 +2733,10 @@ function dictLifeHTML(s) {
     ['제휴 기획사', '음악 예고와 제휴한 기획사는 5월 · 11월에 교내 연합 오디션을 열고, 그 학교 학생을 더 자주 캐스팅한다'],
     //   v361: 교내 연합 오디션 (school.js SCH_AU)
     ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 헤드헌터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 둘 이상의 학교를 맡으면 그만큼 정확도가 떨어진다 (발휘 스카우트가 30 아래면 성장성은 ?). 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
+    //   v363: 구직활동 (회사 검색창처럼 — 화면에 있던 풀이 글을 여기로)
+    ['구직활동', `맨 위 직업 목록 (분야마다 묶음)에서 직업을 고르면 그 직업을 시작할 수 있는 회사 종류 탭과 회사만 남는다. 회사 · 자리 이름으로 찾을 수 있고, 크기와 '지금 지원 가능'으로 거른다. 회사를 누르면 그 회사의 구인활동 (공개 오디션 · 공채 · 채용 · 가입 신청 · 투고)이 따로따로 나오고, '회사' · '재정' 탭은 검색 창과 같다. 무소속은 회사 없이 혼자 시작하는 일이다. 지금 지원할 수 없는 곳은 보이지 않는다 — 닫힌 공개 오디션만 다음 달과 함께 보인다. 직업은 ${JOB_CAP}개까지 같이 할 수 있다.`],
     //   v362: 공개 오디션 시기 (game.js AUD_PM · audWhy · npc.js tpAudRound)
-    ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다'],
+    ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다 닫힌 공개 오디션은 회사 창 \'구인활동\'에서 예약할 수 있다 (그달 이미 다른 곳에 냈으면 그 회사의 다음 회차도). 같은 회사는 한 회차에 한 자리만. 예약한 달이 되면 진행이 멈추고 지원할지 묻는다 — 같은 달 예약이 여럿이면 한 창에서 한 곳만 고른다. 지원하거나 \'이번엔 안 함\'을 고르면 예약은 끝나고, 회사가 문을 닫으면 풀린다.'],
     ['기업 오디션', '내 회사가 여는 일반 오디션은 분야마다 6개월에 한 번 (달은 아무 때나). 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
     ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람)']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
@@ -4008,7 +4067,7 @@ document.addEventListener('click', e => {
   if (t.dataset.turnok != null) { turnClose(); return; }
   // v202: 요약 창 두 장 (특별한 일 · 결산표)
   if (t.dataset.tstab && t.closest('#tcard')) { UI.tsTab = t.dataset.tstab; document.querySelectorAll('#tcard [data-tsp]').forEach(e => e.classList.toggle('hidden', e.dataset.tsp !== UI.tsTab)); document.querySelectorAll('#tcard [data-tstab]').forEach(b => b.classList.toggle('on', b.dataset.tstab === UI.tsTab)); return; }
-  if (t.dataset.panel) { UI.apjFrom = null; UI.dictFrom = null; UI.apForce = null; if (t.dataset.panel === 'group' && !UI.overlay) UI.grpTab = 'home'; if (t.dataset.cofx) { UI.coF = t.dataset.cofx; UI.coTab = 'home'; UI.coGrp = null; } if (t.dataset.panel !== 'help' || !UI.overlay) openPanel(t.dataset.panel); else { UI.overlay = 'help'; renderPanel(); } return; }
+  if (t.dataset.panel) { UI.apjFrom = null; UI.dictFrom = null; UI.apCard = null; if (UI.apF) UI.apF.dd = false; if (t.dataset.panel === 'group' && !UI.overlay) UI.grpTab = 'home'; if (t.dataset.cofx) { UI.coF = t.dataset.cofx; UI.coTab = 'home'; UI.coGrp = null; } if (t.dataset.panel !== 'help' || !UI.overlay) openPanel(t.dataset.panel); else { UI.overlay = 'help'; renderPanel(); } return; }
   if (t.dataset.close != null) return closePanel();
   if (t.dataset.logsize) { setLogSize(+t.dataset.logsize); if (UI.overlay === 'menu') renderPanel(); return; }
   if (t.dataset.min != null) { UI.minimized = true; showEvent(); return; }
@@ -4081,17 +4140,19 @@ document.addEventListener('click', e => {
   if (t.dataset.coren != null || t.dataset.bldren != null) { if (!S || !coOn(S)) return; const L0 = S.log[S.log.length - 1]; if (t.dataset.coren != null) fireEvent(S, 'co_rename', { f: t.dataset.coren }); else fireEvent(S, 'co_bld_name', { b: t.dataset.bldren }); UI.minimized = false; save(S); actDone(L0, '이름', () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); return; }
   if (t.dataset.cofound) { if (S.pending) { UI.minimized = false; showEvent(); return; } fireEvent(S, 'co_new', { sub: t.dataset.cofound === 'sub' }); UI.minimized = false; save(S); showEvent(); return; }
   if (t.dataset.soon != null) { openPanel('soon'); return; }
-  if (t.dataset.apjcat) { UI.apjOpen = UI.apjOpen || {}; UI.apjOpen[t.dataset.apjcat] = t.dataset.open !== '1'; renderPanel(); return; }
-  // v205: 구직활동 회사별 · 직업별, 회사 종류 · 회사 접기 펼치기
-  if (t.dataset.apview) { UI.apView = t.dataset.apview; UI.apForce = null; renderPanel(); return; }
-  if (t.dataset.apcty) { UI.apcTy = UI.apcTy || {}; UI.apcTy[t.dataset.apcty] = t.dataset.open !== '1'; renderPanel(); return; }
-  if (t.dataset.apcco) { UI.apcCo = UI.apcCo || {}; UI.apcCo[t.dataset.apcco] = t.dataset.open !== '1'; renderPanel(); return; }
+  // v363: 구직활동 (회사 검색창처럼) — 직업 목록 · 직업 · 회사 종류 탭 · 크기 · 지금 지원 가능 · 회사 창 열기 · 돌아가기 · 회사 창 탭
+  if (t.dataset.apdd != null) { apF().dd = !apF().dd; renderPanel(); return; }
+  if (t.dataset.apjob != null) { const F = apF(); F.job = t.dataset.apjob; F.dd = false; F.ty = ''; renderPanel(); $('#pcard').scrollTop = 0; return; }
+  if (t.dataset.apty) { apF().ty = t.dataset.apty; renderPanel(); $('#pcard').scrollTop = 0; return; }
+  if (t.dataset.apszf != null) { apF().sz = t.dataset.apszf; renderPanel(); return; }
+  if (t.dataset.apnow != null) { apF().now = !apF().now; renderPanel(); return; }
+  if (t.dataset.apco) { UI.apY = $('#pcard').scrollTop; UI.apCard = t.dataset.apco; UI.apCt = 'h'; renderPanel(); $('#pcard').scrollTop = 0; return; }
+  if (t.dataset.apback != null) { UI.apCard = null; renderPanel(); const y = UI.apY || 0; $('#pcard').scrollTop = y; requestAnimationFrame(() => { $('#pcard').scrollTop = y; }); return; }
+  if (t.dataset.apct) { UI.apCt = t.dataset.apct; renderPanel(); return; }
   if (t.dataset.tsec) { UI.tsec = UI.tsec || {}; UI.tsec[t.dataset.tsec] = t.dataset.open !== '1'; renderPanel(); return; }
-  if (t.dataset.apsz) { UI.apSz = UI.apSz || {}; UI.apSz[t.dataset.apsz] = t.dataset.open !== '1'; renderPanel(); return; }
   if (t.dataset.homecat) { UI.homeOpen[t.dataset.homecat] = t.dataset.open !== '1'; renderPanel(); return; }
   if (t.dataset.pall != null) { UI.pplTab = t.dataset.pall; renderPanel(); return; }
   if (t.dataset.pgrp) { UI.pplOpen[t.dataset.pgrp] = t.dataset.open !== '1'; renderPanel(); return; }
-  if (t.dataset.apg) { const c = t.dataset.aptab, g = t.dataset.apg; UI.apTab[c] = UI.apTab[c] === g ? null : g; renderPanel(); return; }
   if (t.dataset.trk) { UI.trk = t.dataset.trk; openPanel('trk'); return; }
   if (t.dataset.myprof != null) { UI.skTab = 'tal'; UI.skFrom = null; if (UI.overlay) { UI.overlay = 'skills'; renderPanel(); } else openPanel('skills'); return; }
   if (t.dataset.skback != null) { UI.skFrom = null; UI.overlay = 'applyjob'; renderPanel(); return; }

@@ -1800,7 +1800,28 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 /* 직업 활동 박스: 결과를 기다리는 지원 (누르는 줄이 아니다) */
 .trk.wait { cursor: default; }
 .ap-note { margin: 0 0 var(--sp-2); }
-.ap-aud { margin: 0 0 var(--sp-2); font-weight: 600; color: var(--ink); } /* v362: 이달 공개 오디션 한 줄 */
+/* v363: 구직활동을 회사 검색창처럼 — 직업 목록 + 찾기 칸 · 회사 종류 탭 · 크기 · 지금 지원 가능 · 회사 카드 (세 칸) */
+.ap-bar { display: flex; gap: var(--sp-2); align-items: center; margin: 0 0 var(--sp-2); }
+.ap-bar .search { flex: 1; margin: 0; }
+.ap-ddw { position: relative; flex: none; }
+.ap-dd { display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-width: 200px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+.ap-dd span { color: var(--muted); font-size: var(--fs-1); }
+.ap-ddm { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); display: grid; grid-template-columns: repeat(3, auto); gap: 2px var(--sp-4); padding: var(--sp-3); background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(40, 20, 90, .18); }
+.ap-ddc { display: flex; flex-direction: column; gap: 2px; min-width: 170px; }
+.ap-ddg { font-size: var(--fs-1); font-weight: 700; color: var(--muted); margin: var(--sp-1) 0; }
+.ap-ddi { display: flex; justify-content: space-between; gap: var(--sp-3); padding: 5px var(--sp-2); border: 0; border-radius: 8px; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.ap-ddi span { color: var(--muted); font-size: var(--fs-1); }
+.ap-ddi:hover { background: #f3eeff; }
+.ap-ddi.on { background: #ece4ff; font-weight: 700; }
+.ap-ddi.all { grid-column: 1 / -1; margin-bottom: var(--sp-1); font-weight: 700; }
+.ap-tys { margin: 0 0 var(--sp-2); }
+.ap-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 var(--sp-3); }
+.ap-chips .ap-tab { padding: 4px 12px; font-size: var(--fs-2); }
+.ap-sep { width: 1px; height: 20px; background: var(--line); margin: 0 var(--sp-1); }
+.ap-cos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.ap-go-on { background: #f1ecff; }
+@media (max-width: 900px) { .ap-cos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ap-ddm { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .ap-cos { grid-template-columns: 1fr; } .ap-bar { flex-wrap: wrap; } .ap-dd { min-width: 0; width: 100%; } }
 
 /* ───── v239: 새 메인 화면 (게임 화면 틀) ─────
    한 화면(1600×900)에 맞춰 짜고, 창 크기에 맞게 통째로 줄이거나 키운다 (ui.js g2Fit). 좁은 화면(1150px 이하)은 위에서 아래로 쌓는다

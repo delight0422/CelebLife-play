@@ -358,7 +358,8 @@ function srChHTML(s, i) {
   if ((e.rw || []).length) h += srSec('평판이 오른 일') + infoTable(e.rw.map(x => [`${x[0]}년 ${x[1]}월`, x[2]]));
   return h + `</div>`;
 }
-function srCHTML(s, k) {
+// v363: opt.ap — 구직활동에서 연 회사 창 (맨 처음 탭 '구인활동' · 탭 단추는 data-apct). 검색 창에서는 '구인활동'이 맨 끝 (ui.js apHireHTML)
+function srCHTML(s, k, opt) {
   if (/^ch:\d+$/.test(k)) return srChHTML(s, +k.slice(3)); // v354: 문 닫은 회사
   const c = srCo(k);
   if (!c) return `<p class="empty">기록이 없어요.</p>`;
@@ -370,9 +371,11 @@ function srCHTML(s, k) {
   if (typeof wcoCardRows === 'function') R.push(...wcoCardRows(s, k));
   if ((a && tpMine(s, a)) || (typeof wcoMine === 'function' && wcoMine(s, k))) R.push(['', '내가 맡은 회사예요']);
   //   v347: 돈이 붙는 회사는 '회사' · '재정' 두 탭 (사용자: "정확한 금액을 보여주되 아예 '재정' 탭을 따로 분리해주고" — worldco.js wcoFinRows). UI.srCt 'c' 회사 · 'f' 재정
-  const FR = typeof wcoFinRows === 'function' ? wcoFinRows(s, k) : null, ft = !!FR && UI.srCt === 'f';
+  const FR = typeof wcoFinRows === 'function' ? wcoFinRows(s, k) : null, ap = !!(opt && opt.ap), hire = !ap && typeof apHireOn === 'function' && apHireOn(s, k, c);
+  const T = (ap ? [['h', '구인활동'], ['c', '회사']] : [['c', '회사']]).concat(FR ? [['f', '재정']] : [], hire ? [['h', '구인활동']] : []), c0 = ap ? UI.apCt || 'h' : UI.srCt || 'c', cur = T.some(x => x[0] === c0) ? c0 : T[0][0], ft = cur === 'f';
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([kn, SR_SIZE[c.tier]].filter(Boolean).join(' · '))}</div></div></div>`;
-  if (FR) h += `<div class="ap-row pf-tabs">${[['c', '회사'], ['f', '재정']].map(([x, n]) => `<button type="button" class="ap-tab${(ft ? 'f' : 'c') === x ? ' on' : ''}" data-srct="${x}">${n}</button>`).join('')}</div>`;
+  if (T.length > 1) h += `<div class="ap-row pf-tabs">${T.map(([x, n]) => `<button type="button" class="ap-tab${cur === x ? ' on' : ''}" data-${ap ? 'apct' : 'srct'}="${x}">${n}</button>`).join('')}</div>`;
+  if (cur === 'h') return h + apHireHTML(s, k, ap ? apF().job : '') + `</div>`;
   if (ft) return h + infoTable(FR) + `</div>`;
   h += infoTable(R) + (typeof wcoCardHTML === 'function' ? wcoCardHTML(s, k) : '');
   if (a && tpOn(s)) {
@@ -430,7 +433,7 @@ function panel_search() {
   const s = S, St = UI.srSt || [], cur = St[St.length - 1];
   let h = `<h2>🔍 검색</h2>`;
   if (cur) {
-    h += `<button type="button" class="btn sm ghost back-btn" data-srback>← ${St.length > 1 ? '뒤로' : '검색'}</button>`;
+    h += `<button type="button" class="btn sm ghost back-btn" data-srback>← ${UI.srAp && St.length <= 2 ? '구직활동' : St.length > 1 ? '뒤로' : '검색'}</button>`;
     h += cur.k === 'p' ? srPHTML(s, cur.id) : cur.k === 'n' ? srNHTML(s, cur.id) : cur.k === 's' ? srSHTML(s, cur.id) : srCHTML(s, cur.id);
     return h;
   }
@@ -448,10 +451,14 @@ document.addEventListener('input', e => {
 document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)
   const pb = e.target && e.target.closest ? e.target.closest('[data-panel="search"]') : null;
-  if (pb) { UI.srSt = []; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length) srFocus(); }, 0); return; }
+  if (pb) { UI.srSt = []; UI.srAp = false; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length) srFocus(); }, 0); return; }
   const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-src],[data-srback],[data-srct]') : null;
-  if (!t || UI.overlay !== 'search' || !S) return;
+  if (!t || !S) return;
   const d = t.dataset;
+  //   v363: 구직활동 회사 창의 사람 · 회사 카드 → 검색 창 (UI.srAp — 첫 카드에서 돌아가면 구직활동 회사 창으로)
+  if (UI.overlay === 'applyjob' && UI.apCard && (d.srp != null || d.srn != null || d.srs != null || d.src != null)) { UI.srSt = [{ k: 'c', id: UI.apCard }]; UI.srAp = true; UI.overlay = 'search'; }
+  if (UI.overlay !== 'search') return;
+  if (d.srback != null && UI.srAp && (UI.srSt || []).length <= 2) { UI.srSt = []; UI.srAp = false; UI.overlay = 'applyjob'; renderPanel(); return; }
   if (d.srcat) { UI.srCat = d.srcat; UI.srSt = []; }
   else if (d.srct) UI.srCt = d.srct;
   else if (d.srback != null) UI.srSt = (UI.srSt || []).slice(0, -1);

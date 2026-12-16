@@ -239,6 +239,19 @@ E({
     return o;
   },
 });
+// v363: 공개 오디션 예약한 달 (game.js apBookMonth · apBookHold — 바로 뜨는 창 · 저절로 고르지 않음 keepPop). 같은 달 예약은 한 창에 — 공개 오디션은 한 달에 한 곳
+//   지원은 그 행동을 그대로 (a.run — 결과 · 한 달 한 곳 audMark도 구직활동에서 낸 것과 같다). 조건이 안 맞게 됐으면 이유를 보여 주고 그 줄만 막는다
+E({
+  id: 'ap_book_due', cat: '📝 지원', tag: 'career', keepPop: true,
+  title: s => `${calM(s) + 1}월 공개 오디션 예약`,
+  cond: s => apBookNow(s).length > 0,
+  text: s => { const n = apBookNow(s).length; return n > 1 ? `예약 ${n}곳 · 이달 지원 1곳` : '예약 1곳'; },
+  ch: s => apBookNow(s).map(b => {
+    const a = jobApplies(s).find(x => x.id === b.id && x.aud && 'ag:' + x.aud.id === b.k && x.aud.n === b.n), g = AG[b.k.slice(3)];
+    const nm = `${a ? a.n : b.n}${g ? ` (${['', '소형', '중형', '대형'][g.tier] || ''})` : ''}`;
+    return { t: `${nm} 지원`, h: a ? (a.ok(s) ? (a.h ? a.h(s) : '') : (a.why ? a.why(s) : '')) : '지금은 지원할 수 있는 자리가 아니다', ok: s => !!a && !!a.ok(s), f: s => a.run(s) || '' };
+  }).concat([{ t: '이번엔 안 함', f: s => { apBookUse(s); return ''; } }]),
+});
 
 // ───── 계약 협상 ─────
 // 계약서를 받으면 그대로 계약하거나, 한 가지씩 더 좋은 조건을 요구할 수 있다
