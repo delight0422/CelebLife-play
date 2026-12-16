@@ -1950,7 +1950,7 @@ function armyMonth(s) {
   s.fans.kr = Math.round(s.fans.kr * 0.993);
   addStress(s, 1);
   // 전역: 들어갈 때와 비교한 상태 창을 띄운다
-  if (s.army.left <= 0) { const a = s.army; s.army = null; s.armyDone = true; milestone(s, `${age(s)}세에 군 복무를 마쳤다.`); queueEv(s, 'army_end', 0, { from: a.from || null, pay: a.pay || 0 }, true); }
+  if (s.army.left <= 0) { const a = s.army; s.army = null; s.armyDone = true; milestone(s, `${age(s)}세에 군 복무를 마쳤다.`); if (typeof coArmyOut === 'function') coArmyOut(s); queueEv(s, 'army_end', 0, { from: a.from || null, pay: a.pay || 0 }, true); } // v360: 전역할 때까지 맡긴 CEO는 계약이 끝난다
 }
 function flavor(s) {
   if (!U.chance(0.28) || s.army) return;

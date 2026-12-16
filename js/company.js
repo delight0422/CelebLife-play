@@ -934,6 +934,7 @@ function coClose(s, why) {
   // v170: 고용 CEO는 회사를 정리하지 못한다 (물러날 뿐)
   if (t.hire) return hireEnd(s, why);
   for (const f of coFields(t)) coChMine(s, t, f, why); // v357: 문 닫은 회사 목록 (사람이 떠나기 전 값으로)
+  if (typeof schPaGone === 'function') for (const f of coFields(t)) { const k = schMeKey(s, t, f); if (k) schPaGone(s, k, coFName(t, f)); } // v360: 맺은 학교 제휴도 끝 (문 닫음)
   for (const x of coTrainees(s)) { x.co = null; x.job = '전 연습생'; }
   for (const g of t.groups.slice()) coDisband(s, t, g, '회사 정리', true);
   for (const x of coStaff(s)) { x.job = `전 ${CO_JOBS[x.co.job]}`; x.co = null; }
@@ -958,6 +959,7 @@ function coCloseSub(s, f, why) {
   const t = coT(s), F = t.f[f], n = coFName(t, f), m = coMainF(t);
   if (!F || f === m) return '';
   coChMine(s, t, f, why); // v357: 문 닫은 회사 목록
+  if (typeof schPaGone === 'function') { const k = schMeKey(s, t, f); if (k) schPaGone(s, k, n); } // v360: 이 자회사가 맺은 학교 제휴도 끝 (문 닫음)
   for (const x of coTrainees(s, null, f)) coRelease(s, x);
   for (const g of t.groups.filter(g => coGF(g) === f)) coDisband(s, t, g, '회사 정리', true);
   for (const x of coStaff(s, null, f)) { t.staff = t.staff.filter(id => id !== x.id); x.job = `전 ${CO_JOBS[x.co.job]}`; x.co = null; }
@@ -1003,7 +1005,11 @@ function coShortNext(s) { if (coOn(s) && coShortF(coT(s)) && !s.pending) fireEve
 E({
   id: 'co_short', cat: '자본금', title: (s, d) => { const t = coOn(s) && coT(s); return t && d.f && t.f[d.f] ? `「${coFName(t, d.f)}」 빚 한도 초과` : '빚 한도 초과'; }, tag: 'career',
   cond: s => coOn(s) && !!coShortF(coT(s)),
-  init(s, d) { d.f = coShortF(coT(s)); if (!d.f) { d.skip = true; return; } d.low = null; coShortLN(s, d); },
+  init(s, d) {
+    d.f = coShortF(coT(s)); if (!d.f) { d.skip = true; return; }
+    if (s.army) { coT(s).f[d.f].ov = 1; d.skip = true; addLog(s, `「${coFName(coT(s), d.f)}」의 빚이 한도를 넘었다. 군 복무 중이라 손쓸 수 없다.`, 'career'); return; } // v360 Codex 검수: 군 복무 중에는 돈 넣기 · 회사 정리 창 없이
+    d.low = null; coShortLN(s, d);
+  },
   text: (s, d) => {
     coShortLN(s, d); const t = coT(s), main = d.f === coMainF(t);
     const neg = Math.max(0, -coM(t, d.f)), lim = coLim(t, d.f);
@@ -1471,6 +1477,7 @@ E({
     coClean(s, d.ids, pick);
     if (!pick.length) return { log: '이번 오디션에서는 아무도 뽑지 않았다.' };
     // v284: 뽑힌 사람은 지망생 풀을 떠난다
+    if (typeof schMeIn === 'function') schMeIn(s, t, f, pick); // v360: 재학생이면 그 학교 영입 기록 (학교 제휴 실적 — 풀을 떠나기 전에)
     tpTake(s, pick);
     for (const id of pick) { const x = s.people[id]; x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; t.tr.push(id); coSeatAuto(s, t, x); }
     // 자리가 넘치면 바로 내보낼 사람을 고른다 (v132): 예전엔 자리가 없으면 뽑을 수 없었다
@@ -3278,6 +3285,8 @@ const CO_DD = [
   ['경영 성향 (나)', '업계 회사의 운영 성향 여덟 가지 가운데 하나. 처음에는 업계 사람처럼 성격에서 나온 성향으로 시작한다. 그 뒤 내가 직접 꾸린 지난 세 해의 기록 — 연습생 수 · 데뷔까지 연습한 달 · 트레이너 실력 (기획사), 작품 규모 · 홍보 · 유행 장르 · 원작 · 무명 주연 (제작사), 데려온 사람의 인지도 (MCN · 레이블), 3D 라이브 시청권 (버츄얼), 돈을 꺼낼 때 남긴 돈 · 정기 직원교육 (업계에서는 장기 성장형만 늘 한다) — 을 업계 회사가 실제로 하는 평균과 성향 차이에 견준다. 직접 꾸린 지 1년이 지난 1월마다 보고, 다른 성향이 뚜렷하게 더 가까운 해가 2년 이어지면 바뀐다 (업계 사람의 경영 성향은 평생 그대로). 1월 평가에서 업계 회사와 같은 성향 차이를 받는다. 전문 CEO가 맡은 분야 · 군 복무 중은 세지 않는다'],
   ['CEO (전문 경영인)', 'CEO를 두면 그 회사의 대표 일을 CEO가 모두 맡는다 (회사 운영 · 영업 · 오디션 · 데뷔 · 앨범 · 직원 · 작품 기획). 나는 주인으로서 경영 방향을 정하고, 해마다 1월에 지난해 성적을 보고 계속 맡길지 정한다 (보너스는 계약대로). 후보는 업계에 실제로 있는 사람이고, 그 사람의 경영 성향을 그대로 지닌다. CEO는 그 경영 성향대로 회사를 꾸려 업계 회사 대표와 같은 쪽으로 기운다 (성향마다 무엇을 달리 하는지는 각 성향 항목). 내가 정한 경영 방향이 바탕이고 성향이 그 위에 곱해진다 (예: 남겨 두는 돈은 방향의 달 수 × 성향의 배수). 오디션 · 컴백은 내가 직접 꾸릴 때보다 잦게 하지 않는다. 장기 성장형 CEO는 본사 정기 직원교육이 꺼져 있으면 한 번 \'기본\'으로 켠다. 굿즈 · 공연 · 시설 · 앨범 컨셉처럼 업계 회사에 성향 차이가 없는 일은 성향과 상관없다. 사업 실력이 높을수록 판단이 꼼꼼하지만 기본급이 비싸다 (회사가 클수록 더). 정당한 이유 (목표 미달) 없이 임기 중에 해임하면 남은 임기 월급을 물어 줘야 한다'],
   ['대표 제의', '업계 회사에서 팀장급으로 5년 넘게 일하고 사업 실력이 30 이상이면, 회장 (작은 회사는 은퇴하는 창업자)이 CEO를 맡아 달라고 하기도 한다. 사업 실력이 높을수록 가파르게 잦아진다. 업계 회사가 대표를 뽑을 때처럼 내 경영 성향이 그 회사 성향과 같으면 훨씬 잦고, 다르면 드물다 (아직 회사를 꾸려 본 적이 없으면 성격에서 나온 성향으로 본다). 맡은 동안에는 그 회사의 성향이 내 경영 성향이 된다'],
+  // v360
+  ['군 복무 중 회사', '입대하면 회사를 직접 꾸릴 수 없다. 직접 꾸리던 회사마다 CEO를 맡긴다 (계약 기간 \'전역할 때까지\'를 고르면 전역하는 달에 위로금 없이 끝난다). 맡길 사람이 없으면 그 회사 직원 가운데 사업 실력이 가장 높은 사람이 전역할 때까지 대신 맡는다. 회사 창은 보기만 한다. 맡은 회사의 CEO는 입대하면 그만둔다'],
 ];
 // ───── v358 (14-7): 내 경영 성향 — 내가 직접 꾸린 기록에서 거꾸로 (FM처럼) ─────
 // 사용자 (2026-12-15 — 기획-v358.md ③ "1~4까지는 다 추천대로"). 숨은 게이지 없이 내가 실제로 고른 것만 적고, 세계 회사의 성향 배수 (worldco.js WCO_TDB —
@@ -3756,7 +3765,60 @@ function coTaxMid(s, t) {
   }
 }
 // 군 복무 중에도 회사는 돌아간다 (대표의 할 일은 못 한다)
-function coArmy(s) { if (coOn(s)) coMonth(s, coT(s)); }
+function coArmy(s) { if (coOn(s)) { coMonth(s, coT(s)); coArmyCeoQ(s); } }
+// ── v360: 군 복무와 회사 (사용자 2026-12-16: "군복무 중에 회사 운영이 가능함? 못 하게 바꿔줘. ceo한테 강제로 맡기게 하든가" — 기획-v360.md ③-2) ──
+//   입대: 맡은 세계 회사의 대표는 그만둔다 (위로금 없음 — 회사는 회장에게) · 내가 세운 회사는 직접 꾸리던 분야마다 CEO를 맡긴다 (그만두기가 없는 후보 · 계약 창)
+//   계약 기간에 '전역할 때까지' (C.army — 전역하는 달에 위로금 없이 끝나고 다시 직접 꾸린다). 1 · 2 · 3년을 고르면 전역 뒤에도 맡겨 둔다
+//   후보가 없으면 그 분야 직원 가운데 사업 실력이 가장 높은 사람이 전역할 때까지 대신 맡는다 (C.act — 직원 자리 그대로 · 기본급은 그 사람이 원하는 값 — 직원 월급에 얹어 그 값까지 · 보너스 없음). 직원도 없으면 그 분야는 새 일 없이 쉬고 CEO_CD달 뒤에 다시 찾는다 (F.armyCd)
+//   Codex 검수: 입대 전에 후보를 보고 뽑지 않아 생긴 대기 (F.ceoCd)는 보지 않는다 — 군 복무 CEO 창은 그 대기를 건드리지 않는다
+//   군 복무 중 빚 한도를 넘으면 창 없이 '한도 넘긴 채 둔다' (co_short — 1월 평가에서 세계 회사처럼)
+//   군 복무 중 CEO가 떠나면 (계약 끝 · 해임 · 세상을 떠남) 다음 달에 다시 맡긴다 (coArmyCeoQ — 달마다)
+//   회사 · 그룹 · 방 창은 보기만 한다 (coArmyLock · panel_company)
+function coArmyIn(s) {
+  if (!coOn(s)) return '';
+  const t = coT(s);
+  if (t.st !== 'active') return '';
+  if (t.hire) return hireEnd(s, '입대');
+  coArmyCeoQ(s);
+  return '';
+}
+function coArmyCeoQ(s) {
+  if (!s.army || !coOn(s)) return;
+  const t = coT(s);
+  if (t.st !== 'active' || t.hire) return;
+  for (const f of coFields(t)) {
+    const F = t.f[f], Ca = coCeo(t, f);
+    //   대신 맡던 직원이 회사를 떠났으면 (퇴사 · 영입 · 세상을 떠남) 그 자리를 비우고 다시 맡긴다 (조언자)
+    if (Ca && Ca.act) { const x = ceoP(s, Ca); if (!x || !x.co || !t.staff.includes(x.id)) { delete F.ceo; addLog(s, `「${coFName(t, f)}」${jo(coFName(t, f), '을를')} 대신 맡던 ${x ? josa(x.name, '이가') : '직원이'} 회사를 떠났다.`, 'career'); } }
+    if (coCeo(t, f) || (F.armyCd || 0) > s.t || s.queue.some(q => q.id === 'co_army_ceo' && q.d && q.d.f === f) || (s.pending && s.pending.id === 'co_army_ceo' && s.pending.d && s.pending.d.f === f)) continue;
+    queueEv(s, 'co_army_ceo', 0, { f }, true);
+  }
+}
+// 전역할 때까지 맡을 CEO 계약 (C.end는 전역 뒤 — 전역 때 coArmyOut이 끝낸다)
+function coArmyEnd(s) { return s.t + (s.army ? s.army.left : 18) + 2; }
+// 후보가 없을 때: 그 분야 직원 가운데 사업 실력이 가장 높은 사람이 대신 맡는다
+function coArmyAct(s, t, f) {
+  const x = coStaff(s, null, f).sort((a, b) => lv(b, 'biz') - lv(a, 'biz'))[0];
+  if (!x) { t.f[f].armyCd = s.t + CEO_CD; addLog(s, `「${coFName(t, f)}」${jo(coFName(t, f), '은는')} 맡길 사람이 없어 군 복무 동안 새 일 없이 쉰다.`, 'career'); return; }
+  const r = typeof wOn === 'function' && wOn(s) && s.w.P ? s.w.P[x.id] : null, want = ceoPay(coGrpTier(t, f), lv(x, 'biz'), f), sal = Math.max(0, Math.round((want - (x.co.sal || 0)) / 10e4) * 10e4);
+  t.f[f].ceo = { id: x.id, sal, full: want, plan: 'none', yr: 0, dir: 'grow', goal: 0, end: coArmyEnd(s), since: s.t, m: 0, mood: 60, td: r && typeof wcoTdOf === 'function' ? wcoTdOf(s, r) : null, rep0: t.f[f].rep, army: 1, act: 1 };
+  addLog(s, `CEO를 맡을 사람을 찾지 못해 ${CO_JOBS[x.co.job] || '직원'} ${josa(x.name, '이가')} 전역할 때까지 「${coFName(t, f)}」${jo(coFName(t, f), '을를')} 대신 맡는다. 기본급 월 ${fmtWon(want)} (직원 월급 포함).`, 'career');
+}
+// 전역: '전역할 때까지' 맡긴 CEO는 위로금 없이 끝나고 다시 직접 꾸린다 (대신 맡은 직원은 원래 자리로)
+function coArmyOut(s) {
+  if (!coOn(s)) return;
+  const t = coT(s);
+  for (const f of coFields(t)) {
+    const C = coCeo(t, f);
+    delete t.f[f].armyCd;
+    if (!C || !C.army) continue;
+    const x = ceoP(s, C), n = coFName(t, f);
+    if (C.act) { delete t.f[f].ceo; addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 꾸린다.${x ? ` 대신 맡던 ${josa(x.name, '은는')} 원래 자리로 돌아갔다.` : ''}`, 'career'); }
+    else { coCeoGone(s, t, true, f); addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 꾸린다. CEO ${x ? josa(x.name, '과와') : 'CEO와'} 맺은 계약이 끝났다.`, 'career'); }
+  }
+}
+// 회사 · 그룹 · 방 창에서 군 복무 중 막는 버튼 (보기 · 탭 옮기기는 된다)
+function coArmyLock(el) { const d = el.dataset, o = UI.overlay; return ((d.act != null || d.lact != null) && ['company', 'group', 'coroom'].includes(o)) || d.cract != null || d.crto != null || d.crin != null || d.cbk != null || d.btodo != null || d.coren != null || d.bldren != null || d.cofound != null; }
 
 // ───── 직업 정의 ─────
 // v216: 할 일을 고르던 것(운영 · 가르치기 · 영업 중 하나)을 자동 활동 하나로. 이름은 지금 시기를 따른다 (직업 배너 · 일정 칸 아래 글)
@@ -3838,6 +3900,8 @@ function panel_company() {
     if (tab === 'ceo') return coTabCeo(s, t, f);
     return coTabHome(s, t, f);
   };
+  //   v360: 군 복무 중에는 모든 탭을 보기만 (coArmyLock이 버튼도 막는다)
+  if (s.army) { const a0 = actRow; actRow = a => a0(coRO(a, '군 복무 중')); try { return h + body(); } finally { actRow = a0; } }
   // CEO가 맡은 회사 (v169): 회사 · 재정 · CEO 탭 말고는 보기만 한다 (일은 CEO가 한다)
   const C = coCoRO(t, f, tab);
   if (!C) return h + body();
@@ -4060,8 +4124,10 @@ E({
     return { log: nn === o ? '사옥 이름을 그대로 두었다.' : nm ? `${o} 이름을 「${nn}」${josa(nn, '으로').slice(nn.length)} 지었다.` : `사옥 이름을 원래대로(${nn}) 돌렸다.` };
   },
 });
+let PG_RO = 0;
 function panel_group() {
   const s = S;
+  if (s && s.army && !PG_RO) { const a0 = actRow; actRow = a => a0(coRO(a, '군 복무 중')); PG_RO = 1; try { return panel_group(); } finally { actRow = a0; PG_RO = 0; } } // v360: 군 복무 중에는 보기만
   if (!coOn(s)) return '<div class="empty">운영 중인 회사가 없다.</div>';
   const t = coT(s); coFix(s, t);
   if (!coIsGrp(t)) { UI.overlay = 'company'; return panel_company(); }
@@ -4196,7 +4262,7 @@ function coTabHome(s, t, f) {
   // v187: 입지 · 집에서의 거리 (v358부터 입지 괄호). 그룹이면 등급 · 자회사 · 모회사는 그룹 창에 (겹치지 않게)
   const lb = coLocB(s, t), grp = subs.length > 0 || !main;
   //   v358: 첫 줄 이름은 '규모' (사용자: "'아이돌/밴드 기획사'는 너무 길다 … 그냥 저 줄 이름은 '규모'로 바꿔") · '집에서' 줄은 입지 괄호로
-  let h = infoTable([['규모', coRepLine(s, t, f)], ...coEvRow(s, t, f), ...coTdRow(s, t, f), ['입지', `${REGION_BY[coLocR(s, t)].n}${coDistIn(coDist(s, t))} · ${coBld(t, f) === f ? `사옥 임대료 월 ${fmtWon(coOfficeF(t, f))}` : `사옥 임대료는 ${josa(`「${coFName(t, coBld(t, f))}」`, '이가')} 낸다`}${lb > 1 ? ` · 대표가 직접 하는 회사 일 +${Math.round((lb - 1) * 100)}%` : ''}`], coBldRow(s, t, f), own.length ? (typeof bandLb === 'function' && bandLb(s) && ownIds.includes('band') ? ['내 레이블 소속 내 활동', `${own.join(' · ')} (${ownIds.length > 1 ? '밴드는 ' : ''}레이블 몫 ${pctN(LB_CUT_MY)} · 공연 · 투어 비용은 레이블 · 내 몫은 자본금)`] : ['내 회사 소속 내 활동', `${own.join(' · ')} (비용 · 수익은 자본금)`]) : null, grp ? null : ['등급', coRankName(t, rk)], t.f.music || t.f.label ? ['받은 상', `${t.awN}개`] : null]);
+  let h = infoTable([['규모', coRepLine(s, t, f)], ...coEvRow(s, t, f), ...coTdRow(s, t, f), ...(typeof schPaCoRow === 'function' ? schPaCoRow(s, t, f) : []), ['입지', `${REGION_BY[coLocR(s, t)].n}${coDistIn(coDist(s, t))} · ${coBld(t, f) === f ? `사옥 임대료 월 ${fmtWon(coOfficeF(t, f))}` : `사옥 임대료는 ${josa(`「${coFName(t, coBld(t, f))}」`, '이가')} 낸다`}${lb > 1 ? ` · 대표가 직접 하는 회사 일 +${Math.round((lb - 1) * 100)}%` : ''}`], coBldRow(s, t, f), own.length ? (typeof bandLb === 'function' && bandLb(s) && ownIds.includes('band') ? ['내 레이블 소속 내 활동', `${own.join(' · ')} (${ownIds.length > 1 ? '밴드는 ' : ''}레이블 몫 ${pctN(LB_CUT_MY)} · 공연 · 투어 비용은 레이블 · 내 몫은 자본금)`] : ['내 회사 소속 내 활동', `${own.join(' · ')} (비용 · 수익은 자본금)`]) : null, grp ? null : ['등급', coRankName(t, rk)], t.f.music || t.f.label ? ['받은 상', `${t.awN}개`] : null]);
   // 내 회사 소속 내 활동은 눌러서 그 직업 창으로 간다 (v116 버그 11)
   if (ownIds.length) h += `<div class="ap-row">${ownIds.map(j => `<button class="btn sm" data-job="${j}" data-from="company">${jobIc(j)} ${U.esc(jobName(j))} 창 열기</button>`).join('')}</div>`;
   // v169: 내 돈은 모회사에만 넣고 꺼낸다. 자회사 창에는 모회사로 배당 · 이 자회사 정리
@@ -4706,7 +4772,42 @@ E({
     return { log: `${josa(x.name, '을를')} 「${coFName(t, f)}」 CEO로 뽑았다. ${yr}년 계약 · 기본급 월 ${fmtWon(sal)} · 보너스 ${CEO_PLAN[plan][0]} · 경영 방향 '${CEO_DIR[dir][0]}'.${fee ? ` 헤드헌팅 수수료 ${fmtWon(fee)}.` : ' 사내 헤드헌터가 찾아서 수수료는 없었다.'}` };
   },
 });
+// v360: 입대할 때 · 군 복무 중 CEO가 떠났을 때 (coArmyCeoQ) — 'CEO 후보' · 'CEO와 계약하기'와 같고 그만두기가 없다. 후보가 없으면 직원이 대신 맡는다 (coArmyAct)
+E({
+  id: 'co_army_ceo', cat: 'CEO', tag: 'career',
+  title: (s, d) => `「${coFName(coT(s), d.f)}」 CEO 후보 (입대)`,
+  cond: s => coOn(s) && !!s.army,
+  init(s, d) {
+    const t = coT(s);
+    if (!t.f[d.f] || coCeo(t, d.f) || t.hire) { d.skip = true; return; }
+    const cd = t.f[d.f].ceoCd;
+    EVENTS.co_ceo_pick.init(s, d);
+    if (cd == null) delete t.f[d.f].ceoCd; else t.f[d.f].ceoCd = cd;
+    if (d.skip && !coCeo(t, d.f)) coArmyAct(s, t, d.f);
+  },
+  text: (s, d) => EVENTS.co_ceo_pick.text(s, d),
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['biz', '사업'], ['td', '경영 성향'], ['ask', '원하는 기본급']]), '이 사람과 계약 이야기를 한다'); },
+  ch: (s, d) => EVENTS.co_ceo_pick.ch(s, d).filter(c => c.pid).map(c => Object.assign({}, c, { f: s => { coClean(s, d.ids, [c.pid]); fireEvent(s, 'co_army_deal', { f: d.f, id: c.pid }); return ''; } })),
+});
+E(Object.assign({}, EVENTS.co_ceo_deal, {
+  id: 'co_army_deal',
+  cancel: undefined,
+  sim: () => ({ yr: 'army', plan: 'goal', dir: 'grow' }), // 봇: 전역할 때까지
+  //   계약 기간 맨 앞에 '전역할 때까지' (처음 골라 둔다)
+  form(s, d) {
+    const F = EVENTS.co_ceo_deal.form(s, d), i = F.findIndex(x => x.k === 'yr');
+    const o = F.map(x => x.k === 'yr' ? Object.assign({}, x, { on: false }) : x);
+    o.splice(i, 0, { k: 'yr', type: 'radio', v: 'army', on: true, label: '전역할 때까지' });
+    return o;
+  },
+  submit(s, d, v) {
+    const ar = v.yr === 'army', r = EVENTS.co_ceo_deal.submit(s, d, Object.assign({}, v, { yr: ar ? '1' : v.yr })) || {}, C = coCeo(coT(s), d.f);
+    if (ar && C && C.id === d.id) { C.army = 1; C.yr = 0; C.end = coArmyEnd(s); if (r.log) r.log = r.log.replace('1년 계약', '전역할 때까지 계약'); }
+    return r;
+  },
+}));
 // 1월: 지난해 성적 (보너스는 계약대로 먼저 준다) → 계속 맡길지 정한다
+//   v360: 군 복무 중에는 계속 맡긴다 (회사 일을 할 수 없다)
 E({
   id: 'co_ceo_eval', cat: 'CEO', tag: 'career',
   title: (s, d) => `「${coFName(coT(s), d.f)}」 CEO ${ceoName(s, coT(s), d.f)} · ${d.y}년 성적`,
@@ -4718,6 +4819,7 @@ E({
   },
   ch: (s, d) => {
     const t = coT(s), C = coCeo(t, d.f); if (!C) return [{ t: '확인', f: () => '' }];
+    if (s.army) return [{ t: '계속 맡긴다', f: () => '' }];
     const fc = ceoFireCost(s, t, d.f);
     return [{ t: '계속 맡긴다', f: () => '' },
       { t: '경영 방향을 바꾼다', h: `지금은 '${CEO_DIR[C.dir][0]}'`, f: s => { fireEvent(s, 'co_ceo_dir', { f: d.f }); return ''; } },
@@ -4746,6 +4848,8 @@ E({
     const go = s => coCeoGone(s, coT(s), true, d.f);
     if (d.no) return [{ t: '확인', f: s => go(s) }];
     const C = coCeo(coT(s), d.f), yr = (C && C.yr) || 2;
+    //   v360: 군 복무 중에는 재계약만 (내보내면 맡길 사람이 없다 — 재계약하지 않겠다는 CEO는 떠나고 다음 달에 새 CEO를 맡긴다)
+    if (s.army) return [{ t: `${yr}년 더 맡긴다`, f: s => { const C2 = coCeo(coT(s), d.f); if (!C2) return ''; C2.full = d.ask; C2.sal = Math.round(d.ask * CEO_PLAN[C2.plan][1] / 10e4) * 10e4; C2.end = s.t + yr * 12; C2.endQ = 0; return `「${coFName(coT(s), d.f)}」 CEO와 ${yr}년 재계약했다. 기본급 월 ${fmtWon(C2.sal)}.`; } }];
     return [{ t: `${yr}년 더 맡긴다`, f: s => { const C2 = coCeo(coT(s), d.f); if (!C2) return ''; C2.full = d.ask; C2.sal = Math.round(d.ask * CEO_PLAN[C2.plan][1] / 10e4) * 10e4; C2.end = s.t + yr * 12; C2.endQ = 0; C2.mood = Math.min(100, (C2.mood || 60) + 5); return `「${coFName(coT(s), d.f)}」 CEO와 ${yr}년 재계약했다. 기본급 월 ${fmtWon(C2.sal)}.`; } },
       { t: '내보낸다', f: s => go(s) }];
   },
@@ -4834,7 +4938,7 @@ function coEvF(s, id, d) {
   return null;
 }
 // 주인(나)이 정할 일: 돈 · 회사 설립 · CEO 일
-const CEO_KEEP = new Set(['co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
+const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
 let CEO_N = 0;
 // 지금 떠 있는 창이 CEO가 맡은 회사 일이면 CEO가 고른다 (game.js autoEvs). 처리했으면 true
 function ceoTake(s) {
@@ -5117,8 +5221,9 @@ function ceoDebut(s, t, f, kind, C, sm) {
   return ceoOpen(s, 'co_make', { kind, ids });
 }
 // CEO가 맡은 회사 창: 일을 하는 버튼은 막아 둔다 (회사 · 재정 · CEO 탭은 그대로)
-function coCeoRO(a, nm) {
-  const why = `CEO ${josa(nm, '이가')} 맡고 있다`, o = Object.assign({}, a, { ok: false, why });
+function coCeoRO(a, nm) { return coRO(a, `CEO ${josa(nm, '이가')} 맡고 있다`); }
+function coRO(a, why) {
+  const o = Object.assign({}, a, { ok: false, why });
   if (a.opts) o.opts = a.opts.map(x => Object.assign({}, x, { ok: false }));
   if (a.lines) o.lines = a.lines.map(x => Object.assign({}, x, { ok: false, why }));
   return o;
@@ -5521,7 +5626,7 @@ function hireEnd(s, why) {
 // 회사 창 (고용 CEO): 회사 탭에는 돈 넣기 · 꺼내기 · 정리 대신 사임, CEO 탭은 내 계약
 function hireTabHome(s, t, f) {
   const H = t.hire, lm = coLocM(s), rk = Math.max(coRank(t), t.rankMax || 0);
-  let h = infoTable([['규모', coRepLine(s, t, f)], ...coEvRow(s, t, f), ...coTdRow(s, t, f), [hireOwnT(t), hireOwnerN(s, t)], ['내 자리', `CEO · 월급 ${fmtWon(H.sal)} · 계약 ${Math.max(0, H.end - s.t)}개월 남음`], ['이번 목표', hireGoalText(s, t)], lm > 1 ? ['사는 곳 효과', `${REGION_BY[s.region].n} · 대표가 직접 하는 회사 일 효율 +${Math.round((lm - 1) * 100)}%`] : null, ['그룹 등급', coRankName(t, rk)], t.f.music ? ['받은 상', `${t.awN}개`] : null]);
+  let h = infoTable([['규모', coRepLine(s, t, f)], ...coEvRow(s, t, f), ...coTdRow(s, t, f), ...(typeof schPaCoRow === 'function' ? schPaCoRow(s, t, f) : []), [hireOwnT(t), hireOwnerN(s, t)], ['내 자리', `CEO · 월급 ${fmtWon(H.sal)} · 계약 ${Math.max(0, H.end - s.t)}개월 남음`], ['이번 목표', hireGoalText(s, t)], lm > 1 ? ['사는 곳 효과', `${REGION_BY[s.region].n} · 대표가 직접 하는 회사 일 효율 +${Math.round((lm - 1) * 100)}%`] : null, ['그룹 등급', coRankName(t, rk)], t.f.music ? ['받은 상', `${t.awN}개`] : null]);
   const A = [{ t: 'CEO 사임', h: '계약 중에 그만두면 남은 보너스는 없다', ok: true, danger: true, btn: '사임하기', confirm: `정말 「${t.name}」 CEO를 그만둘까요?`, run: s => hireEnd(s, '사임') }];
   return h + `<div class="sec-h">할 수 있는 일</div>` + A.map(actRow).join('') + (t.hist && t.hist.length ? `<div class="sec-h">예전에 운영한 회사</div>${t.hist.map(x => `<div class="ms">· ${U.esc(x)}</div>`).join('')}` : '');
 }

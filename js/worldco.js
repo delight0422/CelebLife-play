@@ -560,7 +560,8 @@ function wcoCardRows(s, k) {
   if (!c) return [];
   const F = t && t.f && t.f[t.main], r = F && F.rep != null ? F.rep : c.r;
   //   v351: 올해 기조 (긴축 · 확장 — wcoJudge) · 최근 행보 (실제 기록에서 — wcoActLine). 뜻 풀이는 백과사전에 (사용자: "설명은 백과사전 밖에서 최대한 안 보이게")
-  const R = [['평판', `${wcoRepW(r)} · ${Math.round(r)}`], ['운영 성향', (WCO_TD[c.td] || '-') + (!t && c.st ? (c.st > 0 ? ' (요즘 확장 중)' : ' (요즘 긴축 중)') : '')]];
+  //   v360: 내가 맡은 회사는 지금 내 경영 성향 (학교 제휴를 겨룰 때 쓰는 값과 같게 — 기획서 후반부 3-3)
+  const R = [['평판', `${wcoRepW(r)} · ${Math.round(r)}`], ['운영 성향', (WCO_TD[t && typeof coFieldTd === 'function' ? coFieldTd(s, t, t.main) : c.td] || '-') + (!t && c.st ? (c.st > 0 ? ' (요즘 확장 중)' : ' (요즘 긴축 중)') : '')]];
   const al = !t ? wcoActLine(s, k, c) : '';
   if (al) R.push(['최근 행보', al]);
   R.push(['세운 해', `${c.y0}년`]);

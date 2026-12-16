@@ -1705,6 +1705,7 @@ function formSum() { tblCnt(); const el = $('#form-sum'), p = S && S.pending, ev
 // 표에서 고른 수 (v177): T.cnt = { n: 이름, min, max } → '고른 멤버 7/9명'. 모자라거나 넘치면 빨강
 // v182: cnt.need가 있으면(배우 · 성우 섭외) 성별 조건도 같이: 이미 섭외한 사람(cnt.have) + 지금 체크한 사람, 채우면 초록 · 모자라면 빨강
 function tblCnt() {
+  tblRank();
   const el = $('#tbl-cnt'), T = UI.tblT, C = T && T.cnt; if (!el || !C) return;
   const ck = [...document.querySelectorAll('#ev-tbl tbody input[type=checkbox]:checked')], n = ck.length;
   let g = '';
@@ -1716,16 +1717,26 @@ function tblCnt() {
   el.innerHTML = `${U.esc(C.n || '고른 사람')} <b>${n}</b>${C.max ? `/${C.max}` : ''}${U.esc(C.u || '명')}${g}`;
   el.classList.toggle('bad', (C.max > 0 && n > C.max) || n < (C.min || 0));
 }
+// v360: 지망 차례 칸 (T.rank — 그 칸 키): 체크한 차례대로 1지망 · 2지망 … (체크를 풀면 뒤가 당겨진다). 숨은 칸 _rk에 열쇠를 차례로 (학교 제휴 신청 — school.js sch_pa_apply)
+function tblRank() {
+  const T = UI.tblT;
+  if (!T || !T.rank) return;
+  const ck = [...document.querySelectorAll('#ev-tbl tbody input[type=checkbox]:checked')].map(c => c.dataset.k), R = (UI.tblRk || []).filter(k => ck.includes(k));
+  for (const k of ck) if (!R.includes(k)) R.push(k);
+  UI.tblRk = R;
+  document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { const cb = tr.querySelector('input[type=checkbox]'), c = tr.querySelector('td[data-rk]'); if (cb && c) { const i = R.indexOf(cb.dataset.k); c.textContent = i >= 0 ? `${i + 1}지망` : ''; } });
+  const h = $('#tbl-rk'); if (h) h.value = R.join(',');
+}
 function evTblHTML(T, form) {
-  UI.tblT = T; UI.tblS = null;
+  UI.tblT = T; UI.tblS = null; UI.tblRk = T.rank ? T.rows.filter(r => r.on).map(r => r.k) : null;
   // 처음 정렬 (v134): 오디션은 나이, 타이틀곡은 완성도. 줄 번호(data-ti)는 그대로 두고 그리는 순서만 바꾼다
   const ord = T.rows.map((r, i) => i);
   if (T.sort) { const [sk, sd] = T.sort, val = i => { const c = T.rows[i].cells[sk]; return c ? c[0] : 0; }; ord.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * sd; }); UI.tblS = { k: sk, dir: sd }; }
   const th = T.cols.map(([k, n]) => `<th data-tsort="${k}"${T.sort && T.sort[0] === k ? ' class="on"' : ''}>${U.esc(n)}<i>${T.sort && T.sort[0] === k ? (T.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</i></th>`).join('');
-  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}>${potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
+  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
   // 추천 묶음 (v132): 버튼을 누르면 그 줄들만 체크된다 (트레이너가 권하는 데뷔 멤버 등)
   const pre = form && T.presets && T.presets.length ? `<div class="tbl-pre">${T.presets.map((p, i) => `<button type="button" class="btn sm rec" data-tpre="${i}">${U.esc(p.n)}</button>`).join('')}</div>` : '';
-  return pre + `<div class="tbl-tools">${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}<input class="search" id="tbl-q" placeholder="찾기"><span class="hint">칸 이름을 누르면 그 순서로 줄을 세워요</span></div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc">${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc">${U.esc(T.radio.n)}</th>` : ''}${th}</tr></thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
+  return pre + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}<input class="search" id="tbl-q" placeholder="찾기"><span class="hint">칸 이름을 누르면 그 순서로 줄을 세워요</span></div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc">${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc">${U.esc(T.radio.n)}</th>` : ''}${th}</tr></thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
 }
 function evTblSort(k) {
   const T = UI.tblT, tb = $('#ev-tbl tbody');
@@ -2624,12 +2635,16 @@ function dictLifeHTML(s) {
     ['일반고', '집 근처 · 입시 · 학비 없음 · 실기 수업은 없지만 학원 · 혼자 연습은 그대로 할 수 있다'],
     ['시험', '7월 · 12월 기말'],
     //   v355: 학교 제휴 (school.js SCH_PA)
-    ['제휴', '예고 · 방송영상고 · 만화애니메이션고는 같은 분야의 한국 회사 (음악 기획사 · 배우 · 모델 소속사 · 영상 제작사 · 애니 제작사)와 제휴한다. 예고는 하위 1 · 중위 2 · 상위 3곳, 방송영상고 · 만화애니메이션고는 2 · 3 · 4곳까지, 회사는 소형 1 · 중형 2 · 대형 2곳까지. 학교와 회사의 크기는 한 단계 차이까지'],
+    ['제휴', '예고 · 방송영상고 · 만화애니메이션고는 같은 분야의 한국 회사 (음악 기획사 · 배우 · 모델 소속사 · 영상 제작사 · 애니 제작사)와 제휴한다. 예고는 하위 1 · 중위 2 · 상위 3곳, 방송영상고 · 만화애니메이션고는 2 · 3 · 4곳까지, 회사는 소형 1 · 중형 2 · 대형 3곳까지 (내가 세운 회사 · 맡은 회사도). 학교와 회사의 크기는 한 단계 차이까지'],
     ['제휴 찾기', '해마다 1월에 빈 자리와 기간이 끝난 제휴를 두고 학교와 회사가 서로 원하는 짝을 찾는다. 회사는 학교의 명성 · 특색 · 그 학교에서 데려간 연습생을, 학교는 회사의 평판 · 크기 · 헤드헌터 · 돈 사정을 본다. 제휴는 3년마다 다시 살피고, 지금 제휴한 회사가 조금 유리하다'],
+    //   v360: 내 회사
+    ['제휴 신청 (내 회사)', '직접 꾸리는 회사는 1월에 신청 창에서 지망을 3곳까지 고른다 (올해 끝나는 제휴를 이어 가는 것도 지망 하나). 고른 차례대로 겨루고, 학교는 다른 회사와 같은 잣대로 본다. 다른 제휴가 남은 회사는 첫 번째 차례에서 올해 끝나는 자기 학교에만 다시 겨룬다. CEO가 맡은 회사는 CEO가 경영 성향대로 고른다'],
+    ['남은 자리', '학교 한도에서 올해 뒤에도 이어지는 제휴를 뺀 수 (올해 끝나는 제휴의 자리는 다시 겨룬다)'],
     ['제휴 기획사', '음악 예고와 제휴한 기획사는 4월에 교내 오디션을 열고, 그 학교 학생을 더 자주 캐스팅한다'],
     ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람)']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
-    ['사람 찾기', '이름을 써야 나온다 — 세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)과 업계 인물 · 팀'],
+    ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록'],
+    ['사람', '세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)은 이름을 써야 나온다. 한 사람으로 활동하는 업계 인물은 업계 인물 줄 하나로 나온다'],
     ['특기 · 재능', '내가 만난 사람은 \'자세히\'의 정보 창에서 본다. 다른 사람의 특기 레벨 · 재능은 아직 보이지 않는다 (스카우트 눈으로 보는 것은 나중에)'],
     ['회사 돈 · 계약', '계약은 보이지 않는다. 돈이 붙는 회사는 \'재정\' 탭에 금액이 지금 물가로 나온다 (법인세는 1월에 정해 3월에 내고, 남는 돈이 많으면 3월에 배당한다)']]);
   return h;
@@ -3968,6 +3983,7 @@ document.addEventListener('click', e => {
   if (t.dataset.fbtn != null) { if (t.disabled) return; const pre = resPre(S); fbtnRun(S, +t.dataset.fbtn); if (!resAfter(pre, -1)) afterChoice(); return; }
   if (t.dataset.cancel != null) { cancelForm(S); afterChoice(); return; }
   // 창을 내려 둔 채 패널 버튼으로 새 창(자본금 꺼내기 등)을 열면 그 창은 바로 보여 준다. 내려 둔 창은 대기열에 돌아가 있다가 새 창을 마치면 다시 뜬다 (v116 버그 1)
+  if (S && S.army && typeof coArmyLock === 'function' && coArmyLock(t)) { toast('군 복무 중이라 회사 일을 할 수 없다'); return; } // v360: 회사는 보기만
   if (t.dataset.act != null) { const a = UI.acts[+t.dataset.act]; if (!a || !a.ok) return; const go = () => { const L0 = S.log[S.log.length - 1], p0 = S.pending, jf0 = totalFans(S), jfJ = UI.overlay === 'job' && CAREERS[UI.jobId] ? UI.jobId : null; CH_RAND = 0; const r = a.run(S); UI.actUnc = CH_RAND > 0; jfAdd(S, jfJ, totalFans(S) - jf0); applyLocks(S); if (S.pending && S.pending !== p0) UI.minimized = false; if (r) { addLog(S, r, 'ev'); if (!UI.overlay) toast(r); } actAuto(S); save(S); actDone(L0, a.t, () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); }; if (a.confirm) askConfirm(a.confirm, go); else go(); return; }
   // 오른쪽 생활 카드의 버튼과 탭
   if (t.dataset.lact != null) { const a = (UI.lacts || [])[+t.dataset.lact]; if (!a || !a.ok) return; const go = () => { const L0 = S.log[S.log.length - 1], p0 = S.pending; CH_RAND = 0; const r = a.run(S); UI.actUnc = CH_RAND > 0; applyLocks(S); if (S.pending && S.pending !== p0) UI.minimized = false; if (r) { addLog(S, r, 'ev'); if (!UI.overlay) toast(r); } actAuto(S); save(S); actDone(L0, a.t); }; if (a.confirm) askConfirm(a.confirm, go); else go(); return; }

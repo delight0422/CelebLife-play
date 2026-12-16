@@ -7,10 +7,10 @@
 //   학교 — 기획서 5-5 (명성 · 등급 · 특색 · 선생님 · 시설 · 반 크기 · 제휴 회사 · 학비 · 장학금 · 학과마다 정원과 지난 입시 · 학년마다 반 · 재학생 · 졸업생) + 15장 기록 (대회 상 · 연습생이 된 재학생 · 교내 공연 · 졸업 · 데뷔)
 //   회사 — 분야 · 크기 · 시장 · 특징 · 연습생 · 트레이너 · 소속 업계 인물 · 제휴 학교 (계약은 보이지 않는다 — v347: 돈이 붙는 회사는 '재정' 탭에 정확한 금액)
 //     v345: 평판 · 운영 성향 · 세운 해 · 대표 (학원 원장 — v347부터 댄스팀은 회사가 아니다) · 직원 (헤드헌터 · 마케터) · 최근 평판이 오른 일 (worldco.js) — 학원 · 인강 회사도 목록에
-// UI.srTab 'p' 사람 · 's' 학교 · 'c' 회사 · UI.srQ 사람 찾기 글 · UI.srSt 펼친 카드 차례 [{ k: 'p' 사람 · 'n' 업계 인물(팀) · 's' 학교 · 'c' 회사, id }] ('← 뒤로'는 하나 앞 카드로)
+// v360: UI.srCat 칩 ('a' 전체 · 'c' 회사 · 's' 학교 · 'n' 업계 인물 · 't' 팀 · 'p' 사람 — 예전 사람 · 학교 · 회사 탭 대신) · UI.srQ 찾을 이름 · UI.srRec 최근에 본 카드 · UI.srSt 펼친 카드 차례 [{ k: 'p' 사람 · 'n' 업계 인물(팀) · 's' 학교 · 'c' 회사, id }] ('← 뒤로'는 하나 앞 카드로)
 //   찾기 글을 쓰는 동안은 결과 칸(#sr-res)만 다시 그린다 — 입력칸까지 다시 그리면 한글 조합이 끊긴다
 // SR: max 사람 찾기 결과 (넘으면 '이름을 더 써 주세요') · sk 보여 주는 잘하는 특기 수 · rec 학교 · 회사 카드의 최근 기록 줄 수 · st 카드 차례 길이
-const SR = { max: 50, sk: 3, rec: 8, st: 20 };
+const SR = { max: 50, sk: 3, rec: 8, st: 20, top: 6, recN: 8 }; // v360: top 전체 칩에서 갈래마다 보이는 줄 · recN 최근에 본 카드
 const SR_PZ = ['대상', '금상', '은상', '동상', '장려상'];
 const SR_AU = ['교내 오디션', '대회 캐스팅', '공연 캐스팅', '시험 캐스팅', '기획사 오디션'];
 const SR_SH = ['1학기 공연', '2학기 공연', '졸업 공연'];
@@ -29,13 +29,23 @@ function srPop(p) { return p >= 85 ? '최정상' : p >= 65 ? '큰 인기' : p >=
 // 회사 열쇠 (학교 pa와 같은 꼴 — 'ag:기획사 id' · 'prod:차례' · 'ani:차례' · v345 'tu:차례' 학원 · 인강 회사) → { n, tier, con, kind, a (기획사면) }
 //   v348: 방송사 · OTT · 배급사 · 애니 · 영화 채널 ('dist:' — 웹 플랫폼은 없다)
 const SR_DIST_N = { tv: '방송사', ani_tv: '애니 채널', mov_tv: '영화 채널', ott: 'OTT 플랫폼', film: '배급사' };
+//   v360: 운영 중인 내가 세운 회사 ('me:번호' — school.js coMeId. 지금 게임 S에서 찾는다 — .map(srCo)가 두 번째 값으로 차례를 넘겨서)
 function srCo(k) {
+  if (/^me:\d+$/.test(String(k || ''))) return (typeof S !== 'undefined' && S ? srMeCos(S) : []).find(c => c.k === k) || null;
   const m = String(k || '').match(/^(ag|prod|ani|tu|dist):(.+)$/);
   if (!m) return null;
   if (m[1] === 'ag') { const a = AG[m[2]]; return a && !a.off ? { k, n: a.n, tier: a.tier, con: a.con, kind: a.kind, mkt: a.mkt, a } : null; }
   if (m[1] === 'dist') { const D = DIST[m[2]]; return D && SR_DIST_N[D.ch] ? { k, n: D.n, tier: D.tier, con: D.con, kind: 'dist', ch: D.ch, g: D.g } : null; }
   const o = coByKey(m[1] + '.' + m[2]);
   return o && !o.o.off ? { k, n: o.n, tier: o.tier, con: o.con, kind: o.kind } : null; // v354: 빈 자리는 없다 (문 닫은 회사는 'ch:번호' — srChHTML)
+}
+// v360: 운영 중인 내가 세운 회사 (본사 · 자회사 — 맡은 세계 회사는 세계 목록에 이미 있다). 세계 회사들과 섞고 꼬리표만 (사용자 v360 답 3 "1")
+function srMeCos(s) {
+  if (!s || !s.tracks || typeof coOn !== 'function' || !coOn(s)) return [];
+  const t = coT(s);
+  if (!t || t.st !== 'active' || t.hire) return [];
+  const m = coMainF(t);
+  return coFields(t).map(f => ({ k: 'me:' + coMeId(s, t, f), n: coFName(t, f), tier: coTier(t, f), kind: CO_WKD[f], kn: CO_FIELDS[f].n, mkt: 'kr', me: { t, f }, tag: f === m ? '내 회사' : '자회사' }));
 }
 // 가벼운 기록 (세계의 사람 → 지망생 풀). 진짜 사람(s.people)은 따로 본다
 function srRec(s, id) {
@@ -91,7 +101,12 @@ function srNRow(n) {
 function srSRow(sc, sub) { return `<button type="button" class="pbn" data-srs="${sc.id}"><span class="pav sr-ic">🏫</span><span class="pbn-b"><b>${U.esc(sc.n)}</b><span class="pbn-s">${U.esc(sub != null ? sub : `${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${srRg(sc.rg)}`)}</span></span><span class="pbn-go">보기 ›</span></button>`; }
 // v345: 회사 목록의 한 줄 아래 글에 평판 말 (worldco.js)
 //   내가 맡은 회사는 내 회사의 평판 (카드와 같게 — Codex 검수)
-function srCSub(s, c) { const w = typeof wcoOn === 'function' && wcoOn(s) && s.w.C[c.k], t = w && wcoMineT(s, c.k), F = t && t.f && t.f[t.main], r = F && F.rep != null ? F.rep : w && w.r; return [SR_SIZE[c.tier], c.con, c.mkt && c.mkt !== 'kr' ? SR_MKT[c.mkt] : '', w ? `평판 ${wcoRepW(r)}` : ''].filter(Boolean).join(' · '); }
+function srCSub(s, c) {
+  //   v360: 내가 세운 회사는 분야 이름 · 꼬리표 (내 회사 · 자회사) · 지금 평판
+  if (c.me) { const F = c.me.t.f[c.me.f]; return [SR_SIZE[c.tier], c.kn, c.tag, F ? `평판 ${wcoRepW(F.rep || 0)}` : ''].filter(Boolean).join(' · '); }
+  const w = typeof wcoOn === 'function' && wcoOn(s) && s.w.C[c.k], t = w && wcoMineT(s, c.k), F = t && t.f && t.f[t.main], r = F && F.rep != null ? F.rep : w && w.r;
+  return [SR_SIZE[c.tier], c.con, c.mkt && c.mkt !== 'kr' ? SR_MKT[c.mkt] : '', t ? '내가 맡은 회사' : '', w ? `평판 ${wcoRepW(r)}` : ''].filter(Boolean).join(' · ');
+}
 function srCRow(c, sub) { return `<button type="button" class="pbn" data-src="${U.esc(c.k)}"><span class="pav sr-ic">🏢</span><span class="pbn-b"><b>${U.esc(c.n)}</b><span class="pbn-s">${U.esc(sub != null ? sub : [SR_SIZE[c.tier], c.con, c.mkt && c.mkt !== 'kr' ? SR_MKT[c.mkt] : ''].filter(Boolean).join(' · '))}</span></span><span class="pbn-go">보기 ›</span></button>`; }
 function srRg(id) { const g = REGIONS.find(x => x.id === id); return g ? g.n : ''; }
 function srHas(s, id) { return !!((s.people && s.people[id]) || srRec(s, id)); }
@@ -99,16 +114,52 @@ function srHas(s, id) { return !!((s.people && s.people[id]) || srRec(s, id)); }
 function srLast(s, L, f) { const o = []; for (let i = (L || []).length - 1; i >= 0 && o.length < SR.rec; i--) if (srHas(s, f(L[i]))) o.push(L[i]); return o; }
 function srSec(t, n) { return `<div class="sec-h">${U.esc(t)}${n != null ? ` <span class="n">${n}</span>` : ''}</div>`; }
 
-// ── 사람 찾기 결과 (입력할 때마다 이 칸만) ──
-function srResHTML(s, q0) {
+// ── v360: FM식 검색 (사용자 v360 답 7: "지금 있는 검색 시스템은 엄밀히 따지면 검색이 아닌 거 같은데? fm에서 구단/선수명 검색하듯이 바꿔줘") ──
+//   이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩 (전체 · 회사 · 학교 · 업계 인물 · 팀 · 사람 — 찾은 수)으로 갈래를 좁힌다
+//   전체 칩: 갈래마다 SR.top줄 + 'N개 더 보기' (그 갈래 칩으로) · 갈래 칩: SR.max줄까지 (넘으면 이름을 더 써 달라고)
+//   이름 칸이 비면: 전체는 최근에 본 카드 (UI.srRec — 저장하지 않는다), 회사 · 학교는 예전처럼 전체 목록 (훑어보기)
+//   한 사람으로 활동하는 업계 인물 (팀이 아닌)은 '사람'에 또 나오지 않게 업계 인물 줄 하나로 (그 카드에 사람이 있다)
+//   입력하는 동안은 결과 칸 (#sr-res — 칩 포함)만 다시 그린다 (입력칸까지 다시 그리면 한글 조합이 끊긴다)
+function srAll(s, q0) {
   const q = String(q0 || '').trim();
-  if (!q) return `<p class="hint">이름을 써 주세요.</p>`; // v355: 설명 글은 백과사전에만 (사용자: "저런 설명류는 다 삭제")
-  const { P, N } = srFind(s, q);
-  if (!P.length && !N.length) return `<p class="empty">'${U.esc(q)}' 이름을 가진 사람이 없어요.</p>`;
-  if (P.length + N.length > SR.max) return `<p class="hint">'${U.esc(q)}'${jo(q, '이가')} 들어간 이름이 ${P.length + N.length}명이에요. 이름을 더 써 주세요.</p>`;
-  let h = '';
-  if (N.length) h += srSec('업계 인물 · 팀', N.length) + `<div class="pbn-list">${N.map(id => srNRow(s.npc.L.find(n => n.id === id))).join('')}</div>`;
-  if (P.length) h += srSec('사람', P.length) + `<div class="pbn-list">${P.map(id => srPRow(s, id)).join('')}</div>`;
+  if (!q) return null;
+  const has = x => String(x || '').includes(q), C = [];
+  for (const [, L] of srCoSecs(s)) for (const c of L) if (has(c.n)) C.push(c);
+  const Ch = typeof wcoOn === 'function' && wcoOn(s) ? (s.w.Ch || []).slice().reverse().filter(e => has(e.n)) : [];
+  const SC = schOn(s) ? Object.values(s.w.S).filter(sc => has(sc.n)).sort((a, b) => b.fm - a.fm) : [];
+  const { P, N } = srFind(s, q), solo = new Set();
+  for (const id of N) { const n = s.npc.L.find(z => z.id === id); if (n && NPC_F[n.f] && !NPC_F[n.f].team) for (const pid of n.pi || []) solo.add(pid); }
+  const tm = id => { const n = s.npc.L.find(z => z.id === id); return !!(n && NPC_F[n.f] && NPC_F[n.f].team); };
+  return { q, c: C.map(c => srCRow(c, srCSub(s, c))).concat(Ch.map(srChRow)), s: SC, n: N.filter(id => !tm(id)), t: N.filter(tm), p: P.filter(id => !solo.has(id)) };
+}
+// 최근에 본 카드 한 줄
+function srRecRow(s, x) {
+  if (x.k === 'p') return srHas(s, x.id) ? srPRow(s, x.id) : '';
+  if (x.k === 'n') { const n = npcOn(s) ? s.npc.L.find(z => z.id === x.id) : null; return n ? srNRow(n) : ''; }
+  if (x.k === 's') { const sc = schOn(s) ? s.w.S[x.id] : null; return sc ? srSRow(sc) : ''; }
+  if (/^ch:\d+$/.test(x.id)) { const e = (s.w && s.w.Ch || []).find(z => z.i === +x.id.slice(3)); return e ? srChRow(e) : ''; }
+  const c = srCo(x.id);
+  return c ? srCRow(c, srCSub(s, c)) : '';
+}
+function srResHTML(s) {
+  const cat = UI.srCat || 'a', R = srAll(s, UI.srQ);
+  const cnt = R ? { c: R.c.length, s: R.s.length, n: R.n.length, t: R.t.length, p: R.p.length } : null, tot = cnt ? cnt.c + cnt.s + cnt.n + cnt.t + cnt.p : 0;
+  let h = `<div class="ap-row pf-tabs sr-chips">${[['a', '전체'], ['c', '회사'], ['s', '학교'], ['n', '업계 인물'], ['t', '팀'], ['p', '사람']].map(([x, n]) => { const v = !cnt ? null : x === 'a' ? tot : cnt[x]; return `<button type="button" class="ap-tab${cat === x ? ' on' : ''}" data-srcat="${x}">${n}${v != null ? ` ${v}` : ''}</button>`; }).join('')}</div>`;
+  if (!R) {
+    if (cat === 'c') return h + srCosHTML(s);
+    if (cat === 's') return h + srSchoolsHTML(s);
+    const L = cat === 'a' ? (UI.srRec || []).map(x => srRecRow(s, x)).filter(Boolean) : [];
+    return h + (L.length ? srSec('최근에 본 것', L.length) + `<div class="pbn-list">${L.join('')}</div>` : `<p class="hint">이름을 써 주세요.</p>`);
+  }
+  if (!tot) return h + `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 이름이 없어요.</p>`;
+  const G = [['c', '회사', R.c, x => x], ['s', '학교', R.s, sc => srSRow(sc)], ['n', '업계 인물', R.n, id => srNRow(s.npc.L.find(z => z.id === id))], ['t', '팀', R.t, id => srNRow(s.npc.L.find(z => z.id === id))], ['p', '사람', R.p, id => srPRow(s, id)]];
+  for (const [x, n, L, row] of G) {
+    if (cat !== 'a' && cat !== x) continue;
+    if (!L.length) { if (cat === x) h += `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 ${n} 이름이 없어요.</p>`; continue; }
+    const lim = cat === 'a' ? SR.top : SR.max, u = x === 'p' ? '명' : '개';
+    h += srSec(n, L.length) + `<div class="pbn-list">${L.slice(0, lim).map(row).join('')}</div>`;
+    if (L.length > lim) h += cat === 'a' ? `<button type="button" class="btn sm ghost sr-more" data-srcat="${x}">${L.length - lim}${u} 더 보기</button>` : `<p class="hint">${L.length - lim}${u}${jo(u, '이가')} 더 있어요. 이름을 더 써 주세요.</p>`;
+  }
   return h;
 }
 
@@ -251,36 +302,43 @@ function srSHTML(s, id) {
 }
 
 // ── 회사 ──
-function srCosHTML(s) {
-  let h = '';
+// 회사 목록 갈래 [[이름, [회사 …]]] — v360: 운영 중인 내가 세운 회사도 같은 갈래에 섞는다 (기획사 · 레이블 → 음악 기획사 · 버츄얼 아이돌 기획사 · MCN · 영상 · 애니 제작사 — 한국 먼저, 큰 회사부터)
+function srCoSecs(s) {
+  const O = [], ME = srMeCos(s), fx = c => c.mkt && c.mkt !== 'kr' ? 1 : 0, ord = (a, b) => fx(a) - fx(b) || b.tier - a.tier; // 시장이 없는 제작사는 한국 (Codex 검수)
+  const mix = (kd, L) => { const M = ME.filter(c => c.kind === kd); return M.length ? M.concat(L).sort(ord) : L; };
   // v347: 모델 에이전시는 배우 소속사로 합쳤고, 댄스팀은 회사가 아니다 (사용자: "'회사' 개념으로 애초에 취급을 안 하는 게 맞는듯")
-  const K = ['music', 'actor', 'vtuber', 'mcn', 'cp'];
-  for (const kind of K) {
-    const L = AGENCIES.filter(a => a.kind === kind && !a.off).sort((a, b) => (a.mkt === 'kr' ? 0 : 1) - (b.mkt === 'kr' ? 0 : 1) || b.tier - a.tier).map(a => srCo('ag:' + a.id)).filter(Boolean);
-    if (L.length) h += srSec(CO_KIND_N[kind] || kind, L.length) + `<div class="pbn-list">${L.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
+  for (const kind of ['music', 'actor', 'vtuber', 'mcn', 'cp']) {
+    const L = mix(kind, AGENCIES.filter(a => a.kind === kind && !a.off).sort((a, b) => (a.mkt === 'kr' ? 0 : 1) - (b.mkt === 'kr' ? 0 : 1) || b.tier - a.tier).map(a => srCo('ag:' + a.id)).filter(Boolean));
+    if (L.length) O.push([CO_KIND_N[kind] || kind, L]);
   }
   for (const [p, L] of [['prod', PROD_COS], ['ani', ANIME_COS]]) {
-    const C = L.map((x, i) => srCo(`${p}:${i}`)).filter(Boolean);
-    if (C.length) h += srSec(CO_KIND_N[p], C.length) + `<div class="pbn-list">${C.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
+    const C = mix(p, L.map((x, i) => srCo(`${p}:${i}`)).filter(Boolean));
+    if (C.length) O.push([CO_KIND_N[p], C]);
   }
   //   v348: 방송사 · 애니 · 영화 채널 · OTT · 배급사
   for (const chs of [['tv'], ['ani_tv', 'mov_tv'], ['ott'], ['film']]) {
     const C = DISTRIBUTORS.filter(D => chs.includes(D.ch)).map(D => srCo('dist:' + D.id)).filter(Boolean).sort((a, b) => b.tier - a.tier);
-    if (C.length) h += srSec(chs.map(x => SR_DIST_N[x]).join(' · '), C.length) + `<div class="pbn-list">${C.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
+    if (C.length) O.push([chs.map(x => SR_DIST_N[x]).join(' · '), C]);
   }
   //   v345: 학원 · 인강 회사
   for (const kd of ['acad', 'ol']) {
     const C = TU_COS.map((x, i) => x.kind === kd ? srCo('tu:' + i) : null).filter(Boolean).sort((a, b) => b.tier - a.tier);
-    if (C.length) h += srSec(CO_KIND_N[kd], C.length) + `<div class="pbn-list">${C.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
+    if (C.length) O.push([CO_KIND_N[kd], C]);
   }
+  return O;
+}
+function srCosHTML(s) {
+  let h = '';
+  for (const [n, L] of srCoSecs(s)) h += srSec(n, L.length) + `<div class="pbn-list">${L.map(c => srCRow(c, srCSub(s, c))).join('')}</div>`;
   //   v354: 문 닫은 회사 (최근 40곳 — worldco.js wcoChPush). 목록 맨 아래 접힌 칸 (사용자: "3. 2")
   const Ch = typeof wcoOn === 'function' && wcoOn(s) ? (s.w.Ch || []).slice().reverse() : [];
-  if (Ch.length) h += `<details class="sr-ch"${UI.srChOpen ? ' open' : ''}><summary class="sec-h">문 닫은 회사 <span class="n">${Ch.length}</span></summary><div class="pbn-list">${Ch.map(e => `<button type="button" class="pbn" data-src="ch:${e.i}"><span class="pav sr-ic">🏚️</span><span class="pbn-b"><b>${U.esc(e.n)}</b><span class="pbn-s">${U.esc(srChSub(e))}</span></span></button>`).join('')}</div></details>`;
+  if (Ch.length) h += `<details class="sr-ch"${UI.srChOpen ? ' open' : ''}><summary class="sec-h">문 닫은 회사 <span class="n">${Ch.length}</span></summary><div class="pbn-list">${Ch.map(srChRow).join('')}</div></details>`;
   return h;
 }
 // 문 닫은 회사 한 줄 · 카드 (실제 기록만 — 뜻 풀이는 백과사전)
 const SR_CH_WHY = { bk: '파산', em: '소속이 없어 문 닫음' };
 function srChKn(e) { return e.fn || CO_KIND_N[e.kd] || e.kd; } // v357: 내가 세운 회사는 내 회사 분야 이름 (fn — 레이블 등)
+function srChRow(e) { return `<button type="button" class="pbn" data-src="ch:${e.i}"><span class="pav sr-ic">🏚️</span><span class="pbn-b"><b>${U.esc(e.n)}</b><span class="pbn-s">${U.esc(srChSub(e))}</span></span></button>`; }
 function srChSub(e) { return [srChKn(e), SR_SIZE[e.t], `${e.y0}~${e.y1}년`, SR_CH_WHY[e.why] || '문 닫음'].filter(Boolean).join(' · '); }
 function srChHTML(s, i) {
   const e = (s.w && s.w.Ch || []).find(x => x.i === i);
@@ -304,6 +362,7 @@ function srCHTML(s, k) {
   if (/^ch:\d+$/.test(k)) return srChHTML(s, +k.slice(3)); // v354: 문 닫은 회사
   const c = srCo(k);
   if (!c) return `<p class="empty">기록이 없어요.</p>`;
+  if (c.me) return srMeCHTML(s, c); // v360: 내가 세운 회사
   const a = c.a, kn = c.kind === 'dist' ? SR_DIST_N[c.ch] : CO_KIND_N[c.kind] || c.kind, R = [['분야', c.g ? `${kn} (${c.g})` : kn], ['크기', SR_SIZE[c.tier] || '-']];
   if (c.mkt) R.push(['시장', SR_MKT[c.mkt] || c.mkt]);
   if (c.con) R.push(['특징', c.con]);
@@ -323,23 +382,59 @@ function srCHTML(s, k) {
     if (M && wOn(s)) for (const tk of Object.keys(M)) for (const i of tpTrIds(M, tk)) { const r = s.w.P[i]; if (r && r.ag === a.id && r.tk === tk && r.st !== 2) TT.push([i, tk]); }
     if (TT.length) h += srSec('트레이너', TT.length) + `<div class="pbn-list">${TT.map(([i, tk]) => srPRow(s, i, `${srSkN(tk)} 트레이너`)).join('')}</div>`;
   }
+  //   v360: 내가 맡은 회사는 지금 내 회사 명단 (연습생 · 직원 · 소속 팀 — 맡는 동안 세계 기록에는 없다)
+  const mt = typeof wcoMineT === 'function' ? wcoMineT(s, k) : null;
+  if (mt) h += srMeSecs(s, mt, coMainF(mt));
   if (a && npcOn(s)) { const N = s.npc.L.filter(n => n.ag === a.n); if (N.length) h += srSec(a.kind === 'cp' ? '소속 작가' : '소속 업계 인물 · 팀', N.length) + `<div class="pbn-list">${N.map(srNRow).join('')}</div>`; }
-  //   v355: 제휴 학교 수 / 한도 · 맺은 해
-  if (schOn(s)) { const SC = Object.values(s.w.S).filter(sc => (sc.pa || []).includes(k)), sl = typeof wcoSlot === 'function' && wcoSlot(k), cl = sl && typeof schPaCoLim === 'function' ? schPaCoLim(sl) : 0; if (SC.length || cl) h += srSec('제휴 학교', cl ? `${SC.length} / ${cl}` : SC.length) + (SC.length ? `<div class="pbn-list">${SC.map(sc => srSRow(sc, [SR_TIER[schTier(sc)], `명성 ${Math.round(sc.fm)}`, sc.pm && sc.pm[k] ? `${sc.pm[k][0]}년 제휴` : ''].filter(Boolean).join(' · '))).join('')}</div>` : ''); }
+  //   v355: 제휴 학교 수 / 한도 · 맺은 해 (v360: 내가 맡은 회사는 위 내 회사 명단에)
+  if (!mt) { const sl = typeof wcoSlot === 'function' && wcoSlot(k); h += srPaSec(s, k, sl && typeof schPaCoLim === 'function' ? schPaCoLim(sl) : 0); }
   return h + `</div>`;
+}
+
+// ── v360: 내가 세운 회사 카드 (세계 회사 카드와 같은 꼴 — 기획서 후반부 6-3. 세계 회사의 최근 행보 · 특징처럼 내 회사에 없는 줄은 뺀다) ──
+//   '재정' 탭은 맡은 회사와 같게 자본금 · 한 달 고정비 (v347 답 — 자세한 장부는 회사 창)
+function srMeY0(s, t, f) { const F = t.f[f]; return f === coMainF(t) && t.founded ? t.founded : s.birthYear + Math.floor((s.birthMonth + (F.since != null ? F.since : s.t)) / 12); }
+function srMeCHTML(s, c) {
+  const { t, f } = c.me, F = t.f[f], C = coCeo(t, f), cp = C ? ceoP(s, C) : null, p = me(s), ft = UI.srCt === 'f';
+  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏢</span><div><div class="pi-name">${U.esc(c.n)}</div><div class="pi-sub">${U.esc([c.kn, SR_SIZE[c.tier], c.tag].filter(Boolean).join(' · '))}</div></div></div>`;
+  h += `<div class="ap-row pf-tabs">${[['c', '회사'], ['f', '재정']].map(([x, n]) => `<button type="button" class="ap-tab${(ft ? 'f' : 'c') === x ? ' on' : ''}" data-srct="${x}">${n}</button>`).join('')}</div>`;
+  if (ft) return h + infoTable([['자본금', (F.money || 0) >= 0 ? fmtWon(F.money || 0) : `빚 ${fmtWon(-F.money)}`], ['한 달 고정비', fmtWon(coFixed(s, t, f))]]) + `</div>`;
+  const R = [['분야', c.kn], ['크기', SR_SIZE[c.tier] || '-'], ['시장', SR_MKT.kr], ['평판', `${wcoRepW(F.rep || 0)} · ${Math.round(F.rep || 0)}`], ['운영 성향', WCO_TD[coFieldTd(s, t, f)] || '-'], ['세운 해', `${srMeY0(s, t, f)}년`], ['대표', cp ? `${cp.name} (CEO)` : p ? p.name : '-']];
+  if (f !== coMainF(t)) R.push(['모회사', t.name]);
+  h += infoTable(R) + srMeSecs(s, t, f);
+  return h + `</div>`;
+}
+// 내 회사 명단 (분야 f): 연습생 · 트레이너 · 헤드헌터 · 마케터 · 그 밖의 직원 · 소속 그룹 · 밴드 · 레이블 음악가 · 크리에이터 · 제휴 학교
+function srMeSecs(s, t, f) {
+  let h = '';
+  const TR = coTrainees(s, null, f);
+  if (TR.length) h += srSec('연습생', `${TR.length}명 (여 ${TR.filter(x => x.g === '여').length} · 남 ${TR.filter(x => x.g !== '여').length})`) + `<div class="pbn-list">${TR.map(x => srPRow(s, x.id)).join('')}</div>`;
+  const ST = coStaff(s, null, f);
+  if (ST.length) h += srSec('직원', ST.length) + `<div class="pbn-list">${ST.map(x => srPRow(s, x.id, CO_JOBS[x.co.job] || x.job || '')).join('')}</div>`;
+  const G = (t.groups || []).filter(g => coGF(g) === f);
+  if (G.length) h += srSec(f === 'label' ? '소속 음악가' : '소속 팀', G.length) + `<ul class="sr-ul">${G.map(g => `<li>${U.esc(`「${g.name}」 · ${coP(s, g.members).length}명${g.debuted ? '' : ' · 데뷔 전'}`)}</li>`).join('')}</ul>`;
+  if (f === 'mcn') { const CR = coCrs(s); if (CR.length) h += srSec('크리에이터', CR.length) + `<div class="pbn-list">${CR.map(x => srPRow(s, x.id)).join('')}</div>`; }
+  h += srPaSec(s, schMeKey(s, t, f), SCH_PA_ME[f] ? SCH_PA.co[coTier(t, f)] || 0 : 0);
+  return h;
+}
+// 제휴 학교 (회사 카드 — 세계 · 내 회사 같은 꼴): 제휴 학교 수 / 한도 · 맺은 해
+function srPaSec(s, k, cl) {
+  if (!k || !schOn(s)) return '';
+  const SC = Object.values(s.w.S).filter(sc => (sc.pa || []).includes(k));
+  if (!SC.length && !cl) return '';
+  return srSec('제휴 학교', cl ? `${SC.length} / ${cl}` : SC.length) + (SC.length ? `<div class="pbn-list">${SC.map(sc => srSRow(sc, [SR_TIER[schTier(sc)], `명성 ${Math.round(sc.fm)}`, sc.pm && sc.pm[k] ? `${sc.pm[k][0]}년 제휴` : ''].filter(Boolean).join(' · '))).join('')}</div>` : '');
 }
 
 // ── 창 ──
 function panel_search() {
-  const s = S, tab = UI.srTab || 'p', St = UI.srSt || [], cur = St[St.length - 1];
-  let h = `<h2>🔍 검색</h2><div class="ap-row pf-tabs">${[['p', '사람'], ['s', '학교'], ['c', '회사']].map(([k, n]) => `<button type="button" class="ap-tab${tab === k ? ' on' : ''}" data-srtab="${k}">${n}</button>`).join('')}</div>`;
+  const s = S, St = UI.srSt || [], cur = St[St.length - 1];
+  let h = `<h2>🔍 검색</h2>`;
   if (cur) {
-    h += `<button type="button" class="btn sm ghost back-btn" data-srback>← ${St.length > 1 ? '뒤로' : '목록'}</button>`;
+    h += `<button type="button" class="btn sm ghost back-btn" data-srback>← ${St.length > 1 ? '뒤로' : '검색'}</button>`;
     h += cur.k === 'p' ? srPHTML(s, cur.id) : cur.k === 'n' ? srNHTML(s, cur.id) : cur.k === 's' ? srSHTML(s, cur.id) : srCHTML(s, cur.id);
     return h;
   }
-  if (tab === 'p') return h + `<input id="sr-q" class="search" placeholder="이름 (예: 김민)" value="${U.esc(UI.srQ || '')}" autocomplete="off"><div id="sr-res">${srResHTML(s, UI.srQ)}</div>`;
-  return h + (tab === 's' ? srSchoolsHTML(s) : srCosHTML(s));
+  return h + `<input id="sr-q" class="search" placeholder="이름" value="${U.esc(UI.srQ || '')}" autocomplete="off"><div id="sr-res">${srResHTML(s)}</div>`;
 }
 // v354: 문 닫은 회사 칸을 펼친 채로 두기 (카드를 보고 돌아와도 — toggle은 거품이 없어 잡는 단계에서)
 document.addEventListener('toggle', e => { const L = e.target && e.target.classList; if (L && L.contains('sr-ph')) UI.srPhOpen = e.target.open; else if (L && L.contains('sr-ch')) UI.srChOpen = e.target.open; }, true); // v355: 학교 카드의 지난 제휴 칸도
@@ -348,24 +443,25 @@ document.addEventListener('input', e => {
   if (!e.target || e.target.id !== 'sr-q' || UI.overlay !== 'search' || !S) return;
   UI.srQ = e.target.value;
   const b = document.getElementById('sr-res');
-  if (b) b.innerHTML = srResHTML(S, UI.srQ);
+  if (b) b.innerHTML = srResHTML(S);
 });
 document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)
   const pb = e.target && e.target.closest ? e.target.closest('[data-panel="search"]') : null;
-  if (pb) { UI.srSt = []; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length && (UI.srTab || 'p') === 'p') srFocus(); }, 0); return; }
-  const t = e.target && e.target.closest ? e.target.closest('[data-srtab],[data-srp],[data-srn],[data-srs],[data-src],[data-srback],[data-srct]') : null;
+  if (pb) { UI.srSt = []; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length) srFocus(); }, 0); return; }
+  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-src],[data-srback],[data-srct]') : null;
   if (!t || UI.overlay !== 'search' || !S) return;
   const d = t.dataset;
-  if (d.srtab) { UI.srTab = d.srtab; UI.srSt = []; }
+  if (d.srcat) { UI.srCat = d.srcat; UI.srSt = []; }
   else if (d.srct) UI.srCt = d.srct;
   else if (d.srback != null) UI.srSt = (UI.srSt || []).slice(0, -1);
   else {
-    const k = d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : 'c';
-    UI.srSt = (UI.srSt || []).concat({ k, id: d.srp || d.srn || d.srs || d.src }).slice(-SR.st);
+    const k = d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : 'c', id = d.srp || d.srn || d.srs || d.src;
+    UI.srSt = (UI.srSt || []).concat({ k, id }).slice(-SR.st);
+    UI.srRec = [{ k, id }].concat((UI.srRec || []).filter(x => !(x.k === k && x.id === id))).slice(0, SR.recN); // v360: 최근에 본 카드
     UI.srCt = 'c';
   }
   renderPanel();
   const c = document.getElementById('pcard'); if (c) c.scrollTop = 0;
-  if (!UI.srSt.length && (UI.srTab || 'p') === 'p') srFocus();
+  if (!UI.srSt.length) srFocus();
 });
