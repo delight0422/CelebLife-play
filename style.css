@@ -1800,6 +1800,7 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 /* 직업 활동 박스: 결과를 기다리는 지원 (누르는 줄이 아니다) */
 .trk.wait { cursor: default; }
 .ap-note { margin: 0 0 var(--sp-2); }
+.ap-aud { margin: 0 0 var(--sp-2); font-weight: 600; color: var(--ink); } /* v362: 이달 공개 오디션 한 줄 */
 
 /* ───── v239: 새 메인 화면 (게임 화면 틀) ─────
    한 화면(1600×900)에 맞춰 짜고, 창 크기에 맞게 통째로 줄이거나 키운다 (ui.js g2Fit). 좁은 화면(1150px 이하)은 위에서 아래로 쌓는다

@@ -92,12 +92,12 @@ CAREERS.dancer = {
 // v207: 댄스팀 특징 (CO_FOCUS.dance). 힙합 댄스팀은 센 인상을 좋아한다
 function dcAudP(s, ag) { const t = s.tracks.dancer; return audP(coFocus(s, 'dance', ag.con, dancerScore(s, 'back')) + dancerAgeAdj(age(s)) + pm(s, 'audition', 0) + (trackOn(s, 'dancer') ? DANCER_POW[t.tier] * 2 : 0), ag.thr); }
 for (const ag of dancerCrews()) JOB_APPLY.push({
-  id: 'dancer_' + ag.id, trk: 'dancer', g: '🕺 댄서', get n() { return `${ag.n} 입단 오디션`; }, get tag() { return agTag(ag); },
+  id: 'dancer_' + ag.id, aud: ag, trk: 'dancer', g: '🕺 댄서', get n() { return `${ag.n} 입단 오디션`; }, get tag() { return agTag(ag); },
   show: s => !(trackOn(s, 'dancer') && s.tracks.dancer.crew) && age(s) >= 15 && age(s) <= 35,
   h: s => `합격 가능성 ${fmtPct(dcAudP(s, ag))} · 결과는 다음 달`,
-  ok: s => !dancerBlock(s) && !agencyContract(s) && !(s.cd['daud_' + ag.id] > s.t) && !hasQ(s, 'dc_aud'),
-  why: s => dancerBlock(s) || contractWhy(s) || (s.cd['daud_' + ag.id] > s.t ? '같은 팀은 1년 뒤에 다시 볼 수 있다' : '다른 오디션 결과를 기다리는 중'),
-  run: s => { s.cd['daud_' + ag.id] = s.t + 12; queueEv(s, 'dc_aud', 1, { ag: ag.id, p: dcAudP(s, ag) }); return `${ag.n} 입단 오디션을 봤다.`; },
+  ok: s => !dancerBlock(s) && !agencyContract(s) && !hasQ(s, 'dc_aud'),
+  why: s => dancerBlock(s) || contractWhy(s) || '다른 오디션 결과를 기다리는 중',
+  run: s => { audMark(s, ag); queueEv(s, 'dc_aud', 1, { ag: ag.id, p: dcAudP(s, ag) }); return `${ag.n} 입단 오디션을 봤다.`; },
 });
 JOB_APPLY.push({
   id: 'dancer_free', trk: 'dancer', g: '🕺 댄서', n: '프리랜서 댄서로 시작하기',

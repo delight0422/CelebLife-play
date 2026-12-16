@@ -211,6 +211,35 @@ function aaBlock(s, a) {
   if (a.id === 'var_guest' && trackOn(s, 'vidol')) return '버츄얼 아이돌은 얼굴이 나오는 방송에 나갈 수 없다';
   return '';
 }
+// ── v362: 공개 오디션 달 (14-7) ──
+// 사용자 (2026-12-16): 회사마다 오디션을 여는 달을 정하고, 다시 지원하는 기다림은 없앤다 — "대신 매달 지원 가능한 곳을 한 곳으로 줄여줘. 다른 실제 사람들한테도 적용해서 대형이 많은 달에는 사리는 식의 전략적 플레이도 필요하도록"
+//   AUD_PM: 상반기 달 (하반기는 +6). 5 · 11월은 교내 연합 오디션 달이라 뺀다 (school.js SCH_AU)
+//   음악 · 버츄얼 · 배우(모델) 소속사 · 댄스팀마다 하나. 같은 나라 · 분야 · 크기 안에서 고르게 (가장 적은 짝부터, 같으면 세계마다 정한 난수 — 켄고 기획)
+//   s.w.aum: { 회사 번호: [달, 회사 이름] } — 회사가 생길 때가 아니라 처음 쓸 때 정한다 (새로 생긴 회사 · 같은 자리에 이름이 다른 새 회사도 여기서 한 번에)
+const AUD_PM = [1, 2, 3, 4, 6], AUD_KD = new Set(['music', 'vtuber', 'actor', 'dance']);
+function audMap(s) {
+  if (typeof wOn !== 'function' || !wOn(s)) return null;
+  const M = s.w.aum = s.w.aum || {};
+  if (AGENCIES.every(a => !AUD_KD.has(a.kind) || a.off || (M[a.id] && M[a.id][1] === a.n))) return M;
+  for (const id in M) { const a = AG[id]; if (!a || a.off || M[id][1] !== a.n) delete M[id]; }
+  const grp = a => `${a.mkt}|${a.kind}|${a.tier}`, cnt = {}, C0 = () => AUD_PM.map(() => 0);
+  for (const id in M) (cnt[grp(AG[id])] = cnt[grp(AG[id])] || C0())[AUD_PM.indexOf(M[id][0])]++;
+  const add = AGENCIES.filter(a => AUD_KD.has(a.kind) && !a.off && !M[a.id]).sort((p, q) => q.tier - p.tier || (p.id < q.id ? -1 : 1));
+  npcSeeded(`${s.w.id}:aum:${add.map(a => a.id).join(',')}`, () => {
+    for (const a of add) { const C = cnt[grp(a)] = cnt[grp(a)] || C0(), lo = Math.min(...C), i = U.pick(AUD_PM.map((m, j) => j).filter(j => C[j] === lo)); C[i]++; M[a.id] = [AUD_PM[i], a.n]; }
+  });
+  return M;
+}
+//   세계가 없는 저장 (시험 등): 회사 번호로 정한 달
+function audM(s, a) { const M = audMap(s), e = M && M[a.id]; if (e) return e[0]; let h = 0; for (const c of String(a.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AUD_PM[h % AUD_PM.length]; }
+function audOpen(s, a) { const m = audM(s, a), c = calM(s) + 1; return c === m || c === m + 6; }
+function audNext(s, a) { const m = audM(s, a), c = calM(s) + 1; return c < m ? m : c < m + 6 ? m + 6 : m; } // 이달이 아닌 다음 오디션 달
+function audMonTxt(s, a) { const m = audM(s, a); return `${m}·${m + 6}월`; }
+// 주인공: 그 회사의 달이 아니면 · 이달 다른 공개 오디션에 이미 지원했으면 (7종 통틀어 한 곳 — s.audLast: 마지막으로 지원한 달 · 회사)
+function audWhy(s, a) { if (!audOpen(s, a)) return `다음 오디션: ${audNext(s, a)}월`; const L = s.audLast; return L && L.t === s.t ? `이달은 ${L.n}에 지원했다` : ''; }
+function audMark(s, a) { s.audLast = { t: s.t, id: a.id, n: a.n }; }
+// 내 회사 아이돌 오디션인데 아직 그달 지원자를 배정받지 않은 것 (npc.js tpAudRound가 d.pre를 적는다 · 한 번 뜬 창 (re · ids)은 빼고)
+function audUnassigned(q) { return q.id === 'co_aud' && !q.re && !!q.d && q.d.kind === 'idol' && !q.d.pre && !q.d.ids; }
 // 모든 직업 지원 · 한 번 하는 지원에 자숙과 겸직 규칙(한 번 하는 지원은 주인 조건도)을 씌운다. 모든 직업 파일이 JOB_APPLY · ACT_APPLY를 채운 뒤 ui.js가 한 번 부른다
 // (자숙은 원래 scandal.js에서 씌웠는데, scandal.js보다 뒤에 읽는 직업 파일의 지원은 빠져 있었다)
 function gateApplies() {
@@ -225,8 +254,12 @@ function gateApplies() {
     const pg = s => matRest(s); // v258: 산후조리 중에도
     // v237: 업계 냉대가 걸린 직업의 지원은 막지 않고, 합격 점수만 깎는다 (설명 글의 합격 가능성 · 지원할 때 굴리는 가능성 모두. COLD_AUD → music.js audP)
     if (job && a.trk) { const h = a.h, run = a.run, cw = f => function (s) { const c = coldSc(s, a.trk, 1.5); if (!c) return f.call(a, s); const p0 = COLD_AUD; COLD_AUD = c; try { return f.call(a, s); } finally { COLD_AUD = p0; } }; if (typeof h === 'function') { const h2 = cw(h); a.h = s => { const x = h2(s); return coldK(s, a.trk) ? `${x ? x + ' · ' : ''}업계 분위기가 싸늘하다` : x; }; } if (typeof run === 'function') a.run = cw(run); }
-    a.ok = s => !off() && !s.hiatus && !pg(s) && !jb(s) && (!ok || ok(s));
-    a.why = s => s.hiatus ? `자숙 중이다 (${s.hiatus.left}개월 남음)` : pg(s) ? matWhy(s) : jb(s) || (why ? why(s) : '');
+    //   v362: 공개 오디션 (aud: 그 회사 — 아이돌 · 밴드 연습생 · 솔로 · 버츄얼 · 댄스팀 입단 · 배우 · 모델)은 그 회사의 달에만, 한 달에 한 곳 (audWhy)
+    //     ok0: 달 · 한 곳을 빼고 본 것 (구직활동에 닫힌 공개 오디션도 '다음 오디션: N월'로 보이게 · 새로 지원할 수 있게 된 곳 알림)
+    const au = a.aud, ok0 = s => !off() && !s.hiatus && !pg(s) && !jb(s) && (!ok || ok(s));
+    if (au) a.ok0 = ok0;
+    a.ok = s => ok0(s) && !(au && audWhy(s, au));
+    a.why = s => s.hiatus ? `자숙 중이다 (${s.hiatus.left}개월 남음)` : pg(s) ? matWhy(s) : jb(s) || (au && (!ok || ok(s)) ? audWhy(s, au) : why ? why(s) : '');
   }
 }
 // 지금부터 m개월 뒤가 몇 년 몇 월인지
@@ -1209,7 +1242,8 @@ function pullDue(s) { let bi = -1; for (let i = 0; i < s.queue.length; i++) { co
 function pullNow(s) {
   if (s.dormWas != null) dormCheck(s);
   for (let n = 0; n < 40 && !s.pending && !s.ended; n++) {
-    let i = s.queue.findIndex(q => NOW_EVS.has(q.id) && q.at <= s.t);
+    //   v362: 한 달 처리 중 (PULL_MID — 전문 CEO가 창을 고를 때 등)에는 아직 지원자를 배정받지 않은 내 회사 아이돌 오디션 (co_aud)을 꺼내지 않는다 — 풀 (tpMonth — npc.js tpAudRound) 뒤에 (조언자)
+    let i = s.queue.findIndex(q => NOW_EVS.has(q.id) && q.at <= s.t && !(PULL_MID && audUnassigned(q)));
     if (i < 0 && !PULL_MID) i = pullDue(s);
     // v252: 줄 선 창을 다 봤으면 이번 달 고정 사건 (돌려 둔 창(re)이 있으면 그것부터 — pullBack)
     if (i < 0 && !PULL_MID && !s.queue.some(q => q.re && q.at <= s.t) && fixedNext(s)) { autoEvs(s); continue; }

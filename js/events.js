@@ -616,7 +616,7 @@ E({
   id: 'scout_panel', cd: 24, p: 0.02, cat: '배움', title: '오디션 심사 자리',
   cond: s => age(s) >= 17 && !s.army && !has(me(s), 'scout') && skAsk(s, 'scout') && !!artistContract(s),
   init(s, d) { d.ag = artistContract(s); },
-  text: (s, d) => `${josa(d.ag, '이가')} 신인 오디션을 연다. 선배로서 심사석 뒤에 앉아 지원자들을 같이 봐 달라고 한다.`,
+  text: (s, d) => `${josa(d.ag, '이가')} 신인 지원 영상을 심사한다. 선배로서 심사석 뒤에 앉아 같이 봐 달라고 한다.`, // v362: 공개 오디션은 회사마다 정한 달에만 열려서 (game.js AUD_PM)
   ch: (s, d) => [
     { t: '같이 본다', f: s => '하루 종일 지원자들을 보며 점수를 매겼다. 누가 될지 조금씩 보이기 시작했다.' + learnMe(s, 'scout') + fx(s, { stress: 2 }) },
     { t: '연습이 바쁘다고 한다', f: s => { skDecline(s, 'scout'); return '연습이 바쁘다며 사양했다.'; } },

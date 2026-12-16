@@ -2162,6 +2162,15 @@ function apP(s, a) {
   const h = (a.h ? a.h(s) : '').replace(/(수익의|몫) \d+%/g, ''), m = h.match(/\d+(?=%)/g);
   return m ? Math.max(...m.map(Number)) / 100 : 1;
 }
+// v362: 구직활동에 보이는 것 — 지금 지원할 수 있는 곳 + 그 달이 아니라서 (또는 이달 다른 곳에 지원해서) 닫힌 공개 오디션 (game.js gateApplies ok0)
+function apVis(s, a) { return !!a.ok(s) || !!(a.ok0 && a.ok0(s)); }
+// v362: 이달 공개 오디션을 여는 회사 수 (회사 종류마다 — 지금 구직활동에 보이는 공개 오디션만)
+function apAudLine(s, list) {
+  const by = {};
+  for (const a of list) if (a.aud && apVis(s, a) && audOpen(s, a.aud)) (by[apCoOf(a).ty] = by[apCoOf(a).ty] || new Set()).add(a.aud.id);
+  const L = AP_CO_TY.filter(([ty]) => by[ty]).map(([ty, , tn]) => `${tn} ${by[ty].size}곳`);
+  return L.length ? `<p class="hint ap-aud">이달 공개 오디션 (${calM(s) + 1}월) · ${L.join(' · ')}</p>` : '';
+}
 function apSorted(s, L) {
   const ok = L.filter(a => a.ok(s)), no = L.filter(a => !a.ok(s));
   return ok.map((a, i) => [a, apP(s, a), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]).concat(no);
@@ -2171,21 +2180,22 @@ function panelApplyJob() {
   // v206: 지금 지원할 수 없는 곳은 보이지 않는다 (조건은 백과사전에). 숫자는 (지금 지원 가능 / 전체)
   const s = S, list = jobApplies(s), view = UI.apForce || UI.apView || 'co';
   let h = `${UI.apjFrom ? '<button class="btn sm ghost back-btn" data-dictback>← 백과사전</button>' : ''}<h2>📝 구직활동 <button type="button" class="btn sm ghost ren-btn" data-tstab="tal" data-skfrom="applyjob">🎯 재능/특기 보기</button></h2><p class="hint ap-note">${list.some(a => !a.ok(s)) ? `지금 지원 불가능한 곳: ${list.filter(a => !a.ok(s)).length}곳 · ` : ''}직업마다 필요한 나이 · 특기는 백과사전에 있다. <button type="button" class="btn sm primary ren-btn" data-apdict>📚 지원 조건 보기</button></p><div class="ap-row pf-tabs">${[['co', '🏢 회사별'], ['job', '💼 직업별']].map(([k, n]) => `<button class="ap-tab ${view === k ? 'on' : ''}" data-apview="${k}">${n}</button>`).join('')}</div>`
-    + `<p class="p-intro">${view === 'co' ? '회사 종류를 누르면 회사가 나오고, 회사를 누르면 그 회사에 지원할 수 있는 자리가 나온다. 회사 없이 혼자 시작하는 일은 맨 위 \'무소속\'에 분야별로 있다.' : '분야를 누르면 직업이 나오고, 직업을 누르면 그 바로 아래에 지원할 수 있는 곳이 나온다. 직업 옆 숫자는 지금 바로 지원할 수 있는 곳의 수다.'}<br>지금 지원할 수 있는 곳만 보인다. 괄호 안은 (지금 지원 가능 / 전체). 직업은 ${JOB_CAP}개까지 같이 할 수 있다.</p>`;
+    + `<p class="p-intro">${view === 'co' ? '회사 종류를 누르면 회사가 나오고, 회사를 누르면 그 회사에 지원할 수 있는 자리가 나온다. 회사 없이 혼자 시작하는 일은 맨 위 \'무소속\'에 분야별로 있다.' : '분야를 누르면 직업이 나오고, 직업을 누르면 그 바로 아래에 지원할 수 있는 곳이 나온다. 직업 옆 숫자는 지금 바로 지원할 수 있는 곳의 수다.'}<br>지금 지원할 수 있는 곳과 공개 오디션이 열릴 곳이 보인다. 괄호 안은 (지금 지원 가능 / 전체). 직업은 ${JOB_CAP}개까지 같이 할 수 있다.</p>`;
   UI.apjOpen = UI.apjOpen || {};
-  if (!list.some(a => a.ok(s))) return h + `<div class="empty">지금 지원할 수 있는 곳이 없다. 위의 '📚 지원 조건 보기'를 누르면 직업마다 조건이 나온다.</div>`;
+  if (!list.some(a => apVis(s, a))) return h + `<div class="empty">지금 지원할 수 있는 곳이 없다. 위의 '📚 지원 조건 보기'를 누르면 직업마다 조건이 나온다.</div>`;
+  h += apAudLine(s, list);
   if (view === 'co') return h + apCoHTML(s, list);
   for (const [cid, cn] of APPLY_CATS) {
-    const all = list.filter(a => applyCatOf(a) === cid), items = all.filter(a => a.ok(s));
+    const all = list.filter(a => applyCatOf(a) === cid), items = all.filter(a => apVis(s, a));
     if (!items.length) continue;
-    const okAll = items.length;
+    const okAll = items.filter(a => a.ok(s)).length;
     // 분야: 처음에는 접어 둔다 (직업을 골라 둔 분야는 펼친 채로)
     const sel = UI.apTab[cid], open = UI.apjOpen[cid] != null ? UI.apjOpen[cid] : !!sel;
     h += `<div class="ap-cat"><button class="ap-cat-h ap-tog" data-apjcat="${cid}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${cn}<span class="hint">(${okAll}/${all.length})</span></button>`;
     if (!open) { h += `</div>`; continue; }
     // 직업별 탭: 아티스트 줄, 스태프 줄
     const groups = [];
-    for (const a of all) { const gn = a.g || '기타'; let g = groups.find(x => x.n === gn); if (!g) groups.push(g = { n: gn, side: applySideOf(a), items: [], all: [] }); g.all.push(a); if (a.ok(s)) g.items.push(a); }
+    for (const a of all) { const gn = a.g || '기타'; let g = groups.find(x => x.n === gn); if (!g) groups.push(g = { n: gn, side: applySideOf(a), items: [], all: [] }); g.all.push(a); if (apVis(s, a)) g.items.push(a); }
     for (let i = groups.length - 1; i >= 0; i--) if (!groups[i].items.length) groups.splice(i, 1);
     for (const [side, sn] of [['artist', '아티스트'], ['staff', '스태프'], ['biz', '']]) {
       const gs = groups.filter(g => g.side === side);
@@ -2223,7 +2233,7 @@ function apSize(s, a) {
   return '';
 }
 // 크기 묶음 안에서는 꼬리표의 '중형 · '을 뗀다 (묶음 이름과 겹친다)
-function apJobRow(s, a, inSz) { const tag = inSz ? String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, '') : a.tag, ok = !!a.ok(s); return actRow({ t: a.n, tag, h: a.h ? a.h(s) : '', ok, why: a.why ? a.why(s) : '', btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' }); }
+function apJobRow(s, a, inSz) { let tag = inSz ? String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, '') : a.tag; const ok = !!a.ok(s); if (a.aud) tag = `오디션 ${audMonTxt(s, a.aud)}${tag ? ' · ' + tag : ''}`; /* v362: 직업별 보기엔 회사 줄이 없어서 자리 줄에 */ return actRow({ t: a.n, tag, h: a.h ? a.h(s) : '', ok, why: a.why ? a.why(s) : '', btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' }); }
 function apSizeList(s, g) {
   const free = g.items.filter(a => !apSize(s, a));
   let h = free.length ? `<div class="ap-list">${apSorted(s, free).map(a => apJobRow(s, a)).join('')}</div>` : '';
@@ -2232,7 +2242,7 @@ function apSizeList(s, g) {
     const L = g.items.filter(a => apSize(s, a) === sz);
     if (!L.length) continue;
     const key = `${g.n}|${sz}`, open = !!UI.apSz[key], N = (g.all || g.items).filter(a => apSize(s, a) === sz).length;
-    h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apsz="${U.esc(key)}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${sz}<span class="hint">(${L.length}/${N})</span></button>${open ? `<div class="ap-list">${apSorted(s, L).map(a => apJobRow(s, a, true)).join('')}</div>` : ''}</div>`;
+    h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apsz="${U.esc(key)}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${sz}<span class="hint">(${L.filter(a => a.ok(s)).length}/${N})</span></button>${open ? `<div class="ap-list">${apSorted(s, L).map(a => apJobRow(s, a, true)).join('')}</div>` : ''}</div>`;
   }
   return h;
 }
@@ -2276,10 +2286,11 @@ function apCoRow(s, a, pos, spec) { const ok = !!a.ok(s); let tag = String(a.tag
 function apCoHTML(s, list) {
   UI.apcTy = UI.apcTy || {}; UI.apcCo = UI.apcCo || {};
   const by = {};
-  for (const a of list) { const c = apCoOf(a); c.ok = !!a.ok(s); (by[c.ty] = by[c.ty] || []).push([a, c]); }
-  const okN = L => L.filter(x => x[1].ok).length, frac = L => `(${okN(L)}/${L.length})`, szI = sz => ['대형', '중형', '소형'].indexOf(sz) + 1 || 4;
+  for (const a of list) { const c = apCoOf(a); c.ok = !!a.ok(s); c.vis = c.ok || apVis(s, a); (by[c.ty] = by[c.ty] || []).push([a, c]); }
+  //   v362: 닫힌 공개 오디션도 보인다 (visN — 펼칠지는 보이는 것으로, 괄호 숫자는 지금 지원할 수 있는 것으로)
+  const okN = L => L.filter(x => x[1].ok).length, visN = L => L.filter(x => x[1].vis).length, frac = L => `(${okN(L)}/${L.length})`, szI = sz => ['대형', '중형', '소형'].indexOf(sz) + 1 || 4;
   // 지금 지원할 수 있는 자리만, 합격 가능성 순으로
-  const rows = (L, spec) => { const K = L.filter(x => x[1].ok); return `<div class="ap-list">${apSorted(s, K.map(x => x[0])).map(a => apCoRow(s, a, K.find(x => x[0] === a)[1].pos, spec)).join('')}</div>`; };
+  const rows = (L, spec) => { const K = L.filter(x => x[1].vis); return `<div class="ap-list">${apSorted(s, K.map(x => x[0])).map(a => apCoRow(s, a, K.find(x => x[0] === a)[1].pos, spec)).join('')}</div>`; };
   let h = '';
   // v212: 무소속 — 회사 없이 혼자 시작하는 일 (인디 · 프리랜서 · 채널 열기 등). 회사 종류 아래가 아니라 맨 위에 따로, 분야(음악 · 방송·영상 등)마다
   { const F = [].concat(...Object.values(by)).filter(x => x[1].free);
@@ -2294,24 +2305,25 @@ function apCoHTML(s, list) {
       h += `</div>`;
     } }
   for (const [ty, ic, tn] of AP_CO_TY) {
-    const L = (by[ty] || []).filter(x => !x[1].free); if (!okN(L)) continue;
+    const L = (by[ty] || []).filter(x => !x[1].free); if (!visN(L)) continue;
     const open = !!UI.apcTy[ty], cos = [], ci = {}, desc = AP_CO_DESC[ty];
     for (const x of L) { const k = x[1].co; if (!k) continue; if (ci[k] == null) { ci[k] = cos.length; cos.push({ n: k, gen: x[1].gen, L: [] }); } cos[ci[k]].L.push(x); }
     h += `<div class="ap-cat"><button class="ap-cat-h ap-tog" data-apcty="${ty}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${ic} ${tn}<span class="hint">${frac(L)}</span></button>${desc ? `<div class="ap-tydesc">${desc}</div>` : ''}`;
     if (!open) { h += `</div>`; continue; }
     // 회사가 따로 없는 자리 (방송사 개그맨 공채 · 겸임교수 등)는 종류 바로 아래에
     const direct = L.filter(x => !x[1].co && !x[1].free);
-    if (okN(direct)) h += rows(direct);
+    if (visN(direct)) h += rows(direct);
     for (const C of cos) {
       const tr = C.L.find(x => x[1].tier);
       C.sz = C.gen ? C.n.split(' ')[0] : tr ? AP_SZ[tr[1].tier] : apSize(s, C.L[0][0]) || '';
       C.spec = (C.L.find(x => x[1].spec) || [0, {}])[1].spec || (C.L.map(x => String(x[0].tag || '').match(/^(?:대형|중형|소형) · (?!월급)(.+)$/)).find(Boolean) || [])[1] || '';
     }
-    cos.sort((x, y) => szI(x.sz) - szI(y.sz));
+    cos.sort((x, y) => szI(x.sz) - szI(y.sz) || (okN(y.L) > 0) - (okN(x.L) > 0)); // v362: 같은 크기 안에서는 지금 지원할 수 있는 회사부터
     for (const C of cos) {
-      if (!okN(C.L)) continue;
+      if (!visN(C.L)) continue;
+      const au = (C.L.find(x => x[0].aud) || [])[0];
       const key = `${ty}|${C.n}`, op = !!UI.apcCo[key], nm = C.gen ? C.n.replace(/^(대형|중형|소형) /, '') : C.n;
-      h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apcco="${U.esc(key)}" data-open="${op ? 1 : 0}">${op ? '▾' : '▸'} ${C.sz ? `<span class="ap-szc">${C.sz}</span>` : ''}${U.esc(nm)}<span class="hint">${C.gen ? '어느 회사인지는 붙은 뒤에 정해진다 ' : C.spec ? `${U.esc(C.spec)} ` : ''}${frac(C.L)}</span></button>`
+      h += `<div class="ap-sub ap-sz"><button class="ap-cat-h ap-tog" data-apcco="${U.esc(key)}" data-open="${op ? 1 : 0}">${op ? '▾' : '▸'} ${C.sz ? `<span class="ap-szc">${C.sz}</span>` : ''}${U.esc(nm)}${au ? ` <span class="tag">오디션 ${audMonTxt(s, au.aud)}</span>` : ''}<span class="hint">${C.gen ? '어느 회사인지는 붙은 뒤에 정해진다 ' : C.spec ? `${U.esc(C.spec)} ` : ''}${frac(C.L)}</span></button>`
         + (op ? rows(C.L, C.spec) : '') + `</div>`;
     }
     h += `</div>`;
@@ -2664,7 +2676,9 @@ function dictLifeHTML(s) {
     ['제휴 기획사', '음악 예고와 제휴한 기획사는 5월 · 11월에 교내 연합 오디션을 열고, 그 학교 학생을 더 자주 캐스팅한다'],
     //   v361: 교내 연합 오디션 (school.js SCH_AU)
     ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 헤드헌터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 둘 이상의 학교를 맡으면 그만큼 정확도가 떨어진다 (발휘 스카우트가 30 아래면 성장성은 ?). 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
-    ['기업 오디션', '회사가 여는 일반 오디션은 분야마다 6개월에 한 번. 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
+    //   v362: 공개 오디션 시기 (game.js AUD_PM · audWhy · npc.js tpAudRound)
+    ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다'],
+    ['기업 오디션', '내 회사가 여는 일반 오디션은 분야마다 6개월에 한 번 (달은 아무 때나). 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
     ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람)']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
     ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록'],

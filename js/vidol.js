@@ -103,13 +103,13 @@ function viRank(s, t) { const L = viMates(s, t).map(x => x.vi.subs).concat(t.sub
 // 아직 채널이 없거나, 개인세로 활동 중인 버튜버만 낼 수 있다 (템퍼링으로 퇴출되면 버튜버 지원은 모두 사라진다)
 // 개인세 버튜버가 붙으면 회사 아바타로 다시 데뷔하고, 지금 채널 구독자 일부가 따라온다. 구독자가 많을수록 붙기 쉽다
 function viAudOK(s) { return !s.flags.vtBan && !viOn(s) && ((!trackOn(s, 'youtube') && age(s) >= 14) || vtSolo(s)); }
-for (const ag of vtAgencies(true)) JOB_APPLY.push({ co: ag,
+for (const ag of vtAgencies(true)) JOB_APPLY.push({ co: ag, aud: ag,
   id: 'vidol_aud_' + ag.id, trk: 'vidol', g: '🎙️ 버츄얼 아이돌', get n() { return `${ag.n} 오디션`; }, get tag() { return agTag(ag); },
   show: s => viAudOK(s),
   h: s => `합격 가능성 ${fmtPct(vtAudP(s, ag))} · ${vtSolo(s) ? `붙으면 회사 아바타로 다시 데뷔 · 「${s.tracks.youtube.ch}」 구독자는 일부만 따라온다` : '아바타와 데뷔 준비는 회사가 맡는다'}`,
-  ok: s => !ytBlock(s) && !agencyContract(s) && !(s.cd['vaud_' + ag.id] > s.t) && !hasQ(s, 'vi_aud') && (!ag.needJp || lv(me(s), 'jp') >= ag.needJp),
-  why: s => ytBlock(s) || contractWhy(s) || (s.cd['vaud_' + ag.id] > s.t ? '같은 회사는 1년 뒤에 다시 볼 수 있다' : hasQ(s, 'vi_aud') ? '다른 오디션 결과를 기다리는 중' : '일본어를 더 배워야 한다'),
-  run: s => { s.cd['vaud_' + ag.id] = s.t + 12; queueEv(s, 'vi_aud', 1, { ag: ag.id, p: vtAudP(s, ag) }); return `${ag.n} 버츄얼 아이돌 오디션에 지원했다.`; },
+  ok: s => !ytBlock(s) && !agencyContract(s) && !hasQ(s, 'vi_aud') && (!ag.needJp || lv(me(s), 'jp') >= ag.needJp),
+  why: s => ytBlock(s) || contractWhy(s) || (hasQ(s, 'vi_aud') ? '다른 오디션 결과를 기다리는 중' : '일본어를 더 배워야 한다'),
+  run: s => { audMark(s, ag); queueEv(s, 'vi_aud', 1, { ag: ag.id, p: vtAudP(s, ag) }); return `${ag.n} 버츄얼 아이돌 오디션에 지원했다.`; },
 });
 E({
   id: 'vi_aud', cat: '오디션', title: '버츄얼 아이돌 오디션 결과', tag: 'career',

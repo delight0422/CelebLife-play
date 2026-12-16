@@ -190,7 +190,8 @@ function busyWith(s, type) { return s.projects.some(w => w.type === type); }
 // 혼자 시작하는 일도 처음 할 수 있게 되면 알린다 (돈만 있으면 되는 버튜버 아바타·밴드 데모처럼 자주 바뀌는 것은 뺀다)
 const AP_NOTIFY = new Set(['band_make', 'band_join', 'solo_indie', 'player_start', 'composer_start', 'lyricist_start', 'producer_start', 'actor_music', 'actor_indie', 'variety_start', 'editor_free', 'model_free', 'director_short', 'writer_start', 'webtoon_free', 'webnovel_free', 'illust_start', 'prof_adj', 'translator_free']); // v250: 프리랜서 번역가
 function isAudition(a) { return ACT_APPLY.includes(a) || /오디션|채용/.test(a.n) || AP_NOTIFY.has(a.id); }
-function applyOKNow(s, a) { try { return !!a.ok(s); } catch (e) { return false; } }
+// v362: 공개 오디션은 그 달이 아니어도 (ok0) 처음 지원할 수 있게 되면 알린다 — 달마다 처음 열리는 곳을 한 해 내내 알리지 않게
+function applyOKNow(s, a) { try { return !!(a.ok0 ? a.ok0(s) : a.ok(s)); } catch (e) { return false; } }
 // 예전 세이브: 이미 지원할 수 있는 곳은 알린 것으로 친다
 function applySeenInit(s) { s.apSeen = {}; for (const a of jobApplies(s).concat(actApplies(s))) if (isAudition(a) && applyOKNow(s, a)) s.apSeen[a.id] = 1; }
 function applyOpenMonth(s) {

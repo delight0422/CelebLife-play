@@ -1305,8 +1305,8 @@ E({
     const go = (wait) => s => {
       if (d.k === 'scam') { queueEv(s, 'idol_scam', wait, { who: d.who }); return '명함에 적힌 번호로 연락해 봤다.'; }
       const a = AG[d.ag];
-      if (d.k === 'ag') { const p = U.clamp(idolAudP(s, a) + 0.2 + (me(s).tal.looks - 60) / 200, 0.05, 0.92); s.cd['aud_' + a.id] = s.t + 12; queueEv(s, 'idol_aud', wait, { ag: a.id, p }); return `${a.n} 캐스팅팀의 연락을 받고 오디션을 봤다.`; }
-      const p = audP(modelScore(s) + modelAgeAdj(age(s)) + 6, modelThr(a)); s.cd['maud_' + a.id] = s.t + 12; queueEv(s, 'model_aud', wait, { ag: a.id, p }); return `${a.n}에 찾아가 프로필 사진을 찍고 테스트를 봤다.`;
+      if (d.k === 'ag') { const p = U.clamp(idolAudP(s, a) + 0.2 + (me(s).tal.looks - 60) / 200, 0.05, 0.92); queueEv(s, 'idol_aud', wait, { ag: a.id, p }); return `${a.n} 캐스팅팀의 연락을 받고 오디션을 봤다.`; }
+      const p = audP(modelScore(s) + modelAgeAdj(age(s)) + 6, modelThr(a)); queueEv(s, 'model_aud', wait, { ag: a.id, p }); return `${a.n}에 찾아가 프로필 사진을 찍고 테스트를 봤다.`;
     };
     return [
       { t: '연락해 본다', h: '어떤 곳인지는 가 봐야 안다', f: go(1) },

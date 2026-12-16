@@ -240,13 +240,13 @@ CAREERS.actor = {
 };
 // 배우 소속사 오디션 (직업 지원). v207: 회사 특징 (CO_FOCUS.actor)
 function actorAudP(s, ag) { return audP(coFocus(s, 'actor', ag.con, actorScore(s)) + pm(s, 'audition', 0) + (age(s) < 19 ? 4 : 0), ag.thr); }
-for (const ag of actorAgencies(true)) JOB_APPLY.push({ co: ag,
+for (const ag of actorAgencies(true)) JOB_APPLY.push({ co: ag, aud: ag,
   id: 'actor_' + ag.id, trk: 'actor', g: '🎬 배우', get n() { return `${ag.n} 배우 오디션`; }, get tag() { return agTag(ag); },
   show: s => !(trackOn(s, 'actor') && s.tracks.actor.via === 'agency') && age(s) >= 8 && age(s) <= 40,
   h: s => `합격 가능성 ${fmtPct(actorAudP(s, ag))} · 결과는 다음 달${age(s) < 19 ? ' · 아역 배우로 시작' : ''}`,
-  ok: s => !actorBlock(s) && !agencyContract(s) && !(s.cd['aaud_' + ag.id] > s.t) && !hasQ(s, 'actor_aud') && (s.tracks.actor.proj == null),
-  why: s => actorBlock(s) || contractWhy(s) || (s.cd['aaud_' + ag.id] > s.t ? '같은 회사는 1년 뒤에 다시 볼 수 있다' : hasQ(s, 'actor_aud') ? '다른 오디션 결과를 기다리는 중' : '촬영 중에는 볼 수 없다'),
-  run: s => { const p = actorAudP(s, ag); s.cd['aaud_' + ag.id] = s.t + 12; queueEv(s, 'actor_aud', 1, { ag: ag.id, p }); return `${ag.n} 배우 오디션을 봤다.`; },
+  ok: s => !actorBlock(s) && !agencyContract(s) && !hasQ(s, 'actor_aud') && (s.tracks.actor.proj == null),
+  why: s => actorBlock(s) || contractWhy(s) || (hasQ(s, 'actor_aud') ? '다른 오디션 결과를 기다리는 중' : '촬영 중에는 볼 수 없다'),
+  run: s => { const p = actorAudP(s, ag); audMark(s, ag); queueEv(s, 'actor_aud', 1, { ag: ag.id, p }); return `${ag.n} 배우 오디션을 봤다.`; },
 });
 // 음악 소속사에 있으면 그 회사를 통해 연기를 시작한다
 JOB_APPLY.push({
@@ -1552,13 +1552,13 @@ CAREERS.model = {
 };
 // v347: 배우 소속사의 모델 오디션 — 회사 특징은 배우 기준이라 섞지 않는다 (예전 모델 에이전시 특징 CO_FOCUS.model은 없앴다)
 function modelAudP(s, ag) { return audP(modelScore(s) + modelAgeAdj(age(s)) + pm(s, 'audition', 0), modelThr(ag)); }
-for (const ag of modelAgencies(true)) JOB_APPLY.push({ co: ag,
+for (const ag of modelAgencies(true)) JOB_APPLY.push({ co: ag, aud: ag,
   id: 'model_' + ag.id, trk: 'model', g: '📸 모델', get n() { return `${ag.n} 모델 오디션`; }, get tag() { return agTag(ag); },
   show: s => !(trackOn(s, 'model') && s.tracks.model.ag) && age(s) >= 14 && age(s) <= 32,
   h: s => `합격 가능성 ${fmtPct(modelAudP(s, ag))} · 결과는 다음 달`,
-  ok: s => !modelBlock(s) && !agencyContract(s) && !(s.cd['maud_' + ag.id] > s.t) && !hasQ(s, 'model_aud'),
-  why: s => modelBlock(s) || contractWhy(s) || (s.cd['maud_' + ag.id] > s.t ? '같은 회사는 1년 뒤에 다시 볼 수 있다' : '다른 오디션 결과를 기다리는 중'),
-  run: s => { const p = modelAudP(s, ag); s.cd['maud_' + ag.id] = s.t + 12; queueEv(s, 'model_aud', 1, { ag: ag.id, p }); return `${ag.n} 모델 오디션을 봤다.`; },
+  ok: s => !modelBlock(s) && !agencyContract(s) && !hasQ(s, 'model_aud'),
+  why: s => modelBlock(s) || contractWhy(s) || '다른 오디션 결과를 기다리는 중',
+  run: s => { const p = modelAudP(s, ag); audMark(s, ag); queueEv(s, 'model_aud', 1, { ag: ag.id, p }); return `${ag.n} 모델 오디션을 봤다.`; },
 });
 JOB_APPLY.push({
   id: 'model_free', trk: 'model', g: '📸 모델', n: '프리랜서 모델로 시작하기',

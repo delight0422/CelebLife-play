@@ -782,7 +782,7 @@ const TP = {
   //   dg: 연습량은 재능 '성실성'만큼 dg[0] + dg[1] × (성실성/100)² — 동기 · 멤버가 혼자 연습하는 몫(music.js mateSelfM)과 같은 꼴로 갈수록 가파르게, 성실성 45(재능 평균)면 1.1
   //   (켄고 검수: 처음에는 숨은 '성실함'을 따로 뽑아서, 같은 사람이 풀에 있을 때와 동기 · 멤버가 된 뒤의 연습량이 어긋났다)
   //   wl: 형편 몫 (0 어려움 — 혼자 · 1 보통 — 일반 학원 · 2 넉넉 — 명문 학원, LES_LV 배율 · 상한 그대로) · late: 늦깎이 몫과 연습을 시작하는 나이 (그 전에는 자라지 않는다)
-  quit: 0.004, cd: 12, kt: 0.5, dg: [0.8, 1.45], wl: [0.25, 0.55, 0.2], late: [0.15, 13, 16],
+  quit: 0.004, kt: 0.5, dg: [0.8, 1.45], wl: [0.25, 0.55, 0.2], late: [0.15, 13, 16],
   // mix: 새 지망생이 작은 회사급 · 중간 회사급 · 큰 회사급일 몫 (밴드 · 버츄얼은 v284 그대로)
   //   v285: 이름을 '평범 · 꽤 잘함 · 아주 뛰어남'에서 바꿨다 — 큰 회사급이 셋에 하나라 '아주 뛰어남'은 맞지 않는다 (사용자: "이름만 고치고")
   //   v285: 아이돌은 0.5 · 0.3 · 0.2 → 0.3 · 0.38 · 0.32 — 다른 기획사가 좋은 지망생을 먼저 데려가므로 (tpAgTake) 내 회사 오디션에 오는 지망생 수준을 v284에 맞춘다
@@ -1196,7 +1196,7 @@ function tpView(s, r, y) {
   return [top.reduce((p, q) => p + q, 0) / Math.max(1, top.length) - base, TP.boost[r.k].reduce((p, q) => p + tl[q], 0) / TP.boost[r.k].length, V.reduce((p, q) => p + q[1], 0) / Math.max(1, V.length)];
 }
 // 오디션: 회사 크기(tier)와 회사의 눈(h — 헤드헌터 · 내 눈, 0~1)으로 지망생 가운데 최종에 오를 n명을 고른다 (g: 성별, 없으면 무관). 기록을 돌려준다 (좋은 순)
-//   v285: 내 회사(tpAud)와 다른 기획사(tpAgTake)가 같이 쓴다. 기획사 연습생(r.ag) · 지금 사람으로 나와 있는 지망생은 오지 않는다. ok: 더 걸러 낼 것 (내 회사 — 최종에 오른 지 1년이 안 된 사람)
+//   v285: 내 회사(tpAud)와 다른 기획사(tpAgTake)가 같이 쓴다. 기획사 연습생(r.ag) · 지금 사람으로 나와 있는 지망생은 오지 않는다. ok: 더 걸러 낼 것 (예전 내 회사 — 최종에 오른 지 1년이 안 된 사람. v362에 없앴다. 세계 기획사 공개 오디션은 v362부터 tpAudRound)
 // v298: mk — 그 나라 지망생만 ('jp' · 'us', 없으면 한국)
 // v304: za — 지원할지 · 줄 세우기의 기준(평균 · 표준편차)을 ok로 거르기 전의 지망생 모두로 (학교 교내 오디션 — 학교 안이 아니라 전국과 견준다, 켄고 검수)
 // v361: aw — 기업 오디션 나이 몫을 건다 (tpAgeW — 한국 아이돌만)
@@ -1232,10 +1232,18 @@ function tpAgeW(s, r, y) {
 //   풀에서는 아직 떠나지 않는다 — 뽑으면 tpTake. 최종에 오른 것은 기록에 남긴다 (mark — 1년 뒤에 다시 지원할 수 있다)
 function tpAud(s, t, kind, g, n, met, mark) {
   tpEnsure(s);
-  const f = coFOfKind(kind), tier = coGrpTier(t, f), cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f);
-  const h = 1 - (1 - 0.95 * coHHc(eye)) * (1 - 0.6 * my);
+  const f = coFOfKind(kind), tier = coGrpTier(t, f), h = tpMyEye(s, t, f);
   // 최종에 오른 사람은 순서를 섞는다 (숨은 수준이 순서로 새지 않게)
-  return U.shuffle(tpPick(s, kind, g, n, tier, h, r => !(r.ap != null && s.t - r.ap < TP.cd), TP.me[kind], null, false, true)).map(r => { const x = tpPerson(s, r, t, met); if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
+  //   v362: 최종에 오른 지 1년이 안 된 사람을 빼던 것 (TP.cd)은 없앴다 — 다시 지원하는 기다림은 누구에게도 없다 (사용자 2026-12-16). r.ap · r.ac는 '다시 지원' 표시에 그대로 쓴다
+  return U.shuffle(tpPick(s, kind, g, n, tier, h, null, TP.me[kind], null, false, true)).map(r => { const x = tpPerson(s, r, t, met); if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
+}
+// 내 회사가 지원자를 보는 눈 (0~1 — 그 분야 헤드헌터의 스카우트 · 내 눈)
+function tpMyEye(s, t, f) { const cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f); return 1 - (1 - 0.95 * coHHc(eye)) * (1 - 0.6 * my); }
+// v362: 공개 오디션에서 이미 추린 최종 후보 (풀 번호 — tpAudRound)를 사람으로 만든다. 그사이 다른 곳에 들어간 사람은 뺀다
+function tpAudPre(s, t, ids, met) {
+  tpEnsure(s);
+  const by = new Map(s.tp.L.map(r => [r.id, r]));
+  return U.shuffle(ids.map(id => by.get(id)).filter(r => r && !r.ag && !s.people[r.id])).map(r => { const x = tpPerson(s, r, t, met); r.ap = s.t; r.ac = t.name; return x; });
 }
 // v297: 풀 기록의 실제 특기 [레벨, 한계]를 그대로 붙인다 (내 오디션 지원자 · 동기 · 멤버가 같이 쓴다)
 //   한계도 실제 값이라 동료가 될 때 클 여지를 다시 굴리지 않는다 (potUp — music.js matePot은 그 자리에서 만들던 동료의 낮은 한계를 올리던 것. 켄고 검수)
@@ -1293,7 +1301,7 @@ function tpTake(s, ids) {
 }
 // ───── v285: 연습생 풀 2단계 — 다른 기획사의 연습생 · 업계 신인 데뷔 ─────
 // 사용자: "2단계를 할 건데" (2단계 = 다른 기획사도 풀에서 연습생을 데려가고, 업계 신인이 풀에서 데뷔한다)
-// 기획사 연습생: 한국 음악 기획사(AGENCIES — music · kr) 열 곳(v344부터 스무 곳)이 성별마다 연습생 자리(TP.tr)를 둔다. 자리가 비면 달마다 TP.ag 확률로 오디션을 열어, 내 회사와 같은 규칙(tpPick — 지망생이 회사 크기를 보고 지원 → 1차 → 최종)으로 데려간다
+// 기획사 연습생: 한국 음악 기획사(AGENCIES — music · kr) 열 곳(v344부터 스무 곳)이 성별마다 연습생 자리(TP.tr)를 둔다. 자리가 비면 오디션을 열어 데려간다 (v362: 회사마다 정한 달에 — 지망생은 열린 곳 가운데 한 곳만 골라 지원 → 1차 → 최종, tpAudRound. 예전엔 달마다 TP.ag 확률로 tpPick)
 //   데려간 지망생은 기록에 소속(r.ag 회사 id)과 들어간 달(r.am)을 적는다. 그 뒤로는 내 오디션에 오지 않고, 회사에서 배운다 (v295: 그 회사 트레이너 · 연습실만큼 — tpAgGrow. 예전에는 지망생의 1.3배 TP.cg)
 //   좋은 지망생은 한정돼 있으니, 내 회사에 오는 지원자는 다른 기획사와 겨룬다 (큰 회사일수록 좋은 지망생을 먼저 데려간다)
 // v285: 내가 대표로 있는 회사(회사 맡기 — 이름이 같은 기획사)는 그동안 세계의 기획사로 연습생을 데려가거나 업계 신인을 내지 않는다. 그 회사에 있던 연습생은 지망생으로 돌아간다 (tpAgMonth) (켄고 검수)
@@ -1317,7 +1325,69 @@ function tpAgMonth(s) {
     // v295: 그 회사 트레이너도 일을 그만두고 세계에 남는다 (회사를 맡을 때는 hireMake가 먼저 내 회사로 데려간다 — 내 회사 이름을 그 기획사 이름으로 바꿨을 때 등에 남는 것, 켄고 검수)
     if (s.tp.at && s.tp.at[a.id]) tpTrOut(s, a.id);
   }
-  for (const a of tpAgs(s)) if (U.chance(TP.ag * (typeof wcoTdM === 'function' ? wcoTdM(s, 'ag:' + a.id, 'au') : 1))) tpAgTake(s, a);
+  tpAudRound(s);
+}
+// ── v362: 공개 오디션 (14-7) — 회사는 정한 달에만 열고 (game.js audOpen), 지망생은 그달 열린 곳 가운데 한 곳만 골라 지원하고, 회사는 자기에게 온 지원자 가운데에서 뽑는다 ──
+//   사용자 (2026-12-16): "매달 지원 가능한 곳을 한 곳으로 줄여줘. 다른 실제 사람들한테도 적용해서 대형이 많은 달에는 사리는 식의 전략적 플레이도 필요하도록"
+//   예전: 달마다 TP.ag (25%) × 운영 성향 au로 열고 성별마다 TP.tn (2)명까지 — 지망생 전체에서 회사마다 따로 골라, 큰 회사에서 떨어진 사람이 같은 달 다음 회사에 또 지원했다
+//   cap: 한 회차에 성별마다 뽑는 수 × au (확률 반올림 · 하나 아래로는 안 줄인다) — 한 해 두 번 × 3 = 예전 한 해 몫 (12 × 25% × 2)
+//   지원할 곳 고르기 (사람마다 한 번 — 회사마다 굴리지 않는다):
+//     무게 = (w0 + (1 − w0) × 예전 지원 성향 (TP.app · ah — 자기 수준에 비해 작은 회사는 덜 간다)) × 크기 sz × 평판 (0.5 + 1.5 × (평판/100)²) ÷ √(같은 크기의 열린 곳 수) × 도전
+//     도전: 그 회사에서 받을 점수 (흐림 뺀 tpPick 점수 — 그 회사의 눈만큼 재능 · 성장성을 더 본다) − 그 회사의 지난 합격선 (없으면 cut0) = d → ch[0] + ch[1] / (1 + e^(−ch[2] × (d + ch[3])))
+//     쉬기: rest. 열린 곳 모두에서 d가 lo[0] 아래면 rs[0], lo[1] 아래면 rs[1] · 지원할 수 있는 마지막 나이엔 절반
+//     → 대형이 여럿 열린 달엔 대형 쪽 지원이 늘고 (√N이라 곱절은 아니다) 내 회사 · 작은 회사 지원자가 준다. 지난 합격선에 모자라는 사람은 중소형으로 가거나 쉰다 (숨은 눈금 없이 실제 지난 기록으로)
+//   회사: 지원자 가운데 1차로 n × see × (1 + 눈)명을 보고, 점수 (흐림 TP.w.nz) 높은 순으로 n명. 자리가 없는 성별은 그 회차에 뽑지 않는다
+//   cm: 지난 경쟁 — 지난 회차 합격 비율이 낮으면 덜 간다 (지원 5명 이상일 때만 · 비율 cm[2]까지 일직선)
+//   지난 기록: 회사 · 성별마다 마지막 한 번 [달력 번호 (해 × 12 + 달 0~11), 지원, 합격, 합격선] — 세계 기획사 s.tp.aup[회사 번호] (이름이 바뀌면 새 회사), 내 회사 t.f.music.aup
+TP.au = { cap: 3, rest: 0.6, rs: [1.2, 2], lo: [-1, -2], sz: [0, 0.3, 0.8, 1], ch: [0.12, 1.13, 2.2, 0.6], cut0: [0, -0.1, 2.8, 5.4], w0: 0.05, cm: [0.7, 0.4, 0.35] }; // cut0: 봇으로 잰 회차 합격선 평균 (한국 소형 · 중형 · 대형 — 세 세계 × 6년)
+function tpProbR(x) { const f = Math.floor(x); return f + (U.chance(x - f) ? 1 : 0); }
+function tpAupW(s, a) { const P = s.tp.aup = s.tp.aup || {}; let e = P[a.id]; if (!e || e.n !== a.n) e = P[a.id] = { n: a.n }; return e; }
+function tpAudSc(z, h, nz) { const W = TP.w; return W.s * z[0] + (W.t + W.te * h) * z[1] + (W.p + W.pe * h) * z[2] + (nz ? U.normal(0, W.nz) : 0); }
+function tpAudRound(s) {
+  const y = calY(s), A = TP.age.idol, P = TP.au, W = TP.w, O = [], cal = y * 12 + calM(s); // cal: 달력 번호 (세대교체에도 그대로 — 지난 기록의 달)
+  // 세계 기획사 (문을 닫은 곳 · 내가 맡은 곳 빼고 — tpAgs): 그달이 자기 달인 곳
+  for (const a of tpAgs(s)) {
+    if (!audOpen(s, a)) continue;
+    const cap = Math.max(1, tpProbR(P.cap * (typeof wcoTdM === 'function' ? wcoTdM(s, 'ag:' + a.id, 'au') : 1))), seat = tpSeats(s, a), c = s.w && s.w.C && s.w.C['ag:' + a.id];
+    const o0 = { a, mk: a.mkt === 'kr' ? null : a.mkt, tier: a.tier, h: tpEyeOf(s, a), rep: c ? c.r : 50, rec: tpAupW(s, a) };
+    for (const g of ['여', '남']) { let have = 0; for (const r of s.tp.L) if (r.ag === a.id && r.g === g) have++; const n = Math.min(cap, seat - have); if (n > 0) O.push(Object.assign({ g, n, ap: [] }, o0)); }
+  }
+  // 내 회사 아이돌 오디션: 이달 후보를 추리는 것 (지난달에 연 co_aud — 그 창이 뜨기 전에 이 지원자 가운데에서 추려 둔다: d.pre · d.apN)
+  const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null;
+  if (t && t.f.music) for (const q of s.queue) if (q.at <= s.t && audUnassigned(q)) {
+    const F = t.f.music;
+    O.push({ q, mk: null, g: q.d.g === 'any' ? null : q.d.g, n: U.int(4, 6) + coLobbyAud(t, 'music'), tier: coGrpTier(t, 'music'), h: tpMyEye(s, t, 'music'), rep: F.rep || 0, rec: F.aup = F.aup || {}, P: TP.me.idol, ap: [] });
+  }
+  if (!O.length) return;
+  for (const mk of [...new Set(O.map(o => o.mk))]) for (const g of ['여', '남']) {
+    const os = O.filter(o => o.mk === mk && (!o.g || o.g === g));
+    if (!os.length) continue;
+    const B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && (r.m || null) === mk && r.g === g && y - r.by >= A[0] && y - r.by <= A[1] && !s.people[r.id]);
+    if (!B.length) continue;
+    const V = B.map(r => tpView(s, r, y)), M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / V.length), D = [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / V.length) || 1);
+    const Nt = [0, 0, 0, 0]; for (const o of os) Nt[o.tier]++;
+    //   지난 기록: 그 성별 · 성별 무관 가운데 나중 것 (켄고 검수) · 지난 경쟁 (지원 5명 이상 · 합격자 있음): 합격 비율 0 → × cm[0], cm[2] 이상 → × (cm[0] + cm[1])
+    const bs = os.map(o => { const eg = o.rec[g], ea = o.rec.any, e = eg && ea ? (eg[0] >= ea[0] ? eg : ea) : eg || ea, cm = e && e[1] >= 5 && e[2] > 0 ? P.cm[0] + P.cm[1] * Math.min(1, e[2] / e[1] / P.cm[2]) : 1;
+      return { cut: e && e[3] != null ? e[3] : P.cut0[o.tier], sz: P.sz[o.tier] * (0.5 + 1.5 * Math.pow(U.clamp(o.rep, 0, 100) / 100, 2)) / Math.sqrt(Nt[o.tier]) * cm, app: (o.P && o.P.app || TP.app)[o.tier], ah: o.P && o.P.ah != null ? o.P.ah : TP.ah }; });
+    B.forEach((r, i) => {
+      if (!mk && !U.chance(tpAgeW(s, r, y))) return; // v361 기업 오디션 나이 몫 — 이달 한 번만 굴린다 (회사마다 굴리면 열린 곳이 많은 달에 몫이 흐려진다)
+      const z = V[i].map((v, j) => U.clamp((v - M[j]) / D[j], -3, 3)), Q = (W.s * z[0] + W.t * z[1] + W.p * z[2]) / (W.s + W.t + W.p);
+      let low = 2, tot = 0;
+      const w = os.map((o, j) => { const b = bs[j], p = 1 / (1 + Math.exp(TP.as * (Q - b.app))), d = tpAudSc(z, o.h) - b.cut; low = Math.min(low, d < P.lo[1] ? 2 : d < P.lo[0] ? 1 : 0); const x = (P.w0 + (1 - P.w0) * (p + (1 - p) * b.ah * o.h)) * b.sz * (P.ch[0] + P.ch[1] / (1 + Math.exp(-P.ch[2] * (d + P.ch[3])))); tot += x; return x; });
+      const rest = (low === 2 ? P.rs[1] : low === 1 ? P.rs[0] : P.rest) * (y - r.by >= A[1] ? 0.5 : 1);
+      let u = Math.random() * (tot + rest) - rest;
+      if (u < 0) return;
+      for (let j = 0; j < os.length; j++) if ((u -= w[j]) < 0 || j === os.length - 1) { os[j].ap.push([r, z]); return; }
+    });
+  }
+  // 회사마다 자기 지원자 가운데에서 뽑는다
+  for (const o of O) {
+    const L = o.ap, see = (o.P && o.P.see || TP.see)[o.tier], m = Math.min(L.length, Math.max(o.n, Math.round(o.n * see * (1 + o.h))));
+    const top = U.shuffle(L.slice()).slice(0, m).map(x => [x[0], tpAudSc(x[1], o.h, true)]).sort((p, q) => q[1] - p[1]).slice(0, o.n);
+    o.rec[o.g || 'any'] = [cal, L.length, top.length, top.length ? Math.round(top[top.length - 1][1] * 100) / 100 : null];
+    if (o.q) { o.q.d.pre = top.map(x => x[0].id); o.q.d.apN = L.length; continue; }
+    for (const [r] of top) { r.ag = o.a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, o.a); }
+  }
 }
 // v351: 그 기획사의 연습생 자리 (성별마다 — 크기마다 TP.tr × 운영 성향 배수, 넷 아래로는 줄지 않는다 — 넷이 모여야 데뷔) · 지원자를 보는 눈 (그 회사 헤드헌터 · 대표 스카우트 — worldco.js wcoEye)
 //   v353: 한국 기획사는 크기 구성이 바뀌어도 자리 합이 처음과 같게 (worldco.js wcoTierQ)
@@ -2203,8 +2273,8 @@ function msNew(s, j) {
   return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
 }
 //   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)
-function msStart(r, j, y, s) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; const x = s && s.people[r.id]; if (x && (x.ind || r.wj)) { x.job = MS_J[j].n; x.ind = true; } delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; return r; }
-// 스태프 일을 그만둔 지 MS.back년이 안 된 사람 (켄고 검수: 일이 없어 그만둔 사람이 그해 빈자리로 바로 돌아왔다)
+function msStart(r, j, y, s) { r.sj = j; r.sy = Math.max(r.by + 20, y); r.sc = r.sc || 0; r.sh = r.sh || 0; r.sn = 0; r.s0 = 0; delete r.st; delete r.ly; const x = s && s.people[r.id]; if (x && (x.ind || r.wj)) { x.job = MS_J[j].n; x.ind = true; } delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; return r; }
+// 스태프 일을 그만둔 지 MS.back년이 안 된 사람 (켄고 검수: 일이 없어 그만둔 사람이 그해 빈자리로 바로 돌아왔다)
 function msRecent(r, y) { const e = r.th && r.th[r.th.length - 1]; return !!e && e[2] === '' && !!e[4] && y - e[1] < MS.back; }
 // 일을 그만둔다 (die — 세상을 떠남): 지난 일에 남기고, 은퇴한 사람이 된다
 function msEnd(s, r, y, die) {

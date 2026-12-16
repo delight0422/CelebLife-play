@@ -1298,6 +1298,12 @@ E({
 // 오디션은 분야마다 6개월에 한 번 (v361 — 예전 3개월. 사용자: "교내 오디션이 생긴 김에 일반 오디션 텀은 좀 늘려줘. 지금 3개월이면 6개월로"). 연습생 수는 그 분야 크기만큼
 const CO_AUD_KINDS = { music: [['idol', '여', '아이돌 연습생 (여)'], ['idol', '남', '아이돌 연습생 (남)'], ['idol', 'any', '아이돌 연습생 (성별 무관)'], ['band', 'any', '밴드 연습생']], vidol: [['vt', '여', '버츄얼 아이돌 연습생 (여)'], ['vt', '남', '버츄얼 아이돌 연습생 (남)'], ['vt', 'any', '버츄얼 아이돌 연습생 (성별 무관)']] };
 const CO_AUD_CD = 6;
+// v362: 다음 달 공개 오디션을 여는 한국 기획사 (크기마다 수)
+function coAudNextLine(s) {
+  const mo = (calM(s) + 1) % 12 + 1, N = [0, 0, 0, 0];
+  for (const a of tpAgs(s)) if (a.mkt === 'kr') { const m = audM(s, a); if (mo === m || mo === m + 6) N[a.tier]++; }
+  return `${mo}월 공개 오디션 · ${N[1] + N[2] + N[3] ? [[3, '대형'], [2, '중형'], [1, '소형']].filter(([k]) => N[k]).map(([k, n]) => `${n} ${N[k]}곳`).join(' · ') : '여는 기획사 없음'}`;
+}
 function coTrRoom(s, t, f) { return CO_TR_CAP[coTier(t, f)] - coTrainees(s, null, f).length; }
 // v241: 지금 더 받을 수 있는 연습생 수 — 회사 규모의 남은 자리와 연습실 빈자리(coTrSeat) 가운데 적은 쪽 (CEO · 시험 봇이 뽑을 때 쓴다)
 function coTrFree(s, t, f) { return Math.min(coTrRoom(s, t, f), coTrSeat(s, t, f)); }
@@ -1321,7 +1327,8 @@ E({
   id: 'co_aud_pick', cat: '오디션', title: '어떤 오디션을 열까?', tag: 'career',
   cond: s => coOn(s),
   init(s, d) { d.f = d.f || 'music'; coFix(s, coT(s)); },
-  text: (s, d) => { const t = coT(s); return `${CO_FIELDS[d.f].n} 오디션 · 비용 ${fmtWon(CO_AUD_COST[coTier(t, d.f)])} · 지원자는 다음 달에 추려진다.${coStaff(s, 'cast', d.f).length ? '' : '\n\n헤드헌터가 없으면 지원자의 실력을 내 눈으로만 봐야 한다.'}`; },
+  //   v362: 음악은 다음 달 (후보를 추리는 달)에 공개 오디션을 여는 한국 기획사 수 (대형이 많은 달엔 내 회사 지원자가 준다 — npc.js tpAudRound)
+  text: (s, d) => { const t = coT(s); return `${CO_FIELDS[d.f].n} 오디션 · 비용 ${fmtWon(CO_AUD_COST[coTier(t, d.f)])} · 지원자는 다음 달에 추려진다.${d.f === 'music' ? `\n${coAudNextLine(s)}` : ''}${coStaff(s, 'cast', d.f).length ? '' : '\n\n헤드헌터가 없으면 지원자의 실력을 내 눈으로만 봐야 한다.'}`; },
   ch: (s, d) => CO_AUD_KINDS[d.f].map(([kind, g, n]) => ({ t: n, f: s => {
     const t = coT(s);
     coOut(t, CO_AUD_COST[coTier(t, d.f)], '오디션', d.f);
@@ -1466,10 +1473,13 @@ E({
   // v284: 지원자는 세계에 늘 있는 지망생 가운데서 온다 (npc.js tpAud — 그 자리에서 만들지 않는다). 지망생이 모자라면 그만큼 적게 오고, 아무도 없으면 창을 건너뛰고 기록에 한 줄 남긴다 (비용은 이미 썼다)
   init(s, d) {
     const t = coT(s);
-    d.ids = tpAud(s, t, d.kind, d.g === 'any' ? null : d.g, U.int(4, 6) + coLobbyAud(t, coFOfKind(d.kind)), `${t.name} 오디션`, true).map(x => x.id);
+    //   v362: 아이돌은 이달 지망생이 열린 곳 가운데 내 회사를 골라 지원한 사람 가운데에서 추려 둔 최종 후보 (npc.js tpAudRound — d.pre · d.apN 지원자 수). 밴드 · 버츄얼은 예전처럼
+    //     co_aud는 늘 다음 달로 줄을 서고 (co_aud_pick), 그달 처리 (tick)는 풀 (tpMonth — tpAudRound) 뒤에 꺼낸다. 아이돌인데 d.pre가 없는 것은 풀 처리가 오류로 건너뛴 달뿐 — 그때만 예전처럼 (켄고 검수)
+    d.ids = (d.pre ? tpAudPre(s, t, d.pre, `${t.name} 오디션`) : tpAud(s, t, d.kind, d.g === 'any' ? null : d.g, U.int(4, 6) + coLobbyAud(t, coFOfKind(d.kind)), `${t.name} 오디션`, true)).map(x => x.id);
+    delete d.pre;
     if (!d.ids.length) { d.skip = true; addLog(s, `「${t.name}」 ${coKindN(d.kind)} 오디션에는 최종까지 올라온 지원자가 없었다.`, 'career'); }
   },
-  text: (s, d) => { const t = coT(s), f = coFOfKind(d.kind), k = coTier(t, f), seat = coTrSeat(s, t, f); return `내 스카우트 ${lvi(me(s), 'scout')}\n\n${coKindN(d.kind)} 오디션에서 ${d.ids.length}명이 최종까지 올라왔다. 계약할 사람을 체크하자.\n\n${CO_FIELDS[f].n} 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${seat < 99 ? ` · 연습실 빈자리 ${seat}명` : ''} · 한 명당 매달 ${fmtWon(coTrCost(t, f))}`; },
+  text: (s, d) => { const t = coT(s), f = coFOfKind(d.kind), k = coTier(t, f), seat = coTrSeat(s, t, f); return `내 스카우트 ${lvi(me(s), 'scout')}\n\n${coKindN(d.kind)} 오디션에서 ${d.apN != null ? `지원자 ${d.apN}명 가운데 ` : ''}${d.ids.length}명이 최종까지 올라왔다. 계약할 사람을 체크하자.\n\n${CO_FIELDS[f].n} 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${seat < 99 ? ` · 연습실 빈자리 ${seat}명` : ''} · 한 명당 매달 ${fmtWon(coTrCost(t, f))}`; },
   form: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ k: x.id, type: 'check', label: coCandLabel(s, x), sub: coCandSub(s, x) })),
   cancel: (s, d) => { coClean(s, d.ids, []); return '이번 오디션에서는 아무도 뽑지 않았다.'; },
   submit(s, d, v) {

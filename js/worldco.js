@@ -169,7 +169,7 @@ function wcoDistFit(s, D, v) {
 }
 // v351: 백과사전 (진로 — 회사 대표 칸 'ui.js'). 뜻 풀이는 여기에만 (사용자: "설명은 백과사전 밖에서 최대한 안 보이게")
 const WCO_TDD = [
-  ['신인 육성형', '연습생 자리를 넉넉히 두고 오디션을 자주 연다 · 신인을 자주 데뷔시키고 무명 배우를 주연으로 잘 뽑는다 · 아직 인기가 낮은 사람을 데려온다'],
+  ['신인 육성형', '연습생 자리를 넉넉히 두고 공개 오디션에서 한 번에 여럿 뽑는다 · 신인을 자주 데뷔시키고 무명 배우를 주연으로 잘 뽑는다 · 아직 인기가 낮은 사람을 데려온다'],
   ['유명인 영입형', '이미 이름난 가수 · 배우 · 크리에이터 · 작가를 데려온다 · 연습생은 적게 두고 데뷔는 드물다'],
   ['저비용형', '작은 작품을 맡고 영화 홍보비를 적게 쓴다 · 성적이 안 나는 팀은 빨리 정리한다 · 돈을 넉넉히 남겨 둔다'],
   ['공격 투자형', '대작을 맡고 컴백이 잦으며 영화 홍보비를 크게 쓴다 · 돈을 덜 남겨 둔다'],
@@ -562,6 +562,14 @@ function wcoCardRows(s, k) {
   //   v351: 올해 기조 (긴축 · 확장 — wcoJudge) · 최근 행보 (실제 기록에서 — wcoActLine). 뜻 풀이는 백과사전에 (사용자: "설명은 백과사전 밖에서 최대한 안 보이게")
   //   v360: 내가 맡은 회사는 지금 내 경영 성향 (학교 제휴를 겨룰 때 쓰는 값과 같게 — 기획서 후반부 3-3)
   const R = [['평판', `${wcoRepW(r)} · ${Math.round(r)}`], ['운영 성향', (WCO_TD[t && typeof coFieldTd === 'function' ? coFieldTd(s, t, t.main) : c.td] || '-') + (!t && c.st ? (c.st > 0 ? ' (요즘 확장 중)' : ' (요즘 긴축 중)') : '')]];
+  //   v362: 공개 오디션을 여는 달 (game.js audM — 세계 회사만. 내 회사는 아무 달에나 연다)
+  const ag = !t && k.startsWith('ag:') && typeof AG !== 'undefined' ? AG[k.slice(3)] : null;
+  if (ag && AUD_KD.has(ag.kind)) {
+    R.push(['공개 오디션', audMonTxt(s, ag)]);
+    //   지난 회차 (기획사 — npc.js tpAudRound s.tp.aup): 지원 · 합격 수만 (점수는 보이지 않는다)
+    const e = s.tp && s.tp.aup && s.tp.aup[ag.id], L = e && e.n === ag.n ? ['여', '남', 'any'].map(g => e[g]).filter(Boolean) : [], t0 = L.length ? Math.max(...L.map(x => x[0])) : null;
+    if (t0 != null) { const X = L.filter(x => x[0] === t0); R.push(['지난 공개 오디션', `${Math.floor(t0 / 12)}년 ${t0 % 12 + 1}월 · 지원 ${X.reduce((p, x) => p + x[1], 0)}명 · 합격 ${X.reduce((p, x) => p + x[2], 0)}명`]); }
+  }
   const al = !t ? wcoActLine(s, k, c) : '';
   if (al) R.push(['최근 행보', al]);
   R.push(['세운 해', `${c.y0}년`]);
