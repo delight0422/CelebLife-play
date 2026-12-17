@@ -173,7 +173,7 @@ function lbRelease(s, t, g, why, quiet) {
   coNpcBack(s, g, '소속 없음');
   for (const x of coP(s, g.members)) x.co = null;
   t.groups = t.groups.filter(y => y !== g);
-  t.past.push({ name: g.name, kind: g.kind, lf: 'label', y0: calY(s) - Math.floor(g.months / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why });
+  t.past.push({ name: g.name, kind: g.kind, lf: 'label', y0: calY(s) - Math.floor(g.months / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why, disc: g.disc || [] }); // v372: 앨범 기록도 남긴다 (켄고 검수)
   if (!quiet) addLog(s, `「${g.name}」 계약 종료 (${why}).`, 'career');
   return `${josa(`「${g.name}」`, '과와')}의 계약이 끝났다. 레이블을 떠나 따로 활동한다.`;
 }

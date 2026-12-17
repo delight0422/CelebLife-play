@@ -1785,16 +1785,19 @@ function showEventRaw() {
 // T = { cols: [[키, 이름]], rows: [{ k: 체크 칸 키(폼) 또는 ci: 선택지 번호, on, tr, ok, cells }], rest: 표 밖에 버튼으로 둘 선택지 번호들, go: 고르는 버튼 글 }
 // 칸 이름을 누르면 그 칸으로 줄을 세우고(다시 누르면 거꾸로), 찾기 칸에 적으면 그 글자가 든 줄만 남는다. 줄을 옮기기만 해서 체크는 그대로 남는다
 // 사건 창의 적는 칸 · 체크 줄 (v153): head = 묶음 제목(grid면 두세 칸으로), opt = 표가 있어도 그대로 보이는 체크 줄
-function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd${f.tags ? ' rdt' : ''}"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}${(f.tags || []).map(z => `<span class="trb sz-${z[1]}">${U.esc(z[0])}</span>`).join('')}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
 // v371: 컴백 기획 창의 '곡 창고' 줄 — '보기'를 누르면 창고 곡 목록 (사건의 stkPop), 거기서 고른 곡 번호가 숨은 칸에 들어간다 (사용자 2026-12-17 네 번째 답 6)
 function stkFieldHTML(f) { const n = String(f.v || '').split(',').filter(Boolean).length; return `<div class="ck-row stk-row"><input type="hidden" data-k="${f.k}" value="${U.esc(f.v || '')}"><span><span class="ck-t">🎵 ${U.esc(f.label)}</span><span class="ck-h" data-stkh="${U.esc(f.sub)}">${U.esc(f.sub)}${n ? ` · 고른 곡 ${n}곡` : ''}</span></span><button type="button" class="btn sm" data-stkopen>보기</button></div>`; }
+// v372: 고를 수 있는 창고 곡 수 = 기획 창에서 찍은 앨범 규모의 곡 수 (규모 칸이 없으면 3곡)
+function stkCap() { const r = $('#mcard input[data-k="size"]:checked'); return r && typeof ALB_SIZE === 'object' && ALB_SIZE[r.value] ? ALB_SIZE[r.value].n : ALB_PICK; }
 // 작은 창에서 체크할 때마다: 숨은 칸 · 줄 글 · 고른 수 · 더 못 고르는 줄
 function stkSync() {
   const I = [...document.querySelectorAll('#pop-card input[data-stkc]')], sel = I.filter(i => i.checked).map(i => i.dataset.stkc), h = $('#mcard input[data-k="stk"]'), sh = $('#mcard [data-stkh]'), n = $('#pop-card [data-stkn]');
   if (h) h.value = sel.join(',');
   if (sh) sh.textContent = sh.dataset.stkh + (sel.length ? ` · 고른 곡 ${sel.length}곡` : '');
-  if (n) n.textContent = `고른 곡 ${sel.length} / ${ALB_PICK}`;
-  I.forEach(i => { i.disabled = !i.checked && sel.length >= ALB_PICK; const r = i.closest('.stk-r'); if (r) r.classList.toggle('on', i.checked); });
+  const cap = stkCap();
+  if (n) n.textContent = `고른 곡 ${sel.length} / ${cap}`;
+  I.forEach(i => { i.disabled = !i.checked && sel.length >= cap; const r = i.closest('.stk-r'); if (r) r.classList.toggle('on', i.checked); });
   formSum();
 }
 function formFieldsHTML(F) {
@@ -4415,7 +4418,7 @@ document.addEventListener('click', e => {
   if (t.dataset.stkclose != null) { if (UI.cr) { UI.cr.stk = null; renderPanel(); } return; }
   if (t.dataset.stkto != null) { if (UI.cr && UI.cr.stk) g2StkDo('mv', UI.cr.stk.mv, t.dataset.stkto); return; }
   if (t.dataset.stkret) { if (UI.cr && UI.cr.stk) g2StkDo('ret', +t.dataset.stkret); return; }
-  if (t.dataset.stkopen != null) { const p = S && S.pending, ev = p && EVENTS[p.id], h = $('#mcard input[data-k="stk"]'); if (ev && ev.stkPop) popOpen(ev.stkPop(S, p.d, String(h ? h.value : '').split(',').filter(Boolean)), 'stk-card'); return; }
+  if (t.dataset.stkopen != null) { const p = S && S.pending, ev = p && EVENTS[p.id], h = $('#mcard input[data-k="stk"]'); if (ev && ev.stkPop) popOpen(ev.stkPop(S, p.d, String(h ? h.value : '').split(',').filter(Boolean), stkCap()), 'stk-card'); return; }
   if (t.dataset.crbr != null) { if (UI.cr) { UI.cr.br = true; UI.cr.mv = null; renderPanel(); } return; }
   if (t.dataset.crback != null) { if (UI.cr) { UI.cr.mv = null; UI.cr.br = false; renderPanel(); } return; }
   if (t.dataset.crto) { if (UI.cr) g2SeatDo(UI.cr.mv, t.dataset.crto); return; }
@@ -4477,7 +4480,9 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilter(e.target.value); if (e.target.id === 'pick-q') { UI.pickQ = e.target.value; renderPanel(); } if (e.target.dataset && e.target.dataset.won != null) wonEq(e.target); });
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; } if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }
+  // v372: 기획 창에서 앨범 규모를 낮추면 골라 둔 창고 곡도 그 곡 수까지만 남긴다
+  if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') { const h = $('#mcard input[data-k="stk"]'), sh = $('#mcard [data-stkh]'); if (h) { const L = String(h.value).split(',').filter(Boolean).slice(0, stkCap()); h.value = L.join(','); if (sh) sh.textContent = sh.dataset.stkh + (L.length ? ` · 고른 곡 ${L.length}곡` : ''); } } if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
 $('#file-input').addEventListener('change', e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });
 // ESC: 맨 위에 떠 있는 창부터 하나씩 닫는다 (확인 창 → 패널 → 사건 창은 잠시 내리기 → 인생 결산은 기록 보기로)
 function escClose() {

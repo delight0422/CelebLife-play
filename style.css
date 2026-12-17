@@ -1730,6 +1730,13 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 #mcard.plan-card { max-width: min(820px, 100%); }
 .plan-card .ck-grp.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 640px) { .plan-card .ck-grp.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* v372: 앨범 규모 칸 (기획 창 · 회의 창) — 이름 옆 꼬리표 (곡 부족 · 최근 정규 · 데뷔 정규 빨강 / 첫 정규 노랑), 설명은 다음 줄 */
+.ck-row.rd.rdt { padding: var(--sp-2) var(--sp-3); align-items: flex-start; }
+.ck-row.rd.rdt > span { display: block; }
+.ck-row.rd.rdt .ck-t { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.ck-row.rd.rdt .ck-h { display: block; }
+.trb.sz-b { background: #e5484d; }
+.trb.sz-y { background: #f5b83d; color: #2a1d00; }
 /* v208: 결산표 — 표마다(그룹 · 회사 일마다) 상자로 나눈다. 맨 아래는 그룹 총수입 */
 .led-box { border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-3); background: var(--card); box-shadow: 0 1px 3px rgba(30, 10, 80, .06); margin-bottom: var(--sp-3); overflow-x: auto; }
 .led-box .led-t { margin-bottom: 0; }
