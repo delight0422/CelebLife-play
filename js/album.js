@@ -69,7 +69,7 @@ function albSong(s, x, kind, used) {
 // 사내 프로듀서가 쓴 곡 (v155): 회사 사람이라 아껴 둔 곡 없이 제 실력대로, 고른 컨셉 가운데 자기가 가장 잘 아는 컨셉으로 쓴다
 function albInSong(s, x, P) {
   const cm = coCm(P), c = x.cs.slice().sort((a, b) => cm[b] - cm[a])[0];
-  // x.inQ: 그 프로듀서에게 붙는 덤 (대표 회사의 작업실, company.js coWorkQ)
+  // x.inQ: 그 프로듀서에게 붙는 덤 (대표 회사의 녹음/작업실, company.js coWorkQ)
   return { cid: P.id, q: Math.round(U.clamp(lv(P, 'compose') * 0.6 + (cm[c] - 30) / 6 + U.normal(0, 7) + 4 + (x.inQ ? x.inQ(P) || 0 : 0), 5, 90)), c, m: cm[c], price: 0, title: songTitle(c), src: 'in' };
 }
 // 모인 데모곡을 말로 (v252): 공모에는 다른 컨셉 곡도 섞여 오니, 컨셉에 맞는 곡이 몇 곡인지 나눠 적는다. 뒤에 '모였다 · 모았다'를 붙인다
@@ -85,8 +85,6 @@ function albDemos(s, x) {
     const n = Math.max(1, albSrcCnt(x, z, x.cs.length) + (z.k === 'open' ? U.int(-1, 1) : 0));
     for (let i = 0; i < n; i++) out.push(albSong(s, x, z.k, used));
   }
-  // x.more: 밖에서 모으는 곡이 그만큼 더 온다 (대표 회사의 회의실, company.js coMeetMore). 공모를 골랐으면 공모로, 아니면 고른 곳 가운데 첫째로
-  if (x.more) { const k = ['open'].concat(ALB_SRC.map(z => z.k)).find(k => x.src.includes(k) && !['me', 'in', 'mem'].includes(k)); if (k) for (let i = 0; i < x.more; i++) out.push(albSong(s, x, k, used)); }
   albUniqTitles(s, out);
   return out;
 }
@@ -105,9 +103,9 @@ function albUniqTitles(s, out) {
 // 심사하는 사람은 회사 형편도 본다: 타이틀곡으로 쓰기엔 너무 비싼 곡(x.budget 넘는 곡)은 웬만큼 좋지 않으면 올리지 않는다
 // 심사하는 사람이 없거나 곡이 다섯 곡 이하면 전부 올라간다. lost: 떨어뜨린 곡이 올린 곡들보다 눈에 띄게 좋았을 때
 function albEarSd(p) { return (30 - 25 * U.clamp(scoutLv(p, 'compose'), 0, 100) / 100) * 0.45; }
-function albKeepN(x) { return ALB_KEEP + ((x && x.more) || 0); }
+function albKeepN(x) { return ALB_KEEP; } // v366: 회의실의 데모곡 효과(x.more)를 없앴다
 function albScreen(s, x, demos, judge) {
-  const keep = albKeepN(x); // x.more: 그만큼 더 추려 온다 (대표 회사의 회의실)
+  const keep = albKeepN(x);
   if (!judge || demos.length <= keep) return { five: demos.slice(), lost: null };
   const sd = albEarOf(judge);
   const over = d => x.budget != null && d.price > x.budget ? 20 + Math.min(30, (d.price / Math.max(1, x.budget) - 1) * 15) : 0;

@@ -767,7 +767,8 @@ function wcoRent(sl) { const f = WCO_MF[sl.kd], F = CO_OFFICE_F[f] != null ? CO_
 //   방: 음악 · 버츄얼은 연습실 · 사무실에 중형부터 그 분야 특기 연습실 (등급 = 크기 − 1 — hireMake와 같게), 그 밖은 사무실이 크기만큼
 function wcoRoomsUp(sl) {
   const f = WCO_MF[sl.kd], t = sl.t;
-  if (f === 'music' || f === 'vidol') return coRoomUpOf('prac', 1, 1) + coRoomUpOf('office', 1, 1) + (t >= 2 ? CO_ROOMS.filter(R => R.fs.includes(f)).reduce((a, R) => a + coRoomUpOf(R.id, 1, t - 1), 0) : 0);
+  //   v366: 특기 연습실은 v365 목록(company.js CO_ROOMS0) 그대로 — 내 회사 방을 바꿔도 세계 고정비가 그대로
+  if (f === 'music' || f === 'vidol') return coRoomUpOf('prac', 1, 1) + coRoomUpOf('office', 1, 1) + (t >= 2 ? CO_ROOMS0.filter(R => R.fs.includes(f)).reduce((a, R) => a + coRoomUp0(R, t - 1), 0) : 0);
   return coRoomUpOf('office', 1, 1) * t;
 }
 // 한 달에 한 번 세는 것 (저장하지 않는다): tc 기획사마다 연습생 수 · tr 트레이너 [id, 특기] · n 회사 이름마다 업계 인물 · id 업계 인물 · cr MCN마다 크리에이터

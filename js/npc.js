@@ -1606,11 +1606,11 @@ function tpAgGrow(s, r, p, T, ne) {
   for (const k of ks) if (k && !r.sk[k] && T[k] && U.chance(0.35)) r.sk[k] = [1, Math.max(1, rollPot(p, k))];
   let best = null;
   for (const k of ks) if (k && r.sk[k] && (!best || r.sk[k][0] > r.sk[best][0])) best = k;
-  const seat = best ? coRoomOf(best) : null;
+  const seat = best ? coRoomOf0(best) : null; // v366: 세계는 v365 방 목록 그대로 (company.js CO_ROOMS0)
   for (const k of ks) {
     const v = k && r.sk[k];
     if (!v) continue;
-    const rm = coRoomOf(k), near = !!(rm && seat && rm.id === seat.id), tl = T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) : 0;
+    const rm = coRoomOf0(k), near = !!(rm && seat && rm.id === seat.id), tl = T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) : 0;
     wGrow(s, v, k, (k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * (1 + tl / 30), rm ? (near ? m : half) : 1, p);
   }
   // v296: 트레이너감(tpTt)은 tt[1]살부터 트레이너 곁에서 가르치는 법(교육)도 배운다 (한 달 연습량 tt[2] — 연습생 일 곁다리)

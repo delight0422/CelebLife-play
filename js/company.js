@@ -59,7 +59,8 @@ function coCapN(n, cap, u) { return cap >= CO_NOCAP ? `${n}${u}` : `${n}/${cap}$
 // v286: 그룹(밴드 포함)은 대형도 8팀까지 (예전에는 제한 없음). 사용자: "대형도 8팀 정도로 제한하는 게 나을 거 같은데" — 회사를 맡을 때 받는 팀도 8팀까지 (hireSeedNpc)
 //   봇(회사 맡기 120번): 대형은 늘 8팀을 받는다 (그때 업계에 그 회사 팀이 평균 9.7팀 · 많으면 12팀). 중형 평균 2.8팀 · 소형 1.8팀
 //   예전 저장에서 이미 8팀 넘게 가진 회사는 그대로 두고, 8팀 밑으로 줄 때까지 새 그룹만 못 낸다 (coMakeWhy). 내가 회사에 둔 CEO(ceoManage)는 원래 6팀까지만 만들어서 그대로
-const CO_TR_CAP = [0, 8, 14, CO_NOCAP], CO_GRP_CAP = [0, 2, 3, 8], CO_TRAINER_CAP = [0, 2, 4, 8], CO_PROD_CAP = [0, 2, 3, 10];
+// v366: 연습생 · 트레이너 · 사내 프로듀서 수 한도(CO_TR_CAP · CO_TRAINER_CAP · CO_PROD_CAP)를 없앴다 — 인원은 방 자리로만 (사용자 2026-12-16). 그룹 · 기수 팀 수 한도는 그대로
+const CO_GRP_CAP = [0, 2, 3, 8];
 // v194: 버츄얼 아이돌 기획사의 활동 기수: 소형 2 · 중형 4 · 대형 10 (기획사 그룹은 대형이면 제한 없음 — v286부터 대형 8팀)
 const CO_VGEN_CAP = [0, 2, 4, 10];
 function coGrpCap(t, f) { return (f === 'vidol' ? CO_VGEN_CAP : CO_GRP_CAP)[coTier(t, f)]; }
@@ -67,13 +68,23 @@ function coGrpCap(t, f) { return (f === 'vidol' ? CO_VGEN_CAP : CO_GRP_CAP)[coTi
 const CO_EQ = { n: ['없음', '기본 연습실', '좋은 연습실', '최고급 연습실'], cost: [0, 3000e4, 1e8, 3e8], up: [0, 100e4, 250e4, 600e4], mult: [1, 1.4, 1.8, 2.4] };
 // 연습실 장비 (v166): 내 개인 장비처럼 용도마다 따로 들인다. 그 용도의 특기를 배우는 연습생 · 소속 아티스트가 더 빨리 는다 (단계마다 CO_EQ.mult)
 // 값 · 유지비는 예전 연습실 하나(CO_EQ)에 w를 곱한 것. 연습실은 그룹(모회사 · 자회사)이 같이 쓴다. fs: 그 연습실을 쓰는 회사
+//   v366 (직원 개편 바탕 — 기획-v366.md): 보컬 · 랩 녹음실 → '보컬 · 랩 연습실' (사용자 원본 이름) · 댄스 연습실은 버츄얼도 · 방송 · 게임 장비는 등급 없는 일반 방 '방송 · 게임 스튜디오'(CO_RK.game)로
 const CO_ROOMS = [
-  { id: 'vocal', ic: '🎙️', n: '보컬 · 랩 녹음실', k: ['vocal', 'rap'], w: 0.35, fs: ['music', 'vidol', 'label'] },
-  { id: 'dance', ic: '💃', n: '댄스 연습실', k: ['dance'], w: 0.3, fs: ['music'] },
+  { id: 'vocal', ic: '🎙️', n: '보컬 · 랩 연습실', k: ['vocal', 'rap'], w: 0.35, fs: ['music', 'vidol', 'label'] },
+  { id: 'dance', ic: '💃', n: '댄스 연습실', k: ['dance'], w: 0.3, fs: ['music', 'vidol'] },
   { id: 'band', ic: '🎸', n: '합주실', k: ['guitar', 'bass', 'drum', 'keyboard', 'piano'], w: 0.3, fs: ['music', 'label'] },
   { id: 'show', ic: '🎬', n: '연기 · 예능 연습실', k: ['acting', 'variety'], w: 0.2, fs: ['music', 'vidol'] },
-  { id: 'game', ic: '🎮', n: '방송 · 게임 장비', k: ['game'], w: 0.15, fs: ['vidol'] },
 ];
+// v366: 세계 회사(가상 방 — worldco.js wcoRoomsUp · npc.js tpAgGrow)는 v365 방 목록 그대로 (내 회사 방을 바꿔도 내 회사 없는 세계가 바뀌지 않게 — 기획-v366.md ② 4)
+const CO_ROOMS0 = [
+  { id: 'vocal', k: ['vocal', 'rap'], w: 0.35, fs: ['music', 'vidol', 'label'] },
+  { id: 'dance', k: ['dance'], w: 0.3, fs: ['music'] },
+  { id: 'band', k: ['guitar', 'bass', 'drum', 'keyboard', 'piano'], w: 0.3, fs: ['music', 'label'] },
+  { id: 'show', k: ['acting', 'variety'], w: 0.2, fs: ['music', 'vidol'] },
+  { id: 'game', k: ['game'], w: 0.15, fs: ['vidol'] },
+];
+function coRoomOf0(k) { return CO_ROOMS0.find(r => r.k.includes(k)); }
+function coRoomUp0(r, lv) { const v = CO_EQ.up[lv || 1] * r.w; return v > 0 ? Math.max(10e4, Math.round(v / 10e4) * 10e4) : 0; }
 // ───── 사옥 · 방 (v241) ─────
 // 사옥은 '층 × 4칸' 건물이다. 방을 칸 단위로 들이고(증축) · 넓히고 · 허물고 · 등급을 올리며, 회사 사람은 모두 방 하나에 있다
 // 회사들은 모회사 사옥에 같이 있다 (본사 칸을 같이 쓴다). 자회사는 '사옥 옮기기'(co_own)로 건물을 따로 얻는다 (F.own)
@@ -90,6 +101,8 @@ const CO_BLD_SIZES = [
   { fl: 6, n: '대형 사옥', start: 18e8, dep: 8e8, rent: 4400e4 },
 ];
 const CO_ROOM_FS = ['music', 'vidol'], CO_MOVE_COST = [0, 1e8, 3e8, 6e8];
+// v366: 일반 연습실은 레이블도 들인다 (트레이너 자리 — 레이블 연습생 · 오디션 · 그룹 대기실은 그대로 CO_ROOM_FS)
+const CO_PRAC_FS = ['music', 'vidol', 'label'];
 // 표에 없는 층수(옛 저장을 옮기며 사람이 많아 층을 더 준 사옥)는 가까운 두 줄 사이를 잇는다
 function coBldVal(fl, key) {
   const Z = CO_BLD_SIZES, i = Z.findIndex(z => z.fl >= fl);
@@ -122,7 +135,10 @@ function coBldN0(t, b) { return b === coMainF(t) ? '본사 사옥' : `「${coFNa
 function coBldN(t, b) { return (t.bldN && t.bldN[b]) || coBldN0(t, b); }
 // 그 사옥의 데이터 (아직 옮기지 않은 옛 저장이면 null — coFix가 만들어 준다)
 function coBldB(t, b) { if (!t || !t.f) return null; const m = coMainF(t); if (!b || b === m || !t.f[b]) return t.bld || null; const F = t.f[b]; return F.own ? F.bld || null : null; }
-function coBldMake(f, fl, rid) { const B = { fl, dep: coBldDepOf(fl, rid), rooms: [] }; coRoomNew(B, 'lobby', 1, 0, 0, 1, 0); coRoomNew(B, coBldFirstK(f), 1, 0, 1, 1, 0); return B; }
+//   v366: 처음 받은 사무실은 팀을 아직 정하지 않았다 (R.tbd — 사무실에 앉는 첫 직원의 팀이 쓴다)
+function coBldMake(f, fl, rid) { const B = { fl, dep: coBldDepOf(fl, rid), rooms: [] }; coRoomNew(B, 'lobby', 1, 0, 0, 1, 0); const R = coRoomNew(B, coBldFirstK(f), 1, 0, 1, 1, 0); if (R.k === 'office') R.tbd = 1; return B; }
+// v366: 방을 새 사옥 데이터로 옮겨 적을 때 사무실 팀(team · tf · tbd)이 빠지지 않게
+function coRoomCopy(R, o) { const X = Object.assign({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv || 1, paid: R.paid || 0 }, o || {}); if (R.k === 'office') { if (R.team !== undefined) X.team = R.team; if (R.tf) X.tf = R.tf; if (R.tbd) X.tbd = 1; } return X; }
 function coBldRent(t, b) { const B = coBldB(t, b); return B ? coBldRentOf(B.fl, coLocRid(t), b) : 0; }
 function coLocRid(t) { return t && CO_LOC[t.loc] ? t.loc : 'metro'; }
 // ───── 방 종류 · 크기 · 값 ─────
@@ -132,19 +148,26 @@ function coLocRid(t) { return t && CO_LOC[t.loc] ? t.loc : 'metro'; }
 const CO_RCAP = [0, 6, 14, 24], CO_RSIZE_M = [0, 1, 2.2, 3.6], CO_LOBBY_CAP = 6, CO_RAZE_BACK = 0.3, CO_RUP_RATE = 0.02;
 const CO_RLV_N = ['', '기본', '좋은', '최고급'];
 // 대표실 · 회의실 · 작업실 · 그룹 대기실 · 로비 · 트레이너 효과 (화면에는 숫자 대신 ↑ · ↓)
-const CO_CEO_RM = 1.2, CO_MEET_MORE = 1, CO_WORK_Q = 4, CO_WAIT_M = 0.8, CO_WAIT_STAY = 0.05, CO_LOBBY_AUD = 1, CO_TR_NEAR = 1.15;
+//   v366: 회의실의 데모곡 효과를 없앴다 (사용자 2026-12-16 "데모곡 효과는 없애줘") — '팀 효율 ↑'은 2명 이상이 함께 일하는 팀만 (v368 · v369부터 받는 팀이 생긴다)
+//   녹음/작업실(+4) · 편집실(편집 몫 +10%)은 그 사옥에 방이 있으면 회사 전체에 (사용자 2026-12-17 답 5) · 방송 · 게임 스튜디오는 방송 · 게임 연습 1.8배 (사옥에 있으면 1.4배)
+const CO_CEO_RM = 1.2, CO_WORK_Q = 4, CO_EDIT_RM = 1.1, CO_STUDIO_M = 1.8, CO_STUDIO_K = ['variety', 'game'], CO_WAIT_M = 0.8, CO_WAIT_STAY = 0.05, CO_LOBBY_AUD = 1, CO_TR_NEAR = 1.15;
 const CO_RK = {
-  lobby: { n: '로비', ic: '🚪', one: 1, fix: 1, cost: 0, eff: '오디션 지원자 ↑ · 사무실에 자리가 없는 직원이 임시로 앉는다' },
-  ceo: { n: '대표실', ic: '🏛️', one: 1, fix: 1, cost: 1e8, eff: '대표가 꾸준히 하는 일의 효과 ↑' },
-  meet: { n: '회의실', ic: '🗂️', one: 1, fix: 1, cost: 5000e4, eff: '컴백 회의에 모이는 데모곡 후보 ↑' },
-  office: { n: '사무실', ic: '👔', cost: 3000e4, eff: '직원 자리' },
-  work: { n: '작업실', ic: '🎼', cost: 1e8, fs: ['music'], eff: '여기 있는 사내 프로듀서가 쓰는 곡 완성도 ↑' },
-  wait: { n: '그룹 대기실', ic: '🛋️', cost: 5000e4, fs: CO_ROOM_FS, eff: '여기 있는 그룹: 논란 ↓ · 재계약 때 남을 가능성 ↑ · 기수 구독자 이탈 ↓' },
-  prac: { n: '연습실', ic: '🏋️', cost: 1000e4, fs: CO_ROOM_FS, eff: '연습생 · 그룹 · 트레이너 자리' },
+  lobby: { n: '로비', ic: '🚪', one: 1, fix: 1, cost: 0, eff: '오디션 지원자 ↑' },
+  ceo: { n: '대표실', ic: '🏛️', one: 1, fix: 1, cost: 1e8, eff: '대표 일 효과 ↑' },
+  meet: { n: '회의실', ic: '🗂️', one: 1, fix: 1, cost: 5000e4, eff: '팀 효율 ↑' },
+  office: { n: '사무실', ic: '👔', cost: 3000e4, eff: '' },
+  work: { n: '녹음/작업실', ic: '🎼', cost: 1e8, fs: ['music'], eff: '곡 완성도 ↑' },
+  edit: { n: '편집실', ic: '✂️', cost: 5000e4, fs: ['mcn'], eff: '편집 ↑' },
+  game: { n: '방송 · 게임 스튜디오', ic: '🎮', cost: 3000e4, fs: ['vidol'], eff: '방송 · 게임 연습 ↑' },
+  wait: { n: '그룹 대기실', ic: '🛋️', cost: 5000e4, fs: CO_ROOM_FS, eff: '논란 ↓ · 재계약 ↑ · 구독자 이탈 ↓' },
+  prac: { n: '연습실', ic: '🏋️', cost: 1000e4, fs: CO_PRAC_FS, eff: '' },
 };
-const CO_PRAC_K = ['prac'].concat(CO_ROOMS.map(r => r.id));
-const CO_RKINDS = CO_PRAC_K.concat(['wait', 'work', 'office', 'meet', 'ceo', 'lobby']);
+const CO_PRAC_K = ['prac', 'game'].concat(CO_ROOMS.map(r => r.id));
+const CO_RKINDS = CO_PRAC_K.concat(['wait', 'work', 'edit', 'office', 'meet', 'ceo', 'lobby']);
 function coRoomOf(k) { return CO_ROOMS.find(r => r.k.includes(k)); }
+// v366: 팀 (기획-v366.md — 사용자 원본 이름). 팀 사무실(R.team = 직업 · R.tf = 회사 분야)에는 그 회사 그 팀만 앉는다. 사내 프로듀서 · 편집자는 '개인 활동' (팀 사무실 없음 — 녹음/작업실 · 편집실)
+const CO_TEAM_N = { cast: '인사팀', mkt: '마케팅 팀', anr: 'A&R 팀', pd: '기획 팀', live: '공연 기획 팀', trainer: '트레이닝 팀' };
+const CO_TEAM_ORD = ['cast', 'mkt', 'anr', 'pd', 'live', 'trainer'];
 function coRoomCost(r, lv) { return Math.round(CO_EQ.cost[lv] * r.w / 1e6) * 1e6; }
 function coRK(k) { const sp = CO_ROOMS.find(r => r.id === k); return sp ? { n: sp.n, ic: sp.ic, sp, fs: sp.fs, cost: coRoomCost(sp, 1), eff: `${sp.k.map(x => SKILLS[x].n).join(' · ')} 연습 ↑` } : CO_RK[k] || CO_RK.prac; }
 // 방의 값 (그 크기 · 등급으로 처음부터 들일 때) · 매달 유지비
@@ -155,8 +178,14 @@ function coRoomCap(R) { return R.k === 'lobby' ? CO_LOBBY_CAP : R.k === 'ceo' ||
 function coRoomCapW(k, w) { return coRoomCap({ k, w }); }
 function coRoomLvN(R) { return coRK(R.k).sp ? CO_RLV_N[R.lv || 1] : ''; }
 // 방 이름: 같은 종류가 여럿이면 번호를 붙인다 ('댄스 연습실 2')
-function coRoomName(t, b, R) { const B = coBldB(t, b), L = B ? B.rooms.filter(x => x.k === R.k) : [R], i = L.indexOf(R); return coRK(R.k).n + (L.length > 1 && i > 0 ? ` ${i + 1}` : ''); }
-function coRoomNew(B, k, w, fl, x, lv, paid) { const R = { id: 'r' + U.uid(), k, fl, x, w, lv: lv || 1, paid: paid || 0 }; B.rooms.push(R); return R; }
+//   v366: 사무실은 쓰는 팀을 붙인다 ('사무실 (마케팅 팀)' — 한 사옥에 회사가 여럿이면 회사 분야까지)
+function coTeamN(t, b, job, f) { const n = CO_TEAM_N[job] || ''; return n && f && t && b && coBldFs(t, b).length > 1 && CO_FIELDS[f] ? `${CO_FIELDS[f].n} ${n}` : n; }
+function coRoomName(t, b, R) {
+  const B = coBldB(t, b), same = x => x.k === R.k && (R.k !== 'office' || (x.team || '') === (R.team || '') && (x.tf || '') === (R.tf || '')), L = B ? B.rooms.filter(same) : [R], i = L.indexOf(R);
+  const n = R.k === 'office' && R.team ? `사무실 (${coTeamN(t, b, R.team, R.tf)})` : coRK(R.k).n;
+  return n + (L.length > 1 && i > 0 ? ` ${i + 1}` : '');
+}
+function coRoomNew(B, k, w, fl, x, lv, paid, team, tf) { const R = { id: 'r' + U.uid(), k, fl, x, w, lv: lv || 1, paid: paid || 0 }; if (k === 'office' && team !== undefined) { R.team = team || null; if (team && tf) R.tf = tf; } B.rooms.push(R); return R; }
 function coRoomById(t, b, id) { const B = coBldB(t, b); return (B && id && B.rooms.find(R => R.id === id)) || null; }
 function coRoomHas(t, b, k) { const B = coBldB(t, b); return !!B && B.rooms.some(R => R.k === k); }
 // 유지비: b를 주면 그 사옥 것, 안 주면 모든 사옥 합
@@ -194,14 +223,26 @@ function coBuildList(s, t, b, w, fl, x) {
     return { k, n: D.n, ic: D.ic, w: ww, price: coRoomVal(k, ww, 1), up: coRoomUpOf(k, ww, 1), cap: coRoomCapW(k, ww), eff: D.eff, ok: !why, why };
   });
 }
-function coBuild(s, t, b, k, w, fl, x) {
+//   v366: 사무실은 쓸 팀(team = 직업 · tf = 회사 분야)을 정해 들인다 ('나중에 정하기'는 team null — 정할 때까지 아무도 안 앉는다)
+function coBuild(s, t, b, k, w, fl, x, team, tf) {
   if (coBuildWhy(s, t, b, k, w, fl, x)) return '';
-  const B = coBldB(t, b), D = coRK(k), c = coRoomVal(k, w, 1);
+  const B = coBldB(t, b), c = coRoomVal(k, w, 1);
   if (fl == null) { const p = coBldSpot(B, w); fl = p.fl; x = p.x; }
   coOut(t, c, '사옥 증축', b);
-  const R = coRoomNew(B, k, w, fl, x, 1, c);
+  //   team을 주지 않으면 (이벤트 co_build · 자동 증축이 팀 없이 들일 때) 팀을 아직 정하지 않은 사무실 — 처음 앉는 직원의 팀이 쓴다 (R.tbd)
+  const R = coRoomNew(B, k, w, fl, x, 1, c, k === 'office' ? team || null : undefined, tf), n = coRoomName(t, b, R);
+  if (k === 'office' && team === undefined) R.tbd = 1;
   coSeatSettle(s, t, b, R);
-  return `${coBldN(t, b)} ${fl + 1}층에 ${josa(D.n, '을를')} 들였다 (${w}칸${coRoomCap(R) ? ` · ${coRoomCap(R)}명` : ''} · ${fmtWon(c)}).`;
+  return `${coBldN(t, b)} ${fl + 1}층에 ${josa(n, '을를')} 들였다 (${w}칸${coRoomCap(R) ? ` · ${coRoomCap(R)}명` : ''} · ${fmtWon(c)}).`;
+}
+// v366: 사무실을 쓸 팀 정하기 · 바꾸기 (비어 있는 사무실만 — 사람이 있으면 먼저 옮긴다). 그 사옥에 있는 회사의 팀 [{ job, f, n: 팀 이름 }]
+function coOfficeTeams(s, t, b) { const L = []; for (const f of coBldFs(t, b)) for (const job of CO_TEAM_ORD) if ((CO_NEW_JOBS[f] || []).includes(job)) L.push({ job, f, n: coTeamN(t, b, job, f) }); return L; }
+function coOfficeSetWhy(s, t, b, R) { return R.k !== 'office' ? '사무실이 아니다' : (coBldOcc(s, t, b)[R.id] || 0) > 0 ? '사람이 있다' : ''; }
+function coOfficeSet(s, t, b, R, job, f) {
+  if (coOfficeSetWhy(s, t, b, R)) return '';
+  delete R.tbd; R.team = job || null; if (job && f) R.tf = f; else delete R.tf;
+  coSeatSettle(s, t, b, R);
+  return job ? `사무실을 ${josa(coTeamN(t, b, job, f), '이가')} 쓰기로 했다.` : '사무실을 쓸 팀을 비웠다.';
 }
 // 넓힐 수 있는 쪽: 오른쪽 칸이 비었으면 오른쪽(1), 아니면 왼쪽(-1). 둘 다 막혔으면 0
 function coWidenDir(B, R) { return coCellsFree(B, R.fl, R.x + R.w, 1) ? 1 : coCellsFree(B, R.fl, R.x - 1, 1) ? -1 : 0; }
@@ -256,6 +297,9 @@ function coRaze(s, t, b, R) {
 // 들어갈 수 있는 방: 연습생 → 연습실 · 특기 연습실 / 그룹 → 연습실 · 특기 연습실 · 그룹 대기실 / 트레이너 → 연습실 · 특기 연습실 · 사무실
 //   사내 프로듀서 → 작업실 · 사무실 / 그 밖의 직원 · 크리에이터 → 사무실. 직원은 사무실에 자리가 없으면 로비에 임시로 앉는다 (6명까지)
 //   헤드헌터 · 마케터는 어느 회사에나 꼭 있어야 해서, 로비가 꽉 차도 로비에 앉는다 (방 때문에 못 뽑는 일이 없게)
+// v366 (기획-v366.md): 사무실은 팀마다 (그 회사 그 팀만 — 트레이너는 트레이닝 팀 사무실) · 사내 프로듀서는 녹음/작업실 · 편집자는 편집실 (없으면 로비)
+//   MCN 크리에이터는 회사에 출근하지 않아 자리를 쓰지 않는다 (사용자 2026-12-17 답 2) · 그룹 대기실은 한 방에 한 그룹
+//   팀이 아직 없는 사무실(R.tbd — 처음 받은 사무실 · 예전 저장)은 사무실에 앉는 첫 직원의 팀이 쓴다. '나중에 정하기'로 지은 사무실(R.team null)은 정할 때까지 비어 있다
 const CO_MUST_JOBS = ['cast', 'mkt'];
 function coIsGrpU(u) { return !!u && Array.isArray(u.members); }
 function coSeatOf(u) { return coIsGrpU(u) ? u.rm || null : (u.co && u.co.rm) || null; }
@@ -270,18 +314,25 @@ function coUnitWhat(s, u) { const c = u.co; return coIsGrpU(u) ? `${coKindN(u.ki
 function coUnitKinds(u) {
   if (coIsGrpU(u)) return CO_PRAC_K.concat(['wait']);
   const c = u.co || {};
-  if (c.kind === 'cr') return ['office', 'lobby'];
+  if (c.kind === 'cr') return [];
   if (!c.job) return CO_PRAC_K;
   if (c.job === 'trainer') return CO_PRAC_K.concat(['office', 'lobby']);
-  if (c.job === 'prod') return ['work', 'office', 'lobby'];
+  if (c.job === 'prod') return ['work', 'lobby'];
+  if (c.job === 'edit') return ['edit', 'lobby'];
   return ['office', 'lobby'];
 }
+// 사람이 원래 앉을 방 종류 (자리가 모자라 방을 늘릴 때): 그룹 · 연습생 · 트레이너 → 연습실, 사내 프로듀서 → 녹음/작업실, 편집자 → 편집실, 그 밖 직원 → 그 팀 사무실
+function coUnitHome(u) { if (coIsGrpU(u) || !u.co.job || u.co.job === 'trainer') return 'prac'; return u.co.job === 'prod' ? 'work' : u.co.job === 'edit' ? 'edit' : 'office'; }
+// 그 사무실을 쓸 수 있나 (팀 · 회사가 맞거나, 팀이 아직 없는 처음 사무실이 비어 있을 때)
+function coOfficeOk(u, R, used) { const c = !coIsGrpU(u) && u.co; if (!c || !c.job) return false; if (R.team) return R.team === c.job && (!R.tf || !c.f || R.tf === c.f); return !!R.tbd && !used; }
+// 앉을 때: 팀이 없던 처음 사무실이면 그 사람 팀의 사무실이 된다
+function coSeatTake(u, R) { if (R && R.k === 'office' && !R.team && R.tbd && !coIsGrpU(u) && u.co.job) { R.team = u.co.job; if (u.co.f) R.tf = u.co.f; delete R.tbd; } }
 // 방 줄 세우기: 그룹 → 연습생 → 트레이너 → 그 밖 (큰 덩어리부터 자리를 잡는다)
 function coUnitRank(u) { return coIsGrpU(u) ? 3 : !u.co.job && u.co.kind !== 'cr' ? 2 : u.co.job === 'trainer' ? 1 : 0; }
 // 그 사옥에 있는 자리들 (프로젝트 그룹은 뺀다 — 멤버가 원래 그룹과 함께 있다)
 function coBldUnits(s, t, b) {
   const G = (t.groups || []).filter(g => !g.proj && !g.lf && coBld(t, coGF(g)) === b); // v261: 레이블 음악가는 사옥 방에 앉지 않는다
-  return G.concat(coP(s, (t.tr || []).concat(t.staff || [], t.crs || [])).filter(x => coUnitB(t, x) === b));
+  return G.concat(coP(s, (t.tr || []).concat(t.staff || [])).filter(x => coUnitB(t, x) === b)); // v366: 크리에이터는 자리를 쓰지 않는다
 }
 // 방마다 지금 있는 사람 수 { 방 id: 명 }
 function coBldOcc(s, t, b, skip) { const occ = {}; for (const u of coBldUnits(s, t, b)) { const id = coSeatOf(u); if (id && !(skip && skip(u))) occ[id] = (occ[id] || 0) + coUnitN(s, u); } return occ; }
@@ -290,14 +341,18 @@ function coBldUnseated(s, t, b) { const B = coBldB(t, b); return B ? coBldUnits(
 // 그 방에 들어갈 수 있나 (used: 그 방에 이미 있는 사람 수)
 function coSeatFit(s, u, R, used) {
   if (!coUnitKinds(u).includes(R.k)) return false;
+  if (R.k === 'office' && !coOfficeOk(u, R, used)) return false;
+  if (R.k === 'wait' && (used || 0) > 0) return false; // v366: 그룹 대기실은 한 방에 한 그룹
   if (coRoomCap(R) - (used || 0) >= coUnitN(s, u)) return true;
   return R.k === 'lobby' && !coIsGrpU(u) && CO_MUST_JOBS.includes(u.co.job);
 }
 // 옮길 수 없는 까닭 (옮길 수 있으면 '')
 function coSeatWhy(s, t, u, R, occ) {
-  if (!coUnitKinds(u).includes(R.k)) { const c = u.co || {}; return coIsGrpU(u) ? '그룹은 연습실 · 그룹 대기실에만 둔다' : c.kind === 'cr' ? '크리에이터는 사무실에 둔다' : !c.job ? '연습생은 연습실에만 둔다' : c.job === 'trainer' ? '트레이너는 연습실 · 사무실에 둔다' : c.job === 'prod' ? '사내 프로듀서는 작업실 · 사무실에 둔다' : '직원은 사무실에 둔다'; }
+  if (!coUnitKinds(u).includes(R.k)) { const c = u.co || {}; return coIsGrpU(u) ? '그룹은 연습실 · 그룹 대기실에만 둔다' : c.kind === 'cr' ? '크리에이터는 사옥에 자리가 없다' : !c.job ? '연습생은 연습실에만 둔다' : c.job === 'trainer' ? '트레이너는 연습실 · 트레이닝 팀 사무실에 둔다' : c.job === 'prod' ? '사내 프로듀서는 녹음/작업실에 둔다' : c.job === 'edit' ? '편집자는 편집실에 둔다' : '직원은 사무실에 둔다'; }
   if (coSeatOf(u) === R.id) return '지금 있는 방이다';
   occ = occ || coBldOcc(s, t, coUnitB(t, u));
+  if (R.k === 'office' && !coOfficeOk(u, R, occ[R.id] || 0)) return R.team ? `${coTeamN(t, coUnitB(t, u), R.team, R.tf)} 사무실이다` : R.tbd ? '방이 꽉 찼다' : '팀을 정하지 않은 사무실이다';
+  if (R.k === 'wait' && (occ[R.id] || 0) > 0) return '다른 그룹이 쓰고 있다';
   if (!coSeatFit(s, u, R, occ[R.id] || 0)) { const free = Math.max(0, coRoomCap(R) - (occ[R.id] || 0)); return coIsGrpU(u) ? `그룹 ${coUnitN(s, u)}명이 함께 들어갈 자리가 없다 (빈자리 ${free}명)` : '방이 꽉 찼다'; }
   return '';
 }
@@ -311,11 +366,14 @@ function coSeatScore(s, u, R) {
     return m > 0 ? 100 + 40 * m + (sp.k.includes(mk) ? 30 : 0) + R.lv * 10 : 30;
   }
   const c = u.co;
-  if (c.kind === 'cr') return R.k === 'office' ? 100 : 10;
-  if (!c.job) { if (!sp) return 60; return sp.k.includes(coTopSk(u)) ? 150 + R.lv * 10 : sp.k.some(k => has(u, k)) ? 100 + R.lv * 10 : 30; }
-  if (c.job === 'trainer') return sp ? (sp.k.includes(c.k) ? 150 + R.lv * 10 : 20) : R.k === 'prac' ? 60 : R.k === 'office' ? 40 : 10;
-  if (c.job === 'prod') return R.k === 'work' ? 100 : R.k === 'office' ? 60 : 10;
-  return R.k === 'office' ? 100 : 10;
+  if (c.kind === 'cr') return 0;
+  //   v366: 방송 · 게임 스튜디오 (등급 없는 방 — 특기 맞는 사람은 특기 연습실 1등급처럼)
+  const st = R.k === 'game', stk = k => CO_STUDIO_K.includes(k);
+  if (!c.job) { if (st) return stk(coTopSk(u)) ? 160 : CO_STUDIO_K.some(k => has(u, k)) ? 110 : 30; if (!sp) return 60; return sp.k.includes(coTopSk(u)) ? 150 + R.lv * 10 : sp.k.some(k => has(u, k)) ? 100 + R.lv * 10 : 30; }
+  if (c.job === 'trainer') return st ? (stk(c.k) ? 160 : 20) : sp ? (sp.k.includes(c.k) ? 150 + R.lv * 10 : 20) : R.k === 'prac' ? 60 : R.k === 'office' ? 40 : 10;
+  if (c.job === 'prod') return R.k === 'work' ? 100 : 10;
+  if (c.job === 'edit') return R.k === 'edit' ? 100 : 10;
+  return R.k === 'office' ? (R.team ? 100 : 90) : 10;
 }
 // 자리가 있는 방 가운데 가장 알맞은 방 (같으면 빈자리가 적은 방부터 채운다 — 큰 방은 그룹 몫으로 남긴다)
 function coSeatPickIn(s, u, rooms, occ) {
@@ -330,11 +388,11 @@ function coSeatPickIn(s, u, rooms, occ) {
 }
 function coSeatPick(s, t, u, occ) { const b = coUnitB(t, u), B = coBldB(t, b); return B ? coSeatPickIn(s, u, B.rooms, occ || coBldOcc(s, t, b)) : null; }
 // 새로 들어온 사람을 알맞은 방에 넣는다. 돌려주는 값: 들어간 방 (자리가 없으면 null)
-function coSeatAuto(s, t, u, occ) { const R = coSeatPick(s, t, u, occ); coSeatSet(u, R ? R.id : null); return R; }
+function coSeatAuto(s, t, u, occ) { const R = coSeatPick(s, t, u, occ); coSeatTake(u, R); coSeatSet(u, R ? R.id : null); return R; }
 // 플레이어가 옮긴다 (사람 · 그룹 → 방)
 function coSeatMove(s, t, u, R) {
   if (coSeatWhy(s, t, u, R)) return '';
-  coSeatSet(u, R.id);
+  coSeatTake(u, R); coSeatSet(u, R.id);
   const n = coRoomName(t, coUnitB(t, u), R);
   return `${josa(coUnitName(u), '을를')} ${n}${josa(n, '으로').slice(n.length)} 옮겼다.`;
 }
@@ -349,26 +407,35 @@ function coSeatFreeN(s, t, b, kinds, occ) { const B = coBldB(t, b); if (!B) retu
 // 연습생이 더 들어갈 자리 (그 회사가 든 사옥의 연습실 · 특기 연습실)
 function coTrSeat(s, t, f) { return coSeatFreeN(s, t, coBld(t, f), CO_PRAC_K); }
 // 그 직원(job)이 더 들어갈 자리. 헤드헌터 · 마케터는 늘 자리가 있다
-function coStaffSeat(s, t, f, job) { return CO_MUST_JOBS.includes(job) ? 99 : coSeatFreeN(s, t, coBld(t, f), coUnitKinds({ co: { job: job || 'x' } })); }
-const CO_SEAT_NO = '방이 꽉 찼다 (🏢 사옥 탭에서 방을 넓히거나 새로 들인다)';
+//   v366: 사무실은 그 회사 그 팀 사무실(과 팀이 아직 없는 빈 처음 사무실)만 센다
+function coStaffSeat(s, t, f, job) {
+  if (CO_MUST_JOBS.includes(job)) return 99;
+  const b = coBld(t, f), B = coBldB(t, b); if (!B) return 99;
+  const u = { co: { job: job || 'x', f, role: 'staff' } }, K = coUnitKinds(u), occ = coBldOcc(s, t, b);
+  return B.rooms.filter(R => K.includes(R.k) && (R.k !== 'office' || coOfficeOk(u, R, occ[R.id] || 0))).reduce((a, R) => a + Math.max(0, coRoomCap(R) - (occ[R.id] || 0)), 0);
+}
+const CO_SEAT_NO = '방이 꽉 찼다 (대표 화면 사옥에서 방을 넓히거나 새로 들인다)';
 // 없는 방 · 들어갈 수 없는 방에 있는 사람은 자리를 빼고, 자리가 없는 사람을 알맞은 방에 넣는다. 돌려주는 값: 끝내 자리를 못 잡은 수
 function coSeatFix(s, t) {
   let bad = 0;
   for (const b of coBlds(t)) {
     const B = coBldB(t, b); if (!B) continue;
-    const L = coBldUnits(s, t, b);
-    for (const u of L) { const id = coSeatOf(u); if (!id) continue; const R = B.rooms.find(x => x.id === id); if (!R || !coUnitKinds(u).includes(R.k)) coSeatSet(u, null); }
+    const L = coBldUnits(s, t, b), gw = {};
+    //   v366: 예전 저장의 팀 없는 사무실은 처음 사무실처럼 (앉은 첫 직원 팀) · 다른 팀 사무실에 있는 사람 · 한 대기실의 둘째 그룹은 자리를 뺀다
+    for (const R of B.rooms) if (R.k === 'office' && R.team === undefined && !R.tbd) R.tbd = 1;
+    for (const u of L) { const id = coSeatOf(u); if (!id) continue; const R = B.rooms.find(x => x.id === id); if (R && R.k === 'office' && R.tbd && !coIsGrpU(u)) coSeatTake(u, R); if (!R || !coUnitKinds(u).includes(R.k) || (R.k === 'office' && !coOfficeOk(u, R, 0)) || (R.k === 'wait' && gw[R.id])) coSeatSet(u, null); else if (R.k === 'wait') gw[R.id] = 1; }
     const W = L.filter(u => !coSeatOf(u)); if (!W.length) continue;
     const occ = coBldOcc(s, t, b);
     W.sort((a, c) => coUnitRank(c) - coUnitRank(a) || coUnitN(s, c) - coUnitN(s, a));
     for (const u of W) { const R = coSeatAuto(s, t, u, occ); if (R) occ[R.id] = (occ[R.id] || 0) + coUnitN(s, u); else bad++; }
   }
   for (const g of t.groups || []) if (!g.proj) for (const x of coP(s, g.members)) if (x.co.rm) delete x.co.rm;
+  for (const x of coP(s, t.crs)) if (x.co.rm) delete x.co.rm; // v366: 크리에이터는 자리가 없다
   return bad;
 }
 // 방을 들이거나 넓힌 뒤: 로비에 임시로 앉은 직원 가운데 새 방이 더 알맞은 사람이 옮겨 앉고, 자리가 없던 사람이 들어간다
 function coSeatSettle(s, t, b, R) {
-  if (R && R.k !== 'lobby') { const B = coBldB(t, b), lob = B.rooms.find(x => x.k === 'lobby'), occ = coBldOcc(s, t, b); if (lob) for (const u of coRoomUnits(s, t, b, lob)) if (coSeatFit(s, u, R, occ[R.id] || 0) && coSeatScore(s, u, R) > coSeatScore(s, u, lob)) { coSeatSet(u, R.id); occ[R.id] = (occ[R.id] || 0) + 1; } }
+  if (R && R.k !== 'lobby') { const B = coBldB(t, b), lob = B.rooms.find(x => x.k === 'lobby'), occ = coBldOcc(s, t, b); if (lob) for (const u of coRoomUnits(s, t, b, lob)) if (coSeatFit(s, u, R, occ[R.id] || 0) && coSeatScore(s, u, R) > coSeatScore(s, u, lob)) { coSeatTake(u, R); coSeatSet(u, R.id); occ[R.id] = (occ[R.id] || 0) + 1; } }
   coSeatFix(s, t);
 }
 // ───── 그룹은 통째로 한 방에 ─────
@@ -379,8 +446,9 @@ function coGrpPlan(s, t, b, ids, kind, g) {
   const mem = new Set(ids), u0 = g || { members: ids, kind }, n = coUnitN(s, u0), L = coBldUnits(s, t, b);
   const occ = coBldOcc(s, t, b, u => u === g || (!coIsGrpU(u) && mem.has(u.id)));
   const C = B.rooms.filter(R => coUnitKinds(u0).includes(R.k) && coRoomCap(R) >= n).sort((a, c) => coSeatScore(s, u0, c) - coSeatScore(s, u0, a));
-  for (const R of C) if (coRoomCap(R) - (occ[R.id] || 0) >= n) return { R, moves: [] };
+  for (const R of C) if (coSeatFit(s, u0, R, occ[R.id] || 0)) return { R, moves: [] };
   for (const R of C) {
+    if (R.k === 'wait') continue; // v366: 대기실은 다른 그룹을 옮겨 자리를 내지 않는다
     const o2 = Object.assign({}, occ), moves = []; let need = n - (coRoomCap(R) - (o2[R.id] || 0));
     for (const u of L.filter(u => !coIsGrpU(u) && !mem.has(u.id) && coSeatOf(u) === R.id)) {
       if (need <= 0) break;
@@ -397,10 +465,10 @@ function coGrpSeat(s, t, g) {
   const P = coGrpPlan(s, t, b, g.members, g.kind, g);
   for (const x of coP(s, g.members)) delete x.co.rm;
   if (!P) { delete g.rm; return false; }
-  for (const [u, R] of P.moves) coSeatSet(u, R.id);
+  for (const [u, R] of P.moves) { coSeatTake(u, R); coSeatSet(u, R.id); }
   g.rm = P.R.id; return true;
 }
-const coGrpNoFit = n => `${n}명이 함께 들어갈 방이 없다 (🏢 사옥 탭에서 연습실을 넓히거나 새로 들인다)`;
+const coGrpNoFit = n => `${n}명이 함께 들어갈 방이 없다 (대표 화면 사옥에서 연습실을 넓히거나 새로 들인다)`;
 // 그 멤버로 그룹을 만들 수 있나 — 보기만 한다 (자동 증축을 켠 사옥이면 만들 때 방을 늘려 보니 막지 않는다)
 function coGrpFitWhy(s, t, kind, ids) { const b = coBld(t, coFOfKind(kind)); return !coBldB(t, b) || coGrpPlan(s, t, b, ids, kind) || coBldAutoOn(s, t, b) ? '' : coGrpNoFit(ids.length); }
 // 그 멤버로 그룹을 만들 수 있나 (함께 들어갈 방). 자동 증축을 켰으면 그 자리에서 방을 넓히거나 들여 본다. 돌려주는 값: 못 만드는 까닭
@@ -419,10 +487,14 @@ function coGrpFitTry(s, t, kind, ids) {
 function coBldGrow(s, t, b, need, keep, occ) {
   const B = coBldB(t, b); if (!B) return '';
   occ = occ || coBldOcc(s, t, b);
-  const st = need.who === 'staff', kinds = st ? ['office'] : CO_PRAC_K, nk = st ? 'office' : 'prac', O = [];
+  //   v366: 직원 자리는 그 사람이 원래 앉을 방 (팀 사무실 · 녹음/작업실 · 편집실 — need.u)으로 늘린다. 다른 팀 사무실은 넓히지 않는다
+  const st = need.who === 'staff', hu = st && need.u, nk = st ? (hu ? coUnitHome(hu) : 'office') : 'prac', kinds = st ? [nk] : CO_PRAC_K, O = [];
+  const team = nk === 'office' && hu ? hu.co.job : null, tf = team ? hu.co.f || null : null;
   if (!st && !coBldFs(t, b).some(f => CO_ROOM_FS.includes(f))) return '';
+  if (st && coRK(nk).fs && !coBldFs(t, b).some(f => coRK(nk).fs.includes(f))) return '';
   for (const R of B.rooms) {
     if (!kinds.includes(R.k) || R.w >= 3 || !coWidenDir(B, R)) continue;
+    if (nk === 'office' && (R.team !== team || (R.tf || null) !== tf)) continue;
     const add = CO_RCAP[R.w + 1] - CO_RCAP[R.w];
     if (need.who === 'grp' && CO_RCAP[R.w + 1] - (occ[R.id] || 0) < need.n) continue;
     O.push({ c: coWidenCost(R), per: coWidenCost(R) / add, R });
@@ -430,16 +502,17 @@ function coBldGrow(s, t, b, need, keep, occ) {
   for (let w = need.who === 'grp' ? (need.n <= CO_RCAP[1] ? 1 : need.n <= CO_RCAP[2] ? 2 : 3) : 1; w <= 3; w++) { const p = coBldSpot(B, w); if (p) { const c = coRoomVal(nk, w, 1); O.push({ c, per: c / CO_RCAP[w], k: nk, w, p }); break; } }
   const o = O.filter(x => coM(t, b) - x.c >= (keep || 0)).sort((x, y) => x.per - y.per)[0];
   if (!o) return '';
-  return o.R ? coWiden(s, t, b, o.R) : coBuild(s, t, b, o.k, o.w, o.p.fl, o.p.x);
+  return o.R ? coWiden(s, t, b, o.R) : coBuild(s, t, b, o.k, o.w, o.p.fl, o.p.x, team || undefined, tf);
 }
 // 지금 모자란 자리 (없으면 null): 다음 오디션에서 뽑을 연습생 자리 (회사마다 3명 · 회사 규모의 남은 자리까지) → 직원 · 크리에이터 자리
 function coBldNeed(s, t, b) {
   const B = coBldB(t, b); if (!B) return null;
   const occ = coBldOcc(s, t, b), fs = coBldFs(t, b), TF = fs.filter(f => CO_ROOM_FS.includes(f));
-  if (coBldUnseated(s, t, b).length) { const u = coBldUnseated(s, t, b)[0]; return coIsGrpU(u) ? { who: 'grp', n: coUnitN(s, u) } : { who: u.co.job && u.co.job !== 'trainer' || u.co.kind === 'cr' ? 'staff' : 'tr', n: 1 }; }
-  if (TF.length) { const want = TF.reduce((a, f) => a + Math.min(3, Math.max(0, coTrRoom(s, t, f))), 0), fr = coSeatFreeN(s, t, b, CO_PRAC_K, occ); if (fr < want) return { who: 'tr', n: want - fr }; }
-  const want = 1 + (fs.includes('mcn') ? Math.min(2, Math.max(0, CO_CR_CAP[coTier(t, 'mcn')] - (t.crs || []).length)) : 0);
-  if (coSeatFreeN(s, t, b, ['office', 'lobby'], occ) < want) return { who: 'staff', n: 1 };
+  if (coBldUnseated(s, t, b).length) { const u = coBldUnseated(s, t, b)[0]; return coIsGrpU(u) ? { who: 'grp', n: coUnitN(s, u) } : u.co.job ? { who: 'staff', n: 1, u } : { who: 'tr', n: 1 }; }
+  //   v366: 등급별 남은 자리 대신 회사마다 다음 오디션 몫 3자리 · 로비가 꽉 찼으면 로비에 임시로 앉은 직원의 방
+  if (TF.length) { const want = TF.length * 3, fr = coSeatFreeN(s, t, b, CO_PRAC_K, occ); if (fr < want) return { who: 'tr', n: want - fr }; }
+  const lob = B.rooms.find(R => R.k === 'lobby');
+  if (lob && coRoomCap(lob) - (occ[lob.id] || 0) <= 0) { const u = coRoomUnits(s, t, b, lob).find(u => !coIsGrpU(u) && u.co.job && u.co.job !== 'trainer'); if (u) return { who: 'staff', n: 1, u }; }
   return null;
 }
 // 자동 증축 (자동 탭 스위치 A.on['bld_' + 사옥]): 자리가 모자라면 한 달에 한 번 알맞은 방을 넓히거나 들인다. 자본금이 꼭 나가는 돈 6개월치 넘게 남을 때만
@@ -463,14 +536,19 @@ function coBldUpsize(s, t, b, keep) {
 // ───── 방 효과 ─────
 // 연습: 자기가 있는 방의 특기는 그 방 등급 배율을 다 받고, 다른 특기는 사옥 안 그 특기 방 배율의 절반만 받는다 (1 + (m − 1) / 2)
 // u: 연습하는 사람 (그룹 멤버면 그 그룹). u가 없으면(회사 명단에 없는 손님 — 대표 밴드 멤버) 사옥의 그 특기 방을 그대로 쓴다
+//   v366: 방송 · 게임 스튜디오 — 방송(예능) · 게임 연습 1.8배 (거기 있으면) · 사옥에 있으면 1.4배. 연기 · 예능 연습실과 겹치는 예능은 큰 쪽
 function coTrainM(s, t, k, f, u) {
-  const r = coRoomOf(k), B = r ? coBldB(t, coBld(t, f)) : null;
+  const r = coRoomOf(k), stk = CO_STUDIO_K.includes(k), B = r || stk ? coBldB(t, coBld(t, f)) : null;
   if (!B) return 1;
-  let best = 0; for (const R of B.rooms) if (R.k === r.id && R.lv > best) best = R.lv;
-  const m = CO_EQ.mult[best] || 1;
-  if (!u) return m;
-  const my = B.rooms.find(R => R.id === coSeatOf(u)), half = 1 + (m - 1) / 2;
-  return my && my.k === r.id ? Math.max(CO_EQ.mult[my.lv] || 1, half) : half;
+  const my = u ? B.rooms.find(R => R.id === coSeatOf(u)) : null;
+  let v = 1;
+  if (r) {
+    let best = 0; for (const R of B.rooms) if (R.k === r.id && R.lv > best) best = R.lv;
+    const m = CO_EQ.mult[best] || 1, half = 1 + (m - 1) / 2;
+    v = !u ? m : my && my.k === r.id ? Math.max(CO_EQ.mult[my.lv] || 1, half) : half;
+  }
+  if (stk && B.rooms.some(R => R.k === 'game')) v = Math.max(v, !u || (my && my.k === 'game') ? CO_STUDIO_M : 1 + (CO_STUDIO_M - 1) / 2);
+  return v;
 }
 // 그 사람을 가르치는 트레이너의 실력 (트레이너가 없으면 0). 같은 방에 있는 트레이너는 조금 더 잘 가르친다
 function coTeachLv(s, t, k, f, u) {
@@ -480,11 +558,12 @@ function coTeachLv(s, t, k, f, u) {
 }
 // 대표실: 대표가 꾸준히 하는 일(선택 활동)의 효과가 조금 커진다 (본사에 있을 때)
 function coCeoRm(t) { return coRoomHas(t, coMainF(t), 'ceo') ? CO_CEO_RM : 1; }
-// 회의실: 컴백 회의에 데모곡 후보가 더 모인다 · 로비: 오디션 지원자가 더 온다
-function coMeetMore(t, f) { return coRoomHas(t, coBld(t, f), 'meet') ? CO_MEET_MORE : 0; }
+// 로비: 오디션 지원자가 더 온다 (v366: 회의실의 데모곡 효과는 없앴다)
 function coLobbyAud(t, f) { return coRoomHas(t, coBld(t, f), 'lobby') ? CO_LOBBY_AUD : 0; }
-// 작업실: 거기 있는 사내 프로듀서가 쓰는 곡 완성도
-function coWorkQ(t, P) { const R = P && P.co ? coRoomById(t, coUnitB(t, P), P.co.rm) : null; return R && R.k === 'work' ? CO_WORK_Q : 0; }
+// 녹음/작업실: 사내 프로듀서가 쓰는 곡 완성도 (v366: 그 회사 사옥에 방이 있으면 앉은 자리와 상관없이 모든 사내 프로듀서 — 사용자 2026-12-17 답 5)
+function coWorkQ(t, P) { return P && P.co && coRoomHas(t, coUnitB(t, P), 'work') ? CO_WORK_Q : 0; }
+// v366 편집실: MCN 사옥에 있으면 편집자가 크리에이터를 키우는 몫이 1.1배
+function coEditRm(t) { return t && t.f && t.f.mcn && coRoomHas(t, coBld(t, 'mcn'), 'edit') ? CO_EDIT_RM : 1; }
 // 그룹 대기실: 거기 있는 그룹은 논란이 덜 나고, 재계약 때 조금 더 남으려 하고, 기수는 구독자가 덜 빠진다 (화면 글 CO_RK.wait.eff도 이 셋만 말한다)
 function coWaitOn(t, g) { const R = g && g.rm ? coRoomById(t, coBld(t, coGF(g)), g.rm) : null; return !!R && R.k === 'wait'; }
 // ───── 예전 화면(메인 화면 사옥 상자 · 그룹 창)이 쓰는 연습실 정원 ─────
@@ -517,12 +596,12 @@ const CO_DEBT_MAX = 5e8;
 // v99 (8-5): 대표 등급 이름을 회사 크기 이름으로 (사용자). 화면에는 'OO 대표'로, 회사 등급 칸에는 이름만
 const CO_RANK = ['갓 차린 회사', '스타트업', '중소기업', '강소기업', '중견기업', '대기업', '초거대기업'];
 const CO_RANK_UP = { fans: [0, 1, 1e4, 5e4, 5e5, 1.2e6, 1.2e6], rep: [0, 0, 15, 30, 45, 70, 85], size: [0, 1, 1, 1, 2, 3, 4] };
-const CO_JOBS = { cast: '헤드헌터', anr: 'A&R 팀장', trainer: '트레이너', edit: '편집자', mfind: '헤드헌터', pd: '기획 PD', prod: '사내 프로듀서', mkt: '마케터', live: '공연 기획자' };
+const CO_JOBS = { cast: '헤드헌터', anr: 'A&R', trainer: '트레이너', edit: '편집자', mfind: '헤드헌터', pd: '기획 PD', prod: '사내 프로듀서', mkt: '마케터', live: '공연 기획자' };
 // 여러 명 둘 수 있는 직원 (나머지는 자리 하나)
 // 사내 프로듀서 (v155): 그룹 수만큼 둘 수 있다. 그룹에 전담으로 붙이면 그 그룹 앨범의 기획 · 데모곡 확보 · 선정을 나 대신 한다
 const CO_MULTI = ['trainer', 'edit', 'prod'];
 // MCN: 소속 크리에이터 수(크기별) · 영입 제안 때 고르는 회사 몫 · 편집자 한 명이 맡는 크리에이터 수 · 합동 콘텐츠 비용
-const CO_CR_CAP = [0, 8, 16, CO_NOCAP], CO_ED_CAP = [0, 2, 4, 20], CO_MCN_CUTS = [0.2, 0.25, 0.3], CO_ED_PER = 5, CO_MCOLLAB = 1000e4, CO_MADS = 3.5, CO_MGOODS = 200e4, CO_MEVENT_MIN = 3000e4;
+const CO_MCN_CUTS = [0.2, 0.25, 0.3], CO_ED_PER = 5, CO_MCOLLAB = 1000e4, CO_MADS = 3.5, CO_MGOODS = 200e4, CO_MEVENT_MIN = 3000e4;
 const CO_TR_FIELDS = ['vocal', 'rap', 'dance', 'guitar', 'bass', 'drum', 'keyboard', 'variety', 'game', 'acting'];
 // v261: 레이블 트레이너가 가르치는 분야 (악기 · 보컬)
 const LB_TR_FIELDS = ['vocal', 'guitar', 'bass', 'drum', 'keyboard'];
@@ -866,12 +945,11 @@ function coMk(s, f) { return coOn(s) ? coStaff(s, 'mkt', f).sort((a, b) => lv(b,
 function coMkc(s, f) { const x = coMk(s, f); return x ? coHHc(lv(x, 'biz')) : 0; }
 const CO_MK_NO = '마케터가 있어야 한다 (직원 탭에서 뽑는다)';
 // 설립 절차의 직원 뽑기는 예외: 다시 뽑기까지 기다리는 시간 없이, 자리가 다 찰 때까지 계속 뽑는다
-// 한 자리뿐인 직원(헤드헌터 · A&R 팀장 · 기획 PD)은 이미 있으면 막고, 여러 명인 직원(트레이너 · 사내 프로듀서 · 편집자)은 자리 수까지
-function coFoundCap(s, job, f) { return coStaffCap(coT(s), job, f); }
+// 한 자리뿐인 직원(헤드헌터 · A&R · 기획 PD)은 이미 있으면 막고, 여러 명인 직원(트레이너 · 사내 프로듀서 · 편집자)은 방에 빈자리가 있는 만큼 (v366: 등급별 자리 수는 없앴다)
 function coFoundHireWhy(s, job, f) {
-  const cap = coFoundCap(s, job, f), cur = coStaff(s, job, f);
-  if (!cap) return cur.length ? `이미 ${josa(cur[0].name, '이가')} 있다 (바꾸려면 회사 창 직원 탭에서)` : coHireSeatWhy(s, coT(s), job, f);
-  return cur.length >= cap ? `자리가 다 찼다 (${cap}명)` : coHireSeatWhy(s, coT(s), job, f);
+  const cur = coStaff(s, job, f);
+  if (!CO_MULTI.includes(job)) return cur.length ? `이미 ${josa(cur[0].name, '이가')} 있다 (바꾸려면 회사 창 직원 탭에서)` : coHireSeatWhy(s, coT(s), job, f);
+  return coStaffSeat(s, coT(s), f, job) > 0 ? '' : CO_SEAT_NO;
 }
 const CO_NEW_JOB_H = { cast: '오디션 지원자를 보는 눈', anr: '곡 정보를 보는 눈', trainer: '연습생과 소속 아티스트를 가르친다', prod: '그룹 앨범 기획 · 선정을 맡는다', edit: '크리에이터 영상을 편집해 더 빨리 키운다', mfind: '영입할 크리에이터를 찾고 앞으로 1년을 내다본다', pd: '작품 기획 때 보는 눈', live: '소속 음악가와 내 밴드의 공연을 잡고 객석을 채운다' };
 E({
@@ -879,8 +957,8 @@ E({
   cond: s => coOn(s),
   text: (s, d) => { const t = coT(s), L = coStaff(s, null, d.f); return `「${coFName(t, d.f)}」에서 일할 직원을 뽑을 수 있다. 지금 안 뽑아도 회사 창 '직원' 탭에서 언제든 뽑는다.\n\n지금 이 회사 직원 ${L.length}명${L.length ? ': ' + L.map(x => `${coStaffN(x)} ${x.name}`).join(', ') : ''}`; },
   ch: (s, d) => (CO_NEW_JOBS[d.f] || []).map(job => {
-    const n = job === 'trainer' ? '트레이너' : CO_JOBS[job], why = coFoundHireWhy(s, job, d.f), cap = coFoundCap(s, job, d.f);
-    return { t: `${n} 뽑기${cap ? ` (${coStaff(s, job, d.f).length}/${cap}명)` : ''}`, h: why || (job === 'cast' ? CO_HH_H[d.f] : job === 'mkt' ? CO_MK_H[d.f] : job === 'trainer' && d.f === 'label' ? '소속 음악가와 내 밴드 멤버에게 악기 · 보컬을 가르친다' : CO_NEW_JOB_H[job]), ok: () => !why, f: s => { fireEvent(s, job === 'trainer' ? 'co_hire_tf' : 'co_hire', job === 'trainer' ? { f: d.f, then: { f: d.f } } : { job, f: d.f, then: { f: d.f } }); return ''; } };
+    const n = job === 'trainer' ? '트레이너' : CO_JOBS[job], why = coFoundHireWhy(s, job, d.f), multi = CO_MULTI.includes(job);
+    return { t: `${n} 뽑기${multi ? ` (${coStaff(s, job, d.f).length}명)` : ''}`, h: why || (job === 'cast' ? CO_HH_H[d.f] : job === 'mkt' ? CO_MK_H[d.f] : job === 'trainer' && d.f === 'label' ? '소속 음악가와 내 밴드 멤버에게 악기 · 보컬을 가르친다' : CO_NEW_JOB_H[job]), ok: () => !why, f: s => { fireEvent(s, job === 'trainer' ? 'co_hire_tf' : 'co_hire', job === 'trainer' ? { f: d.f, then: { f: d.f } } : { job, f: d.f, then: { f: d.f } }); return ''; } };
   }).concat([{ t: '그만 뽑는다', h: '나중에 회사 창에서 뽑을 수 있다', f: () => '' }]),
 });
 // 고른 사옥 한 줄 (예전 저장에서 떠 있던 창처럼 사옥을 안 고르고 온 창은 사는 곳의 가장 작은 사옥으로 친다)
@@ -1206,22 +1284,18 @@ function coFire(s, x) {
   return `${n} ${josa(x.name, '을를')} 내보냈다.`;
 }
 const CO_HIRE_CD = 3;
-// 회사마다 직원 자리 수: 트레이너는 그 회사 규모, 사내 프로듀서는 기획사 규모, 편집자는 MCN 규모 (한 자리 직원은 0 = 한 명)
-// 사내 프로듀서 자리 수 (v166): 그룹에 전담으로 붙은 사람은 세지 않는다 (5명 중 2명이 전담이면 3명으로 친다)
+// v366: 직원 수는 방 자리로만 (등급별 트레이너 · 사내 프로듀서 · 편집자 수 한도 coStaffCap을 없앴다 — 사용자 2026-12-16 '인원은 시설로만'). 한 자리 직업은 회사마다 한 명 그대로
+// 그룹에 전담으로 붙은 사내 프로듀서 (coProdIdle · 전담 바꾸기)
 function coProdDed(t, P) { return t.groups.some(g => g.prod === P.id); }
-function coProdCount(s) { const t = coT(s); return coStaff(s, 'prod', 'music').filter(P => !coProdDed(t, P)).length; }
-function coStaffCap(t, job, f) { return job === 'trainer' ? CO_TRAINER_CAP[coTier(t, f)] : job === 'prod' ? CO_PROD_CAP[coTier(t, 'music')] : job === 'edit' ? CO_ED_CAP[coTier(t, 'mcn')] : 0; }
 function coHireOK(s, job, f) {
   const t = coT(s); f = f || coMainF(t); const H = t.hireCd || {}, cd = Math.max(H[`${job}:${f}`] || 0, f === coMainF(t) ? H[job] || 0 : 0);
   if (hasQ(s, 'co_hire') || hasQ(s, 'co_hire_tf')) return '지원서를 보는 중';
   if (cd > s.t) return `${cd - s.t}개월 뒤에 다시 뽑을 수 있다`;
-  // 트레이너는 자리가 꽉 차 있어도 뽑을 수 있다 (v131): 새로 뽑은 다음에 내보낼 사람을 고른다 (co_tr_out)
-  if (job === 'edit') { const m = coTier(t, 'mcn'); if (coStaff(s, 'edit', 'mcn').length >= CO_ED_CAP[m]) return `${TIER_N[m]} MCN은 편집자를 ${CO_ED_CAP[m]}명까지 둔다`; }
-  if (job === 'prod') { const m = coTier(t, 'music'); if (coProdCount(s) >= CO_PROD_CAP[m]) return `${TIER_N[m]} 기획사는 사내 프로듀서를 ${CO_PROD_CAP[m]}명까지 둔다 (전담 프로듀서는 제외됨)`; }
   return coHireSeatWhy(s, t, job, f);
 }
 // v241: 앉을 방이 있어야 뽑는다. 한 자리뿐인 직원을 바꿀 때는 지금 사람 자리가 난다. 헤드헌터 · 마케터는 로비에 늘 자리가 있다 (coStaffSeat)
-function coHireSeatWhy(s, t, job, f) { return (!CO_MULTI.includes(job) && coStaff(s, job, f).length) || coStaffSeat(s, t, f, job) > 0 ? '' : CO_SEAT_NO; }
+//   v366: 여러 명 직원(트레이너 · 사내 프로듀서 · 편집자)도 방이 꽉 찼으면 같은 직업 가운데 한 명을 내보내고 바꿔 뽑을 수 있다 (co_tr_out — v131 트레이너 방식)
+function coHireSeatWhy(s, t, job, f) { return coStaff(s, job, f).length || coStaffSeat(s, t, f, job) > 0 ? '' : CO_SEAT_NO; }
 // 그 특기를 배우는 연습생 · 아티스트 수
 function coTrNeedN(s, k, f) { const t = coT(s); return coP(s, t.tr.concat(...t.groups.filter(g => !f || coGF(g) === f).map(g => g.members))).filter(x => has(x, k) && (!f || x.co.f === f || !x.co.f || coXF(x) === f)).length; }
 // 헤드헌터의 조언 (v131): 배우는 사람은 많은데 트레이너가 없거나 약한 분야. 조언대로 구하면 담당자 스카우트만큼 더 나은 지원자가 온다
@@ -1238,23 +1312,40 @@ function coTrAdvice(s, f) {
 E({
   id: 'co_hire_tf', cat: '직원 뽑기', title: '어떤 트레이너를 뽑을까?', tag: 'career',
   cond: s => coOn(s),
-  text: (s, d) => { const f = d.f || coMainF(coT(s)), a = coTrAdvice(s, f), cap = coStaffCap(coT(s), 'trainer', f), n = coStaff(s, 'trainer', f).length; return `트레이너는 연습생과 소속 아티스트를 가르친다. 「${coFName(coT(s), f)}」 트레이너 ${n}/${cap}명: ${coStaff(s, 'trainer', f).map(x => `${trFieldN(x.co.k)} ${x.name}`).join(', ') || '없음'}${n >= cap ? '\n\n자리가 꽉 찼다. 새로 뽑으면 그다음에 내보낼 사람을 고른다.' : ''}${a ? `\n\n헤드헌터 ${a.who.name}: "지금은 ${trFieldN(a.k)}부터 구하는 게 좋겠어요. 제가 괜찮은 사람들을 알아봐 뒀어요."` : ''}`; },
+  text: (s, d) => { const f = d.f || coMainF(coT(s)), a = coTrAdvice(s, f), full = coStaffSeat(s, coT(s), f, 'trainer') <= 0, n = coStaff(s, 'trainer', f).length; return `트레이너는 연습생과 소속 아티스트를 가르친다. 「${coFName(coT(s), f)}」 트레이너 ${n}명: ${coStaff(s, 'trainer', f).map(x => `${trFieldN(x.co.k)} ${x.name}`).join(', ') || '없음'}${full ? '\n\n방이 꽉 찼다. 새로 뽑으면 그다음에 내보낼 사람을 고른다.' : ''}${a ? `\n\n헤드헌터 ${a.who.name}: "지금은 ${trFieldN(a.k)}부터 구하는 게 좋겠어요. 제가 괜찮은 사람들을 알아봐 뒀어요."` : ''}`; },
   ch: (s, d) => { const f = d.f || coMainF(coT(s)), a = coTrAdvice(s, f); return (f === 'label' ? LB_TR_FIELDS : CO_TR_FIELDS).map(k => ({ t: trFieldN(k), rec: !!a && a.k === k, h: `이 특기를 가진 연습생·아티스트 ${coTrNeedN(s, k, f)}명${a && a.k === k ? ' · 헤드헌터 추천' : ''}`, f: s => { fireEvent(s, 'co_hire', { job: 'trainer', k, f, boost: a && a.k === k ? a.boost : 0, then: d.then }); return ''; } })).concat([{ t: '그만둔다', f: s => { if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]); },
 });
-// 트레이너 자리가 넘쳤다: 내보낼 사람을 고른다 (방금 뽑은 사람도 고를 수 있다)
+// v366: 뽑기를 마무리한다 (지원자 x → 직원). 한 자리 직원은 지금 사람과 바꾼다. rm = 바꿔 뽑을 때 내보낸 사람의 방 (다른 자리가 없으면 그 자리에 — 로비가 넘쳐 있을 때)
+function coHireDo(s, d, x, rm) {
+  const t = coT(s), old = !CO_MULTI.includes(d.job) ? coStaff(s, d.job, d.f)[0] : null;
+  let tail = '';
+  if (old) tail = ' ' + coFire(s, old);
+  coWHired(s, x);
+  x.co.role = 'staff'; x.co.since = s.t; x.co.f = d.f; x.job = d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job];
+  if (d.job === 'trainer' && d.f === 'music') coTdAdd(s, t, 'music', 'slS', teachLv(x, d.k) - coStaffLE(coTier(t, 'music'), 'trainer'), 'slN'); // v358: 내 경영 성향 기록 (트레이너 실력)
+  t.staff.push(x.id);
+  if (!coSeatAuto(s, t, x) && rm && coRoomById(t, coBld(t, d.f), rm)) coSeatSet(x, rm); // v241: 알맞은 방에 앉힌다
+  if (d.then) fireEvent(s, 'co_new_staff', d.then);
+  return `${x.job} ${josa(x.name, '을를')} 뽑았다. 월급 ${fmtWon(x.co.sal)}.` + tail;
+}
+// 직원 자리가 꽉 찼다 (v131 트레이너 → v366 여러 명 직원 모두 — 트레이너 · 사내 프로듀서 · 편집자): 고른 지원자(d.cand)를 뽑으려면 같은 직업 한 명을 내보낸다. 마지막 줄은 '뽑지 않는다'
 E({
   id: 'co_tr_out', cat: '직원 뽑기', title: '누구를 내보낼까?', tag: 'career',
   cond: s => coOn(s),
-  init(s, d) { d.f = d.f || coMainF(coT(s)); if (coStaff(s, 'trainer', d.f).length <= coStaffCap(coT(s), 'trainer', d.f)) d.skip = true; },
-  text: (s, d) => `「${coFName(coT(s), d.f)}」 트레이너 자리가 ${coStaffCap(coT(s), 'trainer', d.f)}명인데 지금 ${coStaff(s, 'trainer', d.f).length}명이다. 한 명을 내보내야 한다.`,
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), [['n', '이름'], ['fd', '분야'], ['g', '성별'], ['a', '나이'], ['lv', '실력'], ['edu', '교육'], ['need', '배우는 사람'], ['sal', '월급'], ['nt', '비고']], '이 사람을 내보낸다'); },
-  ch: (s, d) => coStaff(s, 'trainer', d.f).map(x => ({ pid: x.id, row: Object.assign(pplCells(s, x, null, ['edu'], true), { edu: [lvi(x, 'edu'), `${lvi(x, 'edu')}${coStPot(x, 'edu')}`], fd: [x.co.k, trFieldN(x.co.k)], lv: [lvi(x, teachSk(x.co.k)), `${lvi(x, teachSk(x.co.k))}${coStPot(x, teachSk(x.co.k))}`], need: [coTrNeedN(s, x.co.k, d.f), `${coTrNeedN(s, x.co.k, d.f)}명`], sal: [x.co.sal, fmtWon(x.co.sal)], nt: [x.id === d.new ? 1 : 0, x.id === d.new ? '방금 뽑은 사람' : ''] }), t: `${trFieldN(x.co.k)} ${x.name}${x.id === d.new ? ' (방금 뽑은 사람)' : ''}`, h: `${coStaffLine(x)} · 배우는 사람 ${coTrNeedN(s, x.co.k, d.f)}명`, f: s => { const r = coFire(s, x); if (coStaff(s, 'trainer', d.f).length > coStaffCap(coT(s), 'trainer', d.f)) fireEvent(s, 'co_tr_out', { new: d.new , f: d.f}); return r; } })),
+  init(s, d) { const t = coT(s), x = s.people[d.cand]; d.f = d.f || coMainF(t); d.job = d.job || 'trainer'; if (!x || !x.co || x.co.role !== 'cand' || !coStaff(s, d.job, d.f).length) { if (x) coClean(s, [d.cand], []); d.skip = true; } },
+  text: (s, d) => { const x = s.people[d.cand]; return `「${coFName(coT(s), d.f)}」 ${d.job === 'trainer' ? '트레이너' : CO_JOBS[d.job]} 방이 꽉 찼다. ${x ? josa(x.name, '을를') : '지원자를'} 뽑으려면 한 명을 내보내야 한다.`; },
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), d.job === 'trainer' ? [['n', '이름'], ['fd', '분야'], ['g', '성별'], ['a', '나이'], ['lv', '실력'], ['edu', '교육'], ['need', '배우는 사람'], ['sal', '월급']] : coJobCols(d.job, null, d.f).concat([['sal', '월급']]), '이 사람을 내보낸다'); },
+  ch: (s, d) => coStaff(s, d.job, d.f).map(x => { const tr = d.job === 'trainer';
+    return { pid: x.id, row: tr ? Object.assign(pplCells(s, x, null, ['edu'], true), { edu: [lvi(x, 'edu'), `${lvi(x, 'edu')}${coStPot(x, 'edu')}`], fd: [x.co.k, trFieldN(x.co.k)], lv: [lvi(x, teachSk(x.co.k)), `${lvi(x, teachSk(x.co.k))}${coStPot(x, teachSk(x.co.k))}`], need: [coTrNeedN(s, x.co.k, d.f), `${coTrNeedN(s, x.co.k, d.f)}명`], sal: [x.co.sal, fmtWon(x.co.sal)] }) : Object.assign(coJobRow(s, x, d.job, null, d.f), { sal: [x.co.sal, fmtWon(x.co.sal)] }),
+      t: `${tr ? trFieldN(x.co.k) : CO_JOBS[d.job]} ${x.name}`, h: `${coStaffLine(x)}${tr ? ` · 배우는 사람 ${coTrNeedN(s, x.co.k, d.f)}명` : ''}`,
+      f: s => { const n = s.people[d.cand]; if (!n || !n.co || n.co.role !== 'cand') return ''; const rm = x.co.rm, r = coFire(s, x); return coHireDo(s, d, n, rm) + ' ' + r; } }; })
+    .concat([{ t: '뽑지 않는다', f: s => { coClean(s, [d.cand], []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]),
 });
 // 자동으로 뽑는데 자리가 꽉 찼다: 자동을 끌지 묻는다 (v131)
 E({
   id: 'co_auto_full', cat: '자동', title: '자리가 꽉 찼다', tag: 'career', keepPop: true,
   cond: s => coOn(s),
-  text: (s, d) => d.room ? (() => { const t = coT(s), b = coBld(t, d.k); return `${coBldN(t, b)} 연습실에 빈자리가 없다 (${coBldPpl(s, t, b).length}/${coBldCap(t, b)}명). 방을 넓히거나 새로 들여야 연습생을 더 받을 수 있다. 자동 오디션을 계속 켜 둘까?`; })() : d.k === 'mcn' ? `MCN 크리에이터 자리가 꽉 찼다 (${coCrs(s).length}/${CO_CR_CAP[coTier(coT(s), 'mcn')]}명). 자동 영입 후보를 계속 켜 둘까?` : d.k.startsWith('trainer') ? `「${coFName(coT(s), d.f || coMainF(coT(s)))}」 트레이너 자리가 꽉 찼다 (${coStaff(s, 'trainer', d.f).length}/${coStaffCap(coT(s), 'trainer', d.f || coMainF(coT(s)))}명). 자동으로 트레이너 뽑기를 계속 켜 둘까?` : `${CO_FIELDS[d.k].n} 연습생 자리가 꽉 찼다 (${coTrainees(s, null, d.k).length}/${CO_TR_CAP[coTier(coT(s), d.k)]}명). 자동 오디션을 계속 켜 둘까?`,
+  text: (s, d) => d.room ? (() => { const t = coT(s), b = coBld(t, d.k); return `${coBldN(t, b)} 연습실에 빈자리가 없다 (${coBldPpl(s, t, b).length}/${coBldCap(t, b)}명). 방을 넓히거나 새로 들여야 연습생을 더 받을 수 있다. 자동 오디션을 계속 켜 둘까?`; })() : d.k.startsWith('trainer') ? `「${coFName(coT(s), d.f || coMainF(coT(s)))}」 트레이너가 앉을 방이 꽉 찼다 (트레이너 ${coStaff(s, 'trainer', d.f).length}명). 자동으로 트레이너 뽑기를 계속 켜 둘까?` : `${CO_FIELDS[d.k] ? CO_FIELDS[d.k].n : ''} 연습실이 꽉 찼다. 자동을 계속 켜 둘까?`,
   ch: (s, d) => [
     { t: '자동을 끈다', f: s => { coAuto(coT(s)).on[d.k] = d.k === 'mcn' ? 0 : false; return d.k === 'mcn' ? '자동 영입 후보를 껐다.' : d.k.startsWith('trainer') ? '자동으로 트레이너 뽑기를 껐다.' : '자동 오디션을 껐다.'; } },
     { t: '켜 둔다', h: '자리가 나면 다시 자동으로 연다', f: () => '' },
@@ -1278,19 +1369,11 @@ E({
   text: (s, d) => { const cur = !CO_MULTI.includes(d.job) && coStaff(s, d.job, d.f)[0], same = d.job === 'trainer' ? coStaff(s, 'trainer', d.f).filter(x => x.co.k === d.k) : []; return (same.length ? `지금 우리 회사 ${trFieldN(d.k)}: ${same.map(x => `${x.name} (${coStaffLine(x)})`).join(', ')}\n\n` : '') + `${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 자리에 ${['', '한 명이', '두 명이', '세 명이'][d.ids.length] || `${d.ids.length}명이`} 지원했다.${cur ? `\n\n지금 ${CO_JOBS[d.job]}: ${cur.name} (${coStaffLine(cur)}). 새로 뽑으면 지금 사람은 회사를 떠난다.` : ''}`; },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), coJobCols(d.job, d.k, d.f).concat([['sal', '월급']]), '이 사람을 뽑는다'); },
   ch: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ pid: x.id, row: Object.assign(coJobRow(s, x, d.job, d.k, d.f), { sal: [x.co.sal, fmtWon(x.co.sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), f: s => {
-    const t = coT(s), old = !CO_MULTI.includes(d.job) ? coStaff(s, d.job, d.f)[0] : null;
+    const t = coT(s);
     coClean(s, d.ids, [x.id]);
-    let tail = '';
-    if (old) tail = ' ' + coFire(s, old);
-    coWHired(s, x);
-    x.co.role = 'staff'; x.co.since = s.t; x.co.f = d.f; x.job = d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job];
-    if (d.job === 'trainer' && d.f === 'music') coTdAdd(s, t, 'music', 'slS', teachLv(x, d.k) - coStaffLE(coTier(t, 'music'), 'trainer'), 'slN'); // v358: 내 경영 성향 기록 (트레이너 실력)
-    t.staff.push(x.id);
-    coSeatAuto(s, t, x); // v241: 알맞은 방에 앉힌다
-    // 트레이너 자리가 넘치면 바로 내보낼 사람을 고른다 (v131)
-    if (d.job === 'trainer' && coStaff(s, 'trainer', d.f).length > coStaffCap(t, 'trainer', d.f)) fireEvent(s, 'co_tr_out', { new: x.id, f: d.f });
-    else if (d.then) fireEvent(s, 'co_new_staff', d.then);
-    return `${x.job} ${josa(x.name, '을를')} 뽑았다. 월급 ${fmtWon(x.co.sal)}.` + tail;
+    //   v366: 여러 명 직원은 앉을 방이 없으면 먼저 내보낼 사람을 고른다 (co_tr_out — 방금 고른 사람을 안 뽑으면 다니던 곳은 그대로)
+    if (CO_MULTI.includes(d.job) && coStaff(s, d.job, d.f).length && coStaffSeat(s, t, d.f, d.job) <= 0) { fireEvent(s, 'co_tr_out', { cand: x.id, f: d.f, job: d.job, k: d.k, then: d.then }); return ''; }
+    return coHireDo(s, d, x);
   } })).concat([{ t: '뽑지 않는다', f: s => { coClean(s, d.ids, []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]),
 });
 
@@ -1304,21 +1387,19 @@ function coAudNextLine(s) {
   for (const a of tpAgs(s)) if (a.mkt === 'kr') { const m = audM(s, a); if (mo === m || mo === m + 6) N[a.tier]++; }
   return `${mo}월 공개 오디션 · ${N[1] + N[2] + N[3] ? [[3, '대형'], [2, '중형'], [1, '소형']].filter(([k]) => N[k]).map(([k, n]) => `${n} ${N[k]}곳`).join(' · ') : '여는 기획사 없음'}`;
 }
-function coTrRoom(s, t, f) { return CO_TR_CAP[coTier(t, f)] - coTrainees(s, null, f).length; }
-// v241: 지금 더 받을 수 있는 연습생 수 — 회사 규모의 남은 자리와 연습실 빈자리(coTrSeat) 가운데 적은 쪽 (CEO · 시험 봇이 뽑을 때 쓴다)
-function coTrFree(s, t, f) { return Math.min(coTrRoom(s, t, f), coTrSeat(s, t, f)); }
+// v241: 지금 더 받을 수 있는 연습생 수 (CEO · 교내 오디션 · 시험 봇이 뽑을 때 쓴다). v366: 회사 규모의 자리 수를 없애 연습실 빈자리(coTrSeat)만 (사용자 2026-12-16 '인원은 시설로만')
+function coTrFree(s, t, f) { return coTrSeat(s, t, f); }
 // 그 분야의 오디션이 진행 중인가 (v133). 예전에는 분야를 가리지 않아서, 기획사 오디션(자동)이 돌고 있으면 버츄얼 아이돌 오디션은 늘 '지원자를 추리는 중'이었고,
 // 자동으로 여는 창도 같은 이름의 창이 이미 줄에 있으면 조용히 버려졌다
 function coAudBusy(s, f) {
-  const hit = (id, d) => (id === 'co_aud_pick' && ((d && d.f) || 'music') === f) || (id === 'co_aud' && !!d && coFOfKind(d.kind) === f) || (id === 'co_trn_out' && !!d && d.f === f);
+  const hit = (id, d) => (id === 'co_aud_pick' && ((d && d.f) || 'music') === f) || (id === 'co_aud' && !!d && coFOfKind(d.kind) === f);
   return s.queue.some(q => hit(q.id, q.d)) || (!!s.pending && hit(s.pending.id, s.pending.d));
 }
 function coAudWhy(s, f) {
   const t = coT(s), k = coTier(t, f), cd = (t.audCd || {})[f] || 0;
   if (coAudBusy(s, f)) return '지원자를 추리는 중';
   if (cd > s.t) return `${cd - s.t}개월 뒤에 다시 열 수 있다`;
-  // 자리가 꽉 차 있어도 오디션은 열 수 있다 (v132): 뽑은 다음에 내보낼 사람을 고른다 (co_trn_out)
-  // v241: 회사 규모의 자리 수는 넘겨 뽑을 수 있어도, 연습실에 앉을 자리가 하나도 없으면 열지 못한다
+  // v241: 연습실에 앉을 자리가 하나도 없으면 열지 못한다 (v366: 연습생 수 한도는 연습실 자리뿐)
   if (coTrSeat(s, t, f) <= 0) return `연습실에 빈자리가 없다 · ${CO_SEAT_NO}`;
   if (coM(t, f) < CO_AUD_COST[k]) return '자본금이 모자라다';
   return '';
@@ -1479,41 +1560,24 @@ E({
     delete d.pre;
     if (!d.ids.length) { d.skip = true; addLog(s, `「${t.name}」 ${coKindN(d.kind)} 오디션에는 최종까지 올라온 지원자가 없었다.`, 'career'); }
   },
-  text: (s, d) => { const t = coT(s), f = coFOfKind(d.kind), k = coTier(t, f), seat = coTrSeat(s, t, f); return `내 스카우트 ${lvi(me(s), 'scout')}\n\n${coKindN(d.kind)} 오디션에서 ${d.apN != null ? `지원자 ${d.apN}명 가운데 ` : ''}${d.ids.length}명이 최종까지 올라왔다. 계약할 사람을 체크하자.\n\n${CO_FIELDS[f].n} 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${seat < 99 ? ` · 연습실 빈자리 ${seat}명` : ''} · 한 명당 매달 ${fmtWon(coTrCost(t, f))}`; },
+  text: (s, d) => { const t = coT(s), f = coFOfKind(d.kind), k = coTier(t, f), seat = coTrSeat(s, t, f); return `내 스카우트 ${lvi(me(s), 'scout')}\n\n${coKindN(d.kind)} 오디션에서 ${d.apN != null ? `지원자 ${d.apN}명 가운데 ` : ''}${d.ids.length}명이 최종까지 올라왔다. 계약할 사람을 체크하자.\n\n${CO_FIELDS[f].n} 연습생 ${coTrainees(s, null, f).length}명${seat < 99 ? ` · 연습실 빈자리 ${seat}명` : ''} · 한 명당 매달 ${fmtWon(coTrCost(t, f))}`; },
   form: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ k: x.id, type: 'check', label: coCandLabel(s, x), sub: coCandSub(s, x) })),
   cancel: (s, d) => { coClean(s, d.ids, []); return '이번 오디션에서는 아무도 뽑지 않았다.'; },
   submit(s, d, v) {
     const t = coT(s), pick = d.ids.filter(id => v[id] && s.people[id]);
-    const f = coFOfKind(d.kind), room = coTrRoom(s, t, f), seat = coTrSeat(s, t, f);
-    // v241: 연습실에 앉을 자리만큼만 뽑는다 (회사 규모의 자리 수는 예전처럼 넘겨 뽑고 내보낼 사람을 고른다)
-    if (pick.length > seat) return { err: `연습실 빈자리가 ${seat}명뿐이에요 (사옥 탭에서 방을 넓히거나 새로 들여요)` };
+    const f = coFOfKind(d.kind), seat = coTrSeat(s, t, f);
+    // v241: 연습실에 앉을 자리만큼만 뽑는다 (v366: 회사 규모의 자리 수는 없앴다)
+    if (pick.length > seat) return { err: `연습실 빈자리가 ${seat}명뿐이에요 (대표 화면 사옥에서 방을 넓히거나 새로 들여요)` };
     coClean(s, d.ids, pick);
     if (!pick.length) return { log: '이번 오디션에서는 아무도 뽑지 않았다.' };
     // v284: 뽑힌 사람은 지망생 풀을 떠난다
     if (typeof schMeIn === 'function') schMeIn(s, t, f, pick); // v360: 재학생이면 그 학교 영입 기록 (학교 제휴 실적 — 풀을 떠나기 전에)
     tpTake(s, pick);
     for (const id of pick) { const x = s.people[id]; x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; t.tr.push(id); coSeatAuto(s, t, x); }
-    // 자리가 넘치면 바로 내보낼 사람을 고른다 (v132): 예전엔 자리가 없으면 뽑을 수 없었다
-    if (pick.length > room) fireEvent(s, 'co_trn_out', { f, n: pick.length - Math.max(0, room), new: pick.slice() });
     return { log: `${josa(pick.map(id => s.people[id].name).join(', '), '과와')} 연습생 계약을 했다.` };
   },
 });
-// 연습생 자리가 넘쳤다 (v132): 넘친 수만큼 내보낼 사람을 표에서 체크한다. 방금 뽑은 사람도 고를 수 있다
-E({
-  id: 'co_trn_out', cat: '오디션', title: '누구를 내보낼까?', tag: 'career',
-  cond: s => coOn(s),
-  init(s, d) { const t = coT(s); d.n = Math.min(d.n, Math.max(0, -coTrRoom(s, t, d.f))); if (d.n <= 0) d.skip = true; },
-  text: (s, d) => { const t = coT(s); return `${CO_FIELDS[d.f].n} 연습생 자리는 ${CO_TR_CAP[coTier(t, d.f)]}명인데 지금 ${coTrainees(s, null, d.f).length}명이다. 내보낼 사람 ${d.n}명을 체크하자.`; },
-  form: (s, d) => coTrainees(s, null, d.f).map(x => ({ k: x.id, type: 'check', label: coCandLabel(s, x), sub: coMemberSub(s, x) })),
-  tbl: (s, d) => { const P = coTrainees(s, null, d.f), T = coPplTbl(s, P, null, true, []); for (const r of T.rows) if ((d.new || []).includes(r.k)) r.cells.n = [r.cells.n[0], r.cells.n[1] + ' (방금 뽑음)']; T.cnt = { n: '내보낼 사람', min: d.n, max: d.n }; return T; },
-  cancel: (s, d) => { const L = (d.new || []).map(id => s.people[id]).filter(x => x && x.co && x.co.role === 'tr').slice(-d.n); for (const x of L) coRelease(s, x); return L.length ? `자리가 없어 방금 뽑은 ${josa(L.map(x => x.name).join(', '), '을를')} 돌려보냈다.` : ''; },
-  submit(s, d, v) {
-    const L = coTrainees(s, null, d.f).filter(x => v[x.id] && v[x.id] !== 'false');
-    if (L.length !== d.n) return { err: `${d.n}명을 체크해 주세요 (지금 ${L.length}명)` };
-    for (const x of L) coRelease(s, x);
-    return { log: `연습생 ${josa(L.map(x => x.name).join(', '), '을를')} 내보냈다.` };
-  },
-});
+// v366: 연습생 자리가 넘쳤다 (co_trn_out)는 없앴다 — 등급별 연습생 수 한도가 없어 연습실 빈자리만큼만 뽑는다
 // 데뷔를 기다리다 지쳐 떠난 연습생 (피드백 31: 기록만이 아니라 창으로). 같은 달에 여럿이면 한 창에 모은다
 // v190: 누가 떠났는지 알아보게 분야 · 연습한 기간을 쓰고, 아래에 그 사람 배너 (누르면 정보 창). 데뷔조에 든 연습생은 떠나지 않는다
 function coTrLeftLine(x) { return `${x.k ? coKindN(x.k) + ' ' : ''}연습생 ${x.n}(${x.a}세${x.m ? ` · 연습 ${x.m}개월` : ''})${josa(x.n, '이가').slice(x.n.length)} 데뷔를 기다리다 지쳐 회사를 떠났다.`; }
@@ -1977,7 +2041,7 @@ function coLastHTML(s, g) {
 }
 function coMeetHTML(s, d, id) { const g = coGroup(s, d.gid); return `<div class="m-text">${rich(EVENTS[id].text(s, d))}</div>` + (g ? coLastHTML(s, g) : ''); }
 // v241: 회의실이 있으면 데모곡 후보가 한 곡 더 모이고 한 곡 더 추려진다 (more) · 작업실에 있는 사내 프로듀서는 곡을 조금 더 잘 쓴다 (inQ) — album.js albDemos · albScreen · albInSong
-function coAlbX(s, g) { const t = coT(s), gf = coGF(g), prod = coProdCost(t, g); return { tier: coTier(t, gf), rep: (t.f[gf] || { rep: 0 }).rep, sig: g.sig, mem: coP(s, g.members), prod, budget: Math.max(1000e4, (coM(t, gf) - prod) * 0.5), inh: coStaff(s, 'prod', gf), more: coMeetMore(t, gf), inQ: P => coWorkQ(t, P) }; }
+function coAlbX(s, g) { const t = coT(s), gf = coGF(g), prod = coProdCost(t, g); return { tier: coTier(t, gf), rep: (t.f[gf] || { rep: 0 }).rep, sig: g.sig, mem: coP(s, g.members), prod, budget: Math.max(1000e4, (coM(t, gf) - prod) * 0.5), inh: coStaff(s, 'prod', gf), inQ: P => coWorkQ(t, P) }; }
 function coAnrLead(s, f) { return coStaff(s, 'anr', f || 'music').sort((a, b) => scoutLv(b, 'compose') - scoutLv(a, 'compose'))[0] || null; }
 // 그 컨셉이 그룹에 어울리는 정도 (대표 컨셉을 정하는 창과 같은 말)
 function coFitWord(s, g, c) { return albFit(s, coP(s, g.members), c); }
@@ -1992,7 +2056,7 @@ E({
   init(s, d) { if (!coGroup(s, d.gid)) d.skip = true; },
   card: 'plan-card', // v208: 컨셉 8개를 4개씩 두 줄로 (창 가로를 줄인다)
   html: (s, d) => coMeetHTML(s, d, 'co_plan'),
-  text: (s, d) => { const g = coGroup(s, d.gid), j = coAnrLead(s, coGF(g)); return coMeetText(s, g, d.debut) + `\n\n컨셉과 곡을 모을 곳을 정하자. 여러 개를 같이 고를 수 있고, 고른 만큼 돈이 든다. 모인 곡은 ${j ? `A&R 팀장 ${josa(j.name, '이가')} ${coMeetMore(coT(s), coGF(g)) ? '여섯' : '다섯'} 곡으로 추려 오고,` : '내가 전부 들어 보고,'} 한 달 뒤에 실을 곡을 정한다.`; },
+  text: (s, d) => { const g = coGroup(s, d.gid), j = coAnrLead(s, coGF(g)); return coMeetText(s, g, d.debut) + `\n\n컨셉과 곡을 모을 곳을 정하자. 여러 개를 같이 고를 수 있고, 고른 만큼 돈이 든다. 모인 곡은 ${j ? `A&R 팀장 ${josa(j.name, '이가')} 다섯 곡으로 추려 오고,` : '내가 전부 들어 보고,'} 한 달 뒤에 실을 곡을 정한다.`; },
   // v165: 그룹마다 지난번 기획 설정(컨셉 · 곡을 모을 곳)을 그대로 체크해 둔다 (g.lastPlan)
   form: (s, d) => { const g = coGroup(s, d.gid), x = coAlbX(s, g); x.last = g.lastPlan; x.def = coFreshC(s, g, g.sig); x.tired = c => coStaleC(g, c); return albPlanForm(s, x, c => coFitWord(s, g, c) + cTireH(g, c, true)); }, // v269: 회사 그룹도 팬이 빠진다 — 그 분위기는 지난 기획에 있었어도 미리 체크하지 않는다
   sum: (s, d, v) => { const g = coGroup(s, d.gid), x = coAlbX(s, g), r = albPlanRead(s, x, v), n = ALB_SRC.filter(z => r.src.includes(z.k)).reduce((a, z) => a + albSrcCnt(x, z, r.cs.length), 0); return `컨셉 ${r.cs.length}개 · 데모곡 ${n}곡쯤 · 드는 돈 ${fmtWon(albPlanCost(x, r.cs, r.src))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; },
@@ -3037,13 +3101,11 @@ function coMFindSee(s, x) {
 function coMcnWhy(s, t) {
   if (hasQ(s, 'co_mscout') || hasQ(s, 'co_mpick')) return '영입 후보를 보는 중';
   if (t.mscoutT > s.t) return `${t.mscoutT - s.t}개월 뒤에 다시 보낼 수 있다`;
-  if (coCrs(s).length >= CO_CR_CAP[coTier(t, 'mcn')]) return `${coSizeN(t, 'mcn')}은 크리에이터를 ${CO_CR_CAP[coTier(t, 'mcn')]}명까지 둔다`;
-  if (coCrSeat(s, t) <= 0) return `사무실에 빈자리가 없다 · ${CO_SEAT_NO}`; // v241
+  // v366: 크리에이터는 수 한도도 사옥 자리도 없다 (출근하지 않고 개인 방송을 MCN이 돕는다 — 사용자 2026-12-17 답 2). 편집자가 모자라지 않게 하는 것은 플레이어 · CEO 몫
   if (!coMcnPool(s, t).length) return '지금 영입을 제안할 채널이 없다';
   return '';
 }
-// v241: 크리에이터가 더 들어갈 자리 (MCN이 든 사옥의 사무실 · 로비 임시 자리)
-function coCrSeat(s, t) { return coSeatFreeN(s, t, coBld(t, 'mcn'), ['office', 'lobby']); }
+// v366: 크리에이터는 사옥 자리를 쓰지 않는다 (예전 v241 coCrSeat — 사무실 · 로비 자리)
 E({
   id: 'co_mpick', cat: 'MCN', title: '영입 조건', tag: 'career',
   cond: s => coOn(s),
@@ -3119,14 +3181,12 @@ E({
     }
     if (!d.ids.length) d.skip = true;
   },
-  text: (s, d) => { const t = coT(s), F = coMFind(s); return `영입 제안을 보낼 크리에이터를 체크하자. 기본 회사 몫 ${pctN(d.cut)} · 계약 2년.${F ? `\n헤드헌터 ${josa(F.name, '이가')} 후보를 추려 왔다. '앞으로 1년'은 헤드헌터가 내다본 것이다.` : ''}\n\n크리에이터 ${coCapN(coCrs(s).length, CO_CR_CAP[coTier(t, 'mcn')], '명')}`; },
+  text: (s, d) => { const t = coT(s), F = coMFind(s); return `영입 제안을 보낼 크리에이터를 체크하자. 기본 회사 몫 ${pctN(d.cut)} · 계약 2년.${F ? `\n헤드헌터 ${josa(F.name, '이가')} 후보를 추려 왔다. '앞으로 1년'은 헤드헌터가 내다본 것이다.` : ''}\n\n크리에이터 ${coCrs(s).length}명 · 편집자 ${coStaff(s, 'edit', 'mcn').length}명`; },
   form: (s, d) => { const t = coT(s); return d.ids.map(id => s.people[id]).filter(Boolean).map(person => { const x = coMcnView(s, d, person), nx = coMFindSee(s, x); return { k: x.id, type: 'check', label: coCrLabel(s, x), tr: (x.yt.mode === 'vt' ? '버튜버' : '캠튜버') === s.trendTV.yt, sub: `구독자 ${fmtFans(x.yt.subs)} · 최근 1년 ${mcnTrend(x) >= 0 ? '+' : ''}${mcnTrend(x)}%${nx ? ` · 앞으로 1년 ${nx[1]}` : ''} · ${x.yt.mcn ? `지금 ${AG[x.yt.mcn] ? AG[x.yt.mcn].n : '다른 MCN'} 소속` : '소속 없음'} · 회사 몫 ${pctN(coMcnCut(t, x, d.cut))} · 받아들일 가능성 ${fmtPct(coMcnP(s, t, x, coMcnCut(t, x, d.cut)))}` }; }); },
   //   v322: 영입하지 않은 후보 (거절한 사람 포함 — 아직 만나지 않은 세계 사람)는 세계로 (npc.js wCrBack)
   cancel: (s, d) => { if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids); return '이번엔 영입 제안을 보내지 않았다.'; },
   submit(s, d, v) {
-    const t = coT(s), pick = d.ids.filter(id => v[id] && s.people[id]), room = CO_CR_CAP[coTier(t, 'mcn')] - coCrs(s).length;
-    if (pick.length > room) return { err: `크리에이터는 ${Math.max(0, room)}명까지 더 둘 수 있어요` };
-    if (pick.length > coCrSeat(s, t)) return { err: `사무실 빈자리가 ${coCrSeat(s, t)}명뿐이에요 (사옥 탭에서 사무실을 넓히거나 새로 들여요)` }; // v241
+    const t = coT(s), pick = d.ids.filter(id => v[id] && s.people[id]); // v366: 크리에이터 수 한도 · 사옥 자리는 없다
     if (!pick.length) { if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids); return { log: '이번엔 영입 제안을 보내지 않았다.' }; }
     t.mscoutT = s.t + 3;
     const yes = [], no = [];
@@ -3139,7 +3199,7 @@ E({
       const p = d.forecast && d.forecast[id];
       if (p && p.nx != null) x.yt.nx = p.nx;
       coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(id); yes.push(mcnCrName(x));
-      coSeatAuto(s, t, x); // v241: 사무실(없으면 로비)에 앉힌다
+      // v366: 크리에이터는 사옥 자리를 쓰지 않는다
       if (x.yt.subs >= 1e6) coVRepF(t, 'mcn', 1.5); else if (x.yt.subs >= 1e5) coVRepF(t, 'mcn', 0.5);
     }
     if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids);
@@ -3153,7 +3213,7 @@ function coVRepF(t, f, v) { if (t.f[f]) t.f[f].rep = Math.min(100, t.f[f].rep + 
 function coMcnBoost(s, t) {
   const eds = coStaff(s, 'edit', 'mcn'), n = coCrs(s).length;
   const cov = n ? Math.min(1, eds.length * CO_ED_PER / n) : 0, q = eds.length ? eds.reduce((a, x) => a + lv(x, 'edit'), 0) / eds.length : 0;
-  return MCN_HELP.grow[coTier(t, 'mcn')] + cov * U.clamp((q - 30) / 8, 0, 3);
+  return MCN_HELP.grow[coTier(t, 'mcn')] + cov * U.clamp((q - 30) / 8, 0, 3) * coEditRm(t); // v366: 편집실이 있으면 편집 몫 1.1배
 }
 function coMcnMonth(s, t, sales) {
   const L = coCrs(s), mult = Math.pow(10, coMcnBoost(s, t) / 24);
@@ -3300,6 +3360,22 @@ const CO_DD = [
   ['대표 제의', '업계 회사에서 팀장급으로 5년 넘게 일하고 사업 실력이 30 이상이면, 회장 (작은 회사는 은퇴하는 창업자)이 CEO를 맡아 달라고 하기도 한다. 사업 실력이 높을수록 가파르게 잦아진다. 업계 회사가 대표를 뽑을 때처럼 내 경영 성향이 그 회사 성향과 같으면 훨씬 잦고, 다르면 드물다 (아직 회사를 운영해 본 적이 없으면 성격에서 나온 성향으로 본다). 맡은 동안에는 그 회사의 성향이 내 경영 성향이 된다'],
   // v360
   ['군 복무 중 회사', '입대하면 회사를 직접 운영할 수 없다. 직접 운영하던 회사마다 CEO를 맡긴다 (계약 기간 \'전역할 때까지\'를 고르면 전역하는 달에 위로금 없이 끝난다). 맡길 사람이 없으면 그 회사 직원 가운데 사업 실력이 가장 높은 사람이 전역할 때까지 대신 맡는다. 회사 창은 보기만 한다. 맡은 회사의 CEO는 입대하면 그만둔다'],
+];
+// v366: 백과사전 '내 회사의 직원 · 시설' (ui.js 진로 탭 회사 대표) — 창 · 카드에서 덜어 낸 규칙 풀이를 여기에 모은다 (기획-v366.md 22-4)
+const CO_SD = [
+  ['인원 한도', '직원 · 연습생 수는 사옥 방 자리로만 정해진다. 회사 크기 (소형 · 중형 · 대형)는 찾아오는 지원자의 수준만 바꾼다'],
+  ['한 자리 직업', '헤드헌터 · 마케터 · A&R · 기획 PD · 공연 기획자는 회사마다 한 명. 새로 뽑으면 지금 사람과 바꾼다. 없으면 그 일을 내 눈으로만 본다'],
+  ['여러 명 직업', '트레이너 · 사내 프로듀서 · 편집자는 앉을 방 빈자리만큼 둔다. 방이 꽉 찼을 때 뽑으면 같은 직업 가운데 한 명을 골라 내보낸다'],
+  ['팀', '헤드헌터는 인사팀 · 마케터는 마케팅 팀 · A&R은 A&R 팀 · 기획 PD는 기획 팀 · 공연 기획자는 공연 기획 팀 · 트레이너는 트레이닝 팀. 사내 프로듀서 · 편집자는 팀 없이 혼자 일한다 (개인 활동)'],
+  ['팀장', '팀마다 한 명. 트레이닝 팀장은 직접 고를 수 있고, 고르지 않으면 가르치는 실력이 가장 높은 사람이 맡는다. 팀장이라고 효과가 더 있지는 않다'],
+  ['사무실', '사무실은 한 팀이 쓴다. 들일 때 쓸 팀을 고르거나 나중에 정한다 (정하기 전에는 아무도 앉지 않는다). 처음 받은 사무실은 처음 앉는 직원의 팀이 쓴다. 팀은 방에 사람이 없을 때만 바꾼다'],
+  ['앉는 방', `연습생 · 트레이너는 연습실 · 특기 연습실 · 방송 · 게임 스튜디오, 사내 프로듀서는 녹음/작업실, 편집자는 편집실, 다른 직원은 자기 팀 사무실에 앉는다. 방이 없으면 로비에 임시로 앉는다 (헤드헌터 · 마케터는 로비가 꽉 차도 앉는다). 자리가 없는 동안은 자기 방의 효과를 받지 못한다`],
+  ['방 크기', `1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명 (로비는 ${CO_LOBBY_CAP}명). 그룹 대기실은 한 그룹만 쓴다`],
+  ['방 효과', `로비 — 오디션 지원자 ${CO_LOBBY_AUD}명 더 · 대표실 — 대표 일 효과 ${CO_CEO_RM}배 · 녹음/작업실 — 사내 프로듀서가 쓴 곡 완성도 +${CO_WORK_Q} (그 방에 앉지 않아도) · 편집실 — 편집자 몫 ${CO_EDIT_RM}배 · 방송 · 게임 스튜디오 — 버라이어티 · 게임 연습 ${CO_STUDIO_M}배 (사옥에 있기만 하면 1.4배) · 그룹 대기실 — 논란 · 구독자 이탈 ${Math.round((1 - CO_WAIT_M) * 100)}% 줄고 재계약 때 남을 가능성 +${Math.round(CO_WAIT_STAY * 100)}%p · 특기 연습실 — 그 특기 연습 효과 (등급마다 더)`],
+  ['크리에이터', 'MCN 크리에이터는 회사에 나와 일하지 않아 사옥 자리를 쓰지 않고, 수 한도도 없다. 편집자 한 명이 크리에이터 다섯 명까지 맡는다'],
+  ['허물기 · 이사', `방을 허물면 들인 값의 ${Math.round(CO_RAZE_BACK * 100)}%를 돌려받는다 (회사를 맡을 때 원래 있던 방은 들인 값이 없다). 사옥을 옮기면 방은 같은 자리에 그대로 옮긴다`],
+  ['자동 증축', '켜 두면 자리가 모자랄 때 한 달에 한 번 알맞은 방을 넓히거나 들인다 (정한 자본금보다 많이 남을 때만)'],
+  ['회사 맡기', '회사를 맡으면 그 회사에서 일하던 트레이너 · 연습생 · 크리에이터가 모두 따라오고, 원래 있던 방도 그대로 받는다'],
 ];
 // ───── v358 (14-7): 내 경영 성향 — 내가 직접 운영한 기록에서 거꾸로 (FM처럼) ─────
 // 사용자 (2026-12-15 — 기획-v358.md ③ "1~4까지는 다 추천대로"). 숨은 게이지 없이 내가 실제로 고른 것만 적고, 세계 회사의 성향 배수 (worldco.js WCO_TDB —
@@ -3563,29 +3639,34 @@ function coBldMigrate(s, t, b) {
   const R0 = [{ k: 'lobby', w: 1 }];
   for (const r of CO_ROOMS) { const l = Math.min(3, Math.round(old[r.id] || 0)); if (l >= 1 && r.fs.some(f => fs.includes(f))) R0.push({ k: r.id, w: 1, lv: l }); }
   if (trF) R0.push({ k: 'prac', w: 1 });
-  if (!trF || L.some(u => !coIsGrpU(u) && (u.co.kind === 'cr' || (u.co.job && u.co.job !== 'trainer')))) R0.push({ k: 'office', w: 1 });
+  if (!trF) R0.push({ k: 'office', w: 1, tbd: 1 }); // v366: 직원은 팀 사무실 · 로비에 (모자라면 아래 coBldPlan이 그 팀 사무실을 짓는다)
   //   v353: MCN만 있는 사옥은 오피스 몇 층 (세계 MCN과 같게 — worldco.js WCO_FIN.flo. 맡을 때 · 물러날 때 고정비가 튀지 않게)
-  const P = coBldPlan(s, L, R0), need = coBldLayout(P.rooms), base = (fs.every(f => f === 'mcn') ? [0, 2, 3, 4] : [0, 2, 4, 6])[Math.max(1, ...fs.map(f => coTier(t, f)))] || 2;
-  const B = { fl: need <= base ? base : (CO_BLD_SIZES.find(z => z.fl >= need) || { fl: need }).fl, dep: 0, mig: 1, rooms: P.rooms.map(R => ({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv, paid: coRoomVal(R.k, R.w, R.lv) })) };
+  //   v366: 가장 큰 사옥 (6층)을 넘는 방은 두지 않는다 — 넘친 사람은 로비 임시 자리 · 자리 없음으로 (자동 증축 · 방을 넓혀 들인다). 사람을 모두 데려와도 사옥이 끝없이 커지지 않게
+  const P = coBldPlan(s, L, R0, true), MX = Math.max(...CO_BLD_SIZES.map(z => z.fl)), need = Math.min(MX, coBldLayout(P.rooms)), base = (fs.every(f => f === 'mcn') ? [0, 2, 3, 4] : [0, 2, 4, 6])[Math.max(1, ...fs.map(f => coTier(t, f)))] || 2;
+  const RS = P.rooms.filter(R => R.fl < MX), B = { fl: need <= base ? base : (CO_BLD_SIZES.find(z => z.fl >= need) || { fl: need }).fl, dep: 0, mig: 1, rooms: RS.map(R => coRoomCopy(R, { paid: 0 })) }; // v366: 원래 있던 방 (맡을 때 · 예전 저장) — 들인 값 0원 (허물어 돈으로 바꾸지 못하게)
   if (b === m) { t.bld = B; delete t.rooms; delete t.eq; } else { F.bld = B; delete F.rooms; }
-  for (const [u, R] of P.seat) coSeatSet(u, R.id);
+  for (const [u, R] of P.seat) if (RS.includes(R)) coSeatSet(u, R.id);
+  if (RS.length < P.rooms.length) for (const u of L) if (!coIsGrpU(u) && !coSeatOf(u)) coSeatAuto(s, t, u);
 }
 // 방 목록(R0: [{ k, w, lv }])에서 시작해 사람(units)이 다 들어가게 짠다: 자리가 없으면 연습실 · 사무실을 넓히거나(덜 넓혀도 되는 방 · 등급이 낮은 방부터) 새로 둔다
 // 칸 자리는 아직 정하지 않는다 (coBldLayout). 돌려주는 값: { rooms: [{ id, k, w, lv }], seat: [[사람 · 그룹, 방]] }
-function coBldPlan(s, units, R0) {
-  const rooms = R0.map(r => ({ id: 'r' + U.uid(), k: r.k, w: r.w || 1, lv: r.lv || 1 })), occ = {}, seat = [];
+//   home: 직원은 로비 대신 자기 팀 방을 둔다 (회사 맡기 · 예전 저장 — coBldMigrate. 자회사가 사옥을 따로 얻을 때는 예전처럼 로비도 쓴다 — 방 값을 플레이어가 낸다)
+function coBldPlan(s, units, R0, home) {
+  const rooms = R0.map(r => Object.assign({ id: 'r' + U.uid(), k: r.k, w: r.w || 1, lv: r.lv || 1 }, r.tbd ? { tbd: 1 } : {})), occ = {}, seat = [];
   for (const u of units.slice().sort((a, c) => coUnitRank(c) - coUnitRank(a) || coUnitN(s, c) - coUnitN(s, a))) {
     const n = coUnitN(s, u);
     let R = coSeatPickIn(s, u, rooms, occ);
+    if (home && R && R.k === 'lobby' && !coIsGrpU(u)) R = null; // v366: 직원은 로비 대신 자기 팀 방을 둔다 (로비 임시 자리는 6층이 넘쳐 방을 못 둘 때만 — coBldMigrate · 기획-v366.md 17-4)
     if (!R) {
-      const st = coUnitRank(u) === 0, kinds = st ? ['office'] : CO_PRAC_K, nw = n <= CO_RCAP[1] ? 1 : n <= CO_RCAP[2] ? 2 : 3;
+      //   v366: 그 사람이 원래 앉을 방 (coUnitHome — 팀 사무실 · 녹음/작업실 · 편집실 · 연습실)을 넓히거나 새로 둔다
+      const hk = coUnitHome(u), kinds = hk === 'prac' ? CO_PRAC_K : [hk], team = hk === 'office' ? u.co.job : null, tf = team ? u.co.f || null : null, nw = n <= CO_RCAP[1] ? 1 : n <= CO_RCAP[2] ? 2 : 3;
       let bw = null, bd = 99;
-      for (const X of rooms) { if (!kinds.includes(X.k)) continue; for (let w = X.w + 1; w <= 3; w++) if (CO_RCAP[w] - (occ[X.id] || 0) >= n) { const dd = w - X.w + (X.lv - 1) * 0.1; if (dd < bd) { bd = dd; bw = [X, w]; } break; } }
+      for (const X of rooms) { if (!kinds.includes(X.k) || (hk === 'office' && (X.team !== team || (X.tf || null) !== tf))) continue; for (let w = X.w + 1; w <= 3; w++) if (CO_RCAP[w] - (occ[X.id] || 0) >= n) { const dd = w - X.w + (X.lv - 1) * 0.1; if (dd < bd) { bd = dd; bw = [X, w]; } break; } }
       if (bw && bw[1] - bw[0].w <= nw) { bw[0].w = bw[1]; R = bw[0]; }
-      else { R = { id: 'r' + U.uid(), k: st ? 'office' : 'prac', w: nw, lv: 1 }; rooms.push(R); }
+      else { R = { id: 'r' + U.uid(), k: hk, w: nw, lv: 1 }; if (team) { R.team = team; if (tf) R.tf = tf; } rooms.push(R); }
     }
     if (!coSeatFit(s, u, R, occ[R.id] || 0)) continue;
-    occ[R.id] = (occ[R.id] || 0) + n; seat.push([u, R]);
+    coSeatTake(u, R); occ[R.id] = (occ[R.id] || 0) + n; seat.push([u, R]);
   }
   return { rooms, seat };
 }
@@ -3949,8 +4030,8 @@ function coUnitsOfF(s, t, f) { return coBldUnits(s, t, coBld(t, f)).filter(u => 
 // 그 회사 사람이 사옥 b의 빈자리에 다 들어가나: 못 들어가는 사람 수
 function coMoveFitN(s, t, f, b) {
   const B = coBldB(t, b); if (!B) return 0;
-  const occ = coBldOcc(s, t, b); let bad = 0;
-  for (const u of coUnitsOfF(s, t, f).sort((a, c) => coUnitRank(c) - coUnitRank(a) || coUnitN(s, c) - coUnitN(s, a))) { const R = coSeatPickIn(s, u, B.rooms, occ); if (R) occ[R.id] = (occ[R.id] || 0) + coUnitN(s, u); else bad += coUnitN(s, u); }
+  const occ = coBldOcc(s, t, b), rooms = B.rooms.map(R => Object.assign({}, R)); let bad = 0; // v366: 사본 방으로 (팀 없는 처음 사무실을 쓰는 것까지 미리 본다)
+  for (const u of coUnitsOfF(s, t, f).sort((a, c) => coUnitRank(c) - coUnitRank(a) || coUnitN(s, c) - coUnitN(s, a))) { const R = coSeatPickIn(s, u, rooms, occ); if (R) { coSeatTake(u, R); occ[R.id] = (occ[R.id] || 0) + coUnitN(s, u); } else bad += coUnitN(s, u); }
   return bad;
 }
 function coMoveWhy(s, t, f, b) {
@@ -3966,7 +4047,7 @@ function coMoveWhy(s, t, f, b) {
 function coOwnWhy(s, t, f) { return coMoveWhy(s, t, f, null); }
 // 새 사옥의 처음 모습: 로비 + 처음 방에서 시작해 지금 그 회사 사람이 다 들어가게 짠다. { rooms, seat, fl: 필요한 층수, cost: 처음 방 말고 더 드는 방 값 }
 function coOwnPlan(s, t, f) {
-  const P = coBldPlan(s, coUnitsOfF(s, t, f), [{ k: 'lobby', w: 1 }, { k: coBldFirstK(f), w: 1 }]);
+  const P = coBldPlan(s, coUnitsOfF(s, t, f), [{ k: 'lobby', w: 1 }, { k: coBldFirstK(f), w: 1, tbd: coBldFirstK(f) === 'office' ? 1 : 0 }]);
   P.fl = coBldLayout(P.rooms);
   for (const [i, R] of P.rooms.entries()) R.paid = coRoomVal(R.k, R.w, 1) - (i === 1 ? coRoomVal(R.k, 1, 1) : 0);
   P.cost = P.rooms.reduce((a, R) => a + R.paid, 0);
@@ -3993,7 +4074,7 @@ function coMoveDo(s, t, f, b, fl) {
   }
   delete F.in;
   for (const u of L) coSeatSet(u, null);
-  if (b == null) { F.own = 1; F.bld = { fl, dep: o.dep, rooms: P.rooms.map(R => ({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: 1, paid: R.paid })) }; for (const [u, R] of P.seat) coSeatSet(u, R.id); }
+  if (b == null) { F.own = 1; F.bld = { fl, dep: o.dep, rooms: P.rooms.map(R => coRoomCopy(R, { lv: 1 })) }; for (const [u, R] of P.seat) coSeatSet(u, R.id); }
   else if (b !== m) F.in = b;
   coSeatFix(s, t);
   const to = b == null ? '새 사옥' : coBldN(t, b), toJ = to + josa(to, '으로').slice(to.length), nJ = josa(`「${n}」`, '이가');
@@ -4072,10 +4153,18 @@ E({
   init(s, d) { const t = coT(s); d.b = d.b || coMainF(t); if (!coBldB(t, d.b)) { d.skip = true; return; } d.w = U.clamp(d.w || 1, 1, 3); },
   text: (s, d) => { const t = coT(s), B = coBldB(t, d.b); return `${d.w}칸짜리 방을 들인다. 큰 방일수록 한 칸에 들어가는 사람이 많다 (1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명). 로비 · 대표실 · 회의실은 한 칸짜리 하나만 둔다.\n\n빈 칸 ${coBldFreeN(B)}칸 · 「${coFName(t, d.b)}」 자본금 ${fmtWon(coM(t, d.b))}`; },
   ch: (s, d) => {
-    const t = coT(s), C = coBuildList(s, t, d.b, d.w, d.fl, d.x).filter(o => o.k !== 'lobby').map(o => ({ rk: o, t: `${o.ic} ${o.n}${o.w !== d.w ? ' (1칸)' : ''}`, ok: () => o.ok, h: `${fmtWon(o.price)} · 매달 유지비 ${fmtWon(o.up)} · ${o.eff}${o.cap ? ` · ${o.cap}명` : ''}${o.ok ? '' : ` · ${o.why}`}`, f: s => coBuild(s, coT(s), d.b, o.k, o.w, d.fl, d.x) }));
+    const t = coT(s), C = coBuildList(s, t, d.b, d.w, d.fl, d.x).filter(o => o.k !== 'lobby').map(o => ({ rk: o, t: `${o.ic} ${o.n}${o.w !== d.w ? ' (1칸)' : ''}`, ok: () => o.ok, h: `${fmtWon(o.price)} · 매달 유지비 ${fmtWon(o.up)} · ${o.eff}${o.cap ? ` · ${o.cap}명` : ''}${o.ok ? '' : ` · ${o.why}`}`, f: s => { const r = coBuild(s, coT(s), d.b, o.k, o.w, d.fl, d.x, o.k === 'office' ? null : undefined); if (r && o.k === 'office') { const B = coBldB(coT(s), d.b); fireEvent(s, 'co_office_team', { b: d.b, rid: B.rooms[B.rooms.length - 1].id }); } return r; } })); // v366: 사무실은 들인 뒤 쓸 팀을 고른다 (대표 화면 증축 창과 같게 — 나중에 정하기도)
     for (const w of [1, 2, 3]) if (w !== d.w) C.push({ sizeTab: w, t: `${w}칸짜리로 본다`, f: s => { fireEvent(s, 'co_build', { b: d.b, w, fl: d.fl, x: d.x }); return ''; } });
     return C.concat([{ t: '그만둔다', f: () => '' }]);
   },
+});
+// v366: 사무실을 쓸 팀 (회사 창 사옥 탭에서 사무실을 들인 뒤 — 대표 화면 증축 창은 ui.js g2TeamHTML). 마지막 줄 '나중에 정하기' = 팀 없는 사무실 그대로
+E({
+  id: 'co_office_team', cat: '사옥', tag: 'career', title: '사무실을 쓸 팀',
+  cond: s => coOn(s),
+  init(s, d) { const t = coT(s), R = coRoomById(t, d.b, d.rid); if (!R || R.k !== 'office' || coOfficeSetWhy(s, t, d.b, R)) d.skip = true; },
+  text: (s, d) => { const t = coT(s), R = coRoomById(t, d.b, d.rid); return R ? `${coBldN(t, d.b)} ${R.fl + 1}층 · 사무실 ${R.w}칸` : ''; },
+  ch: (s, d) => coOfficeTeams(s, coT(s), d.b).map(o => ({ t: o.n, h: `${coStaff(s, o.job, o.f).length}명`, f: s => { const T = coT(s), R = coRoomById(T, d.b, d.rid); return R ? coOfficeSet(s, T, d.b, R, o.job, o.f) : ''; } })).concat([{ t: '나중에 정하기', f: () => '' }]),
 });
 // 방 창: 그 방에 있는 사람 · 그룹 (누르면 옮기기 창). 선택지 데이터 — c.uk = 자리 키 (coUnitByKey)
 E({
@@ -4290,28 +4379,18 @@ function coTabHome(s, t, f) {
 // 사옥 탭 (v241, 예전 연습실 탭): 그 회사가 든 사옥의 층 · 방 · 사람. 증축 · 넓히기 · 등급 올리기 · 허물기 · 사람 옮기기 · 사옥 이사
 // 본사면 같이 쓰는 회사들과 칸을 나눠 쓴다. 방 값 · 유지비 · 임대료는 사옥 주인 회사 자본금에서
 // 2단계에서 사옥 화면(층 단면)으로 바뀌기 전까지 쓰는 최소한의 줄이다. 방마다 할 일은 coRoomActs
+//   v366: 사옥 줄 (증축 · 이사 · 자동 증축)만 — 층마다 방 줄은 대표 메인 화면 사옥에서 방을 눌러 (사용자 2026-12-17 답 7). 풀이 글은 백과사전으로
 function coTabRoom(s, t, f) {
   const b = coBld(t, f), V = coBldView(s, t, b);
   if (!V) return '<div class="empty">사옥이 없다.</div>';
   const who = V.fs.length > 1 ? ` · ${V.fs.map(x => `「${coFName(t, x)}」`).join(' · ')}이 같이 쓴다` : '', pay = b !== f ? ` · 방 값 · 유지비 · 임대료는 「${coFName(t, b)}」 자본금에서` : '';
   let h = `<div class="lnote">🏢 <b>${U.esc(V.name)}</b> · ${V.sizeN} ${V.fl}층 (${V.cells}칸 · 빈 칸 ${V.free}칸)${U.esc(who + pay)} · 임대료 <b>월 ${fmtWon(V.rent)}</b> · 방 유지비 <b>월 ${fmtWon(V.up)}</b></div>`;
-  if (V.unseated.length) h += `<div class="lnote warn">자리가 없는 사람 <b>${V.unseated.reduce((a, u) => a + u.n, 0)}명</b>: ${U.esc(V.unseated.map(u => u.name).join(', '))}. 방을 넓히거나 새로 들이면 들어간다 (자리가 없는 동안은 자기 방의 효과를 받지 못한다)</div>`;
-  const A = [{ emo: '🔨', t: '증축', h: V.free ? `빈 칸 ${V.free}칸 · 들일 방의 크기를 고른다 (1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명)` : '빈 칸이 없다 · 더 큰 사옥으로 이사하면 칸이 는다', why: V.free ? '' : '빈 칸이 없다', opts: [1, 2, 3].map(w => ({ btn: `${w}칸`, on: true, ok: !!coBldSpot(coBldB(t, b), w), run: s => { fireEvent(s, 'co_build', { b, w }); return ''; } })) }];
-  A.push({ emo: '🚚', t: '사옥 이사', h: `지금 ${V.sizeN} ${V.fl}층 · 방은 같은 자리에 그대로 옮긴다`, ok: true, btn: '사옥 고르기', run: s => { fireEvent(s, 'co_bld_move', { b }); return ''; } });
-  if (!coCeo(t, b)) A.push({ emo: '🔁', t: '자동 증축', h: `자리가 모자라면 알맞은 방을 넓히거나 들인다 · 자본금 ${fmtWon(coBldKeep(s, t, b))} 넘게 남을 때만`, opts: [coAutoSw(t, 'bld_' + b)] });
+  if (V.unseated.length) h += `<div class="lnote warn">자리가 없는 사람 <b>${V.unseated.reduce((a, u) => a + u.n, 0)}명</b>: ${U.esc(V.unseated.map(u => u.name).join(', '))}</div>`;
+  const A = [{ emo: '🔨', t: '증축', h: V.free ? `빈 칸 ${V.free}칸` : '빈 칸이 없다', why: V.free ? '' : '빈 칸이 없다', opts: [1, 2, 3].map(w => ({ btn: `${w}칸`, on: true, ok: !!coBldSpot(coBldB(t, b), w), run: s => { fireEvent(s, 'co_build', { b, w }); return ''; } })) }];
+  A.push({ emo: '🚚', t: '사옥 이사', h: `지금 ${V.sizeN} ${V.fl}층`, ok: true, btn: '사옥 고르기', run: s => { fireEvent(s, 'co_bld_move', { b }); return ''; } });
+  if (!coCeo(t, b)) A.push({ emo: '🔁', t: '자동 증축', h: `자본금 ${fmtWon(coBldKeep(s, t, b))} 넘게 남을 때만`, opts: [coAutoSw(t, 'bld_' + b)] });
   h += `<div class="sec-h">사옥</div>` + A.map(actRow).join('');
   for (const u of V.unseated) h += actRow({ emo: '⚠️', t: u.name, h: `${u.what} · 자리 없음`, ok: true, btn: '방에 넣기', run: s => { fireEvent(s, 'co_seat', { uk: u.key }); return ''; } });
-  // 위층부터 층마다 방 줄
-  for (let fl = V.fl - 1; fl >= 0; fl--) {
-    const L = V.rooms.filter(R => R.fl === fl).sort((a, c) => a.x - c.x), used = L.reduce((a, R) => a + R.w, 0);
-    h += `<div class="sec-h">${fl + 1}층 <span class="n">${used < CO_BLD_W ? `빈 칸 ${CO_BLD_W - used}칸` : '빈 칸 없음'}</span></div>`;
-    if (!L.length) h += `<div class="muted">빈 층이다.</div>`;
-    h += L.map(RV => {
-      const R = coRoomById(t, b, RV.id), M = coRoomMgmt(s, t, b, R), ppl = RV.units.map(u => u.grp ? `${u.name} ${u.n}명` : u.name).join(', ');
-      return actRow({ emo: RV.ic, t: RV.name, tag: `${RV.w}칸${RV.lvN ? ` · ${RV.lvN}` : ''}`, h: `${RV.cap ? `${RV.n}/${RV.cap}명 · ` : ''}${RV.eff}${RV.up ? ` · 유지비 월 ${fmtWon(RV.up)}` : ''}${ppl ? ` · ${ppl}` : ''}`,
-        opts: (RV.cap ? [{ btn: '사람 옮기기', on: true, ok: RV.units.length > 0, run: s => { fireEvent(s, 'co_room', { b, rid: RV.id }); return ''; } }] : []).concat(M.map(a => ({ btn: a.t === '허물기' ? '허물기' : `${a.btn}${a.t === '등급 올리기' && R.lv < 3 ? ` ${fmtWon(coUpgCost(R))}` : a.t === '방 넓히기' && R.w < 3 ? ` ${fmtWon(coWidenCost(R))}` : ''}`, ok: a.ok, confirm: a.confirm, run: a.run }))) });
-    }).join('');
-  }
   return h;
 }
 // ───── 방마다 할 일 (v241 · 2단계 방 창의 '할 일') ─────
@@ -4327,7 +4406,7 @@ function coTabRoom(s, t, f) {
 //   그룹마다 나오는 줄(컴백 · 데뷔 준비, 전담 프로듀서)에는 그룹 이름을 붙인다 (한 방에 여러 그룹 줄이 섞인다)
 function coRoomActs(s, t, b, R) {
   const fs = coBldFs(t, b).filter(f => !coCeo(t, f)), m = coMainF(t), A = [];
-  const K = [R.k].concat(R.k === 'lobby' ? ['ceo', 'meet', 'office'].filter(k => !coRoomHas(t, b, k)) : []), on = k => K.includes(k);
+  const K = [R.k].concat(R.k === 'lobby' ? ['ceo', 'meet'].filter(k => !coRoomHas(t, b, k)).concat(['office']) : []), on = k => K.includes(k);
   const trF = fs.filter(f => CO_ROOM_FS.includes(f)), GS = t.groups.filter(g => fs.includes(coGF(g)));
   if (R.k === 'lobby') for (const f of trF) A.push(coAudAct(s, t, f, trF.length > 1));
   if (on('ceo') && b === m && !coCeo(t, m)) {
@@ -4342,10 +4421,16 @@ function coRoomActs(s, t, b, R) {
     if (fs.includes('video') && typeof coVWhy === 'function') { const w = coVWhy(s, t); A.push({ now: !w && !coBusy(t.vw), emo: '🎬', t: '작품 기획 회의', h: '새 작품을 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_vplan', {}); return ''; } }); }
     if (fs.includes('anime') && typeof coAWhy === 'function') { const w = coAWhy(s, t); A.push({ now: !w && !coBusy(t.aw), emo: '🎨', t: '애니 기획 회의', h: '새 애니를 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_aplan', {}); return ''; } }); }
   }
+  //   v366: 팀 사무실은 그 팀 일만. 팀을 정하지 않은 사무실은 모든 직원 일, 로비는 그런 사무실이 없을 때 자기 사무실이 없는 팀의 일 (일을 방 뒤에 잠그지 않는다)
+  //     사내 프로듀서 · 편집자 뽑기는 녹음/작업실 · 편집실이 있으면 그 방에. MCN 크리에이터 일은 MCN 인사팀 (헤드헌터) 몫
   if (on('office')) {
-    for (const f of fs) A.push(...coStaffActs(s, t, f).map(a => fs.length > 1 ? Object.assign({}, a, { t: `${a.t} · 「${coFName(t, f)}」` }) : a));
-    if (fs.includes('mcn')) A.push(...coCrActs(s, t));
+    const offs = coBldB(t, b).rooms.filter(x => x.k === 'office'), loose = offs.some(x => !x.team), OF = R.k === 'office' ? R : null;
+    const home = job => (job === 'prod' && coRoomHas(t, b, 'work')) || (job === 'edit' && coRoomHas(t, b, 'edit'));
+    const keep = (job, f) => OF ? !OF.team || (OF.team === job && (!OF.tf || OF.tf === f)) : !loose && !home(job) && !offs.some(x => x.team === job && (!x.tf || x.tf === f));
+    for (const f of fs) A.push(...coStaffActs(s, t, f).filter(a => keep(a.job, f)).map(a => fs.length > 1 ? Object.assign({}, a, { t: `${a.t} · 「${coFName(t, f)}」` }) : a));
+    if (fs.includes('mcn') && keep('cast', 'mcn')) A.push(...coCrActs(s, t));
   }
+  if (R.k === 'edit' && fs.includes('mcn')) A.push(...coStaffActs(s, t, 'mcn').filter(a => a.job === 'edit'));
   if (CO_PRAC_K.includes(R.k)) {
     for (const f of trF) A.push(...coTrActs(s, t, f));
     A.push(...coPicks(s, t).filter(a => a.wid === 'teach'));
@@ -4380,7 +4465,7 @@ function coAudAct(s, t, f, multi) {
   const k = coTier(t, f), aw = coAudWhy(s, f);
   // 오디션 줄에서 바로 자동을 켜고 끈다 (🔁 자동 탭과 같은 스위치, 피드백 30)
   const AU = coAuto(t), au = !!AU.on[f];
-  return { now: !aw, t: multi ? `${CO_FIELDS[f].n} 오디션` : '오디션 열기', h: `${fmtWon(CO_AUD_COST[k])} · ${CO_AUD_CD}개월에 한 번 · 연습생 ${coCapN(coTrainees(s, null, f).length, CO_TR_CAP[k], '명')}${au ? ` · 자동: 자본금 ${fmtWon(coAutoAudLine(s, t, f))} 이상일 때` : ''}`, why: aw, opts: [
+  return { now: !aw, t: multi ? `${CO_FIELDS[f].n} 오디션` : '오디션 열기', h: `${fmtWon(CO_AUD_COST[k])} · ${CO_AUD_CD}개월에 한 번 · 연습생 ${coTrainees(s, null, f).length}명 · 빈자리 ${coTrSeat(s, t, f)}명${au ? ` · 자동: 자본금 ${fmtWon(coAutoAudLine(s, t, f))} 이상일 때` : ''}`, why: aw, opts: [
     { btn: '열기', on: true, ok: !aw, run: s => { fireEvent(s, 'co_aud_pick', { f }); return ''; } },
     { btn: au ? '🔁 자동 켜짐' : '🔁 자동', on: au, ok: true, run: () => { AU.on[f] = !au; return ''; } }] };
 }
@@ -4485,52 +4570,80 @@ function coTabGrp(s, t, f) {
 function coStaffActs(s, t, f0) {
   // 회사마다 따로 (UI 개편 시안): has(분야)는 그 회사 분야일 때만 참. 직원은 그룹 전체 일을 맡지만 창에는 그 회사에 맞는 자리만 보인다
   const has = x => f0 ? f0 === x : !!t.f[x], f = f0 || coMainF(t);
-  const rows = [], tr = coTrFields(t).includes(f) || f === 'label', trCap = coStaffCap(t, 'trainer', f);
+  const rows = [], tr = coTrFields(t).includes(f) || f === 'label', trFull = coStaffSeat(s, t, f, 'trainer') <= 0;
   // v199: 헤드헌터는 모든 회사에 (MCN의 크리에이터 발굴 팀장도 헤드헌터가 됐다)
   // v203: 마케터도 모든 회사에
   for (const job of ['cast', 'mkt', has('music') || has('label') ? 'anr' : '', has('video') || has('anime') ? 'pd' : '', has('label') ? 'live' : ''].filter(Boolean)) {
     const cur = coStaff(s, job, f)[0], why = coHireOK(s, job, f), hire = { btn: cur ? '바꾸기' : '뽑기', ok: !why, run: s => { fireEvent(s, 'co_hire', { job, f }); return ''; } };
     // 지금 직원이 있으면 한 줄에 '바꾸기'·'내보내기' 두 버튼
     if (cur) rows.push({ job, who: cur.id, t: `${CO_JOBS[job]} · ${cur.name} (${gNn(cur)} · ${pAge(s, cur)}세)`, h: coStaffLine(cur), why, opts: [hire, { btn: '내보내기', ok: true, confirm: `${josa(cur.name, '을를')} 내보낼까요?`, run: s => coFire(s, cur) }] });
-    else rows.push(Object.assign({ job, t: CO_JOBS[job], h: job === 'live' ? `없음 · ${CO_NEW_JOB_H.live}` : job === 'cast' ? (f === 'label' ? '없음 · 영입 후보를 내 눈으로만 보고, 내가 직접 설득한다' : f === 'mcn' ? '없음 · 영입 후보를 내 눈으로만 본다 (앞으로 1년이 어떨지는 모른다)' : f === 'video' || f === 'anime' ? `없음 · ${CO_HH_H[f]}` : '없음 · 오디션 지원자를 내 눈으로만 본다') : job === 'mkt' ? `없음 · ${CO_MK_H[f]}` : job === 'pd' ? '없음 · 작품 기획 때 내 눈으로만 본다' : '없음 · 곡 정보를 내 눈으로만 본다', why }, hire));
+    else rows.push(Object.assign({ job, t: CO_JOBS[job], h: '없음', why }, hire)); // v366: 없을 때의 풀이 글은 백과사전으로
   }
   const trs = coStaff(s, 'trainer', f), tw = coHireOK(s, 'trainer', f), eds = coStaff(s, 'edit', f);
   // 트레이너 줄에서 바로 자동을 켜고 끈다 (오디션 줄처럼, v131)
   const TA = coAuto(t), ta = coTrAutoOn(TA, f);
-  if (tr) rows.push({ job: 'trainer', t: '트레이너 뽑기', h: `트레이너 ${trs.length}/${trCap}명${trs.length >= trCap ? ' · 꽉 찼다 (뽑은 뒤 내보낼 사람을 고른다)' : ''}`, why: tw, opts: [
-    { btn: '뽑기', on: true, ok: !tw, run: s => { fireEvent(s, 'co_hire_tf', { f }); return ''; } }].concat(f === 'label' ? [] : [ // v261: 레이블에는 자동 탭이 없다 (트레이너 자동 뽑기는 연습생이 있는 회사만 — coAutoRun)
+  if (tr) rows.push({ job: 'trainer', t: '트레이너 뽑기', h: `트레이너 ${trs.length}명${trFull ? ' · 방이 꽉 찼다 (뽑은 뒤 내보낼 사람을 고른다)' : ''}`, why: tw, opts: [
+    { btn: trFull && trs.length ? '바꿔 뽑기' : '뽑기', on: true, ok: !tw, run: s => { fireEvent(s, 'co_hire_tf', { f }); return ''; } }].concat(f === 'label' ? [] : [ // v366: 방이 꽉 찼으면 바꿔 뽑기 // v261: 레이블에는 자동 탭이 없다 (트레이너 자동 뽑기는 연습생이 있는 회사만 — coAutoRun)
     { btn: ta ? '🔁 자동 켜짐' : '🔁 자동', on: ta, ok: true, run: () => { TA.on['trainer_' + f] = !ta; return ''; } }]) });
   const pds = coStaff(s, 'prod', f);
-  if (has('music')) { const pw = coHireOK(s, 'prod', f); rows.push({ job: 'prod', t: '사내 프로듀서 뽑기', h: `사내 프로듀서 ${coProdCount(s)}/${CO_PROD_CAP[coTier(t, 'music')]}명${pds.length > coProdCount(s) ? ' (전담 프로듀서는 제외됨)' : ''} · 그룹에 전담으로 붙이면 앨범 기획 · 선정을 맡는다 · 붙이지 않아도 '사내 제작'으로 곡을 쓴다`, ok: !pw, why: pw, btn: '뽑기', run: s => { fireEvent(s, 'co_hire', { job: 'prod', f }); return ''; } }); }
-  if (has('mcn')) { const ew = coHireOK(s, 'edit', f), ea = coAuto(t).on.edit; rows.push({ job: 'edit', t: '편집자 뽑기', h: `편집자 ${eds.length}/${CO_ED_CAP[coTier(t, 'mcn')]}명 · 한 명이 크리에이터 ${CO_ED_PER}명까지 맡는다${ea ? ' · 자동: 편집자가 모자라면 3개월마다 지원자를 본다' : ''}`, why: ew, opts: [{ btn: '뽑기', on: true, ok: !ew, run: s => { fireEvent(s, 'co_hire', { job: 'edit', f }); return ''; } }, coAutoSw(t, 'edit')] }); }
+  if (has('music')) { const pw = coHireOK(s, 'prod', f); rows.push({ job: 'prod', t: '사내 프로듀서 뽑기', h: `사내 프로듀서 ${pds.length}명`, ok: !pw, why: pw, btn: pds.length && coStaffSeat(s, t, f, 'prod') <= 0 ? '바꿔 뽑기' : '뽑기', run: s => { fireEvent(s, 'co_hire', { job: 'prod', f }); return ''; } }); }
+  if (has('mcn')) { const ew = coHireOK(s, 'edit', f), ea = coAuto(t).on.edit; rows.push({ job: 'edit', t: '편집자 뽑기', h: `편집자 ${eds.length}명 · 크리에이터 ${coCrs(s).length}명${ea ? ' · 자동' : ''}`, why: ew, opts: [{ btn: eds.length && coStaffSeat(s, t, f, 'edit') <= 0 ? '바꿔 뽑기' : '뽑기', on: true, ok: !ew, run: s => { fireEvent(s, 'co_hire', { job: 'edit', f }); return ''; } }, coAutoSw(t, 'edit')] }); }
   return rows;
 }
+//   v366: 팀마다 접고 펼치는 묶음 (팀 이름 · 사람 수 · 여러 명 팀은 빈자리) · 팀으로 일하지 않는 직업 (사내 프로듀서 · 편집자)은 '개인 활동' (사용자 2026-12-17 답 6)
+//     묶음은 처음엔 펼쳐 있다 (UI.openGroups — 키에 ':'가 있으면 값이 없을 때 펼침). 트레이너는 팀장 아래에 특기마다 접는 트리 (v201 · 처음엔 접힘)
 function coTabStaff(s, t, f) {
-  const rows = coStaffActs(s, t, f), has = x => f ? f === x : !!t.f[x];
   f = f || coMainF(t);
-  const tr = coTrFields(t).includes(f) || f === 'label', trs = coStaff(s, 'trainer', f), eds = coStaff(s, 'edit', f), pds = coStaff(s, 'prod', f);
-  let h =`<div class="sec-h">직원 <span class="n">월급 합계 ${fmtWon(coStaff(s, null, f).reduce((a, x) => a + x.co.sal, 0))}</span></div>` + (t.hire ? '' : `<p class="hint">별은 그 사람이 더 클 수 있는 정도다. 직원은 일하면서 조금씩 늘고, ${coIsGrp(t) ? '그룹 창의 ' : ''}📚 직원교육 탭에서 더 빨리 키울 수 있다.</p>`) + rows.map(actRow).join('');
-  // v201: 트레이너는 분야마다 접고 펼치는 트리 (제목 옆에 그 분야 트레이너 수). 분야 순서는 CO_TR_FIELDS
-  if (tr && trs.length) {
-    h += `<div class="sec-h">트레이너 <span class="n">${trs.length}명</span></div>`;
-    for (const k of CO_TR_FIELDS.concat([...new Set(trs.map(x => x.co.k))].filter(k => !CO_TR_FIELDS.includes(k)))) {
-      const L = trs.filter(x => x.co.k === k).sort((a, b) => teachLv(b, k) - teachLv(a, k)); if (!L.length) continue;
-      const gk = `trf-${f}-${k}`, op = !!UI.openGroups[gk]; // v208: 처음엔 접혀 있다
-      h += `<div class="sec-h tog dict-sub" data-grp="${gk}">${op ? '▾' : '▸'} ${trFieldN(k)} (${L.length}명)</div>`;
-      if (op) h += `<div class="dict-subb">` + L.map(x => actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) })).join('') + `</div>`;
+  const rows = coStaffActs(s, t, f), all = coStaff(s, null, f), who = x => `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`;
+  const fire = x => ({ btn: '내보내기', ok: true, confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) });
+  const sec = (k, n, sub) => { const op = UI.openGroups[k] !== false; return [`<div class="sec-h tog" data-grp="${k}">${op ? '▾' : '▸'} ${n} <span class="n">${sub}</span></div>`, op]; };
+  let h = `<div class="sec-h">직원 <span class="n">${all.length}명 · 월급 합계 ${fmtWon(all.reduce((a, x) => a + x.co.sal, 0))}</span></div>`;
+  for (const a of rows.filter(a => CO_TEAM_N[a.job] && a.job !== 'trainer')) {
+    const [hd, op] = sec(`st:${f}:${a.job}`, CO_TEAM_N[a.job], `${coStaff(s, a.job, f).length}명`);
+    h += hd + (op ? actRow(a.who ? Object.assign({}, a, { tag: '팀장' }) : a) : '');
+  }
+  const tr = rows.find(a => a.job === 'trainer');
+  if (tr) {
+    const L = coStaff(s, 'trainer', f), hd0 = coHead(s, t, f, 'trainer'), [hd, op] = sec(`st:${f}:trainer`, CO_TEAM_N.trainer, `${L.length}명 · 빈자리 ${coStaffSeat(s, t, f, 'trainer')}명`);
+    h += hd;
+    if (op) {
+      if (hd0) h += actRow({ who: hd0.id, t: `${trFieldN(hd0.co.k)} · ${who(hd0)}`, tag: '팀장', h: coStaffLine(hd0), opts: [fire(hd0)] });
+      for (const k of CO_TR_FIELDS.concat([...new Set(L.map(x => x.co.k))].filter(k => !CO_TR_FIELDS.includes(k)))) {
+        const T = L.filter(x => x.co.k === k && x !== hd0).sort((a, b) => teachLv(b, k) - teachLv(a, k)); if (!T.length) continue;
+        const gk = `trf-${f}-${k}`, o2 = !!UI.openGroups[gk];
+        h += `<div class="sec-h tog dict-sub" data-grp="${gk}">${o2 ? '▾' : '▸'} ${trFieldN(k)} (${T.length}명)</div>`;
+        if (o2) h += `<div class="dict-subb">` + T.map(x => actRow({ who: x.id, t: who(x), h: coStaffLine(x), opts: [{ btn: '팀장으로', ok: true, run: s => coHeadSet(s, coT(s), f, 'trainer', x) }, fire(x)] })).join('') + `</div>`;
+      }
+      h += actRow(Object.assign({}, tr, { h: '' }));
     }
   }
-  if (has('music') && pds.length) h += `<div class="sec-h">사내 프로듀서</div>` + pds.map(x => { const g = t.groups.find(y => y.prod === x.id); return actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)${g ? ` · 「${g.name}」 전담` : ''}`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) }); }).join('');
-  if (has('mcn') && eds.length) h += `<div class="sec-h">편집자</div>` + eds.map(x => actRow({ who: x.id, t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), ok: true, danger: true, btn: '내보내기', confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) })).join('');
+  const P = rows.filter(a => a.job === 'prod' || a.job === 'edit');
+  if (P.length) {
+    const PL = P.flatMap(a => coStaff(s, a.job, f)), [hd, op] = sec(`st:${f}:solo`, '개인 활동', `${PL.length}명`);
+    h += hd;
+    if (op) for (const a of P) {
+      h += coStaff(s, a.job, f).map(x => { const g = a.job === 'prod' && t.groups.find(y => y.prod === x.id); return actRow({ who: x.id, t: `${CO_JOBS[a.job]} · ${who(x)}${g ? ` · 「${g.name}」 전담` : ''}`, h: coStaffLine(x), opts: [fire(x)] }); }).join('');
+      h += actRow(Object.assign({}, a, { h: `빈자리 ${coStaffSeat(s, t, f, a.job)}명${a.job === 'edit' ? ` · 크리에이터 ${coCrs(s).length}명` : ''}` }));
+    }
+  }
   return h;
 }
+// v366: 팀장 — 플레이어가 고른 사람 (t.f[f].heads), 고르지 않았거나 떠났으면 그 일 실력이 가장 높은 사람 (같으면 오래 일한 사람). 효과는 없다 (표시만 — 기획-v366.md 18)
+function coHeadLv(x) { const c = x.co; return c.job === 'trainer' ? teachLv(x, c.k) : 0; }
+//   자동으로 정한 팀장도 적어 둔다 (더 잘 가르치는 사람이 새로 와도 팀장이 바뀌지 않게 — 그 사람이 떠나면 다시 고른다)
+function coHead(s, t, f, job) {
+  const L = coStaff(s, job, f), F = t.f[f]; if (!L.length || !F) return L[0] || null;
+  const H = F.heads = F.heads || {}, x = L.find(y => y.id === H[job]); if (x) return x;
+  const h = L.slice().sort((a, b) => coHeadLv(b) - coHeadLv(a) || a.co.since - b.co.since)[0]; H[job] = h.id; return h;
+}
+function coHeadSet(s, t, f, job, x) { const F = t.f[f]; if (!F || !x.co || x.co.job !== job) return ''; F.heads = F.heads || {}; F.heads[job] = x.id; return `${josa(x.name, '이가')} ${CO_TEAM_N[job] || CO_JOBS[job]} 팀장을 맡는다.`; }
 // 크리에이터 탭 (MCN): 영입 제안 · 합동 콘텐츠 · 소속 크리에이터 목록
 // 영입 제안 · 크리에이터 활동 줄 (v241: 사무실 할 일에서도 쓴다)
 function coCrActs(s, t) {
-  const L = coCrs(s), w = coMcnWhy(s, t), cap = CO_CR_CAP[coTier(t, 'mcn')];
+  const L = coCrs(s), w = coMcnWhy(s, t);
   // 영입 제안 줄에서 바로 자동을 켜고 끈다 (v178, 오디션 줄처럼). 켜면 회사 몫은 25%로 시작하고, 자동 탭에서 바꾼다
   const AU = coAuto(t), au = AU.on.mcn;
-  return [{ now: !w, chip: '영입 제안 가능', t: '영입 제안 보내기', h: `크리에이터 ${coCapN(L.length, cap, '명')} · 3개월에 한 번${au ? ` · 자동: 회사 몫 ${pctN(au)}로 제안` : ''}`, why: w, opts: [
+  return [{ now: !w, chip: '영입 제안 가능', t: '영입 제안 보내기', h: `크리에이터 ${L.length}명 · 3개월에 한 번${au ? ` · 자동: 회사 몫 ${pctN(au)}로 제안` : ''}`, why: w, opts: [
     { btn: '보내기', on: true, ok: !w, run: s => { fireEvent(s, 'co_mpick', {}); return ''; } },
     { btn: au ? '🔁 자동 켜짐' : '🔁 자동', on: !!au, ok: true, run: () => { AU.on.mcn = au ? 0 : CO_MCN_CUTS[1]; return ''; } }] }].concat(coMcnActs(s, t));
 }
@@ -4554,7 +4667,12 @@ function coVAutoGens(t) { return t.groups.filter(g => g.kind === 'vt' && g.debut
 // v178: 분야 이름이 아닌 자동 스위치가 어느 회사 것인지 (MCN 합동 콘텐츠 · 굿즈 · 개인 행사, 기획사 프로젝트 그룹)
 const CO_AUTO_KF = { mcoll: 'mcn', mgoods: 'mcn', mevent: 'mcn', edit: 'mcn', proj: 'music' };
 // 편집자가 모자란가: 크리에이터 5명마다 한 명 (자리 수까지)
-function coEdNeed(s, t) { return Math.min(CO_ED_CAP[coTier(t, 'mcn')], Math.ceil(coCrs(s).length / CO_ED_PER)) - coStaff(s, 'edit', 'mcn').length; }
+// v366: CEO가 더 데려올 크리에이터 수 (크리에이터 ≤ 편집자 × 5 — 편집자가 없거나 꽉 차면 먼저 편집자를 뽑는다: ceoEdWant)
+function coCeoCrRoom(s, t) { return coStaff(s, 'edit', 'mcn').length * CO_ED_PER - coCrs(s).length; }
+//   CEO가 편집자를 더 뽑을 때: 모자라거나 · 하나도 없거나 · 크리에이터가 꽉 차 더 데려올 수 없을 때 (조언자 확인 — 편집자 × 5에서 영영 멈추지 않게)
+function ceoEdWant(s, t) { return coEdNeed(s, t) > 0 || !coStaff(s, 'edit', 'mcn').length || coCeoCrRoom(s, t) <= 0; }
+// v366: 등급별 편집자 수 상한은 없앴다 — 크리에이터 5명에 한 명 (CO_ED_PER)
+function coEdNeed(s, t) { return Math.ceil(coCrs(s).length / CO_ED_PER) - coStaff(s, 'edit', 'mcn').length; }
 function coAutoXN(A, f) { return Object.keys(CO_AUTO_KF).filter(k => A.on[k] && (f ? CO_AUTO_KF[k] === f : true)).length + (f && A.on['bld_' + f] ? 1 : 0); } // v241: 자동 증축 스위치는 사옥 주인 회사 것
 function coGAutoN(L) { return L.reduce((a, g) => a + (g.auto && g.auto.goods ? 1 : 0) + (g.auto && g.auto.live ? 1 : 0), 0); }
 function coAutoNF(t, f) { const A = coAuto(t); return (f === 'music' ? coGAutoN(coGActGrps(t)) : 0) + (A.on[f] ? 1 : 0) + ((f === 'music' || f === 'vidol') && coTrAutoOn(A, f) ? 1 : 0) + (f === 'vidol' ? coVAutoGens(t).reduce((a, g) => a + (g.auto && g.auto.goods ? 1 : 0) + (g.auto && g.auto.live ? 1 : 0), 0) : 0) + coAutoXN(A, f); }
@@ -4586,18 +4704,19 @@ function coAutoMonth(s, t) {
   for (const b of coBlds(t)) if (A.on['bld_' + b] && !coCeo(t, b) && !neg(b)) coBldAutoGrow(s, t, b, coBldKeep(s, t, b));
   const fullAsk =(k, full, x) => { if (!A.on[k] || !full) { A.full[k] = false; return; } if (!A.full[k] && !hasQ(s, 'co_auto_full')) { A.full[k] = true; queueEv(s, 'co_auto_full', 0, Object.assign({ k }, x || {})); } };
   // v189: 연습실 정원이 차도 자동 오디션을 끌지 묻는다 (대형은 연습생 자리 제한이 없다)
-  for (const f of TF) fullAsk(f, coTrRoom(s, t, f) <= 0 || coBldFull(s, t, f), { room: coTrRoom(s, t, f) > 0 ? 1 : 0 });
-  for (const f of TF) { const k = 'trainer_' + f; if (A.on[k] == null && A.on.trainer) A.on[k] = true; fullAsk(k, coStaff(s, 'trainer', f).length >= coStaffCap(t, 'trainer', f), { f }); }
+  //   v366: 연습생 · 트레이너 수 한도는 방 자리뿐 — 연습실 · 트레이너가 앉을 방이 꽉 찼을 때만 묻는다
+  for (const f of TF) fullAsk(f, coBldFull(s, t, f), { room: 1 });
+  for (const f of TF) { const k = 'trainer_' + f; if (A.on[k] == null && A.on.trainer) A.on[k] = true; fullAsk(k, coStaffSeat(s, t, f, 'trainer') <= 0, { f }); }
   for (const f of TF) if (A.on[f] && (A.nx[f] || 0) <= s.t && !coAudWhy(s, f) && !coBldFull(s, t, f) && coM(t, f) >= coAutoAudLine(s, t, f)) coAutoQ(s, A, f, 'co_aud_pick', { f });
   // 트레이너 뽑기 (v131): 자리가 비어 있고, 자본금이 꼭 나가는 돈 6개월치 이상일 때 3개월마다 '어떤 트레이너를 뽑을까?' 창을 연다
-  for (const f of TF) { const k = 'trainer_' + f; if (coTrAutoOn(A, f) && (A.nx[k] || 0) <= s.t && !coHireOK(s, 'trainer', f) && coM(t, f) >= coFixed(s, t, f) * CO_AUTO_RES) coAutoQ(s, A, k, 'co_hire_tf', { f }); }
+  //   v366: 방이 꽉 찼으면 자동으로 열지 않는다 (바꿔 뽑기 창이 석 달마다 뜨지 않게)
+  for (const f of TF) { const k = 'trainer_' + f; if (coTrAutoOn(A, f) && (A.nx[k] || 0) <= s.t && !coHireOK(s, 'trainer', f) && coStaffSeat(s, t, f, 'trainer') > 0 && coM(t, f) >= coFixed(s, t, f) * CO_AUTO_RES) coAutoQ(s, A, k, 'co_hire_tf', { f }); }
   for (const [f, L, why, ev] of [['video', t.vw, coVWhy, 'co_vplan'], ['anime', t.aw, coAWhy, 'co_aplan']]) {
     if (!t.f[f] || !A.on[f] || coCeo(t, f) || neg(f) || why(s, t)) continue;
     //   v349: 공개를 기다리거나 창고에 있는 작품은 만드는 중으로 세지 않는다 (studio.js coBusy)
     if (A.want[f] || (!coBusy(L) && (A.nx[f] || 0) <= s.t)) { A.want[f] = false; coAutoQ(s, A, f, ev, {}); }
   }
-  // v188: 크리에이터 자리가 꽉 차면 (예전엔 말없이 안 열렸다) 자동을 끌지 묻는다
-  if (t.f.mcn && !coCeo(t, 'mcn')) fullAsk('mcn', coCrs(s).length >= CO_CR_CAP[coTier(t, 'mcn')]);
+  // v366: 크리에이터는 수 한도가 없어 '자리가 꽉 찼다'를 묻지 않는다
   if (t.f.mcn && A.on.mcn && !coCeo(t, 'mcn') && !neg('mcn') && (A.nx.mcn || 0) <= s.t && !coMcnWhy(s, t)) coAutoQ(s, A, 'mcn', 'co_mscout', { cut: A.on.mcn });
   // MCN 행동 (v178): 합동 콘텐츠 · 굿즈 판매는 창 없이 바로 (기록만), 개인 행사는 누구 것을 열지 고르는 창을 연다
   if (t.f.mcn && !coCeo(t, 'mcn') && !neg('mcn')) {
@@ -4607,7 +4726,7 @@ function coAutoMonth(s, t) {
     if (A.on.mevent && (A.nx.mevent || 0) <= s.t && !coMcnEventWhy(s, t) && coM(t, 'mcn') >= CO_MEVENT_MIN + res) coAutoQ(s, A, 'mevent', 'co_mevent', {});
   }
   // 편집자 뽑기 (v178, 트레이너 뽑기처럼): 편집자가 모자라고 자본금이 꼭 나가는 돈 6개월치 이상이면 3개월마다 지원자 창을 연다
-  if (t.f.mcn && A.on.edit && !coCeo(t, 'mcn') && (A.nx.edit || 0) <= s.t && coEdNeed(s, t) > 0 && !coHireOK(s, 'edit', 'mcn') && coM(t, 'mcn') >= coFixed(s, t, 'mcn') * CO_AUTO_RES) coAutoQ(s, A, 'edit', 'co_hire', { job: 'edit', f: 'mcn' });
+  if (t.f.mcn && A.on.edit && !coCeo(t, 'mcn') && (A.nx.edit || 0) <= s.t && coEdNeed(s, t) > 0 && coStaffSeat(s, t, 'mcn', 'edit') > 0 && !coHireOK(s, 'edit', 'mcn') && coM(t, 'mcn') >= coFixed(s, t, 'mcn') * CO_AUTO_RES) coAutoQ(s, A, 'edit', 'co_hire', { job: 'edit', f: 'mcn' });
   // 프로젝트 그룹 (v178): 만들 수 있게 되면 멤버를 고르는 창을 연다 (고르지 않고 닫아도 된다)
   if (t.f.music && A.on.proj && !coCeo(t, 'music') && (A.nx.proj || 0) <= s.t && !coProjWhy(s, t) && coM(t, 'music') >= coFixed(s, t, 'music') * CO_AUTO_RES) coAutoQ(s, A, 'proj', 'co_proj', {});
   // 기수 굿즈 · 3D 라이브 (피드백 31): 할 수 있게 되고, 자본금이 비용 + 꼭 나가는 돈 6개월치 이상이면 바로 한다 (창 없이 기록만)
@@ -5059,7 +5178,8 @@ function ceoChoose(s, t, f, C) {
   if (id === 'co_mpick') { if (!ceoPickI(s, U.pick([0, 0, 1, 2]))) ceoFirstOk(s); return; }
   if (id === 'co_lscout' && typeof lbCeoPick === 'function') { ceoSubmit(s, lbCeoPick(s, t, d, sm)); return; } // v261
   if (id === 'co_mscout') {
-    const room = Math.min(3, CO_CR_CAP[coTier(t, 'mcn')] - coCrs(s).length), vals = {}, L = (d.ids || []).map(i => s.people[i]).filter(Boolean);
+    //   v366: 크리에이터 수 한도 대신 편집자가 모자라지 않게 — 편집자 한 명이 맡는 5명까지 (사용자 2026-12-17 답 2 '편집자 과부하만 안 걸리는 선에서')
+    const room = Math.min(3, coCeoCrRoom(s, t)), vals = {}, L = (d.ids || []).map(i => s.people[i]).filter(Boolean);
     //   v359: 성향 무게 (세계 회사가 업계 인물을 데려가는 무게 worldco.js wcoAgW — 인기 30 이하 lo · 50 이상 hi · 사이는 섞어서. 구독자 → 인기는 market.js MCN 영입과 같은 눈금)
     const hw = x => ceoHiW(s, C, U.clamp((Math.log10(Math.max(1, x.yt.subs)) - 4) / 1.5, 0, 1)), sc = x => coMcnP(s, t, x, coMcnCut(t, x, d.cut)) * Math.log10(x.yt.subs) * hw(x);
     (sm ? L.sort((a, b) => sc(b) - sc(a)) : ceoWShuffle(L, hw)).slice(0, Math.max(0, room)).forEach(x => vals[x.id] = true);
@@ -5159,10 +5279,10 @@ function ceoManage(s, t, f, C) {
   if (coBld(t, f) === f) { if (coBldAutoGrow(s, t, f, fixed * R)) return; const mv = coBldUpsize(s, t, f, fixed * R); if (mv) { addLog(s, `「${coFName(t, f)}」 CEO가 ${mv}`, 'career'); return; } }
   //   v320: 세계에 지원할 사람이 없는 자리는 열지 않는다 (coStaffHas — 켄고 검수: 마케터 · 편집자가 드물어 석 달마다 그달 할 일을 버리고 '지원한 사람이 없었다'만 쌓였다)
   for (const job of need) if (!coStaff(s, job, f).length && !coHireOK(s, job, f) && can(fixed * 6) && (job !== 'anr' || t.groups.some(g => coGF(g) === f) || coTrainees(s, null, f).length >= 4) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', { job, f }); return; }
-  if (f === 'mcn' && coStaff(s, 'edit', 'mcn').length < Math.min(CO_ED_CAP[coTier(t, 'mcn')], Math.ceil(coCrs(s).length / CO_ED_PER)) && !coHireOK(s, 'edit', 'mcn') && can(fixed * 6) && coStaffHas(s, 'edit')) { ceoOpen(s, 'co_hire', { job: 'edit', f }); return; }
+  if (f === 'mcn' && ceoEdWant(s, t) && coStaffSeat(s, t, 'mcn', 'edit') > 0 && !coHireOK(s, 'edit', 'mcn') && can(fixed * 6) && coStaffHas(s, 'edit')) { ceoOpen(s, 'co_hire', { job: 'edit', f }); return; }
   if (coTrFields(t).includes(f)) {
     const k = coTier(t, f), kind = f === 'vidol' ? 'vt' : 'idol', nTr = coTrainees(s, null, f).length, deb = coGroupsF(t, f).filter(g => g.debuted);
-    if (coStaff(s, 'trainer', f).length < Math.min(f === 'music' && (C.dir !== 'profit' || deb.length) ? 2 : 1, coStaffCap(t, 'trainer', f)) && nTr >= 2 && !coHireOK(s, 'trainer', f) && can(fixed * 6)) { ceoOpen(s, 'co_hire_tf', { f }); return; }
+    if (coStaff(s, 'trainer', f).length < (f === 'music' && (C.dir !== 'profit' || deb.length) ? 2 : 1) && coStaffSeat(s, t, f, 'trainer') > 0 && nTr >= 2 && !coHireOK(s, 'trainer', f) && can(fixed * 6)) { ceoOpen(s, 'co_hire_tf', { f }); return; }
     if (!coMakeWhy(s, kind) && ceoDebut(s, t, f, kind, C, sm)) return;
     //   v359: 음악 기획사 CEO — 데뷔 팀 수 상한 6에 성향 (세계 데뷔할 팀 무게 WCO_TDB.db ÷ 세계 평균 · 회사 크기의 그룹 수 안) · 채울 연습생 수는 세계 기획사와 같은 식
     //     (성별마다 자리 TP.tr[크기] × 둘 × 세계 기획사들이 실제로 채운 몫 coTdFill × 성향 WCO_TDB.tr — 넷 아래로는 안 줄임. 경영 방향은 오디션을 여는 조건 want0으로 걸린다)
@@ -5193,7 +5313,7 @@ function ceoManage(s, t, f, C) {
     if (g.kind === 'idol' && typeof ccWhy === 'function') { if (!ccWhy(s, t, g) && can(ccCost(0)) && C.dir !== 'profit') { const x = ccAutoRun(s, t, g, 'ceo'); if (x) { addRes(s, x); return; } } }
     else if (!coGLiveWhy(s, t, g) && can(CO_GLIVE.cost) && C.dir !== 'profit') { addRes(s, coGLive(s, t, g, true)); return; }
   }
-  if (f === 'mcn' && (C.mx || 0) <= s.t && !coMcnWhy(s, t) && can(0)) { C.mx = s.t + 3; ceoOpen(s, 'co_mscout', { cut: C.dir === 'profit' ? 0.3 : 0.25 }); return; }
+  if (f === 'mcn' && (C.mx || 0) <= s.t && !coMcnWhy(s, t) && coCeoCrRoom(s, t) > 0 && can(0)) { C.mx = s.t + 3; ceoOpen(s, 'co_mscout', { cut: C.dir === 'profit' ? 0.3 : 0.25 }); return; }
   // v178: MCN CEO도 기수 굿즈 · 라이브처럼 합동 콘텐츠 · 굿즈 판매 · 개인 행사를 한다 (개인 행사는 구독자가 가장 많은 크리에이터)
   if (f === 'mcn') {
     if (!coMcnGoodsWhy(s, t) && can(coMcnGoodsCost(s))) { addRes(s, coMcnGoods(s, t)); return; }
@@ -5385,6 +5505,8 @@ function hireStart(s, d) {
   return `${josa(d.role, '으로')} 일하던 「${t.name}」의 CEO가 되었다!${d.keep ? ` ${d.fd === false ? '대표' : '창업자'}는 일선에서 물러나 쉬기로 했다.` : ''} 월급 ${fmtWon(t.hire.sal)} · 3년 계약. 첫 목표는 ${hireGoalText(s, t)}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 운영할 수 있다.`;
 }
 // 회사 만들기: 크기 · 사정에 맞게 이미 데뷔한 그룹 · 연습생 · 직원 · 크리에이터를 채운다. 자본금은 꼭 나가는 돈 몇 달 치 (사정이 나쁠수록 적게)
+//   v366: 세계 기록이 없는 회사를 맡을 때 처음 두는 트레이너 수 (한도가 아니다 — 예전 CO_TRAINER_CAP에서 하나 뺀 수)
+const HIRE_TR_N = [0, 2, 3, 7];
 function hireMake(s, d) {
   // v295: 트레이너가 아직 없는 저장(v294까지)이면 맡는 회사까지 먼저 데려오고, 기획사 연습생도 배웠을 만큼 따라잡는다 (npc.js tpTrEnsure)
   //   내 회사 이름을 넣기 전에 한다 — 넣은 뒤면 맡는 회사가 '내 회사'로 빠진다 (켄고 검수)
@@ -5407,7 +5529,12 @@ function hireMake(s, d) {
   const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' ? wt[kk] && wt[kk].shift() : wsOut(job), x = w ? (job === 'trainer' ? coStaffOfW(s, t, w[0], kk, f) : coStaffFromW(s, t, w[0], job, kk, f)) : coStaffCand(s, t, job, kk, 0, f, true); coWHired(s, x); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); } };
   //   v328: 트레이너를 먼저 (그 회사에서 일하던 트레이너 — 켄고 · 봇: 마케터 · 헤드헌터를 먼저 세계에서 뽑으면 막 일을 그만둔 그 회사 트레이너가 뽑혀, 같은 사람이 트레이너 자리에도 들 수 있었다.
   //     자리가 없어 남은 트레이너는 마케터 · 헤드헌터로 뽑힐 수 있다)
-  if (f === 'music') for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, CO_TRAINER_CAP[k] - (k === 1 ? 0 : 1))) staff('trainer', kk, 1);
+  //   v366: 그 회사에서 일하던 세계 트레이너를 모두 데려온다 (분야 · 사람 수를 등급으로 자르지 않는다 — 기획-v366.md 17-2). 세계 트레이너 기록이 없는 회사만 예전처럼 기본 분야 몇 명을 지원자로
+  if (f === 'music') {
+    const ks = Object.keys(wt).filter(kk => wt[kk] && wt[kk].length);
+    if (ks.length) { for (const kk of ks) while (wt[kk].length) staff('trainer', kk, 1); }
+    else for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, HIRE_TR_N[k])) staff('trainer', kk, 1);
+  }
   staff('mkt', null, 1); // v203: 마케터는 어느 회사에나
   if (f !== 'music' && ws.cast) staff('cast', null, 1); // v345: 그 회사에서 일하던 헤드헌터도 내 회사로 (음악 기획사는 아래에서)
   if (f === 'music') {
@@ -5418,14 +5545,16 @@ function hireMake(s, d) {
     //   못 데려온 이 회사 연습생은 예전처럼 지망생으로 돌아간다 (npc.js tpAgMonth)
     //   연습생 비용(데뷔하면 그룹이 갚는 돈)은 예전처럼 30달 치까지 — 그 회사에 몇 해씩 있던 연습생도 있어서 (기획사 연습생은 23세까지 남는다), 다 셈하면 빚이 예전보다 몇 배로 커진다
     const ag = AGENCIES.find(a => a.kind === 'music' && a.mkt === 'kr' && a.n === t.name), want = [0, U.int(3, 5), U.int(5, 9), U.int(8, 13)][k];
-    const own = ag && tpOn(s) ? U.shuffle(s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && !s.people[r.id])).slice(0, want) : [], am = {};
+    //   v366: 그 회사 연습생은 모두 데려온다 (등급별 인원으로 자르지 않는다). 모자라면 예전 인원까지만 오디션으로
+    const own = ag && tpOn(s) ? U.shuffle(s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && !s.people[r.id])) : [], am = {};
     for (const r of own) am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30)));
-    const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`));
+    const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(want > own.length ? tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`) : []);
     tpTake(s, TR.map(x => x.id));
     for (const x of TR) { const m = am[x.id] || U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * Math.min(m, 30); delete x.co.re; t.tr.push(x.id); }
   } else if (f === 'mcn') {
     staff('edit', null, k);
-    const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], L = coMcnScout(s, t, want, d.mcn);
+    //   v366: 그 MCN 소속 크리에이터는 모두 데려온다 (모자라면 예전 인원까지만 다른 크리에이터로)
+    const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], ownN = d.mcn ? coMcnPool(s, t, d.mcn).filter(r => r.yc[4] === d.mcn).length : 0, L = coMcnScout(s, t, Math.max(want, ownN), d.mcn);
     for (const x of L) { const cut = coMcnCut(t, x, 0.25); x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: U.int(4, 24), months: 24, since: s.t - U.int(1, 20), subs0: x.yt.subs }; coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(x.id); }
   } else staff('pd', null, 1);
   // v345: 쓰지 않은 그 회사 직원은 자리에서 내린다 (일 없는 세계 사람으로 — worldco.js)
