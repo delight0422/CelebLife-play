@@ -1120,7 +1120,8 @@ function panel_coroom() {
   // 오른쪽: 여기 있는 사람 / 옮길 방 고르기 / 데려오기 (10줄부터는 두 줄로 촘촘하게 — .rw-list.cmp)
   let right = '';
   const mvU = c.mv ? coUnitByKey(s, c.mv) : null;
-  if (mvU && coSeatOf(mvU) === R.id) {
+  if (c.stk) { c.mv = null; c.br = false; right = g2StkHTML(s, t, c.stk, !!coCeo(t, c.stk.f)); } // v371: A&R 사무실의 곡 창고
+  else if (mvU && coSeatOf(mvU) === R.id) {
     const T = coSeatTargets(s, t, mvU).filter(o => o.R.id !== R.id).sort((x, y) => (y.ok ? 1 : 0) - (x.ok ? 1 : 0));
     right = `<div class="rw-sh">↪ ${U.esc(coUnitName(mvU))} 옮길 방<button type="button" class="rw-bk back-btn" data-crback>← 뒤로</button></div><div class="rw-list">`
       + (T.length ? T.map(o => `<div class="rw-r pp${o.ok ? '' : ' off'}"><em>${coRK(o.R.k).ic}</em><span class="rw-tx"><b>${U.esc(o.name)}</b><small>${U.esc(o.ok ? `${o.R.fl + 1}층 · ${o.n}/${o.cap}명` : o.why)}</small></span>${o.ok ? `<button type="button" class="rw-b" data-crto="${o.R.id}">여기로</button>` : `<button type="button" class="rw-b s off" data-g2why="${U.esc(o.why)}">${o.n}/${o.cap}명</button>`}</div>`).join('') : '<div class="rw-none">옮길 수 있는 다른 방이 없다.</div>') + `</div>`;
@@ -1139,6 +1140,33 @@ function panel_coroom() {
       + (L.length ? L.map(u => { const R0 = coRoomById(t, b, coSeatOf(u)), uv = coUnitView(s, t, u); return g2UnitRow(s, t, uv, `<button type="button" class="rw-b" data-crin="${uv.key}">데려오기</button>`, R0 ? coRoomName(t, b, R0) : '자리 없음'); }).join('') : '<div class="rw-none">지금 이 방으로 올 수 있는 사람이 없다.</div>') + `</div></div>`;
   } else c.br = false;
   return h + `<div class="rw-cols"${popH ? ` style="min-height:${popH}px"` : ''}><div><div class="rw-sh">📋 할 일</div><div class="rw-list">${left || '<div class="rw-none">여기서 할 일이 없다.</div>'}</div></div><div>${right}</div></div>` + pop;
+}
+// v371: A&R 사무실 방 창 오른쪽의 곡 창고 (시안 dev/_mock369-4.png) — 그룹마다 거르기 · 옮기기 · 반환. CEO가 맡은 회사 · 회의에 올린 곡은 보기만
+function g2StkHTML(s, t, st, ro) {
+  const f = st.f, B = coStkBox(t, f), L = B ? B.songs : [], gs = coStkGs(t, f), lk = coStkLk(t, f), vw = coViewer(s, 'anr', 'compose', f);
+  const gn = id => { const g = gs.find(x => x.id === id); return g ? g.name : ''; }, gi = id => { const i = gs.findIndex(x => x.id === id); return i < 0 ? 99 : i; };
+  const sub = z => { const c = s.people[z.cid]; return [z.c, c ? c.name : '작곡가', coCellG(grade5(vw, z.q, 'q', 'compose'), 'q')[1], lk.has(z.id) ? '회의 중' : `남은 ${coStkLeft(s, z)}달`].join(' · '); };
+  const z0 = st.mv != null ? L.find(z => z.id === st.mv) : null;
+  if (z0 && !ro && !lk.has(z0.id)) {
+    const O = gs.filter(g => g.id !== z0.g).map(g => ({ g, why: coStkWhy(s, t, f, z0, g), n: coStkOf(t, f, g.id).length })).sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0));
+    let h = `<div class="rw-sh">↪ 「${U.esc(z0.title)}」 옮길 곳<button type="button" class="rw-bk back-btn" data-stkback>← 뒤로</button></div><div class="rw-list">`;
+    h += O.map(o => `<div class="rw-r pp${o.why ? ' off' : ''}"><em>🎤</em><span class="rw-tx"><b>${U.esc(o.g.name)}</b><small>${U.esc(`${o.why || coFitWord(s, o.g, z0.c)} · 창고 ${o.n}/${STK_CAP}곡`)}</small></span>${o.why ? `<button type="button" class="rw-b s off" data-g2why="${U.esc(o.why)}">${o.n}/${STK_CAP}</button>` : `<button type="button" class="rw-b" data-stkto="${U.esc(o.g.id)}">여기로</button>`}</div>`).join('');
+    if (z0.g) { const w = coStkWhy(s, t, f, z0, null), un = L.filter(z => !z.g).length; h += `<div class="rw-r pp${w ? ' off' : ''}"><em>📦</em><span class="rw-tx"><b>미배정</b><small>${U.esc(w || `미배정 ${un}/${STK_UN}곡`)}</small></span>${w ? `<button type="button" class="rw-b s off" data-g2why="${U.esc(w)}">${un}/${STK_UN}</button>` : '<button type="button" class="rw-b" data-stkto="">여기로</button>'}</div>`; }
+    return h + (O.length || z0.g ? '' : '<div class="rw-none">옮길 그룹이 없다.</div>') + '</div>';
+  }
+  st.mv = null;
+  const flt = st.flt === 'un' || st.flt === 'all' || gs.some(g => g.id === st.flt) ? st.flt : (st.flt = 'all'), pill = (k, n, on) => `<button type="button" class="rw-b s rw-pill${on ? ' on' : ''}" data-stkf="${U.esc(k)}">${U.esc(n)}</button>`;
+  const V = L.filter(z => flt === 'all' || (flt === 'un' ? !z.g : z.g === flt)).sort((a, b) => gi(a.g) - gi(b.g) || b.at - a.at);
+  let h = `<div class="rw-sh">🎵 곡 창고<span>${L.length}곡</span><button type="button" class="rw-bk back-btn" data-stkclose>← 뒤로</button></div>`;
+  h += `<div class="rw-pills">${pill('all', '전체', flt === 'all')}${gs.map(g => pill(g.id, `${g.name} ${coStkOf(t, f, g.id).length}`, flt === g.id)).join('')}${pill('un', `미배정 ${L.filter(z => !z.g).length}`, flt === 'un')}</div><div class="rw-list stk-list">`;
+  h += V.length ? V.map(z => `<div class="rw-r pp"><em>🎵</em><span class="rw-tx"><b>「${U.esc(z.title)}」</b><small>${U.esc((flt === 'all' ? `${z.g ? gn(z.g) : '미배정'} · ` : '') + sub(z))}</small></span>${ro || lk.has(z.id) ? '' : `<button type="button" class="rw-b s" data-stkmv="${z.id}">옮기기</button><button type="button" class="rw-b s" data-stkret="${z.id}">반환</button>`}</div>`).join('') : '<div class="rw-none">창고에 곡이 없다.</div>';
+  return h + '</div>';
+}
+function g2StkDo(k, id, gid) {
+  const st = UI.cr && UI.cr.stk; if (!st || !S || !coOn(S) || coCeo(coT(S), st.f)) return; const t = coT(S);
+  if (k === 'ret') { const B = coStkBox(t, st.f), z = B && B.songs.find(y => y.id === id); if (!z) return; askConfirm(`${josa(`「${z.title}」`, '을를')} 작곡가에게 돌려보낼까요?`, () => { const r = coStkReturn(S, t, st.f, id); if (r) addLog(S, r, 'career'); save(S); renderPanel(); }); return; }
+  const r = coStkMove(S, t, st.f, id, gid); if (r && r.err) { toast(r.err); return; }
+  if (r) addLog(S, r, 'career'); st.mv = null; save(S); renderPanel();
 }
 // 방 창의 할 일 버튼 (회사 창 '하기' 버튼과 같은 순서 — data-act). 못 하는 일은 까닭을 알려 주고, 사건 창이 뜨는 일은 마친 뒤 이 방 창으로 돌아온다 (S.uiOpen)
 function g2CrAct(i) {
@@ -1757,7 +1785,18 @@ function showEventRaw() {
 // T = { cols: [[키, 이름]], rows: [{ k: 체크 칸 키(폼) 또는 ci: 선택지 번호, on, tr, ok, cells }], rest: 표 밖에 버튼으로 둘 선택지 번호들, go: 고르는 버튼 글 }
 // 칸 이름을 누르면 그 칸으로 줄을 세우고(다시 누르면 거꾸로), 찾기 칸에 적으면 그 글자가 든 줄만 남는다. 줄을 옮기기만 해서 체크는 그대로 남는다
 // 사건 창의 적는 칸 · 체크 줄 (v153): head = 묶음 제목(grid면 두세 칸으로), opt = 표가 있어도 그대로 보이는 체크 줄
-function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+// v371: 컴백 기획 창의 '곡 창고' 줄 — '보기'를 누르면 창고 곡 목록 (사건의 stkPop), 거기서 고른 곡 번호가 숨은 칸에 들어간다 (사용자 2026-12-17 네 번째 답 6)
+function stkFieldHTML(f) { const n = String(f.v || '').split(',').filter(Boolean).length; return `<div class="ck-row stk-row"><input type="hidden" data-k="${f.k}" value="${U.esc(f.v || '')}"><span><span class="ck-t">🎵 ${U.esc(f.label)}</span><span class="ck-h" data-stkh="${U.esc(f.sub)}">${U.esc(f.sub)}${n ? ` · 고른 곡 ${n}곡` : ''}</span></span><button type="button" class="btn sm" data-stkopen>보기</button></div>`; }
+// 작은 창에서 체크할 때마다: 숨은 칸 · 줄 글 · 고른 수 · 더 못 고르는 줄
+function stkSync() {
+  const I = [...document.querySelectorAll('#pop-card input[data-stkc]')], sel = I.filter(i => i.checked).map(i => i.dataset.stkc), h = $('#mcard input[data-k="stk"]'), sh = $('#mcard [data-stkh]'), n = $('#pop-card [data-stkn]');
+  if (h) h.value = sel.join(',');
+  if (sh) sh.textContent = sh.dataset.stkh + (sel.length ? ` · 고른 곡 ${sel.length}곡` : '');
+  if (n) n.textContent = `고른 곡 ${sel.length} / ${ALB_PICK}`;
+  I.forEach(i => { i.disabled = !i.checked && sel.length >= ALB_PICK; const r = i.closest('.stk-r'); if (r) r.classList.toggle('on', i.checked); });
+  formSum();
+}
 function formFieldsHTML(F) {
   let h = '', open = false;
   for (const f of F) {
@@ -4369,6 +4408,14 @@ document.addEventListener('click', e => {
   if (t.dataset.cbld) { if (!S || !coOn(S)) return; UI.coF = t.dataset.cbld; UI.coTab = 'room'; UI.coGrp = null; openPanel('company'); return; }
   if (t.dataset.cract != null) { g2CrAct(+t.dataset.cract); return; }
   if (t.dataset.crmv) { if (UI.cr) { UI.cr.mv = t.dataset.crmv; UI.cr.br = false; renderPanel(); } return; }
+  // v371: 곡 창고 (A&R 사무실 방 창) · 컴백 기획 창의 곡 창고 보기
+  if (t.dataset.stkf != null) { if (UI.cr && UI.cr.stk) { UI.cr.stk.flt = t.dataset.stkf; renderPanel(); } return; }
+  if (t.dataset.stkmv) { if (UI.cr && UI.cr.stk) { UI.cr.stk.mv = +t.dataset.stkmv; renderPanel(); } return; }
+  if (t.dataset.stkback != null) { if (UI.cr && UI.cr.stk) { UI.cr.stk.mv = null; renderPanel(); } return; }
+  if (t.dataset.stkclose != null) { if (UI.cr) { UI.cr.stk = null; renderPanel(); } return; }
+  if (t.dataset.stkto != null) { if (UI.cr && UI.cr.stk) g2StkDo('mv', UI.cr.stk.mv, t.dataset.stkto); return; }
+  if (t.dataset.stkret) { if (UI.cr && UI.cr.stk) g2StkDo('ret', +t.dataset.stkret); return; }
+  if (t.dataset.stkopen != null) { const p = S && S.pending, ev = p && EVENTS[p.id], h = $('#mcard input[data-k="stk"]'); if (ev && ev.stkPop) popOpen(ev.stkPop(S, p.d, String(h ? h.value : '').split(',').filter(Boolean)), 'stk-card'); return; }
   if (t.dataset.crbr != null) { if (UI.cr) { UI.cr.br = true; UI.cr.mv = null; renderPanel(); } return; }
   if (t.dataset.crback != null) { if (UI.cr) { UI.cr.mv = null; UI.cr.br = false; renderPanel(); } return; }
   if (t.dataset.crto) { if (UI.cr) g2SeatDo(UI.cr.mv, t.dataset.crto); return; }
@@ -4430,7 +4477,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilter(e.target.value); if (e.target.id === 'pick-q') { UI.pickQ = e.target.value; renderPanel(); } if (e.target.dataset && e.target.dataset.won != null) wonEq(e.target); });
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; } if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
 $('#file-input').addEventListener('change', e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });
 // ESC: 맨 위에 떠 있는 창부터 하나씩 닫는다 (확인 창 → 패널 → 사건 창은 잠시 내리기 → 인생 결산은 기록 보기로)
 function escClose() {
