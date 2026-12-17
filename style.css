@@ -2239,31 +2239,46 @@ button.g2-wr:hover span { text-decoration: underline; }
 #mcard.cw .cw-h small { position: relative; z-index: 1; flex: none; font-size: 12.5px; font-weight: 800; background: rgba(255, 255, 255, .18); padding: 3px 10px; border-radius: 999px; }
 #mcard.cw[data-ym]::before { position: absolute; top: 17px; right: 118px; margin: 0; z-index: 3; background: rgba(27, 20, 50, .7); color: #fff; } /* 켄고 검수: 날짜가 창 밖으로 잘리지 않게 띠 안에 */
 #mcard.cw > .m-min { position: absolute; right: 16px; top: 14px; z-index: 3; background: rgba(255, 255, 255, .92); color: #231b35; border-color: transparent; }
-#mcard.cw .m-text { color: var(--sub); }
-#mcard.cw .m-stats { color: var(--dim); }
-#mcard.cw input:not([type=checkbox]):not([type=radio]), #mcard.cw select, #mcard.cw textarea { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid var(--chipbd); }
-#mcard.cw select option { background: #2c2450; color: #fff; }
-#mcard.cw .choice:hover:not(:disabled) { background: rgba(255, 255, 255, .13); border-color: #b9a1ff; }
-#mcard.cw .btn:hover:not(:disabled), #mcard.cw .ck-row:hover { border-color: #b9a1ff; }
-#mcard.cw .choice.rec { border-color: rgba(95, 224, 181, .75); background: rgba(95, 224, 181, .12); }
-#mcard.cw .ck-row:has(input:checked) { border-color: #b9a1ff; }
-#mcard.cw .ck-row.ck-warn:has(input:checked) { background: rgba(255, 143, 163, .14); }
-#mcard.cw .ev-tbl th { background: #2f2752; color: var(--lbl); }
-#mcard.cw .ev-tbl th:hover, #mcard.cw .ev-tbl th.on { color: #fff; }
-#mcard.cw .ev-tbl tbody tr:hover { background: rgba(255, 255, 255, .06); }
-#mcard.cw .ev-tbl tbody tr.rec td { box-shadow: none; background: rgba(95, 224, 181, .12); }
-#mcard.cw .ev-tbl tbody tr.rec.sel td { background: rgba(95, 224, 181, .22); }
-#mcard.cw .ev-tbl .tdot { border-color: rgba(255, 255, 255, .45); }
-#mcard.cw .ev-tbl tr.sel .tdot { border-color: #b9a1ff; background: #b9a1ff; box-shadow: inset 0 0 0 2px #2c2450; }
-#mcard.cw .form-sum.warn { background: rgba(255, 196, 92, .16); color: var(--gold2); }
-#mcard.cw .won-f .won-eq, #mcard.cw .m-cat { color: var(--lbl); }
-#mcard.cw .ceo-rep, #mcard.cw .empty { background: rgba(255, 255, 255, .06); }
-#mcard.cw .pchip { background: rgba(255, 255, 255, .1); border-color: var(--chipbd); }
-#mcard.cw .bill-bn { color: var(--lbl); border-color: #b9a1ff; }
-#mcard.cw .ev-g { color: var(--pos); } #mcard.cw .ev-b { color: var(--neg); }
-#mcard.cw .scard .sc-peak, #mcard.cw .lv-re { color: #c9b8ff; }
-#mcard.cw .tbl-cnt { background: rgba(255, 255, 255, .1); color: var(--lbl); } #mcard.cw .tbl-cnt.bad { background: rgba(255, 143, 163, .16); color: var(--neg); }
-#mcard.cw .potv.p1 i.on { color: #aaa4bd; -webkit-text-stroke: 0.8px #d9d3ea; } /* 포텐 별 하나는 검정 — 어두운 창에서는 회색으로 */
+:is(#mcard, #pop-card, #ccard).cw .m-text { color: var(--sub); }
+:is(#mcard, #pop-card, #ccard).cw .m-stats { color: var(--dim); }
+:is(#mcard, #pop-card, #ccard).cw input:not([type=checkbox]):not([type=radio]), :is(#mcard, #pop-card, #ccard).cw select, :is(#mcard, #pop-card, #ccard).cw textarea { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid var(--chipbd); }
+:is(#mcard, #pop-card, #ccard).cw select option { background: #2c2450; color: #fff; }
+:is(#mcard, #pop-card, #ccard).cw .choice:hover:not(:disabled) { background: rgba(255, 255, 255, .13); border-color: #b9a1ff; }
+:is(#mcard, #pop-card, #ccard).cw .btn:hover:not(:disabled), :is(#mcard, #pop-card, #ccard).cw .ck-row:hover { border-color: #b9a1ff; }
+:is(#mcard, #pop-card, #ccard).cw .choice.rec { border-color: rgba(95, 224, 181, .75); background: rgba(95, 224, 181, .12); }
+:is(#mcard, #pop-card, #ccard).cw .ck-row:has(input:checked) { border-color: #b9a1ff; }
+:is(#mcard, #pop-card, #ccard).cw .ck-row.ck-warn:has(input:checked) { background: rgba(255, 143, 163, .14); }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl th { background: #2f2752; color: var(--lbl); }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl th:hover, :is(#mcard, #pop-card, #ccard).cw .ev-tbl th.on { color: #fff; }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl tbody tr:hover { background: rgba(255, 255, 255, .06); }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl tbody tr.rec td { box-shadow: none; background: rgba(95, 224, 181, .12); }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl tbody tr.rec.sel td { background: rgba(95, 224, 181, .22); }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl .tdot { border-color: rgba(255, 255, 255, .45); }
+:is(#mcard, #pop-card, #ccard).cw .ev-tbl tr.sel .tdot { border-color: #b9a1ff; background: #b9a1ff; box-shadow: inset 0 0 0 2px #2c2450; }
+:is(#mcard, #pop-card, #ccard).cw .form-sum.warn { background: rgba(255, 196, 92, .16); color: var(--gold2); }
+:is(#mcard, #pop-card, #ccard).cw .won-f .won-eq, :is(#mcard, #pop-card, #ccard).cw .m-cat { color: var(--lbl); }
+:is(#mcard, #pop-card, #ccard).cw .ceo-rep, :is(#mcard, #pop-card, #ccard).cw .empty { background: rgba(255, 255, 255, .06); }
+:is(#mcard, #pop-card, #ccard).cw .pchip { background: rgba(255, 255, 255, .1); border-color: var(--chipbd); }
+:is(#mcard, #pop-card, #ccard).cw .bill-bn { color: var(--lbl); border-color: #b9a1ff; }
+:is(#mcard, #pop-card, #ccard).cw .ev-g { color: var(--pos); } :is(#mcard, #pop-card, #ccard).cw .ev-b { color: var(--neg); }
+:is(#mcard, #pop-card, #ccard).cw .scard .sc-peak, :is(#mcard, #pop-card, #ccard).cw .lv-re { color: #c9b8ff; }
+:is(#mcard, #pop-card, #ccard).cw .tbl-cnt { background: rgba(255, 255, 255, .1); color: var(--lbl); } :is(#mcard, #pop-card, #ccard).cw .tbl-cnt.bad { background: rgba(255, 143, 163, .16); color: var(--neg); }
+:is(#mcard, #pop-card, #ccard).cw .potv.p1 i.on { color: #aaa4bd; -webkit-text-stroke: 0.8px #d9d3ea; } /* 포텐 별 하나는 검정 — 어두운 창에서는 회색으로 */ :is(#mcard, #pop-card, #ccard).cw .potv.p3 i.on { color: #b896ff; } /* v370: 보라 별 셋도 밝게 */
+/* v370: 사옥 칸 (방 창)에서 뜬 작은 창 — 사람 정보 (#pop-card) · 확인 (#ccard)도 어두운 창 (ui.js g2DarkOn). 위 .cw 규칙을 함께 쓴다 */
+#pop-card.cw, #ccard.cw { --pb: rgba(27, 20, 50, .97); --pbd: rgba(255, 255, 255, .16); --tx: #fff; --sub: #ddd5f5; --dim: #cfc4ef; --lbl: #c9b8ff; --gold2: #ffd76a;
+  --chipb: rgba(255, 255, 255, .1); --chipbd: rgba(255, 255, 255, .14); --pos: #5fe0b5; --neg: #ff8fa3;
+  --card: rgba(255, 255, 255, .08); --card2: rgba(255, 255, 255, .07); --ink: #fff; --ink2: #ddd5f5; --muted: #b9aedb; --line: rgba(255, 255, 255, .14); --violet-soft: rgba(123, 92, 255, .3);
+  background: var(--pb); color: var(--tx); border: 1px solid var(--pbd); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+#pop:has(> .cw), #confirm:has(> .cw) { background: rgba(14, 9, 30, .62); }
+:is(#pop-card, #ccard).cw .m-close { color: var(--sub); }
+:is(#mcard, #pop-card, #ccard).cw .pi-bar { background: rgba(255, 255, 255, .12); }
+:is(#mcard, #pop-card, #ccard).cw .pi-bar i.rg { background: repeating-linear-gradient(45deg, rgba(185, 166, 243, .75) 0 4px, rgba(185, 166, 243, .35) 4px 8px); }
+:is(#mcard, #pop-card, #ccard).cw .pi-pot { background: rgba(255, 255, 255, .1); color: var(--sub); }
+:is(#mcard, #pop-card, #ccard).cw .pi-pot.g0 { background: rgba(255, 143, 163, .16); color: var(--neg); } :is(#mcard, #pop-card, #ccard).cw .pi-pot.g1 { background: rgba(255, 180, 110, .16); color: #ffc48a; }
+:is(#mcard, #pop-card, #ccard).cw .pi-pot.g3 { background: rgba(95, 224, 181, .14); color: var(--pos); } :is(#mcard, #pop-card, #ccard).cw .pi-pot.g4 { background: rgba(120, 200, 255, .16); color: #9fd8ff; }
+:is(#mcard, #pop-card, #ccard).cw .pi-btn { background: rgba(255, 255, 255, .1); color: var(--lbl); border-color: var(--chipbd); }
+:is(#mcard, #pop-card, #ccard).cw .pi-btn:hover { background: rgba(255, 255, 255, .18); }
+:is(#mcard, #pop-card, #ccard).cw .gchip.f { background: rgba(255, 140, 190, .18); color: #ffb3d1; } :is(#mcard, #pop-card, #ccard).cw .gchip.m { background: rgba(120, 170, 255, .18); color: #a9c8ff; }
 .rw-x { position: absolute; right: 16px; top: 14px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .92); color: #231b35; font-weight: 900; font-size: 17px; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .rw-x:hover { background: #fff; box-shadow: 0 0 0 3px rgba(185, 161, 255, .6); }
 /* 방 창: 사진 띠 + 이름 · 크기 · 등급 */

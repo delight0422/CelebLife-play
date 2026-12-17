@@ -30,6 +30,7 @@ let toastTimer = null;
 function toast(msg, cls) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (cls ? ' ' + cls : ''); void t.offsetWidth; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), cls ? 3600 : 2600); }
 function askConfirm(text, yes) {
   UI.onConfirm = yes;
+  $('#ccard').className = 'mcard small' + (typeof g2DarkOn === 'function' && S && g2DarkOn() ? ' cw' : ''); // v370: 방 창에서 뜬 확인 창은 어둡게
   $('#ccard').innerHTML = `<div class="m-text">${nl(text)}</div><div class="choices"><button class="btn primary" data-confirm="1">네</button><button class="btn" data-confirm="0">아니요</button></div>`;
   $('#confirm').classList.remove('hidden');
 }
@@ -1678,6 +1679,13 @@ const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span clas
 //   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
 const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent)/, 'meet']];
 function cwRoom(id) { if (!/^(co_|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
+// v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
+//   g2RoomFrom: 방 창에서 누른 일로 뜬 창이면 그 방 (S.uiOpen 'coroom:' — 창이 다 끝나면 그 방 창으로 돌아간다). 띠 사진은 그 방 (사진이 없는 방은 대표실)
+//   g2DarkOn: 방 창 · 팀 (증축) 창이 열려 있거나, 어두운 사건 창 (방에서 뜬 창도 어둡다)이 떠 있을 때 그 위에 뜬 작은 창 (사람 정보 · 확인)
+//     켄고 검수: 방에서 뜬 사건 창을 내려 두고 다른 화면에서 연 작은 창까지 어두워지지 않게 S.uiOpen은 보지 않는다
+//   회사 창 (탭 화면)은 방 창에서 '회사 창 열기'로도 가지만 사옥 칸 화면이 아니라 그대로 둔다
+function g2RoomFrom() { const m = S && /^coroom:([^:]+):(.+)$/.exec(S.uiOpen || ''); if (!m || !coOn(S)) return null; const R = coRoomById(coT(S), m[1], m[2]); return R ? (G2_ROOM_BG[R.k] ? R.k : 'ceo') : null; }
+function g2DarkOn() { return UI.overlay === 'coroom' || UI.overlay === 'cobuild' || (!$('#modal').classList.contains('hidden') && $('#mcard').classList.contains('cw')); }
 function showEventRaw() {
   const s = S;
   if (!s.pending) { $('#modal').classList.add('hidden'); return; }
@@ -1698,7 +1706,7 @@ function showEventRaw() {
   UI.res = null;
   //   v369: 회사 쪽 창은 방 창처럼 — 위에 그 일을 하는 방 사진 띠 (제목 · 갈래), 아래는 어두운 창 (cwRoom · style.css .cw)
   //   켄고 검수: 장면 사진이 있는 창 (컴백 회의 · 데뷔평가 등)은 그 사진을 띠에 쓴다 (사진이 두 장 뜨지 않게)
-  const cw = !ev.news && ev.card !== 'go-card' && cwRoom(s.pending.id), mCat = U.esc(evCat(ev, s, d)), mTi = U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title);
+  const cw = !ev.news && ev.card !== 'go-card' && (cwRoom(s.pending.id) || g2RoomFrom()), mCat = U.esc(evCat(ev, s, d)), mTi = U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title);
   let scB = scBandHTML(s.pending.id, ev, s, d); const cwU = cw ? (/url\('(img\/sc\/[^']+)'\)/.exec(scB) || [])[1] || (G2_ROOM_BG[cw] ? `img/${G2_ROOM_BG[cw][0]}.webp` : '') : ''; if (cw) scB = '';
   let h = `${scB}<button class="m-min" data-min>창 내리기</button>${cw ? `<div class="cw-h"${cwU ? ` style="background-image:url('${cwU}')"` : ''}><b>${mTi}</b>${mCat ? `<small>${mCat}</small>` : ''}</div>` : `<div class="m-cat">${mCat}</div><div class="m-title">${mTi}</div>`}${hx ? `<div class="m-html">${hx}</div>` : `<div class="m-text">${rich(ev.text(s, d))}</div>`}`;
   // 공개 뒤 반응: 결과 글 아래에 라이브온 배너 (12-3)
@@ -2011,12 +2019,14 @@ function resShow(o) {
   UI.res = o;
   render();
   const more = !!s.pending && !s.ended;
-  let h = `<div class="m-cat">${U.esc(o.cat || '')}</div><div class="m-title">${U.esc(o.title || '결과')}</div>`;
+  // v370: 방 창에서 누른 일 뒤의 '그사이 생긴 일'도 방 창 느낌으로 (g2RoomFrom)
+  const rk = g2RoomFrom(), RB = rk && G2_ROOM_BG[rk];
+  let h = rk ? `<div class="cw-h"${RB ? ` style="background-image:url('img/${RB[0]}.webp')"` : ''}><b>${U.esc(o.title || '결과')}</b>${o.cat ? `<small>${U.esc(o.cat)}</small>` : ''}</div>` : `<div class="m-cat">${U.esc(o.cat || '')}</div><div class="m-title">${U.esc(o.title || '결과')}</div>`;
   if (o.pick) h += `<div class="res-pick">✔ ${U.esc(o.pick)}</div>`;
   h += `<div class="res-box">${resItems(o.L)}</div>`;
   h += `<div class="choices"><button class="btn primary" data-resok>${more ? '다음 ▶' : '확인'} <kbd>Space</kbd></button></div>`;
   h += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div></div>`;
-  $('#mcard').className = 'mcard res-card'
+  $('#mcard').className = 'mcard res-card' + (rk ? ' g2w cw' : '');
   $('#mcard').innerHTML = h;
   $('#modal').classList.remove('hidden');
   
@@ -3888,7 +3898,7 @@ function billHTML(b) {
   return `<div class="bill"><div class="bill-h">🧾 ${U.esc(b.t || '정산서')}</div><table>${b.rows.map(r => r === '-' ? '<tr class="sep"><td colspan="2"></td></tr>' : `<tr${r[2] ? ' class="tot"' : ''}><td>${U.esc(r[0])}</td><td>${r[1] < 0 ? '− ' : ''}${fmtBill(r[1], b.px)}</td></tr>`).join('')}</table>${b.note ? `<div class="bill-note">${U.esc(b.note)}</div>` : ''}</div>`;
 }
 // cls: 큰 팝업(라이브온 · 커뮤니티)은 실시간 창과 같은 크기 · 같은 어두운 바탕 ('live-card pf-card')
-function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : ''); c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
+function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : '') + (g2DarkOn() ? ' cw' : ''); /* v370: 방 창에서 뜬 작은 창은 어둡게 */ c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
 function popClose() { $('#pop').classList.add('hidden'); UI.plioOpen = null; }
 // 요약 창의 발매 줄: 그 곡의 카드 번호 (없으면 -1). 내 회사 그룹 앨범(v119)은 'co|그룹 id|제목'
 // v271: 음원 차트 줄(달마다 · 최종 성적)을 눌러도 그 곡 카드가 뜬다
