@@ -662,7 +662,7 @@ function startAnr(s, d) {
 NEGO.anr = empNego('anr', startAnr);
 CAREERS.anr = {
   n: 'A&R 담당자', ic: '🎧',
-  desc: '기획사 직원. 그룹 앨범에 모인 데모곡을 팀이 나눠 듣는다. 팀원은 내 몫에서 좋은 곡을 골라 팀장에게 올리고, 팀장은 다섯 곡을 확정한다. 내가 올린 곡이 타이틀이 되어 뜨면 성과급을 받는다. 스카우트가 중요하다.',
+  desc: '기획사 직원. 그룹 앨범마다 A&R 팀이 저마다 데모곡을 모은다. 팀원은 내가 모은 곡에서 좋은 곡을 골라 팀장에게 올리고, 팀장은 열 곡을 확정한다. 내가 올린 곡이 타이틀이 되어 뜨면 성과급을 받는다. 스카우트가 중요하다.',
   act: { n: 'A&R 업무 (데모 듣기·곡 찾기)', ic: '🎧', g: '직업 활동', eff: [['스카우트', '↑↑', 1], ['스트레스', '↑', 0]] },
   status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} A&R${t.lead ? ' 팀장' : ''} · 고른 곡 ${t.picks}곡 · 히트 ${t.hits}곡 · 업무 평가 ${Math.round(t.rep)} · 월급 ${fmtWon(t.sal)}`; },
   short(s, t) { return `${t.agN} A&R`; },
@@ -701,8 +701,10 @@ E({
 function demoGuess(s, q) { return `완성도 ${grade5(me(s), q, 'q', 'compose')}`; }
 // ───── A&R 심사 (v155, 앨범 제작 틀 album.js) ─────
 // 그룹 앨범 하나에 모인 데모곡을 A&R팀이 나눠 듣는다
-//   팀원(나): 내 몫으로 온 묶음에서 두 곡을 팀장에게 올린다 → 팀장(인물)이 팀원들이 올린 곡에서 다섯 곡을 확정한다
-//   팀장(나): 팀원들이 올린 곡(열 곡쯤)에서 다섯 곡을 확정한다
+//   (예전 — v367까지, 이미 열린 창만) 팀원(나): 내 몫으로 온 묶음에서 두 곡을 팀장에게 올린다 → 팀장(인물)이 팀원들이 올린 곡에서 다섯 곡을 확정한다
+//   (예전) 팀장(나): 팀원들이 올린 곡(열 곡쯤)에서 다섯 곡을 확정한다
+//   v368 (사용자 2026-12-17 답 2 · 3): 모두 저마다 외부 공모 10곡을 모은다. 팀원(팀장 빼고)은 자기 10곡에서 10 ÷ 팀원 수 (올림)곡을 올리고 (1명 10 · 2명 5 · 3명 4 · 4명 3),
+//     팀장은 올라온 곡과 자기가 모은 10곡 (돈 드는 지명 의뢰 · 송캠프 곡도 팀장 몫)에서 열 곡을 확정한다
 // 그 뒤 그 그룹을 맡은 사람(소형 회사는 대표, 중 · 대형은 전담 프로듀서)이 세 곡과 타이틀곡을 고른다
 // 내가 올린 곡이 타이틀이 되어 잘되면 성과급 · 평가가 오르고, 내가 떨어뜨린 곡이 다른 데서 히트하면 평가가 내려간다
 const ANR_UP = 2, ANR_POOL = 10;
@@ -723,39 +725,41 @@ function anrSetup(s, d) {
   const g = anrG(s, d), c = U.chance(0.6) ? g.sig : U.chance(0.6) ? s.trend : U.pick(TRENDS);
   const src = ['open'].concat(t.tier >= 2 && U.chance(t.tier >= 3 ? 0.8 : 0.5) ? ['name'] : [], t.tier >= 3 && U.chance(0.4) ? ['camp'] : []);
   const x = { tier: t.tier, rep: 20 + t.tier * 15, sig: g.sig, mem: [], cs: [c], src, budget: null };
-  const demos = U.shuffle(albDemos(s, x)), mates = anrMates(s, t), m = mates.length + 1;
-  d.cs = x.cs; d.src = src; d.n = demos.length; d.say = albDemoSay(x.cs, demos);
-  d.mates = mates.map(p => p.id);
+  const mates = anrMates(s, t), X = Object.assign({}, x, { anrN: 1 }), own = () => U.shuffle(albDemos(s, Object.assign({}, X, { src: ['open'], used: [] })));
+  const paid = src.length > 1 ? albDemos(s, Object.assign({}, X, { src: src.filter(k => k !== 'open') })) : [], mine = own(), nm = t.lead ? mates.length : mates.length + 1;
+  d.cs = x.cs; d.src = src; d.mates = mates.map(p => p.id); d.per = Math.ceil(ALB_PER_ANR / Math.max(1, nm));
   if (t.lead) {
-    // 팀원들이 저마다 몫에서 고른 곡이 올라온다 (열 곡쯤)
-    const per = Math.max(2, Math.ceil(ANR_POOL / Math.max(1, mates.length)));
-    d.list = []; d.drop = [];
-    mates.forEach((p, i) => { const B = demos.filter((y, j) => j % mates.length === i), up = anrHear(B, p, x).slice(0, per); for (const y of up) y.up = p.id; d.list.push(...up); d.drop.push(...B.filter(y => !up.includes(y))); });
-    if (!mates.length) { d.list = demos.slice(0, ANR_POOL); d.drop = demos.slice(ANR_POOL); }
+    // 내가 모은 곡 + 팀원들이 저마다 모은 곡에서 올려 온 곡
+    d.list = mine.concat(paid); d.drop = [];
+    for (const p of mates) { const B = own(), up = anrHear(B, p, x).slice(0, d.per); for (const y of up) y.up = p.id; d.list.push(...up); d.drop.push(...B.filter(y => !up.includes(y))); }
   } else {
-    // 내 몫: 고르게 나누되 너무 적거나 많지 않게
-    const k = U.clamp(Math.round(demos.length / m), 4, 8);
-    d.list = demos.slice(0, k); d.rest = demos.slice(k);
+    // 내가 모은 10곡에서 올린다. 다른 팀원 · 팀장이 모은 곡 (cb: 모은 사람, 'L' 팀장)
+    d.list = mine; d.rest = paid.map(y => Object.assign(y, { cb: 'L' }));
+    for (const p of mates) for (const y of own()) d.rest.push(Object.assign(y, { cb: p.id }));
+    for (const y of own()) d.rest.push(Object.assign(y, { cb: 'L' }));
   }
+  const all = d.list.concat(d.drop || [], d.rest || []);
+  d.n = all.length; d.say = albDemoSay(x.cs, all);
   return d;
 }
 // 그 사람의 귀로 들은 순서 (좋게 들린 곡부터)
 function anrG(s, d) { return d.pg || s.tracks.anr.groups[d.gi]; }
 function anrHear(B, p, x) { const sd = albEarOf(p); return B.map(y => ({ y, v: y.q + U.normal(0, sd) + (x.cs.includes(y.c) ? 3 : 0) })).sort((a, b) => b.v - a.v).map(z => z.y); }
-function anrNeed(s, d) { return s.tracks.anr.lead ? Math.min(ALB_KEEP, d.list.length) : Math.min(ANR_UP, d.list.length); }
+function anrNeed(s, d) { return s.tracks.anr.lead ? Math.min(d.per ? ALB_KEEP_TEAM : ALB_KEEP, d.list.length) : Math.min(d.per || ANR_UP, d.list.length); } // v368: d.per — 팀원이 올리는 수 (예전 창은 다섯 곡 · 두 곡)
 function anrRead(d, v) { return d.list.map((y, i) => i).filter(i => albOn(v, 'p' + i)); }
 E({
   id: 'anr_pick', cat: 'A&R', tag: 'career',
-  title: s => s.tracks.anr && s.tracks.anr.lead ? '다섯 곡 확정' : '데모곡 심사',
+  title: (s, d) => s.tracks.anr && s.tracks.anr.lead ? `${d && d.per ? '열' : '다섯'} 곡 확정` : '데모곡 심사',
   cond: s => trackOn(s, 'anr'),
-  init(s, d) { if (!trackOn(s, 'anr') || !(s.tracks.anr.groups || []).length) { d.skip = true; return; } anrSetup(s, d); },
+  init(s, d) { if (!trackOn(s, 'anr') || !(s.tracks.anr.groups || []).length) { d.skip = true; return; } anrSetup(s, d); if (!d.list.length) d.skip = true; }, // v368 켄고 검수: 세계에서 작곡가를 한 명도 못 구했으면 열지 않는다
   text: (s, d) => {
     if (!d.list) anrSetup(s, d);
     const t = s.tracks.anr, g = anrG(s, d), L = anrLeadP(s, t), boss = agProd(s, t.ag, g).n, need = anrNeed(s, d);
     const head = d.pg ? `${t.agN}에서 소속 그룹들의 멤버를 모아 프로젝트 그룹 「${g.name}」을 꾸렸다 (원래 팬 ${fmtFans(g.f)}). 앨범 한 장에 ${d.say || `'${d.cs[0]}' 컨셉으로 데모곡 ${d.n}곡`}이 모였다.` : `${t.agN} 소속 ${g.name}(${g.kind}, 팬 ${fmtFans(g.f)})의 다음 앨범에 ${d.say || `'${d.cs[0]}' 컨셉으로 데모곡 ${d.n}곡`}이 모였다.`;
     const tail = `\n\n${g.name}의 대표 컨셉 '${g.sig}' · 요즘 유행 '${s.trend}'`;
-    if (t.lead) return `${head} 팀원들이 나눠 듣고 ${d.list.length}곡을 올려 왔다. 팀장인 내가 다섯 곡을 확정하자.\n\n${josa(boss, '이가')} 그중 세 곡과 타이틀곡을 고른다. 팀장은 기대치가 높다: 다섯 곡 모두 내 책임이다.` + tail;
-    return `${head} 팀원들이 나눠 듣는다. 내 몫으로 온 ${d.list.length}곡 가운데 팀장 ${L ? L.name : ''}에게 올릴 ${need}곡을 체크하자.\n\n팀장이 팀원들이 올린 곡에서 다섯 곡을 확정하고, ${josa(boss, '이가')} 그중 세 곡과 타이틀곡을 고른다. 내가 올린 곡이 타이틀이 되어 잘되면 성과급을 받는다.` + tail;
+    const kw = d.per ? '열' : '다섯';
+    if (t.lead) return `${head} ${d.per ? `팀원들이 저마다 모은 곡에서 골라 올렸고, 내가 모은 곡까지 ${d.list.length}곡이다` : `팀원들이 나눠 듣고 ${d.list.length}곡을 올려 왔다`}. 팀장인 내가 ${kw} 곡을 확정하자.\n\n${josa(boss, '이가')} 그중 세 곡과 타이틀곡을 고른다. 팀장은 기대치가 높다: ${kw} 곡 모두 내 책임이다.` + tail;
+    return `${head} ${d.per ? `팀원마다 곡을 모았다. 내가 모은 ${d.list.length}곡` : `팀원들이 나눠 듣는다. 내 몫으로 온 ${d.list.length}곡`} 가운데 팀장 ${L ? L.name : ''}에게 올릴 ${need}곡을 체크하자.\n\n팀장이 ${d.per ? '팀원들이 올린 곡과 자기가 모은 곡' : '팀원들이 올린 곡'}에서 ${kw} 곡을 확정하고, ${josa(boss, '이가')} 그중 세 곡과 타이틀곡을 고른다. 내가 올린 곡이 타이틀이 되어 잘되면 성과급을 받는다.` + tail;
   },
   form: (s, d) => { if (!d.list) anrSetup(s, d); return d.list.map((y, i) => ({ k: 'p' + i, type: 'check', label: y.title })); },
   tbl: (s, d) => {
@@ -778,10 +782,11 @@ E({
     let five, all, lost = null;
     if (t.lead) { five = mine; all = d.list.concat(d.drop || []); }
     else {
-      // 다른 팀원들도 저마다 몫에서 두 곡씩 올리고, 팀장이 올라온 곡에서 다섯 곡을 확정한다
+      // 다른 팀원들도 저마다 모은 곡에서 올리고, 팀장이 올라온 곡과 자기가 모은 곡에서 열 곡을 확정한다 (v368 — 예전 창은 두 곡씩 · 다섯 곡)
       const mates = (d.mates || []).map(id => s.people[id]).filter(Boolean), rest = d.rest || [], up = mine.slice();
-      mates.forEach((q, i) => up.push(...anrHear(rest.filter((y, j) => j % mates.length === i), q, x).slice(0, ANR_UP)));
-      five = albScreen(s, x, up, L || { sd: 8 }).five; all = d.list.concat(rest);
+      if (d.per) { for (const q of mates) up.push(...anrHear(rest.filter(y => y.cb === q.id), q, x).slice(0, d.per)); up.push(...rest.filter(y => y.cb === 'L')); }
+      else mates.forEach((q, i) => up.push(...anrHear(rest.filter((y, j) => j % mates.length === i), q, x).slice(0, ANR_UP)));
+      five = albScreen(s, d.per ? Object.assign({}, x, { anrN: 1 }) : x, up, L || { sd: 8 }).five; all = d.list.concat(rest);
     }
     // 놓친 곡: 다섯 곡에 못 든 곡이 눈에 띄게 좋았을 때. 내 손에서 떨어졌으면 내 탓이다
     const out = all.filter(y => !five.includes(y)).sort((a, b) => b.q - a.q)[0], top = Math.max(...five.map(y => y.q));
@@ -792,11 +797,11 @@ E({
     const ti = picks[0], pol = albPolish(s, x, U.chance([0, 0, 0.4, 0.8][t.tier] || 0));
     const mk = albMk(s, { cs: d.cs, src: d.src, n: d.n, five, by: L ? L.id : null, byN: t.lead ? 'A&R 팀장 나' : '' }, picks, ti, pol, B.n);
     const my = { ti: mine.includes(ti), in: mine.filter(y => picks.includes(y)).length, five: mine.filter(y => five.includes(y)).length };
-    mk.my = { t: (mine.find(y => y === ti) || mine.find(y => picks.includes(y)) || mine.find(y => five.includes(y)) || mine[0]).title, r: my.ti ? '타이틀곡' : my.in ? '수록곡으로 실림' : my.five ? '다섯 곡에 들었지만 빠짐' : '팀장 심사에서 떨어짐' };
+    mk.my = { t: (mine.find(y => y === ti) || mine.find(y => picks.includes(y)) || mine.find(y => five.includes(y)) || mine[0] || {}).title || '', r: my.ti ? '타이틀곡' : my.in ? '수록곡으로 실림' : my.five ? `${d.per ? '열' : '다섯'} 곡에 들었지만 빠짐` : '팀장 심사에서 떨어짐' };
     for (const y of mine) { const c = y.cid && s.people[y.cid]; if (c && c.ind) { meetAt(s, c, `「${y.title}」 데모`, 'anr'); bond(s, c, picks.includes(y) ? 4 : 1); } }
     if (lost && U.chance(0.6)) queueEv(s, 'anr_lost', U.int(3, 7), Object.assign({ g: g.name }, lost), true);
     queueEv(s, 'anr_out', 2, { gi: d.gi, pg: d.pg || null, q: ti.q + pol.dq + ANR_ADJ, c: ti.cid || null, title: ti.title, cn: ti.c, mk, my, boss: B.n }, true);
-    const R = t.lead ? `${g.name} 다음 앨범의 다섯 곡을 확정했다.` : `내 몫에서 ${josa(mine.map(y => `「${y.title}」`).join(' · '), '을를')} 팀장에게 올렸다. 팀장 ${L ? josa(L.name, '이가') : '이'} 다섯 곡을 확정했다${my.five ? ` (내가 올린 곡 ${my.five}곡이 들었다)` : ' (내가 올린 곡은 빠졌다)'}.`;
+    const kw = d.per ? '열' : '다섯', R = t.lead ? `${g.name} 다음 앨범의 ${kw} 곡을 확정했다.` : `내가 모은 곡에서 ${josa(mine.map(y => `「${y.title}」`).join(' · '), '을를')} 팀장에게 올렸다. 팀장 ${L ? josa(L.name, '이가') : '이'} ${kw} 곡을 확정했다${my.five ? ` (내가 올린 곡 ${my.five}곡이 들었다)` : ' (내가 올린 곡은 빠졌다)'}.`;
     return { log: `${R} ${josa(B.n, '이가')} 고른 타이틀곡은 「${ti.title}」 (작곡 ${albBy(s, ti)}).${!t.lead && my.ti ? ' 내가 올린 곡이다!' : ''}` };
   },
 });

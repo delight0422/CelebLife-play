@@ -5463,7 +5463,8 @@ function myAlbX(s, k) {
   // 처음부터 체크해 둘 컨셉: 내가 잘 아는 컨셉 · 나에게 어울리는 컨셉 · 유행 컨셉 순으로 따진다
   const fitN = c => ({ '잘 어울린다': 20, '무난하다': 10, '나이에 안 맞는다': -50 })[albFit(s, P, c)] || 0, H = k === 'band' ? s.tracks.band.b : s.tracks.solo, val = c => cmGet(s, c) + fitN(c) + (c === s.trend ? 5 : 0) - (cRunN(H, c) >= C_TIRE_N - 1 ? 99 : 0); // v269: 네 번째가 될 분위기는 처음 체크로 안 둔다
   const cl = k === 'band' && bandIndie(s) ? TRENDS.filter(c => c !== '큐티') : null, def = (cl || TRENDS).slice().sort((a, b) => val(b) - val(a))[0] || s.trend;
-  return { tier, rep: co ? (co.f[of] || { rep: 0 }).rep : s.rep, sig: null, cl, def, mem: P.slice(1), prod, budget: Math.max(100e4, (jobMoney(s, k) - prod) * 0.5) };
+  //   v368 켄고 검수: 내 회사 소속이면 그 회사 A&R 팀이 외부 공모를 모은다 (한 명마다 10곡 · 팀장이 10곡)
+  return { tier, rep: co ? (co.f[of] || { rep: 0 }).rep : s.rep, sig: null, cl, def, mem: P.slice(1), prod, budget: Math.max(100e4, (jobMoney(s, k) - prod) * 0.5), anrN: co && typeof coStaff === 'function' ? coStaff(s, 'anr', of).length : 0 };
 }
 function myAlbJudge(s, k) { return ownCo(s, k) && typeof coAnrLead === 'function' ? coAnrLead(s, ownCoF(s, k)) : null; }
 function myMoneyN(s, k) { return ownCo(s, k) ? '자본금' : '내 돈'; }
@@ -5539,7 +5540,7 @@ for (const k of ['solo', 'band']) {
       x.cs = r.cs; x.src = r.src;
       const demos = albDemos(s, x), j = myAlbJudge(s, k), sc = albScreen(s, x, demos, j), my = demos.find(z => z.mine);
       if (my) { useSkill(s, me(s), 'compose', 2); cmGain(s, my.c, 10); }
-      t.alb = { cs: r.cs, src: r.src, n: demos.length, five: sc.five, by: j ? j.id : null };
+      t.alb = { cs: r.cs, src: r.src, n: demos.length, five: sc.five, by: j ? j.id : null, anrN: x.anrN || 0 };
       queueEv(s, k + '_sel', 1, {}, true);
       return { log: `${k === 'band' ? `밴드 「${t.b.name}」 ` : ''}${nm} 기획을 마쳤다. ${albDemoSay(r.cs, demos)}이 모였다.${my ? ' 나도 한 곡 썼다.' : ''}${cost ? ` (${fmtWon(cost)})` : ''}` };
     },
@@ -5551,7 +5552,7 @@ for (const k of ['solo', 'band']) {
     init(s, d) { const a = s.tracks[k].alb; if (!live(s) || !a || !a.five || !a.five.length || a.at != null) { d.skip = true; return; } myPolC(s, k); },
     text: (s, d) => {
       const a = s.tracks[k].alb, j = a.by && s.people[a.by], need = Math.min(ALB_PICK, a.five.length), x = myAlbX(s, k);
-      return `${nm}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.${cTireNote(k === 'band' ? s.tracks.band.b : s.tracks.solo, a.five)}\n\n타이틀곡 값과 제작비(${fmtWon(x.prod)})가 든다 · ${myMoneyN(s, k)} ${fmtWon(jobMoney(s, k))}`;
+      return `${nm}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? (a.anrN > 1 ? `A&R 팀 ${a.anrN}명이 모은 데모곡 ${a.n}곡 가운데 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.`) : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.${cTireNote(k === 'band' ? s.tracks.band.b : s.tracks.solo, a.five)}\n\n타이틀곡 값과 제작비(${fmtWon(x.prod)})가 든다 · ${myMoneyN(s, k)} ${fmtWon(jobMoney(s, k))}`;
     },
     form: (s, d) => s.tracks[k].alb.five.map((z, i) => ({ k: 'p' + i, type: 'check', label: z.title })).concat(myPolFields(s, k)),
     tbl: (s, d) => myAlbTbl(s, k),

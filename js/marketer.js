@@ -137,10 +137,12 @@ E({
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.agN} 마케팅팀 채용에 떨어졌다.` }],
 });
+// v368: 회사는 마케팅 팀원 한 사람이 그룹 · 작품을 둘보다 많이 맡지 않게 운영한다 (사용자 '기획-직원개편' 과부하 — 내가 일하는 회사도 · 답 4: 마케팅 팀 기준 2)
+const MK_MAX = 2;
 function mkStart(s, d) {
   const c = coByKey(d.ag), old = s.tracks.marketer, tag = learnMe(s, 'biz', null, false, true);
   const t = s.tracks.marketer = { st: 'active', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: 0, tm: 0, cEnd: d.months, tier: old.tier || 0, pts: old.pts || 0, rep: empStartRep(s, 'marketer', false), sal: d.sal, salBase: d.sal, mi: 20, groups: [], cb: null, launch: null, lnext: U.int(18, 40), ad: null, done: old.done || 0, hist: old.hist || [] };
-  for (let i = 0; i < 2 + (c.tier >= 3 ? 1 : 0); i++) t.groups.push(mkNewGroup(s, t));
+  for (let i = 0; i < MK_MAX; i++) t.groups.push(mkNewGroup(s, t));
   coMeetJob(s, 'marketer');
   const boss = coTeamPeople(s, c.team + '#mk')[0];
   milestone(s, `${age(s)}세에 ${c.n} 마케팅팀에 들어갔다.`);
@@ -191,6 +193,19 @@ function mkMonth(s, t) {
   t.months++; t.tm++;
   empMonth(s, 'marketer', t);
   earn(s, t.sal, '마케팅 월급', 'marketer');
+  //   v368: 런칭으로 셋째가 생기면 (예전 저장은 넷 · 다섯도) 가장 오래 맡은 곳을 팀 동료에게 넘긴다 — 컴백 · 광고를 하고 있는 곳은 빼고 (여론 대응 창이 떠 있는 달은 넘기지 않는다)
+  //     조언자 확인: 컴백 일정이 거의 늘 잡혀 있어 '하던 일이 없을 때'만 넘기면 셋을 몇 해씩 맡았다. 넘긴 뒤 컴백 · 광고가 가리키는 번호를 당긴다
+  if (t.groups.length > MK_MAX && !hasQ(s, 'mk_issue') && !(s.pending && /^mk_/.test(s.pending.id))) {
+    const c = coByKey(t.ag), q = c && typeof coTeamPeople === 'function' ? coTeamPeople(s, c.team + '#mk').filter(x => x.id !== s.me)[1] : null;
+    for (let k = 0; k < 5 && t.groups.length > MK_MAX; k++) {
+      const i = t.groups.findIndex((g, gi) => !(t.cb && t.cb.gi === gi) && !(t.ad && t.ad.gi === gi));
+      if (i < 0) break;
+      const g = t.groups.splice(i, 1)[0];
+      if (t.cb && t.cb.gi > i) t.cb.gi--;
+      if (t.ad && t.ad.gi > i) t.ad.gi--;
+      addLog(s, `회사 일정: ${mkGN(t, g)} 담당을 ${q ? `팀 동료 ${q.name}에게` : '팀 동료에게'} 넘겼다.`, 'career');
+    }
+  }
   const n = slotsOn(s, 'c_marketer'), p = me(s), sc = mkScore(s), K = mkK(t);
   if (n) {
     practice(s, p, 'biz', 0.6 * n);
@@ -212,7 +227,7 @@ function mkMonth(s, t) {
   });
   if (t.cb && s.t >= t.cb.due && !hasQ(s, 'mk_cb_res')) queueEv(s, 'mk_cb_res', 0);
   // 회사 일정: 신인 · 신작 런칭 (넉 달 전에 알려 준다)
-  if (!t.launch && t.groups.length < 5 && --t.lnext <= 0) { t.launch = { due: s.t + 4, plan: null }; addLog(s, `회사 일정: 넉 달 뒤 ${K.launch} ${K.debut}.`, 'career'); }
+  if (!t.launch && t.groups.length <= MK_MAX && --t.lnext <= 0) { t.launch = { due: s.t + 4, plan: null }; addLog(s, `회사 일정: 넉 달 뒤 ${K.launch} ${K.debut}.`, 'career'); }
   if (t.launch && s.t >= t.launch.due && !hasQ(s, 'mk_launch_res')) queueEv(s, 'mk_launch_res', 0);
   // 여론: 가끔 일이 터진다 (팬덤 분위기가 나쁘면 자주)
   if (!hasQ(s, 'mk_issue') && !s.pending) {

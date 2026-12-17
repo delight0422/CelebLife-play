@@ -52,6 +52,13 @@ function pickIndustry(s, job, f, reuse = 0.55) {
   if (have.length && U.chance(reuse)) return U.pick(have);
   return makeIndustry(s, job);
 }
+// v368: 세계에 있는 사람만 (없으면 null — 팀이 더 모을 때는 사람을 지어내지 않는다)
+function pickReal(s, job, f, reuse = 0.55) {
+  const w = typeof msReal === 'function' ? msReal(s, job, f, reuse) || (typeof wActReal === 'function' ? wActReal(s, job, f, reuse) : null) : null;
+  if (w) return w;
+  const have = industry(s, job, f);
+  return have.length ? U.pick(have) : null;
+}
 
 // ───── 회사 직원 (피드백 28 · 29) ─────
 // 회사마다 내가 함께 일할 수 있는 팀이 모두 있다 (팀 하나 = 팀장 1 + 직원 3). 내가 그 회사와 처음 얽힐 때 만든다 (안 얽힌 회사는 만들지 않는다)
@@ -286,7 +293,8 @@ E({
 const SCOUT_W = 0.6;
 // v186: 연기는 연출로도 본다 (감독 · 기획 PD는 연출 실력으로 배우를 본다): 둘 중 높은 쪽
 function seeSk(viewer, k) { return k === 'acting' && lv(viewer, 'direct') > lv(viewer, 'acting') ? 'direct' : k; }
-function scoutLv(viewer, k) { return k ? lv(viewer, 'scout') * SCOUT_W + lv(viewer, seeSk(viewer, k)) * (1 - SCOUT_W) : lv(viewer, 'scout'); }
+//   v368: viewer._see[k] — 팀 눈값을 실은 사람 (company.js coSeeAs: A&R 팀 귀 · 회의실)
+function scoutLv(viewer, k) { if (viewer && viewer._see && k && viewer._see[k] != null) return viewer._see[k]; return k ? lv(viewer, 'scout') * SCOUT_W + lv(viewer, seeSk(viewer, k)) * (1 - SCOUT_W) : lv(viewer, 'scout'); }
 const SEE_CLOSE = ['자녀', '엄마', '아빠', '배우자', '형제자매', '멤버', '제자'];
 function seeExact(s, n) { return !n || n.id === s.me || SEE_CLOSE.includes(n.rel); }
 function seeW(viewer, k) { return Math.max(1, Math.round(40 - 39 * scoutLv(viewer, k) / 100)); }

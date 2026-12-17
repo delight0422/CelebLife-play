@@ -8,6 +8,10 @@
 // 여기에는 누가 하든 똑같은 계산만 둔다. 창과 돈은 쓰는 쪽(company.js 등)에 있다
 // x(제작 조건) = { tier 회사 크기 1~3 (회사 없는 인디는 0), rep 회사 평판, sig 대표 컨셉, def 처음부터 체크해 둘 컨셉, mem 멤버들, prod 앨범 제작비, budget 타이틀곡에 쓸 만한 돈, cs 고른 컨셉들, src 고른 곳들 }
 const ALB_KEEP = 5, ALB_PICK = 3;
+// v368: A&R 팀 (사용자 2026-12-17 '기획-직원개편' A&R 팀 · 답 2) — A&R이 있으면 외부 공모는 A&R 한 명마다 10곡씩 따로 모으고, 팀장이 모인 곡에서 10곡을 추려 올린다
+//   x.anrN: 곡을 모은 A&R 수 (없거나 0이면 예전대로 회사 크기만큼 · 다섯 곡) · 지명 의뢰 · 송캠프 · 사내 제작 · 멤버 자작곡 · 내 곡은 예전처럼 한 번씩
+//   A&R이 모을 때는 세계에 없는 작곡가를 지어내지 않는다 (x.noMake — 세계에 맞는 작곡가가 모자라면 적게 모인다)
+const ALB_PER_ANR = 10, ALB_KEEP_TEAM = 10;
 // 곡을 모으는 곳: cnt 모이는 곡 수 · cost 드는 돈 (회사 크기 차례. 0은 회사 없는 인디: v154)
 const ALB_SRC = [
   { k: 'open', n: '외부 공모', h: '작곡가들에게 두루 곡을 받는다 · 곡은 많지만 수준이 들쭉날쭉', cnt: [5, 9, 13, 17], cost: [0, 0, 0, 0] },
@@ -25,7 +29,7 @@ function albWriters(x) { return (x.mem || []).filter(p => has(p, 'compose') && l
 // 지금 고를 수 있는 곳 (멤버 자작곡은 작곡하는 멤버가 있을 때, 내 곡은 내가 작곡을 할 때)
 // 사내 제작은 사내 프로듀서가 있을 때 (v155: 내 회사)
 function albSrcList(s, x) { return ALB_SRC.filter(z => z.k === 'mem' ? albWriters(x).length : z.k === 'me' ? has(me(s), 'compose') : z.k === 'in' ? (x.inh || []).length : true); }
-function albSrcCnt(x, z, ncs) { return z.k === 'mem' ? albWriters(x).length : z.k === 'in' ? (x.inh || []).length : z.k === 'open' ? Math.round(z.cnt[x.tier] * (1 + 0.25 * Math.max(0, (ncs || 1) - 1))) : z.cnt[x.tier]; }
+function albSrcCnt(x, z, ncs) { return z.k === 'mem' ? albWriters(x).length : z.k === 'in' ? (x.inh || []).length : z.k === 'open' ? (x.anrN > 0 ? ALB_PER_ANR * x.anrN : Math.round(z.cnt[x.tier] * (1 + 0.25 * Math.max(0, (ncs || 1) - 1)))) : z.cnt[x.tier]; }
 // 컨셉을 하나 더 고를 때마다 드는 기획비
 function albPlanFee(x) { return Math.max(x.tier ? 300e4 : 50e4, Math.round((x.prod || 0) * 0.1 / 1e5) * 1e5); }
 function albPlanCost(x, cs, src) { return ALB_SRC.filter(z => src.includes(z.k)).reduce((a, z) => a + z.cost[x.tier], 0) + Math.max(0, cs.length - 1) * albPlanFee(x); }
@@ -36,27 +40,32 @@ function albSongCost(picks, ti) { return ti ? ti.price || 0 : 0; }
 
 // 곡을 보내는 작곡가: 회사가 클수록 이름난 작곡가가 많고, 나머지는 신인의 싼 곡 (v131 규칙 그대로)
 function albComposer(s, x, kind, used) {
-  const free = y => !used.includes(y.id);
+  const free = y => !used.includes(y.id), pick = () => x.noMake ? albPickReal(s, free) : pickIndustry(s, '작곡가', free, 0.6);
   let c;
   if (kind === 'name' || U.chance(kind === 'camp' ? 0.5 : 0.25 + x.tier * 0.17)) {
-    c = pickIndustry(s, '작곡가', free, 0.6);
+    c = pick();
     // 지명 의뢰는 둘을 알아보고 더 잘하는 쪽에 맡긴다
-    if (kind === 'name') { used.push(c.id); const c2 = pickIndustry(s, '작곡가', free, 0.6); used.pop(); if (lv(c2, 'compose') > lv(c, 'compose')) c = c2; }
+    if (kind === 'name' && c) { used.push(c.id); const c2 = pick(); used.pop(); if (c2 && lv(c2, 'compose') > lv(c, 'compose')) c = c2; }
   } else {
     c = industry(s, '작곡가', y => free(y) && lv(y, 'compose') < 45)[0];
     //   v318: 신인은 작곡 18~44인 일 없는 세계 사람 (npc.js msFree — 작곡을 배운 지망생이 꿈을 접고 곡을 판다). 세계에 없으면 예전처럼
     if (!c || U.chance(0.5)) {
       const r = typeof msFree === 'function' ? msFree(s, 'compose', 18, 44, free) : null;
       if (r) c = msMake(s, 'c', r, 0.2);
+      else if (x.noMake) c = c || albPickReal(s, free); // v368: 신인이 모자라면 세계에 있는 다른 작곡가
       else { c = makeIndustry(s, '작곡가'); const l = U.int(18, 44); c.sk.compose.lv = c.sk.compose.best = l; c.sk.compose.pot = Math.max(c.sk.compose.pot, l + U.int(5, 25)); c.fame = Math.round(c.fame * 0.2); }
     }
   }
+  if (!c) return null;
   used.push(c.id);
   return c;
 }
+// v368: 세계에 있는 작곡가만 (지어내지 않는다 — 없으면 null)
+function albPickReal(s, free) { const w = typeof msReal === 'function' ? msReal(s, '작곡가', free, 0.6) : null; if (w) return w; const have = industry(s, '작곡가', free); return have.length ? U.pick(have) : null; }
 // 데모곡 한 곡. 완성도(숨은 값): 작곡 실력 · 그 컨셉 숙련도 · 운. 이름난 작곡가도 작은 회사 · 평판 낮은 회사에는 아껴 둔 곡을 주지 않는다
 function albSong(s, x, kind, used) {
-  const c = albComposer(s, x, kind, used), cm = coCm(c);
+  const c = albComposer(s, x, kind, used); if (!c) return null;
+  const cm = coCm(c);
   const CL = x.cl || TRENDS, best = CL.slice().sort((a, b) => cm[b] - cm[a])[0], mine = x.cs.slice().sort((a, b) => cm[b] - cm[a])[0];
   // 공모에는 주문한 컨셉이 아닌 곡도 섞여 온다. 지명 의뢰 · 송캠프는 주문한 컨셉으로 쓴다
   const cn = kind === 'open' ? (U.chance(0.5) ? U.pick(x.cs) : U.chance(0.6) ? best : U.pick(CL)) : kind === 'name' ? (U.chance(0.7) ? mine : U.pick(x.cs)) : U.pick(x.cs);
@@ -76,14 +85,16 @@ function albInSong(s, x, P) {
 function albDemoSay(cs, demos) { const on = demos.filter(z => cs.includes(z.c)).length, n = demos.length, c = cs.map(x => `'${x}'`).join(' · '); return on >= n ? `${c} 컨셉 데모곡 ${n}곡` : on ? `${c} 컨셉 데모곡 ${on}곡과 다른 컨셉 데모곡 ${n - on}곡` : `${c} 아닌 다른 컨셉의 데모곡 ${n}곡`; }
 // ② 모인 데모곡 전부
 function albDemos(s, x) {
-  const used = [], out = [], p = me(s);
+  const used = x.used || [], out = [], p = me(s); // v368: x.used — 여러 번 모을 때 같은 작곡가를 피한다 (내가 A&R일 때 팀원마다)
   for (const z of ALB_SRC) {
     if (!x.src.includes(z.k)) continue;
     if (z.k === 'me') { if (!has(p, 'compose')) continue; const c = x.cs.slice().sort((a, b) => cmGet(s, b) - cmGet(s, a))[0]; out.push({ mine: true, q: Math.round(U.clamp(lv(p, 'compose') * 0.9 + U.normal(0, 5) + cmBonus(s, c), 5, 95)), c, m: cmGet(s, c), price: 0, title: songTitle(c), src: 'me' }); continue; }
     if (z.k === 'in') { for (const P of x.inh || []) out.push(albInSong(s, x, P)); continue; }
     if (z.k === 'mem') { for (const w of albWriters(x)) { const c = U.pick(x.cs); out.push({ cid: w.id, q: Math.round(U.clamp(lv(w, 'compose') * 0.85 + U.normal(0, 7), 5, 90)), c, m: null, price: 0, title: songTitle(c), src: 'mem' }); } continue; } // v256: 멤버 곡도 제목을 그 컨셉으로 (예전엔 '강렬' 곡이 「우리의 여행」)
-    const n = Math.max(1, albSrcCnt(x, z, x.cs.length) + (z.k === 'open' ? U.int(-1, 1) : 0));
-    for (let i = 0; i < n; i++) out.push(albSong(s, x, z.k, used));
+    //   v368: A&R이 있으면 외부 공모는 A&R 한 명마다 10곡 (세계에 없는 작곡가는 지어내지 않는다)
+    //     A&R마다 따로 모으니 한 사람 몫 안에서만 작곡가가 겹치지 않는다 (다른 A&R에게는 같은 작곡가가 다른 곡을 보낼 수 있다)
+    const team = z.k === 'open' && x.anrN > 0, n = team ? albSrcCnt(x, z) : Math.max(1, albSrcCnt(x, z, x.cs.length) + (z.k === 'open' ? U.int(-1, 1) : 0)), xm = team || x.noMake ? Object.assign({}, x, { noMake: true }) : x;
+    for (let i = 0, u = used; i < n; i++) { if (team && i % ALB_PER_ANR === 0) u = used.slice(); const y = albSong(s, xm, z.k, u); if (y) out.push(y); }
   }
   albUniqTitles(s, out);
   return out;
@@ -103,7 +114,7 @@ function albUniqTitles(s, out) {
 // 심사하는 사람은 회사 형편도 본다: 타이틀곡으로 쓰기엔 너무 비싼 곡(x.budget 넘는 곡)은 웬만큼 좋지 않으면 올리지 않는다
 // 심사하는 사람이 없거나 곡이 다섯 곡 이하면 전부 올라간다. lost: 떨어뜨린 곡이 올린 곡들보다 눈에 띄게 좋았을 때
 function albEarSd(p) { return (30 - 25 * U.clamp(scoutLv(p, 'compose'), 0, 100) / 100) * 0.45; }
-function albKeepN(x) { return ALB_KEEP; } // v366: 회의실의 데모곡 효과(x.more)를 없앴다
+function albKeepN(x) { return x.anrN > 0 ? ALB_KEEP_TEAM : ALB_KEEP; } // v366: 회의실의 데모곡 효과(x.more)를 없앴다 · v368: A&R 팀이 모았으면 10곡
 function albScreen(s, x, demos, judge) {
   const keep = albKeepN(x);
   if (!judge || demos.length <= keep) return { five: demos.slice(), lost: null };

@@ -230,6 +230,7 @@ tr.car-now td { background: #f6f3ff; }
 .a-why { font-size: var(--fs-2); color: var(--red); }
 .tag { font-size: var(--fs-1); background: var(--violet-soft); color: var(--violet); border-radius: 999px; padding: 1px var(--sp-2); margin-left: var(--sp-2); font-weight: 700; }
 .tag.soon { background: #f1eff5; color: var(--muted); }
+.tag.neg { background: color-mix(in srgb, var(--red) 12%, var(--card)); color: var(--red); } /* v368: 업무 과중 */
 .npc { border: 1px solid var(--line); border-radius: 14px; padding: var(--sp-3) var(--sp-3); margin-bottom: var(--sp-2); }
 .npc-h { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
 .npc-d { font-size: var(--fs-2); color: var(--ink2); margin-top: 2px; }

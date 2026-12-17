@@ -1804,9 +1804,10 @@ function evTblSort(k) {
 }
 // v361: 오디션 표 거르기 (사용자: "오디션에 필터링 기능 좀 만들어줘. 성별(남녀)/외모,스타성(xx 이상) 정도만" · 찾기 칸은 뺌 — "이름으로 검색할 일이 없을 거 같은데")
 //   보이는 단계 (칸의 정렬 값 — 외모 coCellTal · 스타성 coCellG 0~4)로만 거른다 (숨은 값으로 거르지 않는다). 줄을 숨기기만 해서 체크는 그대로
-const TBL_FLT = { g: [['', '전체'], ['여', '여'], ['남', '남']], lk: [['', '전체'], ['1', '보통 이상'], ['2', '괜찮음 이상'], ['3', '뛰어남 이상'], ['4', '타고남']], st: [['', '전체'], ['1', '낮음 이상'], ['2', '보통 이상'], ['3', '높음 이상'], ['4', '매우 높음']] };
+//   v368: 컴백 회의 곡 고르기는 완성도로만 (T.flt = ['q'] — 사용자: "컴백 회의 필터링 좀 추가해줘(완성도만)")
+const TBL_FLT = { q: [['', '전체'], ['1', '나쁨 이상'], ['2', '보통 이상'], ['3', '좋음 이상'], ['4', '매우 좋음']], g: [['', '전체'], ['여', '여'], ['남', '남']], lk: [['', '전체'], ['1', '보통 이상'], ['2', '괜찮음 이상'], ['3', '뛰어남 이상'], ['4', '타고남']], st: [['', '전체'], ['1', '낮음 이상'], ['2', '보통 이상'], ['3', '높음 이상'], ['4', '매우 높음']] };
 function tblFltHTML(T) {
-  return ['g', 'lk', 'st'].map(k => T.cols.find(c => c[0] === k)).filter(Boolean).map(([k, n]) => `<label class="tbl-flt"><span>${U.esc(n)}</span><select data-tflt="${k}">${TBL_FLT[k].map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select></label>`).join('');
+  return (Array.isArray(T.flt) ? T.flt : ['g', 'lk', 'st']).map(k => T.cols.find(c => c[0] === k)).filter(Boolean).map(([k, n]) => `<label class="tbl-flt"><span>${U.esc(n)}</span><select data-tflt="${k}">${TBL_FLT[k].map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select></label>`).join('');
 }
 function evTblFlt() {
   const T = UI.tblT, F = UI.tblF || {}, tab = UI.tblTab || '';
@@ -1817,6 +1818,7 @@ function evTblFlt() {
     if (ok && F.g) ok = !!c.g && c.g[0] === F.g;
     if (ok && F.lk) ok = !!c.lk && c.lk[0] >= +F.lk;
     if (ok && F.st) ok = !!c.st && c.st[0] >= +F.st;
+    if (ok && F.q) ok = !!c.q && c.q[0] >= +F.q;
     tr.style.display = ok ? '' : 'none';
   });
 }

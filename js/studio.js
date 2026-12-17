@@ -53,7 +53,9 @@ function coVView(s, k, f) { return coViewer(s, 'pd', k, f); }
 //   직원이면 '기획 PD 김민수의 보고가 올라왔다.', 내가 보면 '후보는 내가 직접 살펴봤다.', 볼 눈이 없으면 '보고해 줄 사람이 없어 내가 대충 훑어봤다.'
 function coRep(s, k, f, what) {
   const v = coVView(s, k, f);
-  if (v.id !== s.me) return ` ${CO_JOBS[(v.co || {}).job] || '기획 PD'} ${v.name}의 보고가 올라왔다.`;
+  //   v368: 기획 PD가 여럿이면 다 같이 모은 후보를 그 분야를 가장 잘 보는 PD가 추려 보고한다
+  const n = coStaff(s, 'pd', f).length;
+  if (v.id !== s.me) return n > 1 && (v.co || {}).job === 'pd' ? ` 기획 팀 ${n}명이 모은 후보를 기획 PD ${josa(v.name, '이가')} 추려 보고했다.` : ` ${CO_JOBS[(v.co || {}).job] || '기획 PD'} ${v.name}의 보고가 올라왔다.`;
   return canScout(v, k) ? ` ${what || '후보는 내가 직접 살펴봤다.'}` : ' 보고해 줄 사람이 없어 내가 대충 훑어봤다.';
 }
 function vKindN(k) { return V_KIND[k].n; }
@@ -96,6 +98,17 @@ function coPKindN(P) { return coPK(P).n; }
 // 창 왼쪽 위 (v186): '작품 기획 - 드라마' · '작품 기획 - TV 애니'. 종류를 고르기 전에는 '작품 기획 - 영상' · '작품 기획 - 애니메이션'. 배우 섭외는 '캐스팅 - 드라마'
 function coCat(d, ani, pre) { const P = d && d.P, K = P && P.kind && (P.f === 'anime' ? A_KIND : V_KIND)[P.kind]; return `${pre || '작품 기획'} - ${K ? K.n : (P ? P.f === 'anime' : ani) ? '애니메이션' : '영상'}`; }// 창 왼쪽 위 (v186): '작품 기획 - 드라마' · '작품 기획 - TV 애니'. 종류를 고르기 전에는 '작품 기획 - 영상' · '작품 기획 - 애니메이션'. 배우 섭외는 '캐스팅 - 드라마'function coCat(d, ani, pre) { const P = d && d.P, K = P && P.kind && (P.f === 'anime' ? A_KIND : V_KIND)[P.kind]; return `${pre || '작품 기획'} - ${K ? K.n : (P ? P.f === 'anime' : ani) ? '애니메이션' : '영상'}`; }
 // 목록 고정 (v182): 회사마다 6개월 동안 같은 목록 (key마다 처음 부를 때 gen으로 만든다)
+// v368: 기획 팀 — 기획 PD가 둘 이상이면 저마다 지금 보여 주는 수만큼 따로 모아 오고 (세계에 있는 사람만), 그 분야를 가장 잘 보는 PD가 원래 수만큼 추린다
+//   (사용자 '기획-직원개편' 기획 PD: "A&R 팀과 동일한 매커니즘으로 … 대본은 대본을 잘 보는 PD, 배우는 배우를 잘 보는 PD" · 수는 이즈가 정함 — 기획-v366.md)
+//   추리는 눈: 그 PD의 눈 × 회의실 (100까지) — A&R 심사와 같은 눈금 (album.js albEarSd). PD가 한 명 이하면 예전 그대로 (모으는 수 · 난수 같음)
+function coPdN(s, f) { return f && coOn(s) ? Math.max(1, coStaff(s, 'pd', f).length) : 1; }
+function coPdCut(s, f, k, L, n, sc) {
+  if (L.length <= n) return L;
+  const t = coT(s), P = f ? coStaff(s, 'pd', f) : [];
+  if (!P.length) return L.slice(0, n);
+  const b = P.reduce((a, x) => scoutLv(x, k) > scoutLv(a, k) ? x : a), eye = Math.min(100, scoutLv(b, k) * coMeet(s, t, f, 'pd')), sd = (30 - 25 * eye / 100) * 0.45;
+  return L.map(x => ({ x, v: sc(x) + U.normal(0, sd) })).sort((a, c) => c.v - a.v).slice(0, n).map(z => z.x);
+}
 function coMkt(s, t, key, gen) { const per = Math.floor(s.t / 6); if (!t.mkt || t.mkt.per !== per) { coCastEnd(s, t); t.mkt = { per, L: {} }; } return t.mkt.L[key] || (t.mkt.L[key] = gen()); }
 // v321: 지난 6개월 캐스팅 후보 가운데 만나지도 (rel '업계' 그대로) 섭외하지도 않은 세계 사람은 세계로 돌려보낸다 (내 회사 직원 지원자 coClean과 같게)
 //   켄고 검수: 진짜 사람이 되면 세계의 한 해(나이 듦 · 세상을 떠남) · 다른 일 (트레이너 · 선생님 · 직원 지원자 · 업계 데뷔) · 보관함에서 빠진 채로 쌓였다
@@ -104,8 +117,12 @@ function coCastEnd(s, t) {
   if (!t.mkt || !t.mkt.L || !wOn(s)) return;
   const ids = new Set();
   for (const k in t.mkt.L) { const o = t.mkt.L[k]; if (k.startsWith('cast:') && o) for (const id of (o.ids || []).concat(o.rk || [])) ids.add(id); }
-  if (!ids.size) return;
-  const keep = JSON.stringify(Object.assign({}, t, { mkt: null })) + JSON.stringify(s.pending || null) + JSON.stringify(s.queue || null);
+  coCastFree(s, t, ids, '');
+}
+//   v368: 기획 팀이 모았다가 추려 낸 배우 · 성우도 바로 세계로 (more: 지금 시장 목록 — 다른 배역 후보에 같은 사람이 있으면 남긴다)
+function coCastFree(s, t, ids, more) {
+  if (!ids.size || !wOn(s)) return;
+  const keep = JSON.stringify(Object.assign({}, t, { mkt: null })) + JSON.stringify(s.pending || null) + JSON.stringify(s.queue || null) + (more || '');
   for (const id of ids) {
     const x = s.people[id];
     if (!x || !x.ind || x.rel !== '업계' || x.coT || x.co || !s.w.P[id] || keep.includes(`"${id}"`)) continue;
@@ -203,15 +220,16 @@ E({
       L.push({ id: c.id, title: o.title, genre: o.seq.genre, q: c.q, w: c.w, price: c.price, seq: o.seq, prev: `「${o.from.title}」 ${o.from.res}`, need: coCastNeed(c.id) });
     } else if (P.ip === 'toon' || P.ip === 'novel') {
       const sn = P.ip === 'toon' ? '웹툰' : '웹소설', key = `w:${f}:${P.kind}:${P.ip}`;
-      const M = coMkt(s, t, key, () => { const M = []; for (let i = 0; i < 4; i++) {
-        const g = gen(i), w = pickIndustry(s, sn + ' 작가', y => !M.some(m => m.w === y.id), 0.3), fans = Math.round(Math.pow(10, U.fl(4.3, 6.5)) / 1e3) * 1e3, q = U.clamp(Math.round(lv(w, 'script') * 0.5 + U.int(10, 40) + (Math.log10(fans) - 5) * 4), 10, 95);
-        M.push({ id: 'mw' + U.uid(), src: sn, title: ttl(g), genre: g, q, w: w.id, fans, price: ani ? coARightsPrice(P.kind, fans, q) : coVRightsPrice(P.kind, fans, q) }); } return M; });
+      const M = coMkt(s, t, key, () => { const M = []; for (let i = 0, m = coPdN(s, f); i < 4 * m; i++) {
+        const g = gen(i % 4), w = i < 4 ? pickIndustry(s, sn + ' 작가', y => !M.some(m => m.w === y.id), 0.3) : pickReal(s, sn + ' 작가', y => !M.some(m => m.w === y.id), 0.3); if (!w) break;
+        const fans = Math.round(Math.pow(10, U.fl(4.3, 6.5)) / 1e3) * 1e3, q = U.clamp(Math.round(lv(w, 'script') * 0.5 + U.int(10, 40) + (Math.log10(fans) - 5) * 4), 10, 95);
+        M.push({ id: 'mw' + U.uid(), src: sn, title: ttl(g), genre: g, q, w: w.id, fans, price: ani ? coARightsPrice(P.kind, fans, q) : coVRightsPrice(P.kind, fans, q) }); } return coPdCut(s, f, 'script', M, 4, m => m.q); });
       for (const m of M) if (!m.used) L.push(Object.assign({ mk: key, need: coCastNeed(m.id) }, m));
       // 내가 완결한 웹툰 · 웹소설 (js/webnovel.js): 판권료가 없다 (드라마 · 영화는 각색료만)
       for (const w of coMyWb(s, P, sn)) L.push({ id: w.id, src: sn, mine: 1, title: w.title, genre: ani ? w.g : WB_DRAMA_G[w.g] || '로맨스', q: w.q, w: 'me', wbId: w.id, fans: w.peak, price: ani ? 0 : coMkt(s, t, `own:${w.id}:${P.kind}`, () => Math.round(coVScriptPrice(P.kind, w.q) * 0.5 / 1e6) * 1e6), need: coCastNeed(w.id) });
     } else {
       const key = `w:${f}:${P.kind}:orig`;
-      const M = coMkt(s, t, key, () => { const M = []; for (let i = 0; i < 4; i++) { const g = gen(i), w = pickIndustry(s, '시나리오 작가', y => !M.some(m => m.w === y.id)), q = sq(w); M.push({ id: 'mw' + U.uid(), title: ttl(g), genre: g, q, w: w.id, price: sp(q) }); } return M; });
+      const M = coMkt(s, t, key, () => { const M = []; for (let i = 0, m = coPdN(s, f); i < 4 * m; i++) { const g = gen(i % 4), w = i < 4 ? pickIndustry(s, '시나리오 작가', y => !M.some(m => m.w === y.id)) : pickReal(s, '시나리오 작가', y => !M.some(m => m.w === y.id)); if (!w) break; const q = sq(w); M.push({ id: 'mw' + U.uid(), title: ttl(g), genre: g, q, w: w.id, price: sp(q) }); } return coPdCut(s, f, 'script', M, 4, m => m.q); });
       for (const m of M) if (!m.used) L.push(Object.assign({ mk: key, need: coCastNeed(m.id) }, m));
       for (const sc of coMyOrig(s, P)) L.push({ id: sc.id, mine: 1, title: sc.title, genre: sc.genre, q: sc.q, w: 'me', scId: sc.id, price: 0, need: coCastNeed(sc.id) });
     }
@@ -264,7 +282,8 @@ E({
 
 // ───── 3. 감독 ─────
 // 감독 · 작화감독 후보 (v182): 회사마다 6개월 동안 같은 3명 (후속작이면 저번 감독이 맨 앞에). 거절한 사람은 그 기획에서 흐리게 (P.no)
-function coStaffPool(s, t, key, job) { return coMkt(s, t, key, () => { const L = []; while (L.length < 3) L.push(pickIndustry(s, job, y => !L.includes(y), 0.4)); return L.map(x => x.id); }).map(id => s.people[id]).filter(x => x && x.alive !== false); }
+//   v368: k · sc — 기획 팀이 더 모았을 때 추리는 분야와 실력 (f: 그 회사)
+function coStaffPool(s, t, key, job, f, k, sc) { return coMkt(s, t, key, () => { const L = []; while (L.length < 3) L.push(pickIndustry(s, job, y => !L.includes(y), 0.4)); for (let i = 3, m = coPdN(s, f); i < 3 * m; i++) { const y = pickReal(s, job, y => !L.includes(y), 0.4); if (!y) break; L.push(y); } return coPdCut(s, f, k, L, 3, sc).map(x => x.id); }).map(id => s.people[id]).filter(x => x && x.alive !== false); }
 function coNoIs(P, id) { return (P.no || []).includes(id); }
 function coNoAdd(P, id) { if (!coNoIs(P, id)) (P.no = P.no || []).push(id); }
 function coVDirFee(kind, x) { return Math.round((V_KIND[kind].dir * (0.5 + lv(x, 'direct') / 80) + (x.fame || 0) * V_KIND[kind].star * 0.3) * coFeeF(x.id) / 1e6) * 1e6; }
@@ -285,7 +304,7 @@ E({
   init(s, d) {
     coSnapIn(d);
     if (d.c) return;
-    const P = d.P, t = coT(s), L = coStaffPool(s, t, `dir:video:${P.kind}`, '연출감독'), back = P.seq && s.people[P.seq.prevDir];
+    const P = d.P, t = coT(s), L = coStaffPool(s, t, `dir:video:${P.kind}`, '연출감독', 'video', 'direct', x => lv(x, 'direct')), back = P.seq && s.people[P.seq.prevDir];
     if (back && back.alive !== false && !L.includes(back)) L.unshift(back);
     d.c = L.map(x => ({ id: x.id, fee: Math.round(coVDirFee(P.kind, x) * (back === x ? 1.3 : 1) / 1e6) * 1e6, p: coVHireP(s, t, P, x, 'direct'), back: back === x }));
   },
@@ -344,10 +363,20 @@ function coCastPool(s, t, P, role) {
       if (r) return wActMake(s, job, r, WA.fu);
       return C.length ? wActNpc(s, U.pick(C), job) : have.length ? wActSync(s, U.pick(have), job) : null;
     };
-    for (let i = 0; L.length < (lead ? 6 : 8) && i < 20; i++) {
+    //   v368: 기획 PD가 여럿이면 저마다 모은다 (더 모으는 몫은 세계에 있는 사람만 — W) → 연기를 가장 잘 보는 PD가 남녀 반씩 추린다 · 추려 낸 사람은 바로 세계로
+    const N = lead ? 6 : 8, m = W ? coPdN(s, f) : 1;
+    for (let i = 0; L.length < N * m && i < 20 * m; i++) {
       const nm = L.filter(x => gNn(x) === '남').length, nf = L.length - nm, g = nm < nf ? '남' : nf < nm ? '여' : U.pick(['남', '여']), x = pickG(g) || pickG(g === '남' ? '여' : '남');
       if (!x) break;
       if (!L.includes(x)) L.push(x);
+    }
+    if (L.length > N) {
+      const sc = x => lv(x, 'acting'), cut = (A, n) => coPdCut(s, f, 'acting', A, n, sc);
+      let A = cut(L.filter(x => gNn(x) === '남'), N / 2).concat(cut(L.filter(x => gNn(x) !== '남'), N / 2));
+      if (A.length < N) A = A.concat(cut(L.filter(x => !A.includes(x)), N - A.length));
+      const out = new Set(L.filter(x => !A.includes(x)).map(x => x.id));
+      L.length = 0; L.push(...A);
+      coCastFree(s, t, out, JSON.stringify(t.mkt && t.mkt.L || null) + JSON.stringify(L.map(x => x.id)));
     }
     // 신인: 성별 조건을 언제나 채울 수 있게 주연은 남녀 2명씩, 조연은 3명씩
     const rk = [];
@@ -1012,7 +1041,7 @@ E({
   init(s, d) {
     coSnapIn(d);
     if (d.c) return;
-    const P = d.P, t = coT(s), L = coStaffPool(s, t, `adir:${P.kind}`, '애니메이션 감독'), back = P.seq && P.seq.prevDir !== 'me' && s.people[P.seq.prevDir];
+    const P = d.P, t = coT(s), L = coStaffPool(s, t, `adir:${P.kind}`, '애니메이션 감독', 'anime', 'direct', x => lv(x, 'direct') * 0.75 + lv(x, 'art') * 0.25), back = P.seq && P.seq.prevDir !== 'me' && s.people[P.seq.prevDir];
     if (back && back.alive !== false && !L.includes(back)) L.unshift(back);
     d.c = L.map(x => ({ id: x.id, fee: Math.round(coADirFee(P.kind, x) * (back === x ? 1.3 : 1) / 1e5) * 1e5, p: coVHireP(s, t, P, x, 'direct'), back: back === x }));
   },
@@ -1049,7 +1078,7 @@ E({
     coSnapIn(d);
     if (d.c) return;
     const P = d.P, t = coT(s);
-    d.c = coStaffPool(s, t, `akey:${P.kind}`, '애니메이터').map(x => ({ id: x.id, fee: coAKeyFee(P.kind, x), p: coVHireP(s, t, P, x, 'art') }));
+    d.c = coStaffPool(s, t, `akey:${P.kind}`, '애니메이터', 'anime', 'art', x => lv(x, 'art')).map(x => ({ id: x.id, fee: coAKeyFee(P.kind, x), p: coVHireP(s, t, P, x, 'art') }));
   },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat(CO_PJ_COLS.art), '섭외 제안을 한다'); },
   text: (s, d) => `「${d.P.title}」 작화를 이끌 작화감독을 섭외한다.${coRep(s, 'art', d.P.f)}${d.no ? `\n\n${d.no}` : ''}`,
@@ -1075,7 +1104,7 @@ E({
     coSnapIn(d);
     if (d.c) return;
     const P = d.P, t = coT(s), key = coMkt(s, t, `akey:${P.kind}`, () => []), yk = coMkt(s, t, `ykey:${P.kind}`, () => null);
-    const ids = coMkt(s, t, `team:${P.kind}`, () => { const L = []; while (L.length < 7) L.push(pickIndustry(s, '애니메이터', y => !L.includes(y) && !key.includes(y.id) && y.id !== yk, 0.4)); return L.map(x => x.id); });
+    const ids = coMkt(s, t, `team:${P.kind}`, () => { const L = [], fr = y => !L.includes(y) && !key.includes(y.id) && y.id !== yk; while (L.length < 7) L.push(pickIndustry(s, '애니메이터', fr, 0.4)); for (let i = 7, m = coPdN(s, 'anime'); i < 7 * m; i++) { const y = pickReal(s, '애니메이터', fr, 0.4); if (!y) break; L.push(y); } return coPdCut(s, 'anime', 'art', L, 7, x => lv(x, 'art')).map(x => x.id); });
     d.c = ids.map(id => s.people[id]).filter(x => x && x.alive !== false && x.id !== P.key).map(x => ({ id: x.id, fee: coAAnimFee(P.kind, x) }));
   },
   text: (s, d) => { const t = coT(s); return `「${d.P.title}」 원화를 그릴 애니메이터를 ${CO_A_TEAM.min}명 이상 체크하자 (${CO_A_TEAM.max}명까지).${coRep(s, 'art', d.P.f)} ${CO_A_TEAM.min}명을 넘기면 자본금이 계약금을 감당해야 한다.\n\n지금까지 낼 돈 ${fmtWon(coVUpfront(d.P))} · 자본금 ${fmtWon(coM(t, 'anime'))}`; },

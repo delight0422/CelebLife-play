@@ -106,7 +106,7 @@ function ccDemand(s, g, price, r) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) /
 //   마케터 실력(사업)의 곡선 c가 높을수록 덜 빗나가고 (v204 맞힐 가능성: 사업 30이면 49% · 50이면 55% · 70이면 66% · 90이면 87%)(빗나감은 기획마다 한 번 정한다, 마케터가 바뀌면 다시) 범위도 좁다 → 실제가 범위 안에 들 가능성이 높다
 function ccMkGuess(s, pl) {
   const x = coMk(s, 'music'); if (!x) return null;
-  const c = coHHc(lv(x, 'biz'));
+  const c = Math.min(1, coMkc(s, 'music')); // v368: 마케팅 팀 실력 (팀장 이름으로)
   if (!pl.mkG || pl.mkG.id !== x.id) pl.mkG = { id: x.id, b: U.clamp(U.normal(0, 0.35 * (1 - 0.95 * c)), -0.6, 0.8) };
   return { x, c, b: pl.mkG.b, w: 0.17 + 0.05 * (1 - c) };
 }

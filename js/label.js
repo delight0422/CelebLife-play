@@ -30,8 +30,9 @@ const LB_CON = '레이블'; // game.js CO_FIT.label — 밴드 · 싱어송라�
 function lbKindN(g) { return g.lbType === 'idol' ? '솔로 가수' : g.solo ? '싱어송라이터' : '밴드'; }
 function lbActs(t) { return (t.groups || []).filter(g => g.lf === 'label'); }
 // 공연 기획자
-function lbLiveSt(s) { return coOn(s) && coT(s).f.label ? coStaff(s, 'live', 'label').sort((a, b) => lv(b, 'direct') - lv(a, 'direct'))[0] || null : null; }
-function lbLivec(s) { const x = lbLiveSt(s); return x ? coHHc(lv(x, 'direct')) : 0; }
+//   v368: 공연 기획 팀 — 팀장 80% + 팀원 10%씩 · 공연 수 ÷ 팀원 수 (올림)가 3을 넘으면 업무 과중 · 회의실 1.10배 (company.js coTeamLv)
+function lbLiveSt(s) { return coOn(s) && coT(s).f.label && coStaff(s, 'live', 'label').length ? coHead(s, coT(s), 'label', 'live') : null; }
+function lbLivec(s) { const x = lbLiveSt(s), t = x && coT(s); return x ? coHHc(coTeamLv(s, t, 'label', 'live', 'direct')) * coMeet(s, t, 'label', 'live') : 0; }
 function lbLiveM(s) { return 1 + 0.4 * lbLivec(s); }
 function lbLiveDm(s) { return typeof bandLb === 'function' && bandLb(s) ? 1 + 0.15 * lbLivec(s) : 1; }
 
