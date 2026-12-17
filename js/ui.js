@@ -1674,6 +1674,10 @@ function isSkillEv(ev) {
 const TR_BADGE = '<span class="trb">🔥 유행</span>';
 // 초록 표시 (v132): 직원이 권한 것은 '추천', 그룹 · 밴드의 대표 컨셉과 같은 것은 '대표 컨셉'
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
+// v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
+//   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
+const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent)/, 'meet']];
+function cwRoom(id) { if (!/^(co_|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 function showEventRaw() {
   const s = S;
   if (!s.pending) { $('#modal').classList.add('hidden'); return; }
@@ -1692,7 +1696,11 @@ function showEventRaw() {
   if (!ev.form && !ev.tbl && ev.ch) { const CB = evChoices(s); if (CB.some(c => c.bld)) { UI.res = null; $('#mcard').className = 'mcard g2w fw'; $('#mcard').innerHTML = g2BldPickHTML(s, s.pending.id, d, CB); $('#modal').classList.remove('hidden'); return; } }
   const hx = ev.html ? ev.html(s, d) : '';
   UI.res = null;
-  let h = `${scBandHTML(s.pending.id, ev, s, d)}<button class="m-min" data-min>창 내리기</button><div class="m-cat">${U.esc(evCat(ev, s, d))}</div><div class="m-title">${U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title)}</div>${hx ? `<div class="m-html">${hx}</div>` : `<div class="m-text">${rich(ev.text(s, d))}</div>`}`;
+  //   v369: 회사 쪽 창은 방 창처럼 — 위에 그 일을 하는 방 사진 띠 (제목 · 갈래), 아래는 어두운 창 (cwRoom · style.css .cw)
+  //   켄고 검수: 장면 사진이 있는 창 (컴백 회의 · 데뷔평가 등)은 그 사진을 띠에 쓴다 (사진이 두 장 뜨지 않게)
+  const cw = !ev.news && ev.card !== 'go-card' && cwRoom(s.pending.id), mCat = U.esc(evCat(ev, s, d)), mTi = U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title);
+  let scB = scBandHTML(s.pending.id, ev, s, d); const cwU = cw ? (/url\('(img\/sc\/[^']+)'\)/.exec(scB) || [])[1] || (G2_ROOM_BG[cw] ? `img/${G2_ROOM_BG[cw][0]}.webp` : '') : ''; if (cw) scB = '';
+  let h = `${scB}<button class="m-min" data-min>창 내리기</button>${cw ? `<div class="cw-h"${cwU ? ` style="background-image:url('${cwU}')"` : ''}><b>${mTi}</b>${mCat ? `<small>${mCat}</small>` : ''}</div>` : `<div class="m-cat">${mCat}</div><div class="m-title">${mTi}</div>`}${hx ? `<div class="m-html">${hx}</div>` : `<div class="m-text">${rich(ev.text(s, d))}</div>`}`;
   // 공개 뒤 반응: 결과 글 아래에 라이브온 배너 (12-3)
   if (ev.plio) { let pl = null; try { pl = ev.plio(s, d); } catch (e) { } const bn = pl ? plioBtnHTML(pl) : ''; if (bn) h += `<div class="pf-row">${bn}</div>`; }
   let T = null; if (ev.tbl) { try { T = ev.tbl(s, d); } catch (e) { console.error('표 오류', s.pending.id, e); T = null; } }
@@ -1722,7 +1730,7 @@ function showEventRaw() {
   h += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div>${kid ? `<button class="btn sm" data-kid="${kid.id}">👶 ${U.esc(kid.name)} 재능</button>` : myProf ? `<button class="btn sm" data-myprof>👤 내 프로필</button>` : ''}</div>`;
   // v173: 결과 기사는 넓은 창 (사진 옆에 본문, 댓글은 옆으로 늘어선다)
   const nw = !!ev.news && h.includes('<article class="news">');
-  $('#mcard').className = 'mcard' + (T || ev.wide ? ' wide' : '') + (nw ? ' nw-wide' : '') + (ev.card ? ' ' + ev.card : '');
+  $('#mcard').className = 'mcard' + (T || ev.wide ? ' wide' : '') + (nw ? ' nw-wide' : '') + (ev.card ? ' ' + ev.card : '') + (cw ? ' g2w cw' : '');
   $('#mcard').innerHTML = h;
   $('#modal').classList.remove('hidden');
   // 결과 기사: 처음 뜰 때 성과를 토스트 줄에 넣어 둔다. 줄 서 있는 창을 모두 넘긴 뒤에 '「제목」 결과' 줄부터 차례로 뜬다 (v175 · v229). 기사 사진 속 캐릭터를 칠한다

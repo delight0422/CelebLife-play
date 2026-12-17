@@ -2226,6 +2226,44 @@ button.g2-wr:hover span { text-decoration: underline; }
 #pcard.g2w.bw { --wy: 190px; --ww: 900px; }
 #mcard.g2w.fw { --wy: 150px; --ww: 900px; }
 .g2w > .m-close { display: none; }
+/* v369: 회사 쪽 사건 창 (.cw — ui.js cwRoom) — 방 창과 같은 어두운 창 · 위에 그 일을 하는 방 사진 띠 (제목 · 갈래)
+   창 안의 글 · 표 · 고르는 줄 · 단추는 색 변수를 어둡게 바꿔 그대로 쓴다. 변수를 쓰지 않고 색을 박아 둔 곳만 따로 */
+#mcard.g2w.cw { --wy: 70px; --ww: 640px; overflow-y: auto; padding: 0 0 16px;
+  --card: rgba(255, 255, 255, .08); --card2: rgba(255, 255, 255, .07); --ink: #fff; --ink2: #ddd5f5; --muted: #b9aedb; --line: rgba(255, 255, 255, .14); --violet-soft: rgba(123, 92, 255, .3); }
+#mcard.g2w.cw.wide { --ww: 1120px; --wy: 40px; }
+#mcard.g2w.cw.plan-card { --ww: 820px; }
+#mcard.cw > :not(.cw-h):not(.m-min) { margin-left: 22px; margin-right: 22px; }
+#mcard.cw .cw-h { position: relative; height: 96px; margin: 0 0 14px; background: #2c2450 center 55% / cover no-repeat; display: flex; align-items: flex-end; gap: 10px; padding: 0 130px 12px 22px; }
+#mcard.cw .cw-h::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(27, 20, 50, .05), rgba(27, 20, 50, .9)); }
+#mcard.cw .cw-h b { position: relative; z-index: 1; font-size: 22px; line-height: 1.2; font-weight: 900; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } /* 긴 제목은 두 줄까지 */
+#mcard.cw .cw-h small { position: relative; z-index: 1; flex: none; font-size: 12.5px; font-weight: 800; background: rgba(255, 255, 255, .18); padding: 3px 10px; border-radius: 999px; }
+#mcard.cw[data-ym]::before { position: absolute; top: 17px; right: 118px; margin: 0; z-index: 3; background: rgba(27, 20, 50, .7); color: #fff; } /* 켄고 검수: 날짜가 창 밖으로 잘리지 않게 띠 안에 */
+#mcard.cw > .m-min { position: absolute; right: 16px; top: 14px; z-index: 3; background: rgba(255, 255, 255, .92); color: #231b35; border-color: transparent; }
+#mcard.cw .m-text { color: var(--sub); }
+#mcard.cw .m-stats { color: var(--dim); }
+#mcard.cw input:not([type=checkbox]):not([type=radio]), #mcard.cw select, #mcard.cw textarea { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid var(--chipbd); }
+#mcard.cw select option { background: #2c2450; color: #fff; }
+#mcard.cw .choice:hover:not(:disabled) { background: rgba(255, 255, 255, .13); border-color: #b9a1ff; }
+#mcard.cw .btn:hover:not(:disabled), #mcard.cw .ck-row:hover { border-color: #b9a1ff; }
+#mcard.cw .choice.rec { border-color: rgba(95, 224, 181, .75); background: rgba(95, 224, 181, .12); }
+#mcard.cw .ck-row:has(input:checked) { border-color: #b9a1ff; }
+#mcard.cw .ck-row.ck-warn:has(input:checked) { background: rgba(255, 143, 163, .14); }
+#mcard.cw .ev-tbl th { background: #2f2752; color: var(--lbl); }
+#mcard.cw .ev-tbl th:hover, #mcard.cw .ev-tbl th.on { color: #fff; }
+#mcard.cw .ev-tbl tbody tr:hover { background: rgba(255, 255, 255, .06); }
+#mcard.cw .ev-tbl tbody tr.rec td { box-shadow: none; background: rgba(95, 224, 181, .12); }
+#mcard.cw .ev-tbl tbody tr.rec.sel td { background: rgba(95, 224, 181, .22); }
+#mcard.cw .ev-tbl .tdot { border-color: rgba(255, 255, 255, .45); }
+#mcard.cw .ev-tbl tr.sel .tdot { border-color: #b9a1ff; background: #b9a1ff; box-shadow: inset 0 0 0 2px #2c2450; }
+#mcard.cw .form-sum.warn { background: rgba(255, 196, 92, .16); color: var(--gold2); }
+#mcard.cw .won-f .won-eq, #mcard.cw .m-cat { color: var(--lbl); }
+#mcard.cw .ceo-rep, #mcard.cw .empty { background: rgba(255, 255, 255, .06); }
+#mcard.cw .pchip { background: rgba(255, 255, 255, .1); border-color: var(--chipbd); }
+#mcard.cw .bill-bn { color: var(--lbl); border-color: #b9a1ff; }
+#mcard.cw .ev-g { color: var(--pos); } #mcard.cw .ev-b { color: var(--neg); }
+#mcard.cw .scard .sc-peak, #mcard.cw .lv-re { color: #c9b8ff; }
+#mcard.cw .tbl-cnt { background: rgba(255, 255, 255, .1); color: var(--lbl); } #mcard.cw .tbl-cnt.bad { background: rgba(255, 143, 163, .16); color: var(--neg); }
+#mcard.cw .potv.p1 i.on { color: #aaa4bd; -webkit-text-stroke: 0.8px #d9d3ea; } /* 포텐 별 하나는 검정 — 어두운 창에서는 회색으로 */
 .rw-x { position: absolute; right: 16px; top: 14px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .92); color: #231b35; font-weight: 900; font-size: 17px; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .rw-x:hover { background: #fff; box-shadow: 0 0 0 3px rgba(185, 161, 255, .6); }
 /* 방 창: 사진 띠 + 이름 · 크기 · 등급 */
