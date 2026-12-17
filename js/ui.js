@@ -1671,7 +1671,7 @@ function showEventRaw() {
     const C1 = evChoices(s);
     // 고를 것이 하나뿐이면 결과 창처럼 보라색 버튼 하나 (스페이스바로 넘어간다, v129)
     if (C1.length === 1 && (!C1[0].ok || C1[0].ok(s)) && !C1[0].h && !C1[0].warn) h += `<div class="choices"><button class="btn primary" data-choice="0">${U.esc(C1[0].t)} <kbd>Space</kbd></button></div>`;
-    else h += `<div class="choices">` + C1.map((c, i) => { const ok = !c.ok || c.ok(s); return `<button class="choice${c.tr ? ' tr' : ''}${c.rec || c.sig ? ' rec' : ''}" data-choice="${i}" ${ok ? '' : 'disabled'}><div class="t">${U.esc(c.t)}${c.tr ? TR_BADGE : ''}${c.rec ? REC_BADGE : ''}${c.sig ? SIG_BADGE : ''}</div>${c.h ? `<div class="h">${U.esc(c.h)}</div>` : ''}${c.warn ? `<div class="h ch-warn">⚠️ ${U.esc(c.warn)}</div>` : ''}</button>`; }).join('') + `</div>`;
+    else h += `<div class="choices">` + C1.map((c, i) => { if (c.inHtml) return ''; const ok = !c.ok || c.ok(s); return `<button class="choice${c.tr ? ' tr' : ''}${c.rec || c.sig ? ' rec' : ''}" data-choice="${i}" ${ok ? '' : 'disabled'}><div class="t">${U.esc(c.t)}${c.tr ? TR_BADGE : ''}${c.rec ? REC_BADGE : ''}${c.sig ? SIG_BADGE : ''}</div>${c.h ? `<div class="h">${U.esc(c.h)}</div>` : ''}${c.warn ? `<div class="h ch-warn">⚠️ ${U.esc(c.warn)}</div>` : ''}</button>`; }).join('') + `</div>`;
   }
   // 자녀 이야기가 나오는 사건: 오른쪽 아래에 그 아이의 재능을 바로 볼 수 있는 버튼
   const kidId = ev.kid ? ev.kid(s, d) : null, kid = kidId && s.people[kidId];
@@ -1823,6 +1823,8 @@ function afterChoiceGo() {
   // 사건에서 '지원 창 열기' 같은 걸 골랐으면 그 창을 연다
   // v238: 'job:직업:탭' — 그 직업 창(none이면 무직 창)의 그 탭을 연다 (지원 알림의 '지원하러 가기'). 예전 세이브의 'applyact'(없앤 활동 지원 창)도 이리로
   // v242: 'coroom:사옥:방' — 방 창에서 연 사건을 마치면 그 방 창으로 돌아온다 (방이 없어졌으면 열지 않는다)
+  if (S.uiOpen && /^apco:/.test(S.uiOpen)) { const k = S.uiOpen.slice(5); delete S.uiOpen; UI.apF = { job: '', ty: '', q: '', sz: '', now: false, dd: false }; UI.apCard = k; UI.apCt = 'h'; UI.apY = 0; UI.apjFrom = ''; openPanel('applyjob'); } // v365
+  if (S.uiOpen && /^guidewish/.test(S.uiOpen)) { const m = S.uiOpen.split(':'); delete S.uiOpen; guideWishOpen(''); UI.gwRe = m[1] && EVENTS[m[1]] ? { id: m[1], k: m[2] || '' } : null; } // v365: 정하거나 취소하면 그 창으로 (고3 진로 점검 · 취직)
   if (S.uiOpen && /^coroom:/.test(S.uiOpen)) { const m = /^coroom:([^:]+):(.+)$/.exec(S.uiOpen); delete S.uiOpen; if (m) g2RoomOpen(m[1], m[2]); }
   if (S.uiOpen) { const k = S.uiOpen; delete S.uiOpen; const m = /^job:([^:]+):?(.*)$/.exec(k === 'applyact' ? `job:${aaHome(S)}:apply` : k); if (m) { UI.jobId = m[1]; UI.jobFrom = ''; UI.jobTab = m[2] || 'act'; openPanel('job'); } else openPanel(k); }
   startLoop();
@@ -2115,7 +2117,7 @@ function renderPanel() {
   const k = UI.overlay;
   UI.acts = [];
   let h = `<button class="m-close" data-close>✕</button>`;
-  const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
+  const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, guidewish: panelGuideWish, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
   $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || (k === 'job' && UI.jobId === 'school')); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
@@ -2255,7 +2257,7 @@ function apNextT(s, a) {
 function apCardRow(s, C) {
   const [st, on] = apStat(s, C), [a] = C.L[0];
   const sub = C.free ? (APPLY_CATS.find(x => x[0] === applyCatOf(a)) || ['', ''])[1] : C.direct ? String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, '') : [C.sz, C.spec].filter(Boolean).join(' · ');
-  return `<button type="button" class="pbn" data-apco="${U.esc(C.k)}"><span class="pav sr-ic">${C.free || C.direct ? (String(a.g || '').match(/^\S+/) || [apTyOf(C.tab)[1]])[0] : apTyOf(C.tab)[1]}</span><span class="pbn-b"><b>${U.esc(C.n)}</b><span class="pbn-s">${U.esc(sub)}</span></span><span class="pbn-go${on ? ' ap-go-on' : ''}">${U.esc(st)} ›</span></button>`;
+  return `<button type="button" class="pbn" data-apco="${U.esc(C.k)}"><span class="pav sr-ic">${C.free || C.direct ? (String(a.g || '').match(/^\S+/) || [apTyOf(C.tab)[1]])[0] : apTyOf(C.tab)[1]}</span><span class="pbn-b"><b>${U.esc(C.n)}${C.wr ? `<span class="ap-wtag">${C.wr}지망</span>` : ''}</b><span class="pbn-s">${U.esc(sub)}</span></span><span class="pbn-go${on ? ' ap-go-on' : ''}">${U.esc(st)} ›</span></button>`;
 }
 // 직업 고르기 (분야마다 한 칸 — 아티스트 다음 스태프). 숫자는 그 직업으로 갈 수 있는 곳 수
 function apDDHTML(s, all) {
@@ -2279,7 +2281,7 @@ function apResHTML(s, J) {
   if (F.sz) X = X.filter(x => apSzOf(s, x) === F.sz);
   if (F.now) X = X.filter(x => apOk(s, x[0]));
   if (q) X = X.filter(x => [x[1].co, x[0].n, x[1].pos, x[0].g].some(v => String(v || '').toLowerCase().includes(q)));
-  const C = apCards(s, X);
+  const C = guideApSort(s, apCards(s, X));
   return C.length ? `<div class="ap-cos">${C.map(c => apCardRow(s, c)).join('')}</div>` : `<p class="empty">조건에 맞는 곳이 없다.</p>`;
 }
 function panelApplyJob() {
@@ -2287,14 +2289,167 @@ function panelApplyJob() {
   const back = UI.apjFrom ? '<button class="btn sm ghost back-btn" data-dictback>← 백과사전</button>' : '';
   if (UI.apCard) { const h = apCardHTML(s, UI.apCard); if (h) return h; UI.apCard = null; }
   let h = `${back}<h2>📝 구직활동 <button type="button" class="btn sm ghost ren-btn" data-tstab="tal" data-skfrom="applyjob">🎯 재능/특기 보기</button> <button type="button" class="btn sm ghost ren-btn" data-apdict>📚 지원 조건 보기</button></h2>`;
+  h += guideApRow(s); // v365: 장래희망 (지원할 곳이 없어도 정할 수 있게 — 아래 빈 화면보다 먼저)
   const [all, J] = apJobItems(s);
   if (!all.length) return h + `<div class="empty">지금 지원할 수 있는 곳이 없다. 위의 '📚 지원 조건 보기'를 누르면 직업마다 조건이 나온다.</div>`;
   const tabs = AP_CO_TY.map(x => x[0]).concat('free').filter(t => J.some(x => x[1].tab === t));
-  if (!tabs.includes(F.ty)) F.ty = tabs[0];
+  if (!tabs.includes(F.ty)) F.ty = guideApTab(s, J, tabs) || tabs[0];
   h += `<div class="ap-bar"><div class="ap-ddw">${apDDHTML(s, all)}</div><input id="ap-q" class="search" placeholder="회사 · 자리 이름" value="${U.esc(F.q)}" autocomplete="off"></div>`;
   h += `<div class="ap-row pf-tabs ap-tys">${tabs.map(t => `<button type="button" class="ap-tab${t === F.ty ? ' on' : ''}" data-apty="${t}">${AP_TY_SHORT[t] || apTyOf(t)[2]}</button>`).join('')}</div>`;
   h += `<div class="ap-chips">${['', '대형', '중형', '소형'].map(z => `<button type="button" class="ap-tab${F.sz === z ? ' on' : ''}" data-apszf="${z}">${z || '전체'}</button>`).join('')}<span class="ap-sep"></span><button type="button" class="ap-tab${F.now ? ' on' : ''}" data-apnow>지금 지원 가능</button></div>`;
   return h + `<div id="ap-res">${apResHTML(s, J)}</div>`;
+}
+
+// ───── v365: 장래희망 · 진로 가이드 화면 (game.js guideSt · events.js hs_wish · hs_guide · college · guide_job — 기획-v365.md) ─────
+// 직업마다 내 특기 가운데 가장 높은 것 [열쇠, 레벨] (추천 특기 GUIDE_JOB에서 — 배운 것만)
+function guideBestSk(s, id) { let b = null; for (const k of GUIDE_JOB[id] || []) if (has(me(s), k)) { const v = lvi(me(s), k); if (!b || v > b[1]) b = [k, v]; } return b; }
+// 잘하는 특기 상위 n개 (학업 · 교육은 다른 특기가 모자랄 때만)
+function guideTopSk(s, n) { const p = me(s), L = learnedSkills(p).filter(k => lvi(p, k) >= 1).sort((a, b) => lvi(p, b) - lvi(p, a)); return L.filter(k => k !== 'study' && k !== 'edu').concat(L.filter(k => k === 'study' || k === 'edu')).slice(0, n); }
+// '학과 · 특기 맞춤' 탭: 가장 높은 관련 특기 + 둘째 × 0.25 + 지금 학과와 겹치면 8 — 8개까지
+function guideFit(s) {
+  const x = typeof meSchNow === 'function' ? meSchNow(s) : null, dk = x ? x.D.d.k : (s.edu.hsBonus || []);
+  return CAREER_IDS.filter(id => CAREERS[id] && GUIDE_JOB[id]).map(id => {
+    const v = (GUIDE_JOB[id] || []).filter(k => has(me(s), k)).map(k => lvi(me(s), k)).sort((a, b) => b - a), dep = (GUIDE_JOB[id] || []).some(k => k !== 'study' && dk.includes(k));
+    return [id, (v[0] || 0) + (v[1] || 0) * 0.25 + (dep ? 8 : 0), v[0] || 0];
+  }).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1] || b[2] - a[2] || CAREER_IDS.indexOf(a[0]) - CAREER_IDS.indexOf(b[0])).slice(0, 8).map(r => r[0]);
+}
+const GW_CIR = ['①', '②', '③'];
+// 고르는 칸 (고1 창 · 장래희망 창 같이): 지금까지의 기록 한 줄 · 1~3지망 칸 · 분야 탭 · 직업 칸 (누른 차례대로 1 · 2 · 3 — 다시 누르면 빠짐)
+function guideWishHTML(s, sel, tab, inEv) {
+  const g = guideSt(s), dr = String(s.flags.dream || '').trim(), A = guideActive(s), fit = guideFit(s);
+  const tabs = (fit.length ? [['fit', '✨ 학과 · 특기 맞춤']] : []).concat(APPLY_CATS);
+  if (!tabs.some(x => x[0] === tab)) tab = tabs[0][0];
+  const L = tab === 'fit' ? fit : CAREER_PLAN.filter(c => c.sub === tab && CAREERS[c.id]).map(c => c.id);
+  const rec = [A.length ? `지금 하는 일: ${A.map(guideNm).join(' · ')}` : '', dr && dr !== '없음' ? `어릴 적 꿈: ${dr}` : '', g.exp ? `진로 체험: ${g.exp}` : ''].filter(Boolean);
+  return (rec.length ? `<div class="gw-rec">${rec.map(x => `<span>${U.esc(x)}</span>`).join('')}</div>` : '')
+    + `<div class="gw-slots">${[0, 1, 2].map(i => { const id = sel[i]; return `<div class="gw-slot${id ? ' on' : ''}"><b>${i + 1}지망</b>${id ? `${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}` : ''}</div>`; }).join('')}</div>`
+    + `<div class="ap-row pf-tabs ap-tys gw-tabs">${tabs.map(([k, n]) => `<button type="button" class="ap-tab${k === tab ? ' on' : ''}" data-gwt="${k}">${n}</button>`).join('')}</div>`
+    + `<div class="gw-grid">${L.map(id => { const r = sel.indexOf(id) + 1, b = guideBestSk(s, id); return `<button type="button" class="gw-job${r ? ' on' : ''}" data-gwj="${id}"><span class="ic">${CAREERS[id].ic || '⭐'}</span><span><span class="nm">${U.esc(guideNm(id))}</span><span class="sk">${b ? `${SKILLS[b[0]].n} ${b[1]}` : '아직 안 배움'}</span></span>${r ? `<span class="rk">${r}</span>` : ''}</button>`; }).join('')}</div>`;
+}
+function guideToggle(sel, id) { const i = sel.indexOf(id); if (i >= 0) sel.splice(i, 1); else if (sel.length < 3 && CAREERS[id]) sel.push(id); return sel; }
+// 장래희망 창 (구직활동 · 학교 · 무직 창 · 고3 진로 점검에서 '바꾸기') — UI.gwSel 고르는 중 · UI.gwTab · UI.gwFrom 돌아갈 창
+function panelGuideWish() {
+  const s = S; if (!Array.isArray(UI.gwSel)) UI.gwSel = guidePreset(s).slice();
+  const back = UI.gwFrom ? `<button class="btn sm ghost back-btn" data-gwno>← 돌아가기</button>` : '';
+  return `${back}<h2>🌟 장래희망</h2>` + guideWishHTML(s, UI.gwSel, UI.gwTab || '', false)
+    + `<div class="gw-btns"><button type="button" class="btn primary" data-gwok>이대로 정한다</button><button type="button" class="btn" data-gwclr>선택 비우기</button><button type="button" class="btn ghost" data-gwno>취소</button></div>`;
+}
+function guideWishOpen(from) { UI.gwSel = guidePreset(S).slice(); UI.gwTab = ''; UI.gwFrom = from || ''; UI.gwRe = null; openPanel('guidewish'); }
+// 구직활동 맨 위 한 줄: 장래희망 단추 (누르면 그 직업으로 거른다) · 바꾸기
+function guideApRow(s) {
+  const W = guideWishes(s), F = apF();
+  if (!W.length) return `<div class="ap-wish"><span class="lb">장래희망</span><button type="button" class="btn sm ghost" data-gwopen="applyjob">정하기</button></div>`;
+  const g0 = id => (apItems(s).find(x => x[0].trk === id) || [{}])[0].g;
+  return `<div class="ap-wish"><span class="lb">장래희망</span>${W.map((id, i) => `<button type="button" class="ap-tab${F.job && F.job === g0(id) ? ' on' : ''}" data-gwgo="${id}">${i + 1}. ${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}</button>`).join('')}<button type="button" class="btn sm ghost" data-gwopen="applyjob">바꾸기</button></div>`;
+}
+//   처음 열 때 회사 종류 탭: 지금 지원할 수 있는 가장 높은 지망의 탭
+function guideApTab(s, J, tabs) { for (const id of guideWishes(s)) { const x = J.find(x => x[0].trk === id && apOk(s, x[0]) && tabs.includes(x[1].tab)); if (x) return x[1].tab; } return ''; }
+//   카드 꼬리표 (지금 지원할 수 있는 장래희망 자리 — 가장 높은 지망) · 그 카드를 앞으로 (지망 순 — 나머지는 그대로)
+function guideApSort(s, C) {
+  const W = guideWishes(s); if (!W.length) return C;
+  for (const c of C) { let r = 0; for (const x of c.L) { const i = W.indexOf(x[0].trk) + 1; if (i && apOk(s, x[0]) && (!r || i < r)) r = i; } c.wr = r; }
+  return C.filter(c => c.wr).sort((a, b) => a.wr - b.wr).concat(C.filter(c => !c.wr));
+}
+// 무직 창: 장래희망 · 취직 (학교를 마쳤으면)
+function guideNoJobRow(s) {
+  const W = guideWishes(s), g = guideSt(s);
+  const job = s.edu.graduated && !s.army ? `<button type="button" class="btn sm primary" data-gwjob>💼 취직</button>` : '';
+  const on = g.off ? `<button type="button" class="btn sm ghost" data-gwon>무직 안내 다시 받기</button>` : '';
+  return `<div class="ap-wish"><span class="lb">장래희망</span>${W.length ? W.map((id, i) => `<span class="gw-w">${i + 1}. ${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}</span>`).join('') : ''}<button type="button" class="btn sm ghost" data-gwopen="job">${W.length ? '바꾸기' : '정하기'}</button>${job}${on}</div>`;
+}
+// 합격 가능성 (지원의 a.p — 없으면 설명 글의 N%. 밴드 연습생 · 솔로 오디션처럼 파트 · 유형마다 적혀 있으면 가장 높은 것 — apP와 같게). 모르면 null (설명에 %가 없다고 바로 합격으로 보지 않는다)
+function guideProb(s, a) {
+  try {
+    if (typeof a.p === 'function') { const v = a.p(s); if (isFinite(v)) return U.clamp(v, 0, 1); }
+    const m = String(a.h ? a.h(s) : '').replace(/(수익의|몫) \d+%/g, '').match(/\d+(?=%)/g); return m ? Math.max(...m.map(Number)) / 100 : null;
+  } catch (e) { return null; }
+}
+// '취직' 카드: 실제 지원 (jobApplies)에서 — 지금 낼 수 있거나 (apOk) 나중 달에 열리는 공개 오디션 · 공채 (apBookAt). 회사 (열쇠)마다 하나
+//   장래희망 자리가 셋 이상이면 그 안에서 고르고, 모자라면 장래희망 자리는 모두 넣고 (켄고 검수 — 1지망에 낼 수 있는데 다른 직업만 나오지 않게) 나머지를 잘하는 특기 (상위 셋)와 이어진 직업에서
+//   합격 가능성을 모르는 자리는 무소속으로 바로 시작하는 길만 (한 장까지)
+//   고르기 (사용자 2026-12-17 ③ 답 — 후보 안에서): 쉬운 곳 (지금 낼 수 있는 35% 넘는 곳 먼저 · 35% 아래뿐이면 바로 시작하는 길) · 어려운 곳 (10% 넘는 곳 가운데 가장 어려운 곳) · 그 사이 (지금 낼 수 있는 곳 먼저)
+//   상 · 중 · 하는 고른 뒤 합격 가능성 순서로 붙인다 (바로 시작은 가장 쉬운 쪽 — 켄고 검수: 상 20% · 중 1% · 하 80%처럼 뒤집히지 않게)
+//   같은 상태면 늘 같은 결과 (난수 없음) · 아무것도 바꾸지 않는다
+function guideOffers(s) {
+  const W = guideWishes(s), top = guideTopSk(s, 3), bk = new Set((s.apBook || []).map(b => b.id)), best = new Map();
+  const better = (x, y) => (x.r || 9) - (y.r || 9) || (y.ok - x.ok) || ((y.p == null ? 2 : y.p) - (x.p == null ? 2 : x.p));
+  for (const a of jobApplies(s)) {
+    if (!a.trk || !CAREERS[a.trk] || bk.has(a.id)) continue;
+    const r = W.indexOf(a.trk) + 1, sk = !r && (GUIDE_JOB[a.trk] || []).some(k => top.includes(k));
+    if (!r && !sk) continue;
+    const ok = apOk(s, a), at = !ok && (a.aud || a.gong) ? apBookAt(s, a) : 0;
+    if (!ok && !(at > s.t)) continue;
+    const c = apCoOf(a), k = apKey(a, c), p = guideProb(s, a), free = !!c.free;
+    if (p == null ? !(free && ok) : p <= 0) continue;
+    const o = { a, c, k: free ? 'free:' + a.trk : k, ck: k, r, ok: ok ? 1 : 0, at, p, free };
+    const q = best.get(o.k); if (!q || better(o, q) < 0) best.set(o.k, o);
+  }
+  const all = [...best.values()], wish = all.filter(o => o.r).sort(better), W3 = wish.length >= 3, sel = [];
+  if (!W3) { let fr = 0; for (const o of wish) { if (o.p == null) { if (fr) continue; fr = 1; } sel.push(o); } }
+  const pool = W3 ? wish : all.filter(o => !o.r), P = pool.filter(o => o.p != null).sort((x, y) => x.p - y.p || better(x, y)), F = pool.filter(o => o.p == null);
+  const add = o => { if (o && sel.length < 3 && !sel.includes(o)) sel.push(o); }, num = () => sel.filter(o => o.p != null).map(o => o.p);
+  //   쉬운 곳 (고른 것 가운데 35% 넘는 곳 · 바로 시작이 없을 때)
+  if (sel.length < 3 && !sel.some(o => o.p == null || o.p >= 0.35)) {
+    const okE = P.filter(o => o.ok && o.p >= 0.35), e = okE.length ? okE[okE.length - 1] : P[P.length - 1];
+    add(e && (e.p >= 0.35 || !F.length || sel.some(o => o.p == null)) ? e : F[0]);
+  }
+  //   어려운 곳 (고른 것보다 어려운 곳이 있으면)
+  if (sel.length < 3) { const H = P.filter(o => !sel.includes(o)), h10 = H.filter(o => o.p >= 0.10), h = (h10.length ? h10 : H)[0], N = num(); if (h && (!N.length || h.p < Math.min(...N))) add(h); }
+  //   그 사이 (고른 것 사이에 드는 곳 먼저 · 지금 낼 수 있는 곳 먼저) — 바로 시작은 넣지 않는다
+  for (let g = 0; sel.length < 3 && g < 3; g++) {
+    const N = num(), lo = N.length ? Math.min(...N) : -1, hi = sel.some(o => o.p == null) ? 2 : N.length ? Math.max(...N) : 2;
+    const R = P.filter(o => !sel.includes(o)); if (!R.length) break;
+    const M = R.filter(o => o.p > lo && o.p < hi), L = M.length ? M : R, Lo = L.filter(o => o.ok).length ? L.filter(o => o.ok) : L;
+    add(Lo[Math.floor((Lo.length - 1) / 2)]);
+  }
+  if (!sel.length) return [];
+  const z = o => o.p == null ? 2 : o.p, O = sel.sort((x, y) => z(x) - z(y) || better(x, y));
+  if (O.length === 1) O[0].tier = O[0].p == null || O[0].p >= 0.7 ? '하' : O[0].p >= 0.35 ? '중' : '상';
+  else O.forEach((o, i) => { o.tier = i === 0 ? '상' : i === O.length - 1 ? '하' : '중'; });
+  return O;
+}
+function guideOfferName(o) { return o.free || /^direct:/.test(o.ck) ? apPosT(o.a, o.c.pos).replace(/^\S+\s/, '') : String(o.c.co || '').replace(/^(대형|중형|소형) /, ''); }
+function guideOfferWay(s, o) { const m = ymOfT(s, o.ok ? s.t : o.at).m; return o.a.gong ? `공채 · ${m}월` : o.a.aud ? `공개 오디션 · ${m}월` : o.free ? '무소속' : '수시'; }
+const GW_SAY = { work: '졸업하면 바로 일을 구하기로 했다.', hs: '교복을 벗고 나니 달력이 비었다.', uni: '4년 과정을 마쳤다. 대학에서 쌓은 실력을 들고 도전할 자리를 골라 본다.', idle: '소속 없이 시간이 꽤 흘렀다.' };
+function guideJobHTML(s, d) {
+  const O = guideOffers(s), W = guideWishes(s);
+  let h = `<div class="m-text">${U.esc(GW_SAY[d.k] || '일자리를 찾아본다.')}</div><div class="gw-rec"><span>장래희망: ${W.length ? W.map((id, i) => `${GW_CIR[i]} ${U.esc(guideNm(id))}`).join(' · ') : '없음'}</span></div>`;
+  if (!O.length) {
+    return h + `<div class="gw-none"><b>지금 지원할 수 있는 맞춤 자리가 없다.</b>${W.map(id => `<div class="gw-row">${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}<span>${U.esc(guideWhy(s, id))}</span></div>`).join('')}</div>`;
+  }
+  return h + `<div class="gw-cards">${O.map((o, i) => { const z = apSzOf(s, [o.a, o.c]); return `<div class="gw-card"><div class="gw-tags"><span class="gw-t ${{ '상': 'h', '중': 'm', '하': 'l' }[o.tier]}">${o.tier}</span><span class="gw-t w">${o.r ? `${o.r}지망` : '특기 맞춤'}</span></div><div class="gw-co">${U.esc(guideOfferName(o))}</div><div class="gw-sub">${z ? U.esc(z) + ' · ' : ''}${CAREERS[o.a.trk].ic || '⭐'} ${U.esc(guideNm(o.a.trk))} · ${guideOfferWay(s, o)}</div><div class="gw-p">${o.p != null ? `합격 가능성 ${fmtPct(o.p)}` : '바로 시작'}</div><button type="button" class="btn${o.ok ? ' primary' : ''}" data-choice="${i}">${o.ok ? (o.free ? '시작하기' : '지원하기') : '회사 보기'}</button></div>`; }).join('')}</div>`;
+}
+//   그 직업에 지금 낼 곳이 없는 까닭: 보이는 지원의 실제 까닭 (a.why) — 다 숨어 있으면 (나이 · 회사 차리기처럼 구직활동에 없는 것) 백과사전 '시작하는 법' (CAREER_REQ)
+function guideWhy(s, id) {
+  try { const a = jobApplies(s).find(a => a.trk === id && (!a.show || a.show(s)) && a.why && a.why(s)); if (a) return a.why(s); } catch (e) { }
+  const q = (typeof CAREER_REQ !== 'undefined' && CAREER_REQ[id] || [])[0]; return q ? `${q[0]} · ${q[1]}` : '';
+}
+function guideJobCh(s, d) {
+  const O = guideOffers(s);
+  const C = O.map(o => ({ t: `${guideOfferName(o)} ${o.ok ? '지원' : '회사 보기'}`, inHtml: true, f: s => o.ok ? guideApply(s, o.a.id) : (s.uiOpen = 'apco:' + o.ck, '') }));
+  C.push({ t: '구직활동 열기', f: s => { s.uiOpen = 'applyjob'; return ''; } });
+  C.push({ t: '장래희망 바꾸기', f: s => { s.uiOpen = `guidewish:guide_job:${d.k === 'idle' ? 'again' : d.k}`; return ''; } }); // 켄고 검수: 바꾼 뒤 이 창으로 (오래 쉴 때 창은 다시 세지 않게 again)
+  if (d.k === 'idle') C.push({ t: '앞으로 무직 안내 받지 않기', f: s => { guideSt(s).off = true; return ''; } });
+  C.push({ t: '나중에', f: () => '' });
+  return C;
+}
+//   지원: 그 지원을 다시 찾아 지금 낼 수 있으면 a.run 한 번 (예약 창 ap_gong_due와 같게). 낼 곳이 더 남았으면 창을 다시 줄 세운다
+function guideApply(s, id) {
+  const a = jobApplies(s).find(x => x.id === id);
+  if (!a || !apOk(s, a)) return '지금은 지원할 수 없다.';
+  const r = a.run(s);
+  if (!s.queue.some(q => q.id === 'guide_job') && guideOffers(s).some(o => o.ok)) queueEv(s, 'guide_job', 0, { k: 'again' }, true);
+  return r || '';
+}
+// 고3 진로 점검: 지망마다 (없으면 특기 맞춤 셋) 지금 특기 · 지금 낼 수 있는 곳 수 · 다음 시기 · 이어지는 학과
+function guideCheckHTML(s) {
+  const W = guideWishes(s), L = W.length ? W : guideFit(s).slice(0, 3), A = jobApplies(s);
+  return `<div class="gw-chk">${L.map((id, i) => {
+    const b = guideBestSk(s, id), my = A.filter(a => a.trk === id), n = new Set(my.filter(a => apOk(s, a)).map(a => apKey(a, apCoOf(a)))).size;
+    const T = my.filter(a => !apOk(s, a)).map(a => a.aud || a.gong ? apBookAt(s, a) : a.okWait && a.okWait(s) ? s.cd[a.cdk] : 0).filter(t => t > s.t);
+    const dep = Object.keys(GUIDE_DEPT).find(k => GUIDE_DEPT[k].includes(id));
+    return `<div class="gw-row"><b>${W.length ? `${i + 1}지망` : '특기 맞춤'}</b>${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}<span>${b ? `${SKILLS[b[0]].n} ${b[1]}` : '아직 안 배움'}</span><span>지금 ${n}곳</span><span>${T.length ? `다음 ${ymOfT(s, Math.min(...T)).m}월` : ''}</span><span>${dep ? U.esc(dep) : ''}</span></div>`;
+  }).join('') || '<div class="gw-row">장래희망 없음</div>'}</div>`;
 }
 // ── 회사 창 (구직활동에서 회사를 누르면 — 맨 처음 탭 '구인활동') ──
 //   검색 카드가 있는 회사는 검색 카드 (search.js srCHTML — '회사' · '재정' 탭)를 함께 쓴다. 없는 곳 (대학 · 웹 플랫폼 · 공채 · 무소속)은 이름 머리와 '구인활동' 하나
@@ -2446,7 +2601,7 @@ function jobAutoApplyHTML(s, own) {
 // 무직 창 (v238): 하는 직업이 하나도 없을 때 직업 활동 칸의 배너(무직 · 학생 · 군 복무)를 누르면 뜬다. 직업 창과 같은 틀에 행동 · 지원 두 탭
 function panelNoJob() {
   const s = S, nj = noJobLabel(s) || ['🧑', '무직'], tab = UI.jobTab === 'act' ? 'act' : 'apply', fresh = tab !== 'apply' && aaFresh(s, 'none').length > 0;
-  const h = `<h2>${nj[0]} ${nj[1]}</h2><p class="p-intro">📝 구직활동에서 직업을 시작할 수 있다. 직업이 생기면 이런 일은 섭외로 들어온다.</p>`
+  const h = `<h2>${nj[0]} ${nj[1]}</h2><p class="p-intro">📝 구직활동에서 직업을 시작할 수 있다. 직업이 생기면 이런 일은 섭외로 들어온다.</p>` + guideNoJobRow(s)
     + `<div class="ap-row pf-tabs">${[['act', '🎬 행동'], ['apply', '📝 지원']].map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${n}${k === 'apply' && fresh ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
   return h + (tab === 'act' ? jobAutoApplyHTML(s, 'none') || `<div class="empty">지금 할 수 있는 일이 없다.</div>` : jobApplyTab(s, 'none'));
 }
@@ -2744,6 +2899,12 @@ function dictLifeHTML(s) {
     ['미달', '다른 곳에 붙었거나 형편이 안 되는 사람은 합격자에 들지 않아서, 지원이 많아도 미달일 수 있다'],
     ['일반고', '집 근처 · 입시 · 학비 없음 · 실기 수업은 없지만 학원 · 혼자 연습은 그대로 할 수 있다'],
     ['시험', '7월 · 12월 기말'],
+    //   v365: 장래희망 · 진로 가이드 (game.js guideSt · events.js hs_wish · hs_guide · college · guide_job)
+    ['장래희망', '고등학교에 들어가면 진로 희망서에 해 보고 싶은 직업을 세 가지까지 적는다 (나중에 정해도 된다). 처음 고를 때는 지금 하는 일이나 어릴 적 꿈이 미리 짚여 있고, \'학과 · 특기 맞춤\' 탭은 내 학과와 잘하는 특기에 맞는 직업 8개까지다. 언제든 구직활동 · 학교 · 무직 창에서 바꿀 수 있다. 장래희망은 추천에만 쓰고 특기 · 재능 · 합격 가능성 · 돈은 바뀌지 않는다'],
+    ['고3 진로 점검', '3학년 3월에 일도 지원 결과도 없으면 한 번 — 지망마다 지금 특기 · 지금 낼 수 있는 곳 · 다음 시기 · 이어지는 학과'],
+    ['졸업 후 진로', '3학년 12월 (다른 창에 밀리면 1~2월) — 대학 7학과 · 졸업 후 취업 도전 (바로 \'취직\' 창) · 대학에 가지 않고 직접 정하기 (일을 하고 있으면 지금 일 계속하기). 장래희망과 이어지는 학과에 지망이 붙는다'],
+    ['취직', '고교 · 대학을 마칠 때 일이 없으면 (지원 결과를 기다리면 그 뒤에), 학교를 마치고 여섯 달 동안 일이 없을 때 (끌 수 있다), 무직 창의 \'취직\'에서 뜬다. 장래희망 (모자라면 잘하는 특기)에 맞는 실제 자리 세 곳까지를 상 · 중 · 하로 — 그 세 곳 안에서 가장 어려운 곳이 상, 가장 쉬운 곳이 하다 (가장 쉬운 곳도 35%가 안 되면 무소속으로 바로 시작하는 일을 하로). 지금 낼 수 있는 곳은 바로 지원하고, 다른 달에 열리는 곳은 회사 창 구인활동에서 예약한다'],
+    ['같은 꿈', '내 학교 창의 같은 반 친구 꿈이 내 장래희망과 같으면 \'같은 꿈\', 넓은 분야 (방송 · 그림)가 겹치면 \'같은 분야\''],
     //   v355: 학교 제휴 (school.js SCH_PA)
     ['제휴', '예고 · 방송영상고 · 만화애니메이션고는 같은 분야의 한국 회사 (음악 기획사 · 배우 · 모델 소속사 · 영상 제작사 · 애니 제작사)와 제휴한다. 예고는 하위 1 · 중위 2 · 상위 3곳, 방송영상고 · 만화애니메이션고는 2 · 3 · 4곳까지, 회사는 소형 1 · 중형 2 · 대형 3곳까지 (내가 세운 회사 · 맡은 회사도). 학교와 회사의 크기는 한 단계 차이까지'],
     ['제휴 찾기', '해마다 1월에 빈 자리와 기간이 끝난 제휴를 두고 학교와 회사가 서로 원하는 짝을 찾는다. 회사는 학교의 명성 · 특색 · 그 학교에서 데려간 연습생을, 학교는 회사의 평판 · 크기 · 헤드헌터 · 돈 사정을 본다. 제휴는 3년마다 다시 살피고, 지금 제휴한 회사가 조금 유리하다'],
@@ -2754,7 +2915,7 @@ function dictLifeHTML(s) {
     //   v361: 교내 연합 오디션 (school.js SCH_AU)
     ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 헤드헌터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 둘 이상의 학교를 맡으면 그만큼 정확도가 떨어진다 (발휘 스카우트가 30 아래면 성장성은 ?). 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
     //   v363: 구직활동 (회사 검색창처럼 — 화면에 있던 풀이 글을 여기로)
-    ['구직활동', `맨 위 직업 목록 (분야마다 묶음)에서 직업을 고르면 그 직업을 시작할 수 있는 회사 종류 탭과 회사만 남는다. 회사 · 자리 이름으로 찾을 수 있고, 크기와 '지금 지원 가능'으로 거른다. 회사를 누르면 그 회사의 구인활동 (공개 오디션 · 공채 · 채용 · 가입 신청 · 투고)이 따로따로 나오고, '회사' · '재정' 탭은 검색 창과 같다. 무소속은 회사 없이 혼자 시작하는 일이다. 지금 지원할 수 없는 곳은 보이지 않는다 — 닫힌 공개 오디션 · 공채와 다시 지원할 날을 기다리는 자리는 다음 달과 함께 보인다. 개그맨 공채는 해마다 3월, 교수 임용은 해마다 10월에 열리고, 전속 성우 공채는 방송사마다 정한 달에 한 번 열린다. 닫힌 공채는 구인활동에서 예약할 수 있고, 같은 달에 서로 다른 공채에는 각각 지원할 수 있다. 그 밖의 채용은 수시라 달에 관계없이 지원하고, 같은 회사의 같은 자리에 다시 지원하려면 지원한 달부터 6개월을 기다린다 (붙거나 그만둬도 다시 세지 않는다). 수시는 예약할 수 없다. 직업은 ${JOB_CAP}개까지 같이 할 수 있다.`],
+    ['구직활동', `맨 위 직업 목록 (분야마다 묶음)에서 직업을 고르면 그 직업을 시작할 수 있는 회사 종류 탭과 회사만 남는다. 회사 · 자리 이름으로 찾을 수 있고, 크기와 '지금 지원 가능'으로 거른다. 맨 위 장래희망 단추를 누르면 그 직업으로 거르고, 장래희망 자리는 \'N지망\'을 달고 앞에 선다. 회사를 누르면 그 회사의 구인활동 (공개 오디션 · 공채 · 채용 · 가입 신청 · 투고)이 따로따로 나오고, '회사' · '재정' 탭은 검색 창과 같다. 무소속은 회사 없이 혼자 시작하는 일이다. 지금 지원할 수 없는 곳은 보이지 않는다 — 닫힌 공개 오디션 · 공채와 다시 지원할 날을 기다리는 자리는 다음 달과 함께 보인다. 개그맨 공채는 해마다 3월, 교수 임용은 해마다 10월에 열리고, 전속 성우 공채는 방송사마다 정한 달에 한 번 열린다. 닫힌 공채는 구인활동에서 예약할 수 있고, 같은 달에 서로 다른 공채에는 각각 지원할 수 있다. 그 밖의 채용은 수시라 달에 관계없이 지원하고, 같은 회사의 같은 자리에 다시 지원하려면 지원한 달부터 6개월을 기다린다 (붙거나 그만둬도 다시 세지 않는다). 수시는 예약할 수 없다. 직업은 ${JOB_CAP}개까지 같이 할 수 있다.`],
     //   v362: 공개 오디션 시기 (game.js AUD_PM · audWhy · npc.js tpAudRound)
     ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다. 공개 오디션의 한 달 한 곳은 개그맨 · 전속 성우 공채와 교수 임용에는 걸리지 않는다. 닫힌 공개 오디션은 회사 창 \'구인활동\'에서 예약할 수 있다 (그달 이미 다른 곳에 냈으면 그 회사의 다음 회차도). 같은 회사는 한 회차에 한 자리만. 예약한 달이 되면 진행이 멈추고 지원할지 묻는다 — 같은 달 예약이 여럿이면 한 창에서 한 곳만 고른다. 지원하거나 \'이번엔 안 함\'을 고르면 예약은 끝나고, 회사가 문을 닫으면 풀린다.'],
     ['기업 오디션', '내 회사가 여는 일반 오디션은 분야마다 6개월에 한 번 (달은 아무 때나). 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
@@ -4166,6 +4327,28 @@ document.addEventListener('click', e => {
   if (t.dataset.apty) { apF().ty = t.dataset.apty; renderPanel(); $('#pcard').scrollTop = 0; return; }
   if (t.dataset.apszf != null) { apF().sz = t.dataset.apszf; renderPanel(); return; }
   if (t.dataset.apnow != null) { apF().now = !apF().now; renderPanel(); return; }
+  // v365: 장래희망 고르기 (사건 창 hs_wish — 고르는 중인 것은 그 창의 d · 장래희망 창 — UI.gwSel)
+  if (t.dataset.gwj != null || t.dataset.gwt != null) {
+    const ev = S && S.pending && S.pending.id === 'hs_wish' && t.closest('#mcard') ? S.pending.d : null;
+    if (ev) { if (t.dataset.gwj != null) ev.sel = guideToggle(ev.sel || [], t.dataset.gwj); else ev.tab = t.dataset.gwt; showEvent(); return; }
+    if (!Array.isArray(UI.gwSel)) UI.gwSel = guidePreset(S).slice();
+    if (t.dataset.gwj != null) guideToggle(UI.gwSel, t.dataset.gwj); else UI.gwTab = t.dataset.gwt; renderPanel(); return;
+  }
+  if (t.dataset.gwopen != null) { guideWishOpen(t.dataset.gwopen); return; }
+  if (t.dataset.gwok != null || t.dataset.gwno != null) {
+    if (t.dataset.gwok != null) { guideSetWish(S, UI.gwSel || []); save(S); }
+    const fr = UI.gwFrom, re = UI.gwRe; UI.gwSel = null; UI.gwFrom = ''; UI.gwRe = null;
+    if (re && !S.ended) { closePanel(); fireEvent(S, re.id, re.k ? { k: re.k } : {}); UI.minimized = false; render(); if (S.pending) showEvent(); return; } // 고3 진로 점검 · 취직 창에서 왔으면 바뀐 장래희망으로 그 창을 다시
+    if (fr) openPanel(fr); else closePanel(); render(); return;
+  }
+  if (t.dataset.gwclr != null) { UI.gwSel = []; renderPanel(); return; }
+  if (t.dataset.gwgo) {
+    const id = t.dataset.gwgo, F = apF(), X = apItems(S).filter(x => x[0].trk === id), x = X.find(x => apOk(S, x[0])) || X[0];
+    if (!x) { toast(guideWhy(S, id) || `지금 지원할 수 있는 ${guideNm(id)} 자리가 없다`); return; }
+    Object.assign(F, { job: x[0].g || '기타', ty: x[1].tab, q: '', sz: '', now: false, dd: false }); UI.apCard = null; renderPanel(); return;
+  }
+  if (t.dataset.gwjob != null) { closePanel(); fireEvent(S, 'guide_job', { k: 'me' }); UI.minimized = false; showEvent(); return; } // 내려 둔 창이 있어도 보이게 (켄고 검수) // 떠 있던 창은 줄 맨 앞으로 (fireEvent — 다른 창 단추와 같게)
+  if (t.dataset.gwon != null) { guideSt(S).off = false; renderPanel(); return; }
   if (t.dataset.apco) { UI.apY = $('#pcard').scrollTop; UI.apCard = t.dataset.apco; UI.apCt = 'h'; renderPanel(); $('#pcard').scrollTop = 0; return; }
   if (t.dataset.apback != null) { UI.apCard = null; renderPanel(); const y = UI.apY || 0; $('#pcard').scrollTop = y; requestAnimationFrame(() => { $('#pcard').scrollTop = y; }); return; }
   if (t.dataset.apct) { UI.apCt = t.dataset.apct; renderPanel(); return; }

@@ -77,6 +77,80 @@ function fanGrowW(s, v) { const r = v / Math.max(1, totalFans(s)); return r >= 1
 function everWorked(s) { return Object.keys(s.tracks || {}).some(id => { const t = s.tracks[id]; return !!t && !!t.st && t.st !== 'none'; }); }
 function trackOn(s, id) { const t = s.tracks[id]; return !!t && t.st !== 'none' && t.st !== 'ended'; }
 function anyTrackActive(s) { return CAREER_IDS.some(id => CAREERS[id] && trackOn(s, id)); }
+
+// ───── v365: 장래희망 · 진로 가이드 (기획-v365.md) ─────
+// 사용자 (2026-12-16): "뭘 해야 할 지 감도 안 오는 사람들을 위해 가이드성 이벤트(고등학교 졸업 후에 무직이면 대학교 VS 취업을 선택시키고 취업 선택 시 특기에 맞춰서 취직처 3개 정도를 난이도 상/중/하로 보여준다든지)가 좀 많이 필요할 거 같음"
+//   · "고등학교 입학 직후에 장래희망 한 3개쯤 선택하게 해줘야 될 거 같음. 그거 기반으로 추천하게"
+// s.guide (플레이어만 — 세계 사람에게는 없다. 자녀로 이어 하면 새로):
+//   wish 1~3지망 (CAREER_PLAN id) · set 장래희망 창에 답했는지 ('나중에 정하기'도) · ms 처음 정한 것을 인생 기록에 남겼는지 · exp 중학교 진로 체험실
+//   route 고3 '졸업 후 진로'에서 고른 길 (uni 대학 합격 · fail 떨어짐 · work 취업 도전 · self 대학은 안 감 · stay 지금 일 계속)
+//   post 졸업 안내를 기다림 ('hs' · 'uni' — 결과를 기다리는 동안은 남겨 두고, 직업 · 대학이 생기거나 '취직' 창을 띄우면 비운다)
+//   idle · idleT 연속 무직 달 · 마지막으로 센 달 · idleDone 이번 무직에 '취직' 창을 띄웠는지 (일을 가지면 다시) · off 오래 쉴 때 띄우지 않기
+// 장래희망은 추천에만 쓴다: 특기 · 재능 · 합격 가능성 · 돈은 바뀌지 않는다
+function guideNew() { return { wish: [], set: 0, ms: 0, exp: '', route: '', post: '', idle: 0, idleT: -1, idleDone: 0, off: false }; }
+function guideSt(s) { const g = s.guide || (s.guide = guideNew()), d = guideNew(); for (const k in d) if (g[k] == null) g[k] = d[k]; if (!Array.isArray(g.wish)) g.wish = []; return g; }
+// 직업마다 추천에 보는 특기 (실제 지원 조건 · 합격 식은 직업 파일 그대로 — 여기는 '어느 직업이 내 특기와 맞나'만)
+const GUIDE_JOB = {
+  idol: ['vocal', 'dance', 'rap'], band: ['guitar', 'bass', 'drum', 'keyboard', 'vocal'], solo: ['vocal', 'rap', 'dance'], player: ['guitar', 'bass', 'piano', 'keyboard', 'drum'],
+  dancer: ['dance'], actor: ['acting'], variety: ['variety'], youtube: ['variety', 'game', 'edit'], vidol: ['vocal', 'variety', 'game'], model: ['acting'], voice: ['acting', 'vocal'],
+  composer: ['compose', 'piano'], lyricist: ['lyric'], producer: ['compose', 'vocal'], anr: ['scout', 'compose'], trainer: ['vocal', 'dance', 'guitar', 'piano', 'edu'],
+  marketer: ['variety', 'edit', 'study'], translator: ['en', 'jp'], director: ['direct', 'script'], writer: ['script'], webtoon: ['art', 'script'], webnovel: ['script', 'lyric'],
+  illust: ['art'], prof: ['study', 'edu'], tutor: ['study', 'edu', 'en', 'jp'], editor: ['edit'], acttrainer: ['acting', 'edu'], animator: ['art'], adir: ['direct', 'art'], agency: ['biz', 'scout'],
+};
+// 초등학교 '장래희망 발표'에 적은 말 → 직업 (딱 맞는 말만 — '작가' · '감독'처럼 여럿을 가리키는 말은 고르지 않는다)
+const GUIDE_ALIAS = {
+  '가수': 'solo', '솔로 가수': 'solo', '아이돌': 'idol', '밴드': 'band', '배우': 'actor', '탤런트': 'actor', '영화배우': 'actor', '개그맨': 'variety', '개그우먼': 'variety', '코미디언': 'variety', '예능인': 'variety',
+  '유튜버': 'youtube', '스트리머': 'youtube', '버튜버': 'youtube', '모델': 'model', '성우': 'voice', '댄서': 'dancer', '안무가': 'dancer', '작곡가': 'composer', '작사가': 'lyricist', '프로듀서': 'producer',
+  '피아니스트': 'player', '기타리스트': 'player', '드러머': 'player', '영화감독': 'director', '드라마 감독': 'director', '시나리오 작가': 'writer', '드라마 작가': 'writer', '웹툰 작가': 'webtoon', '만화가': 'webtoon',
+  '웹소설 작가': 'webnovel', '소설가': 'webnovel', '일러스트레이터': 'illust', '교수': 'prof', '선생님': 'tutor', '강사': 'tutor', '번역가': 'translator', '통역사': 'translator', '편집자': 'editor',
+  '애니메이터': 'animator', '마케터': 'marketer', '사장': 'agency', '사업가': 'agency', 'CEO': 'agency', '기획사 사장': 'agency',
+};
+// 고3 '졸업 후 진로'의 학과 → 이어지는 직업 (추천 꼬리표만 — 합격 가능성 · 순서는 그대로)
+const GUIDE_DEPT = {
+  '실용음악과': ['idol', 'band', 'solo', 'player', 'composer', 'producer', 'trainer'], '연극영화과': ['actor', 'model', 'acttrainer', 'director'], '방송연예과': ['variety', 'voice', 'youtube', 'vidol'],
+  '영상학과': ['editor', 'director', 'adir'], '문예창작과': ['writer', 'lyricist', 'webnovel', 'webtoon'], '경영학과': ['agency', 'anr', 'marketer'], '일반 대학': ['translator', 'tutor', 'prof'],
+};
+function guideNm(id) { const c = CAREER_PLAN.find(x => x.id === id); return c ? c.n.replace(/ \(.*\)$/, '') : id; }
+function guideWishes(s) { const W = []; for (const id of guideSt(s).wish) if (CAREERS[id] && !W.includes(id)) W.push(id); return W.slice(0, 3); }
+function guideRank(s, id) { return guideWishes(s).indexOf(id) + 1; }
+//   정하기 (처음 정한 것만 인생 기록에 — 바꿀 때는 지금 값만)
+function guideSetWish(s, W) {
+  const g = guideSt(s), L = []; for (const id of W || []) if (CAREERS[id] && !L.includes(id)) L.push(id);
+  g.wish = L.slice(0, 3); g.set = 1;
+  if (g.wish.length && !g.ms) { g.ms = 1; milestone(s, `장래희망을 ${g.wish.map((id, i) => `${i + 1}지망 ${guideNm(id)}`).join(' · ')}로 정했다.`); }
+}
+//   지금 하는 직업 (연습생은 그 목표 — 밴드 · 솔로 연습생은 band · solo)
+function guideActive(s) { return CAREER_IDS.filter(id => CAREERS[id] && trackOn(s, id)).map(id => id === 'idol' && typeof idolIsBand === 'function' && idolIsBand(s) ? 'band' : id === 'idol' && typeof idolIsSoloTr === 'function' && idolIsSoloTr(s) ? 'solo' : id); }
+//   처음 고를 때 미리 짚어 둘 것: 정해 둔 것 → 지금 하는 직업 → 초등학교 때 적은 꿈 (딱 맞는 말만)
+function guidePreset(s) {
+  const W = guideWishes(s); if (W.length) return W;
+  const A = guideActive(s); if (A.length) return [A[0]];
+  const dr = String(s.flags.dream || '').trim().replace(/\s+/g, ' '), c = GUIDE_ALIAS[dr] || (CAREER_PLAN.find(x => guideNm(x.id) === dr) || {}).id;
+  return c && CAREERS[c] ? [c] : [];
+}
+//   고등학생 (자녀로 이어 할 때는 hsIn이 없고 학교 이름 edu.hs만 있다 — 켄고 검수)
+function guideInHs(s) { const y = schoolYear(s); return !s.edu.graduated && y >= 10 && y <= 12 && (!!s.edu.hsIn || !!s.edu.hs); }
+//   대학에 붙어 입학을 기다리거나 다니는 중
+function guideUni(s) { const u = s.edu && s.edu.uni; return !!u && !u.done && s.t < (u.end || 0); }
+//   지원 결과를 기다리는지: 구직 지원 (JOB_APPLY)이 줄 세운 사건 · 띄운 창 (d.jr — gateApplies가 단다) · 살아 있는 예약
+function guideWaiting(s) { const jr = q => !!(q && q.d && q.d.jr); return s.queue.some(jr) || jr(s.pending) || (s.apBook || []).some(b => b.at >= s.t && apBookLive(b)); }
+//   한 달에 한 번 (pickEvent 앞): 졸업 안내 · 오래 쉴 때 '취직' 창을 줄 세운다
+//   jr가 붙은 창에서 고른 것이 새로 줄 세운 사건 · 띄운 창에 jr를 잇는다 (choose · autoEvs)
+//   일을 갖게 됐으면 잇지 않는다 (기다림은 무직일 때만 뜻이 있다 — 붙은 뒤 경력 내내 이어지지 않게) · 밀려난 창 (re)은 빼고 (조언자)
+function guideJrKeep(s, Q0) { if (guideActive(s).length) return; for (const q of s.queue) if (!Q0.has(q) && !q.re && q.d && typeof q.d === 'object') q.d.jr = 1; if (s.pending && s.pending.d && typeof s.pending.d === 'object') s.pending.d.jr = 1; }
+function guideMonth(s) {
+  const g = guideSt(s);
+  if (g.idleT === s.t) return; g.idleT = s.t;
+  const act = guideActive(s).length > 0, uni = guideUni(s), wait = guideWaiting(s);
+  if (act) g.idleDone = 0;
+  if (g.post && (act || uni)) g.post = '';
+  //   고교 졸업 안내는 '졸업 후 진로' (college)에 답한 뒤에 (2월로 밀린 college보다 먼저 뜨지 않게 — 이달 아직 뜰 수 있거나 줄 · 창에 있으면 기다린다. 못 뜨고 지나갔으면 그냥)
+  const colOk = g.post !== 'hs' || !!g.route || !EVENTS.college || !(hasQ(s, 'college') || (!s.done.college && evAvail(s, EVENTS.college)));
+  if (g.post && !s.army && !wait && colOk) queueEv(s, 'guide_job', 0, { k: g.post });
+  const idle = !act && !uni && !wait && !s.army && age(s) >= 19 && !!s.edu.graduated;
+  g.idle = idle ? g.idle + 1 : 0;
+  if (idle && g.idle >= 6 && !g.idleDone && !g.off && !g.post) queueEv(s, 'guide_job', 0, { k: 'idle' });
+}
 function isDorm(s) { return CAREER_IDS.some(id => CAREERS[id] && CAREERS[id].dorm && CAREERS[id].dorm(s, s.tracks[id])); }
 function access(s) { return isDorm(s) ? 1 : REGION_BY[s.region].access; }
 function mom(s) { return s.family.mom ? s.people[s.family.mom] : null; }
@@ -362,6 +436,8 @@ function gateApplies() {
     a.why = s => s.hiatus ? `자숙 중이다 (${s.hiatus.left}개월 남음)` : pg(s) ? matWhy(s) : jb(s) || (au && (!ok || ok(s)) ? audWhy(s, au) : gg && (!ok || ok(s)) ? gongWhy(s, a) : ckOnly(s) ? `다시 지원: ${ymOfT(s, s.cd[ck]).m}월` : why ? why(s) : '');
     //   v364: 공채에 지원하면 (구직활동 · 예약 창 어디서든) 그 자리 예약은 끝난다
     if (gg) { const run = a.run; a.run = function (s) { const r = run.call(a, s); apGongUse(s, a.id); return r; }; }
+    //   v365: 구직 지원이 줄 세운 사건 · 띄운 창에 jr (지원 결과를 기다리는 중 — guideWaiting: 졸업 · 오래 쉴 때 '취직' 창을 결과가 나올 때까지 미룬다)
+    if (job) { const run = a.run; a.run = function (s) { const Q0 = new Set(s.queue), p0 = s.pending, r = run.call(a, s); for (const q of s.queue) if (!Q0.has(q) && !q.re && q.d && typeof q.d === 'object') q.d.jr = 1; if (s.pending && s.pending !== p0 && s.pending.d && typeof s.pending.d === 'object') s.pending.d.jr = 1; return r; }; }
   }
 }
 // 지금부터 m개월 뒤가 몇 년 몇 월인지
@@ -1310,7 +1386,9 @@ function choose(s, i) {
   if (!c || (c.ok && !c.ok(s))) return;
   s.pending = null;
   const jf0 = totalFans(s), lt = p.tok || (p.d && p.d._lt) || U.uid();
+  const jr = !!(p.d && p.d.jr), Q0 = jr ? new Set(s.queue) : null;
   let r; CH_RAND = 0; ledPush(s, p.id, p.d); try { r = skMerge(c.f ? c.f(s, p.d) : ''); } finally { ledPop(s, lt, r); }
+  if (jr) guideJrKeep(s, Q0); // v365
   const unc = CH_RAND > 0;
   jfAdd(s, evJobOf(s, p.id, p.d), totalFans(s) - jf0);
   applyLocks(s);
@@ -1393,8 +1471,9 @@ function autoEvs(s) {
     try { tx = ev.text ? ev.text(s, d) : ''; hh = ev.html && !ev.autoNoHtml ? ev.html(s, d) : ''; } catch (e) { }
     const k0 = learnedSkills(me(s)).length, e0 = evalSnap(s), dv0 = EV_E0 && EV_E0.id === p.id ? EV_E0.dv : [];
     s.pending = null;
-    const jf0 = totalFans(s), lt = p.tok || (d && d._lt) || U.uid();
+    const jf0 = totalFans(s), lt = p.tok || (d && d._lt) || U.uid(), jr = !!(d && d.jr), Q0 = jr ? new Set(s.queue) : null;
     let r; ledPush(s, p.id, d); try { r = skMerge(c.f ? c.f(s, d) : ''); } finally { ledPop(s, lt, r || (ev.noCh ? tx : '')); }
+    if (jr) guideJrKeep(s, Q0); // v365
     jfAdd(s, evJobOf(s, p.id, d), totalFans(s) - jf0);
     const dv = dvAdd(dv0, evalDiff(e0, evalSnap(s))).filter(([k]) => !(/→/.test(r || '') && / 평가$/.test(k)));
     applyLocks(s);
@@ -1735,6 +1814,7 @@ function tick(s) {
   dormCheck(s);
   parEquipMonth(s);
   if (!s.army) { actAutoMonth(s); lifeAutoMonth(s); coMeetMonth(s); if (typeof ceoOfferMonth === 'function') ceoOfferMonth(s); if (typeof pfInvMaybe === 'function') pfInvMaybe(s); }
+  try { guideMonth(s); } catch (e) { console.warn('진로 안내를 건너뛴다', e); } // v365: 졸업 · 오래 쉴 때 '취직' 창 (pickEvent가 이달 줄에서 꺼낸다)
   PULL_MID = false;
   pickEvent(s);
   apBookMonth(s); // v363: 공개 오디션 예약 (v364: 공채도 — 지난 것 · 문 닫은 곳 지우기 · 이달 예약이면 묻는 창) — pickEvent 뒤 (그달 무작위 사건을 건너뛰지 않게 · 줄 선 차례대로 pullNow가 그달 안에 꺼낸다)
@@ -1760,7 +1840,7 @@ function onSchoolMonth(s) {
   if (!e.graduated && (y > 12 || (y === 12 && m === 1))) {
     //   v310: 학교 기록이 있으면 학교 · 학과 이름으로 (school.js 졸업 소식은 졸업 수석만)
     const gx = typeof meSchNow === 'function' ? meSchNow(s) : null;
-    e.graduated = true; addLog(s, gx ? `${josa(`${gx.sc.n} ${gx.D.d.n}`, '을를')} 졸업했다.` : '고등학교를 졸업했다.');
+    e.graduated = true; guideSt(s).post = 'hs'; addLog(s, gx ? `${josa(`${gx.sc.n} ${gx.D.d.n}`, '을를')} 졸업했다.` : '고등학교를 졸업했다.');
     // 부모님 돈으로 다니던 학원은 끊긴다 (피드백 24). 다시 다니려면 내 돈으로
     const cut = s.slots.filter(sl => sl.lesson && sl.payer === 'family' && actInfo(sl.act).les).map(sl => { sl.lesson = false; return actInfo(sl.act).les.n.split(' (')[0]; });
     if (cut.length) addLog(s, `부모님이 이제 학원비는 알아서 내라고 하셨다. ${josa([...new Set(cut)].join('·'), '을를')} 그만뒀다.`);
@@ -2077,7 +2157,7 @@ function bodyMonth(s) {
   }
 }
 // 대학 졸업: 4년이 지나면 알려 준다
-function uniMonth(s) { const u = s.edu.uni; if (u && !u.done && s.t >= u.end) { u.done = true; queueEv(s, 'uni_grad', 0, {}, true); } }
+function uniMonth(s) { const u = s.edu.uni; if (u && !u.done && s.t >= u.end) { u.done = true; guideSt(s).post = 'uni'; queueEv(s, 'uni_grad', 0, {}, true); } }
 function armyMonth(s) {
   // 입대할 때 끊기는 지속 관리 (v129). 이미 복무 중이던 예전 세이브도 여기서 끊는다 (v130)
   for (const id in s.subs || {}) if (s.subs[id] && SUBS[id] && !SUBS[id].kids) delete s.subs[id];
@@ -2121,6 +2201,7 @@ function blankState() {
     money: 0, debt: 0, earned: 0, jobEarn: {}, jobEarn0: 0, everSuccess: false, peak: { fans: 0, money: 0 }, yinc: {},
     mon: { inc: 0, exp: 0, ent: 0, items: {} }, lastMon: null, pending: null, ended: null, gen: 1, inbox: [], projects: [],
     apSeen: {}, careerLog: [], carOn: {}, cmast: {}, clTr: 1, tier7: true, jobCold: {}, v258: 1, v259: 1, expM: {}, v263: 1,
+    guide: guideNew(), // v365: 장래희망 · 진로 가이드 (guideSt)
   };
 }
 function newLife() {

@@ -409,7 +409,7 @@ E({
   cond: s => age(s) >= 13 && schoolYear(s) >= 7 && schoolYear(s) <= 9,
   init(s, d) { d.o = fitPick(s, JOB_EXPS.filter(x => jobExpNew(s, x).length), 4).map(x => x[0]); if (!d.o.length) d.skip = true; },
   text: () => '진로 체험의 날, 학교에서 청소년 직업 체험관에 갔다. 체험실 한 곳을 골라 하루 동안 그 일을 해 볼 수 있다.',
-  ch: (s, d) => jobExpCh(s, d, JOB_EXPS, x => `진로 체험의 날에 ${x[0]} 체험을 했다. ${x[2]}`, '진로 체험의 날, 이것저것 구경만 하고 왔다.'),
+  ch: (s, d) => jobExpCh(s, d, JOB_EXPS, x => { guideSt(s).exp = x[0]; return `진로 체험의 날에 ${x[0]} 체험을 했다. ${x[2]}`; }, '진로 체험의 날, 이것저것 구경만 하고 왔다.'), // v365: 체험실 이름을 남긴다 (고1 장래희망 창)
 });
 // 고등학교 동아리 (v117: 중학교에서 옮겼다): 특기마다 하나씩 (공부는 귀가부도 된다)
 // 들어간 동아리의 특기는 고등학교 다니는 동안 CLUB_MULT배 빨리 는다 (학과 · 장비와 곱한다, schoolBonus)
@@ -521,6 +521,24 @@ E({
     return (K.length && !K.some(k => has(me(s), k)) ? learnMe(s, K[0]) : '') + fx(s, { stress: -6 });
   } }],
 });
+// ───── v365: 장래희망 · 진로 가이드 (game.js guideSt · ui.js guideWishHTML · guideJobHTML — 기획-v365.md) ─────
+// 고등학교에 다니는데 아직 장래희망 창에 답하지 않았으면 한 번 (보통 고1 3월 — 반 배정 뒤. 자녀로 이어 할 때도). 1~3지망 · '나중에 정하기'
+//   고르는 중인 것은 d.sel · 분야 탭은 d.tab (창 안 직업 칸을 누르면 바뀐다 — ui.js data-gwj)
+E({
+  id: 'hs_wish', fixed: true, once: true, keepPop: true, wide: true, cat: '학교', title: '장래희망 정하기',
+  cond: s => guideInHs(s) && !s.army && !guideSt(s).set,
+  init(s, d) { d.sel = guidePreset(s); d.tab = ''; },
+  text: () => '진로 희망서를 받았다.',
+  html(s, d) {
+    const x = typeof meSchNow === 'function' ? meSchNow(s) : null, hr = x ? meSchHr(s, x) : null, act = guideActive(s).length;
+    const say = act ? '현장에서 일하고 있지만 진로 희망서는 따로 받았다.' : hr ? `${srNm(hr)} 선생님이 진로 희망서를 나눠 주었다. "아직 막연해도 좋으니 해 보고 싶은 일 세 가지만 적어 내렴."` : '입학 첫 달, 진로 희망서를 받았다. 해 보고 싶은 일을 세 가지까지 적어 낸다.';
+    return `<div class="m-text">${U.esc(say)}</div>` + guideWishHTML(s, d.sel || [], d.tab, true);
+  },
+  ch: (s, d) => [
+    { t: '이대로 정한다', ok: () => !!(d.sel && d.sel.length), f: s => { guideSetWish(s, d.sel); const W = guideWishes(s); return `장래희망을 ${W.map((id, i) => `${i + 1}지망 ${guideNm(id)}`).join(' · ')}로 적어 냈다.`; } },
+    { t: '나중에 정하기', f: s => { guideSt(s).set = 1; return '진로 희망서를 비워서 냈다.'; } },
+  ],
+});
 E({
   // v219: 방학 달(1 · 7 · 8월)에만, 이미 직업(연습생은 빼고)이 있으면 나오지 않는다
   id: 'first_job', once: true, p: 0.15, cat: '학창 시절', title: '첫 아르바이트',
@@ -531,11 +549,27 @@ E({
     { t: '방학엔 쉰다', f: s => '방학 내내 푹 쉬었다.' + fx(s, { stress: -5 }) },
   ],
 });
+// v365: 고3 3월 진로 점검 — 일도 지원 결과도 없는 학생에게만 한 번. 지망마다 지금 특기 · 지금 낼 수 있는 곳 · 다음 시기 · 이어지는 학과 (ui.js guideCheckHTML)
 E({
-  id: 'college', fixed: true, once: true, cat: '진학', title: '수능과 대학',
+  id: 'hs_guide', fixed: true, once: true, keepPop: true, wide: true, cat: '학교', title: '고3 진로 점검',
+  cond: s => schoolYear(s) === 12 && calM(s) === 2 && guideInHs(s) && !s.army && !guideActive(s).length && !guideWaiting(s),
+  text: () => '마지막 학년이 시작됐다.',
+  html(s) {
+    const x = typeof meSchNow === 'function' ? meSchNow(s) : null, hr = x ? meSchHr(s, x) : null;
+    const say = hr ? `${srNm(hr)} 선생님이 출석부를 덮었다. "마지막 학년이다. 적어 둔 장래희망, 지금 실력으로 어디까지 닿는지 짚어 보고 가자."` : '마지막 학년이 시작됐다. 적어 둔 장래희망을 다시 짚어 본다.';
+    return `<div class="m-text">${U.esc(say)}</div>` + guideCheckHTML(s);
+  },
+  ch: () => [
+    { t: '구직활동 열기', f: s => { s.uiOpen = 'applyjob'; return ''; } },
+    { t: '장래희망 바꾸기', f: s => { s.uiOpen = 'guidewish:hs_guide'; return ''; } }, // 바꾼 뒤 점검 창을 다시 (켄고 검수)
+    { t: '확인', f: () => '' },
+  ],
+});
+E({
+  id: 'college', fixed: true, once: true, cat: '진학', title: '졸업 후 진로', wide: true, card: 'col-card', // v365: 대학 · 취업 · 직접 정하기를 한 창에서 (예전 이름 '수능과 대학') · 고를 것이 아홉이라 두 줄로 (한 화면에)
   // 수능은 11월, 결과를 보고 대학을 고르는 건 12월 (v117 학사 일정). 다른 창에 밀리면 1~2월에
   cond: s => schoolYear(s) === 12 && (calM(s) === 11 || calM(s) <= 1),
-  text: s => `수능이 끝났다. 학업 ${lvi(me(s), 'study')}레벨. 대학에 갈까?` + (s.wealth >= 5 ? '\n\n등록금은 부모님이 내 주신다.' : `\n\n집 형편상 등록금은 학자금 대출(매달 ${fmtWon(70e4)}씩 빚)로 내야 한다.`),
+  text: s => `수능이 끝났다. 학업 ${lvi(me(s), 'study')}레벨. 대학에 갈까, 바로 일을 구할까?` + (guideActive(s).length ? `\n\n지금 하는 일: ${guideActive(s).map(guideNm).join(' · ')}` : '') + (guideWishes(s).length ? `\n장래희망: ${guideWishes(s).map((id, i) => `${i + 1}. ${guideNm(id)}`).join(' · ')}` : '') + (s.wealth >= 5 ? '\n\n등록금은 부모님이 내 주신다.' : `\n\n집 형편상 등록금은 학자금 대출(매달 ${fmtWon(70e4)}씩 빚)로 내야 한다.`),
   ch(s) {
     const best = ks => Math.max(...ks.map(k => stageLv(s, k)));
     // 마지막 숫자: 또래 기준(18세 24레벨쯤)보다 얼마나 더 해야 하는지. 학업은 학교 수업만으로도 조금씩 오르니 기준을 따로 낮춘다
@@ -552,7 +586,14 @@ E({
         : schoolP(s, stageLv(s, 'study'), n === '경영학과' ? -3 : -6, 0.03);
       return { t: n, h: `합격 가능성 ${pct(pp)} · 4년 동안 ${b.map(k => SKILLS[k].n).join('·')} 연습이 빨리 는다`, f: s => { if (U.chance(pp)) { const st = s.t + (14 - calM(s)) % 12; s.edu.uni = { n, bonus: b, st, end: st + 48 }; milestone(s, `${n}에 합격했다.`); const used = admitSkill(s, b, has(me(s), 'study') && off != null ? 'study' : core); return (off != null && used !== 'study' ? `${n}에 ${SKILLS[used].n} 실기로 합격했다!` : `${n}에 합격했다!`) + learnMe(s, used) + (b.includes('direct') && !has(me(s), 'direct') ? learnMe(s, 'direct') : '') + fx(s, { stress: -6 }); } return `${n}에 떨어졌다. 재수는 하지 않기로 했다.` + fx(s, { stress: 6 }); } };
     });
-    o.push({ t: '대학은 가지 않는다', f: () => '대학에 가지 않기로 했다.' });
+    //   v365: 장래희망과 이어지는 학과에 'N지망' (합격 가능성 · 순서는 그대로) · 고른 길 (guide.route) · 일이 없으면 '졸업 후 취업 도전' (바로 '취직' 창)
+    const W = guideWishes(s), act = guideActive(s).length;
+    for (const c of o) {
+      const r = W.findIndex(id => (GUIDE_DEPT[c.t] || []).includes(id)) + 1; if (r) { c.h = `${r}지망 ${guideNm(W[r - 1])} · ${c.h}`; c.rec = true; }
+      const f0 = c.f; c.f = s => { const x = f0(s); guideSt(s).route = guideUni(s) ? 'uni' : 'fail'; return x; };
+    }
+    if (!act) o.push({ t: '졸업 후 취업 도전', f: s => { guideSt(s).route = 'work'; queueEv(s, 'guide_job', 0, { k: 'work' }); return '대학에 가지 않고 졸업하면 바로 일을 구하기로 했다.'; } });
+    o.push(act ? { t: '지금 일 계속하기', f: s => { guideSt(s).route = 'stay'; return '대학에 가지 않고 지금 일을 계속하기로 했다.'; } } : { t: '대학은 가지 않는다', f: s => { guideSt(s).route = 'self'; return '대학에 가지 않기로 했다.'; } });
     return o;
   },
 });
@@ -562,6 +603,24 @@ E({
   cond: s => !!s.edu.uni,
   text: s => `${josa(s.edu.uni.n, '을를')} 졸업했다! 학사모를 던지며 사진을 찍었다.`,
   ch: () => [{ t: '졸업한다', f: s => { milestone(s, `${age(s)}세에 ${josa(s.edu.uni.n, '을를')} 졸업했다.`); return `${josa(s.edu.uni.n, '을를')} 졸업했다.` + fx(s, { stress: -5 }); } }],
+});
+
+// v365: '취직' — 장래희망 (모자라면 잘하는 특기)에 맞는 실제 자리 세 곳까지 상 · 중 · 하 (ui.js guideOffers · guideJobHTML)
+//   d.k: work 고3 '졸업 후 취업 도전' · hs 고교 졸업 · uni 대학 졸업 · idle 여섯 달 무직 · me 무직 창에서 직접 · again 하나 지원한 뒤 다시
+//   카드의 단추는 이 창의 선택지 (inHtml — 아래 줄에는 그리지 않는다). 지원은 그 지원의 a.run 그대로 (예약은 회사 창 '구인활동'에서만 — v363)
+E({
+  id: 'guide_job', keepPop: true, wide: true, cat: '진로', title: '취직', tag: 'career',
+  cond: s => !s.army,
+  init(s, d) {
+    const g = guideSt(s);
+    if (s.army || (!['me', 'again', 'work'].includes(d.k) && guideActive(s).length)) { d.skip = 1; return; }
+    g.post = ''; // 졸업 안내는 이 창으로 끝 (2월에 '취업 도전'으로 이미 열었으면 같은 달 졸업 안내를 또 열지 않는다)
+    if (d.k === 'idle') g.idleDone = 1;
+    g.idle = 0;
+  },
+  text: () => '일자리를 찾아본다.',
+  html: (s, d) => guideJobHTML(s, d),
+  ch: (s, d) => guideJobCh(s, d),
 });
 
 // ════════ 성인: 특기를 새로 배우는 길 ════════

@@ -211,23 +211,30 @@ function apOpenGroups(s, d) {
     if (!a) continue;
     const gn = a.g || `${a.ic || ''} ${a.n}`.trim();
     let g = groups.find(x => x.n === gn);
-    if (!g) groups.push(g = { n: gn, act: ACT_APPLY.includes(a), items: [], p: 0 });
+    if (!g) groups.push(g = { n: gn, act: ACT_APPLY.includes(a), items: [], p: 0, r: 0 });
     g.items.push(a.n);
+    const r = a.trk && typeof guideRank === 'function' ? guideRank(s, a.trk) : 0; if (r && (!g.r || r < g.r)) g.r = r; // v365: 장래희망 (가장 높은 지망)
     let p = 0; try { p = typeof apP === 'function' ? apP(s, a) : 0; } catch (e) { }
     g.p = Math.max(g.p, p || 0);
   }
-  groups.sort((a, b) => b.p - a.p);
+  groups.sort((a, b) => (a.r || 9) - (b.r || 9) || b.p - a.p); // v365: 장래희망과 맞는 곳 먼저 (지망 순)
   for (const g of groups) g.line = g.items.length === 1 ? `· ${g.act ? g.n : `${g.n} — ${g.items[0]}`}` : `· ${g.n} — ${g.items.length}곳 (${g.items.slice(0, 3).join(', ')}${g.items.length > 3 ? ' 등' : ''})`;
   return groups;
+}
+// v365: 장래희망과 맞는 곳이 있으면 머리말 두 줄 ('장래희망과 맞는 곳' · '그 밖의 곳' — 둘 다 있을 때만)
+function apOpenHd(G, i, nl, h) {
+  if (!G.some(g => g.r) || !G.some(g => !g.r)) return '';
+  const t = i === 0 && G[0].r ? '장래희망과 맞는 곳' : !G[i].r && (i === 0 || G[i - 1].r) ? '그 밖의 곳' : '';
+  return !t ? '' : h ? `<div class="apo-h2">${t}</div>` : `${i ? nl : ''}${t}\n`;
 }
 E({
   id: 'ap_open', cat: '📝 지원', title: '새로 지원할 수 있는 곳', tag: 'career', noCh: true,
   cond: s => true,
   // v118 UI D1: 묶음을 합격 가능성(그 묶음에서 가장 높은 곳) 높은 순으로, 가능성은 숫자 없이 막대로만 (html)
-  text(s, d) { return `이제 지원할 수 있는 곳이 생겼다.\n\n${apOpenGroups(s, d).map(g => g.line).join('\n')}`; },
+  text(s, d) { return `이제 지원할 수 있는 곳이 생겼다.\n\n${apOpenGroups(s, d).map((g, i, G) => apOpenHd(G, i, '\n') + g.line).join('\n')}`; },
   html(s, d) {
     const G = apOpenGroups(s, d);
-    return `<div class="apo"><div class="apo-h">이제 지원할 수 있는 곳이 생겼다.</div>${G.map(g => `<div class="apo-r"><span class="apo-n">${U.esc(g.line.slice(2))}</span><span class="apo-bar ${g.p >= 0.6 ? 'hi' : g.p >= 0.25 ? 'mid' : 'lo'}"><i style="width:${Math.max(4, Math.round(g.p * 100))}%"></i></span></div>`).join('')}</div>`;
+    return `<div class="apo"><div class="apo-h">이제 지원할 수 있는 곳이 생겼다.</div>${G.map((g, i) => `${apOpenHd(G, i, '', 1)}<div class="apo-r"><span class="apo-n">${U.esc(g.line.slice(2))}</span><span class="apo-bar ${g.p >= 0.6 ? 'hi' : g.p >= 0.25 ? 'mid' : 'lo'}"><i style="width:${Math.max(4, Math.round(g.p * 100))}%"></i></span></div>`).join('')}</div>`;
   },
   ch: (s, d) => {
     const act = d.ids.some(id => ACT_APPLY.some(a => a.id === id)), job = d.ids.some(id => JOB_APPLY.some(a => a.id === id));

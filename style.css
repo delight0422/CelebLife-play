@@ -2459,3 +2459,42 @@ button.mkc-r:hover { border-color: var(--violet); }
 .aw-li-w { font-size: var(--fs-3); color: var(--ink); text-align: right; }
 .aw-li-w small { font-size: var(--fs-2); color: var(--muted); margin-left: 4px; }
 .aw-nom small { font-weight: 400; opacity: .75; }
+
+/* v365: 장래희망 · 진로 가이드 (ui.js guideWishHTML · guideJobHTML · guideApRow) */
+.gw-rec { display: flex; flex-wrap: wrap; gap: 18px; color: var(--ink2); font-size: var(--fs-2); margin: 2px 0 10px; }
+.gw-slots { display: flex; gap: 10px; margin: 0 0 12px; }
+.gw-slot { flex: 1; display: flex; align-items: center; gap: 10px; border: 1.5px dashed var(--line); border-radius: 14px; padding: 10px 14px; min-height: 50px; color: var(--ink2); }
+.gw-slot.on { border: 1.5px solid var(--violet); background: #f6f2ff; color: var(--ink); }
+.gw-slot b { font-size: var(--fs-1); color: var(--violet); }
+.gw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.gw-job { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--card2); border-radius: 12px; padding: 9px 12px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.gw-job .ic { font-size: 22px; }
+.gw-job .nm, .gw-job .sk { display: block; }
+.gw-job .nm { font-weight: 700; }
+.gw-job .sk { font-size: var(--fs-1); color: var(--ink2); }
+.gw-job.on { border-color: var(--violet); background: #f6f2ff; }
+.gw-job .rk { margin-left: auto; background: var(--violet); color: #fff; border-radius: 999px; width: 24px; height: 24px; display: grid; place-items: center; font-size: var(--fs-1); font-weight: 700; flex: none; }
+.gw-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0 4px; }
+.gw-card { border: 1px solid var(--line); background: var(--card2); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.gw-tags { display: flex; gap: 6px; }
+.gw-t { font-size: var(--fs-1); font-weight: 700; border-radius: 999px; padding: 2px 10px; background: #eee; }
+.gw-t.h { background: #ffe3e3; color: #c0392b; } .gw-t.m { background: #fff1d6; color: #b9770e; } .gw-t.l { background: #e1f5e8; color: #1e8449; } .gw-t.w { background: #efe9ff; color: var(--violet); }
+.gw-co { font-size: var(--fs-4); font-weight: 800; }
+.gw-sub { color: var(--ink2); font-size: var(--fs-2); }
+.gw-p { font-size: var(--fs-3); font-weight: 700; }
+.gw-card .btn { margin-top: auto; }
+.gw-none, .gw-chk { border: 1px solid var(--line); background: var(--card2); border-radius: 14px; padding: 12px 16px; margin: 8px 0 4px; }
+.gw-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.gw-row:last-child { border-bottom: 0; }
+.gw-row b { color: var(--violet); min-width: 64px; }
+.gw-row span { color: var(--ink2); font-size: var(--fs-2); }
+.gw-none > b { display: block; margin-bottom: 6px; }
+.gw-btns { margin-top: 14px; display: flex; justify-content: flex-end; gap: 8px; }
+.ap-wish { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.ap-wish .lb { font-weight: 700; color: var(--ink2); margin-right: 4px; }
+.ap-wish .gw-w { font-weight: 700; }
+.ap-wtag { display: inline-block; margin-left: 8px; font-size: var(--fs-1); font-weight: 700; color: var(--violet); background: #efe9ff; border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+.apo-h2 { font-size: var(--fs-2); font-weight: 700; color: var(--violet); margin: 8px 0 2px; }
+.sch-f .gw-same { font-size: var(--fs-1); font-weight: 700; color: var(--violet); background: #efe9ff; border-radius: 999px; padding: 0 7px; margin-left: 6px; white-space: nowrap; }
+.mcard.col-card .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mcard.col-card .choices .choice { margin: 0; }

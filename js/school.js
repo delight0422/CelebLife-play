@@ -1395,6 +1395,10 @@ function meSchRoleHTML(s, x, on) {
 function meSchStar(t) { const n = t >= 66 ? 5 : t >= 58 ? 4 : t >= 50 ? 3 : t >= 40 ? 2 : 1; return '★'.repeat(n) + '☆'.repeat(5 - n); }
 // 같은 반 사람의 꿈 · 잘하는 특기 (풀 기록 [레벨, 한계] · 진짜 사람 { lv })
 function meSchLv(x, k) { const v = x.sk && x.sk[k]; return v == null ? 0 : Array.isArray(v) ? v[0] : v.lv || 0; }
+// v365: 같은 반 친구의 꿈 (세계 지망생 r.k)이 내 장래희망과 같으면 '같은 꿈' · 넓은 꿈 (방송 · 그림)이면 '같은 분야'
+const SCH_DREAM_JOB = { idol: ['idol', 'solo'], band: ['band'], vt: ['vidol'], act: ['actor'], mdl: ['model'], dnc: ['dancer'], cmp: ['composer', 'player'], lng: ['translator'], bsn: ['agency'] };
+const SCH_DREAM_WIDE = { brd: ['variety', 'voice', 'director', 'editor', 'youtube', 'writer'], drw: ['webtoon', 'illust', 'animator', 'adir'] };
+function schSameDream(s) { const W = guideWishes(s); return r => !r || !W.length ? '' : (SCH_DREAM_JOB[r.k] || []).some(id => W.includes(id)) ? '같은 꿈' : (SCH_DREAM_WIDE[r.k] || []).some(id => W.includes(id)) ? '같은 분야' : ''; }
 function meSchDream(s, r) {
   if (r.ag && AG[r.ag]) return `${AG[r.ag].n} 연습생`;
   const t = { idol: '가수', band: '밴드', vt: '버츄얼' }[r.k] || (TP_OD[r.k] ? TP_OD[r.k].n : '');
@@ -1423,7 +1427,8 @@ function panel_school() {
     + meSchRow('장학금', h[3] ? `${h[3] === 2 ? '전액' : '반액'}${g === 1 ? ' (입학 장학금)' : ''}` : '없음')
     + meSchRow('졸업', `${h[2] + 3}년 2월`)
     + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => { const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }).filter(Boolean).join(' · ') || '없음')) : '') // v355
-    + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다');
+    + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다')
+    + meSchRow('장래희망', `${U.esc(guideWishes(s).map((id, i) => `${i + 1}. ${guideNm(id)}`).join(' · ') || '없음')} <button type="button" class="btn sm ghost" data-gwopen="job">${guideWishes(s).length ? '바꾸기' : '정하기'}</button>`); // v365
   c1 += `<div class="sec-h">📝 시험</div>` + (h[5] && h[6] ? `<div class="sch-big"><div><small>지난 시험 석차</small><b>${h[5]} / ${h[6]}</b><small>${U.esc(D.d.n)}</small></div></div>` : `<p class="hint">아직 본 시험이 없다.</p>`);
   const aw = (p.aw || []).slice().sort((a, b) => b - a);
   c1 += `<div class="sec-h">🏆 상</div>` + (aw.length ? aw.map(c => meSchRow(`${Math.floor(c / 100)}년`, U.esc(srAwLine(c).replace(/^\d+년 /, '')))).join('') : `<p class="hint">아직 받은 상이 없다.</p>`);
@@ -1442,7 +1447,7 @@ function panel_school() {
   // ③ 같은 반
   const St = schStudents(s, sc)[g] || [], cl = St.filter(r => r.hs[1] === h[1] && r.hs[4] === h[4] && r !== p);
   cl.sort((a, b) => { const ta = meSchTop(a, 1)[0], tb = meSchTop(b, 1)[0]; return (tb ? meSchLv(b, tb) : 0) - (ta ? meSchLv(a, ta) : 0); });
-  const fx = (z, me1) => { const T = meSchTop(z, 2), dr = me1 ? '나' : meSchDream(s, z); return `<div class="sch-f${me1 ? ' me' : ''}"><b>${U.esc(srNm(z))}</b>${dr ? ` · ${U.esc(dr)}` : ''}<small>${T.length ? U.esc(T.map(k => `${SKILLS[k].n} ${Math.floor(meSchLv(z, k))}`).join(' · ')) : '&nbsp;'}</small></div>`; };
+  const sd = schSameDream(s), fx = (z, me1) => { const T = meSchTop(z, 2), dr = me1 ? '나' : meSchDream(s, z), sm = me1 ? '' : sd(z); return `<div class="sch-f${me1 ? ' me' : ''}"><b>${U.esc(srNm(z))}</b>${dr ? ` · ${U.esc(dr)}` : ''}${sm ? `<span class="gw-same">${sm}</span>` : ''}<small>${T.length ? U.esc(T.map(k => `${SKILLS[k].n} ${Math.floor(meSchLv(z, k))}`).join(' · ')) : '&nbsp;'}</small></div>`; };
   const c3 = `<div class="sch-box"><h4>👥 같은 반 <span class="n">${cl.length + 1}명</span></h4><div class="sch-fr">${fx(p, true)}${cl.map(z => fx(z)).join('')}</div></div>`;
   return o + `<div class="sch3">${c1}${c2}${c3}</div>`;
 }
