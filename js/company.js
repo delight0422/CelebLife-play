@@ -65,7 +65,9 @@ const CO_GRP_CAP = [0, 2, 3, 8];
 const CO_VGEN_CAP = [0, 2, 4, 10];
 function coGrpCap(t, f) { return (f === 'vidol' ? CO_VGEN_CAP : CO_GRP_CAP)[coTier(t, f)]; }
 // v117 밸런스 B: 연습실 차이를 키웠다 (1.25 · 1.5 · 2 → 1.4 · 1.8 · 2.4)
-const CO_EQ = { n: ['없음', '기본 연습실', '좋은 연습실', '최고급 연습실'], cost: [0, 3000e4, 1e8, 3e8], up: [0, 100e4, 250e4, 600e4], mult: [1, 1.4, 1.8, 2.4] };
+//   v367 큰돈 (사용자 2026-12-16 "사옥과 시설 업그레이드(혹은 처음부터 고급 시설 도입)에는 큰 돈을 들이도록" · 기획-직원개편 '12배쯤'): 들이는 값 3천만 · 1억 · 3억 → 3.6억 · 12억 · 36억.
+//   유지비는 그대로 (사용자 2026-12-17 "둘 다 추천대로" — 원본은 들이는 값만 말했다)
+const CO_EQ = { n: ['없음', '기본 연습실', '좋은 연습실', '최고급 연습실'], cost: [0, 3.6e8, 12e8, 36e8], up: [0, 100e4, 250e4, 600e4], mult: [1, 1.4, 1.8, 2.4] };
 // 연습실 장비 (v166): 내 개인 장비처럼 용도마다 따로 들인다. 그 용도의 특기를 배우는 연습생 · 소속 아티스트가 더 빨리 는다 (단계마다 CO_EQ.mult)
 // 값 · 유지비는 예전 연습실 하나(CO_EQ)에 w를 곱한 것. 연습실은 그룹(모회사 · 자회사)이 같이 쓴다. fs: 그 연습실을 쓰는 회사
 //   v366 (직원 개편 바탕 — 기획-v366.md): 보컬 · 랩 녹음실 → '보컬 · 랩 연습실' (사용자 원본 이름) · 댄스 연습실은 버츄얼도 · 방송 · 게임 장비는 등급 없는 일반 방 '방송 · 게임 스튜디오'(CO_RK.game)로
@@ -94,11 +96,12 @@ function coRoomUp0(r, lv) { const v = CO_EQ.up[lv || 1] * r.w; return v > 0 ? Ma
 // 사옥 규모와 돈 (광역시 city 기준 — coLocRentR): 시작 금액 = 보증금 + 처음 자본금. 다른 입지는 CO_LOC의 rent 배율만큼 (시작 금액은 CO_SEED 아래로 내려가지 않는다)
 //   임대료는 회사 규모가 아니라 사옥 규모 × 입지로 정한다. 사옥 주인 회사가 낸다 (같이 쓰는 회사는 내지 않는다). 분야 배율(CO_OFFICE_F)은 주인 회사 것
 const CO_BLD_W = 4;
+//   v367 큰돈 (기획-직원개편 'v363 어림' 그대로 — 광역시 기준): 소형 2.5억 → 5억 · 중형 7억 → 16억 · 대형 18억 → 50억 (보증금 · 월세도). 꼬마 빌딩은 그대로. 세계 회사도 같은 표 (worldco.js wcoRent)
 const CO_BLD_SIZES = [
   { fl: 2, n: '꼬마 빌딩', start: 1e8, dep: 3000e4, rent: 220e4 },
-  { fl: 3, n: '소형 사옥', start: 2.5e8, dep: 1e8, rent: 600e4 },
-  { fl: 4, n: '중형 사옥', start: 7e8, dep: 3e8, rent: 1800e4 },
-  { fl: 6, n: '대형 사옥', start: 18e8, dep: 8e8, rent: 4400e4 },
+  { fl: 3, n: '소형 사옥', start: 5e8, dep: 2e8, rent: 1000e4 },
+  { fl: 4, n: '중형 사옥', start: 16e8, dep: 6e8, rent: 3600e4 },
+  { fl: 6, n: '대형 사옥', start: 50e8, dep: 20e8, rent: 1.1e8 },
 ];
 const CO_ROOM_FS = ['music', 'vidol'], CO_MOVE_COST = [0, 1e8, 3e8, 6e8];
 // v366: 일반 연습실은 레이블도 들인다 (트레이너 자리 — 레이블 연습생 · 오디션 · 그룹 대기실은 그대로 CO_ROOM_FS)
@@ -158,7 +161,7 @@ const CO_RK = {
   office: { n: '사무실', ic: '👔', cost: 3000e4, eff: '' },
   work: { n: '녹음/작업실', ic: '🎼', cost: 1e8, fs: ['music'], eff: '곡 완성도 ↑' },
   edit: { n: '편집실', ic: '✂️', cost: 5000e4, fs: ['mcn'], eff: '편집 ↑' },
-  game: { n: '방송 · 게임 스튜디오', ic: '🎮', cost: 3000e4, fs: ['vidol'], eff: '방송 · 게임 연습 ↑' },
+  game: { n: '방송 · 게임 스튜디오', ic: '🎮', cost: 1e8, fs: ['vidol'], eff: '방송 · 게임 연습 ↑' }, // v367: 3천만 → 1억 (같은 효과의 연기 · 예능 '좋은'보다 싸게 · '기본'보다 비싸게)
   wait: { n: '그룹 대기실', ic: '🛋️', cost: 5000e4, fs: CO_ROOM_FS, eff: '논란 ↓ · 재계약 ↑ · 구독자 이탈 ↓' },
   prac: { n: '연습실', ic: '🏋️', cost: 1000e4, fs: CO_PRAC_FS, eff: '' },
 };
@@ -202,7 +205,9 @@ function coBldSpot(B, w) { for (let f = 0; f < B.fl; f++) for (let x = 0; x + w 
 function coCellsRun(B, fl, x) { let n = 0; while (n < 3 && coCellsFree(B, fl, x + n, 1)) n++; return n; }
 // ───── 증축 · 넓히기 · 등급 올리기 · 허물기 ─────
 // 돈은 사옥 주인 회사 자본금에서. fl · x를 안 주면 아래층 왼쪽부터 빈자리에 들인다
-function coBuildWhy(s, t, b, k, w, fl, x) {
+//   v367: lv — 특기 연습실을 처음부터 그 등급으로 들일 때 (기본 1 · 좋은 2 · 최고급 3 — 다른 방은 늘 1)
+function coBuildLv(k, lv) { return coRK(k).sp ? U.clamp(lv || 1, 1, 3) : 1; }
+function coBuildWhy(s, t, b, k, w, fl, x, lv) {
   const B = coBldB(t, b), D = coRK(k);
   if (!B) return '사옥이 없다';
   if (k === 'lobby') return '이미 있다';
@@ -211,29 +216,34 @@ function coBuildWhy(s, t, b, k, w, fl, x) {
   if (D.fix && w !== 1) return '한 칸짜리 방이다';
   if (!(w >= 1 && w <= 3)) return '한 칸에서 세 칸까지다';
   if (fl != null ? !coCellsFree(B, fl, x, w) : !coBldSpot(B, w)) return fl != null ? '빈 칸이 모자라다' : coBldFreeN(B) >= w ? `한 층에 빈 칸 ${w}칸이 이어진 자리가 없다` : '빈 칸이 모자라다';
-  const c = coRoomVal(k, w, 1);
+  const c = coRoomVal(k, w, coBuildLv(k, lv));
   if (coM(t, b) < c) return `자본금이 모자라다 (${fmtWon(c)} 필요)`;
   return '';
 }
 // 증축 선택지 (2단계 증축 창): 방 종류마다 { k, n, ic, w, price, up, cap, eff, ok, why }. 그 사옥에서 쓸 수 없는 방은 뺀다
+//   v367: sp — 특기 연습실 (누르면 등급을 고른다 — coBuildLvOpts. 값 · 유지비는 기본 등급)
 function coBuildList(s, t, b, w, fl, x) {
   const fs = coBldFs(t, b);
   return CO_RKINDS.filter(k => { const D = coRK(k); return !D.fs || fs.some(f => D.fs.includes(f)); }).map(k => {
     const D = coRK(k), ww = D.fix ? 1 : w, why = coBuildWhy(s, t, b, k, ww, fl, x);
-    return { k, n: D.n, ic: D.ic, w: ww, price: coRoomVal(k, ww, 1), up: coRoomUpOf(k, ww, 1), cap: coRoomCapW(k, ww), eff: D.eff, ok: !why, why };
+    return { k, n: D.n, ic: D.ic, w: ww, price: coRoomVal(k, ww, 1), up: coRoomUpOf(k, ww, 1), cap: coRoomCapW(k, ww), eff: D.eff, ok: !why, why, sp: !!D.sp };
   });
 }
+// v367: 특기 연습실 등급 고르기 (대표 화면 증축 팝업 · 회사 창 co_build_lv): 등급마다 { lv, n, mult: 연습 배율, price, up, ok, why }
+function coBuildLvOpts(s, t, b, k, w, fl, x) { return [1, 2, 3].map(lv => { const why = coBuildWhy(s, t, b, k, w, fl, x, lv); return { lv, n: CO_RLV_N[lv], mult: CO_EQ.mult[lv], price: coRoomVal(k, w, lv), up: coRoomUpOf(k, w, lv), ok: !why, why }; }); }
 //   v366: 사무실은 쓸 팀(team = 직업 · tf = 회사 분야)을 정해 들인다 ('나중에 정하기'는 team null — 정할 때까지 아무도 안 앉는다)
-function coBuild(s, t, b, k, w, fl, x, team, tf) {
-  if (coBuildWhy(s, t, b, k, w, fl, x)) return '';
-  const B = coBldB(t, b), c = coRoomVal(k, w, 1);
+//   v367: lv — 특기 연습실을 처음부터 좋은 · 최고급으로 (값은 그 등급 값 그대로 — 기본으로 들여 올린 것과 같은 돈)
+function coBuild(s, t, b, k, w, fl, x, team, tf, lv) {
+  lv = coBuildLv(k, lv);
+  if (coBuildWhy(s, t, b, k, w, fl, x, lv)) return '';
+  const B = coBldB(t, b), c = coRoomVal(k, w, lv);
   if (fl == null) { const p = coBldSpot(B, w); fl = p.fl; x = p.x; }
   coOut(t, c, '사옥 증축', b);
   //   team을 주지 않으면 (이벤트 co_build · 자동 증축이 팀 없이 들일 때) 팀을 아직 정하지 않은 사무실 — 처음 앉는 직원의 팀이 쓴다 (R.tbd)
-  const R = coRoomNew(B, k, w, fl, x, 1, c, k === 'office' ? team || null : undefined, tf), n = coRoomName(t, b, R);
+  const R = coRoomNew(B, k, w, fl, x, lv, c, k === 'office' ? team || null : undefined, tf), n = coRoomName(t, b, R);
   if (k === 'office' && team === undefined) R.tbd = 1;
   coSeatSettle(s, t, b, R);
-  return `${coBldN(t, b)} ${fl + 1}층에 ${josa(n, '을를')} 들였다 (${w}칸${coRoomCap(R) ? ` · ${coRoomCap(R)}명` : ''} · ${fmtWon(c)}).`;
+  return `${coBldN(t, b)} ${fl + 1}층에 ${josa(n, '을를')} 들였다 (${coRK(k).sp ? `${CO_RLV_N[lv]} · ` : ''}${w}칸${coRoomCap(R) ? ` · ${coRoomCap(R)}명` : ''} · ${fmtWon(c)}).`;
 }
 // v366: 사무실을 쓸 팀 정하기 · 바꾸기 (비어 있는 사무실만 — 사람이 있으면 먼저 옮긴다). 그 사옥에 있는 회사의 팀 [{ job, f, n: 팀 이름 }]
 function coOfficeTeams(s, t, b) { const L = []; for (const f of coBldFs(t, b)) for (const job of CO_TEAM_ORD) if ((CO_NEW_JOBS[f] || []).includes(job)) L.push({ job, f, n: coTeamN(t, b, job, f) }); return L; }
@@ -279,7 +289,8 @@ function coUpg(s, t, b, R) {
   return `${josa(coRoomName(t, b, R), '을를')} '${CO_RLV_N[R.lv]}' 등급으로 올렸다. ${D.sp.k.map(k => SKILLS[k].n).join(' · ')} 연습이 더 빨라진다. (${fmtWon(c)})`;
 }
 // 허물기: 빈 칸으로 돌아간다. 들인 값의 30%를 돌려받는다. 안에 사람이 있으면 다른 방으로 옮긴 뒤에만
-function coRazeBack(R) { return Math.round((R.paid != null ? R.paid : coRoomVal(R.k, R.w, R.lv)) * CO_RAZE_BACK / 1e5) * 1e5; }
+//   v367: 들인 값을 적지 않은 아주 옛 방은 0 (지금 값의 30%를 받으면 큰돈 뒤 값이 불어난다)
+function coRazeBack(R) { return Math.round((R.paid || 0) * CO_RAZE_BACK / 1e5) * 1e5; }
 function coRazeWhy(s, t, b, R) {
   if (R.k === 'lobby') return '로비는 허물 수 없다';
   if ((coBldOcc(s, t, b)[R.id] || 0) > 0) return '안에 있는 사람을 먼저 다른 방으로 옮긴다';
@@ -493,7 +504,8 @@ function coBldGrow(s, t, b, need, keep, occ) {
   if (!st && !coBldFs(t, b).some(f => CO_ROOM_FS.includes(f))) return '';
   if (st && coRK(nk).fs && !coBldFs(t, b).some(f => coRK(nk).fs.includes(f))) return '';
   for (const R of B.rooms) {
-    if (!kinds.includes(R.k) || R.w >= 3 || !coWidenDir(B, R)) continue;
+    //   v367: 자동 증축 · CEO는 특기 연습실을 넓히지 않는다 (큰돈 — 자리는 일반 연습실로)
+    if (!kinds.includes(R.k) || coRK(R.k).sp || R.w >= 3 || !coWidenDir(B, R)) continue;
     if (nk === 'office' && (R.team !== team || (R.tf || null) !== tf)) continue;
     const add = CO_RCAP[R.w + 1] - CO_RCAP[R.w];
     if (need.who === 'grp' && CO_RCAP[R.w + 1] - (occ[R.id] || 0) < need.n) continue;
@@ -607,6 +619,8 @@ const CO_TR_FIELDS = ['vocal', 'rap', 'dance', 'guitar', 'bass', 'drum', 'keyboa
 const LB_TR_FIELDS = ['vocal', 'guitar', 'bass', 'drum', 'keyboard'];
 // 수입 · 지출이 아닌 돈: 내가 넣고 꺼낸 돈, 회사끼리 옮긴 돈 (출자 · 배당). 장부에는 따로 보여 준다
 const CO_IO = ['내가 넣은 돈', '내가 꺼낸 돈', '출자', '출자 받음', '배당', '배당 받음', '자회사 정리'];
+//   v367: 영업 손익 · 세금에서 빼는 것 — 사옥 보증금 (내고 돌려받는 돈 — 큰돈 뒤로 6억~20억이라 이사한 해의 손익 · 1월 평가 · 법인세가 크게 흔들렸다). 재정 탭 돈 흐름(CO_IO)에는 그대로 보인다
+const CO_CAP_IO = CO_IO.concat(['사옥 보증금', '사옥 보증금 돌려받음']);
 // 법인세 (v169): 회사마다 한 해 순이익에 매긴다. 2억까지 10% · 200억까지 20% · 3,000억까지 22% · 그 위 25% (구간마다 그 몫만)
 // 8월에 작년 법인세의 절반을 중간예납으로 미리 내고, 이듬해 3월에 나머지를 낸다 (더 냈으면 돌려받는다). 손해 본 해의 손해는 다음 해 이익에서 빼 준다
 // 회사끼리 옮긴 돈(출자 · 배당)과 내가 넣고 꺼낸 돈에는 법인세가 없다 (사용자 결정: 소득세 · 연결납세 없음)
@@ -667,13 +681,13 @@ function coLed(t, label, v, f, inner) { v = Math.round(v); if (!v) return; if (!
 function coLedA(t, label, v, f) { if (typeof S !== 'undefined' && S && !CO_IO.includes(label)) ledCo(S, coFk(t, f), v); }
 function coIn(t, v, label, f) { v = Math.round(v); if (!(v > 0)) return 0; const F = coF(t, f); F.money = (F.money || 0) + v; coSync(t); coLed(t, label, v, f); coLedA(t, label, v, f); return v; }
 function coOut(t, v, label, f) { v = Math.round(v); if (!(v > 0)) return 0; const F = coF(t, f); F.money = (F.money || 0) - v; coSync(t); coLed(t, label, -v, f); coLedA(t, label, -v, f); return v; }
-function coSum(L) { let inc = 0, exp = 0; for (const k in L || {}) { if (CO_IO.includes(k)) continue; if (L[k] > 0) inc += L[k]; else exp -= L[k]; } return { inc, exp, net: inc - exp }; }
+function coSum(L) { let inc = 0, exp = 0; for (const k in L || {}) { if (CO_CAP_IO.includes(k)) continue; if (L[k] > 0) inc += L[k]; else exp -= L[k]; } return { inc, exp, net: inc - exp }; }
 // v257: '사업을 잘했나'를 보는 순이익 (CEO 목표 · 보너스 · 고용 CEO 평가): 회사 돈에 붙은 예금 이자는 뺀다 (장부 수입 · 법인세 · 쌓인 이익에는 그대로 들어간다)
 function coBizNet(L) { return coSum(L).net - Math.max(0, (L || {})[ECON_LABELS[0]] || 0); }
 // v357: 영업 손익 (세계 회사의 ly와 같게 — 1월 평가 · 세계로 돌려줄 때 · 문 닫은 회사 목록): 예금 이자 · 빚 이자 · 법인세 · 환급을 뺀다 (Codex 검수: 법인세가 들어가 흑자 회사가 적자로 판정됐다)
 function coEvLy(L) { L = L || {}; let n = coBizNet(L) - Math.min(0, L[CO_DEBT_INT] || 0); for (const k of CO_TAXL) n -= L[k] || 0; return n; }
 // 법인세를 매길 순이익: 법인세 낸 돈 · 돌려받은 돈은 빼고 센다
-function coTaxBase(L) { let n = 0; for (const k in L || {}) { if (CO_IO.includes(k) || CO_TAXL.includes(k)) continue; n += L[k]; } return n; }
+function coTaxBase(L) { let n = 0; for (const k in L || {}) { if (CO_CAP_IO.includes(k) || CO_TAXL.includes(k)) continue; n += L[k]; } return n; }
 function coTaxOf(x) { let tax = 0, lo = 0; for (const [hi, r] of CO_TAX) { if (x <= lo) break; tax += (Math.min(x, hi) - lo) * r; lo = hi; } return Math.round(tax / 1e4) * 1e4; }
 // 회사 사이 돈 옮기기: 출자(모회사 → 자회사, 등록면허세는 받는 회사가 낸다) · 배당(자회사 → 모회사, 쌓인 이익까지만)
 function coRegRate(s, t, f) { const F = coF(t, f); return CO_REG_TAX * (CO_REG_CROWD.includes(coLocR(s, t)) && s.t - (F.since || 0) < 60 ? 3 : 1); }
@@ -3373,8 +3387,10 @@ const CO_SD = [
   ['방 크기', `1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명 (로비는 ${CO_LOBBY_CAP}명). 그룹 대기실은 한 그룹만 쓴다`],
   ['방 효과', `로비 — 오디션 지원자 ${CO_LOBBY_AUD}명 더 · 대표실 — 대표 일 효과 ${CO_CEO_RM}배 · 녹음/작업실 — 사내 프로듀서가 쓴 곡 완성도 +${CO_WORK_Q} (그 방에 앉지 않아도) · 편집실 — 편집자 몫 ${CO_EDIT_RM}배 · 방송 · 게임 스튜디오 — 버라이어티 · 게임 연습 ${CO_STUDIO_M}배 (사옥에 있기만 하면 1.4배) · 그룹 대기실 — 논란 · 구독자 이탈 ${Math.round((1 - CO_WAIT_M) * 100)}% 줄고 재계약 때 남을 가능성 +${Math.round(CO_WAIT_STAY * 100)}%p · 특기 연습실 — 그 특기 연습 효과 (등급마다 더)`],
   ['크리에이터', 'MCN 크리에이터는 회사에 나와 일하지 않아 사옥 자리를 쓰지 않고, 수 한도도 없다. 편집자 한 명이 크리에이터 다섯 명까지 맡는다'],
+  ['방 등급', `특기 연습실은 ${CO_RLV_N[1]} · ${CO_RLV_N[2]} · ${CO_RLV_N[3]} (연습 ×${CO_EQ.mult[1]} · ×${CO_EQ.mult[2]} · ×${CO_EQ.mult[3]}). 처음부터 ${CO_RLV_N[2]} · ${CO_RLV_N[3]}으로 들일 수도 있고, 값은 낮은 등급으로 들여 올린 것과 같다`], // v367
   ['허물기 · 이사', `방을 허물면 들인 값의 ${Math.round(CO_RAZE_BACK * 100)}%를 돌려받는다 (회사를 맡을 때 원래 있던 방은 들인 값이 없다). 사옥을 옮기면 방은 같은 자리에 그대로 옮긴다`],
-  ['자동 증축', '켜 두면 자리가 모자랄 때 한 달에 한 번 알맞은 방을 넓히거나 들인다 (정한 자본금보다 많이 남을 때만)'],
+  ['사옥 보증금', '사옥을 옮길 때나 맡았던 회사에서 물러날 때 그 회사가 돌려받는다. 내고 돌려받는 보증금은 영업 손익 · 법인세에 넣지 않는다'], // v367
+  ['자동 증축', '켜 두면 자리가 모자랄 때 한 달에 한 번 알맞은 방을 넓히거나 들인다 (정한 자본금보다 많이 남을 때만 · 특기 연습실은 넓히지 않는다)'],
   ['회사 맡기', '회사를 맡으면 그 회사에서 일하던 트레이너 · 연습생 · 크리에이터가 모두 따라오고, 원래 있던 방도 그대로 받는다'],
 ];
 // ───── v358 (14-7): 내 경영 성향 — 내가 직접 운영한 기록에서 거꾸로 (FM처럼) ─────
@@ -3912,7 +3928,7 @@ function coArmyOut(s) {
   }
 }
 // 회사 · 그룹 · 방 창에서 군 복무 중 막는 버튼 (보기 · 탭 옮기기는 된다)
-function coArmyLock(el) { const d = el.dataset, o = UI.overlay; return ((d.act != null || d.lact != null) && ['company', 'group', 'coroom'].includes(o)) || d.cract != null || d.crto != null || d.crin != null || d.cbk != null || d.btodo != null || d.coren != null || d.bldren != null || d.cofound != null; }
+function coArmyLock(el) { const d = el.dataset, o = UI.overlay; return ((d.act != null || d.lact != null) && ['company', 'group', 'coroom'].includes(o)) || d.cract != null || d.crto != null || d.crin != null || d.cbk != null || d.cblv != null || d.btodo != null || d.coren != null || d.bldren != null || d.cofound != null; }
 
 // ───── 직업 정의 ─────
 // v216: 할 일을 고르던 것(운영 · 가르치기 · 영업 중 하나)을 자동 활동 하나로. 이름은 지금 시기를 따른다 (직업 배너 · 일정 칸 아래 글)
@@ -4069,7 +4085,8 @@ function coMoveDo(s, t, f, b, fl) {
   if (b == null) { o = coOwnOpts(s, t, f).find(x => x.fl === fl); if (!o || !o.ok) return ''; P = coOwnPlan(s, t, f); c = o.cost; coOut(t, o.dep, '사옥 보증금', f); coOut(t, o.fee, '사옥 이사', f); coOut(t, o.rooms, '사옥 증축', f); }
   else { if (coMoveWhy(s, t, f, b)) return ''; c = coMoveCost(t, f, b); coOut(t, c, '사옥 이사', f); }
   if (old === f) {
-    if (F.bld) { back = (F.bld.dep || 0) + F.bld.rooms.reduce((a, R) => a + coRazeBack(R), 0); coIn(t, back, '사옥 보증금 돌려받음', f); }
+    //   v367: 보증금 (손익에서 뺀다 — CO_CAP_IO)과 방 처분 (허물기와 같이 수입)을 나눠 적는다 (켄고 검수)
+    if (F.bld) { const dep = F.bld.dep || 0, rz = F.bld.rooms.reduce((a, R) => a + coRazeBack(R), 0); back = dep + rz; coIn(t, dep, '사옥 보증금 돌려받음', f); coIn(t, rz, '방 처분', f); }
     delete F.own; delete F.bld; delete F.rooms; if (t.bldN) delete t.bldN[f];
   }
   delete F.in;
@@ -4113,7 +4130,8 @@ function coBldMoveOpts(s, t, b, rid) {
   const B = coBldB(t, b), now = coLocRid(t), top = Math.max(1, ...B.rooms.map(R => R.fl + 1));
   return CO_BLD_SIZES.map(z => {
     const dep = coBldDepOf(z.fl, rid), fee = coBldMoveFee(dep), cost = dep + fee - (B.dep || 0), cur = z.fl === B.fl && rid === now;
-    const why = cur ? '지금 사옥이다' : z.fl < top ? `${top}층에 방이 있어 다 들어가지 않는다` : coM(t, b) < cost ? `자본금이 모자라다 (${fmtWon(cost)} 필요)` : '';
+    //   v367: 보증금을 돌려받아 낼 돈이 0 아래면 (작은 사옥으로) 빚이 있어도 옮긴다
+    const why = cur ? '지금 사옥이다' : z.fl < top ? `${top}층에 방이 있어 다 들어가지 않는다` : cost > 0 && coM(t, b) < cost ? `자본금이 모자라다 (${fmtWon(cost)} 필요)` : '';
     return { fl: z.fl, n: z.n, cells: z.fl * CO_BLD_W, loc: rid, dep, fee, back: B.dep || 0, cost, rent: coBldRentOf(z.fl, rid, b), cur, ok: !why, why };
   });
 }
@@ -4153,10 +4171,19 @@ E({
   init(s, d) { const t = coT(s); d.b = d.b || coMainF(t); if (!coBldB(t, d.b)) { d.skip = true; return; } d.w = U.clamp(d.w || 1, 1, 3); },
   text: (s, d) => { const t = coT(s), B = coBldB(t, d.b); return `${d.w}칸짜리 방을 들인다. 큰 방일수록 한 칸에 들어가는 사람이 많다 (1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명). 로비 · 대표실 · 회의실은 한 칸짜리 하나만 둔다.\n\n빈 칸 ${coBldFreeN(B)}칸 · 「${coFName(t, d.b)}」 자본금 ${fmtWon(coM(t, d.b))}`; },
   ch: (s, d) => {
-    const t = coT(s), C = coBuildList(s, t, d.b, d.w, d.fl, d.x).filter(o => o.k !== 'lobby').map(o => ({ rk: o, t: `${o.ic} ${o.n}${o.w !== d.w ? ' (1칸)' : ''}`, ok: () => o.ok, h: `${fmtWon(o.price)} · 매달 유지비 ${fmtWon(o.up)} · ${o.eff}${o.cap ? ` · ${o.cap}명` : ''}${o.ok ? '' : ` · ${o.why}`}`, f: s => { const r = coBuild(s, coT(s), d.b, o.k, o.w, d.fl, d.x, o.k === 'office' ? null : undefined); if (r && o.k === 'office') { const B = coBldB(coT(s), d.b); fireEvent(s, 'co_office_team', { b: d.b, rid: B.rooms[B.rooms.length - 1].id }); } return r; } })); // v366: 사무실은 들인 뒤 쓸 팀을 고른다 (대표 화면 증축 창과 같게 — 나중에 정하기도)
+    const t = coT(s), C = coBuildList(s, t, d.b, d.w, d.fl, d.x).filter(o => o.k !== 'lobby').map(o => ({ rk: o, t: `${o.ic} ${o.n}${o.w !== d.w ? ' (1칸)' : ''}`, ok: () => o.ok, h: `${fmtWon(o.price)}${o.sp ? '~' : ''} · 매달 유지비 ${fmtWon(o.up)}${o.sp ? '~' : ''} · ${o.eff}${o.cap ? ` · ${o.cap}명` : ''}${o.ok ? '' : ` · ${o.why}`}`, f: s => { if (o.sp) { fireEvent(s, 'co_build_lv', { b: d.b, k: o.k, w: o.w, fl: d.fl, x: d.x }); return ''; } const r = coBuild(s, coT(s), d.b, o.k, o.w, d.fl, d.x, o.k === 'office' ? null : undefined); if (r && o.k === 'office') { const B = coBldB(coT(s), d.b); fireEvent(s, 'co_office_team', { b: d.b, rid: B.rooms[B.rooms.length - 1].id }); } return r; } })); // v366: 사무실은 들인 뒤 쓸 팀을 고른다 (대표 화면 증축 창과 같게 — 나중에 정하기도)
     for (const w of [1, 2, 3]) if (w !== d.w) C.push({ sizeTab: w, t: `${w}칸짜리로 본다`, f: s => { fireEvent(s, 'co_build', { b: d.b, w, fl: d.fl, x: d.x }); return ''; } });
     return C.concat([{ t: '그만둔다', f: () => '' }]);
   },
+});
+// v367: 특기 연습실 등급 고르기 (회사 창 사옥 탭 증축 — 대표 화면 증축 팝업은 ui.js g2LvHTML). 마지막 줄 '그만둔다'
+E({
+  id: 'co_build_lv', cat: '사옥', tag: 'career',
+  title: (s, d) => `증축 · ${coRK(d.k).n} ${d.w}칸`,
+  cond: s => coOn(s),
+  init(s, d) { const t = coT(s); d.b = d.b || coMainF(t); d.w = U.clamp(d.w || 1, 1, 3); if (!coBldB(t, d.b) || !coRK(d.k).sp) d.skip = true; },
+  text: (s, d) => { const t = coT(s); return `${coBldN(t, d.b)}${d.fl != null ? ` ${d.fl + 1}층` : ''} · 자본금 ${fmtWon(coM(t, d.b))}`; },
+  ch: (s, d) => coBuildLvOpts(s, coT(s), d.b, d.k, d.w, d.fl, d.x).map(o => ({ t: o.n, ok: () => o.ok, h: `${fmtWon(o.price)} · 매달 유지비 ${fmtWon(o.up)} · 연습 ×${o.mult}${o.ok ? '' : ` · ${o.why}`}`, f: s => coBuild(s, coT(s), d.b, d.k, d.w, d.fl, d.x, undefined, undefined, o.lv) })).concat([{ t: '그만둔다', f: () => '' }]),
 });
 // v366: 사무실을 쓸 팀 (회사 창 사옥 탭에서 사무실을 들인 뒤 — 대표 화면 증축 창은 ui.js g2TeamHTML). 마지막 줄 '나중에 정하기' = 팀 없는 사무실 그대로
 E({
@@ -5071,7 +5098,7 @@ function coEvF(s, id, d) {
   return null;
 }
 // 주인(나)이 정할 일: 돈 · 회사 설립 · CEO 일
-const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
+const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_build_lv', 'co_office_team', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
 let CEO_N = 0;
 // 지금 떠 있는 창이 CEO가 맡은 회사 일이면 CEO가 고른다 (game.js autoEvs). 처리했으면 true
 function ceoTake(s) {
@@ -5757,6 +5784,8 @@ function hireEnd(s, why) {
   for (const g of t.groups) if (g.debuted && !g.proj && coGF(g) === 'music') { const n = coNpcBack(s, g, nag); if (g.debt > 0 && typeof wcoNpcDebtSet === 'function') wcoNpcDebtSet(n, nag, g.debt); }
   for (const x of coP(s, t.tr.concat(...t.groups.map(g => g.members)))) x.co = null;
   // v345: 세계의 그 회사 기록 (worldco.js wcoGive — 직원과의 연결을 끊기 전에): 평판은 내 회사 그대로, 헤드헌터 · 마케터는 그 회사에 남고, 대표는 물러났던 사람이 (없으면 세계에서)
+  //   v367: 맡은 동안 이사하며 낸 사옥 보증금은 돌려받아 세계 회사에 넘긴다 (맡을 때 받은 사옥은 보증금 0 — coBldMigrate). wcoGive는 모회사 돈만 넘기니 모회사로
+  for (const b of coBlds(t)) { const B = coBldB(t, b); if (B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', coMainF(t)); B.dep = 0; } }
   if (typeof wcoGive === 'function') wcoGive(s, t);
   for (const x of coStaff(s)) x.co = null;
   for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, H.mcn); }

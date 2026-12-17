@@ -529,7 +529,7 @@ function wcoGive(s, t) {
     let bi = 0, be = 0, ii = 0;
     //   v357: 빚 이자 (company.js CO_DEBT_INT)는 영업이 아닌 이자 (세계 회사의 ie)
     let ie = 0;
-    for (const x in F.Y || {}) { const v = F.Y[x]; if (CO_IO.includes(x) || CO_TAXL.includes(x)) continue; if (x === ECON_LABELS[0]) { ii += Math.max(0, v); continue; } if (x === CO_DEBT_INT) { ie += Math.max(0, -v); continue; } if (v > 0) bi += v; else be -= v; }
+    for (const x in F.Y || {}) { const v = F.Y[x]; if (CO_CAP_IO.includes(x) || CO_TAXL.includes(x)) continue; if (x === ECON_LABELS[0]) { ii += Math.max(0, v); continue; } if (x === CO_DEBT_INT) { ie += Math.max(0, -v); continue; } if (v > 0) bi += v; else be -= v; }
     const same = c.tk === y;
     Object.assign(c, { m: Math.round(F.money || 0), bi: Math.round((same ? c.bi || 0 : 0) + bi), be: Math.round((same ? c.be || 0 : 0) + be), ii: Math.round((same ? c.ii || 0 : 0) + ii), ie: Math.round((same ? c.ie || 0 : 0) + ie) });
     if (F.loss > 0) c.ls = Math.round(F.loss); else delete c.ls;
