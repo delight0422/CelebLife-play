@@ -2157,18 +2157,33 @@ function coAlbX(s, g) { const t = coT(s), gf = coGF(g), prod = coProdCost(t, g);
 // v368: 곡을 추리는 사람은 A&R 팀장 (회의실이 있고 A&R이 둘 이상이면 귀가 1.10배 — coSeeUp)
 function coAnrLead(s, f) { f = f || 'music'; const t = coT(s); if (!coStaff(s, 'anr', f).length) return null; return coSeeUp(coHead(s, t, f, 'anr'), 'compose', coMeet(s, t, f, 'anr')); }
 // 그 컨셉이 그룹에 어울리는 정도 (대표 컨셉을 정하는 창과 같은 말)
-function coFitWord(s, g, c) { return albFit(s, coP(s, g.members), c); }
+function coFitWord(s, g, c) { return albFit(s, g.me ? musPpl(s, g.me) : coP(s, g.members), c); } // v378: 내 솔로 · 밴드 (myStkG)는 나와 밴드 멤버로
 // v269: 같은 분위기를 네 번째 이어 낼 컨셉이면(팬이 빠진다) 어울리는 다른 분위기로 바꾼다 — 유행이 있으면 유행, 아니면 가장 어울리는 것. 하나도 없으면 그대로 (기획 창이 다시 그려져도 같은 답이 나오게 주사위는 안 쓴다)
 function coStaleC(g, c) { return cRunN(g, c) >= C_TIRE_N - 1; }
 function coFreshC(s, g, c) { if (!c || !coStaleC(g, c)) return c; const L = TRENDS.filter(x => !coStaleC(g, x) && !['안 어울린다', '나이에 안 맞는다'].includes(coFitWord(s, g, x))); return !L.length ? c : L.includes(s.trend) ? s.trend : L.sort((a, b) => coFitV(s, g, b) - coFitV(s, g, a))[0]; }
 // ───── A&R 곡 창고 (v371 — 기획-v371.md · album.js stkCollect) — 내 회사 음악 · 레이블: t.f[f].stk = { last 마지막으로 일한 달, seq 곡 번호, songs, rec 그달 기록 }
 //   곡: 데모곡 값 (cid · q · c · m · price · title · src) + id · at 들어온 달 · g 그룹 id ('' = 미배정) · v 팀장이 매긴 값 · up 올린 A&R · bump 밀려난 달 (그달엔 다시 나누지 않는다)
 //   회의에 올린 곡 (그룹 g.alb.five의 sid)은 기한 · 밀어내기 · 옮기기 · 반환에서 빠진다 (따로 표시하지 않고 그때그때 센다 — 회의가 끝나면 저절로 풀린다)
-//   내 회사 솔로 · 밴드 (내가 가수)는 v374까지 예전처럼 (music.js myAlbX)
+//   v378: 내 회사 소속 솔로 · 밴드 (내가 가수 · 내가 직접 기획)도 그룹처럼 나눠 받는다 (기획-v371.md 18절 · 기획-v378.md). 그룹 번호와 겹치지 않는 열쇠 'me:solo' · 'me:band' (myStkG)
 const CO_ANR_FS = ['music', 'label'];
 function coStkBox(t, f) { const F = t && t.f && t.f[f]; if (!F || !CO_ANR_FS.includes(f)) return null; return F.stk || (F.stk = { last: -1, seq: 0, songs: [], rec: null }); }
-function coStkGs(t, f) { return t.groups.filter(g => coGF(g) === f && g.kind !== 'vt' && !(g.proj && g.cbCount)); } // 앨범을 낸 프로젝트 그룹은 더 받지 않는다 (그 창고 곡은 다른 그룹으로 — 조언자)
-function coStkLk(t, f) { const L = new Set(); for (const g of coStkGs(t, f)) for (const d of (g.alb && g.alb.five) || []) if (d.sid) L.add(d.sid); return L; }
+//   s: 있으면 내 솔로 · 밴드도 (없으면 전역 S — 저장 · 화면에서 부를 때)
+function coStkGs(t, f, s) { return t.groups.filter(g => coGF(g) === f && g.kind !== 'vt' && !(g.proj && g.cbCount)).concat(myStkGs(s || (typeof S !== 'undefined' ? S : null), t, f)); } // 앨범을 낸 프로젝트 그룹은 더 받지 않는다 (그 창고 곡은 다른 그룹으로 — 조언자)
+function coStkLk(t, f, s) { const L = new Set(); for (const g of coStkGs(t, f, s)) for (const d of (g.alb && g.alb.five) || []) if (d.sid) L.add(d.sid); return L; }
+// 내 솔로 · 밴드의 창고 자리: 그 회사 · 그 분야 소속으로 내가 직접 기획할 때만 (남의 회사 소속 · 밴드가 아직 없으면 없다). 그룹 대신 쓰는 값 — 나누기 점수 · 컴백 차례 · 회의 중인 곡을 그룹과 같은 이름으로
+function myStkG(s, k) {
+  const t = s.tracks[k], H = k === 'band' ? t.b : t, a = t.alb;
+  return { id: 'me:' + k, me: k, kind: 'me', lf: ownCoF(s, k) === 'label' ? 'label' : undefined /* 켄고 검수: 내 레이블 소속이면 레이블 창고 (coGF) */, name: k === 'band' ? `밴드 「${t.b.name}」` : `솔로 ${actName(s, 'solo')}`, sig: null, cRun: H.cRun, alb: a, cbQ: !!(a && a.five && a.at == null), nextCb: t.nextRel || 0, relT: H.relT };
+}
+function myStkOn(s, k, t, f) { if (!s || !t || ownCo(s, k) !== t || ownCoF(s, k) !== f) return false; const j = s.tracks[k]; return j.st !== 'signed' && (k !== 'band' || !!j.b); }
+function myStkGs(s, t, f) { return s ? ['solo', 'band'].filter(k => myStkOn(s, k, t, f)).map(k => myStkG(s, k)) : []; }
+// 기획 때 후보로 올릴 내 창고 곡 (사본 — coStkCands와 같다 · 정규 곡 수 일곱 곡까지 · 모자라면 어울리는 미배정 곡을 빌린다)
+function myStkCands(s, k) { const t = ownCo(s, k), f = ownCoF(s, k); return t && myStkOn(s, k, t, f) ? coStkCands(s, t, myStkG(s, k), ALB_SIZE.full.n) : []; }
+function myStkN(s, k) { return myStkCands(s, k).length; }
+// 기획 창의 '곡 창고' 줄 (체크하면 모두 후보로 — 고르는 건 곡 선정 창에서)
+function myStkF(s, k) { const L = myStkCands(s, k), own = L.filter(d => !d.un).length; return L.length ? { k: 's_stk', type: 'check', on: true, label: '곡 창고', sub: `${own}곡${L.length > own ? ` · 미배정 ${L.length - own}곡` : ''}` } : null; }
+// 곡을 정하면: 실은 창고 곡은 빼고, 회의 중에 기한이 지난 곡은 돌려보낸다 (coStkUse와 같다)
+function myStkUse(s, k, picks, five) { const t = ownCo(s, k); if (!t) return; const B = coStkBox(t, ownCoF(s, k)); if (!B) return; const ids = new Set(picks.map(d => d.sid).filter(Boolean)), was = new Set((five || []).map(d => d.sid).filter(Boolean)); B.songs = B.songs.filter(z => !ids.has(z.id) && !(was.has(z.id) && s.t - z.at >= (z.g ? STK_AGE : STK_UN_AGE))); }
 function coStkOf(t, f, gid) { const B = coStkBox(t, f); return B ? B.songs.filter(z => z.g === gid) : []; }
 function coStkLeft(s, z) { return Math.max(0, z.at + (z.g && !z.un ? STK_AGE : STK_UN_AGE) - s.t); }
 // 그룹에 나눌 때의 점수: 대표 컨셉 100 · 잘 어울린다 80 · 무난하다 60, 같은 분위기를 이어 낸 만큼 10점씩 뺀다. 나이에 안 맞거나 안 어울리거나 네 번째가 될 분위기면 null (M: 한 번 셀 때 그룹 · 컨셉마다 한 번만)
@@ -2196,10 +2211,10 @@ function coStkPlace(s, B, z, gs, lk, M, now) {
 function coStkRun(s, t, f, now, seed) {
   const B = coStkBox(t, f); if (!B || (!seed && B.last >= now)) return;
   B.last = Math.max(B.last, now);
-  const gs = coStkGs(t, f), ids = new Set(gs.map(g => g.id)), M = new Map();
-  //   켄고 검수: 미뤄 두고 다시 열지 않은 회의 (손으로 시작하는 그룹)는 기획한 지 여섯 달이면 접는다 (창고 곡이 회의 중으로 영영 묶이지 않게)
-  for (const g of gs) if (g.alb && g.alb.stk != null && !g.cbQ && now - (g.alb.at != null ? g.alb.at : now) >= STK_HOLD) { const a = g.alb; g.alb = null; coStkUse(t, g, [], a.five, now); }
-  const lk = coStkLk(t, f), orph = new Set();
+  const gs = coStkGs(t, f, s), ids = new Set(gs.map(g => g.id)), M = new Map();
+  //   켄고 검수: 미뤄 두고 다시 열지 않은 회의 (손으로 시작하는 그룹)는 기획한 지 여섯 달이면 접는다 (창고 곡이 회의 중으로 영영 묶이지 않게) · v378: 내 솔로 · 밴드는 두 번 미루면 접힌다 (music.js *_sel)
+  for (const g of gs) if (!g.me && g.alb && g.alb.stk != null && !g.cbQ && now - (g.alb.at != null ? g.alb.at : now) >= STK_HOLD) { const a = g.alb; g.alb = null; coStkUse(t, g, [], a.five, now); }
+  const lk = coStkLk(t, f, s), orph = new Set();
   for (const z of B.songs) if (z.g && !ids.has(z.g)) { z.g = ''; orph.add(z); } // 없어진 그룹의 곡은 이번 달에 다른 그룹으로 나눠 보고, 갈 곳이 없으면 6달이 지난 곡은 돌려보낸다 (켄고 검수)
   B.songs = B.songs.filter(z => lk.has(z.id) || now - z.at < (z.g || orph.has(z) ? STK_AGE : STK_UN_AGE));
   const L = coStaff(s, 'anr', f).filter(x => seed || now - (x.co.since || 0) >= 1); let R = null;
@@ -2223,7 +2238,7 @@ function coStkSeed(s, t) { for (const f of coFields(t)) if (CO_ANR_FS.includes(f
 function coStkCands(s, t, g, n) {
   const f = coGF(g), B = coStkBox(t, f); if (!B) return [];
   const own = B.songs.filter(z => z.g === g.id), need = n || ALB_PICK; let L = own;
-  if (own.length < need) { const lk = coStkLk(t, f); L = own.concat(B.songs.filter(z => !z.g && !lk.has(z.id) && coStkScore(s, g, z.c) != null).sort((a, b) => b.v - a.v).slice(0, need - own.length)); }
+  if (own.length < need) { const lk = coStkLk(t, f, s); L = own.concat(B.songs.filter(z => !z.g && !lk.has(z.id) && coStkScore(s, g, z.c) != null).sort((a, b) => b.v - a.v).slice(0, need - own.length)); }
   return L.map(z => ({ sid: z.id, cid: z.cid, q: z.q, c: z.c, m: z.m, price: z.price, title: z.title, src: 'stk', un: z.g ? 0 : 1, at: z.at, up: z.up || null }));
 }
 // 창고 밖 곡의 팀장 심사 기준: 팀장이 그 그룹 창고 곡을 다시 들은 값의 가운데 (없으면 회사 크기 차례 STK_BAR)
@@ -2253,20 +2268,20 @@ function coStkUse(t, g, picks, five, now) {
 }
 // 손으로 옮기기 · 돌려보내기 (A&R 사무실 방 창). 옮겨도 들어온 달은 그대로 (기한이 늘지 않는다) · 다른 곡을 밀어내지 않는다
 function coStkWhy(s, t, f, z, g) {
-  if (coStkLk(t, f).has(z.id)) return '회의에 올린 곡';
+  if (coStkLk(t, f, s).has(z.id)) return '회의에 올린 곡';
   if (!g) return s.t - z.at >= STK_UN_AGE ? `미배정은 ${STK_UN_AGE}달까지` : coStkBox(t, f).songs.filter(y => !y.g).length >= STK_UN ? '미배정 칸이 꽉 찼다' : '';
   const w = coFitWord(s, g, z.c); if (w === '안 어울린다' || w === '나이에 안 맞는다') return w;
   if (coStaleC(g, z.c)) return '같은 분위기를 이어 냈다';
   return coStkOf(t, f, g.id).length >= STK_CAP ? '창고가 꽉 찼다' : '';
 }
 function coStkMove(s, t, f, id, gid) {
-  const B = coStkBox(t, f), z = B && B.songs.find(y => y.id === id), g = gid ? coGroup(s, gid) : null; if (!z || (gid && !g)) return '';
+  const B = coStkBox(t, f), z = B && B.songs.find(y => y.id === id), g = gid ? coStkGs(t, f, s).find(y => y.id === gid) || null : null; if (!z || (gid && !g)) return ''; // v378: 내 솔로 · 밴드 자리도
   const w = coStkWhy(s, t, f, z, g); if (w) return { err: w };
   z.g = g ? g.id : ''; delete z.bump;
   return `${josa(`「${z.title}」`, '을를')} ${g ? `「${g.name}」 창고로` : '미배정 칸으로'} 옮겼다.`;
 }
 function coStkReturn(s, t, f, id) {
-  const B = coStkBox(t, f), z = B && B.songs.find(y => y.id === id); if (!z || coStkLk(t, f).has(z.id)) return '';
+  const B = coStkBox(t, f), z = B && B.songs.find(y => y.id === id); if (!z || coStkLk(t, f, s).has(z.id)) return '';
   B.songs.splice(B.songs.indexOf(z), 1); const c = s.people[z.cid];
   return `${josa(`「${z.title}」`, '을를')} ${c ? `작곡가 ${c.name}에게` : '작곡가에게'} 돌려보냈다.`;
 }
@@ -2363,7 +2378,7 @@ function coProdIdle(s) { const t = coT(s); return coStaff(s, 'prod', 'music').fi
 function coPolBase(s) {
   const L = coProdIdle(s), out = { arr: [], lyr: [] };
   for (const [k, n, sk] of [['arr', '편곡', 'compose'], ['lyr', '작사', 'lyric']]) {
-    out[k].push({ v: '', label: '따로 맡기지 않는다', sub: '조금만 다듬어진다' });
+    out[k].push({ v: '', label: '따로 맡기지 않는다' }); // v378: 설명 ('조금만 다듬어진다')은 백과사전 (music.js MY_ALB_SD)
     for (const P of L.filter(P => has(P, sk))) out[k].push({ v: 'in:' + P.id, label: `사내 프로듀서 ${P.name}`, sub: `${SKILLS[sk].n} ${lvi(P, sk)}레벨` });
   }
   return out;
@@ -3752,7 +3767,7 @@ const CO_SD = [
   ['A&R 팀', '컴백 때만 모으지 않고 매달 한 번 외부 곡을 듣는다. 팀장을 뺀 팀원 한 사람마다 10곡을 듣고 5곡을 올리고, 팀장이 올라온 곡의 절반 (반올림)을 남긴다. 팀장 혼자면 10곡을 듣고 1곡을 남긴다 (A&R 1 · 2 · 3 · 4 · 5 · 6명이면 한 달 1 · 3 · 5 · 8 · 10 · 13곡). 새로 뽑은 사람은 다음 달부터 일한다. 곡을 볼 때 (회의 표의 완성도 등)는 귀가 가장 좋은 사람 100%에 나머지가 5%씩 더한다'],
   ['앨범 규모', '앨범은 곡 선정 회의에서 디지털 싱글 (1곡) · 싱글 (3곡) · 미니 (5곡) · 정규 (7곡) 가운데 고른다 (후보 곡 수까지). 제작비는 싱글의 0.4 · 1 · 1.8 · 3배, 곡을 고른 뒤 1 · 2 · 3 · 4달 만에 나오고, 활동은 1 · 2 · 2 · 3달, 다음 기획은 발매부터 2~3 · 3~5 · 4~6 · 6~9달 뒤다. 디지털 싱글은 실물 음반이 없다. 규모가 클수록 하이리스크 하이리턴이다'],
   ['앨범 평가', '발매 때 타이틀곡 점수에 수록곡 평균 완성도를 섞어 (수록곡 비중 싱글 20 · 미니 35 · 정규 50%) 50 아래면 실패, 65부터 성공이다. 성공하면 실물 판매 (미니 1.35 · 정규 1.8배) · 늘어나는 팬 (디지털 싱글 0.75 · 미니 1.35 · 정규 1.8배) · 평판 (+1 · +3 · +6 · +12)이 크고, 실패하면 실물이 덜 팔리고 (미니 0.9 · 정규 0.75배) 팬이 떠나고 (0~2 · 3~5 · 6~10 · 10~15%) 평판이 깎인다 (-1 · -2 · -5 · -10). 수록곡 평균 완성도가 35 아래면 늘어나는 팬이 줄고 (미니 0.8 · 정규 0.65배) 성공 평판이 없다'],
-  ['정규 간격', '정규는 막지 않지만 너무 자주 내면 손해다. 지난 정규 뒤 12달 안이면 실물 · 늘어나는 팬 0.65배 · 평판 -3, 24달 안이면 0.85배 · 성공 평판 절반, 36달 넘게 기다렸으면 실물 1.1배. 데뷔 정규는 실물 · 늘어나는 팬 0.5배 · 평판 -5. 첫 정규는 실물 · 늘어나는 팬 1.15배 · 성공 평판 +5. 정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70을 넘으면 명반 (평판 +5)'],
+  ['정규 간격', '정규는 막지 않지만 너무 자주 내면 손해다. 지난 정규 뒤 12달 안이면 실물 · 늘어나는 팬 0.65배 · 평판 -3, 24달 안이면 0.85배 · 성공 평판 절반, 36달 넘게 기다렸으면 실물 1.1배. 데뷔 정규는 실물 · 늘어나는 팬 0.5배 · 평판 -5. 첫 정규는 실물 · 늘어나는 팬 1.15배 · 성공 평판 +5. 정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70 이상이면 명반 (평판 +5 — 데뷔 정규 · 지난 정규 뒤 12달 안은 빼고)'],
   ['수록곡', '수록곡 평균 완성도는 앨범 평가와 함께 실물 판매도 움직인다 (평균 40에서 위아래로 싱글 ±15 · 미니 ±25 · 정규 ±35%까지). 편곡 · 작사 외주비는 제작비처럼 규모 배수를 한 번 곱한다'],
   ['맡긴 그룹의 규모', 'CEO · 전담 프로듀서는 제작비와 다른 그룹이 만들고 있는 앨범 제작비를 내고도 고정비 석 달 (정규는 여섯 달) 치가 남는 규모 가운데 고른다. 정규는 따로 굴린다 (첫 정규: 데뷔 18달 뒤 · 팬 10만, 밴드 · 레이블 3만 넘으면 35% · 그 뒤: 지난 정규에서 24달 35% · 36달 65% · 밴드 +10%p). 나머지는 회사 크기 · 팬으로 디지털 싱글 · 싱글 · 미니를 고르고, 지난번이 미니 · 정규면 가벼운 쪽을 더 자주 고른다. 회의 때 돈이 모자라면 한 단계씩 낮춘다'],
   ['수록곡 차트', '싱글 · 미니 · 정규를 내면 타이틀곡 말고 실린 곡도 음원 차트에서 겨룬다 (디지털 싱글은 한 곡). 수록곡은 타이틀보다 대중 청취 · 팬덤 화력이 약하다 — 싱글 0.5 · 미니 0.58 · 정규 0.65배, 수록곡 평균이 35 아래면 그 절반. 곡 점수는 앨범 점수에서 그 곡 완성도가 타이틀보다 좋은 만큼 오르고 모자란 만큼 내려간다. 차트에 든 수록곡은 8주 동안 순위만큼 음원 몫을 벌고 그 앨범 정산에 합쳐진다. 음악방송 1위 · 팬 · 평판 · 유행 · 흥행 판정은 타이틀곡만 본다. 팬이 적은 그룹의 아주 좋은 수록곡은 드물게 입소문을 타 역주행한다. 타이틀 포함 세 곡 이상이 10위 안이면 줄세우기'],
@@ -5706,7 +5721,7 @@ function ceoManage(s, t, f, C) {
   for (const job of need) if (!coStaff(s, job, f).length && !coHireOK(s, job, f) && can(fixed * 6) && (job !== 'anr' || t.groups.some(g => coGF(g) === f) || coTrainees(s, null, f).length >= 4) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', { job, f }); return; }
   //   v368: 업무 과중인 팀 (마케팅 · 공연 기획)은 자리 · 돈이 되면 한 명 더 뽑는다. 못 뽑아도 데뷔 · 기획 · 영입은 그대로 한다
   //   v371: A&R 팀이 한 달에 남기는 곡 (stkYield)이 그룹 수보다 적고 창고가 3곡 안 되는 그룹이 있으면 한 명 더 (기획-v371.md 19)
-  if (CO_ANR_FS.includes(f)) { const n = coStaff(s, 'anr', f).length, G = coStkGs(t, f); if (n && G.length && stkYield(n) < G.length && G.some(g => coStkOf(t, f, g.id).length < ALB_PICK) && coStaffSeat(s, t, f, 'anr') > 0 && !coHireOK(s, 'anr', f) && can(fixed * 6) && coStaffHas(s, 'anr')) { ceoOpen(s, 'co_hire', { job: 'anr', f }); return; } }
+  if (CO_ANR_FS.includes(f)) { const n = coStaff(s, 'anr', f).length, G = coStkGs(t, f, s); if (n && G.length && stkYield(n) < G.length && G.some(g => coStkOf(t, f, g.id).length < ALB_PICK) && coStaffSeat(s, t, f, 'anr') > 0 && !coHireOK(s, 'anr', f) && can(fixed * 6) && coStaffHas(s, 'anr')) { ceoOpen(s, 'co_hire', { job: 'anr', f }); return; } }
   for (const job of f === 'label' ? ['mkt', 'live'] : ['mkt']) if (coStaff(s, job, f).length && coTeamOver(s, t, f, job) && coStaffSeat(s, t, f, job) > 0 && !coHireOK(s, job, f) && can(fixed * 6) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', { job, f }); return; }
   if (f === 'mcn' && ceoEdWant(s, t) && coStaffSeat(s, t, 'mcn', 'edit') > 0 && !coHireOK(s, 'edit', 'mcn') && can(fixed * 6) && coStaffHas(s, 'edit')) { ceoOpen(s, 'co_hire', { job: 'edit', f }); return; }
   if (coTrFields(t).includes(f)) {

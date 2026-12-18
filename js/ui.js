@@ -235,7 +235,7 @@ function chartBoxHTML(s, V, o) {
   const chips = V.map(v => `<span class="ch-chip"><i style="background:${CH_COL[(v.ci != null ? v.ci : v.e.ci || 0) % 3]}"></i>${U.esc(v.e.who || '')} 「${U.esc(v.e.title)}」${v.e.bk ? ' 역주행' : ''}</span>`).join('') + (o.more > 0 ? `<span class="ch-chip more">외 ${o.more}곡</span>` : '');
   return `<div class="ch-box${o.co ? ' co' : o.w ? ' w' : ''}"><div class="ch-h"><b>${o.co ? '🏢 회사 음원 차트' : o.w ? '🎼 참여곡 음원 차트' : '🎵 음원 차트'}</b>${o.btn && typeof mktChartHTML === 'function' ? '<button type="button" class="btn sm ch-open" data-mkchart>이번 주 차트 ›</button>' : ''}<span>${ymOfT(s, base + Math.floor(maxC / 4)).m}월 ${maxC % 4 + 1}주</span></div><div class="ch-chips">${chips}</div>${chartSVG(s, V, Object.assign({ base, end: true }, o.H ? { H: o.H } : null))}</div>`;
 }
-// 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(인디 밴드)은 넷째 칸이 마지막 주 순위
+// 최종 성적 창 (music.js chart_fin): 8주 그래프와 칸 넷 — 최고 순위 · 10위 안 · 100위 안 · 음원 매출(회사 · 멤버와 나누기 전 곡 전체 매출, 그 아래 내 몫). 음원 몫을 정산받지 않는 곡(v378 전에 낸 인디 밴드 곡)은 넷째 칸이 마지막 주 순위
 // v273: 그래프 아래에 '이번 곡 흥행' 한 줄 (music.js chartHit이 정한 e.hit — 대성공 금색 · 성공 초록 · 무난 회색 · 아쉬움 빨강). 등급 이름만 보이고 화력 합계 · 기준은 보이지 않는다. 예전에 낸 곡(e.hit 없음)은 이 줄이 없다
 // v274: bz — 마지막 달에 큰 변동(입소문 · 화제)이 났으면 그 까닭과 순위 변화를 짧게 한 줄로 그래프 아래에 (칸이 많은 창이라 긴 문장은 넣지 않는다). 역주행 곡(e.bk)은 '역주행 흥행'
 // v275: 4주만 도는 역주행 곡(e.n 4)은 한 달짜리 그래프로 (v274 때 시작한 8주짜리 역주행 곡은 e.n이 없어 예전처럼 두 달)
@@ -1143,7 +1143,7 @@ function panel_coroom() {
 }
 // v371: A&R 사무실 방 창 오른쪽의 곡 창고 (시안 dev/_mock369-4.png) — 그룹마다 거르기 · 옮기기 · 반환. CEO가 맡은 회사 · 회의에 올린 곡은 보기만
 function g2StkHTML(s, t, st, ro) {
-  const f = st.f, B = coStkBox(t, f), L = B ? B.songs : [], gs = coStkGs(t, f), lk = coStkLk(t, f), vw = coViewer(s, 'anr', 'compose', f);
+  const f = st.f, B = coStkBox(t, f), L = B ? B.songs : [], gs = coStkGs(t, f, s), lk = coStkLk(t, f, s), vw = coViewer(s, 'anr', 'compose', f);
   const gn = id => { const g = gs.find(x => x.id === id); return g ? g.name : ''; }, gi = id => { const i = gs.findIndex(x => x.id === id); return i < 0 ? 99 : i; };
   const sub = z => { const c = s.people[z.cid]; return [z.c, c ? c.name : '작곡가', coCellG(grade5(vw, z.q, 'q', 'compose'), 'q')[1], lk.has(z.id) ? '회의 중' : `남은 ${coStkLeft(s, z)}달`].join(' · '); };
   const z0 = st.mv != null ? L.find(z => z.id === st.mv) : null;
@@ -1392,8 +1392,9 @@ function upcomingWorks(s) {
   for (const x of q('dir_res')) at(x.at, x.d.pj.title, `${dirKn(x.d.pj)} · ${x.d.pj.writer === 'me' ? '각본·연출' : '연출'}`, 'director', `${dirKn(x.d.pj)} 연출`, x.d.pj.paid, x.d.pj.wid);
   for (const sc of (s.scripts || []).filter(x => x.st === 'sold' || x.st === 'fixsold')) at(sc.madeAt, sc.title, `${DIR_PJ[sc.tk].n} · ${sc.genre} · ${sc.st === 'fixsold' ? '각본 수정' : '각본'} · ${sc.co}`, 'writer', `${DIR_PJ[sc.tk].n} ${sc.st === 'fixsold' ? '각본 수정' : '각본'}`);
   for (const x of q('w_res')) at(x.at, x.d.title, `${x.d.a.name} ${x.d.main ? '타이틀곡' : '수록곡'} · ${wJob(x.d.kind)}`, x.d.kind === 'composer' ? 'composer' : 'lyricist', `${wJob(x.d.kind)} 참여곡`);
-  for (const x of q('solo_relres')) at(x.at, x.d.title, `내 신곡${x.d.self ? ' · 자작곡' : ''}`, 'solo', '싱글');
-  for (const x of q('band_relres')) if (s.tracks.band && s.tracks.band.b) at(x.at, x.d.title, `밴드 「${s.tracks.band.b.name}」 신곡${x.d.self ? ' · 자작곡' : ''}`, 'band', '밴드 싱글');
+  //   v378: 규모를 고른 앨범은 그 규모로 (디지털 싱글 · 싱글 · 미니 앨범 · 정규 앨범)
+  for (const x of q('solo_relres')) { const z = x.d.a && x.d.a.sz; at(x.at, x.d.title, `${z ? `내 ${albSzName(z)}` : '내 신곡'}${x.d.self ? ' · 자작곡' : ''}`, 'solo', z ? albSzName(z) : '싱글'); }
+  for (const x of q('band_relres')) if (s.tracks.band && s.tracks.band.b) { const z = x.d.a && x.d.a.sz; at(x.at, x.d.title, `밴드 「${s.tracks.band.b.name}」 ${z ? albSzName(z) : '신곡'}${x.d.self ? ' · 자작곡' : ''}`, 'band', z ? `밴드 ${albSzName(z)}` : '밴드 싱글'); }
   // 수락한 페스티벌 무대 (v117 밸런스 C2)
   for (const x of q('band_fest_play')) if (s.tracks.band && s.tracks.band.b) L.push({ m: x.at, title: x.d.from, what: `🗓️ 밴드 「${s.tracks.band.b.name}」 페스티벌 출연 예정`, j: 'band', kn: '페스티벌', when: `${ymLater(s, Math.max(0, x.at - s.t))} 첫 주말 출연` });
   return L.sort((a, b) => a.m - b.m);
@@ -2966,6 +2967,7 @@ function dictCareerHTML(s) {
         if (CAREER_REQ[c.id]) h += dxBox('📋 시작하는 법', CAREER_REQ[c.id], dxGoHTML(s, c.id));
         if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD); // v357 (company.js)
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 직원 · 시설', CO_SD); // v366 (company.js)
+        if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
         for (const a of (C.actions ? C.actions(s, t) : []).filter(a => !a.danger)) h += actRow(a);
         if (trackOn(s, c.id) && C.actions && C.actions(s, t).some(a => a.danger)) h += `<div class="hint" style="margin:0 0 var(--sp-2)">그만두기·탈퇴는 그 직업 창 '정보' 탭 맨 아래에서 할 수 있어요</div>`;
