@@ -2665,7 +2665,8 @@ const IDOL_SC_B = 9, BAND_SC_B = 8;
 //     잰 것: 기획사 연습생 외모 가운데 소형 58 · 중형 62 · 대형 68, 스타성 56 · 62 · 68 → 회사 그룹 멤버 배수 (debFanM) 가운데 0.39 · 0.65 · 1.63배
 const TIER_DEB_F = { idol: [600, 1200, 2500, 5000], band: [100, 400, 800, 1600] };
 //   앨범마다 느는 팬의 배수 (중형을 1로): 늘어난 팬 전체 (새 팬 + 원래 팬이 퍼뜨린 몫 · 해외 진출 나라도)에 곱한다 (tierGain — 줄 때는 그대로). 예전에는 새 팬 몫에만 회사 그룹 0.5 · 0.6 · 0.7 · 내 아이돌 0.85 · 1.1 · 1.35
-const TIER_FAN_M = [0.55, 0.6, 1, 1.8];
+//   v377 보탬: 대형 1.8 → 2.4배 (사용자 2026-12-18 "느는 팬만 0.6/1/2.4배로 바꾸고")
+const TIER_FAN_M = [0.55, 0.6, 1, 2.4];
 function tierFanM(tier) { return TIER_FAN_M[U.clamp(Math.round(tier || 0), 0, 3)]; }
 function tierDebF(tier, band) { return TIER_DEB_F[band ? 'band' : 'idol'][U.clamp(Math.round(tier || 0), 0, 3)]; }
 function tierGain(v, tier) { return v > 0 ? Math.round(v * tierFanM(tier)) : v; }
