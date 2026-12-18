@@ -256,7 +256,7 @@ function albStepsHTML(mk) {
   ];
   // 내가 낸 곡이 어디까지 갔는지 (v154: 가수가 '자작곡 쓰기'를 켜 뒀을 때)
   if (mk.my) R.push(['내 곡', `「${mk.my.t}」 · ${mk.my.r}`]);
-  return `<div class="alb-mk"><div class="alb-h">제작 과정</div><div class="alb-steps">${R.map(([k, v], i) => `<div class="alb-st"><b>${i + 1}</b><span class="alb-k">${U.esc(k)}</span><span class="alb-v">${U.esc(v)}</span></div>`).join('')}</div><div class="alb-h">실린 곡</div><div class="alb-songs">${mk.pk.map(p => `<div class="alb-sg${p.ti ? ' ti' : ''}"><span class="alb-tag">${p.ti ? '타이틀' : '수록'}</span><b>「${U.esc(p.t)}」</b><span>작곡 ${U.esc(p.by)}${p.ly ? ` · 작사 ${U.esc(p.ly)}` : ''} · '${U.esc(p.c)}'</span></div>`).join('')}</div></div>`;
+  return `<div class="alb-mk"><div class="alb-h">제작 과정</div><div class="alb-steps">${R.map(([k, v], i) => `<div class="alb-st"><b>${i + 1}</b><span class="alb-k">${U.esc(k)}</span><span class="alb-v">${U.esc(v)}</span></div>`).join('')}</div><div class="alb-h">실린 곡</div><div class="alb-songs">${mk.pk.map(p => `<div class="alb-sg${p.ti ? ' ti' : ''}"><span class="alb-tag">${p.ti ? '타이틀' : '수록'}</span><b>「${U.esc(p.t)}」</b><span>작곡 ${U.esc(p.by)}${p.ly ? ` · 작사 ${U.esc(p.ly)}` : ''} · '${U.esc(p.c)}'${p.bp != null ? ` · ${p.bp ? `최고 ${p.bp}위` : '차트 밖'}` : ''}${p.rev ? ` · 음원 ${fmtWon(p.rev)}` : ''}${p.vz ? ' · 역주행' : ''}</span></div>`).join('')}</div></div>`;
 }
 // 기획 창의 체크 줄: 컨셉 여덟 개 + 곡을 모으는 곳. fit(c) = 그 컨셉이 가수에게 어울리는 정도를 말해 주는 글 (쓰는 쪽에서 준다)
 function albPlanForm(s, x, fit) {

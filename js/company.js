@@ -2145,7 +2145,7 @@ function coSizeAuto(s, g, x) {
 }
 // 최근 5곡 배너 (v133): 누르면 작은 창에 그 곡의 컨셉 · 성과 · 평가가 나온다 (카드가 없는 예전 곡은 순위만)
 // v372: 앨범 줄의 규모 꼬리표 (규모가 없는 예전 앨범은 없음) · 첫 정규 · 명반
-function coDiscTag(a) { return a && a.sz ? `[${albSz(a.sz).name}${a.ff ? ' · 첫 정규' : ''}${a.cl ? ' · 명반' : ''}] ` : ''; }
+function coDiscTag(a) { const nb = a && a.mk && a.mk.pk ? a.mk.pk.filter(z => !z.ti && z.bp).length : 0; return a && a.sz ? `[${albSz(a.sz).name}${a.ff ? ' · 첫 정규' : ''}${a.cl ? ' · 명반' : ''}${nb ? ` · 수록 ${nb}곡 차트인` : ''}] ` : ''; } // v374: 수록곡 차트
 function coLastHTML(s, g) {
   const L = g.disc.slice(-5).reverse();
   if (!L.length || typeof popBtnHTML !== 'function') return '';
@@ -2565,7 +2565,11 @@ function coAlbum(s, g, o) {
   const sk = albSzK(o.sz), Z = albSz(sk), aev = albEval(sc, sk, o.q || 0, o.side), jd = albJudge(aev), gp = albFullGap(sk, debut || !!g.proj, g.lastFull, s.t), lowB = Z.n > 1 && o.side != null && o.side < 35;
   // v270: 순위는 곡 점수와 팬 화력으로 (내 곡과 같은 music.js chartRank — v223). 예전 chartFromScore는 곡 점수만 봐서 팬이 아주 많은 그룹도 곡 점수만큼만 올랐다 (팬이 적은 음악가의 순위는 거의 같다)
   // v278: 주 단위 — peak는 첫 주 순위 (회사 곡 목록 s.cochart에 올린다 — music.js chartStart)
-  const ck = chartStart(s, { job: coChartJob(g), title: o.title, who: g.name, sc, fans: f0, co: { gid: g.id, tier } }), ce = ck.e, peak = ck.peak;
+  // v374: 수록곡 첫 주 — 타이틀보다 먼저 화력을 등록하고 (타이틀 순위도 수록곡을 센다), 타이틀을 올린 뒤 순위를 매긴다. 수록곡은 부모 줄 안 ce.bs
+  const cid0 = U.uid(), BSL = coBsMake({ id: cid0, job: coChartJob(g), co: g.id, who: g.name, t0: s.t }, o, sc, sk, lowB, f0);
+  if (BSL) BSL.forEach(b => coBsReg(s, b, 1, f0, tier));
+  const ck = chartStart(s, { id: cid0, job: coChartJob(g), title: o.title, who: g.name, sc, fans: f0, co: { gid: g.id, tier } }), ce = ck.e, peak = ck.peak;
+  let bs1 = 0; if (BSL) { ce.bs = BSL; BSL.forEach(b => { bs1 += coBsRank(s, b, 0); }); ce.srev = bs1; }
   const gain = { kr: fanGainRaw(sc, g.f.kr, (0.4 + tier * 0.1) * (g.lf && typeof LB_GAIN === 'number' ? LB_GAIN : 1), starCap(g.star, 'kr')), jp: 0, us: 0 }; // v261: 레이블 음악가는 기획사 그룹보다 덜 알려진다 (label.js LB_GAIN)
   //   v372: 성공하면 규모만큼 더 (디지털 싱글 0.75 · 싱글 1 · 미니 1.35 · 정규 1.8배), 정규 간격 · 부실한 수록곡도 늘어나는 팬에 곱한다
   //   줄 때는 바로 줄이고, 더 늘어나는 몫 (gx)은 이번 앨범 판매를 센 뒤에 더한다 (늘어난 팬이 같은 앨범 판매에 한 번 더 곱해지지 않게 — 기획-v372.md ② 돈 셈)
@@ -2597,7 +2601,7 @@ function coAlbum(s, g, o) {
   // 매출: 앨범 + 음원(차트 밖이어도 점수만큼 조금은 들어온다) + 차트 순위
   // v255: 순위 몫은 주인공 아이돌 · 밴드 · 솔로와 같은 곡선 (music.js chartRev — 실제 음원 수익 추정치). 예전 (101 - 순위) × 300만보다 낮은 순위는 줄고 높은 순위는 늘었다
   // v278: 순위 몫은 주마다 그 주 순위로 들어온다 (coWkRev). 발매 때는 앨범 매출 · 차트와 상관없이 들어오는 음원 몫 · 주간 차트에 잡히지 않는 몫(coTailRev) · 첫 주 순위 몫만
-  const w1 = coWkRev(peak), alb = albums * Z.price, dig = Math.pow(Math.max(0, sc - 45), 2) * 10e4 * Z.dig + coTailRev(s, sc, f0, tier, ce.q, !!g.lf) + w1, rev = alb + dig; // v372: 한 장 값 · 차트 밖 기본 몫은 규모대로
+  const w1 = coWkRev(peak), alb = albums * Z.price, dig = Math.pow(Math.max(0, sc - 45), 2) * 10e4 * Z.dig + coTailRev(s, sc, f0, tier, ce.q, !!g.lf) + w1 + bs1, rev = alb + dig; // v372: 한 장 값 · 차트 밖 기본 몫은 규모대로
   coIn(t, rev, '앨범·음원', gf);
   const debt0 = g.debt, pay = coSettle(s, t, g, rev), rec = debt0 - g.debt;
   // 곡 기록: 이 곡으로 는 팬까지 넣은 수(다음 달에 '갑자기 유명해졌나'를 볼 때 이 곡이 모은 팬을 빼고 본다) · 평가 기준 · 회사 · 기사에 쓸 이름 · 음원 매출
@@ -2605,11 +2609,11 @@ function coAlbum(s, g, o) {
   ce.f = coGFans(g); chartJudge(ce, tier, debut, wins, 0);
   ce.cf = gf; ce.gk = coChartKey(g); ce.wl = coChartWho(g); ce.pay = 1; ce.rev = dig; ce.r1v = dig; ce.kp = 0; ce.mp = 0;
   if (o.mine) ce.mn = 1;
-  const card = coAlbumCard(s, t, g, o, { sc, fq: f0, peak, wins, gs: gain.kr + gain.jp + gain.us, gs0, stale, rev, alb, dig, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB, noAlb: !Z.sale });
+  const card = coAlbumCard(s, t, g, o, { sc, fq: f0, peak, wins, gs: gain.kr + gain.jp + gain.us, gs0, stale, rev, alb, dig, pay, rec, cfB: cScoreB(cf), tired, tire, ht, ceoB, noAlb: !Z.sale, bs1 });
   // 주별 차트 기록(s.cochart)과 이 카드를 잇는 열쇠 — 최고 순위 · 음악방송 1위가 늘면 coChartMonth가 이 카드와 앨범 줄(g.disc)을 고친다
   card.cid = ce.id;
   if (o.mine) { addCatalog(s, o.title, '작곡', sc, 0.7, 'agency'); cmGain(s, o.c, 4); useSkill(s, p, 'compose', 2); addWork(s, { type: '작곡', title: o.title, by: g.name, sc, note: chartText(peak), ck: ce.id }); }
-  for (const tt of o.sub || []) addCatalog(s, tt, '작곡', sc, 0.25, 'agency');
+  for (const tt of o.sub || []) addCatalog(s, tt, '작곡', (b => b ? b.sc : sc)((ce.bs || []).find(b => b.title === tt)), 0.25, 'agency'); // v374: 내가 쓴 수록곡은 그 곡 점수로
   // 무대 창 (12-1 틀): 우리 회사 아이돌 그룹의 데뷔 무대 · 1위 후보에 든 음악방송. 나는 무대에 없다 (mi: -1)
   if (!band && typeof liveStage === 'function') card.live = liveStage({ k: 'idol', place: debut && !g.proj ? '데뷔 무대' : '음악방송', t: o.title, g: g.name, fd: g.fandom, c: o.c, cos: g.proj ? 'project' : '', sx: liveSx(P), mem: P.map(x => [coSN(x), (g.pos[x.id] || '').split(' · ')[0]]), mi: -1,
     z: { perf: (coPower(s, g) - 45) / 18, q: (o.q - 45) / 15, fans: (Math.log10(1 + coGFans(g)) - 4) / 1.2, trend: o.c === s.trend ? 0.7 : -0.5, tw: ((g.tw0 || 0) - 15) / 15, cf: cScoreB(cf) / 4, star: (g.star - 50) / 25, me: -1 }, sc, wins, cand: wins > 0 || !!sw.near, debut, key: liveFirst(g, wins > 0 || !!sw.near, wins) || debut || wins >= 3, rv: !wins && sw.near ? showRival(s, sw, g.name) : '' });
@@ -2643,8 +2647,9 @@ function coAlbum(s, g, o) {
   g.peakF = Math.max(g.peakF, coGFans(g)); t.peakF = Math.max(t.peakF, g.peakF);
   //   v372: 규모 · 발매 달 · 앨범 평가 · 판정 · 판매 장수 · 제작비 · 매출 · 첫 정규 · 명반도 남긴다. 예전의 30장 제한은 없앴다 (사용자 2026-12-17 '저장 크기보다 디테일')
   g.disc.push({ y: calY(s), title: o.title, c: o.c, sc: Math.round(sc), q: Math.round(o.q || 0), peak, mine: !!o.mine, card, mk: o.mk || null, cid: ce.id, sz: sk, at: s.t, ev: Math.round(aev), jd, al: albums, due: o.due || 0, rev: Math.round(rev), ff: gp && gp.k === 'first' ? 1 : undefined, cl: classic ? 1 : undefined });
+  coBsRec(g.disc[g.disc.length - 1], ce); // v374
   if (peak === 1 && !t.no1) { t.no1 = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」의 「${o.title}」가 음원 차트 1위를 했다.`); }
-  return { sc, peak, wins, albums, gain, rev, pay, repD, debut, cm: comments(sc, ''), card, lyD, stale, wk1: ce.gk, hx: ce.x1, ww: band ? 0 : 1, sz: sk, jd, flopL, gpk: gp ? gp.k : '', classic };
+  return { sc, peak, wins, albums, gain, rev, pay, repD, debut, cm: comments(sc, ''), card, lyD, stale, wk1: ce.gk, hx: ce.x1, ww: band ? 0 : 1, sz: sk, jd, flopL, gpk: gp ? gp.k : '', classic, bs: ce.bs ? ce.bs.map(b => [b.title, b.wk[0] || 0]) : null };
 }
 // 회사 그룹 앨범 결과 카드 (v119): 내 그룹 곡 카드(v118 UI C1)와 같은 틀. 정산서는 회사 쪽에서 본 것
 // (멤버 몫에서 연습생 · 제작 비용을 먼저 회수하고, 다 회수한 뒤부터 멤버들에게 나간다)
@@ -2657,7 +2662,7 @@ function coAlbumCard(s, t, g, o, r) {
   if (o.c === g.sig) F.push({ z: 0.5, g: ['역시 이 그룹다운 컨셉이다'], b: ['늘 하던 컨셉이라 뻔하다'] });
   if (r.ceoB >= 1) F.push({ z: r.ceoB / 3, g: ['구석구석 공들인 티가 난다', '앨범 만듦새가 꼼꼼하다'], b: ['만듦새가 조금 거칠다'] });
   // v278: 맨 위 줄을 앨범 매출과 음원 매출로 나눠 적는다 — 음원은 이제 주마다 따로 들어온다. 발매 때의 음원 매출에는 첫 주 순위 몫 말고도 점수 몫 · 주간 차트에 잡히지 않는 몫(coTailRev)이 들어 있어 '첫 주'라고 적지 않는다
-  const mem = Math.round(r.rev * (1 - g.cut)), rows = (r.dig != null ? (r.noAlb ? [] : [['앨범 매출', Math.round(r.alb)]]).concat([['음원 매출', Math.round(r.dig)]]) : [['앨범 · 음원 매출', Math.round(r.rev)]]) /* v372: 디지털 싱글은 앨범 매출 줄이 없다 */.concat([[`멤버 몫 (${Math.round((1 - g.cut) * 100)}%)`, -mem]]);
+  const mem = Math.round(r.rev * (1 - g.cut)), rows = (r.dig != null ? (r.noAlb ? [] : [['앨범 매출', Math.round(r.alb)]]).concat([['음원 매출', Math.round(r.dig - (r.bs1 || 0))]], r.bs1 > 0 ? [['수록곡 음원 매출', Math.round(r.bs1)]] : []) : [['앨범 · 음원 매출', Math.round(r.rev)]]) /* v372: 디지털 싱글은 앨범 매출 줄이 없다 */.concat([[`멤버 몫 (${Math.round((1 - g.cut) * 100)}%)`, -mem]]);
   if (r.rec > 0) rows.push(['멤버 몫에서 비용 회수', Math.round(r.rec)]);
   rows.push('-', ['회사에 남는 돈', Math.round(r.rev - r.pay), 1]);
   const note = g.debt > 0 ? `멤버 몫 ${fmtBill(mem)}은 연습생 · 제작 비용을 회수하는 데 들어갔다. 남은 비용 ${fmtWon(g.debt)}.`
@@ -2685,13 +2690,19 @@ E({
     if (r.lyD) ts.push(loyToast(r.lyD, g));
     if (r.gpk === 'first') ts.push(['💿', '첫 정규 앨범', 'g']); else if (r.gpk === 'debut' || r.gpk === 'near' || r.gpk === 'soon') ts.push(['💿', r.gpk === 'debut' ? '데뷔 정규' : '최근 정규', 'b']); // v372
     if (r.classic) ts.push(['🏆', '명반', 'g']);
+    //   v374: 수록곡 첫 주 — 차트에 든 곡 · 줄세우기 (타이틀 포함 10위 안 세 곡 이상) · 전곡 차트인 (미니 · 정규)
+    const B = r.bs || [], Bi = B.filter(z => z[1]).sort((a, b) => a[1] - b[1]), n10 = (r.peak && r.peak <= 10 ? 1 : 0) + Bi.filter(z => z[1] <= 10).length, all = B.length >= 4 && !!r.peak && Bi.length === B.length;
+    if (Bi.length) ts.push(['🎶', `수록곡 ${Bi.length}곡 차트인 · 「${Bi[0][0]}」 ${Bi[0][1]}위`, 'g']);
+    if (n10 >= 3) ts.push(['📊', `줄세우기 · 10위 안 ${n10}곡`, 'g']); else if (all) ts.push(['💯', '전곡 차트인', 'g']);
+    const bl = Bi.map(z => `「${z[0]}」 ${z[1]}위`).join(' · '), bsT = !Bi.length ? '' : n10 >= 3 ? `수록곡까지 ${n10}곡이 10위 안에 들며 차트를 줄세웠다 (${bl}).` : all ? `수록곡까지 전곡이 100위 안에 들었다 (${bl}).` : `수록곡 ${bl}도 차트에 들었다.`;
+    const bsc = !Bi.length ? null : n10 >= 3 ? ['line'] : all ? ['all'] : Bi[0][1] <= 30 ? ['one', Bi[0][0]] : null; // 댓글은 기사 창이 씨앗으로 고른다 (ui.js NW_BSC)
     if (r.rev > r.pay) ts.push(['💰', `${coGW(g).co}에 남는 돈 +${fmtWon(r.rev - r.pay)}`, 'g']);
     if (d.up) ts.push(coTierToast(d.up));
     if (d.rank) ts.push(coRankToast(d.rank));
     const by = d.mine ? `타이틀곡은 ${t.name} 대표 ${josa(me(s).name, '이가')} 직접 썼다.` : d.mk && d.mk.pk && d.mk.pk[0] && d.mk.pk[0].by ? `작곡은 ${josa(d.mk.pk[0].by, '이가')} 맡았다.` : '';
     const tw = r.sz === 'ds' ? albSzName(r.sz) : `${r.sz ? albSzName(r.sz) : '앨범'} 타이틀곡`; // v372: 앨범 규모
     return { who: A, what: g.lf || g.proj || r.debut ? `${coAlbKind(g, r.debut, 1)} ${tw}` : `새 ${tw}`, kind: r.debut ? 'debut' : '', t: d.title, c: d.c, peak: r.peak, wk1: r.wk1 || undefined, gc: r.wk1 ? 1 : 0, hx: r.hx, ww: r.wk1 ? r.ww : 0, wins: r.wins, show: !band, albums: r.albums, by, ag: g.lf ? coFName(t, 'label') : t.name, agW: g.lf ? '레이블' : '', tier: coTier(t, coGF(g)), sc: r.sc, mk: d.mk,
-      pl: typeof plioSong === 'function' ? plioSong(s, d, 'co') : null, ts };
+      pl: typeof plioSong === 'function' ? plioSong(s, d, 'co') : null, bs: bsT || undefined, bsc: bsc || undefined, ts };
   },
   text: (s, d) => {
     const g = coGroup(s, d.gid) || { name: '', f: { kr: 0, jp: 0, us: 0 }, debt: 0 }, r = d.r, gs = r.gain.kr + r.gain.jp + r.gain.us;
@@ -2768,12 +2779,66 @@ function coChartRes(e) {
 // 달마다 (game.js tick — music.js chartMonth 바로 뒤): 진행 중인 회사 곡마다 그달 몫의 주를 셈하고, 음원 몫을 자본금에 넣고 멤버 몫을 정산하고, 분야마다 기록 한 줄을 남긴다
 //   알릴 것(이달에 8주가 찬 곡 · 큰일이 있던 곡)은 창 하나로 묶는다 (co_chart). CEO가 맡은 회사의 곡은 창 대신 8주가 찼을 때 CEO 보고서에 한 줄 (내가 쓴 타이틀곡은 창으로 — co_res와 같은 규칙)
 //   조용히 끝난 곡(8주 동안 한 번도 100위 안에 못 들었고 이달에 큰일 · 큰 변동도 없는 곡)은 창에도 CEO 보고서에도 올리지 않고, 그달 기록 줄에 8주 성적을 짧게 붙인다. 창에 올릴 곡이 없으면 그달은 창이 없다 (음악가가 많은 레이블은 곡이 끝나는 달마다 창이 떠서 너무 잦았다)
+// ───── v374: 수록곡 차트 (기획-v374.md — 사용자 2026-12-17 네 번째 답 2 "추천대로" · 2026-12-18 "드물게 넣기") ─────
+//   싱글 · 미니 · 정규의 수록곡도 음원 차트에서 겨룬다. 수록곡은 부모 타이틀 차트 줄 안 (e.bs)에 둔다 — 흥행 판정 · 음악방송 · 1위 평판 · 화제 표시 · 그래프 같은 타이틀용 처리가 붙지 않게
+//   점수 = 앨범 점수 + 0.35 × (그 곡 완성도 − 타이틀 완성도). 대중 청취 · 팬덤 화력에 규모 배수 bx (싱글 0.5 · 미니 0.58 · 정규 0.65, 수록곡 평균이 35 아래면 그 절반)
+//   입소문 (역주행): 순수 점수 74 이상 (q 0.2 — vq)인 수록곡만, 타이틀의 절반 확률로 (vp — music.js chartWomP: 타이틀처럼 팬이 적은 그룹에서만 열린다). 터지면 대중 청취 배수가 풀린다
+//     잰 값 (R.v374): 팬 3만 · 좋은 앨범 (점수 76 · 82)이면 앨범의 3 · 15%에서 수록곡 하나가 터진다. 팬 15만부터는 타이틀처럼 거의 없다
+//   같은 주 순위: 앨범 곡을 모두 등록한 뒤 수록곡만 다시 매긴다 (mktRank). 음원 몫은 타이틀과 같은 순위별 값 (coWkRev)으로 부모 앨범 정산에 합친다
+//   시장 차트 줄 (s.w.mk.S)에는 세계 수록곡과 같은 k: 1 · pa (부모 차트 번호) — 연간 음원 성적에도 든다
+const CO_BS = { bx: { sg: 0.5, mini: 0.58, full: 0.65 }, lo: 0.5, k: 0.35, vq: 0.2, vp: 0.5 };
+function coBsMake(e, o, sc, sk, lowB, fans) {
+  const pk = (o.mk && o.mk.pk) || [], T = pk.find(z => z.ti), bx = CO_BS.bx[sk];
+  if (!bx || !T || pk.length < 2) return null;
+  const L = pk.map((z, i) => ({ z, i })).filter(x => !x.z.ti && x.z.q != null).sort((a, b) => b.z.q - a.z.q).map(({ z, i }) => {
+    const bsc = U.clamp(sc + CO_BS.k * (z.q - T.q), 0, 100), pure = songPure(bsc, fans), q = U.clamp((pure - 70) / 20, 0, 1);
+    return { id: U.uid(), pa: e.id, title: z.t, job: e.job, co: e.co, who: e.who, t0: e.t0, bi: i, bx: bx * (lowB ? CO_BS.lo : 1), sc: Math.round(bsc * 10) / 10, pure, pot: chartPub(pure), q, w2: 1, wom: CHART_WK.wq * q, wk: [], best: 0, rev: 0 };
+  });
+  return L.length ? L : null;
+}
+// 수록곡의 to주까지: 입소문을 굴리고 (첫 주 빼고) 그 주 화력을 시장 차트에 등록한다. 순위는 같은 앨범 타이틀까지 등록한 뒤 coBsRank가 매긴다
+//   (타이틀보다 먼저 등록해 두므로 타이틀 순위도 수록곡을 센다 — 첫 주 · 달마다 모두)
+function coBsReg(s, b, to, fans, tier) {
+  while (b.wk.length < to) {
+    const i = b.wk.length;
+    if (i && !b.vz && b.q >= CO_BS.vq && U.chance(chartWomP(b, fans, tier) * CO_BS.vp)) { b.wom = Math.min(1, (b.wom || 0) + U.fl(CHART_VZ.lo, CHART_VZ.hi)); b.vz = i + 1; }
+    const P = chartWkPw(b, fans, tier), pw = P.pub * (b.vz ? 1 : b.bx) + P.fd * b.bx;
+    mktMine(s, b, i, pw);
+    const x = mktEnsure(s).S.find(y => y.id === b.id); if (x) { x.k = 1; x.pa = b.pa; }
+    b.wk.push(null);
+  }
+}
+function coBsRank(s, b, i0) {
+  const x = mktEnsure(s).S.find(y => y.id === b.id); let rev = 0;
+  for (let i = i0; i < b.wk.length; i++) { const r = x ? mktRank(s, x.p[i] || 0, x.w0 + i, b.id).r : null; b.wk[i] = r; if (r && (!b.best || r < b.best)) b.best = r; rev += coWkRev(r); }
+  b.rev += rev; return rev;
+}
+// 이달 치 뒷정리 (coChartMonth — 타이틀 chartRun 뒤): 순위 · 음원 몫 → { rev, vz: [{ t 제목, r 터진 뒤 최고 순위, over 타이틀보다 위였던 주가 있나 }] }
+function coBsPost(s, e, I0, V0) {
+  if (!Array.isArray(e.bs) || !e.bs.length) return { rev: 0, vz: [] };
+  let rev = 0; const vz = [];
+  e.bs.forEach((b, k) => {
+    rev += coBsRank(s, b, I0[k] || 0);
+    if (b.vz && !V0[k]) { const W = b.wk.slice(b.vz - 1), r = Math.min(...W.filter(Boolean).concat([999])); if (r < 999) vz.push({ t: b.title, r, over: W.some((x, j) => x && (!e.wk[b.vz - 1 + j] || x < e.wk[b.vz - 1 + j])) }); }
+  });
+  e.srev = (e.srev || 0) + rev;
+  return { rev, vz };
+}
+// 앨범 기록 (g.disc의 제작 기록 mk.pk)에 곡마다 최고 순위 · 음원 몫 (타이틀은 최고 순위만)
+function coBsRec(a, e) {
+  const P = a && a.mk && a.mk.pk; if (!P) return;
+  const T = P.find(z => z.ti); if (T) T.bp = e.best || 0;
+  for (const b of e.bs || []) { const z = P[b.bi]; if (z && !z.ti) { z.bp = b.best || 0; z.rev = Math.round(b.rev); if (b.vz) z.vz = 1; } }
+}
 function coChartMonth(s) {
   if (!Array.isArray(s.cochart) || !s.cochart.length) return;
   if (!coOn(s)) { s.cochart = []; return; }
   // 8주가 찬 곡은 보통 묶음 창을 넘길 때 목록에서 빠진다. 창이 없었어도(조용히 끝난 곡 · CEO가 맡은 회사의 곡) 다음 달에는 뺀다
   s.cochart = s.cochart.filter(e => e && !e.fin && Array.isArray(e.wk));
   const t = coT(s), mo = (calM(s) + 11) % 12 + 1, W = [];
+  // v374: 모든 앨범의 수록곡 이달 치 화력을 타이틀들보다 먼저 등록한다 (수록곡 화력은 순위와 상관없다 — 그래서 어느 타이틀 · 수록곡의 순위든 다른 앨범 수록곡을 센다)
+  const BS0 = new Map();
+  for (const e of s.cochart) if (Array.isArray(e.bs) && e.bs.length) { const to = Math.min(chartN(e), (s.t - e.t0) * 4), st = coChartNow(s, e); BS0.set(e, [e.bs.map(b => b.wk.length), e.bs.map(b => b.vz)]); e.bs.forEach(b => coBsReg(s, b, to, st.fans, st.tier)); }
   for (const e of s.cochart) {
     const N = chartN(e), to = Math.min(N, (s.t - e.t0) * 4), i0 = e.wk.length;
     e.nw = 0;
@@ -2794,19 +2859,30 @@ function coChartMonth(s) {
     chartBig(s, e, R, to);
     const fin = e.wk.length >= N;
     if (fin) { e.fin = s.t; chartHit(s, e); }
-    W.push({ e, g, f, R, i0, rev: g ? R.rev : 0, pay, rec, rep, fin });
+    W.push({ e, g, f, R, i0, rev: g ? R.rev : 0, pay, rec, rep, fin, a });
+  }
+  // v374: 수록곡 순위 · 음원 몫은 모든 타이틀이 이달 치를 등록한 뒤에 매긴다 (같은 주 시장 차트와 맞게). 몫은 부모 앨범 정산에 (타이틀 몫과 같은 장부 · 같은 정산)
+  for (const x of W) {
+    const e = x.e, B0 = BS0.get(e); if (!B0) continue;
+    const BS = coBsPost(s, e, B0[0], B0[1]); x.R.bsr = BS.rev; x.R.bsv = BS.vz;
+    if (BS.rev > 0 && x.g) {
+      const g = x.g, d0 = g.debt; let p2 = 0;
+      ledGM(g, () => { coIn(t, BS.rev, '앨범·음원', x.f); p2 = coSettle(s, t, g, BS.rev); });
+      x.rec += d0 - g.debt; x.pay += p2; x.rev += BS.rev; e.rev = (e.rev || 0) + BS.rev; e.kp = (e.kp || 0) + BS.rev - p2; e.mp = (e.mp || 0) + p2;
+    }
+    if (x.a) coBsRec(x.a, e);
   }
   if (!W.length) return;
   const last = e => e.wk[e.wk.length - 1] || 999, ceo = x => !!coCeo(t, x.f) && !x.e.mn;
   // v282: 창 없이 끝난 곡(music.js chartWinOk가 아님 — 최고 51위 밖 · 차트 밖)은 기록 줄 끝에 8주 성적을 꼭 적는다. silent: 8주 내내 100위 밖이고 별일 없던 곡 (CEO 보고서 줄을 만들지 않는다 — 예전 규칙 그대로)
-  const quiet = x => x.fin && !chartWinOk(x), silent = x => x.fin && !x.e.wk.some(r => r) && !x.R.bz && !x.R.nw;
+  const quiet = x => x.fin && !chartWinOk(x), silent = x => x.fin && !x.e.wk.some(r => r) && !x.R.bz && !x.R.nw && !(x.e.bs || []).some(b => b.best); // v374: 수록곡만 차트에 들었어도 보고서 줄
   // 기록: 분야(기획사 · 레이블)마다 한 줄 — 지금 순위가 높은 세 곡까지 적고 나머지는 '외 N곡'. CEO가 맡은 회사의 줄은 맡긴 일의 기록으로 (dlRun)
   //   조용히 끝난 곡은 세 곡 안에 못 들어도 줄 끝에 8주 성적을 꼭 적는다 (창이 없으니 여기가 그 곡의 최종 성적이다)
   for (const f of [...new Set(W.map(x => x.f))]) {
     const A = W.filter(x => x.f === f).sort((x, y) => last(x.e) - last(y.e)), rev = A.reduce((n, x) => n + x.rev, 0), Q = A.filter(quiet), M3 = A.filter(x => !Q.includes(x));
     const one = x => {
       const e = x.e, R = x.R, M = e.wk.slice(Math.floor((e.wk.length - 1) / 4) * 4);
-      const bg = `${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}`;
+      const bg = `${R.run ? ` · ${R.run}주 연속 1위` : R.c1 ? ' · 처음으로 1위' : ''}${R.wm ? ` · 음악방송 1위 ${R.wm}회${R.cr ? ` (${e.wn}관왕)` : ''}` : ''}${(R.bsv || []).map(v => ` · 수록곡 「${v.t}」 역주행 ${v.r}위`).join('')}`;
       if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartFinLine(e)}${bg}`;
       return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : chartMoveTxt(M)}${bg}`;
     };
@@ -2826,12 +2902,12 @@ function coChartMonth(s) {
   // 묶음 창: 큰일이 있던 곡이 앞에 (5관왕 이상 · 차트 1위 · N관왕 · 뒤늦은 첫 1위 · 연속 1위 · 큰 변동 순), 그다음 8주가 찬 곡을 최고 순위가 좋은 차례로
   const big = x => { const nw = x.R.nw || {}; return nw.cr >= 5 ? 6 : nw.c1 ? 5 : nw.cr ? 4 : nw.fw != null ? 3 : nw.run ? 2 : x.R.bz ? 1 : 0; };
   // v282: 8주가 찬 곡은 최고 50위 안일 때만, 큰일은 차트 1위에 처음 오름 · 데뷔 뒤 첫 음악방송 1위(뒤늦게 받은 것)만 (N관왕 · 연속 1위는 기록 줄에만 — music.js chartWinOk)
-  const L = W.filter(x => !ceo(x) && chartWinOk(x)).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
+  const L = W.filter(x => !ceo(x) && (chartWinOk(x) || (x.R.bsv && x.R.bsv.some(v => v.over)))).sort((x, y) => big(y) - big(x) || (x.e.best || 999) - (y.e.best || 999));
   if (L.length) {
     // 정산서 한 장: 이달에 음원 몫이 들어온 곡들 (내가 직접 맡은 회사의 곡 + 내가 쓴 곡)
     const B = W.filter(x => x.rev > 0 && !ceo(x)), mem = B.reduce((n, x) => n + x.pay + x.rec, 0), rec = B.reduce((n, x) => n + x.rec, 0), keep = B.reduce((n, x) => n + x.rev - x.pay, 0);
-    const rows = B.map(x => [`${x.e.who} 「${x.e.title}」`, Math.round(x.rev)]).concat([['멤버 몫', -Math.round(mem)]], rec > 0 ? [['멤버 몫에서 비용 회수', Math.round(rec)]] : [], ['-', [`${B.every(x => x.f === 'label') ? '레이블' : '회사'}에 남는 돈`, Math.round(keep), 1]]);
-    queueEv(s, 'co_chart', 0, { mo, keep: Math.round(keep), lb: B.length && B.every(x => x.f === 'label') ? 1 : 0, bill: B.length ? { t: `${mo}월 음원 정산`, rows, px: PX } : null, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0, rep: x.rep }, x.R.bz ? { bz: x.R.bz } : null, chartNwWin(x.R.nw) ? { nw: x.R.nw } : null)) }, true);
+    const rows = B.flatMap(x => x.R.bsr > 0 ? [[`${x.e.who} 「${x.e.title}」`, Math.round(x.rev - x.R.bsr)], [`${x.e.who} 「${x.e.title}」 수록곡`, Math.round(x.R.bsr)]] : [[`${x.e.who} 「${x.e.title}」`, Math.round(x.rev)]]).concat([['멤버 몫', -Math.round(mem)]], rec > 0 ? [['멤버 몫에서 비용 회수', Math.round(rec)]] : [], ['-', [`${B.every(x => x.f === 'label') ? '레이블' : '회사'}에 남는 돈`, Math.round(keep), 1]]);
+    queueEv(s, 'co_chart', 0, { mo, keep: Math.round(keep), lb: B.length && B.every(x => x.f === 'label') ? 1 : 0, bill: B.length ? { t: `${mo}월 음원 정산`, rows, px: PX } : null, L: L.map(x => Object.assign({ e: JSON.parse(JSON.stringify(x.e)), fin: x.fin ? 1 : 0, rep: x.rep, bv: x.R.bsv && x.R.bsv.length ? x.R.bsv : undefined }, x.R.bz ? { bz: x.R.bz } : null, chartNwWin(x.R.nw) ? { nw: x.R.nw } : null)) }, true);
   }
   // 유행을 바꾼 곡: 이달 창들 뒤에 '유행을 바꾼 곡' 창이 뜬다
   for (const x of W) if (x.R.ht) hitTrendGo(s, x.e.cp, x.e.title, `우리 회사 ${x.e.who}`);
@@ -2843,6 +2919,7 @@ function coChartToasts(s, d) {
     const e = x.e, h = `${e.who} 「${e.title}」 `;
     for (const y of chartNwToasts(e, x.nw, 1)) T.push([y[0], h + y[1].replace('처음 해 본 음악방송 1위', '데뷔 후 첫 음악방송 1위'), y[2]]);
     if (x.bz) { const K = CHART_MK[x.bz.k] || CHART_MK.w; T.push([K[0], `${h}${K[1]} · 음원 차트 ${chartBzMove(x.bz)}`, 'g']); }
+    for (const v of x.bv || []) T.push(['📈', `${h}수록곡 「${v.t}」 역주행 · ${v.r}위${v.over ? ' (타이틀보다 위)' : ''}`, 'g']); // v374
     if (x.fin) T.push(['🎵', `${h}${chartN(e)}주 성적 · ${e.best ? `최고 ${e.best}위` : '100위 밖'}${e.hit != null ? ` · 흥행 ${CHART_HIT_N[e.hit]}` : ''}`, e.hit >= 2 ? 'g' : e.hit === 0 ? 'b' : '']);
     if (x.rep > 0.05) { const F = t.f[e.cf]; T.push(['🏢', `${e.cf === 'label' ? '레이블' : '회사'} 평판 +${Math.round(x.rep * 10) / 10}${F ? ` → ${Math.round(F.rep)}` : ''}`, 'g']); }
   }
@@ -2876,7 +2953,7 @@ E({
     const m = coChartMain(d);
     if (!m || typeof chartNewsHead !== 'function') return null;
     const N = chartNewsN(s, { e: m.e, bz: m.bz, nw: m.nw, nseed: d.nseed, pl: d.pl });
-    N.heads = chartNewsHead(N); N.body = pick => chartNewsBody(N, pick);
+    N.heads = chartNewsHead(N); N.body = pick => { const P = chartNewsBody(N, pick); if ((m.bv || []).length && P.length) P[0] += ' ' + m.bv.map(v => `수록곡 「${v.t}」도 입소문을 타고 ${v.r}위까지 거꾸로 올라왔다${v.over ? ' (타이틀보다 높은 순위)' : ''}.`).join(' '); return P; }; // v374: 수록곡 역주행
     N.th = d.L.length === 1 ? `「${m.e.title}」 소식` : '회사 음원 차트 소식'; N.ts = coChartToasts(s, d);
     return N;
   },
@@ -3677,6 +3754,7 @@ const CO_SD = [
   ['정규 간격', '정규는 막지 않지만 너무 자주 내면 손해다. 지난 정규 뒤 12달 안이면 실물 · 늘어나는 팬 0.65배 · 평판 -3, 24달 안이면 0.85배 · 성공 평판 절반, 36달 넘게 기다렸으면 실물 1.1배. 데뷔 정규는 실물 · 늘어나는 팬 0.5배 · 평판 -5. 첫 정규는 실물 · 늘어나는 팬 1.15배 · 성공 평판 +5. 정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70을 넘으면 명반 (평판 +5)'],
   ['수록곡', '수록곡 평균 완성도는 앨범 평가와 함께 실물 판매도 움직인다 (평균 40에서 위아래로 싱글 ±15 · 미니 ±25 · 정규 ±35%까지). 편곡 · 작사 외주비는 제작비처럼 규모 배수를 한 번 곱한다'],
   ['맡긴 그룹의 규모', 'CEO · 전담 프로듀서는 제작비와 다른 그룹이 만들고 있는 앨범 제작비를 내고도 고정비 석 달 (정규는 여섯 달) 치가 남는 규모 가운데 고른다. 정규는 따로 굴린다 (첫 정규: 데뷔 18달 뒤 · 팬 10만, 밴드 · 레이블 3만 넘으면 35% · 그 뒤: 지난 정규에서 24달 35% · 36달 65% · 밴드 +10%p). 나머지는 회사 크기 · 팬으로 디지털 싱글 · 싱글 · 미니를 고르고, 지난번이 미니 · 정규면 가벼운 쪽을 더 자주 고른다. 회의 때 돈이 모자라면 한 단계씩 낮춘다'],
+  ['수록곡 차트', '싱글 · 미니 · 정규를 내면 타이틀곡 말고 실린 곡도 음원 차트에서 겨룬다 (디지털 싱글은 한 곡). 수록곡은 타이틀보다 대중 청취 · 팬덤 화력이 약하다 — 싱글 0.5 · 미니 0.58 · 정규 0.65배, 수록곡 평균이 35 아래면 그 절반. 곡 점수는 앨범 점수에서 그 곡 완성도가 타이틀보다 좋은 만큼 오르고 모자란 만큼 내려간다. 차트에 든 수록곡은 8주 동안 순위만큼 음원 몫을 벌고 그 앨범 정산에 합쳐진다. 음악방송 1위 · 팬 · 평판 · 유행 · 흥행 판정은 타이틀곡만 본다. 팬이 적은 그룹의 아주 좋은 수록곡은 드물게 입소문을 타 역주행한다. 타이틀 포함 세 곡 이상이 10위 안이면 줄세우기'],
   ['곡이 모자랄 때', '후보 곡이 규모의 곡 수보다 적으면 그 규모는 고를 수 없다 (곡 부족). 모자란 곡을 채우지 않는다. CEO · 전담 프로듀서는 기획 때 정한 규모를 후보가 못 채우면 낼 수 있는 가장 큰 규모로 낮춘다'],
   ['곡 창고', '팀장이 남긴 곡은 어울리는 그룹의 곡 창고에 나뉜다. 대표 컨셉 100 · 잘 어울린다 80 · 무난하다 60점에서 같은 분위기를 이어 낸 만큼 10점씩 빼고, 가장 높은 점수에서 10점 안인 그룹 가운데 창고가 3곡 안 되는 그룹 → 곡이 적은 그룹 → 컴백이 가까운 그룹이 먼저 받는다. 나이에 안 맞거나 안 어울리거나 네 번째가 될 분위기인 그룹은 받지 않는다. 그룹마다 12곡까지 12달 동안 두고, 꽉 차면 가장 낮은 곡보다 나은 곡만 바꿔 넣는다. 갈 곳이 없는 곡은 미배정 칸에 5곡까지 6달 동안 둔다. 기한이 지나거나 밀려나면 작곡가에게 돌아간다. A&R 사무실 방 창에서 곡을 옮기거나 돌려보낼 수 있다 (옮겨도 기한은 그대로 · 6달이 지난 곡은 미배정으로 옮길 수 없다). 점수 · 곡 수가 같으면 오래 쉰 그룹이 먼저 받는다'],
   ['컴백 후보', 'A&R 팀이 있으면 외부 공모가 없고, 그 그룹 창고 곡이 모두 후보가 된다 (일곱 곡이 안 되면 어울리는 미배정 곡을 빌려 온다). 기획 창에서 창고 곡을 고르면 컴백 회의에 체크된 채로 들어간다. 지명 의뢰 · 송캠프 · 사내 제작 · 멤버 자작곡 · 내 곡은 팀장이 바로 듣고, 그 그룹 창고 곡의 기준 값 (창고 곡이 8곡 이상이면 아래에서 네 번째, 7곡 이하면 가운데) 이상이고 어울리면 후보에 오른다 (빈 창고면 회사 크기마다 정한 값). 전담 프로듀서 자기 곡은 심사 없이 오른다. 회의에서 싣지 않은 창고 곡은 창고에 그대로 남는다 (회의를 미뤄 두고 여섯 달 다시 열지 않으면 회의가 접히고 곡이 풀린다). A&R 팀이 없으면 외부 공모를 열고 모든 곡이 심사 없이 오른다. 내 회사가 모으는 곡은 모두 세계에 있는 작곡가의 곡이다'],

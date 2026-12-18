@@ -2540,6 +2540,7 @@ table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
 .mkc-t { min-width: 0; }
 .mkc-t b { display: block; font-size: var(--fs-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mkc-t span { display: block; font-size: var(--fs-2); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkc-k { font-style: normal; font-size: 11px; font-weight: 700; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #efe9ff; color: #6b4fd8; vertical-align: 2px; } /* v374: 수록곡 */
 .mkc-x { font-size: var(--fs-1); color: var(--muted); font-weight: 700; text-align: right; line-height: 1.35; }
 .mkc-sep { margin: var(--sp-2) 2px 4px; font-size: var(--fs-2); font-weight: 800; color: var(--ink2); }
 /* v330: 차트의 업계 곡 줄은 누를 수 있다 (그 가수 · 팀 카드) · 시상식 창에서 상을 받은 내 팀 */

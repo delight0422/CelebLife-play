@@ -279,7 +279,7 @@ function coChartWinHTML(s, d, N, ev) {
   const row = (x, i) => {
     const e = x.e, W = e.wk || [], hit = x.fin && e.hit != null && CHART_HIT_N[e.hit] ? `<span class="cc-hit h${e.hit}">흥행 ${CHART_HIT_N[e.hit]}</span>` : '';
     const st = [e.best ? `최고 ${e.best}위` : '100위 밖'].concat(x.fin && e.best ? [`10위 안 ${W.filter(r => r && r <= 10).length}주`, `100위 안 ${W.filter(r => r).length}주`] : [], !x.fin ? [`지금 ${chartRk(W[W.length - 1])}`] : [], chartShowN(e) ? [`🏆 음악방송 1위 ${e.wn}회`] : [], x.fin && e.pay ? [`음원 매출 ${fmtWon(e.rev || 0)}`] : []);
-    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9c2da'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}</div>`;
+    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9c2da'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${(e.bs || []).some(b => b.best) ? `<div class="cc-rs">${U.esc('수록곡 ' + e.bs.filter(b => b.best).sort((p, q) => p.best - q.best).map(b => `「${b.title}」 최고 ${b.best}위`).join(' · '))}</div>` : ''}${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}${(x.bv || []).length ? `<div class="cc-big">${U.esc(x.bv.map(v => `📈 수록곡 「${v.t}」 역주행 ${v.r}위${v.over ? ' (타이틀보다 위)' : ''}`).join(' · '))}</div>` : ''}</div>`;
   };
   const bns = `<div class="co-last nw-bns"><button class="lv-re" data-rtoast="${rtKey(EVENTS[ev || 'co_chart'].toasts(s, d))}">📊 성과 다시 보기</button>${d.bill ? billBtnHTML(d.bill) : ''}</div>`;
   return `<div class="cc-win${N ? '' : ' solo'}"><div class="nw-chw">${svg}${N ? newsHTML(s, d, N) : ''}</div>${sub}<div class="cc-rows">${L.map(row).join('')}</div>${bns}</div>`;
@@ -3631,6 +3631,7 @@ function newsBody(N, pick, ht) {
   let p = pk ? `${A}의 ${N.what} ${newsQ(T, '이가')} 발매 첫 주 음원 차트 ${N.wk1 ? '' : '최고 '}${pk}위에 올랐다.` : N.wk1 ? `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 발매 첫 주 음원 차트 100위 안에는 들지 못했다.` : `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 음원 차트 100위 안에는 들지 못했다.`;
   // v276: 주 단위 음악방송을 쓰는 곡(N.ww — 내 아이돌 그룹 · 솔로)의 1위 횟수는 발매 첫 주 것이다 (둘째 주부터의 1위는 달마다 — 큰일이면 주차별 기사로)
   if (w) p += ` ${N.ww ? '같은 주 ' : ''}음악방송에서는 ${w}번 1위에 올랐다.`; else if (N.show && pk && pk <= 20) p += ' 음악방송 1위는 아쉽게 놓쳤다.';
+  if (N.bs) p += ` ${N.bs}`; // v374: 수록곡 차트 (줄세우기 · 전곡 차트인)
   if (N.albums) p += ` 앨범은 ${N.albums.toLocaleString()}장이 팔렸다.`;
   if (N.cn) p += ` ${N.cn}`; // v223: 순위가 그렇게 나온 까닭 한 줄 (팬덤 · 입소문 · 같은 때 나온 곡)
   P.push(p);
@@ -3826,6 +3827,8 @@ function cmCmp(c, R) {
   const pk = a => a[Math.floor(R() * a.length)];
   return /낫다/.test(c) ? [pk(['저번보다 이번 게 나음', '저번보다 훨씬 좋아진 듯']), '\u0005'] : /아쉽다/.test(c) ? [pk(['저번 게 더 나았던 듯', '저번 노래가 더 좋았음']), '\u0006'] : [pk(['저번이랑 비슷한 느낌임', '저번이랑 크게 다르진 않은 듯']), ''];
 }
+// v374: 수록곡 차트 댓글 (co_res 기사 N.bsc — [종류, 곡 제목])
+const NW_BSC = { line: ['수록곡까지 줄세운 거 실화냐', '이번 앨범 버릴 곡이 없음', '타이틀만 듣지 말고 수록곡도 들어 봐'], all: ['전곡 차트인 ㄷㄷ', '앨범 통째로 다 좋음'], one: ['「{t}」 타이틀보다 좋은데?', '수록곡 「{t}」 무한 반복 중'] };
 function newsHTML(s, d, N) {
   if (!d.nseed) d.nseed = U.int(1, 2e9);
   const R = liveRng(d.nseed), pick = a => a[Math.floor(R() * a.length)], c = d.card, pad = n => String(n).padStart(2, '0');
@@ -3845,6 +3848,7 @@ function newsHTML(s, d, N) {
   const seenC = new Set(), uniq = f => { for (let i = 0; i < 6; i++) { const x = f(); if (!seenC.has(x[0])) { seenC.add(x[0]); return x; } } return null; };
   const L = ((c && c.lines) || []).map(x => uniq(() => [cmSay(evPlain(x).replace(/^"|"$/g, ''), R), x[0] === '\u0005' || x[0] === '\u0006' ? x[0] : ''])).filter(Boolean);
   if (c && c.cmp) { const x = uniq(() => cmCmp(c.cmp, R)); if (x) L.push(x); }
+  if (N.bsc && NW_BSC[N.bsc[0]]) { const x = pick(NW_BSC[N.bsc[0]]).replace('{t}', N.bsc[1] || ''); if (!seenC.has(x)) { seenC.add(x); L.push([x, '\u0005']); } } // v374: 수록곡 차트 (줄세우기 · 전곡 차트인 · 수록곡 호평)
   // v276: 사건이 댓글을 직접 준 기사(N.cms — 주차별 기사, music.js chart_news): 커뮤니티 말투 글을 그대로 쓴다
   if (!L.length && N.cms) for (const x of N.cms) if (!seenC.has(x)) { seenC.add(x); L.push([x, '\u0005']); }
   // 작품(드라마 · 영화 · 애니 · 남의 무대, v174): 카드 반응 줄이 없으면 영상 댓글(plioComments)을 그대로 쓴다. 분위기와 다른 의견(\u0007)에 싫어요가 붙는다
@@ -3959,7 +3963,7 @@ function songIdx(s, x) {
 function coCardGroups(s) { const t = s.tracks && s.tracks.agency; return t && t.groups ? t.groups : []; }
 // 카드 찾기: 작품 번호 또는 'co|그룹 id|제목'
 function songCardAt(s, k) {
-  if (String(k).startsWith('co|')) { const [, gid, ...r] = String(k).split('|'), title = r.join('|'), g = coCardGroups(s).find(g => g.id === gid); const a = g && g.disc.slice().reverse().find(a => a.card && a.title === title); return a ? a.card : null; }
+  if (String(k).startsWith('co|')) { const [, gid, ...r] = String(k).split('|'), title = r.join('|'), g = coCardGroups(s).find(g => g.id === gid); const a = g && g.disc.slice().reverse().find(a => a.card && a.title === title); return a ? (a.mk && !a.card.mk ? Object.assign({}, a.card, { mk: a.mk }) : a.card) : null; } // v374: 실린 곡 기록 (수록곡 최고 순위 · 음원 몫)은 앨범 줄의 mk에
   const w = s.works[+k]; return w && w.card ? w.card : null;
 }
 function pfWorksTab(s) {
