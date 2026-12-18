@@ -2653,10 +2653,19 @@ function makeGroup(s, t, surv) {
   const all = [s.me].concat(ids);
   uniqNames(s, all); // 같은 그룹에 동명이인은 없다 (v163)
   const star = Math.round(all.reduce((a, id) => a + s.people[id].tal.star, 0) / all.length + U.normal(0, 6));
-  return { tw: surv ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: ag.tier * 3000 + U.int(300, 2000) + (surv || 0) };
+  return { tw: surv ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: tierDebF(ag.tier) + U.int(300, 2000) + (surv || 0) }; // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (TIER_DEB_F — 예전 등급×3천)
 }
-// 아이돌 곡 점수에 붙는 회사 크기 보너스 (다른 직업은 등급×4 그대로). 소형과 중형보다 중형과 대형 차이가 훨씬 크다
-const IDOL_TIER_B = [0, 7, 9, 13];
+// 아이돌 곡 점수에 붙는 회사 몫 (v375: 회사 크기와 상관없이 같은 값 — 예전 소형 7 · 중형 9 · 대형 13. 회사 그룹의 밴드는 8 — 예전 등급×4)
+//   사용자 2026-12-18: "팬 1만 그룹이면 기획사랑 무관하게 똑같아야 되는 거 아냐? 기획사가 좋을수록 팬이 쉽게 늘거나 초기부터 팬이 많은 상태로 시작하는 건 이해하는데" → "곡 점수만 통일하고 대신 팬수/팬 느는 속도는 차등을 좀 많이 크게 주자"
+//   회사 크기는 대신 데뷔 때 팬 (TIER_DEB_F)과 앨범마다 느는 팬의 배수 (TIER_FAN_M — 중형 1배)로 크게 갈린다. 대중 도달률 (CHART_WK.rTier — 홍보 몫)은 그대로
+const IDOL_SC_B = 9, BAND_SC_B = 8;
+//   데뷔 때 팬 (등급 0~3 — 소형 1 · 중형 2 · 대형 3): 아이돌 / 밴드 · 레이블 음악가 (회사 그룹 kind 'band'). 예전 아이돌 등급×3천 · 밴드 등급×1천 (+ 아이돌 300~2,000 · 밴드 100~800은 그대로). 내 아이돌은 그룹을 만들 때 (makeGroup base)
+const TIER_DEB_F = { idol: [500, 1000, 6000, 30000], band: [200, 300, 2000, 8000] };
+//   앨범마다 느는 팬의 배수 (중형을 1로): 늘어난 팬 전체 (새 팬 + 원래 팬이 퍼뜨린 몫 · 해외 진출 나라도)에 곱한다 (tierGain — 줄 때는 그대로). 예전에는 새 팬 몫에만 회사 그룹 0.5 · 0.6 · 0.7 · 내 아이돌 0.85 · 1.1 · 1.35
+const TIER_FAN_M = [0.55, 0.6, 1, 1.8];
+function tierFanM(tier) { return TIER_FAN_M[U.clamp(Math.round(tier || 0), 0, 3)]; }
+function tierDebF(tier, band) { return TIER_DEB_F[band ? 'band' : 'idol'][U.clamp(Math.round(tier || 0), 0, 3)]; }
+function tierGain(v, tier) { return v > 0 ? Math.round(v * tierFanM(tier)) : v; }
 // 앨범 점수 흐름 조절: 신인 관심(데뷔 첫해), 대중 피로도(3년 뒤 해마다, 최대)
 const IDOL_CURVE = { rookie: 3.2, rate: 0.5, max: 3.2 };
 const IDOL_ALBUM_MULT = 1.9;
@@ -2678,20 +2687,20 @@ function idolRelease(s, t, c, debut, a) {
   // v157: 이번 한 번의 보탬 — 안무 수정(무대) · 내 파트가 늘거나 줄었으면 내 몫 (idolev.js)
   const ob = typeof idolTakeB === 'function' ? idolTakeB(t) : { st: 0, part: 0 };
   const run = cRunN(g, c), tire = cTireB(g, c); cTireLog(s, g, c, `「${g.name}」: `); cRunAdd(g, c); // v235: 같은 분위기가 다섯 번째부터 · v268 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
-  const sc = songScore(s, { job: 'idol', perf: cPerf(groupPower(s, g), cf), q, fans: gf, tier: 0, trend: c === s.trend, bonus: IDOL_TIER_B[t.tier] + (g.star - 50) * 0.12 + (c === g.sig ? 3 : 0) + Math.min(t.cbCount, 6) * 0.6 + buzz + g.mo - tired + rookie + cScoreB(cf) + ob.st + tire });
+  const sc = songScore(s, { job: 'idol', perf: cPerf(groupPower(s, g), cf), q, fans: gf, tier: 0, trend: c === s.trend, bonus: IDOL_SC_B + (g.star - 50) * 0.12 + (c === g.sig ? 3 : 0) + Math.min(t.cbCount, 6) * 0.6 + buzz + g.mo - tired + rookie + cScoreB(cf) + ob.st + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
   const title = a ? a.title : songTitle();
   const ck = chartStart(s, { job: 'idol', title, who: g.name, sc, fans: gf }), peak = ck.peak; // v223: 순위는 화력으로 · v271: 주 단위 — 여기 peak는 첫 주 순위 (그 뒤는 달마다 chartMonth)
   jpopWork(s, 'idol', sc);
   const main = t.mkt === 'jp' ? 'jp' : 'kr';
   const gain = { kr: 0, jp: 0, us: 0 };
-  gain[main] = fanGainRaw(sc, g.f[main], 0.6 + t.tier * 0.25, starCap(g.star, main));
+  gain[main] = tierGain(fanGainRaw(sc, g.f[main], 1.1, starCap(g.star, main)), t.tier); // v375: 회사 크기는 팬 느는 속도로 (예전 새 팬 몫에만 0.6 + 등급×0.25)
   if (debut) gain[main] = Math.max(gain[main], U.int(150, 800));
   const pos = Math.max(0, gain[main]);
   // 진출한 나라에서는 그 나라 말을 잘할수록 반응이 커진다 (말을 못 하면 0.3배, 30레벨 0.8배, 60레벨 1.3배, 100레벨 2배쯤)
-  if (main === 'kr') gain.jp = t.jpDebut ? Math.round(fanGainRaw(sc - 3, g.f.jp, 0.5, starCap(g.star, 'jp')) * langMult(p, 'jp')) : Math.round(pos * 0.04);
+  if (main === 'kr') gain.jp = t.jpDebut ? Math.round(tierGain(fanGainRaw(sc - 3, g.f.jp, 0.5, starCap(g.star, 'jp')), t.tier) * langMult(p, 'jp')) : Math.round(pos * 0.04);
   else gain.kr = Math.round(pos * 0.05);
-  gain.us = t.usDebut ? Math.round(fanGainRaw(sc - 6, g.f.us, 0.5, starCap(g.star, 'us')) * langMult(p, 'en')) : Math.round(pos * 0.02);
+  gain.us = t.usDebut ? Math.round(tierGain(fanGainRaw(sc - 6, g.f.us, 0.5, starCap(g.star, 'us')), t.tier) * langMult(p, 'en')) : Math.round(pos * 0.02);
   MK.forEach(m => { if (gain[m] > 0) gain[m] = Math.round(gain[m] * idolFanK(g.f[m])); }); // v252
   MK.forEach(m => { g.f[m] = U.clamp(g.f[m] + gain[m], 0, FANCAP[m]); });
   // v276: 음악방송 1위는 주 단위로 — 발매 때는 첫 주의 1위만 정한다 (showStart). 둘째 주부터는 달을 넘길 때 (chartMonth). 유행을 바꾸는지도 활동이 끝나는 넷째 주에 굴린다
@@ -3742,14 +3751,14 @@ E({
     const run = cRunN(t.b, d.c), tire = cTireB(t.b, d.c); cTireLog(s, t.b, d.c, `밴드 「${t.b.name}」: `); cRunAdd(t.b, d.c); // v235 · v267 run: 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
     const f0 = t.b.f; // v251: 발매 전 팬 (완성도 단계에 쓴다)
     // v275: 화제의 중심이 터진 뒤 2년 동안 줄어드는 화제성 보너스가 곡 점수에 붙는다 (boomBuzz — 아이돌과 같다)
-    const sc = songScore(s, { job: 'band', perf: cPerf(bandPower(s, t), cf), q: d.q, fans: t.b.f, tier: t.tier || lbPromo(s), trend: !!d.c && d.c === s.trend, bonus: (d.self ? 3 : 0) + cScoreB(cf) + bandArrB(s, t, d) + tire + boomBuzz(t.b) });
+    const sc = songScore(s, { job: 'band', perf: cPerf(bandPower(s, t), cf), q: d.q, fans: t.b.f, tier: t.st === 'signed' ? 2 : lbPromoSc(s) /* v375: 소속 레이블 · 내 레이블의 크기와 상관없이 (등급×4 → 8 · 내 레이블 등급×2 → 4 + 마케터 몫) */, trend: !!d.c && d.c === s.trend, bonus: (d.self ? 3 : 0) + cScoreB(cf) + bandArrB(s, t, d) + tire + boomBuzz(t.b) });
     cNote(s, cf, d.title);
     // 밴드는 유행을 바꾸지 않는다 (v166) · v271: 주 단위 — d.peak는 첫 주 순위
     const ck = chartStart(s, { job: 'band', title: d.title, who: t.b.name, sc, fans: t.b.f }); d.peak = ck.peak; d.cn = ck.cn; d.ht = false;
     // v283: 밴드 곡도 음악방송 1위를 겨룬다 — 아이돌 · 솔로 · 밴드가 다 같이 (showWeek. 팬 투표 가중이 낮아 큰 밴드만 가끔 한다). 발매 때는 첫 주의 1위만, 둘째 주부터는 달을 넘길 때 (chartMonth). 컨셉을 넘기지 않으니 유행은 바꾸지 않는다
     const sw = showStart(s, ck, f0, null); d.wins = sw.w; d.ww = 1;
     jpopWork(s, 'band', sc);
-    d.gain = fanGainRaw(sc, t.b.f, t.st === 'signed' ? 1 : 0.6 + Math.min(0.35, 0.15 * lbPromo(s)), starCap(60, 'kr')); // v261: 내 레이블 소속이면 레이블이 알리는 만큼 (lbPromo)
+    d.gain = t.st === 'signed' ? tierGain(fanGainRaw(sc, t.b.f, 1, starCap(60, 'kr')), t.tier) : fanGainRaw(sc, t.b.f, 0.6 + Math.min(0.35, 0.15 * lbPromo(s)), starCap(60, 'kr')); // v261: 내 레이블 소속이면 레이블이 알리는 만큼 (lbPromo) · v375: 소속 레이블은 크기만큼 팬 느는 속도로 (tierGain)
     if (d.gain > 0) d.gain = Math.round(d.gain * bandFanK(t.b.f)); // v252
     t.b.f = Math.max(0, t.b.f + d.gain);
     // 흥행 실패: 소속사가 있는데 성적이 그 회사 규모의 기준으로 '아쉬움'이거나, 인디인데 성적이 '아쉬움'이고 팬도 오히려 줄었을 때 (멤버 의욕 · '가라앉은 연습실')
@@ -4558,6 +4567,8 @@ function bandLb(s) { const co = ownCo(s, 'band'); return co && ownCoF(s, 'band')
 function lbIn(s, v, label) { const co = bandLb(s); if (co && v > 0) coIn(co, v, label, 'label'); }
 // 레이블의 홍보 힘 (기획사 크기 1 · 2 · 3에 견주는 값): 레이블 크기 한 단계에 0.5 + 마케터 곡선((사업/100)² — 30이면 0.09 · 50이면 0.25 · 70이면 0.49 · 90이면 0.81). 소형 0.5~1.5 · 대형 1.5~2.5
 function lbPromo(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 0.5 * coTier(co, 'label') + coMkc(s, 'label') : 0; }
+// v375: 곡 점수에 넣을 때는 레이블 크기 대신 중형 값 (0.5 × 2) — 곡 점수의 회사 몫은 회사 크기와 상관없다 (IDOL_SC_B). 마케터 몫 (coMkc)과 팬 느는 속도 (lbPromo)는 그대로
+function lbPromoSc(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 1 + coMkc(s, 'label') : 0; }
 // 레이블 트레이너가 있으면 내 밴드 멤버도 없던 특기(맡은 파트 · 보컬)를 배운다 (company.js coLearnMissing과 같은 달마다 20%)
 function lbMatesLearn(s, t) { if (!bandLb(s) || typeof coTrainer !== 'function') return; for (const m of bandMembers(s, t)) for (const k of [t.b.part[m.id], 'vocal']) if (k && !has(m, k) && coTrainer(s, k, 'label') && U.chance(0.2)) learnSkill(s, m, k, 1); }
 // 밴드에서 레이블을 차릴 수 없는 까닭 ('' = 차릴 수 있다)
@@ -5011,7 +5022,7 @@ E({
     const run = cRunN(t, d.c), tire = cTireB(t, d.c); cTireLog(s, t, d.c); cRunAdd(t, d.c); // v235 · v268 run: 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
     const f0 = totalFans(s); // v251: 발매 전 팬 (완성도 단계에 쓴다)
     // v275: 화제의 중심이 터진 뒤 2년 동안 줄어드는 화제성 보너스가 곡 점수에 붙는다 (boomBuzz — 아이돌과 같다)
-    const sc = songScore(s, { job: 'solo', perf: cPerf(soloScore(s, t.type), cf), q: d.q, fans: totalFans(s), tier: signed ? t.tier : 0, trend: (d.tr = d.c ? d.c === s.trend : U.chance(0.3)), bonus: (d.self ? 3 : 0) + (p.tal.star - 50) * 0.12 + cScoreB(cf) + tire + boomBuzz(t) });
+    const sc = songScore(s, { job: 'solo', perf: cPerf(soloScore(s, t.type), cf), q: d.q, fans: totalFans(s), tier: signed ? 2 : 0 /* v375: 소속 레이블의 크기와 상관없이 (등급×4 → 8) */, trend: (d.tr = d.c ? d.c === s.trend : U.chance(0.3)), bonus: (d.self ? 3 : 0) + (p.tal.star - 50) * 0.12 + cScoreB(cf) + tire + boomBuzz(t) });
     cNote(s, cf, d.title);
     // v167: 솔로도 아이돌처럼 음악방송에 나가 1위를 한다 (팬이 적으면 1위 횟수가 적다). 유행을 바꾸는 조건도 아이돌과 같다
     // v271: 주 단위 — d.peak는 첫 주 순위
@@ -5020,7 +5031,7 @@ E({
     const sw = showStart(s, ck, totalFans(s), d.c), fresh = !!d.c && d.c !== s.trend && d.peak === 1 && sw.w >= 2; d.wins = sw.w; d.ww = 1;
     chartJudge(ck.e, signed ? t.tier : 0, !t.rel, d.wins, 0); d.hx = ck.e.x1; // v272: 기사 평가에 쓸 속 순위 (솔로는 팀이 없어 흥행 실패를 세지 않는다 — v273: 8주 뒤 최종 성적 창에 흥행 등급만 보인다)
     jpopWork(s, 'solo', sc);
-    d.gain = Math.round(fanGain(s, sc, mk, signed ? 1.1 : 0.7, 58) * myRoom(s, mk)); // v228: 솔로 신곡은 50점대 후반부터 팬이 는다 (예전엔 팬이 5만이면 57점, 30만이면 63점부터)
+    d.gain = Math.round(fanGain(s, sc, mk, signed ? 1.1 : 0.7, 58) * myRoom(s, mk)); if (signed) d.gain = tierGain(d.gain, t.tier); // v375: 소속 레이블은 크기만큼 팬 느는 속도로 // v228: 솔로 신곡은 50점대 후반부터 팬이 는다 (예전엔 팬이 5만이면 57점, 30만이면 63점부터)
     s.fans[mk] = Math.max(0, s.fans[mk] + d.gain);
     if (mk === 'kr') s.fans.jp += Math.round(Math.max(0, d.gain) * 0.03);
     ck.e.f = totalFans(s); // v274: 이 곡으로 는 팬까지 넣은 수 ('갑자기 유명해졌나'를 볼 때의 출발점)

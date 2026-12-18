@@ -2549,7 +2549,7 @@ function coAlbum(s, g, o) {
   if (o.due) { coOut(t, o.due, '앨범 제작비', gf); g.debt += o.due; }
   if (debut && t.hire && !g.proj) t.hire.deb = (t.hire.deb || 0) + 1;
   if (!debut && !g.proj && gf === 'music') coTdAdd(s, t, gf, 'cb'); // v358: 내 경영 성향 기록 (컴백)
-  if (debut) { g.debuted = true; g.debutT = s.t; g.debutY = calY(s); g.f.kr += band ? tier * 1000 + U.int(100, 800) : tier * 3000 + U.int(300, 2000); }
+  if (debut) { g.debuted = true; g.debutT = s.t; g.debutY = calY(s); g.f.kr += tierDebF(tier, band) + (band ? U.int(100, 800) : U.int(300, 2000)); } // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (music.js TIER_DEB_F — 예전 등급×3천 · 밴드 등급×1천)
   const yrs = (s.t - g.debutT) / 12;
   const tired = Math.min(IDOL_CURVE.max, Math.max(0, yrs - 3) * IDOL_CURVE.rate), rookie = yrs < 1 ? IDOL_CURVE.rookie : 0;
   // 컨셉 궁합 (v97): 멤버들의 재능 · 나이 · 랩 (밴드는 보컬의 랩)
@@ -2558,7 +2558,7 @@ function coAlbum(s, g, o) {
   const ceoB = coCeo(t, gf) ? 0 : Math.min(CO_CEOB_MAX, g.ceoB || 0); g.ceoB = 0; // v216: 대표가 제작을 챙긴 만큼
   const run = cRunN(g, o.c), tire = cTireB(g, o.c); cTireLog(s, g, o.c, `「${g.name}」: `); cRunAdd(g, o.c); // v235: 같은 분위기가 다섯 번째부터 크게 깎인다 (music.js) · v269 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
   const f0 = coGFans(g); // v251: 발매 전 팬 (완성도 단계에 쓴다 — music.js songCardMake)
-  const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? tier * 4 : IDOL_TIER_B[tier]) + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
+  const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? BAND_SC_B : IDOL_SC_B) /* v375: 회사 크기와 상관없이 (music.js IDOL_SC_B) */ + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
   // v372: 앨범 규모 (album.js ALB_SIZE · 기획-v372.md 15절). 앨범 평가 = 타이틀 점수 + 수록곡 평균 → 실패 (50 아래) · 무난 · 성공 (65부터). 규모가 클수록 성공 · 실패의 폭이 크다
   //   gp: 정규 간격 (데뷔 정규 · 첫 정규 · 최근 정규 · 오랜만의 정규 — 사용자 네 번째 답 1 · 3). 프로젝트 그룹은 보지 않는다. lowB: 수록곡이 부실하다 (평균 35 아래)
@@ -2570,7 +2570,7 @@ function coAlbum(s, g, o) {
   if (BSL) BSL.forEach(b => coBsReg(s, b, 1, f0, tier));
   const ck = chartStart(s, { id: cid0, job: coChartJob(g), title: o.title, who: g.name, sc, fans: f0, co: { gid: g.id, tier } }), ce = ck.e, peak = ck.peak;
   let bs1 = 0; if (BSL) { ce.bs = BSL; BSL.forEach(b => { bs1 += coBsRank(s, b, 0); }); ce.srev = bs1; }
-  const gain = { kr: fanGainRaw(sc, g.f.kr, (0.4 + tier * 0.1) * (g.lf && typeof LB_GAIN === 'number' ? LB_GAIN : 1), starCap(g.star, 'kr')), jp: 0, us: 0 }; // v261: 레이블 음악가는 기획사 그룹보다 덜 알려진다 (label.js LB_GAIN)
+  const gain = { kr: tierGain(fanGainRaw(sc, g.f.kr, 0.6 * (g.lf && typeof LB_GAIN === 'number' ? LB_GAIN : 1), starCap(g.star, 'kr')), tier) /* v375: 회사 크기는 팬 느는 속도로 (music.js TIER_FAN_M) */, jp: 0, us: 0 }; // v261: 레이블 음악가는 기획사 그룹보다 덜 알려진다 (label.js LB_GAIN)
   //   v372: 성공하면 규모만큼 더 (디지털 싱글 0.75 · 싱글 1 · 미니 1.35 · 정규 1.8배), 정규 간격 · 부실한 수록곡도 늘어나는 팬에 곱한다
   //   줄 때는 바로 줄이고, 더 늘어나는 몫 (gx)은 이번 앨범 판매를 센 뒤에 더한다 (늘어난 팬이 같은 앨범 판매에 한 번 더 곱해지지 않게 — 기획-v372.md ② 돈 셈)
   let gx = 0;
@@ -3742,7 +3742,8 @@ const CO_DD = [
 ];
 // v366: 백과사전 '내 회사의 직원 · 시설' (ui.js 진로 탭 회사 대표) — 창 · 카드에서 덜어 낸 규칙 풀이를 여기에 모은다 (기획-v366.md 22-4)
 const CO_SD = [
-  ['인원 한도', '직원 · 연습생 수는 사옥 방 자리로만 정해진다. 회사 크기 (소형 · 중형 · 대형)는 찾아오는 지원자의 수준만 바꾼다'],
+  ['인원 한도', '직원 · 연습생 수는 사옥 방 자리로만 정해진다. 회사 크기 (소형 · 중형 · 대형)는 인원과 상관없이 찾아오는 지원자의 수준을 바꾼다'],
+  ['회사 크기와 팬', '곡 점수는 회사 크기와 상관없다. 회사가 클수록 데뷔 때 팬이 많고 (아이돌 소형 1천 · 중형 6천 · 대형 3만쯤, 밴드는 그보다 적다) 앨범마다 느는 팬도 많다 (중형을 1로 소형 0.6 · 대형 1.8배). 홍보 몫으로 팬이 아닌 사람에게 닿는 정도도 조금 더 크다'],
   ['한 자리 직업', '헤드헌터는 회사마다 한 명. 새로 뽑으면 지금 사람과 바꾼다. 없으면 그 일을 내 눈으로만 본다'],
   ['여러 명 직업', '마케터 · A&R · 기획 PD · 공연 기획자 · 트레이너 · 사내 프로듀서 · 편집자는 앉을 방 빈자리만큼 둔다. 방이 꽉 찼을 때 뽑으면 같은 직업 가운데 한 명을 골라 내보낸다'],
   ['팀', '헤드헌터는 인사팀 · 마케터는 마케팅 팀 · A&R은 A&R 팀 · 기획 PD는 기획 팀 · 공연 기획자는 공연 기획 팀 · 트레이너는 트레이닝 팀. 사내 프로듀서 · 편집자는 팀 없이 혼자 일한다 (개인 활동)'],
