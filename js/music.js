@@ -2047,7 +2047,7 @@ function idolActiveMonth(s, t) {
   }
   // v157: 켜 둔 일 · 고정 예능 · 매니저 (idolev.js)
   idolWaysMonth(s, t);
-  // 다음 앨범 (v154 앨범 제작 틀): 활동 둘째 · 셋째 달에 회사가 기획을 시작하고, 심사 · 선정 → 편곡 · 작사 → 녹음을 거쳐 석 달 뒤에 나온다 (컴백 간격은 그대로 5~6달)
+  // 다음 앨범 (v154 앨범 제작 틀): 활동 중에 회사가 기획을 시작하고, 심사 · 선정 → 편곡 · 작사 → 연습 → 녹음을 거쳐 나온다 (v379: 규모만큼 5 · 5 · 6 · 7달 — 컴백 간격은 디지털 싱글 6달쯤 · 정규 11~14달)
   if (t.alb) idolAlbMonth(s, t);
   else if (--t.nextCb <= 0 && !hasQ(s, 'idol_cbres') && !hasQ(s, 'idol_cb')) idolNextComeback(s, t);
   // 프로젝트 그룹 (v156): 회사가 여러 그룹 멤버를 모아 한 번 활동시킨다 (project.js)
@@ -2139,23 +2139,26 @@ function agProd(s, agId, o) {
   return { p, n: p ? `전담 프로듀서 ${p.name}` : '전담 프로듀서' };
 }
 // 아이돌 그룹 앨범을 시작한다: 회사가 ①~④를 정하고, 편곡 · 작사 한 달 + 녹음 한 달 뒤(데뷔 앨범은 한 달 뒤)에 성적표가 온다
-function idolAlbStart(s, t, c, debut) {
+function idolAlbStart(s, t, c, debut, sz) {
   const g = t.g, ag = AG[t.ag] || { tier: t.tier || 1 }, P = idolPpl(s, g), who = agProd(s, t.ag, g);
+  //   v379: sz 회사가 정한 규모 (agSizeAuto) — 그 규모만큼 고르고, 기획 한 달 + 만드는 달 뒤에 나온다. 데뷔 앨범은 데뷔조 동안 만들어 둬서 한 달 뒤 (len 1)
   // v157: 자작곡의 길 — 심사 피드백을 들었으면 내 곡이 조금 나아지고(myB), 공동 프로듀서면 내 곡은 늘 후보에 오른다(myPass)
-  const r = albNpc(s, { tier: ag.tier, rep: agPlan(t), sig: g.sig, mem: P.slice(1), cs: [c], ok: debut ? x => x === c : x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), myB: t.myB || 0, myPass: !!t.selfProd });
+  const r = albNpc(s, { tier: ag.tier, rep: agPlan(t), sig: g.sig, mem: P.slice(1), cs: [c], ok: debut ? x => x === c : x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), myB: t.myB || 0, myPass: !!t.selfProd, size: sz || undefined, len: debut && sz ? 1 : undefined });
   const a = albKeep(s, r, true);
   if (debut) a.deb = 1;
   else if (typeof idolArcAlb === 'function') idolArcAlb(s, t); // 전담 프로듀서와의 인연 (다음 앨범 · 그다음 앨범)
   t.alb = a; t.nextCb = 99;
   if (who.p && who.p.ind) meetAt(s, who.p, `「${g.name}」 ${debut ? '데뷔 앨범' : '앨범'}`, 'idol');
-  queueEv(s, 'idol_cbres', debut ? 1 : 3, { c: a.c, debut: !!debut, a });
+  queueEv(s, 'idol_cbres', debut ? 1 : albRelAt(a) - s.t, { c: a.c, debut: !!debut, a });
   return a;
 }
+// v379: 아이돌 그룹의 규모를 정할 때 보는 것 (일찍 재계약했거나 데뷔면 계약 한도 없음)
+function idolSzO(s, t, debut) { return { ag: t.ag, tier: t.tier || (AG[t.ag] || {}).tier || 1, fans: groupFans(t.g), debut: !!debut, H: t.g, mon: t.months || 0, flops: t.flops || 0, rem: debut || t.rn === 'early' ? null : (t.contract || 0) - (t.months || 0) }; }
 // 앨범을 만드는 동안: 곡이 정해진 달에 소식 (내 곡 · 가사가 어떻게 됐는지). 성적표가 사라졌으면 다음 앨범으로
 function idolAlbMonth(s, t) {
   const a = t.alb, k = s.t - a.at;
-  if (k === 1 && !a.deb && !a.told) { a.told = true; addLog(s, albNewsLine(s, a, `「${t.g.name}」 다음 앨범에 실을`), 'career'); if (typeof idolMyArc === 'function') idolMyArc(s, t, a); }
-  if (k > 6 && !hasQ(s, 'idol_cbres')) { t.alb = null; t.nextCb = 1; }
+  if (k === 1 && !a.deb && !a.told) { a.told = true; addLog(s, albNewsLine(s, a, `「${t.g.name}」 다음 ${a.sz ? albSzName(a.sz) : '앨범'}${a.sz === 'ds' ? '로 낼' : '에 실을'}`), 'career'); if (typeof idolMyArc === 'function') idolMyArc(s, t, a); }
+  if (k > albRelAt(a) - a.at + 3 && !hasQ(s, 'idol_cbres')) { t.alb = null; t.nextCb = 1; } // v379: 규모만큼 기다린다
 }
 // v215: '중요할 때만' — 그 가수 · 그룹의 음악방송 첫 1위 후보, 첫 1위 무대는 본다 (o에 lvC · lvW로 남긴다)
 function liveFirst(o, cand, wins) { let k = false; if (cand && !o.lvC) { o.lvC = 1; k = true; } if (wins > 0 && !o.lvW) { o.lvW = 1; o.lvC = 1; k = true; } return k; }
@@ -2718,6 +2721,13 @@ function idolRelease(s, t, c, debut, a) {
   else gain.kr = Math.round(pos * 0.05);
   gain.us = t.usDebut ? Math.round(tierGain(fanGainRaw(sc - 6, g.f.us, 0.5, starCap(g.star, 'us')), t.tier) * langMult(p, 'en')) : Math.round(pos * 0.02);
   MK.forEach(m => { if (gain[m] > 0) gain[m] = Math.round(gain[m] * idolFanK(g.f[m])); }); // v252
+  // v379: 앨범 규모 (회사가 정한 것 — a.sz): 평가 · 성공 팬 배수 (더 느는 몫 gx는 판매를 센 뒤에) · 실패 이탈 (그룹 팬만 · 나라마다 같은 비율 — 데뷔는 없다)
+  const R = a && a.sz ? albRes(a.sz, sc, a.q0 != null ? a.q0 : q, a.side != null ? a.side : null, debut, g.lastFull, s.t) : null, gx = { kr: 0, jp: 0, us: 0 };
+  let flop = 0;
+  if (R) {
+    MK.forEach(m => { const A = myAlbGain(R, gain[m]); gain[m] = A.g; gx[m] = A.gx; });
+    if (R.jd === 0 && !debut) { const lr = U.fl(R.Z.loss[0], R.Z.loss[1]); MK.forEach(m => { const L = Math.round(Math.max(0, g.f[m]) * lr); if (gain[m] > -L) { flop += L + Math.min(0, gain[m]); gain[m] = -L; } }); }
+  }
   MK.forEach(m => { g.f[m] = U.clamp(g.f[m] + gain[m], 0, FANCAP[m]); });
   // v276: 음악방송 1위는 주 단위로 — 발매 때는 첫 주의 1위만 정한다 (showStart). 둘째 주부터는 달을 넘길 때 (chartMonth). 유행을 바꾸는지도 활동이 끝나는 넷째 주에 굴린다
   //   ht: 반응 줄의 '신선하다' — 예전엔 유행을 바꾼 곡이었다. 이제 발매 때는 알 수 없으니, 유행이 아닌 컨셉으로 첫 주에 차트 1위 · 음악방송 1위 두 번을 했으면 그렇게 본다 (v277: 첫 주 방송이 세 번으로 줄어 세 번 → 두 번. '중요할 때만 보기'의 큰 성적도 첫 주 네 번 → 세 번)
@@ -2734,23 +2744,29 @@ function idolRelease(s, t, c, debut, a) {
   if (stale > 0) addLog(s, `「${g.name}」: ${run >= C_TIRE_N ? '' : `같은 분위기의 앨범이 ${run + 1}번째 이어져 `}질린 팬 일부가 떠났다. (그룹 팬 -${fmtFans(stale)})`, 'career');
   cNote(s, cf, title);
   // 앨범 판매량: 앨범 간격이 길어서(6~9달) 한 번 낼 때 팬들이 여러 장씩 산다 (IDOL_ALBUM_MULT). v154: 수록곡이 좋으면 조금 더 팔린다 (평균이면 그대로)
-  const sideM = a && a.side != null ? U.clamp(1 + (a.side + (ALB_NPC_ADJ[t.tier] || 0) - (16 + t.tier * 7)) / 250, 0.9, 1.15) : 1;
+  //   v379: 규모가 있으면 판정 · 정규 간격 · 수록곡 배수 (디지털 싱글은 실물 없음) · 한 장 값도 규모대로 (회사 그룹 · v378과 같다)
+  const sideM = R ? myAlbSaleM(R) : a && a.side != null ? U.clamp(1 + (a.side + (ALB_NPC_ADJ[t.tier] || 0) - (16 + t.tier * 7)) / 250, 0.9, 1.15) : 1, pr = R ? myAlbPrice(R) : 14000;
   const albums = Math.round((g.f.kr * U.fl(0.25, 0.45) + g.f.jp * 0.25 + g.f.us * 0.1) * IDOL_ALBUM_MULT * sideM * loySaleM(g) * albBuyMul(ck.pure));
-  if (typeof mktAlb === 'function') mktAlb(s, 'me:idol', albums, g.name, 'idolg');
+  if (albums > 0 && typeof mktAlb === 'function') mktAlb(s, 'me:idol', albums, g.name, 'idolg');
+  //   v379: 더 느는 팬은 판매를 센 뒤에 (내 팬도 그 몫만큼 — 쉬는 동안은 없다)
+  if (R) { MK.forEach(m => { if (gx[m] > 0) { g.f[m] = U.clamp(g.f[m] + gx[m], 0, FANCAP[m]); gain[m] += gx[m]; gain0[m] += gx[m]; if (!away) { const y = Math.round(gx[m] * share * myRoom(s, m)); my[m] += y; s.fans[m] += y; } } }); ck.e.f = groupFans(g); }
   // v192: 팬 충성도는 곡 완성도(q)만 본다
   const lyD = loyAlbum(g, q, t.months / 12);
   // 앨범 제작비: 아직 작은 그룹에는 회사도 돈을 덜 쓴다 (그룹 팬 30만 명이 되면 다 쓴다)
-  t.debt += [0, 1.2e8, 2.5e8, 4e8][t.tier] * (0.45 + 0.55 * Math.min(1, gf / 3e5)) / (g.members.length + 1);
+  t.debt += [0, 1.2e8, 2.5e8, 4e8][t.tier] * (0.45 + 0.55 * Math.min(1, gf / 3e5)) / (g.members.length + 1) * (R ? R.Z.cost : 1); // v379: 규모만큼
   // v271: 음원 몫은 주마다 그 주 순위로 들어온다 (chartWkRev). 발매 때는 앨범 매출과 첫 주 몫만 — 나머지 주는 달이 넘어갈 때 같은 정산 함수로 (chartMonth)
-  const w1 = chartWkRev(peak), pay = memberIncome(s, t, albums * 14000 + w1, '앨범·음원 정산'); // v254: 순위 몫도 밴드와 같은 곡선
-  chartRel1(ck.e, albums * 14000 + w1 > 0 ? t.lastBill : null, pay, albums * 14000, w1, '앨범');
+  const w1 = chartWkRev(peak), pay = memberIncome(s, t, albums * pr + w1, '앨범·음원 정산'); // v254: 순위 몫도 밴드와 같은 곡선
+  chartRel1(ck.e, albums * pr + w1 > 0 ? t.lastBill : null, pay, albums * pr, w1, '앨범');
   // 내 곡 · 가사 (v154): 예전에는 주사위로 이름이 올랐다. 이제 '자작곡 쓰기 · 가사 쓰기'를 켜 두고 심사 · 선정을 거쳐 실려야 한다
   const wrote = a ? albRoyalty(s, a, sc, 'idol').txt : '';
   // 그 컨셉으로 활동하는 것만으로도 컨셉 숙련도가 조금 오른다 (직접 작곡의 30%)
   cmGain(s, c, 3);
   // 활동기 2달 · 쉬는 2~3달: 5~6달에 한 번 컴백 (쉬는 동안 광고·예능 같은 다른 스케줄이 들어온다)
   // v154: 발매 뒤 2~3달째(활동 둘째 달이나 그다음 달)에 다음 앨범 기획이 시작되고, 석 달 뒤에 나온다
-  t.cbCount++; t.promo = 2; t.nextCb = U.int(2, 3); t.alb = null;
+  //   v379: 규모가 있으면 활동 1 · 2 · 2 · 3달, 다음 기획은 발매부터 1 · 1~3 · 2~4 · 4~7달 뒤 (ALB_SIZE promo · rest), 만드는 데 5 · 5 · 6 · 7달
+  //   v379: 규모가 있으면 활동 1 · 2 · 2 · 3달, 다음 기획은 발매부터 1 · 1~3 · 2~4 · 4~7달 뒤 (활동 중에 시작 — 컴백 주기는 그대로)
+  t.cbCount++; t.promo = R ? R.Z.promo : 2; t.nextCb = R ? U.int(R.Z.rest[0], R.Z.rest[1]) : U.int(2, 3); t.alb = null;
+  const AW = { title }; albAfter(s, g, R, AW, `「${g.name}」`, a && a.q0 != null ? a.q0 : q); // v379: 규모 · 평가 · 마지막 정규 · 첫 정규 · 명반
   t.flops = sc < 50 ? (t.flops || 0) + 1 : Math.max(0, (t.flops || 0) - 1);
   // v158 회사 평가: 최근 두 앨범이 회사 기대에 못 미치면 해체 이야기가 나온다 (idolev.js)
   idolReview(s, t, sc, debut);
@@ -2768,10 +2784,10 @@ function idolRelease(s, t, c, debut, a) {
   // v276: 1위 발표 장면은 첫 주 음악방송 그대로 — 1위를 했거나 1위 후보였을 때(sw.near), 놓쳤으면 그 방송에서 1위를 한 팀 이름 (showRival)
   card.live = away ? null : liveStage({ k: 'idol', place: debut ? '데뷔 무대' : '음악방송', t: title, g: g.name, fd: g.fandom, c, sx: liveSx(idolPpl(s, g)), mem: idolPpl(s, g).map(x => [x.id === s.me ? actCall(s, 'idol') : callName(x.name), (g.pos[x.id] || '').split(' · ')[0]]), mi: 0,
     z: { perf: F[0].z, q: F[1].z, fans: F[2].z, trend: F[3].z, tw: F[4].z, cf: F[5].z, star: F[6].z, me: (Math.max(lv(p, 'vocal'), lv(p, 'rap'), lv(p, 'dance')) * 0.6 + p.tal.star * 0.4 - 45) / 18 }, sc, wins, cand: wins > 0 || !!sw.near, debut, key: liveFirst(g, wins > 0 || !!sw.near, wins) || !!debut || wins >= 3, rv: !wins && sw.near ? showRival(s, sw, g.name) : '' });
-  addWork(s, { type: debut ? '데뷔 앨범' : '앨범', title, by: g.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card });
+  addWork(s, { type: debut ? '데뷔 앨범' : '앨범', title, by: g.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card, sz: AW.sz, ev: AW.ev, jd: AW.jd, al: R ? albums : undefined, cl: AW.cl || undefined, ff: AW.ff || undefined });
   chartMs(s, ck.e, peak); // v271: 처음 해 본 1위 (2주째부터 1위에 오르면 그 주에 남긴다 — chartBest)
   for (const id of g.members) { const m = s.people[id]; if (m) bond(s, m, sc >= 65 ? 3 : 1); }
-  return { sc, peak, wins, ww: 1, albums, gain, my, pay, title, cm: comments(sc, away ? '' : actNick(s, 'idol')), wrote, debt: t.debt, card, lyD, cn: ck.cn, pw: ck.pw, away, stale, gain0, hx: ck.e.x1 };
+  return { sc, peak, wins, ww: 1, albums, gain, my, pay, title, cm: comments(sc, away ? '' : actNick(s, 'idol')), wrote, debt: t.debt, card, lyD, cn: ck.cn, pw: ck.pw, away, stale, gain0, hx: ck.e.x1, sz: AW.sz, jd: AW.jd, ff: AW.ff, cl: AW.cl, flop, promo: t.promo };
 }
 // v259: 내가 빠진 컴백의 까닭 말 (r.away: 1 임신 · 2 산후조리)
 function idolAwayW(r) { return r && r.away === 1 ? '임신 중이라' : '산후조리 중이라'; }
@@ -2879,7 +2895,7 @@ E({
       t.g.f[main] = d.g.base + Math.round(s.fans[main] * 0.5);
       for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
       milestone(s, `${age(s)}세에 「${d.g.name}」의 ${josa(d.g.pos[s.me].split(' · ')[0], '으로')} 데뷔했다.`);
-      idolAlbStart(s, t, d.c, true); // v154: 데뷔 앨범도 회사가 앨범 제작 틀로 만든다 (데뷔 준비 동안 해 둔 것)
+      idolAlbStart(s, t, d.c, true, agSizeAuto(s, idolSzO(s, t, true))); // v154: 데뷔 앨범도 회사가 앨범 제작 틀로 만든다 (데뷔 준비 동안 해 둔 것) · v379: 데뷔 규모는 회사가 (정규 없음)
       askStageName(s, 'idol', t.agN);
       return `「${d.g.name}」 ${josa(d.g.pos[s.me].split(' · ')[0], '으로')} 데뷔 무대에 섰다! 데뷔곡은 '${d.c}' 컨셉.`;
     },
@@ -2891,23 +2907,34 @@ function idolNextComeback(s, t) {
   let c = fitConcept(s, t.g, U.chance(0.55) ? s.trend : t.g.sig);
   // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다 (v268: 내 그룹은 네 번째부터 팬이 빠져서 그 앞에서 바꾼다)
   if (cRunN(t.g, c) >= C_TIRE_N - 1) { const L = TRENDS.filter(x => x !== c && fitConcept(s, t.g, x) === x); if (L.length) c = L.includes(s.trend) ? s.trend : U.pick(L); }
+  // v379: 회사가 규모를 정한다. 계약 안에 나올 규모가 없으면 다음 달 다시 센다 (재계약 · 해체가 정해지면)
+  const sz = agSizeAuto(s, idolSzO(s, t));
+  if (!sz) { t.nextCb = 1; return; }
   t.nextCb = 99;
   // 회의는 그달 다른 일보다 먼저 뜬다 (한 달 밀리면 컴백이 6달을 넘는다)
-  if (idolSay(s, t)) { if (queueEv(s, 'idol_cb', 0, { c })) s.queue.unshift(s.queue.pop()); return; }
-  idolAlbStart(s, t, c); // v234: '…기획했다. 데모곡을 모아 A&R 심사를 시작한다' 같은 과정 글은 남기지 않는다. 실을 곡이 정해진 달에 결과만 알린다 (albNewsLine)
+  if (idolSay(s, t)) { if (queueEv(s, 'idol_cb', 0, { c, sz })) s.queue.unshift(s.queue.pop()); return; }
+  idolAlbStart(s, t, c, false, sz); // v234: '…기획했다. 데모곡을 모아 A&R 심사를 시작한다' 같은 과정 글은 남기지 않는다. 실을 곡이 정해진 달에 결과만 알린다 (albNewsLine)
 }
 E({
   id: 'idol_cb', cat: '컴백', title: '컴백 회의', tag: 'career',
   cond: s => s.tracks.idol.st === 'active',
-  init(s, d) { const g = s.tracks.idol.g; { const P = idolPpl(s, g), fv = c => cFitV(s, P, c) + (c === g.sig ? 2 : 0); d.alt = TRENDS.filter(x => x !== d.c && fitConcept(s, g, x) === x).sort((a, b) => fv(b) - fv(a)).slice(0, 2); } d.p = U.clamp(0.3 + Math.log10(1 + groupFans(g)) / 20 + (s.rep - 50) / 200, 0.2, 0.85); },
-  text(s, d) { const g = s.tracks.idol.g; return `「${g.name}」의 다음 앨범 회의가 열렸다. ${josa(agProd(s, s.tracks.idol.ag, g).n, '은는')} '${d.c}' 컨셉을 생각하고 있다. 요즘 차트에선 '${s.trend}' 컨셉이 강세고, 우리 그룹 대표 컨셉은 '${g.sig}'${josa(g.sig, '이').slice(g.sig.length)}다.\n\n그룹이 커진 만큼 멤버들도 의견을 낼 수 있다.`; },
-  ch(s, d) {
-    const g = s.tracks.idol.g;
-    // v154: 컨셉이 정해지면 회사가 데모곡을 모아 심사 · 선정을 하고, 석 달 뒤에 앨범이 나온다
-    const go = c => { const t = s.tracks.idol; if (t.st === 'active' && !t.alb && !hasQ(s, 'idol_cbres')) idolAlbStart(s, t, c); };
-    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: cTireH(g, d.c, true).replace(/^ · /, '') || undefined, f: s => { go(d.c); return `'${d.c}' 컨셉으로 다음 앨범 준비를 시작했다.`; } }];
-    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, sig: c === g.sig, h: `받아들여질 가능성 ${fmtPct(d.p)}${c === g.sig ? ' · 그룹에 잘 어울린다' : ''}${cTireH(g, c, true)}`, f: s => { const ok = U.chance(d.p); go(ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 가기로 했다.` : `제안은 받아들여지지 않았다. '${d.c}' 컨셉으로 간다.`; } }));
-    return C;
+  init(s, d) {
+    const t = s.tracks.idol, g = t.g; { const P = idolPpl(s, g), fv = c => cFitV(s, P, c) + (c === g.sig ? 2 : 0); d.alt = TRENDS.filter(x => x !== d.c && fitConcept(s, g, x) === x).sort((a, b) => fv(b) - fv(a)).slice(0, 2); }
+    d.p = U.clamp(0.3 + Math.log10(1 + groupFans(g)) / 20 + (s.rep - 50) / 200, 0.2, 0.85);
+    d.who = agProd(s, t.ag, g).n;
+    // v379: 회사가 정한 규모 (d.sz — idolNextComeback)와 한 단계 위 · 아래 제안 (예전 저장의 회의는 규모 줄 없이)
+    d.szP = d.sz ? agSzSay(s, t.ag, d.sz, d.p, idolSzO(s, t).rem) : {};
+  },
+  // v379: 설명 글 없이 이름 · 값만 (시안 dev/_mock379-1.png — 예전 글은 백과사전 SIGN_ALB_SD '앨범 회의')
+  text(s, d) { const g = s.tracks.idol.g; return `${d.who || agProd(s, s.tracks.idol.ag, g).n} · 요즘 강세 '${s.trend}' · 그룹 대표 컨셉 '${g.sig}'`; },
+  form(s, d) { const g = s.tracks.idol.g; return agSayFields(s, d, g, c => ({ tags: [c === g.sig ? ['대표 컨셉', 'y'] : null, c === s.trend ? ['유행', 'y'] : null].filter(Boolean), sub: `숙련도 ${Math.floor(cmGet(s, c))}${cTireH(g, c, true)}` })); },
+  sum: (s, d, v) => agSaySum(d, v, true),
+  sim: (s, d) => ({ c: d.c, size: d.sz }),
+  // v154: 컨셉이 정해지면 회사가 데모곡을 모아 심사 · 선정을 하고 앨범이 나온다 · v379: 제안은 따로 굴린다
+  submit(s, d, v) {
+    const t = s.tracks.idol, R = agSayRes(s, d, v);
+    if (t.st === 'active' && !t.alb && !hasQ(s, 'idol_cbres')) idolAlbStart(s, t, R.c, false, R.sz);
+    return { log: `${R.w ? R.w + ' ' : ''}'${R.c}' 컨셉${R.sz ? ` ${josa(albSzName(R.sz), '으로')}` : '으로'} 다음 앨범 준비를 시작했다.` }; // 켄고 검수: 폼은 log만 남는다
   },
 });
 E({
@@ -2927,11 +2954,12 @@ E({
     if (t.usDebut) ts.push(['🇺🇸', `미국 그룹 팬 ${sgnFans(G0.us)} · 내 영어 ${has(p, 'en') ? lvi(p, 'en') + '레벨' : '못 함'}`, G0.us >= 0 ? '' : 'b']);
     if (r.lyD) ts.push(loyToast(r.lyD, g));
     if (r.wrote) ts.push(['✍️', r.wrote, 'g']);
+    ts.push(...myAlbTs(r)); // v379: 규모 · 앨범 평가 · 첫 정규 · 명반
     if (r.pay > 0) ts.push(['💰', `정산금 +${fmtWon(r.pay)}`, 'g']);
     if (r.debt > 0) ts.push(['💸', `${r.pay > 0 ? '' : '정산금 없음 · '}남은 연습생·제작 비용 ${fmtWon(r.debt)}`, 'b']);
     const by = a && a.mine ? `타이틀곡은 멤버 ${josa(actName(s, 'idol'), '이가')} 직접 썼다.` : mk && mk.pk && mk.pk[0] && mk.pk[0].by ? `작곡은 ${josa(mk.pk[0].by, '이가')} 맡았다.` : '';
-    return { who: A, what: d.debut ? '데뷔 앨범 타이틀곡' : '새 앨범 타이틀곡', kind: d.debut ? 'debut' : '', t: r.title, c: d.c, peak: r.peak, wk1: 'idol', hx: r.hx, wins: r.wins, ww: r.ww, show: true, albums: r.albums, cn: r.cn, by, ag: t.agN, sc: r.sc,
-      tier: t.tier, end: `${josa(A, '은는')} 앞으로 두 달 동안 음악방송과 예능에서 ${d.debut ? '데뷔 ' : ''}활동을 이어 간다.${r.away ? ` 멤버 ${josa(actName(s, 'idol'), '은는')} ${r.away === 1 ? '임신 중이라' : '출산 뒤 몸을 추스르는 중이라'} 이번 활동에는 함께하지 않는다.` : ''}`, pl: typeof plioSong === 'function' ? plioSong(s, d, 'idol') : null, ts };
+    return { who: A, what: r.sz ? `${d.debut ? '데뷔 ' : '새 '}${albSzName(r.sz)}${r.sz === 'ds' ? '' : ' 타이틀곡'}` : d.debut ? '데뷔 앨범 타이틀곡' : '새 앨범 타이틀곡', kind: d.debut ? 'debut' : '', t: r.title, c: d.c, peak: r.peak, wk1: 'idol', hx: r.hx, wins: r.wins, ww: r.ww, show: true, albums: r.albums, cn: r.cn, by, ag: t.agN, sc: r.sc,
+      tier: t.tier, end: `${josa(A, '은는')} 앞으로 ${myMonK(r.promo || 2)} 동안 음악방송과 예능에서 ${d.debut ? '데뷔 ' : ''}활동을 이어 간다.${r.away ? ` 멤버 ${josa(actName(s, 'idol'), '은는')} ${r.away === 1 ? '임신 중이라' : '출산 뒤 몸을 추스르는 중이라'} 이번 활동에는 함께하지 않는다.` : ''}`, pl: typeof plioSong === 'function' ? plioSong(s, d, 'idol') : null, ts };
   },
   text(s, d) {
     const r = d.r, g = s.tracks.idol.g;
@@ -3489,7 +3517,7 @@ E({
     s.tracks.band.b.f = ag.tier * U.int(1500, 4000);
     s.tracks.band.c0 = bandC0(s.tracks.band); // v252
     t.st = 'ended'; t.endNote = `${ag.n} 연습생 → 밴드 ${josa(`「${d.name}」`, '으로')} 데뷔`; t.hist.push(t.endNote);
-    { const c = U.chance(0.5) ? s.trend : U.pick(TRENDS); queueEv(s, 'band_relres', 1, { q: boughtQ(ag.tier), self: false, title: songTitle(c), debut: true, c }); } // v256: 제목은 컨셉을 정한 뒤 그 컨셉으로
+    { const c = U.chance(0.5) ? s.trend : U.pick(TRENDS); musAlbStart(s, 'band', c, agSizeAuto(s, musSzO(s, 'band')), true); } // v256: 제목은 컨셉을 정한 뒤 그 컨셉으로 · v379: 데뷔 앨범도 회사가 규모를 정해 앨범 틀로 (데뷔조 동안 만들어 둬 한 달 뒤)
     milestone(s, `${age(s)}세에 ${ag.n} 밴드 「${d.name}」의 ${josa(partN(t.part), '으로')} 데뷔했다.`);
     askStageName(s, 'band', ag.n);
     return `밴드 「${d.name}」 ${partN(t.part)} 멤버로 데뷔 무대에 섰다!`;
@@ -3765,6 +3793,7 @@ E({
   init(s, d) {
     const t = s.tracks.band;
     if (!trackOn(s, 'band')) { d.skip = true; return; }
+    if (musAgGone(s, 'band', d)) { d.skip = true; return; } // v379: 나온 회사의 앨범
     // 컨셉 궁합 (v97): 멤버들의 재능 · 나이, 힙합은 보컬의 랩
     const bp = [me(s)].concat(bandMembers(s, t)), cf = cFit(s, d.c, bp, stageYrs(s)), bv = bp.find(x => (x.id === s.me ? t.b.my : t.b.part[x.id]) === 'vocal');
     if (cf.rap != null) cf.rap = bv ? lv(bv, 'rap') : 0;
@@ -3802,7 +3831,7 @@ E({
     //   v378: 실물은 규모 · 앨범 평가 · 정규 간격 · 수록곡대로 (디지털 싱글은 없다), 한 장 값도 규모대로
     //   회사 없는 밴드 · 내 레이블 밴드도 앨범 · 음원 정산을 받는다 (사용자 2026-12-18 "열어, 낮게" — 실물은 소속 밴드의 BAND_INDIE_M배 · 음원은 같다 · 내 레이블이면 레이블 몫을 먼저 뗀다)
     const sm = myAlbSaleM(AR), pr = myAlbPrice(AR), sgn = t.st === 'signed';
-    if (sgn) { d.signed = true; d.fromTr = !!t.fromTr; t.debt = (t.debt || 0) + BAND_PROD[t.tier] * (0.45 + 0.55 * Math.min(1, t.b.f / 1e5)) / (bandMembers(s, t).length + 1); }
+    if (sgn) { d.signed = true; d.fromTr = !!t.fromTr; t.debt = (t.debt || 0) + BAND_PROD[t.tier] * (0.45 + 0.55 * Math.min(1, t.b.f / 1e5)) / (bandMembers(s, t).length + 1) * (AR ? AR.Z.cost : 1); } // v379: 갚을 제작비도 규모만큼
     {
       const albums = Math.round(t.b.f * U.fl(BAND_SALE.lo, BAND_SALE.hi) * (sgn ? 1 : BAND_INDIE_M) * albBuyMul(ck.pure) * sm); // v253
       if (albums > 0 && typeof mktAlb === 'function') mktAlb(s, 'me:band', albums, t.b.name, 'band');
@@ -3857,7 +3886,7 @@ E({
 // 편곡 회의 (v118 UI C1): 곡을 내기 전에 편곡 방향을 정한다. 고른 방향이 점수(숨은 값)와 발매 결과 카드의 반응에 나온다
 E({
   id: 'band_arr', cat: '밴드', title: '편곡 회의', tag: 'career',
-  init(s, d) { if (!trackOn(s, 'band') || !s.tracks.band.b) d.skip = true; },
+  init(s, d) { if (!trackOn(s, 'band') || !s.tracks.band.b || musAgGone(s, 'band', d)) d.skip = true; }, // v379: 나온 회사의 앨범
   text: (s, d) => `「${d.title}」 편곡 방향을 정할 차례다. 멤버들이 내 얼굴을 쳐다본다.`,
   ch(s, d) {
     const t = s.tracks.band, my = t.b.my;
@@ -4909,7 +4938,7 @@ E({
       const pp = ag ? soloAudP(s, ag, type) : 0;
       const aw = ag && !d.indie ? audWhy(s, ag) : ''; // v363 켄고 검수: 마지막 고르기에서도 이달 공개 오디션을 다시 본다 (창을 내려 두고 다른 곳에 낸 뒤 돌아오면 한 달에 두 곳이 되던 것)
       return { t: n, ok: s => !(ag && !d.indie && audWhy(s, ag)), h: (aw ? aw + ' · ' : '') + `${SKILLS[k].n} ${lvi(p, k)}레벨` + (type === 'perf' ? ` · ${SKILLS[perfVoice(p)].n} ${lvi(p, perfVoice(p))}레벨` : '') + (ag ? ` · 합격 가능성 ${fmtPct(pp)}${coMisfit('music', ag.con, type) ? ' · 이 회사가 잘 안 뽑는 유형' : ''}` : ''), f: s => {
-        if (d.indie) { const old = s.tracks.solo; s.tracks.solo = { st: 'indie', type, exAg: old.exAg, cRun: old.cRun, months: 0, rel: old.rel || 0, nextRel: 3, bestPeak: old.bestPeak || null, yearBest: 0, mkt: 'kr', cut: 0, tier: 0, sn: old.sn, hist: old.hist || [], liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit }; milestone(s, `${age(s)}세에 인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다.`); return `인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다. 일정에 '가수 활동'을 넣어야 공연을 한다.`; }
+        if (d.indie) { const old = s.tracks.solo; s.tracks.solo = { st: 'indie', type, exAg: old.exAg, cRun: old.cRun, months: 0, rel: old.rel || 0, nextRel: 3, bestPeak: old.bestPeak || null, yearBest: 0, mkt: 'kr', cut: 0, tier: 0, sn: old.sn, hist: old.hist || [], liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit, lastFull: old.lastFull, lastSize: old.lastSize, relT: old.relT, aFlops: old.aFlops /* v379: 정규 간격 · 마지막 규모가 이어지게 (워즈가 찾음) */ }; milestone(s, `${age(s)}세에 인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다.`); return `인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다. 일정에 '가수 활동'을 넣어야 공연을 한다.`; }
         audMark(s, ag); queueEv(s, 'solo_aud', 1, { ag: d.ag, p: pp, type }); return `${ag.n} 솔로 오디션을 ${josa(type === 'rap' ? '랩' : type === 'perf' ? '퍼포먼스' : '노래', '으로')} 봤다. 결과는 다음 달에 나온다.`;
       } };
     }).concat([{ t: '그만둔다', f: () => '다음에 하기로 했다.' }]);
@@ -4918,7 +4947,7 @@ E({
 function startSoloSigned(s, agId, o = {}) {
   const ag = AG[agId], old = s.tracks.solo;
   const type = o.type || old.type || bestSoloType(s);
-  s.tracks.solo = { st: 'signed', type, exAg: old.exAg, cRun: old.cRun, ag: agId, agN: ag.n, tier: ag.tier, cut: o.cut || ag.cut, mkt: ag.mkt, months: 0, contract: o.months || 60, rel: old.rel || 0, nextRel: 2, bestPeak: old.bestPeak || null, yearBest: 0, sn: old.sn || s.tracks.idol.sn, hist: old.hist || [], withGroup: !!o.withGroup, liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit };
+  s.tracks.solo = { st: 'signed', type, exAg: old.exAg, cRun: old.cRun, ag: agId, agN: ag.n, tier: ag.tier, cut: o.cut || ag.cut, mkt: ag.mkt, months: 0, contract: o.months || 60, rel: old.rel || 0, nextRel: 2, bestPeak: old.bestPeak || null, yearBest: 0, sn: old.sn || s.tracks.idol.sn, hist: old.hist || [], withGroup: !!o.withGroup, liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit, lastFull: old.lastFull, lastSize: old.lastSize, relT: old.relT, aFlops: old.aFlops }; // v379: 정규 간격 · 마지막 규모가 이어지게 (v378에서 회사와 계약하면 사라졌다 — 워즈가 찾음)
   milestone(s, `${age(s)}세에 ${josa(ag.n, '과와')} 솔로 ${soloTypeN(type)} 계약을 했다.`);
   askStageName(s, 'solo', ag.n);
   return `${josa(ag.n, '과와')} 솔로 ${soloTypeN(type)} 계약을 했다. (${yrs(o.months || 60)} · 회사 몫 ${pctN(s.tracks.solo.cut)})`;
@@ -5043,6 +5072,7 @@ E({
   init(s, d) {
     const t = s.tracks.solo;
     if (t.st !== 'indie' && t.st !== 'signed') { d.skip = true; return; }
+    if (musAgGone(s, 'solo', d)) { d.skip = true; return; } // v379: 나온 회사의 앨범
     const mk = t.mkt || 'kr', signed = t.st === 'signed', p = me(s);
     // 컨셉 궁합 (v97): 내 재능 · 나이 · 랩
     const cf = cFit(s, d.c, [p], stageYrs(s));
@@ -5427,27 +5457,30 @@ E({
 // 밴드는 곡이 정해지면 편곡 회의(band_arr)를 거친다. 다음 곡 기획은 발매 3~6달 뒤, 기획에서 발매까지 석 달
 function musPpl(s, k) { return k === 'band' ? [me(s)].concat(bandMembers(s, s.tracks.band)) : [me(s)]; }
 function musFans(s, k) { return k === 'band' ? s.tracks.band.b.f : totalFans(s); }
-function musRelQ(s, k) { return (k === 'band' ? ['band_rel', 'band_relres', 'band_arr', 'band_cb', 'band_plan', 'band_sel', 'band_meet'] : ['solo_rel', 'solo_relres', 'solo_plan', 'solo_sel', 'solo_meet']).some(id => hasQ(s, id) || (s.pending && s.pending.id === id)); }
+//   v379: 나온 회사의 앨범 예약 (도장 d.ag가 지금 소속과 다르면 — musAgGone으로 안 나온다)은 새 기획을 막지 않는다 (켄고 검수)
+function musRelQ(s, k) { const t = s.tracks[k], own = q => !(q.d && q.d.ag) || (t && t.st === 'signed' && t.ag === q.d.ag); return (k === 'band' ? ['band_rel', 'band_relres', 'band_arr', 'band_cb', 'band_plan', 'band_sel', 'band_meet'] : ['solo_rel', 'solo_relres', 'solo_plan', 'solo_sel', 'solo_meet']).some(id => (s.queue || []).some(q => q.id === id && own(q)) || (s.pending && s.pending.id === id)); }
 // 매달: 다음 곡 차례가 되면 기획 창(인디) · 신곡 회의(회사 소속), 미뤄 둔 선정이 있으면 선정 창을 다시 띄운다. 회사가 곡을 정한 달에는 소식을 남긴다
 function musAlbMonth(s, k) {
   const t = s.tracks[k];
   if (t.alb && t.alb.five && t.alb.at == null && t.st === 'signed') t.alb = null; // 인디 때 모아 둔 곡은 회사와 계약하면 없던 일로
   const a = t.alb;
   if (a && a.at != null) {
-    if (a.npc && s.t - a.at === 1 && !a.told) { a.told = true; addLog(s, albNewsLine(s, a, k === 'band' ? `밴드 「${t.b.name}」 새 앨범에 실을` : '다음 솔로 신곡에 실을'), 'career'); }
-    if (s.t - a.at > 6 && !musRelQ(s, k)) t.alb = null;
+    if (a.npc && s.t - a.at === 1 && !a.told && !a.deb) { a.told = true; addLog(s, albNewsLine(s, a, k === 'band' ? `밴드 「${t.b.name}」 ${a.sz ? `다음 ${albSzName(a.sz)}${a.sz === 'ds' ? '로 낼' : '에 실을'}` : '새 앨범에 실을'}` : a.sz ? `다음 솔로 ${albSzName(a.sz)}${a.sz === 'ds' ? '로 낼' : '에 실을'}` : '다음 솔로 신곡에 실을'), 'career'); }
+    if (s.t - a.at > albRelAt(a) - a.at + 3 && !musRelQ(s, k)) t.alb = null; // v379: 규모만큼 기다린다
     return;
   }
   if (t.nextRel > 0 || musRelQ(s, k) || (k === 'band' && bandMissing(t).length)) return;
-  // v233: 계약이 끝나기 직전(곡이 계약이 끝난 뒤에 나오게 될 때)에는 회사가 새 곡 준비를 시작하지 않는다. 회의에서 발매까지 석 달. 재계약하거나 회사를 나오면 이어진다
-  if (t.st === 'signed' && !t.withGroup && t.contract - (k === 'band' ? t.cm || 0 : t.months || 0) <= 3) return;
+  // v233: 계약이 끝나기 직전(곡이 계약이 끝난 뒤에 나오게 될 때)에는 회사가 새 곡 준비를 시작하지 않는다. 재계약하거나 회사를 나오면 이어진다
+  //   v379: 회사가 규모를 정한다 — 계약 안에 나오는 규모만 (기획 한 달 + 만드는 달). 아무것도 안 들어가면 기다린다 (그룹과 함께하는 솔로는 한도 없음)
+  const sgn = t.st === 'signed' && !(a && a.five), sz = sgn ? agSizeAuto(s, musSzO(s, k)) : null;
+  if (sgn && !sz) return;
   t.nextRel = 99;
   // v219: 회사 소속은 아이돌처럼 팬이 30만 명을 넘거나 활동 4년이 지나야 회의에서 의견을 낼 수 있다. 그 전에는 회사가 정한다
-  if (t.st === 'signed' && !(a && a.five) && !musSay(s, k)) {
-    musAlbStart(s, k, musCoPick(s, k)); // v234: 기획 · 심사 같은 과정 글은 남기지 않는다. 다음 달 '실을 곡이 정해졌다'만 알린다
+  if (sgn && !musSay(s, k)) {
+    musAlbStart(s, k, musCoPick(s, k), sz); // v234: 기획 · 심사 같은 과정 글은 남기지 않는다. 다음 달 '실을 곡이 정해졌다'만 알린다
     return;
   }
-  queueEv(s, a && a.five ? k + '_sel' : t.st === 'signed' ? k + '_meet' : k + '_plan', 0, {});
+  queueEv(s, a && a.five ? k + '_sel' : t.st === 'signed' ? k + '_meet' : k + '_plan', 0, sgn ? { sz } : {});
 }
 // v230: 솔로는 같은 회사와 재계약하면 계약 개월(months)이 0으로 돌아가므로, 그 전까지 활동한 달을 sayM에 모아 함께 센다 (예전엔 재계약하면 회의에서 빠졌다). 밴드의 months는 활동 개월이라 그대로
 function musSay(s, k) { const t = s.tracks[k]; return (k === 'band' && bandSpec(t, 'say')) || musFans(s, k) >= 3e5 || (t.months || 0) + (t.sayM || 0) >= 48; } // v252: 밴드 특약 '음악은 우리가 정한다'
@@ -5465,17 +5498,99 @@ function musCoPick(s, k) {
   if (t.coC && BB.includes(t.coC) && U.chance(0.5)) return t.coC;
   return t.coC = U.chance(0.5) && BB.includes(s.trend) ? s.trend : U.pick(BB);
 }
-// 회사 소속: 컨셉이 정해지면 회사가 데모곡 모집 · 심사 · 선정을 하고 석 달 뒤에 나온다 (밴드는 한 달 뒤 편곡 회의를 거친다)
-function musAlbStart(s, k, c) {
+// ───── v379: 남의 회사가 정하는 앨범 규모 (기획-v379.md · 사용자 2026-12-18 "추천대로") ─────
+// 그 회사의 세계 기록: 성향 td · 기조 st (긴축 −1 · 확장 1) · 형편이 나쁜가 (회사를 넘겨받는 창과 같은 판정 — 연속 적자 2년 · 자본금이 고정비 6달치 아래 · 적자인데 12달치 아래). 세계를 끄면 없음
+function agSzCo(s, agId) {
+  const k = 'ag:' + agId, c = typeof wcoOn === 'function' && wcoOn(s) && s.w.C[k] && !(typeof wcoMine === 'function' && wcoMine(s, k)) ? s.w.C[k] : null;
+  if (!c) return null;
+  let bad = false;
+  if (typeof wcoMoneyOn === 'function' && wcoMoneyOn(s, k)) { const fx = wcoFixed(s, k); bad = c.dl >= 2 || c.m < fx * 6 || (c.ly < 0 && c.m < fx * 12); }
+  return { td: c.td, st: c.st || 0, bad };
+}
+// 남은 계약 안에 나오는 가장 큰 규모의 번호 (기획 한 달 + 만드는 달이 남은 달보다 짧아야 — pm이면 활동 달까지). rem이 없으면 한도 없음 · −1이면 아무것도 안 들어간다
+function agSzMax(rem, pm) { if (rem == null) return ALB_SZ.length - 1; let i = -1; ALB_SZ.forEach((z, j) => { if (1 + ALB_SIZE[z].make + (pm ? ALB_SIZE[z].promo : 0) < rem) i = j; }); return i; }
+// 회사가 정하는 규모. o: { ag, tier, fans, debut, band, proj, H (lastFull · lastSize), mon (데뷔 뒤 달), flops (최근 부진), rem (남은 계약 달) } → 규모 (계약 안에 아무것도 안 들어가면 null)
+//   내 회사 그룹 (coSizeAuto)을 본뜬다: 정규는 따로 먼저 굴린다 (처음은 데뷔 18달 · 팬 아이돌 · 솔로 10만 · 밴드 3만 뒤 35% / 지난 정규에서 24달 35% · 36달 65% · 밴드 +10%p) → 아니면 크기 · 팬 무게
+//   더하는 것 (첫 어림 — 14-11): 성향 무게 (worldco.js WCO_TDB.az) · 기조 (WCO_STM.big — 미니 · 정규) · 형편이 나쁘면 미니 0.6배 · 정규 없음 · 최근 부진 한 번이면 미니 0.7 · 정규 0.5배, 두 번부터 미니 0.5배 · 정규 없음 · 지난번이 미니 · 정규면 작은 규모 1.5배
+//   데뷔는 정규를 고르지 않는다. 프로젝트 그룹은 네 규모를 한 번에 (정규 간격 · 부진 없음)
+function agSizeAuto(s, o) {
+  const mi = agSzMax(o.rem, o.pm); if (mi < 0) return null;
+  const C = agSzCo(s, o.ag), az = (C && typeof WCO_TDB !== 'undefined' && WCO_TDB.az && WCO_TDB.az[C.td]) || [1, 1, 1, 1], big = C && C.st && typeof WCO_STM !== 'undefined' ? WCO_STM.big[C.st > 0 ? 1 : 0] : 1;
+  const bad = !!(C && C.bad), fl = o.proj ? 0 : Math.min(2, o.flops || 0), H = o.H || {}, tr = o.tier || 1;
+  if (!o.debut && !o.proj && mi >= 3 && !bad && fl < 2) {
+    let pf = 0;
+    if (H.lastFull == null) pf = (o.mon || 0) >= 18 && o.fans >= (o.band ? 3e4 : 1e5) ? 0.35 : 0;
+    else { const d = s.t + 1 + ALB_SIZE.full.make - H.lastFull; pf = d >= 36 ? 0.65 : d >= 24 ? 0.35 : 0; }
+    if (pf && o.band) pf += 0.1;
+    if (pf && U.chance(Math.min(0.9, pf * az[3] * big * (fl ? 0.5 : 1)))) return 'full';
+  }
+  const W = (o.debut ? (tr <= 1 ? [60, 40, 0, 0] : tr === 2 ? [15, 70, 15, 0] : [0, 55, 45, 0]) : o.proj ? (tr <= 1 ? [30, 50, 15, 5] : tr === 2 ? [15, 45, 30, 10] : [10, 30, 40, 20]) : o.fans < 1e4 ? [50, 45, 5, 0] : tr >= 3 && o.fans >= 1e5 ? [15, 30, 55, 0] : [20, 50, 30, 0]).slice();
+  if (o.band) W[2] *= 1.3;
+  if (H.lastSize === 'mini' || H.lastSize === 'full') { W[0] *= 1.5; W[1] *= 1.5; }
+  for (let i = 0; i < 4; i++) W[i] *= az[i] * (i >= 2 ? big : 1);
+  if (bad) { W[2] *= 0.6; W[3] = 0; }
+  if (fl) { W[2] *= fl >= 2 ? 0.5 : 0.7; W[3] *= fl >= 2 ? 0 : 0.5; }
+  for (let i = mi + 1; i < 4; i++) W[i] = 0;
+  const sum = W.reduce((n, w) => n + w, 0); if (!(sum > 0)) return ALB_SZ[Math.min(mi, 1)];
+  let r = U.fl(0, sum); for (let i = 0; i < 4; i++) { r -= W[i]; if (r < 0) return ALB_SZ[i]; }
+  return ALB_SZ[mi];
+}
+// 솔로 · 밴드 (회사 소속)의 규모를 정할 때 보는 것. 그룹과 함께하는 솔로는 계약 한도 없음
+function musSzO(s, k) { const t = s.tracks[k], H = myAlbH(s, k); return { ag: t.ag, tier: t.tier || (AG[t.ag] || {}).tier || 1, fans: musFans(s, k), debut: !(t.rel > 0), band: k === 'band', H, mon: (t.months || 0) + (k === 'solo' ? t.sayM || 0 : 0), flops: H.aFlops || 0, rem: t.withGroup ? null : (t.contract || 0) - (k === 'band' ? t.cm || 0 : t.months || 0) }; }
+// 규모 발언권 (사용자 2026-12-18 "추천대로" — 컨셉 발언권이 열렸을 때 규모도 한 단계 위 · 아래로 제안). 받아들여질 가능성: 낮추자는 말은 컨셉 값 + 15%p (92%까지) · 높이자는 말은 컨셉 값 × 0.85 (형편이 나쁘면 × 0.5) · 계약 안에 나오는 규모만
+function agSzSay(s, agId, sz, p, rem) {
+  const i = ALB_SZ.indexOf(sz), mi = agSzMax(rem), C = agSzCo(s, agId), R = {};
+  if (i > 0) R[ALB_SZ[i - 1]] = Math.min(0.92, p + 0.15);
+  if (i >= 0 && i < mi) R[ALB_SZ[i + 1]] = p * 0.85 * (C && C.bad ? 0.5 : 1);
+  return R;
+}
+// 회의 창 (시안 dev/_mock379-1.png): 컨셉 줄 (회사 안 · 제안 둘) · 규모 줄 (네 칸 — 회사 안과 한 단계 위 · 아래만 열린다). 설명 글 없이 이름 · 값만 (설명은 백과사전 SIGN_ALB_SD)
+//   opt(c, i): 그 컨셉 칸의 { tags, sub } (쓰는 쪽에서) · H: 정규 간격을 볼 기록 (lastFull)
+function agSayFields(s, d, H, opt) {
+  const F = [{ type: 'head', label: '컨셉', grid: 'g4' }];
+  [d.c].concat(d.alt || []).forEach((c, i) => { const O = opt(c, i), tg = (i ? [] : [['회사 안', 'y']]).concat(O.tags || []); F.push({ k: 'c', type: 'radio', v: c, on: !i, label: c, tags: tg, sub: i ? `받아들여질 가능성 ${fmtPct(d.p)}` : O.sub, sub2: i ? O.sub : '' }); });
+  if (d.sz && ALB_SIZE[d.sz]) {
+    F.push({ type: 'head', label: '앨범 규모', grid: 'g4' });
+    for (const z of ALB_SZ) {
+      const Z = ALB_SIZE[z], rel = s.t + 1 + Z.make, gp = albFullGap(z, false, H && H.lastFull, rel), ym = typeof ymOfT === 'function' ? ymOfT(s, rel) : null, co = z === d.sz, pr = d.szP ? d.szP[z] : null, tg = co ? [['회사 안', 'y']] : [];
+      if (gp && gp.tag) tg.push([gp.tag, gp.k === 'first' ? 'y' : 'b']);
+      F.push({ k: 'size', type: 'radio', v: z, on: co, dis: !co && pr == null, label: Z.name, tags: tg, sub: `${Z.n}곡${ym ? ` · ${ym.y}년 ${ym.m}월 발매` : ''}`, sub2: pr != null ? `받아들여질 가능성 ${fmtPct(pr)}` : '' });
+    }
+  }
+  return F;
+}
+// 회의에서 정한 것: 제안은 따로 굴린다 → { c, sz, w: 결과 글 }
+function agSayRes(s, d, v) {
+  const c = v && v.c && (v.c === d.c || (d.alt || []).includes(v.c)) ? v.c : d.c, z = v && v.size && d.sz && (v.size === d.sz || (d.szP && d.szP[v.size] != null)) ? v.size : d.sz, W = [];
+  let c1 = d.c, z1 = d.sz;
+  if (c !== d.c) { const ok = U.chance(d.p); if (ok) c1 = c; W.push(ok ? `'${c}' 컨셉 제안이 받아들여졌다.` : `'${c}' 컨셉 제안은 받아들여지지 않았다.`); }
+  if (z && z !== d.sz) { const ok = U.chance(d.szP[z]); if (ok) z1 = z; W.push(ok ? `${albSzName(z)} 제안이 받아들여졌다.` : `${albSzName(z)} 제안은 받아들여지지 않았다.`); }
+  return { c: c1, sz: z1, w: W.join(' ') };
+}
+function agSaySum(d, v, debt) { const c = (v && v.c) || d.c, z = (v && v.size) || d.sz; return `컨셉 '${c}'${c !== d.c ? ' 제안' : ''}${z ? ` · ${albSzName(z)}${z !== d.sz ? ' 제안' : ''}${debt ? ` · 갚을 제작비 ${ALB_SIZE[z].cost}배` : ''}` : ''}`; }
+// 회사 소속: 컨셉이 정해지면 회사가 데모곡 모집 · 심사 · 선정을 하고 규모만큼 (5 · 5 · 6 · 7달) 뒤에 나온다 (밴드는 한 달 뒤 편곡 회의를 거친다)
+//   v379: sz 회사가 정한 규모 — 기획 한 달 + 만드는 달 뒤 (밴드는 편곡 회의 한 달 뒤부터 만드는 달). deb: 밴드 연습생 데뷔 (데뷔조 동안 만들어 둬 한 달 뒤 — 편곡 회의 없음)
+//   ag: 만든 회사 (발매 때 그 회사 소속이 아니면 나오지 않는다 — musAgGone)
+function musAlbStart(s, k, c, sz, deb) {
   const t = s.tracks[k], ag = AG[t.ag] || { tier: t.tier || 1, plan: 50 }, P = musPpl(s, k), who = agProd(s, t.ag, k === 'band' ? t.b : t);
-  const r = albNpc(s, { tier: ag.tier, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: P.slice(1), cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), fav: 6, my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric') });
+  const r = albNpc(s, { tier: ag.tier, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: P.slice(1), cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), fav: 6, my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), size: sz || undefined, len: deb && sz ? 1 : undefined });
   const a = albKeep(s, r, true);
-  if (k === 'band' && bandSpec(t, 'prod')) a.q += BAND_SPEC_PROD; // v252: 특약 '제작비를 더 쓴다'
+  if (k === 'band' && bandSpec(t, 'prod')) { a.q += BAND_SPEC_PROD; if (a.q0 != null) a.q0 += BAND_SPEC_PROD; } // v252: 특약 '제작비를 더 쓴다'
+  if (deb) a.deb = 1;
   t.alb = a;
-  if (who.p && who.p.ind) meetAt(s, who.p, k === 'band' ? `밴드 「${t.b.name}」 앨범` : '솔로 신곡', k);
-  const o = { q: a.q, self: a.mine, lyr: a.lyrT, title: a.title, c: a.c, w: a.w, mk: a.mk, a, alb: 1 };
-  if (k === 'band') queueEv(s, 'band_arr', 1, o, true); else queueEv(s, 'solo_relres', 3, o, true);
+  if (who.p && who.p.ind) meetAt(s, who.p, k === 'band' ? `밴드 「${t.b.name}」 ${deb ? '데뷔 ' : ''}앨범` : '솔로 신곡', k);
+  const o = { q: a.q, self: a.mine, lyr: a.lyrT, title: a.title, c: a.c, w: a.w, mk: a.mk, a, alb: 1, ag: t.ag };
+  if (deb) queueEv(s, 'band_relres', 1, Object.assign(o, { debut: true }), true);
+  else if (k === 'band') queueEv(s, 'band_arr', 1, o, true); else queueEv(s, 'solo_relres', albRelAt(a) - s.t, o, true);
   return a;
+}
+// v379: 만든 회사를 나왔으면 (계약 끝 · 해지 · 이적 · 회사 폐업) 그 회사 앨범은 나오지 않는다 — 도장 (d.ag)이 있는 예약만. 인디 때 만든 앨범 · 예전 저장의 예약은 그대로 나온다
+function musAgGone(s, k, d) {
+  const t = s.tracks[k]; if (!d || !d.ag || (t.st === 'signed' && t.ag === d.ag)) return false;
+  if (t.alb && t.alb.title === d.title) t.alb = null;
+  if (!t.alb && t.nextRel >= 90) t.nextRel = 1; // 그사이 새 앨범을 만들고 있으면 그대로
+  addLog(s, `회사를 나와 ${k === 'band' && t.b ? `밴드 「${t.b.name}」의 ` : ''}${josa(`「${d.title}」`, '은는')} 나오지 않게 됐다.`, 'career');
+  return true;
 }
 for (const k of ['solo', 'band']) E({
   id: k + '_meet', cat: k === 'band' ? '밴드' : '신곡', title: k === 'band' ? '새 곡 회의' : '솔로 신곡 회의', tag: 'career',
@@ -5488,14 +5603,21 @@ for (const k of ['solo', 'band']) E({
     d.p = U.clamp(0.3 + Math.log10(1 + musFans(s, k)) / 20 + (s.rep - 50) / 200, 0.2, 0.85);
     if (k === 'band' && bandSpec(t, 'say')) { d.p = Math.min(0.95, d.p + BAND_SPEC_SAY); d.spec = 1; } // v252: 특약
     d.who = agProd(s, t.ag, k === 'band' ? t.b : t).n;
+    // v379: 회사가 정한 규모 (d.sz — musAlbMonth)와 한 단계 위 · 아래 제안 (예전 저장의 회의는 규모 줄 없이)
+    d.szP = d.sz ? agSzSay(s, t.ag, d.sz, d.p, musSzO(s, k).rem) : {};
   },
-  text: (s, d) => `${k === 'band' ? `밴드 「${s.tracks.band.b.name}」의 다음 앨범` : '다음 솔로 신곡'} 회의가 열렸다. ${josa(d.who, '은는')} '${d.c}' 컨셉으로 가려고 한다. 요즘 차트에선 '${s.trend}' 컨셉이 강세다.\n\n컨셉이 정해지면 회사가 데모곡을 모아 A&R 심사를 하고, 실을 곡을 정해 편곡 · 녹음을 거친다. 석 달쯤 걸린다.${s.tracks[k].subSong ? ' 내 곡도 데모곡 모집에 낸다.' : ''}\n\n${d.spec ? '계약서에 적은 대로, 새 곡 방향은 밴드가 먼저 말한다.' : '활동이 쌓인 만큼 나도 의견을 낼 수 있다.'}`,
-  ch(s, d) {
-    const go = c => { if (s.tracks[k].st === 'signed' && !s.tracks[k].alb) musAlbStart(s, k, c); };
-    const nm = k === 'band' ? '새 곡' : '솔로 신곡';
-    const C = [{ t: `회사 뜻대로 '${d.c}' 컨셉으로 간다`, tr: d.c === s.trend, h: `숙련도 ${gauge(cmGet(s, d.c))} ${Math.floor(cmGet(s, d.c))}${cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, d.c, true)}`, f: s => { go(d.c); return `'${d.c}' 컨셉으로 ${nm} 준비를 시작했다.`; } }];
-    d.alt.forEach(c => C.push({ t: `'${c}' 컨셉을 제안한다`, tr: c === s.trend, h: `받아들여질 가능성 ${fmtPct(d.p)} · ${k === 'band' ? '우리' : '나'}에게 ${albFit(s, musPpl(s, k), c)} · 숙련도 ${gauge(cmGet(s, c))} ${Math.floor(cmGet(s, c))}${cTireH(k === 'band' ? s.tracks.band.b : s.tracks.solo, c, true)}`, f: s => { const ok = U.chance(d.p); go(ok ? c : d.c); return ok ? `내 의견대로 '${c}' 컨셉으로 가기로 했다.` : `제안은 받아들여지지 않았다. 회사 뜻대로 '${d.c}' 컨셉으로 간다.`; } }));
-    return C;
+  // v379: 설명 글 없이 이름 · 값만 (예전 글은 백과사전 SIGN_ALB_SD '앨범 회의')
+  text: (s, d) => `${d.who} · 요즘 강세 '${s.trend}'${d.spec ? ' · 특약 \'음악은 우리가 정한다\'' : ''}`,
+  form(s, d) {
+    const H = myAlbH(s, k);
+    return agSayFields(s, d, H, (c, i) => ({ tags: c === s.trend ? [['유행', 'y']] : [], sub: `${i ? `${albFit(s, musPpl(s, k), c)} · ` : ''}숙련도 ${Math.floor(cmGet(s, c))}${cTireH(H, c, true)}` }));
+  },
+  sum: (s, d, v) => agSaySum(d, v, k === 'band'),
+  sim: (s, d) => ({ c: d.c, size: d.sz }),
+  submit(s, d, v) {
+    const t = s.tracks[k], R = agSayRes(s, d, v);
+    if (t.st === 'signed' && !t.alb) musAlbStart(s, k, R.c, R.sz);
+    return { log: `${R.w ? R.w + ' ' : ''}'${R.c}' 컨셉${R.sz ? ` ${josa(albSzName(R.sz), '으로')}` : '으로'} ${k === 'band' ? '새 곡' : '솔로 신곡'} 준비를 시작했다.` };
   },
 });
 // ── 인디 · 내 회사 소속: 내가 대표 역할 ──
@@ -5505,11 +5627,22 @@ const MY_ALB_PROD = { solo: [80e4, 800e4, 1500e4, 2500e4], band: [60e4, 600e4, 1
 const MY_ALB_SD = [
   ['앨범 기획', '회사 없이 하거나 내 회사 소속이면 내가 직접 기획한다. 컨셉과 곡을 모을 곳은 여러 개를 같이 고를 수 있고, 고른 만큼 돈이 든다. 모인 데모곡은 내가 전부 들어 본다. 한 달 뒤에 실을 곡을 정한다. 두 번 미루면 모아 둔 곡은 다른 가수에게 넘어간다'],
   ['곡 창고', '내 회사에 A&R 팀이 있으면 회사 그룹처럼 외부 공모 대신 곡 창고를 쓴다. A&R 팀이 매달 추린 곡을 그룹처럼 내 솔로 · 내 밴드에도 나눠 두고, 기획 창에서 곡 창고를 체크하면 창고 곡이 심사 없이 모두 후보로 오른다 (모자라면 어울리는 미배정 곡을 빌려 일곱 곡까지). 창고 밖에서 모은 곡은 A&R 팀장이 창고 곡을 기준으로 거른다. 실은 곡은 창고에서 빠진다'],
-  ['앨범 규모', '곡 선정 창에서 디지털 싱글 (1곡) · 싱글 (3곡) · 미니 (5곡) · 정규 (7곡) 가운데 고른다 (후보 곡 수까지). 제작비와 편곡 · 작사 외주비는 싱글의 0.4 · 1 · 1.8 · 3배, 곡을 정한 뒤 1 · 2 · 3 · 4달 만에 나오고, 다음 기획은 발매부터 2~3 · 3~5 · 4~6 · 6~9달 뒤다. 디지털 싱글은 실물 음반이 없다. 규모가 클수록 하이리스크 하이리턴이다'],
+  ['앨범 규모', '곡 선정 창에서 디지털 싱글 (1곡) · 싱글 (3곡) · 미니 (5곡) · 정규 (7곡) 가운데 고른다 (후보 곡 수까지). 제작비와 편곡 · 작사 외주비는 싱글의 0.4 · 1 · 1.8 · 3배다. 곡을 정한 뒤 편곡 · 작사, 연습, 녹음을 거쳐 4 · 4 · 5 · 6달 만에 나오고 (기획 한 달까지 5 · 5 · 6 · 7달), 다음 기획은 발매부터 1 · 1~3 · 2~4 · 4~7달 뒤다. 디지털 싱글은 실물 음반이 없다. 규모가 클수록 하이리스크 하이리턴이다'],
   ['앨범 평가', '발매 때 타이틀곡 점수에 수록곡 평균 완성도를 섞어 (수록곡 비중 싱글 20 · 미니 35 · 정규 50%) 50 아래면 실패, 65부터 성공이다. 성공하면 실물 (미니 1.35 · 정규 1.8배) · 늘어나는 팬 (디지털 싱글 0.75 · 미니 1.35 · 정규 1.8배)이 크고, 실패하면 실물이 덜 팔리고 (미니 0.9 · 정규 0.75배) 팬이 떠난다 (0~2 · 3~5 · 6~10 · 10~15% — 데뷔 앨범은 떠나지 않는다). 수록곡 평균 완성도가 35 아래면 늘어나는 팬이 줄고 (미니 0.8 · 정규 0.65배), 수록곡은 실물 판매도 움직인다 (평균 40에서 위아래로 싱글 ±15 · 미니 ±25 · 정규 ±35%까지). 평판은 움직이지 않는다'],
   ['정규 간격', '지난 정규 뒤 12달 안이면 실물 · 늘어나는 팬 0.65배, 24달 안이면 0.85배, 36달 넘게 기다렸으면 실물 1.1배. 데뷔 정규는 0.5배, 첫 정규는 1.15배다. 정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70 이상이면 명반으로 꼽힌다 (데뷔 정규 · 지난 정규 뒤 12달 안은 빼고)'],
-  ['편곡 · 작사 맡기기', '따로 맡기지 않으면 조금만 다듬어진다. 사람에게 맡기면 그 사람 실력만큼 다듬어지고 외주비가 든다 (내 회사 소속이면 사내 프로듀서에게 맡길 수 있다). 타이틀곡 가사를 내가 쓰면 내 작사 실력만큼 곡이 달라지고, 작사 저작권료 몫이 생긴다'],
+  ['편곡 · 작사 맡기기', '편곡 · 작사는 실을 곡을 정한 뒤에 시작한다. 따로 맡기지 않으면 조금만 다듬어진다. 사람에게 맡기면 그 사람 실력만큼 다듬어지고 (편곡은 실린 곡 모두, 작사는 타이틀곡) 외주비가 든다 (내 회사 소속이면 사내 프로듀서에게 맡길 수 있다). 타이틀곡 가사를 내가 쓰면 내 작사 실력만큼 곡이 달라지고, 작사 저작권료 몫이 생긴다'],
   ['밴드 정산', '회사 없는 밴드 · 내 레이블 밴드도 곡을 낼 때 앨범 · 음원 정산을 받는다. 실물은 기획사 소속 밴드의 절반쯤 팔리고, 음원은 같다. 멤버끼리 똑같이 나누고, 내 레이블이면 레이블 몫 20%를 먼저 뗀다'],
+];
+// v379: 백과사전 '회사가 내는 앨범' (아이돌 · 솔로 가수 · 밴드 멤버 — ui.js). 남의 회사 소속 회의 창의 설명 글을 옮겨 왔다 (창에는 이름 · 값만)
+const SIGN_ALB_SD = [
+  ['앨범 회의', '남의 회사 소속이면 컨셉과 앨범 규모를 회사가 정한다. 팬 30만 명이 넘거나 활동 4년이 지나면 (밴드는 특약 \'음악은 우리가 정한다\'로도) 회의에서 다른 컨셉 둘 가운데 하나를 제안하고, 규모도 한 단계 위나 아래로 제안할 수 있다 (둘은 따로 받아들여진다). 그 전에는 회의 없이 회사가 정한다. 컨셉이 정해지면 회사가 데모곡을 모아 A&R 심사를 하고 실을 곡을 고른다. 자작곡 쓰기 · 가사 쓰기를 켜 두면 내 곡 · 가사도 같이 심사받는다'],
+  ['회사가 정하는 규모', '회사 크기와 팬 수, 마지막 정규에서 지난 달, 최근 부진, 남은 계약을 본다. 그 회사의 운영 성향 (저비용형 · 유행형은 작게, 공격 투자형 · 완성도형은 크게), 기조 (긴축이면 미니 · 정규를 덜, 확장이면 더), 형편 (나쁘면 정규를 내지 않는다)도 본다. 데뷔 앨범은 정규로 내지 않는다. 발매가 계약 안에 들어오는 규모만 고르고, 아무것도 안 들어가면 계약이 정해질 때까지 기다린다 (아이돌은 일찍 재계약했으면 그대로 낸다)'],
+  ['규모 발언권', '낮추자는 말은 컨셉 제안보다 15%p 더 잘 받아들여지고 (92%까지), 높이자는 말은 0.85배다 (회사 형편이 나쁘면 그 절반). 계약 안에 나오는 규모만 제안할 수 있다'],
+  ['만드는 기간 · 활동기', '기획 한 달 뒤 곡을 정하고 편곡 · 작사, 연습, 녹음을 거쳐 디지털 싱글 · 싱글은 5달, 미니 6달, 정규 7달 만에 나온다. 데뷔 앨범은 데뷔조 동안 만들어 둬 한 달 뒤에 나온다. 아이돌 활동기는 1 · 2 · 2 · 3달이고, 다음 기획은 활동 중에 시작한다'],
+  ['갚을 제작비', '아이돌 · 소속 밴드는 앨범 제작비를 정산에서 갚는다. 규모만큼 든다 (디지털 싱글 0.4 · 싱글 1 · 미니 1.8 · 정규 3배). 소속 솔로는 앨범 제작비를 갚지 않는다'],
+  ['앨범 평가 · 팬', '평가 · 실물 · 정규 간격 · 명반은 내가 직접 내는 앨범과 같다. 실패하면 아이돌은 그룹 팬, 밴드는 밴드 팬, 솔로는 솔로로 모은 팬이 떠난다 (데뷔 앨범은 떠나지 않는다)'],
+  ['회사를 나올 때', '계약이 끝나거나 해지 · 이적하면 그 회사가 만들던 앨범은 나오지 않는다. 회사 없이 하던 때 만든 앨범은 계약해도 그대로 나온다'],
+  ['프로젝트 그룹', '회사가 네 규모 가운데 정한다 (큰 회사일수록 크게). 활동도 규모대로 하고, 원래 팀의 다음 앨범은 프로젝트 활동이 끝난 뒤로 밀린다. 단발이라 떠나는 팬 · 정규 간격 · 명반은 없다'],
 ];
 // v251: 인디 밴드(회사 없이 하는 밴드. 내 회사 소속은 아님)는 큐티를 하지 않는다. 기획사 · 내 회사 밴드는 여덟 가지 다
 function bandIndie(s) { const t = s.tracks.band; return !!t && t.st === 'indie' && !ownCo(s, 'band'); }
@@ -5561,8 +5694,8 @@ function myAlbSzAuto(s, k) {
 // 발매 때: 규모를 고른 앨범이면 앨범 평가 · 판정 · 정규 간격 · 부실한 수록곡 (평균 35 아래) · 수록곡 판매 배수 (회사 소속 · 예전 앨범은 null — 예전 셈 그대로)
 function myAlbRes(s, k, d, sc) {
   const a = d.a; if (!a || !a.sz) return null;
-  const sk = albSzK(a.sz), Z = albSz(sk), debut = myAlbDebut(s, k), side = a.side != null ? a.side : null, aev = albEval(sc, sk, d.q || 0, side), jd = albJudge(aev);
-  return { sk, Z, aev, jd, debut, side, gp: albFullGap(sk, debut, myAlbH(s, k).lastFull, s.t), lowB: Z.n > 1 && side != null && side < 35, sideM: Z.sw ? 1 + U.clamp(((side != null ? side : 40) - 40) / 40, -1, 1) * Z.sw : 1 };
+  //   v379: 남의 회사 앨범은 기준선 보정 전 완성도 (a.q0)로 평가한다 · 셈은 album.js albRes (아이돌 · 프로젝트와 같다)
+  return albRes(a.sz, sc, a.q0 != null ? a.q0 : d.q || 0, a.side != null ? a.side : null, myAlbDebut(s, k), myAlbH(s, k).lastFull, s.t);
 }
 // 늘어나는 팬: 성공하면 규모만큼 · 정규 간격 · 부실한 수록곡을 곱한다. 줄 때는 바로 줄이고, 더 느는 몫 (gx)은 이번 판매를 센 뒤에 더한다 (회사 coAlbum과 같다)
 function myAlbGain(R, g) { if (!R || !(g > 0)) return { g, gx: 0 }; const m = (R.jd === 2 ? R.Z.fan : 1) * (R.gp ? R.gp.mf : 1) * (R.lowB ? R.Z.lo : 1); return m < 1 ? { g: Math.round(g * m), gx: 0 } : { g, gx: R.jd !== 0 ? Math.round(g * (m - 1)) : 0 }; }
@@ -5572,18 +5705,21 @@ function myAlbFlop(R, d, base) { if (!R || R.jd !== 0 || R.debut) return 0; cons
 function myAlbSaleM(R) { return !R ? 1 : R.Z.sale ? R.Z.sale[R.jd] * (R.gp ? R.gp.m : 1) * R.sideM : 0; }
 function myAlbPrice(R) { return R ? R.Z.price : 14000; }
 // 발매 뒤: 정규 간격 · 마지막으로 낸 달 (곡 창고 나누기) · 첫 정규 · 명반 (정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70을 넘으면 — 기록 · 소식만)
-function myAlbAfter(s, k, R, d, nm) {
-  const H = myAlbH(s, k); H.relT = s.t; if (!R) return;
+function myAlbAfter(s, k, R, d, nm) { const H = myAlbH(s, k); H.relT = s.t; albAfter(s, H, R, d, nm, d.a && d.a.q0 != null ? d.a.q0 : d.q); }
+// v379: 발매 뒤 기록 (내 솔로 · 밴드 · 소속 · 아이돌 그룹 g): 규모 · 평가 · 마지막 규모 · 마지막 정규 · 최근 부진 (실패 +1 · 아니면 −1 — 회사가 규모를 정할 때 본다) · 첫 정규 · 명반. tq: 타이틀 완성도 (보정 전)
+function albAfter(s, H, R, d, nm, tq) {
+  if (!R) return;
   d.sz = R.sk; d.jd = R.jd; d.ev = Math.round(R.aev);
-  if (R.sk === 'full') H.lastFull = s.t;
-  d.cl = R.sk === 'full' && R.jd === 2 && !(R.gp && R.gp.rp != null) && (d.q || 0) >= 75 && R.side != null && R.side >= 70 ? 1 : 0;
+  H.lastSize = R.sk; if (R.sk === 'full') H.lastFull = s.t;
+  H.aFlops = R.jd === 0 ? (H.aFlops || 0) + 1 : Math.max(0, (H.aFlops || 0) - 1);
+  d.cl = R.sk === 'full' && R.jd === 2 && !(R.gp && R.gp.rp != null) && (tq || 0) >= 75 && R.side != null && R.side >= 70 ? 1 : 0;
   if (R.gp && R.gp.k === 'first') { d.ff = 1; addLog(s, `${nm} 첫 정규 앨범 「${d.title}」을 냈다.`, 'career'); }
   if (d.cl) addLog(s, `${nm} 정규 앨범 「${d.title}」이 명반으로 꼽혔다.`, 'career');
 }
 // 기사 토스트 한 줄 · 기사 제목의 '무엇' (디지털 싱글 · 싱글은 예전처럼 '신곡')
 function myAlbTs(d) { return d.sz ? [['💿', `${albSzName(d.sz)} · 앨범 평가 ${['실패', '무난', '성공'][d.jd]}${d.ff ? ' · 첫 정규' : ''}${d.cl ? ' · 명반' : ''}`, d.jd === 2 ? 'g' : d.jd === 0 ? 'b' : '']] : []; }
 function myAlbWhat(d, first, w0) { return d.sz === 'mini' || d.sz === 'full' ? `${first ? '데뷔 ' : ''}${albSzName(d.sz)}` : w0; }
-function myMonK(m) { return ['', '한 달', '두 달', '석 달', '넉 달'][m] || `${m}달`; }
+function myMonK(m) { return albMonW(m); } // v379: 다섯 달 · 여섯 달까지 (album.js)
 // 편곡자 · 작사가 후보 (v165, 앨범마다 한 번 정해 둔다). 작사는 내가 직접 쓸 수도 있다 (작사 특기)
 function myPolC(s, k) { const t = s.tracks[k]; return t.alb.polC || (t.alb.polC = albPolCands(s, t.lastPol)); }
 function myPolFields(s, k, x1, xs, fk) {
@@ -5608,7 +5744,7 @@ function myAlbHead(s, k) {
   const t = s.tracks[k], p = me(s), co = ownCo(s, k);
   return `${k === 'band' ? `밴드 「${t.b.name}」 새 곡을` : '솔로 가수로 새 노래를'} 낼 때가 됐다.\n\n작곡 ${has(p, 'compose') ? lvi(p, 'compose') + '레벨' : '못 함'} · 작사 ${has(p, 'lyric') ? lvi(p, 'lyric') + '레벨' : '못 함'} · 요즘 유행 '${s.trend}'${k === 'band' && s.trend === '큐티' && bandIndie(s) ? ' (인디 밴드와는 안 어울린다)' : ''}\n` + (co ? `내 회사 ${josa(`「${co.name}」`, '이가')} 비용을 대고, 수익도 회사로 들어간다.` : '인디라서 비용은 내 돈으로 낸다.');
 }
-// 곡을 정하면: 돈을 치르고, 작곡가들을 만나고, 편곡 · 작사를 거쳐 두 달 뒤에 나온다 (밴드는 편곡 회의를 먼저)
+// 곡을 정하면: 돈을 치르고, 작곡가들을 만나고, 편곡 · 작사 · 연습 · 녹음을 거쳐 규모만큼 (곡을 정한 뒤 4 · 4 · 5 · 6달) 뒤에 나온다 (밴드는 편곡 회의를 먼저)
 function myAlbGo(s, k) {
   const t = s.tracks[k], a = t.alb, x = myAlbX(s, k), p = me(s), picks = a.sel.p.map(i => a.five[i]), ti = a.five[a.sel.ti], k2 = albSzK(a.sel.sz), Z = albSz(k2); // v378: 앨범 규모 (예전 기획은 싱글)
   const cost = myPickCost(s, x, ti, a.sel.pol, k2);
@@ -5623,14 +5759,14 @@ function myAlbGo(s, k) {
   const mk = albMk(s, a, picks, ti, pol, '나');
   if (a.sel.ly) { const z = mk.pk.find(q => q.ti); if (z) z.ly = '나'; }
   const side = picks.filter(d => d !== ti);
-  const keep = { at: s.t - 1, q: ti.q + pol.dq, side: side.length ? side.reduce((n, d) => n + d.q, 0) / side.length : null, c: ti.c, title: ti.title, cid: ti.cid || null, w: albBy(s, ti), mine: !!ti.mine, sub: side.filter(d => d.mine).map(d => d.title), lyrT: !!a.sel.ly, lyrS: [], mk, sz: a.sel.sz ? k2 : undefined };
+  const keep = { at: s.t - 1, q: ti.q + pol.dq, side: side.length ? side.reduce((n, d) => n + d.q, 0) / side.length + (pol.da || 0) : null, /* v379: 수록곡도 편곡 몫만큼 */ c: ti.c, title: ti.title, cid: ti.cid || null, w: albBy(s, ti), mine: !!ti.mine, sub: side.filter(d => d.mine).map(d => d.title), lyrT: !!a.sel.ly, lyrS: [], mk, sz: a.sel.sz ? k2 : undefined };
   t.alb = keep;
   if (k === 'solo' && !t.sn) askStageName(s, 'solo');
   const o = { q: keep.q, self: keep.mine, lyr: keep.lyrT, title: ti.title, c: ti.c, w: keep.w, mk, a: keep, alb: 1 };
   //   v378: 곡을 정하고 나오기까지 규모만큼 (디지털 싱글 1 · 싱글 2 · 미니 3 · 정규 4달 — 밴드는 편곡 회의 뒤로 band_arr가 센다)
   if (k === 'band') queueEv(s, 'band_arr', 0, o, true); else queueEv(s, 'solo_relres', a.sel.sz ? Z.make : 2, o, true);
   const mo = a.sel.sz ? Z.make : 2, nm2 = a.sel.sz ? albSzName(k2) : k === 'band' ? '새 곡' : '신곡';
-  return `${k === 'band' ? `밴드 「${t.b.name}」 ${nm2}에` : `솔로 ${nm2}에`} ${Z.n > 1 || !a.sel.sz ? '실을 곡을' : '낼 곡을'} 정했다. ${Z.n > 1 || !a.sel.sz ? '타이틀곡은' : '곡은'} ${ti.mine ? '내가 쓴' : `${albBy(s, ti)}의`} 「${ti.title}」 ('${ti.c}' 컨셉). ${k === 'band' ? '편곡 회의를 하고' : '편곡과'} 녹음을 거쳐 ${myMonK(mo)} 뒤에 나온다. (${fmtWon(cost)})`;
+  return `${k === 'band' ? `밴드 「${t.b.name}」 ${nm2}에` : `솔로 ${nm2}에`} ${Z.n > 1 || !a.sel.sz ? '실을 곡을' : '낼 곡을'} 정했다. ${Z.n > 1 || !a.sel.sz ? '타이틀곡은' : '곡은'} ${ti.mine ? '내가 쓴' : `${albBy(s, ti)}의`} 「${ti.title}」 ('${ti.c}' 컨셉). ${a.sel.sz ? `${k === 'band' ? '편곡 회의를 하고 편곡' : '편곡'} · 연습 · 녹음을` : k === 'band' ? '편곡 회의를 하고 녹음을' : '편곡과 녹음을'} 거쳐 ${myMonK(mo)} 뒤에 나온다. (${fmtWon(cost)})`;
 }
 TITLE_CB.myAlb = (s, d) => { const t = s.tracks[d.k]; if (!trackOn(s, d.k) || !t.alb || !t.alb.sel) return ''; t.alb.five[t.alb.sel.ti].title = d.title; return myAlbGo(s, d.k); };
 for (const k of ['solo', 'band']) {

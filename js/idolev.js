@@ -1692,7 +1692,7 @@ function idolMyArc(s, t, a) {
   const st = t.myStep || 0, r = my.r;
   if (r === '타이틀곡') t.myTi = (t.myTi || 0) + 1;
   let id = null;
-  if ((r === '심사에서 떨어짐' || r === '다섯 곡에 들었지만 빠짐') && st === 0) { id = 'idol_my_cut'; t.myStep = 1; }
+  if ((r === '심사에서 떨어짐' || r === '다섯 곡에 들었지만 빠짐' || r === '후보에 들었지만 빠짐') && st === 0) { id = 'idol_my_cut'; t.myStep = 1; }
   else if (r === '수록곡으로 실림' && st < 2) { id = 'idol_my_side'; t.myStep = 2; }
   else if (r === '타이틀곡' && st < 3) { id = 'idol_my_title'; t.myStep = 3; }
   else if (r === '타이틀곡' && st === 3 && t.myTi >= 2) { id = 'idol_my_prod'; t.myStep = 4; }

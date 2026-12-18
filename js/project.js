@@ -17,8 +17,8 @@ function projTrack(s) {
 function projPickW(s) { const p = me(s); return U.clamp(0.4 + Math.log10(1 + totalFans(s)) / 8 + (Math.max(lv(p, 'vocal'), lv(p, 'rap'), lv(p, 'dance')) - 40) / 60 + (p.tal.star - 50) / 100, 0.3, 2); }
 function projMonth(s, k, t) {
   const P = t.proj;
-  // 활동 두 달 동안은 원래 일과 겹쳐 조금 더 지친다
-  if (P) { if (P.rel && s.t <= P.rel + 2) addStress(s, 2); if (P.rel && s.t > P.rel + 2) { t.proj = null; addLog(s, `프로젝트 그룹 「${P.name}」 활동이 끝났다. 멤버들이 원래 자리로 돌아갔다.`, 'career'); } return; }
+  // 활동 두 달 동안은 원래 일과 겹쳐 조금 더 지친다 (v379: 활동은 규모대로 1 · 2 · 2 · 3달)
+  if (P) { const pm = P.promo || 2; if (P.rel && s.t <= P.rel + pm) addStress(s, 2); if (P.rel && s.t > P.rel + pm) { t.proj = null; addLog(s, `프로젝트 그룹 「${P.name}」 활동이 끝났다. 멤버들이 원래 자리로 돌아갔다.`, 'career'); } return; }
   const ag = AG[t.ag];
   if (!ag || s.army || s.hiatus || matRest(s) || hasQ(s, 'proj_call') || hasQ(s, 'proj_res')) return;
   if ((t.projT != null ? t.projT : -99) > s.t - 24 || t.months < 12) return;
@@ -44,28 +44,35 @@ E({
     d.mates = Array.from({ length: U.int(2, 4) }, () => projMate(s, ag, d.name).id);
     const P = [me(s)].concat(d.mates.map(id => s.people[id])), L = TRENDS.filter(c => cAgeOK(s, P, c, 1));
     d.c = U.chance(0.5) && L.includes(s.trend) ? s.trend : U.pick(L.length ? L : TRENDS);
+    //   v379: 회사가 규모를 정한다 (네 규모 다 — 기획-v372 18절). 원래 활동의 계약 안에 활동까지 끝나는 규모만 (일찍 재계약 · 그룹과 함께하는 솔로는 한도 없음)
+    const rem = d.k === 'idol' ? (t.rn === 'early' ? null : (t.contract || 0) - (t.months || 0)) : t.withGroup ? null : (t.contract || 0) - (t.months || 0);
+    d.sz = agSizeAuto(s, { ag: t.ag, tier: ag.tier, fans: projFans(s, d.k, t, d.mates), proj: true, rem, pm: true }); // 활동 달까지 계약 안에 (규모마다 — 켄고 검수)
+    if (!d.sz) { for (const id of d.mates) delete s.people[id]; d.skip = true; }
   },
   text: (s, d) => {
     const t = s.tracks[d.k], M = d.mates.map(id => s.people[id]).filter(Boolean);
-    return `${t.agN}에서 여러 그룹 멤버를 모아 프로젝트 그룹 ${josa(`「${d.name}」`, '을를')} 꾸린다. 회사가 나를 넣었다!\n\n멤버: 나${M.map(x => ` · ${x.name} (「${x.pg.g}」 ${x.rel})`).join('')}\n'${d.c}' 컨셉으로 앨범 한 장을 내고 두 달 활동한 뒤 흩어진다.\n\n그동안 ${d.k === 'idol' ? `「${t.g.name}」 컴백은` : '내 신곡은'} 석 달쯤 밀린다.`;
+    return `${t.agN}에서 여러 그룹 멤버를 모아 프로젝트 그룹 ${josa(`「${d.name}」`, '을를')} 꾸린다. 회사가 나를 넣었다!\n\n멤버: 나${M.map(x => ` · ${x.name} (「${x.pg.g}」 ${x.rel})`).join('')}\n'${d.c}' 컨셉 ${d.sz ? albSzName(d.sz) : '앨범'} · ${d.sz ? `${albMonW(1 + ALB_SIZE[d.sz].make)} 뒤 발매 · 활동 ${albMonW(ALB_SIZE[d.sz].promo)}` : '활동 두 달'}\n\n그동안 ${d.k === 'idol' ? `「${t.g.name}」 컴백은` : '내 신곡은'} 프로젝트 활동이 끝난 뒤로 밀린다.`;
   },
   ch: (s, d) => [
     { t: '함께 해 본다', h: '다른 그룹 선후배와 가까워진다 · 내 팬과 원래 팬이 늘 수 있다', f: s => projJoin(s, d) },
     { t: '빠지고 싶다고 말해 본다', h: '회사가 들어줄지는 모른다', f: s => { if (U.chance(0.45)) { for (const id of d.mates) { const x = s.people[id]; if (x) delete s.people[id]; } return `회사가 이번엔 빼 주기로 했다. ${josa(`「${d.name}」`, '은는')} 다른 멤버로 꾸린다.`; } return '회사는 이미 정해진 일이라고 했다. ' + projJoin(s, d) + fx(s, { stress: 5 }); } },
   ],
 });
-// 참여: 회사가 앨범을 만든다 (소형은 대표, 중 · 대형은 전담 프로듀서). '자작곡 쓰기 · 가사 쓰기'도 그대로 통한다. 석 달 뒤 발매
+// 참여: 회사가 앨범을 만든다 (소형은 대표, 중 · 대형은 전담 프로듀서). '자작곡 쓰기 · 가사 쓰기'도 그대로 통한다. 규모만큼 (5 · 5 · 6 · 7달) 뒤 발매
 function projJoin(s, d) {
   const t = s.tracks[d.k], ag = AG[t.ag] || { tier: t.tier || 1 }, M = d.mates.map(id => s.people[id]).filter(Boolean), PP = [me(s)].concat(M);
   const P = { name: d.name, mates: M.map(x => x.id), c: d.c, at: s.t, k: d.k };
   const who = agProd(s, t.ag, P);
-  const r = albNpc(s, { tier: ag.tier, rep: agPlan(t), sig: d.c, mem: M, cs: [d.c], ok: x => cAgeOK(s, PP, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric') });
+  const r = albNpc(s, { tier: ag.tier, rep: agPlan(t), sig: d.c, mem: M, cs: [d.c], ok: x => cAgeOK(s, PP, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), size: d.sz || undefined });
   P.a = albKeep(s, r, true);
+  //   v379: 규모 (P.sz) · 활동 달 (P.promo) — 원래 팀의 다음 앨범은 프로젝트 활동이 끝난 뒤로
+  const Z = P.a.sz ? albSz(P.a.sz) : null, rel = P.a.sz ? albRelAt(P.a) - s.t : 3, pm = Z ? Z.promo : 2;
+  P.sz = P.a.sz; P.promo = pm; P.ag = t.ag; // 만든 회사 (발매 때 그 회사 소속이 아니면 나오지 않는다)
   t.proj = P; t.projT = s.t;
-  if (d.k === 'idol') t.nextCb = Math.max(t.nextCb, 3) + 3; else t.nextRel = Math.max(t.nextRel, 3) + 3;
+  if (d.k === 'idol') t.nextCb = Math.max(t.nextCb, rel) + pm + 1; else t.nextRel = Math.max(t.nextRel, rel) + pm + 1;
   for (const x of M) { meetAt(s, x, `프로젝트 그룹 「${d.name}」`, d.k, t.agN); bond(s, x, 3); }
   if (who.p && who.p.ind) meetAt(s, who.p, `프로젝트 그룹 「${d.name}」`, d.k);
-  queueEv(s, 'proj_res', 3, { k: d.k }, true);
+  queueEv(s, 'proj_res', rel, { k: d.k }, true);
   return `프로젝트 그룹 「${d.name}」 활동을 시작했다. 연습실에서 처음 보는 선후배들과 합을 맞춘다.`;
 }
 // v278: 프로젝트 그룹의 팬 — 내 그룹(솔로면 내) 팬과 같이 한 멤버들의 원래 그룹 팬이 모인 만큼. 발매 때와, 그 뒤 주마다 음원 차트를 셈할 때 쓴다 (music.js chartNow)
@@ -90,17 +97,23 @@ function projRelease(s, t, P) {
   const ck = chartStart(s, { job: 'idol', title: a.title, who: P.name, sc, fans, pj: { k, pm: P.mates, tier: t.tier || 0 } }), peak = ck.peak;
   const sw = showStart(s, ck, fans, null), wins = sw.w;
   chartJudge(ck.e, t.tier || 0, false, wins, 0);
-  const G = Math.max(0, tierGain(fanGainRaw(sc, fans, 1.1, starCap(g.star, 'kr')), ag.tier)); // v375: 회사 크기는 팬 느는 속도로
+  //   v379: 규모 (P.sz): 판정 · 수록곡 배수 (디지털 싱글은 실물 없음) · 한 장 값 · 성공 팬 배수 (줄어드는 배수는 바로 · 더 느는 몫은 판매를 센 뒤에 — 내 팬 · 원래 그룹 팬도 그 몫만큼). 단발이라 실패 이탈 · 정규 간격 · 명반은 없다
+  const R = a.sz ? albRes(a.sz, sc, a.q0 != null ? a.q0 : a.q, a.side != null ? a.side : null, false, null, s.t) : null;
+  if (R) R.gp = null;
+  let G = Math.max(0, tierGain(fanGainRaw(sc, fans, 1.1, starCap(g.star, 'kr')), ag.tier)); // v375: 회사 크기는 팬 느는 속도로
+  const AGn = R ? myAlbGain(R, G) : null; if (AGn) G = AGn.g; // 켄고 검수: 디지털 싱글 0.75배 · 수록곡이 부실하면 줄어드는 몫
   // 내 팬: 그룹 안에서 나를 좋아하는 몫 (아이돌 앨범과 같은 식). 원래 그룹에는 프로젝트 팬의 일부가 넘어온다
   const share = U.clamp(0.3 + ((p.tal.looks * 0.4 + p.tal.star * 0.3 + Math.max(lv(p, 'vocal'), lv(p, 'rap')) * 0.15 + lv(p, 'dance') * 0.15) - 45) / 80, 0.12, 0.85) * 3 / PP.length;
-  const my = Math.round(G * share * myRoom(s, 'kr')), spill = k === 'idol' ? Math.round(G * 0.3) : 0;
+  let my = Math.round(G * share * myRoom(s, 'kr')), spill = k === 'idol' ? Math.round(G * 0.3) : 0;
   s.fans.kr += my;
   if (spill) t.g.f.kr = U.clamp(t.g.f.kr + spill, 0, FANCAP.kr);
-  const albums = Math.round(fans * U.fl(0.2, 0.35) * 1.5);
+  const albums = Math.round(fans * U.fl(0.2, 0.35) * 1.5 * (R ? myAlbSaleM(R) : 1)), pr = R ? myAlbPrice(R) : 14000;
   // v254: 순위 몫은 아이돌 컴백 · 밴드와 같은 곡선 (music.js chartRev) · v278: 발매 때는 첫 주 몫만 (chartWkRev) — 나머지 주는 달마다
-  const w1 = chartWkRev(peak), rev = albums * 14000 + w1;
+  const w1 = chartWkRev(peak), rev = albums * pr + w1;
   const pay = projPay(s, k, t, rev, M, PP.length).pay;
-  if (k === 'idol') chartRel1(ck.e, rev > 0 ? t.lastBill : null, pay, albums * 14000, w1, '앨범');
+  //   v379: 성공 팬 배수는 판매를 센 뒤에 (내 팬 · 원래 그룹 팬도 그 몫만큼)
+  if (AGn) { const gx = AGn.gx; if (gx > 0) { const y = Math.round(gx * share * myRoom(s, 'kr')), sp = k === 'idol' ? Math.round(gx * 0.3) : 0; G += gx; my += y; s.fans.kr += y; if (sp) { spill += sp; t.g.f.kr = U.clamp(t.g.f.kr + sp, 0, FANCAP.kr); } } }
+  if (k === 'idol') chartRel1(ck.e, rev > 0 ? t.lastBill : null, pay, albums * pr, w1, '앨범');
   else { ck.e.pay = 1; ck.e.rev = w1; ck.e.mine = ck.e.my = rev > 0 ? Math.round(pay * w1 / rev) : 0; }
   const wrote = albRoyalty(s, a, sc, k).txt;
   for (const x of M) { bond(s, x, sc >= 65 ? 6 : 3); x.pg.f = Math.round(x.pg.f + G * 0.15); }
@@ -114,16 +127,19 @@ function projRelease(s, t, P) {
   card.cid = ck.e.id;
   if (typeof liveStage === 'function') card.live = liveStage({ k: 'idol', place: '음악방송', t: a.title, g: P.name, fd: '', c: P.c, cos: 'project', sx: liveSx(PP), mem: PP.map(x => [x.id === s.me ? actCall(s, k) : callName(x.name), (g.pos[x.id] || '').split(' · ')[0]]), mi: 0,
     z: { perf: F[0].z, q: F[1].z, fans: F[2].z, trend: F[3].z, tw: -0.4, cf: F[4].z, star: F[5].z, me: (Math.max(lv(p, 'vocal'), lv(p, 'rap'), lv(p, 'dance')) * 0.6 + p.tal.star * 0.4 - 45) / 18 }, sc, wins, cand: wins > 0 || !!sw.near, debut: false, key: true, rv: !wins && sw.near ? showRival(s, sw, P.name) : '' });
-  addWork(s, { type: '프로젝트 앨범', title: a.title, by: P.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card });
-  (t.projs = t.projs || []).push({ name: P.name, y: calY(s), sc: Math.round(sc), peak, cid: ck.e.id });
+  addWork(s, { type: '프로젝트 앨범', title: a.title, by: P.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card, sz: R ? R.sk : undefined, ev: R ? Math.round(R.aev) : undefined, jd: R ? R.jd : undefined, al: R ? albums : undefined });
+  (t.projs = t.projs || []).push({ name: P.name, y: calY(s), sc: Math.round(sc), peak, cid: ck.e.id, sz: R ? R.sk : undefined });
   P.rel = s.t;
-  return { sc, peak, wins, G, my, spill, pay, wrote, card, albums, wk1: 1, hx: ck.e.x1, cn: ck.cn };
+  return { sc, peak, wins, G, my, spill, pay, wrote, card, albums, wk1: 1, hx: ck.e.x1, cn: ck.cn, sz: R ? R.sk : undefined, jd: R ? R.jd : undefined, promo: P.promo || 2 };
 }
 E({
   id: 'proj_res', cat: '앨범 성적', title: '프로젝트 그룹 성적표', tag: 'career', keepPop: true,
   plio: (s, d) => typeof plioSong === 'function' ? plioSong(s, d, d.k) : null,
   live: (s, d) => d.card && d.card.live,
-  init(s, d) { const t = s.tracks[d.k], P = t && t.proj; if (!P || !P.a || P.rel) { d.skip = true; return; } d.r = projRelease(s, t, P); d.card = d.r.card; d.name = P.name; d.title = P.a.title; d.c = P.c; d.mates = P.mates.slice(); },
+  init(s, d) {
+    const t = s.tracks[d.k], P = t && t.proj; if (!P || !P.a || P.rel) { d.skip = true; return; }
+    if (P.ag && (t.ag !== P.ag || t.st !== (d.k === 'idol' ? 'active' : 'signed'))) { t.proj = null; addLog(s, `회사를 나와 프로젝트 그룹 「${P.name}」 앨범은 나오지 않게 됐다.`, 'career'); d.skip = true; return; } // v379: 만든 회사를 나왔으면 (켄고 검수)
+    d.r = projRelease(s, t, P); d.card = d.r.card; d.name = P.name; d.title = P.a.title; d.c = P.c; d.mates = P.mates.slice(); },
   // v172 시안: 결과 창을 인터넷 기사로 (ui.js newsEvHTML). 숫자는 토스트로
   html: (s, d) => d.card && typeof newsEvHTML === 'function' ? newsEvHTML(s, d, EVENTS.proj_res.news(s, d)) : '',
   news(s, d) {
@@ -131,11 +147,12 @@ E({
     if (r.my) ts.push(['⭐', `내 팬 ${sgnFans(r.my)}`, r.my >= 0 ? 'g' : 'b']);
     if (r.spill && s.tracks.idol && s.tracks.idol.g) ts.push(['💜', `${s.tracks.idol.g.name} 팬 ${sgnFans(r.spill)}`, 'g']);
     if (r.wrote) ts.push(['✍️', r.wrote, 'g']);
+    if (typeof myAlbTs === 'function') ts.push(...myAlbTs(r)); // v379: 규모 · 앨범 평가
     if (r.pay > 0) ts.push(['💰', `정산금 +${fmtWon(r.pay)}`, 'g']);
     if (M.length) ts.push(['🤝', `${josa(M.map(x => x.name).join(' · '), '과와')} 많이 가까워졌다`, 'g']);
     // v278: 주 단위 차트 — 기사는 첫 주 성적으로 (r.wk1. 예전 저장에서 이미 떠 있던 창은 예전 그대로)
-    return { who: A, what: '앨범 타이틀곡', t: d.title, c: d.c, peak: r.peak, wk1: r.wk1 ? 'idol' : undefined, gc: r.wk1 ? 1 : 0, hx: r.hx, ww: r.wk1 ? 1 : 0, cn: r.cn, wins: r.wins, show: true, albums: r.albums, sc: r.sc, tier: (s.tracks[d.k] || {}).tier || 0,
-      end: `${josa(A, '은는')} 두 달 동안 활동한 뒤 흩어진다.`, pl: typeof plioSong === 'function' ? plioSong(s, d, d.k) : null, ts };
+    return { who: A, what: r.sz ? (r.sz === 'ds' ? albSzName(r.sz) : `${albSzName(r.sz)} 타이틀곡`) : '앨범 타이틀곡', t: d.title, c: d.c, peak: r.peak, wk1: r.wk1 ? 'idol' : undefined, gc: r.wk1 ? 1 : 0, hx: r.hx, ww: r.wk1 ? 1 : 0, cn: r.cn, wins: r.wins, show: true, albums: r.albums, sc: r.sc, tier: (s.tracks[d.k] || {}).tier || 0,
+      end: `${josa(A, '은는')} ${albMonW(r.promo || 2)} 동안 활동한 뒤 흩어진다.`, pl: typeof plioSong === 'function' ? plioSong(s, d, d.k) : null, ts };
   },
   text: (s, d) => { const M = d.mates.map(id => s.people[id]).filter(Boolean); return `프로젝트 그룹 「${d.name}」 「${d.title}」 ('${d.c}' 컨셉)\n\n앨범 ${d.r.albums.toLocaleString()}장 · 내 팬 ${sgnFans(d.r.my)}${d.r.spill ? ` · 「${s.tracks.idol.g.name}」 팬 ${sgnFans(d.r.spill)}` : ''}${d.r.wrote ? `\n\n${d.r.wrote}` : ''}\n\n두 달 활동한 뒤 흩어진다. ${M.length ? `${josa(M.map(x => x.name).join(' · '), '과와')} 많이 가까워졌다.` : ''}`; },
   ch: (s, d) => [{ t: '확인', f: () => `프로젝트 그룹 「${d.name}」 「${d.title}」 ${d.r.wk1 ? chartText1(d.r.peak) : chartText(d.r.peak)}.` }],
@@ -143,7 +160,7 @@ E({
 // 직업 창 한 줄: 지금 하는 프로젝트 그룹, 또는 지난 프로젝트 그룹들
 function projInfoRow(s, t) {
   const P = t.proj;
-  if (P) return ['프로젝트 그룹', `「${P.name}」 · ${P.rel ? '활동 중' : '앨범 준비 중'} · ${projPpl(s, P).slice(1).map(x => x.name).join(' · ')}`];
+  if (P) return ['프로젝트 그룹', `「${P.name}」 · ${P.sz ? `${albSzName(P.sz)} · ` : ''}${P.rel ? '활동 중' : P.a && P.sz ? albStageW(s, P.a) : '앨범 준비 중'} · ${projPpl(s, P).slice(1).map(x => x.name).join(' · ')}`]; // v379: 규모 · 단계
   return (t.projs || []).length ? ['프로젝트 그룹', t.projs.map(x => `「${x.name}」 ${x.y}`).join(' · ')] : null;
 }
 
@@ -155,7 +172,7 @@ function viUnitMonth(s, t) {
   if (t.unitT > s.t) return;
   const ag = viAgOf(t), all = U.chance(0.35) && viSeniors(s, t).length, P = [me(s)].concat(viMates(s, t), all ? viSeniors(s, t).slice(0, 4) : []);
   const L = TRENDS.filter(x => cAgeOK(s, P, x, 1)), c = U.chance(0.5) && L.includes(s.trend) ? s.trend : U.pick(L.length ? L : TRENDS);
-  const r = albNpc(s, { tier: ag.tier || 1, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: [], cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: { sd: 8 }, bossN: t.corpN || '회사', anr: { sd: 8 }, anrN: 'A&R팀', out: 0.3 });
+  const r = albNpc(s, { tier: ag.tier || 1, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: [], cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: { sd: 8 }, bossN: t.corpN || '회사', anr: { sd: 8 }, anrN: 'A&R팀', out: 0.3, size: 'ds', len: 3 }); // v379: 단체곡은 한 곡 (디지털 싱글 · 만드는 기간은 석 달 그대로)
   t.unit = { a: albKeep(s, r, true), all: !!all, ids: P.slice(1).map(x => x.id), c };
   queueEv(s, 'vi_unit', 3, {}, true);
   addLog(s, `${t.corpN}에서 ${all ? '회사 전체' : `${t.gen}기 동기`} 단체곡 제작에 들어갔다. ('${c}' 컨셉)`, 'career');

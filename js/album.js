@@ -9,23 +9,35 @@
 // x(제작 조건) = { tier 회사 크기 1~3 (회사 없는 인디는 0), rep 회사 평판, sig 대표 컨셉, def 처음부터 체크해 둘 컨셉, mem 멤버들, prod 앨범 제작비, budget 타이틀곡에 쓸 만한 돈, cs 고른 컨셉들, src 고른 곳들 }
 const ALB_KEEP = 5, ALB_PICK = 3;
 // v372: 앨범 규모 (사용자 2026-12-17 세 번째 답 3 · 네 번째 답 1 · 3 — 기획-v372.md). 순서: 디지털 싱글 · 싱글 · 미니 · 정규. 클수록 하이리스크 하이리턴
-//   n 곡 수 · cost 제작비 배수 · make 곡을 고른 뒤 발매까지 달 · promo 활동 달 · rest 발매부터 다음 기획까지 달 (활동과 겹친다) · sale 실물 판매 배수 [실패 · 무난 · 성공] (디지털 싱글은 실물 없음) · price 한 장 값
+//   n 곡 수 · cost 제작비 배수 · make 곡을 고른 뒤 발매까지 달 (= st 합) · st [편곡 · 작사, 연습, 녹음] 달 · promo 활동 달 · rest 발매부터 다음 기획까지 달 (활동과 겹친다) · sale 실물 판매 배수 [실패 · 무난 · 성공] (디지털 싱글은 실물 없음) · price 한 장 값
 //   dig 차트 밖 기본 음원 몫 배수 · fan 성공 때 팬 유입 배수 · rep 평판 [성공 · 실패] · loss 실패 때 떠나는 팬 비율 · w 앨범 평가에서 수록곡 비중 · sw 수록곡이 실물 판매를 움직이는 폭 · lo 수록곡이 부실할 때 (평균 35 아래) 팬 유입 배수
 //   싱글의 실물 배수 · 한 장 값은 지금까지의 3곡 앨범 그대로. 평판 (계단식) · 실패 이탈 · 수록곡 폭은 싱글도 바뀌었다. 숫자는 14-11에서 맞춘다
+//   v379: 만드는 기간 (사용자 2026-12-18 "기획 1달(최초 결정하는 과정)+편곡 1달+연습 2달+녹음 1달 하면 최소 5달은 돼야" → 이즈 안 "이 안대로"): 기획 1달 뒤 곡을 정하고 편곡 · 연습 · 녹음
+//     디지털 싱글 · 싱글 1 · 2 · 1 (모두 5달) · 미니 2 · 2 · 1 (6달) · 정규 2 · 2 · 2 (7달). 다음 기획은 활동 중에 시작해 컴백 주기는 그대로 (rest: 예전 2~3 · 3~5 · 4~6 · 6~9달 → 1 · 1~3 · 2~4 · 4~7달)
 const ALB_SIZE = {
-  ds: { n: 1, name: '디지털 싱글', cost: 0.4, make: 1, promo: 1, rest: [2, 3], sale: null, price: 0, dig: 1, fan: 0.75, rep: [1, -1], loss: [0, 0.02], w: 0, sw: 0, lo: 1 },
-  sg: { n: 3, name: '싱글', cost: 1, make: 2, promo: 2, rest: [3, 5], sale: [1, 1, 1], price: 14000, dig: 1, fan: 1, rep: [3, -2], loss: [0.03, 0.05], w: 0.2, sw: 0.15, lo: 1 },
-  mini: { n: 5, name: '미니', cost: 1.8, make: 3, promo: 2, rest: [4, 6], sale: [0.9, 1.15, 1.35], price: 18000, dig: 1.08, fan: 1.35, rep: [6, -5], loss: [0.06, 0.1], w: 0.35, sw: 0.25, lo: 0.8 },
-  full: { n: 7, name: '정규', cost: 3, make: 4, promo: 3, rest: [6, 9], sale: [0.75, 1.3, 1.8], price: 22000, dig: 1.15, fan: 1.8, rep: [12, -10], loss: [0.1, 0.15], w: 0.5, sw: 0.35, lo: 0.65 },
+  ds: { n: 1, name: '디지털 싱글', cost: 0.4, make: 4, st: [1, 2, 1], promo: 1, rest: [1, 1], sale: null, price: 0, dig: 1, fan: 0.75, rep: [1, -1], loss: [0, 0.02], w: 0, sw: 0, lo: 1 },
+  sg: { n: 3, name: '싱글', cost: 1, make: 4, st: [1, 2, 1], promo: 2, rest: [1, 3], sale: [1, 1, 1], price: 14000, dig: 1, fan: 1, rep: [3, -2], loss: [0.03, 0.05], w: 0.2, sw: 0.15, lo: 1 },
+  mini: { n: 5, name: '미니', cost: 1.8, make: 5, st: [2, 2, 1], promo: 2, rest: [2, 4], sale: [0.9, 1.15, 1.35], price: 18000, dig: 1.08, fan: 1.35, rep: [6, -5], loss: [0.06, 0.1], w: 0.35, sw: 0.25, lo: 0.8 },
+  full: { n: 7, name: '정규', cost: 3, make: 6, st: [2, 2, 2], promo: 3, rest: [4, 7], sale: [0.75, 1.3, 1.8], price: 22000, dig: 1.15, fan: 1.8, rep: [12, -10], loss: [0.1, 0.15], w: 0.5, sw: 0.35, lo: 0.65 },
 };
 const ALB_SZ = ['ds', 'sg', 'mini', 'full'];
 function albSzK(k) { return ALB_SIZE[k] ? k : 'sg'; } // 규모가 없는 예전 앨범은 싱글
 function albSz(k) { return ALB_SIZE[albSzK(k)]; }
 function albSzFit(n, max) { return ALB_SZ.filter(k => ALB_SIZE[k].n <= n && (!max || ALB_SIZE[k].n <= albSz(max).n)).pop() || null; } // 후보 n곡으로 낼 수 있는 가장 큰 규모 (max보다 크지 않게)
 function albSzName(k) { const Z = albSz(k); return k === 'ds' ? Z.name : `${Z.name} 앨범`; }
+// v379: 곡을 정한 뒤 단계 — left: 발매까지 남은 달 (1 이상). 편곡 · 작사 → 연습 → 녹음
+function albStepW(k, left) { const S = albSz(k).st; return left <= S[2] ? '녹음 중' : left <= S[2] + S[1] ? '연습 중' : '편곡 · 작사 중'; }
+// v379: 기획한 달 (a.at)에서 나오는 달 — 규모대로 기획 1달 + 만드는 달. len: 따로 정한 길이 (버츄얼 아이돌 석 달) · 규모가 없는 예전 앨범은 석 달
+function albRelAt(a) { return a.at + (a.len || (a.sz ? 1 + albSz(a.sz).make : 3)); }
+function albMonW(m) { return ['', '한 달', '두 달', '석 달', '넉 달', '다섯 달', '여섯 달', '일곱 달'][m] || `${m}달`; }
 // 앨범 평가 (발매 때 — 기획-v372.md ② · 15절): 타이틀 점수에 수록곡 평균 (타이틀 완성도와의 차이)을 섞는다. 0.35는 곡 완성도가 점수에 들어가는 몫. 50 아래 실패 · 65부터 성공
 function albEval(sc, k, tq, B) { const Z = albSz(k); return B == null || !Z.w ? sc : U.clamp(sc + 0.35 * Z.w * (B - tq), 0, 100); }
 function albJudge(ev) { return ev < 50 ? 0 : ev < 65 ? 1 : 2; }
+// v379: 발매 성적 한 묶음 (v378 myAlbRes를 아이돌 · 소속 · 프로젝트도 쓰게 뺐다). tq: 타이틀 완성도 (남의 회사 기준선 보정 전 — albKeep q0) · side: 수록곡 평균 · last: 마지막 정규를 낸 달
+function albRes(sk0, sc, tq, side, debut, last, now) {
+  const sk = albSzK(sk0), Z = albSz(sk), aev = albEval(sc, sk, tq, side), jd = albJudge(aev);
+  return { sk, Z, aev, jd, debut: !!debut, side, gp: albFullGap(sk, !!debut, last, now), lowB: Z.n > 1 && side != null && side < 35, sideM: Z.sw ? 1 + U.clamp(((side != null ? side : 40) - 40) / 40, -1, 1) * Z.sw : 1 };
+}
 // 정규 간격 (사용자 네 번째 답 1: 막지 않고 결과로 · 3: 데뷔 정규는 고를 수 있지만 같은 종류의 손해를 더 크게). m 실물 · mf 늘어나는 팬 배수 · rp 성공 · 무난 평판 대신 · rb 성공 평판 더함 · rh 성공 평판 몇 배
 function albFullGap(k, debut, last, now) {
   if (k !== 'full') return null;
@@ -142,7 +154,7 @@ function albUniqTitles(s, out, more) { // v371: more — 더 피할 제목 (곡 
 // 심사하는 사람은 회사 형편도 본다: 타이틀곡으로 쓰기엔 너무 비싼 곡(x.budget 넘는 곡)은 웬만큼 좋지 않으면 올리지 않는다
 // 심사하는 사람이 없거나 곡이 다섯 곡 이하면 전부 올라간다. lost: 떨어뜨린 곡이 올린 곡들보다 눈에 띄게 좋았을 때
 function albEarSd(p) { return (30 - 25 * U.clamp(scoutLv(p, 'compose'), 0, 100) / 100) * 0.45; }
-function albKeepN(x) { return x.anrN > 0 ? ALB_KEEP_TEAM : ALB_KEEP; } // v366: 회의실의 데모곡 효과(x.more)를 없앴다 · v368: A&R 팀이 모았으면 10곡
+function albKeepN(x) { return Math.max(x.keep || 0, x.anrN > 0 ? ALB_KEEP_TEAM : ALB_KEEP); } // v379: x.keep — 규모를 정하고 모은 남의 회사 앨범은 곡 수 + 2곡까지 (정규 9곡) // v366: 회의실의 데모곡 효과(x.more)를 없앴다 · v368: A&R 팀이 모았으면 10곡
 function albScreen(s, x, demos, judge) {
   const keep = albKeepN(x);
   if (!judge || demos.length <= keep) return { five: demos.slice(), lost: null };
@@ -199,11 +211,13 @@ function albPolish(s, x, out) {
     const a = albPolWho(s, out.arr), l = albPolWho(s, out.lyr);
     const da = a ? albPolDa(lv(a, 'compose')) : out.arrLv ? albPolDa(out.arrLv) : U.fl(0, 0.75);
     const dl = l ? albPolDl(lv(l, 'lyric')) : out.lyrLv ? albPolDl(out.lyrLv) : U.fl(0, 0.75);
-    return { dq: da + dl, arr: a ? a.name : '', lyr: l ? l.name : '', aid: a ? a.id : null, lid: l ? l.id : null };
+    return { dq: da + dl, da, arr: a ? a.name : '', lyr: l ? l.name : '', aid: a ? a.id : null, lid: l ? l.id : null };
   }
-  if (!out) return { dq: U.fl(0, 1.5), arr: '', lyr: '' };
-  const a = pickIndustry(s, '프로듀서'), l = pickIndustry(s, '작사가');
-  return { dq: U.clamp(0.5 + lv(a, 'compose') * 0.02 + lv(l, 'lyric') * 0.015 + U.normal(0, 0.7), 1, 4.5), arr: a.name, lyr: l.name, aid: a.id, lid: l.id };
+  //   v379 da: 편곡 몫 — 실린 곡 모두가 다듬어진다 (사용자 2026-12-18 "편곡은 … 기획 후에 앨범에 들어갈 곡들만" → 이즈 안 "이 안대로"). 작사 몫 (dq − da)은 타이틀곡만
+  if (!out) { const dq = U.fl(0, 1.5); return { dq, da: dq / 2, arr: '', lyr: '' }; }
+  const a = pickIndustry(s, '프로듀서'), l = pickIndustry(s, '작사가'), ca = lv(a, 'compose'), cl = lv(l, 'lyric'), wa = 0.25 + ca * 0.02, wl = 0.25 + cl * 0.015;
+  const dq = U.clamp(0.5 + ca * 0.02 + cl * 0.015 + U.normal(0, 0.7), 1, 4.5);
+  return { dq, da: dq * wa / (wa + wl), arr: a.name, lyr: l.name, aid: a.id, lid: l.id }; // 편곡 몫은 편곡자 실력의 몫만큼 (켄고 검수 — 작사가 실력은 타이틀곡에만)
 }
 // ⑤ 편곡 · 작사 의뢰 (v165): 편곡자와 작사가를 따로 고른다. 후보는 앨범마다 세 명씩이고, 지난번에 맡긴 사람은 늘 후보에 든다
 const ALB_POL_N = 3;
@@ -239,7 +253,8 @@ function albBy(s, d) { const c = d.cid && s.people[d.cid]; return d.mine || d.me
 function albMk(s, a, picks, ti, pol, boss) {
   const j = a.by && s.people[a.by];
   //   v372: sz 앨범 규모 · 곡마다 작곡가 번호 · 완성도 (화면에는 안 보인다 — 수록곡 차트 v373에 쓴다)
-  return { boss, cs: a.cs.slice(), src: a.src.slice(), n: a.n, stk: a.stk, cut: a.cut ? a.cut.length : undefined, by: j ? j.name : a.byN || '', k: a.five.length, sz: a.size || undefined, pk: picks.map(d => ({ t: d.title, by: albBy(s, d), c: d.c, ti: d === ti ? 1 : 0, cid: d.cid || undefined, q: Math.round(d.q || 0) })).sort((p, q) => q.ti - p.ti), arr: pol.arr || '', lyr: pol.lyr || '' };
+  //   v379: 곡마다 완성도는 다듬은 뒤 값 (타이틀 dq · 수록곡 편곡 몫 da) · st 편곡 · 연습 · 녹음 달 (제작 과정 창)
+  return { boss, cs: a.cs.slice(), src: a.src.slice(), n: a.n, stk: a.stk, cut: a.cut ? a.cut.length : undefined, by: j ? j.name : a.byN || '', k: a.five.length, sz: a.size || undefined, st: a.size && ALB_SIZE[a.size] && !a.len ? ALB_SIZE[a.size].st.slice() : undefined, pk: picks.map(d => ({ t: d.title, by: albBy(s, d), c: d.c, ti: d === ti ? 1 : 0, cid: d.cid || undefined, q: Math.round((d.q || 0) + (d === ti ? pol.dq || 0 : pol.da || 0)) })).sort((p, q) => q.ti - p.ti), arr: pol.arr || '', lyr: pol.lyr || '' };
 }
 // 성적표 위의 '제작 과정' 배너 (누르면 작은 창)
 function albBannerHTML(mk) { return mk && typeof popBtnHTML === 'function' ? `<div class="co-last">${popBtnHTML('🎼 제작 과정', albStepsHTML(mk))}</div>` : ''; }
@@ -251,9 +266,11 @@ function albStepsHTML(mk) {
     ['데모곡', `${mk.n}곡 · ${[mk.stk != null ? `곡 창고 ${mk.stk}곡` : '', src].filter(Boolean).join(' · ')}`], // v371: 곡 창고에서 온 곡 수
     ['심사', mk.cut != null && mk.by ? `A&R 팀장 ${mk.by}${mk.cut ? ` · ${mk.cut}곡 떨어뜨림` : ''}` : mk.by ? `${/A&R/.test(mk.by) ? mk.by : `A&R 팀장 ${mk.by}`}${mk.n > mk.k ? ` · ${mk.k}곡으로 추림` : ''}` : mk.boss === '나' ? '내가 직접 들음' : `${josa(mk.boss, '이가')} 직접 들음`],
     ['선정', `${mk.boss} · ${mk.sz ? `${albSz(mk.sz).name} · ` : ''}${mk.pk.length}곡`], // v372: 앨범 규모
-    ['편곡 · 작사', mk.arr || mk.lyr ? `편곡 ${mk.arr || (mk.boss === '나' ? '직접' : '회사')} · 작사 ${mk.lyr || (mk.boss === '나' ? '직접' : '회사')}` : mk.boss === '나' ? '직접' : '회사에서'],
-    ['녹음', ['한 달', '두 달', '석 달'][Math.max(0, (mk.sz ? albSz(mk.sz).make : 2) - 2)] || '한 달'],
+    ['편곡 · 작사', (mk.arr || mk.lyr ? `편곡 ${mk.arr || (mk.boss === '나' ? '직접' : '회사')} · 작사 ${mk.lyr || (mk.boss === '나' ? '직접' : '회사')}` : mk.boss === '나' ? '직접' : '회사에서') + (mk.st ? ` · ${albMonW(mk.st[0])}` : '')],
   ];
+  //   v379: 편곡 · 연습 · 녹음 달 (mk.st). 그 앞 앨범은 예전처럼 녹음만
+  if (mk.st) R.push(['연습', albMonW(mk.st[1])], ['녹음', albMonW(mk.st[2])]);
+  else R.push(['녹음', ['한 달', '두 달', '석 달'][Math.max(0, (mk.sz ? albSz(mk.sz).make : 2) - 2)] || '한 달']);
   // 내가 낸 곡이 어디까지 갔는지 (v154: 가수가 '자작곡 쓰기'를 켜 뒀을 때)
   if (mk.my) R.push(['내 곡', `「${mk.my.t}」 · ${mk.my.r}`]);
   return `<div class="alb-mk"><div class="alb-h">제작 과정</div><div class="alb-steps">${R.map(([k, v], i) => `<div class="alb-st"><b>${i + 1}</b><span class="alb-k">${U.esc(k)}</span><span class="alb-v">${U.esc(v)}</span></div>`).join('')}</div><div class="alb-h">실린 곡</div><div class="alb-songs">${mk.pk.map(p => `<div class="alb-sg${p.ti ? ' ti' : ''}"><span class="alb-tag">${p.ti ? '타이틀' : '수록'}</span><b>「${U.esc(p.t)}」</b><span>작곡 ${U.esc(p.by)}${p.ly ? ` · 작사 ${U.esc(p.ly)}` : ''} · '${U.esc(p.c)}'${p.bp != null ? ` · ${p.bp ? `최고 ${p.bp}위` : '차트 밖'}` : ''}${p.rev ? ` · 음원 ${fmtWon(p.rev)}` : ''}${p.vz ? ' · 역주행' : ''}</span></div>`).join('')}</div></div>`;
@@ -312,6 +329,9 @@ function albNpc(s, o) {
   if (o.tier >= 2 && U.chance(o.tier >= 3 ? 0.8 : 0.5)) src.push('name');
   if (o.tier >= 3 && U.chance(0.4)) src.push('camp');
   const x = { tier: o.tier, rep: o.rep, sig: o.sig, mem: o.mem || [], cs: o.cs.slice(), src, budget: null };
+  //   v379: o.size — 회사가 정한 규모만큼 고른다 (심사에서 곡 수 + 2곡을 남긴다). 없으면 예전처럼 세 곡 (a.size도 없음)
+  const sk = o.size && ALB_SIZE[o.size] ? o.size : null, need = sk ? ALB_SIZE[sk].n : ALB_PICK;
+  if (sk) x.keep = need + 2;
   if (albWriters(x).length) src.push('mem');
   const demos = albDemos(s, x), my = o.my ? albMyDemo(s, x) : null; if (my) albUniqTitles(s, [my]); // v260: 내 데모도 같은 회차 제목과 겹치지 않게
   if (my) demos.push(my);
@@ -323,7 +343,10 @@ function albNpc(s, o) {
   const sc = albScreen(s, x, demos, o.anr || { sd: 8 });
   // ④ 선정: 정하는 사람의 귀로 듣고, 정한 컨셉 · 가수에게 맞는 곡을 고른다
   const sd = albEarOf(o.boss);
-  const picks = sc.five.map(d => ({ d, v: d.q + U.normal(0, sd) + (x.cs.includes(d.c) ? 10 : 0) + (d.fav || 0) - (o.ok && !o.ok(d.c) ? 30 : 0) })).sort((a, b) => b.v - a.v).slice(0, ALB_PICK).map(z => z.d);
+  let picks = sc.five.map(d => ({ d, v: d.q + U.normal(0, sd) + (x.cs.includes(d.c) ? 10 : 0) + (d.fav || 0) - (o.ok && !o.ok(d.c) ? 30 : 0) })).sort((a, b) => b.v - a.v).slice(0, need).map(z => z.d);
+  //   v379: 후보가 모자라면 낼 수 있는 가장 큰 규모로 (안전망 — 봇 R.v379 ⑧에서 1% 넘으면 실패)
+  const sz = sk ? (picks.length >= need ? sk : albSzFit(picks.length, sk) || 'ds') : null;
+  if (sz && sz !== sk) picks = picks.slice(0, ALB_SIZE[sz].n);
   albTitleFit(x, picks, sc.five, demos);
   const ti = picks[0], pol = albPolish(s, x, U.chance(o.out != null ? o.out : [0, 0, 0.4, 0.8][o.tier] || 0));
   // 가사: 내 작사 실력이 맡을 사람보다 좋으면 타이틀곡, 조금 모자라면 수록곡 하나
@@ -334,24 +357,28 @@ function albNpc(s, o) {
     lyr = r >= 0 ? ti : r >= -15 && picks.length > 1 ? U.pick(picks.slice(1)) : null;
     if (lyr === ti) { pol.dq += U.clamp((L - rival) * 0.03, -1, 1.5); if (pol.lyr) pol.lyr = '나'; }
   }
-  const a = { cs: x.cs, src, n: demos.length, five: sc.five, by: o.anr && o.anr.id ? o.anr.id : null, byN: o.anrN || '' };
+  const a = { cs: x.cs, src, n: demos.length, five: sc.five, by: o.anr && o.anr.id ? o.anr.id : null, byN: o.anrN || '', size: sz || undefined, len: o.len || undefined, cut0: sz && sz !== sk ? sk : undefined };
   const mk = albMk(s, a, picks, ti, pol, o.bossN || '회사');
   if (lyr) { const k = mk.pk.find(p => p.t === lyr.title); if (k) k.ly = '나'; }
-  if (my) mk.my = { t: my.title, r: ti === my ? '타이틀곡' : picks.includes(my) ? '수록곡으로 실림' : sc.five.includes(my) ? '다섯 곡에 들었지만 빠짐' : '심사에서 떨어짐' };
+  if (my) mk.my = { t: my.title, r: ti === my ? '타이틀곡' : picks.includes(my) ? '수록곡으로 실림' : sc.five.includes(my) ? '후보에 들었지만 빠짐' : '심사에서 떨어짐' }; // v379: 후보는 규모에 따라 3 · 5 · 7 · 9곡
   const side = picks.filter(d => d !== ti);
-  return { x, a, picks, ti, pol, mk, my, lyr, lost: sc.lost, side: side.length ? side.reduce((n, d) => n + d.q, 0) / side.length : null };
+  return { x, a, picks, ti, pol, mk, my, lyr, lost: sc.lost, side: side.length ? side.reduce((n, d) => n + d.q, 0) / side.length + (pol.da || 0) : null }; // v379: 수록곡도 편곡 몫만큼
 }
 // 트랙에 남겨 두는 앨범 (발매 때 쓴다). at: 기획한 달, q: 타이틀곡 완성도 (남의 회사면 기준선 값을 더한다. 내가 · 멤버가 쓴 곡이 타이틀이면 예전 자작곡처럼 그대로)
 function albKeep(s, r, npc) {
   const ti = r.ti, my = r.my;
-  return { at: s.t, q: ti.q + r.pol.dq + (npc && ti !== my && ti.src !== 'mem' ? ALB_NPC_ADJ[r.x.tier] || 0 : 0), side: r.side, c: ti.c, title: ti.title, cid: ti.cid || null, w: albBy(s, ti),
+  //   v379: sz 규모 · len 따로 정한 길이 · q0 기준선 보정 전 타이틀 완성도 (앨범 평가 · 명반은 이것으로 — 보정을 넣으면 '수록곡 − 타이틀'이 17점쯤 부푼다)
+  const K = { at: s.t, q: ti.q + r.pol.dq + (npc && ti !== my && ti.src !== 'mem' ? ALB_NPC_ADJ[r.x.tier] || 0 : 0), q0: ti.q + r.pol.dq, side: r.side, c: ti.c, title: ti.title, cid: ti.cid || null, w: albBy(s, ti),
     mine: !!my && ti === my, sub: my && my !== ti && r.picks.includes(my) ? [my.title] : [], lyrT: !!r.lyr && r.lyr === ti, lyrS: r.lyr && r.lyr !== ti ? [r.lyr.title] : [], mk: r.mk, npc: npc ? 1 : 0 };
+  if (r.a.size) K.sz = r.a.size;
+  if (r.a.len) K.len = r.a.len;
+  return K;
 }
 // 가수 쪽 '이번 앨범' 단계 (직업 창): 기획한 달 → 심사 · 선정 → 편곡 · 작사 → 녹음
-function albStageW(s, a) { const k = s.t - a.at; return a.deb ? '녹음 중' : k <= 0 ? '데모곡을 모아 A&R 심사 중' : k === 1 ? '편곡 · 작사 중' : '녹음 중'; }
+function albStageW(s, a) { const k = s.t - a.at; return a.deb ? '녹음 중' : k <= 0 ? '데모곡을 모아 A&R 심사 중' : a.sz && !a.len ? albStepW(a.sz, Math.max(1, albRelAt(a) - s.t)) : k === 1 ? '편곡 · 작사 중' : '녹음 중'; } // v379: 규모가 있으면 편곡 · 연습 · 녹음 달대로
 // 선정이 끝난 달에 남기는 소식 (내 곡 · 가사가 어떻게 됐는지)
 function albNewsLine(s, a, what) {
-  const R = [`${what} 곡이 정해졌다. 타이틀곡은 ${a.mine ? '내가 쓴' : `${a.w}의`} 「${a.title}」 ('${a.c}' 컨셉).`];
+  const R = [`${what} 곡이 정해졌다. ${a.sz === 'ds' ? '곡은' : '타이틀곡은'} ${a.mine ? '내가 쓴' : `${a.w}의`} 「${a.title}」 ('${a.c}' 컨셉).`]; // v379: 디지털 싱글은 한 곡
   if (a.mk && a.mk.my && !a.mine) R.push(`내가 낸 곡 「${a.mk.my.t}」 — ${a.mk.my.r}.`);
   if (a.lyrT) R.push('타이틀곡 가사를 내가 맡았다.');
   else if (a.lyrS && a.lyrS.length) R.push(`수록곡 「${a.lyrS[0]}」 가사를 내가 맡았다.`);

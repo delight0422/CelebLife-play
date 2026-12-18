@@ -713,7 +713,8 @@ function g2Cos(s) {
 }
 // 지금 하는 일: [{ k: 작은 제목, big: 큰 글, sub: 덧붙임, pct: 진행 막대(없으면 안 그림) }] — 직업 상태 글(status)과 같은 값을 읽는다
 // 인디는 실을 곡을 고르는 동안 at이 없다 (직업 창도 '실을 곡을 정할 차례'). 곡 이름은 게임이 '곡이 정해졌다'고 알린 달부터 보인다
-function g2Alb(s, t, k) { const a = t.alb; if (!a) return null; if (a.at == null) return { k, big: '실을 곡을 정할 차례' }; const n = a.deb ? 2 : U.clamp(s.t - a.at, 0, 2); return { k, big: a.title && n >= 1 ? `「${a.title}」` : '곡을 고르는 중', sub: albStageW(s, a), pct: (n + 1) * 25 }; }
+// v379: 진행 칸은 그 앨범의 길이대로 (기획 한 달 + 편곡 · 연습 · 녹음 — album.js albRelAt) · 규모 이름
+function g2Alb(s, t, k) { const a = t.alb; if (!a) return null; if (a.at == null) return { k, big: '실을 곡을 정할 차례' }; const L = Math.max(1, albRelAt(a) - a.at), n = U.clamp(s.t - a.at, 0, L - 1); return { k, big: a.title && (n >= 1 || a.deb) ? `「${a.title}」` : '곡을 고르는 중', sub: `${a.sz && !a.len ? `${albSzName(a.sz)} · ` : ''}${albStageW(s, a)}`, pct: a.deb ? 75 : Math.round((n + 1) / (L + 1) * 100) }; } // 데뷔 앨범은 데뷔조 동안 만들어 둔 것 (예전처럼 75%)
 function g2Rel(s, t, k, q) { return g2Alb(s, t, k) || (t.nextRel > 12 || musRelQ(s, q) ? { k, big: '준비 중' } : t.nextRel > 0 ? { k, big: `${t.nextRel}개월 뒤` } : null); }
 function g2Wb(s, t, id) { const w = t.w; return [w ? { k: '연재 중', big: `「${w.title}」`, sub: `${w.pro ? w.plat + ' 연재' : WB[id].free} · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w, s) : ''}` } : { k: '연재', big: '다음 작품 준비 중' }]; }
 function g2Sub(s, t) { return [(t.subs || []).length ? { k: '심사 중', big: `보낸 곡 ${t.subs.length}곡` } : null]; }
@@ -1393,6 +1394,9 @@ function upcomingWorks(s) {
   for (const sc of (s.scripts || []).filter(x => x.st === 'sold' || x.st === 'fixsold')) at(sc.madeAt, sc.title, `${DIR_PJ[sc.tk].n} · ${sc.genre} · ${sc.st === 'fixsold' ? '각본 수정' : '각본'} · ${sc.co}`, 'writer', `${DIR_PJ[sc.tk].n} ${sc.st === 'fixsold' ? '각본 수정' : '각본'}`);
   for (const x of q('w_res')) at(x.at, x.d.title, `${x.d.a.name} ${x.d.main ? '타이틀곡' : '수록곡'} · ${wJob(x.d.kind)}`, x.d.kind === 'composer' ? 'composer' : 'lyricist', `${wJob(x.d.kind)} 참여곡`);
   //   v378: 규모를 고른 앨범은 그 규모로 (디지털 싱글 · 싱글 · 미니 앨범 · 정규 앨범)
+  //   v379: 소속 아이돌 앨범 · 프로젝트 앨범도 곡이 정해진 달부터 (회사가 정한 규모로)
+  for (const x of q('idol_cbres')) { const a = x.d.a, t = s.tracks.idol; if (a && t && t.g && (x.d.debut || s.t - a.at >= 1)) at(x.at, a.title, `「${t.g.name}」 ${x.d.debut ? '데뷔 ' : ''}${a.sz ? albSzName(a.sz) : '앨범'}`, 'idol', a.sz ? albSzName(a.sz) : '앨범'); }
+  for (const x of q('proj_res')) { const t = s.tracks[x.d.k], P = t && t.proj; if (P && P.a && s.t - P.a.at >= 1) at(x.at, P.a.title, `프로젝트 그룹 「${P.name}」 ${P.sz ? albSzName(P.sz) : '앨범'}`, x.d.k, '프로젝트 앨범'); }
   for (const x of q('solo_relres')) { const z = x.d.a && x.d.a.sz; at(x.at, x.d.title, `${z ? `내 ${albSzName(z)}` : '내 신곡'}${x.d.self ? ' · 자작곡' : ''}`, 'solo', z ? albSzName(z) : '싱글'); }
   for (const x of q('band_relres')) if (s.tracks.band && s.tracks.band.b) { const z = x.d.a && x.d.a.sz; at(x.at, x.d.title, `밴드 「${s.tracks.band.b.name}」 ${z ? albSzName(z) : '신곡'}${x.d.self ? ' · 자작곡' : ''}`, 'band', z ? `밴드 ${albSzName(z)}` : '밴드 싱글'); }
   // 수락한 페스티벌 무대 (v117 밸런스 C2)
@@ -2968,6 +2972,7 @@ function dictCareerHTML(s) {
         if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD); // v357 (company.js)
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 직원 · 시설', CO_SD); // v366 (company.js)
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
+        if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
         for (const a of (C.actions ? C.actions(s, t) : []).filter(a => !a.danger)) h += actRow(a);
         if (trackOn(s, c.id) && C.actions && C.actions(s, t).some(a => a.danger)) h += `<div class="hint" style="margin:0 0 var(--sp-2)">그만두기·탈퇴는 그 직업 창 '정보' 탭 맨 아래에서 할 수 있어요</div>`;
@@ -3973,7 +3978,7 @@ function pfWorksTab(s) {
   const cnt = {};
   for (const w of s.works) cnt[w.type] = (cnt[w.type] || 0) + 1;
   return `<div class="chips" style="margin:2px 0 var(--sp-3)">${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${U.esc(k)} ${v}</span>`).join('')}</div>`
-    + `<table class="list"><tr><th>해</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${s.works.map((w, i) => [w, i]).reverse().map(([w, i]) => `<tr${w.card ? ` class="has-card" data-song="${i}"` : ''}><td>${w.y}</td><td>${U.esc(w.type)}</td><td>「${U.esc(w.title)}」${w.card ? ' 🎧' : ''}</td><td>${U.esc(w.note || '')}</td><td style="white-space:nowrap">${w.pay ? fmtWonY(s, w.pay, w.y) : '-'}</td></tr>`).join('')}</table>` + pfAwardsHTML(s);
+    + `<table class="list"><tr><th>해</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${s.works.map((w, i) => [w, i]).reverse().map(([w, i]) => `<tr${w.card ? ` class="has-card" data-song="${i}"` : ''}><td>${w.y}</td><td>${U.esc(w.type)}</td><td>「${U.esc(w.title)}」${w.card ? ' 🎧' : ''}</td><td>${w.sz && typeof albSz === 'function' ? `[${U.esc(albSz(w.sz).name)}${w.ff ? ' · 첫 정규' : ''}${w.cl ? ' · 명반' : ''}] ` : ''}${U.esc(w.note || '')}</td><td style="white-space:nowrap">${w.pay ? fmtWonY(s, w.pay, w.y) : '-'}</td></tr>`).join('')}</table>` + pfAwardsHTML(s);
 }
 function homeNow(s) {
   const r = REGION_BY[s.region], hm = s.home, where = `${s.place}`;
