@@ -2653,7 +2653,7 @@ function makeGroup(s, t, surv) {
   const all = [s.me].concat(ids);
   uniqNames(s, all); // 같은 그룹에 동명이인은 없다 (v163)
   const star = Math.round(all.reduce((a, id) => a + s.people[id].tal.star, 0) / all.length + U.normal(0, 6));
-  return { tw: surv ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: tierDebF(ag.tier) + U.int(300, 2000) + (surv || 0) }; // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (TIER_DEB_F — 예전 등급×3천)
+  return { tw: surv ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: Math.round(tierDebF(ag.tier) * debFanM(all.map(id => s.people[id]))) + U.int(300, 2000) + (surv || 0) }; // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (TIER_DEB_F — 예전 등급×3천) · v376: 멤버 (나 포함)의 외모 · 스타성 · 영재 (debFanM)
 }
 // 아이돌 곡 점수에 붙는 회사 몫 (v375: 회사 크기와 상관없이 같은 값 — 예전 소형 7 · 중형 9 · 대형 13. 회사 그룹의 밴드는 8 — 예전 등급×4)
 //   사용자 2026-12-18: "팬 1만 그룹이면 기획사랑 무관하게 똑같아야 되는 거 아냐? 기획사가 좋을수록 팬이 쉽게 늘거나 초기부터 팬이 많은 상태로 시작하는 건 이해하는데" → "곡 점수만 통일하고 대신 팬수/팬 느는 속도는 차등을 좀 많이 크게 주자"
@@ -2666,6 +2666,19 @@ const TIER_FAN_M = [0.55, 0.6, 1, 1.8];
 function tierFanM(tier) { return TIER_FAN_M[U.clamp(Math.round(tier || 0), 0, 3)]; }
 function tierDebF(tier, band) { return TIER_DEB_F[band ? 'band' : 'idol'][U.clamp(Math.round(tier || 0), 0, 3)]; }
 function tierGain(v, tier) { return v > 0 ? Math.round(v * tierFanM(tier)) : v; }
+// v376: 데뷔 때 처음 팬 (TIER_DEB_F)에 곱하는 멤버 배수 — 외모 · 스타성 (멤버 평균) · 영재. 운 (아이돌 300~2,000 · 밴드 100~800)과 서바이벌 팬은 따로 더한다
+//   사용자 2026-12-18: "데뷔 팬에 운 말고도 영향 주는 요소를 더해줘. 저번에 얘기했던 '영재'가 있으면 훨씬 늘고 평균 외모가 좋으면 더 높게 뜨고 이런 식으로"
+//   그룹 평균은 외모 · 스타성 모두 가운데 55 (아래 10% 46 · 위 10% 63 — v376에 잼). 외모는 8 · 스타성은 12 높을 때마다 2배 (lo~hi배에서 멈춤)
+//   영재 (yj): 14-10에서 생긴다 — 사람의 p.prd = { k 분야, ky 알려진 해 (화제 영상 · 방송 출연 — 안 알려졌으면 없음) }. 안 알려진 영재 1.5배 (연습생 때 업계 입소문) · 알려진 영재 한 명 3배 · 둘 이상 5배 (외모 · 스타성 배수 위에 곱한다)
+const DEB_FM = { lk: [55, 8], st: [55, 12], lo: 0.2, hi: 5, yj: [1.5, 3, 5] };
+function debFanM(P) {
+  P = (P || []).filter(p => p && p.tal);
+  if (!P.length) return 1;
+  const D = DEB_FM, av = k => P.reduce((a, p) => a + (p.tal[k] != null ? p.tal[k] : 50), 0) / P.length;
+  const kn = P.filter(p => p.prd && p.prd.ky != null).length, un = P.filter(p => p.prd && p.prd.ky == null).length;
+  const yj = kn >= 2 ? D.yj[2] : kn ? D.yj[1] : un ? D.yj[0] : 1;
+  return U.clamp(Math.pow(2, (av('looks') - D.lk[0]) / D.lk[1] + (av('star') - D.st[0]) / D.st[1]), D.lo, D.hi) * yj;
+}
 // 앨범 점수 흐름 조절: 신인 관심(데뷔 첫해), 대중 피로도(3년 뒤 해마다, 최대)
 const IDOL_CURVE = { rookie: 3.2, rate: 0.5, max: 3.2 };
 const IDOL_ALBUM_MULT = 1.9;
