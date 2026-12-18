@@ -1235,7 +1235,9 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .ck-head { font-size: var(--fs-2); font-weight: 800; color: var(--muted); letter-spacing: .04em; margin: var(--sp-3) 0 var(--sp-2); }
 .ck-grp.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2); }
 .ck-grp.grid .ck-row { margin-bottom: 0; padding: var(--sp-2) var(--sp-3); }
-.ck-grp.grid.gw { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } /* v361: 'xxx(헤드헌터)'가 꺾이지 않게 (교내 오디션 파견) */
+.ck-grp.grid.gw { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.ck-grp.grid.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* v373: 곡 선정 회의의 앨범 규모 네 칸 */
+@media (max-width: 640px) { .ck-grp.grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* v361: 'xxx(헤드헌터)'가 꺾이지 않게 (교내 오디션 파견) */
 .ck-grp.grid + .ck-head { margin-top: var(--sp-4); }
 .form-sum { margin: var(--sp-3) 0 2px; padding: var(--sp-2) var(--sp-3); border-radius: 12px; background: var(--violet-soft); font-size: var(--fs-3); font-weight: 700; }
 .form-sum:empty { display: none; }

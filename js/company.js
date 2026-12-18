@@ -2089,22 +2089,32 @@ function coMeetText(s, g, debut, k) {
 // ───── v372: 앨범 규모 (디지털 싱글 · 싱글 · 미니 · 정규 — album.js ALB_SIZE · 기획-v372.md) ─────
 // 규모별 제작비 (발매 때 나간다): 회사 기본 제작비 (coProdCost) × 규모 배수
 function coAlbDue(x, k) { return Math.round((x.prod || 0) * albSz(k).cost / 1e5) * 1e5; }
-// 기획 창의 '앨범 규모' 칸 네 개: 곡 수 · 제작비 · 나올 달 · 꼬리표 (곡 부족 — 곡 창고만으로 모자람 · 첫 정규 · 최근 정규 · 데뷔 정규)
-function coSizeFields(s, g, x, def) {
-  const t = coT(s), own = (coStkBox(t, coGF(g)) || { songs: [] }).songs.filter(z => z.g === g.id).length, debut = !g.debuted, F = [{ type: 'head', label: '앨범 규모', grid: true }];
+// 곡 선정 회의의 '앨범 규모' 칸 네 개: 곡 수 · 제작비 · 나올 달 · 꼬리표 (곡 부족 — 후보가 모자람 · 첫 정규 · 최근 정규 · 데뷔 정규)
+//   v373: 기획 창에서 옮겨 왔다 (사용자 2026-12-18 "첫 화면에서 규모를 골라봤자 다음 화면에서 빠꾸당할 거면 애초에 첫 화면에서 규모 고를 이유가 없지 않나"). 후보보다 곡이 많은 규모는 못 고른다
+function coSizeFields(s, g, x, def, n) {
+  const debut = !g.debuted, F = [{ type: 'head', label: '앨범 규모', grid: 'g4' }];
   for (const k of ALB_SZ) {
-    const Z = ALB_SIZE[k], rel = s.t + 1 + Z.make, gp = albFullGap(k, debut || !!g.proj, g.lastFull, rel), tg = [], ym = typeof ymOfT === 'function' ? ymOfT(s, rel) : null, due = coAlbDue(x, k);
-    if (x.anrJ && coStkCands(s, t, g, Z.n).length < Z.n) tg.push(['곡 부족', 'b']);
+    const Z = ALB_SIZE[k], rel = s.t + Z.make, gp = albFullGap(k, debut || !!g.proj, g.lastFull, rel), tg = [], ym = typeof ymOfT === 'function' ? ymOfT(s, rel) : null, due = coAlbDue(x, k);
+    if (Z.n > n) tg.push(['곡 부족', 'b']);
     if (gp && gp.tag) tg.push([gp.tag, gp.k === 'first' ? 'y' : 'b']);
-    F.push({ k: 'size', type: 'radio', v: k, on: k === def, label: Z.name, tags: tg, sub: [`${Z.n}곡`, due ? fmtWon(due) : '', ym ? `${ym.y}년 ${ym.m}월` : ''].filter(Boolean).join(' · ') });
+    F.push({ k: 'size', type: 'radio', v: k, on: k === def, dis: Z.n > n, label: Z.name, tags: tg, sub: [`${Z.n}곡`, due ? fmtWon(due) : ''].filter(Boolean).join(' · '), sub2: ym ? `${ym.y}년 ${ym.m}월 발매` : '' }); // sub2: 나올 달은 다음 줄
   }
   return F;
 }
 // 기획 창에서 처음 찍혀 있는 규모: 지난 기획 그대로 (정규 다음은 싱글)
 function coSizeDef(g) { const k = g.lastPlan && g.lastPlan.size; return k && k !== 'full' && ALB_SIZE[k] ? k : 'sg'; }
-// 회의에서 낼 규모: 기획 때 고른 규모. 후보가 모자라면 낼 수 있는 가장 큰 규모 (v.size로 더 낮출 수 있다)
-function coPickSz(a, v) { const k0 = albSzK(a.size), n = a.five.length, k = v && v.size; if (k && ALB_SIZE[k] && ALB_SIZE[k].n <= Math.min(albSz(k0).n, n)) return k; return albSz(k0).n <= n ? k0 : albSzFit(n, k0); }
-function coPickShort(a) { return a.five.length < albSz(a.size).n; }
+// 회의에서 낼 규모: 고른 규모 (v.size — 후보 수 안에서). 처음 찍혀 있는 규모 (coPickDef):
+//   CEO · 전담 프로듀서 · 자동 플레이가 기획 때 정한 규모 (a.size)가 있으면 그것 (후보가 모자라면 낼 수 있는 가장 큰 규모)
+//   v373: 플레이어는 회의에서 고른다 — 지난번 규모 (a.def — 정규 다음은 싱글. 후보가 모자라면 낼 수 있는 가장 큰 규모). 기획 창에서 고른 창고 곡 (a.pre)이 그보다 많으면 다 들어가는 가장 작은 규모
+function coPickDef(a) {
+  const n = a.five.length, ok = ALB_SZ.filter(k => ALB_SIZE[k].n <= n); if (!ok.length) return null;
+  if (a.size) { const k0 = albSzK(a.size); return ALB_SIZE[k0].n <= n ? k0 : albSzFit(n, k0); }
+  const d0 = a.def || 'sg', p = (a.pre || []).length, k = ok.includes(d0) ? d0 : ok[ok.length - 1]; // 조언자: 지난번 규모가 없으면 싱글 (예전 저장 · 다른 길)
+  return p > ALB_SIZE[k].n ? ok.find(z => ALB_SIZE[z].n >= p) || ok[ok.length - 1] : k;
+}
+function coPickSz(a, v) { const k = v && v.size; return k && ALB_SIZE[k] && ALB_SIZE[k].n <= a.five.length ? k : coPickDef(a); }
+// 기획 때 정한 규모 (CEO · 자동 플레이 · v372 저장)를 후보가 못 채운다 — 미루면 다음 달에 기획부터
+function coPickShort(a) { return !!a.size && a.five.length < albSz(a.size).n; }
 // 맡긴 그룹이 그 규모를 감당하나: 자본금 - 그 규모 제작비 - 다른 그룹이 만들고 있는 앨범의 제작비 - more (기획비 · 곡값 등)에서 고정비 석 달 (정규는 여섯 달) 치가 남는가
 function coSizePay(s, g, x, k, more) {
   const t = coT(s), gf = coGF(g), pend = (s.queue || []).filter(q => q.id === 'co_res' && q.d && q.d.gid !== g.id && (o => o && coGF(o) === gf)(coGroup(s, q.d.gid))).reduce((a, q) => a + (q.d.due || 0), 0);
@@ -2218,7 +2228,8 @@ function coStkCands(s, t, g, n) {
 }
 // 창고 밖 곡의 팀장 심사 기준: 팀장이 그 그룹 창고 곡을 다시 들은 값의 가운데 (없으면 회사 크기 차례 STK_BAR)
 //   창고 곡에 적힌 값 (v)은 높게 들린 곡만 남긴 값이라 그대로 견주면 창고 밖 곡이 손해를 본다 — 같은 귀로 다시 듣는다
-function coStkBar(t, g, sd) { const m = stkMed(coStkOf(t, coGF(g), g.id).map(z => z.q + U.normal(0, sd))); return m != null ? m : STK_BAR[coTier(t, coGF(g))] || STK_BAR[1]; }
+//   v373: 창고 곡이 8곡 이상이면 아래에서 네 번째 값, 7곡 이하면 가운데 (stkBarV — 사용자 2026-12-18 "중간값 대신 하위 4순위 정도를 기준으로 하되 창고곡이 7개 이하면 원래대로 중간값")
+function coStkBar(t, g, sd) { const m = stkBarV(coStkOf(t, coGF(g), g.id).map(z => z.q + U.normal(0, sd))); return m != null ? m : STK_BAR[coTier(t, coGF(g))] || STK_BAR[1]; }
 // 컴백 후보: 창고 곡 + 창고 밖 곡. A&R 팀장이 있으면 창고 밖 곡은 팀장이 듣고 거른다 (pid — 전담 프로듀서 자기 곡은 심사 없이). 없으면 모두 오른다
 //   → { five 후보, cut 떨어진 곡 [{ t 제목, src, why }], lost 놓친 곡 }
 function coAlbCands(s, t, g, x, demos, ST, j, pid) {
@@ -2269,9 +2280,9 @@ function coStkAct(s, t, f, nm) {
 function coSrcTag(k) { return { stk: '창고', open: '공모', name: '지명 의뢰', camp: '송캠프', in: '사내', mem: '자작곡', me: '내 곡', self: '내 곡' }[k] || ''; }
 // 컴백 기획 창의 '곡 창고' 줄 (A&R 팀이 있거나 창고에 곡이 남아 있을 때) — 값은 고른 곡 번호 (쉼표)
 function coStkField(s, g) { const t = coT(s), f = coGF(g), L = coStkCands(s, t, g, ALB_SIZE.full.n), own = L.filter(d => !d.un).length; if (!L.length && !coStaff(s, 'anr', f).length) return null; return { k: 'stk', type: 'stk', label: '곡 창고', sub: `${own}곡${L.length > own ? ` · 미배정 ${L.length - own}곡` : ''}`, v: '' }; }
-// 곡 창고 작은 창 (기획 창에서): 고른 곡은 컴백 회의에 체크된 채로 들어간다 (v372: 기획 창에서 찍은 앨범 규모의 곡 수 cap까지)
+// 곡 창고 작은 창 (기획 창에서): 고른 곡은 컴백 회의에 체크된 채로 들어간다 (v373: 정규 곡 수 일곱 곡까지 — 규모는 회의에서 고른다)
 function coStkPopHTML(s, g, sel, cap) {
-  cap = cap || ALB_PICK;
+  cap = cap || ALB_SIZE.full.n;
   const t = coT(s), f = coGF(g), vw = coViewer(s, 'anr', 'compose', f), gi = d => GRADE_W.q.indexOf(grade5(vw, d.q, 'q', 'compose'));
   const L = coStkCands(s, t, g, cap).sort((a, b) => gi(b) - gi(a) || b.at - a.at);
   sel = sel.filter(id => L.some(d => String(d.sid) === String(id))).slice(0, cap); // 켄고 검수: 규모를 낮춰 후보에서 빠진 곡은 고른 곡에서도 뺀다
@@ -2291,9 +2302,9 @@ E({
   //   v372: 시안 (dev/_mock371-1.png)대로 숫자만 — 창고 곡 · 팀장 심사 · 한 달 뒤 선정 같은 설명은 백과사전 (컴백 후보 · 앨범 규모)
   text: (s, d) => { const g = coGroup(s, d.gid), t = coT(s), n = (coStkBox(t, coGF(g)) || { songs: [] }).songs.filter(z => z.g === g.id).length, A = coStaff(s, 'anr', coGF(g)).length; return `${d.debut ? '' : `${coGW(g).fan} ${fmtFans(coGFans(g))} · `}대표 컨셉 '${g.sig}' · 요즘 유행 '${s.trend}'\n${n || A ? `곡 창고 ${n}곡 · ` : ''}자본금 ${fmtWon(coM(t, coGF(g)))}`; },
   // v165: 그룹마다 지난번 기획 설정(컨셉 · 곡을 모을 곳)을 그대로 체크해 둔다 (g.lastPlan)
-  form: (s, d) => { const g = coGroup(s, d.gid), x = coAlbX(s, g); x.last = g.lastPlan; x.def = coFreshC(s, g, g.sig); x.tired = c => coStaleC(g, c); x.stkF = coStkField(s, g); x.sizeF = coSizeFields(s, g, x, coSizeDef(g)); return albPlanForm(s, x, c => coFitWord(s, g, c) + cTireH(g, c, true)); }, // v372: 앨범 규모 칸
+  form: (s, d) => { const g = coGroup(s, d.gid), x = coAlbX(s, g); x.last = g.lastPlan; x.def = coFreshC(s, g, g.sig); x.tired = c => coStaleC(g, c); x.stkF = coStkField(s, g); x.compact = true; return albPlanForm(s, x, c => coFitWord(s, g, c) + cTireH(g, c, true)); }, // v373: 앨범 규모는 곡 선정 회의에서 고른다 (compact: 곡을 모으는 곳을 한 줄 칸으로)
   stkPop: (s, d, sel, cap) => { const g = coGroup(s, d.gid); return g ? coStkPopHTML(s, g, sel, cap) : ''; }, // v269: 회사 그룹도 팬이 빠진다 — 그 분위기는 지난 기획에 있었어도 미리 체크하지 않는다
-  sum: (s, d, v) => { const g = coGroup(s, d.gid), x = coAlbX(s, g), r = albPlanRead(s, x, v), Z = albSz(r.size), n = ALB_SRC.filter(z => r.src.includes(z.k)).reduce((a, z) => a + albSrcCnt(x, z, r.cs.length), 0), ns = coStkCands(s, coT(s), g, Z.n).length, np = Math.min(Z.n, String(v.stk || '').split(',').filter(Boolean).length), due = coAlbDue(x, r.size); return `${Z.name} ${Z.n}곡 · ${ns ? `곡 창고 ${ns}곡${np ? ` (고른 곡 ${np})` : ''} · ` : ''}데모곡 ${n}곡${x.anrJ ? '' : '쯤'} · 지금 드는 돈 ${fmtWon(albPlanCost(x, r.cs, r.src))}${due ? ` · 제작비 ${fmtWon(due)} (발매 때)` : ''} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; }, // v372: 앨범 규모 · 제작비
+  sum: (s, d, v) => { const g = coGroup(s, d.gid), x = coAlbX(s, g), r = albPlanRead(s, x, v), N = ALB_SIZE.full.n, n = ALB_SRC.filter(z => r.src.includes(z.k)).reduce((a, z) => a + albSrcCnt(x, z, r.cs.length), 0), ns = coStkCands(s, coT(s), g, N).length, np = Math.min(N, String(v.stk || '').split(',').filter(Boolean).length); return `${ns ? `곡 창고 ${ns}곡${np ? ` (고른 곡 ${np})` : ''} · ` : ''}데모곡 ${n}곡${x.anrJ ? '' : '쯤'} · 지금 드는 돈 ${fmtWon(albPlanCost(x, r.cs, r.src))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; }, // v373: 앨범 규모 · 제작비는 곡 선정 회의에서
   cancel: (s, d) => { const g = coGroup(s, d.gid); return g ? coLater(s, g) : ''; },
   cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : g && g.lf ? '앨범을 미룬다' : '컴백을 미룬다'; },
   // 자동 플레이: 대표 컨셉 하나에 외부 공모만 (작곡을 잘하면 내 곡도)
@@ -2301,24 +2312,25 @@ E({
   submit(s, d, v) {
     const g = coGroup(s, d.gid), t = coT(s), x = coAlbX(s, g), r = albPlanRead(s, x, v);
     if (!r.cs.length) return { err: '컨셉을 하나 이상 골라 주세요' };
-    const Z = albSz(r.size), ST = coStkCands(s, t, g, Z.n);
+    //   v373: 플레이어는 규모를 회의에서 고른다 (k0 — CEO · 자동 플레이가 미리 정한 규모만). 창고 곡은 일곱 곡 (정규)까지 후보
+    const k0 = v.size && ALB_SIZE[v.size] ? v.size : null, Z = k0 && albSz(k0), N = Z ? Z.n : ALB_SIZE.full.n, ST = coStkCands(s, t, g, N), def = coSizeDef(g);
     if (!r.src.length && !ST.length) return { err: x.anrJ ? '곡 창고가 비어 있어요 · 곡을 모을 곳을 하나 이상 골라 주세요' : '곡을 모을 곳을 하나 이상 골라 주세요' };
     //   v372: 곡 창고만으로는 고른 규모를 못 채우면 (예외 곡을 받으면 '곡 부족'이어도 고를 수 있다 — 모자라면 회의에서 낮추거나 미룬다)
-    if (!r.src.length && ST.length < Z.n) return { err: `곡 창고가 ${ST.length}곡이라 ${Z.name} (${Z.n}곡)은 못 내요 · 규모를 낮추거나 곡을 모을 곳을 골라 주세요` };
+    if (Z && !r.src.length && ST.length < Z.n) return { err: `곡 창고가 ${ST.length}곡이라 ${Z.name} (${Z.n}곡)은 못 내요 · 규모를 낮추거나 곡을 모을 곳을 골라 주세요` };
     const cost = albPlanCost(x, r.cs, r.src);
     if (cost > 0 && coM(t, coGF(g)) < cost) return { err: `자본금이 ${fmtWon(cost - coM(t, coGF(g)))} 모자라요` };
     coOut(t, cost, '기획 · 데모곡', coGF(g)); g.debt += cost;
     x.cs = r.cs; x.src = r.src; x.taken = (coStkBox(t, coGF(g)) || { songs: [] }).songs.map(z => z.title);
     //   v371: 곡 창고 곡은 모두 후보 · 창고 밖 곡은 A&R 팀장이 거른다 (coAlbCands). 기획 창에서 고른 창고 곡 (v.stk)은 회의에 체크된 채로 (a.pre)
     const demos = r.src.length ? albDemos(s, x) : [], j = coAnrLead(s, coGF(g)), A = coAlbCands(s, t, g, x, demos, ST, j);
-    const pre = String(v.stk || '').split(',').filter(Boolean).map(Number).filter(id => A.five.some(z => z.sid === id)).slice(0, Z.n);
-    g.lastPlan = { cs: r.cs.slice(), src: r.src.slice(), size: r.size };
+    const pre = String(v.stk || '').split(',').filter(Boolean).map(Number).filter(id => A.five.some(z => z.sid === id)).slice(0, N);
+    g.lastPlan = { cs: r.cs.slice(), src: r.src.slice(), size: k0 || (g.lastPlan && g.lastPlan.size) || undefined };
     if (!A.five.length) { g.alb = null; return { log: `「${g.name}」 ${coAlbWord(g, d.debut)} 기획: ${albDemoSay(r.cs, demos)}이 모였지만 ${j ? `A&R 팀장 ${josa(j.name, '이가')} 모두 떨어뜨렸다.` : '실을 곡이 없다.'} ${coLater(s, g)}${cost ? ` (${fmtWon(cost)})` : ''}` }; }
-    g.alb = { cs: r.cs, src: r.src, n: ST.length + demos.length, stk: ST.length, five: A.five, cut: A.cut, pre, by: j ? j.id : null, anrN: 0, at: s.t, size: r.size };
+    g.alb = { cs: r.cs, src: r.src, n: ST.length + demos.length, stk: ST.length, five: A.five, cut: A.cut, pre, by: j ? j.id : null, anrN: 0, at: s.t, size: k0 || undefined, def: k0 ? undefined : def };
     if (A.lost) g.alb.lost = A.lost;
     g.cbQ = true; g.nextCb = 99;
     queueEv(s, 'co_pick', 1, { gid: g.id, debut: d.debut }, true);
-    return { log: `「${g.name}」 ${coAlbWord(g, d.debut)} 기획을 마쳤다 (${Z.name}). ${ST.length ? `곡 창고 ${ST.length}곡${demos.length ? '에 ' : '이 후보에 올랐다.'}` : ''}${demos.length ? `${albDemoSay(r.cs, demos)}이 모였다. ${j ? `A&R 팀장 ${josa(j.name, '이가')} ${A.cut.length ? `${A.cut.length}곡을 떨어뜨렸다.` : '모두 올렸다.'}` : '내가 직접 들어 본다.'}` : ''}${cost ? ` (${fmtWon(cost)})` : ''}` };
+    return { log: `「${g.name}」 ${coAlbWord(g, d.debut)} 기획을 마쳤다${Z ? ` (${Z.name})` : ''}. ${ST.length ? `곡 창고 ${ST.length}곡${demos.length ? '에 ' : '이 후보에 올랐다.'}` : ''}${demos.length ? `${albDemoSay(r.cs, demos)}이 모였다. ${j ? `A&R 팀장 ${josa(j.name, '이가')} ${A.cut.length ? `${A.cut.length}곡을 떨어뜨렸다.` : '모두 올렸다.'}` : '내가 직접 들어 본다.'}` : ''}${cost ? ` (${fmtWon(cost)})` : ''}` };
   },
 });
 SONG_CB.coT = (s, d, c) => askTitle(s, 'coSelf', { title: songTitle(c), what: `'${c}' 컨셉 「${(coGroup(s, d.gid) || {}).name}」 타이틀곡의`, c, gid: d.gid });
@@ -2365,17 +2377,18 @@ E({
   //   v371: 팀장 심사에서 떨어진 곡 (누르면 제목 · 출처 · 까닭)
   html: (s, d) => { const g = coGroup(s, d.gid), C = g && g.alb && g.alb.cut; return coMeetHTML(s, d, 'co_pick') + (C && C.length && typeof popBtnHTML === 'function' ? `<div class="co-last">${popBtnHTML(`✂️ 팀장 심사 탈락 ${C.length}곡`, `<div class="alb-mk"><div class="alb-h">팀장 심사 탈락</div><div class="alb-songs">${C.map(z => `<div class="alb-sg"><span class="alb-tag">${U.esc(coSrcTag(z.src))}</span><b>「${U.esc(z.t)}」</b><span>${U.esc(z.why)}</span></div>`).join('')}</div></div>`)}</div>` : ''); },
   text: (s, d) => {
-    const g = coGroup(s, d.gid), a = g.alb, j = a.by && s.people[a.by], k = coPickSz(a), Z0 = albSz(a.size), need = k ? albSz(k).n : 0, due = k ? coAlbDue(coAlbX(s, g), k) : 0;
+    const g = coGroup(s, d.gid), a = g.alb, j = a.by && s.people[a.by], k = coPickSz(a), Z0 = albSz(a.size), need = k ? albSz(k).n : 0, n = a.five.length;
     //   v371: 곡 창고로 모은 앨범 (a.stk)은 창고 곡 · 창고 밖 곡 수
-    const ne = a.five.length - (a.stk || 0), cut = (a.cut || []).length;
+    //   v373: 후보 가운데 창고 곡 · 그 밖의 곡을 후보에서 바로 센다 (사용자 2026-12-18 "-7곡은 뭐임")
+    const ns = a.five.filter(z => z.src === 'stk').length, ne = n - ns, cut = (a.cut || []).length;
     //   v372: 앨범 규모 · 실을 곡 수. 후보가 모자라면 낮추거나 미룬다 (사용자 2026-12-17 세 번째 답 — 모자란 곡을 채우지 않는다)
-    const how = coPickShort(a) ? `후보가 ${a.five.length}곡이라 ${Z0.name} (${Z0.n}곡)은 낼 수 없다. 규모를 낮춰 ${need}곡을 체크하거나 ${d.debut ? '데뷔' : g.lf ? '앨범' : '컴백'}을 미루자.` : need === 1 ? `${Z0.name}이다. 실을 1곡을 체크하자.` : `${Z0.name} 앨범이다. 실을 ${need}곡을 체크하고, 그중 타이틀곡을 하나 찍자.`;
-    const pay = `지금은 타이틀곡 값만 낸다${due ? ` · ${albSz(k).name} 제작비 ${fmtWon(due)}은 발매 때 나간다` : ''} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`;
-    if (a.stk != null) return `「${g.name}」 ${coAlbWord(g, d.debut)}에 실을 곡을 정할 차례다.\n\n곡 창고에서 ${a.stk}곡${ne ? `, 그 밖에 모은 곡 가운데 ${ne}곡` : ''}이 올라왔다.${j && cut ? ` A&R 팀장 ${josa(j.name, '이가')} ${cut}곡을 떨어뜨렸다.` : ''} ${how}${cTireNote(g, a.five)}\n\n${pay}`;
+    const how = coPickShort(a) ? `후보가 ${a.five.length}곡이라 ${Z0.name} (${Z0.n}곡)은 낼 수 없다. 규모를 낮춰 ${need}곡을 체크하거나 ${d.debut ? '데뷔' : g.lf ? '앨범' : '컴백'}을 미루자.` : `${n < 3 ? `후보가 ${n}곡이라 디지털 싱글만 낼 수 있다. ` : ''}앨범 규모를 고르고 그만큼 실을 곡을 체크하자.${n >= 3 ? ' 그중 타이틀곡을 하나 찍자.' : ''}`;
+    const pay = `지금은 타이틀곡 값 · 외주비만 낸다 · 제작비는 발매 때 나간다 · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`;
+    if (a.stk != null) return `「${g.name}」 ${coAlbWord(g, d.debut)}에 실을 곡을 정할 차례다.\n\n${[ns ? `곡 창고에서 ${ns}곡` : '', ne ? `${ns ? '그 밖에 ' : ''}모은 ${ne + cut}곡 가운데 ${ne}곡` : ''].filter(Boolean).join(', ')}이 올라왔다.${j && cut ? (ne ? ` A&R 팀장 ${josa(j.name, '이가')} ${cut}곡을 떨어뜨렸다.` : ` ${ns ? '그 밖에 ' : ''}모은 ${cut}곡은 A&R 팀장 ${josa(j.name, '이가')} 모두 떨어뜨렸다.`) : ''} ${how}${cTireNote(g, a.five)}\n\n${pay}`;
     return `「${g.name}」 ${coAlbWord(g, d.debut)}에 실을 곡을 정할 차례다.\n\n${j && a.n > a.five.length ? (a.anrN > 1 ? `A&R 팀 ${a.anrN}명이 모은 데모곡 ${a.n}곡 가운데 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.` : `모인 데모곡 ${a.n}곡 가운데 A&R 팀장 ${josa(j.name, '이가')} ${a.five.length}곡을 추려 왔다.`) : `모인 데모곡 ${a.n}곡을 직접 들어 봤다.`} ${how}${cTireNote(g, a.five)}\n\n${pay}`;
   },
   // v165: 편곡자 · 작사가를 따로 고른다 (그룹마다 지난번 고른 사람이 찍혀 있다, g.lastPol)
-  form: (s, d) => { const g = coGroup(s, d.gid), a = g.alb, k = coPickSz(a), x = coAlbX(s, g); return (coPickShort(a) ? [{ type: 'head', label: '앨범 규모', grid: 'w' }].concat(ALB_SZ.filter(z => ALB_SIZE[z].n <= Math.min(a.five.length, albSz(a.size).n)).map(z => ({ k: 'size', type: 'radio', v: z, on: z === k, label: ALB_SIZE[z].name, tags: [], sub: [`${ALB_SIZE[z].n}곡`, coAlbDue(x, z) ? fmtWon(coAlbDue(x, z)) : ''].filter(Boolean).join(' · ') }))) : []).concat(g.alb.five.map((x, i) => ({ k: 'p' + i, type: 'check', label: x.title }))).concat( /* v372: 후보가 모자라면 낼 수 있는 규모 칸 (낮추기) */albPolFields(s, coPolX(x, k || 'sg'), coPolC(s, g), g.lastPol, coPolBase(s), k => coViewer(s, 'anr', k, coGF(g)))); },
+  form: (s, d) => { const g = coGroup(s, d.gid), a = g.alb, k = coPickSz(a), x = coAlbX(s, g), xs = {}; for (const z of ALB_SZ) xs[z] = coPolX(x, z); return coSizeFields(s, g, x, k, a.five.length).concat(g.alb.five.map((x, i) => ({ k: 'p' + i, type: 'check', label: x.title }))).concat( /* v373: 외주비는 고른 규모마다 (xs — 규모 칸을 바꾸면 ui.js가 값을 바꾼다) */albPolFields(s, coPolX(x, k || 'sg'), coPolC(s, g), g.lastPol, coPolBase(s), q => coViewer(s, 'anr', q, coGF(g)), xs, k || 'sg')); },
   tbl: (s, d) => {
     const g = coGroup(s, d.gid), v = coViewer(s, 'anr', 'compose', coGF(g)), pre = g.alb.pre || [], st = g.alb.stk != null, P = coGProd(s, g);
     const rows = g.alb.five.map((x, i) => { const c = x.mine ? me(s) : x.cid && s.people[x.cid], tag = cTag(s, x.c, g.sig), sn = x.src === 'stk' ? (x.un ? '미배정' : '창고') : x.src === 'in' && P && x.cid === P.id ? '전담' : coSrcTag(x.src), lf = x.src === 'stk' ? coStkLeft(s, { at: x.at, g: x.un ? '' : g.id }) : null; return { k: 'p' + i, on: !!x.sid && pre.includes(x.sid), tr: x.c === s.trend, sig: x.c === g.sig, cells: {
@@ -2384,7 +2397,7 @@ E({
       q: coCellG(grade5(v, x.q, 'q', 'compose'), 'q'), m: x.m == null ? [-1, '-'] : coCellG(grade5(v, x.m, 'pot', 'compose')), p: [x.price, x.price ? fmtWon(x.price) : '-'] } }; });
     return { cols: [['t', '제목'], ['by', '작곡가'], ['c', '컨셉'], ['lv', '작곡 레벨'], ['q', '완성도'], ['m', '컨셉 숙련도'], ['p', '곡값']].concat(st ? [['s', '출처'], ['l', '남은 달']] : []), rows, radio: { k: 'ti', n: '타이틀' }, sort: ['q', -1], flt: ['q'] }; // v368: 완성도로 거르기 (사용자 2026-12-17 답 5)
   },
-  sum: (s, d, v) => { const g = coGroup(s, d.gid), k = coPickSz(g.alb, v), Z = albSz(k), r = coPickRead(g, v), ti = r.ti >= 0 ? r.ti : Z.n === 1 && r.idx.length === 1 ? r.idx[0] : -1, P = r.idx.map(i => g.alb.five[i]); return `${Z.name} ${Z.n}곡 · 체크 ${r.idx.length}곡${ti >= 0 ? ` · 타이틀 「${g.alb.five[ti].title}」` : ''} · 지금 드는 돈 ${fmtWon(coPickCost(s, g, P, ti >= 0 ? g.alb.five[ti] : null, r.pol, k))} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; },
+  sum: (s, d, v) => { const g = coGroup(s, d.gid), k = coPickSz(g.alb, v), Z = albSz(k), r = coPickRead(g, v), ti = r.ti >= 0 ? r.ti : Z.n === 1 && r.idx.length === 1 ? r.idx[0] : -1, P = r.idx.map(i => g.alb.five[i]); return `${Z.name} ${Z.n}곡 · 체크 ${r.idx.length}곡${ti >= 0 ? ` · 타이틀 「${g.alb.five[ti].title}」` : ''} · 지금 드는 돈 ${fmtWon(coPickCost(s, g, P, ti >= 0 ? g.alb.five[ti] : null, r.pol, k))}${(due => due ? ` · 제작비 ${fmtWon(due)} (발매 때)` : '')(k ? coAlbDue(coAlbX(s, g), k) : 0)} · 자본금 ${fmtWon(coM(coT(s), coGF(g)))}`; },
   // 두 번 미루면 추려 둔 곡들은 다른 회사로 넘어가고, 다음에는 기획부터 다시 한다
   cancel: (s, d) => { const g = coGroup(s, d.gid); if (!g) return ''; const a = g.alb; if (a) { a.wait = (a.wait || 0) + 1; if (a.wait >= 2 || coPickShort(a)) { g.alb = null; coStkUse(coT(s), g, [], a.five, s.t); } } /* v372: 후보가 모자라 미루면 다음 달에 기획부터 (그사이 창고에 든 곡도 후보가 되게) */ if (a && !g.alb && coPickShort(a) && !g.proj) { coLater(s, g); g.cbQ = false; g.nextCb = 1; return `「${g.name}」 후보 곡이 모자라 ${g.lf ? '앨범' : d.debut ? '데뷔' : '컴백'}을 다음 달로 미뤘다. 다음에는 기획부터 다시 한다.`; } return coLater(s, g) + (a && !g.alb ? (a.stk != null ? (a.five.length > a.stk ? ' 창고 곡은 창고에 남고, 그 밖의 곡들은 다른 회사로 넘어갔다.' : '') : ' 추려 둔 곡들은 다른 회사로 넘어갔다.') : ''); }, // v371: 창고 곡은 회의가 끝나면 창고에 그대로 남는다
   cancelT: (s, d) => { const g = coGroup(s, d.gid); return g && coCbManual(s, coT(s), g) ? '나중에 한다' : d.debut ? '데뷔를 미룬다' : g && g.lf ? '앨범을 미룬다' : '컴백을 미룬다'; },
@@ -2393,13 +2406,14 @@ E({
   submit(s, d, v) {
     const g = coGroup(s, d.gid), t = coT(s), a = g.alb, k = coPickSz(a, v), r = coPickRead(g, v);
     if (!k) return { err: '실을 곡이 없어요 · 미뤄 주세요' };
+    if (v.size && ALB_SIZE[v.size] && ALB_SIZE[v.size].n > a.five.length) return { err: `후보가 ${a.five.length}곡이라 ${albSz(v.size).name} (${albSz(v.size).n}곡)은 못 내요 · 규모를 낮춰 주세요` };
     const need = albSz(k).n; // v372: 앨범 규모의 곡 수 (디지털 싱글은 체크한 곡이 곧 타이틀곡)
     if (r.idx.length !== need) return { err: `${josa(albSz(k).name, '은는')} ${need}곡이에요 · 실을 곡을 ${need}곡 체크해 주세요 (지금 ${r.idx.length}곡)` };
     if (need === 1) r.ti = r.idx[0];
     if (r.ti < 0) return { err: '체크한 곡 가운데 타이틀곡을 하나 찍어 주세요' };
     const cost = coPickCost(s, g, r.idx.map(i => a.five[i]), a.five[r.ti], r.pol, k);
     if (coM(t, coGF(g)) < cost) return { err: `자본금이 ${fmtWon(cost - coM(t, coGF(g)))} 모자라요` };
-    a.size = k; a.sel = { p: r.idx, ti: r.ti, pol: r.pol }; g.lastPol = Object.assign({}, r.pol);
+    a.size = k; a.sel = { p: r.idx, ti: r.ti, pol: r.pol }; g.lastPol = Object.assign({}, r.pol); if (g.lastPlan) g.lastPlan.size = k; // v373: 다음 회의에 처음 찍혀 있을 규모
     // 내가 쓴 곡이 타이틀이면 제목을 직접 짓는다
     if (a.five[r.ti].mine) { askTitle(s, 'coAlb', { title: a.five[r.ti].title, what: `「${g.name}」 타이틀곡의`, gid: g.id }); return { log: '' }; }
     return { log: coAlbGo(s, g) };
@@ -3658,14 +3672,14 @@ const CO_SD = [
   ['팀장', '팀마다 한 명. 직접 고를 수 있고, 고르지 않으면 그때 그 일을 가장 잘하는 사람이 맡는다 (더 잘하는 사람이 새로 와도 바뀌지 않고, 팀장이 떠나면 다시 정한다). 마케팅 · 공연 기획 팀은 팀장 실력이 80%, 팀원은 한 명마다 10%씩 들어간다 (혼자여도 80% · 합쳐 100까지). A&R 팀장은 올라온 곡을 거르고 (팀장 혼자의 귀 · 회의실), 창고 밖 곡도 심사한다. 트레이닝 팀장은 효과가 더 있지 않다'],
   ['업무 과중', '팀원 한 사람 몫 (팀이 맡은 일 ÷ 팀원 수, 올림)이 기준을 넘으면 팀 전체 실력이 20% 깎이고, 넘은 개수마다 10%씩 더 깎인다 (0까지). 마케팅 팀은 한 사람에 둘까지 (그룹 · 기수 · 레이블 음악가 · 만드는 작품 — 프로젝트 그룹 · MCN 크리에이터는 세지 않는다), 공연 기획 팀은 한 사람에 공연 셋까지 (레이블 음악가 · 레이블에 있는 내 밴드). 세계 회사와 내가 직원으로 일하는 회사는 업무 과중이 생기지 않게 운영한다'],
   ['A&R 팀', '컴백 때만 모으지 않고 매달 한 번 외부 곡을 듣는다. 팀장을 뺀 팀원 한 사람마다 10곡을 듣고 5곡을 올리고, 팀장이 올라온 곡의 절반 (반올림)을 남긴다. 팀장 혼자면 10곡을 듣고 1곡을 남긴다 (A&R 1 · 2 · 3 · 4 · 5 · 6명이면 한 달 1 · 3 · 5 · 8 · 10 · 13곡). 새로 뽑은 사람은 다음 달부터 일한다. 곡을 볼 때 (회의 표의 완성도 등)는 귀가 가장 좋은 사람 100%에 나머지가 5%씩 더한다'],
-  ['앨범 규모', '앨범은 컴백을 기획할 때 디지털 싱글 (1곡) · 싱글 (3곡) · 미니 (5곡) · 정규 (7곡) 가운데 고른다. 제작비는 싱글의 0.4 · 1 · 1.8 · 3배, 곡을 고른 뒤 1 · 2 · 3 · 4달 만에 나오고, 활동은 1 · 2 · 2 · 3달, 다음 기획은 발매부터 2~3 · 3~5 · 4~6 · 6~9달 뒤다. 디지털 싱글은 실물 음반이 없다. 규모가 클수록 하이리스크 하이리턴이다'],
+  ['앨범 규모', '앨범은 곡 선정 회의에서 디지털 싱글 (1곡) · 싱글 (3곡) · 미니 (5곡) · 정규 (7곡) 가운데 고른다 (후보 곡 수까지). 제작비는 싱글의 0.4 · 1 · 1.8 · 3배, 곡을 고른 뒤 1 · 2 · 3 · 4달 만에 나오고, 활동은 1 · 2 · 2 · 3달, 다음 기획은 발매부터 2~3 · 3~5 · 4~6 · 6~9달 뒤다. 디지털 싱글은 실물 음반이 없다. 규모가 클수록 하이리스크 하이리턴이다'],
   ['앨범 평가', '발매 때 타이틀곡 점수에 수록곡 평균 완성도를 섞어 (수록곡 비중 싱글 20 · 미니 35 · 정규 50%) 50 아래면 실패, 65부터 성공이다. 성공하면 실물 판매 (미니 1.35 · 정규 1.8배) · 늘어나는 팬 (디지털 싱글 0.75 · 미니 1.35 · 정규 1.8배) · 평판 (+1 · +3 · +6 · +12)이 크고, 실패하면 실물이 덜 팔리고 (미니 0.9 · 정규 0.75배) 팬이 떠나고 (0~2 · 3~5 · 6~10 · 10~15%) 평판이 깎인다 (-1 · -2 · -5 · -10). 수록곡 평균 완성도가 35 아래면 늘어나는 팬이 줄고 (미니 0.8 · 정규 0.65배) 성공 평판이 없다'],
   ['정규 간격', '정규는 막지 않지만 너무 자주 내면 손해다. 지난 정규 뒤 12달 안이면 실물 · 늘어나는 팬 0.65배 · 평판 -3, 24달 안이면 0.85배 · 성공 평판 절반, 36달 넘게 기다렸으면 실물 1.1배. 데뷔 정규는 실물 · 늘어나는 팬 0.5배 · 평판 -5. 첫 정규는 실물 · 늘어나는 팬 1.15배 · 성공 평판 +5. 정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70을 넘으면 명반 (평판 +5)'],
   ['수록곡', '수록곡 평균 완성도는 앨범 평가와 함께 실물 판매도 움직인다 (평균 40에서 위아래로 싱글 ±15 · 미니 ±25 · 정규 ±35%까지). 편곡 · 작사 외주비는 제작비처럼 규모 배수를 한 번 곱한다'],
   ['맡긴 그룹의 규모', 'CEO · 전담 프로듀서는 제작비와 다른 그룹이 만들고 있는 앨범 제작비를 내고도 고정비 석 달 (정규는 여섯 달) 치가 남는 규모 가운데 고른다. 정규는 따로 굴린다 (첫 정규: 데뷔 18달 뒤 · 팬 10만, 밴드 · 레이블 3만 넘으면 35% · 그 뒤: 지난 정규에서 24달 35% · 36달 65% · 밴드 +10%p). 나머지는 회사 크기 · 팬으로 디지털 싱글 · 싱글 · 미니를 고르고, 지난번이 미니 · 정규면 가벼운 쪽을 더 자주 고른다. 회의 때 돈이 모자라면 한 단계씩 낮춘다'],
-  ['곡이 모자랄 때', '컴백 회의 후보가 고른 규모보다 적으면 모자란 곡을 채우지 않는다. 낼 수 있는 규모로 낮추거나 미룬다 (미루면 다음에는 기획부터 다시 한다)'],
+  ['곡이 모자랄 때', '후보 곡이 규모의 곡 수보다 적으면 그 규모는 고를 수 없다 (곡 부족). 모자란 곡을 채우지 않는다. CEO · 전담 프로듀서는 기획 때 정한 규모를 후보가 못 채우면 낼 수 있는 가장 큰 규모로 낮춘다'],
   ['곡 창고', '팀장이 남긴 곡은 어울리는 그룹의 곡 창고에 나뉜다. 대표 컨셉 100 · 잘 어울린다 80 · 무난하다 60점에서 같은 분위기를 이어 낸 만큼 10점씩 빼고, 가장 높은 점수에서 10점 안인 그룹 가운데 창고가 3곡 안 되는 그룹 → 곡이 적은 그룹 → 컴백이 가까운 그룹이 먼저 받는다. 나이에 안 맞거나 안 어울리거나 네 번째가 될 분위기인 그룹은 받지 않는다. 그룹마다 12곡까지 12달 동안 두고, 꽉 차면 가장 낮은 곡보다 나은 곡만 바꿔 넣는다. 갈 곳이 없는 곡은 미배정 칸에 5곡까지 6달 동안 둔다. 기한이 지나거나 밀려나면 작곡가에게 돌아간다. A&R 사무실 방 창에서 곡을 옮기거나 돌려보낼 수 있다 (옮겨도 기한은 그대로 · 6달이 지난 곡은 미배정으로 옮길 수 없다). 점수 · 곡 수가 같으면 오래 쉰 그룹이 먼저 받는다'],
-  ['컴백 후보', 'A&R 팀이 있으면 외부 공모가 없고, 그 그룹 창고 곡이 모두 후보가 된다 (고른 앨범 규모의 곡 수가 안 되면 어울리는 미배정 곡을 빌려 온다). 기획 창에서 창고 곡을 고르면 컴백 회의에 체크된 채로 들어간다. 지명 의뢰 · 송캠프 · 사내 제작 · 멤버 자작곡 · 내 곡은 팀장이 바로 듣고, 그 그룹 창고 곡의 가운데 값 이상이고 어울리면 후보에 오른다 (빈 창고면 회사 크기마다 정한 값). 전담 프로듀서 자기 곡은 심사 없이 오른다. 회의에서 싣지 않은 창고 곡은 창고에 그대로 남는다 (회의를 미뤄 두고 여섯 달 다시 열지 않으면 회의가 접히고 곡이 풀린다). A&R 팀이 없으면 외부 공모를 열고 모든 곡이 심사 없이 오른다. 내 회사가 모으는 곡은 모두 세계에 있는 작곡가의 곡이다'],
+  ['컴백 후보', 'A&R 팀이 있으면 외부 공모가 없고, 그 그룹 창고 곡이 모두 후보가 된다 (일곱 곡이 안 되면 어울리는 미배정 곡을 빌려 온다). 기획 창에서 창고 곡을 고르면 컴백 회의에 체크된 채로 들어간다. 지명 의뢰 · 송캠프 · 사내 제작 · 멤버 자작곡 · 내 곡은 팀장이 바로 듣고, 그 그룹 창고 곡의 기준 값 (창고 곡이 8곡 이상이면 아래에서 네 번째, 7곡 이하면 가운데) 이상이고 어울리면 후보에 오른다 (빈 창고면 회사 크기마다 정한 값). 전담 프로듀서 자기 곡은 심사 없이 오른다. 회의에서 싣지 않은 창고 곡은 창고에 그대로 남는다 (회의를 미뤄 두고 여섯 달 다시 열지 않으면 회의가 접히고 곡이 풀린다). A&R 팀이 없으면 외부 공모를 열고 모든 곡이 심사 없이 오른다. 내 회사가 모으는 곡은 모두 세계에 있는 작곡가의 곡이다'],
   ['기획 팀', '기획 PD가 여럿이면 저마다 지금 보여 주는 수만큼 후보를 모아 오고 (세계에 있는 사람만), 대본은 대본을 · 감독은 연출을 · 배우는 연기를 · 작화는 그림을 가장 잘 보는 PD가 원래 수만큼 추려 보고한다'],
   ['사무실', '사무실은 한 팀이 쓴다. 들일 때 쓸 팀을 고르거나 나중에 정한다 (정하기 전에는 아무도 앉지 않는다). 처음 받은 사무실은 처음 앉는 직원의 팀이 쓴다. 팀은 방에 사람이 없을 때만 바꾼다'],
   ['앉는 방', `연습생 · 트레이너는 연습실 · 특기 연습실 · 방송 · 게임 스튜디오, 사내 프로듀서는 녹음/작업실, 편집자는 편집실, 다른 직원은 자기 팀 사무실에 앉는다. 방이 없으면 로비에 임시로 앉는다 (헤드헌터와 첫 마케터는 로비가 꽉 차도 앉는다). 자리가 없는 동안은 자기 방의 효과를 받지 못한다`],

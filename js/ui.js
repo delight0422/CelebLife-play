@@ -1785,11 +1785,11 @@ function showEventRaw() {
 // T = { cols: [[키, 이름]], rows: [{ k: 체크 칸 키(폼) 또는 ci: 선택지 번호, on, tr, ok, cells }], rest: 표 밖에 버튼으로 둘 선택지 번호들, go: 고르는 버튼 글 }
 // 칸 이름을 누르면 그 칸으로 줄을 세우고(다시 누르면 거꾸로), 찾기 칸에 적으면 그 글자가 든 줄만 남는다. 줄을 옮기기만 해서 체크는 그대로 남는다
 // 사건 창의 적는 칸 · 체크 줄 (v153): head = 묶음 제목(grid면 두세 칸으로), opt = 표가 있어도 그대로 보이는 체크 줄
-function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd${f.tags ? ' rdt' : ''}"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}><span><span class="ck-t">${U.esc(f.label)}${(f.tags || []).map(z => `<span class="trb sz-${z[1]}">${U.esc(z[0])}</span>`).join('')}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd${f.tags ? ' rdt' : ''}${f.dis ? ' ck-dis' : ''}"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${(f.tags || []).map(z => `<span class="trb sz-${z[1]}">${U.esc(z[0])}</span>`).join('')}</span>${f.sub || f.fees ? `<span class="ck-h">${f.sub ? potH(U.esc(f.sub)) : ''}${f.fees ? `${f.sub ? ' · ' : ''}<span data-fees="${U.esc(JSON.stringify(f.fees))}">${U.esc(f.fees[f.feeK] || '')}</span>` : ''}</span>` : ''}${f.sub2 ? `<span class="ck-h">${U.esc(f.sub2)}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
 // v371: 컴백 기획 창의 '곡 창고' 줄 — '보기'를 누르면 창고 곡 목록 (사건의 stkPop), 거기서 고른 곡 번호가 숨은 칸에 들어간다 (사용자 2026-12-17 네 번째 답 6)
 function stkFieldHTML(f) { const n = String(f.v || '').split(',').filter(Boolean).length; return `<div class="ck-row stk-row"><input type="hidden" data-k="${f.k}" value="${U.esc(f.v || '')}"><span><span class="ck-t">🎵 ${U.esc(f.label)}</span><span class="ck-h" data-stkh="${U.esc(f.sub)}">${U.esc(f.sub)}${n ? ` · 고른 곡 ${n}곡` : ''}</span></span><button type="button" class="btn sm" data-stkopen>보기</button></div>`; }
-// v372: 고를 수 있는 창고 곡 수 = 기획 창에서 찍은 앨범 규모의 곡 수 (규모 칸이 없으면 3곡)
-function stkCap() { const r = $('#mcard input[data-k="size"]:checked'); return r && typeof ALB_SIZE === 'object' && ALB_SIZE[r.value] ? ALB_SIZE[r.value].n : ALB_PICK; }
+// v373: 고를 수 있는 창고 곡 수 = 정규 곡 수 (일곱 곡 — 앨범 규모는 곡 선정 회의에서 고른다)
+function stkCap() { return typeof ALB_SIZE === 'object' ? ALB_SIZE.full.n : ALB_PICK; }
 // 작은 창에서 체크할 때마다: 숨은 칸 · 줄 글 · 고른 수 · 더 못 고르는 줄
 function stkSync() {
   const I = [...document.querySelectorAll('#pop-card input[data-stkc]')], sel = I.filter(i => i.checked).map(i => i.dataset.stkc), h = $('#mcard input[data-k="stk"]'), sh = $('#mcard [data-stkh]'), n = $('#pop-card [data-stkn]');
@@ -1803,7 +1803,7 @@ function stkSync() {
 function formFieldsHTML(F) {
   let h = '', open = false;
   for (const f of F) {
-    if (f.type === 'head') { h += (open ? '</div>' : '') + `<div class="ck-head">${U.esc(f.label)}</div><div class="ck-grp${f.grid ? ' grid' : ''}${f.grid === 'w' ? ' gw' : ''}">`; open = true; continue; }
+    if (f.type === 'head') { h += (open ? '</div>' : '') + `<div class="ck-head">${U.esc(f.label)}</div><div class="ck-grp${f.grid ? ' grid' : ''}${f.grid === 'w' ? ' gw' : ''}${f.grid === 'g4' ? ' g4' : ''}">`; open = true; continue; }
     h += formFieldHTML(f);
   }
   return h + (open ? '</div>' : '');
@@ -4481,8 +4481,8 @@ document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilt
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }
-  // v372: 기획 창에서 앨범 규모를 낮추면 골라 둔 창고 곡도 그 곡 수까지만 남긴다
-  if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') { const h = $('#mcard input[data-k="stk"]'), sh = $('#mcard [data-stkh]'); if (h) { const L = String(h.value).split(',').filter(Boolean).slice(0, stkCap()); h.value = L.join(','); if (sh) sh.textContent = sh.dataset.stkh + (L.length ? ` · 고른 곡 ${L.length}곡` : ''); } } if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
+  // v373: 곡 선정 회의에서 앨범 규모를 바꾸면 편곡 · 작사 외주비 값도 그 규모 값으로 바꾼다 (data-fees)
+  if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') document.querySelectorAll('#mcard [data-fees]').forEach(el => { try { const F = JSON.parse(el.dataset.fees); if (F[e.target.value]) el.textContent = F[e.target.value]; } catch (x) { } }); /* v373: 곡 선정 회의에서 규모를 바꾸면 편곡 · 작사 외주비도 그 규모 값으로 */ if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
 $('#file-input').addEventListener('change', e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });
 // ESC: 맨 위에 떠 있는 창부터 하나씩 닫는다 (확인 창 → 패널 → 사건 창은 잠시 내리기 → 인생 결산은 기록 보기로)
 function escClose() {

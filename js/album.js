@@ -184,6 +184,8 @@ function stkCollect(s, x, lead, mem) {
   const kept = up.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v).slice(0, n).map(z => { z.d.v = Math.round(z.v * 10) / 10; return z.d; });
   return { kept, heard, up: up.length };
 }
+// v373: 팀장 심사 기준 — 8곡 이상이면 아래에서 네 번째, 7곡 이하면 가운데
+function stkBarV(L) { return L.length > 7 ? L.slice().sort((p, q) => p - q)[3] : stkMed(L); }
 function stkMed(L) { if (!L.length) return null; const a = L.slice().sort((p, q) => p - q), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
 // ⑤ 편곡 · 작사: 이름난 사람에게 맡기면 그 실력만큼 곡이 다듬어진다
 // v165: out이 { arr, lyr }(사람 id)면 고른 사람에게만 맡긴다. 맡기지 않은 쪽은 조금만 다듬어진다 ('me'는 내가 직접 · 쓰는 쪽에서 따로 셈한다)
@@ -218,13 +220,14 @@ function albPolCands(s, last) {
 }
 // 표 아래에 놓는 고르는 줄. base: 맡기지 않을 때의 줄 { arr: [{ v, label, sub }], lyr: [...] }, vf(특기): 실력을 보는 눈
 // 처음 찍혀 있는 줄은 지난번 고른 것 (그 사람이 후보에 있으면)
-function albPolFields(s, x, C, last, base, vf) {
+//   v373: xs (규모마다 x)가 있으면 사람 칸 값은 규모마다 (fees — 규모 칸을 바꾸면 ui.js가 바꾼다), fk = 처음 규모
+function albPolFields(s, x, C, last, base, vf, xs, fk) {
   const F = [];
   for (const [k, n, sk] of [['arr', '편곡', 'compose'], ['lyr', '작사', 'lyric']]) {
     const L = (base[k] || []).map(o => o.v).concat(C[k] || []), cur = last && L.includes(last[k]) ? last[k] : '';
     F.push({ type: 'head', label: `${n} 맡기기`, after: true });
     for (const o of base[k] || []) F.push({ k, type: 'radio', after: true, v: o.v, on: cur === o.v, label: o.label, sub: o.sub || '' });
-    for (const id of C[k] || []) { const p = s.people[id]; if (!p) continue; F.push({ k, type: 'radio', after: true, v: id, on: cur === id, label: `${p.name}${last && last[k] === id ? ' · 지난번에 맡김' : ''}`, sub: `${SKILLS[sk].n} ${typeof coCellLv === 'function' ? coCellLv(vf(sk), p, sk, false)[1] : lvi(p, sk)}레벨 · ${fmtWon(albPolFee(x, p, k))}` }); }
+    for (const id of C[k] || []) { const p = s.people[id]; if (!p) continue; F.push({ k, type: 'radio', after: true, v: id, on: cur === id, label: `${p.name}${last && last[k] === id ? ' · 지난번에 맡김' : ''}`, sub: `${SKILLS[sk].n} ${typeof coCellLv === 'function' ? coCellLv(vf(sk), p, sk, false)[1] : lvi(p, sk)}레벨${xs ? '' : ` · ${fmtWon(albPolFee(x, p, k))}`}`, fees: xs ? Object.fromEntries(Object.keys(xs).map(z => [z, fmtWon(albPolFee(xs[z], p, k))])) : undefined, feeK: fk }); }
   }
   return F;
 }
@@ -264,11 +267,10 @@ function albPlanForm(s, x, fit) {
   // v269: x.tired(c)가 참이면(같은 분위기 네 번째 — 팬이 빠진다) 지난 기획에 있었어도 미리 체크하지 않는다. 지난 기획에 그것밖에 없었으면 x.def(대안 — 어울리는 대안이 없으면 그 분위기 그대로, 힌트에 팬이 빠진다고 나온다)를 체크한다 (곡을 모을 곳은 지난 기획 그대로)
   // v260: 나이에 안 맞는 컨셉은 체크하면 빨갛게 보인다 (warn — ui.js formFieldHTML · style.css ck-warn). 지난 기획 기억(x.last)은 그대로 둔다
   for (const c of CL) { const w = fit ? fit(c) : ''; F.push({ k: 'c_' + c, type: 'check', on: Lc.length ? Lc.includes(c) : c === (x.def || x.sig), label: c, tr: c === s.trend, warn: /나이에 안 맞는다/.test(w), sub: [c === x.sig ? '대표 컨셉' : '', w].filter(Boolean).join(' · ') }); }
-  if (x.sizeF) F.push(...x.sizeF); // v372: 앨범 규모 (디지털 싱글 · 싱글 · 미니 · 정규)
-  F.push({ type: 'head', label: '곡을 모으는 곳', grid: !!x.sizeF }); // v372: 회사 그룹은 시안대로 한 줄 칸 (설명 글은 백과사전)
+  F.push({ type: 'head', label: '곡을 모으는 곳', grid: !!x.compact }); // v372: 회사 그룹은 시안대로 한 줄 칸 (설명 글은 백과사전)
   if (x.stkF) F.push(x.stkF); // v371: 곡 창고 줄 (누르면 창고 곡 목록 — 고른 곡은 컴백 회의에 체크된 채로 · 사용자 2026-12-17 네 번째 답 6)
   //   v371: A&R 팀이 있으면 창고 밖 곡은 팀장이 한 번 더 듣고 거른다 ('팀장 심사'). 없으면 내 곡은 심사 없이 오른다
-  for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; if (x.sizeF) { F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: [`${n}곡${z.k === 'open' ? '쯤' : ''}`, z.cost[x.tier] ? fmtWon(z.cost[x.tier]) : '', x.anrJ ? '팀장 심사' : ''].filter(Boolean).join(' · ') }); continue; } F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${z.k === 'me' && !x.anrJ ? ' · 심사 없이 후보에 오른다' : ''}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}${x.anrJ ? ' · 팀장 심사' : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
+  for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; if (x.compact) { F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: [`${n}곡${z.k === 'open' ? '쯤' : ''}`, z.cost[x.tier] ? fmtWon(z.cost[x.tier]) : '', x.anrJ ? '팀장 심사' : ''].filter(Boolean).join(' · ') }); continue; } F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${z.k === 'me' && !x.anrJ ? ' · 심사 없이 후보에 오른다' : ''}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}${x.anrJ ? ' · 팀장 심사' : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
   return F;
 }
 function albOn(v, k) { return !!v[k] && v[k] !== 'false'; }
