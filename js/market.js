@@ -26,7 +26,7 @@ const MKT = {
   floor: 1.7e4,
   // 8주 뒤: 대중 청취는 주마다 tp + tpq × 곡의 질, 팬덤 화력은 주마다 tf
   tp: 0.88, tpq: 0.09, tf: 0.88,
-  // 수록곡: 팬덤 화력(sd)이 bs의 값을 하나 넘을 때마다 한 곡. 팬덤 화력은 타이틀의 bd배, 대중 청취는 bp배
+  // 처음 채울 때 (mktSeed)의 수록곡: 팬덤 화력(sd)이 bs의 값을 하나 넘을 때마다 한 곡. 팬덤 화력은 타이틀의 bd배, 대중 청취는 bp배 (v381부터 새로 내는 앨범은 실제 수록곡 — walbum.js)
   bs: [6e4, 2e5], bd: [0.35, 0.25], bp: 0.15,
   // 내 쪽 곡이 평가가 끝난 뒤 주마다 식는 배수 · 이보다 오래된 곡(주)은 뺀다 · 처음 채울 때 거슬러 보는 달 수
   mt: 0.85, old: 156, seed: 12,
@@ -48,7 +48,8 @@ function mktPw(e, W) {
   const i = W - e.w0;
   if (i < 0) return 0;
   if (e.p) { const n = e.p.length; return !n ? 0 : i < n ? e.p[i] || 0 : (e.p[n - 1] || 0) * Math.pow(MKT.mt, i - n + 1); }
-  return e.sp * mktPubT(i, e.q) + e.sd * mktFanT(i);
+  //   v381: 역주행한 세계 수록곡은 그 주부터 대중 청취가 더 붙는다 (walbum.js waVz — vz 터진 주 · vs 붙는 몫)
+  return (e.vz && i >= e.vz - 1 ? e.sp + (e.vs || 0) : e.sp) * mktPubT(i, e.q) + e.sd * mktFanT(i);
 }
 // 곡 제목: 차트에 있는 다른 곡과 겹치지 않게
 function mktTitle(s, mk) {
@@ -56,17 +57,8 @@ function mktTitle(s, mk) {
   for (let i = 0; i < 6; i++) { n = songTitle(); if (!mk.S.some(e => e.n === n)) break; }
   return n;
 }
-// 업계 가수 n이 곡을 냈다 (npc.js npcMonth). rl: 그 곡 { t, w, sp, sd, pu } — 예전 저장의 곡 기록에 sp · sd가 없으면 지금 팬 수로 가늠한다 (npcShowParts)
-//   W: 이 주에 바닥을 못 넘는 곡은 올리지 않는다 (처음 채울 때 — 이미 식은 옛 곡)
-function mktAdd(s, n, rl, hit) {
-  const mk = mktEnsure(s);
-  mktPut(s, mk, n, rl, null, hit);
-  // v330: 그 앨범의 음반 판매를 그해 성적에 더한다 (가요 시상식 — mktAwards)
-  //   v347: 같은 음반 수로 소속 기획사의 돈 (worldco.js wcoAlbum — 앨범 제작비 · 음반 · 발매 음원)
-  const al = mktNpcAlb(n, rl.pu);
-  mktAlb(s, n.id, al, n.n, n.f);
-  if (typeof wcoAlbum === 'function') wcoAlbum(s, n, rl, al);
-}
+// v381: 업계 가수가 내는 앨범은 walbum.js (waRelease — 타이틀 · 수록곡 모두 실제 곡). 아래 mktPut은 처음 채울 때 (mktSeed)만: 세계가 생기기 전에 낸, 아직 차트에 남아 있을 곡 — 그 앨범의 기록은 없다
+//   rl: 그 곡 { t, w, sp, sd, pu } — 예전 저장의 곡 기록에 sp · sd가 없으면 지금 팬 수로 가늠한다 (npcShowParts). W: 이 주에 바닥을 못 넘는 곡은 올리지 않는다 (이미 식은 옛 곡)
 // hit: 히트곡 — 입소문이 터진 내 곡처럼 대중 청취가 닿는 정도에 막히지 않는다 (곡의 힘 그대로 — music.js chartPub)
 function mktPut(s, mk, n, rl, W, hit) {
   const p0 = npcShowParts(n, rl), p = hit && p0.pu != null ? { sp: Math.max(p0.sp, chartPub(p0.pu)), sd: p0.sd, pu: p0.pu } : p0, q = Math.round(U.clamp(((p.pu != null ? p.pu : 60) - 70) / 20, 0, 1) * 100) / 100, w0 = mktW(rl.t, rl.w);
@@ -93,7 +85,7 @@ function mktMine(s, e, i, pw) {
   const mk = mktEnsure(s);
   let x = mk.S.find(y => y.id === e.id), o = null;
   if (x && !i) { o = x; mk.S = mk.S.filter(y => y !== x); x = null; }
-  if (!x) { x = { id: e.id, m: 1, a: '', j: e.job, n: e.title, w0: mktW(e.t0, 0), p: [] }; if (o) for (const k of ['bp', 'wn', 'n1']) if (o[k]) x[k] = o[k]; mk.S.push(x); }
+  if (!x) { x = { id: e.id, m: 1, a: '', j: e.job, n: e.title, w0: mktW(e.t0, 0), p: [] }; if (o) for (const k of ['bp', 'wn', 'n1']) if (o[k]) x[k] = o[k]; if (e.bk) x.bk = chartN(e); mk.S.push(x); } // bk: 역주행으로 다시 오른 옛 곡 — 음원 몫을 받는 주 수 (walbum.js waWk)
   mktTag(x, e);
   x.p[i] = Math.round(pw);
 }
@@ -108,10 +100,12 @@ function mktTag(x, e) {
 // 역주행이 첫 주에 차트에 못 들어 없던 일이 됐다 (music.js chartBack): 차트 줄에서도 뺀다
 function mktDrop(s, id) { if (mktOn(s)) s.w.mk.S = s.w.mk.S.filter(e => e.id !== id); }
 // 아직 적용 전인 이달의 컴백 (npc.js npcPre가 미리 정해 둔 것 — 달을 넘기는 도중에 나오는 내 회사 곡의 첫 주에 같이 겨룬다)
+//   v381: 이달에 나올 앨범의 모든 곡 (타이틀 · 수록곡 — walbum.js waCb가 만든 차트 줄 그대로). 아직 정하지 않았으면 여기서 정한다 (어느 쪽이 먼저 불러도 같은 달의 곡은 한 번만 정해진다)
 function mktPend(s, W) {
   const out = [];
-  if (typeof npcOn !== 'function' || !npcOn(s) || s.npc.pt !== s.t || s.npc.mt === s.t) return out;
-  for (const n of s.npc.L) { const c = n.cb; if (!c || !c.rl || c.t !== s.t) continue; const i = W - mktW(c.t, c.rl.w); if (i < 0) continue; const p = npcShowParts(n, c.rl), q = U.clamp(((p.pu != null ? p.pu : 60) - 70) / 20, 0, 1); out.push({ n, pw: p.sp * mktPubT(i, q) + p.sd * mktFanT(i) }); }
+  if (typeof npcOn !== 'function' || !npcOn(s) || s.npc.mt === s.t || W < mktW(s.t, 0)) return out;
+  npcPre(s);
+  for (const n of s.npc.L) if (n.cb && n.cb.t === s.t && n.cb.L) for (const e of n.cb.L) if (e.w0 <= W) out.push({ n, k: e.k, pw: mktPw(e, W) });
   return out;
 }
 // 화력 pw인 곡의 W주 순위: 그 주에 화력이 더 센 실제 곡 수 + 1. 바닥을 못 넘거나 100위 밖이면 r은 null
@@ -126,7 +120,7 @@ function mktRank(s, pw, W, id) {
     if (v === pw && !me) c++; // v380: 화력이 똑같으면 차트 창 (mktChart)처럼 먼저 오른 곡이 위 — 같은 순위가 둘 나오지 않게 (켄고 검수)
     if (v > pw) { c++; if (!e.m && !e.k && W - e.w0 < 4 && v < bv) { const n = npcBy(s, e.o); if (n) { by = n; bv = v; } } }
   }
-  for (const x of mktPend(s, W)) if (x.pw > pw) { c++; if (x.pw < bv) { by = x.n; bv = x.pw; } }
+  for (const x of mktPend(s, W)) if (x.pw > pw) { c++; if (!x.k && x.pw < bv) { by = x.n; bv = x.pw; } }
   return { r: pw >= MKT.floor && c < 100 ? c + 1 : null, by, c };
 }
 // W주의 차트: 화력 순으로 [{ e, pw, r }] (바닥을 넘는 곡만, 100위까지)
@@ -140,6 +134,7 @@ function mktChart(s, W) {
 }
 // 달마다 (game.js tick — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞): 지난달 네 주의 순위를 곡마다 적고 (최고 순위 · 차트에 든 주 수 · 1위를 한 주 수), 식어서 차트 밖으로 나간 곡을 뺀다
 function mktMonth(s) {
+  waVz(s); // v381: 세계 수록곡의 역주행 (보통 달을 넘기는 첫머리에 이미 굴렸다 — game.js tick)
   const mk = mktEnsure(s), W1 = mktW(s.t, 0) - 1, W0 = Math.max(mk.bw != null ? mk.bw + 1 : W1 - 3, W1 - 3), N = {};
   if (typeof npcOn === 'function' && npcOn(s)) for (const n of s.npc.L) N[n.id] = n;
   // v330: 12월 — 지난달 주들을 적기 전에 올해 시상식을 연다 (가수 직업의 한 달이 먼저 열었으면 그대로 — 집계는 10월 마지막 주까지)
@@ -152,15 +147,19 @@ function mktMonth(s) {
     //   v345: 업계 곡의 첫 1위는 소속 회사 평판에도 (worldco.js)
     if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) { N[e.o].c1 = (N[e.o].c1 || 0) + 1; if (typeof wcoEv === 'function') wcoEv(s, N[e.o].ag, WCO.ev.c1, `음원 차트 첫 1위 — 「${e.n}」 (${N[e.o].n})`); } }
     //   v347: 업계 타이틀곡의 주간 순위 몫은 소속 기획사로 (발매 8주까지 — 내 회사 coChartMonth와 같게. worldco.js wcoChart)
-    if (!e.m && !e.k && N[e.o] && W - e.w0 < 8 && typeof wcoChart === 'function') wcoChart(s, N[e.o], coWkRev(x.r));
+    //   v381: 앨범 기록이 있는 곡은 순위 · 주 수 · 음원 몫을 그 앨범에 (수록곡도 — walbum.js waWk)
+    if (e.al && (!e.m || e.m === 2)) waWk(s, N, e, x.r, W);
+    else if ((e.m === 1 || e.m === 2) && (e.bk || W - e.w0 >= CHART_WK.n)) waLong(s, e, x.r);
+    else if (!e.m && !e.k && N[e.o] && W - e.w0 < 8 && W - e.w0 >= (e.pd || 0) && typeof wcoChart === 'function') wcoChart(s, N[e.o], coWkRev(x.r));
     //   v330: 그해 음원 성적 — 차트에 든 주의 화력을 더한다
     if (g) { yr.D[g] = (yr.D[g] || 0) + Math.round(x.pw); if (!yr.M[g]) yr.M[g] = [e.a, e.m ? (g === 'me:player' ? 'solo' : { idol: 'idolg', band: 'band' }[e.j] || 'solo') : e.f]; }
   }
   mk.bw = W1;
+  waCoPay(s); waVzNews(s, N);
   mktShows(s, mk, N);
   // 나온 지 한 주가 지났는데 지난주에 바닥을 못 넘은 곡은 뺀다 (다시 오르지 않는다 — 내 쪽 곡은 평가 중(8주)에는 둔다: 입소문 · 화제로 다시 오를 수 있다)
   //   v330: 빠지는 업계 타이틀곡은 그 가수의 대표곡 후보로 남긴다 (mktHits)
-  mk.S = mk.S.filter(e => { const i = W1 - e.w0, keep = i < 1 ? true : i > MKT.old ? false : e.m && i < 8 ? true : mktPw(e, W1) >= MKT.floor; if (!keep && !e.m && !e.k && e.bp && N[e.o]) mktHitAdd(N[e.o], e, s); return keep; });
+  mk.S = mk.S.filter(e => { const i = W1 - e.w0, keep = i < 1 ? true : i > MKT.old ? false : (e.m || e.vp != null && !e.vz) && i < 8 ? true : mktPw(e, W1) >= MKT.floor; if (!keep && !e.m && !e.k && e.bp && N[e.o]) mktHitAdd(N[e.o], e, s); return keep; });
 }
 // ───── v330: 그해 성적 · 음악방송 1위 기록 · 가요 시상식 ─────
 // 사용자 (2026-12-11): "가요 시상식 수상 인원을 저렇게 많이 해놓은 이유가 있음?" → 많아야 8팀: 대상 1 (본상 받은 팀 가운데) · 본상 5 · 신인상 1 · 부문상 2 (솔로 · 밴드)
@@ -197,7 +196,7 @@ function mktShows(s, mk, N) {
     n.s1 = (n.s1 || 0) + 1;
     if (typeof wcoEv === 'function') wcoEv(s, n.ag, WCO.ev.s1); // v345: 소속 회사 평판 (worldco.js)
     const W = mktW(T, k), e = mk.S.filter(x => x.o === n.id && !x.k && x.w0 <= W).sort((a, b) => b.w0 - a.w0)[0];
-    if (e) e.s1 = (e.s1 || 0) + 1;
+    if (e) { e.s1 = (e.s1 || 0) + 1; waWin(s, e, N); }
   }
 }
 // 올해 가요 시상식 (한 해에 한 번 — 12월). 돌려주는 값 (s.w.mk.aw — 올해 것만 둔다): { y, c: [{ k, t 상 이름, n 후보 [[열쇠, 이름, 누구 (0 업계 · 1 나 · 2 내 회사)]…], w 수상한 열쇠들 }] }
@@ -298,7 +297,7 @@ function mktCarry(mk, D, w) {
   if (mk.bw != null) mk.bw += D * 4;
   //   v333: 차트를 적기 시작한 달 · 업계 작품의 달 번호도 옮긴다
   //   v342: 배우 · 예능인 · 작가의 성적을 세기 시작한 달 (p1)도
-  for (const k of ['t0', 'p0', 'p1']) if (mk[k] != null) mk[k] += D;
+  for (const k of ['t0', 'p0', 'p1', 'vt']) if (mk[k] != null) mk[k] += D;
   //   v336: 지난 주인공이 맡았던 자리 (v.my)는 비운다 — 아직 공개 전이면 빠졌던 사람을 되돌린다
   //   v338: 지난 주인공이 고정이던 예능 프로그램은 업계의 것으로
   for (const e of mk.E || []) { delete e.my; e.t0 += D; }
@@ -327,7 +326,7 @@ function mktChartHTML(s) {
     const e = x.e, pr = P[e.id], d = !pr ? ['nw', e.w0 !== W && e.wn ? '재진입' : '진입'] : pr > x.r ? ['up', `▲${pr - x.r}`] : pr < x.r ? ['dn', `▼${x.r - pr}`] : ['eq', '–'];
     const ic = e.m ? ({ idol: '💫', band: '🎸' }[e.j] || '🎤') : NPC_F[e.f] ? NPC_F[e.f].ic : '🎵', bp = Math.min(e.bp || 999, x.r);
     const nb = !e.m && typeof npcBy === 'function' && npcBy(s, e.o) ? ` data-mkn="${U.esc(e.o)}"` : '', tg = nb ? 'button' : 'div';
-    return `<${tg}${nb ? ' type="button"' : ''} class="mkc-r${me(x) ? ' me' : ''}${x.r === 1 ? ' top' : ''}"${nb}><div class="mkc-n">${x.r}</div><div class="mkc-d ${d[0]}">${d[1]}</div><div class="mkc-t"><b>${U.esc(e.n)}${e.k ? '<i class="mkc-k">수록</i>' : ''}</b><span>${ic} ${U.esc(e.a)}${me(x) ? ` (${e.m === 1 || e.m === 4 ? '나' : e.m === 2 ? '내 회사' : '참여곡'})` : ''}</span></div><div class="mkc-x">${W - e.w0 + 1}주째<br>최고 ${bp}위</div></${tg}>`;
+    return `<${tg}${nb ? ' type="button"' : ''} class="mkc-r${me(x) ? ' me' : ''}${x.r === 1 ? ' top' : ''}"${nb}><div class="mkc-n">${x.r}</div><div class="mkc-d ${d[0]}">${d[1]}</div><div class="mkc-t"><b>${U.esc(e.n)}${e.k ? '<i class="mkc-k">수록</i>' : ''}${e.vz && W - e.w0 >= e.vz - 1 ? '<i class="mkc-k vz">역주행</i>' : ''}</b><span>${ic} ${U.esc(e.a)}${me(x) ? ` (${e.m === 1 || e.m === 4 ? '나' : e.m === 2 ? '내 회사' : '참여곡'})` : ''}</span></div><div class="mkc-x">${W - e.w0 + 1}주째<br>최고 ${bp}위</div></${tg}>`;
   };
   const top = L.slice(0, 10), mine = L.filter(x => me(x) && x.r > 10).slice(0, 10); // v374: 정규 줄세우기가 잘리지 않게 (예전 3곡)
   let h = `<div class="m-title">🎵 이번 주 차트<span class="mkc-wk">${mktWName(s, W)}</span></div>`;

@@ -38,6 +38,14 @@ function albRes(sk0, sc, tq, side, debut, last, now) {
   const sk = albSzK(sk0), Z = albSz(sk), aev = albEval(sc, sk, tq, side), jd = albJudge(aev);
   return { sk, Z, aev, jd, debut: !!debut, side, gp: albFullGap(sk, !!debut, last, now), lowB: Z.n > 1 && side != null && side < 35, sideM: Z.sw ? 1 + U.clamp(((side != null ? side : 40) - 40) / 40, -1, 1) * Z.sw : 1 };
 }
+// 앨범 평가가 회사 평판에 주는 몫 (v372 company.js coAlbum에서 v381에 뺐다 — 세계 회사도: walbum.js): 성공 +1 · +3 · +6 · +12 / 무난 0 / 실패 -1 · -2 · -5 · -10. R: albRes가 주는 값 · cl 명반 · band 밴드
+function albRepD(R, cl, band) {
+  const gp = R.gp;
+  let rb = R.jd === 2 ? (R.lowB ? 0 : R.Z.rep[0]) : R.jd === 0 ? R.Z.rep[1] : 0;
+  if (gp) { if (gp.rp != null && R.jd > 0) rb = gp.rp; else if (R.jd === 2) { if (gp.rb) rb += gp.rb; if (gp.rh) rb *= gp.rh; } }
+  if (cl) rb += 5;
+  return R.sk === 'full' && rb > 0 && band ? rb * 1.2 : rb;
+}
 // 정규 간격 (사용자 네 번째 답 1: 막지 않고 결과로 · 3: 데뷔 정규는 고를 수 있지만 같은 종류의 손해를 더 크게). m 실물 · mf 늘어나는 팬 배수 · rp 성공 · 무난 평판 대신 · rb 성공 평판 더함 · rh 성공 평판 몇 배
 function albFullGap(k, debut, last, now) {
   if (k !== 'full') return null;
@@ -262,8 +270,9 @@ function albBannerHTML(mk) { return mk && typeof popBtnHTML === 'function' ? `<d
 function albSideIn(mk) { return mk && mk.pk ? mk.pk.filter(z => !z.ti && z.bp).length : 0; }
 function albStepsHTML(mk) {
   if (!mk) return '';
+  //   v381: 업계에서 낸 앨범 (mk.wd — walbum.js waToCo)은 실린 곡만
   const src = ALB_SRC.filter(z => mk.src.includes(z.k)).map(z => z.n).join(' · ');
-  const R = [
+  const R = mk.wd ? [] : [
     ['기획', `${mk.boss} · ${mk.cs.map(c => `'${c}'`).join(' ')} 컨셉`],
     ['데모곡', `${mk.n}곡 · ${[mk.stk != null ? `곡 창고 ${mk.stk}곡` : '', src].filter(Boolean).join(' · ')}`], // v371: 곡 창고에서 온 곡 수
     ['심사', mk.cut != null && mk.by ? `A&R 팀장 ${mk.by}${mk.cut ? ` · ${mk.cut}곡 떨어뜨림` : ''}` : mk.by ? `${/A&R/.test(mk.by) ? mk.by : `A&R 팀장 ${mk.by}`}${mk.n > mk.k ? ` · ${mk.k}곡으로 추림` : ''}` : mk.boss === '나' ? '내가 직접 들음' : `${josa(mk.boss, '이가')} 직접 들음`],
@@ -271,11 +280,11 @@ function albStepsHTML(mk) {
     ['편곡 · 작사', (mk.arr || mk.lyr ? `편곡 ${mk.arr || (mk.boss === '나' ? '직접' : '회사')} · 작사 ${mk.lyr || (mk.boss === '나' ? '직접' : '회사')}` : mk.boss === '나' ? '직접' : '회사에서') + (mk.st ? ` · ${albMonW(mk.st[0])}` : '')],
   ];
   //   v379: 편곡 · 연습 · 녹음 달 (mk.st). 그 앞 앨범은 예전처럼 녹음만
-  if (mk.st) R.push(['연습', albMonW(mk.st[1])], ['녹음', albMonW(mk.st[2])]);
+  if (mk.wd) ; else if (mk.st) R.push(['연습', albMonW(mk.st[1])], ['녹음', albMonW(mk.st[2])]);
   else R.push(['녹음', ['한 달', '두 달', '석 달'][Math.max(0, (mk.sz ? albSz(mk.sz).make : 2) - 2)] || '한 달']);
   // 내가 낸 곡이 어디까지 갔는지 (v154: 가수가 '자작곡 쓰기'를 켜 뒀을 때)
   if (mk.my) R.push(['내 곡', `「${mk.my.t}」 · ${mk.my.r}`]);
-  return `<div class="alb-mk"><div class="alb-h">제작 과정</div><div class="alb-steps">${R.map(([k, v], i) => `<div class="alb-st"><b>${i + 1}</b><span class="alb-k">${U.esc(k)}</span><span class="alb-v">${U.esc(v)}</span></div>`).join('')}</div><div class="alb-h">실린 곡</div><div class="alb-songs">${mk.pk.map(p => `<div class="alb-sg${p.ti ? ' ti' : ''}"><span class="alb-tag">${p.ti ? '타이틀' : '수록'}</span><b>「${U.esc(p.t)}」</b><span>작곡 ${U.esc(p.by)}${p.ly ? ` · 작사 ${U.esc(p.ly)}` : ''} · '${U.esc(p.c)}'${p.bp != null ? ` · ${p.bp ? `최고 ${p.bp}위` : '차트 밖'}` : ''}${p.rev ? ` · 음원 ${fmtWon(p.rev)}` : ''}${p.vz ? ' · 역주행' : ''}</span></div>`).join('')}</div></div>`;
+  return `<div class="alb-mk">${mk.wd ? '' : '<div class="alb-h">제작 과정</div>'}<div class="alb-steps">${R.map(([k, v], i) => `<div class="alb-st"><b>${i + 1}</b><span class="alb-k">${U.esc(k)}</span><span class="alb-v">${U.esc(v)}</span></div>`).join('')}</div><div class="alb-h">실린 곡</div><div class="alb-songs">${mk.pk.map(p => `<div class="alb-sg${p.ti ? ' ti' : ''}"><span class="alb-tag">${p.ti ? '타이틀' : '수록'}</span><b>「${U.esc(p.t)}」</b><span>작곡 ${U.esc(p.by)}${p.ly ? ` · 작사 ${U.esc(p.ly)}` : ''} · '${U.esc(p.c)}'${p.bp != null ? ` · ${p.bp ? `최고 ${p.bp}위` : '차트 밖'}` : ''}${p.rev ? ` · 음원 ${fmtWon(p.rev)}` : ''}${p.vz ? ' · 역주행' : ''}</span></div>`).join('')}</div></div>`;
 }
 // 기획 창의 체크 줄: 컨셉 여덟 개 + 곡을 모으는 곳. fit(c) = 그 컨셉이 가수에게 어울리는 정도를 말해 주는 글 (쓰는 쪽에서 준다)
 function albPlanForm(s, x, fit) {

@@ -2975,6 +2975,7 @@ function dictCareerHTML(s) {
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 직원 · 시설', CO_SD); // v366 (company.js)
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
+        if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
         for (const a of (C.actions ? C.actions(s, t) : []).filter(a => !a.danger)) h += actRow(a);
         if (trackOn(s, c.id) && C.actions && C.actions(s, t).some(a => a.danger)) h += `<div class="hint" style="margin:0 0 var(--sp-2)">그만두기·탈퇴는 그 직업 창 '정보' 탭 맨 아래에서 할 수 있어요</div>`;
@@ -3973,7 +3974,7 @@ function songIdx(s, x) {
 function coCardGroups(s) { const t = s.tracks && s.tracks.agency; return t && t.groups ? t.groups : []; }
 // 카드 찾기: 작품 번호 또는 'co|그룹 id|제목'
 function songCardAt(s, k) {
-  if (String(k).startsWith('co|')) { const [, gid, ...r] = String(k).split('|'), title = r.join('|'), g = coCardGroups(s).find(g => g.id === gid); const a = g && g.disc.slice().reverse().find(a => a.card && a.title === title); return a ? (a.mk && !a.card.mk ? Object.assign({}, a.card, { mk: a.mk }) : a.card) : null; } // v374: 실린 곡 기록 (수록곡 최고 순위 · 음원 몫)은 앨범 줄의 mk에
+  if (String(k).startsWith('co|')) { const [, gid, ...r] = String(k).split('|'), title = r.join('|'), g = coCardGroups(s).find(g => g.id === gid); const a = g && g.disc.slice().reverse().find(a => waCard(a) && a.title === title); return a ? (a.mk && a.card && !a.card.mk ? Object.assign({}, a.card, { mk: a.mk }) : waCard(a)) : null; } // v374: 실린 곡 기록 (수록곡 최고 순위 · 음원 몫)은 앨범 줄의 mk에
   const w = s.works[+k]; return w && w.card ? w.card : null;
 }
 function pfWorksTab(s) {

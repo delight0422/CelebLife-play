@@ -629,6 +629,7 @@ function wcoCardHTML(s, k) {
     if (R.length) h += srSec('최근 작품') + infoTable(R);
   }
   if (sl.kd === 'dist') h += wcoDistHTML(s, c, sl.o);
+  if (sl.kd === 'music' && !wcoMine(s, k)) h += waCoHTML(s, sl.n); // v381: 만드는 앨범 · 최근 앨범 (walbum.js)
   if ((c.rw || []).length) h += srSec('최근 평판이 오른 일') + infoTable(c.rw.map(e => [`${e[0]}년 ${e[1]}월`, e[2]]));
   return h;
 }
@@ -718,7 +719,7 @@ function wcoDistHTML(s, c, D) {
 //   보여 주기 (사용자: "정확한 금액을 보여주되 아예 '재정' 탭을 따로 분리해주고, 회사 탭의 '재정 상태'는 그대로 남기고 '지난 실적'은 없애줘") — 회사 탭에는 재정 상태 한 줄, 재정 탭에 정확한 금액 (search.js srCHTML)
 //   돈이 붙는 회사 (wcoMoneyOK): 한국 음악 기획사 · 버츄얼 아이돌 기획사 (일본 포함) · MCN · 배우 · 모델 소속사 · CP사 · 영상 제작사 · 애니 제작사. 해외 음악 기획사 · 학원 · 인강 회사는 돈 없이 (사용자: 추천대로)
 //   들어오는 돈:
-//     음악 — 소속 팀의 행사 · 광고 · 공연 (달마다 — company.js coGroupMonth와 같은 식) · 컴백 음반 · 음원 (market.js mktAdd — coAlbum과 같은 식: 앨범 제작비는 멤버 몫에서 먼저 돌려받는다 n.db — coSettle)
+//     음악 — 소속 팀의 행사 · 광고 · 공연 (달마다 — company.js coGroupMonth와 같은 식) · 컴백 음반 · 음원 (v381부터 walbum.js waRelease → wcoAlbum — coAlbum과 같은 식: 앨범 제작비는 멤버 몫에서 먼저 돌려받는다 n.db — coSettle)
 //       · 주간 차트 (market.js mktMonth — 발매 8주까지, coWkRev)
 //     버츄얼 — 기수 명단의 구독자 (coVGenMonth와 같은 식 — 팬 몫은 구독자로) · MCN — 소속 크리에이터 몫 (mcnCrRev × mcnCutFor) + 광고 영업 수수료 (CO_MADS × 마케터)
 //     배우 · 모델 소속사 — 소속 배우 · 성우가 실제로 나온 작품의 출연료 몫 (작품이 공개될 때 — wcoWorkMoney) · 예능 고정 출연료 몫 (달마다 — 인기 → 고정 출연료 등급은 첫 어림)
@@ -824,18 +825,21 @@ function wcoSettle(c, n, rev, bk) {
 }
 function wcoSide(n) { const f = npcFans(n); return f * (n.f === 'band' ? 150 : 200) * Math.pow(Math.min(1, f / CO_SIDE_FULL), CO_SIDE_P); }
 function wcoMusAt(s, n) { const A = NPC_FANM[n.f] && wcoMoneyAt(s, n.ag); return A && !A.t && wcoSlot(A.k).kd === 'music' ? A : null; }
-// 컴백 (market.js mktAdd — 음반 수는 그해 성적과 같은 값): 앨범 제작비를 내고 (멤버 몫에서 돌려받을 돈에), 음반 · 발매 음원 매출을 나눈다 (coAlbum과 같은 식 — 곡 점수는 npc.js npcSongFans와 같게)
+// 앨범 제작비 (walbum.js — 곡을 정할 때 굳힌다): 회사 크기 · 팬 수 · 규모 (v381 — album.js ALB_SIZE cost)
+function wcoAlbDue(s, n, sz) {
+  const A = wcoMusAt(s, n);
+  return A ? Math.round(CO_PROD[wcoSlot(A.k).t] * (0.4 + 0.6 * Math.min(1, npcFans(n) / 3e5)) * (n.f === 'band' ? CO_PROD_BAND : 1) * albSz(sz).cost / 1e5) * 1e5 : 0;
+}
+// 앨범 발매 (walbum.js waRelease — 음반 수는 그해 성적과 같은 값): 앨범 제작비 (cost)를 내고 (멤버 몫에서 돌려받을 돈에), 음반 · 발매 음원 매출 (rev)을 나눈다 (coAlbum과 같은 식)
 //   coAlbum의 '주간 차트에 잡히지 않는 몫' (coTailRev)은 넣지 않는다: 순위 추정 (music.js chartRank)이 게임 난수를 쓴다 (Codex 검수 — 일부러 뺀 것)
-function wcoAlbum(s, n, rl, albums) {
+function wcoAlbum(s, n, cost, rev) {
   const A = wcoMusAt(s, n);
   if (!A) return;
-  const sl = wcoSlot(A.k), f = npcFans(n), cost = Math.round(CO_PROD[sl.t] * (0.4 + 0.6 * Math.min(1, f / 3e5)) * (n.f === 'band' ? CO_PROD_BAND : 1) / 1e5) * 1e5;
   wcoPay(A.c, cost, true);
   n.db = [n.ag, wcoDebt(n) + cost];
-  const sc = (rl && rl.pu != null ? rl.pu : CHART_MID) + Math.log10(1 + Math.max(400, f / NPC_FANM[n.f])) * 3.2 - CHART_K;
-  wcoSettle(A.c, n, (albums || 0) * 14000 + Math.pow(Math.max(0, sc - 45), 2) * 10e4);
+  wcoSettle(A.c, n, rev);
 }
-// 주간 차트 순위 몫 (market.js mktMonth — 발매 8주까지의 타이틀곡만, 내 회사 coChartMonth와 같게)
+// 주간 차트 순위 몫 (market.js mktMonth · walbum.js waWk — 발매 8주까지, v381부터 수록곡도. 내 회사 coChartMonth와 같게)
 function wcoChart(s, n, v) { const A = n && wcoMusAt(s, n); if (A) wcoSettle(A.c, n, v); }
 // 내가 맡을 때 · 물러날 때 (company.js hireSeedGroup · hireEnd): 업계 팀의 돌려받을 돈 (세계 돈이 없으면 null — 예전처럼)
 function wcoNpcDebt(s, n) { return n && wcoMoneyOn(s, wcoKeyOf(n.ag)) ? wcoDebt(n) : null; }

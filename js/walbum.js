@@ -1,0 +1,440 @@
+'use strict';
+// ───── v381 (14-9): 세계 가수의 앨범 ─────
+// 사용자 2026-12-17 (네 번째 답 2 "추천대로" — 세계 가수도 실제 수록곡으로 · "저장 크기를 포기하더라도 디테일 살리는 게 최우선이야") · "세계와 내 규칙을 이걸로 통일해줘" · 2026-12-19 "좋아, 시작" (기획-v381.md)
+// 예전 (v380까지): 업계 가수 (아이돌 그룹 · 솔로 가수 · 밴드 — npc.js)는 달마다 컴백 주사위를 굴렸고 (아이돌 0.13 · 솔로 0.19 · 밴드 0.2), 곡은 타이틀 하나의 힘뿐이었다. 수록곡은 팬덤이 큰 팀의 곡에 자동으로 한두 곡 붙었다 (market.js MKT.bs)
+// 이제 플레이어 앨범과 같은 규칙으로 앨범을 만든다: 규모를 정하고 (music.js agSizeAuto) → 한 달 뒤 세계의 실제 작곡가들 곡에서 고르고 (waPick) → 규모만큼 만들어 (album.js ALB_SIZE — 기획부터 5 · 5 · 6 · 7달) → 발매 (waRelease) → 규모만큼 쉰다
+//   팬 · 실물 · 평가 · 정규 간격 · 실패 이탈 · 제작비 · 음원 몫도 같은 식 (album.js albRes · music.js myAlbGain · myAlbFlop · myAlbSaleM). 소속사 크기는 느는 팬의 배수로 (music.js TIER_FAN_M 0.6 · 1 · 2.4) · 데뷔 팬도 같은 표 (TIER_DEB_F × 멤버 배수)
+//   수록곡은 실제 곡 하나하나가 차트에서 겨룬다 — 힘은 그 곡 완성도로 (music.js chartBsX — 플레이어와 같다)
+// 업계 기록 n에 붙는 것
+//   n.alb 만들고 있는 앨범 { id 앨범 번호, sz 규모, at 기획한 달, rel 나올 달, w 그달 몇째 주 (0~3), ag 만드는 회사 자리 ('ag:번호' — 소속 없음은 ''), db 데뷔작, dl 밀린 달 수
+//     곡이 정해지면: c 컨셉, sg 곡 목록 (타이틀이 맨 앞), by 타이틀을 만든 사람 [작곡, 작사, 프로듀서, 안무], dq 타이틀 힘에 더할 몫, due 제작비 (발매 때 나간다) }
+//   n.anx 다음 앨범을 기획할 달 · n.lastFull · n.lastSize · n.aFlops · n.relT 지난 앨범 (플레이어 회사 그룹의 lastFull · lastSize · flops · relT와 같은 뜻)
+//   n.disc 낸 앨범 (오래된 것부터 · 하나도 지우지 않는다): { id, y · m 낸 해 · 달 (1~12), z 규모, c 컨셉, s 곡 [[제목, 작곡가 번호, 작곡가 이름, 완성도, 최고 순위 (0 — 차트 밖), 차트에 든 주 수, 역주행한 주]], e 평가 (0~100), j 판정 (0 실패 · 1 무난 · 2 성공), al 판매 장수, rv 매출, an 낸 회사 이름, db 데뷔작 · ff 첫 정규 · cl 명반 · n1 음원 1위 주 수 · s1 음악방송 1위 }
+//     앨범 이름은 플레이어 앨범처럼 타이틀곡 이름
+//   n.a0 세계가 생기기 전 (예전 저장이면 이 버전 전)부터 활동하던 가수 — 그때 앨범은 기록이 없다 (지어내지 않는다). '첫 정규' 표시를 붙이지 않는다
+// s.w.wan 앨범 번호 차례 · s.w.waq 소속사 크기마다 타이틀 완성도의 이동 평균 [무소속, 소형, 중형, 대형]
+// 시장 차트 줄 (s.w.mk.S — market.js)에는 al 앨범 번호 · bi 곡 차례 · ag 만든 회사 · vp 수록곡 순수 점수 (역주행할 수 있는 곡만) · vz 역주행한 주 · vs 그때 대중 청취가 더 붙는다
+// v382에서 곡을 회사 곡 창고에서 꺼낼 때는 waDemos 하나만 바꾼다 (가수 · 회사 · 컨셉 → 실제 작곡가가 쓴 후보 곡들)
+const WAL = {
+  ear: [9, 8, 6.5, 5],                // 후보 곡을 듣는 귀의 흔들림 (무소속 · 소형 · 중형 · 대형)
+  open: [5, 9, 13, 17], nm: [0, 0, 3, 4], cp: 6, // 모이는 곡 수: 두루 받는 곡 · 이름난 작곡가 · 송캠프 (album.js ALB_SRC와 같은 값)
+  xw0: [1.5, 1, 0.7, 0.7], xwS: [1.3, 1, 1, 1], // 규모 무게에 더 곱하는 값: 소속 없는 가수 · 소속 솔로 가수
+  sd: 6.4, k: 0.35,                   // 타이틀 힘: 그날의 흔들림 · 같은 크기 회사의 평균보다 완성도가 1 높을 때마다 더하는 몫 (둘을 합친 흔들림은 예전의 7과 같다)
+  rep: 0.3,                           // 앨범 평판 (성공 +1 · 3 · 6 · 12 / 실패 -1 · 2 · 5 · 10)을 세계 회사 평판에 넣는 배수
+  hold: 6,                            // 쉬느라 이만큼 밀리면 만들던 앨범을 접는다
+};
+function waMus(n) { return !!NPC_FANM[n.f]; }
+// 만드는 회사: { k 자리 열쇠 ('' — 소속 없음), id 회사 번호, t 크기, r 평판 }
+function waAg(s, n) {
+  const k = n.ag && n.ag !== '소속 없음' && typeof wcoKeyOf === 'function' ? wcoKeyOf(n.ag) : null, id = k && k.slice(0, 3) === 'ag:' ? k.slice(3) : '';
+  if (!id || !AG[id]) return { k: '', id: '', t: 0, r: 0 };
+  const c = wcoOn(s) && s.w.C[k], t = AG[id].tier || 1;
+  return { k, id, t, r: c && c.r != null ? c.r : WCO.r0[t] };
+}
+function waFirst(n) { return !n.a0 && !(n.disc && n.disc.length); } // 첫 앨범인가
+// ── ① 기획: 규모 (플레이어가 소속된 남의 회사와 같은 함수 — 성향 · 기조 · 형편 · 최근 부진 · 남은 계약). 계약이 짧아 아무것도 못 내면 null
+function waSize(s, n, deb, at) {
+  const a = waAg(s, n);
+  return agSizeAuto(s, { ag: a.id, tier: a.t, fans: npcFans(n), debut: deb, band: n.f === 'band', H: n, mon: s.t - npcD0(s, n), flops: n.aFlops || 0, rem: n.ce != null ? n.ce - (at != null ? at : s.t) : null, xw: !a.k ? WAL.xw0 : n.f === 'solo' ? WAL.xwS : null });
+}
+// pre: 데뷔조 동안 만들어 둔 아이돌 그룹의 데뷔 앨범 (music.js idolAlbStart와 같게 — 다음 달에 나온다)
+function waPlan(s, n, pre) {
+  const deb = waFirst(n), sz = waSize(s, n, deb);
+  if (!sz) return null;
+  const w = wEnsure(s);
+  n.alb = { id: 'a' + (w.wan = (w.wan || 0) + 1).toString(36), sz, at: s.t, rel: s.t + (pre ? 1 : 1 + albSz(sz).make), w: U.int(0, 3), ag: waAg(s, n).k };
+  if (deb) n.alb.db = 1;
+  if (pre) waPick(s, n);
+  return n.alb;
+}
+// 막 데뷔한 가수
+function waDebut(s, n) { n.disc = n.disc || []; n.aFlops = 0; if (!waPlan(s, n, n.f === 'idolg')) n.anx = s.t; }
+// 일정이 없는 가수 (처음 세계 · 이 버전 전의 저장): 지난 앨범은 모르니 비우고, 다음 앨범까지의 일정을 한 주기 안의 아무 때로 흩는다
+function waInit(s, n) {
+  const mon = s.t - npcD0(s, n), band = n.f === 'band';
+  if (mon <= 1 && !n.a0) { waDebut(s, n); return; }
+  n.a0 = 1; n.disc = n.disc || []; n.aFlops = 0;
+  if (n.lastFull == null && mon >= 36 && npcFans(n) >= (band ? 3e4 : 1e5)) n.lastFull = s.t - U.int(6, 30);
+  n.lastSize = waSize(s, n, false, -1e6) || 'sg';
+  const R = albSz(n.lastSize).rest, rest = U.int(R[0], R[1]), sz = waSize(s, n, false), T = rest + 1 + albSz(sz || 'sg').make, p = U.int(1, T); // p: 지난 앨범을 낸 지 몇 달 (T — 이달에 나온다)
+  if (n.lastSize === 'full' && mon > p) n.lastFull = s.t - p;
+  if (!sz || p < rest || n.ph === 'rest') { n.anx = s.t + Math.max(1, rest - p); return; }
+  const w = wEnsure(s), q = p - rest;
+  n.alb = { id: 'a' + (w.wan = (w.wan || 0) + 1).toString(36), sz, at: s.t - q, rel: s.t - q + 1 + albSz(sz).make, w: U.int(0, 3), ag: waAg(s, n).k };
+  if (q > 0) waPick(s, n);
+}
+// ── ② 곡 (v382에서 회사 곡 창고로 바뀌는 자리): 세계의 실제 작곡가가 쓴 후보 곡 [{ r 쓴 사람의 세계 기록, q 완성도, c 컨셉, fav 더 챙겨 보는 몫 }]
+//   완성도는 플레이어 앨범의 데모곡과 같은 식 (album.js albSong: 작곡 실력 · 컨셉 숙련도 · 운, 작은 회사에는 아껴 둔 곡을 주지 않는다 · 멤버 곡은 albDemos의 'mem')
+let WA_FC = null;
+// 이름 없는 신인 대신: 작곡을 배웠지만 지금 일이 없는 세계 사람 (작곡 18~44 — npc.js msFree와 같은 조건). 한 달에 한 번 모은다
+function waNewC(s) {
+  if (!WA_FC || WA_FC.w !== s.w || WA_FC.t !== s.t) {
+    msFC(s);
+    const y = calY(s);
+    WA_FC = { w: s.w, t: s.t, L: MS_FC.L.filter(r => !s.people[r.id] && (r.st === 1 || r.st === 3) && r.sk && r.sk.compose && r.sk.compose[0] >= 18 && r.sk.compose[0] <= 44 && y - r.by >= 18 && y - r.by <= 60) };
+  }
+  return WA_FC.L;
+}
+function waCmp(s, used, nw) { // 작곡가 한 사람: nw 신인 (모자라면 명단의 작곡가)
+  const ok = r => r && !used.has(r.id) && r.st !== 2 && r.sk && r.sk.compose, A = nw ? waNewC(s) : null, M = s.w.ms.c;
+  if (A && A.length) for (let i = 0; i < 6; i++) { const r = U.pick(A); if (ok(r) && !r.sj && !r.tm && !r.ag) return r; }
+  for (let i = 0; i < 12; i++) { const r = M.length ? s.w.P[U.pick(M)] : null; if (ok(r)) return r; }
+  return null;
+}
+function waDemos(s, n, a, cs, need) {
+  const out = [], used = new Set(), CL = n.f === 'idolg' ? TRENDS : TRENDS.filter(c => CONCEPT_FIT[c] !== 'young'), cap = 40 + a.t * 10 + a.r / 8;
+  const add = (r, kind, kb) => {
+    const cm = wCmOf(r.id), best = CL.slice().sort((x, y) => cm[y] - cm[x])[0], mine = cs.slice().sort((x, y) => cm[y] - cm[x])[0];
+    const c = kind === 'open' ? (U.chance(0.5) ? U.pick(cs) : U.chance(0.6) ? best : U.pick(CL)) : kind === 'name' && U.chance(0.7) ? mine : U.pick(cs);
+    const q0 = U.clamp(r.sk.compose[0] * 0.6 + (cm[c] - 30) / 6 + U.normal(0, 7) + 4 + kb, 5, 90);
+    used.add(r.id); out.push({ r, q: Math.round(q0 > cap ? cap + (q0 - cap) * 0.3 : q0), c });
+  };
+  // 멤버가 쓴 곡: 아이돌 그룹은 작곡하는 멤버 둘까지 한 곡씩, 밴드 · 곡을 쓰는 솔로는 셋까지 여러 곡 (더 챙겨 본다)
+  const own = n.f === 'band' || n.f === 'solo', W = (n.pi || []).map(id => s.w.P[id]).filter(r => r && r.sk && r.sk.compose && r.sk.compose[0] >= 20).sort((x, y) => y.sk.compose[0] - x.sk.compose[0]).slice(0, own ? 3 : 2);
+  const per = own && W.length ? Math.ceil((need + 1) / W.length) : 1;
+  for (const r of W) for (let i = 0; i < per; i++) out.push({ r, q: Math.round(U.clamp(r.sk.compose[0] * 0.85 + U.normal(0, 7), 5, 90)), c: U.pick(cs), fav: own ? 6 : 0, me: 1 });
+  const t = a.t, pn = 0.25 + t * 0.17;
+  for (let i = Math.max(1, WAL.open[t] + U.int(-1, 1)); i > 0; i--) { const r = waCmp(s, used, !U.chance(pn)); if (!r) break; add(r, 'open', 0); }
+  //   이름난 작곡가에게 따로 (둘을 알아보고 더 잘하는 쪽) · 송캠프
+  if (t >= 2 && U.chance(t >= 3 ? 0.8 : 0.5)) for (let i = WAL.nm[t]; i > 0; i--) { const r = waCmp(s, used), r2 = waCmp(s, used), b = r && r2 && r2.sk.compose[0] > r.sk.compose[0] ? r2 : r; if (!b) break; add(b, 'name', 2); }
+  if (t >= 3 && U.chance(0.4)) for (let i = WAL.cp; i > 0; i--) { const r = waCmp(s, used, !U.chance(0.5)); if (!r) break; add(r, 'camp', 1); }
+  //   모자라면 같은 작곡가의 다른 곡까지
+  for (let i = 0; out.length < need + 2 && i < 40; i++) { const r = waCmp(s, new Set(), !U.chance(pn)); if (!r) break; add(r, 'open', 0); }
+  return out;
+}
+// 이번 앨범의 컨셉: 요즘 유행이거나 (운영 성향 — worldco.js WCO_TDB.tp), 여덟 가지 가운데 하나. '큐티' · '하이틴'은 어린 아이돌 그룹만
+function waConcept(s, n) {
+  const P = (n.pi || []).map(id => s.w.P[id]).filter(Boolean), y = calY(s), age = P.length ? P.reduce((a, r) => a + y - r.by, 0) / P.length : 25;
+  const L = TRENDS.filter(c => CONCEPT_FIT[c] !== 'young' || n.f === 'idolg' && age + 1 < 25), m = n.ag && n.ag !== '소속 없음' ? wcoTdM(s, n.ag, 'tp') : 1;
+  return L.includes(s.trend) && U.chance(Math.min(0.9, 0.35 * m)) ? s.trend : U.pick(L);
+}
+function waTitle(s, c, no) { let t = ''; const S = s.w.mk ? s.w.mk.S : []; for (let i = 0; i < 8; i++) { t = songTitle(c); if (!no.includes(t) && !S.some(e => e.n === t)) break; } return t; }
+// 곡을 정한다 (기획 한 달 뒤): 귀로 듣고 좋은 곡부터 규모만큼, 컨셉에 맞는 가장 좋은 곡이 타이틀 (album.js albNpc와 같은 차례). 후보가 모자라면 낼 수 있는 가장 큰 규모로
+function waPick(s, n) {
+  const A = n.alb, a = waAg(s, n), c = waConcept(s, n), need = albSz(A.sz).n;
+  msEnsure(s);
+  if (!msOn(s)) return false;
+  const D = waDemos(s, n, a, [c], need);
+  if (!D.length) return false; // 쓸 곡이 없으면 다음 달에 다시
+  if (D.length < need) A.sz = albSzFit(D.length, A.sz) || 'ds';
+  const L = D.map(d => ({ d, v: d.q + U.normal(0, WAL.ear[a.t]) + (d.c === c ? 10 : 0) + (d.fav || 0) })).sort((x, y) => y.v - x.v).slice(0, albSz(A.sz).n).map(x => x.d);
+  let ti = L.findIndex(d => d.c === c); if (ti < 0) { ti = 0; L[0].c = c; }
+  L.unshift(L.splice(ti, 1)[0]);
+  //   편곡 · 작사: 큰 회사는 밖에 맡긴다 (album.js albPolish와 같은 크기) — 편곡 몫은 모든 곡, 작사 몫은 타이틀만
+  const cr = msCredits(s, n, L[0].r), out = cr && U.chance([0, 0, 0.4, 0.8][a.t]), lv = (i, j) => cr && cr.by[i] ? msLv(s.w.P[cr.by[i]], j) : 50, wa = 0.25 + lv(2, 'p') * 0.02, wl = 0.25 + lv(1, 'l') * 0.015;
+  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, T = [];
+  A.c = c;
+  A.sg = L.map((d, i) => { const t = waTitle(s, d.c, T); T.push(t); return [t, d.r.id, d.r.n, Math.round(Math.min(97, d.q + (i ? da : dq))), 0, 0]; });
+  A.by = cr ? cr.by : [L[0].r.id, null, null, null];
+  //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)
+  const Q = s.w.waq = s.w.waq || [], q = A.sg[0][3], m = Q[a.t] != null ? Q[a.t] : q; Q[a.t] = Math.round((m + (q - m) * 0.04) * 100) / 100;
+  A.dq = Math.round(((cr ? cr.dq : 0) + (q - m) * WAL.k) * 100) / 100;
+  if (A.ag) A.due = wcoAlbDue(s, n, A.sz);
+  return true;
+}
+// ── ③ 이달에 나올 앨범을 미리 정한다 (npc.js npcPre — 달을 넘기는 도중에 나오는 플레이어 쪽 곡이 이달 업계 곡과도 겨루게). 돈 · 팬 · 평판은 그대로 (waRelease에서 한 번만)
+function waCb(s, n) {
+  const A = n.alb;
+  if (!A || !A.sg || A.rel > s.t || n.ph === 'rest' || A.ag && A.ag !== waAg(s, n).k) return null;
+  if (n.ce != null && n.ce <= s.t) { A.rel = s.t + 1; return null; } // 계약이 끝나는 달에는 내지 않는다 (재계약하면 다음 달에)
+  const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / NPC_F[n.f].act), rl = Object.assign({ t: s.t, w: A.w }, npcSong(n, hit, false, A.dq || 0, WAL.sd), { by: A.by });
+  return { t: s.t, hit: hit ? 1 : 0, rl, L: waRows(s, n, A, rl, hit) };
+}
+// 시장 차트에 올릴 줄들 (타이틀 · 수록곡). 수록곡: 타이틀의 순수 점수 + 0.35 × 완성도 차이, 힘은 완성도로 (music.js chartBsX). 히트는 타이틀만. 한 주도 바닥 (MKT.floor)을 못 넘는 수록곡은 올리지 않는다
+function waRows(s, n, A, rl, hit) {
+  const f = npcFans(n), rc = chartReach(f, n.ag && n.ag !== '소속 없음' ? 2 : 0), qz = p => Math.round(U.clamp((p - 70) / 20, 0, 1) * 100) / 100, w0 = mktW(rl.t, rl.w);
+  const row = (i, sp, sd, pure) => { const e = { o: n.id, a: n.n, f: n.f, n: A.sg[i][0], w0, sp: Math.round(sp), sd: Math.round(sd), q: qz(pure), al: A.id, bi: i }; if (A.ag) e.ag = A.ag; return e; };
+  const L = [row(0, hit ? Math.max(rl.sp, chartPub(rl.pu)) : rl.sp, rl.sd, rl.pu)];
+  for (let i = 1; i < A.sg.length; i++) {
+    const p = rl.pu - (hit ? 10 : 0) + CHART_BS.k * (A.sg[i][3] - A.sg[0][3]), q = qz(p), bx = chartBsX(A.sg[i][3]), e = row(i, chartPub(p) * (rc + (1 - rc) * CHART_WK.wq * q) * bx, chartFandom(f, p) * bx, p);
+    e.k = 1; if (q >= CHART_BS.vq) e.vp = Math.round(p * 10) / 10;
+    if (e.vp != null || e.sp + e.sd >= MKT.floor) L.push(e);
+  }
+  return L;
+}
+// ── ④ 발매
+function waRelease(s, n, cb) {
+  const A = n.alb, rl = cb.rl, hit = !!cb.hit, a = waAg(s, n), F0 = npcFans(n), m = NPC_FANM[n.f], band = n.f === 'band', mk = mktEnsure(s), sd = A.sg.slice(1), side = sd.length ? sd.reduce((x, g) => x + g[3], 0) / sd.length : null, tq = A.sg[0][3];
+  n.rl = rl;
+  msCredit(s, rl.by, hit);
+  for (const g of sd) msCredit(s, [g[1]], false);
+  // 차트 (market.js) — 미리 정한 줄 그대로
+  const T = cb.L[0];
+  for (const e of cb.L) { e.id = mktNewId(mk); if (e.k) e.pa = T.id; mk.S.push(e); }
+  // 앨범 평가: 곡 점수는 예전 업계 팬 식과 같은 눈금 (솔로 · 밴드는 아이돌 그룹 눈금으로 바꿔서)
+  const x = F0 / m, sc = U.clamp(rl.pu + Math.log10(1 + Math.max(400, x)) * 3.2 - CHART_K, 0, 100), R = albRes(A.sz, sc, tq, side, !!A.db, n.lastFull, s.t);
+  if (n.a0 && R.gp && R.gp.k === 'first') R.gp = { k: 'ok', m: 1, mf: 1 }; // 앞선 앨범을 모른다
+  // 팬: 는 쪽에는 소속사 크기 배수 (NPC_FAN.gu), 주는 쪽은 예전 그대로 (NPC_FAN.g)
+  const raw = fanGainRaw(sc, x, 1, starCap(n.st != null ? n.st : NPC_FAN.star, 'kr')) * m / NPC_F[n.f].act, G = myAlbGain(R, Math.round(raw > 0 ? raw * NPC_FAN.gu * tierFanM(a.t) : raw * NPC_FAN.g)), d = { gain: A.db ? Math.max(G.g, U.int(150, 800)) : G.g };
+  myAlbFlop(R, d, F0);
+  npcSetFans(n, F0 + d.gain);
+  const al = Math.round(mktNpcAlb(n, rl.pu) * myAlbSaleM(R) * (band && !a.k ? BAND_INDIE_M : 1));
+  if (G.gx > 0) npcSetFans(n, npcFans(n) + G.gx);
+  mktAlb(s, n.id, al, n.n, n.f);
+  // 기록
+  const D = { id: A.id, y: calY(s), m: calM(s) + 1, z: A.sz, c: A.c, s: A.sg, e: 0, j: 0, al, rv: 0 }, o = { title: A.sg[0][0] };
+  albMark(s, n, R, o, tq);
+  D.e = o.ev; D.j = o.jd;
+  if (a.k && A.ag) D.an = n.ag;
+  if (A.db) D.db = 1;
+  if (o.cl) D.cl = 1;
+  if (R.gp && R.gp.k === 'first') D.ff = 1;
+  if (hit) { D.h = 1; n.hitT = s.t; }
+  (n.disc = n.disc || []).push(D);
+  n.relT = s.t;
+  // 돈 · 평판 (만든 회사에 그대로 있을 때만 — 소속 없이 만든 앨범은 그 뒤 들어간 회사와 상관없다)
+  D.rv = Math.round(al * R.Z.price + Math.pow(Math.max(0, sc - 45), 2) * 10e4 * R.Z.dig);
+  if (A.ag) {
+    wcoAlbum(s, n, A.due || 0, D.rv);
+    const cnt = s.npc.L.filter(q => q.ag === n.ag && NPC_FANM[q.f]).length, rp = (albRepD(R, !!o.cl, band) + (A.db ? 1 : 0)) * WAL.rep / Math.sqrt(Math.max(1, cnt));
+    wcoEv(s, A.ag, rp, o.cl ? `${n.n} 정규 「${o.title}」 명반` : `${n.n} ${albSzName(A.sz)} 「${o.title}」 성공`);
+  }
+  // 다음 기획: 규모마다 정한 달 안에서 (플레이어와 같다) — 자주 내는 회사 · 성실한 사람은 짧은 쪽으로. 실패하면 한 달 · 거듭 실패하면 두 달 더, 크게 흥행하면 한 달 · 명반이면 두 달 당긴다 (가장 짧은 달 아래로는 안 간다)
+  const r = R.Z.rest, C = (a.k ? wcoTdM(s, n.ag, 'cb') : 1) * (n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1), u = r[0] + Math.min(r[1] - r[0], Math.floor(Math.pow(Math.random(), C) * (r[1] - r[0] + 1)));
+  n.anx = s.t + Math.max(r[0], u + (R.jd === 0 ? (n.aFlops >= 2 ? 2 : 1) : o.cl ? -2 : hit && R.jd === 2 ? -1 : 0));
+  delete n.alb;
+  // 소식 (관심 인물만 — npcNews)
+  const w = `${A.db ? '데뷔 ' : ''}${albSzName(A.sz)} 「${o.title}」`;
+  if (o.cl) npcNews(s, n, `${josa(w, '이가')} 명반으로 꼽혔다.`, true, true); else if (hit) npcNews(s, n, `${josa(w, '이가')} 크게 흥행했다.`, true, true); else npcNews(s, n, `${josa(w, '을를')} 냈다.`);
+}
+// ── 한 달 (npcMonth — 계약 · 멤버 일을 마친 뒤): 만들던 회사를 떠났으면 접고, 기획한 다음 달에 곡을 정하고, 쉬는 기간이 끝났으면 새로 기획한다
+function waMonth(s, n) {
+  if (n.ph === 'rest') return;
+  if (n.alb && n.alb.ag && n.alb.ag !== waAg(s, n).k) waDrop(s, n, U.int(1, 3));
+  const A = n.alb;
+  if (A) { if (!A.sg && s.t > A.at) { if (!waPick(s, n)) A.rel++; } return; }
+  if (n.relT === s.t || n.anx != null && s.t < n.anx) return;
+  waPlan(s, n);
+}
+// 만들던 앨범을 접는다 (회사를 옮김 · 독립 · 오래 쉼). 아직 내지 않은 제작비는 나가지 않는다
+function waDrop(s, n, d) { const A = n.alb; if (!A) return; delete n.alb; n.anx = s.t + (d || 1); if (A.sg) npcNews(s, n, '만들던 앨범을 접었다.'); }
+// 팀이 쉬는 달: 만들던 앨범이 한 달 밀린다
+function waHold(s, n) { const A = n.alb; if (!A) return; A.rel++; if (!A.sg) A.at++; A.dl = (A.dl || 0) + 1; if (A.dl >= WAL.hold) waDrop(s, n, 1); }
+// 멤버가 빠졌다: 연습 · 녹음 중이면 한두 달 밀린다
+function waMemOut(s, n) { const A = n.alb; if (!A || !A.sg) return; const S = albSz(A.sz).st; if (A.rel - s.t <= S[1] + S[2]) { const k = U.int(1, 2); A.rel += k; A.dl = (A.dl || 0) + k; } }
+// ── ⑤ 차트 (market.js mktMonth): 지난달 네 주의 순위를 앨범 기록에 적고, 발매 8주까지의 음원 몫은 만든 회사로 (타이틀 · 수록곡 모두 — 내 회사 coChartMonth와 같게. 팀이 그 회사에 있는 동안만)
+function waWk(s, N, e, r, W) {
+  if (e.m) { waCoWk(s, e, r, W); return; }
+  const n = N[e.o], D = waRec(s, e.o, e.al, N), g = D && D.s[e.bi];
+  if (g) { if (!g[4] || r < g[4]) g[4] = r; g[5]++; if (e.vz) g[6] = e.vz; if (!e.bi && r === 1) D.n1 = (D.n1 || 0) + 1; }
+  if (e.vz && W - e.w0 >= e.vz - 1 && (!e.vb || r < e.vb)) e.vb = r;
+  if (W - e.w0 >= (e.bk || CHART_WK.n) || W - e.w0 < (e.pd || 0)) return; // bk: 역주행한 옛 타이틀은 4주 · pd: 플레이어 쪽에서 이미 음원 몫을 받은 주 (waSongs)
+  const v = coWkRev(r);
+  if (D) D.rv += v;
+  if (n && e.ag && waAg(s, n).k === e.ag) wcoChart(s, n, v);
+}
+//   플레이어가 맡은 회사의 그룹이 된 팀의 곡 (waJoin): 그 그룹의 앨범 줄에 적고, 음원 몫은 그달에 모아 회사 자본금으로 (waCoPay)
+let WA_CP = null;
+function waCoWk(s, e, r, W) {
+  const t = coOn(s) ? coT(s) : null, g = t && (t.groups || []).find(x => x.wo === e.o), a = g && (g.disc || []).find(x => x.wa && x.wa.id === e.al), p = a && a.mk && a.mk.pk[e.bi];
+  if (!a) return;
+  if (p) { if (!p.bp || r < p.bp) p.bp = r; p.wn = (p.wn || 0) + 1; if (e.vz) p.vz = e.vz; if (p.ti) { a.peak = p.bp; if (r === 1) a.wa.n1 = (a.wa.n1 || 0) + 1; } }
+  if (W - e.w0 >= (e.bk || CHART_WK.n)) return;
+  const v = coWkRev(r); a.rev = (a.rev || 0) + v; WA_CP = WA_CP || new Map(); WA_CP.set(g, (WA_CP.get(g) || 0) + v);
+}
+//   플레이어 쪽 곡이 발매 8주 뒤에도 차트에 있으면 그 앨범 줄의 '차트에 든 주 수'에 더한다 (8주까지는 music.js chartBsRec). 역주행으로 다시 오른 옛 타이틀은 첫 주부터 (처음 낸 때의 주 수에 이어서)
+function waLong(s, e, r) {
+  const id = e.pa || e.id, g = e.m === 2 && e.g && coOn(s) ? (coT(s).groups || []).find(x => 'co:' + x.id === e.g) : null, a = e.m === 2 ? g && (g.disc || []).find(x => x.cid === id) : (chartWork(s, { id }) || {}).card;
+  const pk = a && a.mk && a.mk.pk, p = pk && pk.find(z => e.pa ? !z.ti && z.t === e.n : z.ti); if (p) { p.wn = (p.wn || 0) + 1; if (r === 1 && p.ti) p.n1 = (p.n1 || 0) + 1; }
+}
+function waCoPay(s) { const M = WA_CP; WA_CP = null; if (!M) return; const t = coT(s); for (const [g, v] of M) if (v > 0) ledGM(g, () => { coIn(t, v, '앨범·음원', coGF(g)); coSettle(s, t, g, v); }); }
+// 수록곡 역주행 (플레이어 수록곡과 같은 확률 · 같은 조건 — music.js chartWomP · CHART_BS.vp): 지난달 네 주를 한 번에 굴린다 — 플레이어 쪽 곡의 지난달 순위를 매기기 전에 (game.js tick). 화력 (mktPw)에는 난수가 없다
+function waVz(s) {
+  if (!mktOn(s) || s.w.mk.vt === s.t) return;
+  s.w.mk.vt = s.t;
+  const W0 = mktW(s.t, 0) - 4;
+  for (const e of s.w.mk.S) {
+    if (e.vp == null || e.vz || W0 + 3 <= e.w0 || W0 - e.w0 >= CHART_WK.n) continue;
+    const n = npcBy(s, e.o), g = !n && e.m === 2 && coOn(s) ? (coT(s).groups || []).find(x => x.wo === e.o) : null; if (!n && !g) continue;
+    const f = n ? npcFans(n) : coGFans(g), tr = !n || n.ag && n.ag !== '소속 없음' ? 2 : 0, x = { w2: 1, wk: [], wom: CHART_WK.wq * e.q, pot: chartPub(e.vp), q: e.q };
+    for (let i = Math.max(1, W0 - e.w0); i < CHART_WK.n && i < W0 + 4 - e.w0; i++) {
+      x.wk.length = i;
+      if (!U.chance(chartWomP(x, f, tr) * CHART_BS.vp)) continue;
+      const rc = chartReach(f, tr), w = Math.min(1, x.wom + U.fl(CHART_VZ.lo, CHART_VZ.hi));
+      e.vz = i + 1; e.vs = Math.max(0, Math.round(chartPub(e.vp) * (rc + (1 - rc) * w)) - e.sp); // 대중 청취의 완성도 배수가 풀린다
+      break;
+    }
+  }
+}
+// 역주행한 수록곡의 소식 (그달 순위까지 적은 뒤 — 관심 인물만)
+function waVzNews(s, N) { for (const e of s.w.mk.S) if (e.vb && !e.vn) { e.vn = 1; if (N[e.o]) npcNews(s, N[e.o], `${josa(`수록곡 「${e.n}」`, '이가')} 입소문을 타고 ${e.vb}위까지 올랐다.`, true, true); } }
+// 이번 앨범이 음악방송에서 1위를 했다 (market.js mktShows)
+function waWin(s, e, N) { const D = e.al && waRec(s, e.o, e.al, N); if (D) D.s1 = (D.s1 || 0) + 1; }
+// ── ⑥ 회사가 바뀔 때 (플레이어가 회사를 맡거나 레이블로 영입할 때 · 물러나거나 계약이 끝날 때 · 자녀에게 넘길 때): 앨범 목록 · 만들던 앨범 · 차트에 남은 곡이 이어진다
+// 세계 앨범 → 회사 앨범 줄 (company.js g.disc). 제작 과정은 모르니 실린 곡만 (mk.wd — album.js albStepsHTML). wa: 세계 기록에만 있는 값
+function waToCo(s, D) {
+  const pk = D.s.map((g, i) => ({ t: g[0], by: g[2], c: D.c, ti: i ? 0 : 1, cid: g[1] || undefined, q: g[3], bp: g[4] || 0, wn: g[5] || 0, vz: g[6] || undefined })), T = pk[0];
+  return { y: D.y, title: T.t, c: D.c, sc: 0, q: T.q, peak: T.bp || null, mine: false, card: null, mk: { wd: 1, boss: '', cs: [D.c], src: [], n: pk.length, k: pk.length, sz: D.z, pk, arr: '', lyr: '' }, sz: D.z, at: D.m ? s.t - ((calY(s) - D.y) * 12 + calM(s) + 1 - D.m) : undefined, ev: D.e, jd: D.j, al: D.al || 0, due: 0, rev: Math.round(D.rv || 0), ff: D.ff, cl: D.cl, wa: { id: D.id, m: D.m, an: D.an, db: D.db, h: D.h, n1: D.n1, s1: D.s1 } };
+}
+// 회사 앨범 줄의 곡 카드 (그룹 관리 · 회의 창): 업계에서 낸 앨범은 결과 카드가 없어 제목 · 순위 · 실린 곡만
+function waCard(a) { return a && (a.card || (a.mk && a.mk.wd ? { t: a.title, c: a.c, y: a.y, peak: a.peak, mk: a.mk } : null)); }
+// 회사 앨범 줄 (또는 플레이어 작품의 결과 카드) → 세계 앨범. 곡 이름을 모르는 예전 앨범은 null (지어내지 않는다). 타이틀이 맨 앞 (waIx), '나'라고 적힌 작곡가는 플레이어 이름으로
+function waOwn(s, p) { return p.by === '나' ? [s.me, me(s).name] : [p.cid || '', p.by]; }
+function waPk(pk) { return pk.slice().sort((p, q) => (q.ti || 0) - (p.ti || 0)); }
+function waIx(pk, i) { const T = pk.findIndex(p => p.ti); return i === T ? 0 : i < T ? i + 1 : i; } // 제작 기록의 곡 차례 → 세계 앨범의 곡 차례
+function waFromCo(s, a, an) {
+  const pk = a && a.mk && a.mk.pk; if (!pk || !pk.length) return null;
+  const x = a.wa || {}, L = waPk(pk), T = L[0], w = wEnsure(s), D = { id: x.id || 'a' + (w.wan = (w.wan || 0) + 1).toString(36), y: a.y, m: x.m != null ? x.m : a.at != null ? ymOfT(s, a.at).m : 0, z: albSzK(a.sz), c: a.c || (T.c || ''), s: L.map((p, i) => { const g = [p.t, ...waOwn(s, p), Math.round(p.q || 0), (i ? p.bp : p.bp || a.peak) || 0, p.wn || 0]; if (p.vz) g[6] = p.vz; return g; }), e: Math.round(a.ev || 0), j: a.jd != null ? a.jd : 1, al: Math.round(a.al || 0), rv: Math.round(a.rev || 0) };
+  if (x.id ? x.an : an) D.an = x.id ? x.an : an;
+  for (const k of ['db', 'h', 'n1', 's1']) if (x[k]) D[k] = x[k];
+  if (!x.id) { if (T.n1) D.n1 = T.n1; if (a.card && a.card.wins) D.s1 = a.card.wins; } // 음원 1위 주 수 · 음악방송 1위
+  if (a.ff) D.ff = 1;
+  if (a.cl) D.cl = 1;
+  return D;
+}
+// 플레이어 쪽에서 만들던 앨범 (곡이 정해진 것) → 업계에서 만드는 앨범. o: { sz 규모, c 컨셉, rel 나올 달, due 제작비 }
+function waAlbOn(s, n, pk, o) {
+  const w = wEnsure(s), a = waAg(s, n), Q = (w.waq || [])[a.t], A = n.alb = { id: 'a' + (w.wan = (w.wan || 0) + 1).toString(36), sz: albSzK(o.sz), at: s.t - 1, rel: Math.max(o.rel, s.t + 1), w: U.int(0, 3), ag: a.k, c: o.c, sg: waPk(pk).map(p => [p.t, ...waOwn(s, p), Math.round(p.q || 0), 0, 0]) };
+  if (waFirst(n)) A.db = 1;
+  A.by = [A.sg[0][1] || null, null, null, null]; A.dq = Math.round((Q != null ? A.sg[0][3] - Q : 0) * WAL.k * 100) / 100;
+  if (A.ag) A.due = o.due || 0;
+}
+// 차트에 남아 있는 플레이어 쪽 곡 → 업계 곡 (남은 주는 지금까지의 화력 식에서 주마다의 흔들림만 빠진다). EL: 곡 기록 (s.chart · s.cochart), M: 곡 열쇠 → [세계 앨범, 제작 기록의 곡들], key: 그해 성적의 열쇠 (이 열쇠의 곡은 8주가 지났어도 함께)
+function waSongs(s, n, EL, M, key) {
+  if (!mktOn(s)) return;
+  const mk = s.w.mk, ag = waAg(s, n).k, E = {};
+  for (const e of EL) { E[e.id] = [e, e]; for (const b of e.bs || []) E[b.id] = [b, e]; }
+  for (const x of mk.S) {
+    const H = E[x.id], K = M[x.pa || x.id];
+    if (!H && (!x.g || x.g !== key)) continue;
+    if (H && x.p && !H[1].bk) {
+      const [b, e] = H, m = b.pa ? b.bx : 1, f = npcFans(n) * chartFanM(b), rc = chartReach(f, chartNow(s, e).tier), pub = w => b.pot * (rc + (1 - rc) * w);
+      x.sp = Math.round(pub(b.vz ? CHART_WK.wq * b.q : b.wom || 0) * m); x.sd = Math.round(chartFandom(f, b.pure) * m); x.q = Math.round((b.q || 0) * 100) / 100;
+      if (b.vz) { x.vz = b.vz; x.vs = Math.max(0, Math.round(pub(b.wom || 0)) - x.sp); x.vb = b.best || 0; x.vn = 1; } // 역주행한 수록곡은 대중 청취의 완성도 배수가 풀린 그대로
+      delete x.p;
+    }
+    if (H) x.pd = H[1].wk.length; // 이미 음원 몫을 받은 주 (waWk)
+    if (K) {
+      const b = H && H[0], i = !x.pa ? 0 : b && b.bi != null ? waIx(K[1], b.bi) : K[0].s.findIndex((g, i) => i && g[0] === x.n), g = K[0].s[i];
+      if (g) { x.al = K[0].id; x.bi = i; if (ag) x.ag = ag; if (!x.bk) g[5] = x.wn || 0; if (!i && !x.bk) { if (x.n1) K[0].n1 = x.n1; else delete K[0].n1; } } // 주 수는 차트가 센 만큼 (이달 주는 다음 달에 센다). 역주행으로 다시 오른 줄은 제작 기록의 값 그대로 (waLong이 이어서 센 것)
+    }
+    x.o = n.id; x.a = n.n; x.f = n.f; for (const k of ['m', 'g', 'j']) delete x[k];
+  }
+  if (key) waYr(mk, key, n.id);
+}
+// 업계 팀이 플레이어 회사의 그룹 g가 된다 (company.js hireSeedGroup · label.js lbSign — 업계 목록에서 빠지기 전에)
+function waJoin(s, n, g) {
+  g.wo = n.id; if (n.a0 || !n.disc) g.wa0 = 1; else if (waFirst(n)) g.wdb = 1; // wdb: 데뷔작을 아직 안 냈다 (company.js coAlbum)
+  if (n.disc) g.disc = n.disc.map(D => waToCo(s, D));
+  if (!n.a0 && n.disc) g.cbCount = n.disc.length;
+  g.lastFull = n.lastFull != null ? n.lastFull : null; g.lastSize = n.lastSize; g.flops = n.aFlops || 0; if (n.relT != null) g.relT = n.relT;
+  // 만들던 앨범: 곡이 정해졌으면 그 곡 그대로 나오는 달에, 아직이면 다음 달 회의부터
+  const A = n.alb;
+  if (A && A.sg) {
+    const D = { c: A.c, z: A.sz, s: A.sg, y: calY(s) }, o = waToCo(s, D), dl = Math.max(1, A.rel - s.t), sd = A.sg.slice(1);
+    g.nextCb = 99; g.cbQ = false; g.rel = s.t + dl; g.relN = albSz(A.sz).make; g.relSz = A.sz;
+    queueEv(s, 'co_res', dl, { gid: g.id, mine: false, c: A.c, title: A.sg[0][0], q: A.sg[0][3], price: 0, cid: A.sg[0][1] || null, side: sd.length ? sd.reduce((a, x) => a + x[3], 0) / sd.length : null, due: A.due || 0, sz: A.sz, sub: [], mk: o.mk }, true);
+  } else g.nextCb = Math.max(1, n.anx != null && !A ? n.anx - s.t : 1);
+  // 차트에 남아 있는 곡: 이제 회사 곡으로 (그 앨범 기록 · 음원 몫은 waWk)
+  if (mktOn(s)) { const mk = s.w.mk; for (const e of mk.S) if (e.o === n.id && !e.m) { e.m = 2; e.g = 'co:' + g.id; e.j = g.kind === 'band' ? 'band' : 'idol'; } waYr(mk, n.id, 'co:' + g.id); }
+  delete n.disc; delete n.alb; // 끝난 활동 기록에는 남기지 않는다 (앨범 목록은 팀과 함께 간다)
+}
+// 그해 성적 (가요 시상식 — mk.yr)의 열쇠를 바꾼다
+function waYr(mk, k0, k1) { const yr = mk.yr; if (!yr) return; for (const k of ['D', 'A']) if (yr[k][k0]) { yr[k][k1] = (yr[k][k1] || 0) + yr[k][k0]; delete yr[k][k0]; } if (yr.M[k0]) { yr.M[k1] = yr.M[k0]; delete yr.M[k0]; } }
+// 플레이어 회사의 그룹 g가 업계 목록으로 돌아간다 (company.js coNpcBack). co: 같은 회사에 남는가 (CEO에서 물러남) — 만들던 앨범을 그 회사가 이어서 낸다
+function waLeave(s, g, n, co) {
+  const t = coT(s), M = {}, L = g.disc || [];
+  n.disc = [];
+  for (const a of L) { const D = waFromCo(s, a, t ? g.lf && typeof coFName === 'function' ? coFName(t, 'label') : t.name : ''); if (!D) continue; n.disc.push(D); if (a.cid) M[a.cid] = [D, a.mk.pk]; }
+  if (waOld(g) || n.disc.length < L.length) n.a0 = 1;
+  n.lastFull = g.lastFull != null ? g.lastFull : undefined; n.lastSize = g.lastSize; n.aFlops = g.flops || 0; if (g.relT != null) n.relT = g.relT;
+  const q = co && s.queue.find(x => x.id === 'co_res' && x.d && x.d.gid === g.id), d = q && q.d, pk = d && d.mk && d.mk.pk;
+  if (pk && pk.length) { waAlbOn(s, n, pk, { sz: d.sz, c: d.c, rel: q.at, due: d.due }); s.queue = s.queue.filter(z => z !== q); }
+  else n.anx = s.t + Math.max(1, g.nextCb > 0 && g.nextCb < 90 ? g.nextCb : 1);
+  waSongs(s, n, (s.cochart || []).filter(e => e && e.co === g.id), M, 'co:' + g.id);
+  if (s.cochart) s.cochart = s.cochart.filter(e => !e || e.co !== g.id);
+}
+// 우리가 모르는 앨범이 앞에 있는 그룹인가 (세계가 생기기 전부터 활동했다) — '첫 정규'라고 하지 않는다
+function waOld(g) { return !!g.wa0 || (g.cbCount || 0) > (g.disc || []).length; }
+function waGap(g, gp) { return gp && gp.k === 'first' && waOld(g) ? { k: 'ok', m: 1, mf: 1 } : gp; }
+// 플레이어가 하던 음악 활동이 업계 인물이 된다 (npc.js wMeOut — 자녀에게 넘길 때): 이 활동으로 낸 앨범 (작품 기록의 결과 카드) · 만들던 앨범 · 차트에 남은 곡을 그대로
+function waFromMe(s, n, id) {
+  const TY = { idol: ['데뷔 앨범', '앨범'], band: ['밴드 싱글'], solo: ['싱글'] }[id], t = s.tracks[id], H = id === 'idol' ? t.g : id === 'band' ? t.b : t, by = id === 'idol' ? [t.g.name] : id === 'band' ? [`「${t.b.name}」`] : null, M = {};
+  if (!TY) return;
+  n.disc = []; let un = 0;
+  for (const w of s.works) {
+    if (!TY.includes(w.type) || by && !by.includes(w.by)) continue;
+    const c = w.card, D = waFromCo(s, { y: w.y, c: c && c.c, sz: w.sz, ev: w.ev, jd: w.jd, al: w.al, rev: (w.al || 0) * albSz(w.sz).price + (c && c.mk && c.mk.pk || []).reduce((a, p) => a + (p.ti ? p.tr || 0 : p.rev || 0), 0), ff: w.ff, cl: w.cl, peak: c && c.peak, card: c, mk: c && c.mk }, '');
+    if (D) { n.disc.push(D); if (c.cid) M[c.cid] = [D, c.mk.pk]; } else un = 1;
+  }
+  if (un) n.a0 = 1; else if (n.disc.length) n.disc[0].db = 1;
+  if (H) { n.lastFull = H.lastFull != null ? H.lastFull : undefined; n.lastSize = H.lastSize; n.aFlops = H.aFlops || 0; if (H.relT != null) n.relT = H.relT; }
+  const Q = { idol: ['idol_cbres'], band: ['band_relres', 'band_arr'], solo: ['solo_relres'] }[id], q = s.queue.find(x => Q.includes(x.id) && x.d && x.d.a && x.d.a.mk && x.d.a.mk.pk && x.d.a.mk.pk.length && (!x.d.ag || x.d.ag === t.ag));
+  if (q) { const a = q.d.a; waAlbOn(s, n, a.mk.pk, { sz: a.sz, c: q.d.c || a.c, rel: q.at + (q.id === 'band_arr' ? a.sz ? albSz(a.sz).make : 2 : 0), due: n.ag && n.ag !== '소속 없음' ? wcoAlbDue(s, n, albSzK(a.sz)) : 0 }); }
+  else n.anx = s.t + U.int(1, 3);
+  waSongs(s, n, (s.chart || []).filter(e => e && e.job === id && !e.pj && chartNow(s, e).on), M, 'me:' + id);
+}
+// 업계로 복귀하는 사람이 같은 분야로 돌아오면 (npc.js wJobNpc) 지난 앨범이 이어진다. E: 끝난 활동 기록 (s.w.T)
+function waBack(s, n, E) {
+  if (!E || E.f !== n.f) return;
+  if (E.disc) { n.disc = E.disc; delete E.disc; }
+  for (const k of ['lastFull', 'lastSize', 'relT', 'a0']) if (E[k] != null) n[k] = E[k];
+  if (!(n.disc && n.disc.length)) n.a0 = 1;
+  n.aFlops = 0; n.anx = s.t;
+}
+// 자녀에게 넘길 때 달 번호를 D만큼 옮긴다 (npc.js npcCarry)
+function waCarry(n, D) {
+  for (const k of ['anx', 'lastFull', 'relT']) if (typeof n[k] === 'number') n[k] += D;
+  if (n.alb) { n.alb.at += D; n.alb.rel += D; }
+  if (n.cb && n.cb.L) for (const e of n.cb.L) e.w0 += D * 4;
+}
+// 맞대결 (npc.js npcClashTick): 만들던 앨범을 at달에 맞춘다 — 두 달까지 미루고, 녹음 중이면 한 달 당긴다
+function waMeet(s, n, at) {
+  const A = n.alb; if (!A || A.rel === at || n.ph === 'rest') return;
+  if (A.rel < at && at - A.rel <= 2) { A.dl = (A.dl || 0) + at - A.rel; A.rel = at; }
+  else if (A.sg && A.rel === at + 1 && A.rel - s.t <= albSz(A.sz).st[2] + 1 && at > s.t) A.rel = at;
+}
+// ── 기록 찾기 · 데뷔 팬
+// 앨범 번호로 낸 앨범 (활동이 끝난 가수면 세계의 끝난 활동 기록에서)
+function waRec(s, o, al, N) { const n = N ? N[o] : npcBy(s, o), L = n && n.disc || (s.w.T[o] || {}).disc; if (L) for (let i = L.length - 1; i >= 0; i--) if (L[i].id === al) return L[i]; return null; }
+// 세계 신인의 데뷔 팬 (music.js TIER_DEB_F · debFanM — 플레이어 그룹과 같은 표. 솔로 가수는 표가 없어 예전 그대로)
+function waDebF(s, n) {
+  if (n.f !== 'idolg' && n.f !== 'band') return;
+  const band = n.f === 'band', P = (n.pi || []).map(id => { const p = s.people[id], r = s.w.P[id]; return p || (r && r.tl ? { tal: wTalR(s, r), prd: r.prd } : null); });
+  npcSetFans(n, Math.round(tierDebF(waAg(s, n).t, band) * debFanM(P)) + (band ? U.int(100, 800) : U.int(300, 2000)));
+}
+// ── ⑦ 화면: 검색 창 가수 카드의 '앨범' 탭 (search.js srNHTML) · 음악 기획사 카드의 앨범 줄 (worldco.js wcoCardHTML)
+// 만들고 있는 앨범 한 줄: 규모 · 단계 · 나올 달
+function waMakeT(s, n) {
+  const A = n.alb; if (!A) return '';
+  const k = Math.max(1, A.rel - s.t);
+  return `${A.db ? '데뷔 ' : ''}${albSz(A.sz).name} · ${n.ph === 'rest' ? '활동 중단' : A.sg ? albStepW(A.sz, k) : '기획 중'} · ${k === 1 ? '다음 달' : `${albMonW(k)} 뒤`} 발매`;
+}
+// 최고 순위: 앨범 기록은 달이 끝나야 적히므로 이번 주 차트 (market.js mktChartHTML과 같은 주)의 순위도 함께 본다. 이달에 나와 아직 차트에 안 든 곡은 '-'
+function waBest(s) {
+  const M = {}, now = calY(s) * 12 + calM(s) + 1;
+  if (mktOn(s)) for (const x of mktChart(s, mktNowW(s))) if (x.e.al && !x.e.m) M[x.e.al + ':' + (x.e.bi || 0)] = x.r;
+  const best = (D, i) => { const r = Math.min(D.s[i][4] || 999, M[D.id + ':' + i] || 999); return r < 999 ? r : 0; };
+  return { best, t: (D, i, w) => { const r = best(D, i); return r ? `${w || ''}${r}위` : D.y * 12 + D.m === now ? '-' : '100위 밖'; } };
+}
+// 앨범 목록 (최근 것부터). 줄을 누르면 실린 곡 (UI.waO — 펼친 앨범 번호)
+function waTabHTML(s, n) {
+  const L = n.disc || [], N = {}, M = waMakeT(s, n), B = waBest(s); let k = 0;
+  for (const D of L) if (D.z === 'full') N[D.id] = n.a0 ? '정규' : `정규 ${++k}집`;
+  const tag = t => `<i class="mkc-k">${t}</i>`, row = D => {
+    const on = UI.waO === D.id, T = [D.db ? '데뷔' : '', D.ff ? '첫 정규' : '', D.cl ? '명반' : '', D.s.some(g => g[6]) ? '역주행' : ''].filter(Boolean).map(tag).join(''), c = D.s.filter((g, i) => i && B.best(D, i)).length;
+    return `<tr class="has-card${on ? ' wa-on' : ''}" data-wao="${U.esc(D.id)}"><td>${D.y}년${D.m ? ` ${D.m}월` : ''}</td><td>${N[D.id] || albSz(D.z).name}</td><td>「${U.esc(D.s[0][0])}」${T}</td><td>${B.t(D, 0)}</td><td>${c ? `${c}곡` : '-'}</td><td>${D.al ? `${D.al.toLocaleString()}장` : '-'}</td></tr>` + (on ? `<tr class="wa-d"><td colspan="6"><table class="list"><tr><th>곡</th><th>작곡</th><th>최고</th><th>차트</th></tr>${D.s.map((g, i) => `<tr><td>${i ? '' : `${tag('타이틀')} `}「${U.esc(g[0])}」${g[6] ? tag('역주행') : ''}</td><td>${U.esc(g[2] || '-')}</td><td>${B.t(D, i)}</td><td>${g[5] ? `${g[5]}주` : '-'}</td></tr>`).join('')}</table></td></tr>` : '');
+  };
+  return (M ? srSec('만드는 중') + `<p class="sr-p">${U.esc(M)}</p>` : '') + srSec('앨범', L.length) + (L.length ? `<table class="list wa-t"><tr><th>발매</th><th>규모</th><th>제목</th><th>타이틀</th><th>수록 차트인</th><th>판매</th></tr>${L.slice().reverse().map(row).join('')}</table>` : `<p class="sr-p">${n.a0 || !n.disc ? '기록이 없다.' : '아직 없다.'}</p>`);
+}
+// 음악 기획사 카드: 만드는 앨범 (나올 달이 가까운 셋) · 최근에 나온 앨범 (넷)
+function waCoHTML(s, name) {
+  if (!npcOn(s)) return '';
+  const N = s.npc.L.filter(n => n.ag === name && NPC_FANM[n.f]), M = N.filter(n => n.alb && n.alb.ag && n.ph !== 'rest').sort((a, b) => a.alb.rel - b.alb.rel).slice(0, 3), Z = [], B = waBest(s);
+  for (const n of N) for (const D of (n.disc || []).slice(-3)) if (D.an === name) Z.push([D.y * 12 + D.m, n, D]);
+  Z.sort((a, b) => b[0] - a[0]);
+  return (M.length ? srSec('만드는 앨범') + infoTable(M.map(n => [n.n, waMakeT(s, n)])) : '') + (Z.length ? srSec('최근 앨범') + infoTable(Z.slice(0, 4).map(([, n, D]) => [`${D.y}년 ${D.m}월`, `${n.n} 「${D.s[0][0]}」 · ${albSz(D.z).name} · ${B.t(D, 0, '최고 ')}`])) : '');
+}
+// v381: 백과사전 '세계 가수의 앨범' (아이돌 · 솔로 가수 · 밴드 멤버 · 내 회사 — ui.js)
+const WAL_SD = [
+  ['앨범 만들기', '업계의 아이돌 그룹 · 솔로 가수 · 밴드도 플레이어와 같은 규칙으로 앨범을 만든다. 규모 (디지털 싱글 · 싱글 · 미니 · 정규)를 정하고, 한 달 뒤 곡을 고르고, 편곡 · 작사와 연습, 녹음을 거쳐 기획부터 5 · 5 · 6 · 7달 만에 낸다. 아이돌 그룹의 데뷔 앨범은 데뷔조 동안 만들어 둬 데뷔한 다음 달에 나온다'],
+  ['규모', '플레이어가 소속된 회사처럼 소속사의 크기 · 운영 성향 · 형편, 팬 수, 마지막 정규에서 지난 달, 최근 부진, 남은 계약을 보고 정한다. 소속 없는 가수와 솔로 가수는 디지털 싱글을 더 자주 낸다'],
+  ['쉬는 기간', '디지털 싱글 1달 · 싱글 1~3달 · 미니 2~4달 · 정규 4~7달 뒤에 다음 앨범을 기획한다 (플레이어와 같다). 자주 내는 회사 · 성실한 사람은 짧은 쪽, 드물게 내는 회사 · 조용한 사람은 긴 쪽이 많다. 실패하면 한두 달 더 쉬고, 크게 흥행하거나 명반이면 앞당긴다'],
+  ['곡', '실린 곡은 모두 세계에 있는 작곡가가 쓴 곡이다. 큰 회사일수록 곡이 많이 모이고 이름난 작곡가의 곡이 자주 온다. 밴드와 곡을 쓰는 가수는 자기 곡을 먼저 본다. 완성도는 플레이어가 받는 데모곡과 같은 식이다'],
+  ['성적 · 팬', '앨범 평가 · 실물 판매 · 정규 간격 · 명반 · 실패하면 떠나는 팬은 플레이어 앨범과 같다. 느는 팬은 소속사 크기에 따라 다르다 (소속 없음 0.55 · 소형 0.6 · 중형 1 · 대형 2.4배). 데뷔 때 팬도 회사 크기와 멤버의 외모 · 스타성으로 정해진다'],
+  ['수록곡 차트', '수록곡도 한 곡씩 음원 차트에서 겨룬다. 힘은 그 곡 완성도로 정해지고 (플레이어 수록곡과 같다), 팬이 적은 가수의 아주 좋은 수록곡은 드물게 입소문을 타 역주행한다'],
+  ['소속사의 돈 · 평판', '제작비는 발매 때 나가고, 실물 · 음원과 8주 동안의 차트 몫이 들어온다. 팀이 앨범을 만든 회사에 있는 동안만이다. 앨범이 성공하면 회사 평판이 오르고 실패하면 내린다 (정규가 가장 크다)'],
+  ['밀리거나 접는 앨범', '팀이 활동을 쉬면 쉬는 만큼 밀리고 여섯 달이 밀리면 접는다. 연습 · 녹음 중에 멤버가 떠나면 한두 달 밀린다. 회사를 옮기면 그 회사가 만들던 앨범은 나오지 않는다. 소속 없이 만들던 앨범은 회사에 들어가도 나온다'],
+  ['맞대결', '상대가 만들던 앨범이 있으면 플레이어의 곡이 나오는 달에 맞춰 두 달까지 미루거나 한 달 당긴다. 그래도 안 맞으면 다음 곡까지 기다린다'],
+  ['앨범 기록', '검색에서 가수를 찾아 \'앨범\' 탭을 열면 그 가수가 낸 앨범과 실린 곡, 작곡가, 차트 성적이 나온다. 회사를 맡거나 레이블로 영입하면 앨범 기록과 만들던 앨범이 그대로 따라온다. 세계가 시작되기 전에 낸 앨범은 기록이 없다'],
+];

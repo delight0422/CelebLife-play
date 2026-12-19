@@ -1774,6 +1774,7 @@ function tick(s) {
   uniMonth(s);
   livingMoney(s);
   // v380: 네 목록 (내 곡 · 내 회사 곡 · 참여곡 · 곁가지 곡)과 수록곡의 이달 치 화력을 먼저 모두 굴려 시장 차트에 적는다 — 같은 주에 겹친 곡끼리 실제 값으로 겨룬다 (music.js chartPreOpen)
+  if (typeof waVz === 'function') waVz(s); // v381: 세계 수록곡의 역주행도 순위를 매기기 전에 (walbum.js)
   const chPre = typeof chartPreOpen === 'function' && chartPreOpen(s, [s.chart, typeof coOn === 'function' && coOn(s) ? s.cochart : null, s.wchart, s.schart]);
   try {
   if (typeof chartMonth === 'function') chartMonth(s); // v271: 진행 중인 내 곡의 주별 음원 차트 · 음원 몫 (music.js — 군 복무 중에도 돈다)

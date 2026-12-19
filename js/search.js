@@ -241,7 +241,10 @@ function srNHTML(s, id) {
   //   v352: 지금 맡은 광고 (worldco.js wcoJobsMonth — 업계 배우 · 예능인 · 성우 · 모델)
   const ad = n.ad && typeof wcoAdLine === 'function' ? wcoAdLine(n.ad) : '';
   if (ad) R.push(['광고 모델', ad]);
-  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>` + infoTable(R);
+  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>`;
+  //   v381: 가수 · 팀은 '소개' · '앨범' 두 탭 (walbum.js waTabHTML). UI.srCt 'a' 앨범
+  if (NPC_FANM[n.f]) { const al = UI.srCt === 'a'; h += `<div class="ap-row pf-tabs">${[['c', '소개'], ['a', '앨범']].map(([x, t]) => `<button type="button" class="ap-tab${(al ? 'a' : 'c') === x ? ' on' : ''}" data-srct="${x}">${t}</button>`).join('')}</div>`; if (al) return h + waTabHTML(s, n) + `</div>`; }
+  h += infoTable(R);
   const M = (n.pi || []).filter(pid => (s.people && s.people[pid]) || srRec(s, pid));
   if (M.length) h += srSec(F.team ? '멤버' : '사람', M.length) + `<div class="pbn-list">${M.map(pid => srPRow(s, pid)).join('')}</div>`;
   //   v316: 최근 곡을 만든 사람 (작곡 · 작사 · 프로듀서 · 안무 — npc.js msCredits)
@@ -452,12 +455,13 @@ document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)
   const pb = e.target && e.target.closest ? e.target.closest('[data-panel="search"]') : null;
   if (pb) { UI.srSt = []; UI.srAp = false; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length) srFocus(); }, 0); return; }
-  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-src],[data-srback],[data-srct]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-src],[data-srback],[data-srct],[data-wao]') : null;
   if (!t || !S) return;
   const d = t.dataset;
   //   v363: 구직활동 회사 창의 사람 · 회사 카드 → 검색 창 (UI.srAp — 첫 카드에서 돌아가면 구직활동 회사 창으로)
   if (UI.overlay === 'applyjob' && UI.apCard && (d.srp != null || d.srn != null || d.srs != null || d.src != null)) { UI.srSt = [{ k: 'c', id: UI.apCard }]; UI.srAp = true; UI.overlay = 'search'; }
   if (UI.overlay !== 'search') return;
+  if (d.wao) { UI.waO = UI.waO === d.wao ? null : d.wao; const c = document.getElementById('pcard'), y = c ? c.scrollTop : 0; renderPanel(); const c2 = document.getElementById('pcard'); if (c2) c2.scrollTop = y; return; } // v381: 앨범 한 줄 펼치기
   if (d.srback != null && UI.srAp && (UI.srSt || []).length <= 2) { UI.srSt = []; UI.srAp = false; UI.overlay = 'applyjob'; renderPanel(); return; }
   if (d.srcat) { UI.srCat = d.srcat; UI.srSt = []; }
   else if (d.srct) UI.srCt = d.srct;

@@ -661,8 +661,8 @@ function chartStart(s, o) {
   if (o.bk) { e.bk = 1; e.n = CHART_BACK.n; e.mk = [{ i: 0, k: 'b' }]; }
   // v277: 새 곡은 둘째 주가 고점인 모양으로 돈다 (e.w2). 곡이 좋은 만큼의 입소문은 처음부터 들어 있다
   else { e.w2 = 1; e.wom = CHART_WK.wq * e.q; }
-  // v380: 수록곡 (o.side { mk 제작 기록, sk 규모, lowB 수록곡이 부실한가, rv 순위 → 한 주 음원 매출 }) — 타이틀보다 먼저 화력을 적고 (타이틀 순위도 수록곡을 센다), 타이틀을 올린 뒤 순위를 매긴다. 수록곡은 이 줄 안 e.bs (v374에는 회사 앨범만 · company.js coAlbum)
-  const BS = o.side ? chartBsMake(e, o.side, o.sc, o.side.sk, o.side.lowB, o.fans) : null;
+  // v380: 수록곡 (o.side { mk 제작 기록, rv 순위 → 한 주 음원 매출 }) — 타이틀보다 먼저 화력을 적고 (타이틀 순위도 수록곡을 센다), 타이틀을 올린 뒤 순위를 매긴다. 수록곡은 이 줄 안 e.bs (v374에는 회사 앨범만 · company.js coAlbum)
+  const BS = o.side ? chartBsMake(e, o.side, o.sc, o.fans) : null;
   if (BS) BS.forEach(b => chartBsReg(s, b, 1, o.fans, e.tier));
   // v329: 첫 주 순위도 그 주 차트의 실제 곡들 사이에서의 자리다 (market.js mktRank · mktMine)
   const w = chartWkPw(e, o.fans, e.tier), mr = mktRank(s, Math.round(w.pw), mktW(e.t0, 0), e.id), peak = mr.r, by = mr.by;
@@ -690,23 +690,28 @@ function chartStart(s, o) {
 // ───── v374 · v380: 수록곡 차트 (기획-v374.md · 기획-v380.md — 사용자 2026-12-17 네 번째 답 2 "추천대로" · 2026-12-18 "드물게 넣기") ─────
 //   싱글 · 미니 · 정규의 수록곡도 음원 차트에서 겨룬다. 수록곡은 부모 타이틀 차트 줄 안 (e.bs)에 둔다 — 흥행 판정 · 음악방송 · 1위 평판 · 화제 표시 · 그래프 같은 타이틀용 처리가 붙지 않게
 //   v374: 내 회사 그룹 · 레이블 음악가 (company.js coAlbum · coChartMonth). v380: 내가 무대에 서는 앨범도 (내 아이돌 그룹 · 솔로 · 밴드 · 프로젝트 그룹 — chartMonth)
-//   점수 = 앨범 점수 + 0.35 × (그 곡 완성도 − 타이틀 완성도). 대중 청취 · 팬덤 화력에 규모 배수 bx (싱글 0.5 · 미니 0.58 · 정규 0.65, 수록곡 평균이 35 아래면 그 절반)
+//   점수 = 앨범 점수 + 0.35 × (그 곡 완성도 − 타이틀 완성도). 대중 청취 · 팬덤 화력에 그 곡 완성도로 정한 힘 (chartBsX)을 곱한다
+//   v381: 힘 = 0.02 + 0.68 × ((완성도 − 40) / 42)^3.5 — 40 아래 0.02 · 60 0.07 · 66 0.15 · 70 0.23 · 75 0.38 · 80 0.59 · 82부터 0.70. 세계 가수의 수록곡도 같은 식 (walbum.js)
+//     사용자 2026-12-19: "수록곡의 힘 자체를 좀 너프해야 될 거 같은데 / 보통은 진짜 좋은 곡 하나 정도 차트에 들어가고(이것도 타이틀보다 한 2배쯤 낮음) 아니면 아무리 유명한 그룹이어도 차트 저 끝에서 겨우 보이는 정도라" ·
+//       "억지로 '하나만'으로 할 필요는 없음 그냥 실제로 좋은 곡이 아닌데도 상위권을 다 먹는 게 문제인 거라" — 좋은 곡이 여럿이면 여럿 다 오른다
+//     예전 (v374 · v380): 규모 배수 싱글 0.5 · 미니 0.58 · 정규 0.65, 수록곡 평균이 35 아래면 그 절반 — 팬 200만 아이돌 정규는 수록곡 여섯 곡이 모두 10위 안이었다
 //   입소문 (역주행): 순수 점수 74 이상 (q 0.2 — vq)인 수록곡만, 타이틀의 절반 확률로 (vp — chartWomP: 타이틀처럼 팬이 적은 가수에서만 열린다). 터지면 대중 청취 배수가 풀린다
 //     잰 값 (R.v374): 팬 3만 · 좋은 앨범 (점수 76 · 82)이면 앨범의 3 · 15%에서 수록곡 하나가 터진다. 팬 15만부터는 타이틀처럼 거의 없다
 //   같은 주 순위: 앨범 곡을 모두 등록한 뒤 수록곡만 다시 매긴다 (mktRank). 음원 몫은 타이틀과 같은 순위별 값 (rv — 내 곡 chartWkRev · 회사 곡 coWkRev)으로 부모 앨범 정산에 합친다
 //   시장 차트 줄 (s.w.mk.S)에는 세계 수록곡과 같은 k: 1 · pa (부모 차트 번호) — 연간 음원 성적에도 든다 (프로젝트 앨범은 타이틀처럼 빼고)
-const CHART_BS = { bx: { sg: 0.5, mini: 0.58, full: 0.65 }, lo: 0.5, k: 0.35, vq: 0.2, vp: 0.5 };
-function chartBsMake(e, o, sc, sk, lowB, fans) {
-  const pk = (o.mk && o.mk.pk) || [], T = pk.find(z => z.ti), bx = CHART_BS.bx[sk];
-  if (!bx || !T || pk.length < 2) return null;
+const CHART_BS = { a: 0.02, b: 0.68, q0: 40, q1: 82, p: 3.5, k: 0.35, vq: 0.2, vp: 0.5 };
+function chartBsX(q) { const B = CHART_BS; return B.a + B.b * Math.pow(U.clamp((q - B.q0) / (B.q1 - B.q0), 0, 1), B.p); }
+function chartBsMake(e, o, sc, fans) {
+  const pk = (o.mk && o.mk.pk) || [], T = pk.find(z => z.ti);
+  if (!T || pk.length < 2) return null;
   const L = pk.map((z, i) => ({ z, i })).filter(x => !x.z.ti && x.z.q != null).sort((a, b) => b.z.q - a.z.q).map(({ z, i }) => {
     const bsc = U.clamp(sc + CHART_BS.k * (z.q - T.q), 0, 100), pure = songPure(bsc, fans), q = U.clamp((pure - 70) / 20, 0, 1);
-    return { id: U.uid(), pa: e.id, title: z.t, job: e.job, co: e.co, pj: e.pj, who: e.who, t0: e.t0, bi: i, bx: bx * (lowB ? CHART_BS.lo : 1), sc: Math.round(bsc * 10) / 10, pure, pot: chartPub(pure), q, w2: 1, wom: CHART_WK.wq * q, wk: [], best: 0, rev: 0 };
+    return { id: U.uid(), pa: e.id, title: z.t, job: e.job, co: e.co, pj: e.pj, who: e.who, t0: e.t0, bi: i, bx: chartBsX(z.q), sc: Math.round(bsc * 10) / 10, pure, pot: chartPub(pure), q, w2: 1, wom: CHART_WK.wq * q, wk: [], best: 0, rev: 0 };
   });
   return L.length ? L : null;
 }
 // 발매 때 chartStart에 넘길 수록곡 재료: a 앨범 (album.js albKeep — 규모 sz가 있는 앨범만) · mk 제작 기록 (따로 넘어온 것이 있으면)
-function chartSide(a, mk) { return a && a.sz ? { mk: mk || a.mk, sk: a.sz, lowB: albSz(a.sz).n > 1 && a.side != null && a.side < 35 } : null; }
+function chartSide(a, mk) { return a && a.sz ? { mk: mk || a.mk } : null; }
 // 수록곡의 to주까지: 입소문을 굴리고 (첫 주 빼고) 그 주 화력을 시장 차트에 등록한다. 순위는 같은 앨범 타이틀까지 등록한 뒤 chartBsRank가 매긴다
 //   (타이틀보다 먼저 등록해 두므로 타이틀 순위도 수록곡을 센다 — 첫 주 · 달마다 모두)
 function chartBsReg(s, b, to, fans, tier) {
@@ -715,7 +720,7 @@ function chartBsReg(s, b, to, fans, tier) {
     if (i && !b.vz && b.q >= CHART_BS.vq && U.chance(chartWomP(b, fans, tier) * CHART_BS.vp)) { b.wom = Math.min(1, (b.wom || 0) + U.fl(CHART_VZ.lo, CHART_VZ.hi)); b.vz = i + 1; }
     const P = chartWkPw(b, fans, tier), pw = P.pub * (b.vz ? 1 : b.bx) + P.fd * b.bx;
     mktMine(s, b, i, pw);
-    const x = mktEnsure(s).S.find(y => y.id === b.id); if (x) { x.k = 1; x.pa = b.pa; }
+    const x = mktEnsure(s).S.find(y => y.id === b.id); if (x) { x.k = 1; x.pa = b.pa; if (b.vz) x.vz = b.vz; /* v381: 차트 창의 '역주행' 표시 */ }
     b.wk.push(null);
   }
 }
@@ -749,9 +754,11 @@ function chartBsPost(s, e, B0, rv) {
 }
 // 제작 기록 (a.mk.pk — 회사 앨범 줄 g.disc · 내 곡의 결과 카드)에 곡마다 최고 순위 · 음원 몫 (타이틀은 최고 순위만)
 function chartBsRec(a, e) {
-  const P = a && a.mk && a.mk.pk; if (!P || e.bk) return; // 역주행으로 다시 오른 타이틀 (e.bk)은 처음 낸 때의 기록을 그대로 둔다
-  const T = P.find(z => z.ti); if (T) T.bp = e.best || 0;
-  for (const b of e.bs || []) { const z = P[b.bi]; if (z && !z.ti) { z.bp = b.best || 0; z.rev = Math.round(b.rev); if (b.vz) z.vz = 1; } }
+  const P = a && a.mk && a.mk.pk; if (!P) return;
+  if (e.bk) { const T = P.find(z => z.ti); if (T) { if (e.tr0 == null) e.tr0 = T.tr || 0; T.tr = Math.round(e.tr0 + (e.rev || 0)); } return; } // 역주행으로 다시 오른 타이틀은 처음 낸 때의 기록을 그대로 두고 음원 매출만 잇는다
+  //   v381: 차트에 든 주 수 (wn) · 1위 주 수 (n1)도 — 업계로 가면 그 앨범 기록에 남는다 (walbum.js waFromCo. 8주 뒤의 주는 waLong)
+  const T = P.find(z => z.ti), wn = k => k.filter(Boolean).length; if (T) { T.bp = e.best || 0; T.wn = wn(e.wk); const n1 = e.wk.filter(r => r === 1).length; if (n1) T.n1 = n1; T.tr = Math.max(0, Math.round((e.rev || 0) - (e.bs || []).reduce((x, b) => x + (b.rev || 0), 0))); } // tr: 타이틀의 음원 매출 (업계로 갈 때 앨범 매출에)
+  for (const b of e.bs || []) { const z = P[b.bi]; if (z && !z.ti) { z.bp = b.best || 0; z.wn = wn(b.wk); z.rev = Math.round(b.rev); if (b.vz) z.vz = 1; } }
 }
 // 발매 기사에 쓸 첫 주 수록곡 순위: [[제목, 순위(0 차트 밖)]] (없으면 null)
 function chartBsWk1(e) { return e.bs ? e.bs.map(b => [b.title, b.wk[0] || 0]) : null; }
@@ -1018,13 +1025,13 @@ function chartMonth(s) {
       const st = chartNow(s, e);
       let got = 0;
       const R = chartRun(s, e, st, to, { rev: r => chartWkRev(r, e.bk ? (e.n ? 1 : 8) : e.w2 ? 0 : 5), best: r => chartBest(s, e, r, st), ms1: () => showMs(s, e), wins: n => showAdd(s, e, n) }), BS = chartBsPost(s, e, BS0.get(e), chartWkRev), rev = R.rev + BS.rev, by = R.by;
-      // v380: 수록곡 — 몫은 타이틀 몫과 한 번에 정산한다 · 최고 순위 · 몫은 결과 카드의 제작 기록에
-      { const w = chartWork(s, e); if (w) chartBsRec(w.card, e); }
       // 음원 몫: 발매 때 정산받던 곡만 (v378 전에 낸 인디 밴드 곡은 발매 때도 음반 · 음원 정산이 없었다). 그 팀 · 그 소속을 떠났으면 매출만 적고 내 몫은 없다
       if (e.pay && rev > 0) {
         e.rev += rev;
         if (st.on && st.t) { const p = chartPay(s, e, st.t, rev, `${mo}월 ${i0 % 4 + 1}~${(to - 1) % 4 + 1}주`, BS.rev); e.mine += p.mine; e.my += p.share; got = p.share; if (got > 0 && e.job !== 'band') { const w = chartWork(s, e); if (w) w.pay = (w.pay || 0) + got; } }
       }
+      // v380: 수록곡 — 몫은 타이틀 몫과 한 번에 정산한다 · 최고 순위 · 몫은 결과 카드의 제작 기록에 (v381: 매출을 더한 뒤에)
+      { const w = chartWork(s, e); if (w) chartBsRec(w.card, e); }
       const M = e.wk.slice(Math.floor((to - 1) / 4) * 4, to);
       // v274: 큰 변동이 난 달은 까닭과 함께 (뛰기 전 주의 순위 → 뛴 뒤 그달에 가장 높이 오른 순위), 10위 안에서 업계 인물 곡에 밀렸으면 그 사람 이름을 한 번
       chartBig(s, e, R, to);
@@ -5647,7 +5654,7 @@ function agSzCo(s, agId) {
 }
 // 남은 계약 안에 나오는 가장 큰 규모의 번호 (기획 한 달 + 만드는 달이 남은 달보다 짧아야 — pm이면 활동 달까지). rem이 없으면 한도 없음 · −1이면 아무것도 안 들어간다
 function agSzMax(rem, pm) { if (rem == null) return ALB_SZ.length - 1; let i = -1; ALB_SZ.forEach((z, j) => { if (1 + ALB_SIZE[z].make + (pm ? ALB_SIZE[z].promo : 0) < rem) i = j; }); return i; }
-// 회사가 정하는 규모. o: { ag, tier, fans, debut, band, proj, H (lastFull · lastSize), mon (데뷔 뒤 달), flops (최근 부진), rem (남은 계약 달) } → 규모 (계약 안에 아무것도 안 들어가면 null)
+// 회사가 정하는 규모. o: { ag, tier, fans, debut, band, proj, H (lastFull · lastSize), mon (데뷔 뒤 달), flops (최근 부진), rem (남은 계약 달), xw (규모 무게에 더 곱하는 값 — v381 세계의 소속 없는 가수 · 소속 솔로: walbum.js) } → 규모 (계약 안에 아무것도 안 들어가면 null)
 //   내 회사 그룹 (coSizeAuto)을 본뜬다: 정규는 따로 먼저 굴린다 (처음은 데뷔 18달 · 팬 아이돌 · 솔로 10만 · 밴드 3만 뒤 35% / 지난 정규에서 24달 35% · 36달 65% · 밴드 +10%p) → 아니면 크기 · 팬 무게
 //   더하는 것 (첫 어림 — 14-11): 성향 무게 (worldco.js WCO_TDB.az) · 기조 (WCO_STM.big — 미니 · 정규) · 형편이 나쁘면 미니 0.6배 · 정규 없음 · 최근 부진 한 번이면 미니 0.7 · 정규 0.5배, 두 번부터 미니 0.5배 · 정규 없음 · 지난번이 미니 · 정규면 작은 규모 1.5배
 //   데뷔는 정규를 고르지 않는다. 프로젝트 그룹은 네 규모를 한 번에 (정규 간격 · 부진 없음)
@@ -5660,12 +5667,12 @@ function agSizeAuto(s, o) {
     if (H.lastFull == null) pf = (o.mon || 0) >= 18 && o.fans >= (o.band ? 3e4 : 1e5) ? 0.35 : 0;
     else { const d = s.t + 1 + ALB_SIZE.full.make - H.lastFull; pf = d >= 36 ? 0.65 : d >= 24 ? 0.35 : 0; }
     if (pf && o.band) pf += 0.1;
-    if (pf && U.chance(Math.min(0.9, pf * az[3] * big * (fl ? 0.5 : 1)))) return 'full';
+    if (pf && U.chance(Math.min(0.9, pf * az[3] * big * (fl ? 0.5 : 1) * (o.xw ? o.xw[3] : 1)))) return 'full';
   }
   const W = (o.debut ? (tr <= 1 ? [60, 40, 0, 0] : tr === 2 ? [15, 70, 15, 0] : [0, 55, 45, 0]) : o.proj ? (tr <= 1 ? [30, 50, 15, 5] : tr === 2 ? [15, 45, 30, 10] : [10, 30, 40, 20]) : o.fans < 1e4 ? [50, 45, 5, 0] : tr >= 3 && o.fans >= 1e5 ? [15, 30, 55, 0] : [20, 50, 30, 0]).slice();
   if (o.band) W[2] *= 1.3;
   if (H.lastSize === 'mini' || H.lastSize === 'full') { W[0] *= 1.5; W[1] *= 1.5; }
-  for (let i = 0; i < 4; i++) W[i] *= az[i] * (i >= 2 ? big : 1);
+  for (let i = 0; i < 4; i++) W[i] *= az[i] * (i >= 2 ? big : 1) * (o.xw ? o.xw[i] : 1);
   if (bad) { W[2] *= 0.6; W[3] = 0; }
   if (fl) { W[2] *= fl >= 2 ? 0.5 : 0.7; W[3] *= fl >= 2 ? 0 : 0.5; }
   for (let i = mi + 1; i < 4; i++) W[i] = 0;
@@ -5780,7 +5787,7 @@ const SIGN_ALB_SD = [
   ['만드는 기간 · 활동기', '기획 한 달 뒤 곡을 정하고 편곡 · 작사, 연습, 녹음을 거쳐 디지털 싱글 · 싱글은 5달, 미니 6달, 정규 7달 만에 나온다. 데뷔 앨범은 데뷔조 동안 만들어 둬 한 달 뒤에 나온다. 아이돌 활동기는 1 · 2 · 2 · 3달이고, 다음 기획은 활동 중에 시작한다'],
   ['갚을 제작비', '아이돌 · 소속 밴드는 앨범 제작비를 정산에서 갚는다. 규모만큼 든다 (디지털 싱글 0.4 · 싱글 1 · 미니 1.8 · 정규 3배). 소속 솔로는 앨범 제작비를 갚지 않는다'],
   ['앨범 평가 · 팬', '평가 · 실물 · 정규 간격 · 명반은 내가 직접 내는 앨범과 같다. 실패하면 아이돌은 그룹 팬, 밴드는 밴드 팬, 솔로는 솔로로 모은 팬이 떠난다 (데뷔 앨범은 떠나지 않는다)'],
-  ['수록곡 차트', '싱글 · 미니 · 정규를 내면 타이틀곡 말고 실린 곡도 음원 차트에서 겨룬다 (디지털 싱글은 한 곡). 수록곡은 타이틀보다 대중 청취 · 팬덤 화력이 약하다 — 싱글 0.5 · 미니 0.58 · 정규 0.65배, 수록곡 평균이 35 아래면 그 절반. 곡 점수는 앨범 점수에서 그 곡 완성도가 타이틀보다 좋은 만큼 오르고 모자란 만큼 내려간다. 차트에 든 수록곡은 8주 동안 순위만큼 음원 몫을 벌고 그 앨범 정산에 합쳐진다 (회사 · 멤버와 나누는 몫과 갚을 비용은 타이틀과 같다). 음악방송 1위 · 팬 · 유행 · 흥행 판정은 타이틀곡만 본다. 팬이 적을 때 아주 좋은 수록곡은 드물게 입소문을 타 역주행한다. 타이틀 포함 세 곡 이상이 10위 안이면 줄세우기, 미니 · 정규의 모든 곡이 100위 안이면 전곡 차트인'],
+  ['수록곡 차트', '싱글 · 미니 · 정규를 내면 타이틀곡 말고 실린 곡도 음원 차트에서 겨룬다 (디지털 싱글은 한 곡). 수록곡의 대중 청취 · 팬덤 화력은 그 곡 완성도로 정해진다 — 보통 곡 (완성도 60)은 타이틀의 0.07배, 좋은 곡 (70)은 0.23배, 아주 좋은 곡 (80)은 0.59배, 가장 좋아도 0.7배. 그래서 팬이 많은 팀이라도 좋은 수록곡만 차트 위로 오른다. 곡 점수는 앨범 점수에서 그 곡 완성도가 타이틀보다 좋은 만큼 오르고 모자란 만큼 내려간다. 차트에 든 수록곡은 8주 동안 순위만큼 음원 몫을 벌고 그 앨범 정산에 합쳐진다 (회사 · 멤버와 나누는 몫과 갚을 비용은 타이틀과 같다). 음악방송 1위 · 팬 · 유행 · 흥행 판정은 타이틀곡만 본다. 팬이 적을 때 아주 좋은 수록곡은 드물게 입소문을 타 역주행한다. 타이틀 포함 세 곡 이상이 10위 안이면 줄세우기, 미니 · 정규의 모든 곡이 100위 안이면 전곡 차트인'],
   ['회사를 나올 때', '계약이 끝나거나 해지 · 이적하면 그 회사가 만들던 앨범은 나오지 않는다. 회사 없이 하던 때 만든 앨범은 계약해도 그대로 나온다'],
   ['프로젝트 그룹', '회사가 네 규모 가운데 정한다 (큰 회사일수록 크게). 활동도 규모대로 하고, 원래 팀의 다음 앨범은 프로젝트 활동이 끝난 뒤로 밀린다. 단발이라 떠나는 팬 · 정규 간격 · 명반은 없다'],
 ];
@@ -5847,12 +5854,16 @@ function myAlbPrice(R) { return R ? R.Z.price : 14000; }
 // 발매 뒤: 정규 간격 · 마지막으로 낸 달 (곡 창고 나누기) · 첫 정규 · 명반 (정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70을 넘으면 — 기록 · 소식만)
 function myAlbAfter(s, k, R, d, nm) { const H = myAlbH(s, k); H.relT = s.t; albAfter(s, H, R, d, nm, d.a && d.a.q0 != null ? d.a.q0 : d.q); }
 // v379: 발매 뒤 기록 (내 솔로 · 밴드 · 소속 · 아이돌 그룹 g): 규모 · 평가 · 마지막 규모 · 마지막 정규 · 최근 부진 (실패 +1 · 아니면 −1 — 회사가 규모를 정할 때 본다) · 첫 정규 · 명반. tq: 타이틀 완성도 (보정 전)
-function albAfter(s, H, R, d, nm, tq) {
-  if (!R) return;
+//   v381: 기록만 (albMark)과 소식 (albAfter)을 나눴다 — 세계 가수 (walbum.js)는 기록만 쓴다
+function albMark(s, H, R, d, tq) {
   d.sz = R.sk; d.jd = R.jd; d.ev = Math.round(R.aev);
   H.lastSize = R.sk; if (R.sk === 'full') H.lastFull = s.t;
   H.aFlops = R.jd === 0 ? (H.aFlops || 0) + 1 : Math.max(0, (H.aFlops || 0) - 1);
   d.cl = R.sk === 'full' && R.jd === 2 && !(R.gp && R.gp.rp != null) && (tq || 0) >= 75 && R.side != null && R.side >= 70 ? 1 : 0;
+}
+function albAfter(s, H, R, d, nm, tq) {
+  if (!R) return;
+  albMark(s, H, R, d, tq);
   if (R.gp && R.gp.k === 'first') { d.ff = 1; addLog(s, `${nm} 첫 정규 앨범 「${d.title}」을 냈다.`, 'career'); }
   if (d.cl) addLog(s, `${nm} 정규 앨범 「${d.title}」이 명반으로 꼽혔다.`, 'career');
 }

@@ -93,7 +93,7 @@ function lbMakeAct(s, t, n) {
     if (!ids.length) return null;
     // v296: 업계 목록에 스타성이 있으면 그대로 (npc.js tpStar · coNpcBack — 같은 팀이 오갈 때마다 다시 뽑지 않는다)
     const P = ids.map(id => s.people[id]), star = n.st != null ? n.st : Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
-    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, pop: n.pop, sig: lbSigPick(s, P, type), star, act, rel: U.int(1, 2 + act) }; // v358: pop — 내 경영 성향 기록 (lbSign · Codex 검수)
+    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, pop: n.pop, sig: lbSigPick(s, P, type), star, act, rel: n.a0 || !n.disc ? U.int(1, 2 + act) + (n.disc || []).length : n.disc.length }; // v358: pop — 내 경영 성향 기록 (lbSign · Codex 검수)
   });
 }
 // 영입 후보 고르기: 찾는 범위에서 섞어 want팀 (모자라면 지망생들이 새로 시작한다)
@@ -151,7 +151,8 @@ function lbSign(s, t, a, cut) {
   // v286: 업계 목록에서 빠진다 (그때 업계 실력은 남겨 둔다 — 계약이 끝나 돌아갈 때 쓴다, company.js coNpcBack)
   const n = a.npc && npcBy(s, a.npc);
   //   v290: 빠진 기록은 세계의 끝난 활동으로 남는다 (멤버는 내 레이블에서 활동한다)
-  if (n) { g.nsk = n.sk; s.npc.L.splice(s.npc.L.indexOf(n), 1); wEnd(s, n, 'lb'); }
+  if (!n && a.rel) g.wa0 = 1; // v381: 앞선 앨범의 기록이 없다
+  if (n) { waJoin(s, n, g); /* v381: 낸 앨범 · 만들던 앨범 (walbum.js) */ g.nsk = n.sk; s.npc.L.splice(s.npc.L.indexOf(n), 1); wEnd(s, n, 'lb'); }
   t.groups.push(g);
   coOut(t, bonus, '계약금', 'label');
   (s.usedNames = s.usedNames || []).push(a.name);
