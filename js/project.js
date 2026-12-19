@@ -94,7 +94,7 @@ function projRelease(s, t, P) {
   const cf = cFit(s, P.c, PP, 2);
   const sc = songScore(s, { perf: cPerf(groupPower(s, g), cf), q: a.q, fans, tier: 0, trend: P.c === s.trend, bonus: IDOL_SC_B + 2 + (g.star - 50) * 0.12 /* v375: 회사 크기와 상관없이 */ + cScoreB(cf) });
   // v223: 순위는 화력으로 · v278: 주 단위 — peak는 첫 주 순위, wins는 첫 주 음악방송 1위 (유행을 바꾸는지는 예전처럼 굴리지 않는다)
-  const ck = chartStart(s, { job: 'idol', title: a.title, who: P.name, sc, fans, pj: { k, pm: P.mates, tier: t.tier || 0 } }), peak = ck.peak;
+  const ck = chartStart(s, { job: 'idol', title: a.title, who: P.name, sc, fans, pj: { k, pm: P.mates, tier: t.tier || 0 }, side: chartSide(a) }), peak = ck.peak; // v380: 수록곡도
   const sw = showStart(s, ck, fans, null), wins = sw.w;
   chartJudge(ck.e, t.tier || 0, false, wins, 0);
   //   v379: 규모 (P.sz): 판정 · 수록곡 배수 (디지털 싱글은 실물 없음) · 한 장 값 · 성공 팬 배수 (줄어드는 배수는 바로 · 더 느는 몫은 판매를 센 뒤에 — 내 팬 · 원래 그룹 팬도 그 몫만큼). 단발이라 실패 이탈 · 정규 간격 · 명반은 없다
@@ -109,12 +109,13 @@ function projRelease(s, t, P) {
   if (spill) t.g.f.kr = U.clamp(t.g.f.kr + spill, 0, FANCAP.kr);
   const albums = Math.round(fans * U.fl(0.2, 0.35) * 1.5 * (R ? myAlbSaleM(R) : 1)), pr = R ? myAlbPrice(R) : 14000;
   // v254: 순위 몫은 아이돌 컴백 · 밴드와 같은 곡선 (music.js chartRev) · v278: 발매 때는 첫 주 몫만 (chartWkRev) — 나머지 주는 달마다
-  const w1 = chartWkRev(peak), rev = albums * pr + w1;
+  //   v380: 수록곡 첫 주 몫 (b1)도 같은 정산에
+  const w1 = chartWkRev(peak), b1 = ck.bs1, rev = albums * pr + w1 + b1;
   const pay = projPay(s, k, t, rev, M, PP.length).pay;
   //   v379: 성공 팬 배수는 판매를 센 뒤에 (내 팬 · 원래 그룹 팬도 그 몫만큼)
   if (AGn) { const gx = AGn.gx; if (gx > 0) { const y = Math.round(gx * share * myRoom(s, 'kr')), sp = k === 'idol' ? Math.round(gx * 0.3) : 0; G += gx; my += y; s.fans.kr += y; if (sp) { spill += sp; t.g.f.kr = U.clamp(t.g.f.kr + sp, 0, FANCAP.kr); } } }
-  if (k === 'idol') chartRel1(ck.e, rev > 0 ? t.lastBill : null, pay, albums * pr, w1, '앨범');
-  else { ck.e.pay = 1; ck.e.rev = w1; ck.e.mine = ck.e.my = rev > 0 ? Math.round(pay * w1 / rev) : 0; }
+  if (k === 'idol') chartRel1(ck.e, rev > 0 ? t.lastBill : null, pay, albums * pr, w1, '앨범', b1);
+  else { ck.e.pay = 1; ck.e.rev = w1 + b1; ck.e.mine = ck.e.my = rev > 0 ? Math.round(pay * (w1 + b1) / rev) : 0; }
   const wrote = albRoyalty(s, a, sc, k).txt;
   for (const x of M) { bond(s, x, sc >= 65 ? 6 : 3); x.pg.f = Math.round(x.pg.f + G * 0.15); }
   // v278: 이 곡으로 는 팬(내 그룹 · 멤버들의 원래 그룹)까지 넣은 수 — 다음 달에 '갑자기 유명해졌나'를 볼 때 이 곡이 모은 팬을 빼고 본다 (내 아이돌 곡과 같다)
@@ -125,12 +126,13 @@ function projRelease(s, t, P) {
   if (a.mk) card.mk = a.mk;
   // v278: 주별 차트 기록(s.chart)과 이 카드를 잇는 열쇠. 1위 발표 장면은 첫 주 음악방송 그대로 (1위를 했거나 후보였을 때 — 내 아이돌 곡과 같다)
   card.cid = ck.e.id;
+  chartBsRec(card, ck.e); // v380: 곡마다 첫 주 순위 · 음원 몫
   if (typeof liveStage === 'function') card.live = liveStage({ k: 'idol', place: '음악방송', t: a.title, g: P.name, fd: '', c: P.c, cos: 'project', sx: liveSx(PP), mem: PP.map(x => [x.id === s.me ? actCall(s, k) : callName(x.name), (g.pos[x.id] || '').split(' · ')[0]]), mi: 0,
     z: { perf: F[0].z, q: F[1].z, fans: F[2].z, trend: F[3].z, tw: -0.4, cf: F[4].z, star: F[5].z, me: (Math.max(lv(p, 'vocal'), lv(p, 'rap'), lv(p, 'dance')) * 0.6 + p.tal.star * 0.4 - 45) / 18 }, sc, wins, cand: wins > 0 || !!sw.near, debut: false, key: true, rv: !wins && sw.near ? showRival(s, sw, P.name) : '' });
   addWork(s, { type: '프로젝트 앨범', title: a.title, by: P.name, sc, pay, note: chartText(peak) + (wins ? ` · 음악방송 1위 ${wins}회` : ''), card, sz: R ? R.sk : undefined, ev: R ? Math.round(R.aev) : undefined, jd: R ? R.jd : undefined, al: R ? albums : undefined });
   (t.projs = t.projs || []).push({ name: P.name, y: calY(s), sc: Math.round(sc), peak, cid: ck.e.id, sz: R ? R.sk : undefined });
   P.rel = s.t;
-  return { sc, peak, wins, G, my, spill, pay, wrote, card, albums, wk1: 1, hx: ck.e.x1, cn: ck.cn, sz: R ? R.sk : undefined, jd: R ? R.jd : undefined, promo: P.promo || 2 };
+  return { sc, peak, wins, G, my, spill, pay, wrote, card, albums, wk1: 1, hx: ck.e.x1, cn: ck.cn, sz: R ? R.sk : undefined, jd: R ? R.jd : undefined, promo: P.promo || 2, bs: chartBsWk1(ck.e) };
 }
 E({
   id: 'proj_res', cat: '앨범 성적', title: '프로젝트 그룹 성적표', tag: 'career', keepPop: true,
@@ -147,11 +149,11 @@ E({
     if (r.my) ts.push(['⭐', `내 팬 ${sgnFans(r.my)}`, r.my >= 0 ? 'g' : 'b']);
     if (r.spill && s.tracks.idol && s.tracks.idol.g) ts.push(['💜', `${s.tracks.idol.g.name} 팬 ${sgnFans(r.spill)}`, 'g']);
     if (r.wrote) ts.push(['✍️', r.wrote, 'g']);
-    if (typeof myAlbTs === 'function') ts.push(...myAlbTs(r)); // v379: 규모 · 앨범 평가
+    const BN = chartBsNews(r.peak, r.bs); ts.push(...myAlbTs(r), ...BN.ts); // v379: 규모 · 앨범 평가 · v380: 수록곡 차트
     if (r.pay > 0) ts.push(['💰', `정산금 +${fmtWon(r.pay)}`, 'g']);
     if (M.length) ts.push(['🤝', `${josa(M.map(x => x.name).join(' · '), '과와')} 많이 가까워졌다`, 'g']);
     // v278: 주 단위 차트 — 기사는 첫 주 성적으로 (r.wk1. 예전 저장에서 이미 떠 있던 창은 예전 그대로)
-    return { who: A, what: r.sz ? (r.sz === 'ds' ? albSzName(r.sz) : `${albSzName(r.sz)} 타이틀곡`) : '앨범 타이틀곡', t: d.title, c: d.c, peak: r.peak, wk1: r.wk1 ? 'idol' : undefined, gc: r.wk1 ? 1 : 0, hx: r.hx, ww: r.wk1 ? 1 : 0, cn: r.cn, wins: r.wins, show: true, albums: r.albums, sc: r.sc, tier: (s.tracks[d.k] || {}).tier || 0,
+    return { who: A, what: r.sz ? (r.sz === 'ds' ? albSzName(r.sz) : `${albSzName(r.sz)} 타이틀곡`) : '앨범 타이틀곡', t: d.title, c: d.c, peak: r.peak, wk1: r.wk1 ? 'idol' : undefined, gc: r.wk1 ? 1 : 0, hx: r.hx, ww: r.wk1 ? 1 : 0, cn: r.cn, wins: r.wins, show: true, albums: r.albums, bs: BN.t, bsc: BN.c, sc: r.sc, tier: (s.tracks[d.k] || {}).tier || 0,
       end: `${josa(A, '은는')} ${albMonW(r.promo || 2)} 동안 활동한 뒤 흩어진다.`, pl: typeof plioSong === 'function' ? plioSong(s, d, d.k) : null, ts };
   },
   text: (s, d) => { const M = d.mates.map(id => s.people[id]).filter(Boolean); return `프로젝트 그룹 「${d.name}」 「${d.title}」 ('${d.c}' 컨셉)\n\n앨범 ${d.r.albums.toLocaleString()}장 · 내 팬 ${sgnFans(d.r.my)}${d.r.spill ? ` · 「${s.tracks.idol.g.name}」 팬 ${sgnFans(d.r.spill)}` : ''}${d.r.wrote ? `\n\n${d.r.wrote}` : ''}\n\n두 달 활동한 뒤 흩어진다. ${M.length ? `${josa(M.map(x => x.name).join(' · '), '과와')} 많이 가까워졌다.` : ''}`; },

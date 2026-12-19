@@ -258,6 +258,8 @@ function albMk(s, a, picks, ti, pol, boss) {
 }
 // 성적표 위의 '제작 과정' 배너 (누르면 작은 창)
 function albBannerHTML(mk) { return mk && typeof popBtnHTML === 'function' ? `<div class="co-last">${popBtnHTML('🎼 제작 과정', albStepsHTML(mk))}</div>` : ''; }
+// v374 · v380: 차트에 든 수록곡 수 (제작 기록 mk.pk의 bp — music.js chartBsRec). 앨범 줄 · 작품 목록의 꼬리표
+function albSideIn(mk) { return mk && mk.pk ? mk.pk.filter(z => !z.ti && z.bp).length : 0; }
 function albStepsHTML(mk) {
   if (!mk) return '';
   const src = ALB_SRC.filter(z => mk.src.includes(z.k)).map(z => z.n).join(' · ');

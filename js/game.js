@@ -1773,6 +1773,9 @@ function tick(s) {
   familyMonth(s);
   uniMonth(s);
   livingMoney(s);
+  // v380: 네 목록 (내 곡 · 내 회사 곡 · 참여곡 · 곁가지 곡)과 수록곡의 이달 치 화력을 먼저 모두 굴려 시장 차트에 적는다 — 같은 주에 겹친 곡끼리 실제 값으로 겨룬다 (music.js chartPreOpen)
+  const chPre = typeof chartPreOpen === 'function' && chartPreOpen(s, [s.chart, typeof coOn === 'function' && coOn(s) ? s.cochart : null, s.wchart, s.schart]);
+  try {
   if (typeof chartMonth === 'function') chartMonth(s); // v271: 진행 중인 내 곡의 주별 음원 차트 · 음원 몫 (music.js — 군 복무 중에도 돈다)
   // v278: 진행 중인 내 회사 곡(회사 그룹 · 레이블 음악가)의 주별 음원 차트 · 음원 몫 (company.js — 회사는 군 복무 중에도 돌아간다)
   if (typeof coChartMonth === 'function') coChartMonth(s);
@@ -1780,6 +1783,7 @@ function tick(s) {
   if (typeof wChartMonth === 'function') wChartMonth(s);
   // v280: 진행 중인 곁가지 곡(OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)의 주별 음원 차트 (music.js)
   if (typeof sChartMonth === 'function') sChartMonth(s);
+  } finally { if (chPre) chartPreEnd(); }
   // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
   if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
   // v333: 업계가 만드는 영상 작품의 한 달 (공개 · 새 기획 — market.js)

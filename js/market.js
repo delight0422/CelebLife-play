@@ -118,10 +118,12 @@ function mktPend(s, W) {
 //   by: 바로 위에 있는 업계 가수의 새 곡 (나온 지 4주 안의 타이틀 — '신곡에 밀려' 글에 쓴다). id: 제 곡은 빼고 센다
 function mktRank(s, pw, W, id) {
   const mk = mktEnsure(s);
-  let c = 0, by = null, bv = Infinity;
+  let c = 0, by = null, bv = Infinity, me = false;
   for (const e of mk.S) {
-    if (e.id === id || e.w0 > W) continue;
+    if (e.id === id) { me = true; continue; }
+    if (e.w0 > W) continue;
     const v = mktPw(e, W);
+    if (v === pw && !me) c++; // v380: 화력이 똑같으면 차트 창 (mktChart)처럼 먼저 오른 곡이 위 — 같은 순위가 둘 나오지 않게 (켄고 검수)
     if (v > pw) { c++; if (!e.m && !e.k && W - e.w0 < 4 && v < bv) { const n = npcBy(s, e.o); if (n) { by = n; bv = v; } } }
   }
   for (const x of mktPend(s, W)) if (x.pw > pw) { c++; if (x.pw < bv) { by = x.n; bv = x.pw; } }

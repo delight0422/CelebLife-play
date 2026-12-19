@@ -809,6 +809,7 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .ch-bz.mv b { margin-left: var(--sp-1); font-size: var(--fs-4); font-weight: 800; color: var(--ink); }
 /* v276: 최종 성적 창의 '🏆 음악방송 1위 N회' 줄(tw) · 주차별 기사 창(music.js chart_news) 위의 그래프(nw-ch) */
 .ch-bz.tw { font-weight: 700; }
+.ch-bz.sb { word-break: keep-all; } /* v380: 수록곡 최고 순위 · 역주행 줄 ('10위'가 중간에서 끊기지 않게) */
 .ch-bz.tw b { margin-left: var(--sp-2); font-size: var(--fs-4); font-weight: 800; color: #a86f00; }
 .nw-ch { margin-bottom: var(--sp-2); }
 /* 넓은 화면: 그래프가 기사 카드 안으로 들어가 사진 옆에 선다 — 카드 테두리는 바깥 상자(nw-chw)가 그리고, 기사(news)의 칸들은 그 상자의 격자에 바로 놓인다. 매체 · 제목 · 기자 → 사진 | 그래프 → 본문 → 댓글 */

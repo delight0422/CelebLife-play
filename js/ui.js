@@ -250,7 +250,9 @@ function chartFinHTML(s, e, bz, nw) {
   const why = bz ? `<div class="ch-bz">${U.esc(`${chartBzTag(bz)} · ${chartBzMove(bz)}`)}</div>` : '';
   const big = nw && nw.run ? `음원 차트 ${nw.run}주 연속 1위` : nw && nw.c1 ? `발매 ${W.indexOf(1) + 1}주 차에 음원 차트 1위` : '';
   const sw = typeof chartShowN === 'function' ? chartShowN(e) : 0;
-  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true, nc: e.n === 4 ? 4 : 8 })}${why}${big ? `<div class="ch-bz">${U.esc(big)}</div>` : ''}${sw ? `<div class="ch-bz tw">🏆 음악방송 1위<b>${sw}회</b></div>` : ''}${hit}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
+  // v380: 차트에 든 수록곡마다 최고 순위 · 역주행한 수록곡 한 줄씩
+  const sb = chartBsBest(e), sbT = (sb.length ? `<div class="ch-bz sb">${U.esc(`수록곡 ${sb.map(b => `「${b.title}」 최고 ${b.best}위`).join(' · ')}`)}</div>` : '') + sb.filter(b => chartBvBest(b)).map(b => `<div class="ch-bz sb">${U.esc(`📈 수록곡 「${b.title}」 역주행 ${chartBvBest(b)}위`)}</div>`).join('');
+  return `<div class="ch-fin">${chartSVG(s, [{ e, n: W.length }], { base: e.t0, big: true, nc: e.n === 4 ? 4 : 8 })}${why}${big ? `<div class="ch-bz">${U.esc(big)}</div>` : ''}${sw ? `<div class="ch-bz tw">🏆 음악방송 1위<b>${sw}회</b></div>` : ''}${hit}${sbT}<div class="ch-sts">${Tl.join('')}</div>${debt}</div>`;
 }
 // v274: 큰 변동이 난 달의 작은 창 (music.js chart_buzz) — 지금까지의 그래프(알약이 붙은 점)와 까닭 · 순위 변화 한 줄
 function chartBuzzHTML(s, e, bz) {
@@ -3674,6 +3676,7 @@ function chartNewsBody(N, pick) {
   if (p.length && bzP && (N.main === 'w' || N.main === 's')) P.push(bzP, p.join(' ')); else P.push(p.join(' '), bzP);
   let q = `발매 ${n}주 차인 지금 음원 차트 순위는 ${last ? `${last}위` : '100위 밖'}${best && best !== last ? `이고, 최고 순위는 ${best}위다` : last ? '다' : '이다'}.`;
   if (wn > 0 && !nw.cr && nw.fw == null) q += ` 음악방송에서는 지금까지 ${wn}번 1위에 올랐다.`;
+  for (const v of N.bv || []) q += ` 같은 앨범에 실린 ${newsQ(v.t)}도 입소문을 타고 ${v.r}위까지 올랐다.`; // v380: 수록곡 역주행 (켄고 검수)
   P.push(q);
   const say = pick(['팬분들이 만들어 준 결과다. 남은 활동도 좋은 무대로 보답하겠다', '많은 분들이 찾아 들어 주셔서 감사하다', `예상하지 못한 반응에 ${N.solo ? '본인도' : '멤버들도'} 놀라고 있다`]);
   // v280: 곁가지 곡(e.sd — OST · 피처링 · 연주 앨범 · 버츄얼 아이돌 곡)은 음악방송 활동이 없으니 '남은 활동 기간' 문장을 뺀다
@@ -3978,7 +3981,7 @@ function pfWorksTab(s) {
   const cnt = {};
   for (const w of s.works) cnt[w.type] = (cnt[w.type] || 0) + 1;
   return `<div class="chips" style="margin:2px 0 var(--sp-3)">${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${U.esc(k)} ${v}</span>`).join('')}</div>`
-    + `<table class="list"><tr><th>해</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${s.works.map((w, i) => [w, i]).reverse().map(([w, i]) => `<tr${w.card ? ` class="has-card" data-song="${i}"` : ''}><td>${w.y}</td><td>${U.esc(w.type)}</td><td>「${U.esc(w.title)}」${w.card ? ' 🎧' : ''}</td><td>${w.sz && typeof albSz === 'function' ? `[${U.esc(albSz(w.sz).name)}${w.ff ? ' · 첫 정규' : ''}${w.cl ? ' · 명반' : ''}] ` : ''}${U.esc(w.note || '')}</td><td style="white-space:nowrap">${w.pay ? fmtWonY(s, w.pay, w.y) : '-'}</td></tr>`).join('')}</table>` + pfAwardsHTML(s);
+    + `<table class="list"><tr><th>해</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${s.works.map((w, i) => [w, i]).reverse().map(([w, i]) => `<tr${w.card ? ` class="has-card" data-song="${i}"` : ''}><td>${w.y}</td><td>${U.esc(w.type)}</td><td>「${U.esc(w.title)}」${w.card ? ' 🎧' : ''}</td><td>${w.sz && typeof albSz === 'function' ? `[${U.esc(albSz(w.sz).name)}${w.ff ? ' · 첫 정규' : ''}${w.cl ? ' · 명반' : ''}${w.card && albSideIn(w.card.mk) ? ` · 수록 ${albSideIn(w.card.mk)}곡 차트인` : ''}] ` : ''}${U.esc(w.note || '')}</td><td style="white-space:nowrap">${w.pay ? fmtWonY(s, w.pay, w.y) : '-'}</td></tr>`).join('')}</table>` + pfAwardsHTML(s);
 }
 function homeNow(s) {
   const r = REGION_BY[s.region], hm = s.home, where = `${s.place}`;
