@@ -324,7 +324,8 @@ function npcIdolRenew(s, n) {
   const y = calY(s), P = (n.pi || []).map(id => wOn(s) ? s.w.P[id] : null).filter(Boolean), A = P.map(r => y - r.by);
   const avg = A.length ? A.reduce((a, b) => a + b, 0) / A.length : 25, n30 = A.filter(a => a >= 30).length, L = Math.log10(1 + npcFans(n));
   const am = avg <= 28 ? 1 : avg <= 30 ? 1 - (avg - 28) * 0.15 : Math.max(0.08, 0.7 - (avg - 30) * 0.2);
-  const pc = U.clamp(U.sig((L - 5.6) * 2) * am, 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30), r = Math.random();
+  //   v385: 그 회사의 설득 (섭외 매니저 · 대표)이 음악 기획사 평균보다 좋은 만큼 (내 회사 co_renew와 같은 몫 — 평균을 빼서 세계 전체의 해체 수는 그대로)
+  const pc = U.clamp(U.sig((L - 5.6) * 2) * am + (typeof wcoPersD === 'function' ? CO_PERS_STAY * wcoPersD(s, n.ag) : 0), 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30), r = Math.random();
   if (r < pa || (r < pc && P.length < 3)) { npcCtMore(n); npcNews(s, n, '멤버 전원이 재계약했다.', false, true); return true; }
   if (r < pc) {
     // 몇 명만 남는다 (주인공 그룹과 같게 절반까지): 나이가 많을수록 떠나기 쉽다. 떠난 멤버 몫만큼 팬이 함께 떠난다
@@ -898,9 +899,9 @@ function tpOdSk(k) {
   else if (k === 'mdl') { one('acting'); if (U.chance(0.3)) one('dance'); }
   else if (k === 'dnc') { one('dance'); if (U.chance(0.15)) one('acting'); }
   else if (k === 'cmp') { one(U.pick(['piano', 'piano', 'guitar', 'keyboard', 'drum', 'bass'])); if (U.chance(0.6)) { one('compose'); if (U.chance(0.3)) one('lyric'); } }
-  else if (k === 'brd') { const B = ['variety', 'direct', 'edit', 'acting'], m = U.wpick(B, x => ({ variety: 4, direct: 2.5, edit: 2, acting: 1.5 })[x]); one(m); if (U.chance(0.3)) one(U.pick(B.filter(x => x !== m))); }
+  else if (k === 'brd') { if (U.chance(0.15)) one('pers'); const B = ['variety', 'direct', 'edit', 'acting'], m = U.wpick(B, x => ({ variety: 4, direct: 2.5, edit: 2, acting: 1.5 })[x]); one(m); if (U.chance(0.3)) one(U.pick(B.filter(x => x !== m))); }
   else if (k === 'drw') { one('art'); if (U.chance(0.4)) one('script'); if (U.chance(0.15)) one('direct'); }
-  else if (k === 'bsn') { one('biz'); if (U.chance(0.4)) one('en'); if (U.chance(0.2)) one('script'); }
+  else if (k === 'bsn') { one('biz'); if (U.chance(0.65)) one('pers'); if (U.chance(0.4)) one('en'); if (U.chance(0.2)) one('script'); }
   else if (k === 'lng') { const m = U.chance(0.6) ? 'en' : 'jp'; one(m); if (U.chance(0.3)) one(m === 'en' ? 'jp' : 'en'); }
   return sk;
 }
@@ -2290,7 +2291,8 @@ const MS_J = {
   b: { n: '음악방송 PD', r: '연출', u: '', k: 'direct', cnt: 12, lv: [40, 85], tl: ['aesth', 'insight'], nw: 1, fm: 0.01 },
   t: { n: '예능 작가', r: '구성', u: '', k: 'script', k2: 'variety', cnt: 20, lv: [35, 85], tl: ['verbal', 'humor'], nw: 1, fm: 0.01 },
   //   경영인 (회사를 맡아 운영하는 사람 — CEO 후보 · 회장 · 창업자가 여기서): 30살부터 (a0)
-  x: { n: '경영인', r: '경영', u: '', k: 'biz', sc: 1, cnt: 30, lv: [30, 85], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 30 },
+  //     v385: pe — 설득도 (사업보다 10~25 낮게 — 대표가 되면 섭외 매니저가 없거나 자기보다 못할 때 직접 나선다)
+  x: { n: '경영인', r: '경영', u: '', k: 'biz', sc: 1, pe: 1, cnt: 30, lv: [30, 85], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 30 },
   //   v325: 회사에서 일하는 사람 (다른 회사의 팀 · 내 회사 직원 지원자가 여기서 — 세계의 일 없는 사람은 거의 꿈을 접은 젊은 사람이라 실력이 낮다)
   m: { n: '마케터', r: '마케팅', u: '', k: 'biz', cnt: 60, lv: [25, 80], tl: ['insight', 'verbal'], nw: 1, fm: 0.01, a0: 22 },
   k: { n: '영상 편집자', r: '편집', u: '', k: 'edit', sc: 1, cnt: 30, lv: [30, 85], tl: ['aesth', 'creative'], nw: 1, fm: 0.01, a0: 22 },
@@ -2298,6 +2300,8 @@ const MS_J = {
   r: { n: '작화가', r: '작화', u: '', k: 'art', cnt: 40, lv: [30, 85], tl: ['aesth', 'hands'], nw: 1, fm: 0.01, a0: 22 },
   //   v382: 세계 음악 기획사 · 플레이어 회사의 A&R 자리가 여기서 (worldco.js warFill · company.js CO_SW — 일 없는 사람 가운데 스카우트를 하는 사람은 세계에 거의 없다: 잰 값 1명)
   h: { n: 'A&R 담당자', r: 'A&R', u: '', k: 'scout', k2: 'compose', cnt: 40, lv: [30, 88], tl: ['insight', 'music'], nw: 1, fm: 0.01, a0: 22 },
+  //   v385: 세계 회사 · 플레이어 회사의 섭외 매니저 자리가 여기서 (worldco.js WCO_J sg · company.js CO_SW)
+  i: { n: '섭외 매니저', r: '섭외', u: '', k: 'pers', cnt: 60, lv: [25, 80], tl: ['verbal', 'insight'], nw: 1, fm: 0.01, a0: 22 },
 };
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
@@ -2311,6 +2315,15 @@ function msEnsure(s) {
   let add = false;
   for (const j in MS_J) if (!M[j]) { M[j] = []; add = true; }
   if (add) msFill(s, calY(s), true);
+  //   v385: 예전 저장의 경영인 명단에도 설득을 한 번
+  if (!s.w.ms385) { s.w.ms385 = 1; for (const id of M.x || []) msPersUp(s, s.w.P[id]); }
+}
+// v385: 회사를 운영하는 사람의 설득 (처음 한 번 — 사업보다 10~25 낮게. 그다음부터는 일하며 자란다: msYear · worldco.js wcoGrow). 진짜 사람이면 그 사람에게도
+function msPersUp(s, r) {
+  if (!r || !r.sk || r.sk.pers || !r.sk.biz || !r.tl) return;
+  const x = s.people[r.id], L = Math.max(1, Math.round(r.sk.biz[0]) - U.int(10, 25));
+  if (x && x.alive !== false) { if (!has(x, 'pers')) learnSkill(s, x, 'pers', L); r.sk.pers = [x.sk.pers.lv, x.sk.pers.pot]; return; }
+  r.sk.pers = [L, Math.max(L, rollPot({ tal: wTalR(s, r), by: r.by }, 'pers'))];
 }
 // 새 사람 (세계의 사람 — 기획사 트레이너와 같은 꼴: 26~55세, 그 일에 맞는 재능 둘을 10~25 올리고, 주 특기는 lv 안, 한계는 나이만큼 coStaffRoom)
 function msNew(s, j) {
@@ -2321,6 +2334,7 @@ function msNew(s, j) {
   put(J.k, L);
   if (J.k2) put(J.k2, Math.max(1, L - U.int(10, 25)));
   if (J.sc) put('scout', Math.max(1, Math.round(L * U.fl(0.3, 0.7))));
+  if (J.pe) put('pers', Math.max(1, L - U.int(10, 25)));
   return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
 }
 //   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)
@@ -2404,7 +2418,8 @@ function msYear(s, y) {
     const a = y - r.by, idle = !MS_J[j].nw && r.s0 === 0 && !r.sn && y - r.sy >= 2;
     if ((a >= MS.old[0] && Math.random() < MS.old[1]) || (idle && Math.random() < MS.idle)) { msEnd(s, r, y); continue; }
     const p = { tal: wTalR(s, r), by: r.by }, J = MS_J[j];
-    for (const k of [J.k, J.k2]) if (k && r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
+    if (J.pe) msPersUp(s, r); // v385: 다른 일에서 온 경영인
+    for (const k of [J.k, J.k2, J.pe && 'pers']) if (k && r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
     if (J.sc) wScout(s, r, p, 12);
     r.s0 = r.sn; r.sn = 0;
     //   v318 (켄고 검수): 진짜 사람이 된 스태프는 해마다 특기 · 이름값을 세계 기록으로 (지난번 사람을 그대로 다시 부르는 곳 — 앨범 keep · 드라마 back — 도 자란 값)
@@ -2937,9 +2952,9 @@ function wPosYear(s, y) {
 // 아이돌 그룹 매니저 (idolev.js idol_manager)
 function wPosMgr(s, agN) { const C = wPosC(s, WP.mgr[0], WP.mgr[1]); return C.length ? wPosMake(s, U.pick(C), '매니저', null, [`${agN} 매니저`, 'biz', 'mgr', null]) : null; }
 // 소형 기획사 대표 (music.js agBoss)
-function wPosEar(r) { return wPosLv(r, 'scout') * SCOUT_W + wPosLv(r, 'compose') * (1 - SCOUT_W); }
+function wPosEar(r) { return wPosLv(r, 'scout') * EAR_W + wPosLv(r, 'compose') * (1 - EAR_W); }
 function wPosBoss(s, agId) {
-  const ag = AG[agId], mk = ag && ag.mkt, y = calY(s), L = U.int(25, 60) * SCOUT_W + U.int(50, 90) * (1 - SCOUT_W), C = wPosC(s, WP.boss[0], WP.boss[1], r => r.sk.scout || r.sk.compose, mk);
+  const ag = AG[agId], mk = ag && ag.mkt, y = calY(s), L = U.int(25, 60) * EAR_W + U.int(50, 90) * (1 - EAR_W), C = wPosC(s, WP.boss[0], WP.boss[1], r => r.sk.scout || r.sk.compose, mk);
   if (!mk || mk === 'kr') for (const j of ['p', 'c']) for (const id of (s.w.ms && s.w.ms[j]) || []) { const r = s.w.P[id]; if (r && !s.people[id] && r.st !== 2 && !r.m && r.sk && r.tl && y - r.by >= WP.boss[0] && y - r.by <= WP.boss[1]) C.push(r); }
   const r = wPosNear(C, wPosEar, L);
   if (!r) return null;
@@ -2989,7 +3004,7 @@ function wPosCeo(s, L) {
 //     그 안에서 둘째 특기가 있는 자리 (트레이너의 교육 · A&R의 작곡 · 팀장의 작사 · 대본 등)는 그 특기도 있는 사람을 먼저. 해외 회사는 그 나라 사람 (명단은 한국만)
 //   이름 · 성별 · 태어난 해 · 얼굴 · 성격 · 재능 · 특기가 세계 그대로. 맡으면 자리 (ps — 종류 team · 어느 곳 팀 열쇠), 팀을 떠나면 (60살 · 세상을 떠남 · MCN이 커짐 · 다음 생) 해마다 정리
 //   세계에 맞는 사람이 없으면 예전처럼 새 사람 (부른 쪽)
-const WT = { far: 20, a: [-8, 15], lo: 20, old: 60, ms: { compose: 'cp', lyric: 'l', dance: 'd', direct: 'qv', script: 'w', art: 'ra', edit: 'ke', biz: 'mx', scout: 'pv' } };
+const WT = { far: 20, a: [-8, 15], lo: 20, old: 60, ms: { compose: 'cp', lyric: 'l', dance: 'd', direct: 'qv', script: 'w', art: 'ra', edit: 'ke', biz: 'mx', scout: 'pv', pers: 'i' } };
 function wTeamC(s, k, k2, a0, a1, mk) {
   const ok = r => r.sk[k] && (!k2 || r.sk[k2]), kr = !mk || mk === 'kr';
   let C = wPosC(s, a0, a1, ok, mk);

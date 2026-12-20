@@ -19,7 +19,7 @@ const SR_SIZE = ['', '소형', '중형', '대형'];
 const SR_FC = ['', '기본 시설', '좋은 시설', '최고급 시설'];
 const SR_MKT = { kr: '한국', jp: '일본', us: '미국' };
 // 진로 (v305 hs[9] — SCH_CRC)
-const SR_CR = { tr: '기획사 연습생 (데뷔 준비)', asp: '가수 지망 (오디션)', ind: '이미 업계에서 일함', uni: '대학', work: '일반 취업', actor: '배우', model: '모델', dancer: '댄서', composer: '작곡가', player: '연주가', variety: '예능인', director: '연출', editor: '편집', voice: '성우', webtoon: '웹툰 작가', animator: '애니메이터', illust: '일러스트레이터', marketer: '마케터', biz: '사업', translator: '번역가' };
+const SR_CR = { tr: '기획사 연습생 (데뷔 준비)', asp: '가수 지망 (오디션)', ind: '이미 업계에서 일함', uni: '대학', work: '일반 취업', actor: '배우', model: '모델', dancer: '댄서', composer: '작곡가', player: '연주가', variety: '예능인', director: '연출', editor: '편집', voice: '성우', webtoon: '웹툰 작가', animator: '애니메이터', illust: '일러스트레이터', marketer: '마케터', sign: '섭외 매니저', biz: '사업', translator: '번역가' };
 // 지망생 풀의 꿈 (TP_OD에 없는 셋)
 const SR_DR = { idol: '가수 지망생', band: '밴드 음악가 지망생', vt: '버츄얼 아이돌 지망생' };
 

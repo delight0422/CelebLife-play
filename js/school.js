@@ -821,17 +821,17 @@ function schAudBest(P, L) {
   L.forEach((sc, j) => { const x = Q[best[j]]; o[sc.id] = { id: x.id, E: schAudE(x.lv, c[best[j]]) }; });
   return o;
 }
-// 세계 회사가 보낼 수 있는 사람 (대표 · 헤드헌터 — 살아 있는 사람만)
+// 세계 회사가 보낼 수 있는 사람 (대표 · 캐스팅 디렉터 — 살아 있는 사람만)
 function schAudWP(s, k) {
   const c = s.w.C && s.w.C[k];
   if (!c) return [];
   return [c.ceo, c.hh].filter((id, i, L) => id && L.indexOf(id) === i && (typeof wcoAlive !== 'function' || wcoAlive(s, id))).map(id => ({ id, lv: wcoLv(s, id, 'scout') }));
 }
-// 내 회사가 보낼 수 있는 사람: 대표 (플레이어 — 전문 CEO가 맡았으면 CEO)와 그 분야 헤드헌터 모두 (v362에서 여러 명 — 지금도 여러 명이어도 되게)
+// 내 회사가 보낼 수 있는 사람: 대표 (플레이어 — 전문 CEO가 맡았으면 CEO)와 그 분야 캐스팅 디렉터 모두 (v362에서 여러 명 — 지금도 여러 명이어도 되게)
 function schAudMP(s, M) {
   const C = coCeo(M.t, M.f), x = C ? ceoP(s, C) : me(s), o = [];
   if (x) o.push({ id: x.id, n: `${x.name}(${C ? 'CEO' : '대표'})`, lv: lv(x, 'scout') });
-  for (const h of coStaff(s, 'cast', M.f)) if (!x || h.id !== x.id) o.push({ id: h.id, n: `${h.name}(헤드헌터)`, lv: lv(h, 'scout') });
+  for (const h of coStaff(s, 'cast', M.f)) if (!x || h.id !== x.id) o.push({ id: h.id, n: `${h.name}(${CO_JOBS.cast})`, lv: lv(h, 'scout') });
   return o;
 }
 // 이번 회차 영입 전 빈자리 (null: 참가하지 않는 열쇠). 내 회사 (세운 회사 · 맡은 회사)는 연습생 자리 coTrFree · 세계 회사는 성별마다 빈자리 가운데 큰 쪽
@@ -1072,7 +1072,7 @@ function schTopB(a, b) { const x = schTopV(a), z = schTopV(b); return x !== z ? 
 //   지금은 기록만 — 업계 직업은 그 업계가 사람으로 움직이는 14-5에서 이 기록을 보고 시작한다 (풀을 떠나는 나이 · 데뷔 · 오디션은 그대로). 대학은 대학이 생길 때
 //   SCH_CRC: 진로 코드 (게임의 직업 이름 — 'biz'는 사업, 'player'는 연주가). hs[9]에 적는 것은 이 차례 + 1이다 — 차례를 바꾸지 말고 뒤에 더할 것 (켄고 다시 검수)
 const SCH_CR = { ind: [0.15, 0.65], uni: [0.45, 0.4, 0.3], ur: [0.1, 0.9] };
-const SCH_CRC = ['tr', 'asp', 'ind', 'uni', 'work', 'actor', 'model', 'dancer', 'composer', 'player', 'variety', 'director', 'editor', 'voice', 'webtoon', 'animator', 'illust', 'marketer', 'biz', 'translator'];
+const SCH_CRC = ['tr', 'asp', 'ind', 'uni', 'work', 'actor', 'model', 'dancer', 'composer', 'player', 'variety', 'director', 'editor', 'voice', 'webtoon', 'animator', 'illust', 'marketer', 'biz', 'translator', 'sign'];
 // hs[9]에는 숫자로 (SCH_CRC 차례 + 1 — 켄고 검수: 글자로 적으면 졸업생마다 6~12바이트가 세계 · 보관함에 200년 남는다). 읽을 때는 schCrOf
 function schCrN(c) { return SCH_CRC.indexOf(c) + 1 || null; }
 function schCrOf(h) { return h && h[9] ? SCH_CRC[h[9] - 1] || '' : ''; }
@@ -1098,7 +1098,7 @@ function schCrPct(s, G) {
   return o;
 }
 // 그 꿈의 실력: 그 꿈 특기 가운데 가장 잘하는 것 (tpOdSk와 같은 갈래). 모델은 연기 0.3 · 외모와 운동신경 평균 0.7 (모델 선발대회 · 모델과 입시처럼)
-const SCH_CRK = { act: ['acting', 'variety', 'direct'], mdl: ['acting'], dnc: ['dance'], cmp: ['compose', 'piano', 'guitar', 'keyboard', 'drum', 'bass'], brd: ['variety', 'direct', 'edit', 'acting'], drw: ['art', 'script', 'direct'], bsn: ['biz'], lng: ['en', 'jp'] };
+const SCH_CRK = { act: ['acting', 'variety', 'direct'], mdl: ['acting'], dnc: ['dance'], cmp: ['compose', 'piano', 'guitar', 'keyboard', 'drum', 'bass'], brd: ['variety', 'direct', 'edit', 'acting'], drw: ['art', 'script', 'direct'], bsn: ['biz', 'pers'], lng: ['en', 'jp'] };
 function schCrLv(s, r) {
   let b = 0;
   for (const k of SCH_CRK[r.k] || []) if (r.sk && r.sk[k]) b = Math.max(b, r.sk[k][0]);
@@ -1108,7 +1108,7 @@ function schCrLv(s, r) {
 }
 // 꿈마다 업계 직업 (기획서 7장 — 게임의 직업 이름): 배우 actor (예능 · 연출이 연기보다 나으면 예능인 variety · 연출 director — 켄고 검수: 연극영화과 진로) · 모델 model (연기가 30을 넘으면 가끔 배우) · 댄서 dancer · 작곡 composer / 연주가 player (악기가 작곡보다 나으면)
 //   방송은 가장 잘하는 것으로 예능 variety · 연출 director · 영상 편집 editor · 연기 voice (성우), 그림은 작문이 되면 webtoon · 연출이 되면 animator · 아니면 illust,
-//   사업은 마케터 marketer · 사업 biz (나중에 회사 경영) 반반, 외국어는 번역가 translator
+//   사업은 마케터 marketer · 사업 biz (나중에 회사 경영) 반반 (v385: 설득이 사업보다 나으면 섭외 매니저 sign), 외국어는 번역가 translator
 const SCH_CRJ = { brd: { variety: 'variety', direct: 'director', edit: 'editor', acting: 'voice' }, cmp: ['piano', 'guitar', 'keyboard', 'drum', 'bass'] };
 function schCrJob(s, r) {
   const sk = r.sk || {}, lv = k => sk[k] ? sk[k][0] : 0;
@@ -1118,7 +1118,7 @@ function schCrJob(s, r) {
   if (r.k === 'cmp') return lv('compose') >= Math.max(...SCH_CRJ.cmp.map(lv)) ? 'composer' : 'player';
   if (r.k === 'brd') { let b = 'edit'; for (const k in SCH_CRJ.brd) if (lv(k) > lv(b)) b = k; return SCH_CRJ.brd[b]; }
   if (r.k === 'drw') return lv('script') >= 10 ? 'webtoon' : lv('direct') >= 10 ? 'animator' : 'illust';
-  if (r.k === 'bsn') return U.chance(0.5) ? 'marketer' : 'biz';
+  if (r.k === 'bsn') return lv('pers') > lv('biz') ? 'sign' : U.chance(0.5) ? 'marketer' : 'biz';
   if (r.k === 'lng') return 'translator';
   return 'work';
 }
@@ -1843,12 +1843,8 @@ function schPaMeOf(s, k) { return k ? schPaMe(s).find(x => x.k === k) || null : 
 function schPaDirK(M) { return !!M && !coCeo(M.t, M.f); }
 // 회사 이름 (세계 · 내 회사 · 문 닫은 내 회사는 빈 글)
 function schPaCoN(s, k) { const M = schPaMeOf(s, k); if (M) return coFName(M.t, M.f); if (String(k).startsWith('me:')) return ''; const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }
-// 설득력: 그 분야 헤드헌터 (company.js coHHPers) · 없으면 대표 (직접 운영하면 플레이어 · 전문 CEO면 CEO)의 반 — 세계 회사 (worldco.js wcoPers)와 같은 식
-function schPaMePers(s, t, f) {
-  if (coHH(s, f)) return coHHPers(s, f); // Codex 검수: 실력 0인 헤드헌터도 헤드헌터 (설득력 값으로 있는지 보지 않는다)
-  const C = coCeo(t, f), x = C ? ceoP(s, C) : me(s);
-  return x ? 0.5 * coHHc(lv(x, 'scout')) * coHHVb(x) : 0;
-}
+// 설득력 (v385): 섭외 매니저와 대표 (전문 CEO면 CEO) 가운데 더 높은 쪽 (company.js coPers) — 세계 회사 (worldco.js wcoPers)와 같은 식
+function schPaMePers(s, t, f) { return coPers(s, f); }
 // 제휴를 겨루는 회사의 값 { sl 자리 (n · t 크기 · kd · mk · o.con), c (r 평판 · td 성향 · st 기조 · ly 지난해 영업 손익), ok 신청할 수 있음, ps 설득력, me 내 회사 분야 }
 //   세계 회사는 세계 기록 그대로 · 내 회사는 지금 회사 값 (맡은 회사의 특징은 원래 세계 자리 것 · 지난해 손익은 맡기 전 세계 장부까지 — coEvalYear와 같게)
 function schPaV(s, k) {
@@ -2042,7 +2038,11 @@ function schPaDone(s, y, k, ids) {
   const P = s.w.paPick = s.w.paPick && s.w.paPick.y === y ? s.w.paPick : { y, k: {} };
   P.k[k] = ids;
   if (schPaAsk(s, y)) return;
-  if (s.w.pay !== y) { schPaYear(s, y); s.w.pay = y; }
+  if (s.w.pay !== y) {
+    schPaYear(s, y); s.w.pay = y;
+    //   v385: 플레이어가 직접 설득했으면 (마지막 창 뒤 짝짓기까지 끝난 다음 — 회사마다 신청한 학교 가운데 맺은 곳 · 못 맺은 곳)
+    for (const q in P.k) { const L = P.k[q] || [], M = L.length ? schPaMeOf(s, q) : null, yes = L.filter(id => s.w.S[id] && (s.w.S[id].pa || []).includes(q)).length; if (M) coPersUse(s, M.f, yes, L.length - yes); }
+  }
   delete s.w.paPick;
 }
 E({

@@ -13,7 +13,7 @@
 //   멤버들도 밴드가 번 돈에서 레이블 몫(music.js LB_CUT_MY 20%)을 낸다 (billPay · 매달 공연). 대신 단독 공연 · 투어 비용은 레이블이 다 내고 표값에서 먼저 돌려받는다 (idolev.js d.lb)
 //   새 곡은 '인디'가 아니다 — 레이블 크기와 마케터만큼 알려진다 (music.js lbPromo). 멤버들의 마음(music.js bandMoodWish 'label')에서는 '레이블에 남기'가 stay
 //
-// 직원 (CO_NEW_JOBS.label): 헤드헌터(영입 후보를 찾고 설득) · 마케터(평판 · 곡 홍보 · 합동 공연은 마케터가 있어야 연다) · A&R 팀장(곡 고르기) · 트레이너(악기 · 보컬 — 소속 음악가와 내 밴드 멤버) · 공연 기획자('live')
+// 직원 (CO_NEW_JOBS.label): 캐스팅 디렉터(영입 후보를 찾는다) · 섭외 매니저(설득) · 마케터(평판 · 곡 홍보 · 합동 공연은 마케터가 있어야 연다) · A&R 팀장(곡 고르기) · 트레이너(악기 · 보컬 — 소속 음악가와 내 밴드 멤버) · 공연 기획자('live')
 //   공연 기획자 효과 곡선 = (연출/100)² (헤드헌터 · 마케터와 같은 꼴 — 30이면 0.09 · 50이면 0.25 · 70이면 0.49 · 90이면 0.81):
 //     소속 음악가 · 내 밴드의 매달 공연 수입 +40% × 곡선 (lbLiveM) · 내 밴드 단독 공연 · 투어에 오는 사람 +15% × 곡선 (lbLiveDm) · 음악가 단독 공연 · 합동 공연 관객 +40% × 곡선
 // 새로 적는 값: g.lf · g.solo · g.lbType('band' · 'ssw' · 'idol') · g.f0(계약할 때 팬) · g.cb0(계약 전에 낸 곡 수 — g.cbCount에 들어 있다) · g.liveT · g.sigOK(v270: 대표 컨셉을 나이에 맞게 본 뒤 — 한 번만 고친다), t.lscoutT · t.lnightT · t.lfirst. 예전 세이브에는 없다 (없으면 기획사 그룹 그대로)
@@ -122,14 +122,14 @@ function lbActPow(s, a) { const P = lbActP(s, a); if (!P.length) return 0; retur
 // 계약금 (레이블이 먼저 주고 멤버 몫에서 돌려받는다): 300만 원 + 팬 한 명에 30원
 function lbBonus(fans) { return Math.round((300e4 + fans * 30) / 1e5) * 1e5; }
 // 받아들일 가능성 (오디션 합격 가능성과 같은 꼴 — music.js audP: 점수가 문턱보다 5점 높을 때마다 한 단계)
-//   점수: 55 + 레이블 크기 한 단계에 6 + 평판(30을 넘는 만큼 × 0.15) + 설득 18 × 헤드헌터 곡선(스카우트² × 전달력 — company.js coHHPers. 헤드헌터가 없으면 내 스카우트 곡선 × 6) - 레이블 몫(20%를 넘는 1%p마다 0.6)
+//   점수: 55 + 레이블 크기 한 단계에 6 + 평판(30을 넘는 만큼 × 0.15) + 설득 18 × 곡선(v385: 섭외 매니저, 대표의 설득이 더 높으면 대표 — company.js coPers) - 레이블 몫(20%를 넘는 1%p마다 0.6)
 //   문턱: 50 + 팬 자릿수(2천 명 50 · 2만 명 59 · 20만 명 68) + 결이 다른 음악가(아이돌로 활동하던 가수)면 CO_MISFIT 10 (game.js CO_FIT.label · coCutT)
 //   재 본 것(소형 · 평판 5 · 레이블 몫 20% · 헤드헌터 전달력 보통): 팬 2천 명 — 헤드헌터 없이(내 스카우트 1) 56% · 스카우트 30 64% · 60 82% · 90 96% / 팬 2만 명 — 17% · 23% · 44% · 80% / 팬 20만 명 — 3% · 5% · 11% · 39%
 //     레이블 몫 30% · 40%(스카우트 60): 팬 2천 명 59% · 30% / 팬 2만 명 19% · 7%. 아이돌로 활동하던 가수(스카우트 60 · 몫 20%): 팬 2천 명 39% · 2만 명 9%
 //     중형 · 평판 45(스카우트 60 · 몫 20%): 팬 2천 명 97% · 2만 명 90% · 20만 명 59%. 대형 · 평판 70: 20만 명 91%
 function lbSignP(s, t, a, cut) {
-  const F = t.f.label, hh = coHH(s, 'label');
-  const sc = 55 + (F.tier - 1) * 6 + (F.rep - 30) * 0.15 + (hh ? 18 * coHHPers(s, 'label') : 6 * coHHc(lv(me(s), 'scout'))) - (cut - 0.2) * 60;
+  const F = t.f.label;
+  const sc = 55 + (F.tier - 1) * 6 + (F.rep - 30) * 0.15 + 18 * coPers(s, 'label') - (cut - 0.2) * 60;
   const thr = 50 + (Math.log10(Math.max(100, a.fans)) - 3.3) * 9 + coCutT('label', LB_CON, a.type);
   return audP(sc, thr);
 }
@@ -161,12 +161,12 @@ function lbSign(s, t, a, cut) {
 }
 // 재계약 때 남을 가능성 (company.js co_renew — 기획사 그룹의 아이돌 나이 규칙(music.js idolStayP: 서른이 넘으면 거의 떠난다) 대신). 음악가는 서른이 넘어도 활동하니 나이는 안 보고, 레이블이 해 준 것을 본다
 //   바탕 55% · 계약하는 동안 팬이 두 배 넘게 늘었으면 +15%p (줄었으면 -15%p) · 정산을 받아 봤으면 +10%p (아직 비용만 갚고 있으면 -10%p) · 레이블 크기 한 단계에 +8%p
-//   레이블에 견줘 너무 커졌으면 -30%p (소형 팬 5만 명 · 중형 30만 명부터 — 더 큰 회사가 부른다) · 챙겨 준 만큼(company.js coCareB) · 헤드헌터 설득 +10%p × 곡선
+//   레이블에 견줘 너무 커졌으면 -30%p (소형 팬 5만 명 · 중형 30만 명부터 — 더 큰 회사가 부른다) · 챙겨 준 만큼(company.js coCareB) · 설득 +10%p × 곡선
 //   밴드는 멤버마다 따로 정하고 절반 넘게 남아야 이어 간다 (company.js coRenewEach) — 4명 밴드가 이어 갈 가능성은 한 명이 45%면 24% · 65%면 56% · 80%면 82%
 const LB_OUTGROW = [0, 5e4, 3e5, Infinity];
 function lbStayP(s, t, g, x) {
   const f = coGFans(g), k = coTier(t, 'label'), gr = g.f0 > 0 ? f / g.f0 : 1;
-  return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + (coHH(s, 'label') ? 0.1 * coHHPers(s, 'label') : 0), 0.05, 0.95) * 100) / 100;
+  return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + 0.1 * coPers(s, 'label'), 0.05, 0.95) * 100) / 100;
 }
 // 계약이 끝난다 (해지 · 재계약 불발 · 레이블 정리): 해체가 아니라 레이블을 떠나 따로 활동한다 (company.js coDisband가 레이블 음악가면 여기로 보낸다)
 // v286: 업계 목록으로 소속 없이 돌아간다 (팬 · 멤버 그대로 — company.js coNpcBack)
@@ -193,7 +193,7 @@ E({
       pw: coCellG(grade5(v, lbActPow(s, a), 'q', 'scout'), 'q'), st: hh ? coCellG(grade5(hh, a.star, 'pot', 'scout')) : [0, '-'], bn: [lbBonus(a.fans), fmtWon(lbBonus(a.fans))], p: [p, fmtPct(p)] } }; });
     return { cols: [['n', '이름'], ['kind', '종류'], ['c', '컨셉'], ['fans', '팬'], ['yr', '활동'], ['pw', '실력']].concat(hh ? [['st', '스타성']] : [], [['bn', '계약금'], ['p', '받아들일 가능성']]), rows };
   },
-  text: (s, d) => { const t = coT(s), hh = coHH(s, 'label'); if (!d.acts.length) return '소속 없는 음악가 가운데 지금 영입할 만한 사람을 찾지 못했다.'; return `영입 제안을 보낼 음악가를 체크하자. 레이블 몫 ${pctN(d.cut)} · 계약 ${yrs(LB_TERM)}. 계약금은 레이블이 먼저 주고, 그 음악가의 정산 몫에서 돌려받는다.${hh ? `\n헤드헌터 ${josa(hh.name, '이가')} 후보를 추려 왔고, 계약하면 직접 만나 설득한다.` : '\n헤드헌터가 없어 내가 직접 찾아보고 설득한다.'}\n\n소속 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`; },
+  text: (s, d) => { const t = coT(s), hh = coHH(s, 'label'); if (!d.acts.length) return '소속 없는 음악가 가운데 지금 영입할 만한 사람을 찾지 못했다.'; return `영입 제안을 보낼 음악가를 체크하자. 레이블 몫 ${pctN(d.cut)} · 계약 ${yrs(LB_TERM)}. 계약금은 레이블이 먼저 주고, 그 음악가의 정산 몫에서 돌려받는다.\n\n${hh ? `${CO_JOBS.cast} ${hh.name} · 스카우트 ${lvi(hh, 'scout')}\n` : ''}${coPersTxt(s, 'label')}\n소속 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`; },
   form: (s, d) => { const t = coT(s); return d.acts.map(a => ({ k: a.id, type: 'check', label: lbActLabel(s, a), tr: a.sig === s.trend, sub: `팬 ${fmtFans(a.fans)} · 활동 ${lbActYr(a)} · 계약금 ${fmtWon(lbBonus(a.fans))} · 받아들일 가능성 ${fmtPct(lbSignP(s, t, a, d.cut))}` })); },
   cancel: (s, d) => { for (const a of (d && d.acts) || []) coClean(s, a.ids, []); return '이번엔 영입 제안을 보내지 않았다.'; },
   submit(s, d, v) {
@@ -207,6 +207,7 @@ E({
       if (pick.includes(a) && U.chance(lbSignP(s, t, a, d.cut))) { lbSign(s, t, a, d.cut); yes.push(nm(a)); }
       else { if (pick.includes(a)) no.push(nm(a)); coClean(s, a.ids, []); }
     }
+    coPersUse(s, 'label', yes.length, no.length); // v385
     if (yes.length && !t.lfirst) { t.lfirst = true; milestone(s, `${age(s)}세에 레이블 「${coFName(t, 'label')}」의 첫 음악가 ${josa(yes[0], '과와')} 계약했다.`); }
     return { log: [yes.length ? `${josa(yes.join(', '), '이가')} ${josa(`「${coFName(t, 'label')}」`, '과와')} 계약했다. 음악가 탭에서 앨범 준비를 시작할 수 있다.` : '', no.length ? `${josa(no.join(', '), '은는')} 제안을 거절했다.` : ''].filter(Boolean).join(' ') };
   },
@@ -292,7 +293,7 @@ function lbNight0(s, t, quiet) {
 function lbTabActs(s, t) {
   const sw = lbScoutWhy(s, t), nw = lbNightWhy(s, t), hh = coHH(s, 'label'), k = coTier(t, 'label');
   return [
-    { t: '영입 후보 보기', h: `${hh ? `헤드헌터 ${josa(hh.name, '이가')} 찾아온다` : '헤드헌터가 없어 내가 찾아본다'} · 레이블 몫을 고른다 (몫이 클수록 덜 받아들인다) · 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[k], '팀')} · 3개월에 한 번`, why: sw, cls: 'act-wrap',
+    { t: '영입 후보 보기', h: `${hh ? `${CO_JOBS.cast} ${josa(hh.name, '이가')} 찾아온다` : '내가 찾아본다'} · 레이블 몫을 고른다 (몫이 클수록 덜 받아들인다) · 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[k], '팀')} · 3개월에 한 번`, why: sw, cls: 'act-wrap',
       opts: LB_CUTS.map(c => ({ btn: `몫 ${pctN(c)}`, on: true, ok: !sw, run: s => { fireEvent(s, 'co_lscout', { cut: c }); return ''; } })) },
     { t: '레이블 합동 공연', h: `소속 음악가와 내 밴드가 한 무대에 선다 · ${LB_NIGHT.max[k].toLocaleString()}석 공연장 · 기본 비용 ${fmtWon(LB_NIGHT.cost[k])} · 남은 돈은 음악가들과 나눈다 · 무대에 선 음악가들의 팬 ↑ · 레이블 평판 ↑ · 1년에 한 번`, ok: !nw, why: nw, btn: '열기', run: s => lbNight(s, t) },
   ];

@@ -95,7 +95,7 @@ const GUIDE_JOB = {
   dancer: ['dance'], actor: ['acting'], variety: ['variety'], youtube: ['variety', 'game', 'edit'], vidol: ['vocal', 'variety', 'game'], model: ['acting'], voice: ['acting', 'vocal'],
   composer: ['compose', 'piano'], lyricist: ['lyric'], producer: ['compose', 'vocal'], anr: ['scout', 'compose'], trainer: ['vocal', 'dance', 'guitar', 'piano', 'edu'],
   marketer: ['variety', 'edit', 'study'], translator: ['en', 'jp'], director: ['direct', 'script'], writer: ['script'], webtoon: ['art', 'script'], webnovel: ['script', 'lyric'],
-  illust: ['art'], prof: ['study', 'edu'], tutor: ['study', 'edu', 'en', 'jp'], editor: ['edit'], acttrainer: ['acting', 'edu'], animator: ['art'], adir: ['direct', 'art'], agency: ['biz', 'scout'],
+  illust: ['art'], prof: ['study', 'edu'], tutor: ['study', 'edu', 'en', 'jp'], editor: ['edit'], acttrainer: ['acting', 'edu'], animator: ['art'], adir: ['direct', 'art'], agency: ['biz', 'scout', 'pers'],
 };
 // 초등학교 '장래희망 발표'에 적은 말 → 직업 (딱 맞는 말만 — '작가' · '감독'처럼 여럿을 가리키는 말은 고르지 않는다)
 const GUIDE_ALIAS = {
@@ -3043,6 +3043,7 @@ const FAIL_SKILL_LINE = {
   en: '해외 일정이 잡히면 통역은 늘 내 몫이었다.',
   art: '담당 연예인의 팬 사인회 굿즈 그림을 몰래 그려 주기도 했다.',
   scout: '눈여겨봤던 연습생이 몇 년 뒤 크게 떴을 때, 혼자 조용히 웃었다.',
+  pers: '틀어진 계약 자리마다 불려 가 양쪽을 다시 마주 앉혔다.',
 };
 // kind: 'fail' (이룬 것 없이 은퇴 → 매니저로 살다 은퇴), 'retire' (은퇴), 'handoff' (아이가 태어난 때나 열여덟 살이 된 때 아이의 인생으로 넘어감. heir: 그 아이)
 function endLife(s, kind, why, heir) {

@@ -21,6 +21,7 @@ const IND_JOBS = {
   '가수': { sk: { vocal: [40, 85], dance: [10, 60] }, tal: ['music', 'voice', 'star'] },
   '예능인': { sk: { variety: [40, 88] }, tal: ['humor', 'verbal'] },
   'A&R 담당자': { sk: { scout: [20, 70], compose: [5, 40] }, tal: ['insight', 'music'] },
+  '섭외 매니저': { sk: { pers: [20, 70] }, tal: ['verbal', 'insight'] },
   '애니메이션 감독': { sk: { direct: [40, 88], art: [30, 80] }, tal: ['aesth', 'creative'] },
   '애니메이터': { sk: { art: [30, 88] }, tal: ['aesth', 'hands'] },
   '성우': { sk: { acting: [35, 85] }, tal: ['voice', 'express'] },
@@ -288,15 +289,18 @@ E({
 });
 
 // ───── 스카우트 (능력 감정) ─────
-// 다른 사람의 특기 레벨은 범위로 보인다. 폭은 보는 눈(스카우트 60%와 그 분야 내 특기 40%)에 따라 40에서 1까지 좁아진다. 정확히 보이는 건 명성뿐이다.
+// 다른 사람의 특기 레벨은 범위로 보인다. 폭은 보는 눈(스카우트 80%와 그 분야 내 특기 20%)에 따라 40에서 1까지 좁아진다. 정확히 보이는 건 명성뿐이다.
 // 나, 가족, 같이 활동하는 멤버, 내가 가르치는 제자는 레벨이 정확히 보인다.
 // 성장성(숨은 한계)과 곡 완성도는 5단계로 보인다. 보는 눈이 좋을수록 '보통'의 폭이 좁아진다 (0이면 20~80, 100이면 45~55)
-// 보는 눈: 스카우트를 배우는 속도는 재능 표대로 보지만, 실제로 볼 때는 그 분야 내 특기도 함께 본다 (스카우트 60% + 그 특기 40%, 피드백 21)
-const SCOUT_W = 0.6;
+// 보는 눈: 스카우트를 배우는 속도는 재능 표대로 보지만, 실제로 볼 때는 그 분야 내 특기도 함께 본다 (피드백 21)
+//   v385: 사람을 볼 때는 스카우트 80% + 그 특기 20% (사용자: "원본 특기에 영향 받는 정도를 확 줄여줘 … 스카우트 8:원본 특기 2 정도로" — 예전 레벨은 6:4 · 성장성은 5:5)
+//   곡 · 대본처럼 작품을 듣고 볼 때 (A&R · 기획 PD · 작품 완성도)는 예전 그대로 스카우트 60% + 그 특기 40% (EAR_W · earLv)
+const SCOUT_W = 0.8, EAR_W = 0.6;
 // v186: 연기는 연출로도 본다 (감독 · 기획 PD는 연출 실력으로 배우를 본다): 둘 중 높은 쪽
 function seeSk(viewer, k) { return k === 'acting' && lv(viewer, 'direct') > lv(viewer, 'acting') ? 'direct' : k; }
-//   v368: viewer._see[k] — 팀 눈값을 실은 사람 (company.js coSeeAs: A&R 팀 귀 · 회의실)
+//   v368: viewer._see[k] — 팀 눈값을 실은 사람 (company.js coSeeAs: A&R 팀 귀 · 회의실) · v385: _ear[k]는 작품을 보는 값
 function scoutLv(viewer, k) { if (viewer && viewer._see && k && viewer._see[k] != null) return viewer._see[k]; return k ? lv(viewer, 'scout') * SCOUT_W + lv(viewer, seeSk(viewer, k)) * (1 - SCOUT_W) : lv(viewer, 'scout'); }
+function earLv(viewer, k) { if (viewer && viewer._ear && k && viewer._ear[k] != null) return viewer._ear[k]; return k ? lv(viewer, 'scout') * EAR_W + lv(viewer, seeSk(viewer, k)) * (1 - EAR_W) : lv(viewer, 'scout'); }
 const SEE_CLOSE = ['자녀', '엄마', '아빠', '배우자', '형제자매', '멤버', '제자'];
 function seeExact(s, n) { return !n || n.id === s.me || SEE_CLOSE.includes(n.rel); }
 function seeW(viewer, k) { return Math.max(1, Math.round(40 - 39 * scoutLv(viewer, k) / 100)); }
@@ -310,18 +314,19 @@ function lvRange(viewer, target, k) {
 function lvSee(s, n, k) { if (seeExact(s, n)) return String(lvi(n, k)); const r = lvRange(me(s), n, k); return r[0] === r[1] ? String(r[0]) : `${r[0]}~${r[1]}`; }
 // 성장성은 내가 스카우트 특기와 그 분야 특기를 가졌을 때만 보인다
 function canScout(viewer, k) { return has(viewer, 'scout') && (has(viewer, k) || (k === 'acting' && has(viewer, 'direct'))); }
-function gradeHW(viewer, k) { return 30 - 25 * U.clamp(scoutLv(viewer, k), 0, 100) / 100; }
+//   v385: who — 사람의 성장성 (potGrade)이면 사람 보는 눈, 아니면 작품을 보는 눈
+function gradeHW(viewer, k, who) { return 30 - 25 * U.clamp((who ? scoutLv : earLv)(viewer, k), 0, 100) / 100; }
 const GRADE_W = { pot: ['매우 낮음', '낮음', '보통', '높음', '매우 높음'], q: ['매우 나쁨', '나쁨', '보통', '좋음', '매우 좋음'] };
-function grade5(viewer, v, kind = 'pot', k) {
-  const hw = gradeHW(viewer, k), lo = 50 - hw, hi = 50 + hw;
+function grade5(viewer, v, kind = 'pot', k, who) {
+  const hw = gradeHW(viewer, k, who), lo = 50 - hw, hi = 50 + hw;
   return GRADE_W[kind][v < lo / 2 ? 0 : v < lo ? 1 : v <= hi ? 2 : v <= hi + (100 - hi) / 2 ? 3 : 4];
 }
-function potGrade(viewer, target, k) { return has(target, k) ? grade5(viewer, target.sk[k].pot, 'pot', k) : ''; }
+function potGrade(viewer, target, k) { return has(target, k) ? grade5(viewer, target.sk[k].pot, 'pot', k, true) : ''; }
 // v181: 성장성은 글자 대신 막대 그림으로 보인다. 글 속에 표시(\u0005 … \u0006)를 넣으면 그리는 곳에서 막대로 바꾼다 (ui.js potH)
 // v190: 별 (FM처럼). 별 수 = 포텐: 우리 회사에서 그 특기를 가진 사람들(연습생 + 데뷔한 멤버)의 실제 포텐 평균과 견준다
 //   10 이상 높으면 ★5 · 5~10 높으면 ★4 · 비슷하면(5 안쪽) ★3 · 5~10 낮으면 ★2 · 10 이상 낮으면 ★1
 //   v191: 우리 회사에 그 특기를 가진 사람이 한 명이라도 있으면 그 사람들 평균, 없으면 업계 전체 평균과 견준다 (한 달에 한 번 센다)
-//   v191: 보는 사람이 짐작한 포텐: (스카우트 + 그 분야 특기) 평균으로 예측 범위가 정해지고 (0이면 ±20 · 20이면 ±15 · 40이면 ±10 · 60이면 ±5 · 그 위 ±2), 범위 안에서 무작위로 한 숫자를 찍는다 (사람마다 한 번 정해짐: 보는 눈이 늘면 범위만 좁아진다)
+//   v191: 보는 사람이 짐작한 포텐: 사람 보는 눈 (v385: 스카우트 80% + 그 분야 특기 20% — 예전엔 평균)으로 예측 범위가 정해지고 (0이면 ±20 · 20이면 ±15 · 40이면 ±10 · 60이면 ±5 · 그 위 ±2), 범위 안에서 무작위로 한 숫자를 찍는다 (사람마다 한 번 정해짐: 보는 눈이 늘면 범위만 좁아진다)
 //   색칠한 별 = 그 포텐을 지금 얼마나 채웠나 (지금 레벨 ÷ 짐작한 포텐), 흰 별 = 아직 남은 만큼. 색은 별 수마다 (ui.js)
 //   표시: 'cp' = 색칠한 별 c(0~5) · 별 수 p(1~5), '?' = 포텐을 모른다 (볼 눈이 없다)
 const POT_GAP = [10, 5], POT_REF_MIN = 1, POT_REF = new WeakMap();
@@ -335,7 +340,7 @@ function potRef(s, k) {
   if (v == null) v = avg(Object.values(s.people)) || 50;
   return C[k] = v;
 }
-function potW(viewer, k) { return Math.max(2, Math.round(20 - (lv(viewer, 'scout') + lv(viewer, seeSk(viewer, k))) / 2 / 4)); }
+function potW(viewer, k) { return Math.max(2, Math.round(20 - scoutLv(viewer, k) / 4)); }
 function potEst(viewer, target, k) { const pot = target.sk[k].pot || 0; if (viewer === target) return pot; const u = (hashN(target.id + k + viewer.id + ':pe') % 10001) / 5000 - 1; return Math.round(pot + u * potW(viewer, k)); }
 function potStars(d) { return d >= POT_GAP[0] ? 5 : d >= POT_GAP[1] ? 4 : d > -POT_GAP[1] ? 3 : d > -POT_GAP[0] ? 2 : 1; }
 function potSpec(viewer, target, k, exact, unk) {

@@ -166,7 +166,7 @@ function albUniqTitles(s, out, more) { // v371: more — 더 피할 제목 (곡 
 // ③ 심사: 듣는 사람의 귀만큼 흐리게 들린다 (스카우트 · 작곡이 높을수록 정확). 내 곡(대표 · 전담 프로듀서의 곡)은 심사 없이 올라간다
 // 심사하는 사람은 회사 형편도 본다: 타이틀곡으로 쓰기엔 너무 비싼 곡(x.budget 넘는 곡)은 웬만큼 좋지 않으면 올리지 않는다
 // 심사하는 사람이 없거나 곡이 다섯 곡 이하면 전부 올라간다. lost: 떨어뜨린 곡이 올린 곡들보다 눈에 띄게 좋았을 때
-function albEarSd(p) { return (30 - 25 * U.clamp(scoutLv(p, 'compose'), 0, 100) / 100) * 0.45; }
+function albEarSd(p) { return (30 - 25 * U.clamp(earLv(p, 'compose'), 0, 100) / 100) * 0.45; }
 function albKeepN(x) { return Math.max(x.keep || 0, x.anrN > 0 ? ALB_KEEP_TEAM : ALB_KEEP); } // v379: x.keep — 규모를 정하고 모은 남의 회사 앨범은 곡 수 + 2곡까지 (정규 9곡) // v366: 회의실의 데모곡 효과(x.more)를 없앴다 · v368: A&R 팀이 모았으면 10곡
 function albScreen(s, x, demos, judge) {
   const keep = albKeepN(x);

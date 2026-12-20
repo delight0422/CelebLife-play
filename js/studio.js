@@ -70,7 +70,12 @@ function coPdWhy(s, t, f, rid) {
   if (rid && !O.T.some(y => y.rid === rid)) return '팀에 사람이 없다';
   return O.n >= O.cap || (rid && O.M[rid]) ? '만드는 중' : '';
 }
-function coVView(s, k, P) { return coViewer(s, 'pd', k, P && typeof P === 'object' ? coPF(P) : P, coPdL(s, P)); }
+//   v385: 사람 (감독 · 배우 · 성우 · 작화감독)은 캐스팅 디렉터의 눈이 더 좋으면 디렉터가 본다 (대본은 기획 PD만)
+function coVView(s, k, P) {
+  const f = P && typeof P === 'object' ? coPF(P) : P, v = coViewer(s, 'pd', k, f, coPdL(s, P));
+  if (k === 'script') return v;
+  const c = coHH(s, f); return c && scoutLv(c, k) > scoutLv(v, k) ? c : v;
+}
 // 기획 창 첫 문장 뒤에 붙는 말 (v186, 예전 'OO 보는 눈: …' 줄 대신): 표의 실력 칸을 누가 채웠나
 //   직원이면 '기획 PD 김민수의 보고가 올라왔다.', 내가 보면 '후보는 내가 직접 살펴봤다.', 볼 눈이 없으면 '보고해 줄 사람이 없어 내가 대충 훑어봤다.'
 function coRep(s, k, P, what) {
@@ -126,7 +131,7 @@ function coPdCut(s, P, k, L, n, sc) {
   if (L.length <= n) return L;
   const t = coT(s), f = P && (typeof P === 'object' ? coPF(P) : P), D = f ? coPdL(s, P) : [];
   if (!D.length) return L.slice(0, n);
-  const b = D.reduce((a, x) => scoutLv(x, k) > scoutLv(a, k) ? x : a), eye = Math.min(100, scoutLv(b, k) * coMeet(s, t, f, 'pd', { L: D })), sd = (30 - 25 * eye / 100) * 0.45;
+  const E = coEyeFn('pd', k), b = D.reduce((a, x) => E(x, k) > E(a, k) ? x : a), eye = Math.min(100, E(b, k) * coMeet(s, t, f, 'pd', { L: D })), sd = (30 - 25 * eye / 100) * 0.45;
   return L.map(x => ({ x, v: sc(x) + U.normal(0, sd) })).sort((a, c) => c.v - a.v).slice(0, n).map(z => z.x);
 }
 function coMkt(s, t, key, gen) { const per = Math.floor(s.t / 6); if (!t.mkt || t.mkt.per !== per) { coCastEnd(s, t); t.mkt = { per, L: {} }; } return t.mkt.L[key] || (t.mkt.L[key] = gen()); }
@@ -312,8 +317,8 @@ function coVDirFee(kind, x) { return Math.round((V_KIND[kind].dir * (0.5 + lv(x,
 function coVHireP(s, t, P, x, k, sup) {
   // v186: 우리 회사 작품으로 처음 캐스팅한 신인(x.myDeb)은 나중에 크게 떠도 우리 작품 제안을 잘 받아 준다: 유명세로 까다로워지는 몫이 40%만, 의리 +8
   const star = Math.log10(1 + (x.fame || 0)), f = coPF(P), F = t.f[f], loyal = x.myDeb ? 1 : 0;
-  // v199: 그 회사 헤드헌터가 설득한다 (곡선 coHHc: 스카우트 30이면 +1 · 70이면 +7 · 100이면 +14, 반반이던 사람이면 30 → 55% · 70 → 73% · 90 → 83%)
-  const hh = typeof coHHPers === 'function' ? 14 * coHHPers(s, f) : 0;
+  // v385: 그 회사 섭외 매니저 (대표의 설득이 더 높으면 대표)가 설득한다 (곡선 coHHc: 설득 30이면 +1 · 70이면 +7 · 100이면 +14 — 예전엔 헤드헌터)
+  const hh = typeof coPers === 'function' ? 14 * coPers(s, f) : 0;
   return U.clamp(U.sig((P.q * 0.4 + coTier(t, f) * 7 + F.rep * 0.15 + (P.lvlHint || 0) + (sup ? 10 : 0) - star * 6 * (loyal ? 0.4 : 1) + loyal * 8 - lv(x, k) * 0.15 + 16 + hh) / 7) + relBonus(s, x), 0.05, 0.95);
 }
 // v178: 감독 · 배우 · 성우 · 작화감독 섭외도 오디션처럼 표로 (company.js chPplTbl): 이름 · 성별 · 나이 · 실력(보는 눈의 범위) · 팬 · 돈 · 섭외 가능성 · 관계 · 비고
@@ -329,14 +334,15 @@ E({
     if (back && back.alive !== false && !L.includes(back)) L.unshift(back);
     d.c = L.map(x => ({ id: x.id, fee: Math.round(coVDirFee(P.kind, x) * (back === x ? 1.3 : 1) / 1e6) * 1e6, p: coVHireP(s, t, P, x, 'direct'), back: back === x }));
   },
-  text: (s, d) => `「${d.P.title}」 감독을 섭외한다.${coRep(s, 'direct', d.P)}${d.no ? `\n\n${d.no}` : ''}`,
+  text: (s, d) => `「${d.P.title}」 감독을 섭외한다.${coRep(s, 'direct', d.P)}\n${coPersTxt(s, coPF(d.P))}${d.no ? `\n\n${d.no}` : ''}`,
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat(CO_PJ_COLS.direct), '섭외 제안을 한다'); },
   ch: (s, d) => {
     const P = d.P, v = coVView(s, 'direct', d.P), C = d.c.filter(c => s.people[c.id]).map(c => {
       const x = s.people[c.id];
       const no = coNoIs(P, x.id);
       return { pid: x.id, ok: () => !no, row: coPjRow(s, x, v, ['direct'], c, '연출료', no ? '거절했다' : c.back ? '저번 감독' : ''), t: `${x.name} 감독 — 연출 ${coLvSee(v, x, 'direct')} · 팬 ${fmtFans(x.fame || 0)}${c.back ? ' · 저번 감독' : ''}`, h: `연출료 ${fmtWon(c.fee)} · 섭외 가능성 ${fmtPct(c.p)} · ${relWord(x)}`, f: s => {
-        if (coRoll(s, x.id, 'hire') < c.p) { Object.assign(P, { dir: x.id, dirFee: c.fee }); coNext(s, d, 'co_vdir', 'co_vcast', { P }); return `${josa(x.name, '이가')} 「${P.title}」 연출을 맡기로 했다.`; }
+        const ok = coRoll(s, x.id, 'hire') < c.p; coPersUse(s, coPF(P), ok ? 1 : 0, ok ? 0 : 1);
+        if (ok) { Object.assign(P, { dir: x.id, dirFee: c.fee }); coNext(s, d, 'co_vdir', 'co_vcast', { P }); return `${josa(x.name, '이가')} 「${P.title}」 연출을 맡기로 했다.`; }
         coNoAdd(P, x.id); fireEvent(s, 'co_vdir', { P, c: d.c, no: `${josa(x.name, '이가')} 거절했다. 다른 감독을 찾아본다.` });
         return `${josa(x.name, '이가')} 「${P.title}」 연출 제안을 거절했다.`;
       } };
@@ -435,7 +441,7 @@ E({
     //   v321: 나이대에 맞는 신인이 세계에 없으면 가까운 나이의 신인이 온다 (coCastPool)
     const bo = lead && d.band && d.c.some(c => { const x = c.rk && s.people[c.id]; return x && (pAge(s, x) < d.band[0] || pAge(s, x) > d.band[1]); });
     return `「${P.title}」 ${lead ? '주연' : '조연'} ${nn}를 섭외한다.${coRep(s, 'acting', P)} 여러 명을 체크해 한꺼번에 제안할 수 있다${lead ? ` (주연은 ${CO_V_CAST.leads}명까지)` : ''}.${lead && d.band ? ` 주연 후보는 ${d.band[0]}~${d.band[1]}세다${bo ? ' (신인은 그 나이대에 맞는 사람이 없어 가까운 나이)' : ''}.` : ''}`
-      + `\n\n이 작품에 필요한 ${nn}: 주연 ${coNeedTxt(N.lead)} · 조연 ${coNeedTxt(N.sup)}${lk ? `\n아직 모자란 ${lead ? '주연' : '조연'}: ${lk}` : ''}`
+      + `\n\n${coPersTxt(s, coPF(P))}\n이 작품에 필요한 ${nn}: 주연 ${coNeedTxt(N.lead)} · 조연 ${coNeedTxt(N.sup)}${lk ? `\n아직 모자란 ${lead ? '주연' : '조연'}: ${lk}` : ''}`
       + `${n ? `\n섭외한 ${nn} ${n}명: ${coVCastLine(s, P)} · 출연료 ${fmtWon(coVCastFees(P))}` : ''}${!lead && n >= CO_V_CAST.min ? `\n${CO_V_CAST.min}명을 넘겨 더 쓰려면 자본금이 출연료를 감당해야 한다 (자본금 ${fmtWon(coM(coT(s), coPF(P)))})` : ''}`
       + `${d.no ? `\n\n${d.no}` : ''}`;
   },
@@ -467,6 +473,7 @@ E({
     if (coVCast(P).length + n > CO_V_CAST.min && coM(t, f) < coVUpfront(P) + fee) return { err: `자본금이 모자라요 (이번 출연료 ${fmtWon(fee)} · 지금까지 낼 돈 ${fmtWon(coVUpfront(P))} · 자본금 ${fmtWon(coM(t, f))})` };
     const yes = [], no = [];
     for (const c of pick) { const x = s.people[c.id]; if (c.p == null || coRoll(s, x.id, 'hire') < c.p) { P.cast.push(Object.assign({ id: x.id, role, fee: c.fee }, c.rk ? { rk: 1 } : {})); yes.push((c.rk ? '신인 ' : '') + x.name); } else { coNoAdd(P, x.id); no.push(x.name); } }
+    coPersUse(s, f, pick.filter(c => c.p != null).length - no.length, no.length); // v385 (신인은 설득할 것 없이 온다)
     if (!P.lead) { const c = P.cast.find(c => c.role === 'lead'); if (c) P.lead = c.id; }
     const nt = no.length ? `${josa(no.join('·'), '이가')} 거절했다. 다른 ${nn}를 찾아본다.` : '';
     if (lead && coLeadMet(s, P)) coNext(s, d, 'co_vcast', 'co_vcast', { P, role: 'sup' });
@@ -1067,13 +1074,14 @@ E({
     if (back && back.alive !== false && !L.includes(back)) L.unshift(back);
     d.c = L.map(x => ({ id: x.id, fee: Math.round(coADirFee(P.kind, x) * (back === x ? 1.3 : 1) / 1e5) * 1e5, p: coVHireP(s, t, P, x, 'direct'), back: back === x }));
   },
-  text: (s, d) => `「${d.P.title}」 감독을 섭외한다.${coRep(s, 'direct', d.P)} 감독은 연출과 그림을 같이 본다.${d.no ? `\n\n${d.no}` : ''}`,
+  text: (s, d) => `「${d.P.title}」 감독을 섭외한다.${coRep(s, 'direct', d.P)} 감독은 연출과 그림을 같이 본다.\n${coPersTxt(s, coPF(d.P))}${d.no ? `\n\n${d.no}` : ''}`,
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['direct', '연출'], ['art', '그림']], CO_PJ_COLS.direct.slice(1)), '섭외 제안을 한다'); },
   ch: (s, d) => {
     const P = d.P, v = coVView(s, 'direct', d.P), va = coVView(s, 'art', d.P), p = me(s), C = d.c.filter(c => s.people[c.id]).map(c => {
       const x = s.people[c.id], no = coNoIs(P, x.id);
       return { pid: x.id, ok: () => !no, row: Object.assign(coPjRow(s, x, v, ['direct'], c, '연출료', no ? '거절했다' : c.back ? '저번 감독' : ''), { art: pplCells(s, x, va, ['art']).art }), t: `${x.name} 감독 — 연출 ${coLvSee(v, x, 'direct')} · 그림 ${coLvSee(va, x, 'art')} · 팬 ${fmtFans(x.fame || 0)}${c.back ? ' · 저번 감독' : ''}`, h: `연출료 ${fmtWon(c.fee)} · 섭외 가능성 ${fmtPct(c.p)} · ${relWord(x)}`, f: s => {
-        if (coRoll(s, x.id, 'hire') < c.p) { Object.assign(P, { dir: x.id, dirFee: c.fee }); coNext(s, d, 'co_adir', 'co_akey', { P }); return `${josa(x.name, '이가')} 「${P.title}」 감독을 맡기로 했다.`; }
+        const ok = coRoll(s, x.id, 'hire') < c.p; coPersUse(s, coPF(P), ok ? 1 : 0, ok ? 0 : 1);
+        if (ok) { Object.assign(P, { dir: x.id, dirFee: c.fee }); coNext(s, d, 'co_adir', 'co_akey', { P }); return `${josa(x.name, '이가')} 「${P.title}」 감독을 맡기로 했다.`; }
         coNoAdd(P, x.id); fireEvent(s, 'co_adir', { P, c: d.c, no: `${josa(x.name, '이가')} 거절했다. 다른 감독을 찾아본다.` });
         return `${josa(x.name, '이가')} 「${P.title}」 감독 제안을 거절했다.`;
       } };
@@ -1103,13 +1111,14 @@ E({
     d.c = coStaffPool(s, t, `akey:${P.kind}`, '애니메이터', P, 'art', x => lv(x, 'art')).map(x => ({ id: x.id, fee: coAKeyFee(P.kind, x), p: coVHireP(s, t, P, x, 'art') }));
   },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat(CO_PJ_COLS.art), '섭외 제안을 한다'); },
-  text: (s, d) => `「${d.P.title}」 작화를 이끌 작화감독을 섭외한다.${coRep(s, 'art', d.P)}${d.no ? `\n\n${d.no}` : ''}`,
+  text: (s, d) => `「${d.P.title}」 작화를 이끌 작화감독을 섭외한다.${coRep(s, 'art', d.P)}\n${coPersTxt(s, coPF(d.P))}${d.no ? `\n\n${d.no}` : ''}`,
   ch: (s, d) => {
     const P = d.P, t = coT(s), v = coVView(s, 'art', d.P), nf = Math.round(A_KIND[P.kind].key * 0.4 / 1e5) * 1e5, yk = coAYoungKey(s, t, P, d.c.map(c => c.id));
     return d.c.filter(c => s.people[c.id]).map(c => {
       const x = s.people[c.id], no = coNoIs(P, x.id);
       return { pid: x.id, ok: () => !no, row: coPjRow(s, x, v, ['art'], c, '계약금', no ? '거절했다' : ''), t: `${x.name} — 그림 ${coLvSee(v, x, 'art')} · 팬 ${fmtFans(x.fame || 0)}`, h: `계약금 ${fmtWon(c.fee)} · 섭외 가능성 ${fmtPct(c.p)} · ${relWord(x)}`, f: s => {
-        if (coRoll(s, x.id, 'hire') < c.p) { Object.assign(P, { key: x.id, keyFee: c.fee }); coNext(s, d, 'co_akey', 'co_ateam', { P }); return `${josa(x.name, '이가')} 「${P.title}」 작화감독을 맡기로 했다.`; }
+        const ok = coRoll(s, x.id, 'hire') < c.p; coPersUse(s, coPF(P), ok ? 1 : 0, ok ? 0 : 1);
+        if (ok) { Object.assign(P, { key: x.id, keyFee: c.fee }); coNext(s, d, 'co_akey', 'co_ateam', { P }); return `${josa(x.name, '이가')} 「${P.title}」 작화감독을 맡기로 했다.`; }
         coNoAdd(P, x.id); fireEvent(s, 'co_akey', { P, c: d.c, no: `${josa(x.name, '이가')} 거절했다. 다른 작화감독을 찾아본다.` });
         return `${josa(x.name, '이가')} 「${P.title}」 작화감독 제안을 거절했다.`;
       } };
