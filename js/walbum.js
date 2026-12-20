@@ -186,18 +186,36 @@ function waBoxD(s, B, g, need, deb) {
   return D;
 }
 // 창고 밖 곡의 심사: 팀장의 귀 · 그 가수 창고 곡을 다시 들은 값의 가운데 (없으면 회사 크기 차례 — company.js coStkBar와 같게)
-function waBar(s, k, own, t) { const T = (s.w.C[k].anr || []).filter(id => id && wcoAlive(s, id)), sd = T.length ? warEar(s, T[0]).sd : WAL.ear[t], m = stkBarV(own.map(z => z.q + U.normal(0, sd))); return { sd, bar: m != null ? m : STK_BAR[t] }; }
+function waBar(s, k, own, t) { const T = waStkWho(s, k, true).lead, sd = T ? T.sd : WAL.ear[t], m = stkBarV(own.map(z => z.q + U.normal(0, sd))); return { sd, bar: m != null ? m : STK_BAR[t] }; }
+// v383: 이달 곡을 듣는 사람들 → { lead 팀장의 귀, mem 담당자들의 귀, pl 플레이어의 귀 (그 회사 A&R 직원이고 이달 일했을 때 — any면 일을 안 한 달도) }. 팀장 자리가 비었거나 팀장인 플레이어가 쉬는 달은 가장 잘 듣는 담당자가 대신 거른다 · 담당자인 플레이어뿐이면 혼자 듣고 고른다
+function waStkWho(s, k, any) {
+  const A = s.w.C[k].anr || [], ear = id => id && wcoAlive(s, id) ? warEar(s, id) : null, seat = warMe(s, k), pl = seat && (any || anrWk(s)) ? { id: s.me, sd: albEarOf(me(s)) } : null;
+  let lead = seat === 2 ? pl : ear(A[0]), mem = A.slice(1).map(ear).filter(Boolean);
+  if (!lead && mem.length) { lead = mem.reduce((a, b) => b.sd < a.sd ? b : a); mem = mem.filter(x => x !== lead); }
+  if (seat === 1 && pl) { if (lead) mem.push(pl); else lead = pl; }
+  return { lead, mem, pl };
+}
 function waStkBox(s, k) { const c = s.w.C[k]; return c.stk || (c.stk = { last: s.t - 1, seq: 0, songs: [], rec: null }); }
+// 그 회사에서 곡을 나눠 받는 가수들 (쉬는 가수는 빼고)
+function waStkGs(s, k, N) { return N.filter(n => n.ph !== 'rest').map(n => waStkG(s, n)).concat(waStkMe(s, k)); }
 // 한 회사의 한 달 일. N: 그 회사 소속 가수들 · seed: 처음 세계를 만들 때 지난 달 몫
-function waStkRun(s, k, N, now, seed) {
-  const B = waStkBox(s, k), c = s.w.C[k], sl = wcoSlot(k); if (!seed && B.last >= now) return;
-  B.last = now;
-  const nm = sl.n, t = sl.t, a = { t, r: c.r != null ? c.r : WCO.r0[t] }, T = (c.anr || []).filter(id => id && wcoAlive(s, id)), pn = 0.25 + t * 0.17, me = waStkMe(s, k), gs = N.filter(n => n.ph !== 'rest').map(n => waStkG(s, n)).concat(me);
+//   v383: 플레이어가 그 회사 A&R 직원이면 플레이어도 함께 듣고 고른다. 고르는 창을 띄우는 달은 듣기까지만 하고 (musicstaff.js anrPkOpen), 창에 답하면 fin { R 고른 결과, lead 팀장으로 골랐나, to 넣을 가수 }로 다시 불러 나머지를 마친다 (그달 몫은 now 그대로)
+function waStkRun(s, k, N, now, seed, fin) {
+  const B = waStkBox(s, k), c = s.w.C[k], sl = wcoSlot(k); if (!seed && !fin && B.last >= now) return;
+  B.last = Math.max(B.last, now);
+  const nm = sl.n, t = sl.t, a = { t, r: c.r != null ? c.r : WCO.r0[t] }, pn = 0.25 + t * 0.17, me = waStkMe(s, k), gs = waStkGs(s, k, N), W = fin ? { lead: null, mem: [], pl: fin } : waStkWho(s, k), on = !!warMe(s, k) || !!fin, ld = fin ? fin.lead : W.pl && warMe(s, k) === 2;
+  let low = 999;
   const mk = u => { let r = null; const no = { has: id => u.includes(id) }; for (let i = 0; i < 3; i++) { r = waCmp(s, no, !U.chance(pn)); if (!r || sgOk(s, r.id, nm)) break; } if (!r) return null; u.push(r.id); return waSong(s, r, waOpenC(s, r, TRENDS, TRENDS), 'open', a); };
+  const x = { co: nm, mk, old: u => sgTake(s, nm, u, now) }, name = L => { const T = B.songs.map(z => z.title); for (const d of L) if (!d.title) { d.title = waTitle(s, d.c, T); T.push(d.title); } };
+  if (W.pl && !fin && anrWin(s)) { const G = stkCollect(s, x, W.lead, W.mem, W.pl); name(G.L); anrPkOpen(s, k, now, W, G, gs, B); return; }
+  const anr = on ? s.tracks.anr : null;
   stkRun(s, B, {
-    gs, ids: new Set(N.map(n => n.id).concat(me.map(g => g.id))), lk: new Set(), lead: T.length ? warEar(s, T[0]) : null, mem: T.slice(1).map(id => warEar(s, id)), x: { co: nm, mk, old: u => sgTake(s, nm, u, now) },
-    got: R => { const L = B.songs.map(z => z.title); for (const d of R.kept) { if (!d.title) { d.title = waTitle(s, d.c, L); L.push(d.title); } if (seed && d.b > now) d.b = now; } },
-    back: (z, w) => stkBack(s, z, nm, w, now),
+    gs, ids: new Set(N.map(n => n.id).concat(me.map(g => g.id))), lk: new Set(), lead: W.lead, mem: W.mem, x, R: fin && fin.R,
+    to: fin && fin.to,
+    //   플레이어 몫의 표시 (z.pa 1 올린 곡 · 2 팀장으로 남긴 곡, z.pn 직장 번호 — 앨범에 실리면 musicstaff.js anrAlb가 따라간다)
+    got: R => { name(R.kept); for (const d of R.kept) { if (seed && d.b > now) d.b = now; if (W.pl && (ld || d.up === s.me)) { d.pa = ld ? 2 : 1; d.pn = anr.no; } low = Math.min(low, d.q); } },
+    //   놓친 곡: 플레이어가 다니는 회사의 팀이 떨어뜨린 곡은 내 회사 (company.js coStkRun)와 같은 조건으로 표시한다 (a 직장 번호 · me 플레이어가 떨어뜨렸나)
+    back: (z, w, p) => stkBack(s, z, nm, w, now, anr && (w === 'x' || z.q > low) ? { n: nm, t: now, y: w, w: p && p.id !== s.me ? anrNm(s, p.id) : '', a: anr.no, me: p && p.id === s.me ? 1 : 0 } : null),
   }, now);
 }
 // 지금 일하는 세계의 한국 음악 기획사 (플레이어가 맡은 회사는 빼고 — 거기는 company.js coStkMonth) · 회사 이름마다 소속 가수
@@ -207,12 +225,13 @@ function waStkActs(s) { const M = {}; for (const n of s.npc.L) if (NPC_FANM[n.f]
 function waStkMonth(s) {
   if (!wcoOn(s)) return;
   msEnsure(s);
+  anrPkFlush(s); anrSync(s); // v383: 지난달 고르다 만 곡을 먼저 마치고, 승진 · 강등한 플레이어의 자리를 맞춘다 (musicstaff.js)
   const M = waStkActs(s), y = calY(s); let P = null;
   for (const k of U.shuffle(waStkCos(s))) {
     warFix(s, k);
     waStkRun(s, k, M[wcoSlot(k).n] || [], s.t);
-    const A = s.w.C[k].anr || [], N = WAR.n[wcoSlot(k).t] || 0;
-    if (A.length < N || A.some(id => !id)) warFill(s, k, y, P = P || wcoPool(s, y), false); // 빈자리는 그달 일을 마친 뒤 (새 사람은 다음 달부터)
+    const A = s.w.C[k].anr || [], N = warCap(s, k), h = warMe(s, k) === 2;
+    if (A.length < N || A.some((id, i) => !id && !(h && !i))) warFill(s, k, y, P = P || wcoPool(s, y), false); // 빈자리는 그달 일을 마친 뒤 (새 사람은 다음 달부터)
   }
 }
 // 처음 세계 (npc.js npcPre — 가수들의 앨범 일정 waInit보다 먼저): 지난 여섯 달 몫을 채워 둔다
@@ -271,6 +290,7 @@ function waPick(s, n) {
   A.c = c;
   A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq))), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
   A.by = cr ? cr.by : [L[0].cid, null, null, null];
+  anrAlb(s, n, A, L); // v383: 플레이어가 A&R 직원으로 고른 곡이 실렸으면 그 앨범을 따라간다 (musicstaff.js)
   //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)
   const Q = s.w.waq = s.w.waq || [], q = A.sg[0][3], m = Q[a.t] != null ? Q[a.t] : q; Q[a.t] = Math.round((m + (q - m) * 0.04) * 100) / 100;
   A.dq = Math.round(((cr ? cr.dq : 0) + (q - m) * WAL.k) * 100) / 100;
@@ -374,11 +394,12 @@ function waWk(s, N, e, r, W) {
 //   그달 네 주를 다 적은 뒤에 (waVzNews와 같은 때 — market.js mktMonth)
 let WA_LQ = [];
 function waLostGo(s) { const Q = WA_LQ; WA_LQ = []; for (const [n, D, i] of Q) if (D.s[i][7]) waLost(s, n, D, i); }
+//   v383: 플레이어가 다니는 회사의 A&R 팀이 놓친 곡도 (L.a — 그 직장에 지금도 다닐 때만, musicstaff.js anr_lost)
 function waLost(s, n, D, i) {
-  const g = D.s[i], r = g[4], L = g[7], t = coOn(s) ? coT(s) : null, f = t && L.n === t.name ? 'music' : t && t.f && t.f.label && L.n === coFName(t, 'label') ? 'label' : '';
-  if (f && n && L.y === 'x' && r > WAL.lost) return; // 나중에 더 오르면 그때
-  g.length = g[6] ? 7 : 6; if (!f || !n) return;
-  queueEv(s, 'co_lost', 0, { title: g[0], by: g[2], n: n.n, an: D.an || '', z: D.z, ti: i ? 0 : 1, r, w: L.w, y: L.y, t: L.t }, true);
+  const g = D.s[i], r = g[4], L = g[7], t = coOn(s) ? coT(s) : null, f = t && L.n === t.name ? 'music' : t && t.f && t.f.label && L.n === coFName(t, 'label') ? 'label' : '', j = L.a && s.tracks.anr && s.tracks.anr.st === 'active' && s.tracks.anr.no === L.a;
+  if ((f || j) && n && L.y === 'x' && r > WAL.lost) return; // 나중에 더 오르면 그때
+  g.length = g[6] ? 7 : 6; if (!f && !j || !n) return;
+  queueEv(s, j ? 'anr_lost' : 'co_lost', 0, { title: g[0], by: g[2], n: n.n, an: D.an || '', z: D.z, ti: i ? 0 : 1, r, w: L.w, y: L.y, t: L.t, me: L.me }, true);
 }
 //   플레이어가 맡은 회사의 그룹이 된 팀의 곡 (waJoin): 그 그룹의 앨범 줄에 적고, 음원 몫은 그달에 모아 회사 자본금으로 (waCoPay)
 let WA_CP = null;
@@ -431,7 +452,7 @@ function waPk(pk) { return pk.slice().sort((p, q) => (q.ti || 0) - (p.ti || 0));
 function waIx(pk, i) { const T = pk.findIndex(p => p.ti); return i === T ? 0 : i < T ? i + 1 : i; } // 제작 기록의 곡 차례 → 세계 앨범의 곡 차례
 function waFromCo(s, a, an) {
   const pk = a && a.mk && a.mk.pk; if (!pk || !pk.length) return null;
-  const x = a.wa || {}, L = waPk(pk), T = L[0], w = wEnsure(s), D = { id: x.id || 'a' + (w.wan = (w.wan || 0) + 1).toString(36), y: a.y, m: x.m != null ? x.m : a.at != null ? ymOfT(s, a.at).m : 0, z: albSzK(a.sz), c: a.c || (T.c || ''), s: L.map((p, i) => { const g = [p.t, ...waOwn(s, p), Math.round(p.q || 0), (i ? p.bp : p.bp || a.peak) || 0, p.wn || 0]; if (p.vz) g[6] = p.vz; return g; }), e: Math.round(a.ev || 0), j: a.jd != null ? a.jd : 1, al: Math.round(a.al || 0), rv: Math.round(a.rev || 0) };
+  const x = a.wa || {}, L = waPk(pk), T = L[0], w = wEnsure(s), D = { id: x.id || a.wid || 'a' + (w.wan = (w.wan || 0) + 1).toString(36), y: a.y, m: x.m != null ? x.m : a.at != null ? ymOfT(s, a.at).m : 0, z: albSzK(a.sz), c: a.c || (T.c || ''), s: L.map((p, i) => { const g = [p.t, ...waOwn(s, p), Math.round(p.q || 0), (i ? p.bp : p.bp || a.peak) || 0, p.wn || 0]; if (p.vz) g[6] = p.vz; return g; }), e: Math.round(a.ev || 0), j: a.jd != null ? a.jd : 1, al: Math.round(a.al || 0), rv: Math.round(a.rev || 0) };
   if (x.id ? x.an : an) D.an = x.id ? x.an : an;
   for (const k of ['db', 'h', 'n1', 's1']) if (x[k]) D[k] = x[k];
   if (!x.id) { if (T.n1) D.n1 = T.n1; if (a.card && a.card.wins) D.s1 = a.card.wins; } // 음원 1위 주 수 · 음악방송 1위
@@ -482,7 +503,7 @@ function waJoin(s, n, g) {
   if (A && A.sg) {
     const D = { c: A.c, z: A.sz, s: A.sg, y: calY(s) }, o = waToCo(s, D), dl = Math.max(1, A.rel - s.t), sd = A.sg.slice(1);
     g.nextCb = 99; g.cbQ = false; g.rel = s.t + dl; g.relN = albSz(A.sz).make; g.relSz = A.sz;
-    queueEv(s, 'co_res', dl, { gid: g.id, mine: false, c: A.c, title: A.sg[0][0], q: A.sg[0][3], price: 0, cid: A.sg[0][1] || null, side: sd.length ? sd.reduce((a, x) => a + x[3], 0) / sd.length : null, due: A.due || 0, sz: A.sz, sub: [], mk: o.mk }, true);
+    queueEv(s, 'co_res', dl, { gid: g.id, mine: false, c: A.c, title: A.sg[0][0], q: A.sg[0][3], price: 0, cid: A.sg[0][1] || null, side: sd.length ? sd.reduce((a, x) => a + x[3], 0) / sd.length : null, due: A.due || 0, sz: A.sz, sub: [], mk: o.mk, wid: A.id }, true); // wid: 세계에서 만들던 앨범의 번호 (musicstaff.js anrCo)
   } else g.nextCb = Math.max(1, n.anx != null && !A ? n.anx - s.t : 1);
   // 차트에 남아 있는 곡: 이제 회사 곡으로 (그 앨범 기록 · 음원 몫은 waWk)
   if (mktOn(s)) { const mk = s.w.mk; for (const e of mk.S) if (e.o === n.id && !e.m) { e.m = 2; e.g = 'co:' + g.id; e.j = g.kind === 'band' ? 'band' : 'idol'; } waYr(mk, n.id, 'co:' + g.id); }
@@ -543,7 +564,7 @@ function waCarry(n, D) {
 }
 // v382: 세계 회사의 곡 창고 · 작곡가에게 돌아간 곡의 달 (npcCarry — 회사를 돌려준 뒤)
 function waStkCarry(w, D) {
-  const go = z => { for (const k of ['at', 'b', 'bump', 'nx']) if (z[k] != null) z[k] += D; if (z.tr) for (const e of z.tr) e[1] += D; delete z.ls; };
+  const go = z => { for (const k of ['at', 'b', 'bump', 'nx']) if (z[k] != null) z[k] += D; if (z.tr) for (const e of z.tr) e[1] += D; delete z.ls; delete z.pa; delete z.pn; }; // v383: 플레이어가 고른 표시도 (자녀의 직장 번호와 겹친다)
   for (const k in w.C || {}) { const B = w.C[k].stk; if (!B) continue; B.last += D; if (B.rec) B.rec.m += D; B.songs.forEach(go); }
   for (const id in w.sgp || {}) w.sgp[id].forEach(go);
 }

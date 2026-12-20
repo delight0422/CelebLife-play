@@ -1787,6 +1787,7 @@ function tick(s) {
   } finally { if (chPre) chartPreEnd(); }
   // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
   if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
+  if (typeof anrMonth === 'function') { try { anrMonth(s); } catch (e) { console.warn('A&R 성적을 건너뛴다', e); } } // v383: 플레이어가 A&R 직원으로 고른 곡의 실제 앨범 성적 (musicstaff.js — 지난달 순위를 적은 뒤)
   // v333: 업계가 만드는 영상 작품의 한 달 (공개 · 새 기획 — market.js)
   if (typeof mktProdMonth === 'function') { try { mktProdMonth(s); } catch (e) { console.warn('업계 작품의 한 달을 건너뛴다', e); } }
   // v308: 학교 실기 수업 (school.js — 회사 연습 · 일이 끝난 뒤에 본다: 이달 회사에서 배우거나 일에 쓴 특기는 수업을 받지 않는다)
@@ -2775,6 +2776,8 @@ function migrate(s) {
   if (!s.flags.surFix) { s.flags.surFix = true; const sur = me(s).name.slice(0, 1); for (const p of people(s, x => x.rel === '형제자매' || x.rel === '아빠')) if (p.name.slice(0, 1) !== sur) p.name = sur + p.name.slice(1); }
   // 예전 세이브: 직원 월급 한도의 기준(그 자리를 시작할 때 월급)이 없으면 지금 월급으로
   for (const id of ['anr', 'trainer']) { const t = s.tracks[id]; if (t && t.st === 'active' && !t.salBase) t.salBase = t.sal; }
+  // v383: 예전 저장에서 A&R로 따로 셈하던 곡은 차트에서 뺀다 (이제 실제 앨범의 성적을 본다 — musicstaff.js anrMonth)
+  if (Array.isArray(s.wchart)) s.wchart = s.wchart.filter(e => e && e.wj !== 'anr');
   (s.slots || []).forEach((sl, i) => { if (sl.prev === 'p_model') sl.prev = null; if (sl.act === 'p_model') { sl.act = defaultAct(s, i); sl.lesson = false; } });
   // 예전 세이브: 이미 네 살이 넘은 아이에게는 자녀 교육비 알림을 다시 띄우지 않는다
   //   v205: 한 번만 (예전엔 불러올 때마다 했다)

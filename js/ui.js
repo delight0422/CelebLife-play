@@ -1816,7 +1816,7 @@ function formFieldsHTML(F) {
   return h + (open ? '</div>' : '');
 }
 // 지금 창에 적힌 값 (체크 칸은 참 · 거짓, 동그라미 칸은 찍힌 것만)
-function formVals() { const vals = {}; document.querySelectorAll('#mcard input[data-k]').forEach(i => { if (i.type === 'radio') { if (i.checked) vals[i.dataset.k] = i.value; } else vals[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; }); return vals; }
+function formVals() { const vals = {}; document.querySelectorAll('#mcard input[data-k]').forEach(i => { if (i.type === 'radio') { if (i.checked) vals[i.dataset.k] = i.value; } else vals[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; }); document.querySelectorAll('#mcard select[data-k]').forEach(i => { vals[i.dataset.k] = i.value; }); return vals; }
 // 체크할 때마다 바뀌는 합계 줄 (사건의 sum)
 function formSum() { tblCnt(); const el = $('#form-sum'), p = S && S.pending, ev = p && EVENTS[p.id]; if (!el || !ev || !ev.sum) return; let x = ''; try { x = ev.sum(S, p.d, formVals()) || ''; } catch (e) { } el.textContent = x; el.classList.toggle('warn', !!(x && ev.sumWarn)); /* v361: 노란 줄 (교내 오디션 겸임) */ }
 // 표에서 고른 수 (v177): T.cnt = { n: 이름, min, max } → '고른 멤버 7/9명'. 모자라거나 넘치면 빨강
@@ -1844,19 +1844,21 @@ function tblRank() {
   document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { const cb = tr.querySelector('input[type=checkbox]'), c = tr.querySelector('td[data-rk]'); if (cb && c) { const i = R.indexOf(cb.dataset.k); c.textContent = i >= 0 ? `${i + 1}지망` : ''; } });
   const h = $('#tbl-rk'); if (h) h.value = R.join(',');
 }
+// v383: 표 안의 고르는 칸 — 칸의 셋째 값 { k 이름, v 지금 값, L [[값, 글]] } (A&R 팀장이 곡마다 넣을 가수)
+function tblSelHTML(col, o) { return `<select class="tbl-sel" data-k="${o.k}" data-col="${col}">${o.L.map(([v, w]) => `<option value="${U.esc(v)}"${v === o.v ? ' selected' : ''}>${U.esc(w)}</option>`).join('')}</select>`; }
 function evTblHTML(T, form) {
   UI.tblT = T; UI.tblS = null; UI.tblRk = T.rank ? T.rows.filter(r => r.on).map(r => r.k) : null;
   // 처음 정렬 (v134): 오디션은 나이, 타이틀곡은 완성도. 줄 번호(data-ti)는 그대로 두고 그리는 순서만 바꾼다
   const ord = T.rows.map((r, i) => i);
   if (T.sort) { const [sk, sd] = T.sort, val = i => { const c = T.rows[i].cells[sk]; return c ? c[0] : 0; }; ord.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * sd; }); UI.tblS = { k: sk, dir: sd }; }
   const th = T.cols.map(([k, n]) => `<th data-tsort="${k}"${T.sort && T.sort[0] === k ? ' class="on"' : ''}>${U.esc(n)}<i>${T.sort && T.sort[0] === k ? (T.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</i></th>`).join('');
-  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
+  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${c[2] ? tblSelHTML(k, c[2]) : potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
   // 추천 묶음 (v132): 버튼을 누르면 그 줄들만 체크된다 (트레이너가 권하는 데뷔 멤버 등)
   const pre = form && T.presets && T.presets.length ? `<div class="tbl-pre">${T.presets.map((p, i) => `<button type="button" class="btn sm rec" data-tpre="${i}">${U.esc(p.n)}</button>`).join('')}</div>` : '';
   //   v361: 학교마다 탭 (T.tabs — [[열쇠, 이름]], 줄의 r.tab) · 표는 하나 (체크 · 정렬 · 고른 수가 그대로)
   UI.tblTab = ''; UI.tblF = {};
   const tabs = T.tabs && T.tabs.length > 1 ? `<div class="seg tbl-tabs">${T.tabs.map(([k, n], i) => `<button type="button" class="ap-tab${i ? '' : ' on'}" data-ttab="${U.esc(k)}">${U.esc(n)}</button>`).join('')}</div>` : '';
-  return pre + tabs + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}${form && T.flt ? tblFltHTML(T) : '<input class="search" id="tbl-q" placeholder="찾기">'}<span class="hint">칸 이름을 누르면 그 순서로 줄을 세워요</span></div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc">${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc">${U.esc(T.radio.n)}</th>` : ''}${th}</tr></thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
+  return pre + tabs + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}${form && T.flt ? tblFltHTML(T) : '<input class="search" id="tbl-q" placeholder="찾기">'}</div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc">${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc">${U.esc(T.radio.n)}</th>` : ''}${th}</tr></thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
 }
 function evTblSort(k) {
   const T = UI.tblT, tb = $('#ev-tbl tbody');
@@ -2976,6 +2978,7 @@ function dictCareerHTML(s) {
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
+        if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
         for (const a of (C.actions ? C.actions(s, t) : []).filter(a => !a.danger)) h += actRow(a);
         if (trackOn(s, c.id) && C.actions && C.actions(s, t).some(a => a.danger)) h += `<div class="hint" style="margin:0 0 var(--sp-2)">그만두기·탈퇴는 그 직업 창 '정보' 탭 맨 아래에서 할 수 있어요</div>`;
@@ -3394,7 +3397,7 @@ function careerTab(s) {
 // 직업 창 (UI 개편 시안): 행동 · 지원 · 정보 · 소속 탭 (v234: 행동 탭이 맨 앞이고, 창을 열면 행동 탭부터 보인다. v243: 업계 인물 탭은 인간관계 창으로 옮김)
 // v238: '지원' 탭 — 그 직업이 주인인 한 번 하는 지원(game.js AA_OWN)이 있을 때만 보인다. 행동 탭에는 매달 하는 일만 (사용자 규칙)
 // 직업마다 정보 줄(c.info)을 이름으로 나눈다: 회사 · 그룹 · 팀에 대한 줄은 소속, 나에 대한 줄은 정보
-const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
+const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stk', '🎵 곡 창고'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
 const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨셉', '대표 컨셉', '팬덤', '기수 안 순위', '동기', '선배', '최근 평가'];
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
@@ -3442,7 +3445,7 @@ function panelJob() {
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
-  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
+  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
   //   v350: 제목은 그 일에서 쓰는 이름 (활동명이 있으면 활동명) + 작은 글씨로 직업 이름 (사용자 2026-12-13 — 모든 직업)
   let h = back + `<h2>${jobIc(id)} ${U.esc(actName(s, id))}<small class="jt-job">${U.esc(jobName(id))}</small></h2>`;
   if (JOB_FIELD[id]) h += trendRowHTML(s, JOB_FIELD[id]);
@@ -3452,7 +3455,8 @@ function panelJob() {
   if (tab === 'apply') return h + jobApplyTab(s, id);
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
   if (tab === 'org') return h + (co.length ? infoTable(co) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`);
-  if (tab === 'car') return h + jobCarTab(s, id);
+  if (tab === 'stk') return h + jobStkTab(s);
+  if (tab === 'car') return h + (id === 'anr' ? jobAnrCar(s) : jobCarTab(s, id));
   const isM = r => Array.isArray(r) && MONEY_ROWS.includes(r[0]), isB = r => !Array.isArray(r) && r.bars;
   // 활동명 (v162): 직업 지원 창이 아니라 여기서만 바꾼다
   const sn = snRowHTML(s, id);
@@ -3473,6 +3477,27 @@ function jobCarTab(s, id) {
   if (!R.length) return `<div class="empty">아직 만든 작품이 없다.</div>`;
   return `<table class="list"><tr><th>때</th><th>종류</th><th>제목</th><th>성적</th><th>수입</th></tr>${R.map(r => `<tr class="${r.card ? 'has-card' : ''}${r.now ? ' car-now' : ''}"${r.card ? ` data-song="${r.i}"` : ''}><td style="white-space:nowrap">${U.esc(String(r.y))}</td><td>${U.esc(r.type)}</td><td>「${U.esc(r.title)}」${r.card ? ' 🎧' : ''}</td><td>${U.esc(r.note)}</td><td style="white-space:nowrap">${r.pay ? (r.now ? fmtWon(r.pay) : fmtWonY(s, r.pay, r.y)) : '-'}</td></tr>`).join('')}</table>`;
 }
+// v383: A&R 직원의 경력 — 만드는 중인 앨범 · 나온 앨범 · 놓친 곡 (musicstaff.js anrCar)
+function jobAnrCar(s) {
+  const R = anrCar(s); if (!R.length) return `<div class="empty">아직 앨범에 실린 곡이 없다.</div>`;
+  return `<table class="list"><tr><th>때</th><th>종류</th><th>제목</th><th>가수 · 앨범</th><th>성적</th><th>성과급</th></tr>${R.map(r => `<tr${r.now ? ' class="car-now"' : ''}><td style="white-space:nowrap">${U.esc(String(r.y))}</td><td>${r.kn}</td><td>「${U.esc(r.t)}」${r.n > 1 ? ` 외 ${r.n - 1}곡` : ''}${r.by ? ` <span class="muted">${U.esc(r.by)}</span>` : ''}</td><td>${U.esc(r.who)}</td><td>${U.esc(r.note)}</td><td style="white-space:nowrap">${r.pay ? fmtWon(r.pay) : '-'}</td></tr>`).join('')}</table>`;
+}
+// v383: A&R 직원의 곡 창고 — 다니는 회사의 실제 창고 (musicstaff.js anrBox). 팀장이면 옮기기 · 반환
+function jobStkTab(s) {
+  const X = anrBox(s); if (!X) return `<div class="empty">곡 창고가 없다.</div>`;
+  const st = UI.anrSt = UI.anrSt || { flt: 'all' }, L = X.B.songs, v = me(s), ld = s.tracks.anr.seat === 2, nm = id => { const g = X.A.find(x => x.id === id); return g ? g.name : '-'; }, cnt = id => L.filter(z => z.g === id).length;
+  const z0 = ld && st.mv != null ? L.find(z => z.id === st.mv) : null;
+  if (z0) {
+    const O = X.gs.filter(g => g.id !== z0.g).map(g => ({ id: g.id, n: g.name, w: anrMvWhy(s, X, z0, g), f: coFitWord(s, g, z0.c), c: `${cnt(g.id)} / ${STK_CAP}곡` })); if (z0.g) O.push({ id: '', n: '미배정', w: anrMvWhy(s, X, z0, null), f: '', c: `${cnt('')} / ${STK_UN}곡` });
+    return `<div class="sec-h">「${U.esc(z0.title)}」 옮길 곳 <span class="n">${U.esc(z0.c)}</span></div><table class="list"><tr><th>가수</th><th>컨셉</th><th>창고</th><th></th></tr>${O.sort((a, b) => (a.w ? 1 : 0) - (b.w ? 1 : 0)).map(o => `<tr><td><b>${U.esc(o.n)}</b></td><td>${U.esc(o.f || '-')}</td><td>${o.c}</td><td>${o.w ? `<span class="muted">${U.esc(o.w)}</span>` : `<button type="button" class="btn sm" data-anrto="${U.esc(o.id)}">여기로</button>`}</td></tr>`).join('')}</table><div class="ap-row"><button type="button" class="btn sm ghost" data-anrback>← 뒤로</button></div>`;
+  }
+  st.mv = null; if (st.flt !== 'all' && st.flt !== '' && !X.A.some(g => g.id === st.flt)) st.flt = 'all';
+  const all = st.flt === 'all', gi = id => { const i = X.A.findIndex(x => x.id === id); return i < 0 ? 99 : i; }, pill = (k, n, c) => `<button type="button" class="ap-tab${st.flt === k ? ' on' : ''}" data-anrf="${U.esc(k)}">${U.esc(n)} ${c}</button>`;
+  const V = L.filter(z => all || (z.g || '') === st.flt).sort((a, b) => gi(a.g) - gi(b.g) || b.at - a.at || b.id - a.id);
+  return `<div class="ap-row">${pill('all', '전체', L.length)}${X.A.map(g => pill(g.id, g.name, cnt(g.id))).join('')}${pill('', '미배정', cnt(''))}</div>` + (all ? '' : `<div class="sec-h">${st.flt ? U.esc(nm(st.flt)) : '미배정'} <span class="n">${V.length} / ${st.flt ? STK_CAP : STK_UN}곡</span></div>`)
+    + (V.length ? `<table class="list"><tr><th>제목</th>${all ? '<th>가수</th>' : ''}<th>작곡가</th><th>컨셉</th><th>완성도</th><th>곡값</th><th>올린 사람</th><th>남은 기간</th>${ld ? '<th></th>' : ''}</tr>${V.map(z => `<tr><td>「${U.esc(z.title)}」</td>${all ? `<td>${U.esc(z.g ? nm(z.g) : '미배정')}</td>` : ''}<td>${U.esc(z.by || anrNm(s, z.cid) || '-')}</td><td>${U.esc(z.c)}</td><td>${U.esc(grade5(v, z.q, 'q', 'compose') || '-')}</td><td>${z.price ? fmtWon(z.price) : '-'}</td><td>${U.esc(z.up === s.me ? v.name : anrNm(s, z.up) || '-')}</td><td>${coStkLeft(s, z)}달</td>${ld ? `<td style="white-space:nowrap"><button type="button" class="btn sm" data-anrmv="${z.id}">옮기기</button> <button type="button" class="btn sm ghost" data-anrret="${z.id}">반환</button></td>` : ''}</tr>`).join('')}</table>` : `<div class="empty">곡이 없다.</div>`);
+}
+function anrStkDo(r) { if (r && r.err) { toast(r.err); return; } if (r) addLog(S, r, 'career'); if (UI.anrSt) UI.anrSt.mv = null; save(S); renderPanel(); }
 // 탈퇴 · 그만두기 (v163: 정보 탭 맨 아래). 누르면 정말 할지 한 번 묻는다
 function jobQuitHTML(s, id) {
   const c = CAREERS[id], Q = (c.actions ? c.actions(s, s.tracks[id]) : []).filter(a => a.danger);
@@ -4294,6 +4319,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-tclear]')) { document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { const cb = tr.querySelector('input[type=checkbox]'); if (cb && !cb.disabled) { cb.checked = false; tr.classList.remove('sel'); } const rd = tr.querySelector('input[type=radio]'); if (rd) rd.checked = false; }); formSum(); return; }
   const th0 = e.target.closest('#ev-tbl th[data-tsort]');
   if (th0) { evTblSort(th0.dataset.tsort); return; }
+  if (e.target.closest('#ev-tbl select')) return; // v383: 줄의 고르는 칸은 체크를 건드리지 않는다
   const row0 = e.target.closest('#ev-tbl tbody tr');
   if (row0) {
     if (row0.classList.contains('off')) return;
@@ -4445,7 +4471,13 @@ document.addEventListener('click', e => {
   if (t.dataset.g2why != null) { toast(t.dataset.g2why || '지금은 할 수 없다'); return; }
   if (t.dataset.role) { if (UI.role !== t.dataset.role) { UI.role = t.dataset.role; render(); return; } UI.jobId = t.dataset.role; UI.jobFrom = ''; UI.jobTab = t.dataset.role === 'none' ? 'apply' : 'act'; openPanel('job'); return; }
   if (t.dataset.job) { UI.jobId = t.dataset.job; UI.jobFrom = t.dataset.from || ''; UI.jobTab = t.dataset.jt || (t.dataset.job === 'none' ? 'apply' : 'act'); openPanel('job'); return; } // v238: 무직 배너는 지원 탭부터
-  if (t.dataset.jobtab) { UI.jobTab = t.dataset.jobtab; renderPanel(); return; }
+  if (t.dataset.jobtab) { UI.jobTab = t.dataset.jobtab; if (UI.anrSt) UI.anrSt.mv = null; renderPanel(); return; }
+  // v383: A&R 직원의 곡 창고 탭
+  if (t.dataset.anrf != null) { (UI.anrSt = UI.anrSt || {}).flt = t.dataset.anrf; renderPanel(); return; }
+  if (t.dataset.anrmv) { (UI.anrSt = UI.anrSt || { flt: 'all' }).mv = +t.dataset.anrmv; renderPanel(); return; }
+  if (t.dataset.anrback != null) { if (UI.anrSt) UI.anrSt.mv = null; renderPanel(); return; }
+  if (t.dataset.anrto != null) { if (UI.anrSt && UI.anrSt.mv != null) anrStkDo(anrStkMove(S, UI.anrSt.mv, t.dataset.anrto)); return; }
+  if (t.dataset.anrret) { const X = anrBox(S), z = X && X.B.songs.find(y => y.id === +t.dataset.anrret); if (z) askConfirm(`${josa(`「${z.title}」`, '을를')} 작곡가에게 돌려보낼까요?`, () => anrStkDo(anrStkRet(S, z.id))); return; }
   if (t.dataset.cof) { UI.coF = t.dataset.cof; UI.coTab = 'home'; UI.coGrp = null; if (UI.overlay) { UI.overlay = 'company'; renderPanel(); } else openPanel('company'); return; }
   // v198: 회사 이름 바꾸기 (회사 창 제목 옆 ✏️) · 사옥 이름 짓기 (메인 화면 사옥 상자 옆 ✏️). 사옥 상자 · 회사 창을 누른 것으로 치지 않는다
   if (t.dataset.coren != null || t.dataset.bldren != null) { if (!S || !coOn(S)) return; const L0 = S.log[S.log.length - 1]; if (t.dataset.coren != null) fireEvent(S, 'co_rename', { f: t.dataset.coren }); else fireEvent(S, 'co_bld_name', { b: t.dataset.bldren }); UI.minimized = false; save(S); actDone(L0, '이름', () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); return; }
@@ -4496,6 +4528,7 @@ document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilt
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }
+  if (e.target.classList && e.target.classList.contains('tbl-sel') && UI.tblT) { const r = UI.tblT.rows[+(e.target.closest('tr') || { dataset: {} }).dataset.ti], c = r && r.cells[e.target.dataset.col]; if (c) c[0] = e.target.selectedOptions[0].textContent; } // v383: 고른 값으로 정렬되게
   // v373: 곡 선정 회의에서 앨범 규모를 바꾸면 편곡 · 작사 외주비 값도 그 규모 값으로 바꾼다 (data-fees)
   if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') document.querySelectorAll('#mcard [data-fees]').forEach(el => { try { const F = JSON.parse(el.dataset.fees); if (F[e.target.value]) el.textContent = F[e.target.value]; } catch (x) { } }); /* v373: 곡 선정 회의에서 규모를 바꾸면 편곡 · 작사 외주비도 그 규모 값으로 */ if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
 $('#file-input').addEventListener('change', e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });

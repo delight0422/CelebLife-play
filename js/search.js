@@ -64,6 +64,7 @@ function srFind(s, q) {
 }
 // 지금 하는 일 (한 줄)
 function srNow(s, x, L) {
+  if (x && x.id === s.me && x.alive !== false) return CAREER_IDS.filter(j => trackOn(s, j)).map(j => jobName(j)).join(' · '); // v383: 플레이어 (회사 카드의 A&R 팀에서 누르면 — 사람 기록의 직업은 태어날 때 그대로다)
   if (x) return x.alive === false ? '세상을 떠남' : (x.job || '');
   const r = L.r, o = [];
   if (r.st === 2) return '세상을 떠남' + (r.dy ? ` (${r.dy}년)` : '');

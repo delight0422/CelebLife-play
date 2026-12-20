@@ -1957,6 +1957,7 @@ function npcCarry(s, ns) {
   else if (typeof lbRelease === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.st === 'active') for (const g of (s.tracks.agency.groups || []).slice()) if (g.lf) lbRelease(s, s.tracks.agency, g, '자녀에게 넘김', true);
   //   v382: 직접 세운 회사 · 레이블의 창고 곡도 작곡가에게 (CEO로 맡은 회사는 위 wcoGive가 창고째 돌려줬다)
   if (wOn(s) && typeof coStkGone === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.st === 'active') for (const f of CO_ANR_FS) coStkGone(s, s.tracks.agency, f);
+  if (typeof anrPkFlush === 'function') anrPkFlush(s); // v383: 플레이어가 고르다 만 곡도 그 회사 창고에
   const D = ns.t - s.t, sh = (o, k) => { if (o && typeof o[k] === 'number') o[k] += D; };
   if (npcOn(s)) {
     const N = ns.npc = s.npc, seen = new Set();

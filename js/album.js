@@ -219,26 +219,29 @@ function stkCut(up, lead, solo) {
   return [V.slice(0, n).map(z => { z.d.v = Math.round(z.v * 10) / 10; return z.d; }), V.slice(n).map(z => z.d)];
 }
 // 한 달 몫: lead 팀장 (귀만 쓰는 사람 — coSeeUp · warEar), mem 팀원들 → { kept 남긴 곡 (d.up 올린 사람), heard 들은 곡 수, up 올라온 곡 수, out 떨어진 곡 [곡, 까닭 (u 담당자 · l 팀장), 떨어뜨린 사람] }
-function stkCollect(s, x, lead, mem) {
+//   v383: hold — 이달 고르는 창을 띄울 사람 (A&R 직원인 플레이어의 귀. lead거나 mem 가운데 하나): 그 사람이 고를 곡에서 멈춘다 → { L 고를 곡 (담당자는 들은 곡 · 팀장은 올라온 곡), up 다른 담당자가 올린 곡, out, heard }. 나머지는 musicstaff.js anrPkEnd가 마친다
+function stkCollect(s, x, lead, mem, hold) {
   const xm = x.mk ? x : Object.assign({}, x, { cs: TRENDS.slice(), cl: TRENDS, noMake: true }), up = [], out = [];
-  let heard = 0;
+  let heard = 0, L0 = null;
   if (!mem.length) { const L = stkHear(s, xm); heard = L.length; for (const d of L) { d.up = lead.id; up.push(d); } }
-  else for (const p of mem) { const L = stkHear(s, xm), [a, b] = stkPick(L, p); heard += L.length; up.push(...a); for (const d of b) out.push([d, 'u', p]); }
+  else for (const p of mem) { const L = stkHear(s, xm); heard += L.length; if (p === hold) { L0 = L; continue; } const [a, b] = stkPick(L, p); up.push(...a); for (const d of b) out.push([d, 'u', p]); }
+  if (hold) return L0 ? { L: L0, up, out, heard } : { L: up, up: [], out, heard };
   const [kept, cut] = stkCut(up, lead, !mem.length);
   for (const d of cut) out.push([d, 'l', lead]);
   return { kept, heard, up: up.length, out };
 }
 // 한 달 일의 알맹이: 정리 → 모으기 → 미배정 곡 · 새 곡을 팀장 값 높은 순으로 나누기 → 미배정은 5곡까지
 //   B 창고 · o: { gs 나눠 받을 가수들, ids 창고를 가진 가수 번호 (없으면 gs — 세계는 쉬는 가수까지), lk 회의에 올린 곡 번호, lead 팀장 (없으면 듣지 않는다), mem 담당자들, x 곡을 듣는 값 (stkHear), got(R) 모은 뒤, back(곡, 까닭, 사람) 작곡가에게 돌려보내기 }
+//     v383: R 이미 모은 결과 (창에서 고른 뒤) · to(곡) 넣을 가수를 정해 둔 곡 ('' 미배정 · 그 가수의 창고가 꽉 찼으면 가장 낮은 곡보다 좋을 때만 바꿔 넣는다 · 못 넣었거나 안 정한 곡은 여느 때처럼 나눈다)
 function stkRun(s, B, o, now) {
   const gs = o.gs, lk = o.lk, ids = o.ids || new Set(gs.map(g => g.id)), M = new Map(), orph = new Set(), drop = f => { const X = new Set(B.songs.filter(f)); if (!X.size) return; B.songs = B.songs.filter(z => !X.has(z)); for (const z of X) o.back(z, 'x'); };
   for (const z of B.songs) if (z.g && !ids.has(z.g)) { z.g = ''; orph.add(z); } // 없어진 그룹의 곡은 이번 달에 다른 그룹으로 나눠 보고, 갈 곳이 없으면 6달이 지난 곡은 돌려보낸다 (켄고 검수)
   drop(z => !lk.has(z.id) && now - z.at >= (z.g || orph.has(z) ? STK_AGE : STK_UN_AGE));
   let R = null;
-  if (o.lead) {
-    R = stkCollect(s, o.x, o.lead, o.mem);
+  if (o.lead || o.R) {
+    R = o.R || stkCollect(s, o.x, o.lead, o.mem);
     if (o.got) o.got(R);
-    for (const d of R.kept) { d.id = ++B.seq; d.at = now; d.g = ''; B.songs.push(d); }
+    for (const d of R.kept) { d.id = ++B.seq; d.at = now; d.g = ''; const g = o.to && o.to(d); if (g === '') d.bump = now; else if (g) coStkPlace(s, B, d, gs.filter(y => y.id === g), lk, M, now, o.back); B.songs.push(d); }
     for (const [d, w, p] of R.out) o.back(d, w, p);
   }
   for (const z of B.songs.filter(z => !z.g && z.bump !== now && !lk.has(z.id)).sort((a, b) => b.v - a.v)) coStkPlace(s, B, z, gs, lk, M, now, o.back);

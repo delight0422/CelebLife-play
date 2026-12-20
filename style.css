@@ -886,9 +886,11 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 /* v361: 오디션 표 거르기 · 학교 탭 */
 .tbl-flt { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-2); color: var(--muted); font-weight: 700; }
 .tbl-flt select { width: 130px; margin: 0; }
+.anr-o { margin: var(--sp-2) 0 var(--sp-4); } /* v383: A&R 성적 창의 앨범 표 */
+.ev-tbl .tbl-sel { width: 150px; margin: 0; padding: 3px var(--sp-2); font-size: var(--fs-2); font-family: inherit; color: inherit; background: #fff; border: 1px solid #ddd6f0; border-radius: 10px; } /* v383: 표 안의 고르는 칸 (A&R 팀장 — 넣을 가수) */
 .tbl-tabs { flex-wrap: wrap; margin-top: var(--sp-3); }
-/* 좁은 화면 (v182): 고른 수 · 찾기 칸을 한 줄에, 안내 글은 다음 줄로 */
-@media (max-width: 640px) { .tbl-tools { flex-wrap: wrap; row-gap: var(--sp-2); } .tbl-tools .search { flex: 1 1 120px; min-width: 0; } .tbl-tools .hint { flex: 1 1 100%; } }
+/* 좁은 화면 (v182): 고른 수 · 찾기 칸을 한 줄에 */
+@media (max-width: 640px) { .tbl-tools { flex-wrap: wrap; row-gap: var(--sp-2); } .tbl-tools .search { flex: 1 1 120px; min-width: 0; } }
 .tbl-wrap { overflow: auto; max-height: min(52vh, 520px); border: 1px solid var(--line); border-radius: 12px; }
 .ev-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-2); white-space: nowrap; }
 .ev-tbl th { position: sticky; top: 0; z-index: 1; background: #f1eefb; text-align: left; padding: var(--sp-2) var(--sp-3); font-weight: 800; color: var(--ink2); cursor: pointer; user-select: none; border-bottom: 1px solid var(--line); }

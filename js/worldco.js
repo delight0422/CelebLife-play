@@ -302,6 +302,10 @@ function wcoEnsure(s) {
 //   회사가 커지면 자리가 늘고, 작아지면 그 크기의 사람 수만 남는다 (warTrim). 월급 · 이직은 v386에서 (지금은 세계 회사의 고정비에 세지 않는다)
 const WAR = { n: [0, 2, 4, 6], far: 24 };
 function warOn(sl) { return !!sl && sl.kd === 'music' && sl.mk === 'kr'; }
+// v383: A&R 직원인 플레이어가 이 회사 팀에 앉은 자리 (0 없음 · 1 담당자 · 2 팀장). 플레이어는 c.anr에 넣지 않는다 (세계 사람 명단에 없다 — 그만두면 자리가 저절로 빈다). 직책 (t.lead)이 바뀌어도 자리 (t.seat)는 musicstaff.js anrSync가 맞춘 뒤에 바뀐다
+function warMe(s, k) { const t = s.tracks && s.tracks.anr; return t && t.st === 'active' && t.seat && k === 'ag:' + t.ag && !wcoMine(s, k) ? t.seat : 0; }
+//   c.anr의 칸 수: 플레이어가 담당자면 한 칸 적게 (팀장이면 첫 칸을 비워 둔다)
+function warCap(s, k) { return (WAR.n[wcoSlot(k).t] || 0) - (warMe(s, k) === 1 ? 1 : 0); }
 function warIds(s, k) { const c = s.w.C[k]; return c && c.anr ? c.anr.filter(id => id && wcoAlive(s, id)) : []; }
 // 곡을 듣는 귀의 흔들림 (album.js albEarSd와 같은 식 — 스카우트 60% + 작곡 40%). sd가 있으면 album.js albEarOf가 그대로 쓴다
 function warLv(s, id) { return wcoLv(s, id, 'scout') * SCOUT_W + wcoLv(s, id, 'compose') * (1 - SCOUT_W); }
@@ -328,10 +332,10 @@ function warSit(s, k, i, r, start) {
   if (x && x.alive !== false) { x.job = J.n; x.coT = k.slice(3) + '#anr'; x.coSk = J.k; }
 }
 function warFill(s, k, y, P, init) {
-  const c = s.w.C[k], sl = wcoSlot(k), A = c.anr = c.anr || [], N = WAR.n[sl.t] || 0;
+  const c = s.w.C[k], sl = wcoSlot(k), A = c.anr = c.anr || [], N = warCap(s, k), h = warMe(s, k) === 2;
   while (A.length < N) A.push(null);
   for (let i = 0; i < A.length; i++) {
-    if (A[i]) continue;
+    if (A[i] || h && !i) continue;
     const J = WCO_J[i ? 'am' : 'al'], L = U.clamp(coRoleVals(sl.t, Math.min(i, 3)).lv + coOfs(k.slice(3) + '#anr') + (WCO_TDB.sl[c.td] || 0) + U.int(-3, 3), 5, 95), v = r => r.sk && r.sk[J.k] ? r.sk[J.k][0] : 0;
     const near = r => !!(r.sk && r.sk[J.k]) && Math.abs(v(r) - L) <= WAR.far && y - r.by >= J.a[0] && y - r.by <= J.a[1];
     let C = (P.kr || []).filter(r => wcoFree(s, r) && near(r));
@@ -349,7 +353,7 @@ function warFix(s, k) {
   const c = s.w.C[k], A = c && c.anr; if (!A) return;
   const y = calY(s);
   A.forEach((id, i) => { const r = id && s.w.P[id]; if (!id) return; if (!r || !r.ps || r.ps[4] !== k) A[i] = null; else if (!wcoAlive(s, id)) wcoOut(s, k, A, i, y, 'die'); });
-  if (A.length && !A[0]) {
+  if (A.length && !A[0] && warMe(s, k) !== 2) {
     let b = 0; for (let i = 1; i < A.length; i++) if (A[i] && (!b || warLv(s, A[i]) > warLv(s, A[b]))) b = i;
     if (b) { const r = s.w.P[A[b]], st = r.ps[0]; A[b] = null; warSit(s, k, 0, r, st); }
   }
@@ -357,7 +361,7 @@ function warFix(s, k) {
 // 회사가 작아지면 그 크기의 사람 수만 남는다 (팀장은 남고, 곡을 잘 듣지 못하는 담당자부터 회사를 나와 세계에 남는다)
 function warTrim(s, k, y) {
   warFix(s, k);
-  const c = s.w.C[k], A = c && c.anr, N = WAR.n[wcoSlot(k).t] || 0; if (!A) return;
+  const c = s.w.C[k], A = c && c.anr, N = (WAR.n[wcoSlot(k).t] || 0) - (warMe(s, k) ? 1 : 0); if (!A) return; // v383: 그 팀의 플레이어는 남는다
   const L = A.map((id, i) => [id, i]).filter(z => z[0] && z[1]).sort((p, q) => warLv(s, p[0]) - warLv(s, q[0]));
   for (let n = A.filter(Boolean).length - N; n > 0 && L.length; n--) wcoOut(s, k, A, L.shift()[1], y, 'gone');
   c.anr = A.filter((id, i) => id || i === 0);
@@ -366,6 +370,7 @@ function warTrim(s, k, y) {
 function warGone(s, k, nm, y) {
   const c = s.w.C[k]; if (!c) return;
   (c.anr || []).forEach((id, i) => { if (id) wcoOut(s, k, c.anr, i, y, 'gone'); });
+  anrPkGone(s, k, nm); // v383: 플레이어가 고르던 곡도
   if (c.stk) { for (const z of c.stk.songs) stkBack(s, z, nm, 'g', s.t); delete c.stk; }
 }
 // 새로 생긴 회사: 팀을 채우고 빈 창고에서 시작한다 (다음 달부터 듣는다)
@@ -758,7 +763,7 @@ function wcoCardHTML(s, k) {
     if (wcoMine(s, k) && typeof coStaff === 'function') L = coStaff(s).filter(x => x.co && (x.co.job === 'cast' || x.co.job === 'mkt')).map(x => [x.id, `${pAge(s, x)}세 · ${CO_JOBS[x.co.job]}`]);
     else for (const seat of seats) if (c[seat] && wcoAlive(s, c[seat])) L.push([c[seat], `${y - s.w.P[c[seat]].by}세 · ${WCO_J[seat].n}`]);
     //   v382: A&R 팀 (팀장부터)
-    if (warOn(sl)) { if (wcoMine(s, k)) { const T = warTeam(s, sl.o.id); for (const id of [T.lead].concat(T.staff)) if (id) L.push([id, `${pAge(s, s.people[id])}세 · ${id === T.lead ? 'A&R 팀장' : 'A&R 담당자'}`]); } else (c.anr || []).forEach((id, i) => { if (id && wcoAlive(s, id)) L.push([id, `${y - s.w.P[id].by}세 · ${WCO_J[i ? 'am' : 'al'].n}`]); }); }
+    if (warOn(sl)) { if (wcoMine(s, k)) { const T = warTeam(s, sl.o.id); for (const id of [T.lead].concat(T.staff)) if (id) L.push([id, `${pAge(s, s.people[id])}세 · ${id === T.lead ? 'A&R 팀장' : 'A&R 담당자'}`]); } else (c.anr || []).forEach((id, i) => { if (id && wcoAlive(s, id)) L.push([id, `${y - s.w.P[id].by}세 · ${WCO_J[i ? 'am' : 'al'].n}`]); }); const pm = warMe(s, k); if (pm) L.splice(pm === 2 ? L.length - warIds(s, k).length : L.length, 0, [s.me, `${age(s)}세 · ${WCO_J[pm === 2 ? 'al' : 'am'].n}`]); /* v383: 플레이어 */ }
     h += srSec('직원', L.length) + (L.length ? `<div class="pbn-list">${L.map(e => row(e[0], e[1])).join('')}</div>` : `<p class="sr-p">지금은 비어 있어요.</p>`);
   }
   //   v346: 제작사 — 최근 작품 (공개한 것 셋) · 만드는 중 (업계 작품 가운데 이 회사가 맡은 것)
@@ -1675,7 +1680,7 @@ function wcoChPush(s, k, why) {
   if (sl.kd === 'vtuber' && typeof vrL === 'function' && s.w.vr) o.vr = vrL(s, sl.o).filter(r => r.va === id).length;
   if (sl.kd === 'mcn') o.cr = (s.w.yc || []).filter(i => { const r = s.w.P[i]; return r && r.yc && r.yc[4] === id; }).length;
   if (sl.kd === 'prod' || sl.kd === 'ani') o.wk = (c.wk || []).filter(e => y - e[0] <= 2).length;
-  o.st = WCO_SEATS.filter(x => x !== 'ceo' && c[x]).length + warIds(s, k).length; // v382: A&R 팀도
+  o.st = WCO_SEATS.filter(x => x !== 'ceo' && c[x]).length + warIds(s, k).length + (warMe(s, k) ? 1 : 0); // v382: A&R 팀도 (v383: 플레이어까지)
   const ceo = c.ceo && s.w.P[c.ceo], e = { i: s.w.ChN = (s.w.ChN || 0) + 1, k, n: sl.n, kd: sl.kd, mk: sl.mk, t: sl.t, y0: c.y0, y1: y, r: Math.round(c.r) };
   if (why) e.why = why;
   if (sl.o.con) e.con = sl.o.con;

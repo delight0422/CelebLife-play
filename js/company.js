@@ -2672,7 +2672,7 @@ function coAlbum(s, g, o) {
   g.yearBest = Math.max(g.yearBest, sc); g.best = Math.max(g.best, sc);
   g.peakF = Math.max(g.peakF, coGFans(g)); t.peakF = Math.max(t.peakF, g.peakF);
   //   v372: 규모 · 발매 달 · 앨범 평가 · 판정 · 판매 장수 · 제작비 · 매출 · 첫 정규 · 명반도 남긴다. 예전의 30장 제한은 없앴다 (사용자 2026-12-17 '저장 크기보다 디테일')
-  g.disc.push({ y: calY(s), title: o.title, c: o.c, sc: Math.round(sc), q: Math.round(o.q || 0), peak, mine: !!o.mine, card, mk: o.mk || null, cid: ce.id, sz: sk, at: s.t, ev: Math.round(aev), jd, al: albums, due: o.due || 0, rev: Math.round(rev), ff: gp && gp.k === 'first' ? 1 : undefined, cl: classic ? 1 : undefined, wa: deb1 ? { db: 1 } : undefined });
+  g.disc.push({ y: calY(s), title: o.title, c: o.c, sc: Math.round(sc), q: Math.round(o.q || 0), peak, mine: !!o.mine, card, mk: o.mk || null, cid: ce.id, sz: sk, at: s.t, ev: Math.round(aev), jd, al: albums, due: o.due || 0, rev: Math.round(rev), ff: gp && gp.k === 'first' ? 1 : undefined, cl: classic ? 1 : undefined, wa: deb1 ? { db: 1 } : undefined, wid: o.wid }); // v383: wid — 세계에서 만들던 앨범이면 그 번호 (walbum.js waJoin)
   chartBsRec(g.disc[g.disc.length - 1], ce); // v374
   if (peak === 1 && !t.no1) { t.no1 = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」의 「${o.title}」가 음원 차트 1위를 했다.`); }
   return { sc, peak, wins, albums, gain, rev, pay, repD, debut: deb1, cm: comments(sc, ''), card, lyD, stale, wk1: ce.gk, hx: ce.x1, ww: band ? 0 : 1, sz: sk, jd, flopL, gpk: gp ? gp.k : '', classic, bs: chartBsWk1(ce) };
