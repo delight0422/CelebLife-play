@@ -379,7 +379,7 @@ function warNew(s, k, y, P) { if (!warOn(wcoSlot(k))) return; const c = s.w.C[k]
 function warTeam(s, ag) {
   const k = 'ag:' + ag, sl = wcoSlot(k);
   if (!warOn(sl) || !wcoEnsure(s) || !s.w.C[k]) return null;
-  if (wcoMine(s, k)) { const L = coStaff(s, 'anr', 'music'), h = coHead(s, s.tracks.agency, 'music', 'anr'); return { lead: h ? h.id : null, staff: L.filter(x => !h || x.id !== h.id).map(x => x.id) }; }
+  if (wcoMine(s, k)) { const L = coStaff(s, 'anr', 'music'), h = (coAnrTop(s, s.tracks.agency, 'music') || {}).H || null; return { lead: h ? h.id : null, staff: L.filter(x => !h || x.id !== h.id).map(x => x.id) }; }
   warFix(s, k);
   const c = s.w.C[k], A = c.anr || [];
   A.forEach((id, i) => {
@@ -683,7 +683,7 @@ function wcoGive(s, t) {
 }
 // v382: 물러날 때 A&R 팀과 곡 창고도 그 회사에 남는다 — 팀장 + 잘 듣는 순으로 그 회사 인원만큼 (넘는 사람은 일을 그만둔다). 그룹 창고의 곡은 업계로 돌아간 그 팀에 (t.gw — company.js hireGive)
 function warGive(s, k, t, y) {
-  const c = s.w.C[k], sl = wcoSlot(k), L = coStaff(s, 'anr').filter(x => x.alive !== false), h = L.length ? coHead(s, t, 'music', 'anr') : null, N = WAR.n[sl.t] || 0;
+  const c = s.w.C[k], sl = wcoSlot(k), L = coStaff(s, 'anr').filter(x => x.alive !== false), h = L.length ? (coAnrTop(s, t, 'music') || {}).H || null : null, N = WAR.n[sl.t] || 0;
   const M = L.sort((a, b) => (b === h) - (a === h) || coHeadLv(b) - coHeadLv(a));
   const old = (c.anr || []).filter(Boolean); // 맡을 때 데려가지 않아 자리에 남아 있던 사람
   c.anr = [];

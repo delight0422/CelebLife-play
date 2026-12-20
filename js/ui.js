@@ -918,7 +918,7 @@ function g2CoIc(t, dflt) { const m = /^([^\w가-힣\s「『(]+)\s+(.+)$/.exec(t 
 function g2Plain(h) { return String(h || '').replace(/\u0005[^\u0006]*\u0006/g, '').replace(/[\u0001-\u0007]/g, '').replace(/💸\s*/g, ''); }
 function g2ActShort(h) { return g2Plain(h).split(' · ').map(x => x.trim()).filter(x => x === '없음' || ((/\d|[↑↓]/.test(x)) && x.length <= 34 && !/^자동:/.test(x))).slice(0, 3).join(' · '); }
 // 못 하는 까닭을 버튼에 들어갈 만큼 짧게 (긴 까닭은 누르면 알려 준다)
-function g2WhyShort(w) { w = String(w || ''); return /이미 있다/.test(w) ? '이미 있음' : /모자라|모자란/.test(w) && /자본금|돈/.test(w) ? '돈이 모자람' : /옆 칸/.test(w) ? '옆 칸 없음' : /빈 칸/.test(w) ? '칸이 모자람' : /최고 등급/.test(w) ? '최고 등급' : /가장 큰/.test(w) ? '가장 큰 크기' : /지금 사옥/.test(w) ? '지금 사옥' : /다 들어가지 않는다/.test(w) ? '다 안 들어감' : /먼저 다른 방으로/.test(w) ? '사람이 있음' : /CEO/.test(w) ? 'CEO가 맡음' : '할 수 없음'; }
+function g2WhyShort(w) { w = String(w || ''); return /이미 있다/.test(w) ? '이미 있음' : /모자라|모자란/.test(w) && /자본금|돈/.test(w) ? '돈이 모자람' : /옆 칸/.test(w) ? '옆 칸 없음' : /빈 칸/.test(w) ? '칸이 모자람' : /최고 등급/.test(w) ? '최고 등급' : /가장 큰/.test(w) ? '가장 큰 크기' : /지금 사옥/.test(w) ? '지금 사옥' : /다 들어가지 않는다/.test(w) ? '다 안 들어감' : /먼저 다른 방으로/.test(w) ? '사람 있음' : /만드는 중|회의 중/.test(w) ? w : /사람이 없다/.test(w) ? '사람 없음' : /CEO/.test(w) ? 'CEO가 맡음' : '할 수 없음'; }
 // 그 사람 · 그룹이 지금 들어갈 수 있는 방 (자리 없는 사람을 넣을 곳)
 function g2SeatRoom(s, t, b, u) { const B = coBldB(t, b), occ = coBldOcc(s, t, b); return (B && B.rooms.find(R => !coSeatWhy(s, t, u, R, occ))) || null; }
 // 한 번 그릴 때 쓰는 회사 데이터: 사옥마다 보기 데이터(V) · 이번 달 회사 일(todo) · 방마다 지금 할 일 글(hot → 방의 '!' · 노란 칩)
@@ -1061,7 +1061,7 @@ function g2GrpGo(gid) {
 // 위: 방 사진 띠 + 이름 · 크기 · 등급. 왼쪽 '할 일'(coRoomActs + 방 손보기 coRoomMgmt), 오른쪽 '여기 있는 사람'(자리가 있는 방만 — 옮기기 · 데려오기). 대표실 · 회의실은 할 일만 넓게
 function g2RoomOpen(b, rid, o) {
   if (!S || S.ended || !coOn(S) || !coRoomById(coT(S), b, rid)) return;
-  UI.bld = b; UI.cr = { b, rid, mv: null, br: !!(o && o.br) };
+  UI.bld = b; UI.cr = { b, rid, mv: null, br: !!(o && o.br), tw: (o && o.tw) || null }; // v384: tw — 오른쪽에 맡은 그룹 · 작품 · 팀장 고르기 (g2TwHTML)
   if (UI.overlay) { UI.overlay = 'coroom'; renderPanel(); } else openPanel('coroom');
 }
 function g2Face(x) { return `<span class="rw-face">${typeof liveChar === 'function' ? liveChar('co/' + x.id, 0, 'co/' + x.id, { sx: x.g === '여' ? 'f' : 'm' }) : ''}</span>`; }
@@ -1092,7 +1092,7 @@ function g2ActRowHTML(a, dflt) {
   else if (a.opts) { dim = !a.opts.some(o => o.ok); btns = a.opts.map((o, i) => { const au = /^🔁/.test(o.btn || ''); return `<button type="button" class="rw-b${au || o.confirm || (i > 0 && !o.on) ? ' s' : ''}${au && o.on ? ' on' : ''}${o.ok ? '' : ' off'}" data-cract="${reg(o)}">${U.esc(o.btn || '하기')}</button>`; }).join(''); }
   else { dim = !a.ok; btns = `<button type="button" class="rw-b${a.danger || (a.sw && a.on) ? ' s' : ''}${a.ok ? '' : ' off'}" data-cract="${reg(a)}">${U.esc(!a.ok && a.offBtn ? a.offBtn : a.btn || (a.danger ? '실행' : '하기'))}</button>`; }
   const tip = g2Plain(a.h);
-  return `<div class="rw-r${a.now ? ' hot' : ''}${dim ? ' off' : ''}${a.sw && a.on ? ' on' : ''}"${tip ? ` title="${U.esc(tip)}"` : ''}><em>${ic}</em><span class="rw-tx"><b>${U.esc(n)}${a.now ? '<i class="rw-tg">이번 달</i>' : ''}</b>${sub ? `<small>${U.esc(sub)}</small>` : ''}</span>${btns}</div>`;
+  return `<div class="rw-r${a.now ? ' hot' : ''}${dim ? ' off' : ''}${a.sw && a.on ? ' on' : ''}"${tip ? ` title="${U.esc(tip)}"` : ''}><em>${ic}</em><span class="rw-tx"><b>${U.esc(n)}${a.now ? '<i class="rw-tg">이번 달</i>' : ''}${a.ov ? `<i class="rw-tg ov">${CO_OV_W}</i>` : ''}</b>${sub ? `<small>${U.esc(sub)}</small>` : ''}</span>${btns}</div>`;
 }
 // 방 손보기 줄 (coRoomMgmt)의 값 줄 · 못 할 때 버튼 글을 방 창에 맞게 짧게 짓는다
 //   v366: 사무실은 맨 위에 '팀 정하기 · 바꾸기' (사람이 없을 때만 — 누르면 팀 고르기 창). 첫 줄에 '방 관리' 묶음 이름 (매달 꾸준히 하는 일과 나눈다 — 사용자 2026-12-17 답 3)
@@ -1103,7 +1103,7 @@ function g2MgmtRows(s, t, b, R) {
     const sub = a.t === '등급 올리기' ? (R.lv >= 3 ? CO_RLV_N[3] : `${CO_RLV_N[R.lv]} → ${CO_RLV_N[R.lv + 1]} · ${fmtWon(coUpgCost(R))}`) : a.t === '방 넓히기' ? (R.w >= 3 ? '3칸' : `${R.w + 1}칸 · 최대 ${coRoomCapW(R.k, R.w + 1)}명 · ${fmtWon(coWidenCost(R))}`) : g2ActShort(a.h);
     return Object.assign({}, a, { sub, offBtn: g2WhyShort(a.why) });
   });
-  if (R.k === 'office' && !C) { const why = coOfficeSetWhy(s, t, b, R); A.unshift({ emo: '👔', t: R.team ? '팀 바꾸기' : '팀 정하기', sub: R.team ? `지금 ${coTeamN(t, b, R.team, R.tf)}` : '팀 없음', ok: !why, why, offBtn: '사람 있음', btn: R.team ? '바꾸기' : '정하기', ui: () => g2TeamOpen(b, R.id) }); }
+  if (R.k === 'office' && !C) { const why = coOfficeSetWhy(s, t, b, R); A.unshift({ emo: '👔', t: R.team ? '팀 바꾸기' : '팀 정하기', sub: R.team ? `지금 ${coTeamN(t, b, R.team, R.tf, R)}` : '팀 없음', ok: !why, why, offBtn: '사람 있음', btn: R.team ? '바꾸기' : '정하기', ui: () => g2TeamOpen(b, R.id) }); }
   if (A.length) A[0] = Object.assign({}, A[0], { sec: '방 관리' });
   return A;
 }
@@ -1123,7 +1123,8 @@ function panel_coroom() {
   // 오른쪽: 여기 있는 사람 / 옮길 방 고르기 / 데려오기 (10줄부터는 두 줄로 촘촘하게 — .rw-list.cmp)
   let right = '';
   const mvU = c.mv ? coUnitByKey(s, c.mv) : null;
-  if (c.stk) { c.mv = null; c.br = false; right = g2StkHTML(s, t, c.stk, !!coCeo(t, c.stk.f)); } // v371: A&R 사무실의 곡 창고
+  if (c.tw && !c.mv && !c.br) right = g2TwHTML(s, t, c.tw, !!coCeo(t, c.tw.f)); // v384: 팀이 맡은 그룹 · 작품 · 팀장
+  else if (c.stk) { c.mv = null; c.br = false; right = g2StkHTML(s, t, c.stk, !!coCeo(t, c.stk.f)); } // v371: A&R 사무실의 곡 창고
   else if (mvU && coSeatOf(mvU) === R.id) {
     const T = coSeatTargets(s, t, mvU).filter(o => o.R.id !== R.id).sort((x, y) => (y.ok ? 1 : 0) - (x.ok ? 1 : 0));
     right = `<div class="rw-sh">↪ ${U.esc(coUnitName(mvU))} 옮길 방<button type="button" class="rw-bk back-btn" data-crback>← 뒤로</button></div><div class="rw-list">`
@@ -1143,6 +1144,33 @@ function panel_coroom() {
       + (L.length ? L.map(u => { const R0 = coRoomById(t, b, coSeatOf(u)), uv = coUnitView(s, t, u); return g2UnitRow(s, t, uv, `<button type="button" class="rw-b" data-crin="${uv.key}">데려오기</button>`, R0 ? coRoomName(t, b, R0) : '자리 없음'); }).join('') : '<div class="rw-none">지금 이 방으로 올 수 있는 사람이 없다.</div>') + `</div></div>`;
   } else c.br = false;
   return h + `<div class="rw-cols"${popH ? ` style="min-height:${popH}px"` : ''}><div><div class="rw-sh">📋 할 일</div><div class="rw-list">${left || '<div class="rw-none">여기서 할 일이 없다.</div>'}</div></div><div>${right}</div></div>` + pop;
+}
+// v384: 팀 사무실 방 창 오른쪽 (시안 dev/_mock384-2 · 3 · 5 · 6.png). st = { f, job, rid, hd: 팀장 고르기, oth: 다른 그룹 · 작품 }
+//   맡은 그룹 · 작품만 보이고, 맨 아래 '다른 그룹' 줄을 누르면 다른 팀이 맡은 것이 나온다 (사용자 2026-12-17). 다른 팀이 없으면 그 줄도 없다
+function g2TwRow(s, t, f, it, pre, btn) {
+  if (it.g) return g2UnitRow(s, t, { grp: 1, u: it.g, what: `${it.g.kind === 'vt' ? '구독자' : '팬'} ${fmtFans(it.g.kind === 'vt' ? coVSubs(s, it.g) : coGFans(it.g))}` }, btn, pre);
+  const an = f === 'anime', p = it.pj || {}, K = an ? A_KIND : V_KIND, st = (an ? A_STAGE : V_STAGE)[p.stage];
+  const sub = it.band ? `밴드 · 팬 ${fmtFans(((s.tracks.band || {}).b || {}).f || 0)}` : [K[p.kind] ? `${K[p.kind].n} ${(an ? A_BUD_N : V_BUD_N)[p.lvl] || ''}`.trim() : '', st ? st + (p.stage === 'shelf' ? '' : ` · ${coPjRelN(p, K)}`) : ''].filter(Boolean).join(' · ');
+  return `<div class="rw-r pp"><em>${it.band ? '🎸' : an ? '🎨' : '🎬'}</em><span class="rw-tx"><b>${U.esc(it.band ? it.n : `「${it.n}」`)}</b><small>${U.esc((pre ? pre + ' · ' : '') + sub)}</small></span>${btn}</div>`;
+}
+function g2TwHTML(s, t, st, ro) {
+  const P = coTmPlan(s, t, st.f, st.job), y = P.T.find(z => z.rid === st.rid) || P.T[0], hd = (ic, n, k) => `<div class="rw-sh">${ic} ${n}<button type="button" class="rw-bk back-btn" data-${k}>← 뒤로</button></div><div class="rw-list">`, none = w => `<div class="rw-none">${w}</div>`;
+  if (st.hd) return hd('👑', '팀장', 'twclose') + (y.H ? [y.H].concat(y.L.filter(x => x !== y.H).sort((a, b) => coHeadLv(b) - coHeadLv(a))).map(x => g2UnitRow(s, t, { u: x }, x === y.H ? '<span class="rw-b s on">팀장</span>' : ro ? '' : `<button type="button" class="rw-b" data-twhd="${x.id}">팀장으로</button>`)).join('') : none('팀에 사람이 없다.')) + '</div>';
+  const [w, u] = coTwW(st.f);
+  if (st.job === 'pd') {
+    const an = st.f === 'anime', p = coPdMap(s, t, st.f).M[y.rid], D = ((an ? t.adone : t.vdone) || []).filter(x => x.pt ? x.pt === y.rid : y === P.T[0]).slice().reverse();
+    return hd('📋', '맡은 작품', 'twclose') + (p ? g2TwRow(s, t, st.f, { n: p.title, pj: p }, '', '') : none('쉬는 중')) + (D.length ? `<div class="rw-sec">만든 작품 ${D.length}편</div>` + D.map(x => `<div class="rw-r pp"><em>${an ? '🎨' : '🎬'}</em><span class="rw-tx"><b>「${U.esc(x.title)}」</b><small>${U.esc([`${x.y}년`, ((an ? A_KIND : V_KIND)[x.kind] || {}).n, x.res].filter(Boolean).join(' · '))}</small></span></div>`).join('') : '') + '</div>';
+  }
+  const O = P.I.filter(it => P.by[it.k] !== y), can = !ro && y.L.length > 0 && P.T.length > 1;
+  if (st.oth && O.length) return hd('👥', `다른 ${w}`, 'twback') + O.map(it => g2TwRow(s, t, st.f, it, coTmN(t, st.f, st.job, (P.by[it.k] || {}).rid), can ? `<button type="button" class="rw-b" data-twto="${U.esc(it.k)}">맡기</button>` : '')).join('') + '</div>';
+  st.oth = 0;
+  return hd('📋', `맡은 ${w}`, 'twclose') + (y.I.length ? y.I.map(it => g2TwRow(s, t, st.f, it, '', '')).join('') : none(`맡은 ${josa(w, '이가')} 없다.`)) + (O.length && P.T.length > 1 ? `<button type="button" class="rw-r rw-oth" data-twoth><em>👥</em><span class="rw-tx"><b>다른 ${w}</b><small>${O.length}${u}</small></span><span class="rw-go">›</span></button>` : '') + '</div>';
+}
+function g2TwDo(k, v) {
+  const st = UI.cr && UI.cr.tw; if (!st || !S || S.ended || !coOn(S)) return; const t = coT(S); if (coCeo(t, st.f)) return;
+  const r = k === 'hd' ? (S.people[v] ? coHeadSet(S, t, st.f, st.job, S.people[v]) : '') : coTmSet(S, t, st.f, st.job, v, st.rid);
+  if (k === 'hd') UI.cr.tw = null; else st.oth = 0;
+  if (r) { save(S); toast(r); } UI.ceoD = null; renderPanel();
 }
 // v371: A&R 사무실 방 창 오른쪽의 곡 창고 (시안 dev/_mock369-4.png) — 그룹마다 거르기 · 옮기기 · 반환. CEO가 맡은 회사 · 회의에 올린 곡은 보기만
 function g2StkHTML(s, t, st, ro) {
@@ -4410,7 +4438,7 @@ document.addEventListener('click', e => {
   if (t.dataset.cancel != null) { cancelForm(S); afterChoice(); return; }
   // 창을 내려 둔 채 패널 버튼으로 새 창(자본금 꺼내기 등)을 열면 그 창은 바로 보여 준다. 내려 둔 창은 대기열에 돌아가 있다가 새 창을 마치면 다시 뜬다 (v116 버그 1)
   if (S && S.army && typeof coArmyLock === 'function' && coArmyLock(t)) { toast('군 복무 중이라 회사 일을 할 수 없다'); return; } // v360: 회사는 보기만
-  if (t.dataset.act != null) { const a = UI.acts[+t.dataset.act]; if (!a || !a.ok) return; const go = () => { const L0 = S.log[S.log.length - 1], p0 = S.pending, jf0 = totalFans(S), jfJ = UI.overlay === 'job' && CAREERS[UI.jobId] ? UI.jobId : null; CH_RAND = 0; const r = a.run(S); UI.actUnc = CH_RAND > 0; jfAdd(S, jfJ, totalFans(S) - jf0); applyLocks(S); if (S.pending && S.pending !== p0) UI.minimized = false; if (r) { addLog(S, r, 'ev'); if (!UI.overlay) toast(r); } actAuto(S); save(S); actDone(L0, a.t, () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); }; if (a.confirm) askConfirm(a.confirm, go); else go(); return; }
+  if (t.dataset.act != null) { const a = UI.acts[+t.dataset.act]; if (!a || !a.ok) return; if (a.ui) { a.ui(); return; } const go = () => { const L0 = S.log[S.log.length - 1], p0 = S.pending, jf0 = totalFans(S), jfJ = UI.overlay === 'job' && CAREERS[UI.jobId] ? UI.jobId : null; CH_RAND = 0; const r = a.run(S); UI.actUnc = CH_RAND > 0; jfAdd(S, jfJ, totalFans(S) - jf0); applyLocks(S); if (S.pending && S.pending !== p0) UI.minimized = false; if (r) { addLog(S, r, 'ev'); if (!UI.overlay) toast(r); } actAuto(S); save(S); actDone(L0, a.t, () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); }; if (a.confirm) askConfirm(a.confirm, go); else go(); return; }
   // 오른쪽 생활 카드의 버튼과 탭
   if (t.dataset.lact != null) { const a = (UI.lacts || [])[+t.dataset.lact]; if (!a || !a.ok) return; const go = () => { const L0 = S.log[S.log.length - 1], p0 = S.pending; CH_RAND = 0; const r = a.run(S); UI.actUnc = CH_RAND > 0; applyLocks(S); if (S.pending && S.pending !== p0) UI.minimized = false; if (r) { addLog(S, r, 'ev'); if (!UI.overlay) toast(r); } actAuto(S); save(S); actDone(L0, a.t); }; if (a.confirm) askConfirm(a.confirm, go); else go(); return; }
   // 오른쪽 생활 칸의 묶음을 누르면 그 묶음 창이 뜬다 (휴대폰 생활 창에서 누르면 그 창이 바뀐다)
@@ -4452,6 +4480,11 @@ document.addEventListener('click', e => {
   if (t.dataset.cbld) { if (!S || !coOn(S)) return; UI.coF = t.dataset.cbld; UI.coTab = 'room'; UI.coGrp = null; openPanel('company'); return; }
   if (t.dataset.cract != null) { g2CrAct(+t.dataset.cract); return; }
   if (t.dataset.crmv) { if (UI.cr) { UI.cr.mv = t.dataset.crmv; UI.cr.br = false; renderPanel(); } return; }
+  // v384: 팀이 맡은 그룹 · 작품 · 팀장 고르기
+  if (t.dataset.twclose != null) { if (UI.cr) { UI.cr.tw = null; renderPanel(); } return; }
+  if (t.dataset.twback != null || t.dataset.twoth != null) { if (UI.cr && UI.cr.tw) { UI.cr.tw.oth = t.dataset.twoth != null ? 1 : 0; renderPanel(); } return; }
+  if (t.dataset.twto) { g2TwDo('to', t.dataset.twto); return; }
+  if (t.dataset.twhd) { g2TwDo('hd', t.dataset.twhd); return; }
   // v371: 곡 창고 (A&R 사무실 방 창) · 컴백 기획 창의 곡 창고 보기
   if (t.dataset.stkf != null) { if (UI.cr && UI.cr.stk) { UI.cr.stk.flt = t.dataset.stkf; renderPanel(); } return; }
   if (t.dataset.stkmv) { if (UI.cr && UI.cr.stk) { UI.cr.stk.mv = +t.dataset.stkmv; renderPanel(); } return; }

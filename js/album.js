@@ -239,7 +239,7 @@ function stkRun(s, B, o, now) {
   drop(z => !lk.has(z.id) && now - z.at >= (z.g || orph.has(z) ? STK_AGE : STK_UN_AGE));
   let R = null;
   if (o.lead || o.R) {
-    R = o.R || stkCollect(s, o.x, o.lead, o.mem);
+    R = o.R || (o.collect ? o.collect() : stkCollect(s, o.x, o.lead, o.mem)); // v384: collect — A&R 팀이 여럿인 회사는 팀마다 모아 합친다 (company.js coStkRun)
     if (o.got) o.got(R);
     for (const d of R.kept) { d.id = ++B.seq; d.at = now; d.g = ''; const g = o.to && o.to(d); if (g === '') d.bump = now; else if (g) coStkPlace(s, B, d, gs.filter(y => y.id === g), lk, M, now, o.back); B.songs.push(d); }
     for (const [d, w, p] of R.out) o.back(d, w, p);

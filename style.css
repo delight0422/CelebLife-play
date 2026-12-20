@@ -2372,6 +2372,12 @@ button.g2-wr:hover span { text-decoration: underline; }
 /* v366: '인원 추가' 줄 (사람 줄과 같은 모양 · ＋는 동그라미 한가운데) · 데려올 사람 창 (방 창 위에 뜬다 — 창이 짧아도 잘리지 않게 그동안 방 창을 늘린다) */
 .rw-addr { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .rw-addr:hover { border-color: #b9a1ff; }
+/* v384: 팀 사무실 — 다른 그룹 줄 · 업무 과중 꼬리표 · 지금 팀장 */
+.rw-r.rw-oth { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; border-style: dashed; border-color: rgba(185, 161, 255, .7); }
+.rw-r.rw-oth:hover { border-color: #b9a1ff; background: rgba(123, 92, 255, .16); }
+.rw-go { font-weight: 800; font-size: 18px; padding: 0 6px; }
+.rw-tg.ov { background: #e2476f; }
+span.rw-b.s.on { cursor: default; }
 .rw-plus { display: flex; align-items: center; justify-content: center; line-height: 0; }
 .rw-plus svg { display: block; }
 .rw-list.cmp .rw-addr { grid-column: 1 / -1; }

@@ -31,10 +31,10 @@ function lbKindN(g) { return g.lbType === 'idol' ? '솔로 가수' : g.solo ? '�
 function lbActs(t) { return (t.groups || []).filter(g => g.lf === 'label'); }
 // 공연 기획자
 //   v368: 공연 기획 팀 — 팀장 80% + 팀원 10%씩 · 공연 수 ÷ 팀원 수 (올림)가 3을 넘으면 업무 과중 · 회의실 1.10배 (company.js coTeamLv)
-function lbLiveSt(s) { return coOn(s) && coT(s).f.label && coStaff(s, 'live', 'label').length ? coHead(s, coT(s), 'label', 'live') : null; }
-function lbLivec(s) { const x = lbLiveSt(s), t = x && coT(s); return x ? coHHc(coTeamLv(s, t, 'label', 'live', 'direct')) * coMeet(s, t, 'label', 'live') : 0; }
-function lbLiveM(s) { return 1 + 0.4 * lbLivec(s); }
-function lbLiveDm(s) { return typeof bandLb === 'function' && bandLb(s) ? 1 + 0.15 * lbLivec(s) : 1; }
+//   v384: key = 음악가 id · 'me:band' — 그 음악가를 맡은 팀. 없으면 (합동 공연) 공연 기획 팀들의 평균 (company.js coTmC)
+function lbLivec(s, key) { return coOn(s) && coT(s).f.label ? coTmC(s, coT(s), 'label', 'live', 'direct', key) : 0; }
+function lbLiveM(s, key) { return 1 + 0.4 * lbLivec(s, key); }
+function lbLiveDm(s) { return typeof bandLb === 'function' && bandLb(s) ? 1 + 0.15 * lbLivec(s, 'me:band') : 1; }
 
 // ───── 영입 후보 ─────
 // 헤드헌터가 좋을수록 팬이 많은 음악가까지 찾아오고(곡선), 스타성이 높은 쪽을 골라 온다. 아이돌로 활동하던 가수는 레이블과 결이 달라 영입 문턱이 오른다 (CO_FIT)
@@ -240,7 +240,7 @@ function lbActLive0(s, t, g, quiet) {
   g.liveT = s.t + LB_LIVE.cd; coOut(t, cost, '공연 제작비', 'label');
   const avg = P.reduce((a, x) => a + lv(x, x.co.part || 'vocal') * 0.7 + lv(x, 'vocal') * 0.3, 0) / Math.max(1, P.length);
   const sc = U.clamp(avg + Math.log10(1 + fans) * 4 + U.normal(0, 7) - 5, 0, 100);
-  const n = Math.round(fans * U.fl(0.04, 0.07) * (0.6 + sc / 100) * lbLiveM(s)), inc = Math.round(n * 44000 * 0.9);
+  const n = Math.round(fans * U.fl(0.04, 0.07) * (0.6 + sc / 100) * lbLiveM(s, g.id)), inc = Math.round(n * 44000 * 0.9);
   coIn(t, inc, '공연', 'label'); coSettle(s, t, g, inc);
   const up = sc >= 60 ? U.fl(1.04, 1.1) : U.fl(1, 1.03); for (const m in g.f) g.f[m] = Math.round(g.f[m] * up);
   coVRepF(t, 'label', sc >= 70 ? 1 : 0.3);

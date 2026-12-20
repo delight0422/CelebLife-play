@@ -101,16 +101,16 @@ function ccAutoTalk(s, g, set) {
   return T;
 }
 // 기대 관객 수 (두 번 공연을 합친 것): 그룹 팬 수 × 팬 충성도(0이면 0.4배 · 50이면 1배 · 100이면 1.6배) × 입장료(쌀수록 많이)
-function ccDemand(s, g, price, r) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) / 100 * 1.2) * Math.pow(121000 / price, 1.3) * (1 + 0.15 * coMkc(s, 'music')) * (r == null ? 1 : r); }
+function ccDemand(s, g, price, r) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) / 100 * 1.2) * Math.pow(121000 / price, 1.3) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)) * (r == null ? 1 : r); }
 // v203: 마케터의 예상 수요 (공연장 · 입장료 창 아래). 실제 관객은 예상 수요 × 0.85~1.15 (ccRun)
 //   마케터 실력(사업)의 곡선 c가 높을수록 덜 빗나가고 (v204 맞힐 가능성: 사업 30이면 49% · 50이면 55% · 70이면 66% · 90이면 87%)(빗나감은 기획마다 한 번 정한다, 마케터가 바뀌면 다시) 범위도 좁다 → 실제가 범위 안에 들 가능성이 높다
-function ccMkGuess(s, pl) {
-  const x = coMk(s, 'music'); if (!x) return null;
-  const c = Math.min(1, coMkc(s, 'music')); // v368: 마케팅 팀 실력 (팀장 이름으로)
+function ccMkGuess(s, g, pl) {
+  const k = g.proj ? null : g.id, x = coMk(s, 'music', k); if (!x) return null; // v384: 그 그룹을 맡은 마케팅 팀
+  const c = Math.min(1, coMkc(s, 'music', k)); // v368: 마케팅 팀 실력 (팀장 이름으로)
   if (!pl.mkG || pl.mkG.id !== x.id) pl.mkG = { id: x.id, b: U.clamp(U.normal(0, 0.35 * (1 - 0.95 * c)), -0.6, 0.8) };
   return { x, c, b: pl.mkG.b, w: 0.17 + 0.05 * (1 - c) };
 }
-function ccMkRange(s, g, pl, price) { const G = ccMkGuess(s, pl); if (!G) return null; const m = ccDemand(s, g, price) * (1 + G.b); return { x: G.x, lo: m * (1 - G.w), hi: m * (1 + G.w) }; }
+function ccMkRange(s, g, pl, price) { const G = ccMkGuess(s, g, pl); if (!G) return null; const m = ccDemand(s, g, price) * (1 + G.b); return { x: G.x, lo: m * (1 - G.w), hi: m * (1 + G.w) }; }
 function ccPplN(n) { n = Math.max(0, Math.round(n / 100) * 100); return n < 1e4 ? n.toLocaleString() + '명' : fmtFans(n); }
 function ccRangeTx(R) { return `${ccPplN(R.lo).replace(/ ?명$/, '')}~${ccPplN(R.hi)}`; }
 function ccFillTx(R, cap) { return R.lo >= cap ? '매진 예상' : `자리의 ${Math.round(Math.min(1, R.lo / cap) * 100)}~${Math.round(Math.min(1, R.hi / cap) * 100)}%`; }

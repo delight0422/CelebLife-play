@@ -3812,7 +3812,7 @@ CAREERS.band = {
       const pw = bandPower(s, t);
       const g = Math.max(0, Math.round((pw - 6) * U.fl(1.2, 3) * (1 + Math.log10(1 + t.b.f) / 3) * access(s) * (t.st === 'signed' ? 1.8 : 1) * Math.max(1, n) * PM.fan * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(55, 'kr'))));
       t.b.f += g; s.fans.kr += Math.round(g * 0.35 * popSpeed(s) * myRoom(s, 'kr'));
-      if (t.b.f >= 300) { const live = (45e4 + Math.min(t.b.f, 2e4) * 180 + Math.max(0, t.b.f - 2e4) * 270) * awMul(s, 'band'); if (t.st === 'signed') bandIncome(s, t, live, '공연 정산'); else { const lbc = bandLb(s) ? LB_CUT_MY : 0, lm = lbc && typeof lbLiveM === 'function' ? lbLiveM(s) : 1; if (lbc) lbIn(s, live * lm * lbc * coldPayM(s, 'band'), '밴드 레이블 몫'); const v = Math.round(live * lm * (1 - lbc) / (mem.length + 1) * coldPayM(s, 'band')); earn(s, v, '공연 수입'); bandMatesEarn(s, t, v); } } // v261: 내 레이블 소속이면 레이블 몫을 먼저 떼고, 공연 기획자가 있으면 공연이 더 잡힌다 (lbLiveM)
+      if (t.b.f >= 300) { const live = (45e4 + Math.min(t.b.f, 2e4) * 180 + Math.max(0, t.b.f - 2e4) * 270) * awMul(s, 'band'); if (t.st === 'signed') bandIncome(s, t, live, '공연 정산'); else { const lbc = bandLb(s) ? LB_CUT_MY : 0, lm = lbc && typeof lbLiveM === 'function' ? lbLiveM(s, 'me:band') : 1; if (lbc) lbIn(s, live * lm * lbc * coldPayM(s, 'band'), '밴드 레이블 몫'); const v = Math.round(live * lm * (1 - lbc) / (mem.length + 1) * coldPayM(s, 'band')); earn(s, v, '공연 수입'); bandMatesEarn(s, t, v); } } // v261: 내 레이블 소속이면 레이블 몫을 먼저 떼고, 공연 기획자가 있으면 공연이 더 잡힌다 (lbLiveM)
       addStress(s, PM.st * pm(s, 'crowdStress'));
     }
     if (typeof bandWaysMonth === 'function') bandWaysMonth(s, t); // v245: 켜 둔 일 (idolev.js)
@@ -4767,9 +4767,9 @@ const LB_CUT_MY = 0.2;
 function bandLb(s) { const co = ownCo(s, 'band'); return co && ownCoF(s, 'band') === 'label' ? co : null; }
 function lbIn(s, v, label) { const co = bandLb(s); if (co && v > 0) coIn(co, v, label, 'label'); }
 // 레이블의 홍보 힘 (기획사 크기 1 · 2 · 3에 견주는 값): 레이블 크기 한 단계에 0.5 + 마케터 곡선((사업/100)² — 30이면 0.09 · 50이면 0.25 · 70이면 0.49 · 90이면 0.81). 소형 0.5~1.5 · 대형 1.5~2.5
-function lbPromo(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 0.5 * coTier(co, 'label') + coMkc(s, 'label') : 0; }
+function lbPromo(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 0.5 * coTier(co, 'label') + coMkc(s, 'label', 'me:band') : 0; }
 // v375: 곡 점수에 넣을 때는 레이블 크기 대신 중형 값 (0.5 × 2) — 곡 점수의 회사 몫은 회사 크기와 상관없다 (IDOL_SC_B). 마케터 몫 (coMkc)과 팬 느는 속도 (lbPromo)는 그대로
-function lbPromoSc(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 1 + coMkc(s, 'label') : 0; }
+function lbPromoSc(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 1 + coMkc(s, 'label', 'me:band') : 0; }
 // 레이블 트레이너가 있으면 내 밴드 멤버도 없던 특기(맡은 파트 · 보컬)를 배운다 (company.js coLearnMissing과 같은 달마다 20%)
 function lbMatesLearn(s, t) { if (!bandLb(s) || typeof coTrainer !== 'function') return; for (const m of bandMembers(s, t)) for (const k of [t.b.part[m.id], 'vocal']) if (k && !has(m, k) && coTrainer(s, k, 'label') && U.chance(0.2)) learnSkill(s, m, k, 1); }
 // 밴드에서 레이블을 차릴 수 없는 까닭 ('' = 차릴 수 있다)
