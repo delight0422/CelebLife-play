@@ -147,9 +147,11 @@ function coHire(s, tk, tier, slot) {
   return p;
 }
 // 팀 기록 { lead, staff[3] }: MCN 편집팀은 회사가 자라서 크기·평판과 함께 s.mcnCo에, 나머지는 s.coTeam[팀 열쇠]에 둔다
+//   v382: 한국 음악 기획사의 A&R 팀은 세계 회사의 실제 자리 (worldco.js warTeam — 소형 2 · 중형 4 · 대형 6명. 여기에 따로 적지 않는다)
 function coTeamRec(s, tk) {
   const [key, id] = coSplit(tk);
   if (coKindOf(key) === 'mcn' && id === 'ed') return mcnCo(s, key);
+  const W = id === 'anr' && typeof warTeam === 'function' && wOn(s) ? warTeam(s, key) : null; if (W) return W;
   const b = coBase(key); if (!b || !coTeamDef(tk)) return null;
   const C = s.coTeam = s.coTeam || {};
   if (!C[tk]) C[tk] = { lead: coHire(s, tk, b.tier, 0).id, staff: coTeamDef(tk).roles.slice(1).map((r, i) => coHire(s, tk, b.tier, i + 1).id) };

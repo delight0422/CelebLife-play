@@ -1148,7 +1148,7 @@ function panel_coroom() {
 function g2StkHTML(s, t, st, ro) {
   const f = st.f, B = coStkBox(t, f), L = B ? B.songs : [], gs = coStkGs(t, f, s), lk = coStkLk(t, f, s), vw = coViewer(s, 'anr', 'compose', f);
   const gn = id => { const g = gs.find(x => x.id === id); return g ? g.name : ''; }, gi = id => { const i = gs.findIndex(x => x.id === id); return i < 0 ? 99 : i; };
-  const sub = z => { const c = s.people[z.cid]; return [z.c, c ? c.name : '작곡가', coCellG(grade5(vw, z.q, 'q', 'compose'), 'q')[1], lk.has(z.id) ? '회의 중' : `남은 ${coStkLeft(s, z)}달`].join(' · '); };
+  const sub = z => { return [z.c, albBy(s, z), coCellG(grade5(vw, z.q, 'q', 'compose'), 'q')[1], lk.has(z.id) ? '회의 중' : `남은 ${coStkLeft(s, z)}달`].join(' · '); };
   const z0 = st.mv != null ? L.find(z => z.id === st.mv) : null;
   if (z0 && !ro && !lk.has(z0.id)) {
     const O = gs.filter(g => g.id !== z0.g).map(g => ({ g, why: coStkWhy(s, t, f, z0, g), n: coStkOf(t, f, g.id).length })).sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0));

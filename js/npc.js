@@ -149,6 +149,7 @@ function npcCb(s, n) {
 function npcPre(s) {
   if (!npcOn(s) || s.npc.mt === s.t || s.npc.pt === s.t) return;
   s.npc.pt = s.t;
+  if (typeof waStkInit === 'function') waStkInit(s); // v382: 처음 세계의 곡 창고
   for (const n of s.npc.L) if (NPC_FANM[n.f]) { if (!n.alb && n.anx == null) waInit(s, n); const c = waCb(s, n); if (c) n.cb = c; else delete n.cb; }
 }
 // 한 달: 인물마다 스스로 움직인다
@@ -156,6 +157,7 @@ function npcMonth(s) {
   if (!npcOn(s)) npcInit(s);
   npcFill3(s);
   npcPre(s);
+  if (typeof waStkMonth === 'function') waStkMonth(s); // v382: 세계 A&R 팀의 한 달 (walbum.js — 이달 곡을 정할 가수보다 먼저)
   const L = s.npc.L;
   // v313: 성적이 부진한 아이돌 그룹 (데뷔한 지 ey[0]달이 넘은 그룹 가운데 팬 수 아래 ey[1]) — 달마다 ey[2]로 해체한다
   const lowI = new Set(), G0 = L.filter(n => n.f === 'idolg' && s.t - npcD0(s, n) >= NPC_CT.ey[0]).sort((a, b) => npcFans(a) - npcFans(b));
@@ -1953,6 +1955,8 @@ function npcCarry(s, ns) {
   if (typeof wcoGive === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.hire) { hireGive(s, s.tracks.agency); wcoGive(s, s.tracks.agency); if (typeof coStaff === 'function') for (const x of coStaff(s)) x.co = null; }
   //   v381: 플레이어 레이블의 음악가도 회사를 정리할 때 (company.js coClose)처럼 소속 없이 업계로 (앨범 그대로 — label.js lbRelease)
   else if (typeof lbRelease === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.st === 'active') for (const g of (s.tracks.agency.groups || []).slice()) if (g.lf) lbRelease(s, s.tracks.agency, g, '자녀에게 넘김', true);
+  //   v382: 직접 세운 회사 · 레이블의 창고 곡도 작곡가에게 (CEO로 맡은 회사는 위 wcoGive가 창고째 돌려줬다)
+  if (wOn(s) && typeof coStkGone === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.st === 'active') for (const f of CO_ANR_FS) coStkGone(s, s.tracks.agency, f);
   const D = ns.t - s.t, sh = (o, k) => { if (o && typeof o[k] === 'number') o[k] += D; };
   if (npcOn(s)) {
     const N = ns.npc = s.npc, seen = new Set();
@@ -1980,7 +1984,7 @@ function npcCarry(s, ns) {
   //   v340: 진짜 사람이 된 소속사 버튜버 · 개인 크리에이터의 구독자를 세계 기록에 (자녀 인생에서는 세계 기록부터 읽는다)
   if (wOn(s)) for (const id in s.people) { const r = s.w.P[id]; if (r && (r.va || r.yc)) wSeen(s, s.people[id]); }
   //   v329: 음원 차트(s.w.mk — market.js)의 주 번호도 옮긴다
-  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); for (const id in ns.w.T) waCarry(ns.w.T[id], D); if (typeof mktCarry === 'function') mktCarry(ns.w.mk, D, ns.w); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
+  if (wOn(s)) { ns.w = s.w; sh(ns.w, 'sm'); for (const id in ns.w.T) waCarry(ns.w.T[id], D); waStkCarry(ns.w, D); if (typeof mktCarry === 'function') mktCarry(ns.w.mk, D, ns.w); for (const id of ns.w.wq || []) if (ns.w.P[id]) { delete ns.w.P[id].wjf; delete ns.w.P[id].wjr; } }
   //   v325: 다음 생에서 그 자리가 아니게 된 사람 (팀 기록 · 내 그룹 매니저 — 새로 생긴다)은 바로 정리 (켄고 다시 검수: 첫 1월까지 지난 생의 회사 소속으로 보였다)
   if (wOn(ns) && ns.people && typeof wPosYear === 'function') wPosYear(ns, calY(ns));
   // 창을 내려 둔 채 끝난 오디션 · 영입 후보(진짜 사람 'cand')는 정리한다 — 남아 있으면 같은 번호의 풀 기록이 자녀 인생 내내 어디에도 못 간다 (company.js coClean, 켄고 검수)
@@ -2134,7 +2138,7 @@ function wEnd(s, n, why) {
   if (n.io) e.io = 1;
   if (n.sk != null) e.sk = n.sk;
   //   v381: 낸 앨범 · 마지막 앨범 (복귀 · 내 회사가 데려갈 때 이어지게)
-  for (const k of ['disc', 'lastFull', 'lastSize', 'aFlops', 'relT', 'a0']) if (n[k] != null) e[k] = n[k];
+  for (const k of ['disc', 'lastFull', 'lastSize', 'aFlops', 'relT', 'a0', 'sig', 'cRun']) if (n[k] != null) e[k] = n[k];
   //   v327: 예전 주인공의 활동이었다는 표시도 (전 주인공을 NPC로)
   if (n.me0) e.me0 = 1;
   w.T[n.id] = e;
@@ -2291,6 +2295,8 @@ const MS_J = {
   k: { n: '영상 편집자', r: '편집', u: '', k: 'edit', sc: 1, cnt: 30, lv: [30, 85], tl: ['aesth', 'creative'], nw: 1, fm: 0.01, a0: 22 },
   q: { n: '연출가', r: '연출', u: '', k: 'direct', k2: 'script', sc: 1, cnt: 30, lv: [35, 85], tl: ['aesth', 'insight'], nw: 1, fm: 0.01, a0: 24 },
   r: { n: '작화가', r: '작화', u: '', k: 'art', cnt: 40, lv: [30, 85], tl: ['aesth', 'hands'], nw: 1, fm: 0.01, a0: 22 },
+  //   v382: 세계 음악 기획사 · 플레이어 회사의 A&R 자리가 여기서 (worldco.js warFill · company.js CO_SW — 일 없는 사람 가운데 스카우트를 하는 사람은 세계에 거의 없다: 잰 값 1명)
+  h: { n: 'A&R 담당자', r: 'A&R', u: '', k: 'scout', k2: 'compose', cnt: 40, lv: [30, 88], tl: ['insight', 'music'], nw: 1, fm: 0.01, a0: 22 },
 };
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };

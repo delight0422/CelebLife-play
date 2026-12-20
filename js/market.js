@@ -155,7 +155,7 @@ function mktMonth(s) {
     if (g) { yr.D[g] = (yr.D[g] || 0) + Math.round(x.pw); if (!yr.M[g]) yr.M[g] = [e.a, e.m ? (g === 'me:player' ? 'solo' : { idol: 'idolg', band: 'band' }[e.j] || 'solo') : e.f]; }
   }
   mk.bw = W1;
-  waCoPay(s); waVzNews(s, N);
+  waCoPay(s); waVzNews(s, N); waLostGo(s);
   mktShows(s, mk, N);
   // 나온 지 한 주가 지났는데 지난주에 바닥을 못 넘은 곡은 뺀다 (다시 오르지 않는다 — 내 쪽 곡은 평가 중(8주)에는 둔다: 입소문 · 화제로 다시 오를 수 있다)
   //   v330: 빠지는 업계 타이틀곡은 그 가수의 대표곡 후보로 남긴다 (mktHits)

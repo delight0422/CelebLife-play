@@ -2284,7 +2284,7 @@ function idolAlbStart(s, t, c, debut, sz) {
   const g = t.g, ag = AG[t.ag] || { tier: t.tier || 1 }, P = idolPpl(s, g), who = agProd(s, t.ag, g);
   //   v379: sz 회사가 정한 규모 (agSizeAuto) — 그 규모만큼 고르고, 기획 한 달 + 만드는 달 뒤에 나온다. 데뷔 앨범은 데뷔조 동안 만들어 둬서 한 달 뒤 (len 1)
   // v157: 자작곡의 길 — 심사 피드백을 들었으면 내 곡이 조금 나아지고(myB), 공동 프로듀서면 내 곡은 늘 후보에 오른다(myPass)
-  const r = albNpc(s, { tier: ag.tier, rep: agPlan(t), sig: g.sig, mem: P.slice(1), cs: [c], ok: debut ? x => x === c : x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), myB: t.myB || 0, myPass: !!t.selfProd, size: sz || undefined, len: debut && sz ? 1 : undefined });
+  const r = albNpc(s, { ag: t.ag, key: 'me:idol', deb: !!debut, tier: ag.tier, rep: agPlan(t), sig: g.sig, mem: P.slice(1), cs: [c], ok: debut ? x => x === c : x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), myB: t.myB || 0, myPass: !!t.selfProd, size: sz || undefined, len: debut && sz ? 1 : undefined });
   const a = albKeep(s, r, true);
   if (debut) a.deb = 1;
   else if (typeof idolArcAlb === 'function') idolArcAlb(s, t); // 전담 프로듀서와의 인연 (다음 앨범 · 그다음 앨범)
@@ -3048,6 +3048,7 @@ E({
 function idolSay(s, t) { return groupFans(t.g) >= 3e5 || t.months >= 48; }
 function idolNextComeback(s, t) {
   let c = fitConcept(s, t.g, U.chance(0.55) ? s.trend : t.g.sig);
+  if (typeof waMyC === 'function') c = waMyC(s, t.ag, 'me:idol', c); // v382: 그 컨셉의 곡이 회사 창고에 없으면 곡이 있는 컨셉으로
   // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다 (v268: 내 그룹은 네 번째부터 팬이 빠져서 그 앞에서 바꾼다)
   if (cRunN(t.g, c) >= C_TIRE_N - 1) { const L = TRENDS.filter(x => x !== c && fitConcept(s, t.g, x) === x); if (L.length) c = L.includes(s.trend) ? s.trend : U.pick(L); }
   // v379: 회사가 규모를 정한다. 계약 안에 나올 규모가 없으면 다음 달 다시 센다 (재계약 · 해체가 정해지면)
@@ -5640,8 +5641,8 @@ function musCoPick(s, k) {
   if (t.coCA !== t.ag) { t.coC = null; t.coCA = t.ag; } // 회사를 옮겼으면 새로 정한다
   // v235: 회사는 질린 분위기(네 번 연달아 낸 것)를 또 밀지 않는다
   const H = k === 'band' ? t.b : t, B2 = B.filter(c => cRunN(H, c) < C_TIRE_N - 1), BB = B2.length ? B2 : B; // v267 · v268: 밴드 · 솔로는 네 번째부터 팬이 빠져서 그 앞에서 바꾼다
-  if (t.coC && BB.includes(t.coC) && U.chance(0.5)) return t.coC;
-  return t.coC = U.chance(0.5) && BB.includes(s.trend) ? s.trend : U.pick(BB);
+  const c = t.coC && BB.includes(t.coC) && U.chance(0.5) ? t.coC : U.chance(0.5) && BB.includes(s.trend) ? s.trend : U.pick(BB);
+  return t.coC = typeof waMyC === 'function' ? waMyC(s, t.ag, 'me:' + k, c) : c; // v382: 그 컨셉의 곡이 회사 창고에 없으면 곡이 있는 컨셉으로 (walbum.js)
 }
 // ───── v379: 남의 회사가 정하는 앨범 규모 (기획-v379.md · 사용자 2026-12-18 "추천대로") ─────
 // 그 회사의 세계 기록: 성향 td · 기조 st (긴축 −1 · 확장 1) · 형편이 나쁜가 (회사를 넘겨받는 창과 같은 판정 — 연속 적자 2년 · 자본금이 고정비 6달치 아래 · 적자인데 12달치 아래). 세계를 끄면 없음
@@ -5718,7 +5719,7 @@ function agSaySum(d, v, debt) { const c = (v && v.c) || d.c, z = (v && v.size) |
 //   ag: 만든 회사 (발매 때 그 회사 소속이 아니면 나오지 않는다 — musAgGone)
 function musAlbStart(s, k, c, sz, deb) {
   const t = s.tracks[k], ag = AG[t.ag] || { tier: t.tier || 1, plan: 50 }, P = musPpl(s, k), who = agProd(s, t.ag, k === 'band' ? t.b : t);
-  const r = albNpc(s, { tier: ag.tier, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: P.slice(1), cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), fav: 6, my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), size: sz || undefined, len: deb && sz ? 1 : undefined });
+  const r = albNpc(s, { ag: t.ag, key: 'me:' + k, deb: !!deb, tier: ag.tier, rep: ag.plan != null ? ag.plan : 50, sig: null, mem: P.slice(1), cs: [c], ok: x => cAgeOK(s, P, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), fav: 6, my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), size: sz || undefined, len: deb && sz ? 1 : undefined });
   const a = albKeep(s, r, true);
   if (k === 'band' && bandSpec(t, 'prod')) { a.q += BAND_SPEC_PROD; if (a.q0 != null) a.q0 += BAND_SPEC_PROD; } // v252: 특약 '제작비를 더 쓴다'
   if (deb) a.deb = 1;
@@ -5781,7 +5782,7 @@ const MY_ALB_SD = [
 ];
 // v379: 백과사전 '회사가 내는 앨범' (아이돌 · 솔로 가수 · 밴드 멤버 — ui.js). 남의 회사 소속 회의 창의 설명 글을 옮겨 왔다 (창에는 이름 · 값만)
 const SIGN_ALB_SD = [
-  ['앨범 회의', '남의 회사 소속이면 컨셉과 앨범 규모를 회사가 정한다. 팬 30만 명이 넘거나 활동 4년이 지나면 (밴드는 특약 \'음악은 우리가 정한다\'로도) 회의에서 다른 컨셉 둘 가운데 하나를 제안하고, 규모도 한 단계 위나 아래로 제안할 수 있다 (둘은 따로 받아들여진다). 그 전에는 회의 없이 회사가 정한다. 컨셉이 정해지면 회사가 데모곡을 모아 A&R 심사를 하고 실을 곡을 고른다. 자작곡 쓰기 · 가사 쓰기를 켜 두면 내 곡 · 가사도 같이 심사받는다'],
+  ['앨범 회의', '남의 회사 소속이면 컨셉과 앨범 규모를 회사가 정한다. 팬 30만 명이 넘거나 활동 4년이 지나면 (밴드는 특약 \'음악은 우리가 정한다\'로도) 회의에서 다른 컨셉 둘 가운데 하나를 제안하고, 규모도 한 단계 위나 아래로 제안할 수 있다 (둘은 따로 받아들여진다). 그 전에는 회의 없이 회사가 정한다. 컨셉이 정해지면 회사 A&R 팀이 매달 모아 우리 팀 몫으로 나눠 둔 곡 창고에서 실을 곡을 고른다 (모자라면 미배정 곡). 정한 컨셉의 곡이 창고에 없으면 작곡가에게 따로 맡기고, 그 가운데 가장 좋은 곡은 타이틀 후보로 남는다. 따로 맡긴 곡 · 송캠프 · 멤버 곡은 A&R 팀장이 듣고 창고 곡과 견줘 떨어뜨린다. 자작곡 쓰기 · 가사 쓰기를 켜 두면 내 곡 · 가사도 같이 심사받는다. 한국 음악 기획사가 아니면 그때그때 데모곡을 모아 심사한다'],
   ['회사가 정하는 규모', '회사 크기와 팬 수, 마지막 정규에서 지난 달, 최근 부진, 남은 계약을 본다. 그 회사의 운영 성향 (저비용형 · 유행형은 작게, 공격 투자형 · 완성도형은 크게), 기조 (긴축이면 미니 · 정규를 덜, 확장이면 더), 형편 (나쁘면 정규를 내지 않는다)도 본다. 데뷔 앨범은 정규로 내지 않는다. 발매가 계약 안에 들어오는 규모만 고르고, 아무것도 안 들어가면 계약이 정해질 때까지 기다린다 (아이돌은 일찍 재계약했으면 그대로 낸다)'],
   ['규모 발언권', '낮추자는 말은 컨셉 제안보다 15%p 더 잘 받아들여지고 (92%까지), 높이자는 말은 0.85배다 (회사 형편이 나쁘면 그 절반). 계약 안에 나오는 규모만 제안할 수 있다'],
   ['만드는 기간 · 활동기', '기획 한 달 뒤 곡을 정하고 편곡 · 작사, 연습, 녹음을 거쳐 디지털 싱글 · 싱글은 5달, 미니 6달, 정규 7달 만에 나온다. 데뷔 앨범은 데뷔조 동안 만들어 둬 한 달 뒤에 나온다. 아이돌 활동기는 1 · 2 · 2 · 3달이고, 다음 기획은 활동 중에 시작한다'],
@@ -5852,7 +5853,7 @@ function myAlbFlop(R, d, base) { if (!R || R.jd !== 0 || R.debut) return 0; cons
 function myAlbSaleM(R) { return !R ? 1 : R.Z.sale ? R.Z.sale[R.jd] * (R.gp ? R.gp.m : 1) * R.sideM : 0; }
 function myAlbPrice(R) { return R ? R.Z.price : 14000; }
 // 발매 뒤: 정규 간격 · 마지막으로 낸 달 (곡 창고 나누기) · 첫 정규 · 명반 (정규가 성공하고 타이틀 완성도 75 · 수록곡 평균 70을 넘으면 — 기록 · 소식만)
-function myAlbAfter(s, k, R, d, nm) { const H = myAlbH(s, k); H.relT = s.t; albAfter(s, H, R, d, nm, d.a && d.a.q0 != null ? d.a.q0 : d.q); }
+function myAlbAfter(s, k, R, d, nm) { const H = myAlbH(s, k), co = ownCo(s, k); H.relT = s.t; if (co && d.a && d.a.mk) sgMemAlb(s, d.a.mk, coStkNm(co, ownCoF(s, k)), musPpl(s, k).map(x => x.id)); /* v382 */ albAfter(s, H, R, d, nm, d.a && d.a.q0 != null ? d.a.q0 : d.q); }
 // v379: 발매 뒤 기록 (내 솔로 · 밴드 · 소속 · 아이돌 그룹 g): 규모 · 평가 · 마지막 규모 · 마지막 정규 · 최근 부진 (실패 +1 · 아니면 −1 — 회사가 규모를 정할 때 본다) · 첫 정규 · 명반. tq: 타이틀 완성도 (보정 전)
 //   v381: 기록만 (albMark)과 소식 (albAfter)을 나눴다 — 세계 가수 (walbum.js)는 기록만 쓴다
 function albMark(s, H, R, d, tq) {

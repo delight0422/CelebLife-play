@@ -86,7 +86,14 @@ function albPolCost(x) { return [300e4, 800e4, 2000e4, 4000e4][x.tier] * (x.polM
 function albSongCost(picks, ti) { return ti ? ti.price || 0 : 0; }
 
 // 곡을 보내는 작곡가: 회사가 클수록 이름난 작곡가가 많고, 나머지는 신인의 싼 곡 (v131 규칙 그대로)
+//   v382: x.co — 곡을 받는 회사 이름이 있으면 작곡가의 기억 (아래 sgOk — 곡을 실어 준 회사에 조금 더, 오래 묵혔다 돌려보낸 회사에 조금 덜)
 function albComposer(s, x, kind, used) {
+  let c = albComposer1(s, x, kind, used);
+  if (c && x.co && !sgOk(s, c.id, x.co)) c = albComposer1(s, x, kind, used) || c;
+  if (c) used.push(c.id);
+  return c;
+}
+function albComposer1(s, x, kind, used) {
   const free = y => !used.includes(y.id), pick = () => x.noMake ? albPickReal(s, free) : pickIndustry(s, '작곡가', free, 0.6);
   let c;
   if (kind === 'name' || U.chance(kind === 'camp' ? 0.5 : 0.25 + x.tier * 0.17)) {
@@ -103,9 +110,7 @@ function albComposer(s, x, kind, used) {
       else { c = makeIndustry(s, '작곡가'); const l = U.int(18, 44); c.sk.compose.lv = c.sk.compose.best = l; c.sk.compose.pot = Math.max(c.sk.compose.pot, l + U.int(5, 25)); c.fame = Math.round(c.fame * 0.2); }
     }
   }
-  if (!c) return null;
-  used.push(c.id);
-  return c;
+  return c || null;
 }
 // v368: 세계에 있는 작곡가만 (지어내지 않는다 — 없으면 null)
 function albPickReal(s, free) { const w = typeof msReal === 'function' ? msReal(s, '작곡가', free, 0.6) : null; if (w) return w; const have = industry(s, '작곡가', free); return have.length ? U.pick(have) : null; }
@@ -193,16 +198,105 @@ function albScreen(s, x, demos, judge) {
 //   지명 의뢰 · 송캠프 · 사내 제작 · 멤버 자작곡 · 내 곡 (그룹을 먼저 정하는 곳)은 팀장이 바로 듣는다: 그 그룹 창고 곡의 가운데 값 이상이면 통과 (빈 창고면 STK_BAR — 회사 크기 차례)
 const STK_HEAR = 10, STK_UP = 5, STK_CAP = 12, STK_UN = 5, STK_AGE = 12, STK_UN_AGE = 6, STK_BAR = [30, 35, 40, 45], STK_HOLD = 6; // STK_HOLD: 미뤄 둔 회의가 창고 곡을 붙잡는 달 수
 function stkYield(n) { return n <= 0 ? 0 : n === 1 ? 1 : Math.round((n - 1) * STK_UP / 2); }
-// 한 달 몫: x = { tier, rep, taken 피할 제목 }, lead 팀장 (귀만 쓰는 사람 — coSeeUp), mem 팀원들 → { kept 남긴 곡 (d.v 팀장이 매긴 값 · d.up 올린 사람), heard 들은 곡, up 올라온 곡 }
+// v382: 한 달 일을 네 걸음으로 나눴다 — 듣기 (stkHear) → 담당자 고르기 (stkPick) → 팀장 거르기 (stkCut) → 가수에게 나누기 (stkRun). 내 회사 (company.js coStkRun)와 세계 회사 (walbum.js waStkRun)가 같은 함수를 쓴다
+//   x: { tier, rep, taken 피할 제목, co 회사 이름, mk(u) 새 곡 하나 (없으면 albSong), old(u) 다른 회사가 돌려보낸 곡 하나 } · u: 이 담당자가 이미 들은 작곡가 번호
+const STK_OLD = { n: 2, p: 0.75 }; // 열 곡 가운데 많아야 두 곡은 다시 낸 곡 (자리마다 이 확률로 찾아본다)
+function stkHear(s, x) {
+  const u = [], L = [], N = [], mk = x.mk || (v => albSong(s, x, 'open', v));
+  for (let i = 0; i < STK_HEAR; i++) {
+    let y = i < STK_OLD.n && x.old && U.chance(STK_OLD.p) ? x.old(u) : null;
+    if (y) u.push(y.cid); else { y = mk(u); if (y) N.push(y); }
+    if (y) L.push(y);
+  }
+  if (!x.mk) { for (const y of L) if (!y.title) { y.title = songTitle(y.c); N.push(y); } albUniqTitles(s, N, x.taken); } // 다시 낸 곡의 제목은 그대로
+  return L;
+}
+// 담당자 한 사람이 자기 귀로 듣고 다섯 곡을 올린다 → [올린 곡, 떨어뜨린 곡]
+function stkPick(L, p) { const sd = albEarOf(p), V = L.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v).map(z => z.d); for (const d of V.slice(0, STK_UP)) d.up = p.id; return [V.slice(0, STK_UP), V.slice(STK_UP)]; }
+// 팀장이 올라온 곡의 절반을 남긴다 (혼자면 한 곡) → [남긴 곡 (d.v 팀장이 매긴 값), 떨어뜨린 곡]
+function stkCut(up, lead, solo) {
+  const n = !up.length ? 0 : solo ? 1 : Math.max(1, Math.round(up.length / 2)), sd = albEarOf(lead), V = up.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v);
+  return [V.slice(0, n).map(z => { z.d.v = Math.round(z.v * 10) / 10; return z.d; }), V.slice(n).map(z => z.d)];
+}
+// 한 달 몫: lead 팀장 (귀만 쓰는 사람 — coSeeUp · warEar), mem 팀원들 → { kept 남긴 곡 (d.up 올린 사람), heard 들은 곡 수, up 올라온 곡 수, out 떨어진 곡 [곡, 까닭 (u 담당자 · l 팀장), 떨어뜨린 사람] }
 function stkCollect(s, x, lead, mem) {
-  const xm = Object.assign({}, x, { cs: TRENDS.slice(), cl: TRENDS, noMake: true }), up = [];
+  const xm = x.mk ? x : Object.assign({}, x, { cs: TRENDS.slice(), cl: TRENDS, noMake: true }), up = [], out = [];
   let heard = 0;
-  const hear = () => { const u = [], L = []; for (let i = 0; i < STK_HEAR; i++) { const y = albSong(s, xm, 'open', u); if (y) L.push(y); } heard += L.length; albUniqTitles(s, L, x.taken); return L; };
-  if (!mem.length) for (const d of hear()) { d.up = lead.id; up.push(d); }
-  else for (const p of mem) { const sd = albEarSd(p); hear().map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v).slice(0, STK_UP).forEach(z => { z.d.up = p.id; up.push(z.d); }); }
-  const n = !up.length ? 0 : mem.length ? Math.max(1, Math.round(up.length / 2)) : 1, sd = albEarSd(lead);
-  const kept = up.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v).slice(0, n).map(z => { z.d.v = Math.round(z.v * 10) / 10; return z.d; });
-  return { kept, heard, up: up.length };
+  if (!mem.length) { const L = stkHear(s, xm); heard = L.length; for (const d of L) { d.up = lead.id; up.push(d); } }
+  else for (const p of mem) { const L = stkHear(s, xm), [a, b] = stkPick(L, p); heard += L.length; up.push(...a); for (const d of b) out.push([d, 'u', p]); }
+  const [kept, cut] = stkCut(up, lead, !mem.length);
+  for (const d of cut) out.push([d, 'l', lead]);
+  return { kept, heard, up: up.length, out };
+}
+// 한 달 일의 알맹이: 정리 → 모으기 → 미배정 곡 · 새 곡을 팀장 값 높은 순으로 나누기 → 미배정은 5곡까지
+//   B 창고 · o: { gs 나눠 받을 가수들, ids 창고를 가진 가수 번호 (없으면 gs — 세계는 쉬는 가수까지), lk 회의에 올린 곡 번호, lead 팀장 (없으면 듣지 않는다), mem 담당자들, x 곡을 듣는 값 (stkHear), got(R) 모은 뒤, back(곡, 까닭, 사람) 작곡가에게 돌려보내기 }
+function stkRun(s, B, o, now) {
+  const gs = o.gs, lk = o.lk, ids = o.ids || new Set(gs.map(g => g.id)), M = new Map(), orph = new Set(), drop = f => { const X = new Set(B.songs.filter(f)); if (!X.size) return; B.songs = B.songs.filter(z => !X.has(z)); for (const z of X) o.back(z, 'x'); };
+  for (const z of B.songs) if (z.g && !ids.has(z.g)) { z.g = ''; orph.add(z); } // 없어진 그룹의 곡은 이번 달에 다른 그룹으로 나눠 보고, 갈 곳이 없으면 6달이 지난 곡은 돌려보낸다 (켄고 검수)
+  drop(z => !lk.has(z.id) && now - z.at >= (z.g || orph.has(z) ? STK_AGE : STK_UN_AGE));
+  let R = null;
+  if (o.lead) {
+    R = stkCollect(s, o.x, o.lead, o.mem);
+    if (o.got) o.got(R);
+    for (const d of R.kept) { d.id = ++B.seq; d.at = now; d.g = ''; B.songs.push(d); }
+    for (const [d, w, p] of R.out) o.back(d, w, p);
+  }
+  for (const z of B.songs.filter(z => !z.g && z.bump !== now && !lk.has(z.id)).sort((a, b) => b.v - a.v)) coStkPlace(s, B, z, gs, lk, M, now, o.back);
+  if (orph.size) drop(z => orph.has(z) && !z.g && !lk.has(z.id) && now - z.at >= STK_UN_AGE);
+  //   미배정은 5곡까지 — 회의에 빌려 간 미배정 곡도 센다 (켄고 검수). 넘치면 회의에 없는 곡 가운데 값이 낮은 곡부터 돌려보낸다
+  const unL = B.songs.filter(z => !z.g && lk.has(z.id)).length, un = B.songs.filter(z => !z.g && !lk.has(z.id)).sort((a, b) => b.v - a.v);
+  if (unL + un.length > STK_UN) { const X = new Set(un.slice(Math.max(0, STK_UN - unL))); drop(z => X.has(z)); }
+  B.rec = R ? { m: now, h: R.heard, u: R.up, k: R.kept.length, ids: R.kept.map(z => z.id) } : null;
+  return R;
+}
+// ───── v382: 곡의 일생 — 작곡가에게 돌아간 곡 · 작곡가의 기억 (세계 · 내 회사가 같이 쓴다) ─────
+//   s.w.sgp[작곡가 번호] = 다시 낼 곡들 (완성도 좋은 두 곡까지 + 플레이어 회사가 놓친 곡 하나). 곡: 창고 곡과 같은 값 + u 세계 곡 번호 (s.w.sgn 차례) · by 작곡가 이름 · b 쓴 달 · nx 이달부터 다른 회사에 낸다
+//     · tr 거쳐 간 회사 [[회사 이름, 돌아온 달, 까닭], …] (까닭: u 담당자 · l 팀장이 떨어뜨림 · k 앨범 심사에서 떨어짐 · c 회의에서 안 고름 · r 플레이어가 돌려보냄 · x 기한이 지남 · 자리가 없음 · g 회사가 문을 닫음)
+//     · ls 놓친 곡 (내 회사가 그달 남긴 곡 가운데 하나보다 좋았던 곡 — { n 회사 이름, t 달, y 까닭, w 떨어뜨린 사람 이름 })
+//     쓴 지 24달이 지났거나 네 곳에서 돌아온 곡은 더 내지 않는다. 떨어뜨린 회사에는 다시 내지 않는다. 한 곡은 늘 한 곳 (어느 회사의 창고 · 앨범 · 여기)에만 있다
+//   작곡가 기록 r.fv[회사 이름] = [점수 −4~4, 해] — 한 해마다 반으로 옅어진다. 곡이 앨범에 실리면 +1, 여섯 달 넘게 묵혔다 돌려보내면 −1
+const SG = { max: 2, ls: 1, age: 24, no: 4, hold: 6, mem: 4, w: 0.08 };
+function sgMemV(s, id, nm) { const r = wOn(s) && s.w.P[id], e = r && r.fv && r.fv[nm]; return e ? e[0] * Math.pow(0.5, Math.max(0, calY(s) - e[1])) : 0; }
+function sgMem(s, id, nm, d) {
+  const r = wOn(s) && id && nm && s.w.P[id]; if (!r || r.st === 2) return;
+  const y = calY(s), v = U.clamp(sgMemV(s, id, nm) + d, -SG.mem, SG.mem), F = {};
+  for (const k in r.fv || {}) if (k !== nm && Math.abs(sgMemV(s, id, k)) >= 0.2) F[k] = r.fv[k];
+  if (Math.abs(v) >= 0.2) F[nm] = [Math.round(v * 100) / 100, y];
+  if (Object.keys(F).length) r.fv = F; else delete r.fv;
+}
+// 이 작곡가가 이 회사에 곡을 보내나 (아니면 부른 쪽이 다른 작곡가를 본다)
+function sgOk(s, id, nm) { return U.chance((1 + SG.w * sgMemV(s, id, nm)) / (1 + SG.w * SG.mem)); }
+function sgNo(s) { return s.w.sgn = (s.w.sgn || 0) + 1; }
+function stkBack(s, z, nm, why, now, ls) {
+  if (!wOn(s) || !z || !z.cid || z.cid === s.me || z.mine || z.me || z.src === 'mem' || z.src === 'in') return;
+  const r = s.w.P[z.cid], x = s.people[z.cid]; if (!r || r.st === 2 || x && x.alive === false) return;
+  if (why === 'x' && z.at != null && now - z.at >= SG.hold) sgMem(s, z.cid, nm, -1);
+  const b = z.b != null ? z.b : z.at != null ? z.at : now, tr = (z.tr || []).concat([[nm, now, why]]); if (tr.length >= SG.no || now - b >= SG.age) return;
+  const P = s.w.sgp = s.w.sgp || {}, L = P[z.cid] || [], lk = !!(ls || z.ls); if (L.filter(y => y.q >= z.q).length >= SG.max && (!lk || L.slice(SG.max).some(y => y.ls && y.q >= z.q))) return;
+  const o = { u: z.u || sgNo(s), cid: z.cid, by: z.by || (x ? x.name : r.n), q: z.q, c: z.c, m: z.m, price: z.price || 0, src: 'open', b, nx: now + 1, tr };
+  if (z.title) o.title = z.title;
+  if (ls || z.ls) o.ls = ls || z.ls;
+  L.push(o); L.sort((p, q) => q.q - p.q); P[z.cid] = L.slice(0, SG.max).concat(L.slice(SG.max).filter(y => y.ls).slice(0, SG.ls));
+}
+// 이달에 다시 낼 수 있는 곡들 (한 달에 한 번 모은다 — 저장하지 않는다). 오래된 곡 · 세상을 떠난 작곡가의 곡은 여기서 뺀다
+let SG_M = null;
+function sgOpen(s, now) {
+  const P = s.w.sgp = s.w.sgp || {};
+  if (SG_M && SG_M.P === P && SG_M.t === now) return SG_M.L;
+  const L = [];
+  for (const id in P) { const r = s.w.P[id], Q = !r || r.st === 2 ? [] : P[id].filter(z => now - z.b < SG.age); if (!Q.length) { delete P[id]; continue; } if (Q.length < P[id].length) P[id] = Q; for (const z of Q) if (z.nx <= now) L.push(z); }
+  SG_M = { P, t: now, L };
+  return L;
+}
+// 그 회사에 다시 낼 곡 하나를 꺼낸다 (셋을 알아보고 작곡가의 기억 · 완성도로 — 꺼낸 곡은 여기서 빠진다)
+function sgTake(s, nm, u, now) {
+  const L = sgOpen(s, now), C = [];
+  for (let i = 0; i < 12 && C.length < 3 && L.length; i++) { const z = U.pick(L), Q = s.w.sgp[z.cid]; if (!Q || !Q.includes(z)) { L.splice(L.indexOf(z), 1); continue; } if (C.includes(z) || u.includes(z.cid) || z.tr.some(e => e[0] === nm)) continue; C.push(z); }
+  if (!C.length) return null;
+  const z = U.wpick(C, d => (1 + SG.w * sgMemV(s, d.cid, nm)) * d.q), Q = s.w.sgp[z.cid].filter(d => d !== z);
+  if (Q.length) s.w.sgp[z.cid] = Q; else delete s.w.sgp[z.cid];
+  L.splice(L.indexOf(z), 1); delete z.nx;
+  return z;
 }
 // v373: 팀장 심사 기준 — 8곡 이상이면 아래에서 네 번째, 7곡 이하면 가운데
 function stkBarV(L) { return L.length > 7 ? L.slice().sort((p, q) => p - q)[3] : stkMed(L); }
@@ -256,7 +350,7 @@ function albPolFields(s, x, C, last, base, vf, xs, fk) {
 function albPolRead(v) { return { arr: v.arr || '', lyr: v.lyr || '' }; }
 // 편곡 · 작사에 드는 돈: 예전 방식(참 · 거짓)도 그대로 받는다
 function albPolPay(s, x, pol) { if (!pol) return 0; if (typeof pol !== 'object') return albPolCost(x); return ['arr', 'lyr'].reduce((a, k) => { const p = pol[k] && !String(pol[k]).startsWith('in:') && s.people[pol[k]]; return a + (p ? albPolFee(x, p, k) : 0); }, 0); }
-function albBy(s, d) { const c = d.cid && s.people[d.cid]; return d.mine || d.me ? '나' : c ? c.name : '작곡가'; }
+function albBy(s, d) { const c = d.cid && s.people[d.cid], r = !c && d.cid && wOn(s) && s.w.P[d.cid]; return d.mine || d.me ? '나' : c ? c.name : d.by || (r ? r.n : '작곡가'); } // v382: 만나지 않은 세계 작곡가도 이름으로
 // 성적표에 남기는 제작 기록 (작게): 누가 무엇을 했는지
 function albMk(s, a, picks, ti, pol, boss) {
   const j = a.by && s.people[a.by];
@@ -336,8 +430,12 @@ function albTitleFit(x, picks, five, demos) {
   picks.unshift(picks.splice(i, 1)[0]);
 }
 function albNpc(s, o) {
-  const src = ['open'];
-  if (o.tier >= 2 && U.chance(o.tier >= 3 ? 0.8 : 0.5)) src.push('name');
+  const need0 = o.size && ALB_SIZE[o.size] ? ALB_SIZE[o.size].n : ALB_PICK;
+  //   v382: 세계의 한국 음악 기획사 소속이면 (o.key) 그 회사 A&R 팀이 달마다 모아 나눠 둔 실제 곡 창고에서 고른다 (walbum.js waMyD). 창고 밖 곡은 팀장이 듣고 창고 곡과 견준다
+  //     창고에 정한 컨셉의 곡이 없으면 그 컨셉으로 작곡가에게 따로 맡긴다 (지명 의뢰)
+  const W = o.key && typeof waMyD === 'function' ? waMyD(s, o.ag, o.key, need0, !!o.deb) : null;
+  const src = W ? [] : ['open'];
+  if (W && !W.D.some(d => o.cs.includes(d.c)) || o.tier >= 2 && U.chance(o.tier >= 3 ? 0.8 : 0.5)) src.push('name');
   if (o.tier >= 3 && U.chance(0.4)) src.push('camp');
   const x = { tier: o.tier, rep: o.rep, sig: o.sig, mem: o.mem || [], cs: o.cs.slice(), src, budget: null };
   //   v379: o.size — 회사가 정한 규모만큼 고른다 (심사에서 곡 수 + 2곡을 남긴다). 없으면 예전처럼 세 곡 (a.size도 없음)
@@ -351,14 +449,26 @@ function albNpc(s, o) {
   if (my && o.myPass) { my.pass = true; my.fav = 8; }
   // 가수 본인 · 멤버가 쓴 곡을 조금 더 챙겨 본다 (o.fav: 솔로 · 밴드)
   if (o.fav) for (const d of demos) if (d === my || d.src === 'mem') d.fav = o.fav;
-  const sc = albScreen(s, x, demos, o.anr || { sd: 8 });
+  let sc, cut = null;
+  if (W) {
+    const L = demos.filter(d => d.pass || d.q + U.normal(0, W.sd) + (d.fav || 0) >= W.bar), on = d => x.cs.includes(d.c);
+    //   회의에서 정한 컨셉의 곡이 창고에도 · 통과한 곡에도 없으면 그 컨셉으로 맡긴 곡 가운데 가장 좋은 한 곡은 타이틀 후보로 남긴다 (정한 컨셉대로 나오게 — v219)
+    if (!W.D.concat(L).some(on)) { const d = demos.filter(on).sort((p, q) => q.q - p.q)[0]; if (d) L.push(d); }
+    cut = demos.filter(d => !L.includes(d)); sc = { five: W.D.concat(L), lost: null };
+    if (!sc.five.length) sc.five = albDemos(s, Object.assign({}, x, { src: ['open'] })); // 만일을 위해
+  }
+  else sc = albScreen(s, x, demos, o.anr || { sd: 8 });
   // ④ 선정: 정하는 사람의 귀로 듣고, 정한 컨셉 · 가수에게 맞는 곡을 고른다
   const sd = albEarOf(o.boss);
   let picks = sc.five.map(d => ({ d, v: d.q + U.normal(0, sd) + (x.cs.includes(d.c) ? 10 : 0) + (d.fav || 0) - (o.ok && !o.ok(d.c) ? 30 : 0) })).sort((a, b) => b.v - a.v).slice(0, need).map(z => z.d);
   //   v379: 후보가 모자라면 낼 수 있는 가장 큰 규모로 (안전망 — 봇 R.v379 ⑧에서 1% 넘으면 실패)
   const sz = sk ? (picks.length >= need ? sk : albSzFit(picks.length, sk) || 'ds') : null;
   if (sz && sz !== sk) picks = picks.slice(0, ALB_SIZE[sz].n);
-  albTitleFit(x, picks, sc.five, demos);
+  if (W) { // 정한 컨셉의 곡이 하나도 없으면 고른 타이틀의 컨셉으로 나온다 (남의 곡을 고쳐 짓지 않는다)
+    if (!sc.five.some(d => x.cs.includes(d.c))) x.cs = [picks[0].c];
+    albTitleFit(x, picks, sc.five, sc.five);
+    waMyUse(s, W, picks, sc.five, cut);
+  } else albTitleFit(x, picks, sc.five, demos);
   const ti = picks[0], pol = albPolish(s, x, U.chance(o.out != null ? o.out : [0, 0, 0.4, 0.8][o.tier] || 0));
   // 가사: 내 작사 실력이 맡을 사람보다 좋으면 타이틀곡, 조금 모자라면 수록곡 하나
   let lyr = null;
@@ -368,7 +478,7 @@ function albNpc(s, o) {
     lyr = r >= 0 ? ti : r >= -15 && picks.length > 1 ? U.pick(picks.slice(1)) : null;
     if (lyr === ti) { pol.dq += U.clamp((L - rival) * 0.03, -1, 1.5); if (pol.lyr) pol.lyr = '나'; }
   }
-  const a = { cs: x.cs, src, n: demos.length, five: sc.five, by: o.anr && o.anr.id ? o.anr.id : null, byN: o.anrN || '', size: sz || undefined, len: o.len || undefined, cut0: sz && sz !== sk ? sk : undefined };
+  const a = { cs: x.cs, src, n: demos.length + (W ? W.D.length : 0), stk: W ? W.D.length : undefined, cut: W ? cut : undefined, five: sc.five, by: o.anr && o.anr.id ? o.anr.id : null, byN: o.anrN || '', size: sz || undefined, len: o.len || undefined, cut0: sz && sz !== sk ? sk : undefined };
   const mk = albMk(s, a, picks, ti, pol, o.bossN || '회사');
   if (lyr) { const k = mk.pk.find(p => p.t === lyr.title); if (k) k.ly = '나'; }
   if (my) mk.my = { t: my.title, r: ti === my ? '타이틀곡' : picks.includes(my) ? '수록곡으로 실림' : sc.five.includes(my) ? '후보에 들었지만 빠짐' : '심사에서 떨어짐' }; // v379: 후보는 규모에 따라 3 · 5 · 7 · 9곡
@@ -386,7 +496,7 @@ function albKeep(s, r, npc) {
   return K;
 }
 // 가수 쪽 '이번 앨범' 단계 (직업 창): 기획한 달 → 심사 · 선정 → 편곡 · 작사 → 녹음
-function albStageW(s, a) { const k = s.t - a.at; return a.deb ? '녹음 중' : k <= 0 ? '데모곡을 모아 A&R 심사 중' : a.sz && !a.len ? albStepW(a.sz, Math.max(1, albRelAt(a) - s.t)) : k === 1 ? '편곡 · 작사 중' : '녹음 중'; } // v379: 규모가 있으면 편곡 · 연습 · 녹음 달대로
+function albStageW(s, a) { const k = s.t - a.at; return a.deb ? '녹음 중' : k <= 0 ? a.mk && a.mk.stk != null ? '곡 창고에서 실을 곡을 고르는 중' : '데모곡을 모아 A&R 심사 중' : a.sz && !a.len ? albStepW(a.sz, Math.max(1, albRelAt(a) - s.t)) : k === 1 ? '편곡 · 작사 중' : '녹음 중'; } // v379: 규모가 있으면 편곡 · 연습 · 녹음 달대로
 // 선정이 끝난 달에 남기는 소식 (내 곡 · 가사가 어떻게 됐는지)
 function albNewsLine(s, a, what) {
   const R = [`${what} 곡이 정해졌다. ${a.sz === 'ds' ? '곡은' : '타이틀곡은'} ${a.mine ? '내가 쓴' : `${a.w}의`} 「${a.title}」 ('${a.c}' 컨셉).`]; // v379: 디지털 싱글은 한 곡

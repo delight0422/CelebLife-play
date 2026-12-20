@@ -93,7 +93,7 @@ function lbMakeAct(s, t, n) {
     if (!ids.length) return null;
     // v296: 업계 목록에 스타성이 있으면 그대로 (npc.js tpStar · coNpcBack — 같은 팀이 오갈 때마다 다시 뽑지 않는다)
     const P = ids.map(id => s.people[id]), star = n.st != null ? n.st : Math.round(U.clamp(P.reduce((a, x) => a + x.tal.star, 0) / P.length + U.normal(0, 6), 10, 98));
-    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, pop: n.pop, sig: lbSigPick(s, P, type), star, act, rel: n.a0 || !n.disc ? U.int(1, 2 + act) + (n.disc || []).length : n.disc.length }; // v358: pop — 내 경영 성향 기록 (lbSign · Codex 검수)
+    return { id: 'a' + n.id, npc: n.id, name: n.n, type, ids, fans, pop: n.pop, sig: (c => n.sig || c)(lbSigPick(s, P, type)), star, act, rel: n.a0 || !n.disc ? U.int(1, 2 + act) + (n.disc || []).length : n.disc.length }; // v358: pop — 내 경영 성향 기록 (lbSign · Codex 검수)
   });
 }
 // 영입 후보 고르기: 찾는 범위에서 섞어 want팀 (모자라면 지망생들이 새로 시작한다)

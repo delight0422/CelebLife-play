@@ -17,7 +17,7 @@ function sendAdopt(s, kind, t, o) {
   o = o || {};
   const a = o.a || makeArtist(s, t.rep), p = me(s);
   const ag = (o.ag && AG[o.ag] && !AG[o.ag].off && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
-  const anr = (o.anr && s.people[o.anr]) || U.pick(coTeamPeople(s, ag.id + '#anr'));
+  const anr = (o.anr && s.people[o.anr]) || U.pick(coTeamPeople(s, ag.id + '#anr')) || pickIndustry(s, 'A&R 담당자');
   const mkt = o.a ? 'kr' : lv(p, 'jp') >= 20 && U.chance(0.2) ? 'jp' : lv(p, 'en') >= 20 && U.chance(0.15) ? 'us' : 'kr';
   const main = o.main != null ? o.main : t.best >= 45 && U.chance(0.4);
   const fee = Math.round((kind === 'composer' ? [150, 400, 800] : [80, 150, 300])[a.tier - 1] * 1e4 * (1 + t.rep / 50) * (main ? 1.5 : 1));
