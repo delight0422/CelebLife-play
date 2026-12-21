@@ -636,7 +636,7 @@ function mktVMyEst(s, v, N) {
 // 심사 점수에서 회사 몫: 제작 규모 × 4 + (제작사 크기 − 1) × 4 + 마케터 × 8 (studio.js coVDistP와 같은 조각)
 function mktVBid(s, v) {
   const k = v.cn && typeof wcoKeyOf === 'function' ? wcoKeyOf(v.cn) : null, sl = k ? wcoSlot(k) : null, c = k && s.w.C ? s.w.C[k] : null;
-  const mkc = c && c.mk && typeof coHHc === 'function' ? coHHc(mktVLv(s, c.mk, 'biz')) : 0;
+  const mkc = c && typeof wcoMkCv === 'function' ? wcoMkCv(s, k, c) : 0; // v388: 마케팅 팀 (worldco.js)
   return (v.lv || 0) * 4 + ((sl ? sl.t : 1) - 1) * 4 + 8 * mkc;
 }
 // 자리를 준다 (창고에 있던 작품은 공개하는 달을 지금부터 ld달 뒤로)
@@ -810,7 +810,7 @@ function mktFilmPr(s, v) {
   //   v351: 올해 기조 (worldco.js wcoJudge) — 긴축이면 한 단계 덜, 확장이고 대작 (규모 2 · 3)이면 한 단계 더.
   //     한 번 정한 홍보 (v.pr — 처음 성적을 낼 때)는 그대로 (1월에 기조가 바뀌어도 공개 · 내 결과 창이 같은 값 — 봇 시험 57)
   const l0 = npcSeeded(s.w.id + ':wpr:' + v.id, () => U.chance(MKF.pick) ? pp : U.pick([0, 1, 2].filter(x => x !== pp))), lv = v.pr != null ? v.pr : c && c.st && !(typeof wcoMine === 'function' && wcoMine(s, k)) ? U.clamp(l0 + (c.st < 0 ? -1 : v.lv >= 2 ? 1 : 0), 0, 2) : l0;
-  const mkc = c && c.mk && typeof coHHc === 'function' ? coHHc(mktVLv(s, c.mk, 'biz')) : 0;
+  const mkc = c && typeof wcoMkCv === 'function' ? wcoMkCv(s, k, c) : 0; // v388: 마케팅 팀 (worldco.js)
   return { lv, w: Math.round(((v.k === 'anime' ? A_KIND : V_KIND).film.bud[v.lv] || 0) * MKF.pr[lv] / 1e6) * 1e6, pow: D ? DIST_T[D.tier].pow : 1, mkc };
 }
 // 업계 영화의 경쟁 전 관객 (홍보 v.pr · v.pw를 적는다 — 같은 작품은 늘 같은 홍보: 공개 · 내가 참여한 작품의 결과가 같은 값. Codex 검수)

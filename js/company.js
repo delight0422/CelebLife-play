@@ -1483,7 +1483,7 @@ function coWHired(s, x) {
   if (r.ag && r.tk && typeof tpTrL === 'function') {
     const a = AG[r.ag], k = r.tk, ids = tpTrIds(s.tp.at && s.tp.at[r.ag], k).map(i => s.w.P[i]).filter(q => q && q.ag === r.ag && q.tk === k), h0 = tpTrBest(ids, k);
     const L = tpTrL(s, r.ag, k, a ? a.n : '');
-    if (a && h0 === r && !tpMine(s, a)) { const L0 = coStaffL(a.tier, 'trainer'); if (!L.length || tpTeach(tpTrBest(L, k), k) < L0 - TP.trt) tpTrHire(s, a, k, L0); }
+    if (a && h0 === r && !tpMine(s, a)) { const L0 = coStaffL(a.tier, 'trainer'); if (!L.length || tpTeach(tpTrBest(L, k), k) < L0 - TP.trt && (typeof wcoStRoom !== 'function' || wcoStRoom(s, 'ag:' + a.id))) tpTrHire(s, a, k, L0); } // v388: 실력 메우기는 한도 안에서만 (분야가 비면 늘 — npc.js tpTrMonth와 같게 · 켄고 검수)
   }
   delete r.st; delete r.ly;
 }
@@ -6330,7 +6330,8 @@ function hireMake(s, d) {
   for (const x of ['dl', 'br', 't0', 'tm']) if (ws[x] != null) t.f[f][x] = ws[x]; // v357: 그 회사의 1월 평가 기록 (연속 적자 · 1년 기회 · 크기가 바뀐 해 — worldco.js wcoTake)
   // v295: 업계 기획사를 맡으면 그 회사에서 일하던 트레이너(세계의 사람)가 그대로 내 회사 트레이너가 된다 — 분야마다 잘 가르치는 사람부터 내 회사 자리만큼 (v296: 연습생 출신 막내 트레이너까지), 모자라면 예전처럼 새 지원자
   //   일한 달은 그 회사에서 일한 해부터. 자리가 없어 남는 트레이너는 일을 그만두고 세계에 남는다 (npc.js tpTrOut)
-  const ag0 = f === 'music' && typeof tpTrOut === 'function' && tpOn(s) ? AGENCIES.find(a => a.kind === 'music' && a.mkt === 'kr' && a.n === d.n) : null, wt = ag0 ? tpTrOut(s, ag0.id) : {};
+  //   v388: 버츄얼 기획사도 그 회사 세계 트레이너를 모두 (npc.js tpTrMonth — 방송 특기)
+  const ag0 = (f === 'music' || f === 'vidol') && typeof tpTrOut === 'function' && tpOn(s) ? AGENCIES.find(a => a.kind === (f === 'vidol' ? 'vtuber' : 'music') && (a.mkt || 'kr') === 'kr' && a.n === d.n) : null, wt = ag0 ? tpTrOut(s, ag0.id) : {};
   const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' ? wt[kk] && wt[kk].shift() : wsOut(job), x = w ? (job === 'trainer' ? coStaffOfW(s, t, w[0], kk, f) : coStaffFromW(s, t, w[0], job, kk, f)) : coStaffCand(s, t, job, kk, 0, f, true); coWHired(s, x); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); } };
   //   v328: 트레이너를 먼저 (그 회사에서 일하던 트레이너 — 켄고 · 봇: 마케터 · 헤드헌터를 먼저 세계에서 뽑으면 막 일을 그만둔 그 회사 트레이너가 뽑혀, 같은 사람이 트레이너 자리에도 들 수 있었다.
   //     자리가 없어 남은 트레이너는 마케터 · 헤드헌터로 뽑힐 수 있다)
@@ -6340,11 +6341,15 @@ function hireMake(s, d) {
     if (ks.length) { for (const kk of ks) while (wt[kk].length) staff('trainer', kk, 1); }
     else for (const kk of ['vocal', 'dance', 'rap', 'vocal', 'dance', 'variety'].slice(0, HIRE_TR_N[k])) staff('trainer', kk, 1);
   }
-  staff('mkt', null, 1); // v203: 마케터는 어느 회사에나
+  if (f === 'vidol') for (const kk of Object.keys(wt)) while (wt[kk] && wt[kk].length) staff('trainer', kk, 1); // v388
+  //   v388: 세계 회사의 팀원 (마케터 · 캐스팅 디렉터)도 모두 (worldco.js wcoTake — 팀장 다음에 한 사람씩)
+  const wsX = j => { while (ws[j + 'X'] && ws[j + 'X'].length) { if (wcoAlive(s, ws[j + 'X'][0][0].id)) staff(j, null, 1); else ws[j + 'X'].shift(); } };
+  staff('mkt', null, 1); wsX('mkt'); // v203: 마케터는 어느 회사에나
   if (f !== 'music' && ws.cast) staff('cast', null, 1); // v345: 그 회사에서 일하던 캐스팅 디렉터도 내 회사로 (음악 기획사는 아래에서)
+  if (f !== 'music') wsX('cast'); // v388
   if (f === 'music' || ws.sign) staff('sign', null, 1); // v385: 섭외 매니저도
   if (f === 'music') {
-    staff('cast', null, 1);
+    staff('cast', null, 1); wsX('cast'); // v388
     //   v382: 그 회사의 실제 A&R 팀 모두 (팀장부터). 세계 기록이 없는 회사만 예전처럼 한 명
     if (ws.k) { const n0 = t.staff.length; for (let n = (ws.anr || []).length; n > 0 && ws.anr.length; n--) if (wcoAlive(s, ws.anr[0][0].id)) staff('anr', null, 1); else ws.anr.shift(); if (t.staff.length > n0) (t.f.music.heads = t.f.music.heads || {}).anr = t.staff[n0]; } else if (k >= 2) staff('anr', null, 1);
     hireSeedNpc(s, t, k, d.cond);
@@ -6366,7 +6371,7 @@ function hireMake(s, d) {
     for (const x of L) { const cut = coMcnCut(t, x, 0.25); x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: U.int(4, 24), months: 24, since: s.t - U.int(1, 20), subs0: x.yt.subs }; coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(x.id); }
   } else staff('pd', null, f === 'video' || f === 'anime' ? k : 1); // v384: 제작사는 크기만큼 기획 팀 (소형 1 · 중형 2 · 대형 3 — 팀마다 PD 한 명, 사무실은 아래 hirePdRooms)
   // v345: 쓰지 않은 그 회사 직원은 자리에서 내린다 (일 없는 세계 사람으로 — worldco.js)
-  wsOut('cast'); wsOut('mkt'); wsOut('sign');
+  for (const j of ['cast', 'mkt', 'sign']) while (wsOut(j)) {} // v388: 팀원까지
   t.peakF = Math.max(0, ...t.groups.map(g => g.peakF || 0));
   // v241: 회사 규모 · 사람에 맞는 사옥을 만든다 (위의 rooms = 예전 연습실 단계는 그 등급의 특기 연습실이 된다). 임대료 · 방 유지비가 꼭 나가는 돈에 들어가게 자본금 계산보다 먼저
   coBldEnsure(s, t); hirePdRooms(s, t, f);

@@ -385,9 +385,7 @@ function srCHTML(s, k, opt) {
   if (a && tpOn(s)) {
     const TR = s.tp.L.filter(r => r.ag === a.id && !(s.people && s.people[r.id]));
     if (TR.length) h += srSec('연습생', `${TR.length}명 (여 ${TR.filter(r => r.g === '여').length} · 남 ${TR.filter(r => r.g !== '여').length})`) + `<div class="pbn-list">${TR.map(r => srPRow(s, r.id)).join('')}</div>`;
-    const M = s.tp.at && s.tp.at[a.id], TT = [];
-    if (M && wOn(s)) for (const tk of Object.keys(M)) for (const i of tpTrIds(M, tk)) { const r = s.w.P[i]; if (r && r.ag === a.id && r.tk === tk && r.st !== 2) TT.push([i, tk]); }
-    if (TT.length) h += srSec('트레이너', TT.length) + `<div class="pbn-list">${TT.map(([i, tk]) => srPRow(s, i, `${srSkN(tk)} 트레이너`)).join('')}</div>`;
+    //   v388: 트레이너는 '직원'의 트레이닝 팀 상자에 (worldco.js wcoCardHTML)
   }
   //   v360: 내가 맡은 회사는 지금 내 회사 명단 (연습생 · 직원 · 소속 팀 — 맡는 동안 세계 기록에는 없다)
   const mt = typeof wcoMineT === 'function' ? wcoMineT(s, k) : null;
