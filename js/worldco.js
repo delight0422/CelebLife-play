@@ -124,13 +124,13 @@ function wcoTdAvg(s, kd, what) {
 // 고르는 무게 (나누지 않는다) · 더하는 값 (sl) · 그 밖 (bz · bf · dm — 없으면 d)
 function wcoTdW(s, key, what) { const k = wcoKeyC(s, key), c = k && s.w.C[k]; return c && !wcoMine(s, k) ? wcoTdRaw(c, what) : 1; }
 function wcoTdV(s, key, what, d) { const k = wcoKeyC(s, key), c = k && s.w.C[k], T = WCO_TDB[what]; return c && !wcoMine(s, k) && T && T[c.td] != null ? T[c.td] : d; }
-// 실력 곡선 (company.js coHHc — 빈자리는 0): 대표 사업 · 스카우트 눈 (헤드헌터 · 대표를 보탠다 — 내 회사 오디션 npc.js tpEyeH는 v386 보탬부터 높은 쪽 하나만) · 설득력 (v385: 섭외 매니저와 대표 가운데 설득이 더 높은 쪽 — 내 회사 company.js coPers와 같은 식) · 마케터
+// 실력 곡선 (company.js coHHc — 빈자리는 0): 대표 사업 · 스카우트 눈 (내 회사 오디션 npc.js tpEyeH와 같은 식 — v386 보탬부터 헤드헌터 · 대표 가운데 높은 쪽 하나만) · 설득력 (v385: 섭외 매니저와 대표 가운데 설득이 더 높은 쪽 — 내 회사 company.js coPers와 같은 식) · 마케터
 function wcoCv(s, id, kk) { return id && wcoAlive(s, id) ? coHHc(wcoLv(s, id, kk)) : 0; }
 function wcoBizC(s, k) { const c = wcoOn(s) && s.w.C[k]; return c ? wcoCv(s, c.ceo, 'biz') : 0; }
 function wcoEye(s, key, tier) {
   const k = wcoKeyC(s, key), c = k && s.w.C[k];
   if (!c) return TP.te[tier || 1];
-  return 1 - (1 - 0.95 * wcoCv(s, c.hh, 'scout')) * (1 - 0.6 * wcoCv(s, c.ceo, 'scout'));
+  return Math.max(0.95 * wcoCv(s, c.hh, 'scout'), 0.6 * wcoCv(s, c.ceo, 'scout')); // v386 보탬: 높은 쪽 하나만 (사용자 2026-12-21 "세계도 같게")
 }
 function wcoPers(s, k) {
   const c = wcoOn(s) && s.w.C[k];
