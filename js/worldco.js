@@ -684,10 +684,13 @@ function wcoStMonth(s, k, c, sl, gp) {
 // 팀원 한 명 (팀장 실력 눈금보다 mL 낮은 곳 ± 6 — far 안): 일 없는 세계 사람 · 업계 명단 (ms: 1월 — 명단이 얼마나 남았든). 해외 회사는 맞는 사람이 없으면 그 나라 새 사람
 function wcoHireX(s, k, seat, y, P, ms) {
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J[seat], mk = sl.mk || 'kr', L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0), 5, 95), v = r => r.sk && r.sk[J.k] ? r.sk[J.k][0] : 0;
-  const ok = r => !!(r.sk && r.sk[J.k]) && Math.abs(v(r) - L) <= WCO.far && y - r.by >= J.a[0] && y - r.by <= J.a[1] && wcoNrOk(c, r, y);
-  let C = (P[mk] || []).filter(r => wcoFree(s, r) && ok(r));
-  if (mk === 'kr' && typeof wPosMs === 'function') for (const j of J.ms) if (ms || wcoMsOk(s, j)) C = C.concat(wPosMs(s, j, J.a[0], J.a[1]).filter(r => !r.ps && ok(r)));
+  //   v388 보탬: 그 폭 (L ± far)에 아무도 없으면 더 낮은 사람 가운데 가장 잘하는 사람 (고용은 상대평가 — 사용자 2026-12-22 "과부하에 안 걸리는 걸 중시". 위로는 넓히지 않는다)
+  const okA = r => !!(r.sk && r.sk[J.k]) && v(r) - L <= WCO.far && y - r.by >= J.a[0] && y - r.by <= J.a[1] && wcoNrOk(c, r, y), ok = r => okA(r) && L - v(r) <= WCO.far;
+  let A = (P[mk] || []).filter(r => wcoFree(s, r) && okA(r));
+  if (mk === 'kr' && typeof wPosMs === 'function') for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, J.a[0], J.a[1]).filter(r => !r.ps && okA(r)));
+  const C = A.filter(ok);
   let r = typeof wPosNear === 'function' ? wPosNear(C, v, L) : null;
+  if (!r && mk === 'kr') r = A.reduce((b, q) => !b || v(q) > v(b) ? q : b, null);
   if (!r && mk !== 'kr') r = wcoNew(s, J, L, mk);
   if (!r) return false;
   if (r.sj) msEnd(s, r, y);

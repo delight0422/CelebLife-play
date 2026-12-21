@@ -1524,8 +1524,10 @@ function tpTrOut(s, id, n) {
 // 세계에서 트레이너로 데려올 사람: 나이(tra) · 지금 하는 일이 없는 사람(은퇴했거나 꿈을 접은 사람도) 가운데 그 분야를 가르치는 실력이 L에 가까운 사람 (trt — 교육 특기가 없으면 1로 본다 — 데려오면 배우기 시작한다)
 //   특기 · 재능을 아는 사람만 (업계 목록에서 생긴 사람은 특기를 모른다 — 14-3 이후)
 // v298: mk — 그 나라 사람만 (해외 기획사는 그 나라 사람 — 기록의 m, 한국은 없음). 학원 강사(wInst)도 데려올 수 있다
-function tpTrFind(s, k, L, y, mk, nr, lo) { // v388: nr 그 회사가 내보낸 사람 (WCO_ST.nr년 동안 데려오지 않는다) · lo 아래로 이만큼까지 (없으면 trt)
+function tpTrFind(s, k, L, y, mk, nr, lo, best) { // v388: nr 그 회사가 내보낸 사람 (WCO_ST.nr년 동안 데려오지 않는다) · lo 아래로 이만큼까지 (없으면 trt)
+  //   v388 보탬: best — 그 폭에 아무도 없으면 더 낮은 사람 가운데 가장 잘 가르치는 사람 (고용은 상대평가 — 사용자 2026-12-22 "과부하에 안 걸리는 걸 중시")
   const C = [], W = [], ts = teachSk(k), m = mk && mk !== 'kr' ? mk : null;
+  let B = null, bd = -Infinity;
   for (const id in s.w.P) {
     const r = s.w.P[id];
     //   v300: 학교 선생님(sct)은 데려오지 않는다 (school.js)
@@ -1534,10 +1536,11 @@ function tpTrFind(s, k, L, y, mk, nr, lo) { // v388: nr 그 회사가 내보낸 
     if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1] || nr && nr[id] != null && y - nr[id] < (typeof WCO_ST !== 'undefined' ? WCO_ST.nr : 3)) continue;
     const d = (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L;
     if (d >= -(lo || TP.trt) && d <= TP.trt) C.push(r);
+    else if (best && d < 0 && d > bd) { B = r; bd = d; }
     if (r.wj === 'tr' && d >= -TP.trt && d <= WJ.tw) W.push(r);
   }
   //   v328: 트레이너로 전직하고 싶은 사람 (r.wj 'tr')이 먼저 — 가르치는 실력이 회사가 바라는 것보다 WJ.tw까지 높아도 (켄고 검수: 같은 폭이면 맞는 사람이 드물었다. 낮은 쪽은 넓히지 않는다 — 다시 검수: 남은 막내보다 못한 사람을 데려왔다)
-  return W.length ? U.pick(W) : C.length ? U.pick(C) : null;
+  return W.length ? U.pick(W) : C.length ? U.pick(C) : B;
 }
 // 새 트레이너 (세계의 사람 — 내 회사 트레이너 지원자와 같게: company.js coStaffCand — 26~52세, 가르치는 특기 L + 0~10 · 교육 L − 0~8, 한계는 나이만큼 coStaffRoom)
 // v298: mk — 해외 기획사면 그 나라 사람 (이름 · 기록의 m)
@@ -1591,7 +1594,9 @@ function tpTrHire(s, a, k, L0) {
   return r;
 }
 function tpTrSeat(s, r, y) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
-// v388: 한 명 더 (worldco.js wcoStMonth — 배우는 사람이 한 사람 몫 20명을 넘는 분야). 회사가 찾는 실력보다 trx까지 낮은 사람도 (막내). 한국 회사는 맞는 사람이 없으면 뽑지 않는다 (해외는 그 나라 새 사람)
+// v388: 한 명 더 (worldco.js wcoStMonth — 배우는 사람이 한 사람 몫 20명을 넘는 분야). 회사가 찾는 실력보다 trx까지 낮은 사람도 (막내). 해외는 그 나라 새 사람
+//   v388 보탬: 한국 회사는 그 폭에도 없으면 더 낮은 사람 가운데 가장 잘 가르치는 사람 (상대평가 — 세계 4년째 일 없는 사람 가운데 가장 잘 가르치는 사람이 댄스 39 · 랩 34 · 예능 40이라
+//     대형 기획사 (찾는 실력 55)는 늘 못 찾아 업무 과중이 남았다). 아무도 없으면 (그 특기를 가진 사람이 하나도 없음) 뽑지 않는다 (지어내지 않는다)
 //   그달 못 찾은 분야 · 찾는 실력 · 나라는 그달 다시 찾지 않는다 (TP_TF — 세계 사람을 모두 훑는 일이라). 내보낸 사람 기록 (nr)이 있는 회사는 기억을 쓰지도 남기지도 않는다 (켄고 검수)
 let TP_TF = null;
 //   찾는 실력은 그 크기의 기대값 (tpTrLE — tpTrL0는 부를 때마다 그때 온 지원자 하나라 흔들린다)
@@ -1599,7 +1604,7 @@ function tpTrLE(s, a) { return U.clamp(Math.round(coStaffLE(a.tier, 'trainer') +
 function tpTrAdd(s, a, k, y) {
   const c = wcoOn(s) && s.w.C['ag:' + a.id], L = tpTrLE(s, a), nr = c && c.nr && Object.keys(c.nr).length ? c.nr : null, fk = nr ? null : k + '|' + L + '|' + (a.mkt || 'kr');
   if (!TP_TF || TP_TF.t !== s.t || TP_TF.w !== s.w) TP_TF = { t: s.t, w: s.w, F: {} };
-  let r = fk && TP_TF.F[fk] ? null : tpTrFind(s, k, L, y, a.mkt, nr, TP.trx);
+  let r = fk && TP_TF.F[fk] ? null : tpTrFind(s, k, L, y, a.mkt, nr, TP.trx, (a.mkt || 'kr') === 'kr');
   if (r) tpTrSeat(s, r, y);
   else if (a.mkt && a.mkt !== 'kr') r = tpTrNew(s, k, Math.max(5, L - U.int(0, TP.trx)), a.mkt);
   else { if (fk) TP_TF.F[fk] = 1; return false; }
