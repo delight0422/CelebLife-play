@@ -1463,6 +1463,13 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .act.act-who { align-items: center; gap: var(--sp-3); }
 .act.act-who > .pbn-in { flex: 1; min-width: 0; }
 .act.act-who .pbn-in .a-t { font-weight: 700; }
+/* v386: 'OO 뽑기' 줄은 팀 안의 점선 상자 (상자 전체가 버튼) · 캐스팅 디렉터 담당 분야 고르는 칸 */
+.pbn-in.co-hire-box { border-style: dashed; background: transparent; }
+.pbn-in.co-hire-box:hover { background: #faf8ff; }
+.pbn-in.co-hire-box:disabled { cursor: default; opacity: .7; box-shadow: none; transform: none; }
+.pav.co-hire-plus { background: #ede9fe; color: #6d28d9; box-shadow: none; font-weight: 700; }
+select.co-fd { appearance: auto; padding: 0 8px; min-width: 92px; cursor: pointer; }
+.rw-pills.rw-fdp { margin: -2px 0 12px 6px; }
 .pchip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: var(--fs-2); font-weight: 600; cursor: pointer; background: #f6f2ff; border: 1px solid #d9cdfb; border-radius: 999px; padding: 2px 10px 2px 3px; margin: 2px 4px 2px 0; color: inherit; }
 .pchip .pav { width: 22px; height: 22px; font-size: 11px; }
 .pchip:hover { background: #ece4ff; }

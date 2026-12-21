@@ -220,7 +220,7 @@ const WCO = { r0: [0, 24, 53, 80], rj: 5, pl: 0.2, nw: -6, rv: 0.03, mg: 8, rn: 
 const WCO_J = {
   ceo: { n: '대표', k: 'biz', sc: 1, pe: 1 /* v385: 설득도 */, L: [0, 45, 58, 70], a: [38, 64], tl: ['insight', 'intel'], ret: [65, 0.15, 75], ms: 'x' },
   dir: { n: '원장', k: 'edu', k2: 'biz', L: [0, 45, 55, 65], a: [38, 64], tl: ['intel', 'verbal'], ret: [65, 0.15, 75], ms: '' },
-  hh: { n: '캐스팅 디렉터', k: 'scout', L: [0, 32, 44, 56], a: [28, 56], tl: ['insight', 'intel'], ret: [60, 0.3, 65], ms: 'pv' },
+  hh: { n: '캐스팅 디렉터', k: 'scout', L: [0, 32, 44, 56], a: [28, 56], tl: ['insight', 'intel'], ret: [60, 0.3, 65], ms: 'spv' /* v386: 캐스팅 디렉터 명단 s도 */ },
   mk: { n: '마케터', k: 'biz', k2: 'study', L: [0, 35, 47, 59], a: [26, 56], tl: ['insight', 'verbal'], ret: [60, 0.3, 65], ms: 'mx' },
   //   v385: 섭외 매니저 (업계 명단 npc.js MS_J i)
   sg: { n: '섭외 매니저', k: 'pers', L: [0, 32, 44, 56], a: [28, 56], tl: ['verbal', 'insight'], ret: [60, 0.3, 65], ms: 'i' },

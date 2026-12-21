@@ -299,8 +299,9 @@ const SCOUT_W = 0.8, EAR_W = 0.6;
 // v186: 연기는 연출로도 본다 (감독 · 기획 PD는 연출 실력으로 배우를 본다): 둘 중 높은 쪽
 function seeSk(viewer, k) { return k === 'acting' && lv(viewer, 'direct') > lv(viewer, 'acting') ? 'direct' : k; }
 //   v368: viewer._see[k] — 팀 눈값을 실은 사람 (company.js coSeeAs: A&R 팀 귀 · 회의실) · v385: _ear[k]는 작품을 보는 값
-function scoutLv(viewer, k) { if (viewer && viewer._see && k && viewer._see[k] != null) return viewer._see[k]; return k ? lv(viewer, 'scout') * SCOUT_W + lv(viewer, seeSk(viewer, k)) * (1 - SCOUT_W) : lv(viewer, 'scout'); }
-function earLv(viewer, k) { if (viewer && viewer._ear && k && viewer._ear[k] != null) return viewer._ear[k]; return k ? lv(viewer, 'scout') * EAR_W + lv(viewer, seeSk(viewer, k)) * (1 - EAR_W) : lv(viewer, 'scout'); }
+// v386: _see._ · _ear._ — 특기 없이 보는 팀 눈 (company.js coViewer)
+function scoutLv(viewer, k) { if (viewer && viewer._see && viewer._see[k || '_'] != null) return viewer._see[k || '_']; return k ? lv(viewer, 'scout') * SCOUT_W + lv(viewer, seeSk(viewer, k)) * (1 - SCOUT_W) : lv(viewer, 'scout'); }
+function earLv(viewer, k) { if (viewer && viewer._ear && viewer._ear[k || '_'] != null) return viewer._ear[k || '_']; return k ? lv(viewer, 'scout') * EAR_W + lv(viewer, seeSk(viewer, k)) * (1 - EAR_W) : lv(viewer, 'scout'); }
 const SEE_CLOSE = ['자녀', '엄마', '아빠', '배우자', '형제자매', '멤버', '제자'];
 function seeExact(s, n) { return !n || n.id === s.me || SEE_CLOSE.includes(n.rel); }
 function seeW(viewer, k) { return Math.max(1, Math.round(40 - 39 * scoutLv(viewer, k) / 100)); }

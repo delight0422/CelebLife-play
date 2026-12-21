@@ -1070,7 +1070,7 @@ function g2PplSub(s, x) {
   const c = x.co || {};
   if (c.kind === 'cr' && x.yt) return `${mcnCrName(x)} · 구독자 ${fmtFans(x.yt.subs)}`;
   const ks = (c.job ? coStKs(x) : coSkillsOf(x)).slice().sort((a, k) => lv(x, k) - lv(x, a)).slice(0, c.job ? 2 : 3).map(k => `${SKILLS[k].n} ${lvi(x, k)}`);
-  return (c.job ? [coStaffN(x)] : []).concat(ks).join(' · ');
+  return (c.job ? [coStaffN(x)] : []).concat(ks, c.job === 'cast' && typeof coFdKs === 'function' && coFdKs(coStaffF(coT(s), x)) ? [coFdN(x)] : []).join(' · '); // v386: 캐스팅 디렉터는 끝에 담당 분야
 }
 // 사람 · 그룹 한 줄 (그룹은 얼굴을 겹쳐 한 줄로). pre = 아랫글 앞에 붙일 말 (데려오기 목록의 '지금 있는 방')
 function g2UnitRow(s, t, u, btn, pre) {
@@ -1080,7 +1080,7 @@ function g2UnitRow(s, t, u, btn, pre) {
     return `<div class="rw-r pp grp"><span class="rw-faces">${P.slice(0, 4).map(x => g2Face(x)).join('')}</span><span class="rw-tx"><b>${g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}</b><small>${U.esc(pre + u.what + st)}</small></span>${btn}</div>`;
   }
   const x = u.u;
-  return `<div class="rw-r pp"><button type="button" class="rw-who" data-pinfo="${x.id}">${g2Face(x)}<span class="rw-tx"><b>${U.esc(x.name)}${x.co.worry ? '<i class="rw-tg">고민 중</i>' : ''}</b><small>${U.esc(pre + g2PplSub(s, x))}</small></span></button>${btn}</div>`;
+  return `<div class="rw-r pp"><button type="button" class="rw-who" data-pinfo="${x.id}">${g2Face(x)}<span class="rw-tx"><b>${U.esc(x.name)}${x.co.worry ? '<i class="rw-tg">고민 중</i>' : ''}</b><small>${U.esc(pre + (u.sub || g2PplSub(s, x)))}</small></span></button>${btn}</div>`;
 }
 // 할 일 한 줄: 그림 · 이름 · 값 줄 · 버튼. 지금 할 일(now)은 노란 테두리 + '이번 달', 못 하는 것은 흐리게 (누르면 까닭)
 // 누를 일은 UI.cra에 모아 둔다 (data-cract). a.sub = 미리 지은 값 줄, a.offBtn = 못 할 때 버튼 글, a.panel = 회사 창 열기
@@ -1155,6 +1155,8 @@ function g2TwRow(s, t, f, it, pre, btn) {
 }
 function g2TwHTML(s, t, st, ro) {
   const P = coTmPlan(s, t, st.f, st.job), y = P.T.find(z => z.rid === st.rid) || P.T[0], hd = (ic, n, k) => `<div class="rw-sh">${ic} ${n}<button type="button" class="rw-bk back-btn" data-${k}>← 뒤로</button></div><div class="rw-list">`, none = w => `<div class="rw-none">${w}</div>`;
+  //   v386: 심사 분야 — 디렉터마다 한 줄 (특기) + 분야 알약 (시안 dev/_mock386-3.png)
+  if (st.fd) { const K = coFdKs(st.f) || [''], D = y.L.filter(x => x.co.job === 'cast'); return hd('🎯', '심사 분야', 'twclose') + (D.length ? D.map(x => g2UnitRow(s, t, { u: x, sub: `${CO_JOBS.cast} · ${coStaffLine0(x, k => lvi(x, k))}` }, '') + `<div class="rw-pills rw-fdp">${K.map(k => `<button type="button" class="rw-b s rw-pill${(x.co.fd || '') === k ? ' on' : ''}" ${ro ? 'disabled' : `data-twfd="${x.id}:${k}"`}>${CO_FD_N[k]}</button>`).join('')}</div>`).join('') : none('팀에 캐스팅 디렉터가 없다.')) + '</div>'; }
   if (st.hd) return hd('👑', '팀장', 'twclose') + (y.H ? [y.H].concat(y.L.filter(x => x !== y.H).sort((a, b) => coHeadLv(b) - coHeadLv(a))).map(x => g2UnitRow(s, t, { u: x }, x === y.H ? '<span class="rw-b s on">팀장</span>' : ro ? '' : `<button type="button" class="rw-b" data-twhd="${x.id}">팀장으로</button>`)).join('') : none('팀에 사람이 없다.')) + '</div>';
   const [w, u] = coTwW(st.f);
   if (st.job === 'pd') {
@@ -1168,6 +1170,7 @@ function g2TwHTML(s, t, st, ro) {
 }
 function g2TwDo(k, v) {
   const st = UI.cr && UI.cr.tw; if (!st || !S || S.ended || !coOn(S)) return; const t = coT(S); if (coCeo(t, st.f)) return;
+  if (k === 'fd') { const [id, fd] = v.split(':'), x = S.people[id]; if (x && x.co && x.co.job === 'cast' && (coFdKs(st.f) || []).includes(fd)) { coFdSet(S, x, fd); save(S); } renderPanel(); return; } // v386: 알약을 누르면 바로 (창은 그대로)
   const r = k === 'hd' ? (S.people[v] ? coHeadSet(S, t, st.f, st.job, S.people[v]) : '') : coTmSet(S, t, st.f, st.job, v, st.rid);
   if (k === 'hd') UI.cr.tw = null; else st.oth = 0;
   if (r) { save(S); toast(r); } UI.ceoD = null; renderPanel();
@@ -2235,7 +2238,8 @@ function closePanel() { $('#panel').classList.add('hidden'); UI.overlay = null; 
 // 행동 버튼 한 줄. 버튼이 누를 일은 UI.acts(창) 또는 UI.lacts(오른쪽 생활 카드)에 모아 둔다
 function actRow(a) {
   const reg = UI.rowReg || UI.acts, at = UI.rowReg ? 'lact' : 'act';
-  const btn = (o, cls) => `<button class="btn sm ${cls}" data-${at}="${reg.push(o) - 1}" ${o.ok ? '' : 'disabled'}>${U.esc(o.btn || (o.danger ? '실행' : '하기'))}</button>`;
+  //   v386: o.sel — 버튼 대신 고르는 칸 (data-{o.sel}=o.id · o.L [[값, 글]] · o.cur 지금 값) — 캐스팅 디렉터 담당 분야
+  const btn = (o, cls) => o.sel ? `<select class="btn sm co-fd" data-${o.sel}="${U.esc(o.id)}" ${o.ok === false ? 'disabled' : ''}>${o.L.map(([v, n]) => `<option value="${U.esc(v)}" ${v === o.cur ? 'selected' : ''}>${U.esc(n)}</option>`).join('')}</select>` : `<button class="btn sm ${cls}" data-${at}="${reg.push(o) - 1}" ${o.ok ? '' : 'disabled'}>${U.esc(o.btn || (o.danger ? '실행' : '하기'))}</button>`;
   const head = `<div class="a-t">${a.emo ? a.emo + ' ' : ''}${U.esc(a.t)}${a.tag ? `<span class="tag">${a.tag}</span>` : ''}</div>`;
   // 생활 창처럼 돈(price)·효과(eff)·덧붙임(note)을 나눠 둔 줄: 돈을 가장 크게, 효과는 보통, 덧붙임은 작게
   const body = o => o.price || o.eff || o.note ? `${o.price ? `<div class="lr-price">${U.esc(o.price)}</div>` : ''}${o.eff ? `<div class="lr-eff">${U.esc(o.eff)}</div>` : ''}${o.note ? `<div class="lr-note">${U.esc(o.note)}</div>` : ''}` : (o.h ? `<div class="a-h">${potH(U.esc(o.h))}</div>` : '');
@@ -3059,7 +3063,7 @@ function dictLifeHTML(s) {
     ['남은 자리', '학교 한도에서 올해 뒤에도 이어지는 제휴를 뺀 수 (올해 끝나는 제휴의 자리는 다시 겨룬다)'],
     ['제휴 기획사', '음악 예고와 제휴한 기획사는 5월 · 11월에 교내 연합 오디션을 열고, 그 학교 학생을 더 자주 캐스팅한다'],
     //   v361: 교내 연합 오디션 (school.js SCH_AU)
-    ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 캐스팅 디렉터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 둘 이상의 학교를 맡으면 그만큼 정확도가 떨어진다 (발휘 스카우트가 30 아래면 성장성은 ?). 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
+    ['교내 연합 오디션', '5월 · 11월에 그 학교와 제휴한 기획사들이 같은 날 함께 본다. 1~3학년 아이돌 지망생이 모두 무대에 서고, 회사마다 학교에 보낸 대표나 캐스팅 디렉터가 최종 후보 8~10명을 골라 온다. 보낸 사람의 스카우트가 높을수록 실력 · 성장성 · 스타성이 정확히 보이고, 한 사람이 두 곳을 맡으면 스카우트가 70%, 세 곳이면 60%로 발휘된다 (업무 과중 · 발휘 스카우트가 30 아래면 성장성은 ?). 세계 회사와 CEO가 맡은 회사는 한 사람에 한 곳만 보내고, 보낼 사람이 모자라면 남는 학교는 그 회차에 가지 않는다. 여러 회사가 같은 학생을 고르면 학생이 회사 크기와 평판을 보고 한 곳을 고르고, 작은 회사의 제의는 반만 받아들인다. 연습생 자리만큼 고를 수 있고, 참가비는 없다'],
     //   v363: 구직활동 (회사 검색창처럼 — 화면에 있던 풀이 글을 여기로)
     ['구직활동', `맨 위 직업 목록 (분야마다 묶음)에서 직업을 고르면 그 직업을 시작할 수 있는 회사 종류 탭과 회사만 남는다. 회사 · 자리 이름으로 찾을 수 있고, 크기와 '지금 지원 가능'으로 거른다. 맨 위 장래희망 단추를 누르면 그 직업으로 거르고, 장래희망 자리는 \'N지망\'을 달고 앞에 선다. 회사를 누르면 그 회사의 구인활동 (공개 오디션 · 공채 · 채용 · 가입 신청 · 투고)이 따로따로 나오고, '회사' · '재정' 탭은 검색 창과 같다. 무소속은 회사 없이 혼자 시작하는 일이다. 지금 지원할 수 없는 곳은 보이지 않는다 — 닫힌 공개 오디션 · 공채와 다시 지원할 날을 기다리는 자리는 다음 달과 함께 보인다. 개그맨 공채는 해마다 3월, 교수 임용은 해마다 10월에 열리고, 전속 성우 공채는 방송사마다 정한 달에 한 번 열린다. 닫힌 공채는 구인활동에서 예약할 수 있고, 같은 달에 서로 다른 공채에는 각각 지원할 수 있다. 그 밖의 채용은 수시라 달에 관계없이 지원하고, 같은 회사의 같은 자리에 다시 지원하려면 지원한 달부터 6개월을 기다린다 (붙거나 그만둬도 다시 세지 않는다). 수시는 예약할 수 없다. 직업은 ${JOB_CAP}개까지 같이 할 수 있다.`],
     //   v362: 공개 오디션 시기 (game.js AUD_PM · audWhy · npc.js tpAudRound)
@@ -4485,6 +4489,7 @@ document.addEventListener('click', e => {
   if (t.dataset.twback != null || t.dataset.twoth != null) { if (UI.cr && UI.cr.tw) { UI.cr.tw.oth = t.dataset.twoth != null ? 1 : 0; renderPanel(); } return; }
   if (t.dataset.twto) { g2TwDo('to', t.dataset.twto); return; }
   if (t.dataset.twhd) { g2TwDo('hd', t.dataset.twhd); return; }
+  if (t.dataset.twfd) { g2TwDo('fd', t.dataset.twfd); return; }
   // v371: 곡 창고 (A&R 사무실 방 창) · 컴백 기획 창의 곡 창고 보기
   if (t.dataset.stkf != null) { if (UI.cr && UI.cr.stk) { UI.cr.stk.flt = t.dataset.stkf; renderPanel(); } return; }
   if (t.dataset.stkmv) { if (UI.cr && UI.cr.stk) { UI.cr.stk.mv = +t.dataset.stkmv; renderPanel(); } return; }
@@ -4561,6 +4566,7 @@ document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilt
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }
+  if (e.target.dataset && e.target.dataset.cofd != null) { coFdPick(e.target.dataset.cofd, e.target.value); return; } // v386: 캐스팅 디렉터 담당 분야
   if (e.target.classList && e.target.classList.contains('tbl-sel') && UI.tblT) { const r = UI.tblT.rows[+(e.target.closest('tr') || { dataset: {} }).dataset.ti], c = r && r.cells[e.target.dataset.col]; if (c) c[0] = e.target.selectedOptions[0].textContent; } // v383: 고른 값으로 정렬되게
   // v373: 곡 선정 회의에서 앨범 규모를 바꾸면 편곡 · 작사 외주비 값도 그 규모 값으로 바꾼다 (data-fees)
   if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') document.querySelectorAll('#mcard [data-fees]').forEach(el => { try { const F = JSON.parse(el.dataset.fees); if (F[e.target.value]) el.textContent = F[e.target.value]; } catch (x) { } }); /* v373: 곡 선정 회의에서 규모를 바꾸면 편곡 · 작사 외주비도 그 규모 값으로 */ if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
@@ -4674,7 +4680,7 @@ function piOrg(s, x) {
 // 특기 하나를 어떻게 보나: { t: 레벨 글자, lo, hi, pot: 성장성 글자 ('?' = 볼 눈이 없다, '' = 내 것이라 숨김) }
 function piSkView(s, x, k) {
   const co = !!(x.co && piCo(s)), f = co ? x.co.f || (x.co.kind ? coFOfKind(x.co.kind) : undefined) : undefined;
-  const v = co ? coViewer(s, 'cast', k, f) : me(s), exact = x.id === s.me || seeExact(s, x) || (co && (x.co.role !== 'cand' || !!x.co.job));
+  const v = co ? (typeof coRvV === 'function' && coRvV(s, x, k)) || coViewer(s, 'cast', k, f) : me(s), exact = x.id === s.me || seeExact(s, x) || (co && (x.co.role !== 'cand' || !!x.co.job));
   const L = lvi(x, k), r = exact ? [L, L] : lvRange(v, x, k);
   return { t: r[0] === r[1] ? String(r[0]) : `${r[0]}~${r[1]}`, lo: r[0], hi: r[1], pot: potSpec(v, x, k, exact, x.id === s.me || !(co || canScout(v, k))) };
 }
@@ -4684,7 +4690,7 @@ function pinfoHTML(s, x) {
   if (x.rel && x.rel !== '업계') R.push(['관계', x.rel]);
   R.push(['성격', (TRAIT_BY[x.trait] ? TRAIT_BY[x.trait].n : '-') + (drvHint(s, x) ? ' · ' + drvHint(s, x) : '')], ['인상', x.look || '-']);
   if (x.id !== s.me && typeof ernReal === 'function' && ernReal(s, x)) R.push(['최근 1년 번 돈', fmtWon(ern12(s, x))]); // v259: 실제 정산 · 월급을 받는 사람만 (person.js p.ern)
-  if (co) R.push([x.co.kind === 'vt' ? '목소리' : '외모', talentWord(x.co.kind === 'vt' ? x.tal.voice : x.tal.looks)], ['스타성', grade5(coViewer(s, 'cast', null), x.tal.star, 'pot')]);
+  if (co) R.push([x.co.kind === 'vt' ? '목소리' : '외모', talentWord(x.co.kind === 'vt' ? x.tal.voice : x.tal.looks)], ['스타성', grade5((typeof coRvV === 'function' && coRvV(s, x, null)) || coViewer(s, 'cast', null), x.tal.star, 'pot')]);
   // v192: 아이돌 · 밴드 멤버면 그룹이 낸 앨범 수 · 팬 충성도
   { const cg = co && x.co.gid && typeof coGroup === 'function' ? coGroup(s, x.co.gid) : null, it = s.tracks.idol, mg = it && it.g && (it.g.members || []).includes(x.id) ? it.g : null;
     if (cg && cg.kind !== 'vt' && cg.debuted) R.push(['그룹', `「${cg.name}」 · 낸 앨범 ${cg.cbCount || 0}장${cg.proj ? '' : ` · 팬 충성도 ${loyTxt(cg)}`}`]);

@@ -1216,7 +1216,8 @@ function tpView(s, r, y) {
 // v298: mk — 그 나라 지망생만 ('jp' · 'us', 없으면 한국)
 // v304: za — 지원할지 · 줄 세우기의 기준(평균 · 표준편차)을 ok로 거르기 전의 지망생 모두로 (학교 교내 오디션 — 학교 안이 아니라 전국과 견준다, 켄고 검수)
 // v361: aw — 기업 오디션 나이 몫을 건다 (tpAgeW — 한국 아이돌만)
-function tpPick(s, kind, g, n, tier, h, ok, P, mk, za, aw) {
+//   v386: sp — 내 회사 오디션의 심사 나누기 (1차에서 보는 기록들 → 기록마다 눈 h, 없으면 null — tpAud)
+function tpPick(s, kind, g, n, tier, h, ok, P, mk, za, aw, am, sp) {
   const y = calY(s), A = TP.age[kind], km = mk && mk !== 'kr' ? mk : null;
   const B = s.tp.L.filter(r => r.k === kind && !r.ag && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && !s.people[r.id] && (za || !ok || ok(r)));
   if (!B.length || n <= 0) return [];
@@ -1230,12 +1231,13 @@ function tpPick(s, kind, g, n, tier, h, ok, P, mk, za, aw) {
   //   P: 내 회사 오디션의 문턱 · 배수 (TP.me)
   const app = (P && P.app || TP.app)[tier], see = (P && P.see || TP.see)[tier], ah = P && P.ah != null ? P.ah : TP.ah;
   const AW = aw && kind === 'idol' && !km ? E.map(r => tpAgeW(s, r, y)) : null;
-  const ap = E.map((r, i) => i).filter(i => { const p = 1 / (1 + Math.exp(TP.as * (Q(i) - app))); return U.chance((p + (1 - p) * ah * h) * (AW ? AW[i] : 1)); });
+  const ap = E.map((r, i) => i).filter(i => { const p = 1 / (1 + Math.exp(TP.as * (Q(i) - app))); return U.chance((p + (1 - p) * ah * h) * (AW ? AW[i] : 1) * (am || 1)); }); // v386: am — 내 회사 디렉터가 여럿이면 더 온다
   // v287: 내 회사 오디션은 지원자가 최종 인원보다 적으면 수준이 낮은 지망생부터 더 온다 (작은 회사 오디션에 아무도 안 오는 일이 없게 — 켄고 검수)
   //   v361: 채우기도 나이 몫만큼만 (나이 많은 예고생이 채우기로 들어오지 않게)
   if (P && ap.length < n) { const S = new Set(ap), k = n - ap.length; ap.push(...E.map((r, i) => i).filter(i => !S.has(i) && (!AW || U.chance(AW[i]))).sort((a, b) => Q(a) - Q(b)).slice(0, k)); }
   const m = Math.min(ap.length, Math.max(n, Math.round(n * see * (1 + h))));
-  const top = U.shuffle(ap).slice(0, m).map(i => [i, W.s * z(i, 0) + (W.t + W.te * h) * z(i, 1) + (W.p + W.pe * h) * z(i, 2) + U.normal(0, W.nz)]).sort((p, q) => q[1] - p[1]).slice(0, n);
+  const pk = U.shuffle(ap).slice(0, m), H = sp ? sp(pk.map(i => E[i])) : null;
+  const top = pk.map((i, q) => { const hh = H ? H[q] : h; return [i, W.s * z(i, 0) + (W.t + W.te * hh) * z(i, 1) + (W.p + W.pe * hh) * z(i, 2) + U.normal(0, W.nz)]; }).sort((p, q) => q[1] - p[1]).slice(0, n);
   return top.map(([i]) => E[i]);
 }
 // v361: 기업 오디션에 지원할 나이 몫 (TP.aw): 15살까지 1 · 16살부터 교내 오디션이 열리는 실용음악 예고 재학생 TP.aw[1] · 그 밖 TP.aw[2]
@@ -1251,10 +1253,16 @@ function tpAud(s, t, kind, g, n, met, mark) {
   const f = coFOfKind(kind), tier = coGrpTier(t, f), h = tpMyEye(s, t, f);
   // 최종에 오른 사람은 순서를 섞는다 (숨은 수준이 순서로 새지 않게)
   //   v362: 최종에 오른 지 1년이 안 된 사람을 빼던 것 (TP.cd)은 없앴다 — 다시 지원하는 기다림은 누구에게도 없다 (사용자 2026-12-16). r.ap · r.ac는 '다시 지원' 표시에 그대로 쓴다
-  return U.shuffle(tpPick(s, kind, g, n, tier, h, null, TP.me[kind], null, false, true)).map(r => { const x = tpPerson(s, r, t, met); if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
+  //   v386: 1차에서 보는 지원자를 디렉터마다 나눠 본다 (company.js coAudSplit) — 본 사람의 눈은 지원자에게 (x.co.rv — 표 · 정보 창)
+  const RV = {}, sp = K => { if (t.f[f]) t.f[f].a1 = K.length; const J = coAudSplit(s, t, f, K.map(tpTopK)); if (!J) return null; const my = coMyEye(s, t, f), ks = kind === 'vt' ? TP.sk.vt : kind === 'band' ? CO_TR_FIELDS.filter(k => !['game', 'acting', 'variety'].includes(k)) : TP.sk.idol.concat(['variety']); K.forEach((r, i) => { RV[r.id] = coAudRv(J[i], ks); }); return K.map((r, i) => tpEyeH(J[i].e(tpTopK(r)), my)); };
+  return U.shuffle(tpPick(s, kind, g, n, tier, h, null, TP.me[kind], null, false, true, coCastApM(coStaff(s, 'cast', f).length), sp)).map(r => { const x = tpPerson(s, r, t, met); if (RV[r.id] && x.co) x.co.rv = RV[r.id]; if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
 }
-// 내 회사가 지원자를 보는 눈 (0~1 — 그 분야 헤드헌터의 스카우트 · 내 눈)
-function tpMyEye(s, t, f) { const cd = coStaff(s, 'cast', f)[0], eye = cd ? lv(cd, 'scout') : 0, my = coMyEye(s, t, f); return 1 - (1 - 0.95 * coHHc(eye)) * (1 - 0.6 * my); }
+// 내 회사가 지원자를 보는 눈 (0~1 — 그 분야 캐스팅 디렉터 팀의 스카우트 · 내 눈) · v386: 팀 (company.js coCastTeam)
+function tpEyeH(e, my) { return 1 - (1 - 0.95 * coHHc(e)) * (1 - 0.6 * my); }
+function tpMyEye(s, t, f) { return tpEyeH(coCastTeam(s, t, f), coMyEye(s, t, f)); }
+// v386: 지망생의 가장 높은 특기 (심사를 맡을 디렉터를 고를 때 — 밴드는 파트)
+//   켄고 검수: 아이돌도 예능이 가장 높으면 예능 담당에게
+function tpTopK(r) { if (r.k === 'band') return r.pt || 'vocal'; const K = (r.k === 'idol' ? TP.sk.idol.concat(['variety']) : TP.sk[r.k] || []).filter(k => r.sk && r.sk[k]); return K.sort((a, b) => r.sk[b][0] - r.sk[a][0])[0] || null; }
 // v362: 공개 오디션에서 이미 추린 최종 후보 (풀 번호 — tpAudRound)를 사람으로 만든다. 그사이 다른 곳에 들어간 사람은 뺀다
 function tpAudPre(s, t, ids, met) {
   tpEnsure(s);
@@ -1372,7 +1380,7 @@ function tpAudRound(s) {
   const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null;
   if (t && t.f.music) for (const q of s.queue) if (q.at <= s.t && audUnassigned(q)) {
     const F = t.f.music;
-    O.push({ q, mk: null, g: q.d.g === 'any' ? null : q.d.g, n: U.int(4, 6) + coLobbyAud(t, 'music'), tier: coGrpTier(t, 'music'), h: tpMyEye(s, t, 'music'), rep: F.rep || 0, rec: F.aup = F.aup || {}, P: TP.me.idol, ap: [] });
+    O.push({ q, mk: null, g: q.d.g === 'any' ? null : q.d.g, n: U.int(4, 6) + coLobbyAud(t, 'music'), tier: coGrpTier(t, 'music'), h: tpMyEye(s, t, 'music'), rep: F.rep || 0, rec: F.aup = F.aup || {}, P: TP.me.idol, ap: [], am: coCastApM(coStaff(s, 'cast', 'music').length) }); // v386: am — 디렉터가 여럿이면 지원자가 더 온다
   }
   if (!O.length) return;
   for (const mk of [...new Set(O.map(o => o.mk))]) for (const g of ['여', '남']) {
@@ -1384,7 +1392,7 @@ function tpAudRound(s) {
     const Nt = [0, 0, 0, 0]; for (const o of os) Nt[o.tier]++;
     //   지난 기록: 그 성별 · 성별 무관 가운데 나중 것 (켄고 검수) · 지난 경쟁 (지원 5명 이상 · 합격자 있음): 합격 비율 0 → × cm[0], cm[2] 이상 → × (cm[0] + cm[1])
     const bs = os.map(o => { const eg = o.rec[g], ea = o.rec.any, e = eg && ea ? (eg[0] >= ea[0] ? eg : ea) : eg || ea, cm = e && e[1] >= 5 && e[2] > 0 ? P.cm[0] + P.cm[1] * Math.min(1, e[2] / e[1] / P.cm[2]) : 1;
-      return { cut: e && e[3] != null ? e[3] : P.cut0[o.tier], sz: P.sz[o.tier] * (0.5 + 1.5 * Math.pow(U.clamp(o.rep, 0, 100) / 100, 2)) / Math.sqrt(Nt[o.tier]) * cm, app: (o.P && o.P.app || TP.app)[o.tier], ah: o.P && o.P.ah != null ? o.P.ah : TP.ah }; });
+      return { cut: e && e[3] != null ? e[3] : P.cut0[o.tier], sz: P.sz[o.tier] * (0.5 + 1.5 * Math.pow(U.clamp(o.rep, 0, 100) / 100, 2)) / Math.sqrt(Nt[o.tier]) * cm * (o.am || 1), app: (o.P && o.P.app || TP.app)[o.tier], ah: o.P && o.P.ah != null ? o.P.ah : TP.ah }; });
     B.forEach((r, i) => {
       if (!mk && !U.chance(tpAgeW(s, r, y))) return; // v361 기업 오디션 나이 몫 — 이달 한 번만 굴린다 (회사마다 굴리면 열린 곳이 많은 달에 몫이 흐려진다)
       const z = V[i].map((v, j) => U.clamp((v - M[j]) / D[j], -3, 3)), Q = (W.s * z[0] + W.t * z[1] + W.p * z[2]) / (W.s + W.t + W.p);
@@ -1399,9 +1407,14 @@ function tpAudRound(s) {
   // 회사마다 자기 지원자 가운데에서 뽑는다
   for (const o of O) {
     const L = o.ap, see = (o.P && o.P.see || TP.see)[o.tier], m = Math.min(L.length, Math.max(o.n, Math.round(o.n * see * (1 + o.h))));
-    const top = U.shuffle(L.slice()).slice(0, m).map(x => [x[0], tpAudSc(x[1], o.h, true)]).sort((p, q) => q[1] - p[1]).slice(0, o.n);
-    o.rec[o.g || 'any'] = [cal, L.length, top.length, top.length ? Math.round(top[top.length - 1][1] * 100) / 100 : null];
-    if (o.q) { o.q.d.pre = top.map(x => x[0].id); o.q.d.apN = L.length; continue; }
+    //   v386: 내 회사는 1차에서 보는 m명을 디렉터마다 나눠 본다 (company.js coAudSplit — 지원자마다 그 사람의 눈 · 한 사람 30명이 넘으면 흐림)
+    const pk = U.shuffle(L.slice()).slice(0, m), J = o.q ? coAudSplit(s, t, 'music', pk.map(x => tpTopK(x[0]))) : null, my = J ? coMyEye(s, t, 'music') : 0;
+    //     합격선 기록 (다음 회차 지원자가 보는 것)은 1차 지원자를 회사 눈 o.h로 (같은 흔들림) 줄 세운 n번째 점수 — 누구를 뽑았는지와 상관없게.
+    //     흐린 눈으로 뽑은 사람의 점수를 남기면 합격선이 내려가 지원자가 더 몰리고 더 흐려지는 고리가 생긴다 (봇: 1차 236명 · 같은 회사 여섯 회차 지원자 +14%)
+    const sc = pk.map((x, i) => { const nz = U.normal(0, W.nz); return [x[0], tpAudSc(x[1], J ? tpEyeH(J[i].e(tpTopK(x[0])), my) : o.h) + nz, i, tpAudSc(x[1], o.h) + nz]; });
+    const top = sc.slice().sort((p, q) => q[1] - p[1]).slice(0, o.n), ct = sc.map(x => x[3]).sort((p, q) => q - p)[top.length - 1];
+    o.rec[o.g || 'any'] = [cal, L.length, top.length, top.length ? Math.round(ct * 100) / 100 : null];
+    if (o.q) { o.q.d.pre = top.map(x => x[0].id); o.q.d.apN = L.length; t.f.music.a1 = m; if (J) o.q.d.rv = Object.fromEntries(top.map(x => [x[0].id, coAudRv(J[x[2]], TP.sk.idol.concat(['variety']))])); continue; }
     for (const [r] of top) { r.ag = o.a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, o.a); }
   }
 }
@@ -2302,6 +2315,8 @@ const MS_J = {
   h: { n: 'A&R 담당자', r: 'A&R', u: '', k: 'scout', k2: 'compose', cnt: 40, lv: [30, 88], tl: ['insight', 'music'], nw: 1, fm: 0.01, a0: 22 },
   //   v385: 세계 회사 · 플레이어 회사의 섭외 매니저 자리가 여기서 (worldco.js WCO_J sg · company.js CO_SW)
   i: { n: '섭외 매니저', r: '섭외', u: '', k: 'pers', cnt: 60, lv: [25, 80], tl: ['verbal', 'insight'], nw: 1, fm: 0.01, a0: 22 },
+  //   v386: 캐스팅 디렉터 (세계 회사 · 플레이어 회사의 캐스팅 디렉터 자리가 여기서 — worldco.js WCO_J hh · company.js CO_SW). jd: 심사 특기 (하나마다 75% · 스카우트의 55~95% — company.js coStaffCand와 같게)
+  s: { n: '캐스팅 디렉터', r: '캐스팅', u: '', k: 'scout', jd: ['vocal', 'rap', 'dance', 'guitar', 'bass', 'drum', 'keyboard', 'variety', 'game', 'acting'], cnt: 60, lv: [25, 80], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 24 },
 };
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
@@ -2335,6 +2350,7 @@ function msNew(s, j) {
   if (J.k2) put(J.k2, Math.max(1, L - U.int(10, 25)));
   if (J.sc) put('scout', Math.max(1, Math.round(L * U.fl(0.3, 0.7))));
   if (J.pe) put('pers', Math.max(1, L - U.int(10, 25)));
+  if (J.jd) for (const k of J.jd) if (U.chance(0.75)) put(k, Math.max(1, Math.round(L * U.fl(0.55, 0.95)))); // v386
   return wNew(s, { n: genName(g, by), g, by, lk: U.int(0, (g === '여' ? LOOKS_F : LOOKS_M).length - 1), tr: U.pick(TRAITS).id, tl: wTlW(s, tal), sk });
 }
 //   참여곡 · 히트(sc · sh)는 일을 바꿔도 이어진다 (작곡가 → 프로듀서)

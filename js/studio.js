@@ -74,7 +74,7 @@ function coPdWhy(s, t, f, rid) {
 function coVView(s, k, P) {
   const f = P && typeof P === 'object' ? coPF(P) : P, v = coViewer(s, 'pd', k, f, coPdL(s, P));
   if (k === 'script') return v;
-  const c = coHH(s, f); return c && scoutLv(c, k) > scoutLv(v, k) ? c : v;
+  const c = coHH(s, f) && coViewer(s, 'cast', k, f); return c && scoutLv(c, k) > scoutLv(v, k) ? c : v; // v386: 디렉터 팀 눈
 }
 // 기획 창 첫 문장 뒤에 붙는 말 (v186, 예전 'OO 보는 눈: …' 줄 대신): 표의 실력 칸을 누가 채웠나
 //   직원이면 '기획 PD 김민수의 보고가 올라왔다.', 내가 보면 '후보는 내가 직접 살펴봤다.', 볼 눈이 없으면 '보고해 줄 사람이 없어 내가 대충 훑어봤다.'

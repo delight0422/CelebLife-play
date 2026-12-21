@@ -764,10 +764,9 @@ function schSchY(s) {
 //   학생이 고름 (세계 캐스팅의 받아들이는 식 SCH_CS.ac — 세계 · CEO · 내 회사 모두): 한 곳만 고르면 소형은 반만 받아들이고 중 · 대형은 들어간다. 둘 이상이면 크기 · 평판 무게로 한 곳
 //   마감 (schAudFin)은 한 번만: 직접 운영하는 내 회사가 있으면 창을 마칠 때까지 세계도 기다린다 (회사의 빈자리가 어느 학교부터 줄어드느냐에 따라 결과가 바뀌지 않게 — 기획서 3-6)
 // m: 여는 달 (0부터 — 5월 · 11월. 회차 = 달력 해 × 12 + 달 — s.w.ur 마친 회차. 못 했으면 다음 달까지만 다시) · ar: 학교 au에 남기는 햇수
-// fin: 학교마다 최종 후보 수 · mul: 한 사람이 맡은 학교 수마다 스카우트 배수 (1곳 1 · 2곳 0.8 · 3곳 0.65 — 14-11에서 다시) · unk: 발휘 스카우트가 이보다 낮으면 성장성 '?'
+// fin: 학교마다 최종 후보 수 · mul: 한 사람이 맡은 학교 수마다 스카우트 배수 (1곳 1 · 2곳 0.7 · 3곳 0.6 — v386, 예전 0.8 · 0.65. 14-11에서 다시) · unk: 발휘 스카우트가 이보다 낮으면 성장성 '?'
 // w: 겹친 학생이 회사를 고르는 크기 무게 (소형 0.3 = 캐스팅 0.6 × 받아들일 몫 0.5 · 중형 0.8 · 대형 1) × (0.5 + 1.5 × (평판 ÷ 100)²)
-const SCH_AU = { m: [4, 10], ar: 20, fin: [8, 10], mul: [1, 1, 0.8, 0.65], unk: 30, w: [0, 0.3, 0.8, 1] };
-const SCH_AU_WARN = '한 명이 둘 이상의 오디션을 심사하면 평가 정확도가 떨어진다';
+const SCH_AU = { m: [4, 10], ar: 20, fin: [8, 10], mul: [1, 1, 0.7, 0.6], unk: 30, w: [0, 0.3, 0.8, 1] };
 function schAudR(s) { const m = calM(s), y = calY(s); for (const a of SCH_AU.m) if (m === a || m === a + 1) return y * 12 + a; return null; }
 function schAudRN(R) { return `${Math.floor(R / 12)}년 ${R % 12 + 1}월`; }
 // 무대에 서는 학생 { 학교 id: [풀 기록] }
@@ -805,9 +804,11 @@ function schAudX(s, r) {
 }
 // 저절로 보내기 (세계 회사 · CEO — 직접 운영하는 내 회사는 플레이어가 정한다): 정확도 합이 가장 큰 나눔 (사람 셋 · 학교 셋까지라 모두 따져 본다)
 //   P: [{ id, lv }] · L: 학교들 → { 학교 id: { id, E } }
-function schAudBest(P, L) {
+//   v386: On (무대에 선 학생 { 학교 id: [...] })을 주면 한 사람에 한 곳 (세계 회사 · CEO) — 스카우트가 높은 사람부터 학생이 많은 학교에, 남는 학교는 그 회차에 안 간다 (결과에 없음)
+function schAudBest(P, L, On) {
   const Q = P.filter(Boolean), o = {};
   if (!L.length) return o;
+  if (On) { const Ps = Q.slice().sort((a, b) => b.lv - a.lv), Ls = L.slice().sort((a, b) => (On[b.id] || []).length - (On[a.id] || []).length); Ls.forEach((sc, j) => { if (Ps[j]) o[sc.id] = { id: Ps[j].id, E: schAudE(Ps[j].lv, 1) }; }); return o; }
   if (!Q.length) { for (const sc of L) o[sc.id] = { id: '', E: 0 }; return o; }
   let best = null, bv = -1;
   const pick = new Array(L.length).fill(0);
@@ -950,8 +951,8 @@ function schAudW(s, k) {
 }
 // 세계 회사의 지목: 보낸 사람이 학교마다 골라 온 최종 후보를 점수 차례로, 성별마다 빈자리만큼 [[기록, 학교]]
 function schAudAg(s, k, L, On, Z, H) {
-  const a = AG[k.slice(3)], B = schAudBest(schAudWP(s, k), L), F = new Map(), o = [];
-  for (const sc of L) for (const [r, v] of schAudTop(s, On[sc.id], schAudA(B[sc.id] ? B[sc.id].E : 0), Z, schAudN())) if (!F.has(r) || F.get(r)[1] < v) F.set(r, [sc, v]);
+  const a = AG[k.slice(3)], B = schAudBest(schAudWP(s, k), L, On), F = new Map(), o = [];
+  for (const sc of L) { if (!B[sc.id]) continue; for (const [r, v] of schAudTop(s, On[sc.id], schAudA(B[sc.id].E), Z, schAudN())) if (!F.has(r) || F.get(r)[1] < v) F.set(r, [sc, v]); } // v386: 보낸 사람이 없는 학교는 안 간다
   for (const g of ['여', '남']) {
     let need = tpSeats(s, a) - (H[a.id + '.' + g] || 0);
     for (const [r, [sc]] of [...F].filter(([r]) => r.g === g).sort((p, q) => q[1][1] - p[1][1])) { if (need-- <= 0) break; o.push([r, sc]); }
@@ -960,9 +961,9 @@ function schAudAg(s, k, L, On, Z, H) {
 }
 // 전문 CEO (군 복무 중 대신 맡은 직원도)의 지목: CEO · 헤드헌터를 저절로 보내고, 일반 오디션 CEO와 같은 식 (company.js ceoChoose 'co_aud' — 꼼꼼하면 보이는 점수가 문턱을 넘는 사람 · 아니면 외모 차례, 세 명까지)
 function schAudCeo(s, M, L, On, Z) {
-  const { t, f } = M, C = coCeo(t, f), room = Math.min(3, coTrFree(s, t, f)), B = schAudBest(schAudMP(s, M), L), F = [];
+  const { t, f } = M, C = coCeo(t, f), room = Math.min(3, coTrFree(s, t, f)), B = schAudBest(schAudMP(s, M), L, On), F = [];
   if (room <= 0) return [];
-  for (const sc of L) { const b = B[sc.id] || { id: '', E: 0 }, V = schAudV(b.id || 'sa', b.E); for (const [r] of schAudTop(s, On[sc.id], schAudA(b.E), Z, schAudN())) if (!F.some(z => z[0] === r)) F.push([r, sc, V]); }
+  for (const sc of L) { const b = B[sc.id]; if (!b) continue; const V = schAudV(b.id || 'sa', b.E); for (const [r] of schAudTop(s, On[sc.id], schAudA(b.E), Z, schAudN())) if (!F.some(z => z[0] === r)) F.push([r, sc, V]); }
   if (!F.length) return [];
   let Q;
   if (C && U.chance(ceoEye(s, C))) {
@@ -1580,11 +1581,12 @@ E({
     }
     return F;
   },
-  sum: (s, d, v) => { const c = {}; for (const k in v) if (k.startsWith('sc_') && v[k] && v[k] !== '-') c[v[k]] = (c[v[k]] || 0) + 1; return Object.values(c).some(n => n >= 2) ? SCH_AU_WARN : ''; },
+  //   v386: 한 사람이 두 곳 이상이면 '업무 과중 · 이름' (풀이는 백과사전 — v385 시안 8)
+  sum: (s, d, v) => { const c = {}; for (const k in v) if (k.startsWith('sc_') && v[k] && v[k] !== '-') c[v[k]] = (c[v[k]] || 0) + 1; const N = Object.keys(c).filter(id => c[id] >= 2).map(id => (s.people[id] || {}).name).filter(Boolean); return Object.values(c).some(n => n >= 2) ? [CO_OV_W].concat(N).join(' · ') : ''; },
   sumWarn: true,
   submitT: () => '파견 확정',
   fbtn: (s, d) => [{ t: '이번 회차 참가 안 함', f: s => { schAudNext(s, d.k, null, d.r); return `${schAudRN(d.r)} 교내 연합 오디션에 참가하지 않았다.`; } }],
-  //   봇: 정확도 합이 가장 큰 나눔 (세계 회사 · CEO와 같게)
+  //   봇: 정확도 합이 가장 큰 나눔 (플레이어처럼 한 사람을 여러 곳에도 — 세계 회사 · CEO는 v386부터 한 사람 한 곳)
   sim(s, d) { const o = schAudOpen(s, d), v = {}; if (!o) return v; const L = o.L.filter(sc => (o.On[sc.id] || []).length), B = schAudBest(o.P, L); for (const sc of L) v['sc_' + sc.id] = (B[sc.id] && B[sc.id].id) || '-'; return v; },
   // 확정: 보낸 사람이 학교마다 최종 후보를 골라 온다 (그 사람의 눈 — 한 사람이 여러 곳이면 깎인 눈). 후보만 환생을 미리 정한다 (표에서 본 값 = 들어온 사람의 값)
   submit(s, d, v) {
