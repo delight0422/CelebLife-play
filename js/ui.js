@@ -1070,7 +1070,9 @@ function g2PplSub(s, x) {
   const c = x.co || {};
   if (c.kind === 'cr' && x.yt) return `${mcnCrName(x)} · 구독자 ${fmtFans(x.yt.subs)}`;
   const ks = (c.job ? coStKs(x) : coSkillsOf(x)).slice().sort((a, k) => lv(x, k) - lv(x, a)).slice(0, c.job ? 2 : 3).map(k => `${SKILLS[k].n} ${lvi(x, k)}`);
-  return (c.job ? [coStaffN(x)] : []).concat(ks, c.job === 'cast' && typeof coFdKs === 'function' && coFdKs(coStaffF(coT(s), x)) ? [coFdN(x)] : []).join(' · '); // v386: 캐스팅 디렉터는 끝에 담당 분야
+  //   v387: 트레이너는 직업 바로 뒤에 그 분야 배우는 사람 수 (줄 끝은 잘리므로)
+  const tl = c.job === 'trainer' && c.role !== 'cand' && typeof coTrLearnN === 'function' ? [`배우는 사람 ${coTrLearnN(s, coT(s), coStaffF(coT(s), x), c.k)}명`] : [];
+  return (c.job ? [coStaffN(x)] : []).concat(tl, ks, c.job === 'cast' && typeof coFdKs === 'function' && coFdKs(coStaffF(coT(s), x)) ? [coFdN(x)] : []).join(' · '); // v386: 캐스팅 디렉터는 끝에 담당 분야
 }
 // 사람 · 그룹 한 줄 (그룹은 얼굴을 겹쳐 한 줄로). pre = 아랫글 앞에 붙일 말 (데려오기 목록의 '지금 있는 방')
 function g2UnitRow(s, t, u, btn, pre) {
@@ -1080,7 +1082,7 @@ function g2UnitRow(s, t, u, btn, pre) {
     return `<div class="rw-r pp grp"><span class="rw-faces">${P.slice(0, 4).map(x => g2Face(x)).join('')}</span><span class="rw-tx"><b>${g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}</b><small>${U.esc(pre + u.what + st)}</small></span>${btn}</div>`;
   }
   const x = u.u;
-  return `<div class="rw-r pp"><button type="button" class="rw-who" data-pinfo="${x.id}">${g2Face(x)}<span class="rw-tx"><b>${U.esc(x.name)}${x.co.worry ? '<i class="rw-tg">고민 중</i>' : ''}</b><small>${U.esc(pre + (u.sub || g2PplSub(s, x)))}</small></span></button>${btn}</div>`;
+  return `<div class="rw-r pp"><button type="button" class="rw-who" data-pinfo="${x.id}">${g2Face(x)}<span class="rw-tx"><b>${U.esc(x.name)}${x.co.worry ? '<i class="rw-tg">고민 중</i>' : ''}${x.co.job === 'trainer' && x.co.role !== 'cand' && typeof coTrOver === 'function' && coTrOver(s, t, coStaffF(t, x), x.co.k) ? `<i class="rw-tg">${CO_OV_W}</i>` : ''}</b><small>${U.esc(pre + (u.sub || g2PplSub(s, x)))}</small></span></button>${btn}</div>`;
 }
 // 할 일 한 줄: 그림 · 이름 · 값 줄 · 버튼. 지금 할 일(now)은 노란 테두리 + '이번 달', 못 하는 것은 흐리게 (누르면 까닭)
 // 누를 일은 UI.cra에 모아 둔다 (data-cract). a.sub = 미리 지은 값 줄, a.offBtn = 못 할 때 버튼 글, a.panel = 회사 창 열기
@@ -1883,7 +1885,7 @@ function evTblHTML(T, form) {
   const ord = T.rows.map((r, i) => i);
   if (T.sort) { const [sk, sd] = T.sort, val = i => { const c = T.rows[i].cells[sk]; return c ? c[0] : 0; }; ord.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * sd; }); UI.tblS = { k: sk, dir: sd }; }
   const th = T.cols.map(([k, n]) => `<th data-tsort="${k}"${T.sort && T.sort[0] === k ? ' class="on"' : ''}>${U.esc(n)}<i>${T.sort && T.sort[0] === k ? (T.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</i></th>`).join('');
-  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${c[2] ? tblSelHTML(k, c[2]) : potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
+  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"></td>` : ''}` + T.cols.map(([k], j) => { const c = r.cells[k] || ['', '']; return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${c[2] ? tblSelHTML(k, c[2]) : potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && r.ov ? `<span class="trb">${U.esc(r.ov)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
   // 추천 묶음 (v132): 버튼을 누르면 그 줄들만 체크된다 (트레이너가 권하는 데뷔 멤버 등)
   const pre = form && T.presets && T.presets.length ? `<div class="tbl-pre">${T.presets.map((p, i) => `<button type="button" class="btn sm rec" data-tpre="${i}">${U.esc(p.n)}</button>`).join('')}</div>` : '';
   //   v361: 학교마다 탭 (T.tabs — [[열쇠, 이름]], 줄의 r.tab) · 표는 하나 (체크 · 정렬 · 고른 수가 그대로)
@@ -2240,7 +2242,7 @@ function actRow(a) {
   const reg = UI.rowReg || UI.acts, at = UI.rowReg ? 'lact' : 'act';
   //   v386: o.sel — 버튼 대신 고르는 칸 (data-{o.sel}=o.id · o.L [[값, 글]] · o.cur 지금 값) — 캐스팅 디렉터 담당 분야
   const btn = (o, cls) => o.sel ? `<select class="btn sm co-fd" data-${o.sel}="${U.esc(o.id)}" ${o.ok === false ? 'disabled' : ''}>${o.L.map(([v, n]) => `<option value="${U.esc(v)}" ${v === o.cur ? 'selected' : ''}>${U.esc(n)}</option>`).join('')}</select>` : `<button class="btn sm ${cls}" data-${at}="${reg.push(o) - 1}" ${o.ok ? '' : 'disabled'}>${U.esc(o.btn || (o.danger ? '실행' : '하기'))}</button>`;
-  const head = `<div class="a-t">${a.emo ? a.emo + ' ' : ''}${U.esc(a.t)}${a.tag ? `<span class="tag">${a.tag}</span>` : ''}</div>`;
+  const head = `<div class="a-t">${a.emo ? a.emo + ' ' : ''}${U.esc(a.t)}${a.tag ? `<span class="tag">${a.tag}</span>` : ''}${a.ntag ? `<span class="tag neg">${U.esc(a.ntag)}</span>` : ''}</div>`; // v387: ntag — 빨간 꼬리표 (업무 과중)
   // 생활 창처럼 돈(price)·효과(eff)·덧붙임(note)을 나눠 둔 줄: 돈을 가장 크게, 효과는 보통, 덧붙임은 작게
   const body = o => o.price || o.eff || o.note ? `${o.price ? `<div class="lr-price">${U.esc(o.price)}</div>` : ''}${o.eff ? `<div class="lr-eff">${U.esc(o.eff)}</div>` : ''}${o.note ? `<div class="lr-note">${U.esc(o.note)}</div>` : ''}` : (o.h ? `<div class="a-h">${potH(U.esc(o.h))}</div>` : '');
   const lr = a.price || a.eff ? ' lrow' : '';
