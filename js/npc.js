@@ -1258,7 +1258,8 @@ function tpAud(s, t, kind, g, n, met, mark) {
   return U.shuffle(tpPick(s, kind, g, n, tier, h, null, TP.me[kind], null, false, true, coCastApM(coStaff(s, 'cast', f).length), sp)).map(r => { const x = tpPerson(s, r, t, met); if (RV[r.id] && x.co) x.co.rv = RV[r.id]; if (mark) { r.ap = s.t; r.ac = t.name; } return x; });
 }
 // 내 회사가 지원자를 보는 눈 (0~1 — 그 분야 캐스팅 디렉터 팀의 스카우트 · 내 눈) · v386: 팀 (company.js coCastTeam)
-function tpEyeH(e, my) { return 1 - (1 - 0.95 * coHHc(e)) * (1 - 0.6 * my); }
+//   v386 보탬: 디렉터 눈과 플레이어 눈 가운데 높은 쪽 하나만 — 둘을 보태지 않는다 (사용자 2026-12-21 "높은 쪽 하나만")
+function tpEyeH(e, my) { return Math.max(0.95 * coHHc(e), 0.6 * my); }
 function tpMyEye(s, t, f) { return tpEyeH(coCastTeam(s, t, f), coMyEye(s, t, f)); }
 // v386: 지망생의 가장 높은 특기 (심사를 맡을 디렉터를 고를 때 — 밴드는 파트)
 //   켄고 검수: 아이돌도 예능이 가장 높으면 예능 담당에게
