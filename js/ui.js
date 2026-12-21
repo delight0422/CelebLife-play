@@ -559,6 +559,17 @@ function showTitle() {
   show('title-screen');
   if (STORE_OLD && !UI.oldTold) { UI.oldTold = true; toast('브라우저의 큰 저장소를 열지 못해서 예전 저장 칸에 저장해요.\n이어하기가 안 보이면 새로 고쳐 보세요. 메뉴에서 세이브 파일로 따로 받아 둘 수 있어요.', 'pt'); }
 }
+// v387 보탬 (사용자 2026-12-21 "창 띄워놓고 스크롤하면 메인화면이 위아래로 왔다갔다"): 창이 하나라도 떠 있으면 뒤 화면 (좁은 화면에서 쌓인 페이지)을 잠근다.
+//   잠그기 직전에 스크롤바 넓이를 재어 그만큼 오른쪽을 비운다 — 스크롤바가 사라져도 뒤 화면이 옆으로 밀리지 않게
+function ovLock() {
+  const h = document.documentElement, on = !!document.querySelector('.overlay:not(.hidden)');
+  if (on === (h.dataset.lk === '1')) return;
+  if (on) { const w = innerWidth - h.clientWidth; h.dataset.lk = '1'; h.style.overflow = 'hidden'; h.style.paddingRight = w > 0 ? w + 'px' : ''; }
+  else { delete h.dataset.lk; h.style.overflow = ''; h.style.paddingRight = ''; }
+}
+//   나중에 body에 붙는 창 (성과 알림 #rtov)도 감시한다 (켄고 검수)
+{ const mo = new MutationObserver(ovLock), see = o => mo.observe(o, { attributes: true, attributeFilter: ['class'] }); document.querySelectorAll('.overlay').forEach(see);
+  new MutationObserver(R => { for (const r of R) for (const n of r.addedNodes) if (n.classList && n.classList.contains('overlay')) see(n); ovLock(); }).observe(document.body, { childList: true }); ovLock(); }
 function closeAll() { ['#modal', '#panel', '#confirm', '#turn'].forEach(id => $(id).classList.add('hidden'));  UI.overlay = null; UI.turn = null; UI.pickNew = null; UI.skFrom = null; clearTimeout(UI.timer); }
 
 // ───── 태어나기 ─────

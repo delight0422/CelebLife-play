@@ -170,6 +170,9 @@ h2 .sk-cnt { vertical-align: middle; margin-left: var(--sp-1); }
 .overlay.top > .mcard { max-height: calc(100vh - max(var(--sp-4), 6vh) - var(--sp-4)); }
 .mcard { background: var(--card); border-radius: 20px; padding: var(--sp-4) var(--sp-4) var(--sp-4); width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow-y: auto; position: relative; box-shadow: 0 20px 60px rgba(30, 10, 80, .25); }
 .mcard.sheet { max-width: 760px; }
+/* v387 보탬 (사용자 2026-12-21 "창 띄워놓고 스크롤하면 메인화면이 위아래로 왔다갔다"): 창 안을 끝까지 내려도 스크롤이 뒤 화면으로 넘어가지 않게.
+   창이 떠 있는 동안 뒤 화면 (좁은 화면에서 쌓인 페이지)을 잠그는 일은 ui.js ovLock */
+.overlay, .mcard { overscroll-behavior: contain; }
 .mcard.small { max-width: 400px; }
 .m-cat { font-size: var(--fs-2); color: var(--violet); font-weight: 800; }
 .m-title { font-size: var(--fs-5); font-weight: 800; margin: 2px 0 var(--sp-3); }
