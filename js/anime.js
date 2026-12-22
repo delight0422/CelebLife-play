@@ -71,7 +71,7 @@ function anStart(s, o = {}) {
   if (!old.jobs && !(old.hist || []).length) milestone(s, `${age(s)}세에 애니메이터 일을 시작했다.`);
 }
 // 회사를 나오면 프리랜서로 돌아간다 (직원 계약 공통 코드 leaveEmp가 부른다)
-function anLeave(s, why) { const t = s.tracks.animator, n = t.agN; t.hist.push(`${n} 작화팀 (${why})`); t.mode = 'free'; t.lead = false; t.cEnd = null; t.sal = 0; t.agN = ''; return `${josa(n, '을를')} 나왔다. 이제 프리랜서로 일한다.`; }
+function anLeave(s, why) { const t = s.tracks.animator, n = t.agN; t.hist.push(`${n} 작화팀 (${why})`); t.mode = 'free'; t.lead = false; delete t.hd; t.cEnd = null; t.sal = 0; t.agN = ''; return `${josa(n, '을를')} 나왔다. 이제 프리랜서로 일한다.`; }
 function anTierUp(s, t) { return aniTierUp(s, t, ANIM_UP, ANIM_TIERS); }
 CAREERS.animator = {
   n: '애니메이터', ic: '✏️',

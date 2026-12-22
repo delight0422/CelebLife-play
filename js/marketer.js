@@ -151,6 +151,7 @@ function mkStart(s, d) {
   const lead = ldJoin(s, 'marketer', d, d.ag); // v391: 그 사이 팀장 자리가 찼으면 팀원으로
   const t = s.tracks.marketer = { st: 'active', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: 0, tm: 0, cEnd: d.months, tier: old.tier || 0, lead, jr: ldJrHire(s, 'marketer') ? 1 : 0, everLead: !!old.everLead || lead, wup: !lead && old.everLead ? 1 : 0, pts: old.pts || 0, rep: empStartRep(s, 'marketer', lead), sal: d.sal, salBase: d.sal, mi: 20, groups: [], cb: null, launch: null, lnext: U.int(18, 40), ad: null, done: old.done || 0, hist: old.hist || [] };
   for (let i = 0; i < MK_MAX; i++) t.groups.push(mkNewGroup(s, t));
+  ldMeFix(s, 'marketer', t); // v393: 본부
   coMeetJob(s, 'marketer');
   const boss = coTeamPeople(s, c.team + '#mk')[0];
   milestone(s, `${age(s)}세에 ${c.n} 마케팅팀에 들어갔다.`);

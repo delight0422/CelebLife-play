@@ -540,7 +540,7 @@ function leaveEmp(s, kind, why) {
   if (kind === 'editor') return edLeave(s, why);
   const t = s.tracks[kind];
   if (kind === 'anr') anrOff(s); // v383: 고르던 곡을 마치고 팀의 자리를 비운다
-  t.st = 'ended'; t.endNote = `${t.agN} ${kind === 'marketer' ? (t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]) : EMP_N[kind]} (${why})`;
+  t.st = 'ended'; t.endNote = `${t.agN} ${t.hd ? '본부장' : kind === 'marketer' ? (t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]) : EMP_N[kind]} (${why})`;
   if (kind === 'marketer') (t.hist = t.hist || []).push(t.endNote); // v390: 마케터 경력 (예전엔 '회사 그만두기'만 적어 권고사직 · CEO로 그만둔 일이 빠졌다)
   if (t.students) for (const id of t.students) { const x = s.people[id]; if (x && x.rel === '제자') x.rel = '지인'; }
   return `${josa(t.agN, '을를')} 나왔다.`;
@@ -650,7 +650,7 @@ function startAnr(s, d) {
   anrPkFlush(s);
   const ag = AG[d.ag], tag = learnMe(s, 'scout', null, false, true), old = s.tracks.anr, lead = ldJoin(s, 'anr', d, d.ag);
   const t = s.tracks.anr = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, no: s.anrNo = (s.anrNo || 0) + 1, months: 0, cEnd: d.months, rep: empStartRep(s, 'anr', lead), lead, jr: ldJrHire(s, 'anr') ? 1 : 0, everLead: !!old.everLead || lead, picks: old.picks || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('anr') / 1e5) * 1e5 : d.sal, idle: 0, hq: old.hits || 0, pm: !!old.pm };
-  anrSit(s, t);
+  anrSit(s, t); ldMeFix(s, 'anr', t); // v393: 본부
   const boss = anrBoss(s, t);
   milestone(s, `${age(s)}세에 ${ag.n} A&R ${lead ? '팀장으로 들어갔다' : '담당자가 되었다'}.`);
   return `${ag.n} A&R팀에 ${ldAs(ldRkN(t))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.${boss ? ` ${lead ? '대표는' : '팀장은'} ${boss.name}.` : ''}` + tag;
@@ -728,41 +728,43 @@ function anrKey(t) { return 'ag:' + t.ag; }
 // 그 회사의 소속 가수 (회사 탭)
 function anrActs(s) {
   const t = s.tracks.anr; if (!anrOk(s, t)) return [];
-  const K = { solo: '솔로 가수', band: '밴드' };
-  return (waStkActs(s)[wcoSlot(anrKey(t)).n] || []).slice().sort((a, b) => npcFans(b) - npcFans(a)).map(n => `${n.n} (${K[n.f] || '그룹'}) · 팬 ${fmtFans(npcFans(n))} · 대표 컨셉 '${waSig(s, n)}'`);
+  const K = { solo: '솔로 가수', band: '밴드' }, D = s.w.C[anrKey(t)].dg || {};
+  return (waStkActs(s)[wcoSlot(anrKey(t)).n] || []).slice().sort((a, b) => npcFans(b) - npcFans(a)).map(n => `${n.n} (${K[n.f] || '그룹'}) · 팬 ${fmtFans(npcFans(n))} · 대표 컨셉 '${waSig(s, n)}'${D[n.id] && ldDvN(anrKey(t)) >= 2 ? ` · ${ldDvNm(anrKey(t), D[n.id])}` : ''}`);
 }
 function anrOk(s, t) { const k = anrKey(t), sl = typeof wcoSlot === 'function' && wOn(s) && wcoEnsure(s) ? wcoSlot(k) : null; return !!sl && warOn(sl) && !!s.w.C[k] && !wcoMine(s, k); }
 // 자리에 앉는다 (입사): 담당자는 빈자리, 없으면 곡을 가장 못 듣는 담당자가 회사를 나간 자리. v391: 팀장은 그 자리가 비었을 때만
 function anrSit(s, t) {
-  if (!anrOk(s, t)) { t.seat = 0; return; }
+  if (t.hd || !anrOk(s, t)) { t.seat = 0; return; }
   const k = anrKey(t), c = s.w.C[k], y = calY(s); t.seat = 0; warFix(s, k);
   const A = c.anr = c.anr || [];
+  if (t.lead && A[0] && ldSlots(k, 'al').some(g => !ldTop(s, k, g))) { t.dv = ldDvFree(s, k, 'al'); anrBack(s, k, A); } // v393: 다른 본부의 팀장 자리가 비었다 — 첫 칸 사람을 그 칸으로 (lead.js)
   if (t.lead && !A[0]) { if (!A.length) A.push(null); t.seat = 2; return; }
   t.lead = false; t.seat = 1;
   //   v389: 정원보다 사람이 많은 팀 (플레이어가 맡았다 돌려준 회사)에 들어가면 아무도 내보내지 않는다 — 빈자리만 정리 (넘친 동안은 새로 뽑지 않는다 — worldco.js warFix)
   if (A.filter(Boolean).length > (WAR.n[wcoSlot(k).t] || 0)) { for (let i = A.length - 1; i >= 1 && A.length > warCap(s, k); i--) if (!A[i]) A.splice(i, 1); return; }
   while (A.length > warCap(s, k)) {
     let i = A.findIndex((id, j) => j && !id); // 빈자리부터
-    if (i < 0) { i = 1; for (let j = 2; j < A.length; j++) if (warLv(s, A[j]) < warLv(s, A[i])) i = j; wcoOut(s, k, A, i, y, 'gone'); }
+    if (i < 0) { const M = A.map((id, j) => j).filter(j => j && A[j] !== c.al2 && A[j] !== c.al3); i = (M.length ? M : [A.length - 1]).reduce((a, j) => warLv(s, A[j]) < warLv(s, A[a]) ? j : a); wcoOut(s, k, A, i, y, 'gone'); } // v393: 다른 본부 팀장은 내보내지 않는다
     A.splice(i, 1);
   }
 }
+// 첫 칸 (팀장)에 앉은 세계 사람을 담당자 칸으로 옮긴다 — 다른 본부의 팀장 칸이 비어 있으면 그 본부 팀장으로 (v393 lead.js ldPtrPut)
+function anrBack(s, k, A) { const id = A[0]; A[0] = null; if (!id) return; let i = A.findIndex((z, j) => j && !z); if (i < 0) i = Math.max(1, A.length); warSit(s, k, i, s.w.P[id], s.w.P[id].ps[0]); ldPtrPut(s, k, 'al', id); }
 // 직책이 바뀌었으면 자리를 맞춘다: 승진은 빈 팀장 자리로 (v391 — 하던 저장처럼 누가 앉아 있으면 담당자로), 내려오면 담당자 한 자리로 가고 다음 팀장은 lead.js ldFix가 정한다
 function anrSync(s) {
-  const t = s.tracks && s.tracks.anr; if (!t || t.st !== 'active' || t.pk || !anrOk(s, t)) return;
+  const t = s.tracks && s.tracks.anr; if (!t || t.st !== 'active' || t.hd || t.pk || !anrOk(s, t)) return;
   if (!t.no) t.no = s.anrNo = (s.anrNo || 0) + 1;
   if (!t.seat) { anrSit(s, t); return; }
   const want = t.lead ? 2 : 1; if (t.seat === want) return;
   const k = anrKey(t), c = s.w.C[k], A = c.anr = c.anr || []; t.seat = want; if (want === 1) { warFix(s, k); anrBoss(s, t); return; }
-  const id = A[0]; if (!A.length) A.push(null); A[0] = null;
-  if (id) { let i = A.findIndex((z, j) => j && !z); if (i < 0) i = A.length; warSit(s, k, i, s.w.P[id], s.w.P[id].ps[0]); }
+  if (!A.length) A.push(null); anrBack(s, k, A);
   anrBoss(s, t); // 상사도 바로 (전 팀장 ↔ 대표)
 }
 // 회사를 나올 때 (퇴사 · 해고 · 계약 끝 · 폐업 · CEO로): 고르던 곡을 마치고 자리를 비운다
 function anrOff(s) { anrPkFlush(s); const t = s.tracks.anr; t.seat = 0; delete t.fire; delete t.wk; }
 // 상사: 담당자면 실제 팀장, 팀장이면 실제 대표 (바뀌면 따라간다)
 function anrBoss(s, t) {
-  const ld = t.seat ? t.seat === 2 : t.lead, W = !ld && AG[t.ag] && wOn(s) ? warTeam(s, t.ag) : null, p = ld ? agBoss(s, t.ag) : (W && W.lead && s.people[W.lead]) || null;
+  const ld = t.seat ? t.seat === 2 : t.lead, W = !ld && AG[t.ag] && wOn(s) ? warTeam(s, t.ag) : null, bi = W && ldMe(s, 'anr') ? ldNow(s, 'anr') : W && W.lead, p = ld ? agBoss(s, t.ag) : (bi && s.people[bi]) || null; // v393: 플레이어네 본부 팀장
   if (p && p.id !== t.boss) { t.boss = p.id; meetAt(s, p, `${t.agN} A&R팀`, 'anr'); } else if (!p) t.boss = null;
   return p;
 }
@@ -1021,6 +1023,7 @@ function startTrainer(s, d) {
   const old = s.tracks.trainer, lead = ldJoin(s, 'trainer', d, d.ag);
   const t = s.tracks.trainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: d.k, months: 0, cEnd: d.months, rep: empStartRep(s, 'trainer', lead), lead, jr: ldJrHire(s, 'trainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('trainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
   for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t));
+  ldMeFix(s, 'trainer', t); // v393: 본부
   coMeetJob(s, 'trainer'); // v390: 들어가자마자 트레이너 팀 동료를 만난다 (마케터 · 강사처럼 — 예전엔 다음 달)
   milestone(s, `${age(s)}세에 ${ag.n} ${josa(trFieldN(d.k) + (lead ? ' 팀장' : ''), '이가')} 되었다.`);
   return `${ag.n} ${trFieldN(d.k)}${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 연습생은 ${t.students.map(id => `${s.people[id].name}(${gN(s.people[id])})`).join(', ')}.` + tag;

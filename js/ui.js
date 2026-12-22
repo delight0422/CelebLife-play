@@ -3479,7 +3479,8 @@ function panelJob() {
     else (ORG_HEADS.test(r.h) || coOwn ? org : info).push(r);
   }
   // 그 일에서 함께 일하는 팀들 = 회사 직원 (피드백 28 · 29): 내가 그 팀 사람이면 '나'도 들어간다
-  for (const x of jobTeams(s, id)) org.push({ h: coTeamName(x.tk), items: coTeamItems(s, x.tk, x.me, x.lead) });
+  { let i = org.findIndex(r => !Array.isArray(r)); if (i < 0) i = org.length; for (const r of ldDvRows(s, id)) if (Array.isArray(r)) org.splice(i++, 0, r); else org.push(r); } // v393: 본부 · 본부장 (lead.js)
+  for (const x of jobTeams(s, id)) { const dv = ldDvPre(s, id, t).trim(), hd = LD_ALL.includes(id) && !!t.hd; if (!hd || !LD_KG[id]) org.push({ h: LD_KG[id] && dv ? `${coTeamName(x.tk).replace(/ (\S+)$/, ` ${dv} $1`)}` : coTeamName(x.tk), items: coTeamItems(s, x.tk, hd ? '' : x.me, x.lead) }); }
   if (SONG_JOBS.includes(id)) (GROUP_JOBS.includes(id) ? org : info).push({ h: '곡 컨셉 숙련도', bars: cmBars(s) });
   // v237: 업계 냉대 (game.js coldK) — 기간 · 숫자는 보여 주지 않는다
   if (coldK(s, id) > 0) info.push(['업계 분위기', '싸늘하다 · 갑자기 그만뒀던 일이 아직 잊히지 않았다']);

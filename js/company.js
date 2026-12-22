@@ -6217,10 +6217,10 @@ function hireLead(s, job) {
   if (!hireJobF(s, job)) return false; // v389: 맡을 수 없는 회사 종류
   //   v391: 팀장 자리가 비기를 기다리는 사람 (자격은 갖췄다 — lead.js)도 팀장급으로 본다
   const rd = typeof ldReady === 'function' && ldReady(s, job);
-  if (job === 'editor' || job === 'animator') return t.mode === 'emp' && (!!t.lead || rd);
-  return !!t.lead || rd;
+  if (job === 'editor' || job === 'animator') return t.mode === 'emp' && (!!t.lead || !!t.hd || rd);
+  return !!t.lead || !!t.hd || rd;
 }
-function hireRoleN(s, job) { const t = s.tracks[job]; return t.lead ? HIRE_ROLE[job] : { marketer: MK_TIERS[t.tier], anr: 'A&R 담당자', trainer: '트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
+function hireRoleN(s, job) { const t = s.tracks[job]; return t.hd ? '본부장' : t.lead ? HIRE_ROLE[job] : { marketer: MK_TIERS[t.tier], anr: 'A&R 담당자', trainer: '트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
 function hireTier(s, job) { const t = s.tracks[job]; return U.clamp((job === 'marketer' ? t.agT : job === 'animator' ? t.coTier : t.tier) || 1, 1, 3); }
 function hireJobOf(s) { return Object.keys(HIRE_JOBS).find(j => hireOK(s, j)) || null; }
 function hireOwnerN(s, t) { const o = t && t.hire && s.people[t.hire.owner]; return o ? o.name : '회장'; }
@@ -6247,7 +6247,7 @@ function ceoOfferMonth(s) {
   const job = hireJobOf(s); if (!job) return;
   //   v358: 볼록 곡선 (예전 일직선과 양 끝은 같게 — 사업 30이면 달마다 1.2%, 100이면 4%) × 성향 궁합 (세계 대표 뽑기와 같은 식 — 사용자 v358 ③ 답 2)
   const x = (L - 30) / 70, tier = hireTier(s, job);
-  if (!U.chance((0.012 + 0.028 * x * x) * HIRE_TIER_P[tier] * ceoOfferFit(s, job, tier))) return;
+  if (!U.chance((0.012 + 0.028 * x * x) * HIRE_TIER_P[tier] * ceoOfferFit(s, job, tier) * (s.tracks[job].hd ? LD.hd.ceo : 1))) return;
   s.cd.ceoOffer = s.t + HIRE_CD;
   queueEv(s, 'ceo_offer', 0, { job });
 }
@@ -6263,7 +6263,7 @@ E({
   title: (s, d) => `「${d.n}」 CEO 제의`,
   init(s, d) {
     const job = d.job;
-    if (trackOn(s, 'agency') || !hireOK(s, job)) { d.skip = true; return; }
+    if (trackOn(s, 'agency') || !hireOK(s, job)) { d.skip = true; if (d.hd) ldCeoNo(s, (s.tracks[job] || {}).agN); return; } // v393: 대표가 비어 온 제의 (lead.js ldCeoMe)
     const jt = s.tracks[job];
     d.f = hireJobF(s, job); d.n = jt.agN; d.tier = hireTier(s, job); d.role = hireRoleN(s, job); d.yrs = Math.floor(hireMonthsAt(s, job) / 12);
     // 소형 회사 (v171): 창업자가 일선에서 물러나며 대신 맡긴다. 망해서라기보다 쉬고 싶어서라 사정이 덜 나쁘다
@@ -6288,20 +6288,20 @@ E({
   text: (s, d) => {
     const o = s.people[d.owner], on = o ? o.name : '회장', ow = d.keep ? (d.fd === false ? '대표' : '창업자') : '회장';
     const head = d.keep ? `${d.fd === false ? `「${d.n}」 ` : `${josa(`「${d.n}」`, '을를')} 세운 `}${on} 대표가 따로 보자고 했다.\n"이제 일선에서 물러나 좀 쉬려고 하네. 회사를 자네가 대신 맡아 주게. ${d.yrs}년 동안 지켜봤는데 믿을 만하더군."`
-      : `「${d.n}」 회장 ${josa(on, '이가')} 따로 보자고 했다.\n"우리 회사 CEO를 맡아 주게. ${d.yrs}년 동안 ${josa(d.role, '으로')} 일하는 걸 쭉 지켜봤네."`;
+      : `「${d.n}」 회장 ${josa(on, '이가')} 따로 보자고 했다.\n"${typeof d.hd === 'string' ? `${d.hd} 대표가 물러났네. ` : ''}우리 회사 CEO를 맡아 주게. ${d.yrs}년 동안 ${josa(d.role, '으로')} 일하는 걸 쭉 지켜봤네."`;
     return `${head}\n\n${TIER_N[d.tier]} ${CO_TYPE_N[d.f]}${WCO_TD[d.ctd] ? ` · ${WCO_TD[d.ctd]}` : ''} · ${(d.keep ? HIRE_COND_KEEP : HIRE_COND)[d.cond].replace('창업자', ow)}\n\n· 회사 일(오디션 · 데뷔 · 앨범 · 직원 · 영업 · 작품 기획)은 내 회사처럼 모두 내가 정한다\n· ${d.keep ? `회사는 여전히 ${ow} 것이라 자본금도 ${ow} 돈이다` : '자본금은 회장 돈이다'}. 내 돈을 넣거나 꺼낼 수 없고, 자회사도 세울 수 없다\n· 월급 ${fmtWon(d.sal)} · 3년 계약\n· ${josa(ow, '이가')} 바라는 것: ${hireDirGoalN(d.dir, d.keep, d.f)}\n· 해마다 1월에 목표를 이루면 월급 ${HIRE_BONUS_M}개월치 보너스, 두 해 연속 못 미치면 물러나야 한다\n· 3년 동안 목표를 이룬 해가 절반을 넘으면 재계약을 제안받는다\n· 맡으면 지금 하는 ${d.role} 일은 그만둔다`;
   },
   ch: (s, d) => {
     const w = hireBlock(s, d.job);
     return [{ t: 'CEO를 맡는다', ok: () => !w && !trackOn(s, 'agency') && hireLead(s, d.job), h: w || `지금 하는 ${d.role} 일은 그만둔다`, f: s => hireStart(s, d) },
-      { t: '거절한다', f: () => `「${d.n}」 CEO 제의를 거절했다.` }];
+      { t: '거절한다', f: s => { if (d.hd) ldCeoNo(s, d.n); return `「${d.n}」 CEO 제의를 거절했다.`; } }];
   },
 });
 function hireLeaveJob(s, job) {
   const t = s.tracks[job], n = t.agN;
   if (job === 'editor' || job === 'animator') {
     const role = hireRoleN(s, job); t.hist = (t.hist || []).concat(`${n} ${job === 'editor' ? '편집팀' : '작화팀'} (CEO로)`);
-    t.mode = 'free'; t.lead = false; t.cEnd = null; t.sal = 0; t.agN = ''; if (job === 'editor') t.mcn = null;
+    t.mode = 'free'; t.lead = false; delete t.hd; t.cEnd = null; t.sal = 0; t.agN = ''; if (job === 'editor') t.mcn = null;
     t.st = 'ended'; t.endNote = `${n} ${role} (CEO로)`;
     return;
   }

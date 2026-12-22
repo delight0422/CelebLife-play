@@ -69,7 +69,7 @@ function srNow(s, x, L) {
   const r = L.r, o = [];
   if (r.st === 2) return '세상을 떠남' + (r.dy ? ` (${r.dy}년)` : '');
   if (!L.pool && r.sct && schOn(s) && s.w.S[r.sct]) o.push(`${s.w.S[r.sct].n} 선생님 (${srSkN(r.sck)})`);
-  if (!L.pool && r.ag && r.tk && AG[r.ag]) o.push(`${AG[r.ag].n} ${srSkN(r.tk)} 트레이너${wcoOn(s) && (s.w.C['ag:' + r.ag] || {}).trl === r.id ? ' 팀장' : ''}`);
+  if (!L.pool && r.ag && r.tk && AG[r.ag]) o.push(`${AG[r.ag].n} ${srSkN(r.tk)} 트레이너${wcoOn(s) && ['trl', 'tr2', 'tr3'].some(x => (s.w.C['ag:' + r.ag] || {})[x] === r.id) ? ' 팀장' : ''}`);
   if (!L.pool && r.ij != null) o.push(`학원 ${srSkN(r.ik)} 강사`);
   if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(MS_J[r.sj].nw ? MS_J[r.sj].n : `${MS_J[r.sj].n} (참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
   //   v324: 맡은 자리 (매니저 · 기획사 대표 · 회장)

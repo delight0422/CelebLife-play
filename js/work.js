@@ -220,7 +220,8 @@ function jobTeams(s, id) {
 // 팀 사람 목록 (직업 창): 내가 이 팀에 있으면 '나'도 넣는다. v391: 팀장은 한 명 (내가 팀장이면 팀장 칸이 비어 있다 — lead.js. '선임'은 없앴다)
 // v177: 사람마다 배너 ({ who, t, sub } → infoTable이 배너로 그린다)
 function coTeamItems(s, tk, meSk, meLead) {
-  const c = coTeamRec(s, tk); if (!c) return [];
+  let c = coTeamRec(s, tk); if (!c) return [];
+  c = typeof ldDvTeam === 'function' && ldDvTeam(s, tk, c) || c; // v393: 플레이어네 본부 사람만 (lead.js)
   //   v390: 합친 팀 (세계 회사의 실제 직원 — worldco.js wcoTeamRec)은 세계 직함 (마케팅 팀장 · 마케터 · 캐스팅 디렉터 · 원장 · 분야 트레이너), 내 회사 직원이면 그 일의 특기 (예전엔 coSk가 없어 '편집'으로 나왔다)
   const W = typeof wcoTmOf === 'function' ? wcoTmOf(s, tk) : null, d = coTeamDef(tk);
   const skOf = p => p.coSk || (p.co ? (p.co.job === 'trainer' ? teachSk(p.co.k) : { mkt: 'biz', cast: 'scout', anr: 'scout' }[p.co.job]) : null) || (d && d.roles[0][1]) || 'edit';

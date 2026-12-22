@@ -1023,7 +1023,7 @@ const CO_CLOSE = {
   marketer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '일자리를 잃었다.'; }, // v390: 경력은 leaveEmp가 적는다
   translator: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '프리랜서 번역가로 돌아갔다.'; }, // v250 (leaveEmp → translator.js tlLeave)
   producer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '프리랜서 프로듀서로 일을 이어 간다.'; },
-  editor: (s, t, n) => { t.hist = (t.hist || []).concat(`${n} 편집팀 (회사 폐업)`); Object.assign(t, { mode: 'free', agN: '', lead: false, mcn: null }); return '프리랜서 편집자로 돌아갔다.'; },
+  editor: (s, t, n) => { t.hist = (t.hist || []).concat(`${n} 편집팀 (회사 폐업)`); Object.assign(t, { mode: 'free', agN: '', lead: false, mcn: null }); delete t.hd; return '프리랜서 편집자로 돌아갔다.'; },
   director: (s, t, n) => { if (t.mode === 'excl') { dirGoFree(s, '회사 폐업'); return '프리랜서 감독이 됐다.'; } coLeaveHist(t, `${n} 연출부`, '회사 폐업'); Object.assign(t, { mode: 'indie', co: '', sal: 0 }); return '혼자 단편영화부터 다시 시작한다.'; },
   animator: s => { anLeave(s, '회사 폐업'); return '프리랜서 애니메이터로 돌아갔다.'; },
   adir: (s, t, n) => { coLeaveHist(t, `${n} 연출부`, '회사 폐업'); Object.assign(t, { mode: 'indie', co: '', sal: 0 }); return '혼자 단편 애니부터 다시 시작한다.'; },

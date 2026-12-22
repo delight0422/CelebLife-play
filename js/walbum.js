@@ -230,7 +230,7 @@ function waStkMonth(s) {
   for (const k of U.shuffle(waStkCos(s))) {
     warFix(s, k);
     waStkRun(s, k, M[wcoSlot(k).n] || [], s.t);
-    if (!(s.w.C[k].anr || [])[0]) ldSeek(s, k, 'al'); // v391: 빈 팀장 자리 — 다른 회사 A&R 팀장 스카우트 (lead.js)
+    for (const g of ldSlots(k, 'al')) if (!ldTop(s, k, g) && !ldHold(s, k, g)) ldSeek(s, k, g); // v391: 빈 팀장 자리 — 다른 회사 A&R 팀장 스카우트 (lead.js) · v393: 본부마다
     const A = s.w.C[k].anr || [], N = warCap(s, k), h = warMe(s, k) === 2 || ldHold(s, k, 'al') || ldOpen(s, k, 'al');
     if (A.length < N || A.some((id, i) => !id && !(h && !i))) warFill(s, k, y, P = P || wcoPool(s, y), false); // 빈자리는 그달 일을 마친 뒤 (새 사람은 다음 달부터)
   }
@@ -334,6 +334,7 @@ function waRelease(s, n, cb) {
   if (n.a0 && R.gp && R.gp.k === 'first') R.gp = { k: 'ok', m: 1, mf: 1 }; // 앞선 앨범을 모른다
   // 팬: 는 쪽에는 소속사 크기 배수 (NPC_FAN.gu), 주는 쪽은 예전 그대로 (NPC_FAN.g)
   const raw = fanGainRaw(sc, x, 1, starCap(n.st != null ? n.st : NPC_FAN.star, 'kr')) * m / NPC_F[n.f].act, G = myAlbGain(R, Math.round(raw > 0 ? raw * NPC_FAN.gu * tierFanM(a.t) : raw * NPC_FAN.g)), d = { gain: A.db ? Math.max(G.g, U.int(150, 800)) : G.g };
+  if (n.hp) { if (d.gain > 0 && A.ag === n.hp.k) d.gain = Math.round(d.gain * (1 + n.hp.v)); delete n.hp; } // v393: 본부장인 플레이어가 힘을 실은 가수 (lead.js hd_meet)
   myAlbFlop(R, d, F0);
   npcSetFans(n, F0 + d.gain);
   const al = Math.round(mktNpcAlb(n, rl.pu) * myAlbSaleM(R) * (band && !a.k ? BAND_INDIE_M : 1));
