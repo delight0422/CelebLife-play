@@ -3799,7 +3799,8 @@ function coMcnPool(s, t, own) {
   });
 }
 function coMcnScout(s, t, want, own) {
-  const pool = U.shuffle(coMcnPool(s, t, own)), eye = coHHc(coMFindB(s));
+  const HL = pvMcL(s, t), pool = U.shuffle(coMcnPool(s, t, own)), eye = coHHc(coMFindB(s));
+  if (HL.length) { const W = new Map(pool.map(r => [r, Math.pow(Math.random(), 1 / Math.max(0.05, pvMcA(HL, mktBSubs(s, r.id) || 0)))])); pool.sort((a, b) => W.get(a) - W.get(b)); } // v397: 영입 방향 (뒤에서부터 고른다 — 무게가 큰 쪽이 뒤로)
   const picked = own ? pool.filter(r => r.yc[4] === own).slice(0, want) : [];
   const rest = pool.filter(r => !picked.includes(r));
   while (picked.length < want && rest.length) {
@@ -3842,7 +3843,7 @@ E({
   },
   cond: s => coOn(s),
   init(s, d) {
-    const F = coMFind(s), want = U.int(4, 6) + (F ? (lv(F, 'scout') >= 60 ? 2 : 1) : 0);
+    const F = coMFind(s), want = Math.max(2, U.int(4, 6) + (F ? (lv(F, 'scout') >= 60 ? 2 : 1) : 0) + pvMcN(pvMcL(s, coT(s)))); // v397: 신인 여럿이면 한 명 더, 큰 크리에이터면 둘 덜
     const known = new Set(Object.keys(s.people));
     d.ids = coMcnScout(s, coT(s), want).map(x => x.id);
     d.fresh = d.ids.filter(id => !known.has(id));
@@ -3883,20 +3884,21 @@ E({
 // 분야 평판을 올린다 (그 분야에서 활동하는 사람이 많을수록 하나하나로는 덜 오른다)
 function coVRepF(t, f, v) { if (t.f[f]) t.f[f].rep = Math.min(100, t.f[f].rep + v); }
 // 편집자: 한 명이 크리에이터 CO_ED_PER명까지 맡는다. 편집 실력이 좋을수록 채널이 더 큰다
-function coMcnBoost(s, t) {
+// v397: 편집자 한 명이 다섯 채널을 맡는다 — '채널 키우기' 크리에이터부터 (policy.js pvEdSet). ed: 그 채널에 편집자가 붙었나 (없으면 회사 평균 — 화면)
+function coMcnBoost(s, t, ed) {
   const eds = coStaff(s, 'edit', 'mcn'), n = coCrs(s).length;
   const cov = n ? Math.min(1, eds.length * CO_ED_PER / n) : 0, q = eds.length ? eds.reduce((a, x) => a + lv(x, 'edit'), 0) / eds.length : 0;
-  return MCN_HELP.grow[coTier(t, 'mcn')] + cov * U.clamp((q - 30) / 8, 0, 3) * coEditRm(t); // v366: 편집실이 있으면 편집 몫 1.1배
+  return MCN_HELP.grow[coTier(t, 'mcn')] + (ed == null ? cov : ed ? 1 : 0) * U.clamp((q - 30) / 8, 0, 3) * coEditRm(t); // v366: 편집실이 있으면 편집 몫 1.1배
 }
 function coMcnMonth(s, t, sales) {
-  const L = coCrs(s), mult = Math.pow(10, coMcnBoost(s, t) / 24);
-  let rev = 0, sum = 0;
+  const L = coCrs(s), ES = pvEdSet(s), MU = [0, 1].map(i => Math.pow(10, coMcnBoost(s, t, i) / 24));
+  let rev = 0, sum = 0, ads = 0;
   for (const x of L) {
     //   v340: 개인세 버튜버 상한 225만 (market.js MKB.vcap — 기업세 한국 300만보다 낮게)
-    const y = x.yt, cap = y.mode === 'vt' ? MKB.vcap.kr : 2e7, tg = Math.min(cap, y.tg * mult), b = y.subs;
-    y.subs = b < tg ? b + Math.round((tg - b) * U.fl(0.02, 0.05) + U.int(5, 30)) : Math.round(b * U.fl(0.985, 1));
+    const y = x.yt, cap = y.mode === 'vt' ? MKB.vcap.kr : 2e7, tg = Math.min(cap, y.tg * MU[ES.has(x.id) ? 1 : 0]), b = y.subs;
+    y.subs = b < tg ? b + Math.round((tg - b) * U.fl(0.02, 0.05) * pvM(x.co, 'gr') + U.int(5, 30)) : Math.round(b * U.fl(0.985, 1));
     if (y.mode === 'vt' && pAge(s, x) > 36) y.subs = Math.round(y.subs * vtAgeFade(pAge(s, x)));
-    y.peak = Math.max(y.peak || 0, y.subs); sum += y.subs;
+    y.peak = Math.max(y.peak || 0, y.subs); sum += y.subs; ads += y.subs * pvM(x.co, 'ad'); // v397: 광고 영업 방침
     rev += mcnCrRev(x) * x.co.cut; ernAdd(s, x, mcnCrRev(x) * (1 - x.co.cut)); // v259: 크리에이터 본인 몫을 그 사람에게 적는다 (person.js)
     if (b < 1e6 && y.subs >= 1e6) { milestone(s, `${age(s)}세에 우리 회사 크리에이터 ${josa(mcnCrName(x), '이가')} 구독자 100만 명을 넘었다.`); coVRepF(t, 'mcn', 1.5); }
     else if (b < 1e5 && y.subs >= 1e5) { addLog(s, `우리 회사 크리에이터 ${josa(mcnCrName(x), '이가')} 구독자 10만 명을 넘었다.`, 'good'); coVRepF(t, 'mcn', 0.5); }
@@ -3904,7 +3906,7 @@ function coMcnMonth(s, t, sales) {
   }
   if (rev > 0) coIn(t, rev, '크리에이터 수익 몫', 'mcn');
   // 광고 영업 수수료: 소속 크리에이터 구독자가 많을수록 (대표가 영업을 하면 더)
-  if (sum > 0) coIn(t, sum * CO_MADS * (sales ? coSalesM(s, 1.5) : 1), '광고 영업 수수료', 'mcn');
+  if (sum > 0) coIn(t, ads * CO_MADS * (sales ? coSalesM(s, 1.5) : 1), '광고 영업 수수료', 'mcn');
   // 대표 등급에는 가장 큰 크리에이터 구독자의 30%와 소속 크리에이터 구독자 합의 5% 중 큰 쪽을 센다
   t.peakF = Math.max(t.peakF, Math.round(Math.max(0, ...L.map(x => x.yt.subs)) * 0.3), Math.round(sum * 0.05));
 }
@@ -3919,7 +3921,7 @@ function coMcnYear(s, t) {
 }
 // 계약 만료: 크리에이터가 남을지 정한다 (회사 몫을 낮춰 붙잡을 수 있다)
 // v385: 설득이 좋으면 더 남는다 (v395: 본부장 — 없으면 대표) (설득 곡선 × 28%p — 예전엔 헤드헌터)
-function coMcnStay(s, t, x, cut) { const g = x.yt.subs / Math.max(1, x.co.subs0); return U.clamp(0.35 + U.clamp((g - 1) * 0.5, -0.3, 0.35) + coTier(t, 'mcn') * 0.08 + t.f.mcn.rep / 200 - (cut - 0.2) * 1.5 - Math.max(0, Math.log10(x.yt.subs) - 5.5) * 0.35 + 0.28 * coPers(s, 'mcn'), 0.05, 0.95); }
+function coMcnStay(s, t, x, cut) { const g = x.yt.subs / Math.max(1, x.co.subs0); return U.clamp(0.35 + U.clamp((g - 1) * 0.5, -0.3, 0.35) + coTier(t, 'mcn') * 0.08 + t.f.mcn.rep / 200 - (cut - 0.2) * 1.5 - Math.max(0, Math.log10(x.yt.subs) - 5.5) * 0.35 + 0.28 * coPers(s, 'mcn') + cpTrP(x.co), 0.05, 0.95); } // v397: 회사와의 사이 (방침 수정 요청)
 function coMcnRelease(s, t, x, to) { t.crs = t.crs.filter(id => id !== x.id); x.co = null; coMcnMove(s, x, to); }
 E({
   id: 'co_mrenew', cat: 'MCN', title: (s, d) => `${mcnCrName(s.people[d.id] || { yt: { ch: '' } })} 계약 만료`, tag: 'career',
@@ -3940,7 +3942,7 @@ function coMcnCollWhy(s, t) { return t.mcollT > s.t ? `${t.mcollT - s.t}개월 �
 function coMcnCollab(s, t) { return ledWrap(s, ledCT(t, 'mcn'), '합동 콘텐츠', () => coMcnCollab0(s, t)); }
 function coMcnCollab0(s, t) {
   const L = coCrs(s); t.mcollT = s.t + 6; coOut(t, CO_MCOLLAB, '합동 콘텐츠', 'mcn');
-  let g = 0; for (const x of L) { const b = x.yt.subs; x.yt.subs = Math.round(b * U.fl(1.03, 1.08)); x.yt.tg = Math.round(x.yt.tg * U.fl(1.01, 1.03)); g += x.yt.subs - b; }
+  let g = 0; for (const x of L) { const b = x.yt.subs; x.yt.subs = Math.round(b * (1 + U.fl(0.03, 0.08) * pvM(x.co, 'co'))); x.yt.tg = Math.round(x.yt.tg * U.fl(1.01, 1.03)); g += x.yt.subs - b; }
   coVRepF(t, 'mcn', 0.5);
   return `「${coFName(t, 'mcn')}」 크리에이터 ${L.length}명이 함께하는 합동 콘텐츠를 냈다. 구독자 합 ${sgnFans(g)}.`;
 }
@@ -3951,7 +3953,7 @@ function coMcnGoods(s, t) { return ledWrap(s, ledCT(t, 'mcn'), '크리에이터 
 function coMcnGoods0(s, t) {
   const B = coMcnBig(s), cost = coMcnGoodsCost(s); t.mgoodsT = s.t + 12; coOut(t, cost, '굿즈 제작비', 'mcn');
   let u = 0, inc = 0; const mk = 1 + 0.3 * coMkc(s, 'mcn');
-  for (const x of B) { const n = Math.round(mcnGoodsUnits(x.yt.subs, x.yt.mode === 'vt') * mk); u += n; inc += n * MCN_GOODS_PER * x.co.cut; }
+  for (const x of B) { const n = Math.round(mcnGoodsUnits(x.yt.subs, x.yt.mode === 'vt') * mk * pvM(x.co, 'gd')); u += n; inc += n * MCN_GOODS_PER * x.co.cut; }
   coIn(t, Math.round(inc), '굿즈 판매', 'mcn');
   return ''; // v209: 굿즈는 기록 없이 결산표 숫자로만
 }
@@ -3974,7 +3976,7 @@ E({
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), [['ch', '채널'], ['kind', '종류'], ['n', '이름'], ['a', '나이'], ['subs', '구독자'], ['cut', '회사 몫']], '이 크리에이터의 행사를 연다'); },
   ch: s => { const t = coT(s); return coMcnBig(s).sort((a, b) => b.yt.subs - a.yt.subs).slice(0, 6).map(x => ({ pid: x.id, row: Object.assign(pplCells(s, x, null, []), { ch: [x.yt.ch, mcnCrName(x)], kind: [x.yt.mode, x.yt.mode === 'vt' ? '버튜버' : '스트리머'], subs: [x.yt.subs, fmtFans(x.yt.subs)], cut: [x.co.cut, pctN(x.co.cut)] }), t: `${mcnCrName(x)} · 구독자 ${fmtFans(x.yt.subs)}`, h: `회사 몫 ${pctN(x.co.cut)}`, f: s => {
     t.meventT = s.t + 6;
-    const r = mcnEventRoll(x.yt.subs, 1), gain = Math.round(x.yt.subs * U.fl(0.01, 0.03));
+    const r = mcnEventRoll(x.yt.subs, pvM(x.co, 'gd')), gain = Math.round(x.yt.subs * U.fl(0.01, 0.03));
     x.yt.subs += gain; x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); coVRepF(t, 'mcn', 0.3);
     if (r.net > 0) { const inc = Math.round(r.net * x.co.cut); coIn(t, inc, '개인 행사', 'mcn'); return `${mcnCrName(x)} 팬미팅에 ${r.n.toLocaleString()}명이 왔다. 표 매출 ${fmtWon(r.gross)} · 대관·진행 ${fmtWon(r.cost)} · 회사 몫 ${fmtWon(inc)}. 구독자 ${sgnFans(gain)}.`; }
     coOut(t, -r.net, '개인 행사', 'mcn');
@@ -5154,7 +5156,7 @@ function coRoomActs(s, t, b, R) {
     A.push(...coPicks(s, t));
   } else if (on('ceo') && coBld(t, b) === b && !coCeo(t, b)) A.push({ emo: '🚚', t: '사옥 이사', h: '다른 규모의 사옥으로 옮긴다 · 방은 같은 자리에 그대로 옮긴다', ok: true, btn: '사옥 고르기', run: s => { fireEvent(s, 'co_bld_move', { b }); return ''; } });
   if (on('meet')) {
-    for (const f of fs) { const r = cbCoRow(s, t, f); if (r) A.push(r); } // v396: 활동 계획표
+    for (const f of fs) { const r = cbCoRow(s, t, f) || pvCoRow(s, t, f); if (r) A.push(r); } // v396: 활동 계획표
     for (const g of GS) if (g.kind !== 'vt' && coCbManual(s, t, g) && !(cpGOn(g) && g.cp)) { const a = coCbAct(s, t, g); A.push(Object.assign({}, a, { t: `「${g.name}」 ${a.t}` })); }
     if (fs.includes('music')) A.push(coProjAct(s, t));
     if (fs.includes('video') && typeof coVWhy === 'function') { const w = coVWhy(s, t); A.push({ now: !w && !coBusy(t.vw), emo: '🎬', t: '작품 기획 회의', h: '새 작품을 기획한다', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'co_vplan', {}); return ''; } }); }
@@ -5266,7 +5268,7 @@ function coTabGrp(s, t, f) {
       { h: '최근 곡', items: s.works.filter(w => w.type === '밴드 싱글').slice(-5).reverse().map(w => `${w.y} 「${w.title}」${w.note ? ' · ' + w.note : ''}`) }]);
     h += `<div class="ap-row"><button class="btn sm" data-job="band" data-from="company">🎸 밴드 창 열기</button></div>`;
   }
-  { const r = cbCoRow(s, t, f || 'music'); if (r) h += actRow(r); } // v396: 활동 계획표
+  { const r = cbCoRow(s, t, f || 'music') || pvCoRow(s, t, f); if (r) h += actRow(r); } // v396: 활동 계획표
   if (t.f.music && (!f || f === 'music')) h += actRow(coProjAct(s, t));
   // v261: 레이블 — 영입 후보 · 합동 공연 (label.js)
   if (f === 'label' && typeof lbTabActs === 'function') h += lbTabActs(s, t).map(actRow).join('');
@@ -5447,7 +5449,7 @@ function coCrActs(s, t) {
   const AU = coAuto(t), au = AU.on.mcn;
   return [{ now: !w, chip: '영입 제안 가능', t: '영입 제안 보내기', h: `크리에이터 ${L.length}명 · 3개월에 한 번${au ? ` · 자동: 회사 몫 ${pctN(au)}로 제안` : ''}`, why: w, opts: [
     { btn: '보내기', on: true, ok: !w, run: s => { fireEvent(s, 'co_mpick', {}); return ''; } },
-    { btn: au ? '🔁 자동 켜짐' : '🔁 자동', on: !!au, ok: true, run: () => { AU.on.mcn = au ? 0 : CO_MCN_CUTS[1]; return ''; } }] }].concat(coMcnActs(s, t));
+    { btn: au ? '🔁 자동 켜짐' : '🔁 자동', on: !!au, ok: true, run: () => { AU.on.mcn = au ? 0 : CO_MCN_CUTS[1]; return ''; } }] }].concat(pvCoRow(s, t, 'mcn') || [], coMcnActs(s, t)); // v397: 활동 방침
 }
 function coTabCr(s, t) {
   const L = coCrs(s), A = coCrActs(s, t);
@@ -6022,7 +6024,9 @@ function ceoChoose(s, t, f, C) {
       const nar = ok => { const J = I.filter(i => ok(ms[i])); if (J.length) I = J; };
       if (id === 'co_asrc' && typeof WCO_IP !== 'undefined') { const lic = U.chance(Math.min(0.9, WCO_IP.anime * ceoTdM(s, C, f, 'ip'))); nar(m => !!m.src === lic); }
       const tg = s.trendTV ? (an ? s.trendTV.anime : s.trendTV.drama) : null;
-      if (tg && U.chance(Math.min(0.9, (an ? 0.4 : 0.3) * ceoTdM(s, C, f, 'tp')))) nar(m => m.genre === tg);
+      //   v397: 그 본부의 올해 장르 방침 (policy.js) — 유행을 더 자주 · 유행은 빼고 · 고정한 장르
+      const gv = pvV(pvPjH(s, P), 'g'); if (gv === 'fx') nar(m => m.genre === pvPjH(s, P).plc.v.fg); else if (gv === 'nw') nar(m => m.genre !== tg);
+      else if (tg && U.chance(Math.min(0.9, (an ? 0.4 : 0.3) * ceoTdM(s, C, f, 'tp') * (gv === 'td' ? PV.pd.td : 1)))) nar(m => m.genre === tg);
     }
     I.forEach(i => { const m = ms[i], g = GRADE_W.q.indexOf(grade5(v, m.q, 'q', 'script')), x = (sm ? g * 10 : 0) + (id !== 'co_vscript' && m.fans ? coASrcHype({ src: { fans: m.fans } }) * 5 : 0) - (m.price > mo * 0.15 ? 50 : 0) + U.fl(0, sm ? 3 : 30); if (x > bs) { bs = x; bi = i; } });
     if (!ceoPickI(s, bi)) ceoFirstOk(s); return;
@@ -6063,9 +6067,9 @@ function ceoChoose(s, t, f, C) {
   }
   //   v359: 낼 수 있는 규모 가운데 세계 제작사와 같은 무게 (규모와 회사 크기의 궁합 WCO_LV × 성향 WCO_TDB.lv — worldco.js wcoProdPick)로 고른다. 성향을 모르면 예전처럼
   if (id === 'co_vbud') {
-    const P = d.P, V = coPK(P), up = coVUpfront(P), tr = coTier(t, coPF(P)), T = ceoTd(s, C) && WCO_TDB.lv[ceoTd(s, C)]; let l = 0;
+    const P = d.P, V = coPK(P), up = coVUpfront(P), tr = coTier(t, coPF(P)), T = ceoTd(s, C) && WCO_TDB.lv[ceoTd(s, C)], H = pvPjH(s, P); let l = 0; // v397: 올해 제작비 방침도 (policy.js pvLvW)
     for (let k = 0; k <= tr; k++) if (mo > up + V.bud[k] * (C.dir === 'profit' ? 1.2 : 0.7)) l = k;
-    if (T) { const O = []; for (let k = 0; k <= l; k++) O.push(k); l = U.wpick(O, k => (WCO_LV[k] ? WCO_LV[k][tr] || 0.05 : 0.05) * T[k]); } else if (!sm) l = U.int(0, l);
+    if (T) { const O = []; for (let k = 0; k <= l; k++) O.push(k); l = U.wpick(O, k => (WCO_LV[k] ? WCO_LV[k][tr] || 0.05 : 0.05) * T[k] * pvLvW(H, k)); } else if (!sm) l = U.int(0, l);
     if (!ceoPickI(s, l)) ceoFirstOk(s); return;
   }
   //   v349: 그때 자리가 다 찬 곳 · 막힌 곳 (거절 · 마케터 · 자본금)은 빼고 고른다 (ok). 고를 곳이 없으면 공개를 미루고, 그래도 없으면 접는다 (먼저 만들기는 고르지 않는다 — 예전처럼 다 거절당하면 접는다)

@@ -79,7 +79,7 @@ function wbStart(s, id, o = {}) {
   if (!old.months && !(old.hist || []).length) milestone(s, `${age(s)}세에 ${WB[id].sn} ${id === 'webtoon' ? '그리기' : '쓰기'}를 시작했다.`);
   return s.tracks[id];
 }
-function wbLeaveCp(t) { t.cp = null; t.cpN = ''; t.cut = 0; t.cpEnd = 0; }
+function wbLeaveCp(t) { delete t.plc; t.cp = null; t.cpN = ''; t.cut = 0; t.cpEnd = 0; }
 
 for (const id of WB_IDS) {
   const W = WB[id];
@@ -101,7 +101,7 @@ for (const id of WB_IDS) {
     cLeft(s, t) { return t.st === 'active' && t.cp ? t.cpEnd - t.months : null; },
     mainSk() { return id === 'webtoon' ? 'art' : 'script'; },
     info(s, t) {
-      const w = t.w, R = [['소속', t.cp ? `${t.cpN} (${agTag(AG[t.cp])} CP사) · CP 몫 ${pctN(t.cut)}` : '없음'], ['등급', W.tiers[t.tier]]];
+      const w = t.w, R = [['소속', t.cp ? `${t.cpN} (${agTag(AG[t.cp])} CP사) · CP 몫 ${pctN(t.cut)}` : '없음'], ...pvInfo(s, id), ['등급', W.tiers[t.tier]]];
       R.push(['연재 중', w ? `「${w.title}」 · ${w.g} · ${w.pro ? `${w.plat} 정식 연재` : W.free} · ${w.ep}화 · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w, s) : ''}` : '없음']);
       //   v339: 같은 플랫폼의 실제 연재작들 (위 셋 + 내 자리)
       if (w && w.pro && wbLive(s, id, w)) R.push(['플랫폼 순위', mktWTopLine(s, id, w)]);
@@ -154,7 +154,9 @@ function wbMonth(s, id, t) {
     practice(s, p, 'direct', (id === 'webtoon' ? 0.5 : 0.3) * n);
   }
   // 예전에 완결한 인기작에도 가끔 판권 제안이 온다
-  if (!hasQ(s, 'wb_ip') && U.chance(0.004)) { const L = (t.list || []).filter(x => x.peak >= WB_IP_MIN && (x.ips || []).length < 4); if (L.length) queueEv(s, 'wb_ip', 0, { id, wid: U.pick(L).id }); }
+  //   v397: CP사의 완결작 판권 방침 — 웹툰화 · 해외 번역은 회사가 영업해 온다 (업계 작가와 같은 가능성 — policy.js PV.rt)
+  { const ip = t.cp && pvV(t, 'ip'), R = PV.rt[ip], ck = ip === 't' ? '웹툰' : '해외 번역'; if (R && (ip === 'f' || id === 'webnovel') && !hasQ(s, 'wb_ip') && U.chance(R[0])) { const L = (t.list || []).filter(x => x.end === 'done' && x.peak >= WB_IP_MIN && !(x.ips || []).includes(ck)); if (L.length) queueEv(s, 'wb_ip', 0, { id, wid: U.pick(L).id, ck }); } }
+  if (!hasQ(s, 'wb_ip') && U.chance(0.004)) { const L = (t.list || []).filter(x => x.peak >= WB_IP_MIN && (x.ips || []).filter(k => WB_IP[k] && WB_IP[k].by !== 'cp').length < 4); if (L.length) queueEv(s, 'wb_ip', 0, { id, wid: U.pick(L).id }); }
   const w = t.w;
   if (!w) return;
   // 군 복무 중에는 휴재한다 (연재는 끊기지 않고 독자만 조금씩 빠진다)
@@ -213,8 +215,8 @@ E({
   init(s, d) { if (!trackOn(s, d.id) || s.tracks[d.id].w) d.skip = true; },
   text: (s, d) => { const t = s.tracks[d.id], W = WB[d.id]; return `${d.after ? '연재를 마쳤다. ' : ''}${d.pro ? `${d.plat}에서 정식 연재할 ` : '다음 '}${W.sn}은 어떤 장르로 할까?${t.cp && !d.pro ? ` ${t.cpN}에서 연재처를 잡아 준다.` : ''}`; },
   ch: (s, d) => {
-    const k = WB[d.id].mkey, tr = wbTrend(s);
-    const C = ANIME_TRENDS.map((g, i) => [g, aniMGet(s, k, g), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([g]) => ({ t: g, tr: g === tr, h: `장르 숙련도 ${gauge(aniMGet(s, k, g))}`, f: s => { fireEvent(s, 'wb_title', { id: d.id, g, pro: d.pro, plat: d.plat }); return ''; } }));
+    const k = WB[d.id].mkey, tr = wbTrend(s), t0 = s.tracks[d.id], L0 = (t0.list || []).filter(x => x.end === 'done'), lg = L0.length ? L0[L0.length - 1].g : null, pg = t0.cp && pvV(t0, 'g'), rg = pg === 'td' ? [tr] : pg === 'sm' ? [lg] : pg === 'nw' ? ANIME_TRENDS.filter(x => x !== lg && x !== tr && aniMGet(s, k, x) < 20) : []; // v397: CP사의 장르 방침
+    const C = ANIME_TRENDS.map((g, i) => [g, aniMGet(s, k, g), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([g]) => ({ t: g, tr: g === tr, h: `장르 숙련도 ${gauge(aniMGet(s, k, g))}${rg.includes(g) ? ' · 회사 추천' : ''}`, f: s => { fireEvent(s, 'wb_title', { id: d.id, g, pro: d.pro, plat: d.plat }); return ''; } }));
     return d.pro ? C : C.concat([{ t: d.after ? '잠시 쉰다' : '그만둔다', f: () => d.after ? '다음 작품은 조금 쉬었다가 시작하기로 했다.' : '' }]);
   },
 });
@@ -232,9 +234,11 @@ E({
 function wbBegin(s, id, title, d) {
   const W = WB[id], t = s.tracks[id], cpT = t.cp ? AG[t.cp].tier : 0;
   const pro = !!(d.pro || t.cp);
-  const plat = d.plat || (t.cp ? wbPlatOf(id, U.clamp(cpT - 1 + (t.tier >= 3 ? 1 : 0) + U.int(0, 1), 1, 3)).n : U.pick(WB_PLATS[id]).n);
+  //   v397: CP사의 방침 (policy.js) — 큰 플랫폼 도전이면 가끔 한 단계 위 · 준비한 만큼 · 연재처에 맞는 만큼 전작 독자가 따라온다 (방침은 회사가 돕는 몫에만 — 장르 · 시작할 때는 마음대로)
+  const pv = t.cp && t.plc && t.plc.v, pf = pv ? (pv.tm === 're' && !(t.endT > s.t - PV.wr.re[2]) ? PV.wr.re[1] : pv.tm === 'go' ? PV.wr.go[1] : 1) * (pv.p === 'up' ? 1 - PV.wr.p[1] : 1 + PV.wr.p[1]) : 1;
+  const plat = d.plat || (t.cp ? wbPlatOf(id, U.clamp(cpT - 1 + (t.tier >= 3 ? 1 : 0) + U.int(0, 1) + (pv && pv.p === 'up' && U.chance(PV.wr.up) ? 1 : 0), 1, 3)).n : U.pick(WB_PLATS[id]).n);
   // 처음 독자: 전작 독자와 내 팬 일부가 따라온다
-  const follow = (t.best ? t.best.peak * 0.15 : 0) + totalFans(s) * 0.01;
+  const follow = (t.best ? t.best.peak * 0.15 * pf : 0) + totalFans(s) * 0.01;
   // 사전 조사 (v97): 연재를 시작하기 전에 그 장르를 조사한다
   const r = researchDo(s, d.g);
   t.w = { id: 'w' + U.uid(), title, g: d.g, pro, plat, start: s.t, len: U.int(W.len[0], W.len[1]), done: 0, ep: 0, readers: Math.round(follow * (pro ? 1 : 0.3) + U.int(20, 200)), peak: 0, luck: U.normal(0, 6), miss: 0, ips: [], rs: r.rs };
@@ -258,7 +262,8 @@ function wbEnd(s, id, t, why) {
   const up = wbTierUp(s, id, t);
   if (full && w.peak >= 1e5) milestone(s, `${age(s)}세에 ${W.sn} 「${w.title}」을 완결했다. (독자 ${fmtFans(w.peak)})`);
   if (full && w.peak >= WB_IP_MIN && U.chance(wbIpP(t, w.peak))) queueEv(s, 'wb_ip', 2, { id, wid: w.id }, true);
-  if (why !== 'quit') queueEv(s, 'wb_new', full ? 2 : 1, { id, after: true });
+  t.endT = s.t; const tm = t.cp && pvV(t, 'tm'); // v397: 바로 연재 1달 · 쉬며 준비 3달 뒤
+  if (why !== 'quit') queueEv(s, 'wb_new', full ? (PV.wr[tm] || [0, 0, 2])[2] : 1, { id, after: true });
   const msg = full ? `「${w.title}」 연재가 ${w.ep}화로 완결됐다. 가장 많을 때 독자 ${fmtFans(w.peak)}.` : why === 'drop' ? `가장 많을 때 독자 ${fmtFans(w.peak)}.` : `「${w.title}」 연재를 접었다.`;
   return msg + (up ? ' ' + up : '');
 }
@@ -396,21 +401,22 @@ E({
 // ───── 2차 판권 (드라마 · 애니 · 영화 · 게임) ─────
 // 독자가 WB_IP_MIN을 넘은 작품에만 온다. 판권료는 독자 수의 제곱근에 비례한다. 판 뒤 1~2년이면 그 작품이 나온다
 const WB_IP_MIN = 2e5;
-const WB_IP = { 드라마: { by: 'prod', base: 1e8 }, 애니: { by: 'ani', base: 6e7 }, 영화: { by: 'prod', base: 1.2e8 }, 게임: { by: 'game', base: 5e7 } };
+const WB_IP = { 드라마: { by: 'prod', base: 1e8 }, 애니: { by: 'ani', base: 6e7 }, 영화: { by: 'prod', base: 1.2e8 }, 게임: { by: 'game', base: 5e7 }, 웹툰: { by: 'cp', base: 4e7 }, '해외 번역': { by: 'cp', base: 2e7 } }; // v397: 뒤의 둘은 CP사가 영업해 온다 (완결작 판권 방침 — policy.js PV.rt. 업계 작가도 같은 값)
 function wbIpP(t, peak) { return U.clamp(0.25 + Math.log10(peak / WB_IP_MIN) * 0.35, 0, 0.9) * (t.cp ? 1.3 : 1); }
 function wbFind(t, wid) { return t.w && t.w.id === wid ? t.w : (t.list || []).find(x => x.id === wid); }
 E({
   id: 'wb_ip', cat: '판권', title: '2차 판권 제안', tag: 'career',
   init(s, d) {
     const t = s.tracks[d.id], w = t && wbFind(t, d.wid);
-    const left = w ? Object.keys(WB_IP).filter(k => !(w.ips || []).includes(k) && !(k === '애니' && w.anime) && !((k === '드라마' || k === '영화') && w.video)) : [];
+    const ipv = t && t.cp && pvV(t, 'ip'), can = k => WB_IP[k].by !== 'cp' || k === d.ck && t.cp && w.end === 'done' && !(k === '웹툰' && d.id !== 'webnovel');
+    const left = w ? Object.keys(WB_IP).filter(k => can(k) && !(w.ips || []).includes(k) && !(k === '애니' && w.anime) && !((k === '드라마' || k === '영화') && w.video)) : [];
     if (!w || !left.length) { d.skip = true; return; }
-    d.kind = U.pick(left); d.title = w.title;
+    d.kind = left.find(k => k === d.ck) || U.wpick(left, k => !ipv || w.end !== 'done' || k === '게임' ? 1 : PV.wr.ip[ipv === 'v' ? 0 : 1]); d.title = w.title;
     const I = WB_IP[d.kind];
-    d.by = I.by === 'ani' ? aniCoOf(w.peak >= 1e6 ? 3 : U.pick([1, 2])).n : I.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(PROD_COS.filter(x => !x.off)).n; // v354: 빈 자리 빼고
+    d.by = I.by === 'ani' ? aniCoOf(w.peak >= 1e6 ? 3 : U.pick([1, 2])).n : I.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : I.by === 'cp' ? t.cpN : U.pick(PROD_COS.filter(x => !x.off)).n; // v354: 빈 자리 빼고
     d.price = Math.round(I.base * Math.sqrt(w.peak / WB_IP_MIN) * U.fl(0.8, 1.2) / 1e6) * 1e6;
   },
-  text: (s, d) => { const t = s.tracks[d.id]; return `${d.by}에서 ${WB[d.id].sn} 「${d.title}」을 ${josa(d.kind, '으로')} 만들고 싶다며 판권을 사겠다고 한다. 판권료 ${fmtWon(d.price)}${t.cp ? ` (CP 몫 ${pctN(t.cut)}를 뗀다)` : ''}.`; },
+  text: (s, d) => { const t = s.tracks[d.id]; return WB_IP[d.kind].by === 'cp' ? `${josa(d.by, '이가')} ${WB[d.id].sn} 「${d.title}」의 ${d.kind === '웹툰' ? '웹툰화' : d.kind} 판권을 사겠다는 곳을 찾아 왔다. 판권료 ${fmtWon(d.price)}${t.cp ? ` (CP 몫 ${pctN(t.cut)}를 뗀다)` : ''}.` : `${d.by}에서 ${WB[d.id].sn} 「${d.title}」을 ${josa(d.kind, '으로')} 만들고 싶다며 판권을 사겠다고 한다. 판권료 ${fmtWon(d.price)}${t.cp ? ` (CP 몫 ${pctN(t.cut)}를 뗀다)` : ''}.`; },
   ch: (s, d) => [
     { t: '판권을 판다', f: s => wbIpSell(s, d) },
     { t: '거절한다', f: () => `「${d.title}」 ${d.kind} 판권 제안을 거절했다.` },
@@ -428,12 +434,12 @@ function wbIpSell(s, d) {
   const up = wbTierUp(s, d.id, t);
   queueEv(s, 'wb_ip_out', U.int(12, 24), { id: d.id, wid: d.wid, kind: d.kind, title: d.title }, true);
   milestone(s, `${age(s)}세에 ${WB[d.id].sn} 「${d.title}」의 ${d.kind} 판권이 팔렸다.`);
-  return `「${d.title}」 ${d.kind} 판권을 ${d.by}에 팔았다. (${fmtWon(v)})${up ? ' ' + up : ''}`;
+  return `「${d.title}」 ${d.kind} 판권을 ${WB_IP[d.kind].by === 'cp' ? '' : `${d.by}에 `}팔았다. (${fmtWon(v)})${up ? ' ' + up : ''}`;
 }
 E({
   id: 'wb_ip_out', cat: '판권', title: '원작 작품 공개', tag: 'career',
   init(s, d) { d.hit = U.chance(0.5); },
-  text: (s, d) => `내 ${WB[d.id].sn} 「${d.title}」이 원작인 ${josa(d.kind, '이가')} 나왔다. ${d.hit ? '반응이 좋다! 원작을 찾아 읽는 사람이 늘었다.' : '반응은 그저 그렇다.'}`,
+  text: (s, d) => `${d.kind === '해외 번역' ? `내 ${WB[d.id].sn} 「${d.title}」의 해외 번역판이` : `내 ${WB[d.id].sn} 「${d.title}」이 원작인 ${josa(d.kind, '이가')}`} 나왔다. ${d.hit ? '반응이 좋다! 원작을 찾아 읽는 사람이 늘었다.' : '반응은 그저 그렇다.'}`,
   ch: (s, d) => [{ t: '확인', f: s => {
     if (!d.hit) return `「${d.title}」 ${d.kind} 반응은 그저 그랬다.`;
     const t = s.tracks[d.id], w = t && wbFind(t, d.wid);

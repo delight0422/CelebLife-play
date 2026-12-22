@@ -60,11 +60,11 @@ function actorBlock(s) {
   return '';
 }
 // 들어온 작품들 (배역·종류·대본 완성도·오디션 붙을 가능성·출연료)
-function genProjects(s, tier, n) {
+function genProjects(s, tier, n, agm) { // v397: agm 소속사의 방침 (policy.js — 드라마 · 영화 · OTT를 더 자주)
   const out = [], a = age(s), p = me(s);
   const roles = ACT_ROLES[tier];
   for (let i = 0; i < n; i++) {
-    let tk = U.chance(0.04) ? 'mv' : U.pick(tier <= 1 ? ['web', 'web', 'drama', 'film'] : ['web', 'drama', 'drama', 'ott', 'film']), T = PJ_TYPES[tk];
+    let tk = U.chance(0.04) ? 'mv' : U.wpick(tier <= 1 ? ['web', 'web', 'drama', 'film'] : ['web', 'drama', 'drama', 'ott', 'film'], k => !agm || agm === 'st' ? 1 : agm === (k === 'film' ? 'fi' : k === 'drama' ? 'dr' : 'ot') ? PV.act.on : PV.act.off), T = PJ_TYPES[tk];
     let ri = U.pick(roles);
     if (a < 19 && ri === 2 && tk !== 'web' && !T.mv) ri = 1;
     if (T.mv) ri = Math.max(1, ri);
@@ -176,7 +176,7 @@ CAREERS.actor = {
   mainSk() { return 'acting'; },
   info(s, t) {
     const p = me(s), R = [];
-    R.push(['소속', t.via === 'agency' ? `${t.agN} (${TIER_N[AG[t.ag].tier]} 배우 소속사) · 회사 몫 ${pctN(t.cut)}` : t.via === 'music' ? `${josa(t.agN, '을를')} 통해 활동 · 회사 몫 30%` : '무소속']);
+    R.push(['소속', t.via === 'agency' ? `${t.agN} (${TIER_N[AG[t.ag].tier]} 배우 소속사) · 회사 몫 ${pctN(t.cut)}` : t.via === 'music' ? `${josa(t.agN, '을를')} 통해 활동 · 회사 몫 30%` : '무소속'], ...pvInfo(s, 'actor'));
     R.push(['등급', ACTOR_TIERS[t.tier]]);
     R.push(['내 실력', ['acting', 'variety'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-']);
     R.push(['출연작', `${t.works}편`]);
@@ -230,9 +230,10 @@ CAREERS.actor = {
     }
     if (t.via === 'agency' && t.months >= t.contract) queueEv(s, 'actor_contract', 0);
     // 소속사가 있으면 일정에 넣지 않아도 회사가 작품을 물어 온다 (넣으면 훨씬 자주)
-    if (n) { practice(s, p, 'acting', 1.2 * n); useSkill(s, p, 'variety', 0.2 * n); addStress(s, 1.5); }
+    const st = t.via === 'agency' && pvV(t, 'm') === 'st'; // v397: 쉬며 연기 공부 — 연습은 더 잘되고 회사가 작품을 덜 가져온다
+    if (n) { practice(s, p, 'acting', 1.2 * n * (st ? PV.act.pr : 1)); useSkill(s, p, 'variety', 0.2 * n); addStress(s, 1.5); }
     if (!n && t.via === 'indie') return;
-    const chance = stigmaMul(s) * (0.1 + ACT_POW[t.tier] * 0.03 + (t.via !== 'indie' ? 0.05 : 0) + Math.min(0.12, Math.log10(1 + totalFans(s)) / 45)) * access(s) * (n ? 1 : 0.45) * (0.8 + s.rep / 250) * (0.75 + jpop(s, 'actor') / 200) * coldOfferM(s, 'actor');
+    const chance = stigmaMul(s) * (0.1 + ACT_POW[t.tier] * 0.03 + (t.via !== 'indie' ? 0.05 : 0) + Math.min(0.12, Math.log10(1 + totalFans(s)) / 45)) * access(s) * (n ? 1 : 0.45) * (0.8 + s.rep / 250) * (0.75 + jpop(s, 'actor') / 200) * coldOfferM(s, 'actor') * (st ? PV.act.of : 1);
     if (!hasQ(s, 'actor_offer') && U.chance(chance)) queueEv(s, 'actor_offer', 0);
     // 이름이 알려지면 제작사가 오디션 없이 배역을 제안한다 (메시지함)
     if (t.tier >= 3 && !s.inbox.some(m => m.kind === 'cast_offer') && U.chance((0.02 + ACT_POW[t.tier] * 0.01) * stigmaMul(s) * offerPopM(s, 'actor'))) { const pj = genProjects(s, t.tier, 1)[0]; pj.ri = Math.max(pj.ri, t.tier >= 4 ? 2 : 1); sendMsg(s, 'cast_offer', { from: pj.co, title: `${pjKn(pj)} ${ROLE_N[pj.ri]} 제안`, months: 3, d: { pj } }); }
@@ -311,7 +312,7 @@ function projChoices(s, ps, onPass) {
 E({
   id: 'actor_offer', cat: '캐스팅', title: '오디션 연락', tag: 'career',
   cond: s => s.tracks.actor.st === 'active' && !s.tracks.actor.proj && !matRest(s),
-  init(s, d) { d.ps = genProjects(s, s.tracks.actor.tier, U.int(2, 3)); },
+  init(s, d) { d.ps = genProjects(s, s.tracks.actor.tier, U.int(2, 3), pvMeAg(s, 'actor') && pvV(s.tracks.actor, 'm')); },
   text: s => { const t = s.tracks.actor; return `오디션을 보러 오라는 작품이 들어왔다. 하나만 고를 수 있다.\n\n연기 ${lvi(me(s), 'acting')}레벨 · '${ACTOR_TIERS[t.tier]}' · 요즘 드라마 유행 '${s.trendTV.drama}'`; },
   ch: (s, d) => projChoices(s, d.ps, () => {}).concat([{ t: '이번엔 다 넘긴다', f: () => '들어온 작품을 모두 거절했다.' }]),
 });
@@ -965,7 +966,7 @@ CAREERS.youtube = {
   info(s, t) {
     const p = me(s), ks = [...new Set(YT_SK[t.cat] || ['variety'])];
     if (t.st === 'prep') return [['준비', `${VT_AV[t.av].n} (${t.left}개월 남음)`], ['소속', t.corpN || '개인세']];
-    return [['채널', `「${t.ch}」 · ${t.cat}`], ['방송 타겟', YT_TGT[ytMk(t)].n], ['소속', t.mcn ? `${t.mcn.n} (${TIER_N[mcnTierT(s, t)]} MCN) · MCN 몫 ${pctN(t.mcn.cut)}` : t.corpN ? `${t.corpN} · 회사 몫 ${pctN(t.cut)}` : '개인'], t.mcn ? ['MCN 지원', `광고 연결 · 편집팀 (무료) · 기획·썸네일 · 합방 주선 · 굿즈 · 개인 행사 · 논란 대응`] : null, ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' && t.st === 'active' ? mktBRankRow(s, t.mode === 'vt' ? 'vt' : 'all') : null, ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.concat('edit').filter((k, i, a) => a.indexOf(k) === i && has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.mode === 'vt' ? ['아바타', VT_AV[t.av].n] : null, t.mode !== 'vt' && t.vid && typeof plioBtnHTML === 'function' ? { h: '가장 최근 영상', html: plioBtnHTML(t.vid, '이번 달 영상 반응 보기') } : null, ['편집', t.editor ? `편집자 고용 중 (월 ${fmtWon(150e4)})` : t.mcn ? `${t.mcn.n} 편집팀 (무료) · 담당 ${mcnEdLine(s, mcnMyEd(s, t))}` : '혼자 한다']].filter(Boolean);
+    return [['채널', `「${t.ch}」 · ${t.cat}`], ['방송 타겟', YT_TGT[ytMk(t)].n], ['소속', t.mcn ? `${t.mcn.n} (${TIER_N[mcnTierT(s, t)]} MCN) · MCN 몫 ${pctN(t.mcn.cut)}` : t.corpN ? `${t.corpN} · 회사 몫 ${pctN(t.cut)}` : '개인'], ...pvInfo(s, 'youtube'), t.mcn ? ['MCN 지원', `광고 연결 · 편집팀 (무료) · 기획·썸네일 · 합방 주선 · 굿즈 · 개인 행사 · 논란 대응`] : null, ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' && t.st === 'active' ? mktBRankRow(s, t.mode === 'vt' ? 'vt' : 'all') : null, ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.concat('edit').filter((k, i, a) => a.indexOf(k) === i && has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.mode === 'vt' ? ['아바타', VT_AV[t.av].n] : null, t.mode !== 'vt' && t.vid && typeof plioBtnHTML === 'function' ? { h: '가장 최근 영상', html: plioBtnHTML(t.vid, '이번 달 영상 반응 보기') } : null, ['편집', t.editor ? `편집자 고용 중 (월 ${fmtWon(150e4)})` : t.mcn ? `${t.mcn.n} 편집팀 (무료) · 담당 ${mcnEdLine(s, mcnMyEd(s, t))}` : '혼자 한다']].filter(Boolean);
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
@@ -994,7 +995,7 @@ CAREERS.youtube = {
     //   v340: 개인세 버튜버 상한은 기업세 (vidol.js VI_CAP 한국 300만 · 일본 600만)보다 낮게 — 한국 225만 · 일본 · 영어권 375만 (market.js MKB.vcap — 시장 크기를 곱한 뒤에). 스트리머는 그대로
     const target = t.mode === 'vt' ? Math.min(MKB.vcap[ytMk(t)] || MKB.vcap.kr, Math.pow(10, (ytAppeal(s, t) + YT_REACH) / 16) * ytTgtMul(s, t)) : Math.min(2e7, Math.pow(10, (ytAppeal(s, t) + YT_REACH) / 16)) * ytTgtMul(s, t);
     const before = t.subs;
-    if (t.subs < target) t.subs += Math.round((target - t.subs) * U.fl(0.02, 0.06) * Math.min(2, n) + U.int(3, 20));
+    if (t.subs < target) t.subs += Math.round((target - t.subs) * U.fl(0.02, 0.06) * Math.min(2, n) * (t.mcn ? pvM(t, 'gr') : 1) + U.int(3, 20)); // v397: MCN의 방침
     else t.subs = Math.round(t.subs * U.fl(0.99, 1.0));
     if (t.mode === 'vt' && age(s) > 36) t.subs = Math.round(t.subs * vtAgeFade(age(s)));
     // 이번 달에 올린 영상 (v144): 반응은 라이브온에서 본다. 직업 창에 가장 최근 영상의 배너가 있고, 크게 터지거나 차갑게 식은 달에는 기록에도 남는다
@@ -1677,7 +1678,7 @@ function brandCats(s) { return (s.brands || []).map(x => BRAND_BY[x.id].cat); }
 // 이름이 알려지면 브랜드가 광고 모델을 제안한다 (이미지가 맞을수록 자주)
 E({
   id: 'brand_offer_gen', cat: '제안', title: '광고 제안',
-  p: s => brandReach(s) && age(s) >= 14 && (s.stigma || 0) < 30 && !s.hiatus ? (0.02 + brandReach(s) * 0.012 + (trackOn(s, 'model') ? 0.03 * coldOfferM(s, 'model') : 0) + (mcnOf(s) ? mcnTierT(s, s.tracks.youtube) * 0.01 : 0)) * offerPopM(s) : 0, // v228: 대중 호감도가 낮으면 광고가 드물다
+  p: s => brandReach(s) && age(s) >= 14 && (s.stigma || 0) < 30 && !s.hiatus ? (0.02 + brandReach(s) * 0.012 + (trackOn(s, 'model') ? 0.03 * coldOfferM(s, 'model') : 0) + (mcnOf(s) ? mcnTierT(s, s.tracks.youtube) * 0.01 * pvM(s.tracks.youtube, 'ad') : 0)) * offerPopM(s) : 0, // v228: 대중 호감도가 낮으면 광고가 드물다
   // v230: 평판 36부터 온다 (예전 30). 평판이 35 아래거나 대중 호감도가 25 아래면 광고가 끊길 수 있어서(brand_scandal), 받자마자 끊기는 일이 없게 (호감도 26부터)
   cond: s => !s.inbox.some(m => m.kind === 'brand_offer') && !s.army && s.rep >= 36 && jpopAvg(s) >= 26,
   init(s, d) {

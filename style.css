@@ -2656,5 +2656,11 @@ button.mkc-r:hover { border-color: var(--violet); }
 .cbp-its { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; } .cbp-it { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; } .cbp-it select { font: inherit; font-size: var(--fs-2); padding: 5px 6px; border-radius: 8px; max-width: 210px; } .cbp-lk { opacity: .8; font-weight: 700; }
 .cbp-tg { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 6px; background: rgba(255,255,255,.14); } .cbp-tg.c { background: #7d5cff; color: #fff; } .cbp-tg.w { background: #ffb454; color: #3a2600; } .cbp-tg.k { background: #2f9e6b; color: #fff; }
 .mcard.cbp-card:not(.cw) .cbp-w, .mcard.cbp-card:not(.cw) .cbp-ed { border-color: var(--line); }
+/* v397 활동 방침 (policy.js) */
+.pv-t th { padding: 6px 8px; } .pv-t td { height: 46px; padding: 4px 8px; } .pv-t th.nm, .pv-t td.nm { width: 220px; } .pv-t .pv-n { width: 200px; text-align: left; overflow: hidden; text-overflow: ellipsis; } .pv-t td.pv-n small { display: block; opacity: .7; font-size: var(--fs-1); } .pv-t .pv-e { width: 60px; } .pv-t .pv-o { width: 130px; opacity: .85; } .pv-t .yr { width: 70px; } .pv-t tbody tr { cursor: default; }
+.pv-cr .pv-n { width: 120px; } .pv-wr th.nm, .pv-wr td.nm { width: 180px; } .pv-wr .pv-n { width: 210px; } .pv-l { text-align: left !important; }
+.pv-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; } .pv-seg button { font: inherit; font-size: var(--fs-2); font-weight: 700; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22); background: transparent; color: inherit; cursor: pointer; white-space: nowrap; } .pv-seg button.on { background: #6d4aff; border-color: #6d4aff; color: #fff; } .pv-seg button:disabled:not(.on) { opacity: .35; cursor: default; }
+.pv-t select { font: inherit; font-size: var(--fs-2); max-width: 100%; padding: 4px 6px; border-radius: 8px; margin-left: 0; } .pv-l select { margin-left: 8px; } .cbp-who b.b { color: #ff9a9a; }
+.pv-mc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 8px 14px; margin-bottom: 10px; font-size: var(--fs-2); }
 @media (max-width: 760px) { .cbp-t { min-width: 860px; } .cbp-hf { grid-template-columns: 1fr; } }
-#mcard.g2w.cw.cbn-card { --ww: 820px; } .mcard.cbn-card .choices { margin-top: 14px; }
+#mcard.g2w.cw.cbn-card { --ww: 820px; } #mcard.cbn-card .choices, #mcard.g2w.cw.cbn-card .choices { margin-top: 14px; }

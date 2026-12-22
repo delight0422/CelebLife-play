@@ -430,7 +430,7 @@ function cbCan(s, d, X, H, k, O) { const D = { P: { [X.key]: { L: d.P[X.key].L.s
 // 지금 준비하는 (시작한) 컴백 — 기획 · 선정 창이 컨셉 · 규모를 읽는다
 function cpNow(g) { const e = g && g.cp && g.cp.L[0]; return e && e.lk ? e : null; }
 // 회사와의 사이 · 강행 피로가 재계약에 주는 몫
-function cpTrP(H) { const p = H && H.cp; return p ? U.clamp((p.tr || 0) * CBP.tr.k - (p.fat || 0) * 0.002, -0.09, 0.09) : 0; }
+function cpTrP(H) { const p = H && (H.cp || H.plc); return p ? U.clamp((p.tr || 0) * CBP.tr.k - (p.fat || 0) * 0.002, -0.09, 0.09) : 0; }
 function cbNextTxt(s, g) { const p = g.cp, e = p.L[0], o = cpOff(s, g); return `${o ? `쉬는 반기 (${CB_OFF[o]}) · ` : ''}${e ? `다음 ${g.lf ? '앨범' : '컴백'} ${cpYm(e.r)} · ${albSz(e.z).name} · ${e.c || g.sig}` : `잡힌 ${g.lf ? '앨범' : '컴백'} 없음`}`; }
 // 활동 계획표 버튼: 내 회사 (그룹 탭 · 본부 탭 · 회의실) · 본부장으로 일하는 직업 창
 function cbCoRow(s, t, f) {
@@ -526,6 +526,7 @@ function cpAskCo(s, t) {
     if (!t.f[f]) continue; const D = {}; G[f] = t.groups.filter(g => cpGOn(g) && coGF(g) === f && g.cp).map(g => cpGX(s, t, g)); for (const X of G[f]) { const d = dvOfK(t, f, X.key); (D[d] = D[d] || []).push(X); }
     for (const d in D) { const c = cpAskOne(s, D[d], G[f]); if (c) C.push(Object.assign(c, { d, f })); }
   }
+  t.askN = [ldCal(s), Math.min(C.length, CBP.co)]; // v397: 크리에이터의 요청과 합쳐서 센다 (policy.js pvAskCo)
   for (const c of C.sort((a, b) => b.v - a.v).slice(0, CBP.co)) {
     if (!cpAuto(s, t, c.f, c.d)) { queueEv(s, 'cb_ask', 0, { key: c.X.key, q: c.q, f: c.f }, true); continue; }
     const x = dvHd(s, t, c.f, c.d), C1 = coCeo(t, c.f), T = cpReqT(c.X, c.q), r = cpAskAuto(s, c.X, c.q, G[c.f], C1 ? (y => y ? lv(y, 'pers') : 0)(ceoP(s, C1)) : x ? lv(x, 'pers') : 0);

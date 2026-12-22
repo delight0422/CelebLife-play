@@ -1281,7 +1281,7 @@ function wcoProdPick(s, k, lv, id) {
   return npcSeeded(s.w.id + ':wcov:' + id, () => {
     //   v351: 운영 성향이 좋아하는 규모 (WCO_TDB.lv) · 기조 (긴축이면 대작을 덜, 확장이면 더) · 완성도형은 만드는 작품이 있으면 더 꺼린다 (bz)
     const x = U.wpick(L, q => { const sl = wcoSlot(q), c = C[q], r = c ? c.r : WCO.r0[sl.t], T = c && WCO_TDB.lv[c.td], S = c && c.st && lv >= 2 ? WCO_STM.big[c.st > 0 ? 1 : 0] : 1;
-      return W[sl.t] * (T ? T[lv] : 1) * S * (0.5 + Math.pow(r / 100, 2)) / (1 + (busy[sl.n] || 0) * WCO_WK.bz[pf] * (c && WCO_TDB.bz[c.td] || 1)) * (wcoOvMk(s, q) ? WCO_ST.ovW : 1); }); // v388: 마케팅 팀이 모자라면 덜 맡는다
+      return W[sl.t] * (T ? T[lv] : 1) * S * (0.5 + Math.pow(r / 100, 2)) / (1 + (busy[sl.n] || 0) * WCO_WK.bz[pf] * (c && WCO_TDB.bz[c.td] || 1)) * (wcoOvMk(s, q) ? WCO_ST.ovW : 1) * pvLvW(c, lv); }); // v388: 마케팅 팀이 모자라면 덜 맡는다 · v397: 올해 제작비 방침
     return wcoSlot(x).n;
   });
 }
@@ -1547,7 +1547,7 @@ function wcoWorkMoney(s, v, sc, RS, N) {
 //   돈만 넣는다: 인기 · 구독자 · 평판이 따라 오르는 것은 빼 두었다 (세계 총량이 바뀐다 — v355 · 14-11). 모두 세계 번호 · 그달로 정한 난수 (게임 난수의 차례를 밀지 않는다)
 const WCO_BK = { mu: '음반 · 음원', sd: '행사 · 광고 · 콘서트', sr: '연재 몫', cs: '출연료 몫', vf: '예능 몫', bc: '방송 몫', cr: '크리에이터 몫', am: '광고 영업', wk: '작품 수입', ad: '광고 몫', md: '모델 일감', ip: '판권', gd: '굿즈', ev: '개인 행사', d3: '3D 데뷔', lv: '3D 라이브' };
 //   원작을 고르는 몫 (작품 종류마다 — 첫 어림, 14-11에서 맞춤. 제작사 운영 성향 WCO_TDB.ip를 같은 분야 평균으로 나눠 곱한다) · 작가마다 남기는 판권 기록 수
-const WCO_IP = { drama: 0.3, ott: 0.3, film: 0.15, anime: 0.5, keep: 15 };
+const WCO_IP = { drama: 0.3, ott: 0.3, film: 0.15, anime: 0.5, keep: 25 }; // v397: 작품 다섯 × 갈래 다섯
 //   3D 라이브 시청권 (company.js CO_VL_PRICE — 1 보통 · 2 프리미엄): 공격 투자 · 유명인 영입은 프리미엄, 그 밖은 보통. 긴축 중이면 보통
 //   (무료 공개는 고르지 않는다 — 무료의 좋은 점인 구독자가 느는 몫을 빼 두었다)
 const WCO_VLP = { ag: 2, st: 2 };
@@ -1577,12 +1577,13 @@ function wcoModelJob(n, a) {
   return J.length ? Math.max(...J.map(j => Math.round(j.fee * (1 + MODEL_POW[tier] * 0.6) * U.fl(0.8, 1.2)) * 1e4)) : 0;
 }
 // 판권 기록 (작가 n.ip — [해, 제목, 작품 종류 (MKV.K 열쇠 · game)]): 드라마 · OTT · 영화는 한 갈래 (내 쪽 w.video와 같게), 애니 · 게임은 따로
-function wcoIpG(k) { return k === 'anime' ? 'a' : k === 'game' ? 'g' : 'v'; }
+function wcoIpG(k) { return k === 'anime' ? 'a' : k === 'game' ? 'g' : k === 'toon' ? 't' : k === 'trans' ? 'f' : 'v'; } // v397: toon 웹툰화 · trans 해외 번역 (policy.js pvRights)
 function wcoIpHas(n, t, k) { const g = wcoIpG(k); return (n.ip || []).some(e => e[1] === t && wcoIpG(e[2]) === g); }
-//   지금 팔 수 있는 작품 (연재작 · 대표작 넷 — MKS.keep)의 기록만 남긴다: 작품 다섯 × 갈래 셋 = 열다섯이라 남은 작품의 기록이 밀려나지 않는다 (Codex 검수: 12개까지만 두면 같은 갈래를 다시 팔 수 있었다)
+//   지금 팔 수 있는 작품 (연재작 · 대표작 넷 — MKS.keep)의 기록만 남긴다: 작품 다섯 × 갈래 다섯 (v397) = 스물다섯이라 남은 작품의 기록이 밀려나지 않는다 (Codex 검수: 12개까지만 두면 같은 갈래를 다시 팔 수 있었다)
 function wcoIpAdd(n, y, t, k) { const on = new Set([t, n.ws && n.ws.n].concat((n.wd || []).map(e => e[1]))); n.ip = (n.ip || []).filter(e => on.has(e[1])).concat([[y, t, k]]).slice(-WCO_IP.keep); }
 // 게임 판권 (webnovel.js wb_ip와 같은 식 — 제안 가운데 게임 몫, 넷 중 하나): 연재 중 독자 20만 이상이면 달마다 1.5% (CP 소속 × 1.3) · 완결작 0.4%. 값 WB_IP.게임 × √(최고 독자 / 20만)
 function wcoGameIp(s, n, y) {
+  pvRights(s, n, y); // v397
   const ws = n.ws;
   let w = null;
   if (ws && ws.rd >= WB_IP_MIN && !wcoIpHas(n, ws.n, 'game') && U.chance(0.015 * (n.ag ? 1.3 : 1) / 4)) w = [ws.n, ws.pk];
@@ -1595,7 +1596,7 @@ function wcoGameIp(s, n, y) {
 // 원작 고르기 (market.js mktVPlan — 기획할 때): 그 종류의 몫 × 제작사 성향으로, 실제 업계 웹툰 · 웹소설 (연재작 · 완결작, 최고 독자 20만 이상 · 같은 갈래 판권을 아직 안 판 작품) 가운데 독자 수의 제곱근 무게로
 //   제목은 원작대로, 장르는 연재작이면 원작대로 (드라마 · 영화는 webnovel.js WB_DRAMA_G — 내 제작사와 같게). 판권료는 완성 때 (wcoWorkCost), 기록은 지금 (같은 갈래를 두 번 팔지 않게)
 //   v.src = [작가, 제목, 최고 독자, 그때 CP사, 계약 몫]
-function wcoSrcPick(s, v, ck) {
+function wcoSrcPick(s, v, ck, fx) { // v397: fx 그 회사가 고정한 장르 — 그 장르가 되는 원작만
   if (!npcOn(s) || WCO_IP[v.k] == null) return;
   npcSeeded(s.w.id + ':vsrc:' + v.id, () => {
     if (!U.chance(Math.min(0.9, WCO_IP[v.k] * (ck ? wcoTdM(s, ck, 'ip') : 1)))) return;
@@ -1603,10 +1604,11 @@ function wcoSrcPick(s, v, ck) {
     for (const n of s.npc.L) {
       if (!WB[n.f]) continue;
       if (n.ws && n.ws.pk >= WB_IP_MIN && !wcoIpHas(n, n.ws.n, v.k)) L.push([n, n.ws.n, n.ws.g, n.ws.pk]);
-      for (const e of n.wd || []) if (e[2] >= WB_IP_MIN && !wcoIpHas(n, e[1], v.k)) L.push([n, e[1], null, e[2]]);
+      for (const e of n.wd || []) if (e[2] >= WB_IP_MIN && !wcoIpHas(n, e[1], v.k)) L.push([n, e[1], e[5] || null, e[2]]); // v397부터 완결작도 장르를 안다
     }
+    if (fx) { const F = L.filter(x => x[2] && (v.k === 'anime' ? x[2] : WB_DRAMA_G[x[2]] || '로맨스') === fx); L.length = 0; L.push(...F); }
     if (!L.length) return;
-    const [n, t, g, pk] = U.wpick(L, x => Math.sqrt(x[3]));
+    const [n, t, g, pk] = U.wpick(L, x => Math.sqrt(x[3]) * (x[0].ws && x[0].ws.n === x[1] || !pvV(x[0], 'ip') ? 1 : PV.wr.ip[pvV(x[0], 'ip') === 'v' ? 0 : 1])); // v397: CP사가 완결작 영상화를 영업하면 더 자주
     v.n = t;
     if (g) v.g = v.k === 'anime' ? g : WB_DRAMA_G[g] || '로맨스';
     v.src = [n.id, t, pk, n.ag || null, n.cc || 0];
@@ -1621,15 +1623,15 @@ function wcoSrcF(v) { return v.src && v.src[2] ? 1 + U.clamp(Math.log10(v.src[2]
 //   굿즈 — 한 해 한 번, 구독자 5만 이상 크리에이터 모두 (한 명마다 제작비 · 판 개수 × 1만 5천 원 × 회사 몫, 마케터 곡선만큼 더). 남을 때만 만든다
 //   개인 행사 — 마케터가 있으면 반년에 한 번, 5만 이상 위 여섯 가운데 차례로 한 명 (표 매출 − 대관 · 진행을 몫대로, 손해는 회사가)
 function wcoMcnJobs(s, k, c, sl, X) {
-  const B = (X.cr[sl.o.id] || []).map(id => [mktBSubs(s, id) || 0, s.w.P[id].yc[0] === 1]).filter(x => x[0] >= 5e4);
+  const B = (X.cr[sl.o.id] || []).map(id => [mktBSubs(s, id) || 0, s.w.P[id].yc[0] === 1, pvM(s.w.P[id], 'gd')]).filter(x => x[0] >= 5e4); // v397: 굿즈와 팬 행사 방침
   if (!B.length) return;
   const h = hashN(k), mk = 1 + 0.3 * wcoMkCv(s, k, c); // v388: 마케팅 팀
-  if ((s.t + h) % 12 === 0 && B.reduce((a, [b, vt]) => a + b * 0.004 * (vt ? 1.5 : 1) * mk * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0) > CO_MGOODS * B.length) {
+  if ((s.t + h) % 12 === 0 && B.reduce((a, [b, vt, g]) => a + b * 0.004 * (vt ? 1.5 : 1) * mk * g * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0) > CO_MGOODS * B.length) {
     wcoPay(c, CO_MGOODS * B.length, true);
-    wcoGet(c, B.reduce((a, [b, vt]) => a + Math.round(mcnGoodsUnits(b, vt) * mk) * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0), true, 'gd');
+    wcoGet(c, B.reduce((a, [b, vt, g]) => a + Math.round(mcnGoodsUnits(b, vt) * mk * g) * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0), true, 'gd');
   }
   if ((s.t + h) % 6 === 3 && wcoTeam(s, c, 'mk').length) {
-    const T = B.map(x => x[0]).sort((a, b) => b - a).slice(0, 6), b = T[Math.floor((s.t + h) / 6) % T.length], r = mcnEventRoll(b, 1);
+    const T = B.slice().sort((a, b) => b[0] - a[0]).slice(0, 6), [b, , g] = T[Math.floor((s.t + h) / 6) % T.length], r = mcnEventRoll(b, g);
     if (r.net > 0) wcoGet(c, r.net * mcnCutFor(b, sl.t), true, 'ev'); else wcoPay(c, -r.net, true);
   }
 }
@@ -1693,7 +1695,7 @@ function wcoJobsMonth(s, C) {
       if (id === s.me || (x && (x.co || x.coT || (x.yt && x.yt.mcn === 'me')))) continue;
       if (r.st === 2 || (typeof mktBMk === 'function' && mktBMk(r) !== 'kr') || !(y - r.by >= 14)) continue;
       const b = mktBSubs(s, id) || 0, ag = r.yc[4] && AG[r.yc[4]], tier = ag ? ag.tier || 0 : 0, f = fameOfFans(b), L = r.ad || [];
-      const fee = wcoAdRoll(L, f, b, 0.02 + tier * 0.01, tier * 0.1, img => wcoFit(s, r, f, img));
+      const fee = wcoAdRoll(L, f, b, (0.02 + tier * 0.01) * (ag ? pvM(r, 'ad') : 1), tier * 0.1, img => wcoFit(s, r, f, img));
       if (L.length) r.ad = L;
       const A = fee && ag ? wcoMoneyAt(s, ag.n) : null;
       if (A && wcoSlot(A.k).kd === 'mcn') wcoBook(A, fee * mcnCutFor(b, tier), '소속 크리에이터 광고 몫', 'ad');
@@ -1728,7 +1730,7 @@ function wcoMoneyMonth(s, C) {
     }
     else if (sl.kd === 'mcn') {
       let sum = 0;
-      for (const id of X.cr[sl.o.id] || []) { const b = mktBSubs(s, id) || 0, vt = s.w.P[id].yc[0] === 1; sum += b; if (b >= 1000) wcoGet(c, (vt ? b * VT_INC : b * 2 * 2 * YT_INC) * mcnCutFor(b, sl.t), true, 'cr'); }
+      for (const id of X.cr[sl.o.id] || []) { const b = mktBSubs(s, id) || 0, vt = s.w.P[id].yc[0] === 1; sum += b * pvM(s.w.P[id], 'ad'); if (b >= 1000) wcoGet(c, (vt ? b * VT_INC : b * 2 * 2 * YT_INC) * mcnCutFor(b, sl.t), true, 'cr'); }
       if (sum > 0) wcoGet(c, sum * CO_MADS * (1 + WCO_FIN.mk * wcoMkCv(s, k, c)), true, 'am');
     }
     else if (sl.kd === 'actor') wcoGet(c, VF[sl.n] || 0, true, 'vf');

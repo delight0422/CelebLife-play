@@ -384,7 +384,7 @@ function mktVUk(s) {
 }
 // 출연진 고르기 (출연진 한 칸: [세계 사람 번호, 주연인가, 업계 기록 id — 무명이면 0, 무명이면 이름])
 // v351: um — 맡은 제작사의 운영 성향이 무명 주연 · 조연급 주연을 발탁하는 배수 (worldco.js WCO_TDB.uk — 같은 분야 평균으로 나눈 값)
-function mktVCast(s, K, busy, N, UK, um) {
+function mktVCast(s, K, busy, N, UK, um, v) { // v397: v 그 작품 — 소속사의 방침 (policy.js pvAct)
   um = um || 1;
   const y = calY(s), Q = MKV.yr[K.f], C = [], no = [], ps = n => n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1, ALL = npcList(s, K.f);
   const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
@@ -402,14 +402,14 @@ function mktVCast(s, K, busy, N, UK, um) {
     const top = n => (n.pop || 0) >= thr, T = P.filter(top), TG = G.filter(top), S2 = P.filter(n => !top(n)), SG = G.filter(n => !top(n));
     if (S2.length && (!T.length || U.chance(Math.min(0.6, MKV.up * um)))) P = SG.length ? SG : S2;
     else if (T.length) P = TG.length ? TG : T;
-    if (P.length) put(U.wpick(P, n => Math.pow((n.pop || 0) + 5, 2) * ps(n)), true);
-    else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2)), true); }
+    if (P.length) put(U.wpick(P, n => Math.pow((n.pop || 0) + 5, 2) * ps(n) * pvAct(n, v)), true);
+    else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2) * pvAct(n, v)), true); }
   }
   for (let i = 0; i < K.sup; i++) {
     const P = i < MKV.uk.sup ? [] : pool(false);
-    if (P.length) put(U.wpick(P, n => (130 - (n.pop || 0)) * ps(n)), false);
+    if (P.length) put(U.wpick(P, n => (130 - (n.pop || 0)) * ps(n) * pvAct(n, v)), false);
     //   조연급도 무명도 없으면 주연급에서, 그래도 없으면 한 해 한도를 넘겨서 (연말에 성우가 모자라 조연이 빈 애니가 200편에 서너 편 나왔다)
-    else { const r = free(18, 60), X0 = r ? [] : pool(true), X = r || X0.length ? X0 : pool(true, true); if (r) C.push([r.id, 0, 0, r.n]); else if (X.length) put(U.wpick(X, n => (130 - (n.pop || 0)) * ps(n)), false); }
+    else { const r = free(18, 60), X0 = r ? [] : pool(true), X = r || X0.length ? X0 : pool(true, true); if (r) C.push([r.id, 0, 0, r.n]); else if (X.length) put(U.wpick(X, n => (130 - (n.pop || 0)) * ps(n) * pvAct(n, v)), false); }
   }
   //   출연 중인 무명은 공개할 때까지 보관함으로 가지 않는다 (r.vc — npc.js wArcOk. 꿈을 접은 지 세 해가 지나면 보관함으로 가는데, 그러면 공개할 때 그 사람을 찾을 수 없었다)
   for (const c of C) if (!c[2]) { busy.add(c[0]); s.w.P[c[0]].vc = 1; }
@@ -424,9 +424,10 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK, cn0) {
   const id = 'w' + (mk.vc = (mk.vc || 0) + 1).toString(36), lv = U.wpick(MKV.bud, x => x[1])[0];
   //   v346: 이 작품을 맡을 제작사 (worldco.js wcoProdPick — 이름으로)
   const cn = cn0 || (typeof wcoProdPick === 'function' ? wcoProdPick(s, k, lv, id) : null), ck = cn && typeof wcoKeyC === 'function' ? wcoKeyC(s, cn) : null;
-  const tm = ck ? wcoTdM(s, ck, 'tp') : 1, sk = n => ck ? wcoStaffK(s, ck, n) : n;
+  //   v397: 그 회사의 올해 방침 (policy.js pvPdW). 이 작품에 적어 두고 (v.pmo 만드는 달 · v.pq 점수 · v.odd 운 폭) 새해 방침이 바뀌어도 그대로 간다
+  const pw = pvPdW(s, ck), tm = (ck ? wcoTdM(s, ck, 'tp') : 1) * pw.tp, sk = n => ck ? wcoStaffK(s, ck, n) : n;
   //   애니는 anime.js aniGenre와 같은 몫 (0.4)에 제작사 성향 (Codex 검수: 애니 제작사의 성향이 빠져 있었다)
-  const g = an ? (U.chance(Math.min(0.9, 0.4 * tm)) && tv.anime ? tv.anime : U.pick(ANIME_TRENDS)) : U.chance(Math.min(0.9, 0.3 * tm)) && tv.drama ? tv.drama : U.pick(DRAMA_TRENDS);
+  const GL = an ? ANIME_TRENDS : DRAMA_TRENDS, tg = an ? tv.anime : tv.drama, g = pw.fx || (U.chance(Math.min(0.9, (an ? 0.4 : 0.3) * tm)) && tg ? tg : U.pick(pw.nw ? GL.filter(x => x !== tg) : GL));
   const d = msPick(s, an ? 'g' : 'v', sk(3), sbusy), S = d ? [d] : [], wr = an ? null : msPick(s, 'w', sk(3), sbusy.concat(S)), A = [];
   if (wr) S.push(wr);
   if (an) for (let i = 0; i < 2; i++) { const r = msPick(s, 'a', sk(2), sbusy.concat(S)); if (r) { A.push(r.id); S.push(r); } }
@@ -436,17 +437,19 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK, cn0) {
   if (wr) v.wr = wr.id;
   if (A.length) v.a = A;
   //   v352: 웹툰 · 웹소설 원작 (worldco.js wcoSrcPick — 실제 업계 작가의 작품. 판권료는 제작사가 각본료 자리에 내고 그 작가의 CP사가 몫을 받는다)
-  if (typeof wcoSrcPick === 'function') wcoSrcPick(s, v, ck);
+  if (typeof wcoSrcPick === 'function') wcoSrcPick(s, v, ck, pw.fx);
   //   v348: 애니의 종류 (TV · OTT · 극장판 — MKV.ak). 작품 번호로 정한 난수 (npcSeeded — 게임 난수의 차례를 밀지 않게)
   if (an) v.ak = npcSeeded(s.w.id + ':ak:' + v.id, () => U.wpick(Object.keys(MKV.ak), x => MKV.ak[x]));
   //   v350: 영화는 처음부터 OTT에 거는지 (작품 번호로 정한 난수 — 게임 난수의 차례를 밀지 않게)
   if (k === 'film' && npcSeeded(s.w.id + ':ot:' + v.id, () => U.chance(MKV.otFilm))) v.ot = 1;
   const air = mktVAir(v);
-  v.at = at != null ? at : s.t + K.m + air;
+  const kn = ck ? pvKnow(s.w.C[ck], v.g) : 0; if (ck) pvKnowUp(s.w.C[ck], v.g); if (pw.d) v.pmo = K.m + pw.d; if (pw.d + kn) v.pq = pw.d + kn; if (pw.nw) v.odd = 1;
+  const mo = v.pmo || K.m, bz = K.bz + (an ? 0 : pw.d); // 애니는 그리는 달만 (성우가 묶이는 달은 그대로)
+  v.at = at != null ? at : s.t + mo + air;
   if (cn) v.cn = cn;
   //   촬영이 끝나는 달: 기획한 달 + bz (처음 채울 때는 공개하는 달에서 거꾸로 — 이미 촬영이 끝난 작품의 출연진은 묶이지 않는다)
-  v.sh = Math.max(s.t, v.at - air - K.m + K.bz);
-  v.c = mktVCast(s, K, busy, N, UK, ck ? wcoTdM(s, ck, 'uk') : 1);
+  v.sh = Math.max(s.t, v.at - air - mo + bz);
+  v.c = mktVCast(s, K, busy, N, UK, ck ? wcoTdM(s, ck, 'uk') : 1, v);
   mk.V.push(v);
   return v;
 }
@@ -468,7 +471,7 @@ function mktVScore(s, v, N, est) {
   const star = Math.log10(1 + A.reduce((x, y) => x + y.fame * (y.lead ? 1 : 0.25), 0)), ens = Math.min(3, A.slice(4).reduce((x, y) => x + 0.3 + y.a / 100, 0));
   //   v347: 영화는 제작비가 점수에 더 크게 (관객에는 바로 곱하지 않는다 — studio.js V_BUD_SC_F, 내 영화와 같게)
   //   v348: 극장판 애니도 제작비가 점수에 더 크게 (studio.js A_BUD_SC_F — 내 극장판 애니와 같게)
-  const bud = (v.k === 'film' ? V_BUD_SC_F : an && v.ak === 'film' ? A_BUD_SC_F : MKV.budSc)[v.lv] || 0, luck = (est ? 0 : U.normal(0, 7)) - old;
+  const bud = (v.k === 'film' ? V_BUD_SC_F : an && v.ak === 'film' ? A_BUD_SC_F : MKV.budSc)[v.lv] || 0, luck = (est ? 0 : U.normal(0, v.odd ? PV.pd.sd : 7)) - old + (v.pq || 0); // v397: 제작 방침 (시간 · 노하우 — 기대 점수에도, 독창적 시도는 운의 폭)
   if (an) {
     const dl = v.d ? mktVLv(s, v.d, 'direct') * 0.75 + mktVLv(s, v.d, 'art') * 0.25 : 40, AR = (v.a || []).map(id => mktVLv(s, id, 'art')), ka = AR.length ? AR[0] : 35, ta = avg(AR, 30);
     return U.clamp(dl * 0.24 + ka * 0.16 + ta * 0.08 + v.q * 0.26 + la * 0.05 + sa * 0.03 + star * 0.6 + ens + bud + (v.g === tv.anime ? 4 : 0) - 2 + luck, 0, 100);
@@ -1404,14 +1407,17 @@ function mktWTarget(s, n, ws) {
   return Math.min(8e6, Math.pow(10, (a + WB_REACH) / 16));
 }
 function mktWStart(s, n, L, mid) {
-  const v = ((n.pop || 1) + mktWSk(s, n)) / 2, fr = L.filter(x => x !== n && ((x.pop || 1) + mktWSk(s, x)) / 2 > v).length / Math.max(1, L.length - 1) * (1 - MKS.mix) + U.fl(0, 1) * MKS.mix;
-  const g = U.chance(MKS.trend) && s.trendTV && s.trendTV.web ? s.trendTV.web : U.pick(ANIME_TRENDS), W = WB[n.f];
+  const v = ((n.pop || 1) + mktWSk(s, n)) / 2, fr = L.filter(x => x !== n && ((x.pop || 1) + mktWSk(s, x)) / 2 > v).length / Math.max(1, L.length - 1) * (1 - MKS.mix) + U.fl(0, 1) * MKS.mix + (pvV(n, 'p') === 'up' ? -1 : pvV(n, 'p') === 'ft' ? 1 : 0) * PV.wr.p[0];
+  //   v397: CP사의 방침 (policy.js) — 장르: 유행을 더 자주 · 지난 완결작의 장르 · 그 장르는 빼고. 방침이 없으면 예전 그대로
+  const pg = pvV(n, 'g'), g0 = ((n.wd || [])[(n.wd || []).length - 1] || [])[5], tw = s.trendTV && s.trendTV.web, W = WB[n.f];
+  const g = pg === 'sm' && g0 && U.chance(PV.wr.sm) ? g0 : !(pg === 'nw' && tw === g0) && U.chance(pg === 'td' ? PV.wr.td : pg === 'nw' ? PV.wr.nw : MKS.trend) && tw ? tw : U.pick(pg === 'nw' && g0 ? ANIME_TRENDS.filter(x => x !== g0) : ANIME_TRENDS);
   //   지금 연재 중인 다른 작품과 같은 제목은 피한다 (freshName은 지난 작품만 본다 — 봇 v339: 「수호신 퇴마록」이 둘)
   const on = new Set(L.map(x => x.ws && x.ws.n).filter(Boolean));
   const ws = { n: freshName(() => { let t = animeTitle(g); for (let i = 0; i < 20 && on.has(t); i++) t = animeTitle(g); return t; }), g, p: fr < MKS.big ? 3 : fr < MKS.mid ? 2 : 1, m: 0, len: U.int(W.len[0], W.len[1]), rd: 0, pk: 0, lk: Math.round(U.normal(0, 6) * 10) / 10 };
   //   이미 이름 있는 작가의 새 연재는 독자를 안고 시작한다. 처음 채울 때 (mid)는 연재 도중인 것으로
   if (mid) ws.m = U.int(0, ws.len - 1);
-  ws.rd = ws.pk = Math.round(mktWTarget(s, n, ws) * Math.min(1, U.fl(0.15, 0.35) + ws.m * 0.08));
+  const pt = PV.wr[pvV(n, 'tm')], pp = pvV(n, 'p'), pm = mid ? 1 : (pt ? pt[1] : 1) * (pp === 'up' ? 1 - PV.wr.p[1] : pp === 'ft' ? 1 + PV.wr.p[1] : 1); // v397: 준비한 만큼 · 연재처에 맞는 만큼 첫 독자
+  ws.rd = ws.pk = Math.round(mktWTarget(s, n, ws) * Math.min(1, U.fl(0.15, 0.35) + ws.m * 0.08) * pm);
   n.ws = ws;
   return ws;
 }
@@ -1448,7 +1454,7 @@ function mktWMonth(s, mk) {
     for (const n of L) {
       const ws = n.ws;
       if (!ws) {
-        if (n.ph === 'rest' || !(first || U.chance(MKS.gap))) continue;
+        if (n.ph === 'rest' || !(first || U.chance((PV.wr[pvV(n, 'tm')] || [MKS.gap])[0]))) continue; // v397: 바로 연재 · 쉬며 준비
         const x = mktWStart(s, n, L, first);
         if (!first && U.chance(0.3)) npcNews(s, n, `${mktWPlatN(f, x.p)}에서 새 연재 ${josa(`「${x.n}」`, '을를')} 시작했다.`, false, false);
         continue;
@@ -1473,7 +1479,7 @@ function mktWMonth(s, mk) {
         npcNews(s, n, `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, false, true);
       } else if (ws.m % MKS.chk === 0) mktWPop(s, n, ws, r, false);
       if (ws.m >= ws.len) {
-        n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0]]).slice(-MKS.keep);
+        n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0, ws.g]]).slice(-MKS.keep);
         delete n.ws;
         if (U.chance(0.3)) npcNews(s, n, `${mktWPlatN(f, ws.p)} 연재작 ${josa(`「${ws.n}」`, '을를')} 완결했다.`, false, false);
       }
@@ -1514,9 +1520,9 @@ function mktBCrAp(s, r) {
 }
 function mktBCrTg(s, r) { const vt = r.yc[0] === 1, mk = mktBMk(r); return Math.min(vt ? MKB.vcap[mk] : MKB.ycap, Math.pow(10, (mktBCrAp(s, r) + YT_REACH) / 16) * MKB.mul[mk]); }
 // 한 해: 목표 쪽으로 (달마다 남은 거리의 2~6% × 1.6이 열두 달 쌓인 만큼 — 40~65%), 목표보다 많으면 조금 빠진다. 버튜버는 36살부터 줄어든다 (vtAgeFade 열두 달)
-function mktBStep(s, id, sb, tg, a, vt, y) {
+function mktBStep(s, id, sb, tg, a, vt, y, gm) { // v397: gm MCN의 방침이 느는 구독자에 주는 배수 (지난 열두 달 평균)
   const R = mktBRnd(s, id, y);
-  let v = sb < tg ? sb + (tg - sb) * (0.4 + 0.25 * R()) + 20 + 200 * R() : sb * (0.94 + 0.06 * R());
+  let v = sb < tg ? sb + Math.min(tg - sb, (tg - sb) * (0.4 + 0.25 * R()) * (gm || 1)) + 20 + 200 * R() : sb * (0.94 + 0.06 * R());
   if (vt && a > 36) v *= Math.pow(vtAgeFade(a), 12);
   return Math.max(0, Math.round(v));
 }
@@ -1561,9 +1567,9 @@ const MKT_MCNW = [0, 1, 1.6, 2.4];
 function mktBMcnMove(s, r, R) {
   if (mktBMk(r) !== 'kr' || typeof mcnAgencies !== 'function') return;
   const sb = r.sb || 0, cur = r.yc[4] && AG[r.yc[4]] ? AG[r.yc[4]] : null, C = mcnAgencies().filter(a => sb >= (a.min || 0) && (!cur || a.tier > cur.tier));
-  if (!C.length || R() >= (cur ? 0.08 : 0.3)) return;
+  if (!C.length || R() >= (cur ? 0.08 * U.clamp(1 - 0.01 * ((r.plc && r.plc.tr) || 0), 0.7, 1.3) : 0.3)) return; // v397: 회사와의 사이
   //   v351: 운영 성향 (큰 채널 · 작은 채널) · 헤드헌터 설득력 · 평판으로 (worldco.js wcoAgW — 구독자 1만이면 인기 30 · 30만이면 50으로 본다)
-  const W = C.map(a => MKT_MCNW[a.tier] * (typeof wcoAgW === 'function' ? wcoAgW(s, a, { pop: 30 + 20 * U.clamp((Math.log10(Math.max(1, sb)) - 4) / 1.5, 0, 1) }) : 1));
+  const W = C.map(a => MKT_MCNW[a.tier] * (typeof wcoAgW === 'function' ? wcoAgW(s, a, { pop: 30 + 20 * U.clamp((Math.log10(Math.max(1, sb)) - 4) / 1.5, 0, 1) }) : 1) * pvMcW(s.w.C && s.w.C['ag:' + a.id], sb)); // v397: 영입 방향
   let u = R() * W.reduce((p, x) => p + x, 0), i = 0;
   while (i < C.length - 1 && (u -= W[i]) >= 0) i++;
   const a = C[i];
@@ -1620,6 +1626,7 @@ function mktBYear(s, y) {
     if (x && x.alive === false) continue;
     // 내 MCN에서도 특기는 자란다. 계약 중 구독자와 이적은 회사에서만 처리한다.
     if (x && x.co) {
+      delete r.pac; // v397: 업계 MCN에서 쌓은 방침 몫은 끝났다
       if (x.co.kind === 'cr') mktBCrTrain(s, r, x);
       if (x.yt && x.yt.subs != null) r.sb = Math.round(x.yt.subs);
       continue;
@@ -1633,8 +1640,9 @@ function mktBYear(s, y) {
     //   방송 특기 · 편집이 자란다 (소속사 버튜버와 같은 빠르기 — vrYear). 진짜 사람도 자란 값 그대로
     mktBCrTrain(s, r, x);
     if (r.sb == null) mktBEnsureSb(s, r);
-    r.sb = mktBStep(s, id, r.sb, mktBCrTg(s, r), a, vt, y);
+    const [gm, sh] = pvYearCr(r); r.sb = mktBStep(s, id, r.sb, mktBCrTg(s, r), a, vt, y, gm); // v397 (policy.js)
     if (x && x.yt && !x.yt.gone) { x.yt.subs = r.sb; x.yt.peak = Math.max(x.yt.peak || 0, r.sb); }
+    pvPairYear(s, r, sh, R); // v397: 합방 기획 — 같은 MCN의 실제 한 사람과
     mktBMcnMove(s, r, R);
   }
   mktBFill(s, y);
@@ -1807,7 +1815,7 @@ function mktBCoRun(s, opps, o) {
   const myAp = vi ? viAppeal(s, v) : ytAppeal(s, y), apOf = p => p.npc ? mktBNpcAp(s, p.npc, p.r) : p.x.vi && !p.x.vi.gone ? p.x.vi.ap : p.r && p.r.yc ? mktBCrAp(s, p.r) : 50;
   const oAp = P.reduce((a, p) => a + apOf(p), 0) / P.length, co = P.reduce((a, p) => a + mktBCoN(p), 0) / P.length;
   const sc = myAp * 0.45 + oAp * 0.45 + Math.min(8, co * 2) + U.normal(0, 10), res = sc >= 68 ? 1.3 : sc >= 45 ? 1 : 0.7;
-  const m = MKB.grpM[Math.min(3, P.length)], k = (o.plan ? 1.4 : 1) * (o.mcn ? 2.5 : 1), n = o.n || 1, apM = U.clamp(myAp / 60, 0.3, 1.5);
+  const m = MKB.grpM[Math.min(3, P.length)], k = (o.plan ? 1.4 : 1) * (o.mcn ? 2.5 * pvM(y, 'co') : 1), n = o.n || 1, apM = U.clamp(myAp / 60, 0.3, 1.5);
   const sb = P.map(p => mktBSubs(s, p.id)), sum = sb.reduce((a, b) => a + b, 0), my0 = t.subs || 0;
   const gain = Math.round(sb.reduce((a, b) => a + b * U.fl(0.002, 0.006), 0) * n * apM * m * res * k + (o.mcn ? 100 : 0));
   P.forEach((p, i) => {

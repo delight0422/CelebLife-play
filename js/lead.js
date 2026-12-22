@@ -735,17 +735,17 @@ E({
     t.rep = U.clamp(t.rep + (q - LD.hd.rv[0]) * LD.hd.rv[1], 0, 100); d.r1 = t.rep;
     const P = n > 2 && LD.hd.pay.find(e => q >= e[0]); d.pay = P ? Math.round(t.sal * P[1]) : 0; if (d.pay) earn(s, d.pay, '본부 성과급', d.kind);
     d.L = ldHdLast(s, k, d.dv, 6).map(e => `${e.g.n} 「${e.D.s[0][0]}」 ${e.p ? `최고 ${e.p}위` : '차트 밖'}`);
-    d.g = cbUnits(s, { j: d.kind }).length ? 1 : 0;
+    d.g = cbUnits(s, { j: d.kind }).length ? 1 : (u => u && pvDue(pvKdOf(u), ldCal(s)) ? 2 : 0)(pvUnits(s, { j: d.kind })[0]); // v397: 가수가 없는 회사는 활동 방침 (제작사는 1월에만)
     if (t.rep < LEAD_DOWN) { d.off = 1; t.rep = d.r1 = LEAD_DOWN + 5; ldHdOff(s, d.kind); d.sal = t.sal; } // 팀장으로 다시 시작 (바로 또 내려오지 않게)
   },
   text(s, d) {
-    const sl = wcoSlot(d.k), n = d.dv ? '본부' : '회사';
-    return `${d.L.length ? `지난 반년 앨범\n${d.L.map(x => '· ' + x).join('\n')}\n\n` : ''}${TIER_N[sl.t]} ${CO_KIND_N[sl.kd] || '회사'} ${n} ${d.rk[1]}곳 가운데 ${d.rk[0]}위 · 업무 평가 ${Math.round(d.r0)} → ${Math.round(d.r1)}${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''}${d.off ? `\n\n본부장 자리에서 내려왔다. 월급은 ${fmtWon(d.sal)}.` : ''}`;
+    const sl = wcoSlot(d.k), n = d.dv ? '본부 ' : CO_KIND_N[sl.kd] ? '' : '회사 ';
+    return `${d.L.length ? `지난 반년 앨범\n${d.L.map(x => '· ' + x).join('\n')}\n\n` : ''}${TIER_N[sl.t]} ${CO_KIND_N[sl.kd] || ''} ${n}${d.rk[1]}곳 가운데 ${d.rk[0]}위 · 업무 평가 ${Math.round(d.r0)} → ${Math.round(d.r1)}${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''}${d.off ? `\n\n본부장 자리에서 내려왔다. 월급은 ${fmtWon(d.sal)}.` : ''}`;
   },
   ch(s, d) {
     const log = `${d.agN} ${d.pre}성적 ${d.rk[1]}곳 가운데 ${d.rk[0]}위 (업무 평가 ${Math.round(d.r0)} → ${Math.round(d.r1)})${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''}.${d.off ? ` 본부장 자리에서 내려왔다. 월급은 ${fmtWon(d.sal)}.` : ''}`;
     if (d.off || !d.g) return [{ t: '확인', f: () => log }];
-    return [{ t: '계획표 열기', f: s => { queueEv(s, 'cb_half', 0, { j: d.kind }, true); qFront(s, ['cb_half']); return log; } }]; // v396
+    const ev = d.g === 2 ? 'pv_half' : 'cb_half'; return [{ t: d.g === 2 ? '방침 정하기' : '계획표 열기', f: s => { queueEv(s, ev, 0, { j: d.kind }, true); qFront(s, [ev]); return log; } }]; // v396 · v397
   },
 });
 // 직업 창 회사 탭 (ui.js panelJob): 본부 · 본부장 · 본부 그룹. 본부장이면 밑의 팀장들도
@@ -905,7 +905,7 @@ function dvFix(s, t, f) {
   if (!F.dvs) return;
   for (const d of F.dvs) if (d.hd && !dvHd(s, t, f, d.id)) d.hd = null;
   let W0 = null; const WI = () => W0 || (W0 = f === 'video' || f === 'anime' ? coTmItems(s, t, f, 'mkt') : []); // 제작사는 만드는 작품
-  for (const k in F.dvg || {}) if (!dvBy(t, f, F.dvg[k]) || k !== 'me:band' && !t.groups.some(g => g.id === k) && !WI().some(it => it.k === k)) delete F.dvg[k];
+  for (const k in F.dvg || {}) if (!dvBy(t, f, F.dvg[k]) || k !== 'me:band' && !t.groups.some(g => g.id === k) && !(k.slice(0, 3) === 'cr:' && f === 'mcn' && (t.crs || []).includes(k.slice(3))) && !WI().some(it => it.k === k)) delete F.dvg[k]; // v397: 크리에이터 (cr:번호)도
   const B = coBldB(t, coBld(t, f)); if (B) for (const R of B.rooms) if (R.dv && (!R.tf || R.tf === f) && (!DV_TM.includes(R.team) || !coFields(t).some(x => dvBy(t, x, R.dv)))) delete R.dv;
   if (!F.dvs.length) { delete F.dvs; delete F.dvg; }
 }
@@ -944,19 +944,19 @@ E({
 function dvTab(s, t, f) {
   dvFix(s, t, f);
   const F = dvF(t, f), ro = !!coCeo(t, f) || !!s.army, D = F ? F.dvs : [], L0 = [['', '본부 없음']].concat(D.map(d => [d.id, d.n]));
-  const G = coGroupsF(t, f).filter(g => !g.proj).map(g => ({ k: g.id, n: g.name, h: g.debuted ? `${g.kind === 'vt' ? '구독자' : '팬'} ${fmtFans(g.kind === 'vt' ? coVSubs(s, g) : coGFans(g))}` : '데뷔 준비 중' })).concat(f === 'label' && typeof bandLb === 'function' && bandLb(s) && s.tracks.band.b ? [{ k: 'me:band', n: s.tracks.band.b.name, h: `팬 ${fmtFans(s.tracks.band.b.f || 0)}` }] : []);
+  const G = coGroupsF(t, f).filter(g => !g.proj).map(g => ({ k: g.id, n: g.name, h: g.debuted ? `${g.kind === 'vt' ? '구독자' : '팬'} ${fmtFans(g.kind === 'vt' ? coVSubs(s, g) : coGFans(g))}` : '데뷔 준비 중' })).concat(f === 'label' && typeof bandLb === 'function' && bandLb(s) && s.tracks.band.b ? [{ k: 'me:band', n: s.tracks.band.b.name, h: `팬 ${fmtFans(s.tracks.band.b.f || 0)}` }] : [], f === 'mcn' ? coCrs(s).slice().sort((a, b) => b.yt.subs - a.yt.subs).map(x => ({ k: 'cr:' + x.id, n: x.yt.ch, h: `${x.yt.cat} · 구독자 ${fmtFans(x.yt.subs)}`, emo: '📺' })) : []); // v397: 크리에이터도 본부에 넣는다
   const R = DV_TM.flatMap(j => coTmRooms(t, f, j).map(x => ({ x, j, y: coTmPlan(s, t, f, j).T.find(z => z.rid === x.id) })));
   const C = coStaff(s, null, f).filter(x => CO_TEAM_ORD.includes(x.co.job)).sort((a, b) => dvHdV(b) - dvHdV(a)), mk = a => { const r = { ok: !ro, btn: a.btn, run: a.run }; if (a.confirm) r.confirm = a.confirm; return r; };
-  const gr = (g, d) => actRow({ emo: '🎤', t: g.n, h: g.h, opts: F ? [{ sel: 'codvg', id: `${f}|${g.k}`, L: L0, cur: d, ok: !ro }] : [] });
+  const gr = (g, d) => actRow({ emo: g.emo || '🎤', t: g.n, h: g.h, opts: F ? [{ sel: 'codvg', id: `${f}|${g.k}`, L: L0, cur: d, ok: !ro }] : [] });
   const rr = (r, d) => { const y = r.y || { L: [] }; return actRow({ emo: CO_JOB_IC[r.j] || '🏋️', t: coTmN(t, f, r.j, r.x.id), h: `${y.H ? `팀장 ${y.H.name} · ` : ''}${y.L.length}명${coTmOver(r.j, y) ? ` · ${CO_OV_W}` : ''}`, opts: F ? [{ sel: 'codvr', id: `${f}|${r.x.id}`, L: L0, cur: d, ok: !ro }] : [] }); };
   const box = (k, n, sub, body) => { const o = UI.openGroups[k] !== false; return `<div class="sr-tm${o ? '' : ' shut'}"><div class="sr-tm-h tog" data-grp="${k}">${o ? '▾' : '▸'} ${U.esc(n)} <span class="n">${sub}</span></div>${o ? body : ''}</div>`; };
-  const two = (d, A, B) => `<div class="dv-col"><div>${A.length ? A.map(g => gr(g, d)).join('') : `<p class="sr-p muted">${f === 'video' || f === 'anime' ? '' : f === 'mcn' ? '' : '그룹 없음'}</p>`}</div><div>${B.length ? B.map(r => rr(r, d)).join('') : '<p class="sr-p muted">사무실 없음</p>'}</div></div>`;
-  let h = `<div class="sec-h">본부 <span class="n">${D.length}개</span></div>`; { const r = cbCoRow(s, t, f); if (r) h += actRow(r); }
+  const two = (d, A, B) => `<div class="dv-col"><div>${A.length ? A.map(g => gr(g, d)).join('') : `<p class="sr-p muted">${f === 'video' || f === 'anime' ? '' : f === 'mcn' ? '크리에이터 없음' : '그룹 없음'}</p>`}</div><div>${B.length ? B.map(r => rr(r, d)).join('') : '<p class="sr-p muted">사무실 없음</p>'}</div></div>`;
+  let h = `<div class="sec-h">본부 <span class="n">${D.length}개</span></div>`; { const r = cbCoRow(s, t, f) || pvCoRow(s, t, f); if (r) h += actRow(r); }
   for (const d of D) {
     const x = dvHd(s, t, f, d.id), A = G.filter(g => dvOfK(t, f, g.k) === d.id), B = R.filter(r => dvOfR(t, f, r.x) === d.id), LL = [['', '없음']].concat((x && !C.includes(x) ? [x] : []).concat(C).map(z => [z.id, `${z.name} · ${z.co.hdv && z !== x ? `${(dvBy(t, f, z.co.hdv) || {}).n} 본부장` : dvJobN(z)} · 사업 ${has(z, 'biz') ? lvi(z, 'biz') : 0}`]));
     const hd = Object.assign(x ? { who: x.id } : { emo: '🏛️' }, { t: x ? `본부장 ${x.name}` : '본부장', h: x ? dvHdLine(s, x) : '비어 있음', opts: [{ sel: 'codvh', id: `${f}|${d.id}`, L: LL, cur: x ? x.id : '', ok: !ro }, mk({ btn: '이름 바꾸기', run: s => { fireEvent(s, 'co_dv_nm', { f, id: d.id }); return ''; } }), mk({ btn: '없애기', confirm: `${josa(d.n, '을를')} 없앨까요?`, run: s => dvDel(s, coT(s), f, d.id) })] });
     const w = dvHireWhy(s, t, f), go = { btn: x ? '바꿔 뽑기' : '뽑기', ok: !ro && !w, why: w, run: s => { fireEvent(s, 'co_dv_hire', { f, id: d.id }); return ''; } }, hire = x ? '' : coHireBox(Object.assign({ t: '본부장 뽑기' }, go)); if (x) hd.opts.splice(1, 0, go); // v395: 비었으면 뽑기 상자, 있으면 버튼
-    h += box(`dv:${f}:${d.id}`, `🏛️ ${d.n}`, `${f === 'music' || f === 'vidol' || f === 'label' ? `${coGrpWord(t)} ${A.length} · ` : ''}팀 ${B.length}`, actRow(hd) + hire + two(d.id, A, B));
+    h += box(`dv:${f}:${d.id}`, `🏛️ ${d.n}`, `${f === 'music' || f === 'vidol' || f === 'label' ? `${coGrpWord(t)} ${A.length} · ` : f === 'mcn' ? `크리에이터 ${A.length} · ` : ''}팀 ${B.length}`, actRow(hd) + hire + two(d.id, A, B));
   }
   if (F) { const A = G.filter(g => !dvOfK(t, f, g.k)), B = R.filter(r => !dvOfR(t, f, r.x)); if (A.length || B.length) h += box(`dv:${f}:0`, '본부 없음', `${A.length + B.length}`, two('', A, B)); }
   if (D.length < DV.max) h += actRow({ emo: '＋', t: '본부 만들기', ok: !ro && dvBig(t, f), why: ro ? '' : '중형 사옥부터 만들 수 있다', btn: '만들기', run: s => { fireEvent(s, 'co_dv_nm', { f }); return ''; } });
