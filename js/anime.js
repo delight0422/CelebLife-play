@@ -136,18 +136,18 @@ JOB_APPLY.push({
   run: s => { anStart(s); return '프리랜서 애니메이터로 일을 시작했다. 일정에 작화 작업을 넣어야 일감이 들어온다.'; },
 });
 // v207: 애니 제작사마다 따로 지원한다 (회사 특징 CO_FOCUS.ani)
-function animApplyP(s, c) { return audP(coFocus(s, 'ani', c.con, animApply(s)), ANIM_THR[c.tier]); }
+function animApplyP(s, c) { return empP(s, audP(coFocus(s, 'ani', c.con, animApply(s)), ANIM_THR[c.tier])); }
 ANIME_COS.forEach((x0, i) => { const key = 'ani.' + i; JOB_APPLY.push({
   id: 'animator_a' + i, coKey: key, pos: '작화팀 채용', trk: 'animator', g: '✏️ 애니메이터', get n() { return `${coByKey(key).n} 작화팀 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(ANIM_SAL[c.tier] * 1e4)}`; },
   show: s => !(trackOn(s, 'animator') && s.tracks.animator.mode === 'emp') && age(s) >= 18,
-  h: s => lv(me(s), 'art') >= 30 ? `합격 가능성 ${fmtPct(animApplyP(s, coByKey(key)))} · 결과는 다음 달` : '그림이 30레벨 이상이어야 지원할 수 있다',
+  h: s => lv(me(s), 'art') >= 30 ? `합격 가능성 ${fmtPct(animApplyP(s, coByKey(key)))}${milH(s)} · 결과는 다음 달` : '그림이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'art') >= 30 && !hasQ(s, 'an_res') && !(s.cd['anim_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'art') < 30 ? '그림을 더 배워야 한다' : hasQ(s, 'an_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
   cdk: 'anim_' + key, run: s => { const c = coByKey(key); s.cd['anim_' + key] = s.t + 6; queueEv(s, 'an_res', 1, { tier: c.tier, co: c.n, p: animApplyP(s, c) }); return `${c.n} 작화팀 채용에 지원했다.`; },
 }); });
 E({
   id: 'an_res', cat: '채용', title: '작화팀 채용 결과', tag: 'career',
-  init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && empStartLead(s, 'animator'); d.sal = empStartSal(s, 'animator', ANIM_SAL[d.tier] * 1e4, d.lead); },
+  init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'animator'); d.sal = empStartSal(s, 'animator', ANIM_SAL[d.tier] * 1e4, d.lead); },
   text: (s, d) => d.pass ? `${d.co} 작화팀에 ${d.lead ? '팀장으로 ' : ''}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${d.co} 작화팀 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? anOfferCh(s, d) : [{ t: '확인', f: () => `${d.co} 작화팀 채용에 떨어졌다.` }],
 });
@@ -160,12 +160,12 @@ function anOfferCh(s, d) {
 // 그림 라이브온 채널이 크게 되면 애니 제작사 작화팀에서 먼저 연락이 온다 (js/video.js ytCareerOffer)
 E({
   id: 'an_scout', cat: '제안', title: '작화팀 스카우트', tag: 'career',
-  init(s, d) { d.co = aniCoOf(d.tier).n; d.p = 0.75; d.lead = empStartLead(s, 'animator'); d.sal = empStartSal(s, 'animator', ANIM_SAL[d.tier] * 1e4, d.lead); },
+  init(s, d) { d.co = aniCoOf(d.tier).n; d.p = 0.75; d.lead = ldHired(s, 'animator'); d.sal = empStartSal(s, 'animator', ANIM_SAL[d.tier] * 1e4, d.lead); },
   text: (s, d) => `${d.co}에서 채널 「${d.ch}」의 그림을 보고 연락이 왔다. 작화팀에 ${d.lead ? '팀장으로 ' : ''}들어와 달라고 한다. 회사가 제시한 월급은 ${fmtWon(d.sal)}.`,
   ch: (s, d) => anOfferCh(s, d),
 });
 NEGO.animator = empNego('animator', (s, d) => {
-  const old = s.tracks.animator, lead = !!d.lead;
+  const old = s.tracks.animator, lead = ldJoin(s, 'animator', d);
   anStart(s, { mode: 'emp', agN: d.agN, coTier: d.tier, cEnd: d.months, rep: empStartRep(s, 'animator', lead), lead, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('animator') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
   milestone(s, `${age(s)}세에 ${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`);
   coMeetJob(s, 'animator');
@@ -280,11 +280,11 @@ JOB_APPLY.push({
   run: s => { const t = trackOn(s, 'adir') ? s.tracks.adir : adirStart(s), g = aniGenre(s); addMoney(s, -ADIR_SHORT_COST, '단편 애니 제작비'); const r = researchDo(s, g); t.pj = { kind: 'short', g, title: animeTitle(g), co: '', coTier: 0, lvl: 0, fee: 0, start: s.t, end: s.t + ADIR_KIND.short.m, work: 0, rs: r.rs }; return `${g} 단편 애니메이션 「${t.pj.title}」을 만들기 시작했다. 사전 조사: ${r.w}.`; },
 });
 // v207: 애니 제작사마다 따로 지원한다. 큰 회사일수록 문턱이 높다 (소형 27 · 중형 30 · 대형 33)
-function adirEpP(s, c) { return audP(coFocus(s, 'ani', c.con, adirScore(s) + (s.tracks.adir.shorts || 0) * 2), 24 + c.tier * 3); }
+function adirEpP(s, c) { return empP(s, audP(coFocus(s, 'ani', c.con, adirScore(s) + (s.tracks.adir.shorts || 0) * 2), 24 + c.tier * 3)); }
 ANIME_COS.forEach((x0, i) => { const key = 'ani.' + i; JOB_APPLY.push({
   id: 'adir_ep_a' + i, coKey: key, pos: '연출부 지원 (각 화 연출)', trk: 'adir', g: '📽️ 애니메이션 감독', get n() { return `${coByKey(key).n} 연출부 지원 (각 화 연출)`; }, get tag() { return `${TIER_N[coByKey(key).tier]} · 월급 ${fmtWon(ADIR_SAL)}`; },
   show: s => !(trackOn(s, 'adir') && s.tracks.adir.mode !== 'indie') && age(s) >= 20,
-  h: s => `합격 가능성 ${fmtPct(adirEpP(s, coByKey(key)))} · 결과는 다음 달 · 월급을 받으며 회차 연출을 배운다`,
+  h: s => `합격 가능성 ${fmtPct(adirEpP(s, coByKey(key)))}${milH(s)} · 결과는 다음 달 · 월급을 받으며 회차 연출을 배운다`,
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'direct') >= 25 && !(trackOn(s, 'adir') && s.tracks.adir.pj) && !hasQ(s, 'adir_ep_res') && !(s.cd['adirEp_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'direct') < 25 ? '연출이 25레벨 이상이어야 한다' : trackOn(s, 'adir') && s.tracks.adir.pj ? '만드는 작품이 있다' : hasQ(s, 'adir_ep_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
   cdk: 'adirEp_' + key, run: s => { const c = coByKey(key); s.cd['adirEp_' + key] = s.t + 6; queueEv(s, 'adir_ep_res', 1, { co: c.n, p: adirEpP(s, c) }); return `${c.n} 연출부에 지원했다.`; },

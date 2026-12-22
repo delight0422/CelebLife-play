@@ -6215,11 +6215,13 @@ function hireLead(s, job) {
   //   v348: 방송사 · OTT · 배급사 (마케터가 일하는 방송사)는 CEO로 맡지 않는다 — 돈이 없는 세계 회사 기록 (worldco.js 'dist:')
   if (typeof wcoKeyOf === 'function' && /^dist:/.test(wcoKeyOf(t.agN) || '')) return false;
   if (!hireJobF(s, job)) return false; // v389: 맡을 수 없는 회사 종류
-  if (job === 'marketer') return t.tier >= 4;
-  if (job === 'editor' || job === 'animator') return t.mode === 'emp' && !!t.lead;
-  return !!t.lead;
+  //   v391: 팀장 자리가 비기를 기다리는 사람 (자격은 갖췄다 — lead.js)도 팀장급으로 본다
+  const rd = typeof ldReady === 'function' && ldReady(s, job);
+  if (job === 'marketer') return t.tier >= 4 || rd;
+  if (job === 'editor' || job === 'animator') return t.mode === 'emp' && (!!t.lead || rd);
+  return !!t.lead || rd;
 }
-function hireRoleN(s, job) { const t = s.tracks[job]; return job === 'marketer' ? MK_TIERS[t.tier] : HIRE_ROLE[job]; }
+function hireRoleN(s, job) { const t = s.tracks[job]; return job === 'marketer' ? MK_TIERS[t.tier] : t.lead ? HIRE_ROLE[job] : { anr: 'A&R 담당자', trainer: '트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
 function hireTier(s, job) { const t = s.tracks[job]; return U.clamp((job === 'marketer' ? t.agT : job === 'animator' ? t.coTier : t.tier) || 1, 1, 3); }
 function hireJobOf(s) { return Object.keys(HIRE_JOBS).find(j => hireOK(s, j)) || null; }
 function hireOwnerN(s, t) { const o = t && t.hire && s.people[t.hire.owner]; return o ? o.name : '회장'; }
@@ -6299,9 +6301,9 @@ E({
 function hireLeaveJob(s, job) {
   const t = s.tracks[job], n = t.agN;
   if (job === 'editor' || job === 'animator') {
-    t.hist = (t.hist || []).concat(`${n} ${job === 'editor' ? '편집팀' : '작화팀'} (CEO로)`);
+    const role = hireRoleN(s, job); t.hist = (t.hist || []).concat(`${n} ${job === 'editor' ? '편집팀' : '작화팀'} (CEO로)`);
     t.mode = 'free'; t.lead = false; t.cEnd = null; t.sal = 0; t.agN = ''; if (job === 'editor') t.mcn = null;
-    t.st = 'ended'; t.endNote = `${n} ${HIRE_ROLE[job]} (CEO로)`;
+    t.st = 'ended'; t.endNote = `${n} ${role} (CEO로)`;
     return;
   }
   leaveEmp(s, job, 'CEO로');

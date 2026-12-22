@@ -49,19 +49,20 @@ function mcnGrow(s, id, v) {
   const nt = mcnTierFor(c.rep);
   if (nt <= c.tier) return;
   c.tier = nt;
-  const old = s.people[c.lead], lead = coHire(s, id + '#ed', nt, 0), top = coHire(s, id + '#ed', nt, 1);
+  //   v391: 플레이어가 편집팀장이거나 제안에 답하기 전이면 새 팀장은 오지 않는다 (lead.js)
+  const kd = typeof ldTkMe === 'function' && ldTkMe(s, id + '#ed'), keep = !!kd && (ldIsLead(s, kd) || s.tracks[kd].lo != null), old = s.people[c.lead], lead = keep ? null : coHire(s, id + '#ed', nt, 0), top = coHire(s, id + '#ed', nt, 1);
   const L = mcnStaffSorted(s, c);
   //   v325: 전 팀장이 세계 사람이면 자리 이름도 편집자로, 새로 데려온 편집자는 남는다 (켄고 검수: 명단을 그만두고 온 사람이 그 자리에서 잘렸다)
   if (old) { old.job = '편집자'; L.push(old); const ro = typeof wOn === 'function' && wOn(s) && s.w.P[old.id]; if (ro && ro.ps) ro.ps[1] = `${coTeamName(id + '#ed')} 편집자`.trim(); }
   L.push(top); L.sort((a, b) => lv(b, 'edit') - lv(a, 'edit'));
   if (L.indexOf(top) >= 3) { L.splice(L.indexOf(top), 1); L.splice(2, 0, top); }
   for (const p of L.slice(3)) coLeaveTeam(p, id + '#ed', s);
-  c.staff = L.slice(0, 3).map(p => p.id); c.lead = lead.id;
+  c.staff = L.slice(0, 3).map(p => p.id); c.lead = lead ? lead.id : null;
   const ag = AG[id], mine = !!mcnOf(s) && mcnOf(s).id === id, ed = mcnEdHere(s, id);
   if (!mine && !ed) return;
-  if (ed) { s.tracks.editor.tier = nt; meetAt(s, lead, `${ag.n} 편집팀`, 'editor', ag.n); if (c.staff.includes(top.id)) meetAt(s, top, `${ag.n} 편집팀`, 'editor', ag.n); }
-  const nw = c.staff.includes(top.id) ? `새 팀장 ${josa(lead.name, '과와')} 편집자 ${top.name}` : `새 팀장 ${lead.name}`;
-  addLog(s, `${josa(ag.n, '이가')} ${TIER_N[nt]} MCN으로 컸다. 편집팀에 ${josa(nw, '이가')} 들어왔다.`, 'career');
+  if (ed) { s.tracks.editor.tier = nt; if (lead) meetAt(s, lead, `${ag.n} 편집팀`, 'editor', ag.n); if (c.staff.includes(top.id)) meetAt(s, top, `${ag.n} 편집팀`, 'editor', ag.n); }
+  const nw = c.staff.includes(top.id) ? `${lead ? `새 팀장 ${josa(lead.name, '과와')} ` : ''}편집자 ${top.name}` : lead ? `새 팀장 ${lead.name}` : '';
+  addLog(s, `${josa(ag.n, '이가')} ${TIER_N[nt]} MCN으로 컸다.${nw ? ` 편집팀에 ${josa(nw, '이가')} 들어왔다.` : ''}`, 'career');
 }
 // 해마다: 60세가 넘었거나 세상을 떠난 사람은 같은 자리의 새 사람으로 바뀐다
 function mcnYear(s) { for (const id in (s.mcnCo || {})) coRefill(s, id + '#ed', s.mcnCo[id], s.mcnCo[id].tier); }
@@ -119,10 +120,10 @@ for (const ag of mcnAgencies(true)) JOB_APPLY.push({
 for (const ag of mcnAgencies(true)) JOB_APPLY.push({
   id: 'editor_mcn_' + ag.id, co: ag, trk: 'editor', g: '🎞️ 편집자', get n() { return `${ag.n} 편집팀 채용 (MCN)`; }, get tag() { return `월급 ${fmtWon(EDIT_SAL[mcnTierOf(S, ag.id)] * 1e4)}`; },
   show: s => !(trackOn(s, 'editor') && s.tracks.editor.mode === 'emp') && age(s) >= 20,
-  h: s => lv(me(s), 'edit') >= 30 ? `소속 스트리머·버튜버 영상을 편집한다 · 합격 가능성 ${fmtPct(audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[mcnTierOf(s, ag.id)]))} · 결과는 다음 달` : '영상 편집이 30레벨 이상이어야 지원할 수 있다',
+  h: s => lv(me(s), 'edit') >= 30 ? `소속 스트리머·버튜버 영상을 편집한다 · 합격 가능성 ${fmtPct(empP(s, audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[mcnTierOf(s, ag.id)])))}${milH(s)} · 결과는 다음 달` : '영상 편집이 30레벨 이상이어야 지원할 수 있다',
   ok: s => !s.army && !agencyContract(s) && lv(me(s), 'edit') >= 30 && !hasQ(s, 'edit_res') && !(s.cd['editm_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : lv(me(s), 'edit') < 30 ? '영상 편집을 더 배워야 한다' : hasQ(s, 'edit_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
-  cdk: 'editm_' + ag.id, run: s => { s.cd['editm_' + ag.id] = s.t + 6; { const k = mcnTierOf(s, ag.id); queueEv(s, 'edit_res', 1, { tier: k, co: ag.n, mcn: ag.id, p: audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[k]) }); } return `${ag.n} 편집팀 채용에 지원했다.`; },
+  cdk: 'editm_' + ag.id, run: s => { s.cd['editm_' + ag.id] = s.t + 6; { const k = mcnTierOf(s, ag.id); queueEv(s, 'edit_res', 1, { tier: k, co: ag.n, mcn: ag.id, p: empP(s, audP(editScore(s, true) + empExpBonus(s, 'editor'), EDIT_THR[k])) }); } return `${ag.n} 편집팀 채용에 지원했다.`; },
 });
 function mcnNego(s, ag, o = {}) { return startNego(s, Object.assign({ kind: 'mcn', ag: ag.id, agN: ag.n, months: (mcnTierOf(s, ag.id) === 3 ? 36 : 24) + coLongC(ag), cut: mcnCutMe(s, ag), cutStep: 0.05, cutMin: 0.1, lev: U.clamp(Math.log10(1 + s.tracks.youtube.subs / ag.min) * 0.3 + 0.15, 0.05, 0.8) }, o)); }
 E({

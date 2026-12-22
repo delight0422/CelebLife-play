@@ -92,11 +92,11 @@ JOB_APPLY.push({
 function tlCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && TL_CO[a.kind]).map(a => a.id).concat(coKeysOf('prod'), coKeysOf('ani'), coKeysOf('vo')); }
 // 합격 점수: 그 회사 분야의 번역 품질(잘하는 쪽 외국어) + 대학 졸업 · 경력 · 등급
 function tlApplySc(s, c) { const p = me(s), F = TL_CO[c.kind] || ['video'], lang = tlBest(p); return F.reduce((a, f) => a + trQual(p, lang, f), 0) / F.length + (uniDone(s) ? 3 : 0) + empExpBonus(s, 'translator') + ((s.tracks.translator || {}).tier || 0) * 2; }
-function tlApplyP(s, key) { const c = coByKey(key); return audP(tlApplySc(s, c), TL_THR[c.tier]); }
+function tlApplyP(s, key) { const c = coByKey(key); return empP(s, audP(tlApplySc(s, c), TL_THR[c.tier])); }
 for (const key of tlCoKeys()) JOB_APPLY.push({
   id: 'translator_' + key, coKey: key, pos: '번역가 채용', trk: 'translator', g: '🔤 번역가', get n() { return `${coByKey(key).n} 번역가 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(Math.round(TL_SAL[0] * TL_AGM[c.tier]) * 1e4)}부터`; },
   show: s => coByKey(key).tier >= 2 && !tlEmp(s) && age(s) >= 20,
-  h: s => tlLv(me(s)) >= TL_NEED.emp ? `합격 가능성 ${fmtPct(tlApplyP(s, key))} · 결과는 다음 달 · ${TL_CO[coByKey(key).kind].map(f => TR_FIELD[f].n).join(' · ')} 번역을 맡는다` : `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 지원할 수 있다`,
+  h: s => tlLv(me(s)) >= TL_NEED.emp ? `합격 가능성 ${fmtPct(tlApplyP(s, key))}${milH(s)} · 결과는 다음 달 · ${TL_CO[coByKey(key).kind].map(f => TR_FIELD[f].n).join(' · ')} 번역을 맡는다` : `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 지원할 수 있다`,
   ok: s => !s.army && !agencyContract(s) && tlLv(me(s)) >= TL_NEED.emp && !hasQ(s, 'tl_res') && !(s.cd['tlc_' + key] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : tlLv(me(s)) < TL_NEED.emp ? `영어나 일본어가 ${TL_NEED.emp}레벨 이상이어야 한다` : hasQ(s, 'tl_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
   cdk: 'tlc_' + key, run: s => { const c = coByKey(key); s.cd['tlc_' + key] = s.t + 6; queueEv(s, 'tl_res', 1, { ag: key, co: c.n, p: tlApplyP(s, key) }); return `${c.n} 번역가 채용에 지원했다.`; },

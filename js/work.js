@@ -171,7 +171,10 @@ function coLeaveTeam(p, tk, s) { if (!p) return; if (s && typeof wPosEnd === 'fu
 // 해마다: 60세가 넘었거나 세상을 떠난 사람은 같은 자리의 새 사람으로 바뀐다
 function coRefill(s, tk, c, tier) {
   const gone = p => !p || !p.alive || pAge(s, p) >= 60;
-  if (gone(s.people[c.lead])) { coLeaveTeam(s.people[c.lead], tk, s); c.lead = coHire(s, tk, tier, 0).id; }
+  //   v391: 플레이어가 일하는 팀이면 다음 팀장은 lead.js가 (플레이어가 팀장이면 빈 채로 · 아니면 플레이어와 동료가 겨룬다)
+  const kd = typeof ldTkMe === 'function' ? ldTkMe(s, tk) : null, ld = s.people[c.lead];
+  if (kd) { if (c.lead && gone(ld)) { s.tracks[kd].lv = { id: c.lead, how: ld && ld.alive ? 'old' : 'die', m: s.t }; coLeaveTeam(ld, tk, s); c.lead = null; } }
+  else if (gone(ld)) { coLeaveTeam(ld, tk, s); c.lead = coHire(s, tk, tier, 0).id; }
   c.staff = c.staff.map((x, i) => { const p = s.people[x]; if (!gone(p)) return x; coLeaveTeam(p, tk, s); return coHire(s, tk, tier, Math.min(i + 1, 3)).id; });
 }
 function coTeamYear(s) { for (const tk in (s.coTeam || {})) { const b = coBase(tk); if (b && coTeamDef(tk)) coRefill(s, tk, s.coTeam[tk], b.tier); } }
@@ -182,7 +185,7 @@ function jobTeams(s, id) {
   const ag = x => x && AG[x] && CO_TEAMS[AG[x].kind] ? x : '';
   const prod = n => n && typeof PROD_COS !== 'undefined' && PROD_COS.some(x => x.n === n) ? 'prod:' + n : '';
   const ani = n => n && typeof ANIME_COS !== 'undefined' && ANIME_COS.some(x => x.n === n) ? 'ani:' + n : '';
-  const T = (key, ids, mine) => key ? ids.map(i => ({ tk: key + '#' + i, me: mine && mine[0] === i ? mine[1] : '', lead: !!(mine && mine[0] === i && t.lead) })) : [];
+  const T = (key, ids, mine) => key ? ids.map(i => ({ tk: key + '#' + i, me: mine && mine[0] === i ? mine[1] : '', lead: !!(mine && mine[0] === i && t.lead && id !== 'dancer') })) : [];
   const MUS = ['tr', 'anr', 'pd'];
   switch (id) {
     case 'idol': return T(ag(t.ag), MUS);
@@ -208,24 +211,24 @@ function jobTeams(s, id) {
     case 'prof': return t.uni && UNIS.some(x => x.n === t.uni) ? T('uni:' + t.uni, ['fac'], pfTeaches(t) ? ['fac', 'edu'] : null) : [];
     case 'tutor': return t.co ? T((t.mode === 'ol' ? 'ol:' : 'acad:') + t.co, [t.mode === 'ol' ? 'pd' : 'boss']) : [];
     // v207: 마케터는 어느 회사든 (회사 열쇠 coByKey)
-    case 'marketer': { const c = coByKey(t.ag); return c && coTeamDef(c.team + '#mk') ? [{ tk: c.team + '#mk', me: 'biz', lead: t.tier >= 4 }] : []; }
+    case 'marketer': { const c = coByKey(t.ag); return c && coTeamDef(c.team + '#mk') ? [{ tk: c.team + '#mk', me: 'biz', lead: t.tier === 4 }] : []; }
     // v250: 회사 번역가는 따로 팀이 없다. 해외로 나갈 콘텐츠를 함께 다루는 마케팅팀과 일한다 (내가 그 팀 사람은 아니다. 번역팀은 대표 쪽 번역가 자리를 만들 때 정한다)
     case 'translator': { const c = t.mode === 'emp' ? coByKey(t.ag) : null; return c && coTeamDef(c.team + '#mk') ? [{ tk: c.team + '#mk', me: '', lead: false }] : []; }
   }
   return [];
 }
-// 팀 사람 목록 (직업 창): 내가 이 팀에 있으면 '나'도 넣는다. 내가 팀장이면 원래 팀장은 '선임'으로 적는다
+// 팀 사람 목록 (직업 창): 내가 이 팀에 있으면 '나'도 넣는다. v391: 팀장은 한 명 (내가 팀장이면 팀장 칸이 비어 있다 — lead.js. '선임'은 없앴다)
 // v177: 사람마다 배너 ({ who, t, sub } → infoTable이 배너로 그린다)
 function coTeamItems(s, tk, meSk, meLead) {
   const c = coTeamRec(s, tk); if (!c) return [];
   //   v390: 합친 팀 (세계 회사의 실제 직원 — worldco.js wcoTeamRec)은 세계 직함 (마케팅 팀장 · 마케터 · 캐스팅 디렉터 · 원장 · 분야 트레이너), 내 회사 직원이면 그 일의 특기 (예전엔 coSk가 없어 '편집'으로 나왔다)
   const W = typeof wcoTmOf === 'function' ? wcoTmOf(s, tk) : null, d = coTeamDef(tk);
   const skOf = p => p.coSk || (p.co ? (p.co.job === 'trainer' ? teachSk(p.co.k) : { mkt: 'biz', cast: 'scout', anr: 'scout' }[p.co.job]) : null) || (d && d.roles[0][1]) || 'edit';
-  const wRole = (p, lead) => !W ? '' : W.seat === 'tr' ? (p.co ? trFieldN(p.co.k) : p.job) : W.seat === 'ceo' ? d.roles[0][0] : W.seat === 'mk' ? (lead && (c.staff.length || meSk) ? '마케팅 팀장' : '마케터') : WCO_J.hh.n; // 캐스팅: 세계 회사 카드와 같게 모두 캐스팅 디렉터 (켄고 검수)
+  const wRole = (p, lead) => !W ? '' : W.seat === 'tr' ? (p.co ? trFieldN(p.co.k) : p.job) + (lead ? ' 팀장' : '') : W.seat === 'ceo' ? d.roles[0][0] : W.seat === 'mk' ? (lead && (c.staff.length || meSk) ? '마케팅 팀장' : '마케터') : WCO_J.hh.n; // 캐스팅: 세계 회사 카드와 같게 모두 캐스팅 디렉터 (켄고 검수)
   const line = (p, role) => ({ who: p.id, t: `${role || wRole(p, p.id === c.lead) || p.job} ${p.name}`, sub: `${SKILLS[skOf(p)].n} ${lvSee(s, p, skOf(p))}` });
   const lead = s.people[c.lead], out = [], mine = meSk ? `${SKILLS[meSk].n} ${lvi(me(s), meSk)}` : '';
   if (meSk && meLead) out.push({ who: s.me, t: '팀장 나', sub: mine });
-  if (lead) out.push(line(lead, meSk && meLead ? `선임 ${d.roles[1] ? d.roles[1][0] : d.ex || lead.job}` : ''));
+  if (lead) out.push(line(lead));
   if (meSk && !meLead) out.push({ who: s.me, t: '나', sub: mine });
   for (const p of (W ? c.staff.map(x => s.people[x]).filter(Boolean) : coStaffSorted(s, c))) out.push(line(p)); // 합친 팀은 이미 잘하는 차례
   return out;

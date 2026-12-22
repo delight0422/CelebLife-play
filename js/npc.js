@@ -1497,6 +1497,7 @@ function wTalR(s, r) { const c = W_TC.get(r); if (c && c[0] === r.tl) return c[1
 function tpTrEnd(s, r, y, n, ret) {
   //   v389: 돌아온 진짜 사람 (내 회사 · 직장 팀으로 가는 게 아니면) — 직업을 '은퇴' · '전 ○○ 트레이너'로
   const x = s.people[r.id]; // v390: 직장 동료로 만난 트레이너도 (예전엔 돌아온 사람 r.ret만)
+  if (typeof ldTrOut === 'function') ldTrOut(s, r); // v391: 트레이닝 팀장이면 자리가 빈다 (lead.js)
   if (x && x.coT === r.ag + '#tr') x.coT = null;
   if (x && x.alive !== false && !x.co && !x.coT) x.job = y - r.by >= TP.trr[0] ? '은퇴' : `전 ${n ? n + ' ' : ''}${trFieldN(r.tk)}`;
   delete r.ret;
@@ -1631,6 +1632,8 @@ function tpTrNew(s, k, L, mk) {
 // 그 자리에 트레이너를 데려온다: 회사 크기만큼의 실력(coStaffL)을 정하고, 세계에서 그만큼 가르치는 사람을 찾는다 (없으면 새로 만든다)
 //   v296: L0 — 데려올지 견줄 때 이미 정한 실력이면 그 실력으로 (tpTrMonth)
 function tpTrHire(s, a, k, L0) {
+  //   v391: 다른 회사 트레이닝 팀장을 먼저 본다 (lead.js ldScout — 더 큰 회사로만. 옮겼으면 이 회사 그 분야의 마지막 사람)
+  if (typeof wcoOn === 'function' && wcoOn(s) && s.w.C['ag:' + a.id] && !wcoMine(s, 'ag:' + a.id) && s.w.trl && ldScout(s, 'ag:' + a.id, 'tr', false, k)) return s.w.P[tpTrIds(s.tp.at[a.id], k).pop()];
   const L = L0 != null ? L0 : tpTrL0(s, a), y = calY(s);
   const c = typeof wcoOn === 'function' && wcoOn(s) && s.w.C['ag:' + a.id]; // v388: 그 회사가 내보낸 사람은 nr년 동안 다시 데려오지 않는다
   let r = tpTrFind(s, k, L, y, a.mkt, c && c.nr);
@@ -1649,6 +1652,7 @@ let TP_TF = null;
 function tpTrLE(s, a) { return U.clamp(Math.round(coStaffLE(a.tier, 'trainer') + (typeof wcoTdV === 'function' ? wcoTdV(s, 'ag:' + a.id, 'sl', 0) : 0)), 5, 95); }
 function tpTrAdd(s, a, k, y) {
   const c = wcoOn(s) && s.w.C['ag:' + a.id], L = tpTrLE(s, a), nr = c && c.nr && Object.keys(c.nr).length ? c.nr : null, fk = nr ? null : k + '|' + L + '|' + (a.mkt || 'kr');
+  if (c && ldScout(s, 'ag:' + a.id, 'tr', false, k)) return true; // v391: 작은 회사의 트레이닝 팀장이 더 큰 회사로 (lead.js)
   if (!TP_TF || TP_TF.t !== s.t || TP_TF.w !== s.w) TP_TF = { t: s.t, w: s.w, F: {} };
   let r = fk && TP_TF.F[fk] ? null : tpTrFind(s, k, L, y, a.mkt, nr, TP.trx, (a.mkt || 'kr') === 'kr');
   if (r) tpTrSeat(s, r, y);

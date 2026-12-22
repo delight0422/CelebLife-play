@@ -230,7 +230,8 @@ function waStkMonth(s) {
   for (const k of U.shuffle(waStkCos(s))) {
     warFix(s, k);
     waStkRun(s, k, M[wcoSlot(k).n] || [], s.t);
-    const A = s.w.C[k].anr || [], N = warCap(s, k), h = warMe(s, k) === 2;
+    if (!(s.w.C[k].anr || [])[0]) ldSeek(s, k, 'al'); // v391: 빈 팀장 자리 — 다른 회사 A&R 팀장 스카우트 (lead.js)
+    const A = s.w.C[k].anr || [], N = warCap(s, k), h = warMe(s, k) === 2 || ldHold(s, k, 'al') || ldOpen(s, k, 'al');
     if (A.length < N || A.some((id, i) => !id && !(h && !i))) warFill(s, k, y, P = P || wcoPool(s, y), false); // 빈자리는 그달 일을 마친 뒤 (새 사람은 다음 달부터)
   }
 }
