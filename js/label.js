@@ -166,7 +166,7 @@ function lbSign(s, t, a, cut) {
 const LB_OUTGROW = [0, 5e4, 3e5, Infinity];
 function lbStayP(s, t, g, x) {
   const f = coGFans(g), k = coTier(t, 'label'), gr = g.f0 > 0 ? f / g.f0 : 1;
-  return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + 0.1 * coPers(s, 'label', g.id), 0.05, 0.95) * 100) / 100;
+  return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + cpTrP(g) /* v396: 레이블과의 사이 */ + 0.1 * coPers(s, 'label', g.id), 0.05, 0.95) * 100) / 100;
 }
 // 계약이 끝난다 (해지 · 재계약 불발 · 레이블 정리): 해체가 아니라 레이블을 떠나 따로 활동한다 (company.js coDisband가 레이블 음악가면 여기로 보낸다)
 // v286: 업계 목록으로 소속 없이 돌아간다 (팬 · 멤버 그대로 — company.js coNpcBack)

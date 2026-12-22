@@ -14,11 +14,13 @@ const ALB_KEEP = 5, ALB_PICK = 3;
 //   싱글의 실물 배수 · 한 장 값은 지금까지의 3곡 앨범 그대로. 평판 (계단식) · 실패 이탈 · 수록곡 폭은 싱글도 바뀌었다. 숫자는 14-11에서 맞춘다
 //   v379: 만드는 기간 (사용자 2026-12-18 "기획 1달(최초 결정하는 과정)+편곡 1달+연습 2달+녹음 1달 하면 최소 5달은 돼야" → 이즈 안 "이 안대로"): 기획 1달 뒤 곡을 정하고 편곡 · 연습 · 녹음
 //     디지털 싱글 · 싱글 1 · 2 · 1 (모두 5달) · 미니 2 · 2 · 1 (6달) · 정규 2 · 2 · 2 (7달). 다음 기획은 활동 중에 시작해 컴백 주기는 그대로 (rest: 예전 2~3 · 3~5 · 4~6 · 6~9달 → 1 · 1~3 · 2~4 · 4~7달)
+//   v396: 디지털 싱글은 석 달 (사용자 2026-12-22 "기획 1달 없애고 연습 1달 줄여서 3달로 맞춰") — 기획 달이 없고 (pl 0) 편곡 1 · 연습 1 · 녹음 1. 기획부터 나올 때까지는 albLen (3 · 5 · 6 · 7달) 한 곳에서
+//     규모를 기획할 때 모르는 길 (인디 · 데뷔)은 기획 한 달 뒤 곡을 고르고 두 달 뒤에 나온다 (합쳐서 석 달)
 const ALB_SIZE = {
-  ds: { n: 1, name: '디지털 싱글', cost: 0.4, make: 4, st: [1, 2, 1], promo: 1, rest: [1, 1], sale: null, price: 0, dig: 1, fan: 0.75, rep: [1, -1], loss: [0, 0.02], w: 0, sw: 0, lo: 1 },
-  sg: { n: 3, name: '싱글', cost: 1, make: 4, st: [1, 2, 1], promo: 2, rest: [1, 3], sale: [1, 1, 1], price: 14000, dig: 1, fan: 1, rep: [3, -2], loss: [0.03, 0.05], w: 0.2, sw: 0.15, lo: 1 },
-  mini: { n: 5, name: '미니', cost: 1.8, make: 5, st: [2, 2, 1], promo: 2, rest: [2, 4], sale: [0.9, 1.15, 1.35], price: 18000, dig: 1.08, fan: 1.35, rep: [6, -5], loss: [0.06, 0.1], w: 0.35, sw: 0.25, lo: 0.8 },
-  full: { n: 7, name: '정규', cost: 3, make: 6, st: [2, 2, 2], promo: 3, rest: [4, 7], sale: [0.75, 1.3, 1.8], price: 22000, dig: 1.15, fan: 1.8, rep: [12, -10], loss: [0.1, 0.15], w: 0.5, sw: 0.35, lo: 0.65 },
+  ds: { n: 1, name: '디지털 싱글', cost: 0.4, pl: 0, make: 3, st: [1, 1, 1], promo: 1, rest: [1, 1], sale: null, price: 0, dig: 1, fan: 0.75, rep: [1, -1], loss: [0, 0.02], w: 0, sw: 0, lo: 1 },
+  sg: { n: 3, name: '싱글', cost: 1, pl: 1, make: 4, st: [1, 2, 1], promo: 2, rest: [1, 3], sale: [1, 1, 1], price: 14000, dig: 1, fan: 1, rep: [3, -2], loss: [0.03, 0.05], w: 0.2, sw: 0.15, lo: 1 },
+  mini: { n: 5, name: '미니', cost: 1.8, pl: 1, make: 5, st: [2, 2, 1], promo: 2, rest: [2, 4], sale: [0.9, 1.15, 1.35], price: 18000, dig: 1.08, fan: 1.35, rep: [6, -5], loss: [0.06, 0.1], w: 0.35, sw: 0.25, lo: 0.8 },
+  full: { n: 7, name: '정규', cost: 3, pl: 1, make: 6, st: [2, 2, 2], promo: 3, rest: [4, 7], sale: [0.75, 1.3, 1.8], price: 22000, dig: 1.15, fan: 1.8, rep: [12, -10], loss: [0.1, 0.15], w: 0.5, sw: 0.35, lo: 0.65 },
 };
 const ALB_SZ = ['ds', 'sg', 'mini', 'full'];
 function albSzK(k) { return ALB_SIZE[k] ? k : 'sg'; } // 규모가 없는 예전 앨범은 싱글
@@ -28,7 +30,8 @@ function albSzName(k) { const Z = albSz(k); return k === 'ds' ? Z.name : `${Z.na
 // v379: 곡을 정한 뒤 단계 — left: 발매까지 남은 달 (1 이상). 편곡 · 작사 → 연습 → 녹음
 function albStepW(k, left) { const S = albSz(k).st; return left <= S[2] ? '녹음 중' : left <= S[2] + S[1] ? '연습 중' : '편곡 · 작사 중'; }
 // v379: 기획한 달 (a.at)에서 나오는 달 — 규모대로 기획 1달 + 만드는 달. len: 따로 정한 길이 (버츄얼 아이돌 석 달) · 규모가 없는 예전 앨범은 석 달
-function albRelAt(a) { return a.at + (a.len || (a.sz ? 1 + albSz(a.sz).make : 3)); }
+function albLen(k) { const Z = albSz(k); return Z.pl + Z.make; } // 기획부터 나올 때까지 달 수
+function albRelAt(a) { return a.at + (a.len || (a.sz ? albLen(a.sz) : 3)); }
 function albMonW(m) { return ['', '한 달', '두 달', '석 달', '넉 달', '다섯 달', '여섯 달', '일곱 달'][m] || `${m}달`; }
 // 앨범 평가 (발매 때 — 기획-v372.md ② · 15절): 타이틀 점수에 수록곡 평균 (타이틀 완성도와의 차이)을 섞는다. 0.35는 곡 완성도가 점수에 들어가는 몫. 50 아래 실패 · 65부터 성공
 function albEval(sc, k, tq, B) { const Z = albSz(k); return B == null || !Z.w ? sc : U.clamp(sc + 0.35 * Z.w * (B - tq), 0, 100); }
@@ -502,7 +505,7 @@ function albKeep(s, r, npc) {
   return K;
 }
 // 가수 쪽 '이번 앨범' 단계 (직업 창): 기획한 달 → 심사 · 선정 → 편곡 · 작사 → 녹음
-function albStageW(s, a) { const k = s.t - a.at; return a.deb ? '녹음 중' : k <= 0 ? a.mk && a.mk.stk != null ? '곡 창고에서 실을 곡을 고르는 중' : '데모곡을 모아 A&R 심사 중' : a.sz && !a.len ? albStepW(a.sz, Math.max(1, albRelAt(a) - s.t)) : k === 1 ? '편곡 · 작사 중' : '녹음 중'; } // v379: 규모가 있으면 편곡 · 연습 · 녹음 달대로
+function albStageW(s, a) { const k = s.t - a.at; return a.deb ? '녹음 중' : k <= 0 && !(a.sz === 'ds' && !a.len) ? a.mk && a.mk.stk != null ? '곡 창고에서 실을 곡을 고르는 중' : '데모곡을 모아 A&R 심사 중' : a.sz && !a.len ? albStepW(a.sz, Math.max(1, albRelAt(a) - s.t)) : k === 1 ? '편곡 · 작사 중' : '녹음 중'; } // v379: 규모가 있으면 편곡 · 연습 · 녹음 달대로
 // 선정이 끝난 달에 남기는 소식 (내 곡 · 가사가 어떻게 됐는지)
 function albNewsLine(s, a, what) {
   const R = [`${what} 곡이 정해졌다. ${a.sz === 'ds' ? '곡은' : '타이틀곡은'} ${a.mine ? '내가 쓴' : `${a.w}의`} 「${a.title}」 ('${a.c}' 컨셉).`]; // v379: 디지털 싱글은 한 곡

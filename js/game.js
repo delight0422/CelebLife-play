@@ -1423,6 +1423,7 @@ let PULL_MID = false; // 한 달 처리 중 (tick 시작 ~ pickEvent 앞)
 function pullDue(s) { let bi = -1; for (let i = 0; i < s.queue.length; i++) { const q = s.queue[i]; if (q.at <= s.t && !q.re && (bi < 0 || q.at < s.queue[bi].at)) bi = i; } return bi; }
 function pullNow(s) {
   if (s.dormWas != null) dormCheck(s);
+  if (s.cpq && !PULL_MID && !s.pending) cpFlush(s); // v396: 발매한 달 · 회의한 달에 바로 시작하는 다음 앨범 (cbplan.js)
   for (let n = 0; n < 40 && !s.pending && !s.ended; n++) {
     //   v362: 한 달 처리 중 (PULL_MID — 전문 CEO가 창을 고를 때 등)에는 아직 지원자를 배정받지 않은 내 회사 아이돌 오디션 (co_aud)을 꺼내지 않는다 — 풀 (tpMonth — npc.js tpAudRound) 뒤에 (조언자)
     let i = s.queue.findIndex(q => NOW_EVS.has(q.id) && q.at <= s.t && !(PULL_MID && audUnassigned(q)));
@@ -1756,6 +1757,7 @@ function tick(s) {
   // v347: 새해 첫 달 — 세계 회사의 지난해 결산 (worldco.js wcoNewYear — 그달 작품 · 컴백 돈보다 먼저)
   if (calM(s) === 0 && typeof wcoNewYear === 'function') { try { wcoNewYear(s); } catch (e) { console.warn('회사 결산을 건너뛴다', e); } }
   s.mon = { inc: 0, exp: 0, ent: 0, items: {}, familyPaid: 0 };
+  if (typeof cpOpen === 'function') { try { cpOpen(s); } catch (e) { console.warn('반기 계획을 건너뛴다', e); } } // v396: 가수의 계획표를 맞추고, 1월 · 7월이면 회의 (cbplan.js — 직업 · 회사 · 업계의 한 달보다 먼저)
   if (s.t % 12 === 0) onBirthday(s);
   onSchoolMonth(s);
   if (calM(s) === 0) onNewYear(s);

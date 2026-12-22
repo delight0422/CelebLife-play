@@ -191,7 +191,7 @@ function npcMonth(s) {
     else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) { npcPhase(s, n, 'fall'); npcNews(s, n, '예전만큼 이름이 들리지 않는다.'); }
     // 인기가 시기를 따라 움직인다
     // v283: 업계 가수는 인기를 끌어당기지 않는다 — 팬 수가 한 일만큼 쌓이고(컴백 때 npcSongFans), 내리막에는 달마다 빠진다. 인기는 팬 수에서 나온다
-    if (npcMus(n)) { if (NPC_FAN.ch[n.ph]) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch[n.ph])); else npcFans(n); }
+    if (npcMus(n)) { const yt = cpOff(s, n) === 'yt'; if (NPC_FAN.ch[n.ph]) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch[n.ph] * (yt ? CBP.off.yt : 1))); if (yt) npcSetFans(n, npcFans(n) + cpYtF(npcFans(n), NPC_FANM[n.f])); /* v396: 쉬는 반기의 유튜브 */ npcFans(n); }
     //   v341: 업계 버튜버의 인기는 구독자에서 (market.js mktBPopOf — 구독자가 바뀌는 곳에서 맞춘다)
     //   v342: 배우 · 성우 · 예능인 · 작가의 인기는 일의 성적으로 오르내리고 달마다 조금씩 식는다 (market.js mktPopMonth · mktVPop · mktEPop · mktWPop)
     else if (phF) mktPopMonth(s, n);
@@ -327,7 +327,7 @@ function npcIdolPc(s, n) {
   const am = avg <= 28 ? 1 : avg <= 30 ? 1 - (avg - 28) * 0.15 : Math.max(0.08, 0.7 - (avg - 30) * 0.2);
   //   v385: 그 회사의 설득 (v395: 그 그룹의 본부장 · 대표)이 음악 기획사 평균보다 좋은 만큼 (내 회사 co_renew와 같은 몫 — 평균을 빼서 세계 전체의 해체 수는 그대로)
   //   v395: 본부장인 플레이어가 재계약 창에서 고른 답 (n.rq — lead.js)
-  const pc = U.clamp(U.sig((L - 5.6) * 2) * am + (typeof wcoPersD === 'function' ? CO_PERS_STAY * wcoPersD(s, n.ag, wcoGrpDv(s, n)) : 0) + (n.rq ? n.rq.v : 0), 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30);
+  const pc = U.clamp(U.sig((L - 5.6) * 2) * am + (typeof wcoPersD === 'function' ? CO_PERS_STAY * wcoPersD(s, n.ag, wcoGrpDv(s, n)) : 0) + (n.rq ? n.rq.v : 0) + cpTrP(n) /* v396: 회사와의 사이 */, 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30);
   return { P, avg, pc, pa };
 }
 // 아이돌 그룹의 계약 만료: 그룹이 이어지면 true, 해체하면 false
@@ -359,7 +359,8 @@ function npcCtEnd(s, n) {
 // 밴드 · 솔로 · 배우 등이 고르는 것의 무게 [재계약, 이적, 독립, 전직, 은퇴] (성적 순위 · 야심)와 재계약할 가능성 (v395: 본부장인 플레이어의 설득 n.rq까지 — lead.js 재계약 창도 읽는다)
 //   v346: 작가는 CP사 계약이 끝나도 연재를 그만두지 않는다 (재계약 · 이적 · 독립만 — 은퇴는 예전 작가의 길 그대로)
 function npcCtW(s, n) { const k = npcRank(s, n), W = NPC_CT.end[k < NPC_CT.rk[0] ? 'hi' : k > 1 - NPC_CT.rk[1] ? 'lo' : 'mid']; return (NPC_AGK[n.f] === 'cp' ? [0, 1, 2] : [0, 1, 2, 3, 4]).map(i => W[i] * (i === 1 && n.ps === 'amb' ? 1.5 : 1)); }
-function npcCtP(s, n, W) { W = W || npcCtW(s, n); const p = W[0] / W.reduce((a, b) => a + b, 0); return n.rq ? Math.max(p, Math.min(0.95, p + n.rq.v)) : p; }
+//   v396: 회사와의 사이 (cbplan.js cpTrP)도 — 나쁘면 그만큼 내려간다
+function npcCtP(s, n, W) { W = W || npcCtW(s, n); const p = W[0] / W.reduce((a, b) => a + b, 0), v = (n.rq ? n.rq.v : 0) + cpTrP(n); return v > 0 ? Math.max(p, Math.min(0.95, p + v)) : Math.max(0, p + v); }
 function npcCtEnd0(s, n) {
   if (n.f === 'idolg') return npcIdolRenew(s, n);
   // 성우: 전속 기간(2년)을 마치면 프리랜서가 된다 (현실 — 방송사 전속 2년 뒤 프리랜서). 2년마다 은퇴를 굴리면 활동 기간 가운데값이 4년이 됐다 (life.sh)
@@ -369,7 +370,7 @@ function npcCtEnd0(s, n) {
   const cp = NPC_AGK[n.f] === 'cp';
   let c = U.wpick(W.map((w, i) => i), i => W[i]);
   if (c === 1 && !A.length) c = 0;
-  if (c && n.rq) { const p0 = W[0] / W.reduce((a, b) => a + b, 0); if (U.chance((npcCtP(s, n, W) - p0) / (1 - p0))) c = 0; } // v395: 본부장인 플레이어의 설득 (재계약할 가능성이 꼭 그만큼 오르게)
+  if (n.rq || cpTrP(n)) { const S0 = W.reduce((a, b) => a + b, 0), p0 = W[0] / S0, p1 = npcCtP(s, n, W); if (c && p1 > p0 && U.chance((p1 - p0) / (1 - p0))) c = 0; else if (!c && p1 < p0 && S0 > W[0] && U.chance((p0 - p1) / p0)) { const L = [1, 2, 3, 4].filter(i => W[i] > 0 && (i !== 1 || A.length)); if (L.length) c = U.wpick(L, i => W[i]); } } // v395: 본부장인 플레이어의 설득 (재계약할 가능성이 꼭 그만큼 오르게)
   if (c === 0) { npcCtMore(n); npcNews(s, n, `${npcAgW(n)}와 재계약했다.`); return true; }
   if (c === 1) { n.ag = U.wpick(A, a => npcAgWt(s, a, n)).n; npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); return true; }
   if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, cp ? 'CP사를 나와 혼자 연재하기로 했다.' : F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
@@ -2341,6 +2342,7 @@ function wYear(s) {
   wJobY(s, y);
   for (const a of AGENCIES) if (a.kind === 'music' && !a.off) A[a.n] = a;
   if (npcOn(s)) for (const n of s.npc.L) NB[n.id] = n;
+  const PRN = []; if (npcOn(s)) for (const n of s.npc.L) if (n.cp && n.cp.pm) PRN.push(n); // v396: 그해 연습한 달 수는 여기서 한 번 쓰고 지운다
   // 자라기 · 강사 일의 난수도 세계 번호 · 그해로 정한다 (npcSeeded — 다른 난수의 차례를 바꾸지 않고 같은 해를 다시 굴려도 같게. 켄고 검수: 게임 난수를 썼다)
   npcSeeded(w.id + ':wy:' + y, () => {
     for (const id in w.P) {
@@ -2363,6 +2365,7 @@ function wYear(s) {
     // v340: 개인 크리에이터 (자라기 · 채널 접기 · MCN · 빈 정원 — market.js mktBYear). 자리 정리 뒤에 (다른 일이 사람을 먼저 데려간 뒤 · 그 난수 차례를 밀지 않게)
     if (typeof mktBYear === 'function') mktBYear(s, y);
   });
+  for (const n of PRN) if (n.cp) delete n.cp.pm;
   wTeamSk(s, NB);
   wArc(s, y);
 }
@@ -2381,7 +2384,7 @@ function wSingY(s, r, A, TR, NB) {
   if (a && !tpMine(s, a)) {
     if (!TR[a.id]) TR[a.id] = tpOn(s) && s.tp.at ? tpTrOf(s, a.id) : {};
     const o = { ag: a.id, k: band ? 'band' : 'idol', pt: r.pt, sk: r.sk };
-    for (let m = 0; m < 12; m++) tpAgGrow(s, o, p, TR[a.id], true);
+    for (let m = 0, N = 12 + cpPrM(n); m < N; m++) if (m < 12 || U.chance(N - m)) tpAgGrow(s, o, p, TR[a.id], true); // v396: 쉬는 반기에 연습한 가수는 그 달 수만큼 더 (cbplan.js)
     return;
   }
   const b = tpBase(p.tal) * (band ? TP.bp[1] : 1), ks = band ? tpBandK(r) : TP.sk.idol;

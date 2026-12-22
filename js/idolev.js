@@ -32,8 +32,8 @@ CAREERS.idol.autoList = (s, t) => {
 };
 // 그룹 연습 한 달 (music.js idolActiveMonth에서 부른다). 예전(활동기 1 · 쉬는 기간 1.4)과 평균이 같게
 function idolAutoPractice(s, t, n) {
-  const p = me(s), ph = idolPhase(s, t), mk = CAREERS.idol.mainSk(s, t);
-  for (let i = 0; i < n; i++) for (const k of ['vocal', 'dance', 'rap']) if (has(p, k)) practice(s, p, k, ph === 'promo' ? 1 : ph === 'prep' ? 1.35 : k === mk ? 1.9 : 1.15);
+  const p = me(s), ph = idolPhase(s, t), mk = CAREERS.idol.mainSk(s, t), op = cpOff(s, t.g) === 'pr' ? CBP.off.pr : 1; // v396: 쉬는 반기의 연습
+  for (let i = 0; i < n; i++) for (const k of ['vocal', 'dance', 'rap']) if (has(p, k)) practice(s, p, k, op * (ph === 'promo' ? 1 : ph === 'prep' ? 1.35 : k === mk ? 1.9 : 1.15));
   if (ph === 'prep') twAdd(t.g, 0.8);
   return ph;
 }
@@ -1099,7 +1099,7 @@ function soloExtraMonth(s, t) {
   if (!soloOn(s) || t.withGroup || !t.rel || s.army || s.hiatus || s.ill || matRest(s) || !jobN(s, 'solo')) return;
   const p = me(s), fans = totalFans(s), fame = s.fame || 0, X = t.xcd = t.xcd || {};
   // v221: OST · 피처링은 신곡을 준비하지 않을 때만 온다 (다음 곡까지 날짜를 세는 동안). 받으면 다음 신곡이 한 달 밀린다 (soloRelPush)
-  const free = !t.alb && t.nextRel > 1 && t.nextRel < 90 && !musRelQ(s, 'solo');
+  const nr = cpCtr(s, 'me:solo', t.nextRel), free = !t.alb && nr > 1 && nr < 90 && !musRelQ(s, 'solo'); // v396: 회사 소속이면 활동 계획표의 다음 컴백까지
   // OST: 노래하는 가수(래퍼형은 빼고), 보컬 35레벨 · 팬 5천 명부터. 이름이 알려질수록, 그리고 OST를 많이 부르고 잘될수록 자주 (쉬는 간격도 10개월 → 4개월까지 짧아진다)
   // v230: 드라마와 곡 분위기(c)가 먼저 정해지고, 그 곡을 부를 사람으로 내가 뽑히는지는 그 분위기의 숙련도에 달렸다 (ostFitM)
   if (free && t.type !== 'rap' && lv(p, 'vocal') >= 35 && fans >= 5000 && !(X.ost > s.t) && !s.inbox.some(m => m.kind === 'solo_ost') && !hasQ(s, 'solo_ostres')) {
@@ -1119,8 +1119,8 @@ function soloExtraMonth(s, t) {
   // 단독 공연: 발표곡 5곡 · 팬 3만 명부터, 2년에 한 번
   if (t.rel >= SOLO_LIVE_REL && fans >= SOLO_LIVE_FANS && !(t.liveT > s.t) && !hasQ(s, 'solo_concert') && !hasQ(s, 'solo_concertres') && U.chance(0.25)) queueEv(s, 'solo_concert', 0, {});
 }
-function soloRelCan(t) { return !!t && !t.alb && t.nextRel > 0 && t.nextRel < 90; }
-function soloRelPush(t) { if (soloRelCan(t)) t.nextRel++; }
+function soloRelCan(t) { return !!t && !t.alb && (t.st === 'signed' && t.cp ? t.cp.L.length > 0 : t.nextRel > 0 && t.nextRel < 90); }
+function soloRelPush(t) { if (!soloRelCan(t)) return; if (t.st === 'signed' && t.cp) { for (const e of t.cp.L) if (!e.lk) e.r++; return; } t.nextRel++; } // v396: 활동 계획표가 한 달 밀린다
 function soloFxLine(d) { return [d.gain > 0 ? `${MK_N[d.mk || 'kr']} 팬 +${fmtFans(d.gain)}` : '', d.pop > 0.3 ? '대중 호감도 ↑' : d.pop < -0.3 ? '대중 호감도 ↓' : '', d.roy >= 1e4 ? `매달 들어올 음원 수익 약 ${fmtWon(d.roy)}` : ''].filter(Boolean).join(' · '); }
 INBOX.solo_ost = {
   ic: '🎬',
@@ -1534,11 +1534,11 @@ E({
   cond: s => idOn(s) && idT(s).months >= 24,
   init(s, d) {
     const t = idT(s), jg = newGroupName(s), x = makeMusicMate(s, { g: U.chance(0.5) ? '여' : '남', age: Math.max(16, age(s) - U.int(3, 7)), rel: '후배', job: `아이돌 (「${jg}」)`, met: `${t.agN} 후배 그룹`, aff: 40, tal: ['looks', 'star'], sk: { vocal: 40, dance: 45 } });
-    meetAt(s, x, `${t.agN} 후배 그룹`, 'idol'); d.x = x.id; d.jg = jg; d.late = U.chance(0.4) && !t.alb && t.nextCb < 50;
+    meetAt(s, x, `${t.agN} 후배 그룹`, 'idol'); d.x = x.id; d.jg = jg; d.late = U.chance(0.4) && !t.alb && (cpMe(s, 'me:idol') ? t.g.cp.L.length > 0 : t.nextCb < 50);
   },
   text: (s, d) => { const t = idT(s), x = s.people[d.x]; return `${t.agN} 후배 그룹 ${josa(`「${d.jg}」`, '이가')} 다음 달 데뷔한다. 회사가 선배로서 데뷔를 도와 달라고 했다. 리더 ${josa(x.name, '이가')} 긴장한 얼굴로 인사하러 왔다.${d.late ? '\n\n회사 관심이 한동안 후배 쪽으로 쏠릴 것 같다.' : ''}`; },
   ch: (s, d) => {
-    const t = idT(s), x = s.people[d.x], late = s => { if (!d.late) return ''; t.nextCb += 1; return ' 회사가 후배 데뷔에 힘을 쏟느라 우리 다음 앨범이 한 달 밀렸다.'; };
+    const t = idT(s), x = s.people[d.x], late = s => { if (!d.late) return ''; if (cpMe(s, 'me:idol')) { for (const e of t.g.cp.L) if (!e.lk) e.r++; } else t.nextCb += 1; return ' 회사가 후배 데뷔에 힘을 쏟느라 우리 다음 앨범이 한 달 밀렸다.'; };
     return [
       { t: '데뷔 챌린지 영상을 같이 찍어 준다', h: '내 팬 조금 ↑ · 후배와 가까워진다', f: s => { bond(s, x, 8); const gm = idMain(t), f = Math.round((200 + groupFans(t.g) * 0.002) * popSpeed(s) * myRoom(s, gm)); return `「${d.jg}」 데뷔곡 챌린지를 같이 찍었다.` + late(s) + fx(s, { ['f' + gm]: f, stress: 2 }); } },
       { t: '연습실에서 무대를 봐 준다', h: '후배와 많이 가까워진다 · 스트레스 ↑', f: s => { bond(s, x, 14); if (has(me(s), 'edu')) practice(s, me(s), 'edu', 1); return `밤마다 연습실에 들러 「${d.jg}」 무대를 봐 줬다. ${josa(x.name, '이가')} "선배님 덕분"이라며 몇 번이고 인사했다.` + late(s) + fx(s, { stress: 4 }); } },

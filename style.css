@@ -2629,3 +2629,32 @@ button.mkc-r:hover { border-color: var(--violet); }
 .sch-f .gw-same { font-size: var(--fs-1); font-weight: 700; color: var(--violet); background: #efe9ff; border-radius: 999px; padding: 0 7px; margin-left: 6px; white-space: nowrap; }
 .mcard.col-card .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mcard.col-card .choices .choice { margin: 0; }
+
+/* ───── v396: 활동 계획표 (cbplan.js cb_half) ───── */
+.mcard.cbp-card { max-width: 1160px; } #mcard.g2w.cw.cbp-card { --ww: 1160px; --wy: 36px; }
+.cbp-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; border-bottom: 2px solid rgba(255,255,255,.14); }
+.cbp-tab { font: inherit; color: inherit; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 7px 16px 6px; cursor: pointer; text-align: left; opacity: .72; }
+.cbp-tab b { display: block; font-size: var(--fs-3); } .cbp-tab small { font-size: var(--fs-1); opacity: .8; }
+.cbp-tab.on { background: #6d4aff; border-color: #6d4aff; opacity: 1; color: #fff; }
+.cbp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: var(--fs-2); margin-bottom: 8px; } .cbp-who b { font-weight: 800; } .cbp-un { font-size: var(--fs-3); }
+.cbp-au { margin-left: auto; font: inherit; font-size: var(--fs-2); font-weight: 700; color: inherit; background: transparent; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 3px 14px; cursor: pointer; } .cbp-au.on { background: #2f9e6b; border-color: #2f9e6b; color: #fff; }
+.cbp-w { overflow: auto; max-height: 46vh; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; }
+.cbp-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-2); }
+.cbp-t th { position: sticky; top: 0; z-index: 1; background: #2a2740; font-size: var(--fs-1); font-weight: 700; padding: 6px 2px; text-align: center; } .cbp-t th.nm { width: 158px; text-align: left; padding-left: 12px; } .cbp-t th.yr { width: 66px; }
+.cbp-t th i { display: block; font-style: normal; color: #ffb454; font-size: 11px; } .cbp-t th.past { opacity: .45; }
+.cbp-t td { height: 42px; padding: 0; text-align: center; border-top: 1px solid rgba(255,255,255,.08); vertical-align: middle; } .cbp-t td.nm { text-align: left; padding: 4px 6px 4px 12px; } .cbp-t td.nm b, .cbp-t td.nm small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cbp-t td.nm small { opacity: .65; font-size: var(--fs-1); }
+.cbp-t .hf { border-left: 2px solid rgba(255,255,255,.35); } .cbp-t td.past { background: rgba(0,0,0,.16); } .cbp-t td.ov, .cbp-t th.ov { background: rgba(255,180,84,.16); } .cbp-t td.yr { font-weight: 700; }
+.cbp-t tbody tr { cursor: pointer; } .cbp-t tbody tr:hover td { background-color: rgba(255,255,255,.05); } .cbp-t tbody tr.on td { background-color: rgba(125,92,255,.24); }
+.cbp-c { display: flex; flex-direction: column; justify-content: center; margin: 0 2px; height: 34px; border-radius: 7px; font-weight: 800; font-size: var(--fs-1); line-height: 1.15; color: #fff; background: #4d6bff; } .cbp-c small { font-weight: 600; font-size: 11px; opacity: .92; } .cbp-c.z0 { background: #3a8fb7; } .cbp-c.z2 { background: #7d5cff; } .cbp-c.z3 { background: #c04fd0; } .cbp-c.lk { background: #575a72; } .cbp-c.dn { background: transparent; color: inherit; opacity: .6; border: 1px dashed currentColor; }
+.cbp-t td.ov .cbp-c { box-shadow: 0 0 0 2px #ffb454; }
+.cbp-p { display: block; height: 4px; background: repeating-linear-gradient(90deg, #8f9dff 0 6px, transparent 6px 10px); } .cbp-p.lk { background: #8a8da8; } .cbp-p.ru { background: repeating-linear-gradient(90deg, #ff8f5c 0 6px, transparent 6px 10px); }
+.cbp-o { display: block; height: 22px; background: rgba(95,224,181,.13); font-size: var(--fs-1); font-weight: 700; line-height: 22px; white-space: nowrap; overflow: visible; color: #a9e8d1; } .mcard.cbp-card:not(.cw) .cbp-o { color: #1f7a57; }
+.cbp-ed { margin-top: 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 10px 14px; } .cbp-eh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: var(--fs-2); margin-bottom: 6px; } .cbp-eh > b { font-size: var(--fs-4); } .cbp-eh .b { color: #ff8f8f; }
+.cbp-bk { margin-left: auto; font: inherit; font-size: var(--fs-2); color: inherit; background: transparent; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+.cbp-hf { display: grid; grid-template-columns: 74px 132px 1fr; gap: 10px; align-items: center; padding: 6px 0; min-height: 50px; } .cbp-hf + .cbp-hf { border-top: 1px solid rgba(255,255,255,.1); } .cbp-hn { font-weight: 800; } .cbp-hn small { display: block; font-weight: 500; opacity: .65; font-size: var(--fs-1); }
+.cbp-nb { display: flex; align-items: center; gap: 4px; } .cbp-nb button, .cbp-ob { font: inherit; font-weight: 700; min-width: 32px; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; cursor: pointer; } .cbp-nb button.on, .cbp-ob.on { background: #6d4aff; border-color: #6d4aff; color: #fff; } .cbp-nb button:disabled, .cbp-ob:disabled { opacity: .35; cursor: default; } .cbp-nb button.on:disabled, .cbp-ob.on:disabled { opacity: .8; }
+.cbp-its { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; } .cbp-it { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; } .cbp-it select { font: inherit; font-size: var(--fs-2); padding: 5px 6px; border-radius: 8px; max-width: 210px; } .cbp-lk { opacity: .8; font-weight: 700; }
+.cbp-tg { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 6px; background: rgba(255,255,255,.14); } .cbp-tg.c { background: #7d5cff; color: #fff; } .cbp-tg.w { background: #ffb454; color: #3a2600; } .cbp-tg.k { background: #2f9e6b; color: #fff; }
+.mcard.cbp-card:not(.cw) .cbp-w, .mcard.cbp-card:not(.cw) .cbp-ed { border-color: var(--line); }
+@media (max-width: 760px) { .cbp-t { min-width: 860px; } .cbp-hf { grid-template-columns: 1fr; } }
+#mcard.g2w.cw.cbn-card { --ww: 820px; } .mcard.cbn-card .choices { margin-top: 14px; }

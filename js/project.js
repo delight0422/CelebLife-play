@@ -23,7 +23,8 @@ function projMonth(s, k, t) {
   if (!ag || s.army || s.hiatus || matRest(s) || hasQ(s, 'proj_call') || hasQ(s, 'proj_res')) return;
   if ((t.projT != null ? t.projT : -99) > s.t - 24 || t.months < 12) return;
   // v232: 솔로는 다음 신곡 준비가 이미 시작됐으면(신곡 회의가 잡힌 달부터 발매까지 nextRel이 99) 뽑히지 않는다. 예전에는 회의와 같은 달에 뽑혀서, 밀린다던 신곡이 그대로 나왔다
-  if (k === 'idol' ? t.promo > 0 || t.alb || t.nextCb < 2 : t.alb || t.nextRel < 3 || t.nextRel >= 90) return;
+  const nx = cpCtr(s, 'me:' + k, k === 'idol' ? t.nextCb : t.nextRel); // v396: 회사 소속이면 활동 계획표의 다음 컴백까지
+  if (k === 'idol' ? t.promo > 0 || t.alb || nx < 2 : t.alb || nx < 3 || nx >= 90) return;
   // 솔로는 그룹 멤버보다 덜 뽑힌다
   if (U.chance(PROJ_P * (0.5 + ag.tier * 0.5) * projPickW(s) * (k === 'idol' ? 1 : 0.4))) queueEv(s, 'proj_call', 0, { k });
 }
@@ -51,7 +52,7 @@ E({
   },
   text: (s, d) => {
     const t = s.tracks[d.k], M = d.mates.map(id => s.people[id]).filter(Boolean);
-    return `${t.agN}에서 여러 그룹 멤버를 모아 프로젝트 그룹 ${josa(`「${d.name}」`, '을를')} 꾸린다. 회사가 나를 넣었다!\n\n멤버: 나${M.map(x => ` · ${x.name} (「${x.pg.g}」 ${x.rel})`).join('')}\n'${d.c}' 컨셉 ${d.sz ? albSzName(d.sz) : '앨범'} · ${d.sz ? `${albMonW(1 + ALB_SIZE[d.sz].make)} 뒤 발매 · 활동 ${albMonW(ALB_SIZE[d.sz].promo)}` : '활동 두 달'}\n\n그동안 ${d.k === 'idol' ? `「${t.g.name}」 컴백은` : '내 신곡은'} 프로젝트 활동이 끝난 뒤로 밀린다.`;
+    return `${t.agN}에서 여러 그룹 멤버를 모아 프로젝트 그룹 ${josa(`「${d.name}」`, '을를')} 꾸린다. 회사가 나를 넣었다!\n\n멤버: 나${M.map(x => ` · ${x.name} (「${x.pg.g}」 ${x.rel})`).join('')}\n'${d.c}' 컨셉 ${d.sz ? albSzName(d.sz) : '앨범'} · ${d.sz ? `${albMonW(albLen(d.sz))} 뒤 발매 · 활동 ${albMonW(ALB_SIZE[d.sz].promo)}` : '활동 두 달'}\n\n그동안 ${d.k === 'idol' ? `「${t.g.name}」 컴백은` : '내 신곡은'} 프로젝트 활동이 끝난 뒤로 밀린다.`;
   },
   ch: (s, d) => [
     { t: '함께 해 본다', h: '다른 그룹 선후배와 가까워진다 · 내 팬과 원래 팬이 늘 수 있다', f: s => projJoin(s, d) },
@@ -69,6 +70,7 @@ function projJoin(s, d) {
   const Z = P.a.sz ? albSz(P.a.sz) : null, rel = P.a.sz ? albRelAt(P.a) - s.t : 3, pm = Z ? Z.promo : 2;
   P.sz = P.a.sz; P.promo = pm; P.ag = t.ag; // 만든 회사 (발매 때 그 회사 소속이 아니면 나오지 않는다)
   t.proj = P; t.projT = s.t;
+  if (cpMe(s, 'me:' + d.k)) cpLate(s, cpMeH(s, 'me:' + d.k), rel + pm + 1); // v396: 원래 팀의 계획은 프로젝트가 끝난 뒤로
   if (d.k === 'idol') t.nextCb = Math.max(t.nextCb, rel) + pm + 1; else t.nextRel = Math.max(t.nextRel, rel) + pm + 1;
   for (const x of M) { meetAt(s, x, `프로젝트 그룹 「${d.name}」`, d.k, t.agN); bond(s, x, 3); }
   if (who.p && who.p.ind) meetAt(s, who.p, `프로젝트 그룹 「${d.name}」`, d.k);

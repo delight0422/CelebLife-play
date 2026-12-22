@@ -1719,7 +1719,7 @@ function wcoMoneyMonth(s, C) {
     const fx = wcoFixed(s, k, X), dm = wcoDorm(s, sl, calY(s), X);
     if (mo === 2 && !nw) wcoFinMar(c, sl, fx);
     const N = X.n[sl.n] || [];
-    if (sl.kd === 'music') { for (const n of N) if (NPC_FANM[n.f] && n.ph !== 'rest') wcoSettle(c, n, wcoSide(n), 'sd'); }
+    if (sl.kd === 'music') { for (const n of N) if (NPC_FANM[n.f] && n.ph !== 'rest') wcoSettle(c, n, wcoSide(n) * (cpOff(s, n) === 'so' ? CBP.off.so : 1), 'sd'); } // v396: 쉬는 반기의 개인활동
     //   버츄얼: 기수 명단 (회사 몫 sl.o.cut) + 소속 업계 버튜버 (npc.js — 계약 몫 n.cc. 조언자 검토: 명단에 없어 빠졌다)
     else if (sl.kd === 'vtuber') {
       const vi = b => (b >= 1000 ? b * VT_INC : 0) + b * 60;
