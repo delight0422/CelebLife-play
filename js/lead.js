@@ -353,12 +353,13 @@ function ldTag(kind, co) { return typeof S !== 'undefined' && S && S.tracks && l
 const LD_EASY = ['kind', 'prank', 'ambition', 'calm', 'leader', 'clumsy', 'chatty'];
 function ldBossSay(s, b) { return LD_EASY.includes(b.trait) && pAge(s, b) > age(s) ? '팀장 자리가 비었으니 자네가 맡아줬으면 하는데.' : '당신이 팀장을 맡아줬으면 합니다.'; }
 function ldBoss(s, kind) { const t = s.tracks[kind], k = LD_KG[kind] ? ldKey(s, kind) : wcoOn(s) ? wcoKeyC(s, t.agN) : null; return k && s.w.C[k] && !wcoMine(s, k) ? wcoHead(s, k) : null; }
-function ldLvTxt(s, kind, L) {
+//   대사는 사용자가 정한 그대로 (2026-12-22): 플레이어가 나이가 더 많으면 '이제 팀장으로 뵙겠네요' — 다음 팀장이 플레이어일 때만 (ask). 동료가 이어받으면 말없이 떠난다
+function ldLvTxt(s, kind, L, ask) {
   if (!L) return '';
-  const n = ldName(s, L.id), w = `${n} 팀장`, say = '네 덕이 크다. 자리 잡으면 연락할게.', to = L.to; // 대사는 사용자가 정한 그대로 (2026-12-22)
+  const n = ldName(s, L.id), w = `${n} 팀장`, x = s.people[L.id] || s.w.P[L.id], q = !x || calY(s) - x.by >= age(s) ? '네 덕이 크다. 자리 잡으면 연락할게.' : ask ? '이제 팀장으로 뵙겠네요.' : '', say = q ? ` "${q}"` : '', to = L.to;
   if (L.how === 'ceo' && to) return (to.in && L.pc ? `${L.pc[0]} 대표가 ${L.pc[1] === 'die' ? '세상을 떠나고' : '은퇴하고'} ` : '') + `${josa(w, '이가')} 「${to.n}」 대표로 ${to.in ? '승진했다' : '자리를 옮겼다'}.`;
-  if (L.how === 'scout' && to) return `${josa(w, '이가')} 「${to.n}」 ${josa(to.j, '으로')} 자리를 옮긴다. "${say}"`;
-  if (L.how === 'spin') return `${josa(w, '이가')} 회사를 나가 ${to ? `「${to.n}」${jo(to.n, '을를')}` : '새 회사를'} 세웠다. "${say}"`;
+  if (L.how === 'scout' && to) return `${josa(w, '이가')} 「${to.n}」 ${josa(to.j, '으로')} 자리를 옮긴다.${say}`;
+  if (L.how === 'spin') return `${josa(w, '이가')} 회사를 나가 ${to ? `「${to.n}」${jo(to.n, '을를')}` : '새 회사를'} 세웠다.${say}`;
   return L.how === 'die' ? `${josa(w, '이가')} 세상을 떠났다.` : L.how === 'old' ? `${josa(w, '이가')} 은퇴했다.` : `${josa(w, '이가')} 회사를 나갔다.`;
 }
 E({
@@ -374,7 +375,7 @@ E({
     const b = ldBoss(s, d.kind); if (b) { d.x = b.id; d.say = ldBossSay(s, b); }
   },
   text(s, d) {
-    const a = ldLvTxt(s, d.kind, d.lv), b = s.people[d.x];
+    const a = ldLvTxt(s, d.kind, d.lv, !d.nw), b = s.people[d.x];
     return (a ? a + '\n\n' : '') + (d.nw ? `새 ${josa(LD_N[d.kind], '은는')} ${ldName(s, d.nw)}.` : b ? `${b.name} 대표가 따로 불렀다. "${d.say}"` : `회사에서 ${josa(LD_N[d.kind], '을를')} 맡아 달라고 한다.`);
   },
   ch(s, d) {
