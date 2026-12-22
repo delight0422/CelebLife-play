@@ -211,7 +211,7 @@ E({
   id: 'after_school', once: true, p: 0.075, cat: '초등학교', title: '방과후 교실',
   cond: s => schoolYear(s) >= 1 && schoolYear(s) <= 3 && s.done.school_start,
   text: s => `학교에서 방과후 교실 신청서를 나눠 줬다. 하나는 무료로 들을 수 있다.${s.wealth <= 3 ? ' 형편이 넉넉하지 않으니, 엄마가 이건 꼭 들으라고 하셨다.' : ''}`,
-  init(s, d) { d.o = fitPick(s, [['방과후 합창반', 'vocal'], ['방과후 미술', 'art'], ['방과후 방송댄스', 'dance'], ['방과후 컴퓨터', 'game'], ['방과후 영어', 'en'], ['방과후 피아노', 'piano'], ['방과후 연극놀이', 'acting'], ['방과후 스피치', 'variety']].filter(x => skOpen(s, x[1]) && !has(me(s), x[1])), 3); },
+  init(s, d) { d.o = fitPick(s, [['방과후 합창반', 'vocal'], ['방과후 미술', 'art'], ['방과후 방송댄스', 'dance'], ['방과후 컴퓨터', 'game'], ['방과후 영어', 'en'], ['방과후 피아노', 'piano'], ['방과후 연극놀이', 'acting'], ['방과후 스피치', 'variety']].filter(x => !has(me(s), x[1])), 3); },
   ch: (s, d) => d.o.map(([t, k]) => ({ t, h: gainH(s, k), f: s => `${josa(t, '을를')} 들었다.` + learnMe(s, k) })).concat([{ t: '아무것도 신청하지 않는다', f: () => '방과후 교실은 신청하지 않았다. 친구들과 운동장에서 놀았다.' }]),
 });
 E({
@@ -236,7 +236,7 @@ E({
   cond: s => age(s) >= 8 && age(s) <= 13 && s.t % 12 === 0,
   init(s, d) {
     const all = [['게임기', 'game', 1], ['통기타', 'guitar', 3], ['전자 키보드', 'keyboard', 4], ['스케치북과 색연필 세트', 'art', 1], ['노래방 마이크', 'vocal', 1], ['연습용 드럼 패드', 'drum', 4], ['동화책 쓰기 노트', 'script', 1]];
-    d.o = fitPick(s, all.filter(x => s.wealth >= x[2] && skOpen(s, x[1])), 3);
+    d.o = fitPick(s, all.filter(x => s.wealth >= x[2]), 3);
   },
   text: () => '이번 생일 선물로 하나를 고를 수 있다.',
   ch: (s, d) => d.o.map(([n, k]) => ({ t: n, h: gainH(s, k), f: s => `생일 선물로 ${josa(n, '을를')} 받았다.` + learnMe(s, k) + fx(s, { sk: { [k]: 0.5 } }) })).concat([{ t: '용돈으로 받는다', h: fmtWon(10e4), f: s => { addMoney(s, 10e4, '생일 용돈'); return '생일 선물 대신 용돈을 받았다. 지갑이 두둑하다.'; } }]),
@@ -245,7 +245,7 @@ E({
   id: 'talent_show', once: true, p: 0.0125, cat: '학교', title: '학예회 준비',
   cond: s => age(s) >= 8 && age(s) <= 12,
   text: () => '이번 학예회에서 우리 반이 무대를 맡았다. 나는 뭘 할까?',
-  init(s, d) { d.o = fitPick(s, [['노래를 부른다', 'vocal'], ['연극 주인공을 한다', 'acting'], ['춤을 춘다', 'dance'], ['사회를 본다', 'variety'], ['무대 배경을 그린다', 'art'], ['피아노 반주를 한다', 'piano']].filter(x => skOpen(s, x[1])), 3); },
+  init(s, d) { d.o = fitPick(s, [['노래를 부른다', 'vocal'], ['연극 주인공을 한다', 'acting'], ['춤을 춘다', 'dance'], ['사회를 본다', 'variety'], ['무대 배경을 그린다', 'art'], ['피아노 반주를 한다', 'piano']], 3); },
   ch(s, d) {
     const o = d.o.map(([n, k]) => {
       const p = schoolP(s, stageLv(s, k), 0, 0.15);
@@ -259,7 +259,7 @@ E({
   id: 'phone', once: true, p: 0.04, cat: '어린 시절', title: '첫 스마트폰',
   cond: s => age(s) >= (s.wealth <= 2 ? 12 : 10) && age(s) <= 14,
   text: () => '첫 스마트폰이 생겼다! 뭘 제일 먼저 할까?',
-  init(s, d) { d.o = fitPick(s, [['노래 커버 영상을 찍어 올린다', 'vocal', '노래 커버 영상을 찍어 올렸다. 조회수 37회.'], ['춤 영상을 보며 따라 한다', 'dance', '틈만 나면 춤 영상을 보며 따라 췄다.'], ['영상을 찍어서 직접 편집해 본다', 'edit', '무료 편집 앱으로 브이로그를 만들어 봤다.'], ['웹소설을 직접 써서 올린다', 'script', '밤마다 이불 속에서 웹소설을 썼다.'], ['게임만 한다', 'game', '게임에 빠졌다.'], ['웃긴 영상을 찍어 친구들한테 보낸다', 'variety', '친구들이 내 영상을 보고 배꼽을 잡았다.']].filter(x => skOpen(s, x[1])), 3); },
+  init(s, d) { d.o = fitPick(s, [['노래 커버 영상을 찍어 올린다', 'vocal', '노래 커버 영상을 찍어 올렸다. 조회수 37회.'], ['춤 영상을 보며 따라 한다', 'dance', '틈만 나면 춤 영상을 보며 따라 췄다.'], ['영상을 찍어서 직접 편집해 본다', 'edit', '무료 편집 앱으로 브이로그를 만들어 봤다.'], ['웹소설을 직접 써서 올린다', 'script', '밤마다 이불 속에서 웹소설을 썼다.'], ['게임만 한다', 'game', '게임에 빠졌다.'], ['웃긴 영상을 찍어 친구들한테 보낸다', 'variety', '친구들이 내 영상을 보고 배꼽을 잡았다.']], 3); },
   ch: (s, d) => d.o.map(([t, k, x]) => ({ t, h: gainH(s, k), f: s => { if (k === 'vocal') s.flags.cover = true; return x + learnMe(s, k); } })).concat([{ t: '친구들과 메신저만 한다', f: () => '하루 종일 친구들과 메신저를 주고받았다.' }]),
 });
 E({
@@ -421,7 +421,7 @@ E({
   cond: s => schoolYear(s) >= 10 && !s.edu.graduated && (schoolYear(s) > 10 || calM(s) >= 3),
   text: () => '고등학교 동아리 신청 기간이다. 어디에 들어갈까?\n\n동아리에서 하는 특기는 졸업할 때까지 더 빨리 는다.',
   // v220: 예술고 실용음악과에는 합창부 대신 밴드부 (보컬)이 있다 (다른 학교는 합창부만) — v308: 학교 24곳의 실용음악과(hs[1] 'pm')도
-  init(s, d) { const mus = s.edu.hs === '예술고 실용음악과' || (me(s).hs && me(s).hs[1] === 'pm'); d.o = fitPick(s, CLUBS.map(x => mus && x[1] === 'vocal' ? ['밴드부 (보컬)', 'vocal'] : x).filter(x => skOpen(s, x[1])), 5); },
+  init(s, d) { const mus = s.edu.hs === '예술고 실용음악과' || (me(s).hs && me(s).hs[1] === 'pm'); d.o = fitPick(s, CLUBS.map(x => mus && x[1] === 'vocal' ? ['밴드부 (보컬)', 'vocal'] : x), 5); },
   ch: (s, d) => d.o.map(([t, k]) => ({ t, f: s => { s.edu.club = k; return `${t.replace(/ \(.*\)/, '')}에 들어갔다.` + learnMe(s, k) + fx(s, { sk: { [k]: 1 } }); } })).concat([{ t: '귀가부', h: '집에 일찍 와서 공부한다 · 학업이 오른다', f: s => { s.flags.homeClub = true; return '동아리는 들지 않았다. 집에 일찍 와서 공부하는 시간이 늘었다.' + fx(s, { sk: { study: 3 } }); } }]),
 });
 E({
@@ -455,7 +455,7 @@ function festInst(p) { return Object.keys(FEST_BAND).filter(k => has(p, k)).sort
 E({
   id: 'festival', cd: 12, p: s => 0.05 * kidFreeM(s), cat: '학교', title: '학교 축제',
   cond: s => (schoolYear(s) >= 7 && !s.edu.graduated) || inUni(s),
-  init(s, d) { const un = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], [FEST_BAND.guitar, 'guitar'], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']].filter(x => !has(me(s), x[1]) && skOpen(s, x[1]) && !(x[1] === 'guitar' && festInst(me(s)))); d.nw = un.length && learnedSkills(me(s)).length < 8 && U.chance(0.15) ? fitPick(s, un, 1)[0] : null; },
+  init(s, d) { const un = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], [FEST_BAND.guitar, 'guitar'], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']].filter(x => !has(me(s), x[1]) && !(x[1] === 'guitar' && festInst(me(s)))); d.nw = un.length && learnedSkills(me(s)).length < 8 && U.chance(0.15) ? fitPick(s, un, 1)[0] : null; },
   text: () => '학교 축제가 다가온다. 무대에 설 사람을 찾는다.',
   ch(s, d) {
     const bi = festInst(me(s)) || 'guitar';
@@ -647,7 +647,7 @@ E({
   ],
 });
 // 생활 창의 '새 특기 배우기': 아직 안 배운 특기를 골라 학원에 등록한다 (등록비는 그 학원 한 달 치)
-function learnable(s) { const p = me(s); return SKILL_IDS.filter(k => !has(p, k) && ADULT_CLASS[k] && SKILLS[k].les && skRoom(s, k)); }
+function learnable(s) { const p = me(s); return SKILL_IDS.filter(k => !has(p, k) && ADULT_CLASS[k] && SKILLS[k].les); }
 E({
   id: 'learn_pick', cat: '배움', title: '새 특기 배우기',
   cond: s => true,
@@ -1341,32 +1341,6 @@ E({
     return `${a}세. ` + (a < 65 ? `주변에서 이제 ${stage}을 내려올 때가 되지 않았냐는 이야기가 나온다.` : a < 70 ? `같이 일하던 사람들은 대부분 ${stage}을 떠났다. 조심스럽게 은퇴 이야기를 꺼내는 사람이 늘었다.` : '같이 일하던 사람들이 하나둘 은퇴했다. 이제 내 차례가 아니냐는 말을 자주 듣는다.');
   },
   ch: () => [{ t: '아직 할 수 있다', f: () => '아직은 이 일이 좋다.' }, { t: '은퇴한다', h: '이번 인생이 여기서 정리된다', f: s => { endLife(s, 'retire', ''); return ''; } }],
-});
-
-// ───── 특기가 꽉 찼을 때 새 특기 (v118 UI E1) ─────
-// 새 특기를 주는 사건에서 특기가 10개면 이 창이 이어서 뜬다: 하나를 그만두고 배울지, 배우지 않을지
-// 그만둘 수 없는 특기: 지금 하는 직업의 대표 특기 · 학업 · 외국어 (skKeepWhy · SK_FREE)
-E({
-  id: 'sk_swap', cat: '특기', title: '특기가 꽉 찼다', tag: 'ev',
-  init(s, d) { if (has(me(s), d.k)) d.skip = true; },
-  text: (s, d) => `${josa(SKILLS[d.k].n, '을를')} 새로 배울 수 있다.\n그런데 특기가 벌써 ${SKILL_CAP}개다. (학업 · 외국어 빼고)`,
-  ch: (s, d) => {
-    const no = { t: '배우지 않는다', f: () => `${josa(SKILLS[d.k].n, '은는')} 배우지 않기로 했다.` };
-    if (skRoom(s, d.k)) return [{ t: '배운다', f: s => `${josa(SKILLS[d.k].n, '을를')} 배우기 시작했다.` + learnMe(s, d.k, d.start) }, no];
-    return [{ t: '특기 하나를 그만두고 배운다', h: '그만둔 특기는 나중에 다시 배우면 1레벨부터', ok: s => skDroppable(s).length > 0, f: s => { fireEvent(s, 'sk_drop', { k: d.k, start: d.start }); return ''; } }, no];
-  },
-});
-E({
-  id: 'sk_drop', cat: '특기', title: '그만둘 특기 고르기', tag: 'ev',
-  init(s, d) { if (has(me(s), d.k)) d.skip = true; },
-  text: (s, d) => `${josa(SKILLS[d.k].n, '을를')} 배우는 대신 그만둘 특기를 고르자.`,
-  ch: (s, d) => {
-    // v248: 함께 배우는 특기(피아노 · 키보드)는 한 줄로 보여 주고 같이 그만둔다 (capCount도 둘을 한 칸으로 센다)
-    const p = me(s), twOf = k => SKILL_TWIN[k] && has(p, SKILL_TWIN[k]) ? SKILL_TWIN[k] : null;
-    const L = learnedSkills(p).filter(k => !SK_FREE.includes(k) && !(twOf(k) && k > twOf(k))).sort((a, b) => lv(p, a) - lv(p, b));
-    return L.map(k => { const why = skKeepWhy(s, k), tw = twOf(k), nm = SKILLS[k].n + (tw ? ` · ${SKILLS[tw].n}` : ''); return { t: `${SKILLS[k].n} ${lvi(p, k)}레벨${tw ? ` · ${SKILLS[tw].n} ${lvi(p, tw)}레벨` : ''}`, h: why || (tw ? '함께 배우는 특기라 둘 다 그만둔다' : ''), ok: () => !why, f: s => { dropSkill(s, k); return `${nm} 대신 ${josa(SKILLS[d.k].n, '을를')} 배우기로 했다.` + learnMe(s, d.k, d.start); } }; })
-      .concat([{ t: '그만두지 않는다', f: () => `${josa(SKILLS[d.k].n, '은는')} 배우지 않기로 했다.` }]);
-  },
 });
 
 // ───── 고향 섭외 (v151) ─────

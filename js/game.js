@@ -160,7 +160,7 @@ function graduated(s) { return age(s) >= 19 || !!s.edu.graduated; }
 // 지금 맺고 있는 소속 계약. 소속 계약은 한 곳하고만 할 수 있다 (직업 파일에서 contract()를 채운다)
 // 사람을 뽑고 가르치는 직업(트레이너·연기 트레이너·프로듀서·감독·영화감독·회사 대표)은 스카우트가 없으면 일하면서 생긴다 (한 달 5%)
 const SCOUT_JOBS = { trainer: '연습생들을 평가하다 보니', acttrainer: '신인 배우들을 평가하다 보니', producer: '가수들을 고르다 보니', director: '배우 오디션을 보다 보니', agency: '지원자들을 보다 보니' };
-// v101 (8-6): 저절로 생기지 않고 '사람 보는 눈' 사건으로 고른다. 거절했거나 특기가 10개면 묻지 않는다
+// v101 (8-6): 저절로 생기지 않고 '사람 보는 눈' 사건으로 고른다. 거절했으면 묻지 않는다
 function scoutByWork(s) {
   if (has(me(s), 'scout') || !skAsk(s, 'scout') || hasQ(s, 'scout_work')) return;
   const id = Object.keys(SCOUT_JOBS).find(k => trackOn(s, k) && slotsOn(s, 'c_' + k));
@@ -1414,7 +1414,7 @@ const LOG_HTML = new WeakMap();
 // 다른 창이 떠 있어 줄을 섰으면, 다음 달까지 기다리지 않고 앞의 창을 닫자마자 띄운다
 // 예: 작곡가로 처음 곡을 팔면 활동명 창이 먼저 뜨고, 제목 창은 그 다음 달로 밀렸다
 // 컴백 회의 · 앨범 발매(내 그룹 · 회사 그룹)도 그달에 와 있으면 앞 창에 답하자마자 이어서 뜬다 (그룹이 여럿이어도 한 달씩 밀리지 않게, 턴제 실험 6차)
-const NOW_EVS = new Set(['sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'sk_swap', 'sk_drop', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'band_arr']);
+const NOW_EVS = new Set(['sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'band_arr']);
 // 숙소를 나오게 되면 바로 '숙소를 나와야 한다' 창을 띄운다 (v130: 예전엔 다음 달로 넘어가야 떴다). 한 달 진행과 선택 · 행동 뒤에 본다
 function dormCheck(s) { const dorm = isDorm(s); if (s.dormWas && !dorm && age(s) >= 19 && !s.army && s.home.mode !== 'alone' && !hasQ(s, 'dorm_out') && !(s.pending && s.pending.id === 'dorm_out')) queueEv(s, 'dorm_out', 0); s.dormWas = dorm; }
 // v208: NOW_EVS가 아니어도 이번 달 차례가 된 창(자동으로 연 기획 · 오디션 · 결과 등)은 모두 앞 창에 답하자마자 이어서 띄운다
@@ -2553,6 +2553,7 @@ function pfRename(o) {
   return o;
 }
 function migrate(s) {
+  if (typeof wcoSgOff === 'function') wcoSgOff(s); // v395: 없어진 섭외 매니저 자리 · 명단 (worldco.js — 업계 명단을 읽는 코드보다 먼저)
   if (!Array.isArray(s.chart)) s.chart = []; // v271: 주별 음원 차트에 올라 있는 곡 (music.js chartMonth) — 예전 저장의 곡은 모두 끝난 곡으로 친다
   twinFix(s); // v248: 피아노 · 키보드는 같이 배운다 — 하나만 가진 사람(예전 저장)에게 다른 쪽을 채운다
   // v230: 같은 회사와 재계약해 활동 개월이 0으로 돌아갔던 솔로 가수 (예전 저장) — 그 전 활동(4년 넘음)을 돌려줘서 신곡 회의에서 다시 의견을 낼 수 있게
@@ -2843,7 +2844,8 @@ function migrate(s) {
   s.queue = (s.queue || []).filter(q => !(q.d && q.d.skip && (q.id === 'job_exp_kid' || q.id === 'job_exp')));
   // 없앤 사건(v117: 수상한 투자 권유 scam)이 기다리던 세이브는 그 창 · 대기열을 지운다
   if (s.pending && !EVENTS[s.pending.id]) s.pending = null;
-  s.queue = (s.queue || []).filter(q => EVENTS[q.id]);
+  if (s.pending && s.pending.d && s.pending.d.job === 'sign') s.pending = null; // v395
+  s.queue = (s.queue || []).filter(q => EVENTS[q.id] && !(q.d && q.d.job === 'sign'));
   // v116 버그 1 복구: '새 곡 준비' 창이 다른 창에 덮여 사라진 세이브는 곡 일정이 '대기 중'(99에서 줄어드는 값)에 멈춰 있다. 다음 달에 다시 뜨게 한다
   for (const [id, ev, res] of [['band', 'band_rel', 'band_relres'], ['solo', 'solo_rel', 'solo_relres']]) {
     const t = s.tracks && s.tracks[id];

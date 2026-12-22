@@ -1109,7 +1109,7 @@ function schCrLv(s, r) {
 }
 // 꿈마다 업계 직업 (기획서 7장 — 게임의 직업 이름): 배우 actor (예능 · 연출이 연기보다 나으면 예능인 variety · 연출 director — 켄고 검수: 연극영화과 진로) · 모델 model (연기가 30을 넘으면 가끔 배우) · 댄서 dancer · 작곡 composer / 연주가 player (악기가 작곡보다 나으면)
 //   방송은 가장 잘하는 것으로 예능 variety · 연출 director · 영상 편집 editor · 연기 voice (성우), 그림은 작문이 되면 webtoon · 연출이 되면 animator · 아니면 illust,
-//   사업은 마케터 marketer · 사업 biz (나중에 회사 경영) 반반 (v385: 설득이 사업보다 나으면 섭외 매니저 sign), 외국어는 번역가 translator
+//   사업은 마케터 marketer · 사업 biz (나중에 회사 경영) 반반 (v385~v394 졸업생 가운데는 섭외 매니저 sign도 있다), 외국어는 번역가 translator
 const SCH_CRJ = { brd: { variety: 'variety', direct: 'director', edit: 'editor', acting: 'voice' }, cmp: ['piano', 'guitar', 'keyboard', 'drum', 'bass'] };
 function schCrJob(s, r) {
   const sk = r.sk || {}, lv = k => sk[k] ? sk[k][0] : 0;
@@ -1119,7 +1119,7 @@ function schCrJob(s, r) {
   if (r.k === 'cmp') return lv('compose') >= Math.max(...SCH_CRJ.cmp.map(lv)) ? 'composer' : 'player';
   if (r.k === 'brd') { let b = 'edit'; for (const k in SCH_CRJ.brd) if (lv(k) > lv(b)) b = k; return SCH_CRJ.brd[b]; }
   if (r.k === 'drw') return lv('script') >= 10 ? 'webtoon' : lv('direct') >= 10 ? 'animator' : 'illust';
-  if (r.k === 'bsn') return lv('pers') > lv('biz') ? 'sign' : U.chance(0.5) ? 'marketer' : 'biz';
+  if (r.k === 'bsn') return U.chance(0.5) ? 'marketer' : 'biz';
   if (r.k === 'lng') return 'translator';
   return 'work';
 }
@@ -1845,7 +1845,7 @@ function schPaMeOf(s, k) { return k ? schPaMe(s).find(x => x.k === k) || null : 
 function schPaDirK(M) { return !!M && !coCeo(M.t, M.f); }
 // 회사 이름 (세계 · 내 회사 · 문 닫은 내 회사는 빈 글)
 function schPaCoN(s, k) { const M = schPaMeOf(s, k); if (M) return coFName(M.t, M.f); if (String(k).startsWith('me:')) return ''; const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }
-// 설득력 (v385): 섭외 매니저와 대표 (전문 CEO면 CEO) 가운데 더 높은 쪽 (company.js coPers) — 세계 회사 (worldco.js wcoPers)와 같은 식
+// 설득력 (v395): 본부장과 대표 (전문 CEO면 CEO) 가운데 더 높은 쪽 (company.js coPers) — 세계 회사 (worldco.js wcoPers)와 같은 식
 function schPaMePers(s, t, f) { return coPers(s, f); }
 // 제휴를 겨루는 회사의 값 { sl 자리 (n · t 크기 · kd · mk · o.con), c (r 평판 · td 성향 · st 기조 · ly 지난해 영업 손익), ok 신청할 수 있음, ps 설득력, me 내 회사 분야 }
 //   세계 회사는 세계 기록 그대로 · 내 회사는 지금 회사 값 (맡은 회사의 특징은 원래 세계 자리 것 · 지난해 손익은 맡기 전 세계 장부까지 — coEvalYear와 같게)

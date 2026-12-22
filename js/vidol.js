@@ -517,7 +517,7 @@ CAREERS.vidol = {
     const ks = YT_SK[t.cat] || ['variety', 'variety'];
     let rate = 1;
     if (task === 'collab') { practice(s, p, 'variety', 0.9 * n); rate = 0.75; viCollab(s, t, n); }
-    else if (task === 'sing') { if (has(p, 'vocal')) practice(s, p, 'vocal', 1.2 * n); else addLog(s, '노래를 연습하다 보니 노래하는 법이 몸에 붙었다.' + learnMe(s, 'vocal', null, false, true), 'career'); rate = 0.6; }
+    else if (task === 'sing') { if (has(p, 'vocal')) practice(s, p, 'vocal', 1.2 * n); else addLog(s, '노래를 연습하다 보니 노래하는 법이 몸에 붙었다.' + learnMe(s, 'vocal'), 'career'); rate = 0.6; }
     else { practice(s, p, ks[0], 1.1 * n); if (ks[1] !== ks[0]) practice(s, p, ks[1], 0.5 * n); }
     addStress(s, 2 * n);
     const tg = viTarget(viAppeal(s, t), t.jp);

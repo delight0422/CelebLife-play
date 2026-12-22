@@ -317,7 +317,7 @@ function coVDirFee(kind, x) { return Math.round((V_KIND[kind].dir * (0.5 + lv(x,
 function coVHireP(s, t, P, x, k, sup) {
   // v186: 우리 회사 작품으로 처음 캐스팅한 신인(x.myDeb)은 나중에 크게 떠도 우리 작품 제안을 잘 받아 준다: 유명세로 까다로워지는 몫이 40%만, 의리 +8
   const star = Math.log10(1 + (x.fame || 0)), f = coPF(P), F = t.f[f], loyal = x.myDeb ? 1 : 0;
-  // v385: 그 회사 섭외 매니저 (대표의 설득이 더 높으면 대표)가 설득한다 (곡선 coHHc: 설득 30이면 +1 · 70이면 +7 · 100이면 +14 — 예전엔 헤드헌터)
+  // v395: 그 회사 본부장 (대표의 설득이 더 높으면 대표)가 설득한다 (곡선 coHHc: 설득 30이면 +1 · 70이면 +7 · 100이면 +14 — 예전엔 헤드헌터)
   const hh = typeof coPers === 'function' ? 14 * coPers(s, f) : 0;
   return U.clamp(U.sig((P.q * 0.4 + coTier(t, f) * 7 + F.rep * 0.15 + (P.lvlHint || 0) + (sup ? 10 : 0) - star * 6 * (loyal ? 0.4 : 1) + loyal * 8 - lv(x, k) * 0.15 + 16 + hh) / 7) + relBonus(s, x), 0.05, 0.95);
 }

@@ -78,7 +78,7 @@ function pfStart(s, o) {
   const old = s.tracks.prof;
   const t = s.tracks.prof = Object.assign({ st: 'active', route: 'ind', type: 'adj', tier: 0, pts: old.pts || 0, deg: old.deg || '', dept: '', uni: '', uniT: 1, months: 0, stM: 0, rep: 50, cEnd: 0, gradEnd: 0, studs: [], hist: old.hist || [] }, o);
   t.uniT = uniTier(t.uni);
-  if (!has(me(s), 'edu')) learnMe(s, 'edu', null, false, true);
+  if (!has(me(s), 'edu')) learnMe(s, 'edu');
   coMeetJob(s, 'prof');
   milestone(s, t.route === 'grad' ? `${age(s)}세에 ${t.uni} 대학원 ${t.dept}에 들어갔다.` : `${age(s)}세에 ${t.uni} ${t.dept} ${pfTitle(t)}가 되었다.`);
   return t;

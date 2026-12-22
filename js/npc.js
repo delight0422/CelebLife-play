@@ -286,6 +286,7 @@ function npcCtOn(n) { return !!NPC_CT.m[n.f] && !!n.ag && n.ag !== '소속 없�
 function npcCtCut(n) { return n.f === 'idolg' ? Math.max(30, n.cc - 15) : Math.max(10, n.cc - 5); }
 // 새 계약 (데뷔 · 이적 · 소속 없던 인물이 회사에 들어감). t0: 계약을 시작한 달 (없으면 이달)
 function npcCtNew(s, n, t0) {
+  delete n.rq; delete n.pm; // v395: 예전 회사와의 재계약 설득 · 약속
   if (!npcCtOn(n)) { delete n.ce; delete n.cc; delete n.cn; return; }
   const a = AGENCIES.find(x => x.n === n.ag);
   n.ce = (t0 != null ? t0 : s.t) + NPC_CT.m[n.f]; n.cc = Math.round((a && a.cut != null ? a.cut : 0.3) * 100); n.cn = 0;
@@ -319,13 +320,19 @@ function npcMemOut(s, n, id) {
   n.pi.splice(i, 1);
   if (n.mb && n.mb.length > i) n.mb.splice(i, 1);
 }
-// 아이돌 그룹의 계약 만료: 그룹이 이어지면 true, 해체하면 false
-function npcIdolRenew(s, n) {
+// 아이돌 그룹이 재계약할 가능성 [전원, 몇 명이라도] (v395: 본부장인 플레이어의 재계약 창도 읽는다 — lead.js hd_renew)
+function npcIdolPc(s, n) {
   const y = calY(s), P = (n.pi || []).map(id => wOn(s) ? s.w.P[id] : null).filter(Boolean), A = P.map(r => y - r.by);
   const avg = A.length ? A.reduce((a, b) => a + b, 0) / A.length : 25, n30 = A.filter(a => a >= 30).length, L = Math.log10(1 + npcFans(n));
   const am = avg <= 28 ? 1 : avg <= 30 ? 1 - (avg - 28) * 0.15 : Math.max(0.08, 0.7 - (avg - 30) * 0.2);
-  //   v385: 그 회사의 설득 (섭외 매니저 · 대표)이 음악 기획사 평균보다 좋은 만큼 (내 회사 co_renew와 같은 몫 — 평균을 빼서 세계 전체의 해체 수는 그대로)
-  const pc = U.clamp(U.sig((L - 5.6) * 2) * am + (typeof wcoPersD === 'function' ? CO_PERS_STAY * wcoPersD(s, n.ag) : 0), 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30), r = Math.random();
+  //   v385: 그 회사의 설득 (v395: 그 그룹의 본부장 · 대표)이 음악 기획사 평균보다 좋은 만큼 (내 회사 co_renew와 같은 몫 — 평균을 빼서 세계 전체의 해체 수는 그대로)
+  //   v395: 본부장인 플레이어가 재계약 창에서 고른 답 (n.rq — lead.js)
+  const pc = U.clamp(U.sig((L - 5.6) * 2) * am + (typeof wcoPersD === 'function' ? CO_PERS_STAY * wcoPersD(s, n.ag, wcoGrpDv(s, n)) : 0) + (n.rq ? n.rq.v : 0), 0.05, 0.9), pa = pc * U.clamp(0.3 + 0.5 * U.sig((L - 6) * 2), 0.3, 0.8) * Math.pow(0.6, n30);
+  return { P, avg, pc, pa };
+}
+// 아이돌 그룹의 계약 만료: 그룹이 이어지면 true, 해체하면 false
+function npcIdolRenew(s, n) {
+  const y = calY(s), { P, avg, pc, pa } = npcIdolPc(s, n), r = Math.random();
   if (r < pa || (r < pc && P.length < 3)) { npcCtMore(n); npcNews(s, n, '멤버 전원이 재계약했다.', false, true); return true; }
   if (r < pc) {
     // 몇 명만 남는다 (주인공 그룹과 같게 절반까지): 나이가 많을수록 떠나기 쉽다. 떠난 멤버 몫만큼 팬이 함께 떠난다
@@ -343,16 +350,26 @@ function npcIdolRenew(s, n) {
   return false;
 }
 // 계약이 끝나는 달: 업계에 남으면 true, 떠나면 false
+//   v395: 본부장인 플레이어의 본부 가수면 결과를 플레이어에게 알린다 (lead.js ldRenewed)
 function npcCtEnd(s, n) {
+  const q = n.rq, ag = n.ag, ce = n.ce, ok = npcCtEnd0(s, n); delete n.rq;
+  if (q) ldRenewed(s, n, q, ok && n.ag === ag && n.ce > ce);
+  return ok;
+}
+// 밴드 · 솔로 · 배우 등이 고르는 것의 무게 [재계약, 이적, 독립, 전직, 은퇴] (성적 순위 · 야심)와 재계약할 가능성 (v395: 본부장인 플레이어의 설득 n.rq까지 — lead.js 재계약 창도 읽는다)
+//   v346: 작가는 CP사 계약이 끝나도 연재를 그만두지 않는다 (재계약 · 이적 · 독립만 — 은퇴는 예전 작가의 길 그대로)
+function npcCtW(s, n) { const k = npcRank(s, n), W = NPC_CT.end[k < NPC_CT.rk[0] ? 'hi' : k > 1 - NPC_CT.rk[1] ? 'lo' : 'mid']; return (NPC_AGK[n.f] === 'cp' ? [0, 1, 2] : [0, 1, 2, 3, 4]).map(i => W[i] * (i === 1 && n.ps === 'amb' ? 1.5 : 1)); }
+function npcCtP(s, n, W) { W = W || npcCtW(s, n); const p = W[0] / W.reduce((a, b) => a + b, 0); return n.rq ? Math.max(p, Math.min(0.95, p + n.rq.v)) : p; }
+function npcCtEnd0(s, n) {
   if (n.f === 'idolg') return npcIdolRenew(s, n);
   // 성우: 전속 기간(2년)을 마치면 프리랜서가 된다 (현실 — 방송사 전속 2년 뒤 프리랜서). 2년마다 은퇴를 굴리면 활동 기간 가운데값이 4년이 됐다 (life.sh)
   if (n.f === 'voice') { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, '전속 기간을 마치고 프리랜서가 됐다.'); return true; }
-  const F = NPC_F[n.f], k = npcRank(s, n), W = NPC_CT.end[k < NPC_CT.rk[0] ? 'hi' : k > 1 - NPC_CT.rk[1] ? 'lo' : 'mid'];
+  const F = NPC_F[n.f], W = npcCtW(s, n);
   const A = npcAgs(n.f).filter(a => a.n !== n.ag && !tpMine(s, a));
-  //   v346: 작가는 CP사 계약이 끝나도 연재를 그만두지 않는다 (재계약 · 이적 · 독립만 — 은퇴는 예전 작가의 길 그대로)
   const cp = NPC_AGK[n.f] === 'cp';
-  let c = U.wpick(cp ? [0, 1, 2] : [0, 1, 2, 3, 4], i => W[i] * (i === 1 && n.ps === 'amb' ? 1.5 : 1));
+  let c = U.wpick(W.map((w, i) => i), i => W[i]);
   if (c === 1 && !A.length) c = 0;
+  if (c && n.rq) { const p0 = W[0] / W.reduce((a, b) => a + b, 0); if (U.chance((npcCtP(s, n, W) - p0) / (1 - p0))) c = 0; } // v395: 본부장인 플레이어의 설득 (재계약할 가능성이 꼭 그만큼 오르게)
   if (c === 0) { npcCtMore(n); npcNews(s, n, `${npcAgW(n)}와 재계약했다.`); return true; }
   if (c === 1) { n.ag = U.wpick(A, a => npcAgWt(s, a, n)).n; npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); return true; }
   if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, cp ? 'CP사를 나와 혼자 연재하기로 했다.' : F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
@@ -2441,7 +2458,7 @@ const MS_J = {
   b: { n: '음악방송 PD', r: '연출', u: '', k: 'direct', cnt: 12, lv: [40, 85], tl: ['aesth', 'insight'], nw: 1, fm: 0.01 },
   t: { n: '예능 작가', r: '구성', u: '', k: 'script', k2: 'variety', cnt: 20, lv: [35, 85], tl: ['verbal', 'humor'], nw: 1, fm: 0.01 },
   //   경영인 (회사를 맡아 운영하는 사람 — CEO 후보 · 회장 · 창업자가 여기서): 30살부터 (a0)
-  //     v385: pe — 설득도 (사업보다 10~25 낮게 — 대표가 되면 섭외 매니저가 없거나 자기보다 못할 때 직접 나선다)
+  //     v385: pe — 설득도 (사업보다 10~25 낮게 — 대표가 되면 본부장이 없거나 자기보다 못할 때 직접 나선다)
   x: { n: '경영인', r: '경영', u: '', k: 'biz', sc: 1, pe: 1, cnt: 30, lv: [30, 85], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 30 },
   //   v325: 회사에서 일하는 사람 (다른 회사의 팀 · 내 회사 직원 지원자가 여기서 — 세계의 일 없는 사람은 거의 꿈을 접은 젊은 사람이라 실력이 낮다)
   m: { n: '마케터', r: '마케팅', u: '', k: 'biz', cnt: 60, lv: [25, 80], tl: ['insight', 'verbal'], nw: 1, fm: 0.01, a0: 22 },
@@ -2450,8 +2467,6 @@ const MS_J = {
   r: { n: '작화가', r: '작화', u: '', k: 'art', cnt: 40, lv: [30, 85], tl: ['aesth', 'hands'], nw: 1, fm: 0.01, a0: 22 },
   //   v382: 세계 음악 기획사 · 플레이어 회사의 A&R 자리가 여기서 (worldco.js warFill · company.js CO_SW — 일 없는 사람 가운데 스카우트를 하는 사람은 세계에 거의 없다: 잰 값 1명)
   h: { n: 'A&R 담당자', r: 'A&R', u: '', k: 'scout', k2: 'compose', cnt: 40, lv: [30, 88], tl: ['insight', 'music'], nw: 1, fm: 0.01, a0: 22 },
-  //   v385: 세계 회사 · 플레이어 회사의 섭외 매니저 자리가 여기서 (worldco.js WCO_J sg · company.js CO_SW)
-  i: { n: '섭외 매니저', r: '섭외', u: '', k: 'pers', cnt: 60, lv: [25, 80], tl: ['verbal', 'insight'], nw: 1, fm: 0.01, a0: 22 },
   //   v386: 캐스팅 디렉터 (세계 회사 · 플레이어 회사의 캐스팅 디렉터 자리가 여기서 — worldco.js WCO_J hh · company.js CO_SW). jd: 심사 특기 (하나마다 75% · 스카우트의 55~95% — company.js coStaffCand와 같게)
   s: { n: '캐스팅 디렉터', r: '캐스팅', u: '', k: 'scout', jd: ['vocal', 'rap', 'dance', 'guitar', 'bass', 'drum', 'keyboard', 'variety', 'game', 'acting'], cnt: 60, lv: [25, 80], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 24 },
 };
@@ -2471,9 +2486,10 @@ function msEnsure(s) {
   if (!s.w.ms385) { s.w.ms385 = 1; for (const id of M.x || []) msPersUp(s, s.w.P[id]); }
 }
 // v385: 회사를 운영하는 사람의 설득 (처음 한 번 — 사업보다 10~25 낮게. 그다음부터는 일하며 자란다: msYear · worldco.js wcoGrow). 진짜 사람이면 그 사람에게도
-function msPersUp(s, r) {
+//   v395: 본부장 (hd)은 설득이 맡은 일이라 사업보다 0~16만 낮게 (예전 섭외 매니저 자리의 실력과 비슷한 눈금 — 소형 32 · 중형 44 · 대형 56)
+function msPersUp(s, r, hd) {
   if (!r || !r.sk || r.sk.pers || !r.sk.biz || !r.tl) return;
-  const x = s.people[r.id], L = Math.max(1, Math.round(r.sk.biz[0]) - U.int(10, 25));
+  const x = s.people[r.id], L = Math.max(1, Math.round(r.sk.biz[0]) - (hd ? U.int(0, 16) : U.int(10, 25)));
   if (x && x.alive !== false) { if (!has(x, 'pers')) learnSkill(s, x, 'pers', L); r.sk.pers = [x.sk.pers.lv, x.sk.pers.pot]; return; }
   r.sk.pers = [L, Math.max(L, rollPot({ tal: wTalR(s, r), by: r.by }, 'pers'))];
 }

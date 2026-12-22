@@ -68,7 +68,7 @@ const SKILLS = {
   edu: { n: '교육', cat: 'etc', ic: '🧑‍🏫', tal: { verbal: 1, insight: 1, intel: 0.6, grit: 0.3 }, p: '교육법 개선', les: { n: '강사 양성 과정', c: 30 } },
   // 사업: 회사 대표가 쓴다 (회사 운영·영업). 집안 형편이 좋을수록 빨리 는다 (person.js bizRichF). 나중에 다른 직업에서도 쓸 수 있다
   biz: { n: '사업', cat: 'etc', ic: '💼', tal: { insight: 1, intel: 1, creative: 0.6, verbal: 0.3 }, p: '경영 공부', les: { n: '경영 아카데미', c: 40 } },
-  // v385: 설득 — 사람을 설득해 데려오거나 남게 하는 실력 (섭외 매니저 · 대표. company.js coPers). 사용자: "전달력/통찰력에 영향을 강하게 받으며, 지능에 영향을, 유머감각에 약한 영향을 받음"
+  // v385: 설득 — 사람을 설득해 데려오거나 남게 하는 실력 (본부장 · 대표. company.js coPers). 사용자: "전달력/통찰력에 영향을 강하게 받으며, 지능에 영향을, 유머감각에 약한 영향을 받음"
   pers: { n: '설득', cat: 'etc', ic: '🗣️', tal: { verbal: 1, insight: 1, intel: 0.6, humor: 0.3 }, p: '협상 화술 연습', les: { n: '협상 실무 강좌', c: 30 } },
 };
 const SKILL_IDS = Object.keys(SKILLS);

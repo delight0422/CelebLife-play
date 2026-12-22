@@ -75,25 +75,55 @@ function fitUse(s, p, L) { for (const k of L || []) if (!TALENT_BY[k] && has(p, 
 // 특기 · 재능 id 하나의 값 (재능은 재능 값, 특기는 레벨)
 function skOrTal(p, k) { return TALENT_BY[k] ? p.tal[k] : lv(p, k); }
 function learnedSkills(p) { return SKILL_IDS.filter(k => has(p, k)); }
-// ───── 특기 개수 제한 (v101, 8-6 사용자) ─────
-// 배운 특기는 10개까지. 사건 · 학원으로 새로 배우는 건 막고, 직업에 들어가거나 일하며 꼭 생기는 특기는 넘어도 생긴다
-// v102: 학업 · 영어 · 일본어는 개수에 안 센다 (SK_FREE). 특기 칸에서 특기를 그만둘 수 있다
+// ───── 안 쓰는 특기는 사라진다 (v395) ─────
+// 사용자 (2026-12-22): "특기 10개 제한을 걸 게 아니라 한 3년 성장 안 한 특기는 그냥 없애버리는 게 더 나은듯" → '안 쓴 지 3년' (연습도 안 하고 일에서 쓰지도 않은 것)
+//   플레이어만. 학업 · 외국어 (SK_FREE)는 사라지지 않는다. 피아노 · 키보드 (SKILL_TWIN)는 둘 다 안 썼을 때 같이
+//   쓴 달: 연습 · 일에서 쓰기 (sk.last — practice · useSkill)와 지금 하는 직업이 쓰는 특기 (sk.keep — SK_JOB. 직업 공식이 레벨을 읽기만 하는 특기 · 직업 창 '내 실력'에 보이는 특기도). sk.last는 6달 뒤 떨어지기 (decayMonth)가 보는 값이라 따로 적는다
+//   warn 달부터 특기 창에 남은 달을 보여 주고, gone 달이 되면 소식과 함께 사라진다
+const SK_FREE = ['study', 'en', 'jp'], SK_LOSE = { warn: 24, gone: 36 };
+const SK_JOB = {
+  idol: (s, t) => ['vocal', 'rap', 'dance', 'variety', t.part], band: (s, t) => ['vocal', 'compose', 'lyric', t.b && t.b.my], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric', 'variety'], player: (s, t) => [t.inst, 'compose'], dancer: ['dance'],
+  actor: ['acting', 'variety'], model: ['acting'], voice: ['acting'], variety: ['variety', 'acting'], youtube: (s, t) => ['edit', 'variety'].concat(YT_SK[t.cat] || []), vidol: (s, t) => ['variety', 'vocal', 'rap', 'dance'].concat(YT_SK[t.cat] || []),
+  composer: ['compose', 'lyric', 'piano', 'keyboard', 'guitar'], lyricist: ['lyric', 'compose'], producer: ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'], anr: ['scout', 'compose', 'lyric'],
+  trainer: (s, t) => ['edu', 'scout', teachSk(t.k || 'vocal')], acttrainer: ['edu', 'scout', 'acting'], marketer: ['biz', 'script', 'scout'], prof: (s, t) => ['edu'].concat((PF_DEPTS[t.dept] || { sk: [] }).sk), tutor: ['edu', 'script', 'variety'],
+  editor: ['edit', 'direct'], director: ['direct', 'script', 'edit', 'edu'], writer: ['script', 'direct'], translator: SK_FREE, adir: ['direct', 'art'], animator: ['art', 'direct'], illust: ['art', 'direct', 'biz'], webtoon: ['art', 'script', 'direct'], webnovel: ['script', 'direct'], agency: (s, t) => ['biz', 'pers', 'scout'].concat(...coFields(t).map(f => SK_CO[f] ? SK_CO[f]() : [])),
+};
+// 대표가 지원자 · 곡 · 대본을 직접 볼 때 (company.js coViewer — 스카우트와 그 분야 특기) · 연습생을 직접 가르칠 때 쓰는 특기 (회사 분야마다)
+const SK_CO = {
+  music: () => CO_TR_FIELDS.concat('piano', 'compose', 'lyric', 'direct', 'edu'), label: () => LB_TR_FIELDS.concat('piano', 'compose', 'lyric', 'direct', 'edu'), vidol: () => CO_TR_FIELDS.concat('piano', 'direct', 'edu'),
+  mcn: () => ['edit', 'variety', 'game', 'direct'], video: () => CO_PD_KS, anime: () => CO_PD_KS,
+};
+// 지금 하는 직업들이 쓰는 특기 (대표 특기 mainSk도 · 본부장이면 사업 · 설득)
+function skJobKs(s) {
+  const o = new Set();
+  for (const id of CAREER_IDS) {
+    const c = CAREERS[id], t = s.tracks[id]; if (!c || !t || !trackOn(s, id)) continue;
+    const L = SK_JOB[id]; for (const k of (typeof L === 'function' ? L(s, t) : L || []).concat(c.mainSk ? c.mainSk(s, t) : [], t.hd ? ['biz', 'pers'] : [])) if (k) o.add(k);
+  }
+  return o;
+}
+// 안 쓴 달 수 (피아노 · 키보드는 둘 가운데 나중에 쓴 쪽)
+function skIdle(s, p, k) { const u = q => { const x = p.sk[q]; return Math.min(s.t, Math.max(x.last || 0, x.keep || 0)); }, tw = SKILL_TWIN[k]; return s.t - Math.max(u(k), tw && has(p, tw) ? u(tw) : 0); }
+// 특기 창 꼬리표: 앞으로 몇 달 뒤 사라지나 (warn 달 전이면 빈 글)
+function skLoseTag(s, p, k) { const n = SK_FREE.includes(k) ? 0 : skIdle(s, p, k); return n >= SK_LOSE.warn ? `${Math.max(1, SK_LOSE.gone - n)}달 뒤 사라짐` : ''; }
+// 달마다 (decayMonth — 플레이어만)
+function skLoseMonth(s, p) {
+  const J = skJobKs(s), G = [];
+  for (const k in p.sk) { const x = p.sk[k]; if (x.last > s.t) x.last = s.t; /* 자녀로 이어 가면 달이 줄어든다 */ if (x.keep == null || x.keep > s.t || J.has(k)) x.keep = s.t; else if (s.army) x.keep = Math.min(s.t, Math.max(x.last || 0, x.keep) + 1); } // 복무 중에는 연습할 수 없어 세지 않는다
+  for (const k in p.sk) if (!SK_FREE.includes(k) && skIdle(s, p, k) >= SK_LOSE.gone) G.push(k);
+  if (!G.length) return;
+  for (const k of G) skRemove(s, p, k);
+  addLog(s, `오래 쓰지 않은 ${G.map(k => SKILLS[k].n).join(' · ')} 특기가 사라졌다.`, 'ev');
+}
+function skRemove(s, p, k) { delete p.sk[k]; for (const sl of s.slots || []) if (sl.act === 'p_' + k) { sl.act = 'rest'; delete sl.lesson; delete sl.lesLv; } }
+// v102: 특기 칸에서 특기를 그만둘 수 있다
 // v102: 특기 하나만 권하는 사건(받기 · 안 받기 둘 중 하나)에서 거절하면 그 사건은 평생 다시 안 나온다.
 //       그 특기는 서너 개 중에 고르는 사건이나 '새 특기 배우기'로만 배울 수 있다
-const SKILL_CAP = 10, SK_FREE = ['study', 'en', 'jp'];
-// v248: 함께 배우는 특기(SKILL_TWIN 피아노 · 키보드)는 둘을 한 칸으로 센다
-function capCount(p) { return learnedSkills(p).filter(k => !SK_FREE.includes(k) && !(SKILL_TWIN[k] && has(p, SKILL_TWIN[k]) && k > SKILL_TWIN[k])).length; }
-function skRoom(s, k) { return SK_FREE.includes(k) || capCount(me(s)) < SKILL_CAP; }
 // 예전 세이브의 s.skNo[k]는 숫자(3년 뒤 달)였다. 이제는 값이 있기만 하면 거절한 것으로 본다
 function skDecline(s, k) { if (!has(me(s), k)) (s.skNo = s.skNo || {})[k] = 1; }
 function skRefused(s, k) { return !!(s.skNo && s.skNo[k]); }
-// 특기 하나만 권하는 사건: 이미 있으면 늘 된다 (그때는 레벨이 오른다). 없으면 자리가 있고 거절한 적이 없어야 한다
-// v118 UI E1: 특기가 꽉 찼어도 그만둘 수 있는 특기가 있으면 새 특기를 주는 사건이 나온다 (받으면 '특기 하나를 그만두고 배운다' 창, learnMe)
-function skDroppable(s) { return learnedSkills(me(s)).filter(k => !SK_FREE.includes(k) && !skKeepWhy(s, k)); }
-function skSwapOK(s, k) { return skRoom(s, k) || skDroppable(s).length > 0; }
-function skAsk(s, k) { return has(me(s), k) || (skSwapOK(s, k) && !skRefused(s, k)); }
-// 서너 개 중에 고르는 사건: 거절한 특기도 나온다. 자리만 있으면 된다 (꽉 찼으면 하나를 그만두고 배운다)
-function skOpen(s, k) { return has(me(s), k) || skSwapOK(s, k); }
+// 특기 하나만 권하는 사건: 이미 있으면 늘 된다 (그때는 레벨이 오른다). 없으면 거절한 적이 없어야 한다 (서너 개 중에 고르는 사건에는 거절한 특기도 나온다)
+function skAsk(s, k) { return has(me(s), k) || !skRefused(s, k); }
 // 그만둘 수 없는 특기: 지금 하는 직업의 대표 특기
 // v248: 함께 배우는 특기(피아노 · 키보드)는 한쪽이 대표 특기면 다른 쪽도 그만둘 수 없다 (그만둘 때 둘이 같이 사라지니까)
 function skKeepWhy(s, k) { const tw = SKILL_TWIN[k]; for (const id of CAREER_IDS) { const c = CAREERS[id]; if (!c || !c.mainSk || !trackOn(s, id)) continue; const m = c.mainSk(s, s.tracks[id]); if (m === k) return `지금 하는 ${CAREER_SHORT[id] || c.n || '직업'}의 대표 특기라 그만둘 수 없다`; if (tw && m === tw && has(me(s), tw)) return `지금 하는 ${CAREER_SHORT[id] || c.n || '직업'}의 대표 특기(${SKILLS[tw].n})와 함께 배우는 특기라 그만둘 수 없다`; } return ''; }
@@ -102,10 +132,7 @@ function dropSkill(s, k) {
   if (!has(p, k) || SK_FREE.includes(k) || skKeepWhy(s, k)) return;
   // v248: 함께 배우는 특기(피아노 · 키보드)는 같이 그만둔다
   const ks = [k].concat(SKILL_TWIN[k] && has(p, SKILL_TWIN[k]) ? [SKILL_TWIN[k]] : []);
-  for (const x of ks) {
-    delete p.sk[x];
-    for (const sl of s.slots || []) if (sl.act === 'p_' + x) { sl.act = 'rest'; delete sl.lesson; delete sl.lesLv; }
-  }
+  for (const x of ks) skRemove(s, p, x);
   addLog(s, `${ks.map(x => SKILLS[x].n).join(' · ')} 특기를 그만뒀다.`);
 }
 
@@ -134,14 +161,8 @@ function twinFix(s) {
 }
 // 처음 배운 걸 기록과 함께 알려 준다 (주인공용)
 // 사건 선택지로 이미 가진 특기를 또 얻으면 그 특기가 2레벨 오른다. noBump: 회사에 들어가며 자동으로 갖게 되는 특기처럼 오르지 않는 경우
-// force (v101): 직업에 들어가거나 일하며 꼭 생기는 특기. 특기가 10개여도 생긴다 (noBump도 마찬가지)
-function learnMe(s, k, start, noBump, force) {
+function learnMe(s, k, start, noBump) {
   const p = me(s);
-  if (!has(p, k) && !noBump && !force && !skRoom(s, k)) {
-    if (!skDroppable(s).length) return ` [특기가 ${SKILL_CAP}개라 새로 배우지 못했다]`;
-    queueEv(s, 'sk_swap', 0, { k, start: start == null ? null : start }, true);
-    return ` [특기가 ${SKILL_CAP}개다]`;
-  }
   if (has(p, k)) {
     if (noBump) return '';
     const sk = p.sk[k], b = lvi(p, k), tw = SKILL_TWIN[k], tb = tw && has(p, tw) ? lvi(p, tw) : 0;
@@ -219,6 +240,7 @@ function decayMonth(s, p) {
     const sk = p.sk[k];
     if (s.t - sk.last > 6) sk.lv = Math.max(1, sk.best * 0.5, sk.lv - 0.1 * m);
   }
+  if (p.id === s.me) skLoseMonth(s, p); // v395
 }
 // 사건 효과용: 배운 특기만 조금 올린다
 function bumpSkill(s, k, v) { const p = me(s); if (!has(p, k) || !v) return ''; const b = lvi(p, k); if (v > 0) practice(s, p, k, v * 4.5); else p.sk[k].lv = Math.max(1, p.sk[k].lv + v); const d = lvi(p, k) - b; return d ? `${SKILLS[k].n} ${sgn(d)}` : ''; }

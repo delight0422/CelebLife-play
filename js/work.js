@@ -21,7 +21,6 @@ const IND_JOBS = {
   '가수': { sk: { vocal: [40, 85], dance: [10, 60] }, tal: ['music', 'voice', 'star'] },
   '예능인': { sk: { variety: [40, 88] }, tal: ['humor', 'verbal'] },
   'A&R 담당자': { sk: { scout: [20, 70], compose: [5, 40] }, tal: ['insight', 'music'] },
-  '섭외 매니저': { sk: { pers: [20, 70] }, tal: ['verbal', 'insight'] },
   '애니메이션 감독': { sk: { direct: [40, 88], art: [30, 80] }, tal: ['aesth', 'creative'] },
   '애니메이터': { sk: { art: [30, 88] }, tal: ['aesth', 'hands'] },
   '성우': { sk: { acting: [35, 85] }, tal: ['voice', 'express'] },

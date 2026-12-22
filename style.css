@@ -154,9 +154,6 @@ button { font: inherit; color: inherit; }
 .sk-names b { flex: none; font-size: var(--fs-2); color: var(--violet); }
 .tal-grid.tal-col { gap: var(--sp-2) var(--sp-2); }
 .tal-grid.tal-col > div { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: var(--sp-2) var(--sp-3) var(--sp-2); min-width: 0; }
-h2 .sk-cnt { vertical-align: middle; margin-left: var(--sp-1); }
-.sk-cnt { flex: none; font-size: var(--fs-2); font-weight: 700; color: var(--muted); background: #f1eefb; border-radius: 8px; padding: 1px var(--sp-2); }
-.sk-cnt.full { color: #b4235a; background: #fde7ef; }
 .sk-foot { display: flex; align-items: center; gap: var(--sp-2); min-height: 18px; }
 .sk-drop { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-1); padding: 2px var(--sp-1); cursor: pointer; text-decoration: underline; }
 .sk-drop:hover { color: #b4235a; }

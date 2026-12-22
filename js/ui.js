@@ -807,7 +807,7 @@ function g2RightHTML(s, role, lv) {
     const B = lv >= 2 ? [] : g2Bars(s, role).slice(0, lv >= 1 ? 2 : 4);
     if (B.length) h += `<button type="button" class="g2-card g2p g2-mbc" data-job="${role}" data-jt="info"><span class="g2-ct">📊 숙련도<i>›</i></span>${B.map(x => `<span class="g2-mb"><span>${U.esc(x.n)}${x.tag ? `<em>${U.esc(x.tag)}</em>` : ''}</span><span class="g2-np"><i style="width:${U.clamp(Math.round(x.v), 0, 100)}%"></i></span><b>${x.txt != null ? U.esc(x.txt) : Math.floor(x.v)}</b></span>`).join('')}</button>`;
   }
-  // 특기: 레벨이 높은 순서 (학업 · 외국어도 같이). 개수는 학업 · 외국어를 빼고 센다
+  // 특기: 레벨이 높은 순서 (학업 · 외국어도 같이)
   const ks = learnedSkills(p).sort((a, b) => p.sk[b].lv - p.sk[a].lv);
   if (ks.length) h += g2SkCard(s, p, ks);
   return h;
@@ -827,7 +827,7 @@ function g2SkCard(s, p, ks) {
   };
   const R = ks.map(row).join(''), c3 = ks.length > 10;
   const lg = [MS.size && ks.some(k => MS.has(k)) ? '<b class="ms">금색</b> 하는 일의 주특기' : '', up ? `<b class="up">+N</b> 지난 진행에서 오름` : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="g2-card g2p g2-skc" data-tstab="sk"><span class="g2-ct">🎯 특기<i>${capCount(p)}/${SKILL_CAP}</i></span>${lg ? `<span class="g2-skl">${lg}</span>` : ''}<span class="g2-skg${c3 ? ' c3' : ''}" style="grid-template-rows:repeat(${Math.ceil(ks.length / (c3 ? 3 : 2))},auto)">${R}</span></button>`;
+  return `<button type="button" class="g2-card g2p g2-skc" data-tstab="sk"><span class="g2-ct">🎯 특기</span>${lg ? `<span class="g2-skl">${lg}</span>` : ''}<span class="g2-skg${c3 ? ' c3' : ''}" style="grid-template-rows:repeat(${Math.ceil(ks.length / (c3 ? 3 : 2))},auto)">${R}</span></button>`;
 }
 function renderRight() {
   const s = S, role = g2Role(s), R = $('#g2-right');
@@ -923,7 +923,7 @@ const G2_ROOM_BG = {
 };
 function g2RoomBg(k, w) { const B = G2_ROOM_BG[k]; return B ? `background-image:url('img/${B[0]}.webp');background-size:${Math.max(104, Math.round(B[1] / w * 100))}% auto;background-position:${B[2]}% ${B[3]}%` : ''; }
 // 할 일 줄의 그림: 이름 앞에 붙은 그림 → 이름에 든 말 → 그 방 그림
-const G2_CO_IC = [[/데뷔평가/, '🏆'], [/데뷔조|밴드 만들기/, '👥'], [/오디션/, '🎤'], [/돈 넣기/, '💰'], [/돈 꺼내기/, '💸'], [/준비$/, '🎵'], [/프로듀서/, '🎧'], [/굿즈/, '🛍️'], [/콘서트|라이브/, '🎪'], [/캐스팅 디렉터/, '🔍'], [/섭외 매니저/, '🤝'], [/마케터/, '📣'], [/A&R/, '💿'], [/PD/, '🎬'], [/트레이너/, '🧑‍🏫'], [/편집자/, '✂️'], [/영입/, '🤝'], [/합동/, '🎬'], [/행사/, '🎉'], [/3D/, '🧊'], [/자회사/, '🏬']];
+const G2_CO_IC = [[/데뷔평가/, '🏆'], [/데뷔조|밴드 만들기/, '👥'], [/오디션/, '🎤'], [/돈 넣기/, '💰'], [/돈 꺼내기/, '💸'], [/준비$/, '🎵'], [/프로듀서/, '🎧'], [/굿즈/, '🛍️'], [/콘서트|라이브/, '🎪'], [/캐스팅 디렉터/, '🔍'], [/마케터/, '📣'], [/A&R/, '💿'], [/PD/, '🎬'], [/트레이너/, '🧑‍🏫'], [/편집자/, '✂️'], [/영입/, '🤝'], [/합동/, '🎬'], [/행사/, '🎉'], [/3D/, '🧊'], [/자회사/, '🏬']];
 function g2CoIc(t, dflt) { const m = /^([^\w가-힣\s「『(]+)\s+(.+)$/.exec(t || ''); if (m && m[1] !== '＋') return [m[1], m[2]]; if (m) t = m[2]; const x = G2_CO_IC.find(([re]) => re.test(t || '')); return [x ? x[1] : dflt, t || '']; }
 // 할 일 줄 아랫글: 설명은 빼고 값 · 인원 · 주기 같은 데이터 조각만 (숫자나 ↑ · ↓가 든 짧은 조각, 세 개까지). 전체 글은 줄에 마우스를 올리면 보인다
 function g2Plain(h) { return String(h || '').replace(/\u0005[^\u0006]*\u0006/g, '').replace(/[\u0001-\u0007]/g, '').replace(/💸\s*/g, ''); }
@@ -1709,7 +1709,7 @@ function renderMoneyCard() {
     + `<span class="g2-mio"><span>들어온 돈 +${fmtWon(lm.inc || 0)}</span><span>나간 돈 ${Math.round(lm.exp || 0) ? '-' : ''}${fmtWon(lm.exp || 0)}</span>${debt > 0 ? `<span class="neg">빚 ${fmtWon(debt)}</span>` : ''}</span>`);
 }
 // 특기 순서 (특기 창)
-// 레벨이 높은 특기부터, 개수에 안 세는 학업 · 외국어는 맨 뒤
+// 레벨이 높은 특기부터, 학업 · 외국어는 맨 뒤
 function skOrder(p) { return learnedSkills(p).sort((a, b) => (SK_FREE.includes(a) - SK_FREE.includes(b)) || (p.sk[b].lv - p.sk[a].lv)); }
 // v248: 특기마다 제 그림(SKILLS.ic)을 쓴다. 없는 특기만 분류 그림 (예전에는 분류 그림이라 피아노가 🎸로 보였다)
 function skIc(k) { const c = SKILL_CATS.find(c => c.id === SKILLS[k].cat), ic = SKILLS[k].ic || (c && c.ic); return ic ? ic + ' ' : ''; }
@@ -1717,17 +1717,17 @@ function skIc(k) { const c = SKILL_CATS.find(c => c.id === SKILLS[k].cat), ic = 
 // '그만두기'는 맨 아래 '특기 그만두기'를 누르면 특기마다 나온다
 // 재능 및 특기 창 (UI 개편 시안): 재능 탭 · 특기 탭
 function panel_skills() {
-  const p = me(S), cnt = capCount(p), tab = UI.skTab === 'sk' ? 'sk' : 'tal';
-  return `${UI.skFrom === 'applyjob' ? '<button class="btn sm ghost back-btn" data-skback>← 구직활동</button>' : infoTabs('skills')}<h2>🎯 재능 및 특기</h2><div class="ap-row pf-tabs">${[['tal', '✨ 재능', ''], ['sk', '🎯 특기', `<span class="sk-cnt${cnt >= SKILL_CAP ? ' full' : ''}">${cnt}/${SKILL_CAP}</span>`]].map(([t, n, x]) => `<button class="ap-tab ${tab === t ? 'on' : ''}" data-tstab="${t}">${n}${x ? ' ' + x : ''}</button>`).join('')}</div>`
+  const p = me(S), tab = UI.skTab === 'sk' ? 'sk' : 'tal';
+  return `${UI.skFrom === 'applyjob' ? '<button class="btn sm ghost back-btn" data-skback>← 구직활동</button>' : infoTabs('skills')}<h2>🎯 재능 및 특기</h2><div class="ap-row pf-tabs">${[['tal', '✨ 재능'], ['sk', '🎯 특기']].map(([t, n]) => `<button class="ap-tab ${tab === t ? 'on' : ''}" data-tstab="${t}">${n}</button>`).join('')}</div>`
     + (tab === 'tal' ? pfTalTab(p) : skillsTabHTML());
 }
 function skillsTabHTML() {
   const s = S, p = me(s), ks = skOrder(p);
   const dec = k => s.t - p.sk[k].last > 6, drop = ks.some(k => !SK_FREE.includes(k));
   if (!drop) UI.skDrop = false;
-  let h = `<p class="hint">특기는 학업과 외국어를 제외하고 ${SKILL_CAP}개까지 가질 수 있다.${has(p, 'piano') && has(p, 'keyboard') ? ' 함께 배우는 피아노와 키보드는 한 칸으로 센다.' : ''}</p>`;
-  if (!ks.length) return h + `<div class="empty">아직 배운 특기가 없다. 특기는 살면서 만나는 선택지로 처음 배운다.</div>`;
-  h += `<div class="sk-grid">` + ks.map(k => { const x = p.sk[k]; return `<div class="sk"><div class="row"><span>${skIc(k)}${SKILLS[k].n}</span><b>${Math.floor(x.lv)}레벨${dec(k) ? '<i class="sk-dn" title="오래 안 해서 조금씩 떨어지는 중">↓</i>' : ''}</b></div>${bar(x.lv, 100)}${UI.skDrop && !SK_FREE.includes(k) ? `<div class="sk-foot"><button class="sk-drop" data-skdrop="${k}">그만두기</button></div>` : ''}</div>`; }).join('') + `</div>`;
+  let h = '';
+  if (!ks.length) return `<div class="empty">아직 배운 특기가 없다. 특기는 살면서 만나는 선택지로 처음 배운다.</div>`;
+  h += `<div class="sk-grid">` + ks.map(k => { const x = p.sk[k], ls = skLoseTag(s, p, k); return `<div class="sk"><div class="row"><span>${skIc(k)}${SKILLS[k].n}${ls ? `<span class="tag neg">${ls}</span>` : ''}</span><b>${Math.floor(x.lv)}레벨${dec(k) ? '<i class="sk-dn" title="오래 안 해서 조금씩 떨어지는 중">↓</i>' : ''}</b></div>${bar(x.lv, 100)}${UI.skDrop && !SK_FREE.includes(k) ? `<div class="sk-foot"><button class="sk-drop" data-skdrop="${k}">그만두기</button></div>` : ''}</div>`; }).join('') + `</div>`;
   if (ks.some(dec) || drop) h += `<div class="sk-legend">${ks.some(dec) ? '<span><i class="sk-dn">↓</i> 오래 안 해서 조금씩 떨어지는 중</span>' : '<span></span>'}${drop ? `<button class="sk-drop" data-skdropmode>${UI.skDrop ? '그만두기 닫기' : '특기 그만두기'}</button>` : ''}</div>`;
   return h;
 }
@@ -1756,7 +1756,7 @@ const TR_BADGE = '<span class="trb">🔥 유행</span>';
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
 // v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
 //   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
-const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent)/, 'meet']];
+const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent)/, 'meet']];
 function cwRoom(id) { if (!/^(co_|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 // v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
 //   g2RoomFrom: 방 창에서 누른 일로 뜬 창이면 그 방 (S.uiOpen 'coroom:' — 창이 다 끝나면 그 방 창으로 돌아간다). 띠 사진은 그 방 (사진이 없는 방은 대표실)
@@ -3072,7 +3072,7 @@ function dictLifeHTML(s) {
     ['같은 꿈', '내 학교 창의 같은 반 친구 꿈이 내 장래희망과 같으면 \'같은 꿈\', 넓은 분야 (방송 · 그림)가 겹치면 \'같은 분야\''],
     //   v355: 학교 제휴 (school.js SCH_PA)
     ['제휴', '예고 · 방송영상고 · 만화애니메이션고는 같은 분야의 한국 회사 (음악 기획사 · 배우 · 모델 소속사 · 영상 제작사 · 애니 제작사)와 제휴한다. 예고는 하위 1 · 중위 2 · 상위 3곳, 방송영상고 · 만화애니메이션고는 2 · 3 · 4곳까지, 회사는 소형 1 · 중형 2 · 대형 3곳까지 (내가 세운 회사 · 맡은 회사도). 학교와 회사의 크기는 한 단계 차이까지'],
-    ['제휴 찾기', '해마다 1월에 빈 자리와 기간이 끝난 제휴를 두고 학교와 회사가 서로 원하는 짝을 찾는다. 회사는 학교의 명성 · 특색 · 그 학교에서 데려간 연습생을, 학교는 회사의 평판 · 크기 · 설득 (섭외 매니저나 대표) · 돈 사정을 본다. 제휴는 3년마다 다시 살피고, 지금 제휴한 회사가 조금 유리하다'],
+    ['제휴 찾기', '해마다 1월에 빈 자리와 기간이 끝난 제휴를 두고 학교와 회사가 서로 원하는 짝을 찾는다. 회사는 학교의 명성 · 특색 · 그 학교에서 데려간 연습생을, 학교는 회사의 평판 · 크기 · 설득 (본부장이나 대표) · 돈 사정을 본다. 제휴는 3년마다 다시 살피고, 지금 제휴한 회사가 조금 유리하다'],
     //   v360: 내 회사
     ['제휴 신청 (내 회사)', '직접 운영하는 회사는 1월에 신청 창에서 지망을 3곳까지 고른다 (올해 끝나는 제휴를 이어 가는 것도 지망 하나). 고른 차례대로 겨루고, 학교는 다른 회사와 같은 잣대로 본다. 다른 제휴가 남은 회사는 첫 번째 차례에서 올해 끝나는 자기 학교에만 다시 겨룬다. CEO가 맡은 회사는 CEO가 경영 성향대로 고른다'],
     ['남은 자리', '학교 한도에서 올해 뒤에도 이어지는 제휴를 뺀 수 (올해 끝나는 제휴의 자리는 다시 겨룬다)'],
@@ -4243,7 +4243,7 @@ function panelHall() {
 }
 function panelHelp() {
   return `<h2>도움말</h2>
-  <div class="sec-h">재능과 특기</div><div class="ms">재능은 태어날 때 정해지고 거의 안 변해요. 특기는 살면서 만나는 선택지로 처음 배우고, 그다음부터 일정에서 연습하거나 학원에 다니며 레벨을 올려요. 오래 안 하면 천천히 떨어져요. 특기마다 숨은 한계(포텐)가 있어서, 그 근처에 가면 잘 안 늘어요.</div>
+  <div class="sec-h">재능과 특기</div><div class="ms">재능은 태어날 때 정해지고 거의 안 변해요. 특기는 살면서 만나는 선택지로 처음 배우고, 그다음부터 일정에서 연습하거나 학원에 다니며 레벨을 올려요. 오래 안 하면 천천히 떨어져요. 3년 동안 연습하지도 않고 하는 일에서 쓰지도 않은 특기는 사라져요 (학업 · 외국어는 남아요). 사라진 특기는 다시 배울 수 있고 1레벨부터 시작해요. 특기마다 숨은 한계(포텐)가 있어서, 그 근처에 가면 잘 안 늘어요.</div>
   <div class="sec-h">일정</div><div class="ms">초등학교에 들어가면 '📅 이번 달 일정' 칸에서 매달 할 일을 정해요. 고등학교 졸업 전에는 학원비를 부모님이 내 줘요.</div>
   <div class="sec-h">직업</div><div class="ms">백과사전 진로 탭에서 직업과 시작하는 법(지원할 수 있는 나이 · 필요한 특기)을 알아볼 수 있어요. 아티스트(앞에 서는 일)와 스태프(뒤에서 만드는 일), 회사 경영으로 나뉘어 있어요.</div>
   <div class="sec-h">생활</div><div class="ms">백과사전 생활 탭에서 생활 네 칸(장비 · 집 · 지속 관리 · 기타)에 무엇이 언제 생기는지 알아볼 수 있어요.</div>`;

@@ -61,7 +61,7 @@ function tuStart(s, o) {
   const old = s.tracks.tutor;
   const t = s.tracks.tutor = Object.assign({ st: 'active', mode: 'acad', co: '', coT: 1, subj: '수학', months: 0, tier: old.tier || 0, pts: old.pts || 0, stu: 5, rep: 50, cEnd: 0, books: old.books || [], book: null, tv: null, cd: {}, hist: old.hist || [] }, o);
   if (t.mode === 'ol') { t.cEnd = 36; t.stu = 200; }
-  if (!has(me(s), 'edu')) learnMe(s, 'edu', null, false, true);
+  if (!has(me(s), 'edu')) learnMe(s, 'edu');
   coMeetJob(s, 'tutor');
   if (!old.months && !(old.hist || []).length) milestone(s, `${age(s)}세에 ${t.co} ${t.subj} 강사가 되었다.`);
   return t;

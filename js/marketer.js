@@ -147,7 +147,7 @@ E({
 // v368: 회사는 마케팅 팀원 한 사람이 그룹 · 작품을 둘보다 많이 맡지 않게 운영한다 (사용자 '기획-직원개편' 과부하 — 내가 일하는 회사도 · 답 4: 마케팅 팀 기준 2)
 const MK_MAX = 2;
 function mkStart(s, d) {
-  const c = coByKey(d.ag), old = s.tracks.marketer, tag = learnMe(s, 'biz', null, false, true);
+  const c = coByKey(d.ag), old = s.tracks.marketer, tag = learnMe(s, 'biz');
   const lead = ldJoin(s, 'marketer', d, d.ag); // v391: 그 사이 팀장 자리가 찼으면 팀원으로
   const t = s.tracks.marketer = { st: 'active', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: 0, tm: 0, cEnd: d.months, tier: old.tier || 0, lead, jr: ldJrHire(s, 'marketer') ? 1 : 0, everLead: !!old.everLead || lead, wup: !lead && old.everLead ? 1 : 0, pts: old.pts || 0, rep: empStartRep(s, 'marketer', lead), sal: d.sal, salBase: d.sal, mi: 20, groups: [], cb: null, launch: null, lnext: U.int(18, 40), ad: null, done: old.done || 0, hist: old.hist || [] };
   for (let i = 0; i < MK_MAX; i++) t.groups.push(mkNewGroup(s, t));

@@ -648,7 +648,7 @@ E({
 });
 function startAnr(s, d) {
   anrPkFlush(s);
-  const ag = AG[d.ag], tag = learnMe(s, 'scout', null, false, true), old = s.tracks.anr, lead = ldJoin(s, 'anr', d, d.ag);
+  const ag = AG[d.ag], tag = learnMe(s, 'scout'), old = s.tracks.anr, lead = ldJoin(s, 'anr', d, d.ag);
   const t = s.tracks.anr = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, no: s.anrNo = (s.anrNo || 0) + 1, months: 0, cEnd: d.months, rep: empStartRep(s, 'anr', lead), lead, jr: ldJrHire(s, 'anr') ? 1 : 0, everLead: !!old.everLead || lead, picks: old.picks || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('anr') / 1e5) * 1e5 : d.sal, idle: 0, hq: old.hits || 0, pm: !!old.pm };
   anrSit(s, t); ldMeFix(s, 'anr', t); // v393: 본부
   const boss = anrBoss(s, t);
