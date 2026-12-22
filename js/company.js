@@ -6189,7 +6189,7 @@ function coTabCeo(s, t, f) {
 // 해마다 1월에 회장이 정한 목표(경영 방향)를 보고, 이루면 월급 6개월치 보너스 · 두 해 연속 못 미치면 물러난다. 3년 계약, 목표를 이룬 해가 절반을 넘으면 재계약
 // 연기 트레이너는 빠진다 (배우 소속사는 회사 분야에 없다). 사내 프로듀서는 팀장 자리가 없어 빠진다
 const HIRE_JOBS = { anr: 'music', trainer: 'music', marketer: 'music', editor: 'mcn', animator: 'anime' };
-const HIRE_ROLE = { anr: 'A&R 팀장', trainer: '트레이너 팀장', editor: '편집 팀장', animator: '작화 팀장' };
+const HIRE_ROLE = { marketer: '마케팅 팀장', anr: 'A&R 팀장', trainer: '트레이너 팀장', editor: '편집 팀장', animator: '작화 팀장' };
 const HIRE_TERM = 36, HIRE_CD = 24, HIRE_BONUS_M = 6, HIRE_REP_UP = 6, HIRE_BAIL_M = 12, HIRE_FAN_UP = 0.25, HIRE_STEP = 1;
 // v171: 그 회사에서 5년 이상 일했어야 제의가 온다 (재계약해도 근속은 이어진다)
 const HIRE_YRS = 5;
@@ -6217,11 +6217,10 @@ function hireLead(s, job) {
   if (!hireJobF(s, job)) return false; // v389: 맡을 수 없는 회사 종류
   //   v391: 팀장 자리가 비기를 기다리는 사람 (자격은 갖췄다 — lead.js)도 팀장급으로 본다
   const rd = typeof ldReady === 'function' && ldReady(s, job);
-  if (job === 'marketer') return t.tier >= 4 || rd;
   if (job === 'editor' || job === 'animator') return t.mode === 'emp' && (!!t.lead || rd);
   return !!t.lead || rd;
 }
-function hireRoleN(s, job) { const t = s.tracks[job]; return job === 'marketer' ? MK_TIERS[t.tier] : t.lead ? HIRE_ROLE[job] : { anr: 'A&R 담당자', trainer: '트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
+function hireRoleN(s, job) { const t = s.tracks[job]; return t.lead ? HIRE_ROLE[job] : { marketer: MK_TIERS[t.tier], anr: 'A&R 담당자', trainer: '트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
 function hireTier(s, job) { const t = s.tracks[job]; return U.clamp((job === 'marketer' ? t.agT : job === 'animator' ? t.coTier : t.tier) || 1, 1, 3); }
 function hireJobOf(s) { return Object.keys(HIRE_JOBS).find(j => hireOK(s, j)) || null; }
 function hireOwnerN(s, t) { const o = t && t.hire && s.people[t.hire.owner]; return o ? o.name : '회장'; }

@@ -497,12 +497,12 @@ function wcoTmHere(s, k, x, nm) {
 }
 // v390: 문을 닫으면 그 회사 직장 팀 표시를 모두 지운다 (옛 이름으로 — 자리에서 나간 사람 · 그 전에 나간 사람 모두)
 function wcoTmClear(s, k, nm) { for (const id in s.people) { const x = s.people[id]; if (x && x.coT && wcoTmHere(s, k, x, nm)) x.coT = null; } }
-// 플레이어가 이 회사 마케팅 팀 사람인가 (0 아님 · 1 팀원 · 2 팀장 — marketer.js MK_TIERS 4 '마케팅 팀장'). warMe처럼 기록에는 넣지 않는다 (그만두면 저절로 빈다)
+// 플레이어가 이 회사 마케팅 팀 사람인가 (0 아님 · 1 팀원 · 2 팀장). warMe처럼 기록에는 넣지 않는다 (그만두면 저절로 빈다)
 function wcoMeMk(s, k) {
   const t = s.tracks && s.tracks.marketer;
   if (!t || t.st !== 'active' || s.army || wcoMine(s, k) || typeof coByKey !== 'function') return 0;
   const c = coByKey(t.ag);
-  return c && wcoKeyC(s, c.n) === k ? (t.tier === 4 ? 2 : 1) : 0; // v391: 총괄 · 이사는 팀장 자리에 앉지 않는다
+  return c && wcoKeyC(s, c.n) === k ? (t.lead ? 2 : 1) : 0;
 }
 // 플레이어가 이 기획사 트레이너인가 (f 분야를 주면 그 분야만) → { k 분야, lead } 또는 null
 function wcoMeTr(s, agId, f) {
@@ -1153,21 +1153,22 @@ function wcoCardHTML(s, k) {
       //   v382: A&R 팀 (팀장부터)
       if (warOn(sl)) { const T = warTeam(s, sl.o.id); for (const id of [T.lead].concat(T.staff)) if (id) P(2, id, `${pAge(s, s.people[id])}세 · ${id === T.lead ? 'A&R 팀장' : 'A&R 담당자'}`); }
     } else {
-      const t = (id, n) => `${y - s.w.P[id].by}세 · ${n}`, M = wcoTeam(s, c, 'mk');
-      for (const id of wcoTeam(s, c, 'hh')) P(0, id, t(id, WCO_J.hh.n));
-      if (seats.includes('sg')) for (const id of wcoTeam(s, c, 'sg')) P(0, id, t(id, WCO_J.sg.n)); // v389: 섭외 매니저 팀원도 (c.sx)
+      //   v392: 직급 — 팀장이 아닌 사람은 사원 · 대리 (lead.js ldRkW)
+      const t = (id, n, tr) => `${y - s.w.P[id].by}세 · ${n}${tr != null ? ' · ' + ldRkW(s, s.w.P[id], tr) : ''}`, M = wcoTeam(s, c, 'mk');
+      for (const id of wcoTeam(s, c, 'hh')) P(0, id, t(id, WCO_J.hh.n, id === c.hh ? null : false));
+      if (seats.includes('sg')) for (const id of wcoTeam(s, c, 'sg')) P(0, id, t(id, WCO_J.sg.n, id === c.sg ? null : false)); // v389: 섭외 매니저 팀원도 (c.sx)
       //   v390: 플레이어 (마케터 — 팀장이면 맨 앞). v391: 팀장은 한 명 — '선임'은 없다
       const pm = wcoMeMk(s, k), mt = s.tracks.marketer;
-      M.forEach((id, i) => P(1, id, t(id, id === c.mk && M.length + (pm ? 1 : 0) > 1 ? '마케팅 팀장' : WCO_J.mk.n)));
-      if (pm) G[1][1].splice(mt.tier >= 4 ? 0 : Math.min(1, G[1][1].length), 0, [s.me, `${age(s)}세 · ${MK_TIERS[mt.tier]}`]);
+      M.forEach((id, i) => P(1, id, id === c.mk ? t(id, '마케팅 팀장') : t(id, WCO_J.mk.n, false)));
+      if (pm) G[1][1].splice(mt.lead ? 0 : Math.min(1, G[1][1].length), 0, [s.me, `${age(s)}세 · ${mt.lead ? '마케팅 팀장' : `${MK_TIERS[mt.tier]} · ${ldRkN(mt)}`}`]);
       if (warOn(sl)) {
-        (c.anr || []).forEach((id, i) => { if (id && wcoAlive(s, id)) P(2, id, t(id, WCO_J[i ? 'am' : 'al'].n)); });
-        const pm = warMe(s, k); if (pm) G[2][1].splice(pm === 2 ? 0 : G[2][1].length, 0, [s.me, `${age(s)}세 · ${WCO_J[pm === 2 ? 'al' : 'am'].n}`]); // v383: 플레이어
+        (c.anr || []).forEach((id, i) => { if (id && wcoAlive(s, id)) P(2, id, t(id, WCO_J[i ? 'am' : 'al'].n, i ? false : null)); });
+        const pm = warMe(s, k); if (pm) G[2][1].splice(pm === 2 ? 0 : G[2][1].length, 0, [s.me, `${age(s)}세 · ${WCO_J[pm === 2 ? 'al' : 'am'].n}${pm === 2 ? '' : ` · ${ldRkN(s.tracks.anr)}`}`]); // v383: 플레이어
       }
       const TA = (sl.kd === 'music' || sl.kd === 'vtuber') && s.tp && s.tp.at && s.tp.at[sl.o.id];
-      if (TA) for (const tk of Object.keys(TA)) for (const id of tpTrIds(TA, tk)) { const r = s.w.P[id]; if (r && r.ag === sl.o.id && r.tk === tk && r.st !== 2) { if (id === c.trl) G[3][1].unshift([id, t(id, `${trFieldN(tk)} 팀장`)]); else P(3, id, t(id, trFieldN(tk))); } } // v391: 트레이닝 팀장이 맨 앞
+      if (TA) for (const tk of Object.keys(TA)) for (const id of tpTrIds(TA, tk)) { const r = s.w.P[id]; if (r && r.ag === sl.o.id && r.tk === tk && r.st !== 2) { if (id === c.trl) G[3][1].unshift([id, t(id, `${trFieldN(tk)} 팀장`)]); else P(3, id, t(id, trFieldN(tk), true)); } } // v391: 트레이닝 팀장이 맨 앞
       const pt = (sl.kd === 'music' || sl.kd === 'vtuber') && k.startsWith('ag:') ? wcoMeTr(s, sl.o.id) : null; // v390: 트레이너인 플레이어 (팀장이면 맨 앞)
-      if (pt) G[3][1].splice(pt.lead ? 0 : G[3][1].length, 0, [s.me, `${age(s)}세 · ${trFieldN(pt.k)}${pt.lead ? ' 팀장' : ''}`]);
+      if (pt) G[3][1].splice(pt.lead ? 0 : G[3][1].length, 0, [s.me, `${age(s)}세 · ${trFieldN(pt.k)}${pt.lead ? ' 팀장' : ` · ${ldRkN(s.tracks.trainer)}`}`]);
       for (const [x, id] of wcoXIds(s, k, c)) P(WCO_J[x].box === '기획 팀' ? 4 : 5, id, t(id, WCO_J[x].n));
     }
     const n = G.reduce((a, g) => a + g[1].length, 0);

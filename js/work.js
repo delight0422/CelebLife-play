@@ -211,7 +211,7 @@ function jobTeams(s, id) {
     case 'prof': return t.uni && UNIS.some(x => x.n === t.uni) ? T('uni:' + t.uni, ['fac'], pfTeaches(t) ? ['fac', 'edu'] : null) : [];
     case 'tutor': return t.co ? T((t.mode === 'ol' ? 'ol:' : 'acad:') + t.co, [t.mode === 'ol' ? 'pd' : 'boss']) : [];
     // v207: 마케터는 어느 회사든 (회사 열쇠 coByKey)
-    case 'marketer': { const c = coByKey(t.ag); return c && coTeamDef(c.team + '#mk') ? [{ tk: c.team + '#mk', me: 'biz', lead: t.tier === 4 }] : []; }
+    case 'marketer': { const c = coByKey(t.ag); return c && coTeamDef(c.team + '#mk') ? [{ tk: c.team + '#mk', me: 'biz', lead: !!t.lead }] : []; }
     // v250: 회사 번역가는 따로 팀이 없다. 해외로 나갈 콘텐츠를 함께 다루는 마케팅팀과 일한다 (내가 그 팀 사람은 아니다. 번역팀은 대표 쪽 번역가 자리를 만들 때 정한다)
     case 'translator': { const c = t.mode === 'emp' ? coByKey(t.ag) : null; return c && coTeamDef(c.team + '#mk') ? [{ tk: c.team + '#mk', me: '', lead: false }] : []; }
   }
@@ -225,8 +225,10 @@ function coTeamItems(s, tk, meSk, meLead) {
   const W = typeof wcoTmOf === 'function' ? wcoTmOf(s, tk) : null, d = coTeamDef(tk);
   const skOf = p => p.coSk || (p.co ? (p.co.job === 'trainer' ? teachSk(p.co.k) : { mkt: 'biz', cast: 'scout', anr: 'scout' }[p.co.job]) : null) || (d && d.roles[0][1]) || 'edit';
   const wRole = (p, lead) => !W ? '' : W.seat === 'tr' ? (p.co ? trFieldN(p.co.k) : p.job) + (lead ? ' 팀장' : '') : W.seat === 'ceo' ? d.roles[0][0] : W.seat === 'mk' ? (lead && (c.staff.length || meSk) ? '마케팅 팀장' : '마케터') : WCO_J.hh.n; // 캐스팅: 세계 회사 카드와 같게 모두 캐스팅 디렉터 (켄고 검수)
-  const line = (p, role) => ({ who: p.id, t: `${role || wRole(p, p.id === c.lead) || p.job} ${p.name}`, sub: `${SKILLS[skOf(p)].n} ${lvSee(s, p, skOf(p))}` });
-  const lead = s.people[c.lead], out = [], mine = meSk ? `${SKILLS[meSk].n} ${lvi(me(s), meSk)}` : '';
+  //   v392: 직급 (사원 · 대리) — 직원 직업 여섯의 팀만 (lead.js). 팀장은 이름 앞에 이미 있다
+  const kd = typeof ldTkKind === 'function' ? ldTkKind(tk) : null, mt = meSk && kd ? ldMe(s, kd) : null, rk = p => kd && p.id !== c.lead && !p.co ? ldRkW(s, s.w && s.w.P[p.id], kd === 'trainer') + ' · ' : '';
+  const line = (p, role) => ({ who: p.id, t: `${role || wRole(p, p.id === c.lead) || p.job} ${p.name}`, sub: `${rk(p)}${SKILLS[skOf(p)].n} ${lvSee(s, p, skOf(p))}` });
+  const lead = s.people[c.lead], out = [], mine = meSk ? `${mt && !meLead ? ldRkN(mt) + ' · ' : ''}${SKILLS[meSk].n} ${lvi(me(s), meSk)}` : '';
   if (meSk && meLead) out.push({ who: s.me, t: '팀장 나', sub: mine });
   if (lead) out.push(line(lead));
   if (meSk && !meLead) out.push({ who: s.me, t: '나', sub: mine });

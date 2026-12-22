@@ -6,9 +6,15 @@
 // 플레이어가 팀장이면 그 칸은 비어 있다. 저장하지 않고 직업 (s.tracks)에서 그때그때 읽는다 (ldHold — 그만두는 길이 많아 '자리 내놓기'를 부르는 식이면 하나만 놓쳐도 팀장이 둘이 된다)
 // 자리가 비면 (ldFix): 자격을 갖춘 플레이어와 팀 동료를 실력 + 근속으로 견준다 → 플레이어가 앞서면 제안 창 (emp_lead), 아니면 동료가 앉는다.
 //   동료가 회사가 바라는 실력에 gap 넘게 못 미치면 open달까지 밖에서도 찾는다 (c.vc[g] 찾기 시작한 달력 달 — 구직활동에 '팀장 공석')
+// v392 직급: 사원 → 대리 → 팀장 (본부장은 v393). 사용자 (2026-12-22): "직급을 사원->대리->팀장->본부장으로 세분화하고"
+//   대리는 자리 제한이 없다 (경력 · 지금 회사 · 업무 평가). 저장하는 것은 대리 (t.jr) · 팀장 (t.lead)뿐이고, 직급은 ldRkN 한 곳에서만 읽는다
+//   마케터도 다른 다섯 직업처럼 팀장은 t.lead — 업계 등급 (t.tier, marketer.js MK_TIERS)과 따로다
 // 숫자는 첫 어림 (14-11에서 맞춤). 팀장이 되기까지 (사용자 5~8년 · 7~12년)는 dev/bot/t_lead.js로 잰다
 const LD = {
   rq: { trainer: 55, acttrainer: 55 }, yr: 5, up: 1.1, no: 12,          // 팀장 후보: 그 일 경력 (해) · 자격이 되는데 자리가 차 있을 때 월급 · 거절하면 다시 묻지 않는 달
+  jr: { yr: 2, cur: 1, rep: 15, min: 40, sal: 1.1, a: 32 }, // 대리: 그 일 경력 (해) · 지금 회사 (해) · 업무 평가는 팀장 문턱보다 이만큼 아래 (적어도 min) · 월급 · 세계 직원은 이 나이면 대리 (ldRkW)
+  mk: { tier: 3, pts: 50 },        // 마케팅 팀장 후보: 업계 등급 (시니어 마케터) · 쌓은 성과
+  down: { marketer: 30 },          // 팀장에서 내려오는 업무 평가 (그 밖은 musicstaff.js LEAD_DOWN 40)
   gap: 6, open: 3,                 // 밖에서도 찾는 문턱 · 달
   ten: [1.2, 10], rep: 0.6,        // 겨루기: 근속 한 해마다 · 끝 · 플레이어의 업무 평가가 문턱을 넘은 만큼
   sc: { a: 58, yr: 2, gap: 8, rep: -10, p: [0.1, 5], other: 0.35 }, // 스카우트: 나이 · 옮긴 지 · 모자라도 되는 실력 · 같은 크기면 평판이 이만큼 낮은 곳까지 (비슷한 회사) · 눈에 띄는 무게 (앞 + 뒤 × 성과³) · 다른 업종 마케터 · 인사
@@ -20,7 +26,7 @@ const LD = {
 };
 const LD_G = { mk: 'marketer', al: 'anr', tr: 'trainer' }, LD_KG = { marketer: 'mk', anr: 'al', trainer: 'tr' }, LD_CO = ['acttrainer', 'editor', 'animator'], LD_ALL = ['marketer', 'anr', 'trainer'].concat(LD_CO);
 const LD_N = { marketer: '마케팅 팀장', anr: 'A&R 팀장', trainer: '트레이닝 팀장', acttrainer: '연기 트레이너 팀장', editor: '편집팀장', animator: '작화팀장' };
-const LD_MEM = { marketer: '시니어 마케터', anr: '담당자', trainer: '트레이너', acttrainer: '연기 트레이너', editor: '편집자', animator: '원화 애니메이터' };
+const LD_MEM = { marketer: '마케터', anr: '담당자', trainer: '트레이너', acttrainer: '연기 트레이너', editor: '편집자', animator: '원화 애니메이터' };
 const LD_GN = { mk: '마케팅 팀장', hh: '캐스팅 디렉터', sg: '섭외 매니저', al: 'A&R 팀장', tr: '트레이닝 팀장', ceo: '대표' }, LD_TN = { mk: '마케팅팀', hh: '캐스팅 디렉터', al: 'A&R팀', tr: '트레이너팀' };
 // 옮기는 동안만 쓰는 값: 어디로 · 왜 (worldco.js wcoOut · npc.js tpTrEnd가 팀장이 나갔다고 알릴 때 — ldLeft)
 let LD_TO = null, LD_HOW = null;
@@ -28,7 +34,7 @@ let LD_TO = null, LD_HOW = null;
 // ── 플레이어 ──
 // 그 직원 일을 하는 중인가 (복무 중에는 세계에서 자리를 지키지 않는다 — A&R 팀원 칸만 t.seat가 지킨다)
 function ldMe(s, kind) { const t = s.tracks && s.tracks[kind]; return t && t.st === 'active' && !s.army && !((kind === 'editor' || kind === 'animator') && t.mode !== 'emp') ? t : null; }
-function ldIsLead(s, kind) { const t = ldMe(s, kind); return !!t && (kind === 'marketer' ? t.tier === 4 : !!t.lead); }
+function ldIsLead(s, kind) { const t = ldMe(s, kind); return !!t && !!t.lead; }
 // 다니는 세계 회사의 열쇠 (합친 팀)
 function ldKey(s, kind) { const t = s.tracks[kind]; if (kind !== 'marketer') return t.ag ? 'ag:' + t.ag : null; const c = typeof coByKey === 'function' ? coByKey(t.ag) : null; return c ? wcoKeyC(s, c.n) : null; }
 function ldAt(s, kind, k) { return !!ldMe(s, kind) && wcoOn(s) && !wcoMine(s, k) && ldKey(s, kind) === k; }
@@ -36,10 +42,36 @@ function ldAt(s, kind, k) { return !!ldMe(s, kind) && wcoOn(s) && !wcoMine(s, k)
 function ldMon(s, kind, t) { return empExpMonths(s, kind) + (t.months || 0); }
 // 팀장이 될 업무 평가: 70, 반기마다 천천히 오르는 트레이너 둘은 55 (봇: 트레이너의 평가가 70을 넘기까지 가운데 값 9.5년 — A&R은 5년), 마케터 40
 function ldRq(kind) { return kind === 'marketer' ? 40 : LD.rq[kind] || LEAD_UP; }
-// 팀장이 될 자격: 경력 yr년 + 업무 평가 ldRq (마케터는 시니어 마케터 + 성과 — marketer.js MK_UP. 팀장을 해 본 사람은 성과를 다시 쌓지 않아도 된다)
+function ldDown(kind) { return LD.down[kind] || LEAD_DOWN; }
+// ── 직급 (v392) ──
+function ldRkN(t) { return t.lead ? '팀장' : t.jr ? '대리' : '사원'; }
+function ldJrRq(kind) { return Math.max(LD.jr.min, ldRq(kind) - LD.jr.rep); }
+// 경력직은 처음부터 대리로 (그 일을 yr년 넘게 했거나 팀장을 해 봤다)
+function ldJrHire(s, kind) { return LD_ALL.includes(kind) && (empExpMonths(s, kind) >= LD.jr.yr * 12 || !!(s.tracks[kind] || {}).everLead); }
+// 채용 · 입사 글에 쓰는 직급: '팀장으로 ' · '대리로 ' · ''
+function ldAs(n) { return n && n !== '사원' ? josa(n, '으로') + ' ' : ''; }
+function ldHireN(s, kind, d) { return d.lead ? '팀장' : ldJrHire(s, kind) ? '대리' : '사원'; }
+// 달마다: 사원 → 대리 (자리 제한이 없고 창도 없다 — 기록 한 줄)
+function ldJr(s, kind, t) {
+  if (t.jr) return;
+  if (t.lead) { t.jr = 1; return; }
+  if (ldMon(s, kind, t) < LD.jr.yr * 12 || (t.months || 0) < LD.jr.cur * 12 || t.rep < ldJrRq(kind)) return;
+  t.jr = 1; t.sal = Math.round(t.sal * LD.jr.sal / 1e4) * 1e4; t.salBase = Math.round((t.salBase || t.sal) * LD.jr.sal / 1e4) * 1e4;
+  addLog(s, `${t.agN}에서 대리로 승진했다. 월급이 ${fmtWon(t.sal)}으로 올랐다.`, 'good');
+}
+// 그 직장 팀의 직원 일 (work.js coTeamItems)
+function ldTkKind(tk) { const [key, id] = coSplit(tk); return { mk: 'marketer', anr: 'anr', ed: 'editor', key: 'animator', tr: coKindOf(key) === 'actor' ? 'acttrainer' : 'trainer' }[id] || null; }
+// 세계 직원의 직급 (저장하지 않는다): 그 일을 해 온 햇수 — 지난 일 (r.th)과 지금 자리. tr: 트레이너 (r.tk · r.ty). LD.jr.a살이 넘은 사람은 경력직이라 처음부터 대리
+function ldRkW(s, r, tr) {
+  if (!r) return '사원';
+  const y = calY(s), k = tr ? r.tk : r.ps && r.ps[2], y0 = tr ? r.ty : r.ps && r.ps[0]; let n = y0 == null ? 0 : y - y0;
+  for (const e of r.th || []) if (e[3] === k && (tr ? e.length === 4 : e.length === 5)) n += Math.max(0, e[1] - e[0]);
+  return n >= LD.jr.yr || y - r.by >= LD.jr.a ? '대리' : '사원';
+}
+// 팀장이 될 자격: 경력 yr년 + 업무 평가 ldRq (마케터는 시니어 마케터 + 성과 LD.mk. 팀장을 해 본 사람은 성과를 다시 쌓지 않아도 된다)
 function ldReady(s, kind) {
   const t = ldMe(s, kind); if (!t || ldIsLead(s, kind) || ldMon(s, kind, t) < LD.yr * 12) return false;
-  return kind === 'marketer' ? t.tier === 3 && t.rep >= ldRq(kind) && (!!t.everLead || t.pts >= MK_UP.pts[4] && t.tm >= MK_UP.yrs[4] * 12) : t.rep >= ldRq(kind);
+  return t.rep >= ldRq(kind) && (kind !== 'marketer' || !!t.everLead || t.tier >= LD.mk.tier && t.pts >= LD.mk.pts);
 }
 // 플레이어의 그 일 실력 (동료와 같은 눈금 — ldSk)
 function ldMySk(s, kind) {
@@ -297,6 +329,7 @@ function ldMonth(s) {
   if (s.army) return;
   for (const kind of LD_ALL) {
     const t = ldMe(s, kind); if (!t) continue;
+    ldJr(s, kind, t);
     //   하던 저장: 플레이어가 이미 마케팅 팀장이면 그 자리의 세계 사람은 팀원으로 (팀장은 한 명)
     const k0 = kind === 'marketer' && ldIsLead(s, kind) ? ldKey(s, kind) : null, c0 = k0 && wcoOn(s) && s.w.C[k0];
     if (c0 && c0.mk && !wcoMine(s, k0)) { (c0.mx = c0.mx || []).push(c0.mk); c0.mk = null; }
@@ -311,11 +344,11 @@ function ldMonth(s) {
   }
 }
 // 팀장이 됐을 때의 월급: 처음 월급의 1.3배까지 (이미 오른 10%는 빼고)
-function ldSal(s, kind) { const t = s.tracks[kind], f = t.wup ? 1 / LD.up : 1; return kind === 'marketer' ? Math.max(t.sal, Math.round(MK_SAL[4] * MK_AGM[t.agT]) * 1e4) : t.lsal ? t.sal : Math.round(t.sal * leadRaise(kind) * f / 1e4) * 1e4; }
+function ldSal(s, kind) { const t = s.tracks[kind], f = t.wup ? 1 / LD.up : 1; return kind === 'marketer' ? Math.max(t.sal, mkSalAt(t.tier, t.agT, true, true)) : t.lsal ? t.sal : Math.round(t.sal * leadRaise(kind) * f / 1e4) * 1e4; }
 function ldTake(s, kind) {
   const t = ldMe(s, kind); if (!t) return '';
   const o = t.sal, n = ldSal(s, kind);
-  if (kind === 'marketer') { t.tier = 4; t.tm = 0; t.salBase = n; } else { t.lead = true; if (t.lsal) delete t.lsal; else t.salBase0 = t.salBase || o; t.salBase = n; }
+  t.lead = true; t.jr = 1; if (t.lsal) delete t.lsal; else t.salBase0 = t.salBase || o; t.salBase = n;
   t.sal = n; t.everLead = true; delete t.lo; delete t.lv;
   if (kind === 'anr') anrSync(s);
   const k = LD_KG[kind] && ldKey(s, kind); if (k && s.w.C[k]) ldVcOff(s.w.C[k], LD_KG[kind]);
@@ -325,14 +358,15 @@ function ldTake(s, kind) {
 // 팀장에서 내려온다 (평가가 떨어짐 — 1년은 다시 후보가 되지 않는다 · 입대 army). 자리는 동료가 (다음 ldFix)
 function ldOff(s, kind, army) {
   const t = s.tracks[kind], f = t.wup ? LD.up : 1;
-  if (kind === 'marketer') { t.tier = 3; t.tm = 0; if (!army) { t.sal = Math.round(mkSalOf(t) * f / 1e4) * 1e4; t.salBase = t.sal; } }
-  else if (army) { t.lead = false; t.lsal = 1; } // 잘못해서 내려온 것이 아니라 월급은 그대로 (다시 팀장이 될 때 더 오르지 않는다 — ldSal)
-  else { t.lead = false; t.sal = Math.round(t.sal / leadRaise(kind) * f / 1e4) * 1e4; t.salBase = t.salBase0 || t.sal; }
+  t.lead = false;
+  if (army) t.lsal = 1; // 잘못해서 내려온 것이 아니라 월급은 그대로 (다시 팀장이 될 때 더 오르지 않는다 — ldSal)
+  else if (kind === 'marketer') { t.sal = mkSalOf(t); t.salBase = t.sal; }
+  else { t.sal = Math.round(t.sal / leadRaise(kind) * f / 1e4) * 1e4; t.salBase = t.salBase0 || t.sal; }
   t.everLead = true; delete t.lo; delete t.lv; if (!army) t.leadNo = s.t + LD.no;
   if (kind === 'anr') anrSync(s);
 }
 // 입대 (events.js startArmy — s.army를 적은 뒤): 팀장 자리는 내놓고, 돌아오면 팀원이다
-function ldArmy(s) { for (const kind of LD_ALL) { const t = s.tracks[kind]; if (t && t.st === 'active' && (kind === 'marketer' ? t.tier === 4 : t.lead)) { ldOff(s, kind, true); addLog(s, `입대하면서 ${t.agN} ${LD_N[kind]} 자리를 내놓았다.`, 'career'); } if (t) delete t.lo; } }
+function ldArmy(s) { for (const kind of LD_ALL) { const t = s.tracks[kind]; if (t && t.st === 'active' && t.lead) { ldOff(s, kind, true); addLog(s, `입대하면서 ${t.agN} ${LD_N[kind]} 자리를 내놓았다.`, 'career'); } if (t) delete t.lo; } }
 
 // ── 입사 ── (다니려는 회사의 팀장 자리가 비어 있나. 마케터 · A&R · 트레이너만 — 따로 만든 팀은 만나기 전에는 늘 팀장이 있다)
 //   co: 기획사 id (마케터는 회사 열쇠 — game.js coByKey)
@@ -341,7 +375,7 @@ function ldFree(s, kind, co) {
   const b = kind === 'marketer' ? coByKey(co) : null, k = kind === 'marketer' ? b && wcoKeyC(s, b.n) : 'ag:' + co, c = k && s.w.C[k];
   return !!c && !wcoMine(s, k) && ldSeats(k, wcoSlot(k)).includes(g) && !ldTop(s, k, g) && !(g === 'tr' && c.trl === undefined);
 }
-function ldCan(s, kind) { const t = s.tracks[kind] || {}; return kind !== 'marketer' ? empStartLead(s, kind) : !!t.everLead || t.tier === 4 || t.tier === 3 && t.pts >= MK_UP.pts[4] && empExpMonths(s, kind) >= LD.yr * 12; }
+function ldCan(s, kind) { const t = s.tracks[kind] || {}; return kind !== 'marketer' ? empStartLead(s, kind) : !!t.everLead || t.tier >= LD.mk.tier && t.pts >= LD.mk.pts && empExpMonths(s, kind) >= LD.yr * 12; }
 // 팀장으로 뽑는가 (채용 결과 창)
 function ldHired(s, kind, co) { return ldCan(s, kind) && ldFree(s, kind, co); }
 // 계약하는 때 다시 본다 — 그 사이 자리가 찼으면 팀원으로 (월급도)
@@ -394,6 +428,7 @@ E({
 
 // 백과사전 (직원 직업마다 — ui.js dxBox)
 const LD_SD = [
+  ['직급', '사원 · 대리 · 팀장. 그 일을 2년 넘게 하고 지금 회사에서 1년이 지나면, 업무 평가 55 이상 (트레이너 · 연기 트레이너 · 마케터는 40)일 때 대리가 된다. 월급이 10% 오른다. 경력 2년이 넘으면 새 회사에도 대리로 들어간다'],
   ['팀장이 되는 법', '팀장 자리가 비었을 때만 될 수 있다. 그 일을 한 지 5년이 넘고 업무 평가가 70 이상이어야 한다 (트레이너 · 연기 트레이너는 55, 마케터는 시니어 마케터 · 성과 50). 같은 팀 동료와 실력 · 그 팀에서 일한 햇수 · 플레이어의 업무 평가로 겨룬다'],
   ['자리가 차 있을 때', '자격을 갖추면 월급이 한 번 10% 오른다. 사양하면 1년 동안 다시 묻지 않는다'],
   ['팀장 공석', '마케터 · A&R · 트레이너는 경력 5년이 넘거나 팀장을 해 봤으면 팀장 자리가 빈 회사에 처음부터 팀장으로 들어갈 수 있다'],
@@ -409,3 +444,5 @@ const MIL_P = 0.7;
 function milYet(s) { return myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s); }
 function empP(s, p) { return milYet(s) ? p * MIL_P : p; }
 function milH(s) { return milYet(s) ? ' · 병역 미필' : ''; }
+// 마케터만 (ui.js — 직급 상자 뒤)
+const LD_MKD = [['마케터의 업계 등급', '수습 · 주니어 · 마케터 · 시니어 · 수석 · 마스터 · 전설. 쌓은 성과와 그 등급에서 보낸 햇수로 오르고, 회사를 옮겨도 그대로다. 직급과는 따로 오른다']];

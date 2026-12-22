@@ -2576,6 +2576,7 @@ function migrate(s) {
   // v153: 컴백 회의 · 타이틀곡 고르기 창이 기획 창으로 바뀌었다 (줄 서 있던 것 · 떠 있던 것을 옮긴다)
   for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) if (q.id === 'co_cb' || q.id === 'co_song') { q.id = 'co_plan'; q.d = { gid: q.d && q.d.gid, debut: !!(q.d && q.d.debut) }; }
   if (!s.pfRen) { pfRename(s); s.pfRen = 1; }
+  { const t = s.tracks && s.tracks.marketer; if (t && t.tier === 4 && t.lead == null) { t.tier = 3; t.lead = t.st === 'active'; t.everLead = true; } } // v392: 마케팅 팀장이 등급에서 직급으로 (lead.js)
   // v151: 지명을 실제 이름으로 (수원 → 수원시 장안구)
   if (typeof PLACE_OLD !== 'undefined') { if (PLACE_OLD[s.place]) s.place = PLACE_OLD[s.place]; if (PLACE_OLD[s.birthPlace]) s.birthPlace = PLACE_OLD[s.birthPlace]; if (!s.birthPlace && s.birthRegion === s.region) s.birthPlace = s.place; }
   // v149: 직업별 팬. 예전 세이브는 지금 팬을 직업마다 번 돈의 비율로 나눠서 시작한다 (번 돈 기록이 없으면 모두 '그 밖')

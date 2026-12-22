@@ -77,7 +77,7 @@ CAREERS.animator = {
   n: '애니메이터', ic: '✏️',
   desc: '애니메이션의 그림을 그린다. 동화부터 시작해 원화, 작화감독으로 올라간다. 애니 제작사 작화팀에 들어가거나 프리랜서로 일한다. 그림 특기가 가장 중요하다.',
   act: { n: '작화 작업', ic: '✏️', g: '직업 활동', eff: [['그림', '↑↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${ANIM_TIERS[t.tier]} · ${t.mode === 'emp' ? `${t.agN} 작화팀${t.lead ? ' 팀장' : ''} · 평가 ${Math.round(t.rep)}` : '프리랜서'} · 작업 ${t.jobs}건`; },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${ANIM_TIERS[t.tier]} · ${t.mode === 'emp' ? `${t.agN} 작화팀 ${ldRkN(t)} · 평가 ${Math.round(t.rep)}` : '프리랜서'} · 작업 ${t.jobs}건`; },
   short(s, t) { return t.mode === 'emp' ? `${t.agN} 애니메이터` : '애니메이터'; },
   seg(s, t) { return t.mode === 'emp' ? `${t.agN} 작화팀` : '프리랜서 애니메이터'; },
   title(s, t) { return t.jobs ? ANIM_TIERS[t.tier] : null; },
@@ -86,7 +86,7 @@ CAREERS.animator = {
   cLeft(s, t) { return t.st === 'active' && t.mode === 'emp' && t.cEnd != null ? t.cEnd - t.months : null; },
   mainSk() { return 'art'; },
   info(s, t) {
-    const R = [['일하는 곳', t.mode === 'emp' ? `${t.agN} (${TIER_N[t.coTier || 1]} 애니 제작사) 작화팀${t.lead ? ' 팀장' : ''} · 월급 ${fmtWon(t.sal)}` : '프리랜서 (일감마다 작화비)'], ['등급', ANIM_TIERS[t.tier]], ['한 일', `${t.jobs}건`]];
+    const R = [['일하는 곳', t.mode === 'emp' ? `${t.agN} (${TIER_N[t.coTier || 1]} 애니 제작사) 작화팀 ${ldRkN(t)} · 월급 ${fmtWon(t.sal)}` : '프리랜서 (일감마다 작화비)'], ['등급', ANIM_TIERS[t.tier]], ['한 일', `${t.jobs}건`]];
     if (t.mode === 'emp') R.push(['업무 평가', `${Math.round(t.rep)}`]);
     R.push({ h: '작화 장르 숙련도', bars: aniMBars(s, 'anm') });
     return R;
@@ -148,7 +148,7 @@ ANIME_COS.forEach((x0, i) => { const key = 'ani.' + i; JOB_APPLY.push({
 E({
   id: 'an_res', cat: '채용', title: '작화팀 채용 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'animator'); d.sal = empStartSal(s, 'animator', ANIM_SAL[d.tier] * 1e4, d.lead); },
-  text: (s, d) => d.pass ? `${d.co} 작화팀에 ${d.lead ? '팀장으로 ' : ''}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${d.co} 작화팀 채용에 떨어졌다.`,
+  text: (s, d) => d.pass ? `${d.co} 작화팀에 ${ldAs(ldHireN(s, 'animator', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${d.co} 작화팀 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? anOfferCh(s, d) : [{ t: '확인', f: () => `${d.co} 작화팀 채용에 떨어졌다.` }],
 });
 function anOfferCh(s, d) {
@@ -161,15 +161,15 @@ function anOfferCh(s, d) {
 E({
   id: 'an_scout', cat: '제안', title: '작화팀 스카우트', tag: 'career',
   init(s, d) { d.co = aniCoOf(d.tier).n; d.p = 0.75; d.lead = ldHired(s, 'animator'); d.sal = empStartSal(s, 'animator', ANIM_SAL[d.tier] * 1e4, d.lead); },
-  text: (s, d) => `${d.co}에서 채널 「${d.ch}」의 그림을 보고 연락이 왔다. 작화팀에 ${d.lead ? '팀장으로 ' : ''}들어와 달라고 한다. 회사가 제시한 월급은 ${fmtWon(d.sal)}.`,
+  text: (s, d) => `${d.co}에서 채널 「${d.ch}」의 그림을 보고 연락이 왔다. 작화팀에 ${ldAs(ldHireN(s, 'animator', d))}들어와 달라고 한다. 회사가 제시한 월급은 ${fmtWon(d.sal)}.`,
   ch: (s, d) => anOfferCh(s, d),
 });
 NEGO.animator = empNego('animator', (s, d) => {
   const old = s.tracks.animator, lead = ldJoin(s, 'animator', d);
-  anStart(s, { mode: 'emp', agN: d.agN, coTier: d.tier, cEnd: d.months, rep: empStartRep(s, 'animator', lead), lead, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('animator') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
+  anStart(s, { mode: 'emp', agN: d.agN, coTier: d.tier, cEnd: d.months, rep: empStartRep(s, 'animator', lead), lead, jr: ldJrHire(s, 'animator') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('animator') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
   milestone(s, `${age(s)}세에 ${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`);
   coMeetJob(s, 'animator');
-  return `${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
+  return `${d.agN} 작화팀에 ${ldAs(ldRkN(s.tracks.animator))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
 });
 // 프리랜서 일감: 두세 곳 중 하나를 맡는다. 등급이 오를수록 큰 일이 들어온다
 function anClient(s, j) { return j.by === 'ad' ? U.pick(BRANDS).n : j.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(ANIME_COS.filter(x => !x.off && x.tier <= 1 + Math.ceil(j.min / 2))).n; } // v354: 빈 자리 빼고
