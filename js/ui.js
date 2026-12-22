@@ -1756,8 +1756,8 @@ const TR_BADGE = '<span class="trb">🔥 유행</span>';
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
 // v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
 //   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
-const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
-function cwRoom(id) { if (!/^(co_|cb_|pv_|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
+const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
+function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 // v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
 //   g2RoomFrom: 방 창에서 누른 일로 뜬 창이면 그 방 (S.uiOpen 'coroom:' — 창이 다 끝나면 그 방 창으로 돌아간다). 띠 사진은 그 방 (사진이 없는 방은 대표실)
 //   g2DarkOn: 방 창 · 팀 (증축) 창이 열려 있거나, 어두운 사건 창 (방에서 뜬 창도 어둡다)이 떠 있을 때 그 위에 뜬 작은 창 (사람 정보 · 확인)
@@ -3023,6 +3023,7 @@ function dictCareerHTML(s) {
         if (c.id === 'agency' && typeof DV_SD !== 'undefined') h += dxBox('🏛️ 내 회사의 본부', DV_SD); // v394 (lead.js)
         if (typeof CB_SD !== 'undefined' && (c.id === 'agency' || LD_ALL.includes(c.id) || ['idol', 'solo', 'band'].includes(c.id))) h += dxBox('🗓️ 활동 계획표', CB_SD); // v396 (cbplan.js)
         if (typeof PV_SD !== 'undefined' && (c.id === 'agency' || (LD_ALL.includes(c.id) && c.id !== 'anr') || PV_ME.includes(c.id))) h += dxBox('🗓️ 활동 방침', PV_SD); // v397 (policy.js)
+        if (typeof VU_SD !== 'undefined' && (c.id === 'agency' || c.id === 'vidol' || c.id === 'marketer' || c.id === 'trainer')) h += dxBox('🎙️ 버츄얼 기수의 단체곡', VU_SD); // v398 (vtunit.js)
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)

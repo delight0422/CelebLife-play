@@ -823,8 +823,9 @@ function sChartMonth(s) {
     const N = chartN(e), to = Math.min(N, (s.t - e.t0) * 4), i0 = e.wk.length;
     e.nw = 0;
     if (to <= i0) continue;
-    const R = chartRun(s, e, chartNow(s, e), to, { quiet: 1, rev: () => 0, ms1: () => false, wins: () => {},
+    const R = chartRun(s, e, chartNow(s, e), to, { quiet: 1, rev: e.vg ? coWkRev : () => 0, ms1: () => false, wins: () => {},
       best: r => { const b0 = e.best; e.best = r; sChartNote(s, e, r); if (e.sd === 'ost' && r <= 10 && !(b0 && b0 <= 10)) sChartOstMs(s, e, r); } });
+    if (e.vg) vuPay(s, e.vg, R.rev); if (e.sd === 'vunit') vuBest(s, e); // v398: 내 회사 버츄얼 기수의 단체곡 (vtunit.js)
     chartBig(s, e, R, to);
     const fin = e.wk.length >= N;
     if (fin) { e.fin = s.t; chartHit(s, e); }

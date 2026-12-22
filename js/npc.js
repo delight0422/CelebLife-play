@@ -2981,13 +2981,14 @@ function vrYear(s, y) {
     for (const r of vrL(s, ag)) {
       const a = y - r.by, p = { tal: wTalR(s, r), by: r.by };
       //   v388: 그 회사 트레이너에게 배운다 (기획사 연습생과 같은 식 — 가르치는 실력 ÷ 30만큼 더 · 업무 과중이면 덜 — tpAgGrow · tpTrOvM)
-      for (const k of VR.sk) if (r.sk && r.sk[k]) { const tl = T[k] ? tpTeach(T[k], k) * tpTrOvM(s, ag, k) : 0; for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW * (1 + tl / 30), 1, p); }
+      for (const k of VR.sk) if (r.sk && r.sk[k]) { const tl = T[k] ? tpTeach(T[k], k) * tpTrOvM(s, ag, k) : 0; for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW * (1 + tl / 30), 1 + (CBP.off.pr - 1) * vuOm(s, r, 'pr') / 12, p); } // v398: 단체곡이 없는 반기의 연습
       //   만난 선배 (진짜 사람)도 자란 값 그대로 (켄고 검수 — 스태프 msSync와 같게). v340: 방송 매력 · 구독자는 세계 기록 그대로 다시 센다 (market.js mktBVrYear)
       const x = s.people[r.id];
       if (x && x.vi && !x.vi.gone && r.sk && typeof viNpcSk === 'function') wRealSk(s, x, r);
       if (U.chance(VR.g * (a >= VR.ga[1] ? 4 : a >= VR.ga[0] ? 2 : 1))) vrEnd(s, r, y, 'out');
       else if (typeof mktBVrYear === 'function') mktBVrYear(s, r, ag, y);
     }
+    vuYearEnd(s, ag);
     //   v340: 새 기수 — 기수 차례가 됐고 상한 안이면 2~3명 (상한에 차 있으면 쉬어 간다 — 기수 셈도 그만큼 멈춘다). 4명 밑이면 차례가 아니어도 바로 보충 기수
     const c = vrCo(s, ag), cap = vrCap(s, ag), G = vrGen(s, ag, y);
     let k = s.w.vgn[ag.id] || 0, len = vrL(s, ag).length;

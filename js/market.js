@@ -93,7 +93,7 @@ function mktMine(s, e, i, pw) {
 //   곡 기록의 갈래 표시(e.wj · e.sd · e.nm)는 첫 주를 셈한 뒤에 붙으므로 주마다, 그리고 창을 그릴 때 다시 맞춘다 (켄고 검수: 참여곡 · OST가 '(나)'로 나왔다)
 //   v330: g — 그해 성적을 누구 것으로 세나 ('me:직업' · 'co:그룹 id' — 곡 기록의 e.co가 그룹 id다: music.js chartStart). 참여곡 · OST · 단체곡 · 프로젝트 앨범 곡은 세지 않는다 (연주 앨범은 연주가의 것)
 function mktTag(x, e) {
-  x.m = e.co ? 2 : e.wj ? 3 : e.sd ? 4 : 1; x.a = e.nm || e.who || x.a || '';
+  x.m = e.co ? 2 : e.wj ? 3 : e.sd ? 4 : 1; x.a = e.nm || e.who || x.a || ''; if (e.vg) x.vg = 1; // v398: 내 회사 버츄얼 기수의 단체곡
   const g = e.co ? 'co:' + e.co : e.wj || e.pj ? '' : e.sd ? (e.who === '연주 앨범' ? 'me:player' : '') : 'me:' + e.job;
   if (g) x.g = g; else delete x.g;
 }
@@ -141,14 +141,15 @@ function mktMonth(s) {
   if (calM(s) === 11) mktAwards(s);
   const yr = mktYr(mk);
   for (let W = W0; W <= W1; W++) for (const x of mktChart(s, W)) {
-    const e = x.e, g = e.m ? e.g : e.o;
+    const e = x.e, g = e.m ? e.g : e.vu ? '' : e.o; // v398: 버츄얼 기수의 단체곡은 가요 시상식에 들지 않는다 (예전 플레이어 단체곡과 같게)
     if (!e.bp || x.r < e.bp) e.bp = x.r;
     e.wn = (e.wn || 0) + 1;
     //   v345: 업계 곡의 첫 1위는 소속 회사 평판에도 (worldco.js)
     if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) { N[e.o].c1 = (N[e.o].c1 || 0) + 1; if (typeof wcoEv === 'function') wcoEv(s, N[e.o].ag, WCO.ev.c1, `음원 차트 첫 1위 — 「${e.n}」 (${N[e.o].n})`); } }
     //   v347: 업계 타이틀곡의 주간 순위 몫은 소속 기획사로 (발매 8주까지 — 내 회사 coChartMonth와 같게. worldco.js wcoChart)
     //   v381: 앨범 기록이 있는 곡은 순위 · 주 수 · 음원 몫을 그 앨범에 (수록곡도 — walbum.js waWk)
-    if (e.al && (!e.m || e.m === 2)) waWk(s, N, e, x.r, W);
+    if (e.vu) vuWk(s, e, x.r, W); // v398: 순위 · 음원 몫을 그 기수에 (vtunit.js)
+    else if (e.al && (!e.m || e.m === 2)) waWk(s, N, e, x.r, W);
     else if ((e.m === 1 || e.m === 2) && (e.bk || W - e.w0 >= CHART_WK.n)) waLong(s, e, x.r);
     else if (!e.m && !e.k && N[e.o] && W - e.w0 < 8 && W - e.w0 >= (e.pd || 0) && typeof wcoChart === 'function') wcoChart(s, N[e.o], coWkRev(x.r));
     //   v330: 그해 음원 성적 — 차트에 든 주의 화력을 더한다
@@ -326,7 +327,7 @@ function mktChartHTML(s) {
     const e = x.e, pr = P[e.id], d = !pr ? ['nw', e.w0 !== W && e.wn ? '재진입' : '진입'] : pr > x.r ? ['up', `▲${pr - x.r}`] : pr < x.r ? ['dn', `▼${x.r - pr}`] : ['eq', '–'];
     const ic = e.m ? ({ idol: '💫', band: '🎸' }[e.j] || '🎤') : NPC_F[e.f] ? NPC_F[e.f].ic : '🎵', bp = Math.min(e.bp || 999, x.r);
     const nb = !e.m && typeof npcBy === 'function' && npcBy(s, e.o) ? ` data-mkn="${U.esc(e.o)}"` : '', tg = nb ? 'button' : 'div';
-    return `<${tg}${nb ? ' type="button"' : ''} class="mkc-r${me(x) ? ' me' : ''}${x.r === 1 ? ' top' : ''}"${nb}><div class="mkc-n">${x.r}</div><div class="mkc-d ${d[0]}">${d[1]}</div><div class="mkc-t"><b>${U.esc(e.n)}${e.k ? '<i class="mkc-k">수록</i>' : ''}${e.vz && W - e.w0 >= e.vz - 1 ? '<i class="mkc-k vz">역주행</i>' : ''}</b><span>${ic} ${U.esc(e.a)}${me(x) ? ` (${e.m === 1 || e.m === 4 ? '나' : e.m === 2 ? '내 회사' : '참여곡'})` : ''}</span></div><div class="mkc-x">${W - e.w0 + 1}주째<br>최고 ${bp}위</div></${tg}>`;
+    return `<${tg}${nb ? ' type="button"' : ''} class="mkc-r${me(x) ? ' me' : ''}${x.r === 1 ? ' top' : ''}"${nb}><div class="mkc-n">${x.r}</div><div class="mkc-d ${d[0]}">${d[1]}</div><div class="mkc-t"><b>${U.esc(e.n)}${e.k ? '<i class="mkc-k">수록</i>' : ''}${e.vz && W - e.w0 >= e.vz - 1 ? '<i class="mkc-k vz">역주행</i>' : ''}</b><span>${ic} ${U.esc(e.a)}${me(x) ? ` (${e.vg ? '내 회사' : e.m === 1 || e.m === 4 ? '나' : e.m === 2 ? '내 회사' : '참여곡'})` : ''}</span></div><div class="mkc-x">${W - e.w0 + 1}주째<br>최고 ${bp}위</div></${tg}>`;
   };
   const top = L.slice(0, 10), mine = L.filter(x => me(x) && x.r > 10).slice(0, 10); // v374: 정규 줄세우기가 잘리지 않게 (예전 3곡)
   let h = `<div class="m-title">🎵 이번 주 차트<span class="mkc-wk">${mktWName(s, W)}</span></div>`;
@@ -1558,7 +1559,7 @@ function mktBVrYear(s, r, ag, y) {
   //   내 동기 · 아는 선배: 구독자는 달마다 함께 자란 값을 세계 기록에 적고, 방송 매력은 자란 실력대로 다시 센다 (켄고 검수: 만난 해의 매력에 멈췄다)
   if (live && t && ((t.mates || []).includes(x.id) || (t.seniors || []).includes(x.id))) { r.sb = Math.round(x.vi.subs || 0); x.vi.ap = mktBAp(s, r, ag); return; }
   if (r.sb == null) mktBEnsureSb(s, r);
-  r.sb = mktBStep(s, r.id, r.sb, mktBVrTg(s, r, ag, r.sb), y - r.by, true, y);
+  { const b = r.sb; r.sb = vuYtY(b, mktBStep(s, r.id, b, mktBVrTg(s, r, ag, b), y - r.by, true, y), vuOm(s, r, 'yt'), ag); } // v398: 단체곡이 없는 반기의 유튜브
   if (live) { x.vi.subs = r.sb; x.vi.ap = mktBAp(s, r, ag); if (r.sb >= VI_3D[ag.tier || 1]) x.vi.d3 = true; }
 }
 // 개인 크리에이터: MCN에 들어가고 더 큰 MCN으로 옮긴다 (한국 — MCN 가입 문턱 min). 없으면 해마다 30%, 있으면 8%가 움직인다

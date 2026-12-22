@@ -1762,6 +1762,7 @@ function tick(s) {
   onSchoolMonth(s);
   if (calM(s) === 0) onNewYear(s);
   if (typeof pvOpen === 'function') { try { pvOpen(s); } catch (e) { console.warn('활동 방침을 건너뛴다', e); } } // v397: 배우 · 크리에이터 · 작가 · 제작사의 방침 (policy.js — 새해의 유행 · 명단이 바뀐 뒤, 직업 · 회사 · 업계의 한 달보다 먼저)
+  if (typeof vuOpen === 'function') { try { vuOpen(s); } catch (e) { console.warn('버츄얼 기수의 계획을 건너뛴다', e); } } // v398: 버츄얼 기수의 단체곡 (vtunit.js)
   econStep(s); // v257: 물가 · 금리 — 물가 지수를 한 달 치 올리고, 숫자가 굳어 있는 돈의 실질 값을 그만큼 줄인다
   matTick(s); // v258: 산후조리가 끝났는지
   refreshSlots(s);

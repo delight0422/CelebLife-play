@@ -3395,7 +3395,7 @@ E({
 const CO_PERS_STAY = 0.15;
 function coVStayP(s, t, g, x) {
   const P = coP(s, g.members), avg = P.reduce((a, y) => a + (y.co.subs || 0), 0) / Math.max(1, P.length), r = Math.log2(Math.max(1, x.co.subs || 0) / Math.max(1, avg));
-  return Math.round(U.clamp(0.8 - 0.15 * U.clamp(r, -1, 1) + U.clamp((Math.log10(1 + coVSubs(s, g)) - 5) * 0.08, -0.1, 0.1) + coCareB(x) + (coWaitOn(t, g) ? CO_WAIT_STAY : 0) + CO_PERS_STAY * coPers(s, 'vidol', g.id), 0.05, 0.97) * 100) / 100;
+  return Math.round(U.clamp(0.8 - 0.15 * U.clamp(r, -1, 1) + U.clamp((Math.log10(1 + coVSubs(s, g)) - 5) * 0.08, -0.1, 0.1) + coCareB(x) + (coWaitOn(t, g) ? CO_WAIT_STAY : 0) + CO_PERS_STAY * coPers(s, 'vidol', g.id) + cpTrP(g), 0.05, 0.97) * 100) / 100;
 }
 // v192: 재계약 마음 (숫자는 안 보이고 말로만)
 function coStayW(p) { return p >= 0.7 ? '남고 싶어 한다' : p >= 0.45 ? '고민 중이다' : p >= 0.2 ? '떠날 생각이 크다' : '떠나려고 마음먹었다'; }
@@ -3530,15 +3530,15 @@ function coVGenMonth(s, t, g, sales) {
   if (!g.debuted) { if (!hasQ(s, 'co_vav') && ++g.nextCb >= 101) { g.nextCb = 99; queueEv(s, 'co_vav', 0, { gid: g.id }, true); } return; }
   // 한 회사 시청자층은 겹친다: 회사 전체 구독자가 많을수록 멤버 하나가 더 크기 어렵다
   const sat = 1 + t.groups.filter(y => y.kind === 'vt').reduce((a, y) => a + coVSubs(s, y), 0) / CO_VSAT;
-  let rev = 0;
+  let rev = 0; const off = vuOff(s, g.vu); // v398: 단체곡이 없는 반기의 활동
   for (const x of coP(s, g.members)) {
     // v209: 데뷔한 기수 멤버도 그 특기 트레이너가 있으면 없던 특기를 배운다 (달마다 20%). 게임은 트레이너가 없어도 방송하며 조금씩 (6%)
     //   예전엔 연습생만 배워서, 연습생 기간이 짧은 버츄얼 아이돌은 특기가 빈 채로 데뷔해 그대로였다
     coLearnMissing(s, x, 'vidol', 0.2, k => k === 'game' ? 0.06 : 0);
-    for (const k of coSkillsOf(x)) practice(s, x, k, (k === 'variety' ? 1.5 : 0.8) * (1 + coTeachLv(s, t, k, 'vidol', g) / 80), coTrainM(s, t, k, 'vidol', g));
+    for (const k of coSkillsOf(x)) practice(s, x, k, (k === 'variety' ? 1.5 : 0.8) * (1 + coTeachLv(s, t, k, 'vidol', g) / 80) * (off === 'pr' ? CBP.off.pr : 1), coTrainM(s, t, k, 'vidol', g));
     const c = x.co, tg = viTarget(coVAppeal(s, t, x), false) / sat, before = c.subs || 0;
     // v241: 그룹 대기실에 있는 기수는 덜 지쳐서, 구독자가 빠질 때 덜 빠진다
-    c.subs = before < tg ? before + Math.round((tg - before) * U.fl(0.02, 0.06) * 1.6 + U.int(3, 20)) : Math.round(before * U.fl(1 - 0.01 * (coWaitOn(t, g) ? CO_WAIT_M : 1), 1));
+    c.subs = before < tg ? before + Math.round((tg - before) * U.fl(0.02, 0.06) * 1.6 + U.int(3, 20)) : Math.round(before * cpYtD(off === 'yt', U.fl(1 - 0.01 * (coWaitOn(t, g) ? CO_WAIT_M : 1), 1))); if (off === 'yt') c.subs = Math.min(Math.max(c.subs, vuCap()), c.subs + cpYtF(before, 1));
     if (pAge(s, x) > 36) c.subs = Math.round(c.subs * vtAgeFade(pAge(s, x)));
     c.peak = Math.max(c.peak || 0, c.subs);
     if (c.subs >= 1000) rev += c.subs * VT_INC * U.fl(0.6, 1.4);
@@ -3549,7 +3549,7 @@ function coVGenMonth(s, t, g, sales) {
   // 대표 등급에는 기수 구독자의 절반만 센다 (멤버 여럿의 구독자를 더한 수라서)
   g.peakF = Math.max(g.peakF, g.f.kr); t.peakF = Math.max(t.peakF, Math.round(g.peakF * 0.5));
   // 광고·협업: 구독자가 많을수록 (영업을 하면 더)
-  rev += g.f.kr * 60 * (sales ? coSalesM(s, 1.3) : 1);
+  rev += g.f.kr * 60 * (sales ? coSalesM(s, 1.3) : 1); if (off === 'so') rev *= CBP.off.so;
   if (rev > 0) { coIn(t, rev, '방송 후원·멤버십', 'vidol'); coSettle(s, t, g, rev); }
   if (g.months >= g.cEnd && !g.renewQ) { g.renewQ = true; queueEv(s, 'co_renew', 0, { gid: g.id }, true); }
 }
@@ -5279,8 +5279,8 @@ function coTabGrp(s, t, f) {
     const left = g.cEnd - g.months;
     if (g.kind === 'vt') {
       h += `<div class="sec-h">${U.esc(g.name)} <span class="n">버츄얼 아이돌 · ${g.debuted ? `${g.debutY}년 데뷔` : '데뷔 전'}</span></div>`;
-      h += infoTable([['구독자', `${fmtFans(coVSubs(s, g))} (멤버 합)`], ['지금', g.debuted ? `방송 중${g.lives ? ` · 3D 라이브 ${g.lives}번` : ''}` : '아바타 정하는 중'], ...coTwTeams(s, t, f || coGF(g), g.id), ['계약', `${Math.max(0, left)}개월 남음 · 회사 몫 ${pctN(g.cut)}`], ['정산', g.debt > 0 ? `연습생·아바타 비용 회수 중 · 남은 ${fmtWon(g.debt)}` : `멤버 정산 누적 ${fmtWon(g.paid)}`],
-        { h: '멤버', items: coP(s, g.members).map(x => ({ who: x.id, t: g.debuted ? `${coVName(x)} (${x.name})` : x.name, sub: `${gNn(x)} · ${pAge(s, x)}세${g.debuted ? ` · 구독자 ${fmtFans(x.co.subs || 0)}${x.co.d3 ? ' · 3D' : ''}` : ''} · ${coMemberSub(s, x)}` })) }]);
+      h += infoTable([['구독자', `${fmtFans(coVSubs(s, g))} (멤버 합)`], ['지금', g.debuted ? `방송 중${g.lives ? ` · 3D 라이브 ${g.lives}번` : ''}` : '아바타 정하는 중'], ...vuRows(s, g).filter(Array.isArray), ...coTwTeams(s, t, f || coGF(g), g.id), ['계약', `${Math.max(0, left)}개월 남음 · 회사 몫 ${pctN(g.cut)}`], ['정산', g.debt > 0 ? `연습생·아바타·단체곡 비용 회수 중 · 남은 ${fmtWon(g.debt)}` : `멤버 정산 누적 ${fmtWon(g.paid)}`],
+        { h: '멤버', items: coP(s, g.members).map(x => ({ who: x.id, t: g.debuted ? `${coVName(x)} (${x.name})` : x.name, sub: `${gNn(x)} · ${pAge(s, x)}세${g.debuted ? ` · 구독자 ${fmtFans(x.co.subs || 0)}${x.co.d3 ? ' · 3D' : ''}` : ''} · ${coMemberSub(s, x)}` })) }, ...vuRows(s, g).filter(z => !Array.isArray(z))]);
       if (g.debuted) h += coVActs(s, t, g).map(actRow).join('');
       h += actRow({ t: '졸업시키기', h: '멤버들은 회사를 떠난다', ok: true, danger: true, btn: '졸업', confirm: `정말 「${g.name}」 멤버들을 졸업시킬까요?`, run: s => coDisband(s, coT(s), g, '회사 결정', true) });
       continue;

@@ -478,7 +478,7 @@ CAREERS.vidol = {
       //   v340: 데뷔 준비 때도 동기는 그룹 탭 · 선배는 회사 탭 (켄고 검수)
       t.mates.length ? { h: `${t.gen}기 동기`, tab: 'grp', items: viMates(s, t).map(x => ({ who: x.id, t: x.name, sub: `${gNn(x)} · ${pAge(s, x)}세` })) } : null];
     const p = me(s), ks = [...new Set((YT_SK[t.cat] || ['variety']).concat('vocal'))].filter(k => has(p, k)), r = viRank(s, t);
-    return [['채널', `「${t.ch}」 · ${t.cat}`], ['소속', `${t.corpN} ${t.gen}기${wOn(s) && typeof mktBCoPol === 'function' ? ` · ${MKB_POL[mktBCoPol(s, t.corp)]}` : ''} · 회사 몫 ${pctN(t.cut)}`], ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' ? mktBRankRow(s, 'vt', 'grp') : null, ['기수 안 순위', `${r.n}명 중 ${r.r}위`], ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ['아바타', t.d3 ? '3D 모델' : VT_AV[t.av].n], ['오리지널 곡 · 3D 라이브', `${t.songs || 0}곡 · ${t.lives || 0}번${t.alb ? ` · 새 곡 ${albStageW(s, t.alb)}` : ''}`],
+    return [['채널', `「${t.ch}」 · ${t.cat}`], ...vuRows(s, t), ['소속', `${t.corpN} ${t.gen}기${wOn(s) && typeof mktBCoPol === 'function' ? ` · ${MKB_POL[mktBCoPol(s, t.corp)]}` : ''} · 회사 몫 ${pctN(t.cut)}`], ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' ? mktBRankRow(s, 'vt', 'grp') : null, ['기수 안 순위', `${r.n}명 중 ${r.r}위`], ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ['아바타', t.d3 ? '3D 모델' : VT_AV[t.av].n], ['오리지널 곡 · 3D 라이브', `${t.songs || 0}곡 · ${t.lives || 0}번${t.alb ? ` · 새 곡 ${albStageW(s, t.alb)}` : ''}`],
       //   v340: 동기는 그룹 탭 · 선배는 회사 탭 (사용자 2026-12-12: "선배/아는 선배는 회사 탭으로 이동" — ui.js panelJob r.tab)
       { h: `${t.gen}기 동기`, tab: 'grp', items: viMates(s, t).map(x => `${viName(x)} · 구독자 ${fmtFans(x.vi.subs)}${x.vi.d3 ? ' · 3D' : ''}${x.viCo ? ` · 합방 ${x.viCo}번` : ''}`) },
       { h: `선배 ${t.seniorN != null ? t.seniorN : viSeniors(s, t).length}명 · 아는 선배 ${viSeniors(s, t).length}명`, tab: 'org', items: viSeniors(s, t).map(x => `${viName(x)} (${x.vi.gen}기) · 구독자 ${fmtFans(x.vi.subs)}${x.viCo ? ` · 합방 ${x.viCo}번` : ''}`) }];
@@ -513,21 +513,23 @@ CAREERS.vidol = {
     if (t.tamper && t.months < t.contract && !s.scandal && !s.hiatus && U.chance(VT_TAMPER_CATCH)) { viTamperCaught(s, t); return; }
     if (t.months >= t.contract) { if (!hasQ(s, 'vi_contract')) queueEv(s, 'vi_contract', 0); }
     const mk = t.jp ? 'jp' : 'kr', before = t.subs;
-    if (!n) { t.subs = Math.round(t.subs * 0.985); t.lastInc = 0; incPush(t, 0); return; }
+    const off = vuOff(s, t.vu), pr = off === 'pr' ? CBP.off.pr : 1; // v398: 단체곡이 없는 반기의 활동 (회사가 돕는 몫)
+    if (!n) { t.subs = Math.round(t.subs * cpYtD(off === 'yt', 0.985)); t.lastInc = 0; incPush(t, 0); return; }
     const ks = YT_SK[t.cat] || ['variety', 'variety'];
     let rate = 1;
     if (task === 'collab') { practice(s, p, 'variety', 0.9 * n); rate = 0.75; viCollab(s, t, n); }
-    else if (task === 'sing') { if (has(p, 'vocal')) practice(s, p, 'vocal', 1.2 * n); else addLog(s, '노래를 연습하다 보니 노래하는 법이 몸에 붙었다.' + learnMe(s, 'vocal'), 'career'); rate = 0.6; }
-    else { practice(s, p, ks[0], 1.1 * n); if (ks[1] !== ks[0]) practice(s, p, ks[1], 0.5 * n); }
+    else if (task === 'sing') { if (has(p, 'vocal')) practice(s, p, 'vocal', 1.2 * n * pr); else addLog(s, '노래를 연습하다 보니 노래하는 법이 몸에 붙었다.' + learnMe(s, 'vocal'), 'career'); rate = 0.6; }
+    else { practice(s, p, ks[0], 1.1 * n * pr); if (ks[1] !== ks[0]) practice(s, p, ks[1], 0.5 * n * pr); }
     addStress(s, 2 * n);
     const tg = viTarget(viAppeal(s, t), t.jp);
     if (t.subs < tg) t.subs += Math.round((tg - t.subs) * U.fl(0.02, 0.06) * Math.min(2, n) * rate + U.int(3, 20));
-    else t.subs = Math.round(t.subs * U.fl(0.99, 1.0));
+    else t.subs = Math.round(t.subs * cpYtD(off === 'yt', U.fl(0.99, 1.0)));
+    if (off === 'yt') t.subs = Math.min(Math.max(t.subs, vuCap(viAgOf(t))), t.subs + cpYtF(before, 1));
     if (age(s) > 36) t.subs = Math.round(t.subs * vtAgeFade(age(s)));
     t.peak = Math.max(t.peak || 0, t.subs);
     s.fans[mk] += Math.round(Math.max(0, t.subs - before) * 0.5 * myRoom(s, mk));
     // 수입: 방송 후원과 멤버십 (회사 몫을 뗀다)
-    t.lastInc = t.subs >= 1000 ? Math.round(t.subs * VT_INC * U.fl(0.6, 1.4) * (1 - t.cut)) : 0;
+    t.lastInc = t.subs >= 1000 ? Math.round(t.subs * VT_INC * U.fl(0.6, 1.4) * (1 - t.cut) * (off === 'so' ? CBP.off.so : 1)) : 0;
     incPush(t, t.lastInc);
     if (t.lastInc) earn(s, t.lastInc, '방송 후원·멤버십', 'vidol');
     for (const [v, label] of [[1e5, '실버 버튼'], [1e6, '골드 버튼']]) if (before < v && t.subs >= v) { addLog(s, `「${t.ch}」 구독자 ${fmtFans(v)} 돌파! ${label}을 받았다.`, 'good'); milestone(s, `${age(s)}세에 「${t.ch}」 구독자 ${fmtFans(v)}을 넘겼다.`); }
@@ -536,7 +538,7 @@ CAREERS.vidol = {
     if (!t.d3 && t.subs >= VI_3D[ag.tier]) viNotice(s, 'vi_3d');
     // 오리지널 곡 (v154): 회사가 1년 반~2년에 한 번, 앨범 제작 틀로 만든다 (기획 → 심사 · 선정 → 편곡 · 녹음, 석 달). 첫 곡은 데뷔 반년 뒤부터
     if (t.months >= 6 && t.songT == null) t.songT = s.t + U.int(3, 9);
-    if (t.months >= 6 && !t.alb && !hasQ(s, 'vi_song') && has(p, 'vocal') && t.songT <= s.t) viAlbStart(s, t);
+    if (t.months >= 6 && !t.alb && !(t.vu && t.vu.alb) && !hasQ(s, 'vi_song') && has(p, 'vocal') && t.songT <= s.t) viAlbStart(s, t);
     // 회사 단체곡 (v156, project.js): 동기 전원 · 가끔 회사 전체. 한두 해에 한 번쯤
     else if (has(p, 'vocal') && typeof viUnitMonth === 'function') viUnitMonth(s, t);
     if (t.months % 12 === 0) viNotice(s, 'vi_anniv');

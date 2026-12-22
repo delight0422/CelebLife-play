@@ -143,7 +143,7 @@ function ldPtrPut(s, k, b, id) { const g = ldSlots(k, b).slice(1).find(x => !s.w
 function ldGrps(s, k) {
   const sl = wcoSlot(k);
   if (sl.kd === 'music') return (wcoIdxC(s).n[sl.n] || []).filter(n => NPC_FANM[n.f] && n.ag === sl.n).map(n => ({ id: n.id, n: n.n, o: n })).concat(warOn(sl) ? waStkMe(s, k).map(g => ({ id: g.id, n: g.name, me: 1 })) : []); // v396: 그 회사 소속인 플레이어의 팀도 (o 없음)
-  if (sl.kd === 'vtuber' && typeof vrL === 'function' && s.w.vr) return [...new Set(vrL(s, sl.o).filter(r => r.st !== 2).map(r => r.vg))].sort((a, b) => a - b).map(v => ({ id: 'v' + v, n: `${v}기` }));
+  if (sl.kd === 'vtuber' && typeof vrL === 'function' && s.w.vr) { const m = s.tracks && s.tracks.vidol, mg = m && m.st === 'active' && 'ag:' + m.corp === k ? m.gen : null; return [...new Set(vrL(s, sl.o).filter(r => r.st !== 2).map(r => r.vg).concat(mg != null ? mg : []))].sort((a, b) => a - b).map(v => v === mg ? { id: 'v' + v, n: `${v}기`, me: 1 } : { id: 'v' + v, n: `${v}기` }); } // v398: 플레이어의 기수도 (본부에 들어간다)
   return [];
 }
 function ldDvGrps(s, k, dv) { const D = s.w.C[k].dg || {}; return ldGrps(s, k).filter(g => D[g.id] === dv); }
@@ -735,12 +735,13 @@ E({
     t.rep = U.clamp(t.rep + (q - LD.hd.rv[0]) * LD.hd.rv[1], 0, 100); d.r1 = t.rep;
     const P = n > 2 && LD.hd.pay.find(e => q >= e[0]); d.pay = P ? Math.round(t.sal * P[1]) : 0; if (d.pay) earn(s, d.pay, '본부 성과급', d.kind);
     d.L = ldHdLast(s, k, d.dv, 6).map(e => `${e.g.n} 「${e.D.s[0][0]}」 ${e.p ? `최고 ${e.p}위` : '차트 밖'}`);
+    if (wcoSlot(k).kd === 'vtuber') { d.L = vuLast(s, k, d.dv, 6); d.vt = 1; } // v398: 지난 반년의 단체곡
     d.g = cbUnits(s, { j: d.kind }).length ? 1 : (u => u && pvDue(pvKdOf(u), ldCal(s)) ? 2 : 0)(pvUnits(s, { j: d.kind })[0]); // v397: 가수가 없는 회사는 활동 방침 (제작사는 1월에만)
-    if (t.rep < LEAD_DOWN) { d.off = 1; t.rep = d.r1 = LEAD_DOWN + 5; ldHdOff(s, d.kind); d.sal = t.sal; } // 팀장으로 다시 시작 (바로 또 내려오지 않게)
+    if (t.rep < LEAD_DOWN) { d.off = 1; t.rep = d.r1 = LEAD_DOWN + 5; ldHdOff(s, d.kind); d.sal = t.sal; cpUnhold(s, k); /* v398 */ } // 팀장으로 다시 시작 (바로 또 내려오지 않게)
   },
   text(s, d) {
     const sl = wcoSlot(d.k), n = d.dv ? '본부 ' : CO_KIND_N[sl.kd] ? '' : '회사 ';
-    return `${d.L.length ? `지난 반년 앨범\n${d.L.map(x => '· ' + x).join('\n')}\n\n` : ''}${TIER_N[sl.t]} ${CO_KIND_N[sl.kd] || ''} ${n}${d.rk[1]}곳 가운데 ${d.rk[0]}위 · 업무 평가 ${Math.round(d.r0)} → ${Math.round(d.r1)}${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''}${d.off ? `\n\n본부장 자리에서 내려왔다. 월급은 ${fmtWon(d.sal)}.` : ''}`;
+    return `${d.L.length ? `지난 반년 ${d.vt ? '단체곡' : '앨범'}\n${d.L.map(x => '· ' + x).join('\n')}\n\n` : ''}${TIER_N[sl.t]} ${CO_KIND_N[sl.kd] || ''} ${n}${d.rk[1]}곳 가운데 ${d.rk[0]}위 · 업무 평가 ${Math.round(d.r0)} → ${Math.round(d.r1)}${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''}${d.off ? `\n\n본부장 자리에서 내려왔다. 월급은 ${fmtWon(d.sal)}.` : ''}`;
   },
   ch(s, d) {
     const log = `${d.agN} ${d.pre}성적 ${d.rk[1]}곳 가운데 ${d.rk[0]}위 (업무 평가 ${Math.round(d.r0)} → ${Math.round(d.r1)})${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''}.${d.off ? ` 본부장 자리에서 내려왔다. 월급은 ${fmtWon(d.sal)}.` : ''}`;

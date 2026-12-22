@@ -47,6 +47,7 @@ function cpMeOn(s, key) {
 }
 function cpMeH(s, key) { const t = s.tracks[key.slice(3)]; return key === 'me:idol' ? t.g : key === 'me:band' ? t.b : t; }
 function cpMeX(s, key) {
+  if (key === 'me:vidol') return vuMe(s); // v398
   const t = cpMeOn(s, key); if (!t) return null;
   const j = key.slice(3), M = ldCal(s), H = cpMeH(s, key), a = t.alb && t.alb.at != null ? t.alb : null, cnt = j === 'idol' ? 'nextCb' : 'nextRel', kk = 'ag:' + t.ag, k = wcoOn(s) && s.w.C[kk] && !wcoMine(s, kk) ? kk : '';
   const O = j === 'idol' ? idolSzO(s, t) : musSzO(s, j), q = a && s.queue.find(z => z.id === (j === 'idol' ? 'idol_cbres' : j + '_relres'));
@@ -61,7 +62,7 @@ function cpGX(s, t, g) {
   return { kd: 'g', key: g.id, n: g.name, H: g, o: g, t, f, M, k: '', fans: coGFans(g), mon: g.debutT != null ? s.t - g.debutT : g.months, now, end: g.cEnd < 9000 ? M + g.cEnd - g.months : null, rs: now || g.nextCb >= 90 ? null : M + Math.max(0, g.nextCb - 1),
     get g0() { return g; }, get own() { const B = coStkBox(t, f); return B ? B.songs.filter(z => z.g === g.id) : []; } };
 }
-function cpX(s, key) { return key.slice(0, 3) === 'me:' ? cpMeX(s, key) : (o => o ? cpGX(s, coT(s), o) : null)(coOn(s) && coGroup(s, key)) || (n => n && NPC_FANM[n.f] ? cpWX(s, n) : null)(npcBy(s, key)); }
+function cpX(s, key) { if (key.slice(0, 3) === 'vu:') return vuX(s, key); return key.slice(0, 3) === 'me:' ? cpMeX(s, key) : (o => o ? cpGX(s, coT(s), o) : null)(coOn(s) && coGroup(s, key)) || (n => n && NPC_FANM[n.f] ? cpWX(s, n) : null)(npcBy(s, key)); }
 
 // ── ② 셈 (화면에서도 부른다 — 난수를 쓰지 않고 아무것도 적지 않는다) ──
 // 그 반기 · 그 해에 나온 것 + 나올 것
@@ -69,14 +70,16 @@ function cpCnt(p, L, a, n) { let c = 0; for (const m of p.d) if (m >= a && m < a
 // 규모 z를 r달에 낼 수 없는 까닭 ('' — 낼 수 있다). L: 다른 앨범들
 function cpWhy(X, p, L, z, r) {
   const st = r - albLen(z); let a = null, b = null;
+  if (X.few) return '멤버 부족'; // v398: 버츄얼 기수는 두 명부터 함께 부른다
   if (st < X.M) return '제작 기간';
   if (p.w > st) return '다른 활동 중'; // cpLate — 프로젝트 그룹 활동 · 미룬 준비
   for (const e of L) { if (e.r === r) return '다른 컴백'; if (e.r < r && (!a || e.r > a.r)) a = e; if (e.r > r && (!b || e.r < b.r)) b = e; }
   if (a && st < a.r) return '앞 앨범 제작 중';
   if (b && cpSt(b) < r) return '뒤 앨범 제작 중';
   if (X.end != null && r >= X.end) return '계약 만료';
-  if (cpCnt(p, L, cpHf(r), 6) >= CBP.nh) return `반기 ${CBP.nh}번`;
-  if (cpCnt(p, L, cpYr(r), 12) >= CBP.ny) return `한 해 ${CBP.ny}번`;
+  const [nh, ny] = X.lim || [CBP.nh, CBP.ny]; // v398: 버츄얼 기수는 반기 1 · 한 해 2 (vtunit.js)
+  if (cpCnt(p, L, cpHf(r), 6) >= nh) return `반기 ${nh}번`;
+  if (cpCnt(p, L, cpYr(r), 12) >= ny) return `한 해 ${ny}번`;
   return '';
 }
 // 앞 앨범에서 쉬는 간격 (가장 짧은 달)보다 당긴 달 수
@@ -291,7 +294,7 @@ function cpGoG(s, t, g) {
 }
 // 앨범이 나온 달에 바로 다음 앨범을 시작하는 경우 · 회의를 마친 뒤 이달부터 시작하는 경우: 창을 닫은 뒤에 (game.js pullNow)
 function cpFlush(s) {
-  delete s.cpq; const T = s.tracks;
+  delete s.cpq; const T = s.tracks; if (s.vuq) vuFlush(s);
   if (cpMe(s, 'me:idol') && cpDue(s, T.idol.g) && !T.idol.alb && !hasQ(s, 'idol_cbres')) idolNextComeback(s, T.idol);
   for (const k of ['solo', 'band']) if (cpMe(s, 'me:' + k) && cpDue(s, myAlbH(s, k)) && !(T[k].alb && T[k].alb.at != null)) musAlbMonth(s, k);
   if (coOn(s)) for (const g of coT(s).groups) if (cpGOn(g) && g.cp) cpGoG(s, coT(s), g);
@@ -303,12 +306,13 @@ function cpFlush(s) {
 //   창을 다시 그려도 추천을 다시 뽑지 않는다 (추천은 달 맨 앞 cpOpen에서 한 번 — 여기서는 난수를 쓰지 않는다)
 function cbUnits(s, d) {
   if (d.f) {
+    if (d.f === 'vidol') { const t = coT(s), F = dvF(t, 'vidol'), A = vuCoL(s, t).filter(X => X.H.cp); return (F ? F.dvs.map(v => v.id) : []).concat('').map(q => ({ id: q, n: q ? dvBy(t, 'vidol', q).n : F ? '본부 없음' : coFName(t, 'vidol'), L: A.filter(X => vuDv(s, X) === q), w: cpWhoG(s, t, 'vidol', q), au: q ? !!dvBy(t, 'vidol', q).au : null, x: q ? dvHd(s, t, 'vidol', q) : null })).filter(u => u.L.length); } // v398
     const t = coT(s), F = dvF(t, d.f), G = t.groups.filter(g => coGF(g) === d.f && cpGOn(g) && g.cp), U = [];
     for (const q of (F ? F.dvs.map(v => v.id) : []).concat('')) { const L = G.filter(g => dvOfK(t, d.f, g.id) === q); if (L.length) U.push({ id: q, n: q ? dvBy(t, d.f, q).n : F ? '본부 없음' : coFName(t, d.f), L: L.map(g => cpGX(s, t, g)), w: cpWhoG(s, t, d.f, q), au: q ? !!dvBy(t, d.f, q).au : null, x: q ? dvHd(s, t, d.f, q) : null }); }
     return U;
   }
   const t = ldMe(s, d.j), k = t && t.hd ? ldKey(s, d.j) : null; if (!k || !s.w.C[k] || wcoMine(s, k)) return [];
-  const N = ldDvN(k) >= 2, L = (N ? ldDvGrps(s, k, t.dv) : ldGrps(s, k)).map(g => cpX(s, g.id)).filter(X => X && X.H.cp);
+  const N = ldDvN(k) >= 2, L = wcoSlot(k).kd === 'vtuber' ? vuList(s, k).filter(X => X.H.cp && (!N || vuDv(s, X) === t.dv)) : (N ? ldDvGrps(s, k, t.dv) : ldGrps(s, k)).map(g => cpX(s, g.id)).filter(X => X && X.H.cp);
   return L.length ? [{ id: '', n: N ? ldDvNm(k, t.dv) : wcoSlot(k).n, L, w: Object.assign(cpWhoW(s, k, N ? t.dv : 0), { hd: null }), au: null }] : [];
 }
 function cbDraft(X) { const p = X.H.cp; return { L: p.L.map(e => Object.assign({}, e, e.kp ? { kp: Object.assign({}, e.kp) } : {})), off: Object.assign({}, p.off) }; }
@@ -319,7 +323,7 @@ function cbConL(s, X) { const g = X.g0, own = X.own, v = c => (coStkScore(s, g, 
 function cbAdd(s, d, X, H, O) {
   const p = X.H.cp, P = d.P[X.key], B = d.B[X.key].L.filter(e => !e.lk && cpHf(e.r) === H && !P.L.some(q => q.r === e.r)), L = P.L;
   for (const e of B) if (!cpWhy(X, p, L, e.z, e.r)) return Object.assign({}, e);
-  const zs = [...new Set((B[0] ? [B[0].z] : []).concat('sg', 'ds'))]; let best = null;
+  const zs = X.zs || [...new Set((B[0] ? [B[0].z] : []).concat('sg', 'ds'))]; let best = null;
   for (const z of zs) { for (let r = H; r < H + 6; r++) { if (cpWhy(X, p, L, z, r)) continue; const v = cpRush(p, L, { r, z }) * 10 + (O[r] ? 5 : 0) + (r - H); if (!best || v < best.v) best = { v, r, z }; } if (best) break; }
   return best ? { r: best.r, z: best.z, c: (B[0] || {}).c || cbConL(s, X)[0] } : null;
 }
@@ -344,7 +348,7 @@ function cbPick(what, id, v) {
       const e = P.L[+id], L = P.L.filter(z => z !== e); if (!e || e.lk) return;
       if (what === 'c' && TRENDS.includes(v)) e.c = v;
       else if (what === 'r') { if (!cpWhy(X, p, L, e.z, +v)) { e.r = +v; cbSort(P); } }
-      else if (what === 'z' && ALB_SIZE[v]) { const H = cpHf(e.r), r = [e.r].concat([...Array(6)].map((_, i) => H + i)).find(m => !cpWhy(X, p, L, v, m)); if (r == null) toast(`${albSz(v).name}은 그 반기에 낼 수 있는 달이 없어요.`); else { e.z = v; e.r = r; cbSort(P); } }
+      else if (what === 'z' && ALB_SIZE[v] && !X.zs) { const H = cpHf(e.r), r = [e.r].concat([...Array(6)].map((_, i) => H + i)).find(m => !cpWhy(X, p, L, v, m)); if (r == null) toast(`${albSz(v).name}은 그 반기에 낼 수 있는 달이 없어요.`); else { e.z = v; e.r = r; cbSort(P); } }
     }
     for (const H of [cpHf(X.M), cpHf(X.M) + 6]) if (cpCnt(p, P.L, H, 6)) delete P.off[H]; else if (!P.off[H] && H > cpHf(X.M)) P.off[H] = 'so';
   }
@@ -352,16 +356,18 @@ function cbPick(what, id, v) {
 }
 // 확정: 고친 안을 가수 기록에. 들어준 요청을 되돌렸으면 사이가 상한다
 function cbCommit(s, d) {
-  let brk = 0; const W = [];
+  let brk = 0; const W = [], Q = [];
   for (const U of cbUnits(s, d)) for (const X of U.L) {
     const P = d.P[X.key], p = X.H.cp; if (!P) continue;
     for (const e of p.L) if (e.kp && !e.lk && !P.L.some(q => (e.kp.r == null || q.r === e.kp.r) && (e.kp.z == null || q.z === e.kp.z) && (e.kp.c == null || q.c === e.kp.c))) { cpTr(p, CBP.tr.brk); brk++; }
     if (p.rs != null && P.L.some(e => !e.lk && cpHf(e.r) === p.rs)) { cpTr(p, CBP.tr.brk); brk++; delete p.rs; }
     for (const e of P.L) if (e.kp && ['r', 'z', 'c'].some(f => e.kp[f] != null && e.kp[f] !== e[f])) delete e.kp; // 되돌린 약속은 한 번만 센다
-    p.L = P.L; p.off = P.off; delete p.pd; delete p.hold; if (X.kd === 'w') W.push(X.key);
+    p.L = P.L; p.off = P.off; delete p.pd; delete p.hold; if (X.kd === 'w') W.push(X.key); if (X.kd === 'v') Q.push(X.key);
   }
-  s.cpq = 1; if (W.length) s.cpw = W; return brk;
+  s.cpq = 1; if (W.length) s.cpw = W; if (Q.length) s.vuq = Q; return brk;
 }
+// 본부장인 플레이어가 회의에서 자리를 잃었다 (lead.js hd_meet): 기다리던 계획을 추천대로 — 이달 시작할 앨범 · 단체곡이 밀리지 않게
+function cpUnhold(s, k) { const M = ldCal(s), W = [], Q = []; for (const g of ldGrps(s, k)) { const n = g.o; if (n && n.cp && n.cp.hold === M) { delete n.cp.hold; W.push(n.id); } } if (wcoSlot(k).kd === 'vtuber') for (const X of vuList(s, k)) if (X.H.cp && X.H.cp.hold === M) { delete X.H.cp.hold; Q.push(X.key); } for (const key of CP_ME) { const X = cpMeX(s, key); if (X && X.k === k && X.H.cp && X.H.cp.hold === M) delete X.H.cp.hold; } s.cpq = 1; if (W.length) s.cpw = W; if (Q.length) s.vuq = Q; }
 function cpTr(p, v) { p.tr = U.clamp((p.tr || 0) + v, -CBP.tr.max, CBP.tr.max) || undefined; }
 E({
   id: 'cb_half', cat: '반기 회의', tag: 'career', bg: 'meeting', card: 'cbp-card', keepPop: true,
@@ -381,26 +387,26 @@ E({
   submit(s, d) {
     for (const u of cbUnits(s, d)) for (const X of u.L) { const P = d.P[X.key]; if (P) for (let i = 0; i < P.L.length; i++) if (!P.L[i].lk) { const w = cpWhy(X, X.H.cp, P.L.slice(0, i), P.L[i].z, P.L[i].r); if (w) return { err: `${X.n} ${P.L[i].r % 12 + 1}월 · ${w}` }; } }
     const b = cbCommit(s, d), Us = cbUnits(s, d), H = cpHf(ldCal(s)) + 6, n = Us.reduce((a, u) => a + u.L.reduce((q, X) => q + cpCnt(X.H.cp, X.H.cp.L, H, 6), 0), 0), z = Us.reduce((a, u) => a + u.L.length, 0);
-    return { log: `${cpHn(H)} 활동 계획을 정했다. (${d.f === 'label' ? '음악가' : '가수'} ${z}팀 · 컴백 ${n}번)${b ? ` 들어준 요청을 되돌려 사이가 나빠졌다.` : ''}` };
+    const vt = Us[0] && Us[0].L[0].zs; return { log: `${cpHn(H)} 활동 계획을 정했다. (${vt ? `기수 ${z} · 단체곡 ${n}곡` : `${d.f === 'label' ? '음악가' : '가수'} ${z}팀 · 컴백 ${n}번`})${b ? ` 들어준 요청을 되돌려 사이가 나빠졌다.` : ''}` };
   },
 });
 const CB_ZC = { ds: 'z0', sg: 'z1', mini: 'z2', full: 'z3' };
-function cbWhoH(s, w, x) {
+function cbWhoH(s, w, vt) {
   const nm = a => a && a[0] ? U.esc(ldName(s, a[0])) : '', R = [];
   if (w.hd) R.push(`<span>${w.hd[2] ? '대표' : '본부장'} <b>${nm(w.hd)}</b> ${Math.round(w.hd[1])}</span>`);
-  R.push(w.al ? `<span>${w.al[2] ? 'A&R' : 'A&R 팀장'} <b>${nm(w.al)}</b> ${Math.round(w.al[1])}</span>` : '<span class="muted">A&R 없음</span>', w.mk ? `<span>${w.mk[2] ? '마케터' : '마케팅 팀장'} <b>${nm(w.mk)}</b> ${Math.round(w.mk[1])}</span>` : '<span class="muted">마케팅 없음</span>');
+  if (!vt) R.push(w.al ? `<span>${w.al[2] ? 'A&R' : 'A&R 팀장'} <b>${nm(w.al)}</b> ${Math.round(w.al[1])}</span>` : '<span class="muted">A&R 없음</span>'); R.push(w.mk ? `<span>${w.mk[2] ? '마케터' : '마케팅 팀장'} <b>${nm(w.mk)}</b> ${Math.round(w.mk[1])}</span>` : '<span class="muted">마케팅 없음</span>');
   return R.join('');
 }
 function cbHTML(s, d) {
   const Us = cbUnits(s, d), u = Us.find(x => x.id === d.tab) || Us[0]; if (!u || !d.P) return '';
   const M = ldCal(s), H0 = cpHf(M), ms = [...Array(12)].map((_, i) => H0 + i), LS = u.L.map(X => (d.P[X.key] || { L: [] }).L), O = cpOvC(LS), sel = u.L.find(X => X.key === d.sel) || u.L[0], ro = d.f && u.id && u.au && u.x;
-  const tabs = Us.length > 1 ? `<div class="cbp-tabs">${Us.map(x => { const o = cpOvC(x.L.map(X => (d.P[X.key] || { L: [] }).L)), n = Object.keys(o).filter(m => o[m] > 1).length; return `<button type="button" class="cbp-tab${x === u ? ' on' : ''}" data-cbp="tab" data-id="${x.id}"><b>${U.esc(x.n)}</b><small>${x.au && x.x ? '맡김' : `${x.L.length}팀`}${n ? ` · 겹침 ${n}` : ''}</small></button>`; }).join('')}</div>` : '';
-  let h = tabs + `<div class="cbp-who">${Us.length > 1 ? '' : `<b class="cbp-un">${U.esc(u.n)}</b>`}${cbWhoH(s, u.w)}${d.f && u.id && u.x ? `<button type="button" class="cbp-au${u.au ? ' on' : ''}" data-cbp="au">${u.au ? '✓ ' : ''}본부장에게 맡기기</button>` : ''}</div>`;
+  const tabs = Us.length > 1 ? `<div class="cbp-tabs">${Us.map(x => { const o = cpOvC(x.L.map(X => (d.P[X.key] || { L: [] }).L)), n = Object.keys(o).filter(m => o[m] > 1).length; return `<button type="button" class="cbp-tab${x === u ? ' on' : ''}" data-cbp="tab" data-id="${x.id}"><b>${U.esc(x.n)}</b><small>${x.au && x.x ? '맡김' : x.L[0].zs ? `기수 ${x.L.length}` : `${x.L.length}팀`}${n ? ` · 겹침 ${n}` : ''}</small></button>`; }).join('')}</div>` : '';
+  let h = tabs + `<div class="cbp-who">${Us.length > 1 ? '' : `<b class="cbp-un">${U.esc(u.n)}</b>`}${cbWhoH(s, u.w, !!u.L[0].zs)}${d.f && u.id && u.x ? `<button type="button" class="cbp-au${u.au ? ' on' : ''}" data-cbp="au">${u.au ? '✓ ' : ''}본부장에게 맡기기</button>` : ''}</div>`;
   const y1 = Math.floor(H0 / 12), y2 = Math.floor((H0 + 11) / 12);
-  h += `<div class="cbp-w"><table class="cbp-t"><thead><tr><th class="nm">${d.f === 'label' ? '음악가' : '가수'}</th>${ms.map(m => `<th class="${m < M ? 'past' : ''}${m === H0 + 6 ? ' hf' : ''}${O[m] > 1 ? ' ov' : ''}">${m % 12 + 1}월${O[m] > 1 ? `<i>⚠${O[m]}</i>` : ''}</th>`).join('')}<th class="yr">${y1 === y2 ? `${y1}년` : `${String(y1).slice(2)} · ${String(y2).slice(2)}년`}</th></tr></thead><tbody>`;
+  h += `<div class="cbp-w"><table class="cbp-t"><thead><tr><th class="nm">${u.L[0].zs ? '기수' : d.f === 'label' ? '음악가' : '가수'}</th>${ms.map(m => `<th class="${m < M ? 'past' : ''}${m === H0 + 6 ? ' hf' : ''}${O[m] > 1 ? ' ov' : ''}">${m % 12 + 1}월${O[m] > 1 ? `<i>⚠${O[m]}</i>` : ''}</th>`).join('')}<th class="yr">${y1 === y2 ? `${y1}년` : `${String(y1).slice(2)} · ${String(y2).slice(2)}년`}</th></tr></thead><tbody>`;
   for (const X of u.L) {
     const P = d.P[X.key], p = X.H.cp, dn = p.lr && p.lr[0] >= H0 ? p.lr : null;
-    h += `<tr class="${X === sel ? 'on' : ''}" data-cbp="sel" data-id="${U.esc(X.key)}"><td class="nm"><b>${U.esc(X.n)}</b><small>${Math.floor(X.mon / 12) + 1}년 차 · ${fmtFans(X.fans)}</small></td>`;
+    h += `<tr class="${X === sel ? 'on' : ''}" data-cbp="sel" data-id="${U.esc(X.key)}"><td class="nm"><b>${U.esc(X.n)}</b><small>${X.zs ? `${X.L.length}명 · ` : `${Math.floor(X.mon / 12) + 1}년 차 · `}${X.zs ? '구독자 ' : ''}${fmtFans(X.fans)}</small></td>`;
     for (const m of ms) {
       const e = P.L.find(q => q.r === m), pr = P.L.find(q => m >= cpSt(q) && m < q.r), off = cpCnt(p, P.L, cpHf(m), 6) ? '' : P.off[cpHf(m)], cl = [m < M ? 'past' : '', m === H0 + 6 ? 'hf' : '', O[m] > 1 && e ? 'ov' : ''].filter(Boolean).join(' ');
       h += `<td class="${cl}">${e ? `<span class="cbp-c ${CB_ZC[e.z]}${e.lk ? ' lk' : ''}">${e.lk ? '🔒' : ''}${CB_Z[e.z]}<small>${U.esc(e.c || '')}</small></span>` : p.d.includes(m) ? `<span class="cbp-c dn">발매</span>` : pr ? `<span class="cbp-p${pr.lk ? ' lk' : ''}${cpRush(p, P.L, pr) && m < cpSt(pr) + cpRush(p, P.L, pr) ? ' ru' : ''}"></span>` : off ? `<span class="cbp-o">${m === Math.max(cpHf(m), M) ? CB_OFF[off] : ''}</span>` : ''}</td>`;
@@ -411,15 +417,15 @@ function cbHTML(s, d) {
   return h + (sel ? cbEdHTML(s, d, u, sel, M, H0, O, ro) : '');
 }
 function cbEdHTML(s, d, u, X, M, H0, O, ro) {
-  const P = d.P[X.key], p = X.H.cp, B = d.B[X.key], own = X.own.length, last = (X.kd === 'me' ? null : (X.o.disc || [])[(X.o.disc || []).length - 1]), pk = last ? (X.kd === 'g' ? last.peak : (last.s || []).reduce((a, g) => g[4] && (!a || g[4] < a) ? g[4] : a, 0)) : 0;
-  let h = `<div class="cbp-ed"><div class="cbp-eh"><b>${U.esc(X.n)}</b>${last ? `<span>저번 앨범 ${last.z || last.sz ? CB_Z[albSzK(last.z || last.sz)] + ' · ' : ''}${U.esc(last.c || '')} · ${pk ? `최고 ${pk}위` : '차트 밖'}</span>` : ''}<span>곡 창고 ${own}곡</span>${X.end != null && X.end - M <= 24 ? `<span>계약 ${Math.max(0, X.end - M)}개월 남음</span>` : ''}${p.fat ? `<span class="b">피로 ${p.fat}</span>` : ''}${X.kd === 'w' && X.o.pm ? `<span class="cbp-tg k">약속 · ${LD_WANT[X.o.pm[0]]} (${cpYm(cpPromEnd(X.o.pm) - 1)}까지)</span>` : ''}${JSON.stringify(P) !== JSON.stringify(B) && !ro ? '<button type="button" class="cbp-bk" data-cbp="back">추천대로 되돌리기</button>' : ''}</div>`;
+  const P = d.P[X.key], p = X.H.cp, B = d.B[X.key], own = X.own.length, last = (X.kd === 'me' ? null : (X.o.disc || [])[(X.o.disc || []).length - 1]), pk = last ? (X.kd === 'v' ? last.pk : X.kd === 'g' ? last.peak : (last.s || []).reduce((a, g) => g[4] && (!a || g[4] < a) ? g[4] : a, 0)) : 0;
+  let h = `<div class="cbp-ed"><div class="cbp-eh"><b>${U.esc(X.n)}</b>${last ? `<span>저번 ${X.zs ? '단체곡' : '앨범'} ${last.z || last.sz ? CB_Z[albSzK(last.z || last.sz)] + ' · ' : ''}${U.esc(last.c || '')} · ${pk ? `최고 ${pk}위` : '차트 밖'}</span>` : ''}${X.zs ? `<span>${X.L.map(z => U.esc(z.x ? coVName2(z.x) : z.r.vn || z.r.n)).join(' · ')}</span>` : `<span>곡 창고 ${own}곡</span>`}${X.end != null && X.end - M <= 24 ? `<span>계약 ${Math.max(0, X.end - M)}개월 남음</span>` : ''}${p.fat ? `<span class="b">피로 ${p.fat}</span>` : ''}${X.kd === 'w' && X.o.pm ? `<span class="cbp-tg k">약속 · ${LD_WANT[X.o.pm[0]]} (${cpYm(cpPromEnd(X.o.pm) - 1)}까지)</span>` : ''}${JSON.stringify(P) !== JSON.stringify(B) && !ro ? '<button type="button" class="cbp-bk" data-cbp="back">추천대로 되돌리기</button>' : ''}</div>`;
   for (const H of [H0, H0 + 6]) {
     const n = cpCnt(p, P.L, H, 6), lk = cpCnt(p, P.L.filter(e => e.lk), H, 6), can = k => k >= lk && (k <= n || !!cbCan(s, d, X, H, k, O)), its = P.L.map((e, i) => [e, i]).filter(([e]) => cpHf(e.r) === H);
-    h += `<div class="cbp-hf"><div class="cbp-hn">${H % 12 ? '하' : '상'}반기<small>${Math.floor(H / 12)}년</small></div><div class="cbp-nb">${[0, 1, 2].map(k => `<button type="button" class="${k === n ? 'on' : ''}" data-cbp="n" data-id="${H}|${k}"${ro || k !== n && !can(k) ? ' disabled' : ''}>${k}</button>`).join('')}<small>번</small></div><div class="cbp-its">`;
+    h += `<div class="cbp-hf"><div class="cbp-hn">${H % 12 ? '하' : '상'}반기<small>${Math.floor(H / 12)}년</small></div><div class="cbp-nb">${(X.lim ? [0, 1] : [0, 1, 2]).map(k => `<button type="button" class="${k === n ? 'on' : ''}" data-cbp="n" data-id="${H}|${k}"${ro || k !== n && !can(k) ? ' disabled' : ''}>${k}</button>`).join('')}<small>번</small></div><div class="cbp-its">`;
     if (!n) h += P.off[H] || H > H0 ? ['pr', 'yt', 'so'].map(k => `<button type="button" class="cbp-ob${P.off[H] === k ? ' on' : ''}" data-cbp="off" data-id="${H}|${k}"${ro ? ' disabled' : ''}>${CB_OFF[k]}</button>`).join('') : '<span class="muted">활동 없음</span>';
     for (const [e, i] of its) {
       const L = P.L.filter(q => q !== e), ru = cpRush(p, L, e), dis = ro || e.lk ? ' disabled' : '', same = B.L.some(q => q.r === e.r && q.z === e.z && q.c === e.c), g0 = X.g0, own1 = c => X.own.filter(z => z.c === c).length;
-      h += `<div class="cbp-it">${e.lk ? `<span class="cbp-lk">🔒 ${e.r % 12 + 1}월 · ${albSz(e.z).name} · ${U.esc(e.c || '')}</span>` : `<select data-cbs="c" data-id="${i}"${dis}>${cbConL(s, X).concat(cbConL(s, X).includes(e.c) || !e.c ? [] : [e.c]).map(c => { const w = coFitWord(s, g0, c), o = own1(c); return `<option value="${c}"${c === e.c ? ' selected' : ''}>${c}${w === '잘 어울린다' ? ' ◎' : w === '안 어울린다' ? ' △' : ''}${o ? ` · ${o}곡` : ''}${c === s.trend ? ' · 유행' : ''}</option>`; }).join('')}</select><select data-cbs="z" data-id="${i}"${dis}>${ALB_SZ.map(z => `<option value="${z}"${z === e.z ? ' selected' : ''}>${albSz(z).name}</option>`).join('')}</select><select data-cbs="r" data-id="${i}"${dis}>${[...Array(12)].map((_, j) => H0 + j).filter(m => m >= M).map(m => { const w = m === e.r ? '' : cpWhy(X, p, L, e.z, m), o = (O[m] || 0) - (m === e.r ? 1 : 0); return `<option value="${m}"${m === e.r ? ' selected' : ''}${w ? ' disabled' : ''}>${m % 12 + 1}월${w ? ` · ${w}` : o > 0 ? ' · 겹침' : ''}</option>`; }).join('')}</select>${e.kp ? '<span class="cbp-tg k">약속</span>' : same ? '<span class="cbp-tg">추천</span>' : '<span class="cbp-tg c">변경</span>'}${ru ? `<span class="cbp-tg w">⚡ ${ru}달 당김</span>` : ''}${O[e.r] > 1 ? '<span class="cbp-tg w">⚠ 겹침</span>' : ''}`}</div>`;
+      h += `<div class="cbp-it">${e.lk ? `<span class="cbp-lk">🔒 ${e.r % 12 + 1}월 · ${albSz(e.z).name} · ${U.esc(e.c || '')}</span>` : `<select data-cbs="c" data-id="${i}"${dis}>${cbConL(s, X).concat(cbConL(s, X).includes(e.c) || !e.c ? [] : [e.c]).map(c => { const w = coFitWord(s, g0, c), o = own1(c); return `<option value="${c}"${c === e.c ? ' selected' : ''}>${c}${w === '잘 어울린다' ? ' ◎' : w === '안 어울린다' ? ' △' : ''}${o ? ` · ${o}곡` : ''}${c === s.trend ? ' · 유행' : ''}</option>`; }).join('')}</select>${X.zs ? '' : `<select data-cbs="z" data-id="${i}"${dis}>${ALB_SZ.map(z => `<option value="${z}"${z === e.z ? ' selected' : ''}>${albSz(z).name}</option>`).join('')}</select>`}<select data-cbs="r" data-id="${i}"${dis}>${[...Array(12)].map((_, j) => H0 + j).filter(m => m >= M).map(m => { const w = m === e.r ? '' : cpWhy(X, p, L, e.z, m), o = (O[m] || 0) - (m === e.r ? 1 : 0); return `<option value="${m}"${m === e.r ? ' selected' : ''}${w ? ' disabled' : ''}>${m % 12 + 1}월${w ? ` · ${w}` : o > 0 ? ' · 겹침' : ''}</option>`; }).join('')}</select>${e.kp ? '<span class="cbp-tg k">약속</span>' : same ? '<span class="cbp-tg">추천</span>' : '<span class="cbp-tg c">변경</span>'}${ru ? `<span class="cbp-tg w">⚡ ${ru}달 당김</span>` : ''}${O[e.r] > 1 ? '<span class="cbp-tg w">⚠ 겹침</span>' : ''}`}</div>`;
     }
     h += '</div></div>';
   }
@@ -430,11 +436,11 @@ function cbCan(s, d, X, H, k, O) { const D = { P: { [X.key]: { L: d.P[X.key].L.s
 // 지금 준비하는 (시작한) 컴백 — 기획 · 선정 창이 컨셉 · 규모를 읽는다
 function cpNow(g) { const e = g && g.cp && g.cp.L[0]; return e && e.lk ? e : null; }
 // 회사와의 사이 · 강행 피로가 재계약에 주는 몫
-function cpTrP(H) { const p = H && (H.cp || H.plc); return p ? U.clamp((p.tr || 0) * CBP.tr.k - (p.fat || 0) * 0.002, -0.09, 0.09) : 0; }
+function cpTrP(H) { const p = H && (H.cp || H.plc || H.vu && H.vu.cp); return p ? U.clamp((p.tr || 0) * CBP.tr.k - (p.fat || 0) * 0.002, -0.09, 0.09) : 0; }
 function cbNextTxt(s, g) { const p = g.cp, e = p.L[0], o = cpOff(s, g); return `${o ? `쉬는 반기 (${CB_OFF[o]}) · ` : ''}${e ? `다음 ${g.lf ? '앨범' : '컴백'} ${cpYm(e.r)} · ${albSz(e.z).name} · ${e.c || g.sig}` : `잡힌 ${g.lf ? '앨범' : '컴백'} 없음`}`; }
 // 활동 계획표 버튼: 내 회사 (그룹 탭 · 본부 탭 · 회의실) · 본부장으로 일하는 직업 창
 function cbCoRow(s, t, f) {
-  if (!['music', 'label'].includes(f) || !t.f[f] || !t.groups.some(g => coGF(g) === f && cpGOn(g) && g.cp)) return null; const w = coCeo(t, f) ? 'CEO가 정한다' : s.army ? '군 복무 중' : hasQ(s, 'cb_half') ? '회의가 잡혀 있다' : '';
+  if (!['music', 'label', 'vidol'].includes(f) || !t.f[f] || !(f === 'vidol' ? cbUnits(s, { f }).length : t.groups.some(g => coGF(g) === f && cpGOn(g) && g.cp))) return null; const w = coCeo(t, f) ? 'CEO가 정한다' : s.army ? '군 복무 중' : hasQ(s, 'cb_half') ? '회의가 잡혀 있다' : '';
   return { emo: '🗓️', t: '활동 계획표', h: '', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'cb_half', { f, re: 1 }); return ''; } };
 }
 function cbHdRow(s, id) { const t = LD_ALL.includes(id) && ldMe(s, id); return t && t.hd && cbUnits(s, { j: id }).length ? actRow({ emo: '🗓️', t: '활동 계획표', h: '', ok: !hasQ(s, 'cb_half'), btn: '열기', run: s => { fireEvent(s, 'cb_half', { j: id, re: 1 }); return ''; } }) : ''; }
@@ -450,11 +456,13 @@ function cpMad(X) { const p = X.H.cp; return Math.min(1, ((p.tr || 0) < 0 ? 0.3 
 function cpAskP(X, XS) { if (!cpElig(X, XS)) return 0; const [A, P] = cpAP(X, XS), a = CBP.ask; return U.clamp(a[0] + a[1] * A + a[2] * P + a[3] * cpMad(X), a[0], a[4]); }
 // 그 회사의 가수 모두 (자격 · 순위)
 function cpAll(s, X) {
+  if (X.kd === 'v') return vuAll(s, X); // v398
   if (X.kd === 'g') return X.t.groups.filter(g => cpGOn(g) && coGF(g) === X.f).map(g => cpGX(s, X.t, g));
   if (!X.k) return [X]; return ldGrps(s, X.k).map(g => cpX(s, g.id)).filter(Boolean);
 }
 // 같은 본부의 다른 가수들이 낼 달
 function cpMates(s, X) {
+  if (X.kd === 'v') return vuAll(s, X).filter(Y => Y.key !== X.key && Y.H.cp && vuDv(s, Y) === vuDv(s, X)).map(Y => Y.H.cp.L); // v398
   if (X.kd === 'g') { const d = dvOfK(X.t, X.f, X.key); return X.t.groups.filter(g => g !== X.o && cpGOn(g) && coGF(g) === X.f && g.cp && dvOfK(X.t, X.f, g.id) === d).map(g => g.cp.L); }
   if (!X.k) return []; const N = ldDvN(X.k) >= 2, D = s.w.C[X.k].dg || {}; return ldGrps(s, X.k).filter(g => g.id !== X.key && (!N || D[g.id] === D[X.key])).map(g => cpX(s, g.id)).filter(x => x && x.H.cp).map(x => x.H.cp.L);
 }
@@ -462,14 +470,14 @@ function cpReqs(s, X) {
   const p = X.H.cp, M = X.M, h0 = cpHf(M), O = cpOvC(cpMates(s, X)), R = [], add = (k, w, o) => R.push(Object.assign({ k, w }, o)), gap = p.lr ? M - p.lr[0] : 99, own = X.own.length, CL = cbConL(s, X), g = X.g0;
   const yr = p.d.length + p.L.filter(e => e.r < M + 12).length;
   for (const H of [h0, h0 + 6]) {
-    if (!cpCnt(p, p.L, H, 6)) { let b = null; for (const z of ['sg', 'ds']) { for (let r = H; r < H + 6 && !b; r++) if (!cpWhy(X, p, p.L, z, r) && !O[r] && !cpRush(p, p.L, { r, z })) b = { r, z, c: CL[0] }; if (b) break; } if (b) add('cb', 3 + (gap >= 10 ? 3 : 0), { H, e: b }); continue; }
+    if (!cpCnt(p, p.L, H, 6)) { let b = null; for (const z of X.zs || ['sg', 'ds']) { for (let r = H; r < H + 6 && !b; r++) if (!cpWhy(X, p, p.L, z, r) && !O[r] && !cpRush(p, p.L, { r, z })) b = { r, z, c: CL[0] }; if (b) break; } if (b) add('cb', 3 + (gap >= 10 ? 3 : 0), { H, e: b }); continue; }
     const U0 = p.L.filter(e => !e.lk && cpHf(e.r) === H); if (!U0.length) continue;
     if (!p.d.some(m => cpHf(m) === H) && !p.L.some(e => e.lk && cpHf(e.r) === H)) add('rest', p.fat || yr >= 3 ? 4 : 0.5, { H });
     for (const e of U0) {
       const L = p.L.filter(q => q !== e), c2 = CL.find(c => c !== e.c && coStkScore(s, g, c) != null), w = coFitWord(s, g, e.c), lf = X.H.lastFull, fu = lf == null ? X.mon >= 24 : s.t - lf >= 24;
       if (c2) add('c', w === '안 어울린다' || w === '나이에 안 맞는다' || cRunN(g, e.c) >= 2 ? 4 : 1, { H, m: e.r, e: { r: e.r, z: e.z, c: c2 } });
       const i = ALB_SZ.indexOf(e.z), at = z => [e.r, e.r + 1, e.r + 2, e.r - 1].find(r => cpHf(r) === H && !cpWhy(X, p, L, z, r));
-      if (e.z !== 'full' && fu && X.fans >= (X.o.f === 'band' || X.o.kind === 'band' || X.j === 'band' || X.o.lf ? 3e4 : 1e5) && !L.some(q => q.z === 'full')) { const r = at('full'); if (r != null) add('z', 3, { H, m: e.r, e: { r, z: 'full', c: e.c } }); }
+      if (X.zs) ; else if (e.z !== 'full' && fu && X.fans >= (X.o.f === 'band' || X.o.kind === 'band' || X.j === 'band' || X.o.lf ? 3e4 : 1e5) && !L.some(q => q.z === 'full')) { const r = at('full'); if (r != null) add('z', 3, { H, m: e.r, e: { r, z: 'full', c: e.c } }); }
       else if (i > 1 && own < albSz(e.z).n - 2) { const z = ALB_SZ[i - 1], r = at(z); if (r != null) add('z', 2, { H, m: e.r, e: { r, z, c: e.c } }); }
       const mv = [1, -1, 2, -2, 3].map(d => e.r + d).find(r => cpHf(r) === H && !O[r] && !cpWhy(X, p, L, e.z, r) && !cpRush(p, L, { r, z: e.z })); if (mv != null) add('r', O[e.r] ? 4 : 0.6, { H, m: e.r, e: { r: mv, z: e.z, c: e.c } });
     }
@@ -485,10 +493,11 @@ function cpReqDo(X, q) {
   p.L = L.concat(Object.assign({}, q.e, { kp })).sort((a, b) => a.r - b.r); delete p.off[q.H]; return true;
 }
 function cpItT(e) { return `${cpYm(e.r)} · ${albSz(e.z).name} · ${e.c}`; }
-function cpReqT(X, q) { const p = X.H.cp, e = q.m != null && p.L.find(z => z.r === q.m); return q.k === 'rest' ? [p.L.filter(z => !z.lk && cpHf(z.r) === q.H).map(cpItT).join(' / '), `${cpHn(q.H)} 쉬기`] : q.k === 'cb' ? [`${cpHn(q.H)} 컴백 없음`, cpItT(q.e)] : [e ? cpItT(e) : '', cpItT(q.e)]; }
+function cpReqT(X, q) { const p = X.H.cp, e = q.m != null && p.L.find(z => z.r === q.m); return q.k === 'rest' ? [p.L.filter(z => !z.lk && cpHf(z.r) === q.H).map(cpItT).join(' / '), `${cpHn(q.H)} 쉬기`] : q.k === 'cb' ? [`${cpHn(q.H)} ${X.zs ? '단체곡' : '컴백'} 없음`, cpItT(q.e)] : [e ? cpItT(e) : '', cpItT(q.e)]; }
 const CB_RN = { cb: '컴백', rest: '쉬는 기간', c: '컨셉', z: '앨범 규모', r: '나올 달' };
 // 말하는 사람: 그 팀의 실제 멤버
 function cpSpk(s, X) {
+  if (X.kd === 'v') { const z = X.L.slice().sort((a, b) => b.b - a.b)[0]; return !z ? null : z.x ? { id: z.x.id, name: coVName2(z.x) } : { id: z.r.id, name: z.r.vn || z.r.n, w: 1 }; } // v398: 구독자가 가장 많은 멤버가 말한다
   if (X.kd === 'g') { const P = coP(s, X.o.members); return P.find(x => /리더/.test(X.o.pos && X.o.pos[x.id] || '')) || P[0] || null; }
   const id = (X.o.pi || [])[0], x = id && s.people[id], r = id && s.w.P[id]; return x || (r ? { id, name: r.n, w: 1 } : null);
 }
@@ -501,7 +510,7 @@ const CB_SAY = {
 };
 // 회의 다음 달 (2월 · 8월): 업계는 본부장이 바로 정하고, 플레이어가 정하는 본부는 창으로
 function cpAskOne(s, XS, all) {
-  const C = XS.filter(X => X.kd !== 'me' && X.H.cp && !(X.kd === 'w' && X.o.ph === 'rest')).map(X => ({ X, p: cpAskP(X, all) })).filter(c => c.p > 0 && U.chance(c.p)).map(c => { const R = cpReqs(s, c.X); c.q = R.length ? U.wpick(R, z => z.w) : null; const [A, P] = cpAP(c.X, all); c.v = 0.35 * A + 0.35 * P + 0.3 * cpMad(c.X); return c; }).filter(c => c.q);
+  const C = XS.filter(X => X.kd !== 'me' && !X.me && X.H.cp && !(X.kd === 'w' && X.o.ph === 'rest')).map(X => ({ X, p: cpAskP(X, all) })).filter(c => c.p > 0 && U.chance(c.p)).map(c => { const R = cpReqs(s, c.X); c.q = R.length ? U.wpick(R, z => z.w) : null; const [A, P] = cpAP(c.X, all); c.v = 0.35 * A + 0.35 * P + 0.3 * cpMad(c.X); return c; }).filter(c => c.q);
   return C.sort((a, b) => b.v - a.v)[0] || null;
 }
 // 본부장이 알아서 (업계 · 맡긴 본부): 들어줄 가능성 → 아니면 설득 → 거절. pv 설득 실력
@@ -522,26 +531,26 @@ function cpPersLv(s, k, dv) { const c = s.w.C[k], h = ldTops(s, k, 'hd').find(id
 // 내 회사: 본부마다 한 팀, 회사 전체로 두 팀까지 (맡긴 본부의 요청도 센다)
 function cpAskCo(s, t) {
   const C = [], G = {};
-  for (const f of ['music', 'label']) {
-    if (!t.f[f]) continue; const D = {}; G[f] = t.groups.filter(g => cpGOn(g) && coGF(g) === f && g.cp).map(g => cpGX(s, t, g)); for (const X of G[f]) { const d = dvOfK(t, f, X.key); (D[d] = D[d] || []).push(X); }
+  for (const f of ['music', 'label', 'vidol']) { // v398: 버츄얼 기수도
+    if (!t.f[f]) continue; const D = {}; G[f] = f === 'vidol' ? vuCoL(s, t).filter(X => X.H.cp) : t.groups.filter(g => cpGOn(g) && coGF(g) === f && g.cp).map(g => cpGX(s, t, g)); for (const X of G[f]) { const d = dvOfK(t, f, X.id || X.key); (D[d] = D[d] || []).push(X); }
     for (const d in D) { const c = cpAskOne(s, D[d], G[f]); if (c) C.push(Object.assign(c, { d, f })); }
   }
   t.askN = [ldCal(s), Math.min(C.length, CBP.co)]; // v397: 크리에이터의 요청과 합쳐서 센다 (policy.js pvAskCo)
   for (const c of C.sort((a, b) => b.v - a.v).slice(0, CBP.co)) {
     if (!cpAuto(s, t, c.f, c.d)) { queueEv(s, 'cb_ask', 0, { key: c.X.key, q: c.q, f: c.f }, true); continue; }
     const x = dvHd(s, t, c.f, c.d), C1 = coCeo(t, c.f), T = cpReqT(c.X, c.q), r = cpAskAuto(s, c.X, c.q, G[c.f], C1 ? (y => y ? lv(y, 'pers') : 0)(ceoP(s, C1)) : x ? lv(x, 'pers') : 0);
-    addLog(s, `「${c.X.n}」${josa(c.X.n, '이가').slice(c.X.n.length)} ${josa(CB_RN[c.q.k], '을를')} 바꿔 달라고 했다. ${josa(C1 || !x ? 'CEO' : `${x.name} 본부장`, '이가')} ${r === 'ok' ? `들어줬다 (${T[1]}).` : '계획대로 하기로 했다.'}`, 'career');
+    addLog(s, `「${c.X.n}」${josa(c.X.n, '이가').slice(c.X.n.length)} ${josa(c.X.zs && c.q.k === 'cb' ? '단체곡' : CB_RN[c.q.k], '을를')} 바꿔 달라고 했다. ${josa(C1 || !x ? 'CEO' : `${x.name} 본부장`, '이가')} ${r === 'ok' ? `들어줬다 (${T[1]}).` : '계획대로 하기로 했다.'}`, 'career');
   }
 }
 E({
   id: 'cb_ask', cat: '수정 요청', tag: 'career', bg: 'meeting',
-  title: (s, d) => `${d.n} · ${CB_RN[d.q.k]}`,
+  title: (s, d) => `${d.n} · ${d.vt && d.q.k === 'cb' ? '단체곡' : CB_RN[d.q.k]}`,
   init(s, d) {
-    const X = cpX(s, d.key), ok = X && X.H.cp && (d.f ? coOn(s) && X.kd === 'g' : (t => t && t.hd && ldKey(s, d.j) === X.k)(ldMe(s, d.j))); if (!ok) { d.skip = true; return; }
+    const X = cpX(s, d.key), ok = X && X.H.cp && (d.f ? coOn(s) && (X.kd === 'g' || !!X.f) : (t => t && t.hd && ldKey(s, d.j) === X.k)(ldMe(s, d.j))); if (!ok) { d.skip = true; return; }
     d.n = X.n; d.T = cpReqT(X, d.q); const sp = cpSpk(s, X); d.sp = sp && sp.name; if (sp && !sp.w) d.x = sp.id; d.i = hashN(d.key + X.M) % 2;
-    const all = cpAll(s, X), [r, n] = cpRank(X, all); d.r = r; d.m = n; d.y = Math.floor(X.mon / 12) + 1; d.fn = X.fans; d.ov = d.q.e && cpOvC(cpMates(s, X))[d.q.e.r] ? 1 : 0;
+    const all = cpAll(s, X), [r, n] = cpRank(X, all); d.r = r; d.m = n; d.y = Math.floor(X.mon / 12) + 1; d.fn = X.fans; d.vt = X.zs ? 1 : 0; d.ov = d.q.e && cpOvC(cpMates(s, X))[d.q.e.r] ? 1 : 0;
   },
-  text: (s, d) => `${d.y}년 차 · 팬 ${fmtFans(d.fn)} · 회사 ${d.m}팀 가운데 ${d.r}위\n\n지금  ${d.T[0]}\n요청  ${d.T[1]}${d.ov ? ' · 겹침' : ''}\n\n${d.sp ? `${d.sp}: ` : ''}"${CB_SAY[d.q.k][d.i]}"`,
+  text: (s, d) => `${d.y}년 차 · ${d.vt ? '구독자' : '팬'} ${fmtFans(d.fn)} · 회사 ${d.m}${d.vt ? '기수' : '팀'} 가운데 ${d.r}위\n\n지금  ${d.T[0]}\n요청  ${d.T[1]}${d.ov ? ' · 겹침' : ''}\n\n${d.sp ? `${d.sp}: ` : ''}"${(d.vt ? VU_SAY : CB_SAY)[d.q.k][d.i]}"`,
   ch(s, d) {
     const X = cpX(s, d.key); if (!X || !X.H.cp) return [{ t: '확인', f: () => '' }]; const p = X.H.cp, V = lv(me(s), 'pers') / 100, T = CBP.tr, S1 = CBP.say, nm = `「${X.n}」`, bd = v => { const x = d.x && s.people[d.x]; if (x) bond(s, x, v); };
     return [
@@ -557,13 +566,13 @@ E({
 function cbNoteQ(s, X) {
   const p = X.H.cp, M = X.M, h0 = cpHf(M), CL = cbConL(s, X), R = [], O = cpOvC(cpMates(s, X));
   for (const H of [h0, h0 + 6]) {
-    if (!cpCnt(p, p.L, H, 6)) { for (const z of ['ds', 'sg', 'mini']) { const r = [0, 1, 2, 3, 4, 5].map(i => H + i).find(r => !cpWhy(X, p, p.L, z, r) && !O[r]); if (r != null) R.push({ k: 'cb', H, e: { r, z, c: CL[0] } }); } continue; }
+    if (!cpCnt(p, p.L, H, 6)) { for (const z of X.zs || ['ds', 'sg', 'mini']) { const r = [0, 1, 2, 3, 4, 5].map(i => H + i).find(r => !cpWhy(X, p, p.L, z, r) && !O[r]); if (r != null) R.push({ k: 'cb', H, e: { r, z, c: CL[0] } }); } continue; }
     const L0 = p.L.filter(e => !e.lk && cpHf(e.r) === H); if (!L0.length) continue;
     if (!p.d.some(m => cpHf(m) === H) && !p.L.some(e => e.lk && cpHf(e.r) === H)) R.push({ k: 'rest', H });
     for (const e of L0) {
       const L = p.L.filter(q => q !== e);
       for (const c of CL.filter(c => c !== e.c).slice(0, 3)) R.push({ k: 'c', H, m: e.r, e: { r: e.r, z: e.z, c } });
-      for (const z of ALB_SZ) if (z !== e.z) { const r = [0, 1, -1, 2].map(i => e.r + i).find(r => cpHf(r) === H && !cpWhy(X, p, L, z, r)); if (r != null) R.push({ k: 'z', H, m: e.r, e: { r, z, c: e.c } }); }
+      for (const z of X.zs || ALB_SZ) if (z !== e.z) { const r = [0, 1, -1, 2].map(i => e.r + i).find(r => cpHf(r) === H && !cpWhy(X, p, L, z, r)); if (r != null) R.push({ k: 'z', H, m: e.r, e: { r, z, c: e.c } }); }
       for (const r of [-2, -1, 1, 2].map(i => e.r + i)) if (cpHf(r) === H && !cpWhy(X, p, L, e.z, r)) R.push({ k: 'r', H, m: e.r, e: { r, z: e.z, c: e.c } });
     }
   }
@@ -571,24 +580,24 @@ function cbNoteQ(s, X) {
 }
 function cbNoteP(s, X, all, q, hd) {
   const [A, P] = cpAP(X, all), a = CBP.me, x = hd && s.people[hd], R = x ? U.clamp(x.aff / 100, 0, 1) : 0.5, O = cpOvC(cpMates(s, X)), nov = q.e && O[q.e.r] && !(q.m != null && O[q.m]) ? 1 : 0;
-  return U.clamp(a[0] + a[1] * A + a[2] * P + a[3] * R + a[4] * lv(me(s), 'pers') / 100 + (X.key === 'me:band' && bandSpec(X.o, 'say') ? BAND_SPEC_SAY : 0) - a[5] * nov, a[6], a[7]);
+  return U.clamp(a[0] + a[1] * A + a[2] * P + a[3] * R + a[4] * lv(me(s), 'pers') / 100 + (X.key === 'me:band' && bandSpec(X.o, 'say') ? BAND_SPEC_SAY : 0) - a[5] * nov - (X.zs ? 0.05 : 0), a[6], a[7]); // v398: 기수 모두의 일이라 조금 덜
 }
 E({
   id: 'cb_note', cat: '회사 소식', tag: 'career', bg: 'meeting', card: 'cbn-card', keepPop: true,
   title: (s, d) => `${cpHn(d.H)} 활동 계획`,
   init(s, d) {
-    const X = cpMeX(s, d.key); if (!X || !X.H.cp) { d.skip = true; return; } const N = X.k && ldDvN(X.k) >= 2, dv = N ? (s.w.C[X.k].dg || {})[X.key] || 0 : 0, w = X.k ? cpWhoW(s, X.k, dv) : null;
-    d.H = cpHf(X.M) + 6; d.n = X.n; d.ag = X.o.agN; d.dn = N ? ldDvNm(X.k, dv) : ''; d.hd = w && w.hd ? w.hd[0] : null; d.hn = d.hd ? ldName(s, d.hd) : ''; d.hj = d.hd && ldTops(s, X.k, 'hd').includes(d.hd) ? '본부장' : '대표';
+    const X = cpMeX(s, d.key); if (!X || !X.H.cp) { d.skip = true; return; } const N = X.k && ldDvN(X.k) >= 2, dv = N ? (s.w.C[X.k].dg || {})[X.id || X.key] || 0 : 0, w = X.k ? cpWhoW(s, X.k, dv) : null;
+    d.H = cpHf(X.M) + 6; d.n = X.n; d.ag = X.ag || X.o.agN; d.vt = X.zs ? 1 : 0; d.dn = N ? ldDvNm(X.k, dv) : ''; d.hd = w && w.hd ? w.hd[0] : null; d.hn = d.hd ? ldName(s, d.hd) : ''; d.hj = d.hd && ldTops(s, X.k, 'hd').includes(d.hd) ? '본부장' : '대표';
     const all = cpAll(s, X), [r, n] = cpRank(X, all); d.r = r; d.m = n; d.y = Math.floor(X.mon / 12) + 1; d.fn = X.fans; d.ok = cpElig(X, all) && X.H.cp.ask !== cpHf(X.M) ? 1 : 0; d.Q = cbNoteQ(s, X).map(q => Object.assign(q, { p: Math.round(cbNoteP(s, X, all, q, d.hd) * 100) / 100 }));
   },
   text(s, d) {
     const X = cpMeX(s, d.key); if (!X || !X.H.cp) return ''; const p = X.H.cp, ln = H => { const L = p.L.filter(e => cpHf(e.r) === H), dn = p.d.filter(m => cpHf(m) === H).length; return `${cpHn(H)}  ${L.length || dn ? [dn ? `발매 ${dn}번` : '', ...L.map(e => `${e.r % 12 + 1}월 ${albSz(e.z).name} · ${e.c || ''}${e.lk ? ' (제작 중)' : ''}`)].filter(Boolean).join(' / ') : `쉬는 반기 · ${CB_OFF[p.off[H]] || '활동 없음'}`}`; };
-    return `${[d.ag, d.dn, d.hn ? `${d.hn} ${d.hj}` : ''].filter(Boolean).join(' · ')}\n「${d.n}」 ${d.y}년 차 · 팬 ${fmtFans(d.fn)} · 회사 ${d.m}팀 가운데 ${d.r}위\n\n${ln(d.H - 6)}\n${ln(d.H)}`;
+    return `${[d.ag, d.dn, d.hn ? `${d.hn} ${d.hj}` : ''].filter(Boolean).join(' · ')}\n${d.vt ? `${d.n} ·` : `「${d.n}」`} ${d.y}년 차 · ${d.vt ? '구독자' : '팬'} ${fmtFans(d.fn)} · 회사 ${d.m}${d.vt ? '기수' : '팀'} 가운데 ${d.r}위\n\n${ln(d.H - 6)}\n${ln(d.H)}`;
   },
   form(s, d) {
-    const F = [{ type: 'head', label: d.ok ? '수정 요청' : '수정 요청 · 데뷔 5년 차부터 또는 회사 팬 수 상위 50%', grid: 'g4' }, { k: 'q', type: 'radio', v: '-', on: true, label: '요청하지 않는다' }]; let g = '';
-    d.Q.forEach((q, i) => { const k = q.k + '|' + (q.m || q.H); if (k !== g) { g = k; F.push({ type: 'head', label: q.k === 'cb' ? `${cpHn(q.H)} · 컴백하고 싶다` : q.k === 'rest' ? `${cpHn(q.H)} · 쉬고 싶다` : `${q.m % 12 + 1}월 컴백 · ${CB_RN[q.k]}`, grid: 'g4' }); }
-      F.push({ k: 'q', type: 'radio', v: String(i), dis: !d.ok, label: q.k === 'cb' ? `${q.e.r % 12 + 1}월 ${albSz(q.e.z).name} · ${q.e.c}` : q.k === 'rest' ? '컴백을 쉰다' : q.k === 'c' ? q.e.c : q.k === 'z' ? albSz(q.e.z).name : `${q.e.r % 12 + 1}월`, sub: d.ok ? `받아들여질 가능성 ${fmtPct(q.p)}` : '', sub2: q.k === 'z' && q.e.r !== q.m ? `${q.e.r % 12 + 1}월 발매` : '' }); });
+    const F = [{ type: 'head', label: d.ok ? '수정 요청' : `수정 요청 · 데뷔 5년 차부터 또는 회사 ${d.vt ? '구독자' : '팬 수'} 상위 50%`, grid: 'g4' }, { k: 'q', type: 'radio', v: '-', on: true, label: '요청하지 않는다' }]; let g = '';
+    d.Q.forEach((q, i) => { const k = q.k + '|' + (q.m || q.H); if (k !== g) { g = k; F.push({ type: 'head', label: q.k === 'cb' ? `${cpHn(q.H)} · ${d.vt ? '단체곡을 내고 싶다' : '컴백하고 싶다'}` : q.k === 'rest' ? `${cpHn(q.H)} · 쉬고 싶다` : `${q.m % 12 + 1}월 ${d.vt ? '단체곡' : '컴백'} · ${CB_RN[q.k]}`, grid: 'g4' }); }
+      F.push({ k: 'q', type: 'radio', v: String(i), dis: !d.ok, label: q.k === 'cb' ? `${q.e.r % 12 + 1}월 ${albSz(q.e.z).name} · ${q.e.c}` : q.k === 'rest' ? (d.vt ? '단체곡을 쉰다' : '컴백을 쉰다') : q.k === 'c' ? q.e.c : q.k === 'z' ? albSz(q.e.z).name : `${q.e.r % 12 + 1}월`, sub: d.ok ? `받아들여질 가능성 ${fmtPct(q.p)}` : '', sub2: q.k === 'z' && q.e.r !== q.m ? `${q.e.r % 12 + 1}월 발매` : '' }); });
     return F;
   },
   submitT: () => '확인',

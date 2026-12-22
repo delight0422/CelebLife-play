@@ -1545,7 +1545,7 @@ function wcoWorkMoney(s, v, sc, RS, N) {
 //   MCN 굿즈 · 개인 행사 (company.js coMcnGoods0 · co_mevent) · 버츄얼 기수 굿즈 · 3D 데뷔 · 3D 라이브 (coVGoods0 · coVActs · coVlRun)
 //   원작 판권 (드라마 · OTT · 영화 · 애니 — market.js mktVPlan이 wcoSrcPick으로 고르고, 판권료는 wcoWorkCost에서)
 //   돈만 넣는다: 인기 · 구독자 · 평판이 따라 오르는 것은 빼 두었다 (세계 총량이 바뀐다 — v355 · 14-11). 모두 세계 번호 · 그달로 정한 난수 (게임 난수의 차례를 밀지 않는다)
-const WCO_BK = { mu: '음반 · 음원', sd: '행사 · 광고 · 콘서트', sr: '연재 몫', cs: '출연료 몫', vf: '예능 몫', bc: '방송 몫', cr: '크리에이터 몫', am: '광고 영업', wk: '작품 수입', ad: '광고 몫', md: '모델 일감', ip: '판권', gd: '굿즈', ev: '개인 행사', d3: '3D 데뷔', lv: '3D 라이브' };
+const WCO_BK = { mu: '음반 · 음원', vs: '단체곡 음원', sd: '행사 · 광고 · 콘서트', sr: '연재 몫', cs: '출연료 몫', vf: '예능 몫', bc: '방송 몫', cr: '크리에이터 몫', am: '광고 영업', wk: '작품 수입', ad: '광고 몫', md: '모델 일감', ip: '판권', gd: '굿즈', ev: '개인 행사', d3: '3D 데뷔', lv: '3D 라이브' };
 //   원작을 고르는 몫 (작품 종류마다 — 첫 어림, 14-11에서 맞춤. 제작사 운영 성향 WCO_TDB.ip를 같은 분야 평균으로 나눠 곱한다) · 작가마다 남기는 판권 기록 수
 const WCO_IP = { drama: 0.3, ott: 0.3, film: 0.15, anime: 0.5, keep: 25 }; // v397: 작품 다섯 × 갈래 다섯
 //   3D 라이브 시청권 (company.js CO_VL_PRICE — 1 보통 · 2 프리미엄): 공격 투자 · 유명인 영입은 프리미엄, 그 밖은 보통. 긴축 중이면 보통
@@ -1725,7 +1725,7 @@ function wcoMoneyMonth(s, C) {
     //   버츄얼: 기수 명단 (회사 몫 sl.o.cut) + 소속 업계 버튜버 (npc.js — 계약 몫 n.cc. 조언자 검토: 명단에 없어 빠졌다)
     else if (sl.kd === 'vtuber') {
       const vi = b => (b >= 1000 ? b * VT_INC : 0) + b * 60;
-      if (typeof vrL === 'function') for (const r of vrL(s, sl.o)) if (r.st !== 2) wcoVtGet(c, r.vg, vi(mktBSubs(s, r.id) || 0), sl.o.cut || 0.5, 'bc'); // v352: 기수의 3D 제작비를 먼저 돌려받는다
+      if (typeof vrL === 'function') for (const r of vrL(s, sl.o)) if (r.st !== 2) wcoVtGet(c, r.vg, vi(mktBSubs(s, r.id) || 0) * (vuOff(s, vuRecOf(s, r)) === 'so' ? CBP.off.so : 1), sl.o.cut || 0.5, 'bc'); // v352: 기수의 3D 제작비를 먼저 돌려받는다
       for (const n of N) if (n.f === 'vtuber' && n.ph !== 'rest') for (const id of n.pi || []) wcoGet(c, vi(mktBSubs(s, id) || 0) * (n.cc || 0) / 100, true, 'bc');
     }
     else if (sl.kd === 'mcn') {
