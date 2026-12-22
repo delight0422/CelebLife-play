@@ -383,7 +383,7 @@ function srCHTML(s, k, opt) {
   if (ft) return h + infoTable(FR) + `</div>`;
   h += infoTable(R) + (typeof wcoCardHTML === 'function' ? wcoCardHTML(s, k) : '');
   if (a && tpOn(s)) {
-    const TR = s.tp.L.filter(r => r.ag === a.id && !(s.people && s.people[r.id]));
+    const TR = s.tp.L.filter(r => r.ag === a.id && tpRetOk(s, r)); // v389: 돌아온 연습생 (진짜 사람)도
     if (TR.length) h += srSec('연습생', `${TR.length}명 (여 ${TR.filter(r => r.g === '여').length} · 남 ${TR.filter(r => r.g !== '여').length})`) + `<div class="pbn-list">${TR.map(r => srPRow(s, r.id)).join('')}</div>`;
     //   v388: 트레이너는 '직원'의 트레이닝 팀 상자에 (worldco.js wcoCardHTML)
   }

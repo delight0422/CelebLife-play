@@ -999,7 +999,7 @@ function tpKidsH(s, Y) {
 // v300: 학교에 다닐 나이(19살까지)의 한국 아이가 가수의 꿈을 접으면 풀을 떠나지 않고 '그 밖'의 꿈을 가진 아이가 된다 (학교에 계속 다닌다 — 예전에는 바로 세계의 사람이 됐다)
 //   기획사 연습생이었으면 회사를 나온다 (그 자리는 비어 다른 지망생이 들어간다). 그 꿈의 특기는 그때 값 그대로 남고 더 연습하지 않는다 (tpKidsH)
 //   v302: 1~3학년이면 학과 특기 하나는 학교 수업 시간만큼 는다 (school.js schLesson — 접은 달 qt(해 × 12 + 달)부터. 접기 전 달은 꿈의 특기로 연습했다)
-function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); r.k = 'etc'; delete r.ag; delete r.am; delete r.ap; delete r.ac; r.qt = calY(s) * 12 + calM(s); }
+function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); const x = r.ret && s.people[r.id]; if (x && x.alive !== false && !x.co && !x.coT) x.job = '전 연습생'; r.k = 'etc'; delete r.ag; delete r.am; delete r.ap; delete r.ac; r.qt = calY(s) * 12 + calM(s); } // v389: 돌아온 진짜 사람 (플레이어 회사의 연습생이었던 아이)은 '전 연습생'으로 (tpLeave와 같게)
 // v294: 한 달 연습 — 내가 연습할 때와 같은 식 (person.js practice: 0.18 × base × mult × 재능 빠르기 × 나이 배율 × (1 − 레벨/한계)^1.1). 레벨은 소수 한 자리 (tpR1)
 //   v: [레벨, 한계] · p: { tal, by } — 나이 배율은 p.by로 본다 (지난 나이를 빨리 돌릴 때는 by를 그 나이에 맞춰 넘긴다)
 function wGrow(s, v, k, base, mult, p) {
@@ -1172,6 +1172,8 @@ function tpMonth(s) {
   const TR = tpTrMonth(s);
   for (let i = L.length - 1; i >= 0; i--) {
     const r = L[i], a = y - r.by;
+    //   v389: 돌아온 진짜 사람 — 세상을 떠났거나 플레이어 쪽 일 (내 회사 · 직장 팀)로 가면 풀에서 빠진다. 1월마다 자란 값을 사람에게 (tpReal)
+    if (r.ret) { const x = s.people[r.id]; if (x && (x.alive === false || x.co || x.coT)) { L.splice(i, 1); continue; } if (x && calM(s) === 0) tpReal(s, x, r); }
     // v300: 다른 꿈을 가진 아이는 19살이 지나면 떠나고 (꿈을 접지 않는다), 반년마다 자란다 (v301 tpKidsH)
     if (TP_OD[r.k]) { if (a > TP.age[r.k][1]) { tpLeave(s, r); L.splice(i, 1); } continue; }
     //   v311: 10살 아래(학교 사건의 친구로 세계에 들인 아이 — school.js kidFrC)는 꿈을 접지 않는다 (해마다 들어오는 아이처럼 10살부터 — 켄고 검수)
@@ -1196,7 +1198,8 @@ function tpCohort(s) { for (const [m, K] of tpMk()) for (const k of K) for (cons
 //   풀 기록 그대로 남긴다 — 떠날 때까지 실제로 자란 특기 · 밴드 파트까지 (뽑지 않고 정리한 후보가 풀로 돌아갈 때와 같다)
 //   v305: 연습생 · 가수 지망생으로 졸업한 사람의 진로는 대학 · 일반 취업으로 다시 (school.js schCrLeave — 켄고 검수)
 //   v311: 세계의 아이인 채로 진짜 사람이 된 친구(kp — school.js kidFrMk)는 마지막으로 풀 기록대로 맞추고 진짜 사람으로만 남는다
-function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); const p = s.people[r.id]; if (p && p.kp) { kidFrSet(p, r); delete p.kp; return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
+//   v389: 돌아온 진짜 사람 (r.ret)은 '전 연습생'으로 세계에 남는다 (세계 기록 — 마지막 풀 값을 사람에게)
+function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); const p = s.people[r.id]; if (p && p.kp) { kidFrSet(p, r); delete p.kp; return; } if (p && r.ret) { const w = tpToW(s, r); w.st = 3; w.ly = calY(s); delete w.ret; if (p.alive !== false && !p.co) p.job = '전 연습생'; if (w.hs && typeof schCrLeave === 'function') schCrLeave(r, w); return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
 // 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
 // v295: 나이에 비한 실력의 '그 나이에 흔한 실력'을 꿈마다 잰 값으로 (TP_VB — [나이, 그 나이의 평균, 해마다 느는 만큼])
 //   v297: 기획사 연습생 값(ag — 15살 50 · 2.85)은 없앴다. 동기 · 멤버를 풀에서의 순위로 옮기던 것(tpZ)에만 썼다 (오디션 tpPick은 회사 밖 지망생만 본다)
@@ -1279,7 +1282,9 @@ function tpReal(s, x, r, add) {
 }
 // 지망생을 사람으로 만든다 (지원자 'cand'). 처음 사람이 될 때 환생인지 정하고, 그 뒤로는 같은 얼굴 · 성격 · 재능 그대로
 function tpPerson(s, r, t, met) {
-  const x = tpMakeP(s, r, { rel: '업계', job: '연습생 지원자', aff: 40, met });
+  //   v389: 이미 진짜 사람 (돌아온 연습생 — 다시 맡을 때)이면 그 사람 그대로 (새로 만들면 호감 · 관계 · 만난 기록이 사라진다)
+  const x0 = s.people[r.id], x = x0 && x0.alive !== false ? x0 : tpMakeP(s, r, { rel: '업계', job: '연습생 지원자', aff: 40, met });
+  if (x === x0) x.job = '연습생 지원자';
   tpReal(s, x, r);
   // 환생으로 배운 특기 · 함께 배우는 특기(피아노 · 키보드)도 기록에 남긴다 (다음에 사람이 될 때 같게)
   for (const k in x.sk) if (!r.sk[k]) r.sk[k] = [Math.round(x.sk[k].lv * 10) / 10, x.sk[k].pot];
@@ -1316,6 +1321,38 @@ function tpSoulPre(s, r) {
   r.by = p.by; r.lk = i >= 0 ? i : p.look; r.tr = p.trait; r.tl = tpTlW(s, p.tal);
   for (const k in p.sk) if (!r.sk[k]) r.sk[k] = [Math.round(p.sk[k].lv * 10) / 10, p.sk[k].pot];
 }
+// ───── v389 (14-9): 돌려줄 때 지키기 (기획-v389.md — 사용자 2026-12-22 "좋아, 시작") ─────
+// 플레이어가 맡았던 회사를 돌려주면 연습생 · 데뷔 전 그룹 멤버는 그 회사 연습생으로 풀에 (company.js hireTrBack), 트레이너는 그 회사 트레이너로 (worldco.js wcoGive) 돌아간다 — 진짜 사람 그대로 (r.ret)
+//   풀 · 트레이너 기록에 있는 진짜 사람은 예전처럼 세계 흐름에서 빠지고 (오디션 지원자 · 학교 친구), 돌아온 사람만 그 회사 사람으로서 하는 일 (자라기 · 데뷔 · 트레이너 일 · 떠나기)에 든다
+//   그동안의 값은 기록이 주인 (풀 · 세계 기록이 자라고, 1월마다 사람에게 — tpReal · wRealSk). 다시 맡을 때 사람을 새로 만들지 않는다 (호감 · 관계 · 만난 기록 그대로)
+function tpRetOk(s, r) { const x = s.people && s.people[r.id]; return !x || !!r.ret && x.alive !== false && !x.co && !x.coT; }
+// 진짜 사람 → 연습생 풀 기록 (얼굴 · 성격 · 재능 · 특기 [레벨, 한계] · 학교 · 상 · 환생 — 사람의 지금 값 그대로). k 아이돌 · 밴드, ag 그 기획사 (없으면 회사 밖 지망생), am 들어온 달
+function tpFromP(s, x, k, ag, am, pt) {
+  const L = x.g === '여' ? LOOKS_F : LOOKS_M, i = L.indexOf(x.look), old = s.tp.L.find(r => r.id === x.id), r = old || { id: x.id, wp: U.int(0, 99) };
+  Object.assign(r, { k, g: x.g, by: x.by, n: x.name, lk: i >= 0 ? i : x.look, tr: x.trait, tl: tpTlW(s, x.tal || {}), sk: {}, so: x.soul || 0, ret: 1 });
+  for (const kk in x.sk || {}) r.sk[kk] = [Math.round(x.sk[kk].lv * 10) / 10, x.sk[kk].pot];
+  if (x.hs) r.hs = x.hs.slice(); else delete r.hs;
+  if (x.aw) r.aw = x.aw.slice(); else delete r.aw;
+  if (x.mkt && x.mkt !== 'kr') r.m = x.mkt; else delete r.m;
+  if (pt) r.pt = pt; else delete r.pt;
+  if (ag) { r.ag = ag.id; r.am = am != null ? am : s.t; } else { delete r.ag; delete r.am; }
+  delete r.ap; delete r.ac; delete r.sa;
+  if (!old) s.tp.L.push(r);
+  return r;
+}
+// 풀을 떠날 때 세계 기록으로 (데뷔 · 막내 트레이너 · 꿈을 접음). 돌아온 진짜 사람은 이미 있는 세계 기록을 고치고 (지난 일 그대로), 마지막 풀 값을 사람에게
+// 데뷔한 돌아온 진짜 사람의 직업 (업계 인물 — 그만둘 때 '은퇴'로 바뀌는 그 직업 이름)
+function tpDebP(s, r, f) { const x = r.ret && s.people[r.id]; if (x && x.alive !== false && !x.co && !x.coT && NPC_F[f]) { x.job = NPC_F[f].n; x.ind = true; } }
+function tpToW(s, r) {
+  if (!r.ret) return wFromTp(s, r);
+  const w0 = s.w && s.w.P[r.id], x = s.people[r.id];
+  let w = w0;
+  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); }
+  else w = wFromTp(s, r);
+  w.ret = 1;
+  if (x && x.alive !== false) tpReal(s, x, r);
+  return w;
+}
 // 뽑힌 사람은 풀을 떠난다
 //   v301 (켄고 검수): 고등학교(hs)는 진짜 사람에게 넘긴다 (사람이 된 뒤에 붙은 합격 · 반 — 오디션 후보 창이 11월을 넘겨 열려 있었으면)
 function tpTake(s, ids) {
@@ -1330,7 +1367,8 @@ function tpTake(s, ids) {
 //   데려간 지망생은 기록에 소속(r.ag 회사 id)과 들어간 달(r.am)을 적는다. 그 뒤로는 내 오디션에 오지 않고, 회사에서 배운다 (v295: 그 회사 트레이너 · 연습실만큼 — tpAgGrow. 예전에는 지망생의 1.3배 TP.cg)
 //   좋은 지망생은 한정돼 있으니, 내 회사에 오는 지원자는 다른 기획사와 겨룬다 (큰 회사일수록 좋은 지망생을 먼저 데려간다)
 // v285: 내가 대표로 있는 회사(회사 맡기 — 이름이 같은 기획사)는 그동안 세계의 기획사로 연습생을 데려가거나 업계 신인을 내지 않는다. 그 회사에 있던 연습생은 지망생으로 돌아간다 (tpAgMonth) (켄고 검수)
-function tpMine(s, a) { return !!(s && s.tracks && trackOn(s, 'agency') && s.tracks.agency.name === a.n); }
+//   v389: CEO로 맡은 회사만 (t.hire — worldco.js wcoMine과 같게. 내가 차린 회사가 같은 이름이면 그 세계 기획사의 연습생 · 트레이너가 멈췄다)
+function tpMine(s, a) { return !!(s && s.tracks && trackOn(s, 'agency') && s.tracks.agency.hire && s.tracks.agency.name === a.n); }
 // v298: 일본 · 미국 음악 기획사도 (그 나라 지망생을 데려가고 트레이너가 가르친다 — 업계 데뷔는 한국만, tpDebut)
 //   v353: 한국 기획사는 지금 크기 차례로 (1월 평가로 크기가 바뀌어도 큰 회사가 먼저 — 조언자. 처음 차례는 그대로) · 해외는 그 뒤에 예전 차례
 function tpAgs(s) { const L = AGENCIES.filter(a => a.kind === 'music' && !a.off && !tpMine(s, a)); return L.filter(a => a.mkt === 'kr').sort((a, b) => b.tier - a.tier).concat(L.filter(a => a.mkt !== 'kr')); }
@@ -1454,6 +1492,10 @@ const W_TC = new WeakMap();
 function wTalR(s, r) { const c = W_TC.get(r); if (c && c[0] === r.tl) return c[1]; const o = wTal(s, r); W_TC.set(r, [r.tl, o]); return o; }
 // 트레이너 일을 그만둔다 (끝난 해 y · 회사 이름 n). ret이면 은퇴한 사람이 된다
 function tpTrEnd(s, r, y, n, ret) {
+  //   v389: 돌아온 진짜 사람 (내 회사 · 직장 팀으로 가는 게 아니면) — 직업을 '은퇴' · '전 ○○ 트레이너'로
+  const x = r.ret && s.people[r.id];
+  if (x && x.alive !== false && !x.co && !x.coT) x.job = y - r.by >= TP.trr[0] ? '은퇴' : `전 ${n ? n + ' ' : ''}${trFieldN(r.tk)}`;
+  delete r.ret;
   (r.th = r.th || []).push([r.ty != null ? r.ty : y, y, n, r.tk]);
   delete r.ag; delete r.tk; delete r.ty;
   if (ret) r.st = 1;
@@ -1470,7 +1512,7 @@ function tpTrL(s, id, k, n) {
   for (const i of tpTrIds(M, k)) {
     const r = wOn(s) ? s.w.P[i] : null;
     if (!r || r.ag !== id || r.tk !== k) continue;
-    if (r.st !== 2 && !s.people[r.id]) o.push(r);
+    if (r.st !== 2 && tpRetOk(s, r)) o.push(r); // v389: 돌아온 진짜 사람은 그대로 (r.ret)
     else tpTrEnd(s, r, r.st === 2 && r.dy ? r.dy : calY(s), n || (AG[id] ? AG[id].n : ''));
   }
   if (M) tpTrSet(s, id, k, o);
@@ -1485,14 +1527,14 @@ function tpTrOf(s, id) { const o = {}; for (const k of tpTrKs(AG[id])) { const r
 // 그 회사 트레이너 분야 (음악 — 보컬 · 댄스 · 랩 · 예능, 버츄얼 — 세계 버튜버가 자라는 방송 특기 VR.sk — 사용자 2026-12-21 "연기랑 버츄얼 트레이너는 딱히 아이돌/밴드 등등 트레이너랑 다른 거 없음. 똑같은 일 하는데 대상만 다른 거임")
 function tpTrKs(a) { return a && a.kind === 'vtuber' ? VR.sk : TP.trk; }
 // 그 분야에서 일하는 트레이너 수 (세상을 떠난 사람 · 진짜 사람이 된 사람은 빼고)
-function tpTrN(s, id, k) { const M = s.tp && s.tp.at && s.tp.at[id]; return tpTrIds(M, k).filter(i => { const r = s.w.P[i]; return r && r.ag === id && r.tk === k && r.st !== 2 && !s.people[i]; }).length; }
+function tpTrN(s, id, k) { const M = s.tp && s.tp.at && s.tp.at[id]; return tpTrIds(M, k).filter(i => { const r = s.w.P[i]; return r && r.ag === id && r.tk === k && r.st !== 2 && tpRetOk(s, r); }).length; } // v389: 돌아온 진짜 사람도
 // 회사마다 분야별 배우는 사람 수 (달마다 한 번 센다 — 저장하지 않는 파일 안 변수 · T: 그 가운데 연습생)
 //   음악: 그 회사 연습생 (tpAgKs — 가진 특기만) + 그 회사 소속 업계 가수 멤버 (wSingY와 같게 — 밴드 몫이면 파트 · 보컬 · 작곡) · 버츄얼: 그 회사 기수 멤버의 방송 특기 (vrYear)
 let TP_LN = null;
 function tpLearnN(s, a, tr) {
   if (!TP_LN || TP_LN.t !== s.t || TP_LN.w !== s.w) {
     const M = {}, T = {}, add = (id, r, ks, t) => { const o = M[id] = M[id] || {}, q = T[id] = T[id] || {}; for (const k of ks) if (k && r.sk && r.sk[k]) { o[k] = (o[k] || 0) + 1; if (t) q[k] = (q[k] || 0) + 1; } };
-    if (s.tp) for (const r of s.tp.L) if (r.ag && !s.people[r.id]) add(r.ag, r, tpAgKs(r), true);
+    if (s.tp) for (const r of s.tp.L) if (r.ag && tpRetOk(s, r)) add(r.ag, r, tpAgKs(r), true); // v389: 돌아온 연습생도
     if (npcOn(s) && wOn(s)) {
       const A = {};
       for (const x of AGENCIES) if (x.kind === 'music' && !x.off) A[x.n] = x;
@@ -1617,19 +1659,24 @@ function tpTrL0(s, a) { return U.clamp(coStaffL(a.tier, 'trainer') + (typeof wco
 //   v296: 가르치던 사람이 떠났는데 남은 막내가 회사가 찾는 실력(coStaffL — 그때 온 지원자 하나의 실력)보다 trt 넘게 못 가르치면 새로 데려온다 (막내는 그대로 남는다). 아니면 막내가 이어 가르친다
 //     견준 그 실력으로 데려온다 (켄고 검수: 따로 뽑으면 막내보다 못 가르치는 사람이 와서 막내 자리만 채울 수 있었다)
 //   돌려주는 값: { 기획사 id: { 분야: 가르치는 사람 } } (tpAgGrow)
+// v389: 돌아온 진짜 사람 트레이너 (r.ret)는 1월마다 세계에서 자란 값을 사람에게 (worldco.js wcoGrow와 같게 — wRealSk)
+function tpTrReal(s, r) { if (!r.ret || calM(s) !== 0) return; const x = s.people[r.id]; if (x && x.alive !== false) wRealSk(s, x, r); }
 function tpTrMonth(s) {
   wEnsure(s); tpTrEnsure(s, true);
   const y = calY(s), o = {};
   for (const a of tpAgs(s)) {
     const T = o[a.id] = {}, em = typeof wcoEduM === 'function' ? wcoEduM(s, 'ag:' + a.id) : 1; // v351: 장기 성장형의 정기 교육
-    for (const k of TP.trk) {
+    //   v389: 기본 분야 (보컬 · 댄스 · 랩 · 예능)에 더해 그 회사에 있는 분야 모두 (플레이어가 돌려준 악기 트레이너 — 비어도 새로 뽑지는 않는다)
+    for (const k of new Set(TP.trk.concat(Object.keys(s.tp.at[a.id] || {})))) {
       const h0 = tpTrBest(tpTrIds(s.tp.at[a.id], k).map(i => s.w.P[i]).filter(r => r && r.ag === a.id && r.tk === k), k), L = tpTrL(s, a.id, k);
       for (const r of L.slice()) if (y - r.by >= TP.trr[0] && U.chance(TP.trr[1])) { tpTrEnd(s, r, y, a.n, true); L.splice(L.indexOf(r), 1); }
       tpTrSet(s, a.id, k, L);
       const L0 = L.length && h0 && !L.includes(h0) ? tpTrL0(s, a) : null;
-      if (!L.length || L0 != null && tpTeach(tpTrBest(L, k), k) < L0 - TP.trt && (typeof wcoStRoom !== 'function' || wcoStRoom(s, 'ag:' + a.id))) L.push(tpTrHire(s, a, k, L0)); // v388: 메우는 일은 한도 안에서만 (분야가 비면 늘)
+      //   v388: 메우는 일은 한도 안에서만 (분야가 비면 늘) → v389: 그 분야가 널널해지지 않고 그달 아직 뽑거나 내보내지 않았을 때만 (worldco.js wcoTrOk — 기획 ③ · 켄고 검수)
+      if (TP.trk.includes(k) && !L.length) L.push(tpTrHire(s, a, k, L0));
+      else if (TP.trk.includes(k) && L0 != null && tpTeach(tpTrBest(L, k), k) < L0 - TP.trt && (typeof wcoTrOk !== 'function' || wcoTrOk(s, a, k))) { L.push(tpTrHire(s, a, k, L0)); if (typeof wcoTrTook === 'function') wcoTrTook(s, a); }
       T[k] = tpTrBest(L, k);
-      for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) wGrow(s, r.sk[kk], kk, CO_ST_GROW, em, p); wScout(s, r, p, 1); }
+      for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) wGrow(s, r.sk[kk], kk, CO_ST_GROW, em, p); wScout(s, r, p, 1); tpTrReal(s, r); }
     }
   }
   //   v388: 버츄얼 기획사 트레이너 (세계 버튜버의 방송 특기 VR.sk — 비어도 채우지 않는다. 더 뽑는 일은 worldco.js wcoStMonth). 은퇴 · 자람은 음악과 같게
@@ -1641,7 +1688,7 @@ function tpTrMonth(s) {
       for (const r of L.slice()) if (y - r.by >= TP.trr[0] && U.chance(TP.trr[1])) { tpTrEnd(s, r, y, a.n, true); L.splice(L.indexOf(r), 1); }
       tpTrSet(s, a.id, k, L);
       if (L.length) T[k] = tpTrBest(L, k);
-      for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) wGrow(s, r.sk[kk], kk, CO_ST_GROW, em, p); wScout(s, r, p, 1); }
+      for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) wGrow(s, r.sk[kk], kk, CO_ST_GROW, em, p); wScout(s, r, p, 1); tpTrReal(s, r); }
     }
   }
   return o;
@@ -1653,17 +1700,21 @@ function tpTrMonth(s) {
 function tpTt(p) { return talFactor(p, 'edu') >= TP.tt[0]; }
 function tpTrJoin(s, r) {
   const a = r.ag && AG[r.ag], y = calY(s);
-  if (!a || !s.tp.at || tpMine(s, a) || s.people[r.id] || y - r.by < TP.tra[0] || !tpTt({ tal: tpTalR(s, r) })) return false;
+  if (!a || !s.tp.at || tpMine(s, a) || !tpRetOk(s, r) || y - r.by < TP.tra[0] || !tpTt({ tal: tpTalR(s, r) })) return false; // v389: 돌아온 진짜 사람도 (tpRetOk)
   let jn = 0, best = null;
   for (const k of TP.trk) jn += Math.max(0, tpTrL(s, a.id, k).length - 1);
   const wc = typeof wcoOn === 'function' && wcoOn(s) && s.w.C['ag:' + a.id];
-  if (jn >= TP.trj[a.tier] || (typeof wcoStRoom === 'function' && !wcoStRoom(s, 'ag:' + a.id)) || (wc && wc.hm === s.t)) return false; // v388: 한도 안에서 · 회사마다 그달 한 명 (worldco.js wcoStMonth와 같은 c.hm — 켄고 검수)
+  //   v388: 회사마다 그달 한 명 (worldco.js wcoStMonth와 같은 c.hm — 켄고 검수) · v389: 세계 회사 기록이 있으면 막내 수 한도 (TP.trj) 대신 분야 자리만 (아래 wcoTrRoom — 사용자 "한도 없이", 기획 ③)
+  if ((!wc && jn >= TP.trj[a.tier]) || (wc && wc.hm === s.t)) return false;
   for (const k of TP.trk) { const v = r.sk[teachSk(k)]; if (v && (!best || v[0] > r.sk[teachSk(best)][0])) best = k; }
   if (!best) return false;
+  //   v388: 한도 안에서 → v389: 그 분야가 널널해지지 않을 때만 (worldco.js wcoTrRoom — 한도는 없앰, 사용자 2026-12-22)
+  if (typeof wcoTrRoom === 'function' && !wcoTrRoom(s, a, best)) return false;
   tpGone(s, r);
-  const w = wFromTp(s, r);
+  const w = tpToW(s, r), x = r.ret && s.people[r.id];
   if (!w.sk.edu) w.sk.edu = [1, Math.max(1, rollPot({ tal: tpTalR(s, r) }, 'edu'))];
   tpTrPut(s, a.id, best, w, y);
+  if (x && x.alive !== false) { x.job = trFieldN(best); wRealSk(s, x, w); }
   if (wc) wc.hm = s.t;
   return true;
 }
@@ -1748,7 +1799,7 @@ function tpDebut(s, f, free) {
   const y = calY(s), L = s.tp.L;
   let M = null, o = null;
   if (f === 'band') {
-    const C = L.filter(r => r.k === 'band' && !r.ag && !s.people[r.id] && y - r.by >= TP.deb.band[0]);
+    const C = L.filter(r => r.k === 'band' && !r.ag && tpRetOk(s, r) && y - r.by >= TP.deb.band[0]); // v389: 돌아온 밴드 연습생도
     M = [];
     for (const pt of ['vocal', 'guitar', 'bass', 'drum'].concat(U.chance(0.5) ? ['keyboard'] : [])) {
       const X = C.filter(r => r.pt === pt);
@@ -1763,7 +1814,7 @@ function tpDebut(s, f, free) {
     const has = new Set((s.npc ? s.npc.L : []).filter(n => n.f === 'idolg').map(n => n.ag)), DM = {}, OV = {}, ov = id => OV[id] != null ? OV[id] : (OV[id] = typeof wcoOvMk === 'function' && wcoOvMk(s, 'ag:' + id));
     const dm = id => DM[id] != null ? DM[id] : (DM[id] = f === 'idolg' && has.has(AG[id].n) && typeof wcoTdV === 'function' ? wcoTdV(s, 'ag:' + id, 'dm', TP.deb.idol[1]) : TP.deb.idol[1]);
     //   성향 기준으로 데뷔할 팀이 없으면 예전 기준 (6개월)으로 (Codex 검수: 완성도형 · 장기 성장형만 남으면 그달 데뷔가 사라졌다 — 업계 한 해 데뷔 수는 그대로)
-    const okA = st => r => r.ag && r.k === 'idol' && !s.people[r.id] && y - r.by >= TP.deb.idol[0] && AG[r.ag] && s.t - r.am >= (st ? dm(r.ag) : TP.deb.idol[1]) && AG[r.ag].mkt === 'kr' && !tpMine(s, AG[r.ag]) && !ov(r.ag), ok = okA(true); // v388: 마케팅 팀이 모자라 일을 줄이는 기획사는 새 데뷔를 미룬다
+    const okA = st => r => r.ag && r.k === 'idol' && tpRetOk(s, r) && y - r.by >= TP.deb.idol[0] && AG[r.ag] && s.t - r.am >= (st ? dm(r.ag) : TP.deb.idol[1]) && AG[r.ag].mkt === 'kr' && !tpMine(s, AG[r.ag]) && !ov(r.ag), ok = okA(true); // v388: 마케팅 팀이 모자라 일을 줄이는 기획사는 새 데뷔를 미룬다
     if (f === 'idolg') {
       const grp = q => { const P = {}; for (const r of L) if (q(r)) (P[r.ag + r.g] = P[r.ag + r.g] || []).push(r); return Object.values(P).filter(x => x.length >= 4); };
       let C = grp(ok);
@@ -1794,7 +1845,8 @@ function tpDebut(s, f, free) {
   const ids = M.map(x => x[0].id);
   // v290: 데뷔한 사람은 풀을 떠나 세계의 사람으로 남는다 (번호 · 이름 · 얼굴 · 성격 · 재능 · 특기 그대로 — wFromTp). 업계 기록은 그 번호로 잇는다 (n.pi)
   //   v305: 재학생 · 졸업한 지 5년 안 졸업생의 데뷔는 그 학교 실적 (school.js schDebut — 학교 명성)
-  for (const x of M) { tpGone(s, x[0]); wFromTp(s, x[0]); if (typeof schDebut === 'function') schDebut(s, x[0]); }
+  //   v389: 돌아온 진짜 사람은 그 사람 그대로 (세계 기록을 고치고 마지막 풀 값을 사람에게 — tpToW) — 업계 그룹 멤버로
+  for (const x of M) { tpGone(s, x[0]); tpToW(s, x[0]); tpDebP(s, x[0], f); if (typeof schDebut === 'function') schDebut(s, x[0]); }
   s.tp.L = L.filter(r => !ids.includes(r.id));
   o.pi = ids;
   if (M.length > 1 && o.ag && o.ag !== '소속 없음' && typeof wcoAc === 'function') wcoAc(s, o.ag, 1); // v351: 카드 '최근 행보' (데뷔한 팀)
@@ -2010,10 +2062,10 @@ function npcSeeded(key, f) {
 function npcIndie(s, type) {
   if (type === 'band') return tpDebut(s, 'band', true);
   tpEnsure(s);
-  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && !s.people[r.id] && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && r.sk.compose && y - r.by >= TP.deb.band[0]);
+  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && tpRetOk(s, r) && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && r.sk.compose && y - r.by >= TP.deb.band[0]); // v389: 돌아온 밴드 연습생도
   if (!C.length) return null;
   const r = U.pick(C);
-  tpGone(s, r); wFromTp(s, r); s.tp.L = s.tp.L.filter(x => x !== r);
+  tpGone(s, r); tpToW(s, r); tpDebP(s, r, 'solo'); s.tp.L = s.tp.L.filter(x => x !== r);
   if (typeof schDebut === 'function') schDebut(s, r);
   return npcMake(s, 'solo', true, { n: r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(tpPow(s, 'band', [r]), 1, 100)), st: tpStar(s, [r]), ag: '소속 없음', pi: [r.id] });
 }
@@ -2042,7 +2094,8 @@ function npcCarry(s, ns) {
   //   v345: CEO로 맡은 회사가 있으면 물러날 때처럼 세계 회사 기록에 돌려준다 (worldco.js wcoGive — Codex 검수: 맡기 전 평판으로 돌아가고 대표 · 직원 자리가 비었다)
   //   내 회사 직원 표시도 hireEnd처럼 지운다 (Codex · 조언자: co가 남으면 다음에 그 회사를 맡을 때 남겨 둔 직원을 내보냈다)
   //   v381: 그 회사의 데뷔한 그룹도 업계 목록으로 (앨범 · 차트의 곡 그대로 — company.js hireGive. 예전에는 자녀의 세상에서 사라졌다)
-  if (typeof wcoGive === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.hire) { hireGive(s, s.tracks.agency); wcoGive(s, s.tracks.agency); if (typeof coStaff === 'function') for (const x of coStaff(s)) x.co = null; }
+  //   v389: 물러날 때와 같은 돌려주기 (company.js hireReturn — 연습생 · 트레이너 · 직원 · 사옥 보증금 · 크리에이터 소속까지). 아래 달 옮기기보다 먼저 (돌아간 연습생의 들어온 달도 함께 옮긴다)
+  if (typeof wcoGive === 'function' && typeof hireReturn === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.hire) hireReturn(s, s.tracks.agency);
   //   v381: 플레이어 레이블의 음악가도 회사를 정리할 때 (company.js coClose)처럼 소속 없이 업계로 (앨범 그대로 — label.js lbRelease)
   else if (typeof lbRelease === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.st === 'active') for (const g of (s.tracks.agency.groups || []).slice()) if (g.lf) lbRelease(s, s.tracks.agency, g, '자녀에게 넘김', true);
   //   v382: 직접 세운 회사 · 레이블의 창고 곡도 작곡가에게 (CEO로 맡은 회사는 위 wcoGive가 창고째 돌려줬다)
@@ -2437,7 +2490,7 @@ function msRecent(r, y) { const e = r.th && r.th[r.th.length - 1]; return !!e &&
 function msEnd(s, r, y, die) {
   const M = s.w.ms && s.w.ms[r.sj], i = M ? M.indexOf(r.id) : -1;
   if (i >= 0) M.splice(i, 1);
-  (r.th = r.th || []).push([r.sy, y, '', MS_J[r.sj].k, MS_J[r.sj].n]);
+  if (!(r.sy > y)) (r.th = r.th || []).push([r.sy, y, '', MS_J[r.sj].k, MS_J[r.sj].n]); // v389 (봇이 찾음): 시작 해 (20살 — msStart)가 오기 전에 그만두면 지난 일에 남기지 않는다 (시작 2054 · 끝 2053처럼 거꾸로 남았다)
   for (const k of ['sj', 'sy', 'sn', 's0']) delete r[k];
   if (!die) r.st = 1;
   //   v318 (켄고 검수): 진짜 사람이 된 스태프는 직업도 (예전엔 은퇴해도 '작곡가'로 남아 검색 · 다시 만나기에 나왔다). 세상을 떠났으면 세계 기록에도 남긴다

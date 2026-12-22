@@ -742,6 +742,8 @@ function anrSit(s, t) {
   const A = c.anr = c.anr || [];
   if (t.lead) { if (A[0]) wcoOut(s, k, A, 0, y, 'gone'); if (!A.length) A.push(null); t.seat = 2; return; }
   t.seat = 1;
+  //   v389: 정원보다 사람이 많은 팀 (플레이어가 맡았다 돌려준 회사)에 들어가면 아무도 내보내지 않는다 — 빈자리만 정리 (넘친 동안은 새로 뽑지 않는다 — worldco.js warFix)
+  if (A.filter(Boolean).length > (WAR.n[wcoSlot(k).t] || 0)) { for (let i = A.length - 1; i >= 1 && A.length > warCap(s, k); i--) if (!A[i]) A.splice(i, 1); return; }
   while (A.length > warCap(s, k)) {
     let i = A.findIndex((id, j) => j && !id); // 빈자리부터
     if (i < 0) { i = 1; for (let j = 2; j < A.length; j++) if (warLv(s, A[j]) < warLv(s, A[i])) i = j; wcoOut(s, k, A, i, y, 'gone'); }
