@@ -544,7 +544,8 @@ function leaveEmp(s, kind, why) {
   if (kind === 'translator') return tlLeave(s, why);
   const t = s.tracks[kind];
   if (kind === 'anr') anrOff(s); // v383: 고르던 곡을 마치고 팀의 자리를 비운다
-  t.st = 'ended'; t.endNote = `${t.agN} ${EMP_N[kind]} (${why})`;
+  t.st = 'ended'; t.endNote = `${t.agN} ${kind === 'marketer' ? MK_TIERS[t.tier] : EMP_N[kind]} (${why})`;
+  if (kind === 'marketer') (t.hist = t.hist || []).push(t.endNote); // v390: 마케터 경력 (예전엔 '회사 그만두기'만 적어 권고사직 · CEO로 그만둔 일이 빠졌다)
   if (t.students) for (const id of t.students) { const x = s.people[id]; if (x && x.rel === '제자') x.rel = '지인'; }
   return `${josa(t.agN, '을를')} 나왔다.`;
 }
@@ -1030,6 +1031,7 @@ function startTrainer(s, d) {
   const old = s.tracks.trainer, lead = !!d.lead;
   const t = s.tracks.trainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: d.k, months: 0, cEnd: d.months, rep: empStartRep(s, 'trainer', lead), lead, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('trainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
   for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t));
+  coMeetJob(s, 'trainer'); // v390: 들어가자마자 트레이너 팀 동료를 만난다 (마케터 · 강사처럼 — 예전엔 다음 달)
   milestone(s, `${age(s)}세에 ${ag.n} ${josa(trFieldN(d.k) + (lead ? ' 팀장' : ''), '이가')} 되었다.`);
   return `${ag.n} ${trFieldN(d.k)}${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 연습생은 ${t.students.map(id => `${s.people[id].name}(${gN(s.people[id])})`).join(', ')}.` + tag;
 }

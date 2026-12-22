@@ -1517,6 +1517,7 @@ function modelAgeAdj(a) { return a < 19 ? 2 : a < 26 ? 4 : a < 30 ? 0 : a < 35 ?
 function startModel(s, o = {}) {
   const old = s.tracks.model, ag = o.ag ? AG[o.ag] : null;
   s.tracks.model = { st: 'active', ag: o.ag || null, agN: ag ? ag.n : '', cut: o.cut != null ? o.cut : ag ? ag.cut : 0, contract: ag ? (o.months || 36) : 0, months: 0, tier: old.tier || 0, pts: old.pts || 0, jobs: old.jobs || 0, sn: old.sn, hist: old.hist || [] };
+  if (ag) coMeetJob(s, 'model'); // v390: 들어가자마자 캐스팅팀을 만난다 (예전엔 다음 달)
   if (!old.jobs && !(old.hist || []).length) milestone(s, `${age(s)}세에 모델 일을 시작했다.`);
   return ag ? `${josa(ag.n, '과와')} 모델 계약을 했다. (${yrs(s.tracks.model.contract)} · 회사 몫 ${pctN(s.tracks.model.cut)})` : '프리랜서 모델로 일을 시작했다. 일정에 모델 활동을 넣어야 일감이 들어온다.';
 }

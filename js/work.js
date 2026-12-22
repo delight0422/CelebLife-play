@@ -153,13 +153,15 @@ function coTeamRec(s, tk) {
   const [key, id] = coSplit(tk);
   if (coKindOf(key) === 'mcn' && id === 'ed') return mcnCo(s, key);
   const W = id === 'anr' && typeof warTeam === 'function' && wOn(s) ? warTeam(s, key) : null; if (W) return W;
+  //   v390: 마케팅 · 캐스팅 · 트레이너 · 학원 원장도 세계 회사의 실제 직원 (worldco.js wcoTeamRec — 팀이 비었으면 빈 팀. 지어내지 않는다)
+  const X = typeof wcoTeamRec === 'function' ? wcoTeamRec(s, tk) : null; if (X) return X;
   const b = coBase(key); if (!b || !coTeamDef(tk)) return null;
   const C = s.coTeam = s.coTeam || {};
   if (!C[tk]) C[tk] = { lead: coHire(s, tk, b.tier, 0).id, staff: coTeamDef(tk).roles.slice(1).map((r, i) => coHire(s, tk, b.tier, i + 1).id) };
   return C[tk];
 }
 //   v325: 그 팀 기록에 그 사람이 있나 (만들지 않고 본다 — npc.js wPosOk)
-function coTeamHas(s, tk, id) { const [key, t] = coSplit(tk), c = coKindOf(key) === 'mcn' && t === 'ed' ? (s.mcnCo || {})[key] : (s.coTeam || {})[tk]; return !!c && (c.lead === id || (c.staff || []).includes(id)); }
+function coTeamHas(s, tk, id) { if (typeof wcoTmOf === 'function' && wcoTmOf(s, tk)) return false; const [key, t] = coSplit(tk), c = coKindOf(key) === 'mcn' && t === 'ed' ? (s.mcnCo || {})[key] : (s.coTeam || {})[tk]; return !!c && (c.lead === id || (c.staff || []).includes(id)); } // v390: 합친 팀은 따로 만든 자리가 없다 (남은 예전 자리는 끝낸다)
 function coTeamPeople(s, tk) { const c = coTeamRec(s, tk); return c ? [c.lead].concat(c.staff).map(x => s.people[x]).filter(Boolean) : []; }
 function coStaffSorted(s, c) { return c.staff.map(x => s.people[x]).filter(Boolean).sort((a, b) => lv(b, b.coSk || 'edit') - lv(a, a.coSk || 'edit')); }
 function coTeamName(tk) { const b = coBase(tk), d = coTeamDef(tk); return b && d ? b.n + (d.n ? ' ' + d.n : '') : ''; }
@@ -216,12 +218,16 @@ function jobTeams(s, id) {
 // v177: 사람마다 배너 ({ who, t, sub } → infoTable이 배너로 그린다)
 function coTeamItems(s, tk, meSk, meLead) {
   const c = coTeamRec(s, tk); if (!c) return [];
-  const line = (p, role) => ({ who: p.id, t: `${role || p.job} ${p.name}`, sub: `${SKILLS[p.coSk || 'edit'].n} ${lvSee(s, p, p.coSk || 'edit')}` });
-  const lead = s.people[c.lead], out = [], mine = meSk ? `${SKILLS[meSk].n} ${lvi(me(s), meSk)}` : '', d = coTeamDef(tk);
+  //   v390: 합친 팀 (세계 회사의 실제 직원 — worldco.js wcoTeamRec)은 세계 직함 (마케팅 팀장 · 마케터 · 캐스팅 디렉터 · 원장 · 분야 트레이너), 내 회사 직원이면 그 일의 특기 (예전엔 coSk가 없어 '편집'으로 나왔다)
+  const W = typeof wcoTmOf === 'function' ? wcoTmOf(s, tk) : null, d = coTeamDef(tk);
+  const skOf = p => p.coSk || (p.co ? (p.co.job === 'trainer' ? teachSk(p.co.k) : { mkt: 'biz', cast: 'scout', anr: 'scout' }[p.co.job]) : null) || (d && d.roles[0][1]) || 'edit';
+  const wRole = (p, lead) => !W ? '' : W.seat === 'tr' ? (p.co ? trFieldN(p.co.k) : p.job) : W.seat === 'ceo' ? d.roles[0][0] : W.seat === 'mk' ? (lead && (c.staff.length || meSk) ? '마케팅 팀장' : '마케터') : WCO_J.hh.n; // 캐스팅: 세계 회사 카드와 같게 모두 캐스팅 디렉터 (켄고 검수)
+  const line = (p, role) => ({ who: p.id, t: `${role || wRole(p, p.id === c.lead) || p.job} ${p.name}`, sub: `${SKILLS[skOf(p)].n} ${lvSee(s, p, skOf(p))}` });
+  const lead = s.people[c.lead], out = [], mine = meSk ? `${SKILLS[meSk].n} ${lvi(me(s), meSk)}` : '';
   if (meSk && meLead) out.push({ who: s.me, t: '팀장 나', sub: mine });
   if (lead) out.push(line(lead, meSk && meLead ? `선임 ${d.roles[1] ? d.roles[1][0] : d.ex || lead.job}` : ''));
   if (meSk && !meLead) out.push({ who: s.me, t: '나', sub: mine });
-  for (const p of coStaffSorted(s, c)) out.push(line(p));
+  for (const p of (W ? c.staff.map(x => s.people[x]).filter(Boolean) : coStaffSorted(s, c))) out.push(line(p)); // 합친 팀은 이미 잘하는 차례
   return out;
 }
 // 함께 일하게 되면 팀 사람들이 인간관계(동료)에 들어온다. 스트리머는 MCN 편집팀의 담당 편집자만 만난다 (mcnMonth)

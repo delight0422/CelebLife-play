@@ -1326,6 +1326,9 @@ function tpSoulPre(s, r) {
 //   풀 · 트레이너 기록에 있는 진짜 사람은 예전처럼 세계 흐름에서 빠지고 (오디션 지원자 · 학교 친구), 돌아온 사람만 그 회사 사람으로서 하는 일 (자라기 · 데뷔 · 트레이너 일 · 떠나기)에 든다
 //   그동안의 값은 기록이 주인 (풀 · 세계 기록이 자라고, 1월마다 사람에게 — tpReal · wRealSk). 다시 맡을 때 사람을 새로 만들지 않는다 (호감 · 관계 · 만난 기록 그대로)
 function tpRetOk(s, r) { const x = s.people && s.people[r.id]; return !x || !!r.ret && x.alive !== false && !x.co && !x.coT; }
+// v390: 세계 트레이너 (s.tp.at)로 남아 있어도 되나 — 진짜 사람이면 그 회사 트레이너 팀 동료로 만났거나 (x.coT) 플레이어가 돌려준 사람 (r.ret)만. 내 회사 · 다른 직장 팀이면 끝 (연습생은 위 tpRetOk 그대로)
+//   봇이 찾음: 그 밖의 진짜 사람 (가족 · 지인 등)은 예전처럼 세계의 일을 끝낸다 (진짜 사람의 일은 게임이 맡는다)
+function tpTrOk(s, r) { const x = s.people && s.people[r.id]; return !x || (x.alive !== false && !x.co && (x.coT ? x.coT === r.ag + '#tr' : !!r.ret)); }
 // 진짜 사람 → 연습생 풀 기록 (얼굴 · 성격 · 재능 · 특기 [레벨, 한계] · 학교 · 상 · 환생 — 사람의 지금 값 그대로). k 아이돌 · 밴드, ag 그 기획사 (없으면 회사 밖 지망생), am 들어온 달
 function tpFromP(s, x, k, ag, am, pt) {
   const L = x.g === '여' ? LOOKS_F : LOOKS_M, i = L.indexOf(x.look), old = s.tp.L.find(r => r.id === x.id), r = old || { id: x.id, wp: U.int(0, 99) };
@@ -1493,7 +1496,8 @@ function wTalR(s, r) { const c = W_TC.get(r); if (c && c[0] === r.tl) return c[1
 // 트레이너 일을 그만둔다 (끝난 해 y · 회사 이름 n). ret이면 은퇴한 사람이 된다
 function tpTrEnd(s, r, y, n, ret) {
   //   v389: 돌아온 진짜 사람 (내 회사 · 직장 팀으로 가는 게 아니면) — 직업을 '은퇴' · '전 ○○ 트레이너'로
-  const x = r.ret && s.people[r.id];
+  const x = s.people[r.id]; // v390: 직장 동료로 만난 트레이너도 (예전엔 돌아온 사람 r.ret만)
+  if (x && x.coT === r.ag + '#tr') x.coT = null;
   if (x && x.alive !== false && !x.co && !x.coT) x.job = y - r.by >= TP.trr[0] ? '은퇴' : `전 ${n ? n + ' ' : ''}${trFieldN(r.tk)}`;
   delete r.ret;
   (r.th = r.th || []).push([r.ty != null ? r.ty : y, y, n, r.tk]);
@@ -1512,7 +1516,7 @@ function tpTrL(s, id, k, n) {
   for (const i of tpTrIds(M, k)) {
     const r = wOn(s) ? s.w.P[i] : null;
     if (!r || r.ag !== id || r.tk !== k) continue;
-    if (r.st !== 2 && tpRetOk(s, r)) o.push(r); // v389: 돌아온 진짜 사람은 그대로 (r.ret)
+    if (r.st !== 2 && tpTrOk(s, r)) o.push(r); // v389: 돌아온 진짜 사람은 그대로 (r.ret) · v390: 직장 동료로 만난 사람도 (tpTrOk)
     else tpTrEnd(s, r, r.st === 2 && r.dy ? r.dy : calY(s), n || (AG[id] ? AG[id].n : ''));
   }
   if (M) tpTrSet(s, id, k, o);
@@ -1527,7 +1531,7 @@ function tpTrOf(s, id) { const o = {}; for (const k of tpTrKs(AG[id])) { const r
 // 그 회사 트레이너 분야 (음악 — 보컬 · 댄스 · 랩 · 예능, 버츄얼 — 세계 버튜버가 자라는 방송 특기 VR.sk — 사용자 2026-12-21 "연기랑 버츄얼 트레이너는 딱히 아이돌/밴드 등등 트레이너랑 다른 거 없음. 똑같은 일 하는데 대상만 다른 거임")
 function tpTrKs(a) { return a && a.kind === 'vtuber' ? VR.sk : TP.trk; }
 // 그 분야에서 일하는 트레이너 수 (세상을 떠난 사람 · 진짜 사람이 된 사람은 빼고)
-function tpTrN(s, id, k) { const M = s.tp && s.tp.at && s.tp.at[id]; return tpTrIds(M, k).filter(i => { const r = s.w.P[i]; return r && r.ag === id && r.tk === k && r.st !== 2 && tpRetOk(s, r); }).length; } // v389: 돌아온 진짜 사람도
+function tpTrN(s, id, k) { const M = s.tp && s.tp.at && s.tp.at[id], n = tpTrIds(M, k).filter(i => { const r = s.w.P[i]; return r && r.ag === id && r.tk === k && r.st !== 2 && tpTrOk(s, r); }).length; return n + (n && typeof wcoMeTr === 'function' && wcoMeTr(s, id, k) ? 1 : 0); } // v390: 트레이너인 플레이어도 일손 (그 분야에 세계 트레이너가 있을 때만 — 기획 ②) // v389: 돌아온 진짜 사람도
 // 회사마다 분야별 배우는 사람 수 (달마다 한 번 센다 — 저장하지 않는 파일 안 변수 · T: 그 가운데 연습생)
 //   음악: 그 회사 연습생 (tpAgKs — 가진 특기만) + 그 회사 소속 업계 가수 멤버 (wSingY와 같게 — 밴드 몫이면 파트 · 보컬 · 작곡) · 버츄얼: 그 회사 기수 멤버의 방송 특기 (vrYear)
 let TP_LN = null;
@@ -1660,7 +1664,7 @@ function tpTrL0(s, a) { return U.clamp(coStaffL(a.tier, 'trainer') + (typeof wco
 //     견준 그 실력으로 데려온다 (켄고 검수: 따로 뽑으면 막내보다 못 가르치는 사람이 와서 막내 자리만 채울 수 있었다)
 //   돌려주는 값: { 기획사 id: { 분야: 가르치는 사람 } } (tpAgGrow)
 // v389: 돌아온 진짜 사람 트레이너 (r.ret)는 1월마다 세계에서 자란 값을 사람에게 (worldco.js wcoGrow와 같게 — wRealSk)
-function tpTrReal(s, r) { if (!r.ret || calM(s) !== 0) return; const x = s.people[r.id]; if (x && x.alive !== false) wRealSk(s, x, r); }
+function tpTrReal(s, r) { if (calM(s) !== 0) return; const x = s.people[r.id]; if (x && x.alive !== false) wRealSk(s, x, r); } // v390: 직장 동료로 만난 트레이너도 (예전엔 r.ret만)
 function tpTrMonth(s) {
   wEnsure(s); tpTrEnsure(s, true);
   const y = calY(s), o = {};

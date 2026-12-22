@@ -1020,7 +1020,7 @@ const CO_CLOSE = {
   trainer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '일자리를 잃었다.'; },
   anr: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '일자리를 잃었다.'; },
   acttrainer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '일자리를 잃었다.'; },
-  marketer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); (t.hist = t.hist || []).push(t.endNote); return '일자리를 잃었다.'; },
+  marketer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '일자리를 잃었다.'; }, // v390: 경력은 leaveEmp가 적는다
   translator: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '프리랜서 번역가로 돌아갔다.'; }, // v250 (leaveEmp → translator.js tlLeave)
   producer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '프리랜서 프로듀서로 일을 이어 간다.'; },
   editor: (s, t, n) => { t.hist = (t.hist || []).concat(`${n} 편집팀 (회사 폐업)`); Object.assign(t, { mode: 'free', agN: '', lead: false, mcn: null }); return '프리랜서 편집자로 돌아갔다.'; },

@@ -1470,6 +1470,7 @@ function coStaffFromW(s, t, r, job, k, f) {
   for (const kk of coJobKs(job, k, f)) if (!has(x, kk) && SKILLS[kk]) { learnSkill(s, x, kk, 1); Object.assign(x.sk[kk], { lv: 1, best: 1, pot: Math.max(1, rollPot(x, kk)) }); }
   if (job === 'prod') coCm(x);
   x.co = { room: 1, f: f && t.f[f] ? f : job === 'edit' || job === 'mfind' ? 'mcn' : job === 'pd' ? (t.f.video ? 'video' : 'anime') : 'music', role: 'cand', job, k: k || null, sal: coStaffSal(job, f, coWLv(r, job, k)) };
+  x.coT = null; // v390: 그 회사 직장 팀 동료로 만났던 사람 — 이제 내 회사 직원 (worldco.js wcoTake가 다른 회사 팀 사람은 데려오지 않는다)
   return x;
 }
 // 뽑힌 세계 사람: 하던 일(스태프 · 학원 강사 · 기획사 트레이너)을 그만두고 이제 일하는 사람. 스태프 빈자리는 세계가 다음 해에 채운다 (msFill)
@@ -1526,6 +1527,7 @@ function coStaffOfW(s, t, r, k, f) {
     for (const kk in r.sk || {}) { const v = r.sk[kk]; if (!has(x, kk)) learnSkill(s, x, kk, v[0]); Object.assign(x.sk[kk], { lv: v[0], best: v[0], pot: Math.max(v[0], v[1]) }); }
   }
   x.co = { room: 1, f: f && t.f[f] ? f : 'music', role: 'cand', job: 'trainer', k, sal: coStaffSal('trainer', f, teachLv(x, k)) };
+  x.coT = null; // v390: 트레이너 팀 동료로 만났던 사람
   return x;
 }
 function coStaffLine(x) {

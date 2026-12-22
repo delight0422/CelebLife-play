@@ -119,7 +119,8 @@ function mkApplySc(s) { return mkScore(s) + (uniDone(s) ? 4 : 0) + empExpBonus(s
 // v207: 해외 쪽 회사는 외국어도 본다 (CO_FOCUS.mk)
 function mkApplyP(s, key) { const c = coByKey(key); return audP(coFocus(s, 'mk', c.con, mkApplySc(s)), MK_THR[c.tier]); }
 // v206: 회사마다 따로. v207: 댄스팀 · 대학을 뺀 모든 회사 (기획사 · 버츄얼 아이돌 기획사 · 배우 소속사 · 모델 에이전시 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사 · 학원 · 인강 회사). 같은 회사는 반년 뒤 다시
-function mkCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && MK_K[a.kind]).map(a => a.id).concat(coKeysOf('prod'), coKeysOf('ani'), coKeysOf('vo'), coKeysOf('tu')); }
+//   v390: 소형 학원은 빼고 (원장 혼자 운영 — 세계 회사에 마케터 자리가 없다. 사용자 2026-12-22 "소형 학원 마케터는 불가능")
+function mkCoKeys() { return AGENCIES.filter(a => a.mkt === 'kr' && MK_K[a.kind]).map(a => a.id).concat(coKeysOf('prod'), coKeysOf('ani'), coKeysOf('vo'), coKeysOf('tu').filter(k => { const c = coByKey(k); return !(c && c.kind === 'acad' && c.tier <= 1); })); }
 for (const key of mkCoKeys()) JOB_APPLY.push({
   id: 'marketer_' + key, coKey: key, pos: '마케팅팀 채용', trk: 'marketer', g: '📣 마케터', get n() { return `${coByKey(key).n} 마케팅팀 채용`; }, get tag() { const c = coByKey(key); return `${TIER_N[c.tier]} · 월급 ${fmtWon(Math.round(MK_SAL[0] * MK_AGM[c.tier]) * 1e4)}부터`; },
   show: s => !mkOn(s) && age(s) >= 20,
@@ -146,7 +147,7 @@ function mkStart(s, d) {
   coMeetJob(s, 'marketer');
   const boss = coTeamPeople(s, c.team + '#mk')[0];
   milestone(s, `${age(s)}세에 ${c.n} 마케팅팀에 들어갔다.`);
-  return `${c.n} 마케팅팀에 입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.${boss ? ` 팀장은 ${boss.name}.` : ''}` + tag;
+  return `${c.n} 마케팅팀에 입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.${boss && t.tier < 4 ? ` 팀장은 ${boss.name}.` : ''}` + tag; // v390 (켄고 검수): 내가 팀장급이면 그 사람은 선임
 }
 NEGO.marketer = empNego('marketer', mkStart);
 
@@ -183,7 +184,7 @@ CAREERS.marketer = {
     return [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[mkKind(t)] || '회사'}) 마케팅팀`], ['자리', MK_TIERS[t.tier]], ['월급', fmtWon(t.sal)], ['내 실력', ['biz', 'script', 'study', 'scout'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ['업무 평가', `${Math.round(t.rep)}`], ['성과', `${t.pts}`], ['시장 이해도', `${Math.round(t.mi)}`],
       { h: `맡은 ${K.unit}`, items: t.groups.map(g => `${mkGN(t, g)} (${g.kind}) · ${K.fN} ${fmtFans(g.f)} · 타겟 ${g.tgt} · 대표 ${K.cN} '${g.sig}' · ${K.mood} ${mkMood(g.mood)}`) }];
   },
-  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { t.st = 'ended'; t.endNote = `${t.agN} ${MK_TIERS[t.tier]} (퇴사)`; t.hist.push(t.endNote); return `${josa(t.agN, '을를')} 그만뒀다.`; } }] : []; },
+  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'marketer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; }, // v390: 다른 퇴사 (권고사직 · 폐업 · CEO로)와 같은 길
   monthly(s, t) { mkMonth(s, t); },
 };
 
@@ -196,14 +197,15 @@ function mkMonth(s, t) {
   //   v368: 런칭으로 셋째가 생기면 (예전 저장은 넷 · 다섯도) 가장 오래 맡은 곳을 팀 동료에게 넘긴다 — 컴백 · 광고를 하고 있는 곳은 빼고 (여론 대응 창이 떠 있는 달은 넘기지 않는다)
   //     조언자 확인: 컴백 일정이 거의 늘 잡혀 있어 '하던 일이 없을 때'만 넘기면 셋을 몇 해씩 맡았다. 넘긴 뒤 컴백 · 광고가 가리키는 번호를 당긴다
   if (t.groups.length > MK_MAX && !hasQ(s, 'mk_issue') && !(s.pending && /^mk_/.test(s.pending.id))) {
-    const c = coByKey(t.ag), q = c && typeof coTeamPeople === 'function' ? coTeamPeople(s, c.team + '#mk').filter(x => x.id !== s.me)[1] : null;
-    for (let k = 0; k < 5 && t.groups.length > MK_MAX; k++) {
+    //   v390: 팀은 세계 회사의 실제 마케팅 팀 (몇 명이든) — 팀원이 있으면 팀원, 없으면 팀장. 아무도 없으면 넘기지 않는다 (지어낸 동료에게 넘기지 않게)
+    const c = coByKey(t.ag), Q = c && typeof coTeamPeople === 'function' ? coTeamPeople(s, c.team + '#mk').filter(x => x.id !== s.me) : [], q = Q[1] || Q[0] || null;
+    for (let k = 0; q && k < 5 && t.groups.length > MK_MAX; k++) {
       const i = t.groups.findIndex((g, gi) => !(t.cb && t.cb.gi === gi) && !(t.ad && t.ad.gi === gi));
       if (i < 0) break;
       const g = t.groups.splice(i, 1)[0];
       if (t.cb && t.cb.gi > i) t.cb.gi--;
       if (t.ad && t.ad.gi > i) t.ad.gi--;
-      addLog(s, `회사 일정: ${mkGN(t, g)} 담당을 ${q ? `팀 동료 ${q.name}에게` : '팀 동료에게'} 넘겼다.`, 'career');
+      addLog(s, `회사 일정: ${mkGN(t, g)} 담당을 팀 동료 ${q.name}에게 넘겼다.`, 'career');
     }
   }
   const n = slotsOn(s, 'c_marketer'), p = me(s), sc = mkScore(s), K = mkK(t);
