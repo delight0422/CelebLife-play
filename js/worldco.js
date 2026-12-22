@@ -988,7 +988,11 @@ function wcoTake(s, n) {
   if (!c) return null;
   const y = calY(s), o = { k, r: c.r, y0: c.y0 };
   delete c.lz; // v389 (켄고 검수): 너무 널널한 달 수는 맡기 전 것을 이어 세지 않는다 (돌려준 첫 달에 바로 내보내지 않게)
-  for (const b of LD_DV) for (const g of [b + '2', b + '3']) delete c[g]; // v393: 다른 본부 팀장도. 본부장은 세계 기록에 남아 있다 (내 회사 본부는 v394)
+  for (const b of LD_DV) for (const g of [b + '2', b + '3']) delete c[g]; // v393: 다른 본부 팀장도
+  //   v394: 본부장 [기록, 맡은 해, 본부] · 그룹의 본부 (lead.js dvTake)
+  o.dn = wcoDvN(wcoSlot(k)); o.dg = Object.assign({}, c.dg || {});
+  o.hds = WCO_HD.map(g => { const r = c[g] && s.w.P[c[g]], x = r && s.people[r.id]; if (!r) return null; const e = [r, r.ps ? r.ps[0] : y, r.dv || 0], ok = wcoAlive(s, r.id) && !(x && (x.co || !wcoTmHere(s, k, x))); wcoOut(s, k, c, g, y, ok ? 'move' : 'take'); return ok ? e : null; }).filter(Boolean);
+  delete c.dg;
   delete c.vc; delete c.trl; // v391: 팀장 자리 찾기 · 트레이닝 팀장 (돌려주면 다시 정한다 — lead.js)
   for (const x of ['dl', 'br', 't0', 'tm']) if (c[x] != null) o[x] = c[x]; // v357: 1월 평가 기록도 내 회사로 (company.js hireMake)
   //   v347: 그 회사의 실제 돈 · 이월결손금 (company.js hireMake — 맡은 동안은 내 회사 장부가 돈다. 아직 안 낸 법인세 · 배당할 돈은 내 회사가 따로 셈한다)
@@ -1074,6 +1078,7 @@ function wcoGive(s, t) {
     if (due > 0) c.tx = due; else delete c.tx;
     delete c.nw; delete c.tk;
   }
+  dvGive(s, k, t, y); // v394: 본부장부터 (남는 사람은 하던 팀으로 — lead.js)
   for (const [seat, job] of WCO_SJ) {
     if (!wcoSeatsOf(sl).includes(seat)) continue;
     //   v389: 세계 기록이 없던 직원도 (진짜 사람 — wReg가 만든다. 예전에는 빠져 연결만 끊겼다) · 다른 자리 (ps) · 업계 명단 (sj)에 든 사람은 빼고

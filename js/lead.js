@@ -751,3 +751,128 @@ for (const kind of LD_ALL) {
   if (O.picks) C.picks = (s, t) => on(t) ? [] : O.picks.call(C, s, t);
   if (O.autoList) C.autoList = (s, t) => on(t) ? [{ ic: '🏛️', n: '본부 운영', eff: `다음 본부 회의 ${Math.max(0, (t.hr || s.t) - s.t)}개월 뒤` }] : O.autoList.call(C, s, t);
 }
+// ───── v394: 내 회사 본부 (기획-v392.md ② "v394 설계") ─────
+// 사용자 (2026-12-22): "아이돌들은 각 '본부'에 배정하고, 팀들도 각각을 '본부'에 배정해서 해당 본부의 팀들이 그 본부 그룹들을 관리하는 식으로 … 내 회사는 알아서 하되 본부 이름은 내 마음대로 지을 수 있도록"
+//   t.f[f].dvs [{ id, n 이름, hd 본부장 (직원 번호 · 없으면 null) }] · t.f[f].dvg { 그룹 번호 · 'me:band': 본부 } · 사무실 R.dv · 본부장 x.co.hdv (하던 팀에서 빠진다 — company.js coStaff), 앉기 전 월급 x.co.sal0
+//   본부가 하나도 없으면 아래 함수들이 모두 '없음' (1배 · 모든 팀)을 돌려줘 v393과 똑같다
+//   그 본부의 일 (마케팅 · 공연 기획)은 그 본부 사무실이, 없으면 본부 없는 사무실이, 그것도 없으면 아무 사무실이 / A&R이 남긴 곡은 그 본부 가수부터 / 그 분야 트레이너가 본부 사무실에 있으면 그 본부 그룹은 그 사람들이
+const DV = { max: 6, nm: 12, sal: 1.3, a: 0.12, biz: 0.6 }; // 본부 수 · 이름 길이 · 본부장 월급 · 효과 (1 + a × (사업 60% + 하던 일 40%)²)
+const DV_TM = ['mkt', 'anr', 'live', 'pd', 'trainer']; // 본부에 넣는 팀 (인사팀은 회사 전체)
+function dvF(t, f) { const F = t && t.f && t.f[f]; return F && F.dvs && F.dvs.length ? F : null; }
+function dvBy(t, f, id) { const F = id ? dvF(t, f) : null; return F ? F.dvs.find(d => d.id === id) || null : null; }
+function dvOfK(t, f, key) { const F = dvF(t, f), v = F && F.dvg && F.dvg[key]; return v && dvBy(t, f, v) ? v : ''; }
+function dvOfR(t, f, R) { return R && R.dv && dvBy(t, f, R.dv) ? R.dv : ''; }
+function dvOfX(t, f, x) { const R = dvF(t, f) && x.co && x.co.rm ? coTmRooms(t, f, x.co.job).find(z => z.id === x.co.rm) : null; return dvOfR(t, f, R); }
+// 그 일을 맡을 수 있는 팀 (on: 사람이 있는 팀들)
+function dvTeams(t, f, on, key) {
+  if (!dvF(t, f)) return on;
+  const d = dvOfK(t, f, key), A = d ? on.filter(y => dvOfR(t, f, y.R) === d) : []; if (A.length) return A;
+  const B = on.filter(y => !dvOfR(t, f, y.R)); return B.length ? B : on;
+}
+// 그 본부 그룹을 가르치는 트레이너들 { L 사람들, n 배우는 사람 수, dv }. 그 본부 사무실에 그 분야가 없으면 본부 없는 트레이너 (그것도 없으면 모두)
+function dvTrPool(s, t, f, k, dv) {
+  const L = coStaff(s, 'trainer', f).filter(x => x.co.k === k), own = d => L.filter(x => dvOfX(t, f, x) === d), a = dv ? own(dv) : [], M = (CO_TRN && CO_TRN.t === t && CO_TRN.m === s.t ? CO_TRN : coTrLearnMap(s, t)).M, q = f + ':' + k;
+  //   켄고 검수: 본부 없는 트레이너가 없으면 나머지 (연습생 · 트레이너 없는 본부)는 본부 트레이너들이 사람 수대로 나눠 가르친다 — 그만큼 바쁘다
+  const b = own(''), rest = (M[q] || 0) - dvF(t, f).dvs.reduce((p, d) => p + (own(d.id).length ? M[q + ':' + d.id] || 0 : 0), 0);
+  if (a.length) return { L: a, n: (M[q + ':' + dv] || 0) + (b.length ? 0 : Math.ceil(rest * a.length / L.length)), dv };
+  return { L: b.length ? b : L, n: b.length ? rest : M[q] || 0, dv: '' };
+}
+// 본부장
+function dvHd(s, t, f, id) { const d = dvBy(t, f, id), x = d && d.hd && s.people[d.hd]; return x && x.alive !== false && x.co && x.co.hdv === d.id && (t.staff || []).includes(x.id) ? x : null; }
+function dvHdV(x) { return DV.biz * lv(x, 'biz') + (1 - DV.biz) * coHeadLv(x); }
+function dvM(s, t, f, id) { const x = id ? dvHd(s, t, f, id) : null; if (!x) return 1; const v = dvHdV(x) / 100; return 1 + DV.a * v * v; }
+function dvHdLine(s, x) { const k = { mkt: 'biz', trainer: x.co.k, anr: 'compose', live: 'direct', pd: 'script', cast: 'scout', sign: 'pers' }[x.co.job]; return [...new Set(['biz', k])].filter(z => z && SKILLS[z] && has(x, z)).map(z => `${SKILLS[z].n} ${lvi(x, z)}`).concat(`월급 ${fmtWon(x.co.sal)}`).join(' · '); }
+function dvJobN(x) { return x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job]; }
+function dvHdOff(s, t, x) { if (!x || !x.co || !x.co.hdv) return; delete x.co.hdv; x.co.sal = x.co.sal0 != null ? Math.max(x.co.sal0, Math.round(x.co.sal / DV.sal / 1e4) * 1e4) : x.co.sal; delete x.co.sal0; x.job = dvJobN(x); if (coBldB(t, coUnitB(t, x))) coSeatAuto(s, t, x); coTmHeads(s, t, coStaffF(t, x), x.co.job); }
+function dvHdSet(s, t, f, d, x) {
+  const o = d.hd && s.people[d.hd]; if (o && o !== x) dvHdOff(s, t, o); d.hd = null; if (!x) return;
+  for (const e of t.f[f].dvs) if (e.hd === x.id) e.hd = null; // 다른 본부에서 옮겨 온다
+  if (!x.co.hdv) { x.co.sal0 = x.co.sal; x.co.sal = Math.round(x.co.sal * DV.sal / 1e4) * 1e4; }
+  x.co.hdv = d.id; d.hd = x.id; x.job = '본부장'; if (coSeatOf(x)) coSeatSet(x, null); coTmHeads(s, t, f, x.co.job);
+}
+// 달마다 · 화면을 열 때: 떠난 본부장 · 없어진 그룹 · 다른 용도가 된 사무실을 정리한다
+function dvFix(s, t, f) {
+  const F = t.f[f]; if (!F) return;
+  for (const x of coP(s, t.staff)) if (x.co.hdv && coStaffF(t, x) === f) { const d = dvBy(t, f, x.co.hdv); if (!d || d.hd !== x.id) dvHdOff(s, t, x); }
+  if (!F.dvs) return;
+  for (const d of F.dvs) if (d.hd && !dvHd(s, t, f, d.id)) d.hd = null;
+  let W0 = null; const WI = () => W0 || (W0 = f === 'video' || f === 'anime' ? coTmItems(s, t, f, 'mkt') : []); // 제작사는 만드는 작품
+  for (const k in F.dvg || {}) if (!dvBy(t, f, F.dvg[k]) || k !== 'me:band' && !t.groups.some(g => g.id === k) && !WI().some(it => it.k === k)) delete F.dvg[k];
+  const B = coBldB(t, coBld(t, f)); if (B) for (const R of B.rooms) if (R.dv && (!R.tf || R.tf === f) && (!DV_TM.includes(R.team) || !coFields(t).some(x => dvBy(t, x, R.dv)))) delete R.dv;
+  if (!F.dvs.length) { delete F.dvs; delete F.dvg; }
+}
+//   번호는 그룹 전체에서 하나씩 (같은 사옥을 쓰는 자회사와 겹치지 않게)
+function dvNew(t, f, n) { const F = t.f[f]; F.dvs = F.dvs || []; const id = 'd' + (t.dvN = (t.dvN || 0) + 1), d = { id, n: n || `제${F.dvs.length + 1}본부`, hd: null }; F.dvs.push(d); return d; }
+function dvDel(s, t, f, id) {
+  const F = t.f[f], d = dvBy(t, f, id); if (!d) return ''; dvHdSet(s, t, f, d, null);
+  F.dvs = F.dvs.filter(x => x !== d); dvFix(s, t, f); return `${josa(d.n, '을를')} 없앴다.`;
+}
+// 고르는 칸 (ui.js change): g 그룹 · r 사무실 · h 본부장. id 'f|열쇠'
+function dvPick(what, id, v) {
+  if (!S || S.ended || !coOn(S)) return; const t = coT(S), i = id.indexOf('|'), f = id.slice(0, i), k = id.slice(i + 1), F = dvF(t, f); if (!F || coCeo(t, f) || S.army) { renderPanel(); return; }
+  if (what === 'g') { if (v) (F.dvg = F.dvg || {})[k] = v; else if (F.dvg) delete F.dvg[k]; }
+  else if (what === 'r') { const R = DV_TM.flatMap(j => coTmRooms(t, f, j)).find(z => z.id === k); if (R) { if (v) R.dv = v; else delete R.dv; } }
+  else { const d = dvBy(t, f, k), x = v ? S.people[v] : null; if (d && (!v || x && x.co && (t.staff || []).includes(x.id) && coStaffF(t, x) === f)) { dvHdSet(S, t, f, d, x); if (x) toast(`${josa(x.name, '이가')} ${d.n} 본부장이 되었다.`); } }
+  dvFix(S, t, f); coTmSync(S, t, f); save(S); renderPanel(); render();
+}
+E({
+  id: 'co_dv_nm', cat: '회사', tag: 'career',
+  title: (s, d) => d.id ? '본부 이름 바꾸기' : '본부 만들기',
+  cond: s => coOn(s),
+  init(s, d) { const t = coT(s); if (!t.f[d.f] || d.id && !dvBy(t, d.f, d.id)) d.skip = true; },
+  text: () => '',
+  form: (s, d) => { const t = coT(s), F = t.f[d.f]; return [{ k: 'name', label: '본부 이름', value: d.id ? dvBy(t, d.f, d.id).n : `제${((F.dvs || []).length) + 1}본부`, max: DV.nm }]; },
+  submitT: (s, d) => d && d.id ? '바꾸기' : '만들기', cancel: () => '', cancelT: () => '그만두기',
+  submit(s, d, v) {
+    const t = coT(s), F = t.f[d.f], n = String(v.name || '').trim().slice(0, DV.nm); if (!n) return { err: '본부 이름을 적어 주세요' };
+    if ((F.dvs || []).some(x => x.id !== d.id && x.n === n)) return { err: '같은 이름의 본부가 있어요' };
+    if (d.id) { const o = dvBy(t, d.f, d.id), a = o.n; o.n = n; return { log: a === n ? '' : `${a}의 이름을 ${josa(n, '으로')} 바꿨다.` }; }
+    if ((F.dvs || []).length >= DV.max) return { err: `본부는 ${DV.max}개까지 만들 수 있어요` };
+    dvNew(t, d.f, n); return { log: `「${coFName(t, d.f)}」에 ${josa(n, '을를')} 만들었다.` };
+  },
+});
+// 회사 창 '🏛️ 본부' 탭: 본부마다 상자 (본부장 · 그룹 · 사무실마다 고르는 칸), 넣지 않은 것은 '본부 없음'
+function dvTab(s, t, f) {
+  dvFix(s, t, f);
+  const F = dvF(t, f), ro = !!coCeo(t, f) || !!s.army, D = F ? F.dvs : [], L0 = [['', '본부 없음']].concat(D.map(d => [d.id, d.n]));
+  const G = coGroupsF(t, f).filter(g => !g.proj).map(g => ({ k: g.id, n: g.name, h: g.debuted ? `${g.kind === 'vt' ? '구독자' : '팬'} ${fmtFans(g.kind === 'vt' ? coVSubs(s, g) : coGFans(g))}` : '데뷔 준비 중' })).concat(f === 'label' && typeof bandLb === 'function' && bandLb(s) && s.tracks.band.b ? [{ k: 'me:band', n: s.tracks.band.b.name, h: `팬 ${fmtFans(s.tracks.band.b.f || 0)}` }] : []);
+  const R = DV_TM.flatMap(j => coTmRooms(t, f, j).map(x => ({ x, j, y: coTmPlan(s, t, f, j).T.find(z => z.rid === x.id) })));
+  const C = coStaff(s, null, f).filter(x => coTeamOf(x.co.job) && CO_TEAM_ORD.includes(coTeamOf(x.co.job))).sort((a, b) => dvHdV(b) - dvHdV(a)), mk = a => { const r = { ok: !ro, btn: a.btn, run: a.run }; if (a.confirm) r.confirm = a.confirm; return r; };
+  const gr = (g, d) => actRow({ emo: '🎤', t: g.n, h: g.h, opts: F ? [{ sel: 'codvg', id: `${f}|${g.k}`, L: L0, cur: d, ok: !ro }] : [] });
+  const rr = (r, d) => { const y = r.y || { L: [] }; return actRow({ emo: CO_JOB_IC[r.j] || '🏋️', t: coTmN(t, f, r.j, r.x.id), h: `${y.H ? `팀장 ${y.H.name} · ` : ''}${y.L.length}명${coTmOver(r.j, y) ? ` · ${CO_OV_W}` : ''}`, opts: F ? [{ sel: 'codvr', id: `${f}|${r.x.id}`, L: L0, cur: d, ok: !ro }] : [] }); };
+  const box = (k, n, sub, body) => { const o = UI.openGroups[k] !== false; return `<div class="sr-tm${o ? '' : ' shut'}"><div class="sr-tm-h tog" data-grp="${k}">${o ? '▾' : '▸'} ${U.esc(n)} <span class="n">${sub}</span></div>${o ? body : ''}</div>`; };
+  const two = (d, A, B) => `<div class="dv-col"><div>${A.length ? A.map(g => gr(g, d)).join('') : `<p class="sr-p muted">${f === 'video' || f === 'anime' ? '' : f === 'mcn' ? '' : '그룹 없음'}</p>`}</div><div>${B.length ? B.map(r => rr(r, d)).join('') : '<p class="sr-p muted">사무실 없음</p>'}</div></div>`;
+  let h = `<div class="sec-h">본부 <span class="n">${D.length}개</span></div>`;
+  for (const d of D) {
+    const x = dvHd(s, t, f, d.id), A = G.filter(g => dvOfK(t, f, g.k) === d.id), B = R.filter(r => dvOfR(t, f, r.x) === d.id), LL = [['', '없음']].concat((x && !C.includes(x) ? [x] : []).concat(C).map(z => [z.id, `${z.name} · ${z.co.hdv && z !== x ? `${(dvBy(t, f, z.co.hdv) || {}).n} 본부장` : dvJobN(z)} · 사업 ${has(z, 'biz') ? lvi(z, 'biz') : 0}`]));
+    const hd = Object.assign(x ? { who: x.id } : { emo: '🏛️' }, { t: x ? `본부장 ${x.name}` : '본부장', h: x ? dvHdLine(s, x) : '비어 있음', opts: [{ sel: 'codvh', id: `${f}|${d.id}`, L: LL, cur: x ? x.id : '', ok: !ro }, mk({ btn: '이름 바꾸기', run: s => { fireEvent(s, 'co_dv_nm', { f, id: d.id }); return ''; } }), mk({ btn: '없애기', confirm: `${josa(d.n, '을를')} 없앨까요?`, run: s => dvDel(s, coT(s), f, d.id) })] });
+    h += box(`dv:${f}:${d.id}`, `🏛️ ${d.n}`, `${f === 'music' || f === 'vidol' || f === 'label' ? `${coGrpWord(t)} ${A.length} · ` : ''}팀 ${B.length}`, actRow(hd) + two(d.id, A, B));
+  }
+  if (F) { const A = G.filter(g => !dvOfK(t, f, g.k)), B = R.filter(r => !dvOfR(t, f, r.x)); if (A.length || B.length) h += box(`dv:${f}:0`, '본부 없음', `${A.length + B.length}`, two('', A, B)); }
+  if (D.length < DV.max) h += actRow({ emo: '＋', t: '본부 만들기', ok: !ro, btn: '만들기', run: s => { fireEvent(s, 'co_dv_nm', { f }); return ''; } });
+  return h;
+}
+// 업계 회사를 CEO로 맡을 때 (company.js hireMake): 그 회사 본부장이 직원으로 (pt 0 — 사옥을 짓기 전), 본부 · 그룹 · (본부가 하나면) 사무실도 (pt 1)
+function dvTake(s, t, f, ws, pt) {
+  if (!ws || !ws.hds) return;
+  if (!pt) { for (const e of ws.hds) { if (!wcoAlive(s, e[0].id)) continue; const x = coStaffFromW(s, t, e[0], 'mkt', null, f); coWHired(s, x); Object.assign(x.co, { role: 'staff', since: s.t - Math.max(1, (calY(s) - e[1]) * 12), f }); x.job = CO_JOBS.mkt; t.staff.push(x.id); e[3] = x.id; } return; }
+  const n = Math.max(ws.dn || 0, ws.hds.length ? 1 : 0), D = []; for (let i = 1; i <= n; i++) D.push(dvNew(t, f, `제${i}본부`));
+  for (const e of ws.hds) { const x = s.people[e[3]]; let d = D[(e[2] || 0) - 1]; if (!d || d.hd) d = D.find(z => !z.hd); if (x && d) dvHdSet(s, t, f, d, x); }
+  if (n >= 2) { const F = t.f[f]; F.dvg = F.dvg || {}; for (const g of t.groups) { const v = g.wo && ws.dg && ws.dg[g.wo]; if (v && D[v - 1]) F.dvg[g.id] = D[v - 1].id; } }
+  else if (n === 1) for (const j of DV_TM) for (const R of coTmRooms(t, f, j)) R.dv = D[0].id;
+}
+// 물러날 때 (worldco.js wcoGive): 본부장은 그 회사 본부장으로 남고 (자리 수까지 — 앞 본부부터), 넘는 사람은 하던 팀으로. 그룹의 본부도 그대로
+function dvGive(s, k, t, y) {
+  const f = t.main, F = t.f && t.f[f], c = s.w.C[k], S = ldSlots(k, 'hd'), n = wcoDvN(wcoSlot(k)), D = F && F.dvs || []; if (!F) return;
+  const G = t.gw || {}; if (n >= 2) { c.dg = {}; for (const g in F.dvg || {}) { const i = D.findIndex(d => d.id === F.dvg[g]); if (G[g] && i >= 0 && i < n) c.dg[G[g]] = i + 1; } }
+  const hn = wcoHdN(wcoSlot(k));
+  //   켄고 검수: 본부 차례가 아니라 앉은 본부장부터 자리 수까지 (앞 본부가 비었어도 뒤 본부장이 남는다)
+  const U = new Set(); D.forEach((d, i) => { const x = dvHd(s, t, f, d.id), g = x ? S.slice(0, hn).find(z => !c[z]) : null, r = g ? wReg(s, x) : null; if (!r || r.ps || r.sj) return; wcoSit(s, k, g, r, y); if (n >= 2) { const v = i < n && !U.has(i + 1) ? i + 1 : [1, 2, 3].find(z => z <= n && !U.has(z)); r.dv = v; U.add(v); } });
+  for (const x of coP(s, t.staff)) if (x.co.hdv) { const r = s.w.P[x.id]; if (!(r && r.ps && r.ps[4] === k)) dvHdOff(s, t, x); }
+}
+// 백과사전 (회사 대표 — ui.js)
+const DV_SD = [
+  ['본부', '회사 창 본부 탭에서 만든다 (회사마다 여섯까지, 이름은 마음대로). 그룹과 팀 사무실을 본부에 넣으면 그 본부의 팀이 그 본부 그룹을 맡는다. 본부에 그 팀이 없으면 본부 없는 팀이 맡는다. 인사팀은 회사 전체를 맡는다'],
+  ['본부마다 하는 일', '마케팅 팀과 공연 기획 팀은 본부 그룹만 맡아 업무 과중도 따로 본다. A&R 팀이 남긴 곡은 본부 가수의 창고에 먼저 들어간다. 본부 사무실에 그 분야 트레이너가 있으면 본부 그룹은 그 트레이너에게 배운다. 연습생은 본부 없는 트레이너에게 배운다'],
+  ['본부장', '직원 가운데 한 명을 고른다. 하던 팀에서 빠지고 (방 자리도 쓰지 않는다) 월급이 1.3배가 된다. 사업 실력과 하던 일의 실력이 높을수록 그 본부 팀들의 실력이 갈수록 크게 오른다 (100이면 12%)'],
+];

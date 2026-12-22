@@ -244,7 +244,10 @@ function stkRun(s, B, o, now) {
     for (const d of R.kept) { d.id = ++B.seq; d.at = now; d.g = ''; const g = o.to && o.to(d); if (g === '') d.bump = now; else if (g) coStkPlace(s, B, d, gs.filter(y => y.id === g), lk, M, now, o.back); B.songs.push(d); }
     for (const [d, w, p] of R.out) o.back(d, w, p);
   }
-  for (const z of B.songs.filter(z => !z.g && z.bump !== now && !lk.has(z.id)).sort((a, b) => b.v - a.v)) coStkPlace(s, B, z, gs, lk, M, now, o.back);
+  for (const z of B.songs.filter(z => !z.g && z.bump !== now && !lk.has(z.id)).sort((a, b) => b.v - a.v)) {
+    const G = z.dv && o.dvG ? o.dvG(z.dv) : null; if (G && G.length && coStkPlace(s, B, z, G, lk, M, now, o.back)) continue; // v394: 본부 A&R 팀이 남긴 곡은 그 본부 가수부터 (company.js coStkRun)
+    coStkPlace(s, B, z, gs, lk, M, now, o.back);
+  }
   if (orph.size) drop(z => orph.has(z) && !z.g && !lk.has(z.id) && now - z.at >= STK_UN_AGE);
   //   미배정은 5곡까지 — 회의에 빌려 간 미배정 곡도 센다 (켄고 검수). 넘치면 회의에 없는 곡 가운데 값이 낮은 곡부터 돌려보낸다
   const unL = B.songs.filter(z => !z.g && lk.has(z.id)).length, un = B.songs.filter(z => !z.g && !lk.has(z.id)).sort((a, b) => b.v - a.v);

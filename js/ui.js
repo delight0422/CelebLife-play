@@ -1082,7 +1082,7 @@ function g2PplSub(s, x) {
   if (c.kind === 'cr' && x.yt) return `${mcnCrName(x)} · 구독자 ${fmtFans(x.yt.subs)}`;
   const ks = (c.job ? coStKs(x) : coSkillsOf(x)).slice().sort((a, k) => lv(x, k) - lv(x, a)).slice(0, c.job ? 2 : 3).map(k => `${SKILLS[k].n} ${lvi(x, k)}`);
   //   v387: 트레이너는 직업 바로 뒤에 그 분야 배우는 사람 수 (줄 끝은 잘리므로)
-  const tl = c.job === 'trainer' && c.role !== 'cand' && typeof coTrLearnN === 'function' ? [`배우는 사람 ${coTrLearnN(s, coT(s), coStaffF(coT(s), x), c.k)}명`] : [];
+  const tl = c.job === 'trainer' && !c.hdv && c.role !== 'cand' && typeof coTrLearnX === 'function' ? [`배우는 사람 ${coTrLearnX(s, coT(s), coStaffF(coT(s), x), x)}명`] : [];
   return (c.job ? [coStaffN(x)] : []).concat(tl, ks, c.job === 'cast' && typeof coFdKs === 'function' && coFdKs(coStaffF(coT(s), x)) ? [coFdN(x)] : []).join(' · '); // v386: 캐스팅 디렉터는 끝에 담당 분야
 }
 // 사람 · 그룹 한 줄 (그룹은 얼굴을 겹쳐 한 줄로). pre = 아랫글 앞에 붙일 말 (데려오기 목록의 '지금 있는 방')
@@ -1093,7 +1093,7 @@ function g2UnitRow(s, t, u, btn, pre) {
     return `<div class="rw-r pp grp"><span class="rw-faces">${P.slice(0, 4).map(x => g2Face(x)).join('')}</span><span class="rw-tx"><b>${g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}</b><small>${U.esc(pre + u.what + st)}</small></span>${btn}</div>`;
   }
   const x = u.u;
-  return `<div class="rw-r pp"><button type="button" class="rw-who" data-pinfo="${x.id}">${g2Face(x)}<span class="rw-tx"><b>${U.esc(x.name)}${x.co.worry ? '<i class="rw-tg">고민 중</i>' : ''}${x.co.job === 'trainer' && x.co.role !== 'cand' && typeof coTrOver === 'function' && coTrOver(s, t, coStaffF(t, x), x.co.k) ? `<i class="rw-tg">${CO_OV_W}</i>` : ''}</b><small>${U.esc(pre + (u.sub || g2PplSub(s, x)))}</small></span></button>${btn}</div>`;
+  return `<div class="rw-r pp"><button type="button" class="rw-who" data-pinfo="${x.id}">${g2Face(x)}<span class="rw-tx"><b>${U.esc(x.name)}${x.co.worry ? '<i class="rw-tg">고민 중</i>' : ''}${x.co.job === 'trainer' && x.co.role !== 'cand' && typeof coTrOver === 'function' && !x.co.hdv && coTrOver(s, t, coStaffF(t, x), x.co.k, x) ? `<i class="rw-tg">${CO_OV_W}</i>` : ''}</b><small>${U.esc(pre + (u.sub || g2PplSub(s, x)))}</small></span></button>${btn}</div>`;
 }
 // 할 일 한 줄: 그림 · 이름 · 값 줄 · 버튼. 지금 할 일(now)은 노란 테두리 + '이번 달', 못 하는 것은 흐리게 (누르면 까닭)
 // 누를 일은 UI.cra에 모아 둔다 (data-cract). a.sub = 미리 지은 값 줄, a.offBtn = 못 할 때 버튼 글, a.panel = 회사 창 열기
@@ -3020,6 +3020,7 @@ function dictCareerHTML(s) {
         if (CAREER_REQ[c.id]) h += dxBox('📋 시작하는 법', CAREER_REQ[c.id], dxGoHTML(s, c.id));
         if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD); // v357 (company.js)
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 직원 · 시설', CO_SD); // v366 (company.js)
+        if (c.id === 'agency' && typeof DV_SD !== 'undefined') h += dxBox('🏛️ 내 회사의 본부', DV_SD); // v394 (lead.js)
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
@@ -4581,6 +4582,7 @@ document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilt
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }
+  { const D = e.target.dataset || {}; for (const k of ['codvg', 'codvr', 'codvh']) if (D[k] != null) { dvPick(k.slice(4), D[k], e.target.value); return; } } // v394: 본부 탭 (lead.js)
   if (e.target.dataset && e.target.dataset.cofd != null) { coFdPick(e.target.dataset.cofd, e.target.value); return; } // v386: 캐스팅 디렉터 담당 분야
   if (e.target.classList && e.target.classList.contains('tbl-sel') && UI.tblT) { const r = UI.tblT.rows[+(e.target.closest('tr') || { dataset: {} }).dataset.ti], c = r && r.cells[e.target.dataset.col]; if (c) c[0] = e.target.selectedOptions[0].textContent; } // v383: 고른 값으로 정렬되게
   // v373: 곡 선정 회의에서 앨범 규모를 바꾸면 편곡 · 작사 외주비 값도 그 규모 값으로 바꾼다 (data-fees)
