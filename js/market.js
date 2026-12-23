@@ -1574,7 +1574,7 @@ function mktBMcnMove(s, r, R) {
   let u = R() * W.reduce((p, x) => p + x, 0), i = 0;
   while (i < C.length - 1 && (u -= W[i]) >= 0) i++;
   const a = C[i];
-  r.yc[4] = a.id;
+  if (r.yc[4] !== a.id) delete r.ed; /* v405: 지난 회사의 편집자 */ r.yc[4] = a.id;
   if (typeof wcoAc === 'function') wcoAc(s, 'ag:' + a.id, 0);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.mcn !== 'me') x.yt.mcn = a.id;
@@ -1627,7 +1627,7 @@ function mktBYear(s, y) {
     if (x && x.alive === false) continue;
     // 내 MCN에서도 특기는 자란다. 계약 중 구독자와 이적은 회사에서만 처리한다.
     if (x && x.co) {
-      delete r.pac; // v397: 업계 MCN에서 쌓은 방침 몫은 끝났다
+      delete r.pac; delete r.edm; delete r.ed; // v397: 업계 MCN에서 쌓은 방침 몫은 끝났다 · v405: 편집도
       if (x.co.kind === 'cr') mktBCrTrain(s, r, x);
       if (x.yt && x.yt.subs != null) r.sb = Math.round(x.yt.subs);
       continue;
@@ -1641,7 +1641,8 @@ function mktBYear(s, y) {
     //   방송 특기 · 편집이 자란다 (소속사 버튜버와 같은 빠르기 — vrYear). 진짜 사람도 자란 값 그대로
     mktBCrTrain(s, r, x);
     if (r.sb == null) mktBEnsureSb(s, r);
-    const [gm, sh] = pvYearCr(r); r.sb = mktBStep(s, id, r.sb, mktBCrTg(s, r), a, vt, y, gm); // v397 (policy.js)
+    //   v397 (policy.js) · v405: 편집 몫만큼 목표가 높다 (edteam.js edTg). 플레이어가 편집을 맡은 달 (r.edm)은 이미 달마다 자랐다
+    const pm = Math.min(12, r.edm || 0), [gm, sh, ed] = pvYearCr(r, pm), b0 = r.sb; delete r.edm; r.sb = mktBStep(s, id, b0, edTg(r, mktBCrTg(s, r), ed), a, vt, y, gm); if (pm) { r.sb = Math.round(b0 + (r.sb - b0) * (12 - pm) / 12); edJump(s, id, b0, r.sb); }
     if (x && x.yt && !x.yt.gone) { x.yt.subs = r.sb; x.yt.peak = Math.max(x.yt.peak || 0, r.sb); }
     pvPairYear(s, r, sh, R); // v397: 합방 기획 — 같은 MCN의 실제 한 사람과
     mktBMcnMove(s, r, R);

@@ -84,7 +84,7 @@ const SK_FREE = ['study', 'en', 'jp'], SK_LOSE = { warn: 24, gone: 36 };
 const SK_JOB = {
   idol: (s, t) => ['vocal', 'rap', 'dance', 'variety', t.part], band: (s, t) => ['vocal', 'compose', 'lyric', t.b && t.b.my], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric', 'variety'], player: (s, t) => [t.inst, 'compose'], dancer: ['dance'],
   actor: ['acting', 'variety'], model: ['acting'], voice: ['acting'], variety: ['variety', 'acting'], youtube: (s, t) => ['edit', 'variety'].concat(YT_SK[t.cat] || []), vidol: (s, t) => ['variety', 'vocal', 'rap', 'dance'].concat(YT_SK[t.cat] || []),
-  composer: ['compose', 'lyric', 'piano', 'keyboard', 'guitar'], lyricist: ['lyric', 'compose'], producer: ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'], anr: ['scout', 'compose', 'lyric'],
+  composer: ['compose', 'lyric', 'piano', 'keyboard', 'guitar'], lyricist: ['lyric', 'compose'], producer: (s, t) => ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'].concat(t.mode === 'in' ? ['pers'] : []), anr: ['scout', 'compose', 'lyric'],
   trainer: (s, t) => ['edu', 'scout', teachSk(t.k || 'vocal')], acttrainer: ['edu', 'scout', 'acting'], marketer: ['biz', 'script', 'scout'], prof: (s, t) => ['edu'].concat((PF_DEPTS[t.dept] || { sk: [] }).sk), tutor: ['edu', 'script', 'variety'],
   editor: ['edit', 'direct'], director: ['direct', 'script', 'edit', 'edu'], writer: ['script', 'direct'], translator: SK_FREE, adir: ['direct', 'art'], animator: ['art', 'direct'], illust: ['art', 'direct', 'biz'], webtoon: ['art', 'script', 'direct'], webnovel: ['script', 'direct'], agency: (s, t) => ['biz', 'pers', 'scout'].concat(...coFields(t).map(f => SK_CO[f] ? SK_CO[f]() : [])),
 };

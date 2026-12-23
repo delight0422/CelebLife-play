@@ -8,7 +8,7 @@
 //   크리에이터의 한 해 셈 (market.js mktBYear)은 달마다 쌓은 r.pac [느는 구독자 배수의 합, 달 수, 합방 방침인 달 수]로 — 소속이 없던 달은 1배
 const PV_K = {
   act: { n: '배우', who: '배우', F: [['m', '활동', [['dr', '드라마'], ['fi', '영화'], ['ot', 'OTT'], ['st', '쉬며 연기 공부']]]], d: { m: 'dr' } },
-  cr: { n: '크리에이터', who: '크리에이터', F: [['m', '방침', [['gr', '채널 키우기'], ['ad', '광고 영업'], ['gd', '굿즈와 팬 행사'], ['co', '합방 기획']]]], d: { m: 'gr' } },
+  cr: { n: '크리에이터', who: '크리에이터', F: [['m', '방침', [['gr', '빠른 영상 업로드'], ['ad', '광고 영업'], ['gd', '굿즈와 팬 행사'], ['co', '합방 기획']]]], d: { m: 'gr' } },
   wr: { n: '작가', who: '작가', F: [['tm', '연재 시기', [['go', '바로 연재'], ['re', '쉬며 준비']]], ['g', '장르', [['td', '유행 따라'], ['sm', '해 온 장르'], ['nw', '새 시도']]], ['p', '연재처', [['up', '큰 플랫폼 도전'], ['ft', '맞는 크기']]], ['ip', '완결작 판권', [['v', '영상화 판권 영업'], ['t', '웹툰화'], ['f', '해외 번역']]]], d: { tm: 'go', g: 'td', p: 'ft', ip: 'f' } },
   pd: { n: '제작', F: [['g', '장르', [['td', '유행 따라'], ['nw', '독창적 시도'], ['fx', '하나 고정']]], ['tm', '투자하는 시간', [['s', '짧게'], ['n', '보통'], ['l', '길게']]], ['b', '제작비', [['lo', '아끼기'], ['n', '보통'], ['hi', '크게']]]], d: { g: 'td', tm: 'n', b: 'n' }, yr: 1 },
   mc: { n: '영입', F: [['r', '영입 방향', [['yg', '떠오르는 신인 여럿'], ['bg', '이미 큰 크리에이터 한둘']]]], d: { r: 'yg' } },
@@ -71,7 +71,7 @@ function pvFit(s, X, C) {
   }
   if (X.kd === 'cr') {
     const n = X.fans, mates = C.n || 1;
-    return { m: { gr: n < 5e4 ? 3 : 1.2, ad: lack ? 3 : n >= 2e4 ? 1.8 : 0.4, gd: n >= 5e4 ? 2.6 : 0.2, co: mates < 2 ? 0 : n >= 3e4 && n < 2e5 ? (mates > 3 ? 2.8 : 2.2) : 0.6 } };
+    return { m: { gr: C.gq != null && C.gq <= 0 ? 0 : n < 5e4 ? 3 : 1.2, /* v405: 회사가 정할 때는 편집자 수만큼만 (edteam.js edGq — 직접 고를 때는 제한 없음) */ ad: lack ? 3 : n >= 2e4 ? 1.8 : 0.4, gd: n >= 5e4 ? 2.6 : 0.2, co: mates < 2 ? 0 : n >= 3e4 && n < 2e5 ? (mates > 3 ? 2.8 : 2.2) : 0.6 } };
   }
   if (X.kd === 'wr') {
     const D = pvLastWd(X), flop = !!(D.a && D.b && D.a[0] < D.b[0] * 0.6), up = C.rk != null && C.rk < 0.4, nov = X.j ? X.j === 'webnovel' : X.o.f === 'webnovel', ip = { v: D.big ? 2.5 : 1, f: D.big ? 1.6 : 1.2 }; if (nov) ip.t = 1.6;
@@ -118,7 +118,7 @@ function pvUnit(s, XS, who, seed) {
 // 추천이 보는 곁의 형편: 같은 회사 크리에이터 수 · 작가의 자리 (0~1) · 만드는 작품 수
 function pvCtx(s, XS) {
   const n = XS.filter(X => X.kd === 'cr').length;
-  return X => X.kd === 'cr' ? { n } : X.kd === 'wr' && !X.j ? (L => ({ rk: L.filter(o => o !== X.o && ((o.pop || 1) + mktWSk(s, o)) > ((X.o.pop || 1) + mktWSk(s, X.o))).length / Math.max(1, L.length - 1) }))(npcList(s, X.o.f)) : X.kd === 'pd' ? (X.k ? { busy: s.w.mk && s.w.mk.V ? s.w.mk.V.filter(v => !v.o && v.sk == null && v.cn === X.ag).length : 0, cap: 1 + wcoSlot(X.k).t * (wcoSlot(X.k).kd === 'ani' ? 0.5 : 1) } : (O => ({ busy: O.n, cap: O.cap }))(coPdMap(s, coT(s), X.f))) : {};
+  return X => X.kd === 'cr' ? { n, gq: edGq(s, X) } : X.kd === 'wr' && !X.j ? (L => ({ rk: L.filter(o => o !== X.o && ((o.pop || 1) + mktWSk(s, o)) > ((X.o.pop || 1) + mktWSk(s, X.o))).length / Math.max(1, L.length - 1) }))(npcList(s, X.o.f)) : X.kd === 'pd' ? (X.k ? { busy: s.w.mk && s.w.mk.V ? s.w.mk.V.filter(v => !v.o && v.sk == null && v.cn === X.ag).length : 0, cap: 1 + wcoSlot(X.k).t * (wcoSlot(X.k).kd === 'ani' ? 0.5 : 1) } : (O => ({ busy: O.n, cap: O.cap }))(coPdMap(s, coT(s), X.f))) : {};
 }
 
 // ── ④ 달마다 (game.js tick — 새해의 유행 · 명단이 바뀐 뒤, 직업 · 회사 · 업계의 한 달보다 먼저) ──
@@ -134,15 +134,16 @@ function pvOpen(s) {
     if (M % 6 === 1 && kd !== 'pd') pvAskW(s, k, L.filter(X => X.kd !== 'mc'), j);
   }
   if (coOn(s)) { const t = coT(s); for (const f of ['mcn', 'video', 'anime']) if (t.f[f]) pvOpenCo(s, t, f); if (M % 6 === 1 && t.f.mcn) pvAskCo(s, t); }
+  edOpen(s); // v405: 편집자 배정 · 이달의 편집 몫 (edteam.js)
   npcSeeded(`${s.w.id}:plm:${M}`, () => pvMonth(s));
 }
 // 방침이 달마다 하는 일: 크리에이터의 한 해 셈을 쌓고, 공부하는 배우는 연기가 자란다 (촬영이 없는 달 — 업계 사람이 자라는 셈 그대로: npc.js wGrow)
 function pvMonth(s) {
-  for (const id of s.w.yc || []) { const r = s.w.P[id]; if (!r || !r.plc || !r.plc.v) continue; const a = r.pac = r.pac || [0, 0, 0]; a[0] = Math.round((a[0] + pvM(r, 'gr')) * 100) / 100; a[1]++; if (r.plc.v.m === 'co') a[2]++; }
+  for (const id of s.w.yc || []) { const r = s.w.P[id]; if (!r || !r.plc || !r.plc.v) continue; const a = r.pac = r.pac || [0, 0, 0]; a[0] = Math.round((a[0] + pvM(r, 'gr')) * 100) / 100; a[1]++; if (r.plc.v.m === 'co') a[2]++; if (ED_M[id]) a[3] = Math.round(((a[3] || 0) + ED_M[id]) * 1000) / 1000; }
   acMonth(s); // v401: 소속 배우 (쉬며 연기 공부도 — actteam.js)
 }
-// 지난 한 해 크리에이터가 받은 느는 구독자 배수 · 합방 방침인 몫 (market.js mktBYear — 읽고 지운다)
-function pvYearCr(r) { const a = r.pac; if (!a) return [1, 0]; delete r.pac; const n = Math.max(12, a[1]); return [(a[0] + n - a[1]) / n, a[2] / n]; }
+// 지난 한 해 크리에이터가 받은 느는 구독자 배수 · 합방 방침인 몫 · v405: 편집 몫의 평균 (market.js mktBYear — 읽고 지운다. pm 플레이어가 편집을 맡아 달마다 자란 달 수)
+function pvYearCr(r, pm) { const a = r.pac; if (!a) return [1, 0, 0]; delete r.pac; const n = Math.max(12, a[1]); return [(a[0] + n - a[1]) / n, a[2] / n, (a[3] || 0) / Math.max(1, n - (pm || 0))]; }
 // 내 회사: 본부마다 (영상 · 애니는 기획 팀이 있는 본부마다)
 function pvCoDvs(t, f) { const F = dvF(t, f); return F ? F.dvs.map(d => d.id).concat('') : ['']; }
 function pvCoList(s, t, f, d) {
@@ -177,8 +178,8 @@ function pvPjH(s, P) { const t = coT(s), f = coPF(P), F = t.f[f]; if (!F || !F.p
 function pvPj(s, P) { const H = pvPjH(s, P), v = H && H.plc && H.plc.v; if (v) { P.tmd = PV.pd.tm[v.tm] || 0; if (v.g === 'nw') P.odd = 1; } return P; } // 기획을 시작할 때 적는다 (그 뒤 방침이 바뀌어도 이 작품은 그대로)
 function pvPjQ(s, P) { return P.pq != null ? P.pq : (P.tmd || 0) + (P.genre ? pvKnow(pvPjH(s, P), P.genre) : 0); }
 function pvPjGo(s, P) { const H = pvPjH(s, P), q = pvPjQ(s, P); if (H && P.genre) pvKnowUp(H, P.genre); return q; }
-// 내 회사 편집자가 맡는 채널: 한 명이 CO_ED_PER개, '채널 키우기' 크리에이터부터 · 구독자가 많은 차례로
-function pvEdSet(s) { const L = coCrs(s), n = coStaff(s, 'edit', 'mcn').length * CO_ED_PER, g = x => pvV(x.co, 'm') === 'gr' ? 1 : 0; return new Set(L.slice().sort((a, b) => g(b) - g(a) || b.yt.subs - a.yt.subs).slice(0, n).map(x => x.id)); }
+// 내 회사 편집자가 맡는 채널 (v405: edteam.js가 배정한다)
+function pvEdSet(s) { if (EDX.on) return new Set(edCoRows(s).filter(q => q.e).map(q => q.x.id)); const L = coCrs(s), n = coStaff(s, 'edit', 'mcn').length * CO_ED_PER, g = x => pvV(x.co, 'm') === 'gr' ? 1 : 0; return new Set(L.slice().sort((a, b) => g(b) - g(a) || b.yt.subs - a.yt.subs).slice(0, n).map(x => x.id)); }
 // MCN 영입 후보의 무게 (H: 회사 c · 내 회사 본부 기록)
 function pvMcW(H, subs) { const r = pvV(H, 'r'), w = r && PV.mc[r]; return w ? w[0] + w[1] * U.clamp((Math.log10(Math.max(1, subs)) - 4) / 1.5, 0, 1) : 1; }
 //   내 회사: 본부마다 방향이 다르면 후보의 무게와 수를 평균 낸다 (영입은 회사가 한 번에 한다). L 본부 기록들
@@ -188,7 +189,7 @@ function pvMcN(L) { return L.length ? Math.round(L.reduce((a, H) => a + PV.mc.n[
 // 같은 MCN 크리에이터끼리의 합방 (market.js mktBYear — 한 해 한 번): 실제 한 사람을 골라 서로 구독자 일부가 넘어온다. sh 합방 방침이던 몫
 function pvPairYear(s, r, sh, R) {
   if (!(sh > 0) || !r.yc[4]) return; const L = (s.w.yc || []).map(id => s.w.P[id]).filter(o => o && o !== r && o.yc && o.yc[4] === r.yc[4] && o.st !== 2 && o.sb != null && !(s.people[o.id] || {}).co); if (!L.length) return;
-  const o = L[Math.floor(R() * L.length)], up = (a, b) => { const g = Math.min(a.sb * 0.1, b * (0.01 + 0.02 * R()) * sh); a.sb = Math.round(a.sb + g); const x = s.people[a.id]; if (x && x.yt && !x.yt.gone) { x.yt.subs = a.sb; x.yt.peak = Math.max(x.yt.peak || 0, a.sb); } }, b0 = r.sb; up(r, o.sb); up(o, b0);
+  const o = L[Math.floor(R() * L.length)], up = (a, b) => { const g = Math.min(a.sb * 0.1, b * (0.01 + 0.02 * R()) * sh), q = a.sb; a.sb = Math.round(a.sb + g); edJump(s, a.id, q, a.sb); /* v405: 합방으로 는 몫은 편집 실적이 아니다 */ const x = s.people[a.id]; if (x && x.yt && !x.yt.gone) { x.yt.subs = a.sb; x.yt.peak = Math.max(x.yt.peak || 0, a.sb); } }, b0 = r.sb; up(r, o.sb); up(o, b0);
 }
 // CP사의 웹툰화 · 해외 번역 판권 (worldco.js wcoGameIp 옆 — 작가마다 달마다 한 번): 독자 20만 이상 완결작 가운데 아직 그 판권을 안 판 것
 function pvRights(s, n, y) {
@@ -253,12 +254,12 @@ function pvHTML(s, d) {
     return h + '</tbody></table></div>';
   }
   const mc = u.L.find(X => X.kd === 'mc'); if (mc) h += `<div class="pv-mc"><b>영입 방향</b><span class="pv-o">저번 ${old(mc, 'r')}</span>${seg(mc, 'r', d.P[mc.key], pvFit(s, mc))}${tag(mc, d.P[mc.key], ['r'])}</div>`;
-  const L = u.L.filter(X => X.kd === kd).sort((a, b) => b.fans - a.fans); if (!L.length) return h; const ed = d.f === 'mcn' ? pvEdSet(s) : null, FM = kd === 'act' ? pvFilm(s) : null;
+  const L = u.L.filter(X => X.kd === kd).sort((a, b) => b.fans - a.fans); if (!L.length) return h; const ed = d.f === 'mcn' ? new Map(edCoRows(s).filter(q => q.e).map(q => [q.x.id, q])) : null, FM = kd === 'act' ? pvFilm(s) : null;
   h += `<div class="cbp-w"><table class="cbp-t pv-t pv-${kd}"><thead><tr><th class="nm">${PV_K[kd].who}</th>${kd === 'wr' ? `<th class="pv-n">지금</th>${F.map(f => `<th>${f[1]}</th>`).join('')}` : `${kd === 'act' ? '<th class="pv-n">지금</th>' : `<th class="pv-n">분야</th>${ed ? '<th class="pv-e">편집자</th>' : ''}`}<th class="pv-o">저번</th><th>이번</th>`}<th class="yr"></th></tr></thead><tbody>`;
   for (const X of L) {
     const P = d.P[X.key]; if (!P) continue; const Q = pvFit(s, X, C), y = `${Math.floor(X.mon / 12) + 1}년 차`, o = X.o;
     const sub = kd === 'act' ? `${y} · 인기 ${Math.round(X.fans)}` : kd === 'cr' ? `${y} · 구독자 ${fmtFans(X.fans)}` : `${WB[o.f].sn} · 독자 ${fmtFans(X.fans)}`, now = kd === 'act' ? (FM[o.id] ? `「${U.esc(FM[o.id].n)}」 촬영` : o.ph === 'rest' ? '휴식기' : '대기') : kd === 'cr' ? U.esc(X.f ? o.yt.cat : o.yc[1]) : `${o.ws ? `「${U.esc(o.ws.n)}」 연재` : '준비 중'}<small>완결 ${(o.wd || []).length}편</small>`;
-    h += `<tr><td class="nm"><b>${U.esc(X.n)}</b><small>${sub}</small></td><td class="pv-n">${now}</td>${ed ? `<td class="pv-e">${ed.has(o.id) ? '○' : ''}</td>` : ''}`;
+    h += `<tr><td class="nm"><b>${U.esc(X.n)}</b><small>${sub}</small></td><td class="pv-n">${now}</td>${ed ? `<td class="pv-e">${ed.has(o.id) ? `${U.esc(s.people[ed.get(o.id).e.id].name)}<small>${ED_D[ed.get(o.id).d]}</small>` : ''}</td>` : ''}`;
     if (kd === 'wr') h += F.map(([f]) => `<td><select data-pvs="v" data-id="${U.esc(X.key)}|${f}"${ro ? ' disabled' : ''}>${pvOpts('wr', f).filter(([v]) => Q[f][v]).concat(Q[f][P[f]] ? [] : [[P[f], pvN('wr', f, P[f])]]).map(([v, n]) => `<option value="${v}"${v === P[f] ? ' selected' : ''}>${n}</option>`).join('')}</select></td>`).join('');
     else h += `<td class="pv-o">${old(X, 'm')}</td><td class="pv-l">${seg(X, 'm', P, Q)}</td>`;
     h += `<td class="yr">${tag(X, P, F.map(f => f[0]))}</td></tr>`;
@@ -280,7 +281,7 @@ function pvMad(s, X, C) { return Math.min(1, ((X.H.plc.tr || 0) < 0 ? 0.3 : 0) +
 function pvReqs(s, X, C) { const F = pvFit(s, X, C), v = X.H.plc.v, R = []; for (const [f] of PV_K[X.kd].F) { const b = pvBest(F[f]); for (const o in F[f]) if (o !== v[f] && F[f][o] > 0) R.push({ f, v: o, w: o === b ? 3 : F[f][o] < 1 ? 0.3 : 1 }); } return R; }
 function pvReqDo(X, q) { const p = X.H.plc; if (!p || !p.v || p.v[q.f] === q.v) return false; p.v[q.f] = q.v; p.kp = Object.assign({}, p.kp, { [q.f]: q.v }); return true; }
 function pvAskOne(s, L, all) {
-  const C = { n: L.length }, O = L.filter(X => !X.j && X.H.plc && X.H.plc.v && X.H.plc.ask !== cpHf(X.M) && !(X.o.ph === 'rest') && cpElig(X, all)).map(X => { const [A, P] = cpAP(X, all), D = pvMad(s, X, C), a = CBP.ask; return { X, D, v: 0.35 * A + 0.35 * P + 0.3 * D, p: U.clamp(a[0] + a[1] * A + a[2] * P + a[3] * D, a[0], a[4]) }; }).filter(c => U.chance(c.p)).map(c => { const R = pvReqs(s, c.X, C); c.q = R.length ? U.wpick(R, z => z.w) : null; return c; }).filter(c => c.q);
+  const n = L.length, G = EDX.on && n && L[0].kd === 'cr' ? pvCtx(s, L) : null, Cx = X => G ? Object.assign(G(X), { n }) : { n }, O = L.filter(X => !X.j && X.H.plc && X.H.plc.v && X.H.plc.ask !== cpHf(X.M) && !(X.o.ph === 'rest') && cpElig(X, all)).map(X => { const [A, P] = cpAP(X, all), D = pvMad(s, X, Cx(X)), a = CBP.ask; return { X, D, v: 0.35 * A + 0.35 * P + 0.3 * D, p: U.clamp(a[0] + a[1] * A + a[2] * P + a[3] * D, a[0], a[4]) }; }).filter(c => U.chance(c.p)).map(c => { const R = pvReqs(s, c.X, Cx(c.X)); c.q = R.length ? U.wpick(R, z => z.w) : null; return c; }).filter(c => c.q);
   return O.sort((a, b) => b.v - a.v)[0] || null;
 }
 function pvAskAuto(s, c, all, pv) {
@@ -356,7 +357,7 @@ function pvInfo(s, j) { const X = pvMeX(s, j), v = X && X.H.plc && X.H.plc.v; re
 const PV_SD = [
   ['활동 방침', '배우 소속사와 MCN, CP사는 1월과 7월에 사람마다 반년 동안의 방침을 정한다. 영상 · 애니 제작사는 1월에 한 해의 제작 방침을 정한다. 본부마다 본부장이, 본부가 없으면 대표가 정하고 그달부터 바로 걸린다. 회의가 없는 달에도 다시 열어 바꿀 수 있다'],
   ['배우', `드라마 · 영화 · OTT를 고르면 그 종류의 배역을 더 자주 맡는다. 쉬며 연기 공부를 고르면 작품이 크게 줄고, 촬영이 없는 달마다 연기가 자란다 (더 자랄 데가 없는 배우는 고를 수 없다). 배우 플레이어는 공부하는 동안 연기 연습이 ${Math.round((PV.act.pr - 1) * 100)}% 더 잘된다`],
-  ['크리에이터', '채널 키우기는 구독자가 더 빨리 늘고 편집자를 먼저 붙인다 (편집자 한 명이 다섯 채널). 광고 영업은 광고 수입이, 굿즈와 팬 행사는 굿즈 · 행사 매출이, 합방 기획은 합방으로 느는 구독자가 는다. 고르지 않은 쪽은 조금 준다'],
+  ['크리에이터', '빠른 영상 업로드는 구독자가 더 빨리 늘고 편집자를 가장 먼저 붙인다. 회사가 정할 때는 편집자가 둘이나 셋이면 한 명, 넷부터는 편집자의 절반까지만 이 방침을 준다. 광고 영업은 광고 수입이, 굿즈와 팬 행사는 굿즈 · 행사 매출이, 합방 기획은 합방으로 느는 구독자가 는다. 고르지 않은 쪽은 조금 준다'],
   ['영입 방향', '떠오르는 신인 여럿을 고르면 작은 채널 후보가 더 많이, 이미 큰 크리에이터 한둘을 고르면 큰 채널 후보가 적게 온다'],
   ['작가', '바로 연재는 다음 작품이 빨리 시작되고 첫 독자가 조금 적다. 쉬며 준비는 그 반대다. 유행 따라 · 해 온 장르 · 새 시도는 다음 작품의 장르를, 큰 플랫폼 도전 · 맞는 크기는 연재처를 정한다. 연재 중인 작품은 바뀌지 않는다. 완결작 판권은 독자 20만을 넘긴 작품만 팔린다'],
   ['제작 방침 · 장르', `유행 따라는 유행 장르를 더 자주 만든다. 독창적 시도는 유행을 피하고 결과가 크게 갈린다. 하나 고정은 그 장르만 만들고, 만들수록 노하우가 쌓인다 (한 편마다 +${PV.pd.fn[0]}점, ${PV.pd.fn[1]}점까지)`],

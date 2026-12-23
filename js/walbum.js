@@ -278,21 +278,28 @@ function waPick(s, n) {
   const A = n.alb, a = waAg(s, n), need = albSz(A.sz).n;
   msEnsure(s);
   if (!msOn(s)) return false;
-  const B = a.k && wcoOn(s) && s.w.C[a.k] && !wcoMine(s, a.k) ? waStkBox(s, a.k) : null, X = B ? waCands(s, n, a, B, need) : { c: A.pc || waConcept(s, n) }, D = X.D || waDemos(s, n, a, [X.c], need);
-  let c = X.c;
-  if (!D.length) return false; // 쓸 곡이 없으면 다음 달에 다시
-  const V = D.map(d => ({ d, v: d.q + U.normal(0, WAL.ear[a.t]) + (d.c === c ? 10 : 0) + (d.fav || 0) })).sort((x, y) => y.v - x.v), tt = new Set(), L = [];
+  const B = a.k && wcoOn(s) && s.w.C[a.k] && !wcoMine(s, a.k) ? waStkBox(s, a.k) : null; if (A.cd) { const r = pdSongLate(s, n, a, B); if (r) return r; } /* v405: 플레이어 프로듀서가 답하지 않은 앨범 */
+  const X = B ? waCands(s, n, a, B, need) : { c: A.pc || waConcept(s, n) }, D = X.D || waDemos(s, n, a, [X.c], need);
+  let c = X.c; const pd = B ? pdW(s, a.k, n.id) : null, ps = pd && pdSongW(s, n, a, c, pd); if (ps) D.push(ps); // v405: 전담 프로듀서가 한 곡을 쓰고, 듣고 고른다 (pdteam.js)
+  if (!D.length && !(pd && pd.id === 'me' && !A.pa && pdMyN(s, a.k))) return false; // 쓸 곡이 없으면 다음 달에 다시 (v405: 플레이어 프로듀서가 이달 쓴 곡이 있으면 그 곡으로)
+  if (pd && pd.id === 'me' && !A.pa) { if (A.kc > 0 && A.kc <= 2 && !D.some(d => d.c === c)) { A.kc++; return false; } return pdSongAsk(s, n, a, D, c, pd, need); } // v405: 플레이어가 고른다 (창 — 그달 안에 답하면 발매 달 그대로)
+  const ear = pd ? Math.min(WAL.ear[a.t], pd.sd) / Math.max(0.2, pd.ov) : WAL.ear[a.t], V = D.map(d => ({ d, v: d.q + U.normal(0, ear) + (d.c === c ? 10 : 0) + (d.fav || 0) })).sort((x, y) => y.v - x.v), tt = new Set(), L = [];
   for (const { d } of V) { if (L.length >= need) break; if (d.title) { if (tt.has(d.title)) continue; tt.add(d.title); } L.push(d); } // 같은 제목은 한 앨범에 하나만
   if (L.length < need) { A.sz = albSzFit(L.length, A.sz) || 'ds'; L.length = Math.min(L.length, albSz(A.sz).n); } // 후보가 모자라면 낼 수 있는 가장 큰 규모로
   let ti = L.findIndex(d => d.c === c); if (ti < 0 && A.kc > 0 && A.kc <= 2) { A.kc++; return false; } /* v396: 약속한 컨셉의 곡이 없으면 두 달까지 기다린다 */ if (ti < 0) { ti = 0; c = L[0].c; } // 정한 컨셉의 곡이 없으면 고른 타이틀의 컨셉으로
   L.unshift(L.splice(ti, 1)[0]);
+  return waPut(s, n, a, B, D, L, c, tt, pd);
+}
+// 고른 곡 L (첫 곡이 타이틀)을 앨범에 싣는다. D: 후보 모두
+function waPut(s, n, a, B, D, L, c, tt, pd) {
+  const A = n.alb, me_ = pd && pd.id === 'me';
   if (B) { const on = new Set(L.map(d => d.z).filter(Boolean)); B.songs = B.songs.filter(z => !on.has(z)); for (const d of D) if (!d.z && !L.includes(d)) stkBack(s, d, a.nm, 'c', s.t); } // 실은 곡만 창고에서 빠지고, 안 실린 창고 밖 곡은 작곡가에게
   //   편곡 · 작사: 큰 회사는 밖에 맡긴다 (album.js albPolish와 같은 크기) — 편곡 몫은 모든 곡, 작사 몫은 타이틀만
-  const cr = msCredits(s, n, { id: L[0].cid }), out = cr && U.chance([0, 0, 0.4, 0.8][a.t]), lv = (i, j) => cr && cr.by[i] ? msLv(s.w.P[cr.by[i]], j) : 50, wa = 0.25 + lv(2, 'p') * 0.02, wl = 0.25 + lv(1, 'l') * 0.015;
+  const cr = msCredits(s, n, { id: L[0].cid }, !pd ? null : me_ ? { id: s.me, sk: { compose: [pd.co] } } : s.w.P[pd.id]), out = cr && U.chance([0, 0, 0.4, 0.8][a.t]), lv = (i, j) => cr && cr.by[i] ? cr.by[i] === s.me && me_ ? pd.co : msLv(s.w.P[cr.by[i]], j) : 50, wa = 0.25 + lv(2, 'p') * 0.02, wl = 0.25 + lv(1, 'l') * 0.015;
   const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, tr = tqAlb(s, a.id, n.f), T = [...tt]; // v403: tr 그 회사 트레이너 몫 (monthly.js)
   A.c = c;
   A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr))), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
-  A.by = cr ? cr.by : [L[0].cid, null, null, null];
+  A.by = cr ? cr.by : [L[0].cid, null, null, null]; if (pd && !A.by[2]) A.by[2] = me_ ? s.me : pd.id; // v405: 밴드 · 싱어송라이터의 앨범도 전담 프로듀서는 적는다
   anrAlb(s, n, A, L); // v383: 플레이어가 A&R 직원으로 고른 곡이 실렸으면 그 앨범을 따라간다 (musicstaff.js)
   //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)
   const Q = s.w.waq = s.w.waq || [], q = A.sg[0][3], m = Q[a.t] != null ? Q[a.t] : q; Q[a.t] = Math.round((m + (q - m) * 0.04) * 100) / 100;
@@ -348,6 +355,7 @@ function waRelease(s, n, cb) {
   D.e = o.ev; D.j = o.jd;
   if (a.k && A.ag) D.an = n.ag;
   if (A.db) D.db = 1;
+  if (A.pm) pdRel(s, n, A, sc); // v405: 플레이어가 프로듀싱한 앨범
   if (o.cl) D.cl = 1;
   if (R.gp && R.gp.k === 'first') D.ff = 1;
   if (hit) { D.h = 1; n.hitT = s.t; }
@@ -374,7 +382,7 @@ function waMonth(s, n) {
   if (n.ph === 'rest') return;
   if (n.alb && n.alb.ag && n.alb.ag !== waAg(s, n).k) waDrop(s, n, U.int(1, 3));
   const A = n.alb;
-  if (A) { if (!A.sg && s.t > A.at) { if (!waPick(s, n)) A.rel++; } return; }
+  if (A) { if (!A.sg && s.t > A.at) { const r = waPick(s, n); if (!r || r === 'late') A.rel++; } return; } // v405: 'wait' 플레이어 프로듀서가 이달 고른다 · 'late' 지난달 답이 없어 저절로
   if (n.cp) { const it = cpDue(s, n); if (it) waPlan(s, n, false, it); return; } // v396: 반기 계획대로
   if (n.relT === s.t || n.anx != null && s.t < n.anx) return;
   waPlan(s, n);

@@ -248,7 +248,7 @@ function cpUnit(s, XS, ag, half, who) {
     const nw = cpInit(s, X, ag); if (!nw) cpSync(s, X); else if (X.now && !X.H.cp.L.length) X.H.cp.L.push(Object.assign({ lk: 1 }, X.now, { pre: undefined }));
     const p = X.H.cp; if (!nw && !cpCnt(p, p.L, H + 6, 6) && !p.off[H + 6] && !half) p.off[H + 6] = cpOffPick(s, X, 1); // 밀려서 비게 된 다음 반기
     if (!half && !nw && !(p.sh != null && (X.end == null || X.end > p.sh + 3))) continue; // 재계약해서 계약 끝이 늘었다 (쉬는 달에 계약 달 수를 세지 않는 활동은 한두 달씩 밀리기도 한다)
-    W = W || who(); on = on || 1; cpFill(s, X, H + 12, W.al ? cpQ(W.al[1], W.al[2]) : -1); cpOffSet(s, X, W.al ? cpQ(W.al[1], W.al[2]) : 0); p.h = H; if (half && p.tr) p.tr = Math.trunc(p.tr * 0.8); if (X.kd === 'me') p.nt = M + 1; /* 다음 달에 알린다 (cb_note) — 이 팀의 계획을 새로 짠 때만 */ N.push(X);
+    W = W || who(); on = on || 1; const pd = pdOfX(s, X), qa = pd ? cpQ(pd.v) : W.al ? cpQ(W.al[1], W.al[2]) : -1; cpFill(s, X, H + 12, qa); if (pd) pdPlan(s, X, pd, W.ask ? null : W.hd); /* v405: 전담 프로듀서의 안 */ cpOffSet(s, X, pd || W.al ? qa : 0); p.h = H; if (half && p.tr) p.tr = Math.trunc(p.tr * 0.8); if (X.kd === 'me') p.nt = M + 1; /* 다음 달에 알린다 (cb_note) — 이 팀의 계획을 새로 짠 때만 */ N.push(X);
   }
   if (on && XS.length > 1 && (XS[0].k || XS[0].kd === 'g')) { const h = W.hd ? CBP.fix[0] + CBP.fix[1] * U.clamp(W.hd[1] / 100, 0, 1) : CBP.fix[0], q = W.mk ? CBP.rec[cpQ(W.mk[1], W.mk[2])] : 0; cpSpread(s, half ? XS : N.length ? XS : [], h + (1 - h) * 0.3 * q, M); }
   for (const X of XS) for (const e of X.H.cp.L) delete e.nw;
@@ -261,7 +261,8 @@ function cpOpen(s) {
   for (const n of s.npc.L) if (NPC_FANM[n.f] && (n.alb || n.anx != null)) { const X = cpWX(s, n); put(X.k, dvw(X.k, n.id), X); }
   for (const key of CP_ME) { const X = cpMeX(s, key); if (X) put(X.k, dvw(X.k, key), X); }
   for (const { k, dv, L } of B.values()) {
-    const j = k && cpMyHd(s, k, dv) ? ldMeHd(s, k) : null, my = j && s.tracks[j].hr <= s.t, on = cpUnit(s, L, k, half, () => k ? cpWhoW(s, k, dv) : { hd: null, al: [null, CBP.lv[0], 0], mk: null });
+    const j = k && cpMyHd(s, k, dv) ? ldMeHd(s, k) : null, my = j && s.tracks[j].hr <= s.t, on = cpUnit(s, L, k, half, () => k ? Object.assign(cpWhoW(s, k, dv), j ? { ask: 1 } : {}) /* v405 ask: 플레이어 · 대표가 창에서 확정한다 */ : { hd: null, al: [null, CBP.lv[0], 0], mk: null });
+    if (!my && on === 2 && k) { const P = L.filter(X => (pdOfX(s, X) || {}).id === 'me'); for (const X of P) X.H.cp.hold = M; if (P.length && !hasQd(s, 'cb_half', d => d.j === 'producer')) queueEv(s, 'cb_half', 0, { j: 'producer' }, true); } // v405: 플레이어 프로듀서의 안
     if (my && on === 2) for (const X of L) X.H.cp.hold = M; // 반기 회의 (lead.js hd_meet → cb_half)에서 정한 뒤에 시작한다
     for (const X of L) if (X.kd === 'me') { const p = X.H.cp; if (p.nt && p.nt <= M) { delete p.nt; queueEv(s, 'cb_note', 0, { key: X.key }, true); } if (j) delete p.nt; } // 정한 다음 달에 알린다 (플레이어가 그 본부장이면 직접 정했으니 없다)
   }
@@ -274,7 +275,7 @@ function cpOpenCo(s, t, f, half) {
   for (const g of G) { const d = dvOfK(t, f, g.id); (D[d] = D[d] || []).push(cpGX(s, t, g)); }
   let ask = 0; const au = [];
   for (const d in D) {
-    const on = cpUnit(s, D[d], 'co', half, () => cpWhoG(s, t, f, d)); if (!on) continue;
+    const on = cpUnit(s, D[d], 'co', half, () => Object.assign(cpWhoG(s, t, f, d), cpAuto(s, t, f, d) ? {} : { ask: 1 })); if (!on) continue;
     if (cpAuto(s, t, f, d)) { if (on === 2) au.push([d, D[d]]); } else { ask = Math.max(ask, on); for (const X of D[d]) X.H.cp.hold = M; }
   }
   for (const [d, L] of au) { const n = L.reduce((a, X) => a + cpCnt(X.H.cp, X.H.cp.L, cpHf(M) + 6, 6), 0), C = coCeo(t, f), x = dvHd(s, t, f, d), who = C || !x ? 'CEO' : `${dvBy(t, f, d).n} ${x.name} 본부장`; addLog(s, `${josa(who, '이가')} ${cpHn(cpHf(M) + 6)} 활동 계획을 정했다 (${coGrpWord(t)} ${L.length} · 컴백 ${n}번).`, 'career'); }
@@ -311,6 +312,7 @@ function cbUnits(s, d) {
     for (const q of (F ? F.dvs.map(v => v.id) : []).concat('')) { const L = G.filter(g => dvOfK(t, d.f, g.id) === q); if (L.length) U.push({ id: q, n: q ? dvBy(t, d.f, q).n : F ? '본부 없음' : coFName(t, d.f), L: L.map(g => cpGX(s, t, g)), w: cpWhoG(s, t, d.f, q), au: q ? !!dvBy(t, d.f, q).au : null, x: q ? dvHd(s, t, d.f, q) : null }); }
     return U;
   }
+  if (d.j === 'producer') return pdUnits(s); // v405 (pdteam.js)
   const t = ldMe(s, d.j), k = t && t.hd ? ldKey(s, d.j) : null; if (!k || !s.w.C[k] || wcoMine(s, k)) return [];
   const N = ldDvN(k) >= 2, L = wcoSlot(k).kd === 'vtuber' ? vuList(s, k).filter(X => X.H.cp && (!N || vuDv(s, X) === t.dv)) : (N ? ldDvGrps(s, k, t.dv) : ldGrps(s, k)).map(g => cpX(s, g.id)).filter(X => X && X.H.cp);
   return L.length ? [{ id: '', n: N ? ldDvNm(k, t.dv) : wcoSlot(k).n, L, w: Object.assign(cpWhoW(s, k, N ? t.dv : 0), { hd: null }), au: null }] : [];
@@ -372,7 +374,7 @@ function cpTr(p, v) { p.tr = U.clamp((p.tr || 0) + v, -CBP.tr.max, CBP.tr.max) |
 E({
   id: 'cb_half', cat: '반기 회의', tag: 'career', bg: 'meeting', card: 'cbp-card', keepPop: true,
   title: (s, d) => `${cpHn(cpHf(ldCal(s)))} 활동 계획`,
-  cond: s => coOn(s) || LD_ALL.some(j => (ldMe(s, j) || {}).hd),
+  cond: s => coOn(s) || pinOn(s) || LD_ALL.some(j => (ldMe(s, j) || {}).hd),
   init(s, d) {
     const Us = cbUnits(s, d).filter(u => d.re || !(d.f && cpAuto(s, coT(s), d.f, u.id))); if (!Us.length) { d.skip = true; return; }
     d.P = {}; d.B = {}; for (const u of cbUnits(s, d)) for (const X of u.L) { d.P[X.key] = cbDraft(X); d.B[X.key] = cbDraft(X); }
@@ -381,12 +383,13 @@ E({
   text: () => '',
   html: (s, d) => cbHTML(s, d),
   form: () => [],
-  submitT: () => '계획 확정',
-  cancel: (s, d) => { if (!d.re) { d.P = d.B; cbCommit(s, d); } return ''; }, cancelT: (s, d) => d.re ? '그만두기' : '추천대로 한다',
+  submitT: (s, d) => d && d.j === 'producer' ? '안 올리기' : '계획 확정',
+  cancel: (s, d) => { if (!d.re) { d.P = d.B; cbCommit(s, d); if (d.j === 'producer') return pdAnswer(s, d); } return ''; }, cancelT: (s, d) => d.re ? '그만두기' : '추천대로 한다',
   sim: () => ({}),
   submit(s, d) {
     for (const u of cbUnits(s, d)) for (const X of u.L) { const P = d.P[X.key]; if (P) for (let i = 0; i < P.L.length; i++) if (!P.L[i].lk) { const w = cpWhy(X, X.H.cp, P.L.slice(0, i), P.L[i].z, P.L[i].r); if (w) return { err: `${X.n} ${P.L[i].r % 12 + 1}월 · ${w}` }; } }
     const b = cbCommit(s, d), Us = cbUnits(s, d), H = cpHf(ldCal(s)) + 6, n = Us.reduce((a, u) => a + u.L.reduce((q, X) => q + cpCnt(X.H.cp, X.H.cp.L, H, 6), 0), 0), z = Us.reduce((a, u) => a + u.L.length, 0);
+    if (d.j === 'producer') return { log: pdAnswer(s, d) }; // v405
     const vt = Us[0] && Us[0].L[0].zs; return { log: `${cpHn(H)} 활동 계획을 정했다. (${vt ? `기수 ${z} · 단체곡 ${n}곡` : `${d.f === 'label' ? '음악가' : '가수'} ${z}팀 · 컴백 ${n}번`})${b ? ` 들어준 요청을 되돌려 사이가 나빠졌다.` : ''}` };
   },
 });
@@ -406,7 +409,7 @@ function cbHTML(s, d) {
   h += `<div class="cbp-w"><table class="cbp-t"><thead><tr><th class="nm">${u.L[0].zs ? '기수' : d.f === 'label' ? '음악가' : '가수'}</th>${ms.map(m => `<th class="${m < M ? 'past' : ''}${m === H0 + 6 ? ' hf' : ''}${O[m] > 1 ? ' ov' : ''}">${m % 12 + 1}월${O[m] > 1 ? `<i>⚠${O[m]}</i>` : ''}</th>`).join('')}<th class="yr">${y1 === y2 ? `${y1}년` : `${String(y1).slice(2)} · ${String(y2).slice(2)}년`}</th></tr></thead><tbody>`;
   for (const X of u.L) {
     const P = d.P[X.key], p = X.H.cp, dn = p.lr && p.lr[0] >= H0 ? p.lr : null;
-    h += `<tr class="${X === sel ? 'on' : ''}" data-cbp="sel" data-id="${U.esc(X.key)}"><td class="nm"><b>${U.esc(X.n)}</b><small>${X.zs ? `${X.L.length}명 · ` : `${Math.floor(X.mon / 12) + 1}년 차 · `}${X.zs ? '구독자 ' : ''}${fmtFans(X.fans)}</small></td>`;
+    h += `<tr class="${X === sel ? 'on' : ''}" data-cbp="sel" data-id="${U.esc(X.key)}"><td class="nm"><b>${U.esc(X.n)}</b><small>${X.zs ? `${X.L.length}명 · ` : `${Math.floor(X.mon / 12) + 1}년 차 · `}${X.zs ? '구독자 ' : ''}${fmtFans(X.fans)}</small>${(pd => pd ? `<small class="cbp-pd">프로듀서 ${U.esc(pd.nm)}${pd.ov < 1 ? ' · 과중' : ''}</small>` : '')(pdOfX(s, X))}</td>`;
     for (const m of ms) {
       const e = P.L.find(q => q.r === m), pr = P.L.find(q => m >= cpSt(q) && m < q.r), off = cpCnt(p, P.L, cpHf(m), 6) ? '' : P.off[cpHf(m)], cl = [m < M ? 'past' : '', m === H0 + 6 ? 'hf' : '', O[m] > 1 && e ? 'ov' : ''].filter(Boolean).join(' ');
       h += `<td class="${cl}">${e ? `<span class="cbp-c ${CB_ZC[e.z]}${e.lk ? ' lk' : ''}">${e.lk ? '🔒' : ''}${CB_Z[e.z]}<small>${U.esc(e.c || '')}</small></span>` : p.d.includes(m) ? `<span class="cbp-c dn">발매</span>` : pr ? `<span class="cbp-p${pr.lk ? ' lk' : ''}${cpRush(p, P.L, pr) && m < cpSt(pr) + cpRush(p, P.L, pr) ? ' ru' : ''}"></span>` : off ? `<span class="cbp-o">${m === Math.max(cpHf(m), M) ? CB_OFF[off] : ''}</span>` : ''}</td>`;
@@ -443,7 +446,7 @@ function cbCoRow(s, t, f) {
   if (!['music', 'label', 'vidol'].includes(f) || !t.f[f] || !(f === 'vidol' ? cbUnits(s, { f }).length : t.groups.some(g => coGF(g) === f && cpGOn(g) && g.cp))) return null; const w = coCeo(t, f) ? 'CEO가 정한다' : s.army ? '군 복무 중' : hasQ(s, 'cb_half') ? '회의가 잡혀 있다' : '';
   return { emo: '🗓️', t: '활동 계획표', h: '', ok: !w, why: w, btn: '열기', run: s => { fireEvent(s, 'cb_half', { f, re: 1 }); return ''; } };
 }
-function cbHdRow(s, id) { const t = LD_ALL.includes(id) && ldMe(s, id); return t && t.hd && cbUnits(s, { j: id }).length ? actRow({ emo: '🗓️', t: '활동 계획표', h: '', ok: !hasQ(s, 'cb_half'), btn: '열기', run: s => { fireEvent(s, 'cb_half', { j: id, re: 1 }); return ''; } }) : ''; }
+function cbHdRow(s, id) { if (id === 'editor') { const r = edRow(s); if (r) return r; } if (id === 'producer') return pinOn(s) && pdUnits(s).length ? actRow({ emo: '🗓️', t: '활동 계획표', h: '', ok: !hasQ(s, 'cb_half'), btn: '열기', run: s => { fireEvent(s, 'cb_half', { j: 'producer', re: 1 }); return ''; } }) : ''; const t = LD_ALL.includes(id) && ldMe(s, id); return t && t.hd && cbUnits(s, { j: id }).length ? actRow({ emo: '🗓️', t: '활동 계획표', h: '', ok: !hasQ(s, 'cb_half'), btn: '열기', run: s => { fireEvent(s, 'cb_half', { j: id, re: 1 }); return ''; } }) : ''; }
 
 // ───── ⑨ 수정 요청 (회의 다음 달) ─────
 //   자격: 데뷔 5년 차부터 또는 그 회사 가수 가운데 팬 수 상위 50% (사용자: "연차가 높든 인기가 많든 한 가지는 해야지" · "상위 50%"). 팬 수는 본부가 아니라 회사 전체로 견준다

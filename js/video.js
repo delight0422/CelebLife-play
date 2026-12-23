@@ -842,7 +842,7 @@ const VT_AV = [null, { n: '무료 툴로 만든 아바타', c: 0, m: 1, q: 1 }, 
 function vtAgencies(all) { return AGENCIES.filter(a => a.kind === 'vtuber' && (all || !a.off)); } // v354: all — 빈 자리까지
 function avQ(t) { return (VT_AV[t.av] || VT_AV[1]).q; }
 // 편집 품질: 내 실력, 고용한 편집자(60), MCN 편집팀 담당 편집자의 실력 중 가장 높은 것
-function ytEditQ(s, t) { return Math.max(lv(me(s), 'edit'), t.editor ? 60 : 0, t.mcn ? lv(mcnMyEd(s, t), 'edit') : 0); }
+function ytEditQ(s, t) { return Math.max(lv(me(s), 'edit'), t.editor ? 60 : 0, t.mcn && edOn(s) ? edMyQ(s) /* v405: 배정된 편집자 (실력 × 방향 × 과중) */ : t.mcn ? lv(mcnMyEd(s, t), 'edit') : 0); }
 // 채널 특기: 예능(강함) · 영상 편집(보통)에 분야의 특기를 섞는다 (v96: 하나면 강함, 둘이면 각각 보통). 영상 편집은 편집자 · MCN 편집팀 실력까지
 function ytSkMix(s, t) {
   const p = me(s), F = YT_FIT[t.cat] || ['variety'], w = F.length > 1 ? JM_ : JS_;
@@ -895,14 +895,14 @@ CAREERS.youtube = {
   info(s, t) {
     const p = me(s), ks = [...new Set(YT_SK[t.cat] || ['variety'])];
     if (t.st === 'prep') return [['준비', `${VT_AV[t.av].n} (${t.left}개월 남음)`], ['소속', t.corpN || '개인세']];
-    return [['채널', `「${t.ch}」 · ${t.cat}`], ['방송 타겟', YT_TGT[ytMk(t)].n], ['소속', t.mcn ? `${t.mcn.n} (${TIER_N[mcnTierT(s, t)]} MCN) · MCN 몫 ${pctN(t.mcn.cut)}` : t.corpN ? `${t.corpN} · 회사 몫 ${pctN(t.cut)}` : '개인'], ...pvInfo(s, 'youtube'), t.mcn ? ['MCN 지원', `광고 연결 · 편집팀 (무료) · 기획·썸네일 · 합방 주선 · 굿즈 · 개인 행사 · 논란 대응`] : null, ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' && t.st === 'active' ? mktBRankRow(s, t.mode === 'vt' ? 'vt' : 'all') : null, ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.concat('edit').filter((k, i, a) => a.indexOf(k) === i && has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.mode === 'vt' ? ['아바타', VT_AV[t.av].n] : null, t.mode !== 'vt' && t.vid && typeof plioBtnHTML === 'function' ? { h: '가장 최근 영상', html: plioBtnHTML(t.vid, '이번 달 영상 반응 보기') } : null, ['편집', t.editor ? `편집자 고용 중 (월 ${fmtWon(150e4)})` : t.mcn ? `${t.mcn.n} 편집팀 (무료) · 담당 ${mcnEdLine(s, mcnMyEd(s, t))}` : '혼자 한다']].filter(Boolean);
+    return [['채널', `「${t.ch}」 · ${t.cat}`], ['방송 타겟', YT_TGT[ytMk(t)].n], ['소속', t.mcn ? `${t.mcn.n} (${TIER_N[mcnTierT(s, t)]} MCN) · MCN 몫 ${pctN(t.mcn.cut)}` : t.corpN ? `${t.corpN} · 회사 몫 ${pctN(t.cut)}` : '개인'], ...pvInfo(s, 'youtube'), t.mcn ? ['MCN 지원', `광고 연결 · 편집팀 · 기획·썸네일 · 합방 주선 · 굿즈 · 개인 행사 · 논란 대응`] : null, ['구독자', `${fmtFans(t.subs)} (가장 많을 때 ${fmtFans(t.peak || t.subs)})`], typeof mktBRankRow === 'function' && t.st === 'active' ? mktBRankRow(s, t.mode === 'vt' ? 'vt' : 'all') : null, ['수입', t.subs < 1000 ? '구독자 1,000명부터 들어온다' : `지난달 ${fmtWon(t.lastInc || 0)} (최근 1년 평균 ${fmtWon(incAvg(t))})`], ['내 실력', ks.concat('edit').filter((k, i, a) => a.indexOf(k) === i && has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], t.mode === 'vt' ? ['아바타', VT_AV[t.av].n] : null, t.mode !== 'vt' && t.vid && typeof plioBtnHTML === 'function' ? { h: '가장 최근 영상', html: plioBtnHTML(t.vid, '이번 달 영상 반응 보기') } : null, ['편집', t.editor ? `편집자 고용 중 (월 ${fmtWon(150e4)})` : t.mcn ? `${t.mcn.n} 편집팀 · ${(p => p ? `담당 ${mcnEdLine(s, p)}${t.ed ? ` · ${ED_D[t.ed[1]]}` : ''}` : '편집자 없음')(mcnMyEd(s, t))}` : '혼자 한다']].filter(Boolean);
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
     const A = [];
     A.push({ t: '방송 타겟 바꾸기', h: `지금 ${YT_TGT[ytMk(t)].n} · 바꾸면 한동안 구독자가 꽤 빠진다`, ok: !t.corp && !(t.tgtT > s.t), why: t.corp ? '회사가 정한다' : '얼마 전에 바꿨다', run: s => { fireEvent(s, 'yt_tgt', { change: true }); return ''; } });
     A.push({ t: '채널 컨셉 바꾸기', h: `지금 '${t.cat}' · 바꾸면 한동안 구독자가 조금 빠진다`, ok: !(t.catT > s.t), why: '얼마 전에 바꿨다', run: s => { fireEvent(s, 'yt_cat', { change: true }); return ''; } });
-    A.push(t.editor ? { t: '편집자 내보내기', h: `매달 나가던 ${fmtWon(150e4)}이 없어진다`, ok: true, run: s => { t.editor = false; return '편집자와의 계약을 끝냈다. 이제 편집은 혼자 한다.'; } } : { t: '편집자 고용하기', h: t.mcn ? `월 ${fmtWon(150e4)}` : `월 ${fmtWon(150e4)} · 편집 실력이 모자라도 영상 완성도가 오른다`, ok: !t.mcn && s.money >= 150e4, why: t.mcn ? `${t.mcn.n} 편집팀이 무료로 편집해 준다` : '돈이 모자라다', run: s => { t.editor = true; return '영상 편집자를 고용했다.'; } });
+    A.push(t.editor ? { t: '편집자 내보내기', h: `매달 나가던 ${fmtWon(150e4)}이 없어진다`, ok: true, run: s => { t.editor = false; return '편집자와의 계약을 끝냈다. 이제 편집은 혼자 한다.'; } } : { t: '편집자 고용하기', h: t.mcn && mcnMyEd(s, t) ? `월 ${fmtWon(150e4)}` : `월 ${fmtWon(150e4)} · 편집 실력이 모자라도 영상 완성도가 오른다`, ok: !(t.mcn && mcnMyEd(s, t)) && s.money >= 150e4, why: t.mcn && mcnMyEd(s, t) ? `${t.mcn.n} 편집팀이 편집을 맡고 있다` : '돈이 모자라다', run: s => { t.editor = true; return '영상 편집자를 고용했다.'; } });
     if (t.mode === 'vt' && avQ(t) < 4) { const ni = avQ(t) + 1, nx = VT_AV[ni]; A.push({ t: `아바타 바꾸기: ${nx.n}`, h: fmtWon(nx.c) + (ownCo(s, 'youtube') ? ' (자본금)' : ''), ok: jobMoney(s, 'youtube') >= nx.c, why: `${ownCo(s, 'youtube') ? '회사 ' : ''}돈이 모자라다 (${fmtWon(nx.c)} 필요)`, run: s => { jobPay(s, nx.c, '아바타 교체', 'youtube'); t.av = ni; const b0 = t.subs; t.subs = Math.round(t.subs * 1.05); return streamShow(s, 'youtube', ytCut(t), '새 아바타 공개 방송', `${josa(nx.n, '으로')} 아바타를 바꿨다. 새 아바타 공개 방송에 시청자가 몰렸다.`, ytLive(s, t, 'avatar', { sc: 72 }), { gain: t.subs - b0 }); } }); }
     A.push({ t: t.mode === 'vt' ? '졸업 (버튜버 은퇴)' : '채널 접기', ok: true, danger: true, confirm: t.mode === 'vt' ? '정말 버튜버를 졸업할까요?' : '정말 채널 활동을 그만둘까요?', run: s => { const live = t.mode === 'vt' ? ytLive(s, t, 'grad', { sc: 75 }) : null; t.st = 'ended'; t.endNote = `${ytName(t)} 「${t.ch}」 · 가장 많을 때 구독자 ${fmtFans(t.peak || t.subs)}`; t.hist = (t.hist || []).concat(t.endNote); milestone(s, `${age(s)}세에 ${ytName(t)} 「${t.ch}」 활동을 마쳤다.`); if (t.mode === 'vt') return streamShow(s, 'youtube', ytCut(t), '졸업 방송', `버튜버 「${t.ch}」 졸업 방송을 했다.`, live); return `채널 「${t.ch}」 활동을 그만뒀다.`; } });
     return A;
@@ -1117,7 +1117,7 @@ function editRegOk(s, r) {
 }
 // 맡은 일감이 끝나면: 결과가 난이도보다 좋으면 평판이 오르고 못하면 떨어진다. 잘 끝낸 의뢰처는 단골이 된다
 function editJobDone(s, t) {
-  const j = t.job, w = EDIT_WAYS[j.way || 0], q = editQ(s, j.mk) + w.q, gap = q - j.dem;
+  const j = t.job, w = EDIT_WAYS[j.way || 0], q = editQ(s, j.mk) * edDirM(s, j.wid && j.mk === 'yt' ? { cat: j.cat, id: j.wid, dir: j.dir } : null) + w.q, gap = q - j.dem;
   t.job = null; t.jobs++; emGain(s, j.mk, 5);
   const fee = gap < -10 ? Math.round(j.fee * 0.7 / 1e4) * 1e4 : j.fee;
   earn(s, fee, '편집비');
@@ -1151,6 +1151,8 @@ CAREERS.editor = {
     const how = t.mode === 'emp' ? ['회사', `${t.agN}${t.mcn ? ` (${TIER_N[mcnTierOf(s, t.mcn)]} MCN)` : ''} 편집팀 ${ldRkN(t)} · 월급 ${fmtWon(t.sal)}`] : t.mode === 'ded' ? ['전담 방송인', `${cr.vt ? '버튜버' : '스트리머'} ${c ? c.name : ''} · 「${cr.ch}」 · ${cr.cat} · 구독자 ${fmtFans(cr.subs)}`] : ['일하는 방식', '프리랜서 (일감은 일정에 편집 작업을 넣으면 들어온다)'];
     const R = [how, ['내 실력', ['edit', 'direct'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ...(t.mode === 'emp' ? rvRows('editor', t) : []), ['업계 평판', `${Math.round(t.rep)}`], ['맡은 작업', `${t.jobs}건`]];
     if (t.mode === 'ded') R.splice(1, 0, ['월급', `${fmtWon(t.sal)}${cr.st === 'down' ? ' (방송이 멈춰 일감이 거의 없다)' : ''}`]);
+    if (t.mode === 'ded' && cr.dir) R.push(['편집 방향', `${ED_D[cr.dir]} (${ED_FN[edFit(edDedDir(s, cr), edOwn(s, 'me'), cr.dir)]})`]); // v405
+    if (edKey(s)) R.push({ h: '맡은 크리에이터', tab: 'org', items: (L => L.length ? L : ['없음'])(edMine(s).map(q => edLine(s, q))) }); // v405 (edteam.js)
     R.push({ h: '편집 숙련도', bars: emBars(s) });
     if (t.mode === 'free') R.push(['하는 일', t.job ? `${t.job.who} · ${t.job.n} · ${EDIT_WAYS[t.job.way || 0].n.split(' ')[0]} · ${Math.max(1, t.job.end - s.t)}개월 남음` : '없음'], ['단골', (t.regs || []).map(r => r.who).join(' · ') || '없음']);
     return R;
@@ -1172,11 +1174,19 @@ CAREERS.editor = {
       if (!n) { t.idle = (t.idle || 0) + 1; if (t.idle >= 4) { t.idle = 0; empRep(s, 'editor', t, -8); addLog(s, '편집팀에서 요즘 맡은 작업이 밀린다는 말을 들었다.', 'career'); } return; }
       t.idle = 0;
       practice(s, p, 'edit', 1.3 * n); useSkill(s, p, 'direct', 0.2 * n); addStress(s, 2);
+      edMeMonth(s, t); // v405: 맡은 크리에이터의 일 (edteam.js)
       // 석 달마다 맡은 프로그램 편집 반응이 나온다
       // 석 달마다 평가: 편집 품질이 기준보다 높으면 오르고 낮으면 떨어진다. 기준은 회사가 클수록 높다 (소형 45, 중형 50, 대형 55, 팀장이면 +7)
       if (t.months % 3 === 0) {
-        const mk = t.mcn ? 'yt' : U.pick(['show', 'drama', 'film']), q = editQ(s, mk), bar = EDIT_BAR[t.tier || 2] + (t.lead ? 7 : 0);
+        const mk = t.mcn ? 'yt' : U.pick(['show', 'drama', 'film']), q = editQ(s, mk), bar = EDIT_BAR[t.tier || 2] + (t.lead ? 7 : 0), ES = t.mcn && edKey(s) ? edScore(s, t) : null;
         emGain(s, mk, 3);
+        if (ES) { // v405: 맡은 채널이 실제로 얼마나 컸나
+          t.jobs++; const gv = empRep(s, 'editor', t, ES.v), G = ES.L.map(e => `「${e[0]}」 ${fmtFans(e[2])} → ${fmtFans(e[3])}`), up = ES.L.slice().sort((a, b) => b[3] / Math.max(1, b[2]) - a[3] / Math.max(1, a[2]))[0], nt = ES.d >= 3 ? '호평' : ES.d >= -3 ? '무난' : '아쉬움';
+          addRes(s, `맡은 채널 석 달: ${G.join(' · ')}. ${nt === '호평' ? '크리에이터들이 편집 덕이라며 고마워했다' : nt === '무난' ? '무난하다는 평' : '편집이 아쉽다는 평'}. (올해 실적 ${rvG(gv)})`);
+          if (typeof plioSpec === 'function') s.log[s.log.length - 1].pl = plioSpec({ k: 'vlog', t: `「${up[0]}」 영상`, ch: up[0], me: '', sc: U.clamp(60 + ES.d * 3, 5, 98) });
+          addWork(s, { type: '영상 편집', title: `「${up[0]}」 영상`, by: t.agN, sc: Math.round(U.clamp(62 + ES.d * 2.5, 20, 98)), note: nt });
+          return;
+        }
         t.jobs++; const gv = empRep(s, 'editor', t, (q - bar) / 3);
         if (t.mcn && AG[t.mcn]) mcnGrow(s, t.mcn, U.clamp((q - bar) / 8, 0, 1.5) * (t.lead ? 1.5 : 1));
         const word = q >= bar + 12 ? `${t.mcn ? '크리에이터가' : '연출팀이'} 극찬했다` : q >= bar + 4 ? '좋다는 평' : q >= bar - 4 ? '무난하다는 평' : q >= bar - 12 ? '아쉽다는 평' : '다시 손보라는 말을 들었다';
@@ -1197,7 +1207,7 @@ CAREERS.editor = {
   },
 };
 // 회사를 나온다 (퇴사 · 재계약 안 됨): 프리랜서로 이어 간다 (v391 — 한 길로)
-function edLeave(s, why) { const t = s.tracks.editor, n = t.agN; t.hist = (t.hist || []).concat(`${n} 편집팀 (${why})`); t.mode = 'free'; t.agN = ''; t.lead = false; delete t.hd; t.mcn = null; t.sal = 0; rvEnd(t); return `${josa(n, '을를')} 그만두고 프리랜서로 돌아갔다.`; }
+function edLeave(s, why) { const t = s.tracks.editor, n = t.agN; edOff(s); /* v405 */ t.hist = (t.hist || []).concat(`${n} 편집팀 (${why})`); t.mode = 'free'; t.agN = ''; t.lead = false; delete t.hd; t.mcn = null; t.sal = 0; rvEnd(t); return `${josa(n, '을를')} 그만두고 프리랜서로 돌아갔다.`; }
 function startEditor(s, o = {}) {
   const old = s.tracks.editor;
   s.tracks.editor = Object.assign({ st: 'active', mode: 'free', months: 0, rep: old.rep || 0, ev: old.ev, jobs: old.jobs || 0, hist: old.hist || [] }, o);
@@ -1234,8 +1244,8 @@ NEGO.editor = empNego('editor', (s, d) => {
   const old = s.tracks.editor, lead = ldJoin(s, 'editor', d);
   startEditor(s, { mode: 'emp', agN: d.agN, mcn: d.mcn || null, tier: d.tier, ...rvNew(s, 'editor', lead), lead, jr: ldJrHire(s, 'editor') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('editor') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
   if (d.hd) s.tracks.editor.hd = d.hd; else milestone(s, `${age(s)}세에 ${d.agN} 편집팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`); // v399
-  coMeetJob(s, 'editor');
-  return `${d.agN} 편집팀에 ${ldAs(ldRkN(s.tracks.editor))}입사했다. 월급 ${fmtWon(d.sal)}.`;
+  const C = d.hd ? (edOff(s), []) : edJoin(s); coMeetJob(s, 'editor'); // v405: 맡은 크리에이터
+  return `${d.agN} 편집팀에 ${ldAs(ldRkN(s.tracks.editor))}입사했다. 월급 ${fmtWon(d.sal)}.${C.length ? ` 맡은 크리에이터는 ${C.join(' · ')}.` : ''}`;
 });
 // 프리랜서 일감: 두 곳 중 하나를 맡는다. 평판이 오를수록 큰 일감이 들어온다
 // 평판이 낮아 받을 수 있는 종류가 하나뿐이면 같은 종류를 두 곳에서 받는다
@@ -1268,7 +1278,7 @@ E({
   text: (s, d) => `${d.j.who}의 ${josa(d.j.n, '을를')} 맡기로 했다. ${d.j.m}개월 동안 작업한다. 어떻게 할까?\n\n난이도 ${editDiffWord(s, d.j.dem)} · 영상 편집 ${lvi(me(s), 'edit')}레벨`,
   ch: (s, d) => EDIT_WAYS.filter(w => !w.m || d.j.m > 1).map(w => ({ t: w.n, h: w.h, f: s => {
     const t = s.tracks.editor, m = Math.max(1, d.j.m - w.m);
-    t.job = Object.assign({}, d.j, { way: EDIT_WAYS.indexOf(w), end: s.t + m });
+    t.job = Object.assign({}, d.j, { way: EDIT_WAYS.indexOf(w), end: s.t + m }); if (EDX.on && d.j.wid && d.j.mk === 'yt') queueEv(s, 'ed_dir', 0, { job: 1 }, true); // v405: 편집 방향
     return `${d.j.who}의 ${josa(d.j.n, '을를')} 맡았다. ${m}개월 뒤에 끝난다.` + fx(s, { stress: w.st });
   } })),
 });
@@ -1296,9 +1306,9 @@ function dedBack(s, L) { const e = s.tracks.editor, cur = e && e.cr && e.cr.id; 
 function creatorName(s, cr) { const c = s.people[cr.id]; return `${cr.vt ? '버튜버' : '스트리머'} ${c ? c.name : ''}`; }
 function startDed(s, cr, pay) {
   const t = s.tracks.editor;
-  if (!trackOn(s, 'editor')) startEditor(s, { mode: 'ded' }); else { t.mode = 'ded'; }
+  if (!trackOn(s, 'editor')) startEditor(s, { mode: 'ded' }); else { if (t.mode === 'emp') edOff(s); /* v405 */ t.mode = 'ded'; }
   const e = s.tracks.editor;
-  Object.assign(e, { cr, sal: pay, dedEnd: e.months + 12, idle: 0, dm: 0 });
+  Object.assign(e, { cr, sal: pay, dedEnd: e.months + 12, idle: 0, dm: 0 }); if (EDX.on) queueEv(s, 'ed_dir', 0, { ded: 1 }, true); // v405: 편집 방향
   const c = s.people[cr.id];
   if (c) meetAt(s, c, `「${cr.ch}」 전담 편집 계약`, 'editor');
   milestone(s, `${age(s)}세에 ${creatorName(s, cr)}(「${cr.ch}」)의 전담 편집자가 되었다.`);
@@ -1321,7 +1331,7 @@ function dedMonth(s, t, n) {
   }
   if (cr.st === 'ok') {
     // 내 편집이 좋을수록 채널이 더 크게 자란다
-    const q = n ? editQ(s, 'yt') : 35;
+    const q = n ? editQ(s, 'yt') * edDirM(s, cr) : 35; // v405: 편집 방향
     const target = Math.pow(10, (cr.appeal + (q - 50) * 0.15 + 15) / 16);
     cr.subs = Math.max(100, cr.subs + (cr.subs < target ? Math.round((target - cr.subs) * U.fl(0.02, 0.05)) : -Math.round(cr.subs * U.fl(0, 0.01))));
     cr.appeal += U.fl(-0.1, 0.2);

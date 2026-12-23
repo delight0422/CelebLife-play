@@ -241,8 +241,9 @@ const WCO_J = {
   am: { n: 'A&R 담당자', k: 'scout', k2: 'compose', kd: [25, 35], a: [23, 56], tl: ['insight', 'music'], ret: [60, 0.3, 65], ms: 'h' },
   //   v389: 세계 회사에 아직 자리가 없는 직원 (c.xp · c.xe · c.xd — 플레이어가 맡았다 돌려준 사람만. 새로 뽑지는 않는다 — 그 직업이 세계에 들어올 때 v395). 사용자 2026-12-22 "그냥 남겨놔"
   //     job 내 회사 직업 · box 카드 상자 (내 회사 직원 탭과 같은 이름 — 기획 PD는 기획 팀, 사내 프로듀서 · 편집자는 개인 활동)
-  xp: { n: '사내 프로듀서', k: 'compose', a: [22, 60], ret: [60, 0.3, 65], job: 'prod', box: '개인 활동' },
-  xe: { n: '편집자', k: 'edit', a: [22, 60], ret: [60, 0.3, 65], job: 'edit', box: '개인 활동' },
+  //   v405: 사내 프로듀서도 (pdteam.js pdWHire가 뽑는다) · 한국 MCN의 편집자도 (edteam.js edWHire. c.xel 편집팀장)
+  xp: { n: '사내 프로듀서', k: 'compose', L: [0, 0, 58, 70], a: [22, 60], ret: [60, 0.3, 65], ms: 'p', job: 'prod', box: '개인 활동' },
+  xe: { n: '편집자', k: 'edit', L: [0, 40, 50, 60], ms: 'k', a: [22, 60], ret: [60, 0.3, 65], job: 'edit', box: '개인 활동' },
   xd: { n: '기획 PD', k: 'scout', k2: 'script', a: [24, 60], ret: [60, 0.3, 65], job: 'pd', box: '기획 팀' },
   //   v402: 트레이닝 매니저 (연습생이 있는 한국 음악 기획사 · 배우 소속사 — curri.js cuWHire가 뽑는다. L 실력은 스카우트 0.6 + 핵심 특기 0.4)
   xt: { n: '트레이닝 매니저', k: 'scout', L: [0, 32, 44, 56], a: [26, 56], ret: [60, 0.3, 65], ms: 's', job: 'tmgr', box: '트레이닝 팀' },
@@ -478,13 +479,15 @@ function warTeam(s, ag) {
 // ── v390: 직장 팀 합치기 (기획-v390.md) — 플레이어가 세계 회사와 일할 때 만나는 팀은 그 회사의 실제 직원이다 (warTeam이 본보기)
 //   합친 팀: 마케팅 (#mk — 그 회사에 마케터 자리가 있으면. 소형 학원은 없다) · 배우 소속사 캐스팅 (#cast) · 음악 · 버츄얼 기획사 트레이너 (#tr — npc.js s.tp.at) · 학원 원장 (#boss)
 //   그 밖의 팀 (연기 트레이너 · 프로듀싱 · 편집 · 연출부 · 작곡팀 …)은 세계 회사에 자리가 없어 예전처럼 work.js s.coTeam
-const WCO_TM = { mk: 'mk', cast: 'hh', tr: 'tr', boss: 'ceo' };
+const WCO_TM = { mk: 'mk', cast: 'hh', tr: 'tr', boss: 'ceo', pd: 'xp', ed: 'xe' }; // v405: 사내 프로듀서 (음악 기획사) · 편집팀 (MCN)
 // 합친 팀이면 { k 세계 회사 열쇠, seat }, 아니면 null (work.js coTeamRec · coTeamHas · 하던 저장 정리 wcoTm390이 같은 판정을 쓴다)
 function wcoTmOf(s, tk) {
   const [key, id] = coSplit(tk), seat = WCO_TM[id];
   if (!seat || !wcoOn(s) || typeof coBase !== 'function') return null;
   const kd = coKindOf(key);
   if (seat === 'tr') return trKd(kd) && AG[key] && typeof tpOn === 'function' && tpOn(s) ? { k: 'ag:' + key, seat } : null;
+  if (seat === 'xp') return kd === 'music' && AG[key] && PDX.on && s.w.C['ag:' + key] && warOn(wcoSlot('ag:' + key)) ? { k: 'ag:' + key, seat } : null;
+  if (seat === 'xe') return kd === 'mcn' && AG[key] && EDX.on && s.w.C['ag:' + key] ? { k: 'ag:' + key, seat } : null; // 영상 제작사 · 버츄얼 기획사의 편집팀은 예전처럼
   if ((id === 'cast' && kd !== 'actor') || (id === 'boss' && kd !== 'acad')) return null;
   const b = coBase(key), k = b && wcoKeyC(s, b.n), sl = k && s.w.C[k] && wcoSlot(k);
   return sl && wcoSeatsOf(sl).includes(seat) ? { k, seat } : null;
@@ -505,10 +508,12 @@ function wcoTeamRec(s, tk) {
   if (!T) return null;
   const { k, seat } = T, key = coSplit(tk)[0];
   if (wcoMine(s, k)) {
-    const job = { mk: 'mkt', hh: 'cast', tr: 'trainer' }[seat], sk = x => job === 'trainer' ? teachLv(x, x.co.k) : lv(x, job === 'mkt' ? 'biz' : 'scout');
+    const job = { mk: 'mkt', hh: 'cast', tr: 'trainer', xp: 'prod', xe: 'edit' }[seat], sk = x => job === 'trainer' ? teachLv(x, x.co.k) : lv(x, job === 'mkt' ? 'biz' : job === 'prod' ? 'compose' : job === 'edit' ? 'edit' : 'scout');
     const L = job && typeof coStaff === 'function' ? coStaff(s, job).sort((a, b) => sk(b) - sk(a)) : [];
-    return job === 'trainer' ? { lead: null, staff: L.map(x => x.id) } : { lead: L[0] ? L[0].id : null, staff: L.slice(1).map(x => x.id) };
+    return job === 'trainer' || job === 'prod' || job === 'edit' ? { lead: null, staff: L.map(x => x.id) } : { lead: L[0] ? L[0].id : null, staff: L.slice(1).map(x => x.id) };
   }
+  if (seat === 'xp') { const L = pdWIds(s, k).sort((a, b) => wcoLv(s, b, 'compose') - wcoLv(s, a, 'compose')); for (const id of L) wcoTmReal(s, id, tk, 'compose', '사내 프로듀서'); return { lead: null, staff: L }; } // v405
+  if (seat === 'xe') { const L = edWIds(s, k).sort((a, b) => wcoLv(s, b, 'edit') - wcoLv(s, a, 'edit')), h = s.w.C[k].xel; for (const id of L) wcoTmReal(s, id, tk, 'edit', id === h ? LD_N.editor : WCO_J.xe.n); return { lead: L.includes(h) ? h : null, staff: L.filter(id => id !== h) }; } // v405
   if (seat === 'tr') {
     const A = AG[key], M = s.tp.at && s.tp.at[A.id], o = [];
     if (M) for (const f of Object.keys(M)) for (const r of tpTrL(s, A.id, f, A.n)) o.push([r.id, tpTeach(r, f), f]);
@@ -559,14 +564,15 @@ function wcoMeTr(s, agId, f) {
 function wcoMkN(s, k, L) { const m = wcoMeMk(s, k); return L.length + (m && (L.length || m === 2) ? 1 : 0); }
 // 하던 저장: 합친 팀의 예전 직장 팀 (s.coTeam)은 자리를 끝낸다 — 전 동료로 남는다 (관계 · 호감은 그대로. v382 warInit과 같게 · 사용자 2026-12-22 "하던 세이브는 전혀 안 중요함 알아서 해")
 function wcoTm390(s) {
-  if (s.w.tm401) return; // v401: 배우 소속사의 연기 트레이너팀도 (v390에서 한 번 돈 저장은 그것만 남아 있다)
-  s.w.tm390 = s.w.tm401 = 1;
+  if (s.w.tm405) return; // v401: 배우 소속사의 연기 트레이너팀도 · v405: 프로듀싱팀 · MCN 편집팀 (전에 한 번 돈 저장은 새로 합친 팀만 남아 있다)
+  s.w.tm390 = s.w.tm401 = s.w.tm405 = 1;
   for (const tk of Object.keys(s.coTeam || {})) {
     if (!wcoTmOf(s, tk)) continue;
     const o = s.coTeam[tk];
     for (const id of [o.lead].concat(o.staff || [])) if (id) coLeaveTeam(s.people[id], tk, s);
     delete s.coTeam[tk];
   }
+  if (EDX.on && s.mcnCo) { for (const x in s.mcnCo) { const o = s.mcnCo[x], tk = x + '#ed'; for (const id of [o.lead].concat(o.staff || [])) if (id) coLeaveTeam(s.people[id], tk, s); } delete s.mcnCo; } // v405: MCN 편집팀 (edteam.js)
 }
 // 일 없는 세계 사람 (나라마다): 꿈을 접은 사람 · 은퇴한 사람 (트레이너 · 선생님 · 강사 · 명단 스태프 · 활동 중인 사람 · 진짜 사람 · 자리를 맡은 사람은 빼고 — npc.js wPosC와 같게)
 function wcoFree(s, r) { return !!r && (r.st === 1 || r.st === 3) && !s.people[r.id] && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc && !!r.sk && !!r.tl; }
@@ -592,7 +598,7 @@ function wcoOut(s, k, c, seat, y, why) {
   const r = id && s.w.P[id], x = id && s.people[id];
   if (!r || !r.ps || r.ps[4] !== k) return;
   //   v395: 마케팅 팀장이던 사람은 지난 일에 '마케팅 팀장'으로 (본부장 뽑기 — lead.js dvPast. 자리 이름은 팀원과 같은 '마케터')
-  const C1 = s.w.C[k], nm = C1 && [C1.trl, C1.tr2, C1.tr3].includes(id) ? r.ps[1].replace(/트레이닝 매니저$/, '트레이닝 팀장') : seat === 'mk' || C1 && (C1.mk2 === id || C1.mk3 === id) ? r.ps[1].replace(/마케터$/, '마케팅 팀장') : r.ps[1], dead = why === 'die' || r.st === 2 || (x && x.alive === false);
+  const C1 = s.w.C[k], nm = C1 && [C1.trl, C1.tr2, C1.tr3].includes(id) ? r.ps[1].replace(/트레이닝 매니저$/, '트레이닝 팀장') : C1 && C1.xel === id ? r.ps[1].replace(/편집자$/, '편집팀장') : seat === 'mk' || C1 && (C1.mk2 === id || C1.mk3 === id) ? r.ps[1].replace(/마케터$/, '마케팅 팀장') : r.ps[1], dead = why === 'die' || r.st === 2 || (x && x.alive === false);
   ldOut(s, k, c, seat, id, dead ? 'die' : why); // v391: 플레이어네 팀장 · 대표가 나갔으면 적어 둔다 (lead.js)
   (r.th = r.th || []).push([r.ps[0], y, '', r.ps[2] || 'biz', nm]);
   delete r.ps; rvWOff(r); // v400: 그 회사에서 받은 평가 · 월급은 여기까지
@@ -667,6 +673,7 @@ function wcoEv(s, key, d, txt) {
 function wcoMonth(s) {
   const C = wcoEnsure(s);
   if (!C) return;
+  pdWInit(s); edWInit(s); // v405
   const y = calY(s), PP = {}, gp = () => PP.P || (PP.P = wcoPool(s, y)); // v388: 일 없는 사람은 그달 한 번 센다 (뽑힌 사람은 wcoFree로 빠진다)
   for (const k in C) {
     const sl = wcoSlot(k);
@@ -682,7 +689,7 @@ function wcoMonth(s) {
   wcoJobsMonth(s, C); // v352
   if (!s.w.rv0) { s.w.rv0 = 1; rvWInit(s); } if (calM(s) === 11) rvWYear(s); // v400: 업무 평가 (review.js)
   //   v393: 사람 · 그룹을 본부에 (그달 들고 난 사람 · 데뷔한 그룹까지 — lead.js)
-  wcoIdxC(s, true); for (const k in C) { const sl = wcoSlot(k); if (sl && !wcoMine(s, k)) ldDvFix(s, k); }
+  wcoIdxC(s, true); for (const k in C) { const sl = wcoSlot(k); if (sl && !wcoMine(s, k)) { ldDvFix(s, k); if (warOn(sl)) pdFix(s, k); else if (edKd(s, k) && !edMe(s, k)) edLead(s, k); } } // v405: 사내 프로듀서의 배정 (pdteam.js) · 그달 온 편집팀장 (edteam.js)
 }
 // 해마다 (npc.js wYear 끝 — 그해 세상을 떠난 사람 · 명단 빈자리를 채운 뒤): 그만둠 → 버츄얼 · MCN 구독자 → 빈자리. 세계 번호 · 그해로 정한 난수
 function wcoYear(s, y) {
@@ -862,6 +869,8 @@ function wcoStNeed(s, k, c, sl) {
     for (const tk of sl.kd === 'music' && LN.acting ? tpTrKs(sl.o).concat('acting') : tpTrKs(sl.o)) { const n = tpTrN(s, sl.o.id, tk), /* v401: 연기를 배우는 가수가 있는 음악 기획사 */ need = Math.ceil((LN[tk] || 0) / CO_TR_OV.n); if (n < need) W.push(['tr', need / Math.max(1, n), tk]); }
   }
   { const need = cuWNeed(s, k), n = need ? cuWIds(s, k).length : 0; if (n < need) W.push(['xt', need / Math.max(1, n)]); } // v402
+  { const need = pdWNeed(s, k), n = need ? pdWIds(s, k).length + (pdMe(s, k) ? 1 : 0) : 0; if (n < need) W.push(['xp', need / Math.max(1, n)]); } // v405: 플레이어도 한 자리로 센다
+  { const need = edWNeed(s, k), n = need ? edWN(s, k) : 0; if (n < need) W.push(['xe', need / Math.max(1, n)]); } // v405: 편집자 (edteam.js)
   return W;
 }
 // 달마다 (wcoMonth): 떠난 팀원을 빼고 → 모자란 팀이 있으면 한 명 (c.hm — 그달 뽑음. v389: 한도 없이 — 빚 · 긴축 · 파산 위기만 아니면) → 너무 널널한 팀이 오래가면 한 명 내보낸다 (wcoStLoose)
@@ -877,12 +886,13 @@ function wcoStMonth(s, k, c, sl, gp) {
     if (c.hm !== s.t && ldSeek(s, k, g)) c.hm = s.t;
     else if (b !== 'tr' && (g === b || b === 'hd') && !ldTop(s, k, g) && !ldHold(s, k, g) && !ldOpen(s, k, g) && c.hm !== s.t && wcoStRoom(s, k) && wcoFill(s, k, g, calY(s), gp(), false, calM(s) === 0 || [...WCO_J[b].ms].some(j => wcoMsOk(s, j)))) c.hm = s.t;
   }
+  if (c.hm !== s.t && edWNeed(s, k) && !edWN(s, k) && edWHire(s, k, calY(s), gp(), calM(s) === 0)) c.hm = s.t; // v405: MCN의 첫 편집자는 형편과 상관없이
   const W = c.hm === s.t ? [] : wcoStNeed(s, k, c, sl);
   if (W.length && wcoStFw(s, k, c, sl) != null) {
     const y = calY(s), ms = calM(s) === 0;
     W.sort((a, b) => b[1] - a[1]);
     if (ldHireAsk(s, k, W[0][0], W[0][2], gp())) c.hm = s.t; // v399: 플레이어가 본부장
-    else for (const [g, , tk] of W) if (g === 'tr' ? typeof tpTrAdd === 'function' && tpTrAdd(s, sl.o, tk, y) : g === 'xt' ? cuWHire(s, k, y, gp(), ms) : wcoHireX(s, k, g, y, gp(), ms)) { c.hm = s.t; break; }
+    else for (const [g, , tk] of W) if (g === 'tr' ? typeof tpTrAdd === 'function' && tpTrAdd(s, sl.o, tk, y) : g === 'xt' ? cuWHire(s, k, y, gp(), ms) : g === 'xp' ? pdWHire(s, k, y, gp(), ms) : g === 'xe' ? edWHire(s, k, y, gp(), ms) : wcoHireX(s, k, g, y, gp(), ms)) { c.hm = s.t; break; }
   }
   wcoStLoose(s, k, c, sl);
 }
@@ -895,6 +905,8 @@ function wcoStLoose(s, k, c, sl) {
   const M = trKd(sl.kd) && k.startsWith('ag:') && typeof tpTrL === 'function' && typeof tpOn === 'function' && tpOn(s) && s.tp.at && s.tp.at[sl.o.id];
   if (M) { const LN = tpLearnN(s, sl.o); for (const tk of Object.keys(M)) { const L = tpTrL(s, sl.o.id, tk, sl.n), b = tpTrBest(L, tk); const no = tk === 'acting' && sl.kd === 'music' && !LN.acting; /* v401: 배우는 가수가 없으면 마지막 한 명도 */ T.push(['tr:' + tk, L.length + (L.length && wcoMeTr(s, sl.o.id, tk) ? 1 : 0), no ? 1 - WCO_ST.lzN : Math.ceil((LN[tk] || 0) / CO_TR_OV.n), L.filter(r => (no || r !== b) && r.id !== c.trl && r.id !== c.tr2 && r.id !== c.tr3).map(r => [r.id, rvSal(r, coStaffSal('trainer', f, tpTeach(r, tk)))])]); } }
   if (c.xt) { const L = cuWIds(s, k); T.push(['xt', L.length, cuWNeed(s, k), L.filter(id => id !== c.trl && id !== c.tr2 && id !== c.tr3).map(id => [id, rvSal(s.w.P[id], coStaffSal('tmgr', f, cuWMgV(s, id, sl.kd)))])]); } // v402
+  if (c.xp && PDX.on) { const L = pdWIds(s, k); T.push(['xp', L.length, pdWNeed(s, k), L.map(id => [id, rvSal(s.w.P[id], coStaffSal('prod', f, wcoLv(s, id, 'compose')))])]); } // v405
+  if (c.xe && edKd(s, k)) { const L = edWIds(s, k); T.push(['xe', edWN(s, k), edWNeed(s, k), L.filter(id => id !== c.xel).map(id => [id, rvSal(s.w.P[id], coStaffSal('edit', f, wcoLv(s, id, 'edit')))])]); } // v405
   const Z = c.lz || {};
   let pick = null;
   for (const [g, n, need, X] of T) {
@@ -964,6 +976,7 @@ function wcoSubsYear(s, C) {
   if (typeof mktBSubs !== 'function') return;
   const mc = {};
   for (const id in s.w.P) { const r = s.w.P[id]; if (r.yc && r.yc[4] && r.st !== 2) mc[r.yc[4]] = (mc[r.yc[4]] || 0) + (mktBSubs(s, id) || 0); }
+  { const Y = edOn(s) && pvMeX(s, 'youtube'); if (Y) mc[Y.k.slice(3)] = (mc[Y.k.slice(3)] || 0) + Y.fans; } // v405: 플레이어의 채널도 그 MCN의 소속 (예전 mcn.js mcnGrow 대신)
   for (const k in C) {
     const sl = wcoSlot(k);
     if (!sl || (sl.kd !== 'vtuber' && sl.kd !== 'mcn') || wcoMine(s, k)) continue;
@@ -1040,7 +1053,7 @@ function wcoTake(s, n) {
   //   v394: 본부장 [기록, 맡은 해, 본부] · 그룹의 본부 (lead.js dvTake)
   o.dn = wcoDvN(wcoSlot(k)); o.dg = Object.assign({}, c.dg || {});
   o.hds = WCO_HD.map(g => { const r = c[g] && s.w.P[c[g]], x = r && s.people[r.id]; if (!r) return null; const e = [r, r.ps ? r.ps[0] : y, r.dv || 0], ok = wcoAlive(s, r.id) && !(x && (x.co || !wcoTmHere(s, k, x))); rvKeep(() => wcoOut(s, k, c, g, y, ok ? 'move' : 'take')); /* v400: o.hds = 받던 평가 · 월급을 이어서 */ return ok ? e : null; }).filter(Boolean);
-  delete c.dg;
+  delete c.dg; if (c.pg) o.pg = c.pg; delete c.pg; // v405: 전담 프로듀서
   delete c.vc; delete c.trl; // v391: 팀장 자리 찾기 · 트레이닝 팀장 (돌려주면 다시 정한다 — lead.js)
   for (const x of ['dl', 'br', 't0', 'tm']) if (c[x] != null) o[x] = c[x]; // v357: 1월 평가 기록도 내 회사로 (company.js hireMake)
   //   v347: 그 회사의 실제 돈 · 이월결손금 (company.js hireMake — 맡은 동안은 내 회사 장부가 돈다. 아직 안 낸 법인세 · 배당할 돈은 내 회사가 따로 셈한다)
@@ -1155,6 +1168,7 @@ function wcoGive(s, t) {
     q.co = null; q.job = trFieldN(tk);
   }
   if (warOn(sl)) warGive(s, k, t, y); // v382: A&R 팀 · 곡 창고
+  if (t.gpd && Object.keys(t.gpd).length) c.pg = Object.assign({}, t.gpd); delete t.gpd; // v405: 전담 프로듀서 (떠난 사람은 다음 달 pdteam.js pdFix가 고친다)
   wcoBack(s, k, y); rvCBack(s, RK);
   const P = wcoPool(s, y);
   for (const seat of wcoSeatsOf(sl)) if (!c[seat]) wcoFill(s, k, seat, y, P, false);
@@ -1261,7 +1275,11 @@ function wcoCardHTML(s, k) {
       if (TA) for (const tk of Object.keys(TA)) for (const id of tpTrIds(TA, tk)) { const r = s.w.P[id]; if (r && r.ag === sl.o.id && r.tk === tk && r.st !== 2) { if (id === c.trl) G[3][1].unshift([id, t(id, `${trFieldN(tk)} 팀장`)]); else P(3, id, t(id, trPos(tk, ldRkW0(s, r, true)))); } } // v391: 트레이닝 팀장이 맨 앞
       const pt = trKd(sl.kd) && k.startsWith('ag:') ? wcoMeTr(s, sl.o.id) : null; // v390: 트레이너인 플레이어 (팀장이면 맨 앞)
       if (pt) G[3][1].splice(pt.lead ? 0 : G[3][1].length, 0, [s.me, `${age(s)}세 · ${trPos(pt.k, ldRk0(pt.t))}`]);
-      for (const [x, id] of wcoXIds(s, k, c)) if (x === 'xt' && id === c.trl) G[3][1].unshift([id, t(id, '트레이닝 팀장')]); else P(x === 'xt' ? 3 : WCO_J[x].box === '기획 팀' ? 4 : 5, id, t(id, WCO_J[x].n, x === 'xt' ? false : null));
+      //   v405: 사내 프로듀서 · 편집자는 맡은 가수 · 채널까지 (편집팀장이 맨 앞 · 플레이어도)
+      const ER = edKd(s, k) ? edWRows(s, k) : [], own = id => { const L = c.pg ? Object.keys(c.pg).filter(g => c.pg[g] === id).map(g => (cpX(s, g) || {}).n).filter(Boolean) : []; for (const q of ER) if (q.e && q.e.id === id) L.push(q.x.n); return L.length ? ` · ${L.map(n => `「${n}」`).join(' ')}` : ''; }, pe = edMe(s, k);
+      for (const [x, id] of wcoXIds(s, k, c)) if (x === 'xt' && id === c.trl) G[3][1].unshift([id, t(id, '트레이닝 팀장')]); else if (x === 'xe' && id === c.xel) G[5][1].unshift([id, t(id, LD_N.editor) + own(id)]); else P(x === 'xt' ? 3 : WCO_J[x].box === '기획 팀' ? 4 : 5, id, t(id, WCO_J[x].n, x === 'xt' ? false : null) + (x === 'xp' || x === 'xe' ? own(id) : ''));
+      if (pdMe(s, k)) P(5, s.me, `${age(s)}세 · ${WCO_J.xp.n}${own('me')}`);
+      if (pe) G[5][1].splice(pe.lead ? 0 : G[5][1].length, 0, [s.me, `${age(s)}세 · ${pe.lead ? LD_N.editor : `${WCO_J.xe.n} · ${ldRkN(pe)}`}${own('me')}`]);
     }
     //   v393: 본부가 있는 회사는 본부마다 한 상자 — 본부장 · 소속 그룹 · 마케팅 · A&R · 트레이닝 팀. 인사팀 (회사 전체)은 따로
     const dn = wcoMine(s, k) ? 0 : wcoDvN(sl), HB = [], tt = (id, n) => [id, `${y - s.w.P[id].by}세 · ${n}`], mh = wcoMine(s, k) ? null : ldMeHd(s, k), hr = d => mh && (!d || s.tracks[mh].dv === d) ? [[s.me, `${age(s)}세 · 본부장`]] : ldTops(s, k, 'hd').filter(id => wcoAlive(s, id) && (!d || s.w.P[id].dv === d)).map(id => tt(id, '본부장'));
@@ -2121,7 +2139,7 @@ function wcoFoundPick(s, k, open) {
 }
 // MCN이 문을 닫으면 소속 크리에이터는 소속이 없어진다 (예전엔 같은 자리의 새 MCN으로 조용히 넘어갔다 — 해마다 다시 고른다: market.js mktBMcnMove)
 function wcoMcnFree(s, id) {
-  for (const cid of (s.w && s.w.yc) || []) { const r = s.w.P[cid]; if (r && r.yc && r.yc[4] === id) r.yc[4] = 0; }
+  for (const cid of (s.w && s.w.yc) || []) { const r = s.w.P[cid]; if (r && r.yc && r.yc[4] === id) { r.yc[4] = 0; delete r.ed; } }
   for (const pid in s.people || {}) { const x = s.people[pid]; if (x && x.yt && x.yt.mcn === id) x.yt.mcn = null; }
 }
 // ───── v354 (14-7): 회사 수가 늘고 준다 · 다른 회사가 망하지 않아도 세계 사람이 새 회사를 세운다 ─────

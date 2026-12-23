@@ -1433,7 +1433,7 @@ E({
     return [
       { t: '먼저 찾아가 사과한다', h: '사이가 풀릴 수 있다', f: s => { bond(s, x, 10); t.pdArc.v = 0.5; t.partB = (t.partB || 0) - 0.1; return `${x.name} 프로듀서를 찾아가 지난 일을 사과했다. "녹음 때 보자." 짧은 대답이 돌아왔다.` + fx(s, { stress: 2 }); } },
       { t: '실력으로 보여 준다', h: '노래 · 춤 ↑ · 파트는 줄어든 그대로', f: s => { t.partB = (t.partB || 0) - 0.2; practice(s, me(s), k, 2.5); return '줄어든 파트를 받아들이고 연습실에 남았다.' + fx(s, { stress: 5 }); } },
-    ].concat(ag && ag.tier >= 2 ? [{ t: '회사에 프로듀서를 바꿔 달라고 한다', h: '들어줄 가능성 35% · 안 되면 사이가 더 나빠진다', f: s => { if (U.chance(0.35)) { t.g.prod = null; t.pdArc = null; return '회사가 다음 앨범부터 전담 프로듀서를 바꾸기로 했다. 이번 앨범 파트는 그대로다.' + fx(s, { stress: 2 }); } bond(s, x, -10); t.partB = (t.partB || 0) - 0.25; t.pdArc.v = -1.5; return `회사는 들어주지 않았다. 이 이야기가 ${x.name} 프로듀서 귀에도 들어갔다.` + fx(s, { stress: 7 }); } }] : []);
+    ].concat(ag && ag.tier >= 2 ? [{ t: '회사에 프로듀서를 바꿔 달라고 한다', h: pdCan(s, t) ? '들어줄 가능성 35% · 안 되면 사이가 더 나빠진다' : '회사에 맡을 다른 프로듀서가 없다', ok: s => pdCan(s, t), f: s => { if (U.chance(0.35)) { pdChg(s, t); t.pdArc = null; return '회사가 다음 앨범부터 전담 프로듀서를 바꾸기로 했다. 이번 앨범 파트는 그대로다.' + fx(s, { stress: 2 }); } bond(s, x, -10); t.partB = (t.partB || 0) - 0.25; t.pdArc.v = -1.5; return `회사는 들어주지 않았다. 이 이야기가 ${x.name} 프로듀서 귀에도 들어갔다.` + fx(s, { stress: 7 }); } }] : []);
   },
 });
 E({
@@ -1453,7 +1453,7 @@ E({
     if (d.w === 'mid') return [{ t: '확인', f: s => { bond(s, x, 6); t.partB = (t.partB || 0) + 0.1; return `${x.name} 프로듀서와 서로 인정하는 사이가 됐다.` + fx(s, { stress: -3 }); } }];
     return [
       { t: '참는다', h: '이번 앨범 내 몫이 줄어든다', f: s => { t.partB = (t.partB || 0) - 0.3; return '아무 말 하지 않았다. 무대 위에서 내 자리는 줄었다.' + fx(s, { stress: 8 }); } },
-      { t: '회사에 정식으로 문제를 제기한다', h: '가능성 50%', f: s => { if (U.chance(0.5) && ag && ag.tier >= 2) { t.g.prod = null; t.partB = (t.partB || 0) - 0.1; return `회사가 내 말을 들어 줬다. 다음 앨범부터 ${x.name} 프로듀서는 ${josa(`「${t.g.name}」`, '을를')} 맡지 않는다.` + fx(s, { stress: 3 }); } bond(s, x, -10); t.partB = (t.partB || 0) - 0.3; return '회사는 "프로듀서 판단을 믿는다"고만 했다.' + fx(s, { stress: 8, rep: -1 }); } },
+      { t: '회사에 정식으로 문제를 제기한다', h: pdCan(s, t) && ag && ag.tier >= 2 ? '가능성 50%' : '회사에 맡을 다른 프로듀서가 없다', ok: s => pdCan(s, t) && !!ag && ag.tier >= 2, f: s => { if (U.chance(0.5)) { pdChg(s, t); t.partB = (t.partB || 0) - 0.1; return `회사가 내 말을 들어 줬다. 다음 앨범부터 ${x.name} 프로듀서는 ${josa(`「${t.g.name}」`, '을를')} 맡지 않는다.` + fx(s, { stress: 3 }); } bond(s, x, -10); t.partB = (t.partB || 0) - 0.3; return '회사는 "프로듀서 판단을 믿는다"고만 했다.' + fx(s, { stress: 8, rep: -1 }); } },
     ];
   },
 });

@@ -2160,6 +2160,8 @@ function npcCarry(s, ns) {
   //   v382: 직접 세운 회사 · 레이블의 창고 곡도 작곡가에게 (CEO로 맡은 회사는 위 wcoGive가 창고째 돌려줬다)
   if (wOn(s) && typeof coStkGone === 'function' && s.tracks && trackOn(s, 'agency') && s.tracks.agency.st === 'active') for (const f of CO_ANR_FS) coStkGone(s, s.tracks.agency, f);
   if (s.aud && s.aud.nw) auNwGive(s); // v404: 이름을 정하기 전이던 방송 그룹은 돌려준 회사에서 그대로 데뷔한다 (audition.js)
+  if (typeof edCarry === 'function') edCarry(s); // v405: 플레이어 편집자가 맡던 크리에이터 (edteam.js)
+  if (typeof pdCarry === 'function') pdCarry(s); // v405: 플레이어 프로듀서가 맡던 팀 (pdteam.js)
   auMaBack(s); // v404: 방송에 나가 있는 플레이어의 동기는 그 회사 연습생으로 (audition.js — 아래 달 옮기기보다 먼저)
   if (typeof anrPkFlush === 'function') anrPkFlush(s); // v383: 플레이어가 고르다 만 곡도 그 회사 창고에
   const D = ns.t - s.t, sh = (o, k) => { if (o && typeof o[k] === 'number') o[k] += D; };
@@ -2626,10 +2628,11 @@ function msWork(s, n) {
 }
 // 컴백 한 번의 스태프: [작곡, 작사, 프로듀서, 안무] 번호 (없는 자리는 null)와 곡의 힘에 더할 몫
 //   v381: c — 이미 고른 곡의 작곡가 (walbum.js waPick). 작곡 몫은 그 곡 완성도에 들어 있어 여기서는 평균으로 센다
-function msCredits(s, n, c) {
+//   v405: pr — 그 회사의 전담 프로듀서
+function msCredits(s, n, c, pr) {
   const need = msOn(s) ? msNeed(s, n) : '';
   if (!need) return null;
-  const k = msK(n), P = 'clpd'.split('').map(j => !need.includes(j) ? null : j === 'c' && c ? c : msPick(s, j, k));
+  const k = msK(n), P = 'clpd'.split('').map(j => !need.includes(j) ? null : j === 'c' && c ? c : j === 'p' && pr ? pr : msPick(s, j, k));
   if (!P[0] && !P[1] && !P[2]) return null;
   const W = MS.w, c0 = s.w.mq != null ? s.w.mq : MS.q[0], q = [c ? c0 : msLv(P[0], 'c') || c0, msLv(P[1], 'l') || c0, msLv(P[2], 'p') || c0], qq = q[0] * W[0] + q[1] * W[1] + q[2] * W[2];
   s.w.mq = Math.round((c0 + (qq - c0) * MS.q[2]) * 100) / 100;
@@ -2913,7 +2916,7 @@ function wCrEnd(s, r, y, why) {
   (r.ych = r.ych || []).push([r.yc[3], y, r.yc[0], r.yc[2], Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.ch === r.yc[2]) { x.yt.gone = y; if (x.ind && !x.coT && !x.co) x.job = '은퇴'; }
-  delete r.yc; delete r.sb; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
+  delete r.yc; delete r.sb; delete r.ed; delete r.edm; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
   if (why === 'out' && r.st !== 2) r.st = 1;
 }
 // 개인 크리에이터를 만난다 (합방 — 세계 기록 그대로 진짜 사람. 채널 · 구독자 · MCN도)

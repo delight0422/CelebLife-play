@@ -242,11 +242,11 @@ JOB_APPLY.push({
 // 작곡가와 다른 점: 작곡가는 곡 한 곡을 써 두고 기획사가 골라 가기를 기다린다.
 // 프로듀서는 남의 앨범 하나를 통째로 맡아 대표와 같은 일을 한다: ① 기획 · ② 데모곡 확보 → ④ 실을 곡 세 곡 + 타이틀곡 (v155, 앨범 제작 틀).
 // 프리랜서(mode free): 의뢰를 받아 앨범마다 비용을 받는다. 앨범이 크게 잘되면 그 가수 쪽이 다음 앨범도 맡아 달라고 다시 찾아온다
-// 사내 프로듀서(mode in): 기획사 직원으로 월급을 받고, 회사가 소속 그룹의 앨범을 차례로 맡긴다. 크게 잘되면 성과급. 회사를 나오면 프리랜서로 돌아간다
+// 사내 프로듀서(mode in): 기획사 직원으로 월급을 받고, 그 회사의 실제 가수를 전담한다 (v405 pdteam.js). 크게 잘되면 성과급. 회사를 나오면 프리랜서로 돌아간다
 function pinOn(s) { const t = s.tracks.producer; return !!t && t.st === 'active' && t.mode === 'in'; }
 CAREERS.producer = {
   n: '프로듀서', ic: '🎛️',
-  desc: '남의 앨범 하나를 통째로 맡는다. 앨범 컨셉, 곡을 모을 곳, 실을 곡과 타이틀곡을 직접 정한다. 프리랜서는 의뢰마다 비용을 받고, 크게 잘되면 그 가수가 다음 앨범도 맡긴다. 기획사에 들어가면(사내 프로듀서) 월급을 받고 회사 그룹의 앨범을 맡는다. 앨범을 맡으면 석 달 동안 일정 한 칸이 묶인다.',
+  desc: '남의 앨범 하나를 통째로 맡는다. 앨범 컨셉, 곡을 모을 곳, 실을 곡과 타이틀곡을 직접 정한다. 프리랜서는 의뢰마다 비용을 받고, 크게 잘되면 그 가수가 다음 앨범도 맡긴다. 앨범을 맡으면 석 달 동안 일정 한 칸이 묶인다. 기획사에 들어가면(사내 프로듀서) 월급을 받고 회사 소속 가수를 전담한다.',
   act: { n: '곡 작업·프로듀싱 영업', ic: '🎛️', g: '직업 활동', eff: [['작곡', '↑↑', 1], ['의뢰 기회', '↑', 1], ['스트레스', '↑', 0]] },
   status(s, t) { const w = s.projects.find(x => x.type === 'produce'); return t.st !== 'active' ? '' : `${t.mode === 'in' ? `${t.agN} 사내 프로듀서 · ` : ''}${P_TIERS[pTier(t, s)]} · 프로듀싱 앨범 ${t.albums}장 · ${t.mode === 'in' ? `업무 평가 ${Math.round(rvEv(t))}` : `평판 ${Math.round(t.rep)}`}` + (t.mode === 'in' ? ` · 월급 ${fmtWon(t.sal)}` : '') + (w ? ` · ${w.a.name} 앨범 작업 중` : ''); },
   short(s, t) { return t && t.mode === 'in' ? `${t.agN} 프로듀서` : '프로듀서'; },
@@ -256,7 +256,7 @@ CAREERS.producer = {
   mainSk() { return 'compose'; },
   info(s, t) {
     const p = me(s), w = s.projects.find(x => x.type === 'produce'), inh = t.mode === 'in';
-    return [inh ? ['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) 사내 프로듀서`] : ['일하는 방식', '프리랜서 (의뢰는 제안으로 들어온다)'], inh ? ['월급', fmtWon(t.sal)] : null, ['내 실력', ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['단계', P_TIERS[pTier(t, s)]], ['프로듀싱한 앨범', `${t.albums}장 · 히트 ${t.hits}곡`], ...(inh ? rvRows('producer', t) : []), ['평판', `${Math.round(t.rep)}`], inh ? null : ['단골 가수', (t.clients || []).length ? t.clients.map(a => a.name).join(', ') : '없음'], ['지금 작업', w ? `${w.a.name} 「${w.title}」${w.c ? ` · '${w.c}' 컨셉` : ''} · ${w.left}개월 남음` : inh ? `없음 (다음 앨범은 ${Math.max(1, t.next || 1)}개월쯤 뒤)` : '없음 (의뢰는 제안으로 들어온다)'], { h: '컨셉 숙련도', bars: cmBars(s) }, inh ? { h: '전담 그룹', items: (t.groups || []).slice(0, pinOwn(s, t)).map(g => `${g.name} (${g.kind}) · 팬 ${fmtFans(g.f)} · 대표 컨셉 '${g.sig}'`) } : null].filter(Boolean);
+    return [inh ? ['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) 사내 프로듀서`] : ['일하는 방식', '프리랜서 (의뢰는 제안으로 들어온다)'], inh ? ['월급', fmtWon(t.sal)] : null, ['내 실력', ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['단계', P_TIERS[pTier(t, s)]], ['프로듀싱한 앨범', `${t.albums}장 · 히트 ${t.hits}곡`], ...(inh ? rvRows('producer', t) : []), ['평판', `${Math.round(t.rep)}`], inh ? null : ['단골 가수', (t.clients || []).length ? t.clients.map(a => a.name).join(', ') : '없음'], inh && !w ? null : ['지금 작업', w ? `${w.a.name} 「${w.title}」${w.c ? ` · '${w.c}' 컨셉` : ''} · ${w.left}개월 남음` : '없음 (의뢰는 제안으로 들어온다)'], { h: '컨셉 숙련도', bars: cmBars(s) }, inh ? { tab: 'org', h: '맡은 가수', items: (L => L.length ? L : ['없음'])(pdMine(s).map(key => pdLine(s, key))) } : null].filter(Boolean);
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
@@ -271,8 +271,7 @@ CAREERS.producer = {
     if (t.mode === 'in') {
       empMonth(s, 'producer', t);
       earn(s, t.sal, '월급', 'producer');
-      // 회사가 소속 그룹의 앨범을 차례로 맡긴다 (석 달 작업 + 너댓 달 쉬고)
-      if (!busyWith(s, 'produce') && --t.next <= 0) { t.next = U.int(4, 7); pinAssign(s, t); }
+      pdMeMonth(s, t, n); // v405
       return;
     }
     if (!busyWith(s, 'produce') && !s.inbox.some(m => m.kind === 'p_offer') && U.chance((0.025 + t.rep / 800) * pm(s, 'network') * (n ? 1.4 : 0.5))) {
@@ -283,15 +282,6 @@ CAREERS.producer = {
     }
   },
 };
-// 사내 프로듀서: 회사가 전담 그룹의 새 앨범을 맡긴다 (v155: 처음엔 한 그룹, 실력파 프로듀서가 되면 두 그룹을 번갈아)
-function pinOwn(s, t) { return pTier(t, s) >= 2 ? t.groups.length : 1; }
-function pinAssign(s, t) {
-  const own = pinOwn(s, t), gi = own > 1 && t.lastGi === 0 ? 1 : 0, g = t.groups[gi];
-  t.lastGi = gi;
-  const w = startWork(s, 'produce', { fee: 0, title: songTitle(), a: { name: g.name, kind: g.kind, tier: t.tier, sig: g.sig, gi }, months: 3, slot: true, inh: true });
-  queueEv(s, 'prod_plan', 0, { wid: w.id }, true);
-  addLog(s, `회사에서 ${g.name}의 새 앨범 「${w.title}」 프로듀싱을 맡겼다.`, 'career');
-}
 INBOX.p_offer = {
   ic: '🎛️',
   text: (s, m) => `${m.d.re ? `지난 앨범이 크게 잘된 ${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind}) 쪽에서 다음 앨범도 맡아 달라고 한다.` : `${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind})의 새 앨범을 통째로 맡아 달라는 의뢰다.`}\n\n프로듀싱 비용 ${fmtWon(m.d.fee)} · 앨범 예산 ${fmtWon(PROD_BUD[m.d.a.tier])}쯤 (곡 모으기 · 타이틀곡 값 · 편곡 맡기기) · 작업 기간 석 달 (그동안 일정 한 칸이 작업으로 묶인다) · 컨셉 · 곡을 모을 곳 · 실을 곡과 타이틀곡을 내가 정한다`,
@@ -472,21 +462,16 @@ WORK_TYPES.produce = {
     if (t.rep == null) t.rep = 10;
     t.albums = t.albums || 0; t.hits = t.hits || 0;
     const k0 = pTier(t, s);
-    // 사내 프로듀서가 맡은 회사 그룹이면 그 그룹의 팬 수로 셈하고, 앨범이 잘되면 그 그룹 팬이 는다
-    const g = w.inh && t.groups ? t.groups[w.a.gi] : null;
-    const fans = g ? g.f : [5e3, 5e4, 5e5][w.a.tier - 1] * U.fl(0.5, 2);
+    const fans = [5e3, 5e4, 5e5][w.a.tier - 1] * U.fl(0.5, 2);
     // v155: 타이틀곡 완성도 + 편곡 · 작사 (w.mk가 있으면 새 틀. 예전 세이브는 예전 식에 녹음 디렉팅 값)
     const q = w.mk ? w.sq + PROD_ADJ + t.rep * 0.05 : (w.sq != null ? w.sq : lv(p, 'compose') * 0.85 + cmBonus(s, c)) + (w.rq || 0) * 0.7 + t.rep * 0.05;
     const sc = songScore(s, { perf: 20 + w.a.tier * 8 + U.normal(0, 4), q, fans, tier: w.a.tier, trend: c === s.trend, bonus: 2 + (c === w.a.sig ? 3 : 0) });
-    // v279: 주 단위 차트 — peak는 발매 첫 주 순위다 (wChartStart). 사내 프로듀서가 맡은 회사 그룹이면 주마다 그 그룹의 지금 팬 수로, 의뢰로 만난 가수면 여기서 뽑은 팬 수로 8주 내내 셈한다
+    // v279: 주 단위 차트 — peak는 발매 첫 주 순위다 (wChartStart). 여기서 뽑은 팬 수로 8주 내내 셈한다
     //   10위 안(히트 · 단골 가수 · 성과급) · 5위 안(마일스톤) · 3위 안(성과급 두 배)은 첫 주에 넘은 것만 지금 주고, 나머지는 그 순위에 처음 오른 주에 준다 (wChartUp — 성과급은 차액만, 회사를 떠났으면 없다)
-    const wc = wChartStart(s, { wj: 'producer', cal: g ? 'prodin' : 'producer', title: w.tt || w.title, a: w.a, sc, fans, g, ag: g ? t.ag : null }), peak = wc.peak;
+    const wc = wChartStart(s, { wj: 'producer', title: w.tt || w.title, a: w.a, sc, fans }), peak = wc.peak;
     wc.e.inh = w.inh ? 1 : 0; wc.e.side = w.side ? 1 : 0; wc.e.art = { name: w.a.name, kind: w.a.kind, tier: w.a.tier, sig: w.a.sig }; wc.e.sal = w.inh && t.mode === 'in' ? t.sal : 0;
     // 사내 프로듀서는 판권을 회사가 가져서 저작권료가 적고, 대신 크게 잘되면 성과급이 나온다
     const roy = addCatalog(s, w.title, '프로듀싱', sc, (w.own ? 1.5 : 1) * (w.inh ? 0.5 : 1), 'producer') + (w.sub || []).reduce((m, tt) => m + addCatalog(s, tt, '작곡', sc, 0.25, 'producer'), 0);
-    if (g) g.f = Math.max(0, g.f + fanGainRaw(sc, g.f, 0.6 + w.a.tier * 0.2, starCap(60, 'kr')));
-    // 이 곡으로 는 팬까지 넣은 수 — 다음 달에 '갑자기 유명해졌나'를 볼 때의 출발점 (music.js chartRun)
-    if (g) wc.e.f = wChartFans(wc.e, g);
     t.albums++;
     const wu = wChartUp(s, wc.e, 0, peak, 1), bonus = wu.bonus || 0;
     t.rep = U.clamp(t.rep + (sc - 55) / 6, 0, 100); const gv = w.inh && t.mode === 'in' ? empRep(s, 'producer', t, (sc - 55) / 6) : null;
@@ -545,8 +530,7 @@ function empNego(kind, start) {
   };
 }
 // ════════ 사내 프로듀서 (기획사 소속 프로듀서) ════════
-// A&R처럼 정규직. 월급을 받고, 회사가 소속 그룹 둘의 앨범을 차례로 맡긴다 (pinAssign)
-// 앨범 하나하나는 프리랜서와 똑같이 컨셉·타이틀곡·녹음을 정한다. 저작권료는 절반, 차트 10위 안이면 월급 2배(3위 안이면 4배) 성과급
+// A&R처럼 정규직. 월급을 받고, 그 회사의 실제 가수를 한두 팀 전담한다 (v405 pdteam.js — 반기 안 · 앨범의 곡 · 실제 성적). 저작권료는 절반, 차트 10위 안이면 성과급
 // 재계약은 프로듀서 평판으로 본다. 회사를 나오면 프리랜서 프로듀서로 돌아간다
 const PIN_SAL = [0, 250, 350, 500];
 const PIN_THR = [0, 28, 38, 48];
@@ -559,7 +543,7 @@ function staffAgs(kinds, all) { return AGENCIES.filter(a => kinds.includes(a.kin
 for (const ag of staffAgs(['music'], true)) JOB_APPLY.push({
   id: 'pin_' + ag.id, co: ag, trk: 'producer', g: '🎛️ 프로듀서', get n() { return `${ag.n} 사내 프로듀서 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(PIN_SAL[ag.tier] * 1e4)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
   show: s => !pinOn(s) && age(s) >= 20,
-  h: s => `합격 가능성 ${fmtPct(empP(s, audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier])))}${milH(s)} · 결과는 다음 달 · 회사 소속 그룹의 앨범을 맡는다 · 작곡 실력과 평판을 본다`,
+  h: s => `합격 가능성 ${fmtPct(empP(s, audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier])))}${milH(s)} · 결과는 다음 달 · 회사 소속 가수를 전담한다 · 작곡 실력과 평판을 본다`,
   ok: s => pinReady(s) && !s.army && !agencyContract(s) && !busyWith(s, 'produce') && !hasQ(s, 'pin_res') && !(s.cd['pin_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : busyWith(s, 'produce') ? '맡은 앨범 작업을 먼저 끝내야 한다' : !pinReady(s) ? `아직 조건이 안 된다 (작곡 ${lvi(me(s), 'compose')}레벨 · 작곡가 평판 ${Math.round(s.tracks.composer.rep || 0)} · 히트 ${s.tracks.composer.hits || 0}곡)` : hasQ(s, 'pin_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
   cdk: 'pin_' + ag.id, run: s => { s.cd['pin_' + ag.id] = s.t + 6; queueEv(s, 'pin_res', 1, { ag: ag.id, p: empP(s, audP(coFocus(s, 'pin', ag.con, pinScore(s)) + empExpBonus(s, 'producer'), PIN_THR[ag.tier])) }); return `${ag.n} 사내 프로듀서 채용에 지원했다.`; },
@@ -567,7 +551,7 @@ for (const ag of staffAgs(['music'], true)) JOB_APPLY.push({
 E({
   id: 'pin_res', cat: '채용', title: '사내 프로듀서 채용 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); d.sal = empStartSal(s, 'producer', PIN_SAL[AG[d.ag].tier] * 1e4, false); },
-  text: (s, d) => d.pass ? `${AG[d.ag].n} 사내 프로듀서로 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.\n\n회사가 소속 그룹의 앨범을 차례로 맡긴다. 앨범이 크게 잘되면 성과급이 나온다.` : `${AG[d.ag].n} 사내 프로듀서 채용에 떨어졌다.`,
+  text: (s, d) => d.pass ? `${AG[d.ag].n} 사내 프로듀서로 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.\n\n회사 소속 가수를 전담한다. 앨범이 크게 잘되면 성과급이 나온다.` : `${AG[d.ag].n} 사내 프로듀서 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s) && !busyWith(s, 'produce'), h: agencyContract(s) ? contractWhy(s) : busyWith(s, 'produce') ? '맡은 앨범 작업을 먼저 끝내야 한다' : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'producer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
@@ -575,17 +559,17 @@ E({
 });
 function startPin(s, d) {
   const ag = AG[d.ag], old = s.tracks.producer || { st: 'none' }, was = trackOn(s, 'producer');
-  const groups = [0, 1].map(() => ({ name: newGroupName(s), kind: U.pick(['걸그룹', '보이그룹']), sig: U.pick(TRENDS), f: Math.round([3e3, 3e4, 3e5][ag.tier - 1] * U.fl(0.5, 2)) }));
-  const t = s.tracks.producer = Object.assign({}, old, { st: 'active', mode: 'in', ag: d.ag, agN: ag.n, tier: ag.tier, months: was ? old.months || 0 : 0, rep: Math.max(10, old.rep || 0, (s.tracks.composer.rep || 0) * 0.6), albums: old.albums || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, groups, next: 2 }, rvNew(s, 'producer', false));
+  const t = s.tracks.producer = Object.assign({}, old, { st: 'active', mode: 'in', ag: d.ag, agN: ag.n, tier: ag.tier, months: was ? old.months || 0 : 0, rep: Math.max(10, old.rep || 0, (s.tracks.composer.rep || 0) * 0.6), albums: old.albums || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, no: s.pinNo = (s.pinNo || 0) + 1, p3: 0, p3t: s.t }, rvNew(s, 'producer', false));
   milestone(s, `${age(s)}세에 ${ag.n} 사내 프로듀서가 되었다.`);
   if (!t.sn) askStageName(s, 'producer');
-  return `${ag.n}에 사내 프로듀서로 입사했다. 월급 ${fmtWon(d.sal)}. 맡은 그룹은 ${groups.map(g => g.name).join('·')}.`;
+  const G = pdJoin(s, t);
+  return `${ag.n}에 사내 프로듀서로 입사했다. 월급 ${fmtWon(d.sal)}. ${G.length ? `맡은 가수는 ${G.join(' · ')}.` : '아직 맡을 가수가 없다.'}`;
 }
 NEGO.producer = empNego('producer', startPin);
 function pinLeave(s, why) {
-  const t = s.tracks.producer, n = t.agN;
+  const t = s.tracks.producer, n = t.agN; pdOff(s);
   t.mode = 'free'; t.pastAg = (t.pastAg || []).concat(`${n} 사내 프로듀서 (${why})`);
-  for (const k of ['ag', 'agN', 'tier', 'sal', 'salBase', 'groups', 'next']) delete t[k]; rvEnd(t);
+  for (const k of ['ag', 'agN', 'tier', 'sal', 'salBase', 'p3', 'p3t', 'du', 'wk', 'wn']) delete t[k]; rvEnd(t);
   return `${josa(n, '을를')} 나왔다. 이제 프리랜서 프로듀서로 일한다.`;
 }
 

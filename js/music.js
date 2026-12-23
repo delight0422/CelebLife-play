@@ -2278,6 +2278,7 @@ function agAnr(s, agId) { const L = AG[agId] && typeof coTeamPeople === 'functio
 function agProd(s, agId, o) {
   const ag = AG[agId];
   if (!ag || ag.tier <= 1) { const p = ag ? agBoss(s, agId) : null; return { p, n: p ? `대표 ${p.name}` : '대표' }; }
+  if (pdTmOn(s, agId)) { const id = pdAgId(s, agId, o), p = id ? wcoTmReal(s, id, agId + '#pd', 'compose', '사내 프로듀서') : agBoss(s, agId); return { p, n: p ? `${id ? '전담 프로듀서' : '대표'} ${p.name}` : '대표' }; } // v405: 그 회사의 실제 사내 프로듀서
   const tk = agId + '#pd';
   let p = o.prod && s.people[o.prod];
   if (!p || !p.alive || p.coT !== tk) { const L = coTeamPeople(s, tk); p = U.pick(L.length > 1 ? L.slice(1) : L) || null; o.prod = p ? p.id : null; }

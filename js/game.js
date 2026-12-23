@@ -1024,7 +1024,7 @@ const CO_CLOSE = {
   marketer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '일자리를 잃었다.'; }, // v390: 경력은 leaveEmp가 적는다
   translator: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '프리랜서 번역가로 돌아갔다.'; }, // v250 (leaveEmp → translator.js tlLeave)
   producer: (s, t, n, j) => { leaveEmp(s, j, '회사 폐업'); return '프리랜서 프로듀서로 일을 이어 간다.'; },
-  editor: (s, t, n) => { t.hist = (t.hist || []).concat(`${n} 편집팀 (회사 폐업)`); Object.assign(t, { mode: 'free', agN: '', lead: false, mcn: null }); delete t.hd; return '프리랜서 편집자로 돌아갔다.'; },
+  editor: (s, t, n) => { edOff(s); /* v405 */ t.hist = (t.hist || []).concat(`${n} 편집팀 (회사 폐업)`); Object.assign(t, { mode: 'free', agN: '', lead: false, mcn: null }); delete t.hd; return '프리랜서 편집자로 돌아갔다.'; },
   director: (s, t, n) => { if (t.mode === 'excl') { dirGoFree(s, '회사 폐업'); return '프리랜서 감독이 됐다.'; } coLeaveHist(t, `${n} 연출부`, '회사 폐업'); Object.assign(t, { mode: 'indie', co: '', sal: 0 }); return '혼자 단편영화부터 다시 시작한다.'; },
   animator: s => { anLeave(s, '회사 폐업'); return '프리랜서 애니메이터로 돌아갔다.'; },
   adir: (s, t, n) => { coLeaveHist(t, `${n} 연출부`, '회사 폐업'); Object.assign(t, { mode: 'indie', co: '', sal: 0 }); return '혼자 단편 애니부터 다시 시작한다.'; },
@@ -1242,7 +1242,7 @@ function jfSync(s) {
   else if (S > T && S > 0) { const r = T / S; for (const k in J) J[k] *= r; }
 }
 // 사건이 어느 직업의 일인가: 사건 이름의 앞머리로 가린다. 모르는 직업 사건은, 하는 일이 하나뿐이면 그 일로 본다
-const EV_JOB_PRE = [['idol_', 'idol'], ['solo_', 'solo'], ['band_', 'band'], ['player_', 'player'], ['actor_', 'actor'], ['drama_', 'actor'], ['var_', 'variety'], ['tv_', 'variety'], ['model_', 'model'], ['vo_', 'voice'], ['voice_', 'voice'], ['dc_', 'dancer'], ['dancer_', 'dancer'], ['yt_', 'youtube'], ['youtube_', 'youtube'], ['mcn_', 'youtube'], ['vi_', 'vidol'], ['dir_', 'director'], ['script_', 'writer'], ['anr_', 'anr'], ['tr_', 'trainer'], ['atr_', 'acttrainer'], ['prod_', 'producer'], ['il_', 'illust'], ['mk_', 'marketer'], ['tl_', 'translator'], ['pf_', 'prof'], ['prof_', 'prof'], ['tu_', 'tutor'], ['an_', 'animator'], ['adir_', 'adir'], ['co_', 'agency'], ['ded_', 'editor'], ['edit', 'editor']];
+const EV_JOB_PRE = [['idol_', 'idol'], ['solo_', 'solo'], ['band_', 'band'], ['player_', 'player'], ['actor_', 'actor'], ['drama_', 'actor'], ['var_', 'variety'], ['tv_', 'variety'], ['model_', 'model'], ['vo_', 'voice'], ['voice_', 'voice'], ['dc_', 'dancer'], ['dancer_', 'dancer'], ['yt_', 'youtube'], ['youtube_', 'youtube'], ['mcn_', 'youtube'], ['vi_', 'vidol'], ['dir_', 'director'], ['script_', 'writer'], ['anr_', 'anr'], ['tr_', 'trainer'], ['atr_', 'acttrainer'], ['prod_', 'producer'], ['pd_', 'producer'], ['il_', 'illust'], ['mk_', 'marketer'], ['tl_', 'translator'], ['pf_', 'prof'], ['prof_', 'prof'], ['tu_', 'tutor'], ['an_', 'animator'], ['adir_', 'adir'], ['co_', 'agency'], ['ded_', 'editor'], ['edit', 'editor']];
 function evJobOf(s, id, d) {
   if (/^w_/.test(id)) return d && CAREERS[d.kind] ? d.kind : null;
   if (/^wb_/.test(id)) return d && CAREERS[d.id] ? d.id : null;
@@ -1795,6 +1795,7 @@ function tick(s) {
   // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
   if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
   if (typeof anrMonth === 'function') { try { anrMonth(s); } catch (e) { console.warn('A&R 성적을 건너뛴다', e); } } // v383: 플레이어가 A&R 직원으로 고른 곡의 실제 앨범 성적 (musicstaff.js — 지난달 순위를 적은 뒤)
+  if (typeof pdMonth === 'function') { try { pdMonth(s); } catch (e) { console.warn('프로듀서 성적을 건너뛴다', e); } } // v405: 플레이어가 프로듀싱한 앨범의 실제 성적 (pdteam.js)
   // v333: 업계가 만드는 영상 작품의 한 달 (공개 · 새 기획 — market.js)
   if (typeof mktProdMonth === 'function') { try { mktProdMonth(s); } catch (e) { console.warn('업계 작품의 한 달을 건너뛴다', e); } }
   // v308: 학교 실기 수업 (school.js — 회사 연습 · 일이 끝난 뒤에 본다: 이달 회사에서 배우거나 일에 쓴 특기는 수업을 받지 않는다)

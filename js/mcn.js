@@ -11,7 +11,7 @@ const MCN_HELP = { grow: [0, 2, 3.5, 5], ppl: [0, 0.15, 0.25, 0.35], shield: [0,
 // v354: all — 빈 자리 (game.js coIsOff)까지 (불러올 때 회사마다 지원 항목을 만드는 곳만 — 지원 항목은 gateApplies가 빈 자리면 숨긴다)
 function mcnAgencies(all) { return AGENCIES.filter(a => a.kind === 'mcn' && (all || !a.off)); }
 // MCN 크기는 판마다 따로 자란다 (s.mcnCo[id].tier). 아직 한 번도 얽힌 적 없는 MCN은 처음 크기 그대로
-function mcnTierOf(s, id) { return s && s.mcnCo && s.mcnCo[id] ? s.mcnCo[id].tier : (AG[id] || { tier: 1 }).tier; }
+function mcnTierOf(s, id) { return s && s.mcnCo && !EDX.on /* v405: 세계 MCN의 크기 그대로 */ && s.mcnCo[id] ? s.mcnCo[id].tier : (AG[id] || { tier: 1 }).tier; }
 function mcnTierT(s, t) { return t && t.mcn ? mcnTierOf(s, t.mcn.id) : 0; }
 
 // ───── MCN 편집팀 (피드백 25 · 28) ─────
@@ -35,6 +35,7 @@ function mcnStaffSorted(s, c) { return coStaffSorted(s, c); }
 // 팀장이 한 번 맡으면 세 배 밑으로 떨어질 때까지는 그대로 맡는다 (구독자가 오르내릴 때마다 바뀌지 않게)
 function mcnMyEd(s, t) {
   if (!t || !t.mcn) return null;
+  if (edOn(s)) return edMyP(s, t); // v405: 회사가 배정한 실제 편집자 (edteam.js — 맡을 사람이 없으면 null)
   const c = mcnCo(s, t.mcn.id), L = mcnStaffSorted(s, c), lead = s.people[c.lead];
   const big = t.subs >= MCN_NORM[c.tier] * (t.mcn.ed && t.mcn.ed === c.lead ? 3 : pvV(t, 'm') === 'gr' ? 4 : 5); // v397: 채널 키우기 방침이면 팀장이 더 일찍 맡는다
   return (big && lead) || L[0] || lead || null;
@@ -44,7 +45,7 @@ function mcnEdHere(s, id) { const e = s.tracks.editor; return !!e && trackOn(s, 
 // 회사가 자란다: 평판이 문턱을 넘으면 한 단계 커지고, 그 크기에 맞는 새 팀장과 편집자가 들어온다
 // 원래 팀장은 편집자로 남고, 가장 덜 잘하는 두 사람이 나간다 (팀은 늘 팀장 1 + 편집자 3)
 function mcnGrow(s, id, v) {
-  if (!(v > 0)) return;
+  if (!(v > 0) || edOn(s)) return; // v405: 세계 MCN은 실제 평판 · 형편대로 자란다 (worldco.js)
   const c = mcnCo(s, id); c.rep = U.clamp(c.rep + v, 0, 100);
   const nt = mcnTierFor(c.rep);
   if (nt <= c.tier) return;
@@ -146,7 +147,8 @@ function mcnJoin(s, agId, cut, months) {
   const t = s.tracks.youtube, ag = AG[agId];
   t.mcn = { id: agId, n: ag.n, cut, left: months, months, since: s.t, subs0: t.subs };
   // MCN 편집팀이 편집을 맡으니 따로 고용하던 편집자는 내보낸다 (피드백 24)
-  const ed = t.editor; t.editor = false;
+  if (edKd(s, 'ag:' + agId)) edFix(s, 'ag:' + agId); // v405: 바로 편집자를 배정한다
+  const w0 = edOn(s) && !mcnMyEd(s, t), ed = !w0 && t.editor; if (!w0) t.editor = false; // v405: 맡을 편집자가 없으면 고용하던 편집자는 그대로
   // 담당 편집자를 만난다 (피드백 25)
   const who = mcnMyEd(s, t); if (who) { meetAt(s, who, `${ag.n} 편집팀`, 'youtube', ag.n); t.mcn.ed = who.id; }
   milestone(s, `${age(s)}세에 ${josa(`「${t.ch}」`, '으로')} ${ag.n}(MCN)에 들어갔다.`);
@@ -156,7 +158,7 @@ function mcnRenew(s, d) { const m = s.tracks.youtube.mcn; if (!m) return ''; m.c
 function mcnLeave(s, why) {
   const t = s.tracks.youtube, m = t.mcn;
   if (!m) return '';
-  t.mcn = null; t.mcnHist = (t.mcnHist || []).concat(`${m.n} (${why})`);
+  t.mcn = null; delete t.ed; t.mcnHist = (t.mcnHist || []).concat(`${m.n} (${why})`);
   return `${m.n}에서 나왔다. 「${t.ch}」 채널은 그대로다.`;
 }
 // 구독자가 늘면 MCN이 먼저 영입을 제안한다 (메시지함)
@@ -191,8 +193,10 @@ function mcnMonth(s, t, n) {
   const ed = mcnMyEd(s, t);
   if (ed && m.ed !== ed.id) {
     if (m.ed) addLog(s, `${m.n} 편집팀에서 이제 ${josa(ed.name, '이가')} 「${t.ch}」 편집을 맡는다.`, 'career');
-    m.ed = ed.id; meetAt(s, ed, `${m.n} 편집팀`, 'youtube', m.n);
+    else if (edOn(s) && s.t > m.since) addLog(s, `${m.n} 편집팀의 ${josa(ed.name, '이가')} 「${t.ch}」 편집을 맡았다.${t.editor ? ' 따로 고용하던 편집자와의 계약은 끝냈다.' : ''}`, 'career'); // v405
+    if (edOn(s)) t.editor = false; m.ed = ed.id; meetAt(s, ed, `${m.n} 편집팀`, 'youtube', m.n);
   }
+  if (!ed && m.ed && edOn(s)) { m.ed = null; addLog(s, `${m.n} 편집팀에 「${t.ch}」${jo(t.ch, '을를')} 맡을 편집자가 없어 편집 지원이 끊겼다.`, 'career'); } // v405
   if (m.left <= 0 && !m.endQ) { m.endQ = true; queueEv(s, 'mcn_end', 0); }
   if (n && t.subs >= 3000 && U.chance(MCN_HELP.ppl[k] * pvM(t, 'ad'))) {
     const fee = Math.round(t.subs * U.fl(4, 10) * (1 + k * 0.3) * (1 - m.cut) * coldPayM(s, 'youtube') / 1e4) * 1e4;
