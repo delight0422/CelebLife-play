@@ -943,7 +943,7 @@ function trFields(s, ag) { return trFieldsOf(ag).filter(k => lv(me(s), k) >= 30)
 function trApplyP(s, ag, k) { return empP(s, audP(trScore(s, k) + empExpBonus(s, 'trainer') + coTrFocusB(ag, k), TR_THR[ag.tier])); }
 for (const ag of staffAgs(['music', 'vtuber'], true)) JOB_APPLY.push({
   id: 'tr_' + ag.id, co: ag, trk: 'trainer', g: '🏋️ 트레이너', get n() { return `${ag.n} 트레이너 채용`; }, get tag() { return `${TIER_N[ag.tier]} · 월급 ${fmtWon(TR_SAL[ag.tier] * 1e4)}${ldTag('trainer', ag.id)}`; }, // v257
-  show: s => !trackOn(s, 'trainer') && age(s) >= 20,
+  show: s => !trackOn(s, 'trainer') && age(s) >= 20 && !(trackOn(s, 'acttrainer') && s.tracks.acttrainer.ag === ag.id), // v401: 한 회사에서 두 분야를 함께 맡지 않는다
   h: s => { const f = trFields(s, ag); return f.length ? f.map(k => `${SKILLS[k].n} ${fmtPct(trApplyP(s, ag, k))}`).join(' · ') + milH(s) + ' · 결과는 다음 달' : (ag.kind === 'vtuber' ? '보컬·댄스·예능' : '보컬·랩·댄스·악기') + ' 중 하나가 30레벨 이상이어야 지원할 수 있다'; },
   ok: s => !s.army && !agencyContract(s) && trFields(s, ag).length && !hasQ(s, 'tr_res') && !(s.cd['tr_' + ag.id] > s.t),
   why: s => s.army ? '군 복무 중' : agencyContract(s) ? contractWhy(s) : !trFields(s, ag).length ? '가르칠 만한 특기가 아직 없다' : hasQ(s, 'tr_res') ? '결과를 기다리는 중' : '얼마 전에 지원했다 (반년 뒤 다시)',
@@ -977,7 +977,7 @@ E({
   id: 'tr_res', cat: '채용', title: '트레이너 채용 결과', tag: 'career',
   // 경력이 길거나 팀장을 해 봤고 그 회사 트레이닝 팀장 자리가 비었으면 처음부터 팀장으로 뽑는다 (v391)
   init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'trainer', d.ag); d.sal = empStartSal(s, 'trainer', TR_SAL[AG[d.ag].tier] * 1e4, d.lead); },
-  text: (s, d) => d.pass ? `${AG[d.ag].n} ${josa(trFieldN(d.k) + (ldHireN(s, 'trainer', d) === '사원' ? '' : ' ' + ldHireN(s, 'trainer', d)), '으로')} 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 트레이닝팀 팀장 자리를 맡긴다.' : ''}\n\n일정에 '레슨'을 넣으면 연습생들을 가르친다.` : `${AG[d.ag].n} 트레이너 채용에 떨어졌다.`,
+  text: (s, d) => d.pass ? `${AG[d.ag].n} ${josa(trPos(d.k, ldHireN(s, 'trainer', d)), '으로')} 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 트레이닝팀 팀장 자리를 맡긴다.' : ''}\n\n일정에 '레슨'을 넣으면 연습생들을 가르친다.` : `${AG[d.ag].n} 트레이너 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'trainer', ag: d.ag, agN: AG[d.ag].n, k: d.k, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '트레이너 제안을 거절했다.' },
@@ -985,7 +985,7 @@ E({
 });
 function startTrainer(s, d) {
   const ag = AG[d.ag];
-  const tag = learnMe(s, 'edu', null, true);
+  const tag = learnMe(s, 'edu', null, true) + (has(me(s), 'scout') ? '' : learnMe(s, 'scout', null, true)); // v401: 트레이닝 팀장은 스카우트로 겨룬다
   const old = s.tracks.trainer, lead = ldJoin(s, 'trainer', d, d.ag);
   const t = s.tracks.trainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: d.k, months: 0, ...rvNew(s, 'trainer', lead), lead, jr: ldJrHire(s, 'trainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('trainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
   if (d.hd) t.hd = d.hd; else for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t)); // v399
@@ -998,8 +998,8 @@ NEGO.trainer = empNego('trainer', startTrainer);
 CAREERS.trainer = {
   n: '트레이너', ic: '🏋️',
   desc: '기획사 연습생에게 보컬·랩·악기·댄스를 가르친다. 교육이 중요하다. 댄스 트레이너는 안무도 짠다.',
-  act: { n: '레슨 (연습생 가르치기)', ic: '🏋️', g: '직업 활동', eff: [['교육', '↑↑', 1], ['내 특기', '↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} ${trFieldN(t.k)} ${ldRkN(t)} · 가르친 연습생 데뷔 ${t.debuts}명 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}`; },
+  act: { n: '레슨 (연습생 가르치기)', ic: '🏋️', g: '직업 활동', eff: [['교육', '↑↑', 1], ['내 특기', '↑', 1], ['스카우트', '↑', 1], ['스트레스', '↑', 0]] },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} ${trPos(t.k, ldRk0(t))} · 가르친 연습생 데뷔 ${t.debuts}명 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}`; },
   short(s, t) { return trFieldN(t.k); },
   seg(s, t) { return `${t.agN} ${trFieldN(t.k)}`; },
   title(s, t) { return t.debuts ? `스타를 길러 낸 ${trFieldN(t.k)}` : trFieldN(t.k); },
@@ -1021,7 +1021,7 @@ CAREERS.trainer = {
     const n = slotsOn(s, 'c_trainer'), p = me(s);
     const sts = t.students.map(id => s.people[id]).filter(Boolean);
     // 가르치는 만큼 교육 특기가 늘고, 시범을 보이며 내 실력도 유지된다
-    if (n) { teach(s, p, 1.3 * n); useSkill(s, p, t.k, 0.6 * n); addStress(s, 1.5); }
+    if (n) { teach(s, p, 1.3 * n); useSkill(s, p, t.k, 0.6 * n); trScout(s, n); addStress(s, 1.5); } // v401: 스카우트도 (actteam.js)
     for (const x of sts) {
       // 레슨: 가르치는 실력(교육 60%·그 특기 40%)이 높고 레슨 칸이 많을수록 빨리 는다 (학원 수업 정도). 레슨을 안 하면 혼자 조금씩만 는다
       practice(s, x, t.k, n ? (1 + teachLv(p, t.k) / 50) * Math.min(2, n) : 0.3, n ? 1.4 : 1);
@@ -1085,7 +1085,7 @@ E({
     const t = s.tracks.trainer;
     return d.ids.map(id => { const x = s.people[id]; const pp = U.clamp(U.sig((lv(x, t.k) - d.thr - 4) / 5) * 0.75 + rvP(t) / 500, 0.03, 0.85); return { t: `${josa(`${x.name}(${gN(x)})`, '을를')} 추천한다`, h: `${SKILLS[t.k].n} ${lvi(x, t.k)}레벨 · 받아들여질 가능성 ${fmtPct(pp)}`, f: s => {
       if (!U.chance(pp)) { const g = empRep(s, 'trainer', t, -2); bond(s, x, -3); return `${josa(x.name, '을를')} 추천했지만 회사는 아직 이르다고 했다. (올해 실적 ${rvG(g)})`; }
-      t.debuts++; const gv = empRep(s, 'trainer', t, 8); earn(s, t.sal, '데뷔 성과급');
+      t.debuts++; const gv = empRep(s, 'trainer', t, 8); earn(s, t.sal, '데뷔 성과급'); if (has(me(s), 'scout')) practice(s, me(s), 'scout', 3); // v401
       x.job = '아이돌'; bond(s, x, 12); x.fame = U.int(2000, 30000);
       const nw = s.people[makeStudent(s, t)];
       t.students = t.students.filter(y => y !== id).concat(nw.id);

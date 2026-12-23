@@ -92,7 +92,7 @@ function soloWaysMonth(s, t) {
   if ((t.st !== 'indie' && t.st !== 'signed') || t.withGroup) return;
   if (!jobN(s, 'solo')) return; // 일정에 가수 일이 없는 달(자숙 · 임신 등)은 쉰다
   const p = me(s);
-  if (idolWayHas(t, 'act') && has(p, 'acting')) { practice(s, p, 'acting', 0.7); addStress(s, 0.8); }
+  if (idolWayHas(t, 'act') && has(p, 'acting')) { practice(s, p, 'acting', 0.7 * acIdMul(s)); addStress(s, 0.8); } // v401: 소속사 연기 트레이너
   if (idolWayHas(t, 'var') && has(p, 'variety')) { practice(s, p, 'variety', 0.7); addStress(s, 0.8); }
   if (idolWayHas(t, 'fan')) { s.fans.kr += Math.round((20 + Math.sqrt(totalFans(s)) * 0.6) * U.fl(0.6, 1.4) * popSpeed(s) * myRoom(s, 'kr')); addStress(s, 1); }
   // 커버 영상: 노래(랩)가 조금 늘고 팬이 조금 는다. 가끔(한 해에 한 번쯤) 영상이 퍼진다
@@ -1244,7 +1244,7 @@ E({
 function idolWaysMonth(s, t) {
   const p = me(s), act = t.st === 'active';
   if (idolWayHas(t, 'act') && has(p, 'acting') && !matRest(s)) { // v258: 임신 · 산후조리 중에는 연기 연습을 쉰다 (game.js PREG_NO_SK와 같다)
-    practice(s, p, 'acting', 0.7); addStress(s, 0.8);
+    practice(s, p, 'acting', 0.7 * acIdMul(s)); addStress(s, 0.8); // v401: 소속사 연기 트레이너
     if (act && lv(p, 'acting') >= 25 && !hasQ(s, 'idol_act_offer') && U.chance((0.015 + lv(p, 'acting') / 4000) * coldOfferM(s, 'idol'))) queueEv(s, 'idol_act_offer', 0);
   }
   if (idolWayHas(t, 'var') && has(p, 'variety')) { practice(s, p, 'variety', 0.7); addStress(s, 0.8); }

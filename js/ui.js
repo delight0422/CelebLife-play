@@ -2361,7 +2361,7 @@ function apKey(a, c) {
   }
   const o = a.co || a.aud;
   if (o && o.id != null && AG[o.id] && AG[o.id].n === o.n) return 'ag:' + o.id;
-  const m2 = a.id.match(/^(pin|anr|tr|marketer)_(.+)$/);
+  const m2 = a.id.match(/^(pin|anr|tr|marketer|acttrainer)_(.+)$/);
   if (m2 && AG[m2[2]]) return 'ag:' + m2[2];
   if (c.co) { const g = AGENCIES.find(x => x.n === c.co && !x.off); return g ? 'ag:' + g.id : 'n:' + c.ty + ':' + c.co; } // 이름만 아는 기획사 (밴드 데모 등)도 같은 카드에
   return 'direct:' + a.id;
@@ -2703,7 +2703,7 @@ function apCoOf(a) {
   const n = String(a.n);
   if (a.coKey) { const c = coByKey(a.coKey); if (c && AP_KIND_TY[c.kind]) return { ty: AP_KIND_TY[c.kind], co: c.n, pos: a.pos || n, spec: c.con || '', tier: c.tier }; }
   // v206: 회사마다 따로 뽑는 직원 자리 (사내 프로듀서 · A&R · 트레이너 · 마케팅팀)
-  let m = a.id.match(/^(pin|anr|tr|marketer)_(.+)$/);
+  let m = a.id.match(/^(pin|anr|tr|marketer|acttrainer)_(.+)$/);
   if (m && AG[m[2]]) { const ag = AG[m[2]]; return { ty: ag.kind === 'vtuber' ? 'vidol' : 'label', co: ag.n, pos: n.startsWith(ag.n + ' ') ? n.slice(ag.n.length + 1) : n, spec: ag.con || '', tier: ag.tier }; }
   const f = AP_FREE.find(([re]) => re.test(a.id));
   if (f) return { ty: f[1], co: '', pos: n, free: true };
@@ -2965,7 +2965,7 @@ const CAREER_REQ = {
   prof: [['대학원 진학 (대학원 길)', '21~45세 · 대학을 졸업해야 한다 · 박사를 마치면 교수 임용에 지원한다'], ['겸임교수 (현장 경력 길)', '25세부터 · 이어지는 현장 경력 5년 이상 · 그 직업 4등급 이상'], ['전임교수 (현장 경력 길)', '25세부터 · 현장 경력 10년 이상 · 그 직업 5등급 이상 · 대학 졸업'], ['산학협력중점교수 (현장 경력 길)', '25세부터 · 현장 경력 15년 이상 · 대학 졸업']],
   tutor: [['학원 · 인강 강사 채용', '20세부터 · 학업이나 영어가 25레벨 이상']],
   editor: [['프리랜서 영상 편집자로 시작하기', '16세부터 · 영상 편집 20레벨 이상'], ['스트리머 전담 편집자 구하기', '17세부터 · 영상 편집 25레벨 이상'], ['영상 제작사 · MCN 편집팀 채용', '20세부터 · 영상 편집 30레벨 이상']],
-  acttrainer: [['배우 소속사 연기 트레이너 채용', '20세부터 · 연기 30레벨 이상']],
+  acttrainer: [['배우 소속사 연기 트레이너 채용', '20세부터 · 연기 30레벨 이상'], ['기획사 연기 트레이너 채용', '20세부터 · 연기 30레벨 이상 · 연기를 배우는 소속 가수가 있는 곳만']],
   animator: [['프리랜서 애니메이터로 시작하기', '16세부터 · 그림 20레벨 이상'], ['애니 제작사 작화팀 채용', '18세부터 · 그림 30레벨 이상']],
   adir: [['단편 애니메이션 만들기', '16세부터 · 연출 · 그림 20레벨 이상 · 제작비가 든다'], ['애니 제작사 연출부 (각 화 연출)', '20세부터 · 연출 25레벨 이상']],
   get agency() { return [['회사 차리기 (메인 화면 왼쪽 「회사 설립」)', `20세부터 · 자본금 ${fmtWon(1e8)} · 다른 회사와 소속 계약이 없을 때`]]; }, // v257: 물가가 곱해지게 볼 때마다 만든다
@@ -3027,6 +3027,7 @@ function dictCareerHTML(s) {
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
+        if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
@@ -3308,7 +3309,7 @@ function relJobName(id) { return CAREERS[id] ? `${CAREERS[id].ic} ${CAREERS[id].
 function metJobGuess(s, n) {
   const m = n.met || '', j = n.job || '', did = id => !!s.tracks[id] && !!s.tracks[id].st && s.tracks[id].st !== 'none';
   if (['멤버', '전 멤버', '동기', '선배'].includes(n.rel)) return /밴드/.test(j + m) ? 'band' : 'idol';
-  if (n.rel === '제자') return /배우/.test(j) ? 'acttrainer' : /대학생/.test(j) || (/\(내 제자\)$/.test(m) && !/(연습생|신인) \(내 제자\)$/.test(m)) ? 'prof' : 'trainer';
+  if (n.rel === '제자') return /배우/.test(j) || /연기 레슨/.test(m) ? 'acttrainer' : /대학생/.test(j) || (/\(내 제자\)$/.test(m) && !/(연습생|신인) \(내 제자\)$/.test(m)) ? 'prof' : 'trainer';
   if (/뮤지컬/.test(m)) return 'musical';
   if (/A&R/.test(m)) return 'anr';
   if (/합작/.test(m)) return 'youtube';

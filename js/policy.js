@@ -139,11 +139,7 @@ function pvOpen(s) {
 // 방침이 달마다 하는 일: 크리에이터의 한 해 셈을 쌓고, 공부하는 배우는 연기가 자란다 (촬영이 없는 달 — 업계 사람이 자라는 셈 그대로: npc.js wGrow)
 function pvMonth(s) {
   for (const id of s.w.yc || []) { const r = s.w.P[id]; if (!r || !r.plc || !r.plc.v) continue; const a = r.pac = r.pac || [0, 0, 0]; a[0] = Math.round((a[0] + pvM(r, 'gr')) * 100) / 100; a[1]++; if (r.plc.v.m === 'co') a[2]++; }
-  let F = null; for (const n of s.npc.L) {
-    if (n.f !== 'actor' || pvV(n, 'm') !== 'st' || n.ph === 'rest') continue; F = F || pvFilm(s); if (F[n.id]) continue; const r = n.pi && s.w.P[n.pi[0]]; if (!r || r.st === 2) continue; const x = s.people[r.id], P = mktBP(s, r); P.by = r.by;
-    if (r.sk && r.sk.acting) { wGrow(s, r.sk.acting, 'acting', CO_ST_GROW, PV.act.gr, P); if (x) wRealSk(s, x, r); continue; }
-    if (n.ap == null) n.ap = Math.max(n.sk || 35, rollPot(P, 'acting')); const v = [n.sk || 35, n.ap]; wGrow(s, v, 'acting', CO_ST_GROW, PV.act.gr, P); if (U.chance(v[0] - (n.sk || 35))) { n.sk = Math.min(100, Math.round(n.sk || 35) + 1); if (x && has(x, 'acting') && x.sk.acting.lv < n.sk) x.sk.acting.lv = n.sk; }
-  }
+  acMonth(s); // v401: 소속 배우 (쉬며 연기 공부도 — actteam.js)
 }
 // 지난 한 해 크리에이터가 받은 느는 구독자 배수 · 합방 방침인 몫 (market.js mktBYear — 읽고 지운다)
 function pvYearCr(r) { const a = r.pac; if (!a) return [1, 0]; delete r.pac; const n = Math.max(12, a[1]); return [(a[0] + n - a[1]) / n, a[2] / n]; }

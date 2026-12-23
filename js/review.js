@@ -11,9 +11,9 @@ const RV = {
   out: 0.3, up1: 45, itv: 60,                       // 밖에서 온 일 (안무 의뢰)이 올해 실적에 드는 몫 · 마케터 · 번역가의 업계 등급이 오르는 업무 평가 · 인터뷰가 오는 업무 평가
   ask: [0.03, 0.08, 0.25, 0.45, 0.6], pers: 0.25, plus: 0.03, no: 4,       // 연봉 협상: 등급마다 · 설득 · 통하면 더 (제시한 월급의) · 안 되면 사이
   //   올해 실적의 [보통인 한 해, 폭] — 직업마다 하는 일의 눈금이 다르다. 팀장은 실적이 1.8배라 보통도 1.8배
-  //     (2026-12-23 봇: 회사에 넣어 여덟 해 — A&R 8.5 · 트레이너 5 · 프로듀서 5.3 · 편집자 12 · 애니메이터 1 (기준에 못 미치는 봇이 많다) · 번역가 14. 마케터 22 (홍보 계획을 세울 때. 아예 안 세우면 −8.7) · 연기 트레이너는 0 아니면 10)
+  //     (2026-12-23 봇: 회사에 넣어 여덟 해 — A&R 8.5 · 트레이너 5 · 프로듀서 5.3 · 편집자 12 · 애니메이터 1 (기준에 못 미치는 봇이 많다) · 번역가 14. 마케터 22 (홍보 계획을 세울 때. 아예 안 세우면 −8.7) · 연기 트레이너는 v401에서 다시: 제자가 실제 연습생 · 소속 배우가 되어 9)
   //     달마다의 몫 (me)은 보통인 해가 2.5 (보통으로 일해도 8년 안팎에 70 — 사용자 v391 "평균은 7~12년도 나쁘지 않을듯") · 70을 넘으면 오르는 몫이 줄어 100에서 0
-  yr: { marketer: [20, 12], anr: [9, 6.5], trainer: [5, 7], acttrainer: [2, 5.5], producer: [5, 3.2], editor: [11, 9], animator: [5, 11], translator: [13, 7], hd: [2, 7] },
+  yr: { marketer: [20, 12], anr: [9, 6.5], trainer: [5, 7], acttrainer: [9, 6.5], producer: [5, 3.2], editor: [11, 9], animator: [5, 11], translator: [13, 7], hd: [2, 7] },
   me: [2.5, 1.2], // 달마다의 몫을 한 해 모은 것: 보통인 해 · 실적의 폭마다
   //   세계 직원: 실적 = 실력 · 팀 성과 · 운의 몫 (팀원 w · 팀장 wl) · sk [팀원 가운데, 팀장 가운데, 폭] 자리가 바라는 실력보다 (2026-12-23 잼) · pf 팀 성과 [가운데, 폭] · mo 달마다의 몫 [보통인 해, 폭 하나마다, 70을 넘은 1점마다 덜]
   w: { w: [0.6, 0.25, 0.72], wl: [0.45, 0.45, 0.72], sk: [3, 6, 9.5], pf: [0.5, 0.21], mo: [0.2, 1, 0.07], ev: { m: [45, 65], t: [70, 85], hd: [75, 90] } },
@@ -120,7 +120,7 @@ E({
 });
 // 회사가 일손을 줄일 때 (worldco.js wcoStLoose): 정리해고 대상인 플레이어가 그 팀에 있으면 맨 먼저
 function rvOutFirst(s, k, b, tk) {
-  const kind = LD_G[b], t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null; if (!t || !t.cut || t.lead || t.hd || b === 'tr' && t.k !== tk || hasQ(s, 'rv_out')) return false;
+  const kind = ldGk(s, k, b), t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null; if (!t || !t.cut || t.lead || t.hd || b === 'tr' && t.k !== tk || hasQ(s, 'rv_out')) return false;
   queueEv(s, 'rv_out', 0, { kind }); return true;
 }
 E({
@@ -156,7 +156,7 @@ function rvWList(s, k) {
 function rvWBoss(s, k, e, L) {
   const c = s.w.C[k], ok = o => !o.dv || !e.dv || o.dv === e.dv, me = kind => { const t = kind && s.tracks[kind]; return t && (!t.dv || !e.dv || t.dv === e.dv); };
   if (e.b !== 'hd') {
-    if (!e.top && !e.x) { const kd = LD_G[e.b]; if (kd && ldAt(s, kd, k) && ldIsLead(s, kd) && me(kd)) return 'me'; const T = L.find(o => o.top && o.b === e.b && ok(o)); if (T) return T.id; }
+    if (!e.top && !e.x) { const kd = ldGk(s, k, e.b); if (kd && ldAt(s, kd, k) && ldIsLead(s, kd) && me(kd)) return 'me'; const T = L.find(o => o.top && o.b === e.b && ok(o)); if (T) return T.id; }
     const h = ldMeHd(s, k); if (h && me(h)) return 'me'; const H = L.find(o => o.b === 'hd' && ok(o)); if (H) return H.id;
   }
   return c.ceo && wcoAlive(s, c.ceo) ? c.ceo : null;

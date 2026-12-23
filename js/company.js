@@ -6220,9 +6220,9 @@ function coTabCeo(s, t, f) {
 // 회사 직원(A&R · 트레이너 · 마케터 · 편집자 · 애니메이터)으로 일하면서 팀장급이고 사업이 30 이상이면, 가끔 그 회사 회장이 CEO를 맡아 달라고 한다
 // 회사 일은 내 회사처럼 모두 내가 정하지만 자본금은 회장 돈이다: 내 돈을 넣거나 꺼낼 수 없고, 월급과 보너스만 받는다
 // 해마다 1월에 회장이 정한 목표(경영 방향)를 보고, 이루면 월급 6개월치 보너스 · 두 해 연속 못 미치면 물러난다. 3년 계약, 목표를 이룬 해가 절반을 넘으면 재계약
-// 연기 트레이너는 빠진다 (배우 소속사는 회사 분야에 없다). 사내 프로듀서는 팀장 자리가 없어 빠진다
-const HIRE_JOBS = { anr: 'music', trainer: 'music', marketer: 'music', editor: 'mcn', animator: 'anime' };
-const HIRE_ROLE = { marketer: '마케팅 팀장', anr: 'A&R 팀장', trainer: '트레이너 팀장', editor: '편집 팀장', animator: '작화 팀장' };
+// 연기 트레이너는 음악 기획사에서만 (v401 — 배우 소속사는 회사 분야에 없다). 사내 프로듀서는 팀장 자리가 없어 빠진다
+const HIRE_JOBS = { anr: 'music', trainer: 'music', acttrainer: 'music', marketer: 'music', editor: 'mcn', animator: 'anime' };
+const HIRE_ROLE = { marketer: '마케팅 팀장', anr: 'A&R 팀장', trainer: '트레이닝 팀장', acttrainer: '트레이닝 팀장', editor: '편집 팀장', animator: '작화 팀장' };
 const HIRE_TERM = 36, HIRE_CD = 24, HIRE_BONUS_M = 6, HIRE_REP_UP = 6, HIRE_BAIL_M = 12, HIRE_FAN_UP = 0.25, HIRE_STEP = 1;
 // v171: 그 회사에서 5년 이상 일했어야 제의가 온다 (재계약해도 근속은 이어진다)
 const HIRE_YRS = 5;
@@ -6242,7 +6242,7 @@ function hireOK(s, job) { return hireLead(s, job) && hireMonthsAt(s, job) >= HIR
 //   마케터: 음악 기획사 → 기획사 · MCN → MCN · 영상 제작사 → 영상 제작사 · 애니 제작사 → 애니메이션 제작사. 그 밖 (배우 소속사 · 버츄얼 기획사 · CP사 · 학원 · 인강 회사)은 CEO 제의 없음 (null)
 //   트레이너: 음악 기획사만 (버츄얼 기획사는 기수 멤버를 맡고 돌려주는 길이 아직 없다)
 const HIRE_MK_F = { music: 'music', mcn: 'mcn', prod: 'video', ani: 'anime' };
-function hireJobF(s, job) { const t = s.tracks[job]; return job === 'editor' ? (t.mcn ? 'mcn' : 'video') : job === 'marketer' ? (typeof mkKind === 'function' && HIRE_MK_F[mkKind(t)]) || null : job === 'trainer' ? (AG[t.ag] && AG[t.ag].kind === 'music' ? 'music' : null) : HIRE_JOBS[job]; }
+function hireJobF(s, job) { const t = s.tracks[job]; return job === 'editor' ? (t.mcn ? 'mcn' : 'video') : job === 'marketer' ? (typeof mkKind === 'function' && HIRE_MK_F[mkKind(t)]) || null : job === 'trainer' || job === 'acttrainer' ? (AG[t.ag] && AG[t.ag].kind === 'music' ? 'music' : null) : HIRE_JOBS[job]; }
 function hireLead(s, job) {
   const t = s.tracks[job]; if (!t || !trackOn(s, job) || !t.agN) return false;
   //   v348: 방송사 · OTT · 배급사 (마케터가 일하는 방송사)는 CEO로 맡지 않는다 — 돈이 없는 세계 회사 기록 (worldco.js 'dist:')
@@ -6253,7 +6253,7 @@ function hireLead(s, job) {
   if (job === 'editor' || job === 'animator') return t.mode === 'emp' && (!!t.lead || !!t.hd || rd);
   return !!t.lead || !!t.hd || rd;
 }
-function hireRoleN(s, job) { const t = s.tracks[job]; return t.hd ? '본부장' : t.lead ? HIRE_ROLE[job] : { marketer: MK_TIERS[t.tier], anr: 'A&R 담당자', trainer: '트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
+function hireRoleN(s, job) { const t = s.tracks[job]; return t.hd ? '본부장' : t.lead ? HIRE_ROLE[job] : { marketer: MK_TIERS[t.tier], anr: 'A&R 담당자', trainer: '트레이너', acttrainer: '연기 트레이너', editor: '편집자', animator: '애니메이터' }[job]; }
 function hireTier(s, job) { const t = s.tracks[job]; return U.clamp((job === 'marketer' ? t.agT : job === 'animator' ? t.coTier : t.tier) || 1, 1, 3); }
 function hireJobOf(s) { return Object.keys(HIRE_JOBS).find(j => hireOK(s, j)) || null; }
 function hireOwnerN(s, t) { const o = t && t.hire && s.people[t.hire.owner]; return o ? o.name : '회장'; }

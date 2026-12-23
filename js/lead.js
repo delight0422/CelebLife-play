@@ -40,8 +40,15 @@ const LD = {
 //   p 팀원을 뽑는 회사가 다른 회사 사람부터 찾아볼 가능성 (앞 + 뒤 × 크기² — 소형 12% · 중형 27% · 대형 70%) · w 눈에 띄는 무게 (실력이 바라는 것보다 v만큼 나으면 끝 · 경력 yr에서 h년 더면 끝) · y20 20대는 드물게
 //   yes 팀원의 답 (b 바탕 · g 회사 크기 · r 평판 rg만큼 높으면 끝 · st 승진이 막힘 · f 지금 회사가 빚 · 긴축 · tr 성격 · aff 플레이어와의 사이) · up 팀장으로 갈 때 [같은 크기, 한 단계 작아질 때마다, 막힘]
 const LM = { yr: 4, stuck: 6, p: [0.12, 0.58], w: [0.25, 1.75, 0.5, 1.5], v: 25, h: 10, y20: 0.25, yes: { b: 0.08, g: 0.42, r: 0.2, rg: 30, st: 0.15, f: 0.1, tr: 0.05, aff: 0.1 }, up: [0.45, 0.15, 0.2] };
-const LD_G = { mk: 'marketer', al: 'anr', tr: 'trainer' }, LD_KG = { marketer: 'mk', anr: 'al', trainer: 'tr' }, LD_CO = ['acttrainer', 'editor', 'animator'], LD_ALL = ['marketer', 'anr', 'trainer'].concat(LD_CO);
-const LD_N = { marketer: '마케팅 팀장', anr: 'A&R 팀장', trainer: '트레이닝 팀장', acttrainer: '연기 트레이너 팀장', editor: '편집팀장', animator: '작화팀장' };
+const LD_G = { mk: 'marketer', al: 'anr', tr: 'trainer' }, LD_KG = { marketer: 'mk', anr: 'al', trainer: 'tr', acttrainer: 'tr' }, LD_CO = ['editor', 'animator'], LD_ALL = ['marketer', 'anr', 'trainer', 'acttrainer'].concat(LD_CO);
+// v401: 트레이닝 팀은 플레이어 직업이 둘 (트레이너 · 연기 트레이너) — 그 회사에 다니는 쪽
+function ldGk(s, k, b) { return b === 'tr' && ldAt(s, 'acttrainer', k) ? 'acttrainer' : LD_G[b]; }
+// 팀장을 겨루는 눈금: 트레이닝 팀은 사람 보는 눈 (스카우트), 다른 팀은 그 일의 실력 (ldSk · ldStd). ldSk (가르치는 실력)는 그만둘 확률 · 12월 평가 · 팀원 데려오기에 그대로
+const LD_TRS = [0, 20, 32, 44]; // 트레이닝 팀장에게 바라는 스카우트 (소형 · 중형 · 대형)
+function ldTopSk(s, id, g) { const r = s.w.P[id]; return ldB(g) === 'tr' ? r && r.sk && r.sk.scout ? r.sk.scout[0] : 0 : ldSk(s, id, g); }
+function ldTopStd(s, k, g) { return ldB(g) === 'tr' ? LD_TRS[wcoSlot(k).t] : ldStd(s, k, g); }
+function ldMyTop(s, kind) { return LD_KG[kind] === 'tr' ? lv(me(s), 'scout') : ldMySk(s, kind); }
+const LD_N = { marketer: '마케팅 팀장', anr: 'A&R 팀장', trainer: '트레이닝 팀장', acttrainer: '트레이닝 팀장', editor: '편집팀장', animator: '작화팀장' };
 const LD_MEM = { marketer: '마케터', anr: '담당자', trainer: '트레이너', acttrainer: '연기 트레이너', editor: '편집자', animator: '원화 애니메이터' };
 const LD_GN = { mk: '마케팅 팀장', hh: '캐스팅 디렉터', al: 'A&R 팀장', tr: '트레이닝 팀장', hd: '본부장', ceo: '대표' }, LD_TN = { mk: '마케팅팀', hh: '캐스팅 디렉터', al: 'A&R팀', tr: '트레이너팀' };
 // 옮기는 동안만 쓰는 값: 어디로 · 왜 (worldco.js wcoOut · npc.js tpTrEnd가 팀장이 나갔다고 알릴 때 — ldLeft)
@@ -58,7 +65,11 @@ function ldAt(s, kind, k) { return !!ldMe(s, kind) && wcoOn(s) && !wcoMine(s, k)
 function ldMon(s, kind, t) { return empExpMonths(s, kind) + (t.months || 0); }
 // 팀장이 될 업무 평가: 모든 직업 70 (v400 — 사용자 설계 원본. 예전에는 트레이너 둘 55 · 마케터 40)
 // ── 직급 (v392) ──
-function ldRkN(t) { return t.hd ? '본부장' : t.lead ? '팀장' : t.jr ? '대리' : '사원'; }
+function ldRk0(t) { return t.hd ? '본부장' : t.lead ? '팀장' : t.jr ? '대리' : '사원'; }
+// v401: 트레이너 둘 (제자 명단이 있는 직업)은 사원 → 주니어 트레이너 · 대리 → 선임 트레이너 (사용자 2026-12-23)
+const LD_RT = { 사원: '주니어 트레이너', 대리: '선임 트레이너' };
+function ldRkN(t) { const n = ldRk0(t); return t.students && LD_RT[n] || n; }
+function trPos(k, rk) { return rk === '본부장' ? rk : rk === '팀장' ? `${trFieldN(k)} 팀장` : `${rk === '대리' ? '선임' : '주니어'} ${trFieldN(k)}`; }
 // 경력직은 처음부터 대리로 (그 일을 yr년 넘게 했거나 팀장을 해 봤다)
 function ldJrHire(s, kind) { return LD_ALL.includes(kind) && (empExpMonths(s, kind) >= LD.jr.yr * 12 || !!(s.tracks[kind] || {}).everLead); }
 // 채용 · 입사 글에 쓰는 직급: '팀장으로 ' · '대리로 ' · ''
@@ -70,12 +81,13 @@ function ldJr(s, kind, t) {
   if (t.lead || t.hd) { t.jr = 1; return; }
   if (ldMon(s, kind, t) < LD.jr.yr * 12 || (t.months || 0) < LD.jr.cur * 12 || rvEv(t) + Math.min(LD.jr.ten[1], (t.months || 0) / 12 * LD.jr.ten[0]) < LD.jr.ev) return;
   t.jr = 1; t.sal = Math.round(t.sal * LD.jr.sal / 1e4) * 1e4; t.salBase = Math.round((t.salBase || t.sal) * LD.jr.sal / 1e4) * 1e4;
-  addLog(s, `${t.agN}에서 대리로 승진했다. 월급이 ${fmtWon(t.sal)}으로 올랐다.`, 'good');
+  addLog(s, `${t.agN}에서 ${josa(ldRkN(t), '으로')} 승진했다. 월급이 ${fmtWon(t.sal)}으로 올랐다.`, 'good');
 }
 // 그 직장 팀의 직원 일 (work.js coTeamItems)
-function ldTkKind(tk) { const [key, id] = coSplit(tk); return { mk: 'marketer', anr: 'anr', ed: 'editor', key: 'animator', tr: coKindOf(key) === 'actor' ? 'acttrainer' : 'trainer' }[id] || null; }
+function ldTkKind(tk, s) { const [key, id] = coSplit(tk); return { mk: 'marketer', anr: 'anr', ed: 'editor', key: 'animator', tr: coKindOf(key) === 'actor' || s && ldAt(s, 'acttrainer', 'ag:' + key) ? 'acttrainer' : 'trainer' }[id] || null; }
 // 세계 직원의 직급 (저장하지 않는다): 그 일을 해 온 햇수 — 지난 일 (r.th)과 지금 자리. tr: 트레이너 (r.tk · r.ty). LD.jr.a살이 넘은 사람은 경력직이라 처음부터 대리
-function ldRkW(s, r, tr) {
+function ldRkW(s, r, tr) { const n = ldRkW0(s, r, tr); return tr && LD_RT[n] || n; }
+function ldRkW0(s, r, tr) {
   if (!r) return '사원';
   const y = calY(s), k = tr ? r.tk : r.ps && r.ps[2], y0 = tr ? r.ty : r.ps && r.ps[0]; let n = y0 == null ? 0 : y - y0;
   for (const e of r.th || []) if (e[3] === k && (tr ? e.length === 4 : e.length === 5)) n += Math.max(0, e[1] - e[0]);
@@ -89,16 +101,16 @@ function ldReady(s, kind) {
 // 플레이어의 그 일 실력 (동료와 같은 눈금 — ldSk)
 function ldMySk(s, kind) {
   const p = me(s), t = s.tracks[kind];
-  return kind === 'marketer' ? lv(p, 'biz') : kind === 'anr' ? lv(p, 'scout') * EAR_W + lv(p, 'compose') * (1 - EAR_W) : kind === 'trainer' ? teachLv(p, t.k || 'vocal') : lv(p, { acttrainer: 'acting', editor: 'edit', animator: 'art' }[kind]);
+  return kind === 'marketer' ? lv(p, 'biz') : kind === 'anr' ? lv(p, 'scout') * EAR_W + lv(p, 'compose') * (1 - EAR_W) : LD_KG[kind] === 'tr' ? teachLv(p, t.k || (kind === 'trainer' ? 'vocal' : 'acting')) : lv(p, { editor: 'edit', animator: 'art' }[kind]);
 }
 function ldTen(y) { return Math.min(LD.ten[1], Math.max(0, y) * LD.ten[0]); }
-function ldMyV(s, kind) { const t = s.tracks[kind]; return ldMySk(s, kind) + ldTen((t.months || 0) / 12) + Math.max(0, (rvEv(t) - LEAD_UP) * LD.rep); }
+function ldMyV(s, kind) { const t = s.tracks[kind]; return ldMyTop(s, kind) + ldTen((t.months || 0) / 12) + Math.max(0, (rvEv(t) - LEAD_UP) * LD.rep); }
 // 팀 성과에 들어가는 플레이어 몫 (0~1): 업무 평가
 function ldMyP(t) { return U.clamp((rvP(t) - 40) / 60, 0, 1); }
 // 이 자리를 세계가 채우지 않는다: 플레이어가 팀장이거나 제안 창에 답하기 전 (t.lo — 물은 달. 두 달 넘게 답이 없으면 푼다)
 function ldHold(s, k, g) {
   const b = ldB(g); if (ldMeSlot(s, k, b) === g || ldUpWait(s, k, g)) return true;
-  return (b === 'hd' ? LD_ALL : [LD_G[b]]).some(kind => { const t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null; return !!t && t.lo != null && s.t - t.lo <= 2 && (t.lg || LD_KG[kind]) === g; });
+  return (b === 'hd' ? LD_ALL : [ldGk(s, k, b)]).some(kind => { const t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null; return !!t && t.lo != null && s.t - t.lo <= 2 && (t.lg || LD_KG[kind]) === g; });
 }
 
 // ── v393 본부 · 칸 ──
@@ -109,7 +121,7 @@ function ldSlots(k, b) { const n = b === 'hd' ? wcoHdN(wcoSlot(k)) : LD_DV.inclu
 function ldDvNm(k, dv) { return ldDvN(k) >= 2 && dv ? `제${dv}본부` : ''; }
 // 플레이어가 그 회사에서 앉은 칸 (팀장이면 그 팀의 첫 칸 · 본부장이면 t.hd). 없으면 null
 function ldMeHd(s, k) { return LD_ALL.find(kind => ldAt(s, kind, k) && s.tracks[kind].hd) || null; }
-function ldMeSlot(s, k, b) { if (b === 'hd') { const kind = ldMeHd(s, k); return kind ? s.tracks[kind].hd : null; } const kind = LD_G[b]; return kind && ldAt(s, kind, k) && ldIsLead(s, kind) ? b : null; }
+function ldMeSlot(s, k, b) { if (b === 'hd') { const kind = ldMeHd(s, k); return kind ? s.tracks[kind].hd : null; } const kind = ldGk(s, k, b); return kind && ldAt(s, kind, k) && ldIsLead(s, kind) ? b : null; }
 // 그 팀 사람 모두 (팀장까지)
 function ldMem(s, k, b) { const c = s.w.C[k]; return !c ? [] : (b === 'al' ? c.anr || [] : b === 'tr' ? ldTrs(s, k) : [c[b]].concat(c[WCO_TX[b]] || [])).filter(id => id && wcoAlive(s, id)); }
 function ldTops(s, k, b) { return ldSlots(k, b).map(g => ldTop(s, k, g)).filter(Boolean); }
@@ -117,7 +129,7 @@ function ldTops(s, k, b) { return ldSlots(k, b).map(g => ldTop(s, k, g)).filter(
 function ldDvOf(s, k, g) {
   const n = ldDvN(k); if (n < 2 || ldB(g) !== 'hd' && !LD_DV.includes(ldB(g))) return 0; // 인사팀은 회사 전체
   const b = ldB(g), P = s.w.P, id = ldTop(s, k, g); if (id) return P[id].dv || 0;
-  const S = ldSlots(k, b), ms = ldMeSlot(s, k, b), mt = ms ? s.tracks[b === 'hd' ? ldMeHd(s, k) : LD_G[b]] : null;
+  const S = ldSlots(k, b), ms = ldMeSlot(s, k, b), mt = ms ? s.tracks[b === 'hd' ? ldMeHd(s, k) : ldGk(s, k, b)] : null;
   if (ms === g) return mt.dv || 0;
   const used = ldTops(s, k, b).map(i => P[i].dv).concat(mt ? mt.dv : []), free = [1, 2, 3].slice(0, n).filter(d => !used.includes(d));
   return free[S.filter(x => !ldTop(s, k, x) && x !== ms).indexOf(g)] || free[0] || 0;
@@ -136,7 +148,7 @@ function ldShift(s, k, b) {
   const g = [b + '3', b + '2'].find(x => c[x]); if (!g) return;
   const id = c[g], dv = s.w.P[id].dv; delete c[g]; ldPut(s, k, b, id); s.w.P[id].dv = dv;
   if (c.vc && c.vc[b] != null) { c.vc[g] = c.vc[b]; delete c.vc[b]; }
-  const kind = LD_G[b], t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null; if (t && t.lo != null && (t.lg || b) === b) t.lg = g;
+  const kind = ldGk(s, k, b), t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null; if (t && t.lo != null && (t.lg || b) === b) t.lg = g;
 }
 // 첫 칸에 앉은 세계 사람을 다른 본부 칸으로 (플레이어가 팀장이 될 때). 칸이 없으면 팀원으로
 function ldPtrPut(s, k, b, id) { const g = ldSlots(k, b).slice(1).find(x => !s.w.C[k][x]); if (g) { s.w.C[k][g] = id; ldTitle(s, k, b, id, true); } else ldTitle(s, k, b, id, false); return g || null; }
@@ -155,7 +167,7 @@ function ldDvFix(s, k) {
   const P = s.w.P, R = [1, 2, 3].slice(0, n), ok = v => R.includes(v), lo = N => N.indexOf(Math.min(...N)) + 1;
   for (const b of ['hd'].concat(LD_DV)) {
     if (b === 'al' && !warOn(sl)) continue;
-    const kind = b === 'hd' ? ldMeHd(s, k) : LD_G[b], mt = kind && ldAt(s, kind, k) && (b === 'hd' || !s.tracks[kind].hd) ? s.tracks[kind] : null, top = !!mt && (b === 'hd' || !!mt.lead), T = ldTops(s, k, b), U = new Set();
+    const kind = b === 'hd' ? ldMeHd(s, k) : ldGk(s, k, b), mt = kind && ldAt(s, kind, k) && (b === 'hd' || !s.tracks[kind].hd) ? s.tracks[kind] : null, top = !!mt && (b === 'hd' || !!mt.lead), T = ldTops(s, k, b), U = new Set();
     if (top) { if (!ok(mt.dv)) mt.dv = R.find(d => !T.some(i => P[i].dv === d)) || 1; U.add(mt.dv); }
     for (const id of T) { const r = P[id]; if (!ok(r.dv) || U.has(r.dv)) r.dv = R.find(d => !U.has(d) && !T.some(i => i !== id && P[i].dv === d)) || R.find(d => !U.has(d)) || 1; U.add(r.dv); }
     if (b === 'hd') continue;
@@ -175,7 +187,7 @@ function ldDvFix(s, k) {
 
 // ── 세계 회사의 팀장 자리 ──
 function ldSeats(k, sl) {
-  const L = wcoSeatsOf(sl).filter(x => x !== 'ceo'); if (warOn(sl)) L.push('al'); if ((sl.kd === 'music' || sl.kd === 'vtuber') && k.startsWith('ag:')) L.push('tr');
+  const L = wcoSeatsOf(sl).filter(x => x !== 'ceo'); if (warOn(sl)) L.push('al'); if (trKd(sl.kd) && k.startsWith('ag:')) L.push('tr');
   const O = []; for (const b of L) if (LD_DV.includes(b)) O.push(...ldSlots(k, b)); else O.push(b); return O;
 }
 function ldTop(s, k, g) { const c = s.w.C[k]; return !c ? null : g === 'al' ? (c.anr || [])[0] || null : g === 'tr' ? c.trl || null : c[g] || null; }
@@ -183,7 +195,7 @@ function ldTrs(s, k) { const id = k.slice(3), M = s.tp && s.tp.at && s.tp.at[id]
 function ldTeam(s, k, g) { const b = ldB(g), T = ldTops(s, k, b); return ldMem(s, k, b).filter(id => !T.includes(id)); }
 function ldSk(s, id, g) { const r = s.w.P[id], b = ldB(g); return !r ? 0 : b === 'al' ? warLv(s, id) : b === 'tr' ? tpTeach(r, r.tk) : wcoLv(s, id, WCO_J[b].k); }
 function ldYrs(s, id, g) { const r = s.w.P[id], y = r && (ldB(g) === 'tr' ? r.ty : r.ps && r.ps[0]); return y == null ? 0 : calY(s) - y; }
-function ldV(s, id, g) { return ldSk(s, id, g) + ldTen(ldYrs(s, id, g)) + rvWV(s.w.P[id]); } // v400: 업무 평가 70을 기준으로 더하고 뺀다
+function ldV(s, id, g) { return ldTopSk(s, id, g) + ldTen(ldYrs(s, id, g)) + rvWV(s.w.P[id]); } // v400: 업무 평가 70을 기준으로 더하고 뺀다
 // 그 회사가 팀장에게 바라는 실력
 function ldStd(s, k, g) { const t = wcoSlot(k).t, b = ldB(g); return b === 'al' ? coRoleVals(t, 0).lv - 12 : b === 'tr' ? coStaffLE(t, 'trainer') : WCO_J[b].L[t]; }
 // v399: 그 팀에서 그 사람에게 바라는 실력 (팀원은 팀장보다 낮게 — A&R 11 · 마케팅 · 캐스팅 4. 트레이너는 팀원 · 팀장이 같다)
@@ -201,7 +213,7 @@ function ldLeave(s, id, k, g, y, why) {
 // 하나뿐이던 분야 트레이너가 나갔으면 그 분야는 바로 새로 (분야마다 한 명은 회사가 돌아가는 바탕 — npc.js tpTrMonth. 봇이 찾음: 한 달 비었다)
 //   이 보충에서는 다른 회사 사람을 부르지 않는다 (LD_CH — 한 사람이 옮긴 뒤 줄줄이 옮기지 않게)
 let LD_CH = 0;
-function ldTrFill(s, k, tk) { const a = AG[k.slice(3)]; if (!a || a.kind !== 'music' || !TP.trk.includes(tk) || tpTrIds((s.tp.at || {})[a.id], tk).length) return; LD_CH++; try { tpTrHire(s, a, tk); } finally { LD_CH--; } }
+function ldTrFill(s, k, tk) { const a = AG[k.slice(3)]; if (!a || !(a.kind === 'music' ? TP.trk : a.kind === 'actor' ? tpTrKs(a) : []).includes(tk) || tpTrIds((s.tp.at || {})[a.id], tk).length) return; LD_CH++; try { tpTrHire(s, a, tk); } finally { LD_CH--; } }
 function ldPut(s, k, g, id) {
   const c = s.w.C[k], r = s.w.P[id], b = ldB(g);
   if (g !== b) { c[g] = id; ldTitle(s, k, b, id, true); }
@@ -224,7 +236,7 @@ function ldFix1(s, k, g, b) {
   if (b === 'hd') { ldFixHd(s, k, g); return; }
   const dv = ldDvOf(s, k, g), plus = d => dv && d === dv ? LD.same : 0; let q = null, qv = -1;
   if (!dv && ldDvN(k) >= 2) { ldVcOff(c, g); return; } // 본부마다 이미 팀장이 있다 (플레이어가 팀장이 된 달 — 첫 칸 사람이 아직 옮기기 전)
-  const kind = LD_G[b], t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null, me1 = t && ldReady(s, kind) && !(t.leadNo > s.t), T = ldTeam(s, k, g).filter(id => !rvWNo(s, s.w.P[id])).map(id => [id, ldV(s, id, g) + plus(s.w.P[id].dv)]), R = ldRec(s, k, dv, me1 ? T.concat([['me', ldMyV(s, kind) + plus(t.dv)]]) : T); // v399: 본부장의 추천
+  const kind = ldGk(s, k, b), t = kind && ldAt(s, kind, k) ? s.tracks[kind] : null, me1 = t && ldReady(s, kind) && !(t.leadNo > s.t), T = ldTeam(s, k, g).filter(id => !rvWNo(s, s.w.P[id])).map(id => [id, ldV(s, id, g) + plus(s.w.P[id].dv)]), R = ldRec(s, k, dv, me1 ? T.concat([['me', ldMyV(s, kind) + plus(t.dv)]]) : T); // v399: 본부장의 추천
   for (const [id, v0] of T) { const v = v0 + (R && R[0] === id ? LR.v : 0); if (v > qv) { q = id; qv = v; } }
   //   처음 정하는 트레이닝 팀장 · 다른 본부 팀장 (세계를 만들 때 · 하던 저장): 찾지 않고 바로
   if (g === 'tr' && c.trl === undefined || g !== b && !c.d0) { if (q) { ldSit(s, k, g, q); return; } if (g === 'tr') c.trl = null; }
@@ -233,20 +245,20 @@ function ldFix1(s, k, g, b) {
   const m = ldCal(s), t0 = c.vc && c.vc[g] != null ? c.vc[g] : m;
   //   A&R 팀은 정원이 있다 — 사람이 다 찼으면 (플레이어가 팀장에서 내려온 때 · 다른 본부 팀장이 본부장이 된 때) 밖에서 데려오지 않는다
   const full = b === 'al' && warIds(s, k).length + (warMe(s, k) ? 1 : 0) >= (WAR.n[wcoSlot(k).t] || 0);
-  if (q && (full || up !== 2 && ldSk(s, q, g) >= ldStd(s, k, g) - LD.gap && rvWEv(s.w.P[q]) >= LEAD_UP || m - t0 >= LD.open)) { ldVcOff(c, g); ldSit(s, k, g, q); return; }
+  if (q && (full || up !== 2 && ldTopSk(s, q, g) >= ldTopStd(s, k, g) - LD.gap && rvWEv(s.w.P[q]) >= LEAD_UP || m - t0 >= LD.open)) { ldVcOff(c, g); ldSit(s, k, g, q); return; }
   (c.vc = c.vc || {})[g] = t0;
 }
 // 본부장 자리: 그 회사 팀장들과 플레이어 (팀장)를 견준다. 모자라면 밖에서도 (ldSeek), 기한이 지나면 가장 나은 팀장이
 function ldHdV(s, k, sk, std, yrs, biz) { return sk - std + ldTen(yrs) + LD.hd.biz * Math.max(0, biz - WCO_J.hd.L[wcoSlot(k).t]); } // 사업을 배우지 않은 A&R · 트레이너 팀장도 제 일로 올라간다 (사업은 덤)
 function ldHdReady(s, kind) { const t = ldMe(s, kind); return !!t && !!t.lead && t.la != null && s.t - t.la >= LD.hd.yr * 12 && rvEv(t) >= LEAD_UP + LD.hd.up && !(t.hdNo > s.t); }
-function ldHdMyV(s, kind, k) { const t = s.tracks[kind], g = LD_KG[kind]; return ldHdV(s, k, ldMySk(s, kind), g ? ldStd(s, k, g) : coRoleVals(wcoSlot(k).t, 0).lv, (t.months || 0) / 12, lv(me(s), 'biz')) + Math.max(0, (rvEv(t) - LEAD_UP) * LD.rep); }
+function ldHdMyV(s, kind, k) { const t = s.tracks[kind], g = LD_KG[kind]; return ldHdV(s, k, ldMyTop(s, kind), g ? ldTopStd(s, k, g) : coRoleVals(wcoSlot(k).t, 0).lv, (t.months || 0) / 12, lv(me(s), 'biz')) + Math.max(0, (rvEv(t) - LEAD_UP) * LD.rep); }
 function ldFixHd(s, k, g) {
   const c = s.w.C[k], sl = wcoSlot(k), y = calY(s), dv = ldDvOf(s, k, g), plus = d => dv && d === dv ? LD.same : 0; let q = null, qv = -1e9;
   if (!dv && ldDvN(k) >= 2) { ldVcOff(c, g); return; }
   for (const x of ldSeats(k, sl)) {
     const id = ldB(x) === 'hd' ? null : ldTop(s, k, x), r = id && s.w.P[id], p = id && s.people[id];
     if (!r || !wcoAlive(s, id) || (p && p.co) || y - r.by > LD.hd.a || ldYrs(s, id, x) < LD.hd.yr) continue;
-    const v = ldHdV(s, k, ldSk(s, id, x), ldStd(s, k, x), ldYrs(s, id, x), wcoLv(s, id, 'biz')) + plus(r.dv) + Math.max(0, rvWV(r));
+    const v = ldHdV(s, k, ldTopSk(s, id, x), ldTopStd(s, k, x), ldYrs(s, id, x), wcoLv(s, id, 'biz')) + plus(r.dv) + Math.max(0, rvWV(r));
     if (v > qv) { q = [id, x]; qv = v; }
   }
   const kind = LD_ALL.find(kd => ldAt(s, kd, k) && ldHdReady(s, kd)), t = kind && s.tracks[kind];
@@ -282,7 +294,7 @@ function ldAlb(s, nm) {
 function ldDvAlb(s, k, dv) { ldAlb(s, ''); const L = ldDvGrps(s, k, dv).flatMap(g => LD_AL.G[g.id] || []); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; }
 function ldPerf(s, k, g0, raw) { // raw: 플레이어의 업무 평가를 섞기 전 (v399)
   const g = ldB(g0), dv = ldDvN(k) >= 2 ? ldDvOf(s, k, g0) : 0;
-  const c = s.w.C[k], sl = wcoSlot(k), y = calY(s), r = U.clamp((c.r - WCO.r0[sl.t] + 12) / 36, 0, 1), ac = i => (c.ac || []).filter(e => y - e[0] <= 2).reduce((a, e) => a + (e[i] || 0), 0), kind = g === 'hd' ? ldMeHd(s, k) : LD_G[g];
+  const c = s.w.C[k], sl = wcoSlot(k), y = calY(s), r = U.clamp((c.r - WCO.r0[sl.t] + 12) / 36, 0, 1), ac = i => (c.ac || []).filter(e => y - e[0] <= 2).reduce((a, e) => a + (e[i] || 0), 0), kind = g === 'hd' ? ldMeHd(s, k) : ldGk(s, k, g);
   const b = g === 'al' ? (dv && sl.kd === 'music' ? ldDvAlb(s, k, dv) : ldAlb(s, sl.n)) : g === 'hd' ? (dv && sl.kd === 'music' ? r * 0.4 + ldDvAlb(s, k, dv) * 0.6 : r) : g === 'mk' ? r * 0.7 + Math.min(1, (c.rw || []).filter(e => y - e[0] <= 1).length / WCO.rwN) * 0.3 : g === 'tr' ? r * 0.7 + Math.min(1, ac(2) / 3) * 0.3 : g === 'hh' ? r * 0.7 + Math.min(1, ac(1) / 10) * 0.3 : r;
   return !raw && kind && ldAt(s, kind, k) && (!dv || s.tracks[kind].dv === dv) ? b * (1 - LD.hot) + ldMyP(s.tracks[kind]) * LD.hot : b; // 플레이어가 있는 본부의 팀만
 }
@@ -311,6 +323,8 @@ function ldMems(s) {
 // 같은 일을 해 온 햇수 (지금 자리 + 지난 일 — 학원 강사 · 다른 일은 빼고)
 const LD_JN = { mk: /마케터$|마케팅 팀장$/, hh: /캐스팅 디렉터$|헤드헌터$/, al: /A&R (담당자|팀장)$/ };
 function ldJobYrs(s, id, b) { const r = s.w.P[id]; return ldYrs(s, id, b) + (r.th || []).reduce((a, e) => a + ((b === 'tr' ? e.length === 4 && e[2] !== '학원 강사' : LD_JN[b] && LD_JN[b].test(e[4] || '')) ? Math.max(0, e[1] - e[0]) : 0), 0); }
+// v401: 그 회사가 가르치는 분야인가 (배우 소속사는 연기만 · 음악 기획사의 연기는 배우는 가수가 있을 때만)
+function ldTkOk(s, sl, tk) { return !!tk && (tpTrKs(sl.o).includes(tk) || tk === 'acting' && sl.kd === 'music' && tpLearnN(s, sl.o).acting > 0); }
 function ldWeak(s, k) { return wcoStFw(s, k, s.w.C[k], wcoSlot(k)) == null; }
 // 회사 k의 g 일에 올 만한 다른 회사 팀원: 팀원으로는 더 큰 회사로 (같은 크기는 지금 회사가 어렵거나 오래 막혔을 때), 팀장으로는 같은 크기 · 더 작은 회사로
 function ldCandsM(s, k, g, top, tk) {
@@ -320,8 +334,8 @@ function ldCandsM(s, k, g, top, tk) {
     if (e.g !== b || e.k === k) continue;
     const l2 = wcoSlot(e.k), r = s.w.P[e.id], x = s.people[e.id];
     if (!l2 || !s.w.C[e.k] /* 그달 문을 닫은 회사 */ || (l2.mk || 'kr') !== (sl.mk || 'kr') || (top ? l2.t < sl.t : l2.t > sl.t) || !r || !wcoAlive(s, e.id) || (x && x.co) || !ldTeam(s, e.k, b).includes(e.id)) continue;
-    const ten = ldYrs(s, e.id, b), sk = ldSk(s, e.id, b), a = y - r.by, jy = ldJobYrs(s, e.id, b);
-    if (a > LD.sc.a || ten < LD.sc.yr || jy < LM.yr || sk < std || ldNo(s, r) || !wcoNrOk(c, r, y) || (b === 'tr' && tk && r.tk !== tk)) continue;
+    const ten = ldYrs(s, e.id, b), sk = (top ? ldTopSk : ldSk)(s, e.id, b), a = y - r.by, jy = ldJobYrs(s, e.id, b);
+    if (a > LD.sc.a || ten < LD.sc.yr || jy < LM.yr || sk < std || ldNo(s, r) || !wcoNrOk(c, r, y) || (b === 'tr' && (tk ? r.tk !== tk : !ldTkOk(s, sl, r.tk)))) continue;
     if (l2.t === sl.t && (c.r < s.w.C[e.k].r + LD.sc.rep || !top && ten < LM.stuck && !ldWeak(s, e.k) && !(rvGr(r) * 100 >= RV.gr.same))) continue;
     const V = C((sk - std) / LM.v), H = C((jy - LM.yr + 1) / LM.h), gr = rvGr(r), E = top ? Math.pow(U.clamp((rvWEv(r) - 45) / (LEAD_UP - 45), 0.3, 1.5), 2) : 1; // v400: 불만 · 팀장으로 부를 때는 업무 평가
     O.push([e, (1 + RV.gr.sc * gr * gr) * E * (LM.w[0] + LM.w[1] * V * V) * (LM.w[2] + LM.w[3] * H * H) * (a < 30 ? LM.y20 : 1) * (l2.kd === sl.kd ? 1 : LD.sc.other)]);
@@ -329,7 +343,7 @@ function ldCandsM(s, k, g, top, tk) {
   return O;
 }
 // 그 회사가 데려올 만한 가장 낮은 실력 (팀원 자리는 팀장보다 낮게 — worldco.js WCO_ST.mL · work.js coRoleVals)
-function ldNeed(s, k, g, top) { const b = ldB(g); return ldStd(s, k, g) - (top || b === 'tr' ? 0 : b === 'al' ? 11 : 4) - LD.sc.gap; }
+function ldNeed(s, k, g, top) { const b = ldB(g); return (top ? ldTopStd : ldStd)(s, k, g) - (top || b === 'tr' ? 0 : b === 'al' ? 11 : 4) - LD.sc.gap; }
 // 회사 k의 g 일에 올 만한 다른 회사 팀장: 더 큰 회사로, 같은 크기면 평판이 더 높거나 비슷한 회사의 팀장으로만. top 팀장 자리 · tk 트레이너 분야
 function ldCands(s, k, g, top, tk) {
   //   v393: 본부장 자리는 다른 회사 본부장 (팀장과 같은 규칙) · 더 큰 회사의 팀장 (up)도
@@ -339,8 +353,8 @@ function ldCands(s, k, g, top, tk) {
     if ((eb !== b && !up) || e.k === k || ldTop(s, e.k, e.g) !== e.id || !wcoAlive(s, e.id)) continue;
     const l2 = wcoSlot(e.k), r = s.w.P[e.id], x = s.people[e.id];
     if ((l2.mk || 'kr') !== (sl.mk || 'kr') || (x && x.co) || (up ? l2.t <= sl.t || l2.kd !== sl.kd : sl.t < l2.t || sl.t === l2.t && !top)) continue;
-    if (y - r.by > LD.sc.a || ldNo(s, r) || ldYrs(s, e.id, e.g) < (up ? LD.hd.yr : LD.sc.yr) || !wcoNrOk(c, r, y) || (b === 'tr' && tk && r.tk !== tk) || ldSk(s, e.id, e.g) < (up ? ldStd(s, e.k, e.g) - LD.sc.gap : std)) continue;
-    const p = Math.pow(ldPerf(s, e.k, e.g), 3), v = ldSk(s, e.id, e.g) / 100, gr = rvGr(r);
+    if (y - r.by > LD.sc.a || ldNo(s, r) || ldYrs(s, e.id, e.g) < (up ? LD.hd.yr : LD.sc.yr) || !wcoNrOk(c, r, y) || (b === 'tr' && (tk ? r.tk !== tk : !ldTkOk(s, sl, r.tk))) || (up || top ? ldTopSk : ldSk)(s, e.id, e.g) < (up ? ldTopStd(s, e.k, e.g) - LD.sc.gap : std)) continue;
+    const p = Math.pow(ldPerf(s, e.k, e.g), 3), v = (up || top ? ldTopSk : ldSk)(s, e.id, e.g) / 100, gr = rvGr(r);
     if (sl.t === l2.t && c.r < s.w.C[e.k].r + LD.sc.rep) continue;
     O.push([e, (1 + RV.gr.sc * gr * gr) * (LD.sc.p[0] + LD.sc.p[1] * p) * (0.35 + 1.65 * v * v) * (l2.kd === sl.kd ? 1 : LD.sc.other) * (up ? LD.hd.other : 1)]);
   }
@@ -349,13 +363,13 @@ function ldCands(s, k, g, top, tk) {
 // 제의받은 팀장이 갈 가능성: 회사 크기 · 평판 차이, 지금 회사에 있은 햇수, 지금 회사가 빚 · 긴축 중인지, 성격, 플레이어와의 사이
 function ldYesP(s, e, k, top, g) {
   if (e.mem) { // v399: 팀원
-    const A = s.w.C[e.k], B = s.w.C[k], r = s.w.P[e.id], x = s.people[e.id], kind = LD_G[e.g], Y = LM.yes, C = z => U.clamp(z, 0, 1), d = wcoSlot(k).t - wcoSlot(e.k).t, R = C((B.r - A.r) / Y.rg), T = C((ldYrs(s, e.id, e.g) - LM.stuck) / 10), f = ldWeak(s, e.k) ? Y.f : 0;
+    const A = s.w.C[e.k], B = s.w.C[k], r = s.w.P[e.id], x = s.people[e.id], kind = ldGk(s, e.k, e.g), Y = LM.yes, C = z => U.clamp(z, 0, 1), d = wcoSlot(k).t - wcoSlot(e.k).t, R = C((B.r - A.r) / Y.rg), T = C((ldYrs(s, e.id, e.g) - LM.stuck) / 10), f = ldWeak(s, e.k) ? Y.f : 0;
     let p = top ? LM.up[0] + LM.up[1] * d + LM.up[2] * T * T + Y.r * R * R + f : Y.b + Y.g * C(d / 2) * C(d / 2) + Y.r * R * R + Y.st * T * T + f;
     p += (r.tr === 'ambition' || r.tr === 'leader' ? Y.tr : r.tr === 'calm' || r.tr === 'kind' ? -Y.tr : 0) + RV.gr.yes[0] * rvGr(r) * rvGr(r);
     if (x && kind && ldAt(s, kind, e.k) && x.aff >= 70) p -= Y.aff * (x.aff - 60) / 40;
     return U.clamp(p, 0.03, 0.95);
   }
-  const A = s.w.C[e.k], B = s.w.C[k], a = wcoSlot(e.k), b = wcoSlot(k), r = s.w.P[e.id], x = s.people[e.id], Y = LD.yes, kind = LD_G[ldB(e.g)];
+  const A = s.w.C[e.k], B = s.w.C[k], a = wcoSlot(e.k), b = wcoSlot(k), r = s.w.P[e.id], x = s.people[e.id], Y = LD.yes, kind = ldGk(s, e.k, ldB(e.g));
   let u = (g && ldB(g) === 'hd' && ldB(e.g) !== 'hd' ? LD.hd.yes : 0) + (b.t - a.t) * Y.t + (B.r - A.r) / 25 * Y.r + (top ? 0 : Y.mem) + Math.min(1, ldYrs(s, e.id, e.g) / 12) * Y.ten;
   if (wcoStFw(s, e.k, A, a) == null) u += Y.bad;
   u += (r.tr === 'ambition' || r.tr === 'leader' ? Y.tr : r.tr === 'calm' || r.tr === 'kind' ? -Y.tr : 0) + RV.gr.yes[1] * rvGr(r) * rvGr(r);
@@ -387,23 +401,23 @@ function ldStars(s) {
   for (const e of ldLeads(s).slice()) {
     const b = ldB(e.g), p = b === 'hd' ? 0 : Math.pow(ldPerf(s, e.k, e.g), 4), r = s.w.P[e.id], y = calY(s);
     if (b === 'hd' || !U.chance(LD.star * p / 12) || ldTop(s, e.k, e.g) !== e.id || !wcoAlive(s, e.id) || ldNo(s, r) || y - r.by > LD.sc.a || ldYrs(s, e.id, e.g) < LD.sc.yr || (s.people[e.id] && s.people[e.id].co)) continue;
-    const a = wcoSlot(e.k), B = Object.keys(s.w.C).filter(k => { const b = wcoSlot(k), c = s.w.C[k]; return b && !(b.o && b.o.off) && b.t > a.t && b.kd === a.kd && (b.mk || 'kr') === (a.mk || 'kr') && !wcoMine(s, k) && c.hm !== s.t && wcoStRoom(s, k) && wcoNrOk(c, r, y) && ldSk(s, e.id, e.g) >= ldNeed(s, k, e.g, false) && ldRoom(s, k, e.g, e.id); });
+    const op = k => ldSlots(k, b).find(x => !ldTop(s, k, x) && !ldHold(s, k, x)), a = wcoSlot(e.k), B = Object.keys(s.w.C).filter(k => { const b = wcoSlot(k), c = s.w.C[k]; return b && !(b.o && b.o.off) && b.t > a.t && b.kd === a.kd && (b.mk || 'kr') === (a.mk || 'kr') && !wcoMine(s, k) && c.hm !== s.t && wcoStRoom(s, k) && wcoNrOk(c, r, y) && (op(k) ? ldTopSk(s, e.id, e.g) >= ldNeed(s, k, e.g, true) : ldSk(s, e.id, e.g) >= ldNeed(s, k, e.g, false)) && (e.g.slice(0, 2) !== 'tr' || ldTkOk(s, b, r.tk)) && ldRoom(s, k, e.g, e.id); }); // v401: 팀장 자리가 비어 있으면 팀장의 기준으로 (트레이닝 팀장은 스카우트)
     if (!B.length) continue;
     const k = U.wpick(B, x => 10 + s.w.C[x].r);
     if (U.chance(ldYesP(s, e, k, false))) {
       const w = ldRoom(s, k, e.g, e.id), A = s.w.C[k].anr; if (typeof w === 'string') { wcoOut(s, k, A, A.indexOf(w), y, 'gone'); (s.w.C[k].nr = s.w.C[k].nr || {})[w] = y; } // 자리를 내준 A&R 담당자
-      const g2 = ldSlots(k, b).find(x => !ldTop(s, k, x) && !ldHold(s, k, x)); s.w.C[k].hm = s.t; ldGo(s, e.id, e.k, e.g, k, g2 || b, !!g2, 'scout'); } else ldNope(s, e, k);
+      const g2 = op(k); s.w.C[k].hm = s.t; ldGo(s, e.id, e.k, e.g, k, g2 || b, !!g2, 'scout'); } else ldNope(s, e, k);
   }
 }
 function ldNo(s, r) { return r.sn != null && ldCal(s) - r.sn < LD.no; }
-function ldNope(s, e, k) { const r = s.w.P[e.id], kind = LD_G[ldB(e.g)]; r.sn = ldCal(s); if (kind && ldAt(s, kind, e.k) && ldNow(s, kind) === e.id) addLog(s, `${r.n} ${josa(LD_N[kind].split(' ').pop(), '이가')} 「${wcoSlot(k).n}」의 스카우트 제의를 거절했다.`, 'career'); }
+function ldNope(s, e, k) { const r = s.w.P[e.id], kind = ldGk(s, e.k, ldB(e.g)); r.sn = ldCal(s); if (kind && ldAt(s, kind, e.k) && ldNow(s, kind) === e.id) addLog(s, `${r.n} ${josa(LD_N[kind].split(' ').pop(), '이가')} 「${wcoSlot(k).n}」의 스카우트 제의를 거절했다.`, 'career'); }
 // 팀장이 다른 자리로 간다 — 지난 일이 남고, 만난 사람이면 그 사람 그대로. 뒤 버전의 경력 이직도 이 길을 쓴다
 //   k1 · g1 떠나는 자리 (팀장 · 본부장), k2 · g2 갈 자리 (top이면 팀장 · 본부장 · 'ceo' 대표, 아니면 팀원), why 'scout' · 'ceo' · 'up' 본부장으로
 function ldGo(s, id, k1, g1, k2, g2, top, why) {
   const r = s.w.P[id], y = calY(s), sl = wcoSlot(k2), tk = r.tk, b1 = ldB(g1), b2 = g2 === 'ceo' ? 'ceo' : ldB(g2);
   LD_TO = { n: sl.n, j: b2 === 'ceo' ? '대표' : top ? LD_GN[b2] : LD_TN[b2] || LD_GN[b2], in: k1 === k2 ? 1 : 0, t: top || b2 === 'ceo' ? 1 : 0 }; LD_HOW = why;
   //   v399: 플레이어네 팀 동료가 다른 회사로 (팀장은 창 emp_lead가 알린다)
-  const kd1 = LD_G[b1], mate = k1 !== k2 && b2 !== 'ceo' && kd1 && ldAt(s, kd1, k1) && !ldTops(s, k1, b1).includes(id) && (ldDvN(k1) < 2 || !s.tracks[kd1].dv || r.dv === s.tracks[kd1].dv);
+  const kd1 = ldGk(s, k1, b1), mate = k1 !== k2 && b2 !== 'ceo' && kd1 && ldAt(s, kd1, k1) && !ldTops(s, k1, b1).includes(id) && (ldDvN(k1) < 2 || !s.tracks[kd1].dv || r.dv === s.tracks[kd1].dv);
   const rv0 = k1 === k2 ? r.rv : null; let ok; try { ok = ldLeave(s, id, k1, g1, y, why); } finally { LD_TO = null; LD_HOW = null; }
   if (!ok) return false;
   if (rv0 && rv0.s && b2 !== 'ceo') r.rv = { s: rv0.s, s0: rv0.s0 }; // v400: 같은 회사에서 올라가면 월급은 이어진다 (대표는 계약이 따로)
@@ -458,7 +472,7 @@ function ldCeoNo(s, n) { const k = wcoOn(s) && wcoKeyC(s, n), c = k && s.w.C[k];
 // ── 팀장이 나갔다 (worldco.js wcoOut · npc.js tpTrEnd) — 플레이어가 그 팀이면 적어 둔다 (t.lv — 창 emp_lead가 읽는다) ──
 function ldLeft(s, k, g, id, how) {
   const b = ldB(g), dv = ldDvN(k) >= 2 ? (s.w.P[id] || {}).dv : 0;
-  for (const kind of b === 'hd' ? LD_ALL : [LD_G[b]]) {
+  for (const kind of b === 'hd' ? LD_ALL : [ldGk(s, k, b)]) {
     if (!kind || !ldAt(s, kind, k)) continue;
     const t = s.tracks[kind]; if (t.hd || dv && t.dv && t.dv !== dv || b === 'hd' && !t.lead) continue; // 다른 본부 사람 · 본부장이 떠난 일은 팀장에게만
     t.lv = Object.assign({ id, how: LD_HOW || how, m: s.t }, b === 'hd' ? { hd: 1 } : {}, LD_TO ? { to: LD_TO } : {}, (LD_HOW || how) === 'ceo' && LD_PC[k] && LD_PC[k].t === s.t ? { pc: [LD_PC[k].n, LD_PC[k].w] } : {});
@@ -626,7 +640,7 @@ function ldHdOff(s, kind, army) {
   if (army) { t.lead = false; t.lsal = 1; } else { t.lead = true; t.la = s.t; t.sal = Math.round(t.sal / LD.hd.sal / 1e4) * 1e4; t.salBase = t.sal; t.salBase0 = Math.round(t.sal / leadRaise(kind) / 1e4) * 1e4; t.dv = dv; }
   if (kind === 'marketer') while (t.groups.length < MK_MAX) t.groups.push(mkNewGroup(s, t));
   if (kind === 'trainer') for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t));
-  if (kind === 'acttrainer') for (let i = 0; i < 3; i++) t.students.push(makeActStudent(s, t));
+  if (kind === 'acttrainer') acStuFill(s, t, 3);
   if (kind === 'anr' && !army) { t.lead = false; anrSit(s, t); t.lead = true; } // 담당자 자리부터 잡고 (정원이 찼으면 곡을 가장 못 듣는 담당자가 나간다 — 입사할 때와 같게) 아래 anrSync가 팀장 칸으로
   if (k && s.w.C[k] && !wcoMine(s, k)) { if (!army) ldMeFix(s, kind, t); if (LD_KG[kind]) ldFix(s, k, LD_KG[kind]); else if (!army) ldCoFix(s, kind); ldFix(s, k, 'hd'); }
 }
@@ -831,7 +845,7 @@ function ldDvRows(s, kind) {
 }
 // 직장 팀 창 (work.js coTeamItems): 본부가 있는 회사면 플레이어네 본부 사람만
 function ldDvTeam(s, tk, c) {
-  const kind = ldTkKind(tk), t = LD_KG[kind] && ldMe(s, kind), k = t && ldKey(s, kind); if (!t || !k || !wcoOn(s) || !s.w.C[k] || wcoMine(s, k) || ldDvN(k) < 2 || !t.dv || coSplit(tk)[0] !== t.ag) return null;
+  const kind = ldTkKind(tk, s), t = LD_KG[kind] && ldMe(s, kind), k = t && ldKey(s, kind); if (!t || !k || !wcoOn(s) || !s.w.C[k] || wcoMine(s, k) || ldDvN(k) < 2 || !t.dv || coSplit(tk)[0] !== t.ag) return null;
   const P = s.w.P, L = [c.lead].concat(c.staff).filter(id => id && P[id] && P[id].dv === t.dv), h = ldTops(s, k, LD_KG[kind]).find(id => L.includes(id)) || null;
   return { lead: h, staff: L.filter(id => id !== h), dv: t.dv, n: ldDvNm(k, t.dv) };
 }
@@ -847,9 +861,9 @@ const SCO = { p: [0.02, 0.38], w: [0.65, 0.35], rep: [5, 15], cur: 12, sal: [1.0
 function scE(kind, t) { const a = LEAD_UP - SCO.rep[1]; return U.clamp((rvEv(t) - a) / (100 - a), 0, 1); }
 // 그 회사에 플레이어의 일이 있나 → 입사할 때 쓰는 열쇠 (마케터는 game.js coByKey의 열쇠, 그 밖은 기획사 id — 편집자 · 애니메이터는 이름)
 function scAg(kind, k) { return k.startsWith('ag:') ? k.slice(3) : kind === 'marketer' ? k.replace(':', '.') : null; }
-function scHost(kind, k, t) {
+function scHost(s, kind, k, t) {
   const sl = wcoSlot(k), kd = sl.kd;
-  return kind === 'marketer' ? mkCoKeys().includes(scAg(kind, k)) : kind === 'anr' ? warOn(sl) : kind === 'trainer' ? (kd === 'music' || kd === 'vtuber') && tpTrKs(sl.o).includes(t.k) : kind === 'acttrainer' ? kd === 'actor' : kind === 'editor' ? kd === 'prod' || kd === 'mcn' : kd === 'ani';
+  return kind === 'marketer' ? mkCoKeys().includes(scAg(kind, k)) : kind === 'anr' ? warOn(sl) : kind === 'trainer' ? (kd === 'music' || kd === 'vtuber') && tpTrKs(sl.o).includes(t.k) && !(trackOn(s, 'acttrainer') && 'ag:' + s.tracks.acttrainer.ag === k) : kind === 'acttrainer' ? acHost(s, sl.o) : kind === 'editor' ? kd === 'prod' || kd === 'mcn' : kd === 'ani';
 }
 // 따로 만든 팀의 열쇠 (아직 만나지 않은 회사만 — 만난 회사에는 이미 팀장이 있다)
 function scCoTk(s, kind, k) {
@@ -860,15 +874,15 @@ function scCoTk(s, kind, k) {
 // 일손이 모자란가 (팀원 자리)
 function scNeed(s, kind, k, t) {
   const c = s.w.C[k], sl = wcoSlot(k); if (wcoStFw(s, k, c, sl) == null) return false;
-  if (kind === 'anr') return warIds(s, k).length < (WAR.n[sl.t] || 0);
-  return kind === 'marketer' ? wcoStNeed(s, k, c, sl).some(e => e[0] === 'mk') : kind === 'trainer' ? wcoStNeed(s, k, c, sl).some(e => e[0] === 'tr' && e[2] === t.k) : false;
+  if (kind === 'anr') return warIds(s, k).filter(id => id !== c.anr[0]).length < (WAR.n[sl.t] || 0) - 1; // v401: 팀장 자리만 비었으면 아니다 (들어가면 담당자 한 명이 밀려났다 — 봇이 찾음)
+  return kind === 'marketer' ? wcoStNeed(s, k, c, sl).some(e => e[0] === 'mk') : LD_KG[kind] === 'tr' ? wcoStNeed(s, k, c, sl).some(e => e[0] === 'tr' && e[2] === t.k) : false;
 }
 // 갈 만한 빈자리 [{ ck 회사 열쇠, g 칸, hd · top, co 따로 만든 팀 }]. only: 그 회사만 (전 팀장의 연락 — 같은 직급이면 더 클 때만)
 function scSeats(s, kind, t, k0, only, dv0) { // dv0: 부른 사람의 본부부터
   const a = wcoSlot(k0), r0 = s.w.C[k0].r, b = LD_KG[kind], O = [], rk = t.hd ? 3 : t.lead ? 2 : 1, up = rk === 1 && ldReady(s, kind), uph = rk === 2 && ldHdReady(s, kind);
   for (const k of only ? [only] : Object.keys(s.w.C)) {
     const sl = wcoSlot(k), c = s.w.C[k];
-    if (!sl || !c || sl.o.off || k === k0 || (sl.mk || 'kr') !== 'kr' || wcoMine(s, k) || !c.ceo || !only && s.cd['sc_' + k] > s.t || wcoStFw(s, k, c, sl) == null || !scHost(kind, k, t)) continue;
+    if (!sl || !c || sl.o.off || k === k0 || (sl.mk || 'kr') !== 'kr' || wcoMine(s, k) || !c.ceo || !only && s.cd['sc_' + k] > s.t || wcoStFw(s, k, c, sl) == null || !scHost(s, kind, k, t)) continue;
     const same = sl.t > a.t || !only && sl.t === a.t && c.r > r0, dn = only || sl.t <= a.t, seat = z => { const E = ldSlots(k, z).filter(x => !ldTop(s, k, x) && !ldHold(s, k, x)); return E.find(x => dv0 && ldDvOf(s, k, x) === dv0) || E[0]; }; // 한 직급 위는 작거나 비슷한 회사가 부른다 (켄고 검수. 전 팀장이 부르면 큰 회사도)
     if (rk === 3 ? same : uph && dn) { const g = seat('hd'); if (g) O.push({ ck: k, g, hd: 1 }); }
     if (rk === 2 ? same : up && dn) {
@@ -1044,8 +1058,8 @@ function dvHireRec(s, d) {
 
 // 백과사전 (직원 직업마다 — ui.js dxBox)
 const LD_SD = [
-  ['직급', '사원 · 대리 · 팀장 · 본부장. 그 일을 2년 넘게 하고 지금 회사에서 1년이 지나면, 업무 평가가 56 이상일 때 대리가 된다. 지금 회사에서 한 해 일할 때마다 2점씩 6점까지 쳐 준다. 월급이 10% 오른다. 경력 2년이 넘으면 새 회사에도 대리로 들어간다'],
-  ['팀장이 되는 법', '팀장 자리가 비었을 때만 될 수 있다. 그 일을 한 지 5년이 넘고 업무 평가가 70 이상이어야 한다 (마케터는 시니어 마케터 · 성과 50도). 같은 팀 동료와 실력 · 그 팀에서 일한 햇수 · 플레이어의 업무 평가로 겨룬다. 본부장이 한 명을 추천하고, 추천받은 사람이 유리하다. 본부장은 스카우트 실력이 높을수록 사람을 바르게 보고, 플레이어와의 사이도 본다'],
+  ['직급', '사원 · 대리 · 팀장 · 본부장 (트레이너는 주니어 트레이너 · 선임 트레이너 · 트레이닝 팀장 · 본부장). 그 일을 2년 넘게 하고 지금 회사에서 1년이 지나면, 업무 평가가 56 이상일 때 대리가 된다. 지금 회사에서 한 해 일할 때마다 2점씩 6점까지 쳐 준다. 월급이 10% 오른다. 경력 2년이 넘으면 새 회사에도 대리로 들어간다'],
+  ['팀장이 되는 법', '팀장 자리가 비었을 때만 될 수 있다. 그 일을 한 지 5년이 넘고 업무 평가가 70 이상이어야 한다 (마케터는 시니어 마케터 · 성과 50도). 같은 팀 동료와 실력 · 그 팀에서 일한 햇수 · 플레이어의 업무 평가로 겨룬다. 트레이닝 팀장은 가르치는 실력 대신 사람을 보는 눈 (스카우트)으로 겨룬다. 본부장이 한 명을 추천하고, 추천받은 사람이 유리하다. 본부장은 스카우트 실력이 높을수록 사람을 바르게 보고, 플레이어와의 사이도 본다'],
   ['자리가 차 있을 때', '자격을 갖추면 월급이 한 번 10% 오른다. 사양하면 1년 동안 다시 묻지 않는다'],
   ['팀장 공석', '마케터 · A&R · 트레이너는 경력 5년이 넘거나 팀장을 해 봤으면 팀장 자리가 빈 회사에 처음부터 팀장으로 들어갈 수 있다'],
   ['이직', '그 일을 한 지 4년이 넘으면 회사를 옮길 수 있다. 같은 직급이면 더 큰 회사나 크기가 같고 평판이 더 높은 회사로, 더 높은 직급이면 작은 회사로도 간다. 실제로 자리가 빈 회사만 사람을 찾는다. 새로 들어오는 사람은 23~31세이고, 한자리에 오래 머물거나 회사가 바라는 실력에 못 미치면 업계를 떠나기도 한다'],

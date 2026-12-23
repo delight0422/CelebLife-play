@@ -475,7 +475,7 @@ function cpReqs(s, X) {
     if (!p.d.some(m => cpHf(m) === H) && !p.L.some(e => e.lk && cpHf(e.r) === H)) add('rest', p.fat || yr >= 3 ? 4 : 0.5, { H });
     for (const e of U0) {
       const L = p.L.filter(q => q !== e), c2 = CL.find(c => c !== e.c && coStkScore(s, g, c) != null), w = coFitWord(s, g, e.c), lf = X.H.lastFull, fu = lf == null ? X.mon >= 24 : s.t - lf >= 24;
-      if (c2) add('c', w === '안 어울린다' || w === '나이에 안 맞는다' || cRunN(g, e.c) >= 2 ? 4 : 1, { H, m: e.r, e: { r: e.r, z: e.z, c: c2 } });
+      if (c2 && !cpWhy(X, p, L, e.z, e.r)) /* v401: 그달에 낼 수 없게 된 계획 (계약 만료)에는 묻지 않는다 */ add('c', w === '안 어울린다' || w === '나이에 안 맞는다' || cRunN(g, e.c) >= 2 ? 4 : 1, { H, m: e.r, e: { r: e.r, z: e.z, c: c2 } });
       const i = ALB_SZ.indexOf(e.z), at = z => [e.r, e.r + 1, e.r + 2, e.r - 1].find(r => cpHf(r) === H && !cpWhy(X, p, L, z, r));
       if (X.zs) ; else if (e.z !== 'full' && fu && X.fans >= (X.o.f === 'band' || X.o.kind === 'band' || X.j === 'band' || X.o.lf ? 3e4 : 1e5) && !L.some(q => q.z === 'full')) { const r = at('full'); if (r != null) add('z', 3, { H, m: e.r, e: { r, z: 'full', c: e.c } }); }
       else if (i > 1 && own < albSz(e.z).n - 2) { const z = ALB_SZ[i - 1], r = at(z); if (r != null) add('z', 2, { H, m: e.r, e: { r, z, c: e.c } }); }

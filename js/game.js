@@ -158,8 +158,9 @@ function dad(s) { return s.family.dad ? s.people[s.family.dad] : null; }
 function parentsAlive(s) { return [mom(s), dad(s)].filter(p => p && p.alive); }
 function graduated(s) { return age(s) >= 19 || !!s.edu.graduated; }
 // 지금 맺고 있는 소속 계약. 소속 계약은 한 곳하고만 할 수 있다 (직업 파일에서 contract()를 채운다)
-// 사람을 뽑고 가르치는 직업(트레이너·연기 트레이너·프로듀서·감독·영화감독·회사 대표)은 스카우트가 없으면 일하면서 생긴다 (한 달 5%)
-const SCOUT_JOBS = { trainer: '연습생들을 평가하다 보니', acttrainer: '신인 배우들을 평가하다 보니', producer: '가수들을 고르다 보니', director: '배우 오디션을 보다 보니', agency: '지원자들을 보다 보니' };
+// 사람을 뽑는 직업(프로듀서·감독·영화감독·회사 대표)은 스카우트가 없으면 일하면서 생긴다 (한 달 5%)
+//   v401: 트레이너 둘은 일을 시작할 때 배운다 (actteam.js trScout — 트레이닝 팀장은 스카우트로 겨룬다)
+const SCOUT_JOBS = { producer: '가수들을 고르다 보니', director: '배우 오디션을 보다 보니', agency: '지원자들을 보다 보니' };
 // v101 (8-6): 저절로 생기지 않고 '사람 보는 눈' 사건으로 고른다. 거절했으면 묻지 않는다
 function scoutByWork(s) {
   if (has(me(s), 'scout') || !skAsk(s, 'scout') || hasQ(s, 'scout_work')) return;
