@@ -701,7 +701,7 @@ const G2_SCENE = {
   band: (s, t) => t.st === 'signed' ? 'st/musicshow' : 'st/soloclub',
   player: 'st/solohall', dancer: 'sc/practice', trainer: 'sc/practice', acttrainer: 'sc/practice',
   actor: 'sc/waiting', model: 'sc/waiting', variety: 'sc/waiting',
-  anr: 'sc/meeting', marketer: 'sc/meeting', producer: (s, t) => t.mode === 'in' ? 'sc/meeting' : null,
+  anr: 'sc/meeting', marketer: 'sc/meeting', headhunter: 'sc/meeting', producer: (s, t) => t.mode === 'in' ? 'sc/meeting' : null,
   translator: (s, t) => t.mode === 'emp' ? 'sc/meeting' : null, // v250: 회사 번역가는 회의실, 프리랜서는 집
 };
 function g2SceneKey(s) {
@@ -751,6 +751,7 @@ const G2_NOW = {
   tutor: (s, t) => [t.book ? { k: '교재 집필', big: `「${t.book.title}」`, sub: `${t.book.prog}/${t.book.need}개월`, pct: t.book.prog / t.book.need * 100 } : null, t.tv ? { k: '고정 출연', big: `「${t.tv.title}」`, sub: `${t.tv.left}개월 남음` } : null],
   adir: (s, t) => [t.pj ? { k: '만드는 중', big: `「${t.pj.title}」`, sub: `${Math.max(1, t.pj.end - s.t)}개월 남음` } : null],
   // v250: 번역가 — 프리랜서는 맡은 의뢰, 회사 번역가는 맡은 분야
+  headhunter: s => hfNow(s), // v407 (headhunter.js)
   translator: (s, t) => [t.mode === 'emp' ? { k: '맡은 일', big: `${tlFieldsN(t)} 번역` } : t.job ? { k: '번역 중', big: t.job.n, sub: `${t.job.who} · ${t.job.left}개월 남음`, pct: U.clamp((t.job.m - t.job.left) / t.job.m * 100, 5, 95) } : null],
 };
 function g2Now(s, id) {
@@ -2361,7 +2362,7 @@ function apKey(a, c) {
   }
   const o = a.co || a.aud;
   if (o && o.id != null && AG[o.id] && AG[o.id].n === o.n) return 'ag:' + o.id;
-  const m2 = a.id.match(/^(pin|anr|tr|marketer|acttrainer)_(.+)$/);
+  const m2 = a.id.match(/^(pin|anr|tr|marketer|acttrainer|headhunter)_(.+)$/);
   if (m2 && AG[m2[2]]) return 'ag:' + m2[2];
   if (c.co) { const g = AGENCIES.find(x => x.n === c.co && !x.off); return g ? 'ag:' + g.id : 'n:' + c.ty + ':' + c.co; } // 이름만 아는 기획사 (밴드 데모 등)도 같은 카드에
   return 'direct:' + a.id;
@@ -2690,7 +2691,7 @@ function apSize(s, a) {
 // ───── 구직활동 회사별 보기 (v205) ─────
 // 회사 종류 → 회사(대형 · 중형 · 소형 순) → 그 회사에 지원할 수 있는 자리. 어느 회사인지 붙은 뒤에 정해지는 채용(대형 배우 소속사 연기 트레이너 등)은 '대형 배우 소속사' 한 곳으로 묶는다
 // v206: 회사 없이 혼자 시작하는 일(인디 · 프리랜서 · 채널 열기 등)은 그 분야 회사 종류 맨 아래 '🧑 프리랜서'에. 지금 지원할 수 없는 곳은 보이지 않는다
-const AP_CO_TY = [['label', '🎤', '기획사'], ['vidol', '🎙️', '버츄얼 아이돌 기획사'], ['mcn', '📡', 'MCN'], ['dance', '🕺', '댄스팀'], ['actor', '🎬', '배우 · 모델 소속사'], ['bc', '📺', '방송사'], ['vprod', '🎞️', '영상 제작사'], ['anime', '✏️', '애니메이션 제작사'], ['web', '📚', '웹툰 · 웹소설 플랫폼'], ['univ', '🎓', '대학'], ['acad', '👩‍🏫', '학원 · 인강 회사'], ['etc', '🧩', '그 밖에']];
+const AP_CO_TY = [['label', '🎤', '기획사'], ['vidol', '🎙️', '버츄얼 아이돌 기획사'], ['mcn', '📡', 'MCN'], ['dance', '🕺', '댄스팀'], ['actor', '🎬', '배우 · 모델 소속사'], ['bc', '📺', '방송사'], ['vprod', '🎞️', '영상 제작사'], ['anime', '✏️', '애니메이션 제작사'], ['web', '📚', '웹툰 · 웹소설 플랫폼'], ['univ', '🎓', '대학'], ['acad', '👩‍🏫', '학원 · 인강 회사'], ['sf', '🔎', '서치펌'], ['etc', '🧩', '그 밖에']];
 // 회사 종류 이름 아래 작은 설명
 const AP_CO_DESC = { web: '작가가 웹툰 · 웹소설을 회차마다 올리고 독자가 돈을 내거나 광고를 보며 읽는 인터넷 사이트 · 앱. 플랫폼 공모전에 붙거나, CP사(작가와 계약해 작품을 다듬고 플랫폼에 연재를 넣어 주는 회사)를 거쳐 연재한다.' };
 const AP_CO_RULE = [[/^(idol|bandtr|bandsign)_|^solo_(?!indie$)/, 'label'], [/^vidol_aud_/, 'vidol'], [/^(mcn_join|editor_mcn)_/, 'mcn'], [/^dancer_dc_/, 'dance'], [/^actor_(?!indie$)/, 'actor'], [/^model_(?!free$)/, 'actor'], [/^voice_bc_|^variety_gong$/, 'bc'], [/^(webtoon|webnovel)_contest\d$/, 'web'], [/^prof_/, 'univ'], [/^tutor_/, 'acad']];
@@ -2703,8 +2704,8 @@ function apCoOf(a) {
   const n = String(a.n);
   if (a.coKey) { const c = coByKey(a.coKey); if (c && AP_KIND_TY[c.kind]) return { ty: AP_KIND_TY[c.kind], co: c.n, pos: a.pos || n, spec: c.con || '', tier: c.tier }; }
   // v206: 회사마다 따로 뽑는 직원 자리 (사내 프로듀서 · A&R · 트레이너 · 마케팅팀)
-  let m = a.id.match(/^(pin|anr|tr|marketer|acttrainer)_(.+)$/);
-  if (m && AG[m[2]]) { const ag = AG[m[2]]; return { ty: ag.kind === 'vtuber' ? 'vidol' : 'label', co: ag.n, pos: n.startsWith(ag.n + ' ') ? n.slice(ag.n.length + 1) : n, spec: ag.con || '', tier: ag.tier }; }
+  let m = a.id.match(/^(pin|anr|tr|marketer|acttrainer|headhunter)_(.+)$/);
+  if (m && AG[m[2]]) { const ag = AG[m[2]]; return { ty: ag.kind === 'vtuber' ? 'vidol' : ag.kind === 'sf' ? 'sf' : 'label', co: ag.n, pos: n.startsWith(ag.n + ' ') ? n.slice(ag.n.length + 1) : n, spec: ag.con || '', tier: ag.tier }; }
   const f = AP_FREE.find(([re]) => re.test(a.id));
   if (f) return { ty: f[1], co: '', pos: n, free: true };
   const r = AP_CO_RULE.find(([re]) => re.test(a.id)), ty = r ? r[1] : 'etc';
@@ -2955,6 +2956,7 @@ const CAREER_REQ = {
   anr: [['기획사 A&R 채용', '20세부터']],
   trainer: [['기획사 트레이너 채용', '20세부터 · 보컬 · 랩 · 댄스 · 악기 중 하나가 30레벨 이상']],
   marketer: [['기획사 마케팅팀 채용', '20세부터']],
+  headhunter: [['서치펌 헤드헌터 채용', '20세부터 · 업계에서 일한 경력이 있으면 유리하다']], // v407
   // v250: 번역가 (translator.js TL_NEED · tlCoKeys)
   translator: [['프리랜서 번역가로 시작하기', '18세부터 · 영어나 일본어가 25레벨 이상'], ['회사 번역가 채용', '20세부터 · 영어나 일본어가 35레벨 이상 · 중형 · 대형 기획사 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사']],
   director: [['단편영화 찍으며 시작하기', '16세부터 · 연출 15레벨 이상'], ['영상 제작사 연출부 (조감독)', '20세부터 · 연출 25레벨 이상']],
@@ -3021,8 +3023,8 @@ function dictCareerHTML(s) {
         if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD); // v357 (company.js)
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 직원 · 시설', CO_SD); // v366 (company.js)
         if (c.id === 'agency' && typeof DV_SD !== 'undefined') h += dxBox('🏛️ 내 회사의 본부', DV_SD); // v394 (lead.js)
-        if (typeof CB_SD !== 'undefined' && (c.id === 'agency' || LD_ALL.includes(c.id) || ['idol', 'solo', 'band'].includes(c.id))) h += dxBox('🗓️ 활동 계획표', CB_SD); // v396 (cbplan.js)
-        if (typeof PV_SD !== 'undefined' && (c.id === 'agency' || (LD_ALL.includes(c.id) && c.id !== 'anr') || PV_ME.includes(c.id))) h += dxBox('🗓️ 활동 방침', PV_SD); // v397 (policy.js)
+        if (typeof CB_SD !== 'undefined' && (c.id === 'agency' || LD_ALL.includes(c.id) && c.id !== 'headhunter' || ['idol', 'solo', 'band'].includes(c.id))) h += dxBox('🗓️ 활동 계획표', CB_SD); // v396 (cbplan.js)
+        if (typeof PV_SD !== 'undefined' && (c.id === 'agency' || (LD_ALL.includes(c.id) && c.id !== 'anr' && c.id !== 'headhunter') || PV_ME.includes(c.id))) h += dxBox('🗓️ 활동 방침', PV_SD); // v397 (policy.js)
         if (typeof VU_SD !== 'undefined' && (c.id === 'agency' || c.id === 'vidol' || c.id === 'marketer' || c.id === 'trainer')) h += dxBox('🎙️ 버츄얼 기수의 단체곡', VU_SD); // v398 (vtunit.js)
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
@@ -3034,6 +3036,7 @@ function dictCareerHTML(s) {
         if (['agency', 'editor', 'youtube'].includes(c.id) && typeof ED_SD !== 'undefined') h += dxBox('🎞️ 편집자와 편집 방향', ED_SD); // v405 (edteam.js)
         if ((c.id === 'agency' || LD_ALL.includes(c.id)) && typeof SF_SD !== 'undefined') h += dxBox('🔎 서치펌', SF_SD); // v406 (searchfirm.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
+        if (c.id === 'headhunter' && typeof HF_SD !== 'undefined') h += dxBox('🤝 헤드헌터의 일', HF_SD); // v407 (headhunter.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)

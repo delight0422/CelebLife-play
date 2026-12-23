@@ -488,7 +488,7 @@ WORK_TYPES.produce = {
 // ════════ 회사 직원 (A&R·트레이너 공통) ════════
 // v400: 정규직 — 계약 기간이 없고 아무 때나 그만둘 수 있다. 월급은 12월 업무 평가 때 정한다 (review.js)
 // 직원 계약은 다른 회사와 계약하는 것만 막고, 혼자 하는 활동(인디 밴드·인디 가수 등)은 막지 않는다
-const EMP_N = { anr: 'A&R', trainer: '트레이너', producer: '사내 프로듀서' };
+const EMP_N = { anr: 'A&R', trainer: '트레이너', producer: '사내 프로듀서', headhunter: '헤드헌터' };
 // 월급이 오를 수 있는 끝: 그 자리(직원·팀장)를 시작할 때 받은 월급의 2.2배. 팀장이 되면 팀장 첫 월급이 새 기준이 된다
 function empSalCap(t) { return Math.round((t.salBase || t.sal) * 2.2 / 1e5) * 1e5; }
 function empMonth(s, kind, t) { rvMonth(s, kind, t); }
@@ -515,6 +515,7 @@ function leaveEmp(s, kind, why) {
   if (kind === 'editor') return edLeave(s, why);
   const t = s.tracks[kind];
   if (kind === 'anr') anrOff(s); // v383: 고르던 곡을 마치고 팀의 자리를 비운다
+  if (kind === 'headhunter') hfOff(s); // v407: 맡은 의뢰는 다른 헤드헌터에게
   t.st = 'ended'; t.endNote = `${t.agN} ${t.hd ? '본부장' : kind === 'marketer' ? (t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]) : EMP_N[kind]} (${why})`;
   if (kind === 'marketer') (t.hist = t.hist || []).push(t.endNote); // v390: 마케터 경력 (예전엔 '회사 그만두기'만 적어 권고사직 · CEO로 그만둔 일이 빠졌다)
   if (t.students) for (const id of t.students) { const x = s.people[id]; if (x && x.rel === '제자') x.rel = '지인'; }

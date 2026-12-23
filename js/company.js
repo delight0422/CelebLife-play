@@ -814,7 +814,7 @@ const CO_JOB_FREE = { band: 'label', solo: 'music', player: 'label', dancer: 'mu
 function coJobKind(id, t) {
   const ak = k => (k && AG[k] && AG[k].kind) || '';
   if (id === 'band' || id === 'solo') return t.st === 'signed' ? ak(t.ag) : '';
-  if (id === 'actor' || id === 'model' || id === 'anr' || id === 'trainer' || id === 'acttrainer') return ak(t.ag); // 배우는 음악 소속사를 통해 연기할 때(via 'music')도 그 회사
+  if (id === 'actor' || id === 'model' || id === 'anr' || id === 'trainer' || id === 'acttrainer' || id === 'headhunter') return ak(t.ag); // 배우는 음악 소속사를 통해 연기할 때(via 'music')도 그 회사
   if (id === 'producer') return t.mode === 'in' ? ak(t.ag) : '';
   if (id === 'dancer') return ak(t.crew);
   if (id === 'youtube') return t.mcn ? 'mcn' : ak(t.corp);

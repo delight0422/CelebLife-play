@@ -26,8 +26,10 @@ function sfIs(s, k) { const sl = k && s.w.C[k] && wcoSlot(k); return !!sl && sl.
 function sfCos(s) { return Object.keys(s.w.C).filter(k => sfIs(s, k)); }
 function sfQs(s, k) { return s.w.shf ? s.w.shf.q.filter(q => q.f === k) : []; }
 function sfNeed(s, k, sl) { return Math.max(SF.min[sl.t], Math.ceil(sfQs(s, k).length / SF.cap)); }
-// 헤드헌터 팀의 힘 (마케팅 팀 wcoMkLv와 같은 식: 팀장 80% + 팀원 10%씩)
-function sfTeamCv(s, c) { const V = wcoTeam(s, c, 'hf').map(id => wcoLv(s, id, 'scout')); if (!V.length) return 0; if (!c.hf) V.sort((a, b) => b - a); return coHHc(Math.min(100, 0.8 * V[0] + 0.1 * V.slice(1).reduce((a, v) => a + v, 0))); }
+// v407: 헤드헌터 수 (플레이어도 일손)
+function sfHn(s, k) { return wcoTeam(s, s.w.C[k], 'hf').length + (wcoMeHf(s, k) ? 1 : 0); }
+// 헤드헌터 팀의 힘 (마케팅 팀 wcoMkLv와 같은 식: 팀장 80% + 팀원 10%씩. 플레이어가 팀장이면 그 몫은 플레이어의 스카우트)
+function sfTeamCv(s, c, k) { const V = wcoTeam(s, c, 'hf').map(id => wcoLv(s, id, 'scout')); if (!c.hf) V.sort((a, b) => b - a); if (k && wcoMeHf(s, k) === 2) V.unshift(lv(me(s), 'scout')); if (!V.length) return 0; return coHHc(Math.min(100, 0.8 * V[0] + 0.1 * V.slice(1).reduce((a, v) => a + v, 0))); }
 // 헤드헌터는 설득도 한다 (없으면 사람 보는 눈에 맞춰 — npc.js msPersUp과 같은 꼴)
 function sfPersUp(s, r) {
   if (!r || !r.sk || r.sk.pers || !r.tl) return;
@@ -60,10 +62,10 @@ function sfPay(b, tk, f, v, t) { return b === 'ceo' ? ceoPay(t, v, f) : coStaffS
 function sfCan(s, k) { const sl = wcoSlot(k), c = s.w.C[k]; return sfOn(s) && !!c && !!sl && sl.kd !== 'sf' && (sl.mk || 'kr') === 'kr' && wcoMoneyOK(sl) && c.m != null && !wcoMine(s, k) && wcoStFw(s, k, c, sl) != null; }
 function sfQOf(s, k, g, tk, top) { return s.w.shf ? s.w.shf.q.find(q => q.k === k && q.g === g && !q.top === !top && (q.tk || '') === (tk || '')) || null : null; } // 팀장 자리와 그 팀 팀원은 g가 같다 — top으로 가른다
 // 어느 서치펌에: 평판 · 크기 · 특색. 일손이 다 찬 곳은 빼고
-function sfRoom(s, f) { return s.w.C[f].m != null && sfQs(s, f).length < SF.cap * Math.max(1, wcoTeam(s, s.w.C[f], 'hf').length); }
+function sfRoom(s, f) { return s.w.C[f].m != null && sfQs(s, f).length < SF.cap * Math.max(1, sfHn(s, f)); }
 function sfPick(s, sl, b, top) {
   const L = sfCos(s).filter(f => sfRoom(s, f)); if (!L.length) return null;
-  return U.wpick(L, f => { const o = wcoSlot(f), r = s.w.C[f].r / 100; return (0.5 + 1.2 * r * r) * SF.size[o.t][sl.t] * sfConM(o.o.con, b, top, sl); });
+  return U.wpick(L, f => { const o = wcoSlot(f), r = s.w.C[f].r / 100, D = s.w.C[f].sfd; return (0.5 + 1.2 * r * r) * SF.size[o.t][sl.t] * sfConM(o.o.con, b, top, sl) * (D ? hfDirM(D, b, top, sl.kd) : 1); }); // v407: sfd 본부장인 플레이어가 정한 방침
 }
 // 담당: 대표 · 본부장 의뢰는 본부장이나 팀장이, 그 밖에는 가장 적게 맡은 사람이. 헤드헌터가 없으면 대표가 직접
 function sfH(s, f, b) {
@@ -71,9 +73,9 @@ function sfH(s, f, b) {
   if (b === 'ceo' || b === 'hd') { const h = [c.hd, c.hf].find(id => id && wcoAlive(s, id)); if (h) return h; }
   return T.sort((a, z) => n(a) - n(z))[0] || (c.ceo && wcoAlive(s, c.ceo) ? c.ceo : null);
 }
-function sfHOk(s, q) { const c = s.w.C[q.f]; return !!q.h && wcoAlive(s, q.h) && (wcoTeam(s, c, 'hf').includes(q.h) || c.hd === q.h || c.ceo === q.h); }
+function sfHOk(s, q) { if (q.h && q.h === s.me) return hfOn(s, q.f); /* v407: 플레이어 (headhunter.js) */ const c = s.w.C[q.f]; return !!q.h && wcoAlive(s, q.h) && (wcoTeam(s, c, 'hf').includes(q.h) || c.hd === q.h || c.ceo === q.h); }
 // 서치펌의 힘 (0~1)
-function sfS(s, q, V) { const c = s.w.C[q.f], h = q.h ? wcoLv(s, q.h, 'scout') / 100 : 0.1, W = SF.s; return U.clamp(W[0] * c.r * c.r / 1e4 + W[1] * h * h + (sfConM(wcoSlot(q.f).o.con, sfG(q.g), q.top, sfSl(q, V)) > 1.25 ? W[2] : 0), 0, 1); }
+function sfS(s, q, V) { const c = s.w.C[q.f], h = q.h ? wcoLv(s, q.h, 'scout') / 100 : 0.1, W = SF.s; return U.clamp(W[0] * c.r * c.r / 1e4 + W[1] * h * h + (sfConM(wcoSlot(q.f).o.con, sfG(q.g), q.top, sfSl(q, V)) > 1.25 ? W[2] : 0) + (c.sfd && hfDirM(c.sfd, sfG(q.g), q.top, sfSl(q, V).kd) > 1 ? W[2] : 0), 0, 1); }
 function sfPers(s, q) { const v = q.h ? wcoLv(s, q.h, 'pers') / 100 : 0; return v * v; }
 // 의뢰를 넣는다 (착수금은 대형이거나 대표 의뢰일 때 — 그 자리 기준 실력의 월급으로 어림). 돈은 부르는 쪽이 낸다
 function sfPut(s, o, V) {
@@ -110,21 +112,22 @@ function sfTidy(s, k, c) { if (!c.sfn) return; for (const key in c.sfn) { const 
 let SF_PC = null;
 function sfPool(s) { if (!SF_PC || SF_PC.t !== s.t || SF_PC.w !== s.w) SF_PC = { t: s.t, w: s.w, L: wcoPool(s, calY(s)).kr }; return SF_PC.L; }
 function sfFree(s, q, V, need) {
-  const b = sfG(q.g), y = calY(s), c = V ? V.c : s.w.C[q.k], sl = sfSl(q, V), re = b === 'ceo' || b === 'hd' ? /(본부장|대표)$/ : b === 'xp' ? /프로듀서$/ : b === 'xe' ? /(편집자|편집팀장)$/ : LD_JN[b], did = r => (r.th || []).some(e => e[1] - e[0] >= 1 && (b === 'tr' && q.tk !== 'mgr' ? e.length === 4 && e[2] !== '학원 강사' : re && re.test(e[4] || ''))), rec = r => !!r.st && (r.th || []).some(e => y - e[1] <= 2);
+  const b = sfG(q.g), y = calY(s), c = V ? V.c : s.w.C[q.k], sl = sfSl(q, V), re = b === 'ceo' || b === 'hd' ? /(본부장|대표)$/ : b === 'xp' ? /프로듀서$/ : b === 'xe' ? /(편집자|편집팀장)$/ : LD_JN[b], did = r => (r.th || []).some(e => e[1] - e[0] >= 1 && (b === 'tr' && q.tk !== 'mgr' ? e.length === 4 && e[2] !== '학원 강사' : re && re.test(e[4] || ''))), kn = q.h && q.h === s.me ? hfKnFree(s) : [], rec = r => !!r.st && (r.th || []).some(e => y - e[1] <= 2);
   if (b === 'tr' && !q.tk) return []; // 트레이닝 팀장은 지금 가르치는 사람 가운데
   let L, v;
-  if (b === 'tr' && q.tk !== 'mgr') { v = r => tpTeach(r, q.tk); L = tpTrFind(s, q.tk, need + 12, y, 'kr', c.nr, TP.trx, false, true).filter(r => !r.wj && (did(r) || y - r.by >= 30)); }
+  if (b === 'tr' && q.tk !== 'mgr') { v = r => tpTeach(r, q.tk); L = tpTrFind(s, q.tk, need + 12, y, 'kr', c.nr, TP.trx, false, true).concat(kn.filter(r => r.sk[teachSk(q.tk)] && r.sk.edu)).filter(r => !r.wj && (did(r) || y - r.by >= 30)); }
   else {
     const J = WCO_J[b === 'tr' ? 'xt' : b === 'al' && !q.top ? 'am' : b]; v = b === 'tr' ? r => cuMgV(sl.kd, z => r.sk[z] ? r.sk[z][0] : 0) : b === 'al' ? r => warLv(s, r.id) : r => r.sk[J.k] ? r.sk[J.k][0] : 0;
-    L = sfPool(s).filter(r => wcoFree(s, r) && r.sk[J.k] && y - r.by <= J.a[1] && y - r.by >= (b === 'ceo' || b === 'hd' ? J.a[0] : 26) && did(r)); for (const j of J.ms) if ('mshxk'.includes(j) || b === 'xp') L = L.concat(wPosMs(s, j, Math.max(30, b === 'ceo' || b === 'hd' ? J.a[0] : 30), J.a[1]).filter(r => !r.ps && r.sk[J.k]));
+    L = sfPool(s).filter(r => wcoFree(s, r)).concat(kn).filter(r => r.sk[J.k] && y - r.by <= J.a[1] && y - r.by >= (b === 'ceo' || b === 'hd' ? J.a[0] : 26) && did(r)); for (const j of J.ms) if ('mshxk'.includes(j) || b === 'xp') L = L.concat(wPosMs(s, j, Math.max(30, b === 'ceo' || b === 'hd' ? J.a[0] : 30), J.a[1]).filter(r => !r.ps && r.sk[J.k]));
   }
   return L.filter(r => v(r) >= need && wcoNrOk(c, r, y) && !ldNo(s, r)).map(r => [r, v(r), rec(r)]);
 }
 // 지금 월급
 function sfCur(s, e) { const r = s.w.P[e.id], b = sfG(e.g), sl = wcoSlot(e.k); return rvSal(r, sfPay(b, b === 'tr' ? cuIsM(r) ? 'mgr' : r.tk : null, WCO_MF[sl.kd] || 'music', ldSk(s, e.id, e.g), sl.t)); }
-// 이달의 명단: 갈 마음이 있는 사람만 [{ id, e 다니는 자리 (없으면 일 없는 사람), sk 실력, est 서치펌이 본 실력, want 바라는 월급, base 그 자리 기준 월급, cur 지금 월급 }] — 거절한 사람은 열두 달 다시 묻지 않는다
-function sfCand(s, q, V) {
-  const b = sfG(q.g), top = !!q.top, S = sfS(s, q, V), sl = sfSl(q, V), f = sfF(q, V), need = b === 'ceo' ? WCO_J.ceo.L[sl.t] - LD.sc.gap + (q.lv || 0) : ldNeed(s, q.k, q.g, top, V) + (q.lv || 0) - (b === 'tr' && !top ? TP.trx - TP.trt : 0) /* 트레이너는 회사가 직접 뽑을 때처럼 조금 모자라는 사람까지 */, con = wcoSlot(q.f).o.con, C = x => U.clamp(x, 0, 1), O = [];
+// v407: 살펴보는 사람 (갈 마음은 아직 모른다 — 헤드헌터인 플레이어는 여기서 골라 추천한다 — headhunter.js)
+//   이달의 명단 (sfCand): 갈 마음이 있는 사람만 [{ id, e 다니는 자리 (없으면 일 없는 사람), sk 실력, est 서치펌이 본 실력, want 바라는 월급, base 그 자리 기준 월급, cur 지금 월급 }] — 거절한 사람은 열두 달 다시 묻지 않는다
+function sfCandL(s, q, V) {
+  const b = sfG(q.g), top = !!q.top, S = sfS(s, q, V), sl = sfSl(q, V), f = sfF(q, V), need = b === 'ceo' ? WCO_J.ceo.L[sl.t] - LD.sc.gap + (q.lv || 0) : ldNeed(s, q.k, q.g, top, V) + (q.lv || 0) - (b === 'tr' && !top ? TP.trx - TP.trt : 0) /* 트레이너는 회사가 직접 뽑을 때처럼 조금 모자라는 사람까지 */, con = wcoSlot(q.f).o.con, C = x => U.clamp(x, 0, 1), O = [], MY = q.h && q.h === s.me ? hfW(s) : null; // v407: 플레이어가 맡은 의뢰 — 켜 둔 탐색 방향 · 아는 사람
   const E = b === 'ceo' ? sfCeoCands(s, q, V, need) : b === 'xp' || b === 'xe' ? sfXCands(s, q, V, need) : ldCands(s, q.k, q.g, top, q.tk, V).concat(ldCandsM(s, q.k, q.g, top, q.tk, V)), up = 1 + 1.5 * S;
   for (const [e, w] of E) {
     const t2 = wcoSlot(e.k).t, sk = b === 'ceo' ? wcoLv(s, e.id, 'biz') : (top ? ldTopSk : ldSk)(s, e.id, e.g), pv = b === 'ceo' ? sk : b === 'hd' && sfG(e.g) !== 'hd' ? wcoLv(s, e.id, 'biz') : ldSk(s, e.id, e.g), x = C((sk - need) / 25); if (q.lv && sk < need) continue;
@@ -136,13 +139,20 @@ function sfCand(s, q, V) {
     const base = Math.round(sfPay(b, q.tk, f, sk, sl.t) / 1e4) * 1e4;
     O.push([{ id: r.id, sk, want: base, base, cur: 0 }, (0.4 + C((sk - need) / 25) * up) * (rec ? 2 : 1) * (con === '회사를 나온 경력자' ? 2.5 : 1)]);
   }
+  if (MY) for (const o of O) o[1] *= MY(o[0]);
   const R = []; for (let n = Math.min(O.length, SF.n[0] + Math.round(SF.n[1] * S)); n > 0; n--) { const o = U.wpick(O, z => z[1]); O.splice(O.indexOf(o), 1); R.push(o[0]); }
-  const P = SF.yes, ps = sfPers(s, q);
+  return R;
+}
+// 접촉하면 옮길 마음을 먹을 가능성 (v407: 바탕 + 담당의 설득 ps + 월급이 오르는 몫)
+function sfYesP(s, q, V, z, ps) {
+  const b = sfG(q.g), P = SF.yes; return z.e ? U.clamp((b === 'ceo' ? sfCeoYes(s, z.e, sfSl(q, V)) : ldYesP(s, z.e, q.k, !!q.top, q.g, V)) + P[0] * ps + P[1] * Math.pow(U.clamp((z.want / z.cur - 1) / P[2], 0, 1), 2), 0.03, 0.97) : P[3];
+}
+function sfNope(s, q, V, z) { if (z.e && !V && sfG(q.g) !== 'ceo') ldNope(s, z.e, q.k); else s.w.P[z.id].sn = ldCal(s); }
+function sfCand(s, q, V) {
+  const S = sfS(s, q, V), R = sfCandL(s, q, V), ps = sfPers(s, q);
   return R.filter(z => {
-    const p = z.e ? U.clamp((b === 'ceo' ? sfCeoYes(s, z.e, sl) : ldYesP(s, z.e, q.k, top, q.g, V)) + P[0] * ps + P[1] * Math.pow(C((z.want / z.cur - 1) / P[2]), 2), 0.03, 0.97) : P[3];
-    if (U.chance(p)) { z.est = U.clamp(z.sk + U.normal(0, SF.err * (1 - S)), 1, 100); return true; }
-    if (z.e && !V && b !== 'ceo') ldNope(s, z.e, q.k); else s.w.P[z.id].sn = ldCal(s);
-    return false;
+    if (U.chance(sfYesP(s, q, V, z, ps))) { z.est = U.clamp(z.sk + U.normal(0, SF.err * (1 - S)), 1, 100); return true; }
+    sfNope(s, q, V, z); return false;
   });
 }
 
@@ -150,7 +160,8 @@ function sfCand(s, q, V) {
 function sfDealIn(s, q, id, sal, V, nolog) { // 돈 (의뢰한 세계 회사 → 서치펌 → 담당 인센티브) · 기록 · 보증. 내 회사가 낼 돈은 부르는 쪽에서. 돌려주는 값: 성사 때 내는 수수료
   const F = s.w.C[q.f], fl = wcoSlot(q.f), m = ldCal(s), y = calY(s), b = sfG(q.g), full = Math.round(sal * 12 * SF.fee[fl.t] / 1e5) * 1e5, fee = q.fr ? 0 : full, pay = Math.max(0, fee - (q.dp || 0));
   if (pay) { if (!V) wcoPay(s.w.C[q.k], pay, true); wcoGet(F, pay, true, 'sf'); }
-  if (fee) wcoPay(F, fee * SF.inc[q.h && (q.h === F.hf || q.h === F.hd) ? 1 : 0], true);
+  if (fee) { const my = !!q.h && q.h === s.me, v = fee * SF.inc[(my ? hfRk(hfMe(s)) > 1 : q.h && (q.h === F.hf || q.h === F.hd)) ? 1 : 0]; wcoPay(F, v, true); if (my) hfPaid(s, v); } // v407: 플레이어의 인센티브
+  hfHs(s, q.f, 'd', fee);
   F.dn = F.dn || {}; F.dn[y] = (F.dn[y] || 0) + 1; for (const z in F.dn) if (z < y - 1) delete F.dn[z];
   if (!nolog) { (F.dl2 = F.dl2 || []).unshift([y, calM(s) + 1, sfSeatN(q), V ? V.sl.n : wcoSlot(q.k).n, id === s.me ? me(s).name : s.w.P[id] ? s.w.P[id].n : '']); if (F.dl2.length > SF.keep) F.dl2.length = SF.keep; }
   sfB(s).g.push(Object.assign({ id, k: q.k, g: q.g, f: q.f, h: q.h, fee, at: m, end: q.fr ? m : m + SF.grt[fl.t] }, q.top ? { top: 1 } : {}, q.tk ? { tk: q.tk } : {}, id === s.me ? { me: 1 } : {}, q.cf ? { cf: q.cf, mq: sfKeep(q) } : {}));
@@ -190,7 +201,7 @@ function sfCeo(s, k) {
   const sl = wcoSlot(k); if (SF_NO === k || !sfCan(s, k) || s.w.C[k].ceo || !U.chance(SF.ask.ceo[sl.t])) return false;
   const f = sfPick(s, sl, 'ceo', true); if (!f) return false;
   const q = sfPut(s, { k, g: 'ceo', top: 1, f }); if (q.dp) { wcoPay(s.w.C[k], q.dp, true); wcoGet(s.w.C[f], q.dp, true, 'sf'); }
-  try { return sfCeoMe(s, k, q) || sfTry(s, q) || !!s.w.C[k].ceo; } finally { sfDrop(s, q); }
+  let my = false; try { return sfCeoMe(s, k, q) || (my = hfCeoTake(s, q)) /* v407: 플레이어가 맡는다 — 그달 끝에 창으로 */ || sfTry(s, q) || !!s.w.C[k].ceo; } finally { if (!my) sfDrop(s, q); }
 }
 
 // ── 달마다 (worldco.js wcoMonth — 회사마다 사람을 뽑기 앞): 보증 → 의뢰 ──
@@ -200,17 +211,18 @@ function sfMonth(s) {
   for (const q of B.q.slice()) {
     if (!B.q.includes(q)) continue;
     if (!sfIs(s, q.f)) { sfDrop(s, q); if (q.k === 'me') sfMeGone(s, q); continue; }
+    if (q.k !== 'me' && q.g === 'ceo' && m > q.at) { sfDrop(s, q); sfCeoNo(s, { sfk: q.k, sf: q.f, dp: q.dp || 0 }); continue; } // v407: 플레이어가 맡았던 대표 의뢰는 한 달뿐 — 대표 자리가 오래 비지 않게
     if (!sfHOk(s, q)) q.h = sfH(s, q.f, sfG(q.g));
     if (q.k === 'me') continue; // sfMeMonth
-    if (!sfStill(s, q)) { sfDrop(s, q); continue; }
-    if (m <= q.at) continue;
+    if (!sfStill(s, q)) { sfDrop(s, q); if (q.h === s.me) hfGone(s, q); continue; }
+    if (m <= q.at || q.h === s.me) continue; // 플레이어의 의뢰는 달 끝에 (hfStep)
     const c = s.w.C[q.k];
     if (c.hm !== s.t && wcoStRoom(s, q.k) && sfTry(s, q)) { sfDrop(s, q); continue; }
     if (m >= q.due) sfDrop(s, q); // 못 찾았다 — 그 빈자리는 회사가 직접 (c.sfn이 남는다)
   }
 }
 // 내 회사 의뢰는 세계 회사들이 그달 사람을 다 뽑은 뒤에 (worldco.js wcoMonth 맨 끝) — 명단에 오른 사람을 같은 달에 다른 회사가 데려가지 않게
-function sfMeMonth(s) { if (!s.w.shf) return; for (const q of s.w.shf.q.filter(q => q.k === 'me')) sfMeStep(s, q, ldCal(s)); }
+function sfMeMonth(s) { if (!s.w.shf) return; for (const q of s.w.shf.q.filter(q => q.k === 'me')) sfMeStep(s, q, ldCal(s)); hfStep(s); } // v407: 헤드헌터인 플레이어도 이때
 // 회사가 문을 닫는다 (worldco.js wcoChPush): 그 회사의 의뢰 · 보증을 지운다 (같은 자리에 새로 생긴 회사가 이어받지 않게)
 function sfShut(s, k) { const B = s.w && s.w.shf; if (!B) return; for (const q of B.q.slice()) if (q.k === k || q.f === k) { sfDrop(s, q); if (q.k === 'me') sfMeGone(s, q); } B.g = B.g.filter(g => g.k !== k && g.f !== k); }
 function sfRep(s, f, d, txt) { if (sfIs(s, f)) wcoEv(s, f, d, txt); }
@@ -220,15 +232,15 @@ function sfGrt(s, B, m) {
   B.g = B.g.filter(g => {
     if (!sfIs(s, g.f) || (g.me ? g.id !== s.me || s.army /* 입대는 퇴사가 아니다 */ : !wcoAlive(s, g.id)) || g.k !== 'me' && !s.w.C[g.k] || g.k === 'me' && !coOn(s)) return false;
     if (!sfHere(s, g)) { if (!g.ok && m <= g.end && g.fee) sfClaim(s, g, m); return false; }
-    if (!g.ok && m > g.end) { g.ok = 1; if (g.fee) sfRep(s, g.f, SF.rep[0]); }
+    if (!g.ok && m > g.end) { g.ok = 1; if (g.fee) { sfRep(s, g.f, SF.rep[0]); hfGrt(s, g, 'ok'); } }
     const v = g.me ? null : g.k === 'me' ? (s.people[g.id].co || {}).wr : s.w.P[g.id].rv, e = v && v.g ? v.g[1] : null;
-    if (!g.ev && e != null) { g.ev = 1; if (e >= 3) sfRep(s, g.f, SF.rep[2]); else if (e <= 1) sfRep(s, g.f, SF.rep[3]); }
+    if (!g.ev && e != null) { g.ev = 1; if (e >= 3) sfRep(s, g.f, SF.rep[2]); else if (e <= 1) sfRep(s, g.f, SF.rep[3]); if (e >= 3 || e <= 1) hfGrt(s, g, e >= 3 ? 'up' : 'dn'); }
     return !(g.ok && (g.ev || m - g.at > 15));
   });
 }
 // 보증 기간 안에 나갔다: 자리가 비어 있으면 수수료 없이 다시 추천, 아니면 절반을 돌려준다. 내 회사는 창에서 고른다 (sf_back)
 function sfClaim(s, g, m) {
-  sfRep(s, g.f, SF.rep[1]);
+  sfRep(s, g.f, SF.rep[1]); hfGrt(s, g, 'no');
   if (g.k === 'me') { sfMeClaim(s, g); return; }
   if (g.g !== 'ceo' && sfCan(s, g.k) && sfStill(s, g) && !sfQOf(s, g.k, g.g, g.tk, g.top)) { sfPut(s, Object.assign({ k: g.k, g: g.g, f: g.f, fr: 1 }, g.top ? { top: 1 } : {}, g.tk ? { tk: g.tk } : {})); return; }
   const v = Math.round(g.fee * SF.back), K = s.w.C[g.k]; wcoPay(s.w.C[g.f], v, true); if (!wcoMine(s, g.k)) { K.m += v; K.be = (K.be || 0) - v; } // 돌려받은 돈은 수입이 아니라 쓴 돈이 준 것 (수입 내역 WCO_BK와 맞게)

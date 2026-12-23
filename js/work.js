@@ -107,6 +107,8 @@ const CO_TEAMS = {
     { id: 'pd', n: '편집부', roles: [['편집장', 'script', 'scout', 20], ['담당 PD', 'script'], ['담당 PD', 'script'], ['담당 PD', 'script']] },
     { id: 'as', n: '어시스턴트팀', roles: [['어시스턴트 팀장', 'art'], ['채색 어시스턴트', 'art'], ['배경 어시스턴트', 'art'], ['선화 어시스턴트', 'art']] },
   ],
+  // v407: 서치펌 (사람은 늘 그 회사의 실제 헤드헌터 — worldco.js wcoTeamRec)
+  sf: [{ id: 'hf', n: '헤드헌터팀', roles: [['헤드헌터 팀장', 'scout', 'pers', 8], ['헤드헌터', 'scout'], ['헤드헌터', 'scout'], ['헤드헌터', 'scout']] }],
 };
 for (const k of ['vtuber', 'actor', 'mcn', 'cp', 'prod', 'ani', 'bc', 'acad', 'ol']) CO_TEAMS[k].push(CO_MK);
 // 회사 열쇠: 기획사·소속사·MCN·댄스팀·CP사는 AGENCIES의 id, 영상 제작사는 'prod:이름', 작곡팀은 'song:이름', 애니 제작사는 'ani:이름', 성우 공채 방송사는 'bc:이름', 대학은 'uni:이름', 학원은 'acad:이름', 인강 회사는 'ol:이름'
@@ -192,6 +194,7 @@ function jobTeams(s, id) {
     case 'solo': return t.st === 'signed' && !t.withGroup ? T(ag(t.ag), MUS) : [];
     case 'trainer': return T(ag(t.ag), ['tr'], ['tr', t.k || 'vocal']);
     case 'anr': return T(ag(t.ag), ['anr'], ['anr', 'scout']);
+    case 'headhunter': return T(ag(t.ag), ['hf'], ['hf', 'scout']); // v407
     case 'producer': return t.mode === 'in' ? T(ag(t.ag), ['pd'], ['pd', 'compose']) : [];
     case 'composer': case 'lyricist': return t.team && typeof TEAMS !== 'undefined' && TEAMS.includes(t.team) ? T('song:' + t.team, ['song'], ['song', id === 'composer' ? 'compose' : 'lyric']) : [];
     case 'actor': return t.via === 'agency' ? T(ag(t.ag), ['tr']) : [];
@@ -224,7 +227,7 @@ function coTeamItems(s, tk, meSk, meLead) {
   //   v390: 합친 팀 (세계 회사의 실제 직원 — worldco.js wcoTeamRec)은 세계 직함 (마케팅 팀장 · 마케터 · 캐스팅 디렉터 · 원장 · 분야 트레이너), 내 회사 직원이면 그 일의 특기 (예전엔 coSk가 없어 '편집'으로 나왔다)
   const W = typeof wcoTmOf === 'function' ? wcoTmOf(s, tk) : null, d = coTeamDef(tk);
   const skOf = p => p.coSk || (p.co ? (p.co.job === 'trainer' ? teachSk(p.co.k) : { mkt: 'biz', cast: 'scout', anr: 'scout' }[p.co.job]) : null) || (d && d.roles[0][1]) || 'edit';
-  const wRole = (p, lead) => !W ? '' : W.seat === 'tr' ? (p.co ? p.co.k ? trFieldN(p.co.k) : CO_JOBS[p.co.job] : lead && p.job === WCO_J.xt.n ? '트레이닝' : p.job) + (lead ? ' 팀장' : '') : W.seat === 'ceo' ? d.roles[0][0] : W.seat === 'mk' ? (lead && (c.staff.length || meSk) ? '마케팅 팀장' : '마케터') : W.seat === 'xp' ? WCO_J.xp.n : W.seat === 'xe' ? (lead ? LD_N.editor : WCO_J.xe.n) : WCO_J.hh.n; // 캐스팅: 세계 회사 카드와 같게 모두 캐스팅 디렉터 (켄고 검수)
+  const wRole = (p, lead) => !W ? '' : W.seat === 'tr' ? (p.co ? p.co.k ? trFieldN(p.co.k) : CO_JOBS[p.co.job] : lead && p.job === WCO_J.xt.n ? '트레이닝' : p.job) + (lead ? ' 팀장' : '') : W.seat === 'ceo' ? d.roles[0][0] : W.seat === 'mk' ? (lead && (c.staff.length || meSk) ? '마케팅 팀장' : '마케터') : W.seat === 'xp' ? WCO_J.xp.n : W.seat === 'xe' ? (lead ? LD_N.editor : WCO_J.xe.n) : W.seat === 'hf' ? (lead ? LD_GN.hf : WCO_J.hf.n) : WCO_J.hh.n; // 캐스팅: 세계 회사 카드와 같게 모두 캐스팅 디렉터 (켄고 검수)
   //   v392: 직급 (사원 · 대리) — 직원 직업 여섯의 팀만 (lead.js). 팀장은 이름 앞에 이미 있다
   const kd = typeof ldTkKind === 'function' ? ldTkKind(tk, s) : null, mt = meSk && kd ? ldMe(s, kd) : null, rk = p => kd && p.id !== c.lead && !p.co ? ldRkW(s, s.w && s.w.P[p.id], LD_KG[kd] === 'tr') + ' · ' : '';
   const line = (p, role) => ({ who: p.id, t: `${role || wRole(p, p.id === c.lead) || p.job} ${p.name}`, sub: `${rk(p)}${SKILLS[skOf(p)].n} ${lvSee(s, p, skOf(p))}` });
