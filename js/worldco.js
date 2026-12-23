@@ -258,7 +258,7 @@ const WCO_SEATS1 = ['ceo', 'hh', 'mk'], WCO_HD = ['hd', 'hd2', 'hd3'], WCO_SEATS
 function wcoDvN(sl) { return sl && sl.mk === 'kr' && (sl.kd === 'music' || sl.kd === 'vtuber') && sl.t >= 2 ? Math.min(3, sl.t) : 0; }
 function wcoHdN(sl) { return wcoDvN(sl) || (sl && sl.mk === 'kr' && sl.t >= 2 && ['actor', 'mcn', 'prod', 'ani', 'cp'].includes(sl.kd) || sl && sl.kd === 'sf' && sl.t === 3 ? 1 : 0); }
 // 직원 자리 → 내 회사 직업 (맡을 때 · 물러날 때)
-const WCO_SJ = [['hh', 'cast'], ['mk', 'mkt']];
+const WCO_SJ = [['hh', 'cast'], ['mk', 'mkt'], ['hf', 'hf'] /* v408: 서치펌의 헤드헌터 */];
 function wcoOn(s) { return typeof wOn === 'function' && wOn(s) && !!s.w.C; }
 // 자리 열쇠 → { o 회사, n 지금 이름, kd 종류, t 크기, mk 시장 }
 function wcoSlot(k) {
@@ -1209,7 +1209,7 @@ function wcoCardRows(s, k) {
   const F = t && t.f && t.f[t.main], r = F && F.rep != null ? F.rep : c.r;
   //   v351: 올해 기조 (긴축 · 확장 — wcoJudge) · 최근 행보 (실제 기록에서 — wcoActLine). 뜻 풀이는 백과사전에 (사용자: "설명은 백과사전 밖에서 최대한 안 보이게")
   //   v360: 내가 맡은 회사는 지금 내 경영 성향 (학교 제휴를 겨룰 때 쓰는 값과 같게 — 기획서 후반부 3-3)
-  const R = [['평판', `${wcoRepW(r)} · ${Math.round(r)}`]]; if (sfIs(s, k)) { if (c.st) R.push(['올해', c.st > 0 ? '확장 중' : '긴축 중']); } /* v406: 서치펌은 가수 · 작품이 없어 운영 성향을 적지 않는다 */ else R.push(['운영 성향', (WCO_TD[t && typeof coFieldTd === 'function' ? coFieldTd(s, t, t.main) : c.td] || '-') + (!t && c.st ? (c.st > 0 ? ' (요즘 확장 중)' : ' (요즘 긴축 중)') : '')]);
+  const R = [['평판', `${wcoRepW(r)} · ${Math.round(r)}`]]; if (wcoSlot(k).kd === 'sf') { if (c.st) R.push(['올해', c.st > 0 ? '확장 중' : '긴축 중']); } /* v406: 서치펌은 가수 · 작품이 없어 운영 성향을 적지 않는다 */ else R.push(['운영 성향', (WCO_TD[t && typeof coFieldTd === 'function' ? coFieldTd(s, t, t.main) : c.td] || '-') + (!t && c.st ? (c.st > 0 ? ' (요즘 확장 중)' : ' (요즘 긴축 중)') : '')]);
   //   v362: 공개 오디션을 여는 달 (game.js audM — 세계 회사만. 내 회사는 아무 달에나 연다)
   const ag = !t && k.startsWith('ag:') && typeof AG !== 'undefined' ? AG[k.slice(3)] : null;
   if (ag && AUD_KD.has(ag.kind)) {

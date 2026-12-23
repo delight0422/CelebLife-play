@@ -635,7 +635,7 @@ function ldHdOn(s, kind, g) {
   const t = s.tracks[kind], k = ldKey(s, kind), b = LD_KG[kind], d1 = ldDvOf(s, k, g);
   s.queue = s.queue.filter(q => !/^(mk_(promo|launch|ad|cb|issue)|tq_|anr_(pick|warn))/.test(q.id)); // 하던 일의 창은 팀이 이어받는다
   delete t.lo; delete t.lg; delete t.lv; delete t.la;
-  if (kind === 'anr') anrOff(s); if (kind === 'editor') edOff(s); /* v405 */ if (kind === 'headhunter') hfHand(s); // v407: 맡던 의뢰는 팀에
+  if (kind === 'anr') anrOff(s); if (kind === 'editor') edOff(s); /* v405 */ if (kind === 'headhunter') { hfHand(s); t.everHd = true; /* v408: 서치펌을 차릴 때의 경력 */ } // v407: 맡던 의뢰는 팀에
   t.lead = false; t.hd = g; t.jr = 1; if (d1) t.dv = d1; else delete t.dv; t.hr = ldHdNext(s);
   if (kind === 'marketer') Object.assign(t, { groups: [], cb: null, launch: null, ad: null });
   if (t.students) { for (const id of t.students) { const x = s.people[id]; if (x && x.rel === '제자') x.rel = '지인'; } t.students = []; }
@@ -1122,7 +1122,7 @@ for (const kind of LD_ALL) if (CAREERS[kind]) ldHdWrap(kind);
 //   그 본부의 일 (마케팅 · 공연 기획)은 그 본부 사무실이, 없으면 본부 없는 사무실이, 그것도 없으면 아무 사무실이 / A&R이 남긴 곡은 그 본부 가수부터 / 그 분야 트레이너가 본부 사무실에 있으면 그 본부 그룹은 그 사람들이
 //   v395: 본부 탭은 중형 사옥 (fl층)부터 (사용자 2026-12-22 "소형 회사로 시작하면 처음부터 본부가 있기 힘들지 않나? 회사 전체가 하나의 본부 같은 느낌이라"). 이미 본부가 있는 회사는 그대로
 const DV = { max: 6, nm: 12, sal: 1.3, a: 0.12, biz: 0.6, fl: 4, cd: 3, n: [0, 3, 4, 5], ag: [32, 60], in: 36, gap: 10 }; // 본부 수 · 이름 길이 · 본부장 월급 · 효과 (1 + a × (사업 60% + 하던 일 40%)²) · 본부장 뽑기 (다시 뽑기까지 달 · 크기마다 지원자 수 · 나이) · CEO가 우리 직원을 앉히는 기준 (일한 달 · 그 크기 본부장 실력보다 모자라도 되는 사업)
-const DV_TM = ['mkt', 'anr', 'live', 'pd', 'trainer']; // 본부에 넣는 팀 (인사팀은 회사 전체)
+const DV_TM = ['mkt', 'anr', 'live', 'pd', 'trainer', 'hf']; // 본부에 넣는 팀 (인사팀은 회사 전체)
 function dvF(t, f) { const F = t && t.f && t.f[f]; return F && F.dvs && F.dvs.length ? F : null; }
 function dvBy(t, f, id) { const F = id ? dvF(t, f) : null; return F ? F.dvs.find(d => d.id === id) || null : null; }
 function dvOfK(t, f, key) { const F = dvF(t, f), v = F && F.dvg && F.dvg[key]; return v && dvBy(t, f, v) ? v : ''; }
@@ -1153,7 +1153,7 @@ function dvPers(s, t, f, key) {
 }
 function dvHdV(x) { return DV.biz * lv(x, 'biz') + (1 - DV.biz) * coHeadLv(x); }
 function dvM(s, t, f, id) { const x = id ? dvHd(s, t, f, id) : null; if (!x) return 1; const v = dvHdV(x) / 100; return 1 + DV.a * v * v; }
-function dvHdLine(s, x) { const k = { mkt: 'biz', trainer: x.co.k, tmgr: 'scout', anr: 'compose', live: 'direct', pd: 'script', cast: 'scout' }[x.co.job]; return [...new Set(['biz', 'pers', k])].filter(z => z && SKILLS[z] && has(x, z)).map(z => `${SKILLS[z].n} ${lvi(x, z)}`).concat(`월급 ${fmtWon(x.co.sal)}`).join(' · '); }
+function dvHdLine(s, x) { const k = { mkt: 'biz', trainer: x.co.k, tmgr: 'scout', anr: 'compose', live: 'direct', pd: 'script', cast: 'scout', hf: 'scout' }[x.co.job]; return [...new Set(['biz', 'pers', k])].filter(z => z && SKILLS[z] && has(x, z)).map(z => `${SKILLS[z].n} ${lvi(x, z)}`).concat(`월급 ${fmtWon(x.co.sal)}`).join(' · '); }
 function dvJobN(x) { return x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job]; }
 function dvHdOff(s, t, x) { if (!x || !x.co || !x.co.hdv) return; delete x.co.hdv; x.co.sal = x.co.sal0 != null ? Math.max(x.co.sal0, Math.round(x.co.sal / DV.sal / 1e4) * 1e4) : x.co.sal; delete x.co.sal0; x.job = dvJobN(x); if (coBldB(t, coUnitB(t, x))) coSeatAuto(s, t, x); coTmHeads(s, t, coStaffF(t, x), x.co.job); }
 function dvHdSet(s, t, f, d, x) {
@@ -1264,12 +1264,12 @@ function dvTab(s, t, f) {
   const gr = (g, d) => actRow({ emo: g.emo || '🎤', t: g.n, h: g.h, opts: F ? [{ sel: 'codvg', id: `${f}|${g.k}`, L: L0, cur: d, ok: !ro }] : [] });
   const rr = (r, d) => { const y = r.y || { L: [] }; return actRow({ emo: CO_JOB_IC[r.j] || '🏋️', t: coTmN(t, f, r.j, r.x.id), h: `${y.H ? `팀장 ${y.H.name} · ` : ''}${y.L.length}명${coTmOver(r.j, y) ? ` · ${CO_OV_W}` : ''}`, opts: F ? [{ sel: 'codvr', id: `${f}|${r.x.id}`, L: L0, cur: d, ok: !ro }] : [] }); };
   const box = (k, n, sub, body) => { const o = UI.openGroups[k] !== false; return `<div class="sr-tm${o ? '' : ' shut'}"><div class="sr-tm-h tog" data-grp="${k}">${o ? '▾' : '▸'} ${U.esc(n)} <span class="n">${sub}</span></div>${o ? body : ''}</div>`; };
-  const two = (d, A, B) => `<div class="dv-col"><div>${A.length ? A.map(g => gr(g, d)).join('') : `<p class="sr-p muted">${f === 'video' || f === 'anime' ? '' : f === 'mcn' ? '크리에이터 없음' : '그룹 없음'}</p>`}</div><div>${B.length ? B.map(r => rr(r, d)).join('') : '<p class="sr-p muted">사무실 없음</p>'}</div></div>`;
+  const two = (d, A, B) => `<div class="dv-col"><div>${A.length ? A.map(g => gr(g, d)).join('') : `<p class="sr-p muted">${f === 'video' || f === 'anime' || f === 'sf' ? '' : f === 'mcn' ? '크리에이터 없음' : '그룹 없음'}</p>`}</div><div>${B.length ? B.map(r => rr(r, d)).join('') : '<p class="sr-p muted">사무실 없음</p>'}</div></div>`;
   let h = `<div class="sec-h">본부 <span class="n">${D.length}개</span></div>`; { const r = cbCoRow(s, t, f) || pvCoRow(s, t, f); if (r) h += actRow(r); }
   for (const d of D) {
     const x = dvHd(s, t, f, d.id), A = G.filter(g => dvOfK(t, f, g.k) === d.id), B = R.filter(r => dvOfR(t, f, r.x) === d.id), LL = [['', '없음']].concat((x && !C.includes(x) ? [x] : []).concat(C).map(z => [z.id, `${z.name} · ${z.co.hdv && z !== x ? `${(dvBy(t, f, z.co.hdv) || {}).n} 본부장` : dvJobN(z)} · 사업 ${has(z, 'biz') ? lvi(z, 'biz') : 0}`]));
     const hd = Object.assign(x ? { who: x.id } : { emo: '🏛️' }, { t: x ? `본부장 ${x.name}` : '본부장', ntag: x ? rvCTag(s, x) : '', h: x ? `${dvHdLine(s, x)}${rvCTx(s, x)}` : '비어 있음', opts: [{ sel: 'codvh', id: `${f}|${d.id}`, L: LL, cur: x ? x.id : '', ok: !ro }, mk({ btn: '이름 바꾸기', run: s => { fireEvent(s, 'co_dv_nm', { f, id: d.id }); return ''; } }), mk({ btn: '없애기', confirm: `${josa(d.n, '을를')} 없앨까요?`, run: s => dvDel(s, coT(s), f, d.id) })] });
-    const w = dvHireWhy(s, t, f), go = { btn: x ? '바꿔 뽑기' : '뽑기', ok: !ro && !w, why: w, run: s => { fireEvent(s, 'co_dv_hire', { f, id: d.id }); return ''; } }, sfo = sfOn(s) ? [dvSfOpt(s, t, f, d.id, ro)] : [], hire = x ? '' : coHireBox({ t: '본부장 뽑기', opts: [go].concat(sfo) }); if (x) hd.opts.splice(1, 0, go, ...sfo); // v395: 비었으면 뽑기 상자, 있으면 버튼
+    const w = dvHireWhy(s, t, f), go = { btn: x ? '바꿔 뽑기' : '뽑기', ok: !ro && !w, why: w, run: s => { fireEvent(s, 'co_dv_hire', { f, id: d.id }); return ''; } }, sfo = sfOn(s) && f !== 'sf' ? [dvSfOpt(s, t, f, d.id, ro)] : [], hire = x ? '' : coHireBox({ t: '본부장 뽑기', opts: [go].concat(sfo) }); if (x) hd.opts.splice(1, 0, go, ...sfo); // v395: 비었으면 뽑기 상자, 있으면 버튼
     h += box(`dv:${f}:${d.id}`, `🏛️ ${d.n}`, `${f === 'music' || f === 'vidol' || f === 'label' ? `${coGrpWord(t)} ${A.length} · ` : f === 'mcn' ? `크리에이터 ${A.length} · ` : ''}팀 ${B.length}`, actRow(hd) + hire + two(d.id, A, B));
   }
   if (F) { const A = G.filter(g => !dvOfK(t, f, g.k)), B = R.filter(r => !dvOfR(t, f, r.x)); if (A.length || B.length) h += box(`dv:${f}:0`, '본부 없음', `${A.length + B.length}`, two('', A, B)); }

@@ -1611,6 +1611,7 @@ function coFieldFacts(s, t, f) {
   if (f === 'video') return [['작품', `${(t.vdone || []).length}편${mk(0, (t.vw || []).length)}`]];
   if (f === 'anime') return [['애니', `${(t.adone || []).length}편${mk(0, (t.aw || []).length)}`]];
   if (f === 'label') return [['음악가', `${lb}팀`]].concat(typeof bandLb === 'function' && bandLb(s) ? [['내 밴드', `「${s.tracks.band.b.name}」`]] : []); // v261
+  if (f === 'sf') return [['의뢰', `${sfQs(s, SFK).length}건`], ['올해 성사', `${(t.f.sf.dn || {})[calY(s)] || 0}건`]]; // v408
   return [];
 }
 // v187: grp = 그룹 창 안의 회사 배너 (자본금 · 지난달 순수익 · 분야 · 직원 · CEO)
@@ -3035,6 +3036,7 @@ function dictCareerHTML(s) {
         if (['agency', 'producer', 'idol', 'solo', 'band'].includes(c.id) && typeof PD_SD !== 'undefined') h += dxBox('🎧 사내 프로듀서', PD_SD); // v405 (pdteam.js)
         if (['agency', 'editor', 'youtube'].includes(c.id) && typeof ED_SD !== 'undefined') h += dxBox('🎞️ 편집자와 편집 방향', ED_SD); // v405 (edteam.js)
         if ((c.id === 'agency' || LD_ALL.includes(c.id)) && typeof SF_SD !== 'undefined') h += dxBox('🔎 서치펌', SF_SD); // v406 (searchfirm.js)
+        if (c.id === 'agency' && typeof SFY_SD !== 'undefined') h += dxBox('🔎 내 서치펌', SFY_SD); // v408 (sfco.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'headhunter' && typeof HF_SD !== 'undefined') h += dxBox('🤝 헤드헌터의 일', HF_SD); // v407 (headhunter.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)

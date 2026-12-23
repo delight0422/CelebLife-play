@@ -2,7 +2,7 @@
 // ───── v407 (14-9): 헤드헌터 (기획-v407.md) — 서치펌에 다니는 직원 ─────
 // 사용자 (2026-12-16 직원 개편 원본): 접근은 팀장부터 — 팀원은 후보를 추천만 하고, 팀장이 지시했을 때만 직접 접근한다
 //   의뢰 · 후보 · 회사는 모두 실제 세계 (searchfirm.js s.w.shf.q). 플레이어가 맡은 의뢰는 q.h = 플레이어 번호 — 세계가 찾지 않고 (sfMonth), 달 끝에 (sfMeMonth → hfStep) 플레이어에게 온다
-//     q.wd 추천 창을 한 번 냈다 · q.n 허탕 친 달 · q.bon 접촉에 더하는 값 · q.wf 실력을 보는 폭의 배 · q.nf 명단에서 한 명 덜 · q.rv 다른 서치펌 사건을 봤다 · q.br 눈높이 사건을 봤다 · q.lv 올린 눈높이
+//     q.wd 추천 창을 한 번 냈다 · q.n 허탕 친 달 · q.bon 접촉에 더하는 값 · q.wf 실력을 보는 폭의 배 · q.nf 명단에서 한 명 덜 · q.fst 먼저 연락한 달 (v408 — 그달은 겨루지 않는다) · q.rv 다른 서치펌 사건을 봤다 · q.br 눈높이 사건을 봤다 · q.lv 올린 눈높이
 //   기록 s.tracks.headhunter: 직원 공통 칸 (review.js rvNew · lead · jr · sal …) + md 'free' 쉬던 경력자 위주 | 'work' 현직자 위주 · nx 다음 의뢰를 받을 달 · wk 일한 달 · done 성사 수 · inc 인센티브 합 · iy [해, 올해 인센티브]
 //     pl 옮겨 준 사람 [{ id, k, n 자리, at 달력 달 }] · hs 본부장의 반년 { d 성사, c 보증에 걸림, f 수수료 } · evc 다음 사건을 볼 달 · rvt 다음 검토를 볼 달
 // HF: sal 기본급 (만원) · thr 합격 문턱 · xp 업계 경력 가산 [직원 · 경영 1년, 그 밖의 업계 일 1년, 끝] · gap 끝난 뒤 새 의뢰를 맡을 때까지 (달) · dir 탐색 방향 [고른 쪽, 다른 쪽] · kn 아는 사람 배수
@@ -22,8 +22,10 @@ const HF_TR = { perfect: ['up', 'mon'], ambition: ['up', 'bad'], kind: ['up', 'b
 
 // ── 플레이어 ──
 function hfMe(s) { return ldMe(s, 'headhunter'); }
-function hfK(t) { return t && t.ag ? 'ag:' + t.ag : null; }
-function hfOn(s, f) { return ldAt(s, 'headhunter', f); }
+// v408: 의뢰를 맡아 일하는 사람 — 헤드헌터 직업, 아니면 내 서치펌의 의뢰를 직접 맡는 대표 (sfco.js sfMyMe — 윗사람 · 올해 실적 · 인센티브가 없다)
+function hfAct(s) { return hfMe(s) || sfMyMe(s); }
+function hfK(t) { return t && t.my ? SFK : t && t.ag ? 'ag:' + t.ag : null; }
+function hfOn(s, f) { return f === SFK ? sfDirOk(s) : ldAt(s, 'headhunter', f); }
 function hfRk(t) { return !t ? 0 : t.hd ? 3 : t.lead ? 2 : 1; }
 function hfQ(s) { return s.w && s.w.shf ? s.w.shf.q.find(q => q.h === s.me) || null : null; }
 function hfQi(s, i) { const q = hfQ(s); return q && q.i === i && hfOn(s, q.f) ? q : null; }
@@ -41,36 +43,39 @@ function hfKnFree(s) { const L = []; for (const id in s.people) { const r = s.w.
 function hfKnow(s, id, d) {
   const had = s.people[id], x = wcoTmReal2(s, id); if (!x) return null; const old = x.rel;
   const r = s.w.P[id]; if (r.tk && r.ag && !x.coT) { r.ret = 1; if (!had) x.job = trFieldN(r.tk); } // 세계 트레이너는 만난 사람이 되어도 그 회사에 그대로 (npc.js tpTrOk)
-  if (!had) x.aff = 30; meetAt(s, x, hfMe(s) ? hfMe(s).agN : '', 'headhunter'); if (old === '업계') x.rel = '지인';
+  const t = hfAct(s); if (!had) x.aff = 30; meetAt(s, x, t ? t.my ? sfFirmN(SFK) : t.agN : '', t && t.my ? 'agency' : 'headhunter'); if (old === '업계') x.rel = '지인';
   x.aff = U.clamp((x.aff || 0) + (d || 0), 0, 100); return x;
 }
 // 받아들이는 윗사람: 팀원에게는 팀장 → 본부장 → 대표. 팀장 · 본부장은 스스로 정한다
 function hfBoss(s, t) { if (hfRk(t) !== 1) return null; const c = s.w.C[hfK(t)]; return [c.hf, c.hd, c.ceo].find(id => id && wcoAlive(s, id)) || null; }
 function hfBossN(s, t, id) { const c = s.w.C[hfK(t)]; return `${hfNm(s, id)} ${id === c.hf ? '팀장' : id === c.hd ? '본부장' : '대표'}`; }
 // 일한 달인가 (자숙 · 출산 휴식이면 아니다)
-function hfWork(s, t, a) { return t.wk >= s.t - (a || 0) && !s.hiatus && !matRest(s); }
+function hfWork(s, t, a) { if (t.my) return sfDirOk(s); return t.wk >= s.t - (a || 0) && !s.hiatus && !matRest(s); }
 // 인센티브 (searchfirm.js sfDealIn — 서치펌 돈에서 이미 나갔다)
 function hfPaid(s, v) { const t = hfMe(s), y = calY(s); if (!t) return; t.inc = (t.inc || 0) + v; t.iy = t.iy && t.iy[0] === y ? [y, t.iy[1] + v] : [y, v]; earn(s, v, '헤드헌터 인센티브', 'headhunter'); }
-function hfInc(s, q, sal) { return q.fr ? 0 : Math.round(sal * 12 * SF.fee[wcoSlot(q.f).t] / 1e5) * 1e5 * SF.inc[hfRk(hfMe(s)) > 1 ? 1 : 0]; }
+//   내 서치펌이면 회사가 받는 수수료 (v408)
+function hfInc(s, q, sal) { return q.fr ? 0 : Math.round(sal * 12 * SF.fee[sfFs(s, q.f).t] / 1e5) * 1e5 * (q.f === SFK ? 1 : SF.inc[hfRk(hfMe(s)) > 1 ? 1 : 0]); }
+function hfIncN(q) { return q && q.f === SFK ? '수수료' : '인센티브'; }
 // 본부장의 반년 셈
 function hfHs(s, f, w, fee) { const t = hfMe(s); if (!t || !t.hd || !hfOn(s, f)) return; const h = t.hs = t.hs || { d: 0, c: 0, f: 0 }; h[w]++; if (fee) h.f += fee; }
 // 방침 (본부장): 정한 쪽 의뢰가 더 온다
 function hfDirM(D, b, top, kd) { return (D === 'exec' ? b === 'ceo' || b === 'hd' : D === 'lead' ? !!top && b !== 'ceo' && b !== 'hd' : D === 'mus' ? ['music', 'vtuber', 'actor'].includes(kd) : ['mcn', 'prod', 'ani', 'cp'].includes(kd)) ? 1.6 : 0.8; }
 // 탐색 방향 · 아는 사람 (searchfirm.js sfCandL)
-function hfW(s) { const w = (hfMe(s) || {}).md === 'work'; return z => HF.dir[!!z.e === w ? 0 : 1] * (hfKn(s, z.id) ? HF.kn : 1); }
+function hfW(s) { const t = hfMe(s), w = (t || {}).md === 'work'; if (!t) return z => hfKn(s, z.id) ? HF.kn : 1; return z => HF.dir[!!z.e === w ? 0 : 1] * (hfKn(s, z.id) ? HF.kn : 1); }
 
 // ── 의뢰를 넘긴다 ──
-function hfGive(s, q) { if (q.g === 'ceo') { sfDrop(s, q); sfCeoNo(s, { sfk: q.k, sf: q.f, dp: q.dp || 0 }); return; } q.h = sfH(s, q.f, sfG(q.g)); }
+//   넘길 사람이 없으면 (1인 서치펌) 의뢰를 내려놓는다 → false
+function hfGive(s, q) { if (q.g === 'ceo') { sfDrop(s, q); const ok = q.f !== SFK || !!sfMyH(s, 'ceo'); sfCeoNo(s, { sfk: q.k, sf: q.f, dp: q.dp || 0 }); return ok; } const h = sfH(s, q.f, sfG(q.g)); if (q.f === SFK && (!h || h === s.me)) { sfDrop(s, q); return false; } q.h = h; return true; }
 // 하던 의뢰는 팀에 (본부장이 될 때 · 그만둘 때)
 function hfHand(s) { const B = s.w && s.w.shf; s.queue = s.queue.filter(e => !/^hf_/.test(e.id)); if (B) for (const q of B.q.slice()) if (q.h === s.me) hfGive(s, q); }
 function hfOff(s) { const t = s.tracks.headhunter, c = t && wcoOn(s) && s.w.C[hfK(t)], B = s.w && s.w.shf; hfHand(s); if (B) for (const g of B.g) if (g.h === s.me) g.h = null; if (c && t.hd) delete c.sfd; }
 // 자녀로 이어 할 때: 세계에 남은 기록에서 플레이어를 뗀다 (family.js)
-function hfCarry(s) { const B = s.w && s.w.shf, t = s.tracks.headhunter; if (B) for (const e of B.q.concat(B.g)) if (e.h === s.me) e.h = null; if (t && t.hd && t.ag && s.w && s.w.C && s.w.C[hfK(t)]) delete s.w.C[hfK(t)].sfd; }
+function hfCarry(s) { const B = s.w && s.w.shf, t = s.tracks.headhunter; if (B) for (const e of B.q.concat(B.g)) if (e.h === s.me) e.h = null; if (sfMyF(s)) delete sfMyF(s).me; if (t && t.hd && t.ag && s.w && s.w.C && s.w.C[hfK(t)]) delete s.w.C[hfK(t)].sfd; }
 // 다니던 회사가 올려 준 월급을 실제로 받는다 (hf_stay — 켄고 검수)
 function hfRaise(s, z, v) { const r = s.w.P[z.id]; if (!r || !z.e || sfG(z.e.g) === 'ceo' || !sfZOk(s, z)) return; const o = r.rv || {}, c = Math.round(z.cur / 1e4); r.rv = Object.assign({}, o, { s: Math.max(o.s || c, Math.round(v / 1e4)), s0: o.s0 || c }); }
 function hfRest(s) { const t = hfMe(s); if (t) t.nx = s.t + U.int(HF.gap[0], HF.gap[1]); }
-function hfRep(s, k) { const t = hfMe(s); return t ? empRep(s, 'headhunter', t, HF.yr[k]) : 0; }
-function hfRepT(g) { return ` (올해 실적 ${rvG(g)})`; }
+function hfRep(s, k) { const t = hfMe(s); return t ? empRep(s, 'headhunter', t, HF.yr[k]) : null; }
+function hfRepT(g) { return g == null ? '' : ` (올해 실적 ${rvG(g)})`; }
 // 그 자리가 안에서 채워졌거나 없어졌다 (searchfirm.js sfMonth)
 function hfGone(s, q) { hfRest(s); addLog(s, `${s.w.C[q.k] && wcoSlot(q.k) ? hfQn(q) : '맡은'} 의뢰가 끝났다. 회사가 그 자리를 거두었거나 안에서 채웠다.`, 'career'); }
 // 마감까지 못 찾았다
@@ -78,7 +83,7 @@ function hfMiss(s, q) { const n = q.n || 0, qn = hfQn(q); sfDrop(s, q); hfRest(s
 // 이달은 안 됐다 → 다음 달에 다시 · 마감이면 끝. 대표 의뢰는 바로 다음 후보에게 (서치펌이 이어서)
 function hfNext(s, q) {
   q.n = (q.n || 0) + 1; delete q.bon;
-  if (q.g === 'ceo') { hfGive(s, q); hfRest(s); return '대표 자리라 서치펌이 바로 다른 후보를 찾아 나섰다.'; }
+  if (q.g === 'ceo') { const ok = hfGive(s, q); hfRest(s); return ok ? '대표 자리라 서치펌이 바로 다른 후보를 찾아 나섰다.' : '대표 자리라 회사가 직접 찾기로 했다.'; }
   return ldCal(s) >= q.due ? hfMiss(s, q) : '다음 달에 다시 찾기로 했다.';
 }
 
@@ -98,16 +103,16 @@ function hfTry(s, q, z, h) { const p = U.clamp(sfYesP(s, q, null, z, hfP2(s, h))
 
 // ── 성사 ──
 function hfDeal(s, q, z, how) {
-  const t = hfMe(s), nm = hfNm(s, z.id), qn = hfQn(q), m = ldCal(s), i0 = t.inc || 0; if (!sfZOk(s, z) || !sfStill(s, q) || !sfTake(s, q, z)) return `${josa(nm, '은는')} 그 사이 다른 자리를 정했다. ${hfNext(s, q)}`;
+  const t = hfAct(s), fe = q.f === SFK ? hfInc(s, q, z.want) : 0, nm = hfNm(s, z.id), qn = hfQn(q), m = ldCal(s), i0 = t.inc || 0; if (!sfZOk(s, z) || !sfStill(s, q) || q.f === SFK && q.fst !== m && sfClash(s, q, z) || !sfTake(s, q, z)) return `${josa(nm, '은는')} 그 사이 다른 자리를 정했다. ${hfNext(s, q)}`;
   sfDrop(s, q); hfRest(s); t.done = (t.done || 0) + 1; (t.pl = t.pl || []).push({ id: z.id, k: q.k, n: sfSeatN(q), at: m }); if (t.pl.length > HF.keep) t.pl.shift();
   hfKnow(s, z.id, how === 'me' ? 10 : 4); const g = hfRep(s, how), inc = (t.inc || 0) - i0;
-  if (t.done === 1) milestone(s, `${age(s)}세에 헤드헌터로 처음 사람을 옮겼다.`);
-  return `${josa(nm, '이가')} ${josa(qn, '으로')} 옮긴다. 월급 ${fmtWon(z.want)}.${inc ? ` 인센티브 ${fmtWon(inc)}.` : ''}${hfRepT(g)}`;
+  if (t.done === 1 && !t.my) milestone(s, `${age(s)}세에 헤드헌터로 처음 사람을 옮겼다.`);
+  return `${josa(nm, '이가')} ${josa(qn, '으로')} 옮긴다. 월급 ${fmtWon(z.want)}.${inc ? ` 인센티브 ${fmtWon(inc)}.` : fe ? ` 회사가 받는 수수료 ${fmtWon(fe)}.` : ''}${hfRepT(g)}`;
 }
 
 // ── 달 끝 (searchfirm.js sfMeMonth) ──
 function hfStep(s) {
-  const t = hfMe(s), f = hfK(t); if (!t || !hfOn(s, f) || !sfIs(s, f)) return;
+  const t = hfMe(s), f = hfK(t); if (!t) { sfMyStep(s); return; } if (!hfOn(s, f) || !sfIs(s, f)) return; // v408
   const m = ldCal(s), on = hfWork(s, t); let q = hfQ(s);
   if (q && !on) { hfGive(s, q); hfRest(s); addLog(s, `일을 쉬는 사이 ${hfQn(q)} 의뢰를 다른 헤드헌터가 이어받았다.`, 'career'); return; }
   if (!on || s.queue.some(e => /^hf_/.test(e.id)) || s.pending && /^hf_/.test(s.pending.id)) return;
@@ -125,6 +130,7 @@ function hfTake(s, t, f, m) {
 }
 // 대표 의뢰 (searchfirm.js sfCeo): 팀장 · 본부장인 플레이어가 맡는다
 function hfCeoTake(s, q) {
+  if (q.f === SFK) return sfMyCeoTake(s, q); // v408
   const t = hfMe(s); if (!t || hfRk(t) < 2 || !hfOn(s, q.f) || hfQ(s) || !hfWork(s, t, 1)) return false; // 새해의 대표 뽑기는 그달 업무보다 먼저 돈다 — 지난달에 일했으면 (켄고 검수)
   q.h = s.me; q.n = 0; addLog(s, `${hfCoT(q.k)} 대표 의뢰를 맡았다.`, 'career'); return true;
 }
@@ -148,20 +154,20 @@ function hfMeetUp(s, t) { const L = ldLeads(s).filter(e => wcoAlive(s, e.id) && 
 E({
   id: 'hf_pick', cat: '헤드헌터', tag: 'career', bg: 'meeting', wide: true,
   title: (s, d) => { const q = hfQi(s, d.i); return q ? `${sfSeatN(q)} 후보` : '후보'; },
-  cond: s => !!hfMe(s),
+  cond: s => !!hfAct(s),
   init(s, d) { const q = hfQi(s, d.i); if (q && d.L) d.L = d.L.filter(z => sfZOk(s, z)); if (!q || !d.L || !d.L.length) d.skip = true; },
   text(s, d) { const q = hfQi(s, d.i); return q ? `${hfCoT(q.k)}에서 ${josa(sfSeatN(q), '을를')} 찾는다. 바라는 실력은 ${hfNeed(s, q)} 이상 · ${q.g === 'ceo' ? '이달 안에 정한다' : hfMon(s, q) ? `마감까지 ${hfMon(s, q)}개월` : '이달이 마감이다'}.` : ''; },
   form: (s, d) => d.L.map(z => ({ k: z.id, type: 'check', label: hfNm(s, z.id) })),
   tbl(s, d) {
     const q = hfQi(s, d.i), y = calY(s); if (!q) return null;
     const rows = d.L.map(z => { const r = s.w.P[z.id], a = y - r.by, x = hfKn(s, z.id), w = sfNow(s, z), v = hfInc(s, q, z.want); return { k: z.id, cells: { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [w, w], sk: z.r, sal: [z.want, fmtWon(z.want)], kn: x ? [x.aff, relWord(x)] : [-1, '-'], inc: [v, v ? fmtWon(v) : '-'] } }; });
-    return { cols: PPL_COLS.concat([['now', '지금 자리'], ['sk', '실력'], ['sal', '바라는 월급'], ['kn', '아는 사이'], ['inc', '인센티브']]).filter(([k]) => k === 'n' || rows.some(r => r.cells[k][1] !== '-')), rows, sort: ['sk', -1], ckN: hfBoss(s, hfMe(s)) ? '추천' : '접촉' };
+    return { cols: PPL_COLS.concat([['now', '지금 자리'], ['sk', '실력'], ['sal', '바라는 월급'], ['kn', '아는 사이'], ['inc', hfIncN(q)]]).filter(([k]) => k === 'n' || rows.some(r => r.cells[k][1] !== '-')), rows, sort: ['sk', -1], ckN: hfBoss(s, hfAct(s)) ? '추천' : '접촉' };
   },
   sum: (s, d, v) => `${d.L.filter(z => albOn(v, z.id)).length} / 2명까지`,
-  submitT: s => hfBoss(s, hfMe(s)) ? '추천한다' : '만나러 간다',
+  submitT: s => hfBoss(s, hfAct(s)) ? '추천한다' : '만나러 간다',
   sim: (s, d) => ({ [d.L[0].id]: true }),
   submit(s, d, v) {
-    const q = hfQi(s, d.i), t = hfMe(s), I = d.L.filter(z => albOn(v, z.id)); if (!q) return { log: '' }; if (!I.length) return { err: '한 명은 골라 주세요' }; if (I.length > 2) return { err: `두 명까지 고를 수 있어요 (지금 ${I.length}명)` };
+    const q = hfQi(s, d.i), t = hfAct(s), I = d.L.filter(z => albOn(v, z.id)); if (!q) return { log: '' }; if (!I.length) return { err: '한 명은 골라 주세요' }; if (I.length > 2) return { err: `두 명까지 고를 수 있어요 (지금 ${I.length}명)` };
     q.wd = 1; const b = hfBoss(s, t), N = I.map(z => hfNm(s, z.id)).join(' · '); fireEvent(s, b ? 'hf_ans' : 'hf_meet', { i: q.i, L: I });
     return { log: b ? `${hfBossN(s, t, b)}에게 ${hfQn(q)} 후보로 ${josa(N, '을를')} 추천했다.` : '' };
   },
@@ -197,7 +203,7 @@ function hfFacts(s, q, z) {
 function hfSay(F, z) { return !z.e ? '다시 일하고 싶어 한다' : F.gr >= 0.35 ? '지금 회사에 서운한 것이 많다' : F.weak ? '회사 형편이 어려워 걱정이 많다' : F.lg != null && F.lg <= 1 ? '지난 평가를 받아들이지 못한다' : F.y >= 6 ? '같은 자리에 오래 있었다고 느낀다' : F.mon ? '월급이 적다고 생각한다' : '지금 자리에 큰 불만은 없다'; }
 E({
   id: 'hf_meet', cat: '헤드헌터', tag: 'career', bg: 'meeting', title: '비밀 접촉',
-  cond: s => !!hfMe(s),
+  cond: s => !!hfAct(s),
   init(s, d) { const q = hfQi(s, d.i), n = (d.L || []).length; d.L = (d.L || []).filter(z => sfZOk(s, z)); if (!q || !d.L.length) { d.skip = true; if (q && n) addLog(s, `${hfQn(q)} 후보가 그 사이 다른 자리를 정했다. ${hfNext(s, q)}`, 'career'); return; } d.F = hfFacts(s, q, d.L[0]); },
   text(s, d) {
     const q = hfQi(s, d.i), z = d.L[0], r = s.w.P[z.id], v = d.F; if (!q) return '';
@@ -224,7 +230,7 @@ function hfFail(s, q, L, txt) { const R = L.slice(1).filter(z => sfZOk(s, z)); i
 // ── 다니던 회사가 붙잡는다 ──
 E({
   id: 'hf_stay', cat: '헤드헌터', tag: 'career', bg: 'meeting', title: '다니던 회사의 제안',
-  cond: s => !!hfMe(s),
+  cond: s => !!hfAct(s),
   init(s, d) { const q = hfQi(s, d.i), z = d.L && d.L[0]; if (!q || !z || !z.e || !sfZOk(s, z)) { d.skip = true; return; } d.v = Math.round(Math.max(z.cur * U.fl(1.06, 1.14), z.want * U.fl(0.95, 1.05)) / 1e4) * 1e4; },
   text: (s, d) => { const z = d.L[0]; return `${hfCoN(z.e.k)}에서 눈치를 채고 ${josa(hfNm(s, z.id), '을를')} 붙잡았다. 월급을 ${fmtWon(d.v)}까지 올려 주겠다고 한다.`; },
   ch(s, d) {
@@ -238,12 +244,12 @@ E({
 function hfCoP(s, z, v) { const N = HF.nego, b = lv(me(s), 'biz') / 100, x = Math.max(0, v / z.base - 1) / (SF.max - 1); return U.clamp(N[0] - N[1] * x * x + N[2] * b * b, 0.3, 0.98); }
 E({
   id: 'hf_nego', cat: '헤드헌터', tag: 'career', bg: 'meeting', title: '월급 조율',
-  cond: s => !!hfMe(s),
+  cond: s => !!hfAct(s),
   init(s, d) { const q = hfQi(s, d.i), z = d.L && d.L[0]; d.skip = !q || !z || !sfZOk(s, z); },
   text: (s, d) => { const q = hfQi(s, d.i), z = d.L[0]; return q ? `${josa(hfNm(s, z.id), '이가')} ${josa(hfQn(q), '으로')} 옮기는 조건.\n\n바라는 월급: ${fmtWon(z.want)}${z.cur ? ` · 지금 ${fmtWon(z.cur)}` : ''}\n이 실력의 기준 월급: ${fmtWon(z.base)}` : ''; },
   ch(s, d) {
     const q = hfQi(s, d.i), z = d.L[0]; if (!q) return [{ t: '확인', f: () => '' }]; const nm = hfNm(s, z.id), R = v => Math.round(v / 1e4) * 1e4, lo = R(z.want * (1 - HF.cut)), hi = R(z.want * (1 + HF.add)), pc = U.clamp(0.4 + 0.4 * hfP2(s, s.me) + (hfKn(s, z.id) ? 0.12 : 0), 0.05, 0.95);
-    const H = v => `회사가 받아들일 가능성 ${fmtPct(hfCoP(s, z, v))}${hfInc(s, q, v) ? ` · 인센티브 ${fmtWon(hfInc(s, q, v))}` : ''}`;
+    const H = v => `회사가 받아들일 가능성 ${fmtPct(hfCoP(s, z, v))}${hfInc(s, q, v) ? ` · ${hfIncN(q)} ${fmtWon(hfInc(s, q, v))}` : ''}`;
     const go = (s, v) => { const q = hfQi(s, d.i); if (!q) return ''; const p = hfCoP(s, z, v); z.want = v; if (U.chance(p)) return hfDeal(s, q, z, 'me'); sfNope(s, q, null, z); return hfFail(s, q, d.L, `${josa(hfCoN(q.k), '이가')} ${josa(fmtWon(v), '은는')} 어렵다고 했다.`); };
     return [{ t: `바라는 대로 ${josa(fmtWon(z.want), '을를')} 올린다`, h: H(z.want), f: s => go(s, z.want) },
       { t: `${josa(fmtWon(lo), '으로')} 낮추자고 설득한다`, ok: () => lo > z.cur, h: lo > z.cur ? `${josa(nm, '이가')} 받아들일 가능성 ${fmtPct(pc)} · ${H(lo)}` : '지금 월급보다 낮아진다', f: s => { if (U.chance(pc)) return go(s, lo); if (U.chance(HF.out)) { const q = hfQi(s, d.i); if (!q) return ''; sfNope(s, q, null, z); return hfFail(s, q, d.L, `${josa(nm, '이가')} 월급 이야기에 마음을 돌렸다.`); } return go(s, z.want); } },
@@ -257,24 +263,24 @@ function hfRivalF(s, q) { const B = s.w.shf, x = B.q.find(e => e !== q && e.f !=
 function hfOpen(s, q) { const L = hfList(s, q); if (!L.length) return `맞는 사람을 찾지 못했다. ${hfNext(s, q)}`; fireEvent(s, 'hf_pick', { i: q.i, L }); return ''; }
 E({
   id: 'hf_rival', cat: '헤드헌터', tag: 'career', bg: 'meeting', title: '다른 서치펌',
-  cond: s => !!hfMe(s),
+  cond: s => !!hfAct(s),
   init(s, d) { const q = hfQi(s, d.i); d.skip = !q || !sfIs(s, d.f); },
   text: (s, d) => { const q = hfQi(s, d.i); return q ? `「${sfFirmN(d.f)}」에서도 ${josa(sfSeatN(q), '을를')} 찾고 있다. 같은 사람을 두고 겨룰 수 있다.` : ''; },
   ch: (s, d) => [
-    { t: '서둘러 연락한다', h: '살펴보는 사람 −1명 · 접촉이 더 잘 통한다', f: s => { const q = hfQi(s, d.i); if (!q) return ''; q.nf = 1; q.bon = 0.08; const r = hfOpen(s, q); return `「${sfFirmN(d.f)}」보다 먼저 연락하기로 했다.${r ? ' ' + r : ''}`; } },
+    { t: '서둘러 연락한다', h: '살펴보는 사람 −1명 · 접촉이 더 잘 통한다', f: s => { const q = hfQi(s, d.i); if (!q) return ''; q.nf = 1; q.fst = ldCal(s); q.bon = 0.08; const r = hfOpen(s, q); return `「${sfFirmN(d.f)}」보다 먼저 연락하기로 했다.${r ? ' ' + r : ''}`; } },
     { t: '꼼꼼히 살펴본다', h: '실력이 더 정확히 보인다 · 접촉이 덜 통한다', f: s => { const q = hfQi(s, d.i); if (!q) return ''; q.wf = 0.7; q.bon = -0.04; const r = hfOpen(s, q); return `서두르지 않고 후보를 꼼꼼히 살펴보기로 했다.${r ? ' ' + r : ''}`; } }],
 });
 // ── 사건: 의뢰한 회사가 눈높이를 올린다 (형편이 좋은 회사) ──
 E({
   id: 'hf_bar', cat: '헤드헌터', tag: 'career', bg: 'meeting', title: '높아진 눈높이',
-  cond: s => !!hfMe(s),
+  cond: s => !!hfAct(s),
   init(s, d) { d.skip = !hfQi(s, d.i); },
   text: (s, d) => { const q = hfQi(s, d.i); return q ? `${hfCoN(q.k)}에서 ${sfSeatN(q)} 자리에 더 나은 사람을 원한다고 했다. 바라는 실력이 ${hfNeed(s, q)}에서 ${josa(String(hfNeed(s, q) + d.up), '으로')} 올랐다.` : ''; },
   ch(s, d) {
     const p = U.clamp(0.4 + 0.45 * Math.pow(lv(me(s), 'biz') / 100, 2) + 0.1 * hfP2(s, s.me), 0.05, 0.95), up = (s, w) => { const q = hfQi(s, d.i); if (!q) return ''; q.lv = d.up; q.due++; return `${w} 바라는 실력이 ${josa(String(hfNeed(s, q)), '으로')} 오르고 마감은 한 달 늦어졌다.`; };
     return [{ t: '받아들인다', h: '마감이 한 달 늦어진다', f: s => up(s, '더 나은 사람을 찾기로 했다.') },
       { t: '지금 조건이 맞다고 설득한다', h: `통할 가능성 ${fmtPct(p)}`, f: s => { const q = hfQi(s, d.i); if (!q) return ''; if (U.chance(p)) return `${hfCoN(q.k)}에서 처음 조건 그대로 찾아 달라고 했다.`; return up(s, '설득이 통하지 않았다.'); } },
-      { t: '의뢰를 내려놓는다', f: s => { const q = hfQi(s, d.i); if (!q) return ''; const qn = hfQn(q); hfGive(s, q); hfRest(s); return `${qn} 의뢰를 다른 헤드헌터에게 넘겼다.${hfRepT(hfRep(s, 'off'))}`; } }];
+      { t: '의뢰를 내려놓는다', f: s => { const q = hfQi(s, d.i); if (!q) return ''; const qn = hfQn(q), ok = hfGive(s, q); hfRest(s); return ok ? `${qn} 의뢰를 다른 헤드헌터에게 넘겼다.${hfRepT(hfRep(s, 'off'))}` : `${qn} 의뢰를 내려놓았다.`; } }];
   },
 });
 // ── 사건: 전에 옮겨 준 사람의 연락 ──
@@ -288,15 +294,15 @@ function hfMates(s, k, id) { return rvWList(s, k).filter(e => e.id !== id && !hf
 function hfCallGo(s, t) { const m = ldCal(s), L = (t.pl || []).filter(p => m - p.at >= 6 && s.w.C[p.k] && !wcoMine(s, p.k) && wcoAlive(s, p.id) && sfHere(s, { id: p.id, k: p.k })); if (!L.length) return false; const p = U.pick(L); t.evc = s.t + 8; return queueEv(s, 'hf_call', 0, { id: p.id, k: p.k, n: p.n }, true); }
 E({
   id: 'hf_call', cat: '헤드헌터', tag: 'career', bg: 'meeting', title: '옮겨 준 사람의 연락',
-  cond: s => !!hfMe(s),
-  init(s, d) { if (!s.w.C[d.k] || !wcoAlive(s, d.id) || !sfHere(s, { id: d.id, k: d.k })) { d.skip = true; return; } const v = hfVac(s, d.k), M = hfMates(s, d.k, d.id), f = hfK(hfMe(s)); d.v = v && sfRoom(s, f) ? v : null; d.m = M.length ? U.pick(M).id : null; },
+  cond: s => !!hfAct(s),
+  init(s, d) { if (!s.w.C[d.k] || !wcoAlive(s, d.id) || !sfHere(s, { id: d.id, k: d.k })) { d.skip = true; return; } const v = hfVac(s, d.k), M = hfMates(s, d.k, d.id), f = hfK(hfAct(s)); d.v = v && sfRoom(s, f) ? v : null; d.m = M.length ? U.pick(M).id : null; },
   text: (s, d) => { const r = s.w.P[d.id], v = r.rv && r.rv.g ? r.rv.g[1] : null; return `${josa(hfCoN(d.k), '으로')} 옮겨 준 ${d.n} ${hfNm(s, d.id)}에게서 연락이 왔다. "${v >= 3 ? '덕분에 잘 지내고 있어요. 회사에서도 좋게 봐 주네요.' : v != null && v <= 1 ? '생각보다 쉽지 않네요. 그래도 버텨 보려고요.' : '잘 지내시죠? 저는 이제 좀 적응했어요.'}"`; },
   ch(s, d) {
-    const p = U.clamp(0.45 + 0.4 * Math.pow(lv(me(s), 'biz') / 100, 2) + 0.15 * hfP2(s, s.me), 0.05, 0.95), nm = hfNm(s, d.id), f = hfK(hfMe(s));
+    const p = U.clamp(0.45 + 0.4 * Math.pow(lv(me(s), 'biz') / 100, 2) + 0.15 * hfP2(s, s.me), 0.05, 0.95), nm = hfNm(s, d.id), f = hfK(hfAct(s));
     return [{ t: d.v ? `빈 ${sfSeatN(d.v)} 자리를 맡겨 달라고 한다` : '빈자리가 있으면 맡겨 달라고 한다', ok: () => !!d.v, h: d.v ? `통할 가능성 ${fmtPct(p)}` : '지금은 빈자리가 없다', f: s => {
       if (!sfStill(s, d.v) || sfQOf(s, d.k, d.v.g, d.v.tk, d.v.top) || !sfRoom(s, f)) return '그 사이 자리가 찼다.'; if (!U.chance(p)) return `${hfCoN(d.k)}에서 아직은 직접 찾아보겠다고 했다.`;
-      const q = sfPut(s, Object.assign({}, d.v, { f })); if (q.dp) { wcoPay(s.w.C[d.k], q.dp, true); wcoGet(s.w.C[f], q.dp, true, 'sf'); }
-      if (!hfQ(s) && (hfRk(hfMe(s)) > 1 || sfG(q.g) !== 'hd')) { q.h = s.me; q.n = 0; } return `${hfQn(q)} 의뢰를 따냈다. 마감까지 ${hfMon(s, q)}개월.${hfRepT(hfRep(s, 'rev'))}`; } },
+      const q = sfPut(s, Object.assign({}, d.v, { f })); if (q.dp) { wcoPay(s.w.C[d.k], q.dp, true); sfGet(s, f, q.dp, '의뢰 착수금'); }
+      if (!hfQ(s) && (hfRk(hfAct(s)) > 1 || sfG(q.g) !== 'hd')) { q.h = s.me; q.n = 0; } return `${hfQn(q)} 의뢰를 따냈다. 마감까지 ${hfMon(s, q)}개월.${hfRepT(hfRep(s, 'rev'))}`; } },
     { t: d.m ? '옮기고 싶어 하는 동료를 소개받는다' : '소개받을 동료가 있는지 묻는다', ok: () => !!d.m, h: d.m ? hfNm(s, d.m) : '지금은 마땅한 사람이 없다', f: s => { const x = hfKnow(s, d.m, 12); return x ? `${josa(nm, '이가')} ${hfCoN(d.k)} ${josa(x.name, '을를')} 소개해 줬다.` : ''; } },
     { t: '안부를 나눈다', f: s => { const x = hfKnow(s, d.id, 6); return `${josa(nm, '과와')} 안부를 나눴다.${x ? ` (${relWord(x)})` : ''}`; } }];
   },
@@ -335,6 +341,7 @@ E({
 
 // ── 보증 (searchfirm.js sfGrt · sfClaim): ok 넘김 · no 기간 안에 떠남 · up · dn 첫 12월 평가 ──
 function hfGrt(s, g, w) {
+  if (g.f === SFK) { sfMyGrt(s, g, w); return; } // v408
   if (w === 'no') hfHs(s, g.f, 'c'); if (!g.h || g.h !== s.me || !hfOn(s, g.f)) return; const e = hfRep(s, w), n = `${josa(g.k === 'me' ? `「${coOn(s) ? coT(s).name : ''}」` : hfCoN(g.k), '으로')} 옮겨 준 ${josa(hfNm(s, g.id), '이가')}`;
   addLog(s, `${n} ${w === 'ok' ? '보증 기간을 넘겼다.' : w === 'no' ? '보증 기간 안에 회사를 떠났다.' : w === 'up' ? '첫 평가에서 좋은 점수를 받았다.' : '첫 평가에서 낮은 점수를 받았다.'}${hfRepT(e)}`, 'career');
 }
@@ -363,7 +370,7 @@ E({
 });
 function startHf(s, d) {
   const ag = AG[d.ag], tag = learnMe(s, 'scout') + learnMe(s, 'pers', null, true), old = s.tracks.headhunter || {}, lead = ldJoin(s, 'headhunter', d, d.ag);
-  const t = s.tracks.headhunter = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, months: 0, ...rvNew(s, 'headhunter', lead), lead, jr: ldJrHire(s, 'headhunter') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('headhunter') / 1e5) * 1e5 : d.sal, md: old.md || 'free', nx: s.t + 1, done: old.done || 0, inc: old.inc || 0, iy: old.iy || null, pl: old.pl || [] };
+  const t = s.tracks.headhunter = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, months: 0, ...rvNew(s, 'headhunter', lead), lead, jr: ldJrHire(s, 'headhunter') ? 1 : 0, everLead: !!old.everLead || lead, everHd: !!old.everHd || !!old.hd || !!d.hd, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('headhunter') / 1e5) * 1e5 : d.sal, md: old.md || 'free', nx: s.t + 1, done: old.done || 0, inc: old.inc || 0, iy: old.iy || null, pl: old.pl || [] };
   if (d.hd) t.hd = d.hd; // 본부장으로 온다 (lead.js scTake)
   ldMeFix(s, 'headhunter', t); const b = hfBoss(s, t);
   if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} ${lead ? '헤드헌터 팀장으로 들어갔다' : '헤드헌터가 되었다'}.`);

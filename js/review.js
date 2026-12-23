@@ -299,6 +299,7 @@ function rvCoPf(s, t, x) {
     const L = ((f === 'video' ? t.vdone : t.adone) || []).filter(p => p.y === y); if (!L.length || j === 'cast') return [null, ''];
     const m = L.reduce((a, p) => a + (p.profit || 0), 0); return [C(0.5 + (avg(L.map(p => p.sc || 0)) - RVC.pj[0]) / RVC.pj[1]), `공개 ${L.length}편 · ${m < 0 ? '손실' : '이익'} ${fmtWon(Math.abs(m))}`];
   }
+  if (f === 'sf') return sfMyPf(s, t, x); // v408 (sfco.js)
   if (f === 'mcn') {
     const CR = coCrs(s), l0 = rvC(s, x).l0 || {};
     if (j === 'cast') { const n = CR.filter(q => q.co && q.co.since != null && s.t - q.co.since < 12).length; return [C(0.3 + 0.14 * n), `새 크리에이터 ${n}명`]; }
@@ -394,7 +395,7 @@ function rvCoYear(s, t) {
   if (coAuto(t).on.rv || s.army) { const a = Me.reduce((q, e) => q + (e.ceo ? 0 : rvNs(e) - e.sal), 0), n = rvCoDo(s, d); addLog(s, `${y}년 업무 평가를 맡겼다. (${n}명 · 월급 ${a ? '+' + fmtWon(a) : '그대로'})`, 'career'); } else queueEv(s, 'rv_team', 0, d, true);
 }
 // ── 떠나려는 직원 (내 회사) — 다른 회사가 데려가려 하거나 (실제로 빈자리가 난 세계 회사만 · 한 회사가 한 해에 한 명까지 부른다 — 회사 기록 c.rvo) 불만이 쌓여 스스로 ──
-const RVK = { p: [0.06, 0.09], yr: 24, pf: 0.35, no: 24, up: [1.1, 1.25], J: { mkt: 'mk', cast: 'hh', anr: 'al', trainer: 'tr', tmgr: 'tr' }, keep: [0.5, 0.35, 0.3, 0.45, 0.1], half: 0.28, ask: 0.3, raise: 0.1 };
+const RVK = { p: [0.06, 0.09], yr: 24, pf: 0.35, no: 24, up: [1.1, 1.25], J: { mkt: 'mk', cast: 'hh', anr: 'al', trainer: 'tr', tmgr: 'tr', hf: 'hf' /* v408 */ }, keep: [0.5, 0.35, 0.3, 0.45, 0.1], half: 0.28, ask: 0.3, raise: 0.1 };
 function rvCoMonth(s, t) {
   if (!wOn(s)) return;
   for (const f of coFields(t)) {
@@ -416,7 +417,7 @@ function rvCoOff(s, t, f, x) {
     for (const g of ldSlots(k, b)) if (!ldTop(s, k, g) && !ldHold(s, k, g) && sk >= ldNeed(s, k, g, true) && (sl.t > T || sl.t === T && head === false && !c.hdv || sl.t === T && q.r > (t.f[f].rep || 0) + 8 || sl.t === T - 1 && !head && !c.hdv)) O.push([{ k, g, top: true }, 3 + q.r / 25]);
     if (b !== 'hd' && sl.t > T && q.hm !== s.t && wcoStRoom(s, k) && (sk1 != null ? sk1 : sk) >= ldNeed(s, k, b, false) && (b === 'al' ? ldRoom(s, k, b, x.id) === true : wcoStNeed(s, k, q, sl).some(e => c.job === 'tmgr' ? e[0] === 'xt' : e[0] === b && (b !== 'tr' || e[2] === c.k)))) O.push([{ k, g: b, top: false }, 1 + q.r / 50]);
   }
-  if (!O.length) return null; const o = U.wpick(O, z => z[1])[0], sl = wcoSlot(o.k), J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: c.job, hd: 'mkt' }[b];
+  if (!O.length) return null; const o = U.wpick(O, z => z[1])[0], sl = wcoSlot(o.k), J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: c.job, hd: 'mkt', hf: 'hf' }[b];
   o.sal = Math.round(Math.max(c.sal * U.fl(...RVK.up), coStaffSal(J, WCO_MF[sl.kd] || 'music', sk1 != null ? sk1 : sk) * (b === 'hd' ? LD.hd.wc : 1)) / 1e5) * 1e5; return o;
 }
 function rvCoAsk(s, t, f, x, o) {

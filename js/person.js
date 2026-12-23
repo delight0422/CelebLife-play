@@ -91,7 +91,7 @@ const SK_JOB = {
 // 대표가 지원자 · 곡 · 대본을 직접 볼 때 (company.js coViewer — 스카우트와 그 분야 특기) · 연습생을 직접 가르칠 때 쓰는 특기 (회사 분야마다)
 const SK_CO = {
   music: () => CO_TR_FIELDS.concat('piano', 'compose', 'lyric', 'direct', 'edu'), label: () => LB_TR_FIELDS.concat('piano', 'compose', 'lyric', 'direct', 'edu'), vidol: () => CO_TR_FIELDS.concat('piano', 'direct', 'edu'),
-  mcn: () => ['edit', 'variety', 'game', 'direct'], video: () => CO_PD_KS, anime: () => CO_PD_KS,
+  sf: () => ['scout', 'pers', 'biz'], mcn: () => ['edit', 'variety', 'game', 'direct'], video: () => CO_PD_KS, anime: () => CO_PD_KS,
 };
 // 지금 하는 직업들이 쓰는 특기 (대표 특기 mainSk도 · 본부장이면 사업 · 설득)
 function skJobKs(s) {
