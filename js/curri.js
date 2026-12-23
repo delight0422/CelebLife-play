@@ -52,13 +52,13 @@ function cuN(cu, k) { let n = 0; for (const z of cu || []) if (z === k) n++; ret
 // 담당 고르기: 지도력 × 상성 (아는 만큼) × 업무 과중 × 지금 담당 덤. T [{ id, tl, tr }] · D 맡은 몫 (사람 수 — 한 칸 0.5명)
 function cuPick(s, M, o, k, T, D, H) {
   let b = null, bv = -1; const n = cuN(o.cu, k) / 2, w = o.ta && o.ta[k];
-  for (const t of T) { if (t.mx && T.length > 1 && (H[t.id] || 0) >= t.mx) continue; const m = o.td && o.td[t.id] || 0, f = cuKnow(M, o.id, t.id, m) ? CU.f[cuPair(s, o, t, m)] : 1, v = Math.max(1, t.tl) * f * coTrOv(Math.ceil((D[t.id] || 0) + n)) * (w === t.id ? CU.keep : 1); if (v > bv) { bv = v; b = t.id; } }
+  for (const t of T) { if (t.mx && T.length > 1 && (H[t.id] || 0) >= t.mx) continue; const m = o.tdm && o.tdm[t.id] || 0, f = cuKnow(M, o.id, t.id, m) ? CU.f[cuPair(s, o, t, m)] : 1, v = Math.max(1, t.tl) * f * coTrOv(Math.ceil((D[t.id] || 0) + n)) * (w === t.id ? CU.keep : 1); if (v > bv) { bv = v; b = t.id; } }
   return b;
 }
 // 플레이어가 트레이너면 (t.mn · t.mx): 매니저는 그 분야를 배우는 사람을 트레이너 수로 나눈 만큼 (mn명까지) 꼭 맡긴다 — 이미 맡았던 사람 · 잘 맞는 사람부터
 function cuMin(s, J, T, k, t) {
   const L = J.filter(j => cuN(j.o.cu, k)), n = Math.min(t.mn, Math.ceil(L.length / T.length)); let c = L.filter(j => j.o.ta[k] === t.id).length; if (c >= n) return;
-  const v = j => { const m = j.o.td && j.o.td[t.id] || 0; return ((j.ta0 || {})[k] === t.id ? 1 : 0) + (cuKnow(j.M, j.o.id, t.id, m) ? CU.f[cuPair(s, j.o, t, m)] : 1); };
+  const v = j => { const m = j.o.tdm && j.o.tdm[t.id] || 0; return ((j.ta0 || {})[k] === t.id ? 1 : 0) + (cuKnow(j.M, j.o.id, t.id, m) ? CU.f[cuPair(s, j.o, t, m)] : 1); };
   for (const j of L.filter(j => j.o.ta[k] !== t.id && !j.me && j.o.id !== 'me').sort((a, b) => v(b) - v(a) || (a.o.id < b.o.id ? -1 : 1))) { if (c >= n) break; j.o.ta[k] = t.id; c++; }
 }
 // 회사 하나를 짠다. C { M 매니저들 (cuMgr) · T { 특기: [{ id, tl 지도력, tr 성격 }] } · S { 특기: 커리큘럼 밖 사람 수 } · L [{ id, tr, ks, lv, pot, vt, cm, cu, ta, td }] · all 네 칸까지 다시 (아니면 빈 것 · 떠난 담당만) }
@@ -98,7 +98,7 @@ function cuWMgV(s, id, kd) { return cuMgV(kd, k => wcoLv(s, id, k)); }
 function cuIsM(r) { return !!(r && r.ps && /트레이닝 매니저$/.test(r.ps[1])); }
 function trTkN(tk) { return tk === 'mgr' ? WCO_J.xt.n : trFieldN(tk); } // 트레이닝 팀 자리 이름 (lead.js hd_hire)
 function cuWIds(s, k) { const c = wcoOn(s) && s.w.C[k]; return (c && c.xt || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id); }); }
-function cuDel(o) { delete o.cu; delete o.ta; delete o.td; delete o.cm; delete o.cmT; }
+function cuDel(o) { delete o.cu; delete o.ta; delete o.tdm; delete o.cm; delete o.cmT; }
 // 신인 배우: 그 배우 소속사에서 데뷔한 지 AS.y년 안 (쉬는 중이면 빼고)
 function cuRook(s, n) { return n.f === 'actor' && n.ph !== 'rest' && s.t - npcD0(s, n) < AS.y * 12; }
 // 플레이어가 이 회사의 연습생이거나 (idol — 솔로 · 밴드도) 신인 배우인가 → 기록 t
@@ -114,7 +114,7 @@ function cuWList(s, a, L) {
   if (a.kind === 'actor' && npcOn(s)) for (const n of s.npc.L) if (n.ag === a.n && cuRook(s, n) && n.pi) { const r = s.w.P[n.pi[0]]; if (r && r.st !== 2 && r.sk && r.sk.acting && acW(s, r.id)) O.push({ q: r, id: r.id, tr: r.tr, r, ks: ['acting'] }); }
   for (const o of O) { const S = o.r.sk; o.ks = o.ks || tpAgKs(o.r).filter(k => k && S[k]); o.lv = k => S[k][0]; o.pot = k => S[k][1]; o.vt = o.r.k === 'vt'; }
   const t = cuMeT(s, a), p = me(s); if (t) { if (t.cmT && s.t >= t.cmT) { delete t.cm; delete t.cmT; } O.push({ q: t, id: 'me', cm: t.cm, tr: p.trait, ks: cuMeKs(s, t), lv: k => lv(p, k), pot: k => p.sk[k].pot }); }
-  return O.filter(o => o.ks.length).map(o => Object.assign(o, { cu: o.q.cu, ta: o.q.ta, td: o.q.td }));
+  return O.filter(o => o.ks.length).map(o => Object.assign(o, { cu: o.q.cu, ta: o.q.ta, tdm: o.q.tdm }));
 }
 // 그 회사 트레이너 { 특기: [{ id, tl, tr }] } (플레이어도 'me')
 function cuWTr(s, a, ks) {
@@ -149,7 +149,7 @@ function cuWOne(s, a, L, jn) {
     const all = c.cg !== sg || calM(s) % 6 === 0 || O.some(o => !o.cu); c.cg = sg;
     const n = cuPlan(s, { M, T, S, L: O, all }).length;
     const ids = new Set([].concat(...Object.values(T).map(L => L.map(x => x.id))));
-    for (const o of O) { o.q.cu = o.cu; o.q.ta = o.ta; const D = o.q.td = o.q.td || {}; for (const id in D) if (!ids.has(id)) delete D[id]; if (!jn) for (const id of new Set(Object.values(o.ta))) D[id] = (D[id] || 0) + 1; }
+    for (const o of O) { o.q.cu = o.cu; o.q.ta = o.ta; const D = o.q.tdm = o.q.tdm || {}; for (const id in D) if (!ids.has(id)) delete D[id]; if (!jn) for (const id of new Set(Object.values(o.ta))) D[id] = (D[id] || 0) + 1; }
     return { O, M, T, n };
 }
 // 아직 커리큘럼이 없던 달: 그 특기를 배우던 연습생 수 (한 사람 한 명으로 셌다 — npc.js tpLearnN)
@@ -161,7 +161,7 @@ function cuMeTl(s, k) { const j = k === 'acting' && trackOn(s, 'acttrainer') ? '
 function cuWOvN(s, a, id, k) { const N = tpLearnN(s, a)[k] || 0, A = (TP_LN.A[a.id] || {})[k] || 0; return Math.ceil((TP_LN.P[a.id + ':' + id] || 0) + Math.max(0, N - A) / Math.max(1, tpTrN(s, a.id, k))); }
 function cuWOv(s, a, id, k) { return coTrOv(cuWOvN(s, a, id, k)); }
 // 그 연습생 (기록 q · 성격 tr)과 담당의 상성 배수
-function cuWF(s, o, k) { const id = o.q.ta && o.q.ta[k]; if (!id) return 1; const t = { id, tr: id === 'me' ? me(s).trait : (s.w.P[id] || {}).tr }; return CU.f[cuPair(s, o, t, (o.q.td || {})[id])]; }
+function cuWF(s, o, k) { const id = o.q.ta && o.q.ta[k]; if (!id) return 1; const t = { id, tr: id === 'me' ? me(s).trait : (s.w.P[id] || {}).tr }; return CU.f[cuPair(s, o, t, (o.q.tdm || {})[id])]; }
 // 신인 배우의 레슨 배수 (actteam.js acMul과 같은 식 — 담당 한 사람으로 · 상성)
 function cuActM(s, a, r) { return (1 + cuWTl(s, a, r.ta && r.ta.acting, 'acting') / AC.act.q) * cuWF(s, { q: r, id: r.id, tr: r.tr }, 'acting'); }
 // 매니저를 데려온다 (worldco.js wcoStMonth · 처음 한 번): 일 없는 사람 · 캐스팅 디렉터 명단에서 그 크기의 회사가 바라는 실력에 가까운 사람
@@ -188,8 +188,14 @@ function cuPV(x, f) { return cuMgV(cuKd(f || x.co && x.co.f), k => lv(x, k)); } 
 function cuCore(x) { return CU_K[cuKd(x.co && x.co.f)].filter(k => has(x, k)).sort((a, b) => lv(x, b) - lv(x, a))[0] || null; }
 function cuCMgrs(s, f) { return coStaff(s, 'tmgr', f); }
 function cuCOn(s, t, f) { return coTrFields(t).includes(f) && cuCMgrs(s, f).length > 0; }
-function cuCut(c) { delete c.cu; delete c.ta; delete c.td; } // 맡기는 방식 (cm)은 남는다 — 새 매니저가 이어서
-function cuCList(s, f) { return coTrainees(s, null, f).map(x => ({ q: x.co, x, id: x.id, tr: x.trait, ks: coSkillsOf(x), lv: k => lv(x, k), pot: k => x.sk[k].pot, vt: x.co.kind === 'vt', cm: x.co.cm, cu: x.co.cu, ta: x.co.ta, td: x.co.td })).filter(o => o.ks.length); }
+// v404: '함께한 달' 칸의 이름이 경영 성향 (r.td — worldco.js)과 같아서, 신인 배우였던 사람이 대표가 되면 회사의 운영 성향이 깨졌다. 이미 깨진 저장도 여기서 바로잡는다
+function cuMig(s) {
+  const f = r => { if (r && r.td && typeof r.td === 'object') { r.tdm = r.td; delete r.td; } }, T = s.tracks || {};
+  for (const id in s.people || {}) f(s.people[id].co); f(T.idol); f(T.actor); if (s.tp && s.tp.L) s.tp.L.forEach(f);
+  if (s.w && s.w.P) { for (const id in s.w.P) f(s.w.P[id]); for (const k in s.w.C || {}) { const c = s.w.C[k]; if (c.td && !WCO_TD[c.td]) c.td = wcoTdOf(s, c.ceo && s.w.P[c.ceo]) || 'sf'; } }
+}
+function cuCut(c) { delete c.cu; delete c.ta; delete c.tdm; } // 맡기는 방식 (cm)은 남는다 — 새 매니저가 이어서
+function cuCList(s, f) { return coTrainees(s, null, f).map(x => ({ q: x.co, x, id: x.id, tr: x.trait, ks: coSkillsOf(x), lv: k => lv(x, k), pot: k => x.sk[k].pot, vt: x.co.kind === 'vt', cm: x.co.cm, cu: x.co.cu, ta: x.co.ta, tdm: x.co.tdm })).filter(o => o.ks.length); }
 function cuCTr(s, f) { const T = {}; for (const x of coStaff(s, 'trainer', f)) (T[x.co.k] = T[x.co.k] || []).push({ id: x.id, tl: teachLv(x, x.co.k), tr: x.trait }); return T; }
 function cuCMg(s, f, n) { return cuMgr(cuCMgrs(s, f).map(x => ({ id: x.id, v: cuPV(x) })), n); }
 // 짤 것 (cuPlan에 넘기는 꼴). 커리큘럼 밖 사람은 데뷔한 그룹 · 기수 (coTrLearnMap의 G)
@@ -204,7 +210,7 @@ function cuCMonth(s, t) {
     const sg = hashN(cuCMgrs(s, f).map(x => x.id).sort().join() + '|' + coStaff(s, 'trainer', f).map(x => x.id).sort().join()) % 1e6, fst = F.cg == null, ch = F.cg !== sg, nw = O.filter(o => !o.cu).length;
     const C = cuCSet(s, t, f, O, ch || nw > 0 || calM(s) % 6 === 0), R = cuPlan(s, C); F.cg = sg; cuCPut(O);
     const ids = new Set(coStaff(s, 'trainer', f).map(x => x.id));
-    for (const o of O) { const D = o.q.td = o.q.td || {}; for (const id in D) if (!ids.has(id)) delete D[id]; for (const id of new Set(Object.values(o.ta))) D[id] = (D[id] || 0) + 1; o.td = D; }
+    for (const o of O) { const D = o.q.tdm = o.q.tdm || {}; for (const id in D) if (!ids.has(id)) delete D[id]; for (const id of new Set(Object.values(o.ta))) D[id] = (D[id] || 0) + 1; o.tdm = D; }
     if (coCeo(t, f)) continue;
     const m = s.people[C.M[0].id];
     if (R.length && m) { if (!s.army && (fst || (ch || nw) && R.length > 3) && !hasQ(s, 'cu_rep')) queueEv(s, 'cu_rep', 0, { f, m: m.id, n: R.length, x: R[0].o.id }); else if (R.length > nw || nw) addLog(s, `트레이닝 매니저 ${josa(m.name, '이가')} 연습생 ${R.length}명의 커리큘럼을 다시 짰다.`, 'career'); }
@@ -215,9 +221,9 @@ function cuCMonth(s, t) {
 function cuCSwap(s, C) {
   const D = cuLoad(C), O = [];
   for (const o of C.L) for (const k in o.ta) {
-    const w = o.ta[k], t0 = (C.T[k] || []).find(t => t.id === w), M = cuMgrOf(C.M, o.id); if (!t0 || !M) continue; const m0 = o.td && o.td[w] || 0; if (!cuKnow(M, o.id, w, m0) || cuPair(s, o, t0, m0) !== 4) continue;
+    const w = o.ta[k], t0 = (C.T[k] || []).find(t => t.id === w), M = cuMgrOf(C.M, o.id); if (!t0 || !M) continue; const m0 = o.tdm && o.tdm[w] || 0; if (!cuKnow(M, o.id, w, m0) || cuPair(s, o, t0, m0) !== 4) continue;
     const v = (t, m) => Math.max(1, t.tl) * CU.f[cuPair(s, o, t, m)] * coTrOv(Math.ceil((D[t.id] || 0) + (t.id === w ? 0 : cuN(o.cu, k) / 2)));
-    const b = C.T[k].filter(t => t.id !== w && cuKnow(M, o.id, t.id, o.td && o.td[t.id]) && cuPair(s, o, t, o.td && o.td[t.id]) <= 2).sort((p, q) => v(q, 0) - v(p, 0))[0];
+    const b = C.T[k].filter(t => t.id !== w && cuKnow(M, o.id, t.id, o.tdm && o.tdm[t.id]) && cuPair(s, o, t, o.tdm && o.tdm[t.id]) <= 2).sort((p, q) => v(q, 0) - v(p, 0))[0];
     if (b && v(b, 0) > v(t0, m0)) O.push({ x: o.id, k, a: w, b: b.id, m: M.id, v: v(b, 0) / v(t0, m0) });
   }
   return O.sort((a, b) => b.v - a.v)[0] || null;
@@ -227,7 +233,7 @@ function cuLoad(C) { const D = {}; for (const k in C.T) for (const t of C.T[k]) 
 // 연습생 x가 k를 배우는 담당의 실제 지도력 (company.js coTeachLv와 같은 셈 — 담당 한 사람으로) · 상성 배수
 function cuCT(s, t, f, x, k) { const T = x.co.ta && s.people[x.co.ta[k]]; return T && T.alive !== false && T.co && T.co.job === 'trainer' && !T.co.hdv && T.co.k === k && (t.staff || []).includes(T.id) ? T : null; }
 function cuCTl(s, t, f, x, k) { const T = cuCT(s, t, f, x, k), rm = T && coSeatOf(x); return T ? teachLv(T, k) * (rm && T.co.rm === rm ? CO_TR_NEAR : 1) * coTrOv(coTrTeamN(s, t, f, k, T)) : 0; }
-function cuCF(s, t, f, x, k) { const T = cuCT(s, t, f, x, k); return T ? CU.f[cuFit(x.trait, T.trait, (x.co.td || {})[T.id], null)] : 1; }
+function cuCF(s, t, f, x, k) { const T = cuCT(s, t, f, x, k); return T ? CU.f[cuFit(x.trait, T.trait, (x.co.tdm || {})[T.id], null)] : 1; }
 // 나쁜 상성 (칸마다 어색 1 · 안 맞음 2.5 — 0~10): 그만둘까 고민할 가능성이 조금 는다 (company.js coTrainMonth)
 function cuBad(s, t, f, x) { let n = 0; for (const k of x.co.cu || []) { const v = cuCF(s, t, f, x, k); n += v <= CU.f[4] ? 2.5 : v < 1 ? 1 : 0; } return n; }
 // 직원 탭 · 방 창의 트레이너 줄: 매니저가 있으면 담당 연습생 · 칸
@@ -259,7 +265,7 @@ function cuPick1(what, id, v) {
 function cuFitTx(s, M, o, t, m) { if (!cuKnow(M, o.id, t.id, m)) return '<i class="cu-f q">?</i>'; const v = cuPair(s, o, t, m); return `<i class="cu-f f${v}">${CU.fn[v]}</i>`; }
 function cuHTML(s, d) {
   const t = coT(s), C = cuView(s, d), D = cuLoad(C), L = C.L, ks = [...new Set([].concat(...L.map(o => o.ks)))], me0 = L.filter(o => o.cm === 'me').length, sel = (w, id, opts, cur) => `<select data-cus="${w}" data-id="${U.esc(id)}">${opts.map(([v, n]) => `<option value="${U.esc(v)}"${v === (cur || '') ? ' selected' : ''}>${U.esc(n)}</option>`).join('')}</select>`;
-  const per = Math.ceil(L.length / C.M.length), bad = L.reduce((a, o) => a + Object.keys(o.ta).filter(k => { const z = (C.T[k] || []).find(q => q.id === o.ta[k]), m = (o.td || {})[o.ta[k]]; return z && cuKnow(cuMgrOf(C.M, o.id), o.id, z.id, m) && cuPair(s, o, z, m) === 4; }).length, 0);
+  const per = Math.ceil(L.length / C.M.length), bad = L.reduce((a, o) => a + Object.keys(o.ta).filter(k => { const z = (C.T[k] || []).find(q => q.id === o.ta[k]), m = (o.tdm || {})[o.ta[k]]; return z && cuKnow(cuMgrOf(C.M, o.id), o.id, z.id, m) && cuPair(s, o, z, m) === 4; }).length, 0);
   const ov = [...new Set([].concat(...Object.values(C.T).map(T => T.filter(z => D[z.id] > CO_TR_OV.n).map(z => (s.people[z.id] || {}).name || ''))))].filter(Boolean);
   let h = `<div class="cbp-who">${C.M.map(m => { const x = s.people[m.id]; return `<span>트레이닝 매니저 <b>${U.esc(x.name)}</b> ${Math.round(cuPV(x))}</span>`; }).join('')}<span>연습생 <b>${L.length}</b>명${per > CU.m ? ` <span class="cbp-tg w">${CO_OV_W}</span>` : ''}</span>${bad ? `<span>안 맞는 담당 <b class="b">${bad}</b></span>` : ''}${ov.length ? `<span><span class="cbp-tg w">${CO_OV_W}</span> <b>${ov.map(U.esc).join(' · ')}</b></span>` : ''}</div>`;
   h += `<div class="cu-all"><b>모두</b><button type="button" data-cu="all" data-id="">완전히 맡김</button>${ks.map(k => `<button type="button" data-cu="all" data-id="${k}">${SKILLS[k].n} 위주</button>`).join('')}${me0 ? `<small>직접 ${me0}명 포함</small>` : ''}</div>`;
@@ -268,7 +274,7 @@ function cuHTML(s, d) {
     const x = o.x, me = o.cm === 'me', M = cuMgrOf(C.M, o.id);
     h += `<tr><td class="nm"><b>${U.esc(x.name)}</b><small>${o.ks.map(k => `${SKILLS[k].n} ${lvi(x, k)}`).join(' · ')}</small></td><td>${sel('cm', o.id, [['', '완전히 맡김']].concat(o.ks.length > 1 ? o.ks.map(k => [k, `${SKILLS[k].n} 위주`]) : [], [['me', '직접']]), o.cm)}</td>`;
     h += `<td class="cu-c">${o.cu.map((k, i) => me ? sel('cu', `${o.id}|${i}`, o.ks.map(z => [z, SKILLS[z].n]), k) : `<span class="cu-b k-${k}">${SKILLS[k].n}</span>`).join('')}</td>`;
-    h += `<td class="cu-d">${[...new Set(o.cu)].map(k => { const T = C.T[k] || [], z = T.find(q => q.id === o.ta[k]), nm = q => (s.people[q.id] || {}).name || ''; return `<span class="cu-w"><small>${SKILLS[k].n}</small>${!z ? '<span class="muted">트레이너 없음</span>' : me && T.length > 1 ? sel('ta', `${o.id}|${k}`, T.map(q => [q.id, nm(q)]), z.id) : `<b>${U.esc(nm(z))}</b>`}${z ? cuFitTx(s, M, o, z, (o.td || {})[z.id]) : ''}</span>`; }).join('')}</td></tr>`;
+    h += `<td class="cu-d">${[...new Set(o.cu)].map(k => { const T = C.T[k] || [], z = T.find(q => q.id === o.ta[k]), nm = q => (s.people[q.id] || {}).name || ''; return `<span class="cu-w"><small>${SKILLS[k].n}</small>${!z ? '<span class="muted">트레이너 없음</span>' : me && T.length > 1 ? sel('ta', `${o.id}|${k}`, T.map(q => [q.id, nm(q)]), z.id) : `<b>${U.esc(nm(z))}</b>`}${z ? cuFitTx(s, M, o, z, (o.tdm || {})[z.id]) : ''}</span>`; }).join('')}</td></tr>`;
   }
   return h + '</tbody></table></div>';
 }
@@ -285,14 +291,14 @@ E({
 E({
   id: 'cu_rep', cat: '트레이닝 팀', tag: 'career', title: '커리큘럼 보고', cond: s => coOn(s),
   init(s, d) { const m = s.people[d.m]; if (!cuTabOn(s, d) || !m || !m.co || m.co.job !== 'tmgr') d.skip = true; },
-  text(s, d) { const m = s.people[d.m], x = s.people[d.x] || {}, C = cuView(s, { f: d.f, E: {} }), n4 = C.L.reduce((a, o) => a + Object.keys(o.ta).filter(k => { const z = (C.T[k] || []).find(q => q.id === o.ta[k]), q = (o.td || {})[o.ta[k]]; return z && cuKnow(cuMgrOf(C.M, o.id), o.id, z.id, q) && cuPair(s, o, z, q) === 4; }).length, 0); return `${josa(m.name, '이가')} 새로 짠 커리큘럼을 가져왔다.\n\n"${d.n > 1 ? `${x.name || '연습생'} 외 ${d.n - 1}명` : x.name}의 커리큘럼과 담당 선생님을 다시 맞췄습니다."\n\n연습생 ${C.L.length}명 · 안 맞는 담당 ${n4}건`; },
+  text(s, d) { const m = s.people[d.m], x = s.people[d.x] || {}, C = cuView(s, { f: d.f, E: {} }), n4 = C.L.reduce((a, o) => a + Object.keys(o.ta).filter(k => { const z = (C.T[k] || []).find(q => q.id === o.ta[k]), q = (o.tdm || {})[o.ta[k]]; return z && cuKnow(cuMgrOf(C.M, o.id), o.id, z.id, q) && cuPair(s, o, z, q) === 4; }).length, 0); return `${josa(m.name, '이가')} 새로 짠 커리큘럼을 가져왔다.\n\n"${d.n > 1 ? `${x.name || '연습생'} 외 ${d.n - 1}명` : x.name}의 커리큘럼과 담당 선생님을 다시 맞췄습니다."\n\n연습생 ${C.L.length}명 · 안 맞는 담당 ${n4}건`; },
   ch: (s, d) => [{ t: '그대로 진행한다', f: () => '' }, { t: '커리큘럼을 연다', f: s => { fireEvent(s, 'cu_tab', { f: d.f }); return ''; } }],
 });
 // 담당 교체 건의 (여섯 달에 한 번까지)
 E({
   id: 'cu_swap', cat: '트레이닝 팀', tag: 'career', title: '담당 교체 건의', cond: s => coOn(s),
   init(s, d) { const t = coT(s), P = i => s.people[i], x = P(d.x), ok = i => P(i) && P(i).co && (t.staff || []).includes(i); if (!cuTabOn(s, d) || !x || !x.co || !x.co.ta || x.co.ta[d.k] !== d.a || !ok(d.a) || !ok(d.b) || !ok(d.m)) d.skip = true; },
-  text(s, d) { const P = i => s.people[i], x = P(d.x), a = P(d.a), b = P(d.b), m = P(d.m), v = cuFit(x.trait, b.trait, (x.co.td || {})[d.b], null); return `${josa(m.name, '이가')} ${x.name}의 연습 일지를 들고 왔다.\n\n"${josa(x.name, '이가')} ${a.name} 선생님과 안 맞아 진도가 더딥니다. ${b.name} 선생님으로 옮겨 볼까요?"\n\n${SKILLS[d.k].n} 담당: ${a.name} (안 맞음) → ${b.name} (${CU.fn[v]})`; },
+  text(s, d) { const P = i => s.people[i], x = P(d.x), a = P(d.a), b = P(d.b), m = P(d.m), v = cuFit(x.trait, b.trait, (x.co.tdm || {})[d.b], null); return `${josa(m.name, '이가')} ${x.name}의 연습 일지를 들고 왔다.\n\n"${josa(x.name, '이가')} ${a.name} 선생님과 안 맞아 진도가 더딥니다. ${b.name} 선생님으로 옮겨 볼까요?"\n\n${SKILLS[d.k].n} 담당: ${a.name} (안 맞음) → ${b.name} (${CU.fn[v]})`; },
   ch: (s, d) => [{ t: '바꾼다', f: s => { const x = s.people[d.x]; if (x && x.co && x.co.ta) x.co.ta[d.k] = d.b; return `${x.name}의 ${SKILLS[d.k].n} 담당이 ${josa(s.people[d.b].name, '으로')} 바뀌었다.`; } }, { t: '그대로 둔다', f: () => '' }],
 });
 
@@ -313,7 +319,7 @@ function cuJoin(s, t) { const a = AG[t.ag]; if (!CU.on || !a || !wcoOn(s) || !tp
 // 제자와의 상성: 번호 (0 잘 맞음 … 4) · 아직 모르면 -1 · 매니저가 짜지 않은 사이면 null
 function cuStuFit(s, t, id, M) {
   const o = acStu(s, t, id), k = stK(t); if (!o || !o.r.ta || o.r.ta[k] !== 'me') return null;
-  const m = (o.r.td || {}).me || 0; return cuKnow(cuMgrOf(M || cuWMc(s, AG[t.ag]), id), id, 'me', m) ? cuPair(s, { id, tr: o.r.tr }, { id: 'me', tr: me(s).trait }, m) : -1;
+  const m = (o.r.tdm || {}).me || 0; return cuKnow(cuMgrOf(M || cuWMc(s, AG[t.ag]), id), id, 'me', m) ? cuPair(s, { id, tr: o.r.tr }, { id: 'me', tr: me(s).trait }, m) : -1;
 }
 function cuStuTx(s, t, id, M) { const v = cuStuFit(s, t, id, M); return v == null ? '' : ` · 상성 ${v < 0 ? '?' : CU.fn[v]}`; }
 E({
@@ -344,7 +350,7 @@ function cuMeMonth(s, t) {
   for (const k of t.cu) { const f = cuWF(s, { q: t, id: 'me', tr: p.trait }, k); n += f <= CU.f[4] ? CU.st[1] : f < 1 ? CU.st[0] : 0; }
   if (n) addStress(s, n);
   if (hasQ(s, 'cu_fit')) return;
-  for (const k in t.ta) { const id = t.ta[k], r = s.w.P[id]; if (r && (t.td || {})[id] > CU.td[0] && cuFt(p.trait, r.tr) === 0 && !(t.fe || []).includes(id)) { (t.fe = t.fe || []).push(id); queueEv(s, 'cu_fit', 0, { id, k, ag: a.id }); break; } }
+  for (const k in t.ta) { const id = t.ta[k], r = s.w.P[id]; if (r && (t.tdm || {})[id] > CU.td[0] && cuFt(p.trait, r.tr) === 0 && !(t.fe || []).includes(id)) { (t.fe = t.fe || []).push(id); queueEv(s, 'cu_fit', 0, { id, k, ag: a.id }); break; } }
 }
 const CU_SAY = {
   perfect: '짚어 준 데를 바로 고쳐 오네요. 기준대로 따라오는 사람은 오랜만이에요.', ambition: '욕심이 눈에 보여서 좋아요. 이 속도면 맨 앞자리도 노려 볼 만해요.', kind: '오늘 정말 잘 따라와 줬어요. 호흡이 잘 맞아서 가르치는 저도 즐거워요.',
@@ -375,7 +381,7 @@ function cuRqAdd(s, t, k) {
   c[c.indexOf(o)] = k; t.cu = c.sort((a, b) => ks.indexOf(a) - ks.indexOf(b)); cuRqKeep(s, t);
 }
 function cuRqKeep(s, t) { t.cm = 'me'; t.cmT = s.t + 12; const a = AG[t.ag]; cuWOne(s, a, s.tp.L.filter(r => r.ag === a.id), true); TP_LN = null; }
-function cuRqFit(s, a, t, x) { const M = cuMgrOf(cuWMc(s, a), 'me'), m = (t.td || {})[x.id]; return cuKnow(M, 'me', x.id, m) ? `상성 ${CU.fn[cuPair(s, { id: 'me', tr: me(s).trait }, x, m)]} · ` : ''; }
+function cuRqFit(s, a, t, x) { const M = cuMgrOf(cuWMc(s, a), 'me'), m = (t.tdm || {})[x.id]; return cuKnow(M, 'me', x.id, m) ? `상성 ${CU.fn[cuPair(s, { id: 'me', tr: me(s).trait }, x, m)]} · ` : ''; }
 function cuRqT(s, t, k) { const a = AG[t.ag], T = cuWTr(s, a, [k])[k] || []; return T.filter(x => x.id !== t.ta[k] && s.w.P[x.id]).sort((x, y) => y.tl - x.tl); }
 E({
   id: 'cu_req', cat: '레슨', title: '커리큘럼 면담', tag: 'career', bg: 'meeting',
@@ -403,7 +409,7 @@ E({
 function cuMeRow(s, id) {
   const t = id === 'idol' || id === 'actor' ? s.tracks[id] : null, a = t && AG[t.ag]; if (!a || !t.cu || !t.ta || !wcoOn(s) || cuMeT(s, a) !== t) return '';
   const M = cuWMc(s, a), m = cuMeMgr(s, a, 'me'), p = me(s), left = (t.rq || 0) - s.t, nm = i => s.people[i] ? `<button type="button" class="lk" data-pinfo="${U.esc(i)}">${U.esc(s.people[i].name)}</button>` : U.esc((s.w.P[i] || {}).n || '');
-  const R = [...new Set(t.cu)].map(k => { const i = t.ta[k], r = i && s.w.P[i]; return `<tr><td>${SKILLS[k].n}</td><td>${cuN(t.cu, k)}칸</td><td>${r ? nm(i) : '<span class="muted">트레이너 없음</span>'}</td><td>${r ? cuFitTx(s, cuMgrOf(M, 'me'), { id: 'me', tr: p.trait }, { id: i, tr: r.tr }, (t.td || {})[i]) : ''}</td></tr>`; }).join('');
+  const R = [...new Set(t.cu)].map(k => { const i = t.ta[k], r = i && s.w.P[i]; return `<tr><td>${SKILLS[k].n}</td><td>${cuN(t.cu, k)}칸</td><td>${r ? nm(i) : '<span class="muted">트레이너 없음</span>'}</td><td>${r ? cuFitTx(s, cuMgrOf(M, 'me'), { id: 'me', tr: p.trait }, { id: i, tr: r.tr }, (t.tdm || {})[i]) : ''}</td></tr>`; }).join('');
   return `<div class="sec-h">🗒️ 커리큘럼${m ? ` <span class="n">트레이닝 매니저 ${U.esc(m.name)}</span>` : ''}</div><div class="cu-me">${t.cu.map(k => `<span class="cu-b">${SKILLS[k].n}</span>`).join('')}</div><table class="list cu-ml"><tr><th>배우는 것</th><th>칸</th><th>담당</th><th>상성</th></tr>${R}</table>`
     + actRow({ emo: '🙋', t: '커리큘럼 변경 요청', h: '', ok: !!m && left <= 0 && !s.army && !hasQ(s, 'cu_req'), why: left > 0 ? `${left}달 뒤에 다시 할 수 있다` : '지금은 할 수 없다', btn: '면담', run: s => { fireEvent(s, 'cu_req', { ag: a.id }); return ''; } });
 }

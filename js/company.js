@@ -1983,9 +1983,9 @@ function coRelease(s, x) {
 // ───── 그룹 만들기 ─────
 function coBandMissing(ids, s) { const have = new Set(ids.map(id => s.people[id].co.part)); return BAND_NEED.filter(k => !have.has(k)); }
 function coMakeWhy(s, kind) {
-  const t = coT(s), f = coFOfKind(kind), k = coTier(t, f), n = coTrainees(s, kind).length;
+  const t = coT(s), f = coFOfKind(kind), k = coTier(t, f), n = coTrDeb(s, kind).length, au = f === 'music' && auMineOn(s) ? 1 : 0; // v404: 데뷔 오디션에서 나올 그룹의 자리 하나 (audition.js)
   if (hasQ(s, 'co_make') || hasQ(s, 'co_sig') || hasQ(s, 'co_vav')) return kind === 'vt' ? '기수를 데뷔시키는 중' : '그룹을 만드는 중';
-  if (coGroupsF(t, f).filter(g => !g.proj).length >= coGrpCap(t, f)) return `${coSizeN(t, f)}는 ${kind === 'vt' ? '활동하는 기수를' : '그룹을'} ${coGrpCap(t, f)}${kind === 'vt' ? '개' : '팀'}까지 둔다`;
+  if (coGroupsF(t, f).filter(g => !g.proj).length + au >= coGrpCap(t, f)) return `${coSizeN(t, f)}는 ${kind === 'vt' ? '활동하는 기수를' : '그룹을'} ${coGrpCap(t, f)}${kind === 'vt' ? '개' : '팀'}까지 둔다${au ? ' (데뷔 오디션에서 나올 그룹 하나 포함)' : ''}`;
   if (kind === 'band') { if (coBandMissing(coT(s).tr.filter(id => s.people[id] && s.people[id].co && s.people[id].co.kind === 'band'), s).length) return '보컬·기타·베이스·드럼 연습생이 모두 있어야 한다'; return ''; }
   if (kind === 'vt') return n < 2 ? '버츄얼 아이돌 연습생이 두 명 이상 있어야 한다 (솔로 데뷔는 안 된다)' : '';
   return n < 1 ? '아이돌 연습생이 있어야 한다' : '';
@@ -1995,15 +1995,15 @@ function coNextGen(t) { return ((t.gen || {}).vidol || 0) + 1; }
 E({
   id: 'co_make', cat: '그룹 만들기', tag: 'career',
   // v177: 고른 인원수를 표 위에 ('고른 멤버 7/9명'), 트레이너 추천은 따로 줄로 (그 줄로도 정렬)
-  tbl: (s, d) => { const T = coRecCol(s, coPplTbl(s, coTrainees(s, d.kind), d.kind, true, d.ids || []), d.kind); T.cnt = d.kind === 'band' ? { n: '고른 멤버', min: 4, max: 6 } : d.kind === 'vt' ? { n: '고른 멤버', min: 2, max: 6 } : { n: '고른 멤버', min: 1, max: 9 }; return T; },
+  tbl: (s, d) => { const T = coRecCol(s, coPplTbl(s, coTrDeb(s, d.kind), d.kind, true, d.ids || []), d.kind); T.cnt = d.kind === 'band' ? { n: '고른 멤버', min: 4, max: 6 } : d.kind === 'vt' ? { n: '고른 멤버', min: 2, max: 6 } : { n: '고른 멤버', min: 1, max: 9 }; return T; },
   title: (s, d) => d.kind === 'band' ? '밴드 만들기' : d.kind === 'vt' ? `${coNextGen(coT(s))}기 데뷔조 편성` : '데뷔조 편성',
   cond: s => coOn(s),
   init(s, d) { if (d.name) return; d.name = d.kind === 'vt' ? `${coNextGen(coT(s))}기` : newGroupName(s, 0); if (d.kind !== 'band') d.fandom = U.pick(FANDOM_NAMES); },
   text: (s, d) => d.kind === 'band' ? '데뷔시킬 밴드 멤버를 체크하자. 보컬·기타·베이스·드럼이 꼭 있어야 한다 (4~6명).' : d.kind === 'vt' ? '같은 기수로 데뷔시킬 연습생을 체크하자 (2~6명). RP 이름은 회사가 지어 준다.' : '데뷔시킬 멤버를 체크하자 (1~9명, 한 명이면 솔로 데뷔). 포지션은 실력에 맞게 정해진다.',
-  form: (s, d) => [{ k: 'name', label: d.kind === 'band' ? '밴드 이름' : d.kind === 'vt' ? '기수 이름' : '그룹 이름', value: d.name, max: 16 }].concat(d.kind === 'band' ? [] : [{ k: 'fandom', label: '팬덤 이름', value: d.fandom, max: 12 }], coTrainees(s, d.kind).map(x => ({ k: x.id, type: 'check', on: (d.ids || []).includes(x.id), label: coCandLabel(s, x), sub: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월` }))),
+  form: (s, d) => [{ k: 'name', label: d.kind === 'band' ? '밴드 이름' : d.kind === 'vt' ? '기수 이름' : '그룹 이름', value: d.name, max: 16 }].concat(d.kind === 'band' ? [] : [{ k: 'fandom', label: '팬덤 이름', value: d.fandom, max: 12 }], coTrDeb(s, d.kind).map(x => ({ k: x.id, type: 'check', on: (d.ids || []).includes(x.id), label: coCandLabel(s, x), sub: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월` }))),
   cancel: () => '',
   submit(s, d, v) {
-    const t = coT(s), name = (v.name || '').trim(), fandom = (v.fandom || '').trim(), ids = coTrainees(s, d.kind).map(x => x.id).filter(id => v[id] && v[id] !== 'false');
+    const t = coT(s), name = (v.name || '').trim(), fandom = (v.fandom || '').trim(), ids = coTrDeb(s, d.kind).map(x => x.id).filter(id => v[id] && v[id] !== 'false');
     if (!name) return { err: '이름을 적어 주세요' };
     if (d.kind !== 'band' && !fandom) return { err: '팬덤 이름을 적어 주세요' };
     if (d.kind === 'band') { if (ids.length < 4 || ids.length > 6) return { err: '밴드는 4~6명이에요' }; const miss = coBandMissing(ids, s); if (miss.length) return { err: `${miss.map(partN).join('·')} 파트가 없어요` }; }
@@ -2879,7 +2879,7 @@ function coAlbum(s, g, o) {
   if (o.due) { coOut(t, o.due, '앨범 제작비', gf); g.debt += o.due; }
   if (debut && t.hire && !g.proj) t.hire.deb = (t.hire.deb || 0) + 1;
   if (!debut && !g.proj && gf === 'music') coTdAdd(s, t, gf, 'cb'); // v358: 내 경영 성향 기록 (컴백)
-  if (debut) { g.debuted = true; g.debutT = s.t; g.debutY = calY(s); g.f.kr += Math.round(tierDebF(tier, band) * debFanM(coPA(s, g))) + (band ? U.int(100, 800) : U.int(300, 2000)); } // v376: 멤버의 외모 · 스타성 · 영재 (music.js debFanM) // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (music.js TIER_DEB_F — 예전 등급×3천 · 밴드 등급×1천)
+  if (debut) { g.debuted = true; g.debutT = s.t; g.debutY = calY(s); g.f.kr += Math.round(tierDebF(tier, band) * debFanM(coPA(s, g))) + (band ? U.int(100, 800) : U.int(300, 2000)) + auAfTake(s, coPA(s, g)); } // v404: 방송으로 얻은 이름값의 절반 (audition.js) · v376: 멤버의 외모 · 스타성 · 영재 (music.js debFanM) // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (music.js TIER_DEB_F — 예전 등급×3천 · 밴드 등급×1천)
   const yrs = (s.t - g.debutT) / 12;
   const tired = Math.min(IDOL_CURVE.max, Math.max(0, yrs - 3) * IDOL_CURVE.rate), rookie = yrs < 1 ? IDOL_CURVE.rookie : 0;
   // 컨셉 궁합 (v97): 멤버들의 재능 · 나이 · 랩 (밴드는 보컬의 랩)
@@ -5867,7 +5867,7 @@ function ceoVis(s, x, exact, V) {
 function ceoLooks(x) { return ['부족', '보통', '괜찮음', '뛰어남', '타고남'].indexOf(talentWord(x.tal.looks)) + U.fl(0, 3); }
 // 데뷔 멤버: 보이는 실력으로 그룹 실력이 가장 높은 4~7명 (한 명씩 더해 보고, 빼 본다)
 function ceoBestSet(s, kind, f) {
-  const L = coTrainees(s, kind).filter(x => !f || (x.co.f || coXF(x)) === f), min = kind === 'vt' ? 3 : 4; if (L.length < min) return null;
+  const L = coTrDeb(s, kind).filter(x => !f || (x.co.f || coXF(x)) === f), min = kind === 'vt' ? 3 : 4; if (L.length < min) return null;
   let ids = L.slice().sort((a, b) => ceoVis(s, b, true) - ceoVis(s, a, true)).slice(0, min).map(x => x.id), pw = coTryPower(s, kind, ids);
   for (let n = 0; n < 3; n++) { let best = null, bp = pw; for (const x of L) if (!ids.includes(x.id)) { const p = coTryPower(s, kind, ids.concat([x.id])); if (p > bp + 0.3) { bp = p; best = x.id; } } if (!best) break; ids.push(best); pw = bp; }
   for (const id of ids.slice()) { if (ids.length <= min) break; const o = ids.filter(y => y !== id), p = coTryPower(s, kind, o); if (p > pw + 0.3) { ids = o; pw = p; } }
@@ -5938,7 +5938,7 @@ function ceoChoose(s, t, f, C) {
     const vals = {}; for (const x of ev.form(s, d)) if (x.type !== 'check' && x.k) vals[x.k] = x.value;
     let ids = d.ids && d.ids.length ? d.ids : null;
     if (!ids && d.kind === 'band') { const L = coTrainees(s, 'band'); ids = []; for (const k of BAND_NEED) { const x = L.find(y => y.co.part === k && !ids.includes(y.id)); if (x) ids.push(x.id); } }
-    if (!ids) { const B = sm ? ceoBestSet(s, d.kind, f) : null; ids = B ? B.ids : U.shuffle(coTrainees(s, d.kind)).slice(0, d.kind === 'vt' ? U.int(3, 5) : U.int(4, 7)).map(x => x.id); }
+    if (!ids) { const B = sm ? ceoBestSet(s, d.kind, f) : null; ids = B ? B.ids : U.shuffle(coTrDeb(s, d.kind)).slice(0, d.kind === 'vt' ? U.int(3, 5) : U.int(4, 7)).map(x => x.id); }
     ids.forEach(i => vals[i] = true);
     ceoSubmit(s, vals); return;
   }
@@ -6183,7 +6183,8 @@ function ceoDmM(s, t, f, C) {
   return dv(ceoTd(s, C)) / coTdDmAvg(s, dv);
 }
 function ceoDebut(s, t, f, kind, C, sm) {
-  const L = coTrainees(s, kind), min = kind === 'vt' ? 3 : 4;
+  if (kind === 'idol' && auMineY(s)) return false; // v404: 데뷔 오디션을 하는 해에는 다른 아이돌을 데뷔시키지 않는다 (업계 기획사와 같게)
+  const L = coTrDeb(s, kind), min = kind === 'vt' ? 3 : 4;
   if (L.length < min) return false;
   const dm = ceoDmM(s, t, f, C);
   let ids;
@@ -6418,7 +6419,7 @@ function hireMake(s, d) {
     //   v366: 그 회사 연습생은 모두 데려온다 (등급별 인원으로 자르지 않는다). 모자라면 예전 인원까지만 오디션으로
     //   v389: 돌려준 뒤 그 회사에 남은 연습생 (진짜 사람 — npc.js tpRetOk)도 그 사람 그대로 (tpPerson)
     const own = ag && tpOn(s) ? U.shuffle(s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && tpRetOk(s, r))) : [], am = {};
-    const cu0 = {}; for (const r of own) { am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30))); if (r.cu) cu0[r.id] = { cu: r.cu, ta: r.ta, td: r.td }; if (r.ep) (cu0[r.id] = cu0[r.id] || {}).ep = r.ep; } // v402: 커리큘럼 · 담당과 함께한 달도 그대로
+    const cu0 = {}; for (const r of own) { am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30))); if (r.cu) cu0[r.id] = { cu: r.cu, ta: r.ta, tdm: r.tdm }; if (r.ep) (cu0[r.id] = cu0[r.id] || {}).ep = r.ep; } // v402: 커리큘럼 · 담당과 함께한 달도 그대로
     const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(want > own.length ? tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`) : []);
     tpTake(s, TR.map(x => x.id));
     for (const x of TR) { const m = am[x.id] || U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * Math.min(m, 30); delete x.co.re; delete x.co.rv; Object.assign(x.co, cu0[x.id]); t.tr.push(x.id); } // v386: 심사 기록 (지원자일 때만)
@@ -6648,7 +6649,7 @@ function hireTrBack(s, t) {
     if (x.alive === false || !x.co || x.co.role === 'cand' || x.co.kind === 'vt') continue;
     const g = G.find(z => z.members.includes(x.id)), band = x.co.kind === 'band' || !!(g && g.kind === 'band');
     const r = tpFromP(s, x, band ? 'band' : 'idol', band ? null : ag, x.co.since != null ? x.co.since : s.t, band ? x.co.part || null : null);
-    cuDel(r); if (r.ag && x.co.cu) Object.assign(r, { cu: x.co.cu, ta: x.co.ta || {}, td: x.co.td || {} }); if (r.ag && x.co.ep) r.ep = x.co.ep; else delete r.ep; // v402 · v403
+    cuDel(r); if (r.ag && x.co.cu) Object.assign(r, { cu: x.co.cu, ta: x.co.ta || {}, tdm: x.co.tdm || {} }); if (r.ag && x.co.ep) r.ep = x.co.ep; else delete r.ep; // v402 · v403
     x.co = null; x.job = band ? '밴드 지망생' : '연습생';
   }
 }

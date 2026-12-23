@@ -2679,3 +2679,6 @@ button.mkc-r:hover { border-color: var(--violet); }
 .cu-f { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.14); } .cu-f.f0 { background: #1f9d6b; color: #fff; } .cu-f.f1 { background: rgba(31,157,107,.45); } .cu-f.f3 { background: rgba(255,154,154,.3); } .cu-f.f4 { background: #d64545; color: #fff; } .cu-f.q { opacity: .6; }
 @media (max-width: 760px) { .cbp-t.cu-t { min-width: 860px; } }
 .cu-me { margin: 0 0 8px; } .cu-ml td, .cu-ml th { text-align: left; } .cu-ml .lk { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* v404: 오디션 프로그램 순위표 (audition.js) */
+.au-tbl .au-u { color: #1f9d6b; font-weight: 700; } .au-tbl .au-d { color: #d65a5a; font-weight: 700; } .au-tbl .ev-tbl tbody tr { cursor: default; } .au-tbl .ev-tbl tbody tr[data-srp] { cursor: pointer; } .au-tbl .ev-tbl th { cursor: default; }
+.tbl-wrap.au-tbl { max-height: none; } .au-tbl .ev-tbl th { padding: 5px var(--sp-3); } .au-tbl .ev-tbl td { padding: 3px var(--sp-3); }

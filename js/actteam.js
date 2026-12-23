@@ -59,7 +59,7 @@ function acDebut(s) {
 // 연습생 r이 그 소속사의 신인 배우로 데뷔한다 (이름 · 재능 · 특기 그대로)
 function acDeb1(s, r) {
   const a = AG[r.ag];
-  tpGone(s, r); const w = tpToW(s, r); if (r.cu) Object.assign(w, { cu: r.cu, ta: r.ta, td: r.td }); /* v402: 신인 배우도 커리큘럼 대상 — 담당과 함께한 달이 이어진다 */ tpDebP(s, r, 'actor'); if (typeof schDebut === 'function') schDebut(s, r);
+  tpGone(s, r); const w = tpToW(s, r); if (r.cu) Object.assign(w, { cu: r.cu, ta: r.ta, tdm: r.tdm }); /* v402: 신인 배우도 커리큘럼 대상 — 담당과 함께한 달이 이어진다 */ tpDebP(s, r, 'actor'); if (typeof schDebut === 'function') schDebut(s, r);
   s.tp.L = s.tp.L.filter(x => x !== r); delete w.st; delete w.ly;
   wcoAc(s, a.n, 1);
   return npcMake(s, 'actor', true, { n: r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(npcWdLv(w, npcWdKs('actor'), 'actor', s), 1, 100)), ag: a.n, pi: [r.id] });

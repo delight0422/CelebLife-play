@@ -1811,6 +1811,7 @@ function tick(s) {
   // v284: 연습생 풀의 지망생이 보이지 않게 자란다 (npc.js — 풀을 쓰기 시작한 저장만)
   // v285: 이제 모든 저장에 풀이 있다. 풀에서 오류가 나도 그달의 다른 일(회사 문 닫기 · 자동 행동 등)은 이어서 하게 따로 감싼다 (켄고 검수)
   if (typeof tpMonth === 'function') { try { tpMonth(s); } catch (e) { console.warn('연습생 풀의 한 달을 건너뛴다', e); } }
+  if (typeof auMonth === 'function') { try { auMonth(s); } catch (e) { console.warn('오디션 프로그램의 한 달을 건너뛴다', e); } } // v404 (audition.js)
   // v300: 학교 (school.js — 없으면 세우고, 3월마다 선생님을 챙긴다). 풀과 같이 따로 감싼다
   if (typeof schMonth === 'function') { try { schMonth(s); } catch (e) { console.warn('학교의 한 달을 건너뛴다', e); } }
   //   v311: 세계의 아이인 채로 진짜 사람이 된 친구는 그달 풀 기록대로 (school.js kidFrSync)
@@ -2584,6 +2585,7 @@ function migrate(s) {
   // v153: 컴백 회의 · 타이틀곡 고르기 창이 기획 창으로 바뀌었다 (줄 서 있던 것 · 떠 있던 것을 옮긴다)
   for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) if (q.id === 'co_cb' || q.id === 'co_song') { q.id = 'co_plan'; q.d = { gid: q.d && q.d.gid, debut: !!(q.d && q.d.debut) }; }
   if (!s.pfRen) { pfRename(s); s.pfRen = 1; }
+  cuMig(s); // v404 (curri.js)
   rvMig(s); // v400: 직원 점수를 프리랜서 평판과 떼고 계약 기간을 없앤다 (review.js)
   { const t = s.tracks && s.tracks.marketer; if (t && t.tier === 4 && t.lead == null) { t.tier = 3; t.lead = t.st === 'active'; t.everLead = true; } } // v392: 마케팅 팀장이 등급에서 직급으로 (lead.js)
   // v151: 지명을 실제 이름으로 (수원 → 수원시 장안구)

@@ -1923,10 +1923,12 @@ NEGO.idol = {
   what: d => d.k2 === 'solo' ? '솔로 연습생 계약이다. 혼자 설 실력이 되면 회사가 데뷔를 정하고, 그대로 솔로 전속 계약으로 이어진다.' : `${d.k2 === 'band' ? '밴드 ' : ''}연습생 계약이다. 데뷔하면 그대로 ${d.k2 === 'band' ? '밴드' : '그룹'} 전속 계약으로 이어진다.`,
   block: s => agencyContract(s) ? contractWhy(s) : '',
   sign: (s, d) => startTrainee(s, d.ag, { kind: d.k2, part: d.part, months: d.months, cut: d.cut, stype: d.stype }),
-  refuse: (s, d) => `${d.agN} 연습생 제안을 거절했다.`,
+  refuse: (s, d) => { auBack(s, d); return `${d.agN} 연습생 제안을 거절했다.`; }, // v404: 경연대회 뒤 여러 곳에서 연락이 왔으면 남은 곳에서 다시 고른다 (audition.js)
+  lost: (s, d) => { auBack(s, d); return `${d.agN}에서 계약 이야기를 없던 일로 하자고 했다.` + fx(s, { stress: 5 }); },
 };
 function quitTrainee(s, why) {
   const t = s.tracks.idol;
+  if (why !== '회사 폐업') auMaBack(s, t.ag); // v404: 방송에 나가 있는 동기는 그 회사에 남는다 (audition.js)
   for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
   t.st = 'ended'; t.endNote = `${t.agN} 연습생 (${why})`; t.hist.push(t.endNote);
 }
@@ -2075,7 +2077,7 @@ CAREERS.idol = {
     R.push(['고정 일정', t.st === 'trainee' ? `연습시간 ${age(s) < 19 ? 1 : 2}칸 (18세까지 1칸, 19세부터 2칸)` : `그룹 일정 ${t.promo > 0 ? 2 : 1}칸 (평소 1칸, 활동기 2칸)`]);
     if (t.debt > 0) R.push([t.st === 'trainee' ? '쌓인 트레이닝 비용' : '갚을 비용', `${fmtWon(t.debt)} (데뷔한 뒤 번 돈에서 먼저 갚는다)`]);
     if (t.st === 'trainee') {
-      R.push(['최근 평가', `${t.rank || '-'}위 (${t.pool}명 중)${t.team ? ' · 데뷔조' : ''}`]);
+      R.push(['최근 평가', `${t.rank || '-'}위 (${t.pool}명 중)${t.team ? ' · 데뷔조' : ''}`], ...auMeRow(s));
       const mates = people(s, x => x.rel === '동기' && x.trainee === t.ag);
       if (mates.length) R.push({ h: '연습생 동기', items: mates.map(x => ({ who: x.id, t: x.name, sub: `${x.g === '여' ? '여' : '남'} · ${pAge(s, x)}세 · ${relWord(x)}${soulTag(x)}` })) });
     } else if (t.st === 'active') {
@@ -2140,19 +2142,20 @@ function idolTraineeMonth(s, t) {
   // 월말평가는 매달 보지만, 보여 주는 순위와 데뷔조 선발은 3개월 평균 순위로 한다
   const rk = U.clamp(Math.round(t.pool * (1 - U.sig((mine - mean) / 5))) + 1, 1, t.pool);
   t.rks = (t.rks || []).concat(rk).slice(-3);
+  const au = auMe(s); // v404: 방송에 나가는 동안에는 데뷔조 · 솔로 이야기 · 계약 이야기가 없다 (audition.js)
   if (t.months % 3 === 0) {
     t.rank = Math.round(t.rks.reduce((a, x) => a + x, 0) / t.rks.length);
     addRes(s, `${t.agN} 월말평가 3개월 평균 ${t.rank}위 (${t.pool}명 중).`);
     // 데뷔조 마지막 한 자리를 놓쳤으면(v157) 다음 데뷔조 1순위
-    if (t.kind !== 'solo' && !t.team && t.months >= 9 && (t.kind === 'band' || age(s) >= 15) && (t.rank <= Math.max(6, t.pool * 0.35) || t.seatLost) && !married(s) && U.chance((t.seatLost ? 0.9 : 0.45) * idolTeamMul(s, t) * tqMeTeam(s, t)) && !hasQ(s, 'idol_team')) queueEv(s, 'idol_team', 0); // v403: 월말평가 통과 기록 (monthly.js)
+    if (!au && auHostY(s) !== t.ag && t.kind !== 'solo' && !t.team && t.months >= 9 && (t.kind === 'band' || age(s) >= 15) && (t.rank <= Math.max(6, t.pool * 0.35) || t.seatLost) && !married(s) && U.chance((t.seatLost ? 0.9 : 0.45) * idolTeamMul(s, t) * tqMeTeam(s, t)) && !hasQ(s, 'idol_team')) queueEv(s, 'idol_team', 0); // v403: 월말평가 통과 기록 (monthly.js)
     // v222: 솔로 연습생은 데뷔조가 없다. 혼자 설 실력이 되고(soloTrReady) 평가가 상위권이면 회사가 솔로 데뷔를 정한다. 가끔은 그룹 데뷔조 자리를 권한다
-    if (t.kind === 'solo' && age(s) >= 15) {
+    if (!au && t.kind === 'solo' && age(s) >= 15) {
       if (t.months >= 6 && soloTrReady(s, t, t.stype) && t.rank <= Math.max(6, t.pool * 0.4)) { if (U.chance(0.6) && !hasQ(s, 'solo_trdebut')) queueEv(s, 'solo_trdebut', 0); }
       // v223: 그룹 제안은 외모가 좋은데(65부터) 솔로 데뷔가 오래(18달 넘게) 미뤄졌을 때만. 외모가 좋을수록 잘 온다
       else if (t.months >= SOLO_GRP_M && age(s) <= 22 && !married(s) && !(t.grpAsk > s.t) && me(s).tal.looks >= SOLO_GRP_LOOKS && U.chance((0.06 + (me(s).tal.looks - SOLO_GRP_LOOKS) * 0.004) * idolTeamMul(s, t)) && !hasQ(s, 'solo_togroup')) queueEv(s, 'solo_togroup', 0);
     }
     // 아이돌 연습생이 오래 데뷔조에 못 들었는데 혼자 설 실력은 되면, 회사가 솔로 데뷔를 권한다 (스무 살이 넘으면 더 자주)
-    if (t.kind === 'idol' && !t.team && t.months >= 18 && age(s) >= 17 && !(t.soloAsk > s.t) && !hasQ(s, 'idol_team') && !hasQ(s, 'idol_tosolo') && soloTrReady(s, t, bestSoloType(s)) && U.chance(age(s) >= 20 ? 0.3 : 0.12)) queueEv(s, 'idol_tosolo', 0);
+    if (!au && t.kind === 'idol' && !t.team && t.months >= 18 && age(s) >= 17 && !(t.soloAsk > s.t) && !hasQ(s, 'idol_team') && !hasQ(s, 'idol_tosolo') && soloTrReady(s, t, bestSoloType(s)) && U.chance(age(s) >= 20 ? 0.3 : 0.12)) queueEv(s, 'idol_tosolo', 0);
   }
   if (t.team) {
     t.prep++;
@@ -2167,10 +2170,9 @@ function idolTraineeMonth(s, t) {
     return;
   }
   // 연습생 계약(첫 계약은 17세까지, 그 뒤로는 1년씩)이 끝나면 회사가 연장하거나 내보낸다. 오래 하위권이거나 나이가 차면 중간에 내보내기도 한다
+  if (au) return;
   if (t.months >= t.cEnd) queueEv(s, 'idol_renew', 0);
   else if ((t.months >= 24 && t.rank > t.pool * 0.7 && U.chance(0.03 * idolYouth(age(s)))) || (age(s) >= (t.kind === 'solo' ? 33 : 25) && U.chance(0.12)) || (t.fails >= 2 && t.months >= 30 && U.chance(0.06 * idolYouth(age(s))))) queueEv(s, 'idol_cut', 0);
-  // 서바이벌 출연은 회사가 정해서 알려 준다
-  if (t.kind !== 'band' && t.kind !== 'solo' && !t.surv && t.months >= 6 && U.chance(0.015)) { t.surv = true; queueEv(s, 'idol_surv', 0); }
 }
 function idolActiveMonth(s, t) {
   t.months++;
@@ -2783,10 +2785,11 @@ function newGroupName(s, size) {
 function idolPpl(s, g) { return [me(s)].concat(g.members.filter(id => !gHz(g, id)).map(id => s.people[id]).filter(Boolean)); }
 // 그룹 나이에 맞지 않는 컨셉(반토막 나는 것)는 대표 컨셉으로, 대표 컨셉도 안 맞으면 맞는 것 중에서 고른다 (v97)
 function fitConcept(s, g, c) { const P = idolPpl(s, g); return cAgeOK(s, P, c, 1) ? c : cAgeOK(s, P, g.sig, 1) ? g.sig : U.pick(TRENDS.filter(x => cAgeOK(s, P, x, 1))); }
-function makeGroup(s, t, surv) {
-  const ag = AG[t.ag], p = me(s);
-  const size = U.int(4, 7), ids = [];
-  for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag && n.g === p.g)) if (ids.length < size - 1 && U.chance(0.6)) ids.push(n.id);
+// v404 fix: 함께 데뷔 오디션에서 끝까지 남은 사람들 (audition.js — 그대로 멤버)
+function makeGroup(s, t, surv, fix) {
+  const ag = AG[t.ag], p = me(s), F = (fix || []).filter(id => s.people[id] && s.people[id].alive !== false);
+  const size = F.length ? F.length + 1 : U.int(4, 7), ids = F.slice();
+  if (!F.length) for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag && n.g === p.g)) if (ids.length < size - 1 && U.chance(0.6)) ids.push(n.id);
   // v286: 나머지 멤버는 그 기획사 연습생 가운데 잘하는 사람 (npc.js tpTrPpl — 세계에 원래 있던 사람)
   //   v297: 실력은 그 회사에서 실제로 자란 그대로 (예전에는 예전 멤버와 같은 크기로 옮겼다). v298: 일본 기획사도 (모자라면 예전처럼 새로 만든다)
   if (typeof tpTrPpl === 'function') for (const x of tpTrPpl(s, ag, p.g, size - 1 - ids.length, age(s), { rel: '멤버', job: '아이돌', met: '같은 그룹 멤버' }, true)) ids.push(x.id);
@@ -2798,7 +2801,7 @@ function makeGroup(s, t, surv) {
   const all = [s.me].concat(ids);
   uniqNames(s, all); // 같은 그룹에 동명이인은 없다 (v163)
   const star = Math.round(all.reduce((a, id) => a + s.people[id].tal.star, 0) / all.length + U.normal(0, 6));
-  return { tw: surv ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: Math.round(tierDebF(ag.tier) * debFanM(all.map(id => s.people[id]))) + U.int(300, 2000) + (surv || 0) }; // v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (TIER_DEB_F — 예전 등급×3천) · v376: 멤버 (나 포함)의 외모 · 스타성 · 영재 (debFanM)
+  return { tw: surv || F.length ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: Math.round(tierDebF(ag.tier) * debFanM(all.map(id => s.people[id]))) + U.int(300, 2000) + (surv || 0) + auAfTake(s, ids.map(id => s.people[id])) }; // v404: 멤버가 방송으로 얻은 이름값의 절반 · v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (TIER_DEB_F — 예전 등급×3천) · v376: 멤버 (나 포함)의 외모 · 스타성 · 영재 (debFanM)
 }
 // 아이돌 곡 점수에 붙는 회사 몫 (v375: 회사 크기와 상관없이 같은 값 — 예전 소형 7 · 중형 9 · 대형 13. 회사 그룹의 밴드는 8 — 예전 등급×4)
 //   사용자 2026-12-18: "팬 1만 그룹이면 기획사랑 무관하게 똑같아야 되는 거 아냐? 기획사가 좋을수록 팬이 쉽게 늘거나 초기부터 팬이 많은 상태로 시작하는 건 이해하는데" → "곡 점수만 통일하고 대신 팬수/팬 느는 속도는 차등을 좀 많이 크게 주자"
@@ -2991,6 +2994,7 @@ E({
   text: (s, d) => { const t = s.tracks.idol; return d.why === 'rank' ? `데뷔조 중간 점검에서 내 이름이 빠졌다. 최근 평가가 ${t.rank}위로 밀렸다는 이유였다.\n\n다시 일반 연습생으로 돌아간다.` : `회사 사정으로 이번 ${t.kind === 'band' ? '밴드' : '그룹'} 데뷔 프로젝트가 통째로 무산됐다. 데뷔조가 흩어졌다.\n\n다시 일반 연습생으로 돌아간다.`; },
   ch: () => [{ t: '다시 시작한다', f: s => { const t = s.tracks.idol; t.team = false; t.prep = 0; t.fails = (t.fails || 0) + 1; milestone(s, `${age(s)}세에 데뷔 직전에 데뷔가 무산됐다.`); return '데뷔가 무산됐다. 다시 연습생으로 돌아갔다.' + fx(s, { stress: 6 * pm(s, 'loseStress') }); } }],
 });
+// v404: 달마다 1.5%로 오던 서바이벌은 해마다 열리는 오디션 프로그램 (audition.js)으로 바뀌었다. 아래 두 창은 이미 줄에 서 있던 것만
 const SURV_SHOWS = ['별의 계단', '데뷔 카운트다운', '라스트 스테이지', '스타트 라인', '아이돌 런웨이', '데뷔 티켓',
   '센터를 찾아라', '아홉 개의 의자', '꿈의 데뷔조', '스테이지 제로', '마지막 한 자리', '데뷔 직행열차'];
 // 서바이벌 출연은 회사가 정해서 연습생에게 알려 준다
@@ -3026,7 +3030,7 @@ E({
 E({
   id: 'idol_debut', cat: '데뷔', title: '드디어 데뷔', tag: 'career', keepPop: true,
   cond: s => s.tracks.idol.st === 'trainee',
-  init(s, d) { d.g = makeGroup(s, s.tracks.idol, d.surv); d.c = fitConcept(s, d.g, U.chance(0.6) ? s.trend : d.g.sig); },
+  init(s, d) { d.g = makeGroup(s, s.tracks.idol, d.surv, d.fix); if (d.audY) auGp(s, d.audY, d.g.name); d.c = fitConcept(s, d.g, U.chance(0.6) ? s.trend : d.g.sig); },
   text(s, d) {
     const t = s.tracks.idol, g = d.g;
     const lines = g.members.map(id => { const n = s.people[id]; return `· ${n.name} (${pAge(s, n)}세) ${g.pos[id]}${soulTag(n)}`; }).join('\n');
@@ -3040,6 +3044,7 @@ E({
       Object.assign(t, { st: 'active', g: d.g, pos: d.g.pos[s.me], months: 0, contract: t.gMonths || 84, promo: 0, nextCb: 99, cbCount: 0, flops: 0, yearBest: 0, firstPay: false, jpDebut: t.mkt === 'jp', usDebut: false });
       const main = t.mkt === 'jp' ? 'jp' : 'kr';
       t.g.f[main] = d.g.base + Math.round(s.fans[main] * 0.5);
+      auMaBack(s, t.ag); // v404
       for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
       milestone(s, `${age(s)}세에 「${d.g.name}」의 ${josa(d.g.pos[s.me].split(' · ')[0], '으로')} 데뷔했다.`);
       idolAlbStart(s, t, d.c, true, agSizeAuto(s, idolSzO(s, t, true))); // v154: 데뷔 앨범도 회사가 앨범 제작 틀로 만든다 (데뷔 준비 동안 해 둔 것) · v379: 데뷔 규모는 회사가 (정규 없음)

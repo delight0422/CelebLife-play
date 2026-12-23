@@ -342,7 +342,7 @@ E({
   },
 });
 // 같은 분야의 다른 트레이너 가운데 그 연습생과 가장 잘 맞는 사람 (매니저가 짜는 회사만)
-function tqSwap(s, d) { const t = s.tracks[d.j], a = AG[t.ag], o = acStu(s, t, d.id), k = stK(t); if (!o || !o.r.ta || o.r.ta[k] !== 'me' || !cuMeMgr(s, a, d.id)) return null; const e = { id: d.id, tr: o.r.tr }; return (cuWTr(s, a, [k])[k] || []).filter(x => x.id !== 'me').sort((x, y) => cuPair(s, e, x, (o.r.td || {})[x.id]) - cuPair(s, e, y, (o.r.td || {})[y.id]) || y.tl - x.tl)[0] || null; }
+function tqSwap(s, d) { const t = s.tracks[d.j], a = AG[t.ag], o = acStu(s, t, d.id), k = stK(t); if (!o || !o.r.ta || o.r.ta[k] !== 'me' || !cuMeMgr(s, a, d.id)) return null; const e = { id: d.id, tr: o.r.tr }; return (cuWTr(s, a, [k])[k] || []).filter(x => x.id !== 'me').sort((x, y) => cuPair(s, e, x, (o.r.tdm || {})[x.id]) - cuPair(s, e, y, (o.r.tdm || {})[y.id]) || y.tl - x.tl)[0] || null; }
 E({
   id: 'tq_clash', cat: '레슨', title: '어긋난 레슨', tag: 'career', bg: 'practice', cond: tqOk,
   text: (s, d) => { const n = s.people[d.id].name, f = cuStuFit(s, s.tracks[d.j], d.id); return `${d.j === 'acttrainer' ? `장면 연습 도중 ${josa(n, '이가')} 대본을 내려놓으며 굳은 얼굴로 말했다.\n\n"선생님 말씀대로만 하면 대사가 전부 남의 말처럼 들려요."` : `레슨 도중 ${josa(n, '이가')} 굳은 표정으로 멈춰 섰다.\n\n"선생님, 계속 틀렸다고만 하시니까 어떻게 해야 할지 모르겠어요."`}${f != null && f >= 0 ? `\n\n상성: ${CU.fn[f]}` : ''}`; },

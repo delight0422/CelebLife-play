@@ -3029,6 +3029,7 @@ function dictCareerHTML(s) {
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
         if (['agency', 'idol', 'trainer', 'actor', 'acttrainer'].includes(c.id) && typeof CU_SD !== 'undefined') h += dxBox('🗒️ 트레이닝 매니저와 커리큘럼', CU_SD); // v402 (curri.js)
         if (['agency', 'idol', 'trainer', 'actor', 'acttrainer'].includes(c.id) && typeof TQ_SD !== 'undefined') h += dxBox('📋 월말평가와 코칭', TQ_SD); // v403 (monthly.js)
+        if (['agency', 'idol', 'solo', 'trainer'].includes(c.id) && typeof AU_SD !== 'undefined') h += dxBox('📺 오디션 프로그램', AU_SD); // v404 (audition.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
