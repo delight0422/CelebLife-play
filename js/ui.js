@@ -1082,7 +1082,7 @@ function g2PplSub(s, x) {
   if (c.kind === 'cr' && x.yt) return `${mcnCrName(x)} · 구독자 ${fmtFans(x.yt.subs)}`;
   const ks = (c.job ? coStKs(x) : coSkillsOf(x)).slice().sort((a, k) => lv(x, k) - lv(x, a)).slice(0, c.job ? 2 : 3).map(k => `${SKILLS[k].n} ${lvi(x, k)}`);
   //   v387: 트레이너는 직업 바로 뒤에 그 분야 배우는 사람 수 (줄 끝은 잘리므로)
-  const tl = c.job === 'trainer' && !c.hdv && c.role !== 'cand' && typeof coTrLearnX === 'function' ? [`배우는 사람 ${coTrLearnX(s, coT(s), coStaffF(coT(s), x), x)}명`] : [];
+  const tl = c.job === 'trainer' && !c.hdv && c.role !== 'cand' && typeof coTrLearnX === 'function' ? [cuTrTx(s, coT(s), coStaffF(coT(s), x), x)] : [];
   return (c.job ? [coStaffN(x)] : []).concat(tl, ks, c.job === 'cast' && typeof coFdKs === 'function' && coFdKs(coStaffF(coT(s), x)) ? [coFdN(x)] : []).join(' · '); // v386: 캐스팅 디렉터는 끝에 담당 분야
 }
 // 사람 · 그룹 한 줄 (그룹은 얼굴을 겹쳐 한 줄로). pre = 아랫글 앞에 붙일 말 (데려오기 목록의 '지금 있는 방')
@@ -1262,7 +1262,7 @@ function g2TeamOpen(b, rid) { if (!S || !coOn(S)) return; UI.bld = b; UI.cb = { 
 function g2TeamHTML(s, t, c) {
   const R = c.rid ? coRoomById(t, c.b, c.rid) : null, w = g2BuildW(c), card = (v, ic, n, sub, on) => `<button type="button" class="bw-c${on ? ' off' : ''}" data-cbt="${v}"><em>${ic}</em><span class="rw-tx"><b>${U.esc(n)}</b><small>${U.esc(sub)}</small></span></button>`;
   const hd = R ? `<b>👔 ${U.esc(coRoomName(t, c.b, R))} · 팀 정하기</b>` : `<b>👔 사무실 · ${c.fl + 1}층 · ${w}칸</b><span class="bw-chip">${fmtWon(coRoomVal('office', w, 1))} · 매달 ${fmtWon(coRoomUpOf('office', w, 1))}</span><span class="bw-m">💰 자본금 <b>${fmtWon(coM(t, c.b))}</b></span>`;
-  const C = coOfficeTeams(s, t, c.b).map(o => { const L = coStaff(s, o.job, o.f), R0 = L.length === 1 && coRoomById(t, c.b, coSeatOf(L[0])); return card(`${o.job}|${o.f}`, G2_TEAM_IC[o.job] || '👔', o.n, `${L.length}명${R0 ? ` · 지금 ${coRoomName(t, c.b, R0)}` : ''}`, R && R.team === o.job && (!R.tf || R.tf === o.f)); });
+  const C = coOfficeTeams(s, t, c.b).map(o => { const L = coStaff(s, o.job, o.f).concat(o.job === 'trainer' ? coStaff(s, 'tmgr', o.f) : []), R0 = L.length === 1 && coRoomById(t, c.b, coSeatOf(L[0])); return card(`${o.job}|${o.f}`, G2_TEAM_IC[o.job] || '👔', o.n, `${L.length}명${R0 ? ` · 지금 ${coRoomName(t, c.b, R0)}` : ''}`, R && R.team === o.job && (!R.tf || R.tf === o.f)); });
   if (!R) C.push(card('', '⏳', '나중에 정하기', '팀 없는 사무실'));
   return `<div class="bw-hd">${hd}<button type="button" class="rw-x" data-close>✕</button></div><div class="bw-grid">${C.join('')}</div>`;
 }
@@ -1756,8 +1756,8 @@ const TR_BADGE = '<span class="trb">🔥 유행</span>';
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
 // v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
 //   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
-const CW_ROOM = [[/^co_cc_/, 'band'], [/^rv_keep|^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|rv_team|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
-function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|rv_(team|keep)|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
+const CW_ROOM = [[/^co_cc_/, 'band'], [/^rv_keep|^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^cu_(tab|rep|swap)|^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|rv_team|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
+function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|cu_(tab|rep|swap)$|rv_(team|keep)|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 // v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
 //   g2RoomFrom: 방 창에서 누른 일로 뜬 창이면 그 방 (S.uiOpen 'coroom:' — 창이 다 끝나면 그 방 창으로 돌아간다). 띠 사진은 그 방 (사진이 없는 방은 대표실)
 //   g2DarkOn: 방 창 · 팀 (증축) 창이 열려 있거나, 어두운 사건 창 (방에서 뜬 창도 어둡다)이 떠 있을 때 그 위에 뜬 작은 창 (사람 정보 · 확인)
@@ -3027,6 +3027,7 @@ function dictCareerHTML(s) {
         if ((c.id === 'solo' || c.id === 'band') && typeof MY_ALB_SD !== 'undefined') h += dxBox('💿 내가 직접 내는 앨범', MY_ALB_SD); // v378 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
+        if (['agency', 'idol', 'trainer', 'actor', 'acttrainer'].includes(c.id) && typeof CU_SD !== 'undefined') h += dxBox('🗒️ 트레이닝 매니저와 커리큘럼', CU_SD); // v402 (curri.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
@@ -3297,7 +3298,7 @@ function orgKidN(c, p) { const nm = p.replace(/^\S+\s/, ''); return c.replace(` 
 function orgGuess(s, n, job) {
   if (n.coT && coBase(n.coT)) return coBase(n.coT).n;
   if (n.trainee && AG[n.trainee] && !AG[n.trainee].off) return AG[n.trainee].n; // v354: 빈 자리 빼고
-  const m = (n.met || '').match(/^(.+?) (편집팀|연습생 동기|연습생 \(내 제자\)|신인 \(내 제자\)|A&R팀|선배|\d+기 데뷔 준비|합방|합작)$/);
+  const m = (n.met || '').match(/^(.+?) (편집팀|연습생 동기|연습생 \(내 제자\)|신인 \(내 제자\)|레슨 \(내 제자\)|A&R팀|선배|\d+기 데뷔 준비|합방|합작)$/);
   if (m) return m[1];
   if (['멤버', '전 멤버'].includes(n.rel)) { if (job === 'band') { const b = (s.tracks.band || {}).b; return b && b.name ? `밴드 「${b.name}」` : ''; } return (s.tracks.idol || {}).agN || ''; }
   return '';
@@ -3506,7 +3507,9 @@ function panelJob() {
   if (tab === 'act') return h + jobActTab(s, id);
   if (tab === 'apply') return h + jobApplyTab(s, id);
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
-  if (tab === 'org') return h + (co.length ? infoTable(co) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`) + cbHdRow(s, id) + pvHdRow(s, id); // v396: 본부장의 활동 계획표 · v397: 활동 방침
+  //   v402: 연습생 · 신인 배우의 커리큘럼 (curri.js)은 회사 줄 아래 · 팀 사람들 위에
+  const cu = tab === 'org' ? cuMeRow(s, id) : '';
+  if (tab === 'org') return h + (co.length ? (cu ? infoTable(co.filter(r => Array.isArray(r))) + cu + infoTable(co.filter(r => !Array.isArray(r))) : infoTable(co)) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`) + cbHdRow(s, id) + pvHdRow(s, id); // v396: 본부장의 활동 계획표 · v397: 활동 방침
   if (tab === 'stk') return h + jobStkTab(s);
   if (tab === 'car') return h + (id === 'anr' ? jobAnrCar(s) : jobCarTab(s, id));
   const isM = r => Array.isArray(r) && MONEY_ROWS.includes(r[0]), isB = r => !Array.isArray(r) && r.bars;
@@ -4358,6 +4361,7 @@ document.addEventListener('click', e => {
   // 캐릭터 배너 · 정보 버튼 (v177): 누르면 그 사람 정보 창 (표 줄 고르기보다 먼저)
   const pi = e.target.closest('[data-pinfo]');
   if (pi) { e.preventDefault(); e.stopImmediatePropagation(); pinfoOpen(pi.dataset.pinfo); return; }
+  { const cu = e.target.closest('[data-cu]'); if (cu) { cuPick1(cu.dataset.cu, cu.dataset.id); return; } } // v402: 커리큘럼 (curri.js)
   { const pv = e.target.closest('[data-pv]'); if (pv) { if (!pv.disabled) pvPick(pv.dataset.pv, pv.dataset.id); return; } } // v397: 활동 방침 (policy.js)
   { const cb = e.target.closest('[data-cbp]'); if (cb) { if (!cb.disabled) cbPick(cb.dataset.cbp, cb.dataset.id); return; } } // v396: 활동 계획표 (cbplan.js)
   { const rv = e.target.closest('[data-rv]'); if (rv) { if (!rv.disabled) rvPick(rv.dataset.rv, rv.dataset.id, rv.dataset.v); return; } } // v400: 업무 평가 (review.js)
@@ -4589,6 +4593,7 @@ document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilt
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }
+  if (e.target.dataset && e.target.dataset.cus) { cuPick1(e.target.dataset.cus, e.target.dataset.id, e.target.value); return; } // v402: 커리큘럼 (curri.js)
   if (e.target.dataset && e.target.dataset.pvs) { pvPick('v', e.target.dataset.id, e.target.value); return; } // v397: 활동 방침 (policy.js)
   if (e.target.dataset && e.target.dataset.cbs) { cbPick(e.target.dataset.cbs, e.target.dataset.id, e.target.value); return; } // v396: 활동 계획표 (cbplan.js)
   { const D = e.target.dataset || {}; for (const k of ['codvg', 'codvr', 'codvh']) if (D[k] != null) { dvPick(k.slice(4), D[k], e.target.value); return; } } // v394: 본부 탭 (lead.js)

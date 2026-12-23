@@ -1317,7 +1317,7 @@ function pickEvent(s) {
   for (let qi = due(); qi >= 0; qi = due()) {
     const q = s.queue.splice(qi, 1)[0], ev = EVENTS[q.id];
     let ok = !!ev && !(typeof coAutoStale === 'function' && coAutoStale(s, q)); // v181: 자동을 꺼 둔 창은 버린다
-    if (ok && ev.cond) { try { ok = ev.cond(s); } catch (e) { ok = false; } }
+    if (ok && ev.cond) { try { ok = ev.cond(s, q.d || {}); } catch (e) { ok = false; console.warn('창의 조건에서 멈췄다', q.id, e); } } // v402: 자료도 넘긴다 (예전에는 자료를 보는 조건이 늘 거짓이라 그 창이 뜨지 않았다)
     if (ok && !q.re && matEvOff(s, ev)) ok = false; // v258: 임신 · 산후조리 중에는 몸으로 하는 일(줄 서 있던 것도)이 없던 일이 된다
     if (!ok) continue;
     fireQ(s, q);
@@ -1435,7 +1435,7 @@ function pullNow(s) {
     const q = s.queue.splice(i, 1)[0], ev = EVENTS[q.id];
     if (typeof coAutoStale === 'function' && coAutoStale(s, q)) continue;
     if (!ev) continue;
-    if (ev.cond) { let ok = false; try { ok = ev.cond(s); } catch (e) { } if (!ok) continue; }
+    if (ev.cond) { let ok = false; try { ok = ev.cond(s, q.d || {}); } catch (e) { console.warn('창의 조건에서 멈췄다', q.id, e); } if (!ok) continue; } // v402
     if (!q.re && matEvOff(s, ev)) continue; // v258
     fireQ(s, q);
     autoEvs(s);
@@ -1450,7 +1450,7 @@ function pullBack(s) {
   if (i < 0) return;
   const q = s.queue.splice(i, 1)[0], ev = EVENTS[q.id];
   if (!ev) return;
-  if (ev.cond) { let ok = false; try { ok = ev.cond(s); } catch (e) { } if (!ok) return; }
+  if (ev.cond) { let ok = false; try { ok = ev.cond(s, q.d || {}); } catch (e) { console.warn('창의 조건에서 멈췄다', q.id, e); } if (!ok) return; } // v402
   fireQ(s, q);
 }
 function autoPick(s, ev, d, C) {

@@ -13,7 +13,7 @@ const RV = {
   //   올해 실적의 [보통인 한 해, 폭] — 직업마다 하는 일의 눈금이 다르다. 팀장은 실적이 1.8배라 보통도 1.8배
   //     (2026-12-23 봇: 회사에 넣어 여덟 해 — A&R 8.5 · 트레이너 5 · 프로듀서 5.3 · 편집자 12 · 애니메이터 1 (기준에 못 미치는 봇이 많다) · 번역가 14. 마케터 22 (홍보 계획을 세울 때. 아예 안 세우면 −8.7) · 연기 트레이너는 v401에서 다시: 제자가 실제 연습생 · 소속 배우가 되어 9)
   //     달마다의 몫 (me)은 보통인 해가 2.5 (보통으로 일해도 8년 안팎에 70 — 사용자 v391 "평균은 7~12년도 나쁘지 않을듯") · 70을 넘으면 오르는 몫이 줄어 100에서 0
-  yr: { marketer: [20, 12], anr: [9, 6.5], trainer: [5, 7], acttrainer: [9, 6.5], producer: [5, 3.2], editor: [11, 9], animator: [5, 11], translator: [13, 7], hd: [2, 7] },
+  yr: { marketer: [20, 12], anr: [9, 6.5], trainer: [11.5, 6], trin: [3.5, 4.5], acttrainer: [9, 6.5], producer: [5, 3.2], editor: [11, 9], animator: [5, 11], translator: [13, 7], hd: [2, 7] },
   me: [2.5, 1.2], // 달마다의 몫을 한 해 모은 것: 보통인 해 · 실적의 폭마다
   //   세계 직원: 실적 = 실력 · 팀 성과 · 운의 몫 (팀원 w · 팀장 wl) · sk [팀원 가운데, 팀장 가운데, 폭] 자리가 바라는 실력보다 (2026-12-23 잼) · pf 팀 성과 [가운데, 폭] · mo 달마다의 몫 [보통인 해, 폭 하나마다, 70을 넘은 1점마다 덜]
   w: { w: [0.6, 0.25, 0.72], wl: [0.45, 0.45, 0.72], sk: [3, 6, 9.5], pf: [0.5, 0.21], mo: [0.2, 1, 0.07], ev: { m: [45, 65], t: [70, 85], hd: [75, 90] } },
@@ -60,7 +60,9 @@ function rvMig(s) {
   }
 }
 // 올해 실적의 눈금 (0 보통 · 1 폭만큼 잘함)
-function rvZ(kind, t) { const K = RV.yr[t.hd ? 'hd' : kind], r = (t.yn || 0) / 12; /* 11월에 들어온 사람은 다음 12월에 14달 몫 (켄고 검수) */ return r > 0 ? ((t.yr || 0) / (t.lead && !t.hd ? LEAD_MULT : 1) - K[0] * r) / (K[1] * Math.sqrt(r)) : 0; }
+// v402: 연습생이 없는 곳의 음악 트레이너 (악기 · 버츄얼 기획사)는 데뷔시킬 제자가 없어 보통이 다르다
+function rvKy(kind, t) { return t.hd ? 'hd' : kind === 'trainer' && (TR_INST.includes(t.k) || (AG[t.ag] || {}).kind === 'vtuber') ? 'trin' : kind; }
+function rvZ(kind, t) { const K = RV.yr[rvKy(kind, t)], r = (t.yn || 0) / 12; /* 11월에 들어온 사람은 다음 12월에 14달 몫 (켄고 검수) */ return r > 0 ? ((t.yr || 0) / (t.lead && !t.hd ? LEAD_MULT : 1) - K[0] * r) / (K[1] * Math.sqrt(r)) : 0; }
 function rvYrTxt(kind, t) { return (t.yn || 0) >= RV.mn ? RV.g[rvGi(rvZ(kind, t))] : '-'; }
 function rvRows(kind, t) { return [['업무 평가', `${Math.round(rvEv(t))}${t.gd && t.gd[1] != null ? ` · 지난해 ${RV.g[t.gd[1]]}` : ''}${t.cut ? ' · 정리해고 대상' : ''}`], ['올해 실적', rvYrTxt(kind, t)]]; }
 // 달마다 한 일 → 올해 실적. musicstaff.js empRep
@@ -147,9 +149,9 @@ function rvWList(s, k) {
   const sl = wcoSlot(k), c = s.w.C[k], f = WCO_MF[sl.kd] || 'music', O = [], P = s.w.P, J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: 'trainer', hd: 'mkt' };
   for (const b of new Set(ldSeats(k, sl).map(ldB))) {
     const T = ldTops(s, k, b);
-    for (const id of b === 'hd' ? T : new Set(ldMem(s, k, b))) { if (!P[id] || !wcoAlive(s, id)) continue; const top = T.includes(id), sk = ldSk(s, id, b); O.push({ id, b, top, dv: P[id].dv || 0, sk, need: b === 'hd' ? WCO_J.hd.L[sl.t] : ldMemStd(s, k, b, top), sal: coStaffSal(J[b], f, sk) * (b === 'hd' ? LD.hd.wc : 1) }); }
+    for (const id of b === 'hd' ? T : new Set(ldMem(s, k, b))) { if (!P[id] || !wcoAlive(s, id)) continue; const top = T.includes(id), sk = ldSk(s, id, b), jb = b === 'tr' && cuIsM(P[id]) ? 'tmgr' : J[b]; O.push({ id, b, top, dv: P[id].dv || 0, sk, need: b === 'hd' ? WCO_J.hd.L[sl.t] : ldMemStd(s, k, b, top), sal: coStaffSal(jb, f, sk) * (b === 'hd' ? LD.hd.wc : 1) }); }
   }
-  for (const [x, id] of wcoXIds(s, k, c)) { const sk = wcoLv(s, id, WCO_J[x].k), job = WCO_J[x].job; O.push({ id, b: x, x: 1, top: false, dv: 0, sk, need: coStaffLE(sl.t, job), sal: coStaffSal(job, f, sk) }); }
+  for (const [x, id] of wcoXIds(s, k, c)) { if (x === 'xt' && O.some(o => o.id === id)) continue; /* v402: 트레이닝 매니저는 위 트레이닝 팀에서 */ const sk = x === 'xt' ? cuWMgV(s, id, sl.kd) : wcoLv(s, id, WCO_J[x].k), job = WCO_J[x].job; O.push({ id, b: x, x: 1, top: false, dv: 0, sk, need: coStaffLE(sl.t, job), sal: coStaffSal(job, f, sk) }); }
   return O;
 }
 // 바로 윗사람: 번호 · 'me' 플레이어 · null (대표 자리가 빔)
@@ -219,7 +221,7 @@ function rvWYear(s) {
       rvWDo(s, k, T, y);
     }
   });
-  for (const [k, L, tight] of M) queueEv(s, 'rv_team', 0, { m: 'w', k, y, tight: tight ? 1 : 0, L: L.map(e => { const r = s.w.P[e.id]; return { id: e.id, b: e.b, x: e.x, top: e.top ? 1 : 0, dv: e.dv, nm: e.top ? `${ldDvNm(k, e.dv)} ${LD_GN[e.b]}`.trim() : `${WCO_J[e.b === 'al' ? 'am' : e.b] ? WCO_J[e.b === 'al' ? 'am' : e.b].n : trFieldN(r.tk)} · ${ldRkW(s, r, e.b === 'tr')}`, p: r.rv && r.rv.g ? r.rv.g[1] : null, z: Math.round(e.z * 100) / 100, g0: e.g0, g: e.g, sal: e.sal }; }) }, true);
+  for (const [k, L, tight] of M) queueEv(s, 'rv_team', 0, { m: 'w', k, y, tight: tight ? 1 : 0, L: L.map(e => { const r = s.w.P[e.id]; return { id: e.id, b: e.b, x: e.x, top: e.top ? 1 : 0, dv: e.dv, nm: e.top ? `${ldDvNm(k, e.dv)} ${LD_GN[e.b]}`.trim() : `${WCO_J[e.b === 'al' ? 'am' : e.b] ? WCO_J[e.b === 'al' ? 'am' : e.b].n : cuIsM(r) ? WCO_J.xt.n : trFieldN(r.tk)} · ${ldRkW(s, r, e.b === 'tr')}`, p: r.rv && r.rv.g ? r.rv.g[1] : null, z: Math.round(e.z * 100) / 100, g0: e.g0, g: e.g, sal: e.sal }; }) }, true);
 }
 function rvWDo(s, k, T, y) { const F = new Set(); for (const [e, r] of T) if (r) { (r === 'out' ? rvWOut : rvWDown)(s, k, e, y); if (!e.x) F.add(e.b); } for (const b of F) if (b === 'al') { warFix(s, k); ldFix(s, k, b); } else ldFix(s, k, b); }
 // ── 플레이어가 평가한다 (팀장 · 본부장: 다니는 회사의 실제 팀 / 대표: 내 회사) — 12월 창 하나 ──
@@ -273,6 +275,7 @@ E({
 });
 // ── 내 회사의 직원 (x.co.wr) — { ev 점수 · g [재작년, 작년] · d 불만 · s0 첫 월급 · c 정리해고 대상 · no 붙잡은 달 · l0 올해 시작 때 가르치는 · 맡은 사람의 값 } ──
 //   월급은 x.co.sal 그대로. 점수는 세계 기록 (r.ev)과 늘 같다 — 회사를 옮겨도 이어진다. 다니던 세계 회사를 내가 맡으면 받은 평가 · 불만 · 월급 (r.rv)도 이어진다
+function rvCEv(x) { return x.co.wr ? x.co.wr.ev : RV.ev0; } // 읽기만 (company.js coHeadSort)
 function rvC(s, x) {
   const c = x.co, r = wOn(s) && s.w.P[x.id]; if (c.wr) return c.wr;
   const v = r && r.rv, w = c.wr = { ev: Math.max(c.hdv ? RV.ld0 : RV.lo, r && r.ev != null ? r.ev : c.hdv ? RV.ld0 : RV.ev0), s0: v && v.s0 ? v.s0 * 1e4 : c.sal0 != null ? c.sal0 : c.sal };
@@ -301,6 +304,8 @@ function rvCoPf(s, t, x) {
     const L = CR.filter(q => l0[q.id] > 0 && q.yt), a = L.reduce((p, q) => p + l0[q.id], 0), b = L.reduce((p, q) => p + q.yt.subs, 0); if (!a) return [null, ''];
     return [C(0.5 + (b / a - 1 - RVC.ch[0]) / RVC.ch[1] / 2), `채널 ${L.length}개 · 구독자 ${b >= a ? '+' : '−'}${Math.round(Math.abs(b / a - 1) * 100)}%`];
   }
+  //   v402: 트레이닝 매니저 — 연습생마다 배우는 특기에서 자란 값의 합 (고른 네 특기면 트레이너 넷 몫이라 넷으로 나눈다)
+  if (j === 'tmgr' && !c.hdv) { const l0 = rvC(s, x).l0 || {}, D = Object.keys(l0).map(id => s.people[id]).filter(q => q && q.co).map(q => (cuSum(q) - l0[q.id]) / CU.n); if (!D.length) return [null, '']; const m = avg(D); return [C(0.5 + (m - RVC.gr[0]) / RVC.gr[1]), `연습생 ${D.length}명 · 평균 +${Math.max(0, m).toFixed(1)}`]; }
   if (j === 'trainer' && !c.hdv) {
     const l0 = rvC(s, x).l0 || {}, D = Object.keys(l0).map(id => s.people[id]).filter(q => q && q.co && has(q, c.k)).map(q => lv(q, c.k) - l0[q.id]); if (!D.length) return [null, ''];
     const m = avg(D); return [C(0.5 + (m - RVC.gr[0]) / RVC.gr[1]), `가르친 ${D.length}명 · 평균 +${Math.max(0, m).toFixed(1)}`];
@@ -320,11 +325,12 @@ function rvCoL0(s, t, x) {
   //   켄고 검수: 편집자는 편집을 맡은 채널만 (policy.js pvEdSet) · 본부가 있으면 그 트레이너가 가르치는 본부 사람만 (lead.js dvTrPool)
   const ES = c.job === 'edit' ? pvEdSet(s) : null, my = dv => !dvF(t, f) || dvTrPool(s, t, f, c.k, dv).L.includes(x);
   if (f === 'mcn') for (const q of coCrs(s)) { if (q.yt && (!ES || ES.has(q.id))) o[q.id] = q.yt.subs; }
+  else if (c.job === 'tmgr') for (const q of coTrainees(s, null, f)) o[q.id] = Math.round(cuSum(q) * 10) / 10;
   else if (c.job === 'trainer') for (const q of coP(s, (my('') ? t.tr : []).concat(...t.groups.filter(g => coGF(g) === f && my(dvOfK(t, f, g.id))).map(g => g.members)))) { if (q.co && (q.co.f || f) === f && has(q, c.k)) o[q.id] = Math.round(lv(q, c.k) * 10) / 10; }
   if (Object.keys(o).length) w.l0 = o; else delete w.l0;
 }
 // 자리 이름: '제1본부 본부장' · '마케팅 팀장' · '댄스 트레이너'
-function rvCoNm(t, f, x, head) { const c = x.co; return c.hdv ? `${(dvBy(t, f, c.hdv) || { n: '' }).n} 본부장`.trim() : head ? `${CO_TEAM_N[c.job].replace(/ ?팀$/, '')} 팀장` : coStaffN(x); }
+function rvCoNm(t, f, x, head) { const c = x.co; return c.hdv ? `${(dvBy(t, f, c.hdv) || { n: '' }).n} 본부장`.trim() : head ? `${CO_TEAM_N[coTeamOf(c.job)].replace(/ ?팀$/, '')} 팀장` : coStaffN(x); }
 // 회사마다 직원 줄 [{ x, id, f, job, hd, top, dv, z, tx, nm, bs 윗사람 'me' | 번호 }]
 function rvCoList(s, t) {
   const O = [], W = RV.w, y = calY(s);
@@ -332,8 +338,8 @@ function rvCoList(s, t) {
     for (const f of coFields(t)) {
       const C = coCeo(t, f), T = coGrpTier(t, f), tp = coTight(t, f), H = {}, J = {};
       for (const x of coStaff(s, null, f)) {
-        const c = x.co, job = c.job, tms = c.hdv || !CO_TEAM_ORD.includes(job) ? null : (J[job] = J[job] || coTms(s, t, f, job)), y0 = tms && tms.find(z => z.L.includes(x)), hd = y0 && y0.H, dv = c.hdv || dvOfX(t, f, x), top = !!c.hdv || !tms || hd === x || !hd;
-        const need = c.hdv ? WCO_J.hd.L[T] : job === 'anr' ? coRoleVals(T, 0).lv - (top ? 12 : 23) : coStaffLE(T, job) - (top || job === 'trainer' ? 0 : 4), sk = c.hdv ? dvHdV(x) : job === 'edit' ? lv(x, 'edit') : job === 'prod' ? lv(x, 'compose') : coHeadLv(x);
+        const c = x.co, job = c.job, tj = coTeamOf(job), tms = c.hdv || !CO_TEAM_ORD.includes(tj) ? null : (J[tj] = J[tj] || coTms(s, t, f, tj)), y0 = tms && tms.find(z => z.L.includes(x)), hd = y0 && y0.H, dv = c.hdv || dvOfX(t, f, x), top = !!c.hdv || !tms || hd === x || !hd;
+        const need = c.hdv ? WCO_J.hd.L[T] : job === 'anr' ? coRoleVals(T, 0).lv - (top ? 12 : 23) : coStaffLE(T, job) - (top || tj === 'trainer' ? 0 : 4), sk = c.hdv ? dvHdV(x) : job === 'trainer' ? teachLv(x, c.k) : job === 'tmgr' ? cuPV(x) : job === 'edit' ? lv(x, 'edit') : job === 'prod' ? lv(x, 'compose') : coHeadLv(x);
         const [pf, tx] = rvCoPf(s, t, x), w = top ? W.wl : W.w, K = v => U.clamp(v, -2.5, 2.5), z = w[0] * K((sk - need - W.sk[top ? 1 : 0]) / W.sk[2]) + (pf == null ? 0 : w[1] * K((pf - W.pf[0]) / W.pf[1])) + RVC.no * U.normal(0, 1);
         const e = { x, id: x.id, f, job, b: job, hd: !!c.hdv, top, dv, z, tx, C, tp, nm: rvCoNm(t, f, x, tms && hd === x), tm: hd && hd !== x ? hd.id : null }; if (c.hdv) H[c.hdv] = x.id; O.push(e);
       }
@@ -354,8 +360,8 @@ function rvCoSet(s, t, e, g) {
   if (v.c) { if (g > 1) delete v.c; }
   else if (g === 0 && p === 0) {
     if (c.hdv) { dvHdOff(s, t, x); coTmSync(s, t, e.f); v.g = null; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 본부장 자리에서 내려왔다.`, 'career'); return; }
-    const y = CO_TEAM_ORD.includes(c.job) ? coTms(s, t, e.f, c.job).find(z => z.H === x) : null, q = y && y.L.filter(z => z !== x).sort((a, b) => coHeadLv(b) - coHeadLv(a))[0];
-    if (q) { coHeadSet(s, t, e.f, c.job, q); v.g = null; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 팀장 자리에서 내려왔다. 새 팀장은 ${q.name}.`, 'career'); } else { v.c = 1; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 정리해고 대상이 됐다.`, 'career'); }
+    const cj = coTeamOf(c.job), y = CO_TEAM_ORD.includes(cj) ? coTms(s, t, e.f, cj).find(z => z.H === x) : null, q = y && coHeadSort(y.L.filter(z => z !== x))[0];
+    if (q) { coHeadSet(s, t, e.f, cj, q); v.g = null; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 팀장 자리에서 내려왔다. 새 팀장은 ${q.name}.`, 'career'); } else { v.c = 1; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 정리해고 대상이 됐다.`, 'career'); }
   }
 }
 function rvCoDo(s, d) {
@@ -387,7 +393,7 @@ function rvCoYear(s, t) {
   if (coAuto(t).on.rv || s.army) { const a = Me.reduce((q, e) => q + (e.ceo ? 0 : rvNs(e) - e.sal), 0), n = rvCoDo(s, d); addLog(s, `${y}년 업무 평가를 맡겼다. (${n}명 · 월급 ${a ? '+' + fmtWon(a) : '그대로'})`, 'career'); } else queueEv(s, 'rv_team', 0, d, true);
 }
 // ── 떠나려는 직원 (내 회사) — 다른 회사가 데려가려 하거나 (실제로 빈자리가 난 세계 회사만 · 한 회사가 한 해에 한 명까지 부른다 — 회사 기록 c.rvo) 불만이 쌓여 스스로 ──
-const RVK = { p: [0.06, 0.09], yr: 24, pf: 0.35, no: 24, up: [1.1, 1.25], J: { mkt: 'mk', cast: 'hh', anr: 'al', trainer: 'tr' }, keep: [0.5, 0.35, 0.3, 0.45, 0.1], half: 0.28, ask: 0.3, raise: 0.1 };
+const RVK = { p: [0.06, 0.09], yr: 24, pf: 0.35, no: 24, up: [1.1, 1.25], J: { mkt: 'mk', cast: 'hh', anr: 'al', trainer: 'tr', tmgr: 'tr' }, keep: [0.5, 0.35, 0.3, 0.45, 0.1], half: 0.28, ask: 0.3, raise: 0.1 };
 function rvCoMonth(s, t) {
   if (!wOn(s)) return;
   for (const f of coFields(t)) {
@@ -402,18 +408,18 @@ function rvCoMonth(s, t) {
 }
 // 그 직원을 부를 만한 세계 회사의 실제 빈자리 { k, g 칸, top, sal }
 function rvCoOff(s, t, f, x) {
-  const c = x.co, T = coGrpTier(t, f), head = !c.hdv && CO_TEAM_ORD.includes(c.job) && coTms(s, t, f, c.job).some(y => y.H === x), b = c.hdv ? 'hd' : RVK.J[c.job], r = wReg(s, x), y = calY(s), O = [], sk = b === 'hd' ? lv(x, 'biz') : coHeadLv(x);
+  const c = x.co, T = coGrpTier(t, f), head = !c.hdv && CO_TEAM_ORD.includes(coTeamOf(c.job)) && coTms(s, t, f, c.job).some(y => y.H === x), sk1 = c.hdv ? null : c.job === 'trainer' ? teachLv(x, c.k) : c.job === 'tmgr' ? cuPV(x) : null, b = c.hdv ? 'hd' : RVK.J[c.job], r = wReg(s, x), y = calY(s), O = [], sk = b === 'hd' ? lv(x, 'biz') : coHeadLv(x);
   if (pAge(s, x) > LD.sc.a) return null;
   for (const k in s.w.C) {
-    const sl = wcoSlot(k), q = s.w.C[k]; if (!sl || sl.o && sl.o.off || (sl.mk || 'kr') !== 'kr' || wcoMine(s, k) || q.rvo === y || !wcoNrOk(q, r, y) || !ldSeats(k, sl).some(z => ldB(z) === b) || b === 'tr' && !(k.startsWith('ag:') && s.tp && s.tp.at && s.tp.at[k.slice(3)] && s.tp.at[k.slice(3)][c.k])) continue;
+    const sl = wcoSlot(k), q = s.w.C[k]; if (!sl || sl.o && sl.o.off || (sl.mk || 'kr') !== 'kr' || wcoMine(s, k) || q.rvo === y || !wcoNrOk(q, r, y) || !ldSeats(k, sl).some(z => ldB(z) === b) || b === 'tr' && !(c.job === 'tmgr' ? cuWNeed(s, k) > 0 : k.startsWith('ag:') && s.tp && s.tp.at && s.tp.at[k.slice(3)] && s.tp.at[k.slice(3)][c.k])) continue;
     for (const g of ldSlots(k, b)) if (!ldTop(s, k, g) && !ldHold(s, k, g) && sk >= ldNeed(s, k, g, true) && (sl.t > T || sl.t === T && head === false && !c.hdv || sl.t === T && q.r > (t.f[f].rep || 0) + 8 || sl.t === T - 1 && !head && !c.hdv)) O.push([{ k, g, top: true }, 3 + q.r / 25]);
-    if (b !== 'hd' && sl.t > T && q.hm !== s.t && wcoStRoom(s, k) && sk >= ldNeed(s, k, b, false) && (b === 'al' ? ldRoom(s, k, b, x.id) === true : wcoStNeed(s, k, q, sl).some(e => e[0] === b && (b !== 'tr' || e[2] === c.k)))) O.push([{ k, g: b, top: false }, 1 + q.r / 50]);
+    if (b !== 'hd' && sl.t > T && q.hm !== s.t && wcoStRoom(s, k) && (sk1 != null ? sk1 : sk) >= ldNeed(s, k, b, false) && (b === 'al' ? ldRoom(s, k, b, x.id) === true : wcoStNeed(s, k, q, sl).some(e => c.job === 'tmgr' ? e[0] === 'xt' : e[0] === b && (b !== 'tr' || e[2] === c.k)))) O.push([{ k, g: b, top: false }, 1 + q.r / 50]);
   }
-  if (!O.length) return null; const o = U.wpick(O, z => z[1])[0], sl = wcoSlot(o.k), J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: 'trainer', hd: 'mkt' }[b];
-  o.sal = Math.round(Math.max(c.sal * U.fl(...RVK.up), coStaffSal(J, WCO_MF[sl.kd] || 'music', sk) * (b === 'hd' ? LD.hd.wc : 1)) / 1e5) * 1e5; return o;
+  if (!O.length) return null; const o = U.wpick(O, z => z[1])[0], sl = wcoSlot(o.k), J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: c.job, hd: 'mkt' }[b];
+  o.sal = Math.round(Math.max(c.sal * U.fl(...RVK.up), coStaffSal(J, WCO_MF[sl.kd] || 'music', sk1 != null ? sk1 : sk) * (b === 'hd' ? LD.hd.wc : 1)) / 1e5) * 1e5; return o;
 }
 function rvCoAsk(s, t, f, x, o) {
-  const c = x.co, C = coCeo(t, f), tm = CO_TEAM_ORD.includes(c.job), hd = tm && coTms(s, t, f, c.job).some(y => y.H === x), top = c.hdv || hd || !tm && coStaff(s, c.job, f).length === 1 /* 팀이 없는 일을 혼자 맡은 사람도 (켄고 검수) */, d = Object.assign({ id: x.id, f, nm: rvCoNm(t, f, x, hd), sal: c.sal }, o ? { o } : {});
+  const c = x.co, C = coCeo(t, f), tm = CO_TEAM_ORD.includes(coTeamOf(c.job)), hd = tm && coTms(s, t, f, c.job).some(y => y.H === x), top = c.hdv || hd || !tm && coStaff(s, c.job, f).length === 1 /* 팀이 없는 일을 혼자 맡은 사람도 (켄고 검수) */, d = Object.assign({ id: x.id, f, nm: rvCoNm(t, f, x, hd), sal: c.sal }, o ? { o } : {});
   if (top && !C && !s.army) { queueEv(s, 'rv_keep', 0, d, true); return; }
   //   대리 · 사원 (그리고 CEO가 맡은 회사)은 창 없이: CEO는 월급을 맞춰 붙잡아 본다
   if (top && C && U.chance(rvKeepP(s, d, 0))) { rvKept(s, x, o ? o.sal : Math.round(c.sal * (1 + RVK.raise) / 1e4) * 1e4); return; }
@@ -432,8 +438,8 @@ function rvKeepP(s, d, w) {
 function rvKept(s, x, sal) { const c = x.co, w = rvC(s, x), a = c.sal; if (sal > a) { if (c.sal0 != null) c.sal0 = Math.round(c.sal0 * sal / a / 1e4) * 1e4; c.sal = sal; w.s0 = Math.max(w.s0, Math.round(sal / (c.hdv ? DV.sal : 1) / RV.cap / 1e4) * 1e4); } w.no = s.t; w.d = Math.round((w.d || 0) * 0.4); if (!w.d) delete w.d; }
 // 내 회사를 떠난다: 부른 회사의 그 자리로 (lead.js ldIn) · 스스로 그만두면 일이 없는 사람으로
 function rvCoGo(s, t, f, x, o) {
-  const c = x.co, n = rvCoNm(t, f, x, CO_TEAM_ORD.includes(c.job) && coTms(s, t, f, c.job).some(y => y.H === x)), nm = x.name, tk = c.k, w = rvC(s, x), r = wReg(s, x), y = calY(s), m = Math.max(1, Math.floor((s.t - c.since) / 12)); wSeen(s, x, true);
-  coFire(s, x); r.ev = w.ev; (r.th = r.th || []).push(c.job === 'trainer' && !c.hdv ? [y - m, y, coFName(t, f), tk] : [y - m, y, '', '', `${coFName(t, f)} ${c.hdv ? '본부장' : n}`]);
+  const c = x.co, n = rvCoNm(t, f, x, CO_TEAM_ORD.includes(coTeamOf(c.job)) && coTms(s, t, f, c.job).some(y => y.H === x)), nm = x.name, tk = c.job === 'tmgr' ? 'mgr' : c.k, w = rvC(s, x), r = wReg(s, x), y = calY(s), m = Math.max(1, Math.floor((s.t - c.since) / 12)); wSeen(s, x, true);
+  coFire(s, x); r.ev = w.ev; (r.th = r.th || []).push(c.job === 'trainer' && !c.hdv ? [y - m, y, coFName(t, f), tk] : [y - m, y, '', c.hdv ? 'biz' : (WCO_J[{ mkt: 'mk', anr: 'am', cast: 'hh' }[c.job] || WCO_XJ[c.job]] || { k: coWKs(c.job)[0] }).k, `${coFName(t, f)} ${c.hdv ? '본부장' : n}`]); // v402: 특기도 적는다 (경력 햇수 — lead.js ldYrs)
   const ok = o && s.w.C[o.k] && !r.ps && !r.ag && !r.sj && (!o.top || !ldTop(s, o.k, o.g)); if (!ok) return `${n} ${josa(nm, '이가')} 회사를 그만뒀다.`;
   delete r.st; delete r.ly; ldIn(s, x.id, o.k, o.g, o.top, tk); r.rv = { s: Math.round(o.sal / 1e4), s0: Math.round(o.sal / 1e4) }; s.w.C[o.k].hm = s.t;
   const b = ldB(o.g); return `${n} ${josa(nm, '이가')} 「${wcoSlot(o.k).n}」 ${josa(o.top ? LD_GN[b] : LD_TN[b] || LD_GN[b], '으로')} 자리를 옮겼다.`;

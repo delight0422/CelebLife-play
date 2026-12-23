@@ -2126,7 +2126,8 @@ function idolTraineeMonth(s, t) {
   const p = me(s), n = slotsOn(s, 'c_idol'), mult = 1.45 + t.tier * 0.15;
   const ks = t.kind === 'band' ? [t.part, 'vocal'] : ['vocal', 'dance', 'rap'];
   // v252: 회사 트레이닝 몫(mult)은 연습 양에 곱한다 (예전엔 배율 자리). 주인공의 겹친 배율 누르기(person.js meStack)는 학원 × 장비 × 학과 · 동아리에만 걸리고, 연습생 평가 · 데뷔 밸런스는 예전 그대로다 (대형 기획사 숙소 장비 2배만 1.81배로 눌린다)
-  for (let i = 0; i < n; i++) for (const k of ks) if (has(p, k)) practice(s, p, k, (t.kind === 'band' ? (k === t.part ? 1 : 0.3) : 1.0) * mult);
+  for (let i = 0; i < n; i++) for (const k of ks) if (has(p, k)) practice(s, p, k, (t.kind === 'band' ? (k === t.part ? 1 : 0.3) : 1.0) * mult * cuMeA(s, t, k)); // v402: 커리큘럼의 칸 · 담당 · 상성 (curri.js — 매니저가 없는 회사면 1)
+  cuMeMonth(s, t);
   // v252: 동기도 회사 트레이닝을 받고 혼자 남아 연습한다 (성실성만큼 — mateSelfM). 예전에는 한 달 1뿐이라 2년에 내가 10레벨 오를 때 동기는 3레벨 올랐다
   for (const m of people(s, x => x.trainee === t.ag)) { const own = 1 + mateSelfM(m) + MATE_GROW.co; for (const k of (m.part ? [m.part] : ['vocal', 'dance', 'rap'])) { matePot(m, k); mateGrow(s, m, k, own); } }
   addStress(s, 2.5);

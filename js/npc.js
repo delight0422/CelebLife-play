@@ -1191,6 +1191,7 @@ function tpMonth(s) {
   //   풀 고치기(tpUp)를 마친 풀만 (켄고 검수: 고치기가 멈춘 채 반년을 자라면 학업이 없는 아이에게 반년만 새로 생겨, 나중에 고치기가 그 아이의 따라잡기를 건너뛰었다)
   if (s.tp.v >= 8) for (const T = tpKhT(s); s.tp.kh < T;) { s.tp.kh++; try { tpKidsH(s, Math.floor(s.tp.kh / 2)); } catch (e) { console.warn('[연습생 풀] 반년 자라기를 건너뛴다', e); } }
   const TR = tpTrMonth(s);
+  cuWInit(s); cuWMonth(s); // v402: 커리큘럼 (curri.js)
   for (let i = L.length - 1; i >= 0; i--) {
     const r = L[i], a = y - r.by;
     //   v389: 돌아온 진짜 사람 — 세상을 떠났거나 플레이어 쪽 일 (내 회사 · 직장 팀)로 가면 풀에서 빠진다. 1월마다 자란 값을 사람에게 (tpReal)
@@ -1564,19 +1565,21 @@ function tpTrN(s, id, k) { const M = s.tp && s.tp.at && s.tp.at[id], n = tpTrIds
 let TP_LN = null;
 function tpLearnN(s, a, tr) {
   if (!TP_LN || TP_LN.t !== s.t || TP_LN.w !== s.w) {
+    const A = {}, PT = {}, cua = (id, r) => { const o = M[id] = M[id] || {}, q = T[id] = T[id] || {}, z = A[id] = A[id] || {}; for (const k of new Set(r.cu)) { const n = cuN(r.cu, k) / 2, w = r.ta && r.ta[k]; o[k] = (o[k] || 0) + n; q[k] = (q[k] || 0) + n; if (w) { z[k] = (z[k] || 0) + n; PT[id + ':' + w] = (PT[id + ':' + w] || 0) + n; } } }; // v402: 커리큘럼이 있으면 칸 수 ÷ 2명 (A 담당이 정해진 몫 · PT 담당마다)
     const M = {}, T = {}, add = (id, r, ks, t) => { const o = M[id] = M[id] || {}, q = T[id] = T[id] || {}; for (const k of ks) if (k && r.sk && r.sk[k]) { o[k] = (o[k] || 0) + 1; if (t) q[k] = (q[k] || 0) + 1; } };
-    if (s.tp) for (const r of s.tp.L) if (r.ag && tpRetOk(s, r)) add(r.ag, r, tpAgKs(r), true); // v389: 돌아온 연습생도
+    if (s.tp) for (const r of s.tp.L) if (r.ag && tpRetOk(s, r)) r.cu ? cua(r.ag, r) : add(r.ag, r, tpAgKs(r), true); // v389: 돌아온 연습생도
     if (npcOn(s) && wOn(s)) {
       const A = {};
       for (const x of AGENCIES) if ((x.kind === 'music' || x.kind === 'actor') && !x.off) A[x.n] = x;
       //   v401: 배우 소속사는 소속 배우 모두 (쉬는 중이면 빼고), 음악 기획사는 연기를 배우는 가수 (r.act)도 — 연습생으로는 세지 않는다
       const one = x => { const o = M[x.id] = M[x.id] || {}; T[x.id] = T[x.id] || {}; o.acting = (o.acting || 0) + 1; };
-      for (const n of s.npc.L) { const x = A[n.ag]; if (!x) continue; if (x.kind === 'actor') { if (n.f === 'actor' && n.ph !== 'rest') one(x); } else if (TP_DEB[n.f]) for (const id of n.pi || []) { const r = s.w.P[id]; if (r && r.act && r.st !== 2 && acW(s, id)) one(x); } }
-      const mx = acMeAg(s); if (mx) one(mx);
+      for (const n of s.npc.L) { const x = A[n.ag]; if (!x) continue; if (x.kind === 'actor') { if (n.f === 'actor' && n.ph !== 'rest') { const r = n.pi && s.w.P[n.pi[0]]; if (r && r.cu) cua(x.id, r); else one(x); } } else if (TP_DEB[n.f]) for (const id of n.pi || []) { const r = s.w.P[id]; if (r && r.act && r.st !== 2 && acW(s, id)) one(x); } }
+      const mx = acMeAg(s), mt = s.tracks && s.tracks.actor; if (mx && !(mt && mt.cu && mt.ag === mx.id)) one(mx);
+      for (const t of [s.tracks && s.tracks.idol, mt]) if (t && t.cu && AG[t.ag] && cuMeT(s, AG[t.ag]) === t) cua(t.ag, t);
       for (const n of s.npc.L) { const x = TP_DEB[n.f] && A[n.ag]; if (x && x.kind === 'music') for (const id of n.pi || []) { const r = s.w.P[id]; if (r && r.st !== 2 && acW(s, id) && r.sk) add(x.id, r, wPowF(n, r) === 'band' ? tpBandK(r) : TP.trk); } }
     }
     if (wOn(s) && s.w.vr && typeof vtAgencies === 'function') for (const x of vtAgencies()) for (const r of vrL(s, x)) if (r.st !== 2) add(x.id, r, VR.sk);
-    TP_LN = { t: s.t, w: s.w, M, T };
+    TP_LN = { t: s.t, w: s.w, M, T, A, P: PT };
   }
   return (a && TP_LN[tr ? 'T' : 'M'][a.id]) || {};
 }
@@ -1800,14 +1803,15 @@ function tpAgKs(r) { return r.k === 'idol' ? TP.trk : r.k === 'band' ? tpBandK(r
 function tpAgGrow(s, r, p, T, ne) {
   const a = AG[r.ag], m = CO_EQ.mult[a && a.eq || 1] || 1, half = 1 + (m - 1) / 2, ks = tpAgKs(r);
   for (const k of ks) if (k && !r.sk[k] && T[k] && U.chance(0.35)) r.sk[k] = [1, Math.max(1, rollPot(p, k))];
+  const cu = r.cu && r.ag ? r.cu : null, K = cu ? ks.filter(k => k && r.sk[k]).length : 0; // v402
   let best = null;
   for (const k of ks) if (k && r.sk[k] && (!best || r.sk[k][0] > r.sk[best][0])) best = k;
   const seat = best ? coRoomOf0(best) : null; // v366: 세계는 v365 방 목록 그대로 (company.js CO_ROOMS0)
   for (const k of ks) {
-    const v = k && r.sk[k];
-    if (!v) continue;
-    const rm = coRoomOf0(k), near = !!(rm && seat && rm.id === seat.id), tl = T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) * tpTrOvM(s, a, k) : 0; // v388: 업무 과중
-    wGrow(s, v, k, (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * (1 + tl / 30), rm ? (near ? m : half) : 1, p);
+    const v = k && r.sk[k], cn = cu ? cuAmt(cu, K, k) : 1;
+    if (!v || !cn) continue;
+    const rm = coRoomOf0(k), near = !!(rm && seat && rm.id === seat.id), tl = cu ? cuWTl(s, a, r.ta && r.ta[k], k) * (near ? CO_TR_NEAR : 1) : T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) * tpTrOvM(s, a, k) : 0; // v388: 업무 과중
+    wGrow(s, v, k, (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * (1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), rm ? (near ? m : half) : 1, p);
   }
   // v296: 트레이너감(tpTt)은 tt[1]살부터 트레이너 곁에서 가르치는 법(교육)도 배운다 (한 달 연습량 tt[2] — 연습생 일 곁다리)
   if (!ne && calY(s) - p.by >= TP.tt[1] && tpTt(p)) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot(p, 'edu'))]; wGrow(s, r.sk.edu, 'edu', TP.tt[2], 1, p); }
@@ -1870,7 +1874,7 @@ function tpDebut(s, f, free) {
       //   v351: 데뷔할 회사를 고르는 무게에 운영 성향 (신인 육성형 · 유행형은 자주, 유명인 영입형 · 완성도형은 드물게 — WCO_TDB.db)
       const E = C.filter(x => !has.has(AG[x[0].ag].n));
       const X = U.wpick(E.length ? E : C, x => x.length * (typeof wcoTdW === 'function' ? wcoTdW(s, 'ag:' + x[0].ag, 'db') : 1));
-      M = X.map(r => [r, tpLv(r, TP.sk.idol)]).sort((p, q) => q[1] - p[1]).slice(0, U.int(4, 7));
+      M = X.map(r => [r, tpLv(r, TP.sk.idol) + (r.pk > s.t ? 100 : 0)]).sort((p, q) => q[1] - p[1]).slice(0, U.int(4, 7)); // v402: 트레이너인 플레이어가 추천한 연습생이 1순위 (musicstaff.js tr_eval)
     } else {
       const C = L.filter(r => ok(r) && r.sk.vocal && TP.sk.idol.every(k => !r.sk[k] || r.sk[k][0] <= r.sk.vocal[0]));
       if (!C.length) return null;

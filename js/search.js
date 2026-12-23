@@ -73,7 +73,7 @@ function srNow(s, x, L) {
   if (!L.pool && r.ij != null) o.push(`학원 ${srSkN(r.ik)} 강사`);
   if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(MS_J[r.sj].nw ? MS_J[r.sj].n : `${MS_J[r.sj].n} (참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
   //   v324: 맡은 자리 (매니저 · 기획사 대표 · 회장)
-  if (!L.pool && r.ps) o.push(r.ps[1]);
+  if (!L.pool && r.ps) o.push(cuIsM(r) && wcoOn(s) && ['trl', 'tr2', 'tr3'].some(x => (s.w.C[r.ps[4]] || {})[x] === r.id) ? r.ps[1].replace(/매니저$/, '팀장') : r.ps[1]);
   if (!L.pool && r.tm && npcOn(s)) { const n = s.npc.L.find(z => z.id === r.tm); if (n) o.push(`${NPC_F[n.f].n} 「${n.n}」`); }
   //   v323: 버츄얼 소속사 기수 명단 (npc.js vrAdd)
   if (!L.pool && r.va && AG[r.va]) o.push(`${AG[r.va].n} ${r.vg}기 버츄얼 아이돌 「${r.vn}」`);

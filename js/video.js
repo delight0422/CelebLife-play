@@ -570,7 +570,7 @@ CAREERS.acttrainer = {
   info(s, t) {
     const p = me(s), sts = t.students.map(id => s.people[id]).filter(Boolean);
     return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '배우 소속사'}) · 연기 트레이너`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `연기 ${lvi(p, 'acting')} · 교육 ${lvi(p, 'edu')}`], ...rvRows('acttrainer', t), ['길러 낸 배우', `${t.debuts}명`],
-      { h: `맡은 제자 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${(o => o ? acStuN(o) + ' · ' : '')(acStu(s, t, x.id))}${gN(x)} · ${pAge(s, x)}세 · 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))} · ${relWord(x)}` })) }];
+      { h: `맡은 제자 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${(o => o ? acStuN(o) + ' · ' : '')(acStu(s, t, x.id))}${gN(x)} · ${pAge(s, x)}세 · 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))}${cuStuTx(s, t, x.id)} · ${relWord(x)}` })) }];
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'acttrainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
   monthly(s, t) {
@@ -580,7 +580,6 @@ CAREERS.acttrainer = {
     earn(s, t.sal, '월급', 'acttrainer');
     const n = slotsOn(s, 'c_acttrainer'), p = me(s);
     if (n) { teach(s, p, 1.3 * n); useSkill(s, p, 'acting', 0.6 * n); trScout(s, n); addStress(s, 1.5); } // v401: 스카우트도
-    if (t.students.length < 3) acStuAdd(s, t);
     acStuMonth(s, t, n);
     if (!n && !matRest(s)) empRep(s, 'acttrainer', t, -0.5);
     t.next--;
@@ -600,7 +599,7 @@ E({
     for (const id of t.students) { const x = s.people[id], cur = lv(x, 'acting'), prev = x.trPrev != null ? x.trPrev : cur; x.trPrev = cur; d.gr[id] = cur - prev; if (cur - prev >= 3) d.good++; }
     if (d.good) d.gain = empRep(s, 'acttrainer', t, Math.min(2, d.good));
     else if (t.lead && t.students.length) d.leadPen = empRep(s, 'acttrainer', t, -3);
-    if (t.students.length < trCap(t)) d.added = acStuAdd(s, t);
+    if (t.students.length < trCap(t)) d.added = acStuMore(s, t); // v402: 매니저가 있으면 매니저의 배정대로
     d.ids = t.students.slice();
     if (typeof liveEvalSpec === 'function' && d.ids.length) { d.live = liveEvalSpec(s, d, { act: true, t: t.agN || '', g: '연기', key: !t.evN }); t.evN = (t.evN || 0) + 1; }
   },
