@@ -1246,6 +1246,7 @@ const EV_JOB_PRE = [['idol_', 'idol'], ['solo_', 'solo'], ['band_', 'band'], ['p
 function evJobOf(s, id, d) {
   if (/^w_/.test(id)) return d && CAREERS[d.kind] ? d.kind : null;
   if (/^wb_/.test(id)) return d && CAREERS[d.id] ? d.id : null;
+  if (/^tq_/.test(id)) return d && CAREERS[d.j] ? d.j : null; // v403 (monthly.js)
   for (const [p, j] of EV_JOB_PRE) if (id.indexOf(p) === 0) return j;
   const ev = EVENTS[id];
   if (ev && ev.tag === 'career') { const on = CAREER_IDS.filter(k => CAREERS[k] && trackOn(s, k)); if (on.length === 1) return on[0]; }

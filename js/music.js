@@ -2144,7 +2144,7 @@ function idolTraineeMonth(s, t) {
     t.rank = Math.round(t.rks.reduce((a, x) => a + x, 0) / t.rks.length);
     addRes(s, `${t.agN} 월말평가 3개월 평균 ${t.rank}위 (${t.pool}명 중).`);
     // 데뷔조 마지막 한 자리를 놓쳤으면(v157) 다음 데뷔조 1순위
-    if (t.kind !== 'solo' && !t.team && t.months >= 9 && (t.kind === 'band' || age(s) >= 15) && (t.rank <= Math.max(6, t.pool * 0.35) || t.seatLost) && !married(s) && U.chance((t.seatLost ? 0.9 : 0.45) * idolTeamMul(s, t)) && !hasQ(s, 'idol_team')) queueEv(s, 'idol_team', 0);
+    if (t.kind !== 'solo' && !t.team && t.months >= 9 && (t.kind === 'band' || age(s) >= 15) && (t.rank <= Math.max(6, t.pool * 0.35) || t.seatLost) && !married(s) && U.chance((t.seatLost ? 0.9 : 0.45) * idolTeamMul(s, t) * tqMeTeam(s, t)) && !hasQ(s, 'idol_team')) queueEv(s, 'idol_team', 0); // v403: 월말평가 통과 기록 (monthly.js)
     // v222: 솔로 연습생은 데뷔조가 없다. 혼자 설 실력이 되고(soloTrReady) 평가가 상위권이면 회사가 솔로 데뷔를 정한다. 가끔은 그룹 데뷔조 자리를 권한다
     if (t.kind === 'solo' && age(s) >= 15) {
       if (t.months >= 6 && soloTrReady(s, t, t.stype) && t.rank <= Math.max(6, t.pool * 0.4)) { if (U.chance(0.6) && !hasQ(s, 'solo_trdebut')) queueEv(s, 'solo_trdebut', 0); }
@@ -5916,6 +5916,7 @@ function myAlbGo(s, k) {
   for (const d of picks) { const c = d.cid && s.people[d.cid]; if (c && c.ind) { meetAt(s, c, `「${d.title}」`, k); bond(s, c, d === ti ? 3 : 1); const cm = coCm(c); cm[d.c] = Math.min(100, cm[d.c] + (100 - cm[d.c]) * (d === ti ? 0.06 : 0.02)); } }
   x.cs = a.cs; x.src = a.src;
   const pol = albPolish(s, x, a.sel.pol); // v173: '회사에서 편곡 · 작사'가 없어져 맡기지 않은 쪽은 조금만 다듬어진다
+  { const co = ownCo(s, k); if (co) pol.dq += tqAlbCo(s, co, { kind: k === 'band' ? 'band' : 'idol', solo: 1, lf: ownCoF(s, k) === 'label' ? 'label' : undefined }); } // v403: 플레이어 회사의 트레이너 몫 (monthly.js)
   // 타이틀곡 가사를 내가 쓰면: 내 작사 실력만큼 곡이 달라지고, 작사 저작권료 몫이 생긴다
   if (a.sel.ly) { pol.dq += U.clamp((lv(p, 'lyric') - 35) * 0.05, -2, 2.5); useSkill(s, p, 'lyric', 2); pol.lyr = '나'; }
   if (a.sel.sz) a.size = k2; // v378 켄고 검수: 제작 과정 기록 (albMk)에 규모가 남게

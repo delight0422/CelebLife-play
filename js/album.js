@@ -479,6 +479,7 @@ function albNpc(s, o) {
     waMyUse(s, W, picks, sc.five, cut);
   } else albTitleFit(x, picks, sc.five, demos);
   const ti = picks[0], pol = albPolish(s, x, U.chance(o.out != null ? o.out : [0, 0, 0.4, 0.8][o.tier] || 0));
+  if (o.ag) pol.dq += tqAlb(s, o.ag, o.key === 'me:band' ? 'band' : o.key === 'me:solo' ? 'solo' : 'idolg'); // v403: 소속사 트레이너 몫 (monthly.js)
   // 가사: 내 작사 실력이 맡을 사람보다 좋으면 타이틀곡, 조금 모자라면 수록곡 하나
   let lyr = null;
   if (o.lyr) {

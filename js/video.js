@@ -547,7 +547,7 @@ E({
 });
 function startActTrainer(s, d) {
   const ag = AG[d.ag], tag = learnMe(s, 'edu', null, true), old = s.tracks.acttrainer, lead = ldJoin(s, 'acttrainer', d, d.ag);
-  const t = s.tracks.acttrainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: 'acting', months: 0, ...rvNew(s, 'acttrainer', lead), lead, jr: ldJrHire(s, 'acttrainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('acttrainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
+  const t = s.tracks.acttrainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: 'acting', months: 0, ...rvNew(s, 'acttrainer', lead), lead, jr: ldJrHire(s, 'acttrainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('acttrainer') / 1e5) * 1e5 : d.sal, next: 3, students: [] };
   const sco = has(me(s), 'scout') ? '' : learnMe(s, 'scout', null, true); // v401: 트레이닝 팀장은 스카우트로 겨룬다
   if (d.hd) t.hd = d.hd; else acStuFill(s, t, 3); // v399 · v401: 그 회사의 실제 연습생 · 신인 배우
   ldMeFix(s, 'acttrainer', t); coMeetJob(s, 'acttrainer'); // v392: 들어가자마자 팀 동료를 만난다 (트레이너 · 마케터처럼 — 예전엔 다음 달)
@@ -569,7 +569,7 @@ CAREERS.acttrainer = {
   mainSk() { return 'edu'; },
   info(s, t) {
     const p = me(s), sts = t.students.map(id => s.people[id]).filter(Boolean);
-    return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '배우 소속사'}) · 연기 트레이너`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `연기 ${lvi(p, 'acting')} · 교육 ${lvi(p, 'edu')}`], ...rvRows('acttrainer', t), ['길러 낸 배우', `${t.debuts}명`],
+    return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '배우 소속사'}) · 연기 트레이너`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `연기 ${lvi(p, 'acting')} · 교육 ${lvi(p, 'edu')}`], ...rvRows('acttrainer', t), ['길러 낸 배우', `${t.debuts}명`], ...tqRow(s, t),
       { h: `맡은 제자 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${(o => o ? acStuN(o) + ' · ' : '')(acStu(s, t, x.id))}${gN(x)} · ${pAge(s, x)}세 · 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))}${cuStuTx(s, t, x.id)} · ${relWord(x)}` })) }];
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'acttrainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
@@ -582,53 +582,8 @@ CAREERS.acttrainer = {
     if (n) { teach(s, p, 1.3 * n); useSkill(s, p, 'acting', 0.6 * n); trScout(s, n); addStress(s, 1.5); } // v401: 스카우트도
     acStuMonth(s, t, n);
     if (!n && !matRest(s)) empRep(s, 'acttrainer', t, -0.5);
-    t.next--;
-    if (t.next <= 0 && !hasQ(s, 'atr_eval')) { t.next = 6; queueEv(s, 'atr_eval', 0); }
   },
 };
-// 반년마다 평가: 실력이 부쩍 는 제자가 있으면 올해 실적이 오른다. 한 명을 추천할 수 있다
-//   v401: 제자는 그 회사의 실제 사람 (actteam.js). 연습생을 추천해 붙으면 그 소속사의 신인 배우로 실제로 데뷔하고, 이미 데뷔한 제자가 붙으면 이름값이 오른다. 내보내는 일은 없다 (연습생은 25살까지 — npc.js tpMonth)
-E({
-  id: 'atr_eval', cat: '연기 트레이너', title: '제자 평가', tag: 'career',
-  live: (s, d) => d.live,
-  cond: s => trackOn(s, 'acttrainer'),
-  init(s, d) {
-    const t = s.tracks.acttrainer;
-    d.thr = 22 + t.tier * 8; d.good = 0; d.gr = {};
-    t.students = t.students.filter(id => acStu(s, t, id));
-    for (const id of t.students) { const x = s.people[id], cur = lv(x, 'acting'), prev = x.trPrev != null ? x.trPrev : cur; x.trPrev = cur; d.gr[id] = cur - prev; if (cur - prev >= 3) d.good++; }
-    if (d.good) d.gain = empRep(s, 'acttrainer', t, Math.min(2, d.good));
-    else if (t.lead && t.students.length) d.leadPen = empRep(s, 'acttrainer', t, -3);
-    if (t.students.length < trCap(t)) d.added = acStuMore(s, t); // v402: 매니저가 있으면 매니저의 배정대로
-    d.ids = t.students.slice();
-    if (typeof liveEvalSpec === 'function' && d.ids.length) { d.live = liveEvalSpec(s, d, { act: true, t: t.agN || '', g: '연기', key: !t.evN }); t.evN = (t.evN || 0) + 1; }
-  },
-  text(s, d) {
-    const t = s.tracks.acttrainer, p = me(s);
-    const who = x => `${x.name}(${gN(x)} · ${pAge(s, x)}세)`;
-    const goodTxt = d.good ? `\n\n반년 사이 실력이 부쩍 는 제자가 ${d.good}명이다. (올해 실적 ${rvG(d.gain)})` : d.leadPen ? `\n\n팀장인데 반년 동안 실력이 부쩍 는 제자가 한 명도 없다는 말을 들었다. (올해 실적 ${rvG(d.leadPen)})` : '';
-    const addTxt = d.added && s.people[d.added] ? `\n\n회사가 ${josa(who(s.people[d.added]), '을를')} 새로 맡겼다. (지금 ${d.ids.length}명)` : '';
-    const lines = d.ids.map(id => { const x = s.people[id], o = acStu(s, t, id); return `· ${who(x)}${o ? ` ${acStuN(o)}` : ''} · 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))} · ${relWord(x)}`; }).join('\n');
-    return `${t.agN} 반기 평가 날이다.${goodTxt}${addTxt}\n\n${d.ids.length ? `지금 맡은 제자들:\n${lines}` : '지금은 맡은 제자가 없다.'}`;
-  },
-  ch(s, d) {
-    const t = s.tracks.acttrainer;
-    return d.ids.map(id => {
-      const x = s.people[id], o = acStu(s, t, id); if (!o) return null;
-      const D = AC.deb, yg = !o.tr ? '' : calY(s) - o.r.by < D.a ? `${D.a}세부터 데뷔할 수 있다` : s.t - o.r.am < D.m ? `들어온 지 ${D.m}달부터 데뷔할 수 있다` : lv(x, 'acting') < D.lv ? `연기 ${D.lv}레벨부터 데뷔할 수 있다` : '', pp = U.clamp(U.sig((lv(x, 'acting') - d.thr - 4) / 5) * 0.75 + rvP(t) / 500, 0.03, 0.85), what = o.tr ? '신인 배우 데뷔에' : '작품 오디션에';
-      return { t: `${josa(`${x.name}(${gN(x)})`, '을를')} ${what} 추천한다`, ok: () => !yg, h: yg || `연기 ${lvi(x, 'acting')}레벨 · 붙을 가능성 ${fmtPct(pp)}`, f: s => {
-        const o = acStu(s, t, id); if (!o) return `${josa(x.name, '은는')} 그 사이 회사를 떠났다.`;
-        if (!U.chance(pp)) { const g = empRep(s, 'acttrainer', t, -2); bond(s, x, -3); return `${josa(x.name, '을를')} 추천했지만 ${o.tr ? '회사는 아직 이르다고 했다' : '오디션에서 떨어졌다'}. (올해 실적 ${rvG(g)})`; }
-        bond(s, x, 12);
-        if (o.tr) { acDeb1(s, o.r); const g = acStuDeb(s, t, x, true); return `가르친 ${josa(x.name, '이가')} ${t.agN}의 신인 배우로 데뷔했다! (올해 실적 ${rvG(g)})` + fx(s, { stress: -6 }); }
-        const k = o.n.f === 'actor' ? 1 : 1 / Math.max(1, (o.n.pi || []).length); npcPopAdd(o.n, U.int(AS.pop[0], AS.pop[1]) * k, s);
-        const g = empRep(s, 'acttrainer', t, AS.sc[2]); if (has(me(s), 'scout')) practice(s, me(s), 'scout', 1.5);
-        return `추천한 ${josa(x.name, '이가')} 오디션에 붙어 이름을 조금 더 알렸다. (올해 실적 ${rvG(g)})` + fx(s, { stress: -4 });
-      } };
-    }).filter(Boolean).concat([{ t: d.ids.length ? '이번엔 아무도 추천하지 않는다' : '확인', f: () => '이번 평가에서는 추천하지 않았다.' }]);
-  },
-});
-
 // 활동명 정하기 창에 쓰는 직업 이름
 Object.assign(CAREER_SHORT, { actor: '배우', variety: '예능인', youtube: '스트리머', model: '모델' });
 

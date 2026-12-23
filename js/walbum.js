@@ -289,9 +289,9 @@ function waPick(s, n) {
   if (B) { const on = new Set(L.map(d => d.z).filter(Boolean)); B.songs = B.songs.filter(z => !on.has(z)); for (const d of D) if (!d.z && !L.includes(d)) stkBack(s, d, a.nm, 'c', s.t); } // 실은 곡만 창고에서 빠지고, 안 실린 창고 밖 곡은 작곡가에게
   //   편곡 · 작사: 큰 회사는 밖에 맡긴다 (album.js albPolish와 같은 크기) — 편곡 몫은 모든 곡, 작사 몫은 타이틀만
   const cr = msCredits(s, n, { id: L[0].cid }), out = cr && U.chance([0, 0, 0.4, 0.8][a.t]), lv = (i, j) => cr && cr.by[i] ? msLv(s.w.P[cr.by[i]], j) : 50, wa = 0.25 + lv(2, 'p') * 0.02, wl = 0.25 + lv(1, 'l') * 0.015;
-  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, T = [...tt];
+  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, tr = tqAlb(s, a.id, n.f), T = [...tt]; // v403: tr 그 회사 트레이너 몫 (monthly.js)
   A.c = c;
-  A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq))), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
+  A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr))), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
   A.by = cr ? cr.by : [L[0].cid, null, null, null];
   anrAlb(s, n, A, L); // v383: 플레이어가 A&R 직원으로 고른 곡이 실렸으면 그 앨범을 따라간다 (musicstaff.js)
   //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)

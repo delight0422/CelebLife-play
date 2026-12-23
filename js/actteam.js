@@ -54,18 +54,16 @@ function acAud(s) {
 function acDebut(s) {
   const y = calY(s), D = AC.deb, nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
   const C = s.tp.L.filter(r => r.k === 'act' && r.ag && AG[r.ag] && tpRetOk(s, r) && y - r.by >= D.a && s.t - r.am >= D.m && r.sk.acting && r.sk.acting[0] >= D.lv && !nm.has(r.n));
-  return C.length ? acDeb1(s, U.wpick(C, r => Math.pow((r.sk.acting[0] - D.w[0]) / D.w[1], 2))) : null;
+  return C.length ? acDeb1(s, U.wpick(C, r => Math.pow((r.sk.acting[0] - D.w[0]) / D.w[1], 2) * tqW(s, r))) : null;
 }
 // 연습생 r이 그 소속사의 신인 배우로 데뷔한다 (이름 · 재능 · 특기 그대로)
 function acDeb1(s, r) {
   const a = AG[r.ag];
   tpGone(s, r); const w = tpToW(s, r); if (r.cu) Object.assign(w, { cu: r.cu, ta: r.ta, td: r.td }); /* v402: 신인 배우도 커리큘럼 대상 — 담당과 함께한 달이 이어진다 */ tpDebP(s, r, 'actor'); if (typeof schDebut === 'function') schDebut(s, r);
   s.tp.L = s.tp.L.filter(x => x !== r); delete w.st; delete w.ly;
-  wcoAc(s, a.n, 1); acScUp(s, a.id);
+  wcoAc(s, a.n, 1);
   return npcMake(s, 'actor', true, { n: r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(npcWdLv(w, npcWdKs('actor'), 'actor', s), 1, 100)), ag: a.n, pi: [r.id] });
 }
-// 가르친 연습생이 데뷔했다 — 그 회사 트레이너들의 스카우트가 한 번 더 자란다 (사용자 2026-12-23: 트레이닝 팀장은 스카우트로 겨루니 "대신 트레이너도 스카우트 스탯이 오르도록")
-function acScUp(s, id) { const M = s.tp && s.tp.at && s.tp.at[id]; if (M) for (const k in M) for (const i of tpTrIds(M, k)) { const r = s.w.P[i]; if (r && r.sk && r.sk.scout) wGrow(s, r.sk.scout, 'scout', AC.sc, 1, { tal: wTalR(s, r), by: r.by }); } }
 // 소속사 연기 트레이너가 소속 배우의 레슨에 주는 배수 (트레이너가 없으면 1)
 function acMul(s, a) { const r = a && s.tp && s.tp.at && s.tp.at[a.id] ? tpTrAt(s, a.id, 'acting') : null; return r ? (1 + tpTeach(r, 'acting') / AC.act.q) * tpTrOvM(s, a, 'acting') : 1; }
 // 소속 배우의 한 달 (policy.js pvMonth): 찍는 달 · 평소 레슨 · 쉬며 연기 공부. 쉬는 중 (ph 'rest')인 배우는 그대로
@@ -112,10 +110,10 @@ function acMeAg(s) {
 // ═══════ 플레이어가 연기 트레이너 · 배우 · 아이돌일 때 ═══════
 // 제자는 그 회사에 실제로 있는 사람만 (지어내지 않는다): 배우 소속사는 연습생과 데뷔 AS.y년 안의 소속 배우, 음악 기획사는 연기를 배우는 소속 가수 (r.act)
 //   연습생은 풀에 그대로 두고 진짜 사람으로 만든다 (r.ret — npc.js tpRetOk). 소속 배우 · 가수는 세계 기록을 그대로 두고 진짜 사람으로 (x.stu — 세계 사람으로서 자라고 일하는 것은 그대로: acW)
-//   gr 플레이어의 레슨 (회사 레슨에 더한다): × (1 + 지도력 ÷ 50) × 레슨 칸 (둘까지) · sc 실적 (추천한 연습생이 데뷔 · 회사가 데뷔시킴 · 소속 배우가 오디션에 붙음) · rd 대본 리딩을 부탁받을 가능성 · 쉬는 달
+//   gr 플레이어의 레슨 (회사 레슨에 더한다): × (1 + 지도력 ÷ 50) × 레슨 칸 (둘까지) · deb 제자가 데뷔했을 때의 실적 · rd 대본 리딩을 부탁받을 가능성 · 쉬는 달
 //   v402: 음악 트레이너도 같은 틀로 — 보컬 · 댄스 · 랩은 그 회사 연습생, 악기는 그 회사 밴드의 멤버, 버츄얼 기획사는 소속 버츄얼 아이돌. 트레이닝 매니저가 있는 회사면 매니저가 맡긴 사람 (curri.js cuMine)
-//   sm 음악 트레이너의 실적 (추천이 받아들여짐 · 제자가 데뷔함 · 이미 데뷔한 제자가 뽑힘) · pk 추천이 이어지는 달 (데뷔조 1순위 — npc.js tpDebut)
-const AS = { y: 5, gr: 0.6, sc: [8, 5, 5], sm: [4, 5, 4], pk: 12, pop: [3, 6], rd: 0.12, rdc: 5, late: 6 };
+//   v403: 추천 · 월말평가 · 사건 · 코칭은 monthly.js
+const AS = { y: 5, gr: 0.6, deb: 5, rd: 0.12, rdc: 5, late: 6 };
 const TR_INST = ['guitar', 'bass', 'drum', 'keyboard'];
 function stK(t) { return t.k === 'piano' ? 'keyboard' : t.k || 'acting'; } // 업계 연습생 · 밴드는 피아노가 아니라 키보드를 배운다
 function stJ(t) { return stK(t) === 'acting' ? 'acttrainer' : 'trainer'; }
@@ -173,33 +171,34 @@ function acStuRoll(s, t, M) {
 }
 function acStuSync(s, x, o) { if (o.tr) tpReal(s, x, o.r); else { wRealSk(s, x, o.r); if (o.n && o.n.f === 'actor') o.n.sk = Math.round(U.clamp(npcWdLv(o.r, npcWdKs('actor'), 'actor', s), 1, 100)); } }
 function acStuUp(s, x, o, b) { const P = mktBP(s, o.r); P.by = o.r.by; wGrow(s, o.r.sk[o.k], o.k, b, 1, P); acStuSync(s, x, o); }
-// 가르친 연습생이 데뷔했다 (rec: 플레이어가 추천). 돌려주는 값: 올해 실적
-function acStuDeb(s, t, x, rec) {
+// 가르친 연습생이 데뷔했다. 돌려주는 값: 올해 실적
+function acStuDeb(s, t, x) {
   const act = stK(t) === 'acting', more = !act && t.dbT === s.t; x.acT = 0; t.debuts++; t.dbT = s.t; // v402: 한 그룹으로 함께 데뷔한 제자는 첫 사람만 온전히 (나머지는 실적 1 · 성과급은 한 번)
-  const g = empRep(s, stJ(t), t, act ? AS.sc[rec ? 0 : 1] : more ? 1 : AS.sm[1]); if (!more) earn(s, t.sal, act ? '캐스팅 성과급' : '데뷔 성과급');
+  const g = empRep(s, stJ(t), t, more ? 1 : AS.deb); if (!more) earn(s, t.sal, act ? '캐스팅 성과급' : '데뷔 성과급');
   if (has(me(s), 'scout')) practice(s, me(s), 'scout', 3);
   if (t.debuts === 1) milestone(s, act ? `${age(s)}세에 가르친 ${josa(x.name, '이가')} 배우로 데뷔했다.` : `${age(s)}세에 가르친 연습생 ${josa(x.name, '이가')} 처음으로 데뷔했다.`);
   return g;
 }
 // 연습생이던 제자가 그 회사에서 데뷔했으면 그 업계 기록 (v402)
 function acStuOut(s, t, x) { const r = s.w.P[x.id], n = r && r.st !== 2 && r.tm && npcOn(s) ? s.npc.L.find(z => z.id === r.tm) : null; return n && AG[t.ag] && n.ag === AG[t.ag].n ? n : null; }
-// 음악 · 버츄얼 제자 가운데 데뷔한 사람: 올해 실적 · 성과급을 받고 명단에서 뺀다 (달마다 · 반기 평가를 열 때 — 평가가 먼저 명단에서 빼지 않게)
-function acStuSee(s, t) {
-  if (stK(t) === 'acting') return;
+// 음악 · 버츄얼 제자 가운데 데뷔한 사람: 올해 실적 · 성과급을 받고 명단에서 뺀다 (달마다 · 추천 창을 열 때 — 창이 먼저 명단에서 빼지 않게). L 데뷔 · 떠난 제자를 모으는 곳 (v403 인사 — monthly.js tqBye)
+function acStuSee(s, t, L) {
+  if (stK(t) === 'acting') return; const B = L || [];
   for (const id of t.students.slice()) {
     const x = s.people[id], n1 = x && x.acT && x.alive !== false && !acStu(s, t, id) ? acStuOut(s, t, x) : null; if (!n1) continue;
-    const g = acStuDeb(s, t, x); bond(s, x, 8); addLog(s, `가르친 ${josa(x.name, '이가')} ${(n1.pi || []).length > 1 ? `「${n1.n}」의 멤버로` : '솔로 가수로'} 데뷔했다. (올해 실적 ${rvG(g)})`, 'good');
+    const g = acStuDeb(s, t, x); bond(s, x, 8); B.push({ id, how: 'deb', gn: (n1.pi || []).length > 1 ? n1.n : '', g });
     t.students = t.students.filter(y => y !== id); if (x.rel === '제자') x.rel = '지인';
   }
+  if (!L) tqBye(s, t, B);
 }
 // 달마다 (video.js CAREERS.acttrainer · musicstaff.js CAREERS.trainer): 떠난 사람은 명단에서 빼고, 레슨을 준다
 function acStuMonth(s, t, n) {
-  const p = me(s), F = pvFilm(s), k = stK(t), act = k === 'acting', M = cuMine(s, t); let f1 = null;
-  acStuSee(s, t);
+  const p = me(s), F = pvFilm(s), k = stK(t), act = k === 'acting', M = cuMine(s, t), B = []; let f1 = null;
+  acStuSee(s, t, B);
   for (const id of t.students.slice()) {
     const x = s.people[id], o = acStu(s, t, id);
-    if (!o) { t.students = t.students.filter(y => y !== id); if (x && x.rel === '제자') x.rel = '지인'; if (x && x.stu && x.acT) addLog(s, `가르치던 ${josa(x.name, '이가')} 데뷔하지 못하고 ${josa(t.agN, '을를')} 떠났다.`, 'career'); continue; }
-    if (act && x.acT && !o.tr) { const g = acStuDeb(s, t, x); bond(s, x, 6); addLog(s, `가르친 ${josa(x.name, '이가')} ${t.agN}의 신인 배우로 데뷔했다. (올해 실적 ${rvG(g)})`, 'good'); }
+    if (!o) { t.students = t.students.filter(y => y !== id); if (x && x.rel === '제자') x.rel = '지인'; if (x && x.stu && x.acT) B.push({ id, how: 'quit', gn: '', g: 0 }); continue; }
+    if (act && x.acT && !o.tr) { const g = acStuDeb(s, t, x); bond(s, x, 6); B.push({ id, how: 'deb', gn: '', g }); }
     //   v402: 매니저가 플레이어에게 맡긴 사람은 회사 레슨이 곧 플레이어의 레슨이다 (npc.js tpAgGrow · acMonth가 플레이어의 지도력 · 상성으로)
     acStuUp(s, x, o, n && !(o.r.ta && o.r.ta[k] === 'me') ? AS.gr * (1 + teachLv(p, k) / 50) * Math.min(2, n) : 0);
     if (n) { bond(s, x, 1); x.contactT = s.t; }
@@ -208,14 +207,13 @@ function acStuMonth(s, t, n) {
   //   v402: 매니저의 배정이 바뀌었으면 명단을 맞추고 알린다 (석 달에 한 번까지)
   if (M) { t.asN = (t.asN || []).concat(acStuRoll(s, t, M)).filter(id => t.students.includes(id)); if (t.asN.length && !(t.asT > s.t) && !hasQ(s, 'tr_asg')) { t.asT = s.t + 3; queueEv(s, 'tr_asg', 0, { j: stJ(t), N: t.asN }); t.asN = []; } }
   else if (t.students.length < 3) acStuAdd(s, t);
+  tqBye(s, t, B); tqTick(s, t); tqEv(s, t, n); tqCb(s, t, n); // v403 (monthly.js)
   if (!act) return;
   if (f1 && !t.fst) { t.fst = 1; queueEv(s, 'atr_first', 0, { id: f1[0], w: f1[1] }); }
-  else if (n && !(t.rd > s.t) && !hasQ(s, 'atr_read') && U.chance(AS.rd)) { const e = acRead(s, t, F); if (e) { t.rd = s.t + AS.rdc; queueEv(s, 'atr_read', 0, e); } }
+  else if (n && !(t.rd > s.t) && !hasQ(s, 'atr_read') && !hasQ(s, 'tq_cb') && U.chance(AS.rd)) { const e = acRead(s, t, F); if (e) { t.rd = s.t + AS.rdc; queueEv(s, 'atr_read', 0, e); } }
 }
-// 회사가 연습생을 내보낸다 (음악 트레이너의 반기 평가): 기획사를 나와 지망생으로 돌아간다 (나이가 찼으면 다음 달에 꿈을 접는다 — npc.js tpMonth)
-function acStuCut(s, t, x, o) { const r = o.r; delete r.ag; delete r.am; delete r.pk; cuDel(r); TP_LN = null; x.acT = 0; x.job = '전 연습생'; if (x.rel === '제자') x.rel = '지인'; t.students = t.students.filter(y => y !== x.id); }
 // 촬영을 앞둔 사람 (제자 가운데): 배우는 지금 찍는 작품이 있는 사람, 가수는 연기를 배우는 사람
-function acRead(s, t, F) { const L = t.students.map(id => [id, acStu(s, t, id)]).filter(([, o]) => o && o.n && (o.n.f !== 'actor' || F[o.n.id])); if (!L.length) return null; const [id, o] = U.pick(L); return { id, w: o.n.f === 'actor' ? F[o.n.id].n : '', g: o.n.f === 'actor' ? '' : o.n.n }; }
+function acRead(s, t, F) { const L = t.students.map(id => [id, acStu(s, t, id)]).filter(([, o]) => o && o.n && (o.n.f !== 'actor' || F[o.n.id] && !F[o.n.id].cq)); /* v403: 배역 코칭을 부탁받은 작품은 빼고 */ if (!L.length) return null; const [id, o] = U.pick(L); return { id, w: o.n.f === 'actor' ? F[o.n.id].n : '', g: o.n.f === 'actor' ? '' : o.n.n }; }
 // 소속사 연기 트레이너가 플레이어의 레슨에 주는 배수. 그 크기 회사의 보통 트레이너면 1, 트레이너가 없으면 지금 값 그대로
 function acMeMul(s, a) { const ct = s.tracks.actor; if (ct && ct.cu && ct.ta && ct.ta.acting && cuMeT(s, a) === ct) return cuMeF(s, ct, 'acting'); /* v402: 신인 배우 — 담당 트레이너와 상성 */ const r = a && s.tp && s.tp.at && s.tp.at[a.id] ? tpTrAt(s, a.id, 'acting') : null; return r ? (1 + tpTeach(r, 'acting') / AC.act.q) / (1 + coStaffLE(a.tier, 'trainer') / AC.act.q) * tpTrOvM(s, a, 'acting') : 1; }
 // 연기를 켜 둔 아이돌 · 솔로: 소속사에 연기 트레이너가 있으면 더 빨리 는다

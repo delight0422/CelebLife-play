@@ -210,17 +210,16 @@ function liveWatch(s, o) {
     wins: !band && o.peak && o.peak <= 3 ? 1 : 0, cand: !band && o.peak && o.peak <= 10 ? 1 : 0, z: { perf: (tier - 1.6) * 0.8, q: (o.sc - 58) / 14, fans: (tier - 1.8) * 1.1, tw: o.tw != null ? o.tw : 0.2, me: 0, trend: o.trend ? 1 : 0 } });
 }
 // 평가 날: 트레이너는 회사 평가단 앞에서 연습생들이 하는 무대를, 연기 트레이너는 신인들의 연기를 지켜본다
-// 들리는 건 평가단의 말(mc)과 지켜보는 사람들 소리. sp.x = { act: 연기 평가, st: [[이름, 2 부쩍 늘었다 · 1 그대로]], cut: 내보내는 사람 이름, good: 부쩍 는 사람 수 }
+// 들리는 건 평가단의 말(mc)과 지켜보는 사람들 소리. sp.x = { act: 연기 평가, st: [[이름, 2 부쩍 늘었다 · 1 그대로]], good: 부쩍 는 사람 수 }
 function liveEvalSpec(s, d, o) {
-  const st = (d.ids || []).map(id => s.people[id]).filter(Boolean).slice(0, 5).map(x => [x.name, ((d.gr || {})[x.id] || 0) >= 3 ? 2 : 1]);
-  const cut = (d.cut || []).map(c => s.people[c.id]).filter(Boolean).map(x => x.name)[0] || '';
-  return liveStage({ k: 'eval', cos: o.act ? '' : 'practice', vn: o.act ? 'film' : 'hall', place: o.act ? '연기 평가' : '반기 평가', t: o.t || '', g: o.g || '', mem: st.map(x => [x[0], '']), mi: -1, key: !!o.key, sc: 50 + (d.good || 0) * 15 - (cut ? 15 : 0), x: { act: o.act ? 1 : 0, st, cut, good: d.good || 0 } });
+  const st = (d.ids || []).map(id => s.people[id]).filter(Boolean).slice(0, 5).map(x => [x.name, ((d.gr || {})[x.id] || 0) >= 1.5 ? 2 : 1]); // v403: 석 달마다
+  return liveStage({ k: 'eval', cos: o.act ? '' : 'practice', vn: o.act ? 'film' : 'hall', place: '월말평가', t: o.t || '', g: o.g || '', mem: st.map(x => [x[0], '']), mi: -1, key: !!o.key, sc: 50 + (d.good || 0) * 15, x: { act: o.act ? 1 : 0, st, good: d.good || 0 } });
 }
 function liveEval(sp, R, pk) {
   const X = sp.x || {}, B = [], act = !!X.act;
   B.push({ cap: '평가 시작', glow: 0.45, L: [['평가 시작하겠습니다', 'mc'], ['꿀꺽…', 'soft']] });
-  for (const [name, g] of (X.st || []).slice(0, 3)) B.push({ cap: name, glow: g === 2 ? 0.8 : 0.55, clap: act ? 1 : 0, L: [[`다음, ${name}`, 'mc']].concat(g === 2 ? [['오…', 'big'], [pk(['많이 늘었네요', '반년 전이랑 딴사람이네요', act ? '눈빛이 달라졌네요' : '기본기가 잡혔네요']), 'big']] : [['……', 'soft'], [pk(['음, 무난하네요', '조금만 더 하면 되겠네요', '지난번이랑 비슷하네요']), 'soft']]) });
-  B.push({ cap: '평가 끝', glow: X.good ? 0.9 : 0.6, L: [['수고했습니다. 평가는 여기까지', 'mc']].concat(X.cut ? [[`${X.cut}… 여기까지 하죠`, 'bad'], ['……', 'bad']] : [], X.good ? [['트레이너가 잘 가르쳤네요', 'big'], ['짝짝짝', 'soft']] : X.cut ? [] : [['다음 평가 때 봅시다', 'soft']]) });
+  for (const [name, g] of (X.st || []).slice(0, 3)) B.push({ cap: name, glow: g === 2 ? 0.8 : 0.55, clap: act ? 1 : 0, L: [[`다음, ${name}`, 'mc']].concat(g === 2 ? [['오…', 'big'], [pk(['많이 늘었네요', '지난번이랑 딴사람이네요', act ? '눈빛이 달라졌네요' : '기본기가 잡혔네요']), 'big']] : [['……', 'soft'], [pk(['음, 무난하네요', '조금만 더 하면 되겠네요', '지난번이랑 비슷하네요']), 'soft']]) });
+  B.push({ cap: '평가 끝', glow: X.good ? 0.9 : 0.6, L: [['수고했습니다. 평가는 여기까지', 'mc']].concat(X.good ? [['트레이너가 잘 가르쳤네요', 'big'], ['짝짝짝', 'soft']] : [['다음 평가 때 봅시다', 'soft']]) });
   return B;
 }
 // ───── 녹음 부스 (12-3): 성우의 녹음 ─────

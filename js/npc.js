@@ -1191,7 +1191,7 @@ function tpMonth(s) {
   //   풀 고치기(tpUp)를 마친 풀만 (켄고 검수: 고치기가 멈춘 채 반년을 자라면 학업이 없는 아이에게 반년만 새로 생겨, 나중에 고치기가 그 아이의 따라잡기를 건너뛰었다)
   if (s.tp.v >= 8) for (const T = tpKhT(s); s.tp.kh < T;) { s.tp.kh++; try { tpKidsH(s, Math.floor(s.tp.kh / 2)); } catch (e) { console.warn('[연습생 풀] 반년 자라기를 건너뛴다', e); } }
   const TR = tpTrMonth(s);
-  cuWInit(s); cuWMonth(s); // v402: 커리큘럼 (curri.js)
+  cuWInit(s); cuWMonth(s); tqWorld(s); /* v403: 월말평가 (monthly.js) */ // v402: 커리큘럼 (curri.js)
   for (let i = L.length - 1; i >= 0; i--) {
     const r = L[i], a = y - r.by;
     //   v389: 돌아온 진짜 사람 — 세상을 떠났거나 플레이어 쪽 일 (내 회사 · 직장 팀)로 가면 풀에서 빠진다. 1월마다 자란 값을 사람에게 (tpReal)
@@ -1199,7 +1199,7 @@ function tpMonth(s) {
     // v300: 다른 꿈을 가진 아이는 19살이 지나면 떠나고 (꿈을 접지 않는다), 반년마다 자란다 (v301 tpKidsH)
     if (TP_OD[r.k] && !(r.ag && r.k === 'act')) { if (a > TP.age[r.k][1]) { tpLeave(s, r); L.splice(i, 1); } continue; } // v401: 배우 연습생은 아래 (가수 연습생처럼 달마다 배우고, 그만두거나 나이가 차면 떠난다)
     //   v311: 10살 아래(학교 사건의 친구로 세계에 들인 아이 — school.js kidFrC)는 꿈을 접지 않는다 (해마다 들어오는 아이처럼 10살부터 — 켄고 검수)
-    if (a > (r.ag ? TP.tage[r.k] : TP.age[r.k][1]) || (a >= TP.kid.a && U.chance(TP.quit))) {
+    if (a > (r.ag ? TP.tage[r.k] : TP.age[r.k][1]) || (a >= TP.kid.a && U.chance(TP.quit * tqQuit(s, r)))) { // v403: 월말평가를 통과하지 못한 연습생이 먼저 (회사 안 평균은 그대로)
       // v300: 학교에 다닐 나이(19살까지 — 그 나이는 꿈을 접을 때만 여기 온다)의 한국 아이는 '그 밖'의 꿈을 가진 아이가 되어 풀에 남는다 (tpOdTurn)
       if (a <= TP.age.etc[1] && !r.m) { tpOdTurn(s, r); continue; }
       if (!tpTrJoin(s, r)) tpLeave(s, r); L.splice(i, 1); continue;
@@ -1874,11 +1874,11 @@ function tpDebut(s, f, free) {
       //   v351: 데뷔할 회사를 고르는 무게에 운영 성향 (신인 육성형 · 유행형은 자주, 유명인 영입형 · 완성도형은 드물게 — WCO_TDB.db)
       const E = C.filter(x => !has.has(AG[x[0].ag].n));
       const X = U.wpick(E.length ? E : C, x => x.length * (typeof wcoTdW === 'function' ? wcoTdW(s, 'ag:' + x[0].ag, 'db') : 1));
-      M = X.map(r => [r, tpLv(r, TP.sk.idol) + (r.pk > s.t ? 100 : 0)]).sort((p, q) => q[1] - p[1]).slice(0, U.int(4, 7)); // v402: 트레이너인 플레이어가 추천한 연습생이 1순위 (musicstaff.js tr_eval)
+      M = X.map(r => [r, tpLv(r, TP.sk.idol) + TQ.deb * tqRel(s, r)]).sort((p, q) => q[1] - p[1]).slice(0, U.int(4, 7)); // v403: 월말평가를 많이 통과한 연습생이 먼저 (monthly.js)
     } else {
       const C = L.filter(r => ok(r) && r.sk.vocal && TP.sk.idol.every(k => !r.sk[k] || r.sk[k][0] <= r.sk.vocal[0]));
       if (!C.length) return null;
-      const r = U.wpick(C, x => Math.pow(x.sk.vocal[0], 2));
+      const r = U.wpick(C, x => Math.pow(x.sk.vocal[0], 2) * tqW(s, x)); // v403
       M = [[r, r.sk.vocal[0]]];
       o = { n: r.n, g: r.g, by: r.by, io: 1 };
     }
@@ -1900,7 +1900,6 @@ function tpDebut(s, f, free) {
   //   v381: 데뷔 팬은 소속사 크기 · 멤버로 (플레이어 그룹과 같은 표), 데뷔 앨범 (아이돌 그룹은 데뷔조 동안 만들어 둔 앨범으로 다음 달에)
   const n = npcMake(s, f, true, o);
   waDebF(s, n); waDebut(s, n);
-  if (f !== 'band') acScUp(s, M[0][0].ag); // v401: 연습생을 데뷔시킨 트레이너는 사람 보는 눈이 는다
   return n;
 }
 // ───── v319 (14-5): 지어낸 사람 걷어 내기 ② — 업계 신인 (배우 · 예능인 · 모델 · 성우 · 웹툰 · 웹소설 작가 · 버튜버)도 세계의 지망생에서 ─────

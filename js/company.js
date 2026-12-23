@@ -1860,30 +1860,13 @@ function coJobKs(job, k, f) { return job === 'trainer' ? [teachSk(k), 'edu', 'sc
 function coJobCols(job, k, f) { return PPL_COLS.concat(coJobKs(job, k, f).map(kk => [kk, SKILLS[kk].n]), job === 'prod' ? [['cm', '잘하는 컨셉']] : []); }
 // v195: 레벨 옆에 성장 가능성 별
 function coJobRow(s, x, job, k, f) { const c = pplCells(s, x, null, coJobKs(job, k, f), true); for (const kk of coJobKs(job, k, f)) if (has(x, kk)) c[kk][1] += coStPot(x, kk); if (job === 'prod') c.cm = [0, coTopCm(x)]; return c; }
-// 트레이너가 권하는 데뷔 멤버 (v133): 트레이너마다 딱 한 명. 표에서 그 줄에 초록 테두리와 '○○ 트레이너 추천'이 붙는다
-// 자기 분야를 더 무겁게 보고, 가르치는 실력이 낮을수록 잘못 본다 (같은 해에는 같은 추천). 돌려주는 값: { 연습생 id: '보컬 트레이너 추천' }
-// v177: 밴드(파트마다) · 버츄얼 아이돌(예능 · 노래 · 게임 · 연기)도 추천한다. 돌려주는 값: { 연습생 id: [분야, …] }
-const CO_REC_KS = { idol: ['vocal', 'rap', 'dance'], band: ['vocal', 'guitar', 'bass', 'drum', 'keyboard'], vt: ['variety', 'vocal', 'game', 'acting', 'dance'] };
-function coTrRecs(s, kind) {
-  const L = coTrainees(s, kind), ks = CO_REC_KS[kind] || CO_REC_KS.idol, out = {};
-  if (L.length < 2) return out;
-  const g = (x, k) => has(x, k) ? lv(x, k) : 0;
-  // v181: 트레이너마다 다른 사람을 추천한다 (겹치지 않게). 가르치는 실력이 좋은 트레이너부터 차례로 꼽는다
-  for (const tr of coStaff(s, 'trainer', coFOfKind(kind)).filter(tr => ks.includes(tr.co.k)).sort((a, b) => teachLv(b, b.co.k) - teachLv(a, a.co.k))) {
-    const k = tr.co.k, w = 3 + 14 * (1 - U.clamp(teachLv(tr, k), 0, 100) / 100), noise = x => (hashN(tr.id + x.id + calY(s)) % 1001 / 500 - 1) * w;
-    const val = kind === 'band' ? x => (x.co.part === k ? g(x, k) + 20 : g(x, x.co.part) * 0.6) + noise(x)
-      : kind === 'vt' ? x => g(x, k) * 0.6 + (g(x, 'variety') + g(x, 'vocal')) * 0.15 + (x.tal.voice - 50) * 0.1 + (x.tal.star - 50) * 0.08 + noise(x)
-      : x => g(x, k) * 0.6 + (g(x, 'vocal') + g(x, 'dance')) * 0.15 + (x.tal.looks - 50) * 0.1 + (x.tal.star - 50) * 0.08 + noise(x);
-    const best = L.filter(x => !out[x.id]).sort((a, b) => val(b) - val(a))[0];
-    if (best) out[best.id] = [{ k, n: tr.name }];
-  }
-  return out;
-}
+// v403: 이달 월말평가에서 추천한 트레이너들 (monthly.js tqCo — 예전에는 창을 열 때마다 트레이너마다 한 명을 따로 꼽았다). 돌려주는 값: { 연습생 id: [{ k 분야, n 이름 }, …] }
+function coTrRecs(s, kind) { const out = {}; for (const x of coTrainees(s, kind)) { const W = (x.co.er || []).map(i => s.people[i]).filter(w => w && w.co && w.co.k); if (W.length) out[x.id] = W.map(w => ({ k: w.co.k, n: w.name })); } return out; }
 // 데뷔조 표의 '트레이너 추천' 줄 (v177): 추천한 트레이너 분야 ('보컬 · 댄스'), 정렬은 추천 수
 function coRecCol(s, T, kind) {
   const R = coTrRecs(s, kind);
-  T.cols.push(['rec', '트레이너 추천']);
-  for (const r of T.rows) { const L = R[r.k] || []; r.cells.rec = [L.length, L.length ? L.map(o => o.n ? `${o.n}(${SKILLS[o.k].n})` : SKILLS[o.k || o].n).join(' · ') : '-']; if (L.length) r.rec = 1; }
+  T.cols.push(['ps', '1년 통과'], ['rec', '트레이너 추천']); // v403: 최근 1년 동안 월말평가를 통과한 횟수
+  for (const r of T.rows) { const L = R[r.k] || [], ep = tqN(((s.people[r.k] || {}).co || {}).ep); r.cells.ps = [ep, `${ep}번`]; r.cells.rec = [L.length, L.length ? L.map(o => SKILLS[o.k || o].n).join(' · ') : '-']; if (L.length) r.rec = 1; }
   return T;
 }
 E({
@@ -2196,7 +2179,7 @@ E({
   cond: s => coOn(s),
   init(s, d) {
     const L = coTrainees(s, d.kind);
-    d.on = d.kind === 'band' ? BAND_NEED.map(k => L.filter(x => x.co.part === k).sort((a, b) => lv(b, k) - lv(a, k))[0]).filter(Boolean).map(x => x.id) : L.slice(0, 9).map(x => x.id);
+    d.on = d.kind === 'band' ? BAND_NEED.map(k => L.filter(x => x.co.part === k).sort((a, b) => lv(b, k) - lv(a, k))[0]).filter(Boolean).map(x => x.id) : L.slice().sort((a, b) => tqN(b.co.ep) - tqN(a.co.ep)).slice(0, 9).map(x => x.id); // v403: 월말평가를 많이 통과한 사람부터
   },
   text: (s, d) => `테스트 무대에 세울 연습생을 체크하자. 비용 ${fmtWon(coEvalCost(coT(s)))} (자본금 ${fmtWon(coM(coT(s), 'music'))})`,
   form: (s, d) => coTrainees(s, d.kind).map(x => ({ k: x.id, type: 'check', on: d.on.includes(x.id), label: coCandLabel(s, x), sub: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월` })),
@@ -2222,7 +2205,7 @@ E({
   ch: (s, d) => d.back ? coMakeOkCh(s, d, true) : [{ t: '확인', f: () => `사내 데뷔평가(${fmtWon(d.cost || 0)})에서 ${d.card.top} ${d.card.lines.map(evPlain).join(' ')}` }],
 });
 function coMakeGroup(s, t, kind, name, ids, fandom) {
-  const P = ids.map(id => s.people[id]);
+  const P = ids.map(id => s.people[id]); for (const x of P) tqClr(x.co); // v403
   const star = P.reduce((a, x) => a + x.tal.star, 0) / P.length;
   const g = { id: 'g' + U.uid(), kind, name, fandom: fandom || U.pick(FANDOM_NAMES), members: ids.slice(), pos: kind === 'band' ? Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])) : kind === 'vt' ? {} : assignIdolPos(s, ids), sig: null, star: Math.round(U.clamp(star + U.normal(0, 6), 10, 98)), f: { kr: 0, jp: 0, us: 0 }, t0: s.t, months: 0, debuted: false, cut: CO_CUT, cEnd: CO_TERM, debt: P.reduce((a, x) => a + (x.co.cost || 0), 0), paid: 0, cbCount: 0, promo: 0, nextCb: kind === 'vt' ? 99 : 0, cbQ: false, mo: U.normal(0, 4), flops: 0, yearBest: 0, best: 0, peakF: 0, disc: [], aw: [] };
   if (kind === 'vt') { (t.gen = t.gen || {}).vidol = coNextGen(t); g.gen = t.gen.vidol; }
@@ -2771,7 +2754,7 @@ function coAlbGo(s, g, boss) {
   coOut(t, songs, '곡값', coGF(g)); coOut(t, polC, '편곡 · 작사', coGF(g));
   g.debt += songs + polC;
   for (const d of picks) { const c = d.cid && s.people[d.cid]; if (c && c.ind) { meetAt(s, c, `「${g.name}」 「${d.title}」`, 'agency'); bond(s, c, d === ti ? 3 : 1); const cm = coCm(c); cm[d.c] = Math.min(100, cm[d.c] + (100 - cm[d.c]) * (d === ti ? 0.06 : 0.02)); } }
-  const pol = albPolish(s, x, a.sel.pol), side = picks.filter(d => d !== ti); // v173: '회사에서 편곡 · 작사'가 없어져 맡기지 않은 쪽은 조금만 다듬어진다
+  const pol = albPolish(s, x, a.sel.pol), side = picks.filter(d => d !== ti); pol.dq += tqAlbCo(s, t, g); /* v403: 트레이너 몫 (monthly.js) */ // v173: '회사에서 편곡 · 작사'가 없어져 맡기지 않은 쪽은 조금만 다듬어진다
   for (const id of [pol.aid, pol.lid]) { const c = id && s.people[id]; if (c) { meetAt(s, c, `「${g.name}」 「${ti.title}」`, 'agency'); bond(s, c, 2); } }
   const o = { gid: g.id, mine: !!ti.mine, c: ti.c, title: ti.title, q: ti.q + pol.dq, price: songs, cid: ti.cid || null, side: side.length ? side.reduce((n, d) => n + d.q, 0) / side.length + (pol.da || 0) : null, /* v379: 수록곡도 편곡 몫만큼 */ due: coAlbDue(x, k), sz: k, sub: side.filter(d => d.mine).map(d => d.title), mk: albMk(s, a, picks, ti, pol, boss || '대표') };
   const left = coRelIn(s, g, k); // v396: 디지털 싱글은 기획부터 석 달
@@ -4538,6 +4521,7 @@ function coMonth(s, t) {
   coCeoMonth(s, t);
   if (t.hire) hireMonth(s, t);
   cuCMonth(s, t); // v402
+  tqCo(s, t); // v403: 월말평가 (monthly.js)
   CO_TRN = coTrLearnMap(s, t); // v387: 이달 배우는 사람 수 (업무 과중 — 아래 그룹 연습까지)
   coTrainMonth(s, t, tch);
   coStkMonth(s, t); // v371: A&R 팀이 매달 곡을 듣고 곡 창고에 나눈다
@@ -5262,7 +5246,7 @@ function coTabTr(s, t, f0) {
   const L = f0 ? coTrainees(s, null, f0) : coTrainees(s);
   h += `<div class="sec-h">연습생 ${L.length}명 <span class="n">한 명당 매달 ${fs.map(f => `${multi ? CO_FIELDS[f].n + ' ' : ''}${fmtWon(coTrCost(t, f))}`).join(' · ')}</span></div>`;
   if (!L.length) return h + `<div class="muted">아직 연습생이 없다.</div>`;
-  return h + L.map(x => actRow({ who: x.id, t: `${coCandLabel(s, x)} · ${coKindN(x.co.kind)}`, tag: x.co.worry ? '⚠️ 그만둘까 고민 중' : '', h: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월`, ok: true, danger: true, btn: '내보내기', confirm: `연습생 ${josa(x.name, '을를')} 내보낼까요?`, run: s => coRelease(s, x) })).join('');
+  return h + L.map(x => actRow({ who: x.id, t: `${coCandLabel(s, x)} · ${coKindN(x.co.kind)}`, tag: x.co.worry ? '⚠️ 그만둘까 고민 중' : '', h: `${coMemberSub(s, x)} · 연습 ${s.t - x.co.since}개월${tqTx(s, x)}`, ok: true, danger: true, btn: '내보내기', confirm: `연습생 ${josa(x.name, '을를')} 내보낼까요?`, run: s => coRelease(s, x) })).join('');
 }
 // 그룹 탭 (피드백 31): 그룹 · 밴드 · 기수마다 작은 탭으로 나눈다. 해체·졸업한 그룹은 맨 끝 탭
 function coGrpTabN(g) { return `${g.proj ? '🔀' : g.solo ? '🎤' : g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${g.kind === 'vt' && g.gen && !g.name.includes(`${g.gen}기`) ? `${g.gen}기 ` : ''}${g.name}`; }
@@ -6434,7 +6418,7 @@ function hireMake(s, d) {
     //   v366: 그 회사 연습생은 모두 데려온다 (등급별 인원으로 자르지 않는다). 모자라면 예전 인원까지만 오디션으로
     //   v389: 돌려준 뒤 그 회사에 남은 연습생 (진짜 사람 — npc.js tpRetOk)도 그 사람 그대로 (tpPerson)
     const own = ag && tpOn(s) ? U.shuffle(s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && tpRetOk(s, r))) : [], am = {};
-    const cu0 = {}; for (const r of own) { am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30))); if (r.cu) cu0[r.id] = { cu: r.cu, ta: r.ta, td: r.td }; } // v402: 커리큘럼 · 담당과 함께한 달도 그대로
+    const cu0 = {}; for (const r of own) { am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30))); if (r.cu) cu0[r.id] = { cu: r.cu, ta: r.ta, td: r.td }; if (r.ep) (cu0[r.id] = cu0[r.id] || {}).ep = r.ep; } // v402: 커리큘럼 · 담당과 함께한 달도 그대로
     const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(want > own.length ? tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`) : []);
     tpTake(s, TR.map(x => x.id));
     for (const x of TR) { const m = am[x.id] || U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * Math.min(m, 30); delete x.co.re; delete x.co.rv; Object.assign(x.co, cu0[x.id]); t.tr.push(x.id); } // v386: 심사 기록 (지원자일 때만)
@@ -6664,7 +6648,7 @@ function hireTrBack(s, t) {
     if (x.alive === false || !x.co || x.co.role === 'cand' || x.co.kind === 'vt') continue;
     const g = G.find(z => z.members.includes(x.id)), band = x.co.kind === 'band' || !!(g && g.kind === 'band');
     const r = tpFromP(s, x, band ? 'band' : 'idol', band ? null : ag, x.co.since != null ? x.co.since : s.t, band ? x.co.part || null : null);
-    cuDel(r); if (r.ag && x.co.cu) Object.assign(r, { cu: x.co.cu, ta: x.co.ta || {}, td: x.co.td || {} }); // v402
+    cuDel(r); if (r.ag && x.co.cu) Object.assign(r, { cu: x.co.cu, ta: x.co.ta || {}, td: x.co.td || {} }); if (r.ag && x.co.ep) r.ep = x.co.ep; else delete r.ep; // v402 · v403
     x.co = null; x.job = band ? '밴드 지망생' : '연습생';
   }
 }

@@ -627,7 +627,7 @@ function ldHdTake(s, kind, dv) {
 // 하던 일을 넘기고 본부장 칸에 앉는다 (승진 ldHdTake · v399 다른 회사에서 scTake)
 function ldHdOn(s, kind, g) {
   const t = s.tracks[kind], k = ldKey(s, kind), b = LD_KG[kind], d1 = ldDvOf(s, k, g);
-  s.queue = s.queue.filter(q => !/^(mk_(promo|launch|ad|cb|issue)|tr_eval|atr_eval|anr_(pick|warn))/.test(q.id)); // 하던 일의 창은 팀이 이어받는다
+  s.queue = s.queue.filter(q => !/^(mk_(promo|launch|ad|cb|issue)|tq_|anr_(pick|warn))/.test(q.id)); // 하던 일의 창은 팀이 이어받는다
   delete t.lo; delete t.lg; delete t.lv; delete t.la;
   if (kind === 'anr') anrOff(s);
   t.lead = false; t.hd = g; t.jr = 1; if (d1) t.dv = d1; else delete t.dv; t.hr = ldHdNext(s);
@@ -940,7 +940,7 @@ NEGO.scout = {
 // 옮긴다: 지금까지의 경력을 닫고 → 회사를 나와 → 그 직업의 입사 함수로 들어간다. 업무 평가 · 직급은 이어지고 이 회사에서 다닌 햇수만 처음부터
 function scTake(s, d) {
   const kind = d.job, o = Object.assign({}, s.tracks[kind]), sl = wcoSlot(d.ck); if (!scOk(s, d)) return `${d.agN}의 자리가 이미 찼다. ${d.from}에 그대로 다닌다.`;
-  s.queue = s.queue.filter(q => !/^(mk_(promo|launch|ad|cb|issue|fire)|tr_eval|atr_eval|anr_(pick|warn|lost|out)|emp_|hd_)/.test(q.id) && !(/^(cb|pv)_/.test(q.id) && q.d && q.d.j === kind));
+  s.queue = s.queue.filter(q => !/^(mk_(promo|launch|ad|cb|issue|fire)|tq_|anr_(pick|warn|lost|out)|emp_|hd_)/.test(q.id) && !(/^(cb|pv)_/.test(q.id) && q.d && q.d.j === kind));
   const c = s.carOn && s.carOn[kind]; if (c) { s.careerLog.push({ id: kind, ic: CAREERS[kind].ic, n: c.n, from: c.from, to: s.t, end: d.by ? '전 팀장의 추천으로 이직' : '이직' }); delete s.carOn[kind]; }
   leaveEmp(s, kind, '이직');
   if (d.co) { const [key] = coSplit(d.co), D = coTeamDef(d.co), rec = { lead: null, staff: D.roles.slice(1).map((z, i) => coHire(s, d.co, sl.t, i + 1).id) }; if (coKindOf(key) === 'mcn') (s.mcnCo = s.mcnCo || {})[key] = Object.assign({ tier: sl.t, rep: MCN_REP0[sl.t] }, rec); else (s.coTeam = s.coTeam || {})[d.co] = rec; } // 팀장이 없는 팀 (lead.js ldCoMonth와 같은 꼴)

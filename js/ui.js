@@ -332,7 +332,7 @@ const TS_BY_C = { 배움: 'grow', 재능: 'grow', 특기: 'grow', '연말 시상
 // v278: co_chart 회사 곡 묶음 창 · co_chart_wk 달마다 남는 회사 음원 차트 한 줄 (company.js coChartMonth)
 // v279: w_chart 참여곡 묶음 창 · w_chart_wk 달마다 남는 참여곡 음원 차트 한 줄 (musicstaff.js wChartMonth)
 // v280: s_chart 곁가지 곡 묶음 창 · s_chart_wk 달마다 남는 곁가지 곡 음원 차트 한 줄 (music.js sChartMonth)
-const TS_RES_EV = new Set(['s_chart', 's_chart_wk', 'w_chart', 'w_chart_wk', 'actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tr_eval', 'atr_eval', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk', 'co_chart', 'co_chart_wk']);
+const TS_RES_EV = new Set(['s_chart', 's_chart_wk', 'w_chart', 'w_chart_wk', 'actor_res', 'work_res', 'dir_res', 'script_res', 'band_relres', 'solo_relres', 'player_relres', 'w_res', 'co_res', 'co_vres', 'co_ares', 'idol_cbres', 'idol_survres', 'tv_audres', 'mask_res', 'mk_cb_res', 'mk_launch_res', 'mk_ad_res', 'anr_out', 'tq_res', 'tq_cbres', 'tu_res', 'tu_ol_res', 'chart_fin', 'chart_wk', 'co_chart', 'co_chart_wk']);
 function tsCat(x) {
   const t = x.x, c = x.c || '';
   // v196: 경고 (그만둘까 고민하는 연습생 등) — 맨 위 칸
@@ -1662,7 +1662,7 @@ for (const [k, L] of Object.entries({
   // 회의실: 컴백 · 신곡 · 편곡 회의, 프로듀서 · A&R · 마케터의 기획, 계약 이야기
   meeting: ['co_plan', 'co_pick', 'idol_cb', 'band_cb', 'solo_meet', 'band_meet', 'prod_plan', 'prod_song', 'anr_pick', 'mk_promo', 'mk_launch', 'co_aud_pick', 'contract_nego', 'idol_contract', 'solo_contract', 'band_contract', 'idol_renew', 'idol_jp'],
   // 연습실: 연습생 오디션 · 평가 · 데뷔조 · 방출, 같이 남아서 하는 연습
-  practice: ['idol_aud', 'bandtr_pick', 'idol_tosolo', 'solo_togroup', 'idol_team', 'idol_cut', 'idol_teamcut', 'team_stay', 'team_flop', 'tr_eval', 'co_eval', 'co_eval_res', 'co_sq_ready', 'co_tr_left', 'dc_aud'],
+  practice: ['idol_aud', 'bandtr_pick', 'idol_tosolo', 'solo_togroup', 'idol_team', 'idol_cut', 'idol_teamcut', 'team_stay', 'team_flop', 'co_eval', 'co_eval_res', 'co_sq_ready', 'co_tr_left', 'dc_aud'],
   // 길거리: 캐스팅
   street: ['child_model'],
   // 음악방송 대기실: 데뷔 날 · 서바이벌 프로그램
@@ -3028,6 +3028,7 @@ function dictCareerHTML(s) {
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band') && typeof SIGN_ALB_SD !== 'undefined') h += dxBox('💿 회사가 내는 앨범', SIGN_ALB_SD); // v379 (music.js)
         if ((c.id === 'idol' || c.id === 'solo' || c.id === 'band' || c.id === 'agency') && typeof WAL_SD !== 'undefined') h += dxBox('🌏 세계 가수의 앨범', WAL_SD); // v381 (walbum.js)
         if (['agency', 'idol', 'trainer', 'actor', 'acttrainer'].includes(c.id) && typeof CU_SD !== 'undefined') h += dxBox('🗒️ 트레이닝 매니저와 커리큘럼', CU_SD); // v402 (curri.js)
+        if (['agency', 'idol', 'trainer', 'actor', 'acttrainer'].includes(c.id) && typeof TQ_SD !== 'undefined') h += dxBox('📋 월말평가와 코칭', TQ_SD); // v403 (monthly.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
