@@ -1756,8 +1756,8 @@ const TR_BADGE = '<span class="trb">🔥 유행</span>';
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
 // v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
 //   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
-const CW_ROOM = [[/^co_cc_/, 'band'], [/^rv_keep|^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^cu_(tab|rep|swap)|^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|rv_team|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
-function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|cu_(tab|rep|swap)$|rv_(team|keep)|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
+const CW_ROOM = [[/^co_cc_/, 'band'], [/^rv_keep|^sf_(ask|list|out|back)|^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^cu_(tab|rep|swap)|^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|rv_team|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
+function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|cu_(tab|rep|swap)$|rv_(team|keep)|ceo_offer$|sf_|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 // v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
 //   g2RoomFrom: 방 창에서 누른 일로 뜬 창이면 그 방 (S.uiOpen 'coroom:' — 창이 다 끝나면 그 방 창으로 돌아간다). 띠 사진은 그 방 (사진이 없는 방은 대표실)
 //   g2DarkOn: 방 창 · 팀 (증축) 창이 열려 있거나, 어두운 사건 창 (방에서 뜬 창도 어둡다)이 떠 있을 때 그 위에 뜬 작은 창 (사람 정보 · 확인)
@@ -3032,6 +3032,7 @@ function dictCareerHTML(s) {
         if (['agency', 'idol', 'solo', 'trainer'].includes(c.id) && typeof AU_SD !== 'undefined') h += dxBox('📺 오디션 프로그램', AU_SD); // v404 (audition.js)
         if (['agency', 'producer', 'idol', 'solo', 'band'].includes(c.id) && typeof PD_SD !== 'undefined') h += dxBox('🎧 사내 프로듀서', PD_SD); // v405 (pdteam.js)
         if (['agency', 'editor', 'youtube'].includes(c.id) && typeof ED_SD !== 'undefined') h += dxBox('🎞️ 편집자와 편집 방향', ED_SD); // v405 (edteam.js)
+        if ((c.id === 'agency' || LD_ALL.includes(c.id)) && typeof SF_SD !== 'undefined') h += dxBox('🔎 서치펌', SF_SD); // v406 (searchfirm.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)

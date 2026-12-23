@@ -330,7 +330,7 @@ function auFinCon(s, c, W, h) {
   F.forEach((p, i) => {
     if (p === w || !U.chance(auTakeP(i))) return;
     if (p.id === 'me') { const O = []; for (let k = U.chance(auTakeP(i)) ? 2 : 1; k > 0; k--) { const a = auPickAg(s, null, AU.tw[1], false, O); if (a) O.push(a.id); } if (O.length) queueEv(s, 'au_pick', 0, { nm: c.nm, rk: p.rk, ags: O }); return; }
-    const r = s.tp.L.find(z => z.id === p.id); if (r && !r.ag) { const a = auPickAg(s, r, AU.tw[1]); if (a) { auJoin(s, r, a); (h.tk = h.tk || []).push([p.id, a.n]); } }
+    const r = s.tp.L.find(z => z.id === p.id); if (r && !r.ag && r.k !== 'etc' /* 먼저 떨어진 뒤 꿈을 접은 아이 */) { const a = auPickAg(s, r, AU.tw[1]); if (a) { auJoin(s, r, a); (h.tk = h.tk || []).push([p.id, a.n]); } }
   });
 }
 function auTakeP(i) { return AU.take[i] || 0; }

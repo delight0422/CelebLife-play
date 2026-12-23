@@ -146,7 +146,7 @@ function rvGr(r) { return U.clamp((r && r.rv && r.rv.d || 0) / 100, 0, 1); }
 function rvSal(r, v) { return r && r.rv && r.rv.s ? r.rv.s * 1e4 : v; }
 // 그 회사의 직원 모두 [{ id, b 팀, x 자리 없는 직원, top, dv 본부, sk 실력, need 자리가 바라는 실력, sal 지금 실력의 월급 }]
 function rvWList(s, k) {
-  const sl = wcoSlot(k), c = s.w.C[k], f = WCO_MF[sl.kd] || 'music', O = [], P = s.w.P, J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: 'trainer', hd: 'mkt' };
+  const sl = wcoSlot(k), c = s.w.C[k], f = WCO_MF[sl.kd] || 'music', O = [], P = s.w.P, J = { mk: 'mkt', hh: 'cast', al: 'anr', tr: 'trainer', hd: 'mkt', hf: 'hf' };
   for (const b of new Set(ldSeats(k, sl).map(ldB))) {
     const T = ldTops(s, k, b);
     for (const id of b === 'hd' ? T : new Set(ldMem(s, k, b))) { if (!P[id] || !wcoAlive(s, id)) continue; const top = T.includes(id), sk = ldSk(s, id, b), jb = b === 'tr' && cuIsM(P[id]) ? 'tmgr' : J[b]; O.push({ id, b, top, dv: P[id].dv || 0, sk, need: b === 'hd' ? WCO_J.hd.L[sl.t] : ldMemStd(s, k, b, top), sal: coStaffSal(jb, f, sk) * (b === 'hd' ? LD.hd.wc : 1) }); }
@@ -404,7 +404,7 @@ function rvCoMonth(s, t) {
     const E = L.filter(x => s.t - x.co.since >= RVK.yr && (x.co.hdv || RVK.J[x.co.job])); if (!E.length) continue;
     const x = U.wpick(E, q => { const g = (rvC(s, q).d || 0) / 100; return (1 + RV.gr.sc * g * g) * (0.4 + Math.pow(rvC(s, q).ev / 100, 2)); }), g = (rvC(s, x).d || 0) / 100;
     if (!U.chance(RVK.p[0] + RVK.p[1] * g * g)) continue;
-    const o = rvCoOff(s, t, f, x); if (o) { s.w.C[o.k].rvo = calY(s); rvCoAsk(s, t, f, x, o); return; }
+    const o = rvCoOff(s, t, f, x); if (o) { const sf = sfVia(s, o.k, o.g, o.top, x.co.hdv ? null : x.co.job === 'tmgr' ? 'mgr' : x.co.job === 'trainer' && !o.top ? x.co.k : null); if (sf) o.sf = sf; /* v406: 서치펌을 거친 접촉 */ s.w.C[o.k].rvo = calY(s); rvCoAsk(s, t, f, x, o); return; }
   }
 }
 // 그 직원을 부를 만한 세계 회사의 실제 빈자리 { k, g 칸, top, sal }
@@ -442,17 +442,18 @@ function rvCoGo(s, t, f, x, o) {
   const c = x.co, n = rvCoNm(t, f, x, CO_TEAM_ORD.includes(coTeamOf(c.job)) && coTms(s, t, f, c.job).some(y => y.H === x)), nm = x.name, tk = c.job === 'tmgr' ? 'mgr' : c.k, w = rvC(s, x), r = wReg(s, x), y = calY(s), m = Math.max(1, Math.floor((s.t - c.since) / 12)); wSeen(s, x, true);
   coFire(s, x); r.ev = w.ev; (r.th = r.th || []).push(c.job === 'trainer' && !c.hdv ? [y - m, y, coFName(t, f), tk] : [y - m, y, '', c.hdv ? 'biz' : (WCO_J[{ mkt: 'mk', anr: 'am', cast: 'hh' }[c.job] || WCO_XJ[c.job]] || { k: coWKs(c.job)[0] }).k, `${coFName(t, f)} ${c.hdv ? '본부장' : n}`]); // v402: 특기도 적는다 (경력 햇수 — lead.js ldYrs)
   const ok = o && s.w.C[o.k] && !r.ps && !r.ag && !r.sj && (!o.top || !ldTop(s, o.k, o.g)); if (!ok) return `${n} ${josa(nm, '이가')} 회사를 그만뒀다.`;
-  delete r.st; delete r.ly; ldIn(s, x.id, o.k, o.g, o.top, tk); r.rv = { s: Math.round(o.sal / 1e4), s0: Math.round(o.sal / 1e4) }; s.w.C[o.k].hm = s.t;
-  const b = ldB(o.g); return `${n} ${josa(nm, '이가')} 「${wcoSlot(o.k).n}」 ${josa(o.top ? LD_GN[b] : LD_TN[b] || LD_GN[b], '으로')} 자리를 옮겼다.`;
+  const b0 = ldB(o.g); delete r.st; delete r.ly; ldIn(s, x.id, o.k, o.g, o.top, tk); r.rv = { s: Math.round(o.sal / 1e4), s0: Math.round(o.sal / 1e4) }; s.w.C[o.k].hm = s.t; if (o.sf) sfViaDeal(s, Object.assign({ k: o.k, g: o.g, f: o.sf }, o.top ? { top: 1 } : {}, b0 === 'tr' && !o.top ? { tk } : {}), x.id, o.sal, 1); // v406
+  const b = b0; return `${n} ${josa(nm, '이가')} 「${wcoSlot(o.k).n}」 ${josa(o.top ? LD_GN[b] : LD_TN[b] || LD_GN[b], '으로')} 자리를 옮겼다.`;
 }
 E({
   id: 'rv_keep', cat: '회사', tag: 'career', bg: 'meeting', keepPop: true,
-  title: (s, d) => d.o ? '스카우트 제의를 받은 직원' : '사직서',
-  init(s, d) { const x = s.people[d.id]; if (!coOn(s) || !rvCoIn(s, { id: d.id }) || d.o && (!s.w.C[d.o.k] || d.o.top && ldTop(s, d.o.k, d.o.g))) { d.skip = true; return; } d.sal = x.co.sal; d.r = Math.round(d.sal * (1 + RVK.raise) / 1e4) * 1e4; if (d.o) d.h = Math.round((d.sal + (d.o.sal - d.sal) * 0.4) / 1e4) * 1e4; d.p = [0, 1, 2].map(w => rvKeepP(s, d, w)); },
-  text: (s, d) => { const x = s.people[d.id], sl = d.o && wcoSlot(d.o.k), b = d.o && ldB(d.o.g); return d.o ? `${d.nm} ${josa(x.name, '이가')} 「${sl.n}」에서 ${d.o.top ? LD_GN[b] : LD_TN[b] || LD_GN[b]} 자리를 제의받았다.` : `${d.nm} ${josa(x.name, '이가')} 사직서를 냈다.`; },
-  html(s, d) { const x = s.people[d.id], w = rvC(s, x); return `<div class="m-text">${U.esc(EVENTS.rv_keep.text(s, d))}</div>` + infoTable([['업무 평가', `${Math.round(w.ev)}${w.g && w.g[1] != null ? ` · 지난해 ${RV.g[w.g[1]]}` : ''}`], ['월급', fmtWon(d.sal)], d.o ? ['제의받은 월급', fmtWon(d.o.sal)] : null, ['나서는 사람', rvNot(d.id, () => coPersTxt(s, d.f)) || '-']].filter(Boolean)); },
+  title: (s, d) => d.o ? d.o.sf ? '서치펌이 접촉한 직원' : '스카우트 제의를 받은 직원' : '사직서',
+  init(s, d) { const x = s.people[d.id]; if (!coOn(s) || !rvCoIn(s, { id: d.id }) || d.o && (!s.w.C[d.o.k] || d.o.top && ldTop(s, d.o.k, d.o.g))) { d.skip = true; return; } d.sal = x.co.sal; d.r = Math.round(d.sal * (1 + RVK.raise) / 1e4) * 1e4; if (d.o) d.h = Math.round((d.sal + (d.o.sal - d.sal) * 0.4) / 1e4) * 1e4; d.p = d.o && d.o.sf ? SFM.keep.concat(0).map(u => sfKeepP(s, d, u)) : [0, 1, 2].map(w => rvKeepP(s, d, w)); },
+  text: (s, d) => { const x = s.people[d.id], sl = d.o && wcoSlot(d.o.k), b = d.o && ldB(d.o.g); return d.o && d.o.sf ? `${d.nm} ${x.name}에게 서치펌에서 접촉한 것 같다.` /* v406: 어디서 부르는지 · 조건은 모른다 */ : d.o ? `${d.nm} ${josa(x.name, '이가')} 「${sl.n}」에서 ${d.o.top ? LD_GN[b] : LD_TN[b] || LD_GN[b]} 자리를 제의받았다.` : `${d.nm} ${josa(x.name, '이가')} 사직서를 냈다.`; },
+  html(s, d) { const x = s.people[d.id], w = rvC(s, x); return `<div class="m-text">${U.esc(EVENTS.rv_keep.text(s, d))}</div>` + infoTable([['업무 평가', `${Math.round(w.ev)}${w.g && w.g[1] != null ? ` · 지난해 ${RV.g[w.g[1]]}` : ''}`], ['월급', fmtWon(d.sal)], d.o && !d.o.sf ? ['제의받은 월급', fmtWon(d.o.sal)] : null, ['나서는 사람', rvNot(d.id, () => coPersTxt(s, d.f)) || '-']].filter(Boolean)); },
   ch(s, d) {
     const x = s.people[d.id], go = s => rvCoIn(s, { id: d.id }) ? rvCoGo(s, coT(s), d.f, x, d.o) : '', T = (w, sal) => s => { if (!rvCoIn(s, { id: d.id })) return ''; const ok = U.chance(d.p[w]); rvNot(d.id, () => coPersUse(s, d.f, ok ? 1 : 0, ok ? 0 : 1)); if (!ok) return `붙잡지 못했다. ${go(s)}`; rvKept(s, x, sal); return `${josa(x.name, '이가')} 남기로 했다. 월급 ${fmtWon(x.co.sal)}.`; };
+    if (d.o && d.o.sf) return sfKeepCh(s, d, T, go); // v406
     return (d.o ? [{ t: `월급 ${josa(fmtWon(d.o.sal), '으로')} 맞춰 붙잡는다`, h: `남을 가능성 ${fmtPct(d.p[0])}`, f: T(0, d.o.sal) }, { t: `월급 ${josa(fmtWon(d.h), '을를')} 제안한다`, h: `남을 가능성 ${fmtPct(d.p[1])}`, f: T(1, d.h) }] : [{ t: `월급 ${josa(fmtWon(d.r), '을를')} 제안하며 붙잡는다`, h: `남을 가능성 ${fmtPct(d.p[2])}`, f: T(2, d.r) }]).concat([{ t: '보내 준다', f: go }]);
   },
 });

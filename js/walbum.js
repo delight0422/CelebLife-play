@@ -234,6 +234,7 @@ function waStkMonth(s) {
     waStkRun(s, k, M[wcoSlot(k).n] || [], s.t);
     for (const g of ldSlots(k, 'al')) if (!ldTop(s, k, g) && !ldHold(s, k, g)) ldSeek(s, k, g); // v391: 빈 팀장 자리 — 다른 회사 A&R 팀장 스카우트 (lead.js) · v393: 본부마다
     const A = s.w.C[k].anr || [], N = warCap(s, k), h = warMe(s, k) === 2 || ldHold(s, k, 'al') || ldOpen(s, k, 'al');
+    if (!(!h && !A[0]) && A.some((id, i) => !id && i) && sfAsk(s, k, 'al', false)) continue; // v406: 담당자 자리를 서치펌에 맡겼다
     if ((A.length < N || A.some((id, i) => !id && !(h && !i))) && !(A.some((id, i) => !id && i) && ldHireAsk(s, k, 'al', null, P = P || wcoPool(s, y)))) warFill(s, k, y, P = P || wcoPool(s, y), false); // 빈자리는 그달 일을 마친 뒤 (새 사람은 다음 달부터)
   }
 }

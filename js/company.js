@@ -48,7 +48,7 @@ const CO_OFFICE_F ={ music: 1, vidol: 1, mcn: 0.2, video: 0.45, anime: 0.45, lab
 const CO_TR_COST = [0, 110e4, 180e4, 260e4];
 const CO_SAL_M = 1.6;
 //   v353: 직원 월급 배율을 분야마다 — CO_SAL_M (1.6)은 v169 음악 기획사 밸런스 배율이라 배우 · CP · MCN은 0.65 (세계 회사와 내 MCN 같은 식. 편집자 · PD 식은 그대로). 첫 어림 — 14-11에서 맞춤
-const CO_SAL_F = { label: 1, mcn: 0.65, actor: 0.65, cp: 0.65 };
+const CO_SAL_F = { label: 1, mcn: 0.65, actor: 0.65, cp: 0.65, sf: 0.5 }; // v406: sf 서치펌 (기본급이 낮고 — 바닥 180만 — 성사되면 인센티브)
 // 행사 · 광고 · 콘서트 수입 (v169): 팬이 적은 그룹은 팬 한 명당 덜 번다 (팬 10만 명이 되면 다 받는다). 1만 명이면 20%, 3만 명이면 43%, 5만 명이면 62%
 const CO_SIDE_FULL = 10e4, CO_SIDE_P = 0.7;
 function coSideM(g) { return Math.pow(Math.min(1, coGFans(g) / CO_SIDE_FULL), CO_SIDE_P); }
@@ -1433,7 +1433,7 @@ function coStaffL(tier, job, boost) {
   return Math.round(U.clamp(U.int(15, 42) + (tier - 1) * 12 + (star ? U.int(10, 25) : 0) + (boost || 0), 8, 95));
 }
 // 직원 월급 (그 일의 실력 lvl만큼)
-function coStaffSal(job, f, lvl) { return Math.round((job === 'edit' ? 100 + lvl * 2.5 : job === 'pd' ? 150 + lvl * 4 : (job === 'prod' ? 180 + lvl * 5 : 150 + lvl * 4) * (CO_SAL_F[f] != null ? CO_SAL_F[f] : CO_SAL_M)) / 10) * 10 * 1e4; }
+function coStaffSal(job, f, lvl) { if (f === 'sf') return Math.max(CEO_PAY_MIN, Math.round((150 + lvl * 4) * CO_SAL_F.sf / 10) * 10 * 1e4); return Math.round((job === 'edit' ? 100 + lvl * 2.5 : job === 'pd' ? 150 + lvl * 4 : (job === 'prod' ? 180 + lvl * 5 : 150 + lvl * 4) * (CO_SAL_F[f] != null ? CO_SAL_F[f] : CO_SAL_M)) / 10) * 10 * 1e4; }
 // v320 (14-5 지어낸 사람 걷어 내기 ③): 직원 지원자도 세계의 사람 (coStaffW) — 그 일에 쓰는 특기가 있는 사람 가운데 회사 크기만큼의 실력(L — 예전 그대로)에 가까운 사람
 //   누가 오나 (coWOk): 일 없는 사람 (꿈을 접은 사람 · 그만둔 트레이너 · 스태프 · 선생님 · 은퇴한 업계 인물), 자리를 옮기는 사람 — 업계 기획사 트레이너 · 학원 강사,
 //     업계 스태프 (사내 프로듀서 · A&R ← 작곡가 · 프로듀서, 기획 PD ← 연출감독 · 시나리오 작가, 편집자 · 크리에이터 발굴 ← 편집자, 공연 기획자 ← 연출감독). 뽑으면 하던 일을 그만둔다 (coWHired). 26~60살 한국 사람
@@ -5370,7 +5370,7 @@ function coTabStaff(s, t, f) {
   const rows = coStaffActs(s, t, f), all = coStaff(s, null, f), who = x => `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`;
   const fire = x => ({ btn: '내보내기', ok: true, confirm: `${josa(x.name, '을를')} 내보낼까요?`, run: s => coFire(s, x) });
   const sec = (k, n, sub, tag) => { const op = UI.openGroups[k] !== false; return [`<div class="sec-h tog" data-grp="${k}">${op ? '▾' : '▸'} ${n} <span class="n">${sub}</span>${tag ? `<span class="tag neg">${tag}</span>` : ''}</div>`, op]; };
-  let h = `<div class="sec-h">직원 <span class="n">${all.length}명 · 월급 합계 ${fmtWon(all.reduce((a, x) => a + x.co.sal, 0))}</span></div>`;
+  let h = sfBox(s, t, f, coCeo(t, f) ? 'CEO가 맡고 있다' : s.army ? '군 복무 중' : '') + `<div class="sec-h">직원 <span class="n">${all.length}명 · 월급 합계 ${fmtWon(all.reduce((a, x) => a + x.co.sal, 0))}</span></div>`;
   { const HL = all.filter(x => x.co.hdv); if (HL.length) { const [hd, op] = sec(`st:${f}:hd`, '본부장', `${HL.length}명`); h += hd; if (op) for (const x of HL) h += actRow({ who: x.id, t: `${(dvBy(t, f, x.co.hdv) || {}).n || ''} 본부장 · ${who(x)}`, ntag: rvCTag(s, x), h: `${dvHdLine(s, x)}${rvCTx(s, x)}`, opts: [fire(x)] }); } } // v394
   for (const a of rows.filter(a => CO_TEAM_N[a.job] && a.job !== 'trainer')) {
     //   인사팀 — 사무실마다 팀장 · 팀원 (담당 분야를 고르는 칸이 있어 따로) · 뽑기 줄 (v386: 캐스팅 디렉터도 여러 명)
@@ -5618,7 +5618,7 @@ const CEO_DIR = {
   rookie: ['신인 키우기', '연습생 교육에 가장 힘쓴다 (연습생 성장 ↑) · 오디션을 자주 연다'],
 };
 const CEO_PLAN = { none: ['보너스 없음', 1, '원하는 기본급을 그대로 준다'], goal: ['목표 달성 보너스', 0.85, '기본급을 15% 깎는 대신, 한 해 순이익이 목표를 넘으면 원래 기본급 6개월치'], share: ['이익 나눔', 0.7, '기본급을 30% 깎는 대신, 한 해 순이익의 5%'] };
-const CEO_SHARE = 0.05, CEO_GOAL_M = 6, CEO_FEE = 0.2, CEO_CD = 6;
+const CEO_SHARE = 0.05, CEO_GOAL_M = 6, CEO_CD = 6; // v406: 헤드헌팅 회사 수수료 (CEO_FEE)는 실제 서치펌으로 (searchfirm.js)
 const CEO_CV = ['대형 기획사 본부장 출신', '음반 유통사 임원 출신', '광고 회사 대표 출신', '방송국 PD 출신', '경영 컨설턴트 출신', '중소 기획사 대표 출신', '게임 회사 사업 본부장 출신', '외국계 엔터 회사 지사장 출신', '공연 기획사 대표 출신', '투자 회사 심사역 출신'];
 function coCeo(t, f) { const F = t && t.f && f && t.f[f]; return F && F.ceo ? F.ceo : null; }
 function ceoP(s, C) { return C ? s.people[C.id] || null : null; }
@@ -5626,7 +5626,7 @@ function ceoLv(s, C) { const x = ceoP(s, C); return x ? lv(x, 'biz') : 0; }
 function ceoName(s, t, f) { const x = ceoP(s, coCeo(t, f)); return x ? x.name : 'CEO'; }
 // v170: 회사 크기 × 실력. 같은 실력이라도 작은 회사는 많이 못 준다 (소형 300만 · 중형 600만 · 대형 1,500만이 실력 30 기준, 실력 60이면 2.2배 · 90이면 4.2배)
 //   v353 (14-7): 분야 배율 (f — 배우 · CP · MCN은 수수료 회사라 음악 기획사보다 훨씬 적게 받는다. 바닥 180만). 세계 회사 (worldco.js wcoFixed)와 내 MCN · 내가 맡는 회사 같은 식. 첫 어림 — 14-11에서 맞춤
-const CEO_PAY_S = [0, 300e4, 600e4, 1500e4], CEO_PAY_F = { actor: 0.2, cp: 0.2, mcn: 0.25 }, CEO_PAY_MIN = 180e4;
+const CEO_PAY_S = [0, 300e4, 600e4, 1500e4], CEO_PAY_F = { actor: 0.2, cp: 0.2, mcn: 0.25, sf: 0.1 }, CEO_PAY_MIN = 180e4;
 function ceoPay(tier, L, f) { const v = CEO_PAY_S[U.clamp(tier || 1, 1, 3)] * (0.6 + 0.4 * Math.pow(L / 30, 2)), m = f && CEO_PAY_F[f]; return Math.round((m ? Math.max(CEO_PAY_MIN, v * m) : v) / 10e4) * 10e4; }
 function coCeoSal(t, f) { if (!t || !t.f) return 0; if (f) { const C = coCeo(t, f); return (C ? C.sal : 0) + (t.hire && f === coMainF(t) ? t.hire.sal : 0); } return coFields(t).reduce((a, k) => a + coCeoSal(t, k), 0); }
 function ceoBizF(s, C) { return U.clamp(0.8 + ceoLv(s, C) / 100, 0.8, 1.8); }
@@ -5695,7 +5695,7 @@ E({
   title: (s, d) => `「${coFName(coT(s), d.f)}」 CEO 후보`,
   cond: s => coOn(s),
   init(s, d) { const t = coT(s); if (!t.f[d.f] || coCeo(t, d.f)) { d.skip = true; return; } d.ids = [0, 1, 2].map(() => ceoCand(s, t, d.f)).filter(Boolean).map(x => x.id).filter((id, i, a) => a.indexOf(id) === i); if (!d.ids.length) { d.skip = true; addLog(s, `「${coFName(t, d.f)}」 CEO를 맡을 만한 사람을 찾지 못했다.`); } t.f[d.f].ceoCd = s.t + CEO_CD; },
-  text: (s, d) => { const h = ceoInHH(s, coT(s), d.f); return `${h ? `우리 회사 ${CO_JOBS[h.co.job]} ${josa(h.name, '이가')} CEO 후보 ${d.ids.length}명을 찾아왔다. 인사팀이 찾아서 수수료는 없다.` : `헤드헌팅 회사가 CEO 후보 ${d.ids.length}명을 데려왔다. 뽑으면 수수료로 첫 해 기본급의 ${pctN(CEO_FEE)}를 회사가 낸다.`}`; },
+  text: (s, d) => { const h = ceoInHH(s, coT(s), d.f); return `${h ? `우리 회사 ${CO_JOBS[h.co.job]} ${josa(h.name, '이가')} CEO 후보 ${d.ids.length}명을 찾아왔다.` : `CEO 후보 ${d.ids.length}명이 나섰다.`}`; },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['biz', '사업'], ['td', '경영 성향'], ['ask', '원하는 기본급']]), '이 사람과 계약 이야기를 한다'); },
   ch: (s, d) => d.ids.map(id => s.people[id]).filter(x => x && x.co).map(x => ({ pid: x.id, row: Object.assign(pplCells(s, x, null, ['biz'], true), { td: [x.co.td || '', WCO_TD[x.co.td] || '-'], ask: [x.co.ask, `월 ${fmtWon(x.co.ask)}`] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: `사업 ${lvi(x, 'biz')}${WCO_TD[x.co.td] ? ` · ${WCO_TD[x.co.td]}` : ''} · 원하는 기본급 월 ${fmtWon(x.co.ask)}`, f: s => { coClean(s, d.ids, [x.id]); fireEvent(s, 'co_ceo_deal', { f: d.f, id: x.id }); return ''; } })).concat([{ t: '뽑지 않는다', f: s => { coClean(s, d.ids, []); return ''; } }]),
 });
@@ -5703,7 +5703,7 @@ E({
   id: 'co_ceo_deal', cat: 'CEO', tag: 'career',
   title: (s, d) => `${josa(s.people[d.id] ? s.people[d.id].name : 'CEO', '과와')} 계약하기`,
   cond: s => coOn(s),
-  init(s, d) { const t = coT(s), x = s.people[d.id]; if (!t.f[d.f] || !x || !x.co) d.skip = true; else d.goal = ceoGoal(s, t, d.f, Math.round(x.co.ask * CEO_PLAN.goal[1])); },
+  init(s, d) { const t = coT(s), x = d.sf ? sfCeoMk(s, d) : s.people[d.id]; /* v406: 서치펌이 찾은 사람 */ if (!t.f[d.f] || !x || !x.co) d.skip = true; else d.goal = ceoGoal(s, t, d.f, Math.round(x.co.ask * CEO_PLAN.goal[1])); },
   text: (s, d) => { const x = s.people[d.id]; return `${x.name} · 사업 ${lvi(x, 'biz')}${WCO_TD[x.co.td] ? ` · ${WCO_TD[x.co.td]}` : ''}\n원하는 기본급 월 ${fmtWon(x.co.ask)}`; },
   form: (s, d) => {
     const t = coT(s), x = s.people[d.id], a = x.co.ask, sal = k => Math.round(a * CEO_PLAN[k][1] / 10e4) * 10e4;
@@ -5716,15 +5716,14 @@ E({
     const t = coT(s), x = s.people[d.id], f = d.f;
     if (!x || !x.co || !t.f[f]) return { log: '' };
     const plan = CEO_PLAN[v.plan] ? v.plan : 'goal', yr = U.clamp(parseInt(v.yr, 10) || 2, 1, 3), dir = ceoDirs(t, f).includes(v.dir) ? v.dir : 'grow';
-    const full = x.co.ask, sal = Math.round(full * CEO_PLAN[plan][1] / 10e4) * 10e4, fee = ceoInHH(s, t, f) ? 0 : Math.round(sal * 12 * CEO_FEE / 1e5) * 1e5, td = x.co.td || null;
+    const full = x.co.ask, sal = Math.round(full * CEO_PLAN[plan][1] / 10e4) * 10e4, td = x.co.td || null, fee = d.sf ? sfCeoSign(s, t, d, x, sal) : ''; if (fee == null) return { log: `${josa(x.name, '은는')} 그 사이 다른 회사로 갔다.` }; // v406
     x.co = null; x.job = `「${coFName(t, f)}」 CEO`;
     //   v324: 세계 사람이면 일하는 사람으로 (직원 채용과 같게)
     coWHired(s, x);
     if (typeof wOn === 'function' && wOn(s) && s.w.P[x.id]) msPersUp(s, s.w.P[x.id]); // v385
     t.f[f].ceo = { id: x.id, sal, full, plan, yr, dir, goal: d.goal, end: s.t + yr * 12, since: s.t, m: 0, mood: 60, td, rep0: t.f[f].rep };
     if (td && typeof wOn === 'function' && wOn(s) && s.w.P[x.id]) s.w.P[x.id].td = td; // v358: 세계 사람 카드의 경영 성향과 같게
-    coOut(t, fee, '헤드헌팅 수수료', f);
-    return { log: `${josa(x.name, '을를')} 「${coFName(t, f)}」 CEO로 뽑았다. ${yr}년 계약 · 기본급 월 ${fmtWon(sal)} · 보너스 ${CEO_PLAN[plan][0]} · 경영 방향 '${CEO_DIR[dir][0]}'.${fee ? ` 헤드헌팅 수수료 ${fmtWon(fee)}.` : ' 인사팀이 찾아서 수수료는 없었다.'}` };
+    return { log: `${josa(x.name, '을를')} 「${coFName(t, f)}」 CEO로 뽑았다. ${yr}년 계약 · 기본급 월 ${fmtWon(sal)} · 보너스 ${CEO_PLAN[plan][0]} · 경영 방향 '${CEO_DIR[dir][0]}'.${fee}` };
   },
 });
 // v360: 입대할 때 · 군 복무 중 CEO가 떠났을 때 (coArmyCeoQ) — 'CEO 후보' · 'CEO와 계약하기'와 같고 그만두기가 없다. 후보가 없으면 직원이 대신 맡는다 (coArmyAct)
@@ -6118,13 +6117,15 @@ function ceoManage(s, t, f, C) {
   for (const job of f === 'label' ? ['mkt', 'live'] : ['mkt']) {
     const P = coTmPlan(s, t, f, job), O = P.on.filter(y => coTmOver(job, y)).sort((a, b) => coTmPer(b) - coTmPer(a)); if (!O.length) continue;
     const y = O.concat(P.T.filter(z => !z.L.length)).find(z => coTmFree(s, t, f, job, P.T, z) > 0);
-    if (y && !coHireOK(s, job, f) && can(fixed * 6) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', P.T.length > 1 ? { job, f, rid: y.rid } : { job, f }); return; }
+    if (y && sfCeoAsk(s, t, f, job, can)) return; // v406: 넉넉하면 서치펌에
+    if (y && !sfMeQ(s, f, job) && !coHireOK(s, job, f) && can(fixed * 6) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', P.T.length > 1 ? { job, f, rid: y.rid } : { job, f }); return; }
   }
   //   v386: 캐스팅 디렉터 — 담당 분야는 저마다 가장 높은 심사 특기로. 지난 공개 오디션 1차 (t.f[f].a1)가 디렉터 수 × 30을 넘었으면 한 명 더
   if (coFdKs(f)) {
     const D = coStaff(s, 'cast', f);
     for (const x of D) { const fd = coFdAuto(x, f); if ((x.co.fd || '') !== fd) coFdSet(s, x, fd); }
-    if (D.length && (t.f[f].a1 || 0) > CO_CAST.cap * D.length && coStaffSeat(s, t, f, 'cast') > 0 && !coHireOK(s, 'cast', f) && can(fixed * 6) && coStaffHas(s, 'cast')) { ceoOpen(s, 'co_hire', { job: 'cast', f }); return; }
+    if (D.length && (t.f[f].a1 || 0) > CO_CAST.cap * D.length && coStaffSeat(s, t, f, 'cast') > 0 && sfCeoAsk(s, t, f, 'cast', can)) return; // v406
+    if (D.length && (t.f[f].a1 || 0) > CO_CAST.cap * D.length && coStaffSeat(s, t, f, 'cast') > 0 && !sfMeQ(s, f, 'cast') && !coHireOK(s, 'cast', f) && can(fixed * 6) && coStaffHas(s, 'cast')) { ceoOpen(s, 'co_hire', { job: 'cast', f }); return; }
   }
   if (f === 'mcn' && ceoEdWant(s, t) && coStaffSeat(s, t, 'mcn', 'edit') > 0 && !coHireOK(s, 'edit', 'mcn') && can(fixed * 6) && coStaffHas(s, 'edit')) { ceoOpen(s, 'co_hire', { job: 'edit', f }); return; }
   if (coTrFields(t).includes(f)) {
@@ -6222,7 +6223,7 @@ function coTabCeo(s, t, f) {
   if (!C) {
     const why = ceoHireWhy(s, t, f);
     return '' +
-      actRow({ t: 'CEO 찾기', h: ceoInHH(s, t, f) ? `인사팀이 후보 셋을 찾아온다 · 수수료 없음` : `헤드헌팅 회사가 후보 셋을 데려온다 · 뽑으면 수수료로 첫 해 기본급의 ${pctN(CEO_FEE)}`, ok: !why, why, btn: '찾기', run: s => { fireEvent(s, 'co_ceo_pick', { f }); return ''; } });
+      (ceoInHH(s, t, f) || !sfOn(s) ? actRow({ t: '인사팀이 찾기', h: '후보 셋', ok: !why, why, btn: '찾기', run: s => { fireEvent(s, 'co_ceo_pick', { f }); return ''; } }) : '') + sfCeoRow(s, t, f, coM(t, f) <= 0 ? '자본금이 없다' : ''); // v406: 인사팀이 없으면 서치펌으로만
   }
   const x = ceoP(s, C), left = Math.max(0, C.end - s.t), fc = ceoFireCost(s, t, f);
   const ctd = ceoTd(s, C), R = [['CEO', `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`], ['경영 성향', WCO_TD[ctd] || '-'], ['사업 실력', String(lvi(x, 'biz'))], ['기본급', `월 ${fmtWon(C.sal)}`], ['보너스', ceoPlanText(C)], ['계약', `${left}개월 남음 · 맡은 지 ${C.m || 0}개월`], ['올해 순이익', `${fmtWon(coBizNet(F.Y))}${C.goal ? ` · 목표 ${fmtWon(C.goal)}` : ''}`], ['분위기', ceoMoodW(C.mood == null ? 60 : C.mood)]];
@@ -6291,7 +6292,7 @@ function ceoOfferFit(s, job, tier) {
   return c && c.td && typeof wcoCeoFit === 'function' ? wcoCeoFit(coMyTd0(s), c.td, tier) : 1;
 }
 function ceoOfferMonth(s) {
-  if (s.army || trackOn(s, 'agency') || (s.cd.ceoOffer || 0) > s.t || hasQ(s, 'ceo_offer')) return;
+  if (s.army || trackOn(s, 'agency') || (s.cd.ceoOffer || 0) > s.t || hasQ(s, 'ceo_offer') || hasQ(s, 'sf_ceo')) return;
   const L = lv(me(s), 'biz'); if (L < 30) return;
   const job = hireJobOf(s); if (!job) return;
   //   v358: 볼록 곡선 (예전 일직선과 양 끝은 같게 — 사업 30이면 달마다 1.2%, 100이면 4%) × 성향 궁합 (세계 대표 뽑기와 같은 식 — 사용자 v358 ③ 답 2)
@@ -6307,6 +6308,28 @@ function hireDirGoalN(dir, keep, f) {
   const what = f === 'music' ? '소속 그룹 팬' : f === 'mcn' ? '소속 크리에이터 구독자' : null;
   return what ? `${what}을 해마다 +${Math.round((keep ? HIRE_KEEP_FAN : HIRE_FAN_UP) * 100)}%씩` : `회사 평판을 해마다 +${keep ? HIRE_KEEP_REP : HIRE_REP_UP}씩`;
 }
+// 제의 내용 (회사 사정 · 바라는 것 · 회장 · 월급). jt: { agN 회사 이름, ag, mcn } — 지금 직장이거나 서치펌이 부른 회사 (searchfirm.js sf_ceo)
+function ceoOfferFill(s, d, jt) {
+  const job = d.job;
+  // 소형 회사 (v171): 창업자가 일선에서 물러나며 대신 맡긴다. 망해서라기보다 쉬고 싶어서라 사정이 덜 나쁘다
+  if (d.keep == null) d.keep = d.tier === 1; // v406: 서치펌을 거친 제의는 빈 자리라 물려받는 것이 아니다 (searchfirm.js sf_ceo)
+  //   v347: 세계 회사의 실제 돈이 있으면 회사 사정은 그 기록대로 (worldco.js — 연속 적자 · 지난해 손익 · 자본금이 고정비 몇 달치인가. 첫 어림), 없으면 예전처럼
+  const wk0 = typeof wcoKeyOf === 'function' ? wcoKeyOf(d.n) : null, wc = wk0 && wcoMoneyOn(s, wk0) ? s.w.C[wk0] : null;
+  d.ctd = wk0 && wcoOn(s) && s.w.C[wk0] ? s.w.C[wk0].td || null : null; // v358: 그 회사의 운영 성향 (이름만 — 궁합은 백과사전)
+  if (wc) { const fx = wcoFixed(s, wk0); d.cond = wc.dl >= 2 || wc.m < fx * 6 || (wc.ly < 0 && wc.m < fx * 12) ? 'bad' : !wc.dl && wc.ly > 0 && wc.m >= fx * 18 ? 'ok' : 'flat'; }
+  else { const r = Math.random(); d.cond = d.keep ? (r < 0.3 ? 'bad' : r < 0.8 ? 'flat' : 'ok') : (r < 0.55 ? 'bad' : r < 0.85 ? 'flat' : 'ok'); }
+  d.dir = d.cond === 'bad' ? 'profit' : d.cond === 'flat' ? U.pick(['grow', 'profit']) : U.pick(['grow', 'profit'].concat(d.f === 'music' ? ['rookie'] : []));
+  // 큰 회사는 평판이 이미 높아 '회사 키우기'보다 '돈 벌기'를 바란다
+  if (d.tier >= 3 && d.dir === 'grow') d.dir = 'profit';
+  //   v324: 그 회사의 회장이 이미 있으면 그 사람, 아니면 그 나이대의 경영인 · 일 없는 세계 사람 가운데 사업 특기가 좋은 사람 (npc.js wPosOwner — 해외 회사는 그 나라 사람). 없으면 예전처럼
+  const ow = `${d.n} ${d.keep ? '창업자' : '회장'}`, oa = d.keep ? [62, 76] : [52, 72], mk = jt.ag && AG[jt.ag] ? AG[jt.ag].mkt || 'kr' : 'kr';
+  //   v345: 소형 회사의 창업자는 그 회사의 대표 (worldco.js wcoHead — 한 회사에 대표는 한 사람). 대표가 회사를 세운 사람이 아니면 글이 '대표' (d.fd)
+  const wk = d.keep && typeof wcoKeyOf === 'function' ? wcoKeyOf(d.n) : null, wb = wk ? wcoHead(s, wk) : null;
+  if (wb) d.fd = wcoFounder(s, wk);
+  d.owner = (wb || (typeof wPosOwner === 'function' && wPosOwner(s, oa[0], oa[1], ow, d.n, mk)) || makePerson(s, { age: U.int(oa[0], oa[1]), rel: '업계', job: ow, aff: 50, mkt: mk })).id;
+  d.sal = ceoPay(d.tier, lv(me(s), 'biz'), d.f);
+  d.mcn = d.sfk ? jt.mcn : job === 'editor' ? jt.mcn || null : job === 'marketer' && d.f === 'mcn' ? jt.ag || null : null; // v389: MCN 마케터가 맡으면 그 MCN 소속 크리에이터를 (편집자처럼)
+}
 E({
   id: 'ceo_offer', cat: 'CEO', tag: 'career', bg: 'meeting',
   title: (s, d) => `「${d.n}」 CEO 제의`,
@@ -6315,24 +6338,7 @@ E({
     if (trackOn(s, 'agency') || !hireOK(s, job)) { d.skip = true; if (d.hd) ldCeoNo(s, (s.tracks[job] || {}).agN); return; } // v393: 대표가 비어 온 제의 (lead.js ldCeoMe)
     const jt = s.tracks[job];
     d.f = hireJobF(s, job); d.n = jt.agN; d.tier = hireTier(s, job); d.role = hireRoleN(s, job); d.yrs = Math.floor(hireMonthsAt(s, job) / 12);
-    // 소형 회사 (v171): 창업자가 일선에서 물러나며 대신 맡긴다. 망해서라기보다 쉬고 싶어서라 사정이 덜 나쁘다
-    d.keep = d.tier === 1;
-    //   v347: 세계 회사의 실제 돈이 있으면 회사 사정은 그 기록대로 (worldco.js — 연속 적자 · 지난해 손익 · 자본금이 고정비 몇 달치인가. 첫 어림), 없으면 예전처럼
-    const wk0 = typeof wcoKeyOf === 'function' ? wcoKeyOf(d.n) : null, wc = wk0 && wcoMoneyOn(s, wk0) ? s.w.C[wk0] : null;
-    d.ctd = wk0 && wcoOn(s) && s.w.C[wk0] ? s.w.C[wk0].td || null : null; // v358: 그 회사의 운영 성향 (이름만 — 궁합은 백과사전)
-    if (wc) { const fx = wcoFixed(s, wk0); d.cond = wc.dl >= 2 || wc.m < fx * 6 || (wc.ly < 0 && wc.m < fx * 12) ? 'bad' : !wc.dl && wc.ly > 0 && wc.m >= fx * 18 ? 'ok' : 'flat'; }
-    else { const r = Math.random(); d.cond = d.keep ? (r < 0.3 ? 'bad' : r < 0.8 ? 'flat' : 'ok') : (r < 0.55 ? 'bad' : r < 0.85 ? 'flat' : 'ok'); }
-    d.dir = d.cond === 'bad' ? 'profit' : d.cond === 'flat' ? U.pick(['grow', 'profit']) : U.pick(['grow', 'profit'].concat(d.f === 'music' ? ['rookie'] : []));
-    // 큰 회사는 평판이 이미 높아 '회사 키우기'보다 '돈 벌기'를 바란다
-    if (d.tier >= 3 && d.dir === 'grow') d.dir = 'profit';
-    //   v324: 그 회사의 회장이 이미 있으면 그 사람, 아니면 그 나이대의 경영인 · 일 없는 세계 사람 가운데 사업 특기가 좋은 사람 (npc.js wPosOwner — 해외 회사는 그 나라 사람). 없으면 예전처럼
-    const ow = `${d.n} ${d.keep ? '창업자' : '회장'}`, oa = d.keep ? [62, 76] : [52, 72], mk = jt.ag && AG[jt.ag] ? AG[jt.ag].mkt || 'kr' : 'kr';
-    //   v345: 소형 회사의 창업자는 그 회사의 대표 (worldco.js wcoHead — 한 회사에 대표는 한 사람). 대표가 회사를 세운 사람이 아니면 글이 '대표' (d.fd)
-    const wk = d.keep && typeof wcoKeyOf === 'function' ? wcoKeyOf(d.n) : null, wb = wk ? wcoHead(s, wk) : null;
-    if (wb) d.fd = wcoFounder(s, wk);
-    d.owner = (wb || (typeof wPosOwner === 'function' && wPosOwner(s, oa[0], oa[1], ow, d.n, mk)) || makePerson(s, { age: U.int(oa[0], oa[1]), rel: '업계', job: ow, aff: 50, mkt: mk })).id;
-    d.sal = ceoPay(d.tier, lv(me(s), 'biz'), d.f);
-    d.mcn = job === 'editor' ? jt.mcn || null : job === 'marketer' && d.f === 'mcn' ? jt.ag || null : null; // v389: MCN 마케터가 맡으면 그 MCN 소속 크리에이터를 (편집자처럼)
+    ceoOfferFill(s, d, jt);
   },
   text: (s, d) => {
     const o = s.people[d.owner], on = o ? o.name : '회장', ow = d.keep ? (d.fd === false ? '대표' : '창업자') : '회장';
@@ -6362,7 +6368,7 @@ function hireStart(s, d) {
   const t = hireMake(s, d);
   milestone(s, `${age(s)}세에 「${t.name}」 CEO가 되었다.`);
   if (d.keep) { const o = s.people[d.owner]; if (o) { o.job = d.fd === false ? `전 ${t.name} 대표` : `${t.name} 창업자 (은퇴)`; if (typeof wPosEnd === 'function') wPosEnd(s, o); } }
-  return `${josa(d.role, '으로')} 일하던 「${t.name}」의 CEO가 되었다!${d.keep ? ` ${d.fd === false ? '대표' : '창업자'}는 일선에서 물러나 쉬기로 했다.` : ''} 월급 ${fmtWon(t.hire.sal)} · 3년 계약. 첫 목표는 ${hireGoalText(s, t)}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 운영할 수 있다.`;
+  return `${d.sfk ? '' : `${josa(d.role, '으로')} 일하던 `}「${t.name}」의 CEO가 되었다!${d.keep ? ` ${d.fd === false ? '대표' : '창업자'}는 일선에서 물러나 쉬기로 했다.` : ''} 월급 ${fmtWon(t.hire.sal)} · 3년 계약. 첫 목표는 ${hireGoalText(s, t)}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 운영할 수 있다.`;
 }
 // 회사 만들기: 크기 · 사정에 맞게 이미 데뷔한 그룹 · 연습생 · 직원 · 크리에이터를 채운다. 자본금은 꼭 나가는 돈 몇 달 치 (사정이 나쁠수록 적게)
 //   v366: 세계 기록이 없는 회사를 맡을 때 처음 두는 트레이너 수 (한도가 아니다 — 예전 CO_TRAINER_CAP에서 하나 뺀 수)

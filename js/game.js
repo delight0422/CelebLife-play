@@ -824,7 +824,7 @@ function applyCoNames(s) {
 // 새 회사는 크기가 같고, 이름은 아직 안 쓴 이름, 특징은 같은 종류 · 같은 크기 회사의 특징 가운데 하나
 const CO_BUST = [0, 0.01, 0.002, 0.0001];
 // 회사 종류 이름 (coByKey의 kind)
-const CO_KIND_N = { music: '기획사', vtuber: '버츄얼 아이돌 기획사', actor: '배우 · 모델 소속사', model: '모델 에이전시', mcn: 'MCN', dance: '댄스팀', cp: 'CP사', prod: '영상 제작사', ani: '애니 제작사', bc: '방송사', uni: '대학', acad: '학원', ol: '인강 회사' };
+const CO_KIND_N = { music: '기획사', vtuber: '버츄얼 아이돌 기획사', actor: '배우 · 모델 소속사', model: '모델 에이전시', mcn: 'MCN', dance: '댄스팀', cp: 'CP사', sf: '서치펌', prod: '영상 제작사', ani: '애니 제작사', bc: '방송사', uni: '대학', acad: '학원', ol: '인강 회사' };
 const CO_PLAN = [null, [30, 65], [45, 70], [75, 95]];
 function coBustKind(x) { const k = x.k.split(':')[0]; return k === 'ag' ? CO_KIND_N[x.o.kind] || '회사' : k === 'prod' ? '영상 제작사' : k === 'ani' ? '애니 제작사' : k === 'tu' ? (x.o.kind === 'ol' ? '인강 회사' : '학원') : '회사'; }
 function jo(n, j) { return josa(n, j).slice(String(n).length); }
@@ -888,7 +888,7 @@ function coClose1(s, x, L, why, fd) {
   // v227: 한국 대형 음악 기획사는 그 자리의 특징을 그대로 잇는다 (보컬 · 춤 · 랩이 한 곳씩 남게)
   const conOf = M => [...new Set(M.map(y => y.o.con).filter(v => v && v !== x.o.con))], K = L.filter(y => coBustKind(y) === kn && (!x.o.mkt || y.o.mkt === x.o.mkt));
   let cons = conOf(K.filter(y => y.o.tier === nt)); if (!cons.length) cons = conOf(K);
-  const con = cons.length && !(pf === 'ag' && x.o.kind === 'music' && t === 3 && nt === 3 && x.o.mkt === 'kr') ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[nt], plan = pr ? U.int(pr[0], pr[1]) : null;
+  const con = cons.length && !(pf === 'ag' && (x.o.kind === 'music' && t === 3 && nt === 3 && x.o.mkt === 'kr' || x.o.kind === 'sf' /* v406: 서치펌은 그 자리의 특색을 잇는다 */)) ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[nt], plan = pr ? U.int(pr[0], pr[1]) : null;
   const lines = aff.map(j => `· ${jobName(j)}: ${CO_CLOSE[j](s, s.tracks[j], old, j)}`);
   (s.coGone = s.coGone || []).push(old);
   const md = { con };
@@ -950,7 +950,7 @@ function coOpen1(s, x, L, why, fd) {
   const kn = coBustKind(x), nt = fd.t, K = L.filter(y => y !== x && coBustKind(y) === kn && (!x.o.mkt || y.o.mkt === x.o.mkt));
   const conOf = M => [...new Set(M.map(y => y.o.con).filter(Boolean))];
   let cons = conOf(K.filter(y => y.o.tier === nt)); if (!cons.length) cons = conOf(K);
-  const con = cons.length ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[nt], plan = pr ? U.int(pr[0], pr[1]) : null;
+  const con = x.o.kind === 'sf' ? sfConPick(L.filter(y => y !== x)) : cons.length ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[nt], plan = pr ? U.int(pr[0], pr[1]) : null; // v406: 서치펌은 가장 드문 특색으로
   delete coOffMap(s)[x.k];
   const md = { con, tier: nt };
   if (plan != null) md.plan = plan;
@@ -970,7 +970,7 @@ const CO_NW = ['가온', '나래', '다온', '바름', '아라', '자람', '하�
   '한빛나래', '초록별', '파란달', '하얀새', '푸른숲', '봄날', '여름밤', '가을빛', '겨울잠', '아침해', '저녁놀', '새벽녘', '한낮', '첫눈', '단풍', '이슬', '무지개', '반달', '보름달', '샛별'];
 const CO_NWJ = ['사쿠라', '아사히', '소라', '유키', '카제', '히카리', '미나미', '코하루', '아카네', '시즈쿠', '하루', '나츠', '아키', '후유', '이로하', '사쿠야', '미즈키', '렌게', '모미지', '츠바사'];
 const CO_NWS = { ag_music: ['엔터', '엔터테인먼트', '뮤직', '레코드'], ag_actor: ['액터스', '아티스트', '매니지먼트'], ag_vtuber: ['라이브', '스튜디오', '버스'], ag_vtuber_jp: ['라이브 (일본)', '프로덕션 (일본)', '커넥트 (일본)'],
-  ag_mcn: ['네트워크', '미디어', '크리에이터스'], ag_cp: ['스토리', '콘텐츠', '스튜디오'], prod: ['픽처스', '필름', '제작소'], ani: ['애니메이션', '애니웍스', '스튜디오'] };
+  ag_mcn: ['네트워크', '미디어', '크리에이터스'], ag_cp: ['스토리', '콘텐츠', '스튜디오'], ag_sf: ['서치', '서치파트너스'], prod: ['픽처스', '필름', '제작소'], ani: ['애니메이션', '애니웍스', '스튜디오'] };
 function coNewName(s, x) {
   const all = coSlots(), used = new Set(all.map(y => y.get()).concat(s.coGone || [])), names = (CO_POOL[x.pool] || []).filter(n => !used.has(n));
   if (names.length) return U.pick(names);

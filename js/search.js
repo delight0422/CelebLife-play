@@ -315,7 +315,7 @@ function srCoSecs(s) {
   const O = [], ME = srMeCos(s), fx = c => c.mkt && c.mkt !== 'kr' ? 1 : 0, ord = (a, b) => fx(a) - fx(b) || b.tier - a.tier; // 시장이 없는 제작사는 한국 (Codex 검수)
   const mix = (kd, L) => { const M = ME.filter(c => c.kind === kd); return M.length ? M.concat(L).sort(ord) : L; };
   // v347: 모델 에이전시는 배우 소속사로 합쳤고, 댄스팀은 회사가 아니다 (사용자: "'회사' 개념으로 애초에 취급을 안 하는 게 맞는듯")
-  for (const kind of ['music', 'actor', 'vtuber', 'mcn', 'cp']) {
+  for (const kind of ['music', 'actor', 'vtuber', 'mcn', 'cp', 'sf']) {
     const L = mix(kind, AGENCIES.filter(a => a.kind === kind && !a.off).sort((a, b) => (a.mkt === 'kr' ? 0 : 1) - (b.mkt === 'kr' ? 0 : 1) || b.tier - a.tier).map(a => srCo('ag:' + a.id)).filter(Boolean));
     if (L.length) O.push([CO_KIND_N[kind] || kind, L]);
   }
@@ -354,7 +354,7 @@ function srChHTML(s, i) {
   const R = [['분야', srChKn(e)], ['마지막 크기', SR_SIZE[e.t] || '-']];
   if (e.mk && e.mk !== 'kr') R.push(['시장', SR_MKT[e.mk] || e.mk]);
   if (e.con) R.push(['특징', e.con]);
-  if (e.td) R.push(['운영 성향', WCO_TD[e.td] || '-']);
+  if (e.td && e.kd !== 'sf') R.push(['운영 성향', WCO_TD[e.td] || '-']);
   R.push(['세운 해', `${e.y0}년`], ['문 닫은 해', `${e.y1}년`], ['까닭', SR_CH_WHY[e.why] || '문 닫음']);
   if (e.r != null) R.push(['마지막 평판', `${wcoRepW(e.r)} · ${e.r}`]);
   if (e.m != null) R.push(e.m >= 0 ? ['마지막 자본금', fmtWon(e.m)] : ['마지막 빚', fmtWon(-e.m)]);
