@@ -1437,13 +1437,13 @@ function coStaffSal(job, f, lvl) { return Math.round((job === 'edit' ? 100 + lvl
 //     세계에 맞는 사람이 없을 때만 예전처럼 새 사람 (마케터는 모든 회사에 꼭 있어야 하는 자리 — 대학 · 일반 직업이 생길 때 다시)
 //   v324: 마케터는 세계의 경영인 (npc.js MS_J x)도 자리를 옮겨 온다 (켄고 검수: 사업 특기 사람이 경영인으로 묶여 마케터 지원자가 새 사람으로 더 채워졌다)
 //   v325: 회사에서 일하는 사람 명단 (마케터 m · 영상 편집자 k · 연출가 q)도
-const CO_SW = { d: 8, n: 5, a: [26, 60], ms: { cast: 's' /* v386 */, prod: 'pc', anr: 'hpc' /* v382: A&R 명단도 */, pd: 'vwq', edit: 'ek', live: 'vq', mfind: 'ek', mkt: 'mx' }, fb: ['mkt', 'edit'] };
+const CO_SW = { d: 8, n: 5, a: [23, 60] /* v399: 새로 들어오는 사람 23세부터 (npc.js WN) */, ms: { cast: 's' /* v386 */, prod: 'pc', anr: 'hpc' /* v382: A&R 명단도 */, pd: 'vwq', edit: 'ek', live: 'vq', mfind: 'ek', mkt: 'mx' }, fb: ['mkt', 'edit'] };
 function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [teachSk(k)] : job === 'anr' ? ['scout', 'compose'] : job === 'edit' ? ['edit'] : job === 'prod' ? ['compose'] : job === 'live' ? ['direct'] : ['scout']; }
 // 그 일의 실력 (아래 coStaffCand의 lvl과 같은 식 — 세계 기록으로)
 function coWLv(r, job, k) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * EAR_W + v('compose') * (1 - EAR_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : v('scout'); }
 function coWOk(s, r, job, k, y) {
   const a = y - r.by;
-  if (s.people[r.id] || r.st === 2 || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc || r.ps) return false; // v340: 개인 크리에이터 (yc)도 · v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
+  if (s.people[r.id] || r.st === 2 || r.st === 4 || !wEntOk(s, r, y) || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc || r.ps) return false; // v340: 개인 크리에이터 (yc)도 · v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
   if (r.sj && !(CO_SW.ms[job] || '').includes(r.sj)) return false;
   return coWKs(job, k).every(kk => r.sk[kk]);
 }
@@ -1492,7 +1492,7 @@ function coStaffCand(s, t, job, k, boost, f, any) {
   const tier = f && t.f[f] ? coGrpTier(t, f) : coTopTier(t), L = coStaffL(tier, job, boost);
   const w = coStaffW(s, t, job, k, f, L);
   if (w || wOn(s) && !any && !CO_SW.fb.includes(job)) return w;
-  const x = makePerson(s, { age: U.int(26, 52), rel: '업계', job: `${job === 'trainer' ? trFieldN(k) : CO_JOBS[job]} 지원자`, aff: 40 });
+  const x = makePerson(s, { age: wNewA() /* v399 (켄고 검수): 세계에 맞는 사람이 없어 새로 들어오는 사람 */, rel: '업계', job: `${job === 'trainer' ? trFieldN(k) : CO_JOBS[job]} 지원자`, aff: 40 });
   // v199: 캐스팅 디렉터는 회사마다 같이 쓰는 특기가 다르다 (기획사 · 버츄얼: 연습생 특기들, MCN: 편집, 영상: 연출 · 연기, 애니: 그림)
   if (job === 'cast' && (f === 'mcn' || f === 'video' || f === 'anime')) { learnSkill(s, x, 'scout', L); for (const kk of coHHKs(f).slice(1)) if (kk !== 'acting' || U.chance(0.6)) learnSkill(s, x, kk, Math.max(1, Math.round(L * U.fl(0.4, 0.9)))); }
   else if (job === 'cast') { learnSkill(s, x, 'scout', L); for (const f of CO_TR_FIELDS) if (U.chance(0.75)) learnSkill(s, x, f, Math.max(1, Math.round(L * U.fl(0.55, 0.95)))); }
@@ -1699,13 +1699,13 @@ E({
   },
   text: (s, d) => { const cur = !CO_MULTI.includes(d.job) && coStaff(s, d.job, d.f)[0], same = d.job === 'trainer' ? coStaff(s, 'trainer', d.f).filter(x => x.co.k === d.k) : []; return (same.length ? `지금 우리 회사 ${trFieldN(d.k)}: ${same.map(x => `${x.name} (${coStaffLine(x)})`).join(', ')}\n\n` : '') + `${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 자리에 ${['', '한 명이', '두 명이', '세 명이'][d.ids.length] || `${d.ids.length}명이`} 지원했다.${cur ? `\n\n지금 ${CO_JOBS[d.job]}: ${cur.name} (${coStaffLine(cur)}). 새로 뽑으면 지금 사람은 회사를 떠난다.` : ''}`; },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), coJobCols(d.job, d.k, d.f).concat([['sal', '월급']]), '이 사람을 뽑는다'); },
-  ch: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ pid: x.id, row: Object.assign(coJobRow(s, x, d.job, d.k, d.f), { sal: [x.co.sal, fmtWon(x.co.sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), f: s => {
+  ch: (s, d) => (rc => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ pid: x.id, rec: rc && rc.id === x.id ? `${rc.n} 본부장 추천` : undefined /* v399 */, row: Object.assign(coJobRow(s, x, d.job, d.k, d.f), { sal: [x.co.sal, fmtWon(x.co.sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), f: s => {
     const t = coT(s);
     coClean(s, d.ids, [x.id]);
     //   v366: 여러 명 직원은 앉을 방이 없으면 먼저 내보낼 사람을 고른다 (co_tr_out — 방금 고른 사람을 안 뽑으면 다니던 곳은 그대로)
     if (coHireFull(s, t, d.f, d.job, d.rid)) { fireEvent(s, 'co_tr_out', { cand: x.id, f: d.f, job: d.job, k: d.k, then: d.then, rid: d.rid }); return ''; }
     return coHireDo(s, d, x);
-  } })).concat([{ t: '뽑지 않는다', f: s => { coClean(s, d.ids, []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]),
+  } })))(dvHireRec(s, d)).concat([{ t: '뽑지 않는다', f: s => { coClean(s, d.ids, []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]),
 });
 
 // ───── 오디션과 연습생 ─────

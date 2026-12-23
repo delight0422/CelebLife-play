@@ -325,11 +325,11 @@ const NEGO_JOB = { idol: ['idol', 'trainee'], band: ['band', 'artist'], solo: ['
 function negoJobWhy(s, d) { if (d.renew || d.noJob) return ''; const x = d.kind === 'wbcp' ? [d.id] : NEGO_JOB[d.kind]; return x && x[0] ? jobBlock(s, x[0], x.slice(1)) : ''; }
 function startNego(s, d) { const x = Object.assign({ tried: [], lev: 0.3, vb: me(s).tal.verbal }, d); x.orig = x.orig || { sal: x.sal, months: x.months, cut: x.cut, bonus: x.bonus }; fireEvent(s, 'contract_nego', x); return ''; }
 E({
-  id: 'contract_nego', cat: '계약', title: (s, d) => d.renew ? '재계약 조건' : '계약 조건', tag: 'career',
-  text: (s, d) => { const N = NEGO[d.kind]; return (d.note ? d.note + '\n\n' : '') + (d.tried.length ? `${d.agN}의 ${d.renew ? '재계약' : '계약'} 조건은 ${d.chg ? '이렇게 바뀌었다' : '처음 그대로다'}.` : `${d.agN}에서 ${d.renew ? '재계약 조건을' : '계약서를'} 내밀었다. ${typeof N.what === 'function' ? N.what(d) : N.what}`) + `\n\n${negoTerms(d)}` + (d.oneAsk && d.tried.length ? '' : `\n\n${d.oneAsk ? '조건 중 한 가지만 원하는 쪽으로 바꿔 달라고 할 수 있다' : '마음에 들지 않는 조건은 한 가지씩 바꿔 달라고 할 수 있다'}. 요구가 받아들여지지 않으면 원래 조건으로 돌아오지만, 회사가 제안을 거둬들일 수도 있다.`); },
+  id: 'contract_nego', cat: '계약', title: (s, d) => NEGO[d.kind].title ? NEGO[d.kind].title(d) : d.renew ? '재계약 조건' : '계약 조건', tag: 'career', // v399: title · open · signT — 스카우트 (lead.js NEGO.scout)
+  text: (s, d) => { const N = NEGO[d.kind]; if (N.open && !d.tried.length) return N.open(s, d); return (d.note ? d.note + '\n\n' : '') + (d.tried.length ? `${d.agN}의 ${d.renew ? '재계약' : '계약'} 조건은 ${d.chg ? '이렇게 바뀌었다' : '처음 그대로다'}.` : `${d.agN}에서 ${d.renew ? '재계약 조건을' : '계약서를'} 내밀었다. ${typeof N.what === 'function' ? N.what(d) : N.what}`) + `\n\n${negoTerms(d)}` + (d.oneAsk && d.tried.length ? '' : `\n\n${d.oneAsk ? '조건 중 한 가지만 원하는 쪽으로 바꿔 달라고 할 수 있다' : '마음에 들지 않는 조건은 한 가지씩 바꿔 달라고 할 수 있다'}. 요구가 받아들여지지 않으면 원래 조건으로 돌아오지만, 회사가 제안을 거둬들일 수도 있다.`); },
   ch(s, d) {
     const N = NEGO[d.kind], why = negoJobWhy(s, d) || (N.block ? N.block(s, d) : '');
-    const o = [{ t: d.renew ? '이 조건으로 재계약한다' : '이 조건으로 계약한다', ok: () => !why, h: why, f: s => N.sign(s, d) }];
+    const o = [{ t: N.signT || (d.renew ? '이 조건으로 재계약한다' : '이 조건으로 계약한다'), ok: () => !why, h: why, f: s => N.sign(s, d) }];
     for (const a of negoAsks(d)) {
       const p = negoP(d), r = negoRisk(d);
       o.push({ t: a.t, ok: () => !why, h: `${a.h ? a.h + ' · ' : ''}받아들여질 가능성 ${fmtPct(p)} · 안 되면 회사가 제안을 거둬들일 가능성 ${fmtPct(r)}`, f: s => {

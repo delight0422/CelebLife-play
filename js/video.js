@@ -559,9 +559,9 @@ function makeActStudent(s, t) {
 function startActTrainer(s, d) {
   const ag = AG[d.ag], tag = learnMe(s, 'edu', null, true), old = s.tracks.acttrainer, lead = ldJoin(s, 'acttrainer', d, d.ag);
   const t = s.tracks.acttrainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: 'acting', months: 0, cEnd: d.months, rep: empStartRep(s, 'acttrainer', lead), lead, jr: ldJrHire(s, 'acttrainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('acttrainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
-  for (let i = 0; i < 3; i++) t.students.push(makeActStudent(s, t));
+  if (d.hd) t.hd = d.hd; else for (let i = 0; i < 3; i++) t.students.push(makeActStudent(s, t)); // v399
   ldMeFix(s, 'acttrainer', t); coMeetJob(s, 'acttrainer'); // v392: 들어가자마자 팀 동료를 만난다 (트레이너 · 마케터처럼 — 예전엔 다음 달)
-  milestone(s, `${age(s)}세에 ${ag.n} 연기 트레이너${lead ? ' 팀장' : ''}가 되었다.`);
+  if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} 연기 트레이너${lead ? ' 팀장' : ''}가 되었다.`);
   return `${ag.n} 연기 트레이너${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 신인은 ${t.students.map(id => s.people[id].name).join(', ')}.` + tag;
 }
 NEGO.acttrainer = empNego('acttrainer', startActTrainer);
@@ -1303,7 +1303,7 @@ E({
 NEGO.editor = empNego('editor', (s, d) => {
   const old = s.tracks.editor, lead = ldJoin(s, 'editor', d);
   startEditor(s, { mode: 'emp', agN: d.agN, mcn: d.mcn || null, tier: d.tier, cEnd: d.months, rep: empStartRep(s, 'editor', lead), lead, jr: ldJrHire(s, 'editor') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('editor') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
-  milestone(s, `${age(s)}세에 ${d.agN} 편집팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`);
+  if (d.hd) s.tracks.editor.hd = d.hd; else milestone(s, `${age(s)}세에 ${d.agN} 편집팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`); // v399
   coMeetJob(s, 'editor');
   return `${d.agN} 편집팀에 ${ldAs(ldRkN(s.tracks.editor))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
 });

@@ -1138,7 +1138,7 @@ function tpOverseas(s) {
   if (!s.tp.at) return;
   wEnsure(s);
   const o = {};
-  for (const a of A) { if (s.tp.at[a.id]) continue; const T = o[a.id] = {}; for (const k of TP.trk) T[k] = tpTrHire(s, a, k); }
+  for (const a of A) { if (s.tp.at[a.id]) continue; const T = o[a.id] = {}; for (const k of TP.trk) T[k] = tpTrHire(s, a, k, null, true); }
   tpAgCatch(s, o, s.tp.mt !== s.t);
 }
 // v298: 곡도 쓰는 밴드 지망생일 확률 (TP.bc — 기타 · 키보드를 치며 노래도 하는 아이가 더 자주)
@@ -1589,26 +1589,30 @@ function tpTrOut(s, id, n) {
 // 세계에서 트레이너로 데려올 사람: 나이(tra) · 지금 하는 일이 없는 사람(은퇴했거나 꿈을 접은 사람도) 가운데 그 분야를 가르치는 실력이 L에 가까운 사람 (trt — 교육 특기가 없으면 1로 본다 — 데려오면 배우기 시작한다)
 //   특기 · 재능을 아는 사람만 (업계 목록에서 생긴 사람은 특기를 모른다 — 14-3 이후)
 // v298: mk — 그 나라 사람만 (해외 기획사는 그 나라 사람 — 기록의 m, 한국은 없음). 학원 강사(wInst)도 데려올 수 있다
-function tpTrFind(s, k, L, y, mk, nr, lo, best) { // v388: nr 그 회사가 내보낸 사람 (WCO_ST.nr년 동안 데려오지 않는다) · lo 아래로 이만큼까지 (없으면 trt)
+function tpTrFind(s, k, L, y, mk, nr, lo, best, all) { // v399: all — 맞는 사람 모두 (lead.js hd_hire)
+  // v388: nr 그 회사가 내보낸 사람 (WCO_ST.nr년 동안 데려오지 않는다) · lo 아래로 이만큼까지 (없으면 trt)
   //   v388 보탬: best — 그 폭에 아무도 없으면 더 낮은 사람 가운데 가장 잘 가르치는 사람 (고용은 상대평가 — 사용자 2026-12-22 "과부하에 안 걸리는 걸 중시")
-  const C = [], W = [], ts = teachSk(k), m = mk && mk !== 'kr' ? mk : null;
+  const C = [], W = [], E = [], ts = teachSk(k), m = mk && mk !== 'kr' ? mk : null;
   let B = null, bd = -Infinity;
   for (const id in s.w.P) {
     const r = s.w.P[id];
     //   v300: 학교 선생님(sct)은 데려오지 않는다 (school.js)
     //   v340: 채널을 하고 있는 개인 크리에이터 (yc)도
     //   v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
-    if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < TP.tra[0] || y - r.by > TP.tra[1] || nr && nr[id] != null && y - nr[id] < (typeof WCO_ST !== 'undefined' ? WCO_ST.nr : 3)) continue;
+    if (r.st === 2 || r.st === 4 /* v399: 업계를 떠난 사람 */ || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || s.people[id] || y - r.by < Math.max(TP.tra[0], WN.a0) || y - r.by > TP.tra[1] || nr && nr[id] != null && y - nr[id] < (typeof WCO_ST !== 'undefined' ? WCO_ST.nr : 3) || !wEntOk(s, r, y)) continue; // v399: 일한 적 없는 사람은 31세까지
     const d = (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L;
+    if (all && d <= TP.trt) E.push([r, d]);
     if (d >= -(lo || TP.trt) && d <= TP.trt) C.push(r);
     else if (best && d < 0 && d > bd) { B = r; bd = d; }
     if (r.wj === 'tr' && d >= -TP.trt && d <= WJ.tw) W.push(r);
   }
   //   v328: 트레이너로 전직하고 싶은 사람 (r.wj 'tr')이 먼저 — 가르치는 실력이 회사가 바라는 것보다 WJ.tw까지 높아도 (켄고 검수: 같은 폭이면 맞는 사람이 드물었다. 낮은 쪽은 넓히지 않는다 — 다시 검수: 남은 막내보다 못한 사람을 데려왔다)
+  if (all) return E.length ? E.sort((p, q) => q[1] - p[1]).slice(0, Math.max(C.length, 4)).map(e => e[0]) : [];
   return W.length ? U.pick(W) : C.length ? U.pick(C) : B;
 }
 // 새 트레이너 (세계의 사람 — 내 회사 트레이너 지원자와 같게: company.js coStaffCand — 26~52세, 가르치는 특기 L + 0~10 · 교육 L − 0~8, 한계는 나이만큼 coStaffRoom)
 // v298: mk — 해외 기획사면 그 나라 사람 (이름 · 기록의 m)
+// v399: how — 'init' 처음 세계 (직급에 맞는 나이) · 'new' 새로 들어오는 사람 (23~31세 · 회사가 찾는 실력보다 trt~trx 낮게 · 한계는 재능) · 없으면 예전 그대로 (학교 선생님 — school.js)
 // ───── v320 (14-5): 스카우트 (사람을 보는 눈)도 세계 사람이 일하면서 기른다 ─────
 // 사용자: (직원 지원자를 세계 사람으로 바꾸려는데 세계에 스카우트를 가진 사람이 없다고 하자) "교육 특기는 교수 교사 강사에도 써야 돼서 많이 필요하지 않아? 스카우트도 그렇고"
 //   교육이 트레이너 · 선생님 · 강사로 일하며 자라듯, 사람을 가려 보는 일을 하는 동안 자란다: 기획사 트레이너 (연습생 · 데뷔 멤버) · 학교 선생님 · 학원 강사 (학생)
@@ -1637,9 +1641,10 @@ function wScoutFix(s) {
     if (n > 0) wScout(s, r, { tal: wTalR(s, r), by: r.by }, n * 12);
   }
 }
-function tpTrNew(s, k, L, mk) {
-  const g = U.chance(0.5) ? '여' : '남', a = U.int(26, 52), by = calY(s) - a, tal = randTalents(), room = coStaffRoom(a), sk = {};
-  const put = (kk, l) => { sk[kk] = [l, Math.min(100, Math.max(l, Math.round(l + room * U.fl(0.7, 1.3))))]; };
+function tpTrNew(s, k, L, mk, how) {
+  const nw = how === 'new', g = U.chance(0.5) ? '여' : '남', a = nw ? wNewA() : how === 'init' ? wPyrA('tr') : U.int(26, 52), by = calY(s) - a, tal = randTalents(), room = coStaffRoom(a), sk = {};
+  if (nw) L = U.clamp(L - U.int(TP.trt, TP.trx), 5, 95);
+  const put = (kk, l) => { sk[kk] = [l, Math.min(100, Math.max(l, Math.round(l + room * U.fl(0.7, 1.3)), nw ? rollPot({ tal, by }, kk) : 0))]; };
   put(teachSk(k), Math.min(92, L + U.int(0, 10)));
   put('edu', Math.max(1, L - U.int(0, 8)));
   put('scout', Math.max(1, Math.round(L * U.fl(0.3, 0.7))));
@@ -1649,14 +1654,14 @@ function tpTrNew(s, k, L, mk) {
 }
 // 그 자리에 트레이너를 데려온다: 회사 크기만큼의 실력(coStaffL)을 정하고, 세계에서 그만큼 가르치는 사람을 찾는다 (없으면 새로 만든다)
 //   v296: L0 — 데려올지 견줄 때 이미 정한 실력이면 그 실력으로 (tpTrMonth)
-function tpTrHire(s, a, k, L0) {
+function tpTrHire(s, a, k, L0, init) {
   //   v391: 다른 회사 트레이닝 팀장을 먼저 본다 (lead.js ldScout — 더 큰 회사로만. 옮겼으면 이 회사 그 분야의 마지막 사람)
   if (typeof wcoOn === 'function' && wcoOn(s) && s.w.C['ag:' + a.id] && !wcoMine(s, 'ag:' + a.id) && s.w.trl && ldScout(s, 'ag:' + a.id, 'tr', false, k)) return s.w.P[tpTrIds(s.tp.at[a.id], k).pop()];
   const L = L0 != null ? L0 : tpTrL0(s, a), y = calY(s);
   const c = typeof wcoOn === 'function' && wcoOn(s) && s.w.C['ag:' + a.id]; // v388: 그 회사가 내보낸 사람은 nr년 동안 다시 데려오지 않는다
-  let r = tpTrFind(s, k, L, y, a.mkt, c && c.nr);
+  let r = tpTrFind(s, k, L, y, a.mkt, c && c.nr) || (init ? null : tpTrFind(s, k, L, y, a.mkt, c && c.nr, TP.trx)); // v399: 새 사람을 들이기 전에 조금 모자라는 사람 (막내 — tpTrAdd와 같은 폭)
   if (r) tpTrSeat(s, r, y);
-  else r = tpTrNew(s, k, L, a.mkt);
+  else r = tpTrNew(s, k, L, a.mkt, init ? 'init' : 'new');
   tpTrPut(s, a.id, k, r, y);
   return r;
 }
@@ -1669,12 +1674,12 @@ let TP_TF = null;
 //   찾는 실력은 그 크기의 기대값 (tpTrLE — tpTrL0는 부를 때마다 그때 온 지원자 하나라 흔들린다)
 function tpTrLE(s, a) { return U.clamp(Math.round(coStaffLE(a.tier, 'trainer') + (typeof wcoTdV === 'function' ? wcoTdV(s, 'ag:' + a.id, 'sl', 0) : 0)), 5, 95); }
 function tpTrAdd(s, a, k, y) {
-  const c = wcoOn(s) && s.w.C['ag:' + a.id], L = tpTrLE(s, a), nr = c && c.nr && Object.keys(c.nr).length ? c.nr : null, fk = nr ? null : k + '|' + L + '|' + (a.mkt || 'kr');
+  const c = wcoOn(s) && s.w.C['ag:' + a.id], L = tpTrLE(s, a) + (c ? ldHdL(s, 'ag:' + a.id) : 0), nr = c && c.nr && Object.keys(c.nr).length ? c.nr : null, fk = nr ? null : k + '|' + L + '|' + (a.mkt || 'kr');
   if (c && ldScout(s, 'ag:' + a.id, 'tr', false, k)) return true; // v391: 작은 회사의 트레이닝 팀장이 더 큰 회사로 (lead.js)
   if (!TP_TF || TP_TF.t !== s.t || TP_TF.w !== s.w) TP_TF = { t: s.t, w: s.w, F: {} };
   let r = fk && TP_TF.F[fk] ? null : tpTrFind(s, k, L, y, a.mkt, nr, TP.trx, (a.mkt || 'kr') === 'kr');
   if (r) tpTrSeat(s, r, y);
-  else if (a.mkt && a.mkt !== 'kr') r = tpTrNew(s, k, Math.max(5, L - U.int(0, TP.trx)), a.mkt);
+  else if (a.mkt && a.mkt !== 'kr') r = tpTrNew(s, k, L, a.mkt, 'new');
   else { if (fk) TP_TF.F[fk] = 1; return false; }
   tpTrPut(s, a.id, k, r, y);
   return true;
@@ -1754,7 +1759,7 @@ function tpTrEnsure(s, cur) {
   try {
     wEnsure(s);
     const o = {};
-    for (const a of tpAgs(s)) { const T = o[a.id] = {}; for (const k of TP.trk) T[k] = tpTrHire(s, a, k); }
+    for (const a of tpAgs(s)) { const T = o[a.id] = {}; for (const k of TP.trk) T[k] = tpTrHire(s, a, k, null, true); }
     s.tp.at = s.tp.at || {};
     tpAgCatch(s, o, cur != null ? cur : s.tp.mt !== s.t);
   } catch (e) {
@@ -2496,12 +2501,38 @@ function msPersUp(s, r, hd) {
   if (x && x.alive !== false) { if (!has(x, 'pers')) learnSkill(s, x, 'pers', L); r.sk.pers = [x.sk.pers.lv, x.sk.pers.pot]; return; }
   r.sk.pers = [L, Math.max(L, rollPot({ tal: wTalR(s, r), by: r.by }, 'pers'))];
 }
-// 새 사람 (세계의 사람 — 기획사 트레이너와 같은 꼴: 26~55세, 그 일에 맞는 재능 둘을 10~25 올리고, 주 특기는 lv 안, 한계는 나이만큼 coStaffRoom)
-function msNew(s, j) {
-  const J = MS_J[j], g = U.chance(0.5) ? '여' : '남', a = U.int(Math.max(26, J.a0 || 0), 55), by = calY(s) - a, tal = randTalents(), room = coStaffRoom(a), sk = {};
+// ───── v399 (14-9): 업계에 들어오는 사람의 나이 · 실력 (기획-v399.md) ─────
+// 사용자 (2026-12-16): "새로 오는 사람은 대부분 20대 후반/30대부터는 이직 위주(경력직)"
+//   새로 들어오는 사람은 23~31세 (a — 26~28세가 가장 많다), 경영인은 30~38세 (xa0). 실력은 그 일의 범위 안에서 낮게 시작한다 (lv 회사 직원 일 · lw 작품에 참여하는 일 (이름을 올릴 만해야 들어온다) — 나이가 많을수록 · 드물게 높게, 볼록)
+//   한계는 재능 (rollPot)과 나이 여유 (coStaffRoom) 가운데 높은 쪽 — 큰 회사가 바라는 실력까지 자라는 사람이 있게
+//   처음 세계에서 이미 일하던 사람은 직급에 맞는 나이 (py [처음, 끝, 가장 많은 나이 둘] — 그 밖은 끝으로 갈수록 드물게)
+//   해마다 명단 빈자리: nw (회사 직원 일) · wk (작품에 참여하는 일)만큼은 새로 들어오는 사람 (세계에 사는 일한 적 없는 31세 (old)까지의 사람부터 — 없으면 새 사람), 나머지는 일해 본 사람
+const WN = { a0: 23, xa0: 30, old: 31, a: [4, 9, 16, 25, 25, 25, 9, 4, 1], lv: [0.04, 0.16, 0.44], lw: [0.2, 0.16, 0.5], nw: 0.7, wk: 0.2,
+  py: { mem: [25, 44, 29, 34], lead: [34, 51, 38, 43], hd: [40, 57, 45, 50], ceo: [42, 59, 48, 54], tr: [26, 49, 30, 37], x: [34, 57, 42, 50], art: [25, 55, 30, 42] } };
+function wNewA(x) { return (x ? WN.xa0 : WN.a0) + U.wpick(WN.a.map((w, i) => [i, w]), e => e[1])[0]; }
+function wNewL(J, a, x) { const d = (a - (x ? WN.xa0 : WN.a0)) / 8, u = Math.random(), W = J.nw ? WN.lv : WN.lw, [lo, hi] = J.lv; return Math.round(lo + (hi - lo) * (W[0] + W[1] * d * d + W[2] * u * u)); }
+function wPyrA(k) { const [a, b, c, d] = WN.py[k], L = []; for (let i = a; i <= b; i++) { const q = i < c ? (c - i) / (c - a) : i > d ? (i - d) / (b - d) : 0; L.push([i, 0.05 + 0.95 * (1 - q) * (1 - q)]); } return U.wpick(L, e => e[1])[0]; }
+// 일해 본 사람인가 (활동 · 트레이너 · 직원 · 버츄얼 · 채널 — 만난 사람 · 전직 희망자도) · 업계 일을 새로 시작할 수 있나 (일해 본 적이 없으면 31세까지)
+function wWorked(s, r) { return !!(r.sj || r.tk || r.ps || r.sct || r.ij != null /* 지금 첫 직장에 다니는 사람도 */ || (r.th && r.th.length) || (r.h && r.h.length) || (r.vh && r.vh.length) || (r.ych && r.ych.length) || r.wj || s.people[r.id]); }
+function wEntOk(s, r, y) { return y - r.by <= WN.old || wWorked(s, r); }
+// 중도 이탈 — 업계를 아주 떠난다 (r.st 4). 해마다 한 번 (worldco.js wcoQuit — 세계 회사의 팀원 · 팀장 · A&R · 트레이너, msYear — 회사 직원 일의 명단). 다시 뽑히지 않는다 — 지난 일 · 인맥은 남는다
+//   b 누구나 · nw [이만큼, 업계 경력 몇 년까지 (팀원 · 명단)] · d [자리가 바라는 실력에 못 미침, 이만큼 모자라면 끝] · st [승진 못 하고 같은 자리, 몇 해부터, 몇 해 만에 끝] · hst 팀장 (본부장 자리가 있는 회사) · f 회사가 빚 · 긴축
+//   · a [나이: 팀원, 팀장이 이 나이부터, 몇 해 만에 끝, 이만큼]. 모두 볼록 (제곱) · max 끝. 작품에 참여하는 일은 지금처럼 일감이 없으면 (MS.idle)
+const WQ = { b: 0.015, nw: [0.085, 5], d: [0.18, 20], st: [0.09, 6, 10], hst: [10, 12], f: 0.025, a: [45, 52, 17, 0.2], max: 0.45 };
+//   업계에서 처음 일한 해 (직원 · 트레이너 — 가수 · 배우로 활동한 해는 빼고)
+function wJobY0(r, y) { let v = y; for (const e of r.th || []) if (e[0] < v) v = e[0]; for (const q of [r.sj ? r.sy : null, r.ag ? r.ty : null, r.ps ? r.ps[0] : null]) if (q != null && q < v) v = q; return v; }
+//   o { need 자리가 바라는 실력, v 실력, yr 그 자리에 있은 햇수, top 팀장, hd 본부장 자리가 있는 회사, weak 빚 · 긴축 }
+function wQuitP(r, y, o) {
+  const C = x => U.clamp(x, 0, 1), Q = WQ, D = C((o.need - o.v) / Q.d[1]), B = o.top ? (o.hd ? C((o.yr - Q.hst[0]) / Q.hst[1]) : 0) : C((o.yr - Q.st[1]) / Q.st[2]), A = C((y - r.by - Q.a[o.top ? 1 : 0]) / Q.a[2]);
+  return Math.min(Q.max, Q.b + (!o.top && y - wJobY0(r, y) <= Q.nw[1] ? Q.nw[0] : 0) + Q.d[0] * D * D + Q.st[0] * B * B + (o.weak ? Q.f : 0) + Q.a[3] * A * A);
+}
+function wQuit(s, r) { if (!r || r.st === 2) return; r.st = 4; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
+// 새 사람 (세계의 사람 — 기획사 트레이너와 같은 꼴: 그 일에 맞는 재능 둘을 10~25 올리고, 주 특기는 lv 안). init: 처음 세계에서 이미 일하던 사람 — 아니면 새로 들어오는 사람 (위 WN)
+function msNew(s, j, init) {
+  const J = MS_J[j], x = j === 'x', g = U.chance(0.5) ? '여' : '남', a = init ? wPyrA(x ? 'x' : J.nw ? 'mem' : 'art') : wNewA(x), by = calY(s) - a, tal = randTalents(), room = coStaffRoom(a), sk = {};
   for (const k of J.tl) tal[k] = Math.min(98, tal[k] + U.int(10, 25));
-  const put = (k, l) => { sk[k] = [l, Math.min(100, Math.max(l, Math.round(l + room * U.fl(0.7, 1.3))))]; };
-  const L = U.int(J.lv[0], J.lv[1]);
+  const put = (k, l) => { sk[k] = [l, Math.min(100, Math.max(l, Math.round(l + room * U.fl(0.7, 1.3)), init ? 0 : rollPot({ tal, by }, k)))]; };
+  const L = init ? U.int(J.lv[0], J.lv[1]) : wNewL(J, a, x);
   put(J.k, L);
   if (J.k2) put(J.k2, Math.max(1, L - U.int(10, 25)));
   if (J.sc) put('scout', Math.max(1, Math.round(L * U.fl(0.3, 0.7))));
@@ -2532,6 +2563,8 @@ function msNeed(s, n) {
   const r = wOn(s) && n.pi && n.pi[0] ? s.w.P[n.pi[0]] : null;
   return wPowF(n, r) === 'band' ? '' : 'clp';
 }
+//   v399: 회사 직원 일의 명단에서 바라는 실력 (소형 회사의 팀원만큼 · 회사에 그 자리가 없는 일은 명단의 맨 아래 조금 위)
+function msNeedL(j) { return j === 'm' ? WCO_J.mk.L[1] + WCO_ST.mL : j === 's' ? WCO_J.hh.L[1] + WCO_ST.mL : j === 'h' ? coRoleVals(1, 0).lv - 23 : j === 'x' ? WCO_J.hd.L[1] : MS_J[j].lv[0] + 5; }
 function msLv(r, j) { const v = r && r.sk && r.sk[MS_J[j].k]; return v ? v[0] : 0; }
 //   k: 몇 명을 보고 고르나 (업계 가수는 팬 수, 다른 분야는 인기 — msK). no: 이 작품에 이미 들어간 사람 (애니메이터 둘이 같은 사람이 되지 않게)
 function msPick(s, j, k, no) {
@@ -2589,6 +2622,7 @@ function msYear(s, y) {
     if (r.sy >= y) continue;
     const a = y - r.by, idle = !MS_J[j].nw && r.s0 === 0 && !r.sn && y - r.sy >= 2;
     if ((a >= MS.old[0] && Math.random() < MS.old[1]) || (idle && Math.random() < MS.idle)) { msEnd(s, r, y); continue; }
+    if (MS_J[j].nw && Math.random() < wQuitP(r, y, { need: msNeedL(j), v: msLv(r, j), yr: y - r.sy })) { msEnd(s, r, y); wQuit(s, r); continue; } // v399
     const p = { tal: wTalR(s, r), by: r.by }, J = MS_J[j];
     if (J.pe) msPersUp(s, r); // v385: 다른 일에서 온 경영인
     for (const k of [J.k, J.k2, J.pe && 'pers']) if (k && r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
@@ -2606,6 +2640,7 @@ function msYear(s, y) {
   }
   msFill(s, y);
 }
+// v399: 해마다의 빈자리는 정해진 몫 (WN.nw · WN.wk)만큼 새로 들어오는 사람 (일한 적 없는 23~31세), 나머지는 일해 본 사람
 // 빈자리: 일이 없는 세계의 사람(꿈을 접음 · 은퇴, 20~55세 — 트레이너 · 학교 선생님 · 학원 강사 · 다른 나라 사람 · 스태프를 그만둔 지 얼마 안 된 사람은 빼고) 가운데 그 특기가 lv[0] 넘는 사람을 잘하는 차례로, 없으면 새 사람
 //   init: 처음 채움 — 새 사람은 일을 0~15년 전에 시작한 것으로, 모두 지난해 일감을 모른다 (s0 없음 — 첫해에는 '일 없음'으로 그만두지 않는다)
 function msFill(s, y, init) {
@@ -2617,7 +2652,7 @@ function msFill(s, y, init) {
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
     //   v328: 이 일로 전직하고 싶은 진짜 사람 (부모님 등 — r.wj)은 그 일에만
     const wx = s.people[id] && !msIndP(s.people[id]) ? (r.wj && MS_J[r.wj] && wJobRealOk(s.people[id]) ? r.wj : '-') : null;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < MS.age[0] || a > MS.age[1] || msRecent(r, y)) continue;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
     //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 (켄고 검수: 명단에 들면 해마다 msSync가 세계 기록 값으로 덮어, 진짜 사람으로 지내며 는 실력이 되돌아갔다)
     if (s.people[id]) wSeen(s, s.people[id], true);
     //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)
@@ -2627,11 +2662,12 @@ function msFill(s, y, init) {
   }
   for (const j in C) {
     //   v328: 이 일로 전직하고 싶은 사람 (r.wj)이 먼저
-    const L = C[j].sort((p, q) => (q.wj === j) - (p.wj === j) || msLv(q, j) - msLv(p, j));
+    const L = C[j].sort((p, q) => (q.wj === j) - (p.wj === j) || msLv(q, j) - msLv(p, j)), F = init ? [] : L.filter(r => !wWorked(s, r)), E = init ? L : L.filter(r => wWorked(s, r)), q0 = init ? 0 : MS_J[j].nw ? WN.nw : WN.wk;
+    const nx = A => { while (A.length) { const r = A.shift(); if (!r.sj) return r; } return null; };
     while (M[j].length < MS_J[j].cnt) {
-      let r = L.shift();
-      if (r && r.sj) continue;
-      if (!r) { r = msNew(s, j); msStart(r, j, init ? y - U.int(0, 15) : y); } else msStart(r, j, y, s);
+      const nw = !(E[0] && E[0].wj === j) && U.chance(q0);
+      let r = nx(nw ? F : E) || (nw ? null : nx(F));
+      if (!r) { r = msNew(s, j, init); msStart(r, j, init ? y - U.int(0, 15) : y); } else msStart(r, j, y, s);
       if (init) delete r.s0;
       M[j].push(r.id);
     }
@@ -3568,6 +3604,7 @@ function wArcOk(s, r, y) {
   //   v333: 업계 작품에 무명으로 출연 중인 사람도 공개할 때까지 (market.js mktVCast)
   if (r.vc) return false;
   if (r.st === 2) return r.dy <= y - W_ARC;
+  if (r.st === 4) return wLastY(r) <= y - W_ARC; // v399: 업계를 떠난 사람 (돌아오지 않는다)
   if (r.st === 3) return r.ly <= y - W_ARC_Q && !wTeach(s, r, y);
   //   일이 없는 전 트레이너(기획사가 문을 닫거나 내가 맡아 일이 끝나 st 없이 지난 트레이너 일만 있는 사람)도 같은 규칙 (켄고 검수)
   //   특기를 모르는 사람(처음 세계의 업계 인물 · 다른 분야)은 트레이너가 될 수 없어 나이와 상관없이 (켄고 검수)

@@ -98,7 +98,7 @@ function schTPool(s, y) {
     const r = s.w.P[id], a = y - r.by;
     //   v340: 채널을 하고 있는 개인 크리에이터 (yc)도 데려오지 않는다
     //   v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
-    if (r.st === 2 || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || r.m || !r.sk || !r.tl || s.people[id] || !(a >= SCH.ta[0] && a <= SCH.th)) continue;
+    if (r.st === 2 || r.st === 4 || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || r.m || !r.sk || !r.tl || s.people[id] || !(a >= SCH.ta[0] && a <= SCH.th)) continue;
     for (const k in r.sk) if (k !== 'edu') (o[k] = o[k] || []).push(r);
   }
   return o;

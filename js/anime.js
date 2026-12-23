@@ -167,7 +167,7 @@ E({
 NEGO.animator = empNego('animator', (s, d) => {
   const old = s.tracks.animator, lead = ldJoin(s, 'animator', d);
   anStart(s, { mode: 'emp', agN: d.agN, coTier: d.tier, cEnd: d.months, rep: empStartRep(s, 'animator', lead), lead, jr: ldJrHire(s, 'animator') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('animator') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
-  milestone(s, `${age(s)}세에 ${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`);
+  if (d.hd) s.tracks.animator.hd = d.hd; else milestone(s, `${age(s)}세에 ${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`); // v399
   coMeetJob(s, 'animator');
   return `${d.agN} 작화팀에 ${ldAs(ldRkN(s.tracks.animator))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
 });

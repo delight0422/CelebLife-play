@@ -650,9 +650,10 @@ function startAnr(s, d) {
   anrPkFlush(s);
   const ag = AG[d.ag], tag = learnMe(s, 'scout'), old = s.tracks.anr, lead = ldJoin(s, 'anr', d, d.ag);
   const t = s.tracks.anr = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, no: s.anrNo = (s.anrNo || 0) + 1, months: 0, cEnd: d.months, rep: empStartRep(s, 'anr', lead), lead, jr: ldJrHire(s, 'anr') ? 1 : 0, everLead: !!old.everLead || lead, picks: old.picks || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('anr') / 1e5) * 1e5 : d.sal, idle: 0, hq: old.hits || 0, pm: !!old.pm };
+  if (d.hd) t.hd = d.hd; // v399: 본부장으로 온다 (lead.js scTake)
   anrSit(s, t); ldMeFix(s, 'anr', t); // v393: 본부
   const boss = anrBoss(s, t);
-  milestone(s, `${age(s)}세에 ${ag.n} A&R ${lead ? '팀장으로 들어갔다' : '담당자가 되었다'}.`);
+  if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} A&R ${lead ? '팀장으로 들어갔다' : '담당자가 되었다'}.`);
   return `${ag.n} A&R팀에 ${ldAs(ldRkN(t))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.${boss ? ` ${lead ? '대표는' : '팀장은'} ${boss.name}.` : ''}` + tag;
 }
 NEGO.anr = empNego('anr', startAnr);
@@ -1022,10 +1023,10 @@ function startTrainer(s, d) {
   const tag = learnMe(s, 'edu', null, true);
   const old = s.tracks.trainer, lead = ldJoin(s, 'trainer', d, d.ag);
   const t = s.tracks.trainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: d.k, months: 0, cEnd: d.months, rep: empStartRep(s, 'trainer', lead), lead, jr: ldJrHire(s, 'trainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('trainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
-  for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t));
+  if (d.hd) t.hd = d.hd; else for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t)); // v399
   ldMeFix(s, 'trainer', t); // v393: 본부
   coMeetJob(s, 'trainer'); // v390: 들어가자마자 트레이너 팀 동료를 만난다 (마케터 · 강사처럼 — 예전엔 다음 달)
-  milestone(s, `${age(s)}세에 ${ag.n} ${josa(trFieldN(d.k) + (lead ? ' 팀장' : ''), '이가')} 되었다.`);
+  if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} ${josa(trFieldN(d.k) + (lead ? ' 팀장' : ''), '이가')} 되었다.`);
   return `${ag.n} ${trFieldN(d.k)}${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 연습생은 ${t.students.map(id => `${s.people[id].name}(${gN(s.people[id])})`).join(', ')}.` + tag;
 }
 NEGO.trainer = empNego('trainer', startTrainer);
