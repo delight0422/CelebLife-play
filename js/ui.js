@@ -1756,8 +1756,8 @@ const TR_BADGE = '<span class="trb">🔥 유행</span>';
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
 // v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
 //   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
-const CW_ROOM = [[/^co_cc_/, 'band'], [/^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
-function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
+const CW_ROOM = [[/^co_cc_/, 'band'], [/^rv_keep|^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|rv_team|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
+function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|rv_(team|keep)|ceo_offer$|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 // v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
 //   g2RoomFrom: 방 창에서 누른 일로 뜬 창이면 그 방 (S.uiOpen 'coroom:' — 창이 다 끝나면 그 방 창으로 돌아간다). 띠 사진은 그 방 (사진이 없는 방은 대표실)
 //   g2DarkOn: 방 창 · 팀 (증축) 창이 열려 있거나, 어두운 사건 창 (방에서 뜬 창도 어둡다)이 떠 있을 때 그 위에 뜬 작은 창 (사람 정보 · 확인)
@@ -4359,6 +4359,7 @@ document.addEventListener('click', e => {
   if (pi) { e.preventDefault(); e.stopImmediatePropagation(); pinfoOpen(pi.dataset.pinfo); return; }
   { const pv = e.target.closest('[data-pv]'); if (pv) { if (!pv.disabled) pvPick(pv.dataset.pv, pv.dataset.id); return; } } // v397: 활동 방침 (policy.js)
   { const cb = e.target.closest('[data-cbp]'); if (cb) { if (!cb.disabled) cbPick(cb.dataset.cbp, cb.dataset.id); return; } } // v396: 활동 계획표 (cbplan.js)
+  { const rv = e.target.closest('[data-rv]'); if (rv) { if (!rv.disabled) rvPick(rv.dataset.rv, rv.dataset.id, rv.dataset.v); return; } } // v400: 업무 평가 (review.js)
   // v271: 달을 넘기다 음원 차트 점을 그리는 중에 화면을 누르면 남은 점을 바로 다 그린다 (스페이스바와 같다 — 휴대폰에서도 넘길 수 있게)
   if (UI.turn && UI.turn.cz && e.target.closest('#turn')) { chartAnimSkip(); return; }
   // 표 (v131): 칸 이름을 누르면 정렬, 줄을 누르면 고르기 (체크 칸이 있으면 체크)

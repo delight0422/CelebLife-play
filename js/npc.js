@@ -1520,7 +1520,7 @@ function tpTrEnd(s, r, y, n, ret) {
   if (x && x.alive !== false && !x.co && !x.coT) x.job = y - r.by >= TP.trr[0] ? '은퇴' : `전 ${n ? n + ' ' : ''}${trFieldN(r.tk)}`;
   delete r.ret;
   (r.th = r.th || []).push([r.ty != null ? r.ty : y, y, n, r.tk]);
-  delete r.ag; delete r.tk; delete r.ty;
+  delete r.ag; delete r.tk; delete r.ty; rvWOff(r);
   if (ret) r.st = 1;
 }
 // 그 자리(기획사 id · 분야 k)의 트레이너 번호들. v296: 연습생 출신 막내 트레이너가 생겨 한 분야에 여럿일 수 있다 (v295 저장은 번호 하나 — 읽을 때 목록으로)
@@ -2524,7 +2524,8 @@ function wJobY0(r, y) { let v = y; for (const e of r.th || []) if (e[0] < v) v =
 //   o { need 자리가 바라는 실력, v 실력, yr 그 자리에 있은 햇수, top 팀장, hd 본부장 자리가 있는 회사, weak 빚 · 긴축 }
 function wQuitP(r, y, o) {
   const C = x => U.clamp(x, 0, 1), Q = WQ, D = C((o.need - o.v) / Q.d[1]), B = o.top ? (o.hd ? C((o.yr - Q.hst[0]) / Q.hst[1]) : 0) : C((o.yr - Q.st[1]) / Q.st[2]), A = C((y - r.by - Q.a[o.top ? 1 : 0]) / Q.a[2]);
-  return Math.min(Q.max, Q.b + (!o.top && y - wJobY0(r, y) <= Q.nw[1] ? Q.nw[0] : 0) + Q.d[0] * D * D + Q.st[0] * B * B + (o.weak ? Q.f : 0) + Q.a[3] * A * A);
+  const G = C(((o.gr || 0) - RV.gr.q[0]) / (100 - RV.gr.q[0])); // v400: 불만이 아주 크면 제의가 없어도 그만둔다 (review.js)
+  return Math.min(Q.max, Q.b + RV.gr.q[1] * G * G * G + (!o.top && y - wJobY0(r, y) <= Q.nw[1] ? Q.nw[0] : 0) + Q.d[0] * D * D + Q.st[0] * B * B + (o.weak ? Q.f : 0) + Q.a[3] * A * A);
 }
 function wQuit(s, r) { if (!r || r.st === 2) return; r.st = 4; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
 // 새 사람 (세계의 사람 — 기획사 트레이너와 같은 꼴: 그 일에 맞는 재능 둘을 10~25 올리고, 주 특기는 lv 안). init: 처음 세계에서 이미 일하던 사람 — 아니면 새로 들어오는 사람 (위 WN)

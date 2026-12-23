@@ -211,6 +211,7 @@ function srPHTML(s, id) {
   if (!x && sk) { const ks = Object.keys(sk).filter(k => k !== 'study' && k !== 'edu' && SKILLS[k] && sk[k][0] >= 5).sort((a, b) => sk[b][0] - sk[a][0]).slice(0, SR.sk); if (ks.length) R.push(['잘하는 것', ks.map(k => SKILLS[k].n).join(' · ')]); }
   //   v351: 경영 성향 (회사 대표 · 전 대표 · 경영인 — worldco.js wcoTdOf. 대표가 되면 그 회사의 운영 성향)
   if (r && typeof wcoTdOf === 'function' && wOn(s) && (r.td || r.sj === 'x' || (r.ps && r.ps[3] === 'wceo'))) R.push(['경영 성향', WCO_TD[wcoTdOf(s, r)]]);
+  { const v = x && x.co && x.co.role === 'staff' ? rvCTx(s, x).slice(9) : rvWTx(s, r); if (v) R.push(['업무 평가', v]); } // v400 (review.js)
   let h = `<div class="pinfo"><div class="pi-h">${pAvHTML({ name: nm, g: z.g }, true)}<div><div class="pi-name">${U.esc(nm)} <span class="gchip ${z.g === '여' ? 'f' : 'm'}">${z.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(now || '')}</div></div></div>` + infoTable(R);
   const aw = z.aw || (r && r.aw) || [];
   if (aw.length) h += srSec('대회 상', aw.length) + `<ul class="sr-ul">${aw.slice().sort((a, b) => b - a).map(c => `<li>${U.esc(srAwLine(c))}</li>`).join('')}</ul>`;

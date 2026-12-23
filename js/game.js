@@ -1209,10 +1209,10 @@ function evJobN(id) { return id === 'player' ? '연주가' : CAREERS[id].n; }
 function evalSnap(s) {
   const o = { 평판: s.rep, 인지도: s.fame || 0 };
   for (const id in (s.jpop || {})) if (CAREERS[id]) o[`${evJobN(id)} 대중 호감도`] = s.jpop[id];
-  for (const id of CAREER_IDS) { const t = s.tracks[id]; if (CAREERS[id] && trackOn(s, id) && typeof t.rep === 'number') o[`${evJobN(id)} 평가`] = t.rep; }
+  for (const id of CAREER_IDS) { const t = s.tracks[id]; if (!CAREERS[id] || !trackOn(s, id)) continue; if (rvOn(s, id)) o[`${evJobN(id)} 업무 평가`] = rvEv(t); if (typeof t.rep === 'number') o[`${evJobN(id)} ${rvOn(s, id) ? '평판' : '평가'}`] = t.rep; }
   return o;
 }
-function evalDiff(a, b, noJob) { const out = []; for (const k in b) { if (noJob && / 평가$/.test(k)) continue; const d = Math.round(b[k]) - Math.round(a[k] == null ? b[k] : a[k]); if (d) out.push([k, d]); } return out; }
+function evalDiff(a, b, noJob) { const out = []; for (const k in b) { if (noJob && / (평가|평판)$/.test(k)) continue; const d = Math.round(b[k]) - Math.round(a[k] == null ? b[k] : a[k]); if (d) out.push([k, d]); } return out; }
 // 사건이 뜰 때 init이 결과를 정하며 바꾼 평가 (뜬 뒤 처리될 때까지 그달의 다른 변화는 넣지 않는다)
 let EV_E0 = null;
 function dvAdd(A, B) { const m = new Map(A); for (const [k, d] of B) m.set(k, (m.get(k) || 0) + d); return [...m].filter(([, d]) => d); }
@@ -1476,7 +1476,7 @@ function autoEvs(s) {
     let r; ledPush(s, p.id, d); try { r = skMerge(c.f ? c.f(s, d) : ''); } finally { ledPop(s, lt, r || (ev.noCh ? tx : '')); }
     if (jr) guideJrKeep(s, Q0); // v365
     jfAdd(s, evJobOf(s, p.id, d), totalFans(s) - jf0);
-    const dv = dvAdd(dv0, evalDiff(e0, evalSnap(s))).filter(([k]) => !(/→/.test(r || '') && / 평가$/.test(k)));
+    const dv = dvAdd(dv0, evalDiff(e0, evalSnap(s))).filter(([k]) => !(/→/.test(r || '') && / (평가|평판)$/.test(k)));
     applyLocks(s);
     const fresh = learnedSkills(me(s)).length > k0;
     const k = fresh ? '' : typeof ev.autoK === 'function' ? ev.autoK(s, d) : ev.autoK;
@@ -1580,7 +1580,8 @@ function jobIdleMonth(s) {
     if (t.jobIdle < 2) continue;
     const v = Math.min(JOB_IDLE.max, JOB_IDLE.rep + (t.jobIdle - 2) * JOB_IDLE.step);
     if (c.idleHit) c.idleHit(s, t, v);
-    else if (typeof t.rep === 'number') { t.rep = Math.max(0, t.rep - v); if (typeof EMP_N !== 'undefined' && EMP_N[id] && t.lead != null) empLeadCheck(s, id, t); }
+    else if (rvOn(s, id)) empRep(s, id, t, -v);
+    else if (typeof t.rep === 'number') t.rep = Math.max(0, t.rep - v);
     else jpopAdd(s, id, -JOB_IDLE.pop);
     if (t.jobIdle === 2) addLog(s, `${c.n} 일을 손 놓고 있다는 말이 돈다. 평가가 떨어지기 시작했다.`, 'career');
   }
@@ -2581,6 +2582,7 @@ function migrate(s) {
   // v153: 컴백 회의 · 타이틀곡 고르기 창이 기획 창으로 바뀌었다 (줄 서 있던 것 · 떠 있던 것을 옮긴다)
   for (const q of (s.queue || []).concat(s.pending ? [s.pending] : [])) if (q.id === 'co_cb' || q.id === 'co_song') { q.id = 'co_plan'; q.d = { gid: q.d && q.d.gid, debut: !!(q.d && q.d.debut) }; }
   if (!s.pfRen) { pfRename(s); s.pfRen = 1; }
+  rvMig(s); // v400: 직원 점수를 프리랜서 평판과 떼고 계약 기간을 없앤다 (review.js)
   { const t = s.tracks && s.tracks.marketer; if (t && t.tier === 4 && t.lead == null) { t.tier = 3; t.lead = t.st === 'active'; t.everLead = true; } } // v392: 마케팅 팀장이 등급에서 직급으로 (lead.js)
   // v151: 지명을 실제 이름으로 (수원 → 수원시 장안구)
   if (typeof PLACE_OLD !== 'undefined') { if (PLACE_OLD[s.place]) s.place = PLACE_OLD[s.place]; if (PLACE_OLD[s.birthPlace]) s.birthPlace = PLACE_OLD[s.birthPlace]; if (!s.birthPlace && s.birthRegion === s.region) s.birthPlace = s.place; }

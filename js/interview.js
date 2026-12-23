@@ -262,7 +262,7 @@ const ITV = {
     ],
   },
   anr: {
-    on: s => s.tracks.anr.st === 'active' && s.tracks.anr.hits >= 3 && s.tracks.anr.rep >= 55, staff: 1, who: s => `${s.tracks.anr.agN} A&R ${me(s).name}`, sec: '가요', med: () => ITV_MED.music, th: '곡을 찾는 이야기', wt: /^A&R 참여곡$/,
+    on: s => s.tracks.anr.st === 'active' && s.tracks.anr.hits >= 3 && rvEv(s.tracks.anr) >= RV.itv, staff: 1, who: s => `${s.tracks.anr.agN} A&R ${me(s).name}`, sec: '가요', med: () => ITV_MED.music, th: '곡을 찾는 이야기', wt: /^A&R 참여곡$/,
     work: ['{w}, 이 곡을 어떻게 찾아내셨나요?', [['s', '데모 삼백 곡을 듣다 새벽에 만났어요'], ['h', '작곡가분이 좋은 곡을 써 주셨어요'], ['b', '다들 아니라고 할 때 제가 밀었어요']]],
     wk: [['{w}, 회사 안에서 통과시키기가 쉽지 않았을 텐데요.', [['s', '반대가 심해서 한 달 내내 회의실에 붙어 있었어요'], ['b', '차트에 올리면 증명될 거라 믿고 밀어붙였어요'], ['h', '결국 제 고집을 들어주신 대표님과 팀 덕분이에요']]], ['{w}, 발매된 뒤에 보람을 느낀 순간이 있나요?', [['s', '길거리 카페에서 이 노래가 나올 때 멈춰 섰어요'], ['w', '반대하던 팀장님이 제일 크게 흥얼거리더라고요'], ['h', '좋은 곡을 알아봐 주신 리스너분들 덕이에요']]]], // v256: 새 작품 질문을 더 (work와 번갈아)
     q: [
@@ -277,7 +277,7 @@ const ITV = {
     ],
   },
   trainer: {
-    on: s => s.tracks.trainer.st === 'active' && s.tracks.trainer.debuts >= 2 && s.tracks.trainer.rep >= 55, staff: 1, who: s => `${trFieldN(s.tracks.trainer.k)} ${me(s).name}`, sec: '가요', med: () => ITV_MED.music.concat(['연예 매체 「엔터픽」']), th: '연습실 이야기',
+    on: s => s.tracks.trainer.st === 'active' && s.tracks.trainer.debuts >= 2 && rvEv(s.tracks.trainer) >= RV.itv, staff: 1, who: s => `${trFieldN(s.tracks.trainer.k)} ${me(s).name}`, sec: '가요', med: () => ITV_MED.music.concat(['연예 매체 「엔터픽」']), th: '연습실 이야기',
     q: [
       ['가르친 연습생이 데뷔할 때 기분이 어떤가요?', [['s', '객석 뒤에서 혼자 울어요'], ['w', '이제 저보다 돈을 많이 벌겠구나 싶죠', 'norich'], ['w', '이제 사인은 줄 서서 받아야겠구나 싶죠'], ['h', '다 본인들이 해낸 거예요']]],
       ['재능과 노력 중에 뭐가 더 중요한가요?', [['b', '노력할 줄 아는 게 재능이에요'], ['s', '잔인하지만 재능이 먼저일 때도 있어요'], ['h', '끝까지 기다려 주는 사람이 중요해요']]],
@@ -425,7 +425,7 @@ const ITV = {
     ],
   },
   editor: {
-    on: s => s.tracks.editor.st === 'active' && s.tracks.editor.rep >= 55 && jobMonths(s, 'editor') >= 36, staff: 1, who: s => `편집자 ${me(s).name}`, sec: '온라인', med: () => ['크리에이터 매거진 「업로드」', 'IT 매체 「테크한입」'], th: '편집실 이야기', wt: /^영상 편집$/,
+    on: s => s.tracks.editor.st === 'active' && (rvOn(s, 'editor') ? rvEv(s.tracks.editor) >= RV.itv : s.tracks.editor.rep >= 55) && jobMonths(s, 'editor') >= 36, staff: 1, who: s => `편집자 ${me(s).name}`, sec: '온라인', med: () => ['크리에이터 매거진 「업로드」', 'IT 매체 「테크한입」'], th: '편집실 이야기', wt: /^영상 편집$/,
     work: ['{w}, 편집할 때 뭘 먼저 보셨나요?', [['s', '말보다 멈칫하는 순간을 찾아요'], ['h', '찍은 분들이 다 해 놓은 거예요'], ['b', '같은 장면도 제 손에선 달라져요']]],
     wk: [['{w}, 작업하면서 가장 손이 많이 간 구간이 있나요?', [['s', '10초짜리 도입부를 잡느라 반나절을 썼어요'], ['w', '효과음 하나 찾다가 엉뚱한 소리에 한참 웃었어요'], ['b', '지루할 틈 없게 호흡을 끝까지 팽팽하게 맞췄어요']]], ['{w}, 올라간 뒤에 의뢰인이나 시청자 반응은 어땠나요?', [['s', '이번 편 유독 잘 붙는다는 말에 피로가 풀렸어요'], ['h', '원본 영상이 재밌어서 편집할 맛만 났어요'], ['w', '제가 넣은 작은 자막을 다들 찾아내서 신기했어요']]]], // v256: 새 작품 질문을 더 (work와 번갈아)
     q: [
@@ -440,7 +440,7 @@ const ITV = {
     ],
   },
   acttrainer: {
-    on: s => s.tracks.acttrainer.st === 'active' && s.tracks.acttrainer.debuts >= 1 && s.tracks.acttrainer.rep >= 55, staff: 1, who: s => `연기 트레이너 ${me(s).name}`, sec: '연기', med: () => ITV_MED.screen, th: '연기 수업 이야기',
+    on: s => s.tracks.acttrainer.st === 'active' && s.tracks.acttrainer.debuts >= 1 && rvEv(s.tracks.acttrainer) >= RV.itv, staff: 1, who: s => `연기 트레이너 ${me(s).name}`, sec: '연기', med: () => ITV_MED.screen, th: '연기 수업 이야기',
     q: [
       ['좋은 배우는 처음부터 보이나요?', [['s', '아니요. 저도 여러 번 틀렸어요'], ['b', '눈을 보면 십 초 안에 알아요'], ['h', '스스로 피어나는 걸 지켜볼 뿐이에요']]],
       ['연기를 가르칠 수 있다고 보세요?', [['b', '버릇은 고칠 수 있어요. 거기까지가 제 일이에요'], ['s', '감정은 못 가르쳐요. 문만 열어 줘요'], ['w', '우는 연기는 양파가 가르쳐요']]],

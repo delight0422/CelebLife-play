@@ -106,13 +106,12 @@ function mkBar(t) { return 38 + t.tier * 2 + (t.lead ? 2 : 0); }
 function mkMood(v) { return v >= 70 ? '아주 좋음' : v >= 55 ? '좋음' : v >= 40 ? '보통' : v >= 25 ? '나쁨' : '아주 나쁨'; }
 // v206: 버츄얼 아이돌 기획사 마케팅팀이 맡는 것은 버츄얼 기수. v207: 회사 종류마다 (MK_K)
 function mkNewGroup(s, t, o = {}) { const K = mkK(t); return Object.assign({ name: mkName(s, t), kind: U.pick(K.kinds), sig: U.pick(mkC(t)), tgt: U.pick(mkTgts(t)), f: Math.round([3e3, 3e4, 3e5][t.agT - 1] * U.fl(0.5, 2)), mood: U.int(45, 60), next: U.int(2, 8) }, o); }
-// 성과 평가: 기준(자리마다 오른다)을 넘으면 성과 1, 크게 넘으면 2. 업무 평가도 함께 오르내린다
-function mkEval(s, t, sc) { const bar = mkBar(t), k = sc >= bar + 10 ? 2 : sc >= bar ? 1 : 0; t.pts += k; t.rep = U.clamp(t.rep + (sc - bar) / 3, 0, 100); return k; }
-// 업계 등급: 한 번에 한 등급씩. 팀장은 업무 평가가 30 아래로 떨어지면 내려온다 (lead.js LD.down)
+// 성과 평가: 기준(자리마다 오른다)을 넘으면 성과 1, 크게 넘으면 2. 올해 실적에도 쌓인다 (v400)
+function mkEval(s, t, sc) { const bar = mkBar(t), k = sc >= bar + 10 ? 2 : sc >= bar ? 1 : 0; t.pts += k; empRep(s, 'marketer', t, (sc - bar) / 3); return k; }
+// 업계 등급: 한 번에 한 등급씩
 function mkTierUp(s, t) {
   const k = t.tier + 1;
-  if (empLeadCheck(s, 'marketer', t)) return '';
-  if (k > 6 || t.pts < MK_UP.pts[k] || t.tm < MK_UP.yrs[k] * 12 || (k === 6 && me(s).tal[MK_UP.tal] < MK_UP.min) || t.rep < 40) return '';
+  if (k > 6 || t.pts < MK_UP.pts[k] || t.tm < MK_UP.yrs[k] * 12 || (k === 6 && me(s).tal[MK_UP.tal] < MK_UP.min) || rvEv(t) < RV.up1) return '';
   t.tier = k; t.tm = 0; t.sal = Math.max(t.sal, mkSalOf(t)); t.salBase = t.sal;
   if (k >= 4) milestone(s, `${age(s)}세에 ${t.agN} ${josa(MK_TIERS[k], '이가')} 되었다.`);
   return `${josa(MK_TIERS[k], '으로')} 올라섰다! 월급이 ${fmtWon(t.sal)}으로 올랐다.`;
@@ -140,7 +139,7 @@ E({
   init(s, d) { const c = coByKey(d.ag); if (!c) { d.skip = true; return; } d.pass = U.chance(d.p); const old = s.tracks.marketer || {}; d.lead = d.pass && ldHired(s, 'marketer', d.ag); /* v391: 팀장은 그 회사 팀장 자리가 비었을 때만 */ d.tier = old.tier || 0; d.sal = Math.round(mkSalAt(d.tier, c.tier, ldJrHire(s, 'marketer'), d.lead) * (!d.lead && old.everLead ? LD.up : 1) / 1e4) * 1e4; /* 팀장이던 사람은 팀원으로 들어가도 10% 더 */ d.agN = c.n; },
   text: (s, d) => d.pass ? `${d.agN} 마케팅팀에 ${ldAs(ldHireN(s, 'marketer', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${d.agN} 마케팅팀 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'marketer', ag: d.ag, agN: d.agN, sal: d.sal, tier: d.tier, lead: d.lead, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'marketer', ag: d.ag, agN: d.agN, sal: d.sal, tier: d.tier, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.agN} 마케팅팀 채용에 떨어졌다.` }],
 });
@@ -149,13 +148,13 @@ const MK_MAX = 2;
 function mkStart(s, d) {
   const c = coByKey(d.ag), old = s.tracks.marketer, tag = learnMe(s, 'biz');
   const lead = ldJoin(s, 'marketer', d, d.ag); // v391: 그 사이 팀장 자리가 찼으면 팀원으로
-  const t = s.tracks.marketer = { st: 'active', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: 0, tm: 0, cEnd: d.months, tier: old.tier || 0, lead, jr: ldJrHire(s, 'marketer') ? 1 : 0, everLead: !!old.everLead || lead, wup: !lead && old.everLead ? 1 : 0, pts: old.pts || 0, rep: empStartRep(s, 'marketer', lead), sal: d.sal, salBase: d.sal, mi: 20, groups: [], cb: null, launch: null, lnext: U.int(18, 40), ad: null, done: old.done || 0, hist: old.hist || [] };
+  const t = s.tracks.marketer = { st: 'active', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: 0, tm: 0, ...rvNew(s, 'marketer', lead), tier: old.tier || 0, lead, jr: ldJrHire(s, 'marketer') ? 1 : 0, everLead: !!old.everLead || lead, wup: !lead && old.everLead ? 1 : 0, pts: old.pts || 0, sal: d.sal, salBase: d.sal, mi: 20, groups: [], cb: null, launch: null, lnext: U.int(18, 40), ad: null, done: old.done || 0, hist: old.hist || [] };
   if (d.hd) t.hd = d.hd; else for (let i = 0; i < MK_MAX; i++) t.groups.push(mkNewGroup(s, t)); // v399: hd 본부장으로 온다 (lead.js scTake)
   ldMeFix(s, 'marketer', t); // v393: 본부
   coMeetJob(s, 'marketer');
   const boss = coTeamPeople(s, c.team + '#mk')[0];
   if (!d.hd) milestone(s, `${age(s)}세에 ${c.n} 마케팅팀에 들어갔다.`);
-  return `${c.n} 마케팅팀에 ${ldAs(ldRkN(t))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.${boss && !t.lead && ldNow(s, 'marketer') === boss.id ? ` 팀장은 ${boss.name}.` : ''}` + tag;
+  return `${c.n} 마케팅팀에 ${ldAs(ldRkN(t))}입사했다. 월급 ${fmtWon(d.sal)}.${boss && !t.lead && ldNow(s, 'marketer') === boss.id ? ` 팀장은 ${boss.name}.` : ''}` + tag;
 }
 NEGO.marketer = empNego('marketer', mkStart);
 
@@ -179,17 +178,16 @@ CAREERS.marketer = {
       { t: '📢 광고 기획', h: t.ad ? `${t.ad.ch} 집행 중` : '매체와 예산을 정해 발주한다 · 3개월 집행', ok: !t.ad && !(t.adCd > s.t), why: t.ad ? '집행 중인 광고가 있다' : '얼마 전에 광고를 했다', run: s => { fireEvent(s, 'mk_ad', {}); return ''; } },
     ];
   },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} 마케팅팀 ${ldRkN(t)} · ${MK_TIERS[t.tier]} · 업무 평가 ${Math.round(t.rep)} · 성과 ${t.pts} · 월급 ${fmtWon(t.sal)}`; },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} 마케팅팀 ${ldRkN(t)} · ${MK_TIERS[t.tier]} · 업무 평가 ${Math.round(rvEv(t))} · 성과 ${t.pts} · 월급 ${fmtWon(t.sal)}`; },
   short(s, t) { return `${t.agN} ${t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]}`; },
   seg(s, t) { return `${t.agN} 마케팅팀`; },
   title(s, t) { return t.months ? (t.st === 'active' && t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]) : null; },
   contract(s, t) { return t.st === 'active' ? `${t.agN} (마케팅팀 직원)` : ''; },
   emp: true,
-  cLeft(s, t) { return t.st === 'active' && t.cEnd != null ? t.cEnd - t.months : null; },
   mainSk() { return 'biz'; },
   info(s, t) {
     const p = me(s), K = mkK(t);
-    return [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[mkKind(t)] || '회사'}) 마케팅팀`], ['등급', MK_TIERS[t.tier]], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', ['biz', 'script', 'study', 'scout'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ['업무 평가', `${Math.round(t.rep)}`], ['성과', `${t.pts}`], ['시장 이해도', `${Math.round(t.mi)}`],
+    return [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[mkKind(t)] || '회사'}) 마케팅팀`], ['등급', MK_TIERS[t.tier]], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', ['biz', 'script', 'study', 'scout'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ...rvRows('marketer', t), ['성과', `${t.pts}`], ['시장 이해도', `${Math.round(t.mi)}`],
       { h: `맡은 ${K.unit}`, items: t.groups.map(g => `${mkGN(t, g)} (${g.kind}) · ${K.fN} ${fmtFans(g.f)} · 타겟 ${g.tgt} · 대표 ${K.cN} '${g.sig}' · ${K.mood} ${mkMood(g.mood)}`) }];
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'marketer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; }, // v390: 다른 퇴사 (권고사직 · 폐업 · CEO로)와 같은 길
@@ -245,11 +243,10 @@ function mkMonth(s, t) {
     if (gi >= 0) {
       const is = U.pick(mkIssues(t));
       if (n) queueEv(s, 'mk_issue', 0, { gi, n: is.n });
-      else { const g = t.groups[gi]; g.mood = Math.max(0, g.mood - 10); t.rep = Math.max(0, t.rep - 3); addLog(s, `${mkGN(t, g)}의 ${josa(is.n, '이가')} 불거졌다. 내가 손을 놓고 있는 사이 다른 팀원이 대충 넘겼다. (업무 평가 -3)`, 'bad'); }
+      else { const g = t.groups[gi]; g.mood = Math.max(0, g.mood - 10); const gv = empRep(s, 'marketer', t, -3); addLog(s, `${mkGN(t, g)}의 ${josa(is.n, '이가')} 불거졌다. 내가 손을 놓고 있는 사이 다른 팀원이 대충 넘겼다. (올해 실적 ${rvG(gv)})`, 'bad'); }
     }
   }
   const up = mkTierUp(s, t); if (up) addLog(s, up, 'good');
-  if (t.rep <= 2 && !hasQ(s, 'mk_fire')) queueEv(s, 'mk_fire', 0);
 }
 function mkHint(s, t, need) { return t.mi >= need; }
 // 커뮤니티 반응 (기획사 · 버츄얼 아이돌 기획사만)
@@ -301,7 +298,7 @@ E({
     addWork(s, Object.assign({ type: `${K.cb} 홍보`, title: `${d.g} ${K.cb}`, by: plan ? `${plan.pf} · ${plan.how}` : '회사 기본 홍보', sc: Math.round(sc), note: wc ? chartText(d.peak) : d.res, pay: d.bonus || 0 }, wc ? { ck: wc.e.id } : null));
     d.up = mkTierUp(s, t);
   },
-  text: (s, d) => `${d.g}의 ${d.cb || '컴백'} 성적이 나왔다. ${d.plan ? `(${d.plan.pf} · ${d.plan.how})` : '(내가 계획을 세우지 않아 회사 기본 홍보로 나갔다)'}\n\n${d.title ? `타이틀곡 「${d.title}」 · ` : ''}${d.res || chartText(d.peak)} · ${d.fN || '팬'} ${sgnFans(d.df)}\n${d.k === 2 ? '홍보가 크게 먹혔다는 평가를 받았다.' : d.k ? '홍보가 제 몫을 했다는 평가를 받았다.' : '홍보가 아쉬웠다는 말을 들었다.'}${d.bonus ? `\n성과급 ${fmtWon(d.bonus)}` : ''}\n업무 평가 ${Math.round(s.tracks.marketer.rep)}${d.up ? `\n\n🎉 ${d.up}` : ''}`,
+  text: (s, d) => `${d.g}의 ${d.cb || '컴백'} 성적이 나왔다. ${d.plan ? `(${d.plan.pf} · ${d.plan.how})` : '(내가 계획을 세우지 않아 회사 기본 홍보로 나갔다)'}\n\n${d.title ? `타이틀곡 「${d.title}」 · ` : ''}${d.res || chartText(d.peak)} · ${d.fN || '팬'} ${sgnFans(d.df)}\n${d.k === 2 ? '홍보가 크게 먹혔다는 평가를 받았다.' : d.k ? '홍보가 제 몫을 했다는 평가를 받았다.' : '홍보가 아쉬웠다는 말을 들었다.'}${d.bonus ? `\n성과급 ${fmtWon(d.bonus)}` : ''}\n올해 실적 ${rvYrTxt('marketer', s.tracks.marketer)}${d.up ? `\n\n🎉 ${d.up}` : ''}`,
   ch: (s, d) => [{ t: '확인', f: () => `${d.g} ${d.cb || '컴백'}${d.title ? ` 「${d.title}」` : ''} ${d.res || chartText(d.peak)}.${d.up ? ' ' + d.up : ''}` }],
 });
 
@@ -399,10 +396,4 @@ E({
     const up = mkTierUp(s, t);
     return `${mkGN(t, g)}의 ${d.n}에 ${josa(r, '으로')} 대응했다. ${k === 2 ? '여론이 빠르게 가라앉았다.' : k ? '큰 탈 없이 넘어갔다.' : `오히려 불이 커졌다. ${mkK(t).fN}들이 화가 났다.`}` + (up ? ` ${up}` : '');
   } })),
-});
-E({
-  id: 'mk_fire', cat: '마케팅', title: '권고사직', tag: 'career',
-  cond: s => mkOn(s),
-  text: s => `업무 평가가 바닥까지 떨어졌다. 팀장이 조용히 불러 다른 길을 알아보는 게 좋겠다고 한다.`,
-  ch: () => [{ t: '짐을 정리한다', f: s => leaveEmp(s, 'marketer', '권고사직') + fx(s, { stress: 8 }) }],
 });

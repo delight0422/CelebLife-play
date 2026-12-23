@@ -248,16 +248,15 @@ CAREERS.producer = {
   n: '프로듀서', ic: '🎛️',
   desc: '남의 앨범 하나를 통째로 맡는다. 앨범 컨셉, 곡을 모을 곳, 실을 곡과 타이틀곡을 직접 정한다. 프리랜서는 의뢰마다 비용을 받고, 크게 잘되면 그 가수가 다음 앨범도 맡긴다. 기획사에 들어가면(사내 프로듀서) 월급을 받고 회사 그룹의 앨범을 맡는다. 앨범을 맡으면 석 달 동안 일정 한 칸이 묶인다.',
   act: { n: '곡 작업·프로듀싱 영업', ic: '🎛️', g: '직업 활동', eff: [['작곡', '↑↑', 1], ['의뢰 기회', '↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { const w = s.projects.find(x => x.type === 'produce'); return t.st !== 'active' ? '' : `${t.mode === 'in' ? `${t.agN} 사내 프로듀서 · ` : ''}${P_TIERS[pTier(t, s)]} · 프로듀싱 앨범 ${t.albums}장 · 평판 ${Math.round(t.rep)}` + (t.mode === 'in' ? ` · 월급 ${fmtWon(t.sal)}` : '') + (w ? ` · ${w.a.name} 앨범 작업 중` : ''); },
+  status(s, t) { const w = s.projects.find(x => x.type === 'produce'); return t.st !== 'active' ? '' : `${t.mode === 'in' ? `${t.agN} 사내 프로듀서 · ` : ''}${P_TIERS[pTier(t, s)]} · 프로듀싱 앨범 ${t.albums}장 · ${t.mode === 'in' ? `업무 평가 ${Math.round(rvEv(t))}` : `평판 ${Math.round(t.rep)}`}` + (t.mode === 'in' ? ` · 월급 ${fmtWon(t.sal)}` : '') + (w ? ` · ${w.a.name} 앨범 작업 중` : ''); },
   short(s, t) { return t && t.mode === 'in' ? `${t.agN} 프로듀서` : '프로듀서'; },
   title(s, t) { return t.albums ? P_TIERS[pTier(t, s)] : null; },
   contract(s, t) { return t.st === 'active' && t.mode === 'in' ? `${t.agN} (사내 프로듀서)` : ''; },
   emp: true,
-  cLeft(s, t) { return t.st === 'active' && t.mode === 'in' && t.cEnd != null ? t.cEnd - t.months : null; },
   mainSk() { return 'compose'; },
   info(s, t) {
     const p = me(s), w = s.projects.find(x => x.type === 'produce'), inh = t.mode === 'in';
-    return [inh ? ['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) 사내 프로듀서`] : ['일하는 방식', '프리랜서 (의뢰는 제안으로 들어온다)'], inh ? ['월급', fmtWon(t.sal)] : null, ['내 실력', ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['단계', P_TIERS[pTier(t, s)]], ['프로듀싱한 앨범', `${t.albums}장 · 히트 ${t.hits}곡`], [inh ? '업무 평가' : '평판', `${Math.round(t.rep)}`], inh ? null : ['단골 가수', (t.clients || []).length ? t.clients.map(a => a.name).join(', ') : '없음'], ['지금 작업', w ? `${w.a.name} 「${w.title}」${w.c ? ` · '${w.c}' 컨셉` : ''} · ${w.left}개월 남음` : inh ? `없음 (다음 앨범은 ${Math.max(1, t.next || 1)}개월쯤 뒤)` : '없음 (의뢰는 제안으로 들어온다)'], { h: '컨셉 숙련도', bars: cmBars(s) }, inh ? { h: '전담 그룹', items: (t.groups || []).slice(0, pinOwn(s, t)).map(g => `${g.name} (${g.kind}) · 팬 ${fmtFans(g.f)} · 대표 컨셉 '${g.sig}'`) } : null].filter(Boolean);
+    return [inh ? ['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) 사내 프로듀서`] : ['일하는 방식', '프리랜서 (의뢰는 제안으로 들어온다)'], inh ? ['월급', fmtWon(t.sal)] : null, ['내 실력', ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['단계', P_TIERS[pTier(t, s)]], ['프로듀싱한 앨범', `${t.albums}장 · 히트 ${t.hits}곡`], ...(inh ? rvRows('producer', t) : []), ['평판', `${Math.round(t.rep)}`], inh ? null : ['단골 가수', (t.clients || []).length ? t.clients.map(a => a.name).join(', ') : '없음'], ['지금 작업', w ? `${w.a.name} 「${w.title}」${w.c ? ` · '${w.c}' 컨셉` : ''} · ${w.left}개월 남음` : inh ? `없음 (다음 앨범은 ${Math.max(1, t.next || 1)}개월쯤 뒤)` : '없음 (의뢰는 제안으로 들어온다)'], { h: '컨셉 숙련도', bars: cmBars(s) }, inh ? { h: '전담 그룹', items: (t.groups || []).slice(0, pinOwn(s, t)).map(g => `${g.name} (${g.kind}) · 팬 ${fmtFans(g.f)} · 대표 컨셉 '${g.sig}'`) } : null].filter(Boolean);
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
@@ -490,45 +489,36 @@ WORK_TYPES.produce = {
     if (g) wc.e.f = wChartFans(wc.e, g);
     t.albums++;
     const wu = wChartUp(s, wc.e, 0, peak, 1), bonus = wu.bonus || 0;
-    t.rep = U.clamp(t.rep + (sc - 55) / 6, 0, 100);
+    t.rep = U.clamp(t.rep + (sc - 55) / 6, 0, 100); const gv = w.inh && t.mode === 'in' ? empRep(s, 'producer', t, (sc - 55) / 6) : null;
     // 크게 잘되면 그 가수가 단골이 된다 (wChartUp)
     const fresh = !!wu.cli;
     addWork(s, { type: '프로듀싱 앨범', title: w.title, by: w.a.name, sc, note: chartText(peak) + (c ? ` · '${c}'` : ''), pay: (w.fee || 0) + bonus, ck: wc.e.id });
     if (t.albums === 1) milestone(s, `${age(s)}세에 처음으로 앨범을 프로듀싱했다 (${w.a.name} 「${w.title}」).`);
     const k1 = pTier(t, s), up = !w.side && k1 > k0;
     if (up && k1 >= 4) milestone(s, `${age(s)}세에 ${josa(P_TIERS[k1], '이가')} 되었다.`);
-    return { text: `${w.a.name}의 ${josa(`「${w.title}」`, '이가')} 나왔다. (내가 프로듀싱 · '${c}' 컨셉 · 타이틀곡 ${w.tt ? `「${w.tt}」 ${w.own ? '내 곡' : `작곡 ${w.mk.pk[0].by}`}` : w.own ? '내 곡' : w.sq != null ? '공모 곡' : '-'})${w.mk && w.mk.pk.length > 1 ? `\n실린 곡: ${w.mk.pk.map(x => `「${x.t}」 ${x.by}`).join(' · ')}` : ''}\n\n${chartText1(peak)}\n매달 들어올 저작권료 약 ${fmtWon(roy)}\n프로듀서 평판 ${Math.round(t.rep)}` + (bonus ? `\n회사에서 성과급 ${fmtWon(bonus)}을 받았다.` : '') + (fresh ? `\n\n${josa(w.a.name, '이가')} 다음 앨범도 맡기고 싶어 한다. (단골 가수)` : '') + (up ? `\n\n🎉 ${josa(P_TIERS[k1], '으로')} 올라섰다!` : ''), log: `프로듀싱한 ${w.a.name}의 「${w.title}」 ${chartText1(peak)}.` + (up ? ` ${josa(P_TIERS[k1], '으로')} 올라섰다.` : '') };
+    return { text: `${w.a.name}의 ${josa(`「${w.title}」`, '이가')} 나왔다. (내가 프로듀싱 · '${c}' 컨셉 · 타이틀곡 ${w.tt ? `「${w.tt}」 ${w.own ? '내 곡' : `작곡 ${w.mk.pk[0].by}`}` : w.own ? '내 곡' : w.sq != null ? '공모 곡' : '-'})${w.mk && w.mk.pk.length > 1 ? `\n실린 곡: ${w.mk.pk.map(x => `「${x.t}」 ${x.by}`).join(' · ')}` : ''}\n\n${chartText1(peak)}\n매달 들어올 저작권료 약 ${fmtWon(roy)}\n프로듀서 평판 ${Math.round(t.rep)}${gv != null ? ` · 올해 실적 ${rvG(gv)}` : ''}` + (bonus ? `\n회사에서 성과급 ${fmtWon(bonus)}을 받았다.` : '') + (fresh ? `\n\n${josa(w.a.name, '이가')} 다음 앨범도 맡기고 싶어 한다. (단골 가수)` : '') + (up ? `\n\n🎉 ${josa(P_TIERS[k1], '으로')} 올라섰다!` : ''), log: `프로듀싱한 ${w.a.name}의 「${w.title}」 ${chartText1(peak)}.` + (up ? ` ${josa(P_TIERS[k1], '으로')} 올라섰다.` : '') };
   },
 };
 
-// ════════ 회사 직원 계약 (A&R·트레이너 공통) ════════
-// 2년 계약. 끝나면 회사가 그동안의 평가를 보고 재계약을 제안하거나(월급을 협상할 수 있다) 내보낸다
+// ════════ 회사 직원 (A&R·트레이너 공통) ════════
+// v400: 정규직 — 계약 기간이 없고 아무 때나 그만둘 수 있다. 월급은 12월 업무 평가 때 정한다 (review.js)
 // 직원 계약은 다른 회사와 계약하는 것만 막고, 혼자 하는 활동(인디 밴드·인디 가수 등)은 막지 않는다
 const EMP_N = { anr: 'A&R', trainer: '트레이너', producer: '사내 프로듀서' };
-const EMP_KEEP = 15;
 // 월급이 오를 수 있는 끝: 그 자리(직원·팀장)를 시작할 때 받은 월급의 2.2배. 팀장이 되면 팀장 첫 월급이 새 기준이 된다
 function empSalCap(t) { return Math.round((t.salBase || t.sal) * 2.2 / 1e5) * 1e5; }
-function empMonth(s, kind, t) { if (t.cEnd == null) t.cEnd = t.months + 12; if (t.months >= t.cEnd) queueEv(s, 'emp_renew', 0, { kind }); }
-// 팀장: 평가 70 · 경력 5년이면 자격이 되고, 팀장 자리가 비면 동료와 겨뤄 팀장이 된다 (v391 lead.js). 40 밑으로 떨어지면 내려온다
-// 팀장은 책임이 크다: 내 성과가 팀 평가에 1.8배로 반영된다 (오를 때도 떨어질 때도)
-const LEAD_UP = 70, LEAD_DOWN = 40, LEAD_MULT = 1.8;
+function empMonth(s, kind, t) { rvMonth(s, kind, t); }
+// 팀장: 업무 평가 70 · 경력 5년이면 자격이 되고, 팀장 자리가 비면 동료와 겨뤄 팀장이 된다 (v391 lead.js). 두 해 이어 '매우 낮음'이면 내려온다 (v400 review.js)
+// 팀장은 책임이 크다: 하는 일이 올해 실적에 1.8배로 쌓인다 (오를 때도 떨어질 때도)
+const LEAD_UP = 70, LEAD_MULT = 1.8;
 function leadRaise(kind) { return 1.3; }
-function empRep(s, kind, t, v) { t.rep = U.clamp(t.rep + v * (t.lead ? LEAD_MULT : 1), 0, 100); return empLeadCheck(s, kind, t); }
-function empLeadCheck(s, kind, t) {
-  if (t.lead && t.rep < ldDown(kind)) {
-    ldOff(s, kind);
-    addLog(s, `평가가 떨어져 ${t.agN} ${LD_N[kind]} 자리에서 내려왔다. 월급도 ${fmtWon(t.sal)}으로 줄었다.`, 'career');
-    return 'down';
-  }
-  return '';
-}
+// 한 일 → 올해 실적 (v400 review.js rvAdd). 돌려주는 값: 실적에 쌓인 만큼 (팀장이면 1.8배) — 글에는 rvG로
+function empRep(s, kind, t, v) { return rvAdd(kind, t, v); }
 // 경력: 예전에 같은 일을 한 기간(개월)과 성과. 채용될 때 더 좋게 봐 주고, 오래 했거나 팀장을 해 봤으면 팀장 자리가 빈 회사에 처음부터 팀장으로 들어갈 수 있다 (v391 lead.js ldHired)
 function empExpMonths(s, kind) { return (s.careerLog || []).filter(c => c.id === kind && c.from != null && c.to != null).reduce((a, c) => a + Math.max(0, c.to - c.from), 0); }
 function empExpBonus(s, kind) { const t = s.tracks[kind] || {}; return Math.min(10, empExpMonths(s, kind) / 12 * 1.5 + (kind === 'anr' ? (t.hits || 0) * 0.8 : (t.debuts || 0)) + (t.everLead ? 3 : 0)); }
 function empStartLead(s, kind) { return !!(s.tracks[kind] || {}).everLead || empExpMonths(s, kind) >= 60; }
 // 처음 월급: 경력 1년마다 5% 더 (최대 30%), 대리 · 팀장으로 들어가면 그만큼 더 (v392 lead.js ldJrHire)
 function empStartSal(s, kind, base, lead) { return Math.round(base * (1 + Math.min(0.3, empExpMonths(s, kind) / 12 * 0.05)) * (ldJrHire(s, kind) ? LD.jr.sal : 1) * (lead ? leadRaise(kind) : 1) / 1e5) * 1e5; }
-function empStartRep(s, kind, lead) { const r = 20 + Math.min(25, empExpMonths(s, kind) / 12 * 4); return lead ? Math.max(r, 50) : r; }
 function leaveEmp(s, kind, why) {
   // 사내 프로듀서는 회사를 나와도 프로듀서 일은 이어 간다 (프리랜서로)
   if (kind === 'producer') return pinLeave(s, why);
@@ -545,39 +535,17 @@ function leaveEmp(s, kind, why) {
   if (t.students) for (const id of t.students) { const x = s.people[id]; if (x && x.rel === '제자') x.rel = '지인'; }
   return `${josa(t.agN, '을를')} 나왔다.`;
 }
-function renewEmp(s, kind, d) {
-  const t = s.tracks[kind];
-  t.sal = d.sal; t.cEnd = t.months + d.months;
-  return `${josa(t.agN, '과와')} 재계약했다. (월급 ${fmtWon(d.sal)} · ${yrs(d.months)})`;
-}
 function empNego(kind, start) {
   return {
-    what: d => d.renew ? `그동안의 평가(${Math.round(d.rep)})를 보고 월급을 정했다. (지금 월급 ${fmtWon(d.cur)})` : `${EMP_N[kind]} 직원 계약이다. 계약 기간이 끝나면 그동안의 평가를 보고 재계약한다.`,
-    block: (s, d) => !d.renew && agencyContract(s) ? contractWhy(s) : '',
-    sign: (s, d) => d.renew ? renewEmp(s, kind, d) : start(s, d),
-    refuse: (s, d) => d.renew ? leaveEmp(s, kind, '재계약 안 함') : '입사 제안을 거절했다.',
-    lost: (s, d) => d.renew ? `${josa(d.agN, '이가')} 재계약 제안을 거둬들였다. 계약 기간이 끝나 회사를 나오게 됐다.` + (leaveEmp(s, kind, '재계약 불발'), '') + fx(s, { stress: 5 }) : `${d.agN}에서 채용을 없던 일로 했다.` + fx(s, { stress: 5 }),
+    what: `${EMP_N[kind]} 정규직이다.`,
+    block: s => agencyContract(s) ? contractWhy(s) : '',
+    sign: start,
+    refuse: () => '입사 제안을 거절했다.',
+    lost: (s, d) => `${d.agN}에서 채용을 없던 일로 했다.` + fx(s, { stress: 5 }),
   };
 }
-E({
-  id: 'emp_renew', cat: '계약', title: '직원 계약 만료', tag: 'career',
-  init(s, d) {
-    const t = s.tracks[d.kind];
-    if (!trackOn(s, d.kind) || t.cEnd == null || t.months < t.cEnd) { d.skip = true; return; }
-    d.rep = t.rep;
-    if (t.rep >= EMP_KEEP) {
-      // 평가가 좋을수록 월급을 많이 올려 준다. 조건은 협상할 수 있다
-      const up = t.rep >= 70 ? 0.1 : t.rep >= 45 ? 0.06 : 0.03, cap = empSalCap(t);
-      d.skip = true;
-      startNego(s, { kind: d.kind, renew: true, ag: t.ag, agN: t.agN, rep: t.rep, cur: t.sal, salCap: cap, sal: Math.min(Math.max(t.sal, cap), Math.round(t.sal * (1 + up) / 1e5) * 1e5), months: 24, lev: U.clamp(t.rep / 100, 0.1, 0.9) });
-    }
-  },
-  text: (s, d) => { const t = s.tracks[d.kind]; return `${josa(t.agN, '과와')}의 계약 기간이 끝났다. 회사는 재계약하지 않기로 했다. 그동안의 평가가 ${Math.round(d.rep)}에 그쳤다는 이유다.\n\n다른 회사에 다시 지원할 수 있다.`; },
-  ch: (s, d) => [{ t: '짐을 정리한다', f: s => leaveEmp(s, d.kind, '재계약 안 됨') + fx(s, { stress: 6 }) }],
-});
-
 // ════════ 사내 프로듀서 (기획사 소속 프로듀서) ════════
-// A&R처럼 2년 직원 계약. 월급을 받고, 회사가 소속 그룹 둘의 앨범을 차례로 맡긴다 (pinAssign)
+// A&R처럼 정규직. 월급을 받고, 회사가 소속 그룹 둘의 앨범을 차례로 맡긴다 (pinAssign)
 // 앨범 하나하나는 프리랜서와 똑같이 컨셉·타이틀곡·녹음을 정한다. 저작권료는 절반, 차트 10위 안이면 월급 2배(3위 안이면 4배) 성과급
 // 재계약은 프로듀서 평판으로 본다. 회사를 나오면 프리랜서 프로듀서로 돌아간다
 const PIN_SAL = [0, 250, 350, 500];
@@ -601,24 +569,23 @@ E({
   init(s, d) { d.pass = U.chance(d.p); d.sal = empStartSal(s, 'producer', PIN_SAL[AG[d.ag].tier] * 1e4, false); },
   text: (s, d) => d.pass ? `${AG[d.ag].n} 사내 프로듀서로 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.\n\n회사가 소속 그룹의 앨범을 차례로 맡긴다. 앨범이 크게 잘되면 성과급이 나온다.` : `${AG[d.ag].n} 사내 프로듀서 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s) && !busyWith(s, 'produce'), h: agencyContract(s) ? contractWhy(s) : busyWith(s, 'produce') ? '맡은 앨범 작업을 먼저 끝내야 한다' : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'producer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s) && !busyWith(s, 'produce'), h: agencyContract(s) ? contractWhy(s) : busyWith(s, 'produce') ? '맡은 앨범 작업을 먼저 끝내야 한다' : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'producer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 사내 프로듀서 채용에 떨어졌다.` }],
 });
 function startPin(s, d) {
   const ag = AG[d.ag], old = s.tracks.producer || { st: 'none' }, was = trackOn(s, 'producer');
   const groups = [0, 1].map(() => ({ name: newGroupName(s), kind: U.pick(['걸그룹', '보이그룹']), sig: U.pick(TRENDS), f: Math.round([3e3, 3e4, 3e5][ag.tier - 1] * U.fl(0.5, 2)) }));
-  const t = s.tracks.producer = Object.assign({}, old, { st: 'active', mode: 'in', ag: d.ag, agN: ag.n, tier: ag.tier, months: was ? old.months || 0 : 0, rep: Math.max(10, old.rep || 0, (s.tracks.composer.rep || 0) * 0.6), albums: old.albums || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, groups, next: 2 });
-  t.cEnd = t.months + d.months;
+  const t = s.tracks.producer = Object.assign({}, old, { st: 'active', mode: 'in', ag: d.ag, agN: ag.n, tier: ag.tier, months: was ? old.months || 0 : 0, rep: Math.max(10, old.rep || 0, (s.tracks.composer.rep || 0) * 0.6), albums: old.albums || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, groups, next: 2 }, rvNew(s, 'producer', false));
   milestone(s, `${age(s)}세에 ${ag.n} 사내 프로듀서가 되었다.`);
   if (!t.sn) askStageName(s, 'producer');
-  return `${ag.n}에 사내 프로듀서로 입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 그룹은 ${groups.map(g => g.name).join('·')}.`;
+  return `${ag.n}에 사내 프로듀서로 입사했다. 월급 ${fmtWon(d.sal)}. 맡은 그룹은 ${groups.map(g => g.name).join('·')}.`;
 }
 NEGO.producer = empNego('producer', startPin);
 function pinLeave(s, why) {
   const t = s.tracks.producer, n = t.agN;
   t.mode = 'free'; t.pastAg = (t.pastAg || []).concat(`${n} 사내 프로듀서 (${why})`);
-  for (const k of ['ag', 'agN', 'tier', 'cEnd', 'sal', 'salBase', 'groups', 'next']) delete t[k];
+  for (const k of ['ag', 'agN', 'tier', 'sal', 'salBase', 'groups', 'next']) delete t[k]; rvEnd(t);
   return `${josa(n, '을를')} 나왔다. 이제 프리랜서 프로듀서로 일한다.`;
 }
 
@@ -642,26 +609,26 @@ E({
   init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'anr', d.ag); d.sal = empStartSal(s, 'anr', ANR_SAL[AG[d.ag].tier] * 1e4, d.lead); },
   text: (s, d) => d.pass ? `${AG[d.ag].n} A&R팀에 ${ldAs(ldHireN(s, 'anr', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${AG[d.ag].n} A&R 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'anr', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'anr', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} A&R 채용에 떨어졌다.` }],
 });
 function startAnr(s, d) {
   anrPkFlush(s);
   const ag = AG[d.ag], tag = learnMe(s, 'scout'), old = s.tracks.anr, lead = ldJoin(s, 'anr', d, d.ag);
-  const t = s.tracks.anr = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, no: s.anrNo = (s.anrNo || 0) + 1, months: 0, cEnd: d.months, rep: empStartRep(s, 'anr', lead), lead, jr: ldJrHire(s, 'anr') ? 1 : 0, everLead: !!old.everLead || lead, picks: old.picks || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('anr') / 1e5) * 1e5 : d.sal, idle: 0, hq: old.hits || 0, pm: !!old.pm };
+  const t = s.tracks.anr = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, no: s.anrNo = (s.anrNo || 0) + 1, months: 0, ...rvNew(s, 'anr', lead), lead, jr: ldJrHire(s, 'anr') ? 1 : 0, everLead: !!old.everLead || lead, picks: old.picks || 0, hits: old.hits || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('anr') / 1e5) * 1e5 : d.sal, idle: 0, hq: old.hits || 0, pm: !!old.pm };
   if (d.hd) t.hd = d.hd; // v399: 본부장으로 온다 (lead.js scTake)
   anrSit(s, t); ldMeFix(s, 'anr', t); // v393: 본부
   const boss = anrBoss(s, t);
   if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} A&R ${lead ? '팀장으로 들어갔다' : '담당자가 되었다'}.`);
-  return `${ag.n} A&R팀에 ${ldAs(ldRkN(t))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.${boss ? ` ${lead ? '대표는' : '팀장은'} ${boss.name}.` : ''}` + tag;
+  return `${ag.n} A&R팀에 ${ldAs(ldRkN(t))}입사했다. 월급 ${fmtWon(d.sal)}.${boss ? ` ${lead ? '대표는' : '팀장은'} ${boss.name}.` : ''}` + tag;
 }
 NEGO.anr = empNego('anr', startAnr);
 CAREERS.anr = {
   n: 'A&R 담당자', ic: '🎧',
   desc: '음악 기획사 직원. 그 회사의 A&R 팀에서 달마다 곡을 듣고 골라 소속 가수들의 곡 창고를 채운다. 앨범은 그 창고의 곡으로 만든다. 스카우트와 작곡을 잘할수록 좋은 곡을 잘 가려낸다.',
   act: { n: 'A&R 업무 (데모 듣기·곡 찾기)', ic: '🎧', g: '직업 활동', eff: [['스카우트', '↑↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} A&R팀 ${ldRkN(t)} · 고른 곡 ${t.picks}곡 · 히트 ${t.hits}곡 · 업무 평가 ${Math.round(t.rep)} · 월급 ${fmtWon(t.sal)}`; },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} A&R팀 ${ldRkN(t)} · 고른 곡 ${t.picks}곡 · 히트 ${t.hits}곡 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}`; },
   short(s, t) { return `${t.agN} A&R`; },
   title(s, t) { return t.picks ? (t.hits >= 3 ? '히트곡을 찾아낸 A&R' : 'A&R 담당자') : null; },
   contract(s, t) { return t.st === 'active' ? `${t.agN} (A&R 직원)` : ''; },
@@ -670,7 +637,7 @@ CAREERS.anr = {
   mainSk() { return 'scout'; },
   info(s, t) {
     const p = me(s), boss = s.people[t.boss];
-    return [['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) A&R팀`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', ['scout', 'compose', 'lyric', 'study'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['업무 평가', `${Math.round(t.rep)}`], ['고른 곡', `${t.picks}곡 · 히트 ${t.hits}곡`], boss ? Object.assign([(t.seat ? t.seat === 2 : t.lead) ? '대표' : '팀장', `${boss.name} · ${relWord(boss)}`], { tab: 'org' }) : null, { tab: 'org', h: '소속 가수', items: anrActs(s) }].filter(Boolean);
+    return [['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) A&R팀`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', ['scout', 'compose', 'lyric', 'study'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ...rvRows('anr', t), ['고른 곡', `${t.picks}곡 · 히트 ${t.hits}곡`], boss ? Object.assign([(t.seat ? t.seat === 2 : t.lead) ? '대표' : '팀장', `${boss.name} · ${relWord(boss)}`], { tab: 'org' }) : null, { tab: 'org', h: '소속 가수', items: anrActs(s) }].filter(Boolean);
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { anrOff(s); t.st = 'ended'; t.endNote = `${t.agN} A&R (퇴사)`; return `${josa(t.agN, '을를')} 그만뒀다.`; } }] : []; },
   //   곡 고르는 창이 뜨는 간격 (둘 가운데 하나는 늘 켜져 있다)
@@ -693,7 +660,7 @@ E({
   id: 'anr_warn', cat: 'A&R', title: s => s.tracks.anr.lead ? '대표의 잔소리' : '팀장의 잔소리', tag: 'career',
   cond: s => trackOn(s, 'anr'),
   text: s => s.tracks.anr.lead ? `대표가 불렀다. 팀장이 요즘 데모를 하나도 안 듣는 것 같다고 한다. 팀장이 손을 놓으면 팀 전체가 흔들린다. 일정에 'A&R 업무'를 넣어야 일을 한다.` : `팀장이 불렀다. 요즘 데모를 하나도 안 듣는 것 같다고 한다. 일정에 'A&R 업무'를 넣어야 일을 한다.`,
-  ch: () => [{ t: '죄송합니다', f: s => { const t = s.tracks.anr; empRep(s, 'anr', t, -8); if (t.rep <= 0) { anrOff(s); t.st = 'ended'; t.endNote = `${t.agN} A&R (해고)`; return '결국 회사에서 나가 달라는 통보를 받았다.' + fx(s, { stress: 10 }); } return '다음부터 잘하겠다고 했다.' + fx(s, { stress: 4 }); } }],
+  ch: () => [{ t: '죄송합니다', f: s => { const g = empRep(s, 'anr', s.tracks.anr, -8); return `다음부터 잘하겠다고 했다. (올해 실적 ${rvG(g)})` + fx(s, { stress: 4 }); } }],
 });
 // ════════ v383: 실제 A&R 팀에서 일하는 플레이어 (기획-v383-A&R직원.md) ════════
 // 사용자 2026-12-17 ~ 12-20: "팀장을 제외하고 인당 10곡을 보고 5곡을 올리고 … 세계와 내 규칙을 이걸로 통일해줘" — 예전에는 이름만 지은 그룹 둘의 앨범을 몇 달에 한 번 심사하고 순위도 따로 셈했다
@@ -707,9 +674,9 @@ const ANR = {
   pay: [[10, 2], [40, 0.5]],                    // 앨범마다 성과급 (월급의 몇 배 — 고른 곡 가운데 가장 높은 순위)
   sd: 0.4,                                      // 담당자가 올린 곡이 수록곡으로만 실렸을 때의 몫
   mul: { m: [0, 0.3, 1, 1.5], l: [0, 0.3, 1.2, 0.55] }, // 회사 크기마다 (담당자 · 팀장): 앨범이 예전 (한 해 세 장쯤)보다 잦아서 한 해에 받는 돈이 예전과 비슷하게 (첫 값 — 나머지는 14-11에서)
-  ev: [62, 66], evd: 3, evs: 0.6,               // 업무 평가: (앨범 평가 점수 − 기대점 [담당자, 팀장]) ÷ 3, 수록곡만이면 0.6배. 석 달 평균
+  ev: [62, 66], evd: 3, evs: 0.6,               // 올해 실적: (앨범 평가 점수 − 기대점 [담당자, 팀장]) ÷ 3, 수록곡만이면 0.6배. 석 달 평균
   hit: 20, keep: 9, wait: 18,                   // 히트 순위 · 나온 뒤 순위를 따라가는 달 · 나오지 않은 앨범을 기다리는 달
-  bk: 4, lost: -3,                              // 실린 곡의 작곡가와 친해지는 정도 · 플레이어가 떨어뜨린 곡이 떴을 때 업무 평가
+  bk: 4, lost: -3,                              // 실린 곡의 작곡가와 친해지는 정도 · 플레이어가 떨어뜨린 곡이 떴을 때 올해 실적
 };
 // 백과사전 (직업 → A&R 담당자 — ui.js dxBox)
 const ANR_SD = [
@@ -717,10 +684,10 @@ const ANR_SD = [
   ['곡 고르는 창', '석 달마다 한 번 플레이어가 직접 고른다. 나머지 달은 플레이어의 스카우트 · 작곡 실력대로 저절로 고른다. 행동 탭에서 매달로 바꿀 수 있다'],
   ['곡 창고', '남은 곡은 어울리는 소속 가수의 창고에 나뉜다 (한 팀 12곡까지 · 12달). 팀장은 넣을 가수를 정할 수 있고, 창고가 꽉 찼으면 그 창고에서 가장 낮은 곡보다 좋을 때만 바꿔 넣는다. 갈 곳이 없는 곡은 미배정으로 5곡까지 6달 둔다. 팀장은 곡 창고 탭에서 곡을 옮기거나 작곡가에게 돌려보낼 수 있다'],
   ['앨범', '소속 가수의 앨범은 창고의 곡으로 만든다. 창고에 넣은 곡이 언제 어느 앨범에 실릴지는 그 가수와 회사가 정한다. 곡을 정하고 4~6달 뒤에 나오고, 실린 곡의 작곡가와 아는 사이가 된다'],
-  ['업무 평가', '석 달마다 그동안 나온 앨범으로 매긴다. 담당자는 앨범 평가 점수 62, 팀장은 66이 기준이다. 올린 곡이 수록곡으로만 실렸으면 0.6배로 본다. 팀장은 오르고 내리는 폭이 1.8배다'],
+  ['올해 실적', '석 달마다 그동안 나온 앨범으로 쌓인다. 담당자는 앨범 평가 점수 62, 팀장은 66이 기준이다. 올린 곡이 수록곡으로만 실렸으면 0.6배로 본다. 팀장은 오르고 내리는 폭이 1.8배다'],
   ['성과급', '앨범마다 고른 곡 가운데 가장 큰 금액 하나를 받는다 (석 달마다 · 나중에 더 오르면 차액). 10위 안이면 담당자는 월급의 0.6 · 2 · 3배, 팀장은 0.6 · 2.4 · 1.1배다 (대형은 나오는 앨범이 많다) (소형 · 중형 · 대형). 40위 안이면 그 4분의 1이다. 담당자가 올린 곡이 수록곡으로 실렸으면 그 순위에 걸린 금액의 0.4배다'],
-  ['승진', '팀장 자리가 비어야 팀장이 될 수 있다 (아래 팀장 칸). 업무 평가가 바닥이면 해고된다'],
-  ['놓친 곡', '떨어뜨린 곡은 작곡가에게 돌아가 다른 회사로 간다. 그 달 남긴 곡 가운데 하나보다 좋았던 곡이 다른 회사 앨범에 실려 차트에 들면 소식이 온다. 플레이어가 떨어뜨렸거나 돌려보낸 곡이면 업무 평가가 조금 내려간다'],
+  ['승진', '팀장 자리가 비어야 팀장이 될 수 있다 (아래 팀장 칸).'],
+  ['놓친 곡', '떨어뜨린 곡은 작곡가에게 돌아가 다른 회사로 간다. 그 달 남긴 곡 가운데 하나보다 좋았던 곡이 다른 회사 앨범에 실려 차트에 들면 소식이 온다. 플레이어가 떨어뜨렸거나 돌려보낸 곡이면 올해 실적이 조금 내려간다'],
 ];
 function anrWk(s) { const t = s.tracks.anr; return t.st === 'active' && t.wk === s.t; }
 function anrWin(s) { const t = s.tracks.anr; return anrWk(s) && !t.fire && !s.army && (!!t.pm || t.months >= (t.nx || 1)); }
@@ -849,7 +816,7 @@ function anrMonth(s) {
 function anrMeet(s, g) { if (!g || !g[1] || g[1] === s.me) return; coStkMeet(s, { cid: g[1] }); const c = s.people[g[1]]; if (c && c.ind && c.alive !== false) { meetAt(s, c, `「${g[0]}」`, 'anr'); bond(s, c, ANR.bk); } }
 // 석 달 성적: 처음 나온 앨범은 평가 · 성과급, 전에 나온 앨범은 더 오른 만큼의 성과급만
 function anrQuarter(s, t) {
-  const R = [], P = [], rep0 = t.rep, h0 = t.hq != null ? t.hq : t.hits || 0, lead = t.lead, m = calM(s), ym = k => (m + 12 - k) % 12 + 1; let pay = 0, top = null;
+  const R = [], P = [], h0 = t.hq != null ? t.hq : t.hits || 0, lead = t.lead, m = calM(s), ym = k => (m + 12 - k) % 12 + 1; let pay = 0, top = null;
   for (const w of s.anrR || []) {
     const D = w.no === t.no && w.rt ? waRec(s, w.o, w.al) : null; if (!D) continue;
     if (!w.sal) w.sal = t.sal;
@@ -861,8 +828,7 @@ function anrQuarter(s, t) {
   t.hq = t.hits || 0;
   if (pay) earn(s, pay, 'A&R 성과급', 'anr');
   if (!R.length) { addLog(s, `${anrOutT({ a: ym(3), b: ym(1) })} A&R 성적: 고른 곡이 실린 앨범이 나오지 않았다.`, 'career'); return; }
-  const lc = P.length ? empRep(s, 'anr', t, P.reduce((a, v) => a + v, 0) / P.length) : '', d = { a: ym(3), b: ym(1), ag: t.agN, lead: lead ? 1 : 0, R: R.sort((a, b) => b.nw - a.nw || (a.r || 999) - (b.r || 999)), rep0, rep: t.rep, h0, h: t.hits || 0, pay, lc, fired: t.rep <= 3 ? 1 : 0 };
-  if (d.fired) t.fire = 1;
+  const gv = P.length ? empRep(s, 'anr', t, P.reduce((a, v) => a + v, 0) / P.length) : 0, d = { a: ym(3), b: ym(1), ag: t.agN, lead: lead ? 1 : 0, R: R.sort((a, b) => b.nw - a.nw || (a.r || 999) - (b.r || 999)), gv, h0, h: t.hits || 0, pay };
   if (top) {
     const { w, D, r } = top, kind = w.f === 'solo' ? '솔로 가수' : w.f === 'band' ? '밴드' : '그룹';
     if (typeof liveWatch === 'function') d.live = liveWatch(s, { name: w.an, kind, tier: U.clamp(t.tier, 1, 3), title: D.s[0][0], c: D.c, sc: D.e, peak: r, trend: D.c === s.trend, key: !!r && r <= 10 });
@@ -905,17 +871,17 @@ E({
   },
 });
 function anrRead(K, v) { return K.L.map((y, i) => i).filter(i => albOn(v, 'p' + i)); }
-// 놓친 곡 (walbum.js waLost — 실제 가수 · 실제 순위): 지금 다니는 회사의 A&R 팀이 떨어뜨린 곡이 다른 회사에서 나와 차트에 올랐다. 플레이어가 떨어뜨렸으면 업무 평가가 조금 내려간다
+// 놓친 곡 (walbum.js waLost — 실제 가수 · 실제 순위): 지금 다니는 회사의 A&R 팀이 떨어뜨린 곡이 다른 회사에서 나와 차트에 올랐다. 플레이어가 떨어뜨렸으면 올해 실적이 조금 내려간다
 //   d: { title, by, n 가수, an 회사, z, ti, r 순위, w 떨어뜨린 사람, y 까닭, t 그달, me 플레이어가 떨어뜨렸나 }
 function anrLostW(s, d) { return d.y === 'x' ? '곡 창고에 두었다가 돌려보낸' : d.me ? `플레이어가 ${d.y === 'r' ? '돌려보낸' : '떨어뜨린'}` : `${d.w ? `${d.y === 'u' ? '담당자' : '팀장'} ${josa(d.w, '이가')}` : 'A&R 팀이'} 떨어뜨린`; }
 E({
   id: 'anr_lost', cat: 'A&R', title: '놓친 곡', tag: 'career',
   cond: s => trackOn(s, 'anr'),
-  init(s, d) { if (!d.n) { d.skip = true; return; } const t = s.tracks.anr; (s.anrL = s.anrL || []).push({ y: calY(s), t: d.title, by: d.by, n: d.n, z: d.z, r: d.r }); if (s.anrL.length > 60) s.anrL.shift(); if (d.me) empRep(s, 'anr', t, ANR.lost); },
-  text: (s, d) => { const a = ymOfT(s, d.t), y = calY(s) - a.y; return `${y <= 0 ? '올해' : y === 1 ? '지난해' : `${a.y}년`} ${a.m}월에 ${anrLostW(s, d)} ${josa(`「${d.title}」`, '이가')} ${d.n}${d.an ? ` (${d.an})` : ''}의 ${albSzName(d.z)} ${d.ti ? '타이틀곡' : '수록곡'}으로 나와 차트 ${d.r}위에 올랐다. (작곡 ${d.by})${d.me ? `\n\n업무 평가 ${Math.round(s.tracks.anr.rep)}` : ''}`; },
+  init(s, d) { if (!d.n) { d.skip = true; return; } const t = s.tracks.anr; (s.anrL = s.anrL || []).push({ y: calY(s), t: d.title, by: d.by, n: d.n, z: d.z, r: d.r }); if (s.anrL.length > 60) s.anrL.shift(); if (d.me) d.gv = empRep(s, 'anr', t, ANR.lost); },
+  text: (s, d) => { const a = ymOfT(s, d.t), y = calY(s) - a.y; return `${y <= 0 ? '올해' : y === 1 ? '지난해' : `${a.y}년`} ${a.m}월에 ${anrLostW(s, d)} ${josa(`「${d.title}」`, '이가')} ${d.n}${d.an ? ` (${d.an})` : ''}의 ${albSzName(d.z)} ${d.ti ? '타이틀곡' : '수록곡'}으로 나와 차트 ${d.r}위에 올랐다. (작곡 ${d.by})${d.me ? `\n\n올해 실적 ${rvG(d.gv)}` : ''}`; },
   ch: (s, d) => [{ t: '확인', f: s => `${anrLostW(s, d)} ${josa(`「${d.title}」`, '이가')} ${d.n}의 곡으로 나와 차트 ${d.r}위에 올랐다.` }],
 });
-// 석 달 성적 (anrQuarter가 만든 d: { a ~ b 월, ag, lead, R 앨범들, rep0 → rep, pay, lc 승진 · 강등, fired, live, pl })
+// 석 달 성적 (anrQuarter가 만든 d: { a ~ b 월, ag, lead, R 앨범들, gv 올해 실적에 쌓인 만큼, pay, live, pl })
 function anrOutT(d) { return d.a === d.b ? `${d.a}월` : `${d.a}~${d.b}월`; }
 E({
   id: 'anr_out', cat: 'A&R', title: (s, d) => d && d.R ? `${anrOutT(d)} A&R 성적` : 'A&R 성적', tag: 'career',
@@ -924,10 +890,9 @@ E({
   init(s, d) { if (!d.R) d.skip = true; }, // 예전 저장의 예약은 건너뛴다
   text: (s, d) => `${d.ag} · A&R ${d.lead ? '팀장' : '담당자'} ${me(s).name}`,
   html: (s, d) => `<div class="m-text">${U.esc(EVENTS.anr_out.text(s, d))}</div><table class="list anr-o"><tr><th>가수</th><th>앨범</th><th>${d.lead ? '남긴 곡' : '올린 곡'}</th><th>종류</th><th>최고 순위</th><th>앨범 평가</th><th>성과급</th></tr>${d.R.map(w => `<tr><td><b>${U.esc(w.an)}</b></td><td>${albSzName(w.z)}</td><td>${U.esc(w.s.slice(0, 2).map(x => `「${x}」`).join(' · '))}${w.s.length > 2 ? ` 외 ${w.s.length - 2}곡` : ''}</td><td>${w.ti ? '타이틀곡' : '수록곡'}</td><td>${w.r ? `${w.r}위` : '100위 밖'}</td><td>${['실패', '무난', '성공'][w.j] || '-'}</td><td>${w.up ? fmtWon(w.up) : '-'}</td></tr>`).join('')}</table>`
-    + infoTable([['업무 평가', `${Math.round(d.rep0)} → ${Math.round(d.rep)}`], ['히트', `${d.h0}곡 → ${d.h}곡`], ['성과급', d.pay ? fmtWon(d.pay) : '-']].concat(d.lc === 'down' ? [['강등', 'A&R 담당자']] : [], d.fired ? [['해고', d.ag]] : [])),
+    + infoTable([['올해 실적', rvG(d.gv)], ['히트', `${d.h0}곡 → ${d.h}곡`], ['성과급', d.pay ? fmtWon(d.pay) : '-']]),
   ch: (s, d) => [{ t: '확인', f: s => {
-    const n = d.R.filter(w => w.nw).length, b = d.R.reduce((a, w) => w.r && (!a || w.r < a) ? w.r : a, 0), x = `${anrOutT(d)} A&R 성적: 앨범 ${n || d.R.length}장 · ${b ? `최고 ${b}위` : '100위 밖'}${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''} · 업무 평가 ${Math.round(d.rep0)} → ${Math.round(d.rep)}`;
-    if (d.fired && trackOn(s, 'anr')) { const t = s.tracks.anr; anrOff(s); t.st = 'ended'; t.endNote = `${t.agN} A&R (해고)`; return `${x}. ${t.agN}에서 해고됐다.` + fx(s, { stress: 10 }); }
+    const n = d.R.filter(w => w.nw).length, b = d.R.reduce((a, w) => w.r && (!a || w.r < a) ? w.r : a, 0), x = `${anrOutT(d)} A&R 성적: 앨범 ${n || d.R.length}장 · ${b ? `최고 ${b}위` : '100위 밖'}${d.pay ? ` · 성과급 ${fmtWon(d.pay)}` : ''} · 올해 실적 ${rvG(d.gv)}`;
     return x + '.';
   } }],
 });
@@ -1004,7 +969,7 @@ function makeStudent(s, t) {
   return st.id;
 }
 // 맡을 수 있는 연습생 수: 평가가 오를수록 회사가 더 맡긴다 (3명에서 5명까지)
-function trCap(t) { return Math.min(5, 3 + (t.rep >= 45) + (t.rep >= 65)); }
+function trCap(t) { return Math.min(5, 3 + (rvP(t) >= 45) + (rvP(t) >= 65)); }
 // 가진 재능을 다 끌어냈는지: 숨은 한계의 90%까지 왔거나 한계까지 2.5레벨 안쪽
 function trMaxed(x, k) { const sk = x.sk[k]; return !!sk && (sk.lv >= sk.pot * 0.9 || sk.pot - sk.lv < 2.5); }
 function gN(x) { return x.g === '여' ? '여' : '남'; }
@@ -1014,7 +979,7 @@ E({
   init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'trainer', d.ag); d.sal = empStartSal(s, 'trainer', TR_SAL[AG[d.ag].tier] * 1e4, d.lead); },
   text: (s, d) => d.pass ? `${AG[d.ag].n} ${josa(trFieldN(d.k) + (ldHireN(s, 'trainer', d) === '사원' ? '' : ' ' + ldHireN(s, 'trainer', d)), '으로')} 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 트레이닝팀 팀장 자리를 맡긴다.' : ''}\n\n일정에 '레슨'을 넣으면 연습생들을 가르친다.` : `${AG[d.ag].n} 트레이너 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'trainer', ag: d.ag, agN: AG[d.ag].n, k: d.k, sal: d.sal, lead: d.lead, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'trainer', ag: d.ag, agN: AG[d.ag].n, k: d.k, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '트레이너 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 트레이너 채용에 떨어졌다.` }],
 });
@@ -1022,19 +987,19 @@ function startTrainer(s, d) {
   const ag = AG[d.ag];
   const tag = learnMe(s, 'edu', null, true);
   const old = s.tracks.trainer, lead = ldJoin(s, 'trainer', d, d.ag);
-  const t = s.tracks.trainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: d.k, months: 0, cEnd: d.months, rep: empStartRep(s, 'trainer', lead), lead, jr: ldJrHire(s, 'trainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('trainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
+  const t = s.tracks.trainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: d.k, months: 0, ...rvNew(s, 'trainer', lead), lead, jr: ldJrHire(s, 'trainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('trainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
   if (d.hd) t.hd = d.hd; else for (let i = 0; i < 3; i++) t.students.push(makeStudent(s, t)); // v399
   ldMeFix(s, 'trainer', t); // v393: 본부
   coMeetJob(s, 'trainer'); // v390: 들어가자마자 트레이너 팀 동료를 만난다 (마케터 · 강사처럼 — 예전엔 다음 달)
   if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} ${josa(trFieldN(d.k) + (lead ? ' 팀장' : ''), '이가')} 되었다.`);
-  return `${ag.n} ${trFieldN(d.k)}${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 연습생은 ${t.students.map(id => `${s.people[id].name}(${gN(s.people[id])})`).join(', ')}.` + tag;
+  return `${ag.n} ${trFieldN(d.k)}${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)}. 맡은 연습생은 ${t.students.map(id => `${s.people[id].name}(${gN(s.people[id])})`).join(', ')}.` + tag;
 }
 NEGO.trainer = empNego('trainer', startTrainer);
 CAREERS.trainer = {
   n: '트레이너', ic: '🏋️',
   desc: '기획사 연습생에게 보컬·랩·악기·댄스를 가르친다. 교육이 중요하다. 댄스 트레이너는 안무도 짠다.',
   act: { n: '레슨 (연습생 가르치기)', ic: '🏋️', g: '직업 활동', eff: [['교육', '↑↑', 1], ['내 특기', '↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} ${trFieldN(t.k)} ${ldRkN(t)} · 가르친 연습생 데뷔 ${t.debuts}명 · 업무 평가 ${Math.round(t.rep)} · 월급 ${fmtWon(t.sal)}`; },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} ${trFieldN(t.k)} ${ldRkN(t)} · 가르친 연습생 데뷔 ${t.debuts}명 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}`; },
   short(s, t) { return trFieldN(t.k); },
   seg(s, t) { return `${t.agN} ${trFieldN(t.k)}`; },
   title(s, t) { return t.debuts ? `스타를 길러 낸 ${trFieldN(t.k)}` : trFieldN(t.k); },
@@ -1044,7 +1009,7 @@ CAREERS.trainer = {
   mainSk(s, t) { return 'edu'; },
   info(s, t) {
     const p = me(s), sts = t.students.map(id => s.people[id]).filter(Boolean);
-    return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '기획사'}) · ${trFieldN(t.k)}`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `${SKILLS[t.k].n} ${lvi(p, t.k)} · 교육 ${lvi(p, 'edu')}`], ['업무 평가', `${Math.round(t.rep)}`], ['길러 낸 연습생', `데뷔 ${t.debuts}명${t.cuts ? ` · 방출 ${t.cuts}명` : ''}`],
+    return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '기획사'}) · ${trFieldN(t.k)}`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `${SKILLS[t.k].n} ${lvi(p, t.k)} · 교육 ${lvi(p, 'edu')}`], ...rvRows('trainer', t), ['길러 낸 연습생', `데뷔 ${t.debuts}명${t.cuts ? ` · 방출 ${t.cuts}명` : ''}`],
       { h: `맡은 연습생 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${gN(x)} · ${pAge(s, x)}세 · ${SKILLS[t.k].n} ${lvi(x, t.k)}레벨${potTok(p, x, t.k, true, !canScout(p, t.k))} · 맡은 지 ${Math.max(0, s.t - (x.trSince != null ? x.trSince : s.t))}개월 · ${relWord(x)}` })) }].filter(Boolean);
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'trainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
@@ -1068,7 +1033,7 @@ CAREERS.trainer = {
     if (!n && !matRest(s)) empRep(s, 'trainer', t, -0.5);
     t.next--;
     if (t.next <= 0 && !hasQ(s, 'tr_eval')) { t.next = 6; queueEv(s, 'tr_eval', 0); }
-    if (t.k === 'dance' && U.chance(0.03 + t.rep / 800) && !s.inbox.some(m => m.kind === 'choreo')) { const a = makeArtist(s, t.rep); sendMsg(s, 'choreo', { from: `${a.name} 소속사`, title: '안무 의뢰', months: 6, d: { a, fee: Math.round((150 + a.tier * 200 + t.rep * 5) * 1e4) } }); }
+    if (t.k === 'dance' && U.chance(0.03 + rvP(t) / 800) && !s.inbox.some(m => m.kind === 'choreo')) { const a = makeArtist(s, rvP(t)); sendMsg(s, 'choreo', { from: `${a.name} 소속사`, title: '안무 의뢰', months: 6, d: { a, fee: Math.round((150 + a.tier * 200 + rvP(t) * 5) * 1e4) } }); }
   },
 };
 // 반년마다 연습생 평가: 한 명을 데뷔조에 추천할 수 있다
@@ -1093,41 +1058,39 @@ E({
       if (d.cut.length || !(old || (stuck && U.chance(0.7)))) continue; // 한 번 평가에 한 명까지만 내보낸다
       const maxed = trMaxed(x, t.k);
       t.students = t.students.filter(y => y !== id).concat(makeStudent(s, t));
-      const pen = Math.round(5 * (t.lead ? LEAD_MULT : 1));
-      if (!maxed) { d.lc = empRep(s, 'trainer', t, -5) || d.lc; t.cuts = (t.cuts || 0) + 1; }
+      let pen = 0; if (!maxed) { pen = empRep(s, 'trainer', t, -5); t.cuts = (t.cuts || 0) + 1; }
       x.job = '전 연습생'; bond(s, x, -6);
       d.cut.push({ id, maxed, pen, why: old ? '데뷔하기엔 나이가 찼다' : '반년 동안 실력이 거의 늘지 않았다', nw: t.students[t.students.length - 1] });
     }
     // 반년 사이 실력이 부쩍 는 연습생이 있으면 평가가 오른다
-    if (d.good) { const g = Math.min(2, d.good); d.gain = Math.round(g * (t.lead ? LEAD_MULT : 1) * 10) / 10; d.lc = empRep(s, 'trainer', t, g) || d.lc; }
+    if (d.good) d.gain = empRep(s, 'trainer', t, Math.min(2, d.good));
     // 팀장은 기대치가 높다: 반년 동안 실력이 부쩍 는 연습생이 한 명도 없으면 평가가 깎인다
-    else if (t.lead) { d.leadPen = Math.round(3 * LEAD_MULT); d.lc = empRep(s, 'trainer', t, -3) || d.lc; }
+    else if (t.lead) d.leadPen = empRep(s, 'trainer', t, -3);
     d.lead = !!t.lead;
     // 잘 가르치면 회사가 연습생을 더 맡긴다
     if (t.students.length < trCap(t)) { d.added = makeStudent(s, t); t.students.push(d.added); }
     d.ids = t.students.filter(id => s.people[id]);
-    if (typeof liveEvalSpec === 'function') { d.live = liveEvalSpec(s, d, { t: t.agN || '', g: SKILLS[t.k].n, key: !t.evN || d.cut.length > 0 || !!d.lc }); t.evN = (t.evN || 0) + 1; }
+    if (typeof liveEvalSpec === 'function') { d.live = liveEvalSpec(s, d, { t: t.agN || '', g: SKILLS[t.k].n, key: !t.evN || d.cut.length > 0 }); t.evN = (t.evN || 0) + 1; }
   },
   text(s, d) {
     const t = s.tracks.trainer, p = me(s);
     const who = x => `${x.name}(${gN(x)} · ${pAge(s, x)}세)`;
-    const cutTxt = d.cut.map(c => { const x = s.people[c.id], n = s.people[c.nw]; return `회사가 ${josa(who(x), '을를')} 방출했다. ${c.why}는 이유다. ` + (c.maxed ? '가진 재능은 다 끌어냈다는 평이라 내 평가는 그대로다.' : `제대로 키우지 못했다는 평을 받았다. (평가 -${c.pen || 5})`) + `\n→ 새 연습생 ${josa(who(n), '이가')} 들어왔다.`; }).join('\n\n');
-    const goodTxt = d.good ? `\n\n반년 사이 실력이 부쩍 는 연습생이 ${d.good}명이다. (평가 +${d.gain})` : d.leadPen ? `\n\n팀장인데 반년 동안 실력이 부쩍 는 연습생이 한 명도 없다는 말을 들었다. (평가 -${d.leadPen})` : '';
+    const cutTxt = d.cut.map(c => { const x = s.people[c.id], n = s.people[c.nw]; return `회사가 ${josa(who(x), '을를')} 방출했다. ${c.why}는 이유다. ` + (c.maxed ? '가진 재능은 다 끌어냈다는 평이라 올해 실적은 그대로다.' : `제대로 키우지 못했다는 평을 받았다. (올해 실적 ${rvG(c.pen)})`) + `\n→ 새 연습생 ${josa(who(n), '이가')} 들어왔다.`; }).join('\n\n');
+    const goodTxt = d.good ? `\n\n반년 사이 실력이 부쩍 는 연습생이 ${d.good}명이다. (올해 실적 ${rvG(d.gain)})` : d.leadPen ? `\n\n팀장인데 반년 동안 실력이 부쩍 는 연습생이 한 명도 없다는 말을 들었다. (올해 실적 ${rvG(d.leadPen)})` : '';
     const addTxt = d.added && s.people[d.added] ? `\n\n회사가 연습생을 한 명 더 맡겼다. ${josa(who(s.people[d.added]), '이가')} 들어왔다. (지금 ${d.ids.length}명)` : '';
     const lines = d.ids.map(id => { const x = s.people[id]; return `· ${who(x)} ${SKILLS[t.k].n} ${lvi(x, t.k)}레벨${potTok(p, x, t.k, true, !canScout(p, t.k))} · ${relWord(x)}`; }).join('\n');
-    const leadTxt = d.lc === 'down' ? '\n\n평가가 떨어져 팀장 자리에서 내려왔다. 월급도 줄었다.' : '';
-    return `${t.agN} 반기 평가 날이다.${cutTxt ? '\n\n' + cutTxt : ''}${goodTxt}${addTxt}${leadTxt}\n\n지금 맡은 연습생들:\n${lines}\n\n한 명을 데뷔조에 추천할 수 있다. 실력이 모자라면 회사가 받아 주지 않는다. 지금 내 평가 ${Math.round(t.rep)}.`;
+    return `${t.agN} 반기 평가 날이다.${cutTxt ? '\n\n' + cutTxt : ''}${goodTxt}${addTxt}\n\n지금 맡은 연습생들:\n${lines}\n\n한 명을 데뷔조에 추천할 수 있다. 실력이 모자라면 회사가 받아 주지 않는다.`;
   },
   ch(s, d) {
     const t = s.tracks.trainer;
-    return d.ids.map(id => { const x = s.people[id]; const pp = U.clamp(U.sig((lv(x, t.k) - d.thr - 4) / 5) * 0.75 + t.rep / 500, 0.03, 0.85); return { t: `${josa(`${x.name}(${gN(x)})`, '을를')} 추천한다`, h: `${SKILLS[t.k].n} ${lvi(x, t.k)}레벨 · 받아들여질 가능성 ${fmtPct(pp)}`, f: s => {
-      if (!U.chance(pp)) { const lc = empRep(s, 'trainer', t, -2); bond(s, x, -3); return `${josa(x.name, '을를')} 추천했지만 회사는 아직 이르다고 했다.${lc === 'down' ? ' 평가가 떨어져 팀장 자리에서 내려왔다.' : ''}`; }
-      t.debuts++; const lc = empRep(s, 'trainer', t, 8); earn(s, t.sal, '데뷔 성과급');
+    return d.ids.map(id => { const x = s.people[id]; const pp = U.clamp(U.sig((lv(x, t.k) - d.thr - 4) / 5) * 0.75 + rvP(t) / 500, 0.03, 0.85); return { t: `${josa(`${x.name}(${gN(x)})`, '을를')} 추천한다`, h: `${SKILLS[t.k].n} ${lvi(x, t.k)}레벨 · 받아들여질 가능성 ${fmtPct(pp)}`, f: s => {
+      if (!U.chance(pp)) { const g = empRep(s, 'trainer', t, -2); bond(s, x, -3); return `${josa(x.name, '을를')} 추천했지만 회사는 아직 이르다고 했다. (올해 실적 ${rvG(g)})`; }
+      t.debuts++; const gv = empRep(s, 'trainer', t, 8); earn(s, t.sal, '데뷔 성과급');
       x.job = '아이돌'; bond(s, x, 12); x.fame = U.int(2000, 30000);
       const nw = s.people[makeStudent(s, t)];
       t.students = t.students.filter(y => y !== id).concat(nw.id);
       if (t.debuts === 1) milestone(s, `${age(s)}세에 가르친 연습생 ${josa(x.name, '이가')} 처음으로 데뷔했다.`);
-      return `내가 가르친 ${josa(x.name, '이가')} 데뷔조에 들어갔다! 새 연습생 ${josa(`${nw.name}(${gN(nw)})`, '이가')} 들어왔다.` + fx(s, { stress: -6 });
+      return `내가 가르친 ${josa(x.name, '이가')} 데뷔조에 들어갔다! 새 연습생 ${josa(`${nw.name}(${gN(nw)})`, '이가')} 들어왔다. (올해 실적 ${rvG(gv)})` + fx(s, { stress: -6 });
     } }; }).concat([{ t: '이번엔 아무도 추천하지 않는다', f: () => '이번 평가에서는 추천하지 않았다.' }]);
   },
 });
@@ -1135,7 +1098,7 @@ INBOX.choreo = {
   ic: '🩰',
   text: (s, m) => `${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind})의 다음 활동곡 안무를 짜 달라는 의뢰다. 안무비 ${fmtWon(m.d.fee)}.`,
   ch: (s, m) => [
-    { t: '맡는다', ok: s => trackOn(s, 'trainer'), f: s => { const t = s.tracks.trainer, p = me(s); const q = lv(p, 'dance') * 0.6 + p.tal.creative * 0.3 + U.normal(0, 8); earn(s, m.d.fee, '안무비'); useSkill(s, p, 'dance', 2.5); empRep(s, 'trainer', t, (q - 40) / 5); addWork(s, { type: '안무', pay: m.d.fee, title: songTitle(), by: m.d.a.name, sc: Math.round(q + 15), note: q >= 50 ? '안무가 화제가 됐다' : '무난한 안무' }); if (q >= 50 && !t.choreoMs) { t.choreoMs = true; milestone(s, `${age(s)}세에 짠 ${m.d.a.name}의 안무가 화제가 됐다.`); } return `${m.d.a.name}의 안무를 짰다.${q >= 50 ? ' 챌린지 영상이 쏟아졌다.' : ''}` + fx(s, { stress: 3 }); } },
+    { t: '맡는다', ok: s => trackOn(s, 'trainer'), f: s => { const t = s.tracks.trainer, p = me(s); const q = lv(p, 'dance') * 0.6 + p.tal.creative * 0.3 + U.normal(0, 8); earn(s, m.d.fee, '안무비'); useSkill(s, p, 'dance', 2.5); empRep(s, 'trainer', t, (q - 40) / 5 * RV.out); addWork(s, { type: '안무', pay: m.d.fee, title: songTitle(), by: m.d.a.name, sc: Math.round(q + 15), note: q >= 50 ? '안무가 화제가 됐다' : '무난한 안무' }); if (q >= 50 && !t.choreoMs) { t.choreoMs = true; milestone(s, `${age(s)}세에 짠 ${m.d.a.name}의 안무가 화제가 됐다.`); } return `${m.d.a.name}의 안무를 짰다.${q >= 50 ? ' 챌린지 영상이 쏟아졌다.' : ''}` + fx(s, { stress: 3 }); } },
     { t: '거절한다', f: () => '안무 의뢰를 거절했다.' },
   ],
 };
@@ -1218,7 +1181,7 @@ function wChartUp(s, e, b0, r, rel) {
     if (e.sal && lv > (e.bl || 0)) { if (emp) { o.bonus = Math.round(e.sal * (lv - (e.bl || 0))); o.bn = '성과급'; earn(s, o.bonus, '성과급'); } e.bl = lv; }
   } else if (e.wj === 'marketer' && !rel) {
     // 마케터: 발매 창에서는 첫 주 순위로 평가를 매긴다 (marketer.js). 그 뒤에 문턱을 넘으면 그때 받았을 평가와의 차이만큼 — 성과(pts)는 늘 남고, 업무 평가(rep)는 그 회사에 있을 때만
-    if (X(e.mth || 20)) { const G = v => v >= e.mbar + 10 ? 2 : v >= e.mbar ? 1 : 0, dk = G(e.mq + 5) - G(e.mq); if (dk > 0) { t.pts = (t.pts || 0) + dk; o.k = dk; } if (emp) { t.rep = U.clamp(t.rep + 5 / 3, 0, 100); o.rep = 5 / 3; const up = mkTierUp(s, t); if (up) { o.up = up; o.upl = up; } } }
+    if (X(e.mth || 20)) { const G = v => v >= e.mbar + 10 ? 2 : v >= e.mbar ? 1 : 0, dk = G(e.mq + 5) - G(e.mq); if (dk > 0) { t.pts = (t.pts || 0) + dk; o.k = dk; } if (emp) { empRep(s, 'marketer', t, 5 / 3); const up = mkTierUp(s, t); if (up) { o.up = up; o.upl = up; } } }
     if (e.mcb && X(10) && emp) { o.bonus = e.sal; o.bn = '마케팅 성과급'; earn(s, o.bonus, '마케팅 성과급', 'marketer'); }
   }
   return o;

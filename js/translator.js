@@ -3,9 +3,9 @@
 // 작품 · 콘텐츠를 다른 나라 말로 옮긴다. 지금은 뼈대만 넣는다 — 다른 직업의 해외 진출에 번역가를 잇는 일은 나중 버전에서 한다 (그때 trQual을 쓴다)
 // 번역 특기는 따로 없다 (2026-11-27 사용자 결정): 그 외국어 특기 레벨 + 분야마다 다른 재능(TR_FIELD)으로 품질이 정해진다
 // 일하는 길 두 가지 (편집자 · 애니메이터처럼 한 직업의 두 방식):
-//   회사 직원 (mode 'emp'): 중형 · 대형 기획사 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사 (TL_CO). 월급 · 2년 계약 · 석 달마다 평가 · 승진 (마케터와 같은 직원형)
+//   회사 직원 (mode 'emp'): 중형 · 대형 기획사 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사 (TL_CO). 월급 · 정규직 · 석 달마다 평가 · 승진 (마케터와 같은 직원형)
 //   프리랜서 (mode 'free'): 의뢰를 하나씩 받는다. 의뢰는 제안 창으로 오거나, 직업 창 '지원' 탭의 번역 공고에 지원해서 딴다. 의뢰를 맡은 동안에만 일정 한 칸을 쓴다 (slotOK)
-// 회사를 나오면(퇴사 · 재계약 안 됨 · 권고사직 · 회사 폐업) 일이 끝나지 않고 프리랜서로 돌아간다 (tlLeave — musicstaff.js leaveEmp가 부른다)
+// 회사를 나오면(퇴사 · 정리해고 · 회사 폐업) 일이 끝나지 않고 프리랜서로 돌아간다 (tlLeave — musicstaff.js leaveEmp가 부른다)
 // 이름: 지시서가 정한 trQual · TR_FIELD만 tr로 시작하고, 나머지는 tl · TL_ 로 시작한다 (tr · TR_ 은 트레이너가 쓴다 — musicstaff.js). 사건 이름도 tl_ (game.js EV_JOB_PRE)
 
 const TL_LANGS = ['en', 'jp'];
@@ -37,7 +37,7 @@ const TL_TIERS = ['새내기 번역가', '신인 번역가', '현역 번역가',
 const TL_POS = ['번역 인턴', '주니어 번역가', '번역가', '시니어 번역가', '번역 팀장', '번역 총괄', '해외사업 이사'];
 const TL_SAL = [180, 240, 300, 390, 510, 720, 1100]; // 만 원 (중형 회사 기준). 대형 ×1.2
 const TL_AGM = [0, 0.85, 1, 1.2];
-// 등급 올리기: 쌓인 성과(pts)를 넘고, 회사에서는 그 자리에서 보낸 햇수(yrs) · 업무 평가 40 이상, 프리랜서는 업계 평판(rep)을 넘어야 한다. 맨 위는 전달력 52 이상
+// 등급 올리기: 쌓인 성과(pts)를 넘고, 회사에서는 그 자리에서 보낸 햇수(yrs) · 업무 평가 45 (RV.up1) 이상, 프리랜서는 업계 평판(rep)을 넘어야 한다. 맨 위는 전달력 52 이상
 const TL_UP = { pts: [0, 4, 12, 30, 70, 115, 165], yrs: [0, 1, 2, 2, 3, 3, 3], rep: [0, 0, 15, 30, 45, 60, 78], tal: 'verbal', min: 52 };
 // 회사 평가 기준 (자리마다 오른다. 대형은 +3): 번역 품질이 이보다 높으면 성과가 쌓이고 평가가 오른다
 const TL_BAR = [15, 20, 26, 33, 40, 48, 56];
@@ -63,7 +63,7 @@ function tlBar(t) { return TL_BAR[t.tier] + ((t.agT || 2) - 2) * 3; }
 function tlTierUp(s, t) {
   const k = t.tier + 1, emp = t.mode === 'emp';
   if (k > 6 || t.pts < TL_UP.pts[k] || (k === 6 && me(s).tal[TL_UP.tal] < TL_UP.min)) return '';
-  if (emp ? ((t.tm || 0) < TL_UP.yrs[k] * 12 || t.rep < 40) : t.rep < TL_UP.rep[k]) return '';
+  if (emp ? ((t.tm || 0) < TL_UP.yrs[k] * 12 || rvEv(t) < RV.up1) : t.rep < TL_UP.rep[k]) return '';
   t.tier = k; t.tm = 0;
   if (emp) { t.sal = Math.max(t.sal, tlSalAt(k, t.agT)); t.salBase = t.sal; }
   if (k >= 4) milestone(s, `${age(s)}세에 ${emp ? `${t.agN} ` : ''}${josa(tlTierN(t), '이가')} 되었다.`);
@@ -72,8 +72,8 @@ function tlTierUp(s, t) {
 
 // ───── 시작: 프리랜서 ─────
 function tlStartFree(s) {
-  const old = s.tracks.translator || {}, rep0 = old.mode === 'free' ? old.rep || 0 : old.frep || 0;
-  s.tracks.translator = { st: 'active', mode: 'free', months: 0, tm: 0, tier: old.tier || 0, pts: old.pts || 0, rep: Math.max(rep0, (old.tier || 0) * 8), frep: 0, job: null, jobs: old.jobs || 0, done: old.done || 0, hist: old.hist || [] };
+  const old = s.tracks.translator || {};
+  s.tracks.translator = { st: 'active', mode: 'free', months: 0, tm: 0, tier: old.tier || 0, pts: old.pts || 0, rep: Math.max(old.rep || 0, (old.tier || 0) * 8), ev: old.ev, job: null, jobs: old.jobs || 0, done: old.done || 0, hist: old.hist || [] };
   if (!old.months && !(old.hist || []).length) milestone(s, `${age(s)}세에 번역 일을 시작했다.`);
   return '프리랜서 번역가로 일을 시작했다. 의뢰가 들어오기를 기다리거나, 직업 창 지원 탭에서 번역 공고에 지원한다.';
 }
@@ -106,27 +106,26 @@ E({
   init(s, d) { const c = coByKey(d.ag); if (!c) { d.skip = true; return; } d.pass = U.chance(d.p); d.tier = (s.tracks.translator || {}).tier || 0; d.sal = tlSalAt(d.tier, c.tier); d.agN = c.n; },
   text: (s, d) => d.pass ? `${d.agN}에 번역가로 합격했다! ${d.tier ? `그동안의 경력을 보고 '${TL_POS[d.tier]}' 자리를 맡긴다. ` : ''}회사가 제시한 월급은 ${fmtWon(d.sal)}.` : `${d.agN} 번역가 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'translator', ag: d.ag, agN: d.agN, sal: d.sal, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'translator', ag: d.ag, agN: d.agN, sal: d.sal, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.agN} 번역가 채용에 떨어졌다.` }],
 });
 function tlStart(s, d) {
   const c = coByKey(d.ag), old = s.tracks.translator || {}, was = trackOn(s, 'translator'), m0 = was ? old.months || 0 : 0;
-  // 프리랜서로 일하다 들어가면: 맡고 있던 의뢰는 넘기고, 업계 평판은 따로 적어 둔다 (회사를 나오면 되찾는다)
+  // 프리랜서로 일하다 들어가면: 맡고 있던 의뢰는 넘기고, 업계 평판 (t.rep)은 그대로 둔다 (v400: 직원 점수 t.ev와 다른 칸)
   const drop = was && old.job ? ' 맡고 있던 의뢰는 다른 번역가에게 넘겼다.' : '';
-  const frep = Math.max(0, (old.mode === 'free' ? old.rep || 0 : old.frep || 0) - (drop ? 3 : 0));
   s.inbox = s.inbox.filter(m => m.kind !== 'tl_offer'); // 답하지 않은 번역 의뢰는 없던 일이 된다
-  const t = s.tracks.translator = { st: 'active', mode: 'emp', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: m0, tm: 0, cEnd: m0 + d.months, tier: old.tier || 0, pts: old.pts || 0, rep: empStartRep(s, 'translator', false), frep, sal: d.sal, salBase: d.sal, rv: 0, job: null, jobs: old.jobs || 0, done: old.done || 0, hist: old.hist || [] };
+  const t = s.tracks.translator = { st: 'active', mode: 'emp', ag: d.ag, kind: c.kind, agN: c.n, agT: c.tier, months: m0, tm: 0, ...rvNew(s, 'translator', false), tier: old.tier || 0, pts: old.pts || 0, rep: Math.max(0, (old.rep || 0) - (drop ? 3 : 0)), sal: d.sal, salBase: d.sal, rv: 0, job: null, jobs: old.jobs || 0, done: old.done || 0, hist: old.hist || [] };
   coMeetJob(s, 'translator');
   milestone(s, `${age(s)}세에 ${c.n} 번역가가 되었다.`);
-  return `${c.n}에 번역가로 입사했다. ${tlFieldsN(t)} 번역을 맡는다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.` + drop;
+  return `${c.n}에 번역가로 입사했다. ${tlFieldsN(t)} 번역을 맡는다. 월급 ${fmtWon(d.sal)}.` + drop;
 }
 NEGO.translator = empNego('translator', tlStart);
-// 회사를 나온다: 번역 일은 프리랜서로 이어 간다. 프리랜서 때의 업계 평판을 되찾는다 (자리가 높았으면 그만큼은 쳐 준다)
+// 회사를 나온다: 번역 일은 프리랜서로 이어 간다. 업계 평판은 자리가 높았으면 그만큼은 쳐 준다
 function tlLeave(s, why) {
   const t = s.tracks.translator, n = t.agN;
   (t.hist = t.hist || []).push(`${n} ${TL_POS[t.tier]} (${why})`);
-  Object.assign(t, { mode: 'free', ag: null, agN: '', agT: 0, kind: '', sal: 0, salBase: 0, cEnd: null, rv: 0, job: null, rep: Math.max(t.frep || 0, t.tier * 8), frep: 0 });
+  Object.assign(t, { mode: 'free', ag: null, agN: '', agT: 0, kind: '', sal: 0, salBase: 0, rv: 0, job: null, rep: Math.max(t.rep || 0, t.tier * 8) }); rvEnd(t);
   return `${josa(n, '을를')} 나왔다. 이제 프리랜서 번역가로 일한다.`;
 }
 
@@ -143,14 +142,13 @@ CAREERS.translator = {
   },
   status(s, t) {
     if (t.st !== 'active') return t.endNote || '';
-    return t.mode === 'emp' ? `${t.agN} ${TL_POS[t.tier]} · 업무 평가 ${Math.round(t.rep)} · 월급 ${fmtWon(t.sal)}` : `프리랜서 ${TL_TIERS[t.tier]} · 업계 평판 ${Math.round(t.rep)} · 끝낸 의뢰 ${t.jobs || 0}건 · ${t.job ? `번역 중 (${t.job.left}개월 남음)` : '의뢰를 기다리는 중'}`;
+    return t.mode === 'emp' ? `${t.agN} ${TL_POS[t.tier]} · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}` : `프리랜서 ${TL_TIERS[t.tier]} · 업계 평판 ${Math.round(t.rep)} · 끝낸 의뢰 ${t.jobs || 0}건 · ${t.job ? `번역 중 (${t.job.left}개월 남음)` : '의뢰를 기다리는 중'}`;
   },
   short(s, t) { return t.mode === 'emp' ? `${t.agN} ${TL_POS[t.tier]}` : '프리랜서 번역가'; },
   seg(s, t) { return t.mode === 'emp' ? `${t.agN} 번역가` : '프리랜서 번역가'; },
   title(s, t) { return t.months || t.jobs ? tlTierN(t) : null; },
   contract(s, t) { return t.st === 'active' && t.mode === 'emp' ? `${t.agN} (번역가)` : ''; },
   emp: true,
-  cLeft(s, t) { return t.st === 'active' && t.mode === 'emp' && t.cEnd != null ? t.cEnd - t.months : null; },
   // 지금 쓰는 외국어: 맡은 의뢰의 말, 없으면 더 잘하는 쪽
   mainSk(s, t) { return t && t.job && t.job.lang ? t.job.lang : tlBest(me(s)); },
   info(s, t) {
@@ -158,7 +156,7 @@ CAREERS.translator = {
     const R = emp
       ? [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[t.kind] || '회사'})`], ['자리', TL_POS[t.tier]], ['일하는 방식', `${t.agN} 직원 (월급 · 석 달마다 평가)`], ['맡은 일', `${tlFieldsN(t)} 번역`], ['월급', fmtWon(t.sal)]]
       : [['등급', TL_TIERS[t.tier]], ['일하는 방식', '프리랜서 (의뢰마다 보수를 받는다)'], ['맡은 의뢰', j ? `${j.who} · ${j.n} · ${SKILLS[j.lang].n} · ${j.left}개월 남음 · 보수 ${fmtWon(j.fee)}` : '없음']];
-    R.push(['내 실력', tlLangs(p) || '-'], [emp ? '업무 평가' : '업계 평판', `${Math.round(t.rep)}`], ['끝낸 의뢰', `${t.jobs || 0}건`]);
+    R.push(['내 실력', tlLangs(p) || '-'], ...(emp ? rvRows('translator', t) : [['업계 평판', `${Math.round(t.rep)}`]]), ['끝낸 의뢰', `${t.jobs || 0}건`]);
     return R;
   },
   actions(s, t) {
@@ -186,7 +184,6 @@ function tlMonth(s, t) {
       t.rv = (t.rv || 0) + 1;
       if (t.rv >= 3) { t.rv = 0; tlReview(s, t); }
     }
-    if (t.rep <= 2 && !hasQ(s, 'tl_fire')) queueEv(s, 'tl_fire', 0);
     return;
   }
   const j = t.job;
@@ -201,21 +198,14 @@ function tlMonth(s, t) {
 // 회사: 석 달마다 평가. 그 회사 분야의 번역 품질이 자리 기준(tlBar)보다 높으면 성과가 쌓이고 평가가 오른다
 // 기준에 조금 못 미치면 평가가 조금씩만 내려간다 (승진한 자리가 버거워도 곧바로 쫓겨나지 않게). 크게 못 미칠 때만 많이 내려간다
 function tlReview(s, t) {
-  const p = me(s), f = U.pick(tlCoFields(t)), q = trQual(p, tlBest(p), f) + U.normal(0, TL_LUCK), bar = tlBar(t), r0 = Math.round(t.rep);
+  const p = me(s), f = U.pick(tlCoFields(t)), q = trQual(p, tlBest(p), f) + U.normal(0, TL_LUCK), bar = tlBar(t);
   const k = q >= bar + 10 ? 2 : q >= bar ? 1 : 0;
   t.pts += k; t.done = (t.done || 0) + 1;
-  t.rep = U.clamp(t.rep + (q >= bar ? U.clamp((q - bar) / 3, 0, 5) : q >= bar - 10 ? -1 : -4), 0, 100);
+  const gv = empRep(s, 'translator', t, q >= bar ? U.clamp((q - bar) / 3, 0, 5) : q >= bar - 10 ? -1 : -4);
   const word = k === 2 ? '손댈 곳이 없다는 말을 들었다' : k ? '매끄럽게 읽힌다는 말을 들었다' : q >= bar - 10 ? '어색한 곳이 있어 여러 번 고쳤다' : '오역이 나와 처음부터 다시 손봤다';
-  addRes(s, `맡은 ${TR_FIELD[f].n} 번역 평가: ${word}. (업무 평가 ${r0} → ${Math.round(t.rep)})`);
+  addRes(s, `맡은 ${TR_FIELD[f].n} 번역 평가: ${word}. (올해 실적 ${rvG(gv)})`);
   const up = tlTierUp(s, t); if (up) addLog(s, up, 'good');
 }
-E({
-  id: 'tl_fire', cat: '번역', title: '권고사직', tag: 'career',
-  cond: s => tlEmp(s),
-  text: s => '업무 평가가 바닥까지 떨어졌다. 팀장이 조용히 불러 다른 길을 알아보는 게 좋겠다고 한다.',
-  ch: () => [{ t: '짐을 정리한다', f: s => leaveEmp(s, 'translator', '권고사직') + fx(s, { stress: 8 }) }],
-});
-
 // ───── 프리랜서 의뢰 ─────
 // f 분야, by 맡기는 곳, rep 이 평판쯤부터 들어온다, m 걸리는 개월, fee 보수(만 원), dem 난이도(번역 품질이 이보다 높으면 잘 끝난다), rw 평판이 움직이는 크기, pt 잘하면 쌓이는 성과
 // 평판 순서대로 적는다 (tlOffer · tlPosts가 뒤쪽을 고른다)

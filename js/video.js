@@ -539,7 +539,7 @@ E({
   init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'acttrainer', d.ag); d.sal = empStartSal(s, 'acttrainer', ATR_SAL[AG[d.ag].tier] * 1e4, d.lead); },
   text: (s, d) => d.pass ? `${AG[d.ag].n} ${josa('연기 트레이너' + (ldHireN(s, 'acttrainer', d) === '사원' ? '' : ' ' + ldHireN(s, 'acttrainer', d)), '으로')} 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}\n\n일정에 '연기 레슨'을 넣으면 신인 배우들을 가르친다.` : `${AG[d.ag].n} 연기 트레이너 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'acttrainer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'acttrainer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '연기 트레이너 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 연기 트레이너 채용에 떨어졌다.` }],
 });
@@ -558,28 +558,27 @@ function makeActStudent(s, t) {
 }
 function startActTrainer(s, d) {
   const ag = AG[d.ag], tag = learnMe(s, 'edu', null, true), old = s.tracks.acttrainer, lead = ldJoin(s, 'acttrainer', d, d.ag);
-  const t = s.tracks.acttrainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: 'acting', months: 0, cEnd: d.months, rep: empStartRep(s, 'acttrainer', lead), lead, jr: ldJrHire(s, 'acttrainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('acttrainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
+  const t = s.tracks.acttrainer = { st: 'active', ag: d.ag, agN: ag.n, tier: ag.tier, k: 'acting', months: 0, ...rvNew(s, 'acttrainer', lead), lead, jr: ldJrHire(s, 'acttrainer') ? 1 : 0, everLead: !!old.everLead || lead, debuts: old.debuts || 0, cuts: old.cuts || 0, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('acttrainer') / 1e5) * 1e5 : d.sal, next: 6, students: [] };
   if (d.hd) t.hd = d.hd; else for (let i = 0; i < 3; i++) t.students.push(makeActStudent(s, t)); // v399
   ldMeFix(s, 'acttrainer', t); coMeetJob(s, 'acttrainer'); // v392: 들어가자마자 팀 동료를 만난다 (트레이너 · 마케터처럼 — 예전엔 다음 달)
   if (!d.hd) milestone(s, `${age(s)}세에 ${ag.n} 연기 트레이너${lead ? ' 팀장' : ''}가 되었다.`);
-  return `${ag.n} 연기 트레이너${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}. 맡은 신인은 ${t.students.map(id => s.people[id].name).join(', ')}.` + tag;
+  return `${ag.n} 연기 트레이너${lead ? ' 팀장' : ''} 일을 시작했다. 월급 ${fmtWon(d.sal)}. 맡은 신인은 ${t.students.map(id => s.people[id].name).join(', ')}.` + tag;
 }
 NEGO.acttrainer = empNego('acttrainer', startActTrainer);
 CAREERS.acttrainer = {
   n: '연기 트레이너', ic: '🎭',
   desc: '배우 소속사에서 신인 배우에게 연기를 가르친다. 가르치는 힘은 교육과 연기에서 나온다.',
   act: { n: '연기 레슨 (신인 가르치기)', ic: '🎭', g: '직업 활동', eff: [['교육', '↑↑', 1], ['연기', '↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} 연기 트레이너 ${ldRkN(t)} · 길러 낸 배우 ${t.debuts}명 · 업무 평가 ${Math.round(t.rep)} · 월급 ${fmtWon(t.sal)}`; },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} 연기 트레이너 ${ldRkN(t)} · 길러 낸 배우 ${t.debuts}명 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}`; },
   short() { return '연기 트레이너'; },
   seg(s, t) { return `${t.agN} 연기 트레이너`; },
   title(s, t) { return t.debuts ? '배우를 길러 낸 연기 트레이너' : '연기 트레이너'; },
   contract(s, t) { return t.st === 'active' ? `${t.agN} (연기 트레이너)` : ''; },
   emp: true,
-  cLeft(s, t) { return t.st === 'active' && t.cEnd != null ? t.cEnd - t.months : null; },
   mainSk() { return 'edu'; },
   info(s, t) {
     const p = me(s), sts = t.students.map(id => s.people[id]).filter(Boolean);
-    return [['회사', `${t.agN} (${TIER_N[t.tier]} 배우 소속사) · 연기 트레이너`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `연기 ${lvi(p, 'acting')} · 교육 ${lvi(p, 'edu')}`], ['업무 평가', `${Math.round(t.rep)}`], ['길러 낸 배우', `${t.debuts}명${t.cuts ? ` · 내보낸 신인 ${t.cuts}명` : ''}`],
+    return [['회사', `${t.agN} (${TIER_N[t.tier]} 배우 소속사) · 연기 트레이너`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `연기 ${lvi(p, 'acting')} · 교육 ${lvi(p, 'edu')}`], ...rvRows('acttrainer', t), ['길러 낸 배우', `${t.debuts}명${t.cuts ? ` · 내보낸 신인 ${t.cuts}명` : ''}`],
       { h: `맡은 신인 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${gN(x)} · ${pAge(s, x)}세 · 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))} · ${relWord(x)}` })) }];
   },
   actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'acttrainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
@@ -596,7 +595,7 @@ CAREERS.acttrainer = {
       const sk = x.sk.acting;
       if (n && sk && sk.pot - sk.lv < 3 && sk.pot < 100 && U.chance(0.03 + teachLv(p, 'acting') / 1000)) sk.pot += 1;
     }
-    if (!n) empRep(s, 'acttrainer', t, -0.5);
+    if (!n && !matRest(s)) empRep(s, 'acttrainer', t, -0.5);
     t.next--;
     if (t.next <= 0 && !hasQ(s, 'atr_eval')) { t.next = 6; queueEv(s, 'atr_eval', 0); }
   },
@@ -620,37 +619,35 @@ E({
       if (d.cut.length || !(old || (stuck && U.chance(0.7)))) continue;
       const maxed = trMaxed(x, 'acting');
       t.students = t.students.filter(y => y !== id).concat(makeActStudent(s, t));
-      const pen = Math.round(5 * (t.lead ? LEAD_MULT : 1));
-      if (!maxed) { d.lc = empRep(s, 'acttrainer', t, -5) || d.lc; t.cuts = (t.cuts || 0) + 1; }
+      let pen = 0; if (!maxed) { pen = empRep(s, 'acttrainer', t, -5); t.cuts = (t.cuts || 0) + 1; }
       x.job = '배우 지망생'; bond(s, x, -6);
       d.cut.push({ id, maxed, pen, why: old ? '신인으로 키우기엔 나이가 찼다' : '반년 동안 실력이 거의 늘지 않았다', nw: t.students[t.students.length - 1] });
     }
-    if (d.good) { const g = Math.min(2, d.good); d.gain = Math.round(g * (t.lead ? LEAD_MULT : 1) * 10) / 10; d.lc = empRep(s, 'acttrainer', t, g) || d.lc; }
-    else if (t.lead) { d.leadPen = Math.round(3 * LEAD_MULT); d.lc = empRep(s, 'acttrainer', t, -3) || d.lc; }
+    if (d.good) d.gain = empRep(s, 'acttrainer', t, Math.min(2, d.good));
+    else if (t.lead) d.leadPen = empRep(s, 'acttrainer', t, -3);
     if (t.students.length < trCap(t)) { d.added = makeActStudent(s, t); t.students.push(d.added); }
     d.ids = t.students.filter(id => s.people[id]);
-    if (typeof liveEvalSpec === 'function') { d.live = liveEvalSpec(s, d, { act: true, t: t.agN || '', g: '연기', key: !t.evN || d.cut.length > 0 || !!d.lc }); t.evN = (t.evN || 0) + 1; }
+    if (typeof liveEvalSpec === 'function') { d.live = liveEvalSpec(s, d, { act: true, t: t.agN || '', g: '연기', key: !t.evN || d.cut.length > 0 }); t.evN = (t.evN || 0) + 1; }
   },
   text(s, d) {
     const t = s.tracks.acttrainer, p = me(s);
     const who = x => `${x.name}(${gN(x)} · ${pAge(s, x)}세)`;
-    const cutTxt = d.cut.map(c => { const x = s.people[c.id], n = s.people[c.nw]; return `회사가 ${josa(who(x), '을를')} 내보냈다. ${c.why}는 이유다. ` + (c.maxed ? '가진 재능은 다 끌어냈다는 평이라 내 평가는 그대로다.' : `제대로 키우지 못했다는 평을 받았다. (평가 -${c.pen || 5})`) + `\n→ 새 신인 ${josa(who(n), '이가')} 들어왔다.`; }).join('\n\n');
-    const goodTxt = d.good ? `\n\n반년 사이 실력이 부쩍 는 신인이 ${d.good}명이다. (평가 +${d.gain})` : d.leadPen ? `\n\n팀장인데 반년 동안 실력이 부쩍 는 신인이 한 명도 없다는 말을 들었다. (평가 -${d.leadPen})` : '';
+    const cutTxt = d.cut.map(c => { const x = s.people[c.id], n = s.people[c.nw]; return `회사가 ${josa(who(x), '을를')} 내보냈다. ${c.why}는 이유다. ` + (c.maxed ? '가진 재능은 다 끌어냈다는 평이라 올해 실적은 그대로다.' : `제대로 키우지 못했다는 평을 받았다. (올해 실적 ${rvG(c.pen)})`) + `\n→ 새 신인 ${josa(who(n), '이가')} 들어왔다.`; }).join('\n\n');
+    const goodTxt = d.good ? `\n\n반년 사이 실력이 부쩍 는 신인이 ${d.good}명이다. (올해 실적 ${rvG(d.gain)})` : d.leadPen ? `\n\n팀장인데 반년 동안 실력이 부쩍 는 신인이 한 명도 없다는 말을 들었다. (올해 실적 ${rvG(d.leadPen)})` : '';
     const addTxt = d.added && s.people[d.added] ? `\n\n회사가 신인을 한 명 더 맡겼다. ${josa(who(s.people[d.added]), '이가')} 들어왔다. (지금 ${d.ids.length}명)` : '';
-    const leadTxt = d.lc === 'down' ? '\n\n평가가 떨어져 팀장 자리에서 내려왔다. 월급도 줄었다.' : '';
     const lines = d.ids.map(id => { const x = s.people[id]; return `· ${who(x)} 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))} · ${relWord(x)}`; }).join('\n');
-    return `${t.agN} 반기 평가 날이다.${cutTxt ? '\n\n' + cutTxt : ''}${goodTxt}${addTxt}${leadTxt}\n\n지금 맡은 신인들:\n${lines}\n\n한 명을 작품 오디션에 추천할 수 있다. 실력이 모자라면 붙지 못한다. 지금 내 평가 ${Math.round(t.rep)}.`;
+    return `${t.agN} 반기 평가 날이다.${cutTxt ? '\n\n' + cutTxt : ''}${goodTxt}${addTxt}\n\n지금 맡은 신인들:\n${lines}\n\n한 명을 작품 오디션에 추천할 수 있다. 실력이 모자라면 붙지 못한다.`;
   },
   ch(s, d) {
     const t = s.tracks.acttrainer;
-    return d.ids.map(id => { const x = s.people[id]; const pp = U.clamp(U.sig((lv(x, 'acting') - d.thr - 4) / 5) * 0.75 + t.rep / 500, 0.03, 0.85); return { t: `${josa(`${x.name}(${gN(x)})`, '을를')} 추천한다`, h: `연기 ${lvi(x, 'acting')}레벨 · 붙을 가능성 ${fmtPct(pp)}`, f: s => {
-      if (!U.chance(pp)) { const lc = empRep(s, 'acttrainer', t, -2); bond(s, x, -3); return `${josa(x.name, '을를')} 추천했지만 오디션에서 떨어졌다.${lc === 'down' ? ' 평가가 떨어져 팀장 자리에서 내려왔다.' : ''}`; }
-      t.debuts++; const lc = empRep(s, 'acttrainer', t, 8); earn(s, t.sal, '캐스팅 성과급');
+    return d.ids.map(id => { const x = s.people[id]; const pp = U.clamp(U.sig((lv(x, 'acting') - d.thr - 4) / 5) * 0.75 + rvP(t) / 500, 0.03, 0.85); return { t: `${josa(`${x.name}(${gN(x)})`, '을를')} 추천한다`, h: `연기 ${lvi(x, 'acting')}레벨 · 붙을 가능성 ${fmtPct(pp)}`, f: s => {
+      if (!U.chance(pp)) { const g = empRep(s, 'acttrainer', t, -2); bond(s, x, -3); return `${josa(x.name, '을를')} 추천했지만 오디션에서 떨어졌다. (올해 실적 ${rvG(g)})`; }
+      t.debuts++; const gv = empRep(s, 'acttrainer', t, 8); earn(s, t.sal, '캐스팅 성과급');
       x.job = '배우'; bond(s, x, 12); x.fame = U.int(2000, 30000);
       const nw = s.people[makeActStudent(s, t)];
       t.students = t.students.filter(y => y !== id).concat(nw.id);
       if (t.debuts === 1) milestone(s, `${age(s)}세에 가르친 신인 ${josa(x.name, '이가')} 처음으로 작품에 캐스팅됐다.`);
-      return `내가 가르친 ${josa(x.name, '이가')} ${U.pick(['드라마', '영화', 'OTT 시리즈'])} 조연에 캐스팅됐다! 새 신인 ${josa(nw.name, '이가')} 들어왔다.` + fx(s, { stress: -6 });
+      return `내가 가르친 ${josa(x.name, '이가')} ${U.pick(['드라마', '영화', 'OTT 시리즈'])} 조연에 캐스팅됐다! 새 신인 ${josa(nw.name, '이가')} 들어왔다. (올해 실적 ${rvG(gv)})` + fx(s, { stress: -6 });
     } }; }).concat([{ t: '이번엔 아무도 추천하지 않는다', f: () => '이번 평가에서는 추천하지 않았다.' }]);
   },
 });
@@ -1209,18 +1206,18 @@ CAREERS.editor = {
   n: '편집자', ic: '🎞️',
   desc: '스트리머·제작사의 영상을 편집한다. 혼자 일감을 받거나, 방송인 한 명의 전담 편집자가 되거나, 영상 제작사 편집팀에 들어간다. 편집이 가장 중요하다.',
   act: { n: '영상 편집 작업', ic: '🎞️', g: '직업 활동', eff: [['영상 편집', '↑↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { if (t.st !== 'active') return t.endNote || ''; if (t.mode === 'ded') return `「${t.cr.ch}」 전담 편집자 · 구독자 ${fmtFans(t.cr.subs)} · 월급 ${fmtWon(t.sal)}${t.cr.st === 'down' ? ' · 방송 중단' : ''}`; return t.mode === 'emp' ? `${t.agN} 편집팀 ${ldRkN(t)} · 평가 ${Math.round(t.rep)} · 월급 ${fmtWon(t.sal)}` : `프리랜서 편집자 · 맡은 작업 ${t.jobs}건 · 업계 평판 ${Math.round(t.rep)}${t.job ? ' · 작업 중' : ''}`; },
+  status(s, t) { if (t.st !== 'active') return t.endNote || ''; if (t.mode === 'ded') return `「${t.cr.ch}」 전담 편집자 · 구독자 ${fmtFans(t.cr.subs)} · 월급 ${fmtWon(t.sal)}${t.cr.st === 'down' ? ' · 방송 중단' : ''}`; return t.mode === 'emp' ? `${t.agN} 편집팀 ${ldRkN(t)} · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}` : `프리랜서 편집자 · 맡은 작업 ${t.jobs}건 · 업계 평판 ${Math.round(t.rep)}${t.job ? ' · 작업 중' : ''}`; },
   short(s, t) { return t.mode === 'emp' ? `${t.agN} 편집자` : t.mode === 'ded' ? `「${t.cr.ch}」 전담 편집자` : '프리랜서 편집자'; },
   seg(s, t) { return t.mode === 'emp' ? `${t.agN} 편집팀` : t.mode === 'ded' ? `「${t.cr.ch}」 전담 편집자` : '프리랜서 편집자'; },
   title(s, t) { return t.jobs || t.months ? (t.rep >= 60 ? '이름난 편집자' : '편집자') : null; },
   contract(s, t) { return t.st !== 'active' ? '' : t.mode === 'emp' ? `${t.agN} (편집자)` : t.mode === 'ded' ? `「${t.cr.ch}」 (전담 편집)` : ''; },
   emp: true,
-  cLeft(s, t) { return t.st !== 'active' ? null : t.mode === 'emp' && t.cEnd != null ? t.cEnd - t.months : t.mode === 'ded' ? t.dedEnd - t.months : null; },
+  cLeft(s, t) { return t.st !== 'active' ? null : t.mode === 'ded' ? t.dedEnd - t.months : null; },
   mainSk() { return 'edit'; },
   info(s, t) {
     const p = me(s), cr = t.cr, c = cr && s.people[cr.id];
     const how = t.mode === 'emp' ? ['회사', `${t.agN}${t.mcn ? ` (${TIER_N[mcnTierOf(s, t.mcn)]} MCN)` : ''} 편집팀 ${ldRkN(t)} · 월급 ${fmtWon(t.sal)}`] : t.mode === 'ded' ? ['전담 방송인', `${cr.vt ? '버튜버' : '스트리머'} ${c ? c.name : ''} · 「${cr.ch}」 · ${cr.cat} · 구독자 ${fmtFans(cr.subs)}`] : ['일하는 방식', '프리랜서 (일감은 일정에 편집 작업을 넣으면 들어온다)'];
-    const R = [how, ['내 실력', ['edit', 'direct'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], [t.mode === 'emp' ? '업무 평가' : '업계 평판', `${Math.round(t.rep)}`], ['맡은 작업', `${t.jobs}건`]];
+    const R = [how, ['내 실력', ['edit', 'direct'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ...(t.mode === 'emp' ? rvRows('editor', t) : []), ['업계 평판', `${Math.round(t.rep)}`], ['맡은 작업', `${t.jobs}건`]];
     if (t.mode === 'ded') R.splice(1, 0, ['월급', `${fmtWon(t.sal)}${cr.st === 'down' ? ' (방송이 멈춰 일감이 거의 없다)' : ''}`]);
     R.push({ h: '편집 숙련도', bars: emBars(s) });
     if (t.mode === 'free') R.push(['하는 일', t.job ? `${t.job.who} · ${t.job.n} · ${EDIT_WAYS[t.job.way || 0].n.split(' ')[0]} · ${Math.max(1, t.job.end - s.t)}개월 남음` : '없음'], ['단골', (t.regs || []).map(r => r.who).join(' · ') || '없음']);
@@ -1239,19 +1236,20 @@ CAREERS.editor = {
     if (t.mode === 'emp') {
       empMonth(s, 'editor', t);
       earn(s, t.sal, '월급', 'editor');
+      if (!n && matRest(s)) return;
       if (!n) { t.idle = (t.idle || 0) + 1; if (t.idle >= 4) { t.idle = 0; empRep(s, 'editor', t, -8); addLog(s, '편집팀에서 요즘 맡은 작업이 밀린다는 말을 들었다.', 'career'); } return; }
       t.idle = 0;
       practice(s, p, 'edit', 1.3 * n); useSkill(s, p, 'direct', 0.2 * n); addStress(s, 2);
       // 석 달마다 맡은 프로그램 편집 반응이 나온다
       // 석 달마다 평가: 편집 품질이 기준보다 높으면 오르고 낮으면 떨어진다. 기준은 회사가 클수록 높다 (소형 45, 중형 50, 대형 55, 팀장이면 +7)
       if (t.months % 3 === 0) {
-        const mk = t.mcn ? 'yt' : U.pick(['show', 'drama', 'film']), q = editQ(s, mk), bar = EDIT_BAR[t.tier || 2] + (t.lead ? 7 : 0), r0 = Math.round(t.rep);
+        const mk = t.mcn ? 'yt' : U.pick(['show', 'drama', 'film']), q = editQ(s, mk), bar = EDIT_BAR[t.tier || 2] + (t.lead ? 7 : 0);
         emGain(s, mk, 3);
-        t.jobs++; empRep(s, 'editor', t, (q - bar) / 3);
+        t.jobs++; const gv = empRep(s, 'editor', t, (q - bar) / 3);
         if (t.mcn && AG[t.mcn]) mcnGrow(s, t.mcn, U.clamp((q - bar) / 8, 0, 1.5) * (t.lead ? 1.5 : 1));
         const word = q >= bar + 12 ? `${t.mcn ? '크리에이터가' : '연출팀이'} 극찬했다` : q >= bar + 4 ? '좋다는 평' : q >= bar - 4 ? '무난하다는 평' : q >= bar - 12 ? '아쉽다는 평' : '다시 손보라는 말을 들었다';
         const ttl = t.mcn ? `${t.agN} 소속 채널 영상` : tvShowTitle();
-        addRes(s, `맡은 ${t.mcn ? '소속 채널 영상' : EM_N[mk]} 편집 반응: ${word}. (업무 평가 ${r0} → ${Math.round(t.rep)})`);
+        addRes(s, `맡은 ${t.mcn ? '소속 채널 영상' : EM_N[mk]} 편집 반응: ${word}. (올해 실적 ${rvG(gv)})`);
         // 12-3 보는 쪽: 내가 편집한 영상의 반응은 라이브온에서
         if (typeof plioSpec === 'function') s.log[s.log.length - 1].pl = plioSpec({ k: mk === 'yt' ? 'vlog' : mk === 'show' ? 'show' : 'drama', t: t.mcn ? ttl : `「${ttl}」 클립`, ch: t.agN, me: '', sc: U.clamp(55 + (q - bar) * 2, 5, 98) });
         addWork(s, { type: '영상 편집', title: ttl, by: t.agN, sc: Math.round(q + 10), note: q >= bar + 4 ? '호평' : q >= bar - 4 ? '무난' : '아쉬움' });
@@ -1267,10 +1265,10 @@ CAREERS.editor = {
   },
 };
 // 회사를 나온다 (퇴사 · 재계약 안 됨): 프리랜서로 이어 간다 (v391 — 한 길로)
-function edLeave(s, why) { const t = s.tracks.editor, n = t.agN; t.hist = (t.hist || []).concat(`${n} 편집팀 (${why})`); t.mode = 'free'; t.agN = ''; t.lead = false; delete t.hd; t.mcn = null; t.cEnd = null; t.sal = 0; return `${josa(n, '을를')} 그만두고 프리랜서로 돌아갔다.`; }
+function edLeave(s, why) { const t = s.tracks.editor, n = t.agN; t.hist = (t.hist || []).concat(`${n} 편집팀 (${why})`); t.mode = 'free'; t.agN = ''; t.lead = false; delete t.hd; t.mcn = null; t.sal = 0; rvEnd(t); return `${josa(n, '을를')} 그만두고 프리랜서로 돌아갔다.`; }
 function startEditor(s, o = {}) {
   const old = s.tracks.editor;
-  s.tracks.editor = Object.assign({ st: 'active', mode: 'free', months: 0, rep: old.rep || 0, jobs: old.jobs || 0, hist: old.hist || [] }, o);
+  s.tracks.editor = Object.assign({ st: 'active', mode: 'free', months: 0, rep: old.rep || 0, ev: old.ev, jobs: old.jobs || 0, hist: old.hist || [] }, o);
   if (!old.months) milestone(s, `${age(s)}세에 영상 편집자 일을 시작했다.`);
 }
 JOB_APPLY.push({
@@ -1296,16 +1294,16 @@ E({
   init(s, d) { d.pass = U.chance(d.p); d.lead = d.pass && ldHired(s, 'editor'); d.sal = empStartSal(s, 'editor', EDIT_SAL[d.tier] * 1e4, d.lead); },
   text: (s, d) => d.pass ? `${d.co} 편집팀에 ${ldAs(ldHireN(s, 'editor', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${d.co} 편집팀 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
-    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'editor', agN: d.co, mcn: d.mcn || null, tier: d.tier, sal: d.sal, lead: d.lead, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
+    { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'editor', agN: d.co, mcn: d.mcn || null, tier: d.tier, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
     { t: '거절한다', f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.co} 편집팀 채용에 떨어졌다.` }],
 });
 NEGO.editor = empNego('editor', (s, d) => {
   const old = s.tracks.editor, lead = ldJoin(s, 'editor', d);
-  startEditor(s, { mode: 'emp', agN: d.agN, mcn: d.mcn || null, tier: d.tier, cEnd: d.months, rep: empStartRep(s, 'editor', lead), lead, jr: ldJrHire(s, 'editor') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('editor') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
+  startEditor(s, { mode: 'emp', agN: d.agN, mcn: d.mcn || null, tier: d.tier, ...rvNew(s, 'editor', lead), lead, jr: ldJrHire(s, 'editor') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('editor') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
   if (d.hd) s.tracks.editor.hd = d.hd; else milestone(s, `${age(s)}세에 ${d.agN} 편집팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`); // v399
   coMeetJob(s, 'editor');
-  return `${d.agN} 편집팀에 ${ldAs(ldRkN(s.tracks.editor))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
+  return `${d.agN} 편집팀에 ${ldAs(ldRkN(s.tracks.editor))}입사했다. 월급 ${fmtWon(d.sal)}.`;
 });
 // 프리랜서 일감: 두 곳 중 하나를 맡는다. 평판이 오를수록 큰 일감이 들어온다
 // 평판이 낮아 받을 수 있는 종류가 하나뿐이면 같은 종류를 두 곳에서 받는다

@@ -67,27 +67,26 @@ function animScore(s, g) { const p = me(s), t = p.tal; return jobMix([[lv(p, 'ar
 function animApply(s) { return animScore(s) + empExpBonus(s, 'animator') + ANIM_POW[(s.tracks.animator || {}).tier || 0] * 2; }
 function anStart(s, o = {}) {
   const old = s.tracks.animator;
-  s.tracks.animator = Object.assign({ st: 'active', mode: 'free', months: 0, tier: old.tier || 0, pts: old.pts || 0, jobs: old.jobs || 0, everLead: !!old.everLead, hist: old.hist || [] }, o);
+  s.tracks.animator = Object.assign({ st: 'active', mode: 'free', months: 0, ev: old.ev, tier: old.tier || 0, pts: old.pts || 0, jobs: old.jobs || 0, everLead: !!old.everLead, hist: old.hist || [] }, o);
   if (!old.jobs && !(old.hist || []).length) milestone(s, `${age(s)}세에 애니메이터 일을 시작했다.`);
 }
 // 회사를 나오면 프리랜서로 돌아간다 (직원 계약 공통 코드 leaveEmp가 부른다)
-function anLeave(s, why) { const t = s.tracks.animator, n = t.agN; t.hist.push(`${n} 작화팀 (${why})`); t.mode = 'free'; t.lead = false; delete t.hd; t.cEnd = null; t.sal = 0; t.agN = ''; return `${josa(n, '을를')} 나왔다. 이제 프리랜서로 일한다.`; }
+function anLeave(s, why) { const t = s.tracks.animator, n = t.agN; t.hist.push(`${n} 작화팀 (${why})`); t.mode = 'free'; t.lead = false; delete t.hd; t.sal = 0; t.agN = ''; rvEnd(t); return `${josa(n, '을를')} 나왔다. 이제 프리랜서로 일한다.`; }
 function anTierUp(s, t) { return aniTierUp(s, t, ANIM_UP, ANIM_TIERS); }
 CAREERS.animator = {
   n: '애니메이터', ic: '✏️',
   desc: '애니메이션의 그림을 그린다. 동화부터 시작해 원화, 작화감독으로 올라간다. 애니 제작사 작화팀에 들어가거나 프리랜서로 일한다. 그림 특기가 가장 중요하다.',
   act: { n: '작화 작업', ic: '✏️', g: '직업 활동', eff: [['그림', '↑↑', 1], ['스트레스', '↑', 0]] },
-  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${ANIM_TIERS[t.tier]} · ${t.mode === 'emp' ? `${t.agN} 작화팀 ${ldRkN(t)} · 평가 ${Math.round(t.rep)}` : '프리랜서'} · 작업 ${t.jobs}건`; },
+  status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${ANIM_TIERS[t.tier]} · ${t.mode === 'emp' ? `${t.agN} 작화팀 ${ldRkN(t)} · 업무 평가 ${Math.round(rvEv(t))}` : '프리랜서'} · 작업 ${t.jobs}건`; },
   short(s, t) { return t.mode === 'emp' ? `${t.agN} 애니메이터` : '애니메이터'; },
   seg(s, t) { return t.mode === 'emp' ? `${t.agN} 작화팀` : '프리랜서 애니메이터'; },
   title(s, t) { return t.jobs ? ANIM_TIERS[t.tier] : null; },
   contract(s, t) { return t.st === 'active' && t.mode === 'emp' ? `${t.agN} (작화팀)` : ''; },
   emp: true,
-  cLeft(s, t) { return t.st === 'active' && t.mode === 'emp' && t.cEnd != null ? t.cEnd - t.months : null; },
   mainSk() { return 'art'; },
   info(s, t) {
     const R = [['일하는 곳', t.mode === 'emp' ? `${t.agN} (${TIER_N[t.coTier || 1]} 애니 제작사) 작화팀 ${ldRkN(t)} · 월급 ${fmtWon(t.sal)}` : '프리랜서 (일감마다 작화비)'], ['등급', ANIM_TIERS[t.tier]], ['한 일', `${t.jobs}건`]];
-    if (t.mode === 'emp') R.push(['업무 평가', `${Math.round(t.rep)}`]);
+    if (t.mode === 'emp') R.push(...rvRows('animator', t));
     R.push({ h: '작화 장르 숙련도', bars: aniMBars(s, 'anm') });
     return R;
   },
@@ -118,13 +117,13 @@ CAREERS.animator = {
 };
 // 회사 작화팀: 석 달마다 맡은 작화의 반응이 나와 평가가 오르내린다. 잘하면 등급 점수도 쌓인다
 function anEval(s, t) {
-  const g = aniGenre(s), q = animScore(s, g) + ANIM_POW[t.tier] * 2 + U.normal(0, 6), bar = ANIM_BAR[t.coTier || 2] + (t.lead ? 7 : 0), r0 = Math.round(t.rep);
-  aniMGain(s, 'anm', g, 3); t.jobs++; empRep(s, 'animator', t, (q - bar) / 3);
+  const g = aniGenre(s), q = animScore(s, g) + ANIM_POW[t.tier] * 2 + U.normal(0, 6), bar = ANIM_BAR[t.coTier || 2] + (t.lead ? 7 : 0);
+  aniMGain(s, 'anm', g, 3); t.jobs++; const gv = empRep(s, 'animator', t, (q - bar) / 3);
   if (q >= bar + 4) t.pts += 1 + (t.lead ? 1 : 0);
   const up = anTierUp(s, t);
   const word = q >= bar + 12 ? '감독이 극찬했다' : q >= bar + 4 ? '좋다는 평' : q >= bar - 4 ? '무난하다는 평' : q >= bar - 12 ? '아쉽다는 평' : '다시 그리라는 말을 들었다';
   addWork(s, { type: '작화', title: animeTitle(g), by: t.agN, sc: Math.round(q + 10), note: `${g} · ${q >= bar + 4 ? '호평' : q >= bar - 4 ? '무난' : '아쉬움'}` });
-  addRes(s, `맡은 ${g} 애니 작화 반응: ${word}. (업무 평가 ${r0} → ${Math.round(t.rep)})${up ? ' ' + up : ''}`);
+  addRes(s, `맡은 ${g} 애니 작화 반응: ${word}. (올해 실적 ${rvG(gv)})${up ? ' ' + up : ''}`);
   adirDebutMaybe(s);
 }
 JOB_APPLY.push({
@@ -166,10 +165,10 @@ E({
 });
 NEGO.animator = empNego('animator', (s, d) => {
   const old = s.tracks.animator, lead = ldJoin(s, 'animator', d);
-  anStart(s, { mode: 'emp', agN: d.agN, coTier: d.tier, cEnd: d.months, rep: empStartRep(s, 'animator', lead), lead, jr: ldJrHire(s, 'animator') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('animator') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
+  anStart(s, { mode: 'emp', agN: d.agN, coTier: d.tier, ...rvNew(s, 'animator', lead), lead, jr: ldJrHire(s, 'animator') ? 1 : 0, everLead: !!old.everLead || lead, sal: d.sal, salBase: d.sal, salBase0: lead ? Math.round(d.sal / leadRaise('animator') / 1e5) * 1e5 : d.sal, idle: 0, months: 0 });
   if (d.hd) s.tracks.animator.hd = d.hd; else milestone(s, `${age(s)}세에 ${d.agN} 작화팀에 ${lead ? '팀장으로 ' : ''}들어갔다.`); // v399
   coMeetJob(s, 'animator');
-  return `${d.agN} 작화팀에 ${ldAs(ldRkN(s.tracks.animator))}입사했다. 월급 ${fmtWon(d.sal)} · 계약 ${yrs(d.months)}.`;
+  return `${d.agN} 작화팀에 ${ldAs(ldRkN(s.tracks.animator))}입사했다. 월급 ${fmtWon(d.sal)}.`;
 });
 // 프리랜서 일감: 두세 곳 중 하나를 맡는다. 등급이 오를수록 큰 일이 들어온다
 function anClient(s, j) { return j.by === 'ad' ? U.pick(BRANDS).n : j.by === 'game' ? U.pick(BRANDS.filter(b => b.cat === '게임')).n : U.pick(ANIME_COS.filter(x => !x.off && x.tier <= 1 + Math.ceil(j.min / 2))).n; } // v354: 빈 자리 빼고
