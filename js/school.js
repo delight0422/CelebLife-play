@@ -190,7 +190,7 @@ function schMonth(s) {
   if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용 시험을 건너뛴다', e); } } // v410 (teacher.js — 결과 창 tc_ex_res가 먼저 뜨면 거기서)
   if (m === 6 || m === 11) { try { schExam(s); tcNewsEx(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
   if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); tcNewsSh(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
-  if (m === 1 && s.w.tcv) { try { tcEval(s); tcNewsEv(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에
+  if (m === 1 && s.w.tcv) { try { tcFamY(s); tcEval(s); tcNewsEv(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에
   if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; if (m === 1) { tcNewsGr(s); tcGradMe(s); } } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; if (m === 1) tcScoutMe(s); } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
@@ -203,6 +203,7 @@ function schMonth(s) {
   for (let i = 0; i < SCH_CT.length; i++) if (SCH_CT[i].m === m) { try { schContest(s, i); tcNewsCt(s, i); } catch (e) { console.warn('[학교] 대회를 건너뛴다', SCH_CT[i].n, e); } }
   //   v412: 학생 사건 (stuev.js) — 플레이어의 사건을 먼저 잡고, 세계 선생님은 나머지 학생과
   if (s.w.tcv) { try { const o = tcMeEv(s); tcWorldAdm(s, o); tcWorldEv(s, o); } catch (e) { console.warn('[학교] 학생 사건을 건너뛴다', e); } }
+  try { tcFamM(s); tcAlMonth(s); } catch (e) { console.warn('[학교] 옛 제자 소식을 건너뛴다', e); } // v414 (tcalum.js — 학교를 떠난 뒤에도)
 }
 // 그 학교 선생님들 (과목마다 — 기록 목록). 검색 창 · 봇이 본다
 function schTeachers(s, sc) { const o = {}; for (const k in sc.T) o[k] = sc.T[k].concat(sc.gt && sc.gt[1] === k ? [sc.gt[0]] : []).map(i => tcR(s, i)).filter(Boolean); return o; } // v411: 기간제 · 플레이어도

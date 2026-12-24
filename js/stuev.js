@@ -447,8 +447,8 @@ function tcGradMe(s) {
 // 사건으로 쌓은 관계 → 옛 제자 (v414가 본다): 졸업한 학생 (y 그해 — 없으면 학교를 떠나는 것이라 모두)
 function tcAlKeep(s, y) {
   const t = s.tracks.teacher; if (!t.rel) return; const H = new Set(tcHrStu(s).map(e => e[1])), P = new Map(s.tp.L.map(r => [r.id, r]));
-  for (const id in t.rel) { const r = P.get(id) || s.w.P[id] || s.people[id], h = r && r.hs; if (h && y != null && h[2] > y - 3) continue; if (h) { const v = Math.round(tcRel(s, r, H.has(id), true)); if (v >= TCE.al[0]) (t.al = t.al || {})[id] = v; } delete t.rel[id]; }
-  if (t.al) { const K = Object.keys(t.al); if (K.length > TCE.al[1]) for (const id of K.sort((a, b) => t.al[a] - t.al[b]).slice(0, K.length - TCE.al[1])) delete t.al[id]; }
+  for (const id in t.rel) { const r = P.get(id) || s.w.P[id] || s.people[id], h = r && r.hs; if (h && y != null && h[2] > y - 3) continue; if (h) { const v = Math.round(tcRel(s, r, H.has(id), true)); if (v >= TCE.al[0]) tcAlPut(s, r, v, H.has(id)); } delete t.rel[id]; }
+  tcAlCut(s);
 }
 // 학생 표의 '지금' 칸
 function tcStuNow(s, r) { return [r.ag && AG[r.ag] ? '연습생' : '', r.hs[3] ? `${r.hs[3] === 2 ? '전액' : '반액'} 장학금` : '', tcSlump(s, r) ? '슬럼프' : ''].filter(Boolean).join(' · '); }

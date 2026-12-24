@@ -3474,19 +3474,19 @@ function incomeTable(title, y, px) {
 // 경력: 예전에 했던 일 (지금 하는 일은 빼고, 최근 것부터)
 function yrsMo(m) { const y = Math.floor(m / 12), mo = m % 12; return y && mo ? `${y}년 ${mo}개월` : y ? `${y}년` : `${Math.max(1, mo)}개월`; }
 function careerTab(s) {
-  const L = (s.careerLog || []).slice().reverse();
-  if (!L.length) return `<div class="empty">아직 끝난 일이 없다. 그만두거나 계약이 끝난 일이 여기에 남는다.</div>`;
+  const L = (s.careerLog || []).slice().reverse(), al = !tcOn(s) && tcAlList(s).length ? `<div class="sec-h">🎓 제자</div>` + tcAlHTML(s) : ''; // v414: 학교를 떠난 뒤의 제자 목록 (tcalum.js)
+  if (!L.length) return `<div class="empty">아직 끝난 일이 없다. 그만두거나 계약이 끝난 일이 여기에 남는다.</div>` + al;
   return `<table class="list"><tr><th>나이</th><th>한 일</th><th>기간</th><th>끝난 까닭</th></tr>` + L.map(c => {
     const dated = c.from != null && c.to != null;
     return `<tr><td style="white-space:nowrap">${dated ? `${Math.floor(c.from / 12)}~${Math.floor(c.to / 12)}세` : '<span class="hint">예전</span>'}</td><td>${c.ic || ''} ${U.esc(c.n)}</td><td style="white-space:nowrap">${dated ? yrsMo(c.to - c.from) : '-'}</td><td>${U.esc(c.end || (dated ? '' : '-'))}</td></tr>`;
-  }).join('') + `</table>`;
+  }).join('') + `</table>` + al;
 }
 // 직업 창: 직업 활동 박스의 직업 배너(또는 프로필 창의 직업)를 누르면 뜬다
 // 맨 위 그 분야의 유행 → 현황 → 할 일(일정의 직업 활동 칸에서 하는 일) → 그 직업 정보(등급·숙련도·내 실력·계약) → 할 수 있는 일
 // 직업 창 (UI 개편 시안): 행동 · 지원 · 정보 · 소속 탭 (v234: 행동 탭이 맨 앞이고, 창을 열면 행동 탭부터 보인다. v243: 업계 인물 탭은 인간관계 창으로 옮김)
 // v238: '지원' 탭 — 그 직업이 주인인 한 번 하는 지원(game.js AA_OWN)이 있을 때만 보인다. 행동 탭에는 매달 하는 일만 (사용자 규칙)
 // 직업마다 정보 줄(c.info)을 이름으로 나눈다: 회사 · 그룹 · 팀에 대한 줄은 소속, 나에 대한 줄은 정보
-const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stu', '🧑‍🎓 학생'], ['stk', '🎵 곡 창고'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
+const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stu', '🧑‍🎓 학생'], ['al', '🎓 제자'], ['stk', '🎵 곡 창고'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
 const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨셉', '대표 컨셉', '팬덤', '기수 안 순위', '동기', '선배', '최근 평가'];
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
@@ -3535,7 +3535,7 @@ function panelJob() {
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
-  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcVpMe(s)) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
+  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcVpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
   //   v350: 제목은 그 일에서 쓰는 이름 (활동명이 있으면 활동명) + 작은 글씨로 직업 이름 (사용자 2026-12-13 — 모든 직업)
   let h = back + `<h2>${jobIc(id)} ${U.esc(actName(s, id))}<small class="jt-job">${U.esc(jobName(id))}</small></h2>`;
   if (JOB_FIELD[id]) h += trendRowHTML(s, JOB_FIELD[id]);
@@ -3548,6 +3548,7 @@ function panelJob() {
   const cu = tab === 'org' ? cuMeRow(s, id) : '';
   if (tab === 'org') return h + (co.length ? (cu ? infoTable(co.filter(r => Array.isArray(r))) + cu + infoTable(co.filter(r => !Array.isArray(r))) : infoTable(co)) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`) + cbHdRow(s, id) + pvHdRow(s, id) + (id === 'teacher' ? tcOrgHTML(s) : ''); // v396: 본부장의 활동 계획표 · v397: 활동 방침
   if (tab === 'stu') return h + tcStuHTML(s); // v411 (teacher.js)
+  if (tab === 'al') return h + tcAlHTML(s); // v414 (tcalum.js)
   if (tab === 'stk') return h + jobStkTab(s);
   if (tab === 'car') return h + (id === 'anr' ? jobAnrCar(s) : jobCarTab(s, id));
   const isM = r => Array.isArray(r) && MONEY_ROWS.includes(r[0]), isB = r => !Array.isArray(r) && r.bars;

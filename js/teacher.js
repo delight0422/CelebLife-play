@@ -80,7 +80,7 @@ function tcNow(s, r) {
   return `${sc.n} ` + (p.r >= 4 ? TC_N[p.r] : (o || ((sc.T[r.sck] || []).includes(r.id) ? '선생님' : TC_N[1])) + k); // v411: 자리에 없으면 기간제 (플레이어를 대신하는 사람도)
 }
 // 교육 실적 한 줄 (없으면 빈 글)
-function tcTeLine(r) { const e = r && r.te; return e ? [['가르친 학생', e[0], '명'], ['대회 상', e[1], '개'], ['연습생', e[2], '명'], ['데뷔한 제자', e[3], '명']].filter(x => x[1]).map(x => `${x[0]} ${x[1]}${x[2]}`).join(' · ') : ''; }
+function tcTeLine(r) { const e = r && r.te; return e ? [['가르친 학생', e[0], '명'], ['대회 상', e[1], '개'], ['연습생', e[2], '명'], ['데뷔한 제자', e[3], '명'], ['유명해진 제자', e[10], '명']].filter(x => x[1]).map(x => `${x[0]} ${x[1]}${x[2]}`).join(' · ') : ''; }
 
 // ── 담임을 맡을 사람 수 ──
 // 학교마다 반 수 (정원대로 — 학과마다 schNC, 세 학년)
@@ -261,9 +261,14 @@ function tcAward(s, sc, r, code) {
 // 연습생이 됨 (i 2 — schAgPt) · 처음 데뷔 (i 3 — schDebut, 졸업한 뒤에도 TC.hy년까지): 담임과, 재학생이면 가장 잘하는 학과 특기를 가르치는 선생님도 (같은 사람이면 한 번)
 function tcHrAdd(s, r, i) {
   if (i === 3 && ((r.h && r.h.length) || (r.vh && r.vh.length))) return;
-  const h = r.hs, g = schYr(s) - h[2] + 1, sc = s.w.S[h[0]], D = SCH_D[h[1]], on = new Set([tcHrId(s, h)]);
+  const h = r.hs, g = schYr(s) - h[2] + 1, sc = s.w.S[h[0]], D = SCH_D[h[1]], hr = tcHrId(s, h), on = new Set([hr]), cr = [];
   if (g >= 1 && g <= 3 && sc && D) { const k = D.d.k.filter(x => sc.T[x]).sort((a, b) => schSkV(r, b) - schSkV(r, a))[0]; if (k) on.add(tcOf(sc, k, h)); }
-  for (const id of on) { const t = tcR(s, id); if (!t || t.st === 2) continue; const e = tcTe(t); e[i]++; if (t.sct === h[0]) e[8] += TC.pt[i - 1]; if (id === s.me && !s.army) tcNews(s, i === 2 ? `제자 ${josa(srNm(r), '이가')} ${r.ag && AG[r.ag] ? `${AG[r.ag].n} ` : ''}연습생이 됐다.` : `제자 ${josa(srNm(r), '이가')} 데뷔했다.`); }
+  for (const id of on) {
+    //   v414: 플레이어는 학교를 떠난 뒤에도 졸업한 담임 반의 실적을 받는다. 데뷔 소식은 옛 제자 소식으로 (tcalum.js tcAlMonth)
+    const t = id === s.me && (!tcOn(s) || i === 3 && g > 3) ? tcMeR(s) : tcR(s, id); if (!t || t.st === 2) continue; const e = tcTe(t); e[i]++; if (t.sct === h[0]) e[8] += TC.pt[i - 1]; cr.push(t.id);
+    if (i === 3 && t.id === s.me) { const m = tcAlPut(s, r, tcRel(s, r, id === hr, true), id === hr, true); if (m) tcAlCut(s); } else if (id === s.me && !s.army) tcNews(s, `제자 ${josa(srNm(r), '이가')} ${r.ag && AG[r.ag] ? `${AG[r.ag].n} ` : ''}연습생이 됐다.`);
+  }
+  if (i === 3 && cr.length) (s.w.P[r.id] || r).tcb = cr;
 }
 
 // ── 화면 ──
@@ -387,7 +392,7 @@ function tcLicY(s, y) {
     }
     tcUniPick(s, A, tcSeats(s, y), y + 3);
     G.sort((p, q) => (q.wj === 'sc') - (p.wj === 'sc')); let n = 0;
-    for (const r of G) { if (n >= TCL.gn) break; const K = tcGsKs(s, r, y); if (!K.length) continue; const k = U.wpick(K, q => Math.pow(tcV(r, q), 2)); tcEdu(s, r); r.lc = [2, k, y + 2, 0]; n++; }
+    for (const r of G) { if (n >= TCL.gn) break; const K = tcGsKs(s, r, y); if (!K.length) continue; const k = U.wpick(K, q => Math.pow(tcV(r, q), 2)); tcEdu(s, r); r.lc = [2, k, y + 2, 0]; n++; if (r.st === 3 && r.wj === 'sc') { delete r.wj; delete r.wjy; } }
   });
 }
 // 시험 점수 (그날 운 앞): v 과목 · e 교육 · u 학업 · n 업계 경력
@@ -744,7 +749,7 @@ function tcJoin(s, e) { // v413: 정교사가 다른 학교로 옮길 때도 (�
   const ids = tcQuitIds(s), out = []; for (const id of ids) { if (!trackOn(s, id)) continue; const q = tcQuit1(s, id); if (!q) { tcWaitFill(s); return `${josa(jobName(id), '을를')} 그만둘 수 없어 부임하지 못했다.`; } out.push(jobName(id)); addLog(s, q.logs.filter(Boolean).join(' '), 'career'); }
   if (tcOn(s)) tcMeEnd(s, '학교 옮김');
   const old = s.tracks.teacher || {}, r = old.r && old.r.id === s.me ? old.r : { id: s.me }; r.sct = sid; r.sck = k; r.scy = y;
-  const t = s.tracks.teacher = { st: 'active', r, months: 0, way: old.way || 'even', hist: old.hist || [] }; if (g) t.gt = 1; for (const x of ['al', 'no', 'evy']) if (old[x]) t[x] = old[x];
+  const t = s.tracks.teacher = { st: 'active', r, months: 0, way: old.way || 'even', hist: old.hist || [] }; if (g) t.gt = 1; for (const x of ['al', 'am', 'ay', 'no', 'evy']) if (old[x]) t[x] = old[x];
   if (g) sc.gt = [s.me, k, y, (s.edu.tc.p[k] || [0, 40])[1]]; else A[A.findIndex(x => !x)] = s.me;
   tcWaitFill(s, e); tcRebase(s, sc, k, s.me); SCH_LM.delete(s.w);
   //   다른 직업에서 온 제의 · 기다리던 지원 결과 · 예약은 없던 일
@@ -923,10 +928,13 @@ const TC_SD = [
   ['담임', '정교사로 교직 경력 2년을 채우면 3월에 담임 제안이 올 수 있다. 맡으면 그 반이 졸업할 때까지 이어진다. 사양하면 그해에는 다시 오지 않는다. 군대에 가면 다른 선생님이 맡는다.'],
   ['학생 사건', '두세 달에 한 번, 담임이면 조금 더 자주 학생의 일로 선택할 때가 온다. 학생은 조언과 자기 사정을 함께 보고 스스로 정한다. 가르치는 실력이 좋고 그 학생과 가까울수록 조언을 잘 받아들이고, 성격과 형편에 맞는 조언일수록 더 그렇다. 다른 선생님들도 자기 학생과 같은 일을 겪는다.'],
   ['학생이 느는 빠르기', '도움을 받은 학생은 몇 달 동안 더 빨리 는다. 시험 석차가 크게 떨어지거나 대회 · 오디션에서 떨어지면 슬럼프가 와서 몇 달 동안 느리게 늘 수 있다. 시험 석차가 크게 오른 학생은 한동안 더 빨리 는다.'],
-  ['학년 말 평가', '2월마다 맡은 학생이 한 해 동안 는 만큼을 같은 과목 선생님들과 견주고, 대회 상 · 연습생 · 데뷔한 제자를 더해 매긴다. 승진과 다른 학교 채용에 쓴다.'],
+  ['학년 말 평가', '2월마다 맡은 학생이 한 해 동안 는 만큼을 같은 과목 선생님들과 견주고, 대회 상 · 연습생 · 데뷔한 제자 · 유명해진 제자를 더해 매긴다. 승진과 다른 학교 채용에 쓴다.'],
   ['학과장', `학과장 자리가 비거나 임기 ${TC.dt}년이 끝난 3월에, 그 학과 과목을 가르치는 정교사끼리 겨룬다. 교직 경력 ${TC.y[1]}년부터고, 그런 사람이 없으면 더 짧아도 된다. 교직 경력 · 가르치는 실력 · 학년 말 평가를 본다. 수업과 담임은 그대로 한다. 해마다 3월에 학과의 방침을 정하고, 학과에 새 선생님을 뽑을 때 의견을 낸다. 합동 연습은 학과 수업을 빠르게 하고, 공연과 대회 준비는 점수를 올리는 대신 수업이 조금 느려진다. 교육과정은 바꿀 수 없다.`],
   ['교감', `교감 자리가 빈 3월에 그 학교 정교사끼리 겨룬다. 교직 경력 ${TC.y[2]}년과 학과장 ${TC.vd}년이 있으면 먼저 보고, 그런 사람이 없으면 더 짧은 사람 가운데서 뽑는다. 학과에 들지 않는 과목의 선생님은 담임으로 반을 두 번 졸업시키면 학과장 ${TC.vd}년과 같게 친다. 교감은 수업 · 담임 · 학과장을 내려놓는다. 6월과 12월에 다음 반년 동안 힘을 실을 학과를 고르고 (그 학과 수업이 빨라지고 다른 학과는 조금 느려진다), 커진 일을 처리하고, 학과장 후보를 추천한다.`],
   ['학교 옮기기', '정교사도 2월에 다른 학교의 정교사 자리에 지원할 수 있다. 교직 경력 5년, 지금 학교에서 2년을 채우고 평가가 좋으면 더 이름난 학교에서 제의가 오기도 한다. 옮기면 담임과 학과장은 내려놓고, 호봉 · 교직 경력 · 학과장 경력은 이어진다. 다른 선생님들도 더 이름난 학교로 옮긴다.'],
   ['다른 일', '교사인 동안 다른 직업은 가질 수 없고, 제의도 오지 않는다. 부임하면 하던 일은 모두 그만둔다. 직접 세운 회사는 모든 분야를 CEO에게 맡기면 가지고 있을 수 있다. 저작권료 · 이자 · 개인 연습은 그대로다.'],
   ['군 복무 · 정년', `군대에 가면 휴직하고, 전역할 때까지 다른 합격자가 대신 맡는다. 담임과 학과장은 내려놓는다. 기간제는 입대하면 계약이 끝난다. 정년은 ${SCH.ta[1]}세다.`],
+  ['옛 제자', '졸업할 때 가까웠던 학생과 플레이어의 제자로 데뷔한 사람은 60명까지 옛 제자로 남는다. 데뷔 · 수상 · 음원 1위 · 흥행 · 은퇴 같은 큰일이 실제로 생긴 달에 소식이 온다. 한 해에 6건까지고, 가깝고 큰일일수록 먼저 온다. 학교를 떠난 뒤에도 드물게 이어진다. 자녀로 이어 하면 부모의 제자는 넘어가지 않는다.'],
+  ['제자와 다시 만나기', '한 해 한두 번, 데뷔한 제자의 인사 · 유명해진 제자의 방문 · 오랜만의 만남 · 활동을 마친 제자의 고민 · 같은 학교 선생님이 된 제자를 창으로 만난다. 특강이나 강당 자리를 열면 학생들이 몇 달 동안 더 빨리 늘고 학교 실적이 오른다. 활동을 마친 제자에게 가르치는 일이나 다른 일을 권할 수 있고, 가르치는 실력이 좋고 가까울수록 잘 받아들인다.'],
+  ['유명해진 제자', '시상식에서 상을 받거나, 음원 차트 1위를 하거나, 인기가 \'큰 인기\' 이상이 된 제자다. 한 사람에 한 번, 데뷔 실적을 받은 선생님의 교육 실적에 더해진다.'],
 ];

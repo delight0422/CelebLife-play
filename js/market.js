@@ -1247,7 +1247,7 @@ function mktEApply(s, e, sc, N) {
     if (!n.vy || n.vy[0] !== ay || p > n.vy[1]) n.vy = [ay, p, e.n];
     //   v342: 인기는 내 인기만큼의 기대보다 잘되면 오르고 못하면 내린다 (MC는 조금 더 — mktEPop)
     mktEPop(s, n, sc, i === 0);
-    if (hit) { n.hitT = s.t; if (i === 0 || U.chance(0.3)) npcNews(s, n, `${e.bc} 「${e.n}」${i === 0 ? '의 진행으로' : '에서'} 화제가 됐다.`, false, true); }
+    if (hit) { n.hitT = s.t; n.hitN = e.n; /* v414: 옛 제자 소식 */ if (i === 0 || U.chance(0.3)) npcNews(s, n, `${e.bc} 「${e.n}」${i === 0 ? '의 진행으로' : '에서'} 화제가 됐다.`, false, true); }
   });
 }
 function mktEEnd(s, mk, e, why, N) {

@@ -3492,7 +3492,7 @@ function wJobOpts(s, r, f0, pop0, real) {
   return O;
 }
 // 활동이 끝난 사람들 (ids — 그 활동 n의 멤버)이 진로를 정한다. must: 늘 찾는다 (전직을 고른 한 사람)
-function wJobs(s, n, ids, must) {
+function wJobs(s, n, ids, must, no) { // no: 뺄 일 (v414 — tcalum.js)
   if (!wOn(s) || !npcOn(s)) return;
   const y = calY(s);
   for (const id of ids) {
@@ -3501,7 +3501,7 @@ function wJobs(s, n, ids, must) {
     if (x) wSeen(s, x, true);
     const ac = r.act && acGo(s, r, n, new Set(s.npc.L.map(q => q.n).concat([me(s).name]))); // v401: 연기를 배워 온 가수는 배우부터
     if (!ac && !must && !U.chance(WJ.p * wJobAge(y - r.by))) continue;
-    const O = ac ? [['actor', 1]] : wJobOpts(s, r, n.f, n.pop, !!x);
+    const O = ac ? [['actor', 1]] : wJobOpts(s, r, n.f, n.pop, !!x).filter(o => o[0] !== no);
     if (!O.length) continue;
     const k = U.wpick(O, o => o[1])[0];
     if (WJ.f[k] && npcList(s, k).length < NPC_F[k].cnt) wJobNpc(s, r, k, wJobSrc(n));
@@ -3627,6 +3627,8 @@ function wArcOk(s, r, y) {
   if (r.sct) return false;
   //   v410: 교직 과정 · 교육대학원 · 자격증 · 임용 합격 (teacher.js tcLicY가 해마다 정리한다)
   if (r.lc && r.st !== 2 && r.st !== 4) return false;
+  //   v414: 플레이어의 옛 제자도 (tcalum.js)
+  if (tcAlOn(s, r.id)) return false;
   //   v316: 음악 쪽 스태프로 일하는 사람도 남는다
   if (r.sj) return false;
   //   v323: 버츄얼 소속사 명단에 있는 사람도 (켄고 검수)
