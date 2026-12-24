@@ -313,12 +313,12 @@ const TCG = {
 const TCG_ST = ['kor', 'mth', 'soc', 'sci'], TCG_K = {}, TCG_TU = { 국어: 'kor', 수학: 'mth', 영어: 'eng', 사회탐구: 'soc', 과학탐구: 'sci' }; // TCG_TU: 학원 강사 과목 (tutor.js TU_SUBJ)
 for (const g in TCG) for (const k of TCG[g].k) if (k !== 'study') TCG_K[k] = g;
 function tcGs() { return Object.keys(TCG); }
-// 임용 시험은 교과(전공)마다 정원을 나눠 뽑는다: '음악(보컬)' · '수학'. 열쇠는 전공, 학업은 교과 (국어 · 수학 · 사회 · 과학)
+// 임용 시험은 화면에는 교과 하나 ('음악 임용 시험' — v416, 사용자 2026-12-24 "하나로 합치기"), 정원은 안에서 전공마다 나눠 뽑는다. 정원 · 채점의 열쇠는 전공, 학업은 교과 (국어 · 수학 · 사회 · 과학)
 //   교과 하나를 한데 모아 뽑아 보니 (2026-12-24) 보컬 전공만 붙어 피아노 · 작사 · 작문 자리의 87~92%를 새로 만든 사람으로 채웠다 (전공마다 나누면 0~17%)
 function tcXs() { return tcKs().filter(k => k !== 'study').concat(TCG_ST); }
 function tcXG(q) { return TCG_ST.includes(q) ? q : TCG_K[q] || null; }
 function tcXK(q) { return TCG_ST.includes(q) ? 'study' : q; }
-function tcXN(q) { return tcSM(tcXK(q), tcXG(q)); }
+function tcXN(q) { const g = tcXG(q); return g ? tcGN(g) : tcSN(tcXK(q)); }
 // 학업 선생님의 교과
 function tcSg(r) { if (r.sg) return r.sg; let h = 0; for (const c of String(r.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TCG_ST[h % 4]; }
 // 전공 → 교과 (학업은 그 사람 x의 교과, x가 글이면 그 교과, 없으면 null)
@@ -624,16 +624,16 @@ JOB_APPLY.push({
   ok: s => !s.army && !hasQ(s, 'tc_gs'), why: s => s.army ? '군 복무 중' : '',
   run: s => { queueEv(s, 'tc_gs', 0, {}); return ''; },
 });
-// 임용 시험 (11월 — 공채 틀, game.js gongM). 한 해에 하나. 자격증이 있거나, 시험 때 졸업 · 수료가 넉 달 안으로 남은 교과의 전공 (lv레벨부터 — 가장 나은 전공은 아래여도)
-function tcExOk(s, q) { const t = s.edu.tc || {}, g = tcXG(q), n = tcMeLeft(s, g); return (tcMeV(s, tcXK(q)) >= TCL.lv || tcMeX(s, g) === q) && !(t.p && t.p[g]) && (!!(t.l && t.l[g]) || n != null && n - (calM(s) + 1 === TCL.em ? 0 : (TCL.em - (calM(s) + 1) + 12) % 12) <= 4); }
+// 임용 시험 (11월 — 공채 틀, game.js gongM). 한 해에 하나. 자격증이 있거나, 시험 때 졸업 · 수료가 넉 달 안으로 남은 교과. 그 교과에서 점수가 가장 높은 전공 (tcMeX)으로 본다
+function tcExOk(s, g) { const t = s.edu.tc || {}, n = tcMeLeft(s, g); return !(t.p && t.p[g]) && (!!(t.l && t.l[g]) || n != null && n - (calM(s) + 1 === TCL.em ? 0 : (TCL.em - (calM(s) + 1) + 12) % 12) <= 4); }
 function tcCutTxt(s, k) { const X = s.w && s.w.tcx && s.w.tcx[k]; return X && X[2] ? ` · 지난 임용 시험 ${X[3] ? `합격선 ${X[4]}점 (${X[2]}명 가운데 ${X[3]}명)` : `합격자 없음 (${X[2]}명 응시)`}` : ''; } // v411: 교과를 고를 때
-function tcExLine(s, k) { const X = s.w.tcx && s.w.tcx[k], q = tcQuota(s, calY(s))[k]; return [`예상 모집 ${q}명`, X && X[2] ? `지난 시험 ${X[2]}명 가운데 ${X[3]}명 합격${X[3] ? ` · 합격선 ${X[4]}점` : ''}` : '', `내 점수 ${Math.round(tcMeSc(s, k))}점쯤`].filter(Boolean).join(' · '); }
-for (const k of tcXs()) JOB_APPLY.push({
-  id: 'tc_ex_' + k, cat: 'office', side: 'staff', g: '🏫 교사', gong: { k: 'tc' }, get n() { return `${tcXN(k)} 임용 시험`; }, tag: '',
+function tcExLine(s, g) { const k = tcMeX(s, g), X = s.w.tcx && s.w.tcx[k], q = tcQuota(s, calY(s))[k]; return [TCG[g].k.length > 1 ? `내 전공 ${tcMjN(tcXK(k))}` : '', `예상 모집 ${q}명`, X && X[2] ? `지난 시험 ${X[2]}명 가운데 ${X[3]}명 합격${X[3] ? ` · 합격선 ${X[4]}점` : ''}` : '', `내 점수 ${Math.round(tcMeSc(s, k))}점쯤`].filter(Boolean).join(' · '); }
+for (const k of tcGs()) JOB_APPLY.push({
+  id: 'tc_ex_' + k, cat: 'office', side: 'staff', g: '🏫 교사', gong: { k: 'tc' }, get n() { return `${tcGN(k)} 임용 시험`; }, tag: '',
   show: s => schOn(s) && tcExOk(s, k), h: s => tcExLine(s, k),
   ok: s => !s.army && tcExOk(s, k) && !(s.edu.tc.ay === calY(s) && calM(s) + 1 === TCL.em),
   why: s => s.army ? '군 복무 중' : s.edu.tc && s.edu.tc.ay === calY(s) ? '올해 시험은 이미 봤다' : '교원자격증이 있어야 한다',
-  run: s => { Object.assign(tcMe(s), { ap: { y: calY(s), k }, ay: calY(s) }); queueEv(s, 'tc_ex_res', 1, { y: calY(s), k }, true); return `${tcXN(k)} 임용 시험을 봤다. 결과는 다음 달에 나온다.`; },
+  run: s => { const q = tcMeX(s, k); Object.assign(tcMe(s), { ap: { y: calY(s), k: q }, ay: calY(s) }); queueEv(s, 'tc_ex_res', 1, { y: calY(s), k: q }, true); return `${tcGN(k)} 임용 시험을 봤다. 결과는 다음 달에 나온다.`; },
 });
 E({
   id: 'tc_ex_res', cat: '임용', title: '임용 시험 결과', tag: 'career', keepPop: true,
@@ -994,7 +994,7 @@ function tcStuHTML(s) {
 }
 // 백과사전 (직업 → 교사 — ui.js dxBox)
 const TC_SD = [
-  ['교과', `${tcGs().map(g => { const x = TCG[g].k.map(k => SKILLS[k].n).join(' · '); return TCG[g].n + (x === TCG[g].n ? '' : ` (${x})`); }).join(' / ')}. 교원자격증은 교과로 나온다. 임용 시험은 전공마다 인원을 나눠 뽑고, 붙으면 그 교과 합격이 된다. 학교에서는 그 교과의 전공 하나를 맡는다. 국어 · 수학 · 사회 · 과학 선생님은 함께 학생들의 학업을 가르친다.`],
+  ['교과', `${tcGs().map(g => { const x = TCG[g].k.map(k => SKILLS[k].n).join(' · '); return TCG[g].n + (x === TCG[g].n ? '' : ` (${x})`); }).join(' / ')}. 교원자격증은 교과로 나온다. 임용 시험은 그 교과에서 가장 잘하는 전공으로 보고, 같은 전공 응시자끼리 겨룬다. 붙으면 그 교과 합격이 된다. 학교에서는 그 교과의 전공 하나를 맡는다. 국어 · 수학 · 사회 · 과학 선생님은 함께 학생들의 학업을 가르친다.`],
   ['교사가 되는 길', `그 교과 교원자격증을 따고 (대학 교직 과정이나 교육대학원 2년), 해마다 ${TCL.em}월에 있는 임용 시험에 붙은 뒤, ${TCJ.jm}월에 학교마다 지원한다. 졸업이나 수료를 앞두고 미리 붙은 사람도 지원할 수 있다. 결과는 3월에 나오고, 여러 곳에 붙으면 하나를 고른다.`],
   ['학교가 보는 것', `교육과 그 자리의 전공 특기를 가장 크게 보고, 업계 경력 · 임용 시험 점수 · 교직 경력 · 평판도 본다. 붙은 교과라면 ${TCL.lv}레벨이 넘는 다른 전공 자리에도 지원할 수 있다. 국어 · 수학 · 사회 · 과학은 그 학교에 적은 교과가 조금 유리하다. 지원한 실제 합격자들과 겨룬다. 이름난 학교부터 뽑는다.`],
   ['정교사와 기간제', `전공마다 있는 자리는 정년이나 승진으로 비어야 난다. 빈자리가 없어도 학교마다 기간제 한 자리가 있다. 기간제는 1년 계약이고 한 학교에서 ${TCJ.gt}년까지 이어진다. 그 전공에 빈자리가 나면 먼저 정교사가 된다. 기간제로 일한 햇수도 교직 경력이다. 일하는 동안 다른 학교에 지원할 수 있다.`],

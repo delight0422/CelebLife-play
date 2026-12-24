@@ -1048,10 +1048,10 @@ function g2CeoCards(s, lv) {
   const T = D.todo, nT = lv >= 5 ? 2 : lv >= 3 ? 3 : 5;
   if (T.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">📌 이번 달 회사 일${T.length > nT ? `<i>${T.length}건</i>` : ''}</span>${T.slice(0, nT).map((x, i) => `<button type="button" class="g2-wr${x.warn ? ' warn' : ''}" data-btodo="${i}"><span>${x.ic} ${U.esc(x.n)}</span><b>${U.esc(x.at)}</b></button>`).join('')}</div>`;
   const G = t.groups || [], nG = lv >= 5 ? 2 : lv >= 2 ? 3 : 6;
-  if (G.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">👥 소속 ${coGrpWord(t)}${G.length > nG ? `<i>${G.length}팀</i>` : ''}</span>${G.slice(0, nG).map(g => {
+  if (G.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">👥 ${coGrpWord(t).replace(/^(?!소속)/, '소속 ')}${G.length > nG ? `<i>${G.length}팀</i>` : ''}</span>${G.slice(0, nG).map(g => {
     const R = g.proj ? null : coRoomById(t, coBld(t, coGF(g)), g.rm), bb = coBld(t, coGF(g));
-    const at = g.proj ? '프로젝트 그룹' : R ? coRoomName(t, bb, R) : '자리 없음';
-    return `<button type="button" class="g2-wr" data-bgrp="${g.id}"><span>${g.proj ? '🔀' : g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}<small>${U.esc(at)}</small></span><b>${g.debuted ? (g.kind === 'vt' ? `구독자 ${fmtFans(coVSubs(s, g))}` : `팬 ${fmtFans(coGFans(g))}`) : '데뷔 준비 중'}</b></button>`;
+    const at = g.proj ? '프로젝트 그룹' : g.lf ? '' : R ? coRoomName(t, bb, R) : '자리 없음'; // v416: 레이블 음악가 (g.lf)는 방에 앉지 않는다
+    return `<button type="button" class="g2-wr" data-bgrp="${g.id}"><span>${g.proj ? '🔀' : g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}${at ? `<small>${U.esc(at)}</small>` : ''}</span><b>${g.debuted ? (g.kind === 'vt' ? `구독자 ${fmtFans(coVSubs(s, g))}` : `팬 ${fmtFans(coGFans(g))}`) : '데뷔 준비 중'}</b></button>`;
   }).join('')}</div>`;
   if (lv < 4) h += `<button type="button" class="g2-card g2p" data-cbld="${b}"><span class="g2-ct">🏗️ 사옥<i>${V.sizeN} · ${V.fl}층</i></span>${rk('빈 칸', `${V.free}칸`)}${lv < 1 ? rk('매달 임대료', fmtWon(V.rent)) + rk('매달 방 유지비', fmtWon(V.up)) : ''}</button>`;
   return h;
@@ -3104,7 +3104,7 @@ function dictLifeHTML(s) {
     ['교원자격증', '음악 · 국어처럼 교과마다 따로다 (직업 → 교사). 대학에서 교직 과정을 듣고 졸업하거나 교육대학원 2년을 마치면 나온다'],
     ['교직 과정', '대학 2학년 3월에 한 번 고른다 · 학과마다 고를 수 있는 교과가 다르다 · 4학년 5월에 교육실습'],
     ['교육대학원', `대학을 졸업했거나, 졸업하지 않았어도 그 교과의 업계 경력이 ${TCL.iy}년 있으면 들어간다 (수학 · 사회 · 과학은 대학 졸업만) · 그 교과 전공 하나가 ${TCL.lv}레벨부터 · 일하면서 다닐 수 있다`],
-    ['임용 시험', `해마다 ${TCL.em}월 · 결과는 다음 달 · 한 해에 한 번 · 전공마다 정해진 인원만 붙는다. 그 전공 특기 · 교육 · 학업과 업계 경력을 본다 · 졸업을 앞둔 사람도 볼 수 있다. 한 번 붙은 교과는 계속 남는다`],
+    ['임용 시험', `해마다 ${TCL.em}월 · 결과는 다음 달 · 한 해에 한 번 · 그 교과에서 가장 잘하는 전공으로 보고, 전공마다 정해진 인원만 붙는다. 그 전공 특기 · 교육 · 학업과 업계 경력을 본다 · 졸업을 앞둔 사람도 볼 수 있다. 한 번 붙은 교과는 계속 남는다`],
     ['선생님이 되는 길', '학교는 임용 시험에 붙은 사람 가운데서 새 선생님을 뽑는다. 이름난 학교가 먼저 고른다'],
     //   v365: 장래희망 · 진로 가이드 (game.js guideSt · events.js hs_wish · hs_guide · college · guide_job)
     ['장래희망', '고등학교에 들어가면 진로 희망서에 해 보고 싶은 직업을 세 가지까지 적는다 (나중에 정해도 된다). 처음 고를 때는 지금 하는 일이나 어릴 적 꿈이 미리 짚여 있고, \'학과 · 특기 맞춤\' 탭은 내 학과와 잘하는 특기에 맞는 직업 8개까지다. 언제든 구직활동 · 학교 · 무직 창에서 바꿀 수 있다. 장래희망은 추천에만 쓰고 특기 · 재능 · 합격 가능성 · 돈은 바뀌지 않는다'],
