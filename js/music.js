@@ -4399,7 +4399,7 @@ function bandCtrPerf(s, t) {
   let best = c ? c.best || 0 : 0, top = c && c.top != null ? c.top : -1;
   if (!c) for (const w of W) {
     if (w.type === '밴드 싱글' && w.card && w.card.peak && (!best || w.card.peak < best)) best = w.card.peak;
-    if (w.type === '단독 공연') top = Math.max(top, SOLO_VENUE.findIndex(V => V.n === w.title));
+    if (w.type === '단독 공연') top = Math.max(top, vnSoOf(w.title)); // v424
   }
   return { f0: c ? c.f : null, rel: c ? Math.max(0, (t.rel || 0) - (c.rel || 0)) : W.filter(w => w.type === '밴드 싱글').length, best, top };
 }

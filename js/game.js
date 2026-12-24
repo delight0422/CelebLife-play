@@ -1835,6 +1835,7 @@ function tick(s) {
   if (typeof kidMonth === 'function') kidMonth(s); // v221: 사춘기 · 학창 시절 놀기 (events.js)
   scandalMonth(s);
   npcMonth(s); // 업계 인물이 스스로 움직인다 (12-2)
+  if (typeof vnWMonth === 'function') { try { vnWMonth(s); } catch (e) { console.warn('공연장의 한 달을 건너뛴다', e); } } // v424: 업계 가수의 단독 공연 (venue.js)
   // v284: 연습생 풀의 지망생이 보이지 않게 자란다 (npc.js — 풀을 쓰기 시작한 저장만)
   // v285: 이제 모든 저장에 풀이 있다. 풀에서 오류가 나도 그달의 다른 일(회사 문 닫기 · 자동 행동 등)은 이어서 하게 따로 감싼다 (켄고 검수)
   if (typeof tpMonth === 'function') { try { tpMonth(s); } catch (e) { console.warn('연습생 풀의 한 달을 건너뛴다', e); } }
@@ -2909,6 +2910,7 @@ function migrate(s) {
   }
   // v300: 학교 24곳 (14-3 — school.js). 없으면 세우고 선생님을 채운다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음 달 schMonth가 다시 한다)
   if (typeof schEnsure === 'function') { try { schEnsure(s); schOpEnsure(s); tcApSync(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
+    if (typeof vnEnsure === 'function') vnEnsure(s); // v424: 세계의 공연장 (venue.js)
   // v345: 세계의 회사 기록 · 대표 · 직원 (worldco.js — 없으면 만들고 자리를 채운다). 못 했으면 다음 달 wcoMonth가 다시 한다
   if (typeof wcoEnsure === 'function') { try { wcoEnsure(s); } catch (e) { console.warn('회사 기록 만들기를 다음 달로 미룬다', e); } }
   // v356: 트레이너 · 선생님을 그만두고 상태가 빈 채 남은 세계 사람을 일 없는 사람으로 (npc.js wStFix — 한 번)

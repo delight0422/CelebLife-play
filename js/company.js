@@ -3723,8 +3723,9 @@ function coGLive0(s, t, g, quiet) {
   coVRepF(t, 'music', sc >= 70 ? 2 : 0.5);
   g.cons = (g.cons || 0) + 1;
   if (!t.gcon) { t.gcon = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」 첫 단독 콘서트를 열었다.`); }
-  const how = sc >= 70 ? '앙코르 요청이 끝없이 이어졌다.' : sc >= 50 ? '무난하게 공연을 마쳤다.' : '멤버들이 긴장해서 실수가 잦았다.';
-  if (quiet) return `「${g.name}」 단독 콘서트를 열었다. ${how} 매출 ${fmtWon(inc)} (제작비 ${fmtWon(CO_GLIVE.cost)}).`;
+  const hid = vnFor(s, inc / 77000), at = hid ? `${vnN(hid)}에서 ` : ''; vnShow(s, hid, g.name, null, null); // v424: 표값 7만 7천 원으로 어림한 크기의 공연장 (돈은 그대로)
+  const how = `${at}${sc >= 70 ? '열었다. 앙코르 요청이 끝없이 이어졌다.' : sc >= 50 ? '열었다. 무난하게 공연을 마쳤다.' : '열었다. 멤버들이 긴장해서 실수가 잦았다.'}`;
+  if (quiet) return `「${g.name}」 단독 콘서트를 ${how} 매출 ${fmtWon(inc)} (제작비 ${fmtWon(CO_GLIVE.cost)}).`;
   return showResult(s, `「${g.name}」 단독 콘서트`, `${how}\n\n매출 ${fmtWon(inc)} (제작비 ${fmtWon(CO_GLIVE.cost)})`, `「${g.name}」 단독 콘서트. 매출 ${fmtWon(inc)}.`);
 }
 // 그룹 탭의 굿즈 · 콘서트 줄 (자동 버튼은 기수와 같은 coVAutoBtn)
@@ -3734,7 +3735,7 @@ function coGActs(s, t, g) {
   return [
     { t: '굿즈 내기', h: `${fmtWon(coGGoodsCost(s, g))} · 팬이 많을수록 많이 팔린다 · 6개월에 한 번${au.goods ? line(coGGoodsCost(s, g)) : ''}`, why: gw, opts: [{ btn: '내기', on: true, ok: !gw, run: s => coGGoods(s, t, g) }, coVAutoBtn(g, 'goods')] },
     // v193: 아이돌 그룹은 단독 콘서트를 직접 기획한다 (공연장 → 부를 곡 → 순서 → 토크 → 입장료, concert.js). 밴드는 예전대로
-    g.kind === 'idol' && typeof ccWhy === 'function' ? (() => { const cw = ccWhy(s, t, g); return { t: '단독 콘서트', h: `앨범 ${CC_MIN.alb}장 · 그룹 팬 ${fmtFans(CC_MIN.fans)}부터 · 비용을 다 회수한 뒤 · 공연장 → 부를 곡 → 순서(하이라이트) → 토크 → 입장료를 정한다 · 1년에 한 번${au.live ? line(ccCost(0)) : ''}`, why: cw, opts: [{ btn: '기획하기', on: true, ok: !cw, run: s => { fireEvent(s, 'co_cc_venue', { gid: g.id }); return ''; } }, coVAutoBtn(g, 'live')] }; })()
+    g.kind === 'idol' && typeof ccWhy === 'function' ? (() => { const cw = ccWhy(s, t, g); return { t: '단독 콘서트', h: `앨범 ${CC_MIN.alb}장 · 그룹 팬 ${fmtFans(CC_MIN.fans)}부터 · 비용을 다 회수한 뒤 · 공연장 → 부를 곡 → 순서(하이라이트) → 토크 → 입장료를 정한다 · 1년에 한 번${au.live ? line(ccCostMin(s, 0)) : ''}`, why: cw, opts: [{ btn: '기획하기', on: true, ok: !cw, run: s => { fireEvent(s, 'co_cc_venue', { gid: g.id }); return ''; } }, coVAutoBtn(g, 'live')] }; })()
       : { t: '단독 콘서트', h: `${fmtWon(CO_GLIVE.cost)} · 그룹 팬 ${fmtFans(CO_GLIVE.min)}부터 · 멤버들의 ${g.kind === 'band' ? '연주 · 노래' : '노래 · 춤 · 예능'} 실력이 좋을수록 잘된다 · 1년에 한 번${au.live ? line(CO_GLIVE.cost) : ''}`, why: lw, opts: [{ btn: '열기', on: true, ok: !lw, run: s => coGLive(s, t, g) }, coVAutoBtn(g, 'live')] }];
 }
 // 연말 결산: 버츄얼 아이돌 분야 평판은 가장 큰 기수의 구독자만큼 오른다
@@ -5605,7 +5606,7 @@ function coAutoMonth(s, t) {
     const au = g.auto || {}, res = coFixed(s, t, 'music') * CO_AUTO_RES;
     if (au.goods && !coGGoodsWhy(s, t, g) && coM(t, 'music') >= coGGoodsCost(s, g) + res) addRes(s, coGGoods(s, t, g), '', 'music');
     // v208: 아이돌 단독 콘서트도 기획 창(공연장부터)을 띄운다 (고르는 건 대표가 직접)
-    if (au.live && g.kind === 'idol' && typeof ccWhy === 'function') { if (!ccWhy(s, t, g) && coM(t, 'music') >= ccCost(0) + res && !(g.ccAsk > s.t) && !coGQ(s, 'co_cc_venue', g.id)) { g.ccAsk = s.t + 3; queueEv(s, 'co_cc_venue', 0, { gid: g.id, gau: 1 }, true); } }
+    if (au.live && g.kind === 'idol' && typeof ccWhy === 'function') { if (!ccWhy(s, t, g) && coM(t, 'music') >= ccCostMin(s, 0) + res && !(g.ccAsk > s.t) && !coGQ(s, 'co_cc_venue', g.id)) { g.ccAsk = s.t + 3; queueEv(s, 'co_cc_venue', 0, { gid: g.id, gau: 1 }, true); } }
     else if (au.live && !coGLiveWhy(s, t, g) && coM(t, 'music') >= CO_GLIVE.cost + res) addRes(s, coGLive(s, t, g, true), '', 'music');
   }
 }
@@ -5645,7 +5646,7 @@ function coTabAuto(s, t, f) {
       { btn: '켜기', on: !!(g.auto || {})[k], ok: true, run: () => { (g.auto = g.auto || {})[k] = true; return ''; } },
       { btn: '끄기', on: !(g.auto || {})[k], ok: true, run: () => { (g.auto = g.auto || {})[k] = false; return ''; } }] });
     const res = coFixed(s, t, 'music') * CO_AUTO_RES;
-    h += `<div class="sec-h">그룹 활동 자동</div>` + GG.map(g => actRow(gsw2(g, 'goods', `「${g.name}」 굿즈`, `6개월마다 · 자본금 ${fmtWon(coGGoodsCost(s, g) + res)} 이상일 때`)) + actRow(gsw2(g, 'live', `「${g.name}」 단독 콘서트`, g.kind === 'idol' && typeof ccWhy === 'function' ? `1년마다 기획 창을 띄운다 · 앨범 ${CC_MIN.alb}장 · 그룹 팬 ${fmtFans(CC_MIN.fans)} 이상 · 자본금 ${fmtWon(ccCost(0) + res)} 이상일 때` : `1년마다 · 그룹 팬 ${fmtFans(CO_GLIVE.min)} 이상 · 자본금 ${fmtWon(CO_GLIVE.cost + res)} 이상일 때`))).join('');
+    h += `<div class="sec-h">그룹 활동 자동</div>` + GG.map(g => actRow(gsw2(g, 'goods', `「${g.name}」 굿즈`, `6개월마다 · 자본금 ${fmtWon(coGGoodsCost(s, g) + res)} 이상일 때`)) + actRow(gsw2(g, 'live', `「${g.name}」 단독 콘서트`, g.kind === 'idol' && typeof ccWhy === 'function' ? `1년마다 기획 창을 띄운다 · 앨범 ${CC_MIN.alb}장 · 그룹 팬 ${fmtFans(CC_MIN.fans)} 이상 · 자본금 ${fmtWon(ccCostMin(s, 0) + res)} 이상일 때` : `1년마다 · 그룹 팬 ${fmtFans(CO_GLIVE.min)} 이상 · 자본금 ${fmtWon(CO_GLIVE.cost + res)} 이상일 때`))).join('');
   }
   return h;
 }
@@ -6208,7 +6209,7 @@ function ceoManage(s, t, f, C) {
   if (f === 'music') for (const g of coGActGrps(t)) {
     if (!coGGoodsWhy(s, t, g) && can(coGGoodsCost(s, g))) { addRes(s, coGGoods(s, t, g)); return; }
     // v193: 아이돌 그룹은 단독 콘서트를 처음부터 끝까지 알아서 기획한다 (concert.js, 공연 결과는 CEO 보고서에)
-    if (g.kind === 'idol' && typeof ccWhy === 'function') { if (!ccWhy(s, t, g) && can(ccCost(0)) && C.dir !== 'profit') { const x = ccAutoRun(s, t, g, 'ceo'); if (x) { addRes(s, x); return; } } }
+    if (g.kind === 'idol' && typeof ccWhy === 'function') { if (!ccWhy(s, t, g) && can(ccCostMin(s, 0)) && C.dir !== 'profit') { const x = ccAutoRun(s, t, g, 'ceo'); if (x) { addRes(s, x); return; } } }
     else if (!coGLiveWhy(s, t, g) && can(CO_GLIVE.cost) && C.dir !== 'profit') { addRes(s, coGLive(s, t, g, true)); return; }
   }
   if (f === 'mcn' && (C.mx || 0) <= s.t && !coMcnWhy(s, t) && coCeoCrRoom(s, t) > 0 && can(0)) { C.mx = s.t + 3; ceoOpen(s, 'co_mscout', { cut: C.dir === 'profit' ? 0.3 : 0.25 }); return; }

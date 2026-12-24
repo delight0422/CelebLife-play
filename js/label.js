@@ -241,13 +241,14 @@ function lbActLive0(s, t, g, quiet) {
   g.liveT = s.t + LB_LIVE.cd; coOut(t, cost, '공연 제작비', 'label');
   const avg = P.reduce((a, x) => a + lv(x, x.co.part || 'vocal') * 0.7 + lv(x, 'vocal') * 0.3, 0) / Math.max(1, P.length);
   const sc = U.clamp(avg + Math.log10(1 + fans) * 4 + U.normal(0, 7) - 5, 0, 100);
-  const n = Math.round(fans * U.fl(0.04, 0.07) * (0.6 + sc / 100) * lbLiveM(s, g.id)), inc = Math.round(n * 44000 * 0.9);
+  const n = Math.round(fans * U.fl(0.04, 0.07) * (0.6 + sc / 100) * lbLiveM(s, g.id)), inc = Math.round(n * 44000 * 0.9), hid = vnFor(s, n), at = hid ? `${vnN(hid)}에서 ` : ''; // v424: 온 사람이 들어가는 공연장 (돈은 그대로)
+  vnShow(s, hid, g.name, n, null);
   coIn(t, inc, '공연', 'label'); coSettle(s, t, g, inc);
   const up = sc >= 60 ? U.fl(1.04, 1.1) : U.fl(1, 1.03); for (const m in g.f) g.f[m] = Math.round(g.f[m] * up);
   coVRepF(t, 'label', sc >= 70 ? 1 : 0.3);
   g.cons = (g.cons || 0) + 1;
   const how = sc >= 70 ? '앙코르 요청이 끝없이 이어졌다.' : sc >= 50 ? '무난하게 공연을 마쳤다.' : '긴장해서 실수가 잦았다.';
-  const tx = `${n.toLocaleString()}명이 왔다. ${how}`, mn = `표 매출 ${fmtWon(inc)} (공연 제작비 ${fmtWon(cost)})`;
+  const tx = `${at}${n.toLocaleString()}명이 봤다. ${how}`, mn = `표 매출 ${fmtWon(inc)} (공연 제작비 ${fmtWon(cost)})`;
   if (quiet) return `「${g.name}」 단독 공연을 열었다. ${tx} ${mn}.`;
   return showResult(s, `「${g.name}」 단독 공연`, `${tx}\n\n${mn}`, `「${g.name}」 단독 공연. ${mn}.`);
 }
@@ -285,7 +286,8 @@ function lbNight0(s, t, quiet) {
   }
   for (const x of A) { const g = Math.round(n * U.fl(0.08, 0.2) / A.length); if (x.me) { const b = s.tracks.band; b.b.f += g; } else x.g.f.kr = Math.min(FANCAP.kr, x.g.f.kr + g); }
   coVRepF(t, 'label', n >= 5000 ? 2 : 1);
-  const tx = `${A.map(x => `「${x.n}」`).join(' · ')} — ${n.toLocaleString()}명이 왔다.`, mn = `표 매출 ${fmtWon(gross)} · 제작비 ${fmtWon(cost)}`;
+  const hid = vnFor(s, n); vnShow(s, hid, `「${nm}」 합동 공연`, n, null); // v424
+  const tx = `${A.map(x => `「${x.n}」`).join(' · ')} — ${hid ? `${vnN(hid)}에서 ` : ''}${n.toLocaleString()}명이 봤다.`, mn = `표 매출 ${fmtWon(gross)} · 제작비 ${fmtWon(cost)}`;
   if (quiet) return `레이블 「${nm}」 합동 공연을 열었다. ${tx} ${mn}.`;
   return showResult(s, `레이블 「${nm}」 합동 공연`, `${tx}\n\n${mn}\n${net > 0 ? '남은 돈은 무대에 선 아티스트들과 나눴다. ' : ''}무대에 선 아티스트들의 팬이 늘었고, 레이블 이름도 조금 더 알려졌다.`, `레이블 「${nm}」 합동 공연. ${mn}.`);
 }

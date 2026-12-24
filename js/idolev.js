@@ -269,7 +269,7 @@ function bandVenue0(dm) { let v0 = 0; SOLO_VENUE.forEach((V, i) => { if (V.seat 
 const BAND_FILL_OK = 0.7;
 function bandLiveTop(s, t) {
   if (t.liveTop == null) {
-    const by = t.b ? `「${t.b.name}」` : '', L = (s.works || []).filter(w => w.type === '단독 공연' && w.by === by).map(w => SOLO_VENUE.findIndex(V => V.n === w.title)).filter(i => i >= 0);
+    const by = t.b ? `「${t.b.name}」` : '', L = (s.works || []).filter(w => w.type === '단독 공연' && w.by === by).map(w => vnSoOf(w.title)).filter(i => i >= 0);
     t.liveTop = L.length ? Math.max(...L) : (t.liveN || 0) > 0 ? Math.min(SOLO_VENUE.length - 1, t.liveN) : -1;
   }
   return t.liveTop;
@@ -298,13 +298,19 @@ function bandExtraMonth(s, t) {
 // v270: 공연 · 투어 비용을 낼 돈이 모자라 고를 수 없는 줄에 까닭을 붙인다 (예전엔 까닭 없이 눌리지 않았다)
 //   비용을 내는 곳은 game.js jobMoney와 같다 — 내 회사가 있으면 그 회사 자본금(레이블이면 '레이블 자본금'), 없으면 내 돈. 밴드 공연 · 투어와 솔로 공연이 같이 쓴다
 function livePayShort(s, my, job = 'band') { const m = jobMoney(s, job); return m >= my ? '' : ` · ${ownCo(s, job) ? (ownCoF(s, job) === 'label' ? '레이블 자본금' : '회사 자본금') : '내 돈'}이 모자라다 (지금 ${fmtWon(Math.max(0, m))})`; }
+// v424: 공연장을 정했다 (i 크기 · hid 공연장): 비용을 내고 다음 달에 무대에 선다
+function bandLiveBook(s, i, hid) {
+  const t = s.tracks.band, n = bandMembers(s, t).length + 1, lb = bandLb(s) ? 1 : 0, c = vnCost(s, 'so', i, hid), my = lb ? c : Math.round(c / n);
+  jobPay(s, my, '단독 공연 대관 · 무대', 'band'); t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: i, hid, signed: false, cut: lb ? LB_CUT_MY : 0, cost: my, lb }, true);
+  return `${vnNm(hid, SOLO_VENUE[i])}에서 밴드 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`;
+}
 E({
   id: 'band_concert', cat: '단독 공연', title: '밴드 단독 공연을 열까?', tag: 'career',
   bg: s => s.tracks.band.st === 'signed' ? 'meeting' : 'jamroom',
   cond: s => bandOn(s),
   // d.cv: 회사가 잡을 공연장 (올 사람 수에 맞는 곳. 가끔 몸을 사려 한 단계 작은 곳, 자리가 1.7배 안쪽이면 가끔 욕심을 내 한 단계 큰 곳 — 솔로와 같다)
   // v251: d.cap — 지금 빌릴 수 있는 가장 큰 공연장 (bandVenueCap). d.v0 · d.cv는 그 안에서 정하고, 올 사람이 그보다 많으면 d.over (회사가 한 단계씩 가자고 한다)
-  init(s, d) { const t = s.tracks.band; d.dm = Math.round(bandDemand(s, t)); d.nth = (t.liveN || 0) + 1; d.cap = bandVenueCap(s, t); const raw = bandVenue0(d.dm); d.over = raw > d.cap ? 1 : 0; d.v0 = Math.min(raw, d.cap); const up = SOLO_VENUE[d.v0 + 1]; d.cv = U.clamp(d.v0 + (up && up.seat <= d.dm * 1.7 && U.chance(0.25) ? 1 : U.chance(0.15) ? -1 : 0), 0, d.cap); },
+  init(s, d) { const t = s.tracks.band; d.dm = Math.round(bandDemand(s, t)); d.nth = (t.liveN || 0) + 1; d.cap = bandVenueCap(s, t); const raw = bandVenue0(d.dm); d.over = raw > d.cap ? 1 : 0; d.v0 = Math.min(raw, d.cap); const up = SOLO_VENUE[d.v0 + 1]; d.cv = U.clamp(d.v0 + (up && up.seat <= d.dm * 1.7 && U.chance(0.25) ? 1 : U.chance(0.15) ? -1 : 0), 0, d.cap); d.hid = vnBest(s, 'so', d.cv, d.dm, BAND_TICKET[d.cv]); /* v424: 회사가 잡을 공연장 (venue.js) */ },
   text: (s, d) => {
     const t = s.tracks.band, n = bandMembers(s, t).length + 1, nth = d.nth === 1 ? '첫' : `${d.nth}번째`, co = ownCo(s, 'band');
     return t.st === 'signed' ? `${josa(t.agN, '이가')} 밴드 「${t.b.name}」의 ${nth} 단독 공연을 기획하려 한다. 발표곡 ${t.rel}곡, 밴드 팬 ${fmtFans(t.b.f)}.\n\n공연장과 규모는 회사가 정한다.${d.over && SOLO_VENUE[d.cap] ? ` 회사는 ${SOLO_VENUE[d.cap].n}부터 채워 보고, 그다음에 더 큰 곳으로 가자고 한다.` : ''} 대관과 무대 비용을 뺀 수익을 회사와 나누고, 밴드 몫은 멤버 ${n}명이 똑같이 나눈다.${t.debt > 0 ? ' 내 몫은 갚을 비용부터 갚는다.' : ''}`
@@ -316,17 +322,17 @@ E({
     // 회사 소속이면 공연장은 회사가 정하고, 나는 할지 말지만 답한다 (인디 · 내 회사 소속은 멤버들과 고른다)
     // v251: 공연장은 한 번에 한 단계씩 (d.cap이 없는 예전 창은 여기서 구한다)
     const cap = d.cap != null ? d.cap : bandVenueCap(s, t);
-    if (t.st === 'signed') { const vi = Math.min(SOLO_VENUE[d.cv] ? d.cv : 0, cap), V = SOLO_VENUE[vi]; return [
-      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: vi, signed: true, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)${josa(V.n, '을를').slice(V.n.length)} 잡았다. 다음 달에 밴드 단독 공연 무대에 선다.`; } },
+    if (t.st === 'signed') { const vi = Math.min(SOLO_VENUE[d.cv] ? d.cv : 0, cap), V = SOLO_VENUE[vi], hid = vnFix(s, 'so', vi, d.hid), hn = vnNm(hid, V); return [
+      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: vi, hid, signed: true, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${hn}(${V.seat.toLocaleString()}석)${josa(hn, '을를').slice(hn.length)} 잡았다. 다음 달에 밴드 단독 공연 무대에 선다.`; } },
       Object.assign({ t: '이번엔 하지 않겠다고 한다', no: 1 }, later),
     ]; }
     const v0 = Math.min(d.v0 != null ? d.v0 : bandVenue0(d.dm), cap);
     const C = [v0 - 1, v0, v0 + 1].filter(i => i >= 0 && i < SOLO_VENUE.length).map(i => {
-      const lb = bandLb(s) ? 1 : 0, V = SOLO_VENUE[i], r = d.dm / V.seat, my = lb ? V.cost : Math.round(V.cost / n); // v261: 내 레이블 소속이면 레이블이 비용을 다 낸다
+      const lb = bandLb(s) ? 1 : 0, V = SOLO_VENUE[i], r = d.dm / V.seat, c0 = vnCostR(s, 'so', i)[0], my = lb ? c0 : Math.round(c0 / n); // v261: 내 레이블 소속이면 레이블이 비용을 다 낸다 · v424: 크기를 고르면 공연장 (venue.js live_hall) — 여기의 돈은 가장 싼 곳부터
       // 아직 빌릴 수 없는 한 단계 위 공연장은 고를 수 없는 줄로 보여 준다 (무엇을 먼저 해야 하는지 알 수 있게)
       if (i > cap) return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${josa(SOLO_VENUE[cap].n, '을를')} 먼저 채워 봐야 빌릴 수 있다`, ok: () => false, f: () => '' };
-      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'} · ${lb ? `비용 ${fmtWon(V.cost)} (레이블이 낸다)` : `비용 ${fmtWon(V.cost)} 가운데 내 몫 ${fmtWon(my)}`}${livePayShort(s, my)}`, ok: s => jobMoney(s, 'band') >= my,
-        f: s => { jobPay(s, my, '단독 공연 대관 · 무대', 'band'); t.liveT = s.t + bandLiveGap(t); queueEv(s, 'band_concertres', 1, { v: i, signed: false, cut: lb ? LB_CUT_MY : 0, cost: my, lb }, true); return `${V.n}에서 밴드 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`; } };
+      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${vnFillT(r)} · ${lb ? `비용 ${vnCostT(s, 'so', i)} (레이블이 낸다)` : `비용 가운데 내 몫 ${vnCostT(s, 'so', i, n)}`}${livePayShort(s, my)}`, ok: s => jobMoney(s, 'band') >= my,
+        f: s => vnL(s, 'so', i).length ? vnGoHall(s, { j: 'band', v: i, dm: d.dm }) : bandLiveBook(s, i, null) };
     });
     C.push(Object.assign({ t: '이번엔 열지 않는다', no: 1 }, later));
     return C;
@@ -340,21 +346,21 @@ E({
     // 그사이 무대에 설 수 없게 됐으면(밴드를 그만둠 · 입대 · 자숙 · 병 · 임신 · 빈 파트) 공연은 취소된다. 먼저 낸 내 몫은 돌려받고, 반년 뒤에 다시 이야기한다
     if (!t || bandLiveNo(s, t)) { const miss = bandOn(s) && bandMissing(t).length > 0; d.skip = true; bandLiveBack(s, d); if (bandOn(s)) t.liveT = s.t + 6; addLog(s, `잡아 둔 밴드 단독 공연이 취소됐다.${miss ? ' 멤버 자리가 비어 무대에 설 수 없었다.' : ''}${d.back ? ' 먼저 낸 대관비는 돌려받았다.' : ''}`, 'career'); return; }
     const p = me(s), mem = bandMembers(s, t), n = mem.length + 1, vi = SOLO_VENUE[d.v] ? d.v : 0, V = SOLO_VENUE[vi], booked = !!d.signed, big = V.seat >= 5000;
-    d.vn = V.n; d.seat = V.seat;
-    d.sold = Math.max(1, Math.round(Math.min(V.seat, bandDemand(s, t) * U.fl(0.85, 1.15)))); d.fill = d.sold / V.seat;
+    vnMove(s, d, vi); const vc = vnCost(s, 'so', vi, d.hid); d.vn = vnNm(d.hid, V); d.seat = V.seat; // v424: 공연장 (그사이 문을 닫았으면 같은 크기의 다른 곳)
+    d.sold = Math.max(1, Math.round(Math.min(V.seat, bandDemand(s, t) * vnAM(s, d.hid) * U.fl(0.85, 1.15)))); d.fill = d.sold / V.seat; vnShow(s, d.hid, `「${t.b.name}」`, d.sold, V.seat);
     // 열기: 밴드 실력(곡선) · 합 · 대중 호감도 · 자리가 찬 만큼 · 내 스타성. 몹시 지쳐 있으면 깎인다
     d.heat = Math.round(U.clamp(bandHeatBase(bandPower(s, t)) + (twOf(t.b) - 50) * 0.08 + (jpop(s, 'band') - 50) * 0.15 + (d.fill - 0.75) * 24 + (p.tal.star - 50) * 0.06 - (s.stress >= 70 ? 5 : 0) + U.normal(0, 5), 5, 100));
     // 표값에서 예매 수수료 10%를 뗀다. 회사가 잡은 공연은 비용을 뺀 나머지를 정산하고(적자는 회사가 진다), 멤버끼리 잡은 공연은 비용을 먼저 냈으니 표값을 그대로 나눈다
     const tix = Math.round(d.sold * (BAND_TICKET[vi] || BAND_TICKET[0]) * 0.9);
     let bill = null;
     if (booked) {
-      const rev = Math.max(0, tix - V.cost);
+      const rev = Math.max(0, tix - vc);
       d.lost = !(rev > 0);
       // 잡을 때는 소속이었는데 그사이 회사를 나왔으면, 잡아 준 회사가 그때 약속한 몫을 가져간다
       if (t.st === 'signed') { d.pay = bandIncome(s, t, rev, '단독 공연') || 0; bill = rev > 0 ? t.lastBill : null; }
       else { const r = rev > 0 ? billPay(s, { rev, cut: d.cut || 0, n, team: '밴드', what: '단독 공연', job: 'band' }) : null; d.pay = r ? r.share : 0; bill = r ? r.bill : null; }
       d.net = d.pay;
-      if (bill) { bill.rows[0][0] = '공연 수익'; bill.rows.unshift(['티켓 판매', bill.rows[0][1] + V.cost], ['대관 · 무대 비용', -V.cost], '-'); }
+      if (bill) { bill.rows[0][0] = '공연 수익'; bill.rows.unshift(['티켓 판매', bill.rows[0][1] + vc], ['대관 · 무대 비용', -vc], '-'); }
     } else if (d.lb && bandLb(s)) {
       // v261: 내 레이블 소속 — 레이블이 낸 비용부터 표값에서 돌려받고, 남은 돈에서 레이블 몫을 뗀 나머지를 멤버끼리 나눈다 (적자는 레이블이 진다)
       const rev = Math.max(0, tix - (d.cost || 0));
@@ -367,7 +373,7 @@ E({
       bill.rows[0][0] = '티켓 판매';
       if (d.cost > 0) bill.note = `먼저 낸 대관 · 무대 비용 내 몫 ${fmtBill(d.cost)}을 빼면 ${d.net >= 0 ? `${fmtBill(d.net)}이 남는다` : `${fmtBill(-d.net)} 적자다`}.`;
     }
-    if (bill) { bill.t = `${V.n} 단독 공연 정산`; d.bill = bill; }
+    if (bill) { bill.t = `${d.vn} 단독 공연 정산`; d.bill = bill; }
     // 팬: 밴드 팬이 늘고, 내 팬은 그 35% (다른 밴드 팬 증가와 같다). 팬 상한(starCap)에 가까울수록 덜 는다
     d.gain = Math.round(Math.max(0, d.sold * (d.heat - 50) / 40) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))); t.b.f += d.gain; // v252: bandFanK
     d.my = Math.round(d.gain * 0.35 * myRoom(s, 'kr')); s.fans.kr += d.my;
@@ -384,11 +390,11 @@ E({
     // 큰 무대를 같이 치르면 멤버들과 가까워지고 손발이 맞는다 (객석이 텅 비면 가라앉는다)
     for (const m of mem) bond(s, m, d.empty ? 0 : d.heat >= 82 ? 5 : 3);
     twAdd(t.b, d.empty ? -2 : d.heat >= 67 ? 3 : 1);
-    addWork(s, { type: '단독 공연', title: V.n, by: `「${t.b.name}」`, sc: d.heat, pay: d.pay || 0, note: `관객 ${d.sold.toLocaleString()}명 · ${soloHeatW(d.heat)}` });
-    bandLiveLog(s, t, { k: 'solo', n: V.n, seat: V.seat, sold: d.sold, sc: d.heat, g: d.gain, pay: d.net }); // v256: 공연 기록 (music.js)
-    if (t.liveN === 1) milestone(s, `${age(s)}세에 밴드 「${t.b.name}」의 첫 단독 공연을 ${V.n}에서 열었다.`);
+    addWork(s, { type: '단독 공연', title: d.vn, by: `「${t.b.name}」`, sc: d.heat, pay: d.pay || 0, note: `관객 ${d.sold.toLocaleString()}명 · ${soloHeatW(d.heat)}` });
+    bandLiveLog(s, t, { k: 'solo', n: d.vn, seat: V.seat, sold: d.sold, sc: d.heat, g: d.gain, pay: d.net }); // v256: 공연 기록 (music.js)
+    if (t.liveN === 1) milestone(s, `${age(s)}세에 밴드 「${t.b.name}」의 첫 단독 공연을 ${d.vn}에서 열었다.`);
     // 무대 창: 라이브 클럽 · 소극장은 클럽 사진, 중극장 홀은 홀 사진, 5,000석부터는 콘서트 사진. 후렴 반응(q)은 공연 열기를, 객석(fans)은 자리가 찬 만큼을 따른다
-    d.live = bandLive(s, t, { vn: V.seat < 2000 ? 'club' : '', ph: V.seat < 2000 ? 'soloclub' : big ? 'concert' : 'solohall', cos: t.st === 'signed' || big ? 'rock' : 'indie', place: V.n, t: '단독 공연', key: true, sc: d.heat, z: { q: (d.heat - 57) / 20, fans: d.fill * 2 - 1 } });
+    d.live = bandLive(s, t, { vn: V.seat < 2000 ? 'club' : '', ph: V.seat < 2000 ? 'soloclub' : big ? 'concert' : 'solohall', cos: t.st === 'signed' || big ? 'rock' : 'indie', place: d.vn, t: '단독 공연', key: true, sc: d.heat, z: { q: (d.heat - 57) / 20, fans: d.fill * 2 - 1 } });
   },
   html: (s, d) => d.bill && typeof billBtnHTML === 'function' ? cardText(s, d) + billBtnHTML(d.bill) + (d.live && typeof liveBtnHTML === 'function' ? ' ' + liveBtnHTML(d.live) : '') : '',
   text: (s, d) => {
@@ -505,9 +511,10 @@ E({
     const vp = d.mode === 'joint' ? Math.max(n.pop, our) : n.pop;
     d.x = x.id; d.bn = A.bn; d.v = vp >= 80 ? 4 : vp >= 60 ? 3 : 2;
     d.fee = d.mode === 'guest' ? 0 : Math.round(SOLO_VENUE[d.v].seat * 600 / 1e5) * 1e5;
+    d.hid = vnBest(s, 'so', d.v, SOLO_VENUE[d.v].seat, BAND_TICKET[d.v]); // v424
   },
   text: (s, d) => {
-    const t = s.tracks.band, x = s.people[d.x], V = SOLO_VENUE[d.v], n = bandMembers(s, t).length + 1, me0 = `밴드 ${josa(`「${t.b.name}」`, '을를')}`;
+    const t = s.tracks.band, x = s.people[d.x], V = { n: vnNm(d.hid, SOLO_VENUE[d.v]), seat: SOLO_VENUE[d.v].seat }, n = bandMembers(s, t).length + 1, me0 = `밴드 ${josa(`「${t.b.name}」`, '을를')}`;
     const pay = `출연료는 ${fmtWon(d.fee)}, ${t.st === 'signed' ? `${josa(t.agN, '과와')} 나눈 뒤 밴드 몫을 멤버 ${n}명이 똑같이 나눈다` : `멤버 ${n}명이 똑같이 나눈다`}.`;
     if (d.mode === 'guest') return `${x.name} 선배에게서 연락이 왔다. 다음 달 「${d.bn}」의 ${V.n} 공연(${V.seat.toLocaleString()}석)에 특별 게스트로 와서 두 곡을 같이 해 달라고 한다. "너희가 나오면 객석이 뒤집어질 거야."\n\n선배 공연에 얼굴을 비추는 자리라 출연료는 받지 않는다.`;
     if (d.mode === 'joint') return `${x.name} 선배에게서 연락이 왔다. 다음 달 ${V.n}(${V.seat.toLocaleString()}석)에서 ${josa(`「${d.bn}」`, '과와')} 합동 공연을 열자고 한다. "이제는 오프닝이 아니라 나란히 서야지."\n\n두 밴드가 번갈아 무대에 서고, 마지막 곡은 같이 연주한다. ${pay}`;
@@ -515,7 +522,7 @@ E({
   },
   ch: (s, d) => {
     const t = s.tracks.band, x = s.people[d.x], A = t.b.sen || {}, m = d.mode || 'open';
-    const go = (say) => s => { A.st = 3; bond(s, x, 3); queueEv(s, 'band_senior_openres', 1, { x: d.x, bn: d.bn, v: d.v, fee: d.fee, mode: m }, true); return say; };
+    const go = (say) => s => { A.st = 3; bond(s, x, 3); queueEv(s, 'band_senior_openres', 1, { x: d.x, bn: d.bn, v: d.v, hid: d.hid, fee: d.fee, mode: m }, true); return say; };
     return [
       m === 'guest' ? { t: '특별 게스트로 나간다', h: `다음 달에 무대에 선다 · ${x.name} 선배와 더 가까워진다`, ok: s => !bandLiveNo(s, t), f: go(`「${d.bn}」 공연에 특별 게스트로 서기로 했다. 다음 달에 무대에 선다.`) }
         : m === 'joint' ? { t: '합동 공연을 연다', h: '다음 달에 무대에 선다 · 선배 밴드의 관객을 우리 팬으로 만들 기회다', ok: s => !bandLiveNo(s, t), f: go(`${josa(`「${d.bn}」`, '과와')} 합동 공연을 열기로 했다. 다음 달에 무대에 선다.`) }
@@ -532,7 +539,7 @@ E({
     const t = s.tracks.band, mode = d.mode || 'open', what = mode === 'guest' ? '특별 게스트 무대' : mode === 'joint' ? '합동 공연 무대' : '오프닝 무대';
     if (bandOn(s)) t.b.sen = null; // 줄기는 여기서 끝난다 (다음에는 다른 선배 밴드를 만난다)
     if (!t || bandLiveNo(s, t)) { d.skip = true; addLog(s, `「${d.bn}」 공연의 ${what}에는 서지 못했다.${bandOn(s) && bandMissing(t).length ? ' 멤버 자리가 비어 무대에 설 수 없었다.' : ''}`, 'career'); return; }
-    const p = me(s), mem = bandMembers(s, t), n = mem.length + 1, V = SOLO_VENUE[d.v] || SOLO_VENUE[2], x = bandPerson(s, d.x), big = V.seat >= 5000;
+    const p = me(s), mem = bandMembers(s, t), n = mem.length + 1, V0 = SOLO_VENUE[d.v] || SOLO_VENUE[2]; vnMove(s, d, SOLO_VENUE.indexOf(V0)); const V = { n: vnNm(d.hid, V0), seat: V0.seat }, x = bandPerson(s, d.x), big = V.seat >= 5000;
     d.vn = V.n; d.seat = V.seat; d.nw = mode === 'open' && bandOpenNew(t) ? 1 : 0;
     // 열기: 밴드 실력(곡선) · 합 · 내 스타성. 오프닝은 객석이 우리를 보러 온 것이 아닌 만큼 4 낮게 시작하고, 몹시 지쳐 있으면 더 깎인다
     d.heat = Math.round(U.clamp(bandHeatBase(bandPower(s, t)) - (mode === 'open' ? 4 : 0) + (twOf(t.b) - 50) * 0.08 + (p.tal.star - 50) * 0.06 - (s.stress >= 70 ? 5 : 0) + U.normal(0, 6), 5, 100));
@@ -552,7 +559,7 @@ E({
     for (const m of mem) bond(s, m, d.heat >= 67 ? 4 : 2);
     twAdd(t.b, d.heat >= 67 ? 3 : 1);
     if (x) bond(s, x, mode === 'guest' ? 10 : d.heat >= 67 ? 7 : 2);
-    const nb = npcList(s, 'band').find(q => q.n === d.bn); if (nb) npcRel(s, nb, d.heat >= 67 ? 8 : 3);
+    const nb = npcList(s, 'band').find(q => q.n === d.bn); vnShow(s, d.hid, d.bn, null, V.seat, nb && nb.id); if (nb) npcRel(s, nb, d.heat >= 67 ? 8 : 3);
     d.xn = x ? x.name : '';
     if (mode === 'open') milestone(s, `${age(s)}세에 밴드 ${josa(`「${t.b.name}」`, '으로')} 「${d.bn}」 ${V.n} 공연의 오프닝 무대에 섰다.`);
     else if (mode === 'joint') milestone(s, `${age(s)}세에 밴드 ${josa(`「${t.b.name}」`, '으로')} ${josa(`「${d.bn}」`, '과와')} ${V.n}에서 합동 공연을 열었다.`);
@@ -1185,24 +1192,30 @@ E({
   text: (s, d) => { const fl = soloFxLine(d); return `내가 피처링한 ${d.nn}의 신곡 ${josa(`「${d.title}」`, '이가')} 나왔다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.${d.sc >= 74 ? ' "피처링이 곡을 살렸다"는 말이 많다.' : d.sc < 58 ? ' 곡이 크게 알려지지는 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
   ch: (s, d) => [{ t: '확인', f: () => `${d.nn}의 신곡 「${d.title}」에 피처링으로 참여했다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.` }],
 });
+// v424: 공연장을 정했다 (i 크기 · hid 공연장)
+function soloLiveBook(s, i, hid) {
+  const t = s.tracks.solo, cost = vnCost(s, 'so', i, hid);
+  jobPay(s, cost, '단독 공연 대관 · 무대', 'solo'); t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: i, hid, signed: false, cut: 0, cost }, true);
+  return `${vnNm(hid, SOLO_VENUE[i])}에서 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`;
+}
 E({
   id: 'solo_concert', cat: '단독 공연', title: '단독 공연을 열까?', tag: 'career',
   cond: s => soloOn(s),
   // d.cv: 회사가 잡을 공연장 (올 사람 수에 맞는 곳. 가끔 몸을 사려 한 단계 작은 곳, 자리가 1.7배 안쪽이면 가끔 욕심을 내 한 단계 큰 곳)
-  init(s, d) { const t = s.tracks.solo; d.dm = Math.round(soloDemand(s, t)); d.nth = (t.liveN || 0) + 1; let v0 = 0; SOLO_VENUE.forEach((V, i) => { if (V.seat <= d.dm * 1.15) v0 = i; }); const up = SOLO_VENUE[v0 + 1]; d.cv = U.clamp(v0 + (up && up.seat <= d.dm * 1.7 && U.chance(0.25) ? 1 : U.chance(0.15) ? -1 : 0), 0, SOLO_VENUE.length - 1); },
+  init(s, d) { const t = s.tracks.solo; d.dm = Math.round(soloDemand(s, t)); d.nth = (t.liveN || 0) + 1; let v0 = 0; SOLO_VENUE.forEach((V, i) => { if (V.seat <= d.dm * 1.15) v0 = i; }); const up = SOLO_VENUE[v0 + 1]; d.cv = U.clamp(v0 + (up && up.seat <= d.dm * 1.7 && U.chance(0.25) ? 1 : U.chance(0.15) ? -1 : 0), 0, SOLO_VENUE.length - 1); d.hid = vnBest(s, 'so', d.cv, d.dm, SOLO_TICKET); /* v424 */ },
   text: (s, d) => { const t = s.tracks.solo, signed = t.st === 'signed'; return signed ? `${josa(t.agN, '이가')} ${d.nth === 1 ? '첫' : `${d.nth}번째`} 단독 공연을 기획하려 한다. 발표곡 ${t.rel}곡, 팬 ${fmtFans(totalFans(s))}.\n\n공연장과 규모는 회사가 정한다. 대관과 무대 비용을 뺀 수익을 회사와 나눈다.` : `내 이름을 건 ${d.nth === 1 ? '첫' : `${d.nth}번째`} 단독 공연을 열 때가 됐다. 발표곡 ${t.rel}곡, 팬 ${fmtFans(totalFans(s))}.\n\n공연장이 클수록 많이 벌 수 있지만, 자리가 비면 분위기가 식는다. 대관과 무대 비용은 내 돈으로 먼저 낸다.`; },
   ch(s, d) {
     const t = s.tracks.solo, signed = t.st === 'signed';
     // v221: 회사 소속이면 공연장은 회사가 정하고, 나는 기획 전에 할지 말지만 답한다 (인디 · 내 회사 소속은 내가 고른다)
-    if (signed) { const V = SOLO_VENUE[d.cv != null ? d.cv : SOLO_VENUE.reduce((b, x, i) => x.seat <= d.dm * 1.15 ? i : b, 0)]; return [
-      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: SOLO_VENUE.indexOf(V), signed, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${V.n}(${V.seat.toLocaleString()}석)${josa(V.n, '을를').slice(V.n.length)} 잡았다. 다음 달에 무대에 선다.`; } },
+    if (signed) { const V = SOLO_VENUE[d.cv != null ? d.cv : SOLO_VENUE.reduce((b, x, i) => x.seat <= d.dm * 1.15 ? i : b, 0)], hid = vnFix(s, 'so', SOLO_VENUE.indexOf(V), d.hid), hn = vnNm(hid, V); return [
+      { t: '하겠다고 한다', h: '공연장은 회사가 잡는다 · 다음 달에 무대에 선다', f: s => { t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: SOLO_VENUE.indexOf(V), hid, signed, cut: t.cut || 0, cost: 0 }, true); return `${josa(t.agN, '이가')} ${hn}(${V.seat.toLocaleString()}석)${josa(hn, '을를').slice(hn.length)} 잡았다. 다음 달에 무대에 선다.`; } },
       { t: '이번엔 하지 않겠다고 한다', no: 1, h: '1년 뒤에 다시 이야기한다', f: s => { t.liveT = s.t + 12; return '단독 공연은 다음으로 미뤘다.'; } },
     ]; }
     let v0 = 0; SOLO_VENUE.forEach((V, i) => { if (V.seat <= d.dm * 1.15) v0 = i; });
     const C = [v0 - 1, v0, v0 + 1].filter(i => i >= 0 && i < SOLO_VENUE.length).map(i => {
-      const V = SOLO_VENUE[i], r = d.dm / V.seat, cost = signed ? 0 : V.cost;
-      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${r >= 1.15 ? '자리가 모자랄 듯하다' : r >= 0.9 ? '자리를 거의 채울 듯하다' : r >= 0.7 ? '자리가 조금 빌 듯하다' : r >= 0.5 ? '자리가 꽤 빌 듯하다' : '절반도 못 채울 듯하다'}${cost ? ` · 비용 ${fmtWon(cost)}${livePayShort(s, cost, 'solo')}` : ''}`, ok: s => jobMoney(s, 'solo') >= cost,
-        f: s => { if (cost) jobPay(s, cost, '단독 공연 대관 · 무대', 'solo'); t.liveT = s.t + SOLO_LIVE_GAP; queueEv(s, 'solo_concertres', 1, { v: i, signed, cut: signed ? t.cut || 0 : 0, cost }, true); return `${V.n}에서 단독 공연을 열기로 했다. 다음 달에 무대에 선다.`; } };
+      const V = SOLO_VENUE[i], r = d.dm / V.seat, cost = vnCostR(s, 'so', i)[0]; // v424: 크기를 고르면 공연장 (가장 싼 곳부터)
+      return { t: `${V.n} (${V.seat.toLocaleString()}석)`, h: `${vnFillT(r)} · 비용 ${vnCostT(s, 'so', i)}${livePayShort(s, cost, 'solo')}`, ok: s => jobMoney(s, 'solo') >= cost,
+        f: s => vnL(s, 'so', i).length ? vnGoHall(s, { j: 'solo', v: i, dm: d.dm }) : soloLiveBook(s, i, null) };
     });
     C.push({ t: '이번엔 열지 않는다', no: 1, h: '1년 뒤에 다시 이야기한다', f: s => { t.liveT = s.t + 12; return '단독 공연은 다음으로 미뤘다.'; } });
     return C;
@@ -1215,15 +1228,15 @@ E({
     const t = s.tracks.solo;
     // 그사이 가수를 그만뒀거나 무대에 설 수 없게 됐으면(입대 · 자숙 · 병 · 임신) 공연은 취소된다. 먼저 낸 대관비는 돌려받고, 반년 뒤에 다시 이야기한다
     if (!soloOn(s) || s.army || s.hiatus || s.ill || matRest(s)) { d.skip = true; soloLiveBack(s, d); if (soloOn(s)) t.liveT = s.t + 6; addLog(s, `잡아 둔 단독 공연이 취소됐다.${d.back ? ' 대관비는 돌려받았다.' : ''}`, 'career'); return; }
-    const p = me(s), V = SOLO_VENUE[d.v] || SOLO_VENUE[0], mk = t.mkt || 'kr', signed = d.signed != null ? !!d.signed : t.st === 'signed', cut = d.cut != null ? d.cut : signed ? t.cut || 0 : 0, perf = soloScore(s, t.type);
-    d.vn = V.n; d.seat = V.seat;
-    d.sold = Math.max(1, Math.round(Math.min(V.seat, soloDemand(s, t) * U.fl(0.85, 1.15)))); d.fill = d.sold / V.seat;
+    const p = me(s), V = SOLO_VENUE[d.v] || SOLO_VENUE[0], mk = t.mkt || 'kr', signed = d.signed != null ? !!d.signed : t.st === 'signed', cut = d.cut != null ? d.cut : signed ? t.cut || 0 : 0, perf = soloScore(s, t.type), vi = SOLO_VENUE.indexOf(V);
+    vnMove(s, d, vi); const vc = vnCost(s, 'so', vi, d.hid); d.vn = vnNm(d.hid, V); d.seat = V.seat; // v424
+    d.sold = Math.max(1, Math.round(Math.min(V.seat, soloDemand(s, t) * vnAM(s, d.hid) * U.fl(0.85, 1.15)))); d.fill = d.sold / V.seat; vnShow(s, d.hid, actName(s, 'solo'), d.sold, V.seat);
     // 열기: 무대 실력 · 인기 · 자리가 찬 만큼 · 스타성. 몹시 지쳐 있으면 깎인다
     d.heat = Math.round(U.clamp(28 + perf * 0.7 + (jpop(s, 'solo') - 50) * 0.15 + (d.fill - 0.75) * 24 + (p.tal.star - 50) * 0.12 - (s.stress >= 70 ? 5 : 0) + U.normal(0, 5), 5, 100));
     // 티켓값에서 예매 수수료 10%를 뗀다. 회사 소속은 비용을 뺀 나머지에서 회사 몫을 떼고(적자는 회사가 진다), 인디는 비용을 먼저 냈으니 티켓값이 그대로 들어온다
     const rev = d.sold * SOLO_TICKET * 0.9 * coldPayM(s, 'solo'); // v237: 업계 냉대 — 들어오는 돈이 적다
-    d.pay = signed ? Math.round(Math.max(0, rev - V.cost) * (1 - cut)) : Math.round(rev);
-    d.net = signed ? d.pay : Math.round(rev - (d.cost != null ? d.cost : V.cost));
+    d.pay = signed ? Math.round(Math.max(0, rev - vc) * (1 - cut)) : Math.round(rev);
+    d.net = signed ? d.pay : Math.round(rev - (d.cost != null ? d.cost : vc));
     if (d.pay > 0) earn(s, d.pay, '단독 공연', 'solo');
     d.mk = mk; d.gain = Math.round(Math.max(0, d.sold * (d.heat - 50) / 40) * myRoom(s, mk)); s.fans[mk] += d.gain;
     // v235: 객석을 절반도 못 채우면 열기와 상관없이 대중 호감도가 크게 떨어지고(-3~-5), 스트레스가 크게 오른다 (보통 +8 → +22)
@@ -1231,10 +1244,10 @@ E({
     d.pop = jpopAdd(s, 'solo', d.empty ? -U.fl(3, 5) : d.heat >= 82 ? U.fl(3, 5) : d.heat >= 67 ? U.fl(1.5, 3) : d.heat >= 52 ? 0.8 : -0.5);
     t.liveN = (t.liveN || 0) + 1; t.liveT = s.t + SOLO_LIVE_GAP;
     practice(s, p, soloMain(t), 2, 1); addStress(s, d.empty ? 22 : 8);
-    addWork(s, { type: '단독 공연', title: V.n, by: actName(s, 'solo'), sc: d.heat, pay: d.pay || 0, note: `관객 ${d.sold.toLocaleString()}명 · ${soloHeatW(d.heat)}` });
-    if (t.liveN === 1) milestone(s, `${age(s)}세에 ${V.n}에서 첫 단독 공연을 열었다.`);
+    addWork(s, { type: '단독 공연', title: d.vn, by: actName(s, 'solo'), sc: d.heat, pay: d.pay || 0, note: `관객 ${d.sold.toLocaleString()}명 · ${soloHeatW(d.heat)}` });
+    if (t.liveN === 1) milestone(s, `${age(s)}세에 ${d.vn}에서 첫 단독 공연을 열었다.`);
     const z = (perf - 45) / 18;
-    d.live = liveStage({ k: 'solo', c: s.trend, mic: 1, key: true, place: V.n, ph: SOLO_VENUE.indexOf(V) <= 1 ? 'soloclub' : SOLO_VENUE.indexOf(V) <= 3 ? 'solohall' : 'concert', t: '단독 공연', g: actName(s, 'solo'), cn: actCall(s, 'solo'), mem: [[actCall(s, 'solo'), '']], mi: 0, z: { perf: z, me: z, q: (d.heat - 57) / 20, fans: d.fill * 2 - 1, star: (p.tal.star - 50) / 25 }, sc: d.heat, wins: 0, cand: 0, debut: false }); // v228: 후렴 반응(q)은 공연 열기를 따라간다 (예전엔 값이 없어 열기가 낮아도 늘 '좋다!'였다)
+    d.live = liveStage({ k: 'solo', c: s.trend, mic: 1, key: true, place: d.vn, ph: SOLO_VENUE.indexOf(V) <= 1 ? 'soloclub' : SOLO_VENUE.indexOf(V) <= 3 ? 'solohall' : 'concert', t: '단독 공연', g: actName(s, 'solo'), cn: actCall(s, 'solo'), mem: [[actCall(s, 'solo'), '']], mi: 0, z: { perf: z, me: z, q: (d.heat - 57) / 20, fans: d.fill * 2 - 1, star: (p.tal.star - 50) / 25 }, sc: d.heat, wins: 0, cand: 0, debut: false }); // v228: 후렴 반응(q)은 공연 열기를 따라간다 (예전엔 값이 없어 열기가 낮아도 늘 '좋다!'였다)
   },
   text: (s, d) => { const t = s.tracks.solo, fl = [d.net > 0 ? `공연 수익 +${fmtWon(d.net)}` : d.net < 0 ? `공연 적자 ${fmtWon(-d.net)}` : '', soloFxLine(d)].filter(Boolean).join(' · '); return `${d.vn} 단독 공연을 마쳤다. 관객 ${d.sold.toLocaleString()}명${d.sold >= d.seat ? ' · 매진' : d.fill >= 0.98 ? ` (${d.seat.toLocaleString()}석) · 거의 매진` : ` (${d.seat.toLocaleString()}석 가운데 ${Math.round(d.fill * 100)}%)`}. ${soloHeatW(d.heat)}.${d.empty ? '\n\n객석이 절반도 차지 않았다. 빈자리가 자꾸 눈에 밟힌다.' : ''}${fl || d.empty ? `\n\n${[fl, d.empty ? '스트레스 ↑↑' : ''].filter(Boolean).join(' · ')}` : ''}`; },
   ch: (s, d) => [{ t: '확인', f: () => `${d.vn}에서 단독 공연을 했다. 관객 ${d.sold.toLocaleString()}명, ${soloHeatW(d.heat)}.${d.empty ? ' 객석이 절반도 차지 않아 마음이 무겁다.' : ''}` }],

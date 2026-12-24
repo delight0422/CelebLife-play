@@ -19,6 +19,10 @@ const CC_VENUE = [
 ];
 const CC_SHOWS = 2, CC_PRICE = [77000, 99000, 121000, 143000, 165000, 198000], CC_MIN = { alb: 5, fans: 30e4 }, CC_FEE = 0.1;
 function ccCost(v) { const V = CC_VENUE[v] || CC_VENUE[0]; return V.rent + V.stage; }
+// v424: 공연장 (venue.js) — 기획 pl.vn 공연장 번호 (pl.v는 크기 번호 그대로). 대관료 · 관객은 지역마다 다르다
+function ccCostP(s, pl) { return vnCost(s, 'cc', pl.v, pl.vn); }
+function ccCostMin(s, v) { return vnCostR(s, 'cc', v)[0]; }
+function ccVn(pl) { return pl && pl.vn && vnN(pl.vn) || (CC_VENUE[pl && pl.v] || CC_VENUE[0]).n; }
 function ccWhy(s, t, g) {
   if (!g.debuted) return '데뷔한 뒤에 열 수 있다';
   if (g.ccQ) return '콘서트 준비 중이다';
@@ -27,7 +31,7 @@ function ccWhy(s, t, g) {
   if (coGFans(g) < CC_MIN.fans) return `그룹 팬이 ${fmtFans(CC_MIN.fans)}을 넘어야 한다`;
   if (g.debt > 0) return `연습생 · 제작 비용을 다 회수해야 한다 (남은 ${fmtWon(g.debt)})`;
   if (!coMk(s, 'music')) return CO_MK_NO; // v203
-  if (coM(t, 'music') < ccCost(0)) return '자본금이 모자라다';
+  if (coM(t, 'music') < ccCostMin(s, 0)) return '자본금이 모자라다';
   return '';
 }
 // 부를 수 있는 곡: 앨범마다 타이틀곡 하나 + 수록곡 둘 (수록곡 이름은 처음 기획할 때 정해 둔다)
@@ -101,7 +105,8 @@ function ccAutoTalk(s, g, set) {
   return T;
 }
 // 기대 관객 수 (두 번 공연을 합친 것): 그룹 팬 수 × 팬 충성도(0이면 0.4배 · 50이면 1배 · 100이면 1.6배) × 입장료(쌀수록 많이)
-function ccDemand(s, g, price, r) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) / 100 * 1.2) * Math.pow(121000 / price, 1.3) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)) * (r == null ? 1 : r); }
+//   v424: vn 공연장 — 그 지역의 관객 배율
+function ccDemand(s, g, price, r, vn) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) / 100 * 1.2) * Math.pow(121000 / price, 1.3) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)) * (r == null ? 1 : r) * vnAM(s, vn); }
 // v203: 마케터의 예상 수요 (공연장 · 입장료 창 아래). 실제 관객은 예상 수요 × 0.85~1.15 (ccRun)
 //   마케터 실력(사업)의 곡선 c가 높을수록 덜 빗나가고 (v204 맞힐 가능성: 사업 30이면 49% · 50이면 55% · 70이면 66% · 90이면 87%)(빗나감은 기획마다 한 번 정한다, 마케터가 바뀌면 다시) 범위도 좁다 → 실제가 범위 안에 들 가능성이 높다
 function ccMkGuess(s, g, pl) {
@@ -110,24 +115,24 @@ function ccMkGuess(s, g, pl) {
   if (!pl.mkG || pl.mkG.id !== x.id) pl.mkG = { id: x.id, b: U.clamp(U.normal(0, 0.35 * (1 - 0.95 * c)), -0.6, 0.8) };
   return { x, c, b: pl.mkG.b, w: 0.17 + 0.05 * (1 - c) };
 }
-function ccMkRange(s, g, pl, price) { const G = ccMkGuess(s, g, pl); if (!G) return null; const m = ccDemand(s, g, price) * (1 + G.b); return { x: G.x, lo: m * (1 - G.w), hi: m * (1 + G.w) }; }
+function ccMkRange(s, g, pl, price, vn) { const G = ccMkGuess(s, g, pl); if (!G) return null; const m = ccDemand(s, g, price, null, vn) * (1 + G.b); return { x: G.x, lo: m * (1 - G.w), hi: m * (1 + G.w) }; }
 function ccPplN(n) { n = Math.max(0, Math.round(n / 100) * 100); return n < 1e4 ? n.toLocaleString() + '명' : fmtFans(n); }
 function ccRangeTx(R) { return `${ccPplN(R.lo).replace(/ ?명$/, '')}~${ccPplN(R.hi)}`; }
 function ccFillTx(R, cap) { return R.lo >= cap ? '매진 예상' : `자리의 ${Math.round(Math.min(1, R.lo / cap) * 100)}~${Math.round(Math.min(1, R.hi / cap) * 100)}%`; }
 function ccAutoPlan(s, t, g, mode) {
   const d0 = ccDemand(s, g, 121000), res = coFixed(s, t, 'music') * CO_AUTO_RES;
-  let v = 0; CC_VENUE.forEach((V, i) => { if (V.seat * CC_SHOWS <= d0 * 1.05 && coM(t, 'music') >= ccCost(i) + res) v = i; });
-  const pl = { v, mode }, set = ccAutoSet(s, g, pl), price = d0 > CC_VENUE[v].seat * CC_SHOWS * 1.6 ? 3 : 2;
+  let v = 0; CC_VENUE.forEach((V, i) => { if (V.seat * CC_SHOWS <= d0 * 1.05 && coM(t, 'music') >= ccCostMin(s, i) + res) v = i; });
+  const pl = { v, mode, vn: vnBest(s, 'cc', v, d0, 121000, c => coM(t, 'music') >= c + res) || vnBest(s, 'cc', v, d0, 121000) }, set = ccAutoSet(s, g, pl), price = d0 > CC_VENUE[v].seat * CC_SHOWS * 1.6 ? 3 : 2;
   return Object.assign(pl, { set, talk: ccAutoTalk(s, g, set), p: price });
 }
 // 확정: 대관료 · 무대 비용을 먼저 내고 다음 달에 공연한다
 function ccConfirm(s, t, g, pl) {
-  const c = ccCost(pl.v); coOut(t, c, '콘서트 대관 · 무대', 'music');
+  const c = ccCostP(s, pl); coOut(t, c, '콘서트 대관 · 무대', 'music');
   g.ccQ = true; queueEv(s, 'co_cc_res', 1, { gid: g.id, pl, cost: c, mode: pl.mode || 'me' }, true);
-  return `「${g.name}」 단독 콘서트를 ${CC_VENUE[pl.v].n}에서 다음 달에 연다. (대관 · 무대 ${fmtWon(c)} · 입장료 ${fmtWon(CC_PRICE[pl.p])})`;
+  return `「${g.name}」 단독 콘서트를 ${ccVn(pl)}에서 다음 달에 연다. (대관 · 무대 ${fmtWon(c)} · 입장료 ${fmtWon(CC_PRICE[pl.p])})`;
 }
 // 자동 · CEO: 창 없이 기획까지 마친다
-function ccAutoRun(s, t, g, mode) { const pl = ccAutoPlan(s, t, g, mode); if (coM(t, 'music') < ccCost(pl.v)) return ''; return ccConfirm(s, t, g, pl); }
+function ccAutoRun(s, t, g, mode) { const pl = ccAutoPlan(s, t, g, mode); if (coM(t, 'music') < ccCostP(s, pl)) return ''; return ccConfirm(s, t, g, pl); }
 
 // ───── 열기 계산 (v194) ─────
 // 열기 = 멤버들의 무대 실력(노래 · 랩 · 춤 레벨) 40% + 셋리스트 곡 완성도 35% + 토크 멤버의 예능 레벨 25%
@@ -136,10 +141,11 @@ function ccStage(x) { return Math.max(lv(x, 'vocal'), lv(x, 'rap')) * 0.5 + lv(x
 function ccRun(s, t, g, pl) {
   const P = coPA(s, g), SB = ccSongBy(s, g), V = CC_VENUE[pl.v] || CC_VENUE[0], price = CC_PRICE[pl.p] || 121000;
   const perf = P.reduce((a, x) => a + ccStage(x), 0) / Math.max(1, P.length);
-  const cap = V.seat * CC_SHOWS, sold = Math.round(Math.min(cap, ccDemand(s, g, price, U.fl(0.85, 1.15)))), fill = sold / cap;
+  const cap = V.seat * CC_SHOWS, sold = Math.round(Math.min(cap, ccDemand(s, g, price, U.fl(0.85, 1.15), pl.vn))), fill = sold / cap;
   const set = (pl.set || []).filter(c => c === 't' || c === 'v' || (c.startsWith('s:') && SB[c.slice(2)]));
   const songs = set.filter(c => c.startsWith('s:')).map(c => SB[c.slice(2)]), nS = songs.length, nT = set.filter(c => c === 't').length, nV = set.filter(c => c === 'v').length, nB = nT + nV;
   const N = [], B = [];
+  if (pl.mv) N.push(`잡아 둔 ${josa(pl.mv, '이가')} 문을 닫아 ${josa(ccVn(pl), '으로')} 옮겨 열었다.`); // v424
   if (fill >= 0.995) N.push('표가 다 팔렸다.'); else if (fill < 0.6) N.push('빈자리가 많았다.');
   // 1. 무대 실력
   if (perf >= 72) N.push('라이브와 춤이 압도적이었다.'); else if (perf < 40) N.push('라이브가 자주 흔들렸다.');
@@ -206,21 +212,41 @@ function ccPlanD(s, d) { const g = coGroup(s, d.gid); return { g, t: coT(s), pl:
 function ccBack(id) { return (s, d) => [{ t: '← 뒤로', back: true, f: s => { fireEvent(s, id, { gid: d.gid, pl: d.pl }); return ''; } }]; }
 E({
   id: 'co_cc_venue', cat: '단독 콘서트', tag: 'career',
-  title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || ''}」 단독 콘서트 · 공연장`,
+  title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || ''}」 단독 콘서트 · 공연장 크기`,
   cond: s => coOn(s),
   init(s, d) { const g = coGroup(s, d.gid); if (!g) { d.skip = true; return; } if (d.gau && (!(g.auto || {}).live || coCeo(coT(s), 'music') || ccWhy(s, coT(s), g))) { d.skip = true; return; } d.pl = d.pl || {}; if (d.gau) d.pl.gau = 1; },
-  text: (s, d) => { const { g, t } = ccPlanD(s, d); return `${d.gau ? '단독 콘서트를 열 수 있게 됐다. ' : ''}어디를 빌릴까. 공연은 이틀 동안 두 번 한다.\n\n그룹 팬 ${fmtFans(coGFans(g))} · 팬 충성도 ${loyTxt(g)} · 낸 앨범 ${g.cbCount || 0}장\n자본금 ${fmtWon(coM(t, 'music'))}`; },
-  form: (s, d) => { const { t, pl } = ccPlanD(s, d), on = pl.v != null ? pl.v : 1; return [{ type: 'head', label: '공연장 (대관료 + 무대 · 연출비는 기획을 마칠 때 낸다)' }].concat(CC_VENUE.map((V, i) => ({ k: 'v', type: 'radio', v: String(i), on: i === on, label: `${V.n} · ${V.seat.toLocaleString()}석 × ${CC_SHOWS}회`, sub: `대관 ${fmtWon(V.rent)} · 무대 · 연출 ${fmtWon(V.stage)}${coM(t, 'music') < ccCost(i) ? ' · 자본금이 모자라다' : ''}` }))); },
+  text: (s, d) => { const { g, t } = ccPlanD(s, d); return `${d.gau ? '단독 콘서트를 열 수 있게 됐다. ' : ''}얼마나 큰 곳에서 열까. 공연은 이틀 동안 두 번 한다.\n\n그룹 팬 ${fmtFans(coGFans(g))} · 팬 충성도 ${loyTxt(g)} · 낸 앨범 ${g.cbCount || 0}장\n자본금 ${fmtWon(coM(t, 'music'))}`; },
+  form: (s, d) => { const { t, pl } = ccPlanD(s, d), on = pl.v != null ? pl.v : 1; return [{ type: 'head', label: '공연장 크기 (대관료 + 무대 · 연출비는 기획을 마칠 때 낸다)' }].concat(CC_VENUE.map((V, i) => ({ k: 'v', type: 'radio', v: String(i), on: i === on, label: `${V.n} · ${V.seat.toLocaleString()}석 × ${CC_SHOWS}회`, sub: `대관 ${ccRentT(s, i)} · 무대 · 연출 ${fmtWon(V.stage)}${coM(t, 'music') < ccCostMin(s, i) ? ' · 자본금이 모자라다' : ''}` }))); },
   // v203: 아래에 마케터가 내다본 전체 수요 (보통 입장료 기준)
   sum: (s, d, v) => { const { g, pl } = ccPlanD(s, d), V = CC_VENUE[U.clamp(parseInt(v.v, 10) || 0, 0, CC_VENUE.length - 1)], cap = V.seat * CC_SHOWS, R = ccMkRange(s, g, pl, CC_PRICE[2]); return R ? `📈 마케터 ${R.x.name}의 예상 수요: 보통 입장료(${fmtWon(CC_PRICE[2])})면 이틀 동안 ${ccRangeTx(R)} · ${V.n} ${cap.toLocaleString()}석이면 ${ccFillTx(R, cap)}` : '📈 마케터가 없어 수요를 내다볼 수 없다'; },
-  submitT: () => '다음 · 부를 곡',
-  fbtn: (s, d) => { const g = coGroup(s, d.gid), GP = g && coGProd(s, g); return GP ? [{ t: `전담 프로듀서 ${GP.name}에게 맡기기`, h: '공연장부터 입장료까지 알아서 정한다 · 공연 장면은 안 본다', f: s => { const t = coT(s), pl = ccAutoPlan(s, t, g, 'prod'); if (coM(t, 'music') < ccCost(pl.v)) return '자본금이 모자라 맡기지 못했다.'; return ccConfirm(s, t, g, pl) + ` 전담 프로듀서 ${josa(GP.name, '이가')} 셋리스트를 짰다.`; } }] : []; },
+  submitT: () => '다음 · 공연장',
+  fbtn: (s, d) => { const g = coGroup(s, d.gid), GP = g && coGProd(s, g); return GP ? [{ t: `전담 프로듀서 ${GP.name}에게 맡기기`, h: '공연장부터 입장료까지 알아서 정한다 · 공연 장면은 안 본다', f: s => { const t = coT(s), pl = ccAutoPlan(s, t, g, 'prod'); if (coM(t, 'music') < ccCostP(s, pl)) return '자본금이 모자라 맡기지 못했다.'; return ccConfirm(s, t, g, pl) + ` 전담 프로듀서 ${josa(GP.name, '이가')} 셋리스트를 짰다.`; } }] : []; },
   cancel: ccCancel, cancelT: () => '그만두기',
   submit(s, d, v) {
     const { g, t, pl } = ccPlanD(s, d), i = U.clamp(parseInt(v.v, 10) || 0, 0, CC_VENUE.length - 1);
-    if (coM(t, 'music') < ccCost(i)) return { err: '자본금이 모자라다' };
+    if (coM(t, 'music') < ccCostMin(s, i)) return { err: '자본금이 모자라다' };
     pl.v = i; if (!pl.songs) pl.songs = []; // v203: 부를 곡은 처음부터 고른다 (미리 골라 두지 않는다)
-    fireEvent(s, 'co_cc_songs', { gid: d.gid, pl }); return {};
+    const L = vnL(s, 'cc', i); if (!L.includes(pl.vn)) delete pl.vn;
+    fireEvent(s, L.length ? 'co_cc_hall' : 'co_cc_songs', { gid: d.gid, pl }); return {};
+  },
+});
+// v424: 고른 크기에 열린 공연장 — 지역 · 대관료 · 예상 관객 (마케터가 있으면)
+function ccRentT(s, i) { const L = vnL(s, 'cc', i).map(id => ccCostP(s, { v: i, vn: id }) - CC_VENUE[i].stage), a = L.length ? Math.min(...L) : CC_VENUE[i].rent, b = L.length ? Math.max(...L) : a; return a === b ? fmtWon(a) : `${fmtWon(a)}~${fmtWon(b)}`; }
+E({
+  id: 'co_cc_hall', cat: '단독 콘서트', tag: 'career',
+  title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || ''}」 단독 콘서트 · 공연장`,
+  cond: s => coOn(s),
+  init(s, d) { if (!coGroup(s, d.gid) || !d.pl || !vnL(s, 'cc', d.pl.v).length) d.skip = true; },
+  text: (s, d) => { const { g, t, pl } = ccPlanD(s, d), V = CC_VENUE[pl.v]; return `${V.n} · ${V.seat.toLocaleString()}석 × ${CC_SHOWS}회\n\n그룹 팬 ${fmtFans(coGFans(g))} · 팬 충성도 ${loyTxt(g)}\n자본금 ${fmtWon(coM(t, 'music'))}`; },
+  form: (s, d) => { const { g, t, pl } = ccPlanD(s, d), L = vnL(s, 'cc', pl.v), on = L.includes(pl.vn) ? pl.vn : L[0], st = CC_VENUE[pl.v].stage; return [{ type: 'head', label: '공연장' }].concat(L.map(id => { const c = ccCostP(s, { v: pl.v, vn: id }), R = ccMkRange(s, g, pl, CC_PRICE[2], id); return { k: 'h', type: 'radio', v: id, on: id === on, label: `${vnN(id)} · ${REGION_BY[s.w.vn[id][0]].n}`, sub: `대관 ${fmtWon(c - st)}${R ? ` · 예상 관객 ${ccRangeTx(R)}` : ''}${coM(t, 'music') < c ? ' · 자본금이 모자라다' : ''}` }; })); },
+  sum: (s, d, v) => { const { g, pl } = ccPlanD(s, d), cap = CC_VENUE[pl.v].seat * CC_SHOWS, R = vnIs(s, v.h) ? ccMkRange(s, g, pl, CC_PRICE[2], v.h) : null; return R ? `📈 마케터 ${R.x.name}의 예상 수요: 보통 입장료(${fmtWon(CC_PRICE[2])})면 이틀 동안 ${ccRangeTx(R)} · ${cap.toLocaleString()}석이면 ${ccFillTx(R, cap)}` : '📈 마케터가 없어 수요를 내다볼 수 없다'; },
+  submitT: () => '다음 · 부를 곡',
+  fbtn: (s, d) => ccBack('co_cc_venue')(s, d),
+  cancel: ccCancel, cancelT: () => '그만두기',
+  submit(s, d, v) {
+    const { t, pl } = ccPlanD(s, d), L = vnL(s, 'cc', pl.v), id = L.includes(v.h) ? v.h : L[0];
+    if (coM(t, 'music') < ccCostP(s, { v: pl.v, vn: id })) return { err: '자본금이 모자라다' };
+    pl.vn = id; fireEvent(s, 'co_cc_songs', { gid: d.gid, pl }); return {};
   },
 });
 // ───── 2. 부를 곡 (v197): 10~20곡을 고른다. 토크 수 · 턴 수 · 하이라이트 수가 여기서 정해진다 ─────
@@ -231,12 +257,12 @@ E({
   title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || ''}」 단독 콘서트 · 부를 곡`,
   cond: s => coOn(s),
   init(s, d) { const g = coGroup(s, d.gid); if (!g || !d.pl) { d.skip = true; return; } if (!d.pl.songs) d.pl.songs = []; },
-  text: (s, d) => `${CC_VENUE[d.pl.v].n}. 이번 콘서트에서 부를 곡을 ${CC_SONG_N[0]}~${CC_SONG_N[1]}곡 고른다.`,
+  text: (s, d) => `${ccVn(d.pl)}. 이번 콘서트에서 부를 곡을 ${CC_SONG_N[0]}~${CC_SONG_N[1]}곡 고른다.`,
   tbl: (s, d) => { const g = coGroup(s, d.gid), L = ccSongs(s, g), on = new Set(d.pl.songs || []); return { cols: [['t', '곡'], ['tt', '구분'], ['alb', '앨범'], ['c', '컨셉'], ['q', '완성도']], rows: L.map((x, i) => ({ k: 'c' + i, on: on.has(x.key), cells: { t: [x.t, `「${x.t}」`], tt: [x.tt, x.tt ? '타이틀곡' : '수록곡'], alb: [i, `「${x.alb}」`], c: [x.c, x.c], q: [x.q, ccQW(s, x.q)] } })), sort: ['alb', 1], cnt: { n: '고른 곡', u: '곡', min: CC_SONG_N[0], max: CC_SONG_N[1] }, clear: true }; },
   form: (s, d) => { const g = coGroup(s, d.gid), on = new Set(d.pl.songs || []); return ccSongs(s, g).map((x, i) => ({ k: 'c' + i, type: 'check', on: on.has(x.key), label: x.t })); },
   sum: (s, d, v) => { const nS = Object.keys(v).filter(k => /^c\d+$/.test(k) && v[k]).length; return ccCntTx(nS) + (nS < CC_SONG_N[0] ? ` · ${CC_SONG_N[0] - nS}곡 더 골라야 한다` : nS > CC_SONG_N[1] ? ` · ${nS - CC_SONG_N[1]}곡 빼야 한다` : ''); },
   submitT: () => '다음 · 순서',
-  fbtn: (s, d) => ccBack('co_cc_venue')(s, d).concat([{ t: '자동으로 고르기', h: '타이틀곡 모두 + 완성도 높은 수록곡', f: s => { d.pl.songs = ccAutoPick(s, coGroup(s, d.gid)); fireEvent(s, 'co_cc_songs', { gid: d.gid, pl: d.pl }); return ''; } }]),
+  fbtn: (s, d) => ccBack(d.pl.vn ? 'co_cc_hall' : 'co_cc_venue')(s, d).concat([{ t: '자동으로 고르기', h: '타이틀곡 모두 + 완성도 높은 수록곡', f: s => { d.pl.songs = ccAutoPick(s, coGroup(s, d.gid)); fireEvent(s, 'co_cc_songs', { gid: d.gid, pl: d.pl }); return ''; } }]),
   cancel: ccCancel, cancelT: () => '그만두기',
   submit(s, d, v) {
     const { g, pl } = ccPlanD(s, d), L = ccSongs(s, g), keys = L.filter((x, i) => v['c' + i]).map(x => x.key);
@@ -324,7 +350,7 @@ E({
   title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || ''}」 단독 콘서트 · 셋리스트 순서`,
   cond: s => coOn(s),
   init(s, d) { const g = coGroup(s, d.gid); if (!g || !d.pl) { d.skip = true; return; } const pl = d.pl; if (!pl.songs) pl.songs = ccAutoPick(s, g); const n = ccTurns(pl.songs.length); ccHlFor(pl, n); if (!pl.set || pl.set.length !== n || pl.set.includes('v') || ccTalkOnHl(pl.set, pl.hl)) pl.set = ccArrange(s, g, pl.songs, pl.hl, n); },
-  text: (s, d) => `${CC_VENUE[d.pl.v].n} · ${ccCntTx(d.pl.songs.length)}.\n\n⠿를 끌어서 놓거나 ↑ ↓로 곡과 토크의 순서를 바꾼다. 곡을 끌면 곡끼리 순서만 바뀌고, 토크를 끌면 그 자리로 간다. ★ 하이라이트 자리는 움직이지 않고, 토크는 그 자리에 둘 수 없다. 하이라이트에 든 곡의 완성도와 컨셉은 다른 곡보다 열기에 더 크게 영향을 준다. 쉬지 않고 6곡 넘게 이어지면 멤버들이 지친다.`,
+  text: (s, d) => `${ccVn(d.pl)} · ${ccCntTx(d.pl.songs.length)}.\n\n⠿를 끌어서 놓거나 ↑ ↓로 곡과 토크의 순서를 바꾼다. 곡을 끌면 곡끼리 순서만 바뀌고, 토크를 끌면 그 자리로 간다. ★ 하이라이트 자리는 움직이지 않고, 토크는 그 자리에 둘 수 없다. 하이라이트에 든 곡의 완성도와 컨셉은 다른 곡보다 열기에 더 크게 영향을 준다. 쉬지 않고 6곡 넘게 이어지면 멤버들이 지친다.`,
   html: (s, d) => { const { pl } = ccPlanD(s, d), SB = ccSongBy(s, coGroup(s, d.gid)); return `<div class="cc-ed"><div class="cc-col"><div class="ck-head">셋리스트 <span class="cc-tools"><button class="btn sm" data-ccauto>자동으로 짜기</button></span></div><ol class="cc-list" id="cc-list">${ccListHTML(s, SB, pl.set, pl.hl)}</ol><div class="cc-sum" id="cc-sum">${U.esc(ccSum(SB, pl.set, pl.hl))}</div></div><div class="cc-col"><div class="ck-head">하이라이트 ${(pl.hl || []).length}번</div><div class="cc-hls" id="cc-hls">${ccHlInfoHTML(SB, pl.set, pl.hl)}</div></div><input type="hidden" data-k="set" id="cc-set" value="${U.esc(JSON.stringify(pl.set))}"></div>`; },
   form: () => [],
   onShow(s, d, card) {
@@ -386,23 +412,23 @@ E({
   title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || ''}」 단독 콘서트 · 입장료`,
   cond: s => coOn(s),
   init(s, d) { if (!coGroup(s, d.gid) || !d.pl) d.skip = true; },
-  text: (s, d) => { const { g, t, pl } = ccPlanD(s, d), V = CC_VENUE[pl.v]; return `${V.n} · ${(V.seat * CC_SHOWS).toLocaleString()}석 (${V.seat.toLocaleString()}석 × ${CC_SHOWS}회)\n그룹 팬 ${fmtFans(coGFans(g))} · 팬 충성도 ${loyTxt(g)}\n\n그룹 팬이 많고 팬 충성도가 높을수록, 입장료가 쌀수록 표가 잘 팔린다. 예매 수수료 ${Math.round(CC_FEE * 100)}%는 뗀다.\n대관 · 무대 ${fmtWon(ccCost(pl.v))} · 자본금 ${fmtWon(coM(t, 'music'))}`; },
+  text: (s, d) => { const { g, t, pl } = ccPlanD(s, d), V = CC_VENUE[pl.v]; return `${ccVn(pl)} · ${(V.seat * CC_SHOWS).toLocaleString()}석 (${V.seat.toLocaleString()}석 × ${CC_SHOWS}회)\n그룹 팬 ${fmtFans(coGFans(g))} · 팬 충성도 ${loyTxt(g)}\n\n그룹 팬이 많고 팬 충성도가 높을수록, 입장료가 쌀수록 표가 잘 팔린다. 예매 수수료 ${Math.round(CC_FEE * 100)}%는 뗀다.\n대관 · 무대 ${fmtWon(ccCostP(s, pl))} · 자본금 ${fmtWon(coM(t, 'music'))}`; },
   // v203: 입장료마다 마케터가 내다본 예상 관객 (입장료가 쌀수록 많다)
-  form: (s, d) => { const { g, pl } = ccPlanD(s, d), on = pl.p != null ? pl.p : 2, cap = CC_VENUE[pl.v].seat * CC_SHOWS; return [{ type: 'head', label: '입장료' }].concat(CC_PRICE.map((p, i) => { const R = ccMkRange(s, g, pl, p); return { k: 'p', type: 'radio', v: String(i), on: i === on, label: fmtWon(p), sub: R ? `예상 관객 ${ccRangeTx(R)} · ${ccFillTx(R, cap)}` : '' }; })); },
-  sum: (s, d, v) => { const { g, pl } = ccPlanD(s, d), V = CC_VENUE[pl.v], cap = V.seat * CC_SHOWS, p = CC_PRICE[parseInt(v.p, 10)] || CC_PRICE[2], R = ccMkRange(s, g, pl, p), tk = n => fmtWon(Math.round(Math.min(cap, n) * p * (1 - CC_FEE))); return `만석이면 티켓 매출 ${fmtWon(Math.round(cap * p * (1 - CC_FEE)))}` + (R ? ` · 📈 마케터 ${R.x.name}의 예상: 관객 ${ccRangeTx(R)} · 티켓 매출 ${R.lo >= cap ? `${tk(cap)} (매진)` : `${tk(R.lo)}~${tk(R.hi)}`}` : ' · 📈 마케터가 없어 수요를 내다볼 수 없다'); },
+  form: (s, d) => { const { g, pl } = ccPlanD(s, d), on = pl.p != null ? pl.p : 2, cap = CC_VENUE[pl.v].seat * CC_SHOWS; return [{ type: 'head', label: '입장료' }].concat(CC_PRICE.map((p, i) => { const R = ccMkRange(s, g, pl, p, pl.vn); return { k: 'p', type: 'radio', v: String(i), on: i === on, label: fmtWon(p), sub: R ? `예상 관객 ${ccRangeTx(R)} · ${ccFillTx(R, cap)}` : '' }; })); },
+  sum: (s, d, v) => { const { g, pl } = ccPlanD(s, d), V = CC_VENUE[pl.v], cap = V.seat * CC_SHOWS, p = CC_PRICE[parseInt(v.p, 10)] || CC_PRICE[2], R = ccMkRange(s, g, pl, p, pl.vn), tk = n => fmtWon(Math.round(Math.min(cap, n) * p * (1 - CC_FEE))); return `만석이면 티켓 매출 ${fmtWon(Math.round(cap * p * (1 - CC_FEE)))}` + (R ? ` · 📈 마케터 ${R.x.name}의 예상: 관객 ${ccRangeTx(R)} · 티켓 매출 ${R.lo >= cap ? `${tk(cap)} (매진)` : `${tk(R.lo)}~${tk(R.hi)}`}` : ' · 📈 마케터가 없어 수요를 내다볼 수 없다'); },
   submitT: () => '공연 확정',
   fbtn: (s, d) => ccBack(d.pl && d.pl.set && d.pl.set.includes('t') ? 'co_cc_talk' : 'co_cc_set')(s, d),
   cancel: ccCancel, cancelT: () => '그만두기',
   submit(s, d, v) {
     const { g, t, pl } = ccPlanD(s, d); pl.p = U.clamp(parseInt(v.p, 10) || 0, 0, CC_PRICE.length - 1); pl.mode = 'me';
-    if (coM(t, 'music') < ccCost(pl.v)) return { err: '자본금이 모자라다' };
+    if (coM(t, 'music') < ccCostP(s, pl)) return { err: '자본금이 모자라다' };
     return { log: ccConfirm(s, t, g, pl) };
   },
 });
 // ───── 공연 · 결산 ─────
 function ccRows(r) { return [[`티켓 (${r.sold.toLocaleString()}석 × ${fmtWon(r.price)})`, Math.round(r.ticket)], [`예매 수수료 (${Math.round(CC_FEE * 100)}%)`, -Math.round(r.fee)], ['현장 굿즈', Math.round(r.goods)], ['대관 · 무대 · 연출', -Math.round(r.cost)], [`멤버 몫`, -Math.round(r.pay)], '-', [r.net >= 0 ? '회사에 남는 돈' : '손해', Math.round(r.net), 1]]; }
 E({
-  id: 'co_cc_res', cat: '단독 콘서트', tag: 'career', keepPop: true, wide: true, ledA: (s, d) => `단독 콘서트 · ${(CC_VENUE[d.pl && d.pl.v] || CC_VENUE[0]).n}`,
+  id: 'co_cc_res', cat: '단독 콘서트', tag: 'career', keepPop: true, wide: true, ledA: (s, d) => `단독 콘서트 · ${ccVn(d.pl)}`,
   title: (s, d) => `「${(coGroup(s, d.gid) || {}).name || d.gn || ''}」 단독 콘서트 결산`,
   cond: s => coOn(s),
   live: (s, d) => d.mode === 'me' ? d.sp : null,
@@ -410,8 +436,11 @@ E({
     const t = coT(s), g = coGroup(s, d.gid);
     if (!g) { if (d.cost) coIn(t, d.cost, '콘서트 취소 환불', 'music'); d.skip = true; return; }
     d.gn = g.name; g.ccQ = false; g.liveT = s.t + 12; g.cons = (g.cons || 0) + 1;
-    const R = d.r = ccRun(s, t, g, d.pl), V = CC_VENUE[d.pl.v];
-    R.ticket = R.sold * R.price; R.fee = R.ticket * CC_FEE; R.goods = R.sold * U.fl(2.5, 4.5) * 1e4 * (0.7 + R.heat / 100 * 0.6); R.cost = d.cost || ccCost(d.pl.v);
+    //   v424: 잡아 둔 공연장이 그사이 문을 닫았으면 같은 크기의 다른 곳으로 (예전 저장의 기획은 여기서 공연장이 정해진다)
+    { const a = d.pl.vn, b = vnFix(s, 'cc', d.pl.v, a); if (b !== a) { d.pl.vn = b; if (a && b) d.pl.mv = vnN(a); } }
+    const R = d.r = ccRun(s, t, g, d.pl);
+    vnShow(s, d.pl.vn, g.name, R.sold, R.cap);
+    R.ticket = R.sold * R.price; R.fee = R.ticket * CC_FEE; R.goods = R.sold * U.fl(2.5, 4.5) * 1e4 * (0.7 + R.heat / 100 * 0.6); R.cost = d.cost || ccCostP(s, d.pl);
     const rev = Math.round(R.ticket - R.fee + R.goods);
     coIn(t, rev, '콘서트', 'music'); R.pay = coSettle(s, t, g, rev); R.net = rev - R.pay - R.cost;
     const h = R.heat; R.f0 = coGFans(g);
@@ -421,19 +450,19 @@ E({
     // v235: 객석을 절반도 못 채우면 대표인 나의 스트레스가 크게 오르고, 썰렁했다는 이야기가 퍼져 회사 평판이 떨어진다 (회사 그룹에는 대중 호감도 값이 따로 없어 회사 평판으로)
     if (R.fill < 0.5) { R.empty = true; R.repD = Math.min(R.repD, 0) - 3; addStress(s, 15); R.notes = R.notes.filter(x => x !== '빈자리가 많았다.'); R.notes.unshift('객석이 절반도 차지 않았다. 썰렁했다는 이야기가 퍼져 회사 평판이 떨어졌다.'); }
     coVRepF(t, 'music', R.repD); if (t.f.music) t.f.music.rep = Math.max(0, t.f.music.rep); R.fd = coGFans(g) - R.f0;
-    if (!t.gcon) { t.gcon = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」 첫 단독 콘서트를 ${V.n}에서 열었다.`); }
+    if (!t.gcon) { t.gcon = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」 첫 단독 콘서트를 ${ccVn(d.pl)}에서 열었다.`); }
     // v208: 장면은 늘 만든다 (내가 기획했으면 실시간 창, 프로듀서가 맡았으면 기사의 '다시 보기')
     if (d.mode !== 'me') d.card = { lines: ccCmLines(h) };
     if (typeof liveStage === 'function') {
       const P = coP(s, g.members);
-      d.sp = liveStage({ k: 'idol', place: `단독 콘서트 · ${V.n}`, t: '', g: g.name, fd: g.fandom, c: g.sig || ((g.disc || []).slice(-1)[0] || {}).c, sx: liveSx(P), mem: P.map(x => [coSN(x), (g.pos[x.id] || '').split(' · ')[0]]), mi: -1,
+      d.sp = liveStage({ k: 'idol', place: `단독 콘서트 · ${ccVn(d.pl)}`, t: '', g: g.name, fd: g.fandom, c: g.sig || ((g.disc || []).slice(-1)[0] || {}).c, sx: liveSx(P), mem: P.map(x => [coSN(x), (g.pos[x.id] || '').split(' · ')[0]]), mi: -1,
         z: { fans: (Math.log10(1 + coGFans(g)) - 4) / 1.2, perf: (R.perf - 45) / 18 }, sc: h, key: true });
-      d.sp.cc = { venue: V.n, fill: Math.round(R.fill * 100) / 100, B: R.blocks };
+      d.sp.cc = { venue: ccVn(d.pl), fill: Math.round(R.fill * 100) / 100, B: R.blocks };
     }
   },
   // v208: 전담 프로듀서 · 자동이 맡은 공연은 결과 기사로 (사진 대신 '공연 다시 보기' · 정산서 버튼)
   news(s, d) {
-    const r = d.r, V = CC_VENUE[d.pl.v], A = `「${d.gn}」`, h = r.heat, full = r.fill >= 0.995, g = coGroup(s, d.gid), GP = d.mode === 'prod' ? coGProd(s, g) : null;
+    const r = d.r, V = { n: ccVn(d.pl) }, A = `「${d.gn}」`, h = r.heat, full = r.fill >= 0.995, g = coGroup(s, d.gid), GP = d.mode === 'prod' ? coGProd(s, g) : null;
     const heads = h >= 85 ? [`${A}, ${V.n} 단독 콘서트 열광 속 마무리`, `${A} 단독 콘서트, 공연장이 들썩였다`]
       : h >= 70 ? [`${A}, ${V.n} 단독 콘서트 성황리에 마쳐`, `${A} 단독 콘서트${full ? ' 전석 매진' : ''}…뜨거웠던 이틀`]
       : h >= 55 ? [`${A}, ${V.n}에서 단독 콘서트 열어`, `${A} 단독 콘서트 무난하게 마무리`]
@@ -447,18 +476,18 @@ E({
     if (r.ly && g) ts.push(loyToast(r.ly, g));
     if (g && r.fd) ts.push([r.fd > 0 ? '💜' : '💔', `그룹 팬 ${sgnFans(r.fd)} → ${fmtFans(coGFans(g))}`, r.fd > 0 ? 'g' : 'b']);
     // wins: 댓글 분위기(좋았나)를 맞추는 값 (기사에 1위로 나오지는 않는다)
-    return { who: A, heads, body, sec: '가요', t: d.gn, sc: h, wins: h >= 65 ? 1 : 0, live: d.sp, bill: { t: '콘서트 정산', rows: ccRows(r) }, ts };
+    return { who: A, heads, body, sec: '가요', t: d.gn, sc: h, wins: h >= 65 ? 1 : 0, live: d.sp, bill: { t: `콘서트 정산 · ${V.n}`, rows: ccRows(r) }, ts };
   },
-  text: (s, d) => { const r = d.r; return `${CC_VENUE[d.pl.v].n} · ${r.sold.toLocaleString()}석 (${Math.round(r.fill * 100)}%)\n열기 ${r.heat} · ${ccHeatW(r.heat)}\n\n${r.notes.join(' ')}`; },
+  text: (s, d) => { const r = d.r; return `${ccVn(d.pl)} · ${r.sold.toLocaleString()}석 (${Math.round(r.fill * 100)}%)\n열기 ${r.heat} · ${ccHeatW(r.heat)}\n\n${r.notes.join(' ')}`; },
   html: (s, d) => {
     if (d.mode !== 'me' && typeof newsEvHTML === 'function') return newsEvHTML(s, d, EVENTS.co_cc_res.news(s, d));
     const r = d.r, V = CC_VENUE[d.pl.v], g = coGroup(s, d.gid), ic = { s: '🎵', t: '💬', v: '🎬' };
     const lv3 = b => b.k === 'v' ? '' : b.h >= 0.45 ? ' hot' : b.h < -0.2 ? ' cold' : '';
     return `<div class="cc-res"><div class="cc-heat"><span class="cc-hl">🔥 열기</span><span class="cc-hbar"><i style="width:${r.heat}%"></i></span><b>${r.heat}</b></div><div class="cc-hw">${U.esc(ccHeatW(r.heat))}</div>`
-      + infoTable([['공연장', `${V.n} · ${V.seat.toLocaleString()}석 × ${CC_SHOWS}회`], ['관객', `${r.sold.toLocaleString()}명 (${r.fill >= 0.995 ? '매진' : `${Math.round(r.fill * 100)}%`})`], ['입장료', fmtWon(r.price)]])
+      + infoTable([['공연장', `${ccVn(d.pl)} · ${V.seat.toLocaleString()}석 × ${CC_SHOWS}회`], ['관객', `${r.sold.toLocaleString()}명 (${r.fill >= 0.995 ? '매진' : `${Math.round(r.fill * 100)}%`})`], ['입장료', fmtWon(r.price)]])
       + `<div class="sec-h">셋리스트</div><div class="cc-rset">${r.blocks.map(b => `<span class="cc-rb${lv3(b)}${b.hl ? ' hl' : ''}">${b.hl ? '★ ' : ''}${ic[b.k]} ${U.esc(b.k === 's' ? b.t : b.k === 't' ? `토크 · ${b.who}` : 'VCR')}</span>`).join('')}</div>`
       + (r.notes.length || r.empty ? `<div class="cc-notes">${r.notes.map(x => `<div>· ${U.esc(x)}</div>`).join('')}${r.empty ? '<div>· 스트레스 ↑↑ · 회사 평판 ↓</div>' : ''}</div>` : '')
-      + billHTML({ t: '콘서트 정산', rows: ccRows(r) })
+      + billHTML({ t: `콘서트 정산 · ${ccVn(d.pl)}`, rows: ccRows(r) })
       + (d.sp && typeof liveBtnHTML === 'function' ? liveBtnHTML(d.sp, '콘서트 다시 보기') : '') + `</div>`;
   },
   toasts: (s, d) => {
@@ -470,6 +499,6 @@ E({
     return T.filter(Boolean);
   },
   // CEO가 맡은 회사면 CEO 보고서에 한 줄로 (company.js ceoRepAdd)
-  ceoRep: (s, d) => { const t = coT(s); if (!d.r || !coCeo(t, 'music')) return null; const r = d.r; return { f: 'music', ic: '🎤', gn: d.gn, sh: `단독 콘서트 · ${CC_VENUE[d.pl.v].n}`, t: `「${d.gn}」 단독 콘서트 · ${CC_VENUE[d.pl.v].n}`, res: `열기 ${r.heat} · 관객 ${r.sold.toLocaleString()}명 (${Math.round(r.fill * 100)}%)`, rows: ccRows(r), net: r.net, rep: r.repD, log: `「${d.gn}」 단독 콘서트 (${CC_VENUE[d.pl.v].n}). 열기 ${r.heat} · ${r.net >= 0 ? `남은 돈 ${fmtWon(r.net)}` : `손해 ${fmtWon(-r.net)}`}.` }; },
-  ch: (s, d) => [{ t: '확인', f: () => `「${d.gn}」 단독 콘서트 (${CC_VENUE[d.pl.v].n}). 열기 ${d.r.heat} · ${d.r.net >= 0 ? `남은 돈 ${fmtWon(d.r.net)}` : `손해 ${fmtWon(-d.r.net)}`}.` }],
+  ceoRep: (s, d) => { const t = coT(s); if (!d.r || !coCeo(t, 'music')) return null; const r = d.r; return { f: 'music', ic: '🎤', gn: d.gn, sh: `단독 콘서트 · ${ccVn(d.pl)}`, t: `「${d.gn}」 단독 콘서트 · ${ccVn(d.pl)}`, res: `열기 ${r.heat} · 관객 ${r.sold.toLocaleString()}명 (${Math.round(r.fill * 100)}%)`, rows: ccRows(r), net: r.net, rep: r.repD, log: `「${d.gn}」 단독 콘서트 (${ccVn(d.pl)}). 열기 ${r.heat} · ${r.net >= 0 ? `남은 돈 ${fmtWon(r.net)}` : `손해 ${fmtWon(-r.net)}`}.` }; },
+  ch: (s, d) => [{ t: '확인', f: () => `「${d.gn}」 단독 콘서트 (${ccVn(d.pl)}). 열기 ${d.r.heat} · ${d.r.net >= 0 ? `남은 돈 ${fmtWon(d.r.net)}` : `손해 ${fmtWon(-d.r.net)}`}.` }],
 });
