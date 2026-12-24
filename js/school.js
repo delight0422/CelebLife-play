@@ -89,39 +89,21 @@ function schEnsure(s) {
   schTeachY(s, y, true);
   s.w.tf = 1;
   tcStart(s); // v409: 교장 · 교감 · 학과장 (teacher.js)
+  tcLicStart(s); // v410: 자격증 · 임용 합격이 있는 사람
   schFill(s);
   try { schPaEnsure(s); } catch (e) { console.warn('[학교] 처음 제휴 짝짓기를 다음 달로 미룬다', e); }
   return S;
 }
-// 선생님으로 데려올 수 있는 사람 (특기마다): 일할 나이(ta[0] ~ th)의 한국 사람 가운데 지금 하는 일이 없는 사람 (꿈을 접었거나 은퇴한 사람 · 학원 강사도 — 기획사 트레이너와 같게, npc.js tpTrFind)
-//   특기 · 재능을 아는 사람만. 한 해에 한 번 만들어 그해에 데려오는 선생님 모두가 같이 쓴다 (사람마다 세계 전체를 다시 보지 않게)
-function schTPool(s, y) {
-  const o = {};
-  for (const id in s.w.P) {
-    const r = s.w.P[id], a = y - r.by;
-    //   v340: 채널을 하고 있는 개인 크리에이터 (yc)도 데려오지 않는다
-    //   v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
-    if (r.st === 2 || r.st === 4 || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || r.m || !r.sk || !r.tl || s.people[id] || !(a >= SCH.ta[0] && a <= SCH.th)) continue;
-    for (const k in r.sk) if (k !== 'edu') (o[k] = o[k] || []).push(r);
-  }
-  return o;
-}
-// 그 과목을 가르치는 실력(교육 반 + 그 특기 반 — 교육이 없으면 1로 본다, tpTrFind와 같게)이 L에 가까운 사람 (TP.trt — 트레이너와 같은 폭)
-function schTFind(P, k, L) {
-  const ts = teachSk(k), Q = (P[ts] || []).filter(r => !r.sct && !r.ag), d = r => (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L, C = Q.filter(r => Math.abs(d(r)) <= TP.trt);
-  //   v328: 선생님으로 전직하고 싶은 사람 (r.wj 'sc' — npc.js wJobs)이 먼저 — 가르치는 실력이 학교가 바라는 것보다 WJ.tw까지 높아도 (트레이너와 같게 — 낮은 쪽은 넓히지 않는다)
-  const W = Q.filter(r => r.wj === 'sc' && d(r) >= -TP.trt && d(r) <= (typeof WJ !== 'undefined' ? WJ.tw : TP.trt));
-  return W.length ? U.pick(W) : C.length ? U.pick(C) : null;
-}
-// 그 학교 그 과목에 선생님을 데려온다: 명성만큼의 실력(coStaffL — 상위 39~66 · 중위 27~54 · 하위 15~42, 가끔 10~25 더)을 정하고, 세계에서 그만큼 가르치는 사람을 찾는다
-//   없으면 새로 만든다 (기획사 트레이너를 새로 만들 때와 같게 — npc.js tpTrNew: 26~52살, 가르치는 특기 L + 0~10 · 교육 L − 0~8)
+// 그 학교 그 과목에 선생님을 데려온다
+//   v410: 임용 시험에 합격한 사람 · 그 과목을 가르친 적이 있는 사람 가운데 가장 나은 사람 (teacher.js tcPassL · tcPick — 이름난 학교부터 고른다). 예전에는 학교 수준에 맞는 일 없는 사람 가운데 아무나 (v300 schTPool · schTFind)
+//   아무도 없으면 명성만큼의 실력(coStaffL — 상위 39~66 · 중위 27~54 · 하위 15~42, 가끔 10~25 더)으로 새로 만든다 (기획사 트레이너를 새로 만들 때와 같게 — npc.js tpTrNew: 26~52살, 가르치는 특기 L + 0~10 · 교육 L − 0~8)
 //   학원 강사였으면 강사 일을 끝내고, 꿈을 접었던 사람이면 이제 일하는 사람이다 (트레이너로 데려갈 때와 같게 — tpTrHire)
 //   y0: 일하기 시작한 해 (처음 세계는 지난 몇 해 사이 — init)
 //   처음 세계에서 일하기 시작한 해는 그 사람의 마지막 일(꿈을 접은 해 · 활동 · 트레이너 · 강사 — wLastY)이 끝난 해부터 (켄고 검수: 지난 기록과 겹쳤다)
 function schTHire(s, sc, k, y, P, init) {
   const L = coStaffL(schTier(sc), 'trainer');
-  let r = P ? schTFind(P, k, L) : null, e = 0;
-  if (r) { e = r.ij != null ? y : Math.min(y, wLastY(r)); if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
+  let r = P ? tcPick(s, P, k) : null, e = 0;
+  if (r) { delete r.lc; e = r.ij != null ? y : Math.min(y, wLastY(r)); if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
   else r = tpTrNew(s, k, L);
   r.sct = sc.id; r.sck = k;
   r.scy = init ? Math.max(e, y - U.int(0, Math.max(0, Math.min(SCH.ts, y - r.by - SCH.ta[0])))) : y;
@@ -162,12 +144,12 @@ function schTeachY(s, y, init) {
   }
   if (!init && w.tcv) tcPosts(s, y);
   let P = null;
-  for (const id in w.S) {
-    const sc = w.S[id];
+  //   v410: 이름난 학교부터 합격자를 고른다 (처음 세계는 새 사람으로 채우니 적힌 차례대로)
+  for (const sc of init ? Object.values(w.S) : Object.values(w.S).sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1))) {
     for (const k of schTKs(sc)) {
       const n = (init ? schTN0 : schTN)(sc, k), A = sc.T[k] = sc.T[k] || [];
       for (let i = A.length - 1; i >= 0 && A.length > n; i--) if (!A[i]) A.splice(i, 1);
-      for (let i = 0; i < Math.max(n, A.length); i++) if (!A[i]) { P = P || schTPool(s, y); A[i] = schTHire(s, sc, k, y, P, init).id; }
+      for (let i = 0; i < Math.max(n, A.length); i++) if (!A[i]) { if (!init) P = P || tcPassL(s, y); A[i] = schTHire(s, sc, k, y, P, init).id; }
     }
   }
   if (!init && w.tcv) tcHeads(s, y);
@@ -190,6 +172,8 @@ function schMonth(s) {
   if (!s.w.sf) { try { schFill(s); } catch (e) { console.warn('[학교] 처음 학생 채우기를 다음 달로 미룬다', e); } }
   const m = calM(s), y = calY(s);
   if (s.w.tf && !s.w.tcv) { try { tcStart(s); } catch (e) { console.warn('[학교] 처음 학교 자리를 다음 달로 미룬다', e); } }
+  if (s.w.tcv && !s.w.tcq) { try { tcLicStart(s); } catch (e) { console.warn('[학교] 처음 임용 합격자를 다음 달로 미룬다', e); } }
+  if (m === 2) { try { tcLicY(s, y); } catch (e) { console.warn('[학교] 교직 과정 · 교육대학원을 건너뛴다', e); } } // v410
   //   v409: 선생님을 챙기는 난수를 세계 번호 · 해로 정한다 (사람이 몇 명 바뀌든 게임 난수의 차례를 밀지 않게)
   if (m === 2) { try { npcSeeded(`${s.w.id}:sct:${y}`, () => schTeachY(s, y)); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
   if (!s.w.sf) return;
@@ -203,6 +187,7 @@ function schMonth(s) {
   if (s.w.jy == null) s.w.jy = m > 5 ? y : y - 1;
   if (m >= 2 && s.w.ey === y && s.w.jy !== y) { try { schSchY(s); s.w.jy = y; } catch (e) { console.warn('[학교] 장학금을 다음 달로 미룬다', e); } }
   if (m >= 10 || m < 2) schAdmitY(s, m >= 10 ? y : y - 1);
+  if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용 시험을 건너뛴다', e); } } // v410 (teacher.js — 결과 창 tc_ex_res가 먼저 뜨면 거기서)
   if (m === 6 || m === 11) { try { schExam(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
   if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
   if (m === 1 && s.w.tcv) { try { tcEval(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에

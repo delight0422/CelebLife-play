@@ -602,8 +602,8 @@ E({
 E({
   id: 'uni_grad', cat: '학교', title: '대학 졸업',
   cond: s => !!s.edu.uni,
-  text: s => `${josa(s.edu.uni.n, '을를')} 졸업했다! 학사모를 던지며 사진을 찍었다.`,
-  ch: () => [{ t: '졸업한다', f: s => { milestone(s, `${age(s)}세에 ${josa(s.edu.uni.n, '을를')} 졸업했다.`); return `${josa(s.edu.uni.n, '을를')} 졸업했다.` + fx(s, { stress: -5 }); } }],
+  text: s => `${josa(s.edu.uni.n, '을를')} 졸업했다! 학사모를 던지며 사진을 찍었다.` + (s.edu.tc && s.edu.tc.nw ? `\n\n교직 과정을 마쳐 ${tcN(s.edu.tc.nw)} 교원자격증을 받았다.` : ''),
+  ch: () => [{ t: '졸업한다', f: s => { milestone(s, `${age(s)}세에 ${josa(s.edu.uni.n, '을를')} 졸업했다.`); const tc = s.edu.tc && s.edu.tc.nw; if (tc) delete s.edu.tc.nw; return `${josa(s.edu.uni.n, '을를')} 졸업했다.` + (tc ? ` ${tcN(tc)} 교원자격증을 받았다.` : '') + fx(s, { stress: -5 }); } }], // v410: 교직 과정을 마쳤으면 자격증
 });
 
 // v365: '취직' — 장래희망 (모자라면 잘하는 특기)에 맞는 실제 자리 세 곳까지 상 · 중 · 하 (ui.js guideOffers · guideJobHTML)

@@ -83,8 +83,9 @@ function srNow(s, x, L) {
   const g = r.hs && r.hs[9] == null ? schGr(s, r) : 0;
   if (g >= 1 && g <= 3 && schOn(s) && s.w.S[r.hs[0]]) o.push(`${s.w.S[r.hs[0]].n} ${g}학년`);
   if (L.pool && !r.ag) { const d = SR_DR[r.k] || (TP_OD[r.k] && r.k !== 'etc' ? `${TP_OD[r.k].n} 지망생` : ''); if (d) o.push(d); }
+  if (!L.pool && r.lc) o.push(tcLcTxt(r)); // v410: 교직 과정 · 교육대학원 · 임용 준비 · 임용 합격 (teacher.js)
   if (r.st === 1) o.push('은퇴');
-  if (r.st === 3) o.push('꿈을 접음');
+  if (r.st === 3 && !r.lc) o.push('꿈을 접음');
   if (r.st === 4) o.push('업계를 떠남'); // v399
   return o.join(' · ');
 }

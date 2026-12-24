@@ -1477,6 +1477,7 @@ function renderSide() {
 function schoolLine(s) {
   const u = s.edu.uni;
   if (u && s.t < u.end) return [`🎓 ${u.n}`, s.army ? `휴학 중 (군 복무) · 졸업까지 ${u.end - s.t}개월` : `졸업까지 ${u.end - s.t}개월`];
+  if (s.edu.tc && s.edu.tc.g) return ['🎓 교육대학원', `교육대학원 졸업까지 ${s.edu.tc.g.end - s.t}개월`]; // v410
   if (age(s) >= 16 && age(s) < 19 && s.edu.hs) return [`🏫 ${s.edu.hs}`, `졸업까지 ${19 * 12 - s.t}개월`];
   return null;
 }
@@ -2640,7 +2641,7 @@ function apHireRow(s, a, c) {
   const ok = apOk(s, a), wt = !ok && !!(a.okWait && a.okWait(s));
   let tag = String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, ''); if (tag === c.spec) tag = '';
   //   v364: 공채 (개그맨 · 전속 성우 · 교수 임용)는 그 달 · 수시는 꼬리표 없이 (달이 없으면 수시), 다시 지원할 날을 기다리면 그 달
-  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `공채 · ${gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
+  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `${a.gong.k === 'tc' ? '시험' : '공채'} · ${gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
   const bk = apBookRowOpt(s, a, c);
   tag = [meth, bk && bk.tag, tag].filter(Boolean).join(' · ');
   if (bk && bk.btn) return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok: true, why: '', btn: bk.btn, run: bk.run, cls: '' });
@@ -2692,10 +2693,10 @@ function apSize(s, a) {
 // ───── 구직활동 회사별 보기 (v205) ─────
 // 회사 종류 → 회사(대형 · 중형 · 소형 순) → 그 회사에 지원할 수 있는 자리. 어느 회사인지 붙은 뒤에 정해지는 채용(대형 배우 소속사 연기 트레이너 등)은 '대형 배우 소속사' 한 곳으로 묶는다
 // v206: 회사 없이 혼자 시작하는 일(인디 · 프리랜서 · 채널 열기 등)은 그 분야 회사 종류 맨 아래 '🧑 프리랜서'에. 지금 지원할 수 없는 곳은 보이지 않는다
-const AP_CO_TY = [['label', '🎤', '기획사'], ['vidol', '🎙️', '버츄얼 아이돌 기획사'], ['mcn', '📡', 'MCN'], ['dance', '🕺', '댄스팀'], ['actor', '🎬', '배우 · 모델 소속사'], ['bc', '📺', '방송사'], ['vprod', '🎞️', '영상 제작사'], ['anime', '✏️', '애니메이션 제작사'], ['web', '📚', '웹툰 · 웹소설 플랫폼'], ['univ', '🎓', '대학'], ['acad', '👩‍🏫', '학원 · 인강 회사'], ['sf', '🔎', '서치펌'], ['etc', '🧩', '그 밖에']];
+const AP_CO_TY = [['label', '🎤', '기획사'], ['vidol', '🎙️', '버츄얼 아이돌 기획사'], ['mcn', '📡', 'MCN'], ['dance', '🕺', '댄스팀'], ['actor', '🎬', '배우 · 모델 소속사'], ['bc', '📺', '방송사'], ['vprod', '🎞️', '영상 제작사'], ['anime', '✏️', '애니메이션 제작사'], ['web', '📚', '웹툰 · 웹소설 플랫폼'], ['univ', '🎓', '대학'], ['acad', '👩‍🏫', '학원 · 인강 회사'], ['sch', '🏫', '학교'], ['sf', '🔎', '서치펌'], ['etc', '🧩', '그 밖에']];
 // 회사 종류 이름 아래 작은 설명
 const AP_CO_DESC = { web: '작가가 웹툰 · 웹소설을 회차마다 올리고 독자가 돈을 내거나 광고를 보며 읽는 인터넷 사이트 · 앱. 플랫폼 공모전에 붙거나, CP사(작가와 계약해 작품을 다듬고 플랫폼에 연재를 넣어 주는 회사)를 거쳐 연재한다.' };
-const AP_CO_RULE = [[/^(idol|bandtr|bandsign)_|^solo_(?!indie$)/, 'label'], [/^vidol_aud_/, 'vidol'], [/^(mcn_join|editor_mcn)_/, 'mcn'], [/^dancer_dc_/, 'dance'], [/^actor_(?!indie$)/, 'actor'], [/^model_(?!free$)/, 'actor'], [/^voice_bc_|^variety_gong$/, 'bc'], [/^(webtoon|webnovel)_contest\d$/, 'web'], [/^prof_/, 'univ'], [/^tutor_/, 'acad']];
+const AP_CO_RULE = [[/^(idol|bandtr|bandsign)_|^solo_(?!indie$)/, 'label'], [/^vidol_aud_/, 'vidol'], [/^(mcn_join|editor_mcn)_/, 'mcn'], [/^dancer_dc_/, 'dance'], [/^actor_(?!indie$)/, 'actor'], [/^model_(?!free$)/, 'actor'], [/^voice_bc_|^variety_gong$/, 'bc'], [/^(webtoon|webnovel)_contest\d$/, 'web'], [/^prof_/, 'univ'], [/^tutor_/, 'acad'], [/^tc_/, 'sch']];
 // 프리랜서: 회사 없이 혼자 시작하는 일이 어느 회사 종류 아래에 들어가나
 const AP_FREE = [[/^(band_make|band_join|solo_indie|player_start|composer_start|lyricist_start|producer_start)$/, 'label'], [/^youtube_vt\d$/, 'vidol'], [/^(youtube_open|editor_ded)$/, 'mcn'], [/^dancer_free$/, 'dance'], [/^actor_indie$/, 'actor'], [/^model_free$/, 'actor'], [/^(variety_start|voice_free)$/, 'bc'], [/^(editor_free|director_short|writer_start)$/, 'vprod'], [/^(animator_free|adir_short)$/, 'anime'], [/^(webtoon_free|webnovel_free|illust_start)$/, 'web'], [/^translator_free$/, 'etc']]; // v250: 프리랜서 번역가 (무소속 묶음 · 사무직)
 // 지원 하나가 어느 회사의 어떤 자리인가: { ty 회사 종류, co 회사 이름(없으면 그 종류 바로 아래), pos 자리, free 프리랜서 }
@@ -2817,7 +2818,8 @@ function pfBornTab(s, p) {
   const rows = [['성별', p.g === '여' ? '여성' : '남성'], ['나이', `${age(s)}세 (${s.birthYear}년 ${s.birthMonth + 1}월생)`], ['태어난 곳', `${s.birthPlace || s.place}`], ['성격', `${PERSONA_BY[s.persona].n} — ${PERSONA_BY[s.persona].d}`], ['타고난 건강', `${HEALTH_BY[s.health].n} — ${HEALTH_BY[s.health].d}`], ['인상', p.look]];
   if (s.flags.dream) rows.push(['어릴 적 장래희망', s.flags.dream]);
   if (s.armyExempt) rows.push(['병역', '생계유지 곤란 사유 병역 감면']);
-  return `<table class="list">` + rows.map(([k, v]) => `<tr><td style="width:120px;color:var(--muted)">${k}</td><td>${U.esc(v)}</td></tr>`).join('') + `</table>`;
+  rows.push(...tcMeRows(s)); // v410 (teacher.js)
+  return `<table class="list">` + rows.map(([k, v]) => `<tr><td style="width:120px;color:var(--muted)">${k}</td><td>${U.esc(v)}</td></tr>`).join('') + `</table>` + tcQuitRow(s, false) + tcQuitRow(s, true);
 }
 // 가족 정보: 집안 형편, 부모님, 형제자매, 배우자·자녀(카드). 프로필의 가족 정보 탭과 가족 배너 창이 같이 쓴다
 function famHTML(s) {
@@ -3086,6 +3088,12 @@ function dictLifeHTML(s) {
     ['교장 임기', '4년 · 한 번 이어 할 수 있다 (한 학교에서 8년까지). 맡은 동안 학교 명성이 오를수록 잘 이어 한다. 임기를 마치면 다른 학교 교장으로 옮기거나 물러난다'],
     ['교육 실적', '가르친 학생 · 그 과목으로 받은 대회 상 · 담임을 맡은 반에서 나온 연습생과 데뷔한 제자. 해마다 2월에 맡은 학생이 한 해 동안 는 만큼과 함께 평가해 다음 자리를 정할 때 본다'],
     ['정년', '선생님은 62살에 은퇴한다'],
+    //   v410: 교원자격증 · 임용 시험 (teacher.js)
+    ['교원자격증', '대학에서 교직 과정을 듣고 졸업하거나 교육대학원 2년을 마치면 그 과목 자격증이 나온다'],
+    ['교직 과정', '대학 2학년 3월에 한 번 고른다 · 학과마다 고를 수 있는 과목이 다르다 · 4학년 5월에 교육실습'],
+    ['교육대학원', `대학을 졸업했거나, 졸업하지 않았어도 그 과목의 업계 경력이 ${TCL.iy}년 있으면 들어간다 (학업 과목은 대학 졸업만) · 그 과목 ${TCL.lv}레벨부터 · 일하면서 다닐 수 있다`],
+    ['임용 시험', `해마다 ${TCL.em}월 · 결과는 다음 달 · 한 해에 한 과목 · 과목마다 정해진 인원만 붙는다. 그 과목 특기 · 교육 · 학업과 업계 경력을 본다 · 졸업을 앞둔 사람도 볼 수 있다. 한 번 붙은 과목은 계속 남는다`],
+    ['선생님이 되는 길', '학교는 임용 시험에 붙은 사람 가운데서 새 선생님을 뽑는다. 이름난 학교가 먼저 고른다'],
     //   v365: 장래희망 · 진로 가이드 (game.js guideSt · events.js hs_wish · hs_guide · college · guide_job)
     ['장래희망', '고등학교에 들어가면 진로 희망서에 해 보고 싶은 직업을 세 가지까지 적는다 (나중에 정해도 된다). 처음 고를 때는 지금 하는 일이나 어릴 적 꿈이 미리 짚여 있고, \'학과 · 특기 맞춤\' 탭은 내 학과와 잘하는 특기에 맞는 직업 8개까지다. 언제든 구직활동 · 학교 · 무직 창에서 바꿀 수 있다. 장래희망은 추천에만 쓰고 특기 · 재능 · 합격 가능성 · 돈은 바뀌지 않는다'],
     ['고3 진로 점검', '3학년 3월에 일도 지원 결과도 없으면 한 번 — 지망마다 지금 특기 · 지금 낼 수 있는 곳 · 다음 시기 · 이어지는 학과'],

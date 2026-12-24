@@ -3431,7 +3431,7 @@ function wPeopleDie(s, y) { for (const id in s.people) if (s.people[id].alive ==
 //     기획사 트레이너 (보컬 · 춤 · 랩 · 예능이 WJ.tr 넘음 — 나이 TP.tra) · 학교 선생님 (학교 실기 과목 특기가 WJ.sc 넘음 — 나이 SCH.ta[0]~SCH.th)
 //   업계 분야에 빈자리가 있으면 바로 업계 인물이 된다 (wJobNpc). 나머지는 바람 (r.wj 일 · r.wjy 바란 해 · r.wjf 하던 팀을 내가 알았나 — s.w.wq 명단)으로 두고 자리가 나면 먼저 데려간다:
 //     업계 빈자리 (WJ.q 몫 — wJobFill), 스태프 명단 (msFill — 문턱을 넘는 사람 가운데 바라는 사람 먼저),
-//     트레이너 (tpTrFind) · 선생님 (schTFind — 가르치는 실력이 그 자리에서 WJ.tw 안이면 바라는 사람 먼저. 켄고 검수: 다른 사람과 같은 폭 TP.trt면 교육 특기가 없는 전 가수는 거의 맞지 않았다)
+//     트레이너 (tpTrFind) · 선생님 (v410부터 교육대학원 → 임용 시험, teacher.js tcLicY에서 바라는 사람 먼저. 예전에는 가르치는 실력이 그 자리에서 WJ.tw 안이면 바라는 사람 먼저. 켄고 검수: 다른 사람과 같은 폭 TP.trt면 교육 특기가 없는 전 가수는 거의 맞지 않았다)
 //     WJ.wait년이 지나도 자리가 안 나면 바람을 접는다 (은퇴한 사람으로 — 예전처럼 빈자리에 뽑힐 수는 있다 · wJobY)
 //   진짜 사람 (내가 만난 사람 · 부모님)도 (세상을 떠나지 않았고 내 회사 사람 · 제자가 아닌). 트레이너 · 선생님은 빼고 (그 둘은 세계 사람만 데려간다). 직업도 바꾼다
 // 업계 인물이 될 때 (wJobNpc): 그 사람 그대로 (이름 · 얼굴 · 재능 · 실제 특기 · 스타성 재능), 이름은 본명 (복귀해 같은 분야면 예전 활동명), 올해 데뷔 · 새 계약 · 떠오르는 시기 (rise)
@@ -3478,7 +3478,7 @@ function wJobOpts(s, r, f0, pop0, real) {
   for (const j in MS_J) { const J = MS_J[j], l = msLv(r, j); if (a >= Math.max(MS.age[0], J.a0 || 0) && a <= MS.age[1] && l >= J.lv[0] && (!J.nw || l >= top - 5) && (!J.l2 || v(J.k2) >= J.l2)) O.push([j, WJ.w.ms]); }
   if (!real) {
     if (a >= TP.tra[0] && a <= TP.tra[1] && TP.trk.concat('acting').some(k => v(teachSk(k)) >= WJ.tr)) O.push(['tr', WJ.w.tr]); // v401: 연기 트레이너도
-    if (typeof SCH_TY !== 'undefined' && a >= SCH.ta[0] && a <= SCH.th && wJobScK().some(k => v(k) >= WJ.sc)) O.push(['sc', WJ.w.sc]);
+    if (typeof SCH_TY !== 'undefined' && a >= SCH.ta[0] && a <= TCL.ga[1] && wJobScK().some(k => v(k) >= WJ.sc)) O.push(['sc', WJ.w.sc]);
   }
   return O;
 }
@@ -3616,6 +3616,8 @@ let W_TK = 0;
 function wArcOk(s, r, y) {
   // v300: 학교 선생님으로 일하는 사람은 남는다 (school.js — 세상을 떠난 선생님은 그 학교가 3월에 일을 끝낸다)
   if (r.sct) return false;
+  //   v410: 교직 과정 · 교육대학원 · 자격증 · 임용 합격 (teacher.js tcLicY가 해마다 정리한다)
+  if (r.lc && r.st !== 2 && r.st !== 4) return false;
   //   v316: 음악 쪽 스태프로 일하는 사람도 남는다
   if (r.sj) return false;
   //   v323: 버츄얼 소속사 명단에 있는 사람도 (켄고 검수)
@@ -3644,6 +3646,8 @@ function wArc(s, y) {
   // v299: 돌아올 수 있는 사람만 남긴다 (wArcOk — 꿈을 접은 사람 W_ARC_Q년 · 은퇴한 사람은 트레이너 나이가 지난 뒤)
   for (const id in w.P) { const r = w.P[id]; if (wArcOk(s, r, y) && !s.people[id]) { P[id] = r; n++; } }
   for (const id in w.T) if (w.T[id].y1 <= y - W_ARC) { T[id] = w.T[id]; n++; }
+  //   v410: 옮긴 활동의 분야는 남아 있는 사람의 지난 활동 (넷째 칸)에 적어 둔다 — 업계 경력 (teacher.js tcInd)
+  for (const id in w.P) if (!P[id]) for (const e of w.P[id].h || []) if (T[e[2]] && !e[3]) e[3] = T[e[2]].f;
   if (!n) return null;
   //   표: 만든 때(36진수) '.' 차례 — 정리(game.js arcGc)가 만든 때를 읽는다. 묶음에 먼저 넣고 나서 본 기록에서 뺀다 (중간에 멈춰도 기록이 어디에도 없게 되지 않게 — 켄고 검수)
   const k = y + ':' + Date.now().toString(36) + '.' + (++W_TK).toString(36);

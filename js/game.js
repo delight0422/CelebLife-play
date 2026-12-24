@@ -337,11 +337,11 @@ function gongMap(s) {
 }
 //   세계가 없는 저장 (시험 등): 방송사 번호로 정한 달
 function gongBcM(s, x) { const M = gongMap(s), e = M && M[x.id]; if (e) return e[0]; let h = 0; for (const c of String(x.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 12 + 1; }
-function gongM(s, a) { const g = a.gong; return g.k === 'gag' ? GONG_GAG : g.k === 'pf' ? GONG_PF : gongBcM(s, g.x); }
+function gongM(s, a) { const g = a.gong; return g.k === 'gag' ? GONG_GAG : g.k === 'pf' ? GONG_PF : g.k === 'tc' ? TCL.em /* v410: 교원 임용 시험 (teacher.js) */ : gongBcM(s, g.x); }
 function gongOpen(s, a) { return calM(s) + 1 === gongM(s, a); }
 // 다음 회차가 열리는 때 (s.t) — 이달이 공채 달이면 내년 그달
 function gongNextT(s, a) { return s.t + ((gongM(s, a) - (calM(s) + 1) + 11) % 12 + 1); }
-function gongWhy(s, a) { return gongOpen(s, a) ? '' : `다음 공채: ${gongM(s, a)}월`; }
+function gongWhy(s, a) { return gongOpen(s, a) ? '' : `다음 ${a.gong.k === 'tc' ? '시험' : '공채'}: ${gongM(s, a)}월`; }
 // ───── v363: 공개 오디션 예약 (기획-v363.md — 사용자: "오디션 예약을 걸어놓을 수 있도록 해줘. 지금 시스템이면 스페이스 한 번 눌렀다가 내가 가려던 기획사 자동스킵될 거 같다")
 // s.apBook: [{ k 회사 열쇠 ('ag:회사 번호'), n 회사 이름, id 지원 행동 번호, at 열리는 달 (s.t) }] — 주인공 것 (자녀로 이어 하면 새 상태라 비어 있다). 한 회차만 (지원하거나 '이번엔 안 함'이면 끝)
 //   예약할 수 있는 것: 공개 오디션 (a.aud) 가운데 달 · 한 달 한 곳만 빼면 지원할 수 있고 (a.ok0), 지금 닫혀 있거나 이달은 이미 공개 오디션을 냈을 때 (그러면 다음 회차 — 6개월 뒤)
@@ -706,6 +706,7 @@ function schoolBonus(s, k) {
   if (e.club === k && hs) b *= CLUB_MULT;
   if (b > 1) return b;
   if (inUni(s) && e.uni.bonus.includes(k)) return 1.25;
+  if (tcMeBonus(s, k)) return 1.25; // v410: 교직 과정 · 교육대학원 (교육 · 고른 과목)
   return 1;
 }
 
@@ -1781,6 +1782,7 @@ function tick(s) {
   // 군 복무 중에도 내 회사는 돌아간다 (대표의 할 일은 못 한다)
   else { armyMonth(s); if (typeof coArmy === 'function') coArmy(s); }
   familyMonth(s);
+  tcMeMonth(s); // v410: 교직 과정 · 교육대학원 (teacher.js)
   uniMonth(s);
   livingMoney(s);
   // v380: 네 목록 (내 곡 · 내 회사 곡 · 참여곡 · 곁가지 곡)과 수록곡의 이달 치 화력을 먼저 모두 굴려 시장 차트에 적는다 — 같은 주에 겹친 곡끼리 실제 값으로 겨룬다 (music.js chartPreOpen)
@@ -2175,7 +2177,7 @@ function bodyMonth(s) {
   }
 }
 // 대학 졸업: 4년이 지나면 알려 준다
-function uniMonth(s) { const u = s.edu.uni; if (u && !u.done && s.t >= u.end) { u.done = true; guideSt(s).post = 'uni'; queueEv(s, 'uni_grad', 0, {}, true); } }
+function uniMonth(s) { const u = s.edu.uni; if (u && !u.done && s.t >= u.end) { u.done = true; tcMeUni(s); guideSt(s).post = 'uni'; queueEv(s, 'uni_grad', 0, {}, true); } }
 function armyMonth(s) {
   // 입대할 때 끊기는 지속 관리 (v129). 이미 복무 중이던 예전 세이브도 여기서 끊는다 (v130)
   for (const id in s.subs || {}) if (s.subs[id] && SUBS[id] && !SUBS[id].kids) delete s.subs[id];
@@ -2185,6 +2187,7 @@ function armyMonth(s) {
   // 대학을 다니다 입대하면 휴학한다: 복무하는 동안 졸업이 그만큼 늦춰진다 (예전엔 군대에 있는 동안에도 학기가 흘러 22세쯤 졸업해 있었다)
   const u = s.edu.uni;
   if (u && !u.done && s.t < u.end) u.end++;
+  if (s.edu.tc) { s.edu.tc.sk = s.t; if (s.edu.tc.g) s.edu.tc.g.end++; } // v410: 교직 과정 · 교육대학원도 휴학 (전역하는 달까지)
   s.fans.kr = Math.round(s.fans.kr * 0.993);
   addStress(s, 1);
   // 전역: 들어갈 때와 비교한 상태 창을 띄운다

@@ -241,3 +241,300 @@ function tcSrHTML(s, sc) {
   if (H.length) h += `<details class="sr-ch sr-hr"${UI.srHrOpen ? ' open' : ''}><summary class="sec-h">담임 <span class="n">${H.length}</span></summary><div class="pbn-list">${H.join('')}</div></details>`;
   return h;
 }
+
+// ───── v410 (14-8): 교원자격증 · 임용 시험 (기획-v410.md) ─────
+// 사용자 (2026-12-24): "자격증 + 임용 시험" · "교직 과정 · 교육대학원" · "경력으로 교육대학원" (그 과목 업계 경력 5년쯤이면 대학을 안 나와도) — 세계 사람도 같은 길
+// 세계 사람 r.lc [상태, 과목, 해, 떨어진 횟수, 점수]
+//   1 교직 과정 (해 = 마치는 해 — 대학 2학년 3월부터 3년) · 2 교육대학원 (마치는 해 — 2년) · 3 교원자격증 (딴 해) · 4 임용 합격 (붙은 해). 마치기 전에 붙으면 점수만 적어 두고 마치는 3월에 4가 된다
+//   lc가 있는 동안은 보관함으로 가지 않는다 (npc.js wArcOk). 다른 일을 찾았거나 (합격한 사람은 빼고) · 다섯 번 떨어졌거나 · 붙고 wt년이 지나도 자리가 없거나 · 58살이 되면 지운다 → 다른 사람과 같은 규칙
+//   지금 학교에서 일하는 선생님과 학교에서 가르친 적이 있는 사람은 그 과목 합격이 있는 것으로 친다 (lc 없이)
+// 세계: s.w.tcq 처음 채웠다 · s.w.tcl 3월 일을 마친 해 · s.w.tcx { y 시험을 치른 해, 과목: [해, 정원, 응시, 합격, 합격선] }
+// 플레이어 s.edu.tc { k 듣고 있는 교직 과정 과목, no 신청 창을 봤다, pr 교육실습을 했다, g 교육대학원 { k, end }, l 자격증 { 과목: 딴 해 }, p 합격 { 과목: [해, 점수] }, ap 응시 { y, k, r 결과 }, ay 마지막으로 응시한 해 (그만둬도 한 해에 한 과목), sk 휴학한 달 }
+// 차례: 3월 (선생님 채우기 앞) tcLicY 넉 달 자라기 · 마침 · 새로 들어감 → 12월 tcExamY 여덟 달 자라기 · 정원 · 채점. 모두 npcSeeded
+// TCL: em 시험 달 · fm 그만두는 횟수 · wt 붙고 기다리는 해 · ga 교육대학원 나이 (세계 사람) · iy 대학을 안 나온 사람의 업계 경력 · lv 교육대학원에 들어갈 특기 레벨
+//   n 해마다 교직 과정을 시작하는 사람 · gn 교육대학원 · mn 과목마다 적어도 · gw 교육대학원에 갈 마음 { 학원 강사, 가르칠 만한 꿈을 접은 사람, 은퇴한 사람 } · sp 정원의 여유 (자리 수의 몫)
+//   gr 한 해 자라기 (CO_ST_GROW의 몫 — 상태마다 교육 · 과목 · 학업) · sc 점수 [과목, 교육, 학업] · st 학업 과목 [학업, 교육] · ex 업계 경력 [한 해, 끝] · nz 그날 운 · cut 과락
+//   pk 학교가 고를 때 [경력, 시험 점수, 운] · me 플레이어 [교육, 과목 — 달마다 저절로, 스트레스] · 모두 첫 어림 (14-11에서 맞춤)
+const TCL = {
+  em: 11, fm: 5, wt: 6, ga: [24, 54], iy: 5, lv: 20, n: 62, gn: 22, mn: 2, gw: [0.12, 0.06, 0.02], sp: 0.02,
+  gr: { 1: [1.3, 1, 0.5], 2: [1.5, 0.5, 0], 3: [0.6, 0.6, 0.4], 4: [0.3, 0.3, 0] },
+  sc: [0.45, 0.35, 0.2], st: [0.65, 0.35], ex: [1, 10], nz: 4, cut: 20, pk: [0.5, 0.3, 3], me: [3, 1, 1],
+};
+const TCL_N = { 1: '교직 과정', 2: '교육대학원', 3: '임용 준비', 4: '임용 합격' };
+// 학과마다 교직 과정에서 고를 수 있는 과목 (events.js college의 학과 이름)
+const TCL_DEPT = {
+  '실용음악과': ['vocal', 'rap', 'compose', 'lyric', 'guitar', 'bass', 'piano', 'keyboard', 'drum'], '연극영화과': ['acting', 'direct', 'script'], '방송연예과': ['variety', 'acting', 'direct'],
+  '영상학과': ['edit', 'direct', 'art'], '문예창작과': ['script', 'lyric', 'study'], '경영학과': ['biz', 'study'], '일반 대학': ['study', 'en', 'jp', 'art', 'dance'],
+};
+const TCL_INS = ['guitar', 'bass', 'piano', 'keyboard', 'drum'];
+// 업계 경력으로 치는 과목 — 업계 분야 (NPC_F) · 플레이어 직업 (CAREERS). 악기는 'ins' (가장 잘하는 악기 하나)
+const TCL_F = { idolg: ['vocal', 'rap', 'dance'], band: ['vocal', 'ins'], solo: ['vocal', 'rap'], actor: ['acting'], variety: ['variety'], vtuber: ['variety', 'vocal'], model: ['acting'], voice: ['acting'], webtoon: ['art', 'script'], webnovel: ['script'] };
+const TCL_J = {
+  idol: TCL_F.idolg, band: TCL_F.band, solo: ['vocal', 'rap', 'dance'], player: ['ins'], dancer: ['dance'], actor: ['acting'], variety: ['variety'], youtube: ['variety', 'edit'], vidol: ['variety', 'vocal'], model: ['acting'], voice: ['acting'],
+  composer: ['compose'], lyricist: ['lyric'], producer: ['compose'], trainer: ['vocal', 'rap', 'dance', 'ins'], acttrainer: ['acting'], director: ['direct'], writer: ['script'], webtoon: ['art', 'script'], webnovel: ['script'], illust: ['art'], editor: ['edit'],
+  animator: ['art'], adir: ['direct', 'art'], translator: ['en', 'jp'], marketer: ['biz'], headhunter: ['biz'], agency: ['biz'],
+};
+// 과목 모두 (학교 24곳에서 가르치는 과목 스무 가지)
+let TCL_KS = null;
+function tcKs() { if (!TCL_KS) { const o = new Set(); for (const t in SCH_TY) for (const d of SCH_TY[t].d) for (const k of d.k) o.add(k); o.add('study'); TCL_KS = [...o]; } return TCL_KS; }
+
+// ── 세계 사람 ──
+// 지금 하는 일이 없는 사람 (학원 강사는 된다 — 학교가 데려올 때와 같게)
+function tcFree(s, r) { return r.st !== 2 && r.st !== 4 && !r.tm && !r.ag && !r.sct && !r.sj && !r.va && !r.yc && !r.ps && !r.m && !!r.sk && !!r.tl && !s.people[r.id]; }
+function tcV(r, k) { const v = r.sk[teachSk(k)]; return v ? v[0] : 0; }
+// 가장 잘하는 악기 하나 (같으면 앞의 것)
+function tcInsTop(f) { return TCL_INS.reduce((a, q) => f(q) > f(a) ? q : a); }
+// 그 과목의 업계 경력 (햇수 — 끝난 지 오래된 활동은 분야만 남아 있다, npc.js wArc. 업계 활동 · 트레이너 · 학원 강사 · 스태프 · 회사 직원. 학교에서 가르친 햇수는 아니다)
+function tcInd(s, r, k) {
+  let n = 0; const y = calY(s), ins = TCL_INS.includes(k), has = L => !!L && (L.includes(k) || ins && L.includes('ins') && tcInsTop(q => tcV(r, q)) === k);
+  for (const e of r.h || []) { const t = (s.w.T && s.w.T[e[2]]) || (npcOn(s) ? npcBy(s, e[2]) : null), f = t ? t.f : e[3]; if (f && has(TCL_F[f])) n += Math.max(0, (e[1] || y) - e[0]); }
+  for (const e of r.th || []) if (e[3] === k && (e.length === 4 || e[2] === '')) n += Math.max(0, e[1] - e[0]);
+  for (const e of r.vh || []) if (has(TCL_F.vtuber)) n += Math.max(0, e[1] - e[0]);
+  for (const e of r.ych || []) if (k === 'variety' || k === 'edit') n += Math.max(0, e[1] - e[0]);
+  if (r.ij != null && r.ik === k) n += Math.max(0, y - r.ij);
+  return n;
+}
+// 대학을 나왔나 (고등학교 기록이 있는 사람 — 졸업하고 네 해)
+function tcUniDone(r, y) { return schCrOf(r.hs) === 'uni' && y >= r.hs[2] + 7; }
+// 교육대학원에 갈 수 있는 과목
+function tcGsKs(s, r, y) { const u = tcUniDone(r, y); return tcKs().filter(k => tcV(r, k) >= TCL.lv && (u || k !== 'study' && tcInd(s, r, k) >= TCL.iy)); }
+function tcEdu(s, r) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'edu'))]; }
+function tcLicGrow(s, r, m) {
+  const c = r.lc, g = TCL.gr[c[0]], k = teachSk(c[1]), p = { tal: wTalR(s, r), by: r.by }; tcEdu(s, r);
+  for (const [q, x] of [['edu', g[0]], [k, g[1]], ['study', k === 'study' ? 0 : g[2]]]) if (x && r.sk[q]) for (let i = 0; i < m; i++) wGrow(s, r.sk[q], q, CO_ST_GROW * x, 1, p);
+}
+// 학교 자리: 과목마다 [자리 수, 다음 3월 (y + 1년)에 빌 자리]
+function tcSeats(s, y) {
+  const o = {}; for (const k of tcKs()) o[k] = [0, 0];
+  for (const id in s.w.S) { const sc = s.w.S[id]; for (const k of schTKs(sc)) { const n = schTN(sc, k), v = (sc.T[k] || []).filter(i => { const r = tcLive(s, sc, i); return r && y + 1 - r.by < SCH.ta[1]; }).length; o[k][0] += n; o[k][1] += Math.max(0, n - v); } }
+  return o;
+}
+// 그해 과목마다 정원: 다음 3월에 빌 자리 + 여유 − 아직 자리를 기다리는 합격자. 적어도 한 명
+function tcQuota(s, y) {
+  const S = tcSeats(s, y), W = {}, o = {};
+  for (const id in s.w.P) { const r = s.w.P[id], c = r.lc; if (c && (c[0] === 4 || c[4]) && tcFree(s, r)) W[c[1]] = (W[c[1]] || 0) + 1; }
+  for (const k in S) o[k] = Math.max(1, S[k][1] + 1 + Math.round(S[k][0] * TCL.sp) - (W[k] || 0));
+  return o;
+}
+// 교직 과정을 시작하는 사람 (L — 그 학년 대학생): 자리가 많은 과목일수록 많이, 할 줄 아는 사람이 적은 과목부터
+function tcUniPick(s, L, S, end) {
+  const t = Object.values(S).reduce((n, e) => n + e[0], 0) || 1, on = new Set(), C = tcKs().map(k => [k, L.filter(r => tcV(r, k) > 0)]).sort((a, b) => a[1].length - b[1].length);
+  for (const [k, A] of C) {
+    const n = Math.max(TCL.mn, Math.round(TCL.n * S[k][0] / t));
+    for (const [r] of A.filter(r => !on.has(r.id)).map(r => [r, tcV(r, k) + U.normal(0, 10)]).sort((a, b) => b[1] - a[1]).slice(0, n)) { on.add(r.id); tcEdu(s, r); r.lc = [1, k, end, 0]; }
+  }
+}
+// 3월 (선생님을 채우기 앞): 겨울 넉 달 자라기 · 마친 사람은 자격증 (붙어 두었으면 합격) · 새로 들어가는 사람
+function tcLicY(s, y) {
+  const w = s.w;
+  if (!w.tcq || w.tcl === y) return;
+  w.tcl = y;
+  npcSeeded(`${w.id}:tcl:${y}`, () => {
+    const A = [], G = [];
+    for (const id in w.P) {
+      const r = w.P[id], c = r.lc, a = y - r.by;
+      if (c) {
+        if (r.st === 2 || r.st === 4 || r.sct || a > SCH.th || c[0] === 4 && y - c[2] > TCL.wt) { delete r.lc; continue; }
+        if (s.people[id]) continue;
+        if (!tcFree(s, r)) { if (c[0] !== 4) delete r.lc; continue; }
+        tcLicGrow(s, r, 4);
+        if (c[0] < 3 && c[2] <= y) r.lc = c[4] ? [4, c[1], y - 1, 0, c[4]] : [3, c[1], y, c[3] || 0];
+        continue;
+      }
+      if (!tcFree(s, r)) continue;
+      if (schCrOf(r.hs) === 'uni' && y - r.hs[2] === 4) A.push(r);
+      else if (a >= TCL.ga[0] && a <= TCL.ga[1]) { const want = r.wj === 'sc' ? 1 : r.wj ? 0 : r.ij != null ? TCL.gw[0] : r.st === 3 ? (wTeach(s, r, y) ? TCL.gw[1] : 0) : TCL.gw[2]; if (want && U.chance(want)) G.push(r); }
+    }
+    tcUniPick(s, A, tcSeats(s, y), y + 3);
+    G.sort((p, q) => (q.wj === 'sc') - (p.wj === 'sc')); let n = 0;
+    for (const r of G) { if (n >= TCL.gn) break; const K = tcGsKs(s, r, y); if (!K.length) continue; const k = U.wpick(K, q => Math.pow(tcV(r, q), 2)); tcEdu(s, r); r.lc = [2, k, y + 2, 0]; n++; }
+  });
+}
+// 시험 점수 (그날 운 앞): v 과목 · e 교육 · u 학업 · n 업계 경력
+function tcExSc(k, v, e, u, n) { return (k === 'study' ? v * TCL.st[0] + e * TCL.st[1] : v * TCL.sc[0] + e * TCL.sc[1] + u * TCL.sc[2]) + Math.min(TCL.ex[1], n * TCL.ex[0]); }
+//   학업 기록이 없는 사람 (학교를 새로 세우기 전에 태어난 업계 사람)은 지능 재능의 반
+function tcExR(s, r, k) { return tcExSc(k, tcV(r, k), r.sk.edu ? r.sk.edu[0] : 0, r.sk.study ? r.sk.study[0] : wTalR(s, r).intel * 0.5, tcInd(s, r, k)); }
+// 12월: 임용 시험 채점 (그해 한 번 — 달 처리와 결과 창 가운데 먼저 온 쪽이)
+function tcExamY(s, y) {
+  if (!wOn(s) || !schOn(s) || !s.w.tcq) return;
+  const w = s.w, X = w.tcx = w.tcx || {};
+  if (X.y >= y) return;
+  X.y = y;
+  const Q = tcQuota(s, y), t = s.edu && s.edu.tc, me0 = t && t.ap && t.ap.y === y && !t.ap.r ? t.ap : null;
+  npcSeeded(`${w.id}:tce:${y}`, () => {
+    const A = {}; for (const k of tcKs()) A[k] = [];
+    for (const id in w.P) {
+      const r = w.P[id], c = r.lc; if (!c || !tcFree(s, r)) continue;
+      tcLicGrow(s, r, 8);
+      if (c[0] === 3 || c[0] < 3 && c[2] === y + 1 && !c[4]) A[c[1]].push([r, tcExR(s, r, c[1]) + U.normal(0, TCL.nz)]);
+    }
+    if (me0) A[me0.k].push([null, tcMeSc(s, me0.k) + U.normal(0, TCL.nz)]);
+    for (const k in A) {
+      const L = A[k].sort((a, b) => b[1] - a[1]), ok = L.filter((e, i) => i < Q[k] && e[1] >= TCL.cut), n = ok.length, cut = n ? Math.round(ok[n - 1][1]) : 0;
+      L.forEach(([r, v], i) => {
+        const p = i < n, sc = Math.max(1, Math.round(v));
+        if (!r) { me0.r = [p ? 1 : 0, sc, i + 1, L.length, Q[k], cut]; return; }
+        const c = r.lc;
+        if (p) { if (c[0] === 3) r.lc = [4, k, y, 0, sc]; else c[4] = sc; } else if (++c[3] >= TCL.fm) delete r.lc;
+      });
+      X[k] = [y, Q[k], L.length, n, cut];
+    }
+  });
+}
+// 3월에 학교가 데려올 수 있는 사람 { 과목: [기록] }: 임용에 합격한 사람 · 학교에서 그 과목을 가르친 적이 있는 사람 (57살까지)
+function tcPassL(s, y) {
+  const o = {};
+  for (const id in s.w.P) {
+    const r = s.w.P[id]; if (!r.lc && !r.th || y - r.by > SCH.th || !tcFree(s, r)) continue;
+    const K = new Set((r.th || []).filter(e => e.length >= 5 && e[2] !== '' && s.w.S[e[4]]).map(e => e[3])); if (r.lc && r.lc[0] === 4) K.add(r.lc[1]);
+    for (const k of K) (o[k] = o[k] || []).push(r);
+  }
+  return o;
+}
+// 학교가 고른다 (이름난 학교부터 — school.js schTeachY): 가르치는 실력 · 업계 경력 · 시험 점수
+function tcPick(s, P, k) {
+  let b = null, m = -1;
+  for (const r of P[k] || []) { if (r.sct) continue; const v = tpTeach(r, k) + Math.min(TCL.ex[1], tcInd(s, r, k)) * TCL.pk[0] + (r.lc && r.lc[4] || 40) * TCL.pk[1] + U.normal(0, TCL.pk[2]); if (v > m) { m = v; b = r; } }
+  return b;
+}
+// 처음 세계 · 하던 저장 (한 번 — tcq): 지금 대학 3 · 4학년 가운데 교직 과정을 듣는 사람, 일을 쉬는 어른 가운데 자격증 · 합격이 있는 사람
+function tcLicStart(s) {
+  if (s.w.tcq || !schOn(s) || !s.w.tcv) return;
+  s.w.tcq = 1;
+  const y = schYr(s);
+  s.w.tcl = y; if (calM(s) >= 10) s.w.tcx = { y: calY(s) }; // 11 · 12월에 처음 열면 그해 시험은 건너뛴다
+  npcSeeded(`${s.w.id}:tcq`, () => {
+    const F = Object.values(s.w.P).filter(r => !r.lc && tcFree(s, r)), S = tcSeats(s, y);
+    for (const g of [4, 5, 6]) tcUniPick(s, F.filter(r => schCrOf(r.hs) === 'uni' && y - r.hs[2] === g), S, y + 7 - g);
+    const L = F.filter(r => !r.lc && !r.wj && y - r.by >= 25 && y - r.by <= 50).map(r => [r, tcGsKs(s, r, y)]).filter(e => e[1].length), on = new Set();
+    for (const k of tcKs().map(k => [k, L.filter(e => e[1].includes(k)).length]).sort((a, b) => a[1] - b[1]).map(e => e[0])) {
+      const C = L.filter(([r, K]) => !on.has(r.id) && K.includes(k)).map(([r]) => [r, tcV(r, k) + U.normal(0, 8)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      C.forEach(([r], i) => { on.add(r.id); tcEdu(s, r); r.lc = i ? [3, k, y, U.int(0, 2)] : [4, k, y - 1, 0, Math.max(TCL.cut, Math.round(tcExR(s, r, k)))]; });
+    }
+  });
+}
+// 검색 창 사람 카드의 지금 줄 (search.js srNow)
+function tcLcTxt(r) { return r.lc ? `${TCL_N[r.lc[0]]} (${srSkN(r.lc[1])})` : ''; }
+
+// ── 플레이어 ──
+function tcMe(s) { return s.edu.tc = s.edu.tc || {}; }
+function tcN(k) { return srSkN(k); }
+function tcMeV(s, k) { return lv(me(s), teachSk(k)); }
+function tcMeInd(s, k) {
+  let m = 0; const ins = TCL_INS.includes(k), best = ins && tcInsTop(q => tcMeV(s, q)) === k;
+  for (const j in TCL_J) if (CAREERS[j] && (TCL_J[j].includes(k) || best && TCL_J[j].includes('ins'))) m += jobMonths(s, j);
+  if ((s.tracks.tutor || {}).subj && tuMainSk(s.tracks.tutor.subj) === k) m += jobMonths(s, 'tutor'); // 학원 강사는 가르치는 과목 (세계 사람과 같게)
+  return Math.floor(m / 12);
+}
+function tcMeSc(s, k) { return tcExSc(k, tcMeV(s, k), lv(me(s), 'edu'), lv(me(s), 'study'), tcMeInd(s, k)); }
+// 졸업 · 수료까지 남은 달 (그 과목 교직 과정이나 교육대학원 — 아니면 null)
+function tcMeLeft(s, k) { const t = s.edu.tc || {}, u = s.edu.uni; return t.k === k && u && !u.done ? u.end - s.t : t.g && t.g.k === k ? t.g.end - s.t : null; }
+function tcMeGsWhy(s, k) {
+  const t = s.edu.tc || {};
+  if (t.l && t.l[k]) return '이미 자격증이 있다';
+  if (tcMeV(s, k) < TCL.lv) return `${tcN(k)} ${TCL.lv}레벨부터`;
+  return uniDone(s) || k !== 'study' && tcMeInd(s, k) >= TCL.iy ? '' : k === 'study' ? '대학을 졸업해야 한다' : `대학 졸업이나 업계 경력 ${TCL.iy}년`;
+}
+function tcMeGsKs(s) { return tcKs().filter(k => has(me(s), teachSk(k)) && !tcMeGsWhy(s, k)).sort((a, b) => tcMeV(s, b) - tcMeV(s, a)); }
+function tcMeAll(s, f) { const o = (s.edu.tc || {})[f] || {}; return tcKs().filter(k => o[k]); }
+function tcMeLearn(s, k) { let x = ''; for (const q of ['edu', teachSk(k)]) if (!has(me(s), q)) { learnSkill(s, me(s), q); x += ` ${SKILLS[q].n} 특기를 배우기 시작했다.`; } return x; }
+// 듣는 과목 (교직 과정이나 교육대학원)
+function tcMeK(s) { const t = s.edu.tc; return !t ? null : t.k && inUni(s) ? t.k : t.g ? t.g.k : null; }
+// 연습이 빨라지는 특기 (대학 전공과 같은 배율 — game.js schoolBonus)
+function tcMeBonus(s, k) { const q = tcMeK(s); return !!q && (k === 'edu' || k === teachSk(q)); }
+// 달마다 (game.js tick — 대학의 한 달 앞). 군 복무 중에는 쉰다 (끝나는 때는 armyMonth가 미룬다)
+function tcMeMonth(s) {
+  if (s.army || !s.edu) return;
+  const u = s.edu.uni, t = s.edu.tc;
+  if (t && t.sk === s.t) return; // 전역하는 달까지 휴학
+  if (inUni(s) && !u.done) {
+    const left = u.end - s.t;
+    if (left <= 36 && left > 24 && !(t && (t.no || t.k)) && schOn(s) && (TCL_DEPT[u.n] || []).some(k => has(me(s), teachSk(k)))) { tcMe(s).no = 1; queueEv(s, 'tc_course', 0, {}); }
+    if (t && t.k && left <= 10 && left > 1 && !t.pr) { t.pr = 1; queueEv(s, 'tc_prac', 0, {}); }
+  }
+  const k = tcMeK(s);
+  if (!k || matRest(s)) { if (t && t.g) t.g.end++; return; }
+  if (t.g) addMoney(s, -PF_FEE, '교육대학원 등록금');
+  practice(s, me(s), 'edu', TCL.me[0]); practice(s, me(s), teachSk(k), TCL.me[1]); addStress(s, TCL.me[2]);
+  if (t.g && s.t >= t.g.end) { delete t.g; tcMeLic(s, k); queueEv(s, 'tc_gs_done', 0, { k }, true); }
+}
+function tcMeLic(s, k) { const t = tcMe(s); (t.l = t.l || {})[k] = calY(s); milestone(s, `${age(s)}세에 ${tcN(k)} 교원자격증을 받았다.`); }
+// 대학을 졸업할 때 (game.js uniMonth): 교직 과정을 들었으면 자격증 → 과목
+function tcMeUni(s) { const t = s.edu.tc; if (!t || !t.k) return null; const k = t.k; delete t.k; t.nw = k; tcMeLic(s, k); return k; }
+// 그만둔다: 자격증이 나오지 않으니 미리 붙은 합격 · 기다리는 시험도 사라진다
+function tcMeQuit(s, gs) {
+  const t = tcMe(s), k = gs ? t.g && t.g.k : t.k; if (!k) return '';
+  if (gs) delete t.g; else delete t.k;
+  if (t.p) delete t.p[k];
+  if (t.ap && t.ap.k === k && !t.ap.r) { delete t.ap; s.queue = s.queue.filter(q => q.id !== 'tc_ex_res'); }
+  return gs ? '교육대학원을 그만뒀다.' : '교직 과정을 그만뒀다.';
+}
+E({
+  id: 'tc_course', cat: '대학', title: '교직 과정', tag: 'career', wide: true, card: 'col-card',
+  cond: s => inUni(s) && !(s.edu.tc && s.edu.tc.k),
+  text: s => `${s.edu.uni.n} 2학년이 됐다. 교직 과정을 함께 들을까?`,
+  ch: s => (TCL_DEPT[s.edu.uni.n] || []).filter(k => has(me(s), teachSk(k))).sort((a, b) => tcMeV(s, b) - tcMeV(s, a)).map(k => ({ t: `${tcN(k)} 교사`, h: `${tcN(k)} ${Math.floor(tcMeV(s, k))}레벨 · 졸업할 때 ${tcN(k)} 교원자격증`, f: s => { tcMe(s).k = k; return `${tcN(k)} 교직 과정을 듣기 시작했다.` + tcMeLearn(s, k); } }))
+    .concat([{ t: '듣지 않는다', f: () => '교직 과정을 듣지 않기로 했다.' }]),
+});
+// 교육실습 (4학년 5월 — 한 번): 그 과목을 가르치는 학교 한 곳과 그 과목 선생님
+E({
+  id: 'tc_prac', cat: '대학', title: '교육실습', tag: 'career',
+  cond: s => !!(s.edu.tc && s.edu.tc.k) && schOn(s),
+  init(s, d) {
+    const k = d.k = s.edu.tc.k, L = Object.values(s.w.S).filter(sc => (sc.T[k] || []).some(i => tcLive(s, sc, i))), h = me(s).hs, mine = h && L.find(sc => sc.id === h[0]), sc = mine || U.pick(L);
+    if (sc) { d.sc = sc.id; const r = tcLive(s, sc, U.pick(sc.T[k].filter(i => tcLive(s, sc, i)))); d.n = r.n; }
+  },
+  text: (s, d) => d.sc ? `${s.w.S[d.sc].n}에서 한 달 동안 교육실습을 한다. ${tcN(d.k)}을 가르치는 ${d.n} 선생님이 지도를 맡았다.`.replace(/을 가르치는/, `${josa(tcN(d.k), '을를').slice(tcN(d.k).length)} 가르치는`) : '한 달 동안 교육실습을 한다.',
+  ch: (s, d) => [
+    { t: '수업을 직접 맡아 본다', h: '교육 연습 많이 · 스트레스 +6', f: s => { const g = tcPracUp(s, d.k, 14); return `밤늦게까지 수업을 준비해 직접 가르쳤다.${g}` + fx(s, { stress: 6 }); } },
+    { t: '선생님의 수업을 돕는다', h: '교육 연습 조금', f: s => `${d.n ? `${d.n} 선생님` : '지도 선생님'}의 수업을 옆에서 도왔다.${tcPracUp(s, d.k, 7)}` },
+  ],
+});
+function tcPracUp(s, k, n) { const a = lvi(me(s), 'edu'); practice(s, me(s), 'edu', n); practice(s, me(s), teachSk(k), n / 3); const b = lvi(me(s), 'edu'); return b > a ? ` (교육 ${a} → ${b}레벨)` : ''; }
+// 교육대학원
+E({
+  id: 'tc_gs', cat: '대학원', title: '교육대학원', tag: 'career', wide: true, card: 'col-card',
+  cond: s => !(s.edu.tc && s.edu.tc.g),
+  text: () => `2년 동안 매달 ${fmtWon(PF_FEE)}씩 모두 ${fmtWon(PF_FEE * 24)}이 든다. 어느 과목을 공부할까?`,
+  ch: s => tcMeGsKs(s).map(k => ({ t: tcN(k), h: `${Math.floor(tcMeV(s, k))}레벨${tcMeInd(s, k) ? ` · 업계 경력 ${tcMeInd(s, k)}년` : ''}`, f: s => { tcMe(s).g = { k, end: s.t + 24 }; return `교육대학원에 들어갔다. ${tcN(k)} 교육을 공부한다.` + tcMeLearn(s, k); } }))
+    .concat([{ t: '가지 않는다', f: () => '교육대학원에 가지 않기로 했다.' }]),
+});
+E({
+  id: 'tc_gs_done', cat: '대학원', title: '교육대학원 졸업', tag: 'career', cond: () => true,
+  text: (s, d) => `교육대학원을 마쳤다. ${tcN(d.k)} 교원자격증을 받았다.`,
+  ch: (s, d) => [{ t: '졸업한다', f: s => `교육대학원을 졸업했다. ${tcN(d.k)} 교원자격증을 받았다.` + fx(s, { stress: -5 }) }],
+});
+JOB_APPLY.push({
+  id: 'tc_gs', cat: 'office', side: 'staff', g: '🏫 교사', n: '교육대학원 입학', get tag() { return `2년 · 등록금 매달 ${fmtWon(PF_FEE)}`; },
+  show: s => schOn(s) && age(s) >= 20 && !inUni(s) && !(s.edu.tc && s.edu.tc.g) && tcMeGsKs(s).length > 0,
+  h: s => tcMeGsKs(s).slice(0, 4).map(tcN).join(' · ') + (tcMeGsKs(s).length > 4 ? ` 밖 ${tcMeGsKs(s).length - 4}과목` : ''),
+  ok: s => !s.army && !hasQ(s, 'tc_gs'), why: s => s.army ? '군 복무 중' : '',
+  run: s => { queueEv(s, 'tc_gs', 0, {}); return ''; },
+});
+// 임용 시험 (11월 — 공채 틀, game.js gongM). 한 해에 한 과목. 자격증이 있거나, 시험 때 졸업 · 수료가 넉 달 안으로 남은 과목
+function tcExOk(s, k) { const t = s.edu.tc || {}, n = tcMeLeft(s, k); return !(t.p && t.p[k]) && (!!(t.l && t.l[k]) || n != null && n - (calM(s) + 1 === TCL.em ? 0 : (TCL.em - (calM(s) + 1) + 12) % 12) <= 4); }
+function tcExLine(s, k) { const X = s.w.tcx && s.w.tcx[k], q = tcQuota(s, calY(s))[k]; return [`예상 모집 ${q}명`, X && X[2] ? `지난 시험 ${X[2]}명 가운데 ${X[3]}명 합격${X[3] ? ` · 합격선 ${X[4]}점` : ''}` : '', `내 점수 ${Math.round(tcMeSc(s, k))}점쯤`].filter(Boolean).join(' · '); }
+for (const k of tcKs()) JOB_APPLY.push({
+  id: 'tc_ex_' + k, cat: 'office', side: 'staff', g: '🏫 교사', gong: { k: 'tc' }, get n() { return `${tcN(k)} 임용 시험`; }, tag: '',
+  show: s => schOn(s) && tcExOk(s, k), h: s => tcExLine(s, k),
+  ok: s => !s.army && tcExOk(s, k) && !(s.edu.tc.ay === calY(s) && calM(s) + 1 === TCL.em),
+  why: s => s.army ? '군 복무 중' : s.edu.tc && s.edu.tc.ay === calY(s) ? '올해 시험은 이미 봤다' : '교원자격증이 있어야 한다',
+  run: s => { Object.assign(tcMe(s), { ap: { y: calY(s), k }, ay: calY(s) }); queueEv(s, 'tc_ex_res', 1, { y: calY(s), k }, true); return `${tcN(k)} 임용 시험을 봤다. 결과는 다음 달에 나온다.`; },
+});
+E({
+  id: 'tc_ex_res', cat: '임용', title: '임용 시험 결과', tag: 'career', keepPop: true,
+  cond: s => !!(s.edu.tc && s.edu.tc.ap),
+  init(s, d) { if (d.r) return; tcExamY(s, d.y); const t = s.edu.tc, r = d.r = t.ap.r || [0, Math.round(tcMeSc(s, d.k)), 1, 1, 0, 0]; if (r[0]) (t.p = t.p || {})[d.k] = [d.y, r[1]]; }, // 창이 밀렸다 다시 떠도 같은 결과 — 응시 기록 (ap)은 답할 때 지운다
+  text: (s, d) => { const r = d.r; return `${tcN(d.k)} 임용 시험에 ${r[0] ? '합격했다!' : '떨어졌다.'}\n\n내 점수 ${r[1]}점 · ${r[3]}명 가운데 ${r[2]}등\n${r[4]}명 모집${r[5] ? ` · 합격선 ${r[5]}점` : ''}`; },
+  ch: (s, d) => [{ t: d.r[0] ? '기뻐한다' : '다시 준비한다', f: s => { delete s.edu.tc.ap; if (d.r[0]) { milestone(s, `${age(s)}세에 ${tcN(d.k)} 임용 시험에 합격했다.`); return `${tcN(d.k)} 임용 시험에 합격했다.` + fx(s, { stress: -6 }); } return `${tcN(d.k)} 임용 시험에 떨어졌다.` + fx(s, { stress: 4 }); } }],
+});
+// 화면: 대학 창 · 교육대학원 창 (ui.js) — 표 줄과 그만두기 단추
+function tcMeRows(s) {
+  const t = s.edu.tc || {}, L = tcMeAll(s, 'l'), P = tcMeAll(s, 'p'), o = [];
+  if (t.k && inUni(s)) o.push(['교직 과정', tcN(t.k)]);
+  if (t.g) o.push(['교육대학원', `${tcN(t.g.k)} · ${ymLater(s, t.g.end - s.t)} 졸업`]);
+  if (L.length) o.push(['교원자격증', L.map(tcN).join(' · ')]);
+  if (P.length) o.push(['임용 합격', P.map(tcN).join(' · ')]);
+  return o;
+}
+function tcQuitRow(s, gs) { const t = s.edu.tc || {}, k = gs ? t.g && t.g.k : t.k; return k ? actRow({ t: gs ? '교육대학원' : '교직 과정', note: tcN(k), btn: '그만두기', ok: true, why: '', run: s => tcMeQuit(s, gs) }) : ''; }
