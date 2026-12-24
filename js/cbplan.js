@@ -279,7 +279,7 @@ function cpOpenCo(s, t, f, half) {
     const on = cpUnit(s, D[d], 'co', half, () => Object.assign(cpWhoG(s, t, f, d), cpAuto(s, t, f, d) ? {} : { ask: 1 })); if (!on) continue;
     if (cpAuto(s, t, f, d)) { if (on === 2) au.push([d, D[d]]); } else { ask = Math.max(ask, on); for (const X of D[d]) X.H.cp.hold = M; }
   }
-  for (const [d, L] of au) { const n = L.reduce((a, X) => a + cpCnt(X.H.cp, X.H.cp.L, cpHf(M) + 6, 6), 0), C = coCeo(t, f), x = dvHd(s, t, f, d), who = C || !x ? 'CEO' : `${dvBy(t, f, d).n} ${x.name} 본부장`; addLog(s, `${josa(who, '이가')} ${cpHn(cpHf(M) + 6)} 활동 계획을 정했다 (${coGrpWord(t)} ${L.length} · 컴백 ${n}번).`, 'career'); }
+  for (const [d, L] of au) { const n = L.reduce((a, X) => a + cpCnt(X.H.cp, X.H.cp.L, cpHf(M) + 6, 6), 0), C = coCeo(t, f), x = dvHd(s, t, f, d), who = C || !x ? 'CEO' : `${dvBy(t, f, d).n} ${x.name} 본부장`; addLog(s, `${josa(who, '이가')} ${cpHn(cpHf(M) + 6)} 활동 계획을 정했다 (${coGrpWord(t)} ${L.length} · 컴백 ${n}번).`, 'career', f); }
   if (ask && !hasQd(s, 'cb_half', d => d.f === f)) queueEv(s, 'cb_half', 0, { f }, true);
 }
 // 대표가 창을 보지 않는 본부: 전문 CEO가 맡은 회사 · 본부장에게 맡긴 본부 (본부장이 있을 때만) · 복무 중
@@ -355,7 +355,7 @@ function cbPick(what, id, v) {
     }
     for (const H of [cpHf(X.M), cpHf(X.M) + 6]) if (cpCnt(p, P.L, H, 6)) delete P.off[H]; else if (!P.off[H] && H > cpHf(X.M)) P.off[H] = 'so';
   }
-  const el = $('#mcard .m-html'); if (el) el.innerHTML = EVENTS.cb_half.html(s, d);
+  const el = $('#mcard .m-html'); if (el) { el.innerHTML = EVENTS.cb_half.html(s, d); deIc(el); }
 }
 // 확정: 고친 안을 가수 기록에. 들어준 요청을 되돌렸으면 사이가 상한다
 function cbCommit(s, d) {
@@ -385,7 +385,7 @@ E({
   html: (s, d) => cbHTML(s, d),
   form: () => [],
   submitT: (s, d) => d && d.j === 'producer' ? '안 올리기' : '계획 확정',
-  cancel: (s, d) => { if (!d.re) { d.P = d.B; cbCommit(s, d); if (d.j === 'producer') return pdAnswer(s, d); } return ''; }, cancelT: (s, d) => d.re ? '그만두기' : '추천대로 한다',
+  cancel: (s, d) => { if (!d.re) { d.P = d.B; cbCommit(s, d); if (d.j === 'producer') return pdAnswer(s, d); } return ''; }, cancelT: (s, d) => d.re ? '닫기' : '추천대로 한다', cancelK: (s, d) => d.re ? 'no' : 'mid', // v420: 추천대로 하는 것은 거절이 아니다
   sim: () => ({}),
   submit(s, d) {
     for (const u of cbUnits(s, d)) for (const X of u.L) { const P = d.P[X.key]; if (P) for (let i = 0; i < P.L.length; i++) if (!P.L[i].lk) { const w = cpWhy(X, X.H.cp, P.L.slice(0, i), P.L[i].z, P.L[i].r); if (w) return { err: `${X.n} ${P.L[i].r % 12 + 1}월 · ${w}` }; } }
@@ -543,7 +543,7 @@ function cpAskCo(s, t) {
   for (const c of C.sort((a, b) => b.v - a.v).slice(0, CBP.co)) {
     if (!cpAuto(s, t, c.f, c.d)) { queueEv(s, 'cb_ask', 0, { key: c.X.key, q: c.q, f: c.f }, true); continue; }
     const x = dvHd(s, t, c.f, c.d), C1 = coCeo(t, c.f), T = cpReqT(c.X, c.q), r = cpAskAuto(s, c.X, c.q, G[c.f], C1 ? (y => y ? lv(y, 'pers') : 0)(ceoP(s, C1)) : x ? lv(x, 'pers') : 0);
-    addLog(s, `「${c.X.n}」${josa(c.X.n, '이가').slice(c.X.n.length)} ${josa(c.X.zs && c.q.k === 'cb' ? '단체곡' : CB_RN[c.q.k], '을를')} 바꿔 달라고 했다. ${josa(C1 || !x ? 'CEO' : `${x.name} 본부장`, '이가')} ${r === 'ok' ? `들어줬다 (${T[1]}).` : '계획대로 하기로 했다.'}`, 'career');
+    addLog(s, `「${c.X.n}」${josa(c.X.n, '이가').slice(c.X.n.length)} ${josa(c.X.zs && c.q.k === 'cb' ? '단체곡' : CB_RN[c.q.k], '을를')} 바꿔 달라고 했다. ${josa(C1 || !x ? 'CEO' : `${x.name} 본부장`, '이가')} ${r === 'ok' ? `들어줬다 (${T[1]}).` : '계획대로 하기로 했다.'}`, 'career', c.f);
   }
 }
 E({
@@ -560,7 +560,7 @@ E({
     return [
       { t: '들어준다', f: s => { const X = cpX(s, d.key); if (!X || !cpReqDo(X, d.q)) return '그 사이 일정이 바뀌어 들어줄 수 없게 됐다.'; cpTr(X.H.cp, T.ok); bd(3); return `${nm} 요청대로 바꿨다. ${d.T[1]}.`; } },
       { t: '설득한다', h: has(me(s), 'pers') ? `설득 ${lvi(me(s), 'pers')}` : '', f: s => { const X = cpX(s, d.key); if (!X) return ''; const ok = U.chance(U.clamp(S1[0] + S1[1] * V - S1[2] * cpMad(X), S1[3], S1[4])); if (has(me(s), 'pers')) useSkill(s, me(s), 'pers', ok ? 0.5 : 0.25); if (!ok) { cpTr(X.H.cp, T.bad); bd(-1); } return ok ? `${nm} 설득에 성공했다. 계획은 그대로다.` : `${nm} 설득하지 못했다. 계획은 그대로지만 서운해한다.`; } },
-      { t: '거절한다', f: s => { const X = cpX(s, d.key); if (!X) return ''; cpTr(X.H.cp, T.no[0] + Math.round(T.no[1] * V)); bd(-3); return `${nm} 요청을 거절했다.`; } },
+      { t: '거절한다', no: 1, f: s => { const X = cpX(s, d.key); if (!X) return ''; cpTr(X.H.cp, T.no[0] + Math.round(T.no[1] * V)); bd(-3); return `${nm} 요청을 거절했다.`; } },
     ];
   },
 });

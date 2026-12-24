@@ -28,12 +28,23 @@ const NX_ROOF = {
   co: '<path d="M0 0 H1000 V72 H0Z" fill="#dca67a"></path><path d="M0 0 H1000 V7 H0Z" fill="#9c613f"></path><path d="M20 20 H112 V62 H20Z M126 20 H218 V62 H126Z M232 20 H324 V62 H232Z M676 20 H768 V62 H676Z M782 20 H874 V62 H782Z M888 20 H980 V62 H888Z" fill="#9c613f"></path><path d="M24 24 H108 V58 H24Z M130 24 H214 V58 H130Z M236 24 H320 V58 H236Z M680 24 H764 V58 H680Z M786 24 H870 V58 H786Z M892 24 H976 V58 H892Z" fill="#d8ae96"></path><path d="M24 24 H60 L40 58 H24Z M236 24 H280 L250 58 H236Z M786 24 H826 L806 58 H786Z" fill="#edc88e"></path>',
 };
 
+// 첫 화면에는 가운데 건물이 가려지지 않으므로 창문을 더 그린다 (NX_CITY에는 양쪽 끝에만 있다)
+function nxWins(city) {
+  return city.replace(/<path d="((?:M\d+ \d+h\d+V900h-\d+z)+)" fill="[^"]*"><\/path>/g, (m, d) => {
+    const back = m.includes('#d79a78'), O = ['', '']; let k = back ? 3 : 8;
+    for (const b of d.matchAll(/M(\d+) (\d+)h(\d+)V/g)) { const x = +b[1], y = +b[2], w = +b[3]; if (x < 330 || x > 1290) continue; const n = Math.floor((w - 14) / 22), x0 = x + (w - n * 22 + 10) / 2; for (let r = y + 14; r < (back ? 760 : 880); r += 28) for (let c = 0; c < n; c++) { k = (k * 73 + 41) % 1009; O[k % 4 ? 0 : 1] += `M${x0 + c * 22} ${r}h12v14h-12z`; } }
+    return m + `<path d="${O[0]}" fill="${back ? '#c98863' : '#7e7279'}"></path><path d="${O[1]}" fill="${back ? '#f4d29c' : '#f0c07a'}"></path>`;
+  });
+}
+// 하늘 · 건물 배경 (메인 화면 · v421: 첫 화면 · 태어나기 화면도)
+function nxSky(id, c) { return `<svg class="nx-sky${c ? ' ' + c : ''}" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf9ec"></stop><stop offset=".45" stop-color="#efcdb4"></stop><stop offset=".8" stop-color="#d8a08a"></stop><stop offset="1" stop-color="#a98a8c"></stop></linearGradient></defs><rect width="1440" height="900" fill="url(#${id})"></rect>${c ? nxWins(NX_CITY) : NX_CITY}</svg>`; }
+for (const q of ['title', 'birth']) { const el = document.getElementById(q + '-screen'); if (el && !el.querySelector('.nx-sky')) el.insertAdjacentHTML('afterbegin', nxSky('nx-sk-' + q, 'st')); }
 // ───── 뼈대 ─────
 function nxInit() {
   const el = $('#nx'); if (!el) return null;
   if (el._ok) return el;
   el._ok = 1; $('#game-screen').classList.add('nx-gs');
-  el.innerHTML = `<svg class="nx-sky" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="nx-sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf9ec"></stop><stop offset=".45" stop-color="#efcdb4"></stop><stop offset=".8" stop-color="#d8a08a"></stop><stop offset="1" stop-color="#a98a8c"></stop></linearGradient></defs><rect width="1440" height="900" fill="url(#nx-sk)"></rect>${NX_CITY}</svg>`
+  el.innerHTML = nxSky('nx-sk')
     + `<div id="nx-stage" class="nx-stage"></div>`
     + `<header class="nx-top"><div class="nx-tabs" id="nx-tabs"></div><div class="nx-bar" id="nx-bar"></div><div class="nx-gob"><div class="nx-date" id="t-date"><b class="dt-y"></b><span class="nx-br"><i></i></span></div><button type="button" class="nx-run" id="btn-go">진행</button></div></header>`
     + `<nav class="nx-rail" id="nx-rail" aria-label="메뉴"></nav><section class="nx-panel hidden" id="nx-panel"></section><div id="nx-hint"></div>`;
@@ -41,13 +52,13 @@ function nxInit() {
 }
 // 큰 화면에서는 글자까지 같이 커지고 작은 화면에서는 줄어든다. 뼈대 크기를 거꾸로 나눠 잡아 빈 띠가 없다. 휴대폰 폭은 배율 1
 function nxFit() {
-  const el = $('#nx'); if (!el) return;
-  const W = window.innerWidth, H = window.innerHeight, k = W <= NX_PHONE ? 1 : Math.max(NX_KMIN, Math.min(W / NX_W, H / NX_H));
-  el.style.width = `${(W / k).toFixed(2)}px`; el.style.height = `${(H / k).toFixed(2)}px`; el.style.transform = k === 1 ? '' : `scale(${k.toFixed(4)})`; el.style.setProperty('--nxk', k.toFixed(4));
+  const W = window.innerWidth, H = window.innerHeight, k = W <= NX_PHONE ? 1 : Math.max(NX_KMIN, Math.min(W / NX_W, H / NX_H)), el = $('#nx');
+  if (el) { el.style.width = `${(W / k).toFixed(2)}px`; el.style.height = `${(H / k).toFixed(2)}px`; el.style.transform = k === 1 ? '' : `scale(${k.toFixed(4)})`; el.style.setProperty('--nxk', k.toFixed(4)); }
+  document.documentElement.style.setProperty('--wk', W <= 1150 ? '1' : Math.max(1, k).toFixed(4)); // 창의 배율 (style.css — 작은 화면에서 창 글자까지 줄이지는 않는다)
   document.documentElement.style.setProperty('--g2k', W <= 1150 ? '1' : Math.min(W / 1600, H / 900).toFixed(4)); // 회사 창 (.g2w)의 배율
 }
 function nxPhone() { return window.innerWidth <= NX_PHONE; }
-window.addEventListener('resize', nxFit);
+window.addEventListener('resize', nxFit); nxFit(); // 첫 화면에서 여는 창 (지난 인생들 · 백업)에도 배율이 있게
 function nxPaint() { if (typeof chLoad !== 'function') return; chLoad(); if (CH.ok) document.querySelectorAll('#nx canvas.lv-chc').forEach(c => { if (c._k !== c.dataset.ch) { c._k = c.dataset.ch; chPaint(c); } }); }
 function nxRender() {
   const s = S, el = s && nxInit(); if (!el) return;

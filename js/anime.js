@@ -153,7 +153,7 @@ E({
 function anOfferCh(s, d) {
   return [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'animator', agN: d.co, tier: d.tier, sal: d.sal, lead: d.lead, months: 24, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '입사 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '입사 제안을 거절했다.' },
   ];
 }
 // 그림 라이브온 채널이 크게 되면 애니 제작사 작화팀에서 먼저 연락이 온다 (js/video.js ytCareerOffer)
@@ -182,7 +182,7 @@ E({
   },
   text: s => `작화 의뢰가 들어왔다. 하나를 맡을 수 있다.\n\n'${ANIM_TIERS[s.tracks.animator.tier]}' · 그림 ${lvi(me(s), 'art')}레벨`,
   ch: (s, d) => d.js.map(j => ({ t: `${j.who} · ${j.n}`, tr: j.g === (s.trendTV || {}).anime, h: `${fmtWon(j.fee)} · ${j.g} · 장르 숙련도 ${gauge(aniMGet(s, 'anm', j.g))} · 잘 나올 가능성 ${fmtPct(j.p)}`, f: s => anDoJob(s, j) }))
-    .concat([{ t: '이번엔 넘긴다', f: () => '들어온 의뢰를 모두 거절했다.' }]),
+    .concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 의뢰를 모두 거절했다.' }]),
 });
 function anDoJob(s, j) {
   const t = s.tracks.animator, p = me(s), good = U.chance(j.p), big = bigRoll(good, j.p);
@@ -294,7 +294,7 @@ E({
   text: (s, d) => d.pass ? `${d.co} 연출부에서 회차 연출을 맡아 보자는 연락이 왔다. 월급은 ${fmtWon(ADIR_SAL)}.` : `${d.co} 연출부 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '들어간다', nj: 'adir', nm: ['emp'], ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => { const t = trackOn(s, 'adir') ? s.tracks.adir : adirStart(s); Object.assign(t, { mode: 'ep', co: d.co, sal: ADIR_SAL, epM: 0 }); coMeetJob(s, 'adir'); return `${d.co} 연출부에 들어갔다.`; } },
-    { t: '거절한다', f: () => '연출부 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '연출부 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.co} 연출부 채용에 떨어졌다.` }],
 });
 // 데뷔 제안: 연출부에서 실력을 인정받았거나, 단편이 좋은 반응을 얻었거나, 작화감독급 애니메이터가 되었을 때
@@ -304,7 +304,7 @@ E({
   text: (s, d) => `${d.ch ? `채널 「${d.ch}」의 단편 애니메이션을 본 ` : ''}${d.co}에서 ${ADIR_KIND[d.o.kind].n} 「${d.o.title}」(${d.o.g})의 감독을 맡아 달라는 제안이 왔다. 감독 데뷔작이다.\n\n연출료 ${fmtWon(d.o.fee)} · 만드는 데 ${ADIR_KIND[d.o.kind].m}개월`,
   ch: (s, d) => [
     { t: '맡는다', nj: 'adir', ok: s => !(trackOn(s, 'adir') && s.tracks.adir.pj), h: '일정에 애니 연출 작업을 넣어야 작품이 잘 나온다', f: s => { const t = trackOn(s, 'adir') ? s.tracks.adir : adirStart(s); if (t.mode === 'ep') t.hist.push(`${t.co} 연출부 (감독 데뷔)`); Object.assign(t, { mode: 'dir', co: '', sal: 0 }); return adirTake(s, t, d.o); } },
-    { t: '아직은 배운다', f: () => '데뷔 제안을 미뤘다.' },
+    { t: '아직은 배운다', no: 1, f: () => '데뷔 제안을 미뤘다.' },
   ],
 });
 function adirDebutMaybe(s) {
@@ -331,7 +331,7 @@ E({
   init(s, d) { const t = s.tracks.adir; d.os = [0, 1].map(() => adirMakeOffer(s, t.tier)); },
   text: s => `애니 제작사들이 감독을 찾는다. 하나를 맡을 수 있다.\n\n'${ADIR_TIERS[s.tracks.adir.tier]}' · 연출 ${lvi(me(s), 'direct')} · 그림 ${lvi(me(s), 'art')}`,
   ch: (s, d) => d.os.map(o => ({ t: `${o.co} · ${ADIR_KIND[o.kind].n} 「${o.title}」`, tr: o.g === (s.trendTV || {}).anime, h: `${o.g} · 장르 숙련도 ${gauge(aniMGet(s, 'adm', o.g))} · 제작비 ${['적다', '보통', '넉넉하다', '아주 넉넉하다'][o.lvl]} · 연출료 ${fmtWon(o.fee)} · ${ADIR_KIND[o.kind].m}개월`, f: s => adirTake(s, s.tracks.adir, o) }))
-    .concat([{ t: '이번엔 넘긴다', f: () => '들어온 제안을 모두 거절했다.' }]),
+    .concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 제안을 모두 거절했다.' }]),
 });
 // 작품 완성: 실력 + 장르 숙련도 + 제작비 + 제작사 크기 + 유행 + 얼마나 붙어 있었나(일정에 넣은 달)
 function adirDone(s, t) {
@@ -439,7 +439,7 @@ E({
   text: (s, d) => d.pass ? `${d.bc} ${d.gi}기 전속 성우 공채에 합격했다! 2년 동안 ${d.bc} 전속 성우로 일한다.` : `${d.bc} 전속 성우 공채에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '전속 계약을 한다', nj: 'voice', nm: ['emp', 'bcvoice'], ok: s => !agencyContract(s) && !(trackOn(s, 'voice') && s.tracks.voice.mode === 'bc'), h: agencyContract(s) ? contractWhy(s) : trackOn(s, 'voice') && s.tracks.voice.mode === 'bc' ? '이미 다른 방송사 전속 성우다' : '', f: s => { const x = VO_BCS.find(b => b.n === d.bc), t = voStart(s, { mode: 'bc', bc: d.bc, bcTier: x.tier, gi: d.gi, sal: VO_SAL[x.tier] * 1e4, bcEnd: (trackOn(s, 'voice') ? s.tracks.voice.months : 0) + 24 }); t.bcEnd = t.months + 24; milestone(s, `${age(s)}세에 ${d.bc} ${d.gi}기 전속 성우가 되었다.`); coMeetJob(s, 'voice'); return `${d.bc} ${d.gi}기 전속 성우가 되었다. 월급 ${fmtWon(t.sal)} · 2년.`; } },
-    { t: '거절한다', f: () => '전속 성우 자리를 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '전속 성우 자리를 거절했다.' },
   ] : [{ t: '다시 준비한다', f: s => `${d.bc} 성우 공채에 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 E({
@@ -459,7 +459,7 @@ E({
   },
   text: s => `녹음 일이 들어왔다. 하나를 맡을 수 있다.\n\n'${VO_TIERS[s.tracks.voice.tier]}' · 연기 ${lvi(me(s), 'acting')}레벨${s.tracks.voice.mode === 'bc' ? ' · 전속 기간이라 출연료는 절반이다' : ''}`,
   ch: (s, d) => d.js.map(j => ({ t: `${j.who}${j.title ? ` 「${j.title}」` : ''} · ${j.n}`, h: `${fmtWon(j.fee)} · 잘 나올 가능성 ${fmtPct(j.p)}`, f: s => voDoJob(s, j) }))
-    .concat([{ t: '이번엔 넘긴다', f: () => '들어온 일을 모두 거절했다.' }]),
+    .concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 일을 모두 거절했다.' }]),
 });
 function voDoJob(s, j) {
   const t = s.tracks.voice, p = me(s), good = U.chance(j.p), big = bigRoll(good, j.p);

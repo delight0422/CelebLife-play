@@ -233,7 +233,7 @@ E({
   text: (s, d) => `${d.uni} ${s.tracks.prof.dept}에서 한 학기 강의를 맡아 달라는 연락이 왔다. 시간강사 자리다. 월급은 ${fmtWon(Math.round(PF_SAL[2] * (0.85 + uniTier(d.uni) * 0.1)) * 1e4)}쯤이다.`,
   ch: (s, d) => [
     { t: '맡는다', nj: 'prof', nm: ['prof2'], f: s => { const t = s.tracks.prof; Object.assign(t, { tier: 2, uni: d.uni, uniT: uniTier(d.uni), stM: 0 }); coMeetJob(s, 'prof'); return `${d.uni} 시간강사가 되었다.`; } },
-    { t: '거절한다', f: () => '시간강사 자리를 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '시간강사 자리를 거절했다.' },
   ],
 });
 // 대학원 진학: 대학을 졸업했으면 대학 크기마다 지원한다. 붙으면 학과를 고른다
@@ -263,7 +263,7 @@ E({
       const old = s.tracks.prof || {};
       pfStart(s, { route: 'grad', tier: 0, uni: d.uni, dept: dp, gradEnd: s.t + (old.deg === '석사' ? 36 : 24) });
       return `${d.uni} 대학원 ${dp}에 들어갔다.`;
-    } })).concat([{ t: '가지 않는다', f: () => '대학원에 가지 않기로 했다.' }]);
+    } })).concat([{ t: '가지 않는다', no: 1, f: () => '대학원에 가지 않기로 했다.' }]);
   },
 });
 // 교수 임용 (조교수): 박사 · 시간강사가 지원한다. 실적이 많을수록, 강의 평가가 좋을수록 붙기 쉽다
@@ -286,7 +286,7 @@ E({
   ch: (s, d) => d.pass ? [
     //   v364: 여러 대학에 붙었으면 먼저 부임한 곳만 (남은 합격은 거절만)
     { t: '부임한다', nj: 'prof', nm: ['prof2', 'fullprof'], ok: s => pfOn(s) && s.tracks.prof.route === 'grad' && s.tracks.prof.tier < 3, h: pfOn(s) && s.tracks.prof.tier >= 3 ? '이미 다른 대학에 부임했다' : '', f: s => { const t = s.tracks.prof; Object.assign(t, { tier: 3, uni: d.uni, uniT: uniTier(d.uni), stM: 0 }); coMeetJob(s, 'prof'); milestone(s, `${age(s)}세에 ${d.uni} 조교수가 되었다.`); return `${d.uni} ${t.dept} 조교수가 되었다.`; } },
-    { t: '거절한다', f: () => `${d.uni}의 임용을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${d.uni}의 임용을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${d.uni} 교수 임용에 떨어졌다.` + fx(s, { stress: 3 }) }],
 });
 
@@ -327,7 +327,7 @@ E({
   id: 'pf_ind_res', cat: '임용', title: '교수 임용 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
   text: (s, d) => d.pass ? `${d.uni} ${d.dept}에서 ${PF_TYPES[d.type].n}로 와 달라고 한다!` : `${d.uni} ${PF_TYPES[d.type].n} 자리에 떨어졌다.`,
-  ch: (s, d) => d.pass ? [{ t: '부임한다', nj: 'prof', nm: d.type === 'full' ? ['prof2', 'fullprof'] : [], ok: s => !pfOn(s), h: pfOn(s) ? '이미 교수로 일하고 있다' : '', f: s => pfIndTake(s, d) }, { t: '거절한다', f: () => '교수 자리를 거절했다.' }]
+  ch: (s, d) => d.pass ? [{ t: '부임한다', nj: 'prof', nm: d.type === 'full' ? ['prof2', 'fullprof'] : [], ok: s => !pfOn(s), h: pfOn(s) ? '이미 교수로 일하고 있다' : '', f: s => pfIndTake(s, d) }, { t: '거절한다', no: 1, f: () => '교수 자리를 거절했다.' }]
     : [{ t: '확인', f: () => `${d.uni} ${PF_TYPES[d.type].n} 자리에 떨어졌다.` }],
 });
 // 초빙교수 제안 (메시지함): 그 직업 6등급 이상이거나 인지도 60 이상이면 해마다 가끔
@@ -343,7 +343,7 @@ INBOX.pf_inv = {
   text: (s, m) => `${m.from} ${m.d.dept}에서 초빙교수로 와 달라는 연락이 왔다. 그동안의 경력을 학생들에게 가르쳐 달라고 한다. 2년 계약, 월급 ${fmtWon(Math.round(PF_TYPES.inv.sal * (0.85 + uniTier(m.d.uni) * 0.1)) * 1e4)}쯤.`,
   ch: (s, m) => [
     { t: '받아들인다', nj: 'prof', ok: s => !pfOn(s), h: pfOn(s) ? '이미 교수로 일하고 있다' : '', f: s => pfIndTake(s, { type: 'inv', uni: m.d.uni, dept: m.d.dept }) },
-    { t: '거절한다', f: () => `${m.from}의 초빙교수 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 초빙교수 제안을 거절했다.` },
   ],
 };
 // 계약 만료 (겸임 · 초빙 · 산학협력중점): 강의 평가가 35 이상이면 재계약할 수 있다

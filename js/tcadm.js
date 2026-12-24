@@ -131,7 +131,7 @@ E({
   text: (s, d) => { const m = tcDhMe(s); return `${josa(tcPrN(s, m.sc), '이가')} ${m.n} 학과장을 ${d.re ? '한 번 더 ' : ''}맡아 달라고 했다. 임기는 ${TC.dt}년이다. ${m.n} 선생님은 플레이어까지 ${tcDpT(s, m.sc, m.d).length + 1}명이다.`; },
   ch: (s, d) => [
     { t: '맡는다', h: `학과장 수당 월 ${fmtWon(TCA.dh)}`, f: s => { const m = tcDhMe(s); if (!m) return ''; if (!d.re) milestone(s, `${age(s)}세에 ${m.sc.n} ${m.n} 학과장이 되었다.`); tcDhY(s); return `${m.sc.n} ${m.n} 학과장을 ${d.re ? '이어서 ' : ''}맡았다.`; } },
-    { t: '이번엔 사양한다', f: s => { const m = tcDhMe(s); if (!m) return ''; s.tracks.teacher.dn = schYr(s); delete m.sc.dh[m.d]; const r = tcDhFill(s, m.sc, m.d); return r ? `${m.n} 학과장은 ${srNm(r)} 선생님이 맡기로 했다.` : `${m.n} 학과장 자리는 비워 두기로 했다.`; } },
+    { t: '이번엔 사양한다', no: 1, f: s => { const m = tcDhMe(s); if (!m) return ''; s.tracks.teacher.dn = schYr(s); delete m.sc.dh[m.d]; const r = tcDhFill(s, m.sc, m.d); return r ? `${m.n} 학과장은 ${srNm(r)} 선생님이 맡기로 했다.` : `${m.n} 학과장 자리는 비워 두기로 했다.`; } },
   ],
 });
 // 평가가 가장 낮은 동료
@@ -179,7 +179,7 @@ E({
   text: s => { const sc = tcMySc(s), h = [`${tcTM(tcMeR(s))} 수업`, tcHrMy(s) ? `${tcHrTx(tcHrMy(s))} 담임` : '', tcDhMe(s) ? `${tcDhMe(s).n} 학과장` : ''].filter(Boolean); return `${josa(tcPrN(s, sc), '이가')} ${sc.n} 교감을 맡아 달라고 했다.\n\n교감이 되면 내려놓는 일: ${h.join(' · ')}`; },
   ch: s => [
     { t: '교감을 맡는다', h: `교감 수당 월 ${fmtWon(TCA.vp)}`, f: s => { const sc = tcMySc(s); delete s.w.tca.vp; tcMeVp(s); milestone(s, `${age(s)}세에 ${sc.n} 교감이 되었다.`); return `${sc.n} 교감이 됐다. 월급은 ${fmtWon(tcPayM(s))}.`; } },
-    { t: '교단에 남는다', f: s => { const sc = tcMySc(s); delete s.w.tca.vp; s.tracks.teacher.vn = schYr(s); const r = tcVpFill(s, sc); return `교단에 남기로 했다.${r ? ` 교감은 ${srNm(r)} 선생님이 맡았다.` : ''}`; } },
+    { t: '교단에 남는다', no: 1, f: s => { const sc = tcMySc(s); delete s.w.tca.vp; s.tracks.teacher.vn = schYr(s); const r = tcVpFill(s, sc); return `교단에 남기로 했다.${r ? ` 교감은 ${srNm(r)} 선생님이 맡았다.` : ''}`; } },
   ],
 });
 // 3월: 새로 고른 학과장이 있으면 후보를 추천한다 (d { d 학과, L 위의 세 사람 } — 자리는 이미 정해져 있고, 추천이 받아들여지면 바꾼다)

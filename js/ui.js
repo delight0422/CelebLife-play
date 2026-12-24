@@ -30,8 +30,8 @@ let toastTimer = null;
 function toast(msg, cls) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (cls ? ' ' + cls : ''); void t.offsetWidth; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), cls ? 3600 : 2600); }
 function askConfirm(text, yes) {
   UI.onConfirm = yes;
-  $('#ccard').className = 'mcard small' + (typeof g2DarkOn === 'function' && S && g2DarkOn() ? ' cw' : ''); // v370: 방 창에서 뜬 확인 창은 어둡게
-  $('#ccard').innerHTML = `<div class="m-text">${nl(text)}</div><div class="choices"><button class="btn primary" data-confirm="1">네</button><button class="btn" data-confirm="0">아니요</button></div>`;
+  $('#ccard').className = 'mcard dw dw-q'; // v421: 확인 창도 결정 창 모양 — 왼쪽 빨강 '아니요' · 오른쪽 초록 '네'
+  $('#ccard').innerHTML = `<div class="dw-b"><div class="dw-in"><div class="m-text">${nl(text)}</div></div></div><div class="hw-b"><button type="button" class="hw-bt no" data-confirm="0">아니요</button><button type="button" class="hw-bt go" data-confirm="1">네</button></div>`;
   $('#confirm').classList.remove('hidden');
 }
 function bar(v, max = 100, cls = '') { return `<div class="bar ${cls}"><i style="width:${U.clamp(v / max * 100, 0, 100)}%"></i></div>`; }
@@ -62,7 +62,7 @@ function turnGo(max) {
   s.skPrev = {}; for (const k of learnedSkills(p)) s.skPrev[k] = lvi(p, k);
   // 요약에는 이번에 넘어간 동안 생긴 일만 넣는다 (창에서 고른 결과 · 버튼으로 한 일은 이미 아는 일이라 넣지 않는다)
   UI.turn = { max, kid: turnKid(s) && max > 1, sl0: slotCount(s), n: 0, last: s.log[s.log.length - 1] || null, t0: s.t, money: s.money, fans: totalFans(s), stress: Math.round(s.stress), g0: growSnap(s), why: '', co: trackOn(s, 'agency') ? s.tracks.agency.money : null, px: econOf(s).P, inc: (MONEY_TAP = {}), acc0: ledSnapA(s), gf0: ledGF(s) };
-  $('#tcard').innerHTML = turnRunHTML(s); $('#tcard').classList.add('run'); // v205: 진행 중 화면은 작게 그대로
+  $('#tcard').innerHTML = turnRunHTML(s); $('#tcard').classList.add('run'); $('#tcard').classList.remove('mr'); // v205: 진행 중 화면은 작게 그대로
   $('#turn').classList.remove('hidden');
   UI.timer = setTimeout(turnStep, TURN_MS);
 }
@@ -90,7 +90,7 @@ function turnStepEnd() {
   T.why = s.ended ? 'end' : s.pending ? 'ev' : s.warnT === s.t ? 'warn' : T.n >= T.max ? 'max' : T.kid && (slotCount(s) !== T.sl0 || !turnKid(s) || turnKidSpecial(s, T)) ? 'sp' : '';
   if (T.why || T.sv) { T.sv = false; save(s); }
   if (T.why && !T.n) { turnClose(); return; } // v363: 한 달도 안 넘어갔으면 요약 없이 창으로
-  $('#tcard').innerHTML = T.why ? turnSumHTML(s, T) : turnRunHTML(s); $('#tcard').classList.toggle('run', !T.why);
+  $('#tcard').innerHTML = T.why ? turnSumHTML(s, T) : turnRunHTML(s); $('#tcard').classList.toggle('run', !T.why); $('#tcard').classList.toggle('mr', !!T.why);
   if (!T.why) UI.timer = setTimeout(turnStep, TURN_MS);
 }
 // 넘어가는 중: 가운데에 날짜와 몇 번째 달인지
@@ -152,15 +152,15 @@ function chartSVG(s, V, o) {
   const TR = V.some(v => Array.isArray(v.e.ws) && v.e.ws.some(x => x > 0)) ? 20 : 0;
   const W = o.W || chW(), H = (o.H || 250) + TR, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58 - TR, g = [], lab = [], NC = o.nc || 8, NM = NC / 4;
   const x = c => L + PW * (c + 0.5) / NC, f1 = v => Math.round(v * 10) / 10;
-  for (let m = 0; m < NM; m++) g.push(`<rect x="${f1(L + m * (PW / NM + 1))}" y="${T - 24}" width="${f1(PW / NM - 1)}" height="18" rx="6" fill="#f3e6cc"/><text x="${f1(L + PW * (m * 2 + 1) / (NM * 2))}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#5f5390">${ymOfT(s, o.base + m).m}월</text>`);
-  g.push(`<rect x="${L}" y="${T}" width="${PW}" height="${f1(chY(10, T, PH) - T)}" fill="#fff6dc"/>`);
+  for (let m = 0; m < NM; m++) g.push(`<rect x="${f1(L + m * (PW / NM + 1))}" y="${T - 24}" width="${f1(PW / NM - 1)}" height="18" rx="6" fill="#e4e5ec"/><text x="${f1(L + PW * (m * 2 + 1) / (NM * 2))}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#5f5390">${ymOfT(s, o.base + m).m}월</text>`);
+  g.push(`<rect x="${L}" y="${T}" width="${PW}" height="${f1(chY(10, T, PH) - T)}" fill="#eef0f6"/>`);
   // v279: 낮게 그리는 그래프(상자 셋 — 높이 140)는 눈금 글자가 겹쳐 1 · 10 · 100위만 적는다
-  for (const r of (o.H && o.H < 180 ? [1, 10, 100] : [1, 10, 30, 50, 100])) { const y = f1(chY(r, T, PH)); g.push(`<line x1="${L}" x2="${L + PW}" y1="${y}" y2="${y}" stroke="#e4dbd2" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#85776f">${r}위</text>`); }
-  g.push(`<rect x="${L}" y="${T + PH + 8}" width="${PW}" height="20" rx="5" fill="#f3ece0"/><text x="${L - 8}" y="${T + PH + 22}" text-anchor="end" font-size="10.5" fill="#85776f">100위 밖</text>`);
-  if (NM > 1) g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d9cdc0" stroke-dasharray="3 3"/>`);
+  for (const r of (o.H && o.H < 180 ? [1, 10, 100] : [1, 10, 30, 50, 100])) { const y = f1(chY(r, T, PH)); g.push(`<line x1="${L}" x2="${L + PW}" y1="${y}" y2="${y}" stroke="#e2e3e9" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#85776f">${r}위</text>`); }
+  g.push(`<rect x="${L}" y="${T + PH + 8}" width="${PW}" height="20" rx="5" fill="#eceef2"/><text x="${L - 8}" y="${T + PH + 22}" text-anchor="end" font-size="10.5" fill="#85776f">100위 밖</text>`);
+  if (NM > 1) g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d3d4dc" stroke-dasharray="3 3"/>`);
   const maxC = Math.max(-1, ...V.map(v => (v.e.t0 - o.base) * 4 + v.n - 1));
   // 주 이름: 그린 데까지 진하게, 맨 끝 주는 굵게 (칸이 좁은 휴대폰에서는 글자를 조금 줄인다)
-  for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#3b3331' : '#cdc2b6'}">${c % 4 + 1}주</text>`);
+  for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#3b3331' : '#bcbdc3'}">${c % 4 + 1}주</text>`);
   const PIL = [], LN = [], TW = [];
   for (const v of V) {
     const e = v.e, col = CH_COL[(v.ci != null ? v.ci : e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
@@ -280,7 +280,7 @@ function coChartWinHTML(s, d, N, ev) {
   const row = (x, i) => {
     const e = x.e, W = e.wk || [], hit = x.fin && e.hit != null && CHART_HIT_N[e.hit] ? `<span class="cc-hit h${e.hit}">흥행 ${CHART_HIT_N[e.hit]}</span>` : '';
     const st = [e.best ? `최고 ${e.best}위` : '100위 밖'].concat(x.fin && e.best ? [`10위 안 ${W.filter(r => r && r <= 10).length}주`, `100위 안 ${W.filter(r => r).length}주`] : [], !x.fin ? [`지금 ${chartRk(W[W.length - 1])}`] : [], chartShowN(e) ? [`🏆 음악방송 1위 ${e.wn}회`] : [], x.fin && e.pay ? [`음원 매출 ${fmtWon(e.rev || 0)}`] : []);
-    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#cdc2b6'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${(e.bs || []).some(b => b.best) ? `<div class="cc-rs">${U.esc('수록곡 ' + e.bs.filter(b => b.best).sort((p, q) => p.best - q.best).map(b => `「${b.title}」 최고 ${b.best}위`).join(' · '))}</div>` : ''}${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}${(x.bv || []).length ? `<div class="cc-big">${U.esc(x.bv.map(v => `📈 수록곡 「${v.t}」 역주행 ${v.r}위${v.over ? ' (타이틀보다 위)' : ''}`).join(' · '))}</div>` : ''}</div>`;
+    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9cad2'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${(e.bs || []).some(b => b.best) ? `<div class="cc-rs">${U.esc('수록곡 ' + e.bs.filter(b => b.best).sort((p, q) => p.best - q.best).map(b => `「${b.title}」 최고 ${b.best}위`).join(' · '))}</div>` : ''}${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}${(x.bv || []).length ? `<div class="cc-big">${U.esc(x.bv.map(v => `📈 수록곡 「${v.t}」 역주행 ${v.r}위${v.over ? ' (타이틀보다 위)' : ''}`).join(' · '))}</div>` : ''}</div>`;
   };
   const bns = `<div class="co-last nw-bns"><button class="lv-re" data-rtoast="${rtKey(EVENTS[ev || 'co_chart'].toasts(s, d))}">📊 성과 다시 보기</button>${d.bill ? billBtnHTML(d.bill) : ''}</div>`;
   return `<div class="cc-win${N ? '' : ' solo'}"><div class="nw-chw">${svg}${N ? newsHTML(s, d, N) : ''}</div>${sub}<div class="cc-rows">${L.map(row).join('')}</div>${bns}</div>`;
@@ -376,9 +376,14 @@ function growLines(a, b) {
   return L;
 }
 // 요약 창 '특별한 일' 한 줄
+// v420: 글 맨 앞의 그림 글자를 뺀다 (⚠️는 뜻이 있어 둔다) · v421: 창의 제목 · 탭 · 단추 · 줄 이름에서도 (deIc — 그린 뒤 그 자리의 첫 글자만)
+const IC_RE = /^(\s*(?:[\u25B8\u25BE]\s*)?)(?:(?!\u26A0)(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)[\uFE0F\u200D]*)+\s*/u, IC_AT = 'h2, h3, .ap-tab, .a-t, .m-cat > span, .m-title, summary, .choice .t, .btn, .hw-bt, .sec-h, .dx-h, .ltile > b, .life-cash, .log-i, .ap-tog, .rw-t > b, .rw-sh, .bw-hd > b, .bw-m, .rw-b, .res-x, .ct-s';
+function icKeep(x) { return IC_RE.test(x) ? '\u2060' + x : x; } // 지은 이름이 그림 글자로 시작하면 deIc가 지우지 않게
+function noIc(x) { return String(x).replace(IC_RE, '$1'); }
+function deIc(root) { if (!root) return; root.querySelectorAll(IC_AT).forEach(e => { const n = [...e.childNodes].find(x => x.nodeType !== 3 || x.nodeValue.trim()); if (n && n.nodeType === 3 && IC_RE.test(n.nodeValue) && noIc(e.textContent).trim()) n.nodeValue = noIc(n.nodeValue); }); }
 function tsItemHTML(s, x, mo, noSub) {
   const hh = LOG_HTML.get(x), si = x.e ? songIdx(s, x) : -1;
-  return `<div class="ts-i${si !== -1 ? ' ts-song' : ''}"${si !== -1 ? ` data-song="${si}"` : ''}>${mo ? `<span class="ts-mo">${x.up ? '' : ymOfT(s, x.t).m + '월'}</span>` : ''}<span class="ts-x">${hh ? `<div class="ts-html">${hh}</div>` : nl(x.x)}${x.sub && !noSub ? `<span class="ts-sub">${nl(x.sub)}</span>` : ''}${x.lv ? liveBtnHTML(x.lv, '무대 보기') : ''}${x.pl ? plioBtnHTML(x.pl) : ''}</span></div>`;
+  return `<div class="ts-i${si !== -1 ? ' ts-song' : ''}"${si !== -1 ? ` data-song="${si}"` : ''}>${mo ? `<span class="ts-mo">${x.up ? '' : ymOfT(s, x.t).m + '월'}</span>` : ''}<span class="ts-x">${hh ? `<div class="ts-html">${hh}</div>` : nl(noIc(x.x))}${x.sub && !noSub ? `<span class="ts-sub">${nl(x.sub)}</span>` : ''}${x.lv ? liveBtnHTML(x.lv, '무대 보기') : ''}${x.pl ? plioBtnHTML(x.pl) : ''}</span></div>`;
 }
 // 기록의 제목 (창 없이 처리된 사건의 제목). 예전 세이브의 창 준비 표시(알 수 없는 글자)는 빼고
 function logSp(x) { return x && x.sp && !(x.tk == null && /^[a-z0-9]{5,9}$/.test(x.sp)) ? x.sp : ''; }
@@ -441,23 +446,18 @@ function tsLed(s, T, P, W, inc, mo, range) {
   const fOf = B => FS.includes(B.f) ? B.f : /^c:/.test(B.k) && FS.includes(B.k.slice(2)) ? B.k.slice(2) : FS[0];
   const GIX = new Map(((tc && tc.groups) || []).map((g, i) => ['g:' + g.id, i])), gix = B => GIX.has(B.k) ? GIX.get(B.k) : 999;
   const byF = new Map(); for (const B of TB) { const f = fOf(B); if (!f) continue; if (!byF.has(f)) byF.set(f, { g: [], c: [] }); byF.get(f)[/^g:/.test(B.k) ? 'g' : 'c'].push(B); }
-  let h = '', all = 0;
+  //   v420: 회사마다 표 하나 (한 달 결과의 회사 칸) — by[f] = { net, h }
+  const by = {}; let all = 0;
   for (const f of FS) {
     const C = byF.get(f); if (!C) continue;
     const etc = [].concat(...C.c.map(B => B.rows)), o = tot([].concat(...C.g.map(B => B.rows), etc)); all += o.i - o.e;
-    h += `<tbody class="led-cb"><tr class="led-co"><td class="led-a">${CO_FIELDS[f] ? CO_FIELDS[f].ic : '🏢'} ${U.esc(coFName(tc, f))}</td>${won(o.i, 1)}${won(o.e, -1)}${net(o.i - o.e)}<td></td></tr>`
-      + C.g.sort((a, b) => gix(a) - gix(b)).map(B => sub(`${B.ic || ''} 「${U.esc(B.n)}」`, B.rows)).join('')
-      + (!etc.length ? '' : C.g.length ? sub('기타', etc, true) : etc.length === 1 && etc[0].other ? '' : etc.map(x => row(x).replace('led-a l2', 'led-a l1')).join('')) + `</tbody>`;
+    const R1 = C.g.sort((a, b) => gix(a) - gix(b)).map(B => sub(`「${U.esc(B.n)}」`, B.rows)).join('') + (!etc.length ? '' : C.g.length ? sub('기타', etc, true) : etc.map(x => row(x).replace('led-a l2', 'led-a l1')).join(''));
+    by[f] = { net: o.i - o.e, h: `<table class="led-one"><thead><tr><th></th><th>수입</th><th>지출</th><th>순수익</th><th>팬수</th></tr></thead><tbody class="led-cb">${R1}</tbody><tbody class="led-tot"><tr><td class="led-a">합계</td>${won(o.i, 1)}${won(o.e, -1)}${net(o.i - o.e)}${fan(o.f)}</tr></tbody></table>` };
   }
-  if (h) h = `<table class="led-one"><thead><tr><th></th><th>수입</th><th>지출</th><th>순수익</th><th>팬수</th></tr></thead>${h}<tbody class="led-tot"><tr><td class="led-a">${FS.length > 1 ? '그룹 전체' : '전체'}</td><td></td><td></td>${net(all)}<td></td></tr></tbody></table>`;
-  const n = Math.max(h ? 1 : 0, TB.reduce((a, B) => a + B.rows.filter(x => !x.other).length, 0));
   // 여기까지 보여 줬다 (다음 결산표는 여기서부터)
   s.ledMk = { a: E, gf: GF, fans: FE }; for (const r of R) r.sh = 1;
   if (tc) { const LA = ledA(s), on = new Set((tc.groups || []).map(g => g.id)); for (const id of Object.keys(LA.g || {})) if (!on.has(id)) { delete LA.g[id]; if (LA.gt) delete LA.gt[id]; } }
-  if (!h) return { n: 0, html: `<div class="empty">이번에는 결산할 일이 없다.</div>` };
-  // 기간: 지난 결산표 뒤로 처음 생긴 일부터 지금까지
-  const t1 = Math.min(T.t0 + 1, ...R.map(r => r.t)), a1 = ymOfT(s, t1), b1 = ymOfT(s, s.t), rg = t1 >= s.t ? `${b1.y}년 ${b1.m}월` : `${a1.y}년 ${a1.m}월 ~ ${a1.y === b1.y ? '' : b1.y + '년 '}${b1.m}월`;
-  return { n, html: `<div class="ceo-rep led"><div class="rep-doc-h">🧾 결산표 <span>${U.esc(rg || range || '')}</span></div><div class="led-wrap">${h}</div></div>` };
+  return { by, all, FS };
 }
 function turnSumHTML(s, T) {
   // 아직 안 본 창(사건)이 준비하며 남긴 기록 · 돈 · 팬 · 성장은 그 창을 보기 전에 새어 나가지 않게 한다 (v129, game.js fireEvent의 pre)
@@ -465,46 +465,30 @@ function turnSumHTML(s, T) {
   const i = T.last ? s.log.lastIndexOf(T.last) + 1 : 0, L = s.log.slice(i).filter(x => x.t > T.t0 && !(P && (x.tk === P.tok || x.sp === P.tok))), p = me(s);
   const a = ymOfT(s, T.t0 + 1), b = ymOfT(s, s.t);
   const range = T.n === 1 ? `${b.y}년 ${b.m}월` : `${a.y}년 ${a.m}월 ~ ${a.y === b.y ? '' : b.y + '년 '}${b.m}월`;
-  let h = `<div class="ts-h"><div class="ts-t">${T.n === 1 ? '지난달' : T.n === 12 ? '지난 1년' : `지난 ${T.n}개월`}</div><div class="ts-r">${range}</div></div>`;
   // 바뀐 것: 돈 · 팬 · 스트레스
   const kx = (T.px || PX) / PX; // v257: 넘어가기 전 돈을 지금 물가의 실질 값으로 (화면 금액의 차이가 그대로 보이게)
   const dm = (pre ? pre.money : s.money) - T.money * kx, df = (pre ? pre.fans : totalFans(s)) - T.fans, st = Math.round(pre ? pre.stress : s.stress);
-  const ch = [`<span class="${dm >= 0 ? 'pos' : 'neg'}">돈 ${dm >= 0 ? '+' : '-'}${fmtWon(Math.abs(dm))}</span>`].concat(df ? [`팬 ${df > 0 ? '+' : '-'}${fmtFans(Math.abs(df))}`] : [], st !== T.stress ? [`스트레스 ${T.stress}→${st}`] : []);
-  // 회사 대표면 자본금 변화도 (v118 UI A3)
-  if (T.co != null && trackOn(s, 'agency')) { const dc = (pre && pre.co != null ? pre.co : s.tracks.agency.money) - T.co * kx; ch.splice(1, 0, `<span class="${dc >= 0 ? 'pos' : 'neg'}">자본금 ${dc >= 0 ? '+' : '-'}${fmtWon(Math.abs(dc))}</span>`); }
   MONEY_TAP = null;
-  h += `<div class="ts-ch">${ch.map(x => `<span class="chip">${x}</span>`).join('')}</div>`;
   // 일상은 같은 문장을 한 요약에 한 번만 (v118 UI A2)
   // v179: 맡긴 일(CEO · 전담 프로듀서, x.dl)은 특별한 일에 넣지 않고 맨 아래 접힌 줄 하나로
-  const main = L.filter(x => x.k !== 'flavor' && !x.dl), dlg = L.filter(x => x.dl && x.k !== 'flavor'), flav = L.filter(x => x.k === 'flavor').filter((x, i, A) => A.findIndex(y => y.x === x.x) === i);
-  const box = {};
-  for (const x of main) (box[tsCat(x)] = box[tsCat(x)] || []).push(x);
+  // v420: 한 달 결과 — '나' 한 칸 + 회사마다 한 칸 (사용자 시안 22). 회사 일 (기록의 f — game.js addLog)은 그 회사 칸에, 모르는 것은 모회사 칸에
+  const coL = ledCoOn(s), mo = T.n > 1, K0 = coL ? coMainF(coT(s)) : '', colOf = x => !coL || !x.f ? '' : coT(s).f[x.f] ? x.f : K0, COL = {}, cc = k => COL[k] || (COL[k] = { box: {}, dl: [], fl: [] });
+  for (const x of L) { const c = cc(colOf(x)); if (x.k === 'flavor') { if (!c.fl.some(y => y.x === x.x)) c.fl.push(x); } else if (x.dl) c.dl.push(x); else { const k = tsCat(x); (c.box[k] = c.box[k] || []).push(x); } }
   // 성장 칸 맨 아래: 이번에 오른 특기 · 재능 · 숙련도 · 평판 · 인지도 (이번에 처음 배운 특기는 위에 따로 있다)
   const ups = growLines(T.g0, pre && pre.grow ? pre.grow : growSnap(s)).map(x => ({ x, up: true }));
-  if (ups.length) (box.grow = box.grow || []).push(...ups);
-  // v202: 요약 창은 두 장 — ✨ 특별한 일 / 🧾 결산표. 성과 칸에 들던 것(작품 · 음원 · 앨범 성적, 상, 1위 등)과 들어온 돈은 결산표에 표로
-  //   (실시간 창 · 결과 기사로 뜨는 것은 그대로 따로 뜬다). 마지막에 본 장을 기억하고, 그 장이 비었으면 다른 장을 먼저 연다
-  const W = box.win || []; // v208: 결산표의 '성과' 칸을 지워서, 성과 기록은 예전처럼 '특별한 일' 장의 🏆 성과 상자에
-  const inc = Object.entries(T.inc || {}).filter(([k, o]) => o.v > 0 && !(pre && pre.tap && pre.tap[k])).sort((a, b) => b[1].v - a[1].v);
-  // v209: 회사를 안 차렸으면 결산표 장이 없다 (성과는 특별한 일 장의 🏆 성과 상자). 장부 표시(ledMk)는 그대로 넘긴다
-  const coL = ledCoOn(s), mo = T.n > 1, nEv = Object.values(box).reduce((a, B) => a + B.length, 0), LG = tsLed(s, T, P, W, inc, mo, range), nRes = coL ? LG.n : 0;
-  let tab = coL && UI.tsTab === 'res' ? 'res' : 'ev';
-  if (tab === 'ev' && !nEv && nRes) tab = 'res'; else if (tab === 'res' && !nRes && nEv) tab = 'ev';
-  if (coL) h += `<div class="ap-row pf-tabs ts-tabs"><button class="ap-tab${tab === 'ev' ? ' on' : ''}" data-tstab="ev">✨ 특별한 일${nEv ? ` <span class="ap-n">${nEv}</span>` : ''}</button><button class="ap-tab${tab === 'res' ? ' on' : ''}" data-tstab="res">🧾 결산표${nRes ? ` <span class="ap-n">${nRes}</span>` : ''}</button></div>`;
-  h += `<div class="ts-body${tab === 'ev' ? '' : ' hidden'}" data-tsp="ev">`;
-  if (!nEv) h += `<div class="empty">특별한 일 없이 지나갔다.${nRes ? ' 돈 · 팬 흐름은 결산표에 있다.' : ''}</div>`;
-  for (const [id, ic, n] of TS_CATS) {
-    const B = box[id];
-    if (!B) continue;
-    h += `<div class="ts-box ${id}"><div class="ts-bh">${ic} ${n}</div>` + B.map(x => tsItemHTML(s, x, mo)).join('') + `</div>`;
-  }
-  if (dlg.length) h += `<details class="ts-more ts-dl"><summary>🤝 맡긴 일 ${dlg.length}건</summary>${dlg.map(x => `<div class="ts-i flavor">${mo ? `<span class="ts-mo">${ymOfT(s, x.t).m}월</span>` : ''}<span class="ts-x">${nl(x.x)}</span></div>`).join('')}</details>`;
-  if (flav.length) h += `<details class="ts-more" open><summary>☕ 일상 ${flav.length}건</summary>${flav.map(x => `<div class="ts-i flavor">${mo ? `<span class="ts-mo">${ymOfT(s, x.t).m}월</span>` : ''}<span class="ts-x">${nl(x.x)}</span></div>`).join('')}</details>`;
-  h += `</div>`;
-  if (coL) h += `<div class="ts-body${tab === 'res' ? '' : ' hidden'}" data-tsp="res">${LG.html}</div>`;
-  const why = T.why === 'ev' ? '📌 결정할 일이 생겼다' : T.why === 'warn' ? '⚠️ 살펴볼 일이 생겼다' : '';
-  // v205: 큰 창 맨 아래에 (ts-end)
-  h += `<div class="ts-end">${why ? `<div class="ts-why">${why}</div>` : ''}<div class="choices ts-btns"><button class="btn primary" data-turnok="">확인 <kbd>Space</kbd></button></div></div>`;
+  if (ups.length) { const B = cc('').box; (B.grow = B.grow || []).push(...ups); }
+  const W = [].concat(...Object.values(COL).map(c => c.box.win || [])), inc = Object.entries(T.inc || {}).filter(([k, o]) => o.v > 0 && !(pre && pre.tap && pre.tap[k])).sort((a, b) => b[1].v - a[1].v);
+  const LG = tsLed(s, T, P, W, inc, mo, range), sg = v => `${v >= 0 ? '+' : '-'}${fmtWon(Math.abs(Math.round(v))).replace(/ 원$/, '')}`; // 장부 표시 (s.ledMk)를 넘기므로 회사가 없어도 꼭 한 번 부른다
+  const kv = (k, v, c) => `<div class="mr-kv"><span>${k}</span><b${c ? ` class="${c}"` : ''}>${v}</b></div>`, sm = (L, n, cls, op) => L.length ? `<details class="ts-more ${cls}"${op ? ' open' : ''}><summary>${n} ${L.length}건</summary>${L.map(x => `<div class="ts-i flavor">${mo ? `<span class="ts-mo">${ymOfT(s, x.t).m}월</span>` : ''}<span class="ts-x">${nl(noIc(x.x))}</span></div>`).join('')}</details>` : '';
+  const col = (k, who, nm, v, top, tbl) => {
+    const c = COL[k] || { box: {}, dl: [], fl: [] }, G = TS_CATS.filter(q => c.box[q[0]]).map(([id, , n]) => `<div class="mr-g g-${id}"><div class="mr-gh">${n}</div>${c.box[id].map(x => { const m = x.up && /^(.+) (\S+→\S+)$/.exec(x.x); return m ? kv(U.esc(m[1]), U.esc(m[2]), 'pos') : tsItemHTML(s, x, mo); }).join('')}</div>`).join('');
+    const b = top + G + tbl + sm(c.dl, '맡긴 일', 'ts-dl') + sm(c.fl, '일상', '', 1);
+    return `<section class="mr-c${k ? '' : ' me'}"><header><span><small>${U.esc(who)}</small><b>${U.esc(nm)}</b></span><strong>${sg(v)}</strong></header><div class="mr-b">${b || '<div class="empty">별일 없이 지나갔다.</div>'}</div></section>`;
+  };
+  const top = (df ? kv('팬', `${df > 0 ? '+' : '-'}${fmtFans(Math.abs(df))}`, df > 0 ? 'pos' : 'neg') : '') + (st !== T.stress ? kv('스트레스', `${T.stress} → ${st}`) : ''), CS = [col('', '나', p.name, dm, top, '')];
+  if (coL) for (const f of LG.FS) { const q = LG.by[f]; CS.push(col(f, CO_FIELDS[f].n, coFName(coT(s), f), q ? q.net : 0, '', q ? `<div class="mr-g led"><div class="mr-gh">결산</div>${q.h}</div>` : '')); }
+  const why = T.why === 'ev' ? '결정할 일이 생겼다' : T.why === 'warn' ? '살펴볼 일이 생겼다' : '';
+  const h = `<div class="mr-h"><b>${range}</b>${coL && LG.FS.length > 1 ? `<span>그룹 전체 ${sg(LG.all)}</span>` : ''}</div><div class="mr-w n${Math.min(4, CS.length)}">${CS.join('')}</div><div class="hw-b one"><button type="button" class="hw-bt go" data-turnok="">${why ? `<small>${why}</small>` : ''}확인</button></div>`;
   return h;
 }
 // 장래희망 발표 (피드백): 정해진 달이 없다. 9세가 된 해에 진행이 멈추면 요약 창 다음에 덧붙여 뜬다
@@ -1049,12 +1033,12 @@ function g2BuildDo(k, team, tf, lv) {
 }
 
 // ───── 사옥 고르기 창 (회사 차리기 co_bld_pick · 사옥 이사 co_bld_move · 자회사 사옥 옮기기 co_own) ─────
-// 선택지에 사옥 규모 줄(c.bld)이 실린 사건은 사건 창을 집 고르기처럼 그린다 (showEventRaw). 입지 탭(c.locTab) · 규모 줄(c.bld) · 있는 사옥으로 옮기는 줄(c.to), 마지막 선택지(그만두기)는 ✕
+// 선택지에 사옥 규모 줄(c.bld)이 실린 사건은 사건 창을 집 고르기처럼 그린다 (showEventRaw). 입지 탭(c.locTab) · 규모 줄(c.bld) · 있는 사옥으로 옮기는 줄(c.to), 마지막 선택지(그만두기)는 창 아래 왼쪽 빨강 단추 (v421)
 function g2BldPickHTML(s, id, d, C) {
   const t = coOn(s) ? coT(s) : null, pick = id === 'co_bld_pick', own = id === 'co_own', f = own || pick ? d.f : d.b;
-  const head = pick ? ['🏢 사옥 고르기', `${CO_FIELDS[f].ic} ${CO_FIELDS[f].n}`] : own ? ['🚚 사옥 옮기기', `${CO_FIELDS[f].ic} ${coFName(t, f)}`] : ['🚚 사옥 이사', `🏢 ${coBldN(t, f)}`];
+  const head = pick ? ['사옥 고르기', ''] : own ? ['사옥 옮기기', coFName(t, f)] : ['사옥 이사', coBldN(t, f)]; // v421: 결정 창 모양 (dwHTML) — 닫기는 왼쪽 빨강
   const plain = C.map((c, i) => i).filter(i => !C[i].bld && !C[i].locTab && !C[i].to), iX = plain.length ? plain[plain.length - 1] : -1;
-  let h = `<div class="bw-hd"><b>${head[0]}</b><span class="bw-chip">${U.esc(head[1])}</span><button type="button" class="rw-x"${iX >= 0 ? ` data-choice="${iX}"` : ' data-min'}>✕</button></div>`;
+  let h = '';
   if (C.some(c => c.locTab)) {
     const cur = t ? coLocRid(t) : '', ord = (CO_LOC[s.region] ? [s.region] : []).concat(CO_LOC_ORD.filter(r => r !== s.region));
     h += `<div class="fw-tabs">${ord.map(r => { const i = C.findIndex(c => c.locTab === r), n = `${REGION_BY[r].n}${!pick && r === cur ? ' (지금 사옥)' : r === s.region ? ' (지금 사는 곳)' : ''}`; return r === d.loc ? `<span class="on">${n}</span>` : i >= 0 ? `<button type="button" data-choice="${i}">${n}</button>` : ''; }).join('')}</div>`;
@@ -1070,11 +1054,12 @@ function g2BldPickHTML(s, id, d, C) {
       return `<div class="fw-r${ok ? '' : ' off'}"><span class="fw-ico">${'<i></i>'.repeat(o.fl)}</span><span class="rw-tx"><b>${U.esc(o.n)} · ${o.fl}층</b><small>${o.cells}칸${first}</small></span><span class="fw-m"><b>${big}</b><small>${sm}</small></span>`
         + (ok ? `<button type="button" class="fw-b" data-choice="${i}">고르기</button>` : `<button type="button" class="fw-b off" data-g2why="${U.esc(why)}">${g2WhyShort(why)}</button>`) + `</div>`;
     }
-    if (c.to) return `<div class="fw-r${ok ? '' : ' off'}"><span class="fw-ico one">🏢</span><span class="rw-tx"><b>${U.esc(coBldN(t, c.to))}</b><small>${U.esc(c.h || '')}</small></span>` + (ok ? `<button type="button" class="fw-b" data-choice="${i}">옮기기</button>` : `<button type="button" class="fw-b off" data-g2why="${U.esc(c.h || '')}">옮길 수 없음</button>`) + `</div>`;
+    if (c.to) return `<div class="fw-r${ok ? '' : ' off'}"><span class="fw-ico one">${nxSvg(NX_I.co)}</span><span class="rw-tx"><b>${U.esc(coBldN(t, c.to))}</b><small>${U.esc(c.h || '')}</small></span>` + (ok ? `<button type="button" class="fw-b" data-choice="${i}">옮기기</button>` : `<button type="button" class="fw-b off" data-g2why="${U.esc(c.h || '')}">옮길 수 없음</button>`) + `</div>`;
     return '';
   }).join('') + `</div>`;
-  h += `<div class="fw-ft">${plain.slice(0, -1).map(i => `<button type="button" class="rw-b s" data-choice="${i}">${U.esc(C[i].t)}</button>`).join('')}<span>💰 ${pick ? '내 돈' : `「${U.esc(coFName(t, f))}」 자본금`} <b>${fmtWon(pick ? s.money : coM(t, f))}</b></span></div>`;
-  return h;
+  h += `<div class="fw-ft"><span>${pick ? '내 돈' : `「${U.esc(coFName(t, f))}」 자본금`} <b>${fmtWon(pick ? s.money : coM(t, f))}</b></span></div>`;
+  const o = { no: [], mid: [], go: [] }; plain.forEach(i => dwPut(s, o, C[i], i, i === iX ? 'no' : 'mid'));
+  return dwHTML({ who: dwWho(s, f), cat: U.esc(head[1]), ti: head[0], b: h, img: '', no: o.no.join(''), mid: o.mid.join(''), go: '' });
 }
 // 캐릭터 그림 칠하기: 그 창 안의 것만 (방 창의 얼굴)
 function g2PaintIn(q) { if (typeof chLoad !== 'function' || !document.querySelector(q + ' canvas.lv-chc')) return; chLoad(); if (CH.ok) document.querySelectorAll(q + ' canvas.lv-chc').forEach(chPaint); }
@@ -1343,6 +1328,19 @@ function showEvent() {
     if (S) { save(S); render(); startLoop(); }
   }
 }
+// ───── v420: 결정 창 (새 화면) ─────
+function dwWho(s, f) { return `<span class="hw-tag${f ? '' : ' me'}">${f ? U.esc(CO_FIELDS[f] ? CO_FIELDS[f].n : '회사') : '나'}</span>`; }
+// 창의 사진: 장면 사진 (scBandHTML) · 없으면 회사 일은 그 일을 하는 방 (cwRoom — 글과 고르는 것뿐인 창에만)
+function dwImg(s, id, ev, d, plain) { const u = (/url\('(img\/sc\/[^']+)'\)/.exec(scBandHTML(id, ev, s, d)) || [])[1]; if (u || !plain) return u || ''; const r = cwRoom(id) || g2RoomFrom(); return r && G2_ROOM_BG[r] ? `img/${G2_ROOM_BG[r][0]}.webp` : ''; }
+function dwBadge(c) { return `${c.tr ? TR_BADGE : ''}${c.rec ? REC_BADGE : ''}${c.sig ? SIG_BADGE : ''}`; }
+// 창 안의 고르는 줄 · 창 바깥 단추 (k: no 빨강 · mid 가운데 · go 초록)
+function dwChoice(s, c, i) { const ok = !c.ok || c.ok(s); return `<button class="choice${c.tr ? ' tr' : ''}${c.rec || c.sig ? ' rec' : ''}" data-choice="${i}" ${ok ? '' : 'disabled'}>${c.fid && NX_CI[c.fid] ? nxSvg(NX_CI[c.fid], 'ci') : ''}<div class="t">${U.esc(c.t)}${dwBadge(c)}</div>${c.h ? `<div class="h">${U.esc(c.h)}</div>` : ''}${c.warn ? `<div class="h ch-warn">⚠️ ${U.esc(c.warn)}</div>` : ''}</button>`; }
+function dwPut(s, o, c, i, k) { const ok = !c.ok || c.ok(s); o[k].push(`<button type="button" class="hw-bt ${k === 'mid' ? 'md' : k}" data-choice="${i}"${ok ? '' : ' disabled'}>${U.esc(c.t)}${dwBadge(c)}${c.h ? `<small>${U.esc(c.h)}</small>` : ''}</button>`); }
+// o: who 꼬리표 · cat 갈래 · ti 제목 · b 창 안 · img 사진 · ph 사진을 왼쪽 절반에 · no / mid / go 단추 · one 단추 하나를 한가운데 (결과 창 — 내릴 수 없다)
+function dwHTML(o) {
+  o.cat = noIc(o.cat || ''); const hd = `<div class="m-cat">${o.who || ''}${o.cat && o.cat !== o.ti ? `<span>${o.cat}</span>` : ''}</div><div class="m-title">${o.ti}</div>`, im = o.img ? `<div class="dw-im" style="background-image:url('${o.img}')"></div>` : '';
+  return `<div class="dw-b${o.ph ? ' ph' : ''}">${im}<div class="dw-in">${hd}${o.b}</div></div><div class="hw-b${o.one ? ' one' : ''}">${o.no}${o.one ? '' : `<span class="hw-m">${o.mid}<button type="button" class="hw-bt md" data-min>창 내리기</button></span>`}${o.go}</div><div class="why" id="form-err"></div>`;
+}
 // 특기 사건: 선택지에서 특기를 처음 배우거나(learnMe) 특기 이야기를 하는(gainH) 사건, 그리고 직접 고르는 '새 특기 배우기'
 function isSkillEv(ev) {
   if (ev._sk == null) ev._sk = !!ev.sk || /learnMe|gainH|learnable/.test(String(ev.ch || '') + String(ev.init || '') + String(ev.submit || ''));
@@ -1352,8 +1350,8 @@ function isSkillEv(ev) {
 const TR_BADGE = '<span class="trb">🔥 유행</span>';
 // 초록 표시 (v132): 직원이 권한 것은 '추천', 그룹 · 밴드의 대표 컨셉과 같은 것은 '대표 컨셉'
 const REC_BADGE = '<span class="trb rec">추천</span>', SIG_BADGE = '<span class="trb rec">대표 컨셉</span>';
-// v369: 회사 쪽 창 (사용자 2026-12-17 "회사 쪽에서 나오는 팝업 UI 디자인은 최대한 시안 2랑 비슷한 느낌으로 통일해") — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
-//   띠 사진: 그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
+// v369 · v420: 회사 쪽 창의 사진 — 내 회사 · 맡은 회사 사건 (co_ · ceo_offer · hire_)
+//   그 일을 하는 방 (G2_ROOM_BG). 기획 · 회의 → 회의실, 사람 뽑기 → 사무실, 오디션 · 평가 · 교육 → 연습실, 공연 → 무대, 나머지 → 대표실
 const CW_ROOM = [[/^co_cc_/, 'band'], [/^rv_keep|^sf_(ask|list|out|back)|^co_(hire|dv_hire|tr_out|new_staff|short|auto_full|office_team|lscout|mscout|mrenew|renew)/, 'office'], [/^cu_(tab|rep|swap)|^co_(aud|tr_left|eval|edu_|make|sq_ready)/, 'prac'], [/^(cb_|pv_|vu_|rv_team|co_(plan|pick|proj|sig|lost|prod_set|v|a(plan|src|dir|key|team)|mpick|mevent))/, 'meet']];
 function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|cu_(tab|rep|swap)$|rv_(team|keep)|ceo_offer$|sf_|hire_)/.test(id || '')) return null; const x = CW_ROOM.find(([re]) => re.test(id)); return x ? x[1] : 'ceo'; }
 // v370: 사옥 칸 (방 창)에서 갈 수 있는 창은 모두 어둡게 (사용자 2026-12-17 "회사 화면에서 사옥 내의 한 칸을 누른 후 거기서 갈 수 있는 칸이면 다 어둡게 통일하라는 뜻이야. 사옥 칸 화면에서 갈 수 없는 곳은 원래 디자인 그대로 해 일단")
@@ -1362,7 +1360,7 @@ function cwRoom(id) { if (!/^(co_|cb_|pv_|vu_|cu_(tab|rep|swap)$|rv_(team|keep)|
 //     켄고 검수: 방에서 뜬 사건 창을 내려 두고 다른 화면에서 연 작은 창까지 어두워지지 않게 S.uiOpen은 보지 않는다
 //   회사 창 (탭 화면)은 방 창에서 '회사 창 열기'로도 가지만 사옥 칸 화면이 아니라 그대로 둔다
 function g2RoomFrom() { const m = S && /^coroom:([^:]+):(.+)$/.exec(S.uiOpen || ''); if (!m || !coOn(S)) return null; const R = coRoomById(coT(S), m[1], m[2]); return R ? (G2_ROOM_BG[R.k] ? R.k : 'ceo') : null; }
-function g2DarkOn() { return UI.overlay === 'coroom' || UI.overlay === 'cobuild' || (!$('#modal').classList.contains('hidden') && $('#mcard').classList.contains('cw')); }
+function g2DarkOn() { return UI.overlay === 'coroom' || UI.overlay === 'cobuild'; }
 function showEventRaw() {
   const s = S;
   if (!s.pending) { $('#modal').classList.add('hidden'); return; }
@@ -1378,47 +1376,54 @@ function showEventRaw() {
   }
   if (liveOn()) return;
   // v242: 사옥 고르기 창 (회사 차리기 · 사옥 이사 · 자회사 사옥 옮기기) — 선택지에 사옥 규모 줄(c.bld)이 실린 사건은 집 고르기처럼 따로 그린다 (g2BldPickHTML). 고르는 버튼은 그대로 data-choice
-  if (!ev.form && !ev.tbl && ev.ch) { const CB = evChoices(s); if (CB.some(c => c.bld)) { UI.res = null; $('#mcard').className = 'mcard g2w fw'; $('#mcard').innerHTML = g2BldPickHTML(s, s.pending.id, d, CB); $('#modal').classList.remove('hidden'); return; } }
+  if (!ev.form && !ev.tbl && ev.ch) { const CB = evChoices(s); if (CB.some(c => c.bld)) { UI.res = null; $('#mcard').className = 'mcard dw fw'; $('#mcard').innerHTML = g2BldPickHTML(s, s.pending.id, d, CB); $('#modal').classList.remove('hidden'); return; } }
   const hx = ev.html ? ev.html(s, d) : '';
   UI.res = null;
-  //   v369: 회사 쪽 창은 방 창처럼 — 위에 그 일을 하는 방 사진 띠 (제목 · 갈래), 아래는 어두운 창 (cwRoom · style.css .cw)
-  //   켄고 검수: 장면 사진이 있는 창 (컴백 회의 · 데뷔평가 등)은 그 사진을 띠에 쓴다 (사진이 두 장 뜨지 않게)
-  const cw = !ev.news && ev.card !== 'go-card' && (cwRoom(s.pending.id) || g2RoomFrom()), mCat = U.esc(evCat(ev, s, d)), mTi = U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title);
-  let scB = scBandHTML(s.pending.id, ev, s, d); const cwU = cw ? (/url\('(img\/sc\/[^']+)'\)/.exec(scB) || [])[1] || (G2_ROOM_BG[cw] ? `img/${G2_ROOM_BG[cw][0]}.webp` : '') : ''; if (cw) scB = '';
-  let h = `${scB}<button class="m-min" data-min>창 내리기</button>${cw ? `<div class="cw-h"${cwU ? ` style="background-image:url('${cwU}')"` : ''}><b>${mTi}</b>${mCat ? `<small>${mCat}</small>` : ''}</div>` : `<div class="m-cat">${mCat}</div><div class="m-title">${mTi}</div>`}${hx ? `<div class="m-html">${hx}</div>` : `<div class="m-text">${rich(ev.text(s, d))}</div>`}`;
-  // 공개 뒤 반응: 결과 글 아래에 라이브온 배너 (12-3)
-  if (ev.plio) { let pl = null; try { pl = ev.plio(s, d); } catch (e) { } const bn = pl ? plioBtnHTML(pl) : ''; if (bn) h += `<div class="pf-row">${bn}</div>`; }
-  let T = null; if (ev.tbl) { try { T = ev.tbl(s, d); } catch (e) { console.error('표 오류', s.pending.id, e); T = null; } }
+  //   v420: 결정 창 (새 화면) — 창 위에 누구 일인지 (나 · 회사 종류) · 갈래 · 제목, 단추는 창 바깥 아래: 왼쪽 빨강 (no: 1 · 폼의 cancel) · 가운데 그 밖의 것과 창 내리기 · 오른쪽 초록
+  //     고를 것이 둘 이상이면 (거절 빼고) 창 안의 목록에서 고른다. 사진은 글과 고르는 것뿐인 창이면 왼쪽 절반, 표 · 칸이 있는 창이면 장면 사진만 위에 띠로
+  const id = s.pending.id, mCat = U.esc(evCat(ev, s, d)), mTi = U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title);
+  let T = null; if (ev.tbl) { try { T = ev.tbl(s, d); } catch (e) { console.error('표 오류', id, e); T = null; } }
   const HW = hwOn(s, T); // v419: 사람을 고르는 표는 지원자 창으로
+  let h = '', nw = false, CL = '';
   if (HW) h = hwHTML(s, ev, d, T, mCat, mTi, hx);
-  else if (ev.form) {
-    // type 'check': 체크 칸 한 줄 (오디션 지원자·그룹 멤버 고르기). 나머지는 글자 적는 칸. 표(tbl)가 있으면 체크 줄은 표로 간다
-    h += formFieldsHTML(ev.form(s, d).filter(f => !(T && f.type === 'check') && !f.after));
-    if (T) h += evTblHTML(T, true);
-    h += formFieldsHTML(ev.form(s, d).filter(f => f.after));
-    if (ev.sum) h += `<div class="form-sum" id="form-sum"></div>`;
-    // v180: 확인 버튼 글(submitT)과 따로 할 일 버튼(fbtn, 할 수 있으면 초록색)
-    const FB = ev.fbtn ? ev.fbtn(s, d) || [] : [];
-    h += `<div class="choices"><button class="btn primary" data-submit>${U.esc(ev.submitT ? ev.submitT(s, d) : '확인')}</button>${FB.map((b, i) => `<button class="btn fbtn${b.go && b.ok !== false ? ' go' : ''}${b.h ? ' rest-b' : ''}" data-fbtn="${i}" ${b.ok === false ? 'disabled' : ''}>${U.esc(b.t)}${b.h ? `<span class="rest-h">${U.esc(b.h)}</span>` : ''}</button>`).join('')}${ev.cancel ?`<button class="btn" data-cancel>${U.esc(ev.cancelT ? ev.cancelT(s, d) : '그만두기')}</button>` : ''}</div><div class="why" id="form-err"></div>`;
-  } else if (T) {
-    // 표에서 줄을 고르고 아래 보라색 버튼으로 정한다. 표에 없는 선택지(미루기 등)는 옆에 작은 버튼으로
-    const C1 = evChoices(s);
-    h += evTblHTML(T, false) + `<div class="choices tbl-btns"><button class="btn primary" data-tgo disabled>${U.esc(T.go || '고른 것으로 한다')}</button>${(T.rest || []).map(i => { const c = C1[i]; if (!c) return ''; const ok = !c.ok || c.ok(s); return `<button class="btn${c.h ? ' rest-b' : ''}" data-choice="${i}" ${ok ? '' : 'disabled'}>${U.esc(c.t)}${c.h ? `<span class="rest-h">${U.esc(c.h)}</span>` : ''}</button>`; }).join('')}</div>`;
-  } else {
-    const C1 = evChoices(s);
-    // 고를 것이 하나뿐이면 결과 창처럼 보라색 버튼 하나 (스페이스바로 넘어간다, v129)
-    if (C1.length === 1 && (!C1[0].ok || C1[0].ok(s)) && !C1[0].h && !C1[0].warn) h += `<div class="choices"><button class="btn primary" data-choice="0">${U.esc(C1[0].t)} <kbd>Space</kbd></button></div>`;
-    else h += `<div class="choices">` + C1.map((c, i) => { if (c.inHtml) return ''; const ok = !c.ok || c.ok(s); return `<button class="choice${c.tr ? ' tr' : ''}${c.rec || c.sig ? ' rec' : ''}" data-choice="${i}" ${ok ? '' : 'disabled'}><div class="t">${U.esc(c.t)}${c.tr ? TR_BADGE : ''}${c.rec ? REC_BADGE : ''}${c.sig ? SIG_BADGE : ''}</div>${c.h ? `<div class="h">${U.esc(c.h)}</div>` : ''}${c.warn ? `<div class="h ch-warn">⚠️ ${U.esc(c.warn)}</div>` : ''}</button>`; }).join('') + `</div>`;
+  else {
+    let b = hx ? `<div class="m-html">${hx}</div>` : `<div class="m-text">${rich(ev.text(s, d))}</div>`;
+    // 공개 뒤 반응: 결과 글 아래에 라이브온 배너 (12-3)
+    if (ev.plio) { let pl = null; try { pl = ev.plio(s, d); } catch (e) { } const bn = pl ? plioBtnHTML(pl) : ''; if (bn) b += `<div class="pf-row">${bn}</div>`; }
+    const o = { no: [], mid: [], go: [] }, C = ev.form ? [] : evChoices(s);
+    if (ev.form) {
+      // type 'check': 체크 칸 한 줄 (오디션 지원자·그룹 멤버 고르기). 나머지는 글자 적는 칸. 표(tbl)가 있으면 체크 줄은 표로 간다
+      b += formFieldsHTML(ev.form(s, d).filter(f => !(T && f.type === 'check') && !f.after));
+      if (T) b += evTblHTML(T, true);
+      b += formFieldsHTML(ev.form(s, d).filter(f => f.after));
+      if (ev.sum) b += `<div class="form-sum" id="form-sum"></div>`;
+      // v180: 확인 버튼 글(submitT)과 따로 할 일 버튼(fbtn). 폼의 취소가 거절이 아니면 (추천대로 한다) ev.cancelK가 'mid'
+      o.go.push(`<button type="button" class="hw-bt go" data-submit>${U.esc(ev.submitT ? ev.submitT(s, d) : '확인')}</button>`);
+      (ev.fbtn ? ev.fbtn(s, d) || [] : []).forEach((x, i) => o.mid.push(`<button type="button" class="hw-bt md${x.go && x.ok !== false ? ' gd' : ''}" data-fbtn="${i}"${x.ok === false ? ' disabled' : ''}>${U.esc(x.t)}${x.h ? `<small>${U.esc(x.h)}</small>` : ''}</button>`));
+      if (ev.cancel) { const k = ev.cancelK ? ev.cancelK(s, d) : 'no'; o[k].push(`<button type="button" class="hw-bt ${k === 'no' ? 'no' : 'md'}" data-cancel>${U.esc(ev.cancelT ? ev.cancelT(s, d) : '닫기')}</button>`); }
+    } else if (T) {
+      // 표에서 줄을 고르고 초록 단추로 정한다. 표에 없는 선택지(미루기 등)는 가운데 단추
+      b += evTblHTML(T, false);
+      o.go.push(`<button type="button" class="hw-bt go" data-tgo disabled>${U.esc(T.go || '결정')}</button>`);
+      for (const i of T.rest || []) if (C[i]) dwPut(s, o, C[i], i, C[i].no ? 'no' : 'mid');
+    } else {
+      const L = C.map((c, i) => [c, i]).filter(x => !x[0].inHtml), Y = L.filter(x => !x[0].no), N = L.filter(x => x[0].no), one = L.length === 1;
+      if (one || (Y.length === 1 && N.length)) { dwPut(s, o, Y[0] ? Y[0][0] : N[0][0], Y[0] ? Y[0][1] : N[0][1], 'go'); if (!one) N.forEach((x, n) => dwPut(s, o, x[0], x[1], n ? 'mid' : 'no')); }
+      else { if (Y.length) b += `<div class="choices${Y.some(x => x[0].fid) ? ' two' : ''}">${Y.map(([c, i]) => dwChoice(s, c, i)).join('')}</div>`; N.forEach((x, n) => dwPut(s, o, x[0], x[1], n ? 'mid' : 'no')); }
+      b += [...o.no, ...o.go].length ? L.filter(x => x[0].warn && (one || x[0].no || Y.length === 1)).map(x => `<div class="dw-warn">⚠️ ${U.esc(x[0].warn)}</div>`).join('') : '';
+    }
+    // 자녀 이야기가 나오는 사건: 그 아이의 재능을 바로 볼 수 있는 버튼 · 특기를 고르거나 처음 배우는 사건: 내 프로필(재능·타고난 것) (고를 게 하나뿐인 사건에는 없다)
+    const kidId = ev.kid ? ev.kid(s, d) : null, kid = kidId && s.people[kidId], myProf = !kid && !ev.form && isSkillEv(ev) && C.length >= 2;
+    b += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div>${kid ? `<button class="btn sm" data-kid="${kid.id}">${U.esc(kid.name)} 재능</button>` : myProf ? `<button class="btn sm" data-myprof>내 프로필</button>` : ''}</div>`;
+    // v173: 결과 기사는 넓은 창 (사진 옆에 본문, 댓글은 옆으로 늘어선다)
+    nw = !!ev.news && b.includes('<article class="news">');
+    const plain = !hx && !ev.form && !T && !C.some(c => c.fid), sc = nw || ev.card === 'go-card' ? '' : dwImg(s, id, ev, d, plain);
+    CL = (T || ev.wide ? ' wide' : '') + (nw ? ' nw-wide' : '') + (ev.card ? ' ' + ev.card : '');
+    if (ev.card === 'go-card') h = `<div class="m-html">${hx}</div><div class="choices">${C.map((c, i) => `<button class="btn primary" data-choice="${i}">${U.esc(c.t)}</button>`).join('')}</div><div class="m-foot"><div class="m-stats">${statLine(s)}</div></div>`; // 제작 시작 창은 제 모양 그대로
+    else h = dwHTML({ who: dwWho(s, evCoF(s, id, d)), cat: mCat, ti: mTi, b, img: sc, ph: !!sc && plain, no: o.no.join(''), mid: o.mid.join(''), go: o.go.join('') });
   }
-  // 자녀 이야기가 나오는 사건: 오른쪽 아래에 그 아이의 재능을 바로 볼 수 있는 버튼
-  const kidId = ev.kid ? ev.kid(s, d) : null, kid = kidId && s.people[kidId];
-  // 특기를 고르거나 처음 배우는 사건: 내 프로필(재능·타고난 것)을 바로 볼 수 있는 버튼 (고를 게 하나뿐인 사건에는 없다)
-  const myProf = !kid && !ev.form && isSkillEv(ev) && evChoices(s).length >= 2;
-  if (!HW) h += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div>${kid ? `<button class="btn sm" data-kid="${kid.id}">👶 ${U.esc(kid.name)} 재능</button>` : myProf ? `<button class="btn sm" data-myprof>👤 내 프로필</button>` : ''}</div>`;
-  // v173: 결과 기사는 넓은 창 (사진 옆에 본문, 댓글은 옆으로 늘어선다)
-  const nw = !!ev.news && h.includes('<article class="news">');
-  $('#mcard').className = HW ? 'mcard hw-card' : 'mcard' + (T || ev.wide ? ' wide' : '') + (nw ? ' nw-wide' : '') + (ev.card ? ' ' + ev.card : '') + (cw ? ' g2w cw' : '');
-  $('#mcard').innerHTML = h;
+  $('#mcard').className = HW ? 'mcard hw-card' : 'mcard' + (ev.card === 'go-card' ? '' : ' dw') + CL;
+  $('#mcard').innerHTML = h; deIc($('#mcard')); // v421: 제목 · 단추 · 선택지 앞의 그림 글자를 뺀다
   $('#modal').classList.remove('hidden');
   // 결과 기사: 처음 뜰 때 성과를 토스트 줄에 넣어 둔다. 줄 서 있는 창을 모두 넘긴 뒤에 '「제목」 결과' 줄부터 차례로 뜬다 (v175 · v229). 기사 사진 속 캐릭터를 칠한다
   // v192: 기사가 아닌 창도 ev.toasts가 있으면 처음 뜰 때 토스트 줄에 넣어 둔다 (CEO 보고서)
@@ -1513,7 +1518,7 @@ function hwHTML(s, ev, d, T, cat, ti, hx) {
   const no = form ? (ev.cancel ? `<button type="button" class="hw-bt no" data-cancel>${U.esc(ev.cancelT ? ev.cancelT(s, d) : '닫기')}</button>` : '') : R.filter(x => x[0].no).map(x => btn(x[0], x[1], 'no')).join('');
   const go = form ? `<button type="button" class="hw-bt go" data-submit>${U.esc(ev.submitT ? ev.submitT(s, d) : '확인')}</button>` : `<button type="button" class="hw-bt go" data-tgo${T.rows[UI.hwI].ok === false ? ' disabled' : ` data-choice="${T.rows[UI.hwI].ci}"`}>${U.esc(T.go || '결정')}</button>`;
   const mid = FB.map((b, i) => `<button type="button" class="hw-bt md" data-fbtn="${i}"${b.ok === false ? ' disabled' : ''}>${U.esc(b.t)}${b.h ? `<small>${U.esc(b.h)}</small>` : ''}</button>`).join('') + R.filter(x => !x[0].no).map(x => btn(x[0], x[1], 'md')).join('') + '<button type="button" class="hw-bt md" data-min>창 내리기</button>';
-  return `<div class="hw${form ? '' : ' one'}${T.rows.length < 5 && !form ? ' few' : ''}${T.cols.filter(c => c[2]).length > 3 ? ' many' : ''}"><div class="hw-l">${tx ? `<div class="hw-tx">${tx}</div>` : ''}${formFieldsHTML(F.filter(f => f.type !== 'check' && !f.after))}${tb}${formFieldsHTML(F.filter(f => f.after))}${form && ev.sum ? '<div class="form-sum" id="form-sum"></div>' : ''}</div><div class="hw-s"><div class="hw-hd"><div>${H.tag || cat ? `<span class="hw-tag">${H.tag ? U.esc(H.tag) : cat}</span>` : ''}<b>${H.t ? U.esc(H.t) : ti}</b></div><div id="hw-by">${hwBy(T)}</div></div><div id="hw-p">${hwSide(s, T)}</div></div></div><div class="hw-b">${no}<span class="hw-m">${mid}</span>${go}</div>${form ? '<div class="why" id="form-err"></div>' : ''}`;
+  return `<div class="hw${form ? '' : ' one'}${T.rows.length < 5 && !form ? ' few' : ''}${T.cols.filter(c => c[2]).length > 3 ? ' many' : ''}"><div class="hw-l">${tx ? `<div class="hw-tx">${tx}</div>` : ''}${formFieldsHTML(F.filter(f => f.type !== 'check' && !f.after))}${tb}${formFieldsHTML(F.filter(f => f.after))}${form && ev.sum ? '<div class="form-sum" id="form-sum"></div>' : ''}</div><div class="hw-s"><div class="hw-hd"><div>${H.tag ? `<span class="hw-tag">${U.esc(H.tag)}</span>` : dwWho(s, evCoF(s, s.pending && s.pending.id, d))}<b>${H.t ? U.esc(H.t) : ti}</b></div><div id="hw-by">${hwBy(T)}</div></div><div id="hw-p">${hwSide(s, T)}</div></div></div><div class="hw-b">${no}<span class="hw-m">${mid}</span>${go}</div>${form ? '<div class="why" id="form-err"></div>' : ''}`;
 }
 function hwBy(T) { const r = T.rows[UI.hwI]; return ((r && r._by) || []).map(t => `<small>${U.esc(t)}</small>`).join(''); }
 function hwChar(s, x, T) { return typeof nxChar === 'function' ? nxChar(s, x, T.hw && T.hw.cos ? { cos: T.hw.cos } : {}) : ''; }
@@ -1699,7 +1704,7 @@ function ctoastShow(o) {
   e.className = 'ct-i ' + tone;
   e.innerHTML = `<button type="button" class="ct-x" aria-label="닫기">✕</button><div class="ct-h">${tone === 'g' ? '✅ ' : tone === 'b' ? '❌ ' : ''}${U.esc(hd || '방금 한 일')}</div>${o.pick ? `<div class="ct-pick">✔ ${U.esc(o.pick)}</div>` : ''}<div class="ct-b">${L.map(([x, tn]) => `<div class="ct-l ${tn > 0 ? 'g' : tn < 0 ? 'b' : ''}">${ctLine(x.x)}${x.sub ? `<span class="res-sub">${nl(x.sub)}</span>` : ''}</div>`).join('')}</div><div class="ct-k"><kbd>Space</kbd> 넘기기</div>`;
   const len = L.map(([x]) => x).reduce((a, x) => a + String(x.x || '').replace(/<[^>]+>/g, '').length, 0), ms = Math.min(9000, 3200 + len * 28); // v219: 떠 있는 시간을 줄였다 (예전 6~16초 → 3~9초)
-  let tm = null; const go = () => { clearTimeout(tm); tm = setTimeout(() => ctOut(e), ms); };
+  deIc(e); let tm = null; const go = () => { clearTimeout(tm); tm = setTimeout(() => ctOut(e), ms); };
   e.addEventListener('mouseenter', () => clearTimeout(tm)); e.addEventListener('mouseleave', go);
   e.querySelector('.ct-x').addEventListener('click', ev => { ev.stopPropagation(); clearTimeout(tm); ctOut(e); });
   e.addEventListener('click', () => { clearTimeout(tm); ctOut(e); });
@@ -1752,18 +1757,12 @@ function resShow(o) {
   UI.res = o;
   render();
   const more = !!s.pending && !s.ended;
-  // v370: 방 창에서 누른 일 뒤의 '그사이 생긴 일'도 방 창 느낌으로 (g2RoomFrom)
-  const rk = g2RoomFrom(), RB = rk && G2_ROOM_BG[rk];
-  let h = rk ? `<div class="cw-h"${RB ? ` style="background-image:url('img/${RB[0]}.webp')"` : ''}><b>${U.esc(o.title || '결과')}</b>${o.cat ? `<small>${U.esc(o.cat)}</small>` : ''}</div>` : `<div class="m-cat">${U.esc(o.cat || '')}</div><div class="m-title">${U.esc(o.title || '결과')}</div>`;
-  if (o.pick) h += `<div class="res-pick">✔ ${U.esc(o.pick)}</div>`;
-  h += `<div class="res-box">${resItems(o.L)}</div>`;
-  h += `<div class="choices"><button class="btn primary" data-resok>${more ? '다음 ▶' : '확인'} <kbd>Space</kbd></button></div>`;
-  h += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div></div>`;
-  $('#mcard').className = 'mcard res-card' + (rk ? ' g2w cw' : '');
-  $('#mcard').innerHTML = h;
+  const b = `${o.pick ? `<div class="res-pick">✔ ${U.esc(o.pick)}</div>` : ''}<div class="res-box">${resItems(o.L)}</div><div class="m-foot"><div class="m-stats">${statLine(s)}</div></div>`;
+  $('#mcard').className = 'mcard dw res-card';
+  $('#mcard').innerHTML = dwHTML({ who: o.who || '', cat: U.esc(o.cat || ''), ti: U.esc(o.title || '결과'), b, img: '', no: '', mid: '', go: `<button type="button" class="hw-bt go" data-resok>${more ? '다음' : '확인'}</button>`, one: 1 }); deIc($('#mcard'));
   $('#modal').classList.remove('hidden');
   
-  $('#mcard').scrollTop = 0;
+  const db = $('#mcard .dw-b'); if (db) db.scrollTop = 0;
 }
 function resOk() { const o = UI.res; UI.res = null; if (o && o.next) o.next(); }
 // 창 안에서 누른 일 다음: 고를 일이 생겼으면 결과를 사건 창에서 먼저 보여 주고(다음 ▶) 그 사건으로, 아니면 아래쪽 토스트로 (v216)
@@ -1876,7 +1875,7 @@ function showEnding(preview) {
   h += pv ? `<div class="choices end-btns"><button class="btn primary" data-endclose>닫기</button></div>`
     : `<div class="choices end-btns"><button class="btn primary" id="end-new">다시 태어나기</button><button class="btn" id="end-title">첫 화면으로</button><button class="btn ghost" data-endclose>기록 더 보기</button></div>`;
   $('#mcard').className = 'mcard ending'
-  $('#mcard').innerHTML = h;
+  $('#mcard').innerHTML = h; deIc($('#mcard'));
   $('#modal').classList.remove('hidden');
   $('#modal').scrollTop = 0;
   render();
@@ -1923,7 +1922,7 @@ function renderPanel() {
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)
   for (const [c, on] of [['g2w', k === 'coroom' || k === 'cobuild'], ['rw', k === 'coroom'], ['bw', k === 'cobuild']]) $('#pcard').classList.toggle(c, on);
   $('#panel').classList.toggle('top', panelTop(k));
-  $('#pcard').innerHTML = h;
+  $('#pcard').innerHTML = h; deIc($('#pcard'));
   apPlace();
   if (k === 'coroom') g2PaintIn('#pcard');
   if (k === 'pick') { const q = $('#pick-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
@@ -2135,9 +2134,9 @@ function guideWishOpen(from) { UI.gwSel = guidePreset(S).slice(); UI.gwTab = '';
 // 구직활동 맨 위 한 줄: 장래희망 단추 (누르면 그 직업으로 거른다) · 바꾸기
 function guideApRow(s) {
   const W = guideWishes(s), F = apF();
-  if (!W.length) return `<div class="ap-wish"><span class="lb">장래희망</span><button type="button" class="btn sm ghost" data-gwopen="applyjob">정하기</button></div>`;
+  if (!W.length) return `<div class="ap-wish"><span class="wl">장래희망</span><button type="button" class="btn sm ghost" data-gwopen="applyjob">정하기</button></div>`;
   const g0 = id => (apItems(s).find(x => x[0].trk === id) || [{}])[0].g;
-  return `<div class="ap-wish"><span class="lb">장래희망</span>${W.map((id, i) => `<button type="button" class="ap-tab${F.job && F.job === g0(id) ? ' on' : ''}" data-gwgo="${id}">${i + 1}. ${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}</button>`).join('')}<button type="button" class="btn sm ghost" data-gwopen="applyjob">바꾸기</button></div>`;
+  return `<div class="ap-wish"><span class="wl">장래희망</span>${W.map((id, i) => `<button type="button" class="ap-tab${F.job && F.job === g0(id) ? ' on' : ''}" data-gwgo="${id}">${i + 1}. ${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}</button>`).join('')}<button type="button" class="btn sm ghost" data-gwopen="applyjob">바꾸기</button></div>`;
 }
 //   처음 열 때 회사 종류 탭: 지금 지원할 수 있는 가장 높은 지망의 탭
 function guideApTab(s, J, tabs) { for (const id of guideWishes(s)) { const x = J.find(x => x[0].trk === id && apOk(s, x[0]) && tabs.includes(x[1].tab)); if (x) return x[1].tab; } return ''; }
@@ -2152,7 +2151,7 @@ function guideNoJobRow(s) {
   const W = guideWishes(s), g = guideSt(s);
   const job = s.edu.graduated && !s.army ? `<button type="button" class="btn sm primary" data-gwjob>💼 취직</button>` : '';
   const on = g.off ? `<button type="button" class="btn sm ghost" data-gwon>무직 안내 다시 받기</button>` : '';
-  return `<div class="ap-wish"><span class="lb">장래희망</span>${W.length ? W.map((id, i) => `<span class="gw-w">${i + 1}. ${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}</span>`).join('') : ''}<button type="button" class="btn sm ghost" data-gwopen="job">${W.length ? '바꾸기' : '정하기'}</button>${job}${on}</div>`;
+  return `<div class="ap-wish"><span class="wl">장래희망</span>${W.length ? W.map((id, i) => `<span class="gw-w">${i + 1}. ${CAREERS[id].ic || '⭐'} ${U.esc(guideNm(id))}</span>`).join('') : ''}<button type="button" class="btn sm ghost" data-gwopen="job">${W.length ? '바꾸기' : '정하기'}</button>${job}${on}</div>`;
 }
 // 합격 가능성 (지원의 a.p — 없으면 설명 글의 N%. 밴드 연습생 · 솔로 오디션처럼 파트 · 유형마다 적혀 있으면 가장 높은 것 — apP와 같게). 모르면 null (설명에 %가 없다고 바로 합격으로 보지 않는다)
 function guideProb(s, a) {
@@ -2227,7 +2226,7 @@ function guideJobCh(s, d) {
   C.push({ t: '구직활동 열기', f: s => { s.uiOpen = 'applyjob'; return ''; } });
   C.push({ t: '장래희망 바꾸기', f: s => { s.uiOpen = `guidewish:guide_job:${d.k === 'idle' ? 'again' : d.k}`; return ''; } }); // 켄고 검수: 바꾼 뒤 이 창으로 (오래 쉴 때 창은 다시 세지 않게 again)
   if (d.k === 'idle') C.push({ t: '앞으로 무직 안내 받지 않기', f: s => { guideSt(s).off = true; return ''; } });
-  C.push({ t: '나중에', f: () => '' });
+  C.push({ t: '나중에', no: 1, f: () => '' });
   return C;
 }
 //   지원: 그 지원을 다시 찾아 지금 낼 수 있으면 a.run 한 번 (예약 창 ap_gong_due와 같게). 낼 곳이 더 남았으면 창을 다시 줄 세운다
@@ -2302,7 +2301,7 @@ function apBookRowOpt(s, a, c) {
   return { btn: B.some(b => b.at === at) ? `${m}월 예약으로 바꾸기` : `${m}월 예약`, run: s => { apBookSet(s, a); return ''; } };
 }
 // 찾기 칸: 쓰는 동안은 결과 칸만 · 직업 목록은 바깥을 누르면 닫는다 (먼저 잡는 단계에서 — 누른 단추의 일은 그대로)
-document.addEventListener('input', e => { if (!e.target || e.target.id !== 'ap-q' || UI.overlay !== 'applyjob' || !S) return; apF().q = e.target.value; const b = document.getElementById('ap-res'); if (b) b.innerHTML = apResHTML(S, apJobItems(S)[1]); });
+document.addEventListener('input', e => { if (!e.target || e.target.id !== 'ap-q' || UI.overlay !== 'applyjob' || !S) return; apF().q = e.target.value; const b = document.getElementById('ap-res'); if (b) { b.innerHTML = apResHTML(S, apJobItems(S)[1]); deIc(b); } });
 document.addEventListener('click', e => { if (UI.overlay !== 'applyjob' || !UI.apF || !UI.apF.dd || (e.target.closest && e.target.closest('.ap-ddw'))) return; UI.apF.dd = false; renderPanel(); }, true);
 // 고른 직업의 목록(ap-drop): 그 탭이 있는 줄(화면에 보이는 한 줄) 바로 아래에, 칸 왼쪽 끝부터. 줄이 어디서 꺾이는지는 그려 본 뒤에 안다
 function apPlace() {
@@ -3699,7 +3698,7 @@ function billHTML(b) {
   return `<div class="bill"><div class="bill-h">🧾 ${U.esc(b.t || '정산서')}</div><table>${b.rows.map(r => r === '-' ? '<tr class="sep"><td colspan="2"></td></tr>' : `<tr${r[2] ? ' class="tot"' : ''}><td>${U.esc(r[0])}</td><td>${r[1] < 0 ? '− ' : ''}${fmtBill(r[1], b.px)}</td></tr>`).join('')}</table>${b.note ? `<div class="bill-note">${U.esc(b.note)}</div>` : ''}</div>`;
 }
 // cls: 큰 팝업(라이브온 · 커뮤니티)은 실시간 창과 같은 크기 · 같은 어두운 바탕 ('live-card pf-card')
-function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : '') + (g2DarkOn() ? ' cw' : ''); /* v370: 방 창에서 뜬 작은 창은 어둡게 */ c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
+function popOpen(h, cls) { const c = $('#pop-card'); c.className = 'mcard pop-card' + (cls ? ' ' + cls : '') + (g2DarkOn() ? ' cw' : ''); /* v370: 방 창에서 뜬 작은 창은 어둡게 */ c.innerHTML = `<button class="m-close" data-popclose>✕</button>` + h; deIc(c); $('#pop').classList.remove('hidden'); UI.plioOpen = null; }
 function popClose() { $('#pop').classList.add('hidden'); UI.plioOpen = null; }
 // 요약 창의 발매 줄: 그 곡의 카드 번호 (없으면 -1). 내 회사 그룹 앨범(v119)은 'co|그룹 id|제목'
 // v271: 음원 차트 줄(달마다 · 최종 성적)을 눌러도 그 곡 카드가 뜬다
@@ -3911,7 +3910,7 @@ function panelHall() {
 function panelHelp() {
   return `<h2>도움말</h2>
   <div class="sec-h">특기/재능</div><div class="ms">재능은 태어날 때 정해지고 거의 안 변해요. 특기는 살면서 만나는 선택지로 처음 배우고, 그다음부터 일정에서 연습하거나 학원에 다니며 레벨을 올려요. 오래 안 하면 천천히 떨어져요. 3년 동안 연습하지도 않고 하는 일에서 쓰지도 않은 특기는 사라져요 (학업 · 외국어는 남아요). 사라진 특기는 다시 배울 수 있고 1레벨부터 시작해요. 특기마다 숨은 한계(잠재력)가 있어서, 그 근처에 가면 잘 안 늘어요.</div>
-  <div class="sec-h">일정</div><div class="ms">초등학교에 들어가면 '📅 일정' 칸에서 매달 할 일을 정해요. 고등학교 졸업 전에는 학원비를 부모님이 내 줘요.</div>
+  <div class="sec-h">일정</div><div class="ms">초등학교에 들어가면 '일정' 칸에서 매달 할 일을 정해요. 고등학교 졸업 전에는 학원비를 부모님이 내 줘요.</div>
   <div class="sec-h">직업</div><div class="ms">백과사전 진로 탭에서 직업과 시작하는 법(지원할 수 있는 나이 · 필요한 특기)을 알아볼 수 있어요. 아티스트(앞에 서는 일)와 스태프(뒤에서 만드는 일), 회사 경영으로 나뉘어 있어요.</div>
   <div class="sec-h">생활</div><div class="ms">백과사전 생활 탭에서 생활 네 칸(장비 · 집 · 지속 관리 · 기타)에 무엇이 언제 생기는지 알아볼 수 있어요.</div>`;
 }
@@ -3973,7 +3972,8 @@ function bakAsk(id, a) {
 // 저장이 안 될 때 (game.js saveFail): 지금까지 한 것을 파일이나 코드로 받게 한다
 function saveFailUI() {
   UI.onConfirm = null;
-  $('#ccard').innerHTML = `<div class="m-text">${nl('저장하지 못했어요.\n브라우저 저장 공간이 모자라거나 막혀 있어요. 지금까지 한 것을 세이브 파일이나 세이브 코드로 받아 두세요.\n받아 둔 것은 첫 화면의 세이브 파일 불러오기 · 세이브 코드 붙여넣기로 이어 할 수 있어요.')}</div><div class="choices"><button class="btn primary" data-savefail="file">세이브 파일로 받기 (PC에서)</button><button class="btn" data-savefail="code">세이브 코드 복사하기</button><button class="btn" data-savefail="0">닫기</button></div>`;
+  $('#ccard').className = 'mcard dw dw-q';
+  $('#ccard').innerHTML = `<div class="dw-b"><div class="dw-in"><div class="m-text">${nl('저장하지 못했어요.\n브라우저 저장 공간이 모자라거나 막혀 있어요. 지금까지 한 것을 세이브 파일이나 세이브 코드로 받아 두세요.\n받아 둔 것은 첫 화면의 세이브 파일 불러오기 · 세이브 코드 붙여넣기로 이어 할 수 있어요.')}</div></div></div><div class="hw-b"><button type="button" class="hw-bt no" data-savefail="0">닫기</button><span class="hw-m"><button type="button" class="hw-bt md" data-savefail="code">세이브 코드 복사하기</button></span><button type="button" class="hw-bt go" data-savefail="file">파일로 받기<small>PC에서</small></button></div>`;
   $('#confirm').classList.remove('hidden');
 }
 
@@ -4112,7 +4112,6 @@ document.addEventListener('click', e => {
   if (t.id === 'btn-go') { turnGo(turnMax(S)); return; }
   if (t.dataset.turnok != null) { turnClose(); return; }
   // v202: 요약 창 두 장 (특별한 일 · 결산표)
-  if (t.dataset.tstab && t.closest('#tcard')) { UI.tsTab = t.dataset.tstab; document.querySelectorAll('#tcard [data-tsp]').forEach(e => e.classList.toggle('hidden', e.dataset.tsp !== UI.tsTab)); document.querySelectorAll('#tcard [data-tstab]').forEach(b => b.classList.toggle('on', b.dataset.tstab === UI.tsTab)); return; }
   if (t.dataset.panel) { UI.apjFrom = null; UI.dictFrom = null; UI.apCard = null; if (UI.apF) UI.apF.dd = false; if (t.dataset.panel === 'group' && !UI.overlay) UI.grpTab = 'home'; if (t.dataset.cofx) { UI.coF = t.dataset.cofx; UI.coTab = 'home'; UI.coGrp = null; } if (t.dataset.panel !== 'help' || !UI.overlay) openPanel(t.dataset.panel); else { UI.overlay = 'help'; renderPanel(); } return; }
   if (t.dataset.close != null) return closePanel();
   if (t.dataset.logsize) { setLogSize(+t.dataset.logsize); if (UI.overlay === 'menu') renderPanel(); return; }

@@ -149,7 +149,7 @@ E({
   text: (s, d) => { const n = npcBy(s, d.n), M = pdMine(s).map(x => (npcBy(s, x) || {}).n).filter(Boolean); return `회사가 전담 프로듀서가 없는 ${josa(n.n, '을를')} 맡아 달라고 한다.\n\n팬 ${fmtFans(npcFans(n))} · 지금 맡은 가수 ${M.join(' · ')}`; },
   ch: (s, d) => [
     { t: '맡는다', h: '세 팀째 · 과중', f: s => { const k = pdKey(s), t = s.tracks.producer; t.p3 = 1; s.w.C[k].pg[d.n] = 'me'; return `${josa(npcBy(s, d.n).n, '을를')} 맡았다. 이제 세 팀이다.`; } },
-    { t: '거절한다', f: s => `${josa(npcBy(s, d.n).n, '을를')} 맡아 달라는 말을 거절했다.` },
+    { t: '거절한다', no: 1, f: s => `${josa(npcBy(s, d.n).n, '을를')} 맡아 달라는 말을 거절했다.` },
   ],
 });
 // ── 반기 안: 활동 계획표 (cbplan.js cb_half)를 맡은 가수만 → 본부장 (없으면 대표)이 확정한다

@@ -213,7 +213,7 @@ function cuCMonth(s, t) {
     for (const o of O) { const D = o.q.tdm = o.q.tdm || {}; for (const id in D) if (!ids.has(id)) delete D[id]; for (const id of new Set(Object.values(o.ta))) D[id] = (D[id] || 0) + 1; o.tdm = D; }
     if (coCeo(t, f)) continue;
     const m = s.people[C.M[0].id];
-    if (R.length && m) { if (!s.army && (fst || (ch || nw) && R.length > 3) && !hasQ(s, 'cu_rep')) queueEv(s, 'cu_rep', 0, { f, m: m.id, n: R.length, x: R[0].o.id }); else if (R.length > nw || nw) addLog(s, `트레이닝 매니저 ${josa(m.name, '이가')} 연습생 ${R.length}명의 커리큘럼을 다시 짰다.`, 'career'); }
+    if (R.length && m) { if (!s.army && (fst || (ch || nw) && R.length > 3) && !hasQ(s, 'cu_rep')) queueEv(s, 'cu_rep', 0, { f, m: m.id, n: R.length, x: R[0].o.id }); else if (R.length > nw || nw) addLog(s, `트레이닝 매니저 ${josa(m.name, '이가')} 연습생 ${R.length}명의 커리큘럼을 다시 짰다.`, 'career', f); }
     if (!s.army && !(F.cuw > s.t) && !hasQ(s, 'cu_swap') && !hasQ(s, 'cu_rep')) { const w = cuCSwap(s, C); if (w) { F.cuw = s.t + CU.ask; queueEv(s, 'cu_swap', 0, Object.assign({ f }, w)); } }
   }
 }
@@ -260,7 +260,7 @@ function cuPick1(what, id, v) {
   else if (what === 'cm') { if (v === 'me') me(o); else if (!v || o.ks.includes(v)) d.E[o.id] = { cm: v }; }
   else if (what === 'cu') { const i = +a[1]; if (!o.ks.includes(v) || !(i >= 0 && i < CU.n)) return; const e = me(o); e.cu[i] = v; for (const k in e.ta) if (!e.cu.includes(k)) delete e.ta[k]; }
   else if (what === 'ta') { if (!(C.T[a[1]] || []).some(z => z.id === v)) return; me(o).ta[a[1]] = v; }
-  const el = $('#mcard .m-html'), y = el && el.querySelector('.cbp-w'), top = y ? y.scrollTop : 0; if (el) { el.innerHTML = EVENTS.cu_tab.html(s, d); const z = el.querySelector('.cbp-w'); if (z) z.scrollTop = top; }
+  const el = $('#mcard .m-html'), y = el && el.querySelector('.cbp-w'), top = y ? y.scrollTop : 0; if (el) { el.innerHTML = EVENTS.cu_tab.html(s, d); deIc(el); const z = el.querySelector('.cbp-w'); if (z) z.scrollTop = top; }
 }
 function cuFitTx(s, M, o, t, m) { if (!cuKnow(M, o.id, t.id, m)) return '<i class="cu-f q">?</i>'; const v = cuPair(s, o, t, m); return `<i class="cu-f f${v}">${CU.fn[v]}</i>`; }
 function cuHTML(s, d) {
@@ -299,7 +299,7 @@ E({
   id: 'cu_swap', cat: '트레이닝 팀', tag: 'career', title: '담당 교체 건의', cond: s => coOn(s),
   init(s, d) { const t = coT(s), P = i => s.people[i], x = P(d.x), ok = i => P(i) && P(i).co && (t.staff || []).includes(i); if (!cuTabOn(s, d) || !x || !x.co || !x.co.ta || x.co.ta[d.k] !== d.a || !ok(d.a) || !ok(d.b) || !ok(d.m)) d.skip = true; },
   text(s, d) { const P = i => s.people[i], x = P(d.x), a = P(d.a), b = P(d.b), m = P(d.m), v = cuFit(x.trait, b.trait, (x.co.tdm || {})[d.b], null); return `${josa(m.name, '이가')} ${x.name}의 연습 일지를 들고 왔다.\n\n"${josa(x.name, '이가')} ${a.name} 선생님과 안 맞아 진도가 더딥니다. ${b.name} 선생님으로 옮겨 볼까요?"\n\n${SKILLS[d.k].n} 담당: ${a.name} (안 맞음) → ${b.name} (${CU.fn[v]})`; },
-  ch: (s, d) => [{ t: '바꾼다', f: s => { const x = s.people[d.x]; if (x && x.co && x.co.ta) x.co.ta[d.k] = d.b; return `${x.name}의 ${SKILLS[d.k].n} 담당이 ${josa(s.people[d.b].name, '으로')} 바뀌었다.`; } }, { t: '그대로 둔다', f: () => '' }],
+  ch: (s, d) => [{ t: '바꾼다', f: s => { const x = s.people[d.x]; if (x && x.co && x.co.ta) x.co.ta[d.k] = d.b; return `${x.name}의 ${SKILLS[d.k].n} 담당이 ${josa(s.people[d.b].name, '으로')} 바뀌었다.`; } }, { t: '그대로 둔다', no: 1, f: () => '' }],
 });
 
 // ═══════ 플레이어가 트레이너 · 연습생 · 신인 배우일 때 ═══════

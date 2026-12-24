@@ -239,7 +239,7 @@ function tuResEv(id, kind0) {
     text: (s, d) => d.pass ? `${d.co}에서 ${d.kind === 'ol' ? '함께 인강을 찍자고' : '강사로 와 달라고'} 한다! ${tuTerms(d.kind, d.coT)}${d.sign ? ` · 계약금 ${fmtWon(d.sign)}` : ''}.${tuOn(s) ? ` ${s.tracks.tutor.subj} 수업을 맡긴다.` : ' 어느 과목을 맡을까?'}` : `${d.co} ${d.kind === 'ol' ? '인강 오디션' : '강사 모집'}에 떨어졌다.`,
     ch: (s, d) => !d.pass ? [{ t: '확인', f: () => `${d.co} ${d.kind === 'ol' ? '인강 오디션' : '강사 모집'}에 떨어졌다.` + fx(s, { stress: 2 }) }]
       : tuOn(s) ? [{ t: '옮긴다', f: s => tuMove(s, d) }, { t: '남는다', f: () => `${d.co}의 제안을 거절했다.` }]
-      : TU_SUBJ_IDS.slice().sort((a, b) => tuSubLv(s, b) - tuSubLv(s, a)).map(k => ({ t: k, nj: 'tutor', h: `과목 실력 ${Math.floor(tuSubLv(s, k))}레벨`, f: s => { if (tuOn(s)) return ''; tuStart(s, { mode: d.kind, co: d.co, coT: d.coT, subj: k }); if (d.sign) earn(s, d.sign, '인강 계약금', 'tutor'); return `${d.co} ${k} 강사가 되었다.${d.sign ? ` 계약금 ${fmtWon(d.sign)}.` : ''}`; } })).concat([{ t: '거절한다', f: () => '강사 자리를 거절했다.' }]),
+      : TU_SUBJ_IDS.slice().sort((a, b) => tuSubLv(s, b) - tuSubLv(s, a)).map(k => ({ t: k, nj: 'tutor', h: `과목 실력 ${Math.floor(tuSubLv(s, k))}레벨`, f: s => { if (tuOn(s)) return ''; tuStart(s, { mode: d.kind, co: d.co, coT: d.coT, subj: k }); if (d.sign) earn(s, d.sign, '인강 계약금', 'tutor'); return `${d.co} ${k} 강사가 되었다.${d.sign ? ` 계약금 ${fmtWon(d.sign)}.` : ''}`; } })).concat([{ t: '거절한다', no: 1, f: () => '강사 자리를 거절했다.' }]),
   });
 }
 tuResEv('tu_res', 'acad');
@@ -258,7 +258,7 @@ INBOX.tu_ol = {
   text: (s, m) => { const k = m.d.kind || 'ol'; return `${m.from}에서 ${k === 'ol' ? '인강을 찍자는' : '우리 학원에서 가르쳐 달라는'} 연락이 왔다. ${tuTerms(k, m.d.coT)}${m.d.sign ? ` · 계약금 ${fmtWon(m.d.sign)}` : ''}.`; },
   ch: (s, m) => [
     { t: '옮긴다', ok: s => tuOn(s) && s.tracks.tutor.co !== m.d.co, h: tuOn(s) ? '' : '지금은 강사 일을 하지 않는다', f: s => tuMove(s, m.d) },
-    { t: '거절한다', f: () => `${m.from}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 제안을 거절했다.` },
   ],
 };
 // 인강 계약 만료: 강의 매출이 최저 보장금의 1.5배를 넘으면 재계약을 제안한다. 아니면 학원으로 옮기거나 그만둔다
@@ -297,7 +297,7 @@ E({
   cond: s => tuOn(s) && !s.army,
   init(s, d) { d.sh = genShow(s, trackOn(s, 'variety') ? s.tracks.variety.tier : 0, false); },
   text: (s, d) => `유명 강사로 이름이 알려지자 ${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 게스트 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') + '레벨' : '못 함'}`,
-  ch: (s, d) => [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
+  ch: (s, d) => [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
 });
 // 몇 달짜리 고정 프로그램 (연애 프로그램 · 공부 예능 · 토크쇼)
 const TU_FIX = ['연애 프로그램', '공부 예능', '토크쇼', '여행 예능'];
@@ -306,7 +306,7 @@ E({
   cond: s => tuOn(s) && !s.army && !s.tracks.tutor.tv,
   init(s, d) { const t = s.tracks.tutor, genre = U.pick(TU_FIX); d.sh = { title: tvShowTitle(genre), bc: U.pick(BROADCASTERS), genre, left: U.int(3, 6), fee: Math.round(150 + TU_POW[t.tier] * 120) * 1e4 }; },
   text: (s, d) => `${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 ${d.sh.left}개월 동안 고정 패널로 나와 달라고 한다. 매달 출연료 ${fmtWon(d.sh.fee)}.`,
-  ch: (s, d) => [{ t: '출연한다', f: s => { s.tracks.tutor.tv = d.sh; addWork(s, { type: '예능', title: d.sh.title, by: '고정', sc: 60, note: `${d.sh.bc} · ${d.sh.genre} · ${d.sh.left}개월` }); return `${d.sh.bc} 「${d.sh.title}」에 고정 패널로 합류했다.` + fx(s, { fame: 2 }); } }, { t: '거절한다', f: () => `「${d.sh.title}」 고정 제안을 거절했다.` }],
+  ch: (s, d) => [{ t: '출연한다', f: s => { s.tracks.tutor.tv = d.sh; addWork(s, { type: '예능', title: d.sh.title, by: '고정', sc: 60, note: `${d.sh.bc} · ${d.sh.genre} · ${d.sh.left}개월` }); return `${d.sh.bc} 「${d.sh.title}」에 고정 패널로 합류했다.` + fx(s, { fame: 2 }); } }, { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 고정 제안을 거절했다.` }],
 });
 // 드라마 특별출연 (강사 역)
 E({
@@ -314,7 +314,7 @@ E({
   cond: s => tuOn(s) && !s.army,
   init(s, d) { const t = s.tracks.tutor; d.title = dramaTitle(U.pick(DRAMA_TRENDS)); d.bc = U.pick(BROADCASTERS); d.fee = Math.round(300 + TU_POW[t.tier] * 300) * 1e4; },
   text: (s, d) => `${d.bc} 드라마 「${d.title}」에서 학원 강사 역으로 특별출연해 달라고 한다. 한 장면만 찍으면 된다. 출연료 ${fmtWon(d.fee)}.`,
-  ch: (s, d) => [{ t: '출연한다', f: s => { earn(s, d.fee, '강사 방송 출연료', 'tutor'); addWork(s, { type: '드라마 특별출연', title: d.title, by: d.bc, sc: 55, pay: d.fee, note: '강사 역' }); if (has(me(s), 'acting')) practice(s, me(s), 'acting', 1); return `드라마 「${d.title}」에 특별출연했다. 짧은 장면이었지만 화제가 됐다.` + fx(s, { fame: 2, fkr: Math.round(5000 * myRoom(s, 'kr')) }); } }, { t: '거절한다', f: () => `드라마 「${d.title}」 특별출연을 거절했다.` }],
+  ch: (s, d) => [{ t: '출연한다', f: s => { earn(s, d.fee, '강사 방송 출연료', 'tutor'); addWork(s, { type: '드라마 특별출연', title: d.title, by: d.bc, sc: 55, pay: d.fee, note: '강사 역' }); if (has(me(s), 'acting')) practice(s, me(s), 'acting', 1); return `드라마 「${d.title}」에 특별출연했다. 짧은 장면이었지만 화제가 됐다.` + fx(s, { fame: 2, fkr: Math.round(5000 * myRoom(s, 'kr')) }); } }, { t: '거절한다', no: 1, f: () => `드라마 「${d.title}」 특별출연을 거절했다.` }],
 });
 
 // ───── 예전 세이브 (v82): 없어진 회사에 있던 강사는 같은 종류에서 크기가 가장 가까운 회사로 옮긴다 ─────

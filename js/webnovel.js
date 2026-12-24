@@ -217,7 +217,7 @@ E({
   ch: (s, d) => {
     const k = WB[d.id].mkey, tr = wbTrend(s), t0 = s.tracks[d.id], L0 = (t0.list || []).filter(x => x.end === 'done'), lg = L0.length ? L0[L0.length - 1].g : null, pg = t0.cp && pvV(t0, 'g'), rg = pg === 'td' ? [tr] : pg === 'sm' ? [lg] : pg === 'nw' ? ANIME_TRENDS.filter(x => x !== lg && x !== tr && aniMGet(s, k, x) < 20) : []; // v397: CP사의 장르 방침
     const C = ANIME_TRENDS.map((g, i) => [g, aniMGet(s, k, g), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([g]) => ({ t: g, tr: g === tr, h: `장르 숙련도 ${gauge(aniMGet(s, k, g))}${rg.includes(g) ? ' · 회사 추천' : ''}`, f: s => { fireEvent(s, 'wb_title', { id: d.id, g, pro: d.pro, plat: d.plat }); return ''; } }));
-    return d.pro ? C : C.concat([{ t: d.after ? '잠시 쉰다' : '그만둔다', f: () => d.after ? '다음 작품은 조금 쉬었다가 시작하기로 했다.' : '' }]);
+    return d.pro ? C : C.concat([{ t: d.after ? '잠시 쉰다' : '그만둔다', no: 1, f: () => d.after ? '다음 작품은 조금 쉬었다가 시작하기로 했다.' : '' }]);
   },
 });
 E({
@@ -289,7 +289,7 @@ E({
   text: (s, d) => { const W = WB[d.id], w = s.tracks[d.id].w; return `${W.free}에 올리던 「${w.title}」을 본 ${d.plat}에서 정식 연재를 하자고 연락이 왔다. 매달 원고료 ${fmtWon(d.mg)}과 유료 결제 수익이 들어오지만, 마감을 석 달 못 지키면 연재가 중단된다.`; },
   ch: (s, d) => [
     { t: '정식 연재한다', f: s => { const t = s.tracks[d.id], W = WB[d.id]; if (!t.w) return ''; Object.assign(t.w, { pro: true, plat: d.plat, len: t.w.done + U.int(W.len[0], W.len[1]) }); const up = wbDebut(s, d.id, t); return `「${t.w.title}」 ${d.plat} 정식 연재를 시작했다.${up ? ' ' + up : ''}`; } },
-    { t: '거절한다', f: s => { s.cd['wbpro_' + d.id] = s.t + 12; return `${d.plat}의 정식 연재 제안을 거절했다.`; } },
+    { t: '거절한다', no: 1, f: s => { s.cd['wbpro_' + d.id] = s.t + 12; return `${d.plat}의 정식 연재 제안을 거절했다.`; } },
   ],
 });
 
@@ -352,7 +352,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}(${agTag(AG[d.ag])} CP사)에서 같이 하자는 연락이 왔다!` : `${AG[d.ag].n}에서 답이 없다. 이번 투고는 안 됐다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : 'CP 몫과 계약 기간을 협상할 수 있다', f: s => wbNego(s, d.id, AG[d.ag], U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8)) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 제안을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${AG[d.ag].n} 투고가 안 됐다.` + fx(s, { stress: 2 }) }],
 });
 NEGO.wbcp = {
@@ -385,7 +385,7 @@ INBOX.wb_cp_offer = {
   text: (s, m) => { const ag = AG[m.d.ag]; return `${ag.n}(${agTag(ag)} CP사)에서 ${m.d.title ? `「${m.d.title}」을 봤다며 ` : ''}전속 계약을 하자고 연락이 왔다. 연재처를 잡아 주고 원고료를 올려 주지만, 유료 결제와 판권 수익의 ${pctN(ag.cut)}는 CP 몫이다.`; },
   ch: (s, m) => [
     { t: '계약서를 받아 본다', ok: s => trackOn(s, m.d.id) && !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => wbNego(s, m.d.id, AG[m.d.ag], 0.5) },
-    { t: '거절한다', f: () => `${AG[m.d.ag].n}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[m.d.ag].n}의 제안을 거절했다.` },
   ],
 };
 E({
@@ -419,7 +419,7 @@ E({
   text: (s, d) => { const t = s.tracks[d.id]; return WB_IP[d.kind].by === 'cp' ? `${josa(d.by, '이가')} ${WB[d.id].sn} 「${d.title}」의 ${d.kind === '웹툰' ? '웹툰화' : d.kind} 판권을 사겠다는 곳을 찾아 왔다. 판권료 ${fmtWon(d.price)}${t.cp ? ` (CP 몫 ${pctN(t.cut)}를 뗀다)` : ''}.` : `${d.by}에서 ${WB[d.id].sn} 「${d.title}」을 ${josa(d.kind, '으로')} 만들고 싶다며 판권을 사겠다고 한다. 판권료 ${fmtWon(d.price)}${t.cp ? ` (CP 몫 ${pctN(t.cut)}를 뗀다)` : ''}.`; },
   ch: (s, d) => [
     { t: '판권을 판다', f: s => wbIpSell(s, d) },
-    { t: '거절한다', f: () => `「${d.title}」 ${d.kind} 판권 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `「${d.title}」 ${d.kind} 판권 제안을 거절했다.` },
   ],
 });
 function wbIpSell(s, d) {

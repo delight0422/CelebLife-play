@@ -475,7 +475,7 @@ E(Object.assign({}, EVENTS.ceo_offer, {
   },
   text: (s, d) => { return EVENTS.ceo_offer.text(s, d).replace(/^[\s\S]*?\n\n/, () => sfCallT(s, d.sf, d.h, `「${d.n}」에서 새 대표를 찾고 있습니다.`) + '\n\n'); },
   ch: (s, d) => { const w = hireBlock(s, d.job); return [{ t: 'CEO를 맡는다', ok: s => !w && !trackOn(s, 'agency') && hireLead(s, d.job) && !!s.w.C[d.sfk] && !s.w.C[d.sfk].ceo, h: w || `${(s.tracks[d.job] || {}).agN} ${d.role} 일은 그만둔다`, f: s => { sfViaDeal(s, { k: d.sfk, g: 'ceo', top: 1, f: d.sf, dp: d.dp }, s.me, d.sal); return hireStart(s, d); } },
-    { t: '거절한다', f: s => { sfCeoNo(s, d); return `「${d.n}」 CEO 제의를 거절했다.`; } }]; },
+    { t: '거절한다', no: 1, f: s => { sfCeoNo(s, d); return `「${d.n}」 CEO 제의를 거절했다.`; } }]; },
 }));
 
 // ── CEO에게 맡긴 회사: 팀이 과중한데 자본금이 넉넉하면 (꼭 나가는 돈 12달치) 서치펌에 맡긴다 — 중형부터 (company.js ceoManage) ──

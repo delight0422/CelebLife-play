@@ -1334,7 +1334,7 @@ function panel_hsapp() {
       const rows = SCH_TY[ty].d.map(d => {
         const x = meSchP(s, sel, d, r), q = ad[d.id], st = schSeats(sel, d), i = wi(sel.id, d.id);
         const past = q ? `${q[3]}명 지원 · ${q[0] == null ? '미달' : `${(q[3] / Math.max(1, st)).toFixed(1)} 대 1`}` : '-';
-        const btn = n => `<button type="button" class="btn sm${i === n ? ' primary' : ''}" data-hsw="${sel.id}:${d.id}:${n}"${open ? '' : ' disabled'}>${n + 1}지망${i === n ? ' ✓' : ''}</button>`;
+        const btn = n => `<button type="button" class="btn sm${i === n ? ' primary sel' : ''}" data-hsw="${sel.id}:${d.id}:${n}"${open ? '' : ' disabled'}>${n + 1}지망${i === n ? ' ✓' : ''}</button>`;
         return `<tr><td><b>${U.esc(d.n)}</b></td><td>${st}명</td><td>${past}</td><td>${d.k.map(srSkN).join(' · ')}</td><td>${meSchPTxt(x)}</td><td class="hsa-bt">${btn(0)}${btn(1)}</td></tr>`;
       }).join('');
       const cos = (sel.pa || []).map(srCo).filter(Boolean);
@@ -1557,7 +1557,7 @@ E({
         queueEv(s, 'idol_aud', 1, ok.length ? { ag: a0.id, p: pL[a0.id], pass: true, agL: ok.map(a => a.id), pL } : { ag: a0.id, p: pL[a0.id], pass: false, schN: L.map(a => a.n).join(' · ') });
         return '교내 연합 오디션 무대에 섰다. 결과는 다음 달에 나온다.';
       } },
-      { t: '안 나간다', f: s => { s.edu.audR = R; return '교내 연합 오디션에는 나가지 않았다.'; } },
+      { t: '안 나간다', no: 1, f: s => { s.edu.audR = R; return '교내 연합 오디션에는 나가지 않았다.'; } },
     ];
   },
 });
@@ -1597,7 +1597,7 @@ E({
   sum: (s, d, v) => { const c = {}; for (const k in v) if (k.startsWith('sc_') && v[k] && v[k] !== '-') c[v[k]] = (c[v[k]] || 0) + 1; const N = Object.keys(c).filter(id => c[id] >= 2).map(id => (s.people[id] || {}).name).filter(Boolean); return Object.values(c).some(n => n >= 2) ? [CO_OV_W].concat(N).join(' · ') : ''; },
   sumWarn: true,
   submitT: () => '파견 확정',
-  fbtn: (s, d) => [{ t: '이번 회차 참가 안 함', f: s => { schAudNext(s, d.k, null, d.r); return `${schAudRN(d.r)} 교내 연합 오디션에 참가하지 않았다.`; } }],
+  fbtn: (s, d) => [{ t: '이번 회차 참가 안 함', no: 1, f: s => { schAudNext(s, d.k, null, d.r); return `${schAudRN(d.r)} 교내 연합 오디션에 참가하지 않았다.`; } }],
   //   봇: 정확도 합이 가장 큰 나눔 (플레이어처럼 한 사람을 여러 곳에도 — 세계 회사 · CEO는 v386부터 한 사람 한 곳)
   sim(s, d) { const o = schAudOpen(s, d), v = {}; if (!o) return v; const L = o.L.filter(sc => (o.On[sc.id] || []).length), B = schAudBest(o.P, L); for (const sc of L) v['sc_' + sc.id] = (B[sc.id] && B[sc.id].id) || '-'; return v; },
   // 확정: 보낸 사람이 학교마다 최종 후보를 골라 온다 (그 사람의 눈 — 한 사람이 여러 곳이면 깎인 눈). 후보만 환생을 미리 정한다 (표에서 본 값 = 들어온 사람의 값)
@@ -2080,7 +2080,7 @@ E({
   },
   form: (s, d) => { const o = schPaOpts(s, d.k, d.y); return (o ? o.O : []).map(sc => ({ k: sc.id, type: 'check', label: sc.n })); },
   submitT: () => '신청하기',
-  fbtn: (s, d) => [{ t: '올해는 신청 안 함', f: s => { const n = schPaCoN(s, d.k); if (n) addLog(s, `「${n}」${jo(n, '은는')} 올해 학교 제휴를 신청하지 않았다.`, 'career'); schPaDone(s, d.y, d.k, []); return ''; } }],
+  fbtn: (s, d) => [{ t: '올해는 신청 안 함', no: 1, f: s => { const n = schPaCoN(s, d.k); if (n) addLog(s, `「${n}」${jo(n, '은는')} 올해 학교 제휴를 신청하지 않았다.`, 'career'); schPaDone(s, d.y, d.k, []); return ''; } }],
   //   봇: 명성이 높은 곳부터 맺을 수 있는 만큼 (지금 제휴는 앞에)
   sim(s, d) { const o = schPaOpts(s, d.k, d.y), v = {}; if (o) { const L = o.O.slice().sort((a, b) => ((b.pa || []).includes(d.k) ? 1 : 0) - ((a.pa || []).includes(d.k) ? 1 : 0)).slice(0, SCH_PA.pick); for (const sc of L) v[sc.id] = true; v._rk = L.map(sc => sc.id).join(','); } return v; },
   submit(s, d, v) {

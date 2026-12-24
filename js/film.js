@@ -306,7 +306,7 @@ E({
   text: (s, d) => d.pass ? `${d.co} 연출부에서 조감독으로 일해 보자는 연락이 왔다. 월급은 ${fmtWon(200e4)}.` : `${d.co} 연출부 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '들어간다', nj: 'director', nm: ['emp'], ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => { if (trackOn(s, 'director')) Object.assign(s.tracks.director, { mode: 'ad', co: d.co, sal: 200e4, adM: 0 }); else startDirector(s, { mode: 'ad', co: d.co, sal: 200e4 }); return `${d.co} 연출부에 조감독으로 들어갔다.`; } },
-    { t: '거절한다', f: () => '연출부 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '연출부 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.co} 연출부 채용에 떨어졌다.` }],
 });
 // v346: 회사가 맡기는 작품은 한 편씩 뽑는다 (여러 편을 뽑고 하나만 고르면 고르지 않은 편도 그 회사 작품이 되었다 — 조언자 검토). 단편은 건너뛴다
@@ -320,7 +320,7 @@ E({
   ch: (s, d) => [
     d.noExcl ? null : { t: '전속 계약서를 받아 본다', h: '계약금을 한 번에 받는다 · 작품마다 연출료 · 다음 작품은 회사가 맡긴다', f: s => startNego(s, dirNego(s, false, d.pj)) },
     { t: '프리랜서로 나가 맡는다', h: '연출료를 다 받는다 · 다음 작품은 직접 찾는다', f: s => startDirProject(s, d.pj) },
-    { t: '아직은 배운다', f: () => '데뷔 제안을 미뤘다. 조감독으로 조금 더 배우기로 했다.' },
+    { t: '아직은 배운다', no: 1, f: () => '데뷔 제안을 미뤘다. 조감독으로 조금 더 배우기로 했다.' },
   ].filter(Boolean),
 });
 // 전속 감독: 회사가 다음 작품을 맡긴다 (회사가 정하는 일이라 확인 버튼 하나)
@@ -376,7 +376,7 @@ E({
   cond: s => trackOn(s, 'director') && !s.tracks.director.proj && s.tracks.director.mode === 'indie' && !s.hiatus && !matRest(s),
   init(s, d) { d.ps = genDirProjects(s, d.seek ? 3 : U.int(2, 3)); },
   text: s => `연출 제안이 들어왔다. 하나를 고를 수 있다.\n\n'${DIR_TIERS[s.tracks.director.tier]}' · 연출 ${lvi(me(s), 'direct')}레벨`,
-  ch: (s, d) => dirChoices(s, d.ps).concat([{ t: '이번엔 넘긴다', f: () => '들어온 제안을 모두 넘겼다.' }]),
+  ch: (s, d) => dirChoices(s, d.ps).concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 제안을 모두 넘겼다.' }]),
 });
 // 내 각본을 들고 투자를 받으러 다닌다
 function dirPitch(s, sc) {
@@ -533,7 +533,7 @@ INBOX.dir_side = {
   text: (s, m) => `${m.from}에서 ${m.d.ask || m.d.what} 연출을 맡아 달라고 한다.\n\n연출료 ${fmtWon(m.d.fee)}`,
   ch: (s, m) => [
     { t: '맡는다', ok: s => !sideBusy(s), h: sideBusy(s) || '', f: s => { earn(s, m.d.fee, m.d.mv ? '뮤직비디오 연출' : '광고 연출'); practice(s, me(s), 'direct', 0.8); return `${josa(m.d.what, '을를')} 찍었다. 연출료 ${josa(fmtWon(m.d.fee), '을를')} 받았다.` + fx(s, { stress: 3 }); } },
-    { t: '거절한다', f: () => `${m.from}의 연출 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 연출 의뢰를 거절했다.` },
   ],
 };
 // 연말 영화상: 신인감독상 · 감독상 · 작품상
@@ -700,7 +700,7 @@ E({
   id: 'script_rev_pick', cat: '집필', title: '원고 고쳐 쓰기',
   cond: s => true,
   text: () => '어떤 원고를 다시 붙잡을까?',
-  ch: s => myScripts(s).filter(x => x.st === 'done').map(sc => ({ t: `「${sc.title}」`, h: `${DIR_PJ[sc.tk].n} · ${sc.genre} · 완성도 ${myScriptGrade(s, sc.q)}${sc.rev ? ` · ${sc.rev}번 고침` : ''}`, f: s => { sc.st = 'draft'; sc.prog = 60; sc.baseQ = sc.q; sc.rev = (sc.rev || 0) + 1; sc.pitchT = 0; return `「${sc.title}」 원고를 다시 붙잡았다.`; } })).concat([{ t: '그만두기', f: () => '' }]),
+  ch: s => myScripts(s).filter(x => x.st === 'done').map(sc => ({ t: `「${sc.title}」`, h: `${DIR_PJ[sc.tk].n} · ${sc.genre} · 완성도 ${myScriptGrade(s, sc.q)}${sc.rev ? ` · ${sc.rev}번 고침` : ''}`, f: s => { sc.st = 'draft'; sc.prog = 60; sc.baseQ = sc.q; sc.rev = (sc.rev || 0) + 1; sc.pitchT = 0; return `「${sc.title}」 원고를 다시 붙잡았다.`; } })).concat([{ t: '그만두기', no: 1, f: () => '' }]),
 });
 // 원고를 다 썼다
 E({
@@ -715,7 +715,7 @@ E({
     if (t.tier <= 1) C.push({ t: `${CONTEST[sc.tk]}에 낸다`, h: '결과는 두 달 뒤', f: s => { queueEv(s, 'script_contest', 2, { id: sc.id }); sc.st = 'contest'; return `「${sc.title}」 원고를 ${CONTEST[sc.tk]}에 냈다.`; } });
     if (trackOn(s, 'director') && !s.tracks.director.proj) C.push({ t: '내가 직접 연출한다', h: '투자를 받아야 찍을 수 있다', f: s => dirPitch(s, sc) });
     C.push({ t: '한 번 더 고쳐 쓴다', f: s => { sc.st = 'draft'; sc.prog = 60; sc.baseQ = sc.q; sc.rev = (sc.rev || 0) + 1; sc.pitchT = 0; return `「${sc.title}」 원고를 다시 붙잡았다.`; } });
-    C.push({ t: '서랍에 넣어 둔다', f: () => `「${sc.title}」 원고를 서랍에 넣어 뒀다.` });
+    C.push({ t: '서랍에 넣어 둔다', no: 1, f: () => `「${sc.title}」 원고를 서랍에 넣어 뒀다.` });
     return C;
   },
 });
@@ -733,10 +733,10 @@ E({
   text: (s, d) => { const sc = myScripts(s).find(x => x.id === d.id); return d.ok ? `${d.co}에서 「${sc.title}」 원고를 사고 싶다고 연락이 왔다. 원고료는 ${fmtWon(d.price)}. (${DIR_PJ[sc.tk].n} · 완성도 ${myScriptGrade(s, sc.q)} · ${WRITER_TIERS[(s.tracks.writer || {}).tier || 0]})` :`「${sc.title}」 원고를 보낸 제작사 어디에서도 연락이 없다.`; },
   ch: (s, d) => {
     const sc = myScripts(s).find(x => x.id === d.id);
-    if (!d.ok) return [{ t: '서랍에 넣어 둔다', f: () => `「${sc.title}」 원고는 팔리지 않았다.` + fx(s, { stress: 3 }) }];
+    if (!d.ok) return [{ t: '서랍에 넣어 둔다', no: 1, f: () => `「${sc.title}」 원고는 팔리지 않았다.` + fx(s, { stress: 3 }) }];
     return [
       { t: '판다', f: s => scriptSell(s, sc, d.co, d.price) },
-      { t: '팔지 않는다', f: () => `「${sc.title}」 원고를 팔지 않기로 했다.` },
+      { t: '팔지 않는다', no: 1, f: () => `「${sc.title}」 원고를 팔지 않기로 했다.` },
     ];
   },
 });
@@ -778,7 +778,7 @@ E({
   ch: (s, d) => {
     const sc = myScripts(s).find(x => x.id === d.id);
     // 대상 원고를 사 가는 값도 보통 원고료와 같다 (예전엔 60%만 받아서, 완성도가 아주 좋은 원고일수록 손해였다)
-    if (d.prize === '대상') return [{ t: '작품으로 만든다', h: `원고료 ${fmtWon(scriptPrice(s, sc))}`, f: s => scriptSell(s, sc, d.co, scriptPrice(s, sc)) },{ t: '서랍에 넣어 둔다', f: () => `「${sc.title}」 원고를 서랍에 넣어 뒀다.` }];
+    if (d.prize === '대상') return [{ t: '작품으로 만든다', h: `원고료 ${fmtWon(scriptPrice(s, sc))}`, f: s => scriptSell(s, sc, d.co, scriptPrice(s, sc)) },{ t: '서랍에 넣어 둔다', no: 1, f: () => `「${sc.title}」 원고를 서랍에 넣어 뒀다.` }];
     return [{ t: '확인', f: () => d.prize ? `${CONTEST[sc.tk]} ${d.prize}.` : `${CONTEST[sc.tk]} 낙선.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }];
   },
 });
@@ -787,7 +787,7 @@ INBOX.script_order = {
   text: (s, m) => `${m.d.co}에서 ${DIR_PJ[m.d.tk].n} 원고를 써 달라고 한다. 장르는 ${m.d.genre}.\n\n원고료 ${fmtWon(m.d.price)} (절반은 지금, 절반은 원고를 넘길 때)`,
   ch: (s, m) => [
     { t: '맡는다', tr: m.d.genre === s.trendTV.drama, ok: s => trackOn(s, 'writer') && !jobDraft(s, 'order'), h: !trackOn(s, 'writer') ? '지금은 작가 일을 하고 있지 않다' : jobDraft(s, 'order') ? '이미 맡은 원고 의뢰가 있다' : draftOf(s) ? '쓰던 원고는 잠시 멈춘다' : '', f: s => { const sc = { id: 'sc' + U.uid(), title: dramaTitle(m.d.genre), tk: m.d.tk, genre: m.d.genre, q: 0, prog: 0, st: 'draft', order: m.d.co, co: m.d.co, price: m.d.price }; myScripts(s).push(sc); earn(s, Math.round(m.d.price / 2), '원고료'); askTitle(s, 'script', { id: sc.id, title: sc.title, what: `${m.d.co}에서 의뢰받은 ${DIR_PJ[m.d.tk].n} 원고(${m.d.genre})의` }); return `${m.d.co}의 원고 의뢰를 맡았다.`; } },
-    { t: '거절한다', f: () => `${m.d.co}의 원고 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.d.co}의 원고 의뢰를 거절했다.` },
   ],
 };
 // 각본 수정 의뢰: 다른 작가가 쓴 원고를 손본다. 수정료 절반은 지금, 절반은 넘길 때. 원고보다 2.5배 빨리 끝난다
@@ -796,7 +796,7 @@ INBOX.script_fix = {
   text: (s, m) => `${m.d.co}에서 ${m.d.by} 작가가 쓴 ${DIR_PJ[m.d.tk].n} 「${m.d.title}」(${m.d.genre}) 원고를 손봐 달라고 한다.\n\n각본 수정료 ${fmtWon(m.d.price)} (절반은 지금, 절반은 넘길 때)`,
   ch: (s, m) => [
     { t: '맡는다', ok: s => trackOn(s, 'writer') && !jobDraft(s, 'fix'), h: !trackOn(s, 'writer') ? '지금은 작가 일을 하고 있지 않다' : jobDraft(s, 'fix') ? '이미 손보는 원고가 있다' : draftOf(s) ? '쓰던 원고는 잠시 멈춘다' : '', f: s => { myScripts(s).push({ id: 'sc' + U.uid(), title: m.d.title, tk: m.d.tk, genre: m.d.genre, q: 0, prog: 0, st: 'draft', fix: true, co: m.d.co, by: m.d.by, price: m.d.price }); earn(s, Math.round(m.d.price / 2), '각본 수정료'); return `${m.d.co}의 각본 수정 의뢰를 맡았다. ${m.d.by} 작가의 「${m.d.title}」 원고를 손본다.`; } },
-    { t: '거절한다', f: () => `${m.d.co}의 각본 수정 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.d.co}의 각본 수정 의뢰를 거절했다.` },
   ],
 };
 function scriptFixDeliver(s, sc) {

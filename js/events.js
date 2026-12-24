@@ -138,7 +138,7 @@ E({
   },
   ch: (s, d) => [
     { t: '해 볼래요!', f: s => { const tag = learnMe(s, d.k); if (d.mode === 'home') practice(s, me(s), d.k, 1.5); return `${josa(skN(d.k), '을를')} 배우기 시작했다.${tag}`; } },
-    { t: '싫어요, 안 할래요', f: s => { skDecline(s, d.k); return '고개를 저었다. 그냥 노는 게 더 좋다.'; } },
+    { t: '싫어요, 안 할래요', no: 1, f: s => { skDecline(s, d.k); return '고개를 저었다. 그냥 노는 게 더 좋다.'; } },
   ],
 });
 E({
@@ -162,7 +162,7 @@ E({
   text: () => '엄마와 마트에 갔다가 아동복 브랜드 관계자에게 명함을 받았다. 아역 모델을 해 보지 않겠냐고 한다.',
   ch: s => [
     { t: '해 본다', h: `촬영비 ${fmtWon(150e4)}`, f: s => { s.flags.childModel = true; earn(s, 150e4, '아역 모델'); milestone(s, `${age(s)}세에 아동복 모델을 했다.`); return `아동복 카탈로그 모델을 했다. 촬영비 ${fmtWon(150e4)}을 받았다.` + fx(s, { fkr: 300 }); } },
-    { t: '아직 어리니까 안 한다', f: () => '아직 어리다며 거절했다.' },
+    { t: '아직 어리니까 안 한다', no: 1, f: () => '아직 어리다며 거절했다.' },
   ],
 });
 E({
@@ -212,7 +212,7 @@ E({
   cond: s => schoolYear(s) >= 1 && schoolYear(s) <= 3 && s.done.school_start,
   text: s => `학교에서 방과후 교실 신청서를 나눠 줬다. 하나는 무료로 들을 수 있다.${s.wealth <= 3 ? ' 형편이 넉넉하지 않으니, 엄마가 이건 꼭 들으라고 하셨다.' : ''}`,
   init(s, d) { d.o = fitPick(s, [['방과후 합창반', 'vocal'], ['방과후 미술', 'art'], ['방과후 방송댄스', 'dance'], ['방과후 컴퓨터', 'game'], ['방과후 영어', 'en'], ['방과후 피아노', 'piano'], ['방과후 연극놀이', 'acting'], ['방과후 스피치', 'variety']].filter(x => !has(me(s), x[1])), 3); },
-  ch: (s, d) => d.o.map(([t, k]) => ({ t, h: gainH(s, k), f: s => `${josa(t, '을를')} 들었다.` + learnMe(s, k) })).concat([{ t: '아무것도 신청하지 않는다', f: () => '방과후 교실은 신청하지 않았다. 친구들과 운동장에서 놀았다.' }]),
+  ch: (s, d) => d.o.map(([t, k]) => ({ t, h: gainH(s, k), f: s => `${josa(t, '을를')} 들었다.` + learnMe(s, k) })).concat([{ t: '아무것도 신청하지 않는다', no: 1, f: () => '방과후 교실은 신청하지 않았다. 친구들과 운동장에서 놀았다.' }]),
 });
 E({
   id: 'english_class', fixed: true, once: true, cat: '초등학교', title: '영어 시간',
@@ -286,7 +286,7 @@ E({
     const p = U.clamp((0.08 + 0.55 * Math.pow(U.clamp(q.tal.verbal, 0, 100) / 100, 1.6) + q.tal.humor / 600 + q.tal.looks / 800) * (pid === 'outgoing' ? 1.3 : pid === 'introvert' ? 0.6 : 1), 0.05, 0.85);
     return [
       { t: '나간다', h: `당선 가능성 ${pct(p)}`, f: s => U.chance(p) ? '반장이 됐다!' + fx(s, { rep: 3, stress: -4 }) : '두 표 차이로 떨어졌다.' + fx(s, { stress: 3 * pm(s, 'loseStress') }) },
-      { t: '안 나간다', f: () => '반장 선거는 구경만 했다.' },
+      { t: '안 나간다', no: 1, f: () => '반장 선거는 구경만 했다.' },
     ];
   },
 });
@@ -307,12 +307,12 @@ E({
   },
   text: (s, d) => `「${d.show}」 참가자를 모집한다.`,
   ch(s, d) {
-    if (d.ct != null && kidCtYt(s)) { const C = SCH_CT[d.ct], yr = kidCtYr(s, C); return [{ t: '참가 신청을 한다', h: `대회는 ${yr > calY(s) ? '내년 ' : ''}${C.m + 1}월 · 학교 학생들과 함께 겨룬다 · 결과는 대회 날`, f: s => { (s.edu.ct = s.edu.ct || {})[C.id] = yr; return `「${C.n}」에 참가 신청을 했다. 대회는 ${yr > calY(s) ? '내년 ' : ''}${C.m + 1}월이다.`; } }, { t: '안 나간다', f: () => `「${C.n}」에는 나가지 않았다.` }]; }
+    if (d.ct != null && kidCtYt(s)) { const C = SCH_CT[d.ct], yr = kidCtYr(s, C); return [{ t: '참가 신청을 한다', h: `대회는 ${yr > calY(s) ? '내년 ' : ''}${C.m + 1}월 · 학교 학생들과 함께 겨룬다 · 결과는 대회 날`, f: s => { (s.edu.ct = s.edu.ct || {})[C.id] = yr; return `「${C.n}」에 참가 신청을 했다. 대회는 ${yr > calY(s) ? '내년 ' : ''}${C.m + 1}월이다.`; } }, { t: '안 나간다', no: 1, f: () => `「${C.n}」에는 나가지 않았다.` }]; }
     // 또래 기준보다 조금 낮아도 상은 받을 수 있다. 대상은 또래 기준보다 8레벨쯤 높아야 반반
     const st = stageLv(s, d.k) - peerLv(s);
     return [
       { t: '나간다', h: `입상 가능성 ${pct(U.clamp(U.sig((st + 2) / 3), 0.03, 0.97))}`, f: s => { const sc = st + U.normal(0, 5); if (sc >= 8) { milestone(s, `${age(s)}세에 「${d.show}」에서 대상을 받았다.`); earn(s, 50e4, '대회 상금'); return `「${d.show}」에서 대상을 받았다!` + fx(s, { fkr: 1000, stress: -8 }); } if (sc >= -2) return `「${d.show}」에서 장려상을 받았다.` + fx(s, { stress: -4 }); return `「${d.show}」 예선에서 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }); } },
-      { t: '안 나간다', f: () => `「${d.show}」에는 나가지 않았다.` },
+      { t: '안 나간다', no: 1, f: () => `「${d.show}」에는 나가지 않았다.` },
     ];
   },
 });
@@ -353,7 +353,7 @@ E({
 // ════════ 재능이 이끄는 사건 (재능이 높을수록 자주 일어난다) ════════
 function talentEv(id, tal, k, minA, maxA, title, text, yes, x) {
   E({ id, once: true, p: 0.002, tal, cat: '재능', title, cond: s => age(s) >= minA && age(s) <= maxA && !has(me(s), k) && skAsk(s, k) && learnedSkills(me(s)).length < 8,
-    text: () => text, ch: () => [{ t: yes, f: s => x + learnMe(s, k) }, { t: '관심 없다', f: s => { skDecline(s, k); return '그냥 넘겼다.'; } }] });
+    text: () => text, ch: () => [{ t: yes, f: s => x + learnMe(s, k) }, { t: '관심 없다', no: 1, f: s => { skDecline(s, k); return '그냥 넘겼다.'; } }] });
 }
 talentEv('class_clown', 'humor', 'variety', 8, 16, '분위기 메이커', '반 친구들이 내 말 한마디에 빵빵 터진다. 담임 선생님이 학급 행사 사회를 맡아 보라고 하신다.', '해 본다', '학급 행사 사회를 봤다. 다들 배꼽을 잡았다.');
 talentEv('edit_help', 'aesth', 'edit', 12, 25, '편집 좀 해 줄래?', '친구가 찍어 둔 영상을 편집해 달라고 부탁한다. 컷을 어디서 자르면 재밌을지 이상하게 눈에 잘 보인다.', '편집해 준다', '처음 해 보는 편집인데 친구가 최고라며 좋아했다.');
@@ -445,7 +445,7 @@ E({
     const mk = (rel, a) => kidFrMk(s, d.c || { g: d.g, name: d.name, trait: d.trait, look: d.look }, { orient: d.orient, rel, aff: a, met: '학창 시절 첫사랑' });
     return [
       { t: '고백한다', h: `받아 줄 가능성 ${pct(p)}${p > 0 ? loveRiskH(s) : ''}`, f: s => { if (U.chance(p)) { const n = mk('연인', 70); n.dateT = s.t; s.partner = n.id; milestone(s, `${age(s)}세에 첫사랑 ${josa(d.name, '과와')} 사귀었다.`); return `${d.name}에게 고백했다. 사귀게 됐다!` + fx(s, { stress: -10 }); } mk('친구', 20); return `${d.name}에게 고백했다가 거절당했다.`; } },
-      { t: '마음에 묻어 둔다', f: s => { mk('친구', 40); return '마음은 일기장에만 적어 두었다.' + fx(s, { sk: { lyric: 1 } }); } },
+      { t: '마음에 묻어 둔다', no: 1, f: s => { mk('친구', 40); return '마음은 일기장에만 적어 두었다.' + fx(s, { sk: { lyric: 1 } }); } },
     ];
   },
 });
@@ -537,7 +537,7 @@ E({
   },
   ch: (s, d) => [
     { t: '이대로 정한다', ok: () => !!(d.sel && d.sel.length), f: s => { guideSetWish(s, d.sel); const W = guideWishes(s); return `장래희망을 ${W.map((id, i) => `${i + 1}지망 ${guideNm(id)}`).join(' · ')}로 적어 냈다.`; } },
-    { t: '나중에 정하기', f: s => { guideSt(s).set = 1; return '진로 희망서를 비워서 냈다.'; } },
+    { t: '나중에 정하기', no: 1, f: s => { guideSt(s).set = 1; return '진로 희망서를 비워서 냈다.'; } },
   ],
 });
 E({
@@ -547,7 +547,7 @@ E({
   text: () => '방학이다. 편의점 야간 알바 자리가 났다.',
   ch: () => [
     { t: '해 본다', f: s => { earn(s, 90e4, '아르바이트'); return '방학 동안 편의점에서 일했다. 처음으로 내 힘으로 돈을 벌었다.' + fx(s, { stress: 4 }); } },
-    { t: '방학엔 쉰다', f: s => '방학 내내 푹 쉬었다.' + fx(s, { stress: -5 }) },
+    { t: '방학엔 쉰다', no: 1, f: s => '방학 내내 푹 쉬었다.' + fx(s, { stress: -5 }) },
   ],
 });
 // v365: 고3 3월 진로 점검 — 일도 지원 결과도 없는 학생에게만 한 번. 지망마다 지금 특기 · 지금 낼 수 있는 곳 · 다음 시기 · 이어지는 학과 (ui.js guideCheckHTML)
@@ -594,7 +594,7 @@ E({
       const f0 = c.f; c.f = s => { const x = f0(s); guideSt(s).route = guideUni(s) ? 'uni' : 'fail'; return x; };
     }
     if (!act) o.push({ t: '졸업 후 취업 도전', f: s => { guideSt(s).route = 'work'; queueEv(s, 'guide_job', 0, { k: 'work' }); return '대학에 가지 않고 졸업하면 바로 일을 구하기로 했다.'; } });
-    o.push(act ? { t: '지금 일 계속하기', f: s => { guideSt(s).route = 'stay'; return '대학에 가지 않고 지금 일을 계속하기로 했다.'; } } : { t: '대학은 가지 않는다', f: s => { guideSt(s).route = 'self'; return '대학에 가지 않기로 했다.'; } });
+    o.push(act ? { t: '지금 일 계속하기', f: s => { guideSt(s).route = 'stay'; return '대학에 가지 않고 지금 일을 계속하기로 했다.'; } } : { t: '대학은 가지 않는다', no: 1, f: s => { guideSt(s).route = 'self'; return '대학에 가지 않기로 했다.'; } });
     return o;
   },
 });
@@ -643,7 +643,7 @@ E({
   text: (s, d) => d.k === 'scout' ? '기획사에서 오디션 심사 보조 아르바이트를 구한다는 글을 봤다. 지원자 영상을 보며 점수를 매기는 일이다.' : `'${ADULT_CLASS[d.k]}'에서 사람을 모집한다는 글을 봤다.${d.fee ? ` 월 회비 ${fmtWon(d.fee)}.` : ' 무료라고 한다.'}`,
   ch: (s, d) => [
     { t: '해 본다', h: d.fee ? `첫 달 회비 ${fmtWon(d.fee)}` : '', f: s => { if (d.fee) addMoney(s, -d.fee, '모임 회비'); return `'${ADULT_CLASS[d.k]}'에 나가기 시작했다.` + learnMe(s, d.k); } },
-    { t: '관심 없다', f: s => { skDecline(s, d.k); return '그냥 넘겼다.'; } },
+    { t: '관심 없다', no: 1, f: s => { skDecline(s, d.k); return '그냥 넘겼다.'; } },
   ],
 });
 // 생활 창의 '새 특기 배우기': 아직 안 배운 특기를 골라 학원에 등록한다 (등록비는 그 학원 한 달 치)
@@ -652,7 +652,7 @@ E({
   id: 'learn_pick', cat: '배움', title: '새 특기 배우기',
   cond: s => true,
   text: () => '어떤 걸 배워 볼까?',
-  ch: s => learnable(s).map(k => { const L = SKILLS[k].les, fee = Math.round(L.c * (REGION_BY[s.region].lessonMult || 1)) * 1e4; return { t: `${SKILLS[k].ic} ${SKILLS[k].n}`, h: `${L.n} · 등록비 ${fmtWon(fee)}`, ok: s => s.money >= fee, f: s => { addMoney(s, -fee, '학원 등록비'); s.cd.learn = s.t + 3; return `${L.n}에 등록했다.` + learnMe(s, k); } }; }).concat([{ t: '그만두기', f: () => '' }]),
+  ch: s => learnable(s).map(k => { const L = SKILLS[k].les, fee = Math.round(L.c * (REGION_BY[s.region].lessonMult || 1)) * 1e4; return { t: `${SKILLS[k].ic} ${SKILLS[k].n}`, h: `${L.n} · 등록비 ${fmtWon(fee)}`, ok: s => s.money >= fee, f: s => { addMoney(s, -fee, '학원 등록비'); s.cd.learn = s.t + 3; return `${L.n}에 등록했다.` + learnMe(s, k); } }; }).concat([{ t: '그만두기', no: 1, f: () => '' }]),
 });
 // ───── 스카우트를 배우는 길 (피드백 21: 일하지 않으면 거의 못 배웠다) ─────
 // 새 특기 배우기(캐스팅 실무 강좌), 성인 배움 사건(오디션 심사 보조 아르바이트), 아래 세 사건, 사람을 보는 직업(scoutByWork)
@@ -679,7 +679,7 @@ E({
   text: (s, d) => `${josa(d.ag, '이가')} 신인 지원 영상을 심사한다. 선배로서 심사석 뒤에 앉아 같이 봐 달라고 한다.`, // v362: 공개 오디션은 회사마다 정한 달에만 열려서 (game.js AUD_PM)
   ch: (s, d) => [
     { t: '같이 본다', f: s => '하루 종일 지원자들을 보며 점수를 매겼다. 누가 될지 조금씩 보이기 시작했다.' + learnMe(s, 'scout') + fx(s, { stress: 2 }) },
-    { t: '연습이 바쁘다고 한다', f: s => { skDecline(s, 'scout'); return '연습이 바쁘다며 사양했다.'; } },
+    { t: '연습이 바쁘다고 한다', no: 1, f: s => { skDecline(s, 'scout'); return '연습이 바쁘다며 사양했다.'; } },
   ],
 });
 // 이름이 알려지면 오디션 프로그램 심사위원 섭외가 온다 (스카우트가 있으면 더 는다)
@@ -692,7 +692,7 @@ E({
   text: (s, d) => `오디션 프로그램 「${d.show}」에서 심사위원으로 나와 달라고 한다. 출연료 ${fmtWon(d.fee)}.`,
   ch: (s, d) => [
     { t: '나간다', f: s => { earn(s, d.fee, '심사위원 출연료'); return `「${d.show}」 심사위원석에 앉았다. 참가자들의 무대를 하나하나 평가했다.` + learnMe(s, 'scout') + fx(s, { pop: 3, fame: 3, fkr: Math.round(totalFans(s) * 0.01), stress: 3 }); } },
-    { t: '거절한다', f: () => `「${d.show}」 심사위원 섭외를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `「${d.show}」 심사위원 섭외를 거절했다.` },
   ],
 });
 // 사람을 뽑는 직업을 하다 보면 사람 보는 눈이 트인다 (v101: 예전엔 저절로 생겼는데 이제 고른다. game.js scoutByWork)
@@ -701,7 +701,7 @@ E({
   text: (s, d) => `${SCOUT_JOBS[d.id] || '사람들을 보다 보니'} 누가 잘될지 조금씩 보이기 시작했다. 사람 보는 눈을 제대로 길러 볼까?`,
   ch: (s, d) => [
     { t: '길러 본다', f: s => '사람을 보는 눈을 기르기로 했다.' + learnMe(s, 'scout') },
-    { t: '내 일에만 집중한다', f: s => { skDecline(s, 'scout'); return '사람 보는 일은 다른 사람에게 맡기기로 했다.'; } },
+    { t: '내 일에만 집중한다', no: 1, f: s => { skDecline(s, 'scout'); return '사람 보는 일은 다른 사람에게 맡기기로 했다.'; } },
   ],
 });
 // 교육 특기: 누가 가르쳐 달라고 할 때 처음 생긴다
@@ -712,7 +712,7 @@ E({
   text: (s, d) => `${josa(d.who, '이가')} ${josa(skN(d.k), '을를')} 좀 가르쳐 달라고 한다.`,
   ch: (s, d) => [
     { t: '가르쳐 준다', f: s => { const tag = learnMe(s, 'edu'); useSkill(s, me(s), d.k, 0.3); return `${d.who}에게 ${josa(skN(d.k), '을를')} 가르쳐 줬다. 가르치는 것도 생각보다 재밌다.${tag}`; } },
-    { t: '바쁘다고 거절한다', f: s => { skDecline(s, 'edu'); return '바쁘다며 거절했다.'; } },
+    { t: '바쁘다고 거절한다', no: 1, f: s => { skDecline(s, 'edu'); return '바쁘다며 거절했다.'; } },
   ],
 });
 // 인생의 뮤즈: 재능이 조금 바뀌는 드문 큰 사건
@@ -833,7 +833,7 @@ E({
   id: 'army_q', fixed: true, cat: '병역', title: '입대 시기',
   cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s) && age(s) >= 20 && age(s) <= 27 && s.t % 12 === 0,
   text: s => '병역 의무를 마쳐야 한다. 28세가 되면 더는 미룰 수 없다. 군 복무는 18개월이고, 그동안 일과 연습은 멈춘다. 특기도 조금씩 떨어진다.' + (s.edu.uni && !s.edu.uni.done && s.t < s.edu.uni.end ? '\n\n대학은 휴학하고, 전역하면 복학한다.' : '') + (anyTrackActive(s) ? '\n\n활동 중에 입대하면 팬이 조금씩 줄어든다.' : ''),
-  ch: () => [{ t: '지금 입대한다', f: s => startArmy(s) }, { t: '1년 더 미룬다', f: () => '입대를 1년 미뤘다.' }],
+  ch: () => [{ t: '지금 입대한다', f: s => startArmy(s) }, { t: '1년 더 미룬다', no: 1, f: () => '입대를 1년 미뤘다.' }],
 });
 E({
   id: 'army_force', fixed: true, cat: '병역', title: '입영 통지서',
@@ -847,7 +847,7 @@ E({
   text: () => `지인이 주말 행사 스태프 단기 알바를 소개해 줬다. 2주에 ${fmtWon(150e4)}.`,
   ch: () => [
     { t: '한다', f: s => '행사장에서 2주 동안 박스를 날랐다.' + fx(s, { money: 150e4, stress: 6 }) },
-    { t: '안 한다', f: () => '알바 제안을 거절했다.' },
+    { t: '안 한다', no: 1, f: () => '알바 제안을 거절했다.' },
   ],
 });
 E({
@@ -950,7 +950,7 @@ E({
       if (blind) { s.cd.blind = s.t + 36; d.blind = true; }
       return `${josa(n.name, '과와')} 밤늦게까지 이야기를 나눴다.` + (blind ? ` 헤어질 때 ${josa(n.name, '이가')} "너 요즘 만나는 사람 없지? 괜찮은 사람 있는데 소개해 줄까?" 하고 물었다.` : '') + fx(s, { stress: -6, money: -3e4, rep: 1 });
     } },
-    { t: d.kid ? '오늘은 못 간다고 한다' : '다음에 보자고 한다', f: s => { aff(s.people[d.id], -4); return `${s.people[d.id].name}에게 ${d.kid ? '오늘은 못 간다고' : '다음에 보자고'} 했다.`; } },
+    { t: d.kid ? '오늘은 못 간다고 한다' : '다음에 보자고 한다', no: 1, f: s => { aff(s.people[d.id], -4); return `${s.people[d.id].name}에게 ${d.kid ? '오늘은 못 간다고' : '다음에 보자고'} 했다.`; } },
   ],
 });
 E({
@@ -1009,7 +1009,7 @@ E({
     return [
       { t: '사귄다', f: s => { n.rel = '연인'; n.dateT = s.t; n.hidden = false; s.partner = n.id; aff(n, 12); n.contactT = s.t; milestone(s, `${age(s)}세에 ${josa(n.name, '과와')} 사귀기 시작했다.`); return `${n.name}의 고백을 받아 줬다. 오늘부터 1일이다.` + fx(s, { stress: -10 }); } },
       { t: '조금 더 알아 가고 싶다고 한다', f: s => { aff(n, 4); n.contactT = s.t; if (!d.old) n.rel = '지인'; return `${n.name}에게 아직은 잘 모르겠다고, 조금 더 알아 가고 싶다고 했다.`; } },
-      { t: '거절한다', f: s => { aff(n, d.old ? -15 : -5); return `${n.name}의 고백을 정중히 거절했다.` + (d.old ? ' 사이가 조금 어색해졌다.' : ''); } },
+      { t: '거절한다', no: 1, f: s => { aff(n, d.old ? -15 : -5); return `${n.name}의 고백을 정중히 거절했다.` + (d.old ? ' 사이가 조금 어색해졌다.' : ''); } },
     ];
   },
 });
@@ -1045,7 +1045,7 @@ E({
     if (d.kind === 'confess') return [
       { t: '사귄다', f: s => { n.rel = '연인'; n.dateT = s.t; n.hidden = false; s.partner = n.id; aff(n, 12); n.contactT = s.t; milestone(s, `${age(s)}세에 아이돌 ${josa(n.name, '과와')} 사귀기 시작했다.`); return `${n.name}의 고백을 받아 줬다. 오늘부터 1일이다. 당분간은 둘만의 비밀이다.` + fx(s, { stress: -10 }); } },
       { t: '조금 더 알아 가고 싶다고 한다', f: s => { aff(n, 4); n.contactT = s.t; return `${n.name}에게 아직은 잘 모르겠다고, 조금 더 알아 가고 싶다고 했다.`; } },
-      { t: '거절한다', f: s => { aff(n, -8); return `${n.name}의 고백을 정중히 거절했다. 다음에 마주치면 조금 어색할 것 같다.`; } },
+      { t: '거절한다', no: 1, f: s => { aff(n, -8); return `${n.name}의 고백을 정중히 거절했다. 다음에 마주치면 조금 어색할 것 같다.`; } },
     ];
     return [
       { t: '연락을 이어 간다', f: s => { n.aff = Math.max(n.aff, 62); n.contactT = s.t; return `${josa(n.name, '과와')} 매일 연락을 주고받기 시작했다. 묘한 기류가 흐른다.` + fx(s, { stress: -3 }); } },
@@ -1117,7 +1117,7 @@ E({
       delete s.people[n.id];
       return `${josa(n.name, '과와')} 만났지만 어색한 분위기로 끝났다. 다시 연락은 오지 않았다.` + fx(s, { stress: 2 });
     } };
-  }).concat([{ t: d.src === 'friend' ? '거절한다' : '이번엔 만나지 않는다', f: s => { meetClean(s, d, null); return d.src === 'friend' ? '소개팅은 사양했다.' : '이번엔 아무도 만나지 않았다.'; } }]),
+  }).concat([{ t: d.src === 'friend' ? '거절한다' : '이번엔 만나지 않는다', no: 1, f: s => { meetClean(s, d, null); return d.src === 'friend' ? '소개팅은 사양했다.' : '이번엔 아무도 만나지 않았다.'; } }]),
 });
 E({
   id: 'marriage', cd: 12, cat: '연애', title: '결혼 이야기',
@@ -1125,7 +1125,7 @@ E({
   text: s => `${josa(partner(s).name, '과와')} 만난 지 ${Math.floor((s.t - partner(s).dateT) / 12)}년. 결혼 이야기가 나왔다.`,
   ch: () => [
     { t: '결혼한다', h: `결혼식 ${fmtWon(2000e4)} · 결혼하면 두 사람의 재산을 합친다`, f: s => marryNow(s) },
-    { t: '아직은 아니다', f: s => { aff(partner(s), -6); return '결혼은 조금 더 생각해 보자고 했다.'; } },
+    { t: '아직은 아니다', no: 1, f: s => { aff(partner(s), -6); return '결혼은 조금 더 생각해 보자고 했다.'; } },
   ],
 });
 // 결혼: 연인을 배우자로, 재산을 합치고, 본가에 살면 신혼집을 구한다. wedding: 결혼식 비용
@@ -1197,7 +1197,7 @@ E({
         }
         return x + news;
       } },
-      { t: '결혼하지 않는다', f: s => {
+      { t: '결혼하지 않는다', no: 1, f: s => {
         breakUp(s, p, '');
         s.flags.oopsLeft = { id: p.id, t: s.t };
         // 아이는 상대가 키운다. 나는 매달 양육비를 보낸다 (자녀로 남는다)
@@ -1398,7 +1398,7 @@ E({
       const nm = actName(s, d.stage);
       return showResult(s, `${d.town} 축제`, log, log, liveStage({ k: 'solo', vn: 'fest', mic: d.stage !== 'player', place: `${d.town} 축제`, t: '고향 무대', g: nm, cn: typeof callName === 'function' ? callName(nm) : nm, mem: [[nm, '']], mi: 0, key: true, sc: 86, z: { fans: 1.6, perf: 0.8, q: 0.6, me: 1.2 } }));
     } },
-    { t: '정중히 거절한다', f: s => `고향 ${d.town}의 제안을 정중히 거절했다.` },
+    { t: '정중히 거절한다', no: 1, f: s => `고향 ${d.town}의 제안을 정중히 거절했다.` },
   ],
 });
 // 멤버 고향 무대 (v163): 우리 그룹 멤버의 고향 축제에서 섭외가 온다. 그룹 전체가 가고, 반응은 그 멤버에게 모인다
@@ -1425,7 +1425,7 @@ E({
       const P = G.k === 'band' ? [me(s)].concat(bandMembers(s, G.t)) : idolPpl(s, G.g), hf = Math.max(0, P.findIndex(p => p.id === x.id));
       return showResult(s, `${d.town} 축제`, log, log, homeGrpLive(s, G, `${d.town} 축제`, hf));
     } },
-    { t: '이번엔 거절한다', f: s => `${s.people[d.mid] ? s.people[d.mid].name + '의 ' : ''}고향 ${d.town}의 제안을 정중히 거절했다.` },
+    { t: '이번엔 거절한다', no: 1, f: s => `${s.people[d.mid] ? s.people[d.mid].name + '의 ' : ''}고향 ${d.town}의 제안을 정중히 거절했다.` },
   ],
 });
 // ───── v221: 사춘기 · 학원 친구 · 학창 시절 추억 ─────

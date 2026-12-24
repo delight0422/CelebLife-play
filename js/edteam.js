@@ -218,7 +218,7 @@ E({
   text: (s, d) => { const q = edWRows(s, edKey(s)).find(q => q.x.id === d.c); return q ? `회사가 맡을 편집자가 없는 「${q.x.n}」${jo(q.x.n, '을를')} 맡아 달라고 한다.\n\n${edCat(s, q)}\n지금 맡은 채널 ${edMine(s).map(q => `「${q.x.n}」`).join(' · ')}` : ''; },
   ch: (s, d) => { const n = edChN(s, d.c); return [
     { t: '맡는다', h: `${edMine(s).length + 1}명째 · 과중`, f: s => { const t = s.tracks.editor, k = edKey(s), r = s.w.P[d.c]; if (!k || !r || !r.yc) return ''; t.e3 = 1; r.ed = ['me', edOwn(s, 'me'), s.t]; edFix(s, k); return `「${n}」 편집도 맡았다.`; } },
-    { t: '거절한다', f: () => `「${n}」${jo(n, '을를')} 맡아 달라는 말을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `「${n}」${jo(n, '을를')} 맡아 달라는 말을 거절했다.` },
   ]; },
 });
 E({

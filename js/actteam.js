@@ -274,7 +274,7 @@ E({
     return [
       { t: '감정선 위주로 봐 준다', f: s => { up(3); bond(s, x, 7); return `${josa(x.name, '과와')} 감정선을 하나씩 짚어 나갔다.` + fx(s, { stress: 3 }); } },
       { t: '발성과 대사 호흡부터 잡는다', f: s => { up(3); bond(s, x, 2); const g = empRep(s, 'acttrainer', t, 1); return `${x.name}의 발성과 호흡을 잡아 주었다. (올해 실적 ${rvG(g)})` + fx(s, { stress: 3 }); } },
-      { t: '일정이 빠듯해 다음으로 미룬다', f: () => `${josa(x.name, '은는')} 아쉬운 얼굴로 돌아갔다.` },
+      { t: '일정이 빠듯해 다음으로 미룬다', no: 1, f: () => `${josa(x.name, '은는')} 아쉬운 얼굴로 돌아갔다.` },
     ];
   },
 });
@@ -299,7 +299,7 @@ E({
   ch: (s, d) => [
     { t: '짧게라도 핵심을 짚어 달라고 한다', f: s => { bond(s, s.people[d.id], 2); practice(s, me(s), 'acting', 1.2); return '짧지만 알찬 레슨이었다.' + fx(s, { stress: 2 }); } },
     { t: '혼자 대본을 더 파겠다고 한다', f: s => { practice(s, me(s), 'acting', 0.8); return '혼자 남아 대본을 끝까지 읽었다.' + fx(s, { stress: 1 }); } },
-    { t: '다음 레슨으로 미룬다', f: () => '레슨을 다음으로 미뤘다.' },
+    { t: '다음 레슨으로 미룬다', no: 1, f: () => '레슨을 다음으로 미뤘다.' },
   ],
 });
 // 백과사전 (ui.js dxBox — 배우 · 연기 트레이너)

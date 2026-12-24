@@ -440,7 +440,7 @@ E({
   ch: (s, d) => [
     { t: '광고라고 밝힌다', h: fmtWon(d.fee), f: s => { earn(s, d.fee, '라이브온 광고비'); return `${d.b} 광고 영상을 올렸다. '유료 광고 포함'이라고 적었다.`; } },
     { t: '밝히지 않는다', h: fmtWon(Math.round(d.fee * 1.5)), f: s => { earn(s, Math.round(d.fee * 1.5), '라이브온 광고비'); s.flags.backAd = true; return `${d.b} 제품을 직접 산 것처럼 영상에 넣었다.`; } },
-    { t: '거절한다', f: () => `${d.b}의 광고 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${d.b}의 광고 제안을 거절했다.` },
   ],
 });
 

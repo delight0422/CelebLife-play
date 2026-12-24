@@ -279,7 +279,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에서 전속 계약을 하자는 연락이 왔다!${age(s) < 19 ? ' 아역 배우로 시작한다.' : ''}` : `${AG[d.ag].n}에서 연락이 오지 않았다. 불합격이다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '정산 비율과 계약 기간을 협상할 수 있다', f: s => startNego(s, { kind: 'actor', ag: d.ag, agN: AG[d.ag].n, months: 48 + coLongC(AG[d.ag]), cut: AG[d.ag].cut, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 계약 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 계약 제안을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${AG[d.ag].n} 배우 오디션에 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 E({
@@ -315,7 +315,7 @@ E({
   cond: s => s.tracks.actor.st === 'active' && !s.tracks.actor.proj && !matRest(s),
   init(s, d) { d.ps = genProjects(s, s.tracks.actor.tier, U.int(2, 3), pvMeAg(s, 'actor') && pvV(s.tracks.actor, 'm')); },
   text: s => { const t = s.tracks.actor; return `오디션을 보러 오라는 작품이 들어왔다. 하나만 고를 수 있다.\n\n연기 ${lvi(me(s), 'acting')}레벨 · '${ACTOR_TIERS[t.tier]}' · 요즘 드라마 유행 '${s.trendTV.drama}'`; },
-  ch: (s, d) => projChoices(s, d.ps, () => {}).concat([{ t: '이번엔 다 넘긴다', f: () => '들어온 작품을 모두 거절했다.' }]),
+  ch: (s, d) => projChoices(s, d.ps, () => {}).concat([{ t: '이번엔 다 넘긴다', no: 1, f: () => '들어온 작품을 모두 거절했다.' }]),
 });
 // 드라마·영화 오디션 (직업이 없을 때 · 배우 창의 지원 — game.js AA_OWN): 배우가 아니어도 연기를 할 줄 알면 직접 지원한다. 붙으면 배우 일이 시작된다
 ACT_APPLY.push({
@@ -330,14 +330,14 @@ E({
   init(s, d) { d.ps = genProjects(s, trackOn(s, 'actor') ? s.tracks.actor.tier : 0, 3); },
   text: s => `지금 배우를 뽑고 있는 작품들이다. 하나에 지원할 수 있다.\n\n연기 ${lvi(me(s), 'acting')}레벨 · 요즘 드라마 유행 '${s.trendTV.drama}'`,
   // 붙었을 때 아직 배우가 아니면 배우 일을 시작한다 (음악 소속사가 있으면 그 회사를 통해서)
-  ch: (s, d) => projChoices(s, d.ps, s => { if (!trackOn(s, 'actor')) startActor(s, musicAgOf(s) ? { ag: musicAgOf(s), via: 'music' } : {}); }).map(c => trackOn(s, 'actor') ? c : Object.assign(c, { nj: 'actor' })).concat([{ t: '그만둔다', f: () => '이번엔 지원하지 않기로 했다.' }]),
+  ch: (s, d) => projChoices(s, d.ps, s => { if (!trackOn(s, 'actor')) startActor(s, musicAgOf(s) ? { ag: musicAgOf(s), via: 'music' } : {}); }).map(c => trackOn(s, 'actor') ? c : Object.assign(c, { nj: 'actor' })).concat([{ t: '그만둔다', no: 1, f: () => '이번엔 지원하지 않기로 했다.' }]),
 });
 INBOX.cast_offer = {
   ic: '🎬',
   text: (s, m) => { const pj = m.d.pj; return `${m.from}${typeof wcoCoTag === 'function' ? wcoCoTag(s, m.from, 1) : ''}에서 ${pjKn(pj)} 「${pj.title}」 ${ROLE_N[pj.ri]}${pj.teacher ? " (교사)" : ""} 역할을 제안했다. 오디션 없이 바로 들어간다.\n\n${pj.genre}${pj.ot ? ' · 극장 없이 OTT 공개' : ''} · 출연료 약 ${pjPayH(Math.round(pj.fee * (1 - (s.tracks.actor.cut || 0))), PJ_TYPES[pj.tk].months)} · 촬영 ${PJ_TYPES[pj.tk].months}개월 · ${PJ_TYPES[pj.tk].mv ? '콘티' : '대본'} ${grade5(me(s), pj.q, 'q', 'acting')}`; },
   ch: (s, m) => [
     { t: '수락한다', ok: s => trackOn(s, 'actor') && !s.tracks.actor.proj && (typeof mktVFree !== 'function' || mktVFree(s, m.d.pj)), h: !trackOn(s, 'actor') ? '지금은 배우 일을 하고 있지 않다' : s.tracks.actor.proj ? '지금 다른 작품을 찍고 있다' : typeof mktVFree === 'function' && !mktVFree(s, m.d.pj) ? '그 배역은 이미 다른 배우가 맡았다' : '', f: s => startProject(s, m.d.pj) },
-    { t: '거절한다', f: () => `${m.from}의 배역 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 배역 제안을 거절했다.` },
   ],
 };
 // v350: 배우 결과 점수에서 운만 뺀 값 (결과 창 actor_res와 같은 식 — 편성 · 개봉 심사의 기대 점수 market.js mktVMyEst도 이것). promo: 홍보 예능 (없으면 공개 대기 줄에서)
@@ -486,7 +486,7 @@ E({
       s.fans.kr += gain;
       return `${d.bc} 「${d.show}」에 나가 ${josa(`「${d.title}」`, '을를')} 홍보했다. ${good ? '입담이 터져 클립이 퍼졌다. 작품에 관심이 쏠렸다.' : '무난하게 마쳤다.'}` + fx(s, { fkr: gain, stress: 2 }) + varLearn(s, good);
     } },
-    { t: '이번엔 나가지 않는다', f: () => `「${d.title}」 홍보 예능 섭외를 거절했다.` },
+    { t: '이번엔 나가지 않는다', no: 1, f: () => `「${d.title}」 홍보 예능 섭외를 거절했다.` },
   ],
 });
 // 연말 연기대상: 그해 가장 좋았던 작품 점수로 정한다
@@ -542,7 +542,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n} ${josa(trPos('acting', ldHireN(s, 'acttrainer', d)), '으로')} 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}\n\n일정에 '연기 레슨'을 넣으면 ${AG[d.ag].kind === 'music' ? '연기를 배우는 가수들을' : '연습생과 신인 배우들을'} 가르친다.` : `${AG[d.ag].n} 연기 트레이너 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'acttrainer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '연기 트레이너 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '연기 트레이너 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 연기 트레이너 채용에 떨어졌다.` }],
 });
 function startActTrainer(s, d) {
@@ -787,8 +787,8 @@ E({
   text: (s, d) => `${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 ${d.sh.fixed ? '고정 멤버' : '게스트'} 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${lvi(me(s), 'variety')}레벨`,
   html: (s, d) => d.sh.fixed ? varFixBox(s, d.sh, `요즘 예능 유행 '${s.trendTV.show}' · 예능 ${lvi(me(s), 'variety')}레벨`) : '',
   ch: (s, d) => d.sh.fixed
-    ? [Object.assign(showChoice(s, d.sh), { t: '📌 고정 멤버로 합류한다' }), { t: '거절한다', f: () => `「${d.sh.title}」 고정 멤버 섭외를 거절했다.` }]
-    : [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
+    ? [Object.assign(showChoice(s, d.sh), { t: '📌 고정 멤버로 합류한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 고정 멤버 섭외를 거절했다.` }]
+    : [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
 });
 // 예능 출연 신청 (직업이 없을 때 · 예능인 창의 지원 — game.js AA_OWN): 예능인이 아니어도 게스트로 나가 본다. 몇 번 재밌게 나오면 예능 쪽에서 연락이 온다
 // 예능에 나가서 잘한 적(재밌게 나온 회차, 아이돌 스케줄 예능에서 크게 웃긴 적)이 있어야 신청할 수 있다 (피드백 17)
@@ -804,7 +804,7 @@ E({
   id: 'var_guest', cat: '지원', title: '예능 출연 신청', tag: 'career',
   init(s, d) { const tier = trackOn(s, 'variety') ? s.tracks.variety.tier : 0; d.ss = []; for (let i = 0; i < 3; i++) d.ss.push(genShow(s, tier, false, d.ss.map(x => x.eid).filter(Boolean))); },
   text: s => `게스트를 찾는 예능들이다. 하나에 나갈 수 있다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') + '레벨' : '못 함'}`,
-  ch: (s, d) => d.ss.map(sh => showChoice(s, sh)).concat([{ t: '그만둔다', f: () => '이번엔 신청하지 않았다.' }]),
+  ch: (s, d) => d.ss.map(sh => showChoice(s, sh)).concat([{ t: '그만둔다', no: 1, f: () => '이번엔 신청하지 않았다.' }]),
 });
 // 게스트로 몇 번 재밌게 나오면 고정 자리 제안이 온다 (예능인이 아니면 이때 예능인이 된다)
 INBOX.var_fixed = {
@@ -812,7 +812,7 @@ INBOX.var_fixed = {
   text: (s, m) => `${m.d.sh.bc} 「${m.d.sh.title}」(${m.d.sh.genre})에서 고정 멤버로 함께하자는 연락이 왔다. 매달 출연료 ${fmtWon(m.d.sh.fee)}.`,
   ch: (s, m) => [
     { t: '📌 고정 멤버로 합류한다', nj: 'variety', ok: s => !(trackOn(s, 'variety') && s.tracks.variety.shows.length >= 3), h: trackOn(s, 'variety') && s.tracks.variety.shows.length >= 3 ? '고정 프로그램이 이미 세 개다' : '', f: s => { if (!trackOn(s, 'variety')) { startVariety(s); askStageName(s, 'variety'); } return doShow(s, Object.assign({}, m.d.sh, { fixed: true, p: Math.max(m.d.sh.p, 0.5) })); } },
-    { t: '거절한다', f: () => `「${m.d.sh.title}」 고정 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `「${m.d.sh.title}」 고정 제안을 거절했다.` },
   ],
 };
 E({
@@ -1005,7 +1005,7 @@ E({
     if (d.change) { const t = s.tracks.youtube; t.cat = c; t.catT = s.t + 12; t.subs = Math.round(t.subs * 0.9); return `채널 컨셉을 '${c}'${josa(c, '으로').slice(c.length)} 바꿨다. 예전 구독자 일부가 떠났다.`; }
     if (d.mode === 'vt') { s.tracks.youtube.cat = c; fireEvent(s, s.tracks.youtube.corp ? 'yt_debut' : 'yt_tgt', { mode: 'vt' }); return ''; }
     fireEvent(s, 'yt_tgt', { mode: 'yt', cat: c }); return '';
-  } }; }).concat(d.mode === 'vt' && !d.change ? [] : [{ t: '역시 그만둔다', f: () => '' }]),
+  } }; }).concat(d.mode === 'vt' && !d.change ? [] : [{ t: '역시 그만둔다', no: 1, f: () => '' }]),
 });
 // v207: 방송 타겟 — 국내 · 일본 · 해외(영어권). 회사 소속 버튜버는 회사가 정한다
 // v250: 외국 타겟은 그 나라 말 특기가 있기만 하면 고를 수 있다 (예전에는 40레벨부터, 사용자 결정 "본인이 외국어 특기가 있으면 가능하도록")
@@ -1022,7 +1022,7 @@ E({
   ch: (s, d) => Object.entries(YT_TGT).filter(([k]) => !d.change || k !== ytMk(s.tracks.youtube)).map(([k, T]) => { const w = ytTgtWhy(s, k); return { t: T.n, ok: () => !w, h: w || (T.sk ? `${SKILLS[T.sk].n} ${lvi(me(s), T.sk)}레벨${ytTgtWeak(s, k) ? ' · 아직 말이 서툴러 국내보다 덜 모인다' : ''}` : ''), f: s => {
     if (d.change) { const t = s.tracks.youtube; t.tgt = k; t.jp = k === 'jp'; t.tgtT = s.t + 12; t.subs = Math.round(t.subs * 0.8); return `방송 타겟을 ${josa(T.n, '으로')} 바꿨다. 예전 시청자 일부가 떠났다.`; }
     fireEvent(s, 'yt_debut', { mode: d.mode, cat: d.cat, tgt: k }); return '';
-  } }; }).concat(d.change ? [{ t: '그만둔다', f: () => '' }] : d.mode === 'vt' ? [] : [{ t: '역시 그만둔다', f: () => '' }]),
+  } }; }).concat(d.change ? [{ t: '그만둔다', no: 1, f: () => '' }] : d.mode === 'vt' ? [] : [{ t: '역시 그만둔다', no: 1, f: () => '' }]),
 });
 // 채널 이름(버튜버는 RP 이름과 애칭까지) 정하고 첫 영상·첫 방송
 E({
@@ -1237,7 +1237,7 @@ E({
   text: (s, d) => d.pass ? `${d.co} 편집팀에 ${ldAs(ldHireN(s, 'editor', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${d.co} 편집팀 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'editor', agN: d.co, mcn: d.mcn || null, tier: d.tier, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '입사 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.co} 편집팀 채용에 떨어졌다.` }],
 });
 NEGO.editor = empNego('editor', (s, d) => {
@@ -1270,7 +1270,7 @@ E({
     });
   },
   text: (s, d) => `편집 일감이 ${d.js.length === 1 ? '하나' : '두 개'} 들어왔다. ${d.js.length === 1 ? '맡을지 정하자.' : '하나를 맡을 수 있다.'}\n\n영상 편집 ${lvi(me(s), 'edit')}레벨 · 업계 평판 ${Math.round(s.tracks.editor.rep)}`,
-  ch: (s, d) => d.js.map(j => ({ t: `${j.reg ? '단골 · ' : ''}${j.who} · ${j.n}`, h: `편집비 ${fmtWon(j.fee)} · ${j.m}개월 · 난이도 ${editDiffWord(s, j.dem)} · 평판 영향 ${j.rw >= 1.5 ? '큼' : j.rw >= 0.9 ? '보통' : '작음'}`, f: s => { fireEvent(s, 'edit_way', { j }); return ''; } })).concat([{ t: '이번엔 둘 다 넘긴다', f: () => '들어온 일감을 모두 거절했다.' }]),
+  ch: (s, d) => d.js.map(j => ({ t: `${j.reg ? '단골 · ' : ''}${j.who} · ${j.n}`, h: `편집비 ${fmtWon(j.fee)} · ${j.m}개월 · 난이도 ${editDiffWord(s, j.dem)} · 평판 영향 ${j.rw >= 1.5 ? '큼' : j.rw >= 0.9 ? '보통' : '작음'}`, f: s => { fireEvent(s, 'edit_way', { j }); return ''; } })).concat([{ t: '이번엔 둘 다 넘긴다', no: 1, f: () => '들어온 일감을 모두 거절했다.' }]),
 });
 E({
   id: 'edit_way', cat: '편집 일감', title: '작업 방식', tag: 'career',
@@ -1361,7 +1361,7 @@ E({
   init(s, d) { d.cs = [3.4, 4.4, 5.4].map(sz => { const cr = makeCreator(s, sz); return { cr, pay: dedPay(cr.subs), p: audP(dedScore(s), dedThr(cr.subs)) }; }); },
   text: s => `전담 편집자를 찾는 방송인들이 있다. 한 명에게 지원할 수 있다.\n\n영상 편집 ${lvi(me(s), 'edit')}레벨`,
   //   v322: 지원하지 않은 방송인은 세계로 (npc.js wCrBack)
-  ch: (s, d) => d.cs.map(x => ({ t: `${creatorName(s, x.cr)} 「${x.cr.ch}」`, tr: (x.cr.vt ? '버튜버' : '캠튜버') === s.trendTV.yt, h: `${x.cr.cat} · 구독자 ${fmtFans(x.cr.subs)} · 월급 ${fmtWon(x.pay)} · 합격 가능성 ${fmtPct(x.p)}`, f: s => { queueEv(s, 'ded_res', 1, x); dedBack(s, d.cs.filter(y => y !== x).map(y => y.cr)); return `${creatorName(s, x.cr)}의 전담 편집자 자리에 지원했다.`; } })).concat([{ t: '그만둔다', f: () => { dedBack(s, d.cs.map(y => y.cr)); return '이번엔 지원하지 않기로 했다.'; } }]),
+  ch: (s, d) => d.cs.map(x => ({ t: `${creatorName(s, x.cr)} 「${x.cr.ch}」`, tr: (x.cr.vt ? '버튜버' : '캠튜버') === s.trendTV.yt, h: `${x.cr.cat} · 구독자 ${fmtFans(x.cr.subs)} · 월급 ${fmtWon(x.pay)} · 합격 가능성 ${fmtPct(x.p)}`, f: s => { queueEv(s, 'ded_res', 1, x); dedBack(s, d.cs.filter(y => y !== x).map(y => y.cr)); return `${creatorName(s, x.cr)}의 전담 편집자 자리에 지원했다.`; } })).concat([{ t: '그만둔다', no: 1, f: () => { dedBack(s, d.cs.map(y => y.cr)); return '이번엔 지원하지 않기로 했다.'; } }]),
 });
 E({
   id: 'ded_res', cat: '채용', title: '전담 편집자 결과', tag: 'career',
@@ -1369,7 +1369,7 @@ E({
   text: (s, d) => d.pass ? `${creatorName(s, d.cr)}에게서 함께하자는 연락이 왔다! 월급 ${fmtWon(d.pay)}, 1년 계약이다.` : `${josa(creatorName(s, d.cr), "은는")} 다른 편집자를 골랐다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약한다', nj: 'editor', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => startDed(s, d.cr, d.pay) },
-    { t: '거절한다', f: () => { dedBack(s, [d.cr]); return '전담 편집 제안을 거절했다.'; } },
+    { t: '거절한다', no: 1, f: () => { dedBack(s, [d.cr]); return '전담 편집 제안을 거절했다.'; } },
   ] : [{ t: '확인', f: () => { const r = `${creatorName(s, d.cr)}의 전담 편집자 자리에 떨어졌다.`; dedBack(s, [d.cr]); return r; } }],
 });
 // 프리랜서로 맡은 스트리머 영상이 마음에 들면, 그 스트리머가 전담을 제안하기도 한다 (메시지함)
@@ -1383,7 +1383,7 @@ INBOX.ded_offer = {
   text: (s, m) => `지난번에 영상을 맡겼던 ${josa(creatorName(s, m.d.cr), "이가")} 아예 전담 편집자가 되어 달라고 한다. 채널 「${m.d.cr.ch}」 · ${m.d.cr.cat} · 구독자 ${fmtFans(m.d.cr.subs)}.\n\n월급 ${fmtWon(m.d.pay)} · 1년 계약`,
   ch: (s, m) => [
     { t: '계약한다', ok: s => !agencyContract(s) && trackOn(s, 'editor'), h: !trackOn(s, 'editor') ? '지금은 편집 일을 하고 있지 않다' : agencyContract(s) ? contractWhy(s) : '', f: s => startDed(s, m.d.cr, m.d.pay) },
-    { t: '거절한다', f: () => { dedBack(s, [m.d.cr]); return '전담 편집 제안을 거절했다.'; } },
+    { t: '거절한다', no: 1, f: () => { dedBack(s, [m.d.cr]); return '전담 편집 제안을 거절했다.'; } },
   ],
 };
 // 1년마다 재계약: 채널 크기에 맞춰 월급을 다시 정한다
@@ -1525,7 +1525,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에서 계약하자는 연락이 왔다!` : `${AG[d.ag].n}에서 연락이 오지 않았다. 불합격이다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '정산 비율과 계약 기간을 협상할 수 있다', f: s => startNego(s, { kind: 'model', ag: d.ag, agN: AG[d.ag].n, months: 36 + coLongC(AG[d.ag]), cut: AG[d.ag].cut, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 계약 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 계약 제안을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${AG[d.ag].n} 모델 오디션에 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 E({
@@ -1575,7 +1575,7 @@ E({
     // 결과는 결과창으로 (등급이 오르면 같이 쓴다)
     const x = `${j.brand} ${josa(j.n, '을를')} 했다. ${how}` + fxt, upT = up ? `이제 '${MODEL_TIERS[t.tier]}' 소리를 듣는다.` : '';
     return showResult(s, `${j.brand} ${j.n}`, x + (upT ? `\n\n${upT}` : ''), x + (upT ? ` ${upT}` : ''), live);
-  } })).concat([{ t: '이번엔 넘긴다', f: () => '들어온 일감을 모두 거절했다.' }]),
+  } })).concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 일감을 모두 거절했다.' }]),
 });
 
 // ════════ 브랜드 광고 ════════
@@ -1635,7 +1635,7 @@ INBOX.brand_offer = {
   text: (s, m) => { const b = BRAND_BY[m.d.id]; return `${b.n}(${b.cat})에서 광고 모델을 맡아 달라는 제안이 왔다. 원하는 이미지는 '${b.img}'.\n\n모델료 ${fmtWon(m.d.fee)} · 계약 ${yrs(m.d.months)} · 계약하는 동안 다른 ${b.cat} 광고는 못 한다`; },
   ch: (s, m) => { const b = BRAND_BY[m.d.id], taken = brandCats(s).includes(b.cat); return [
     { t: '계약한다', ok: s => !brandCats(s).includes(b.cat), h: taken ? `이미 다른 ${b.cat} 광고를 하고 있다` : '', f: s => { (s.brands = s.brands || []).push({ id: b.id, end: s.t + m.d.months, fee: m.d.fee }); earn(s, m.d.fee, '광고 모델료'); addWork(s, { type: '광고', pay: m.d.fee, title: `${b.n} ${b.cat} 광고`, sc: 60 + b.v * 5, note: `${yrs(m.d.months)} 계약` }); if (!s.flags.firstCF) { s.flags.firstCF = true; milestone(s, `${age(s)}세에 처음으로 ${b.n} 광고 모델이 되었다.`); } return `${b.n} 광고 모델이 되었다. (모델료 ${fmtWon(m.d.fee)})` + fx(s, { pop: 2 + b.v, fkr: Math.round(totalFans(s) * 0.01) }); } },
-    { t: '거절한다', f: () => `${b.n}의 광고 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${b.n}의 광고 제안을 거절했다.` },
   ]; },
 };
 // 계약이 끝난 광고는 조용히 기록만 남기고 정리한다 (매달 확인)

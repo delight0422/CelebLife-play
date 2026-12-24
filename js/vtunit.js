@@ -80,7 +80,7 @@ function vuOpenCo(s, t, half) {
   npcSeeded(`${s.w.id}:vu:co:${M}`, () => {
     for (const d in D) {
       const on = vuUnit(s, D[d], 'co', half, () => cpWhoG(s, t, 'vidol', d)); if (!on) continue; if (!cpAuto(s, t, 'vidol', d)) { ask = 1; for (const X of D[d]) X.H.cp.hold = M; continue; } if (on < 2) continue;
-      const n = D[d].reduce((a, X) => a + cpCnt(X.H.cp, X.H.cp.L, cpHf(M) + 6, 6), 0), C = coCeo(t, 'vidol'), x = dvHd(s, t, 'vidol', d); addLog(s, `${josa(C || !x ? 'CEO' : `${dvBy(t, 'vidol', d).n} ${x.name} 본부장`, '이가')} ${cpHn(cpHf(M) + 6)} 활동 계획을 정했다 (기수 ${D[d].length} · 단체곡 ${n}곡).`, 'career');
+      const n = D[d].reduce((a, X) => a + cpCnt(X.H.cp, X.H.cp.L, cpHf(M) + 6, 6), 0), C = coCeo(t, 'vidol'), x = dvHd(s, t, 'vidol', d); addLog(s, `${josa(C || !x ? 'CEO' : `${dvBy(t, 'vidol', d).n} ${x.name} 본부장`, '이가')} ${cpHn(cpHf(M) + 6)} 활동 계획을 정했다 (기수 ${D[d].length} · 단체곡 ${n}곡).`, 'career', 'vidol');
     }
     const rel = A.filter(X => X.H.alb && X.H.alb.rel <= s.t); for (const X of A) if (rel.includes(X)) vuRel(s, X, rel.filter(Y => vuDv(s, Y) === vuDv(s, X)).length); for (const X of A) if (!X.H.alb && cpDue(s, X.H)) vuGo(s, X);
   });
@@ -111,20 +111,20 @@ E({
   text: (s, d) => `'${d.c}' 컨셉의 곡을 받았다. 한 곡을 고르면 석 달 뒤에 나온다.\n\n함께 부를 멤버 ${d.L}명 · 구독자 ${fmtFans(d.b)}\n제작비 ${fmtWon(d.co)} · 자본금 ${fmtWon(coM(coT(s), 'vidol'))}`,
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), [['ti', '제목'], ['by', '작곡'], ['lv', '작곡 실력'], ['q', '완성도'], ['pr', '곡값']], '이 곡으로 한다'); },
   ch: (s, d) => d.D.map(z => { const r = s.w.P[z.cid], L = s.people[z.cid] ? lv(s.people[z.cid], 'compose') : r && r.sk && r.sk.compose ? r.sk.compose[0] : 0, g = grade5(coViewer(s, 'anr', 'compose', 'vidol'), z.q, 'q', 'compose'); return { row: { ti: [z.ti, z.ti], by: [z.by, z.by], lv: [L, Math.floor(L)], q: [GRADE_W.q.indexOf(g), g], pr: [z.price, fmtWon(z.price)] }, t: `「${z.ti}」 · ${z.by}`, h: `${g} · ${fmtWon(z.price)}`, ok: s => coM(coT(s), 'vidol') >= z.price + d.co, f: s => { const X = vuX(s, d.key); return X && vuTake(s, X, z, d.co, d.r) ? `${d.n} 단체곡으로 ${z.by}의 「${z.ti}」${josa(z.ti, '을를').slice(z.ti.length)} 골랐다. 석 달 뒤에 나온다. (곡값과 제작비 ${fmtWon(z.price + d.co)})` : ''; } }; })
-    .concat([{ t: '한 달 미룬다', f: s => { const X = vuX(s, d.key); if (X) cpLate(s, X.H, 1); return `${d.n} 단체곡 준비를 한 달 미뤘다.`; } }]),
+    .concat([{ t: '한 달 미룬다', no: 1, f: s => { const X = vuX(s, d.key); if (X) cpLate(s, X.H, 1); return `${d.n} 단체곡 준비를 한 달 미뤘다.`; } }]),
 });
 
 // ── ⑤ 발매: 성적 · 멤버마다 느는 구독자 · 차트. n 이달 같은 본부에서 나온 단체곡 수 ──
 function vuScore(s, X, q, sum) { const V = VU.sc, P = X.P; return U.clamp(songTop(V[0] * P.reduce((a, x) => a + lv(x, 'vocal'), 0) / P.length + V[1] * q + V[2] * Math.log10(1 + sum) + V[3] + U.normal(0, V[4])), 0, 100); }
 function vuRel(s, X, n) {
-  const H = X.H, A = H.alb, p = H.cp; if (X.few) { delete H.alb; if (p.L[0] && p.L[0].lk) p.L.shift(); vuEmpty(s, X); if (X.f) addLog(s, `「${X.n}」 단체곡 「${A.ti}」는 함께 부를 멤버가 모자라 나오지 못했다.`, 'career'); return; } // 들인 돈은 돌려받지 못한다
+  const H = X.H, A = H.alb, p = H.cp; if (X.few) { delete H.alb; if (p.L[0] && p.L[0].lk) p.L.shift(); vuEmpty(s, X); if (X.f) addLog(s, `「${X.n}」 단체곡 「${A.ti}」는 함께 부를 멤버가 모자라 나오지 못했다.`, 'career', 'vidol'); return; } // 들인 돈은 돌려받지 못한다
   const sum = X.fans, sc = vuScore(s, X, A.q, sum), G = VU.gain, m = 1 - cpLoss(Math.max(1, n)), B = X.L.map(z => z.b), g = B.map(b => Math.max(0, Math.min(Math.round(b * G[3] + G[4]), Math.round((Math.max(0, fanGainRaw(sc, b, 0.5)) * G[0] + (sum - b) * U.fl(G[1], G[2])) * m))));
   { const cap = vuCap(X.f ? null : wcoSlot(X.k).o); g.forEach((x, i) => { g[i] = Math.max(0, Math.min(x, cap - B[i])); }); } const tot = g.reduce((a, b) => a + b, 0); // 회사 소속 버튜버의 구독자 상한 (vidol.js VI_CAP)
   X.L.forEach((z, i) => { const v = Math.round(B[i] + g[i]); if (z.me) { X.o.subs = v; X.o.peak = Math.max(X.o.peak || 0, v); } else if (X.f) { z.x.co.subs = v; z.x.co.peak = Math.max(z.x.co.peak || 0, v); } else if (X.me) z.x.vi.subs = v; else { z.r.sb = v; const x = s.people[z.r.id]; if (x && x.vi && !x.vi.gone) x.vi.subs = v; } });
   const D = { y: calY(s), m: calM(s) + 1, t: A.ti, c: A.c, sc: Math.round(sc), by: A.by }; let ck = null; cRunAdd(H, A.c); delete H.alb;
   if (X.f || X.me) { ck = sChartStart(s, { k: 'vunit', title: A.ti, who: X.f ? X.n : '단체곡', wl: X.f ? `${coFName(X.t, X.f)} 버츄얼 아이돌` : `${X.ag} 버츄얼 아이돌`, nm: X.f ? X.n : X.ag, sc, fans: sum, tier: vuTier(s, X), x: X.f ? { vg: X.id } : null }); D.pk = ck.peak || 0; D.id = ck.e.id; } else D.id = vuChart(s, X, A, sc, sum);
   (H.disc = H.disc || []).push(D); if (H.disc.length > VU.keep) H.disc.shift(); cpDone(s, H, 'ds', albSz('ds').rest[0]); sgMem(s, A.cid, X.f ? coFName(X.t, X.f) : X.ag, 1);
-  if (X.f) { const t = X.t; X.g.f.kr = coVSubs(s, X.g); X.g.peakF = Math.max(X.g.peakF || 0, X.g.f.kr); const rp = VU.rep.find(e => sc >= e[0]); if (rp) coVRep(s, t, rp[1]); vuPay(s, X.id, coWkRev(ck.peak)); if (cpAuto(s, t, X.f, vuDv(s, X))) addLog(s, `「${X.n}」 단체곡 「${A.ti}」${josa(A.ti, '을를').slice(A.ti.length)} 냈다. ${chartText1(ck.peak)}${viSubTxt(tot)}.`, 'career'); else queueEv(s, 'vu_res', 0, { n: X.n, ti: A.ti, by: A.by, c: A.c, pk: ck.peak, tot, W: X.L.map((z, i) => [coVName(z.x), B[i], g[i]]) }, true); }
+  if (X.f) { const t = X.t; X.g.f.kr = coVSubs(s, X.g); X.g.peakF = Math.max(X.g.peakF || 0, X.g.f.kr); const rp = VU.rep.find(e => sc >= e[0]); if (rp) coVRep(s, t, rp[1]); vuPay(s, X.id, coWkRev(ck.peak)); if (cpAuto(s, t, X.f, vuDv(s, X))) addLog(s, `「${X.n}」 단체곡 「${A.ti}」${josa(A.ti, '을를').slice(A.ti.length)} 냈다. ${chartText1(ck.peak)}${viSubTxt(tot)}.`, 'career', 'vidol'); else queueEv(s, 'vu_res', 0, { n: X.n, ti: A.ti, by: A.by, c: A.c, pk: ck.peak, tot, W: X.L.map((z, i) => [coVName(z.x), B[i], g[i]]) }, true); }
   else if (X.me) queueEv(s, 'vi_unit', 0, { vu: { ti: A.ti, c: A.c, sc, pk: ck.peak, ck: ck.e.id, gain: g[0], ids: X.L.slice(1).map(z => z.x.id) } }, true);
 }
 // 업계 기수의 곡: 음원 차트 한 줄 (market.js mktPw가 읽는 모양 — 플레이어의 단체곡 (music.js sChartStart · chartWkPw)과 같은 셈)

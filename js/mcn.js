@@ -133,7 +133,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에서 함께하자는 연락이 왔다. 채널과 구독자는 그대로이고, 광고 연결·편집·기획·굿즈·행사를 도와준다.` : `${AG[d.ag].n}에서 아직은 함께하기 어렵다는 답이 왔다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', f: s => mcnNego(s, AG[d.ag]) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 제안을 거절했다.` },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 가입 신청이 받아들여지지 않았다.` }],
 });
 NEGO.mcn = {
@@ -178,7 +178,7 @@ INBOX.mcn_offer = {
   text: (s, m) => { const ag = AG[m.d.ag]; return `${ag.n}(${TIER_N[mcnTierOf(s, ag.id)]} MCN)에서 「${s.tracks.youtube.ch}」 채널을 함께 키워 보자는 제안이 왔다. 채널과 구독자는 그대로이고, 광고·편집·기획·굿즈·행사를 도와준다.\n\nMCN 몫 ${pctN(m.d.cut)} (가입 신청보다 낮다)`; },
   ch: (s, m) => { const ag = AG[m.d.ag]; return [
     { t: '계약서를 받아 본다', ok: s => !mcnBlock(s), h: mcnBlock(s), f: s => mcnNego(s, ag, { cut: m.d.cut }) },
-    { t: '거절한다', f: () => `${ag.n}의 영입 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${ag.n}의 영입 제안을 거절했다.` },
   ]; },
 };
 

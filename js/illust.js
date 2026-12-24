@@ -107,7 +107,7 @@ E({
   init(s, d) { if (!d.js) d.js = ilOffers(s, s.tracks.illust); },
   text: s => `그림 의뢰가 들어왔다. 하나를 맡을 수 있다.\n\n'${IL_TIERS[s.tracks.illust.tier]}' · 그림 ${lvi(me(s), 'art')}레벨 · 팔로워 ${fmtFans(s.tracks.illust.fol)}`,
   ch: (s, d) => d.js.map(x => { const j = IL_JOBS.find(y => y.id === x.id); return { t: `${IL_IC[j.id] || ''} ${j.n}`, h: `${x.who} · ${x.fee ? fmtWon(x.fee) : '판매 수익'} · 분야 숙련도 ${gauge(aniMGet(s, 'ilm', j.id))} · 잘 나올 가능성 ${fmtPct(x.p)}`, f: s => ilDoJob(s, j, x) }; })
-    .concat([{ t: '이번엔 넘긴다', f: () => '들어온 의뢰를 모두 거절했다.' }]),
+    .concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 의뢰를 모두 거절했다.' }]),
 });
 function ilDoJob(s, j, x, quiet) {
   const t = s.tracks.illust, p = me(s), good = U.chance(x.p), big = bigRoll(good, x.p);

@@ -295,7 +295,9 @@ function ccDragInit(list, pl, preview, done) {
   if (!list) return;
   let D = null;
   const scrollBox = () => { let el = list; while (el && el !== document.body) { const o = getComputedStyle(el).overflowY; if (/auto|scroll/.test(o) && el.scrollHeight > el.clientHeight + 1) return el; el = el.parentElement; } return null; };
-  const at = y => { const yy = y - list.getBoundingClientRect().top + list.scrollTop; for (let i = 0; i < D.R.length; i++) { const [t0, h] = D.R[i]; if (yy < t0 + h) return i; } return D.R.length - 1; };
+  // 큰 화면에서는 창이 커져 있어 (style.css --wk) 스크롤한 길이도 화면에 보이는 길이로 바꿔 센다
+  const scr = () => list.scrollTop * (list.offsetHeight ? list.getBoundingClientRect().height / list.offsetHeight : 1);
+  const at = y => { const yy = y - list.getBoundingClientRect().top + scr(); for (let i = 0; i < D.R.length; i++) { const [t0, h] = D.R[i]; if (yy < t0 + h) return i; } return D.R.length - 1; };
   const show = () => { const b = at(D.y); if (b === D.b) return; D.b = b; D.res = ccMove(D.set0, pl.hl, D.a, b); const set = D.res || D.set0, di = D.res ? set.findIndex((c, i) => c === D.set0[D.a] && (D.set0[D.a] !== 't' || i === b)) : D.a; preview(set, di); list.querySelectorAll('.cc-it').forEach(li => li.classList.toggle('bad', !D.res && +li.dataset.i === b)); };
   const tick = () => { if (!D) return; const sc = D.sc; if (sc) { const r = sc.getBoundingClientRect(), top = Math.max(r.top, 0), bot = Math.min(r.bottom, window.innerHeight); let v = 0; if (D.y < top + 44) v = -Math.ceil((top + 44 - D.y) / 4); else if (D.y > bot - 44) v = Math.ceil((D.y - (bot - 44)) / 4); if (v) { sc.scrollTop += v; show(); } } D.raf = requestAnimationFrame(tick); };
   const move = e => { if (!D || e.pointerId !== D.id) return; e.preventDefault(); D.y = e.clientY; show(); };
@@ -311,7 +313,7 @@ function ccDragInit(list, pl, preview, done) {
     const hd = e.target.closest('.cc-drag'), li = hd && hd.closest('.cc-it'); if (!li || D || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     const lt = list.getBoundingClientRect().top, a = +li.dataset.i;
-    D = { id: e.pointerId, a, b: a, y: e.clientY, set0: pl.set.slice(), res: pl.set.slice(), sc: scrollBox(), R: [...list.querySelectorAll('.cc-it')].map(x => { const r = x.getBoundingClientRect(); return [r.top - lt + list.scrollTop, r.height]; }) };
+    D = { id: e.pointerId, a, b: a, y: e.clientY, set0: pl.set.slice(), res: pl.set.slice(), sc: scrollBox(), R: [...list.querySelectorAll('.cc-it')].map(x => { const r = x.getBoundingClientRect(); return [r.top - lt + scr(), r.height]; }) };
     list.classList.add('dragging'); preview(D.set0, a);
     document.addEventListener('pointermove', move, { passive: false }); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
     D.raf = requestAnimationFrame(tick);

@@ -424,7 +424,7 @@ E({
   text: (s, d) => { const m = tcHrMy(s), L = tcHrStu(s), p = m.sc.pr && tcLive(s, m.sc, m.sc.pr[0]), D = L.length ? SCH_D[L[0][0].hs[1]].d.n : ''; return `${p ? `${srNm(p)} 교장이` : '학교에서'} ${tcHrTx(m)} 담임을 맡아 달라고 했다. ${D ? `${D} ` : ''}학생 ${L.length}명이고, 졸업할 때까지 ${4 - m.g}년을 맡는다.`; },
   ch: s => [
     { t: '맡는다', h: `담임 수당 월 ${fmtWon(TCE.hr)}`, f: s => { const m = tcHrMy(s); if (!m) return ''; milestone(s, `${age(s)}세에 ${m.sc.n} ${tcHrTx(m)} 담임이 되었다.`); return `${m.sc.n} ${tcHrTx(m)} 담임을 맡았다. 학생 ${tcHrStu(s).length}명.`; } },
-    { t: '이번엔 사양한다', f: s => { const m = tcHrMy(s); s.tracks.teacher.hn = schYr(s); tcHrOut(s); return m ? `${tcHrTx(m)} 담임은 다른 선생님이 맡기로 했다.` : ''; } },
+    { t: '이번엔 사양한다', no: 1, f: s => { const m = tcHrMy(s); s.tracks.teacher.hn = schYr(s); tcHrOut(s); return m ? `${tcHrTx(m)} 담임은 다른 선생님이 맡기로 했다.` : ''; } },
   ],
 });
 

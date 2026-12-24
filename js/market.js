@@ -1903,7 +1903,7 @@ function mktBMsgCh(s, m) {
   const P = o.P, mid = P.reduce((a, p) => a + p.sb, 0) * 0.004 * MKB.grpM[Math.min(3, P.length)];
   return [
     { t: '같이 한다', h: `구독자가 ${fmtFans(Math.max(50, Math.round(mid * 0.5)))}~${fmtFans(Math.max(200, Math.round(mid * 1.5)))}쯤 늘고, 결과에 따라 사이가 달라진다`, f: s => { const q = mktBMsgSides(s, m); return q && q.P.length ? mktBCoDo(s, q.P, { n: 1, show: true }) : '합방 제안은 없던 일이 됐다.'; } },
-    { t: '정중히 거절한다', f: s => { if (P[0].npc) npcRel(s, P[0].npc, -4); else if (P[0].x) bond(s, P[0].x, -4); return `${P[0].n}의 합방 제안을 정중히 거절했다.`; } },
+    { t: '정중히 거절한다', no: 1, f: s => { if (P[0].npc) npcRel(s, P[0].npc, -4); else if (P[0].x) bond(s, P[0].x, -4); return `${P[0].n}의 합방 제안을 정중히 거절했다.`; } },
   ];
 }
 // ── 내가 합방을 제안한다 (vidol.js vi_co_pick — 버츄얼 아이돌 · 스트리머 창의 지원 탭): 후보 8~10명 (막힌 사람은 까닭과 함께) ──

@@ -587,7 +587,7 @@ E({
   cond: s => inUni(s) && !(s.edu.tc && s.edu.tc.k),
   text: s => `${s.edu.uni.n} 2학년이 됐다. 교직 과정을 함께 들을까?`,
   ch: s => (TCL_DEPT[s.edu.uni.n] || []).filter(g => tcMeHas(s, g)).sort((a, b) => tcMeV(s, tcMeMj(s, b)) - tcMeV(s, tcMeMj(s, a))).map(g => ({ t: `${tcGN(g)} 교사`, h: `${tcMeLvT(s, g)} · 졸업할 때 ${tcGN(g)} 교원자격증${tcCutTxt(s, tcMeX(s, g))}`, f: s => { tcMe(s).k = g; return `${tcGN(g)} 교직 과정을 듣기 시작했다.` + tcMeLearn(s, g); } }))
-    .concat([{ t: '듣지 않는다', f: () => '교직 과정을 듣지 않기로 했다.' }]),
+    .concat([{ t: '듣지 않는다', no: 1, f: () => '교직 과정을 듣지 않기로 했다.' }]),
 });
 // 교육실습 (4학년 5월 — 한 번): 그 교과를 가르치는 학교 한 곳과 그 교과 선생님 (전공이 같은 사람이 있으면 그 사람)
 E({
@@ -610,7 +610,7 @@ E({
   cond: s => !(s.edu.tc && s.edu.tc.g),
   text: () => `2년 동안 매달 ${fmtWon(PF_FEE)}씩 모두 ${fmtWon(PF_FEE * 24)}이 든다. 어느 교과를 공부할까?`,
   ch: s => tcMeGsKs(s).map(k => ({ t: tcGN(k), h: `${tcMeLvT(s, k)}${tcMeInd(s, k) ? ` · 업계 경력 ${tcMeInd(s, k)}년` : ''}${tcCutTxt(s, tcMeX(s, k))}`, f: s => { tcMe(s).g = { k, end: s.t + 24 }; return `교육대학원에 들어갔다. ${tcGN(k)} 교육을 공부한다.` + tcMeLearn(s, k); } }))
-    .concat([{ t: '가지 않는다', f: () => '교육대학원에 가지 않기로 했다.' }]),
+    .concat([{ t: '가지 않는다', no: 1, f: () => '교육대학원에 가지 않기로 했다.' }]),
 });
 E({
   id: 'tc_gs_done', cat: '대학원', title: '교육대학원 졸업', tag: 'career', cond: () => true,
@@ -923,7 +923,7 @@ E({
     const L = d.R.filter(e => e[3]); if (!L.length) return [{ t: '다음 기회를 기다린다', f: s => { tcWaitFill(s); return `${d.R.every(e => e[2] === -1) ? '빈자리가 나지 않았다' : '학교 채용에 떨어졌다'}. (${d.R.map(e => `${s.w.S[e[0]].n} ${tcMeSM(s, e[1])}`).join(' · ')})`; } }];
     const q = tcQuitTry(s), w = s.army ? '군 복무 중' : tcCoWhy(s) || (q.bad ? `지금은 ${jobName(q.bad)} 일을 그만둘 수 없다` : '');
     return L.map(e => ({ t: `${s.w.S[e[0]].n} ${tcMeSM(s, e[1])} ${e[2] ? '기간제 ' : ''}선생님`, h: w || `${SR_TIER[schTier(s.w.S[e[0]])]} 학교 · ${e[2] ? '1년 계약' : '정교사'} · ${tcHb(s, e[1])}호봉 월 ${fmtWon(tcPay(s, e[1]))}`, ok: () => !w, f: s => tcJoin(s, e) }))
-      .concat([{ t: tcOn(s) ? '지금 학교에 남는다' : '부임하지 않는다', f: s => { tcWaitFill(s); return tcOn(s) ? `${tcMySc(s).n}에 남기로 했다.` : '붙은 학교에 부임하지 않기로 했다.'; } }]);
+      .concat([{ t: tcOn(s) ? '지금 학교에 남는다' : '부임하지 않는다', no: 1, f: s => { tcWaitFill(s); return tcOn(s) ? `${tcMySc(s).n}에 남기로 했다.` : '붙은 학교에 부임하지 않기로 했다.'; } }]);
   },
 });
 E({

@@ -120,7 +120,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에서 같이 하자는 연락이 왔다!` : `${AG[d.ag].n}에서 연락이 오지 않았다. 불합격이다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '팀 몫과 계약 기간을 협상할 수 있다', f: s => dcNego(s, AG[d.ag], U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8)) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 입단 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 입단 제안을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${AG[d.ag].n} 입단 오디션에 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 // 댄스팀이 먼저 보내는 제안: 등급이 높을수록 큰 팀에서 온다
@@ -135,7 +135,7 @@ INBOX.dc_offer = {
   text: (s, m) => { const ag = AG[m.d.ag]; return `${ag.n}(${agTag(ag)} 댄스팀)에서 ${trackOn(s, 'dancer') && dcLeadOK(s, s.tracks.dancer) ? '안무가로 와 달라는' : '같이 하자는'} 연락이 왔다. 팀에 들어가면 팀이 무대와 안무 일을 잡아 주지만, 보수의 ${pctN(ag.cut)}는 팀 몫이다.`; },
   ch: (s, m) => [
     { t: '계약서를 받아 본다', ok: s => trackOn(s, 'dancer') && !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '', f: s => dcNego(s, AG[m.d.ag], 0.5) },
-    { t: '거절한다', f: () => `${AG[m.d.ag].n}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[m.d.ag].n}의 제안을 거절했다.` },
   ],
 };
 E({
@@ -172,7 +172,7 @@ E({
   },
   text: s => `일이 들어왔다. 하나를 맡을 수 있다.\n\n'${DANCER_TIERS[s.tracks.dancer.tier]}' · 댄스 ${lvi(me(s), 'dance')}레벨`,
   ch: (s, d) => d.js.map(j => ({ t: `${j.who} · ${j.n}`, tr: !!j.c && j.c === s.trend, h: `${fmtWon(Math.round(j.fee * (1 - s.tracks.dancer.cut)))} · ${j.c ? `컨셉 '${j.c}' · 안무 숙련도 ${gauge(chGet(s, j.c))} · ` : ''}잘 나올 가능성 ${fmtPct(j.p)}`, f: s => dcDoJob(s, j) }))
-    .concat([{ t: '이번엔 넘긴다', f: () => '들어온 일을 모두 거절했다.' }]),
+    .concat([{ t: '이번엔 넘긴다', no: 1, f: () => '들어온 일을 모두 거절했다.' }]),
 });
 function dcTierUp(s, t) {
   const DU = DANCER_UP, k0 = t.tier;
@@ -209,5 +209,5 @@ E({
   cond: s => trackOn(s, 'dancer') && !s.army,
   init(s, d) { d.sh = genShow(s, trackOn(s, 'variety') ? s.tracks.variety.tier : 0, false); },
   text: (s, d) => `춤 잘 추는 댄서로 이름이 알려지자 ${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 게스트 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') + '레벨' : '못 함'}`,
-  ch: (s, d) => [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
+  ch: (s, d) => [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
 });

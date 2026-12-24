@@ -456,7 +456,7 @@ document.addEventListener('input', e => {
   if (!e.target || e.target.id !== 'sr-q' || UI.overlay !== 'search' || !S) return;
   UI.srQ = e.target.value;
   const b = document.getElementById('sr-res');
-  if (b) b.innerHTML = srResHTML(S);
+  if (b) { b.innerHTML = srResHTML(S); deIc(b); }
 });
 document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)

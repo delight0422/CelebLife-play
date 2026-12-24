@@ -365,7 +365,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에 ${ldAs(ldHireN(s, 'headhunter', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}. 사람을 옮기면 수수료의 ${pctN(SF.inc[d.lead ? 1 : 0])}를 인센티브로 받는다.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${AG[d.ag].n} 헤드헌터 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'headhunter', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '입사 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 헤드헌터 채용에 떨어졌다.` }],
 });
 function startHf(s, d) {

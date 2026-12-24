@@ -419,13 +419,13 @@ E({
   id: 'au_pick', cat: '경연대회', title: '연습생 영입 제안', tag: 'career', bg: 'meeting', keepPop: true,
   init(s, d) { d.ags = d.ags.filter(id => AG[id] && !AG[id].off && !agCut(s, id)); if (!d.ags.length || agencyContract(s) || s.army) d.skip = true; },
   text: (s, d) => `경연대회 「${d.nm}」에서 ${d.rk}위에 오른 플레이어를 눈여겨본 ${d.ags.length > 1 ? '기획사들에서' : '기획사에서'} 연습생 계약을 하자는 연락이 왔다.`,
-  ch: (s, d) => d.ags.map(id => { const a = AG[id], auB = { nm: d.nm, rk: d.rk, ags: d.ags.filter(x => x !== id) }, k = age(s) <= 20 ? 'idol' : 'solo'; return { t: `${a.n} 계약서를 받아 본다`, ok: s => !agencyContract(s), h: `${SR_SIZE[a.tier]} · ${a.con} · ${k === 'solo' ? '솔로 연습생' : '아이돌 연습생'}`, f: s => startNego(s, { kind: 'idol', ag: a.id, agN: a.n, months: 84 + coLongC(a), cut: a.cut, k2: k, stype: k === 'solo' ? bestSoloType(s) : undefined, trC: trContractText(s), lev: 0.35, auB }) }; }).concat([{ t: d.ags.length > 1 ? '모두 거절한다' : '거절한다', f: () => `「${d.nm}」 뒤에 온 연습생 제안을 거절했다.` }]),
+  ch: (s, d) => d.ags.map(id => { const a = AG[id], auB = { nm: d.nm, rk: d.rk, ags: d.ags.filter(x => x !== id) }, k = age(s) <= 20 ? 'idol' : 'solo'; return { t: `${a.n} 계약서를 받아 본다`, ok: s => !agencyContract(s), h: `${SR_SIZE[a.tier]} · ${a.con} · ${k === 'solo' ? '솔로 연습생' : '아이돌 연습생'}`, f: s => startNego(s, { kind: 'idol', ag: a.id, agN: a.n, months: 84 + coLongC(a), cut: a.cut, k2: k, stype: k === 'solo' ? bestSoloType(s) : undefined, trC: trContractText(s), lev: 0.35, auB }) }; }).concat([{ t: d.ags.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: () => `「${d.nm}」 뒤에 온 연습생 제안을 거절했다.` }]),
 });
 E({
   id: 'au_ment', cat: '오디션 멘토', title: '멘토 섭외', tag: 'career', bg: 'meeting', keepPop: true,
   cond: (s, d) => { const c = auC(s); return !!c && c.y === d.y && c.inv === 1 && !c.rd && !!auMeTr(s); },
   text: (s, d) => { const c = auC(s), t = auMeTr(s); return c.k === 'big' ? `${josa(c.an, '이가')} 3월부터 데뷔 오디션 ${josa(`「${c.nm}」`, '을를')} 연다. 회사에서 플레이어에게 ${SKILLS[t.k].n} 멘토를 맡아 달라고 했다.` : `경연대회 「${c.nm}」 제작진이 플레이어에게 멘토로 나와 달라고 연락했다. "참가자들이 꼭 배우고 싶어 하는 선생님이라고 들었어요."`; },
-  ch: s => { const c = auC(s), t = auMeTr(s), f = Math.round(t.sal * AU.fee[c.k]); return [{ t: '멘토로 나간다', h: `3월부터 석 달 · 출연료 ${fmtWon(f)}`, f: s => { c.inv = 2; c.fee = f; return `「${c.nm}」의 멘토로 나가기로 했다.` + fx(s, { stress: 2 }); } }, { t: '거절한다', f: () => { c.inv = 0; return `「${c.nm}」의 멘토 제안을 거절했다.`; } }]; },
+  ch: s => { const c = auC(s), t = auMeTr(s), f = Math.round(t.sal * AU.fee[c.k]); return [{ t: '멘토로 나간다', h: `3월부터 석 달 · 출연료 ${fmtWon(f)}`, f: s => { c.inv = 2; c.fee = f; return `「${c.nm}」의 멘토로 나가기로 했다.` + fx(s, { stress: 2 }); } }, { t: '거절한다', no: 1, f: () => { c.inv = 0; return `「${c.nm}」의 멘토 제안을 거절했다.`; } }]; },
 });
 // 멘토의 끝: 맡은 참가자가 처음 실력의 차례보다 얼마나 올라갔나 → 올해 실적
 function auMres(s, c, mi) { const My = c.L.filter(p => p.m === mi && p.out !== 'x').sort((a, b) => a.rk - b.rk), v = My.length ? My.reduce((a, p) => a + (p.s0 || p.rk) - p.rk, 0) / My.length : 0; return { nm: c.nm, k: c.k, fee: c.fee || 0, sy: auSpk(c, 3, p => p.m === mi), R: My.map(p => [p.n, p.an, p.rk, p.out === 'w' ? 1 : 0]), g: U.clamp(1 + AU.rep[0] * v + (c.k === 'con' && My.some(p => p.out === 'w') ? 1 : 0), AU.rep[1], AU.rep[2]) }; }
@@ -439,7 +439,7 @@ E({
   id: 'au_offer', cat: '방송사 제안', title: '데뷔 오디션 제안', tag: 'career', bg: 'meeting', keepPop: true,
   cond: (s, d) => { const c = auC(s); return !!c && !!c.wait && c.y === d.y && coOn(s) && !!coT(s).f.music; },
   text: s => { const c = auC(s), L = auRank(s, auElig(s, 'co').filter(z => z[1].g === c.g), 'big').slice(0, AU.big.n[1]); c.n = auK(L.length); return `방송사에서 데뷔 오디션 ${josa(`「${c.nm}」`, '을를')} 함께하자고 한다. 3월부터 석 달 동안 연습생들이 겨루고, 끝까지 남은 ${c.n}명이 6월에 새 ${auGN(c.g)}으로 데뷔한다.\n\n나갈 연습생 (${L.length}명)\n${L.map(([, q]) => `· ${q.n} (${calY(s) - q.by}세)`).join('\n')}`; },
-  ch: s => { const c = auC(s), w = auMineWhy(s, c.g); return [{ t: '방송에 내보낸다', ok: () => !w, h: w, f: s => { delete c.wait; return `데뷔 오디션 ${josa(`「${c.nm}」`, '을를')} 하기로 했다. 첫 방송은 3월이다.`; } }, { t: '거절한다', f: s => { const n = c.nm; auNo(s); return `방송사의 데뷔 오디션 「${n}」 제안을 거절했다.`; } }]; },
+  ch: s => { const c = auC(s), w = auMineWhy(s, c.g); return [{ t: '방송에 내보낸다', ok: () => !w, h: w, f: s => { delete c.wait; return `데뷔 오디션 ${josa(`「${c.nm}」`, '을를')} 하기로 했다. 첫 방송은 3월이다.`; } }, { t: '거절한다', no: 1, f: s => { const n = c.nm; auNo(s); return `방송사의 데뷔 오디션 「${n}」 제안을 거절했다.`; } }]; },
 });
 E({
   id: 'au_send', cat: '경연대회', title: '내보낼 연습생', tag: 'career', bg: 'practice',

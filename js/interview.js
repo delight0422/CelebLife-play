@@ -563,7 +563,7 @@ E({
   ch: (s, d) => {
     if (!d.st) return [
       { t: '인터뷰에 응한다', h: '스트레스 조금 ↑', f: s => { addStress(s, 2); fireEvent(s, 'itv', Object.assign({}, d, { st: 1 })); return ''; } },
-      { t: '정중히 거절한다', f: s => { s.itv.t = s.t - ITV_GAP + 6; return `${d.med}의 인터뷰 요청을 정중히 거절했다.`; } },
+      { t: '정중히 거절한다', no: 1, f: s => { s.itv.t = s.t - ITV_GAP + 6; return `${d.med}의 인터뷰 요청을 정중히 거절했다.`; } },
     ];
     return d.qs[d.st - 1][1].map(([k, x]) => ({
       t: `"${x}"`, h: `${ITV_K[k].n} · ${ITV_K[k].h} 가능성 ${fmtPct(itvP(s, k))}`,

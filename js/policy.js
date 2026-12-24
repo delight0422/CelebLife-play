@@ -157,7 +157,7 @@ function pvOpenCo(s, t, f) {
   for (const d of pvCoDvs(t, f)) {
     if (!pvCoHas(s, t, f, d)) continue; const L = pvCoList(s, t, f, d), N = pvUnit(s, L, () => pvWhoG(s, t, f, d), 'co:' + f + ':' + d).filter(n => n[1]); if (!N.length || f === 'mcn' && L.length < 2) continue;
     if (!cpAuto(s, t, f, d)) { ask = 1; continue; }
-    const C = coCeo(t, f), x = dvHd(s, t, f, d); addLog(s, `${josa(C || !x ? 'CEO' : `${dvBy(t, f, d).n} ${x.name} 본부장`, '이가')} ${pvHn(L[0].kd === 'pd' ? 'pd' : 'cr', L[0].M)} ${f === 'mcn' ? `활동 방침을 정했다 (크리에이터 ${L.length - 1}명)` : `제작 방침을 정했다 (${pvTxt(L[0].kd, L[0].H.plc.v)})`}.`, 'career');
+    const C = coCeo(t, f), x = dvHd(s, t, f, d); addLog(s, `${josa(C || !x ? 'CEO' : `${dvBy(t, f, d).n} ${x.name} 본부장`, '이가')} ${pvHn(L[0].kd === 'pd' ? 'pd' : 'cr', L[0].M)} ${f === 'mcn' ? `활동 방침을 정했다 (크리에이터 ${L.length - 1}명)` : `제작 방침을 정했다 (${pvTxt(L[0].kd, L[0].H.plc.v)})`}.`, 'career', f);
   }
   if (ask && !hasQd(s, 'pv_half', q => q.f === f)) queueEv(s, 'pv_half', 0, { f }, true);
 }
@@ -233,7 +233,7 @@ E({
   html: (s, d) => pvHTML(s, d),
   form: () => [],
   submitT: () => '방침 확정',
-  cancel: (s, d) => { if (!d.re) { d.P = d.B; pvCommit(s, d); } return ''; }, cancelT: (s, d) => d.re ? '그만두기' : '추천대로 한다',
+  cancel: (s, d) => { if (!d.re) { d.P = d.B; pvCommit(s, d); } return ''; }, cancelT: (s, d) => d.re ? '닫기' : '추천대로 한다', cancelK: (s, d) => d.re ? 'no' : 'mid',
   sim: () => ({}),
   submit(s, d) { const Us = pvUnits(s, d), kd = Us[0] ? pvKdOf(Us[0]) : 'cr', [b, n] = pvCommit(s, d), z = Us.reduce((a, u) => a + u.L.filter(X => X.kd === kd).length, 0); return { log: kd === 'pd' ? `${pvHn('pd', ldCal(s))} 제작 방침을 정했다. (${Us.map(u => `${Us.length > 1 ? u.n + ' ' : ''}${pvTxt('pd', u.L[0].H.plc.v)}`).join(' / ')})` : `${pvHn(kd, ldCal(s))} 활동 방침을 정했다. (${PV_K[kd].who} ${z}명${n ? ` · 추천에서 ${n}곳 바꿈` : ''})${b ? ' 들어준 요청을 되돌려 사이가 나빠졌다.' : ''}` }; },
 });
@@ -299,7 +299,7 @@ function pvAskCo(s, t) {
     for (const c of O.sort((a, b) => b.v - a.v)) {
       if (n >= CBP.co) break; n++; c.X.H.plc.ask = cpHf(M); if (!cpAuto(s, t, 'mcn', c.d)) { queueEv(s, 'pv_ask', 0, { key: c.X.key, q: c.q, f: 'mcn' }, true); continue; }
       const x = dvHd(s, t, 'mcn', c.d), C = coCeo(t, 'mcn'), r = pvAskAuto(s, c, all, C ? (y => y ? lv(y, 'pers') : 0)(ceoP(s, C)) : x ? lv(x, 'pers') : 0);
-      addLog(s, `${josa(c.X.n, '이가')} 방침을 ${josa(pvN('cr', c.q.f, c.q.v), '으로')} 바꿔 달라고 했다. ${josa(C || !x ? 'CEO' : `${x.name} 본부장`, '이가')} ${r === 'ok' ? '들어줬다.' : '방침대로 하기로 했다.'}`, 'career');
+      addLog(s, `${josa(c.X.n, '이가')} 방침을 ${josa(pvN('cr', c.q.f, c.q.v), '으로')} 바꿔 달라고 했다. ${josa(C || !x ? 'CEO' : `${x.name} 본부장`, '이가')} ${r === 'ok' ? '들어줬다.' : '방침대로 하기로 했다.'}`, 'career', 'mcn');
     }
   }); t.askN = [M, n];
 }
@@ -323,7 +323,7 @@ E({
     return [
       { t: '들어준다', f: s => { const X = pvXOf(s, d); if (!X || !pvReqDo(X, d.q)) return '그 사이 방침이 바뀌었다.'; cpTr(X.H.plc, T.ok); bd(3); return `${d.n}의 요청대로 바꿨다. ${d.fn} · ${go}.`; } },
       { t: '설득한다', h: has(me(s), 'pers') ? `설득 ${lvi(me(s), 'pers')}` : '', f: s => { const X = pvXOf(s, d); if (!X) return ''; const ok = U.chance(U.clamp(S1[0] + S1[1] * V - S1[2] * pvMad(s, X), S1[3], S1[4])); if (has(me(s), 'pers')) useSkill(s, me(s), 'pers', ok ? 0.5 : 0.25); if (!ok) { cpTr(X.H.plc, T.bad); bd(-1); } return ok ? `${josa(d.n, '을를')} 설득했다. 방침은 그대로다.` : `${josa(d.n, '을를')} 설득하지 못했다. 방침은 그대로지만 서운해한다.`; } },
-      { t: '거절한다', f: s => { const X = pvXOf(s, d); if (!X) return ''; cpTr(X.H.plc, T.no[0] + Math.round(T.no[1] * V)); bd(-3); return `${d.n}의 요청을 거절했다.`; } },
+      { t: '거절한다', no: 1, f: s => { const X = pvXOf(s, d); if (!X) return ''; cpTr(X.H.plc, T.no[0] + Math.round(T.no[1] * V)); bd(-3); return `${d.n}의 요청을 거절했다.`; } },
     ];
   },
 });

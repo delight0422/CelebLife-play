@@ -490,9 +490,12 @@ function coldField(id) { return COLD_FIELD[id] || evJobN(id); }
 // ───── 기록 ─────
 // v179: 맡긴 일(CEO · 전담 프로듀서)이 남기는 기록은 dl 표시를 붙여 요약 창의 '특별한 일'에 넣지 않는다 (DL_N > 0인 동안)
 let DL_N = 0;
+// v420: 회사 일로 남는 기록에는 그 회사 종류 f를 붙인다 — 한 달 결과의 회사 칸 (LOG_F: 회사의 달 처리 coMonth · coWithCeo · 회사 사건 ledPush가 도는 동안. 'x' 여럿이라 모름 → 모회사 칸)
+let LOG_F = '';
+function logIn(f, fn) { const o = LOG_F; LOG_F = f; try { return fn(); } finally { LOG_F = o; } }
 function dlRun(fn) { DL_N++; try { return fn(); } finally { DL_N--; } }
-function addLog(s, x, k) {
-  s.log.push(DL_N > 0 ? { t: s.t, a: age(s), x, k: k || '', dl: 1 } : { t: s.t, a: age(s), x, k: k || '' });
+function addLog(s, x, k, f) {
+  const o = { t: s.t, a: age(s), x, k: k || '' }; if (DL_N > 0) o.dl = 1; if (f == null) f = LOG_F; if (f) o.f = f; s.log.push(o);
   if (s.log.length > 4000) s.log.splice(0, s.log.length - 4000);
 }
 function milestone(s, x) { s.ms.push({ a: age(s), x }); }
@@ -603,9 +606,9 @@ function ledAddTo(a, b, sg) {
   a.dv = dvAdd(a.dv, sg > 0 ? b.dv : b.dv.map(([k, v]) => [k, -v]));
   return a;
 }
-function ledPush(s, id, d, tgt) { LED_ST.push({ id, d, tgt, a: ledSnapA(s), fans: totalFans(s), gf: ledGF(s), rep: ledRep(s), e0: evalSnap(s), ch: ledZ() }); }
+function ledPush(s, id, d, tgt) { const lf = LOG_F; LOG_F = id ? evCoF(s, id, d) : tgt && tgt.f ? tgt.f : lf; LED_ST.push({ lf, id, d, tgt, a: ledSnapA(s), fans: totalFans(s), gf: ledGF(s), rep: ledRep(s), e0: evalSnap(s), ch: ledZ() }); }
 function ledPop(s, tok, x) {
-  const fr = LED_ST.pop(); if (!fr) return;
+  const fr = LED_ST.pop(); if (!fr) return; LOG_F = fr.lf;
   const A = ledSnapA(s), gf = ledGF(s), rep = ledRep(s), tot = ledZ();
   tot.pi = A.pi - fr.a.pi; tot.po = A.po - fr.a.po; tot.fans = totalFans(s) - fr.fans; tot.dv = evalDiff(fr.e0, evalSnap(s));
   for (const f in A.c) { const o = fr.a.c[f] || { i: 0, o: 0 }, di = A.c[f].i - o.i, dO = A.c[f].o - o.o; if (di || dO) tot.c[f] = { i: di, o: dO }; }
@@ -1198,6 +1201,15 @@ function queueEv(s, id, delay = 0, d = {}, dup) {
   return true;
 }
 // 창 왼쪽 위 분류 글자 (v186: 함수도 된다, 예: '작품 기획 - 드라마')
+// 회사 사건이면 그 회사 종류 (CO_FIELDS의 열쇠 · 여럿이라 모르면 'x'), 내 일이면 '' (v420)
+//   co_ · sf_ · vu_ (버츄얼 아이돌 회사의 단체곡)는 늘 내 회사 일. 회의 · 방침 · 커리큘럼 · 평가 (cb_ · pv_ · cu_ · rv_)는 다니는 회사나 내 활동의 일이기도 해서, 어느 회사인지 적혀 있을 때 (d.f)와 내 회사 평가 (rv_ — d.m 'w'는 다니는 회사)만
+//   어느 회사인지는 CEO가 쓰는 분류 (company.js coEvF)와 같게
+function evCoF(s, id, d) {
+  const o = d || {}, vg = id === 's_chart' && Array.isArray(o.L) && o.L.length > 0 && o.L.every(x => x.e && x.e.vg); // 곁가지 곡 차트: 내 회사 기수의 단체곡뿐이면 그 회사 일 (music.js 기록과 같게)
+  if (!id || !coOn(s) || !(vg || /^(co_|sf_|vu_)/.test(id) || (/^(cb_|pv_|cu_)/.test(id) && o.f) || (/^rv_(team|keep)$/.test(id) && o.m !== 'w'))) return '';
+  const t = coT(s), F = coFields(t), q = o.q || o.then || {}, K = !o.kind || ['idol', 'band', 'vt', 'solo'].includes(o.kind), pj = o.pj || (/^co_v(promo|shelf)$/.test(id) && coShelfPj(t, o.id));
+  return [pj && coPF(pj), id === 'co_chart' ? (o.lb ? 'label' : 'music') : '', coEvF(s, id, K ? o : Object.assign({}, o, { kind: '' })), o.f, o.cf, q.cf, q.f, o.b, vg || /^vu_/.test(id) ? 'vidol' : ''].find(f => f && t.f[f]) || (F.length === 1 ? F[0] : 'x');
+}
 function evCat(ev, s, d) { try { return (typeof ev.cat === 'function' ? ev.cat(s, d || {}) : ev.cat) || ''; } catch (e) { return ''; } }
 function hasQ(s, id) { return s.queue.some(q => q.id === id) || (s.pending && s.pending.id === id); }
 // v364: 같은 사건 가운데 자료가 맞는 것만 (공채 결과를 자리마다 — 성우 방송사 · 교수 대학 · 교수 자리 종류)
@@ -1226,7 +1238,7 @@ function evalDiff(a, b, noJob) { const out = []; for (const k in b) { if (noJob 
 let EV_E0 = null;
 function dvAdd(A, B) { const m = new Map(A); for (const [k, d] of B) m.set(k, (m.get(k) || 0) + d); return [...m].filter(([, d]) => d); }
 // 결과 기록: 직업 활동으로 나온 결과(작화 반응 · 편집 결과 · 연구 실적 등)는 요약에서 '성과' 칸에 들어간다
-function addRes(s, x, k) { if (!x) return; addLog(s, x, k || 'career'); s.log[s.log.length - 1].r = 1; } // v209: 빈 글(굿즈 등)은 남기지 않는다
+function addRes(s, x, k, f) { if (!x) return; addLog(s, x, k || 'career', f); s.log[s.log.length - 1].r = 1; } // v209: 빈 글(굿즈 등)은 남기지 않는다
 // 직업 한 달 처리 앞뒤로 잰 평가 변화를, 그동안 나온 마지막 결과 기록에 붙인다 (글에 이미 '→'로 적힌 직업 평가는 빼고)
 function resDv(s, L0, e0) {
   const i0 = L0 ? s.log.lastIndexOf(L0) + 1 : 0;
@@ -1353,12 +1365,12 @@ function submitForm(s, vals) {
   const ev = EVENTS[p.id];
   s.pending = null;
   const jf0 = totalFans(s), lt = p.tok || p.d._lt || U.uid();
-  let r; CH_RAND = 0; ledPush(s, p.id, p.d); try { r = ev.submit(s, p.d, vals) || {}; } finally { ledPop(s, lt, r && r.log); }
+  const cf = evCoF(s, p.id, p.d); let r; CH_RAND = 0; ledPush(s, p.id, p.d); try { r = ev.submit(s, p.d, vals) || {}; } finally { ledPop(s, lt, r && r.log); }
   const uncF = CH_RAND > 0;
   jfAdd(s, evJobOf(s, p.id, p.d), totalFans(s) - jf0);
   applyLocks(s);
   if (r.err) { if (!s.pending) s.pending = p; return r.err; }
-  if (r.log) addLog(s, r.log, ev.tag || 'ev');
+  if (r.log) addLog(s, r.log, ev.tag || 'ev', cf);
   autoEvs(s); chMark(s); pullNow(s); pullBack(s); autoEvs(s);
   CH_UNC = uncF;
   save(s);
@@ -1368,8 +1380,8 @@ function cancelForm(s) {
   const p = s.pending;
   if (!p || !EVENTS[p.id].cancel) return;
   s.pending = null;
-  let r; ledPush(s, p.id, p.d); try { r = EVENTS[p.id].cancel(s, p.d); } finally { ledPop(s, p.tok || p.d._lt || U.uid(), r); }
-  if (r) addLog(s, r, 'ev');
+  const cf = evCoF(s, p.id, p.d); let r; ledPush(s, p.id, p.d); try { r = EVENTS[p.id].cancel(s, p.d); } finally { ledPop(s, p.tok || p.d._lt || U.uid(), r); }
+  if (r) addLog(s, r, 'ev', cf);
   autoEvs(s); pullNow(s); pullBack(s); autoEvs(s); // v208: 그만둬도 이번 달 차례가 된 다음 창이 이어서 뜬다
   save(s);
 }
@@ -1381,9 +1393,9 @@ function fbtnRun(s, i) {
   const ev = EVENTS[p.id], b = (ev.fbtn ? ev.fbtn(s, p.d) || [] : [])[i];
   if (!b || b.ok === false) return;
   s.pending = null;
-  let r; ledPush(s, p.id, p.d); try { r = skMerge(b.f ? b.f(s, p.d) : ''); } finally { ledPop(s, p.tok || p.d._lt || U.uid(), r); }
+  const cf = evCoF(s, p.id, p.d); let r; ledPush(s, p.id, p.d); try { r = skMerge(b.f ? b.f(s, p.d) : ''); } finally { ledPop(s, p.tok || p.d._lt || U.uid(), r); }
   applyLocks(s);
-  if (r) addLog(s, r, ev.tag || 'ev');
+  if (r) addLog(s, r, ev.tag || 'ev', cf);
   autoEvs(s); chMark(s); pullNow(s); pullBack(s); autoEvs(s);
   save(s);
 }
@@ -1399,13 +1411,14 @@ function choose(s, i) {
   s.pending = null;
   const jf0 = totalFans(s), lt = p.tok || (p.d && p.d._lt) || U.uid();
   const jr = !!(p.d && p.d.jr), Q0 = jr ? new Set(s.queue) : null;
+  const cf = evCoF(s, p.id, p.d); // 고른 뒤에는 그룹이 없어졌을 수 있어 먼저 (켄고 검수)
   let r; CH_RAND = 0; ledPush(s, p.id, p.d); try { r = skMerge(c.f ? c.f(s, p.d) : ''); } finally { ledPop(s, lt, r); }
   if (jr) guideJrKeep(s, Q0); // v365
   const unc = CH_RAND > 0;
   jfAdd(s, evJobOf(s, p.id, p.d), totalFans(s) - jf0);
   applyLocks(s);
   if (r) {
-    addLog(s, r, ev.tag || 'ev'); s.log[s.log.length - 1].e = ev.id; s.log[s.log.length - 1].lt = lt;
+    addLog(s, r, ev.tag || 'ev', cf); s.log[s.log.length - 1].e = ev.id; s.log[s.log.length - 1].lt = lt;
     // 실시간 창이 있던 사건은 기록에 장면(spec)을 남긴다: 요약 창의 '▶ 무대 보기' (12-1)
     if (ev.live) { try { const sp = ev.live(s, p.d); if (sp) s.log[s.log.length - 1].lv = sp; } catch (e) { } }
     // 공개 뒤 반응(라이브온)도 기록에 남긴다: 요약 창 · 걸어온 길의 배너 (12-3)
@@ -1485,7 +1498,7 @@ function autoEvs(s) {
     const k0 = learnedSkills(me(s)).length, e0 = evalSnap(s), dv0 = EV_E0 && EV_E0.id === p.id ? EV_E0.dv : [];
     s.pending = null;
     const jf0 = totalFans(s), lt = p.tok || (d && d._lt) || U.uid(), jr = !!(d && d.jr), Q0 = jr ? new Set(s.queue) : null;
-    let r; ledPush(s, p.id, d); try { r = skMerge(c.f ? c.f(s, d) : ''); } finally { ledPop(s, lt, r || (ev.noCh ? tx : '')); }
+    const lf = evCoF(s, p.id, d); let r; ledPush(s, p.id, d); try { r = skMerge(c.f ? c.f(s, d) : ''); } finally { ledPop(s, lt, r || (ev.noCh ? tx : '')); }
     if (jr) guideJrKeep(s, Q0); // v365
     jfAdd(s, evJobOf(s, p.id, d), totalFans(s) - jf0);
     const dv = dvAdd(dv0, evalDiff(e0, evalSnap(s))).filter(([k]) => !(/→/.test(r || '') && / (평가|평판)$/.test(k)));
@@ -1495,8 +1508,8 @@ function autoEvs(s) {
     // ev.autoQuiet: 고른 결과가 따로 남는 사건(예능 게스트 → 방송 결과)은 사건 글을 또 남기지 않는다
     const x = ev.noCh ? tx : r || (ev.autoQuiet ? '' : tx);
     if (!x) continue;
-    if (k === 'flavor') { addLog(s, x, 'flavor'); continue; }
-    addLog(s, x, ev.tag || 'ev');
+    if (k === 'flavor') { addLog(s, x, 'flavor', lf); continue; }
+    addLog(s, x, ev.tag || 'ev', lf);
     const L = s.log[s.log.length - 1];
     const cat = evCat(ev, s, d); L.sp = ti || cat || '알림'; L.c = cat; L.e = ev.id; L.lt = lt;
     // 창 없이 처리된 결과도 요약 창에서 장면(▶ 무대 보기)과 라이브온 반응을 볼 수 있게 남긴다 (12-3)

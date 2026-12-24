@@ -260,7 +260,7 @@ E({
     const a = jobApplies(s).find(x => x.id === b.id && x.aud && 'ag:' + x.aud.id === b.k && x.aud.n === b.n), g = AG[b.k.slice(3)];
     const nm = `${a ? a.n : b.n}${g ? ` (${['', '소형', '중형', '대형'][g.tier] || ''})` : ''}`;
     return { t: `${nm} 지원`, h: a ? (a.ok(s) ? (a.h ? a.h(s) : '') : (a.why ? a.why(s) : '')) : '지금은 지원할 수 있는 자리가 아니다', ok: s => !!a && !!a.ok(s), f: s => a.run(s) || '' };
-  }).concat([{ t: '이번엔 안 함', f: s => { apBookUse(s); return ''; } }]),
+  }).concat([{ t: '이번엔 안 함', no: 1, f: s => { apBookUse(s); return ''; } }]),
 });
 // v364: 돌려 둔 창 (다른 창에 밀린 지난달 결과 등 — re)이 이달 줄에 있으면 예약 창은 지금 띄우지 않는다 (그 창 다음 — 진행 전에 game.js apBookHold가 다시 띄운다 · 켄고 검수)
 function apBookWait(s) { return s.queue.some(q => q.re && q.at <= s.t); }
@@ -274,7 +274,7 @@ E({
   ch: s => apBookNow(s, 'gong').map(b => {
     const a = jobApplies(s).find(x => x.id === b.id && x.gong);
     return { t: `${String(a ? a.n : b.n).replace(/ 지원$/, '')} 지원`, h: a ? (a.ok(s) ? (a.h ? a.h(s) : '') : (a.why ? a.why(s) : '')) : '지금은 지원할 수 있는 자리가 아니다', ok: s => !!a && !!a.ok(s), f: s => { const r = a.run(s) || ''; if (apBookNow(s, 'gong').length) queueEv(s, 'ap_gong_due', 0, {}); return r; } };
-  }).concat([{ t: '이번엔 안 함', f: s => { apGongUse(s); return ''; } }]),
+  }).concat([{ t: '이번엔 안 함', no: 1, f: s => { apGongUse(s); return ''; } }]),
 });
 
 // ───── 계약 협상 ─────
@@ -346,7 +346,7 @@ E({
       } });
     }
     // v252: backT(d) — 마지막 선택지의 글을 바꾼다 (밴드 계약 만료 때의 협상: 그만둬도 끝나는 것이 아니라 만료 창으로 돌아간다)
-    o.push({ t: (N.backT && N.backT(d)) || (d.renew ? '재계약하지 않는다' : '계약하지 않는다'), f: s => N.refuse ? N.refuse(s, d) : `${d.agN}의 계약 제안을 거절했다.` });
+    o.push({ t: (N.backT && N.backT(d)) || (d.renew ? '재계약하지 않는다' : '계약하지 않는다'), no: 1, f: s => N.refuse ? N.refuse(s, d) : `${d.agN}의 계약 제안을 거절했다.` });
     return o;
   },
 });
@@ -392,13 +392,13 @@ E({
   id: 'musical_aud', cat: '지원', title: '뮤지컬 오디션', tag: 'career',
   init(s, d) { d.title = musicalTitle(); d.co = U.pick(MUSICAL_CO); },
   text: (s, d) => `${d.co}에서 새 뮤지컬 「${d.title}」 배우를 뽑는다. 어떤 역할에 지원할까?`,
-  ch: (s, d) => MUSICAL_ROLES.map(r => ({ t: `${r.n} (${r.lines})`, ok: s => roleOK(s, r), h: roleOK(s, r) ? `붙을 가능성 ${fmtPct(musicalPass(s, r))}` : '노래와 연기 실력이 더 필요하다', f: s => { s.cd.musicalAud = s.t + 6; queueEv(s, 'musical_res', 1, { r: r.id, title: d.title, co: d.co, p: musicalPass(s, r) }); return `${d.co}의 뮤지컬 「${d.title}」 ${r.n} 오디션을 봤다.`; } })).concat([{ t: '그만둔다', f: () => '이번 오디션은 보지 않기로 했다.' }]),
+  ch: (s, d) => MUSICAL_ROLES.map(r => ({ t: `${r.n} (${r.lines})`, ok: s => roleOK(s, r), h: roleOK(s, r) ? `붙을 가능성 ${fmtPct(musicalPass(s, r))}` : '노래와 연기 실력이 더 필요하다', f: s => { s.cd.musicalAud = s.t + 6; queueEv(s, 'musical_res', 1, { r: r.id, title: d.title, co: d.co, p: musicalPass(s, r) }); return `${d.co}의 뮤지컬 「${d.title}」 ${r.n} 오디션을 봤다.`; } })).concat([{ t: '그만둔다', no: 1, f: () => '이번 오디션은 보지 않기로 했다.' }]),
 });
 E({
   id: 'musical_res', cat: '지원', title: '뮤지컬 오디션 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
   text: (s, d) => d.pass ? `「${d.title}」 ${MUSICAL_ROLES.find(r => r.id === d.r).n} 오디션에 붙었다!` : `「${d.title}」 오디션에 떨어졌다.`,
-  ch: (s, d) => d.pass ? [matRest(s) ? { t: '이번에는 물러난다', h: matWhy(s), f: s => `뮤지컬 「${d.title}」 오디션에 붙었지만, ${pregMe(s) ? '아이를 가진 몸이라' : '산후조리 중이라'} 이번에는 물러났다.` } : { t: '연습에 들어간다', f: s => startMusical(s, d.r, d.title, d.co) }] : [{ t: '다음에 다시', f: s => `뮤지컬 「${d.title}」 오디션에 떨어졌다. 다음 기회를 노리기로 했다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
+  ch: (s, d) => d.pass ? [matRest(s) ? { t: '이번에는 물러난다', h: matWhy(s), f: s => `뮤지컬 「${d.title}」 오디션에 붙었지만, ${pregMe(s) ? '아이를 가진 몸이라' : '산후조리 중이라'} 이번에는 물러났다.` } : { t: '연습에 들어간다', f: s => startMusical(s, d.r, d.title, d.co) }] : [{ t: '다음에 다시', no: 1, f: s => `뮤지컬 「${d.title}」 오디션에 떨어졌다. 다음 기회를 노리기로 했다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 function startMusical(s, roleId, title, co) {
   const r = MUSICAL_ROLES.find(x => x.id === roleId);
@@ -449,7 +449,7 @@ INBOX.musical_offer = {
   text: (s, m) => `뮤지컬 「${m.d.title}」 ${MUSICAL_ROLES.find(r => r.id === m.d.r).n} 역할을 맡아 달라는 제안이다. 오디션 없이 바로 들어갈 수 있다.`,
   ch: (s, m) => [
     { t: '수락한다', ok: s => !busyWith(s, 'musical'), h: busyWith(s, 'musical') ? '지금 다른 뮤지컬을 하고 있다' : '넉 달 동안 연습하고 공연한다', f: s => startMusical(s, m.d.r, m.d.title, m.from) },
-    { t: '거절한다', f: s => `${m.from}의 뮤지컬 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: s => `${m.from}의 뮤지컬 제안을 거절했다.` },
   ],
 };
 E({

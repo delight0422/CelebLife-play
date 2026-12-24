@@ -107,7 +107,7 @@ E({
   text: (s, d) => d.pass ? `${d.agN}에 번역가로 합격했다! ${d.tier ? `그동안의 경력을 보고 '${TL_POS[d.tier]}' 자리를 맡긴다. ` : ''}회사가 제시한 월급은 ${fmtWon(d.sal)}.` : `${d.agN} 번역가 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'translator', ag: d.ag, agN: d.agN, sal: d.sal, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '입사 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${d.agN} 번역가 채용에 떨어졌다.` }],
 });
 function tlStart(s, d) {
@@ -258,7 +258,7 @@ INBOX.tl_offer = {
   text: (s, m) => `${m.from}에서 ${josa(m.d.j.n, '을를')} 맡아 달라고 한다.\n\n${tlJobLine(s, m.d.j)}`,
   ch: (s, m) => [
     { t: '맡는다', ok: s => tlFreeIdle(s), h: tlFreeIdle(s) ? `${m.d.j.m}개월 동안 일정 한 칸을 쓴다` : '지금은 의뢰를 맡을 수 없다', f: s => tlTake(s, m.d.j) },
-    { t: '거절한다', f: () => `${m.from}의 번역 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 번역 의뢰를 거절했다.` },
   ],
 };
 // 직업 창 '지원' 탭: 번역 공고에 지원한다 (game.js AA_OWN 주인 'translator'). 지금 평판보다 조금 큰 일에도 지원할 수 있다 (뽑힐 가능성은 낮다)
@@ -280,7 +280,7 @@ E({
   init(s, d) { if (!tlFreeIdle(s)) { d.skip = true; return; } d.js = tlPosts(s, s.tracks.translator); for (const j of d.js) j.p = tlPostP(s, j); },
   text: (s, d) => `번역가를 찾는 공고를 살펴봤다. 한 곳에 지원할 수 있다.\n\n${tlLangs(me(s))} · 업계 평판 ${Math.round(s.tracks.translator.rep)}`,
   ch: (s, d) => d.js.map(j => ({ t: `${j.who} · ${j.n}`, h: `${tlJobLine(s, j)} · 뽑힐 가능성 ${fmtPct(j.p)}`, f: s => { s.cd.tlFind = s.t + 2; queueEv(s, 'tl_find_res', 1, { j, co: j.who, p: j.p }); return `${j.who}의 ${j.n} 공고에 지원했다.`; } }))
-    .concat([{ t: '이번엔 지원하지 않는다', f: () => '번역 공고를 살펴보기만 했다.' }]),
+    .concat([{ t: '이번엔 지원하지 않는다', no: 1, f: () => '번역 공고를 살펴보기만 했다.' }]),
 });
 E({
   id: 'tl_find_res', cat: '지원', title: '번역 공고 결과', tag: 'career',
@@ -288,7 +288,7 @@ E({
   text: (s, d) => d.pass ? `${d.j.who}에서 ${josa(d.j.n, '을를')} 맡기겠다고 한다!\n\n${tlJobLine(s, d.j)}` : `${d.j.who}의 ${d.j.n} 공고에서 떨어졌다. 다른 번역가가 뽑혔다.`,
   ch: (s, d) => d.pass ? [
     { t: '맡는다', ok: s => tlFreeIdle(s), h: tlFreeIdle(s) ? `${d.j.m}개월 동안 일정 한 칸을 쓴다` : '지금은 의뢰를 맡을 수 없다', f: s => tlTake(s, d.j) },
-    { t: '거절한다', f: () => `${d.j.who}의 번역 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${d.j.who}의 번역 의뢰를 거절했다.` },
   ] : [{ t: '확인', f: s => `${d.j.who}의 ${d.j.n} 공고에서 떨어졌다.` + fx(s, { stress: 2 }) }],
 });
 // 의뢰가 끝나면: 번역 품질(trQual + 운)이 난이도보다 높으면 평판과 성과가 오르고, 못 미치면 평판이 내려간다. 크게 못 미치면 보수도 깎인다

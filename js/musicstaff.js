@@ -73,7 +73,7 @@ INBOX.w_name = {
   text: (s, m) => `${AG[m.d.ag] ? AG[m.d.ag].n + ' ' : ''}${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind}) 앨범에 '${m.d.c}' 컨셉 곡을 써 달라는 지명 의뢰다.${m.d.c === s.trend ? ' (유행 중)' : ''}\n\n이름난 작곡가 몇 명에게만 따로 부탁한 것이라 공모보다 유리하다. 그래도 곡은 다른 곡들과 같이 A&R 심사를 거친다.\n\n의뢰비 ${fmtWon(m.d.fee)} (실리지 않아도 받는다) · 내 '${m.d.c}' 숙련도 ${Math.floor(cmGet(s, m.d.c))}`,
   ch: (s, m) => [
     { t: '곡을 써 준다', ok: s => trackOn(s, 'composer'), h: '작곡이 조금 늘고 그 컨셉 숙련도가 오른다 · 스트레스 ↑', f: s => { const t = s.tracks.composer, p = me(s), d = m.d; earn(s, d.fee * (t.team ? 0.7 : 1), '지명 의뢰비'); const q = lv(p, 'compose') * 0.9 + cmBonus(s, d.c) + U.normal(0, 5) + (t.team ? 4 : 0); useSkill(s, p, 'compose', 2); cmGain(s, d.c, 4); wSubmit(s, t, { a: d.a, ag: d.ag, c: d.c, q, name: true }); return `${d.a.name} 앨범에 '${d.c}' 컨셉 곡을 써서 보냈다.` + fx(s, { stress: 3 }); } },
-    { t: '거절한다', f: () => '지명 의뢰를 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '지명 의뢰를 거절했다.' },
   ],
 };
 function wNameMsg(s, t) {
@@ -144,7 +144,7 @@ INBOX.w_adopt = {
   ch: (s, m) => [
     // 계약하면 곡 제목을 직접 정한다 (TITLE_CB.wsong에서 발매를 잡는다)
     { t: '계약한다', ok: s => trackOn(s, m.d.kind), h: '발매 두 달 뒤 성적이 나온다', f: s => { const d = m.d, t = s.tracks[d.kind]; t.songs++; earn(s, d.fee * (t.team ? 0.7 : 1), `${wJob(d.kind)} 계약금`); if (!t.sn) askStageName(s, d.kind); askTitle(s, 'wsong', Object.assign({}, d, { what: `${d.a.name}에게 넘길 ${d.kind === 'composer' ? '곡' : '가사를 쓴 곡'}의` })); return `${d.a.name} ${d.main ? '타이틀곡' : '수록곡'} ${wJob(d.kind)} 계약을 했다.`; } },
-    { t: '더 좋은 곳을 기다린다', f: () => '채택 제안을 거절했다. 더 좋은 자리에 주고 싶다.' },
+    { t: '더 좋은 곳을 기다린다', no: 1, f: () => '채택 제안을 거절했다. 더 좋은 자리에 주고 싶다.' },
   ],
 };
 TITLE_CB.wsong = (s, d) => {
@@ -293,7 +293,7 @@ INBOX.p_offer = {
       if (s.pending) queueEv(s, 'prod_plan', 0, { wid: w.id }, true); else fireEvent(s, 'prod_plan', { wid: w.id });
       return `${m.d.a.name}의 앨범 「${m.d.title}」 프로듀싱을 맡았다.`;
     } },
-    { t: '거절한다', f: () => '프로듀싱 의뢰를 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '프로듀싱 의뢰를 거절했다.' },
   ],
 };
 // 회사가 허락한 프로듀싱 의뢰 (v104, 9단계 겸직): 전속 계약 중인 아티스트는 프로듀서 일을 따로 못 하지만,
@@ -321,7 +321,7 @@ E({
       if (s.pending) queueEv(s, 'prod_plan', 0, { wid: w.id }, true); else fireEvent(s, 'prod_plan', { wid: w.id });
       return `${d.a.name}의 앨범 「${d.title}」 프로듀싱을 맡았다.`;
     } },
-    { t: '거절한다', f: () => '프로듀싱 의뢰를 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '프로듀싱 의뢰를 거절했다.' },
   ],
 });
 function prodW(s, d) { const w = s.projects.find(x => x.id === d.wid); if (w && !w.a.sig) w.a.sig = U.pick(TRENDS); return w; }
@@ -555,7 +555,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n} 사내 프로듀서로 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.\n\n회사 소속 가수를 전담한다. 앨범이 크게 잘되면 성과급이 나온다.` : `${AG[d.ag].n} 사내 프로듀서 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s) && !busyWith(s, 'produce'), h: agencyContract(s) ? contractWhy(s) : busyWith(s, 'produce') ? '맡은 앨범 작업을 먼저 끝내야 한다' : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'producer', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '입사 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 사내 프로듀서 채용에 떨어졌다.` }],
 });
 function startPin(s, d) {
@@ -595,7 +595,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n} A&R팀에 ${ldAs(ldHireN(s, 'anr', d))}합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 팀장 자리를 맡긴다.' : ''}` : `${AG[d.ag].n} A&R 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'anr', ag: d.ag, agN: AG[d.ag].n, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '입사 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '입사 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} A&R 채용에 떨어졌다.` }],
 });
 function startAnr(s, d) {
@@ -939,7 +939,7 @@ E({
   // v206: 회사를 정하고 지원한다 (d.ag). 예전 세이브의 창(d.tier만)은 그 크기의 기획사 아무 곳
   init(s, d) { if (!d.ag) { const L = staffAgs(['music']).filter(a => a.tier === d.tier); d.ag = (U.pick(L) || staffAgs(['music'])[0]).id; } d.tier = AG[d.ag].tier; },
   text: (s, d) => `${AG[d.ag].n} 트레이너 자리에 지원한다. 어떤 분야를 가르칠까?\n\n그 분야 실력과 교육 특기를 함께 본다.`,
-  ch: (s, d) => trFields(s, AG[d.ag]).map(k => { const p = trApplyP(s, AG[d.ag], k); return { t: trFieldN(k), h: `${SKILLS[k].n} ${lvi(me(s), k)}레벨 · 교육 ${has(me(s), 'edu') ? lvi(me(s), 'edu') + '레벨' : '없음'} · 합격 가능성 ${fmtPct(p)}`, f: s => { s.cd['tr_' + d.ag] = s.t + 6; queueEv(s, 'tr_res', 1, { ag: d.ag, k, p }); return `${AG[d.ag].n} ${trFieldN(k)} 채용에 지원했다.`; } }; }).concat([{ t: '그만둔다', f: () => '지원하지 않았다.' }]),
+  ch: (s, d) => trFields(s, AG[d.ag]).map(k => { const p = trApplyP(s, AG[d.ag], k); return { t: trFieldN(k), h: `${SKILLS[k].n} ${lvi(me(s), k)}레벨 · 교육 ${has(me(s), 'edu') ? lvi(me(s), 'edu') + '레벨' : '없음'} · 합격 가능성 ${fmtPct(p)}`, f: s => { s.cd['tr_' + d.ag] = s.t + 6; queueEv(s, 'tr_res', 1, { ag: d.ag, k, p }); return `${AG[d.ag].n} ${trFieldN(k)} 채용에 지원했다.`; } }; }).concat([{ t: '그만둔다', no: 1, f: () => '지원하지 않았다.' }]),
 });
 // 맡을 수 있는 연습생 수: 평가가 오를수록 회사가 더 맡긴다 (3명에서 5명까지)
 function trCap(t) { return Math.min(5, 3 + (rvP(t) >= 45) + (rvP(t) >= 65)); }
@@ -952,7 +952,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n} ${josa(trPos(d.k, ldHireN(s, 'trainer', d)), '으로')} 합격했다! 회사가 제시한 월급은 ${fmtWon(d.sal)}.${d.lead ? '\n\n그동안의 경력을 보고 처음부터 트레이닝팀 팀장 자리를 맡긴다.' : ''}\n\n일정에 '레슨'을 넣으면 연습생들을 가르친다.` : `${AG[d.ag].n} 트레이너 채용에 떨어졌다.`,
   ch: (s, d) => d.pass ? [
     { t: '입사 조건을 들어 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '월급을 협상할 수 있다', f: s => startNego(s, { kind: 'trainer', ag: d.ag, agN: AG[d.ag].n, k: d.k, sal: d.sal, lead: d.lead, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => '트레이너 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '트레이너 제안을 거절했다.' },
   ] : [{ t: '확인', f: () => `${AG[d.ag].n} 트레이너 채용에 떨어졌다.` }],
 });
 function startTrainer(s, d) {
@@ -1003,7 +1003,7 @@ INBOX.choreo = {
   text: (s, m) => `${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind})의 다음 활동곡 안무를 짜 달라는 의뢰다. 안무비 ${fmtWon(m.d.fee)}.`,
   ch: (s, m) => [
     { t: '맡는다', ok: s => trackOn(s, 'trainer'), f: s => { const t = s.tracks.trainer, p = me(s); const q = lv(p, 'dance') * 0.6 + p.tal.creative * 0.3 + U.normal(0, 8); earn(s, m.d.fee, '안무비'); useSkill(s, p, 'dance', 2.5); empRep(s, 'trainer', t, (q - 40) / 5 * RV.out); addWork(s, { type: '안무', pay: m.d.fee, title: songTitle(), by: m.d.a.name, sc: Math.round(q + 15), note: q >= 50 ? '안무가 화제가 됐다' : '무난한 안무' }); if (q >= 50 && !t.choreoMs) { t.choreoMs = true; milestone(s, `${age(s)}세에 짠 ${m.d.a.name}의 안무가 화제가 됐다.`); } return `${m.d.a.name}의 안무를 짰다.${q >= 50 ? ' 챌린지 영상이 쏟아졌다.' : ''}` + fx(s, { stress: 3 }); } },
-    { t: '거절한다', f: () => '안무 의뢰를 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '안무 의뢰를 거절했다.' },
   ],
 };
 

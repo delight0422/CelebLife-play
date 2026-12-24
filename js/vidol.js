@@ -117,7 +117,7 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에서 합격 연락이 왔다! 회사가 아바타를 만들어 주고, 같은 기수 동기들과 함께 데뷔한다.` : `${AG[d.ag].n}에서 연락이 오지 않았다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : '정산 비율과 계약 기간을 협상할 수 있다', f: s => startNego(s, { kind: 'vidol', ag: d.ag, agN: AG[d.ag].n, months: 48 + coLongC(AG[d.ag]), cut: AG[d.ag].cut, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 제안을 거절했다.` },
   ] : [{ t: '확인', f: s => `${AG[d.ag].n} 버츄얼 아이돌 오디션에 떨어졌다.` + fx(s, { stress: 3 * pm(s, 'loseStress') }) }],
 });
 NEGO.vidol = {
@@ -379,7 +379,7 @@ E({
   },
   ch: (s, d) => [
     { t: '참여한다', h: '구독자가 평소 합방보다 크게 늘고, 결과에 따라 사이가 달라진다', f: s => { const t = viT(s); t.coPlan = { at: d.at, pids: d.pids, plan: d.plan }; return `다음 달 ${t.corpN} 기획 「${d.plan}」에 참여하기로 했다.`; } },
-    { t: '이번엔 빠진다', h: '스트레스는 줄지만, 자주 빠지면 회사가 재계약을 꺼린다', f: s => { const t = viT(s); t.skip = (t.skip || 0) + 1; addStress(s, -4); return `회사 기획 「${d.plan}」에서 빠졌다. 회사 사람들의 눈치가 보인다.`; } },
+    { t: '이번엔 빠진다', no: 1, h: '스트레스는 줄지만, 자주 빠지면 회사가 재계약을 꺼린다', f: s => { const t = viT(s); t.skip = (t.skip || 0) + 1; addStress(s, -4); return `회사 기획 「${d.plan}」에서 빠졌다. 회사 사람들의 눈치가 보인다.`; } },
   ],
 });
 
@@ -443,7 +443,7 @@ E({
   text: (s, d) => { const t = viT(s); return `${d.agN} 쪽 사람이 조용히 연락해 왔다. ${josa(t.corpN, '과와')}의 계약이 끝나면 자기 회사로 오라고 한다. 회사 몫을 ${pctN(d.cut)}로 낮춰 주고, 옮기면 계약금 ${fmtWon(d.bonus)}을 주겠다는 제안이다.\n\n계약 기간 중에 다른 회사와 몰래 이적을 약속하는 건 템퍼링이다. 걸리면 논란이 된다.`; },
   ch: (s, d) => [
     { t: '몰래 약속한다', h: `계약이 끝날 때 ${josa(d.agN, '으로')} 옮길 수 있다 · 그 전에 걸리면 논란`, f: s => { viT(s).tamper = { ag: d.ag, agN: d.agN, cut: d.cut, bonus: d.bonus }; return `${josa(d.agN, '과와')} 계약이 끝나면 옮기기로 몰래 약속했다.`; } },
-    { t: '거절한다', f: () => `${d.agN}의 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${d.agN}의 제안을 거절했다.` },
   ],
 });
 // 템퍼링이 걸렸다: 원래 회사가 계약을 해지하고 채널을 거둬들인다. 소문이 퍼져 다시는 버튜버로 데뷔할 수 없다 (s.flags.vtBan)

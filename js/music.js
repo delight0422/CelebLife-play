@@ -841,7 +841,7 @@ function sChartMonth(s) {
     if (Q.includes(x)) return `${e.who} 「${e.title}」 ${chartFinLine(e)}${bg}`;
     return `${e.who} 「${e.title}」 ${R.bz ? `${chartBzTag(R.bz)} — ${chartBzMove(R.bz)}` : chartMoveTxt(M)}${bg}`;
   };
-  addLog(s, `🎵 음원 차트 ${mo}월: ${[M3.slice(0, 3).map(one).join(' / ') + (M3.length > 3 ? ` 외 ${M3.length - 3}곡` : '')].concat(Q.map(one)).filter(Boolean).join(' / ')}`, 'career');
+  addLog(s, `🎵 음원 차트 ${mo}월: ${[M3.slice(0, 3).map(one).join(' / ') + (M3.length > 3 ? ` 외 ${M3.length - 3}곡` : '')].concat(Q.map(one)).filter(Boolean).join(' / ')}`, 'career', W.every(x => x.e.vg) ? 'vidol' : undefined); // 내 회사 기수의 단체곡뿐이면 그 회사 칸에
   const lg = s.log[s.log.length - 1], pl = A.map(x => x.R.bz && x.R.bz.pl || x.R.nw && x.R.nw.pl).find(Boolean);
   lg.e = 's_chart_wk'; lg.c = '음원 성적'; if (pl) lg.pl = pl;
   // 묶음 창: 큰일이 있던 곡이 앞에 (차트 1위 · 연속 1위 · 큰 변동 순), 그다음 8주가 찬 곡을 최고 순위가 좋은 차례로
@@ -1618,7 +1618,7 @@ INBOX.ag_offer = {
   text: (s, m) => { const a = AG[m.d.ag]; return `${a.n}(${TIER_N[a.tier]} 기획사)에서 ${m.d.kind === 'band' ? '우리 밴드와' : '솔로 가수로'} 전속 계약을 하고 싶다는 연락이 왔다.\n\n계약금 ${fmtWon(m.d.bonus)} · 회사 몫 ${pctN(m.d.cut)} · ${yrs(m.d.months)} 계약`; },
   ch: (s, m) => [
     { t: '계약 조건을 들어 본다', ok: s => !agencyContract(s) && trackOn(s, m.d.kind), h: agencyContract(s) ? contractWhy(s) : !trackOn(s, m.d.kind) ? '지금은 그 활동을 하고 있지 않다' : '계약서를 보고 조건을 협상할 수 있다 · 회사가 홍보와 제작비를 맡는다', f: s => startNego(s, { kind: m.d.kind, ag: m.d.ag, agN: AG[m.d.ag].n, months: m.d.months, cut: m.d.cut, bonus: m.d.bonus, type: m.d.kind === 'solo' ? s.tracks.solo.type : null, lev: U.clamp(Math.log10(1 + (m.d.kind === 'band' && s.tracks.band && s.tracks.band.b ? s.tracks.band.b.f || 0 : totalFans(s))) / 7, 0.2, 0.9) }) }, // v260: 밴드 제안은 밴드 팬으로 협상력
-    { t: '거절한다', f: s => { if (m.d.kind === 'band') bandMoodEv(s, 'refuse'); return `${AG[m.d.ag].n}의 영입 제안을 거절했다.`; } }, // v261: 밴드 전속 제안을 거절하면 멤버들의 마음을 다시 본다
+    { t: '거절한다', no: 1, f: s => { if (m.d.kind === 'band') bandMoodEv(s, 'refuse'); return `${AG[m.d.ag].n}의 영입 제안을 거절했다.`; } }, // v261: 밴드 전속 제안을 거절하면 멤버들의 마음을 다시 본다
   ],
 };
 function maybeScout(s, kind) {
@@ -1889,7 +1889,7 @@ for (const ag of musicAgencies(true).filter(a => a.mkt === 'kr' && a.tier <= 2))
 E({
   id: 'bandtr_pick', cat: '오디션', title: '어떤 파트로 오디션을 볼까?', tag: 'career',
   text: (s, d) => `${AG[d.ag].n} 밴드 연습생 오디션. 어떤 파트로 볼까?`,
-  ch: (s, d) => bandTrParts(s).map(k => { const p = bandTrP(s, AG[d.ag], k); const w = audWhy(s, AG[d.ag]); return { t: `${partN(k)} (${lvi(me(s), k)}레벨)`, h: w || `합격 가능성 ${fmtPct(p)} · 결과는 다음 달`, ok: s => !audWhy(s, AG[d.ag]), f: s => { audMark(s, AG[d.ag]); queueEv(s, 'idol_aud', 1, { ag: d.ag, p, kind: 'band', part: k }); return `${AG[d.ag].n} 밴드 연습생 오디션을 ${partN(k)}${josa(partN(k), '으로').slice(partN(k).length)} 봤다.`; } }; }).concat([{ t: '그만둔다', f: () => '오디션을 보지 않기로 했다.' }]),
+  ch: (s, d) => bandTrParts(s).map(k => { const p = bandTrP(s, AG[d.ag], k); const w = audWhy(s, AG[d.ag]); return { t: `${partN(k)} (${lvi(me(s), k)}레벨)`, h: w || `합격 가능성 ${fmtPct(p)} · 결과는 다음 달`, ok: s => !audWhy(s, AG[d.ag]), f: s => { audMark(s, AG[d.ag]); queueEv(s, 'idol_aud', 1, { ag: d.ag, p, kind: 'band', part: k }); return `${AG[d.ag].n} 밴드 연습생 오디션을 ${partN(k)}${josa(partN(k), '으로').slice(partN(k).length)} 봤다.`; } }; }).concat([{ t: '그만둔다', no: 1, f: () => '오디션을 보지 않기로 했다.' }]),
 });
 function traineeScore(s, t) { return t.kind === 'band' ? bandTrScore(s, t.part) : t.kind === 'solo' ? soloTrScore(s, t.stype || bestSoloType(s)) : idolScore(s); }
 // 첫 연습생 계약: 17세가 될 때까지 (17세가 넘어서 들어오면 1년). 그 뒤로는 1년마다 재계약을 통보받는다
@@ -2956,7 +2956,7 @@ E({
     const ag = AG[d.ag];
     if (!d.pass) return [{ t: '다시 준비한다', f: s => `${d.schN ? '교내' : ag.n} 오디션에 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }) }];
     const AL = (d.agL || []).map(id => AG[id]).filter(Boolean), one = a => ({ t: AL.length > 1 ? `${a.n} 계약서를 받아 본다` : '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : `${AL.length > 1 ? `${SR_SIZE[a.tier] || ''} · ` : ''}정산 비율과 데뷔 뒤 계약 기간을 협상할 수 있다`, f: s => startNego(s, { kind: 'idol', ag: a.id, agN: a.n, months: 84 + coLongC(a), cut: a.cut, k2: d.kind, part: d.part, trC: trContractText(s), lev: U.clamp(((d.pL && d.pL[a.id] != null ? d.pL[a.id] : d.p) - 0.5) * 0.8 + 0.15, 0.05, 0.6) }) });
-    return (AL.length > 1 ? AL.map(one) : [one(ag)]).concat([{ t: AL.length > 1 ? '모두 거절한다' : '거절한다', f: () => `${AL.length > 1 ? AL.map(a => a.n).join(' · ') : ag.n} 연습생 제안을 거절했다.` }]);
+    return (AL.length > 1 ? AL.map(one) : [one(ag)]).concat([{ t: AL.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: () => `${AL.length > 1 ? AL.map(a => a.n).join(' · ') : ag.n} 연습생 제안을 거절했다.` }]);
   },
 });
 E({
@@ -3198,7 +3198,7 @@ INBOX.idol_solo = {
   text: (s, m) => `회사에서 그룹 활동과 따로 솔로 앨범을 내 보자고 한다. ${({ rap: '랩', perf: '춤과 무대', vocal: '보컬' })[bestSoloType(s)]} 실력을 눈여겨봤다고 한다.`,
   ch: (s, m) => [
     { t: '솔로 앨범을 낸다', nj: 'solo', nm: ['artist'], ok: s => s.tracks.idol.st === 'active' && !trackOn(s, 'solo'), h: '그룹과 함께 솔로 가수로도 활동한다', f: s => startSoloSigned(s, s.tracks.idol.ag, { type: bestSoloType(s), withGroup: true }) },
-    { t: '그룹에 집중한다', f: () => '솔로 데뷔 제안은 거절했다.' },
+    { t: '그룹에 집중한다', no: 1, f: () => '솔로 데뷔 제안은 거절했다.' },
   ],
 };
 E({
@@ -3330,7 +3330,7 @@ E({
         bond(s, m, 4); twAdd(tm.o, 1); teach(s, p, 0.6);
         return `${m.name}의 ${josa(partN(k), '을를')} 봐 줬다. ${g >= 0.5 ? '눈에 띄게 좋아졌다.' : g >= 0.2 ? '조금 나아졌다.' : '내가 가르치기엔 한계가 있었다.'}` + fx(s, { stress: 2 });
       } };
-    }).concat([{ t: '다음에 한다', f: () => '' }]);
+    }).concat([{ t: '다음에 한다', no: 1, f: () => '' }]);
   },
 });
 // 팀 사건 (모두 선택지가 있다)
@@ -3352,7 +3352,7 @@ E({
     const tm = teamOf(s, d.k), m = s.people[d.id];
     return [
       { t: '같이 남는다', f: s => { if (tm) { matePot(m, tm.part(m)); practice(s, m, tm.part(m), 2 * mateMot(s, tm, m)); practice(s, me(s), tm.my, 0.6); twAdd(tm.o, 3); } bond(s, m, 5); return `${josa(m.name, '과와')} 늦게까지 남아 연습했다.` + fx(s, { stress: 3 }); } },
-      { t: '오늘은 먼저 간다', f: s => { bond(s, m, -2); return `오늘은 먼저 들어갔다. ${josa(m.name, '은는')} 혼자 남았다.` + fx(s, { stress: -2 }); } },
+      { t: '오늘은 먼저 간다', no: 1, f: s => { bond(s, m, -2); return `오늘은 먼저 들어갔다. ${josa(m.name, '은는')} 혼자 남았다.` + fx(s, { stress: -2 }); } },
     ];
   },
 });
@@ -3393,7 +3393,7 @@ E({
     const tm = teamOf(s, d.k);
     return [
       { t: '참가한다', f: s => { if (tm) { teamGrow(s, tm, 2); practice(s, me(s), tm.my, 1.5); twAdd(tm.o, 12); const t = tm.t; t.tcd = t.tcd || {}; for (const x of ['extra', 'busk', 'hang']) t.tcd[x] = Math.max(t.tcd[x] || 0, s.t + 2); } return '한 달 동안 합숙했다. 서로 눈빛만 봐도 다음 박자를 안다.' + fx(s, { stress: 8 }); } },
-      { t: '빠진다', f: s => { if (tm) { twAdd(tm.o, -3); for (const m of tm.mem) bond(s, m, -3); } return '나는 캠프에 빠졌다. 멤버들은 조금 서운한 눈치다.'; } },
+      { t: '빠진다', no: 1, f: s => { if (tm) { twAdd(tm.o, -3); for (const m of tm.mem) bond(s, m, -3); } return '나는 캠프에 빠졌다. 멤버들은 조금 서운한 눈치다.'; } },
     ];
   },
 });
@@ -3435,7 +3435,7 @@ E({
         twAdd(tm.o, 2); for (const m of tm.mem) m.motT = s.t + 6;
         return `${d.who}의 오프닝 무대에 섰다. 큰 무대를 겪고 나니 멤버들 눈빛이 달라졌다. ${band ? '밴드' : '그룹'} 팬 ${sgnFans(g)}.` + fx(s, { fkr: Math.round(g * 0.35), stress: 3 });
       } },
-      { t: '사양한다', f: s => '오프닝 무대는 사양했다.' },
+      { t: '사양한다', no: 1, f: s => '오프닝 무대는 사양했다.' },
     ];
   },
 });
@@ -3556,8 +3556,8 @@ E({
   text: (s, d) => d.pass ? `${AG[d.ag].n}에서 밴드 ${josa(`「${s.tracks.band.b.name}」`, '과와')} 전속 계약을 하고 싶다는 연락이 왔다!` : `${AG[d.ag].n}에서 답이 오지 않았다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약 조건을 들어 본다', ok: s => !agencyContract(s) && s.tracks.band.st === 'indie', h: agencyContract(s) ? contractWhy(s) : '정산 비율과 계약 기간을 협상할 수 있다', f: s => startNego(s, { kind: 'band', ag: d.ag, agN: AG[d.ag].n, months: 48 + coLongC(AG[d.ag]), cut: AG[d.ag].cut, lev: U.clamp((d.p - 0.5) * 0.8 + 0.3, 0.05, 0.8) }) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 계약 제안을 거절했다.` },
-  ] : [{ t: '다음에 다시', f: () => `${AG[d.ag].n}에서 답이 오지 않았다.` }],
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 계약 제안을 거절했다.` },
+  ] : [{ t: '다음에 다시', no: 1, f: () => `${AG[d.ag].n}에서 답이 오지 않았다.` }],
 });
 E({
   id: 'band_form', cat: '밴드', title: '내가 맡을 파트', tag: 'career',
@@ -3569,13 +3569,13 @@ E({
       if (d.join) { const p = U.clamp(U.sig((lv(me(s), k) - 24) / 5), 0.1, 0.9); queueEv(s, 'band_join_res', 1, { k, p }); return `인디 밴드 ${partN(k)} 자리에 지원했다.`; }
       fireEvent(s, 'band_make_name', { k, join: false }); return '';
     },
-  })).concat([{ t: '그만둔다', f: () => '밴드는 다음에 하기로 했다.' }]),
+  })).concat([{ t: '그만둔다', no: 1, f: () => '밴드는 다음에 하기로 했다.' }]),
 });
 E({
   id: 'band_join_res', cat: '밴드', title: '밴드 오디션 결과', tag: 'career',
   init(s, d) { d.pass = U.chance(d.p); },
   text: (s, d) => d.pass ? `지원한 밴드에서 같이 하자는 연락이 왔다! ${partN(d.k)} 자리다.` : '지원한 밴드들에서 연락이 오지 않았다.',
-  ch: (s, d) => d.pass ? [{ t: '합류한다', f: s => { fireEvent(s, 'band_name', { k: d.k, join: true }); return ''; } }] : [{ t: '다음에 다시', f: () => '밴드 오디션에 떨어졌다.' }],
+  ch: (s, d) => d.pass ? [{ t: '합류한다', f: s => { fireEvent(s, 'band_name', { k: d.k, join: true }); return ''; } }] : [{ t: '다음에 다시', no: 1, f: () => '밴드 오디션에 떨어졌다.' }],
 });
 // v212: 직접 만드는 밴드는 이름을 내가 쓴다 (예전엔 후보 셋 가운데 고르기). 처음 적힌 이름은 예시
 E({
@@ -4119,7 +4119,7 @@ INBOX.band_fest = {
       queueEv(s, 'band_fest_play', Math.max(0, o.m - calM(s)), d);
       return `「${o.n}」 ${o.m + 1}월 ${o.up ? '메인 ' : ''}무대에 서기로 했다.${tail}`;
     } }));
-    C.push({ t: many ? '모두 거절한다' : '거절한다', f: s => { for (const x of L) bandFestNo(s, t, x.n); return many ? `페스티벌 ${L.length}곳의 섭외를 모두 거절했다.` : `「${L[0].n}」 섭외를 거절했다.`; } });
+    C.push({ t: many ? '모두 거절한다' : '거절한다', no: 1, f: s => { for (const x of L) bandFestNo(s, t, x.n); return many ? `페스티벌 ${L.length}곳의 섭외를 모두 거절했다.` : `「${L[0].n}」 섭외를 거절했다.`; } });
     return C;
   },
 };
@@ -4345,7 +4345,7 @@ E({
     return bandMembers(s, t).map(m => {
       const k = t.b.part[m.id], veto = bandKickVeto(s, t, m);
       return { t: `${m.name}(${partN(k)})에게 나가 달라고 한다`, h: veto ? `${josa(t.agN, '이가')} 동의하지 않는다 · 밴드에서 실력이 처지지 않는다` : `${m.aff >= 60 ? '가깝게 지내던 멤버라 남은 멤버들이 더 크게 흔들린다' : '남은 멤버들과의 사이 · 팀워크 ↓'}${BAND_NEED.includes(k) ? ' · 새 멤버를 구할 때까지 새 곡과 공연이 멈춘다' : ''}`, ok: s => !veto && !bandKickWhy(s, t), confirm: `정말 ${josa(m.name, '을를')} 내보낼까요?\n되돌릴 수 없어요.`, f: s => bandKick(s, t, m) };
-    }).concat([{ t: '아무도 내보내지 않는다', f: () => '' }]);
+    }).concat([{ t: '아무도 내보내지 않는다', no: 1, f: () => '' }]);
   },
 });
 E({
@@ -5000,7 +5000,7 @@ E({
     const lw = lbBandWhy(s);
     return [
       { t: '우리 레이블을 차린다', h: lw || `사옥을 고르고 이름을 지으면 내가 대표가 된다 · 시작 금액 ${fmtWon(coBldMinStart('label'))}부터`, ok: () => !lw, f: s => { lbBandGo(s, 'ask'); return '우리 레이블을 차려 보기로 했다. 먼저 사옥부터 알아본다.'; } },
-      { t: '아직은 우리끼리 한다', f: () => '레이블 이야기는 다음으로 미뤘다.' },
+      { t: '아직은 우리끼리 한다', no: 1, f: () => '레이블 이야기는 다음으로 미뤘다.' },
     ];
   },
 });
@@ -5099,7 +5099,7 @@ E({
         if (d.indie) { const old = s.tracks.solo; s.tracks.solo = { st: 'indie', type, exAg: old.exAg, cRun: old.cRun, months: 0, rel: old.rel || 0, nextRel: 3, bestPeak: old.bestPeak || null, yearBest: 0, mkt: 'kr', cut: 0, tier: 0, sn: old.sn, hist: old.hist || [], liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit, lastFull: old.lastFull, lastSize: old.lastSize, relT: old.relT, aFlops: old.aFlops /* v379: 정규 간격 · 마지막 규모가 이어지게 (워즈가 찾음) */ }; milestone(s, `${age(s)}세에 인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다.`); return `인디 ${soloTypeN(type)}${josa(soloTypeN(type), '으로').slice(soloTypeN(type).length)} 활동을 시작했다. 일정에 '가수 활동'을 넣어야 공연을 한다.`; }
         audMark(s, ag); queueEv(s, 'solo_aud', 1, { ag: d.ag, p: pp, type }); return `${ag.n} 솔로 오디션을 ${josa(type === 'rap' ? '랩' : type === 'perf' ? '퍼포먼스' : '노래', '으로')} 봤다. 결과는 다음 달에 나온다.`;
       } };
-    }).concat([{ t: '그만둔다', f: () => '다음에 하기로 했다.' }]);
+    }).concat([{ t: '그만둔다', no: 1, f: () => '다음에 하기로 했다.' }]);
   },
 });
 function startSoloSigned(s, agId, o = {}) {
@@ -5126,7 +5126,7 @@ E({
   text: (s, d) => d.pass && d.indie ? `${AG[d.ag].n}에서 솔로 ${soloTypeN(d.type)}${josa(soloTypeN(d.type), '으로').slice(soloTypeN(d.type).length)} 계약하자는 연락이 왔다!` : d.pass ? `${AG[d.ag].n} 솔로 오디션에 합격했다! 솔로 연습생(${soloTypeN(d.type)}) 계약서를 받았다. 연습생 계약은 ${trContractText(s)}.\n\n연습생이 되면 숙소에서 지내고, 일정 ${age(s) < 19 ? '한 칸' : '두 칸'}이 회사 트레이닝으로 고정된다. 트레이닝 비용은 데뷔한 뒤 음반 · 음원 정산에서 먼저 갚는다.\n혼자 무대에 설 실력이 됐다고 회사가 판단하면 솔로로 데뷔한다. 계약 기간 안에 데뷔하지 못하면 회사가 내보낼 수 있다.` : `${AG[d.ag].n}에서 연락이 오지 않았다. 불합격이다.`,
   ch: (s, d) => d.pass ? [
     { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : d.indie ? '정산 비율과 계약 기간을 협상할 수 있다' : '정산 비율과 데뷔 뒤 계약 기간을 협상할 수 있다', f: s => d.indie ? soloNego(s, d.ag, d.type, U.clamp((d.p - 0.5) * 0.9 + 0.3, 0.05, 0.8)) : startNego(s, { kind: 'idol', ag: d.ag, agN: AG[d.ag].n, months: 60 + coLongC(AG[d.ag]), cut: AG[d.ag].cut, k2: 'solo', stype: d.type, trC: trContractText(s), lev: U.clamp((d.p - 0.5) * 0.8 + 0.15, 0.05, 0.6) }) },
-    { t: '거절한다', f: () => `${AG[d.ag].n}의 ${d.indie ? '계약' : '솔로 연습생'} 제안을 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${AG[d.ag].n}의 ${d.indie ? '계약' : '솔로 연습생'} 제안을 거절했다.` },
   ] : [{ t: '다시 준비한다', f: s => `${AG[d.ag].n} 솔로 오디션에 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }) }],
 });
 CAREERS.solo = {
@@ -5209,7 +5209,7 @@ E({
     if (lv(p, 'compose') >= 20) o.push({ t: '자작곡으로 낸다', h: `완성도는 작곡 실력에 달렸다 · 컨셉을 고른다 · 저작권료도 ${ownCo(s, 'solo') ? '회사' : '내'} 몫${selfCost ? ' · 제작비 ' + fmtWon(selfCost) : ''}`, ok: s => jobMoney(s, 'solo') >= selfCost, f: s => { if (selfCost) jobPay(s, selfCost, '음원 제작비', 'solo'); useSkill(s, p, 'compose', 2); pickConcept(s, { cb: 'soloT', title: d.title, what: '자작곡의', lyr: lv(p, 'lyric') >= 15 }); if (!t.sn) askStageName(s, 'solo'); return ''; } });
     if (t.type === 'rap' && lv(p, 'lyric') >= 15) o.push({ t: '비트를 받고 가사는 직접 쓴다', h: `가사는 작사 실력에 달렸다${buyCost ? ' · 비트값 ' + fmtWon(buyCost / 2) : ''}`, ok: s => jobMoney(s, 'solo') >= buyCost / 2, f: s => { if (buyCost) jobPay(s, buyCost / 2, '비트 구입비', 'solo'); useSkill(s, p, 'lyric', 2); askTitle(s, 'soloLyr', { title: d.title, what: '직접 가사를 쓴 신곡의', q: (boughtQ(t.tier) + lv(p, 'lyric')) / 2 + 3 }); if (!t.sn) askStageName(s, 'solo'); return ''; } });
     o.push({ t: signed ? '회사가 구해 온 곡으로 낸다' : '작곡가에게 곡을 사서 낸다', h: buyCost ? '곡값 ' + fmtWon(buyCost) : '곡 완성도는 회사 크기에 따라 다르다', ok: s => jobMoney(s, 'solo') >= buyCost, f: s => { if (buyCost) jobPay(s, buyCost, '곡 구입비', 'solo'); return go(boughtQ(t.tier || 1), false, false, `새 노래 「${d.title}」 녹음을 시작했다.`)(s); } });
-    o.push({ t: '이번엔 넘긴다', h: '석 달 뒤에 다시', f: s => { t.nextRel = 3; return '신곡 발표를 미뤘다.'; } });
+    o.push({ t: '이번엔 넘긴다', no: 1, h: '석 달 뒤에 다시', f: s => { t.nextRel = 3; return '신곡 발표를 미뤘다.'; } });
     return o;
   },
 });
@@ -5340,7 +5340,7 @@ E({
   text: s => `일본 공연 기획사에서 소극장 투어를 해 보자는 연락이 왔다. 일본어는 ${lvi(me(s), 'jp')}레벨.`,
   ch: () => [
     { t: '일본 투어를 간다', f: s => { s.tracks.solo.jp = true; const add = Math.round((5000 + s.fans.kr * 0.1) * (0.5 + lv(me(s), 'jp') / 100)); earn(s, Math.round(add * 3000 * coldPayM(s, 'solo')), '일본 공연'); useSkill(s, me(s), 'jp', 2); milestone(s, `${age(s)}세에 일본 투어를 했다.`); return '일본 투어를 다녀왔다.' + fx(s, { fjp: add, stress: 6 }); } },
-    { t: '거절한다', f: () => '일본 투어는 다음으로 미뤘다.' },
+    { t: '거절한다', no: 1, f: () => '일본 투어는 다음으로 미뤘다.' },
   ],
 });
 E({
@@ -5349,7 +5349,7 @@ E({
   text: s => `미국 레이블에서 영어 싱글을 내 보자고 한다. 영어는 ${lvi(me(s), 'en')}레벨.`,
   ch: () => [
     { t: '미국 싱글을 낸다', f: s => { s.tracks.solo.us = true; const add = Math.round((3e4 + totalFans(s) * 0.05) * (0.4 + lv(me(s), 'en') / 100)); useSkill(s, me(s), 'en', 2); milestone(s, `${age(s)}세에 미국 싱글을 냈다.`); return '미국 싱글을 냈다.' + fx(s, { fus: add, stress: 6 }); } },
-    { t: '거절한다', f: () => '미국 진출 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '미국 진출 제안을 거절했다.' },
   ],
 });
 // 오디션 프로그램 (직업이 없을 때 하는 지원 — game.js AA_OWN): 노래로 겨루는 것과 랩으로 겨루는 것이 따로 있다
@@ -5374,7 +5374,7 @@ E({
   id: 'tv_aud', cat: '오디션 프로그램', title: '오디션 프로그램 지원', tag: 'career',
   init(s, d) { d.show = U.pick(TV_AUD.vocal); },
   text: (s, d) => `오디션 프로그램 「${d.show}」 참가자를 모집한다. 무엇으로 나갈까?\n\n무대 매너(예능)와 외모도 본다.`,
-  ch: (s, d) => [['vocal', '노래로 나간다'], ['rap', '랩으로 나간다']].filter(([k]) => has(me(s), k)).map(([k, n]) => ({ t: n, h: `${SKILLS[k].n} ${lvi(me(s), k)}레벨`, f: s => { s.cd.tvAud = s.t + 12; queueEv(s, 'tv_audres', 2, { show: d.show, type: k }); return `「${d.show}」에 ${josa(k === 'rap' ? '랩' : '노래', '으로')} 지원했다.` + fx(s, { stress: 5 }); } })).concat([{ t: '그만둔다', f: () => '이번엔 나가지 않기로 했다.' }]),
+  ch: (s, d) => [['vocal', '노래로 나간다'], ['rap', '랩으로 나간다']].filter(([k]) => has(me(s), k)).map(([k, n]) => ({ t: n, h: `${SKILLS[k].n} ${lvi(me(s), k)}레벨`, f: s => { s.cd.tvAud = s.t + 12; queueEv(s, 'tv_audres', 2, { show: d.show, type: k }); return `「${d.show}」에 ${josa(k === 'rap' ? '랩' : '노래', '으로')} 지원했다.` + fx(s, { stress: 5 }); } })).concat([{ t: '그만둔다', no: 1, f: () => '이번엔 나가지 않기로 했다.' }]),
 });
 // v238: 결과가 좋을수록 더 많은 기획사가, 더 높은 등급에서 연락해 온다. 연락해 온 곳 중 하나를 골라 계약 이야기를 한다 (사용자 결정)
 //   등급 r: 첫 회 탈락 0 · 중간 탈락 1 · TOP 10 2 · TOP 3 3 · 우승 4
@@ -5417,7 +5417,7 @@ ${AG[L[0]].n}(${TIER_N[AG[L[0]].tier]} 기획사)에서 솔로 ${soloTypeN(d.typ
 function tvAudCh(s, d, L, pre, okTxt, noTxt) {
   const lev = TV_AUD_LEV[TV_AUD_R[d.res] || 0] || 0.2;
   return L.map(id => ({ t: `${josa(`「${AG[id].n}」`, '과와')} 계약 이야기를 해 본다`, h: `${TIER_N[AG[id].tier]} 기획사 · ${AG[id].con}`, f: s => { if (pre) pre(s); soloNego(s, id, d.type, lev, { tvBack: { show: d.show, type: d.type, res: d.res, ags: L.filter(x => x !== id) } }); return okTxt; } }))
-    .concat([{ t: L.length > 1 ? '모두 거절한다' : '거절한다', f: s => { if (pre) pre(s); return noTxt; } }]);
+    .concat([{ t: L.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: s => { if (pre) pre(s); return noTxt; } }]);
 }
 // 계약 이야기가 깨지면(내가 거절 · 회사가 제안을 거둠) 연락해 온 다른 회사가 남아 있는 동안 다시 고른다 (NEGO.solo)
 function tvAudBack(s, d) { const b = d && d.tvBack; if (b && b.ags && b.ags.length) queueEv(s, 'tv_audpick', 0, { show: b.show, type: b.type, res: b.res, ags: b.ags }, true); }
@@ -5508,7 +5508,7 @@ JOB_APPLY.push({
 E({
   id: 'player_pick', cat: '연주가', title: '어떤 악기로 활동할까?', tag: 'career',
   text: () => '연주가로 무대에 서 보자. 어떤 악기로 활동할까?',
-  ch: s => INSTS.filter(k => lv(me(s), k) >= 15).map(k => ({ t: `${SKILLS[k].n} (${lvi(me(s), k)}레벨)`, f: s => { const old = s.tracks.player; s.tracks.player = { st: 'active', inst: k, months: 0, rel: old.rel || 0, nextRel: U.int(6, 9), rep: old.rep || 5, sessions: old.sessions || 0, bestPeak: old.bestPeak || null, yearBest: 0, sn: old.sn, hist: old.hist || [], liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit }; milestone(s, `${age(s)}세에 ${SKILLS[k].n} 연주가로 활동을 시작했다.`); return `${SKILLS[k].n} 연주가로 활동을 시작했다. 일정에 '연주 활동'을 넣어야 공연을 한다.`; } })).concat([{ t: '그만둔다', f: () => '다음에 하기로 했다.' }]),
+  ch: s => INSTS.filter(k => lv(me(s), k) >= 15).map(k => ({ t: `${SKILLS[k].n} (${lvi(me(s), k)}레벨)`, f: s => { const old = s.tracks.player; s.tracks.player = { st: 'active', inst: k, months: 0, rel: old.rel || 0, nextRel: U.int(6, 9), rep: old.rep || 5, sessions: old.sessions || 0, bestPeak: old.bestPeak || null, yearBest: 0, sn: old.sn, hist: old.hist || [], liveT: old.liveT, liveN: old.liveN, ostMs: old.ostMs, xcd: old.xcd, ostN: old.ostN, ostHit: old.ostHit, featN: old.featN, featHit: old.featHit }; milestone(s, `${age(s)}세에 ${SKILLS[k].n} 연주가로 활동을 시작했다.`); return `${SKILLS[k].n} 연주가로 활동을 시작했다. 일정에 '연주 활동'을 넣어야 공연을 한다.`; } })).concat([{ t: '그만둔다', no: 1, f: () => '다음에 하기로 했다.' }]),
 });
 CAREERS.player = {
   n: '솔로 뮤지션 (연주가)', ic: '🎹',
@@ -5555,7 +5555,7 @@ INBOX.session = {
   text: (s, m) => `${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind})의 새 앨범 녹음에 ${SKILLS[s.tracks.player.inst || 'guitar'].n} 세션으로 참여해 달라는 의뢰다. 보수 ${fmtWon(m.d.fee)}.`,
   ch: (s, m) => [
     { t: '참여한다', ok: s => trackOn(s, 'player'), f: s => { const t = s.tracks.player; earn(s, m.d.fee, '세션 연주비'); t.sessions++; t.rep = U.clamp(t.rep + 1 + m.d.a.tier * 0.5, 0, 100); useSkill(s, me(s), t.inst, 2); addWork(s, { type: '세션 참여', pay: m.d.fee, title: songTitle(), by: m.d.a.name, sc: 50, note: `${SKILLS[t.inst].n} 세션` }); return `${m.d.a.name} 앨범에 ${SKILLS[t.inst].n} 세션으로 참여했다.` + fx(s, { stress: 2 }); } },
-    { t: '거절한다', f: s => '세션 의뢰를 거절했다.' },
+    { t: '거절한다', no: 1, f: s => '세션 의뢰를 거절했다.' },
   ],
 };
 INBOX.recital = {
@@ -5563,7 +5563,7 @@ INBOX.recital = {
   text: (s, m) => `「${m.from}」에서 단독 독주회를 열어 보자고 한다. 출연료 ${fmtWon(m.d.fee)}. 준비하는 동안 연습량이 많아진다.`,
   ch: (s, m) => [
     { t: '연다', ok: s => trackOn(s, 'player'), f: s => { const t = s.tracks.player; const lvl = lv(me(s), t.inst); const good = lvl + U.normal(0, 8) >= 58; earn(s, m.d.fee, '독주회 출연료'); practice(s, me(s), t.inst, 3, 1); t.rep = U.clamp(t.rep + (good ? 6 : 1), 0, 100); addWork(s, { type: '독주회', pay: m.d.fee, title: m.from, sc: good ? 75 : 55, note: good ? '기립 박수' : '무난한 공연' }); if (good) milestone(s, `${age(s)}세에 「${m.from}」에서 독주회를 열었다.`); return good ? '독주회가 끝나자 관객들이 일어서서 박수를 쳤다.' + fx(s, { fkr: U.int(800, 3000), stress: -6 }) : '독주회를 무사히 마쳤다.' + fx(s, { fkr: U.int(100, 600) }); } },
-    { t: '거절한다', f: () => '독주회 제안을 거절했다.' },
+    { t: '거절한다', no: 1, f: () => '독주회 제안을 거절했다.' },
   ],
 };
 // 연주 앨범의 무대 사진 (v174): 곡 카드가 없어서 발매 기념 연주회(d.live)의 모습으로 만든다. 한 번 만들면 사건에 붙여 둔다

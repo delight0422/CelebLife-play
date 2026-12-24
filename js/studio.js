@@ -227,7 +227,7 @@ E({
       { t: '후속작', h: sq.length ? `우리 회사 ${coPKindN(P)} ${sq.length}편 · 저번 작품 팬들이 기다린다 (장르는 저번 그대로)` : `이어 만들 만한 우리 회사 ${josa(coPKindN(P), '이가')} 아직 없다`, ok: () => sq.length > 0, f: go('seq') },
       { t: '웹툰 원작', h: wb('웹툰'), f: go('toon') },
       { t: '웹소설 원작', h: wb('웹소설'), f: go('novel') },
-    ].concat(coBackCh(d), [{ t: '그만둔다', f: () => '작품 기획을 접었다.' }]);
+    ].concat(coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
 // 3. 어느 작품으로 할까: 고른 IP의 작품을 표로 (시장에 나온 것 · 우리 회사 후속작 · 내 원고 · 내 웹툰 · 웹소설). 시장 목록은 6개월 동안 그대로 (coMkt)
@@ -274,7 +274,7 @@ E({
         coNext(s, d, 'co_vpick', ani ? 'co_adir' : 'co_vdir', { P }); return '';
       } });
     }
-    return C.concat(coBackCh(d), [{ t: '그만둔다', f: () => '작품 기획을 접었다.' }]);
+    return C.concat(coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
 const CO_IP_N = { orig: '오리지널', seq: '후속작', toon: '웹툰 원작', novel: '웹소설 원작' };
@@ -303,7 +303,7 @@ E({
     if (!P.seq) for (const sc of myScripts(s).filter(x => x.st === 'done' && x.tk === P.kind)) C.push({ t: `내 원고 「${sc.title}」 ${sc.genre} · 완성도 ${myScriptGrade(s, sc.q)}`, tr: sc.genre === s.trendTV.drama, h: '내가 쓴 원고', f: s => { Object.assign(P, { title: sc.title, genre: sc.genre, q: sc.q, writer: 'me', scId: sc.id, price: 0 }); fireEvent(s, 'co_vdir', { P }); return ''; } });
     // 내가 완결한 웹툰·웹소설 (js/webnovel.js): 원작료 없이 각색료만 낸다
     if (!P.seq) for (const w of wbMyWorks(s).filter(x => !x.video)) { const g = WB_DRAMA_G[w.g] || '로맨스', price = Math.round(coVScriptPrice(P.kind, w.q) * 0.5 / 1e6) * 1e6; C.push({ t: `내 ${w.sn} 「${w.title}」 원작 · ${g}`, tr: g === s.trendTV.drama, h: `독자 ${fmtFans(w.peak)} · 각색료 ${fmtWon(price)}`, f: s => { Object.assign(P, { title: w.title, genre: g, q: w.q, writer: null, wbId: w.id, price }); fireEvent(s, 'co_vdir', { P }); return ''; } }); }
-    return C.concat([{ t: '그만둔다', f: () => '작품 기획을 접었다.' }]);
+    return C.concat([{ t: '그만둔다', no: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
 
@@ -496,7 +496,7 @@ E({
   ch: (s, d) => {
     const t = coT(s), P = d.P, V = coPK(P), ani = P.f === 'anime', C = [], pb = pvV(pvPjH(s, P), 'b'), mx = coTier(t, coPF(P)), bl = pb ? (pb === 'lo' ? 0 : pb === 'hi' ? mx : Math.ceil(mx / 2)) : -1; // v397: 제작비 방침
     for (let l = 0; l <= coTier(t, coPF(P)); l++) { const m = V.prep + coPShoot(P, l); C.push({ t: `${(ani ? A_BUD_N : V_BUD_N)[l]} · 제작비 ${fmtWon(V.bud[l])}`, h: `${ani ? '기획·작화' : '준비·촬영'} ${m}개월 동안 달마다 ${fmtWon(Math.round(V.bud[l] / m / 1e4) * 1e4)}${bl === l ? ' · 올해 방침' : ''}`, f: s => { Object.assign(P, { lvl: l, bud: V.bud[l] }); coNext(s, d, 'co_vbud', 'co_vdist', { P }); return ''; } }); }
-    return C.concat(coBackCh(d), [{ t: '그만둔다', f: () => '작품 기획을 접었다.' }]);
+    return C.concat(coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
 
@@ -560,7 +560,7 @@ E({
       const msg = (P.f === 'anime' ? coAStart : coVStart)(s, t, Object.assign(P, { dist: null, sno })), L = (P.f === 'anime' ? t.aw : t.vw) || [];
       fireEvent(s, 'co_vgo', { f: coPF(P), id: (L[L.length - 1] || {}).id, msg }); return '';
     } }); }
-    return C.concat(coBackCh(d), [{ t: '그만둔다', quit: 1, f: () => '작품 기획을 접었다.' }]);
+    return C.concat(coBackCh(d), [{ t: '그만둔다', no: 1, quit: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
 // 작품 시작: 각본료·연출료·출연료를 내고, 함께할 사람들을 만난다
@@ -655,7 +655,7 @@ INBOX.co_vad = {
   text: (s, m) => coAdText(s, m, 'video', '찍는'),
   ch: (s, m) => [
     { t: '맡는다', ok: s => coOn(s) && !!coT(s).f.video, h: coOn(s) && coT(s).f.video ? '' : '영상 제작사를 운영하고 있어야 한다', f: s => { const t = coT(s), cost = Math.round(m.d.fee * U.fl(0.55, 0.75) / 1e5) * 1e5; coIn(t, m.d.fee, '광고·뮤직비디오 제작', 'video'); coOut(t, cost, '광고·뮤직비디오 제작비', 'video'); coVRepF(t, 'video', 0.3); return `「${t.name}」에서 ${m.from} ${josa(m.d.what, '을를')} 만들었다. 남은 돈 ${fmtWon(m.d.fee - cost)}.`; } },
-    { t: '거절한다', f: () => `${m.from}의 제작 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 제작 의뢰를 거절했다.` },
   ],
 };
 
@@ -891,7 +891,7 @@ E({
       fireEvent(s, 'co_vshelf', { id: pj.id, no: `${josa(D.n, '이가')} 거절했다. 접대비 ${fmtWon(r.ent)}만 나갔다.` });
       return `${josa(D.n, '이가')} ${josa(`「${pj.title}」`, '을를')} 거절했다. (접대비 ${fmtWon(r.ent)})`;
     } }));
-    C.push({ t: '창고에 더 둔다', h: `${MKSL.max - sh}개월 안에 찾아야 공개할 수 있다 · 작품 탭에서 언제든 다시 찾을 수 있다`, f: () => `「${pj.title}」${jo(pj.title, '은는')} 창고에 더 두기로 했다.` });
+    C.push({ t: '창고에 더 둔다', no: 1, h: `${MKSL.max - sh}개월 안에 찾아야 공개할 수 있다 · 작품 탭에서 언제든 다시 찾을 수 있다`, f: () => `「${pj.title}」${jo(pj.title, '은는')} 창고에 더 두기로 했다.` });
     C.push({ t: '작품을 접는다', quit: 1, h: `들인 돈 ${fmtWon(spent)}은 돌려받지 못하고, 회사 평판이 조금 내려간다`, f: s => { coShelfScrap(s, t, pj, f, false); return `「${pj.title}」${jo(pj.title, '을를')} 접었다.`; } });
     return C;
   },
@@ -1060,7 +1060,7 @@ E({
     if (!P.seq) for (const sc of myScripts(s).filter(x => x.st === 'done')) C.push({ t: `내 원고 「${sc.title}」 ${sc.genre} · 완성도 ${myScriptGrade(s, sc.q)}`, h: '내가 쓴 원고', f: s => { Object.assign(P, { title: sc.title, genre: sc.genre, q: sc.q, writer: 'me', scId: sc.id, price: 0, src: null }); fireEvent(s, 'co_adir', { P }); return ''; } });
     // 내가 완결한 웹툰·웹소설 (js/webnovel.js): 판권료가 들지 않고, 원작 독자가 기대를 보탠다
     if (!P.seq) for (const w of wbMyWorks(s).filter(x => !x.anime)) C.push({ t: `내 ${w.sn} 「${w.title}」 ${w.g}`, tr: w.g === (s.trendTV || {}).anime, h: `독자 ${fmtFans(w.peak)}`, f: s => { Object.assign(P, { title: w.title, genre: w.g, q: w.q, writer: null, wbId: w.id, price: 0, lic: true, src: { kind: w.sn, fans: w.peak } }); fireEvent(s, 'co_adir', { P }); return ''; } });
-    return C.concat([{ t: '그만둔다', f: () => '애니 기획을 접었다.' }]);
+    return C.concat([{ t: '그만둔다', no: 1, f: () => '애니 기획을 접었다.' }]);
   },
 });
 
@@ -1211,7 +1211,7 @@ INBOX.co_aad = {
   text: (s, m) => coAdText(s, m, 'anime', '만드는'),
   ch: (s, m) => [
     { t: '맡는다', ok: s => coOn(s) && !!coT(s).f.anime, h: coOn(s) && coT(s).f.anime ? '' : '애니메이션 제작사를 운영하고 있어야 한다', f: s => { const t = coT(s), cost = Math.round(m.d.fee * U.fl(0.55, 0.75) / 1e5) * 1e5; coIn(t, m.d.fee, '광고·게임 애니메이션 제작', 'anime'); coOut(t, cost, '광고·게임 애니메이션 제작비', 'anime'); coVRepF(t, 'anime', 0.3); return `「${t.name}」에서 ${m.from} ${josa(m.d.what, '을를')} 만들었다. 남은 돈 ${fmtWon(m.d.fee - cost)}.`; } },
-    { t: '거절한다', f: () => `${m.from}의 제작 의뢰를 거절했다.` },
+    { t: '거절한다', no: 1, f: () => `${m.from}의 제작 의뢰를 거절했다.` },
   ],
 };
 

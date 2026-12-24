@@ -271,7 +271,7 @@ E({
   },
   form: () => [], sim: () => ({}),
   submitT: () => '평가 확정',
-  cancel(s, d) { d.L.forEach((e, i) => { [e.g, e.up] = d.B[i]; }); return this.submit(s, d).log || ''; }, cancelT: () => '추천대로 한다',
+  cancel(s, d) { d.L.forEach((e, i) => { [e.g, e.up] = d.B[i]; }); return this.submit(s, d).log || ''; }, cancelT: () => '추천대로 한다', cancelK: () => 'mid',
   submit(s, d) { const a = d.L.filter(e => !e.ceo).reduce((q, e) => q + (d.m === 'c' ? rvNs(e) - e.sal : 0), 0), n = (d.m === 'w' ? rvTeamDo : rvCoDo)(s, d); return { log: `${d.y}년 업무 평가를 마쳤다. (${n}명${d.m === 'c' ? ` · 월급 ${a ? '+' + fmtWon(a) : '그대로'}` : ''})` }; },
 });
 // ── 내 회사의 직원 (x.co.wr) — { ev 점수 · g [재작년, 작년] · d 불만 · s0 첫 월급 · c 정리해고 대상 · no 붙잡은 달 · l0 올해 시작 때 가르치는 · 맡은 사람의 값 } ──
