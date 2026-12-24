@@ -68,7 +68,7 @@ function srNow(s, x, L) {
   if (x) return x.alive === false ? '세상을 떠남' : (x.job || '');
   const r = L.r, o = [];
   if (r.st === 2) return '세상을 떠남' + (r.dy ? ` (${r.dy}년)` : '');
-  if (!L.pool && r.sct && schOn(s) && s.w.S[r.sct]) o.push(`${s.w.S[r.sct].n} 선생님 (${srSkN(r.sck)})`);
+  if (!L.pool && r.sct && schOn(s) && s.w.S[r.sct]) o.push(tcNow(s, r)); // v409: 교장 · 교감 · 학과장 · 담임
   if (!L.pool && r.ag && r.tk && AG[r.ag]) o.push(`${AG[r.ag].n} ${srSkN(r.tk)} 트레이너${wcoOn(s) && ['trl', 'tr2', 'tr3'].some(x => (s.w.C['ag:' + r.ag] || {})[x] === r.id) ? ' 팀장' : ''}`);
   if (!L.pool && r.ij != null) o.push(`학원 ${srSkN(r.ik)} 강사`);
   if (!L.pool && r.sj && typeof MS_J !== 'undefined' && MS_J[r.sj]) o.push(MS_J[r.sj].nw ? MS_J[r.sj].n : `${MS_J[r.sj].n} (참여${MS_J[r.sj].u} ${r.sc || 0}${r.sh ? ` · 히트 ${r.sh}` : ''})`);
@@ -187,7 +187,7 @@ function srPastLines(s, r) {
   const o = [];
   for (const e of r.h || []) { const t = s.w.T && s.w.T[e[2]], n = !t && npcOn(s) ? s.npc.L.find(z => z.id === e[2]) : null, f = t || n; if (f) o.push([e[0], `${e[0]}~${e[1] || ''}년 ${NPC_F[f.f] ? NPC_F[f.f].n : ''} 「${f.n}」`]); }
   //   v316: 음악 쪽 스태프 ([시작, 끝, '', 특기, 하는 일 이름])
-  for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : e[2] === '' && e[4] ? `${e[0]}~${e[1]}년 ${e[4]}` : `${e[0]}~${e[1]}년 ${e[2]} ${srSkN(e[3])} ${e[4] ? '선생님' : '트레이너'}`]);
+  for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : e[2] === '' && e[4] ? `${e[0]}~${e[1]}년 ${e[4]}` : e[5] ? `${e[0]}~${e[1]}년 ${e[2]} ${TC_N[e[5]]}` : `${e[0]}~${e[1]}년 ${e[2]} ${srSkN(e[3])} ${e[4] ? '선생님' : '트레이너'}`]);
   //   v323: 버츄얼 아이돌 ([데뷔한 해, 끝난 해, 소속사, 기수, 활동 이름])
   //   v340: 끝날 때의 구독자 (여섯째 칸) · 개인 크리에이터로 일한 기록 (r.ych [시작, 끝, 1 버튜버 · 0 스트리머, 채널, 구독자])
   const sbT = n => n != null ? ` (구독자 ${fmtFans(n)})` : '';
@@ -214,6 +214,7 @@ function srPHTML(s, id) {
   //   v351: 경영 성향 (회사 대표 · 전 대표 · 경영인 — worldco.js wcoTdOf. 대표가 되면 그 회사의 운영 성향)
   if (r && typeof wcoTdOf === 'function' && wOn(s) && (r.td || r.sj === 'x' || (r.ps && r.ps[3] === 'wceo'))) R.push(['경영 성향', WCO_TD[wcoTdOf(s, r)]]);
   { const v = x && x.co && x.co.role === 'staff' ? rvCTx(s, x).slice(9) : rvWTx(s, r); if (v) R.push(['업무 평가', v]); } // v400 (review.js)
+  if (r && r.te) { const v = tcTeLine(r); if (v) R.push(['교육 실적', v]); } // v409 (teacher.js)
   let h = `<div class="pinfo"><div class="pi-h">${pAvHTML({ name: nm, g: z.g }, true)}<div><div class="pi-name">${U.esc(nm)} <span class="gchip ${z.g === '여' ? 'f' : 'm'}">${z.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(now || '')}</div></div></div>` + infoTable(R);
   const aw = z.aw || (r && r.aw) || [];
   if (aw.length) h += srSec('대회 상', aw.length) + `<ul class="sr-ul">${aw.slice().sort((a, b) => b - a).map(c => `<li>${U.esc(srAwLine(c))}</li>`).join('')}</ul>`;
@@ -277,6 +278,7 @@ function srSHTML(s, id) {
   const ty = SCH_TY[sc.ty], y = calY(s), T = schTeachers(s, sc), tv = [];
   let tn = 0;
   for (const k in T) for (const r of T[k]) { tn++; tv.push(tpTeach(r, k)); }
+  for (const i of [sc.pr && sc.pr[0], sc.vp]) if (tcLive(s, sc, i)) tn++; // v409: 교장 · 교감
   const ta = tv.length ? tv.reduce((a, b) => a + b, 0) / tv.length : 0, St = schStudents(s, sc);
   const ft = (sc.ft || []).map(srSkN).join(' · ') + (sc.fd && SCH_D[sc.fd] ? ` · ${SCH_D[sc.fd].d.n} 정원 ${SCH_IN.fd}배` : '');
   const cos = (sc.pa || []).map(srCo).filter(Boolean);
@@ -289,6 +291,7 @@ function srSHTML(s, id) {
   const pl = typeof schPaLim === 'function' ? schPaLim(sc) : 0, ph = (sc.ph || []).slice().reverse();
   if (cos.length || pl) h += srSec('제휴 회사', pl ? `${cos.length} / ${pl}` : cos.length) + (cos.length ? `<div class="pbn-list">${cos.map(c => srCRow(c, [SR_SIZE[c.tier], c.con, sc.pm && sc.pm[c.k] ? `${sc.pm[c.k][0]}년 제휴` : ''].filter(Boolean).join(' · '))).join('')}</div>` : '');
   if (ph.length) h += `<details class="sr-ch sr-ph"${UI.srPhOpen ? ' open' : ''}><summary class="sec-h">지난 제휴 <span class="n">${ph.length}</span></summary><div class="pbn-list">${ph.map(e => { const c = srCo(e[2]), t = `${e[0]}~${e[1]}년 · ${SCH_PA.why[e[4]] || ''}`; return c && c.n === e[3] ? srCRow(c, t) : `<div class="pbn"><span class="pav sr-ic">🏢</span><span class="pbn-b"><b>${U.esc(e[3] || '문 닫은 회사')}</b><span class="pbn-s">${U.esc(t)}</span></span></div>`; }).join('')}</div></details>`;
+  h += tcSrHTML(s, sc); // v409: 교직원 (teacher.js)
   // 학과마다 정원 · 지난 입시
   const ad = sc.ad || {}, DR = ty.d.map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, `정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, st)).toFixed(1)} 대 1`}` : ''}`]; });
   h += srSec('학과') + infoTable(DR);
@@ -446,7 +449,7 @@ function panel_search() {
   return h + `<input id="sr-q" class="search" placeholder="이름" value="${U.esc(UI.srQ || '')}" autocomplete="off"><div id="sr-res">${srResHTML(s)}</div>`;
 }
 // v354: 문 닫은 회사 칸을 펼친 채로 두기 (카드를 보고 돌아와도 — toggle은 거품이 없어 잡는 단계에서)
-document.addEventListener('toggle', e => { const L = e.target && e.target.classList; if (L && L.contains('sr-ph')) UI.srPhOpen = e.target.open; else if (L && L.contains('sr-ch')) UI.srChOpen = e.target.open; }, true); // v355: 학교 카드의 지난 제휴 칸도
+document.addEventListener('toggle', e => { const L = e.target && e.target.classList; if (L && L.contains('sr-ph')) UI.srPhOpen = e.target.open; else if (L && L.contains('sr-hr')) UI.srHrOpen = e.target.open; else if (L && L.contains('sr-ch')) UI.srChOpen = e.target.open; }, true); // v355: 학교 카드의 지난 제휴 칸도
 function srFocus() { const q = document.getElementById('sr-q'); if (q && document.activeElement !== q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 document.addEventListener('input', e => {
   if (!e.target || e.target.id !== 'sr-q' || UI.overlay !== 'search' || !S) return;

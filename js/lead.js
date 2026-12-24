@@ -1053,7 +1053,7 @@ function ldHireDo(s, d, id) {
   else { if (r.sj) msEnd(s, r, y); if (d.g === 'al') { let i = c.anr.findIndex((z, j) => j && !z); if (i < 0) i = Math.max(1, c.anr.length); warSit(s, d.k, i, r, y); } else wcoSitX(s, d.k, d.g, r, y); }
   c.hm = s.t; if (ldDvN(d.k) >= 2 && LD_DV.includes(d.g)) r.dv = t.dv; ldDvFix(s, d.k);
 }
-function ldPast(s, r) { const e = (r.th || []).slice(-1)[0]; return e && e[4] ? `전 ${e[4]}` : r.sj && MS_J[r.sj] ? `${MS_J[r.sj].n} ${Math.max(1, calY(s) - r.sy)}년` : '신입'; }
+function ldPast(s, r) { const e = (r.th || []).slice(-1)[0], sc = e && e[2] && e[4] && s.w.S && s.w.S[e[4]]; return sc ? `전 ${e[2]} ${e[5] ? TC_N[e[5]] : '선생님'}` : e && e[4] ? `전 ${e[4]}` : r.sj && MS_J[r.sj] ? `${MS_J[r.sj].n} ${Math.max(1, calY(s) - r.sy)}년` : '신입'; }
 E({
   id: 'hd_hire', cat: '회사', tag: 'career', bg: 'meeting',
   title: (s, d) => `${d.g === 'tr' ? trTkN(d.tk) : LD_TN[d.g] || LD_GN[d.g]} 지원자`,
