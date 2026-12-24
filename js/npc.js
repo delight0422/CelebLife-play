@@ -988,9 +988,9 @@ function tpKid(s, k, g, a, m) {
 //   TP_ST: [시작 나이, 끝 나이, 학교 수업 한 달 양]
 //   tal: 세계의 사람이면 그 사람의 재능 (wTalR — 데뷔한 10대 가수, wSingY. 없으면 풀 기록의 재능) · n: 반년 몇 번 (없으면 두 번 — 한 해)
 const TP_ST = [7, 18, 0.25];
-function tpStudyY(s, r, a, tal, n) {
+function tpStudyY(s, r, a, tal, n, f) {
   if (a < TP_ST[0] || a > TP_ST[1]) return;
-  const p = { tal: tal || tpTalR(s, r), by: calY(s) - a }, b = (TP_ST[2] + tpBase(p.tal)) * 6;
+  const p = { tal: tal || tpTalR(s, r), by: calY(s) - a }, b = (TP_ST[2] + tpBase(p.tal)) * 6 * (f == null ? 1 : f);
   const v = r.sk.study || (r.sk.study = [1, Math.max(1, rollPot(p, 'study'))]);
   for (let h = 0; h < (n || 2); h++) wGrow(s, v, 'study', b, tpLesS(s, r, 'study', v), p);
 }
@@ -1007,19 +1007,25 @@ function tpKhN(s, r, a) { const k = tpKh(s), Y = r.by + a, yk = Math.floor(k / 2
 //   '그 밖'의 꿈을 가진 아이(꿈을 접은 가수 지망 아이도 — tpOdTurn)는 학업만 (v302: 특성화고 · 예고 등 1~3학년이면 학과 수업도 — schLesson)
 //   업계에서 활동하는 10대 가수(풀에서 데뷔한 세계의 사람 — wSingY와 같은 사람)의 학업도 같은 반년에 (켄고 검수: 1월에 지난 한 해를 받아서, 그해 데뷔하기 전 풀에서 받은 반년과 겹쳤다)
 function tpKidsH(s, Y) {
+  const kh = s.tp.kh, z = tcKhE(kh);
   for (const r of s.tp.L) {
-    const a = Y - r.by;
-    if (TP_OD[r.k] && r.k !== 'etc') tpGrowY(s, r, a, 1);
-    tpStudyY(s, r, a, null, 1);
+    //   v412: 선생님의 도움 · 슬럼프 (stuev.js tcGwH — 그 반년의 평균) · 도중에 꿈을 바꿨으면 바꾼 뒤 달만 (qt)
+    const a = Y - r.by, gw = tcGwH(r, kh), od = TP_OD[r.k] && r.k !== 'etc';
+    if (od) { tpGrowY(s, r, a, 1, r.qt != null ? tcGwH(r, kh, r.qt) : gw); if (r.qt != null && z >= r.qt) delete r.qt; }
+    tpStudyY(s, r, a, null, 1, gw);
     //   v302: 학교 수업 시간 (학과 특기가 없으면 첫 특기를 배우기 시작하고, '그 밖' 학생은 수업만큼 연습 — school.js schLesson)
-    if (r.hs && typeof schLesson === 'function') schLesson(s, r, a);
+    if (r.hs && typeof schLesson === 'function') schLesson(s, r, a, gw);
+    if (r.tc) tcWinCut(r, kh);
   }
   if (wOn(s)) for (const id in s.w.P) { const r = s.w.P[id], a = Y - r.by; if (r.tm && r.sk && r.sk.study && r.st !== 2 && !s.people[id] && a >= TP_ST[0] && a <= TP_ST[1]) tpStudyY(s, r, a, wTalR(s, r), 1); }
 }
 // v300: 학교에 다닐 나이(19살까지)의 한국 아이가 가수의 꿈을 접으면 풀을 떠나지 않고 '그 밖'의 꿈을 가진 아이가 된다 (학교에 계속 다닌다 — 예전에는 바로 세계의 사람이 됐다)
 //   기획사 연습생이었으면 회사를 나온다 (그 자리는 비어 다른 지망생이 들어간다). 그 꿈의 특기는 그때 값 그대로 남고 더 연습하지 않는다 (tpKidsH)
 //   v302: 1~3학년이면 학과 특기 하나는 학교 수업 시간만큼 는다 (school.js schLesson — 접은 달 qt(해 × 12 + 달)부터. 접기 전 달은 꿈의 특기로 연습했다)
-function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); const x = r.ret && s.people[r.id]; if (x && x.alive !== false && !x.co && !x.coT) x.job = '전 연습생'; r.k = 'etc'; delete r.ag; delete r.am; delete r.ap; delete r.ac; cuDel(r); tqClr(r); r.qt = calY(s) * 12 + calM(s); } // v389: 돌아온 진짜 사람 (플레이어 회사의 연습생이었던 아이)은 '전 연습생'으로 (tpLeave와 같게)
+function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); const x = r.ret && s.people[r.id]; if (x && x.alive !== false && !x.co && !x.coT) x.job = '전 연습생'; tpOdOut(s, r); r.k = 'etc'; } // v389: 돌아온 진짜 사람 (플레이어 회사의 연습생이었던 아이)은 '전 연습생'으로 (tpLeave와 같게)
+// v412: 가수 꿈을 정리하는 부분만 (선생님의 권유로 꿈을 바꿀 때도 — stuev.js tcDream) · 회사를 나온다
+function tpOdOut(s, r) { tpAgOut(r); delete r.ap; delete r.ac; r.qt = calY(s) * 12 + calM(s); }
+function tpAgOut(r) { delete r.ag; delete r.am; cuDel(r); tqClr(r); }
 // v294: 한 달 연습 — 내가 연습할 때와 같은 식 (person.js practice: 0.18 × base × mult × 재능 빠르기 × 나이 배율 × (1 − 레벨/한계)^1.1). 레벨은 소수 한 자리 (tpR1)
 //   v: [레벨, 한계] · p: { tal, by } — 나이 배율은 p.by로 본다 (지난 나이를 빨리 돌릴 때는 by를 그 나이에 맞춰 넘긴다)
 function wGrow(s, v, k, base, mult, p) {
@@ -1034,9 +1040,9 @@ function tpLesS(s, r, k, v, m) { return typeof schLesM === 'function' ? schLesM(
 // 지난 한 해 (그해 a세)를 빨리 자라게 한다 — 열두 달을 반년씩 두 번에 (한계에 가까워지는 만큼을 반영)
 // v300: 학업은 따로 (tpStudyY — 학교에서 배운다), 교육(가르치는 법)도 혼자 배우지 않는다 (tpMonth와 같게)
 // v301: n — 반년 몇 번 (없으면 두 번 — 한 해)
-function tpGrowY(s, r, a, n) {
+function tpGrowY(s, r, a, n, f) {
   if (a < (r.sa || TP.kid.a)) return;
-  const p = { tal: tpTalR(s, r), by: calY(s) - a }, b = tpBase(p.tal) * 6;
+  const p = { tal: tpTalR(s, r), by: calY(s) - a }, b = tpBase(p.tal) * 6 * (f == null ? 1 : f); // f: v412 그 반년의 빠르기
   const ag = r.ag ? tpAgKs(r) : []; // v401: 배우 연습생의 연기는 달마다 회사에서 (tpAgGrow)
   for (const k in r.sk) { if (k === 'study' || k === 'edu' || ag.includes(k)) continue; const v = r.sk[k], m = tpPracM(r, k, a); for (let h = 0; h < (n || 2); h++) wGrow(s, v, k, b * m, tpLesS(s, r, k, v, m), p); }
 }
@@ -1209,7 +1215,7 @@ function tpMonth(s) {
     // v296: 회사 밖에서는 교육을 배우지 않는다 (기획사가 문을 닫아 지망생으로 돌아간 트레이너감이 들고 있는 교육은 그대로 — 켄고 검수)
     // v300: 학업도 여기서 연습하지 않는다 (학교에서 배운다 — tpKidsH · tpStudyY)
     if (r.ag) { tpAgGrow(s, r, p, TR[r.ag] || {}); const x = r.ret && s.people[r.id]; if (x && x.stu) tpReal(s, x, r); } // v401: 플레이어의 제자는 달마다 사람에게
-    else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal); for (const k in r.sk) if (k !== 'edu' && k !== 'study') { const m = tpPracM(r, k, a); wGrow(s, r.sk[k], k, b * m, tpLesS(s, r, k, r.sk[k], m), p); } }
+    else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal) * tcGw(s, r); /* v412 */ for (const k in r.sk) if (k !== 'edu' && k !== 'study') { const m = tpPracM(r, k, a); wGrow(s, r.sk[k], k, b * m, tpLesS(s, r, k, r.sk[k], m), p); } }
   }
   tpAgMonth(s);
 }
@@ -1222,7 +1228,7 @@ function tpCohort(s) { for (const [m, K] of tpMk()) for (const k of K) for (cons
 //   v305: 연습생 · 가수 지망생으로 졸업한 사람의 진로는 대학 · 일반 취업으로 다시 (school.js schCrLeave — 켄고 검수)
 //   v311: 세계의 아이인 채로 진짜 사람이 된 친구(kp — school.js kidFrMk)는 마지막으로 풀 기록대로 맞추고 진짜 사람으로만 남는다
 //   v389: 돌아온 진짜 사람 (r.ret)은 '전 연습생'으로 세계에 남는다 (세계 기록 — 마지막 풀 값을 사람에게)
-function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); const p = s.people[r.id]; if (p && p.kp) { kidFrSet(p, r); delete p.kp; return; } if (p && r.ret) { const w = tpToW(s, r); w.st = 3; w.ly = calY(s); delete w.ret; if (p.alive !== false && !p.co) p.job = '전 연습생'; if (w.hs && typeof schCrLeave === 'function') schCrLeave(r, w); return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
+function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); delete r.tc; /* v412: 학생 사건 (stuev.js)은 풀에서만 */ const p = s.people[r.id]; if (p && p.kp) { kidFrSet(p, r); delete p.kp; return; } if (p && r.ret) { const w = tpToW(s, r); w.st = 3; w.ly = calY(s); delete w.ret; if (p.alive !== false && !p.co) p.job = '전 연습생'; if (w.hs && typeof schCrLeave === 'function') schCrLeave(r, w); return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
 // 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
 // v295: 나이에 비한 실력의 '그 나이에 흔한 실력'을 꿈마다 잰 값으로 (TP_VB — [나이, 그 나이의 평균, 해마다 느는 만큼])
 //   v297: 기획사 연습생 값(ag — 15살 50 · 2.85)은 없앴다. 동기 · 멤버를 풀에서의 순위로 옮기던 것(tpZ)에만 썼다 (오디션 tpPick은 회사 밖 지망생만 본다)
@@ -1294,7 +1300,7 @@ function tpTopK(r) { if (r.k === 'band') return r.pt || 'vocal'; const K = (r.k 
 function tpAudPre(s, t, ids, met) {
   tpEnsure(s);
   const by = new Map(s.tp.L.map(r => [r.id, r]));
-  return U.shuffle(ids.map(id => by.get(id)).filter(r => r && !r.ag && !s.people[r.id])).map(r => { const x = tpPerson(s, r, t, met); r.ap = s.t; r.ac = t.name; return x; });
+  return U.shuffle(ids.map(id => by.get(id)).filter(r => r && r.k === 'idol' && !r.ag && !s.people[r.id])).map(r => { const x = tpPerson(s, r, t, met); r.ap = s.t; r.ac = t.name; return x; });
 }
 // v297: 풀 기록의 실제 특기 [레벨, 한계]를 그대로 붙인다 (내 오디션 지원자 · 동기 · 멤버가 같이 쓴다)
 //   한계도 실제 값이라 동료가 될 때 클 여지를 다시 굴리지 않는다 (potUp — music.js matePot은 그 자리에서 만들던 동료의 낮은 한계를 올리던 것. 켄고 검수)
@@ -1480,6 +1486,7 @@ function tpAudRound(s) {
     });
   }
   // 회사마다 자기 지원자 가운데에서 뽑는다
+  const LS = []; // v412: 떨어진 한국 지망생 (슬럼프 — stuev.js tcFall)
   for (const o of O) {
     const L = o.ap, see = (o.P && o.P.see || TP.see)[o.tier], m = tpAudM(s, o, Math.min(L.length, Math.max(o.n, Math.round(o.n * see * (1 + o.h)))), cal);
     //   v386: 내 회사는 1차에서 보는 m명을 디렉터마다 나눠 본다 (company.js coAudSplit — 지원자마다 그 사람의 눈 · 한 사람 30명이 넘으면 흐림)
@@ -1489,9 +1496,11 @@ function tpAudRound(s) {
     const sc = pk.map((x, i) => { const nz = U.normal(0, W.nz); return [x[0], tpAudSc(x[1], J ? tpEyeH(J[i].e(tpTopK(x[0])), my) : o.h) + nz, i, tpAudSc(x[1], o.h) + nz]; });
     const top = sc.slice().sort((p, q) => q[1] - p[1]).slice(0, o.n), ct = sc.map(x => x[3]).sort((p, q) => q - p)[top.length - 1];
     o.rec[o.g || 'any'] = [cal, L.length, top.length, top.length ? Math.round(ct * 100) / 100 : null];
+    if (!o.mk) { const on = new Set(top.map(x => x[0])); for (const [r] of L) if (!on.has(r)) LS.push([r]); }
     if (o.q) { o.q.d.pre = top.map(x => x[0].id); o.q.d.apN = L.length; t.f.music.a1 = m; if (J) o.q.d.rv = Object.fromEntries(top.map(x => [x[0].id, coAudRv(J[x[2]], TP.sk.idol.concat(['variety']))])); continue; }
     for (const [r] of top) { r.ag = o.a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, o.a); }
   }
+  tcFall(s, 3, LS, 'a' + s.t);
 }
 // v351: 그 기획사의 연습생 자리 (성별마다 — 크기마다 TP.tr × 운영 성향 배수, 넷 아래로는 줄지 않는다 — 넷이 모여야 데뷔) · 지원자를 보는 눈 (그 회사 헤드헌터 · 대표 스카우트 — worldco.js wcoEye)
 //   v353: 한국 기획사는 크기 구성이 바뀌어도 자리 합이 처음과 같게 (worldco.js wcoTierQ)
@@ -1804,7 +1813,7 @@ function tpAgCatch(s, TR, cur) {
 // v302: 기획사 연습생이 회사에서 배우는 특기 (아이돌 — 트레이너 분야 TP.trk, 밴드 — 파트 · 보컬 · 작곡, 버츄얼 — 방송 특기). 학교 수업 시간(school.js schLesson)은 이것 밖의 학과 특기
 function tpAgKs(r) { return r.k === 'idol' ? TP.trk : r.k === 'band' ? tpBandK(r) : r.k === 'act' ? TP.sk.act : TP.sk.vt; }
 function tpAgGrow(s, r, p, T, ne) {
-  const a = AG[r.ag], m = CO_EQ.mult[a && a.eq || 1] || 1, half = 1 + (m - 1) / 2, ks = tpAgKs(r);
+  const a = AG[r.ag], m = CO_EQ.mult[a && a.eq || 1] || 1, half = 1 + (m - 1) / 2, ks = tpAgKs(r), gw = tcGw(s, r); // v412: gw
   for (const k of ks) if (k && !r.sk[k] && T[k] && U.chance(0.35)) r.sk[k] = [1, Math.max(1, rollPot(p, k))];
   const cu = r.cu && r.ag ? r.cu : null, K = cu ? ks.filter(k => k && r.sk[k]).length : 0; // v402
   let best = null;
@@ -1814,7 +1823,7 @@ function tpAgGrow(s, r, p, T, ne) {
     const v = k && r.sk[k], cn = cu ? cuAmt(cu, K, k) : 1;
     if (!v || !cn) continue;
     const rm = coRoomOf0(k), near = !!(rm && seat && rm.id === seat.id), tl = cu ? cuWTl(s, a, r.ta && r.ta[k], k) * (near ? CO_TR_NEAR : 1) : T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) * tpTrOvM(s, a, k) : 0; // v388: 업무 과중
-    wGrow(s, v, k, (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * (1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), rm ? (near ? m : half) : 1, p);
+    wGrow(s, v, k, (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * gw * (1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), rm ? (near ? m : half) : 1, p);
   }
   // v296: 트레이너감(tpTt)은 tt[1]살부터 트레이너 곁에서 가르치는 법(교육)도 배운다 (한 달 연습량 tt[2] — 연습생 일 곁다리)
   if (!ne && calY(s) - p.by >= TP.tt[1] && tpTt(p)) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot(p, 'edu'))]; wGrow(s, r.sk.edu, 'edu', TP.tt[2], 1, p); }
