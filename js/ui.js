@@ -15,15 +15,15 @@ function evCol(html) { return html.replace(/\u0005([^\u0007]*)\u0007/g, '<span c
 // v219: '[새 특기: 영어]'는 어디서나 '🌱 새 특기 · 영어'로 보인다 (예전엔 토스트에서만 바뀌었다)
 function rich(t) { return potH(evCol(nl(t).replace(/\u0001([^\u0002]*)\u0002/g, '<s class="was">$1</s>').replace(/\u0003([^\u0004]*)\u0004/g, '<b class="now">$1</b>'))).replace(/\[새 특기: ([^\]<]+)\]/g, '<span class="res-new">🌱 새 특기 · $1</span>'); }
 // v190: 별 (work.js potSpec 'p' · '?'): 별 수 p = 잠재력 (우리 회사 사람들과 견줌). v417: 노란 별만 (사용자 — 흰 별 · 다른 색 없음)
-//   '?' = 잠재력을 모른다: 회색 물음표. 예전 기록에 남은 표시 'cp' · 'fp' · 'fab' · '?f'도 읽는다 (맨 끝 숫자가 별 수)
+//   v418: '?' = 정보가 부족하다 · '?0' = 스카우트한 사람의 수준이 너무 낮다 (글로 보인다). 예전 기록에 남은 표시 'cp' · 'fp' · 'fab' · '?f'도 읽는다 (맨 끝 숫자가 별 수)
 function potBars(g) {
-  g = String(g || ''); if (!/^(\?[1-5]?|[0-5]?[1-5]|[1-5]{3})$/.test(g)) return '';
-  if (g[0] === '?') return `<span class="potv unk" role="img" aria-label="잠재력은 모른다">?</span>`;
+  g = String(g || ''); if (!/^(\?[0-5]?|[0-5]?[1-5]|[1-5]{3})$/.test(g)) return '';
+  if (g[0] === '?') return `<span class="potv unk">${g === '?0' ? '스카우트한 사람의 수준이 너무 낮다' : '정보가 부족하다'}</span>`;
   const p = +g[g.length - 1];
   return `<span class="potv" role="img" aria-label="잠재력 별 ${p}개">${'<i>★</i>'.repeat(p)}</span>`;
 }
 // 이미 HTML로 바꾼 글 속의 성장성 표시(work.js potTok)를 별로
-function potH(h) { return String(h).replace(/\u0005(\?[1-5]?|[0-5]?[1-5]|[1-5]{3})\u0006/g, (m, g) => potBars(g)); }
+function potH(h) { return String(h).replace(/\u0005(\?[0-5]?|[0-5]?[1-5]|[1-5]{3})\u0006/g, (m, g) => potBars(g)); }
 let toastTimer = null;
 // cls 'pt' (v180): 작품 기획처럼 창이 이어질 때 위쪽에 띄우는 여러 줄 토스트
 function toast(msg, cls) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (cls ? ' ' + cls : ''); void t.offsetWidth; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), cls ? 3600 : 2600); }
@@ -49,7 +49,6 @@ function turnKidSpecial(s, T) { const i = T.last ? s.log.lastIndexOf(T.last) + 1
 // 예전 실시간 흐름을 부르던 자리(startLoop · kickLoop)는 그대로 두고 아무것도 하지 않는다
 function startLoop() { }
 function stopLoop() { clearTimeout(UI.timer); }
-function kickLoop() { }
 function ymOfT(s, t) { const m = s.birthMonth + t; return { y: s.birthYear + Math.floor(m / 12), m: m % 12 + 1 }; }
 function turnGo(max) {
   const s = S;
@@ -109,7 +108,7 @@ function turnRunHTML(s) {
 // 발매 뒤 8주 동안 내 곡의 주별 순위(s.chart — music.js chartMonth)를 그래프로 보여 준다. 사용자: "발매 후 2달동안은 아예 그래프로 매 달을 4주로 나눠서 ... 스페이스로 넘길 때 그래프로 1주-2주-3주-4주를 천천히 넘기는 느낌"
 // 가로는 두 달(달마다 4주), 세로는 순위 — 위쪽 순위일수록 넓게 보이게 눈금을 벌렸다(log). 10위 안은 노란 띠, 100위 밖은 그래프 아래 따로 둔 칸. 줄은 세 개까지 (보라 · 분홍 · 민트 — 곡마다 e.ci)
 // 달을 넘길 때: 그달에 새로 생긴 주의 점을 CH_MS마다 하나씩 그린다 (그 달만 느려진다). 그리는 중에 스페이스바를 누르거나 화면을 누르면 남은 점을 바로 다 그리고 이어 간다
-const CH_COL = ['#7b5cff', '#ff5c9a', '#19b58c'], CH_MS = 450;
+const CH_COL = ['#7b6dab', '#ff5c9a', '#19b58c'], CH_MS = 450;
 function chY(r, T, PH) { return r ? T + PH * (Math.log(r + 3) - Math.log(4)) / (Math.log(103) - Math.log(4)) : T + PH + 18; }
 // 그래프 너비: 창 안쪽 너비에 맞춘다 (좁은 화면에서는 글자 크기는 그대로 두고 칸만 좁힌다)
 function chW() { return Math.round(U.clamp((window.innerWidth || 640) - 68, 272, 540)); }
@@ -152,15 +151,15 @@ function chartSVG(s, V, o) {
   const TR = V.some(v => Array.isArray(v.e.ws) && v.e.ws.some(x => x > 0)) ? 20 : 0;
   const W = o.W || chW(), H = (o.H || 250) + TR, L = 50, RM = o.end ? 82 : 14, T = 30, PW = W - L - RM, PH = H - T - 58 - TR, g = [], lab = [], NC = o.nc || 8, NM = NC / 4;
   const x = c => L + PW * (c + 0.5) / NC, f1 = v => Math.round(v * 10) / 10;
-  for (let m = 0; m < NM; m++) g.push(`<rect x="${f1(L + m * (PW / NM + 1))}" y="${T - 24}" width="${f1(PW / NM - 1)}" height="18" rx="6" fill="#efeaff"/><text x="${f1(L + PW * (m * 2 + 1) / (NM * 2))}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#6a4fe0">${ymOfT(s, o.base + m).m}월</text>`);
+  for (let m = 0; m < NM; m++) g.push(`<rect x="${f1(L + m * (PW / NM + 1))}" y="${T - 24}" width="${f1(PW / NM - 1)}" height="18" rx="6" fill="#f3e6cc"/><text x="${f1(L + PW * (m * 2 + 1) / (NM * 2))}" y="${T - 11}" text-anchor="middle" font-size="12" font-weight="800" fill="#5f5390">${ymOfT(s, o.base + m).m}월</text>`);
   g.push(`<rect x="${L}" y="${T}" width="${PW}" height="${f1(chY(10, T, PH) - T)}" fill="#fff6dc"/>`);
   // v279: 낮게 그리는 그래프(상자 셋 — 높이 140)는 눈금 글자가 겹쳐 1 · 10 · 100위만 적는다
-  for (const r of (o.H && o.H < 180 ? [1, 10, 100] : [1, 10, 30, 50, 100])) { const y = f1(chY(r, T, PH)); g.push(`<line x1="${L}" x2="${L + PW}" y1="${y}" y2="${y}" stroke="#e7e2f1" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#8a82a0">${r}위</text>`); }
-  g.push(`<rect x="${L}" y="${T + PH + 8}" width="${PW}" height="20" rx="5" fill="#f4f1fa"/><text x="${L - 8}" y="${T + PH + 22}" text-anchor="end" font-size="10.5" fill="#8a82a0">100위 밖</text>`);
-  if (NM > 1) g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d9cfee" stroke-dasharray="3 3"/>`);
+  for (const r of (o.H && o.H < 180 ? [1, 10, 100] : [1, 10, 30, 50, 100])) { const y = f1(chY(r, T, PH)); g.push(`<line x1="${L}" x2="${L + PW}" y1="${y}" y2="${y}" stroke="#e4dbd2" stroke-width="1"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11.5" fill="#85776f">${r}위</text>`); }
+  g.push(`<rect x="${L}" y="${T + PH + 8}" width="${PW}" height="20" rx="5" fill="#f3ece0"/><text x="${L - 8}" y="${T + PH + 22}" text-anchor="end" font-size="10.5" fill="#85776f">100위 밖</text>`);
+  if (NM > 1) g.push(`<line x1="${f1(L + PW / 2)}" x2="${f1(L + PW / 2)}" y1="${T}" y2="${T + PH + 28}" stroke="#d9cdc0" stroke-dasharray="3 3"/>`);
   const maxC = Math.max(-1, ...V.map(v => (v.e.t0 - o.base) * 4 + v.n - 1));
   // 주 이름: 그린 데까지 진하게, 맨 끝 주는 굵게 (칸이 좁은 휴대폰에서는 글자를 조금 줄인다)
-  for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#231b35' : '#c9c2da'}">${c % 4 + 1}주</text>`);
+  for (let c = 0; c < NC; c++) g.push(`<text x="${f1(x(c))}" y="${T + PH + 47}" text-anchor="middle" font-size="${PW / NC < 22 ? 10 : 11.5}" font-weight="${c === maxC ? 800 : 500}" fill="${c <= maxC ? '#3b3331' : '#cdc2b6'}">${c % 4 + 1}주</text>`);
   const PIL = [], LN = [], TW = [];
   for (const v of V) {
     const e = v.e, col = CH_COL[(v.ci != null ? v.ci : e.ci || 0) % 3], c0 = (e.t0 - o.base) * 4, Pt = [];
@@ -208,7 +207,7 @@ function chartSVG(s, V, o) {
   }
   // v276: 트로피 줄 — 주 이름 아래에. 같은 주에 두 곡이 1위를 했으면 한 칸에 나란히 (글자를 조금 줄인다). 방금 그린 주의 트로피는 점과 같이 톡 튀어나온다
   if (TR) {
-    g.push(`<text x="${L - 8}" y="${T + PH + 65}" text-anchor="end" font-size="10" fill="#8a82a0">음악방송</text>`);
+    g.push(`<text x="${L - 8}" y="${T + PH + 65}" text-anchor="end" font-size="10" fill="#85776f">음악방송</text>`);
     const byC = {};
     for (const k of TW) (byC[k.c] = byC[k.c] || []).push(k);
     for (const c in byC) { const A = byC[c], fs = A.length > 1 || PW / NC < 20 ? 9.5 : PW / NC < 30 ? 10.5 : 12; g.push(`<text${A.some(k => k.nu) ? ' class="ch-mk nu"' : ''} x="${f1(x(+c))}" y="${T + PH + 65}" text-anchor="middle" font-size="${fs}" font-weight="800">${A.map(k => `<tspan fill="${k.col}">🏆${k.n}</tspan>`).join('')}</text>`); }
@@ -219,7 +218,7 @@ function chartSVG(s, V, o) {
   for (let i = lab.length - 1, lim = T + PH + 24; i >= 0; i--) { if (lab[i].y > lim) lab[i].y = lim; lim = lab[i].y - 17; }
   for (const b of lab) {
     const ch = b.one ? '' : b.r && b.pr ? (b.r < b.pr ? `▲${b.pr - b.r}` : b.r > b.pr ? `▼${b.r - b.pr}` : '–') : b.r ? '진입' : b.pr ? '▼' : '';
-    const cc = ch[0] === '▼' ? '#d6336c' : ch === '–' ? '#8a82a0' : '#0e9a70';
+    const cc = ch[0] === '▼' ? '#d6336c' : ch === '–' ? '#85776f' : '#0e9a70';
     g.push(`<text x="${L + PW + 10}" y="${f1(b.y + 5)}"><tspan font-size="${b.r ? 15 : 13}" font-weight="800" fill="${b.col}">${b.r ? b.r + '위' : '100위 밖'}</tspan>${ch ? `<tspan dx="4" font-size="12" font-weight="800" fill="${cc}">${ch}</tspan>` : ''}</text>`);
   }
   return `<svg class="ch-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g.join('')}</svg>`;
@@ -280,7 +279,7 @@ function coChartWinHTML(s, d, N, ev) {
   const row = (x, i) => {
     const e = x.e, W = e.wk || [], hit = x.fin && e.hit != null && CHART_HIT_N[e.hit] ? `<span class="cc-hit h${e.hit}">흥행 ${CHART_HIT_N[e.hit]}</span>` : '';
     const st = [e.best ? `최고 ${e.best}위` : '100위 밖'].concat(x.fin && e.best ? [`10위 안 ${W.filter(r => r && r <= 10).length}주`, `100위 안 ${W.filter(r => r).length}주`] : [], !x.fin ? [`지금 ${chartRk(W[W.length - 1])}`] : [], chartShowN(e) ? [`🏆 음악방송 1위 ${e.wn}회`] : [], x.fin && e.pay ? [`음원 매출 ${fmtWon(e.rev || 0)}`] : []);
-    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#c9c2da'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${(e.bs || []).some(b => b.best) ? `<div class="cc-rs">${U.esc('수록곡 ' + e.bs.filter(b => b.best).sort((p, q) => p.best - q.best).map(b => `「${b.title}」 최고 ${b.best}위`).join(' · '))}</div>` : ''}${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}${(x.bv || []).length ? `<div class="cc-big">${U.esc(x.bv.map(v => `📈 수록곡 「${v.t}」 역주행 ${v.r}위${v.over ? ' (타이틀보다 위)' : ''}`).join(' · '))}</div>` : ''}</div>`;
+    return `<div class="cc-row"><div class="cc-rt"><i style="background:${i < 3 ? CH_COL[i] : '#cdc2b6'}"></i><b>${U.esc(e.who || '')} 「${U.esc(e.title)}」</b>${e.rl && e.rl !== e.who ? `<span class="cc-role">${U.esc(e.rl)}</span>` : ''}<span class="cc-tag">${x.fin ? `${chartN(e)}주 성적` : `발매 ${W.length}주 차`}</span>${hit}</div><div class="cc-rs">${U.esc(st.join(' · '))}</div>${(e.bs || []).some(b => b.best) ? `<div class="cc-rs">${U.esc('수록곡 ' + e.bs.filter(b => b.best).sort((p, q) => p.best - q.best).map(b => `「${b.title}」 최고 ${b.best}위`).join(' · '))}</div>` : ''}${x.fin && (x.bz || x.nw) ? `<div class="cc-big">${U.esc(coChartBigs(x).join(' · '))}</div>` : ''}${(x.bv || []).length ? `<div class="cc-big">${U.esc(x.bv.map(v => `📈 수록곡 「${v.t}」 역주행 ${v.r}위${v.over ? ' (타이틀보다 위)' : ''}`).join(' · '))}</div>` : ''}</div>`;
   };
   const bns = `<div class="co-last nw-bns"><button class="lv-re" data-rtoast="${rtKey(EVENTS[ev || 'co_chart'].toasts(s, d))}">📊 성과 다시 보기</button>${d.bill ? billBtnHTML(d.bill) : ''}</div>`;
   return `<div class="cc-win${N ? '' : ' solo'}"><div class="nw-chw">${svg}${N ? newsHTML(s, d, N) : ''}</div>${sub}<div class="cc-rows">${L.map(row).join('')}</div>${bns}</div>`;
@@ -459,21 +458,6 @@ function tsLed(s, T, P, W, inc, mo, range) {
   const t1 = Math.min(T.t0 + 1, ...R.map(r => r.t)), a1 = ymOfT(s, t1), b1 = ymOfT(s, s.t), rg = t1 >= s.t ? `${b1.y}년 ${b1.m}월` : `${a1.y}년 ${a1.m}월 ~ ${a1.y === b1.y ? '' : b1.y + '년 '}${b1.m}월`;
   return { n, html: `<div class="ceo-rep led"><div class="rep-doc-h">🧾 결산표 <span>${U.esc(rg || range || '')}</span></div><div class="led-wrap">${h}</div></div>` };
 }
-// (v202 결산표 — 쓰지 않는다)
-function tsResHTML(s, W, inc, dm, mo) {
-  let h = `<div class="ts-sec">🏆 성과</div>`;
-  if (!W.length) h += `<div class="empty">이번에는 성과가 없다.</div>`;
-  else h += `<div class="tsr${mo ? ' mo' : ''}">` + W.map(x => {
-    const hh = LOG_HTML.get(x), si = x.e ? songIdx(s, x) : -1, k = logSp(x) || x.c || '성과';
-    return `<div class="tsr-r${si !== -1 ? ' ts-song' : ''}"${si !== -1 ? ` data-song="${si}"` : ''}>${mo ? `<span class="ts-mo">${ymOfT(s, x.t).m}월</span>` : ''}<div class="tsr-k">${U.esc(k)}</div><div class="tsr-x">${hh ? `<div class="ts-html">${hh}</div>` : nl(x.x)}${x.sub ? `<span class="ts-sub">${nl(x.sub)}</span>` : ''}${x.dv ? `<span class="ts-dv">${x.dv.map(([k, d]) => `<span class="${d > 0 ? 'pos' : 'neg'}">${U.esc(k)} ${d > 0 ? '+' : ''}${d}</span>`).join('')}</span>` : ''}${x.lv ? liveBtnHTML(x.lv, '무대 보기') : ''}${x.pl ? plioBtnHTML(x.pl) : ''}</div></div>`;
-  }).join('') + `</div>`;
-  if (inc.length) {
-    const tot = inc.reduce((a, [, o]) => a + o.v, 0);
-    h += `<div class="ts-sec">💰 들어온 돈</div><table class="tsr-m">${inc.map(([k, o]) => `<tr><td>${U.esc(k)}${o.reg ? ' <span class="tsr-reg">매달</span>' : ''}</td><td class="pos">+${fmtWon(o.v)}</td></tr>`).join('')}`
-      + `<tr class="tot"><td>들어온 돈 합계</td><td class="pos">+${fmtWon(tot)}</td></tr><tr class="tot"><td>돈 변화 (나간 돈까지)</td><td class="${dm >= 0 ? 'pos' : 'neg'}">${dm >= 0 ? '+' : '−'}${fmtWon(Math.abs(dm))}</td></tr></table>`;
-  }
-  return h;
-}
 function turnSumHTML(s, T) {
   // 아직 안 본 창(사건)이 준비하며 남긴 기록 · 돈 · 팬 · 성장은 그 창을 보기 전에 새어 나가지 않게 한다 (v129, game.js fireEvent의 pre)
   const P = s.pending && s.pending.pre ? s.pending : null, pre = P ? P.pre : null;
@@ -601,7 +585,7 @@ function showGame() {
   if (S.ended) showEnding(); else if (S.pending) showEvent(); else startLoop();
 }
 // 진행 버튼 (v118 UI A1): 선택 창을 내려 둔 동안에는 '선택 대기중'. 누르거나 스페이스를 치면 그 창이 다시 뜬다 (떠 있던 '다시 보기' 버튼은 없앴다)
-function goBtnSync() { const b = $('#btn-go'); if (!b) return; const w = !!(S && S.pending && UI.minimized); b.classList.toggle('waiting', w); b.innerHTML = w ? '선택 대기중 <kbd>Space</kbd>' : '진행 ▶ <kbd>Space</kbd>'; }
+function goBtnSync() { const b = $('#btn-go'); if (!b) return; const w = !!(S && S.pending && UI.minimized); b.classList.toggle('waiting', w); b.textContent = w ? '선택 대기중' : '진행'; }
 // v364: 모든 팝업 오른쪽 위에 지금 날짜 (사용자: "지금이 몇월인지를 모든 팝업의 오른쪽 위에 항상 적어줘. 이거 하나 보겠다고 껐다켰다 하기 불편할듯") — style.css .mcard[data-ym]
 //   진행 중 창 (#tcard)은 따로 날짜가 있어서 뺀다
 function popYM() {
@@ -614,7 +598,7 @@ function render() {
   econSync(S); // v257: 화면 금액에 곱할 물가 지수 (game.js)
   // 박스 하나를 그리다 오류가 나도 나머지는 그리고 게임은 계속 간다 (오류는 콘솔에 남긴다)
   UI.ceoD = null; // v242: 대표 화면 데이터는 그릴 때마다 한 번 새로 만든다 (g2CeoData)
-  for (const f of [renderTop, renderSchedule, renderSide, renderMid, renderRight, renderActs, renderBld, g2Paint]) { try { f(); } catch (e) { console.error('화면 그리기 오류', f.name, e); } }
+  try { nxRender(); } catch (e) { console.error('화면 그리기 오류', e); } // v418: 새 메인 화면 (main.js)
   $('#ended-bar').classList.toggle('hidden', !S.ended);
   goBtnSync();
   rtDrain(S);
@@ -640,57 +624,6 @@ function g2Role(s) { const J = g2Jobs(s); if (!J.includes(UI.role)) UI.role = J[
 function g2Set(q, h) { const el = $(q); if (!el) return null; if (el._h !== h) { el._h = h; el.innerHTML = h; } return el; }
 // 내 캐릭터 (실시간 창과 같은 그림 조각): 이름마다 머리 · 얼굴이 정해진다
 function g2Me(p, o) { o = o || {}; return typeof liveChar === 'function' ? liveChar('me/' + p.id + '/' + p.name, o.hue != null ? o.hue : 265, o.gk || 'me/' + p.id, Object.assign({ sx: p.g === '여' ? 'f' : 'm' }, o)) : ''; } // v309: o.hue · o.gk — 교복 색 (학교마다)
-function g2Paint() { if (typeof chLoad !== 'function') return; chLoad(); if (CH.ok) document.querySelectorAll('#g2 canvas.lv-chc').forEach(c => { if (c._k !== c.dataset.ch) { c._k = c.dataset.ch; chPaint(c); } }); }
-// 창 크기에 맞춰 화면을 통째로 줄이거나 키운다 (넓은 화면에서만. 좁은 화면은 위에서 아래로 쌓는다)
-function g2Fit() {
-  const el = $('#g2'); if (!el) return;
-  const W = window.innerWidth, H = window.innerHeight;
-  // v242: 대표 화면의 창(.g2w — 방 창 · 증축 창 · 사옥 고르기 창)도 무대와 같은 배율 · 같은 자리에 뜨게 배율(--g2k)과 무대 위쪽 끝(--g2y)을 알려 준다
-  const R = document.documentElement.style;
-  if (W <= 1150) { el.style.transform = ''; el.style.left = ''; el.style.top = ''; R.setProperty('--g2k', '1'); R.setProperty('--g2y', '0px'); return; }
-  const k = Math.min(W / 1600, H / 900);
-  el.style.transform = `scale(${k})`; el.style.left = `${Math.round((W - 1600 * k) / 2)}px`; el.style.top = `${Math.round((H - 900 * k) / 2)}px`;
-  R.setProperty('--g2k', k.toFixed(4)); R.setProperty('--g2y', `${Math.round((H - 900 * k) / 2)}px`);
-}
-window.addEventListener('resize', g2Fit);
-function renderTop() {
-  const s = S, p = me(s);
-  g2Fit();
-  // 이름표: 얼굴 · 이름 · 나이 · 신분 · 뛰어난 재능(70 이상, 숨은 재능은 빼고)
-  const sc = schoolLine(s), gf = TALENTS_SHOWN.filter(t => (p.tal[t.id] || 0) >= 70).map(t => t.n);
-  // v244: 이름표 = 정보. 얼굴 · 이름을 누르면 프로필, 오른쪽 네 단추는 그 탭으로 바로 간다 (예전 '정보' 칸을 이름표에 합쳤다)
-  const PC = [['🪪', '프로필', 'data-pftab="born"'], ['👪', '가족', 'data-pftab="fam"'], ['📖', '기록', 'data-pftab="rec"'], ['🎯', '특기/재능', 'data-tstab="tal"']];
-  g2Set('#g2-plate', `<button type="button" class="g2-pm" data-pftab="born" title="프로필 보기"><span class="g2-pf">${g2Me(p, { up: 2 })}</span><span class="g2-pt"><span class="g2-pn">${U.esc(p.name)}<small>${age(s)}세</small></span><span class="g2-ps">${U.esc(idLabel(s))}${sc && sc[1] ? ` · ${U.esc(sc[1])}` : ''}</span>${gf.length ? `<span class="g2-pg">⭐ ${U.esc(gf.join(' · '))}</span>` : ''}</span></button><span class="g2-pc">${PC.map(([ic, n, at]) => `<button type="button" class="g2-pcb" ${at}><em>${ic}</em>${n}</button>`).join('')}</span>`);
-  // 캐릭터 그림은 어른 몸 하나뿐이라, 어릴 때는 작게 그린다
-  const ag = age(s), ch = g2Set('#g2-char', `${g2Me(p, Object.assign({ up: 3 }, g2Cos(s)))}<span class="g2-nt">${U.esc(p.name)}</span>`);
-  if (ch) ch.style.setProperty('--chh', `${Math.round(480 * (ag < 4 ? .42 : ag < 8 ? .52 : ag < 13 ? .66 : ag < 17 ? .82 : ag < 20 ? .93 : 1))}px`);
-  // 날짜: 연도 글씨 아래에 1~12월 막대 (달이 갈수록 차오르고, 1월이 되면 처음부터)
-  // 막대는 한 번만 만들고 너비만 바꾼다 (그래야 부드럽게 차오른다). 1월로 돌아갈 때는 바로 비운다
-  const m = calM(s) + 1, dEl = $('#t-date');
-  if (!dEl.querySelector('.dt-bar')) dEl.innerHTML = `<span class="dt-y"></span><span class="dt-bar"><i></i></span>`;
-  const bar = dEl.querySelector('.dt-bar');
-  bar.classList.toggle('reset', !UI.dateM || m < UI.dateM);
-  dEl.querySelector('.dt-y').textContent = `${calY(s)}년 ${m}월`;
-  dEl.querySelector('.dt-bar i').style.width = `${(m / 12 * 100).toFixed(2)}%`;
-  UI.dateM = m;
-  // 에고서칭: 커뮤니티에서 내 이름을 찾아본다 (일곱 살부터)
-  const ego = $('#btn-ego'), eOn = typeof commNow === 'function' && age(s) >= 7;
-  ego.classList.toggle('hidden', !eOn);
-  if (eOn) g2Set('#btn-ego', `<span class="g2-tg">💬 에고서칭</span><span class="g2-tx"><b>${s.scandal && (s.scandal.resp || s.scandal.seen) ? '🔥 이슈 게시판' : totalFans(s) < 300 && (s.fame || 0) < 5 ? `'${U.esc(p.name)}' 검색 결과 0건` : `'${U.esc(p.name)}' 검색`}</b><small>커뮤니티 와글</small></span>`);
-}
-// 가운데 위: 요즘 유행 · 눈에 띄어야 하는 상태(군 복무 · 병 · 임신)
-function renderMid() {
-  const s = S;
-  // v242: 대표 화면(사옥 단면)에서는 유행 줄을 두지 않는다 (지붕 줄 자리). 군 복무 · 병 · 임신 알림만 건물 위에 띄운다
-  let h = g2CeoOn(s) ? '' : trendRowHTML(s);
-  if (s.army) h += `<button type="button" class="g2-al" data-trk="army">🪖 군 복무 중 · 전역까지 ${s.army.left}개월</button>`;
-  if (s.ill) h += `<button type="button" class="g2-al" data-trk="ill">${s.ill.wander ? '🌀' : '🏥'} ${U.esc(s.ill.n)} · ${s.ill.wander ? '끝날 때까지' : '회복까지'} ${s.ill.left}개월</button>`;
-  // v214: 임신 (내가 임신했으면 직업 활동을 쉰다)
-  if (s.preg) h += `<span class="g2-al">${pregMe(s) ? '🤰 임신 중' : `👶 ${U.esc((partner(s) || { name: '배우자' }).name)} 임신 중`} · ${s.preg.left > 0 ? `${s.preg.left}개월 뒤 출산 (${ymLater(s, s.preg.left)})` : '곧 출산'}${pregMe(s) ? ' · 직업 활동은 쉰다' : ''}</span>`;
-  // v258: 산후조리 (내가 낳은 뒤 두 달)
-  if (matPost(s)) h += `<span class="g2-al">🍼 산후조리 중 (${matEndM(s)}월까지) · 직업 활동은 쉰다</span>`;
-  g2Set('#g2-mid', h);
-}
 // ───── v240: 직업별 화면 ─────
 // 왼쪽에서 고른 직업에 따라 장면(배경) · 옷 · '지금 하는 일' · 최근 결과 · 숙련도 · 행동 버튼이 바뀐다. 표에 없는 직업은 집 배경에 기본 카드만
 // 장면: 지금 있는 그림만 쓴다 (img/st 무대 4장 · img/sc 연습실 · 회의실 · 대기실). 그림이 없는 직업은 집 (앞으로-할-일.md '직업별 장면 그림')
@@ -707,7 +640,7 @@ const G2_SCENE = {
 function g2SceneKey(s) {
   const r = g2Role(s), f = G2_SCENE[r]; let k = null;
   if (f && s.tracks[r]) { try { k = typeof f === 'function' ? f(s, s.tracks[r]) : f; } catch (e) { k = null; } }
-  // v309: 고등학생은 집 대신 교실 (school.js meSchBg — 그림이 없으면 homeBgSync가 집으로)
+  // v309: 고등학생은 집 대신 교실 (school.js meSchBg — 그림이 없으면 집으로)
   return k || (typeof meSchBg === 'function' && meSchBg(s) ? 'bg/classroom' : 'bg/' + homeBgKey(s));
 }
 // 옷: 가수는 준비 중인 곡의 분위기 옷(없으면 그 사람 기본 옷), 연습실에서는 연습복. 솔로 가수는 마이크
@@ -768,12 +701,6 @@ const G2_WK = {
   actor: w => w.type === '뮤지컬' || w.type === 'OTT 영화' || (typeof PJ_TYPES !== 'undefined' && Object.values(PJ_TYPES).some(T => T.n === w.type)),
   director: w => / 연출$/.test(w.type) && w.type !== '애니 연출', writer: w => / 각본/.test(w.type), marketer: w => / (홍보|런칭)$/.test(w.type),
 };
-function g2Works(s, id) {
-  const m = G2_WK[id]; if (!m) return [];
-  const ok = typeof m === 'function' ? m : w => m.includes(w.type), R = [];
-  for (let i = s.works.length - 1; i >= 0 && R.length < 3; i--) if (ok(s.works[i])) R.push([s.works[i], i]);
-  return R;
-}
 function g2WkNote(w) { if (w.card) return w.card.peak ? `${w.card.peak}위` : '100위 밖'; const P = String(w.note || '').split(' · '); return (P.find(x => /\d+위|위 밖|독자|조회수|시청률|관객/.test(x)) || P[0]).replace('음원 차트 최고 ', '').replace('음원 차트 ', ''); }
 // 숙련도: 직업 창 정보 탭에 있는 막대와 같은 값 (높은 것부터)
 const G2_BARS = {
@@ -781,111 +708,9 @@ const G2_BARS = {
   dancer: s => chBars(s), webtoon: s => wbMBars(s, 'webtoon'), webnovel: s => wbMBars(s, 'webnovel'), illust: s => ilMBars(s), tutor: s => tuMBars(s),
   director: s => dmBars(s, 'g'), writer: s => smBars(s, 'g'), animator: s => aniMBars(s, 'anm'), adir: s => aniMBars(s, 'adm'), editor: s => emBars(s),
 };
-function g2Bars(s, id) { const f = G2_BARS[id]; if (!f) return []; try { return (f(s) || []).filter(x => x && x.n && x.v >= 1).sort((a, b) => b.v - a.v); } catch (e) { return []; } }
-// 직업 카드에 덧붙이는 줄 (정보 탭에 없는 것)
-function g2Facts(s, id) {
-  const F = jobFacts(s, id).slice();
-  if (id === 'composer' || id === 'lyricist') { const v = (s.catalog || []).filter(x => x.job === id).reduce((a, x) => a + (x.m || 0), 0); if (v > 0) F.splice(1, 0, ['이번 달 저작권료', fmtWon(v)]); }
-  return F;
-}
-// 오른쪽: 지원 카드(그 역할에서 한 번 하는 지원 — 새로 생기면 눈에 띄게) → 직업 카드(지금 하는 일 · 상태, 누르면 그 직업 창) → 최근 결과 → 숙련도 → 특기(레벨순, 레벨이 다 보이게)
-// 한 화면에 안 들어가면 덜 중요한 것부터 줄인다 (lv 0~5: 상태 글 → 숙련도 → 최근 결과 → 직업 카드의 줄). 특기는 줄이지 않는다 (레벨이 다 보여야 한다)
-function g2RightHTML(s, role, lv) {
-  const p = me(s);
-  let h = '';
-  const L = aaList(s, role).filter(a => applyOKNow(s, a)), F = aaFresh(s, role);
-  if (F.length) h += `<button type="button" class="g2-card g2p g2-quest" data-job="${role}" data-jt="apply"><span class="g2-ct">📢 새로 지원할 수 있는 곳<i>${F.length}곳</i></span><b class="g2-big">${U.esc(`${F[0].ic || ''} ${F[0].n}`.trim())}</b><span class="g2-bt">지원하기</span></button>`;
-  else if (L.length) h += `<button type="button" class="g2-card g2p g2-apply" data-job="${role}" data-jt="apply"><em>📝</em><span><b>지원</b><small>지원할 수 있는 곳 ${L.length}곳</small></span><i>›</i></button>`;
-  // v242: 회사 대표 — 회사 · 이번 달 회사 일 · 소속 그룹 · 사옥 카드 (특기 카드는 두지 않는다)
-  if (role === 'agency' && g2CeoOn(s)) return h + g2CeoCards(s, lv);
-  if (role !== 'none') {
-    const N = g2Now(s, role), st = CAREERS[role].status ? careerStatus(s, role) : '';
-    h += `<button type="button" class="g2-card g2p g2-job" data-job="${role}"><span class="g2-ct">${jobIc(role)} ${U.esc(jobName(role))}<i>›</i></span>`
-      + N.map(x => `<span class="g2-now"><span class="g2-nk">${U.esc(x.k)}</span><b class="g2-nb">${U.esc(x.big)}</b>${x.sub ? `<span class="g2-ns">${U.esc(x.sub)}</span>` : ''}${x.pct != null ? `<span class="g2-np"><i style="width:${U.clamp(Math.round(x.pct), 0, 100)}%"></i></span>` : ''}</span>`).join('')
-      + (st && (N.length ? lv < 1 : lv < 4) ? `<span class="g2-sub${N.length ? ' cl' : ''}">${U.esc(st)}</span>` : '')
-      + g2Facts(s, role).slice(0, lv >= 5 ? 2 : lv >= 3 ? 3 : 4).map(([k, v]) => `<span class="g2-rk"><span>${k}</span><b>${U.esc(v)}</b></span>`).join('') + `</button>`;
-    const W = g2Works(s, role).slice(0, lv >= 4 ? 0 : lv >= 2 ? 2 : 3);
-    if (W.length) h += `<div class="g2-card g2p g2-wk"><button type="button" class="g2-ct" data-pftab="rec">📀 최근 결과<i>기록 ›</i></button>${W.map(([w, i]) => `<${w.card ? `button type="button" data-song="${i}"` : 'span'} class="g2-wr"><span>「${U.esc(w.title)}」</span><b>${U.esc(g2WkNote(w))}</b></${w.card ? 'button' : 'span'}>`).join('')}</div>`;
-    const B = lv >= 2 ? [] : g2Bars(s, role).slice(0, lv >= 1 ? 2 : 4);
-    if (B.length) h += `<button type="button" class="g2-card g2p g2-mbc" data-job="${role}" data-jt="info"><span class="g2-ct">📊 숙련도<i>›</i></span>${B.map(x => `<span class="g2-mb"><span>${U.esc(x.n)}${x.tag ? `<em>${U.esc(x.tag)}</em>` : ''}</span><span class="g2-np"><i style="width:${U.clamp(Math.round(x.v), 0, 100)}%"></i></span><b>${x.txt != null ? U.esc(x.txt) : Math.floor(x.v)}</b></span>`).join('')}</button>`;
-  }
-  // 특기: 레벨이 높은 순서 (학업 · 외국어도 같이)
-  const ks = learnedSkills(p).sort((a, b) => p.sk[b].lv - p.sk[a].lv);
-  if (ks.length) h += g2SkCard(s, p, ks);
-  return h;
-}
-// 특기 판 (v244): 레벨이 다 보이는 건 그대로, 성장과 방향이 보이게
-// · 지난번 진행에서 오른 만큼: 레벨 옆 초록 +N, 막대에 오른 만큼 초록으로 (진행을 누를 때 s.skPrev에 적어 둔다 — turnGo)
-// · 지금 하는 직업의 주특기(mainSk)는 이름을 금색으로
-function g2MainSks(s) { const M = new Set(); for (const id of g2Jobs(s)) { try { const k = CAREERS[id].mainSk && CAREERS[id].mainSk(s, s.tracks[id]); if (k) M.add(k); } catch (e) { } } return M; }
-function g2SkCard(s, p, ks) {
-  const P0 = s.skPrev || null, MS = g2MainSks(s);
-  let up = 0;
-  const row = k => {
-    const L = lvi(p, k), v = U.clamp(p.sk[k].lv, 0, 100), was = P0 ? P0[k] : undefined, nw = !!P0 && was == null, d = was == null ? 0 : L - was;
-    if (d > 0 || nw) up++;
-    const v0 = d > 0 ? U.clamp(Math.min(v, was), 0, 100) : v;
-    return `<span class="g2-sk${MS.has(k) ? ' ms' : ''}${d > 0 || nw ? ' up' : ''}"><span class="g2-skr"><span>${skIc(k)}${U.esc(SKILLS[k].n)}${typeof meSchM === 'function' && meSchM(s, k) ? '<span class="sbadge" title="학교 수업으로 배운다">🏫</span>' : ''}</span><b>${L}레벨</b></span><span class="g2-skbw"><span class="bar g2-skb"><i style="width:${v0}%"></i>${d > 0 ? `<u style="left:${v0}%;width:${Math.max(1.5, v - v0)}%"></u>` : ''}</span>${d > 0 ? `<i>+${d}</i>` : nw ? '<i>새로</i>' : ''}</span></span>`;
-  };
-  const R = ks.map(row).join(''), c3 = ks.length > 10;
-  const lg = [MS.size && ks.some(k => MS.has(k)) ? '<b class="ms">금색</b> 하는 일의 주특기' : '', up ? `<b class="up">+N</b> 지난 진행에서 오름` : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="g2-card g2p g2-skc" data-tstab="sk"><span class="g2-ct">🎯 특기</span>${lg ? `<span class="g2-skl">${lg}</span>` : ''}<span class="g2-skg${c3 ? ' c3' : ''}" style="grid-template-rows:repeat(${Math.ceil(ks.length / (c3 ? 3 : 2))},auto)">${R}</span></button>`;
-}
-function renderRight() {
-  const s = S, role = g2Role(s), R = $('#g2-right');
-  for (let lv = 0; lv <= 5; lv++) { g2Set('#g2-rcards', g2RightHTML(s, role, lv)); if (!R || window.innerWidth <= 1150 || R.scrollHeight <= R.clientHeight + 2) break; }
-}
 // 아래 가운데: 지금 보는 역할에서 할 수 있는 일. 누르면 바로 한다 (설명이 있으면 한 번 묻는다). 자동으로 하는 활동은 일정 칸에 보이므로 여기 두지 않는다
 // 그림: 이름 앞에 붙은 그림 → 이름에 든 말 → 그 직업 그림
 const G2_ACT_IC = [[/고용|영입|뽑|채용|스카우트|구인/, '🧑‍💼'], [/해고|내보내/, '🚪'], [/계약|협상|재계약/, '📝'], [/이름|개명/, '🏷️'], [/아바타|외모|스타일/, '🧑‍🎤'], [/타겟|대상/, '🎯'], [/홍보|광고|마케팅/, '📣'], [/휴식|쉬|휴가|휴재/, '🛌'], [/장비|작업실|스튜디오/, '🎛️'], [/공연|콘서트|투어/, '🎤'], [/앨범|음반|신곡|곡/, '💿'], [/연재|원고|집필|대본|각본/, '✍️'], [/촬영|영상|방송|연출/, '🎥'], [/가격|요금|수강료|단가/, '💰'], [/바꾸|옮기|전환|돌리/, '🔄']];
-function g2ActIc(t, role) { const x = G2_ACT_IC.find(([re]) => re.test(t || '')); return x ? x[1] : jobIc(role); }
-function g2Split(t, role) { const m = /^([^\w가-힣\s「『(]+)\s+(.+)$/.exec(t || ''); return m ? [m[1], m[2]] : [g2ActIc(t, role), t || '']; }
-// 선택 활동 버튼의 빨간 점: 직업 창의 pickNewMark와 같은 규칙인데, 읽기만 한다 (s.pickSig를 고치지 않는다)
-function g2PickDot(s, id, P) {
-  const W = P.filter(a => a.sw), old = (s.pickSig || {})[id], O = old != null ? new Set(old.split('|').map(x => x.replace(/:[01]$/, ''))) : null, M = (UI.pickNew || {})[id] || {};
-  const none = W.length > 0 && !W.some(a => a.on), last = (s.pickT || {})[id], due3 = last == null || s.t - last >= 3;
-  return a => !!a.ok && (a.sw ? !a.on && (none || !!M[a.t] || (!!O && !O.has(`${a.t}:1`))) : due3);
-}
-function renderActs() {
-  const s = S, role = g2Role(s), A = [], G = UI.g2acts = [];
-  // v242: 대표 화면은 아래 줄에 인간관계 + 에고서칭만 둔다 (#g2-bot.ceo). 회사 일은 사옥의 방을 눌러서 한다
-  const ceo = g2CeoOn(s), bt = $('#g2-bot'); if (bt) bt.classList.toggle('ceo', ceo);
-  if (ceo) { g2Set('#g2-acts', ''); if (bt) bt.classList.remove('noact'); return; }
-  if (role !== 'none') {
-    const c = CAREERS[role], t = s.tracks[role];
-    // 창 이름 앞에 그림이 붙어 있으면(「🏢 회사 창 열기」) 그 그림을 버튼 그림으로 쓴다
-    if (c.panel) { const [ic, n] = g2Split(c.panelN || '창 열기', role); A.push([ic, n, `data-panel="${c.panel}"`, 0, 0]); }
-    // 일정에 넣고도 할 일을 안 골랐을 때 (새로 생긴 선택 활동은 그 버튼에 점이 붙는다 — g2PickDot)
-    if (c.act && jobSlots(s, role) && !jobTask(s, role)) A.push(['⚠️', '할 일 고르기', `data-job="${role}"`, 1, 0]);
-    // v245: 팀에 꼭 있어야 할 자리가 비었으면 (밴드 멤버 구하기) 선택 활동보다 앞에 — 누르면 직업 창 그룹 탭
-    try { if (c.grpNeed && c.grpNeed(s, t)) { const [ic, n] = g2Split(c.grpActsH || '할 수 있는 일', role); A.push([ic, n, `data-job="${role}" data-jt="grp"`, c.grpDot && c.grpDot(s, t) ? 1 : 0, 0]); } } catch (e) { }
-    const add = (a, dot) => { const [ic, n] = a.emo && !/</.test(a.emo) ? [a.emo, a.t] : g2Split(a.t, role); A.push([ic, n, `data-g2a="${G.push({ a, role, n }) - 1}"`, dot ? 1 : 0, !a.ok, a.sw && a.on ? 1 : 0, a.ok ? '' : a.why || '']); };
-    // 골라서 하는 일 (직업 창 '선택 활동'): 그 일이 일정에 있어야 한다 (jobTaskHTML과 같은 조건)
-    try {
-      const P = c.picks ? c.picks(s, t) || [] : [];
-      if (P.length) { const n = jobSlots(s, role), cur = jobTask(s, role), V = jobTasks(role).filter(x => !x.show || x.show(s)), on = jobForced(s, role) ? true : V.length === 1 ? n > 0 : !!cur && n > 0; const nw = g2PickDot(s, role, P); for (const a of P) add(Object.assign({}, pickWrap(role, a), on ? {} : { ok: false, why: '일정에 이 일을 넣어야 할 수 있다' }), on && nw(a)); }
-    } catch (e) { }
-    try { for (const a of (c.actions ? c.actions(s, t) : [])) if (a && !a.danger) add(a); } catch (e) { }
-  }
-  // 5~6개는 작은 버튼 두 줄(세 칸씩). 더 많으면 다섯 개 + '더 보기'(그 직업 창)
-  const B = A.length > 6 ? A.slice(0, 5).concat([['⋯', `더 보기 ${A.length - 5}`, `data-job="${role}"`, A.slice(5).some(x => x[3]) ? 1 : 0, 0]]) : A;
-  // v244: 못 쓰는 단추도 그대로 두고, 언제 쓸 수 있는지 짧게 적는다 (목표로 삼게)
-  g2Set('#g2-acts', B.map(([ic, n, at, dot, off, on, why]) => { const w = off ? g2LockW(why) : ''; return `<button type="button" class="g2-db${off ? ' off' : ''}${on ? ' on' : ''}" ${at}${why ? ` title="${U.esc(evPlain(why))}"` : ''}>${dot ? '<i class="rdot"></i>' : ''}${on ? '<u>켜 둠</u>' : ''}<em>${ic}</em><span class="g2-dbt"><b>${U.esc(n)}</b>${w ? `<small>🔒 ${U.esc(w)}</small>` : ''}</span></button>`; }).join(''));
-  const el = $('#g2-acts'); if (el) el.className = B.length > 4 ? 'two' : '';
-  const bot = $('#g2-bot'); if (bot) bot.classList.toggle('noact', !B.length);
-}
-// 못 쓰는 까닭을 단추 안에 들어갈 만큼 줄인다 ('작곡 특기가 있어야 한다' → '작곡 특기', '2가지까지만 켜 둘 수 있다' → '이미 2개 켜 둠')
-function g2LockW(w) {
-  w = evPlain(String(w || '')).replace(/[.。]\s*$/, '').trim(); let m;
-  if (!w) return '';
-  if (/일정에.*넣/.test(w)) return '일정에 넣으면';
-  if ((m = /^(.+?) 특기가 있어야/.exec(w))) return `${m[1]} 특기`;
-  if ((m = /(\d+)가지까지만/.exec(w))) return `이미 ${m[1]}개 켜 둠`;
-  if ((m = /(\d+)세(부터|가 되면|이 되면)/.exec(w))) return `${m[1]}세부터`;
-  if ((m = /^(.+?)한 뒤에/.exec(w))) return `${m[1]} 뒤에`;
-  if ((m = /^(.+?)(?:을|를) 배워야/.exec(w))) return `${m[1]} 배우면`;
-  return w.length > 13 ? w.slice(0, 12) + '…' : w;
-}
 // 행동 버튼을 눌렀을 때 (직업 창 '하기' 버튼과 같은 순서 — ui.js data-act). 못 하는 일은 까닭을 알려 주고, 설명이 있는 일은 한 번 묻는다
 function g2ActRun(x) {
   const a = x.a;
@@ -905,25 +730,17 @@ function g2ActRun(x) {
     // 창이 뜨지 않는 일은 결과를 아래쪽 알림으로 (직업 창 안에서 했을 때와 같게)
     if (!S.pending && !S.ended && !UI.overlay) { const L = logsAfter(S, L0); if (L.length) ctoastShow({ title: x.n, L, all: true }); }
   };
-  const q = a.confirm || (a.h ? `${x.n}\n${evPlain(a.h)}\n\n${a.sw ? (a.on ? '이제 그만할까요?' : '매달 꾸준히 할까요?') : '지금 할까요?'}` : '');
+  const q = a.confirm || (a.h && !x.nq ? `${x.n}\n${evPlain(a.h)}\n\n${a.sw ? (a.on ? '이제 그만할까요?' : '매달 꾸준히 할까요?') : '지금 할까요?'}` : '');
   if (q) askConfirm(q, go); else go();
 }
 
 // ───── v242: 대표 화면 — 사옥 단면 · 방 창 · 증축 창 · 사옥 고르기 창 ─────
-// 왼쪽 역할 배지에서 회사 대표를 고르면 가운데가 사옥 단면으로 바뀐다 (캐릭터 · 집 배경 대신). 층마다 4칸. 방을 누르면 방 창(할 일 + 여기 있는 사람), 빈 칸을 누르면 증축 창
-// 오른쪽 카드는 회사 · 이번 달 회사 일 · 소속 그룹 · 사옥 (특기 카드 없음), 아래 줄은 인간관계 + 에고서칭만 (행동 버튼 · 생활 버튼 없음 — 할 일은 방을 눌러서 한다)
-// 규칙 · 데이터는 company.js '사옥 · 방' 블록이 준다 (coBldView · coRoomActs · coRoomMgmt · coBuildList · coSeatTargets …). 여기서는 그리기와 누르기만
-// 화면 글: 방 설명 글 · '켜 둠' 표시는 넣지 않는다. 할 일 줄에는 값 · 인원 같은 데이터만 (g2ActShort)
-function g2CeoOn(s) { if (!s || typeof coBldView !== 'function' || g2Role(s) !== 'agency' || !trackOn(s, 'agency')) return false; const t = coT(s); return !!t.f && !!coBldB(t, coMainF(t)); }
-// 지금 보는 사옥 (지붕 줄의 탭 — 본사 · 따로 사옥을 얻은 자회사). 없어진 사옥이면 본사로
-function g2CeoB(t) { const L = coBlds(t).filter(b => coBldB(t, b)); if (!L.includes(UI.bld)) UI.bld = L[0]; return UI.bld; }
 // 방 사진: [그림, 한 칸 너비의 몇 배로 깔까, 가로 위치 %, 세로 위치 %] — 바닥이 보이게 고른 값. 그림이 생기면 이 표만 바꾼다. null(녹음실)은 CSS로 그린다 (.booth: 흡음판 + 창문)
 const G2_ROOM_BG = {
   lobby: ['sc/fansign', 2.8, 0, 62], ceo: ['bg/l', 2.1, 30, 62], meet: ['sc/meeting', 2.4, 22, 58], office: ['sc/meeting', 3.8, 100, 52],
   work: ['st/solohall', 2.6, 50, 70], wait: ['sc/waiting', 2.36, 40, 60], prac: ['sc/practice', 2.3, 20, 62], dance: ['sc/practice', 2.36, 50, 62],
   vocal: null, band: ['st/soloclub', 2.2, 50, 70], show: ['sc/waiting', 2.6, 92, 60], game: ['bg/m', 2.2, 60, 66],
 };
-function g2RoomBg(k, w) { const B = G2_ROOM_BG[k]; return B ? `background-image:url('img/${B[0]}.webp');background-size:${Math.max(104, Math.round(B[1] / w * 100))}% auto;background-position:${B[2]}% ${B[3]}%` : ''; }
 // 할 일 줄의 그림: 이름 앞에 붙은 그림 → 이름에 든 말 → 그 방 그림
 const G2_CO_IC = [[/데뷔평가/, '🏆'], [/데뷔조|밴드 만들기/, '👥'], [/오디션/, '🎤'], [/돈 넣기/, '💰'], [/돈 꺼내기/, '💸'], [/준비$/, '🎵'], [/프로듀서/, '🎧'], [/굿즈/, '🛍️'], [/콘서트|라이브/, '🎪'], [/캐스팅 디렉터/, '🔍'], [/마케터/, '📣'], [/A&R/, '💿'], [/PD/, '🎬'], [/트레이너/, '🧑‍🏫'], [/편집자/, '✂️'], [/영입/, '🤝'], [/합동/, '🎬'], [/행사/, '🎉'], [/3D/, '🧊'], [/자회사/, '🏬']];
 function g2CoIc(t, dflt) { const m = /^([^\w가-힣\s「『(]+)\s+(.+)$/.exec(t || ''); if (m && m[1] !== '＋') return [m[1], m[2]]; if (m) t = m[2]; const x = G2_CO_IC.find(([re]) => re.test(t || '')); return [x ? x[1] : dflt, t || '']; }
@@ -969,92 +786,6 @@ function g2CeoData(s) {
 }
 // 건물 크기 (1600×900 무대 기준, 시안 3): 가운데 898×668 자리. 층 높이는 층수에 맞춰 나누되 196을 넘기지 않는다 — 2층 사옥은 낮은 건물이 되어 길 위에 선다
 const G2B = { W: 898, H: 668, PAD: 10, ROOF: 46, GAP: 8, FN: 40, FH: 196 };
-// 방에 세울 사람들: 그룹은 그룹 옷(그룹 색깔에 맞춘 옷 CH_COS, 없으면 평상복), 연습생은 연습복, 직원은 정장
-function g2RoomChars(s, R) {
-  const P = [], one = (x, hue, gk, cos) => P.push(liveChar('co/' + x.id, hue, gk, { sx: x.g === '여' ? 'f' : 'm', cos }));
-  for (const u of R.units) {
-    if (u.grp) { const g = u.u, cos = (typeof CH_COS !== 'undefined' && CH_COS[g.sig]) || ''; for (const x of coP(s, g.members)) one(x, hashN('hue' + g.id) % 360, 'cg/' + g.id, cos); }
-    else { const x = u.u, c = x.co || {}; if (c.kind === 'cr') one(x, hashN('hue' + x.id) % 360, 'cr/' + x.id, ''); else if (c.job) one(x, 230, 'co/staff', 'mature'); else one(x, 215, 'co/tr', 'practice'); }
-  }
-  return P;
-}
-function g2RoomCard(s, t, R, o) {
-  const rw = o.cw * R.w + G2B.GAP * (R.w - 1) - 4, P = typeof liveChar === 'function' ? g2RoomChars(s, R) : [];
-  if (o.me) P.unshift(g2Me(me(s), { cos: 'mature' }));
-  // 방 너비에 들어가는 만큼만 세우고, 넘치면 오른쪽 아래에 '+N명'
-  const step = o.chW * 0.84, fitN = room => Math.max(1, Math.floor((room - o.chW) / step) + 1);
-  let fit = fitN(rw - 16); if (P.length > fit) fit = fitN(rw - 58);
-  const more = Math.max(0, P.length - fit), g = (R.units.find(u => u.grp) || {}).u;
-  const gst = g ? (coCbBusy(s, g) ? `${g.name} ${g.debuted ? '앨범' : '데뷔'} 준비` : g.promo > 0 ? `${g.name} 활동 중` : '') : '';
-  const chip = R.w >= 2 ? (o.hot ? `<i class="hot">${U.esc(o.hot)}</i>` : gst ? `<i>${U.esc(gst)}</i>` : '') : '';
-  return `<button type="button" class="g2b-rm s${R.w}${R.k === 'vocal' ? ' booth' : ''}" data-broom="${R.id}" style="${g2RoomBg(R.k, R.w)}">`
-    + `<span class="g2b-lb${o.hot ? ' hb' : ''}"><b>${R.ic} ${U.esc(R.name)}</b>${R.lvN ? `<i class="lv">${R.lvN}</i>` : ''}${chip}</span>`
-    + (R.k === 'vocal' ? '<i class="g2b-win"></i>' : '')
-    + (P.length ? `<span class="g2b-ppl${more ? ' ov' : ''}">${P.slice(0, fit).join('')}</span>` : '')
-    + (R.cap ? `<span class="g2b-cap${R.n >= R.cap ? ' full' : ''}">👥 ${R.n}/${R.cap}</span>` : '')
-    + (o.hot ? '<em class="g2b-bang">!</em>' : '') + (more ? `<span class="g2b-more">+${more}명</span>` : '') + `</button>`;
-}
-function g2BldHTML(s) {
-  const D = g2CeoData(s), t = D.t, m = coMainF(t), b = g2CeoB(t), V = D.V[b], ro = !!coCeo(t, b);
-  // 군 복무 · 병 · 임신 알림 줄(#g2-mid)이 있으면 그만큼 건물을 낮춘다
-  const top = s.army || s.ill || s.preg || matPost(s) ? 38 : 0;
-  const fh = Math.min(G2B.FH, Math.floor((G2B.H - top - G2B.PAD - G2B.ROOF - G2B.GAP * V.fl) / V.fl)), cw = (G2B.W - G2B.PAD * 2 - G2B.FN - G2B.GAP * CO_BLD_W) / CO_BLD_W;
-  // 캐릭터 키: 층 높이의 70% (6층이면 방이 납작해져 캐릭터도 작아진다)
-  const chH = Math.round(U.clamp(fh * 0.7, 44, 138)), chW = chH * (typeof CH_PARTS !== 'undefined' ? CH_PARTS.w / CH_PARTS.h : 0.49);
-  const RM = Object.fromEntries(V.rooms.map(R => [R.id, R])), meR = b === m ? V.rooms.find(R => R.k === 'ceo') || V.rooms.find(R => R.k === 'lobby') : null;
-  const L = coBlds(t).filter(x => D.V[x]);
-  const tabs = L.map(x => { const n = (t.bldN && t.bldN[x]) || (x === m ? '본사' : coFName(t, x)), ic = x === m ? '🏢' : CO_FIELDS[x].ic; return `<button type="button" class="${x === b ? 'on' : ''}" data-bld="${x}" title="${U.esc(coBldN(t, x))}">${ic}${x === b || L.length <= 2 ? ' ' + U.esc(n) : ''}</button>`; }).join('');
-  let h = `<div class="g2b-sky"></div><i class="g2b-city" style="left:0;width:110px;height:250px"></i><i class="g2b-city" style="left:118px;width:90px;height:330px"></i><i class="g2b-city" style="left:216px;width:80px;height:210px"></i>`
-    + `<i class="g2b-city" style="left:1226px;width:100px;height:300px"></i><i class="g2b-city" style="left:1334px;width:84px;height:230px"></i><i class="g2b-city" style="left:1426px;width:174px;height:350px"></i><div class="g2b-street"></div>`;
-  h += `<div class="g2b${fh < 110 ? ' sm' : ''}" style="--fh:${fh}px;--chh:${chH}px;--chov:${(-chW * 0.16).toFixed(1)}px">`
-    + `<div class="g2b-roof"><div class="g2b-tabs">${tabs}${t.hire ? '' : `<button type="button" class="g2b-ren" data-bldren="${b}" title="사옥 이름 짓기">✏️</button>`}</div><div class="g2b-sign">${U.esc(coFName(t, b))}</div><div class="g2b-inf">${V.sizeN} · ${V.fl}층</div></div>`;
-  for (let fl = V.fl - 1; fl >= 0; fl--) {
-    h += `<div class="g2b-fl"><div class="g2b-fn">${fl + 1}F</div>`;
-    for (let x = 0; x < CO_BLD_W; x++) {
-      const id = V.grid[fl][x];
-      if (!id) { h += ro ? '<span class="g2b-ex ro"></span>' : `<button type="button" class="g2b-ex" data-bcell="${fl},${x}"><i>＋</i><b>증축</b></button>`; continue; }
-      const R = RM[id]; if (R && R.x === x) h += g2RoomCard(s, t, R, { cw, chW, hot: D.hot[id], me: !!meR && meR.id === id });
-    }
-    h += `</div>`;
-  }
-  return h + `</div>`;
-}
-function renderBld() {
-  const s = S, el = $('#g2-bld'), gs = $('#game-screen'); if (!el || !gs) return;
-  const on = g2CeoOn(s);
-  gs.classList.toggle('g2-ceo', on); el.classList.toggle('hidden', !on);
-  if (!on) { if (el._h) { el._h = ''; el.innerHTML = ''; } return; }
-  g2Set('#g2-bld', g2BldHTML(s));
-}
-// 오른쪽 카드 4장: 회사(누르면 회사 창 · 그룹이면 그룹 창) · 이번 달 회사 일(누르면 그 방 창) · 소속 그룹(누르면 그 그룹이 있는 방) · 사옥(누르면 회사 창 사옥 탭)
-// 넘치면 덜 중요한 것부터 줄인다 (lv 1: 사옥 카드 한 줄로 · 2: 그룹 3팀까지 · 3: 회사 일 3건까지 · 4: 사옥 카드 뺌 · 5: 그룹 · 회사 일 2줄까지)
-function g2CeoCards(s, lv) {
-  const D = g2CeoData(s), t = D.t, m = coMainF(t), grp = coIsGrp(t), b = g2CeoB(t), V = D.V[b];
-  const L0 = Object.values(t.lastL || {}), net = L0.reduce((a, v) => a + v, 0), out = -L0.filter(v => v < 0).reduce((a, v) => a + v, 0);
-  const rk = (k, v, c) => `<span class="g2-rk"><span>${k}</span><b${c ? ` class="${c}"` : ''}>${U.esc(v)}</b></span>`;
-  const nv = t.groups.filter(g => g.kind === 'vt').length, nl = t.groups.filter(g => g.lf).length, nm = t.groups.length - nv - nl;
-  let h = `<button type="button" class="g2-card g2p g2-co" data-panel="${grp ? 'group' : 'company'}"${grp ? '' : ` data-cofx="${m}"`}><span class="g2-ct">🏢 ${U.esc(grp ? coGrpName(t) : t.name)}<i>${U.esc(grp ? `회사 ${coFields(t).length}곳` : coSizeN(t, m))}</i></span>`
-    + `<span class="g2-sub">${grp ? '그룹 자본금' : '자본금'}</span><b class="g2-big${t.money < 0 ? ' neg' : ''}">${fmtWon(t.money)}</b>`
-    + rk('지난달 순수익', `${net >= 0 ? '+' : '-'}${fmtWon(Math.abs(net))}`, net >= 0 ? 'pos' : 'neg')
-    + (net < 0 && out > 0 ? rk('버틸 수 있는 기간', t.money > 0 ? `약 ${Math.floor(t.money / out)}개월` : '바닥났다', 'neg') : '')
-    + rk('회사 평판', `${Math.round(t.f[m].rep)}`)
-    + (coTrFields(t).length ? rk(`연습생 · ${coGrpWord(t)}`, [`${coTrainees(s).length}명`, t.f.music && (nm || !nv) ? `${nm}팀` : '', t.f.vidol && (nv || !t.f.music) ? `${nv}개` : ''].filter(Boolean).join(' · ')) : '')
-    + (t.f.label ? rk('아티스트', `${nl}팀`) : '')
-    + (t.f.mcn ? rk('크리에이터', `${(t.crs || []).length}명`) : '')
-    + (t.f.video ? rk('작품', `${(t.vdone || []).length}편${(t.vw || []).length ? ` · 만드는 중 ${t.vw.length}편` : ''}`) : '')
-    + (t.f.anime ? rk('애니', `${(t.adone || []).length}편${(t.aw || []).length ? ` · 만드는 중 ${t.aw.length}편` : ''}`) : '')
-    + rk('스태프', `${coStaff(s).length}명`) + `</button>`;
-  const T = D.todo, nT = lv >= 5 ? 2 : lv >= 3 ? 3 : 5;
-  if (T.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">📌 이번 달 회사 일${T.length > nT ? `<i>${T.length}건</i>` : ''}</span>${T.slice(0, nT).map((x, i) => `<button type="button" class="g2-wr${x.warn ? ' warn' : ''}" data-btodo="${i}"><span>${x.ic} ${U.esc(x.n)}</span><b>${U.esc(x.at)}</b></button>`).join('')}</div>`;
-  const G = t.groups || [], nG = lv >= 5 ? 2 : lv >= 2 ? 3 : 6;
-  if (G.length) h += `<div class="g2-card g2p g2-todo"><span class="g2-ct">👥 ${coGrpWord(t).replace(/^(?!소속)/, '소속 ')}${G.length > nG ? `<i>${G.length}팀</i>` : ''}</span>${G.slice(0, nG).map(g => {
-    const R = g.proj ? null : coRoomById(t, coBld(t, coGF(g)), g.rm), bb = coBld(t, coGF(g));
-    const at = g.proj ? '프로젝트 그룹' : g.lf ? '' : R ? coRoomName(t, bb, R) : '자리 없음'; // v416: 레이블 음악가 (g.lf)는 방에 앉지 않는다
-    return `<button type="button" class="g2-wr" data-bgrp="${g.id}"><span>${g.proj ? '🔀' : g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤'} ${U.esc(g.name)}${at ? `<small>${U.esc(at)}</small>` : ''}</span><b>${g.debuted ? (g.kind === 'vt' ? `구독자 ${fmtFans(coVSubs(s, g))}` : `팬 ${fmtFans(coGFans(g))}`) : '데뷔 준비 중'}</b></button>`;
-  }).join('')}</div>`;
-  if (lv < 4) h += `<button type="button" class="g2-card g2p" data-cbld="${b}"><span class="g2-ct">🏗️ 사옥<i>${V.sizeN} · ${V.fl}층</i></span>${rk('빈 칸', `${V.free}칸`)}${lv < 1 ? rk('매달 임대료', fmtWon(V.rent)) + rk('매달 방 유지비', fmtWon(V.up)) : ''}</button>`;
-  return h;
-}
 // 이번 달 회사 일 · 소속 그룹 줄을 눌렀을 때: 그 일이 있는 방 창을 연다
 function g2TodoGo(i) {
   const x = ((UI.ceoD || {}).todo || [])[i]; if (!x || !S || S.ended || !coOn(S)) return;
@@ -1148,7 +879,7 @@ function panel_coroom() {
     c.mv = null;
     right = `<div class="rw-sh">👥 여기 있는 사람<span>${V.n} / ${V.cap}명</span></div><div class="rw-list${V.units.length >= 10 ? ' cmp' : ''}">`
       + V.units.map(u => g2UnitRow(s, t, u, ro ? '' : `<button type="button" class="rw-b s" data-crmv="${u.key}">옮기기</button>`)).join('')
-      + (ro ? '' : `<button type="button" class="rw-r pp rw-addr" data-crbr><span class="rw-face rw-plus"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 2.5v13M2.5 9h13" stroke="#7b5cff" stroke-width="3" stroke-linecap="round"/></svg></span><span class="rw-tx"><b>인원 추가</b></span></button>`) + `</div>`;
+      + (ro ? '' : `<button type="button" class="rw-r pp rw-addr" data-crbr><span class="rw-face rw-plus"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 2.5v13M2.5 9h13" stroke="#7b6dab" stroke-width="3" stroke-linecap="round"/></svg></span><span class="rw-tx"><b>인원 추가</b></span></button>`) + `</div>`;
   }
   let pop = '', popH = 0;
   if (c.br && !ro && !c.mv) {
@@ -1367,50 +1098,6 @@ function lockWhy(s, lock) {
   }
   return '';
 }
-// 일정: 좁고 길게
-function renderSchedule() {
-  const s = S, p = me(s);
-  let h = `<div class="card-h">📅 일정</div>`;
-  if (!s.slots.length) { $('#slots-card').innerHTML = h + `<div class="empty">아직 어려서 하루하루가 저절로 흘러간다. 초등학교에 들어가면 일정을 정할 수 있다.</div>`; return; }
-  h += `<div class="hint" style="margin:calc(var(--sp-1) * -1) 0 var(--sp-2)">칸을 누르면 할 일을 바꿀 수 있어요</div>`;
-  s.slots.forEach((sl, i) => {
-    const a = actInfo(sl.act), locked = !!sl.lock, fj = fixedJob(sl);
-    h += `<div class="slot ${locked ? 'locked' : ''}"><div class="slot-no">${i + 1}번 칸${locked ? ' · 고정' : ''}</div>`;
-    // 직업 활동은 늘 고정 칸. 할 일을 안 골랐으면 노란 글씨로 알린다 (칸을 누르면 그 직업 창)
-    if (fj) { const x = jobTask(s, fj); h += x ? `<div class="lock-why">💼 ${U.esc(jobName(fj))}${x.n !== a.n ? ` · ${U.esc(x.n)}` : ''}</div>` : `<div class="lock-why warn">⚠ 할 일을 골라야 일한다 (칸을 누르면 고른다)</div>`; }
-    else if (locked) { const why = lockWhy(s, sl.lock); if (why) h += `<div class="lock-why">🔒 ${U.esc(why)}</div>`; }
-    // 특기 연습은 그 특기, 직업 활동은 그 일과 가장 가까운 특기 하나, 아이 가르치기는 아이 특기를 보여 준다
-    const kt = sl.act === 'kidteach' && s.kidTeach && s.people[s.kidTeach.id];
-    const sub = a.skill ? `${SKILLS[a.skill].n} ${lvi(p, a.skill)}레벨` : a.trk ? careerSkill(s, a.trk) : kt ? `${kt.name} ${SKILLS[s.kidTeach.sk].n} ${lvi(kt, s.kidTeach.sk)}레벨 · ${s.kidTeach.left}개월 남음` : '';
-    h += `<div class="slot-top" ${fj ? `data-job="${fj}"` : locked ? '' : `data-pick="${i}"`}><span class="ic">${a.ic || '❔'}</span><span class="nm">${U.esc(a.n)}${sub ? `<br><span class="hint">${U.esc(sub)}</span>` : ''}</span>${fj ? '<span class="chev">›</span>' : locked ? '' : '<span class="chev">▾</span>'}</div>`;
-    // 피아노·키보드를 둘 다 배웠으면 연습할 때 다른 쪽도 절반만큼 는다 (작은 화살표)
-    const tw = a.skill && SKILL_TWIN[a.skill], eff = a.eff && tw && has(p, tw) ? a.eff.slice(0, 1).concat([[SKILLS[tw].n, '<small class="arr-s">↑</small>', 1]], a.eff.slice(1)) : a.eff;
-    // v228: 숨은 한계 가까이 간 특기는 '↑' 대신 '더 이상 잘 오르지 않는다'
-    const eff2 = eff && a.skill && skCapNear(p, a.skill) ? [['더 이상 잘 오르지 않는다', '', 0]].concat(eff.slice(1)) : eff;
-    if (eff2) h += `<div class="chips">${eff2.map(([n, v, good]) => `<span class="chip ${good ? '' : 'bad'}">${v ? `${n} ${v}` : n}</span>`).join('')}</div>`;
-    if (!locked && a.les && !lesOK(p, a.skill, 2)) h += `<div class="les"><span class="hint">학원에서 배울 수준을 넘어섰다. 이제는 혼자 연습한다.</span></div>`;
-    else if (!locked && a.les) {
-      // 일반 학원 수준을 넘어서면 명문 학원만 다닐 수 있다
-      if (!lesOK(p, a.skill, 1)) sl.lesLv = 2;
-      const ll = lesLv(sl);
-      h += `<div class="les"><label><input type="checkbox" data-les="${i}" ${sl.lesson ? 'checked' : ''}> ${U.esc(a.les.n)} 다니기</label>`;
-      if (sl.lesson) {
-        h += `<div class="payer"><button data-leslv="${i}" data-v="1" class="${ll === 1 ? 'on' : ''}" ${lesOK(p, a.skill, 1) ? '' : 'disabled'}>일반 학원 · 월 ${fmtWon(lesCost(p, a.skill, 1) * 1e4).replace(/ 원$/, '')}</button><button data-leslv="${i}" data-v="2" class="${ll === 2 ? 'on' : ''}">명문 학원 · 월 ${fmtWon(lesCost(p, a.skill, 2) * 1e4).replace(/ 원$/, '')}</button></div>`;
-        // 성인이 되기 전에는 늘 부모님이, 그 뒤에는 내 돈으로 (고르지 않는다, 피드백 24 · v234)
-        sl.payer = !graduated(s) && familyCanPay(s, i) ? 'family' : 'me';
-        if (sl.payer !== 'family' && s.money < lesCost(p, a.skill, ll) * 1e4) h += `<div class="why">지금 가진 돈으로는 학원비가 모자라다</div>`;
-      }
-      h += `</div>`;
-    }
-    h += `</div>`;
-  });
-  if (typeof kidBusy === 'function' && kidBusy(s) && !s.wandered && (s.busyM || 0) >= WANDER_WARN) h += `<div class="slot-over" style="color:var(--bad,#c33)">⚠️ 마음이 지쳐 간다<br><span class="hint">이대로 쉴 틈 없이 지내면 머지않아 크게 엇나간다 · 놀기나 쉬기를 한 칸 넣자</span></div>`;
-  else if (typeof kidBusy === 'function' && kidBusy(s)) h += `<div class="slot-over">🎒 놀 틈이 없다<br><span class="hint">놀기 · 쉬기 칸이 하나도 없으면 학교에서 생기는 일(축제 · 좋아하는 사람)이 드물어진다</span></div>`;
-  // 고정 일정에 밀려 칸 밖으로 나간 일정 (고정 일정이 끝나면 다시 올라온다)
-  const over = (s.slotOver || []).filter(e => !e.dflt);
-  if (over.length) h += `<div class="slot-over">⤵ 밀려난 일정: ${over.map(e => U.esc(actInfo(e.act).n)).join(' · ')}<br><span class="hint">칸이 늘거나 고정 일정이 끝나면 다시 올라온다</span></div>`;
-  $('#slots-card').innerHTML = h;
-}
 
 // 걸어온 길 (v89): 인생 기록 전체. 프로필 창의 '걸어온 길' 탭에 있다 (최신순, 나이마다 머리글). 예전의 굵직한 기록(s.ms)은 인생 결산에서만 보여 준다
 function lifeLogHTML(s) {
@@ -1468,12 +1155,6 @@ function trendRowHTML(s, only) {
   const tv = s.trendTV || {}, T = { music: ['🎵 음악', s.trend], drama: ['📺 드라마', tv.drama], show: ['😆 예능', tv.show], yt: ['▶️ 인터넷 방송', tv.yt], anime: ['🎨 애니', tv.anime], web: ['📖 웹툰·웹소설', tv.web] };
   return `<div class="trend-row"><span class="tr-h">📈 요즘 유행</span>${(only ? [only] : ['music', 'drama', 'show', 'yt']).map(k => `<span class="tr-i">${T[k][0]} '${U.esc(T[k][1] || '-')}'</span>`).join('')}</div>`;
 }
-// 오른쪽·왼쪽 박스들. 박스 하나를 그리다 오류가 나도 나머지는 그린다 (오류는 콘솔과 UI.drawErr에 남긴다)
-function renderSide() {
-  for (const f of [renderJobsCard, renderPeopleCard, renderStatusCard, renderMoneyCard, renderLifeCard]) {
-    try { f(); } catch (e) { console.error('화면 그리기 오류', f.name, e); (UI.drawErr = UI.drawErr || []).push(`${f.name}: ${e.message}`); }
-  }
-}
 // 학교: 고등학교(3년), 대학 (군 복무 중이면 휴학)
 function schoolLine(s) {
   const u = s.edu.uni;
@@ -1497,7 +1178,6 @@ function idLabel(s) {
   if (married(s) && a >= 30 && !s.slots.some(sl => sl.act === 'job')) return '전업주부';
   return s.slots.some(sl => sl.act === 'job') ? '아르바이트 중' : '진로를 찾는 중';
 }
-// v239: 프로필 박스는 없앴다. 이름표(renderTop)와 위쪽 '정보' 버튼이 그 자리를 맡는다. 정보 창 맨 위 줄(infoTabs)에서 프로필 · 가족 · 기록 · 재능/특기를 오간다
 const PF_BNS = [['born', '🪪', '프로필'], ['fam', '👪', '가족'], ['rec', '📖', '기록'], ['skills', '🎯', '특기/재능']];
 function infoTabs(cur) { return `<div class="ap-row pf-tabs info-tabs">${PF_BNS.map(([k, ic, n]) => `<button class="ap-tab ${cur === k ? 'on' : ''}" ${k === 'skills' ? 'data-tstab="tal"' : `data-pftab="${k}"`}>${ic} ${n}</button>`).join('')}</div>`; }
 // 직업 배너에 보이는 것 (UI 개편 시안): 소속 · 그룹 팬 · 개인 팬 · 인기 · 계약 만료일. 없는 것은 빼고 보여 준다
@@ -1540,66 +1220,6 @@ function noJobLabel(s) {
   return ['🧑', '무직'];
 }
 const G2_APPLY_AGE = 8, G2_CO_AGE = 19;
-function renderJobsCard() {
-  const s = S;
-  if (!$('#g2-roles')) return;
-  const role = g2Role(s);
-  let h = '', any = false;
-  // v309: 학교에 다니면 (학교 기록 — 1~3학년) 맨 위에 학교 배지 (school.js meSchRoleHTML — 누르면 학교 창). 하는 직업이 없으면 무직(학생) 배지 대신 (학교 창에 행동 · 지원 탭)
-  const ms = typeof meSchNow === 'function' ? meSchNow(s) : null;
-  if (ms) h += meSchRoleHTML(s, ms, !g2Jobs(s).length);
-  for (const id of g2Jobs(s)) {
-    const c = CAREERS[id];
-    any = true;
-    // 자동 활동: 일정에 그 직업 칸이 있어야 일한다. 고정된 칸(회사 연습시간 · 촬영)이 있으면 그 일을 이미 하고 있다
-    let st = '', cls = '', dot = false;
-    if (c.act) {
-      const n = jobSlots(s, id), x = jobTask(s, id), f = jobForced(s, id);
-      st = !n ? '일정에 빈 칸이 없어 이번 달은 쉰다' : x ? `${f ? '🔒 ' : ''}${x.n}${f > 1 ? ` · 고정 ${f}칸` : ''}` : '할 일을 고르지 않았다 · 평가가 떨어진다';
-      cls = !n ? ' off' : !x ? ' bad' : '';
-      dot = (!!n && !x) || pickDue(s, id);
-    } else if (c.status) st = careerStatus(s, id);
-    // v238: 그 직업 창 '지원' 탭에 새로 지원할 수 있게 된 것이 있으면 점
-    if (aaFresh(s, id).length) dot = true;
-    if (CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) dot = true; // v245: 밴드 빈 파트에 구인 글을 안 올렸을 때
-    h += `<button type="button" class="g2-role${id === role ? ' on' : ''}${cls}" data-role="${id}">${dot ? '<i class="rdot"></i>' : ''}<span class="g2-ri">${jobIc(id)}</span><span class="g2-rt"><b>${U.esc(jobName(id))}</b>${st ? `<small>${U.esc(st)}</small>` : ''}</span></button>`;
-  }
-  // v238: 하는 직업이 하나도 없으면 '무직'(학생 · 군 복무) 배지. 누르면 무직 창 (panelNoJob) — 직업이 없을 때 하는 지원이 여기 있다
-  const nj = any || ms ? null : noJobLabel(s);
-  if (nj) {
-    // v248: 무직 창의 지원은 없어도 구직활동(오디션 · 입사)에 열린 곳이 있으면 그 수를 알려 준다 (예전에는 오디션이 열려 있어도 '없다'고 나왔다)
-    const n = aaList(s, 'none').filter(a => applyOKNow(s, a)).length, jn = n ? 0 : jobApplies(s).filter(a => a.ok(s)).length;
-    h += `<button type="button" class="g2-role on" data-role="none">${aaFresh(s, 'none').length ? '<i class="rdot"></i>' : ''}<span class="g2-ri">${nj[0]}</span><span class="g2-rt"><b>${nj[1]}</b><small>${n ? `지원할 수 있는 곳 ${n}곳` : jn ? `구직활동에 ${jn}곳 열림` : '지금 지원할 수 있는 곳이 없다'}</small></span></button>`;
-  }
-  g2Set('#g2-roles', h);
-  // 역할 아래: 구직활동 · 회사 설립 · 공개 예정 작품 · 맡은 작품 · 광고 · 논란 · 자숙 · 결과를 기다리는 곳
-  // v244: 나이가 안 되면 숨긴다 — 구직활동은 가장 이른 지원(아역 배우 오디션)이 열리는 8세부터, 회사 설립은 성인(19세)부터 (20세에 차릴 수 있다)
-  let m = typeof jobApplies === 'function' && age(s) >= G2_APPLY_AGE ? `<button type="button" class="g2-add" id="btn-applyjob" data-panel="applyjob"><em>📝</em>구직활동</button>` : '';
-  // v308: 고등학교 지원서 (중3 9월 ~ 11월 입시 전 — school.js panel_hsapp)
-  if (typeof meSchOpen === 'function' && meSchOpen(s)) { const a = s.edu.app; m = `<button type="button" class="g2-add" data-panel="hsapp">${a.ok ? '' : '<i class="rdot"></i>'}<em>🏫</em>고등학교 지원서<small>${a.ok ? '냈다' : meSchL(a).length ? `${meSchL(a).length}곳 적음` : '아직 비어 있음'} · 11월 입시</small></button>` + m; }
-  if (!trackOn(s, 'agency') && typeof CO_SEED !== 'undefined' && age(s) >= G2_CO_AGE) {
-    // v262: 못 차리는 까닭(v263: 경력이 모자라면 '업계에 너무 무지하다' · 시작 금액)을 그대로 보인다. 차릴 수 있으면 차릴 수 있는 분야 가운데 가장 싼 시작 금액
-    const w = coFoundWhy(s); m += w ? `<div class="g2-add lk"><em>🏢</em>회사 설립<small>${U.esc(w)}</small></div>` : `<button type="button" class="g2-add" data-cofound="new"><em>🏢</em>회사 설립<small>시작 금액 ${fmtWon(coFoundMin(s))}부터</small></button>`;
-  }
-  const soon = upcomingWorks(s);
-  if (soon.length || WORK_TRKS.some(id => trackOn(s, id))) m += `<button class="soon-banner" data-soon><span class="sb-ic">🗓️</span><span><span class="sb-t">공개 예정 작품</span><br><span class="sb-s">${soon.length ? `「${U.esc(soon[0].title)}」 ${U.esc(soon[0].when)}` : '기다리는 작품 없음'}</span></span><span class="sb-n">${soon.length}편 ›</span></button>`;
-  const rows = [];
-  const row = (key, title, st) => rows.push(`<div class="trk" data-trk="${key}"><b>${title}</b><div class="st">${U.esc(st)}</div></div>`);
-  s.projects.forEach((w, i) => { const T = WORK_TYPES[w.type]; row('w:' + i, `${T.ic} ${U.esc(T.n)}`, T.status(s, w)); });
-  if ((s.brands || []).length) row('brands', '📺 광고 모델', s.brands.map(x => BRAND_BY[x.id].n).join(' · '));
-  // 논란 창을 아직 안 봤으면 미리 띄우지 않는다 (v129)
-  if (s.scandal && (s.scandal.resp || s.scandal.seen)) row('scandal', `🔥 ${U.esc(SC[s.scandal.id].n)}`, s.scandal.resp ? '여론을 지켜보는 중' : '대응을 기다리는 중');
-  if (s.hiatus) row('hiatus', '🤐 자숙', `${s.hiatus.left}개월 남음 (${ymLater(s, s.hiatus.left)})`);
-  // v219: 지원해 두고 결과를 기다리는 곳 (오디션 · 채용 · 공모전)
-  for (const q of s.queue) { const w = waitLine(s, q); if (w) rows.push(`<div class="trk wait"><b>⏳ ${U.esc(w)}</b><div class="st">결과 대기 중</div></div>`); }
-  if (rows.length) m += `<div class="trks">${rows.join('')}</div>`;
-  g2Set('#g2-more', m);
-}
-// 인간관계 박스 (작게, 왼쪽 맨 아래): 박스를 누르면 인간관계 창. 가족·연인 배너는 이름 + 한 줄
-function renderPeopleCard() {
-  const s = S;
-  g2Set('#g2-people', `${pplDot(s) ? '<i class="rdot"></i>' : ''}<em>👥</em><b>인간관계</b>${contactYoung(s) ? '' : `<small>남은 연락 ${Math.max(0, CONTACT_MAX - contactsUsed(s))}번</small>`}`);
-}
 // 회사 박스 (UI 개편 시안): 가운데 줄 맨 아래, 남는 높이를 채우는 그릇. 회사는 그 안의 배너 하나 (분야마다 배너가 하나씩 늘어날 자리)
 // 자본금 · 지난달 순수익, 적자면 버틸 수 있는 기간. 누르면 회사 창. 회사를 차리기 전에는 사슬로 잠가 둔다
 // 회사 박스 안의 회사 배너: 첫 회사(모회사)는 돈 줄 + 규모 줄, 자회사는 분야 규모 줄. 누르면 그 회사 창 (회사마다 따로, UI.coF)
@@ -1643,22 +1263,10 @@ function coNewBannerHTML(sub, why) {
   const t = sub ? '자회사 설립' : '회사 설립', h = sub ? `설립 비용 ${fmtWon(CO_ADD_COST)} (그룹 자본금)` : `자본금 ${fmtWon(CO_SEED)}부터 (입지마다 다름 · 내 돈)`;
   return `<button class="co-new${why ? ' chainlk' : ''}"${why ? '' : ` data-cofound="${sub ? 'sub' : 'new'}"`}><span class="co-new-t">＋ ${t}</span><span class="co-new-h">${h}</span>${why ? `<span class="co-why">${U.esc(why)}</span>` : ''}</button>`;
 }
-// v242: 메인 화면의 옛 사옥 상자(renderCoCard · coMiniHTML · coPlanTags, #co-card)는 없앴다. 대표 화면의 사옥 단면(renderBld)과 오른쪽 카드(g2CeoCards)가 그 자리를 맡는다
 // 상태: 군 복무·병은 맨 위에 눈에 띄게 (누르면 자세히)
 // 집에 따라 바뀌는 배경 (v151): img/bg/ 안에 그림이 있으면 게임 화면 뒤에 깐다. 없으면 지금 바탕 그대로. 원본은 img/home/ 에 두고 python dev/make_bg.py 로 가볍게 줄여 img/bg/ 에 만든다 (v152)
 // 그림 이름: parents(본가) · dorm(기획사 숙소) · s(원룸) · m(투룸 · 아파트) · l(넓은 아파트) + .webp
 function homeBgKey(s) { if (isDorm(s)) return 'dorm'; const h = s.home || {}; return h.mode !== 'alone' || !h.type ? 'parents' : homeSize(h); }
-function homeBgSync() {
-  const el = $('#game-screen'); if (!el || !S) return;
-  UI.bgOK = UI.bgOK || {}; UI.bgLum = UI.bgLum || {};
-  // v240: 고른 직업의 장면(g2SceneKey)을 먼저, 그 그림이 없으면 집. v239: 배경이 어두우면 밝은 배너로 (g2-light) — 그림의 평균 밝기를 한 번 재 둔다 (못 재면 어두운 배너 그대로)
-  // v242: 대표 화면은 하늘 배경이라 밝다 → 늘 어두운 배너
-  const keys = () => { const a = g2SceneKey(S), h = 'bg/' + homeBgKey(S); return a === h ? [h] : [a, h]; };
-  const set = () => { const kk = keys().find(k => UI.bgOK[k] === 1), lm = kk ? UI.bgLum[kk] : null; el.classList.toggle('has-bg', !!kk); el.classList.toggle('g2-light', !g2CeoOn(S) && !!kk && lm != null && lm < 0.42); if (kk) el.style.setProperty('--home-bg', `url("img/${kk}.webp")`); };
-  const lum = (k, im) => { try { const c = document.createElement('canvas'); c.width = 16; c.height = 9; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 16, 9); const d = x.getImageData(0, 0, 16, 9).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114; UI.bgLum[k] = t / (d.length / 4) / 255; } catch (e) { } };
-  for (const k of keys()) if (UI.bgOK[k] == null) { UI.bgOK[k] = 0; const im = new Image(); im.onload = () => { UI.bgOK[k] = 1; lum(k, im); set(); }; im.onerror = () => { UI.bgOK[k] = -1; set(); }; im.src = `img/${k}.webp`; }
-  set();
-}
 // 사건 창 위쪽 띠 그림 (v154 보탬): img/sc/ 의 장면 그림. 원본은 img/scene/ 에 두고 python dev/make_bg.py 로 줄인다
 // 사건 이름 → 장면 (사건에 bg: '장면' 또는 (s, d) => '장면' 을 적어도 된다). 그림이 읽힌 것만 쓴다 (없으면 띠 없이 예전 그대로)
 const SC_OF = {};
@@ -1694,24 +1302,9 @@ function scBandHTML(id, ev, s, d) {
   try { if (ev.bg) k = typeof ev.bg === 'function' ? ev.bg(s, d) : ev.bg; } catch (e) { }
   return k && UI.scOK[k] === 1 ? `<div class="m-scene" style="background-image:linear-gradient(180deg, transparent 50%, var(--card)), url('img/sc/${k}.webp')"></div>` : '';
 }
-function renderStatusCard() {
-  homeBgSync(); scLoad(); // 사건 창 띠 그림도 미리 읽어 둔다
-  const s = S, v = Math.round(s.stress);
-  const row = (ic, k, t, b) => `<span class="g2-sr"><i>${ic}</i><span>${k}</span><b>${U.esc(t)}</b>${b == null ? '' : bar(b, 100)}</span>`;
-  // 스트레스는 크게 (둥근 눈금). 80부터 빨갛게
-  g2Set('#g2-stat', `<span class="g2-sw"><span class="g2-ring ${v >= 80 ? 'hot' : v >= 50 ? 'mid' : 'ok'}" style="--v:${U.clamp(v, 0, 100)}"><span><b>${v}</b><small>/ 100</small></span></span><span class="g2-stl">스트레스</span></span>`
-    + `<span class="g2-srows">${row('👥', '팬', fmtFans(totalFans(s)))}${row('⭐', '인지도', fameWord(s.fame || 0), s.fame || 0)}${row('🤝', '평판', repWord(s.rep), s.rep)}</span>`);
-}
 // 재정: 현금(크게) → 빚 → 지난달 → 맨 아래 총자산(집에 든 내 돈까지). 누르면 재정 창
 // 가족이 대 준 돈이 무엇이었는지 (v116 버그 14): 대학 다니는 중이면 등록금, 고교 졸업 전이면 학원비, 그 밖에는 생활비만
 function famPaidWhat(s) { return inUni(s) ? '등록금·생활비' : !s.edu.graduated ? '학원비·생활비' : '생활비'; }
-function renderMoneyCard() {
-  // v239: 위쪽 돈 칸 — 현금(정확하게) · 지난달 변동 · 들어온 돈 / 나간 돈 · 빚. 누르면 재정 창 (총자산 · 항목별은 거기서)
-  const s = S, lm = s.lastMon || { inc: 0, exp: 0 }, net = Math.round((lm.inc || 0) - (lm.exp || 0));
-  const debt = (s.debt > 0 ? s.debt : 0) + (s.sibLoan ? s.sibLoan.left : 0) + (s.friendLoan ? s.friendLoan.left : 0);
-  g2Set('#g2-money', `<small>💰 현금</small><b class="g2-mv${s.money < 0 ? ' neg' : ''}">${fmtWon(s.money)}</b><span class="g2-md ${net >= 0 ? 'up' : 'dn'}">지난달 ${net >= 0 ? '▲' : '▼'} ${fmtWon(Math.abs(net))}</span>`
-    + `<span class="g2-mio"><span>들어온 돈 +${fmtWon(lm.inc || 0)}</span><span>나간 돈 ${Math.round(lm.exp || 0) ? '-' : ''}${fmtWon(lm.exp || 0)}</span>${debt > 0 ? `<span class="neg">빚 ${fmtWon(debt)}</span>` : ''}</span>`);
-}
 // 특기 순서 (특기 창)
 // 레벨이 높은 특기부터, 학업 · 외국어는 맨 뒤
 function skOrder(p) { return learnedSkills(p).sort((a, b) => (SK_FREE.includes(a) - SK_FREE.includes(b)) || (p.sk[b].lv - p.sk[a].lv)); }
@@ -1772,7 +1365,7 @@ function g2DarkOn() { return UI.overlay === 'coroom' || UI.overlay === 'cobuild'
 function showEventRaw() {
   const s = S;
   if (!s.pending) { $('#modal').classList.add('hidden'); return; }
-  if (UI.minimized) { $('#modal').classList.add('hidden'); goBtnSync(); return; }
+  if (UI.minimized) { $('#modal').classList.add('hidden'); nxRender(); goBtnSync(); return; } // v418: 내려 둔 창이 직업 카드 · 스태프 메뉴에 바로 보이게
   goBtnSync();
   if (s.pending.id === 'scandal' && s.scandal) s.scandal.seen = 1;
   const ev = EVENTS[s.pending.id], d = s.pending.d;
@@ -2255,7 +1848,7 @@ function showEnding(preview) {
 
 // ───── 패널 ─────
 // v194: 인간관계 창은 다시 열어도 저번에 펼치고 접은 그대로 (UI.pplOpen을 지우지 않는다). 스크롤만 맨 위로 (top0)
-function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode' && kind !== 'bak') return; if (kind === 'people') UI.pplTab = '0'; if (kind === 'people' && S.pplSeenT !== S.t) { S.pplSeenT = S.t; renderPeopleCard(); } UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
+function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode' && kind !== 'bak') return; if (kind === 'people') UI.pplTab = '0'; if (kind === 'people' && S.pplSeenT !== S.t) { S.pplSeenT = S.t; nxRender(); } UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
 function closePanel() { $('#panel').classList.add('hidden'); UI.overlay = null; UI.srAp = false; UI.apCard = null; UI.apjFrom = null; UI.dictFrom = null; UI.skFrom = null; UI.pickNew = null; UI.aaNew = null; UI.skDrop = false; UI.pickSlot = null; if (S) render(); }
 // 행동 버튼 한 줄. 버튼이 누를 일은 UI.acts(창) 또는 UI.lacts(오른쪽 생활 카드)에 모아 둔다
 function actRow(a) {
@@ -2661,8 +2254,6 @@ function apHireRow(s, a, c) {
   const why = a.why ? a.why(s) : '';
   return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok, why: wt && /^다시 지원/.test(why) ? '' : why, btn: '지원하기', run: a.run, cls: ok ? '' : 'ap-off' });
 }
-// 예약 (game.js apBookAt · apBookSet · apBookDel — 회사 창 구인활동에서만 건다): 회사 카드 상태 '예약 · N월' · 줄마다 'N월 예약' · 'N월 예약됨' + '예약 취소'
-function apBookOf(s, k) { const B = (s.apBook || []).filter(b => b.k === k); return B.length ? B.reduce((p, q) => q.at < p.at ? q : p) : null; }
 function apBookMon(s, b) { return ymOfT(s, b.at).m; }
 //   v364: 공채 (a.gong)도 — 자리마다 따로 (같은 회사의 다른 자리로 '바꾸기'는 공개 오디션만)
 function apBookRowOpt(s, a, c) {
@@ -2796,21 +2387,10 @@ function pfRecHTML(s) {
   return `<div class="sec-h">🎬 작품${s.works.length ? ` <span class="n">${s.works.length}편</span>` : ''}</div>` + pfWorksTab(s)
     + jobEarnHTML(s) + `<div class="sec-h">💼 지난 경력</div>` + careerTab(s);
 }
-// 직업 탭: 지금 하는 직업(누르면 그 직업 창)과 지난 경력, 딱 두 가지
-function pfJobTab(s) {
-  const ids = CAREER_IDS.filter(id => CAREERS[id] && trackOn(s, id));
-  const h = `<div class="sec-h">지금 하는 일</div>` + (ids.length ? `<div class="trks pf-jobs">${ids.map(id => `<div class="trk" data-job="${id}" data-from="profile"><b>${jobIc(id)} ${U.esc(jobName(id))}</b>${(s.jobEarn || {})[id] ? ` <span class="hint">번 돈 ${fmtWon(s.jobEarn[id])}</span>` : ''}${CAREERS[id].status ? `<div class="st">${U.esc(careerStatus(s, id))}</div>` : ''}</div>`).join('')}</div>` : `<div class="muted">없음</div>`);
-  return h + jobPopHTML(s) + jobEarnHTML(s) + `<div class="sec-h">지난 경력</div>` + careerTab(s);
-}
 // 직업별 번 돈: 맨 위에 합계, 아래에 직업마다 많이 번 것부터. 어느 직업도 아닌 돈은 '그 밖에', 나눠 적기 전(예전 세이브)에 번 돈은 '예전에 번 돈'
 // 직업별 인기: 지금 하는 직업과 예전에 했던 직업 (대중 앞에 이름을 거는 직업만)
 // 인기 글자: '45(보통)'
 function popTxt(v, s) { return s && popUnknown(s) ? '아직 알려지지 않음' : popWord(v); } // v219: 숫자 없이 낱말로만
-function jobPopHTML(s) {
-  const L = POP_JOBS.filter(id => CAREERS[id] && s.tracks[id] && s.tracks[id].st !== 'none');
-  if (!L.length) return '';
-  return `<div class="sec-h">⭐ 대중 호감도</div>` + mastBars(L.map(id => ({ n: jobEarnName(id), tag: trackOn(s, id) ? '' : '예전', down: true, v: popUnknown(s) ? 0 : jpop(s, id), txt: popTxt(jpop(s, id), s) })), 'pop', 'wide');
-}
 function jobEarnName(j) { return EARN_EXTRA[j] || (CAREERS[j] ? `${jobIc(j)} ${jobName(j)}` : j); }
 function jobEarnHTML(s) {
   const E = s.jobEarn || {}, L = Object.keys(E).filter(j => E[j] > 0).map(j => [jobEarnName(j), E[j]]).sort((a, b) => b[1] - a[1]);
@@ -3419,7 +2999,7 @@ function scoutLine(s, n) {
   const ks = learnedSkills(n).sort((a, b) => lv(n, b) - lv(n, a)).slice(0, 4);
   if (!ks.length) return '특기 없음';
   const v = me(s);
-  return ks.map(k => `${SKILLS[k].n} ${lvSee(s, n, k)}${potBars(potSpec(v, n, k, seeExact(s, n), !canScout(v, k)))}`).join(' · ');
+  return potH(potOnce(ks.map(k => `${SKILLS[k].n} ${lvSee(s, n, k)}${potTok(v, n, k, seeExact(s, n))}`).join(' · ')));
 }
 function npcOp(id, op) {
   const s = S, n = s.people[id];
@@ -3500,14 +3080,9 @@ const MONEY_ROWS = ['계약 기간', '특약', '정산', '갚을 비용', '쌓�
 // 줄 묶음을 소제목 하나 아래에 모은다. 비어 있는 묶음은 빼고
 function infoGroups(G) { return G.filter(([, L]) => L.length).map(([h, L]) => `<div class="ig"><div class="ig-h">${h}</div>${infoTable(L)}</div>`).join(''); }
 const GROUP_JOBS = ['idol', 'band', 'vidol'];
-function panelJob() {
-  // v309: 학교에 다니면 무직(학생) 창 대신 학교 창 (오른쪽 '새로 지원할 수 있는 곳' · 알림의 '지원하러 가기'도 — 그 탭 그대로, 켄고 검수)
-  if (UI.jobId === 'none' && typeof meSchNow === 'function' && meSchNow(S)) UI.jobId = 'school';
-  if (UI.jobId === 'none') return panelNoJob(); // v238: 무직 창
-  if (UI.jobId === 'school') return typeof panel_school === 'function' ? panel_school() : ''; // v309: 학교 창 (school.js)
-  const s = S, id = UI.jobId, c = CAREERS[id], t = s.tracks[id];
-  const back = UI.jobFrom === 'profile' ? '<button class="btn sm ghost back-btn" data-pftab="rec">← 기록</button>' : UI.jobFrom === 'company' ? '<button class="btn sm ghost back-btn" data-panel="company">← 회사</button>' : '';
-  if (!c || !trackOn(s, id)) return back + '<div class="empty">지금은 하지 않는 일이다.</div>';
+// v418: 직업 창의 정보 줄과 탭 (직업 카드의 단추도 이 목록 — 새 화면에서는 행동 탭이 직업 카드로 옮겨 가서 없다)
+function jobTabD(s, id) {
+  const c = CAREERS[id], t = s.tracks[id];
   // 정보 줄을 모아서 정보 · 그룹 · 회사로 나눈다
   const ci = c.info ? c.info(s, t) : [], info = [], org = [];
   // 실력은 '내 실력' 한 줄만: 직업 정보에 '내 실력'이 없으면 그 일과 가장 가까운 특기를 '내 실력'으로 넣는다
@@ -3540,14 +3115,25 @@ function panelJob() {
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
-  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcVpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
+  const tabs = JOB_TABS.filter(([k]) => k !== 'act' && (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcVpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id]));
+  return { info, grp, co, tabs };
+}
+function panelJob() {
+  // v309: 학교에 다니면 무직(학생) 창 대신 학교 창 (오른쪽 '새로 지원할 수 있는 곳' · 알림의 '지원하러 가기'도 — 그 탭 그대로, 켄고 검수)
+  if (UI.jobId === 'none' && typeof meSchNow === 'function' && meSchNow(S)) UI.jobId = 'school';
+  if (UI.jobId === 'none') return panelNoJob(); // v238: 무직 창
+  if (UI.jobId === 'school') return typeof panel_school === 'function' ? panel_school() : ''; // v309: 학교 창 (school.js)
+  const s = S, id = UI.jobId, c = CAREERS[id];
+  const back = UI.jobFrom === 'profile' ? '<button class="btn sm ghost back-btn" data-pftab="rec">← 기록</button>' : UI.jobFrom === 'company' ? '<button class="btn sm ghost back-btn" data-panel="company">← 회사</button>' : '';
+  if (!c || !trackOn(s, id)) return back + '<div class="empty">지금은 하지 않는 일이다.</div>';
+  const { info, grp, co, tabs } = jobTabD(s, id), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : tabs[0][0];
   //   v350: 제목은 그 일에서 쓰는 이름 (활동명이 있으면 활동명) + 작은 글씨로 직업 이름 (사용자 2026-12-13 — 모든 직업)
   let h = back + `<h2>${jobIc(id)} ${U.esc(actName(s, id))}<small class="jt-job">${U.esc(jobName(id))}</small></h2>`;
   if (JOB_FIELD[id]) h += trendRowHTML(s, JOB_FIELD[id]);
   if (c.status) h += `<p class="p-intro">${U.esc(careerStatus(s, id))}</p>`;
   h += `<div class="ap-row pf-tabs">${tabs.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${k === 'org' && id === 'teacher' ? '🏫 학교' : n}${(k === 'act' && tab !== 'act' && jobDot(s, id)) || (k === 'apply' && tab !== 'apply' && aaFresh(s, id).length) || (k === 'grp' && tab !== 'grp' && CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
   if (tab === 'act') return h + jobActTab(s, id);
-  if (tab === 'apply') return h + jobApplyTab(s, id);
+  if (tab === 'apply') return h + jobApplyTab(s, id) + jobAutoApplyHTML(s, id); // v418: 행동 탭이 없어져서 '매달 알아서 지원'은 여기에
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
   //   v402: 연습생 · 신인 배우의 커리큘럼 (curri.js)은 회사 줄 아래 · 팀 사람들 위에
   const cu = tab === 'org' ? cuMeRow(s, id) : '';
@@ -3691,8 +3277,6 @@ function jobAutoHTML(s, id, n) {
   if (P.length) h += `<div class="sec-h">🖐️ 선택 활동</div>` + P.map(a => (a.sec ? `<div class="lnote">${U.esc(a.sec)}</div>` : '') + actRow(Object.assign({}, pickWrap(id, a), nw(a), n ? {} : { ok: false, why: '일정에 빈 칸이 없다' }))).join('');
   return h;
 }
-// 프로필의 걸어온 길 탭: 인생 기록 전체 (v89). 받은 상은 작품 탭 아래에
-function pfLogTab(s) { return lifeLogHTML(s); }
 function pfAwardsHTML(s) { return s.awards.length ? `<div class="sec-h">🏆 받은 상 (${s.awards.length})</div><table class="list"><tr><th>해</th><th>상</th></tr>${s.awards.slice().reverse().map(a => `<tr><td>${a.y}</td><td>${U.esc(a.n)}</td></tr>`).join('')}</table>` : ''; }
 // 프로필의 작품 탭: 종류별 편수, 그리고 작품마다 해·종류·제목·성적·수입 (수입은 그 작품으로 들어온 돈을 모두 더한 것)
 // ───── 곡 발매 결과 카드 (v118 UI C1) · 정산서 (C2) ─────
@@ -4213,10 +3797,6 @@ function panelLifeSec() {
 }
 // 생활 박스 (UI 개편 시안): 장비 · 집 / 지속 관리 · 기타 네 배너를 사분면으로. 배너에는 짧은 설명만, 누르면 그 묶음 창
 const LIFE_Q = [['equip', '🎛️', '장비', '연습 장비 들이기 · 업그레이드'], ['home', '🏠', '집', '이사 · 대출'], ['subs', '🥗', '지속 관리', '식단 · PT · 피부과 · 상담 등'], ['etc', '💉', '기타', '특기 배우기 · 시술 · 여행']];
-function renderLifeCard() {
-  if (!$('#life-grid') || !S) return;
-  g2Set('#life-grid', LIFE_Q.map(([k, ic, n]) => { const lk = ltLock(S, k); return `<button type="button" class="g2-li${lk ? ' lk' : ''}"${lk ? ' disabled' : ` data-lifesec="${k}"`}>${ltDot(S, k)}<em>${ic}</em>${n}</button>`; }).join(''));
-}
 // ───── 재정 창: 오른쪽 재정 박스를 누르면 뜬다. 지난달(기본) / 최근 1년 / 연도별 ─────
 function moneyTable(items) {
   const rows = Object.entries(items || {}).filter(([, v]) => Math.abs(v) >= 1);
@@ -4281,7 +3861,7 @@ function panelMenu() {
     <button class="btn" data-panel="help">도움말</button>
     <button class="btn" id="m-title">첫 화면으로 (자동 저장됨)</button>
     ${retireBtnHTML(S)}
-  </div><p class="hint">키보드: 스페이스바 진행 · 1 한 달 후</p>`;
+  </div><p class="hint">키보드: 스페이스바 진행</p>`;
 }
 function panelHall() {
   const h = getHall();
@@ -4493,7 +4073,6 @@ document.addEventListener('click', e => {
     return;
   }
   if (t.id === 'btn-go') { turnGo(turnMax(S)); return; }
-  if (t.id === 'btn-month') { turnGo(1); return; }
   if (t.dataset.turnok != null) { turnClose(); return; }
   // v202: 요약 창 두 장 (특별한 일 · 결산표)
   if (t.dataset.tstab && t.closest('#tcard')) { UI.tsTab = t.dataset.tstab; document.querySelectorAll('#tcard [data-tsp]').forEach(e => e.classList.toggle('hidden', e.dataset.tsp !== UI.tsTab)); document.querySelectorAll('#tcard [data-tstab]').forEach(b => b.classList.toggle('on', b.dataset.tstab === UI.tsTab)); return; }
@@ -4528,9 +4107,9 @@ document.addEventListener('click', e => {
   if (t.dataset.heir) { const ns = continueAs(S, t.dataset.heir); S = ns; save(S); closeAll(); UI.speed = 1; UI.lastSpeed = 1; showGame(); toast(`${me(S).name}의 인생이 시작됐어요`); return; }
   if (t.dataset.pick != null) { UI.pickSlot = +t.dataset.pick; UI.pickQ = ''; openPanel('pick'); return; }
   if (t.dataset.pickact) { const sl = S.slots[UI.pickSlot]; if (t.dataset.pickact.startsWith('c_')) return; lesKeep(S, sl); sl.act = t.dataset.pickact; lesBack(S, sl); delete sl.dflt; save(S); closePanel(); return; }
-  if (t.dataset.les != null) { const sl = S.slots[+t.dataset.les]; sl.lesson = t.checked; delete sl.dflt; if (sl.lesson) sl.payer = !graduated(S) && familyCanPay(S, +t.dataset.les) ? 'family' : 'me'; save(S); renderSchedule(); return; }
-  if (t.dataset.payer != null) { const sl = S.slots[+t.dataset.payer]; sl.payer = t.dataset.v; save(S); renderSchedule(); return; }
-  if (t.dataset.leslv != null) { const i = +t.dataset.leslv, sl = S.slots[i]; sl.lesLv = +t.dataset.v; if (sl.payer === 'family' && !familyCanPay(S, i)) sl.payer = 'me'; save(S); renderSchedule(); return; }
+  if (t.dataset.les != null) { const sl = S.slots[+t.dataset.les]; sl.lesson = t.checked; delete sl.dflt; if (sl.lesson) sl.payer = !graduated(S) && familyCanPay(S, +t.dataset.les) ? 'family' : 'me'; save(S); nxRender(); return; }
+  if (t.dataset.payer != null) { const sl = S.slots[+t.dataset.payer]; sl.payer = t.dataset.v; save(S); nxRender(); return; }
+  if (t.dataset.leslv != null) { const i = +t.dataset.leslv, sl = S.slots[i]; sl.lesLv = +t.dataset.v; if (sl.payer === 'family' && !familyCanPay(S, i)) sl.payer = 'me'; save(S); nxRender(); return; }
   // 백과사전 트리: 큰 분류(artist)는 처음 펼침 값이 UI.openGroups에, 하위 분류(artist:music)는 값이 없으면 펼침 (v196)
   if (t.dataset.grp) { const k = t.dataset.grp, cur = k.includes(':') ? UI.openGroups[k] !== false : !!UI.openGroups[k]; UI.openGroups[k] = !cur; renderPanel(); return; }
   if (t.dataset.rectab) { UI.recTab = t.dataset.rectab; renderPanel(); return; }
@@ -4646,7 +4225,7 @@ document.addEventListener('change', e => { if (e.target.dataset && e.target.data
   if (e.target.dataset && e.target.dataset.cofd != null) { coFdPick(e.target.dataset.cofd, e.target.value); return; } // v386: 캐스팅 디렉터 담당 분야
   if (e.target.classList && e.target.classList.contains('tbl-sel') && UI.tblT) { const r = UI.tblT.rows[+(e.target.closest('tr') || { dataset: {} }).dataset.ti], c = r && r.cells[e.target.dataset.col]; if (c) c[0] = e.target.selectedOptions[0].textContent; } // v383: 고른 값으로 정렬되게
   // v373: 곡 선정 회의에서 앨범 규모를 바꾸면 편곡 · 작사 외주비 값도 그 규모 값으로 바꾼다 (data-fees)
-  if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') document.querySelectorAll('#mcard [data-fees]').forEach(el => { try { const F = JSON.parse(el.dataset.fees); if (F[e.target.value]) el.textContent = F[e.target.value]; } catch (x) { } }); /* v373: 곡 선정 회의에서 규모를 바꾸면 편곡 · 작사 외주비도 그 규모 값으로 */ if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; renderLifeCard(); if (UI.overlay) renderPanel(); } });
+  if (e.target.dataset && e.target.dataset.k === 'size' && e.target.type === 'radio') document.querySelectorAll('#mcard [data-fees]').forEach(el => { try { const F = JSON.parse(el.dataset.fees); if (F[e.target.value]) el.textContent = F[e.target.value]; } catch (x) { } }); /* v373: 곡 선정 회의에서 규모를 바꾸면 편곡 · 작사 외주비도 그 규모 값으로 */ if (e.target.dataset && e.target.dataset.tflt != null) { UI.tblF = Object.assign(UI.tblF || {}, { [e.target.dataset.tflt]: e.target.value }); evTblFlt(); return; } if (e.target.closest && e.target.closest('#mcard')) formSum(); if (e.target.dataset && e.target.dataset.kidedu != null) { UI.kidEdu = e.target.value; if (UI.overlay) renderPanel(); } });
 $('#file-input').addEventListener('change', e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });
 // ESC: 맨 위에 떠 있는 창부터 하나씩 닫는다 (확인 창 → 패널 → 사건 창은 잠시 내리기 → 인생 결산은 기록 보기로)
 function escClose() {
@@ -4661,7 +4240,7 @@ function escClose() {
     if (S && S.ended && !S.pending) { $('#modal').classList.add('hidden'); return true; }
     if (S && S.pending) { const bk = escBackBtn('#mcard'); if (bk) { bk.click(); return true; } UI.minimized = true; showEvent(); return true; }
   }
-  return false;
+  return typeof nxEsc === 'function' && nxEsc();
 }
 function escBackBtn(sel) { return [...document.querySelectorAll(`${sel} button`)].find(b => !b.disabled && b.offsetParent !== null && (b.classList.contains('back-btn') || /^\s*←\s*뒤로/.test(b.textContent))) || null; }
 // PC에서만: 떠 있는 창의 바깥(어두운 부분)을 누르면 ESC처럼 닫힌다 (휴대폰은 잘못 눌리기 쉬워서 빼 둔다)
@@ -4711,12 +4290,6 @@ document.addEventListener('keydown', e => {
     if (!$('#modal').classList.contains('hidden') || !$('#confirm').classList.contains('hidden')) return;
     turnGo(turnMax(S));
   }
-  // 1 = 1달 후 (글자판 위 숫자 줄의 1 · 키패드 1 어느 쪽이든. 한글 입력 상태에서도 되게 code · key · keyCode를 다 본다). 창이 떠 있을 때는 먹지 않는다. v221: 숫자 2(1년 후)는 없앴다
-  if ((e.code === 'Digit1' || e.code === 'Numpad1' || e.key === '1' || e.keyCode === 49 || e.keyCode === 97) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-    if (UI.turn || UI.overlay || liveOn() || !$('#modal').classList.contains('hidden') || !$('#confirm').classList.contains('hidden') || !$('#pop').classList.contains('hidden')) return;
-    e.preventDefault();
-    turnGo(1);
-  }
 });
 (function init() { try { const v = localStorage.getItem('celebLife.logSize'); if (v) document.documentElement.style.setProperty('--log-size', v + 'px'); } catch (e) { } storeInit().catch(e => console.warn('[저장] 열지 못했다', e)).finally(() => { if (!STORE_READY) { STORE_READY = true; storeFlush(); } showTitle(); }); })();
 // 확인이 안 되는 까닭 (v177): 창 아래 작은 빨간 글씨만으로는 잘 안 보여서, 누른 버튼 바로 위에 잠깐 떴다가 사라지는 알림으로도 띄운다
@@ -4754,13 +4327,13 @@ function piOrg(s, x) {
   const bd = (s.tracks.band || {}).b; if (bd && (bd.members || []).includes(x.id)) return `밴드 「${bd.name}」 · 같은 밴드`;
   return x.metOrg || '';
 }
-// 특기 하나를 어떻게 보나: { t: 레벨 글자, lo, hi, pot: 성장성 글자 ('?' = 볼 눈이 없다, '' = 내 것이라 숨김) }
+// 특기 하나를 어떻게 보나: { t: 레벨 글자, lo, hi, pot: 성장성 글자 ('?' · '?0' = 볼 눈이 없다, '' = 내 것이라 숨김) }
 function piSkView(s, x, k) {
   const co = !!(x.co && piCo(s)), f = co ? x.co.f || (x.co.kind ? coFOfKind(x.co.kind) : undefined) : undefined;
   const v = co ? (typeof coRvV === 'function' && coRvV(s, x, k)) || coViewer(s, 'cast', k, x.co.job ? undefined : f) : me(s), // v417: 스태프는 스태프 표와 같은 눈 (coStPot)
     exact = x.id === s.me || seeExact(s, x) || (co && (x.co.role !== 'cand' || !!x.co.job));
   const L = lvi(x, k), r = exact ? [L, L] : lvRange(v, x, k);
-  return { t: r[0] === r[1] ? String(r[0]) : `${r[0]}~${r[1]}`, lo: r[0], hi: r[1], pot: potSpec(v, x, k, exact, x.id === s.me || !(co || canScout(v, k))) };
+  return { t: r[0] === r[1] ? String(r[0]) : `${r[0]}~${r[1]}`, lo: r[0], hi: r[1], pot: x.id === s.me ? '' : potSpec(v, x, k, exact) };
 }
 function pinfoHTML(s, x) {
   const t = piCo(s), co = !!(x.co && t && x.co.kind), org = piOrg(s, x);
@@ -4776,7 +4349,7 @@ function pinfoHTML(s, x) {
   if (x.yt) R.push(['채널', `「${x.yt.ch}」 · 구독자 ${fmtFans(x.yt.subs || 0)}`]);
   else if ((x.fame || 0) >= 100) R.push(['팬', fmtFans(x.fame)]);
   const ks = learnedSkills(x).map(k => [k, piSkView(s, x, k)]).sort((a, b) => (b[1].lo + b[1].hi) - (a[1].lo + a[1].hi));
-  const sk = ks.length ? ks.map(([k, v]) => `<div class="pi-sk"><span class="pi-n">${U.esc(SKILLS[k].n)}</span><span class="pi-bar"><i style="left:0;width:${v.lo}%"></i>${v.hi > v.lo ? `<i class="rg" style="left:${v.lo}%;width:${v.hi - v.lo}%"></i>` : ''}</span><span class="pi-lv">${v.t}</span>${v.pot ? potBars(v.pot) : ''}</div>`).join('') : '<div class="muted">특기 없음</div>';
+  const sk = ks.length ? ks.map(([k, v]) => `<div class="pi-sk"><span class="pi-n">${U.esc(SKILLS[k].n)}</span><span class="pi-bar"><i style="left:0;width:${v.lo}%"></i>${v.hi > v.lo ? `<i class="rg" style="left:${v.lo}%;width:${v.hi - v.lo}%"></i>` : ''}</span><span class="pi-lv">${v.t}</span>${v.pot && v.pot[0] !== '?' ? potBars(v.pot) : ''}</div>`).join('') + [...new Set(ks.map(q => q[1].pot).filter(q => q && q[0] === '?'))].map(potBars).join('') : '<div class="muted">특기 없음</div>';
   return `<div class="pinfo"><div class="pi-h">${pAvHTML(x, true)}<div><div class="pi-name">${U.esc(x.name)} <span class="gchip ${x.g === '여' ? 'f' : 'm'}">${x.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(x.job || '')}${x.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}</div></div></div>`
     + infoTable(R) + `<div class="sec-h">특기 <span class="n">${ks.length}개 · 레벨 높은 순</span></div><div class="pi-sks">${sk}</div>`
     + `</div>`; // v417: 별 풀이는 백과사전에 (company.js POT_DD)

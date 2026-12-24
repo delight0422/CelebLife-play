@@ -141,7 +141,7 @@ function coBldB(t, b) { if (!t || !t.f) return null; const m = coMainF(t); if (!
 //   v366: 처음 받은 사무실은 팀을 아직 정하지 않았다 (R.tbd — 사무실에 앉는 첫 직원의 팀이 쓴다)
 function coBldMake(f, fl, rid) { const B = { fl, dep: coBldDepOf(fl, rid), rooms: [] }; coRoomNew(B, 'lobby', 1, 0, 0, 1, 0); const R = coRoomNew(B, coBldFirstK(f), 1, 0, 1, 1, 0); if (R.k === 'office') R.tbd = 1; return B; }
 // v366: 방을 새 사옥 데이터로 옮겨 적을 때 사무실 팀(team · tf · tbd)이 빠지지 않게
-function coRoomCopy(R, o) { const X = Object.assign({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv || 1, paid: R.paid || 0 }, o || {}); if (R.k === 'office') { if (R.team !== undefined) X.team = R.team; for (const k of ['tf', 'tbd', 'hd', 'tw1', 'dv']) if (R[k]) X[k] = R[k]; } return X; }
+function coRoomCopy(R, o) { const X = Object.assign({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv || 1, paid: R.paid || 0 }, o || {}); if (R.k === 'office') { if (R.team !== undefined) X.team = R.team; for (const k of ['tf', 'tbd', 'hd', 'tw1', 'dv']) if (R[k]) X[k] = R[k]; if (R.col !== undefined) X.col = R.col; } return X; }
 function coBldRent(t, b) { const B = coBldB(t, b); return B ? coBldRentOf(B.fl, coLocRid(t), b) : 0; }
 function coLocRid(t) { return t && CO_LOC[t.loc] ? t.loc : 'metro'; }
 // ───── 방 종류 · 크기 · 값 ─────
@@ -1567,7 +1567,7 @@ function coStKs(x) { return [...new Set((x.co.hdv ? ['biz', 'pers'] : []).concat
 function coStJobN(x) { return x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job] || '스태프'; }
 // 직원 특기의 성장 가능성 별: 연습생처럼 캐스팅 디렉터(없으면 나)의 눈으로 본다. 레벨은 정확히 보인다
 function coStPot(x, k) { const s = S; if (!s || !coOn(s) || !has(x, k)) return ''; return potTok(coViewer(s, 'cast', k), x, k, true); }
-function coStSkTxt(x) { return coStKs(x).map(k => `${SKILLS[k].n} ${lvi(x, k)}${coStPot(x, k)}`).join(' · '); }
+function coStSkTxt(x) { return potOnce(coStKs(x).map(k => `${SKILLS[k].n} ${lvi(x, k)}${coStPot(x, k)}`).join(' · ')); }
 // 직원은 일하면서 달마다 조금씩 는다 (그 일에 쓰는 특기마다). 정기 교육 프로그램을 하면 더 빨리. 별이 다 차면 더 늘지 않는다
 const CO_ST_GROW = 4.5;
 function coStaffGrow(s, t) { const m = CO_EDU_PROG[coEdu(t).prog || 0][2]; for (const x of coStaff(s)) for (const k of coStKs(x)) practice(s, x, k, CO_ST_GROW * m); }
@@ -1822,10 +1822,10 @@ function coCandLabel(s, x) { return `${x.name} (${gNn(x)} · ${pAge(s, x)}세 ·
 // 지원자: 특기 레벨은 범위, 성장성은 5단계. 외모는 보이는 대로, 스타성은 5단계 (내 스타성은 숨기지만 지원자 것은 보인다, 피드백 31)
 function coCandSub(s, x) {
   const sk = coSkillsOf(x).map(k => { const v = coRvV(s, x, k) || coViewer(s, 'cast', k, x.co.f || coXF(x)); return `${SKILLS[k].n} ${coLvSee(v, x, k)}${potTok(v, x, k, false)}`; }).join(' · ');
-  return `${sk} · ${x.co.kind === 'vt' ? `목소리 ${talentWord(x.tal.voice)}` : `외모 ${talentWord(x.tal.looks)}`} · 스타성 ${grade5(coRvV(s, x, null) || coViewer(s, 'cast', null), x.tal.star, 'pot')}`;
+  return `${potOnce(sk)} · ${x.co.kind === 'vt' ? `목소리 ${talentWord(x.tal.voice)}` : `외모 ${talentWord(x.tal.looks)}`} · 스타성 ${grade5(coRvV(s, x, null) || coViewer(s, 'cast', null), x.tal.star, 'pot')}`;
 }
 // 소속 연습생·아티스트: 특기 레벨은 정확히(매달 평가한다), 성장성은 계속 5단계
-function coMemberSub(s, x) { return coSkillsOf(x).map(k => `${SKILLS[k].n} ${lvi(x, k)}${potTok(coViewer(s, 'cast', k, x.co.f || coXF(x)), x, k, true)}`).join(' · '); }
+function coMemberSub(s, x) { return potOnce(coSkillsOf(x).map(k => `${SKILLS[k].n} ${lvi(x, k)}${potTok(coViewer(s, 'cast', k, x.co.f || coXF(x)), x, k, true)}`).join(' · ')); }
 // ───── 표로 고르는 창 (v131, FM식) ─────
 // 칸 = [정렬에 쓰는 값, 보이는 글]. 정렬 값은 화면에 보이는 것(범위의 가운데 · 5단계 순서)만 쓴다 (숨은 값이 순서로 새지 않게)
 function coCellLv(v, x, k, exact) { if (!has(x, k)) return [-1, '-']; if (exact) return [lvi(x, k), String(lvi(x, k))]; const r = lvRange(v, x, k); return [(r[0] + r[1]) / 2, r[0] === r[1] ? String(r[0]) : `${r[0]}~${r[1]}`]; }
@@ -4060,7 +4060,8 @@ const POT_DD = [
   ['별의 수', `그 특기의 잠재력을 우리 회사 사람들의 평균과 견준 것이다: ${POT_GAP[0]} 이상 높으면 다섯, ${POT_GAP[1]} 이상 높으면 넷, 비슷하면 셋, ${POT_GAP[1]} 이상 낮으면 둘, ${POT_GAP[0]} 이상 낮으면 하나. 그 특기를 가진 사람이 없으면 업계 평균과 견준다`],
   ['누구와 견주나', '스태프와 스태프 지원자는 그 회사 스태프끼리 (그 회사에 없으면 그룹 전체 스태프와), 연습생 · 아티스트와 그 지원자는 연습생 · 데뷔한 멤버와 견준다'],
   ['누가 보나', `캐스팅 디렉터와 플레이어 가운데 더 잘 보는 사람이 짐작한 값이다. 사람을 보는 눈이 높을수록 실제에 가깝다 (0이면 ±20 · 40이면 ±10 · 72부터 ±2)`],
-  ['물음표', '스카우트 특기와 그 분야 특기가 없어 잠재력을 모른다'],
+  ['정보가 부족하다', '스카우트 특기를 가진 사람이 없어 잠재력을 모른다'],
+  ['수준이 너무 낮다', `스카우트는 있지만 사람을 보는 눈이 ${POT_LOW}보다 낮거나, 플레이어에게 그 분야 특기가 없어 잠재력을 모른다`],
 ];
 const CO_SD = [
   ['인원 한도', '스태프 · 연습생 수는 사옥 방 자리로만 정해진다. 회사 크기 (소형 · 중형 · 대형)는 인원과 상관없이 찾아오는 지원자의 수준을 바꾼다'],

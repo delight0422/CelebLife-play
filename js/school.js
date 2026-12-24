@@ -1403,13 +1403,6 @@ function meSchCal(s, x) {
   const ix = m => (m + 10) % 12;
   return o.sort((a, b) => ix(a[0]) - ix(b[0]));
 }
-// 이번 달 또는 다음 학교 일
-function meSchNext(s, x) { const ix = m => (m + 10) % 12, cm = ix(calM(s)), e = meSchCal(s, x).find(z => ix(z[0]) >= cm); return e ? (ix(e[0]) === cm ? `이번 달 ${e[1]}` : `${e[0] + 1}월 ${e[1]}`) : ''; }
-// 왼쪽 직업 자리의 학교 배지 (ui.js renderJobsCard) — on: 하는 직업이 없어 무직(학생) 배지 대신일 때
-function meSchRoleHTML(s, x, on) {
-  const dot = on && aaFresh(s, 'none').length;
-  return `<button type="button" class="g2-role${on ? ' on' : ''}" data-job="school" data-jt="sch">${dot ? '<i class="rdot"></i>' : ''}<span class="g2-ri">🏫</span><span class="g2-rt"><b>${U.esc(`${x.sc.n} ${x.g}학년${x.h[4] ? ` ${x.h[4]}반` : ''}`)}</b><small>${U.esc([x.D.d.n, meSchNext(s, x)].filter(Boolean).join(' · '))}</small></span></button>`;
-}
 // 선생님 실력 별 (가르치는 실력 tpTeach — 학교 선생님 전체에서 대충 다섯 몫으로: 새 세계 선생님 400명쯤이 14~93, 가운데 55쯤)
 function meSchStar(t) { const n = t >= 66 ? 5 : t >= 58 ? 4 : t >= 50 ? 3 : t >= 40 ? 2 : 1; return '★'.repeat(n) + '☆'.repeat(5 - n); }
 // 같은 반 사람의 꿈 · 잘하는 특기 (풀 기록 [레벨, 한계] · 진짜 사람 { lv })
@@ -1652,7 +1645,7 @@ E({
     const On = schAudOn(s), P = schAudMP(s, o.M);
     return infoTable(Object.keys(o.p.s).map(sid => { const sc = s.w.S[sid], x = P.find(z => z.id === o.p.s[sid][0]), w = schAudWith(s, sc, d.k); return [sc.n, `${x ? x.n : '보낸 사람'} · 지원자 ${(On[sid] || []).length}명${w.length ? ` · 함께 ${w.join(' · ')}` : ''}`]; }).concat([['남은 연습생 자리', `${o.free}명`]]));
   },
-  // 표: 학교 탭 (전체 · 학교마다) · 그 학교에 보낸 사람의 눈으로 본 레벨 범위 · 성장성 (발휘 스카우트가 낮으면 '?') · 외모 · 스타성 · 기록 (대회 상)
+  // 표: 학교 탭 (전체 · 학교마다) · 그 학교에 보낸 사람의 눈으로 본 레벨 범위 · 성장성 (발휘 스카우트가 낮으면 '수준이 너무 낮다') · 외모 · 스타성 · 기록 (대회 상)
   tbl(s, d) {
     const o = schAudPk(s, d);
     if (!o) return { cols: [], rows: [] };

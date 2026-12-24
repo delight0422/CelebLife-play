@@ -344,7 +344,7 @@ function potGrade(viewer, target, k) { return has(target, k) ? grade5(viewer, ta
 //   v191: 우리 회사에 그 특기를 가진 사람이 한 명이라도 있으면 그 사람들 평균, 없으면 업계 전체 평균과 견준다 (한 달에 한 번 센다)
 //   v191: 보는 사람이 짐작한 포텐: 사람 보는 눈 (v385: 스카우트 80% + 그 분야 특기 20% — 예전엔 평균)으로 예측 범위가 정해지고 (0이면 ±20 · 20이면 ±15 · 40이면 ±10 · 60이면 ±5 · 그 위 ±2), 범위 안에서 무작위로 한 숫자를 찍는다 (사람마다 한 번 정해짐: 보는 눈이 늘면 범위만 좁아진다)
 //   v417: 노란 별만 (색칠한 별 · 흰 별 · 별 수마다 다른 색을 없앴다)
-//   표시: 'p' = 별 수 (1~5), '?' = 포텐을 모른다 (볼 눈이 없다)
+//   표시: 'p' = 별 수 (1~5), '?' = 볼 사람이 없다 (정보가 부족하다) · '?0' = 보는 사람의 레벨이 딸린다 (스카우트한 사람의 수준이 너무 낮다) — v418, 사용자 2026-12-24
 const POT_GAP = [10, 5], POT_REF_MIN = 1, POT_REF = new WeakMap();
 function lvBars(L) { return U.clamp(Math.ceil(L / 20), 1, 5); }
 function potRef(s, k, x) {
@@ -360,13 +360,18 @@ function potRef(s, k, x) {
 function potW(viewer, k) { return Math.max(2, Math.round(20 - scoutLv(viewer, k) / 4)); }
 function potEst(viewer, target, k) { const pot = target.sk[k].pot || 0; if (viewer === target) return pot; const u = (hashN(target.id + k + viewer.id + ':pe') % 10001) / 5000 - 1; return Math.round(pot + u * potW(viewer, k)); }
 function potStars(d) { return d >= POT_GAP[0] ? 5 : d >= POT_GAP[1] ? 4 : d > -POT_GAP[1] ? 3 : d > -POT_GAP[0] ? 2 : 1; }
-function potSpec(viewer, target, k, exact, unk) {
+// v418: 볼 눈이 없나 ('' = 보인다). 스카우트가 없으면 '?', 있어도 눈이 POT_LOW 아래거나 (플레이어는 그 분야 특기가 없거나) low면 '?0'
+const POT_LOW = 10;
+function potBlind(viewer, k, low) { if (!viewer || !has(viewer, 'scout')) return '?'; return low || (S && viewer.id === S.me && !canScout(viewer, k)) || scoutLv(viewer, k) < POT_LOW ? '?0' : ''; }
+// 줄글에서는 까닭을 특기마다 되풀이하지 않고 줄 끝에 한 번만
+function potOnce(t) { const L = new Set(), r = String(t).replace(/\u0005(\?[0-5]?)\u0006/g, (m, g) => { L.add(g === '?0' ? '?0' : '?'); return ''; }); return L.size ? `${r} · ${[...L].map(g => `\u0005${g}\u0006`).join(' · ')}` : r; }
+function potSpec(viewer, target, k, exact, low) {
   if (!has(target, k)) return '';
-  if (unk) return '?';
   if (!S) return ''; // 시험 돌리기(CHECK)처럼 S 없이 그릴 때
+  const bl = viewer === target ? '' : potBlind(viewer, k, low); if (bl) return bl;
   return String(potStars(potEst(viewer, target, k) - potRef(S, k, target)));
 }
-// exact: 레벨을 정확히 보는 사이 · unk: 어디까지 클지 모른다 (보통 !canScout)
-function potTok(viewer, target, k, exact, unk) { const g = potSpec(viewer, target, k, exact, unk); return g ? '\u0005' + g + '\u0006' : ''; }
+// exact: 레벨을 정확히 보는 사이 · low: 그 자리의 규칙으로 눈이 모자란다 (교내 오디션 SCH_AU.unk)
+function potTok(viewer, target, k, exact, low) { const g = potSpec(viewer, target, k, exact, low); return g ? '\u0005' + g + '\u0006' : ''; }
 // v417: 표의 '현재 | 잠재력' 두 칸. 칸 머리 [열쇠, 이름, 1]이면 둘로 나뉘고, 잠재력 칸의 열쇠는 뒤에 '*' (정렬 값 = 별 수, 같으면 현재가 높은 쪽)
 function potPair(c, k, cur, txt, tok) { c[k] = [cur, txt]; c[k + '*'] = tok ? [(+tok[1] || 0) * 1000 + cur, tok] : [-1, '-']; }
