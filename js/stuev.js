@@ -373,7 +373,7 @@ function tcHrStu(s) { const m = tcHrMy(s), o = []; if (!m) return o; schEach(s, 
 function tcMeT(s) { const P = new Set(s.tp.L), f = L => L.map(e => e[0]).filter(r => P.has(r) && tcEvStu(s, r)); return { me: 1, id: s.me, k: tcMeR(s).sck, tv: tpTeach(tcMeR(s), tcMeR(s).sck), S: f(tcMyStu(s)), H: f(tcHrStu(s)) }; }
 // 달마다: 다음 사건 달이 됐으면 하나 (맞는 학생이 없으면 다음 달에 다시). 돌려주는 값: 이달 세계 선생님이 건드리지 않을 학생들
 function tcMeEv(s) {
-  const t = s.tracks && s.tracks.teacher, o = []; if (!tcOn(s) || s.army || !tcMySc(s) || !tpOn(s)) return o;
+  const t = s.tracks && s.tracks.teacher, o = []; if (!tcOn(s) || s.army || !tcMySc(s) || !tpOn(s)) return o; if (tcVpMe(s)) return tcVpEv(s); // v413: 교감은 커진 일을 (tcadm.js)
   const gap = () => U.int(...TCE.gap[tcHrMy(s) ? 1 : 0]);
   npcSeeded(`${s.w.id}:tcme:${s.t}`, () => {
     if (t.ev == null) t.ev = s.t + gap();
@@ -405,15 +405,19 @@ E({
 
 // ── 담임 ──
 // 3월에 새로 맡을 수 있는지 (정교사 · 교직 TC.y[0]년 · 그해 사양하지 않음)
-function tcHrCan(s, y) { const t = s.tracks.teacher; return tcOn(s) && !s.army && !t.gt && t.hn !== y && tcYrs(s, tcMeR(s)) >= TC.y[0]; }
+function tcHrCan(s, y) { const t = s.tracks.teacher; return tcOn(s) && !s.army && !t.gt && t.hn !== y && !tcVpMe(s) && !tcGoing(s, y) && !(s.w.tca && s.w.tca.vp) && tcYrs(s, tcMeR(s)) >= TC.y[0]; }
 // 새로 맡았으면 창 (tcHomes 뒤 — school.js schMonth)
 function tcHrAsk(s) { const t = s.tracks && s.tracks.teacher; if (!t || !tcOn(s)) return; const m = tcHrMy(s), k = m ? `${m.e}.${m.i}` : null; if (!m) { delete t.hr; return; } if (t.hr === k) return; t.hr = k; queueEv(s, 'tc_hr_ask', 0, { k }, true); }
 // 지금 1~3학년 담임 자리를 다른 선생님에게 (사양 · 입대 · 학교를 떠남). 졸업한 반의 기록은 남는다
 function tcHrOut(s) {
-  const r = tcMeR(s), sc = r && r.sct ? s.w.S[r.sct] : null, y = schYr(s), H = sc && sc.hr; delete s.tracks.teacher.hr; if (!H) return;
-  npcSeeded(`${s.w.id}:tch:${s.t}:me`, () => { for (let e = y - 2; e <= y; e++) (H[e] || []).forEach((id, i) => { if (id !== s.me) return; const on = {}, T = tcTL(s, sc); for (let q = y - 2; q <= y; q++) for (const x of H[q] || []) if (x) on[x] = (on[x] || 0) + 1; const z = tcHrPick(s, sc, T, null, on, new Set(Object.values(sc.dh || {}).map(v => v[0]))); H[e][i] = z ? z.id : null; }); });
+  const r = tcMeR(s), sc = r && r.sct ? s.w.S[r.sct] : null; delete s.tracks.teacher.hr; if (sc) tcHrOff(s, sc, s.me);
 }
-function tcPayM(s) { return tcPay(s, tcMeR(s).sck) + (tcHrMy(s) ? TCE.hr : 0); }
+// 그 사람의 담임 반을 다른 선생님에게 (v413: 학년 도중에 교감이 된 세계 선생님도 — tcadm.js)
+function tcHrOff(s, sc, x0) {
+  const y = schYr(s), H = sc.hr; if (!H) return;
+  npcSeeded(`${s.w.id}:tch:${s.t}:${x0 === s.me ? 'me' : x0}`, () => { for (let e = y - 2; e <= y; e++) (H[e] || []).forEach((id, i) => { if (id !== x0) return; const on = {}, T = tcTL(s, sc); for (let q = y - 2; q <= y; q++) for (const x of H[q] || []) if (x) on[x] = (on[x] || 0) + 1; const z = tcHrPick(s, sc, T, null, on, new Set(Object.values(sc.dh || {}).map(v => v[0]))); H[e][i] = z ? z.id : null; }); });
+}
+function tcPayM(s) { return tcPay(s, tcMeR(s).sck) + tcAddL(s).reduce((n, e) => n + e[1], 0); } // v413: 담임 · 학과장 · 교감 수당
 function tcHrTx(m) { return `${m.g}학년 ${m.c}반`; }
 E({
   id: 'tc_hr_ask', cat: '학교', title: '담임 제안', tag: 'career', keepPop: true, cond: (s, d) => { const m = tcOn(s) && tcHrMy(s); return !!m && `${m.e}.${m.i}` === d.k; },
