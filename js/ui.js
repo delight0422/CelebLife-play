@@ -640,6 +640,7 @@ function g2Cos(s) {
   // v246: 밴드 멤버는 내 파트의 악기를 든다 (보컬은 스탠드 마이크 — live.js liveInst)
   if (r === 'band') return { cos: c, inst: t.b && typeof liveInst === 'function' ? liveInst(partN(t.b.my)) : '' };
   if (r === 'dancer' || r === 'trainer' || r === 'acttrainer') return { cos: 'practice' };
+  if (r === 'teacher') return { cos: 'teacher' }; // v422
   return sch();
 }
 // 지금 하는 일: [{ k: 작은 제목, big: 큰 글, sub: 덧붙임, pct: 진행 막대(없으면 안 그림) }] — 직업 상태 글(status)과 같은 값을 읽는다
@@ -722,7 +723,7 @@ function g2ActRun(x) {
 // ───── v242: 대표 화면 — 사옥 단면 · 방 창 · 증축 창 · 사옥 고르기 창 ─────
 // 방 사진: [그림, 한 칸 너비의 몇 배로 깔까, 가로 위치 %, 세로 위치 %] — 바닥이 보이게 고른 값. 그림이 생기면 이 표만 바꾼다. null(녹음실)은 CSS로 그린다 (.booth: 흡음판 + 창문)
 const G2_ROOM_BG = {
-  lobby: ['sc/fansign', 2.8, 0, 62], ceo: ['bg/l', 2.1, 30, 62], meet: ['sc/meeting', 2.4, 22, 58], office: ['sc/meeting', 3.8, 100, 52],
+  lobby: ['sc/lobby', 2.4, 40, 62], ceo: ['sc/ceo', 2.4, 50, 62], meet: ['sc/meeting', 2.4, 22, 58], office: ['sc/office', 2.4, 45, 62],
   work: ['st/solohall', 2.6, 50, 70], wait: ['sc/waiting', 2.36, 40, 60], prac: ['sc/practice', 2.3, 20, 62], dance: ['sc/practice', 2.36, 50, 62],
   vocal: null, band: ['st/soloclub', 2.2, 50, 70], show: ['sc/waiting', 2.6, 92, 60], game: ['bg/m', 2.2, 60, 66],
 };
@@ -1273,11 +1274,16 @@ for (const [k, L] of Object.entries({
   // v309: 교문 — 고등학교 진학 · 입시 결과. 강당 — 학예회 · 학교 축제 · 대회 (교내 공연 · 교내 오디션 · 졸업은 v310)
   schoolgate: ['hs_choice', 'hs_result'],
   auditorium: ['talent_show', 'festival', 'kid_contest'],
+  // v422: 교무실 — 교사의 부임 · 담임 · 승진 · 평가 · 동료 선생님. 상담실 — 교감이 맡는 커진 학생 일 (학생 사건 tc_ev · 제자 tc_al_…는 사건에 적어 뒀다 — stuev.js · tcalum.js)
+  staffroom: ['tc_hire', 'tc_gt_end', 'tc_ret', 'tc_sc_ask', 'tc_hr_ask', 'tc_dh_ask', 'tc_dh_y', 'tc_op', 'tc_vp_ask', 'tc_vp_rec', 'tc_vp_h'],
+  counsel: ['tc_vp_ev'],
+  // v422: 번역가의 책상 — 번역 공고 · 결과 (의뢰 제안 INBOX.tl_offer · 끝낸 의뢰 work_res는 bg로)
+  transdesk: ['tl_find', 'tl_find_res'],
   // van(이동하는 차 안)은 v247 투어 사건에서 쓴다 (그림만 미리 읽어 둔다)
 })) for (const id of L) SC_OF[id] = k;
 function scLoad() {
   UI.scOK = UI.scOK || {};
-  for (const k of ['meeting', 'practice', 'street', 'waiting', 'fansign', 'jamroom', 'studio', 'van', 'schoolgate', 'auditorium']) {
+  for (const k of ['meeting', 'practice', 'street', 'waiting', 'fansign', 'jamroom', 'studio', 'van', 'schoolgate', 'auditorium', 'staffroom', 'counsel', 'transdesk']) {
     if (UI.scOK[k] != null) continue;
     UI.scOK[k] = 0; const im = new Image(); im.onload = () => { UI.scOK[k] = 1; }; im.onerror = () => { UI.scOK[k] = -1; }; im.src = `img/sc/${k}.webp`;
   }
@@ -1337,8 +1343,10 @@ function dwBadge(c) { return `${c.tr ? TR_BADGE : ''}${c.rec ? REC_BADGE : ''}${
 function dwChoice(s, c, i) { const ok = !c.ok || c.ok(s); return `<button class="choice${c.tr ? ' tr' : ''}${c.rec || c.sig ? ' rec' : ''}" data-choice="${i}" ${ok ? '' : 'disabled'}>${c.fid && NX_CI[c.fid] ? nxSvg(NX_CI[c.fid], 'ci') : ''}<div class="t">${U.esc(c.t)}${dwBadge(c)}</div>${c.h ? `<div class="h">${U.esc(c.h)}</div>` : ''}${c.warn ? `<div class="h ch-warn">⚠️ ${U.esc(c.warn)}</div>` : ''}</button>`; }
 function dwPut(s, o, c, i, k) { const ok = !c.ok || c.ok(s); o[k].push(`<button type="button" class="hw-bt ${k === 'mid' ? 'md' : k}" data-choice="${i}"${ok ? '' : ' disabled'}>${U.esc(c.t)}${dwBadge(c)}${c.h ? `<small>${U.esc(c.h)}</small>` : ''}</button>`); }
 // o: who 꼬리표 · cat 갈래 · ti 제목 · b 창 안 · img 사진 · ph 사진을 왼쪽 절반에 · no / mid / go 단추 · one 단추 하나를 한가운데 (결과 창 — 내릴 수 없다)
+//   DW_CUT: 오른쪽 아래에 만든 곳 표시(✦)가 있는 그림 (v422) — 창에서는 그 자리가 안 보이게 왼쪽 위로 조금 당겨 자른다 (style.css .dw-im.cut)
+const DW_CUT = /sc\/(office|ceo|lobby|staffroom|counsel|transdesk)\./;
 function dwHTML(o) {
-  o.cat = noIc(o.cat || ''); const hd = `<div class="m-cat">${o.who || ''}${o.cat && o.cat !== o.ti ? `<span>${o.cat}</span>` : ''}</div><div class="m-title">${o.ti}</div>`, im = o.img ? `<div class="dw-im" style="background-image:url('${o.img}')"></div>` : '';
+  o.cat = noIc(o.cat || ''); const hd = `<div class="m-cat">${o.who || ''}${o.cat && o.cat !== o.ti ? `<span>${o.cat}</span>` : ''}</div><div class="m-title">${o.ti}</div>`, im = o.img ? `<div class="dw-im${DW_CUT.test(o.img) ? ' cut' : ''}" style="background-image:url('${o.img}')"></div>` : '';
   return `<div class="dw-b${o.ph ? ' ph' : ''}">${im}<div class="dw-in">${hd}${o.b}</div></div><div class="hw-b${o.one ? ' one' : ''}">${o.no}${o.one ? '' : `<span class="hw-m">${o.mid}<button type="button" class="hw-bt md" data-min>창 내리기</button></span>`}${o.go}</div><div class="why" id="form-err"></div>`;
 }
 // 특기 사건: 선택지에서 특기를 처음 배우거나(learnMe) 특기 이야기를 하는(gainH) 사건, 그리고 직접 고르는 '새 특기 배우기'

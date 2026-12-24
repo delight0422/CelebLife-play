@@ -715,7 +715,7 @@ function chLoad() {
   for (const n of L) { const im = new Image(); im.onload = () => { CH.img[n] = im; done(); }; im.onerror = () => { if (!im.dataset.retry) { im.dataset.retry = 1; im.src = `img/ch/${n}.png`; } else done(); }; im.src = (P.data || {})[n] || `img/ch/${n}.png`; }
 }
 // 의상 색 (v164): 갈색 · 겨자색(색상 12~58도)은 쓰지 않고, 흰 옷 · 검은 옷을 자주 쓴다. 그룹(gkey)마다 하나로 정하고, 컨셉마다 흰 · 검 비율이 다르다 ([흰, 검])
-const CH_BW = { '': [0.25, 0.25], fresh: [0.45, 0.05], strong: [0.1, 0.55], cute: [0.3, 0.05], dreamy: [0.45, 0.1], hiphop: [0.2, 0.45], retro: [0.2, 0.2], teen: [0.3, 0.15], mature: [0.2, 0.45], practice: [0.25, 0.4], project: [0.3, 0.3], rock: [0.05, 0.7], indie: [0.25, 0.2] };
+const CH_BW = { '': [0.25, 0.25], fresh: [0.45, 0.05], strong: [0.1, 0.55], cute: [0.3, 0.05], dreamy: [0.45, 0.1], hiphop: [0.2, 0.45], retro: [0.2, 0.2], teen: [0.3, 0.15], mature: [0.2, 0.45], practice: [0.25, 0.4], teacher: [0.35, 0.4], project: [0.3, 0.3], rock: [0.05, 0.7], indie: [0.25, 0.2] };
 function chBrown(h) { h = ((h % 360) + 360) % 360; return h >= 12 && h < 58; }
 // 'w' 흰 옷 · 'b' 검은 옷 · 'c' 그룹 색 옷 (그룹 색이 갈색 쪽이면 흰 옷이나 검은 옷)
 function chFit(g, cos, hue) {
@@ -749,7 +749,7 @@ function chPaint(cv) {
   const D = cv.dataset, key = D.ch, h = hashN('sp' + key), g = hashN('fit' + D.g), P = CH_PARTS, has = n => !!CH.img[n];
   const male = (D.sx === 'm' || (D.sx !== 'f' && hashN('sx' + D.g) % 2 === 1)) && (P.hairM || []).some(n => has(n + '_f'));
   const sx = male ? 'm' : 'f', hl = male ? P.hairM.filter(n => has(n + '_f')) : P.hair;
-  const ml = (P.cos || []).filter(n => /_m$/.test(n) && !/_(practice|project)_/.test(n) && has(n));
+  const ml = (P.cos || []).filter(n => /_m$/.test(n) && !/_(practice|project|teacher)_/.test(n) && has(n));
   const ck = D.cos ? `cos_${D.cos}_${sx}` : '';
   const body = ck && has(ck) ? ck : male && ml.length ? ml[g % ml.length] : P.body[g % P.body.length];
   // v159: hair_11(뒷머리 없는 아주 짧은 머리)은 여자 캐릭터에 쓰지 않는다 (사용자 결정). 그 머리였던 사람만 다른 머리로 (다른 사람 머리는 그대로)

@@ -333,10 +333,11 @@ const NX_THIRD = { music: '아티스트', vidol: '아티스트', label: '아티�
 // 팀 색 24가지와 처음 색을 주는 차례 (서로 멀리 떨어진 색부터)
 const NX_PAL = '#e8616e #f08a5d #f3b04f #f2d35f #c9d15c #8fc866 #55b97f #3fb5a3 #56c2d6 #5aa6e0 #5f86d8 #7d7fd6 #a37bd4 #c878c8 #e87fb0 #c98a6b #a5764f #8a7f78 #8e3b46 #a85a24 #4f6b35 #1f6f68 #2f4b7c #4a4340'.split(' ');
 const NX_PALO = [6, 2, 14, 9, 13, 0, 7, 16, 3, 22, 1, 20, 12, 8, 18, 4, 10, 15, 21, 5, 19, 11, 17, 23];
-// 방 그림: [그림, 덧붙이는 모양]. 사무실은 한 그림을 세 가지로 잘라 쓴다
-const NX_RBG = { lobby: ['sc/fansign'], ceo: ['sc/meeting'], meet: ['sc/meeting', 'transform:scaleX(-1)'], work: ['sc/studio'], edit: ['sc/studio', 'transform:scaleX(-1)'], game: ['sc/studio'], wait: ['sc/waiting'], prac: ['sc/practice'], dance: ['sc/practice', 'transform:scaleX(-1)'], vocal: ['sc/practice', 'background-size:auto 150%;background-position:20% 60%'], show: ['sc/auditorium'], band: ['sc/jamroom'] };
-const NX_OBG = ['transform:scaleX(-1)', 'background-size:auto 175%;background-position:4% 40%', 'background-size:auto 170%;background-position:98% 30%'];
-function nxRbg(k, i) { const b = k === 'office' ? ['sc/meeting', NX_OBG[(i || 0) % 3]] : NX_RBG[k] || NX_RBG.prac; return `style="background-image:url('img/${b[0]}.webp');${b[1] || ''}"`; }
+// 방 그림: [그림, 덧붙이는 모양]. 사무실은 한 그림을 세 가지로 잘라 쓴다 (v422: 사무실 · 대표실 · 로비 제 그림)
+const NX_RBG = { lobby: ['sc/lobby', 'transform:scale(1.16);transform-origin:0 45%', ''], ceo: ['sc/ceo'], meet: ['sc/meeting', 'transform:scaleX(-1)'], work: ['sc/studio'], edit: ['sc/studio', 'transform:scaleX(-1)'], game: ['sc/studio'], wait: ['sc/waiting'], prac: ['sc/practice'], dance: ['sc/practice', 'transform:scaleX(-1)'], vocal: ['sc/practice', 'transform:scale(1.33);transform-origin:20% 60%', ''], show: ['sc/auditorium'], band: ['sc/jamroom'] };
+//   두 칸부터는 덜 당긴다 (셋째 값). 방 짓기 카드(w 0)는 그림이 제 칸을 넘으면 글을 가리니 당기지 않는다. 크기는 늘 방을 덮게 두고 transform으로 당긴다 — background-size를 높이로 주면 넓은 방에서 그림이 옆으로 되풀이된다
+const NX_OBG = ['transform:translateX(-8%) scale(-1.16,1.16)', 'transform:scale(1.4);transform-origin:0 50%', 'transform:scale(1.4);transform-origin:100% 40%'], NX_OBW = ['transform:translateX(-7.5%) scale(-1.15,1.15);background-position:50% 62%', 'transform:translateX(7.5%) scale(1.15);background-position:50% 62%'];
+function nxRbg(k, i, w) { i = i || 0; const b = k === 'office' ? ['sc/office', NX_OBG[i % 3], w === 0 ? '' : NX_OBW[i % 2]] : NX_RBG[k] || NX_RBG.prac; return `style="background-image:url('img/${b[0]}.webp');${((w === 0 || w > 1) && b[2] != null ? b[2] : b[1]) || ''}"`; }
 // 바탕색에 맞춰 글자는 검정이나 흰색
 function nxInk(h) { const l = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)), L = .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; return 1.05 / (L + .05) > (L + .05) / .072 ? '#ffffff' : '#2f2724'; }
 // 팀 방의 색 (R.col — 플레이어가 고른다). 처음 색은 그 그룹의 다른 팀 방과 겹치지 않게 한 번 정해 적어 둔다
@@ -387,7 +388,7 @@ function nxActDo(i) {
 function nxPCo(s) {
   const t = coT(s), f = UI.side, F = t.f[f], b = coBld(t, f), V = g2CeoData(s).V[b], C = coCeo(t, f), ro = nxCoRO(s, t, f), W = nxTodo(s, t, f), tabs = coTabs(t, f), T = k => tabs.some(x => x[0] === k);
   let h = nxPendF(s, t) === f ? `<div class="nx-card">${nxPendRow(s)}</div>` : '';
-  h += `<div class="nx-card"><span class="nx-pic" style="height:104px;background-image:url('img/sc/fansign.webp')"></span><div class="nx-cot"><b>${U.esc(coFName(t, f))}</b><span>${U.esc(`${TIER_N[F.tier]} ${CO_TYPE_N[f]}`)}</span></div></div>`;
+  h += `<div class="nx-card"><span class="nx-pic" style="height:104px;background-image:url('img/sc/lobby.webp');background-position:50% 30%"></span><div class="nx-cot"><b>${U.esc(coFName(t, f))}</b><span>${U.esc(`${TIER_N[F.tier]} ${CO_TYPE_N[f]}`)}</span></div></div>`;
   if (W.length) h += `<div class="nx-card nx-wyc"><div class="nx-wt"><span>이번 달 회사 일</span><span>${W.length}건</span></div>${W.map(({ x, i }) => `<button type="button" class="nx-wy" data-nx="todo:${i}"><span><b>${U.esc(nxNm(x.n))}</b><small>${U.esc(x.at)}</small></span>${nxSvg(NX_I.go)}</button>`).join('')}</div>`;
   h += `<div>${[nxRow('회사 평판', `${Math.round(F.rep)}`), C ? nxRow('CEO', U.esc(ceoName(s, t, f))) : '', nxRow('입지', U.esc(REGION_BY[coLocR(s, t)].n)), V ? nxRow('사옥', `${V.sizeN} ${V.fl}층`) + nxRow('빈 방', `${V.free}칸`) + nxRow('매달 임대료', fmtWon(V.rent)) + nxRow('매달 방 유지비', fmtWon(V.up)) : ''].join('')}</div>`;
   const B = []; if (!t.hire && !s.ended) B.push(['회사 이름', `data-coren="${f}"`], ['사옥 이름', `data-bldren="${b}"`]);
@@ -455,7 +456,7 @@ function nxPRoom(s) {
   h += `<div class="nx-seg">${[1, 2, 3].map(n => `<button type="button" class="${n === w ? 'nx-on' : ''}" data-nx="bw:${n}">${n}칸</button>`).join('')}</div>`;
   h += coBuildList(s, t, b, w).filter(o => o.k !== 'lobby').map(o => {
     const on = UI.pk && UI.pk.kind === 'room' && UI.pk.k === o.k, eff = nxPlain(o.eff);
-    return `<div class="nx-card nx-rk${on ? ' nx-op' : ''}${o.ok ? '' : ' nx-dm0'}"><span class="nx-pic" ${nxRbg(o.k)}></span><div><span><b>${U.esc(o.n)}</b><small>${fmtWon(o.price)}${o.sp ? '~' : ''} · 매달 ${fmtWon(o.up)}</small><small>${U.esc([o.cap ? `${o.cap}명` : '', eff].filter(Boolean).join(' · '))}</small></span><button type="button" class="nx-bt nx-nt${o.ok ? '' : ' nx-off'}" data-nx="bk:${o.k}" ${o.ok ? '' : `data-w="${U.esc(o.why)}"`}>${on ? '고르는 중' : '짓기'}</button></div></div>`;
+    return `<div class="nx-card nx-rk${on ? ' nx-op' : ''}${o.ok ? '' : ' nx-dm0'}"><span class="nx-pic" ${nxRbg(o.k, 0, 0)}></span><div><span><b>${U.esc(o.n)}</b><small>${fmtWon(o.price)}${o.sp ? '~' : ''} · 매달 ${fmtWon(o.up)}</small><small>${U.esc([o.cap ? `${o.cap}명` : '', eff].filter(Boolean).join(' · '))}</small></span><button type="button" class="nx-bt nx-nt${o.ok ? '' : ' nx-off'}" data-nx="bk:${o.k}" ${o.ok ? '' : `data-w="${U.esc(o.why)}"`}>${on ? '고르는 중' : '짓기'}</button></div></div>`;
   }).join('');
   return ['방 짓기', h];
 }
@@ -507,7 +508,7 @@ function nxCoStage(s) {
       const R = B.rooms.find(z => z.id === id), uf = RV.units.map(z => coUnitF(t, z.u)), oth = multi && (R.tf && R.team ? R.tf !== f : uf.length > 0 && uf.every(z => z !== f)) ? (R.team && R.tf) || uf[0] : null;
       const o = T && T[id], fit = o && o.ok ? (R.k === 'lobby' ? '임시 자리' : `빈자리 ${o.cap - o.n}명`) : '', P = nxRoomPpl(s, V, RV, RV.w, !!meR && meR.id === id, !oth), open = UI.rm === id && !pk && !oth;
       const mn = open ? nxRoomMenu(s, t, f, b, R, ro) : '', hot = D.hot[id] && !pk && !oth && !ro, nm = oth ? `${coFName(t, oth)} ${coRK(R.k).n}` : R.team ? coTeamN(t, b, R.team, multi ? null : R.tf, R) : RV.name;
-      c += `<div class="nx-rm${pk ? (fit ? ' nx-can' : ' nx-dim') : oth ? ' nx-oth' : ''}" style="grid-column:span ${RV.w}"><button type="button" class="nx-rp" aria-label="${U.esc(nm)}" ${fit ? `data-nx="seat:${id}"` : pk ? 'tabindex="-1"' : oth ? `data-nx="side:${oth}"` : `data-nx="rm:${id}"`}><span class="nx-pic" ${nxRbg(R.k, R.k === 'office' ? of++ : 0)}></span><span class="nx-ppl${P.tight ? ' nx-tight' : P.sp ? ' nx-spc' : ''}">${P.ppl.join('')}</span><span class="nx-lb" style="${oth ? '' : nxPaintR(R)}"><span>${U.esc(nm)}</span></span>${P.more > 0 ? `<span class="nx-moren">+${P.more}명</span>` : ''}${hot ? '<span class="nx-dot nx-al">!</span>' : ''}${fit ? `<span class="nx-fit">${fit}</span>` : ''}</button>${mn ? `<div class="nx-menu${up}${x + RV.w > 2 ? ' nx-rt' : ''}${UI.pal === id ? ' nx-pw' : ''}">${mn}</div>` : ''}</div>`;
+      c += `<div class="nx-rm${pk ? (fit ? ' nx-can' : ' nx-dim') : oth ? ' nx-oth' : ''}" style="grid-column:span ${RV.w}"><button type="button" class="nx-rp" aria-label="${U.esc(nm)}" ${fit ? `data-nx="seat:${id}"` : pk ? 'tabindex="-1"' : oth ? `data-nx="side:${oth}"` : `data-nx="rm:${id}"`}><span class="nx-pic" ${nxRbg(R.k, R.k === 'office' ? of++ : 0, RV.w)}></span><span class="nx-ppl${P.tight ? ' nx-tight' : P.sp ? ' nx-spc' : ''}">${P.ppl.join('')}</span><span class="nx-lb" style="${oth ? '' : nxPaintR(R)}"><span>${U.esc(nm)}</span></span>${P.more > 0 ? `<span class="nx-moren">+${P.more}명</span>` : ''}${hot ? '<span class="nx-dot nx-al">!</span>' : ''}${fit ? `<span class="nx-fit">${fit}</span>` : ''}</button>${mn ? `<div class="nx-menu${up}${x + RV.w > 2 ? ' nx-rt' : ''}${UI.pal === id ? ' nx-pw' : ''}">${mn}</div>` : ''}</div>`;
     }
     h += `<div class="nx-fl"><div class="nx-fn">${fl + 1}F</div><div class="nx-cells">${c}</div></div>`;
   }

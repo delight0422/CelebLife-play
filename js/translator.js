@@ -254,7 +254,7 @@ function tlOffer(s, t) {
   sendMsg(s, 'tl_offer', { from: j.who, title: '번역 의뢰', months: 3, d: { j } });
 }
 INBOX.tl_offer = {
-  ic: '🔤',
+  ic: '🔤', bg: 'transdesk',
   text: (s, m) => `${m.from}에서 ${josa(m.d.j.n, '을를')} 맡아 달라고 한다.\n\n${tlJobLine(s, m.d.j)}`,
   ch: (s, m) => [
     { t: '맡는다', ok: s => tlFreeIdle(s), h: tlFreeIdle(s) ? `${m.d.j.m}개월 동안 일정 한 칸을 쓴다` : '지금은 의뢰를 맡을 수 없다', f: s => tlTake(s, m.d.j) },
@@ -305,5 +305,5 @@ function tlJobDone(s, t) {
   const word = k === 2 ? `의뢰처가 아주 만족했다. 다음에도 맡기고 싶다고 한다.${pay > j.fee ? ' 웃돈도 얹어 줬다.' : ''}` : k === 1 ? '고칠 곳이 거의 없이 넘겼다.' : k === 0 ? '어색한 문장이 많다는 말을 듣고 여러 번 고쳤다.' : '오역이 여러 군데 나와 보수가 깎였다.';
   const up = tlTierUp(s, t);
   const x = `${j.who}의 ${josa(j.n, '을를')} 끝냈다. ${word}`, tail = `보수 ${fmtWon(pay)} · 업계 평판 ${Math.round(r0)} → ${Math.round(t.rep)}`;
-  showResult(s, `${j.who} ${j.n}`, `${x}\n\n${tail}` + (up ? `\n\n${up}` : ''), `${x} (${tail})` + (up ? ` ${up}` : ''));
+  showResult(s, `${j.who} ${j.n}`, `${x}\n\n${tail}` + (up ? `\n\n${up}` : ''), `${x} (${tail})` + (up ? ` ${up}` : ''), null, null, null, 'transdesk');
 }

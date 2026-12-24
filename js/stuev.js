@@ -390,7 +390,7 @@ function tcEvX(s, d) {
   const T = tcMeT(s), hr = T.H.includes(r), S = T.S.includes(r); if (!hr && !S) return null; const c = TCEV[d.e].c(s, r, { me: 1, k: S ? T.k : null, hr, H: T.H }); return c && (d.i == null || c.i === d.i) ? { e: d.e, r, hr, d: c, tv: T.tv } : null;
 }
 E({
-  id: 'tc_ev', cat: '학교', tag: 'career', keepPop: true, bg: (s, d) => d.e === 'cnt' ? 'auditorium' : null, cond: (s, d) => !!tcEvX(s, d),
+  id: 'tc_ev', cat: '학교', tag: 'career', keepPop: true, bg: (s, d) => d.e === 'cnt' ? 'auditorium' : 'counsel', cond: (s, d) => !!tcEvX(s, d),
   title: (s, d) => { const x = tcEvX(s, d), t = TCEV[d.e].t; return typeof t === 'function' ? (x ? t(s, x.r, x.d) : '대회 지도') : t; },
   text: (s, d) => { const x = tcEvX(s, d); if (!x) return ''; const q = TC_SAY[d.e] && (TC_SAY[d.e][x.r.tr] || TC_SAY[d.e].kind); return TCEV[d.e].x(s, x.r, x.d, x.r.n) + (q ? `\n\n"${q.replace('{분야}', x.d.sk ? tcFn(x.d.k, x.d.sk) : '')}"` : ''); },
   ch: (s, d) => {

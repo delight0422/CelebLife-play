@@ -4,7 +4,7 @@
 // 지원: 내가 할 수 있는 곳을 전부 보여 준다. 직업 지원(이력서·기획사 오디션 — 구직활동 창)과 한 번 하는 지원(뮤지컬·오디션 프로그램 등 — v238: 직업 창 · 무직 창의 '지원' 탭. 예전 '활동 지원' 창).
 
 // ───── 제안 ─────
-// INBOX[kind] = { ic, text(s,m), ch(s,m) → [{ t, h, ok, f }], to(s,m) 받는 곳 (없으면 나) }
+// INBOX[kind] = { ic, text(s,m), ch(s,m) → [{ t, h, ok, f }], to(s,m) 받는 곳 (없으면 나), bg 창의 장면 사진 (ui.js scLoad · 없어도 된다) }
 // s.inbox: 답을 기다리는 제안을 잠깐 담아 두는 곳 (제안 창에서 답하면 빠진다). 같은 제안이 두 번 오지 않게 막는 곳 · 논란으로 제안이 사라지는 곳(scandal.js)이 여기를 본다
 const INBOX = {};
 // 회사 제작 의뢰는 그 회사를 CEO가 맡고 있으면 CEO가 바로 답한다 (v237: 창을 띄우지 않는다. 예전에는 company.js coCeoMonth가 다음 달에 답했다)
@@ -66,7 +66,7 @@ function inboxMonth(s) {
 // 제안 창 (v237): 제안이 오면 그달에 바로 뜬다. 답하면 s.inbox에서 빠진다. 그사이 제안이 사라졌으면(논란 등) 창을 건너뛴다
 function offerMsg(s, d) { return d && d.id ? s.inbox.find(x => x.id === d.id) : null; }
 E({
-  id: 'offer', tag: 'career', resAll: true, // resAll: 고른 결과를 늘 아래쪽 토스트로 알린다 (ui.js resAfter)
+  id: 'offer', tag: 'career', bg: (s, d) => { const m = offerMsg(s, d); return (m && INBOX[m.kind] && INBOX[m.kind].bg) || null; }, resAll: true, // resAll: 고른 결과를 늘 아래쪽 토스트로 알린다 (ui.js resAfter)
   cat: (s, d) => { const m = offerMsg(s, d); return `${(m && INBOX[m.kind] && INBOX[m.kind].ic) || '📨'} 제안`; },
   cond: s => true,
   init(s, d) { const m = offerMsg(s, d); if (!m || !INBOX[m.kind]) d.skip = true; },

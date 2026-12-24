@@ -209,7 +209,7 @@ function tcAlJun(s, x, n) {
 function tcAlWin(s, x, k) { const [n, pc, mo] = TCAL.st[k], L = tcAlJun(s, x, n); for (const r of L) tcWin(r, pc, tcCal(s) + 1, mo); x.sc.yp = (x.sc.yp || 0) + TCAL.yp[k]; return L.length; }
 // 고른 뒤: 관계 · 스트레스 · 돈
 function tcAlDone(s, x, txt, rel, o) { tcAlRel(s, x.id, rel); return txt + fx(s, o || {}); }
-const tcAlE = (id, title, text, ch) => E({ id, cat: '제자', title, tag: 'career', keepPop: true, cond: (s, d) => !!tcAlX(s, d) && (id !== 'tc_al_vis' && id !== 'tc_al_col' || !!tcAlX(s, d).sc), text: (s, d) => { const x = tcAlX(s, d); return x ? text(s, x, d) : ''; },
+const tcAlE = (id, title, text, ch) => E({ id, cat: '제자', title, tag: 'career', keepPop: true, bg: s => id === 'tc_al_col' ? 'staffroom' : id === 'tc_al_vis' || (id === 'tc_al_out' && tcOn(s)) ? 'counsel' : null, cond: (s, d) => !!tcAlX(s, d) && (id !== 'tc_al_vis' && id !== 'tc_al_col' || !!tcAlX(s, d).sc), text: (s, d) => { const x = tcAlX(s, d); return x ? text(s, x, d) : ''; },
   ch: (s, d) => { const x = tcAlX(s, d); return x ? ch(s, x).map(o => Object.assign({}, o, { f: s => { const z = tcAlX(s, d); return z ? o.f(s, z) : ''; } })) : [{ t: '확인', f: () => '' }]; } });
 tcAlE('tc_al_deb', '제자의 첫인사', (s, x, d) => `${tcAlGrad(s, x.r) ? tcAlWho(x) : `제자 ${x.n}`}에게서 연락이 왔다. ${d.x ? `${josa(d.x, '으로')} ` : ''}데뷔했다고 한다.${tcAlQ('th', x.r)}`, (s, x) => [
   { t: '직접 찾아가 축하한다', f: (s, x) => tcAlDone(s, x, `먼 길을 가서 ${josa(x.n, '을를')} 만났다. 잠깐이었지만 얼굴을 보고 축하해 줬다.`, 10, { stress: 2 }) },

@@ -664,13 +664,13 @@ function varTierUp(s, t) {
 }
 // 결과창: 방송·촬영처럼 따로 결과 창이 없던 일의 결과를 창으로 보여 준다. 등급이 오르면 여기에 같이 쓴다 (피드백 17)
 // 다른 창(활동명 정하기 등)이 이미 떠 있으면 그다음에 뜬다
-// live: 그 일의 실시간 창 (12-3: 예능 녹화). 창을 볼 차례면 결과도 따로 창으로 뜬다
-E({ id: 'work_res', cat: '작품 성적', tag: 'career', title: (s, d) => d.title, text: (s, d) => d.text, ch: (s, d) => [{ t: '확인', f: () => d.log }],
+// live: 그 일의 실시간 창 (12-3: 예능 녹화). 창을 볼 차례면 결과도 따로 창으로 뜬다 · bg: 창의 장면 사진 (v422)
+E({ id: 'work_res', cat: '작품 성적', tag: 'career', bg: (s, d) => d.bg || null, title: (s, d) => d.title, text: (s, d) => d.text, ch: (s, d) => [{ t: '확인', f: () => d.log }],
   keepPop: (s, d) => typeof liveShow === 'function' && liveShow(d.live), live: (s, d) => d.live, plio: (s, d) => d.plio,
   // 방송 성과(d.boxes: 최고 시청자 · 후원 · 구독자)는 글 아래 상자로 (창 없이 처리될 때는 글만 남긴다)
   autoNoHtml: true, html: (s, d) => d.boxes && d.boxes.length && typeof stResHTML === 'function' ? `<div class="m-text">${rich(d.text)}</div>` + stResHTML(d.boxes) : '' });
-function showResult(s, title, text, log, live, boxes, plio) {
-  const d = { title, text, log: log || text, live: live || null, boxes: boxes || null, plio: plio || null };
+function showResult(s, title, text, log, live, boxes, plio, bg) {
+  const d = { title, text, log: log || text, live: live || null, boxes: boxes || null, plio: plio || null }; if (bg) d.bg = bg;
   if (s.pending) queueEv(s, 'work_res', 0, d, true); else fireEvent(s, 'work_res', d);
   return '';
 }
