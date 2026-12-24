@@ -19,6 +19,8 @@ function msgJobs(s, m) {
   return J;
 }
 function sendMsg(s, kind, o) {
+  //   v411: 교사인 동안에는 제의가 오지 않는다 (CEO가 맡은 회사로 오는 제작 의뢰는 그대로 — teacher.js)
+  if (typeof tcOn === 'function' && tcOn(s) && !(MSG_CEO[kind] && coOn(s) && coCeo(coT(s), MSG_CEO[kind]))) return null;
   if (matMsgOff(s, kind)) return null; // v258: 임신 · 산후조리 중에는 몸으로 하는 일의 제의가 오지 않는다 (game.js MAT_MSG)
   const m = Object.assign({ id: 'm' + U.uid(), kind, at: s.t }, o);
   // v237: 업계 냉대가 걸린 직업으로 오는 제안은 거의 오지 않는다 (처음에는 열에 아홉이 사라지고, 시간이 지날수록 풀린다. game.js coldK)
@@ -198,8 +200,9 @@ function applyOpenMonth(s) {
   aaSeenMonth(s);
   if (!s.apSeen) { applySeenInit(s); return; }
   if (s.army) return;
-  const fresh = [];
-  for (const a of jobApplies(s).concat(actApplies(s))) if (!s.apSeen[a.id] && isAudition(a) && applyOKNow(s, a)) { s.apSeen[a.id] = 1; fresh.push(a.id); }
+  //   v411: 학교 채용은 학교마다가 아니라 처음 한 번만 (teacher.js)
+  const kOf = a => a.sch ? 'tc_ap' : a.id, F = jobApplies(s).concat(actApplies(s)).filter(a => !s.apSeen[kOf(a)] && isAudition(a) && applyOKNow(s, a)), fresh = F.map(a => a.id);
+  for (const a of F) s.apSeen[kOf(a)] = 1;
   if (!fresh.length) return;
   const q = s.queue.find(x => x.id === 'ap_open');
   if (q) q.d.ids = q.d.ids.concat(fresh); else queueEv(s, 'ap_open', 0, { ids: fresh });

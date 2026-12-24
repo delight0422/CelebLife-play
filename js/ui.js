@@ -701,6 +701,7 @@ const G2_SCENE = {
   band: (s, t) => t.st === 'signed' ? 'st/musicshow' : 'st/soloclub',
   player: 'st/solohall', dancer: 'sc/practice', trainer: 'sc/practice', acttrainer: 'sc/practice',
   actor: 'sc/waiting', model: 'sc/waiting', variety: 'sc/waiting',
+  teacher: 'bg/classroom', // v411
   anr: 'sc/meeting', marketer: 'sc/meeting', headhunter: 'sc/meeting', producer: (s, t) => t.mode === 'in' ? 'sc/meeting' : null,
   translator: (s, t) => t.mode === 'emp' ? 'sc/meeting' : null, // v250: 회사 번역가는 회의실, 프리랜서는 집
 };
@@ -752,6 +753,7 @@ const G2_NOW = {
   adir: (s, t) => [t.pj ? { k: '만드는 중', big: `「${t.pj.title}」`, sub: `${Math.max(1, t.pj.end - s.t)}개월 남음` } : null],
   // v250: 번역가 — 프리랜서는 맡은 의뢰, 회사 번역가는 맡은 분야
   headhunter: s => hfNow(s), // v407 (headhunter.js)
+  teacher: s => tcNowG(s), // v411 (teacher.js)
   translator: (s, t) => [t.mode === 'emp' ? { k: '맡은 일', big: `${tlFieldsN(t)} 번역` } : t.job ? { k: '번역 중', big: t.job.n, sub: `${t.job.who} · ${t.job.left}개월 남음`, pct: U.clamp((t.job.m - t.job.left) / t.job.m * 100, 5, 95) } : null],
 };
 function g2Now(s, id) {
@@ -2364,6 +2366,7 @@ function apKey(a, c) {
   }
   const o = a.co || a.aud;
   if (o && o.id != null && AG[o.id] && AG[o.id].n === o.n) return 'ag:' + o.id;
+  if (a.sch) return 'sch:' + a.sch; // v411: 학교 (teacher.js)
   const m2 = a.id.match(/^(pin|anr|tr|marketer|acttrainer|headhunter)_(.+)$/);
   if (m2 && AG[m2[2]]) return 'ag:' + m2[2];
   if (c.co) { const g = AGENCIES.find(x => x.n === c.co && !x.off); return g ? 'ag:' + g.id : 'n:' + c.ty + ':' + c.co; } // 이름만 아는 기획사 (밴드 데모 등)도 같은 카드에
@@ -2392,7 +2395,7 @@ function apCards(s, X) {
     C.direct = /^direct:/.test(C.k); C.free = C.tab === 'free';
     C.n = C.free || C.direct ? apPosT(a, c.pos).replace(/^\S+\s/, '') : String(c.co || '').replace(/^(대형|중형|소형) /, '');
     C.sz = apSzOf(s, C.L[0]); C.spec = (C.L.find(x => x[1].spec) || [0, {}])[1].spec || '';
-    C.rep = W && W[C.k] && W[C.k].r != null ? W[C.k].r : -1;
+    C.rep = W && W[C.k] && W[C.k].r != null ? W[C.k].r : a.sch && s.w.S[a.sch] ? s.w.S[a.sch].fm : -1;
   }
   const szI = z => ['대형', '중형', '소형'].indexOf(z) + 1 || 4;
   return [...by.values()].sort((x, y) => (y.direct - x.direct) || szI(x.sz) - szI(y.sz) || y.rep - x.rep || x.n.localeCompare(y.n, 'ko'));
@@ -2619,6 +2622,12 @@ function apCardHTML(s, k) {
   const sc = /^(ag|prod|ani|tu|dist):/.test(k) && typeof srCo === 'function' ? srCo(k) : null;
   if (sc && !sc.me) return back + srCHTML(s, k, { ap: true });
   const L = apItems(s).filter(x => x[1].k === k);
+  //   v411: 학교 — '구인활동' · '학교' (검색 창의 학교 카드 그대로)
+  if (/^sch:/.test(k) && schOn(s) && s.w.S[k.slice(4)]) {
+    const z = s.w.S[k.slice(4)], c = UI.apCt === 'c' || !L.length, T = [['h', '구인활동'], ['c', '학교']];
+    return back + `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(z.n)}</div><div class="pi-sub">${U.esc(`${SR_TIER[schTier(z)]} · ${SCH_TY[z.ty].n} · ${srRg(z.rg)}`)}</div></div></div><div class="ap-row pf-tabs">${T.map(([x, n]) => `<button type="button" class="ap-tab${(x === 'c') === c ? ' on' : ''}" data-apct="${x}">${n}</button>`).join('')}</div>`
+      + (c ? srSHTML(s, z.id).replace(/<div class="pi-h">[\s\S]*?<\/div><\/div><\/div>/, '') : apHireHTML(s, k, apF().job)) + `</div>`;
+  }
   if (!L.length) return '';
   const C = apCards(s, L)[0], [a] = L[0];
   const sub = C.free ? '무소속' : C.direct ? apTyOf(C.tab)[2] : [apTyOf(C.tab)[2], C.sz].filter(Boolean).join(' · ');
@@ -2641,7 +2650,7 @@ function apHireRow(s, a, c) {
   const ok = apOk(s, a), wt = !ok && !!(a.okWait && a.okWait(s));
   let tag = String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, ''); if (tag === c.spec) tag = '';
   //   v364: 공채 (개그맨 · 전속 성우 · 교수 임용)는 그 달 · 수시는 꼬리표 없이 (달이 없으면 수시), 다시 지원할 날을 기다리면 그 달
-  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `${a.gong.k === 'tc' ? '시험' : '공채'} · ${gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
+  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `${a.gong.k === 'tc' ? '시험' : a.gong.k === 'tj' ? '채용' : '공채'} · ${gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
   const bk = apBookRowOpt(s, a, c);
   tag = [meth, bk && bk.tag, tag].filter(Boolean).join(' · ');
   if (bk && bk.btn) return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok: true, why: '', btn: bk.btn, run: bk.run, cls: '' });
@@ -2704,6 +2713,7 @@ const AP_FREE = [[/^(band_make|band_join|solo_indie|player_start|composer_start|
 const AP_KIND_TY = { music: 'label', vtuber: 'vidol', mcn: 'mcn', dance: 'dance', actor: 'actor', model: 'actor', bc: 'bc', prod: 'vprod', ani: 'anime', cp: 'web', uni: 'univ', acad: 'acad', ol: 'acad' };
 function apCoOf(a) {
   const n = String(a.n);
+  if (a.sch) { const c = S && S.w && S.w.S && S.w.S[a.sch]; if (c) return { ty: 'sch', co: c.n, pos: a.pos, spec: `${SR_TIER[schTier(c)]} · ${SCH_TY[c.ty].n} · ${srRg(c.rg)}` }; } // v411
   if (a.coKey) { const c = coByKey(a.coKey); if (c && AP_KIND_TY[c.kind]) return { ty: AP_KIND_TY[c.kind], co: c.n, pos: a.pos || n, spec: c.con || '', tier: c.tier }; }
   // v206: 회사마다 따로 뽑는 직원 자리 (사내 프로듀서 · A&R · 트레이너 · 마케팅팀)
   let m = a.id.match(/^(pin|anr|tr|marketer|acttrainer|headhunter)_(.+)$/);
@@ -2960,6 +2970,7 @@ const CAREER_REQ = {
   trainer: [['기획사 트레이너 채용', '20세부터 · 보컬 · 랩 · 댄스 · 악기 중 하나가 30레벨 이상']],
   marketer: [['기획사 마케팅팀 채용', '20세부터']],
   headhunter: [['서치펌 헤드헌터 채용', '20세부터 · 업계에서 일한 경력이 있으면 유리하다']], // v407
+  get teacher() { return [['학교 교사 지원', `해마다 ${TCJ.jm}월 · 그 과목 교원자격증과 임용 시험 합격 · ${SCH.th}세까지`]]; }, // v411 (teacher.js)
   // v250: 번역가 (translator.js TL_NEED · tlCoKeys)
   translator: [['프리랜서 번역가로 시작하기', '18세부터 · 영어나 일본어가 25레벨 이상'], ['회사 번역가 채용', '20세부터 · 영어나 일본어가 35레벨 이상 · 중형 · 대형 기획사 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사']],
   director: [['단편영화 찍으며 시작하기', '16세부터 · 연출 15레벨 이상'], ['영상 제작사 연출부 (조감독)', '20세부터 · 연출 25레벨 이상']],
@@ -3041,6 +3052,7 @@ function dictCareerHTML(s) {
         if (c.id === 'agency' && typeof SFY_SD !== 'undefined') h += dxBox('🔎 내 서치펌', SFY_SD); // v408 (sfco.js)
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'headhunter' && typeof HF_SD !== 'undefined') h += dxBox('🤝 헤드헌터의 일', HF_SD); // v407 (headhunter.js)
+        if (c.id === 'teacher' && typeof TC_SD !== 'undefined') h += dxBox('🏫 교사의 일', TC_SD); // v411 (teacher.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
@@ -3474,7 +3486,7 @@ function careerTab(s) {
 // 직업 창 (UI 개편 시안): 행동 · 지원 · 정보 · 소속 탭 (v234: 행동 탭이 맨 앞이고, 창을 열면 행동 탭부터 보인다. v243: 업계 인물 탭은 인간관계 창으로 옮김)
 // v238: '지원' 탭 — 그 직업이 주인인 한 번 하는 지원(game.js AA_OWN)이 있을 때만 보인다. 행동 탭에는 매달 하는 일만 (사용자 규칙)
 // 직업마다 정보 줄(c.info)을 이름으로 나눈다: 회사 · 그룹 · 팀에 대한 줄은 소속, 나에 대한 줄은 정보
-const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stk', '🎵 곡 창고'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
+const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stu', '🧑‍🎓 학생'], ['stk', '🎵 곡 창고'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
 const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨셉', '대표 컨셉', '팬덤', '기수 안 순위', '동기', '선배', '최근 평가'];
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
@@ -3523,18 +3535,19 @@ function panelJob() {
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
-  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
+  const tabs = JOB_TABS.filter(([k]) => (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id])), tab = tabs.some(x => x[0] === UI.jobTab) ? UI.jobTab : 'act';
   //   v350: 제목은 그 일에서 쓰는 이름 (활동명이 있으면 활동명) + 작은 글씨로 직업 이름 (사용자 2026-12-13 — 모든 직업)
   let h = back + `<h2>${jobIc(id)} ${U.esc(actName(s, id))}<small class="jt-job">${U.esc(jobName(id))}</small></h2>`;
   if (JOB_FIELD[id]) h += trendRowHTML(s, JOB_FIELD[id]);
   if (c.status) h += `<p class="p-intro">${U.esc(careerStatus(s, id))}</p>`;
-  h += `<div class="ap-row pf-tabs">${tabs.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${n}${(k === 'act' && tab !== 'act' && jobDot(s, id)) || (k === 'apply' && tab !== 'apply' && aaFresh(s, id).length) || (k === 'grp' && tab !== 'grp' && CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
+  h += `<div class="ap-row pf-tabs">${tabs.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${k === 'org' && id === 'teacher' ? '🏫 학교' : n}${(k === 'act' && tab !== 'act' && jobDot(s, id)) || (k === 'apply' && tab !== 'apply' && aaFresh(s, id).length) || (k === 'grp' && tab !== 'grp' && CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
   if (tab === 'act') return h + jobActTab(s, id);
   if (tab === 'apply') return h + jobApplyTab(s, id);
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
   //   v402: 연습생 · 신인 배우의 커리큘럼 (curri.js)은 회사 줄 아래 · 팀 사람들 위에
   const cu = tab === 'org' ? cuMeRow(s, id) : '';
   if (tab === 'org') return h + (co.length ? (cu ? infoTable(co.filter(r => Array.isArray(r))) + cu + infoTable(co.filter(r => !Array.isArray(r))) : infoTable(co)) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`) + cbHdRow(s, id) + pvHdRow(s, id); // v396: 본부장의 활동 계획표 · v397: 활동 방침
+  if (tab === 'stu') return h + tcStuHTML(s); // v411 (teacher.js)
   if (tab === 'stk') return h + jobStkTab(s);
   if (tab === 'car') return h + (id === 'anr' ? jobAnrCar(s) : jobCarTab(s, id));
   const isM = r => Array.isArray(r) && MONEY_ROWS.includes(r[0]), isB = r => !Array.isArray(r) && r.bars;
@@ -4493,6 +4506,8 @@ document.addEventListener('click', e => {
   if (t.dataset.fbtn != null) { if (t.disabled) return; const pre = resPre(S); fbtnRun(S, +t.dataset.fbtn); if (!resAfter(pre, -1)) afterChoice(); return; }
   if (t.dataset.cancel != null) { cancelForm(S); afterChoice(); return; }
   // 창을 내려 둔 채 패널 버튼으로 새 창(자본금 꺼내기 등)을 열면 그 창은 바로 보여 준다. 내려 둔 창은 대기열에 돌아가 있다가 새 창을 마치면 다시 뜬다 (v116 버그 1)
+  //   v411: 교사로 일하는 동안 CEO가 없는 분야가 생기면 (다음 CEO를 정할 때까지)
+  if (S && !S.army && tcOn(S) && coOn(S) && !jobTags(S, 'agency').has('ceoall') && coArmyLock(t)) { toast('교사로 일하는 동안에는 회사를 직접 운영할 수 없다'); return; }
   if (S && S.army && typeof coArmyLock === 'function' && coArmyLock(t)) { toast('군 복무 중이라 회사 일을 할 수 없다'); return; } // v360: 회사는 보기만
   if (t.dataset.act != null) { const a = UI.acts[+t.dataset.act]; if (!a || !a.ok) return; if (a.ui) { a.ui(); return; } const go = () => { const L0 = S.log[S.log.length - 1], p0 = S.pending, jf0 = totalFans(S), jfJ = UI.overlay === 'job' && CAREERS[UI.jobId] ? UI.jobId : null; CH_RAND = 0; const r = a.run(S); UI.actUnc = CH_RAND > 0; jfAdd(S, jfJ, totalFans(S) - jf0); applyLocks(S); if (S.pending && S.pending !== p0) UI.minimized = false; if (r) { addLog(S, r, 'ev'); if (!UI.overlay) toast(r); } actAuto(S); save(S); actDone(L0, a.t, () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); }; if (a.confirm) askConfirm(a.confirm, go); else go(); return; }
   // 오른쪽 생활 카드의 버튼과 탭

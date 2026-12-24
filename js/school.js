@@ -100,9 +100,10 @@ function schEnsure(s) {
 //   학원 강사였으면 강사 일을 끝내고, 꿈을 접었던 사람이면 이제 일하는 사람이다 (트레이너로 데려갈 때와 같게 — tpTrHire)
 //   y0: 일하기 시작한 해 (처음 세계는 지난 몇 해 사이 — init)
 //   처음 세계에서 일하기 시작한 해는 그 사람의 마지막 일(꿈을 접은 해 · 활동 · 트레이너 · 강사 — wLastY)이 끝난 해부터 (켄고 검수: 지난 기록과 겹쳤다)
-function schTHire(s, sc, k, y, P, init) {
+//   v411: pk — 미리 고른 사람 (teacher.js tcFillY: 플레이어와 겨룬 뒤. null이면 새로 만든다)
+function schTHire(s, sc, k, y, P, init, pk) {
   const L = coStaffL(schTier(sc), 'trainer');
-  let r = P ? tcPick(s, P, k) : null, e = 0;
+  let r = pk !== undefined ? pk : P ? tcPick(s, P, k) : null, e = 0;
   if (r) { delete r.lc; e = r.ij != null ? y : Math.min(y, wLastY(r)); if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
   else r = tpTrNew(s, k, L);
   r.sct = sc.id; r.sck = k;
@@ -119,6 +120,8 @@ function schTEnd(s, r, y, ret, role) {
 // 한 해 (3월 — 새 학년): 학교마다 과목마다 선생님을 챙긴다
 //   세상을 떠났거나 진짜 사람이 된 선생님은 일을 끝내고, 정년(ta[1])이면 은퇴한다. 남은 선생님은 지난 한 해 가르치며 는다 (교육 · 그 과목 — 기획사 트레이너처럼 CO_ST_GROW, 열두 달)
 //   모자라면 새로 데려온다 (schTHire). init: 처음 세계 — 늘지 않고 채우기만
+//   한 해 자라기 (v411: 기간제 · 플레이어를 대신하는 사람도 — teacher.js)
+function schTGrow(s, r) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(r.sck), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p); wScout(s, r, p, 12); }
 function schTeachY(s, y, init) {
   const w = s.w;
   //   v302: 선생님이 바뀌고 늘 테니 수업 배율(schLm)을 먼저 지운다 — 3월 연습생 풀(tpMonth)이 이 앞에서 지난해 선생님으로 센 값
@@ -130,6 +133,7 @@ function schTeachY(s, y, init) {
     for (const k of new Set(K.concat(Object.keys(sc.T)))) {
       //   v409: 떠난 사람의 자리는 null로 비워 두고 새 선생님이 그 자리를 잇는다 (남은 선생님이 맡은 반이 밀리지 않게 — teacher.js tcOf)
       const L = [], A = (sc.T[k] || []).map(i => {
+        if (i && i === s.me) return tcMeKeep(s, sc, k, K.includes(k), y) ? i : null; // v411: 플레이어의 자리
         const r = w.P[i];
         if (!r || r.sct !== sc.id || r.sck !== k) return null;
         if (r.st === 2 || s.people[i]) { schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y); return null; }
@@ -139,20 +143,15 @@ function schTeachY(s, y, init) {
       //   자리는 남은 사람으로 먼저 적고, 새로 데려오는 사람은 한 명씩 바로 더한다 (켄고 검수: 다 데려온 뒤에 적어서, 채우다 멈추면 일하는 학교는 있는데 어느 자리에도 없는 선생님이 생겼다)
       if (K.includes(k)) sc.T[k] = A; else delete sc.T[k];
       //   v320: 학생을 가려 보는 눈(스카우트)도 (npc.js wScout)
-      if (!init) for (const r of L) { const p = { tal: wTalR(s, r), by: r.by }; for (const kk of [teachSk(k), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p); wScout(s, r, p, 12); }
+      if (!init) for (const r of L) schTGrow(s, r);
     }
   }
-  if (!init && w.tcv) tcPosts(s, y);
-  let P = null;
-  //   v410: 이름난 학교부터 합격자를 고른다 (처음 세계는 새 사람으로 채우니 적힌 차례대로)
-  for (const sc of init ? Object.values(w.S) : Object.values(w.S).sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1))) {
-    for (const k of schTKs(sc)) {
-      const n = (init ? schTN0 : schTN)(sc, k), A = sc.T[k] = sc.T[k] || [];
-      for (let i = A.length - 1; i >= 0 && A.length > n; i--) if (!A[i]) A.splice(i, 1);
-      for (let i = 0; i < Math.max(n, A.length); i++) if (!A[i]) { if (!init) P = P || tcPassL(s, y); A[i] = schTHire(s, sc, k, y, P, init).id; }
-    }
-  }
-  if (!init && w.tcv) tcHeads(s, y);
+  //   처음 세계는 새 사람으로 채운다 (적힌 차례대로)
+  if (init) { for (const sc of Object.values(w.S)) for (const k of schTKs(sc)) { const n = schTN0(sc, k), A = sc.T[k] = sc.T[k] || []; tcTrim(A, n); for (let i = 0; i < Math.max(n, A.length); i++) if (!A[i]) A[i] = schTHire(s, sc, k, y, null, true).id; } return; }
+  if (w.tcv) tcPosts(s, y);
+  //   v410: 이름난 학교부터 합격자를 고른다. v411: 기간제 (전환 · 만료) → 빈 과목 · 기간제 채우기 — 플레이어도 함께 겨룬다 (teacher.js)
+  tcGtY(s, y); tcFillY(s, y); tcSubGo(s);
+  if (w.tcv) tcHeads(s, y);
 }
 // 한 달 (game.js tick — 연습생 풀의 한 달 뒤): 학교가 없으면 세우고, 3월이면 선생님을 챙긴다
 //   처음 선생님 채우기가 도중에 멈췄으면 (tf가 없다) 다음 달에 마저 채운다 (켄고 검수: 3월까지 자리가 비어 있었다)
@@ -168,6 +167,7 @@ function schMonth(s) {
   if (!wOn(s) || s.w.sm === s.t) return;
   s.w.sm = s.t;
   if (!schOn(s)) { schEnsure(s); return; }
+  try { tcMeSch(s); } catch (e) { console.warn('[학교] 비워 둔 자리를 다음 달로 미룬다', e); } // v411
   if (!s.w.tf) { try { schTeachY(s, calY(s), true); s.w.tf = 1; } catch (e) { console.warn('[학교] 처음 선생님 채우기를 다음 달로 미룬다', e); } }
   if (!s.w.sf) { try { schFill(s); } catch (e) { console.warn('[학교] 처음 학생 채우기를 다음 달로 미룬다', e); } }
   const m = calM(s), y = calY(s);
@@ -179,7 +179,7 @@ function schMonth(s) {
   if (!s.w.sf) return;
   if (m >= 2 && s.w.ey !== y) { try { schEnter(s, y); s.w.ey = y; } catch (e) { console.warn('[학교] 반 나누기를 다음 달로 미룬다', e); } }
   //   v409: 반을 나눈 뒤 담임 (그 학년도에 한 번) · 학년 도중에 빈 담임
-  if (s.w.tcv && s.w.ey === schYr(s)) { try { if (s.w.tch !== schYr(s)) { tcHomes(s); s.w.tch = schYr(s); } else tcFix(s); } catch (e) { console.warn('[학교] 담임을 다음 달로 미룬다', e); } }
+  if (s.w.tcv && s.w.ey === schYr(s)) { try { if (s.w.tch !== schYr(s)) { tcHomes(s); s.w.tch = schYr(s); if (m === 2) tcNewsY(s); } else tcFix(s); } catch (e) { console.warn('[학교] 담임을 다음 달로 미룬다', e); } }
   //   v312: 예전 저장의 고등학생(이름뿐인 예전 고등학교)을 학교 24곳으로 (meSchOld — 한 번)
   try { meSchOld(s); } catch (e) { console.warn('[학교] 예전 고등학생 옮기기를 다음 달로 미룬다', e); }
   //   v304 (켄고 검수): 예전 저장 · 새 세계를 처음 열 때 한 번 — 장학금은 7월 시험이 지났으면 (m > 5) 그해를 건너뛰고 (4~6월은 성적이 3월과 같아 그해 것을 한다),
@@ -188,10 +188,10 @@ function schMonth(s) {
   if (m >= 2 && s.w.ey === y && s.w.jy !== y) { try { schSchY(s); s.w.jy = y; } catch (e) { console.warn('[학교] 장학금을 다음 달로 미룬다', e); } }
   if (m >= 10 || m < 2) schAdmitY(s, m >= 10 ? y : y - 1);
   if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용 시험을 건너뛴다', e); } } // v410 (teacher.js — 결과 창 tc_ex_res가 먼저 뜨면 거기서)
-  if (m === 6 || m === 11) { try { schExam(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
-  if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
+  if (m === 6 || m === 11) { try { schExam(s); tcNewsEx(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
+  if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); tcNewsSh(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
   if (m === 1 && s.w.tcv) { try { tcEval(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에
-  if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
+  if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; if (m === 1) tcNewsGr(s); } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
   try { schPaEnsure(s); schPaFix(s); } catch (e) { console.warn('[학교] 제휴 정리를 다음 달로 미룬다', e); }
@@ -203,7 +203,7 @@ function schMonth(s) {
   for (let i = 0; i < SCH_CT.length; i++) if (SCH_CT[i].m === m) { try { schContest(s, i); } catch (e) { console.warn('[학교] 대회를 건너뛴다', SCH_CT[i].n, e); } }
 }
 // 그 학교 선생님들 (과목마다 — 기록 목록). 검색 창 · 봇이 본다
-function schTeachers(s, sc) { const o = {}; for (const k in sc.T) o[k] = sc.T[k].map(i => s.w.P[i]).filter(Boolean); return o; }
+function schTeachers(s, sc) { const o = {}; for (const k in sc.T) o[k] = sc.T[k].concat(sc.gt && sc.gt[1] === k ? [sc.gt[0]] : []).map(i => tcR(s, i)).filter(Boolean); return o; } // v411: 기간제 · 플레이어도
 // ───── v301: 입시 · 반 배정 (14-3) ─────
 // 사용자 (2026-12-08 — 학교의 '아직 정할 것'을 여쭙자):
 //   "정원 경쟁 좋은데 지원은 딱 2개까지만 할 수 있도록" — 학과마다 그 학교의 선발 규정으로 지원자를 줄 세워 정원만큼 뽑는다. 둘 다 떨어지면 일반고
@@ -522,10 +522,10 @@ function schLm(s, sc, k) {
   if (!c || c.y !== y || c.cy !== cy) SCH_LM.set(s.w, c = { y, cy, M: {} });
   const key = sc.id + '.' + k;
   if (c.M[key]) return c.M[key];
-  const T = (sc.T[k] || []).map(i => s.w.P[i]).filter(r => r && r.sct === sc.id && r.st !== 2);
+  const v = tcKAvg(s, sc, k, 0); // v411: 기간제 · 플레이어 (수업 방식)도 — teacher.js
   let o = [1, 0];
-  if (T.length) {
-    const f = schLsF(T.reduce((a, r) => a + tpTeach(r, k), 0) / T.length);
+  if (v != null) {
+    const f = schLsF(v);
     const mt = SCH_LS.mt[0] + f * (SCH_LS.mt[1] - SCH_LS.mt[0]), mf = SCH_LS.f[sc.fc] || 1, mc = 1 + Math.max(0, 30 - sc.cs) * SCH_LS.c;
     o = [U.clamp(mt * mf * mc, SCH_LS.mr[0], SCH_LS.mr[1]), U.clamp(SCH_LS.x[0] + f * (SCH_LS.x[1] - SCH_LS.x[0]), SCH_LS.xr[0], SCH_LS.xr[1])];
   }
@@ -641,7 +641,7 @@ const SCH_CE = { a: [13, 18], mn: 3, pS: 0.4, pD: 0.3, pO: 0.05, o: 20, nz: 4, c
 function schCoach(s, sc, k, M) {
   const key = sc.id + '.' + k;
   if (M.has(key)) return M.get(key);
-  const T = (sc.T[k] || []).map(i => s.w.P[i]).filter(r => r && r.sct === sc.id && r.st !== 2), v = T.length ? T.reduce((a, r) => a + tpTeach(r, k), 0) / T.length : 0;
+  const v = tcKAvg(s, sc, k, 1) || 0;
   M.set(key, v);
   return v;
 }
@@ -1371,7 +1371,7 @@ function meSchHue(sc) { let h = sc ? hashN('schc' + sc.id) % 360 : 222; if (type
 function meSchGk(sc, hue) { const b = 'sch/' + (sc ? sc.id : 'gen'); if (typeof chFit !== 'function') return b; for (let i = 0; i < 40; i++) { const k = i ? b + '/' + i : b; if (chFit(k, 'teen', hue) === 'c') return k; } return b; }
 function meSchCos(s) { if (!meSchBg(s)) return null; const x = meSchNow(s), sc = x && x.sc, hue = meSchHue(sc); return { cos: 'teen', hue, gk: meSchGk(sc, hue) }; }
 // 담임 (v409: 정해진 담임 — teacher.js tcHomes. 아직 없으면 예전처럼 그 학과 선생님 가운데 반 번호대로)
-function meSchTeachL(s, sc, k) { return (sc.T[k] || []).map(i => s.w.P[i]).filter(r => r && r.sct === sc.id && r.st !== 2); }
+function meSchTeachL(s, sc, k) { return (schTeachers(s, sc)[k] || []).filter(r => r.sct === sc.id && r.st !== 2); }
 function meSchHr(s, x) {
   const t = tcLive(s, x.sc, tcHrId(s, x.h)); if (t) return t;
   const L = [];

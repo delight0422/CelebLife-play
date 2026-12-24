@@ -905,6 +905,7 @@ function coFoundWhy(s, f) { // f: 차리려는 분야를 알 때 (시작 금액�
 function coSubLeft(t) { return Object.keys(CO_FIELDS).filter(f => !t.f[f]); }
 function coSubWhy(s, t) {
   if (t.hire) return '남의 회사라 자회사를 세울 수 없다';
+  if (typeof tcOn === 'function' && tcOn(s)) return '교사로 일하는 동안에는 자회사를 세울 수 없다'; // v411
   if (coTopTier(t) < 2) return '중형 이상인 회사가 있어야 자회사를 세울 수 있다';
   if (coM(t) < CO_ADD_COST) return `모회사 자본금이 ${fmtWon(CO_ADD_COST)} 이상 있어야 한다 (지금 ${fmtWon(coM(t))})`;
   return '';
@@ -4607,8 +4608,11 @@ function coArmyIn(s) {
   coArmyCeoQ(s);
   return '';
 }
+//   v411: 교사로 일하는 동안에도 같은 식 (teacher.js monthly — CEO가 떠나면 다시 맡긴다. '교사로 일하는 동안' 맡긴 CEO는 학교를 떠날 때 끝난다)
+function coAway(s) { return !!s.army || typeof tcOn === 'function' && tcOn(s); }
+function coAwayN(s) { return s.army ? '전역할 때까지' : '교사로 일하는 동안'; }
 function coArmyCeoQ(s) {
-  if (!s.army || !coOn(s)) return;
+  if (!coAway(s) || !coOn(s)) return;
   const t = coT(s);
   if (t.st !== 'active' || t.hire) return;
   for (const f of coFields(t)) {
@@ -4620,26 +4624,27 @@ function coArmyCeoQ(s) {
   }
 }
 // 전역할 때까지 맡을 CEO 계약 (C.end는 전역 뒤 — 전역 때 coArmyOut이 끝낸다)
-function coArmyEnd(s) { return s.t + (s.army ? s.army.left : 18) + 2; }
+function coArmyEnd(s) { return s.t + (s.army ? s.army.left : coAway(s) ? 600 : 18) + 2; }
 // 후보가 없을 때: 그 분야 직원 가운데 사업 실력이 가장 높은 사람이 대신 맡는다
 function coArmyAct(s, t, f) {
   const x = coStaff(s, null, f).sort((a, b) => lv(b, 'biz') - lv(a, 'biz'))[0];
-  if (!x) { t.f[f].armyCd = s.t + CEO_CD; addLog(s, `「${coFName(t, f)}」${jo(coFName(t, f), '은는')} 맡길 사람이 없어 군 복무 동안 새 일 없이 쉰다.`, 'career'); return; }
+  if (!x) { t.f[f].armyCd = s.t + CEO_CD; addLog(s, `「${coFName(t, f)}」${jo(coFName(t, f), '은는')} 맡길 사람이 없어 ${s.army ? '군 복무 동안' : coAwayN(s)} 새 일 없이 쉰다.`, 'career'); return; }
   const r = typeof wOn === 'function' && wOn(s) && s.w.P ? s.w.P[x.id] : null, want = ceoPay(coGrpTier(t, f), lv(x, 'biz'), f), sal = Math.max(0, Math.round((want - (x.co.sal || 0)) / 10e4) * 10e4);
   t.f[f].ceo = { id: x.id, sal, full: want, plan: 'none', yr: 0, dir: 'grow', goal: 0, end: coArmyEnd(s), since: s.t, m: 0, mood: 60, td: r && typeof wcoTdOf === 'function' ? wcoTdOf(s, r) : null, rep0: t.f[f].rep, army: 1, act: 1 };
-  addLog(s, `CEO를 맡을 사람을 찾지 못해 ${CO_JOBS[x.co.job] || '직원'} ${josa(x.name, '이가')} 전역할 때까지 「${coFName(t, f)}」${jo(coFName(t, f), '을를')} 대신 맡는다. 기본급 월 ${fmtWon(want)} (직원 월급 포함).`, 'career');
+  addLog(s, `CEO를 맡을 사람을 찾지 못해 ${CO_JOBS[x.co.job] || '직원'} ${josa(x.name, '이가')} ${coAwayN(s)} 「${coFName(t, f)}」${jo(coFName(t, f), '을를')} 대신 맡는다. 기본급 월 ${fmtWon(want)} (직원 월급 포함).`, 'career');
 }
 // 전역: '전역할 때까지' 맡긴 CEO는 위로금 없이 끝나고 다시 직접 운영한다 (대신 맡은 직원은 원래 자리로)
-function coArmyOut(s) {
-  if (!coOn(s)) return;
+function coArmyOut(s, w) {
+  if (!coOn(s) || coAway(s)) return; // v411: 전역했어도 교사면 그대로 맡겨 둔다
+  w = w || '전역해서';
   const t = coT(s);
   for (const f of coFields(t)) {
     const C = coCeo(t, f);
     delete t.f[f].armyCd;
     if (!C || !C.army) continue;
     const x = ceoP(s, C), n = coFName(t, f);
-    if (C.act) { delete t.f[f].ceo; addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 운영한다.${x ? ` 대신 맡던 ${josa(x.name, '은는')} 원래 자리로 돌아갔다.` : ''}`, 'career'); }
-    else { coCeoGone(s, t, true, f); addLog(s, `전역해서 「${n}」${jo(n, '을를')} 다시 직접 운영한다. CEO ${x ? josa(x.name, '과와') : 'CEO와'} 맺은 계약이 끝났다.`, 'career'); }
+    if (C.act) { delete t.f[f].ceo; addLog(s, `${w} 「${n}」${jo(n, '을를')} 다시 직접 운영한다.${x ? ` 대신 맡던 ${josa(x.name, '은는')} 원래 자리로 돌아갔다.` : ''}`, 'career'); }
+    else { coCeoGone(s, t, true, f); addLog(s, `${w} 「${n}」${jo(n, '을를')} 다시 직접 운영한다. CEO ${x ? josa(x.name, '과와') : 'CEO와'} 맺은 계약이 끝났다.`, 'career'); }
   }
 }
 // 회사 · 그룹 · 방 창에서 군 복무 중 막는 버튼 (보기 · 탭 옮기기는 된다)
@@ -5740,8 +5745,8 @@ E({
 // v360: 입대할 때 · 군 복무 중 CEO가 떠났을 때 (coArmyCeoQ) — 'CEO 후보' · 'CEO와 계약하기'와 같고 그만두기가 없다. 후보가 없으면 직원이 대신 맡는다 (coArmyAct)
 E({
   id: 'co_army_ceo', cat: 'CEO', tag: 'career',
-  title: (s, d) => `「${coFName(coT(s), d.f)}」 CEO 후보 (입대)`,
-  cond: s => coOn(s) && !!s.army,
+  title: (s, d) => `「${coFName(coT(s), d.f)}」 CEO 후보${s.army ? ' (입대)' : ''}`,
+  cond: s => coOn(s) && coAway(s),
   init(s, d) {
     const t = coT(s);
     if (!t.f[d.f] || coCeo(t, d.f) || t.hire) { d.skip = true; return; }
@@ -5762,12 +5767,12 @@ E(Object.assign({}, EVENTS.co_ceo_deal, {
   form(s, d) {
     const F = EVENTS.co_ceo_deal.form(s, d), i = F.findIndex(x => x.k === 'yr');
     const o = F.map(x => x.k === 'yr' ? Object.assign({}, x, { on: false }) : x);
-    o.splice(i, 0, { k: 'yr', type: 'radio', v: 'army', on: true, label: '전역할 때까지' });
+    o.splice(i, 0, { k: 'yr', type: 'radio', v: 'army', on: true, label: coAwayN(s) });
     return o;
   },
   submit(s, d, v) {
     const ar = v.yr === 'army', r = EVENTS.co_ceo_deal.submit(s, d, Object.assign({}, v, { yr: ar ? '1' : v.yr })) || {}, C = coCeo(coT(s), d.f);
-    if (ar && C && C.id === d.id) { C.army = 1; C.yr = 0; C.end = coArmyEnd(s); if (r.log) r.log = r.log.replace('1년 계약', '전역할 때까지 계약'); }
+    if (ar && C && C.id === d.id) { C.army = 1; C.yr = 0; C.end = coArmyEnd(s); if (r.log) r.log = r.log.replace('1년 계약', `${coAwayN(s)} 계약`); }
     return r;
   },
 }));
@@ -5784,7 +5789,7 @@ E({
   },
   ch: (s, d) => {
     const t = coT(s), C = coCeo(t, d.f); if (!C) return [{ t: '확인', f: () => '' }];
-    if (s.army) return [{ t: '계속 맡긴다', f: () => '' }];
+    if (coAway(s)) return [{ t: '계속 맡긴다', f: () => '' }];
     const fc = ceoFireCost(s, t, d.f);
     return [{ t: '계속 맡긴다', f: () => '' },
       { t: '경영 방향을 바꾼다', h: `지금은 '${CEO_DIR[C.dir][0]}'`, f: s => { fireEvent(s, 'co_ceo_dir', { f: d.f }); return ''; } },
@@ -5810,11 +5815,11 @@ E({
   },
   text: (s, d) => { const t = coT(s), C = coCeo(t, d.f), n = ceoName(s, t, d.f); return d.no ? `${josa(n, '은는')} 재계약하지 않겠다고 한다. (${ceoMoodW(C.mood)})` : `${n} · 사업 ${lvi(ceoP(s, C), 'biz')} · 맡은 지 ${C.m || 0}개월\n재계약하려면 기본급 월 ${fmtWon(d.ask)}을 원한다 (보너스 방식 '${CEO_PLAN[C.plan][0]}' 그대로면 월 ${fmtWon(Math.round(d.ask * CEO_PLAN[C.plan][1] / 10e4) * 10e4)}).`; },
   ch: (s, d) => {
-    const go = s => coCeoGone(s, coT(s), true, d.f);
+    const go = s => { const x = coCeoGone(s, coT(s), true, d.f); if (!s.army) coArmyCeoQ(s); return x; }; // v411: 교사로 일하는 동안이면 곧바로 다음 CEO 후보
     if (d.no) return [{ t: '확인', f: s => go(s) }];
     const C = coCeo(coT(s), d.f), yr = (C && C.yr) || 2;
     //   v360: 군 복무 중에는 재계약만 (내보내면 맡길 사람이 없다 — 재계약하지 않겠다는 CEO는 떠나고 다음 달에 새 CEO를 맡긴다)
-    if (s.army) return [{ t: `${yr}년 더 맡긴다`, f: s => { const C2 = coCeo(coT(s), d.f); if (!C2) return ''; C2.full = d.ask; C2.sal = Math.round(d.ask * CEO_PLAN[C2.plan][1] / 10e4) * 10e4; C2.end = s.t + yr * 12; C2.endQ = 0; return `「${coFName(coT(s), d.f)}」 CEO와 ${yr}년 재계약했다. 기본급 월 ${fmtWon(C2.sal)}.`; } }];
+    if (coAway(s)) return [{ t: `${yr}년 더 맡긴다`, f: s => { const C2 = coCeo(coT(s), d.f); if (!C2) return ''; C2.full = d.ask; C2.sal = Math.round(d.ask * CEO_PLAN[C2.plan][1] / 10e4) * 10e4; C2.end = s.t + yr * 12; C2.endQ = 0; return `「${coFName(coT(s), d.f)}」 CEO와 ${yr}년 재계약했다. 기본급 월 ${fmtWon(C2.sal)}.`; } }];
     return [{ t: `${yr}년 더 맡긴다`, f: s => { const C2 = coCeo(coT(s), d.f); if (!C2) return ''; C2.full = d.ask; C2.sal = Math.round(d.ask * CEO_PLAN[C2.plan][1] / 10e4) * 10e4; C2.end = s.t + yr * 12; C2.endQ = 0; C2.mood = Math.min(100, (C2.mood || 60) + 5); return `「${coFName(coT(s), d.f)}」 CEO와 ${yr}년 재계약했다. 기본급 월 ${fmtWon(C2.sal)}.`; } },
       { t: '내보낸다', f: s => go(s) }];
   },
@@ -6242,7 +6247,7 @@ function coTabCeo(s, t, f) {
   const ctd = ceoTd(s, C), R = [['CEO', `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`], ['경영 성향', WCO_TD[ctd] || '-'], ['사업 실력', String(lvi(x, 'biz'))], ['기본급', `월 ${fmtWon(C.sal)}`], ['보너스', ceoPlanText(C)], ['계약', `${left}개월 남음 · 맡은 지 ${C.m || 0}개월`], ['올해 순이익', `${fmtWon(coBizNet(F.Y))}${C.goal ? ` · 목표 ${fmtWon(C.goal)}` : ''}`], ['분위기', ceoMoodW(C.mood == null ? 60 : C.mood)]];
   if (C.last) R.push(['지난 평가', `${C.last.y}년 순이익 ${fmtWonY(s, C.last.net, C.last.y)} · ${C.last.hit ? '목표 달성' : '목표 미달'}${C.last.bonus ? ` · 보너스 ${fmtWonY(s, C.last.bonus, C.last.y)}` : ''}`]); // v257: 그해 물가로
   const A = [{ t: '경영 방향', h: ceoDirH(C.dir, ctd, f), opts: ceoDirs(t, f).map(k => ({ btn: CEO_DIR[k][0], on: C.dir === k, ok: true, run: () => { if (C.dir === k) return ''; C.dir = k; return `「${coFName(t, f)}」 CEO ${x.name}에게 경영 방향을 '${CEO_DIR[k][0]}'로 정해 주었다.`; } })) },
-    { t: 'CEO 해임', h: `위로금 ${fmtWon(fc.v)} · ${fc.why}`, ok: true, danger: true, btn: '해임하기', confirm: `CEO ${josa(x.name, '을를')} 해임할까요?\n위로금 ${fmtWon(fc.v)}을 회사가 낸다.`, run: s => ceoFire(s, coT(s), f) }];
+    { t: 'CEO 해임', h: `위로금 ${fmtWon(fc.v)} · ${fc.why}`, ok: !coAway(s), why: s.army ? '군 복무 중' : '교사로 일하는 동안에는 직접 운영할 수 없다', danger: true, btn: '해임하기', confirm: `CEO ${josa(x.name, '을를')} 해임할까요?\n위로금 ${fmtWon(fc.v)}을 회사가 낸다.`, run: s => ceoFire(s, coT(s), f) }];
   return `<div class="pbn-list">${pbnHTML(x, `CEO ${x.name}`, `${gNn(x)} · ${pAge(s, x)}세${WCO_TD[ctd] ? ` · ${WCO_TD[ctd]}` : ''}`)}</div>` + infoTable(R) + A.map(actRow).join('');
 }
 
@@ -6305,7 +6310,7 @@ function ceoOfferFit(s, job, tier) {
   return c && c.td && typeof wcoCeoFit === 'function' ? wcoCeoFit(coMyTd0(s), c.td, tier) : 1;
 }
 function ceoOfferMonth(s) {
-  if (s.army || trackOn(s, 'agency') || (s.cd.ceoOffer || 0) > s.t || hasQ(s, 'ceo_offer') || hasQ(s, 'sf_ceo')) return;
+  if (coAway(s) || trackOn(s, 'agency') || (s.cd.ceoOffer || 0) > s.t || hasQ(s, 'ceo_offer') || hasQ(s, 'sf_ceo')) return;
   const L = lv(me(s), 'biz'); if (L < 30) return;
   const job = hireJobOf(s); if (!job) return;
   //   v358: 볼록 곡선 (예전 일직선과 양 끝은 같게 — 사업 30이면 달마다 1.2%, 100이면 4%) × 성향 궁합 (세계 대표 뽑기와 같은 식 — 사용자 v358 ③ 답 2)

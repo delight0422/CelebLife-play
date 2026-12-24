@@ -41,6 +41,7 @@ function jobTier(s, id) {
   if (id === 'composer' || id === 'lyricist') return wTier(t, id, s);
   if (id === 'producer') return pTier(t, s);
   if (id === 'agency') return t.f ? coRank(t) : 0;
+  if (id === 'teacher') { const n = tcMeR(s) ? tcYrs(s, tcMeR(s)) : 0; return n >= 25 ? 4 : n >= 15 ? 3 : n >= 8 ? 2 : n >= 2 ? 1 : 0; } // v411: 교직 경력으로 (teacher.js)
   if (PF_TIERED.includes(id)) return t.tier || 0;
   if (id === 'youtube' || id === 'vidol') return U.clamp(Math.floor(Math.log10(1 + (t.peak || t.subs || 0))) - 2, 0, 6);
   return U.clamp(Math.floor(Math.max(0, jpop(s, id) - 40) / 15 + (s.fame || 0) / 30), 0, 6);

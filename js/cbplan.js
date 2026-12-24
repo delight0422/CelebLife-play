@@ -91,6 +91,7 @@ function cpOff(s, H) { const p = H && H.cp; if (!p) return ''; const h = cpHf(ld
 function cpQ(v, sub) { if (v == null) return -1; const i = CBP.lv.filter(x => v >= x).length; return Math.max(0, i - (sub ? 1 : 0)); }
 // 그 본부의 실무자: { hd 정하는 사람 [번호, 사업], al [번호, 귀, 대신], mk [번호, 사업, 대신] } (없으면 null)
 function cpWhoW(s, k, dv) {
+  if (!s.w.C[k]) return { hd: null, al: null, mk: null }; // v411: 이달에 새로 문을 연 회사는 아직 직원 기록이 없다 (그 달 모든 회사의 반기 계획이 건너뛰어졌다)
   const T = b => { const S = ldTops(s, k, b).filter(id => !dv || s.w.P[id].dv === dv)[0]; if (S) return [S, ldSk(s, S, b), 0]; const L = ldMem(s, k, b).filter(id => !dv || s.w.P[id].dv === dv).sort((a, c) => ldSk(s, c, b) - ldSk(s, a, b)); return L.length ? [L[0], ldSk(s, L[0], b), 1] : null; };
   const c = s.w.C[k], h = ldTops(s, k, 'hd').find(id => !dv || s.w.P[id].dv === dv) || c.ceo;
   return { hd: h ? [h, wcoLv(s, h, 'biz'), h === c.ceo ? 1 : 0] : null, al: warOn(wcoSlot(k)) ? T('al') : null, mk: T('mk') };
