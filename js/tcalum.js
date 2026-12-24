@@ -82,7 +82,7 @@ function tcAlDo(s, r) {
   return r.va ? `버츄얼 아이돌 「${r.vn}」` : r.yc ? '크리에이터' : '';
 }
 function tcAlJob(r) { return r.sj && MS_J[r.sj] ? MS_J[r.sj].n : r.tk ? `${srSkN(r.tk)} 트레이너` : r.ps ? r.ps[1] : r.ij != null ? `학원 ${srSkN(r.ik)} 강사` : ''; }
-function tcAlTcN(s, r) { return `${s.w.S[r.sct].n} ${r.sck ? `${tcN(r.sck)} 선생님` : '선생님'}`; }
+function tcAlTcN(s, r) { return `${s.w.S[r.sct].n} ${r.sck ? `${tcTN(r)} 선생님` : '선생님'}`; }
 // 지금 상태: x 세상을 떠남 · t:학교 · a 활동 · js jt jp ji 일 · g 연습생 · o 활동을 마침 · l 업계를 떠남 · d 꿈을 접음 · '' 그 밖
 function tcAlSt(s, r) { return r.st === 2 || r.alive === false ? 'x' : r.sct && s.w.S[r.sct] ? 't:' + r.sct : tcAlDo(s, r) ? 'a' : r.sj ? 'js' : r.tk ? 'jt' : r.ps ? 'jp' : r.ij != null ? 'ji' : r.ag ? 'g' : r.st === 1 ? 'o' : r.st === 4 ? 'l' : r.st === 3 ? 'd' : ''; }
 // 크게 잘된 일의 이름 (「제목」, 제목이 없는 분야는 그 분야의 말)
@@ -231,7 +231,7 @@ tcAlE('tc_al_meet', '오랜만에 만난 제자', (s, x) => `${tcAlWho(x)}에게
 tcAlE('tc_al_out', '길을 찾는 제자', (s, x) => `${tcAlPast(s, x.r)} 활동을 마친 ${josa(x.n, '이가')} 만나고 싶다고 연락해 왔다.${tcAlQ('go', x.r)}`, (s, x) => [].concat(tcAlTe(s, x.r) ? [tcAlTeCh(s, x)] : [], tcAlOpt(s, x.r) ? [{
   t: '다른 일에 도전해 보라고 한다', h: `받아들일 가능성 ${fmtPct(tcAlPc(s, x.id))}`, f: (s, x) => { const n = tcAlOpt(s, x.r) && tcAlSrc(s, x.r); if (!n) return ''; const y = U.chance(tcAlPc(s, x.id)); if (y) wJobs(s, n, [x.id], true, 'sc'); return tcAlDone(s, x, y ? `${josa(x.n, '은는')} 해 보지 않은 일도 알아보겠다고 했다. 돌아가는 걸음이 조금 가벼웠다.` : `${josa(x.n, '은는')} 고개를 끄덕였지만 아직은 엄두가 나지 않는다고 했다.`, y ? 8 : 2, { stress: 1 }); } }] : [], [
   { t: '당분간 쉬라고 한다', f: (s, x) => tcAlDone(s, x, `애썼다고 먼저 말해 줬다. ${josa(x.n, '은는')} 한동안 아무 생각 없이 쉬어 보겠다고 했다.`, 5, { stress: -1 }) }]));
-tcAlE('tc_al_col', '교무실에서 다시 만난 제자', (s, x) => `새로 온 선생님 가운데 낯익은 얼굴이 있다. ${tcAlWho(x)}이다. 올해부터 ${x.sc.n}에서 ${x.r.sck ? `${josa(tcN(x.r.sck), '을를')} ` : ''}가르친다.${tcAlQ('co', x.r)}`, (s, x) => [
+tcAlE('tc_al_col', '교무실에서 다시 만난 제자', (s, x) => `새로 온 선생님 가운데 낯익은 얼굴이 있다. ${tcAlWho(x)}이다. 올해부터 ${x.sc.n}에서 ${x.r.sck ? `${josa(tcTN(x.r), '을를')} ` : ''}가르친다.${tcAlQ('co', x.r)}`, (s, x) => [
   { t: '수업 준비를 도와준다', f: (s, x) => { const r = x.r; tcEdu(s, r); wGrow(s, r.sk.edu, 'edu', CO_ST_GROW * 3, 1, { tal: wTalR(s, r), by: r.by }); return tcAlDone(s, x, `첫 주 수업 계획을 함께 짰다. ${x.n} 선생님의 첫 수업은 큰 탈 없이 끝났다.`, 8, { stress: 3 }); } },
   { t: '동료 선생님으로 맞는다', f: (s, x) => tcAlDone(s, x, `${x.n} 선생님이라고 부르자 둘 다 웃음이 터졌다. 점심을 같이 먹을 사람이 하나 늘었다.`, 5, { stress: -3 }) },
   { t: '학생들에게 옛 제자라고 소개한다', f: (s, x) => { x.sc.yp = (x.sc.yp || 0) + TCAL.yp.tell; return tcAlDone(s, x, `학교 다닐 때 이야기를 꺼내자 학생들이 크게 웃었다. ${x.n} 선생님은 얼굴이 빨개졌다.`, 3, { stress: -1 }); } },

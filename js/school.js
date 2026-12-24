@@ -103,10 +103,10 @@ function schEnsure(s) {
 //   v411: pk — 미리 고른 사람 (teacher.js tcFillY: 플레이어와 겨룬 뒤. null이면 새로 만든다)
 function schTHire(s, sc, k, y, P, init, pk) {
   const L = coStaffL(schTier(sc), 'trainer');
-  let r = pk !== undefined ? pk : P ? tcPick(s, P, k) : null, e = 0;
+  let r = pk !== undefined ? pk : P ? tcPick(s, P, k) : null, e = 0; const sg = k !== 'study' ? null : r ? tcCG(r, k) : tcSgLow(sc, tcSgC(tcSgL(s, sc))); // v415: 학업 선생님의 교과 — 붙은 교과, 새 사람이면 그 학교에 가장 적은 교과 (teacher.js)
   if (r) { delete r.lc; e = r.ij != null ? y : Math.min(y, wLastY(r)); if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
   else r = tpTrNew(s, k, L);
-  r.sct = sc.id; r.sck = k;
+  r.sct = sc.id; r.sck = k; if (sg && tcSg(r) !== sg) r.sg = sg;
   r.scy = init ? Math.max(e, y - U.int(0, Math.max(0, Math.min(SCH.ts, y - r.by - SCH.ta[0])))) : y;
   return r;
 }
@@ -1442,7 +1442,7 @@ function panel_school() {
   const les = D.d.k.filter(k => has(p, k)).map(k => meSchM(s, k) ? SKILLS[k].n : `${SKILLS[k].n} (${schLm(s, sc, k)[1] ? '학교에서 배울 만큼 다 배움' : '지금 선생님이 없음'})`);
   let c1 = `<div class="sch-box"><h4>📋 내 학교생활</h4>`
     + meSchRow('학교', U.esc(`${D.d.n} ${g}학년${h[4] ? ` ${h[4]}반` : ''}`))
-    + meSchRow('담임', hr ? U.esc(`${srNm(hr)} 선생님 (${srSkN(hr.sck)})`) : '-')
+    + meSchRow('담임', hr ? U.esc(`${srNm(hr)} 선생님 (${tcTN(hr)})`) : '-')
     + (sc.pr && tcLive(s, sc, sc.pr[0]) ? meSchRow('교장', U.esc(srNm(s.w.P[sc.pr[0]]))) : '')
     + meSchRow('장학금', h[3] ? `${h[3] === 2 ? '전액' : '반액'}${g === 1 ? ' (입학 장학금)' : ''}` : '없음')
     + meSchRow('졸업', `${h[2] + 3}년 2월`)
@@ -1460,7 +1460,7 @@ function panel_school() {
     const L = meSchTeachL(s, sc, k).sort((a, b) => tpTeach(b, k) - tpTeach(a, k));
     if (!L.length) continue;
     const st = k === 'study' ? L.filter(r => r === hr || sc.dh && sc.dh[h[1]] && sc.dh[h[1]][0] === r.id) : L, show = st.length ? st : L.slice(0, 1); // 학업은 한 명만 (담임이 학업 선생님이면 담임을 — 켄고 검수)
-    for (const r of show) { tn++; c2 += `<div class="sch-te"><span class="k">${U.esc(srSkN(k))}</span><b>${U.esc(srNm(r))}${k === 'study' && L.length > 1 ? ` 외 ${L.length - 1}명` : ''}</b>${r === hr ? '<span class="hr">담임</span>' : ''}${sc.dh && sc.dh[h[1]] && sc.dh[h[1]][0] === r.id ? '<span class="hr">학과장</span>' : ''}<small>${calY(s) - r.by}세</small><span class="st">${meSchStar(tpTeach(r, k))}</span></div>`; }
+    for (const r of show) { tn++; c2 += `<div class="sch-te"><span class="k">${U.esc(tcSM(k))}</span><b>${U.esc(srNm(r))}${k === 'study' ? ` (${tcTN(r)})${L.length > 1 ? ` 외 ${L.length - 1}명` : ''}` : ''}</b>${r === hr ? '<span class="hr">담임</span>' : ''}${sc.dh && sc.dh[h[1]] && sc.dh[h[1]][0] === r.id ? '<span class="hr">학과장</span>' : ''}<small>${calY(s) - r.by}세</small><span class="st">${meSchStar(tpTeach(r, k))}</span></div>`; }
   }
   if (!tn) c2 += `<p class="hint">선생님 기록이 없다.</p>`;
   c2 += `</div>`;
