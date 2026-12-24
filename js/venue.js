@@ -128,7 +128,7 @@ function vnShow(s, id, nm, sold, cap, nid) {
 }
 
 // ── 업계 가수의 단독 공연 (달마다 — game.js, 자기 난수로) ──
-// 실제로 있는 그룹 · 밴드 · 솔로가 자기 팬 수에 맞는 크기에서 공연을 연다. 올 사람 · 비용 · 관객은 플레이어와 같은 식 (크기는 vnBestT). 돈은 세계 회사의 '행사 · 광고 · 콘서트' 몫에 이미 들어 있어 (worldco.js) 다시 더하지 않는다
+// 실제로 있는 그룹 · 밴드 · 솔로가 (앨범을 낸 뒤부터) 자기 팬 수에 맞는 크기에서 공연을 연다. 올 사람 · 비용 · 관객은 플레이어와 같은 식 (크기는 vnBestT). 돈은 세계 회사의 '행사 · 광고 · 콘서트' 몫에 이미 들어 있어 (worldco.js) 다시 더하지 않는다
 // VN_W 분야 → [어느 표, 팬 하한, 몇 달에 한 번, 표값]
 const VN_W = { idolg: ['cc', 30e4, 12, 121000], band: ['so', 1500, 12, 0], solo: ['so', 3e4, 24, 77000] };
 function vnWMonth(s) {
@@ -136,7 +136,7 @@ function vnWMonth(s) {
   const mt = vnMt(s);
   npcSeeded(`${s.w.id}:vnm:${mt}`, () => {
     for (const n of s.npc.L) {
-      const W = VN_W[n.f]; if (!W || n.ph === 'rest' || !(n.fans >= W[1]) || (mt + idSeed(n.id)) % W[2]) continue;
+      const W = VN_W[n.f]; if (!W || n.ph === 'rest' || !(n.disc && n.disc.length) || !(n.fans >= W[1]) || (mt + idSeed(n.id)) % W[2]) continue;
       const P = 0.6 + (n.pop || 0) / 100 * 0.8, T = W[0] === 'cc' ? CC_VENUE : SOLO_VENUE, k = W[0] === 'cc' ? CC_SHOWS : 1;
       const dm = n.f === 'idolg' ? n.fans * 0.05 : n.f === 'band' ? n.fans * bandLiveRate(n.fans) * P : n.fans * SOLO_LIVE_RATE * P;
       const B = vnBestT(s, W[0], dm, i => W[3] || BAND_TICKET[i]); if (!B) continue; const [v, id] = B;
@@ -159,7 +159,7 @@ function vnListHTML(s) {
 function vnHTML(s, id) {
   const r = s.w && s.w.vn && s.w.vn[id]; if (!r) return `<p class="empty">기록이 없어요.</p>`; const V = vnT(vnK(id));
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🎪</span><div><div class="pi-name">${U.esc(vnN(id))}</div><div class="pi-sub">${U.esc(`${V.n} · ${srRg(r[0])}`)}</div></div></div>`
-    + infoTable([['좌석', `${V.seat.toLocaleString()}석`], ['연 해', `${r[1]}년`]].concat(r[2] ? [['문 닫은 해', `${r[2]}년`]] : []));
+    + infoTable([['좌석', `${V.seat.toLocaleString()}석`], ['연 해', `${r[1]}년`]].concat(typeof schHlOf === 'function' && schHlOf(s, id).length ? [['빌려 쓰는 학교', schHlOf(s, id).map(sc => sc.n).join(' · ')]] : []).concat(r[2] ? [['문 닫은 해', `${r[2]}년`]] : []));
   const L = (r[3] || []).slice().reverse();
   if (L.length) h += srSec('최근 공연', L.length) + `<div class="pbn-list">${L.map(e => { const n = e[4] && npcOn(s) ? s.npc.L.find(z => z.id === e[4]) : null, t = `${vnWhen(e[0])}${e[2] != null ? ` · ${vnSold(e[2], e[3], id)}` : ''}`; return `<${n ? `button type="button" data-srn="${U.esc(n.id)}"` : 'div'} class="pbn"><span class="pav sr-ic">🎤</span><span class="pbn-b"><b>${U.esc(e[1])}</b><span class="pbn-s">${U.esc(t)}</span></span>${n ? '<span class="pbn-go">보기 ›</span>' : ''}</${n ? 'button' : 'div'}>`; }).join('')}</div>`;
   return h + `</div>`;

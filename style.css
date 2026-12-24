@@ -2094,6 +2094,7 @@ span.rw-b.s.on { cursor: default; }
 .hsa-dh { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .hsa-dh b { font-size: var(--fs-4); }
 .hsa-chips, .hsa-co { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sch-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .hsa-chip { background: #f6f7f9; border-radius: 999px; padding: 3px 10px; font-size: var(--fs-1); font-weight: 700; }
 .hsa-chip i { font-style: normal; color: var(--muted); font-weight: 600; margin-right: 4px; }
 table.hsa-t { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }

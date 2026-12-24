@@ -2419,6 +2419,7 @@ function wYear(s) {
   wTeamSk(s, NB);
   wArc(s, y);
   if (typeof vnYear === 'function') vnYear(s, y); // v424: 세계의 공연장 (venue.js — 자기 난수로)
+  if (typeof schHlY === 'function') schHlY(s); // v425: 학교가 빌린 공연장이 문을 닫았으면 다른 곳으로 (schrm.js)
 }
 // v298: 업계에서 활동하는 가수 (아이돌 그룹 · 솔로 · 밴드 · 싱어송라이터 — 실제 특기를 아는 가벼운 기록: 풀에서 데뷔한 사람)는 해마다 자란다 (열두 달)
 //   내 회사 · 레이블에서 돌아간 사람은 진짜 사람이라 아직 자라지 않는다 (14-10 — 진짜 사람의 한 해와 함께)

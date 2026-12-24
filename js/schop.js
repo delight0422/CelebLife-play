@@ -5,13 +5,13 @@
 //   bk 최근 yr년 [해 (셈한 2월), 학비, 나라 지원금, 법인이 넣은 돈, 월급 · 수당, 장학금, 시설 유지, 운영비, 시설 보수, 학생 수, 일한 사람 수, 끝난 뒤 학교 돈, 끝난 뒤 법인 돈]
 //   세계 칸 s.w.my 돈을 셈한 해
 // 이사장은 자리를 맡은 사람 (npc.js r.ps = [해, 자리 이름, 'biz', 'sch', 학교 id]) — 다른 세계 일에 뽑히지 않고 보관함에도 가지 않는다. 성향은 세계 회사 대표와 같은 여덟 가지 (worldco.js wcoTdOf)
-// SCH_MO: fee 학비 (한 해 — 등급마다. 학생 · 부모 쪽에는 지금처럼 액수가 없다) · gv 나라 지원금 [기본, 월급의 몫 (학비가 있는 학교), (없는 학교), 학생 한 명 (없는 학교)] · up 시설 유지 (학생 자리 하나 — 시설 단계마다) · op 운영비 [기본, 학생 한 명]
+// SCH_MO: fee 학비 (한 해 — 등급마다. 학생 · 부모 쪽에는 지금처럼 액수가 없다) · gv 나라 지원금 [기본, 월급의 몫 (학비가 있는 학교), (없는 학교), 학생 한 명 (없는 학교)] · op 운영비 [기본, 학생 한 명]
 //   fd 처음 법인 돈 (처음 등급마다) · s0 처음 학교 돈 (한 해 지출의 몇 배) · r 법인 돈의 운용 수익 (물가를 뺀 값) · cap 법인 돈이 한 해 지출의 이만큼을 넘으면 수익을 모두 학교에 · ok 바닥에서 벗어나는 돈 (한 해 지출의 몇 배) · yr 남기는 해
 //   w 재정 형편 문턱 (학교 돈 + 법인 돈이 한 해 지출의 몇 배) [이 아래 빠듯함, 이 위 넉넉함]
-//   td 성향마다 [운용 수익에서 학교에 넣는 몫, 학교 돈을 쌓아 두는 배수 — 넘는 돈은 시설 보수에 (v425부터 교실)]
+//   td 성향마다 [운용 수익에서 학교에 넣는 몫, 학교 돈을 쌓아 두는 배수 — 넘는 돈은 시설 보수에 (교실을 올리는 것은 v428부터)]
 //   지원금을 월급의 몫으로 둔 까닭: 선생님이 나이 들수록 호봉이 올라 월급만 40%쯤 움직인다 — 학생 수로만 받으면 학생이 그대로여도 적자가 났다 (v422 세계 60년 × 3을 재어 성향 여덟 가지 × 200년에서 바닥나는 학교가 없게). 다시 맞추기는 v437 앞 · 14-11
 const SCH_MO = {
-  fee: [0, 500, 520, 560], gv: [15000, 0.65, 1, 260], up: [0, 28, 37, 55], op: [10000, 120],
+  fee: [0, 500, 520, 560], gv: [15000, 0.65, 1, 260], op: [10000, 120],
   fd: [0, 200000, 400000, 800000], s0: 0.6, r: 0.03, cap: 4, ok: 0.1, yr: 20, w: [3.4, 5.2],
   td: { tr: [0.8, 1], st: [0.9, 0.6], lo: [0.5, 1.6], ag: [1, 0.4], ql: [0.9, 0.6], td: [0.9, 0.5], sf: [0.6, 1.5], lg: [0.8, 1] }, td0: [0.8, 1],
 };
@@ -48,11 +48,11 @@ function schMoStu(s, ys) {
 function schMoFlow(s, sc, ys, q) {
   const T = SCH_MO, f = !!SCH_TY[sc.ty].fee, p = schPayY(s, sc, ys), one = f ? T.fee[schTier(sc)] : 0, o = { n: q[0], tn: p.n, pay: p.b + p.a };
   o.fee = q[0] * one; o.gv = Math.round(T.gv[0] + p.b * T.gv[f ? 1 : 2] + (f ? 0 : q[0] * T.gv[3]));
-  o.sj = Math.round(f ? q[2] * one + q[1] * one / 2 : (q[1] + q[2]) * SCH_SJ.won); o.up = sc.sz * 3 * (T.up[sc.fc] || 0); o.op = T.op[0] + q[0] * T.op[1];
+  o.sj = Math.round(f ? q[2] * one + q[1] * one / 2 : (q[1] + q[2]) * SCH_SJ.won); o.up = schUp(s, sc); /* v425: 건물 · 교실 · 대관 (schrm.js) */ o.op = T.op[0] + q[0] * T.op[1];
   o.inc = o.fee + o.gv; o.ex = o.pay + o.sj + o.up + o.op; return o;
 }
 // 처음 돈 (새 세계 · 하던 저장)
-function schMoStart(s, sc, N) { const y = schYr(s), o = schMoFlow(s, sc, y, N[sc.id] || [0, 0, 0]); sc.mo = [Math.round(o.ex * SCH_MO.s0), SCH_MO.fd[sc.fc] || 0, o.ex]; }
+function schMoStart(s, sc, N) { const y = schYr(s), o = schMoFlow(s, sc, y, N[sc.id] || [0, 0, 0]); sc.mo = [Math.round(o.ex * SCH_MO.s0), SCH_MO.fd[sc.t] || 0, o.ex]; }
 // 2월 (졸업 · 명성 뒤 — 못 했으면 3월): 지난 학년도의 돈. 학교가 생긴 지 열두 달이 안 된 해는 세지 않는다 (명성과 같게)
 function schMoY(s) {
   const y = calY(s); if (s.w.fs != null && y * 12 + calM(s) - s.w.fs < 12) return;
@@ -150,6 +150,9 @@ function schOwRe(s, sc) { const W = SCH_OWP[schOwTd(s, sc)]; return W ? W[7] : 0
 
 // 처음 이사장과 돈 (새 세계 — schEnsure의 끝 · 하던 저장 — 불러올 때와 달마다, 칸이 없는 학교만). 자기 난수로 (다른 일의 난수 차례를 밀지 않게)
 function schOpEnsure(s) {
-  if (!schOn(s) || !s.w.sf || !s.w.tcv) return; const L = Object.values(s.w.S).filter(sc => !sc.mo || !sc.ow); if (!L.length) return;
+  if (!schOn(s)) return;
+  //   v425: 하던 저장의 교실 · 대관 (schrm.js — 화면과 수업이 늘 읽으므로 아래 기다림보다 먼저)
+  const Q = Object.values(s.w.S).filter(sc => !sc.rm); for (const sc of Q) { sc.rm = schRmStart(sc); delete sc.fc; } if (Q.length) schHlY(s);
+  if (!s.w.sf || !s.w.tcv) return; const L = Object.values(s.w.S).filter(sc => !sc.mo || !sc.ow); if (!L.length) return;
   npcSeeded(`${s.w.id}:sow0:${s.t}`, () => { const N = schMoStu(s, schYr(s)); for (const sc of L) { if (!sc.ow) { if (sc.mo) schOwNext(s, sc, calY(s)); else schOwFirst(s, sc); } if (!sc.mo) schMoStart(s, sc, N); } });
 }

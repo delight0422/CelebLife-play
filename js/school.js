@@ -13,7 +13,7 @@
 //   v305 (졸업 · 진로 · 학교 명성): 2월에 3학년이 졸업하며 진로를 정하고 (schGrad · schCareer — hs[9] 진로 · hs[10] 졸업 수석, 학교 gn · gd), 해마다 학교 명성이 같은 종류 안에서 실적 차례로 오르내린다 (schFmY — 학교 yp · fa)
 // s.w.S[학교 id]: { id, n 이름, ty 종류(SCH_TY), t 처음 등급(1 하위 · 2 중위 · 3 상위), rg 지역(REGIONS id), ft 특색 특기(그 과목 선생님이 한 명 더), fd 특색 학과(없으면 없음 — v301: 정원 1.5배, schSeats),
 //   pa 제휴 회사 자리 (회사 이름이 아니라 자리 — 인생마다 회사 이름이 다시 뽑히고 문을 닫으면 그 자리에 새 회사가 생긴다: 'ag:기획사 id' · 'prod:영상 제작사 차례(video.js PROD_COS)' · 'ani:애니 제작사 차례(anime.js ANIME_COS)'),
-//   fm 명성 0~100 (등급은 명성으로 — schTier), fc 시설 1 기본 · 2 좋은 · 3 최고급, cs 한 반 인원, sz 학년마다 뽑는 인원, y0 세운 해, T { 과목(특기): [선생님 번호, …] } }
+//   fm 명성 0~100 (등급은 명성으로 — schTier), rm 교실 · hl 빌린 공연장 (v425 — schrm.js. 예전의 시설 한 칸 fc는 없앴다), cs 한 반 인원, sz 학년마다 뽑는 인원, y0 세운 해, T { 과목(특기): [선생님 번호, …] } }
 //   선생님은 세계의 사람(s.w.P)이다: sct 일하는 학교 id · sck 가르치는 과목 · scy 그 학교에서 일하기 시작한 해
 //     그만두면 지난 일(th — 트레이너 · 학원 강사와 같은 줄)에 [시작한 해, 끝난 해, 학교 이름, 과목, 학교 id]
 //   v304: sj 장학금 규모 (0 없음 · 1 낮음 · 2 보통 · 3 높음 · 4 매우 높음 — 없으면 기본값 schSj) · au [[해, 길 (0 교내 오디션 · 1 대회 · 2 공연 · 3 시험 캐스팅 · 4 기획사 오디션), 기획사 id, 번호, 그때 회사 이름]] 기획사 연습생이 된 재학생 (최근 20년)
@@ -61,16 +61,17 @@ const SCH0 = [
   ['f2', '해윰외고', 'fl', 2, 'metro', ['jp'], 'jf', [], 57, 28],
   ['f3', '차오름외고', 'fl', 1, 'city', ['en'], null, [], 33, 17],
 ];
-// 등급(1 하위 · 2 중위 · 3 상위)마다: fc 시설 · cs 한 반 인원 · sz 학년마다 뽑는 인원 (사용자 2026-12-07 '크게')
+// 등급(1 하위 · 2 중위 · 3 상위)마다: cs 한 반 인원 · sz 학년마다 뽑는 인원 (사용자 2026-12-07 '크게')
 //   tier: 명성 → 등급 문턱 (중위 · 상위) · ta: 선생님이 일하는 나이 [처음, 정년 — 우리나라 교사 정년 62살] · th: 새로 데려올 수 있는 나이 끝 (5년은 일하게)
 //   ts: 처음 세계의 선생님이 그 학교에서 일한 햇수 끝 (그 안에서 고르게 — 지난 일이 비지 않게)
-const SCH = { fc: [0, 1, 2, 3], cs: [0, 30, 25, 20], sz: [0, 60, 90, 120], tier: [42, 67], ta: [25, 62], th: 57, ts: 20 };
+const SCH = { cs: [0, 30, 25, 20], sz: [0, 60, 90, 120], tier: [42, 67], ta: [25, 62], th: 57, ts: 20 };
 function schOn(s) { return !!(wOn(s) && s.w.S); }
 // 명성으로 보는 등급 (선생님을 데려올 때 실력 — 같은 크기의 기획사 트레이너와 같게, company.js coStaffL)
 function schTier(sc) { return sc.fm >= SCH.tier[1] ? 3 : sc.fm >= SCH.tier[0] ? 2 : 1; }
 function schMake(o, y) {
-  const [id, n, ty, t, rg, ft, fd, pa, fm, ya] = o, sc = { id, n, ty, t, rg, ft: ft.slice(), pa: pa.slice(), fm, fc: SCH.fc[t], cs: SCH.cs[t], sz: SCH.sz[t], y0: y - ya, T: {} };
+  const [id, n, ty, t, rg, ft, fd, pa, fm, ya] = o, sc = { id, n, ty, t, rg, ft: ft.slice(), pa: pa.slice(), fm, cs: SCH.cs[t], sz: SCH.sz[t], y0: y - ya, T: {} };
   if (fd) sc.fd = fd;
+  sc.rm = schRmStart(sc); // v425 (schrm.js)
   return sc;
 }
 // v423: 그 학교가 연 학과 (sc.od — 학과 id 목록. 없으면 그 종류의 학과 모두). 학과를 읽는 곳은 모두 이것으로 — 학교 종류 전체를 보는 곳 (SCH_D · teacher.js tcKs · npc.js wJobScK)만 SCH_TY를 바로 본다
@@ -90,6 +91,7 @@ function schEnsure(s) {
   const y = calY(s), S = {};
   for (const o of SCH0) S[o[0]] = schMake(o, y);
   s.w.S = S; s.w.fs = calY(s) * 12 + calM(s);
+  schHlY(s); // v425: 아트홀이 없는 학교가 빌릴 곳 (schrm.js)
   s.w.pa0 = 0; // v355: 새 세계 — 제휴는 회사 기록이 생기면 처음부터 새 규칙으로 짝짓는다 (schPaEnsure — 그때까지 SCH0 그대로)
   schTeachY(s, y, true);
   s.w.tf = 1;
@@ -521,7 +523,7 @@ function schStuN(s) { let n = 0; schEach(s, r => { const g = schGr(s, r); if (g 
 //     등급마다 평균일 때 (v300 처음 세계 선생님 하위 29.3 · 중위 42.2 · 상위 55.4): 하위 1.5 × 1 × 1 = 1.5 (일반 학원) · 중위 1.572 × 1.05 × 1.03 ≈ 1.70 · 상위 1.672 × 1.1 × 1.06 ≈ 1.95 (명문 학원)
 //     선생님 실력 20이면 1.464 · 70이면 1.814 (일직선이었으면 1.439 · 1.768)
 //     상한 레벨도 같은 곡선으로 선생님만큼 — 하위 평균 65 (일반 학원) · 상위 평균 78 (명문 학원)
-//   SCH_LS: t 선생님 실력 기준 [하위, 상위] · mt 그때 선생님 몫 · f 시설(1 기본 · 2 좋은 · 3 최고급) 몫 · c 반이 30명보다 한 명 작을 때마다 더하는 몫 · x 상한 레벨 [하위, 상위] · mr 배율 끝 [아래, 위] · xr 상한 끝
+//   SCH_LS: t 선생님 실력 기준 [하위, 상위] · mt 그때 선생님 몫 · f 교실 수준(1 기본 · 2 고급 · 3 최고급) 몫 — v425부터 그 특기를 배우는 교실들의 수준으로 (schrm.js schRmF) · c 반이 30명보다 한 명 작을 때마다 더하는 몫 · x 상한 레벨 [하위, 상위] · mr 배율 끝 [아래, 위] · xr 상한 끝
 //     cl: 수업 시간 — 학과 특기를 수업으로 배우는 양 (스스로 연습하는 양 tpBase의 몇 배 — 연습하지 않는 특기는 schLesson, 연습하는 특기는 학원에 더해 schLesM (v307), 14-11 손잡이)
 const SCH_LS = { t: [29.3, 55.4], mt: [1.5, 1.672], f: [1, 1, 1.05, 1.1], c: 0.006, x: [65, 78], mr: [1.2, 2.2], xr: [55, 85], cl: 0.5 };
 // 선생님 실력 T(가르치는 실력 평균) → 두 기준점 사이 자리 (하위 기준 0 · 상위 기준 1, (T/100)²로 볼록하게 — 기준 밖도 같은 곡선)
@@ -539,7 +541,7 @@ function schLm(s, sc, k) {
   let o = [1, 0];
   if (v != null) {
     const f = schLsF(v);
-    const mt = SCH_LS.mt[0] + f * (SCH_LS.mt[1] - SCH_LS.mt[0]), mf = SCH_LS.f[sc.fc] || 1, mc = 1 + Math.max(0, 30 - sc.cs) * SCH_LS.c;
+    const mt = SCH_LS.mt[0] + f * (SCH_LS.mt[1] - SCH_LS.mt[0]), mf = schRmF(s, sc, k), mc = 1 + Math.max(0, 30 - sc.cs) * SCH_LS.c;
     o = [U.clamp(mt * mf * mc, SCH_LS.mr[0], SCH_LS.mr[1]), U.clamp(SCH_LS.x[0] + f * (SCH_LS.x[1] - SCH_LS.x[0]), SCH_LS.xr[0], SCH_LS.xr[1])];
   }
   return (c.M[key] = o);
@@ -1345,7 +1347,7 @@ function panel_hsapp() {
       const T = schTeachers(s, sel), tv = [];
       for (const k in T) for (const x of T[k]) tv.push(tpTeach(x, k));
       const ta = tv.length ? tv.reduce((p, q) => p + q, 0) / tv.length : 0, ad = sel.ad || {};
-      const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', SR_FC[sel.fc]], ['한 반', `${sel.cs}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]]];
+      const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', schFcT(sel)], ['한 반', `${sel.cs}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]]];
       if (meSchUp(s, sel)) chips.push(['학비', '형편 밖']); // v355: 설명 글은 백과사전에만
       const rows = schDpL(sel).map(d => {
         const x = meSchP(s, sel, d, r), q = ad[d.id], st = schSeats(sel, d), i = wi(sel.id, d.id);
@@ -1358,6 +1360,7 @@ function panel_hsapp() {
       det = `<div class="hsa-d"><div class="hsa-dh"><span class="pav big sr-ic">🏫</span><div><b>${U.esc(sel.n)}</b><div class="hsa-sub" style="margin:0">${U.esc(`${SCH_TY[sel.ty].n} · ${SR_TIER[schTier(sel)]} · ${srRg(sel.rg)} · ${sel.y0}년에 세움`)}</div></div></div>`
         + `<div class="hsa-chips">${chips.map(([k, v]) => `<span class="hsa-chip"><i>${k}</i>${U.esc(String(v))}</span>`).join('')}</div>`
         + `<table class="hsa-t"><tr><th>학과</th><th>정원</th><th>지난 입시</th><th>빨리 느는 특기</th><th>내 합격 가능성</th><th></th></tr>${rows}</table>`
+        + `<div class="sec-h">교실 <span class="n">${sel.rm.length}</span></div>` + schRmChips(s, sel) // v425 (schrm.js)
         //   v355: 제휴 회사 수 / 한도 ('5 · 11월 교내 오디션'은 교내 오디션이 열리는 학교만 — v361)
         + (schPaLim(sel) ? `<div class="sec-h">제휴 회사 <span class="n">${schPaAud(sel) ? '5 · 11월 교내 오디션 · ' : ''}${cos.length} / ${schPaLim(sel)}</span></div>` + (cos.length ? `<div class="hsa-co">${cos.map(c => `<span class="hsa-chip"><i>🏢</i>${U.esc(c.n)}${c.con ? ` · ${U.esc(c.con)}` : ''}</span>`).join('')}</div>` : '') : '')
         + `<div class="sec-h">학생 <span class="n">${St[1].length + St[2].length + St[3].length}명</span></div><div class="hsa-chips"><span class="hsa-chip"><i>누적 졸업생</i>${sel.gn || 0}명</span>${gd ? `<span class="hsa-chip"><i>${gd[0]}년 졸업생</i>${gd[1]}명</span>` : ''}<span class="hsa-chip"><i>연습생이 된 재학생</i>${(sel.au || []).length}명</span></div></div>`;
@@ -1455,6 +1458,7 @@ function panel_school() {
     + (sc.pr && tcLive(s, sc, sc.pr[0]) ? meSchRow('교장', U.esc(srNm(s.w.P[sc.pr[0]]))) : '')
     + meSchRow('장학금', h[3] ? `${h[3] === 2 ? '전액' : '반액'}${g === 1 ? ' (입학 장학금)' : ''}` : '없음')
     + meSchRow('졸업', `${h[2] + 3}년 2월`)
+    + meSchRow('시설', U.esc(schFcT(sc))) // v425 (schrm.js)
     + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => { const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }).filter(Boolean).join(' · ') || '없음')) : '') // v355
     + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다')
     + meSchRow('장래희망', `${U.esc(guideWishes(s).map((id, i) => `${i + 1}. ${guideNm(id)}`).join(' · ') || '없음')} <button type="button" class="btn sm ghost" data-gwopen="job">${guideWishes(s).length ? '바꾸기' : '정하기'}</button>`); // v365
@@ -1472,7 +1476,7 @@ function panel_school() {
     for (const r of show) { tn++; c2 += `<div class="sch-te"><span class="k">${U.esc(tcSM(k))}</span><b>${U.esc(srNm(r))}${k === 'study' ? ` (${tcTN(r)})${L.length > 1 ? ` 외 ${L.length - 1}명` : ''}` : ''}</b>${r === hr ? '<span class="hr">담임</span>' : ''}${sc.dh && sc.dh[h[1]] && sc.dh[h[1]][0] === r.id ? '<span class="hr">학과장</span>' : ''}<small>${calY(s) - r.by}세</small><span class="st">${meSchStar(tpTeach(r, k))}</span></div>`; }
   }
   if (!tn) c2 += `<p class="hint">선생님 기록이 없다.</p>`;
-  c2 += `</div>`;
+  c2 = `<div class="sch-col">${c2}</div><div class="sch-box"><h4>🚪 교실 <span class="n">${sc.rm.length}</span></h4>${schRmChips(s, sc)}</div></div>`; // v425 (schrm.js)
   // ③ 같은 반
   const St = schStudents(s, sc)[g] || [], cl = St.filter(r => r.hs[1] === h[1] && r.hs[4] === h[4] && r !== p);
   cl.sort((a, b) => { const ta = meSchTop(a, 1)[0], tb = meSchTop(b, 1)[0]; return (tb ? meSchLv(b, tb) : 0) - (ta ? meSchLv(a, ta) : 0); });
