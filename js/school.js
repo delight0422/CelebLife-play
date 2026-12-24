@@ -1649,14 +1649,15 @@ E({
   tbl(s, d) {
     const o = schAudPk(s, d);
     if (!o) return { cols: [], rows: [] };
-    const ys = schYr(s), V = {}, vw = sid => V[sid] || (V[sid] = schAudV(o.p.s[sid][0], o.p.s[sid][1])), n = {}, ks = ['vocal', 'rap', 'dance', 'variety'];
+    const ys = schYr(s), MP = schAudMP(s, o.M), V = {}, vw = sid => V[sid] || (V[sid] = schAudV(o.p.s[sid][0], o.p.s[sid][1])), n = {}, ks = ['vocal', 'rap', 'dance', 'variety'];
     const cols = [['n', '이름'], ['g', '성별'], ['a', '나이'], ['sc', '학교'], ['gr', '학년'], ['dp', '학과']].concat(ks.map(k => [k, SKILLS[k].n, 1]), [['lk', '외모'], ['st', '스타성'], ['aw', '기록']]);
     const rows = o.R.map(r => {
       const sid = o.p.f[r.id], sc = s.w.S[sid], v = vw(sid), x = schAudX(s, r), gr = ys - r.hs[2] + 1, dn = SCH_D[r.hs[1]] ? SCH_D[r.hs[1]].d.n : '-', aw = (r.aw || []).slice().sort((a, b) => a % 10 - b % 10 || b - a);
       n[sid] = (n[sid] || 0) + 1;
       const c = { n: [x.name, x.name + soulTag(x)], g: [gNn(x), gNn(x)], a: [pAge(s, x), `${pAge(s, x)}세`], sc: [sc.n, sc.n], gr: [gr, `${gr}학년`], dp: [dn, dn], lk: coCellTal(x.tal.looks), st: coCellG(grade5(v, x.tal.star, 'pot')), aw: [aw.length ? 10 - aw[0] % 10 : 0, aw.length ? srAwLine(aw[0]) + (aw.length > 1 ? ` 외 ${aw.length - 1}` : '') : '-'] };
       for (const k of ks) { const l = coCellLv(v, x, k, false); potPair(c, k, l[0], l[1], potTok(v, x, k, false, v.E < SCH_AU.unk)); }
-      return { k: r.id, tab: sid, on: (o.p.pick || []).includes(r.id), cells: c };
+      const by = MP.find(z => z.id === o.p.s[sid][0]);
+      return { k: r.id, tab: sid, by: by ? [by.n] : [], on: (o.p.pick || []).includes(r.id), cells: c };
     });
     const tabs = [['', `전체 ${rows.length}`]].concat(Object.keys(o.p.s).filter(sid => n[sid]).map(sid => [sid, `${s.w.S[sid].n} ${n[sid]}`]));
     return { cols, rows, sort: ['a', 1], flt: true, tabs, cnt: { n: '선택', max: o.free, u: '명' } };

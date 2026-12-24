@@ -321,9 +321,9 @@ E({
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['now', '지금 자리'], ['sk', '실력'], ['sal', '바라는 월급'], ['kn', '아는 사이']]), '직접 만난다'); },
   ch(s, d) {
     const Q = s => sfB(s).q.find(q => q.i === d.i), q = Q(s), y = calY(s); if (!q) return [{ t: '확인', f: () => '' }]; const hn = hfNm(s, d.h);
-    return d.L.map(z => { const r = s.w.P[z.id], a = y - r.by, x = hfKn(s, z.id), w = sfNow(s, z); return { row: { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [w, w], sk: z.r, sal: [z.want, fmtWon(z.want)], kn: x ? [x.aff, relWord(x)] : [-1, '-'] }, t: `${josa(r.n, '을를')} 직접 만난다`, h: `${w} · 실력 ${z.r[1]} · 월급 ${fmtWon(z.want)}`, f: s => { const q = Q(s); if (!q) return ''; q.h = s.me; q.wd = 1; q.n = 0; fireEvent(s, 'hf_meet', { i: q.i, L: [z] }); return `${hn}의 ${hfQn(q)} 의뢰를 직접 맡았다.`; } }; })
+    return d.L.map(z => { const r = s.w.P[z.id], a = y - r.by, x = hfKn(s, z.id), w = sfNow(s, z); return { wid: z.id, row: { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [w, w], sk: z.r, sal: [z.want, fmtWon(z.want)], kn: x ? [x.aff, relWord(x)] : [-1, '-'] }, t: `${josa(r.n, '을를')} 직접 만난다`, h: `${w} · 실력 ${z.r[1]} · 월급 ${fmtWon(z.want)}`, f: s => { const q = Q(s); if (!q) return ''; q.h = s.me; q.wd = 1; q.n = 0; fireEvent(s, 'hf_meet', { i: q.i, L: [z] }); return `${hn}의 ${hfQn(q)} 의뢰를 직접 맡았다.`; } }; })
       .concat([{ t: `${hn}에게 맡긴다`, f: s => { const q = Q(s); if (!q) return ''; for (const z of d.L) if (sfZOk(s, z) && hfTry(s, q, z, d.h) && sfTake(s, q, z)) { sfDrop(s, q); return `${josa(hn, '이가')} ${josa(hfNm(s, z.id), '을를')} ${josa(hfQn(q), '으로')} 옮겼다.${hfRepT(hfRep(s, 'rev'))}`; } return `${josa(hn, '이가')} 후보를 만났지만 거절당했다.`; } },
-        { t: '돌려보낸다', f: s => { const q = Q(s); return q ? `${hn}에게 ${hfQn(q)} 후보를 다시 찾게 했다.` : ''; } }]);
+        { t: '돌려보낸다', no: 1, f: s => { const q = Q(s); return q ? `${hn}에게 ${hfQn(q)} 후보를 다시 찾게 했다.` : ''; } }]);
   },
 });
 

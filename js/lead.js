@@ -1192,7 +1192,7 @@ E({
     (t.hireCd = t.hireCd || {})[`hd:${d.f}`] = s.t + DV.cd;
   },
   text: (s, d) => { const x = dvHd(s, coT(s), d.f, d.id); return `「${coFName(coT(s), d.f)}」 ${d.n} 본부장 자리에 ${d.ids.length}명이 지원했다.${x ? `\n\n지금 본부장: ${x.name} (${dvHdLine(s, x)}). 새로 뽑으면 하던 팀으로 돌아간다.` : ''}`; },
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['past', '지난 일'], ['biz', '사업', 1], ['pers', '설득', 1], ['sal', '월급']]), '이 사람을 뽑는다'); },
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['past', '지난 일'], ['biz', '사업', 1], ['pers', '설득', 1], ['sal', '월급']]), '채용', coHw(s, d.f, `${d.n} 본부장 후보`, ['biz', 'pers'])); },
   ch: (s, d) => d.ids.map(id => s.people[id]).filter(x => x && x.co).map(x => {
     const sal = Math.round(x.co.sal * DV.sal / 1e4) * 1e4, c = pplCells(s, x, null, ['biz', 'pers'], true); for (const k of ['biz', 'pers']) potPair(c, k, c[k][0], c[k][1], coStPot(x, k));
     return { pid: x.id, row: Object.assign(c, { past: [d.past[x.id], d.past[x.id]], sal: [sal, fmtWon(sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: `${d.past[x.id]} · 사업 ${has(x, 'biz') ? lvi(x, 'biz') : '-'} · 설득 ${has(x, 'pers') ? lvi(x, 'pers') : '-'} · 월급 ${fmtWon(sal)}`, f: s => {
@@ -1200,7 +1200,7 @@ E({
       coWHired(s, x); delete x.co.old; Object.assign(x.co, { role: 'staff', since: s.t, f: d.f }); t.staff.push(x.id); dvHdSet(s, t, d.f, D, x); rvC(s, x); coTmSync(s, t, d.f);
       return `${D.n} 본부장으로 ${josa(x.name, '을를')} 뽑았다. 월급 ${fmtWon(x.co.sal)}.`;
     } };
-  }).concat([{ t: '뽑지 않는다', f: s => { dvHireOff(s, d, null); return ''; } }]),
+  }).concat([{ t: '뽑지 않는다', no: 1, f: s => { dvHireOff(s, d, null); return ''; } }]),
 });
 // 안 뽑은 지원자: 이미 만난 사람은 하던 직업 이름으로 돌려놓는다
 function dvHireOff(s, d, id) { coClean(s, d.ids, id ? [id] : []); for (const k in d.j0 || {}) if (k !== id && s.people[k]) s.people[k].job = d.j0[k]; }

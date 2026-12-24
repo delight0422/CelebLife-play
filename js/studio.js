@@ -349,7 +349,7 @@ E({
       } };
     });
     if (has(me(s), 'direct')) C.push({ t: `내가 연출한다 — 연출 ${lvi(me(s), 'direct')}`, h: '촬영하는 동안 스트레스가 쌓인다', f: s => { Object.assign(P, { dir: "me", dirFee: 0 }); coNext(s, d, 'co_vdir', 'co_vcast', { P }); return `${josa(`「${P.title}」`, "은는")} 내가 직접 연출하기로 했다.`; } });
-    return C.concat(coBackCh(d), [{ t: '그만둔다', f: () => '작품 기획을 접었다.' }]);
+    return C.concat(coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
 
@@ -1089,7 +1089,7 @@ E({
       } };
     });
     if (has(p, 'direct')) C.push({ t: `내가 감독한다 — 연출 ${lvi(p, 'direct')}${has(p, 'art') ? ` · 그림 ${lvi(p, 'art')}` : ''}`, h: '작화하는 동안 스트레스가 쌓인다', f: s => { Object.assign(P, { dir: 'me', dirFee: 0 }); coNext(s, d, 'co_adir', 'co_akey', { P }); return `${josa(`「${P.title}」`, '은는')} 내가 직접 감독하기로 했다.`; } });
-    return C.concat(coBackCh(d), [{ t: '그만둔다', f: () => '애니 기획을 접었다.' }]);
+    return C.concat(coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '애니 기획을 접었다.' }]);
   },
 });
 
@@ -1127,7 +1127,7 @@ E({
     }).concat(yk ? [{ t: '젊은 작화감독을 쓴다', h: `${yk.name} · 계약금 ${fmtWon(nf)} · 꼭 해 준다`, f: s => {
       Object.assign(P, { key: yk.id, keyFee: nf }); coNext(s, d, 'co_akey', 'co_ateam', { P });
       return `${josa(yk.name, '이가')} 「${P.title}」 작화감독을 맡기로 했다.`;
-    } }] : [], coBackCh(d), [{ t: '그만둔다', f: () => '애니 기획을 접었다.' }]);
+    } }] : [], coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '애니 기획을 접었다.' }]);
   },
 });
 E({

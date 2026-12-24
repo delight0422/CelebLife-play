@@ -388,16 +388,16 @@ E({
   cond: s => coOn(s),
   init(s, d) { const t = coT(s); d.L = d.L.filter(z => sfZOk(s, z)); d.skip = !d.L.length || !sfMeNeed(s, t, d.q) || !sfIs(s, d.q.f); if (!d.L.length) addLog(s, `${d.q.nm} 후보가 그 사이 모두 자리를 정했다.`, 'career'); },
   text: (s, d) => `「${sfFirmN(d.q.f)}」가 「${coFName(coT(s), d.q.cf)}」 ${d.q.nm} 자리에 후보 ${d.L.length}명을 추천했다.`,
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['now', '지금 자리']], sfKs(d.q).map(k => [k, SKILLS[k].n, 1]), [['sal', '바라는 월급'], ['fee', '수수료']]), d.q.job === 'ceo' ? '이 사람과 계약 이야기를 한다' : '이 사람을 뽑는다'); },
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['now', '지금 자리']], sfKs(d.q).map(k => [k, SKILLS[k].n, 1]), [['sal', '바라는 월급'], ['fee', '수수료']]), d.q.job === 'ceo' ? '계약 이야기' : '채용', coHw(s, d.q.cf, `${d.q.nm} 후보`, sfKs(d.q))); },
   ch: (s, d) => d.L.filter(z => s.w.P[z.id]).map(z => {
     const r = s.w.P[z.id], q = d.q, fee = sfZFee(q, z.want), a = calY(s) - r.by, row = { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [sfNow(s, z), sfNow(s, z)], sal: [z.want, fmtWon(z.want)], fee: [fee, fee ? fmtWon(fee) : '-'] };
     for (const k of sfKs(q)) { const c = r.sk && r.sk[k] ? sfSeen(z, k, r.sk[k][0], d.w) : [-1, '-']; potPair(row, k, c[0], c[1], sfPot(s, q, r, k)); }
-    return { row, t: `${r.n} (${r.g} · ${a}세)`, h: coM(coT(s), q.cf) < fee ? '자본금이 모자란다' : `${sfNow(s, z)} · 월급 ${fmtWon(z.want)}`, ok: s => sfZOk(s, z) && coM(coT(s), q.cf) >= fee, f: s => {
+    return { wid: z.id, row, t: `${r.n} (${r.g} · ${a}세)`, h: coM(coT(s), q.cf) < fee ? '자본금이 모자란다' : `${sfNow(s, z)} · 월급 ${fmtWon(z.want)}`, ok: s => sfZOk(s, z) && coM(coT(s), q.cf) >= fee, f: s => {
       const t = coT(s); if (q.job === 'ceo') { fireEvent(s, 'co_ceo_deal', { f: q.cf, id: z.id, sf: { q, z } }); return ''; }
       if (q.job !== 'hd' && coHireFull(s, t, q.cf, q.job)) { fireEvent(s, 'sf_out', { q, z }); return ''; }
       return sfMeHire(s, q, z);
     } };
-  }).concat([{ t: '모두 거절한다', f: s => `「${sfFirmN(d.q.f)}」의 ${d.q.nm} 후보를 모두 거절했다.` }]),
+  }).concat([{ t: '모두 거절한다', no: 1, f: s => `「${sfFirmN(d.q.f)}」의 ${d.q.nm} 후보를 모두 거절했다.` }]),
 });
 // 방이 꽉 찼다: 누구를 내보내나 (company.js co_tr_out과 같은 뜻)
 E({
@@ -405,9 +405,9 @@ E({
   cond: s => coOn(s),
   init(s, d) { d.skip = !sfZOk(s, d.z) || !coStaff(s, d.q.job, d.q.cf).length; },
   text: (s, d) => `「${coFName(coT(s), d.q.cf)}」 ${CO_JOBS[d.q.job]} 방이 꽉 찼다. ${josa(s.w.P[d.z.id].n, '을를')} 뽑으려면 한 명을 내보내야 한다.`,
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), coOutCols(d.q.job, d.q.cf), '이 사람을 내보낸다'); },
-  ch: (s, d) => coStaff(s, d.q.job, d.q.cf).map(x => { const jn = x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job]; return { pid: x.id, row: coOutRow(s, x, d.q.job, d.q.cf), t: `${jn} ${x.name}`, h: coStaffLine(x), f: s => { if (!sfZOk(s, d.z)) return '후보가 그 사이 다른 회사로 갔다.'; const rm = x.co.rm, r = coFire(s, x, 1); return `${sfMeHire(s, d.q, d.z, rm)} ${r}`; } }; })
-    .concat([{ t: '뽑지 않는다', f: () => '' }]),
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), coOutCols(d.q.job, d.q.cf), '내보내기', coHw(s, d.q.cf, '누구를 내보낼까?')); },
+  ch: (s, d) => coStaff(s, d.q.job, d.q.cf).map(x => { const jn = x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job]; return { pid: x.id, by: coByKs(s, d.q.job === 'trainer' ? [teachSk(x.co.k), 'edu'] : coJobKs(d.q.job, null, d.q.cf)), row: coOutRow(s, x, d.q.job, d.q.cf), t: `${jn} ${x.name}`, h: coStaffLine(x), f: s => { if (!sfZOk(s, d.z)) return '후보가 그 사이 다른 회사로 갔다.'; const rm = x.co.rm, r = coFire(s, x, 1); return `${sfMeHire(s, d.q, d.z, rm)} ${r}`; } }; })
+    .concat([{ t: '뽑지 않는다', no: 1, f: () => '' }]),
 });
 // CEO가 맡은 회사 · 군 복무 중: 창 없이 가장 나은 사람으로 (방이 없거나 자본금이 모자라면 그만둔다)
 function sfMeAuto(s, t, d) {

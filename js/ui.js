@@ -16,9 +16,10 @@ function evCol(html) { return html.replace(/\u0005([^\u0007]*)\u0007/g, '<span c
 function rich(t) { return potH(evCol(nl(t).replace(/\u0001([^\u0002]*)\u0002/g, '<s class="was">$1</s>').replace(/\u0003([^\u0004]*)\u0004/g, '<b class="now">$1</b>'))).replace(/\[새 특기: ([^\]<]+)\]/g, '<span class="res-new">🌱 새 특기 · $1</span>'); }
 // v190: 별 (work.js potSpec 'p' · '?'): 별 수 p = 잠재력 (우리 회사 사람들과 견줌). v417: 노란 별만 (사용자 — 흰 별 · 다른 색 없음)
 //   v418: '?' = 정보가 부족하다 · '?0' = 스카우트한 사람의 수준이 너무 낮다 (글로 보인다). 예전 기록에 남은 표시 'cp' · 'fp' · 'fab' · '?f'도 읽는다 (맨 끝 숫자가 별 수)
+const POT_WHY = { '?': '정보가 부족하다', '?0': '스카우트한 사람의 수준이 너무 낮다' };
 function potBars(g) {
   g = String(g || ''); if (!/^(\?[0-5]?|[0-5]?[1-5]|[1-5]{3})$/.test(g)) return '';
-  if (g[0] === '?') return `<span class="potv unk">${g === '?0' ? '스카우트한 사람의 수준이 너무 낮다' : '정보가 부족하다'}</span>`;
+  if (g[0] === '?') return `<span class="potv unk">${POT_WHY[g === '?0' ? g : '?']}</span>`;
   const p = +g[g.length - 1];
   return `<span class="potv" role="img" aria-label="잠재력 별 ${p}개">${'<i>★</i>'.repeat(p)}</span>`;
 }
@@ -1388,7 +1389,9 @@ function showEventRaw() {
   // 공개 뒤 반응: 결과 글 아래에 라이브온 배너 (12-3)
   if (ev.plio) { let pl = null; try { pl = ev.plio(s, d); } catch (e) { } const bn = pl ? plioBtnHTML(pl) : ''; if (bn) h += `<div class="pf-row">${bn}</div>`; }
   let T = null; if (ev.tbl) { try { T = ev.tbl(s, d); } catch (e) { console.error('표 오류', s.pending.id, e); T = null; } }
-  if (ev.form) {
+  const HW = hwOn(s, T); // v419: 사람을 고르는 표는 지원자 창으로
+  if (HW) h = hwHTML(s, ev, d, T, mCat, mTi, hx);
+  else if (ev.form) {
     // type 'check': 체크 칸 한 줄 (오디션 지원자·그룹 멤버 고르기). 나머지는 글자 적는 칸. 표(tbl)가 있으면 체크 줄은 표로 간다
     h += formFieldsHTML(ev.form(s, d).filter(f => !(T && f.type === 'check') && !f.after));
     if (T) h += evTblHTML(T, true);
@@ -1411,10 +1414,10 @@ function showEventRaw() {
   const kidId = ev.kid ? ev.kid(s, d) : null, kid = kidId && s.people[kidId];
   // 특기를 고르거나 처음 배우는 사건: 내 프로필(재능·타고난 것)을 바로 볼 수 있는 버튼 (고를 게 하나뿐인 사건에는 없다)
   const myProf = !kid && !ev.form && isSkillEv(ev) && evChoices(s).length >= 2;
-  h += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div>${kid ? `<button class="btn sm" data-kid="${kid.id}">👶 ${U.esc(kid.name)} 재능</button>` : myProf ? `<button class="btn sm" data-myprof>👤 내 프로필</button>` : ''}</div>`;
+  if (!HW) h += `<div class="m-foot"><div class="m-stats">${statLine(s)}</div>${kid ? `<button class="btn sm" data-kid="${kid.id}">👶 ${U.esc(kid.name)} 재능</button>` : myProf ? `<button class="btn sm" data-myprof>👤 내 프로필</button>` : ''}</div>`;
   // v173: 결과 기사는 넓은 창 (사진 옆에 본문, 댓글은 옆으로 늘어선다)
   const nw = !!ev.news && h.includes('<article class="news">');
-  $('#mcard').className = 'mcard' + (T || ev.wide ? ' wide' : '') + (nw ? ' nw-wide' : '') + (ev.card ? ' ' + ev.card : '') + (cw ? ' g2w cw' : '');
+  $('#mcard').className = HW ? 'mcard hw-card' : 'mcard' + (T || ev.wide ? ' wide' : '') + (nw ? ' nw-wide' : '') + (ev.card ? ' ' + ev.card : '') + (cw ? ' g2w cw' : '');
   $('#mcard').innerHTML = h;
   $('#modal').classList.remove('hidden');
   // 결과 기사: 처음 뜰 때 성과를 토스트 줄에 넣어 둔다. 줄 서 있는 창을 모두 넘긴 뒤에 '「제목」 결과' 줄부터 차례로 뜬다 (v175 · v229). 기사 사진 속 캐릭터를 칠한다
@@ -1490,21 +1493,54 @@ function tblSelHTML(col, o) { return `<select class="tbl-sel" data-k="${o.k}" da
 // v417: 현재 (숫자 — 바탕색은 높낮이) · 잠재력 (노란 별)
 function lvQ(v) { return v >= 70 ? 4 : v >= 50 ? 3 : v >= 30 ? 2 : 1; }
 function tblPairHTML(c, p) { return `<td class="pc">${c[0] >= 0 ? `<b class="lvq q${lvQ(c[0])}">${U.esc(String(c[1]))}</b>` : '-'}</td><td class="pp">${p ? potH(U.esc(String(p[1]))) : '-'}</td>`; }
+// ───── v419: 지원자 창 (새 화면) ─────
+// 줄이 모두 사람인 표 (T.rows의 pid · k)는 왼쪽 표 · 오른쪽에 지금 보고 있는 사람 · 아래 왼쪽 빨강 (닫기) · 오른쪽 초록 (결정)
+//   T.hw = { tag 회사 종류, t 제목, by 별을 매긴 사람 ['이름 · 스카우트 44', …], cos 옷 }. 없으면 사건의 제목 · 글
+//   거절하는 선택지는 사건 정의에 no: 1 (글로 짐작하지 않는다) — 없으면 가운데 단추
+const HW_FACE = 60, HW_Q = 20; // 이보다 많으면 얼굴을 안 그린다 · 찾기 칸이 나오는 줄 수
+//   wd: 아직 만난 적 없는 세계 사람 (서치펌 · 헤드헌터 후보) · 연습생 풀의 학생 (교내 연합 오디션)
+function hwP(s, r) { if (!r) return null; if (r._p !== undefined) return r._p; const id = r.pid || r.wid || r.k, x = s.people[id]; if (x) return r._p = x; const w = s.w && s.w.P && s.w.P[id] || s.tp && s.tp.L && s.tp.L.find(q => q.id === id); return r._p = w && w.n ? { id, name: w.n, g: w.g, by: w.by, wd: 1 } : null; }
+function hwOn(s, T) { return !!(T && T.rows.length && T.rows.every(r => hwP(s, r))); }
+function hwHTML(s, ev, d, T, cat, ti, hx) {
+  const form = !!ev.form, H = T.hw || {}, F = form ? ev.form(s, d) : [], C = form ? [] : evChoices(s), btn = (c, i, k) => { const ok = !c.ok || c.ok(s); return `<button type="button" class="hw-bt ${k}" data-choice="${i}"${ok ? '' : ' disabled'}>${U.esc(c.t)}${c.h ? `<small>${U.esc(c.h)}</small>` : ''}</button>`; };
+  T._hw = 1; if (!form) { T.cols = T.cols.filter(c => c[0] !== 'g' && c[0] !== 'a'); for (const r of T.rows) { const x = hwP(s, r); r.cells.a = r.cells.a || [pAge(s, x), `${pAge(s, x)}세`]; r.cells.g = r.cells.g || [gNn(x), gNn(x)]; } } // 나이 · 성별은 이름 칸 안에 (머리의 작은 '나이' · '성별'을 눌러 줄 세우기)
+  //   잠재력이 안 보이는 까닭은 칸마다 되풀이하지 않고 별을 매긴 사람 자리에 한 번만 (칸에는 '?')
+  //   별을 매긴 사람 · 까닭은 보고 있는 줄의 것 (r._by — hwBy). 창 글 (지금 있는 트레이너 등)에 든 까닭도 거기로
+  const cut = (t, W) => String(t).replace(/(?: · )?\u0005(\?0?)[0-5]?\u0006/g, (m, g) => { W.add(POT_WHY[g]); return ''; }), W0 = new Set(), tx0 = hx ? '' : cut(ev.text(s, d) || '', W0);
+  for (const r of T.rows) { const W = new Set(W0); for (const k in r.cells) { const c = r.cells[k]; if (typeof c[1] !== 'string' || !c[1].includes('\u0005?')) continue; const t = cut(c[1], W); r.cells[k] = [c[0], k.endsWith('*') ? '?' : t].concat(c.slice(2)); } r._by = (r.by || H.by || []).concat([...W]); }
+  UI.hwT = 0; const tb = evTblHTML(T, form);
+  const tx = hx || rich(tx0), R = (T.rest || []).map(i => [C[i], i]).filter(x => x[0]), FB = form && ev.fbtn ? ev.fbtn(s, d) || [] : [];
+  const no = form ? (ev.cancel ? `<button type="button" class="hw-bt no" data-cancel>${U.esc(ev.cancelT ? ev.cancelT(s, d) : '닫기')}</button>` : '') : R.filter(x => x[0].no).map(x => btn(x[0], x[1], 'no')).join('');
+  const go = form ? `<button type="button" class="hw-bt go" data-submit>${U.esc(ev.submitT ? ev.submitT(s, d) : '확인')}</button>` : `<button type="button" class="hw-bt go" data-tgo${T.rows[UI.hwI].ok === false ? ' disabled' : ` data-choice="${T.rows[UI.hwI].ci}"`}>${U.esc(T.go || '결정')}</button>`;
+  const mid = FB.map((b, i) => `<button type="button" class="hw-bt md" data-fbtn="${i}"${b.ok === false ? ' disabled' : ''}>${U.esc(b.t)}${b.h ? `<small>${U.esc(b.h)}</small>` : ''}</button>`).join('') + R.filter(x => !x[0].no).map(x => btn(x[0], x[1], 'md')).join('') + '<button type="button" class="hw-bt md" data-min>창 내리기</button>';
+  return `<div class="hw${form ? '' : ' one'}${T.rows.length < 5 && !form ? ' few' : ''}${T.cols.filter(c => c[2]).length > 3 ? ' many' : ''}"><div class="hw-l">${tx ? `<div class="hw-tx">${tx}</div>` : ''}${formFieldsHTML(F.filter(f => f.type !== 'check' && !f.after))}${tb}${formFieldsHTML(F.filter(f => f.after))}${form && ev.sum ? '<div class="form-sum" id="form-sum"></div>' : ''}</div><div class="hw-s"><div class="hw-hd"><div>${H.tag || cat ? `<span class="hw-tag">${H.tag ? U.esc(H.tag) : cat}</span>` : ''}<b>${H.t ? U.esc(H.t) : ti}</b></div><div id="hw-by">${hwBy(T)}</div></div><div id="hw-p">${hwSide(s, T)}</div></div></div><div class="hw-b">${no}<span class="hw-m">${mid}</span>${go}</div>${form ? '<div class="why" id="form-err"></div>' : ''}`;
+}
+function hwBy(T) { const r = T.rows[UI.hwI]; return ((r && r._by) || []).map(t => `<small>${U.esc(t)}</small>`).join(''); }
+function hwChar(s, x, T) { return typeof nxChar === 'function' ? nxChar(s, x, T.hw && T.hw.cos ? { cos: T.hw.cos } : {}) : ''; }
+// 오른쪽: 지금 보고 있는 사람 (이름 · 성별 · 나이 · 월급)
+function hwSide(s, T) {
+  const r = T.rows[UI.hwI], x = hwP(s, r); if (!x) return '';
+  const c = r.cells.sal || r.cells.ask, m = T.cols.find(q => q[0] === (r.cells.sal ? 'sal' : 'ask'));
+  return `<span class="hw-ch">${hwChar(s, x, T)}</span><div class="hw-nb"><b>${U.esc(x.name)}</b><span>${gNn(x)} · ${pAge(s, x)}세${c && m && c[1] ? ` · ${U.esc(m[1])} ${U.esc(String(c[1]))}` : ''}</span>${x.wd ? '' : `<button type="button" data-pinfo="${x.id}">정보</button>`}</div>`;
+}
+function hwPick(i) { const T = UI.tblT, el = $('#hw-p'); if (!el || !T || !T._hw || !T.rows[i]) return; UI.hwI = i; UI.hwT = 1; el.innerHTML = hwSide(S, T); const eb = $('#hw-by'); if (eb) eb.innerHTML = hwBy(T); document.querySelectorAll('#ev-tbl tr.now').forEach(x => x.classList.remove('now')); const tr = document.querySelector(`#ev-tbl tr[data-ti="${i}"]`); if (tr) tr.classList.add('now'); g2PaintIn('#hw-p'); }
 function evTblHTML(T, form) {
   UI.tblT = T; UI.tblS = null; UI.tblRk = T.rank ? T.rows.filter(r => r.on).map(r => r.k) : null;
   // 처음 정렬 (v134): 오디션은 나이, 타이틀곡은 완성도. 줄 번호(data-ti)는 그대로 두고 그리는 순서만 바꾼다
   const ord = T.rows.map((r, i) => i);
   if (T.sort) { const [sk, sd] = T.sort, val = i => { const c = T.rows[i].cells[sk]; return c ? c[0] : 0; }; ord.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * sd; }); UI.tblS = { k: sk, dir: sd }; }
+  const hw = !!T._hw, nk = T.cols.some(c => c[0] === 'n') ? 'n' : T.cols[0][0]; if (hw) { const i0 = ord.find(i => T.rows[i].ok !== false && (!form || T.rows[i].on)), i1 = ord.find(i => T.rows[i].ok !== false); UI.hwI = i0 != null ? i0 : i1 != null ? i1 : ord[0]; }
+  const face = hw && ord.length <= HW_FACE, hwN = (r, w) => { const x = hwP(S, r); return `<span class="hw-n">${face ? `<span class="hw-f">${hwChar(S, x, T)}</span>` : ''}<span>${w}${T.cols.some(c => c[0] === 'a') ? '' : ` <small>${pAge(S, x)}세 · ${gNn(x)}</small>`}</span></span>`; };
   //   v417: 특기 칸은 둘로 (칸 머리의 셋째 값 1 — work.js potPair): 특기 이름 아래에 '현재 | 잠재력', 따로 눌러 줄을 세운다
   const pr = T.cols.some(c => c[2]), rs = pr ? ' rowspan="2"' : '', th1 = (k, n, a) => `<th data-tsort="${k}"${a || ''}${T.sort && T.sort[0] === k ? ' class="on"' : ''}>${U.esc(n)}<i>${T.sort && T.sort[0] === k ? (T.sort[1] > 0 ? ' ▲' : ' ▼') : ''}</i></th>`;
-  const th = T.cols.map(([k, n, two]) => two ? `<th colspan="2" class="pr">${U.esc(n)}</th>` : th1(k, n, rs)).join(''), th2 = pr ? `<tr>${T.cols.filter(c => c[2]).map(([k]) => th1(k, '현재') + th1(k + '*', '잠재력')).join('')}</tr>` : '';
-  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"${r.ro ? ' checked' : ''}></td>` : ''}` + T.cols.map(([k, , two], j) => { const c = r.cells[k] || ['', '']; if (two) return tblPairHTML(c, r.cells[k + '*']); return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${c[2] ? tblSelHTML(k, c[2]) : potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && r.ov ? `<span class="trb">${U.esc(r.ov)}</span>` : ''}${j === 0 && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
+  const th = T.cols.map(([k, n, two]) => two ? `<th colspan="2" class="pr">${U.esc(n)}</th>` : hw && !form && k === nk ? th1(k, n, rs).replace('</th>', `<span class="hw-sub"><span data-tsort="a">나이<i></i></span><span data-tsort="g">성별<i></i></span></span></th>`) : th1(k, n, rs)).join(''), th2 = pr ? `<tr>${T.cols.filter(c => c[2]).map(([k]) => th1(k, '현재') + th1(k + '*', '잠재력')).join('')}</tr>` : '';
+  const tr = ord.map(i => [T.rows[i], i]).map(([r, i]) => `<tr data-ti="${i}" class="${r.ok === false ? 'off' : ''}${form && r.on ? ' sel' : ''}${r.rec ? ' rec' : ''}${hw && i === UI.hwI ? ' now' : ''}"${form ? '' : ` data-trow="${r.ci}"`}><td class="tc">${form ? `<input type="checkbox" data-k="${r.k}" ${r.on ? 'checked' : ''}${r.ok === false ? ' disabled' : ''}>` : '<span class="tdot"></span>'}</td>${form && T.radio ? `<td class="tc"><input type="radio" name="tbl-r" data-k="${T.radio.k}" value="${r.k}"${r.ro ? ' checked' : ''}></td>` : ''}` + T.cols.map(([k, , two], j) => { const c = r.cells[k] || ['', '']; if (two) return tblPairHTML(c, r.cells[k + '*']); return `<td${typeof c[0] === 'number' ? ' class="num"' : ''}${T.rank === k ? ' data-rk' : ''}>${c[2] ? tblSelHTML(k, c[2]) : hw && k === nk ? hwN(r, potH(U.esc(String(c[1])))) : potH(U.esc(String(c[1])))}${j === 0 && r.tr ? TR_BADGE : ''}${j === 0 && r.sig ? SIG_BADGE : ''}${j === 0 && r.rec && !r.cells.rec ? `<span class="trb rec">${U.esc(r.rec)}</span>` : ''}${j === 0 && r.ov ? `<span class="trb">${U.esc(r.ov)}</span>` : ''}${j === 0 && !hw && S && S.people[r.pid || r.k] ? `<button type="button" class="pi-btn" data-pinfo="${r.pid || r.k}">정보</button>` : ''}</td>`; }).join('') + `</tr>`).join('');
   // 추천 묶음 (v132): 버튼을 누르면 그 줄들만 체크된다 (트레이너가 권하는 데뷔 멤버 등)
   const pre = form && T.presets && T.presets.length ? `<div class="tbl-pre">${T.presets.map((p, i) => `<button type="button" class="btn sm rec" data-tpre="${i}">${U.esc(p.n)}</button>`).join('')}</div>` : '';
   //   v361: 학교마다 탭 (T.tabs — [[열쇠, 이름]], 줄의 r.tab) · 표는 하나 (체크 · 정렬 · 고른 수가 그대로)
   UI.tblTab = ''; UI.tblF = {};
   const tabs = T.tabs && T.tabs.length > 1 ? `<div class="seg tbl-tabs">${T.tabs.map(([k, n], i) => `<button type="button" class="ap-tab${i ? '' : ' on'}" data-ttab="${U.esc(k)}">${U.esc(n)}</button>`).join('')}</div>` : '';
-  return pre + tabs + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}${form && T.flt ? tblFltHTML(T) : '<input class="search" id="tbl-q" placeholder="찾기">'}</div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc"${rs}>${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc"${rs}>${U.esc(T.radio.n)}</th>` : ''}${th}</tr>${th2}</thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
+  return pre + tabs + `<div class="tbl-tools">${form && T.rank ? `<input type="hidden" data-k="_rk" id="tbl-rk" value="${U.esc((UI.tblRk || []).join(','))}">` : ''}${form && T.cnt ? `<span class="tbl-cnt" id="tbl-cnt"></span>` : ''}${form && T.flt ? tblFltHTML(T) : hw && T.rows.length <= HW_Q ? '' : '<input class="search" id="tbl-q" placeholder="찾기">'}</div><div class="tbl-wrap"><table class="ev-tbl" id="ev-tbl"><thead><tr><th class="tc"${rs}>${form ? T.ckN || (T.radio ? '실을 곡' : '') : ''}</th>${form && T.radio ? `<th class="tc"${rs}>${U.esc(T.radio.n)}</th>` : ''}${th}</tr>${th2}</thead><tbody>${tr}</tbody></table></div>` + (form && T.clear ? `<div class="tbl-foot"><button type="button" class="btn sm" data-tall>전체 선택</button><button type="button" class="btn sm" data-tclear>전체 해제</button></div>` : '');
 }
 function evTblSort(k) {
   const T = UI.tblT, tb = $('#ev-tbl tbody');
@@ -1513,7 +1549,7 @@ function evTblSort(k) {
   const num = rows.some(r => typeof val(r) === 'number'), dir = UI.tblS && UI.tblS.k === k ? -UI.tblS.dir : (num ? -1 : 1);
   UI.tblS = { k, dir };
   rows.sort((a, b) => { const x = val(a), y = val(b); return (num ? (+x || 0) - (+y || 0) : String(x).localeCompare(String(y), 'ko')) * dir; }).forEach(r => tb.appendChild(r));
-  document.querySelectorAll('#ev-tbl th[data-tsort]').forEach(h => { h.classList.toggle('on', h.dataset.tsort === k); h.querySelector('i').textContent = h.dataset.tsort === k ? (dir > 0 ? ' ▲' : ' ▼') : ''; });
+  document.querySelectorAll('#ev-tbl thead [data-tsort]').forEach(h => { h.classList.toggle('on', h.dataset.tsort === k); h.querySelector('i').textContent = h.dataset.tsort === k ? (dir > 0 ? ' ▲' : ' ▼') : ''; });
 }
 // v361: 오디션 표 거르기 (사용자: "오디션에 필터링 기능 좀 만들어줘. 성별(남녀)/외모,스타성(xx 이상) 정도만" · 찾기 칸은 뺌 — "이름으로 검색할 일이 없을 거 같은데")
 //   보이는 단계 (칸의 정렬 값 — 외모 coCellTal · 스타성 coCellG 0~4)로만 거른다 (숨은 값으로 거르지 않는다). 줄을 숨기기만 해서 체크는 그대로
@@ -4000,11 +4036,12 @@ document.addEventListener('click', e => {
   // v209: 전체 선택 (찾기로 가린 줄은 빼고)
   if (e.target.closest('[data-tall]')) { document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { if (tr.style.display === 'none' || tr.hidden) return; const cb = tr.querySelector('input[type=checkbox]'); if (cb && !cb.disabled) { cb.checked = true; tr.classList.add('sel'); } }); formSum(); return; }
   if (e.target.closest('[data-tclear]')) { document.querySelectorAll('#ev-tbl tbody tr').forEach(tr => { const cb = tr.querySelector('input[type=checkbox]'); if (cb && !cb.disabled) { cb.checked = false; tr.classList.remove('sel'); } const rd = tr.querySelector('input[type=radio]'); if (rd) rd.checked = false; }); formSum(); return; }
-  const th0 = e.target.closest('#ev-tbl th[data-tsort]');
+  const th0 = e.target.closest('#ev-tbl thead [data-tsort]');
   if (th0) { evTblSort(th0.dataset.tsort); return; }
   if (e.target.closest('#ev-tbl select')) return; // v383: 줄의 고르는 칸은 체크를 건드리지 않는다
   const row0 = e.target.closest('#ev-tbl tbody tr');
   if (row0) {
+    if (UI.tblT && UI.tblT._hw && (row0.querySelector('input[type=checkbox]') || !row0.classList.contains('off'))) hwPick(+row0.dataset.ti); // v419: 오른쪽에 그 사람
     if (row0.classList.contains('off')) return;
     const cb = row0.querySelector('input[type=checkbox]');
     // 타이틀 동그라미를 찍으면 그 줄도 체크된다. 체크를 풀면 동그라미도 풀린다
@@ -4273,7 +4310,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && $('#confirm').classList.contains('hidden')) {
     if (!$('#pop').classList.contains('hidden')) { e.preventDefault(); if (!e.repeat) popClose(); return; }
     // 표로 고르는 창 (v132): 스페이스바 = 확인 (체크하는 표) · 고른 것으로 정하기 (하나 고르는 표, 줄을 골랐을 때만)
-    if (!$('#modal').classList.contains('hidden') && !UI.res && $('#ev-tbl')) { const b = $('#mcard [data-submit]') || $('#mcard [data-tgo]:not([disabled])'); e.preventDefault(); if (b && !e.repeat && Date.now() - (UI.enterT || 0) > 400) { UI.enterT = Date.now(); b.click(); } return; }
+    if (!$('#modal').classList.contains('hidden') && !UI.res && $('#ev-tbl')) { const b = $('#mcard [data-submit]') || $('#mcard [data-tgo]:not([disabled])'); e.preventDefault(); if (b && b.dataset.tgo != null && UI.tblT && UI.tblT._hw && !UI.hwT) return; /* v419: 처음부터 골라져 있는 사람을 스페이스바로 뽑지 않게 — 줄을 눌러 고른 뒤에만 */ if (b && !e.repeat && Date.now() - (UI.enterT || 0) > 400) { UI.enterT = Date.now(); b.click(); } return; }
     if (!$('#modal').classList.contains('hidden') && !UI.res) {
       const B = $('#ev-tbl') ? [] : [...document.querySelectorAll('#mcard [data-choice]')].filter(b => b.offsetParent !== null);
       if (B.length === 1 && !B[0].disabled && !document.querySelector('#mcard input, #mcard textarea')) { e.preventDefault(); if (!e.repeat && Date.now() - (UI.enterT || 0) > 400) B[0].click(); return; }
