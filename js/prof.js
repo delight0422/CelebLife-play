@@ -25,7 +25,7 @@ const PF_DEPTS = {
   '영화영상과': { jobs: ['director', 'writer', 'editor'], sk: ['direct', 'edit'], debut: '영화감독' },
   '애니메이션·만화과': { jobs: ['animator', 'adir', 'webtoon', 'illust'], sk: ['art', 'direct'], debut: '웹툰 작가' },
   '문예창작과': { jobs: ['webnovel'], sk: ['script', 'lyric'], debut: '웹소설 작가' },
-  '엔터테인먼트경영과': { jobs: ['agency'], sk: ['biz', 'scout'], debut: '기획사 직원' },
+  '엔터테인먼트경영과': { jobs: ['agency'], sk: ['biz', 'scout'], debut: '기획사 스태프' },
 };
 function pfDeptOfJob(id) { for (const d in PF_DEPTS) if (PF_DEPTS[d].jobs.includes(id)) return d; return ''; }
 function pfDeptSk(s, d) { const p = me(s), D = PF_DEPTS[d] || PF_DEPTS['실용음악과'], v = D.sk.map(k => skOrTal(p, k)); return D.best ? Math.max(0, ...v) : v.reduce((a, x) => a + x, 0) / v.length; }

@@ -1426,6 +1426,19 @@ kbd { display: inline-block; font-family: ui-monospace, 'SF Mono', Consolas, 'Co
 .err-tip.out { opacity: 0; transform: translateY(-6px); }
 @keyframes errIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
+/* v417: 특기마다 두 칸 — 현재 (숫자, 바탕색은 높낮이) · 잠재력 (노란 별) */
+.ev-tbl thead { position: sticky; top: 0; z-index: 2; }
+.ev-tbl thead th { position: static; }
+.ev-tbl th.pr { cursor: default; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.ev-tbl th.pr:hover { color: var(--ink2); }
+.ev-tbl thead tr + tr th { padding: 3px var(--sp-2) var(--sp-1); font-size: var(--fs-1); }
+.ev-tbl thead tr + tr th:nth-child(odd), .ev-tbl td.pc { border-left: 1px solid var(--line); }
+.ev-tbl td.pp + td:not(.pc) { border-left: 1px solid var(--line); }
+.ev-tbl thead tr + tr th:last-child { border-right: 1px solid var(--line); }
+.ev-tbl td.pp { min-width: 76px; padding-left: var(--sp-1); }
+.ev-tbl td.pp .potv { margin-left: 0; }
+.lvq { display: inline-block; min-width: 34px; padding: 2px 6px; border-radius: 4px; text-align: center; color: #3b3331; background: #ddd3c8; font-variant-numeric: tabular-nums; }
+.lvq.q2 { background: #b9bde0; } .lvq.q3 { background: #7bd699; } .lvq.q4 { background: #f3b64c; }
 /* 표에서 고른 수 (v177): 표 위 왼쪽에 '고른 멤버 7/9명'. 모자라거나 넘치면 빨강 */
 .tbl-cnt { flex: none; font-weight: 700; font-size: var(--fs-3); padding: 4px 12px; border-radius: 999px; background: #efeafd; color: var(--violet-d, #5a3fc0); }
 .tbl-cnt b { font-size: 1.15em; }
@@ -1576,17 +1589,10 @@ select.co-fd { appearance: auto; padding: 0 8px; min-width: 92px; cursor: pointe
 .choices:has(> .fbtn) > [data-cancel] { grid-column: 1 / -1; }
 .choices:has(> .fbtn) > .btn { margin: 0; width: 100%; }
 
-/* ───── v190: 성장성 별 (별 수 = 포텐, 색칠한 별 = 지금 채운 만큼, 흰 별 = 남은 만큼. 색은 별 수마다: 1 검정 · 2 하늘 · 3 보라 · 4 노랑 · 5 초록) ───── */
-.potv { display: inline-flex; align-items: center; gap: 0; margin-left: 5px; vertical-align: -1px; flex: 0 0 auto; line-height: 1; white-space: nowrap; }
-.potv i { font-style: normal; font-size: 13px; line-height: 1; color: #fff; -webkit-text-stroke: 0.8px #b3adc4; paint-order: stroke fill; }
-.potv i.on { -webkit-text-stroke: 0.8px rgba(0, 0, 0, .18); }
-.potv.p1 i.on { color: #26232e; }
-.potv.p2 i.on { color: #2f9be8; }
-.potv.p3 i.on { color: #8a52f0; }
-.potv.p4 i.on { color: #f2b600; }
-.potv.p5 i.on { color: #34b934; }
-.potv.unk i.on { color: #c4bfd2; -webkit-text-stroke: 0; }
-.potv b { font-size: 10px; font-weight: 700; color: #aaa5b8; margin-left: 1px; }
+/* ───── v190: 잠재력 별 (별 수 = 짐작한 잠재력. v417: 노란 별만) ───── */
+.potv { display: inline-flex; align-items: center; margin-left: 5px; vertical-align: -1px; flex: 0 0 auto; line-height: 1; white-space: nowrap; }
+.potv i { font-style: normal; font-size: 13px; line-height: 1; color: #f9b832; -webkit-text-stroke: 0.8px #a86f0c; paint-order: stroke fill; } /* v417: 노란 별만 */
+.potv.unk { font-size: 12px; font-weight: 800; color: #9b9088; }
 .pi-sk .potv { margin-left: 0; }
 /* 만든 작품 칸의 공개 예정 줄 (v181) */
 .ms.rel { color: var(--ink); }
@@ -2294,7 +2300,6 @@ button.g2-wr:hover span { text-decoration: underline; }
 :is(#mcard, #pop-card, #ccard).cw .ev-g { color: var(--pos); } :is(#mcard, #pop-card, #ccard).cw .ev-b { color: var(--neg); }
 :is(#mcard, #pop-card, #ccard).cw .scard .sc-peak, :is(#mcard, #pop-card, #ccard).cw .lv-re { color: #c9b8ff; }
 :is(#mcard, #pop-card, #ccard).cw .tbl-cnt { background: rgba(255, 255, 255, .1); color: var(--lbl); } :is(#mcard, #pop-card, #ccard).cw .tbl-cnt.bad { background: rgba(255, 143, 163, .16); color: var(--neg); }
-:is(#mcard, #pop-card, #ccard).cw .potv.p1 i.on { color: #aaa4bd; -webkit-text-stroke: 0.8px #d9d3ea; } /* 포텐 별 하나는 검정 — 어두운 창에서는 회색으로 */ :is(#mcard, #pop-card, #ccard).cw .potv.p3 i.on { color: #b896ff; } /* v370: 보라 별 셋도 밝게 */
 /* v370: 사옥 칸 (방 창)에서 뜬 작은 창 — 사람 정보 (#pop-card) · 확인 (#ccard)도 어두운 창 (ui.js g2DarkOn). 위 .cw 규칙을 함께 쓴다 */
 #pop-card.cw, #ccard.cw { --pb: rgba(27, 20, 50, .97); --pbd: rgba(255, 255, 255, .16); --tx: #fff; --sub: #ddd5f5; --dim: #cfc4ef; --lbl: #c9b8ff; --gold2: #ffd76a;
   --chipb: rgba(255, 255, 255, .1); --chipbd: rgba(255, 255, 255, .14); --pos: #5fe0b5; --neg: #ff8fa3;

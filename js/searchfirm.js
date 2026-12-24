@@ -305,7 +305,7 @@ function sfMePut(s, t, f, o, fm, lv0, mf) {
   return q;
 }
 E({
-  id: 'sf_ask', cat: '직원 뽑기', tag: 'career', title: '서치펌에 의뢰', wide: true, submitT: () => '의뢰한다',
+  id: 'sf_ask', cat: '스태프 뽑기', tag: 'career', title: '서치펌에 의뢰', wide: true, submitT: () => '의뢰한다',
   cond: s => coOn(s),
   init(s, d) { const t = coT(s); d.f = d.f || coMainF(t); d.skip = !t.f[d.f] || !!sfMeWhy(s, t, d.f) || !sfMeSeats(s, t, d.f).some(o => !o.why); },
   text: (s, d) => `「${coFName(coT(s), d.f)}」 자본금 ${fmtWon(coM(coT(s), d.f))}`,
@@ -360,6 +360,8 @@ function sfZOk(s, z) { const r = s.w.P[z.id], x = s.people[z.id]; return !!r && 
 function sfZFee(q, sal) { return q.fr ? 0 : Math.max(0, Math.round(sal * 12 * SF.fee[wcoSlot(q.f).t] / 1e5) * 1e5 - (q.dp || 0)); }
 // 실력은 서치펌이 본 폭으로 (잘 보는 서치펌일수록 좁다 — 참값은 늘 그 안에)
 function sfSeen(z, k, v, w) { v = Math.floor(v); const lo = Math.max(1, v - hashN(z.id + k + 'sf') % (w + 1)), hi = Math.min(100, lo + w); return [(lo + hi) / 2, w ? `${lo}~${hi}` : String(v)]; }
+// v417: 후보의 잠재력 별 — 뽑은 뒤 스태프 표에서 보일 별과 같은 셈 (company.js coStPot). 세계 사람 기록은 특기가 [레벨, 포텐]
+function sfPot(s, q, r, k) { const v = r.sk && r.sk[k]; return v ? coStPot({ id: r.id, sk: { [k]: { lv: v[0], pot: Math.max(v[0], v[1]) } }, co: { job: q.job === 'hd' ? 'mkt' : q.job, f: q.cf } }, k) : ''; }
 function sfKs(q) { return q.job === 'hd' ? ['biz', 'pers'] : coJobKs(q.job, q.ck, q.cf).slice(0, 3); }
 function sfNow(s, z) { const r = s.w.P[z.id], e = z.e; if (!e) return ldPast(s, r); const b = sfG(e.g); return `${wcoSlot(e.k).n} ${r.ps ? e.mem || b === 'hd' || b === 'hh' ? r.ps[1].replace(wcoSlot(e.k).n + ' ', '') : LD_GN[b] : e.mem ? trFieldN(r.tk) : LD_GN.tr}`; }
 // 다니던 회사에서 나온다 (lead.js ldGo의 앞부분과 같게)
@@ -381,15 +383,15 @@ function sfMeHire(s, q, z, rm) {
 }
 function sfMePay(s, t, q, id, sal) { const v = sfDealIn(s, q, id, sal, sfMeV(s, t, q.cf)); coOut(t, v, '서치펌 수수료', q.cf); return v ? ` 서치펌 수수료 ${fmtWon(v)}.` : ''; }
 E({
-  id: 'sf_list', cat: '직원 뽑기', tag: 'career',
+  id: 'sf_list', cat: '스태프 뽑기', tag: 'career',
   title: (s, d) => `${d.q.nm} 후보`,
   cond: s => coOn(s),
   init(s, d) { const t = coT(s); d.L = d.L.filter(z => sfZOk(s, z)); d.skip = !d.L.length || !sfMeNeed(s, t, d.q) || !sfIs(s, d.q.f); if (!d.L.length) addLog(s, `${d.q.nm} 후보가 그 사이 모두 자리를 정했다.`, 'career'); },
   text: (s, d) => `「${sfFirmN(d.q.f)}」가 「${coFName(coT(s), d.q.cf)}」 ${d.q.nm} 자리에 후보 ${d.L.length}명을 추천했다.`,
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['now', '지금 자리']], sfKs(d.q).map(k => [k, SKILLS[k].n]), [['sal', '바라는 월급'], ['fee', '수수료']]), d.q.job === 'ceo' ? '이 사람과 계약 이야기를 한다' : '이 사람을 뽑는다'); },
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['now', '지금 자리']], sfKs(d.q).map(k => [k, SKILLS[k].n, 1]), [['sal', '바라는 월급'], ['fee', '수수료']]), d.q.job === 'ceo' ? '이 사람과 계약 이야기를 한다' : '이 사람을 뽑는다'); },
   ch: (s, d) => d.L.filter(z => s.w.P[z.id]).map(z => {
     const r = s.w.P[z.id], q = d.q, fee = sfZFee(q, z.want), a = calY(s) - r.by, row = { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [sfNow(s, z), sfNow(s, z)], sal: [z.want, fmtWon(z.want)], fee: [fee, fee ? fmtWon(fee) : '-'] };
-    for (const k of sfKs(q)) row[k] = r.sk && r.sk[k] ? sfSeen(z, k, r.sk[k][0], d.w) : [-1, '-'];
+    for (const k of sfKs(q)) { const c = r.sk && r.sk[k] ? sfSeen(z, k, r.sk[k][0], d.w) : [-1, '-']; potPair(row, k, c[0], c[1], sfPot(s, q, r, k)); }
     return { row, t: `${r.n} (${r.g} · ${a}세)`, h: coM(coT(s), q.cf) < fee ? '자본금이 모자란다' : `${sfNow(s, z)} · 월급 ${fmtWon(z.want)}`, ok: s => sfZOk(s, z) && coM(coT(s), q.cf) >= fee, f: s => {
       const t = coT(s); if (q.job === 'ceo') { fireEvent(s, 'co_ceo_deal', { f: q.cf, id: z.id, sf: { q, z } }); return ''; }
       if (q.job !== 'hd' && coHireFull(s, t, q.cf, q.job)) { fireEvent(s, 'sf_out', { q, z }); return ''; }
@@ -399,12 +401,12 @@ E({
 });
 // 방이 꽉 찼다: 누구를 내보내나 (company.js co_tr_out과 같은 뜻)
 E({
-  id: 'sf_out', cat: '직원 뽑기', title: '누구를 내보낼까?', tag: 'career',
+  id: 'sf_out', cat: '스태프 뽑기', title: '누구를 내보낼까?', tag: 'career',
   cond: s => coOn(s),
   init(s, d) { d.skip = !sfZOk(s, d.z) || !coStaff(s, d.q.job, d.q.cf).length; },
   text: (s, d) => `「${coFName(coT(s), d.q.cf)}」 ${CO_JOBS[d.q.job]} 방이 꽉 찼다. ${josa(s.w.P[d.z.id].n, '을를')} 뽑으려면 한 명을 내보내야 한다.`,
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['jb', '하는 일'], ['sk', '실력'], ['sal', '월급']]), '이 사람을 내보낸다'); },
-  ch: (s, d) => coStaff(s, d.q.job, d.q.cf).map(x => { const c = pplCells(s, x, null, [], true), jn = x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job]; return { pid: x.id, row: Object.assign(c, { jb: [jn, jn], sk: [coHeadLv(x), coStaffLine(x)], sal: [x.co.sal, fmtWon(x.co.sal)] }), t: `${jn} ${x.name}`, h: coStaffLine(x), f: s => { if (!sfZOk(s, d.z)) return '후보가 그 사이 다른 회사로 갔다.'; const rm = x.co.rm, r = coFire(s, x, 1); return `${sfMeHire(s, d.q, d.z, rm)} ${r}`; } }; })
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), coOutCols(d.q.job, d.q.cf), '이 사람을 내보낸다'); },
+  ch: (s, d) => coStaff(s, d.q.job, d.q.cf).map(x => { const jn = x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job]; return { pid: x.id, row: coOutRow(s, x, d.q.job, d.q.cf), t: `${jn} ${x.name}`, h: coStaffLine(x), f: s => { if (!sfZOk(s, d.z)) return '후보가 그 사이 다른 회사로 갔다.'; const rm = x.co.rm, r = coFire(s, x, 1); return `${sfMeHire(s, d.q, d.z, rm)} ${r}`; } }; })
     .concat([{ t: '뽑지 않는다', f: () => '' }]),
 });
 // CEO가 맡은 회사 · 군 복무 중: 창 없이 가장 나은 사람으로 (방이 없거나 자본금이 모자라면 그만둔다)
@@ -429,7 +431,7 @@ function sfMeClaim(s, g) {
 }
 function sfRefund(s, t, g, v) { if (sfIs(s, g.f)) wcoPay(s.w.C[g.f], v, true); coIn(t, v, '서치펌 수수료 환불', g.cf); }
 E({
-  id: 'sf_back', cat: '직원 뽑기', title: '서치펌 보증', tag: 'career',
+  id: 'sf_back', cat: '스태프 뽑기', title: '서치펌 보증', tag: 'career',
   cond: s => coOn(s),
   init(s, d) { d.skip = !coT(s).f[d.g.cf] || !sfIs(s, d.g.f); },
   text: (s, d) => `「${sfFirmN(d.g.f)}」가 추천한 ${d.nm} ${josa(d.n, '이가')} 보증 기간 안에 회사를 떠났다.`,
@@ -483,10 +485,10 @@ function sfCeoAsk(s, t, f, job, can) { // job: 자리 열쇠 (sfMeSeats)
 }
 // 백과사전 (회사 대표 · 직원 직업마다 — ui.js)
 const SF_SD = [
-  ['서치펌', `회사의 의뢰를 받아 경력자를 찾아 주는 회사. 대표 · 본부장 · 팀장 자리와 경력 있는 직원을 찾는다. 중형 · 대형 회사일수록 자주 맡긴다. 특색마다 자주 맡는 자리가 다르고, 그 자리에서 후보를 더 잘 찾는다. 헤드헌터의 스카우트와 서치펌 평판이 높을수록 큰 회사 사람까지 찾고 실력을 정확히 본다. 설득이 높을수록 다니던 사람이 옮길 마음을 먹기 쉽다`],
-  ['의뢰와 후보 명단', `회사 창의 직원 · 본부 · CEO 탭에서 맡긴다. 회사마다 한 번에 ${SFM.n}건까지. 팀원은 1~2개월, 본부장 · CEO는 2~3개월 뒤에 명단이 온다 ('회사를 나온 경력자'가 특색인 곳은 한 달 빠르다). 옮길 마음이 있는 사람만 명단에 오른다. 다른 회사에 다니는 사람은 서치펌을 거쳐야 데려올 수 있고, 지금보다 높은 월급을 바란다. 실력은 서치펌이 본 폭으로 보인다`],
+  ['서치펌', `회사의 의뢰를 받아 경력자를 찾아 주는 회사. 대표 · 본부장 · 팀장 자리와 경력 있는 스태프를 찾는다. 중형 · 대형 회사일수록 자주 맡긴다. 특색마다 자주 맡는 자리가 다르고, 그 자리에서 후보를 더 잘 찾는다. 헤드헌터의 스카우트와 서치펌 평판이 높을수록 큰 회사 사람까지 찾고 실력을 정확히 본다. 설득이 높을수록 다니던 사람이 옮길 마음을 먹기 쉽다`],
+  ['의뢰와 후보 명단', `회사 창의 스태프 · 본부 · CEO 탭에서 맡긴다. 회사마다 한 번에 ${SFM.n}건까지. 팀원은 1~2개월, 본부장 · CEO는 2~3개월 뒤에 명단이 온다 ('회사를 나온 경력자'가 특색인 곳은 한 달 빠르다). 옮길 마음이 있는 사람만 명단에 오른다. 다른 회사에 다니는 사람은 서치펌을 거쳐야 데려올 수 있고, 지금보다 높은 월급을 바란다. 실력은 서치펌이 본 폭으로 보인다`],
   ['수수료와 보증', `뽑으면 첫 해 연봉의 몫을 낸다: 소형 ${pctN(SF.fee[1])} · 중형 ${pctN(SF.fee[2])} · 대형 ${pctN(SF.fee[3])}. 대형 서치펌이거나 CEO 자리면 맡길 때 그 ${pctN(SF.dep)}를 착수금으로 먼저 내고, 못 뽑아도 돌려받지 못한다. 소형 ${SF.grt[1]} · 중형 ${SF.grt[2]} · 대형 ${SF.grt[3]}개월 안에 그 사람이 나가거나 내보내면, 수수료의 ${pctN(SF.back)}를 돌려받거나 다시 추천받는다`],
-  ['서치펌의 접촉', '서치펌이 내 회사 직원에게 접촉하면 어느 회사가 얼마에 부르는지 알 수 없다. 월급을 올리거나 말로 붙잡을 수 있고, 실제 조건에 가깝게 올릴수록 남기 쉽다. 직원으로 일하는 사람에게는 스카우트 제의가 서치펌을 거쳐 오기도 하고, 본부장이면 다른 회사의 빈 대표 자리를 제의받기도 한다'],
+  ['서치펌의 접촉', '서치펌이 내 회사 스태프에게 접촉하면 어느 회사가 얼마에 부르는지 알 수 없다. 월급을 올리거나 말로 붙잡을 수 있고, 실제 조건에 가깝게 올릴수록 남기 쉽다. 스태프로 일하는 사람에게는 스카우트 제의가 서치펌을 거쳐 오기도 하고, 본부장이면 다른 회사의 빈 대표 자리를 제의받기도 한다'],
 ];
 // 세계 회사의 사내 프로듀서 · 편집자 (내 회사 의뢰만 — lead.js ldMems에는 없다)
 function sfXCands(s, q, V, need) {

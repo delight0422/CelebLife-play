@@ -137,7 +137,7 @@ function lbScoutWhy(s, t) {
   if (hasQ(s, 'co_lscout')) return '영입 후보를 보는 중';
   if ((t.lscoutT || 0) > s.t) return `${t.lscoutT - s.t}개월 뒤에 다시 볼 수 있다`;
   const cap = LB_ACT_CAP[coTier(t, 'label')];
-  if (lbActs(t).length >= cap) return `${coSizeN(t, 'label')}은 음악가를 ${cap}팀까지 둔다`;
+  if (lbActs(t).length >= cap) return `${coSizeN(t, 'label')}은 아티스트를 ${cap}팀까지 둔다`;
   return '';
 }
 function lbActLabel(s, a) { const P = lbActP(s, a); return `${a.type === 'band' ? `「${a.name}」` : a.name} · ${a.type === 'band' ? `밴드 ${P.length}명` : a.type === 'idol' ? '솔로 가수 (아이돌로 활동했다)' : '싱어송라이터'} · '${a.sig}'`; }
@@ -193,12 +193,12 @@ E({
       pw: coCellG(grade5(v, lbActPow(s, a), 'q', 'scout'), 'q'), st: hh ? coCellG(grade5(hh, a.star, 'pot', 'scout')) : [0, '-'], bn: [lbBonus(a.fans), fmtWon(lbBonus(a.fans))], p: [p, fmtPct(p)] } }; });
     return { cols: [['n', '이름'], ['kind', '종류'], ['c', '컨셉'], ['fans', '팬'], ['yr', '활동'], ['pw', '실력']].concat(hh ? [['st', '스타성']] : [], [['bn', '계약금'], ['p', '받아들일 가능성']]), rows };
   },
-  text: (s, d) => { const t = coT(s), hh = coHH(s, 'label'); if (!d.acts.length) return '소속 없는 음악가 가운데 지금 영입할 만한 사람을 찾지 못했다.'; return `영입 제안을 보낼 음악가를 체크하자. 레이블 몫 ${pctN(d.cut)} · 계약 ${yrs(LB_TERM)}. 계약금은 레이블이 먼저 주고, 그 음악가의 정산 몫에서 돌려받는다.\n\n${hh ? `${CO_JOBS.cast} ${hh.name} · 스카우트 ${lvi(hh, 'scout')}\n` : ''}${coPersTxt(s, 'label')}\n소속 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`; },
+  text: (s, d) => { const t = coT(s), hh = coHH(s, 'label'); if (!d.acts.length) return '소속 없는 아티스트 가운데 지금 영입할 만한 사람을 찾지 못했다.'; return `영입 제안을 보낼 아티스트를 체크하자. 레이블 몫 ${pctN(d.cut)} · 계약 ${yrs(LB_TERM)}. 계약금은 레이블이 먼저 주고, 그 아티스트의 정산 몫에서 돌려받는다.\n\n${hh ? `${CO_JOBS.cast} ${hh.name} · 스카우트 ${lvi(hh, 'scout')}\n` : ''}${coPersTxt(s, 'label')}\n소속 아티스트 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`; },
   form: (s, d) => { const t = coT(s); return d.acts.map(a => ({ k: a.id, type: 'check', label: lbActLabel(s, a), tr: a.sig === s.trend, sub: `팬 ${fmtFans(a.fans)} · 활동 ${lbActYr(a)} · 계약금 ${fmtWon(lbBonus(a.fans))} · 받아들일 가능성 ${fmtPct(lbSignP(s, t, a, d.cut))}` })); },
   cancel: (s, d) => { for (const a of (d && d.acts) || []) coClean(s, a.ids, []); return '이번엔 영입 제안을 보내지 않았다.'; },
   submit(s, d, v) {
     const t = coT(s), pick = d.acts.filter(a => v[a.id]), room = LB_ACT_CAP[coTier(t, 'label')] - lbActs(t).length, cost = pick.reduce((x, a) => x + lbBonus(a.fans), 0);
-    if (pick.length > room) return { err: `음악가는 ${Math.max(0, room)}팀까지 더 둘 수 있어요` };
+    if (pick.length > room) return { err: `아티스트는 ${Math.max(0, room)}팀까지 더 둘 수 있어요` };
     if (cost > coM(t, 'label')) return { err: `자본금이 모자라요 (계약금 ${fmtWon(cost)} · 자본금 ${fmtWon(coM(t, 'label'))})` };
     if (!pick.length) { for (const a of d.acts) coClean(s, a.ids, []); return { log: '이번엔 영입 제안을 보내지 않았다.' }; }
     t.lscoutT = s.t + LB_SCOUT_CD;
@@ -208,8 +208,8 @@ E({
       else { if (pick.includes(a)) no.push(nm(a)); coClean(s, a.ids, []); }
     }
     coPersUse(s, 'label', yes.length, no.length); // v385
-    if (yes.length && !t.lfirst) { t.lfirst = true; milestone(s, `${age(s)}세에 레이블 「${coFName(t, 'label')}」의 첫 음악가 ${josa(yes[0], '과와')} 계약했다.`); }
-    return { log: [yes.length ? `${josa(yes.join(', '), '이가')} ${josa(`「${coFName(t, 'label')}」`, '과와')} 계약했다. 음악가 탭에서 앨범 준비를 시작할 수 있다.` : '', no.length ? `${josa(no.join(', '), '은는')} 제안을 거절했다.` : ''].filter(Boolean).join(' ') };
+    if (yes.length && !t.lfirst) { t.lfirst = true; milestone(s, `${age(s)}세에 레이블 「${coFName(t, 'label')}」의 첫 아티스트 ${josa(yes[0], '과와')} 계약했다.`); }
+    return { log: [yes.length ? `${josa(yes.join(', '), '이가')} ${josa(`「${coFName(t, 'label')}」`, '과와')} 계약했다. 아티스트 탭에서 앨범 준비를 시작할 수 있다.` : '', no.length ? `${josa(no.join(', '), '은는')} 제안을 거절했다.` : ''].filter(Boolean).join(' ') };
   },
 });
 // CEO가 맡은 레이블: 받아들일 만한 후보를 자리가 남는 만큼 (꼼꼼하면 가능성 × 팬이 큰 순서로)
@@ -266,7 +266,7 @@ function lbNightActs(s, t) { const L = lbActs(t).map(g => ({ g, n: g.name, f: co
 function lbNightWhy(s, t) {
   if ((t.lnightT || 0) > s.t) return `${t.lnightT - s.t}개월 뒤에 다시 열 수 있다`;
   if (!coMk(s, 'label')) return CO_MK_NO;
-  if (lbNightActs(s, t).length < 2) return '무대에 설 음악가가 둘 이상 있어야 한다 (내 밴드 포함)';
+  if (lbNightActs(s, t).length < 2) return '무대에 설 아티스트가 둘 이상 있어야 한다 (내 밴드 포함)';
   if (coM(t, 'label') < LB_NIGHT.cost[coTier(t, 'label')]) return '자본금이 모자라다';
   return '';
 }
@@ -287,15 +287,15 @@ function lbNight0(s, t, quiet) {
   coVRepF(t, 'label', n >= 5000 ? 2 : 1);
   const tx = `${A.map(x => `「${x.n}」`).join(' · ')} — ${n.toLocaleString()}명이 왔다.`, mn = `표 매출 ${fmtWon(gross)} · 제작비 ${fmtWon(cost)}`;
   if (quiet) return `레이블 「${nm}」 합동 공연을 열었다. ${tx} ${mn}.`;
-  return showResult(s, `레이블 「${nm}」 합동 공연`, `${tx}\n\n${mn}\n${net > 0 ? '남은 돈은 무대에 선 음악가들과 나눴다. ' : ''}무대에 선 음악가들의 팬이 늘었고, 레이블 이름도 조금 더 알려졌다.`, `레이블 「${nm}」 합동 공연. ${mn}.`);
+  return showResult(s, `레이블 「${nm}」 합동 공연`, `${tx}\n\n${mn}\n${net > 0 ? '남은 돈은 무대에 선 아티스트들과 나눴다. ' : ''}무대에 선 아티스트들의 팬이 늘었고, 레이블 이름도 조금 더 알려졌다.`, `레이블 「${nm}」 합동 공연. ${mn}.`);
 }
 // 음악가 탭 맨 위의 줄 (company.js coTabGrp)
 function lbTabActs(s, t) {
   const sw = lbScoutWhy(s, t), nw = lbNightWhy(s, t), hh = coHH(s, 'label'), k = coTier(t, 'label');
   return [
-    { t: '영입 후보 보기', h: `${hh ? `${CO_JOBS.cast} ${josa(hh.name, '이가')} 찾아온다` : '내가 찾아본다'} · 레이블 몫을 고른다 (몫이 클수록 덜 받아들인다) · 음악가 ${coCapN(lbActs(t).length, LB_ACT_CAP[k], '팀')} · 3개월에 한 번`, why: sw, cls: 'act-wrap',
+    { t: '영입 후보 보기', h: `${hh ? `${CO_JOBS.cast} ${josa(hh.name, '이가')} 찾아온다` : '내가 찾아본다'} · 레이블 몫을 고른다 (몫이 클수록 덜 받아들인다) · 아티스트 ${coCapN(lbActs(t).length, LB_ACT_CAP[k], '팀')} · 3개월에 한 번`, why: sw, cls: 'act-wrap',
       opts: LB_CUTS.map(c => ({ btn: `몫 ${pctN(c)}`, on: true, ok: !sw, run: s => { fireEvent(s, 'co_lscout', { cut: c }); return ''; } })) },
-    { t: '레이블 합동 공연', h: `소속 음악가와 내 밴드가 한 무대에 선다 · ${LB_NIGHT.max[k].toLocaleString()}석 공연장 · 기본 비용 ${fmtWon(LB_NIGHT.cost[k])} · 남은 돈은 음악가들과 나눈다 · 무대에 선 음악가들의 팬 ↑ · 레이블 평판 ↑ · 1년에 한 번`, ok: !nw, why: nw, btn: '열기', run: s => lbNight(s, t) },
+    { t: '레이블 합동 공연', h: `소속 아티스트와 내 밴드가 한 무대에 선다 · ${LB_NIGHT.max[k].toLocaleString()}석 공연장 · 기본 비용 ${fmtWon(LB_NIGHT.cost[k])} · 남은 돈은 아티스트들과 나눈다 · 무대에 선 아티스트들의 팬 ↑ · 레이블 평판 ↑ · 1년에 한 번`, ok: !nw, why: nw, btn: '열기', run: s => lbNight(s, t) },
   ];
 }
 // 레이블을 차렸다 (company.js co_found): 내 밴드가 레이블 소속이 되면 멤버들의 마음을 '레이블에 남기'에서 다시 시작한다 (회사에 가자던 멤버는 그 마음 그대로)

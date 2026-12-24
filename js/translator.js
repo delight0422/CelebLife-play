@@ -154,14 +154,14 @@ CAREERS.translator = {
   info(s, t) {
     const p = me(s), emp = t.mode === 'emp', j = t.job;
     const R = emp
-      ? [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[t.kind] || '회사'})`], ['자리', TL_POS[t.tier]], ['일하는 방식', `${t.agN} 직원 (월급 · 석 달마다 평가)`], ['맡은 일', `${tlFieldsN(t)} 번역`], ['월급', fmtWon(t.sal)]]
+      ? [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[t.kind] || '회사'})`], ['자리', TL_POS[t.tier]], ['일하는 방식', `${t.agN} 스태프 (월급 · 석 달마다 평가)`], ['맡은 일', `${tlFieldsN(t)} 번역`], ['월급', fmtWon(t.sal)]]
       : [['등급', TL_TIERS[t.tier]], ['일하는 방식', '프리랜서 (의뢰마다 보수를 받는다)'], ['맡은 의뢰', j ? `${j.who} · ${j.n} · ${SKILLS[j.lang].n} · ${j.left}개월 남음 · 보수 ${fmtWon(j.fee)}` : '없음']];
     R.push(['내 실력', tlLangs(p) || '-'], ...(emp ? rvRows('translator', t) : [['업계 평판', `${Math.round(t.rep)}`]]), ['끝낸 의뢰', `${t.jobs || 0}건`]);
     return R;
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
-    if (t.mode === 'emp') return [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다 · 그만두면 프리랜서로 돌아간다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => tlLeave(s, '퇴사') }];
+    if (t.mode === 'emp') return [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다 · 그만두면 프리랜서로 돌아간다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => tlLeave(s, '퇴사') }];
     return [{ t: '번역 일 그만두기', h: t.job ? '맡은 의뢰는 끝내지 못하고 넘긴다' : '', ok: true, danger: true, confirm: '정말 번역 일을 그만둘까요?', run: s => { t.st = 'ended'; t.job = null; s.inbox = s.inbox.filter(m => m.kind !== 'tl_offer'); t.endNote = `${TL_TIERS[t.tier]} · 끝낸 의뢰 ${t.jobs || 0}건 (그만둠)`; (t.hist = t.hist || []).push(t.endNote); return '번역 일을 그만뒀다.'; } }];
   },
   monthly(s, t) { tlMonth(s, t); },

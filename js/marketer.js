@@ -160,7 +160,7 @@ NEGO.marketer = empNego('marketer', mkStart);
 
 CAREERS.marketer = {
   n: '마케터', ic: '📣', auto: true,
-  desc: '회사 마케팅팀 직원. 회사가 맡긴 그룹 · 배우 · 작품 · 프로그램 · 강사 등을 알린다. 시장을 조사하고, 정기 일정(컴백 · 새 시즌 등) 홍보와 신인 · 신작 런칭을 기획하고, 광고를 집행하고, 팬과 여론을 관리한다. 사업 특기가 가장 중요하다.',
+  desc: '회사 마케팅팀 스태프. 회사가 맡긴 그룹 · 배우 · 작품 · 프로그램 · 강사 등을 알린다. 시장을 조사하고, 정기 일정(컴백 · 새 시즌 등) 홍보와 신인 · 신작 런칭을 기획하고, 광고를 집행하고, 팬과 여론을 관리한다. 사업 특기가 가장 중요하다.',
   act: { n: '마케팅 업무', ic: '📣', g: '직업 활동', eff: [['사업', '↑', 1], ['시장 이해도', '↑', 1], ['스트레스', '↑', 0]] },
   autoList(s, t) {
     const K = mkK(t);
@@ -182,7 +182,7 @@ CAREERS.marketer = {
   short(s, t) { return `${t.agN} ${t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]}`; },
   seg(s, t) { return `${t.agN} 마케팅팀`; },
   title(s, t) { return t.months ? (t.st === 'active' && t.lead ? '마케팅 팀장' : MK_TIERS[t.tier]) : null; },
-  contract(s, t) { return t.st === 'active' ? `${t.agN} (마케팅팀 직원)` : ''; },
+  contract(s, t) { return t.st === 'active' ? `${t.agN} (마케팅팀 스태프)` : ''; },
   emp: true,
   mainSk() { return 'biz'; },
   info(s, t) {
@@ -190,7 +190,7 @@ CAREERS.marketer = {
     return [['회사', `${t.agN} (${TIER_N[t.agT]} ${CO_KIND_N[mkKind(t)] || '회사'}) 마케팅팀`], ['등급', MK_TIERS[t.tier]], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', ['biz', 'script', 'study', 'scout'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ') || '-'], ...rvRows('marketer', t), ['성과', `${t.pts}`], ['시장 이해도', `${Math.round(t.mi)}`],
       { h: `맡은 ${K.unit}`, items: t.groups.map(g => `${mkGN(t, g)} (${g.kind}) · ${K.fN} ${fmtFans(g.f)} · 타겟 ${g.tgt} · 대표 ${K.cN} '${g.sig}' · ${K.mood} ${mkMood(g.mood)}`) }];
   },
-  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'marketer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; }, // v390: 다른 퇴사 (권고사직 · 폐업 · CEO로)와 같은 길
+  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'marketer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; }, // v390: 다른 퇴사 (권고사직 · 폐업 · CEO로)와 같은 길
   monthly(s, t) { mkMonth(s, t); },
 };
 

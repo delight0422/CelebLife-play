@@ -260,7 +260,7 @@ CAREERS.producer = {
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
-    if (t.mode === 'in') return [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다 · 나오면 프리랜서 프로듀서로 일한다', ok: !busyWith(s, 'produce'), why: '작업 중인 앨범이 있다', danger: true, confirm: '정말 회사를 그만둘까요?\n프리랜서 프로듀서로 돌아가요.', run: s => leaveEmp(s, 'producer', '퇴사') }];
+    if (t.mode === 'in') return [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다 · 나오면 프리랜서 프로듀서로 일한다', ok: !busyWith(s, 'produce'), why: '작업 중인 앨범이 있다', danger: true, confirm: '정말 회사를 그만둘까요?\n프리랜서 프로듀서로 돌아가요.', run: s => leaveEmp(s, 'producer', '퇴사') }];
     return [{ t: '프로듀서 그만두기', ok: !busyWith(s, 'produce'), why: '작업 중인 앨범이 있다', danger: true, run: s => { t.st = 'ended'; return '프로듀서 일을 그만뒀다.'; } }];
   },
   monthly(s, t) {
@@ -611,12 +611,12 @@ function startAnr(s, d) {
 NEGO.anr = empNego('anr', startAnr);
 CAREERS.anr = {
   n: 'A&R 담당자', ic: '🎧',
-  desc: '음악 기획사 직원. 그 회사의 A&R 팀에서 달마다 곡을 듣고 골라 소속 가수들의 곡 창고를 채운다. 앨범은 그 창고의 곡으로 만든다. 스카우트와 작곡을 잘할수록 좋은 곡을 잘 가려낸다.',
+  desc: '음악 기획사 스태프. 그 회사의 A&R 팀에서 달마다 곡을 듣고 골라 소속 가수들의 곡 창고를 채운다. 앨범은 그 창고의 곡으로 만든다. 스카우트와 작곡을 잘할수록 좋은 곡을 잘 가려낸다.',
   act: { n: 'A&R 업무 (데모 듣기·곡 찾기)', ic: '🎧', g: '직업 활동', eff: [['스카우트', '↑↑', 1], ['스트레스', '↑', 0]] },
   status(s, t) { return t.st !== 'active' ? (t.endNote || '') : `${t.agN} A&R팀 ${ldRkN(t)} · 고른 곡 ${t.picks}곡 · 히트 ${t.hits}곡 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}`; },
   short(s, t) { return `${t.agN} A&R`; },
   title(s, t) { return t.picks ? (t.hits >= 3 ? '히트곡을 찾아낸 A&R' : 'A&R 담당자') : null; },
-  contract(s, t) { return t.st === 'active' ? `${t.agN} (A&R 직원)` : ''; },
+  contract(s, t) { return t.st === 'active' ? `${t.agN} (A&R 스태프)` : ''; },
   emp: true,
   cLeft(s, t) { return t.st === 'active' && t.cEnd != null ? t.cEnd - t.months : null; },
   mainSk() { return 'scout'; },
@@ -624,7 +624,7 @@ CAREERS.anr = {
     const p = me(s), boss = s.people[t.boss];
     return [['회사', `${t.agN} (${TIER_N[t.tier]} 기획사) A&R팀`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', ['scout', 'compose', 'lyric', 'study'].filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ...rvRows('anr', t), ['고른 곡', `${t.picks}곡 · 히트 ${t.hits}곡`], boss ? Object.assign([(t.seat ? t.seat === 2 : t.lead) ? '대표' : '팀장', `${boss.name} · ${relWord(boss)}`], { tab: 'org' }) : null, { tab: 'org', h: '소속 가수', items: anrActs(s) }].filter(Boolean);
   },
-  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { anrOff(s); t.st = 'ended'; t.endNote = `${t.agN} A&R (퇴사)`; return `${josa(t.agN, '을를')} 그만뒀다.`; } }] : []; },
+  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { anrOff(s); t.st = 'ended'; t.endNote = `${t.agN} A&R (퇴사)`; return `${josa(t.agN, '을를')} 그만뒀다.`; } }] : []; },
   //   곡 고르는 창이 뜨는 간격 (둘 가운데 하나는 늘 켜져 있다)
   picks(s, t) { return t.st === 'active' ? [['석 달마다 곡 고르기', false], ['매달 곡 고르기', true]].map(([n, m]) => ({ t: `🎧 ${n}`, sw: true, on: !!t.pm === m, tag: !!t.pm === m ? '켜 둠' : '', btn: !!t.pm === m ? '끄기' : '켜기', ok: true, run: () => { t.pm = !t.pm; return t.pm ? '달마다 곡을 고르기로 했다.' : '석 달마다 곡을 고르기로 했다.'; } })) : []; },
   monthly(s, t) {
@@ -984,7 +984,7 @@ CAREERS.trainer = {
     return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '기획사'}) · ${trFieldN(t.k)}`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `${SKILLS[t.k].n} ${lvi(p, t.k)} · 교육 ${lvi(p, 'edu')}`], ...auTrRow(s), ...rvRows('trainer', t), ['길러 낸 연습생', `데뷔 ${t.debuts}명`], ...tqRow(s, t),
       { h: `맡은 제자 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${(o => o ? acStuN(o) + ' · ' : '')(acStu(s, t, x.id))}${gN(x)} · ${pAge(s, x)}세 · ${SKILLS[stK(t)].n} ${lvi(x, stK(t))}레벨${potTok(p, x, stK(t), true, !canScout(p, stK(t)))}${cuStuTx(s, t, x.id)} · 맡은 지 ${Math.max(0, s.t - (x.trSince != null ? x.trSince : s.t))}개월 · ${relWord(x)}` })) }].filter(Boolean);
   },
-  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'trainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
+  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'trainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
   monthly(s, t) {
     if (t.st !== 'active') return;
     t.months++;

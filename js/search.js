@@ -21,7 +21,7 @@ const SR_MKT = { kr: '한국', jp: '일본', us: '미국' };
 // 진로 (v305 hs[9] — SCH_CRC)
 const SR_CR = { tr: '기획사 연습생 (데뷔 준비)', asp: '가수 지망 (오디션)', ind: '이미 업계에서 일함', uni: '대학', work: '일반 취업', actor: '배우', model: '모델', dancer: '댄서', composer: '작곡가', player: '연주가', variety: '예능인', director: '연출', editor: '편집', voice: '성우', webtoon: '웹툰 작가', animator: '애니메이터', illust: '일러스트레이터', marketer: '마케터', sign: '섭외 매니저', biz: '사업', translator: '번역가' };
 // 지망생 풀의 꿈 (TP_OD에 없는 셋)
-const SR_DR = { idol: '가수 지망생', band: '밴드 음악가 지망생', vt: '버츄얼 아이돌 지망생' };
+const SR_DR = { idol: '가수 지망생', band: '밴드 지망생', vt: '버츄얼 아이돌 지망생' };
 
 function srNm(x) { return x ? String(x.name || x.n || '') : ''; }
 function srSkN(k) { return SKILLS[k] ? SKILLS[k].n : SKILLS[teachSk(k)] ? SKILLS[teachSk(k)].n : k; }
@@ -365,7 +365,7 @@ function srChHTML(s, i) {
   if (e.ly != null) R.push(['마지막 해 영업 손익', `${e.ly >= 0 ? '+' : '−'}${fmtWon(Math.abs(e.ly))}`]);
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏚️</span><div><div class="pi-name">${U.esc(e.n)}</div><div class="pi-sub">${U.esc([srChKn(e), SR_SIZE[e.t], '문 닫은 회사'].filter(Boolean).join(' · '))}</div></div></div>` + infoTable(R);
   if (e.ceo || e.cn) h += srSec('마지막 대표') + (e.ceo && s.w.P[e.ceo] ? `<div class="pbn-list">${srPRow(s, e.ceo)}</div>` : `<p class="sr-p">${U.esc(e.cn || '')}</p>`);
-  const S = e.sub || {}, SN = [['np', '업계 인물', '명'], ['tp', '연습생', '명'], ['vr', '버츄얼 아이돌', '명'], ['cr', '크리에이터', '명'], ['wk', '최근 3년 작품', '편'], ['st', '직원', '명']].filter(x => S[x[0]]).map(x => `${x[1]} ${S[x[0]]}${x[2]}`);
+  const S = e.sub || {}, SN = [['np', '업계 인물', '명'], ['tp', '연습생', '명'], ['vr', '버츄얼 아이돌', '명'], ['cr', '크리에이터', '명'], ['wk', '최근 3년 작품', '편'], ['st', '스태프', '명']].filter(x => S[x[0]]).map(x => `${x[1]} ${S[x[0]]}${x[2]}`);
   if (SN.length) h += srSec('문 닫을 때 소속') + `<p class="sr-p">${SN.join(' · ')}</p>`;
   if ((e.rw || []).length) h += srSec('평판이 오른 일') + infoTable(e.rw.map(x => [`${x[0]}년 ${x[1]}월`, x[2]]));
   return h + `</div>`;
@@ -423,9 +423,9 @@ function srMeSecs(s, t, f) {
   const TR = coTrainees(s, null, f);
   if (TR.length) h += srSec('연습생', `${TR.length}명 (여 ${TR.filter(x => x.g === '여').length} · 남 ${TR.filter(x => x.g !== '여').length})`) + `<div class="pbn-list">${TR.map(x => srPRow(s, x.id)).join('')}</div>`;
   const ST = coStaff(s, null, f);
-  if (ST.length) h += srSec('직원', ST.length) + `<div class="pbn-list">${ST.map(x => srPRow(s, x.id, CO_JOBS[x.co.job] || x.job || '')).join('')}</div>`;
+  if (ST.length) h += srSec('스태프', ST.length) + `<div class="pbn-list">${ST.map(x => srPRow(s, x.id, CO_JOBS[x.co.job] || x.job || '')).join('')}</div>`;
   const G = (t.groups || []).filter(g => coGF(g) === f);
-  if (G.length) h += srSec(f === 'label' ? '소속 음악가' : '소속 팀', G.length) + `<ul class="sr-ul">${G.map(g => `<li>${U.esc(`「${g.name}」 · ${coP(s, g.members).length}명${g.debuted ? '' : ' · 데뷔 전'}`)}</li>`).join('')}</ul>`;
+  if (G.length) h += srSec(f === 'label' ? '소속 아티스트' : '소속 팀', G.length) + `<ul class="sr-ul">${G.map(g => `<li>${U.esc(`「${g.name}」 · ${coP(s, g.members).length}명${g.debuted ? '' : ' · 데뷔 전'}`)}</li>`).join('')}</ul>`;
   if (f === 'mcn') { const CR = coCrs(s); if (CR.length) h += srSec('크리에이터', CR.length) + `<div class="pbn-list">${CR.map(x => srPRow(s, x.id)).join('')}</div>`; }
   h += srPaSec(s, schMeKey(s, t, f), SCH_PA_ME[f] ? SCH_PA.co[coTier(t, f)] || 0 : 0);
   return h;

@@ -572,7 +572,7 @@ CAREERS.acttrainer = {
     return [['회사', `${t.agN} (${TIER_N[t.tier]} ${CO_KIND_N[(AG[t.ag] || {}).kind] || '배우 소속사'}) · 연기 트레이너`], ['직급', ldRkN(t)], ['월급', fmtWon(t.sal)], ['내 실력', `연기 ${lvi(p, 'acting')} · 교육 ${lvi(p, 'edu')}`], ...rvRows('acttrainer', t), ['길러 낸 배우', `${t.debuts}명`], ...tqRow(s, t),
       { h: `맡은 제자 (${sts.length}명)`, items: sts.map(x => ({ who: x.id, t: x.name, sub: `${(o => o ? acStuN(o) + ' · ' : '')(acStu(s, t, x.id))}${gN(x)} · ${pAge(s, x)}세 · 연기 ${lvi(x, 'acting')}레벨${potTok(p, x, 'acting', true, !canScout(p, 'acting'))}${cuStuTx(s, t, x.id)} · ${relWord(x)}` })) }];
   },
-  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'acttrainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
+  actions(s, t) { return t.st === 'active' ? [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => { const n = t.agN; leaveEmp(s, 'acttrainer', '퇴사'); return `${josa(n, '을를')} 그만뒀다.`; } }] : []; },
   monthly(s, t) {
     if (t.st !== 'active') return;
     t.months++;
@@ -1160,7 +1160,7 @@ CAREERS.editor = {
   actions(s, t) {
     if (t.st !== 'active') return [];
     if (t.mode === 'ded') return [{ t: '전담 계약 끝내기', h: '프리랜서로 돌아간다', ok: true, danger: true, confirm: `「${t.cr.ch}」 전담 계약을 끝낼까요?`, run: s => endDed(s, t, '계약 종료') + ' 이제 프리랜서로 일한다.' }];
-    if (t.mode === 'emp') return [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다 · 그만두면 프리랜서로 돌아간다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => edLeave(s, '퇴사') }];
+    if (t.mode === 'emp') return [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다 · 그만두면 프리랜서로 돌아간다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => edLeave(s, '퇴사') }];
     return [{ t: '편집 일 그만두기', ok: true, danger: true, confirm: '정말 편집 일을 그만둘까요?', run: s => { t.st = 'ended'; t.endNote = `편집자 · 작업 ${t.jobs}건`; return '편집 일을 그만뒀다.'; } }];
   },
   monthly(s, t) {

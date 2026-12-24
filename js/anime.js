@@ -92,7 +92,7 @@ CAREERS.animator = {
   },
   actions(s, t) {
     if (t.st !== 'active') return [];
-    if (t.mode === 'emp') return [{ t: '회사 그만두기', h: '직원 계약이라 위약금은 없다 · 그만두면 프리랜서로 돌아간다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => anLeave(s, '퇴사') }];
+    if (t.mode === 'emp') return [{ t: '회사 그만두기', h: '스태프 계약이라 위약금은 없다 · 그만두면 프리랜서로 돌아간다', ok: true, danger: true, confirm: '정말 회사를 그만둘까요?', run: s => anLeave(s, '퇴사') }];
     return [{ t: '애니메이터 일 그만두기', ok: true, danger: true, confirm: '정말 애니메이터 일을 그만둘까요?', run: s => { t.st = 'ended'; t.endNote = `${ANIM_TIERS[t.tier]}, 작업 ${t.jobs}건`; t.hist.push(t.endNote); return '애니메이터 일을 그만뒀다.'; } }];
   },
   monthly(s, t) {

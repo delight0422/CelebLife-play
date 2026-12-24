@@ -391,7 +391,7 @@ E({
     for (const u of cbUnits(s, d)) for (const X of u.L) { const P = d.P[X.key]; if (P) for (let i = 0; i < P.L.length; i++) if (!P.L[i].lk) { const w = cpWhy(X, X.H.cp, P.L.slice(0, i), P.L[i].z, P.L[i].r); if (w) return { err: `${X.n} ${P.L[i].r % 12 + 1}월 · ${w}` }; } }
     const b = cbCommit(s, d), Us = cbUnits(s, d), H = cpHf(ldCal(s)) + 6, n = Us.reduce((a, u) => a + u.L.reduce((q, X) => q + cpCnt(X.H.cp, X.H.cp.L, H, 6), 0), 0), z = Us.reduce((a, u) => a + u.L.length, 0);
     if (d.j === 'producer') return { log: pdAnswer(s, d) }; // v405
-    const vt = Us[0] && Us[0].L[0].zs; return { log: `${cpHn(H)} 활동 계획을 정했다. (${vt ? `기수 ${z} · 단체곡 ${n}곡` : `${d.f === 'label' ? '음악가' : '가수'} ${z}팀 · 컴백 ${n}번`})${b ? ` 들어준 요청을 되돌려 사이가 나빠졌다.` : ''}` };
+    const vt = Us[0] && Us[0].L[0].zs; return { log: `${cpHn(H)} 활동 계획을 정했다. (${vt ? `기수 ${z} · 단체곡 ${n}곡` : `${d.f === 'label' ? '아티스트' : '가수'} ${z}팀 · 컴백 ${n}번`})${b ? ` 들어준 요청을 되돌려 사이가 나빠졌다.` : ''}` };
   },
 });
 const CB_ZC = { ds: 'z0', sg: 'z1', mini: 'z2', full: 'z3' };
@@ -407,7 +407,7 @@ function cbHTML(s, d) {
   const tabs = Us.length > 1 ? `<div class="cbp-tabs">${Us.map(x => { const o = cpOvC(x.L.map(X => (d.P[X.key] || { L: [] }).L)), n = Object.keys(o).filter(m => o[m] > 1).length; return `<button type="button" class="cbp-tab${x === u ? ' on' : ''}" data-cbp="tab" data-id="${x.id}"><b>${U.esc(x.n)}</b><small>${x.au && x.x ? '맡김' : x.L[0].zs ? `기수 ${x.L.length}` : `${x.L.length}팀`}${n ? ` · 겹침 ${n}` : ''}</small></button>`; }).join('')}</div>` : '';
   let h = tabs + `<div class="cbp-who">${Us.length > 1 ? '' : `<b class="cbp-un">${U.esc(u.n)}</b>`}${cbWhoH(s, u.w, !!u.L[0].zs)}${d.f && u.id && u.x ? `<button type="button" class="cbp-au${u.au ? ' on' : ''}" data-cbp="au">${u.au ? '✓ ' : ''}본부장에게 맡기기</button>` : ''}</div>`;
   const y1 = Math.floor(H0 / 12), y2 = Math.floor((H0 + 11) / 12);
-  h += `<div class="cbp-w"><table class="cbp-t"><thead><tr><th class="nm">${u.L[0].zs ? '기수' : d.f === 'label' ? '음악가' : '가수'}</th>${ms.map(m => `<th class="${m < M ? 'past' : ''}${m === H0 + 6 ? ' hf' : ''}${O[m] > 1 ? ' ov' : ''}">${m % 12 + 1}월${O[m] > 1 ? `<i>⚠${O[m]}</i>` : ''}</th>`).join('')}<th class="yr">${y1 === y2 ? `${y1}년` : `${String(y1).slice(2)} · ${String(y2).slice(2)}년`}</th></tr></thead><tbody>`;
+  h += `<div class="cbp-w"><table class="cbp-t"><thead><tr><th class="nm">${u.L[0].zs ? '기수' : d.f === 'label' ? '아티스트' : '가수'}</th>${ms.map(m => `<th class="${m < M ? 'past' : ''}${m === H0 + 6 ? ' hf' : ''}${O[m] > 1 ? ' ov' : ''}">${m % 12 + 1}월${O[m] > 1 ? `<i>⚠${O[m]}</i>` : ''}</th>`).join('')}<th class="yr">${y1 === y2 ? `${y1}년` : `${String(y1).slice(2)} · ${String(y2).slice(2)}년`}</th></tr></thead><tbody>`;
   for (const X of u.L) {
     const P = d.P[X.key], p = X.H.cp, dn = p.lr && p.lr[0] >= H0 ? p.lr : null;
     h += `<tr class="${X === sel ? 'on' : ''}" data-cbp="sel" data-id="${U.esc(X.key)}"><td class="nm"><b>${U.esc(X.n)}</b><small>${X.zs ? `${X.L.length}명 · ` : `${Math.floor(X.mon / 12) + 1}년 차 · `}${X.zs ? '구독자 ' : ''}${fmtFans(X.fans)}</small>${(pd => pd ? `<small class="cbp-pd">프로듀서 ${U.esc(pd.nm)}${pd.ov < 1 ? ' · 과중' : ''}</small>` : '')(pdOfX(s, X))}</td>`;

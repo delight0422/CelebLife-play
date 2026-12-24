@@ -338,22 +338,24 @@ function grade5(viewer, v, kind = 'pot', k, who) {
 }
 function potGrade(viewer, target, k) { return has(target, k) ? grade5(viewer, target.sk[k].pot, 'pot', k, true) : ''; }
 // v181: 성장성은 글자 대신 막대 그림으로 보인다. 글 속에 표시(\u0005 … \u0006)를 넣으면 그리는 곳에서 막대로 바꾼다 (ui.js potH)
-// v190: 별 (FM처럼). 별 수 = 포텐: 우리 회사에서 그 특기를 가진 사람들(연습생 + 데뷔한 멤버)의 실제 포텐 평균과 견준다
+// v190: 별 (FM처럼). 별 수 = 포텐: 우리 회사에서 그 특기를 가진 사람들의 실제 포텐 평균과 견준다
+//   v417: 스태프 · 스태프 지원자 (x.co.job)는 그 회사 스태프끼리, 그 밖에는 연습생 + 데뷔한 멤버와 견준다 (사용자: 새 화면 — 스카우트 별 알고리즘)
 //   10 이상 높으면 ★5 · 5~10 높으면 ★4 · 비슷하면(5 안쪽) ★3 · 5~10 낮으면 ★2 · 10 이상 낮으면 ★1
 //   v191: 우리 회사에 그 특기를 가진 사람이 한 명이라도 있으면 그 사람들 평균, 없으면 업계 전체 평균과 견준다 (한 달에 한 번 센다)
 //   v191: 보는 사람이 짐작한 포텐: 사람 보는 눈 (v385: 스카우트 80% + 그 분야 특기 20% — 예전엔 평균)으로 예측 범위가 정해지고 (0이면 ±20 · 20이면 ±15 · 40이면 ±10 · 60이면 ±5 · 그 위 ±2), 범위 안에서 무작위로 한 숫자를 찍는다 (사람마다 한 번 정해짐: 보는 눈이 늘면 범위만 좁아진다)
-//   색칠한 별 = 그 포텐을 지금 얼마나 채웠나 (지금 레벨 ÷ 짐작한 포텐), 흰 별 = 아직 남은 만큼. 색은 별 수마다 (ui.js)
-//   표시: 'cp' = 색칠한 별 c(0~5) · 별 수 p(1~5), '?' = 포텐을 모른다 (볼 눈이 없다)
+//   v417: 노란 별만 (색칠한 별 · 흰 별 · 별 수마다 다른 색을 없앴다)
+//   표시: 'p' = 별 수 (1~5), '?' = 포텐을 모른다 (볼 눈이 없다)
 const POT_GAP = [10, 5], POT_REF_MIN = 1, POT_REF = new WeakMap();
 function lvBars(L) { return U.clamp(Math.ceil(L / 20), 1, 5); }
-function potRef(s, k) {
-  const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null, key = t || s;
+function potRef(s, k, x) {
+  const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null, key = t || s, sf = t && x && x.co && x.co.job ? coStaffF(t, x) : '', ck = sf ? `${sf}:${k}` : k;
   let C = POT_REF.get(key); if (!C || C.t !== s.t) POT_REF.set(key, C = { t: s.t });
-  if (C[k] != null) return C[k];
+  if (C[ck] != null) return C[ck];
   const avg = L => { const V = L.filter(x => x && x.alive && has(x, k)).map(x => x.sk[k].pot || 0); return V.length >= POT_REF_MIN ? V.reduce((a, v) => a + v, 0) / V.length : null; };
-  let v = t ? avg((t.tr || []).concat(...(t.groups || []).filter(g => g.debuted).map(g => g.members)).map(id => s.people[id])) : null;
+  let v = sf ? avg(coStaffOfF(s, sf)) : null; // 그 회사에 없으면 그룹 전체 스태프, 그래도 없으면 세계 평균
+  if (v == null) v = sf ? avg(coStaff(s)) : t ? avg((t.tr || []).concat(...(t.groups || []).filter(g => g.debuted).map(g => g.members)).map(id => s.people[id])) : null;
   if (v == null) v = avg(Object.values(s.people)) || 50;
-  return C[k] = v;
+  return C[ck] = v;
 }
 function potW(viewer, k) { return Math.max(2, Math.round(20 - scoutLv(viewer, k) / 4)); }
 function potEst(viewer, target, k) { const pot = target.sk[k].pot || 0; if (viewer === target) return pot; const u = (hashN(target.id + k + viewer.id + ':pe') % 10001) / 5000 - 1; return Math.round(pot + u * potW(viewer, k)); }
@@ -362,9 +364,9 @@ function potSpec(viewer, target, k, exact, unk) {
   if (!has(target, k)) return '';
   if (unk) return '?';
   if (!S) return ''; // 시험 돌리기(CHECK)처럼 S 없이 그릴 때
-  const s = S, L = lvi(target, k), r = exact ? [L, L] : lvRange(viewer, target, k), cur = (r[0] + r[1]) / 2, est = potEst(viewer, target, k), p = potStars(est - potRef(s, k));
-  const c = cur >= est ? p : p > 1 ? U.clamp(Math.floor(p * cur / Math.max(1, est)), 1, p - 1) : 0;
-  return `${c}${p}`;
+  return String(potStars(potEst(viewer, target, k) - potRef(S, k, target)));
 }
 // exact: 레벨을 정확히 보는 사이 · unk: 어디까지 클지 모른다 (보통 !canScout)
 function potTok(viewer, target, k, exact, unk) { const g = potSpec(viewer, target, k, exact, unk); return g ? '\u0005' + g + '\u0006' : ''; }
+// v417: 표의 '현재 | 잠재력' 두 칸. 칸 머리 [열쇠, 이름, 1]이면 둘로 나뉘고, 잠재력 칸의 열쇠는 뒤에 '*' (정렬 값 = 별 수, 같으면 현재가 높은 쪽)
+function potPair(c, k, cur, txt, tok) { c[k] = [cur, txt]; c[k + '*'] = tok ? [(+tok[1] || 0) * 1000 + cur, tok] : [-1, '-']; }

@@ -426,7 +426,7 @@ E({
   text(s, d) {
     const { m, A, t } = tqCbG(s, d), h = tqHead(s, AG[t.ag], 'me', { j: d.j, t }), n = h && h.id !== 'me' ? tqNm(s, h.id) : '';
     return d.w ? `소속 배우 ${josa(m.n, '이가')} 밑줄 친 대본을 들고 연습실로 찾아왔다.\n\n"선생님, 「${d.w}」 배역이 커서요. 촬영에 맞춰 코칭 좀 부탁드려도 될까요?"`
-      : `${n ? `트레이닝 팀장 ${josa(n, '이가')}` : `${t.agN} 직원이`} 연습실로 찾아와 다가올 컴백 일정을 꺼냈다.\n\n"${josa(m.n, '이가')} ${albSzName(A.sz)} 연습에 들어가는데, 이번 컴백 코칭을 맡아 주실 수 있을까요?"\n\n${NPC_F[m.f].n} 「${m.n}」 · ${albSzName(A.sz)} · ${A.c} 컨셉`;
+      : `${n ? `트레이닝 팀장 ${josa(n, '이가')}` : `${t.agN} 스태프가`} 연습실로 찾아와 다가올 컴백 일정을 꺼냈다.\n\n"${josa(m.n, '이가')} ${albSzName(A.sz)} 연습에 들어가는데, 이번 컴백 코칭을 맡아 주실 수 있을까요?"\n\n${NPC_F[m.f].n} 「${m.n}」 · ${albSzName(A.sz)} · ${A.c} 컨셉`;
   },
   ch(s, d) {
     const act = !!d.w, k = act ? 'acting' : stK(s.tracks[d.j]), Q = TQ_K, u = U.clamp(teachLv(me(s), k) / 100, 0, 1), p = Q.p[0] + Q.p[1] * Math.pow(u, Q.p[2]);
