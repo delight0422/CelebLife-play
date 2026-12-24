@@ -420,8 +420,11 @@ function audUnassigned(q) { return q.id === 'co_aud' && !q.re && !!q.d && q.d.ki
 function gateApplies() {
   if (gateApplies.done) return;
   gateApplies.done = true;
-  for (const a of JOB_APPLY.concat(ACT_APPLY)) {
-    const ok = a.ok, why = a.why, job = JOB_APPLY.includes(a), ex = jaTags(a.id);
+  for (const a of JOB_APPLY.concat(ACT_APPLY)) gateApply(a, JOB_APPLY.includes(a));
+}
+// v423: 지원 하나 (job: 구직 지원 — 아니면 한 번 하는 지원). 새로 생긴 학교의 지원 (teacher.js tcApAdd)도 이것으로
+function gateApply(a, job) {
+    const ok = a.ok, why = a.why, ex = jaTags(a.id);
     //   v354: 회사마다 있는 지원 (등록할 때 co: 회사 · coKey: 회사 열쇠)은 그 회사가 빈 자리면 보이지도 않고 지원할 수도 없다 (예비 자리까지 등록해 두어 새 회사가 생기면 바로 보인다)
     const co = a.co || (a.coKey && typeof coByKey === 'function' ? (coByKey(a.coKey) || {}).o : null), off = () => !!(co && co.off);
     if (co) { const sh = a.show; a.show = s => !off() && (!sh || sh(s)); }
@@ -445,7 +448,6 @@ function gateApplies() {
     if (gg) { const run = a.run; a.run = function (s) { const r = run.call(a, s); apGongUse(s, a.id); return r; }; }
     //   v365: 구직 지원이 줄 세운 사건 · 띄운 창에 jr (지원 결과를 기다리는 중 — guideWaiting: 졸업 · 오래 쉴 때 '취직' 창을 결과가 나올 때까지 미룬다)
     if (job) { const run = a.run; a.run = function (s) { const Q0 = new Set(s.queue), p0 = s.pending, r = run.call(a, s); for (const q of s.queue) if (!Q0.has(q) && !q.re && q.d && typeof q.d === 'object') q.d.jr = 1; if (s.pending && s.pending !== p0 && s.pending.d && typeof s.pending.d === 'object') s.pending.d.jr = 1; return r; }; }
-  }
 }
 // 지금부터 m개월 뒤가 몇 년 몇 월인지
 function ymLater(s, m) { const tt = s.t + m; return `${s.birthYear + Math.floor((s.birthMonth + tt) / 12)}년 ${(s.birthMonth + tt) % 12 + 1}월`; }
@@ -2906,7 +2908,7 @@ function migrate(s) {
     try { npcAgFix(s); } catch (e) { console.warn('업계 인물 소속 바꾸기를 미룬다', e); }
   }
   // v300: 학교 24곳 (14-3 — school.js). 없으면 세우고 선생님을 채운다. 오류가 나도 저장을 잃지 않게 따로 감싼다 (못 했으면 다음 달 schMonth가 다시 한다)
-  if (typeof schEnsure === 'function') { try { schEnsure(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
+  if (typeof schEnsure === 'function') { try { schEnsure(s); schOpEnsure(s); tcApSync(s); } catch (e) { console.warn('학교 세우기를 다음 달로 미룬다', e); } }
   // v345: 세계의 회사 기록 · 대표 · 직원 (worldco.js — 없으면 만들고 자리를 채운다). 못 했으면 다음 달 wcoMonth가 다시 한다
   if (typeof wcoEnsure === 'function') { try { wcoEnsure(s); } catch (e) { console.warn('회사 기록 만들기를 다음 달로 미룬다', e); } }
   // v356: 트레이너 · 선생님을 그만두고 상태가 빈 채 남은 세계 사람을 일 없는 사람으로 (npc.js wStFix — 한 번)

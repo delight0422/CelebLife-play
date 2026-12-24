@@ -11,7 +11,7 @@
 //   so 스카우트 제의 [바탕, 평가 1점, 끝, 거절 뒤 해] · ex 채용 때 교직 3년부터 평가 + 이만큼을 임용 점수로 · df 방침마다 수업 배율 · ct 공연 · 대회 점수 · gr 동료 지도 (달치) · vf 힘 싣기 [바탕 %, 가르치는 실력 1점, 다른 학과 배율]
 //   op 의견의 덤 [바탕, 가르치는 실력 1점, 운] · ve 교감의 일 사이 (달) · wv 세계 교감의 한 달 확률 · low 불만이 나오는 평가. 모두 첫 어림 (14-11에서 맞춤)
 const TCA = {
-  on: 1, dh: 40e4, vp: 90e4, hm: 2, mv: [5, 2, 62, 8, 6], so: [0.15, 0.015, 0.6, 3], ex: 10,
+  on: 1, dh: 40e4, vp: 90e4, pr: 120e4 /* v423: 교장 수당 */, hm: 2, mv: [5, 2, 62, 8, 6], so: [0.15, 0.015, 0.6, 3], ex: 10,
   df: { 1: 1.06, 2: 0.98 }, ct: 1.5, gr: 6, vf: [5, 0.1, 0.96], op: [5, 0.05, 3], ve: [3, 4], wv: 0.25, low: 45,
 };
 let TCA_RK = {}; // 이번 3월에 플레이어가 겨룬 결과 { vp: [등수, 사람 수], 학과: … } — 소식에만 (저장하지 않는다)
@@ -21,7 +21,7 @@ function tcHalf(s) { return Math.floor((tcCal(s) + 1) / 6); } // 12~5월 · 6~11
 function tcVpMe(s) { const sc = tcOn(s) ? tcMySc(s) : null; return !!sc && sc.vp === s.me; }
 // 플레이어가 맡은 학과 { d 학과, n 이름, y0 시작한 해, sc }
 function tcDhMe(s) { const sc = tcOn(s) && !s.army ? tcMySc(s) : null; for (const d in sc && sc.dh || {}) if (sc.dh[d][0] === s.me) return { d, n: SCH_D[d].d.n, y0: sc.dh[d][1], sc }; return null; }
-function tcNoDp(sc, k) { return !SCH_TY[sc.ty].d.some(d => d.k.includes(k)); }
+function tcNoDp(sc, k) { return !schDpL(sc).some(d => d.k.includes(k)); }
 function tcVpOk(sc, r) { const e = r.te; return !!e && (e[7] >= TC.vd || tcNoDp(sc, r.sck) && (e[9] || 0) >= TCA.hm); }
 // 다른 학교에 지원했거나 제의를 받아들였다 (결과를 아직 고르지 않은 때까지)
 function tcGoing(s, y) { const t = s.edu && s.edu.tc || {}; return !!s.w.tcw || !!(t.jb && t.jb.y === y && t.jb.L.length) || !!(t.of && t.of.y === y); }
@@ -198,7 +198,7 @@ E({
 });
 // 학과마다 { d, n, st 학생 수, v 실기 평균, aw 올해 대회 상, tr 연습생, h 학과장 }
 function tcDpS(s, sc) {
-  const y = schYr(s), cy = calY(s), o = {}; for (const d of SCH_TY[sc.ty].d) { const e = (sc.dh || {})[d.id], r = e && tcLive(s, sc, e[0]); o[d.id] = { d: d.id, n: d.n, st: 0, v: 0, aw: 0, tr: 0, h: r ? srNm(r) : '', me: !!e && e[0] === s.me }; }
+  const y = schYr(s), cy = calY(s), o = {}; for (const d of schDpL(sc)) { const e = (sc.dh || {})[d.id], r = e && tcLive(s, sc, e[0]); o[d.id] = { d: d.id, n: d.n, st: 0, v: 0, aw: 0, tr: 0, h: r ? srNm(r) : '', me: !!e && e[0] === s.me }; }
   schEach(s, r => { const h = r.hs, g = y - h[2] + 1, x = h[0] === sc.id && g >= 1 && g <= 3 && r.st !== 2 && r.sk ? o[h[1]] : null; if (!x) return; x.st++; x.v += SCH_D[h[1]].d.k.reduce((a, k) => k === 'study' ? a : Math.max(a, schSkV(r, k)), 0); x.aw += (r.aw || []).filter(c => Math.floor(c / 100) === cy).length; if (r.ag) x.tr++; });
   return Object.values(o).map(x => (x.v = x.st ? x.v / x.st : 0, x));
 }

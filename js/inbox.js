@@ -167,7 +167,7 @@ const ACT_APPLY = [];
 const APPLY_CATS = [['music', '🎵 음악'], ['video', '🎬 방송·영상'], ['office', '🗂️ 사무직'], ['biz', '🏢 회사 경영']];
 function applyCatOf(a) { if (a.cat) return a.cat; const c = CAREER_PLAN.find(x => x.id === a.trk); return c ? c.sub : 'music'; }
 function applySideOf(a) { if (a.side) return a.side; const c = CAREER_PLAN.find(x => x.id === a.trk); return c ? c.g : 'artist'; }
-function jobApplies(s) { return JOB_APPLY.filter(a => !a.show || a.show(s)); }
+function jobApplies(s) { if (typeof tcApSync === 'function') tcApSync(s); /* v423: 새로 생긴 학교 */ return JOB_APPLY.filter(a => !a.show || a.show(s)); }
 function actApplies(s) { return ACT_APPLY.filter(a => !a.show || a.show(s)); }
 // v238: 주인이 own인 한 번 하는 지원 (own: 직업 id, 또는 직업이 없을 때의 'none' — game.js AA_OWN). 주인 창의 '지원' 탭 · '매달 알아서 지원'에 보인다
 function aaList(s, own) { return actApplies(s).filter(a => aaOwners(a).includes(own)); }

@@ -2405,6 +2405,8 @@ function wYear(s) {
     // v345: 세계 회사의 대표 · 직원 (그만둠 · 빈자리) · 버츄얼 · MCN 구독자 평판 (worldco.js — 그해 세상을 떠난 사람 뒤, 자기 난수로)
     //   업계 명단을 채우기 전에 — 명단에서 데려간 자리는 같은 해 명단 채우기 (msFill)가 메운다 (봇 v316: 데려간 만큼 명단이 한 해 모자랐다)
     if (typeof wcoYear === 'function') wcoYear(s, y);
+    // v423: 학교 이사장 (schop.js — 자기 난수로. 경영인을 데려가면 바로 아래 명단 채우기가 메운다)
+    if (typeof schOwY === 'function') schOwY(s, y);
     // v316: 음악 쪽 스태프 (자라기 · 그만둠 · 프로듀서가 됨 · 빈자리)
     msYear(s, y);
     // v323: 버츄얼 소속사 기수 명단 (자라기 · 졸업 · 새 기수)
@@ -3176,12 +3178,15 @@ function wPosOk(s, r) {
   if (k === 'team') return typeof coTeamHas === 'function' && coTeamHas(s, at, r.id);
   //   v345: 세계 회사의 대표 · 직원 (worldco.js — 해마다 정리는 wcoYear가 한다)
   if (k === 'wceo' || k === 'wstf') return typeof wcoSeatOk === 'function' && wcoSeatOk(s, r);
+  //   v423: 학교 이사장 (schop.js — 해마다 정리는 schOwY가)
+  if (k === 'sch') return typeof schOwOk === 'function' && schOwOk(s, r);
   return true;
 }
 function wPosEndR(s, r, y, dead) {
   //   v345: 세계 회사의 자리면 그 회사 기록에서도 뺀다 (worldco.js — 소형 회사 CEO 제의에서 창업자가 물러날 때)
   if ((r.ps[3] === 'wceo' || r.ps[3] === 'wstf') && typeof wcoUnseat === 'function') wcoUnseat(s, r);
   if (r.ps[3] === 'own' && s.w.wo && s.w.wo[r.ps[4]] === r.id) delete s.w.wo[r.ps[4]];
+  if (r.ps[3] === 'sch' && typeof schOwOut === 'function') schOwOut(s, r); // v423
   (r.th = r.th || []).push([r.ps[0], y, '', r.ps[2] || 'biz', r.ps[1]]);
   delete r.ps;
   if (dead || r.st === 2) { r.st = 2; r.dy = r.dy || y; } else r.st = 1;
@@ -3199,7 +3204,7 @@ function wPosYear(s, y) {
   for (const id in s.w.P) {
     const r = s.w.P[id];
     //   v345: 세계 회사의 대표 · 직원은 진짜 사람이 아니어도 자리를 지킨다 (worldco.js wcoYear가 정리)
-    if (!r.ps || r.ps[3] === 'wceo' || r.ps[3] === 'wstf') continue;
+    if (!r.ps || r.ps[3] === 'wceo' || r.ps[3] === 'wstf' || r.ps[3] === 'sch' /* v423 (schop.js schOwY) */) continue;
     const x = s.people[id];
     if (x && x.alive !== false && wPosOk(s, r)) continue;
     if (x && x.alive !== false && x.job === ({ mgr: '매니저', boss: '대표' }[r.ps[3]] || r.ps[1])) x.job = `전 ${r.ps[1]}`;
