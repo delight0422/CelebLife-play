@@ -86,7 +86,7 @@ function schHireN(sc, k) { const n = schTN(sc, k); return !sc.br ? n : k === 'st
 function schOpNews(s, sc, x) { const M = meSchNow(s); if (schOwMe(s, sc) || tcOn(s) && tcMeR(s).sct === sc.id || M && M.sc === sc) addLog(s, `🏫 ${sc.n} — ${x}`, 'career'); }
 
 // ── 이사장 ──
-function schOwR(s, sc) { const r = sc.ow && s.w.P[sc.ow[0]]; return r && r.st !== 2 ? r : null; }
+function schOwR(s, sc) { const r = sc.ow && sc.ow[0] !== s.me /* 플레이어 이사장은 schOwMe — 학교에서 일하던 자녀로 이으면 세계 기록이 남아 있다 (v439) */ && s.w.P[sc.ow[0]]; return r && r.st !== 2 ? r : null; }
 function schOwTd(s, sc) { const r = schOwR(s, sc); return r ? wcoTdOf(s, r) : null; }
 // 그 자리에 앉힌다 (y 맡은 해): 하던 일 (경영인 명단 · 학원 강사)과 준비하던 것은 끝난다
 function schOwSit(s, sc, r, y) {

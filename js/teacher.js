@@ -39,8 +39,8 @@ function tcR(s, id) {
   if (!id) return null; const t = id === s.me && s.tracks && s.tracks.teacher; if (!t || !t.r || !t.r.sct) return s.w.P[id] || null;
   return s.army ? t.sub && s.w.P[t.sub[0]] || null : tcMeR(s);
 }
-// 지금 학교에서 일하는 살아 있는 사람 (진짜 사람이 된 세계 선생님은 3월에 일이 끝난다 — schTeachY)
-function tcLive(s, sc, id) { const r = tcR(s, id); return r && r.sct === sc.id && r.st !== 2 && (id === s.me || !s.people[id]) ? r : null; }
+// 지금 학교에서 일하는 살아 있는 사람 (v439: 아는 사람도 — tckn.js tcPp. 플레이어 회사로 간 사람 등은 3월에 일이 끝난다)
+function tcLive(s, sc, id) { const r = tcR(s, id); return r && r.sct === sc.id && r.st !== 2 && (id === s.me || tcPp(s, id)) ? r : null; }
 // 교직 햇수: 지난 학교 줄 + 지금
 function tcYrs(s, r) { return (r.th || []).reduce((n, e) => n + (e.length >= 5 && e[2] !== '' && schRec(s, e[4]) ? Math.max(0, e[1] - e[0]) : 0), 0) + (r.sct ? Math.max(0, schYr(s) - r.scy) : 0); }
 // 그 학교 (sid — 없으면 어디든)에서 교장으로 일한 햇수
@@ -95,7 +95,7 @@ function tcOut(sc, r) { const L = sc.T[r.sck], i = L ? L.indexOf(r.id) : -1; if 
 function tcPut(s, sc, r, y, role) {
   if (r.sct) { const o = s.w.S[r.sct], was = o && o.vp === r.id ? 4 : 0; if (o) { if (was) delete o.vp; else tcOut(o, r); } schTEnd(s, r, y, false, was); }
   delete r.st; delete r.ly;
-  r.sct = sc.id; r.scy = y; // 과목은 그대로 — schTEnd가 지운 값을 부른 쪽이 다시 적는다
+  r.sct = sc.id; r.scy = y; tcKnJ(s, r); // 과목은 그대로 — schTEnd가 지운 값을 부른 쪽이 다시 적는다
   if (role === 5) { sc.pr = [r.id, y, Math.round(sc.fm * 10) / 10]; delete sc.rl; delete sc.tl; } else sc.vp = r.id;
 }
 function tcMove(s, sc, r, y, role) { const k = r.sck || (r.th || []).filter(e => e.length >= 5 && schRec(s, e[4])).map(e => e[3]).pop(); tcPut(s, sc, r, y, role); r.sck = k; }
@@ -147,7 +147,7 @@ function tcPosts(s, y) {
     if (id === s.me) return tcMeVpGone(s, sc, y); // v413 (tcadm.js)
     const r = s.w.P[id];
     if (!r || r.sct !== sc.id) return true;
-    if (r.st === 2 || s.people[id]) { schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, false, role); return true; }
+    if (r.st === 2 || !tcPp(s, id)) { schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, false, role); return true; }
     if (y - r.by >= SCH.ta[1]) { schTEnd(s, r, y, true, role); return true; }
     return false;
   };
@@ -406,7 +406,7 @@ function tcKs() { if (!TCL_KS) { const o = new Set(); for (const t in SCH_TY) fo
 
 // ── 세계 사람 ──
 // 지금 하는 일이 없는 사람 (학원 강사는 된다 — 학교가 데려올 때와 같게)
-function tcFree(s, r) { return r.st !== 2 && r.st !== 4 && !r.tm && !r.ag && !r.sct && !r.sj && !r.va && !r.yc && !r.ps && !r.m && !!r.sk && !!r.tl && !s.people[r.id]; }
+function tcFree(s, r) { return r.st !== 2 && r.st !== 4 && !r.tm && !r.ag && !r.sct && !r.sj && !r.va && !r.yc && !r.ps && !r.m && !!r.sk && !!r.tl && tcPp(s, r.id); }
 function tcV(r, k) { const v = r.sk[teachSk(k)]; return v ? v[0] : 0; }
 // 그 교과의 업계 경력 (햇수 — 끝난 지 오래된 활동은 분야만 남아 있다, npc.js wArc. 업계 활동 · 트레이너 · 학원 강사 · 스태프 · 회사 직원. 학교에서 가르친 햇수는 아니다)
 function tcInd(s, r, g) {
@@ -424,8 +424,8 @@ function tcUniDone(r, y) { return schCrOf(r.hs) === 'uni' && y >= r.hs[2] + 7; }
 function tcGsKs(s, r, y) { const u = tcUniDone(r, y); return tcKs().filter(k => tcV(r, k) >= TCL.lv && (u || k !== 'study' && tcInd(s, r, tcG(k)) >= TCL.iy)); }
 function tcEdu(s, r) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'edu'))]; }
 function tcLicGrow(s, r, m) {
-  const c = r.lc, g = TCL.gr[c[0]], k = teachSk(c[1]), p = { tal: wTalR(s, r), by: r.by }; tcEdu(s, r);
-  for (const [q, x] of [['edu', g[0]], [k, g[1]], ['study', k === 'study' ? 0 : g[2]]]) if (x && r.sk[q]) for (let i = 0; i < m; i++) wGrow(s, r.sk[q], q, CO_ST_GROW * x, 1, p);
+  tcSyn(s, r); const c = r.lc, g = TCL.gr[c[0]], k = teachSk(c[1]), p = { tal: wTalR(s, r), by: r.by }; tcEdu(s, r);
+  for (const [q, x] of [['edu', g[0]], [k, g[1]], ['study', k === 'study' ? 0 : g[2]]]) if (x && r.sk[q]) for (let i = 0; i < m; i++) wGrow(s, r.sk[q], q, CO_ST_GROW * x, 1, p); tcSyn(s, r);
 }
 // 학교 자리: 과목마다 [자리 수, 다음 3월 (y + 1년)에 빌 자리]
 function tcSeats(s, y) {
@@ -471,7 +471,7 @@ function tcLicY(s, y) {
       const r = w.P[id], c = r.lc, a = y - r.by;
       if (c) {
         if (r.st === 2 || r.st === 4 || r.sct || a > SCH.th || c[0] === 4 && y - c[2] > TCL.wt) { delete r.lc; continue; }
-        if (s.people[id]) continue;
+        if (!tcPp(s, id)) continue;
         if (!tcFree(s, r)) { if (c[0] !== 4) delete r.lc; continue; }
         tcLicGrow(s, r, 4);
         if (c[0] < 3 && c[2] <= y) r.lc = c[4] ? [4, c[1], y - 1, 0, c[4]] : [3, c[1], y, c[3] || 0];
@@ -734,7 +734,7 @@ function tcGtOk(r, sid, k) { return !r.sct && !!r.lc && (r.lc[0] === 4 || !!r.lc
 function tcGtL(sc, C, f) { const L = []; for (const k of schTKs(sc)) for (const e of C[k] || []) if (tcGtOk(e[0], sc.id, k) && (!f || f(e[0]))) L.push(e); return L; }
 function tcGtPut(s, sc, r, k, y) { const v = r.lc && r.lc[4] || 40; schTHire(s, sc, k, y, null, false, r); sc.gt = [r.id, k, y, v]; }
 // 기간제 · 대신 맡던 일이 끝난다: 임용 합격으로 돌아가 다시 기다린다
-function tcGtOut(s, r, k, v, y) { const old = y - r.by >= SCH.ta[1]; schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, r.st !== 2, 1); if (r.st !== 2 && !old && y - r.by <= SCH.th && !s.people[r.id]) r.lc = [4, k, y - 1, 0, v]; }
+function tcGtOut(s, r, k, v, y) { const old = y - r.by >= SCH.ta[1]; schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, r.st !== 2, 1); if (r.st !== 2 && !old && y - r.by <= SCH.th && tcPp(s, r.id)) r.lc = [4, k, y - 1, 0, v]; }
 
 // ── 3월 ──
 // 기간제: 세상을 떠남 · 진짜 사람이 됨 · 정년 · 없어진 과목 → 끝. 그 과목에 빈자리가 났으면 정교사로 · 한 학교에서 gt년을 채웠으면 끝
@@ -743,7 +743,7 @@ function tcGtY(s, y) {
     const g = sc.gt; if (!g) continue;
     const [id, k, y0, v] = g, my = id === s.me, r = my ? (tcOn(s) ? tcMeR(s) : null) : s.w.P[id], A = sc.T[k];
     if (!r || r.sct !== sc.id) { delete sc.gt; continue; }
-    if (r.st === 2 || !my && s.people[id] || y - r.by >= SCH.ta[1] || !A || !TCJ.gt) { if (my) tcMeEnd(s, y - r.by >= SCH.ta[1] ? '정년' : '계약 만료'); else { tcGtOut(s, r, k, v, y); delete sc.gt; } continue; }
+    if (r.st === 2 || !my && !tcPp(s, id) || y - r.by >= SCH.ta[1] || !A || !TCJ.gt) { if (my) tcMeEnd(s, y - r.by >= SCH.ta[1] ? '정년' : '계약 만료'); else { tcGtOut(s, r, k, v, y); delete sc.gt; } continue; }
     if (!my) schTGrow(s, r);
     const n = schTN(sc, k); tcTrim(A, n); let i = A.findIndex(x => !x); if (i < 0 && A.length < n) i = A.length;
     if (i >= 0) tcGtUp(s, sc, r, i, y);
@@ -876,7 +876,7 @@ function tcJoin(s, e) { // v413: 정교사가 다른 학교로 옮길 때도 (�
 function tcMeEnd(s, why) {
   const t = s.tracks.teacher, r = tcMeR(s), sc = tcMySc(s); if (!tcOn(s) || !sc) return '';
   const k = r.sck, g = !!t.gt, vp = sc.vp === s.me, pr = !!sc.pr && sc.pr[0] === s.me, n = `${sc.n} ${tcUp(s) ? tcUp(s) : `${tcTN(r)} ${g ? '기간제 ' : ''}선생님`}`, y3 = ['정년', '학과 폐지', '임기 만료', '학교가 문을 닫음' /* v437 */].includes(why); if (!s.army) tcAlKeep(s); if (!y3) tcaFill(s); tcHrOut(s); tcSubEnd(s);
-  if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.go; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete sc.nx; delete sc.bn; delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
+  if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.go; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete sc.nx; delete sc.bn; delete sc.owI; /* v439: 교장이 권한 아는 사람 */ delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
   const A = sc.T[k], i = A ? A.indexOf(s.me) : -1; if (i >= 0) A[i] = null; if (sc.gt && sc.gt[0] === s.me) delete sc.gt;
   schTEnd(s, r, schYr(s), false, pr ? 5 : vp ? 4 : g ? 1 : 0); delete t.b; delete t.gt; t.st = 'ended'; t.endNote = `${n} (${why})`; (t.hist = t.hist || []).push(t.endNote);
   if (vp && !y3) tcVpFill(s, sc); if (pr && !y3) tcPrFill(s, sc);
@@ -887,7 +887,7 @@ function tcMeEnd(s, why) {
 // 3월 정리 (school.js schTeachY): 플레이어의 자리를 그대로 둘지
 function tcMeKeep(s, sc, k, on, y) {
   const r = tcMeR(s); if (!tcOn(s) || !r || r.sct !== sc.id || r.sck !== k) return false;
-  if (on && y - r.by < SCH.ta[1]) { const b = t => t.sub && s.w.P[t.sub[0]], x = b(s.tracks.teacher); if (x) { if (x.st === 2 || s.people[x.id] || y - x.by >= SCH.ta[1]) tcSubEnd(s); else schTGrow(s, x); } return true; }
+  if (on && y - r.by < SCH.ta[1]) { const b = t => t.sub && s.w.P[t.sub[0]], x = b(s.tracks.teacher); if (x) { if (x.st === 2 || !tcPp(s, x.id) || y - x.by >= SCH.ta[1]) tcSubEnd(s); else schTGrow(s, x); } return true; }
   const n = tcYrs(s, r) ; tcMeEnd(s, on ? '정년' : '학과 폐지'); if (!s.army) queueEv(s, 'tc_ret', 0, { sc: sc.id, k, n, why: on ? 1 : 0 }, true); return false;
 }
 // ── 군 복무: 휴직 — 기다리던 합격자 한 사람이 기간제로 대신 맡는다 (자리는 플레이어의 것 그대로 — tcR이 그 사람을 읽는다) ──

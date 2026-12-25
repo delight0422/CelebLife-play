@@ -19,7 +19,7 @@ const NP_CN = { k: '', L: [] };
 function npCoNames(s) { const k = [s.w.id, calY(s), Object.keys(s.w.C || {}).length].join(); if (NP_CN.k !== k) { NP_CN.k = k; const S = new Set(); for (const c in s.w.C || {}) { const sl = wcoSlot(c); if (sl && sl.n) S.add(sl.n); } NP_CN.L = [...S].sort((a, b) => b.length - a.length); } return NP_CN.L; }
 // a가 정하는 사람, b가 뽑힌 사람: 2 가족 · 1 가까운 사람 · 0. cur 지금 그 학교 · 회사 (거기서 함께 일한 것은 치지 않는다) · old 이미 함께 일하는 사이
 function npRel(s, a, b, cur, old) {
-  if (a === s.me) { const p = s.people[b]; return !p ? 0 : NP_FAM.includes(p.rel) ? 2 : (p.aff || 0) >= NP.af[old ? 1 : 0] ? 1 : 0; }
+  if (a === s.me) { const p = s.people[b]; return !p || p.hidden /* 플레이어가 모르는 사람 */ ? 0 : NP_FAM.includes(p.rel) ? 2 : (p.aff || 0) >= NP.af[old ? 1 : 0] ? 1 : 0; }
   const x = s.w.P[a], y = s.w.P[b]; if (!x || !y || a === b) return 0; const A = npPl(s, x); return npPl(s, y).some(q => q[0] !== cur && A.some(p => p[0] === q[0] && Math.min(p[2], q[2]) - Math.max(p[1], q[1]) >= 1)) ? 1 : 0;
 }
 // 소문의 크기 (0이면 없음): rel 사이 · gap 가장 나은 후보와의 차이 · v 뽑힌 사람의 점수
@@ -34,8 +34,10 @@ function npPush(s, sc, L, H) {
   if (C.length) return U.chance(NP.push[td]) ? C[0] : null; const D = O.filter(e => { const v = V[L.indexOf(e)]; return npMul(0, m - v, v); }); return D.length && U.chance(NP.solo[td]) ? D[0] : null;
 }
 // L 후보, w 정해진 한 줄, a 교장이 추천한 한 줄. 소문이 났으면 크기를 돌려준다
-function npSch(s, sc, L, w, a, H) {
-  if (L.length < 2 || !sc.T) return 0; const V = L.map(e => npSchV(s, e[0], e[2], H)), v = V[L.indexOf(w)], gap = Math.max(...V) - v, pr = sc.pr && sc.pr[0], ow = schOwR(s, sc) || (schOwMe(s, sc) ? { id: s.me } : null), by = w === a && pr ? pr : ow ? ow.id : pr, rel = by ? npRel(s, by, w[0].id, 's:' + sc.id, !H) : 0, q = npMul(rel, gap, v); if (!q) return 0;
+// G: 미리 센 [차이, 점수] (새 학교의 첫 교장 — 자리에 앉은 뒤에는 점수의 뜻이 달라진다)
+function npGap(s, L, w, H) { const V = L.map(e => npSchV(s, e[0], e[2], H)), v = V[L.indexOf(w)]; return [Math.max(...V) - v, v]; }
+function npSch(s, sc, L, w, a, H, G) {
+  if (L.length < 2 || !sc.T) return 0; const [gap, v] = G || npGap(s, L, w, H), pr = sc.pr && sc.pr[0], ow = schOwR(s, sc) || (schOwMe(s, sc) ? { id: s.me } : null); let by = w === a && pr ? pr : ow ? ow.id : pr, rel = by ? npRel(s, by, w[0].id, 's:' + sc.id, !H) : 0; if (schOwMe(s, sc) && by !== s.me) { const z = npRel(s, s.me, w[0].id, null, !H); if (z > rel) { rel = z; by = s.me; } } /* v439: 교장이 먼저 추천했어도 이사장의 가족 · 가까운 사람이면 그렇게 본다 */ const q = npMul(rel, gap, v); if (!q) return 0;
   schTsUp(s, sc, -NP.ts[rel] * q); sc.np = Math.max(-25, Math.round((sc.np || 0) - NP.np[rel] * q)); sc.fm = Math.round(Math.max(0, sc.fm - NP.fm[rel] * q) * 10) / 10; if (w === a && pr) sc.tl = Math.max(-10, (sc.tl || 0) + NP.tl); else if (pr && a) schRlUp(s, sc, NP.rl);
   TC_RC.np = (TC_RC.np || 0) + 1; TC_RC.last = { sc: sc.id, rel, gap, by };
   const n = srNm(w[0]), wh = by === s.me ? '' : pr && by === pr ? `${srNm(tcLive(s, sc, pr))} 교장` : tcOwN(s, sc); schOpNews(s, sc, rel === 2 ? `가족인 ${josa(n, '을를')} 자리에 앉혔다는 '낙하산' 소문이 크게 번졌다.` : rel ? `${wh ? `${josa(wh, '과와')} ` : ''}가까운 ${josa(n, '이가')} 실력에 비해 자리를 얻었다는 '낙하산' 소문이 돌았다.` : `${H ? '새로 뽑힌' : '자리에 오른'} ${josa(n, '이가')} 다른 후보보다 많이 못 미친다는 '낙하산' 소문이 돌았다.`);

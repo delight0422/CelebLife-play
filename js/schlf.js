@@ -67,7 +67,7 @@ function schSmT(sc, r, k) { return k === 'mj' && schSmFld(sc, r) ? '업계 현�
 function schSmAt(s) { return calY(s) * 12 + calM(s); }
 function schSmGo(s, sc, r, k) {
   const my = r.id === s.me, p = my ? me(s) : { tal: wTalR(s, r), by: r.by }; for (const [q, n] of schSmK(sc, r, k)) { if (my) { if (!has(p, q)) learnSkill(s, p, q); practice(s, p, q, n); continue; } if (!r.sk[q]) r.sk[q] = [U.int(3, 12), U.int(35, 75)]; wGrow(s, r.sk[q], q, n, 1, p); }
-  const x = my ? s.tracks.teacher.r : r, v = x.tv || [0, 0]; x.tv = [schSmAt(s), v[1] + (k === 'ad' ? 1 : 0)];
+  if (!my) tcSyn(s, r); /* v439 */ const x = my ? s.tracks.teacher.r : r, v = x.tv || [0, 0]; x.tv = [schSmAt(s), v[1] + (k === 'ad' ? 1 : 0)];
 }
 // 저절로 고르기: 방향 d ('mix'면 성향의 무게) · 아직 자랄 데가 많은 사람부터, 다녀온 지 얼마 안 된 사람은 뒤로
 function schSmPick(s, sc, n, d, W, out) {

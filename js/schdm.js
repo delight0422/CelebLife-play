@@ -1,15 +1,15 @@
 // ───── v433 (14-9): 아이의 사는 곳 · 기숙사 · 입학 홍보 (기획-v433.md) ─────
 // 사용자 (2026-12-24): 세계 아이마다 사는 곳을 주고, 먼 학교는 기숙사가 있어야 지원 · 홍보도 지역 집중 · 전국으로 · "세계 학교도 나랑 똑같이"
+// v439 (사용자 2026-12-25): "기숙사는 처음부터 있는 게 아니라 지어야 생기도록" — 처음 학교에도 없고, 이사장이 법인 돈으로 지어야 생긴다 (세계 이사장은 schDmAutoY, 플레이어는 schow.js '학과 · 건물')
 // 학교 기록의 새 칸: dm [크기 단계 1~5, 수준 1~3] 기숙사 (없으면 없음) · pb 홍보 방향 0 지역 집중 · 1 전국 · 2 재능 있는 중학생 찾기 (다음 요강은 nx.pb)
 //   ad[학과][7] 지난 입시의 기숙사 합격선 (방이 남았으면 null) · [8] 멀리서 지원한 사람 · [9] 기숙사에 들어간 사람 (기숙사가 있는 학교만) / 예산 bd의 새 항목 dm 기숙사 운영 · pb 입학 홍보 (schpl.js SCH_BD)
-//   세계 칸 dmv 처음 기숙사를 지었다 · dme 이 해까지 들어온 학년은 모두 통학 (하던 저장 — 그 전에는 사는 곳이 없었다)
+//   세계 칸 dmv 사는 곳을 보기 시작했다 · dme 이 해까지 들어온 학년은 모두 통학 (하던 저장 — 그 전에는 사는 곳이 없었다)
 // 아이의 사는 곳은 적어 두지 않는다: 사람 번호로 정해진다 (REGIONS의 인구 몫 w). 기숙사에 사는지도 적지 않는다 — 다닐 수 없는 거리의 학교에 다니면 기숙사다
 // DM: z 크기마다 방 (한 사람에 한 자리) · c 그 크기로 짓고 늘리는 값 · u 수준을 올리는 값 (한 자리) [고급으로, 최고급으로] · k 한 해 유지비 (한 자리 — 수준마다 SCH_RMC.k배)
 //   op 운영비 [기본 (사감까지), 한 명] × 예산 단계 (SCH_BD.dm.w) · fee 한 명의 한 해 기숙사비 (학비가 없는 학교는 나라가 gv만큼) · nt 밤 연습 — 수준마다 · no 운영 예산마다 · st 학생 만족도 [수준마다, 운영 예산마다] (사는 학생의 몫만큼)
-//   s0 처음 크기 · 수준 (수도권의 상위 · 중위 학교 — 처음 등급마다) · s1 지방의 외고 · 상업고 (그 지역의 지원자만으로는 자리가 반도 차지 않았다 — 실제로도 지방 외고는 거의 기숙사 학교다)
 const DM = {
   z: [0, 60, 90, 120, 180, 240], n: ['없음', '소형', '중형', '준대형', '대형', '특대형'], c: [0, 30000, 15000, 15000, 28000, 28000], u: [0, 0, 120, 200], k: 8, op: [2400, 60], fee: 90, gv: 85,
-  nt: [0, 0.04, 0.07, 0.11], no: [-0.02, -0.01, 0, 0.02, 0.04], st: [[0, 0, 3, 7], [-14, -6, 0, 6, 11]], s0: [null, null, [2, 2], [4, 3]], s1: { f3: [1, 1], c3: [1, 1] },
+  nt: [0, 0.04, 0.07, 0.11], no: [-0.02, -0.01, 0, 0.02, 0.04], st: [[0, 0, 3, 7], [-14, -6, 0, 6, 11]],
 };
 // DM_OW 세계 이사장의 성향마다: nw 새로 짓는 확률 (한 해) · ex 늘리는 확률 · l 바라는 수준 (등급에 더함) · k 짓고도 법인 돈이 한 해 지출의 이만큼은 남아야 · up 멀리서 온 지원자가 방의 이만큼을 넘으면 늘린다
 const DM_OW = {
@@ -33,9 +33,8 @@ function schFar(a, sc) { return coDistAB(a, sc.rg) >= 2; }
 function schDmZ(sc) { return sc.dm ? DM.z[sc.dm[0]] : 0; }
 function schDmN(sc) { return sc.dm ? `${schDmZ(sc)}실 · ${SCH_RML[sc.dm[1]]}` : '없음'; }
 function schDmIn(s, r, sc) { return !!sc && !!sc.dm && schFar(schRgOf(s, r), sc); }
-// 새 학교 · 하던 저장의 처음 기숙사 (수도권의 상위 · 중위 학교)
-function schDm0(sc) { const e = DM.s1[sc.id] || CO_CAPA.includes(sc.rg) && DM.s0[sc.t]; if (e) sc.dm = e.slice(); }
-function schDmEnsure(s) { const w = s.w; if (w.dmv) return; for (const sc of Object.values(w.S)) if (!sc.dm) schDm0(sc); let e = -1; schEach(s, r => { e = Math.max(e, r.hs[2]); }); if (e >= 0) w.dme = e; w.dmv = 1; SCH_LM.delete(w); const a = s.edu && s.edu.app; if (a && a.r == null) a.P = meSchL(a).filter(x => !meSchNoGo(s, w.S[x[0]])); }
+// 처음 한 번: 그때까지 들어온 학년은 모두 통학
+function schDmEnsure(s) { const w = s.w; if (w.dmv) return; let e = -1; schEach(s, r => { e = Math.max(e, r.hs[2]); }); if (e >= 0) w.dme = e; w.dmv = 1; SCH_LM.delete(w); const a = s.edu && s.edu.app; if (a && a.r == null) a.P = meSchL(a).filter(x => !meSchNoGo(s, w.S[x[0]])); }
 // 그해 (ye) 새로 들어올 수 있는 방: 남는 방 가운데 세 학년이 고르게. 학과마다는 모집 인원의 몫대로 { '학교.학과': 방, '학교': 모두 }
 function schDmSp(q, W) {
   const T = W.reduce((a, b) => a + b, 0) || 1, V = W.map(w => q * w / T), F = V.map(Math.floor); let k = q - F.reduce((a, b) => a + b, 0);
@@ -59,16 +58,17 @@ function schDmFee(sc, n) { return sc.dm ? n * (SCH_TY[sc.ty].fee ? DM.fee : DM.g
 function schDmB(sc) { return sc.dm ? DM.nt[sc.dm[1]] + DM.no[schLfB(sc).dm] : 0; }
 function schDmM(s, r, sc) { return sc.dm && schDmIn(s, r, sc) ? 1 + schDmB(sc) : 1; }
 // 세계 이사장 (3월 — 교장이 교실을 고친 뒤): 한 해에 하나 — 새로 짓기 · 늘리기 · 수준 올리기 (법인 돈으로)
+//   v439: 처음 기숙사가 없어져서, 미달인 학교 (lk 지난 입시의 빈자리)는 먼 학생으로 빈자리를 채운 뒤의 수지가 지금보다 나으면 올해가 적자여도 짓는다. 짓는 마음도 두 배 (예전에는 돈을 쌓아 두고도 적자라고 짓지 않다가 문을 닫았다)
 function schDmDo(sc, op, w) { if (op === 'up') sc.dm[1]++; else sc.dm = sc.dm ? [sc.dm[0] + 1, sc.dm[1]] : [1, 1]; sc.mo[1] -= w; }
 function schDmAutoY(s, y) {
   if (!s.w.dmv) return; const N = schMoStu(s, y - 1);
   npcSeeded(`${s.w.id}:sdm:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
-      const T = DM_OW[schOwTd(s, sc)], x = U.fl(0, 1); if (!sc.mo || !sc.mo[2] || sc.br || sc.cls || !T || sc.ow && sc.ow[0] === s.me) continue; const ex = sc.mo[2], q = N[sc.id] || [0, 0, 0, 0], D = schDpL(sc), A = D.map(d => sc.ad && sc.ad[d.id]).filter(Boolean), t = schTier(sc); let op = '';
-      if (!sc.dm) { if ((t >= 2 || A.some(a => a[0] == null)) && x < T.nw) op = 'add'; }
+      const T = DM_OW[schOwTd(s, sc)], x = U.fl(0, 1); if (!sc.mo || !sc.mo[2] || sc.br || sc.cls || !T || sc.ow && sc.ow[0] === s.me) continue; const ex = sc.mo[2], q = N[sc.id] || [0, 0, 0, 0], D = schDpL(sc), A = D.map(d => sc.ad && sc.ad[d.id]).filter(Boolean), t = schTier(sc), lk = !sc.dm && A.some(a => a[0] == null) ? Math.min(DM.z[1] / 3, D.reduce((a, d) => a + (sc.ad[d.id] ? Math.max(0, schSeats(sc, d) - sc.ad[d.id][4]) : 0), 0)) : 0; let op = '';
+      if (!sc.dm) { if ((t >= 2 || lk) && x < T.nw * (lk ? 2 : 1)) op = 'add'; }
       else { const f = A.reduce((a, e) => a + (e[8] || 0), 0), full = A.length && A.every(e => e[7] != null); if (sc.dm[1] < U.clamp(t + T.l, 1, 3) && x < T.ex) op = 'up'; else if (sc.dm[0] < 5 && full && f >= DM_OW.up * DM.z[sc.dm[0]] / 3 && x < T.ex) op = 'add'; }
       if (!op) continue; const w = schDmWon(sc, op), nd = sc.dm ? [sc.dm[0] + (op === 'add' ? 1 : 0), sc.dm[1] + (op === 'up' ? 1 : 0)] : [1, 1], more = schDmUp(sc, nd) - schDmUp(sc) + (sc.dm ? 0 : DM.op[0]);
-      if (sc.mo[1] - w < ex * T.k) continue; sc.mo[1] -= w; const net = schPj(s, sc, q, { qy: y - 1 }).net; sc.mo[1] += w; if (net - more < 0) continue; /* 짓고 난 뒤의 법인 돈으로 전입금을 센다 */ const o0 = sc.dm; schDmDo(sc, op, w); schOpNews(s, sc, op === 'up' ? `이사장이 기숙사를 ${josa(SCH_RML[sc.dm[1]], '으로')} 고쳤다.` : o0 ? `이사장이 기숙사를 ${schDmZ(sc)}실로 늘렸다.` : `이사장이 기숙사를 지었다 (${schDmZ(sc)}실).`);
+      if (sc.mo[1] - w < ex * T.k) continue; sc.mo[1] -= w; const net = schPj(s, sc, q, { qy: y - 1 }).net; let ok = net - more >= 0; if (!ok && lk) { sc.dm = nd; const m = q[0] ? 1 + lk * 3 / q[0] : 1; ok = schPj(s, sc, [q[0] + lk * 3, q[1] * m, q[2] * m, lk * 3] /* 세 학년이 모두 차고, 장학생은 지금 비율대로 */, { qy: y - 1 }).net > net; delete sc.dm; } sc.mo[1] += w; if (!ok) continue; /* 짓고 난 뒤의 법인 돈으로 전입금을 센다 */ const o0 = sc.dm; schDmDo(sc, op, w); schOpNews(s, sc, op === 'up' ? `이사장이 기숙사를 ${josa(SCH_RML[sc.dm[1]], '으로')} 고쳤다.` : o0 ? `이사장이 기숙사를 ${schDmZ(sc)}실로 늘렸다.` : `이사장이 기숙사를 지었다 (${schDmZ(sc)}실).`);
     }
   }); SCH_LM.delete(s.w);
 }

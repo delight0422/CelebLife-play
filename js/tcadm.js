@@ -167,7 +167,7 @@ E({
   text: (s, d) => { const m = tcDhMe(s); return `${m.sc.n}에 ${tcSM(d.k)} 선생님 자리가 비었다. ${josa(tcPrN(s, m.sc), '이가')} ${m.n} 학과장의 의견을 물었다.`; },
   ch: (s, d) => {
     const o = s.w.tca.op, k = o[1], go = id => s => { const o = s.w.tca && s.w.tca.op; if (!o) return ''; delete s.w.tca.op; const sc = s.w.S[o[0]], r = tcOpDo(s, o, id); return !r ? '' : TC_OPW ? `${josa(tcPrN(s, sc), '이가')} ${josa(srNm(TC_OPW), '을를')} 추천했지만, ${josa(tcOwN(s, sc), '이가')} ${josa(srNm(r), '을를')} 뽑았다.` : !id ? `${josa(tcPrN(s, sc), '이가')} ${josa(srNm(r), '을를')} 뽑았다.` : r.id === id ? `${josa(tcPrN(s, sc), '이가')} 의견을 받아들여 ${josa(srNm(r), '을를')} 뽑았다.` : `${josa(tcPrN(s, sc), '은는')} 의견을 들은 뒤 ${josa(srNm(r), '을를')} 뽑았다.`; };
-    return tcOpAlive(s, o).map(r => ({ t: `${srNm(r)} (${calY(s) - r.by}세)`, h: [k === 'study' ? tcGN(tcCG(r, k)) : '', r.sk[teachSk(k)] ? `${srSkN(k)} ${Math.floor(r.sk[teachSk(k)][0])}` : '', r.sk.edu ? `교육 ${Math.floor(r.sk.edu[0])}` : '', tcInd(s, r, tcCG(r, k)) ? `업계 경력 ${tcInd(s, r, tcCG(r, k))}년` : '', tcYrs(s, r) ? `교직 ${tcYrs(s, r)}년` : '', r.lc && r.lc[4] ? `임용 시험 ${Math.round(r.lc[4])}점` : ''].filter(Boolean).join(' · '), f: go(r.id) })).concat([{ t: '교장에게 맡긴다', f: go(null) }]);
+    return tcOpAlive(s, o).map(r => ({ t: `${srNm(r)} (${calY(s) - r.by}세)`, h: [tcKnW(s, r.id), k === 'study' ? tcGN(tcCG(r, k)) : '', r.sk[teachSk(k)] ? `${srSkN(k)} ${Math.floor(r.sk[teachSk(k)][0])}` : '', r.sk.edu ? `교육 ${Math.floor(r.sk.edu[0])}` : '', tcInd(s, r, tcCG(r, k)) ? `업계 경력 ${tcInd(s, r, tcCG(r, k))}년` : '', tcYrs(s, r) ? `교직 ${tcYrs(s, r)}년` : '', r.lc && r.lc[4] ? `임용 시험 ${Math.round(r.lc[4])}점` : ''].filter(Boolean).join(' · '), f: go(r.id) })).concat([{ t: '교장에게 맡긴다', f: go(null) }]);
   },
 });
 
@@ -247,7 +247,7 @@ function tcRecCa(s, sc, k, vp) { // 그 자리 후보 (점수가 높은 차례)
 }
 function tcPrRecHTML(s, d) {
   const sc = tcMySc(s), ow = schOwR(s, sc), y = calY(s);
-  return `<div class="cbp-who"><span>${U.esc(tcOwN(s, sc))}</span>${ow ? `<span>경영 성향 <b>${U.esc(WCO_TD[wcoTdOf(s, ow)])}</b></span>` : ''}</div>` + d.X.map((x, i) => `<div class="sec-h">${x.k === 'vp' ? '교감' : `${U.esc(SCH_D[x.k].d.n)} 학과장`}</div><table class="hsa-t tt-t tt-te"><tr><th>이름</th><th>나이</th><th>교과</th><th>교직</th><th>교육</th><th>전공</th><th>평가</th><th>교육 실적</th></tr>${x.L.map(id => { const r = tcLive(s, sc, id); const ot = d.X.some((z, j) => j !== i && z.v === id); return r ? `<tr class="${x.v === id ? 'on' : ot ? 'off' : ''}"${ot ? '' : ` data-tcrec="${i}" data-id="${U.esc(id)}"`}><td><b>${U.esc(srNm(r))}</b></td><td>${y - r.by}</td><td>${U.esc(tcTM(r))}</td><td>${tcYrs(s, r)}년</td><td>${Math.floor(r.sk.edu ? r.sk.edu[0] : 0)}</td><td>${Math.floor(tcV(r, r.sck))}</td><td>${r.te && r.te[4] != null ? r.te[4] : '-'}</td><td>${U.esc(tcTeLine(r) || '-')}</td></tr>` : ''; }).join('')}</table>`).join('');
+  return `<div class="cbp-who"><span>${U.esc(tcOwN(s, sc))}</span>${ow ? `<span>경영 성향 <b>${U.esc(WCO_TD[wcoTdOf(s, ow)])}</b></span>` : ''}</div>` + d.X.map((x, i) => `<div class="sec-h">${x.k === 'vp' ? '교감' : `${U.esc(SCH_D[x.k].d.n)} 학과장`}</div><table class="hsa-t tt-t tt-te"><tr><th>이름</th><th>나이</th><th>교과</th><th>교직</th><th>교육</th><th>전공</th><th>평가</th><th>교육 실적</th></tr>${x.L.map(id => { const r = tcLive(s, sc, id); const ot = d.X.some((z, j) => j !== i && z.v === id); return r ? `<tr class="${x.v === id ? 'on' : ot ? 'off' : ''}"${ot ? '' : ` data-tcrec="${i}" data-id="${U.esc(id)}"`}><td><b>${U.esc(srNm(r))}</b>${tcKnT(s, id)}</td><td>${y - r.by}</td><td>${U.esc(tcTM(r))}</td><td>${tcYrs(s, r)}년</td><td>${Math.floor(r.sk.edu ? r.sk.edu[0] : 0)}</td><td>${Math.floor(tcV(r, r.sck))}</td><td>${r.te && r.te[4] != null ? r.te[4] : '-'}</td><td>${U.esc(tcTeLine(r) || '-')}</td></tr>` : ''; }).join('')}</table>`).join('');
 }
 E({
   id: 'tc_pr_rec', cat: '학교', tag: 'career', card: 'cbp-card', keepPop: true, title: '승진 추천', cond: (s, d) => tcPrMe(s) && !s.army && d.y === schYr(s),
@@ -274,7 +274,7 @@ E({
       if (id) { const b = npcSeeded(`${s.w.id}:tcrec:${s.t}`, () => L.map(r => [r, tcScore(s, r) + (r.id === id ? tcOpB(s) : 0) + U.normal(0, TCA.op[2])]).sort((p, q) => q[1] - p[1])[0][0]); pk = b.id; tcDhFill(s, sc, d.d, b.id); }
       const r = tcLive(s, sc, sc.dh[d.d][0]); return `${id && pk === id ? `${josa(tcPrN(s, sc), '이가')} 추천을 받아들였다. ` : ''}${pk && r.id !== pk ? `${josa(tcOwN(s, sc), '은는')} 다른 사람을 골랐다. ` : ''}${SCH_D[d.d].d.n} 학과장은 ${srNm(r)} 선생님이 맡는다.`;
     };
-    return tcRecL(s, d).map(r => ({ t: `${srNm(r)} (${tcMj(r)})`, h: tcTLine(s, r), f: go(r.id) })).concat([{ t: '교장에게 맡긴다', f: go(null) }]);
+    return tcRecL(s, d).map(r => ({ t: `${srNm(r)} (${tcMj(r)})`, h: [tcKnW(s, r.id), tcTLine(s, r)].filter(Boolean).join(' · '), f: go(r.id) })).concat([{ t: '교장에게 맡긴다', f: go(null) }]);
   },
 });
 // 학과마다 { d, n, st 학생 수, v 실기 평균, aw 올해 대회 상, tr 연습생, h 학과장 }

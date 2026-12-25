@@ -118,7 +118,7 @@ function snStaff(s, sc, y, vd) { // vd 설립 취소 (폐교가 아니다)
   if (m) { const pr = schPrMine(s, sc), yr = y - m.scy, p = tcPosN(s); if (pr) m.xcl = y; const H = JSON.stringify(sc.hr || null); tcMeEnd(s, '학교가 문을 닫음'); if (sc.hr) sc.hr = JSON.parse(H); /* 반을 맡은 기록은 그대로 */ m.th[m.th.length - 1][1] = y; /* 2월까지 다 가르친 해 (세계 선생님과 같게) */ if (!s.army) queueEv(s, 'tc_shut', 0, { n: sc.n, p, yr }, true); else addLog(s, `🏫 ${josa(sc.n, '이가')} 문을 닫아 ${p} 일이 끝났다.`, 'career'); }
   const g = sc.gt && sc.gt[0], pr = sc.pr && sc.pr[0], I = new Set([pr, sc.vp, g].concat(Object.values(sc.T || {}).flat()).filter(i => i && i !== s.me));
   for (const id of I) {
-    const r = s.w.P[id]; if (!r || r.sct !== sc.id) continue; n++; const role = id === pr ? 5 : id === sc.vp ? 4 : id === g ? 1 : 0, off = r.st === 2 || !!s.people[id];
+    const r = s.w.P[id]; if (!r || r.sct !== sc.id) continue; n++; const role = id === pr ? 5 : id === sc.vp ? 4 : id === g ? 1 : 0, off = r.st === 2 || !tcPp(s, id); /* v439 */
     if (role === 1 && !off) { tcGtOut(s, r, sc.gt[1], sc.gt[3], y); continue; } schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, !off, role); if (role === 5 && !vd) r.xcl = y;
   }
   return n;
@@ -202,7 +202,7 @@ E({
   id: 'so_heir', cat: '학교', tag: 'career', keepPop: true, title: '이사장 자리', cond: s => !soAway(s) && !tcOn(s) && snHeirL(s).length > 0,
   text: s => { const L = snHeirL(s); return `${L[0][1]}의 뒤를 이을 나이가 됐다.\n\n${L.map(([sc]) => `${sc.n} — ${SCH_TY[sc.ty].n} · 명성 ${Math.round(sc.fm)} · 지금 이사장 ${schOwR(s, sc) ? srNm(schOwR(s, sc)) : '없음'}`).join('\n')}`; },
   ch: s => [
-    { t: '이사장 자리를 잇는다', f: s => { const L = snHeirL(s), y = calY(s), t = soTrk(s); soTcOff(s); delete s.soH; for (const [sc] of L) { const r = schOwR(s, sc); if (r && r.ps && r.ps[4] === sc.id) wPosEndR(s, r, y, false); sc.ow = [s.me, y]; delete sc.rl; sc.owR = SO.tr[1]; t.L.push(sc.id); } snFlush(s); const n = L.map(e => e[0].n).join(' · '); milestone(s, `${age(s)}세에 ${n} 이사장이 되었다.`); return `${n} 이사장이 됐다.`; } },
+    { t: '이사장 자리를 잇는다', f: s => { const L = snHeirL(s), y = calY(s), t = soTrk(s); soTcOff(s); delete s.soH; for (const [sc] of L) { const r = schOwR(s, sc); if (r && r.ps && r.ps[4] === sc.id) wPosEndR(s, r, y, false); sc.ow = [s.me, y]; delete sc.rl; sc.owR = SO.tr[1]; t.L.push(sc.id); if (sc.pr && npFam(s, sc.pr[0])) soOut(s, sc); /* v439: 이사장의 가족은 교장이 되지 못한다 */ } snFlush(s); const n = L.map(e => e[0].n).join(' · '); milestone(s, `${age(s)}세에 ${n} 이사장이 되었다.`); return `${n} 이사장이 됐다.`; } },
     { t: '지금 이사장에게 계속 맡긴다', no: 1, f: s => { delete s.soH; return '이사장 자리를 잇지 않기로 했다.'; } },
   ],
 });

@@ -283,8 +283,8 @@ function continueAs(s, kidId) {
     if (p.rel === '형제자매') { p.rel = '친척'; p.hidden = true; continue; }
     if (p.rel === '자녀') { p.rel = '형제자매'; p.aff = 60; continue; }
     // 부모님과 친하던 업계 사람은 '부모님 지인'으로 남는다. 나머지는 다시 모르는 사이가 된다
-    if (PK_REL.includes(p.rel)) { if (pk.has(p.id)) { p.rel = '부모님 지인'; p.aff = 35; } else { p.rel = '업계'; p.hidden = !p.ind; } }
-    if (['전 연인', '연인', '배우자', '전 배우자'].includes(p.rel)) { p.rel = '업계'; p.hidden = !p.ind; }
+    if (PK_REL.includes(p.rel)) { if (pk.has(p.id)) { p.rel = '부모님 지인'; p.aff = 35; } else { p.rel = '업계'; p.hidden = !p.ind; p.aff = Math.min(p.aff || 0, 20); /* v439: 부모와 친하던 만큼이 자녀에게 남지 않게 */ } }
+    if (['전 연인', '연인', '배우자', '전 배우자'].includes(p.rel)) { p.rel = '업계'; p.hidden = !p.ind; p.aff = Math.min(p.aff || 0, 20); }
   }
   ns.olderSib = sib.filter(k => k.by < kid.by).length; ns.youngerSib = sib.filter(k => k.by >= kid.by).length;
   ns.persona = pickPersona(kid);
@@ -302,8 +302,10 @@ function continueAs(s, kidId) {
   ns.econ = JSON.parse(JSON.stringify(econOf(s))); ns.econ.inv = 'dep'; ns.econ.myR = 1; ns.econ.myM = 0; econSync(ns);
   // v327: 예전 주인공은 세계 사람으로 — 아이에게 넘길 때 하던 활동이 업계 분야면 업계 인물로 이어 간다 (npc.js wMeOut — 직업 상태가 아직 있을 때, npcCarry 앞에서 달 값이 함께 옮겨지게)
   const meN = typeof wMeOut === 'function' ? wMeOut(s, old) : null;
+  if (typeof tcKnHeir === 'function') tcKnHeir(s, ns); // v439: 학교에서 일하던 자녀 (tckn.js) — 이사장 자리를 넘기기 앞에
   if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)
+  if (typeof tcKnHeirEnd === 'function') tcKnHeirEnd();
   if (typeof hfCarry === 'function') hfCarry(s); // v407: 맡던 의뢰 · 보증 기록에서 플레이어를 뗀다 (headhunter.js)
   if (typeof schPaHandover === 'function') schPaHandover(s); // v360: 부모가 세운 회사의 학교 제휴는 문 닫음으로
   // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)

@@ -65,7 +65,7 @@ function srFind(s, q) {
 // 지금 하는 일 (한 줄)
 function srNow(s, x, L) {
   if (x && x.id === s.me && x.alive !== false) return CAREER_IDS.filter(j => trackOn(s, j)).map(j => jobName(j)).join(' · '); // v383: 플레이어 (회사 카드의 A&R 팀에서 누르면 — 사람 기록의 직업은 태어날 때 그대로다)
-  if (x) return x.alive === false ? '세상을 떠남' : (x.job || '');
+  if (x) { const w = x.alive !== false && wOn(s) && schOn(s) ? s.w.P[x.id] : null; return x.alive === false ? '세상을 떠남' : w && w.sct && s.w.S[w.sct] && tcLive(s, s.w.S[w.sct], w.id) ? tcNow(s, w) : [x.job, w && w.lc ? tcLcTxt(w) : ''].filter(Boolean).join(' · '); } // v439: 학교에서 일하는 아는 사람 · 교직 과정
   const r = L.r, o = [];
   if (r.st === 2) return '세상을 떠남' + (r.dy ? ` (${r.dy}년)` : '');
   if (!L.pool && r.sct && schOn(s) && s.w.S[r.sct]) o.push(tcNow(s, r)); // v409: 교장 · 교감 · 학과장 · 담임
