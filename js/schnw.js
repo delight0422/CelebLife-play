@@ -196,14 +196,15 @@ E({
 });
 
 // ════════ 어린 자녀의 예약 ════════
-function snHeirL(s) { return (s.soH || []).map(e => [s.w.S[e[0]], e[1]]).filter(e => e[0] && !e[0].cls && !schOwMe(s, e[0])); }
-function snMonth(s) { if (!s.soH || soAway(s) || age(s) < 19 || tcOn(s)) return; if (!snHeirL(s).length) { delete s.soH; return; } if (!hasQ(s, 'so_heir')) queueEv(s, 'so_heir', 0, {}, true); }
+function snHeirL(s) { return (s.soH || []).map(e => [s.w.S[e[0]], e[1]]).filter(e => e[0] && !e[0].cls && !schOwMe(s, e[0])).slice(0, Math.max(0, SO.max - soMine(s).length)); }
+function snHeirNo(s) { return tcOn(s) ? !!s.soHt : !!jobBlock(s, 'schown'); } // v440: 교사로 남기로 했거나 (학교를 떠나면 다시 묻는다), 같이 할 수 없는 일을 하는 동안은 묻지 않는다
+function snMonth(s) { if (!s.soH || soAway(s) || age(s) < 19 || snHeirNo(s)) return; if (!snHeirL(s).length) { delete s.soH; return; } if (!hasQ(s, 'so_heir')) queueEv(s, 'so_heir', 0, {}, true); }
 E({
-  id: 'so_heir', cat: '학교', tag: 'career', keepPop: true, title: '이사장 자리', cond: s => !soAway(s) && !tcOn(s) && snHeirL(s).length > 0,
-  text: s => { const L = snHeirL(s); return `${L[0][1]}의 뒤를 이을 나이가 됐다.\n\n${L.map(([sc]) => `${sc.n} — ${SCH_TY[sc.ty].n} · 명성 ${Math.round(sc.fm)} · 지금 이사장 ${schOwR(s, sc) ? srNm(schOwR(s, sc)) : '없음'}`).join('\n')}`; },
+  id: 'so_heir', cat: '학교', tag: 'career', keepPop: true, title: '이사장 자리', cond: s => !soAway(s) && !snHeirNo(s) && snHeirL(s).length > 0,
+  text: s => { const L = snHeirL(s); return `${L[0][1]}의 뒤를 이을 수 있다.${tcOn(s) ? ' 이사장이 되려면 학교 일을 그만둬야 한다.' : ''}\n\n${L.map(([sc]) => `${sc.n} — ${SCH_TY[sc.ty].n} · 명성 ${Math.round(sc.fm)} · 지금 이사장 ${schOwR(s, sc) ? srNm(schOwR(s, sc)) : '없음'}`).join('\n')}`; },
   ch: s => [
-    { t: '이사장 자리를 잇는다', f: s => { const L = snHeirL(s), y = calY(s), t = soTrk(s); soTcOff(s); delete s.soH; for (const [sc] of L) { const r = schOwR(s, sc); if (r && r.ps && r.ps[4] === sc.id) wPosEndR(s, r, y, false); sc.ow = [s.me, y]; delete sc.rl; sc.owR = SO.tr[1]; t.L.push(sc.id); if (sc.pr && npFam(s, sc.pr[0])) soOut(s, sc); /* v439: 이사장의 가족은 교장이 되지 못한다 */ } snFlush(s); const n = L.map(e => e[0].n).join(' · '); milestone(s, `${age(s)}세에 ${n} 이사장이 되었다.`); return `${n} 이사장이 됐다.`; } },
-    { t: '지금 이사장에게 계속 맡긴다', no: 1, f: s => { delete s.soH; return '이사장 자리를 잇지 않기로 했다.'; } },
+    { t: tcOn(s) ? `${josa(tcUp(s) || '교사', '을를')} 그만두고 이사장 자리를 잇는다` : '이사장 자리를 잇는다', f: s => { if (tcOn(s)) tcMeEnd(s, '이사장 취임'); delete s.soHt; s.everSuccess = true; /* v440: 보수가 없는 이사장도 '현실의 벽'에 걸리지 않게 */ const L = snHeirL(s), y = calY(s), t = soTrk(s); soTcOff(s); delete s.soH; for (const [sc] of L) { const r = schOwR(s, sc); if (r && r.ps && r.ps[4] === sc.id) wPosEndR(s, r, y, false); sc.ow = [s.me, y]; delete sc.rl; sc.owR = SO.tr[1]; t.L.push(sc.id); if (sc.pr && npFam(s, sc.pr[0])) soOut(s, sc); /* v439: 이사장의 가족은 교장이 되지 못한다 */ } snFlush(s); const n = L.map(e => e[0].n).join(' · '); milestone(s, `${age(s)}세에 ${n} 이사장이 되었다.`); return `${n} 이사장이 됐다.`; } },
+    tcOn(s) ? { t: `${josa(tcUp(s) || '교사', '으로')} 계속 일한다`, h: '학교를 떠나면 다시 정할 수 있다', no: 1, f: s => { s.soHt = 1; return `${josa(tcUp(s) || '교사', '으로')} 계속 일하기로 했다.`; } } : { t: '지금 이사장에게 계속 맡긴다', no: 1, f: s => { delete s.soH; delete s.soHt; return '이사장 자리를 잇지 않기로 했다.'; } },
   ],
 });
 

@@ -225,7 +225,7 @@ function evPick(s, sc, no) { const K = Object.keys(SCEV).filter(k => k !== no); 
 function schEvTick(s) {
   if (!s.w.tcv || !s.w.my) return; const m = calM(s), me1 = tcPrMe(s) && !s.army && !s.hiatus ? tcMySc(s) : null; for (const sc of Object.values(s.w.S)) schGo(s, sc);
   npcSeeded(`${s.w.id}:sev:${s.t}`, () => {
-    if (me1 && me1.mo && schGrN(me1, schYr(s))) { const sc = me1; if (sc.evt == null) sc.evt = s.t - U.int(0, 3); if (s.t - sc.evt >= EVP.gap && U.chance(EVP.p) && !hasQ(s, 'sc_ev')) { const d = evPick(s, sc, sc.evl); if (d) { sc.evt = s.t; sc.evl = d.e; queueEv(s, 'sc_ev', 0, Object.assign(d, { sc: sc.id, at: s.t }), true); } } }
+    if (me1 && me1.mo && schGrN(me1, schYr(s))) { const sc = me1; if (sc.evt == null || sc.evt > s.t /* v440: 자녀로 이어 가면 달 번호가 작아진다 */) sc.evt = s.t - U.int(0, 3); if (s.t - sc.evt >= EVP.gap && U.chance(EVP.p) && !hasQ(s, 'sc_ev')) { const d = evPick(s, sc, sc.evl); if (d) { sc.evt = s.t; sc.evl = d.e; queueEv(s, 'sc_ev', 0, Object.assign(d, { sc: sc.id, at: s.t }), true); } } }
     if (!EVP.wm.includes(m)) return;
     for (const sc of Object.values(s.w.S)) {
       if (!sc.pr || !sc.mo || !schGrN(sc, schYr(s)) || schPrMine(s, sc) || !tcLive(s, sc, sc.pr[0]) || !U.chance(EVP.wp)) continue; const d = evPick(s, sc, sc.evl), W = EV_TD[schTdP(s, sc)] || [1, 1, 1]; if (!d) continue; sc.evl = d.e; sc.evt = s.t;

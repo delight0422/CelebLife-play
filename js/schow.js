@@ -170,7 +170,7 @@ function evPutPay(sc, w) { if (!w) return; evPut(sc, w); evPay(sc, w); } // 법�
 function soDpClose(s, sc, did) { const p = schPl(sc); sc.oc = Object.assign({}, sc.oc, { [did]: schYr(s) }); sc.ds = Object.assign({}, p.ds, { [did]: 0 }); sc.sz = Object.values(sc.ds).reduce((a, b) => a + b, 0); delete sc.nx; schRmNew(s); ttMoved(s); }
 // 인생을 넘길 때 (family.js): 어른인 자녀는 이사장 자리를 잇는다. 어리면 다른 사람이 맡는다
 function soCarry(s, ns, ka) {
-  const L = soMine(s); if (!L.length) return; const y = calY(s), ok = ka >= 19; if (ok) ns.tracks.schown = { st: 'active', L: L.map(sc => sc.id), y0: y, months: 0 };
+  const L = soMine(s); if (!L.length) return; const y = calY(s), ok = ka >= 19 && !tcKnSeat(s, ns.me); /* v440: 학교에서 일하는 자녀에게는 첫 달에 묻는다 (schnw.js so_heir) */ if (ok) { ns.tracks.schown = { st: 'active', L: L.map(sc => sc.id), y0: y, months: 0 }; ns.everSuccess = true; /* v440: 마흔이 넘은 자녀가 이사장 자리를 잇자마자 '마지막 결정'으로 끝나지 않게 */ }
   for (const sc of L) { delete sc.prW; delete sc.owCo; /* 부모의 회사 몫 */ if (ok && sc.pr && npFam(ns, sc.pr[0])) { const r = s.w.P[sc.pr[0]]; if (r) schTEnd(s, r, schYr(s), true, 5); for (const k of ['pr', 'go', 'dlg', 'tw', 'en', 'tn', 'nx', 'bn']) delete sc[k]; } /* v439: 새 이사장의 가족이면 물러난다 — 다음 달에 새 교장을 찾는다 (soMonth) */ if (ok) sc.ow = [ns.me, y]; else { for (const k of ['ow', 'owA', 'owI', 'owG', 'owR', 'owN']) delete sc[k]; npcSeeded(`${s.w.id}:soc:${sc.id}`, () => schOwNext(s, sc, y, me(s).name)); if (!sc.cls) (ns.soH = ns.soH || []).push([sc.id, me(s).name]); /* v437: 19살이 되면 이을지 묻는다 (schnw.js) */ } }
 }
 
@@ -368,7 +368,7 @@ const SO_SD = () => [
   ['내 회사 몫', '학교와 같은 분야의 회사를 운영하면 제휴 자리 하나를 더 두고 그 회사와 이어 갈 수 있다.'],
   ['이사장 자리 넘기기', '교장을 지낸 사람, 업계에서 물러난 사람, 경영인에게 넘길 수 있다. 가족과 아는 사람에게는 넘기지 못한다. 학교에 넣은 돈은 돌려받지 못한다.'],
   ['세운 학교에서 일하기', `이사장인 동안은 교사도 교장도 될 수 없다. 운영하는 학교를 모두 넘기거나 닫으면 다시 지원할 수 있다. 교장은 다른 학교에서 임기를 마친 적이 있거나 교감이어야 부른다. 임기를 마친 지 ${TC.fy}년이 지나면 부르지 않지만, 이사장으로 지낸 햇수는 빼고 센다. 자기가 세운 학교는 조금 더 잘 부른다.`],
-  ['자리를 잇는 일', '자녀로 이어 갈 때 자녀가 어른이면 이사장 자리도 잇는다. 아직 어리면 다른 사람이 맡아 두고, 19살이 되면 이을지 정한다.'],
+  ['자리를 잇는 일', '자녀로 이어 갈 때 자녀가 어른이면 이사장 자리도 잇는다. 아직 어리면 다른 사람이 맡아 두고, 19살이 되면 이을지 정한다. 학교에서 일하던 자녀는 하던 일로 시작하고, 그 일을 그만두고 이사장 자리를 이을지 정한다.'],
 ];
 // ════════ 직업 ════════
 CAREERS.schown = {

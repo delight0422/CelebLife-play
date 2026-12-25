@@ -302,14 +302,14 @@ function continueAs(s, kidId) {
   ns.econ = JSON.parse(JSON.stringify(econOf(s))); ns.econ.inv = 'dep'; ns.econ.myR = 1; ns.econ.myM = 0; econSync(ns);
   // v327: 예전 주인공은 세계 사람으로 — 아이에게 넘길 때 하던 활동이 업계 분야면 업계 인물로 이어 간다 (npc.js wMeOut — 직업 상태가 아직 있을 때, npcCarry 앞에서 달 값이 함께 옮겨지게)
   const meN = typeof wMeOut === 'function' ? wMeOut(s, old) : null;
-  if (typeof tcKnHeir === 'function') tcKnHeir(s, ns); // v439: 학교에서 일하던 자녀 (tckn.js) — 이사장 자리를 넘기기 앞에
+  if (typeof tcKnHeir === 'function') tcKnHeir(s, ns); // v439: 자녀의 교원자격 (tckn.js) — 이사장 자리를 넘기기 앞에
   if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)
-  if (typeof tcKnHeirEnd === 'function') tcKnHeirEnd();
   if (typeof hfCarry === 'function') hfCarry(s); // v407: 맡던 의뢰 · 보증 기록에서 플레이어를 뗀다 (headhunter.js)
   if (typeof schPaHandover === 'function') schPaHandover(s); // v360: 부모가 세운 회사의 학교 제휴는 문 닫음으로
   // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)
   if (typeof npcCarry === 'function') npcCarry(s, ns);
+  const wk = typeof tcKnHeirGo === 'function' ? tcKnHeirGo(ns) : ''; // v440: 학교에서 일하던 자녀는 그 일로 시작한다 (tckn.js)
   //   v327: 자녀는 부모님의 활동을 알고 관심 있게 본다 (소식 — 켄고 검수: 처음 보는 사람이 됐다)
   if (meN && typeof npcFollow === 'function') npcFollow(meN, true);
   if (ka >= 19) { ns.edu.graduated = true; ns.money = ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4; }
@@ -324,8 +324,10 @@ function continueAs(s, kidId) {
   addLog(ns, handoff ? (ka > 0 ? `${old.name}의 ${kid.g === '여' ? '딸' : '아들'} ${kid.name}의 이야기가 ${ka}세부터 이어진다. (${ns.gen}대째)` : `${old.name}의 ${kid.g === '여' ? '딸' : '아들'}로 태어난 ${kid.name}의 이야기가 시작된다. (${ns.gen}대째)`) : `${josa(old.name, '이가')} 은퇴한 뒤, ${old.g === '여' ? '엄마' : '아빠'}의 뒤를 이어 ${kid.name}의 이야기가 시작된다. (${ns.gen}대째)`, 'birth');
   addLog(ns, `${kid.by}년, ${ns.place}에서 ${kid.g === '여' ? '딸' : '아들'}로 태어났다. 지금 ${ka}세.`, 'birth');
   milestone(ns, `${kid.by}년, ${old.name}의 ${kid.g === '여' ? '딸' : '아들'}로 태어났다.`);
+  if (wk) addLog(ns, `🏫 지금 ${josa(wk, '으로')} 일하고 있다.`, 'career');
   const gf = gifts(kid).filter(k => k !== 'looks' && k !== 'star');
   if (gf.length) { const w = gf.map(k => TALENT_BY[k].n).join('·'); milestone(ns, `타고난 재능은 ${w}${josa(w, '이') !== w ? '이었다' : '였다'}.`); }
+  refreshSlots(ns); applyLocks(ns); // v440: 첫 화면부터 일정 칸이 보이게 (하던 일의 칸도)
   return ns;
 }
 // 부모님이 된 이전 주인공은 정해진 나이에 세상을 떠난다

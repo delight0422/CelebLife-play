@@ -8,7 +8,7 @@ if (typeof SP_PAY !== 'undefined') SP_PAY['전 교사'] = 0;
 
 // ── 자리에 앉을 수 있나 ──
 // 아는 사람이 아니거나, 세계의 일을 할 수 있는 아는 사람 (npc.js wJobRealOk — 살아 있고 플레이어 회사 · 직장 팀 · 채널이 없다). 밴드 멤버 · 아직 풀에 있는 친구는 아니다. 플레이어도 아니다 (따로 다룬다)
-let TC_HR = null; // 이제 플레이어가 될 자녀 (family.js continueAs가 도는 동안 — 비는 자리에 다시 뽑히지 않게)
+let TC_HR = null; // 이제 플레이어가 될 자녀 (family.js continueAs가 도는 동안 — 비는 자리에 뽑히지 않게. v440: 학교에서 일하던 자녀는 하던 자리 그대로 — 부모가 떠난 교장 · 교감 · 학과장 · 담임 · 정교사 자리에 말없이 오르지 않는다)
 function tcPp(s, id) { if (id === s.me || id === TC_HR) return false; const x = s.people[id]; return !x || wJobRealOk(x) && x.rel !== '멤버' && !x.kp; }
 function npFam(s, id) { const x = id !== s.me && s.people[id]; return !!x && !x.hidden && NP_FAM.includes(x.rel); }
 // 후보 표의 이름 옆: 가족은 사이, 친한 사람 (nepo.js NP.af) · 아는 사람
@@ -81,13 +81,32 @@ document.addEventListener('click', e => {
   else { const x = tcKnGs(s, sc, k, id); if (x) addLog(s, `🏫 ${x}`, 'career'); toast(x || '지금은 권할 수 없어요'); } save(s); spRe();
 });
 
-// 자녀로 이어 갈 때 (family.js): 그 자녀가 학교에서 일하고 있었으면 그 일은 끝나고 (다른 사람이 채운다), 교원자격은 플레이어의 것으로 이어진다
-function tcKnHeirEnd() { TC_HR = null; }
+// ── 자녀로 이어 갈 때 (family.js) ──
+// v440 — 사용자 (2026-12-26): "자녀가 이미 직업이 있으면 그 직업으로 시작하도록 ㄱㄱ" (v439에서는 학교 일이 끝났다)
+//   교원자격 · 다니던 교육대학원은 tcKnHeir에서, 학교 자리 (선생님 · 기간제 · 담임 · 학과장 · 교감 · 교장)와 교직 경력은 세계를 넘긴 뒤 tcKnHeirGo에서 플레이어의 것으로. 학교에 적힌 번호는 그대로 (자녀의 번호가 s.me가 된다)
+//   학교에서 일하는 자녀는 이사장 자리를 바로 잇지 않는다 (교사는 이사장을 겸하지 못한다) — 첫 달에 어느 쪽을 할지 묻는다 (schnw.js so_heir)
+// 지금 앉아 있는 학교 (없으면 null)
+function tcKnSeat(s, id) { const r = schOn(s) && s.w.P[id], sc = r && r.st !== 2 && r.sct ? s.w.S[r.sct] : null; return sc && (sc.pr && sc.pr[0] === id || sc.vp === id || sc.gt && sc.gt[0] === id || (sc.T[r.sck] || []).includes(id)) ? sc : null; }
+function tcKnNow(s, id) { return tcKnSeat(s, id) ? tcNow(s, s.w.P[id]) : ''; }
 function tcKnHeir(s, ns) {
-  TC_HR = ns.me;   const id = ns.me, r = schOn(s) && s.w.P[id]; if (!r) return; const y = schYr(s), sc = r.sct && s.w.S[r.sct], K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc; if (r.sck) K.add(r.sck);
+  const id = ns.me, r = schOn(s) && s.w.P[id], at = !!tcKnSeat(s, id); TC_HR = id; if (!r) return; const y = schYr(s), K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc; if (r.sck) K.add(r.sck);
   if (c && c[0] === 2 && c[2] >= calY(s)) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r), n = Math.min(24, (c[2] - calY(s)) * 12 + 1 - calM(s)); /* 아직 들어가지 않았으면 이어 간 달에 들어간다 */ if (n < 1) (t.l = t.l || {})[g] = y; else if (!t.g) t.g = { k: g, end: ns.t + n }; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // 다니던 교육대학원
   if (K.size || c && c[0] >= 3) { const t = ns.edu.tc = ns.edu.tc || {}; if (c && c[0] >= 3) (t.l = t.l || {})[tcG(c[1], r)] = y; if (c && c[0] === 4) (t.p = t.p || {})[tcG(c[1], r)] = [y, c[4] || 40]; for (const k of K) { const g = tcG(k, r); (t.l = t.l || {})[g] = y; if (!(t.p || {})[g]) (t.p = t.p || {})[g] = [y, 40]; } }
-  delete r.lc; if (!sc) return; const role = sc.pr && sc.pr[0] === id ? 5 : sc.vp === id ? 4 : sc.gt && sc.gt[0] === id ? 1 : 0, k = r.sck, pf = r.pf; if (!role) tcOut(sc, r); schTEnd(s, r, y, false, role); r.pf = 9999; // 그 자리를 다시 맡지 않게
-  if (role === 5) { for (const q of ['pr', 'go', 'dlg', 'tw', 'en', 'tn', 'nx', 'bn']) delete sc[q]; if (!schOwMe(s, sc)) tcPrFill(s, sc); /* 플레이어의 학교는 이은 이사장에게 창이 온다 */ } else if (role === 4) { delete sc.vp; tcVpFill(s, sc); } else { if (role) delete sc.gt; tcHrOff(s, sc, id); tcDhOff(s, sc, id); if (!role) npcSeeded(`${s.w.id}:tkh:${sc.id}:${s.t}`, () => tcSeatFill(s, sc, k)); }
-  if (pf == null) delete r.pf; else r.pf = pf; if (sc.rs) schRsFix(s, sc); SCH_LM.delete(s.w); ttMoved(s);
+  delete r.lc; if (r.sct && !at) schTEnd(s, r, y, false);
+}
+// s: 새 인생 (npcCarry 뒤 — 세계가 넘어온 다음). 돌려주는 값: 하던 일의 이름
+function tcKnHeirGo(s) {
+  TC_HR = null; const id = s.me, sc = tcKnSeat(s, id); if (!sc) return ''; const w = s.w.P[id], y = schYr(s), r = { id }, sch = e => e.length >= 5 && e[2] !== '';
+  const g = !!sc.gt && sc.gt[0] === id, vp = sc.vp === id, pr = !!sc.pr && sc.pr[0] === id;
+  for (const k of ['sct', 'sck', 'scy', 'sg', 'te', 'tv', 'pf', 'xcl', 'px']) if (w[k] != null) { r[k] = w[k]; delete w[k]; } delete w.pq;
+  r.th = (w.th || []).filter(sch); w.th = (w.th || []).filter(e => !sch(e)); if (!w.th.length) delete w.th; // 인생이 끝나면 다시 합친다 (teacher.js tcCarry)
+  const t = tcTrk(s, r), at = q => U.clamp((q - s.birthYear) * 12 + 2 - s.birthMonth, 0, s.t); if (g) t.gt = 1; if (vp) t.ve = s.t + 2;
+  if (vp && !has(me(s), 'pers')) learnSkill(s, me(s), 'pers'); if (pr && !has(me(s), 'biz')) learnSkill(s, me(s), 'biz');
+  t.months = Math.max(1, s.t - at(r.scy)); s.carM = Object.assign({}, s.carM, { teacher: r.th.reduce((n, e) => n + Math.max(0, e[1] - e[0]) * 12, t.months) });
+  s.careerLog = (s.careerLog || []).concat(r.th.map(e => ({ id: 'teacher', ic: CAREERS.teacher.ic, n: `${e[2]} ${e[5] >= 4 ? TC_N[e[5]] : `${tcSN(e[3], r)} ${e[5] === 1 ? '기간제 ' : ''}선생님`}`, from: at(e[0]), to: at(e[1]), end: '' })));
+  if (myGender(s) === '남') s.armyDone = true; // 다녀온 뒤에 학교에 들어간 것으로 (세계 선생님은 군대에 가지 않는다)
+  s.everSuccess = true; // 하는 일이 있으니 '현실의 벽' · '마지막 결정' (events.js)에 걸리지 않는다 (마흔이 넘은 자녀는 첫 달에 인생이 끝났다 — 워즈 검수)
+  const hr = tcHrMy(s); if (hr) t.hr = `${hr.e}.${hr.i}`; // 맡던 반을 3월에 다시 묻지 않게 (stuev.js tcHrAsk)
+  SCH_LM.delete(s.w); ttMoved(s); if (sc.rs) schRsFix(s, sc); /* 플레이어는 교육 연구 담당이 아니다 */ if (pr) tcPrSb(s); else if (!vp) tcMeB(s);
+  const n = careerSeg(s, 'teacher'); (s.carOn = s.carOn || {}).teacher = { n, from: at(r.scy) }; return n;
 }
