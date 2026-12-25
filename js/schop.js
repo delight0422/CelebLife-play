@@ -11,7 +11,7 @@
 //   td 성향마다 [운용 수익에서 학교에 넣는 몫, 학교 돈을 쌓아 두는 배수 — 넘는 돈은 시설 보수에 (교실을 올리는 것은 v428부터)]
 //   지원금을 월급의 몫으로 둔 까닭: 선생님이 나이 들수록 호봉이 올라 월급만 40%쯤 움직인다 — 학생 수로만 받으면 학생이 그대로여도 적자가 났다 (v422 세계 60년 × 3을 재어 성향 여덟 가지 × 200년에서 바닥나는 학교가 없게). 다시 맞추기는 v437 앞 · 14-11. v426: 시간표에 필요한 선생님이 353 → 560명쯤이 되어 학비 있는 학교의 몫을 0.65 → 0.78, 처음 법인 돈을 한 해 지출이 는 만큼 (20 · 40 · 80억 → 25.5 · 53 · 100억 — 그대로 두고 형편 문턱만 낮추면 법인 돈이 cap까지 쌓이는 동안 모두 '넉넉함'이 됐다)
 const SCH_MO = {
-  fee: [0, 500, 520, 560], gv: [15000, 0.78, 1, 260], op: [10000, 120],
+  fee: [0, 500, 520, 560], gv: [15000, 0.78, 1, 260], op: [7000, 120] /* v431: 연구 예산 '보통' 3,000만 원을 여기서 나눴다 (schpl.js) */,
   fd: [0, 255000, 530000, 1000000] /* v426: 선생님이 는 만큼 (한 해 지출 1.25~1.32배) */, s0: 0.6, r: 0.03, cap: 4, ok: 0.1, yr: 20, w: [3.4, 5.2],
   td: { tr: [0.8, 1], st: [0.9, 0.6], lo: [0.5, 1.6], ag: [1, 0.4], ql: [0.9, 0.6], td: [0.9, 0.5], sf: [0.6, 1.5], lg: [0.8, 1] }, td0: [0.8, 1],
 };
@@ -50,7 +50,8 @@ function schMoFlow(s, sc, ys, q) {
   const T = SCH_MO, f = !!SCH_TY[sc.ty].fee, p = schPayY(s, sc, ys), one = f ? T.fee[schTier(sc)] : 0, o = { n: q[0], tn: p.n, pay: p.b + p.a };
   o.fee = q[0] * one; o.gv = Math.round(T.gv[0] + p.b * T.gv[f ? 1 : 2] + (f ? 0 : q[0] * T.gv[3]));
   o.sj = Math.round(f ? q[2] * one + q[1] * one / 2 : (q[1] + q[2]) * SCH_SJ.won); o.up = schUp(s, sc); /* v425: 건물 · 교실 · 대관 (schrm.js) */ o.op = Math.round((T.op[0] + q[0] * T.op[1]) * SCH_BD.op.w[schBd(sc).op]); // v428: 운영 예산
-  o.inc = o.fee + o.gv; o.ex = o.pay + o.sj + o.up + o.op; return o;
+  o.et = schEt(sc, schBd(sc), q[0]); // v431: 연구 · 프로그램 (schrs.js)
+  o.inc = o.fee + o.gv; o.ex = o.pay + o.sj + o.up + o.op + o.et; return o;
 }
 // 처음 돈 (새 세계 · 하던 저장)
 function schMoStart(s, sc, N) { const y = schYr(s), o = schMoFlow(s, sc, y, N[sc.id] || [0, 0, 0]); sc.mo = [Math.round(o.ex * SCH_MO.s0), SCH_MO.fd[sc.t] || 0, o.ex]; }
@@ -60,7 +61,7 @@ function schMoY(s) {
   const N = schMoStu(s, y - 1); for (const sc of Object.values(s.w.S)) if (sc.mo && !(sc.bk || []).some(e => e[0] === y)) schMoSc(s, sc, y, N[sc.id] || [0, 0, 0]);
 }
 function schMoSc(s, sc, y, q) {
-  const T = SCH_MO, o = schMoFlow(s, sc, y - 1, q), K = T.td[schOwTd(s, sc)] || T.td0, m = sc.mo, R = Math.round;
+  const T = SCH_MO, o = schMoFlow(s, sc, y - 1, q), K = T.td[schOwTd(s, sc)] || T.td0, m = sc.mo, R = Math.round; if (sc.rs && sc.rs.c != null) { const v = sc.rs.c - schPgCost(sc, q[0]); o.et += v; o.ex += v; } // v431: 프로그램은 학기마다 실제로 켠 만큼
   //   법인: 운용 수익 가운데 성향만큼 학교에 (넉넉하면 모두), 나머지는 법인에 쌓인다
   const ret = R(m[1] * T.r), tr = m[1] >= o.ex * T.cap ? ret : R(ret * K[0]); let put = tr;
   m[1] += ret - tr; m[0] += o.inc + tr - o.ex; m[2] = o.ex;
@@ -69,7 +70,7 @@ function schMoSc(s, sc, y, q) {
   const my = !!sc.pr && sc.pr[0] === s.me, rp = my ? 0 : Math.max(0, R(m[0] - o.ex * K[1])), rc = sc.rc || 0; m[0] -= rp; delete sc.rc;
   let ow = 0; if (m[0] < 0 && m[1] > 0) { const d = ow = Math.min(m[1], -m[0]); m[1] -= d; m[0] += d; put += d; }
   if (m[0] < 0) { if (!sc.br) schOpNews(s, sc, '재정이 바닥났다. 새 학년부터 선생님을 다 뽑지 못하고 장학금이 준다.'); sc.br = 1; } else if (sc.br && m[0] + m[1] >= o.ex * T.ok) { delete sc.br; schOpNews(s, sc, '재정이 나아졌다. 장학금과 선생님 채용이 제자리로 돌아온다.'); }
-  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1], ow]); // v428: ow 적자를 메운 법인 돈
+  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1], ow, o.et]); // v428: ow 적자를 메운 법인 돈 · v431: et 연구 · 프로그램
 }
 // 재정 형편 0 빠듯함 · 1 보통 · 2 넉넉함 (남의 학교 돈은 숫자로 보이지 않는다)
 const SCH_MOW = ['빠듯함', '보통', '넉넉함'];

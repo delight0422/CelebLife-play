@@ -130,7 +130,7 @@ const TT_SG = { 국어: 'kor', 수학: 'mth', 사회: 'soc', 과학: 'sci' };
 const TT_R = new WeakMap();
 function ttSig(s, sc) {
   const y = schYr(s), E = [y, y - 1, y - 2];
-  return JSON.stringify([y, ttEp(sc), sc.tt, sc.T, sc.gt, E.map(e => (sc.hr || {})[e]), E.map(e => (sc.ck || {})[e]), Object.values(sc.dh || {}).map(e => e[0]), sc.rm, sc.po, schHlOn(s, sc) ? sc.hl : 0, sc.od, sc.fd, sc.sz, sc.ds, sc.cs, Object.keys(sc.T).map(k => sc.T[k].map(i => i && tcLive(s, sc, i) ? 1 : 0).join(''))]);
+  return JSON.stringify([y, ttEp(sc), sc.tt, sc.T, sc.gt, E.map(e => (sc.hr || {})[e]), E.map(e => (sc.ck || {})[e]), Object.values(sc.dh || {}).map(e => e[0]), sc.rm, sc.po, schHlOn(s, sc) ? sc.hl : 0, sc.od, sc.fd, sc.sz, sc.ds, sc.cs, sc.rs ? [sc.rs.t, schPgPt(sc)] : 0, Object.keys(sc.T).map(k => sc.T[k].map(i => i && tcLive(s, sc, i) ? 1 : 0).join(''))]);
 }
 function ttR(s, sc) {
   let c = SCH_LM.get(s.w); if (!c) SCH_LM.set(s.w, c = { y: schYr(s), cy: calY(s), M: {} }); // school.js schLm과 같은 때에 지워진다 (선생님 · 교실이 바뀔 때, 해가 바뀔 때)
@@ -140,21 +140,22 @@ function ttR(s, sc) {
 }
 // hf: 그 학과 · 학년의 시간을 바꿔 본다 (d, g) → 시간 배열 (학과장의 안을 미리 볼 때)
 function ttRun(s, sc, hf) {
-  const y = schYr(s), S = TT.d * TT.p, C = ttCls(s, sc), HR = (d, g) => hf && hf(d, g) || ttH(sc, d, g), L = [], ld = {}, TL = {}, RN = {}, duty = {};
+  const y = schYr(s), S = TT.d * TT.p, C = ttCls(s, sc), HR = (d, g) => hf && hf(d, g) || ttH(sc, d, g), L = [], ld = {}, TL = {}, RN = {}, duty = {}, RT = new Set(schRsT(s, sc)), PT = schPgPt(sc); // v431: 연구 담당 · 프로그램 담당 (schrs.js)
   // 선생님마다 담임 · 학과장 몫
   for (let e = y - 2; e <= y; e++) for (const i of (sc.hr || {})[e] || []) if (i) duty[i] = (duty[i] || 0) + TT.hr;
   for (const d in sc.dh || {}) { const i = sc.dh[d][0]; duty[i] = (duty[i] || 0) + TT.dh; }
+  for (const i of RT) duty[i] = (duty[i] || 0) + RS.h; for (const k in PT) duty[PT[k]] = (duty[PT[k]] || 0) + RS_PG[k].h;
   for (const k in sc.T) TL[k] = sc.T[k].filter(i => i && tcLive(s, sc, i));
   if (sc.gt && tcLive(s, sc, sc.gt[0])) (TL[sc.gt[1]] = TL[sc.gt[1]] || []).push(sc.gt[0]);
   for (const k in TL) for (const i of TL[k]) ld[i] = [0, duty[i] || 0];
   for (const e of sc.rm) RN[e[0]] = (RN[e[0]] || 0) + 1; if (!RN.ah && schHlOn(s, sc)) RN.ah = 1;
-  const room = i => Math.min(TT.mx, TT.cap - ld[i][1]) - ld[i][0], low = A => A.reduce((a, b) => room(b) > room(a) ? b : a), own = (c, k) => { const i = tcOf(sc, k, [sc.id, c.d.id, c.e, 0, c.c]); return i && ld[i] && TL[k] && TL[k].includes(i) ? i : null; }, add = o => { for (const i of o.T) ld[i][0] += o.h; L.push(o); };
+  const room = i => Math.min(RT.has(i) ? RS.mx : TT.mx, TT.cap - ld[i][1]) - ld[i][0], nr = A => { const B = RT.size ? A.filter(i => !RT.has(i)) : A; return B.length ? B : A; }, low = A => A.reduce((a, b) => room(b) > room(a) ? b : a), own = (c, k) => { const i = tcOf(sc, k, [sc.id, c.d.id, c.e, 0, c.c]); return i && ld[i] && TL[k] && TL[k].includes(i) ? i : null; }, add = o => { for (const i of o.T) ld[i][0] += o.h; L.push(o); };
   // ① 전공 실기: 그 학년 그 학과의 반이 모두 함께 — 전공마다 선생님이 자기 전공 학생을 (강의도 맡는 전공은 한 명, 아니면 그 반들을 맡은 사람 모두)
   for (let g = 1; g <= 3; g++) for (const d of schDpL(sc)) {
     const G = C.filter(c => c.g === g && c.d === d), H = HR(d, g); if (!G.length) continue;
     ttSb(d).forEach((x, xi) => {
       if (x[1] !== 'major' || !H[xi]) return; const T = [], K = {};
-      for (const k of d.k) { const A = TL[k] || []; if (!A.length) { K[k] = null; continue; } const M = K[k] = {}, one = ttSb(d).some(z => z[1] === k) ? A[G[0].e % A.length] : null; for (const c of G) { const i = M[c.i] = one || own(c, k) || A[0]; if (!T.includes(i)) T.push(i); } } // K { 전공: { 반: 선생님 } }
+      for (const k of d.k) { const A = nr(TL[k] || []); if (!A.length) { K[k] = null; continue; } const M = K[k] = {}, one = ttSb(d).some(z => z[1] === k) ? A[G[0].e % A.length] : null; for (const c of G) { const w = own(c, k), i = M[c.i] = one || w && A.includes(w) && w || A[0]; if (!T.includes(i)) T.push(i); } } // K { 전공: { 반: 선생님 } }
       if (T.length) add({ C: G, T, x, xi, h: H[xi], bk: 1, K }); else for (const c of G) L.push({ C: [c], T: [], x, xi, h: H[xi], no: 1 });
     });
   }
@@ -269,11 +270,13 @@ function ttQ(s, sc, h, k, lec) {
 }
 // 대회 준비 시간의 점수 덤: 대회 (그 학생의 학년) · 교내 공연 (kind 2 졸업 공연이면 3학년, 아니면 학년 평균)
 function ttCtH(sc, did, g) { const H = ttH(sc, SCH_D[did].d, g); return H[H.length - 1]; }
-function ttCt(s, sc, h) { const g = schYr(s) - h[2] + 1; return TT.on && g >= 1 && g <= 3 && SCH_D[h[1]] ? ttCtH(sc, h[1], g) * TT.ct : 0; }
-function ttCtD(sc, did, kind) { return !TT.on ? 0 : (kind === 2 ? ttCtH(sc, did, 3) : (ttCtH(sc, did, 1) + ttCtH(sc, did, 2) + ttCtH(sc, did, 3)) / 3) * TT.ct; }
+//   v431: 대회반 · 정기 공연을 켠 학교는 더
+function ttCt(s, sc, h) { const g = schYr(s) - h[2] + 1; return TT.on && g >= 1 && g <= 3 && SCH_D[h[1]] ? ttCtH(sc, h[1], g) * TT.ct + (schPgOn(sc, 'ct') ? RS.ct : 0) : 0; }
+function ttCtD(sc, did, kind) { return !TT.on ? 0 : (kind === 2 ? ttCtH(sc, did, 3) : (ttCtH(sc, did, 1) + ttCtH(sc, did, 2) + ttCtH(sc, did, 3)) / 3) * TT.ct + (schPgOn(sc, 'sh') ? RS.sh : 0); }
 // 그 학과에서 배우는 특기 k의 [배율, 상한] (school.js schLm). 학과 특기가 아닌데 그 학교에 그 특기 선생님이 없으면 (무용과 매체의 편집 등 — 다른 과목 선생님이 가르친다) 배율 1 · 가장 낮은 상한
 //   v428: e 입학한 해 — 그 학년의 반 크기 (schpl.js schMcE)
-function ttLm(s, sc, d, k, e) { const o = schLm(s, sc, k); if (!(o[1] || d.k.includes(k))) return [1, SCH_LS.xr[0]]; const w = e != null && o[1] ? schMcE(s, sc, e) : 1; return w === 1 ? o : [o[0] * w, o[1]]; }
+//   v431: 과정 단계의 한계와 프로그램 · 새 수업 자료의 배율 (schrs.js). me 플레이어 학생 (방학 집중 캠프를 1월 · 8월에)
+function ttLm(s, sc, d, k, e, me) { const o = schLm(s, sc, k); if (!(o[1] || d.k.includes(k))) return [1, SCH_LS.xr[0]]; const w = (e != null && o[1] ? schMcE(s, sc, e) : 1) * schRsM(s, sc, d, e, me), c = schRsCap(sc, d, k); return w === 1 && o[1] <= c ? o : [o[0] * w, Math.min(o[1], c)]; }
 // 스스로 연습하는 특기가 학교 수업을 받는 몫: 학과 특기 1 · 과목에 들어 있는 다른 특기는 그 시간만큼 · 없으면 0
 function ttOwnW(d, k) { return d.k.includes(k) ? 1 : ttKs(d).includes(k) ? ttShare(d, k) : 0; }
 // 수업으로 새로 배우지 않는 특기: 가수 · 버츄얼 · 배우 지망생의 연습 목록에 드는 것 (밴드의 작곡은 있기만 해도 곡을 쓰는 밴드가 된다 — npc.js tpBandK)
@@ -301,7 +304,7 @@ function ttBad(s, sc, d, H) { const r = ttRun(s, sc, (x, g) => x === d ? H[g - 1
 // 확정한다. nx: 다음 학기부터 · by 'pr'이면 교장이 짠 것 (v427)
 function ttSet(s, sc, d, H, nx, by) { const k = nx ? 'tn' : 'tt', same = H.slice(0, 3).every((a, g) => a.every((h, i) => h === ttBase(d, nx && sc.en || ttEp(sc), g + 1)[i])); if (same) { if (nx && sc.tt && sc.tt[d.id]) (sc.tn = sc.tn || {})[d.id] = 0; else if (sc[k]) delete sc[k][d.id]; } else (sc[k] = sc[k] || {})[d.id] = H.slice(0, 3).map(a => a.slice()).concat(by || (sc.dh && sc.dh[d.id] ? sc.dh[d.id][0] : null)); if (sc.tw) { delete sc.tw[d.id]; if (!Object.keys(sc.tw).length) delete sc.tw; } if (!nx) ttMoved(s); }
 // 9월의 맨 앞 (game.js tick — 그달 수업보다 먼저): 2학기에 쓸 안을 넣는다
-function ttSem2(s) { if (!schOn(s) || !TT.on) return; let ch = 0; for (const sc of Object.values(s.w.S)) if (ttTnGo(sc)) ch = 1; if (ch) ttMoved(s); }
+function ttSem2(s) { if (!schOn(s) || !TT.on) return; let ch = 0; for (const sc of Object.values(s.w.S)) if (ttTnGo(sc)) ch = 1; if (ch) ttMoved(s); schRsTerm(s); /* v431 */ }
 
 // ── 화면: 시간표 창 (다니는 학교 창 · 검색 창의 학교 카드 · 교사 직업 창에서) ──
 //   UI.tt { sid 학교, d 학과, g 학년, c 반, v 'c' 반별 · 't' 선생님별, t 선생님 번호, from 돌아갈 창 }

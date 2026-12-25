@@ -181,7 +181,7 @@ function schMonth(s) {
   const m = calM(s), y = calY(s);
   if (s.w.tf && !s.w.tcv) { try { tcStart(s); } catch (e) { console.warn('[학교] 처음 학교 자리를 다음 달로 미룬다', e); } }
   if (s.w.tcv && !s.w.tcq) { try { tcLicStart(s); } catch (e) { console.warn('[학교] 처음 임용 합격자를 다음 달로 미룬다', e); } }
-  try { schOpEnsure(s); } catch (e) { console.warn('[학교] 이사장 · 학교 돈을 다음 달로 미룬다', e); } // v423 (schop.js — 칸이 없는 학교만)
+  try { schOpEnsure(s); schRsEnsure(s); /* v431 */ } catch (e) { console.warn('[학교] 이사장 · 학교 돈을 다음 달로 미룬다', e); } // v423 (schop.js — 칸이 없는 학교만)
   if (m === 2) { try { tcLicY(s, y); } catch (e) { console.warn('[학교] 교직 과정 · 교육대학원을 건너뛴다', e); } } // v410
   //   v409: 선생님을 챙기는 난수를 세계 번호 · 해로 정한다 (사람이 몇 명 바뀌든 게임 난수의 차례를 밀지 않게)
   if (m === 2) { try { const B = tcStSnap(s); for (const sc of Object.values(s.w.S)) if (sc.ck) { for (const e in sc.ck) if (+e < y - 2) delete sc.ck[e]; if (!sc.ck[y]) sc.ck[y] = 0; } /* v428: 졸업한 학년을 빼고 새 학년은 요강대로 센다 */ schRmAutoY(s, y); npcSeeded(`${s.w.id}:sct:${y}`, () => schTeachY(s, y)); tcNewsSt(s, B); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
@@ -189,6 +189,7 @@ function schMonth(s) {
   if (m >= 2 && s.w.ey !== y) { try { schEnter(s, y); s.w.ey = y; } catch (e) { console.warn('[학교] 반 나누기를 다음 달로 미룬다', e); } }
   //   v409: 반을 나눈 뒤 담임 (그 학년도에 한 번) · 학년 도중에 빈 담임
   if (s.w.tcv && s.w.ey === schYr(s)) { try { if (s.w.tch !== schYr(s)) { tcHomes(s); s.w.tch = schYr(s); if (m === 2) tcNewsY(s); tcHrAsk(s); } else tcFix(s); } catch (e) { console.warn('[학교] 담임을 다음 달로 미룬다', e); } }
+  if (m === 2 && s.w.ey === y) { try { schRsTerm(s); } catch (e) { console.warn('[학교] 새 학기 연구를 건너뛴다', e); } } // v431 (schrs.js — 9월은 schtt.js ttSem2에서)
   //   v312: 예전 저장의 고등학생(이름뿐인 예전 고등학교)을 학교 24곳으로 (meSchOld — 한 번)
   try { meSchOld(s); } catch (e) { console.warn('[학교] 예전 고등학생 옮기기를 다음 달로 미룬다', e); }
   //   v304 (켄고 검수): 예전 저장 · 새 세계를 처음 열 때 한 번 — 장학금은 7월 시험이 지났으면 (m > 5) 그해를 건너뛰고 (4~6월은 성적이 3월과 같아 그해 것을 한다),
@@ -200,7 +201,7 @@ function schMonth(s) {
   if (m >= 10 || m < 2) schAdmitY(s, m >= 10 ? y : y - 1);
   if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용 시험을 건너뛴다', e); } } // v410 (teacher.js — 결과 창 tc_ex_res가 먼저 뜨면 거기서)
   //   v426: 앞 학기의 수업 양을 적어 둔다 (2월 · 8월 — schtt.js. 9월의 2학기 시간표는 game.js tick의 맨 앞에서)
-  try { if (m === 1 || m === 7) ttSnap(s); } catch (e) { console.warn('[학교] 학기 시간표를 건너뛴다', e); }
+  try { if (m === 1 || m === 7) { ttSnap(s); schRsEnd(s); /* v431: 연구가 쌓인다 */ } } catch (e) { console.warn('[학교] 학기 시간표를 건너뛴다', e); }
   if (m === 6 || m === 11) { try { schExam(s); tcNewsEx(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
   if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); tcNewsSh(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
   if (m === 1 && s.w.tcv) { try { tcFamY(s); tcEval(s); tcNewsEv(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에
@@ -693,7 +694,7 @@ function schContest(s, i) {
     if (b < SCH_CE.mn) continue;
     const h = r.hs, g = h ? ys - h[2] + 1 : 0, sc = g >= 1 && g <= 3 ? s.w.S[h[0]] : null, st = !!(sc && C.d.includes(h[1]));
     let q = 1;
-    if (st) q *= 1 - SCH_CE.pS;
+    if (st) q *= 1 - SCH_CE.pS - (schPgOn(sc, 'ct') ? RS.ps : 0); // v431: 대회반
     if (C.dr.includes(r.k)) q *= 1 - SCH_CE.pD;
     if (b >= SCH_CE.o) q *= 1 - SCH_CE.pO;
     const ck = r.tc && r.tc.k && r.tc.k[0] === i && r.tc.k[2] === y ? r.tc.k[1] / 10 : null; // v412: 선생님이 한 달 지도한 학교 대표 (stuev.js) — 꼭 나간다
@@ -762,6 +763,7 @@ function schShow(s, kind) {
     //   v304: 실용음악과 · 실용무용과 · 방송음악과에서 주목받은 학생은 기획사가 캐스팅할지 본다 (schCast — 풀 기록만: 아이돌 지망생)
     if (SCH_CS.d.includes(did) && br && br.k && best !== s.me) X.push([br, 'sh']);
   }
+  for (const sc of Object.values(s.w.S)) if (sc.sh && schPgOn(sc, 'sh')) sc.yp = (sc.yp || 0) + RS.yp; // v431: 정기 공연
   schCastT(s, X, 2);
 }
 // ───── v304: 장학금 · 교내 오디션 · 캐스팅 (14-3) ─────
@@ -1054,7 +1056,7 @@ function schCast(s, L, how) {
     const h = r.hs, g = h ? ys - h[2] + 1 : 0, sc = g >= 1 && g <= 3 ? s.w.S[h[0]] : null, p0 = typeof why === 'number' ? SCH_CS.p[why] : SCH_CS[why];
     for (const a of U.shuffle(A.slice()).sort((p, q) => q.tier - p.tier)) {
       if (tpSeats(s, a) - (R[a.id + '.' + r.g] || 0) <= 0) continue;
-      if (!U.chance(Math.min(1, p0 * SCH_CS.t[a.tier] * (sc && sc.pa.includes('ag:' + a.id) ? SCH_CS.pa : 1)))) continue;
+      if (!U.chance(Math.min(1, p0 * SCH_CS.t[a.tier] * (sc && sc.pa.includes('ag:' + a.id) ? SCH_CS.pa * (schPgOn(sc, 'in') ? RS.in[1] : 1) : 1) * (sc && how === 2 && schPgOn(sc, 'sh') ? RS.cs : 1)))) continue; // v431: 산학 실습 · 정기 공연
       if (a.tier === 1 && !U.chance(SCH_CS.ac)) continue;
       schJoin(s, r, a, how, sc, R);
       break;
@@ -1127,7 +1129,7 @@ function schCareer(s, r, C) {
   if (r.ag) return 'tr';
   if (!TP_OD[r.k]) return 'asp';
   const c = r.tc && r.tc.c, q = c === 1 ? TCE.cr[0] : c >= 2 ? -TCE.cr[2] : 0; // v412: 선생님과 정한 진로 (stuev.js)
-  if (r.k !== 'etc' && C[r.id] != null && U.chance(SCH_CR.ind[0] + SCH_CR.ind[1] * C[r.id] + q)) return schCrJob(s, r);
+  if (r.k !== 'etc' && C[r.id] != null && U.chance(SCH_CR.ind[0] + SCH_CR.ind[1] * C[r.id] + q + (r.hs && s.w.S[r.hs[0]] && schPgOn(s.w.S[r.hs[0]], 'in') ? RS.in[2] : 0) /* v431 */)) return schCrJob(s, r);
   return schCrUW(r);
 }
 // 대학 · 일반 취업 (형편 백분위 wp — 없으면 가운데, 시험 백분위 평균 — 시험을 안 봤으면 가운데)
@@ -1310,7 +1312,7 @@ function meSchM(s, k) {
   if (!h || !schOn(s) || !p.sk[k] || s.edu.graduated || h[9] != null) return 0;
   const g = schYr(s) - h[2] + 1, sc = s.w.S[h[0]], D = SCH_D[h[1]];
   if (g < 1 || g > 3 || !sc || !D || !ttOwnW(D.d, k)) return 0;
-  const o = ttLm(s, sc, D.d, k, h[2]);
+  const o = ttLm(s, sc, D.d, k, h[2], 1);
   return p.sk[k].lv < o[1] ? o[0] : 0;
 }
 // 주인공의 학교 실기 수업 — 달마다 한 번 (game.js tick, 회사 연습 · 일 뒤). NPC와 같게 (schLesM · schLesson)
@@ -1343,7 +1345,7 @@ function meSchLesson(s) {
   }
   if (nw.length) addLog(s, `🏫 ${sc.n} 수업에서 ${josa(nw.join(' · '), '을를')} 새로 배우기 시작했다.`, 'school');
 }
-function meSchLes1(s, p, sc, k, w) { const o = ttLm(s, sc, SCH_D[p.hs[1]].d, k, p.hs[2]); practice(s, p, k, SCH_LS.cl * tcDpM(s, sc, p.hs[1]) * (w == null ? 1 : w), p.sk[k].lv < o[1] ? o[0] : 1); }
+function meSchLes1(s, p, sc, k, w) { const o = ttLm(s, sc, SCH_D[p.hs[1]].d, k, p.hs[2], 1); practice(s, p, k, SCH_LS.cl * tcDpM(s, sc, p.hs[1]) * (w == null ? 1 : w), p.sk[k].lv < o[1] ? o[0] : 1); }
 
 // ── 지원서 창 (panel_hsapp — 왼쪽 '🏫 고등학교 지원서') ──
 const SCH_TYO = ['mus', 'act', 'brd', 'ani', 'com', 'fl'];
@@ -1483,6 +1485,7 @@ function panel_school() {
     + meSchRow('졸업', `${h[2] + 3}년 2월`)
     + meSchRow('시설', U.esc(schFcT(sc))) // v425 (schrm.js)
     + meSchRow('교육 방침', `${TT_EP[ttEp(sc)]} <button type="button" class="btn sm ghost" data-ttopen="${sc.id}">시간표 보기</button>`) // v426 (schtt.js)
+    + (sc.rs ? meSchRow('과정', schLvN(sc, D.d.id)) + (schPgTxt(sc) ? meSchRow('프로그램', U.esc(schPgTxt(sc))) : '') + (sc.rs.gl && schPgOn(sc, 'gl') ? meSchRow('이번 학기 특강', U.esc(schGlN(s, sc.rs.gl[0]))) : '') : '') // v431 (schrs.js)
     + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => { const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }).filter(Boolean).join(' · ') || '없음')) : '') // v355
     + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다')
     + meSchRow('장래희망', `${U.esc(guideWishes(s).map((id, i) => `${i + 1}. ${guideNm(id)}`).join(' · ') || '없음')} <button type="button" class="btn sm ghost" data-gwopen="job">${guideWishes(s).length ? '바꾸기' : '정하기'}</button>`); // v365
@@ -1944,6 +1947,7 @@ function schPaCoP(s, k, sl, c, sc, hv, inc, y) {
   const st = schTier(sc), ct = sl.t, h = sl.kd === 'music' ? schPaHit(s, sc, k, y - SCH_PA.hy, y) : 0;
   let v = (0.25 + 0.75 * Math.pow(sc.fm / 100, 2)) * (1 + 0.5 * Math.pow(Math.min(h, 4) / 4, 2)) * (schPaFit(sc, sl) ? 1.25 : 1);
   v *= st === ct ? 1 : st > ct ? 0.85 : 0.6; // 같은 크기가 유리 (사용자 답 1)
+  if (schPgOn(sc, 'in')) v *= RS.in[3]; // v431: 산학 실습
   if (hv) v *= st < ct ? 0.45 : 0.75;
   if (inc != null) v *= 1.2 + 0.25 * Math.pow(Math.min(inc, 3) / 3, 2);
   return v * (0.9 + 0.2 * Math.random());
