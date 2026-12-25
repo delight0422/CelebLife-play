@@ -4,6 +4,7 @@
 //   난수를 쓰지 않는다 — 같은 학교는 늘 같은 시간표가 나온다 (화면과 셈이 같은 것을 본다. 저장하지 않는다)
 // 학교 기록 (s.w.S[id])의 새 칸:
 //   ep [교육 방침, 정한 교장 번호] · tt { 학과: [1학년 [과목마다 시간], 2학년, 3학년, 올린 학과장 번호] } 학과장이 올려 교장이 확정한 시간표 (없으면 교육 방침대로) · tn { 학과: 같은 꼴 } 2학기에 쓸 안
+//   v427: tt[학과][3]이 'pr'이면 교장이 짠 시간표 (학과장이 바뀌어도 남고, 교장이 바뀌면 없어진다) · en 다음 학기의 교육 방침 · tw { 학과: 학과장이 올린 안 } (플레이어 교장이 아직 보지 않은 것)
 //   ck { 입학한 해: [반마다 학과] } (teacher.js tcHomes) · po [좋은 교실을 먼저 쓰는 학년 차례] (교장 성향 — 없으면 3학년부터) · tq [학기, { '입학한 해.반': { 특기: 퍼센트 } }] 앞 학기의 수업 양 (반년 자라기가 석 달씩 나눠 쓴다. 100이면 적지 않는다)
 // TT: d 요일 · p 교시 · n 선생님 한 사람의 기본 (시간) · cap 업무 한도 (수업 + 담임 hr + 학과장 dh) · mx 한 사람 수업의 끝
 //   ov 업무 과중 [첫 시간, 그 뒤 한 시간마다, 바닥] — 그 선생님 수업의 효과 · fb 교실이 모자라 일반 교실에서 하는 수업의 효과 · mn 이 몫보다 작은 특기는 새로 배우지 않는다 · ct 대회 준비 한 시간의 점수 · bl 보통 과목의 바닥
@@ -62,16 +63,20 @@ function ttTN(sc, k) { return Math.max(1, Math.ceil((ttNeed(sc)[k] || 0) / TT.n)
 // ── 교육 방침을 고른다 (3월 — 교장이 정해진 뒤, 선생님을 뽑기 전) ──
 //   새 교장이 오면 다시 고른다. 학교와 교장의 번호로 정해진다 (난수의 차례를 밀지 않게)
 function ttEpPick(s, sc) {
-  const r = sc.pr && s.w.P[sc.pr[0]], M = TT_TY[sc.ty], W = (TT_TD[r ? wcoTdOf(s, r) : ''] || [1, 1, 1, 1]).map((v, i) => v * (M ? M[i] : 1)); let v = (hashN(`${s.w.id}:ep:${sc.id}:${sc.pr ? sc.pr[0] : ''}`) % 10007) / 10007 * W.reduce((a, b) => a + b, 0);
+  const r = sc.pr && tcR(s, sc.pr[0]), M = TT_TY[sc.ty], W = (TT_TD[r ? wcoTdOf(s, r) : ''] || [1, 1, 1, 1]).map((v, i) => v * (M ? M[i] : 1)); let v = (hashN(`${s.w.id}:ep:${sc.id}:${sc.pr ? sc.pr[0] : ''}`) % 10007) / 10007 * W.reduce((a, b) => a + b, 0);
   const K = Object.keys(TT_EP); for (let i = 0; i < 4; i++) if ((v -= W[i]) < 0) return K[i]; return 'b';
 }
 //   방침이 바뀌면 학과장이 올렸던 시간표는 없어진다 (새 방침에 맞춰 다시 올린다). 그대로면 이어 간다 — 그 시간표에 필요한 선생님을 3월에 뽑게
-function ttTnGo(sc) { if (!sc.tn) return false; const T = sc.tt = sc.tt || {}; for (const d in sc.tn) if (sc.tn[d]) T[d] = sc.tn[d]; else delete T[d]; if (!Object.keys(T).length) delete sc.tt; delete sc.tn; return true; } // 예약한 안 (0이면 교육 방침대로 되돌린다)
+function ttTnGo(sc) {
+  if (!sc.tn && !sc.en) return false; if (sc.en) { if (sc.en !== ttEp(sc)) delete sc.tt; sc.ep = [sc.en, sc.ep ? sc.ep[1] : '']; delete sc.en; if (!sc.tn) return true; } // v427: 방침이 먼저
+  const T = sc.tt = sc.tt || {}; for (const d in sc.tn) if (sc.tn[d]) T[d] = sc.tn[d]; else delete T[d]; if (!Object.keys(T).length) delete sc.tt; delete sc.tn; return true; // 예약한 안 (0이면 교육 방침대로 되돌린다)
+}
 function ttYear(s) {
   for (const sc of Object.values(s.w.S)) {
     ttTnGo(sc);
-    const p = sc.pr ? sc.pr[0] : ''; if (sc.ep && sc.ep[1] === p) continue;
-    const e = ttEpPick(s, sc), r = sc.pr && s.w.P[sc.pr[0]], o = TT_PO[r ? wcoTdOf(s, r) : '']; if (sc.ep && sc.ep[0] !== e) delete sc.tt; sc.ep = [e, p]; if (o) sc.po = o.slice(); else delete sc.po;
+    const p = sc.pr ? sc.pr[0] : ''; if (sc.ep && (sc.ep[1] === p || !p)) continue; // v427: 교장 자리가 빈 동안 (플레이어의 답을 기다린다)은 그대로
+    if (sc.tt) for (const d in sc.tt) if (sc.tt[d][3] === 'pr') delete sc.tt[d]; if (p === s.me) { sc.ep = [ttEp(sc), p]; continue; }
+    const e = ttEpPick(s, sc), r = sc.pr && tcR(s, sc.pr[0]), o = TT_PO[r ? wcoTdOf(s, r) : '']; if (sc.ep && sc.ep[0] !== e) delete sc.tt; sc.ep = [e, p]; if (o) sc.po = o.slice(); else delete sc.po;
   }
 }
 // 모자란 선생님 자리를 처음 세계처럼 채운다 (새 세계는 교장이 정해진 뒤 · 하던 저장은 불러올 때 한 번)
@@ -79,8 +84,9 @@ function ttFill(s) { const y = schYr(s); for (const sc of Object.values(s.w.S)) 
 // 학과장이 바뀌면 전 학과장의 시간표는 없어진다. 세계의 새 학과장은 셋에 하나쯤 대회 준비를, 넷에 하나쯤 가장 큰 전공 과목을 늘린다 (같은 선생님이 가르치는 과목끼리만 옮겨 업무량은 그대로)
 function ttHeads(s) {
   for (const sc of Object.values(s.w.S)) {
-    for (const d in sc.tt || {}) if (!sc.dh || !sc.dh[d] || sc.tt[d][3] !== sc.dh[d][0]) delete sc.tt[d];
-    for (const d in sc.dh || {}) { const id = sc.dh[d][0]; if (id === s.me || sc.tt && sc.tt[d]) continue; const H = ttWish(sc, SCH_D[d].d, hashN(`${s.w.id}:dh:${sc.id}:${d}:${id}`) % 100); if (H) (sc.tt = sc.tt || {})[d] = H.concat(id); }
+    const my = !!sc.pr && sc.pr[0] === s.me && !(sc.dlg && sc.dlg[0] && tcLive(s, sc, sc.vp)); delete sc.tw; // v427: 플레이어 교장이 교감에게 맡기지 않았으면 안은 쌓아 두고 (수업 탭)
+    for (const d in sc.tt || {}) if (sc.tt[d][3] !== 'pr' && (!sc.dh || !sc.dh[d] || sc.tt[d][3] !== sc.dh[d][0])) delete sc.tt[d];
+    for (const d in sc.dh || {}) { const id = sc.dh[d][0]; if (id === s.me || sc.tt && sc.tt[d]) continue; const H = ttWish(sc, SCH_D[d].d, hashN(`${s.w.id}:dh:${sc.id}:${d}:${id}`) % 100); if (H) { if (my) (sc.tw = sc.tw || {})[d] = H; else (sc.tt = sc.tt || {})[d] = H.concat(id); } }
     if (sc.tt && !Object.keys(sc.tt).length) delete sc.tt;
   }
   SCH_LM.delete(s.w);
@@ -208,8 +214,8 @@ function ttRun(s, sc, hf) {
   for (const o of L) o.ph = 0; for (const j of J) if (j.t != null) j.o.ph += j.n; for (const o of L) for (const i of o.T) ld[i][0] -= o.h - o.ph;
   // ④ 교실: 좋은 교실은 교장이 정한 학년부터
   const RO = {}; sc.rm.forEach((e, i) => { (RO[e[0]] = RO[e[0]] || []).push([e[1], RO[e[0]] ? RO[e[0]].length + 1 : 1, i]); }); for (const k in RO) RO[k].sort((a, b) => b[0] - a[0] || a[1] - b[1]); if (!RO.ah && RN.ah) RO.ah = [[SCH_HL[vnK(sc.hl)][1], 0]];
-  const rv = C.map(() => new Array(S).fill(null)), F = SCH_LS.f, PO = sc.po || [3, 2, 1], CO = C.slice().sort((a, b) => PO.indexOf(a.g) - PO.indexOf(b.g) || a.c - b.c); let fb = 0;
-  for (let q = 0; q < S; q++) { const M = {}; for (const c of CO) { const j = cg[c.i][q]; if (!j) continue; const k = j.o.x[3]; if (k === 'cr') { rv[c.i][q] = ['cr', 0, schRmLv(sc, 'cr') || 1]; continue; } if (j.fb) { rv[c.i][q] = ['cr', 0, 1, 1]; fb++; continue; } const e = RO[k][M[k] = (M[k] == null ? -1 : M[k]) + 1]; rv[c.i][q] = [k, e[1], e[0]]; } }
+  const rv = C.map(() => new Array(S).fill(null)), F = SCH_LS.f, PO = sc.po || [3, 2, 1], CO = C.slice().sort((a, b) => PO.indexOf(a.g) - PO.indexOf(b.g) || a.c - b.c), CR = {}; let fb = 0; CO.forEach((c, n) => { CR[c.i] = RO.cr && RO.cr[n] ? RO.cr[n][0] : 1; }); // v427: 일반 교실은 반마다 하나
+  for (let q = 0; q < S; q++) { const M = {}; for (const c of CO) { const j = cg[c.i][q]; if (!j) continue; const k = j.o.x[3]; if (k === 'cr') { rv[c.i][q] = ['cr', 0, CR[c.i]]; continue; } if (j.fb) { rv[c.i][q] = ['cr', 0, 1, 1]; fb++; continue; } const e = RO[k][M[k] = (M[k] == null ? -1 : M[k]) + 1]; rv[c.i][q] = [k, e[1], e[0]]; } }
   // ⑤ 특기마다 수업 양: 실제로 들어간 시간 × 몫 × 교실 × 업무 과중 ÷ 기본 편성
   const lv = k => schRmLvS(s, sc, k), ov = {}; for (const i in ld) ov[i] = ttOv(ld[i][0] + ld[i][1]); const q = {};
   for (const c of C) {
@@ -288,8 +294,8 @@ function ttReview(s, sc, d, H) {
 }
 // 그 시간대로 놓았을 때 넘치는 만큼 { n 넘친 업무 + 못 넣은 시간, K 넘친 선생님의 특기 }
 function ttBad(s, sc, d, H) { const r = ttRun(s, sc, (x, g) => x === d ? H[g - 1] : null), K = new Set(); let n = 0; for (const i in r.ld) { const v = r.ld[i][0] + r.ld[i][1] - TT.cap; if (v > 0) { n += v; const t = tcR(s, i); if (t) { K.add(t.sck); if (d.k.includes(t.sck)) K.add('major'); } } } for (const m of r.ms) { n += m.n; K.add(m.x[1]); } return { n, K }; }
-// 확정한다. nx: 다음 학기부터
-function ttSet(s, sc, d, H, nx) { const k = nx ? 'tn' : 'tt', same = H.slice(0, 3).every((a, g) => a.every((h, i) => h === ttBase(d, ttEp(sc), g + 1)[i])); if (same) { if (nx && sc.tt && sc.tt[d.id]) (sc.tn = sc.tn || {})[d.id] = 0; else if (sc[k]) delete sc[k][d.id]; } else (sc[k] = sc[k] || {})[d.id] = H.slice(0, 3).map(a => a.slice()).concat(sc.dh && sc.dh[d.id] ? sc.dh[d.id][0] : null); if (!nx) ttMoved(s); }
+// 확정한다. nx: 다음 학기부터 · by 'pr'이면 교장이 짠 것 (v427)
+function ttSet(s, sc, d, H, nx, by) { const k = nx ? 'tn' : 'tt', same = H.slice(0, 3).every((a, g) => a.every((h, i) => h === ttBase(d, nx && sc.en || ttEp(sc), g + 1)[i])); if (same) { if (nx && sc.tt && sc.tt[d.id]) (sc.tn = sc.tn || {})[d.id] = 0; else if (sc[k]) delete sc[k][d.id]; } else (sc[k] = sc[k] || {})[d.id] = H.slice(0, 3).map(a => a.slice()).concat(by || (sc.dh && sc.dh[d.id] ? sc.dh[d.id][0] : null)); if (sc.tw) { delete sc.tw[d.id]; if (!Object.keys(sc.tw).length) delete sc.tw; } if (!nx) ttMoved(s); }
 // 9월의 맨 앞 (game.js tick — 그달 수업보다 먼저): 2학기에 쓸 안을 넣는다
 function ttSem2(s) { if (!schOn(s) || !TT.on) return; let ch = 0; for (const sc of Object.values(s.w.S)) if (ttTnGo(sc)) ch = 1; if (ch) ttMoved(s); }
 
@@ -361,7 +367,7 @@ document.addEventListener('click', e => {
   const t = e.target && e.target.closest ? e.target.closest('[data-ttopen],[data-ttk],[data-ttt],[data-ttback],[data-ttdh],[data-tte]') : null; if (!t || !S) return; const d = t.dataset, s = S;
   if (d.ttopen) { const sc = schOn(s) && s.w.S[d.ttopen]; if (sc) ttOpen(s, sc.id, d.ttme && tcOn(s) && tcMySc(s) === sc && ttR(s, sc).ld[s.me] ? { v: 't', t: s.me } : ttMeAt(s, sc)); return; }
   if (d.ttdh != null) { if (!tcDhMe(s)) return; closePanel(); if (!s.pending) fireEvent(s, 'tc_dh_y', { y: schYr(s), nx: ![2, 8].includes(calM(s)) }); UI.minimized = false; showEvent(); return; }
-  if (d.tte) { ttEd(s, d.tte, +d.g, +d.i); return; }
+  if (d.tte) { if (t.closest('.sp-ed')) spEd(s, d.tte, +d.g, +d.i); else ttEd(s, d.tte, +d.g, +d.i); return; } // v427: 교장의 수업 탭 (schui.js)
   if (UI.overlay !== 'schtt' || !UI.tt) return;
   if (d.ttback != null) { UI.overlay = UI.tt.from; renderPanel(); return; }
   if (d.ttt) { UI.tt.v = 't'; UI.tt.t = d.ttt; } else if (d.ttk === 'g') UI.tt.g = +d.v; else if (d.ttk === 'c') UI.tt.c = +d.v; else if (d.ttk) UI.tt[d.ttk] = d.v;
@@ -369,22 +375,32 @@ document.addEventListener('click', e => {
 });
 
 // ── 학과장: 우리 학과 시간표 안 ──
-function ttDhH(sc, d) { const n = sc.tn && sc.tn[d.id]; return [1, 2, 3].map(g => (n ? n[g - 1] : n === 0 ? ttBase(d, ttEp(sc), g) : ttH(sc, d, g)).slice()); }
+function ttDhH(sc, d) { const n = sc.tn && sc.tn[d.id]; return [1, 2, 3].map(g => (n ? n[g - 1] : n === 0 || sc.en ? ttBase(d, sc.en || ttEp(sc), g) : ttH(sc, d, g)).slice()); }
 function ttLeft(H) { return 32 - H.reduce((a, b) => a + b, 0); }
+// 한 번 고친다: o { sc, D 학과, H 시간, all 보통 과목까지 (교장), ep 방침 } → 새 시간
+function ttGen(a) { return a.slice(0, TT_NA).reduce((x, y) => x + y, 0); }
+function ttCan(o, w, g, i) { const a = o.H[g], z = ttSb(o.D).length - 1; return w === '+' ? ttLeft(a) > 0 && (i !== z || a[i] < 3) : a[i] > (i === z ? 0 : 1) && (i >= TT_NA || ttGen(a) > TT.bl); }
+function ttEdDo(o, w, g, i) {
+  const H = o.H, n0 = o.all ? 0 : TT_NA;
+  if (w === 'base') return [1, 2, 3].map(x => ttBase(o.D, o.ep, x).slice());
+  if (w === 'same') return H.map(h => { const k = h.slice(0, n0).concat(H[g].slice(n0)); return ttLeft(k) === ttLeft(H[g]) ? k : h; });
+  if (ttCan(o, w, g, i)) H[g][i] += w === '+' ? 1 : -1; return H;
+}
 function ttEd(s, w, g, i) {
-  const ev = s.pending; if (!ev || ev.id !== 'tc_dh_y') return; const m = tcDhMe(s), d = ev.d, H = d.H; if (!m || !H) return; const D = SCH_D[m.d].d, z = ttSb(D).length - 1;
-  if (w === 'base') d.H = [1, 2, 3].map(x => ttBase(D, ttEp(m.sc), x).slice());
-  else if (w === 'same') { const T = H[g].slice(TT_NA); d.H = H.map((h, x) => { const n = h.slice(0, TT_NA), k = n.concat(T); return ttLeft(k) === ttLeft(H[g]) ? k : h; }); }
-  else if (w === '+' && ttLeft(H[g]) > 0 && (i !== z || H[g][i] < 3)) H[g][i]++;
-  else if (w === '-' && H[g][i] > (i === z ? 0 : 1)) H[g][i]--;
+  const ev = s.pending; if (!ev || ev.id !== 'tc_dh_y') return; const m = tcDhMe(s), d = ev.d; if (!m || !d.H) return;
+  d.H = ttEdDo({ sc: m.sc, D: SCH_D[m.d].d, H: d.H, ep: ttEp(m.sc) }, w, g, i);
   const el = $('#mcard .m-html'); if (el) { const y = el.scrollTop; el.innerHTML = EVENTS.tc_dh_y.html(s, d); deIc(el); el.scrollTop = y; }
 }
 function ttEdHTML(s, d) {
-  const m = tcDhMe(s); if (!m || !d.H) return ''; const sc = m.sc, D = SCH_D[m.d].d, B = ttSb(D), z = B.length - 1, H = d.H, r0 = ttR(s, sc), r = ttRun(s, sc, (x, g) => x === D ? H[g - 1] : null), K = new Set(B.slice(TT_NA).flatMap(x => x[1] === 'major' ? D.k : [x[1]]));
-  const T = Object.keys(r.ld).filter(i => { const t = tcR(s, i); return t && K.has(t.sck) && t.sck !== 'study'; }).sort((a, b) => r.ld[b][0] + r.ld[b][1] - r.ld[a][0] - r.ld[a][1] || (a < b ? -1 : 1)), ms = r.ms.reduce((a, e) => a + e.n, 0);
-  const st = (g, i) => `<span class="tt-st"><button type="button" data-tte="-" data-g="${g}" data-i="${i}"${H[g][i] > (i === z ? 0 : 1) ? '' : ' disabled'}>−</button><b class="${H[g][i] !== ttBase(D, ttEp(sc), g + 1)[i] ? 'ch' : ''}">${H[g][i]}</b><button type="button" data-tte="+" data-g="${g}" data-i="${i}"${ttLeft(H[g]) > 0 && (i !== z || H[g][i] < 3) ? '' : ' disabled'}>+</button></span>`;
-  let h = `<div class="cbp-who"><span>${U.esc(tcPrN(s, sc))}</span><span>교육 방침 <b>${TT_EP[ttEp(sc)]}</b></span>${d.nx ? '<span><b>다음 학기부터</b></span>' : ''}${ms ? `<span>못 넣은 수업 <b class="b">${ms}시간</b></span>` : ''}</div><div class="cu-all"><button type="button" data-tte="base" data-g="0" data-i="0">교육 방침대로</button>${[0, 1, 2].map(g => `<button type="button" data-tte="same" data-g="${g}" data-i="0">모두 ${g + 1}학년처럼</button>`).join('')}</div>`;
-  h += `<div class="tt-g ed"><div><table class="hsa-t tt-t"><tr><th>과목</th><th>교실</th><th>느는 특기</th>${[1, 2, 3].map(g => `<th class="n">${g}학년</th>`).join('')}</tr><tr class="g"><td><b>보통 과목</b></td><td></td><td>학업</td>${H.map(a => `<td class="n">${a.slice(0, TT_NA).reduce((x, y) => x + y, 0)}</td>`).join('')}</tr>${B.map((x, i) => i < TT_NA ? '' : `<tr class="${i === z ? 'c' : 'm'}"><td><b>${U.esc(x[0])}</b></td><td>${U.esc(ttRmN(sc, x[3], 0))}</td><td>${U.esc(Object.keys(x[2]).map(k => k === 'major' ? '전공' : SKILLS[k].n).join(' · '))}</td>${[0, 1, 2].map(g => `<td class="n">${st(g, i)}</td>`).join('')}</tr>`).join('')}<tr class="sum"><td><b>남은 시간</b></td><td></td><td></td>${H.map(a => { const v = ttLeft(a); return `<td class="n"><b class="${v ? 'b' : ''}">${v}</b></td>`; }).join('')}</tr></table></div>`;
+  const m = tcDhMe(s); if (!m || !d.H) return ''; return ttEdBody(s, { sc: m.sc, D: SCH_D[m.d].d, H: d.H, ep: ttEp(m.sc), nx: d.nx });
+}
+function ttEdBody(s, o) {
+  const sc = o.sc, D = o.D, B = ttSb(D), z = B.length - 1, H = o.H, r0 = ttR(s, sc), r = ttRun(s, sc, (x, g) => x === D ? H[g - 1] : null), K = new Set(B.slice(TT_NA).flatMap(x => x[1] === 'major' ? D.k : [x[1]]));
+  const T = Object.keys(r.ld).filter(i => { const t = tcR(s, i); return t && (K.has(t.sck) && t.sck !== 'study' || o.all && r0.ld[i] && r0.ld[i][0] !== r.ld[i][0]); }).sort((a, b) => r.ld[b][0] + r.ld[b][1] - r.ld[a][0] - r.ld[a][1] || (a < b ? -1 : 1)), ms = r.ms.reduce((a, e) => a + e.n, 0);
+  const st = (g, i) => `<span class="tt-st"><button type="button" data-tte="-" data-g="${g}" data-i="${i}"${ttCan(o, '-', g, i) ? '' : ' disabled'}>−</button><b class="${H[g][i] !== ttBase(D, o.ep, g + 1)[i] ? 'ch' : ''}">${H[g][i]}</b><button type="button" data-tte="+" data-g="${g}" data-i="${i}"${ttCan(o, '+', g, i) ? '' : ' disabled'}>+</button></span>`;
+  const W = (o.all ? '' : `<span>${U.esc(tcPrN(s, sc))}</span><span>교육 방침 <b>${TT_EP[o.ep]}</b></span>${o.nx ? '<span><b>다음 학기부터</b></span>' : ''}`) + (ms ? `<span>못 넣은 수업 <b class="b">${ms}시간</b></span>` : ''); // 교장은 위 줄 (schui.js spCl)에
+  let h = `${W ? `<div class="cbp-who">${W}</div>` : ''}<div class="cu-all"><button type="button" data-tte="base" data-g="0" data-i="0">교육 방침대로</button>${[0, 1, 2].map(g => `<button type="button" data-tte="same" data-g="${g}" data-i="0">모두 ${g + 1}학년처럼</button>`).join('')}</div>`;
+  h += `<div class="tt-g ed"><div><table class="hsa-t tt-t"><tr><th>과목</th><th>교실</th><th>느는 특기</th>${[1, 2, 3].map(g => `<th class="n">${g}학년</th>`).join('')}</tr>${o.all ? B.slice(0, TT_NA).map((x, i) => `<tr class="g"><td><b>${U.esc(x[0])}</b></td><td>${U.esc(ttRmN(sc, x[3], 0))}</td><td>${U.esc(Object.keys(x[2]).map(k => SKILLS[k].n).join(' · '))}</td>${[0, 1, 2].map(g => `<td class="n">${st(g, i)}</td>`).join('')}</tr>`).join('') : ''}<tr class="g${o.all ? ' sm' : ''}"><td><b>보통 과목${o.all ? ' 합' : ''}</b></td><td></td><td>학업</td>${H.map(a => `<td class="n">${a.slice(0, TT_NA).reduce((x, y) => x + y, 0)}</td>`).join('')}</tr>${B.map((x, i) => i < TT_NA ? '' : `<tr class="${i === z ? 'c' : 'm'}"><td><b>${U.esc(x[0])}</b></td><td>${U.esc(ttRmN(sc, x[3], 0))}</td><td>${U.esc(Object.keys(x[2]).map(k => k === 'major' ? '전공' : SKILLS[k].n).join(' · '))}</td>${[0, 1, 2].map(g => `<td class="n">${st(g, i)}</td>`).join('')}</tr>`).join('')}<tr class="sum"><td><b>남은 시간</b></td><td></td><td></td>${H.map(a => { const v = ttLeft(a); return `<td class="n"><b class="${v ? 'b' : ''}">${v}</b></td>`; }).join('')}</tr></table></div>`;
   h += `<div class="tt-l"><table class="hsa-t tt-t"><tr><th>선생님</th><th>교과</th><th>수업</th><th>업무</th></tr>${T.map(i => { const a = r0.ld[i], b = r.ld[i], v = b[0] + b[1]; return `<tr><td><b>${U.esc(ttNm(s, i))}</b></td><td>${U.esc(tcTM(tcR(s, i)))}</td><td>${a && a[0] !== b[0] ? `${a[0]} → <b>${b[0]}</b>` : b[0]}</td><td><b>${v}</b> / ${TT.cap} ${ttOvTag(v)}</td></tr>`; }).join('')}</table></div></div>`;
   return h;
 }
@@ -398,7 +414,7 @@ E({
   },
 });
 // ── 교사 직업 창 ──
-function ttMeRow(s) { const sc = tcOn(s) && !s.army ? tcMySc(s) : null, v = sc && !tcVpMe(s) ? ttLd(s, sc, s.me) : null; if (!v) return []; const hr = tcHrMy(s) ? `담임 ${TT.hr}시간` : '', dh = tcDhMe(s) ? `학과장 ${TT.dh}시간` : ''; return [['한 주 수업', `${v.h}시간`], ['업무', `${v.v} / ${TT.cap}시간${hr || dh ? ` (${[hr, dh].filter(Boolean).join(' · ')} 포함)` : ''}${v.v > TT.cap ? ` · ${CO_OV_W}` : ''}`]]; }
+function ttMeRow(s) { const sc = tcOn(s) && !s.army ? tcMySc(s) : null, v = sc && !tcUpMe(s) ? ttLd(s, sc, s.me) : null; if (!v) return []; const hr = tcHrMy(s) ? `담임 ${TT.hr}시간` : '', dh = tcDhMe(s) ? `학과장 ${TT.dh}시간` : ''; return [['한 주 수업', `${v.h}시간`], ['업무', `${v.v} / ${TT.cap}시간${hr || dh ? ` (${[hr, dh].filter(Boolean).join(' · ')} 포함)` : ''}${v.v > TT.cap ? ` · ${CO_OV_W}` : ''}`]]; }
 // 업무 과중이면 달마다 쌓이는 스트레스
-function ttMeSt(s) { const sc = tcOn(s) && !s.army ? tcMySc(s) : null; return sc && !tcVpMe(s) ? Math.min(5, Math.max(0, ttLd(s, sc, s.me).v - TT.cap) * 0.5) : 0; }
+function ttMeSt(s) { const sc = tcOn(s) && !s.army ? tcMySc(s) : null; return sc && !tcUpMe(s) ? Math.min(5, Math.max(0, ttLd(s, sc, s.me).v - TT.cap) * 0.5) : 0; }
 function ttBarHTML(s, sc) { const r = ttR(s, sc), n = Object.values(r.ld).filter(e => e[0] + e[1] > TT.cap).length; return `<div class="tt-bar tt-org"><span>교육 방침 <b>${TT_EP[ttEp(sc)]}</b></span>${n ? `<span><span class="cbp-tg w">${CO_OV_W}</span> ${n}명</span>` : ''}<button type="button" class="btn sm" data-ttopen="${sc.id}" data-ttme="1">🗓️ 시간표</button>${tcDhMe(s) ? '<button type="button" class="btn sm" data-ttdh>학과 시간표 안</button>' : ''}</div>`; }

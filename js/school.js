@@ -1447,8 +1447,8 @@ function meSchLv(x, k) { const v = x.sk && x.sk[k]; return v == null ? 0 : Array
 const SCH_DREAM_JOB = { idol: ['idol', 'solo'], band: ['band'], vt: ['vidol'], act: ['actor'], mdl: ['model'], dnc: ['dancer'], cmp: ['composer', 'player'], lng: ['translator'], bsn: ['agency'] };
 const SCH_DREAM_WIDE = { brd: ['variety', 'voice', 'director', 'editor', 'youtube', 'writer'], drw: ['webtoon', 'illust', 'animator', 'adir'] };
 function schSameDream(s) { const W = guideWishes(s); return r => !r || !W.length ? '' : (SCH_DREAM_JOB[r.k] || []).some(id => W.includes(id)) ? '같은 꿈' : (SCH_DREAM_WIDE[r.k] || []).some(id => W.includes(id)) ? '같은 분야' : ''; }
-function meSchDream(s, r) {
-  if (r.ag && AG[r.ag]) return `${AG[r.ag].n} 연습생`;
+function meSchDream(s, r, o) { // o 1이면 연습생이어도 꿈을 (v427 schui.js — 회사는 옆 칸에)
+  if (!o && r.ag && AG[r.ag]) return `${AG[r.ag].n} 연습생`;
   const t = { idol: '가수', band: '밴드', vt: '버츄얼' }[r.k] || (TP_OD[r.k] ? TP_OD[r.k].n : '');
   return t === '그 밖' ? '' : t;
 }
@@ -1472,7 +1472,7 @@ function panel_school() {
   let c1 = `<div class="sch-box"><h4>📋 내 학교생활</h4>`
     + meSchRow('학교', U.esc(`${D.d.n} ${g}학년${h[4] ? ` ${h[4]}반` : ''}`))
     + meSchRow('담임', hr ? U.esc(`${srNm(hr)} 선생님 (${tcTN(hr)})`) : '-')
-    + (sc.pr && tcLive(s, sc, sc.pr[0]) ? meSchRow('교장', U.esc(srNm(s.w.P[sc.pr[0]]))) : '')
+    + (sc.pr && tcLive(s, sc, sc.pr[0]) ? meSchRow('교장', U.esc(srNm(tcR(s, sc.pr[0])))) : '')
     + meSchRow('장학금', h[3] ? `${h[3] === 2 ? '전액' : '반액'}${g === 1 ? ' (입학 장학금)' : ''}` : '없음')
     + meSchRow('졸업', `${h[2] + 3}년 2월`)
     + meSchRow('시설', U.esc(schFcT(sc))) // v425 (schrm.js)

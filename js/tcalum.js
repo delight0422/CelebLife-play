@@ -203,7 +203,7 @@ function tcAlBest(m) { for (const k of TCAL.best) { const L = m.L.filter(e => e[
 function tcAlBig(m) { const e = tcAlBest(m); return e && ['aw', 'c1', 'pop', 'hit'].includes(e[1]) ? `${e[0]}년에는 ${tcAlSay(e[1], e[2])}. ` : ''; }
 // 후배들: 그 제자가 가장 잘하는 것을 배우는 학생부터 n명 (교감이면 학교 학생 모두에서)
 function tcAlJun(s, x, n) {
-  const sc = x.sc, L = tcVpMe(s) ? tcVeStu(s, sc) : [...new Map(tcMyStu(s).concat(tcHrStu(s)).map(e => [e[1], e[0]])).values()], k = Object.keys(x.r.sk || {}).filter(q => q !== 'edu' && q !== 'study' && sc.T[q]).sort((a, b) => x.r.sk[b][0] - x.r.sk[a][0])[0], f = r => (k && SCH_D[r.hs[1]] && SCH_D[r.hs[1]].d.k.includes(k) ? 1 : 0);
+  const sc = x.sc, L = tcUpMe(s) ? tcVeStu(s, sc) : [...new Map(tcMyStu(s).concat(tcHrStu(s)).map(e => [e[1], e[0]])).values()], k = Object.keys(x.r.sk || {}).filter(q => q !== 'edu' && q !== 'study' && sc.T[q]).sort((a, b) => x.r.sk[b][0] - x.r.sk[a][0])[0], f = r => (k && SCH_D[r.hs[1]] && SCH_D[r.hs[1]].d.k.includes(k) ? 1 : 0);
   return U.shuffle(L).filter(r => r.id !== x.r.id).sort((a, b) => f(b) - f(a)).slice(0, n);
 }
 function tcAlWin(s, x, k) { const [n, pc, mo] = TCAL.st[k], L = tcAlJun(s, x, n); for (const r of L) tcWin(r, pc, tcCal(s) + 1, mo); x.sc.yp = (x.sc.yp || 0) + TCAL.yp[k]; return L.length; }

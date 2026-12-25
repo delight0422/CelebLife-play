@@ -26,7 +26,8 @@ const SCH_OWP = {
 // ── 월급 ──
 // 세계 선생님의 호봉 · 월급 (플레이어와 같은 식 — tcHb · tcPay). 학교에서 물러난 사람은 마지막으로 가르치던 과목으로
 function schTK(s, r) { if (r.sck) return r.sck; const e = (r.th || []).filter(x => x.length >= 5 && x[2] !== '' && s.w.S[x[4]]).pop(); return e ? e[3] : null; }
-function tcHbR(s, r) { const k = schTK(s, r); return Math.min(TCJ.pay[2], 1 + tcYrs(s, r) + (k ? Math.floor(tcInd(s, r, tcG(k, r)) / TCJ.ind) : 0)); }
+function tcIndR(s, r, g) { return r.id === s.me ? tcMeInd(s, g) : tcInd(s, r, g); } // v427: 플레이어도 (업계 경력은 진짜 사람의 기록에서)
+function tcHbR(s, r) { const k = schTK(s, r); return Math.min(TCJ.pay[2], 1 + tcYrs(s, r) + (k ? Math.floor(tcIndR(s, r, tcG(k, r)) / TCJ.ind) : 0)); }
 function tcPayR(s, r) { return TCJ.pay[0] + (tcHbR(s, r) - 1) * TCJ.pay[1]; }
 // 그 학교의 한 해 월급 (만 원) { b 월급, a 수당, n 사람 수 } — ys 학년도 (담임)
 function schPayY(s, sc, ys) {
@@ -64,10 +65,11 @@ function schMoSc(s, sc, y, q) {
   const ret = R(m[1] * T.r), tr = m[1] >= o.ex * T.cap ? ret : R(ret * K[0]); let put = tr;
   m[1] += ret - tr; m[0] += o.inc + tr - o.ex; m[2] = o.ex;
   //   남는 돈은 시설 보수에 · 모자라면 법인 돈으로 메운다
-  const rp = Math.max(0, R(m[0] - o.ex * K[1])); m[0] -= rp;
+  //   v427: 플레이어가 교장이면 저절로 고치지 않는다 (탭에서 직접 — schrm.js schRmPay). 한 해 동안 쓴 돈 (rc)은 장부의 시설 보수 칸에
+  const my = !!sc.pr && sc.pr[0] === s.me, rp = my ? 0 : Math.max(0, R(m[0] - o.ex * K[1])), rc = sc.rc || 0; m[0] -= rp; delete sc.rc;
   if (m[0] < 0 && m[1] > 0) { const d = Math.min(m[1], -m[0]); m[1] -= d; m[0] += d; put += d; }
   if (m[0] < 0) { if (!sc.br) schOpNews(s, sc, '재정이 바닥났다. 새 학년부터 선생님을 다 뽑지 못하고 장학금이 준다.'); sc.br = 1; } else if (sc.br && m[0] + m[1] >= o.ex * T.ok) { delete sc.br; schOpNews(s, sc, '재정이 나아졌다. 장학금과 선생님 채용이 제자리로 돌아온다.'); }
-  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp, o.n, o.tn, m[0], m[1]]);
+  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1]]);
 }
 // 재정 형편 0 빠듯함 · 1 보통 · 2 넉넉함 (남의 학교 돈은 숫자로 보이지 않는다)
 const SCH_MOW = ['빠듯함', '보통', '넉넉함'];
@@ -142,9 +144,11 @@ function schOwY(s, y) {
   });
 }
 // 이사장 성향이 교장 후보 r의 점수에 더하는 것 (vp: 그 학교 교감 · ex: 교장을 지낸 사람)
-function schOwPt(s, sc, r, vp, ex) {
-  const td = schOwTd(s, sc), W = SCH_OWP[td]; if (!W) return 0; const k = schTK(s, r);
-  return (wcoTdOf(s, r) === td ? SCH_OW.same : 0) + (vp ? W[0] : 0) + (ex ? W[1] : 0) + (k ? tpTeach(r, k) - 60 : 0) * W[2] + ((r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) - 50) * W[3] + (k ? Math.min(10, tcInd(s, r, tcG(k, r))) : 0) * W[4] + (tcHbR(s, r) - 20) * W[5] + (calY(s) - r.by - 54) * W[6];
+function schOwPt(s, sc, r, vp, ex) { return schTdPt(s, schOwTd(s, sc), r, vp, ex); }
+// 그 성향 (td)이 사람 r에게서 보는 것 — v427: 교장의 승진 추천도 같은 표로 (teacher.js tcRec)
+function schTdPt(s, td, r, vp, ex) {
+  const W = SCH_OWP[td]; if (!W) return 0; const k = schTK(s, r);
+  return (r.id !== s.me && wcoTdOf(s, r) === td ? SCH_OW.same : 0) + (vp ? W[0] : 0) + (ex ? W[1] : 0) + (k ? tpTeach(r, k) - 60 : 0) * W[2] + ((r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) - 50) * W[3] + (k ? Math.min(10, tcIndR(s, r, tcG(k, r))) : 0) * W[4] + (tcHbR(s, r) - 20) * W[5] + (calY(s) - r.by - 54) * W[6];
 }
 function schOwRe(s, sc) { const W = SCH_OWP[schOwTd(s, sc)]; return W ? W[7] : 0; }
 

@@ -19,7 +19,8 @@ const SCH_RM = {
 const SCH_RMO = Object.keys(SCH_RM), SCH_RML = ['', '기본', '고급', '최고급'];
 // SCH_RMC: k 유지비의 수준 배수 · b 건물 유지비 (교실 말고 복도 · 운동장 — 학생 자리 하나에) · w 한 주 시간 · fl 처음 교실은 한 주의 이만큼까지 찬다 · hf 처음 명성이 이 위인 중위 학교는 자기 아트홀 (상위는 모두 · 하위는 대관)
 //   (교실 유지비 + 건물 유지비 + 대관료는 v423의 시설 유지비 — 하위 5,040 · 중위 9,990 · 상위 19,800만 원과 비슷하게)
-const SCH_RMC = { k: [0, 1, 1.85, 3], b: 8, w: 32, fl: 0.8, hf: 56 };
+//   v427: of 교무실 수준마다 선생님 자리 (교장 · 교감은 빼고) · del 없애는 값 (짓는 값의 몫)
+const SCH_RMC = { k: [0, 1, 1.85, 3], b: 8, w: 32, fl: 0.8, hf: 56, of: [0, 20, 30, 45], del: 0.1 };
 // 과목 — 실제 고등학교의 과목 (조사: 기획-14-9-조사.md). all 보통 과목 (모든 학과가 같다 — 열네 시간) + 학과마다 전공 열여덟 시간 = 한 주 서른두 시간
 //   [이름, 가르치는 선생님의 특기, 느는 특기와 몫, 교실, 기본 시간] — major는 실용음악과 학생마다 자기 전공. 시간과 선생님은 시간표 (v426)부터 쓴다
 const SCH_SJT = {
@@ -81,10 +82,10 @@ function schFcT(sc) { return `${SR_FC[schFcLv(sc)]} · ${sc.rm.length}실`; }
 // 한 해 시설 유지 (만 원): 건물 + 교실 + 대관료
 function schUp(s, sc) { return Math.round(sc.sz * 3 * SCH_RMC.b + sc.rm.reduce((a, e) => a + SCH_RM[e[0]].k * SCH_RMC.k[e[1]], 0) + (schHlOn(s, sc) ? schHlWon(s, sc.hl) : 0)); }
 
-// ── 짓기 · 올리기 · 없애기 (교장 — 화면은 v427, 세계 교장은 v428) ──
+// ── 짓기 · 올리기 · 없애기 (교장 — 화면은 schui.js, 세계 교장은 v428) ──
 //   바뀌면 수업 배율을 다시 센다
 function schRmNew(s) { SCH_LM.delete(s.w); }
-function schRmAdd(s, sc, k) { if (!SCH_RM[k] || SCH_RM[k].fix) return false; sc.rm.push([k, 1]); schRmNew(s); return true; }
+function schRmAdd(s, sc, k) { if (!SCH_RM[k] || SCH_RM[k].fix || k === 'ah' && schRmN(sc, 'ah')) return false; sc.rm.push([k, 1]); if (k === 'ah') delete sc.hl; schRmNew(s); return true; } // v427: 아트홀은 하나, 지으면 대관은 끝
 function schRmUp(s, sc, i) { const e = sc.rm[i]; if (!e || e[1] >= 3) return false; e[1]++; schRmNew(s); return true; }
 // 없앨 수 없는 까닭 (없앨 수 있으면 빈 글): 교무실 · 교장실 · 반마다 하나인 일반 교실 · 연 학과에 필요한 마지막 하나 (아트홀은 빌린 곳이 있으면 없앨 수 있다)
 function schRmFix(s, sc, i) {
@@ -93,6 +94,24 @@ function schRmFix(s, sc, i) {
   return schRmN(sc, k) > 1 || k === 'ah' && schHlOn(s, sc) || !schDpL(sc).some(d => schDpRm(d).includes(k)) ? '' : `${schDpL(sc).filter(d => schDpRm(d).includes(k)).map(d => d.n).join(' · ')}에 꼭 필요하다`;
 }
 function schRmDel(s, sc, i) { if (schRmFix(s, sc, i)) return false; sc.rm.splice(i, 1); schRmNew(s); return true; }
+
+// ── v427: 교장이 학교 돈으로 (기획-v427.md) ──
+// 선생님 수 (기간제까지)와 교무실 자리
+function schTCnt(sc) { let n = sc.gt ? 1 : 0; for (const k in sc.T) n += sc.T[k].filter(Boolean).length; return n; }
+function schOfCap(sc) { return SCH_RMC.of[schRmLv(sc, 'of') || 1]; }
+function tcOfFull(sc) { return schTCnt(sc) >= schOfCap(sc); }
+// 값 (만 원): l 1 짓기 · 2 · 3 그 수준으로 올리기 · 0 없애기
+function schRmWon(k, l) { const R = SCH_RM[k]; return !l ? Math.round(R.c * SCH_RMC.del) : l === 1 ? R.c : R.u[l - 2]; }
+function schRmWhy(sc, w) { return sc.br ? '학교 돈이 바닥났다' : !sc.mo || sc.mo[0] < w ? '학교 돈이 모자란다' : ''; }
+function schRmPay(sc, w) { sc.mo[0] -= w; sc.rc = (sc.rc || 0) + w; }
+// op 'add' (x 종류) · 'up' · 'del' (x 자리) → 못 하면 까닭, 했으면 빈 글
+function schRmBuy(s, sc, op, x) {
+  const e = op === 'add' ? null : sc.rm[x], k = e ? e[0] : x; if (!SCH_RM[k] || op !== 'add' && !e) return '없는 교실'; const w = schRmWon(k, op === 'add' ? 1 : op === 'up' ? e[1] + 1 : 0);
+  if (op === 'up' && e[1] >= 3) return '이미 최고급이다'; const y = op === 'del' ? schRmFix(s, sc, x) : schRmWhy(sc, w); if (y) return y;
+  if (!(op === 'add' ? schRmAdd(s, sc, k) : op === 'up' ? schRmUp(s, sc, x) : schRmDel(s, sc, x))) return '할 수 없다'; schRmPay(sc, w); ttMoved(s); return '';
+}
+// 빌릴 곳을 고른다 (id가 없으면 빌리지 않는다)
+function schHlSet(s, sc, id) { if (id) sc.hl = id; else delete sc.hl; schRmNew(s); ttMoved(s); }
 
 // ── 아트홀 대관 ──
 function schHlOn(s, sc) { return !!sc.hl && vnIs(s, sc.hl); }
@@ -109,6 +128,7 @@ function schHlY(s) {
   if (!schOn(s)) return; let ch = 0;
   for (const sc of Object.values(s.w.S)) {
     if (!sc.rm) continue; if (!schHlNeed(sc)) { if (sc.hl) { delete sc.hl; ch = 1; } continue; } if (schHlOn(s, sc)) continue;
+    if (!sc.hl && sc.pr && sc.pr[0] === s.me) continue; // v427: 플레이어 교장이 그만뒀다
     const was = sc.hl, id = schHlPick(s, sc); if (id) sc.hl = id; else delete sc.hl; if (was || id) ch = 1;
     if (was) schOpNews(s, sc, `빌려 쓰던 ${josa(vnN(was), '이가')} 문을 닫았다. ${id ? `공연 수업은 ${vnN(id)}에서 한다` : '빌릴 곳을 찾을 때까지 공연 수업은 일반 교실에서 한다'}.`);
   }

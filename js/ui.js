@@ -1923,8 +1923,8 @@ function renderPanel() {
   const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, guidewish: panelGuideWish, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
-  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || k === 'schtt' || (k === 'job' && UI.jobId === 'school')); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
-  $('#pcard').classList.toggle('hsa', k === 'hsapp' || k === 'schtt' /* v426 */ || (k === 'job' && UI.jobId === 'school')); // v309: 학교 창도 넓게
+  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || k === 'schtt' || (k === 'job' && (UI.jobId === 'school' || UI.jobId === 'teacher' && tcPrMe(S)))); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
+  $('#pcard').classList.toggle('hsa', k === 'hsapp' || k === 'schtt' /* v426 */ || (k === 'job' && (UI.jobId === 'school' || UI.jobId === 'teacher' && tcPrMe(S) /* v427 */))); // v309: 학교 창도 넓게
   // v205: 메뉴 · 세이브 코드 창은 작게 그대로 (v288: 백업 창도)
   $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode' || k === 'bak');
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)
@@ -3175,7 +3175,8 @@ function jobTabD(s, id) {
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
-  const tabs = JOB_TABS.filter(([k]) => k !== 'act' && (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcVpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id]));
+  const tabs = JOB_TABS.filter(([k]) => k !== 'act' && (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcUpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id]));
+  if (id === 'teacher' && tcPrMe(s)) tabs.sort((a, b) => (b[0] === 'org') - (a[0] === 'org')); // v427: 교장은 학교 탭부터
   return { info, grp, co, tabs };
 }
 function panelJob() {
@@ -3197,6 +3198,7 @@ function panelJob() {
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
   //   v402: 연습생 · 신인 배우의 커리큘럼 (curri.js)은 회사 줄 아래 · 팀 사람들 위에
   const cu = tab === 'org' ? cuMeRow(s, id) : '';
+  if (tab === 'org' && id === 'teacher' && tcPrMe(s) && !s.army) return h + tcOrgHTML(s); // v427 (schui.js)
   if (tab === 'org') return h + (co.length ? (cu ? infoTable(co.filter(r => Array.isArray(r))) + cu + infoTable(co.filter(r => !Array.isArray(r))) : infoTable(co)) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`) + cbHdRow(s, id) + pvHdRow(s, id) + (id === 'teacher' ? tcOrgHTML(s) : ''); // v396: 본부장의 활동 계획표 · v397: 활동 방침
   if (tab === 'stu') return h + tcStuHTML(s); // v411 (teacher.js)
   if (tab === 'al') return h + tcAlHTML(s); // v414 (tcalum.js)

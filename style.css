@@ -2549,6 +2549,17 @@ background:none;box-shadow:none;border:0;border-radius:0;padding:0;width:100%;ma
 .tt-sg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .tt-sg .ap-tab { padding: 4px 11px; }
 .tt-org { margin: 4px 0 12px; }
+/* v427: 교장의 학교 탭 (schui.js) */
+.sp-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.sp-k > div { background: #eef0f5; border-radius: 10px; padding: 9px 12px; } .sp-k i { display: block; font-style: normal; font-size: var(--fs-1); color: var(--muted); font-weight: 700; } .sp-k b { font-size: var(--fs-4); } .sp-k small { display: block; font-size: var(--fs-1); color: #5d6172; }
+.sp-k.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sp-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start; } .sp-g.r { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.sp-g .sec-h { margin-top: 0; } .sp-g .sec-h + table { margin-bottom: 16px; }
+.sp-l { max-height: calc(56 * var(--vh, 1vh)); overflow: auto; }
+table.sp-i { width: 100%; font-size: var(--fs-2); border-collapse: collapse; } table.sp-i th { text-align: left; color: var(--muted); font-weight: 700; width: 34%; } table.sp-i th, table.sp-i td { padding: 8px 6px; border-bottom: 1px solid #e2e3e9; }
+table.tt-t td.w { white-space: nowrap; text-align: right; } table.tt-t tr.sm td { background: #f5f6fa; }
+table.tt-te tr.off td { opacity: .4; } .sp-ed .cbp-who { margin-bottom: 8px; } .sp-ed .cu-all { margin-bottom: 6px; } .sp-ed table.tt-t td { padding-top: 2px; padding-bottom: 2px; } .sp-ed .tt-st button { height: 21px; }
+@media (max-width: 900px) { .sp-k, .sp-k.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-g, .sp-g.r { grid-template-columns: 1fr; } .sp-l { max-height: none; } }
 .tt-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 16px; align-items: start; }
 .tt-g.ed { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 .tt-l { max-height: calc(68 * var(--vh, 1vh)); overflow: auto; }
