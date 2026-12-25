@@ -302,6 +302,7 @@ function continueAs(s, kidId) {
   ns.econ = JSON.parse(JSON.stringify(econOf(s))); ns.econ.inv = 'dep'; ns.econ.myR = 1; ns.econ.myM = 0; econSync(ns);
   // v327: 예전 주인공은 세계 사람으로 — 아이에게 넘길 때 하던 활동이 업계 분야면 업계 인물로 이어 간다 (npc.js wMeOut — 직업 상태가 아직 있을 때, npcCarry 앞에서 달 값이 함께 옮겨지게)
   const meN = typeof wMeOut === 'function' ? wMeOut(s, old) : null;
+  if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)
   if (typeof hfCarry === 'function') hfCarry(s); // v407: 맡던 의뢰 · 보증 기록에서 플레이어를 뗀다 (headhunter.js)
   if (typeof schPaHandover === 'function') schPaHandover(s); // v360: 부모가 세운 회사의 학교 제휴는 문 닫음으로

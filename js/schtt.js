@@ -52,16 +52,16 @@ function ttKs(d) { return TT_KS[d.id] || (TT_KS[d.id] = [...new Set(d.k.concat(s
 // 과목 (선생님의 특기)마다 한 주에 필요한 시간 — 정원대로의 반
 const TT_ND = new WeakMap();
 // v428: 1 · 2 · 3학년의 [반마다 학과] — 아직 반을 나누지 않은 학년은 null (요강대로 센다). 3월에는 school.js schMonth가 새 학년의 칸을 0으로 만들어 둔다
-function ttCkG(sc) { const C = sc.ck, E = C ? Object.keys(C).map(Number) : [], y = E.length ? Math.max(...E) : 0; return [0, 1, 2].map(i => { const K = y && C[y - i]; return K && K.some(Boolean) ? K : null; }); }
+function ttCkG(sc) { const C = sc.ck, E = C ? Object.keys(C).map(Number) : [], y = E.length ? Math.max(...E) : 0; return [0, 1, 2].map(i => { if (sc.op && y && y - i < sc.op) return []; /* v436: 아직 없는 학년 */ const K = y && C[y - i]; return K && K.some(Boolean) ? K : null; }); }
 function ttNeed(sc) {
-  const D = schDpL(sc), sg = [ttEp(sc), sc.sz, sc.cs, sc.fd, D.map(d => d.id).join(), sc.tt ? JSON.stringify(sc.tt) : '', sc.ds ? JSON.stringify(sc.ds) : '', sc.ck ? JSON.stringify(sc.ck) : ''].join('|'), c = TT_ND.get(sc); if (c && c[0] === sg) return c[1];
+  const D = schDpL(sc), sg = [ttEp(sc), sc.sz, sc.cs, sc.fd, D.map(d => d.id).join(), sc.tt ? JSON.stringify(sc.tt) : '', sc.ds ? JSON.stringify(sc.ds) : '', sc.ck ? JSON.stringify(sc.ck) : '', sc.op || '', sc.oc ? JSON.stringify(sc.oc) : ''].join('|'), c = TT_ND.get(sc); if (c && c[0] === sg) return c[1];
   const N = {}, add = (k, h) => { N[k] = (N[k] || 0) + h; };
   const G = ttCkG(sc); // v428: 학년마다 실제 반 수
-  for (const d of D) { const n0 = schNC(schSeats(sc, d), sc.cs), L = ttSb(d); for (let g = 1; g <= 3; g++) { const nc = G[g - 1] ? G[g - 1].filter(x => x === d.id).length : n0; ttH(sc, d, g).forEach((h, i) => { if (!h) return; if (L[i][1] === 'major') for (const k of d.k) add(k, h); else add(L[i][1], h * nc); }); } }
+  for (const d of D) { const n0 = schNcD(sc, d), L = ttSb(d); for (let g = 1; g <= 3; g++) { const nc = G[g - 1] ? G[g - 1].filter(x => x === d.id).length : n0; ttH(sc, d, g).forEach((h, i) => { if (!h || !nc && sc.od) return; /* v436: 반이 없는 학년 */ if (L[i][1] === 'major') for (const k of d.k) add(k, h); else add(L[i][1], h * nc); }); } }
   TT_ND.set(sc, [sg, N]); return N;
 }
 // 시간표가 돌아가는 선생님 수: 한 사람에 스물한 시간. 특색 과목은 한 명 더 (school.js schTN)
-function ttTN(sc, k) { return Math.max(1, Math.ceil((ttNeed(sc)[k] || 0) / TT.n)) + (k !== 'study' && sc.ft.includes(k) ? 1 : 0); }
+function ttTN(sc, k) { if (sc.od && !ttNeed(sc)[k]) return 0; /* v436 */ return Math.max(1, Math.ceil((ttNeed(sc)[k] || 0) / TT.n)) + (k !== 'study' && sc.ft.includes(k) ? 1 : 0); }
 
 // ── 교육 방침을 고른다 (3월 — 교장이 정해진 뒤, 선생님을 뽑기 전) ──
 //   새 교장이 오면 다시 고른다. 학교와 교장의 번호로 정해진다 (난수의 차례를 밀지 않게)
@@ -116,8 +116,8 @@ function ttCk(s) {
 function ttCls(s, sc) {
   const y = schYr(s), O = [];
   for (let g = 1; g <= 3; g++) {
-    const e = y - g + 1, K = sc.ck && sc.ck[e]; let L = K && K.some(Boolean) ? K : null;
-    if (!L) { L = []; for (const d of schDpL(sc)) for (let n = schNC(schSeats(sc, d), sc.cs); n > 0; n--) L.push(d.id); }
+    const e = y - g + 1, K = sc.ck && sc.ck[e]; if (sc.op && e < sc.op) continue; let L = K && K.some(Boolean) ? K : null;
+    if (!L) { L = []; for (const d of schDpL(sc)) for (let n = schNcD(sc, d); n > 0; n--) L.push(d.id); }
     L.forEach((id, j) => { if (id && SCH_D[id]) O.push({ g, e, c: j + 1, d: SCH_D[id].d, i: O.length }); });
   }
   return O;

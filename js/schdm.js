@@ -44,7 +44,7 @@ function schDmSp(q, W) {
 function schDmQ(s, ye) {
   const N = {}, o = {}; schEach(s, r => { const h = r.hs; if (h[2] < ye && h[2] > ye - 3 && r.st !== 2 && schDmIn(s, r, s.w.S[h[0]])) N[h[0]] = (N[h[0]] || 0) + 1; });
   for (const sc of Object.values(s.w.S)) {
-    if (!sc.dm) continue; const z = schDmZ(sc), q = Math.max(0, Math.min(Math.ceil(z / 3), z - (N[sc.id] || 0))), D = schDpL(sc), F = schDmSp(q, D.map(d => schSeats(sc, d)));
+    if (!sc.dm) continue; const z = schDmZ(sc), q = Math.max(0, Math.min(Math.ceil(z / 3), z - (N[sc.id] || 0))), D = schDpNew(sc), F = schDmSp(q, D.map(d => schSeats(sc, d)));
     D.forEach((d, i) => { o[sc.id + '.' + d.id] = F[i]; }); o[sc.id] = q;
   } return o;
 }

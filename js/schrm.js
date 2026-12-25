@@ -90,7 +90,7 @@ function schRmUp(s, sc, i) { const e = sc.rm[i]; if (!e || e[1] >= 3) return fal
 // 없앨 수 없는 까닭 (없앨 수 있으면 빈 글): 교무실 · 교장실 · 반마다 하나인 일반 교실 · 연 학과에 필요한 마지막 하나 (아트홀은 빌린 곳이 있으면 없앨 수 있다)
 function schRmFix(s, sc, i) {
   const e = sc.rm[i], k = e && e[0]; if (!e) return '없는 교실'; if (SCH_RM[k].fix) return `${SCH_RM[k].n}은 없앨 수 없다`;
-  if (k === 'cr') return schRmN(sc, 'cr') > Math.max(tcClsN(sc), 3 * schPl(sc).n, 3 * schPl(sc, 1).n) ? '' : '반마다 하나씩 있어야 한다'; // v428: 다음 요강의 반까지
+  if (k === 'cr') return schRmN(sc, 'cr') > Math.max(tcClsN(sc), schGrX(sc, 1) * schPl(sc).n, schGrX(sc, 1) * schPl(sc, 1).n) ? '' : '반마다 하나씩 있어야 한다'; // v428: 다음 요강의 반까지
   return schRmN(sc, k) > 1 || k === 'ah' && schHlOn(s, sc) || !schDpL(sc).some(d => schDpRm(d).includes(k)) ? '' : `${schDpL(sc).filter(d => schDpRm(d).includes(k)).map(d => d.n).join(' · ')}에 꼭 필요하다`;
 }
 function schRmDel(s, sc, i) { if (schRmFix(s, sc, i)) return false; sc.rm.splice(i, 1); schRmNew(s); return true; }

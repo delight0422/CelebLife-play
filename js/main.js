@@ -101,6 +101,8 @@ function nxTabs(s) {
     const w = t ? coSubWhy(s, t) : coFoundWhy(s);
     h += `<button type="button" class="nx-tab nx-add" aria-label="회사 설립" ${w ? `data-g2why="${U.esc(w)}"` : `data-cofound="${t ? 'sub' : 'new'}"`}>${nxSvg(NX_I.plus)}<span class="nx-tx">회사 설립</span></button>`;
   }
+  // v436: 학교 설립 — 업계나 교직에서 15년을 일했으면 (schow.js)
+  if (!s.ended && typeof soWhy === 'function' && schOn(s) && !soMine(s).length && soExpOk(s) && age(s) >= SO.age) { const w = soWhy(s); h += `<button type="button" class="nx-tab nx-add" aria-label="학교 설립" ${w ? `data-g2why="${U.esc(w)}"` : 'data-sonew="1"'}>${nxSvg(NX_I.plus)}<span class="nx-tx">학교 설립</span></button>`; }
   $('#nx-tabs').classList.toggle('nx-many', !!t && coFields(t).length > 3); // 탭이 다섯 개부터: 고른 탭만 넓게, 나머지는 회사 종류 · 돈 두 줄
   g2Set('#nx-tabs', h);
 }

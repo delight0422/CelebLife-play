@@ -297,7 +297,7 @@ function srSHTML(s, id) {
   if (ph.length) h += `<details class="sr-ch sr-ph"${UI.srPhOpen ? ' open' : ''}><summary class="sec-h">지난 제휴 <span class="n">${ph.length}</span></summary><div class="pbn-list">${ph.map(e => { const c = srCo(e[2]), t = `${e[0]}~${e[1]}년 · ${SCH_PA.why[e[4]] || ''}`; return c && c.n === e[3] ? srCRow(c, t) : `<div class="pbn"><span class="pav sr-ic">🏢</span><span class="pbn-b"><b>${U.esc(e[3] || '문 닫은 회사')}</b><span class="pbn-s">${U.esc(t)}</span></span></div>`; }).join('')}</div></details>`;
   h += tcSrHTML(s, sc); // v409: 교직원 (teacher.js)
   // 학과마다 정원 · 지난 입시
-  const ad = sc.ad || {}, DR = schDpL(sc).map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, `${sc.rs ? `과정 ${schLvN(sc, d.id)} · ` : ''}선발 ${SCH_SR[schSr(sc, d.id)]} · 정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, a[6] || st)).toFixed(1)} 대 1`}` : ''}`]; });
+  const ad = sc.ad || {}, DR = schDpL(sc).map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, sc.oc && sc.oc[d.id] ? '새로 뽑지 않음' : `${sc.rs ? `과정 ${schLvN(sc, d.id)} · ` : ''}선발 ${SCH_SR[schSr(sc, d.id)]} · 정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, a[6] || st)).toFixed(1)} 대 1`}` : ''}`]; });
   h += srSec('학과') + infoTable(DR);
   h += srSec('교실', sc.rm.length) + schRmChips(s, sc) + `<div class="tt-bar tt-org"><button type="button" class="btn sm" data-ttopen="${sc.id}">🗓️ 시간표</button></div>`; // v425 (schrm.js) · v426 (schtt.js)
   // 학년마다 반 · 재학생

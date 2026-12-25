@@ -35,7 +35,7 @@ function npPush(s, sc, L, H) {
 }
 // L 후보, w 정해진 한 줄, a 교장이 추천한 한 줄. 소문이 났으면 크기를 돌려준다
 function npSch(s, sc, L, w, a, H) {
-  if (L.length < 2 || !sc.T) return 0; const V = L.map(e => npSchV(s, e[0], e[2], H)), v = V[L.indexOf(w)], gap = Math.max(...V) - v, pr = sc.pr && sc.pr[0], ow = schOwR(s, sc), by = w === a && pr ? pr : ow ? ow.id : pr, rel = by ? npRel(s, by, w[0].id, 's:' + sc.id, !H) : 0, q = npMul(rel, gap, v); if (!q) return 0;
+  if (L.length < 2 || !sc.T) return 0; const V = L.map(e => npSchV(s, e[0], e[2], H)), v = V[L.indexOf(w)], gap = Math.max(...V) - v, pr = sc.pr && sc.pr[0], ow = schOwR(s, sc) || (schOwMe(s, sc) ? { id: s.me } : null), by = w === a && pr ? pr : ow ? ow.id : pr, rel = by ? npRel(s, by, w[0].id, 's:' + sc.id, !H) : 0, q = npMul(rel, gap, v); if (!q) return 0;
   schTsUp(s, sc, -NP.ts[rel] * q); sc.np = Math.max(-25, Math.round((sc.np || 0) - NP.np[rel] * q)); sc.fm = Math.round(Math.max(0, sc.fm - NP.fm[rel] * q) * 10) / 10; if (w === a && pr) sc.tl = Math.max(-10, (sc.tl || 0) + NP.tl); else if (pr && a) schRlUp(s, sc, NP.rl);
   TC_RC.np = (TC_RC.np || 0) + 1; TC_RC.last = { sc: sc.id, rel, gap, by };
   const n = srNm(w[0]), wh = by === s.me ? '' : pr && by === pr ? `${srNm(tcLive(s, sc, pr))} 교장` : tcOwN(s, sc); schOpNews(s, sc, rel === 2 ? `가족인 ${josa(n, '을를')} 자리에 앉혔다는 '낙하산' 소문이 크게 번졌다.` : rel ? `${wh ? `${josa(wh, '과와')} ` : ''}가까운 ${josa(n, '이가')} 실력에 비해 자리를 얻었다는 '낙하산' 소문이 돌았다.` : `${H ? '새로 뽑힌' : '자리에 오른'} ${josa(n, '이가')} 다른 후보보다 많이 못 미친다는 '낙하산' 소문이 돌았다.`);

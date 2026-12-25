@@ -54,7 +54,7 @@ function tcTL(s, sc) { const o = []; for (const k in sc.T) for (const i of sc.T[
 function tcAT(s, sc) { const o = [], put = i => { const r = tcLive(s, sc, i); if (r) o.push([i, r]); }; for (const k in sc.T) sc.T[k].forEach(put); if (sc.gt) put(sc.gt[0]); return o; }
 // 그 학생 (h — 입학한 해 · 반)의 그 과목을 가르치는 선생님: 여럿이면 반을 나눠 맡는다 (학업은 세 학년의 반을 차례로, 실기는 입학한 해마다 하나씩 밀어서 — 반이 하나뿐인 학과도 돌아가며)
 //   v411: 기간제가 있는 과목은 반의 1 / (정원 + 1)을 기간제가 맡는다 (나머지 반은 그대로). 반이 적은 과목은 적어도 한 반이 되게 나누는 수를 줄인다 (tcGtM)
-function tcGtM(sc, k) { return Math.min(sc.T[k].length + 1, k === 'study' ? tcClsN(sc) : 2 + schDpL(sc).reduce((n, d) => n + (d.k.includes(k) ? schNC(schSeats(sc, d), sc.cs) : 0), 0)); }
+function tcGtM(sc, k) { return Math.min(sc.T[k].length + 1, k === 'study' ? tcClsN(sc) : 2 + schDpL(sc).reduce((n, d) => n + (d.k.includes(k) ? schNcD(sc, d) : 0), 0)); }
 function tcOf(sc, k, h) {
   const L = sc.T[k]; if (!L || !L.length || !h[4]) return null;
   const i = (k === 'study' ? h[2] % 3 * Math.round(tcClsN(sc) / 3) : h[2]) + h[4] - 1, g = sc.gt;
@@ -119,6 +119,7 @@ function tcRec(s, sc, L, o) {
     const z = pre ? null : npPush(s, sc, L, H); if (z) w = z; // v430: 이사장이 미는 사람 (nepo.js) — 정해진 뒤에 사이 · 밀린 기록 (켄고 검수)
     if (a && !pre) { if (sc.pr && (b !== a && gap > 0 || w !== a)) schRlUp(s, sc, SCH_RL.rc[w === a ? 0 : 1] / (H ? 3 : 1)); /* v428: 둘의 사이 */ if (w !== a && !H && a[0].id !== s.me) a[0].pq = [tcPmN(s, a[0]) + 1, schYr(s)]; }
   }
+  else if (o && o.ow && schOwMe(s, sc)) { const z = L.find(e => e[0].id === o.ow); if (z) { w = z; if (a && sc.pr) { schRlUp(s, sc, SCH_RL.rc[w === a ? 0 : 1] / (H ? 3 : 1)); if (w !== a && !H && a[0].id !== s.me) a[0].pq = [tcPmN(s, a[0]) + 1, schYr(s)]; } } } // v436: 플레이어 이사장이 고른 사람 (schow.js)
   if (!w) w = top(e => e[1]); if (!pre) npSch(s, sc, L, w, a, H); // v430: '낙하산' 소문. a가 없으면 (o.own — 교장이 이사장에게 맡긴 채용) 이사장이 고른 것
   TC_RC.r = { rec: a && a[0], b: w[0] }; return [w].concat(L.filter(e => e !== w));
 }
@@ -160,11 +161,11 @@ function tcPosts(s, y) {
   }
   const F = tcPrF(s, y);
   for (const sc of S.slice().sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1))) {
-    if (sc.pr) continue; const L = tcPrL(s, sc, y, F); if (!L.length) continue;
+    if (sc.pr || schOwMe(s, sc) /* v436: 이사장이 창에서 (schow.js soPick) */) continue; const L = tcPrL(s, sc, y, F); if (!L.length) continue;
     if (L[0][0].id === s.me) { tcaW(s).pr = sc.id; queueEv(s, sc.vp === s.me ? 'tc_pr_ask' : 'tc_pr_offer', 0, { sc: sc.id }, true); } else tcMove(s, sc, npPr(s, sc, L)[0], y, 5);
   }
   for (const sc of S) {
-    if (sc.vp || sc.pr && sc.pr[0] === s.me) continue;
+    if (sc.vp || sc.pr && sc.pr[0] === s.me || soUpMe(s, sc) /* v436 */) continue;
     //   v413: 플레이어도 같은 점수로 겨룬다. 뽑히면 자리를 비워 두고 묻는다 (tc_vp_ask — tcadm.js)
     const L = tcRec(s, sc, tcVpRk(s, sc, y, tcMeUp(s, sc, y, 'vn'))), i = L.findIndex(e => e[0].id === s.me); if (i >= 0) TCA_RK.vp = [i + 1, L.length];
     if (!i) { tcaW(s).vp = sc.id; queueEv(s, 'tc_vp_ask', 0, {}, true); } else if (L.length) tcMove(s, sc, L[0][0], y, 4);
@@ -189,6 +190,7 @@ function tcHeads(s, y) {
       H[d.id] = [b[0][0].id, y]; on.add(b[0][0].id); if (b.length > 1) RC.push({ d: d.id, L: b.slice(0, 3).map(x => x[0].id) });
     }
     if (RC.length && sc.vp && sc.vp === s.me && !s.army && !s.hiatus) queueEv(s, 'tc_vp_rec', 0, RC.sort((a, b) => b.L.length - a.L.length)[0], true);
+    if (soUpMe(s, sc)) SO_RC[sc.id] = RC.map(e => e.d); // v436 (schow.js so_up)
     if (sc.pr && sc.pr[0] === s.me) tcPrRecQ(s, sc, RC.map(e => e.d)); // v427: 플레이어 교장 — 빈 교감과 새로 고른 학과장을 한 창에서 추천한다 (tcadm.js)
   }
 }
@@ -318,7 +320,7 @@ function tcSrHTML(s, sc) {
   for (const d of schDpL(sc)) { const e = (sc.dh || {})[d.id]; if (e && ok(e[0])) P.push(srPRow(s, e[0], `${d.n} 학과장 · ${tcTM(tcR(s, e[0]))}`)); }
   if (tcOn(s) && tcMeR(s).sct === sc.id && !tcUpMe(s) && !Object.values(sc.dh || {}).some(e => e[0] === s.me)) P.push(srPRow(s, s.me, `${tcTM(tcMeR(s))} ${s.tracks.teacher.gt ? TC_N[1] : '선생님'}`)); // v411
   if (sc.gt && sc.gt[0] !== s.me && ok(sc.gt[0])) P.push(srPRow(s, sc.gt[0], `${TC_N[1]} · ${tcTM(tcR(s, sc.gt[0]))}`));
-  let h = (ow ? srSec('학교법인') + `<div class="pbn-list">${srPRow(s, ow.id, ['이사장', `${sc.ow[1]}년부터`, sc.fo === ow.id ? '설립자' : '', WCO_TD[wcoTdOf(s, ow)]].filter(Boolean).join(' · '))}</div>` : '') + (P.length ? srSec('교직원') + `<div class="pbn-list">${P.join('')}</div>` : '');
+  let h = (schOwMe(s, sc) ? srSec('학교법인') + infoTable([['이사장', `${me(s).name} · ${sc.ow[1]}년부터${sc.fo === s.me ? ' · 설립자' : ''}`]]) : ow ? srSec('학교법인') + `<div class="pbn-list">${srPRow(s, ow.id, ['이사장', `${sc.ow[1]}년부터`, sc.fo === ow.id ? '설립자' : '', WCO_TD[wcoTdOf(s, ow)]].filter(Boolean).join(' · '))}</div>` : '') + (P.length ? srSec('교직원') + `<div class="pbn-list">${P.join('')}</div>` : '');
   const H = []; for (let g = 1; g <= 3; g++) ((sc.hr || {})[y - g + 1] || []).forEach((id, i) => { if (ok(id)) H.push(srPRow(s, id, `${g}학년 ${i + 1}반 담임 · ${tcTM(tcR(s, id))}`)); });
   if (H.length) h += `<details class="sr-ch sr-hr"${UI.srHrOpen ? ' open' : ''}><summary class="sec-h">담임 <span class="n">${H.length}</span></summary><div class="pbn-list">${H.join('')}</div></details>`;
   return h;

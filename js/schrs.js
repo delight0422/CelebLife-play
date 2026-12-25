@@ -76,7 +76,7 @@ function schRsTerm(s) {
   const tm = schTm(s); if (s.w.rst === tm) return; s.w.rst = tm; const N = schMoStu(s, schYr(s)), G = { N };
   npcSeeded(`${s.w.id}:rs:${tm}`, () => {
     for (const sc of Object.values(s.w.S)) {
-      const R = sc.rs; if (!R) continue; R.c0 = tm % 2 ? R.c || 0 : 0; if (R.nx) { if (R.nx.t) R.t = R.nx.t; if (R.nx.on) R.on = R.nx.on; delete R.nx; }
+      const R = sc.rs; if (!R || !schGrN(sc, schYr(s))) continue; R.c0 = tm % 2 ? R.c || 0 : 0; if (R.nx) { if (R.nx.t) R.t = R.nx.t; if (R.nx.on) R.on = R.nx.on; delete R.nx; }
       schRsAuto(s, sc, N[sc.id] || [0, 0, 0]); schRsFix(s, sc, G);
     }
   }); ttMoved(s);

@@ -20,6 +20,7 @@ const EVP = { gap: 6, p: 0.3, wm: [3, 9], wp: 0.7, M: { grd: 0.55, abu: 0.45 }, 
 
 // ── 목표 ──
 function schGoPick(s, sc) {
+  if (schOwMe(s, sc)) return GO_K.includes(sc.owG) ? sc.owG : 'fm'; // v436: 플레이어 이사장이 맡긴 방향
   const W = (GO_TD[schOwTd(s, sc)] || [[1, 1, 1]])[0].slice(), t = schTier(sc); W[1] *= sc.br ? 4 : schMoW(sc) === 0 ? 2 : 1; W[0] *= [1, 1.3, 1, 0.7][t];
   return schHPick(`${s.w.id}:go:${sc.id}:${sc.pr[0]}:${schYr(s)}`, GO_K, W);
 }
@@ -27,14 +28,16 @@ function schGoY0(sc) { return sc.pr[1] + (sc.pr[3] ? TC.tm : 0); }
 // 그 교장의 목표 (없으면 만든다 — 임명 · 연임 · 하던 저장). 임기 도중에 만들면 남은 해만큼만
 function schGo(s, sc) {
   if (!sc || !sc.pr || !sc.mo) return null; const y0 = schGoY0(sc), o = sc.go; if (o && o.p === sc.pr[0] && o.y === y0) return o;
-  const y = Math.max(y0, schYr(s)), k = U.clamp((y0 + TC.tm - y) / TC.tm, 0.25, 1), G = (sc.gd || []).slice(-4), g3 = G.filter(e => e[3] != null), n = schSz3(sc, y) / 3, r = (GO.ind[sc.ty] || [0.2, 0.3, 0.4])[schTier(sc) - 1], was = g3.length ? g3.reduce((a, e) => a + e[3], 0) / Math.max(1, g3.reduce((a, e) => a + e[1], 0)) : r;
+  const y = Math.max(y0, schYr(s)), k = U.clamp((y0 + TC.tm - y) / TC.tm, 0.25, 1), G = (sc.gd || []).slice(-4), g3 = G.filter(e => e[3] != null), n = sc.op ? schPl(sc).sz : schSz3(sc, y) / 3, r = (GO.ind[sc.ty] || [0.2, 0.3, 0.4])[schTier(sc) - 1], was = g3.length ? g3.reduce((a, e) => a + e[3], 0) / Math.max(1, g3.reduce((a, e) => a + e[1], 0)) : r;
   const f = sc.pr[3] || y !== sc.pr[1] || sc.pr[2] == null ? sc.fm : sc.pr[2], r1 = n => Math.round(n * 10) / 10;
-  return sc.go = { d: o && o.p === sc.pr[0] && o.nd || schGoPick(s, sc), p: sc.pr[0], y: y0, s: y, f: r1(f), m: Math.round(sc.mo[0] + sc.mo[1]), t: [r1(Math.max(GO.fm[2], (GO.fm[1] - f) * GO.fm[0]) * k), Math.round((sc.mo[2] || 0) * GO.fi * k / 100) * 100, Math.max(1, Math.round((was + r) / 2 * GO.iu * n * TC.tm * k))], x: 0, L: [], H: [] };
+  return sc.go = { d: o && o.p === sc.pr[0] && o.nd || schGoPick(s, sc), p: sc.pr[0], y: y0, s: y, f: r1(f), m: Math.round(sc.mo[0] + sc.mo[1]), t: [r1(Math.max(GO.fm[2], (GO.fm[1] - f) * GO.fm[0]) * k), Math.round((sc.mo[2] || 0) * GO.fi * k / 100) * 100, schGoG(sc, y, y0 + TC.tm) ? Math.max(1, Math.round(sc.op ? (was + r) / 2 * GO.iu * n * schGoG(sc, y, y0 + TC.tm) : (was + r) / 2 * GO.iu * n * TC.tm * k)) : 0], x: 0, L: [], H: [] };
 }
+// v436: a 뒤 b까지의 2월에 졸업하는 학년 수 (학년이 덜 찬 학교는 첫 졸업까지 세 해)
+function schGoG(sc, a, b) { let n = 0; for (let y = a + 1; y <= b; y++) if (!sc.op || y - 3 >= sc.op) n++; return n; }
 // 지금까지 { v 지금 값 셋, r 달성 셋, x 달성도, n 지난 2월의 수, N 임기의 해 }. 지난 햇수만큼에 견준다 — 명성 · 돈은 맡을 때 그대로면 절반, 졸업생은 그때까지 바라는 수의 몫. 첫 2월이 지나기 전에는 r · x가 null
 function schGoV(s, sc, g) {
   const N = g.y + TC.tm - g.s, n = U.clamp(Math.floor((calY(s) * 12 + calM(s) - g.s * 12 - 1) / 12), 0, N), v = [Math.round((sc.fm - g.f) * 10) / 10, Math.round(sc.mo[0] + sc.mo[1] - g.m), (sc.gd || []).reduce((a, e) => a + (e[0] > g.s ? e[3] || 0 : 0), 0)]; if (!n) return { v, r: [null, null, null], x: null, n, N };
-  const q = n / N, h = Math.max(0.5, q), j = GO_K.indexOf(g.d), r = v.map((x, i) => i === 1 && sc.br ? GO.mx[0] : U.clamp(i === 2 ? x / Math.max(1, g.t[2] * q) : 0.5 + 0.5 * x / Math.max(0.1, g.t[i] * h), ...GO.mx));
+  const q = n / N, h = Math.max(0.5, q), j = GO_K.indexOf(g.d), gN = sc.op ? schGoG(sc, g.s, g.s + N) : N, gn = sc.op ? schGoG(sc, g.s, g.s + n) : n, q3 = sc.op ? gn / Math.max(1, gN) : q /* v436 */, r = v.map((x, i) => i === 1 && sc.br ? GO.mx[0] : i === 2 && !gn ? 0.65 : U.clamp(i === 2 ? x / Math.max(1, g.t[2] * q3) : 0.5 + 0.5 * x / Math.max(0.1, g.t[i] * h), ...GO.mx));
   return { v, r, x: U.clamp(r.reduce((a, z, i) => a + z * GO.w[i === j ? 0 : 1], 0) - (g.x || 0), ...GO.mx), n, N };
 }
 // 지금까지 잘하고 있는가 −1 ~ 1 (첫 2월이 지나기 전에는 0 — 예산 · 돈 부탁 · 해임에)
@@ -45,9 +48,9 @@ const SCH_GOW = x => x == null ? '' : x >= 1 ? '달성' : x >= 0.75 ? '순조로
 function schGoY(s, y) {
   npcSeeded(`${s.w.id}:goy:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
-      const g = schGo(s, sc); if (!g) continue; const b = (sc.bk || []).slice(-1)[0], d = (sc.gd || []).slice(-1)[0], u = U.fl(0, 1);
+      const g = schGo(s, sc); if (!g || !schGrN(sc, y - 1)) continue; const b = (sc.bk || []).slice(-1)[0], d = (sc.gd || []).slice(-1)[0], u = U.fl(0, 1);
       if (y > g.s && !g.H.some(e => e[0] === y)) g.H.push([y, sc.fm, b && b[0] === y ? schBkNet(b) : null, d && d[0] === y ? d[3] || 0 : 0]);
-      const n = y - sc.pr[1]; if (n < TC.tm || n < TC.tm * 2 && sc.pr[3]) continue; const pr = s.w.P[sc.pr[0]]; if (pr && y - pr.by >= SCH.ta[1]) continue; /* 다음 달이 정년이다 (켄고 검수) */ const o = schGoV(s, sc, g), end = n >= TC.tm * 2; g.re = !end && u < schGoRe(s, sc) ? 1 : 0; if (g.re) g.nd = schGoPick(s, sc);
+      const n = y - sc.pr[1]; if (n < TC.tm || n < TC.tm * 2 && sc.pr[3]) continue; const pr = s.w.P[sc.pr[0]]; if (pr && y - pr.by >= SCH.ta[1]) continue; /* 다음 달이 정년이다 (켄고 검수) */ const o = schGoV(s, sc, g), end = n >= TC.tm * 2; const own = schOwMe(s, sc), rl = schRl(s, sc); if (own && !end && rl < 35 && u < (35 - rl) / 50) g.dec = 1; /* v436: 사이가 나쁘면 교장이 사양한다. 연임은 이사장의 창에서 (so_feb) */ g.re = !end && (own ? !g.dec : u < schGoRe(s, sc)) ? 1 : 0; if (g.re) g.nd = schGoPick(s, sc);
       if (schPrMine(s, sc) && !s.army) queueEv(s, 'sc_go', 0, { y, sc: sc.id, n, re: g.re, end: end ? 1 : 0, nd: g.nd, G: JSON.parse(JSON.stringify(g)), o }, true);
     }
   });
@@ -82,7 +85,7 @@ function evGift(sc, w) { sc.mo[0] += w; evXm(sc)[2] += w; }
 function evR10(w) { return Math.max(10, Math.round(w / 10) * 10); }
 function evSk(s, sc, k) { const r = sc.pr && tcLive(s, sc, sc.pr[0]); return !r ? 0 : r.id === s.me ? lv(me(s), k) : r.sk && r.sk[k] ? r.sk[k][0] : 0; }
 // 이사장이 돈을 줄 가능성: 사이 · 지금까지의 달성 · 성향 · 법인 돈의 여유 · 교장의 사업 실력
-function evAsk(s, sc, w) { const m = sc.mo, q = m[1] / Math.max(1, m[2]); return m[1] < w ? 0 : U.clamp(0.35 + (schRl(s, sc) - 50) / 50 * 0.25 + schGoPc(s, sc) * 0.15 + (GO_TD[schOwTd(s, sc)] || [0, 0, 0])[2] + (q >= 2 ? 0.12 : q < 0.5 ? -0.2 : 0) + evSk(s, sc, 'biz') / 500, 0.05, 0.92); }
+function evAsk(s, sc, w) { if (schOwMe(s, sc)) return 0; /* v436 */ const m = sc.mo, q = m[1] / Math.max(1, m[2]); return m[1] < w ? 0 : U.clamp(0.35 + (schRl(s, sc) - 50) / 50 * 0.25 + schGoPc(s, sc) * 0.15 + (GO_TD[schOwTd(s, sc)] || [0, 0, 0])[2] + (q >= 2 ? 0.12 : q < 0.5 ? -0.2 : 0) + evSk(s, sc, 'biz') / 500, 0.05, 0.92); }
 // 큰 사고로 해임될 확률: 크기 M × 대응 C × 사이 × 지금까지의 달성 × 이사장의 성향 (볼록하게)
 function evFire(s, sc, e, C) { const F = EVP.f, a = schGoPc(s, sc), u = U.clamp((EVP.M[e] || 0) * C * (1 + (50 - schRl(s, sc)) / 100 * 0.6) * (1 - a * 0.2) * (GO_TD[schOwTd(s, sc)] || [0, 1])[1], 0, 1.2); return !schOwR(s, sc) ? 0 : U.clamp(F[0] + F[1] * Math.pow(Math.min(1, u), F[2]), 0, F[3]); }
 // 학년 도중에 학교를 떠나는 선생님 (큰 사고): 자격을 잃어 다른 학교도 뽑지 않는다. 자리는 곧바로 다른 사람이
@@ -222,11 +225,12 @@ function evPick(s, sc, no) { const K = Object.keys(SCEV).filter(k => k !== no); 
 function schEvTick(s) {
   if (!s.w.tcv || !s.w.my) return; const m = calM(s), me1 = tcPrMe(s) && !s.army && !s.hiatus ? tcMySc(s) : null; for (const sc of Object.values(s.w.S)) schGo(s, sc);
   npcSeeded(`${s.w.id}:sev:${s.t}`, () => {
-    if (me1 && me1.mo) { const sc = me1; if (sc.evt == null) sc.evt = s.t - U.int(0, 3); if (s.t - sc.evt >= EVP.gap && U.chance(EVP.p) && !hasQ(s, 'sc_ev')) { const d = evPick(s, sc, sc.evl); if (d) { sc.evt = s.t; sc.evl = d.e; queueEv(s, 'sc_ev', 0, Object.assign(d, { sc: sc.id, at: s.t }), true); } } }
+    if (me1 && me1.mo && schGrN(me1, schYr(s))) { const sc = me1; if (sc.evt == null) sc.evt = s.t - U.int(0, 3); if (s.t - sc.evt >= EVP.gap && U.chance(EVP.p) && !hasQ(s, 'sc_ev')) { const d = evPick(s, sc, sc.evl); if (d) { sc.evt = s.t; sc.evl = d.e; queueEv(s, 'sc_ev', 0, Object.assign(d, { sc: sc.id, at: s.t }), true); } } }
     if (!EVP.wm.includes(m)) return;
     for (const sc of Object.values(s.w.S)) {
-      if (!sc.pr || !sc.mo || schPrMine(s, sc) || !tcLive(s, sc, sc.pr[0]) || !U.chance(EVP.wp)) continue; const d = evPick(s, sc, sc.evl), W = EV_TD[schTdP(s, sc)] || [1, 1, 1]; if (!d) continue; sc.evl = d.e; sc.evt = s.t;
+      if (!sc.pr || !sc.mo || !schGrN(sc, schYr(s)) || schPrMine(s, sc) || !tcLive(s, sc, sc.pr[0]) || !U.chance(EVP.wp)) continue; const d = evPick(s, sc, sc.evl), W = EV_TD[schTdP(s, sc)] || [1, 1, 1]; if (!d) continue; sc.evl = d.e; sc.evt = s.t;
       const X = SCEV[d.e], O = X.o.filter(o => evOk(s, sc, o, d)); if (!O.length) continue; const o = U.wpick(O, o => W[o.k] * (0.3 + evOp(s, sc, o, d))), tx = X.x(s, sc, d), pr = tcPrN(s, sc), z = evDo(s, sc, d.e, o, d); if (X.big) schOpNews(s, sc, `${tx} ${z.t}`); if (z.f) { evOutPr(s, sc); schOpNews(s, sc, `${josa(pr, '이가')} 논란의 책임을 지고 물러났다.${sc.pr ? ` 새 교장은 ${srNm(s.w.P[sc.pr[0]])}.` : ''}`); }
+      if (X.big && schOwMe(s, sc) && sc.pr && !soAway(s)) queueEv(s, 'so_big', 0, { sc: sc.id, p: sc.pr[0], tx: `${tx} ${z.t}` }, true); // v436 (schow.js)
     }
   });
 }

@@ -2552,7 +2552,8 @@ background:none;box-shadow:none;border:0;border-radius:0;padding:0;width:100%;ma
 /* v427: 교장의 학교 탭 (schui.js) */
 .sp-k { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .sp-k > div { background: #eef0f5; border-radius: 10px; padding: 9px 12px; } .sp-k i { display: block; font-style: normal; font-size: var(--fs-1); color: var(--muted); font-weight: 700; } .sp-k b { font-size: var(--fs-4); } .sp-k small { display: block; font-size: var(--fs-1); color: #5d6172; }
-.sp-k.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sp-k.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } table + .sp-k { margin-top: 14px; } .sp-k.so-no > div:last-child b { color: #c02f55; }
+.so-r { margin: 0 0 8px; gap: 6px 12px; } .so-n { min-width: 96px; font-weight: 700; } .so-in { font: inherit; font-size: var(--fs-2); width: 220px; padding: 6px 10px; border: 1px solid rgba(44, 44, 58, .22); border-radius: 8px; background: #fff; color: inherit; } .sp-g + .tt-bar { margin-top: 14px; }
 .sp-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start; } .sp-g.r { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 .sp-g .cbp-tg { white-space: nowrap; } .sp-g .tt-tn { text-align: left; } .sp-g .sec-h { margin-top: 0; } .sp-g .sec-h + table { margin-bottom: 16px; }
 .sp-l { max-height: calc(56 * var(--vh, 1vh)); overflow: auto; }

@@ -619,6 +619,7 @@ const G2_SCENE = {
   player: 'st/solohall', dancer: 'sc/practice', trainer: 'sc/practice', acttrainer: 'sc/practice',
   actor: 'sc/waiting', model: 'sc/waiting', variety: 'sc/waiting',
   teacher: 'bg/classroom', // v411
+  schown: 'sc/meeting', // v436
   anr: 'sc/meeting', marketer: 'sc/meeting', headhunter: 'sc/meeting', producer: (s, t) => t.mode === 'in' ? 'sc/meeting' : null,
   translator: (s, t) => t.mode === 'emp' ? 'sc/meeting' : null, // v250: 회사 번역가는 회의실, 프리랜서는 집
 };
@@ -672,6 +673,7 @@ const G2_NOW = {
   // v250: 번역가 — 프리랜서는 맡은 의뢰, 회사 번역가는 맡은 분야
   headhunter: s => hfNow(s), // v407 (headhunter.js)
   teacher: s => tcNowG(s), // v411 (teacher.js)
+  schown: s => soNowG(s), // v436 (schow.js)
   translator: (s, t) => [t.mode === 'emp' ? { k: '맡은 일', big: `${tlFieldsN(t)} 번역` } : t.job ? { k: '번역 중', big: t.job.n, sub: `${t.job.who} · ${t.job.left}개월 남음`, pct: U.clamp((t.job.m - t.job.left) / t.job.m * 100, 5, 95) } : null],
 };
 function g2Now(s, id) {
@@ -1923,8 +1925,8 @@ function renderPanel() {
   const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, guidewish: panelGuideWish, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
-  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || k === 'schtt' || (k === 'job' && (UI.jobId === 'school' || UI.jobId === 'teacher' && tcPrMe(S)))); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
-  $('#pcard').classList.toggle('hsa', k === 'hsapp' || k === 'schtt' /* v426 */ || (k === 'job' && (UI.jobId === 'school' || UI.jobId === 'teacher' && tcPrMe(S) /* v427 */))); // v309: 학교 창도 넓게
+  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || k === 'schtt' || (k === 'job' && (UI.jobId === 'school' || UI.jobId === 'schown' /* v436 */ || UI.jobId === 'teacher' && tcPrMe(S)))); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
+  $('#pcard').classList.toggle('hsa', k === 'hsapp' || k === 'schtt' /* v426 */ || (k === 'job' && (UI.jobId === 'school' || UI.jobId === 'schown' || UI.jobId === 'teacher' && tcPrMe(S) /* v427 */))); // v309: 학교 창도 넓게
   // v205: 메뉴 · 세이브 코드 창은 작게 그대로 (v288: 백업 창도)
   $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode' || k === 'bak');
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)
@@ -2598,6 +2600,7 @@ const CAREER_REQ = {
   marketer: [['기획사 마케팅팀 채용', '20세부터']],
   headhunter: [['서치펌 헤드헌터 채용', '20세부터 · 업계에서 일한 경력이 있으면 유리하다']], // v407
   get teacher() { return [['학교 교사 지원', `해마다 ${TCJ.jm}월 · 그 교과 교원자격증과 임용 시험 합격 · ${SCH.th}세까지`]]; }, // v411 (teacher.js)
+  get schown() { return [['학교 세우기', `${SO.age}세부터 · 업계나 교직에서 일한 지 ${SO.exp / 12}년 · 위쪽 '학교 설립'에서`]]; }, // v436 (schow.js)
   // v250: 번역가 (translator.js TL_NEED · tlCoKeys)
   translator: [['프리랜서 번역가로 시작하기', '18세부터 · 영어나 일본어가 25레벨 이상'], ['회사 번역가 채용', '20세부터 · 영어나 일본어가 35레벨 이상 · 중형 · 대형 기획사 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사']],
   director: [['단편영화 찍으며 시작하기', '16세부터 · 연출 15레벨 이상'], ['영상 제작사 연출부 (조감독)', '20세부터 · 연출 25레벨 이상']],
@@ -2681,6 +2684,7 @@ function dictCareerHTML(s) {
         if ((c.id === 'actor' || c.id === 'acttrainer') && typeof AC_SD !== 'undefined') h += dxBox('🎭 연기 레슨과 배우 연습생', AC_SD); // v401 (actteam.js)
         if (c.id === 'headhunter' && typeof HF_SD !== 'undefined') h += dxBox('🤝 헤드헌터의 일', HF_SD); // v407 (headhunter.js)
         if (c.id === 'teacher' && typeof TC_SD !== 'undefined') h += dxBox('🏫 교사의 일', TC_SD); // v411 (teacher.js)
+        if (c.id === 'schown' && typeof SO_SD !== 'undefined') h += dxBox('🏛️ 이사장의 일', SO_SD()); // v436 (schow.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
@@ -2729,7 +2733,7 @@ function dictLifeHTML(s) {
     //   v423: 학교법인 (schop.js)
     ['운영 목표', '이사장은 교장에게 명성 키우기 · 재정 안정 · 업계 진출 가운데 하나를 맡긴다. 이사장의 경영 성향과 학교 형편에 따라 다르고, 이어 하면 새로 정한다. 달성도는 맡긴 방향이 70%, 나머지 둘이 15%씩이다. 명성과 돈은 맡을 때 그대로면 50%, 임기 끝의 목표에 닿으면 100%이고, 졸업생은 지난 햇수만큼 바라는 수에 견준다. 달성도가 낮다고 임기 중에 교장이 바뀌지는 않지만, 예산 · 추천 · 돈 부탁을 이사장이 덜 들어준다'],
     ['학교의 큰일', '교장에게는 반년에 한 번쯤 큰일이 온다 — 위험한 교실 · 빠듯한 살림 · 이사장의 요구 · 수업 참관 · 입학 설명회 · 학교를 찾아온 손님 등. 실기 채점 의혹과 지나친 지도 논란은 큰 사고라서, 어떻게 대응했는지 · 이사장과의 사이 · 이사장의 성향 · 지금까지의 달성도에 따라 이사장이 임기 중에도 교장을 해임할 수 있다. 해임되면 남은 임기의 월급은 없고, 여덟 해 동안 다른 학교가 교장으로 부르지 않는다'],
-    ['이사장', '학교마다 학교법인이 하나 있고 이사장이 맡는다. 교장은 이사장이 임명한다 — 경영 성향에 따라 눈여겨보는 것이 달라서, 그 학교 교감을 올리기도 하고 다른 학교에서 교장을 지낸 사람을 데려오기도 한다. 이사장이 물러나면 학교 교장을 지낸 사람이나 업계에서 물러난 사람이 뒤를 잇는다'],
+    ['이사장', '학교마다 학교법인이 하나 있고 이사장이 맡는다. 교장은 이사장이 임명한다 — 경영 성향에 따라 눈여겨보는 것이 달라서, 그 학교 교감을 올리기도 하고 다른 학교에서 교장을 지낸 사람을 데려오기도 한다. 이사장이 물러나면 학교 교장을 지낸 사람이나 업계에서 물러난 사람이 뒤를 잇는다. 플레이어도 학교를 세우고 이사장이 될 수 있다 (직업 → 이사장)'],
     ['학교의 돈', '들어오는 돈은 학비 (예고 · 외고) · 나라 지원금 · 법인이 넣는 돈이고, 나가는 돈은 월급 · 장학금 · 시설 유지 · 운영비다. 해마다 2월에 셈한다. 법인 돈은 학교에 넣을 수만 있고 다시 꺼내지 못한다'],
     ['재정 형편', '학교 돈과 법인 돈을 더해 한 해 쓰는 돈의 몇 배인지로 본다 (빠듯함 · 보통 · 넉넉함). 바닥나면 떠난 선생님의 자리를 다 채우지 못하고 장학금이 준다'],
     //   v425: 교실 (schrm.js)
@@ -3180,7 +3184,7 @@ function jobTabD(s, id) {
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
   const tabs = JOB_TABS.filter(([k]) => k !== 'act' && (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcUpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id]));
-  if (id === 'teacher' && tcPrMe(s)) tabs.sort((a, b) => (b[0] === 'org') - (a[0] === 'org')); // v427: 교장은 학교 탭부터
+  if (id === 'schown' || id === 'teacher' && tcPrMe(s)) tabs.sort((a, b) => (b[0] === 'org') - (a[0] === 'org')); // v427: 교장은 학교 탭부터
   return { info, grp, co, tabs };
 }
 function panelJob() {
@@ -3196,13 +3200,14 @@ function panelJob() {
   let h = back + `<h2>${jobIc(id)} ${U.esc(actName(s, id))}<small class="jt-job">${U.esc(jobName(id))}</small></h2>`;
   if (JOB_FIELD[id]) h += trendRowHTML(s, JOB_FIELD[id]);
   if (c.status) h += `<p class="p-intro">${U.esc(careerStatus(s, id))}</p>`;
-  h += `<div class="ap-row pf-tabs">${tabs.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${k === 'org' && id === 'teacher' ? '🏫 학교' : n}${(k === 'act' && tab !== 'act' && jobDot(s, id)) || (k === 'apply' && tab !== 'apply' && aaFresh(s, id).length) || (k === 'grp' && tab !== 'grp' && CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
+  h += `<div class="ap-row pf-tabs">${tabs.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-jobtab="${k}">${k === 'org' && (id === 'teacher' || id === 'schown') ? '🏫 학교' : n}${(k === 'act' && tab !== 'act' && jobDot(s, id)) || (k === 'apply' && tab !== 'apply' && aaFresh(s, id).length) || (k === 'grp' && tab !== 'grp' && CAREERS[id].grpDot && CAREERS[id].grpDot(s, s.tracks[id])) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
   if (tab === 'act') return h + jobActTab(s, id);
   if (tab === 'apply') return h + jobApplyTab(s, id) + jobAutoApplyHTML(s, id); // v418: 행동 탭이 없어져서 '매달 알아서 지원'은 여기에
   if (tab === 'grp') return h + infoTable(grp) + jobGrpActsHTML(s, id);
   //   v402: 연습생 · 신인 배우의 커리큘럼 (curri.js)은 회사 줄 아래 · 팀 사람들 위에
   const cu = tab === 'org' ? cuMeRow(s, id) : '';
   if (tab === 'org' && id === 'teacher' && tcPrMe(s) && !s.army) return h + tcOrgHTML(s); // v427 (schui.js)
+  if (tab === 'org' && id === 'schown') return h + soHTML(s); // v436 (schow.js)
   if (tab === 'org') return h + (co.length ? (cu ? infoTable(co.filter(r => Array.isArray(r))) + cu + infoTable(co.filter(r => !Array.isArray(r))) : infoTable(co)) : `<div class="empty">소속 없이 혼자 하는 일이다.</div>`) + cbHdRow(s, id) + pvHdRow(s, id) + (id === 'teacher' ? tcOrgHTML(s) : ''); // v396: 본부장의 활동 계획표 · v397: 활동 방침
   if (tab === 'stu') return h + tcStuHTML(s); // v411 (teacher.js)
   if (tab === 'al') return h + tcAlHTML(s); // v414 (tcalum.js)

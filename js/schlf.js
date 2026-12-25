@@ -45,7 +45,7 @@ function schRmCare(sc, w) { const ok = e => (e[2] || 0) > WR.ca, n = sc.rm.reduc
 // 2월 (졸업 · 명성 뒤, 학교 돈을 셈하기 앞 — 지난 학년도의 예산으로. 급히 고친 값이 지난 학년도 장부에 들어간다)
 function schLfY(s) {
   for (const sc of Object.values(s.w.S)) {
-    if (!sc.rm || !sc.mo) continue; const H = schRmH(s, sc), D = [], F = []; let em = 0;
+    if (!sc.rm || !sc.mo || !schGrN(sc, calY(s) - 1)) continue; const H = schRmH(s, sc), D = [], F = []; let em = 0;
     sc.rm.forEach((e, i) => {
       const v = U.clamp((e[2] || 0) + schRmWv(sc, e, H[i]), 0, 100), nm = SCH_RM[e[0]].n; if (v) e[2] = v; else e.length = 2; if (v < 100) return;
       if (e[1] > 1) { e[1]--; e[2] = WR.to; D.push(nm); } else if (!sc.br) { const w = Math.round(schRmVal(e) * WR.em); sc.mo[0] -= w; sc.rc = (sc.rc || 0) + w; em += w; e[2] = WR.to; F.push(nm); }

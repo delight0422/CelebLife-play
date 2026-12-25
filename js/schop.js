@@ -12,7 +12,7 @@
 //   지원금을 월급의 몫으로 둔 까닭: 선생님이 나이 들수록 호봉이 올라 월급만 40%쯤 움직인다 — 학생 수로만 받으면 학생이 그대로여도 적자가 났다 (v422 세계 60년 × 3을 재어 성향 여덟 가지 × 200년에서 바닥나는 학교가 없게). 다시 맞추기는 v437 앞 · 14-11. v426: 시간표에 필요한 선생님이 353 → 560명쯤이 되어 학비 있는 학교의 몫을 0.65 → 0.78, 처음 법인 돈을 한 해 지출이 는 만큼 (20 · 40 · 80억 → 25.5 · 53 · 100억 — 그대로 두고 형편 문턱만 낮추면 법인 돈이 cap까지 쌓이는 동안 모두 '넉넉함'이 됐다)
 const SCH_MO = {
   fee: [0, 500, 520, 560], gv: [15000, 0.78, 1, 260], op: [2000, 60] /* v431 ~ v433: 연구 · 방학 연수 · 급식 · 시설 관리 · 입학 홍보를 여기서 나눴다 (schpl.js SCH_BD — v430까지 10000 + 120명분) */,
-  fd: [0, 255000, 530000, 1000000] /* v426: 선생님이 는 만큼 (한 해 지출 1.25~1.32배) */, s0: 0.6, r: 0.03, cap: 4, ok: 0.1, yr: 20, w: [3.4, 5.2],
+  fd: [0, 255000, 530000, 1000000] /* v426: 선생님이 는 만큼 (한 해 지출 1.25~1.32배) */, s0: 0.6, r: 0.03, cap: 4, ok: 0.1, yr: 20, w: [3.4, 5.2], p1: 4600 /* v436: 선생님 한 사람의 한 해 월급 어림 (선생님이 아직 없는 새 학교의 예상에만) */,
   td: { tr: [0.8, 1], st: [0.9, 0.6], lo: [0.5, 1.6], ag: [1, 0.4], ql: [0.9, 0.6], td: [0.9, 0.5], sf: [0.6, 1.5], lg: [0.8, 1] }, td0: [0.8, 1],
 };
 // SCH_OW: a0 처음 나이 · c 뒤를 이을 사람의 나이 (cx 아무도 없을 때 경영인은 이 나이부터) — 물러날 수 있는 나이 (old)보다 어리게 두어 방금 물러난 이사장이 다시 뽑히지 않는다 · old [물러날 수 있는 나이, 해마다 느는 몫, 꼭 물러나는 나이] · k 갈래의 무게 [학교 교장을 지낸 사람, 업계에서 물러난 사람, 경영인] · pr 그 학교 전 교장이면 몇 배 · gr 그 학교 졸업생이면 몇 배 · same 교장 후보의 성향이 이사장과 같으면 더하는 점수 · f [설립자일 확률, 세운 지 몇 해 안쪽, 세울 때 나이]
@@ -45,6 +45,9 @@ function schMoStu(s, ys) {
   schEach(s, r => { const h = r.hs, g = ys - h[2] + 1; if (g < 1 || g > 3 || r.st === 2) return; const q = N[h[0]] = N[h[0]] || [0, 0, 0, 0]; q[0]++; if (h[3]) q[h[3]]++; if (schDmIn(s, r, s.w.S[h[0]])) q[3]++; });
   return N;
 }
+// 법인 수익 가운데 학교에 넣는 몫 · 남겨 두는 돈 (이사장의 성향. v436: 플레이어 이사장은 정한 대로 — sc.owR)
+function schOwK(s, sc) { return schOwMe(s, sc) ? [sc.owR != null ? sc.owR : SCH_MO.td0[0], SCH_MO.td0[1]] : SCH_MO.td[schOwTd(s, sc)] || SCH_MO.td0; }
+function schOwMe(s, sc) { return !!sc && !!sc.ow && sc.ow[0] === s.me; }
 // 법인 돈을 빼고 센 한 해 { fee 학비, gv 지원금, pay, sj 장학금, up 시설 유지, op 운영비, inc 수입, ex 지출, n 학생, tn 일한 사람 }
 function schMoFlow(s, sc, ys, q) {
   const T = SCH_MO, f = !!SCH_TY[sc.ty].fee, p = schPayY(s, sc, ys), one = f ? T.fee[schTier(sc)] : 0, o = { n: q[0], tn: p.n, pay: p.b + p.a };
@@ -58,10 +61,10 @@ function schMoStart(s, sc, N) { const y = schYr(s), o = schMoFlow(s, sc, y, N[sc
 // 2월 (졸업 · 명성 뒤 — 못 했으면 3월): 지난 학년도의 돈. 학교가 생긴 지 열두 달이 안 된 해는 세지 않는다 (명성과 같게)
 function schMoY(s) {
   const y = calY(s); if (s.w.fs != null && y * 12 + calM(s) - s.w.fs < 12) return;
-  const N = schMoStu(s, y - 1); for (const sc of Object.values(s.w.S)) if (sc.mo && !(sc.bk || []).some(e => e[0] === y)) schMoSc(s, sc, y, N[sc.id] || [0, 0, 0]);
+  const N = schMoStu(s, y - 1); for (const sc of Object.values(s.w.S)) if (sc.mo && !(sc.op && y - 1 < sc.op) /* v436: 아직 문을 열지 않은 학교 */ && !(sc.bk || []).some(e => e[0] === y)) schMoSc(s, sc, y, N[sc.id] || [0, 0, 0]);
 }
 function schMoSc(s, sc, y, q) {
-  const T = SCH_MO, o = schMoFlow(s, sc, y - 1, q), K = T.td[schOwTd(s, sc)] || T.td0, m = sc.mo, R = Math.round; if (sc.rs && sc.rs.c != null) { const v = sc.rs.c - schPgCost(sc, q[0]); o.et += v; o.ex += v; } // v431: 프로그램은 학기마다 실제로 켠 만큼
+  const T = SCH_MO, o = schMoFlow(s, sc, y - 1, q), K = schOwK(s, sc), m = sc.mo, R = Math.round; if (sc.rs && sc.rs.c != null) { const v = sc.rs.c - schPgCost(sc, q[0]); o.et += v; o.ex += v; } // v431: 프로그램은 학기마다 실제로 켠 만큼
   //   법인: 운용 수익 가운데 성향만큼 학교에 (넉넉하면 모두), 나머지는 법인에 쌓인다
   const X = sc.xm || [0, 0, 0]; delete sc.xm; // v435: 큰일로 그때 들고 난 돈 (schev.js — 학교 돈은 이미 움직였다. 여기서는 장부에만)
   const ret = R(m[1] * T.r), tr = m[1] >= o.ex * T.cap ? ret : R(ret * K[0]); let put = tr;
@@ -80,7 +83,7 @@ function schMoW(sc) { const m = sc.mo; if (!m || !m[2]) return 1; const v = (m[0
 function schHireN(sc, k) { const n = schTN(sc, k); return !sc.br ? n : k === 'study' ? Math.min(n, Math.max(1, Math.ceil(tcClsN(sc) / 3))) : Math.ceil(n / 2); }
 
 // 플레이어가 다니거나 일하는 학교의 소식만 기록에 남긴다
-function schOpNews(s, sc, x) { const M = meSchNow(s); if (tcOn(s) && tcMeR(s).sct === sc.id || M && M.sc === sc) addLog(s, `🏫 ${sc.n} — ${x}`, 'career'); }
+function schOpNews(s, sc, x) { const M = meSchNow(s); if (schOwMe(s, sc) || tcOn(s) && tcMeR(s).sct === sc.id || M && M.sc === sc) addLog(s, `🏫 ${sc.n} — ${x}`, 'career'); }
 
 // ── 이사장 ──
 function schOwR(s, sc) { const r = sc.ow && s.w.P[sc.ow[0]]; return r && r.st !== 2 ? r : null; }

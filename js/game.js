@@ -44,6 +44,8 @@ const CAREER_PLAN = [
   { id: 'headhunter', n: '헤드헌터', g: 'staff', sub: 'office' },
   // v411 (js/teacher.js): 학교 교사 — 교원자격증 · 임용 시험 뒤에
   { id: 'teacher', n: '교사', g: 'staff', sub: 'office' },
+  // v436 (js/schow.js): 학교를 세운 이사장 — 직업 세 개 한도에 넣지 않는다
+  { id: 'schown', n: '이사장', g: 'biz', sub: 'biz' },
   { id: 'director', n: '연출감독', g: 'staff', sub: 'video' },
   { id: 'writer', n: '시나리오 작가', g: 'staff', sub: 'video' },
   // 7-2단계 (js/webnovel.js): 웹툰 작가 · 웹소설 작가
@@ -99,7 +101,7 @@ const GUIDE_JOB = {
   dancer: ['dance'], actor: ['acting'], variety: ['variety'], youtube: ['variety', 'game', 'edit'], vidol: ['vocal', 'variety', 'game'], model: ['acting'], voice: ['acting', 'vocal'],
   composer: ['compose', 'piano'], lyricist: ['lyric'], producer: ['compose', 'vocal'], anr: ['scout', 'compose'], trainer: ['vocal', 'dance', 'guitar', 'piano', 'edu'],
   marketer: ['variety', 'edit', 'study'], translator: ['en', 'jp'], director: ['direct', 'script'], writer: ['script'], webtoon: ['art', 'script'], webnovel: ['script', 'lyric'],
-  illust: ['art'], prof: ['study', 'edu'], tutor: ['study', 'edu', 'en', 'jp'], editor: ['edit'], acttrainer: ['acting', 'edu'], animator: ['art'], adir: ['direct', 'art'], agency: ['biz', 'scout', 'pers'], headhunter: ['scout', 'pers', 'biz'], teacher: ['edu', 'study', 'vocal', 'acting', 'dance', 'art'],
+  illust: ['art'], prof: ['study', 'edu'], tutor: ['study', 'edu', 'en', 'jp'], editor: ['edit'], acttrainer: ['acting', 'edu'], animator: ['art'], adir: ['direct', 'art'], agency: ['biz', 'scout', 'pers'], headhunter: ['scout', 'pers', 'biz'], teacher: ['edu', 'study', 'vocal', 'acting', 'dance', 'art'], schown: ['biz', 'edu', 'pers'],
 };
 // 초등학교 '장래희망 발표'에 적은 말 → 직업 (딱 맞는 말만 — '작가' · '감독'처럼 여럿을 가리키는 말은 고르지 않는다)
 const GUIDE_ALIAS = {
@@ -190,7 +192,7 @@ function artistContractWhy(s) { const c = artistContract(s); return c ? `지금 
 // 이미 하고 있던 조합(예전 세이브)은 그대로 두고, 새로 시작하거나 자리를 바꿀 때만 본다
 const JOB_CAP = 3;
 const FACE_JOBS = ['idol', 'band', 'solo', 'player', 'dancer', 'actor', 'variety', 'model', 'youtube'];
-function jobCount(s) { return CAREER_IDS.filter(id => CAREERS[id] && trackOn(s, id)).length; }
+function jobCount(s) { return CAREER_IDS.filter(id => id !== 'schown' && CAREERS[id] && trackOn(s, id)).length; }
 // 직업 하나의 성격 (꼬리표). 지금 하는 직업은 상태에서 읽고, 새로 시작하는 직업은 extra로 성격을 붙인다 (회사 오디션이면 'artist')
 //  trainee 연습생 · artist 전속 계약 중인 아티스트 (아이돌 · 회사 밴드 · 회사 솔로 · 소속사 배우 · 에이전시 모델) · face 얼굴이 나오는 일 · vt 개인세 버튜버
 //  gong 공채 개그맨 (공채 1년) · grad 대학원 길 · prof2 시간강사 이상 · fullprof 전임교수 (현장 경력 전임 · 대학원 길 조교수 이상)
@@ -242,7 +244,7 @@ const JOB_RULES = [
 ];
 // 직업 id를 새로 시작하거나(지금 하고 있으면 extra 성격으로 자리를 바꾸거나) 할 수 있는지. 막히면 이유, 되면 ''
 function jobBlock(s, id, extra) {
-  if (!trackOn(s, id) && jobCount(s) >= JOB_CAP) return `직업은 ${JOB_CAP}개까지라 하나를 그만둬야 새로 할 수 있다`;
+  if (id !== 'schown' && !trackOn(s, id) && jobCount(s) >= JOB_CAP) return `직업은 ${JOB_CAP}개까지라 하나를 그만둬야 새로 할 수 있다`;
   const A = jobTags(s, id, extra);
   for (const o of CAREER_IDS) {
     if (o === id || !CAREERS[o] || !trackOn(s, o)) continue;
@@ -1266,7 +1268,7 @@ function jfSync(s) {
   else if (S > T && S > 0) { const r = T / S; for (const k in J) J[k] *= r; }
 }
 // 사건이 어느 직업의 일인가: 사건 이름의 앞머리로 가린다. 모르는 직업 사건은, 하는 일이 하나뿐이면 그 일로 본다
-const EV_JOB_PRE = [['idol_', 'idol'], ['solo_', 'solo'], ['band_', 'band'], ['player_', 'player'], ['actor_', 'actor'], ['drama_', 'actor'], ['var_', 'variety'], ['tv_', 'variety'], ['model_', 'model'], ['vo_', 'voice'], ['voice_', 'voice'], ['dc_', 'dancer'], ['dancer_', 'dancer'], ['yt_', 'youtube'], ['tc_', 'teacher'], ['youtube_', 'youtube'], ['mcn_', 'youtube'], ['vi_', 'vidol'], ['dir_', 'director'], ['script_', 'writer'], ['anr_', 'anr'], ['tr_', 'trainer'], ['atr_', 'acttrainer'], ['prod_', 'producer'], ['pd_', 'producer'], ['il_', 'illust'], ['mk_', 'marketer'], ['tl_', 'translator'], ['hf_', 'headhunter'], ['pf_', 'prof'], ['prof_', 'prof'], ['tu_', 'tutor'], ['an_', 'animator'], ['adir_', 'adir'], ['co_', 'agency'], ['ded_', 'editor'], ['edit', 'editor']];
+const EV_JOB_PRE = [['idol_', 'idol'], ['solo_', 'solo'], ['band_', 'band'], ['player_', 'player'], ['actor_', 'actor'], ['drama_', 'actor'], ['var_', 'variety'], ['tv_', 'variety'], ['model_', 'model'], ['vo_', 'voice'], ['voice_', 'voice'], ['dc_', 'dancer'], ['dancer_', 'dancer'], ['yt_', 'youtube'], ['tc_', 'teacher'], ['so_', 'schown'], ['youtube_', 'youtube'], ['mcn_', 'youtube'], ['vi_', 'vidol'], ['dir_', 'director'], ['script_', 'writer'], ['anr_', 'anr'], ['tr_', 'trainer'], ['atr_', 'acttrainer'], ['prod_', 'producer'], ['pd_', 'producer'], ['il_', 'illust'], ['mk_', 'marketer'], ['tl_', 'translator'], ['hf_', 'headhunter'], ['pf_', 'prof'], ['prof_', 'prof'], ['tu_', 'tutor'], ['an_', 'animator'], ['adir_', 'adir'], ['co_', 'agency'], ['ded_', 'editor'], ['edit', 'editor']];
 function evJobOf(s, id, d) {
   if (/^w_/.test(id)) return d && CAREERS[d.kind] ? d.kind : null;
   if (/^wb_/.test(id)) return d && CAREERS[d.id] ? d.id : null;
@@ -2997,8 +2999,8 @@ function lifeTitle(s) {
 }
 // ───── 인생 결산의 칭호 (12-5) ─────
 // 주 직업: 등급이 가장 높고 오래 한 일. 칭호는 그 직업의 등급으로 정한다 (맨 위 등급이면 직업마다 다른 이름)
-const END_CAT = { idol: 'music', solo: 'music', band: 'music', player: 'music', dancer: 'music', actor: 'screen', variety: 'screen', model: 'screen', voice: 'screen', director: 'screen', writer: 'screen', adir: 'screen', animator: 'screen', youtube: 'stream', vidol: 'stream', webtoon: 'ink', webnovel: 'ink', illust: 'ink', prof: 'teach', tutor: 'teach', trainer: 'teach', acttrainer: 'teach', composer: 'staff', lyricist: 'staff', producer: 'staff', anr: 'staff', editor: 'staff', marketer: 'staff', translator: 'staff', headhunter: 'staff', teacher: 'teach', agency: 'biz' };
-const END_TOP = { idol: '시대의 아이콘', solo: '국민 가수', band: '전설의 밴드', player: '연주의 거장', dancer: '춤의 전설', actor: '국민 배우', variety: '국민 MC', model: '런웨이의 전설', voice: '목소리의 장인', director: '거장 감독', writer: '믿고 보는 작가', adir: '애니메이션의 거장', animator: '작화의 신', youtube: '라이브온의 얼굴', vidol: '버츄얼의 전설', webtoon: '웹툰의 신', webnovel: '웹소설의 신', illust: '그림의 장인', prof: '시대의 석학', teacher: '시대의 스승', tutor: '전설의 일타 강사', trainer: '스타 메이커', acttrainer: '배우들의 스승', composer: '히트곡 제조기', lyricist: '노랫말의 장인', producer: '미다스의 손', anr: '히트곡 사냥꾼', editor: '편집의 장인', marketer: '홍보의 귀재', translator: '말과 말을 잇는 거장', headhunter: '사람을 잇는 거장', agency: '엔터 업계의 큰손' };
+const END_CAT = { idol: 'music', solo: 'music', band: 'music', player: 'music', dancer: 'music', actor: 'screen', variety: 'screen', model: 'screen', voice: 'screen', director: 'screen', writer: 'screen', adir: 'screen', animator: 'screen', youtube: 'stream', vidol: 'stream', webtoon: 'ink', webnovel: 'ink', illust: 'ink', prof: 'teach', tutor: 'teach', trainer: 'teach', acttrainer: 'teach', composer: 'staff', lyricist: 'staff', producer: 'staff', anr: 'staff', editor: 'staff', marketer: 'staff', translator: 'staff', headhunter: 'staff', teacher: 'teach', agency: 'biz', schown: 'biz' };
+const END_TOP = { idol: '시대의 아이콘', solo: '국민 가수', band: '전설의 밴드', player: '연주의 거장', dancer: '춤의 전설', actor: '국민 배우', variety: '국민 MC', model: '런웨이의 전설', voice: '목소리의 장인', director: '거장 감독', writer: '믿고 보는 작가', adir: '애니메이션의 거장', animator: '작화의 신', youtube: '라이브온의 얼굴', vidol: '버츄얼의 전설', webtoon: '웹툰의 신', webnovel: '웹소설의 신', illust: '그림의 장인', prof: '시대의 석학', teacher: '시대의 스승', schown: '명문의 설립자', tutor: '전설의 일타 강사', trainer: '스타 메이커', acttrainer: '배우들의 스승', composer: '히트곡 제조기', lyricist: '노랫말의 장인', producer: '미다스의 손', anr: '히트곡 사냥꾼', editor: '편집의 장인', marketer: '홍보의 귀재', translator: '말과 말을 잇는 거장', headhunter: '사람을 잇는 거장', agency: '엔터 업계의 큰손' };
 // 마지막 한 줄: 분야와 올라간 높이(hi 4등급 이상 · mid 2~3 · low)에 따라
 const END_LINE = {
   music: { hi: '마지막 무대의 조명이 꺼질 때까지 객석의 떼창이 이어졌다.', mid: '작은 공연장에서 마지막 곡을 부르고 마이크를 내려놓았다.', low: '무대에 선 날은 길지 않았지만, 그때 들은 박수는 평생 잊지 않았다.' },

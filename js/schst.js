@@ -44,6 +44,7 @@ function schStY(s, y) {
   const N = schMoStu(s, y - 1);
   npcSeeded(`${s.w.id}:sst:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
+      if (!schGrN(sc, y - 1)) continue; // v436: 아직 문을 열지 않은 학교
       const g = U.clamp(schStG(s, sc), 0, 105), t = schTs(s, sc), d = (g - t) * SCH_ST.mv; sc.ts = Math.round(U.clamp(t + (Math.abs(d) < 1 ? Math.sign(Math.round(g - t)) : d), 0, 100));
       if (sc.np) { sc.np = Math.ceil(sc.np * NP.dk); if (sc.np > -2) delete sc.np; } // v430
       if (sc.tl) { sc.tl = Math.round(sc.tl * 7.5) / 10; if (Math.abs(sc.tl) < 0.5) delete sc.tl; } if (!schPrMine(s, sc)) schAlAuto(s, sc, N[sc.id] || [0, 0, 0], y);
@@ -89,6 +90,7 @@ function tcSimD(s, sc, L, m) {
 // 이사장의 권유: 옮길 생각이 없던 다른 학교 선생님 하나 (학교마다 한 해 한 번까지)
 let TC_IVF = {}; // 그해 학교마다 떠난 사람 수 (한 학교에서 두 명까지)
 function tcInvite(s, sc, k, y, no) {
+  if (schOwMe(s, sc)) return soInvite(s, sc, k, y, no); // v436: 플레이어 이사장이 권한 선생님 (schow.js)
   const td = schOwTd(s, sc); if (!td || sc.br || !TCA.mv[4] || TC_IVY.has(sc.id) || !U.chance(SCH_IV[td] || 0)) return null; TC_IVY.add(sc.id); const P = SCH_IV.ok, my = tcOn(s) ? tcMySc(s) : null; let b = null;
   for (const f of Object.values(s.w.S)) { if (f === sc || f === my && schPrMine(s, f) || (TC_IVF[f.id] || 0) >= SCH_MV.n[2]) continue; const H = new Set(Object.values(f.dh || {}).map(e => e[0])); for (const i of f.T[k] || []) { const r = i && i !== s.me && tcLive(s, f, i); if (!r || no.has(i) || H.has(i) || y - r.scy < TCA.mv[1] || y - r.by > SCH.th) continue; const v = tcHSc(s, r, k) + schOwPt(s, sc, r, 0, 0, k); if (!b || v > b[4]) b = [r, tcHSc(s, r, k), k, null, v, f]; } }
   if (!b || !U.chance(U.clamp(P[0] + P[1] * (schAttr(s, sc) - schAttr(s, b[5])) + P[2] * (60 - tcMood(s, b[5], b[0])), P[3], P[4]))) return null; b[3] = [b[0], b[1], k]; b[1] += U.normal(0, TCL.pk[2]); b.iv = 1; return b;
