@@ -213,6 +213,7 @@ function schMonth(s) {
   if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; if (m === 1) { tcNewsGr(s); tcGradMe(s); } } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; if (m === 1) tcScoutMe(s); } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
   if ((m === 1 || m === 2) && s.w.fy === y && s.w.my !== y) { try { schLfY(s); /* v432: 지난 학년도 (schlf.js) */ schMoY(s); s.w.my = y; } catch (e) { console.warn('[학교] 학교 돈 셈을 다음 달로 미룬다', e); } } // v423 (schop.js — 지난 학년도)
+  if (m === 1 && s.w.my === y && s.w.goy !== y) { try { schGoY(s, y); s.w.goy = y; } catch (e) { console.warn('[학교] 교장의 임기 평가를 건너뛴다', e); } } // v435 (schev.js — 예산 앞. 자리는 3월 tcPosts에서)
   if ((m === 1 || m === 2) && s.w.my === y && s.w.bdy !== y) { try { schBdY(s, y); s.w.bdy = y; } catch (e) { console.warn('[학교] 예산을 다음 달로 미룬다', e); } } // v428 (schpl.js)
   if ((m === 1 || m === 2) && s.w.bdy === y && s.w.sty !== y) { try { schStY(s, y); s.w.sty = y; } catch (e) { console.warn('[학교] 교사 만족도 · 채용을 다음 달로 미룬다', e); } } // v429 (schst.js)
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
@@ -225,6 +226,7 @@ function schMonth(s) {
   for (let i = 0; i < SCH_CT.length; i++) if (SCH_CT[i].m === m) { try { schContest(s, i); tcNewsCt(s, i); } catch (e) { console.warn('[학교] 대회를 건너뛴다', SCH_CT[i].n, e); } }
   //   v412: 학생 사건 (stuev.js) — 플레이어의 사건을 먼저 잡고, 세계 선생님은 나머지 학생과
   if (s.w.tcv) { try { const o = tcMeEv(s); tcWorldAdm(s, o); tcWorldEv(s, o); } catch (e) { console.warn('[학교] 학생 사건을 건너뛴다', e); } }
+  if (s.w.tcv) { try { schEvTick(s); } catch (e) { console.warn('[학교] 큰일을 건너뛴다', e); } } // v435 (schev.js)
   try { tcFamM(s); tcAlMonth(s); } catch (e) { console.warn('[학교] 옛 제자 소식을 건너뛴다', e); } // v414 (tcalum.js — 학교를 떠난 뒤에도)
 }
 // 그 학교 선생님들 (과목마다 — 기록 목록). 검색 창 · 봇이 본다
@@ -327,7 +329,7 @@ function schOpts(s, r, D, dq) {
       if (sc.ty !== ty || !schDpOn(sc, did)) continue;
       const far = !!dq && schFar(rg, sc); if (far && !(dq[id + '.' + did] > 0)) continue;
       const S = schScore(s, r, sc, d);
-      O.push({ sc, d, far, k: id + '.' + did, S, a: sc.fm + (D.length - i) * SCH_IN.pr + (top && sc.ft.includes(top) ? 4 : 0) + (sc.fd === did ? 3 : 0) + schSjA(r, sc, did, S) + schStuA(sc) /* v432: 학생 만족도 */ + schPbA(sc, far, tl(d)) /* v433: 입학 홍보 */ + U.normal(0, SCH_IN.nz2) });
+      O.push({ sc, d, far, k: id + '.' + did, S, a: sc.fm + (D.length - i) * SCH_IN.pr + (top && sc.ft.includes(top) ? 4 : 0) + (sc.fd === did ? 3 : 0) + schSjA(r, sc, did, S) + schStuA(sc) /* v432: 학생 만족도 */ + schPbA(sc, far, tl(d)) /* v433: 입학 홍보 */ + (sc.ab && calY(s) * 12 + calM(s) - sc.ab[0] * 12 - 8 < 6 ? sc.ab[1] : 0) /* v435: 입학 설명회 */ + U.normal(0, SCH_IN.nz2) });
     }
   });
   return O;
@@ -1102,7 +1104,7 @@ function schGrad(s) {
       if (id === s.me) meSchGrRes(s, sc, h);
     }
     sc.gn = (sc.gn || 0) + Lg.length;
-    (sc.gd = sc.gd || []).push([y, Lg.length, v ? v[1] : null]);
+    (sc.gd = sc.gd || []).push([y, Lg.length, v ? v[1] : null, Lg.filter(([r]) => schGoInd(r.hs)).length]); // v435: 넷째 칸 — 업계로 간 졸업생 (schev.js)
   }
 }
 // 졸업 수석을 견주는 값 (켄고 검수): hs[7]은 학과 안 (n − i − 0.5)/n의 평균이라 작은 학과의 1등이 큰 학과 6~7등과 같았다 — 학과 크기 n(hs[6])과 상관없게 (n − 1 − i)/(n − 1)로 고친 천분율

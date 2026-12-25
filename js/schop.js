@@ -2,7 +2,7 @@
 // 사용자 (2026-12-24): "세계 학교도 나랑 똑같이" · "경영 시뮬레이션 시스템을 모티브로 학교 운영을 디테일하게 (교장 · 이사장 기준)". 계획서 14-9: 학교에 넣은 돈은 다시 꺼내지 못한다 · 교장은 이사장이 임명한다
 // 학교 기록 (s.w.S[id])의 새 칸 — 돈은 만 원 (물가를 곱하지 않은 값. 보여 줄 때 fmtWon):
 //   ow 이사장 [번호, 맡은 해] · fo 설립자 번호 (모르면 없음) · mo [학교 돈, 법인 돈, 지난 한 해 지출] · br 바닥났으면 1 · od 연 학과 (school.js schDpL — v436부터 적는다)
-//   bk 최근 yr년 [해 (셈한 2월), 학비, 나라 지원금, 법인이 넣은 돈, 월급 · 수당, 장학금, 시설 유지, 운영비, 시설 보수, 학생 수, 일한 사람 수, 끝난 뒤 학교 돈, 끝난 뒤 법인 돈, 법인이 메운 적자, 그 밖의 예산, v433 기숙사비]
+//   bk 최근 yr년 [해 (셈한 2월), 학비, 나라 지원금, 법인이 넣은 돈, 월급 · 수당, 장학금, 시설 유지, 운영비, 시설 보수, 학생 수, 일한 사람 수, 끝난 뒤 학교 돈, 끝난 뒤 법인 돈, 법인이 메운 적자, 그 밖의 예산, v433 기숙사비, v435 기부금 (있을 때만)]
 //   세계 칸 s.w.my 돈을 셈한 해
 // 이사장은 자리를 맡은 사람 (npc.js r.ps = [해, 자리 이름, 'biz', 'sch', 학교 id]) — 다른 세계 일에 뽑히지 않고 보관함에도 가지 않는다. 성향은 세계 회사 대표와 같은 여덟 가지 (worldco.js wcoTdOf)
 // SCH_MO: fee 학비 (한 해 — 등급마다. 학생 · 부모 쪽에는 지금처럼 액수가 없다) · gv 나라 지원금 [기본, 월급의 몫 (학비가 있는 학교), (없는 학교), 학생 한 명 (없는 학교)] · op 운영비 [기본, 학생 한 명]
@@ -63,6 +63,7 @@ function schMoY(s) {
 function schMoSc(s, sc, y, q) {
   const T = SCH_MO, o = schMoFlow(s, sc, y - 1, q), K = T.td[schOwTd(s, sc)] || T.td0, m = sc.mo, R = Math.round; if (sc.rs && sc.rs.c != null) { const v = sc.rs.c - schPgCost(sc, q[0]); o.et += v; o.ex += v; } // v431: 프로그램은 학기마다 실제로 켠 만큼
   //   법인: 운용 수익 가운데 성향만큼 학교에 (넉넉하면 모두), 나머지는 법인에 쌓인다
+  const X = sc.xm || [0, 0, 0]; delete sc.xm; // v435: 큰일로 그때 들고 난 돈 (schev.js — 학교 돈은 이미 움직였다. 여기서는 장부에만)
   const ret = R(m[1] * T.r), tr = m[1] >= o.ex * T.cap ? ret : R(ret * K[0]); let put = tr;
   m[1] += ret - tr; m[0] += o.inc + tr - o.ex; m[2] = o.ex;
   //   남는 돈은 시설 보수에 · 모자라면 법인 돈으로 메운다
@@ -70,7 +71,7 @@ function schMoSc(s, sc, y, q) {
   const my = !!sc.pr && sc.pr[0] === s.me, rp = my ? 0 : Math.max(0, R(m[0] - o.ex * K[1])), rc = sc.rc || 0; m[0] -= rp; delete sc.rc; if (rp && sc.rm) schRmCare(sc, rp); /* v432 */
   let ow = 0; if (m[0] < 0 && m[1] > 0) { const d = ow = Math.min(m[1], -m[0]); m[1] -= d; m[0] += d; put += d; }
   if (m[0] < 0) { if (!sc.br) schOpNews(s, sc, '재정이 바닥났다. 새 학년부터 선생님을 다 뽑지 못하고 장학금이 준다.'); sc.br = 1; } else if (sc.br && m[0] + m[1] >= o.ex * T.ok) { delete sc.br; schOpNews(s, sc, '재정이 나아졌다. 장학금과 선생님 채용이 제자리로 돌아온다.'); }
-  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1], ow, o.et, o.dm]); // v428: ow 적자를 메운 법인 돈 · v431: et 연구 · 프로그램
+  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put + X[1], o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1], ow, o.et + X[0], o.dm].concat(X[2] ? [X[2]] : [])); // v428: ow 적자를 메운 법인 돈 · v431: et 연구 · 프로그램
 }
 // 재정 형편 0 빠듯함 · 1 보통 · 2 넉넉함 (남의 학교 돈은 숫자로 보이지 않는다)
 const SCH_MOW = ['빠듯함', '보통', '넉넉함'];

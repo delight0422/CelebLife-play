@@ -193,7 +193,7 @@ function tcMePr(s, sid) {
   return { out };
 }
 // 임기가 끝났다 (3월 정리 중 — 자리는 그 차례에서 다른 사람이)
-function tcMePrOver(s, sc, n) { const f0 = sc.pr[2], sid = sc.id; tcMeEnd(s, '임기 만료'); queueEv(s, 'tc_pr_end', 0, { sc: sid, n, f0, f1: Math.round(sc.fm * 10) / 10 }, true); }
+function tcMePrOver(s, sc, n) { const f0 = sc.pr[2], sid = sc.id, kn = !!sc.go && sc.go.re != null; tcMeEnd(s, '임기 만료'); if (kn) { addLog(s, `🏫 ${sc.n} 교장 임기 ${n}년을 마쳤다.`, 'career'); return; } /* v435: 2월에 평가 창으로 이미 알렸다 */ queueEv(s, 'tc_pr_end', 0, { sc: sid, n, f0, f1: Math.round(sc.fm * 10) / 10 }, true); }
 // 3월 바탕: 교장 학교 학생의 학과 특기 (학생 탭 — 올해 성장)
 function tcDpV(r) { const D = SCH_D[r.hs[1]]; return D ? D.d.k.reduce((a, k) => k === 'study' ? a : Math.max(a, schSkV(r, k)), 0) : 0; }
 function tcPrSb(s) { if (!tcPrMe(s)) return; const sc = tcMySc(s), y = schYr(s), o = s.tracks.teacher.sb = {}; schEach(s, (r, id) => { const h = r.hs, g = y - h[2] + 1; if (h[0] === sc.id && g >= 1 && g <= 3 && r.st !== 2 && r.sk) o[id] = Math.round(tcDpV(r) * 10); }); }

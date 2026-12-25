@@ -66,7 +66,7 @@ function ttTN(sc, k) { return Math.max(1, Math.ceil((ttNeed(sc)[k] || 0) / TT.n)
 // ── 교육 방침을 고른다 (3월 — 교장이 정해진 뒤, 선생님을 뽑기 전) ──
 //   새 교장이 오면 다시 고른다. 학교와 교장의 번호로 정해진다 (난수의 차례를 밀지 않게)
 function ttEpPick(s, sc) {
-  const r = sc.pr && tcR(s, sc.pr[0]), M = TT_TY[sc.ty], W = (TT_TD[r ? wcoTdOf(s, r) : ''] || [1, 1, 1, 1]).map((v, i) => v * (M ? M[i] : 1)); let v = (hashN(`${s.w.id}:ep:${sc.id}:${sc.pr ? sc.pr[0] : ''}`) % 10007) / 10007 * W.reduce((a, b) => a + b, 0);
+  const r = sc.pr && tcR(s, sc.pr[0]), M = TT_TY[sc.ty], gd = sc.pr && sc.mo ? (schGo(s, sc) || {}).d : '', W = (TT_TD[r ? wcoTdOf(s, r) : ''] || [1, 1, 1, 1]).map((v, i) => v * (M ? M[i] : 1) * (i === 3 && gd === 'ind' ? 2 : 1)); /* v435: 이사장이 업계 진출을 맡겼으면 */ let v = (hashN(`${s.w.id}:ep:${sc.id}:${sc.pr ? sc.pr[0] : ''}`) % 10007) / 10007 * W.reduce((a, b) => a + b, 0);
   const K = Object.keys(TT_EP); for (let i = 0; i < 4; i++) if ((v -= W[i]) < 0) return K[i]; return 'b';
 }
 //   방침이 바뀌면 학과장이 올렸던 시간표는 없어진다 (새 방침에 맞춰 다시 올린다). 그대로면 이어 간다 — 그 시간표에 필요한 선생님을 3월에 뽑게

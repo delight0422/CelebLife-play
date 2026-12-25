@@ -28,6 +28,8 @@ const SCH_BD = {
 const SCH_BDO = Object.keys(SCH_BD); function schBdK(sc) { return sc.dm ? SCH_BDO : SCH_BDO.filter(k => k !== 'dm'); } // v433: 그 학교에 있는 항목
 // SCH_BDP 깎일 확률: b 바탕 · lo · hi 끝 · hiT 성향마다 (단계 합이 보통을 넘을 때) · loT (아닐 때) · fm 명성 1점 · rl 사이 (끝에서 끝까지의 반) · w 형편이 빠듯하거나 예상 적자 · r 넉넉 · u 두 단계 넘게 늘림
 //   cut 성향마다 먼저 깎는 항목
+// v435: 이사장이 맡긴 방향에 따라 세계 교장이 더하고 빼는 예산 단계
+const SCH_GOB = { fm: { rs: 1, pb: 1 }, fi: { fc: -1, pb: -1, op: -1 }, ind: { sj: 1, tr: 1 } };
 const SCH_BDP = {
   b: 0.1, lo: 0.05, hi: 0.25, hiT: { lo: 0.05, sf: 0.03, st: 0.02, lg: -0.01, tr: -0.02, ql: -0.02, ag: -0.03 }, loT: { lo: -0.02, sf: -0.02 }, fm: 0.01, rl: 0.05, w: 0.04, r: -0.02, u: 0.02,
   cut: { lo: ['pb', 'fc', 'dm', 'rs', 'ml', 'tr', 'sj', 'mt', 'op'], sf: ['pb', 'fc', 'op', 'rs', 'dm', 'sj', 'tr', 'ml', 'mt'], st: ['mt', 'tr', 'rs', 'dm', 'ml', 'op', 'sj', 'fc', 'pb'], ag: ['mt', 'sj', 'op', 'ml', 'tr', 'dm', 'pb', 'fc', 'rs'], ql: ['pb', 'sj', 'ml', 'fc', 'op', 'rs', 'tr', 'mt', 'dm'], tr: ['fc', 'mt', 'pb', 'op', 'ml', 'sj', 'dm', 'rs', 'tr'], td: ['mt', 'dm', 'fc', 'rs', 'op', 'tr', 'sj', 'pb', 'ml'], lg: ['pb', 'sj', 'op', 'ml', 'fc', 'mt', 'dm', 'rs', 'tr'] },
@@ -142,12 +144,13 @@ function schBdSum(b) { return SCH_BDO.reduce((a, k) => a + b[k], 0); }
 // 이사장이 예산안 b를 깎을 확률 · 가장 큰 까닭 { p, why }
 function schBdCut(s, sc, b, q) {
   const P = SCH_BDP, td = schOwTd(s, sc), w = schMoW(sc), hi = schBdSum(b) > SCH_BDO.length * 2, dm = U.clamp(sc.fm - (sc.f0 != null ? sc.f0 : sc.fm), -5, 5), neg = schPj(s, sc, q, { bd: b }).net < 0;
-  const L = [['td', (hi ? P.hiT : P.loT)[td] || 0], ['fm', -dm * P.fm], ['rl', -(schRl(s, sc) - 50) / 50 * P.rl], ['w', !w || neg ? P.w : w === 2 ? P.r : 0], ['u', schBdSum(b) - schBdSum(schBd(sc)) > 2 ? P.u : 0]], top = L.slice().sort((x, z) => z[1] - x[1])[0];
+  const L = [['td', (hi ? P.hiT : P.loT)[td] || 0], ['fm', -dm * P.fm], ['rl', -(schRl(s, sc) - 50) / 50 * P.rl], ['w', !w || neg ? P.w : w === 2 ? P.r : 0], ['u', schBdSum(b) - schBdSum(schBd(sc)) > 2 ? P.u : 0], ['go', -schGoPc(s, sc) * 0.04]], top = L.slice().sort((x, z) => z[1] - x[1])[0];
   return { p: schBdK(sc).some(k => b[k] > 0) ? U.clamp(L.reduce((a, e) => a + e[1], P.b), P.lo, P.hi) : 0, why: top[1] > 0.005 ? top[0] : '' };
 }
 // 세계 교장의 예산안: 성향의 바탕 ± 형편, 예상이 적자면 시설 말고 다른 항목 가운데 높은 쪽부터 (같으면 앞의 것부터) 한 단계씩 낮춘다
 function schBdAuto(s, sc, q) {
-  const td = schTdP(s, sc), T = SCH_PLT[td]; if (!T) return schBd(sc); const w = schMoW(sc), b = {}; SCH_BDO.forEach((k, i) => { b[k] = k === 'dm' && !sc.dm ? 2 : U.clamp((T.b[i] != null ? T.b[i] : 2) + (!w ? -1 : 0) + (k === 'pb' && schDpL(sc).some(d => { const a = sc.ad && sc.ad[d.id]; return a && a[0] == null; }) ? 1 : 0), 0, SCH_BD[k].L.length - 1); }); // v433: 미달한 학과가 있으면 홍보를 한 단계 더
+  const td = schTdP(s, sc), T = SCH_PLT[td]; if (!T) return schBd(sc); const w = schMoW(sc), b = {}, gd = (schGo(s, sc) || {}).d; // v435: 이사장이 맡긴 방향
+  SCH_BDO.forEach((k, i) => { b[k] = k === 'dm' && !sc.dm ? 2 : U.clamp((T.b[i] != null ? T.b[i] : 2) + (!w ? -1 : 0) + (k === 'pb' && schDpL(sc).some(d => { const a = sc.ad && sc.ad[d.id]; return a && a[0] == null; }) ? 1 : 0) + ((SCH_GOB[gd] || {})[k] || 0), 0, SCH_BD[k].L.length - 1); }); // v433: 미달한 학과가 있으면 홍보를 한 단계 더
   if (w === 2 && T.b[1] >= 2) b.fc = Math.min(4, b.fc + 1);
   const K = ['pb', 'sj', 'rs', 'tr', 'op', 'ml', 'mt'].concat(sc.dm ? 'dm' : []); for (let i = 0; i < 24 && K.some(k => b[k]) && schPj(s, sc, q, { bd: b }).net < 0; i++) b[K.reduce((a, k) => b[k] > b[a] ? k : a)]--; return b;
 }
@@ -159,7 +162,7 @@ function schBdY(s, y) {
       if (!sc.mo) continue; const q = N[sc.id] || [0, 0, 0], my = schPrMine(s, sc), was = schBd(sc), ask = my ? schBn(sc) : schBdAuto(s, sc, q), P = SCH_BDP, td = schOwTd(s, sc); let b = ask, cut = '', why = ''; delete sc.bn;
       const e = (sc.bk || []).slice(-1)[0], R = SCH_RL; let dl = U.clamp((sc.fm - (sc.f0 != null ? sc.f0 : sc.fm)) * R.fm[0], R.fm[1], R.fm[2]) + (sc.br ? R.br : e && e[0] === y && e[13] ? R.ow : R.ok);
       if (sc.br) { b = schBdBr(ask, sc); why = 'br'; } else if (schOwR(s, sc)) {
-        const c = schBdCut(s, sc, ask, q); if (U.chance(c.p)) { const O = (P.cut[td] || SCH_BDO).concat(SCH_BDO).filter(x => schBdK(sc).includes(x)), k = O.find(x => ask[x] >= 3) || O.find(x => ask[x] > 0); b = Object.assign({}, ask, { [k]: ask[k] - 1 }); cut = k; why = c.why; } dl += cut ? R.n : R.y;
+        const c = schBdCut(s, sc, ask, q); if (U.chance(c.p)) { const O = (P.cut[td] || SCH_BDO).concat(SCH_BDO).filter(x => schBdK(sc).includes(x) && !(x === 'fc' && sc.fg === y)), k = O.find(x => ask[x] >= 3) || O.find(x => ask[x] > 0); if (k) { b = Object.assign({}, ask, { [k]: ask[k] - 1 }); cut = k; why = c.why; } } /* v435: fg 이사회에서 지키기로 한 시설 예산 */ if (sc.fg <= y) delete sc.fg; dl += cut ? R.n : R.y;
       }
       sc.bd = b; schRlUp(s, sc, dl + (50 - schRl(s, sc)) * R.bk); SCH_LM.delete(s.w);
       if (my && !s.army) queueEv(s, 'sc_bd', 0, { y, was, ask, b, cut, why, f: [Math.round((sc.f0 != null ? sc.f0 : sc.fm) * 10) / 10, sc.fm] }, true);
@@ -193,7 +196,7 @@ function schRmAutoY(s, y) {
 }
 
 // ── 2월 예산 승인 창 (플레이어 교장) ──
-const SCH_BDW = { td: '비용 부담이 크다고 했다', fm: '지난 한 해 학교 명성이 떨어진 것을 걱정했다', rl: '최근 학교 운영을 두고 의견이 갈렸다', w: '학교 돈이 빠듯하다고 했다', u: '한 해에 너무 많이 늘린다고 했다' };
+const SCH_BDW = { td: '비용 부담이 크다고 했다', fm: '지난 한 해 학교 명성이 떨어진 것을 걱정했다', rl: '최근 학교 운영을 두고 의견이 갈렸다', w: '학교 돈이 빠듯하다고 했다', u: '한 해에 너무 많이 늘린다고 했다', go: '맡긴 목표가 더디다고 했다' };
 function schBdLv(k, i) { return SCH_BD[k].L[i]; }
 function schBdW(k, i, sc, n, nd) { return k === 'fc' ? ` · ${spWon(SCH_BD.fc.w[i])}까지` : (k === 'rs' || k === 'tr' || k === 'pb') && i || sc && (k === 'ml' || k === 'mt' || k === 'dm') ? ` · ${spWon(schBdWon(sc, k, i, n, nd))}` : ''; }
 E({

@@ -33,7 +33,7 @@ function schRsT(s, sc, L) { return sc.rs || L ? (L || sc.rs.t).filter(i => i !==
 function schRsCap(sc, d, k) { return sc.rs && (k !== 'study' || d.k.includes('study')) ? RS.cap[sc.rs.lv[d.id] || 1] : 100; }
 // 수업 배율: 새 수업 자료 · 업계 특강 · 산학 실습 (2 · 3학년) · 방학 집중 캠프 (세계 학생은 반년마다 자라서 나눠서, 플레이어는 1월 · 8월에 몰아서)
 function schRsM(s, sc, d, e, me) {
-  const R = sc.rs; if (!R) return 1; let m = 1; if (R.mt && R.mt[d.id] >= schTm(s)) m += RS.mt[2]; if (R.gl && R.gl[2] === schTm(s) && schPgOn(sc, 'gl')) m += R.gl[1] / 100;
+  const R = sc.rs; if (!R) return 1; let m = 1; if (sc.lw && sc.lw[0] === schTm(s)) m += sc.lw[1] / 100; /* v435: 교장의 수업 참관 */ if (R.mt && R.mt[d.id] >= schTm(s)) m += RS.mt[2]; if (R.gl && R.gl[2] === schTm(s) && schPgOn(sc, 'gl')) m += R.gl[1] / 100;
   if (e != null && schYr(s) > e && schPgOn(sc, 'in')) m += RS.in[0]; if (schPgOn(sc, 'cp')) m += me ? (calM(s) === 0 || calM(s) === 7 ? RS.cp * 6 : 0) : RS.cp; return m;
 }
 // 그 학과 과목마다 선생님이 가르칠 수 있는 한계 [가장 낮은, 가장 높은]

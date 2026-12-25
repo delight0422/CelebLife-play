@@ -13,11 +13,11 @@
 //   난수는 모두 npcSeeded (세계 번호 · 해) — 게임 난수의 차례를 밀지 않는다
 // TC: tm 교장 임기 · dt 학과장 임기 · hy 졸업한 반의 담임을 남기는 해 · y 바라는 교직 햇수 [담임, 학과장, 교감] · vd 교감이 되기 전 학과장 햇수 · vp 교장이 되기 전 교감 햇수
 //   sc 자리 점수 [교직 1년, 그 끝, 가르치는 실력, 평가] · own 학교 안 교감 덤 · ex 교장 경력 덤 · low 햇수가 모자랄 때 · keep 하던 학과장 덤 · nz 운
-//   re 연임 [바탕, 명성 1점, 아래, 위] · ag 처음 세계의 나이 { pr, vp } · ev 평가 [가운데, 표준편차 1, 실적 끝] · pt 실적 점수 [대회 상 다섯, 연습생, 데뷔]. 모두 첫 어림 — 14-11에서 맞춤
+//   ag 처음 세계의 나이 { pr, vp } · ev 평가 [가운데, 표준편차 1, 실적 끝] · pt 실적 점수 [대회 상 다섯, 연습생, 데뷔]. 모두 첫 어림 — 14-11에서 맞춤
 const TC = {
   tm: 4, dt: 3, hy: 20, y: [2, 8, 15], vd: 3, vp: 3,
   sc: [1, 30, 0.5, 0.4], own: 6, ex: 8, low: 15, keep: 5, nz: 4,
-  re: [0.75, 0.05, 0.3, 0.95], ag: { pr: [52, 58], vp: [46, 56] }, last: 60,
+  ag: { pr: [52, 58], vp: [46, 56] }, last: 60,
   ev: [50, 12, 20], pt: [[10, 6, 4, 2, 1], 3, 8],
   fy: 3, fl: [0.1, 0.01, 0.005, 0.05, 0.25], ft: { sf: -0.03, lg: -0.03, tr: -0.03, ag: 0.04, st: 0.04, lo: 0.04 }, // v427: 임기를 마친 교장을 다른 학교가 부르는 해 · 이사장이 추천을 뒤집을 확률 [바탕, 명성 1점, 점수 차 1점, 바닥, 끝] · 성향
 };
@@ -101,14 +101,15 @@ function tcPut(s, sc, r, y, role) {
 function tcMove(s, sc, r, y, role) { const k = r.sck || (r.th || []).filter(e => e.length >= 5 && s.w.S[e[4]]).map(e => e[3]).pop(); tcPut(s, sc, r, y, role); r.sck = k; }
 // 임기를 마친 교장을 다시 맡길지: 맡은 동안 학교 명성이 올랐으면 잘 된다
 //   v423: 이사장의 성향도 (schop.js schOwRe)
-function tcRenew(s, sc) { return U.chance(U.clamp(TC.re[0] + (sc.fm - (sc.pr[2] != null ? sc.pr[2] : sc.fm)) * TC.re[1] + schOwRe(s, sc), TC.re[2], TC.re[3])); }
+//   v435: 2월에 목표를 얼마나 이뤘는지 보고 정해 둔 대로 (schev.js schGoY). 2월에 정하지 못했으면 여기서
+function tcRenew(s, sc) { const g = schGo(s, sc); return g && g.re != null ? g.re === 1 : U.chance(schGoRe(s, sc)); }
 // v427: 교장이 추천하고 이사장이 정한다 (교감 · 학과장). L [[기록, 점수] …] → 뽑힌 사람을 맨 앞으로 (나머지는 점수 차례)
 //   추천: 세계 교장은 점수 + 자기 성향이 보는 것 (schop.js schTdPt — 이사장과 같은 표)이 가장 높은 사람. o.rec 플레이어 교장이 고른 사람 · 승진 추천을 교감에게 맡겼으면 교감의 성향 · 교장이 없으면 점수대로
 //   이사장: 추천한 사람이 자기 눈에도 1등이면 그대로. 아니면 TC.fl의 확률로 자기 1등을 앉힌다 (사용자 2026-12-24: 5~25%, 보통 10%쯤)
 let TC_RC = { n: 0, f: 0, r: null }; // 추천 · 뒤집은 수 (재기), r 지난 결과 { rec, b } (저장하지 않는다)
 function tcRecTd(s, sc) { const p = sc.pr && tcLive(s, sc, sc.pr[0]); if (!p) return null; if (p.id !== s.me) return wcoTdOf(s, p); const v = sc.dlg && sc.dlg[1] ? tcLive(s, sc, sc.vp) : null; return v ? wcoTdOf(s, v) : null; }
 //   v429: 교사 채용도 (o.h — 둘의 사이는 승진의 3분의 1만 움직인다. L의 셋째 칸은 그 자리의 과목). 추천에서 밀린 승진은 그 사람의 마음에 남는다 (pm)
-function tcRecP(s, sc, gap) { const F = TC.fl; return U.clamp(F[0] + (TC.ft[schOwTd(s, sc)] || 0) - (sc.pr && sc.pr[2] != null ? sc.fm - sc.pr[2] : 0) * F[1] + gap * F[2] - (schRl(s, sc) - 50) / 50 * SCH_RL.f, F[3], F[4]); }
+function tcRecP(s, sc, gap) { const F = TC.fl; return U.clamp(F[0] + (TC.ft[schOwTd(s, sc)] || 0) - (sc.pr && sc.pr[2] != null ? sc.fm - sc.pr[2] : 0) * F[1] + gap * F[2] - (schRl(s, sc) - 50) / 50 * SCH_RL.f - schGoPc(s, sc) * 0.03 /* v435 */, F[3], F[4]); }
 function tcRec(s, sc, L, o) {
   TC_RC.r = null; if (L.length < 2) return L;
   const td = tcRecTd(s, sc), H = o && o.h, top = f => L.reduce((a, b) => f(b) > f(a) ? b : a), a = o && o.own ? null : o && o.rec && L.find(e => e[0].id === o.rec) || top(e => e[1] + (td ? schTdPt(s, td, e[0], 0, 0, H && e[2]) : 0)); let w = a;
@@ -124,13 +125,13 @@ function tcRec(s, sc, L, o) {
 // v427: 임기를 마친 지 fy년 안인 전 교장 (세계는 일이 없는 사람만, 플레이어는 어디서 일하든) [기록 …]
 function tcPrLast(r, y) { const e = (r.th || []).filter(x => x[5] === 5).pop(); return !!e && e[1] - e[0] >= TC.tm && y - e[1] <= TC.fy; } // 도중에 물러난 사람은 아니다 (켄고 검수)
 function tcPrF(s, y) {
-  const F = []; for (const id in s.w.P) { const r = s.w.P[id]; if (r.st === 1 && r.th && y - r.by <= TC.last && tcPrLast(r, y) && tcFree(s, r)) F.push(r); }
-  const m = s.tracks && s.tracks.teacher && !s.army && !s.hiatus && !s.dead ? tcMeR(s) : null; if (m && !tcPrMe(s) && y - m.by <= TC.last && tcPrLast(m, y)) F.push(m); return F;
+  const F = []; for (const id in s.w.P) { const r = s.w.P[id]; if (r.st === 1 && r.th && y - r.by <= TC.last && !(y - r.pf < GO.pf) /* v435: 해임된 교장 */ && tcPrLast(r, y) && tcFree(s, r)) F.push(r); }
+  const m = s.tracks && s.tracks.teacher && !s.army && !s.hiatus && !s.dead ? tcMeR(s) : null; if (m && !tcPrMe(s) && y - m.by <= TC.last && !(y - m.pf < GO.pf) && tcPrLast(m, y)) F.push(m); return F;
 }
 // 교장 후보 [[기록, 점수] …] (점수가 높은 차례): 그 학교 교감 · 임기를 마친 다른 학교 교장. 아무도 없으면 학과장 · 선생님 (플레이어는 빼고)
 function tcPrL(s, sc, y, F, no) { // no: 플레이어는 빼고 (학년 도중 — 답하지 않았거나 사양했다)
   const L = [], v = tcLive(s, sc, sc.vp), t = s.tracks && s.tracks.teacher, nz = () => U.normal(0, TC.nz), wait = !!(s.w.tca && s.w.tca.pr);
-  if (v && !tcPrYrs(v, sc.id) && (v.id !== s.me || !no && !wait && !s.army && !s.hiatus && t.pn !== y)) L.push([v, tcScore(s, v) + TC.own - (y - v.scy < TC.vp ? TC.low : 0) + schOwPt(s, sc, v, 1, 0) + nz()]);
+  if (v && !tcPrYrs(v, sc.id) && !(y - v.pf < GO.pf) && (v.id !== s.me || !no && !wait && !s.army && !s.hiatus && t.pn !== y)) L.push([v, tcScore(s, v) + TC.own - (y - v.scy < TC.vp ? TC.low : 0) + schOwPt(s, sc, v, 1, 0) + nz()]);
   for (const r of F) if (!tcPrYrs(r, sc.id) && (r.id === s.me ? !no && !wait && r.sct !== sc.id && !((t.noPr || {})[sc.id] > y) : !r.sct)) L.push([r, (r.sct ? tcScore(s, r) : tcScoreF(s, r)) + TC.ex + schOwPt(s, sc, r, 0, 1) + nz()]);
   if (!L.length) for (const r of tcTL(s, sc)) if (!tcPrYrs(r, sc.id)) L.push([r, tcScore(s, r) + schOwPt(s, sc, r, 0, 0) + nz()]);
   return L.sort((a, b) => b[1] - a[1] || (a[0].id < b[0].id ? -1 : 1));
@@ -155,7 +156,7 @@ function tcPosts(s, y) {
     const n = y - sc.pr[1];
     if (gone(sc, sc.pr[0], 5)) delete sc.pr;
     else if (n >= TC.tm * 2 || n >= TC.tm && !sc.pr[3] && !tcRenew(s, sc)) { if (sc.pr[0] === s.me) { tcMePrOver(s, sc, n); continue; } const r = s.w.P[sc.pr[0]]; schTEnd(s, r, y, true, 5); delete sc.pr; }
-    else if (n >= TC.tm) { if (sc.pr[0] === s.me && !sc.pr[3]) queueEv(s, 'tc_pr_re', 0, { y }, true); if (!sc.pr[3]) schRlUp(s, sc, SCH_RL.re); sc.pr[3] = 1; }
+    else if (n >= TC.tm) { if (sc.pr[0] === s.me && !sc.pr[3] && !(sc.go && sc.go.re != null)) queueEv(s, 'tc_pr_re', 0, { y }, true); /* v435: 2월에 평가 창으로 이미 답했으면 다시 묻지 않는다 */ if (!sc.pr[3]) schRlUp(s, sc, SCH_RL.re); sc.pr[3] = 1; schGo(s, sc); }
   }
   const F = tcPrF(s, y);
   for (const sc of S.slice().sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1))) {
@@ -520,7 +521,7 @@ function tcRKs(r, k) { return [k].concat(((TCG[tcG(k, r)] || {}).k || []).filter
 function tcPassL(s, y) {
   const o = {};
   for (const id in s.w.P) {
-    const r = s.w.P[id]; if (!r.lc && !r.th || y - r.by > SCH.th || !tcFree(s, r)) continue;
+    const r = s.w.P[id]; if (!r.lc && !r.th || y - r.by > SCH.th || y - r.pf < GO.pf /* v435: 해임된 교장 · 큰 사고로 떠난 선생님 */ || !tcFree(s, r)) continue;
     const K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '' && s.w.S[e[4]]).flatMap(e => tcRKs(r, e[3]))); if (r.lc && r.lc[0] === 4) for (const k of tcRKs(r, r.lc[1])) K.add(k); // v411: 기간제만 한 사람은 임용 합격으로 (lc)
     for (const k of K) (o[k] = o[k] || []).push(r);
   }
@@ -873,7 +874,7 @@ function tcJoin(s, e) { // v413: 정교사가 다른 학교로 옮길 때도 (�
 function tcMeEnd(s, why) {
   const t = s.tracks.teacher, r = tcMeR(s), sc = tcMySc(s); if (!tcOn(s) || !sc) return '';
   const k = r.sck, g = !!t.gt, vp = sc.vp === s.me, pr = !!sc.pr && sc.pr[0] === s.me, n = `${sc.n} ${tcUp(s) ? tcUp(s) : `${tcTN(r)} ${g ? '기간제 ' : ''}선생님`}`, y3 = ['정년', '학과 폐지', '임기 만료'].includes(why); if (!s.army) tcAlKeep(s); if (!y3) tcaFill(s); tcHrOut(s); tcSubEnd(s);
-  if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete sc.nx; delete sc.bn; delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
+  if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.go; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete sc.nx; delete sc.bn; delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
   const A = sc.T[k], i = A ? A.indexOf(s.me) : -1; if (i >= 0) A[i] = null; if (sc.gt && sc.gt[0] === s.me) delete sc.gt;
   schTEnd(s, r, schYr(s), false, pr ? 5 : vp ? 4 : g ? 1 : 0); delete t.b; delete t.gt; t.st = 'ended'; t.endNote = `${n} (${why})`; (t.hist = t.hist || []).push(t.endNote);
   if (vp && !y3) tcVpFill(s, sc); if (pr && !y3) tcPrFill(s, sc);
