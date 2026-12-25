@@ -990,7 +990,7 @@ function tpKid(s, k, g, a, m) {
 const TP_ST = [7, 18, 0.25];
 function tpStudyY(s, r, a, tal, n, f) {
   if (a < TP_ST[0] || a > TP_ST[1]) return;
-  const p = { tal: tal || tpTalR(s, r), by: calY(s) - a }, b = (TP_ST[2] + tpBase(p.tal)) * 6 * (f == null ? 1 : f);
+  const p = { tal: tal || tpTalR(s, r), by: calY(s) - a }, b = (TP_ST[2] * ttStQ(s, r.hs) /* v426: 시간표의 보통 과목 */ + tpBase(p.tal)) * 6 * (f == null ? 1 : f);
   const v = r.sk.study || (r.sk.study = [1, Math.max(1, rollPot(p, 'study'))]);
   for (let h = 0; h < (n || 2); h++) wGrow(s, v, 'study', b, tpLesS(s, r, 'study', v), p);
 }
@@ -1008,6 +1008,7 @@ function tpKhN(s, r, a) { const k = tpKh(s), Y = r.by + a, yk = Math.floor(k / 2
 //   업계에서 활동하는 10대 가수(풀에서 데뷔한 세계의 사람 — wSingY와 같은 사람)의 학업도 같은 반년에 (켄고 검수: 1월에 지난 한 해를 받아서, 그해 데뷔하기 전 풀에서 받은 반년과 겹쳤다)
 function tpKidsH(s, Y) {
   const kh = s.tp.kh, z = tcKhE(kh);
+  TT_HF = true; try { // v426: 앞 학기와 이번 학기를 석 달씩 (schtt.js ttQ)
   for (const r of s.tp.L) {
     //   v412: 선생님의 도움 · 슬럼프 (stuev.js tcGwH — 그 반년의 평균) · 도중에 꿈을 바꿨으면 바꾼 뒤 달만 (qt)
     const a = Y - r.by, gw = tcGwH(r, kh), od = TP_OD[r.k] && r.k !== 'etc';
@@ -1018,6 +1019,7 @@ function tpKidsH(s, Y) {
     if (r.tc) tcWinCut(r, kh);
   }
   if (wOn(s)) for (const id in s.w.P) { const r = s.w.P[id], a = Y - r.by; if (r.tm && r.sk && r.sk.study && r.st !== 2 && !s.people[id] && a >= TP_ST[0] && a <= TP_ST[1]) tpStudyY(s, r, a, wTalR(s, r), 1); }
+  } finally { TT_HF = false; }
 }
 // v300: 학교에 다닐 나이(19살까지)의 한국 아이가 가수의 꿈을 접으면 풀을 떠나지 않고 '그 밖'의 꿈을 가진 아이가 된다 (학교에 계속 다닌다 — 예전에는 바로 세계의 사람이 됐다)
 //   기획사 연습생이었으면 회사를 나온다 (그 자리는 비어 다른 지망생이 들어간다). 그 꿈의 특기는 그때 값 그대로 남고 더 연습하지 않는다 (tpKidsH)
@@ -1044,7 +1046,7 @@ function tpGrowY(s, r, a, n, f) {
   if (a < (r.sa || TP.kid.a)) return;
   const p = { tal: tpTalR(s, r), by: calY(s) - a }, b = tpBase(p.tal) * 6 * (f == null ? 1 : f); // f: v412 그 반년의 빠르기
   const ag = r.ag ? tpAgKs(r) : []; // v401: 배우 연습생의 연기는 달마다 회사에서 (tpAgGrow)
-  for (const k in r.sk) { if (k === 'study' || k === 'edu' || ag.includes(k)) continue; const v = r.sk[k], m = tpPracM(r, k, a); for (let h = 0; h < (n || 2); h++) wGrow(s, v, k, b * m, tpLesS(s, r, k, v, m), p); }
+  for (const k in r.sk) { if (k === 'study' || k === 'edu' || ag.includes(k) || r.sk[k][2] /* v426: 수업으로만 배운 특기 */) continue; const v = r.sk[k], m = tpPracM(r, k, a); for (let h = 0; h < (n || 2); h++) wGrow(s, v, k, b * m, tpLesS(s, r, k, v, m), p); }
 }
 // v296: 밴드 지망생 연습 보강 (TP.bp) — 그 나이부터 자기 파트와 보컬은 배수만큼 더 연습한다
 // v297: 버츄얼 지망생 연습 보강 (TP.vp) — 그 나이부터 가진 방송 특기(TP.sk.vt)를 모두 배수만큼 더 연습한다 (환생 · 짝으로 생긴 다른 특기는 아니다 — 켄고 검수). 기획사 연습생은 보강하지 않는다 (회사에서 배운다 — tpAgGrow)
@@ -1153,7 +1155,7 @@ function tpOverseas(s) {
 // v298: 곡도 쓰는 밴드 지망생일 확률 (TP.bc — 기타 · 키보드를 치며 노래도 하는 아이가 더 자주)
 function tpBcP(pt, voc) { return TP.bc[(pt === 'guitar' || pt === 'keyboard') && voc ? 1 : 0]; }
 // v298: 밴드 지망생 · 밴드 멤버 · 싱어송라이터가 연습하는 특기 — 자기 파트 · 보컬, 곡을 쓰면 작곡까지
-function tpBandK(r) { return [...new Set([r.pt || 'vocal', 'vocal'])].concat(r.sk.compose ? ['compose'] : []); }
+function tpBandK(r) { return [...new Set([r.pt || 'vocal', 'vocal'])].concat(r.sk.compose && !r.sk.compose[2] /* v426 */ ? ['compose'] : []); }
 // v298: 예전 저장 (한 번 — tpUp): 곡을 쓰는지 정하고 (all이면 늘 — 싱어송라이터), 쓰면 처음 연습한 나이부터 지난해까지 지망생 때처럼 자란 만큼 따라잡는다
 //   tpKid · tpGrowY와 같은 식 (첫 레벨 · 한계, 반년씩 두 번, 보강 나이부터 파트 · 보컬과 같은 배수 — 기획사 연습생은 보강 없이)
 function tpCompUp(s, r, tal, all) {
@@ -1215,7 +1217,7 @@ function tpMonth(s) {
     // v296: 회사 밖에서는 교육을 배우지 않는다 (기획사가 문을 닫아 지망생으로 돌아간 트레이너감이 들고 있는 교육은 그대로 — 켄고 검수)
     // v300: 학업도 여기서 연습하지 않는다 (학교에서 배운다 — tpKidsH · tpStudyY)
     if (r.ag) { tpAgGrow(s, r, p, TR[r.ag] || {}); const x = r.ret && s.people[r.id]; if (x && x.stu) tpReal(s, x, r); } // v401: 플레이어의 제자는 달마다 사람에게
-    else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal) * tcGw(s, r); /* v412 */ for (const k in r.sk) if (k !== 'edu' && k !== 'study') { const m = tpPracM(r, k, a); wGrow(s, r.sk[k], k, b * m, tpLesS(s, r, k, r.sk[k], m), p); } }
+    else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal) * tcGw(s, r); /* v412 */ for (const k in r.sk) if (k !== 'edu' && k !== 'study' && !r.sk[k][2] /* v426 */) { const m = tpPracM(r, k, a); wGrow(s, r.sk[k], k, b * m, tpLesS(s, r, k, r.sk[k], m), p); } }
   }
   tpAgMonth(s);
 }
@@ -1814,7 +1816,7 @@ function tpAgCatch(s, TR, cur) {
 function tpAgKs(r) { return r.k === 'idol' ? TP.trk : r.k === 'band' ? tpBandK(r) : r.k === 'act' ? TP.sk.act : TP.sk.vt; }
 function tpAgGrow(s, r, p, T, ne) {
   const a = AG[r.ag], m = CO_EQ.mult[a && a.eq || 1] || 1, half = 1 + (m - 1) / 2, ks = tpAgKs(r), gw = tcGw(s, r); // v412: gw
-  for (const k of ks) if (k && !r.sk[k] && T[k] && U.chance(0.35)) r.sk[k] = [1, Math.max(1, rollPot(p, k))];
+  for (const k of ks) if (k && !r.sk[k] && T[k] && U.chance(0.35)) r.sk[k] = [1, Math.max(1, rollPot(p, k))]; else if (k && r.sk[k] && r.sk[k][2]) r.sk[k].length = 2; // v426: 이제 회사에서 배운다
   const cu = r.cu && r.ag ? r.cu : null, K = cu ? ks.filter(k => k && r.sk[k]).length : 0; // v402
   let best = null;
   for (const k of ks) if (k && r.sk[k] && (!best || r.sk[k][0] > r.sk[best][0])) best = k;
@@ -2130,7 +2132,7 @@ function npcSeeded(key, f) {
 function npcIndie(s, type) {
   if (type === 'band') return tpDebut(s, 'band', true);
   tpEnsure(s);
-  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && tpRetOk(s, r) && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && r.sk.compose && y - r.by >= TP.deb.band[0]); // v389: 돌아온 밴드 연습생도
+  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && tpRetOk(s, r) && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && skOwn(r, 'compose') && y - r.by >= TP.deb.band[0]); // v389: 돌아온 밴드 연습생도
   if (!C.length) return null;
   const r = U.pick(C);
   tpGone(s, r); tpToW(s, r); tpDebP(s, r, 'solo'); s.tp.L = s.tp.L.filter(x => x !== r);
@@ -2880,7 +2882,7 @@ function wCrList(s, vt, mkt) {
   const mm = mkt && mkt !== 'kr' ? mkt : null, y = calY(s), cats = ytCats(vt), ks = new Set([].concat(...cats.map(c => YT_SK[c] || []))), C = [], a1 = vt ? WC.av : WC.a[1];
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || (r.m || null) !== mm || r.yc || r.va || !r.sk || !r.tl || s.people[id] || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k))) continue;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || (r.m || null) !== mm || r.yc || r.va || !r.sk || !r.tl || s.people[id] || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k) && skOwn(r, k))) continue;
     const P = { sk: {}, tal: wTalR(s, r) };
     for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] };
     let best = -1e9, bc = [];
@@ -3019,7 +3021,7 @@ let VR_FC = null;
 function vrFree(s, ag, y, a0, a1, dy) {
   if (!VR_FC || VR_FC.w !== s.w || VR_FC.t !== s.t) {
     const L = [];
-    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && r.sk && r.tl && (r.sk.variety || r.sk.vocal) && !s.people[id]) L.push(r); }
+    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && r.sk && r.tl && (skOwn(r, 'variety') || skOwn(r, 'vocal')) && !s.people[id]) L.push(r); }
     VR_FC = { w: s.w, t: s.t, L };
   }
   const mk = ag.mkt && ag.mkt !== 'kr' ? ag.mkt : null;

@@ -72,6 +72,7 @@ function tcDream(s, r, k) {
   const etc = r.k === 'etc'; r.k = k; if (k === 'etc') return;
   if (!TP_OD[k]) delete r.qt; else if (etc) r.qt = tcCal(s); if (r.sa > a) r.sa = a;
   const x = tcDrSk(s, r, k); if (!r.sk[x]) r.sk[x] = [1, Math.max(5, rollPot({ tal: tpTalR(s, r) }, x))];
+  for (const z of ttNo(r).concat(x)) if (r.sk[z] && r.sk[z][2]) r.sk[z].length = 2; // v426: 수업으로만 배우던 특기도 이제 스스로 연습한다
   if (k === 'idol' && !r.sk.dance) r.sk.dance = [1, Math.max(5, rollPot({ tal: tpTalR(s, r) }, 'dance'))];
 }
 // 바로 조금 는다 (n달치)
@@ -353,7 +354,7 @@ function tcWorldEv(s, skip) {
     const y = schYr(s), T = {}, bad = new Set(skip);
     for (const id in s.w.S) { const sc = s.w.S[id], hr = new Set(); for (let e = y - 2; e <= y; e++) for (const i of (sc.hr || {})[e] || []) if (i) hr.add(i); for (const [i, r] of tcAT(s, sc)) if (i !== s.me && U.chance(TCE.wp[hr.has(i) ? 1 : 0])) T[i] = { id: i, k: r.sck, tv: tpTeach(r, r.sck), S: [], H: [] }; }
     //   반마다 한 번만 찾는다 { q 담임, K 과목 선생님들 } (이달 움직일 선생님만)
-    const C = {}, cls = (sc, D, h) => ({ q: T[tcHrId(s, h)], K: D.d.k.concat(D.d.k.includes('study') ? [] : 'study').map(k => sc.T[k] && T[tcOf(sc, k, h)]).filter((t, i, A) => t && t.k && A.indexOf(t) === i) });
+    const C = {}, cls = (sc, D, h) => ({ q: T[tcHrId(s, h)], K: (TT.on ? ttTeAll(s, sc, h) : D.d.k.concat(D.d.k.includes('study') ? [] : 'study').map(k => tcOf(sc, k, h))).map(i => T[i]).filter((t, i, A) => t && t.k && A.indexOf(t) === i) });
     for (const r of s.tp.L) {
       const h = r.hs; if (!h || !tcEvStu(s, r)) continue; const sc = s.w.S[h[0]], D = SCH_D[h[1]]; if (!sc || !D) continue;
       const key = h[0] + '.' + h[1] + '.' + h[2] + '.' + h[4], c = C[key] || (C[key] = cls(sc, D, h)); if (c.q) c.q.H.push(r); for (const t of c.K) if (r.sk[t.k]) t.S.push(r);
@@ -414,7 +415,7 @@ function tcHrOut(s) {
 }
 // 그 사람의 담임 반을 다른 선생님에게 (v413: 학년 도중에 교감이 된 세계 선생님도 — tcadm.js)
 function tcHrOff(s, sc, x0) {
-  const y = schYr(s), H = sc.hr; if (!H) return;
+  const y = schYr(s), H = sc.hr; if (!H) return; SCH_LM.delete(s.w);
   npcSeeded(`${s.w.id}:tch:${s.t}:${x0 === s.me ? 'me' : x0}`, () => { for (let e = y - 2; e <= y; e++) (H[e] || []).forEach((id, i) => { if (id !== x0) return; const on = {}, T = tcTL(s, sc); for (let q = y - 2; q <= y; q++) for (const x of H[q] || []) if (x) on[x] = (on[x] || 0) + 1; const z = tcHrPick(s, sc, T, null, on, new Set(Object.values(sc.dh || {}).map(v => v[0]))); H[e][i] = z ? z.id : null; }); });
 }
 function tcPayM(s) { return tcPay(s, tcMeR(s).sck) + tcAddL(s).reduce((n, e) => n + e[1], 0); } // v413: 담임 · 학과장 · 교감 수당

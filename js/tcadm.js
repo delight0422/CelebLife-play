@@ -3,16 +3,16 @@
 // 사용자 (세계-교육-개편-기획서.txt 13장): 과목 교사 → 담임 → 학과장 → 교감 → 교장. 학과장은 학과 교육과정을 바꿀 권한이 없다 · 교감은 학년 · 학과 성과 확인과 큰 사건 처리 · 2026-12-24: 플레이는 교감까지 (교장은 14-9), 평가는 승진에만
 //   세계 선생님과 같은 규칙 · 같은 점수로 겨룬다 (teacher.js tcPosts · tcHeads — 플레이어는 tcMeUp일 때만 후보)
 // 저장: 사람 te[9] 담임으로 3학년을 졸업시킨 반 수 (te[7] 학과장 햇수와 함께 2월 tcEval에서 센다)
-//   학교 sc.df { 학과: [방침 1 합동 연습 · 2 공연 대회 · 3 동료 지도, 학년도] } · sc.vf [학과, 반년 번호, 퍼센트] (교감이 힘을 실은 학과). 때가 지나면 저절로 효력이 없다
+//   학교 sc.vf [학과, 반년 번호, 퍼센트] (교감이 힘을 실은 학과). 때가 지나면 저절로 효력이 없다
 //   플레이어 t: evy 지난 평가 { y, v, rk, n, d, m, x } · dn · vn 학과장 · 교감을 사양한 학년도 · no { 제의를 거절한 학교: 다시 부르는 해 } · ve 다음 교감 일의 달 · vl 지난 종류 · hf { 학과: 지난 점검의 실기 평균 × 10 }
 //   s.w.tca { t, vp 교감 제안을 기다리는 학교 (자리를 비워 둠), op [학교, 과목, 후보 번호들] (새 선생님 의견) } — 한 달이 지나면 다른 사람으로 채운다 (tcaFill). s.edu.tc.of { y, q '학교.과목' } 받아들인 제의 (3월 tcFillY)
 // 3월 한 차례에 겹치지 않게: 지원했거나 제의를 받아들인 해에는 교감 후보 · 새 학과장 · 새 담임에서 뺀다 (tcGoing). 교감 제안이 떠 있어도
 // TCA: on 세계의 학과장 · 교감이 하는 일 (0이면 없음 — 재기) · dh · vp 수당 · hm 학과가 없는 과목은 졸업시킨 반 수로 · mv 옮기기 [교직, 지금 학교에서, 평가, 명성 차이, 세계 전체에서 한 해 몇 명 (0이면 없음)]
-//   so 스카우트 제의 [바탕, 평가 1점, 끝, 거절 뒤 해] · ex 채용 때 교직 3년부터 평가 + 이만큼을 임용 점수로 · df 방침마다 수업 배율 · ct 공연 · 대회 점수 · gr 동료 지도 (달치) · vf 힘 싣기 [바탕 %, 가르치는 실력 1점, 다른 학과 배율]
+//   so 스카우트 제의 [바탕, 평가 1점, 끝, 거절 뒤 해] · ex 채용 때 교직 3년부터 평가 + 이만큼을 임용 점수로 · gr 동료 지도 (달치) · vf 힘 싣기 [바탕 %, 가르치는 실력 1점, 다른 학과 배율]
 //   op 의견의 덤 [바탕, 가르치는 실력 1점, 운] · ve 교감의 일 사이 (달) · wv 세계 교감의 한 달 확률 · low 불만이 나오는 평가. 모두 첫 어림 (14-11에서 맞춤)
 const TCA = {
   on: 1, dh: 40e4, vp: 90e4, pr: 120e4 /* v423: 교장 수당 */, hm: 2, mv: [5, 2, 62, 8, 6], so: [0.15, 0.015, 0.6, 3], ex: 10,
-  df: { 1: 1.06, 2: 0.98 }, ct: 1.5, gr: 6, vf: [5, 0.1, 0.96], op: [5, 0.05, 3], ve: [3, 4], wv: 0.25, low: 45,
+  gr: 6, vf: [5, 0.1, 0.96], op: [5, 0.05, 3], ve: [3, 4], wv: 0.25, low: 45,
 };
 let TCA_RK = {}; // 이번 3월에 플레이어가 겨룬 결과 { vp: [등수, 사람 수], 학과: … } — 소식에만 (저장하지 않는다)
 
@@ -33,9 +33,8 @@ function tcMeUp(s, sc, y, k) {
 function tcaW(s) { const a = s.w.tca = s.w.tca || {}; a.t = s.t; return a; }
 function tcPrN(s, sc) { const p = sc.pr && tcLive(s, sc, sc.pr[0]); return p ? `${srNm(p)} 교장` : '교장'; }
 function tcDpT(s, sc, d) { const D = SCH_D[d].d; return tcTL(s, sc).filter(r => D.k.includes(r.sck)); }
-// 학과 수업의 배율 (school.js schLesM · schLesson · meSchLes1) · 공연 · 대회 점수 (schShow · schContest)
-function tcDpM(s, sc, d) { let m = 1; const e = sc.df && sc.df[d], v = sc.vf; if (e && e[1] === schYr(s)) m *= TCA.df[e[0]] || 1; if (v && v[1] === tcHalf(s)) m *= v[0] === d ? 1 + v[2] / 100 : TCA.vf[2]; return m; }
-function tcDpC(s, sc, d) { const e = sc.df && sc.df[d]; return e && e[0] === 2 && e[1] === schYr(s) ? TCA.ct : 0; }
+// 학과 수업의 배율: 교감이 힘을 실은 학과 (school.js schLesM · schLesson · meSchLes1). 학과장의 '올해 방침'은 v426에서 시간표 안으로 (schtt.js)
+function tcDpM(s, sc, d) { const v = sc.vf; return v && v[1] === tcHalf(s) ? (v[0] === d ? 1 + v[2] / 100 : TCA.vf[2]) : 1; }
 
 // ── 자리를 다시 고른다 ──
 // 교감 후보 [[기록, 점수] …] (점수가 높은 차례): 교직 15년 + 학과장 3년 (학과가 없는 과목은 담임으로 두 번 졸업) → 8년 → 모두. me 플레이어 (후보일 때만)
@@ -55,7 +54,7 @@ function tcVpFill(s, sc) {
 function tcDhFill(s, sc, d) {
   const y = schYr(s), on = new Set(Object.keys(sc.dh || {}).filter(x => x !== d).map(x => sc.dh[x][0])), A = tcDpT(s, sc, d).filter(r => !on.has(r.id)), Q = A.filter(r => tcYrs(s, r) >= TC.y[1]);
   const b = npcSeeded(`${s.w.id}:tcdf:${sc.id}:${d}:${s.t}`, () => (Q.length ? Q : A).map(r => [r, tcScore(s, r) + U.normal(0, TC.nz)]).sort((p, q) => q[1] - p[1])[0]);
-  if (b) sc.dh[d] = [b[0].id, y]; else delete sc.dh[d]; return b ? b[0] : null;
+  if (b) sc.dh[d] = [b[0].id, y]; else delete sc.dh[d]; SCH_LM.delete(s.w); return b ? b[0] : null;
 }
 function tcDhOff(s, sc, id) { for (const d in sc.dh || {}) if (sc.dh[d][0] === id) { delete sc.dh[d]; tcDhFill(s, sc, d); } }
 // 기다리던 것을 채운다 (답하지 않았거나 · 학교를 떠났거나)
@@ -133,23 +132,6 @@ E({
     { t: '맡는다', h: `학과장 수당 월 ${fmtWon(TCA.dh)}`, f: s => { const m = tcDhMe(s); if (!m) return ''; if (!d.re) milestone(s, `${age(s)}세에 ${m.sc.n} ${m.n} 학과장이 되었다.`); tcDhY(s); return `${m.sc.n} ${m.n} 학과장을 ${d.re ? '이어서 ' : ''}맡았다.`; } },
     { t: '이번엔 사양한다', no: 1, f: s => { const m = tcDhMe(s); if (!m) return ''; s.tracks.teacher.dn = schYr(s); delete m.sc.dh[m.d]; const r = tcDhFill(s, m.sc, m.d); return r ? `${m.n} 학과장은 ${srNm(r)} 선생님이 맡기로 했다.` : `${m.n} 학과장 자리는 비워 두기로 했다.`; } },
   ],
-});
-// 평가가 가장 낮은 동료
-function tcDhLow(s, sc, d) { const h = ((sc.dh || {})[d] || [])[0]; return tcDpT(s, sc, d).filter(r => r.sk.edu && r.id !== h).sort((a, b) => (a.te && a.te[4] != null ? a.te[4] : TC.ev[0]) - (b.te && b.te[4] != null ? b.te[4] : TC.ev[0]) || (a.id < b.id ? -1 : 1))[0] || null; }
-// 방침을 정한다 (세계 학과장도) — 3은 그 선생님의 교육이 바로 는다
-function tcDhSet(s, sc, d, k) { if (!k) return; (sc.df = sc.df || {})[d] = [k, schYr(s)]; if (k === 3) { const r = tcDhLow(s, sc, d); if (r) { wGrow(s, r.sk.edu, 'edu', CO_ST_GROW * TCA.gr, 1, { tal: wTalR(s, r), by: r.by }); tcTe(r)[8] += 2; } } SCH_LM.delete(s.w); }
-E({
-  id: 'tc_dh_y', cat: '학교', title: (s, d) => { const m = tcDhMe(s); return m ? `${m.n} 학과 점검` : '학과 점검'; }, tag: 'career', keepPop: true, cond: (s, d) => { const m = tcDhMe(s); return !!m && d.y === schYr(s) && !((m.sc.df || {})[m.d] && m.sc.df[m.d][1] === d.y); },
-  text: s => { const m = tcDhMe(s), L = tcDpT(s, m.sc, m.d); return `새 학년의 ${m.n} 방침을 정한다. ${m.n} 선생님은 플레이어까지 ${L.length + 1}명이다.`; },
-  ch: (s, d) => {
-    const m = tcDhMe(s), low = tcDhLow(s, m.sc, m.d), sh = SCH_SH.ty.includes(m.sc.ty), go = (k, st, x) => s => { const m = tcDhMe(s); if (!m) return ''; tcDhSet(s, m.sc, m.d, k); teach(s, me(s), 0.5); return x + fx(s, st ? { stress: st } : {}); };
-    return [
-      { t: '합동 연습을 늘린다', f: go(1, 4, `선생님들과 시간을 맞춰 ${m.n} 합동 연습을 늘렸다.`) },
-      { t: sh ? '공연과 대회 준비에 힘쓴다' : '대회 준비에 힘쓴다', f: go(2, 3, `${m.n}의 올해 목표를 ${sh ? '공연과 대회' : '대회'}로 잡았다.`) },
-      low ? { t: `${srNm(low)} 선생님의 수업을 함께 다듬는다`, h: `${tcTM(low)} · ${tcTLine(s, low)}`, f: go(3, 4, `${srNm(low)} 선생님과 수업을 하나씩 다시 짰다.`) } : null,
-      { t: '각자에게 맡긴다', f: go(0, 0, '선생님마다 하던 방식대로 새 학년을 시작했다.') },
-    ].filter(Boolean);
-  },
 });
 // 새 선생님 의견: 플레이어가 학과장인 학과의 과목에 정교사 자리가 났을 때 (teacher.js tcFillY — 위의 세 사람을 잡아 둔다)
 function tcOpOk(s, sc, k, y) { if (!tcOn(s) || s.hiatus || s.w.tca && (s.w.tca.op || s.w.tca.vp) || tcGoing(s, y)) return false; const m = tcDhMe(s); return !!m && m.sc === sc && SCH_D[m.d].d.k.includes(k); }
@@ -241,7 +223,7 @@ const TCVE = {
     t: '수업에 대한 불만',
     c(s, sc, L) {
       const T = tcAT(s, sc).filter(e => e[0] !== s.me && e[1].te && e[1].te[4] != null && e[1].te[4] < TCA.low && e[1].sk.edu).sort((a, b) => a[1].te[4] - b[1].te[4])[0]; if (!T) return null; const k = T[1].sck;
-      const M = L.filter(r => r.sk[k] && r.hs[8] && (k === 'study' || SCH_D[r.hs[1]].d.k.includes(k)) && tcOf(sc, k, r.hs) === T[0]).sort((a, b) => a.hs[7] - b.hs[7]).slice(0, 5); return M.length ? { r: M[0], M, T: T[1], k } : null;
+      const M = L.filter(r => r.sk[k] && r.hs[8] && SCH_D[r.hs[1]] && ttTeOf(s, sc, r, k).includes(T[0])).sort((a, b) => a.hs[7] - b.hs[7]).slice(0, 5); return M.length ? { r: M[0], M, T: T[1], k } : null;
     },
     x: (s, d) => `${josa(d.r.n, '을를')} 비롯한 학생 ${d.M.length}명이 ${tcTM(d.T)} 수업을 따라가기 어렵다고 찾아왔다. ${srNm(d.T)} 선생님의 지난 평가는 ${d.T.te[4]}점이었다.`,
     o: [
@@ -279,11 +261,6 @@ E({
 });
 
 // ── 세계의 학과장 · 교감 (창 없이 같은 선택) ──
-// 3월: 학과장의 방침 (teacher.js tcHeads 뒤)
-function tcDpW(s) {
-  if (!TCA.on) return;
-  for (const id in s.w.S) { const sc = s.w.S[id]; for (const d in sc.dh || {}) if (sc.dh[d][0] !== s.me) tcDhSet(s, sc, d, +U.wpick(['1', '2', '3', '0'], k => k === '1' ? 0.4 : k === '2' ? 0.3 : k === '3' ? (tcDpT(s, sc, d).length > 1 ? 0.2 : 0) : 0.1)); }
-}
 // 학교마다 학과의 실기 평균 { 학교: { 학과: [합, 수] } }
 function tcDpAvg(s) { const o = {}, y = schYr(s); schEach(s, r => { const h = r.hs, g = y - h[2] + 1; if (g < 1 || g > 3 || r.st === 2 || !r.sk || !SCH_D[h[1]]) return; const q = o[h[0]] = o[h[0]] || {}, x = q[h[1]] = q[h[1]] || [0, 0]; x[0] += SCH_D[h[1]].d.k.reduce((a, k) => k === 'study' ? a : Math.max(a, schSkV(r, k)), 0); x[1]++; }); return o; }
 // 달마다: 6월 · 12월 힘 싣기 (셋에 둘 — 실기 평균이 가장 낮은 학과와 가장 앞선 학과를 반반), 커진 일
@@ -303,9 +280,8 @@ function tcPosN(s, mj) { const t = s.tracks.teacher, m = tcDhMe(s), r = tcMeR(s)
 function tcAddL(s) { return [tcVpMe(s) ? ['교감', TCA.vp] : null, tcDhMe(s) ? ['학과장', TCA.dh] : null, tcHrMy(s) ? ['담임', TCE.hr] : null].filter(Boolean); }
 // 직업 창 '학교' 탭 (ui.js): 학과장이면 학과 선생님, 교감이면 학과별 현황
 function tcOrgHTML(s) {
-  const sc = tcOn(s) && !s.army ? tcMySc(s) : null, m = tcDhMe(s); if (!sc) return ''; const y = schYr(s);
-  if (tcVpMe(s)) return `<h3>학과별 현황</h3><table class="list"><tr><th>학과</th><th>학과장</th><th>학생</th><th>실기 평균</th><th>올해 대회 상</th><th>연습생</th><th>올해 방침</th></tr>${tcDpS(s, sc).map(x => { const e = (sc.df || {})[x.d], v = sc.vf && sc.vf[1] === tcHalf(s) && sc.vf[0] === x.d; return `<tr><td><b>${U.esc(x.n)}</b>${v ? ' · 힘을 싣는 중' : ''}</td><td>${U.esc(x.h || '-')}</td><td>${x.st}명</td><td>${x.v.toFixed(1)}</td><td>${x.aw || '-'}</td><td>${x.tr || '-'}</td><td>${e && e[1] === y ? TCA_DF[e[0]] : '-'}</td></tr>`; }).join('')}</table>`;
-  if (!m) return ''; const e = (sc.df || {})[m.d], L = tcDpT(s, sc, m.d);
-  return `<h3>${U.esc(m.n)} 선생님${e && e[1] === y ? ` · 올해 방침 ${TCA_DF[e[0]]}` : ''}</h3>${L.length ? `<table class="list"><tr><th>이름</th><th>교과</th><th>교직</th><th>지난 평가</th><th>교육 실적</th></tr>${L.map(r => `<tr><td><b>${U.esc(srNm(r))}</b></td><td>${U.esc(tcTM(r))}</td><td>${tcYrs(s, r)}년</td><td>${r.te && r.te[4] != null ? `${r.te[4]}점` : '-'}</td><td>${U.esc(tcTeLine(r) || '-')}</td></tr>`).join('')}</table>` : '<div class="empty">다른 선생님은 없다.</div>'}`;
+  const sc = tcOn(s) && !s.army ? tcMySc(s) : null, m = tcDhMe(s); if (!sc) return ''; const bar = ttBarHTML(s, sc), G = d => [1, 2, 3].map(g => ttCtH(sc, d, g)); // v426 (schtt.js)
+  if (tcVpMe(s)) return `${bar}<h3>학과별 현황</h3><table class="list"><tr><th>학과</th><th>학과장</th><th>학생</th><th>실기 평균</th><th>올해 대회 상</th><th>연습생</th><th>대회 준비 (1 · 2 · 3학년)</th></tr>${tcDpS(s, sc).map(x => { const v = sc.vf && sc.vf[1] === tcHalf(s) && sc.vf[0] === x.d, c = G(x.d); return `<tr><td><b>${U.esc(x.n)}</b>${v ? ' · 힘을 싣는 중' : ''}</td><td>${U.esc(x.h || '-')}</td><td>${x.st}명</td><td>${x.v.toFixed(1)}</td><td>${x.aw || '-'}</td><td>${x.tr || '-'}</td><td>${c.some(Boolean) ? `${c.join(' · ')}시간` : '-'}</td></tr>`; }).join('')}</table>`;
+  if (!m) return bar; const L = tcDpT(s, sc, m.d), w = r => { const v = ttLd(s, sc, r.id); return `${v.h}시간 · ${v.v} / ${TT.cap} ${ttOvTag(v.v)}`; };
+  return `${bar}<h3>${U.esc(m.n)} 선생님</h3>${L.length ? `<table class="list"><tr><th>이름</th><th>교과</th><th>교직</th><th>수업 · 업무</th><th>지난 평가</th><th>교육 실적</th></tr>${L.map(r => `<tr><td><b>${U.esc(srNm(r))}</b></td><td>${U.esc(tcTM(r))}</td><td>${tcYrs(s, r)}년</td><td>${w(r)}</td><td>${r.te && r.te[4] != null ? `${r.te[4]}점` : '-'}</td><td>${U.esc(tcTeLine(r) || '-')}</td></tr>`).join('')}</table>` : '<div class="empty">다른 선생님은 없다.</div>'}`;
 }
-const TCA_DF = { 1: '합동 연습', 2: '공연 · 대회', 3: '수업 다듬기' };

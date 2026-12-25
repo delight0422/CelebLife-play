@@ -1787,6 +1787,7 @@ function tick(s) {
   s.mon = { inc: 0, exp: 0, ent: 0, items: {}, familyPaid: 0 };
   if (typeof cpOpen === 'function') { try { cpOpen(s); } catch (e) { console.warn('반기 계획을 건너뛴다', e); } } // v396: 가수의 계획표를 맞추고, 1월 · 7월이면 회의 (cbplan.js — 직업 · 회사 · 업계의 한 달보다 먼저)
   if (s.t % 12 === 0) onBirthday(s);
+  if (calM(s) === 8 && typeof ttSem2 === 'function') { try { ttSem2(s); } catch (e) { console.warn('2학기 시간표를 건너뛴다', e); } } // v426: 그달 수업보다 먼저 (schtt.js)
   onSchoolMonth(s);
   if (calM(s) === 0) onNewYear(s);
   if (typeof pvOpen === 'function') { try { pvOpen(s); } catch (e) { console.warn('활동 방침을 건너뛴다', e); } } // v397: 배우 · 크리에이터 · 작가 · 제작사의 방침 (policy.js — 새해의 유행 · 명단이 바뀐 뒤, 직업 · 회사 · 업계의 한 달보다 먼저)
@@ -1797,7 +1798,7 @@ function tick(s) {
   applyLocks(s);
   s.slots.forEach((sl, i) => doActivity(s, sl, i));
   // 학교 수업은 학업을 조금씩 올려 준다. 귀가부는 집에서 공부하는 시간이 있어 더 빨리 오른다
-  if (schoolYear(s) >= 1 && !s.edu.graduated && !s.army && has(me(s), 'study')) practice(s, me(s), 'study', s.flags.homeClub ? 0.5 : 0.25);
+  if (schoolYear(s) >= 1 && !s.edu.graduated && !s.army && has(me(s), 'study')) practice(s, me(s), 'study', 0.25 * ttStQ(s, me(s).hs) + (s.flags.homeClub ? 0.25 : 0)); // v426: 다니는 학교 시간표의 보통 과목만큼 (schtt.js)
   if (!s.army) scoutByWork(s);
   if (!s.army) { for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && trackOn(s, id) && c.monthly) { (s.carM = s.carM || {})[id] = (s.carM[id] || 0) + 1; EARN_JOB = id; const L0 = s.log[s.log.length - 1], e0 = evalSnap(s), jf0 = totalFans(s); try { c.monthly(s, s.tracks[id]); } finally { EARN_JOB = null; } jfAdd(s, id, totalFans(s) - jf0); resDv(s, L0, e0); } } worksMonth(s); jobIdleMonth(s); lateMonth(s); stageMonth(s); }
   // 군 복무 중에도 내 회사는 돌아간다 (대표의 할 일은 못 한다)

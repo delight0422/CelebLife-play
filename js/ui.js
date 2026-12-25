@@ -1923,8 +1923,8 @@ function renderPanel() {
   const P = { lifelog: panelLifelog, soon: panelSoon, job: panelJob, lifesec: panelLifeSec, money: panelMoney, trk: panelTrk, kid: panelKid, applyjob: panelApplyJob, guidewish: panelGuideWish, pastecode: panelPasteCode, profile: panelProfile, me: panelProfile, family: panelFamily, love: panelLove, career: panelCareer, people: panelPeople, life: panelLife, menu: panelMenu, hall: panelHall, help: panelHelp, pick: panelPick };
   if (P[k]) h += P[k]();
   else if (typeof window['panel_' + k] === 'function') h += window['panel_' + k]();
-  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || (k === 'job' && UI.jobId === 'school')); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
-  $('#pcard').classList.toggle('hsa', k === 'hsapp' || (k === 'job' && UI.jobId === 'school')); // v309: 학교 창도 넓게
+  $('#pcard').classList.toggle('wide', k === 'company' || k === 'group' || k === 'hsapp' || k === 'schtt' || (k === 'job' && UI.jobId === 'school')); // 회사 창은 넓게 (v131) · v308 고등학교 지원서도
+  $('#pcard').classList.toggle('hsa', k === 'hsapp' || k === 'schtt' /* v426 */ || (k === 'job' && UI.jobId === 'school')); // v309: 학교 창도 넓게
   // v205: 메뉴 · 세이브 코드 창은 작게 그대로 (v288: 백업 창도)
   $('#pcard').classList.toggle('p-small', k === 'menu' || k === 'pastecode' || k === 'bak');
   // v242: 방 창 · 증축 창은 대표 화면 모양 (.g2w — 무대와 같은 배율로 뜬다)
@@ -2733,6 +2733,10 @@ function dictLifeHTML(s) {
     //   v425: 교실 (schrm.js)
     ['교실', '학교마다 연 학과의 과목에 필요한 교실을 갖춘다. 교실마다 수준이 기본 · 고급 · 최고급으로 따로 있고, 수업이 느는 빠르기는 그 과목을 하는 교실의 수준을 따른다. 교무실과 교장실은 모든 학교에 처음부터 있고, 일반 교실은 반마다 하나씩이다'],
     ['아트홀', '공연 실습 · 제작 실습 · 패션쇼를 하는 작은 공연장. 아트홀이 없는 학교는 다닐 수 있는 거리의 작은 공연장을 해마다 빌려서 쓴다. 빌린 곳이 문을 닫으면 다른 곳을 빌리고, 빌릴 곳이 없으면 일반 교실에서 한다'],
+    //   v426: 시간표 (schtt.js)
+    ['시간표', `학과와 학년마다 한 주 서른두 시간을 보통 과목 (국어 · 수학 · 영어 · 사회 · 과학 · 체육) · 전공 과목 · 대회 준비로 나누고, 선생님과 교실이 겹치지 않게 월~금 일곱 교시에 놓는다. 시간표에 있는 과목은 모두 그 시간만큼 특기나 학업이 는다. 알맞은 교실이 모자라면 일반 교실에서 하고 (효과가 낮다), 가르칠 선생님이 없으면 못 넣은 수업이 된다. 대회 준비 한 시간마다 대회와 교내 공연에서 조금씩 유리하다`],
+    ['교육 방침', '교장이 정한다. 균형 · 학업 중심 (수학 · 영어를 더) · 실기 중심 (전공 과목을 더) · 업계 진출 중심 (2 · 3학년에 대회 준비). 교장의 성향과 학교 종류에 따라 다르고 임기 동안 그대로다'],
+    ['선생님의 업무', `한 주 수업 시간에 담임 ${TT.hr}시간 · 학과장 ${TT.dh}시간을 더한다. ${TT.cap}시간을 넘으면 업무 과중이고, 넘을수록 그 선생님의 수업 효과가 떨어진다`],
     ['교육 실적', '가르친 학생 · 그 과목으로 받은 대회 상 · 담임을 맡은 반에서 나온 연습생과 데뷔한 제자. 해마다 2월에 맡은 학생이 한 해 동안 는 만큼과 함께 평가해 다음 자리를 정할 때 본다'],
     ['정년', '선생님은 62살에 은퇴한다'],
     //   v410: 교원자격증 · 임용 시험 (teacher.js)
