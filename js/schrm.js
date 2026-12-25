@@ -3,7 +3,7 @@
 // 사용자 (2026-12-25): "인터넷에서 실제 과목부터 자세히 찾아보고 과목에 맞춰서 교실을 만들어줘" · 수준 이름은 '고급' · "교무실/교장실은 처음부터 기본으로 있고 업그레이드하면 수준만 달라지도록 (철거는 불가)"
 //   "열 때 그 학과에 필요한 모든 실습실이 하나씩은 있어야 열리도록" · "아트홀로 바꾸고 규모는 좀 줄이자. 아니면 대여하든지"
 // 학교 기록 (s.w.S[id])의 새 칸 (예전의 시설 한 칸 fc는 없앴다):
-//   rm 교실 [[종류, 수준 1 기본 · 2 고급 · 3 최고급], …] · hl 빌린 공연장 번호 (venue.js — 자기 아트홀이 없는 학교)
+//   rm 교실 [[종류, 수준 1 기본 · 2 고급 · 3 최고급, v432 닳은 정도 (없으면 0 — schlf.js)], …] · hl 빌린 공연장 번호 (venue.js — 자기 아트홀이 없는 학교)
 // SCH_RM 교실 종류 → n 이름 · c 짓는 값 (만 원 — 교무실 · 교장실은 처음부터 있어 짓지 않는다) · u 수준을 올리는 값 [고급으로, 최고급으로] · k 한 해 유지비 (기본 수준 — 수준마다 SCH_RMC.k배)
 //   개인 연습실 한 칸은 한 반이 흩어져 쓰는 작은 방 여덟 개 묶음
 const SCH_RM = {
@@ -72,9 +72,9 @@ function schRmLv(sc, k) { return sc.rm.reduce((a, e) => e[0] === k ? Math.max(a,
 function schRmLvS(s, sc, k) { return schRmLv(sc, k) || (k === 'ah' && schHlOn(s, sc) ? SCH_HL[vnK(sc.hl)][1] : 1); }
 // 특기 k의 수업에서 시설 몫 (school.js schLm): 그 특기가 느는 과목들의 교실 — 시간 × 몫만큼
 function schRmF(s, sc, k) {
-  const F = SCH_LS.f; let w = 0, v = 0, a = 9, b = 0;
-  for (const d of schDpL(sc)) for (const x of schSbL(d)) { const m = x[4] * schSbM(x, d, k); if (!m) continue; const l = schRmLvS(s, sc, x[3]); w += m; v += m * F[l]; a = Math.min(a, l); b = Math.max(b, l); }
-  return !w ? 1 : a === b ? F[a] : v / w;
+  const F = SCH_LS.f; let w = 0, v = 0, a = 9, b = 0, bad = 0;
+  for (const d of schDpL(sc)) for (const x of schSbL(d)) { const m = x[4] * schSbM(x, d, k); if (!m) continue; const l = schRmLvS(s, sc, x[3]), z = l === 1 && sc.rm.some(e => e[2] >= 100) && sc.rm.filter(e => e[0] === x[3]).every(e => e[2] >= 100) && schRmN(sc, x[3]) ? WR.bad : 1; /* v432: 못 쓰게 됐는데 고칠 돈이 없는 교실 */ if (z < 1) bad = 1; w += m; v += m * F[l] * z; a = Math.min(a, l); b = Math.max(b, l); }
+  return !w ? 1 : a === b && !bad ? F[a] : v / w;
 }
 // 학교 시설을 한마디로 (종류마다 가장 좋은 교실의 가운데)
 function schFcLv(sc) { const K = [...new Set(sc.rm.map(e => e[0]))]; return Math.max(1, Math.min(3, Math.round(K.reduce((a, k) => a + schRmLv(sc, k), 0) / Math.max(1, K.length)))); }
@@ -86,7 +86,7 @@ function schUp(s, sc) { return Math.round(schSz3(sc, schYr(s)) * SCH_RMC.b + sc.
 //   바뀌면 수업 배율을 다시 센다
 function schRmNew(s) { SCH_LM.delete(s.w); }
 function schRmAdd(s, sc, k) { if (!SCH_RM[k] || SCH_RM[k].fix || k === 'ah' && schRmN(sc, 'ah')) return false; sc.rm.push([k, 1]); if (k === 'ah') delete sc.hl; schRmNew(s); return true; } // v427: 아트홀은 하나, 지으면 대관은 끝
-function schRmUp(s, sc, i) { const e = sc.rm[i]; if (!e || e[1] >= 3) return false; e[1]++; schRmNew(s); return true; }
+function schRmUp(s, sc, i) { const e = sc.rm[i]; if (!e || e[1] >= 3) return false; e[1]++; e.length = 2; /* v432: 닳은 정도도 처음부터 */ schRmNew(s); return true; }
 // 없앨 수 없는 까닭 (없앨 수 있으면 빈 글): 교무실 · 교장실 · 반마다 하나인 일반 교실 · 연 학과에 필요한 마지막 하나 (아트홀은 빌린 곳이 있으면 없앨 수 있다)
 function schRmFix(s, sc, i) {
   const e = sc.rm[i], k = e && e[0]; if (!e) return '없는 교실'; if (SCH_RM[k].fix) return `${SCH_RM[k].n}은 없앨 수 없다`;

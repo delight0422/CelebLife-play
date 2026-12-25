@@ -1,7 +1,7 @@
 // ───── v427 (14-9): 교장의 학교 탭 (기획-v427.md) ─────
 // 교사 직업 창의 '학교' 탭이 플레이어 교장에게는 학교 운영 화면이 된다 (tcadm.js tcOrgHTML → schPrUI). 여기는 화면과 클릭만 — 셈은 schtt.js (시간표) · schrm.js (교실) · teacher.js (자리)에
 //   UI.sp { tab, sv 교직원 차례, hr '입학한 해.반' 담임을 바꾸는 반, g 학년, d 학과, c 반, q 학생 차례, ag 1 연습생만, cd 수업 탭의 학과, H 고치는 중인 시간 } — 저장하지 않는다
-const SP_TAB = [['ov', '개요'], ['st', '교직원'], ['su', '학생'], ['cl', '수업'], ['ad', '입학'], ['fc', '시설'], ['rs', '연구'], ['fi', '재정']]; // v428: 입학 · 재정 · v431: 연구
+const SP_TAB = [['ov', '개요'], ['st', '교직원'], ['su', '학생'], ['cl', '수업'], ['ad', '입학'], ['fc', '시설'], ['rs', '연구'], ['lf', '생활'], ['fi', '재정']]; // v428: 입학 · 재정 · v431: 연구 · v432: 생활
 const SP_PO = [[3, 2, 1], [2, 3, 1], [1, 2, 3]];
 function spU() { return UI.sp = UI.sp || { tab: 'ov', sv: 'w', hr: null, g: 1, d: '', c: 0, q: 'rk', ag: 0, cd: '', H: null }; }
 function spWon(w) { return fmtWon(w * 1e4); }
@@ -12,7 +12,7 @@ function spK(L, c) { return `<div class="sp-k${c || ''}">${L.map(([a, b, x]) => 
 
 function schPrUI(s, sc) {
   const u = spU(), r = ttR(s, sc), n = { st: Object.keys(r.ld).length + (tcLive(s, sc, sc.vp) ? 1 : 0), su: Object.values(schStudents(s, sc)).reduce((a, L) => a + L.length, 0), fc: sc.rm.length };
-  const T = { ov: spOv, st: spSt, su: spSu, cl: spCl, ad: spAd, fc: spFc, rs: spRs, fi: spFi }, t = T[u.tab] ? u.tab : 'ov';
+  const T = { ov: spOv, st: spSt, su: spSu, cl: spCl, ad: spAd, fc: spFc, rs: spRs, lf: spLf, fi: spFi }, t = T[u.tab] ? u.tab : 'ov';
   return `<div class="ap-row pf-tabs">${SP_TAB.map(([k, nm]) => `<button type="button" class="ap-tab ${t === k ? 'on' : ''}" data-spk="tab" data-v="${k}">${nm}${n[k] ? ` <span class="ap-n">${n[k]}</span>` : ''}${k === 'cl' && sc.tw || k === 'rs' && schRsDot(s, sc) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>${T[t](s, sc, u, r, n)}`;
 }
 
@@ -21,7 +21,7 @@ function spOv(s, sc, u, r, n) {
   const y = schYr(s), ov = Object.values(r.ld).filter(e => e[0] + e[1] > TT.cap).length, ow = schOwR(s, sc), vp = tcLive(s, sc, sc.vp), X = tcDpS(s, sc), nc = d => r.C.filter(c => c.d.id === d).length, e0 = sc.pr[1] + (sc.pr[3] ? TC.tm : 0);
   const dl = i => { const on = !!(sc.dlg && sc.dlg[i]); return vp ? `<button type="button" class="btn sm${on ? '' : ' ghost'}" data-spdlg="${i}">${on ? '교감에게 맡김' : '직접 한다'}</button>` : '교감 없음'; };
   const I = [['이사장', ow ? `<button type="button" class="tt-tn" data-srp="${U.esc(ow.id)}">${U.esc(srNm(ow))}</button> · ${U.esc(WCO_TD[wcoTdOf(s, ow)])} · ${sc.ow[1]}년부터 · 사이 ${schRlN(schRl(s, sc))}` : '없음'], ['교감', vp ? `${spNm(s, sc, sc.vp)} · 교직 ${tcYrs(s, vp)}년` : '없음 <button type="button" class="btn sm" data-sprec>추천하기</button>'],
-    ['교육 방침', `${TT_EP[ttEp(sc)]}${sc.en ? ` · 다음 학기 ${TT_EP[sc.en]}` : ''}`], ['시설', schFcT(sc)], ['학과장의 시간표 안', dl(0)], ['승진 · 채용 추천', dl(1)], ['교육 연구', dl(2)], ['교사 만족도', `${schTs(s, sc)} · ${schStW(schTs(s, sc))}`]];
+    ['교육 방침', `${TT_EP[ttEp(sc)]}${sc.en ? ` · 다음 학기 ${TT_EP[sc.en]}` : ''}`], ['시설', schFcT(sc)], ['학과장의 시간표 안', dl(0)], ['승진 · 채용 추천', dl(1)], ['교육 연구', dl(2)], ['방학 연수', dl(3)], ['교사 만족도', `${schTs(s, sc)} · ${schStW(schTs(s, sc))}`], ['학생 만족도', `${schStu(s, sc)} · ${schStuW(schStu(s, sc))}`]];
   return spK([['명성', Math.round(sc.fm), `${SR_TIER[schTier(sc)]} · 맡을 때 ${Math.round(sc.pr[2])}`], ['학생', `${n.su}명`, `${r.C.length}반`], ['선생님', `${schTCnt(sc)}명`, `자리 ${schOfCap(sc)}${ov ? ` · <span class="cbp-tg w">${CO_OV_W}</span> ${ov}명` : ''}`], ['학교 돈', sc.mo ? spWon(sc.mo[0]) : '-', SCH_MOW[schMoW(sc)]], ['임기', tcPrTm(s).replace('임기 ', ''), `${e0}~${e0 + TC.tm}년 2월`]])
     + `<div class="sp-g"><table class="sp-i">${I.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table><table class="hsa-t"><tr><th>학과</th><th>학과장</th><th>학생</th><th>반</th><th>실기 평균</th><th>올해 대회 상</th><th>연습생</th></tr>${X.map(x => `<tr><td><b>${U.esc(x.n)}</b>${sc.vf && sc.vf[1] === tcHalf(s) && sc.vf[0] === x.d ? ' · 힘을 싣는 중' : ''}</td><td>${spNm(s, sc, sc.dh && sc.dh[x.d] && sc.dh[x.d][0]) || '-'}</td><td>${x.st}명</td><td>${nc(x.d)}</td><td>${x.v.toFixed(1)}</td><td>${x.aw || '-'}</td><td>${x.tr || '-'}</td></tr>`).join('')}</table></div>`;
 }
@@ -39,6 +39,7 @@ function spSt(s, sc, u, r) {
     const D = SCH_D[z.d].d, mine = x => x.sck === 'study' || D.k.includes(x.sck), C = tcAT(s, sc).filter(([id]) => id !== z.id && !(sc.gt && sc.gt[0] === id)).map(([id, x]) => ({ id, x, h: spHrN(s, sc, id), v: ttLd(s, sc, id).v })).sort((a, b) => !!a.h - !!b.h || mine(b.x) - mine(a.x) || a.v - b.v || (a.id < b.id ? -1 : 1));
     q = `<div class="sec-h">${z.g}학년 ${z.i + 1}반 담임 <span class="n">${U.esc(D.n)} · ${z.n}명${z.id && tcLive(s, sc, z.id) ? ` · 지금 ${U.esc(srNm(tcLive(s, sc, z.id)))}` : ''}</span></div><div class="tt-bar"><button type="button" class="btn sm ghost" data-spk="hr" data-v="">← 담임 목록</button></div><div class="sp-l"><table class="hsa-t tt-t"><tr><th>이름</th><th>교과</th><th>교직</th><th>업무</th><th>지금 담임</th><th></th></tr>${C.map(c => { const v = c.h ? c.v : c.v + TT.hr; return `<tr><td>${spNm(s, sc, c.id)}</td><td>${U.esc(tcTM(c.x))}</td><td>${tcYrs(s, c.x)}년</td><td>${v === c.v ? c.v : `${c.v} → <b>${v}</b>`} ${ttOvTag(v)}</td><td>${U.esc(c.h || '-')}</td><td class="w"><button type="button" class="btn sm" data-sphr="${U.esc(c.id)}">${c.h ? '맞바꾸기' : '맡기기'}</button></td></tr>`; }).join('')}</table></div>`;
   } else q = `<div class="sec-h">담임 <span class="n">${H.length}반</span></div><div class="sp-l"><table class="hsa-t tt-t"><tr><th>반</th><th>학과</th><th>학생</th><th>담임</th><th></th></tr>${H.map(x => `<tr><td><b>${x.g}학년 ${x.i + 1}반</b></td><td>${U.esc(SCH_D[x.d].d.n)}</td><td>${x.n}명</td><td>${spNm(s, sc, x.id) || '-'}</td><td class="w"><button type="button" class="btn sm" data-spk="hr" data-v="${x.e}.${x.i}">바꾸기</button></td></tr>`).join('')}</table></div>`;
+  if (!z) q = `<div class="tt-bar"><span class="tt-sg">${[['hr', '담임'], ['sm', '방학 연수']].map(([k, n]) => spTb((u.rt || 'hr') === k, 'rt', k, n)).join('')}</span></div>` + (u.rt === 'sm' ? spSm(s, sc) : q); // v432
   return spAlBar(s, sc) + `<div class="sp-g r">${l}<div>${q}</div></div>`;
 }
 // v429: 교원 수당 · 교사 만족도 (schst.js)
@@ -77,9 +78,9 @@ function spEd(s, w, g, i) { const sc = tcPrMe(s) ? tcMySc(s) : null, u = spU(); 
 function spUse(r) { const o = {}, f = {}; r.C.forEach(c => r.rv[c.i].forEach((v, t) => { if (!v) return; if (v[3]) { const k = r.cg[c.i][t].o.x[3]; f[k] = (f[k] || 0) + 1; } else o[v[0] + '.' + v[1]] = (o[v[0] + '.' + v[1]] || 0) + 1; })); return { o, f }; }
 function spFc(s, sc, u, r) {
   const E = spUse(r), K = {}, rows = [], cr = {}, bt = (a, w, y, n) => `<button type="button" class="btn sm" data-sprm="${a}"${y ? ` disabled title="${U.esc(y)}"` : ''}>${n} ${spWon(w)}</button>`;
-  sc.rm.forEach((e, i) => { const [k, l] = e, R = SCH_RM[k]; if (k === 'cr') { (cr[l] = cr[l] || []).push(i); return; } K[k] = (K[k] || 0) + 1; rows.push({ k, l, i, nm: R.n + (schRmN(sc, k) > 1 ? ` ${K[k]}` : ''), h: R.fix ? '' : `${E.o[k + '.' + K[k]] || 0}시간`, n: 1 }); });
-  for (const l of [3, 2, 1]) if (cr[l]) rows.push({ k: 'cr', l, i: cr[l][0], nm: `일반 교실 ${cr[l].length}실`, h: '', n: cr[l].length }); rows.sort((a, b) => SCH_RMO.indexOf(a.k) - SCH_RMO.indexOf(b.k) || (a.k === 'cr' ? b.l - a.l : a.i - b.i));
-  const row = x => { const w = x.l < 3 ? schRmWon(x.k, x.l + 1) : 0, y = x.l < 3 ? schRmWhy(sc, w) : '', z = schRmFix(s, sc, x.i); return `<tr><td><b>${U.esc(x.nm)}</b></td><td>${SCH_RML[x.l]}</td><td>${x.h || '-'}</td><td>${spWon(Math.round(SCH_RM[x.k].k * SCH_RMC.k[x.l] * x.n))}</td><td class="w">${x.l < 3 && x.k !== 'po' ? bt(`up.${x.i}`, w, y, SCH_RML[x.l + 1] + (x.n > 1 ? ' (1실)' : '')) : ''}</td><td class="w">${SCH_RM[x.k].fix || z ? '' : bt(`del.${x.i}`, schRmWon(x.k, 0), '', '없애기')}</td></tr>`; };
+  sc.rm.forEach((e, i) => { const [k, l] = e, R = SCH_RM[k]; if (k === 'cr') { (cr[l] = cr[l] || []).push(i); return; } K[k] = (K[k] || 0) + 1; rows.push({ k, l, i, nm: R.n + (schRmN(sc, k) > 1 ? ` ${K[k]}` : ''), h: R.fix ? '' : `${E.o[k + '.' + K[k]] || 0}시간`, n: 1, w: schRmOld(e) }); });
+  for (const l of [3, 2, 1]) if (cr[l]) rows.push({ k: 'cr', l, i: cr[l][0], nm: `일반 교실 ${cr[l].length}실`, h: '', n: cr[l].length, w: cr[l].some(i => schRmOld(sc.rm[i])) }); rows.sort((a, b) => SCH_RMO.indexOf(a.k) - SCH_RMO.indexOf(b.k) || (a.k === 'cr' ? b.l - a.l : a.i - b.i));
+  const row = x => { const w = x.l < 3 ? schRmWon(x.k, x.l + 1) : 0, y = x.l < 3 ? schRmWhy(sc, w) : '', z = schRmFix(s, sc, x.i); return `<tr><td><b>${U.esc(x.nm)}</b></td><td>${SCH_RML[x.l]}${x.w ? ' <span class="cbp-tg w">노후</span>' : ''}</td><td>${x.h || '-'}</td><td>${spWon(Math.round(SCH_RM[x.k].k * SCH_RMC.k[x.l] * x.n))}</td><td class="w">${x.l < 3 && x.k !== 'po' ? bt(`up.${x.i}`, w, y, SCH_RML[x.l + 1] + (x.n > 1 ? ' (1실)' : '')) : ''}</td><td class="w">${SCH_RM[x.k].fix || z ? '' : bt(`del.${x.i}`, schRmWon(x.k, 0), '', '없애기')}</td></tr>`; };
   const NK = [...new Set(schDpL(sc).flatMap(schDpRm))].filter(k => !(k === 'ah' && schRmN(sc, 'ah'))).sort((a, b) => SCH_RMO.indexOf(a) - SCH_RMO.indexOf(b)), hl = schHlNeed(sc) ? schHlL(s, sc) : [];
   let q = `<div class="sec-h">짓기</div><table class="hsa-t tt-t"><tr><th>교실</th><th>있음</th><th>모자란 시간</th><th></th></tr>${NK.map(k => { const w = schRmWon(k, 1); return `<tr><td><b>${SCH_RM[k].n}</b></td><td>${schRmN(sc, k)}</td><td>${E.f[k] ? `<span class="b">${E.f[k]}시간</span>` : '-'}</td><td class="w">${bt(`add.${k}`, w, schRmWhy(sc, w), '짓기')}</td></tr>`; }).join('')}</table>`;
   if (schHlNeed(sc)) q += `<div class="sec-h">공연장 대관</div>${hl.length ? `<table class="hsa-t tt-t"><tr><th>공연장</th><th>지역</th><th>좌석</th><th>수준</th><th>한 해 대관료</th><th></th></tr>${hl.sort((a, b) => schHlWon(s, a) - schHlWon(s, b)).map(id => `<tr class="${sc.hl === id ? 'on' : ''}"><td><b>${U.esc(vnN(id))}</b></td><td>${U.esc(REGIONS[s.w.vn[id][0]] ? REGIONS[s.w.vn[id][0]].n : '')}</td><td>${vnT(vnK(id)).seat.toLocaleString()}</td><td>${SCH_RML[SCH_HL[vnK(id)][1]]}</td><td>${spWon(schHlWon(s, id))}</td><td class="w"><button type="button" class="btn sm${sc.hl === id ? ' ghost' : ''}" data-sphl="${sc.hl === id ? '' : U.esc(id)}">${sc.hl === id ? '그만 빌린다' : '빌린다'}</button></td></tr>`).join('')}</table>` : '<div class="empty">다닐 수 있는 거리에 빌릴 공연장이 없다.</div>'}`;
@@ -91,6 +92,7 @@ function spFc(s, sc, u, r) {
 // 지금 고치는 요강으로 들어오는 해: 9월 1일에 그해 11월 입시의 요강이 정해지므로, 그 뒤에 고친 것은 다음 해 입시부터
 function spAdY(s) { const y = calY(s); return y + (calM(s) >= 8 && s.w.pgy === y ? 2 : 1); }
 function spQ(s, sc) { return schMoStu(s, schYr(s))[sc.id] || [0, 0, 0]; }
+function spBdY(s) { return calM(s) >= 2 || s.w.bdy === calY(s) ? calY(s) + 1 : calY(s); } // 지금 고치는 예산안의 학년도 (2월에 이사장이 정한다)
 function spSg(v, i) { return `<b class="${v < 0 ? 'b' : ''}">${v > 0 && i ? '+' : ''}${spWon(v)}</b>`; }
 function spBd(s, sc, k) { const v = schBn(sc)[k], m = schBdMx(sc, k); return `<span class="tt-sg">${SCH_BD[k].L.map((n, i) => `<button type="button" class="ap-tab ${v === i ? 'on' : ''}" data-spbn="${k}.${i}"${i > m ? ' disabled title="학교 돈이 바닥났다"' : ''}>${n}</button>`).join('')}</span>`; }
 function spAd(s, sc) {
@@ -117,15 +119,33 @@ function spRs(s, sc) {
     + `<div><div class="sec-h">연구 담당 <span class="n">${now ? '' : '바꾸면 다음 학기부터'}${ov ? ` · ${CO_OV_W} ${ov}명` : ''}</span></div><div class="sp-l"><table class="hsa-t tt-t"><tr><th>이름</th><th>교과</th><th>한 학기 연구</th><th>수업</th><th>업무</th><th></th></tr>${L.map(e => `<tr class="${e.on ? 'on' : ''}"><td>${spNm(s, sc, e.id)}</td><td>${U.esc(tcTM(e.x))}</td><td>${e.v.toFixed(1)}</td><td>${to(e.a[0], e.b[0], '시간')}</td><td>${to(e.a[0] + e.a[1], e.b[0] + e.b[1], '')} / ${TT.cap} ${ttOvTag(e.b[0] + e.b[1])}</td><td class="w"><button type="button" class="btn sm${e.on ? ' ghost' : ''}" data-sprs="t:${U.esc(e.id)}">${e.on ? '빼기' : '맡기기'}</button></td></tr>`).join('')}</table></div></div></div>`;
 }
 
+// ── 생활 (v432 — 셈은 schlf.js): 학생 만족도 · 급식 · 시설 관리 · 교실이 닳은 정도 ──
+function spLf(s, sc) {
+  const b = schBd(sc), n = spQ(s, sc)[0], P = schStuP(s, sc), st = schStu(s, sc), g = Math.round(U.clamp(ST.b + P.reduce((a, e) => a + e[2], 0), 0, 100)), dv = sc.st0 != null ? st - sc.st0 : 0, sg = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 10) / 10)}`, H = schRmH(s, sc), K = {}, wv = sc.rm.reduce((a, e) => a + (e[2] || 0), 0) / Math.max(1, sc.rm.length), old = sc.rm.filter(schRmOld).length;
+  const X = sc.rm.map((e, i) => { const k = e[0]; K[k] = (K[k] || 0) + 1; return { e, i, nm: SCH_RM[k].n + (schRmN(sc, k) > 1 ? ` ${K[k]}` : ''), v: schRmWv(sc, e, H[i]) }; }).sort((x, y) => (y.e[2] || 0) - (x.e[2] || 0) || SCH_RMO.indexOf(x.e[0]) - SCH_RMO.indexOf(y.e[0]) || x.i - y.i), won = k => `한 해 ${spWon(schBdWon(sc, k, schLfB(sc)[k], n))}`;
+  const a = schStuA(sc), m = (schStuM(sc) - 1) * 100;
+  return spK([['학생 만족도', `${st} · ${schStuW(st)}`, sc.st0 != null ? `지난해보다 ${dv ? sg(dv) : '그대로'}` : ''], ['급식', schBdLv('ml', b.ml), won('ml')], ['시설 관리', schBdLv('mt', b.mt), won('mt')], ['교실', `${Math.round(wv)}% 닳음`, old ? `<span class="cbp-tg w">노후</span> ${old}실` : '노후 없음']], ' four')
+    + `<div class="tt-bar"><span>${spBdY(s)}학년도 예산안</span><span>급식</span>${spBd(s, sc, 'ml')}<span>시설 관리</span>${spBd(s, sc, 'mt')}</div>`
+    + `<div class="sp-g"><div><div class="sec-h">학생 만족도</div><table class="hsa-t tt-t"><tr><th></th><th>지금</th><th></th></tr>${P.map(([nm, w, v]) => `<tr><td><b>${nm}</b></td><td>${w}</td><td><b class="${v < -0.05 ? 'b' : ''}">${sg(v) || '0'}</b></td></tr>`).join('')}<tr class="on"><td><b>내년 2월에 향하는 값</b></td><td></td><td><b>${g}</b></td></tr></table><div class="sec-h">지금 닿는 것</div><table class="hsa-t tt-t"><tr><td><b>지원하는 마음</b></td><td>${sg(a) || '0'}</td></tr><tr><td><b>수업</b></td><td>${sg(m) || '0'}%</td></tr></table></div>`
+    + `<div class="sp-l"><table class="hsa-t tt-t"><tr><th>교실</th><th>수준</th><th>닳은 정도</th><th>한 해에</th><th></th></tr>${X.map(({ e, i, nm, v }) => { const w = e[2] || 0, c = w >= WR.r0 ? schRmRepW(e) : 0, y = c ? schRmWhy(sc, c) : ''; return `<tr><td><b>${U.esc(nm)}</b></td><td>${SCH_RML[e[1]]}</td><td>${w}%${schRmOld(e) ? ' <span class="cbp-tg w">노후</span>' : ''}</td><td>${v > 0 ? `+${v}%` : v < 0 && w ? `−${Math.min(w, -v)}%` : '-'}</td><td class="w">${c ? `<button type="button" class="btn sm" data-sprp="${i}"${y ? ` disabled title="${U.esc(y)}"` : ''}>고치기 ${spWon(c)}</button>` : ''}</td></tr>`; }).join('')}</table></div></div>`;
+}
+// 교직원 탭의 오른쪽: 방학 연수
+function spSm(s, sc) {
+  const M = sc.sm || {}, X = M.nx || {}, n = schSmN(sc), d = M.d || 'mix', L = schSmL(s, sc).filter(([i]) => i !== s.me), q = Object.keys(X).filter(i => L.some(e => e[0] === i)).length, sk = (r, k) => r.sk && r.sk[k] ? Math.floor(r.sk[k][0]) : '-', at = r => { const v = r.tv && r.tv[0]; return v ? `${Math.floor(v / 12)}년 ${v % 12 + 1}월` : '-'; };
+  L.sort((a, b) => !!X[b[0]] - !!X[a[0]] || (sk(a[1], 'edu') === '-' ? 0 : sk(a[1], 'edu')) - (sk(b[1], 'edu') === '-' ? 0 : sk(b[1], 'edu')) || (a[0] < b[0] ? -1 : 1));
+  return `<div class="tt-bar"><span><b>${schSmNx(s)}</b> · ${q} / ${n}명</span><span>나머지</span><span class="tt-sg">${[['mix', '고르게']].concat(Object.entries(SM_K)).map(([k, t]) => `<button type="button" class="ap-tab ${d === k ? 'on' : ''}" data-spsm="d:${k}">${t}</button>`).join('')}</span></div>`
+    + (n ? `<div class="sp-l"><table class="hsa-t tt-t"><tr><th>이름</th><th>교과</th><th>교육</th><th>전공</th><th>지난 연수</th><th></th></tr>${L.map(([id, r]) => `<tr class="${X[id] ? 'on' : ''}"><td>${spNm(s, sc, id)}</td><td>${U.esc(id === sc.vp ? '교감' : tcTM(r))}</td><td>${sk(r, 'edu')}</td><td>${sk(r, teachSk(r.sck))}</td><td>${at(r)}</td><td class="w"><span class="tt-sg">${Object.keys(SM_K).map(k => `<button type="button" class="ap-tab ${X[id] === k ? 'on' : ''}" data-spsm="n:${k}:${U.esc(id)}">${schSmT(sc, r, k)}</button>`).join('')}</span></td></tr>`).join('')}</table></div>` : '<div class="empty">올해 연수 예산이 없다.</div>');
+}
+
 // ── 재정 (v428) ──
 function spFi(s, sc) {
   if (!sc.mo) return '<div class="empty">아직 장부가 없다.</div>';
-  const q = spQ(s, sc), p = schPl(sc, 1), a = schPj(s, sc, q), b = schPj(s, sc, q, { ds: p.ds, cs: p.cs, bd: schBn(sc) }), bd = schBd(sc), y = calM(s) >= 2 || s.w.bdy === calY(s) ? calY(s) + 1 : calY(s), v = schRl(s, sc), rl = schRlN(v), fee = SCH_TY[sc.ty].fee;
-  const R = [['학비', fee ? 'fee' : ''], ['나라 지원금', 'gv'], ['법인 전입금', 'tr'], null, ['월급', 'pay'], ['장학금', 'sj'], ['시설 유지', 'up'], ['운영비', 'op'], ['연구 · 프로그램', 'et']], L = (sc.bk || []).slice(-8).reverse(), sm = (x, k) => k ? x.inc + x.tr : x.ex;
+  const q = spQ(s, sc), p = schPl(sc, 1), a = schPj(s, sc, q), b = schPj(s, sc, q, { ds: p.ds, cs: p.cs, bd: schBn(sc) }), bd = schBd(sc), y = spBdY(s), v = schRl(s, sc), rl = schRlN(v), fee = SCH_TY[sc.ty].fee;
+  const R = [['학비', fee ? 'fee' : ''], ['나라 지원금', 'gv'], ['법인 전입금', 'tr'], null, ['월급', 'pay'], ['장학금', 'sj'], ['시설 유지', 'up'], ['운영비', 'op'], ['그 밖의 예산', 'et']], L = (sc.bk || []).slice(-8).reverse(), sm = (x, k) => k ? x.inc + x.tr : x.ex;
   const row = e => e ? (e[1] ? `<tr><td>${e[0]}</td><td>${spWon(a[e[1]])}</td><td>${spWon(b[e[1]])}</td></tr>` : '') : `<tr class="on"><td><b>수입</b></td><td><b>${spWon(sm(a, 1))}</b></td><td><b>${spWon(sm(b, 1))}</b></td></tr>`;
   return spK([['학교 돈', spWon(sc.mo[0]), SCH_MOW[schMoW(sc)]], ['법인 돈', spWon(sc.mo[1])], ['올해 예상 수지', spWon(a.net)], ['올해 시설 예산', spWon(schFcCap(sc)), `쓴 돈 ${spWon(sc.rc || 0)}`], ['이사장과의 사이', Math.round(v), rl]])
     + `<div class="sp-g"><div><table class="hsa-t tt-t"><tr><th></th><th>올해 예상</th><th>바꾼 뒤 예상</th></tr>${R.map(row).join('')}<tr class="on"><td><b>지출</b></td><td><b>${spWon(a.ex)}</b></td><td><b>${spWon(b.ex)}</b></td></tr><tr class="on"><td><b>수지</b></td><td>${spSg(a.net, 1)}</td><td>${spSg(b.net, 1)}</td></tr></table></div>`
-    + `<div><div class="sec-h">${y}학년도 예산안 <span class="n">2월에 이사장이 정한다</span></div><table class="hsa-t tt-t"><tr><th>항목</th><th>올해</th><th>예산안</th></tr>${SCH_BDO.map(k => `<tr><td><b>${SCH_BD[k].n}</b></td><td>${schBdLv(k, bd[k])}</td><td>${spBd(s, sc, k)}${schBdW(k, schBn(sc)[k])}</td></tr>`).join('')}</table>`
+    + `<div><div class="sec-h">${y}학년도 예산안 <span class="n">2월에 이사장이 정한다</span></div><table class="hsa-t tt-t"><tr><th>항목</th><th>올해</th><th>예산안</th></tr>${SCH_BDO.map(k => `<tr><td><b>${SCH_BD[k].n}</b></td><td>${schBdLv(k, bd[k])}</td><td>${spBd(s, sc, k)}${schBdW(k, schBn(sc)[k], sc, b.n)}</td></tr>`).join('')}</table>`
     + `<div class="sec-h">장부</div>${L.length ? `<table class="hsa-t tt-t"><tr><th>학년도</th><th>수입</th><th>지출</th><th>교실 투자</th><th>수지</th><th>학교 돈</th></tr>${L.map(e => { const i = e[1] + e[2] + e[3], x = e[4] + e[5] + e[6] + e[7] + (e[14] || 0), n = i - x - e[8]; return `<tr><td>${e[0] - 1}년</td><td>${spWon(i)}</td><td>${spWon(x)}</td><td>${e[8] ? spWon(e[8]) : '-'}</td><td>${spSg(n, 1)}${e[13] ? ` · 법인이 ${spWon(e[13])} 메움` : ''}</td><td>${spWon(e[11])}</td></tr>`; }).join('')}</table>` : '<div class="empty">첫 장부는 2월에 나온다.</div>'}</div></div>`;
 }
 // 요강을 고친다 (다음 요강에 — 지금 요강과 같아지면 지운다)
@@ -138,7 +158,7 @@ function schNxSet(sc, o) {
 function spRe() { const Y = [...document.querySelectorAll('#pcard .sp-l, #pcard .tt-l')].map(e => e.scrollTop), y = $('#pcard').scrollTop; renderPanel(); $('#pcard').scrollTop = y; [...document.querySelectorAll('#pcard .sp-l, #pcard .tt-l')].forEach((e, i) => { e.scrollTop = Y[i] || 0; }); }
 function spDone(s, x) { if (x) { addLog(s, `🏫 ${x}`, 'career'); toast(x); } save(s); spRe(); }
 document.addEventListener('click', e => {
-  const t = e.target && e.target.closest ? e.target.closest('[data-spk],[data-spdlg],[data-sprec],[data-sphr],[data-spep],[data-sppo],[data-sptw],[data-spset],[data-spundo],[data-sprm],[data-sphl],[data-spsr],[data-spds],[data-spcs],[data-spnx],[data-spbn],[data-spal],[data-sprs]') : null; if (!t || !S || t.disabled || !tcPrMe(S)) return; const d = t.dataset, s = S, sc = tcMySc(s), u = spU();
+  const t = e.target && e.target.closest ? e.target.closest('[data-spk],[data-spdlg],[data-sprec],[data-sphr],[data-spep],[data-sppo],[data-sptw],[data-spset],[data-spundo],[data-sprm],[data-sphl],[data-spsr],[data-spds],[data-spcs],[data-spnx],[data-spbn],[data-spal],[data-sprs],[data-spsm],[data-sprp]') : null; if (!t || !S || t.disabled || !tcPrMe(S)) return; const d = t.dataset, s = S, sc = tcMySc(s), u = spU();
   if (d.spk) { u[d.spk] = ['g', 'c', 'ag'].includes(d.spk) ? +d.v : d.v; if (d.spk === 'tab') { u.hr = null; u.H = null; } if (d.spk === 'cd') u.H = null; if (d.spk === 'tab') { renderPanel(); $('#pcard').scrollTop = 0; } else spRe(); return; }
   if (d.spdlg != null) {
     const i = +d.spdlg, A = sc.dlg = sc.dlg || [0, 0]; A[i] = A[i] ? 0 : 1; if (!A.some(Boolean)) delete sc.dlg;
@@ -152,6 +172,12 @@ document.addEventListener('click', e => {
     const i = d.sprs.indexOf(':'), op = d.sprs.slice(0, i), x = d.sprs.slice(i + 1), N = schRsNx(sc), tg = L => L.includes(x) ? L.filter(v => v !== x) : L.concat(x);
     if (op === 'cur') sc.rs.cur = x; else schRsSet(s, sc, op === 't' ? { t: tg(N.t) } : { on: tg(N.on) }); spDone(s, ''); return;
   }
+  if (d.spsm) { // v432: 방학 연수 'd:방향' · 'n:연수:선생님' (같은 것을 다시 누르면 뺀다)
+    const [op, k, id] = d.spsm.split(':'), M = sc.sm = sc.sm || {}; if (op === 'd') { if (k === 'mix') delete M.d; else M.d = k; }
+    else { const X = M.nx = M.nx || {}, A = schSmL(s, sc); for (const i in X) if (!A.some(e => e[0] === i)) delete X[i]; /* 학교를 떠난 사람 */ if (X[id] === k) delete X[id]; else if (X[id] || Object.keys(X).length < schSmN(sc)) X[id] = k; else { toast(`이번 방학에는 ${schSmN(sc)}명까지 보낼 수 있어요`); return; } if (!Object.keys(X).length) delete M.nx; }
+    if (!Object.keys(M).length) delete sc.sm; spDone(s, ''); return;
+  }
+  if (d.sprp) { const i = +d.sprp, e = sc.rm[i]; if (!e) return; const w = schRmRepW(e), n = SCH_RM[e[0]].n; askConfirm(`${josa(n, '을를')} 고칠까요?\n학교 돈 ${spWon(w)}`, () => { const y = schRmRep(s, sc, i); if (y) { toast(y); return; } spDone(s, `${josa(n, '을를')} 고쳤다.`); }); return; }
   if (d.spal) {
     const v = +d.spal, a = schAl(sc); if (v === a || v < a - 1) return; const go = () => { const w = schAlWon(s, sc, v); schAlSet(s, sc, v); spDone(s, ''); toast(`교원 수당 ${SCH_AL.n[v]} · 한 해 ${w > 0 ? '+' : '−'}${spWon(Math.abs(w))}`); };
     if (v > a) askConfirm('교원수당은 한 번 늘리면 낮추기 매우 어렵습니다. 그래도 하시겠습니까?', go); else askConfirm(`교원 수당을 '${SCH_AL.n[v]}'으로 낮출까요?\n교사 만족도가 ${SCH_AL.dn} 떨어져요.`, go); return;

@@ -12,28 +12,31 @@ const SCH_SR = { sk: '지금 실력', tl: '재능', ac: '학업', mx: '종합' }
 const SCH_PL = { mn: 15, st: 5, cs: [15, 20, 25, 30], up: 3.5, upT: { ag: 2.8, td: 3.1 }, lo: 0.8, mx: 1.2 };
 // SCH_BD 예산 항목 (v431 연구 · v432 연수 · 급식 · v433 홍보가 여기에 더해진다): n 이름 · L 단계 이름
 //   sj 장학금 규모 (SCH_SJ.m) · fc 한 해에 교실을 짓고 올리는 데 쓸 수 있는 돈 (만 원 — 쓴 만큼만 나간다) · op 운영비의 배수, opm 수업 배율 (갈수록 덜 — 돈만으로 앞서지 않게)
-//   rs 연구 예산 (만 원 — 한 해, 빠르기는 schrs.js RS.sp). v431
+//   rs 연구 예산 (만 원 — 한 해, 빠르기는 schrs.js RS.sp). v431 · tr 방학 연수 (한 해) · ml 급식 (학생 한 명) · mt 시설 관리 (교실 하나). v432 (schlf.js)
 const SCH_BD = {
   sj: { n: '장학금', L: ['없음', '낮음', '보통', '높음', '매우 높음'] },
   fc: { n: '시설', L: ['없음', '낮음', '보통', '높음', '매우 높음'], w: [0, 5000, 10000, 20000, 35000] },
   op: { n: '운영', L: ['최소', '절약', '보통', '넉넉', '최고'], w: [0.8, 0.9, 1, 1.12, 1.25], m: [0.94, 0.97, 1, 1.02, 1.035] },
   rs: { n: '연구', L: ['없음', '낮음', '보통', '높음', '매우 높음'], w: [0, 1500, 3000, 5500, 9000] },
+  tr: { n: '방학 연수', L: ['없음', '낮음', '보통', '높음', '매우 높음'], w: [0, 1000, 2000, 3500, 6000] },
+  ml: { n: '급식', L: ['최소', '절약', '보통', '좋음', '최고'], w: [35, 48, 60, 78, 100] },
+  mt: { n: '시설 관리', L: ['최소', '절약', '보통', '꼼꼼히', '최고'], w: [25, 60, 100, 150, 210] },
 };
 const SCH_BDO = Object.keys(SCH_BD);
 // SCH_BDP 깎일 확률: b 바탕 · lo · hi 끝 · hiT 성향마다 (단계 합이 보통을 넘을 때) · loT (아닐 때) · fm 명성 1점 · rl 사이 (끝에서 끝까지의 반) · w 형편이 빠듯하거나 예상 적자 · r 넉넉 · u 두 단계 넘게 늘림
 //   cut 성향마다 먼저 깎는 항목
 const SCH_BDP = {
   b: 0.1, lo: 0.05, hi: 0.25, hiT: { lo: 0.05, sf: 0.03, st: 0.02, lg: -0.01, tr: -0.02, ql: -0.02, ag: -0.03 }, loT: { lo: -0.02, sf: -0.02 }, fm: 0.01, rl: 0.05, w: 0.04, r: -0.02, u: 0.02,
-  cut: { lo: ['fc', 'rs', 'sj', 'op'], sf: ['fc', 'op', 'rs', 'sj'], st: ['rs', 'op', 'sj', 'fc'], ag: ['sj', 'op', 'fc', 'rs'], ql: ['sj', 'fc', 'op', 'rs'], tr: ['fc', 'op', 'sj', 'rs'], td: ['fc', 'rs', 'op', 'sj'], lg: ['sj', 'fc', 'op', 'rs'] },
+  cut: { lo: ['fc', 'rs', 'ml', 'tr', 'sj', 'mt', 'op'], sf: ['fc', 'op', 'rs', 'sj', 'tr', 'ml', 'mt'], st: ['mt', 'tr', 'rs', 'ml', 'op', 'sj', 'fc'], ag: ['mt', 'sj', 'op', 'ml', 'tr', 'fc', 'rs'], ql: ['sj', 'ml', 'fc', 'op', 'rs', 'tr', 'mt'], tr: ['fc', 'mt', 'op', 'ml', 'sj', 'rs', 'tr'], td: ['mt', 'fc', 'rs', 'op', 'tr', 'sj', 'ml'], lg: ['sj', 'op', 'ml', 'fc', 'mt', 'rs', 'tr'] },
 };
 // SCH_RL 사이: s 처음 · sm 성향이 같으면 · fm [명성 1점, 아래, 위] · br 바닥남 · ow 법인 돈으로 메움 · ok 그 밖 · y 승인 · n 깎임 · bk 한 해에 가운데로 돌아가는 몫 · rc [추천을 받아들임, 뒤집힘] · re 연임 · f 추천이 뒤집힐 확률에
 const SCH_RL = { s: 50, sm: 60, fm: [1.5, -8, 6], br: -8, ow: -4, ok: 2, y: 1, n: -3, bk: 0.05, rc: [1, -3], re: 3, f: 0.04, w: [25, 45, 65, 85], n5: ['서먹함', '거리감', '보통', '두터움', '탄탄함'] };
-// SCH_PLT 세계 교장의 성향마다: sr 선발 규정의 무게 [실력, 재능, 학업, 종합] · cs 한 반 인원의 무게 [15, 20, 25, 30] · b 예산안의 바탕 [장학금, 시설, 운영, 연구] · k 학교 돈을 쌓아 두는 배수의 이만큼은 남기고 짓는다 · t 바라는 교실 수준 (등급에 더함) · c 일반 교실을 더 짓는가 · h 자기 아트홀을 바라는가
+// SCH_PLT 세계 교장의 성향마다: sr 선발 규정의 무게 [실력, 재능, 학업, 종합] · cs 한 반 인원의 무게 [15, 20, 25, 30] · b 예산안의 바탕 [장학금, 시설, 운영, 연구, 연수, 급식, 시설 관리] · k 학교 돈을 쌓아 두는 배수의 이만큼은 남기고 짓는다 · t 바라는 교실 수준 (등급에 더함) · c 일반 교실을 더 짓는가 · h 자기 아트홀을 바라는가
 const SCH_PLT = {
-  tr: { sr: [0.8, 3, 0.5, 1.5], cs: [1.5, 3, 1.5, 0.4], b: [3, 2, 2, 3], k: 0.7, t: 0, c: 1, h: 1 }, st: { sr: [3.2, 0.6, 0.4, 1.2], cs: [0.6, 2.2, 2.2, 0.8], b: [3, 3, 2, 2], k: 0.6, t: 0, c: 0, h: 1 },
-  lo: { sr: [1.2, 0.8, 1.5, 2.5], cs: [0.2, 0.6, 2.2, 3.5], b: [1, 1, 1, 1], k: 0.85, t: -1, c: 0, h: 0 }, ag: { sr: [2.2, 1.8, 0.4, 1], cs: [0.6, 2, 2.5, 1], b: [3, 3, 3, 3], k: 0.5, t: 1, c: 1, h: 1 },
-  ql: { sr: [2.5, 1.2, 1, 2], cs: [3.2, 2.8, 0.6, 0.2], b: [2, 3, 3, 3], k: 0.6, t: 1, c: 1, h: 1 }, td: { sr: [2, 2.2, 0.5, 1.2], cs: [0.8, 2.2, 2.2, 0.8], b: [3, 2, 2, 2], k: 0.6, t: 0, c: 0, h: 0 },
-  sf: { sr: [1, 0.8, 1.8, 3], cs: [0.5, 1.5, 2.5, 1.5], b: [2, 1, 2, 2], k: 0.85, t: 0, c: 0, h: 0 }, lg: { sr: [1, 1.5, 2.5, 2.2], cs: [1, 2.5, 2, 0.5], b: [2, 2, 3, 3], k: 0.7, t: 0, c: 0, h: 0 },
+  tr: { sr: [0.8, 3, 0.5, 1.5], cs: [1.5, 3, 1.5, 0.4], b: [3, 2, 2, 3, 3, 3, 2], k: 0.7, t: 0, c: 1, h: 1 }, st: { sr: [3.2, 0.6, 0.4, 1.2], cs: [0.6, 2.2, 2.2, 0.8], b: [3, 3, 2, 2, 2, 2, 2], k: 0.6, t: 0, c: 0, h: 1 },
+  lo: { sr: [1.2, 0.8, 1.5, 2.5], cs: [0.2, 0.6, 2.2, 3.5], b: [1, 1, 1, 1, 1, 1, 1], k: 0.85, t: -1, c: 0, h: 0 }, ag: { sr: [2.2, 1.8, 0.4, 1], cs: [0.6, 2, 2.5, 1], b: [3, 3, 3, 3, 3, 3, 2], k: 0.5, t: 1, c: 1, h: 1 },
+  ql: { sr: [2.5, 1.2, 1, 2], cs: [3.2, 2.8, 0.6, 0.2], b: [2, 3, 3, 3, 3, 2, 3], k: 0.6, t: 1, c: 1, h: 1 }, td: { sr: [2, 2.2, 0.5, 1.2], cs: [0.8, 2.2, 2.2, 0.8], b: [3, 2, 2, 2, 2, 3, 1], k: 0.6, t: 0, c: 0, h: 0 },
+  sf: { sr: [1, 0.8, 1.8, 3], cs: [0.5, 1.5, 2.5, 1.5], b: [2, 1, 2, 2, 2, 2, 3], k: 0.85, t: 0, c: 0, h: 0 }, lg: { sr: [1, 1.5, 2.5, 2.2], cs: [1, 2.5, 2, 0.5], b: [2, 2, 3, 3, 4, 3, 3], k: 0.7, t: 0, c: 0, h: 0 },
 };
 //   학교 종류마다 선발 규정의 무게에 곱한다 · 상위는 실력, 하위는 재능 쪽으로 srt배
 const SCH_PLY = { mus: [1.2, 1.2, 0.25, 1], act: [1.2, 1.2, 0.25, 1], brd: [1.1, 1.1, 0.45, 1.1], ani: [1.1, 1.1, 0.45, 1.1], com: [0.8, 0.5, 2.5, 1.2], fl: [0.7, 0.4, 3.5, 1] }, SCH_SRT = 1.35;
@@ -121,12 +124,13 @@ function schTnA(sc) { return schTKs(sc).reduce((a, k) => a + ttTN(sc, k), 0); }
 // ── 예산 ──
 //   나중에 는 항목 (v431부터)은 하던 저장에 없으면 보통으로
 function schBd(sc) { const b = sc.bd || { sj: sc.sj != null ? sc.sj : SCH_SJ.hi.includes(sc.id) ? 3 : 2 }; for (const k of SCH_BDO) if (b[k] == null) b[k] = 2; return b; }
-// 장학금 · 시설 · 운영 말고 다른 예산의 한 해 값 (연구 · 프로그램). n 학생 수
-function schEt(sc, b, n) { return SCH_BD.rs.w[sc.br ? 0 : b.rs] + schPgCost(sc, n); }
+// 장학금 · 시설 · 운영 말고 다른 예산의 한 해 값 (연구와 프로그램 · v432 방학 연수 · 급식 · 시설 관리). n 학생 수
+function schBdWon(sc, k, i, n) { const w = SCH_BD[k].w[i]; return k === 'ml' ? w * n : k === 'mt' ? w * (sc.rm || []).length : w; }
+function schEt(sc, b, n) { const c = sc.br ? schBdBr(b) : b; return Math.round(['rs', 'tr', 'ml', 'mt'].reduce((a, k) => a + schBdWon(sc, k, c[k], n), schPgCost(sc, n))); }
 function schBn(sc) { return Object.assign({}, schBd(sc), sc.bn); }
-// 바닥난 학교의 한도: 장학금 1까지 · 시설 0 · 운영 1까지 · 연구 0
-function schBdBr(b) { return Object.assign({}, b, { sj: Math.min(1, b.sj), fc: 0, op: Math.min(1, b.op), rs: 0 }); }
-function schBdMx(sc, k) { return sc.br ? { sj: 1, fc: 0, op: 1, rs: 0 }[k] : 4; }
+// 바닥난 학교의 한도: 장학금 · 운영 · 급식 · 시설 관리 1까지 · 시설 · 연구 · 연수 0
+function schBdBr(b) { return Object.assign({}, b, { sj: Math.min(1, b.sj), fc: 0, op: Math.min(1, b.op), rs: 0, tr: 0, ml: Math.min(1, b.ml), mt: Math.min(1, b.mt) }); }
+function schBdMx(sc, k) { return sc.br ? { sj: 1, fc: 0, op: 1, rs: 0, tr: 0, ml: 1, mt: 1 }[k] : 4; }
 // 올해 시설 예산 가운데 남은 돈
 function schFcCap(sc) { return sc.br ? 0 : SCH_BD.fc.w[schBd(sc).fc]; }
 function schFcLeft(sc) { return Math.max(0, schFcCap(sc) - (sc.rc || 0)); }
@@ -137,11 +141,11 @@ function schBdCut(s, sc, b, q) {
   const L = [['td', (hi ? P.hiT : P.loT)[td] || 0], ['fm', -dm * P.fm], ['rl', -(schRl(s, sc) - 50) / 50 * P.rl], ['w', !w || neg ? P.w : w === 2 ? P.r : 0], ['u', schBdSum(b) - schBdSum(schBd(sc)) > 2 ? P.u : 0]], top = L.slice().sort((x, z) => z[1] - x[1])[0];
   return { p: SCH_BDO.some(k => b[k] > 0) ? U.clamp(L.reduce((a, e) => a + e[1], P.b), P.lo, P.hi) : 0, why: top[1] > 0.005 ? top[0] : '' };
 }
-// 세계 교장의 예산안: 성향의 바탕 ± 형편, 예상이 적자면 장학금 · 연구 · 운영 가운데 높은 쪽부터 (같으면 앞의 것부터) 한 단계씩 낮춘다
+// 세계 교장의 예산안: 성향의 바탕 ± 형편, 예상이 적자면 시설 말고 다른 항목 가운데 높은 쪽부터 (같으면 앞의 것부터) 한 단계씩 낮춘다
 function schBdAuto(s, sc, q) {
   const td = schTdP(s, sc), T = SCH_PLT[td]; if (!T) return schBd(sc); const w = schMoW(sc), b = {}; SCH_BDO.forEach((k, i) => { b[k] = U.clamp((T.b[i] != null ? T.b[i] : 2) + (!w ? -1 : 0), 0, 4); });
   if (w === 2 && T.b[1] >= 2) b.fc = Math.min(4, b.fc + 1);
-  const K = ['sj', 'rs', 'op']; for (let i = 0; i < 9 && K.some(k => b[k]) && schPj(s, sc, q, { bd: b }).net < 0; i++) b[K.reduce((a, k) => b[k] > b[a] ? k : a)]--; return b;
+  const K = ['sj', 'rs', 'tr', 'op', 'ml', 'mt']; for (let i = 0; i < 18 && K.some(k => b[k]) && schPj(s, sc, q, { bd: b }).net < 0; i++) b[K.reduce((a, k) => b[k] > b[a] ? k : a)]--; return b;
 }
 // 2월 (학교 돈을 셈한 뒤 — 못 했으면 다음 달): 이사장이 다음 학년도 예산을 정한다. 사이도 이때 한 번 움직인다
 function schBdY(s, y) {
@@ -173,6 +177,8 @@ function schRmAutoY(s, y) {
     const K = SCH_MO.td[schOwTd(s, sc)] || SCH_MO.td0, q = N[sc.id] || [0, 0, 0], net = schPj(s, sc, q, { qy: y - 1 }).net; let left = Math.min(schFcLeft(sc), sc.mo[0] - sc.mo[2] * K[1] * T.k), dup = 0, n = (td === 'ag' || td === 'ql') && schMoW(sc) === 2 ? 3 : 2;
     const up = (k, l) => SCH_RM[k].k * (SCH_RMC.k[l] - (l > 1 ? SCH_RMC.k[l - 1] : 0)), can = (k, l, c) => schRmWon(k, l) * (c || 1) <= left && net - dup - up(k, l) * (c || 1) >= 0, pay = (k, l, c) => { const w = schRmWon(k, l) * (c || 1); schRmPay(sc, w); left -= w; dup += up(k, l) * (c || 1); n--; };
     const add = (k, c) => { if (!n || !can(k, 1, c)) return false; for (let i = 0; i < (c || 1); i++) schRmAdd(s, sc, k); pay(k, 1, c); return true; }, upg = i => { const e = sc.rm[i], l = e[1] + 1; if (!n || l > 3 || !can(e[0], l)) return false; schRmUp(s, sc, i); pay(e[0], l); return true; };
+    //   v432: 많이 닳은 교실부터 고친다 (건수에는 넣지 않는다 — schlf.js)
+    sc.rm.map((e, i) => [e[2] || 0, i]).filter(x => x[0] >= WR.au).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { const w = schRmRepW(sc.rm[i]); if (w <= left && !schRmRep(s, sc, i)) left -= w; });
     //   ① 교무실 자리 ② 일반 교실로 밀린 실습 ③ 자기 아트홀 ④ 일반 교실 세 칸 (한 학년에 한 반) ⑤ 수준
     const of = sc.rm.findIndex(e => e[0] === 'of'); if (schTnA(sc) > schOfCap(sc)) upg(of);
     const F = {}, r = ttR(s, sc); r.C.forEach(c => r.rv[c.i].forEach((v, t) => { if (v && v[3]) { const k = r.cg[c.i][t].o.x[3]; F[k] = (F[k] || 0) + 1; } })); const bad = Object.keys(F).filter(k => k !== 'ah' && SCH_RM[k] && F[k] >= 4).sort((a, b) => F[b] - F[a] || (a < b ? -1 : 1))[0]; if (bad) add(bad);
@@ -185,10 +191,10 @@ function schRmAutoY(s, y) {
 // ── 2월 예산 승인 창 (플레이어 교장) ──
 const SCH_BDW = { td: '비용 부담이 크다고 했다', fm: '지난 한 해 학교 명성이 떨어진 것을 걱정했다', rl: '최근 학교 운영을 두고 의견이 갈렸다', w: '학교 돈이 빠듯하다고 했다', u: '한 해에 너무 많이 늘린다고 했다' };
 function schBdLv(k, i) { return SCH_BD[k].L[i]; }
-function schBdW(k, i) { return k === 'fc' ? ` · ${spWon(SCH_BD.fc.w[i])}까지` : k === 'rs' && i ? ` · ${spWon(SCH_BD.rs.w[i])}` : ''; }
+function schBdW(k, i, sc, n) { return k === 'fc' ? ` · ${spWon(SCH_BD.fc.w[i])}까지` : (k === 'rs' || k === 'tr') && i || sc && (k === 'ml' || k === 'mt') ? ` · ${spWon(schBdWon(sc, k, i, n))}` : ''; }
 E({
   id: 'sc_bd', cat: '학교', tag: 'career', card: 'cbp-card', keepPop: true, title: (s, d) => `${d.y}학년도 예산`, cond: s => tcPrMe(s) && !s.army,
   text: (s, d) => { const sc = tcMySc(s), O = tcOwN(s, sc); return d.why === 'br' ? `학교 돈이 바닥나 예산을 줄였다. 시설에는 쓸 수 없다.` : d.cut ? `${josa(O, '이가')} ${SCH_BD[d.cut].n} 예산을 한 단계 깎았다.${SCH_BDW[d.why] ? ` ${SCH_BDW[d.why]}.` : ''}` : `${josa(O, '이가')} 예산안을 그대로 승인했다.`; },
-  html: (s, d) => { const sc = tcMySc(s), v = schRl(s, sc); return `<div class="m-text">${U.esc(EVENTS.sc_bd.text(s, d))}</div><div class="cbp-who"><span>명성 <b>${Math.round(d.f[0])} → ${Math.round(d.f[1])}</b></span><span>학교 돈 <b>${spWon(sc.mo[0])}</b> · ${SCH_MOW[schMoW(sc)]}</span><span>이사장과의 사이 <b>${Math.round(v)}</b> · ${schRlN(v)}</span></div><table class="hsa-t"><tr><th>항목</th><th>지난해</th><th>예산안</th><th>승인</th></tr>${SCH_BDO.map(k => `<tr><td><b>${SCH_BD[k].n}</b></td><td>${schBdLv(k, d.was[k])}</td><td>${schBdLv(k, d.ask[k])}</td><td class="${d.b[k] < d.ask[k] ? 'b' : ''}"><b>${schBdLv(k, d.b[k])}</b>${schBdW(k, d.b[k])}</td></tr>`).join('')}</table>`; },
+  html: (s, d) => { const sc = tcMySc(s), v = schRl(s, sc); return `<div class="m-text">${U.esc(EVENTS.sc_bd.text(s, d))}</div><div class="cbp-who"><span>명성 <b>${Math.round(d.f[0])} → ${Math.round(d.f[1])}</b></span><span>학교 돈 <b>${spWon(sc.mo[0])}</b> · ${SCH_MOW[schMoW(sc)]}</span><span>이사장과의 사이 <b>${Math.round(v)}</b> · ${schRlN(v)}</span></div><table class="hsa-t"><tr><th>항목</th><th>지난해</th><th>예산안</th><th>승인</th></tr>${SCH_BDO.map(k => `<tr><td><b>${SCH_BD[k].n}</b></td><td>${schBdLv(k, d.was[k])}</td><td>${schBdLv(k, d.ask[k])}</td><td class="${d.b[k] < d.ask[k] ? 'b' : ''}"><b>${schBdLv(k, d.b[k])}</b>${schBdW(k, d.b[k], tcMySc(s), spQ(s, tcMySc(s))[0])}</td></tr>`).join('')}</table>`; },
   ch: () => [{ t: '확인', f: s => { const sc = tcMySc(s); return `${sc.n} 예산: ${SCH_BDO.map(k => `${SCH_BD[k].n} ${schBdLv(k, schBd(sc)[k])}`).join(' · ')}.`; } }],
 });

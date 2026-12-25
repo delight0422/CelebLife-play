@@ -11,7 +11,7 @@
 //   td 성향마다 [운용 수익에서 학교에 넣는 몫, 학교 돈을 쌓아 두는 배수 — 넘는 돈은 시설 보수에 (교실을 올리는 것은 v428부터)]
 //   지원금을 월급의 몫으로 둔 까닭: 선생님이 나이 들수록 호봉이 올라 월급만 40%쯤 움직인다 — 학생 수로만 받으면 학생이 그대로여도 적자가 났다 (v422 세계 60년 × 3을 재어 성향 여덟 가지 × 200년에서 바닥나는 학교가 없게). 다시 맞추기는 v437 앞 · 14-11. v426: 시간표에 필요한 선생님이 353 → 560명쯤이 되어 학비 있는 학교의 몫을 0.65 → 0.78, 처음 법인 돈을 한 해 지출이 는 만큼 (20 · 40 · 80억 → 25.5 · 53 · 100억 — 그대로 두고 형편 문턱만 낮추면 법인 돈이 cap까지 쌓이는 동안 모두 '넉넉함'이 됐다)
 const SCH_MO = {
-  fee: [0, 500, 520, 560], gv: [15000, 0.78, 1, 260], op: [7000, 120] /* v431: 연구 예산 '보통' 3,000만 원을 여기서 나눴다 (schpl.js) */,
+  fee: [0, 500, 520, 560], gv: [15000, 0.78, 1, 260], op: [3500, 60] /* v431 · v432: 연구 · 방학 연수 · 급식 · 시설 관리를 여기서 나눴다 (schpl.js SCH_BD — v430까지 10000 + 120명분) */,
   fd: [0, 255000, 530000, 1000000] /* v426: 선생님이 는 만큼 (한 해 지출 1.25~1.32배) */, s0: 0.6, r: 0.03, cap: 4, ok: 0.1, yr: 20, w: [3.4, 5.2],
   td: { tr: [0.8, 1], st: [0.9, 0.6], lo: [0.5, 1.6], ag: [1, 0.4], ql: [0.9, 0.6], td: [0.9, 0.5], sf: [0.6, 1.5], lg: [0.8, 1] }, td0: [0.8, 1],
 };
@@ -67,7 +67,7 @@ function schMoSc(s, sc, y, q) {
   m[1] += ret - tr; m[0] += o.inc + tr - o.ex; m[2] = o.ex;
   //   남는 돈은 시설 보수에 · 모자라면 법인 돈으로 메운다
   //   v427: 플레이어가 교장이면 저절로 고치지 않는다 (탭에서 직접 — schrm.js schRmPay). 한 해 동안 쓴 돈 (rc)은 장부의 시설 보수 칸에
-  const my = !!sc.pr && sc.pr[0] === s.me, rp = my ? 0 : Math.max(0, R(m[0] - o.ex * K[1])), rc = sc.rc || 0; m[0] -= rp; delete sc.rc;
+  const my = !!sc.pr && sc.pr[0] === s.me, rp = my ? 0 : Math.max(0, R(m[0] - o.ex * K[1])), rc = sc.rc || 0; m[0] -= rp; delete sc.rc; if (rp && sc.rm) schRmCare(sc, rp); /* v432 */
   let ow = 0; if (m[0] < 0 && m[1] > 0) { const d = ow = Math.min(m[1], -m[0]); m[1] -= d; m[0] += d; put += d; }
   if (m[0] < 0) { if (!sc.br) schOpNews(s, sc, '재정이 바닥났다. 새 학년부터 선생님을 다 뽑지 못하고 장학금이 준다.'); sc.br = 1; } else if (sc.br && m[0] + m[1] >= o.ex * T.ok) { delete sc.br; schOpNews(s, sc, '재정이 나아졌다. 장학금과 선생님 채용이 제자리로 돌아온다.'); }
   (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1], ow, o.et]); // v428: ow 적자를 메운 법인 돈 · v431: et 연구 · 프로그램
@@ -161,6 +161,6 @@ function schOpEnsure(s) {
   const Q = Object.values(s.w.S).filter(sc => !sc.rm); for (const sc of Q) { sc.rm = schRmStart(sc); delete sc.fc; } if (Q.length) schHlY(s);
   //   v426: 하던 저장의 교육 방침 · 시간표에 필요한 선생님 · 반마다 학과 (schtt.js)
   if (s.w.tcv && Object.values(s.w.S).some(sc => !sc.ep)) npcSeeded(`${s.w.id}:stt0`, () => { for (const sc of Object.values(s.w.S)) delete sc.df; ttYear(s); ttFill(s); ttHeads(s); ttCk(s); });
-  if (!s.w.sf || !s.w.tcv) return; schStEnsure(s); /* v429 */ const L = Object.values(s.w.S).filter(sc => !sc.mo || !sc.ow); if (!L.length) return;
+  if (!s.w.sf || !s.w.tcv) return; schStEnsure(s); /* v429 */ schLfEnsure(s); /* v432 */ const L = Object.values(s.w.S).filter(sc => !sc.mo || !sc.ow); if (!L.length) return;
   npcSeeded(`${s.w.id}:sow0:${s.t}`, () => { const N = schMoStu(s, schYr(s)); for (const sc of L) { if (!sc.ow) { if (sc.mo) schOwNext(s, sc, calY(s)); else schOwFirst(s, sc); } if (!sc.mo) schMoStart(s, sc, N); } });
 }

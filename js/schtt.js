@@ -276,7 +276,7 @@ function ttCtD(sc, did, kind) { return !TT.on ? 0 : (kind === 2 ? ttCtH(sc, did,
 // 그 학과에서 배우는 특기 k의 [배율, 상한] (school.js schLm). 학과 특기가 아닌데 그 학교에 그 특기 선생님이 없으면 (무용과 매체의 편집 등 — 다른 과목 선생님이 가르친다) 배율 1 · 가장 낮은 상한
 //   v428: e 입학한 해 — 그 학년의 반 크기 (schpl.js schMcE)
 //   v431: 과정 단계의 한계와 프로그램 · 새 수업 자료의 배율 (schrs.js). me 플레이어 학생 (방학 집중 캠프를 1월 · 8월에)
-function ttLm(s, sc, d, k, e, me) { const o = schLm(s, sc, k); if (!(o[1] || d.k.includes(k))) return [1, SCH_LS.xr[0]]; const w = (e != null && o[1] ? schMcE(s, sc, e) : 1) * schRsM(s, sc, d, e, me), c = schRsCap(sc, d, k); return w === 1 && o[1] <= c ? o : [o[0] * w, Math.min(o[1], c)]; }
+function ttLm(s, sc, d, k, e, me) { const o = schLm(s, sc, k); if (!(o[1] || d.k.includes(k))) return [1, SCH_LS.xr[0]]; const w = (e != null && o[1] ? schMcE(s, sc, e) : 1) * schRsM(s, sc, d, e, me) * schStuM(sc) /* v432: 학생 만족도 */, c = schRsCap(sc, d, k); return w === 1 && o[1] <= c ? o : [o[0] * w, Math.min(o[1], c)]; }
 // 스스로 연습하는 특기가 학교 수업을 받는 몫: 학과 특기 1 · 과목에 들어 있는 다른 특기는 그 시간만큼 · 없으면 0
 function ttOwnW(d, k) { return d.k.includes(k) ? 1 : ttKs(d).includes(k) ? ttShare(d, k) : 0; }
 // 수업으로 새로 배우지 않는 특기: 가수 · 버츄얼 · 배우 지망생의 연습 목록에 드는 것 (밴드의 작곡은 있기만 해도 곡을 쓰는 밴드가 된다 — npc.js tpBandK)

@@ -202,12 +202,13 @@ function schMonth(s) {
   if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용 시험을 건너뛴다', e); } } // v410 (teacher.js — 결과 창 tc_ex_res가 먼저 뜨면 거기서)
   //   v426: 앞 학기의 수업 양을 적어 둔다 (2월 · 8월 — schtt.js. 9월의 2학기 시간표는 game.js tick의 맨 앞에서)
   try { if (m === 1 || m === 7) { ttSnap(s); schRsEnd(s); /* v431: 연구가 쌓인다 */ } } catch (e) { console.warn('[학교] 학기 시간표를 건너뛴다', e); }
+  if ((m === 0 || m === 7) && s.w.tcv) { try { schSmRun(s); } catch (e) { console.warn('[학교] 방학 연수를 건너뛴다', e); } } // v432 (schlf.js)
   if (m === 6 || m === 11) { try { schExam(s); tcNewsEx(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
   if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); tcNewsSh(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
   if (m === 1 && s.w.tcv) { try { tcFamY(s); tcEval(s); tcNewsEv(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에
   if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; if (m === 1) { tcNewsGr(s); tcGradMe(s); } } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; if (m === 1) tcScoutMe(s); } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
-  if ((m === 1 || m === 2) && s.w.fy === y && s.w.my !== y) { try { schMoY(s); s.w.my = y; } catch (e) { console.warn('[학교] 학교 돈 셈을 다음 달로 미룬다', e); } } // v423 (schop.js — 지난 학년도)
+  if ((m === 1 || m === 2) && s.w.fy === y && s.w.my !== y) { try { schLfY(s); /* v432: 지난 학년도 (schlf.js) */ schMoY(s); s.w.my = y; } catch (e) { console.warn('[학교] 학교 돈 셈을 다음 달로 미룬다', e); } } // v423 (schop.js — 지난 학년도)
   if ((m === 1 || m === 2) && s.w.my === y && s.w.bdy !== y) { try { schBdY(s, y); s.w.bdy = y; } catch (e) { console.warn('[학교] 예산을 다음 달로 미룬다', e); } } // v428 (schpl.js)
   if ((m === 1 || m === 2) && s.w.bdy === y && s.w.sty !== y) { try { schStY(s, y); s.w.sty = y; } catch (e) { console.warn('[학교] 교사 만족도 · 채용을 다음 달로 미룬다', e); } } // v429 (schst.js)
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
@@ -320,7 +321,7 @@ function schOpts(s, r, D) {
       const sc = s.w.S[id];
       if (sc.ty !== ty || !schDpOn(sc, did)) continue;
       const S = schScore(s, r, sc, d);
-      O.push({ sc, d, k: id + '.' + did, S, a: sc.fm + (D.length - i) * SCH_IN.pr + (top && sc.ft.includes(top) ? 4 : 0) + (sc.fd === did ? 3 : 0) + schSjA(r, sc, did, S) + U.normal(0, SCH_IN.nz2) });
+      O.push({ sc, d, k: id + '.' + did, S, a: sc.fm + (D.length - i) * SCH_IN.pr + (top && sc.ft.includes(top) ? 4 : 0) + (sc.fd === did ? 3 : 0) + schSjA(r, sc, did, S) + schStuA(sc) /* v432: 학생 만족도 */ + U.normal(0, SCH_IN.nz2) });
     }
   });
   return O;
@@ -1372,7 +1373,7 @@ function panel_hsapp() {
       const T = schTeachers(s, sel), tv = [];
       for (const k in T) for (const x of T[k]) tv.push(tpTeach(x, k));
       const ta = tv.length ? tv.reduce((p, q) => p + q, 0) / tv.length : 0, ad = sel.ad || {};
-      const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', schFcT(sel)], ['한 반', `${schAvN(sel)}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]]];
+      const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', schFcT(sel)], ['한 반', `${schAvN(sel)}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]], ['학생 만족도', schStuW(schStu(s, sel))]]; // v432 (schlf.js)
       if (meSchUp(s, sel)) chips.push(['학비', '형편 밖']); // v355: 설명 글은 백과사전에만
       const rows = schDpL(sel).map(d => {
         const x = meSchP(s, sel, d, r), q = ad[d.id], st = schSeats(sel, d), i = wi(sel.id, d.id);
@@ -1485,6 +1486,7 @@ function panel_school() {
     + meSchRow('졸업', `${h[2] + 3}년 2월`)
     + meSchRow('시설', U.esc(schFcT(sc))) // v425 (schrm.js)
     + meSchRow('교육 방침', `${TT_EP[ttEp(sc)]} <button type="button" class="btn sm ghost" data-ttopen="${sc.id}">시간표 보기</button>`) // v426 (schtt.js)
+    + meSchRow('학생 만족도', schStuW(schStu(s, sc))) // v432 (schlf.js)
     + (sc.rs ? meSchRow('과정', schLvN(sc, D.d.id)) + (schPgTxt(sc) ? meSchRow('프로그램', U.esc(schPgTxt(sc))) : '') + (sc.rs.gl && schPgOn(sc, 'gl') ? meSchRow('이번 학기 특강', U.esc(schGlN(s, sc.rs.gl[0]))) : '') : '') // v431 (schrs.js)
     + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => { const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }).filter(Boolean).join(' · ') || '없음')) : '') // v355
     + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다')
