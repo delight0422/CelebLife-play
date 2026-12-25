@@ -39,7 +39,7 @@ function schLfB(sc) { const b = schBd(sc); return sc.br ? schBdBr(b, sc) : b; }
 function schRmVal(e) { const R = SCH_RM[e[0]]; return (R.c || R.u[0]) + (e[1] > 1 ? R.u[0] : 0) + (e[1] > 2 ? R.u[1] : 0); }
 function schRmRepW(e) { return Math.max(30, Math.round(schRmVal(e) * WR.r * (e[2] || 0) / 1000) * 10); }
 function schRmOld(e) { return (e[2] || 0) >= WR.old; }
-function schRmRep(s, sc, i) { const e = sc.rm[i]; if (!e || (e[2] || 0) < WR.r0) return '고칠 것이 없다'; const w = schRmRepW(e), y = schRmWhy(sc, w); if (y) return y; schRmPay(sc, w); e.length = 2; schRmNew(s); return ''; }
+function schRmRep(s, sc, i) { const e = sc.rm[i]; if (!e || (e[2] || 0) < WR.r0) return '고칠 것이 없다'; const w = schRmRepW(e), y = schRmWhy(sc, w, 1); if (y) return y; schRmPay(sc, w); e.length = 2; schRmNew(s); return ''; }
 // 세계 학교가 남는 돈으로 하는 시설 보수 (schop.js rp — 만 원): 많이 닳은 (ca) 교실만
 function schRmCare(sc, w) { const ok = e => (e[2] || 0) > WR.ca, n = sc.rm.reduce((a, e) => a + (ok(e) ? schRmVal(e) * WR.r * e[2] / 100 : 0), 0); if (!n || w <= 0) return; const q = 1 - Math.min(1, w / n); for (const e of sc.rm) if (ok(e)) { const v = Math.round(e[2] * q); if (v) e[2] = v; else e.length = 2; } }
 // 2월 (졸업 · 명성 뒤, 학교 돈을 셈하기 앞 — 지난 학년도의 예산으로. 급히 고친 값이 지난 학년도 장부에 들어간다)

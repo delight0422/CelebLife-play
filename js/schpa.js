@@ -24,7 +24,7 @@ function schPaApp(s, y, sc) {
 function schPaSeed(s, y, ty) { return `${s.w.id}:schpa:${y}:${ty}`; }
 // 1월 짝짓기 앞 (내 회사의 신청 뒤): 심사할 것이 있으면 창을 띄운다 (참 — 짝짓기는 창을 마친 뒤 schPaFinY)
 function schPaPrAsk(s, y) {
-  if (hasQ(s, 'sc_pa_pr')) return true; if (s.w.paPr && s.w.paPr.y === y) return false; const sc = schPaPrSc(s); if (!sc) return false;
+  if (hasQ(s, 'sc_pa_pr')) return true; if (s.w.paPr && s.w.paPr.y === y) return false; const sc = schPaPrSc(s); if (!sc || sc.cls) return false;
   const p = schPaApp(s, y, sc); if (p.room <= 0 || !p.L.length) return false; queueEv(s, 'sc_pa_pr', 0, { y, id: sc.id, L: p.L, room: p.room, out: p.out }, true); return true;
 }
 // 그해 짝짓기를 한 번 (신청 · 심사를 모두 마친 뒤)
@@ -87,7 +87,7 @@ function schCastRun(s, K, P, F) {
   if (typeof schPaMe === 'function') for (const M of schPaMe(s)) if (M.f === 'music' && !schPaDirK(M)) A.push({ k: M.k, t: coTier(M.t, M.f), M });
   npcSeeded(`${s.w.id}:sca:${s.t}:${K.length ? K[0][2] : 0}`, () => {
     for (const [id, W] of G) {
-      const r = T.get(id), sc = schCur(s, r, 0), room = c => c.M ? coTrFree(s, c.M.t, c.M.f) > 0 : tpSeats(s, c.a) - (H[c.a.id + '.' + r.g] || 0) > 0; let w = null, how = W[0][1];
+      const r = T.get(id), sc = schCur(s, r, 0) || (r.hs && schYr(s) - r.hs[2] < 3 ? schRec(s, r.hs[0]) : null) /* v437: 이달에 문을 닫은 학교의 졸업생 */, room = c => c.M ? coTrFree(s, c.M.t, c.M.f) > 0 : tpSeats(s, c.a) - (H[c.a.id + '.' + r.g] || 0) > 0; let w = null, how = W[0][1];
       for (const [why, h] of W) { for (const c of U.shuffle(A.slice()).sort((p, q) => q.t - p.t)) { if (!room(c) || !U.chance(schCsP(sc, why, h, c.t, !!sc && (sc.pa || []).includes(c.k)))) continue; if (c.t === 1 && !U.chance(SCH_CS.ac)) continue; w = c; how = h; break; } if (w) break; }
       const me1 = Object.keys(out).filter(k => P[k].includes(id) && sc && F && F[k] && F[k][id] && F[k][id][0] === sc.id).map(k => ({ k, M: schPaMeOf(s, k) })).filter(c => c.M && schPaDirK(c.M) && !s.army && coTrFree(s, c.M.t, c.M.f) > 0);
       if (me1.length) { const C = me1.concat(w || []); if (C.length > 1) w = U.wpick(C, c => schAudW(s, c.k).w); else w = schAudW(s, C[0].k).t > 1 || U.chance(SCH_CS.ac) ? C[0] : null; if (w && w.M && schPaDirK(w.M)) how = F[w.k][id][1]; }
@@ -113,7 +113,7 @@ E({
   tbl(s, d) {
     const o = schCastPk(s, d); if (!o) return { cols: [], rows: [] }; const ys = schYr(s), v = o.V, ks = ['vocal', 'rap', 'dance', 'variety'];
     return { cols: [['n', '이름'], ['g', '성별'], ['a', '나이'], ['sc', '학교'], ['gr', '학년'], ['wy', '계기']].concat(ks.map(k => [k, SKILLS[k].n, 1]), [['lk', '외모'], ['st', '스타성']]), sort: ['a', 1], cnt: { n: '선택', max: o.free, u: '명' }, rows: o.R.map(r => {
-      const x = schAudX(s, r), sc = s.w.S[o.c.f[d.k][r.id][0]], g = ys - r.hs[2] + 1, wy = schCastWy(s, o.c, r), c = { n: [x.name, x.name + soulTag(x)], g: [gNn(x), gNn(x)], a: [pAge(s, x), `${pAge(s, x)}세`], sc: [sc.n, sc.n], gr: [g, `${g}학년`], wy: [wy, wy], lk: coCellTal(x.tal.looks), st: coCellG(grade5(v, x.tal.star, 'pot')) };
+      const x = schAudX(s, r), sc = schRec(s, o.c.f[d.k][r.id][0]) || { n: '-' }, g = ys - r.hs[2] + 1, wy = schCastWy(s, o.c, r), c = { n: [x.name, x.name + soulTag(x)], g: [gNn(x), gNn(x)], a: [pAge(s, x), `${pAge(s, x)}세`], sc: [sc.n, sc.n], gr: [g, `${g}학년`], wy: [wy, wy], lk: coCellTal(x.tal.looks), st: coCellG(grade5(v, x.tal.star, 'pot')) };
       for (const k of ks) { const l = coCellLv(v, x, k, false); potPair(c, k, l[0], l[1], potTok(v, x, k, false, v.E < SCH_AU.unk)); } return { k: r.id, by: [o.by.n], cells: c };
     }) };
   },

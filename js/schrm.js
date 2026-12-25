@@ -102,7 +102,7 @@ function schOfCap(sc) { return SCH_RMC.of[schRmLv(sc, 'of') || 1]; }
 function tcOfFull(sc) { return schTCnt(sc) >= schOfCap(sc); }
 // 값 (만 원): l 1 짓기 · 2 · 3 그 수준으로 올리기 · 0 없애기
 function schRmWon(k, l) { const R = SCH_RM[k]; return !l ? Math.round(R.c * SCH_RMC.del) : l === 1 ? R.c : R.u[l - 2]; }
-function schRmWhy(sc, w) { return sc.br ? '학교 돈이 바닥났다' : schFcLeft(sc) < w ? '올해 시설 예산이 모자란다' : !sc.mo || sc.mo[0] < w ? '학교 돈이 모자란다' : ''; }
+function schRmWhy(sc, w, rp) { return sc.cls && !rp ? '문을 닫는 학교다' /* v437: 고치는 것만 */ : sc.br ? '학교 돈이 바닥났다' : schFcLeft(sc) < w ? '올해 시설 예산이 모자란다' : !sc.mo || sc.mo[0] < w ? '학교 돈이 모자란다' : ''; }
 function schRmPay(sc, w) { sc.mo[0] -= w; sc.rc = (sc.rc || 0) + w; }
 // op 'add' (x 종류) · 'up' · 'del' (x 자리) → 못 하면 까닭, 했으면 빈 글
 function schRmBuy(s, sc, op, x) {

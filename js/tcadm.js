@@ -231,8 +231,8 @@ E({
 });
 E({
   id: 'tc_pr_end', cat: '학교', title: '교장 임기 만료', tag: 'career', keepPop: true, cond: () => true,
-  text: (s, d) => `${s.w.S[d.sc].n} 교장 임기 ${d.n}년이 끝났다.${d.n >= TC.tm * 2 ? '' : ` ${josa(tcOwN(s, s.w.S[d.sc]), '은는')} 새 교장을 임명하기로 했다.`}\n\n${tcFmTx(d)}`,
-  ch: (s, d) => [{ t: '학교를 떠난다', f: s => `${s.w.S[d.sc].n} 교장에서 물러났다.` }],
+  text: (s, d) => `${schRec(s, d.sc).n} 교장 임기 ${d.n}년이 끝났다.${d.n >= TC.tm * 2 || !s.w.S[d.sc] ? '' : ` ${josa(tcOwN(s, s.w.S[d.sc]), '은는')} 새 교장을 임명하기로 했다.`}\n\n${tcFmTx(d)}`,
+  ch: (s, d) => [{ t: '학교를 떠난다', f: s => `${schRec(s, d.sc).n} 교장에서 물러났다.` }],
 });
 // 승진 추천 창: 빈 교감 (k 'vp')과 학과장 (학과 id)을 한 번에 — X [{ k, v 고른 사람 }]. 학과장은 이미 앉아 있고 (3월 셈이 비지 않게) 추천대로 다시 정한다. now: 탭에서 연 창
 function tcPrRecQ(s, sc, D, now) {

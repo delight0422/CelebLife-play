@@ -25,7 +25,7 @@ const SCH_OWP = {
 
 // ── 월급 ──
 // 세계 선생님의 호봉 · 월급 (플레이어와 같은 식 — tcHb · tcPay). 학교에서 물러난 사람은 마지막으로 가르치던 과목으로
-function schTK(s, r) { if (r.sck) return r.sck; const e = (r.th || []).filter(x => x.length >= 5 && x[2] !== '' && s.w.S[x[4]]).pop(); return e ? e[3] : null; }
+function schTK(s, r) { if (r.sck) return r.sck; const e = (r.th || []).filter(x => x.length >= 5 && x[2] !== '' && schRec(s, x[4])).pop(); return e ? e[3] : null; }
 function tcIndR(s, r, g) { return r.id === s.me ? tcMeInd(s, g) : tcInd(s, r, g); } // v427: 플레이어도 (업계 경력은 진짜 사람의 기록에서)
 function tcHbR(s, r) { const k = schTK(s, r); return Math.min(TCJ.pay[2], 1 + tcYrs(s, r) + (k ? Math.floor(tcIndR(s, r, tcG(k, r)) / TCJ.ind) : 0)); }
 function tcPayR(s, r) { return TCJ.pay[0] + (tcHbR(s, r) - 1) * TCJ.pay[1]; }

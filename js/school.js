@@ -66,6 +66,8 @@ const SCH0 = [
 //   ts: 처음 세계의 선생님이 그 학교에서 일한 햇수 끝 (그 안에서 고르게 — 지난 일이 비지 않게)
 const SCH = { cs: [0, 30, 25, 20], sz: [0, 60, 90, 120], tier: [42, 67], ta: [25, 62], th: 57, ts: 20 };
 function schOn(s) { return !!(wOn(s) && s.w.S); }
+// v437: 지난 일을 번호로 읽을 때 — 문 닫은 학교 (s.w.SX — schnw.js)까지. 지금 있는 학교를 도는 곳은 s.w.S 그대로
+function schRec(s, id) { return s.w.S[id] || (s.w.SX || {})[id] || null; }
 // 명성으로 보는 등급 (선생님을 데려올 때 실력 — 같은 크기의 기획사 트레이너와 같게, company.js coStaffL)
 function schTier(sc) { return sc.fm >= SCH.tier[1] ? 3 : sc.fm >= SCH.tier[0] ? 2 : 1; }
 function schMake(o, y) {
@@ -186,6 +188,7 @@ function schMonth(s) {
   if (m === 2) { try { tcLicY(s, y); } catch (e) { console.warn('[학교] 교직 과정 · 교육대학원을 건너뛴다', e); } } // v410
   //   v409: 선생님을 챙기는 난수를 세계 번호 · 해로 정한다 (사람이 몇 명 바뀌든 게임 난수의 차례를 밀지 않게)
   if (m === 2) { try { const B = tcStSnap(s); for (const sc of Object.values(s.w.S)) if (sc.ck) { for (const e in sc.ck) if (+e < y - 2) delete sc.ck[e]; if (!sc.ck[y]) sc.ck[y] = 0; } /* v428: 졸업한 학년을 빼고 새 학년은 요강대로 센다 */ schGrowY(s, y); /* v436 (schow.js) */ schRmAutoY(s, y); schDmAutoY(s, y); /* v433 (schdm.js) */ npcSeeded(`${s.w.id}:sct:${y}`, () => schTeachY(s, y)); tcNewsSt(s, B); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
+  if (m === 2 && s.w.nwy !== y) { try { schNewY(s, y); } catch (e) { console.warn('[학교] 새 학교를 건너뛴다', e); } s.w.nwy = y; } // v437 (schnw.js)
   if (!s.w.sf) return;
   if (m >= 2 && s.w.ey !== y) { try { schEnter(s, y); s.w.ey = y; } catch (e) { console.warn('[학교] 반 나누기를 다음 달로 미룬다', e); } }
   //   v409: 반을 나눈 뒤 담임 (그 학년도에 한 번) · 학년 도중에 빈 담임
@@ -213,8 +216,10 @@ function schMonth(s) {
   if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; if (m === 1) { tcNewsGr(s); tcGradMe(s); } } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; if (m === 1) tcScoutMe(s); } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
   if ((m === 1 || m === 2) && s.w.fy === y && s.w.my !== y) { try { schLfY(s); /* v432: 지난 학년도 (schlf.js) */ schMoY(s); s.w.my = y; } catch (e) { console.warn('[학교] 학교 돈 셈을 다음 달로 미룬다', e); } } // v423 (schop.js — 지난 학년도)
-  if (m === 1 && s.w.my === y && s.w.goy !== y) { try { schGoY(s, y); s.w.goy = y; } catch (e) { console.warn('[학교] 교장의 임기 평가를 건너뛴다', e); } } // v435 (schev.js — 예산 앞. 자리는 3월 tcPosts에서)
-  if ((m === 1 || m === 2) && s.w.my === y && s.w.bdy !== y) { try { schBdY(s, y); s.w.bdy = y; } catch (e) { console.warn('[학교] 예산을 다음 달로 미룬다', e); } } // v428 (schpl.js)
+  //   v437: 오래 바닥난 학교는 신입생을 그만 뽑고, 닫을 해가 된 학교는 문을 닫는다 (schnw.js — 3월에도 안 되면 그해는 건너뛴다. 예산이 막히지 않게)
+  if ((m === 1 || m === 2) && s.w.my === y && s.w.cly !== y) { try { schShutY(s, y); s.w.cly = y; } catch (e) { console.warn('[학교] 문 닫기를 다음 달로 미룬다', e); if (m === 2) s.w.cly = y; } }
+  if (m === 1 && s.w.cly === y && s.w.goy !== y) { try { schGoY(s, y); s.w.goy = y; } catch (e) { console.warn('[학교] 교장의 임기 평가를 건너뛴다', e); } } // v435 (schev.js — 예산 앞. 자리는 3월 tcPosts에서)
+  if ((m === 1 || m === 2) && s.w.cly === y && s.w.bdy !== y) { try { schBdY(s, y); s.w.bdy = y; } catch (e) { console.warn('[학교] 예산을 다음 달로 미룬다', e); } } // v428 (schpl.js)
   if ((m === 1 || m === 2) && s.w.bdy === y && s.w.sty !== y) { try { schStY(s, y); s.w.sty = y; } catch (e) { console.warn('[학교] 교사 만족도 · 채용을 다음 달로 미룬다', e); } } // v429 (schst.js)
   if (m === 1 && s.w.sty === y && soOn(s)) { try { soFebQ(s, y); } catch (e) { console.warn('[학교] 이사장의 2월 결재를 건너뛴다', e); } } // v436 (schow.js)
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
@@ -228,7 +233,7 @@ function schMonth(s) {
   //   v412: 학생 사건 (stuev.js) — 플레이어의 사건을 먼저 잡고, 세계 선생님은 나머지 학생과
   if (s.w.tcv) { try { const o = tcMeEv(s); tcWorldAdm(s, o); tcWorldEv(s, o); } catch (e) { console.warn('[학교] 학생 사건을 건너뛴다', e); } }
   if (s.w.tcv) { try { schEvTick(s); } catch (e) { console.warn('[학교] 큰일을 건너뛴다', e); } } // v435 (schev.js)
-  try { soMonth(s); } catch (e) { console.warn('[학교] 이사장의 달을 건너뛴다', e); } // v436 (schow.js)
+  try { snMonth(s); soMonth(s); } catch (e) { console.warn('[학교] 이사장의 달을 건너뛴다', e); } // v436 (schow.js) · v437 (schnw.js)
   try { tcFamM(s); tcAlMonth(s); } catch (e) { console.warn('[학교] 옛 제자 소식을 건너뛴다', e); } // v414 (tcalum.js — 학교를 떠난 뒤에도)
 }
 // 그 학교 선생님들 (과목마다 — 기록 목록). 검색 창 · 봇이 본다
@@ -425,7 +430,7 @@ function schRound(L, A, cap, dq) {
 function schAdOf(s, R, y) {
   const o = {}, r1 = v => Math.round(v * 10) / 10;
   for (const id in s.w.S) {
-    const sc = s.w.S[id]; if (sc.op && y + 1 < sc.op) continue; /* v436: 아직 뽑지 않는 학교 */ const a = o[id] = { y };
+    const sc = s.w.S[id]; if (sc.op && y + 1 < sc.op || sc.cls) continue; /* v436: 아직 뽑지 않는 학교 · v437: 문을 닫는 학교 */ const a = o[id] = { y };
     for (const d of schDpNew(sc)) {
       const k = id + '.' + d.id, h = R.H[k] || [], n = h.length, v = x => r1(h[x].P[h[x].i].S), [nf, nh] = schJN(schSeats(sc, d), sc);
       a[d.id] = n ? [n >= schSeats(sc, d) ? v(n - 1) : null, nh ? v(Math.min(n, nh) - 1) : null, nf ? v(Math.min(n, nf) - 1) : null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)] : [null, null, null, R.ap[k] || 0, 0, schSr(sc, d.id), schSeats(sc, d)]; // v428: 여섯째 칸은 선발 규정 · 일곱째는 그때의 모집 인원
@@ -444,7 +449,7 @@ function schStCut(K) { const V = K.map(r => r.sk.study ? r.sk.study[0] : 0).sort
 function schAdmit(s, K, ye, first) {
   const S = s.w.S, cap = {}, st = schStCut(K), L = [], E = {}, dq = schDmQ(s, ye); // v433
   schEach(s, r => { if (r.hs[2] === ye && r.st !== 2) { const k = r.hs[0] + '.' + r.hs[1]; E[k] = (E[k] || 0) + 1; } });
-  for (const id in S) for (const d of schDpL(S[id])) { const k = id + '.' + d.id; cap[k] = Math.max(0, schSeats(S[id], d) - (E[k] || 0)); }
+  for (const id in S) for (const d of schDpL(S[id])) { const k = id + '.' + d.id; cap[k] = S[id].cls ? 0 : Math.max(0, schSeats(S[id], d) - (E[k] || 0)); }
   for (const r of K) { const D = schWish(s, r, st); if (D.length) L.push({ r, O: schOpts(s, r, D, dq, ye), rc: U.fl(0.5, 1.5) }); }
   const mE = meSchEntry(s, ye); // v308: 그해 지원서를 낸 주인공
   if (mE) L.push(mE);
@@ -1857,7 +1862,7 @@ function schGradBH(s, k) { const b = schGradB(s, k); return b ? ` · ${SCH_D[me(
 //   s.w.paPick { y 해, k { 열쇠: [학교 id … 지망 차례] } } — 신청 창을 다 마치면 짝짓기를 한 번 돌리고 지운다 · s.w.meCoN 내가 세운 회사에 준 마지막 번호 (F.meId)
 const SCH_PA = {
   sch: { mus: [0, 1, 2, 3], act: [0, 1, 2, 3], brd: [0, 2, 3, 4], ani: [0, 2, 3, 4] }, co: [0, 1, 2, 3], yr: 3, h: 6, nr: [0.55, 0.9], hy: 5, pick: 3,
-  why: ['문 닫음', '기간 만료', '성과 없음', '크기 어긋남', '한도'],
+  why: ['문 닫음', '기간 만료', '성과 없음', '크기 어긋남', '한도', '학교 폐교'], // v437: 5
   //   운영 성향마다 (td: 회사가 새 학교를 찾을 가능성 — 기조도 곱함 · tdS: 학교가 보는 눈)
   td: { tr: 1.25, lg: 1.15, ag: 1.05, st: 0.75, lo: 0.85 }, tdS: { tr: 1.1, lg: 1.1, st: 0.85 },
   //   회사 특징 → 맞는 학교 특색 (특기)
@@ -2020,7 +2025,7 @@ function schPaRun(s, y, ty, init, pb) {
   //   ② 두 번 짝짓는다 — 먼저 제휴가 하나도 없는 회사가 한 곳씩, 그다음 남은 자리를 자리가 남은 회사가 (이미 제휴가 있으면 덜 — 큰 회사 몇 곳이 자리를 다 가져가지 않게. 봇: 한 번에 하면 대형 기획사 6곳이 상위 · 중위 예고 자리를 다 가져갔다)
   //     차례 맞추기: 회사가 바라는 차례로 다음 학교에 제안 → 학교는 남은 자리만큼 점수가 높은 회사를 붙잡고, 넘치면 가장 낮은 회사를 돌려보낸다 (돌아간 회사는 다음 학교로)
   const cs = {}, H = {}, c0 = {}, got = {}, KS = U.shuffle(K.slice()), I = (sc, k) => inc[sc.id] && k in inc[sc.id] ? inc[sc.id][k] : null;
-  for (const sc of L) { cs[sc.id] = Math.max(0, schPaLim(sc) - sc.pa.length); H[sc.id] = []; }
+  for (const sc of L) { cs[sc.id] = sc.cls ? 0 : Math.max(0, schPaLim(sc) - sc.pa.length); H[sc.id] = []; } // v437: 문을 닫는 학교는 새 제휴가 없다
   for (const k of KS) c0[k] = !v(k) || !v(k).ok ? 0 : Math.max(0, schPaCoLim(v(k).sl) - (hv[k] || 0));
   //   직접 운영하는 내 회사: 신청 창에서 고른 학교만 (dir 열쇠 → [학교 id …] 지망 차례). 창이 없었으면 (군 복무 중 CEO가 없는 분야 등) 새로 신청하지 않는다
   const dir = {}; for (const k of KS) if (v(k) && v(k).me && schPaDirK(v(k).me)) dir[k] = (PK[k] || []).slice(0, SCH_PA.pick);
@@ -2074,14 +2079,14 @@ function schPaRun(s, y, ty, init, pb) {
 // ── v360: 1월 신청 창 (직접 운영하는 내 회사 — sch_pa_apply) ──
 //   후보는 난수 없이 센다: 같은 종류 · 크기 한 단계 안의 학교 가운데 남은 자리가 있는 곳 (학교 한도 − 올해 뒤까지 남은 제휴) + 올해 끝나는 내 제휴 (연장)
 //   회사에 남은 자리 (회사 한도 − 올해 뒤까지 남은 제휴)가 없거나 빚 · 파산 고비로 신청할 수 없으면 창을 띄우지 않는다
-function schPaLeft(sc, y) { return Math.max(0, schPaLim(sc) - (sc.pa || []).filter(p => sc.pm && sc.pm[p] && sc.pm[p][1] > y).length); }
+function schPaLeft(sc, y) { return sc.cls ? 0 /* v437 */ : Math.max(0, schPaLim(sc) - (sc.pa || []).filter(p => sc.pm && sc.pm[p] && sc.pm[p][1] > y).length); }
 function schPaOpts(s, k, y) {
   const V = schPaV(s, k);
   if (!V || !V.me || !V.ok) return null;
   const ty = SCH_PA_ME[V.me.f], L = Object.values(s.w.S).filter(sc => sc.ty === ty), run = L.filter(sc => (sc.pa || []).includes(k) && sc.pm && sc.pm[k] && sc.pm[k][1] > y);
   const room = schPaCoLim(V.sl) - run.length;
   if (room <= 0) return null;
-  const O = L.filter(sc => !run.includes(sc) && Math.abs(schTier(sc) - V.sl.t) <= 1 && ((sc.pa || []).includes(k) || schPaLeft(sc, y) > 0)).sort((a, b) => b.fm - a.fm);
+  const O = L.filter(sc => !sc.cls && !run.includes(sc) && Math.abs(schTier(sc) - V.sl.t) <= 1 && ((sc.pa || []).includes(k) || schPaLeft(sc, y) > 0)).sort((a, b) => b.fm - a.fm);
   return O.length ? { V, room, run, O } : null;
 }
 // 회사 탭 (company.js coTabHome · hireTabHome) 줄: 제휴 학교 n / 한도 · 학교마다 등급 · 명성 · 끝나는 해

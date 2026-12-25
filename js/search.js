@@ -129,7 +129,7 @@ function srAll(s, q0) {
   const has = x => String(x || '').includes(q), C = [];
   for (const [, L] of srCoSecs(s)) for (const c of L) if (has(c.n)) C.push(c);
   const Ch = typeof wcoOn === 'function' && wcoOn(s) ? (s.w.Ch || []).slice().reverse().filter(e => has(e.n)) : [];
-  const SC = schOn(s) ? Object.values(s.w.S).filter(sc => has(sc.n)).sort((a, b) => b.fm - a.fm) : [];
+  const SC = schOn(s) ? Object.values(s.w.S).filter(sc => has(sc.n)).sort((a, b) => b.fm - a.fm).concat(Object.values(s.w.SX || {}).filter(x => has(x.n)).sort((a, b) => b.cl - a.cl)) : []; // v437: 문 닫은 학교는 뒤에
   const { P, N } = srFind(s, q), solo = new Set();
   for (const id of N) { const n = s.npc.L.find(z => z.id === id); if (n && NPC_F[n.f] && !NPC_F[n.f].team) for (const pid of n.pi || []) solo.add(pid); }
   const tm = id => { const n = s.npc.L.find(z => z.id === id); return !!(n && NPC_F[n.f] && NPC_F[n.f].team); };
@@ -139,7 +139,7 @@ function srAll(s, q0) {
 function srRecRow(s, x) {
   if (x.k === 'p') return srHas(s, x.id) ? srPRow(s, x.id) : '';
   if (x.k === 'n') { const n = npcOn(s) ? s.npc.L.find(z => z.id === x.id) : null; return n ? srNRow(n) : ''; }
-  if (x.k === 's') { const sc = schOn(s) ? s.w.S[x.id] : null; return sc ? srSRow(sc) : ''; }
+  if (x.k === 's') { const sc = schOn(s) ? schRec(s, x.id) : null; return !sc ? '' : sc.cl ? snXRow(sc) : srSRow(sc); }
   if (x.k === 'v') { const v = auShows(s).find(z => z.y === +x.id); return v ? auShRow(s, v) : ''; }
   if (x.k === 'h') return s.w && s.w.vn && s.w.vn[x.id] ? vnRow(s, x.id) : ''; // v424 (venue.js)
   if (/^ch:\d+$/.test(x.id)) { const e = (s.w && s.w.Ch || []).find(z => z.i === +x.id.slice(3)); return e ? srChRow(e) : ''; }
@@ -159,7 +159,7 @@ function srResHTML(s) {
     return h + (L.length ? srSec('최근에 본 것', L.length) + `<div class="pbn-list">${L.join('')}</div>` : `<p class="hint">이름을 써 주세요.</p>`);
   }
   if (!tot) return h + `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 이름이 없어요.</p>`;
-  const G = [['c', '회사', R.c, x => x], ['s', '학교', R.s, sc => srSRow(sc)], ['n', '업계 인물', R.n, id => srNRow(s.npc.L.find(z => z.id === id))], ['t', '팀', R.t, id => srNRow(s.npc.L.find(z => z.id === id))], ['p', '사람', R.p, id => srPRow(s, id)], ['h', '공연장', R.h, id => vnRow(s, id)], ['v', '방송', R.v, x => auShRow(s, x)]];
+  const G = [['c', '회사', R.c, x => x], ['s', '학교', R.s, sc => sc.cl ? snXRow(sc) : srSRow(sc)], ['n', '업계 인물', R.n, id => srNRow(s.npc.L.find(z => z.id === id))], ['t', '팀', R.t, id => srNRow(s.npc.L.find(z => z.id === id))], ['p', '사람', R.p, id => srPRow(s, id)], ['h', '공연장', R.h, id => vnRow(s, id)], ['v', '방송', R.v, x => auShRow(s, x)]];
   for (const [x, n, L, row] of G) {
     if (cat !== 'a' && cat !== x) continue;
     if (!L.length) { if (cat === x) h += `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 ${n} 이름이 없어요.</p>`; continue; }
@@ -173,7 +173,7 @@ function srResHTML(s) {
 // ── 사람 카드 ──
 // 학교 줄: 진로(hs[9])가 있으면 졸업한 사람 (2월 졸업 뒤 3월 전에도 — 켄고 검수)
 function srHsLine(s, h) {
-  const sc = schOn(s) ? s.w.S[h[0]] : null, d = SCH_D[h[1]], g = schYr(s) - h[2] + 1, o = [`${sc ? sc.n : '학교'} ${d ? d.d.n : ''}`.trim(), `${h[2]}년 입학`];
+  const sc = schOn(s) ? schRec(s, h[0]) : null, d = SCH_D[h[1]], g = schYr(s) - h[2] + 1, o = [`${sc ? sc.n : '학교'} ${d ? d.d.n : ''}`.trim(), `${h[2]}년 입학`];
   const done = h[9] != null || g > 3;
   if (g <= 0) o.push('입학을 기다림');
   else if (!done) o.push(`${g}학년${h[4] ? ` ${h[4]}반` : ''}`);
@@ -271,14 +271,14 @@ function srSchoolsHTML(s) {
   let h = '';
   for (const ty in SCH_TY) {
     const L = Object.values(s.w.S).filter(sc => sc.ty === ty).sort((a, b) => b.fm - a.fm);
-    if (L.length) h += srSec(SCH_TY[ty].n, L.length) + `<div class="pbn-list">${L.map(sc => srSRow(sc)).join('')}</div>`;
+    if (L.length) h += srSec(SCH_TY[ty].n, L.length) + `<div class="pbn-list">${L.map(sc => srSRow(sc, [`${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${srRg(sc.rg)}`, snTag(s, sc)].filter(Boolean).join(' · '))).join('')}</div>`;
   }
-  return h;
+  return h + snListHTML(s); // v437 (schnw.js)
 }
 function srTeachW(t) { return t >= 48 ? '대형 기획사 트레이너만큼' : t >= 36 ? '중형 기획사 트레이너만큼' : '소형 기획사 트레이너만큼'; }
 function srSHTML(s, id) {
   const sc = schOn(s) ? s.w.S[id] : null;
-  if (!sc) return `<p class="empty">기록이 없어요.</p>`;
+  if (!sc) { const x = schOn(s) && schRec(s, id); return x ? snXHTML(s, x) : `<p class="empty">기록이 없어요.</p>`; } // v437
   const ty = SCH_TY[sc.ty], y = calY(s), T = schTeachers(s, sc), tv = [];
   let tn = 0;
   for (const k in T) for (const r of T[k]) { tn++; tv.push(tpTeach(r, k)); }
@@ -297,7 +297,7 @@ function srSHTML(s, id) {
   if (ph.length) h += `<details class="sr-ch sr-ph"${UI.srPhOpen ? ' open' : ''}><summary class="sec-h">지난 제휴 <span class="n">${ph.length}</span></summary><div class="pbn-list">${ph.map(e => { const c = srCo(e[2]), t = `${e[0]}~${e[1]}년 · ${SCH_PA.why[e[4]] || ''}`; return c && c.n === e[3] ? srCRow(c, t) : `<div class="pbn"><span class="pav sr-ic">🏢</span><span class="pbn-b"><b>${U.esc(e[3] || '문 닫은 회사')}</b><span class="pbn-s">${U.esc(t)}</span></span></div>`; }).join('')}</div></details>`;
   h += tcSrHTML(s, sc); // v409: 교직원 (teacher.js)
   // 학과마다 정원 · 지난 입시
-  const ad = sc.ad || {}, DR = schDpL(sc).map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, sc.oc && sc.oc[d.id] ? '새로 뽑지 않음' : `${sc.rs ? `과정 ${schLvN(sc, d.id)} · ` : ''}선발 ${SCH_SR[schSr(sc, d.id)]} · 정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, a[6] || st)).toFixed(1)} 대 1`}` : ''}`]; });
+  const ad = sc.ad || {}, DR = schDpL(sc).map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, sc.cls || sc.oc && sc.oc[d.id] ? '새로 뽑지 않음' : `${sc.rs ? `과정 ${schLvN(sc, d.id)} · ` : ''}선발 ${SCH_SR[schSr(sc, d.id)]} · 정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, a[6] || st)).toFixed(1)} 대 1`}` : ''}`]; });
   h += srSec('학과') + infoTable(DR);
   h += srSec('교실', sc.rm.length) + schRmChips(s, sc) + `<div class="tt-bar tt-org"><button type="button" class="btn sm" data-ttopen="${sc.id}">🗓️ 시간표</button></div>`; // v425 (schrm.js) · v426 (schtt.js)
   // 학년마다 반 · 재학생

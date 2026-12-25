@@ -242,7 +242,7 @@ function tcAlList(s) { const t = tcAlOf(s), o = []; if (!t || !schOn(s)) return 
 function tcAlNow(s, id, r) {
   const st = tcAlSt(s, r), c = schCrOf(r.hs), g = calY(s) - r.hs[2] - 3;
   if (st && 'dol'.includes(st) && r.lc) return tcLcTxt(r);
-  return st === 'x' ? '세상을 떠남' : st[0] === 't' ? tcAlTcN(s, r) : st === 'a' ? tcAlDo(s, r) : st[0] === 'j' ? tcAlJob(r) : st === 'g' ? (AG[r.ag] ? `${AG[r.ag].n} 연습생` : '연습생') : st === 'o' ? '활동을 마침' : st === 'l' ? '업계를 떠남' : !tcAlGrad(s, r) ? `${s.w.S[r.hs[0]].n} ${schYr(s) - r.hs[2] + 1}학년` : c === 'uni' ? (g < 4 ? '대학생' : '대학 졸업') : c === 'work' ? '취업' : tcLcTxt(r) || '-';
+  return st === 'x' ? '세상을 떠남' : st[0] === 't' ? tcAlTcN(s, r) : st === 'a' ? tcAlDo(s, r) : st[0] === 'j' ? tcAlJob(r) : st === 'g' ? (AG[r.ag] ? `${AG[r.ag].n} 연습생` : '연습생') : st === 'o' ? '활동을 마침' : st === 'l' ? '업계를 떠남' : !tcAlGrad(s, r) ? `${schRec(s, r.hs[0]).n} ${schYr(s) - r.hs[2] + 1}학년` : c === 'uni' ? (g < 4 ? '대학생' : '대학 졸업') : c === 'work' ? '취업' : tcLcTxt(r) || '-';
 }
 function tcAlBestTx(r, m) {
   const e = tcAlBest(m); if (e) return `${e[0]}년 ${{ aw: e[2], c1: `음원 차트 1위${e[2] ? ` ${e[2]}` : ''}`, pop: '큰 인기', hit: e[2][0] === '「' ? `${e[2]} 흥행` : '흥행', back: `${e[2]} 활동`, deb: `${e[2]} 데뷔`, tc: '선생님이 됨', job: `${josa(e[2], '이가')} 됨` }[e[1]]}`;
@@ -251,5 +251,5 @@ function tcAlBestTx(r, m) {
 function tcAlHTML(s) {
   const L = tcAlList(s); if (!L.length) return '<div class="empty">아직 졸업한 제자가 없다.</div>';
   const te = tcMeR(s) ? tcTeLine(tcMeR(s)) : '';
-  return `${te ? `<p class="hint">${U.esc(te)}</p>` : ''}<table class="list"><tr><th>이름</th><th>가르친 때</th><th>지금</th><th>가장 큰 일</th><th>관계</th></tr>${L.map(([id, r, m, v]) => `<tr><td><b>${U.esc(srNm(r))}</b></td><td>${U.esc(`${s.w.S[r.hs[0]].n} ${m.a === m.b ? m.a : `${m.a}~${m.b}`}${m.h ? ' · 담임' : ''}`)}</td><td>${U.esc(tcAlNow(s, id, r))}</td><td>${U.esc(tcAlBestTx(r, m))}</td><td>${relWord({ aff: v })}</td></tr>`).join('')}</table>`;
+  return `${te ? `<p class="hint">${U.esc(te)}</p>` : ''}<table class="list"><tr><th>이름</th><th>가르친 때</th><th>지금</th><th>가장 큰 일</th><th>관계</th></tr>${L.map(([id, r, m, v]) => `<tr><td><b>${U.esc(srNm(r))}</b></td><td>${U.esc(`${schRec(s, m.s || r.hs[0]).n} ${m.a === m.b ? m.a : `${m.a}~${m.b}`}${m.h ? ' · 담임' : ''}`)}</td><td>${U.esc(tcAlNow(s, id, r))}</td><td>${U.esc(tcAlBestTx(r, m))}</td><td>${relWord({ aff: v })}</td></tr>`).join('')}</table>`;
 }

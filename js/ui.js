@@ -1347,9 +1347,11 @@ function dwPut(s, o, c, i, k) { const ok = !c.ok || c.ok(s); o[k].push(`<button 
 // o: who 꼬리표 · cat 갈래 · ti 제목 · b 창 안 · img 사진 · ph 사진을 왼쪽 절반에 · no / mid / go 단추 · one 단추 하나를 한가운데 (결과 창 — 내릴 수 없다)
 //   DW_CUT: 오른쪽 아래에 만든 곳 표시(✦)가 있는 그림 (v422) — 창에서는 그 자리가 안 보이게 왼쪽 위로 조금 당겨 자른다 (style.css .dw-im.cut)
 const DW_CUT = /sc\/(office|ceo|lobby|staffroom|counsel|transdesk)\./;
+// 창 내리기 (v437 — 사용자 2026-12-25 "왼쪽 끝으로 붙이고 빨간색으로 칠해"): 늘 왼쪽 끝에. 거절 · 닫기와 그 밖의 단추는 가운데, 정하는 단추는 오른쪽
+const DW_MIN = '<button type="button" class="hw-bt dn" data-min>창 내리기</button>';
 function dwHTML(o) {
   o.cat = noIc(o.cat || ''); const hd = `<div class="m-cat">${o.who || ''}${o.cat && o.cat !== o.ti ? `<span>${o.cat}</span>` : ''}</div><div class="m-title">${o.ti}</div>`, im = o.img ? `<div class="dw-im${DW_CUT.test(o.img) ? ' cut' : ''}" style="background-image:url('${o.img}')"></div>` : '';
-  return `<div class="dw-b${o.ph ? ' ph' : ''}">${im}<div class="dw-in">${hd}${o.b}</div></div><div class="hw-b${o.one ? ' one' : ''}">${o.no}${o.one ? '' : `<span class="hw-m">${o.mid}<button type="button" class="hw-bt md" data-min>창 내리기</button></span>`}${o.go}</div><div class="why" id="form-err"></div>`;
+  return `<div class="dw-b${o.ph ? ' ph' : ''}">${im}<div class="dw-in">${hd}${o.b}</div></div><div class="hw-b${o.one ? ' one' : ''}">${o.one ? o.no : `${DW_MIN}<span class="hw-m">${o.no}${o.mid}</span>`}${o.go}</div><div class="why" id="form-err"></div>`;
 }
 // 특기 사건: 선택지에서 특기를 처음 배우거나(learnMe) 특기 이야기를 하는(gainH) 사건, 그리고 직접 고르는 '새 특기 배우기'
 function isSkillEv(ev) {
@@ -1389,7 +1391,7 @@ function showEventRaw() {
   if (!ev.form && !ev.tbl && ev.ch) { const CB = evChoices(s); if (CB.some(c => c.bld)) { UI.res = null; $('#mcard').className = 'mcard dw fw'; $('#mcard').innerHTML = g2BldPickHTML(s, s.pending.id, d, CB); $('#modal').classList.remove('hidden'); return; } }
   const hx = ev.html ? ev.html(s, d) : '';
   UI.res = null;
-  //   v420: 결정 창 (새 화면) — 창 위에 누구 일인지 (나 · 회사 종류) · 갈래 · 제목, 단추는 창 바깥 아래: 왼쪽 빨강 (no: 1 · 폼의 cancel) · 가운데 그 밖의 것과 창 내리기 · 오른쪽 초록
+  //   v420: 결정 창 (새 화면) — 창 위에 누구 일인지 (나 · 회사 종류) · 갈래 · 제목, 단추는 창 바깥 아래: 왼쪽 끝 창 내리기 (빨강 — v437) · 가운데 거절 (no: 1 · 폼의 cancel)과 그 밖의 것 · 오른쪽 초록
   //     고를 것이 둘 이상이면 (거절 빼고) 창 안의 목록에서 고른다. 사진은 글과 고르는 것뿐인 창이면 왼쪽 절반, 표 · 칸이 있는 창이면 장면 사진만 위에 띠로
   const id = s.pending.id, mCat = U.esc(evCat(ev, s, d)), mTi = U.esc(typeof ev.title === 'function' ? ev.title(s, d) : ev.title);
   let T = null; if (ev.tbl) { try { T = ev.tbl(s, d); } catch (e) { console.error('표 오류', id, e); T = null; } }
@@ -1527,8 +1529,8 @@ function hwHTML(s, ev, d, T, cat, ti, hx) {
   const tx = hx || rich(tx0), R = (T.rest || []).map(i => [C[i], i]).filter(x => x[0]), FB = form && ev.fbtn ? ev.fbtn(s, d) || [] : [];
   const no = form ? (ev.cancel ? `<button type="button" class="hw-bt no" data-cancel>${U.esc(ev.cancelT ? ev.cancelT(s, d) : '닫기')}</button>` : '') : R.filter(x => x[0].no).map(x => btn(x[0], x[1], 'no')).join('');
   const go = form ? `<button type="button" class="hw-bt go" data-submit>${U.esc(ev.submitT ? ev.submitT(s, d) : '확인')}</button>` : `<button type="button" class="hw-bt go" data-tgo${T.rows[UI.hwI].ok === false ? ' disabled' : ` data-choice="${T.rows[UI.hwI].ci}"`}>${U.esc(T.go || '결정')}</button>`;
-  const mid = FB.map((b, i) => `<button type="button" class="hw-bt md" data-fbtn="${i}"${b.ok === false ? ' disabled' : ''}>${U.esc(b.t)}${b.h ? `<small>${U.esc(b.h)}</small>` : ''}</button>`).join('') + R.filter(x => !x[0].no).map(x => btn(x[0], x[1], 'md')).join('') + '<button type="button" class="hw-bt md" data-min>창 내리기</button>';
-  return `<div class="hw${form ? '' : ' one'}${T.rows.length < 5 && !form ? ' few' : ''}${T.cols.filter(c => c[2]).length > 3 ? ' many' : ''}"><div class="hw-l">${tx ? `<div class="hw-tx">${tx}</div>` : ''}${formFieldsHTML(F.filter(f => f.type !== 'check' && !f.after))}${tb}${formFieldsHTML(F.filter(f => f.after))}${form && ev.sum ? '<div class="form-sum" id="form-sum"></div>' : ''}</div><div class="hw-s"><div class="hw-hd"><div>${H.tag ? `<span class="hw-tag">${U.esc(H.tag)}</span>` : dwWho(s, evCoF(s, s.pending && s.pending.id, d))}<b>${H.t ? U.esc(H.t) : ti}</b></div><div id="hw-by">${hwBy(T)}</div></div><div id="hw-p">${hwSide(s, T)}</div></div></div><div class="hw-b">${no}<span class="hw-m">${mid}</span>${go}</div>${form ? '<div class="why" id="form-err"></div>' : ''}`;
+  const mid = FB.map((b, i) => `<button type="button" class="hw-bt md" data-fbtn="${i}"${b.ok === false ? ' disabled' : ''}>${U.esc(b.t)}${b.h ? `<small>${U.esc(b.h)}</small>` : ''}</button>`).join('') + R.filter(x => !x[0].no).map(x => btn(x[0], x[1], 'md')).join('');
+  return `<div class="hw${form ? '' : ' one'}${T.rows.length < 5 && !form ? ' few' : ''}${T.cols.filter(c => c[2]).length > 3 ? ' many' : ''}"><div class="hw-l">${tx ? `<div class="hw-tx">${tx}</div>` : ''}${formFieldsHTML(F.filter(f => f.type !== 'check' && !f.after))}${tb}${formFieldsHTML(F.filter(f => f.after))}${form && ev.sum ? '<div class="form-sum" id="form-sum"></div>' : ''}</div><div class="hw-s"><div class="hw-hd"><div>${H.tag ? `<span class="hw-tag">${U.esc(H.tag)}</span>` : dwWho(s, evCoF(s, s.pending && s.pending.id, d))}<b>${H.t ? U.esc(H.t) : ti}</b></div><div id="hw-by">${hwBy(T)}</div></div><div id="hw-p">${hwSide(s, T)}</div></div></div><div class="hw-b">${DW_MIN}<span class="hw-m">${no}${mid}</span>${go}</div>${form ? '<div class="why" id="form-err"></div>' : ''}`;
 }
 function hwBy(T) { const r = T.rows[UI.hwI]; return ((r && r._by) || []).map(t => `<small>${U.esc(t)}</small>`).join(''); }
 function hwChar(s, x, T) { return typeof nxChar === 'function' ? nxChar(s, x, T.hw && T.hw.cos ? { cos: T.hw.cos } : {}) : ''; }
@@ -2773,7 +2775,7 @@ function dictLifeHTML(s) {
     //   v362: 공개 오디션 시기 (game.js AUD_PM · audWhy · npc.js tpAudRound)
     ['공개 오디션', '기획사 · 버츄얼 기획사 · 배우 · 모델 소속사 · 댄스팀은 회사마다 한 해에 두 번, 정한 달에 공개 오디션을 연다 (1 · 7월, 2 · 8월, 3 · 9월, 4 · 10월, 6 · 12월 가운데 하나 — 5 · 11월은 교내 연합 오디션 달). 떨어져도 그 회사의 다음 오디션에 다시 지원할 수 있지만, 공개 오디션은 한 달에 한 곳만 지원한다 (아이돌 · 밴드 · 솔로 · 버츄얼 · 댄스팀 · 배우 · 모델 통틀어). 지망생도 그달 열린 곳 가운데 한 곳만 골라 지원한다 — 회사의 크기 · 평판과 지난 오디션 (합격선 · 몇 명 가운데 몇 명이 붙었는지)을 보고, 모자라면 작은 회사로 가거나 쉰다. 그래서 대형 기획사가 여럿 여는 달에는 작은 회사에 오는 지원자가 준다. 길거리 캐스팅 · 교내 연합 오디션은 따로다. 공개 오디션의 한 달 한 곳은 개그맨 · 전속 성우 공채와 교수 임용에는 걸리지 않는다. 닫힌 공개 오디션은 회사 창 \'구인활동\'에서 예약할 수 있다 (그달 이미 다른 곳에 냈으면 그 회사의 다음 회차도). 같은 회사는 한 회차에 한 자리만. 예약한 달이 되면 진행이 멈추고 지원할지 묻는다 — 같은 달 예약이 여럿이면 한 창에서 한 곳만 고른다. 지원하거나 \'이번엔 안 함\'을 고르면 예약은 끝나고, 회사가 문을 닫으면 풀린다.'],
     ['기업 오디션', '내 회사가 여는 일반 오디션은 분야마다 6개월에 한 번 (달은 아무 때나). 16살부터는 교내 오디션이 있는 실용음악 예고 학생은 잘 지원하지 않고 (열에 하나), 그 밖의 학생 · 졸업생은 반쯤 지원한다 — 지원자는 대체로 중학생이다'],
-    ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람)']]);
+    ['제휴가 끝나는 까닭', '문 닫음 (그 자리에 바로 새 회사가 서도) · 크기 어긋남 (두 단계) · 기간 만료 (다른 회사에 밀림) · 성과 없음 (음악 기획사가 3년 동안 그 학교에서 연습생을 한 명도 못 데려감 — 연습생 자리가 꽉 찬 해는 세지 않는다) · 한도 (학교 등급이 내려가거나 회사가 줄어 자리가 모자람) · 학교 폐교 (학교가 문을 닫음)']]);
   // v424: 세계의 공연장 (venue.js)
   h += `<div class="sec-h">🎪 공연장</div>` + dxBox('', [
     ['공연장', '단독 공연과 콘서트는 세계에 있는 공연장을 빌려 연다. 크기마다 두세 곳이 열려 있고, 크기를 고른 다음 공연장을 고른다. 체육관부터의 큰 공연장은 수도권과 광역시에만 있다'],

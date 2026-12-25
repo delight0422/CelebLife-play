@@ -56,8 +56,8 @@ function schAdQ(sc, did) { const q = sc.ad && sc.ad[did]; return q && (q[5] == n
 //   sc.op 첫 1학년이 들어오는 학년도 (처음 24곳에는 없다 — 늘 세 학년) · sc.oc { 학과: 닫은 학년도 } 새로 뽑지 않는다. 다니던 학생이 모두 졸업하면 연 학과 (sc.od)에서 빠진다 (schow.js)
 function schGrN(sc, y) { return sc.op ? U.clamp(y - sc.op + 1, 0, 3) : 3; } // 학년도 y에 있는 학년 수
 function schGrX(sc, d) { if (!sc.op) return 3; const E = Object.keys(sc.ck || {}).map(Number); return schGrN(sc, (E.length ? Math.max(...E) : sc.op - 1) + (d || 0)); } // 반 기록의 마지막 학년도 + d
-function schDpNew(sc) { return sc.oc ? schDpL(sc).filter(d => !sc.oc[d.id]) : schDpL(sc); } // 새로 뽑는 학과
-function schDpTk(sc, did) { return schDpOn(sc, did) && !(sc.oc && sc.oc[did]); }
+function schDpNew(sc) { return sc.cls ? [] /* v437: 문을 닫는 학교 */ : sc.oc ? schDpL(sc).filter(d => !sc.oc[d.id]) : schDpL(sc); } // 새로 뽑는 학과
+function schDpTk(sc, did) { return !sc.cls && schDpOn(sc, did) && !(sc.oc && sc.oc[did]); }
 function schNcD(sc, d) { return sc.oc && sc.oc[d.id] ? 0 : schNC(schSeats(sc, d), sc.cs); }
 // 요강대로 셀 때의 반 기록 (없음 — 세 학년 모두 요강대로). 학년이 덜 찬 학교는 다음 학년도에 있을 학년만
 function schCkP(sc, d) { if (!sc.op || schGrX(sc, d == null ? 1 : d) >= 3) return null; const E = Object.keys(sc.ck || {}).map(Number), y = (E.length ? Math.max(...E) : sc.op - 1) + (d == null ? 1 : d); return { [y]: 0 }; }
@@ -86,7 +86,7 @@ function schPolY(s, y) {
   const Y = schYr(s), N = schMoStu(s, Y);
   npcSeeded(`${s.w.id}:spol:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
-      for (let g = 2; g >= 0; g--) schCoSet(sc, Y - g); const p0 = schPl(sc); if (schPrMine(s, sc)) sc.plb = s.me; else { delete sc.nx; schPolAuto(s, sc, N[sc.id] || [0, 0, 0]); }
+      if (sc.cls) continue; for (let g = 2; g >= 0; g--) schCoSet(sc, Y - g); const p0 = schPl(sc); if (schPrMine(s, sc)) sc.plb = s.me; else { delete sc.nx; schPolAuto(s, sc, N[sc.id] || [0, 0, 0]); }
       if (!sc.nx) continue; const p = schPl(sc, 1); delete sc.nx; sc.sr = p.sr; sc.ds = p.ds; sc.cs = p.cs; sc.sz = p.sz; if (p.pb) sc.pb = p.pb; else delete sc.pb; // v433: 홍보 방향
       const L = [p.sz !== p0.sz ? `모집 인원 ${p0.sz}명 → ${p.sz}명` : '', p.n !== p0.n ? `한 학년 ${p0.n}반 → ${p.n}반` : ''].concat(schDpL(sc).map(d => p.sr[d.id] !== p0.sr[d.id] ? `${d.n} 선발 ${SCH_SR[p0.sr[d.id]]} → ${SCH_SR[p.sr[d.id]]}` : '')).concat(p.pb !== p0.pb ? `홍보 ${PB.n[p0.pb]} → ${PB.n[p.pb]}` : '').filter(Boolean); if (L.length) schOpNews(s, sc, `${y + 1}학년도 입학 요강: ${L.join(' · ')}.`);
     }
@@ -190,7 +190,7 @@ function schRlN(v) { const i = SCH_RL.w.findIndex(x => v < x); return SCH_RL.n5[
 function schRmAutoY(s, y) {
   const N = schMoStu(s, y - 1);
   for (const sc of Object.values(s.w.S)) {
-    if (!sc.mo || !sc.rm || sc.br || schPrMine(s, sc) || schGrN(sc, y) < 1) continue; const td = schTdP(s, sc), T = SCH_PLT[td]; if (!T) continue;
+    if (!sc.mo || !sc.rm || sc.br || sc.cls || schPrMine(s, sc) || schGrN(sc, y) < 1) continue; const td = schTdP(s, sc), T = SCH_PLT[td]; if (!T) continue;
     const K = schOwK(s, sc), q = N[sc.id] || [0, 0, 0], net = schPj(s, sc, q, { qy: y - 1 }).net; let left = Math.min(schFcLeft(sc), sc.mo[0] - sc.mo[2] * K[1] * T.k), dup = 0, n = (td === 'ag' || td === 'ql') && schMoW(sc) === 2 ? 3 : 2;
     const up = (k, l) => SCH_RM[k].k * (SCH_RMC.k[l] - (l > 1 ? SCH_RMC.k[l - 1] : 0)), can = (k, l, c) => schRmWon(k, l) * (c || 1) <= left && net - dup - up(k, l) * (c || 1) >= 0, pay = (k, l, c) => { const w = schRmWon(k, l) * (c || 1); schRmPay(sc, w); left -= w; dup += up(k, l) * (c || 1); n--; };
     const add = (k, c) => { if (!n || !can(k, 1, c)) return false; for (let i = 0; i < (c || 1); i++) schRmAdd(s, sc, k); pay(k, 1, c); return true; }, upg = i => { const e = sc.rm[i], l = e[1] + 1; if (!n || l > 3 || !can(e[0], l)) return false; schRmUp(s, sc, i); pay(e[0], l); return true; };

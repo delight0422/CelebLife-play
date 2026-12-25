@@ -42,7 +42,7 @@ function tcR(s, id) {
 // 지금 학교에서 일하는 살아 있는 사람 (진짜 사람이 된 세계 선생님은 3월에 일이 끝난다 — schTeachY)
 function tcLive(s, sc, id) { const r = tcR(s, id); return r && r.sct === sc.id && r.st !== 2 && (id === s.me || !s.people[id]) ? r : null; }
 // 교직 햇수: 지난 학교 줄 + 지금
-function tcYrs(s, r) { return (r.th || []).reduce((n, e) => n + (e.length >= 5 && e[2] !== '' && s.w.S[e[4]] ? Math.max(0, e[1] - e[0]) : 0), 0) + (r.sct ? Math.max(0, schYr(s) - r.scy) : 0); }
+function tcYrs(s, r) { return (r.th || []).reduce((n, e) => n + (e.length >= 5 && e[2] !== '' && schRec(s, e[4]) ? Math.max(0, e[1] - e[0]) : 0), 0) + (r.sct ? Math.max(0, schYr(s) - r.scy) : 0); }
 // 그 학교 (sid — 없으면 어디든)에서 교장으로 일한 햇수
 function tcPrYrs(r, sid) { return (r.th || []).reduce((n, e) => n + (e[5] === 5 && (!sid || e[4] === sid) ? e[1] - e[0] : 0), 0); }
 function tcTe(r) { return r.te = r.te || [0, 0, 0, 0, null, 0, 0, 0, 0]; }
@@ -62,7 +62,7 @@ function tcOf(sc, k, h) {
   return L[i % L.length];
 }
 // 그 학생의 담임 번호 (졸업한 뒤에도 — hs의 입학한 해 · 반)
-function tcHrId(s, h) { const sc = h && schOn(s) ? s.w.S[h[0]] : null, L = sc && sc.hr && sc.hr[h[2]]; return L && h[4] ? L[h[4] - 1] || null : null; }
+function tcHrId(s, h) { const sc = h && schOn(s) ? schRec(s, h[0]) : null, L = sc && sc.hr && sc.hr[h[2]]; return L && h[4] ? L[h[4] - 1] || null : null; }
 // 맡은 자리: { r 5 교장 · 4 교감 · 3 학과장 · 2 담임 · 0 없음, d 학과, g 학년, c 반 } — 학과장이 담임도 맡을 수 있다
 function tcPost(s, r) {
   const sc = r && r.sct && schOn(s) ? s.w.S[r.sct] : null, o = { r: 0 };
@@ -98,7 +98,7 @@ function tcPut(s, sc, r, y, role) {
   r.sct = sc.id; r.scy = y; // 과목은 그대로 — schTEnd가 지운 값을 부른 쪽이 다시 적는다
   if (role === 5) { sc.pr = [r.id, y, Math.round(sc.fm * 10) / 10]; delete sc.rl; delete sc.tl; } else sc.vp = r.id;
 }
-function tcMove(s, sc, r, y, role) { const k = r.sck || (r.th || []).filter(e => e.length >= 5 && s.w.S[e[4]]).map(e => e[3]).pop(); tcPut(s, sc, r, y, role); r.sck = k; }
+function tcMove(s, sc, r, y, role) { const k = r.sck || (r.th || []).filter(e => e.length >= 5 && schRec(s, e[4])).map(e => e[3]).pop(); tcPut(s, sc, r, y, role); r.sck = k; }
 // 임기를 마친 교장을 다시 맡길지: 맡은 동안 학교 명성이 올랐으면 잘 된다
 //   v423: 이사장의 성향도 (schop.js schOwRe)
 //   v435: 2월에 목표를 얼마나 이뤘는지 보고 정해 둔 대로 (schev.js schGoY). 2월에 정하지 못했으면 여기서
@@ -124,16 +124,16 @@ function tcRec(s, sc, L, o) {
   TC_RC.r = { rec: a && a[0], b: w[0] }; return [w].concat(L.filter(e => e !== w));
 }
 // v427: 임기를 마친 지 fy년 안인 전 교장 (세계는 일이 없는 사람만, 플레이어는 어디서 일하든) [기록 …]
-function tcPrLast(r, y) { const e = (r.th || []).filter(x => x[5] === 5).pop(); return !!e && e[1] - e[0] >= TC.tm && y - e[1] <= TC.fy; } // 도중에 물러난 사람은 아니다 (켄고 검수)
+function tcPrLast(r, y) { const e = (r.th || []).filter(x => x[5] === 5).pop(); return !!e && (e[1] - e[0] >= TC.tm || r.xcl === e[1] /* v437: 학교가 문을 닫아서 */) && y - e[1] - (r.px && r.px[0] === e[1] ? r.px[1] : 0) /* 이사장으로 지낸 햇수 */ <= TC.fy; } // 도중에 물러난 사람은 아니다 (켄고 검수)
 function tcPrF(s, y) {
   const F = []; for (const id in s.w.P) { const r = s.w.P[id]; if (r.st === 1 && r.th && y - r.by <= TC.last && !(y - r.pf < GO.pf) /* v435: 해임된 교장 */ && tcPrLast(r, y) && tcFree(s, r)) F.push(r); }
-  const m = s.tracks && s.tracks.teacher && !s.army && !s.hiatus && !s.dead ? tcMeR(s) : null; if (m && !tcPrMe(s) && y - m.by <= TC.last && !(y - m.pf < GO.pf) && tcPrLast(m, y)) F.push(m); return F;
+  const m = s.tracks && s.tracks.teacher && !s.army && !s.hiatus && !s.dead && !soOn(s) /* v437: 이사장인 동안은 부르지 않는다 */ ? tcMeR(s) : null; if (m && !tcPrMe(s) && y - m.by <= TC.last && !(y - m.pf < GO.pf) && tcPrLast(m, y)) F.push(m); return F;
 }
 // 교장 후보 [[기록, 점수] …] (점수가 높은 차례): 그 학교 교감 · 임기를 마친 다른 학교 교장. 아무도 없으면 학과장 · 선생님 (플레이어는 빼고)
 function tcPrL(s, sc, y, F, no) { // no: 플레이어는 빼고 (학년 도중 — 답하지 않았거나 사양했다)
   const L = [], v = tcLive(s, sc, sc.vp), t = s.tracks && s.tracks.teacher, nz = () => U.normal(0, TC.nz), wait = !!(s.w.tca && s.w.tca.pr);
-  if (v && !tcPrYrs(v, sc.id) && !(y - v.pf < GO.pf) && (v.id !== s.me || !no && !wait && !s.army && !s.hiatus && t.pn !== y)) L.push([v, tcScore(s, v) + TC.own - (y - v.scy < TC.vp ? TC.low : 0) + schOwPt(s, sc, v, 1, 0) + nz()]);
-  for (const r of F) if (!tcPrYrs(r, sc.id) && (r.id === s.me ? !no && !wait && r.sct !== sc.id && !((t.noPr || {})[sc.id] > y) : !r.sct)) L.push([r, (r.sct ? tcScore(s, r) : tcScoreF(s, r)) + TC.ex + schOwPt(s, sc, r, 0, 1) + nz()]);
+  if (v && !tcPrYrs(v, sc.id) && !(y - v.pf < GO.pf) && (v.id !== s.me || !no && !wait && !s.army && !s.hiatus && t.pn !== y)) L.push([v, tcScore(s, v) + TC.own + (sc.fo === v.id ? SNW.fo : 0) - (y - v.scy < TC.vp ? TC.low : 0) + schOwPt(s, sc, v, 1, 0) + nz()]);
+  for (const r of F) if (!tcPrYrs(r, sc.id) && (r.id === s.me ? !no && !wait && r.sct !== sc.id && !((t.noPr || {})[sc.id] > y) : !r.sct)) L.push([r, (r.sct ? tcScore(s, r) : tcScoreF(s, r)) + TC.ex + (sc.fo === r.id ? SNW.fo : 0) /* v437: 설립자 */ + schOwPt(s, sc, r, 0, 1) + nz()]);
   if (!L.length) for (const r of tcTL(s, sc)) if (!tcPrYrs(r, sc.id)) L.push([r, tcScore(s, r) + schOwPt(s, sc, r, 0, 0) + nz()]);
   return L.sort((a, b) => b[1] - a[1] || (a[0].id < b[0].id ? -1 : 1));
 }
@@ -172,7 +172,7 @@ function tcPosts(s, y) {
   }
 }
 // 임기를 마친 교장의 점수 (지금 과목이 비어 있다 — 마지막으로 가르치던 과목으로)
-function tcScoreF(s, r) { const e = (r.th || []).filter(x => x.length >= 5 && s.w.S[x[4]]).pop(); return Math.min(TC.sc[1], tcYrs(s, r)) * TC.sc[0] + (e ? tpTeach(r, e[3]) : 0) * TC.sc[2] + (r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) * TC.sc[3] + schSmAd(r); }
+function tcScoreF(s, r) { const e = (r.th || []).filter(x => x.length >= 5 && schRec(s, x[4])).pop(); return Math.min(TC.sc[1], tcYrs(s, r)) * TC.sc[0] + (e ? tpTeach(r, e[3]) : 0) * TC.sc[2] + (r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) * TC.sc[3] + schSmAd(r); }
 // 학과장 (3월 — 빈 과목을 채운 뒤): 그 학과 과목을 가르치는 선생님 가운데. 임기 (dt)가 끝나면 다시 고른다 (하던 사람이 조금 유리). 한 사람은 한 학과만 — 맡을 사람이 적은 학과부터
 function tcHeads(s, y) {
   for (const id in s.w.S) {
@@ -524,7 +524,7 @@ function tcPassL(s, y) {
   const o = {};
   for (const id in s.w.P) {
     const r = s.w.P[id]; if (!r.lc && !r.th || y - r.by > SCH.th || y - r.pf < GO.pf /* v435: 해임된 교장 · 큰 사고로 떠난 선생님 */ || !tcFree(s, r)) continue;
-    const K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '' && s.w.S[e[4]]).flatMap(e => tcRKs(r, e[3]))); if (r.lc && r.lc[0] === 4) for (const k of tcRKs(r, r.lc[1])) K.add(k); // v411: 기간제만 한 사람은 임용 합격으로 (lc)
+    const K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '' && schRec(s, e[4])).flatMap(e => tcRKs(r, e[3]))); if (r.lc && r.lc[0] === 4) for (const k of tcRKs(r, r.lc[1])) K.add(k); // v411: 기간제만 한 사람은 임용 합격으로 (lc)
     for (const k of K) (o[k] = o[k] || []).push(r);
   }
   return o;
@@ -770,10 +770,10 @@ function tcFillY(s, y) {
       if (A[i]) continue; if (kp > 0) { kp--; continue; }
       const full = ofx(sc) || sc.br && A.filter(Boolean).length + W.filter(e => e[0] === sc.id && e[1] === k && !e[2]).length >= schHireN(sc, k); // v423: 돈이 바닥난 학교 (schop.js) — 플레이어 몫으로 비워 둔 자리도 센다. 받아들인 제의는 지킨다
       if (!full && sc.gt && sc.gt[1] === k) { const g = tcLive(s, sc, sc.gt[0]); if (g) { tcGtUp(s, sc, g, i, y); continue; } }
-      const q = sc.id + '.' + k; if (X === q && !R[q]) { R[q] = [sc.id, k, 0, 1, 1, 1, 'of']; W.push([sc.id, k, 0]); continue; }
+      const q = sc.id + '.' + k; if (X === q && !R[q]) { A[i] = null; R[q] = [sc.id, k, 0, 1, 1, 1, 'of']; W.push([sc.id, k, 0]); continue; }
       if (full) continue;
       const F = (C[k] || []).filter(e => !e[0].sct && !hold.has(e[0].id));
-      if (F.length > 1 && tcOpOk(s, sc, k, y)) { const ids = tcSeatL(s, sc, k, F).map(e => [e[0].id, e[1] + U.normal(0, TCL.pk[2])]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]); ids.forEach(x => hold.add(x)); tcaW(s).op = [sc.id, k, ids]; queueEv(s, 'tc_op', 0, { k }, true); continue; }
+      if (F.length > 1 && tcOpOk(s, sc, k, y)) { const ids = tcSeatL(s, sc, k, F).map(e => [e[0].id, e[1] + U.normal(0, TCL.pk[2])]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]); ids.forEach(x => hold.add(x)); tcaW(s).op = [sc.id, k, ids]; A[i] = null; queueEv(s, 'tc_op', 0, { k }, true); continue; }
       const L = tcSeatL(s, sc, k, F.concat(lt ? [] : (M[k] || []).filter(e => e[0].sct && mv[e[3] - 1] < SCH_MV.n[e[3] - 1] && (lv[e[0].sct] || 0) < SCH_MV.n[2] && tcMvOk(s, e[0], sc, e[3])))), my = J.has(q) && !W.some(e => e[0] === sc.id && e[1] === k), x = tcHireP(s, sc, k, L, my ? tcMeHSc(s, k, sc) : null, y, lt);
       if (my) { R[q] = [sc.id, k, 0, x.me ? 1 : 0, x.rk, x.n]; if (x.me) { W.push([sc.id, k, 0]); A[i] = null; continue; } }
       if (x.e && x.e[0].sct) { const f = x.e[0].sct; if (x.e[3]) mv[x.e[3] - 1]++; lv[f] = (lv[f] || 0) + 1; tcMvOut(s, x.e[0], y); if (S.findIndex(q => q.id === f) <= z && !S.slice(Math.max(n0, z + 1)).some(q => q.id === f)) S.push(s.w.S[f]); }
@@ -793,7 +793,7 @@ function tcFillY(s, y) {
   queueEv(s, 'tc_hire', 0, { y, R: [...J].map(q => R[q]) }, true);
 }
 // 지원한 곳 (그해 3월까지 자격증이 나왔을 때만 — 졸업 · 수료가 밀렸으면 없던 일)
-function tcMeJb(s, y) { const t = s.edu && s.edu.tc, b = t && t.jb; return new Set(b && b.y === y && !s.army ? b.L.filter(q => { const [i, k] = q.split('.'), g = tcMeKG(s, k); return s.w.S[i] && t.p && t.p[g] && t.l && t.l[g]; }) : []); }
+function tcMeJb(s, y) { const t = s.edu && s.edu.tc, b = t && t.jb; return new Set(b && b.y === y && !s.army && !soOn(s) ? b.L.filter(q => { const [i, k] = q.split('.'), g = tcMeKG(s, k); return s.w.S[i] && t.p && t.p[g] && t.l && t.l[g]; }) : []); }
 // 학년 도중에 빈 과목 자리 하나를 채운다 (플레이어가 그만뒀거나 · 붙은 자리를 고르지 않았을 때)
 function tcSeatFill(s, sc, k, C) {
   const y = schYr(s), A = sc.T[k]; if (!A) return; const i = A.findIndex(x => !x); if (i < 0 || tcOfFull(sc) /* v427 */ || sc.br && A.filter(Boolean).length >= schHireN(sc, k) /* v423 */) return;
@@ -875,7 +875,7 @@ function tcJoin(s, e) { // v413: 정교사가 다른 학교로 옮길 때도 (�
 // 학교를 떠난다: 과목 자리는 곧바로 다른 합격자가 (3월 정리 중이면 — 정년 · 계약 만료 · 학교 옮김 — 그 차례에서). 기간제 자리는 다음 3월에
 function tcMeEnd(s, why) {
   const t = s.tracks.teacher, r = tcMeR(s), sc = tcMySc(s); if (!tcOn(s) || !sc) return '';
-  const k = r.sck, g = !!t.gt, vp = sc.vp === s.me, pr = !!sc.pr && sc.pr[0] === s.me, n = `${sc.n} ${tcUp(s) ? tcUp(s) : `${tcTN(r)} ${g ? '기간제 ' : ''}선생님`}`, y3 = ['정년', '학과 폐지', '임기 만료'].includes(why); if (!s.army) tcAlKeep(s); if (!y3) tcaFill(s); tcHrOut(s); tcSubEnd(s);
+  const k = r.sck, g = !!t.gt, vp = sc.vp === s.me, pr = !!sc.pr && sc.pr[0] === s.me, n = `${sc.n} ${tcUp(s) ? tcUp(s) : `${tcTN(r)} ${g ? '기간제 ' : ''}선생님`}`, y3 = ['정년', '학과 폐지', '임기 만료', '학교가 문을 닫음' /* v437 */].includes(why); if (!s.army) tcAlKeep(s); if (!y3) tcaFill(s); tcHrOut(s); tcSubEnd(s);
   if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.go; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete sc.nx; delete sc.bn; delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
   const A = sc.T[k], i = A ? A.indexOf(s.me) : -1; if (i >= 0) A[i] = null; if (sc.gt && sc.gt[0] === s.me) delete sc.gt;
   schTEnd(s, r, schYr(s), false, pr ? 5 : vp ? 4 : g ? 1 : 0); delete t.b; delete t.gt; t.st = 'ended'; t.endNote = `${n} (${why})`; (t.hist = t.hist || []).push(t.endNote);
@@ -923,7 +923,7 @@ function tcApO(s) {
   const y = tcApY(s), t = s.edu.tc || {}, K = tcKs().filter(k => tcMeCan(s, k)), key = [s.w.id, s.t, s.log.length, K.map(k => k + tcMeKG(s, k) + Math.round(tcMeHSc(s, k) * 2)).join()].join('|'); if (TC_AP && TC_AP[0] === key) return TC_AP[1];
   const C = tcCand(s, y, true), S = schAttrS(s), o = {}, Z = [], G = [], M = tcMvL(s, y), reg = tcOn(s) && !s.tracks.teacher.gt; // v413: 옮겨 올 선생님도 (M)
   for (const sc of S) {
-    const g = sc.gt, gr = g ? tcLive(s, sc, g[0]) : null, gy = gr && y - gr.by < SCH.ta[1]; let go = !!TCJ.gt && !sc.br && (!gy || y - g[2] + tcGtYrs(gr, sc.id) >= TCJ.gt), up = false; // up: 지금 기간제가 먼저 정교사가 될 자리
+    if (sc.cls && sc.cls[0] <= y) continue; /* v437: 그때는 문을 닫은 학교 */ const g = sc.gt, gr = g ? tcLive(s, sc, g[0]) : null, gy = gr && y - gr.by < SCH.ta[1]; let go = !!TCJ.gt && !sc.br && (!gy || y - g[2] + tcGtYrs(gr, sc.id) >= TCJ.gt), up = false; // up: 지금 기간제가 먼저 정교사가 될 자리
     for (const k of schTKs(sc)) { let n = Math.max(0, schHireN(sc, k) /* v423 */ - (sc.T[k] || []).filter(i => { const r = tcLive(s, sc, i); return r && y - r.by < SCH.ta[1]; }).length); if (n && gy && g[1] === k && !up) { n--; up = true; go = !!TCJ.gt && !sc.br; } o[sc.id + '.' + k] = [n, 0, 0]; for (let i = 0; i < n; i++) Z.push([sc, k]); }
     if (go) { G.push(sc); for (const k of schTKs(sc)) o[sc.id + '.' + k][1] = 1; }
   }
@@ -940,7 +940,7 @@ function tcApO(s) {
   TC_AP = [key, o]; return o;
 }
 function tcApOn(s, sid, k) {
-  const t = s.edu && s.edu.tc, g = tcMeKG(s, k); if (!t || !tcMeCan(s, k) || !schOn(s) || !s.w.tcv || !s.w.S[sid] || tcOn(s) && (s.tracks.teacher.r.sct === sid || tcUpMe(s)) || tcApY(s) - me(s).by > SCH.th) return false;
+  const t = s.edu && s.edu.tc, g = tcMeKG(s, k); if (!t || !tcMeCan(s, k) || !schOn(s) || !s.w.tcv || !s.w.S[sid] || soOn(s) /* v437: 이사장은 교사가 될 수 없다 */ || tcOn(s) && (s.tracks.teacher.r.sct === sid || tcUpMe(s)) || tcApY(s) - me(s).by > SCH.th) return false;
   const n = tcMeLeft(s, g); if (!(t.l && t.l[g]) && !(n != null && n <= ((2 - calM(s) + 12) % 12 || 12))) return false;
   const e = tcApO(s)[sid + '.' + k]; return !!e && (e[0] > 0 || e[1] > 0 && !(tcOn(s) && !s.tracks.teacher.gt) /* v413: 정교사는 정교사 자리만 */ && tcGtYrs(tcMeR(s), sid) < TCJ.gt);
 }
@@ -965,30 +965,30 @@ function tcApSync(s) {
 function tcMeSM(s, k) { return tcSM(k, tcMeKG(s, k)); }
 // 기간제를 한 학교에서 전공 하나로 심사하니, 같은 학교의 나머지 전공은 한 줄로 (v415: 음악 하나로 여러 전공에 지원한다)
 function tcResL(s, R) { const o = [], M = {}; for (const e of R) { const k = e[2] === -2 && e[0] + e[6]; if (k && M[k]) M[k].push(e); else { const g = [e]; if (k) M[k] = g; o.push(g); } } return o.map(g => tcResLine(s, g[0], g.map(e => tcMeSM(s, e[1])).join(' · '))); }
-function tcResLine(s, e, nm) { return `${s.w.S[e[0]].n} ${nm || tcMeSM(s, e[1])}: ${e[6] === 'of' ? '제의받은 자리' : e[2] === -2 ? `기간제는 ${tcMeSM(s, e[6])} 자리로 심사했다` : e[2] < 0 ? '빈자리가 나지 않았다' : `${e[2] ? '기간제 ' : ''}${e[3] ? '합격' : '떨어졌다'} (${e[5]}명 가운데 ${e[4]}등)`}`; }
+function tcResLine(s, e, nm) { return `${schRec(s, e[0]).n} ${nm || tcMeSM(s, e[1])}: ${e[6] === 'of' ? '제의받은 자리' : e[2] === -2 ? `기간제는 ${tcMeSM(s, e[6])} 자리로 심사했다` : e[2] < 0 ? '빈자리가 나지 않았다' : `${e[2] ? '기간제 ' : ''}${e[3] ? '합격' : '떨어졌다'} (${e[5]}명 가운데 ${e[4]}등)`}`; }
 E({
   id: 'tc_hire', cat: '채용', title: '학교 채용 결과', tag: 'career', keepPop: true, wide: true, card: 'col-card',
-  cond: (s, d) => !!(d && d.R),
+  cond: (s, d) => !!(d && d.R && d.R.length),
   text: (s, d) => {
     const hit = d.R.some(e => e[3]), q = hit ? tcQuitTry(s) : { L: [] }, g = hit && tcOn(s) ? `${tcMySc(s).n} ${tcPosN(s)}${tcHrMy(s) ? ` · ${tcHrTx(tcHrMy(s))} 담임` : ''}` : '';
     return tcResL(s, d.R).join('\n') + (q.L.length || g ? `\n\n부임하면 그만두는 일: ${q.L.map(([id, h]) => jobName(id) + (h ? ` (${h})` : '')).concat(g || []).join(' · ')}` : '');
   },
   ch: (s, d) => {
-    const L = d.R.filter(e => e[3]); if (!L.length) return [{ t: '다음 기회를 기다린다', f: s => { tcWaitFill(s); return `${d.R.every(e => e[2] === -1) ? '빈자리가 나지 않았다' : '학교 채용에 떨어졌다'}. (${d.R.map(e => `${s.w.S[e[0]].n} ${tcMeSM(s, e[1])}`).join(' · ')})`; } }];
+    const L = d.R.filter(e => e[3]); if (!L.length) return [{ t: '다음 기회를 기다린다', f: s => { tcWaitFill(s); return `${d.R.every(e => e[2] === -1) ? '빈자리가 나지 않았다' : '학교 채용에 떨어졌다'}. (${d.R.map(e => `${schRec(s, e[0]).n} ${tcMeSM(s, e[1])}`).join(' · ')})`; } }];
     const q = tcQuitTry(s), w = s.army ? '군 복무 중' : tcCoWhy(s) || (q.bad ? `지금은 ${jobName(q.bad)} 일을 그만둘 수 없다` : '');
-    return L.map(e => ({ t: `${s.w.S[e[0]].n} ${tcMeSM(s, e[1])} ${e[2] ? '기간제 ' : ''}선생님`, h: w || `${SR_TIER[schTier(s.w.S[e[0]])]} 학교 · ${e[2] ? '1년 계약' : '정교사'} · ${tcHb(s, e[1])}호봉 월 ${fmtWon(tcPay(s, e[1]))}`, ok: () => !w, f: s => tcJoin(s, e) }))
+    return L.map(e => ({ t: `${schRec(s, e[0]).n} ${tcMeSM(s, e[1])} ${e[2] ? '기간제 ' : ''}선생님`, h: w || `${SR_TIER[schTier(schRec(s, e[0]))]} 학교 · ${e[2] ? '1년 계약' : '정교사'} · ${tcHb(s, e[1])}호봉 월 ${fmtWon(tcPay(s, e[1]))}`, ok: () => !w, f: s => tcJoin(s, e) }))
       .concat([{ t: tcOn(s) ? '지금 학교에 남는다' : '부임하지 않는다', no: 1, f: s => { tcWaitFill(s); return tcOn(s) ? `${tcMySc(s).n}에 남기로 했다.` : '붙은 학교에 부임하지 않기로 했다.'; } }]);
   },
 });
 E({
   id: 'tc_gt_end', cat: '학교', title: '기간제 계약 만료', tag: 'career', keepPop: true, cond: () => true,
-  text: (s, d) => `${s.w.S[d.sc].n}에서 ${tcSM(d.k, tcMeR(s))} 기간제 선생님으로 일한 지 ${d.n}년이 됐다. 계약이 끝났다.`,
-  ch: (s, d) => [{ t: '학교를 떠난다', f: s => `${s.w.S[d.sc].n} 기간제 계약이 끝났다.` }],
+  text: (s, d) => `${schRec(s, d.sc).n}에서 ${tcSM(d.k, tcMeR(s))} 기간제 선생님으로 일한 지 ${d.n}년이 됐다. 계약이 끝났다.`,
+  ch: (s, d) => [{ t: '학교를 떠난다', f: s => `${schRec(s, d.sc).n} 기간제 계약이 끝났다.` }],
 });
 E({
   id: 'tc_ret', cat: '학교', title: (s, d) => d.why ? '정년 퇴임' : '학과 폐지', tag: 'career', keepPop: true, cond: () => true,
-  text: (s, d) => d.why ? `${s.w.S[d.sc].n}에서 정년을 맞았다. 교단에 선 지 ${d.n}년.${tcTeLine(tcMeR(s)) ? `\n\n${tcTeLine(tcMeR(s))}` : ''}` : `${s.w.S[d.sc].n}에서 ${josa(tcSM(d.k, tcMeR(s)), '을를')} 가르치던 학과가 없어졌다.`,
-  ch: (s, d) => [{ t: d.why ? '교단을 떠난다' : '학교를 떠난다', f: s => d.why ? `${s.w.S[d.sc].n}에서 정년 퇴임했다.` + fx(s, { stress: -10 }) : `${josa(s.w.S[d.sc].n, '을를')} 떠났다.` }],
+  text: (s, d) => d.why ? `${schRec(s, d.sc).n}에서 정년을 맞았다. 교단에 선 지 ${d.n}년.${tcTeLine(tcMeR(s)) ? `\n\n${tcTeLine(tcMeR(s))}` : ''}` : `${schRec(s, d.sc).n}에서 ${josa(tcSM(d.k, tcMeR(s)), '을를')} 가르치던 학과가 없어졌다.`,
+  ch: (s, d) => [{ t: d.why ? '교단을 떠난다' : '학교를 떠난다', f: s => d.why ? `${schRec(s, d.sc).n}에서 정년 퇴임했다.` + fx(s, { stress: -10 }) : `${josa(schRec(s, d.sc).n, '을를')} 떠났다.` }],
 });
 
 // ── 소식 (한 줄) ──

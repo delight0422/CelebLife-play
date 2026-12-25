@@ -25,7 +25,7 @@ function schRgH(id) {
   let g = RG_C.get(id); if (g) return g; const W = REGIONS.reduce((a, r) => a + r.w, 0); let v = (hashN('rg:' + id) % 9973) / 9973 * W; g = REGIONS[REGIONS.length - 1].id;
   for (const r of REGIONS) if ((v -= r.w) < 0) { g = r.id; break; } if (RG_C.size > 60000) RG_C.clear(); RG_C.set(id, g); return g;
 }
-function schRgOf(s, r) { const h = r.hs, sc = h && s.w && s.w.dme != null && h[2] <= s.w.dme && s.w.S[h[0]]; return sc ? sc.rg : r.id === s.me ? s.region : schRgH(r.id); }
+function schRgOf(s, r) { const h = r.hs, sc = h && s.w && s.w.dme != null && h[2] <= s.w.dme && schRec(s, h[0]); return sc ? sc.rg : r.id === s.me ? s.region : schRgH(r.id); }
 // 다닐 수 없는 거리 (서울과 경기 · 인천은 서로 다닌다 — company.js coDistAB)
 function schFar(a, sc) { return coDistAB(a, sc.rg) >= 2; }
 
@@ -64,7 +64,7 @@ function schDmAutoY(s, y) {
   if (!s.w.dmv) return; const N = schMoStu(s, y - 1);
   npcSeeded(`${s.w.id}:sdm:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
-      const T = DM_OW[schOwTd(s, sc)], x = U.fl(0, 1); if (!sc.mo || !sc.mo[2] || sc.br || !T || sc.ow && sc.ow[0] === s.me) continue; const ex = sc.mo[2], q = N[sc.id] || [0, 0, 0, 0], D = schDpL(sc), A = D.map(d => sc.ad && sc.ad[d.id]).filter(Boolean), t = schTier(sc); let op = '';
+      const T = DM_OW[schOwTd(s, sc)], x = U.fl(0, 1); if (!sc.mo || !sc.mo[2] || sc.br || sc.cls || !T || sc.ow && sc.ow[0] === s.me) continue; const ex = sc.mo[2], q = N[sc.id] || [0, 0, 0, 0], D = schDpL(sc), A = D.map(d => sc.ad && sc.ad[d.id]).filter(Boolean), t = schTier(sc); let op = '';
       if (!sc.dm) { if ((t >= 2 || A.some(a => a[0] == null)) && x < T.nw) op = 'add'; }
       else { const f = A.reduce((a, e) => a + (e[8] || 0), 0), full = A.length && A.every(e => e[7] != null); if (sc.dm[1] < U.clamp(t + T.l, 1, 3) && x < T.ex) op = 'up'; else if (sc.dm[0] < 5 && full && f >= DM_OW.up * DM.z[sc.dm[0]] / 3 && x < T.ex) op = 'add'; }
       if (!op) continue; const w = schDmWon(sc, op), nd = sc.dm ? [sc.dm[0] + (op === 'add' ? 1 : 0), sc.dm[1] + (op === 'up' ? 1 : 0)] : [1, 1], more = schDmUp(sc, nd) - schDmUp(sc) + (sc.dm ? 0 : DM.op[0]);
