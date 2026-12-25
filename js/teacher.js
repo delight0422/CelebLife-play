@@ -111,10 +111,15 @@ function tcRecTd(s, sc) { const p = sc.pr && tcLive(s, sc, sc.pr[0]); if (!p) re
 function tcRecP(s, sc, gap) { const F = TC.fl; return U.clamp(F[0] + (TC.ft[schOwTd(s, sc)] || 0) - (sc.pr && sc.pr[2] != null ? sc.fm - sc.pr[2] : 0) * F[1] + gap * F[2] - (schRl(s, sc) - 50) / 50 * SCH_RL.f, F[3], F[4]); }
 function tcRec(s, sc, L, o) {
   TC_RC.r = null; if (L.length < 2) return L;
-  const td = tcRecTd(s, sc), H = o && o.h, top = f => L.reduce((a, b) => f(b) > f(a) ? b : a), a = o && o.rec && L.find(e => e[0].id === o.rec) || top(e => e[1] + (td ? schTdPt(s, td, e[0], 0, 0, H && e[2]) : 0)); let w = a;
+  const td = tcRecTd(s, sc), H = o && o.h, top = f => L.reduce((a, b) => f(b) > f(a) ? b : a), a = o && o.own ? null : o && o.rec && L.find(e => e[0].id === o.rec) || top(e => e[1] + (td ? schTdPt(s, td, e[0], 0, 0, H && e[2]) : 0)); let w = a;
   const pre = !H && !(o && o.rec) && schPrMine(s, sc) && !td; // 플레이어 교장이 곧 창에서 추천할 자리 — 임시로 앉히는 것이라 사이 · 밀린 기록에 넣지 않는다 (켄고 검수)
-  if (schOwR(s, sc)) { const V = e => e[1] + schOwPt(s, sc, e[0], 0, 0, H && e[2]), b = top(V), gap = V(b) - V(a); TC_RC.n++; if (b !== a && gap > 0 && U.chance(tcRecP(s, sc, gap))) { w = b; TC_RC.f++; } if (b !== a && gap > 0 && sc.pr && !pre) schRlUp(s, sc, SCH_RL.rc[w === a ? 0 : 1] / (H ? 3 : 1)); /* v428: 둘의 사이 */ if (w !== a && !H && !pre && a[0].id !== s.me) a[0].pq = [tcPmN(s, a[0]) + 1, schYr(s)]; }
-  TC_RC.r = { rec: a[0], b: w[0] }; return [w].concat(L.filter(e => e !== w));
+  if (schOwR(s, sc)) {
+    const V = e => e[1] + schOwPt(s, sc, e[0], 0, 0, H && e[2]), b = top(V), gap = a ? V(b) - V(a) : 0; if (!a) w = b; else { TC_RC.n++; if (b !== a && gap > 0 && U.chance(tcRecP(s, sc, gap))) { w = b; TC_RC.f++; } }
+    const z = pre ? null : npPush(s, sc, L, H); if (z) w = z; // v430: 이사장이 미는 사람 (nepo.js) — 정해진 뒤에 사이 · 밀린 기록 (켄고 검수)
+    if (a && !pre) { if (sc.pr && (b !== a && gap > 0 || w !== a)) schRlUp(s, sc, SCH_RL.rc[w === a ? 0 : 1] / (H ? 3 : 1)); /* v428: 둘의 사이 */ if (w !== a && !H && a[0].id !== s.me) a[0].pq = [tcPmN(s, a[0]) + 1, schYr(s)]; }
+  }
+  if (!w) w = top(e => e[1]); if (!pre) npSch(s, sc, L, w, a, H); // v430: '낙하산' 소문. a가 없으면 (o.own — 교장이 이사장에게 맡긴 채용) 이사장이 고른 것
+  TC_RC.r = { rec: a && a[0], b: w[0] }; return [w].concat(L.filter(e => e !== w));
 }
 // v427: 임기를 마친 지 fy년 안인 전 교장 (세계는 일이 없는 사람만, 플레이어는 어디서 일하든) [기록 …]
 function tcPrLast(r, y) { const e = (r.th || []).filter(x => x[5] === 5).pop(); return !!e && e[1] - e[0] >= TC.tm && y - e[1] <= TC.fy; } // 도중에 물러난 사람은 아니다 (켄고 검수)
@@ -155,7 +160,7 @@ function tcPosts(s, y) {
   const F = tcPrF(s, y);
   for (const sc of S.slice().sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1))) {
     if (sc.pr) continue; const L = tcPrL(s, sc, y, F); if (!L.length) continue;
-    if (L[0][0].id === s.me) { tcaW(s).pr = sc.id; queueEv(s, sc.vp === s.me ? 'tc_pr_ask' : 'tc_pr_offer', 0, { sc: sc.id }, true); } else tcMove(s, sc, L[0][0], y, 5);
+    if (L[0][0].id === s.me) { tcaW(s).pr = sc.id; queueEv(s, sc.vp === s.me ? 'tc_pr_ask' : 'tc_pr_offer', 0, { sc: sc.id }, true); } else tcMove(s, sc, npPr(s, sc, L)[0], y, 5);
   }
   for (const sc of S) {
     if (sc.vp || sc.pr && sc.pr[0] === s.me) continue;
@@ -1057,6 +1062,7 @@ const TC_SD = [
   ['교장', `교장 자리가 비면 그 학교 교감과, 임기를 마친 지 ${TC.fy}년 안인 다른 학교 교장 가운데서 이사장이 임명한다. 임기는 ${TC.tm}년이고 한 번 연임할 수 있다. 맡은 동안 학교 명성이 오르면 연임이 잘 된다. 한 학교의 교장은 한 번만 할 수 있다. 수업과 담임은 하지 않고, 월 ${fmtWon(120e4)}을 더 받는다. 교육 방침과 과목 시간, 담임, 교실을 정한다. 교실을 짓고 올리는 돈은 학교 돈에서 나간다. 교무실 수준이 선생님 자리 수 (${SCH_RMC.of.slice(1).join(' · ')}명)를 정한다. 학과장의 시간표 안 확정과 승진 추천은 교감에게 맡길 수 있다.`],
   ['승진 추천', '교감과 학과장은 교장이 추천하고 이사장이 정한다. 이사장이 보기에도 가장 나은 사람이면 그대로 되고, 아니면 드물게 다른 사람을 임명한다. 이사장의 성향과 학교 명성의 변화에 따라 달라진다. 다른 학교도 같다.'],
   ['교사 채용', `교장이 추천하고 이사장이 정한다. 교장은 2월에 다음 3월에 빌 자리마다 지원자를 보고 한 명을 추천한다. 지원자는 임용 합격자 · 옮기려는 다른 학교 선생님 · 이사장이 권유한 선생님이다. 뽑힌 사람은 3월에 부임하고, 3월에 새로 빈 자리는 저절로 채운다. 이사장은 성향대로 다른 사람을 고를 수도 있다. 학교의 명성 · 교원 수당 · 교사 만족도가 높을수록 좋은 지원자가 온다.`],
+  ['낙하산 소문', `함께 있던 후보보다 실력이 확실히 못한 사람을 뽑거나 올리면 소문이 난다. 예전에 같은 곳에서 일한 가까운 사람이면 조금만 못해도 소문이 나고 더 크다. 교사 만족도와 학교 명성이 떨어지고, 소문은 두세 해에 걸쳐 가라앉는다. 실력이 좋은 사람을 뽑으면 가까운 사람이라도 소문이 나지 않는다. 다른 학교의 이사장도 드물게 그런다.`],
   ['교원 수당', `모든 선생님이 달마다 더 받는 돈이다. 보통은 20만 원, 높음은 45만 원 (물가에 따라 오른다). 교장이 정하고 학교 돈에서 나간다. 한 번 올리면 낮추기 어렵다. 교사 만족도가 100일 때만 한 단계 내릴 수 있고, 그러면 만족도가 20 떨어진다.`],
   ['교사 만족도', `학교마다 0~100. 업무 · 교원 수당 · 교실 수준 · 학교 명성 · 교장에 따라 해마다 2월에 조금씩 움직인다. 낮으면 선생님들이 다른 학교로 옮기려 하고, 높으면 남는다. 자기 업무가 과중하거나 승진에서 밀린 선생님은 더 옮기고 싶어 한다.`],
   ['입학 요강', `교장이 학과마다 선발 규정과 모집 인원을, 학교에 한 반 인원을 정한다. 9월 1일에 정해져 그해 11월 입시부터 쓰고, 이미 다니는 학년은 그대로다. 한 학년의 반은 일반 교실 수의 3분의 1까지 둘 수 있다. 한 반 인원이 적을수록 수업이 잘 되지만 선생님과 교실이 더 든다.`],

@@ -28,7 +28,7 @@ function schStP(s, sc) {
   const T = SCH_ST, r = ttR(s, sc), L = Object.values(r.ld).map(e => e[0] + e[1]), n = Math.max(1, L.length), ov = L.filter(v => v > TT.cap), av = L.reduce((a, b) => a + b, 0) / n;
   const wk = !L.length ? 0 : ov.length ? -Math.min(T.wk[6], T.wk[3] * Math.pow(ov.length / n, T.wk[4]) + T.wk[5] * ov.reduce((a, v) => a + v - TT.cap, 0) / n) : U.clamp((T.wk[0] - av) * T.wk[1], 0, T.wk[2]);
   let a = 0, w = 0; for (const e of sc.rm || []) { const z = e[0] === 'of' ? 2 : 1; a += e[1] * z; w += z; } const p = sc.pr && tcLive(s, sc, sc.pr[0]), pe = p ? (p.id === s.me ? lv(me(s), 'edu') : p.sk && p.sk.edu ? p.sk.edu[0] : 0) : 0;
-  return [['업무', wk], ['교원 수당', SCH_AL.st[schAl(sc)]], ['교실', w ? U.clamp((a / w - T.rm[0]) * T.rm[1], T.rm[2], T.rm[3]) : 0], ['명성', U.clamp((sc.fm - T.fm[0]) * T.fm[1], T.fm[2], T.fm[3])], ['교장', p ? U.clamp((pe - T.pr[0]) * T.pr[1], T.pr[2], T.pr[3]) + (sc.pr[3] ? T.pr[4] : 0) + (sc.tl || 0) : 0]];
+  return [['업무', wk], ['교원 수당', SCH_AL.st[schAl(sc)]], ['교실', w ? U.clamp((a / w - T.rm[0]) * T.rm[1], T.rm[2], T.rm[3]) : 0], ['명성', U.clamp((sc.fm - T.fm[0]) * T.fm[1], T.fm[2], T.fm[3])], ['교장', p ? U.clamp((pe - T.pr[0]) * T.pr[1], T.pr[2], T.pr[3]) + (sc.pr[3] ? T.pr[4] : 0) + (sc.tl || 0) : 0]].concat(sc.np ? [['낙하산 소문', sc.np]] : []); // v430 (nepo.js)
 }
 function schStG(s, sc) { return SCH_ST.b + schStP(s, sc).reduce((a, e) => a + e[1], 0); }
 function schTs(s, sc) { return sc.ts != null ? sc.ts : Math.round(U.clamp(schStG(s, sc), 0, 100)); }
@@ -45,6 +45,7 @@ function schStY(s, y) {
   npcSeeded(`${s.w.id}:sst:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
       const g = U.clamp(schStG(s, sc), 0, 105), t = schTs(s, sc), d = (g - t) * SCH_ST.mv; sc.ts = Math.round(U.clamp(t + (Math.abs(d) < 1 ? Math.sign(Math.round(g - t)) : d), 0, 100));
+      if (sc.np) { sc.np = Math.ceil(sc.np * NP.dk); if (sc.np > -2) delete sc.np; } // v430
       if (sc.tl) { sc.tl = Math.round(sc.tl * 7.5) / 10; if (Math.abs(sc.tl) < 0.5) delete sc.tl; } if (!schPrMine(s, sc)) schAlAuto(s, sc, N[sc.id] || [0, 0, 0], y);
     }
   });
@@ -132,7 +133,7 @@ E({
     npcSeeded(`${s.w.id}:thd:${sc.id}:${d.y}`, () => {
       for (const x of d.X) {
         const b = x.k === 'study' ? tcSgB(s, sc) : null, L = x.L.map(e => s.w.P[e[0]]).filter(r => r && !got.has(r.id) && !(r.sct && (TC_IVF[r.sct] || 0) >= SCH_MV.n[2])).map(r => [r, tcHSc(s, r, x.k) + (b ? b(tcCG(r, x.k)) : 0) + U.normal(0, TCL.pk[2]), x.k]); if (!L.length) continue;
-        const rec = x.v && L.some(e => e[0].id === x.v) ? x.v : null, w = (rec ? tcRec(s, sc, L, { rec, h: 1 }) : [L.reduce((p, q) => q[1] + schOwPt(s, sc, q[0], 0, 0, x.k) > p[1] + schOwPt(s, sc, p[0], 0, 0, x.k) ? q : p)])[0][0], nm = `${srSkN(x.k)} 선생님`; got.add(w.id); if (w.sct) TC_IVF[w.sct] = (TC_IVF[w.sct] || 0) + 1; Q.push([x.k, w.id].concat((x.L.find(e => e[0] === w.id) || [])[2] || []));
+        const rec = x.v && L.some(e => e[0].id === x.v) ? x.v : null, w = tcRec(s, sc, L, rec ? { rec, h: 1 } : { own: 1, h: 1 })[0][0], nm = `${srSkN(x.k)} 선생님`; got.add(w.id); if (w.sct) TC_IVF[w.sct] = (TC_IVF[w.sct] || 0) + 1; Q.push([x.k, w.id].concat((x.L.find(e => e[0] === w.id) || [])[2] || []));
         o.push(!rec ? `${josa(O, '이가')} ${josa(nm, '으로')} ${josa(srNm(w), '을를')} 뽑았다.` : w.id === rec ? `${josa(O, '이가')} 추천을 받아들여 ${josa(nm, '으로')} ${josa(srNm(w), '을를')} 뽑았다.` : `${josa(O, '이가')} 추천한 ${srNm(s.w.P[rec])} 대신 ${josa(srNm(w), '을를')} ${josa(nm, '으로')} 뽑았다. ${TC_HWY[td] || ''}.`);
       }
     });

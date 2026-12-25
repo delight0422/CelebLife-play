@@ -363,7 +363,7 @@ function rvCoSet(s, t, e, g) {
   else if (g === 0 && p === 0) {
     if (c.hdv) { dvHdOff(s, t, x); coTmSync(s, t, e.f); v.g = null; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 본부장 자리에서 내려왔다.`, 'career'); return; }
     const cj = coTeamOf(c.job), y = CO_TEAM_ORD.includes(cj) ? coTms(s, t, e.f, cj).find(z => z.H === x) : null, q = y && coHeadSort(y.L.filter(z => z !== x))[0];
-    if (q) { coHeadSet(s, t, e.f, cj, q); v.g = null; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 팀장 자리에서 내려왔다. 새 팀장은 ${q.name}.`, 'career'); } else { v.c = 1; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 정리해고 대상이 됐다.`, 'career'); }
+    if (q) { coHeadSet(s, t, e.f, cj, q, 1); v.g = null; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 팀장 자리에서 내려왔다. 새 팀장은 ${q.name}.`, 'career'); } else { v.c = 1; addLog(s, `${josa(x.name, '이가')} 두 해 이어 '${RV.g[0]}' 평가를 받아 정리해고 대상이 됐다.`, 'career'); }
   }
 }
 function rvCoDo(s, d) {

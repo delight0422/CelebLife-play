@@ -59,7 +59,7 @@ function tcVpFill(s, sc, rec) {
 function tcPrFill(s, sc) {
   if (sc.pr) return null;
   return npcSeeded(`${s.w.id}:tcpf:${sc.id}:${s.t}`, () => {
-    const y = schYr(s), b = tcPrL(s, sc, y, tcPrF(s, y), 1)[0]; if (!b) return null; const r = b[0], k = r.sct ? r.sck : null, vp = sc.vp === r.id;
+    const y = schYr(s), L = tcPrL(s, sc, y, tcPrF(s, y), 1); if (!L.length) return null; const r = npPr(s, sc, L)[0], k = r.sct ? r.sck : null, vp = sc.vp === r.id;
     tcMove(s, sc, r, y, 5); if (vp) tcVpFill(s, sc); else if (k) { tcHrOff(s, sc, r.id); tcDhOff(s, sc, r.id); tcSeatFill(s, sc, k); } SCH_LM.delete(s.w); return r;
   });
 }

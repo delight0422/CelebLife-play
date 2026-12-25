@@ -246,7 +246,7 @@ function ldFix1(s, k, g, b) {
   const m = ldCal(s), t0 = c.vc && c.vc[g] != null ? c.vc[g] : m;
   //   A&R 팀은 정원이 있다 — 사람이 다 찼으면 (플레이어가 팀장에서 내려온 때 · 다른 본부 팀장이 본부장이 된 때) 밖에서 데려오지 않는다
   const full = b === 'al' && warIds(s, k).length + (warMe(s, k) ? 1 : 0) >= (WAR.n[wcoSlot(k).t] || 0);
-  if (q && (full || up !== 2 && ldTopSk(s, q, g) >= ldTopStd(s, k, g) - LD.gap && rvWEv(s.w.P[q]) >= LEAD_UP || m - t0 >= LD.open && !sfQOf(s, k, g, null, true) /* v406: 서치펌이 찾는 동안은 기다린다 */)) { ldVcOff(c, g); ldSit(s, k, g, q); return; }
+  if (q && (full || up !== 2 && ldTopSk(s, q, g) >= ldTopStd(s, k, g) - LD.gap && rvWEv(s.w.P[q]) >= LEAD_UP || m - t0 >= LD.open && !sfQOf(s, k, g, null, true) /* v406: 서치펌이 찾는 동안은 기다린다 */)) { ldVcOff(c, g); ldSit(s, k, g, npWco(s, k, g, T, q)); return; } // v430 (nepo.js)
   (c.vc = c.vc || {})[g] = t0;
 }
 // 본부장 자리: 그 회사 팀장들과 플레이어 (팀장)를 견준다. 모자라면 밖에서도 (ldSeek), 기한이 지나면 가장 나은 팀장이
@@ -1030,8 +1030,8 @@ E({
   text: (s, d) => `${d.agN} ${d.pre || ''}${LD_GN[ldB(d.g)]} 자리가 비었다. 누구를 올릴지 정한다.`,
   ch: (s, d) => d.ids.map(id => ({ t: ldWho(s, id), h: `${ldSkTxt(s, id, ldB(d.g))} · 이 회사에서 ${ldYrs(s, id, d.g) ? ldYrs(s, id, d.g) + '년' : '1년 미만'}`, ok: s => !ldTop(s, d.k, d.g) && ldTeam(s, d.k, d.g).includes(id), f: s => {
     const t = ldMe(s, d.kind); if (!t || !t.hd || ldTop(s, d.k, d.g) || !ldTeam(s, d.k, d.g).includes(id)) return '자리가 이미 찼다.';
-    if (t.up) delete t.up[d.g]; ldVcOff(s.w.C[d.k], d.g); ldSit(s, d.k, d.g, id); if (s.people[id]) s.people[id].aff = Math.min(100, (s.people[id].aff || 0) + 5);
-    return `${josa(ldName(s, id), '을를')} ${josa((d.pre || '') + LD_GN[ldB(d.g)], '으로')} 올렸다.`;
+    if (t.up) delete t.up[d.g]; ldVcOff(s.w.C[d.k], d.g); const np = npHd(s, d.k, d.g, d.ids.filter(i => ldTeam(s, d.k, d.g).includes(i)), id, i => ldTopSk(s, i, d.g), 1); ldSit(s, d.k, d.g, id); if (s.people[id]) s.people[id].aff = Math.min(100, (s.people[id].aff || 0) + 5);
+    return `${josa(ldName(s, id), '을를')} ${josa((d.pre || '') + LD_GN[ldB(d.g)], '으로')} 올렸다.${np}`;
   } })).concat([{ t: '밖에서 찾는다', f: s => { const t = ldMe(s, d.kind), c = s.w.C[d.k]; if (t && t.up) t.up[d.g] = { at: s.t, o: 1 }; if (c) (c.vc = c.vc || {})[d.g] = ldCal(s); return `${d.pre || ''}${LD_GN[ldB(d.g)]} 자리는 밖에서 찾기로 했다.`; } }]),
 });
 // 플레이어가 본부장: 팀원을 뽑을 때 반년에 한 번까지 지원자를 직접 본다 (나머지는 회사가 알아서). 창을 띄웠으면 true — 그달은 뽑지 않는다
@@ -1076,6 +1076,7 @@ function dvHireRec(s, d) {
 
 // 백과사전 (직원 직업마다 — ui.js dxBox)
 const LD_SD = [
+  ['낙하산 소문', '본부장이 더 나은 팀원이 있는데 확실히 못한 사람을 팀장으로 올리면 소문이 난다. 가족이나 가까운 사람이면 조금만 못해도 소문이 나고 더 크다. 같은 팀 사람의 호감과 플레이어의 평판이 떨어진다. 실력이 좋으면 가족이라도 소문이 나지 않는다'],
   ['직급', '사원 · 대리 · 팀장 · 본부장 (트레이너는 주니어 트레이너 · 선임 트레이너 · 트레이닝 팀장 · 본부장). 그 일을 2년 넘게 하고 지금 회사에서 1년이 지나면, 업무 평가가 56 이상일 때 대리가 된다. 지금 회사에서 한 해 일할 때마다 2점씩 6점까지 쳐 준다. 월급이 10% 오른다. 경력 2년이 넘으면 새 회사에도 대리로 들어간다'],
   ['팀장이 되는 법', '팀장 자리가 비었을 때만 될 수 있다. 그 일을 한 지 5년이 넘고 업무 평가가 70 이상이어야 한다 (마케터는 시니어 마케터 · 성과 50도). 같은 팀 동료와 실력 · 그 팀에서 일한 햇수 · 플레이어의 업무 평가로 겨룬다. 트레이닝 팀장은 가르치는 실력 대신 사람을 보는 눈 (스카우트)으로 겨룬다. 본부장이 한 명을 추천하고, 추천받은 사람이 유리하다. 본부장은 스카우트 실력이 높을수록 사람을 바르게 보고, 플레이어와의 사이도 본다'],
   ['자리가 차 있을 때', '자격을 갖추면 월급이 한 번 10% 오른다. 사양하면 1년 동안 다시 묻지 않는다'],
@@ -1234,7 +1235,7 @@ function dvPick(what, id, v) {
   if (!S || S.ended || !coOn(S)) return; const t = coT(S), i = id.indexOf('|'), f = id.slice(0, i), k = id.slice(i + 1), F = dvF(t, f); if (!F || coCeo(t, f) || S.army) { renderPanel(); return; }
   if (what === 'g') { if (v) (F.dvg = F.dvg || {})[k] = v; else if (F.dvg) delete F.dvg[k]; }
   else if (what === 'r') { const R = DV_TM.flatMap(j => coTmRooms(t, f, j)).find(z => z.id === k); if (R) { if (v) R.dv = v; else delete R.dv; } }
-  else { const d = dvBy(t, f, k), x = v ? S.people[v] : null; if (d && (!v || x && x.co && (t.staff || []).includes(x.id) && coStaffF(t, x) === f)) { dvHdSet(S, t, f, d, x); if (x) toast(`${josa(x.name, '이가')} ${d.n} 본부장이 되었다.`); } }
+  else { const d = dvBy(t, f, k), x = v ? S.people[v] : null; if (d && (!v || x && x.co && (t.staff || []).includes(x.id) && coStaffF(t, x) === f)) { const L = coStaff(S, null, f).filter(z => !z.co.hdv && CO_TEAM_ORD.includes(z.co.job)), np = x && !x.co.hdv ? npCoUp(S, t, f, 'hd', L, x, dvHdV, d.id) : ''; dvHdSet(S, t, f, d, x); if (np) addLog(S, `「${coFName(t, f)}」${np}`, 'career'); if (x) toast(`${josa(x.name, '이가')} ${d.n} 본부장이 되었다.${np}`); } }
   dvFix(S, t, f); coTmSync(S, t, f); save(S); renderPanel(); render();
 }
 E({

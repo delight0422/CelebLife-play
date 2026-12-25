@@ -1693,7 +1693,7 @@ E({
   ch: (s, d) => coStaff(s, d.job, d.f).filter(x => !d.rid || x.co.rm === d.rid).map(x => { const tr = d.job === 'trainer';
     return { pid: x.id, by: coByKs(s, tr ? [teachSk(x.co.k), 'edu'] : coJobKs(d.job, null, d.f)), row: coOutRow(s, x, d.job, d.f),
       t: `${tr ? trFieldN(x.co.k) : CO_JOBS[x.co.job]} ${x.name}`, h: `${coStaffLine(x)}${tr ? ` · 배우는 사람 ${coTrLearnN(s, coT(s), d.f, x.co.k)}명` : ''}`,
-      f: s => { const n = s.people[d.cand]; if (!n || !n.co || n.co.role !== 'cand') return ''; const rm = x.co.rm, r = coFire(s, x, 1); return coHireDo(s, d, n, rm) + ' ' + r; } }; })
+      f: s => { const n = s.people[d.cand]; if (!n || !n.co || n.co.role !== 'cand') return ''; const rm = x.co.rm, r = coFire(s, x, 1); return coHireDo(s, d, n, rm) + ' ' + r + (d.nv ? npCoEnd(s, d, d.nv, d.pk) : ''); } }; })
     .concat([{ t: '뽑지 않는다', no: 1, f: s => { coClean(s, [d.cand], []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]),
 });
 // 자동으로 뽑는데 자리가 꽉 찼다: 자동을 끌지 묻는다 (v131)
@@ -1729,15 +1729,16 @@ E({
   text: (s, d) => { const cur = !CO_MULTI.includes(d.job) && coStaff(s, d.job, d.f)[0], same = d.job === 'trainer' ? coStaff(s, 'trainer', d.f).filter(x => x.co.k === d.k) : []; return (same.length ? `지금 우리 회사 ${trFieldN(d.k)}: ${same.map(x => `${x.name} (${coStaffLine(x)})`).join(', ')}` : '') + (cur ? `지금 ${CO_JOBS[d.job]}: ${cur.name} (${coStaffLine(cur)}). 새로 뽑으면 지금 사람은 회사를 떠난다.` : ''); }, // v419: 몇 명이 왔는지는 표가 보여 준다
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), coJobCols(d.job, d.k, d.f).concat([['sal', '월급']]), '채용', coHw(s, d.f, `${d.job === 'trainer' ? trFieldN(d.k) : CO_JOBS[d.job]} 채용`, coJobKs(d.job, d.k, d.f))); },
   ch: (s, d) => (rc => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ pid: x.id, rec: rc && rc.id === x.id ? `${rc.n} 본부장 추천` : undefined /* v399 */, row: Object.assign(coJobRow(s, x, d.job, d.k, d.f), { sal: [x.co.sal, fmtWon(x.co.sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: coStaffLine(x), f: s => {
+    const NV = npVs(s, d), PK = (d.pk || []).concat(x.id); // v430: '낙하산' (nepo.js — 창이 끝날 때 한 번)
     const t = coT(s), rest = !d.then && CO_MULTI.includes(d.job) && !coCeo(t, d.f) ? d.ids.filter(i => i !== x.id && s.people[i]) : [], out = coHireFull(s, t, d.f, d.job, d.rid);
     coClean(s, d.ids, out ? [x.id] : [x.id].concat(rest));
     //   v366: 여러 명 직원은 앉을 방이 없으면 먼저 내보낼 사람을 고른다 (co_tr_out — 방금 고른 사람을 안 뽑으면 다니던 곳은 그대로)
-    if (out) { fireEvent(s, 'co_tr_out', { cand: x.id, f: d.f, job: d.job, k: d.k, then: d.then, rid: d.rid }); return ''; }
+    if (out) { fireEvent(s, 'co_tr_out', { cand: x.id, f: d.f, job: d.job, k: d.k, then: d.then, rid: d.rid, nv: NV, pk: PK }); return ''; }
     const r = coHireDo(s, d, x);
     //   v419: 빈자리와 지원자가 남아 있으면 창이 그대로 이어진다. 자리가 다 차면 나머지는 돌아간다
-    if (rest.length) { if (coStaffSeat(s, t, d.f, d.job) > 0 && !coHireFull(s, t, d.f, d.job, d.rid)) fireEvent(s, 'co_hire', { job: d.job, k: d.k, f: d.f, rid: d.rid, ids: rest, more: 1 }); else coClean(s, rest, []); }
-    return r;
-  } })))(dvHireRec(s, d)).concat([{ t: '닫기', no: 1, f: s => { coClean(s, d.ids, []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return ''; } }]),
+    if (rest.length) { if (coStaffSeat(s, t, d.f, d.job) > 0 && !coHireFull(s, t, d.f, d.job, d.rid)) { fireEvent(s, 'co_hire', { job: d.job, k: d.k, f: d.f, rid: d.rid, ids: rest, more: 1, nv: NV, pk: PK }); return r; } coClean(s, rest, []); }
+    return r + npCoEnd(s, d, NV, PK);
+  } })))(dvHireRec(s, d)).concat([{ t: '닫기', no: 1, f: s => { const z = d.pk ? npCoEnd(s, d, npVs(s, d), d.pk).trim() : ''; coClean(s, d.ids, []); if (d.then) fireEvent(s, 'co_new_staff', d.then); return z; } }]),
 });
 
 // ───── 오디션과 연습생 ─────
@@ -4077,6 +4078,7 @@ const POT_DD = [
   ['수준이 너무 낮다', `스카우트는 있지만 사람을 보는 눈이 ${POT_LOW}보다 낮거나, 플레이어에게 그 분야 특기가 없어 잠재력을 모른다`],
 ];
 const CO_SD = [
+  ['낙하산 소문', '더 나은 지원자나 팀원이 있는데 확실히 못한 사람을 뽑거나 팀장 · 본부장으로 올리면 소문이 난다. 가족이나 가까운 사람이면 조금만 못해도 소문이 나고 더 크다. 같은 팀 스태프의 호감과 회사 평판이 떨어진다. 실력이 좋으면 가족이라도 소문이 나지 않는다'],
   ['인원 한도', '스태프 · 연습생 수는 사옥 방 자리로만 정해진다. 회사 크기 (소형 · 중형 · 대형)는 인원과 상관없이 찾아오는 지원자의 수준을 바꾼다'],
   ['회사 크기와 팬', '곡 점수는 회사 크기와 상관없다. 회사가 클수록 데뷔 때 팬이 많고 (아이돌 소형 1,200 · 중형 2,500 · 대형 5,000에서 멤버의 외모와 스타성이 좋을수록 몇 배까지 더 많다. 밴드는 그 3분의 1쯤) 앨범마다 느는 팬도 많다 (중형을 1로 소형 0.6 · 대형 2.4배). 홍보 몫으로 팬이 아닌 사람에게 닿는 정도도 조금 더 크다'],
   ['인사팀', '캐스팅 디렉터가 일한다. CEO 후보도 인사팀이 찾아 수수료가 없다'],
@@ -5493,11 +5495,12 @@ function coTabStaff(s, t, f) {
 function coHeadLv(x) { const c = x.co, j = c.job; return coTeamOf(j) === 'trainer' ? lv(x, 'scout') : j === 'mkt' ? lv(x, 'biz') : j === 'anr' ? earLv(x, 'compose') : j === 'pd' ? Math.max(...CO_PD_KS.map(k => coEyeFn('pd', k)(x, k))) : j === 'live' ? lv(x, 'direct') : j === 'cast' || j === 'hf' ? lv(x, 'scout') : 0; }
 //   자동으로 정한 팀장도 적어 둔다 (더 잘 가르치는 사람이 새로 와도 팀장이 바뀌지 않게 — 그 사람이 떠나면 다시 고른다)
 //   v384: 팀장은 사무실마다 한 명 — 그 사람이 앉은 팀 (coTms)의 팀장이 된다. 자동으로 정한 팀장은 달마다 한 번 적는다 (coTmSync)
-function coHeadSet(s, t, f, job, x) {
+function coHeadSet(s, t, f, job, x, au) { // au: 평가로 저절로 바뀐 것 (review.js) — 소문이 나지 않는다
   const F = t.f[f], T = F && x.co && coTeamOf(x.co.job) === job ? coTms(s, t, f, job) : [], y = T.find(z => z.L.includes(x)); if (!y) return '';
+  const np = au ? '' : npCoUp(s, t, f, job, y.L.filter(z => !z.co.hdv), x, coHeadLv); // v430 (nepo.js)
   if (y.R) y.R.hd = x.id;
   if (y === T[0] || !y.R) (F.heads = F.heads || {})[job] = x.id;
-  return `${josa(x.name, '이가')} ${coTmN(t, f, job, y.rid)} 팀장을 맡는다.`;
+  return `${josa(x.name, '이가')} ${coTmN(t, f, job, y.rid)} 팀장을 맡는다.${np}`;
 }
 // 크리에이터 탭 (MCN): 영입 제안 · 합동 콘텐츠 · 소속 크리에이터 목록
 // 영입 제안 · 크리에이터 활동 줄 (v241: 사무실 할 일에서도 쓴다)
