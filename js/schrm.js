@@ -80,7 +80,7 @@ function schRmF(s, sc, k) {
 function schFcLv(sc) { const K = [...new Set(sc.rm.map(e => e[0]))]; return Math.max(1, Math.min(3, Math.round(K.reduce((a, k) => a + schRmLv(sc, k), 0) / Math.max(1, K.length)))); }
 function schFcT(sc) { return `${SR_FC[schFcLv(sc)]} · ${sc.rm.length}실`; }
 // 한 해 시설 유지 (만 원): 건물 + 교실 + 대관료
-function schUp(s, sc) { return Math.round(sc.sz * 3 * SCH_RMC.b + sc.rm.reduce((a, e) => a + SCH_RM[e[0]].k * SCH_RMC.k[e[1]], 0) + (schHlOn(s, sc) ? schHlWon(s, sc.hl) : 0)); }
+function schUp(s, sc) { return Math.round(schSz3(sc, schYr(s)) * SCH_RMC.b + sc.rm.reduce((a, e) => a + SCH_RM[e[0]].k * SCH_RMC.k[e[1]], 0) + (schHlOn(s, sc) ? schHlWon(s, sc.hl) : 0)); }
 
 // ── 짓기 · 올리기 · 없애기 (교장 — 화면은 schui.js, 세계 교장은 v428) ──
 //   바뀌면 수업 배율을 다시 센다
@@ -90,7 +90,7 @@ function schRmUp(s, sc, i) { const e = sc.rm[i]; if (!e || e[1] >= 3) return fal
 // 없앨 수 없는 까닭 (없앨 수 있으면 빈 글): 교무실 · 교장실 · 반마다 하나인 일반 교실 · 연 학과에 필요한 마지막 하나 (아트홀은 빌린 곳이 있으면 없앨 수 있다)
 function schRmFix(s, sc, i) {
   const e = sc.rm[i], k = e && e[0]; if (!e) return '없는 교실'; if (SCH_RM[k].fix) return `${SCH_RM[k].n}은 없앨 수 없다`;
-  if (k === 'cr') return schRmN(sc, 'cr') > tcClsN(sc) ? '' : '반마다 하나씩 있어야 한다';
+  if (k === 'cr') return schRmN(sc, 'cr') > Math.max(tcClsN(sc), 3 * schPl(sc).n, 3 * schPl(sc, 1).n) ? '' : '반마다 하나씩 있어야 한다'; // v428: 다음 요강의 반까지
   return schRmN(sc, k) > 1 || k === 'ah' && schHlOn(s, sc) || !schDpL(sc).some(d => schDpRm(d).includes(k)) ? '' : `${schDpL(sc).filter(d => schDpRm(d).includes(k)).map(d => d.n).join(' · ')}에 꼭 필요하다`;
 }
 function schRmDel(s, sc, i) { if (schRmFix(s, sc, i)) return false; sc.rm.splice(i, 1); schRmNew(s); return true; }
@@ -102,7 +102,7 @@ function schOfCap(sc) { return SCH_RMC.of[schRmLv(sc, 'of') || 1]; }
 function tcOfFull(sc) { return schTCnt(sc) >= schOfCap(sc); }
 // 값 (만 원): l 1 짓기 · 2 · 3 그 수준으로 올리기 · 0 없애기
 function schRmWon(k, l) { const R = SCH_RM[k]; return !l ? Math.round(R.c * SCH_RMC.del) : l === 1 ? R.c : R.u[l - 2]; }
-function schRmWhy(sc, w) { return sc.br ? '학교 돈이 바닥났다' : !sc.mo || sc.mo[0] < w ? '학교 돈이 모자란다' : ''; }
+function schRmWhy(sc, w) { return sc.br ? '학교 돈이 바닥났다' : schFcLeft(sc) < w ? '올해 시설 예산이 모자란다' : !sc.mo || sc.mo[0] < w ? '학교 돈이 모자란다' : ''; }
 function schRmPay(sc, w) { sc.mo[0] -= w; sc.rc = (sc.rc || 0) + w; }
 // op 'add' (x 종류) · 'up' · 'del' (x 자리) → 못 하면 까닭, 했으면 빈 글
 function schRmBuy(s, sc, op, x) {

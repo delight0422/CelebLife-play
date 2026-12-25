@@ -57,7 +57,7 @@ function tcAT(s, sc) { const o = [], put = i => { const r = tcLive(s, sc, i); if
 function tcGtM(sc, k) { return Math.min(sc.T[k].length + 1, k === 'study' ? tcClsN(sc) : 2 + schDpL(sc).reduce((n, d) => n + (d.k.includes(k) ? schNC(schSeats(sc, d), sc.cs) : 0), 0)); }
 function tcOf(sc, k, h) {
   const L = sc.T[k]; if (!L || !L.length || !h[4]) return null;
-  const i = (k === 'study' ? h[2] % 3 * (tcClsN(sc) / 3) : h[2]) + h[4] - 1, g = sc.gt;
+  const i = (k === 'study' ? h[2] % 3 * Math.round(tcClsN(sc) / 3) : h[2]) + h[4] - 1, g = sc.gt;
   if (g && g[1] === k) { const m = tcGtM(sc, k); if (i % m === 0) return g[0]; } // 첫 반부터 (뒤 반은 학생이 적은 해에 없을 수 있다)
   return L[i % L.length];
 }
@@ -85,7 +85,8 @@ function tcTeLine(r) { const e = r && r.te; return e ? [['가르친 학생', e[0
 
 // ── 담임을 맡을 사람 수 ──
 // 학교마다 반 수 (정원대로 — 학과마다 schNC, 세 학년)
-function tcClsN(sc) { return 3 * schDpL(sc).reduce((n, d) => n + schNC(schSeats(sc, d), sc.cs), 0); }
+//   v428: 다니는 학년은 실제 반, 아직 반이 없는 학년은 요강대로 (schtt.js ttCkG)
+function tcClsN(sc) { const n = schPl(sc).n; return ttCkG(sc).reduce((a, K) => a + (K ? K.filter(Boolean).length : n), 0); }
 
 // ── 자리 정하기 ──
 // 과목 자리에서 뺀다 (교감 · 교장이 되면 — 그 자리는 새 선생님이 채운다)
@@ -95,7 +96,7 @@ function tcPut(s, sc, r, y, role) {
   if (r.sct) { const o = s.w.S[r.sct], was = o && o.vp === r.id ? 4 : 0; if (o) { if (was) delete o.vp; else tcOut(o, r); } schTEnd(s, r, y, false, was); }
   delete r.st; delete r.ly;
   r.sct = sc.id; r.scy = y; // 과목은 그대로 — schTEnd가 지운 값을 부른 쪽이 다시 적는다
-  if (role === 5) sc.pr = [r.id, y, Math.round(sc.fm * 10) / 10]; else sc.vp = r.id;
+  if (role === 5) { sc.pr = [r.id, y, Math.round(sc.fm * 10) / 10]; delete sc.rl; } else sc.vp = r.id;
 }
 function tcMove(s, sc, r, y, role) { const k = r.sck || (r.th || []).filter(e => e.length >= 5 && s.w.S[e[4]]).map(e => e[3]).pop(); tcPut(s, sc, r, y, role); r.sck = k; }
 // 임기를 마친 교장을 다시 맡길지: 맡은 동안 학교 명성이 올랐으면 잘 된다
@@ -109,7 +110,7 @@ function tcRecTd(s, sc) { const p = sc.pr && tcLive(s, sc, sc.pr[0]); if (!p) re
 function tcRec(s, sc, L, o) {
   TC_RC.r = null; if (L.length < 2) return L;
   const td = tcRecTd(s, sc), top = f => L.reduce((a, b) => f(b) > f(a) ? b : a), a = o && o.rec && L.find(e => e[0].id === o.rec) || top(e => e[1] + (td ? schTdPt(s, td, e[0], 0, 0) : 0)); let w = a;
-  if (schOwR(s, sc)) { const V = e => e[1] + schOwPt(s, sc, e[0], 0, 0), b = top(V), gap = V(b) - V(a), F = TC.fl; TC_RC.n++; if (b !== a && gap > 0 && U.chance(U.clamp(F[0] + (TC.ft[schOwTd(s, sc)] || 0) - (sc.pr && sc.pr[2] != null ? sc.fm - sc.pr[2] : 0) * F[1] + gap * F[2], F[3], F[4]))) { w = b; TC_RC.f++; } }
+  if (schOwR(s, sc)) { const V = e => e[1] + schOwPt(s, sc, e[0], 0, 0), b = top(V), gap = V(b) - V(a), F = TC.fl; TC_RC.n++; if (b !== a && gap > 0 && U.chance(U.clamp(F[0] + (TC.ft[schOwTd(s, sc)] || 0) - (sc.pr && sc.pr[2] != null ? sc.fm - sc.pr[2] : 0) * F[1] + gap * F[2] - (schRl(s, sc) - 50) / 50 * SCH_RL.f, F[3], F[4]))) { w = b; TC_RC.f++; } if (b !== a && gap > 0 && sc.pr) schRlUp(s, sc, SCH_RL.rc[w === a ? 0 : 1]); /* v428: 둘의 사이 */ }
   TC_RC.r = { rec: a[0], b: w[0] }; return [w].concat(L.filter(e => e !== w));
 }
 // v427: 임기를 마친 지 fy년 안인 전 교장 (세계는 일이 없는 사람만, 플레이어는 어디서 일하든) [기록 …]
@@ -146,7 +147,7 @@ function tcPosts(s, y) {
     const n = y - sc.pr[1];
     if (gone(sc, sc.pr[0], 5)) delete sc.pr;
     else if (n >= TC.tm * 2 || n >= TC.tm && !sc.pr[3] && !tcRenew(s, sc)) { if (sc.pr[0] === s.me) { tcMePrOver(s, sc, n); continue; } const r = s.w.P[sc.pr[0]]; schTEnd(s, r, y, true, 5); delete sc.pr; }
-    else if (n >= TC.tm) { if (sc.pr[0] === s.me && !sc.pr[3]) queueEv(s, 'tc_pr_re', 0, { y }, true); sc.pr[3] = 1; }
+    else if (n >= TC.tm) { if (sc.pr[0] === s.me && !sc.pr[3]) queueEv(s, 'tc_pr_re', 0, { y }, true); if (!sc.pr[3]) schRlUp(s, sc, SCH_RL.re); sc.pr[3] = 1; }
   }
   const F = tcPrF(s, y);
   for (const sc of S.slice().sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1))) {
@@ -861,7 +862,7 @@ function tcJoin(s, e) { // v413: 정교사가 다른 학교로 옮길 때도 (�
 function tcMeEnd(s, why) {
   const t = s.tracks.teacher, r = tcMeR(s), sc = tcMySc(s); if (!tcOn(s) || !sc) return '';
   const k = r.sck, g = !!t.gt, vp = sc.vp === s.me, pr = !!sc.pr && sc.pr[0] === s.me, n = `${sc.n} ${tcUp(s) ? tcUp(s) : `${tcTN(r)} ${g ? '기간제 ' : ''}선생님`}`, y3 = ['정년', '학과 폐지', '임기 만료'].includes(why); if (!s.army) tcAlKeep(s); if (!y3) tcaFill(s); tcHrOut(s); tcSubEnd(s);
-  if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
+  if (y3) { for (const d in sc.dh || {}) if (sc.dh[d][0] === s.me) delete sc.dh[d]; } else tcDhOff(s, sc, s.me); if (vp) delete sc.vp; if (pr) { delete sc.pr; delete sc.dlg; delete sc.tw; delete sc.en; delete sc.tn; delete sc.nx; delete sc.bn; delete t.sb; } // v413: 3월 정리 중이면 (정년 · 학과 폐지) 그 차례에서 고른다
   const A = sc.T[k], i = A ? A.indexOf(s.me) : -1; if (i >= 0) A[i] = null; if (sc.gt && sc.gt[0] === s.me) delete sc.gt;
   schTEnd(s, r, schYr(s), false, pr ? 5 : vp ? 4 : g ? 1 : 0); delete t.b; delete t.gt; t.st = 'ended'; t.endNote = `${n} (${why})`; (t.hist = t.hist || []).push(t.endNote);
   if (vp && !y3) tcVpFill(s, sc); if (pr && !y3) tcPrFill(s, sc);
@@ -1049,6 +1050,10 @@ const TC_SD = [
   ['교감', `교감 자리가 빈 3월에 그 학교 정교사끼리 겨룬다. 교직 경력 ${TC.y[2]}년과 학과장 ${TC.vd}년이 있으면 먼저 보고, 그런 사람이 없으면 더 짧은 사람 가운데서 뽑는다. 학과에 들지 않는 선생님은 담임으로 반을 두 번 졸업시키면 학과장 ${TC.vd}년과 같게 친다. 교감은 수업 · 담임 · 학과장을 내려놓는다. 6월과 12월에 다음 반년 동안 힘을 실을 학과를 고르고 (그 학과 수업이 빨라지고 다른 학과는 조금 느려진다), 커진 일을 처리하고, 학과장 후보를 추천한다.`],
   ['교장', `교장 자리가 비면 그 학교 교감과, 임기를 마친 지 ${TC.fy}년 안인 다른 학교 교장 가운데서 이사장이 임명한다. 임기는 ${TC.tm}년이고 한 번 연임할 수 있다. 맡은 동안 학교 명성이 오르면 연임이 잘 된다. 한 학교의 교장은 한 번만 할 수 있다. 수업과 담임은 하지 않고, 월 ${fmtWon(120e4)}을 더 받는다. 교육 방침과 과목 시간, 담임, 교실을 정한다. 교실을 짓고 올리는 돈은 학교 돈에서 나간다. 교무실 수준이 선생님 자리 수 (${SCH_RMC.of.slice(1).join(' · ')}명)를 정한다. 학과장의 시간표 안 확정과 승진 추천은 교감에게 맡길 수 있다.`],
   ['승진 추천', '교감과 학과장은 교장이 추천하고 이사장이 정한다. 이사장이 보기에도 가장 나은 사람이면 그대로 되고, 아니면 드물게 다른 사람을 임명한다. 이사장의 성향과 학교 명성의 변화에 따라 달라진다. 다른 학교도 같다.'],
+  ['입학 요강', `교장이 학과마다 선발 규정과 모집 인원을, 학교에 한 반 인원을 정한다. 9월 1일에 정해져 그해 11월 입시부터 쓰고, 이미 다니는 학년은 그대로다. 한 학년의 반은 일반 교실 수의 3분의 1까지 둘 수 있다. 한 반 인원이 적을수록 수업이 잘 되지만 선생님과 교실이 더 든다.`],
+  ['선발 규정', '지금 실력은 전공 특기의 레벨을, 재능은 재능과 앞으로 자랄 한계를, 학업은 학업 레벨을 가장 크게 본다. 종합은 고르게 본다. 규정이 바뀐 첫해에는 지난 입시로 합격 가능성을 어림할 수 없다.'],
+  ['학교 예산', `장학금 · 시설 · 운영을 다섯 단계로 짜 두면 2월에 이사장이 정한다. 그대로 승인하는 때가 많고, 드물게 한 항목을 한 단계 깎는다. 이사장의 성향 · 학교 명성의 변화 · 재정 형편 · 둘의 사이에 따라 달라진다. 시설 예산은 한 해 동안 교실을 짓고 올리는 데 쓸 수 있는 돈이고, 남으면 학교 돈에 그대로 있다. 운영 예산은 수업 효과에 조금 닿는다. 학교 돈이 바닥나면 줄어든다.`],
+  ['교장과 이사장의 사이', '학교 명성이 오르고 재정이 안정되면 좋아지고, 명성이 떨어지거나 법인 돈으로 적자를 메우면 나빠진다. 예산이나 추천이 받아들여지지 않은 해에도 조금 나빠진다. 사이가 좋을수록 예산과 추천이 잘 받아들여진다.'],
   ['학교 옮기기', '정교사도 2월에 다른 학교의 정교사 자리에 지원할 수 있다. 교직 경력 5년, 지금 학교에서 2년을 채우고 평가가 좋으면 더 이름난 학교에서 제의가 오기도 한다. 옮기면 담임과 학과장은 내려놓고, 호봉 · 교직 경력 · 학과장 경력은 이어진다. 다른 선생님들도 더 이름난 학교로 옮긴다.'],
   ['다른 일', '교사인 동안 다른 직업은 가질 수 없고, 제의도 오지 않는다. 부임하면 하던 일은 모두 그만둔다. 직접 세운 회사는 모든 분야를 CEO에게 맡기면 가지고 있을 수 있다. 저작권료 · 이자 · 개인 연습은 그대로다.'],
   ['군 복무 · 정년', `군대에 가면 휴직하고, 전역할 때까지 다른 합격자가 대신 맡는다. 담임과 학과장은 내려놓는다. 기간제는 입대하면 계약이 끝난다. 정년은 ${SCH.ta[1]}세다.`],

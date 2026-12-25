@@ -51,10 +51,13 @@ function ttKs(d) { return TT_KS[d.id] || (TT_KS[d.id] = [...new Set(d.k.concat(s
 // ── 선생님 수 ──
 // 과목 (선생님의 특기)마다 한 주에 필요한 시간 — 정원대로의 반
 const TT_ND = new WeakMap();
+// v428: 1 · 2 · 3학년의 [반마다 학과] — 아직 반을 나누지 않은 학년은 null (요강대로 센다). 3월에는 school.js schMonth가 새 학년의 칸을 0으로 만들어 둔다
+function ttCkG(sc) { const C = sc.ck, E = C ? Object.keys(C).map(Number) : [], y = E.length ? Math.max(...E) : 0; return [0, 1, 2].map(i => { const K = y && C[y - i]; return K && K.some(Boolean) ? K : null; }); }
 function ttNeed(sc) {
-  const D = schDpL(sc), sg = [ttEp(sc), sc.sz, sc.cs, sc.fd, D.map(d => d.id).join(), sc.tt ? JSON.stringify(sc.tt) : ''].join('|'), c = TT_ND.get(sc); if (c && c[0] === sg) return c[1];
+  const D = schDpL(sc), sg = [ttEp(sc), sc.sz, sc.cs, sc.fd, D.map(d => d.id).join(), sc.tt ? JSON.stringify(sc.tt) : '', sc.ds ? JSON.stringify(sc.ds) : '', sc.ck ? JSON.stringify(sc.ck) : ''].join('|'), c = TT_ND.get(sc); if (c && c[0] === sg) return c[1];
   const N = {}, add = (k, h) => { N[k] = (N[k] || 0) + h; };
-  for (const d of D) { const nc = schNC(schSeats(sc, d), sc.cs), L = ttSb(d); for (let g = 1; g <= 3; g++) ttH(sc, d, g).forEach((h, i) => { if (!h) return; if (L[i][1] === 'major') for (const k of d.k) add(k, h); else add(L[i][1], h * nc); }); }
+  const G = ttCkG(sc); // v428: 학년마다 실제 반 수
+  for (const d of D) { const n0 = schNC(schSeats(sc, d), sc.cs), L = ttSb(d); for (let g = 1; g <= 3; g++) { const nc = G[g - 1] ? G[g - 1].filter(x => x === d.id).length : n0; ttH(sc, d, g).forEach((h, i) => { if (!h) return; if (L[i][1] === 'major') for (const k of d.k) add(k, h); else add(L[i][1], h * nc); }); } }
   TT_ND.set(sc, [sg, N]); return N;
 }
 // 시간표가 돌아가는 선생님 수: 한 사람에 스물한 시간. 특색 과목은 한 명 더 (school.js schTN)
@@ -127,7 +130,7 @@ const TT_SG = { 국어: 'kor', 수학: 'mth', 사회: 'soc', 과학: 'sci' };
 const TT_R = new WeakMap();
 function ttSig(s, sc) {
   const y = schYr(s), E = [y, y - 1, y - 2];
-  return JSON.stringify([y, ttEp(sc), sc.tt, sc.T, sc.gt, E.map(e => (sc.hr || {})[e]), E.map(e => (sc.ck || {})[e]), Object.values(sc.dh || {}).map(e => e[0]), sc.rm, sc.po, schHlOn(s, sc) ? sc.hl : 0, sc.od, sc.fd, sc.sz, sc.cs, Object.keys(sc.T).map(k => sc.T[k].map(i => i && tcLive(s, sc, i) ? 1 : 0).join(''))]);
+  return JSON.stringify([y, ttEp(sc), sc.tt, sc.T, sc.gt, E.map(e => (sc.hr || {})[e]), E.map(e => (sc.ck || {})[e]), Object.values(sc.dh || {}).map(e => e[0]), sc.rm, sc.po, schHlOn(s, sc) ? sc.hl : 0, sc.od, sc.fd, sc.sz, sc.ds, sc.cs, Object.keys(sc.T).map(k => sc.T[k].map(i => i && tcLive(s, sc, i) ? 1 : 0).join(''))]);
 }
 function ttR(s, sc) {
   let c = SCH_LM.get(s.w); if (!c) SCH_LM.set(s.w, c = { y: schYr(s), cy: calY(s), M: {} }); // school.js schLm과 같은 때에 지워진다 (선생님 · 교실이 바뀔 때, 해가 바뀔 때)
@@ -269,7 +272,8 @@ function ttCtH(sc, did, g) { const H = ttH(sc, SCH_D[did].d, g); return H[H.leng
 function ttCt(s, sc, h) { const g = schYr(s) - h[2] + 1; return TT.on && g >= 1 && g <= 3 && SCH_D[h[1]] ? ttCtH(sc, h[1], g) * TT.ct : 0; }
 function ttCtD(sc, did, kind) { return !TT.on ? 0 : (kind === 2 ? ttCtH(sc, did, 3) : (ttCtH(sc, did, 1) + ttCtH(sc, did, 2) + ttCtH(sc, did, 3)) / 3) * TT.ct; }
 // 그 학과에서 배우는 특기 k의 [배율, 상한] (school.js schLm). 학과 특기가 아닌데 그 학교에 그 특기 선생님이 없으면 (무용과 매체의 편집 등 — 다른 과목 선생님이 가르친다) 배율 1 · 가장 낮은 상한
-function ttLm(s, sc, d, k) { const o = schLm(s, sc, k); return o[1] || d.k.includes(k) ? o : [1, SCH_LS.xr[0]]; }
+//   v428: e 입학한 해 — 그 학년의 반 크기 (schpl.js schMcE)
+function ttLm(s, sc, d, k, e) { const o = schLm(s, sc, k); if (!(o[1] || d.k.includes(k))) return [1, SCH_LS.xr[0]]; const w = e != null && o[1] ? schMcE(s, sc, e) : 1; return w === 1 ? o : [o[0] * w, o[1]]; }
 // 스스로 연습하는 특기가 학교 수업을 받는 몫: 학과 특기 1 · 과목에 들어 있는 다른 특기는 그 시간만큼 · 없으면 0
 function ttOwnW(d, k) { return d.k.includes(k) ? 1 : ttKs(d).includes(k) ? ttShare(d, k) : 0; }
 // 수업으로 새로 배우지 않는 특기: 가수 · 버츄얼 · 배우 지망생의 연습 목록에 드는 것 (밴드의 작곡은 있기만 해도 곡을 쓰는 밴드가 된다 — npc.js tpBandK)
@@ -311,7 +315,7 @@ function ttRmN(sc, k, n) { return k === 'cr' ? '일반 교실' : `${SCH_RM[k].n}
 // 그 반에서 과목마다 한 학기에 느는 만큼 (반 평균 어림): { 특기: 그 특기를 한 주 한 시간 배울 때 한 학기에 느는 만큼, major 자기 전공 }
 function ttEst(s, sc, r, c) {
   const L = (schStudents(s, sc)[c.g] || []).filter(z => z.hs[1] === c.d.id && (z.hs[4] || 1) === c.c), K = [...new Set(ttSb(c.d).flatMap(x => Object.keys(x[2])))], o = {}, y = calY(s); if (!L.length) return o;
-  const P = L.map(z => ({ z, tal: z.tal || (s.w.P[z.id] === z ? wTalR(s, z) : tpTalR(s, z)), by: z.by })), one = (p, k) => { const v = p.z.sk && p.z.sk[k], l = v ? schSkV(p.z, k) : 1, m = v ? (v.pot != null ? v.pot : v[1]) : 50, q = ttLm(s, sc, c.d, k), cl = SCH_LS.cl * (l < q[1] ? q[0] : 1) * tcDpM(s, sc, c.d.id), b = tpBase(p.tal) * cl; return 0.18 * 6 * (k === 'study' ? TP_ST[2] + (c.d.k.includes('study') ? b : 0) : b) * skillSpeed(p, k) * ageMult(s, p, k) * Math.pow(Math.max(0, 1 - l / Math.max(1, m)), 1.1); };
+  const P = L.map(z => ({ z, tal: z.tal || (s.w.P[z.id] === z ? wTalR(s, z) : tpTalR(s, z)), by: z.by })), one = (p, k) => { const v = p.z.sk && p.z.sk[k], l = v ? schSkV(p.z, k) : 1, m = v ? (v.pot != null ? v.pot : v[1]) : 50, q = ttLm(s, sc, c.d, k, schYr(s) - c.g + 1), cl = SCH_LS.cl * (l < q[1] ? q[0] : 1) * tcDpM(s, sc, c.d.id), b = tpBase(p.tal) * cl; return 0.18 * 6 * (k === 'study' ? TP_ST[2] + (c.d.k.includes('study') ? b : 0) : b) * skillSpeed(p, k) * ageMult(s, p, k) * Math.pow(Math.max(0, 1 - l / Math.max(1, m)), 1.1); };
   const mx = Math.max(...c.d.k.filter(k => k !== 'study').map(k => ttW0(c.d, k))), bo = r.L.find(z => z.bk && z.C.includes(c)), has1 = (p, k) => !!(p.z.sk && p.z.sk[k]) && !p.z.sk[k][2];
   for (const p of P) p.mj = c.d.k.filter(x => x !== 'study' && has1(p, x)).sort((a, b) => schSkV(p.z, b) - schSkV(p.z, a))[0] || c.d.k[0];
   //   전공 (스스로 연습하는 학과 특기 · 가장 잘하는 학과 특기)은 그 전공의 기본 시간에, 나머지는 학과에서 가장 큰 전공의 시간에 견준다 (school.js schLesM · schLesson과 같게)

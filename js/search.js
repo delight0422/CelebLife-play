@@ -287,7 +287,7 @@ function srSHTML(s, id) {
   const ft = (sc.ft || []).map(srSkN).join(' · ') + (sc.fd && SCH_D[sc.fd] ? ` · ${SCH_D[sc.fd].d.n} 정원 ${SCH_IN.fd}배` : '');
   const cos = (sc.pa || []).map(srCo).filter(Boolean);
   const R = [['종류', ty.n], ['지역', srRg(sc.rg) || '-'], ['세운 해', `${sc.y0}년`], ['명성', `${Math.round(sc.fm)} (${SR_TIER[schTier(sc)]} 학교)`], ['특색', ft || '-'],
-    ['선생님', `${tn}명 · ${srTeachW(ta)}`], ['시설', schFcT(sc)], ['교육 방침', TT_EP[ttEp(sc)]], ['한 반', `${sc.cs}명쯤`],
+    ['선생님', `${tn}명 · ${srTeachW(ta)}`], ['시설', schFcT(sc)], ['교육 방침', TT_EP[ttEp(sc)]], ['한 반', `${schAvN(sc)}명쯤`],
     ['학비', ty.fee ? '있음' : '없음'],
     ['장학금', `${SCH_SJ.n[schSj(sc)]}${ty.fee ? '' : ` (장학생은 1년에 ${SCH_SJ.won}만 원)`}`]].concat(sc.mo ? [['재정 형편', SCH_MOW[schMoW(sc)]]] : []); // v423 (schop.js)
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(sc.n)}</div><div class="pi-sub">${U.esc(`${ty.n} · ${SR_TIER[schTier(sc)]}`)}</div></div></div>` + infoTable(R);
@@ -297,7 +297,7 @@ function srSHTML(s, id) {
   if (ph.length) h += `<details class="sr-ch sr-ph"${UI.srPhOpen ? ' open' : ''}><summary class="sec-h">지난 제휴 <span class="n">${ph.length}</span></summary><div class="pbn-list">${ph.map(e => { const c = srCo(e[2]), t = `${e[0]}~${e[1]}년 · ${SCH_PA.why[e[4]] || ''}`; return c && c.n === e[3] ? srCRow(c, t) : `<div class="pbn"><span class="pav sr-ic">🏢</span><span class="pbn-b"><b>${U.esc(e[3] || '문 닫은 회사')}</b><span class="pbn-s">${U.esc(t)}</span></span></div>`; }).join('')}</div></details>`;
   h += tcSrHTML(s, sc); // v409: 교직원 (teacher.js)
   // 학과마다 정원 · 지난 입시
-  const ad = sc.ad || {}, DR = schDpL(sc).map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, `정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, st)).toFixed(1)} 대 1`}` : ''}`]; });
+  const ad = sc.ad || {}, DR = schDpL(sc).map(d => { const a = ad[d.id], st = schSeats(sc, d); return [d.n, `선발 ${SCH_SR[schSr(sc, d.id)]} · 정원 ${st}명${a ? ` · ${ad.y}년 입시 지원 ${a[3]}명 · 합격 ${a[4]}명${a[0] == null ? ' (미달)' : ` · 경쟁률 ${(a[3] / Math.max(1, a[6] || st)).toFixed(1)} 대 1`}` : ''}`]; });
   h += srSec('학과') + infoTable(DR);
   h += srSec('교실', sc.rm.length) + schRmChips(s, sc) + `<div class="tt-bar tt-org"><button type="button" class="btn sm" data-ttopen="${sc.id}">🗓️ 시간표</button></div>`; // v425 (schrm.js) · v426 (schtt.js)
   // 학년마다 반 · 재학생

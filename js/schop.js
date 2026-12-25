@@ -49,7 +49,7 @@ function schMoStu(s, ys) {
 function schMoFlow(s, sc, ys, q) {
   const T = SCH_MO, f = !!SCH_TY[sc.ty].fee, p = schPayY(s, sc, ys), one = f ? T.fee[schTier(sc)] : 0, o = { n: q[0], tn: p.n, pay: p.b + p.a };
   o.fee = q[0] * one; o.gv = Math.round(T.gv[0] + p.b * T.gv[f ? 1 : 2] + (f ? 0 : q[0] * T.gv[3]));
-  o.sj = Math.round(f ? q[2] * one + q[1] * one / 2 : (q[1] + q[2]) * SCH_SJ.won); o.up = schUp(s, sc); /* v425: 건물 · 교실 · 대관 (schrm.js) */ o.op = T.op[0] + q[0] * T.op[1];
+  o.sj = Math.round(f ? q[2] * one + q[1] * one / 2 : (q[1] + q[2]) * SCH_SJ.won); o.up = schUp(s, sc); /* v425: 건물 · 교실 · 대관 (schrm.js) */ o.op = Math.round((T.op[0] + q[0] * T.op[1]) * SCH_BD.op.w[schBd(sc).op]); // v428: 운영 예산
   o.inc = o.fee + o.gv; o.ex = o.pay + o.sj + o.up + o.op; return o;
 }
 // 처음 돈 (새 세계 · 하던 저장)
@@ -67,15 +67,15 @@ function schMoSc(s, sc, y, q) {
   //   남는 돈은 시설 보수에 · 모자라면 법인 돈으로 메운다
   //   v427: 플레이어가 교장이면 저절로 고치지 않는다 (탭에서 직접 — schrm.js schRmPay). 한 해 동안 쓴 돈 (rc)은 장부의 시설 보수 칸에
   const my = !!sc.pr && sc.pr[0] === s.me, rp = my ? 0 : Math.max(0, R(m[0] - o.ex * K[1])), rc = sc.rc || 0; m[0] -= rp; delete sc.rc;
-  if (m[0] < 0 && m[1] > 0) { const d = Math.min(m[1], -m[0]); m[1] -= d; m[0] += d; put += d; }
+  let ow = 0; if (m[0] < 0 && m[1] > 0) { const d = ow = Math.min(m[1], -m[0]); m[1] -= d; m[0] += d; put += d; }
   if (m[0] < 0) { if (!sc.br) schOpNews(s, sc, '재정이 바닥났다. 새 학년부터 선생님을 다 뽑지 못하고 장학금이 준다.'); sc.br = 1; } else if (sc.br && m[0] + m[1] >= o.ex * T.ok) { delete sc.br; schOpNews(s, sc, '재정이 나아졌다. 장학금과 선생님 채용이 제자리로 돌아온다.'); }
-  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1]]);
+  (sc.bk = (sc.bk || []).filter(e => e[0] > y - T.yr)).push([y, o.fee, o.gv, put, o.pay, o.sj, o.up, o.op, rp + rc, o.n, o.tn, m[0], m[1], ow]); // v428: ow 적자를 메운 법인 돈
 }
 // 재정 형편 0 빠듯함 · 1 보통 · 2 넉넉함 (남의 학교 돈은 숫자로 보이지 않는다)
 const SCH_MOW = ['빠듯함', '보통', '넉넉함'];
 function schMoW(sc) { const m = sc.mo; if (!m || !m[2]) return 1; const v = (m[0] + m[1]) / m[2]; return sc.br || v < SCH_MO.w[0] ? 0 : v >= SCH_MO.w[1] ? 2 : 1; }
 // 바닥난 학교는 떠난 선생님의 자리를 다 채우지 못한다: 실기 과목은 정원의 절반까지, 학업은 한 학년의 반 수까지 (teacher.js tcFillY · tcApO). 이미 있는 선생님은 그대로
-function schHireN(sc, k) { const n = schTN(sc, k); return !sc.br ? n : k === 'study' ? Math.min(n, Math.max(1, tcClsN(sc) / 3)) : Math.ceil(n / 2); }
+function schHireN(sc, k) { const n = schTN(sc, k); return !sc.br ? n : k === 'study' ? Math.min(n, Math.max(1, Math.ceil(tcClsN(sc) / 3))) : Math.ceil(n / 2); }
 
 // 플레이어가 다니거나 일하는 학교의 소식만 기록에 남긴다
 function schOpNews(s, sc, x) { const M = meSchNow(s); if (tcOn(s) && tcMeR(s).sct === sc.id || M && M.sc === sc) addLog(s, `🏫 ${sc.n} — ${x}`, 'career'); }
@@ -86,7 +86,7 @@ function schOwTd(s, sc) { const r = schOwR(s, sc); return r ? wcoTdOf(s, r) : nu
 // 그 자리에 앉힌다 (y 맡은 해): 하던 일 (경영인 명단 · 학원 강사)과 준비하던 것은 끝난다
 function schOwSit(s, sc, r, y) {
   if (r.sj) msEnd(s, r, calY(s)); wInstEnd(r, calY(s)); for (const k of ['st', 'ly', 'lc', 'wj', 'wjy', 'wjf', 'wjr']) delete r[k];
-  r.ps = [y, `${sc.n} 이사장`, 'biz', 'sch', sc.id]; r.td = wcoTdOf(s, r); sc.ow = [r.id, y];
+  r.ps = [y, `${sc.n} 이사장`, 'biz', 'sch', sc.id]; r.td = wcoTdOf(s, r); sc.ow = [r.id, y]; delete sc.rl; // v428: 사이는 처음부터
 }
 // npc.js wPosOk · wPosEndR이 부른다: 학교 기록의 이사장이 아직 그 사람인가 · 학교 기록에서도 뺀다
 function schOwOk(s, r) { const sc = schOn(s) && s.w.S[r.ps[4]]; return !!sc && !!sc.ow && sc.ow[0] === r.id; }

@@ -184,7 +184,7 @@ function tcMePr(s, sid) {
   const sc = s.w.S[sid], y = schYr(s), here = tcOn(s) && tcMySc(s) === sc, out = [], r = tcMeR(s), k = schTK(s, r); if (!sc || sc.pr) return null;
   if (here) { const vp = sc.vp === s.me; if (vp) delete sc.vp; schTEnd(s, r, y, false, vp ? 4 : 0); }
   else { for (const id of tcQuitIds(s)) { if (!trackOn(s, id)) continue; const q = tcQuit1(s, id); if (!q) return { bad: id }; out.push(jobName(id)); addLog(s, q.logs.filter(Boolean).join(' '), 'career'); } if (tcOn(s)) tcMeEnd(s, '학교 옮김'); }
-  const t = here ? s.tracks.teacher : tcTrk(s, r); r.sct = sid; r.sck = k; r.scy = y; sc.pr = [s.me, y, Math.round(sc.fm * 10) / 10];
+  const t = here ? s.tracks.teacher : tcTrk(s, r); r.sct = sid; r.sck = k; r.scy = y; sc.pr = [s.me, y, Math.round(sc.fm * 10) / 10]; delete sc.rl;
   for (const q of ['b', 'ev', 'ck', 'sj', 've', 'vl', 'hf', 'gt']) delete t[q]; if (!has(me(s), 'biz')) learnSkill(s, me(s), 'biz');
   sc.ep = [ttEp(sc), s.me]; delete sc.dlg; delete sc.tw; tcClean(s); SCH_LM.delete(s.w); tcPrSb(s); milestone(s, `${age(s)}세에 ${sc.n} 교장이 되었다.`);
   if (!tcLive(s, sc, sc.vp)) delete sc.vp; tcPrRecQ(s, sc, calM(s) === 2 ? Object.keys(sc.dh || {}).filter(d => sc.dh[d][1] === y && tcRecCa(s, sc, d).length > 1) : []); // 3월이면 그달에 새로 고른 학과장도 (켄고 검수)
