@@ -204,8 +204,11 @@ function schMonth(s) {
   //   v426: 앞 학기의 수업 양을 적어 둔다 (2월 · 8월 — schtt.js. 9월의 2학기 시간표는 game.js tick의 맨 앞에서)
   try { if (m === 1 || m === 7) { ttSnap(s); schRsEnd(s); /* v431: 연구가 쌓인다 */ } } catch (e) { console.warn('[학교] 학기 시간표를 건너뛴다', e); }
   if ((m === 0 || m === 7) && s.w.tcv) { try { schSmRun(s); } catch (e) { console.warn('[학교] 방학 연수를 건너뛴다', e); } } // v432 (schlf.js)
+  try { schCastSafe(s); } catch (e) { console.warn('[학교] 캐스팅을 마감하지 못했다', e); } // v434 (schpa.js — 창이 버려졌을 때)
+  if (m === 6 || m === 11 || m === 1) schCastAll(s, () => { // v434: 시험과 공연의 캐스팅을 한 번에
   if (m === 6 || m === 11) { try { schExam(s); tcNewsEx(s); } catch (e) { console.warn('[학교] 시험을 건너뛴다', e); } }
   if (m === 6 || m === 11 || m === 1) { try { schShow(s, m === 6 ? 0 : m === 11 ? 1 : 2); tcNewsSh(s, m === 6 ? 0 : m === 11 ? 1 : 2); } catch (e) { console.warn('[학교] 교내 공연을 건너뛴다', e); } }
+  });
   if (m === 1 && s.w.tcv) { try { tcFamY(s); tcEval(s); tcNewsEv(s); } catch (e) { console.warn('[학교] 학년 말 평가를 건너뛴다', e); } } // v409: 졸업 앞에
   if ((m === 1 || m === 2) && s.w.gy !== y) { try { schGrad(s); s.w.gy = y; if (m === 1) { tcNewsGr(s); tcGradMe(s); } } catch (e) { console.warn('[학교] 졸업을 다음 달로 미룬다', e); } }
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; if (m === 1) tcScoutMe(s); } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
@@ -215,7 +218,7 @@ function schMonth(s) {
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
   try { schPaEnsure(s); schPaFix(s); } catch (e) { console.warn('[학교] 제휴 정리를 다음 달로 미룬다', e); }
   //   v360: 직접 운영하는 내 회사가 신청할 수 있으면 신청 창부터 (sch_pa_apply — 창을 다 마치면 그때 짝짓기 schPaDone)
-  if (s.w.pa0 === 1 && s.w.pay !== y && m < SCH_AU.m[0]) { try { if (!schPaAsk(s, y)) { schPaYear(s, y); s.w.pay = y; delete s.w.paPick; } } catch (e) { console.warn('[학교] 제휴 짝짓기를 다음 달로 미룬다', e); } }
+  if (s.w.pa0 === 1 && s.w.pay !== y && m < SCH_AU.m[0]) { try { if (!schPaAsk(s, y) && !schPaPrAsk(s, y) /* v434: 플레이어 교장의 심사 (schpa.js) */) schPaFinY(s, y); } catch (e) { console.warn('[학교] 제휴 짝짓기를 다음 달로 미룬다', e); } }
   //   v361: 교내 연합 오디션 (5월 · 11월 — 제휴 정리 뒤에. 직접 고르는 내 회사가 있으면 창을 다 마친 뒤 마감 — schAudGo · 안전망 schAudSafe). 처음 여는 세계는 회차 달이 지났으면 그 회차를 건너뛴다
   if (s.w.ur == null) { const R0 = schAudR(s); s.w.ur = R0 != null && !SCH_AU.m.includes(m) ? R0 : -1; }
   try { schAudSafe(s); const R = schAudR(s); if (R != null && s.w.ur !== R) schAudGo(s, R); } catch (e) { console.warn('[학교] 교내 오디션을 다음 달로 미룬다', e); }
@@ -1029,9 +1032,10 @@ function schAudCeo(s, M, L, On, Z) {
   return Q.map(([r, sc]) => [r, sc]);
 }
 // 내 회사로 들어온다 (일반 오디션 co_aud와 같은 차례 — 이 학생만 사람이 된다): 학교 영입 기록 (길 0) → 풀을 떠남 → 연습생 · 연습실
-function schAudTake(s, M, r, sc) {
-  const { t, f } = M, x = tpPerson(s, r, t, `${sc.n} 교내 오디션`);
-  if (typeof schMeIn === 'function') schMeIn(s, t, f, [x.id], 0);
+//   v434: 재학생 캐스팅도 (how 길 · w 글)
+function schAudTake(s, M, r, sc, how = 0, w = '교내 오디션') {
+  const { t, f } = M, x = tpPerson(s, r, t, `${sc.n} ${w}`);
+  if (typeof schMeIn === 'function') schMeIn(s, t, f, [x.id], how);
   tpTake(s, [x.id]);
   x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re;
   t.tr.push(x.id); coSeatAuto(s, t, x);
@@ -1057,23 +1061,7 @@ function schCur(s, r, x) { const h = r && r.hs; if (!h || !schOn(s)) return null
 //   배우 · 모델 · 영상 · 애니 쪽 캐스팅은 14-5 (그 업계가 사람으로 움직일 때). 댄서 · 작곡 · 밴드 · 버츄얼 지망 아이는 아직 캐스팅하지 않는다 (업계 기획사 연습생 자리는 아이돌뿐 — 14-5)
 //   ct: 캐스팅을 보는 대회 · d: 공연 · 시험 1등을 보는 학과
 const SCH_CS = { p: [0.6, 0.45, 0.3, 0.2], sh: 0.15, ex: 0.1, t: [0, 0.6, 0.8, 1], pa: 2, ac: 0.5, ct: ['sg', 'dc'], d: ['pm', 'pd', 'bm'] };
-function schCast(s, L, how) {
-  if (!tpOn(s) || !L.length) return;
-  const y = calY(s), ys = schYr(s), A = AGENCIES.filter(a => a.kind === 'music' && a.mkt === 'kr' && !a.off && !tpMine(s, a)), R = schAgHave(s);
-  for (const [r, why] of L) {
-    const a0 = y - r.by;
-    if (r.k !== 'idol' || r.ag || r.m || s.people[r.id] || auIn(s, r.id) || a0 < TP.age.idol[0] || a0 > TP.age.idol[1]) continue;
-    const h = r.hs, g = h ? ys - h[2] + 1 : 0, sc = g >= 1 && g <= 3 ? s.w.S[h[0]] : null, p0 = typeof why === 'number' ? SCH_CS.p[why] : SCH_CS[why];
-    for (const a of U.shuffle(A.slice()).sort((p, q) => q.tier - p.tier)) {
-      if (tpSeats(s, a) - (R[a.id + '.' + r.g] || 0) <= 0) continue;
-      if (!U.chance(Math.min(1, p0 * SCH_CS.t[a.tier] * (sc && sc.pa.includes('ag:' + a.id) ? SCH_CS.pa * (schPgOn(sc, 'in') ? RS.in[1] : 1) : 1) * (sc && how === 2 && schPgOn(sc, 'sh') ? RS.cs : 1)))) continue; // v431: 산학 실습 · 정기 공연
-      if (a.tier === 1 && !U.chance(SCH_CS.ac)) continue;
-      schJoin(s, r, a, how, sc, R);
-      break;
-    }
-  }
-}
-function schCastT(s, L, how) { try { schCast(s, L, how); } catch (e) { console.warn('[학교] 캐스팅을 건너뛴다', e); } }
+//   v434: 판정은 schpa.js (schCastT · schCastGo · schCastRun — 플레이어 회사도)
 // ───── v305: 졸업 · 진로 · 학교 명성 (14-3) ─────
 // 기획서 6-3: 졸업 수석 · 졸업 공연 (v303). 7장 진로: NPC가 스스로 정한다 — 모두가 연예계로 가지는 않고, 재능이 있어도 다른 길을 가거나 실패할 수 있다
 //   15장 학교 명성: 재학생 대회 수상 · 재학생 업계 진출 · 재학생 · 졸업생 데뷔 · 유명인 · 흥행 · 시상식이 올리고 (보통 졸업생은 영향 없음), 큰 논란 · 운영 문제가 떨어뜨린다 (14-9 · 14-10)
@@ -1398,7 +1386,7 @@ function panel_hsapp() {
         + `<table class="hsa-t"><tr><th>학과</th><th>선발</th><th>정원</th><th>지난 입시</th><th>빨리 느는 특기</th><th>내 합격 가능성</th><th></th></tr>${rows}</table>`
         + `<div class="sec-h">교실 <span class="n">${sel.rm.length}</span></div>` + schRmChips(s, sel) // v425 (schrm.js)
         //   v355: 제휴 회사 수 / 한도 ('5 · 11월 교내 오디션'은 교내 오디션이 열리는 학교만 — v361)
-        + (schPaLim(sel) ? `<div class="sec-h">제휴 회사 <span class="n">${schPaAud(sel) ? '5 · 11월 교내 오디션 · ' : ''}${cos.length} / ${schPaLim(sel)}</span></div>` + (cos.length ? `<div class="hsa-co">${cos.map(c => `<span class="hsa-chip"><i>🏢</i>${U.esc(c.n)}${c.con ? ` · ${U.esc(c.con)}` : ''}</span>`).join('')}</div>` : '') : '')
+        + (schPaLim(sel) ? `<div class="sec-h">제휴 회사 <span class="n">${schAudHas(sel) ? '5 · 11월 교내 오디션 · ' : ''}${cos.length} / ${schPaLim(sel)}</span></div>` + (cos.length ? `<div class="hsa-co">${cos.map(c => `<span class="hsa-chip"><i>🏢</i>${U.esc(c.n)}${c.con ? ` · ${U.esc(c.con)}` : ''}</span>`).join('')}</div>` : '') : '')
         + `<div class="sec-h">학생 <span class="n">${St[1].length + St[2].length + St[3].length}명</span></div><div class="hsa-chips"><span class="hsa-chip"><i>누적 졸업생</i>${sel.gn || 0}명</span>${gd ? `<span class="hsa-chip"><i>${gd[0]}년 졸업생</i>${gd[1]}명</span>` : ''}<span class="hsa-chip"><i>연습생이 된 재학생</i>${(sel.au || []).length}명</span></div></div>`;
     }
     h += `<div class="hsa-grid"><div class="hsa-list">${list}</div>${det}</div>`;
@@ -1450,7 +1438,7 @@ function meSchHr(s, x) {
 function meSchCal(s, x) {
   const sc = x.sc, d = x.D.d, sh = SCH_SH.ty.includes(sc.ty) ? (sc.ty === 'ani' ? '작품 발표' : '교내 공연') : '', o = [];
   o.push([2, x.g === 1 ? '입학 · 반 배정' : '반 배정 · 장학금 심사']);
-  if (schPaAud(sc)) for (const m of SCH_AU.m) o.push([m, '교내 연합 오디션']); // v355: 교내 오디션이 열리는 학교만 (예전엔 배우 예고 · 방송고 · 애니고에도 떴다) · v361: 5월 · 11월
+  if (schAudHas(sc)) for (const m of SCH_AU.m) o.push([m, '교내 연합 오디션']); // v355: 교내 오디션이 열리는 학교만 (예전엔 배우 예고 · 방송고 · 애니고에도 떴다) · v361: 5월 · 11월
   for (const c of SCH_CT) if (c.d.includes(d.id)) o.push([c.m, c.n]);
   o.push([6, '1학기 기말 시험' + (sh ? ' · ' + sh : '')]);
   o.push([11, '2학기 기말 시험' + (sh ? ' · ' + sh : '')]);
@@ -1499,7 +1487,7 @@ function panel_school() {
     + meSchRow('학생 만족도', schStuW(schStu(s, sc))) // v432 (schlf.js)
     + (meSchDorm(s) ? meSchRow('기숙사', `${SCH_RML[sc.dm[1]]} · 밤 연습 +${Math.round(schDmB(sc) * 100)}%`) : '') // v433 (schdm.js)
     + (sc.rs ? meSchRow('과정', schLvN(sc, D.d.id)) + (schPgTxt(sc) ? meSchRow('프로그램', U.esc(schPgTxt(sc))) : '') + (sc.rs.gl && schPgOn(sc, 'gl') ? meSchRow('이번 학기 특강', U.esc(schGlN(s, sc.rs.gl[0]))) : '') : '') // v431 (schrs.js)
-    + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => { const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }).filter(Boolean).join(' · ') || '없음')) : '') // v355
+    + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => schPaCoN(s, k)).filter(Boolean).join(' · ') || '없음')) : '') // v355 · v434: 내가 세운 회사도
     + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다')
     + meSchRow('장래희망', `${U.esc(guideWishes(s).map((id, i) => `${i + 1}. ${guideNm(id)}`).join(' · ') || '없음')} <button type="button" class="btn sm ghost" data-gwopen="job">${guideWishes(s).length ? '바꾸기' : '정하기'}</button>`); // v365
   c1 += `<div class="sec-h">📝 시험</div>` + (h[5] && h[6] ? `<div class="sch-big"><div><small>지난 시험 석차</small><b>${h[5]} / ${h[6]}</b><small>${U.esc(D.d.n)}</small></div></div>` : `<p class="hint">아직 본 시험이 없다.</p>`);
@@ -1963,17 +1951,18 @@ function schPaCoP(s, k, sl, c, sc, hv, inc, y) {
   if (schPgOn(sc, 'in')) v *= RS.in[3]; // v431: 산학 실습
   if (hv) v *= st < ct ? 0.45 : 0.75;
   if (inc != null) v *= 1.2 + 0.25 * Math.pow(Math.min(inc, 3) / 3, 2);
-  return v * (0.9 + 0.2 * Math.random());
+  return v * PAR.po[schRmLv(sc, 'po') || 1] * (sc.br ? PAR.br : 1) * schPaNz(s, y, k, sc.id); // v434: 교장실 · 바닥난 학교 (schpa.js)
 }
 // 학교가 회사를 보는 점수: 평판 · 헤드헌터 (없으면 대표) 설득력 · 크기 (같은 크기가 유리) · 지난해 적자 · 성향 · 특색 · 지난 실적 (음악) · 이미 제휴가 있으면 덜 · 지금 제휴 덤 · 흔들림
 function schPaScP(s, sc, k, sl, c, hv, inc, y, ps) {
   const st = schTier(sc), ct = sl.t, h = sl.kd === 'music' ? schPaHit(s, sc, k, y - SCH_PA.hy, y) : 0;
-  let v = (0.2 + 0.8 * Math.pow(c.r / 100, 2)) * (0.85 + 0.35 * Math.min(1.5, ps != null ? ps : typeof wcoPers === 'function' ? wcoPers(s, k) : 0));
-  v *= ct === st ? 1 : ct > st ? 0.5 : 0.45; // 같은 크기가 유리 — 평판 곡선이 크기마다 1.7배쯤 벌어져서 (WCO.r0) 그보다 크게 (봇: 0.85면 하위 예고 자리를 중형 기획사가 다 가져갔다)
-  v *= (c.ly != null && c.ly < 0 ? 0.7 : 1) * (SCH_PA.tdS[c.td] || 1) * (schPaFit(sc, sl) ? 1.2 : 1) * (1 + 0.4 * Math.pow(Math.min(h, 4) / 4, 2));
+  const T = PAR.td[schPaTd(s, sc)] || PAR.n0; // v434: 교장의 성향 (schpa.js)
+  let v = Math.pow(0.2 + 0.8 * Math.pow(c.r / 100, 2), T.r) * (0.85 + 0.35 * Math.min(1.5, ps != null ? ps : typeof wcoPers === 'function' ? wcoPers(s, k) : 0));
+  v *= ct === st ? 1 : ct > st ? Math.pow(0.5, T.z) : 0.45; // 같은 크기가 유리 — 평판 곡선이 크기마다 1.7배쯤 벌어져서 (WCO.r0) 그보다 크게 (봇: 0.85면 하위 예고 자리를 중형 기획사가 다 가져갔다)
+  v *= (c.ly != null && c.ly < 0 ? Math.pow(0.7, T.l) : 1) * (SCH_PA.tdS[c.td] || 1) * (schPaFit(sc, sl) ? Math.pow(1.2, T.f) : 1) * (1 + 0.4 * T.h * Math.pow(Math.min(h, 4) / 4, 2));
   if (hv) v *= 0.8;
-  if (inc != null) v *= 1.2 + 0.2 * Math.pow(Math.min(inc, 3) / 3, 2);
-  return v * (0.9 + 0.2 * Math.random());
+  if (inc != null) v *= 1 + (0.2 + 0.2 * Math.pow(Math.min(inc, 3) / 3, 2)) * T.i;
+  return v * schPaNz(s, y, sc.id, k);
 }
 // 제휴가 끝난다 (nm: 그때 회사 이름 — 문을 닫을 때는 바뀌기 전 이름 · quiet: 소식 없이)
 function schPaEnd(s, sc, k, why, y, nm, quiet) {
@@ -1989,6 +1978,7 @@ function schPaEnd(s, sc, k, why, y, nm, quiet) {
 function schPaNews(s, sc, k, why, nm) {
   const M = schPaMeOf(s, k), sl = M || String(k).startsWith('me:') ? null : wcoSlot(k), co = nm || schPaCoN(s, k);
   if (!co) return;
+  if (tcOn(s) && tcMySc(s) === sc && !s.army) { tcNews(s, why === -1 ? `${co}${jo(co, '이가')} ${sc.n}${jo(sc.n, '과와')} 제휴를 맺었다 (${SCH_PA.yr}년).` : why === -2 ? `${co}${jo(co, '이가')} ${sc.n}${jo(sc.n, '과와')} 맺은 제휴를 ${SCH_PA.yr}년 더 이어 간다.` : `${co}${jo(co, '과와')} ${sc.n}의 제휴가 끝났다 (${SCH_PA.why[why]}).`); return; } // v434: 플레이어가 일하는 학교
   const x = typeof meSchNow === 'function' ? meSchNow(s) : null;
   if (x && x.sc === sc) { if (why !== -2) meSchNews(s, why < 0 ? `${co}${jo(co, '이가')} 우리 학교와 제휴를 맺었다.` : `${co}${jo(co, '과와')} 맺은 제휴가 끝났다 (${SCH_PA.why[why]}).`); }
   else if (M) { const c = `「${co}」`; if (why) addLog(s, why === -1 ? `🤝 ${c}${jo(co, '이가')} ${sc.n}${jo(sc.n, '과와')} 제휴를 맺었다 (${SCH_PA.yr}년).` : why === -2 ? `🤝 ${c}${jo(co, '이가')} ${sc.n}${jo(sc.n, '과와')} 맺은 제휴를 ${SCH_PA.yr}년 더 이어 간다.` : `🤝 ${c}${jo(co, '과와')} ${sc.n}의 제휴가 끝났다 (${SCH_PA.why[why]}).`, 'career'); }
@@ -2003,7 +1993,9 @@ function schPaGone(s, k, old) {
 //   v360: 내 회사 (schPaMe)도 겨룬다 — 직접 운영하는 분야는 신청 창에서 고른 학교만 고른 차례로 (s.w.paPick), 전문 CEO가 맡은 분야는 세계 회사와 같은 식 (CEO 성향)
 //     내 회사 열쇠는 세계 회사 뒤에 붙인다 (플레이어 회사가 없는 세계는 예전과 같은 난수 차례 — 맡은 세계 회사는 원래 자리 그대로)
 //     맡은 세계 회사도 이제 기간이 끝나면 다시 겨룬다 (예전에는 맡는 동안 멈춰 있었다 — 기획서 후반부 3-1)
-function schPaRun(s, y, ty, init) {
+//   v434: pb — 플레이어 교장의 심사 표를 만들려고 소식 없이 미리 돌려 본다 (우리 학교를 지망에 넣은 회사를 적는다 — schpa.js schPaApp) · s.w.paPr — 플레이어 교장이 정한 받을 차례 (표에 없는 회사는 받지 않는다)
+//     우리 학교는 첫 번째 짝짓기에서 받은 회사도 두 번째에서 더 앞 차례의 회사가 오면 밀어낸다 (밀려난 회사는 다음 지망으로)
+function schPaRun(s, y, ty, init, pb) {
   const L = Object.values(s.w.S).filter(sc => sc.ty === ty), K = wcoKeys().filter(k => s.w.C[k] && schPaTyOf(wcoSlot(k)) === ty);
   if (!init) for (const x of schPaMe(s)) if (x.ty === ty && !K.includes(x.k)) K.push(x.k);
   const hv = {}, inc = {}, ban = {}, V = {}, PK = s.w.paPick && s.w.paPick.y === y ? s.w.paPick.k || {} : {}, v = k => k in V ? V[k] : (V[k] = schPaV(s, k));
@@ -2013,10 +2005,10 @@ function schPaRun(s, y, ty, init) {
     for (const k of sc.pa.slice()) {
       const p = pm[k] || (pm[k] = [y - SCH_PA.yr, y, 0]);
       if (y < p[1]) { hv[k] = (hv[k] || 0) + 1; continue; }
-      if (!v(k) || !v(k).ok) { schPaEnd(s, sc, k, 1, y); continue; }
-      if (k in PK && !PK[k].includes(sc.id)) { schPaEnd(s, sc, k, 1, y); continue; } // 신청 창에서 연장하지 않은 학교는 기간 만료 (Codex 검수: 성과 없음을 먼저 굴리지 않는다)
+      if (!v(k) || !v(k).ok) { if (pb && pb.id === sc.id) pb.out.push(k); schPaEnd(s, sc, k, 1, y, null, !!pb); continue; }
+      if (k in PK && !PK[k].includes(sc.id)) { if (pb && pb.id === sc.id) pb.out.push(k); schPaEnd(s, sc, k, 1, y, null, !!pb); continue; } // 신청 창에서 연장하지 않은 학교는 기간 만료 (Codex 검수: 성과 없음을 먼저 굴리지 않는다)
       const h = schPaHit(s, sc, k, Math.max(p[0], p[1] - SCH_PA.yr), y); // 이번 기간만 (Codex 검수: 처음 맺은 해부터 세면 첫 기간 실적으로 성과 없음을 계속 피했다)
-      if (ty === 'mus' && !h && p[3] && U.chance(SCH_PA.nr[p[2] ? 1 : 0])) { schPaEnd(s, sc, k, 2, y); ban[sc.id + '|' + k] = 1; continue; }
+      if (ty === 'mus' && !h && p[3] && U.chance(SCH_PA.nr[p[2] ? 1 : 0])) { if (pb && pb.id === sc.id) pb.out.push(k); schPaEnd(s, sc, k, 2, y, null, !!pb); ban[sc.id + '|' + k] = 1; continue; }
       (inc[sc.id] = inc[sc.id] || {})[k] = h;
       sc.pa = sc.pa.filter(x => x !== k);
     }
@@ -2030,32 +2022,36 @@ function schPaRun(s, y, ty, init) {
   const dir = {}; for (const k of KS) if (v(k) && v(k).me && schPaDirK(v(k).me)) dir[k] = (PK[k] || []).slice(0, SCH_PA.pick);
   //   새 학교를 찾을지: 운영 성향 × 기조 (신인 육성형 · 확장 중이면 늘, 유명인 영입형 · 저비용형 · 긴축 중이면 가끔 — 지금 제휴를 이어 가려 다시 겨루는 것은 늘. Codex 검수: 점수에 곱하면 한 회사의 학교 순위가 그대로라 아무 일도 안 했다)
   const want = {}; for (const k of KS) { if (dir[k]) { want[k] = false; continue; } const c = v(k) && v(k).c; want[k] = !!c && (init || U.chance(Math.min(1, (SCH_PA.td[c.td] || 1) * (c.st < 0 ? 0.75 : c.st > 0 ? 1.15 : 1)))); } // 새 세계 처음은 모두 (자리가 비지 않게)
+  const MY = !pb && !init && s.w.paPr && s.w.paPr.y === y && s.w.paPr.id in cs ? s.w.paPr : null, mid = pb ? pb.id : MY ? MY.id : null, SP = {}; if (pb) pb.room = cs[mid] || 0;
   for (const rd of [0, 1]) {
-    const cc = {}, cr = {}, Hr = {}, P = {}, SP = {}, nx = {}, Q = [];
-    for (const sc of L) { cr[sc.id] = cs[sc.id] - H[sc.id].length; Hr[sc.id] = []; }
+    const cc = {}, cr = {}, Hr = {}, P = {}, nx = {}, Q = [];
+    for (const sc of L) { const my = rd && sc.id === mid; cr[sc.id] = cs[sc.id] - (my ? 0 : H[sc.id].length); Hr[sc.id] = my ? H[sc.id].slice() : []; }
     for (const k of KS) {
       if (!v(k)) continue;
       const h0 = (hv[k] || 0) + (got[k] || 0), { sl, c, ps } = v(k), D = dir[k];
       //   첫 번째: 제휴가 없는 회사 한 곳씩 + 다른 제휴가 있는 회사는 기간이 끝난 자기 학교에만 (덤을 안고 — 조언자: 아니면 제휴 없는 회사가 덤과 겨루기 전에 그 자리를 가져갔다)
       cc[k] = rd ? c0[k] - (got[k] || 0) : Math.min(1, c0[k]);
-      if (cc[k] <= 0) continue;
+      if (cc[k] <= 0 && !(mid && rd && (pb || H[mid].includes(k)))) continue; // 심사 표에는 다른 학교에서 밀려나면 올 회사도 (켄고 검수)
       const A = L.filter(sc => cr[sc.id] > 0 && !sc.pa.includes(k) && !H[sc.id].includes(k) && !ban[sc.id + '|' + k] && Math.abs(schTier(sc) - sl.t) <= 1 && (D ? D.includes(sc.id) : want[k] || I(sc, k) != null) && (rd || !h0 || I(sc, k) != null));
       if (!A.length) continue;
       //   직접 운영하면 플레이어가 고른 차례 그대로 (점수로 다시 세우지 않는다 — 기획서 후반부 2-5)
       P[k] = D ? D.filter(id => A.some(sc => sc.id === id)) : A.map(sc => [sc.id, schPaCoP(s, k, sl, c, sc, h0, I(sc, k), y)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-      for (const sc of A) SP[sc.id + '|' + k] = schPaScP(s, sc, k, sl, c, h0, I(sc, k), y, ps);
-      Q.push(k);
+      for (const sc of A) SP[sc.id + '|' + k] = MY && sc.id === mid ? (MY.k.includes(k) ? 1e6 - MY.k.indexOf(k) : -1) : schPaScP(s, sc, k, sl, c, h0, I(sc, k), y, ps);
+      if (pb && P[k].includes(mid) && !pb.L.some(e => e[0] === k)) pb.L.push([k, P[k].indexOf(mid) + 1, inc[mid] && k in inc[mid] ? 1 : 0]);
+      if (cc[k] > 0) Q.push(k);
     }
     while (Q.length) {
-      const k = Q.shift(), Lk = P[k];
+      const k = Q.shift(), Lk = P[k] || [];
       nx[k] = nx[k] || 0;
       if (!cc[k] || nx[k] >= Lk.length) continue;
       const sid = Lk[nx[k]++], Hs = Hr[sid];
+      if (MY && sid === mid && SP[sid + '|' + k] < 0) { if (!Q.includes(k)) Q.push(k); continue; } // 받지 않기로 한 회사
       Hs.push(k); cc[k]--;
       Hs.sort((a, b) => SP[sid + '|' + b] - SP[sid + '|' + a]);
       if (Hs.length > cr[sid]) { const r = Hs.pop(); cc[r]++; if (!Q.includes(r)) Q.push(r); }
       if (cc[k] > 0 && !Q.includes(k)) Q.push(k);
     }
+    if (mid && rd) { for (const k of H[mid]) got[k]--; H[mid] = []; } // 두 번째에서 밀려났을 수 있다
     for (const sid in Hr) for (const k of Hr[sid]) { H[sid].push(k); got[k] = (got[k] || 0) + 1; }
   }
   //   ③ 결과: 다시 뽑힌 제휴는 시작 해 그대로 yr년 더 · 새 제휴 · 밀려난 제휴는 끝 (학교나 회사에 자리가 없었으면 '한도')
@@ -2063,13 +2059,13 @@ function schPaRun(s, y, ty, init) {
     const J = inc[sc.id] || {};
     for (const k of H[sc.id]) {
       sc.pa.push(k);
-      if (k in J) { const p = sc.pm[k]; p[1] = y + SCH_PA.yr; p[2] = !J[k] && p[3] ? 1 : 0; p.length = 3; if (dir[k]) schPaNews(s, sc, k, -2); }
-      else { sc.pm[k] = [y, y + SCH_PA.yr, 0]; if (!init) schPaNews(s, sc, k, -1); }
+      if (k in J) { const p = sc.pm[k]; p[1] = y + SCH_PA.yr; p[2] = !J[k] && p[3] ? 1 : 0; p.length = 3; if (!pb && (dir[k] || tcOn(s) && tcMySc(s) === sc)) schPaNews(s, sc, k, -2); }
+      else { sc.pm[k] = [y, y + SCH_PA.yr, 0]; if (!init && !pb) schPaNews(s, sc, k, -1); }
     }
-    for (const k in J) if (!H[sc.id].includes(k)) schPaEnd(s, sc, k, !cs[sc.id] || !c0[k] ? 4 : 1, y);
+    for (const k in J) if (!H[sc.id].includes(k)) schPaEnd(s, sc, k, !cs[sc.id] || !c0[k] ? 4 : 1, y, null, !!pb);
   }
   //   직접 신청했는데 한 곳도 맺지 못했으면 한 줄 (기획서 후반부 4-9)
-  for (const k in dir) if (dir[k].length && !got[k]) { const co = schPaCoN(s, k); if (co) addLog(s, `🤝 「${co}」${jo(co, '은는')} 올해 신청한 학교와 제휴를 맺지 못했다.`, 'career'); }
+  if (!pb) for (const k in dir) if (dir[k].length && !got[k]) { const co = schPaCoN(s, k); if (co) addLog(s, `🤝 「${co}」${jo(co, '은는')} 올해 신청한 학교와 제휴를 맺지 못했다.`, 'career'); }
 }
 // ── v360: 1월 신청 창 (직접 운영하는 내 회사 — sch_pa_apply) ──
 //   후보는 난수 없이 센다: 같은 종류 · 크기 한 단계 안의 학교 가운데 남은 자리가 있는 곳 (학교 한도 − 올해 뒤까지 남은 제휴) + 올해 끝나는 내 제휴 (연장)
@@ -2113,13 +2109,8 @@ function schPaAsk(s, y) {
 function schPaDone(s, y, k, ids) {
   const P = s.w.paPick = s.w.paPick && s.w.paPick.y === y ? s.w.paPick : { y, k: {} };
   P.k[k] = ids;
-  if (schPaAsk(s, y)) return;
-  if (s.w.pay !== y) {
-    schPaYear(s, y); s.w.pay = y;
-    //   v385: 플레이어가 직접 설득했으면 (마지막 창 뒤 짝짓기까지 끝난 다음 — 회사마다 신청한 학교 가운데 맺은 곳 · 못 맺은 곳)
-    for (const q in P.k) { const L = P.k[q] || [], M = L.length ? schPaMeOf(s, q) : null, yes = L.filter(id => s.w.S[id] && (s.w.S[id].pa || []).includes(q)).length; if (M) coPersUse(s, M.f, yes, L.length - yes); }
-  }
-  delete s.w.paPick;
+  if (schPaAsk(s, y) || schPaPrAsk(s, y)) return;
+  schPaFinY(s, y); // v434 (schpa.js — 설득한 결과도 거기서)
 }
 E({
   id: 'sch_pa_apply', cat: '학교 제휴', tag: 'career', wide: true,
@@ -2156,7 +2147,8 @@ E({
   },
 });
 // 해마다 1월 (못 했으면 5월 교내 오디션 전까지 다음 달에 다시 — schMonth · v361). 세계 번호 · 그해로 정한 난수 (게임 난수를 쓰지 않는다)
-function schPaYear(s, y) { npcSeeded(s.w.id + ':schpa:' + y, () => { for (const ty in SCH_PA.sch) schPaRun(s, y, ty, false); }); }
+//   v434: 종류마다 따로 (플레이어 교장의 심사 표를 미리 돌려 볼 때와 같은 난수 — schpa.js schPaSeed)
+function schPaYear(s, y) { for (const ty in SCH_PA.sch) npcSeeded(schPaSeed(s, y, ty), () => schPaRun(s, y, ty, false)); }
 // 새 세계 (사용자 답 4 — 처음부터 새 규칙으로): 손으로 정해 둔 제휴 (SCH0)를 비우고 짝짓는다. 처음 기간은 1~yr년 뒤에 고르게 끝나게 (한꺼번에 다시 겨루지 않게)
 // 예전 저장 (v354까지): 없는 회사 · 다른 분야 · 겹친 열쇠만 빼고 그대로 두고 기간만 1~yr년 뒤로 고르게 나눠 준다 (한도를 넘는 것은 기간이 끝날 때 정리 — 연 달에 한꺼번에 바뀌지 않게)
 function schPaEnsure(s) {

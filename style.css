@@ -2554,7 +2554,7 @@ background:none;box-shadow:none;border:0;border-radius:0;padding:0;width:100%;ma
 .sp-k > div { background: #eef0f5; border-radius: 10px; padding: 9px 12px; } .sp-k i { display: block; font-style: normal; font-size: var(--fs-1); color: var(--muted); font-weight: 700; } .sp-k b { font-size: var(--fs-4); } .sp-k small { display: block; font-size: var(--fs-1); color: #5d6172; }
 .sp-k.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .sp-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start; } .sp-g.r { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-.sp-g .sec-h { margin-top: 0; } .sp-g .sec-h + table { margin-bottom: 16px; }
+.sp-g .cbp-tg { white-space: nowrap; } .sp-g .tt-tn { text-align: left; } .sp-g .sec-h { margin-top: 0; } .sp-g .sec-h + table { margin-bottom: 16px; }
 .sp-l { max-height: calc(56 * var(--vh, 1vh)); overflow: auto; }
 .sp-st .btn { min-width: 30px; } .sp-st b { display: inline-block; min-width: 3.4em; text-align: center; } /* v428: 모집 인원 단추 */
 table.sp-i { width: 100%; font-size: var(--fs-2); border-collapse: collapse; } table.sp-i th { text-align: left; color: var(--muted); font-weight: 700; width: 34%; } table.sp-i th, table.sp-i td { padding: 8px 6px; border-bottom: 1px solid #e2e3e9; }
