@@ -1357,6 +1357,11 @@ function meSchLes1(s, p, sc, k, w) { const o = ttLm(s, sc, SCH_D[p.hs[1]].d, k, 
 // ── 지원서 창 (panel_hsapp — 왼쪽 '🏫 고등학교 지원서') ──
 const SCH_TYO = ['mus', 'act', 'brd', 'ani', 'com', 'fl'];
 function meSchPTxt(x) { return x.no ? `<span class="hsa-pp lo">${x.no > 2 ? '모집 안 함' : x.no > 1 ? '기숙사 방 없음' : '통학 불가'}</span>` : x.p == null ? `<span class="hsa-pp">${x.ch ? '선발 규정이 바뀜' : '모름'}</span>` : x.nk && x.p < 0.5 ? '<span class="hsa-pp lo">실기 특기 없음</span>' : `<span class="hsa-pp ${x.p >= 0.5 ? 'hi' : x.p < 0.2 ? 'lo' : ''}">${pct(x.p)}</span>`; }
+// v438: 학과마다 1학년의 한 주 (schtt.js) — 보통 과목 · 전공 과목 · 대회 준비의 시간과 전공 과목의 이름
+function meSchTtHTML(s, sc) {
+  const row = d => { const B = ttSb(d), H = ttH(sc, d, 1), z = B.length - 1, a = H.slice(0, TT_NA).reduce((p, q) => p + q, 0), m = B.map((x, i) => [x[0], H[i], i]).filter(e => e[2] >= TT_NA && e[2] < z && e[1]); return `<tr><td><b>${U.esc(d.n)}</b></td><td>${a}</td><td>${m.reduce((p, e) => p + e[1], 0)}</td><td>${H[z] || '-'}</td><td>${U.esc(m.sort((p, q) => q[1] - p[1] || p[2] - q[2]).map(e => `${e[0]} ${e[1]}`).join(', '))}</td></tr>`; };
+  return `<div class="sec-h">시간표 <span class="n">1학년 · 한 주</span></div><table class="hsa-t hsa-tt"><tr><th>학과</th><th>보통 과목</th><th>전공 과목</th><th>대회 준비</th><th>전공 과목의 시간</th></tr>${schDpL(sc).map(row).join('')}</table><div class="tt-bar tt-org"><button type="button" class="btn sm" data-ttopen="${sc.id}">🗓️ 시간표</button></div>`;
+}
 function panel_hsapp() {
   const s = S, a = s.edu && s.edu.app;
   let h = `<h2>🏫 고등학교 진학</h2>`;
@@ -1379,8 +1384,8 @@ function panel_hsapp() {
       const T = schTeachers(s, sel), tv = [];
       for (const k in T) for (const x of T[k]) tv.push(tpTeach(x, k));
       const ta = tv.length ? tv.reduce((p, q) => p + q, 0) / tv.length : 0, ad = sel.ad || {};
-      const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', schFcT(sel)], ['한 반', `${schAvN(sel)}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]], ['학생 만족도', schStuW(schStu(s, sel))]]; // v432 (schlf.js)
-      chips.push(['통학', meSchFar(s, sel) ? (sel.dm ? '기숙사에서' : '불가') : '가능'], ['기숙사', schDmN(sel)]); // v433 (schdm.js)
+      const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', schFcT(sel)], ['한 반', `${schAvN(sel)}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]], ['학생 만족도', schStuW(schStu(s, sel))], ['교육 방침', TT_EP[ttEp(sel)]], ['급식', schBdLv('ml', schBd(sel).ml)]]; // v432 (schlf.js) · v438
+      chips.push(['통학', meSchFar(s, sel) ? (sel.dm ? '기숙사에서' : '불가') : '가능'], ['기숙사', schDmN(sel)]); if (sel.dm) chips.push(['기숙사 운영', schBdLv('dm', schBd(sel).dm)], ['밤 연습', `+${Math.round(schDmB(sel) * 100)}%`]); // v433 (schdm.js) · v438
       if (meSchUp(s, sel)) chips.push(['학비', '형편 밖']); // v355: 설명 글은 백과사전에만
       const rows = schDpL(sel).map(d => {
         const x = meSchP(s, sel, d, r), q = ad[d.id], st = schSeats(sel, d), i = wi(sel.id, d.id);
@@ -1393,6 +1398,7 @@ function panel_hsapp() {
       det = `<div class="hsa-d"><div class="hsa-dh"><span class="pav big sr-ic">🏫</span><div><b>${U.esc(sel.n)}</b><div class="hsa-sub" style="margin:0">${U.esc(`${SCH_TY[sel.ty].n} · ${SR_TIER[schTier(sel)]} · ${srRg(sel.rg)} · ${sel.y0}년에 세움`)}</div></div></div>`
         + `<div class="hsa-chips">${chips.map(([k, v]) => `<span class="hsa-chip"><i>${k}</i>${U.esc(String(v))}</span>`).join('')}</div>`
         + `<table class="hsa-t"><tr><th>학과</th><th>선발</th><th>정원</th><th>지난 입시</th><th>빨리 느는 특기</th><th>내 합격 가능성</th><th></th></tr>${rows}</table>`
+        + meSchTtHTML(s, sel) // v438
         + `<div class="sec-h">교실 <span class="n">${sel.rm.length}</span></div>` + schRmChips(s, sel) // v425 (schrm.js)
         //   v355: 제휴 회사 수 / 한도 ('5 · 11월 교내 오디션'은 교내 오디션이 열리는 학교만 — v361)
         + (schPaLim(sel) ? `<div class="sec-h">제휴 회사 <span class="n">${schAudHas(sel) ? '5 · 11월 교내 오디션 · ' : ''}${cos.length} / ${schPaLim(sel)}</span></div>` + (cos.length ? `<div class="hsa-co">${cos.map(c => `<span class="hsa-chip"><i>🏢</i>${U.esc(c.n)}${c.con ? ` · ${U.esc(c.con)}` : ''}</span>`).join('')}</div>` : '') : '')

@@ -2102,6 +2102,7 @@ table.hsa-t th { text-align: left; color: var(--muted); font-weight: 700; paddin
 table.hsa-t td { padding: 7px 6px; border-bottom: 1px solid #e2e3e9; vertical-align: middle; }
 table.hsa-t td.hsa-bt { white-space: nowrap; text-align: right; }
 table.hsa-t td.hsa-bt .btn + .btn { margin-left: 4px; }
+table.hsa-tt td:first-child { white-space: nowrap; }
 .hsa-pp { font-weight: 800; } .hsa-pp.hi { color: #1f9d6b; } .hsa-pp.lo { color: var(--red); }
 .hsa-bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: #f6f7f9; }
 .hsa-w { flex: 1; min-width: 0; background: var(--card); border-radius: 10px; padding: 6px 12px; font-size: var(--fs-2); border: 1px solid var(--line); }
