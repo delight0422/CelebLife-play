@@ -155,8 +155,10 @@ function guideMonth(s) {
   g.idle = idle ? g.idle + 1 : 0;
   if (idle && g.idle >= 6 && !g.idleDone && !g.off && !g.post) queueEv(s, 'guide_job', 0, { k: 'idle' });
 }
-function isDorm(s) { return CAREER_IDS.some(id => CAREERS[id] && CAREERS[id].dorm && CAREERS[id].dorm(s, s.tracks[id])); }
-function access(s) { return isDorm(s) ? 1 : REGION_BY[s.region].access; }
+// v433: 숙소는 둘 — 기획사 숙소 (agDorm) · 다니는 고등학교의 기숙사 (schdm.js meSchDorm)
+function isDorm(s) { return agDorm(s) || !!meSchDorm(s); }
+function agDorm(s) { return CAREER_IDS.some(id => CAREERS[id] && CAREERS[id].dorm && CAREERS[id].dorm(s, s.tracks[id])); }
+function access(s) { if (agDorm(s)) return 1; const a = REGION_BY[s.region].access, sc = meSchDorm(s); return sc ? Math.max(a, REGION_BY[sc.rg].access) : a; }
 function mom(s) { return s.family.mom ? s.people[s.family.mom] : null; }
 function dad(s) { return s.family.dad ? s.people[s.family.dad] : null; }
 function parentsAlive(s) { return [mom(s), dad(s)].filter(p => p && p.alive); }
@@ -1443,7 +1445,7 @@ const LOG_HTML = new WeakMap();
 // 컴백 회의 · 앨범 발매(내 그룹 · 회사 그룹)도 그달에 와 있으면 앞 창에 답하자마자 이어서 뜬다 (그룹이 여럿이어도 한 달씩 밀리지 않게, 턴제 실험 6차)
 const NOW_EVS = new Set(['sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'band_arr']);
 // 숙소를 나오게 되면 바로 '숙소를 나와야 한다' 창을 띄운다 (v130: 예전엔 다음 달로 넘어가야 떴다). 한 달 진행과 선택 · 행동 뒤에 본다
-function dormCheck(s) { const dorm = isDorm(s); if (s.dormWas && !dorm && age(s) >= 19 && !s.army && s.home.mode !== 'alone' && !hasQ(s, 'dorm_out') && !(s.pending && s.pending.id === 'dorm_out')) queueEv(s, 'dorm_out', 0); s.dormWas = dorm; }
+function dormCheck(s) { const dorm = agDorm(s); if (s.dormWas && !dorm && age(s) >= 19 && !s.army && s.home.mode !== 'alone' && !hasQ(s, 'dorm_out') && !(s.pending && s.pending.id === 'dorm_out')) queueEv(s, 'dorm_out', 0); s.dormWas = dorm; }
 // v208: NOW_EVS가 아니어도 이번 달 차례가 된 창(자동으로 연 기획 · 오디션 · 결과 등)은 모두 앞 창에 답하자마자 이어서 띄운다
 //   예전엔 진행할 때 한 달에 하나씩만 떠서, 후반에 회사 일이 많아지면 몇 달씩 밀렸다. NOW_EVS를 먼저, 그다음 가장 오래 기다린 것부터
 let PULL_MID = false; // 한 달 처리 중 (tick 시작 ~ pickEvent 앞)

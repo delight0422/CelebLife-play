@@ -3442,7 +3442,7 @@ E({
 // 아이돌 그룹만: 숙소 갈등 · 파트 분배 갈등
 E({
   id: 'idol_dorm_clash', cat: '그룹', title: '숙소 갈등', tag: 'career', cd: 18, p: 0.015,
-  cond: s => !!teamOf(s, 'idol') && teamOf(s, 'idol').mem.length >= 2 && isDorm(s),
+  cond: s => !!teamOf(s, 'idol') && teamOf(s, 'idol').mem.length >= 2 && agDorm(s),
   init(s, d) { const m = U.shuffle(teamOf(s, 'idol').mem); d.a = m[0].id; d.b = m[1].id; d.why = U.pick(['방 배정', '씻는 순서', '밤늦게 켜 두는 불', '청소 당번']); },
   text: (s, d) => { const a = s.people[d.a], b = s.people[d.b]; return `숙소에서 ${josa(a.name, '과와')} ${b.name} 사이에 ${d.why} 문제로 언성이 높아졌다. 다들 눈치만 본다.`; },
   ch(s, d) {

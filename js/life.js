@@ -168,7 +168,7 @@ E({
 // 기획사에 있는 장비: 보컬 부스·작업실·합주실·댄스 연습실·연기 세트·토크 세트·어학 수업. 그 밖의 내 장비(게임·그림 등)는 숙소에서 못 쓴다
 const AG_EQ = ['booth', 'studio', 'room', 'dance', 'acting', 'talk', 'lang'];
 // 숙소를 주는 기획사: 아이돌 · 밴드 연습생(idol 트랙)이나 연습생에서 데뷔한 기획사 밴드(band 트랙, v116 버그 5)
-function dormAg(s) { if (!isDorm(s)) return null; const t = [s.tracks.idol, s.tracks.band].find(x => x && x.ag && ['trainee', 'active', 'signed'].includes(x.st)); return t && AG[t.ag] ? AG[t.ag] : null; }
+function dormAg(s) { if (!agDorm(s)) return null; const t = [s.tracks.idol, s.tracks.band].find(x => x && x.ag && ['trainee', 'active', 'signed'].includes(x.st)); return t && AG[t.ag] ? AG[t.ag] : null; }
 function equipLv(s, id) { const ag = dormAg(s); if (ag) return AG_EQ.includes(id) ? (ag.eq || 1) : 0; return eqLv(s, id); }
 // kid: 같이 사는 자녀는 집 장비를 그대로 쓴다
 function equipBonus(s, k, kid) {
@@ -317,7 +317,7 @@ function moveHomeParents(s) {
 function lifeActs(s) {
   const A = [], a = age(s), h = s.home;
   const canMove = a >= 19 && !isDorm(s) && !s.army;
-  const why = s.army ? '군 복무 중' : isDorm(s) ? '지금은 기획사 숙소에 산다' : '성인이 된 뒤에 할 수 있다';
+  const why = s.army ? '군 복무 중' : isDorm(s) ? (agDorm(s) ? '지금은 기획사 숙소에 산다' : '지금은 학교 기숙사에 산다') : '성인이 된 뒤에 할 수 있다';
   const targets = [s.region];
   if (s.region !== 'seoul') targets.push('seoul');
   if (s.region !== 'gangnam') targets.push('gangnam');

@@ -80,7 +80,7 @@ function schRmF(s, sc, k) {
 function schFcLv(sc) { const K = [...new Set(sc.rm.map(e => e[0]))]; return Math.max(1, Math.min(3, Math.round(K.reduce((a, k) => a + schRmLv(sc, k), 0) / Math.max(1, K.length)))); }
 function schFcT(sc) { return `${SR_FC[schFcLv(sc)]} · ${sc.rm.length}실`; }
 // 한 해 시설 유지 (만 원): 건물 + 교실 + 대관료
-function schUp(s, sc) { return Math.round(schSz3(sc, schYr(s)) * SCH_RMC.b + sc.rm.reduce((a, e) => a + SCH_RM[e[0]].k * SCH_RMC.k[e[1]], 0) + (schHlOn(s, sc) ? schHlWon(s, sc.hl) : 0)); }
+function schUp(s, sc) { return Math.round(schSz3(sc, schYr(s)) * SCH_RMC.b + sc.rm.reduce((a, e) => a + SCH_RM[e[0]].k * SCH_RMC.k[e[1]], 0) + (schHlOn(s, sc) ? schHlWon(s, sc.hl) : 0) + schDmUp(sc)); } // v433: 기숙사 건물
 
 // ── 짓기 · 올리기 · 없애기 (교장 — 화면은 schui.js, 세계 교장은 v428) ──
 //   바뀌면 수업 배율을 다시 센다

@@ -19,8 +19,8 @@ function schStuW(v) { let w = ''; for (const [n, t] of ST.W) if (v >= n) w = t; 
 // 지금 형편이 가리키는 값의 몫 [[이름, 형편, 값] …]
 function schStuP(s, sc) {
   const b = schBd(sc), ld = Object.values(ttR(s, sc).ld), n = ld.length || 1, ov = ld.filter(e => e[0] + e[1] > TT.cap).length, L = sc.rm.filter(e => e[0] !== 'of' && e[0] !== 'po'), a = L.reduce((x, e) => x + e[1], 0) / Math.max(1, L.length), w = L.reduce((x, e) => x + (e[2] || 0), 0) / Math.max(1, L.length), old = L.filter(e => (e[2] || 0) >= WR.old).length;
-  const c = schRmCs(s, sc), sj = schSj(sc);
-  return [['급식', schBdLv('ml', b.ml), ST.ml[b.ml]], ['교실', `평균 ${a.toFixed(1)}단계${old ? ` · 노후 ${old}실` : ''}`, (a - ST.rm[0]) * ST.rm[1] - ST.rm[2] * w * w / 1e4], ['한 반 인원', `${Math.round(c)}명`, U.clamp((ST.cs[0] - c) * ST.cs[1], -ST.cs[2], ST.cs[2])], ['선생님의 업무', ov ? `과중 ${ov}명` : '과중 없음', -ST.ov[0] * Math.pow(ov / n, ST.ov[1])], ['장학금', schBdLv('sj', sj), ST.sj[sj]]];
+  const c = schRmCs(s, sc), sj = schSj(sc), N = schLfN(s)[sc.id] || [0, 0, 0, 0], dm = sc.dm ? [['기숙사', `${N[3]}명 · ${SCH_RML[sc.dm[1]]} · ${schBdLv('dm', schLfB(sc).dm)}`, (DM.st[0][sc.dm[1]] + DM.st[1][schLfB(sc).dm]) * N[3] / Math.max(1, N[0])]] : []; // v433 (schdm.js)
+  return [['급식', schBdLv('ml', b.ml), ST.ml[b.ml]], ['교실', `평균 ${a.toFixed(1)}단계${old ? ` · 노후 ${old}실` : ''}`, (a - ST.rm[0]) * ST.rm[1] - ST.rm[2] * w * w / 1e4], ['한 반 인원', `${Math.round(c)}명`, U.clamp((ST.cs[0] - c) * ST.cs[1], -ST.cs[2], ST.cs[2])], ['선생님의 업무', ov ? `과중 ${ov}명` : '과중 없음', -ST.ov[0] * Math.pow(ov / n, ST.ov[1])], ['장학금', schBdLv('sj', sj), ST.sj[sj]]].concat(dm);
 }
 function schStuG(s, sc) { return schStuP(s, sc).reduce((a, e) => a + e[2], ST.b); }
 // 다니는 학생의 한 반 평균
@@ -35,7 +35,7 @@ function schStuM(sc) { const d = schStuD(sc); return 1 + Math.sign(d) * (d < 0 ?
 // 교실마다 한 주에 쓰는 시간 (schui.js spUse와 같은 자리)
 function schRmH(s, sc) { const E = spUse(ttR(s, sc)), K = {}; return sc.rm.map(([k]) => { K[k] = (K[k] || 0) + 1; return E.o[k + '.' + K[k]] || 0; }); }
 function schRmWv(sc, e, h) { const k = e[0], x = h / SCH_RMC.w, v = k === 'cr' ? WR.b : SCH_RM[k].fix ? WR.f : WR.x[0] + WR.x[1] * x * x; return Math.round(v * WR.m[e[1]] - WR.k[schLfB(sc).mt]); } // 한 해에 더 닳는 정도 (줄면 음수)
-function schLfB(sc) { const b = schBd(sc); return sc.br ? schBdBr(b) : b; }
+function schLfB(sc) { const b = schBd(sc); return sc.br ? schBdBr(b, sc) : b; }
 function schRmVal(e) { const R = SCH_RM[e[0]]; return (R.c || R.u[0]) + (e[1] > 1 ? R.u[0] : 0) + (e[1] > 2 ? R.u[1] : 0); }
 function schRmRepW(e) { return Math.max(30, Math.round(schRmVal(e) * WR.r * (e[2] || 0) / 1000) * 10); }
 function schRmOld(e) { return (e[2] || 0) >= WR.old; }

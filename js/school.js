@@ -72,6 +72,7 @@ function schMake(o, y) {
   const [id, n, ty, t, rg, ft, fd, pa, fm, ya] = o, sc = { id, n, ty, t, rg, ft: ft.slice(), pa: pa.slice(), fm, cs: SCH.cs[t], sz: SCH.sz[t], y0: y - ya, T: {} };
   if (fd) sc.fd = fd;
   sc.rm = schRmStart(sc); // v425 (schrm.js)
+  schDm0(sc); // v433: 기숙사 (schdm.js)
   return sc;
 }
 // v423: 그 학교가 연 학과 (sc.od — 학과 id 목록. 없으면 그 종류의 학과 모두). 학과를 읽는 곳은 모두 이것으로 — 학교 종류 전체를 보는 곳 (SCH_D · teacher.js tcKs · npc.js wJobScK)만 SCH_TY를 바로 본다
@@ -89,7 +90,7 @@ function schEnsure(s) {
   wEnsure(s);
   const y = calY(s), S = {};
   for (const o of SCH0) S[o[0]] = schMake(o, y);
-  s.w.S = S; s.w.fs = calY(s) * 12 + calM(s);
+  s.w.S = S; s.w.fs = calY(s) * 12 + calM(s); s.w.dmv = 1; // v433
   schHlY(s); // v425: 아트홀이 없는 학교가 빌릴 곳 (schrm.js)
   s.w.pa0 = 0; // v355: 새 세계 — 제휴는 회사 기록이 생기면 처음부터 새 규칙으로 짝짓는다 (schPaEnsure — 그때까지 SCH0 그대로)
   schTeachY(s, y, true);
@@ -184,7 +185,7 @@ function schMonth(s) {
   try { schOpEnsure(s); schRsEnsure(s); /* v431 */ } catch (e) { console.warn('[학교] 이사장 · 학교 돈을 다음 달로 미룬다', e); } // v423 (schop.js — 칸이 없는 학교만)
   if (m === 2) { try { tcLicY(s, y); } catch (e) { console.warn('[학교] 교직 과정 · 교육대학원을 건너뛴다', e); } } // v410
   //   v409: 선생님을 챙기는 난수를 세계 번호 · 해로 정한다 (사람이 몇 명 바뀌든 게임 난수의 차례를 밀지 않게)
-  if (m === 2) { try { const B = tcStSnap(s); for (const sc of Object.values(s.w.S)) if (sc.ck) { for (const e in sc.ck) if (+e < y - 2) delete sc.ck[e]; if (!sc.ck[y]) sc.ck[y] = 0; } /* v428: 졸업한 학년을 빼고 새 학년은 요강대로 센다 */ schRmAutoY(s, y); npcSeeded(`${s.w.id}:sct:${y}`, () => schTeachY(s, y)); tcNewsSt(s, B); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
+  if (m === 2) { try { const B = tcStSnap(s); for (const sc of Object.values(s.w.S)) if (sc.ck) { for (const e in sc.ck) if (+e < y - 2) delete sc.ck[e]; if (!sc.ck[y]) sc.ck[y] = 0; } /* v428: 졸업한 학년을 빼고 새 학년은 요강대로 센다 */ schRmAutoY(s, y); schDmAutoY(s, y); /* v433 (schdm.js) */ npcSeeded(`${s.w.id}:sct:${y}`, () => schTeachY(s, y)); tcNewsSt(s, B); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
   if (!s.w.sf) return;
   if (m >= 2 && s.w.ey !== y) { try { schEnter(s, y); s.w.ey = y; } catch (e) { console.warn('[학교] 반 나누기를 다음 달로 미룬다', e); } }
   //   v409: 반을 나눈 뒤 담임 (그 학년도에 한 번) · 학년 도중에 빈 담임
@@ -313,15 +314,17 @@ function schWish(s, r, st) {
   return o;
 }
 // 갈 만한 곳 (지원할 학과마다 그 종류의 학교 모두): k 열쇠 · S 점수 (잡음 없이) · a 가고 싶은 마음 (명성 + 학과 차례 · 내가 잘하는 특기가 그 학교 특색 · 특색 학과 · 아이마다 잡음)
-function schOpts(s, r, D) {
-  const O = [];
+//   v433: dq 학과마다 새로 들어올 수 있는 기숙사 방 (schdm.js schDmQ) — 다닐 수 없는 거리의 학교는 방이 있어야 지원한다. 입학 홍보도 가고 싶은 마음에
+function schOpts(s, r, D, dq) {
+  const O = [], rg = dq ? schRgOf(s, r) : ''; let tp = null; const tl = d => () => schPbTl(tp = tp || { tal: r.tal || tpTalR(s, r) }, d);
   D.forEach((did, i) => {
     const { ty, d } = SCH_D[did], ks = d.k.filter(k => r.sk[k]).sort((p, q) => r.sk[q][0] - r.sk[p][0]), top = ks[0];
     for (const id in s.w.S) {
       const sc = s.w.S[id];
       if (sc.ty !== ty || !schDpOn(sc, did)) continue;
+      const far = !!dq && schFar(rg, sc); if (far && !(dq[id + '.' + did] > 0)) continue;
       const S = schScore(s, r, sc, d);
-      O.push({ sc, d, k: id + '.' + did, S, a: sc.fm + (D.length - i) * SCH_IN.pr + (top && sc.ft.includes(top) ? 4 : 0) + (sc.fd === did ? 3 : 0) + schSjA(r, sc, did, S) + schStuA(sc) /* v432: 학생 만족도 */ + U.normal(0, SCH_IN.nz2) });
+      O.push({ sc, d, far, k: id + '.' + did, S, a: sc.fm + (D.length - i) * SCH_IN.pr + (top && sc.ft.includes(top) ? 4 : 0) + (sc.fd === did ? 3 : 0) + schSjA(r, sc, did, S) + schStuA(sc) /* v432: 학생 만족도 */ + schPbA(sc, far, tl(d)) /* v433: 입학 홍보 */ + U.normal(0, SCH_IN.nz2) });
     }
   });
   return O;
@@ -353,7 +356,8 @@ function schChoose(a, A) {
     const half = q[1] != null && o.S >= q[1], full = q[2] != null && o.S >= q[2] || half && cap === 1;
     return full || half && t === cap + 1;
   };
-  const m = o => { const q = Q(o); if (!q) return 99; if (up(o)) return q[1] != null ? o.S - q[1] : -99; return q[0] == null ? 99 : o.S - q[0]; };
+  //   v433: 먼 학교는 기숙사 합격선도 (둘 가운데 높은 쪽)
+  const m = o => { const q = Q(o); if (!q) return 99; const b = o.far && q[7] != null ? o.S - q[7] : 99; if (up(o)) return q[1] != null ? Math.min(b, o.S - q[1]) : -99; return q[0] == null ? b : Math.min(b, o.S - q[0]); };
   const C = a.O.filter(ok).sort((p, q) => q.a - p.a);
   const p1 = C.find(o => m(o) >= -SCH_IN.reach * a.rc);
   if (!p1) { const B = C.slice().sort((p, q) => m(q) - m(p)); return B.length > 1 && B[1].sc === B[0].sc ? [B[0]].concat(B.filter(o => o.sc !== B[0].sc).slice(0, 1)) : B.slice(0, 2); }
@@ -364,13 +368,15 @@ function schChoose(a, A) {
   return p2 ? [p1, p2] : [p1];
 }
 // 학생 제안 차례 맞추기 (deferred acceptance): 지원자가 1지망부터 넣고, 학과마다 점수가 높은 사람부터 정원만큼 붙잡는다. 밀려난 사람은 다음 지망으로
-function schDA(L, cap) {
-  const H = {}, Q = L.slice(), v = a => a.P[a.i].S;
+//   v433: dq가 있으면 먼 곳에서 온 사람은 학과마다 기숙사 방만큼만 (방이 모자라면 그 가운데 점수가 낮은 사람부터 밀려난다 — 지망의 dm에 적는다)
+function schDA(L, cap, dq) {
+  const H = {}, Q = L.slice(), v = a => a.P[a.i].S, far = a => !!a.P[a.i].o.far; if (dq) for (const a of L) for (const p of a.P) p.dm = 0;
   while (Q.length) {
     const a = Q.pop();
     if (a.i >= a.P.length) continue;
     const k = a.P[a.i].k, h = H[k] || (H[k] = []);
     h.push(a);
+    if (dq && far(a)) { let n = 0, j = -1; for (let x = 0; x < h.length; x++) if (far(h[x])) { n++; if (j < 0 || v(h[x]) < v(h[j])) j = x; } if (n > (dq[k] || 0)) { const b = h.splice(j, 1)[0]; b.P[b.i].dm = 1; b.i++; Q.push(b); continue; } }
     if (h.length > (cap[k] || 0)) { let j = 0; for (let x = 1; x < h.length; x++) if (v(h[x]) < v(h[j])) j = x; const b = h.splice(j, 1)[0]; b.i++; Q.push(b); }
   }
   return H;
@@ -379,13 +385,13 @@ function schDA(L, cap) {
 //   학비가 있는 학교에 형편 등급보다 높게 붙었는데 장학금감(합격자 가운데 순위로)이 아니면 그곳을 빼고 다시 뽑는다 (장학금을 못 받아 못 가는 아이 — 그 자리는 다음 사람에게)
 //   돌려주는 것: H { 학교 id.학과 id: [붙은 지원자 — 점수 차례] } · ap 그 학과를 넣은 지원자 수 · lost 장학금 때문에 빠져 아무 데도 못 간 아이 수 (봇이 본다). 붙은 지원자의 j는 입학 장학금
 //   v304: 학비가 없는 특성화고도 같은 학생에게 장학금 (사용자 "장학금 그대로" — 1년에 100만 원, 돈은 14-4). 형편 문턱은 학비가 있는 학교만 그대로
-function schRound(L, A, cap) {
+function schRound(L, A, cap, dq) {
   //   v308: 주인공은 지원서에 적은 곳 그대로 (a.fix — 지망을 고르는 것만 다르고 점수 · 시험 날 운 · 형편 · 장학금은 같다)
   for (const a of L) { a.P = (a.fix || schChoose(a, A)).map(o => ({ k: o.k, S: o.S + U.normal(0, SCH_IN.nz), o })); a.i = 0; a.j = 0; a.dr = 0; }
-  const ap = {};
-  for (const a of L) for (const p of a.P) ap[p.k] = (ap[p.k] || 0) + 1;
+  const ap = {}, af = {}; // af: v433 멀리서 지원한 사람
+  for (const a of L) for (const p of a.P) { ap[p.k] = (ap[p.k] || 0) + 1; if (p.o.far) af[p.k] = (af[p.k] || 0) + 1; }
   for (let it = 0; ; it++) {
-    const H = schDA(L, cap);
+    const H = schDA(L, cap, dq);
     let drop = 0;
     for (const k in H) {
       if (!H[k].length) continue;
@@ -401,7 +407,9 @@ function schRound(L, A, cap) {
       for (const k in H) for (const a of H[k]) inH.add(a);
       let lost = 0;
       for (const a of L) if (a.dr && !inH.has(a)) lost++;
-      return { H, ap, lost };
+      //   v433: 학과에는 붙을 점수인데 기숙사 방이 모자라 밀린 지망이 있었다 (주인공 — meSchRes)
+      for (const a of L) if (a.me) a.dm = a.P.some(p => { const h = H[p.k] || []; return p.dm && (h.length < (cap[p.k] || 0) || p.S >= Math.min(...h.map(x => x.P[x.i].S))); }) ? 1 : 0;
+      return { H, ap, lost, af, dq };
     }
     for (const a of L) a.i = 0;
   }
@@ -414,6 +422,7 @@ function schAdOf(s, R, y) {
     for (const d of schDpL(sc)) {
       const k = id + '.' + d.id, h = R.H[k] || [], n = h.length, v = x => r1(h[x].P[h[x].i].S), [nf, nh] = schJN(schSeats(sc, d), sc);
       a[d.id] = n ? [n >= schSeats(sc, d) ? v(n - 1) : null, nh ? v(Math.min(n, nh) - 1) : null, nf ? v(Math.min(n, nf) - 1) : null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)] : [null, null, null, R.ap[k] || 0, 0, schSr(sc, d.id), schSeats(sc, d)]; // v428: 여섯째 칸은 선발 규정 · 일곱째는 그때의 모집 인원
+      if (sc.dm && R.dq) { const F = h.filter(x => x.P[x.i].o.far), q = R.dq[k] || 0; a[d.id].push(F.length && F.length >= q ? r1(Math.min(...F.map(x => x.P[x.i].S))) : null, R.af[k] || 0, F.length); } // v433: 기숙사 합격선 · 멀리서 지원 · 기숙사에 들어감
     }
   }
   return o;
@@ -426,19 +435,19 @@ function schStCut(K) { const V = K.map(r => r.sk.study ? r.sk.study[0] : 0).sort
 //   정원은 그해 입학으로 이미 붙은 사람만큼 뺀다 (지킴 — 처음 채우기 · 11월 입시는 그 입학 해로 붙은 아이가 있으면 다시 치르지 않아서 (켄고 세 번째 검수) 지금은 늘 0이다)
 //     풀을 떠난 사람(데뷔한 아이 · 뽑힌 후보)도 자리를 차지한다 (schEach — 켄고 다시 검수). 세상을 떠난 사람은 빼고
 function schAdmit(s, K, ye, first) {
-  const S = s.w.S, cap = {}, st = schStCut(K), L = [], E = {};
+  const S = s.w.S, cap = {}, st = schStCut(K), L = [], E = {}, dq = schDmQ(s, ye); // v433
   schEach(s, r => { if (r.hs[2] === ye && r.st !== 2) { const k = r.hs[0] + '.' + r.hs[1]; E[k] = (E[k] || 0) + 1; } });
   for (const id in S) for (const d of schDpL(S[id])) { const k = id + '.' + d.id; cap[k] = Math.max(0, schSeats(S[id], d) - (E[k] || 0)); }
-  for (const r of K) { const D = schWish(s, r, st); if (D.length) L.push({ r, O: schOpts(s, r, D), rc: U.fl(0.5, 1.5) }); }
+  for (const r of K) { const D = schWish(s, r, st); if (D.length) L.push({ r, O: schOpts(s, r, D, dq), rc: U.fl(0.5, 1.5) }); }
   const mE = meSchEntry(s, ye); // v308: 그해 지원서를 낸 주인공
   if (mE) L.push(mE);
   let A = null;
-  if (first) for (let n = 0; n < 2; n++) A = schAdOf(s, schRound(L, A, cap), ye - 1);
+  if (first) for (let n = 0; n < 2; n++) A = schAdOf(s, schRound(L, A, cap, dq), ye - 1);
   else {
     A = {}; const X = []; for (const id in S) if (S[id].ad) { A[id] = Object.assign({}, S[id].ad); for (const d of schDpL(S[id])) if (S[id].ad[d.id] && !schAdQ(S[id], d.id)) { delete A[id][d.id]; X.push([id, d.id]); } }
-    if (X.length) { const N0 = schAdOf(s, schRound(L, A, cap), ye - 1); for (const [id, d] of X) A[id][d] = N0[id][d]; } // v428: 선발 규정이 바뀐 학과는 새 눈금의 합격선을 한 번 어림한다
+    if (X.length) { const N0 = schAdOf(s, schRound(L, A, cap, dq), ye - 1); for (const [id, d] of X) A[id][d] = N0[id][d]; } // v428: 선발 규정이 바뀐 학과는 새 눈금의 합격선을 한 번 어림한다
   }
-  const R = schRound(L, A, cap);
+  const R = schRound(L, A, cap, dq);
   for (const k in R.H) for (const a of R.H[k]) { const o = a.P[a.i].o; a.r.hs = [o.sc.id, o.d.id, ye, a.j || 0]; schHsAll(s, a.r.id, a.r.hs); }
   if (mE) meSchRes(s, mE);
   const N = schAdOf(s, R, ye - 1);
@@ -570,7 +579,7 @@ function schLesM(s, r, k, v, m) {
   if (g < 1 || g > 3 || !sc || !D) return a;
   const w = ttOwnW(D.d, k); if (!w) return a; // v426: 과목에 들어 있는 다른 특기도 그 시간만큼 (schtt.js)
   const o = ttLm(s, sc, D.d, k, h[2]);
-  return v[0] < o[1] ? a + SCH_LS.cl * o[0] * tcDpM(s, sc, h[1]) * w * ttQ(s, sc, h, k, w < 1) / (m || 1) : a; // v413: 교감이 힘을 실은 학과 (tcadm.js) · v426: 시간표의 수업 양
+  return v[0] < o[1] ? a + SCH_LS.cl * o[0] * tcDpM(s, sc, h[1]) * schDmM(s, r, sc) /* v433: 기숙사의 밤 연습 */ * w * ttQ(s, sc, h, k, w < 1) / (m || 1) : a; // v413: 교감이 힘을 실은 학과 (tcadm.js) · v426: 시간표의 수업 양
 }
 // 학교 수업 시간 — 반년마다 (tpKidsH). 켄고 검수: 수업이 '스스로 연습 × 배율'뿐이면 스스로 연습하지 않는 학과 특기는 3년 내내 학교에서 늘지 않았다
 //   학과 특기가 하나도 없으면 그 학과의 첫 특기를 1레벨부터 배우기 시작한다 (외고에 학업으로 붙은 아이의 외국어 등)
@@ -599,7 +608,7 @@ function schLesson(s, r, a, gw) { // gw: v412 그 반년의 빠르기 (stuev.js)
   let n = 6;
   if (!pr && r.qt != null) { const d = calY(s) * 12 + calM(s) - r.qt; n = U.clamp(d, 0, 6); if (d >= 6) delete r.qt; }
   if (!(n > 0)) return;
-  const b = tpBase(tal) * n * SCH_LS.cl * tcDpM(s, sc, h[1]) * (gw == null ? 1 : gw), up = (x, w) => { const v = r.sk[x], o = ttLm(s, sc, D.d, x, h[2]); wGrow(s, v, x, b * w, v[0] < o[1] ? o[0] : 1, p); };
+  const b = tpBase(tal) * n * SCH_LS.cl * tcDpM(s, sc, h[1]) * schDmM(s, r, sc) * (gw == null ? 1 : gw), up = (x, w) => { const v = r.sk[x], o = ttLm(s, sc, D.d, x, h[2]); wGrow(s, v, x, b * w, v[0] < o[1] ? o[0] : 1, p); };
   if (k) up(k, ttQ(s, sc, h, k));
   if (!TT.on) return;
   for (const x of ttKs(D.d)) {
@@ -1241,11 +1250,11 @@ function schPhi(z) { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), e
 function meSchP(s, sc, d, r) {
   r = r || meSchRec(s);
   //   실기 특기가 없어도 (점수 0) 미달 학과는 정원 안에서 붙는다 (schDA — NPC와 같다, 켄고 검수) — 가능성은 그대로 어림하고 nk로 알린다
-  const S = schScore(s, r, sc, d), nk = !(S > 0);
+  const S = schScore(s, r, sc, d), nk = !(S > 0), far = meSchFar(s, sc); if (far && (!sc.dm || !schDmQc(s)[sc.id + '.' + d.id])) return { S, p: null, nk, no: sc.dm ? 2 : 1 }; // v433: 다닐 수 없다 · 새로 들어갈 방이 없다
   const q = schAdQ(sc, d.id);
   if (!q) return { S, p: null, nk, ch: !!(sc.ad && sc.ad[d.id]) }; // v428: ch 선발 규정이 바뀐 첫해
   const cap = schWealthT(r), t = schTier(sc), up = !!SCH_TY[sc.ty].fee && t > cap;
-  const need = up ? (t === cap + 1 || cap === 1 ? q[1] : q[2]) : q[0];
+  let need = up ? (t === cap + 1 || cap === 1 ? q[1] : q[2]) : q[0]; if (far && q[7] != null && !(up && need == null)) need = need == null ? q[7] : Math.max(need, q[7]); // v433: 기숙사 합격선
   if (need == null) return { S, p: up ? SCH_ME.p[0] : SCH_ME.p[1], up, nk };
   return { S, p: U.clamp(schPhi(((S > 0 ? S : 0) - need) / SCH_ME.sd), SCH_ME.p[0], SCH_ME.p[1]), up, nk };
 }
@@ -1291,14 +1300,14 @@ function meSchEntry(s, ye) {
   //   이미 고등학교에 들어갔으면 (처음 학생 채우기가 3월을 넘겨 늦은 아주 드문 경우 — game.js 3월 입학이 일반고로 적었다) 넣지 않는다 (켄고 검수)
   if (!a || a.ye !== ye || a.r != null || !meSchL(a).length || !p || p.hs || s.edu.hsIn) return null;
   const r = meSchRec(s), fix = [];
-  for (const [sid, did] of meSchL(a)) { const sc = s.w.S[sid], D = SCH_D[did]; if (sc && D && D.ty === sc.ty) fix.push({ sc, d: D.d, k: sid + '.' + did, S: schScore(s, r, sc, D.d) }); }
+  for (const [sid, did] of meSchL(a)) { const sc = s.w.S[sid], D = SCH_D[did]; if (sc && D && D.ty === sc.ty && !meSchNoGo(s, sc)) fix.push({ sc, d: D.d, far: meSchFar(s, sc), k: sid + '.' + did, S: schScore(s, r, sc, D.d) }); }
   return fix.length ? { r, O: fix, fix, rc: 1, me: 1 } : null;
 }
 // 입시 결과를 주인공에게 (schAdmit 끝): 합격이면 hs는 schAdmit이 이미 진짜 사람 기록에 적었다
 function meSchRes(s, e) {
   const a = s.edu.app, h = e.r.hs;
   if (!a) return;
-  if (e.dr) a.dr = 1;
+  if (e.dr) a.dr = 1; if (e.dm) a.dm = 1; // v433
   if (h) {
     const sc = s.w.S[h[0]], D = SCH_D[h[1]];
     a.r = [h[0], h[1], h[3] || 0, a.P.findIndex(x => x && x[0] === h[0] && x[1] === h[1])];
@@ -1346,11 +1355,11 @@ function meSchLesson(s) {
   }
   if (nw.length) addLog(s, `🏫 ${sc.n} 수업에서 ${josa(nw.join(' · '), '을를')} 새로 배우기 시작했다.`, 'school');
 }
-function meSchLes1(s, p, sc, k, w) { const o = ttLm(s, sc, SCH_D[p.hs[1]].d, k, p.hs[2], 1); practice(s, p, k, SCH_LS.cl * tcDpM(s, sc, p.hs[1]) * (w == null ? 1 : w), p.sk[k].lv < o[1] ? o[0] : 1); }
+function meSchLes1(s, p, sc, k, w) { const o = ttLm(s, sc, SCH_D[p.hs[1]].d, k, p.hs[2], 1); practice(s, p, k, SCH_LS.cl * tcDpM(s, sc, p.hs[1]) * schDmM(s, p, sc) * (w == null ? 1 : w), p.sk[k].lv < o[1] ? o[0] : 1); }
 
 // ── 지원서 창 (panel_hsapp — 왼쪽 '🏫 고등학교 지원서') ──
 const SCH_TYO = ['mus', 'act', 'brd', 'ani', 'com', 'fl'];
-function meSchPTxt(x) { return x.p == null ? `<span class="hsa-pp">${x.ch ? '선발 규정이 바뀜' : '모름'}</span>` : x.nk && x.p < 0.5 ? '<span class="hsa-pp lo">실기 특기 없음</span>' : `<span class="hsa-pp ${x.p >= 0.5 ? 'hi' : x.p < 0.2 ? 'lo' : ''}">${pct(x.p)}</span>`; }
+function meSchPTxt(x) { return x.no ? `<span class="hsa-pp lo">${x.no > 1 ? '기숙사 방 없음' : '통학 불가'}</span>` : x.p == null ? `<span class="hsa-pp">${x.ch ? '선발 규정이 바뀜' : '모름'}</span>` : x.nk && x.p < 0.5 ? '<span class="hsa-pp lo">실기 특기 없음</span>' : `<span class="hsa-pp ${x.p >= 0.5 ? 'hi' : x.p < 0.2 ? 'lo' : ''}">${pct(x.p)}</span>`; }
 function panel_hsapp() {
   const s = S, a = s.edu && s.edu.app;
   let h = `<h2>🏫 고등학교 진학</h2>`;
@@ -1366,20 +1375,21 @@ function panel_hsapp() {
     h += `<div class="hsa-d"><div class="hsa-dh"><span class="pav big sr-ic">🏫</span><div><b>일반고</b><div class="hsa-sub" style="margin:0">집 근처 · 입시 없음 · 학비 없음</div></div></div>${open ? `<button type="button" class="btn sm${P.length ? '' : ' primary'}" data-hsgen>${P.length ? '지원서를 비우고 일반고로' : '일반고로 정했다 ✓'}</button>` : ''}</div>`;
   } else {
     const L = Object.values(s.w.S).filter(sc => sc.ty === ty).sort((p, q) => q.fm - p.fm);
-    const sel = L.find(sc => sc.id === UI.hsSc) || L.find(sc => wi(sc.id) >= 0) || L.find(sc => !meSchUp(s, sc)) || L[0];
-    const list = L.map(sc => { const i = wi(sc.id), up = meSchUp(s, sc); return `<button type="button" class="hsa-sc${sc === sel ? ' on' : ''}${up ? ' off' : ''}" data-hssc="${sc.id}"><span class="ic">🏫</span><span><b>${U.esc(sc.n)}</b><small>${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${U.esc(srRg(sc.rg))}</small></span>${i >= 0 ? `<span class="tg w${i + 1}">${i + 1}지망</span>` : up ? '<span class="tg no">형편 밖</span>' : ''}</button>`; }).join('');
+    const sel = L.find(sc => sc.id === UI.hsSc) || L.find(sc => wi(sc.id) >= 0) || L.find(sc => !meSchUp(s, sc) && !meSchNoGo(s, sc)) || L.find(sc => !meSchNoGo(s, sc)) || L[0], dq = schDmQc(s); // v433: 기숙사 방
+    const list = L.map(sc => { const i = wi(sc.id), up = meSchUp(s, sc), ng = meSchNoGo(s, sc); return `<button type="button" class="hsa-sc${sc === sel ? ' on' : ''}${up || ng ? ' off' : ''}" data-hssc="${sc.id}"><span class="ic">🏫</span><span><b>${U.esc(sc.n)}</b><small>${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${U.esc(srRg(sc.rg))}</small></span>${i >= 0 ? `<span class="tg w${i + 1}">${i + 1}지망</span>` : ng ? '<span class="tg no">통학 불가</span>' : up ? '<span class="tg no">형편 밖</span>' : meSchFar(s, sc) ? '<span class="tg">기숙사</span>' : ''}</button>`; }).join('');
     let det = '';
     if (sel) {
       const T = schTeachers(s, sel), tv = [];
       for (const k in T) for (const x of T[k]) tv.push(tpTeach(x, k));
       const ta = tv.length ? tv.reduce((p, q) => p + q, 0) / tv.length : 0, ad = sel.ad || {};
       const chips = [['명성', Math.round(sel.fm)], ['특색', (sel.ft || []).map(srSkN).join(' · ')], ['선생님', `${tv.length}명 · ${srTeachW(ta)}`], ['시설', schFcT(sel)], ['한 반', `${schAvN(sel)}명쯤`], ['장학금', SCH_SJ.n[schSj(sel)]], ['학생 만족도', schStuW(schStu(s, sel))]]; // v432 (schlf.js)
+      chips.push(['통학', meSchFar(s, sel) ? (sel.dm ? '기숙사에서' : '불가') : '가능'], ['기숙사', schDmN(sel)]); // v433 (schdm.js)
       if (meSchUp(s, sel)) chips.push(['학비', '형편 밖']); // v355: 설명 글은 백과사전에만
       const rows = schDpL(sel).map(d => {
         const x = meSchP(s, sel, d, r), q = ad[d.id], st = schSeats(sel, d), i = wi(sel.id, d.id);
         const past = q ? `${q[3]}명 지원 · ${q[0] == null ? '미달' : `${(q[3] / Math.max(1, q[6] || st)).toFixed(1)} 대 1`}` : '-';
-        const btn = n => `<button type="button" class="btn sm${i === n ? ' primary sel' : ''}" data-hsw="${sel.id}:${d.id}:${n}"${open ? '' : ' disabled'}>${n + 1}지망${i === n ? ' ✓' : ''}</button>`;
-        return `<tr><td><b>${U.esc(d.n)}</b></td><td>${SCH_SR[schSr(sel, d.id)]}</td><td>${st}명</td><td>${past}</td><td>${d.k.map(srSkN).join(' · ')}</td><td>${meSchPTxt(x)}</td><td class="hsa-bt">${btn(0)}${btn(1)}</td></tr>`;
+        const btn = n => `<button type="button" class="btn sm${i === n ? ' primary sel' : ''}" data-hsw="${sel.id}:${d.id}:${n}"${open && !x.no ? '' : ' disabled'}>${n + 1}지망${i === n ? ' ✓' : ''}</button>`;
+        return `<tr><td><b>${U.esc(d.n)}</b></td><td>${SCH_SR[schSr(sel, d.id)]}</td><td>${st}명${meSchFar(s, sel) && sel.dm ? ` · 방 ${dq[sel.id + '.' + d.id] || 0}` : ''}</td><td>${past}</td><td>${d.k.map(srSkN).join(' · ')}</td><td>${meSchPTxt(x)}</td><td class="hsa-bt">${btn(0)}${btn(1)}</td></tr>`;
       }).join('');
       const cos = (sel.pa || []).map(srCo).filter(Boolean);
       const St = schStudents(s, sel), gd = (sel.gd || []).slice(-1)[0];
@@ -1395,7 +1405,7 @@ function panel_hsapp() {
   }
   const box = (n) => { const x = P[n], sc = x && s.w.S[x[0]], D = x && SCH_D[x[1]]; if (!sc || !D) return `<div class="hsa-w"><small>${n + 1}지망</small>비어 있음</div>`; return `<div class="hsa-w"><small>${n + 1}지망</small><b>${U.esc(sc.n)} ${U.esc(D.d.n)}</b> · 합격 가능성 ${meSchPTxt(meSchP(s, sc, D.d, r))}</div>`; };
   const wt = schWealthT(r);
-  h += `<div class="hsa-bar">${box(0)}${box(1)}<div class="hsa-w hsa-wt"><small>우리 집 형편</small><b>${SR_TIER[wt]}</b></div>${open ? `<button type="button" class="btn primary" data-hsok>${a.ok ? '닫기' : '지원서 내기'}</button>` : ''}</div>`;
+  h += `<div class="hsa-bar">${box(0)}${box(1)}<div class="hsa-w hsa-wt"><small>우리 집 형편</small><b>${SR_TIER[wt]}</b></div><div class="hsa-w hsa-wt"><small>사는 곳</small><b>${U.esc(srRg(s.region))}</b></div>${open ? `<button type="button" class="btn primary" data-hsok>${a.ok ? '닫기' : '지원서 내기'}</button>` : ''}</div>`;
   return h;
 }
 document.addEventListener('click', e => {
@@ -1404,7 +1414,7 @@ document.addEventListener('click', e => {
   const d = t.dataset, a = S.edu && S.edu.app;
   if (d.hsty) { UI.hsTy = d.hsty; UI.hsSc = null; }
   else if (d.hssc) UI.hsSc = d.hssc;
-  else if (d.hsw && a && meSchOpen(S)) { const [sid, did, n] = d.hsw.split(':'); meSchSet(S, sid, did, +n); save(S); }
+  else if (d.hsw && a && meSchOpen(S)) { const [sid, did, n] = d.hsw.split(':'); if (!S.w.S[sid] || meSchNoGo(S, S.w.S[sid])) return; meSchSet(S, sid, did, +n); save(S); }
   else if (d.hsgen != null && a && meSchOpen(S)) { a.P = []; save(S); }
   else if (d.hsok != null) { if (a && meSchOpen(S) && !a.ok) { a.ok = 1; addLog(S, meSchL(a).length ? `고등학교 지원서를 냈다 (${meSchL(a).map(x => S.w.S[x[0]].n + ' ' + SCH_D[x[1]].d.n).join(' · ')}).` : '고등학교는 집 근처 일반고에 가기로 했다.'); save(S); } closePanel(); return; }
   renderPanel();
@@ -1487,6 +1497,7 @@ function panel_school() {
     + meSchRow('시설', U.esc(schFcT(sc))) // v425 (schrm.js)
     + meSchRow('교육 방침', `${TT_EP[ttEp(sc)]} <button type="button" class="btn sm ghost" data-ttopen="${sc.id}">시간표 보기</button>`) // v426 (schtt.js)
     + meSchRow('학생 만족도', schStuW(schStu(s, sc))) // v432 (schlf.js)
+    + (meSchDorm(s) ? meSchRow('기숙사', `${SCH_RML[sc.dm[1]]} · 밤 연습 +${Math.round(schDmB(sc) * 100)}%`) : '') // v433 (schdm.js)
     + (sc.rs ? meSchRow('과정', schLvN(sc, D.d.id)) + (schPgTxt(sc) ? meSchRow('프로그램', U.esc(schPgTxt(sc))) : '') + (sc.rs.gl && schPgOn(sc, 'gl') ? meSchRow('이번 학기 특강', U.esc(schGlN(s, sc.rs.gl[0]))) : '') : '') // v431 (schrs.js)
     + (schPaLim(sc) ? meSchRow('제휴 회사', U.esc((sc.pa || []).map(k => { const sl = wcoSlot(k); return sl && !sl.o.off ? sl.n : ''; }).filter(Boolean).join(' · ') || '없음')) : '') // v355
     + meSchRow('학교 수업', les.length ? U.esc(les.join(' · ')) : '아직 배우는 학과 특기가 없다')

@@ -3756,7 +3756,8 @@ function pfWorksTab(s) {
 }
 function homeNow(s) {
   const r = REGION_BY[s.region], hm = s.home, where = `${s.place}`;
-  if (isDorm(s)) return { ic: '🏢', k: '기획사 숙소', n: '기획사 숙소', d: '집세가 들지 않는다' };
+  if (agDorm(s)) return { ic: '🏢', k: '기획사 숙소', n: '기획사 숙소', d: '집세가 들지 않는다' };
+  const dsc = meSchDorm(s); if (dsc) return { ic: '🏫', k: '학교 기숙사', n: `${dsc.n} 기숙사`, d: `${srRg(dsc.rg)} · 졸업할 때까지` }; // v433 (schdm.js)
   if (hm.mode === 'parents') return { ic: '👪', k: '본가', n: `${where} 본가`, d: age(s) >= 19 ? `부모님 집 · 매달 생활비 ${fmtWon(homeBase(s) * 1e4)}과 번 돈의 15%를 보탠다${homeFeeNote(s)}` : '부모님 집' };
   const t = hm.type || 'monthly', z = homeSize(hm), nm = homeName(t, z), mc = homeMonthly(s.region, t, z), eq = ` · 장비 ${SIZE_EQ[z]}개까지 · ${SIZE_REST_N[z]}`;
   if (t === 'monthly') return { ic: '🔑', k: '월세', n: `${where} ${nm}`, d: `보증금 ${fmtWon(hm.deposit || 0)} · 매달 월세·생활비 ${fmtWon(mc * 1e4)}${eq}` };
@@ -3770,7 +3771,7 @@ const LIFE_SECS = [['home', '🏠', '집'], ['subs', '🥗', '지속 관리'], [
 function lifeSecSum(s, k) {
   if (k === 'home') {
     const hn = homeNow(s), r = REGION_BY[s.region], hm = s.home, t = hm.type || 'monthly';
-    const cost = isDorm(s) ? '집세 없음' : hm.mode === 'parents' ? (age(s) >= 19 ? `생활비 월 ${fmtWon(homeBase(s) * 1e4)} + 번 돈의 15%${homeFeeNote(s)}` : '부모님 집') : t === 'monthly' ? `월세·생활비 월 ${fmtWon(r.rent * 1e4)}` : `관리비·생활비 월 ${fmtWon(Math.round(r.rent * (t === 'jeonse' ? 0.55 : 0.45)) * 1e4)}${hm.loan ? ' + 대출 상환' : ''}`;
+    const cost = isDorm(s) ? (agDorm(s) ? '집세 없음' : '방학에는 본가') : hm.mode === 'parents' ? (age(s) >= 19 ? `생활비 월 ${fmtWon(homeBase(s) * 1e4)} + 번 돈의 15%${homeFeeNote(s)}` : '부모님 집') : t === 'monthly' ? `월세·생활비 월 ${fmtWon(r.rent * 1e4)}` : `관리비·생활비 월 ${fmtWon(Math.round(r.rent * (t === 'jeonse' ? 0.55 : 0.45)) * 1e4)}${hm.loan ? ' + 대출 상환' : ''}`;
     const owe = (hm.loan || 0) + Math.max(0, s.debt) + (s.sibLoan ? s.sibLoan.left : 0) + (s.friendLoan ? s.friendLoan.left : 0);
     return { main: hn.n, sub: cost + (owe ? ` · 갚을 돈 ${fmtWon(owe)}` : '') };
   }
