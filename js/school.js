@@ -208,6 +208,7 @@ function schMonth(s) {
   if ((m === 1 && s.w.gy === y || m === 2) && s.w.fy !== y) { try { schFmY(s); s.w.fy = y; if (m === 1) tcScoutMe(s); } catch (e) { console.warn('[학교] 학교 명성을 다음 달로 미룬다', e); } }
   if ((m === 1 || m === 2) && s.w.fy === y && s.w.my !== y) { try { schMoY(s); s.w.my = y; } catch (e) { console.warn('[학교] 학교 돈 셈을 다음 달로 미룬다', e); } } // v423 (schop.js — 지난 학년도)
   if ((m === 1 || m === 2) && s.w.my === y && s.w.bdy !== y) { try { schBdY(s, y); s.w.bdy = y; } catch (e) { console.warn('[학교] 예산을 다음 달로 미룬다', e); } } // v428 (schpl.js)
+  if ((m === 1 || m === 2) && s.w.bdy === y && s.w.sty !== y) { try { schStY(s, y); s.w.sty = y; } catch (e) { console.warn('[학교] 교사 만족도 · 채용을 다음 달로 미룬다', e); } } // v429 (schst.js)
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
   try { schPaEnsure(s); schPaFix(s); } catch (e) { console.warn('[학교] 제휴 정리를 다음 달로 미룬다', e); }
   //   v360: 직접 운영하는 내 회사가 신청할 수 있으면 신청 창부터 (sch_pa_apply — 창을 다 마치면 그때 짝짓기 schPaDone)

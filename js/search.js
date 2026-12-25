@@ -289,7 +289,7 @@ function srSHTML(s, id) {
   const R = [['종류', ty.n], ['지역', srRg(sc.rg) || '-'], ['세운 해', `${sc.y0}년`], ['명성', `${Math.round(sc.fm)} (${SR_TIER[schTier(sc)]} 학교)`], ['특색', ft || '-'],
     ['선생님', `${tn}명 · ${srTeachW(ta)}`], ['시설', schFcT(sc)], ['교육 방침', TT_EP[ttEp(sc)]], ['한 반', `${schAvN(sc)}명쯤`],
     ['학비', ty.fee ? '있음' : '없음'],
-    ['장학금', `${SCH_SJ.n[schSj(sc)]}${ty.fee ? '' : ` (장학생은 1년에 ${SCH_SJ.won}만 원)`}`]].concat(sc.mo ? [['재정 형편', SCH_MOW[schMoW(sc)]]] : []); // v423 (schop.js)
+    ['장학금', `${SCH_SJ.n[schSj(sc)]}${ty.fee ? '' : ` (장학생은 1년에 ${SCH_SJ.won}만 원)`}`]].concat(sc.mo ? [['재정 형편', SCH_MOW[schMoW(sc)]]] : []).concat([['교원 수당', schAlN(sc)], ['교사 분위기', schStW(schTs(s, sc))]]); // v423 (schop.js)
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(sc.n)}</div><div class="pi-sub">${U.esc(`${ty.n} · ${SR_TIER[schTier(sc)]}`)}</div></div></div>` + infoTable(R);
   //   v355: 제휴 회사 수 / 한도 · 맺은 해 · 지난 제휴 (접힌 칸 — 최근 SCH_PA.h줄)
   const pl = typeof schPaLim === 'function' ? schPaLim(sc) : 0, ph = (sc.ph || []).slice().reverse();

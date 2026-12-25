@@ -34,7 +34,7 @@ function schPayY(s, sc, ys) {
   const M = new Map(); for (const [i, r] of tcAT(s, sc)) M.set(i, r); for (const i of [sc.pr && sc.pr[0], sc.vp]) { const r = i && tcLive(s, sc, i); if (r) M.set(i, r); }
   let b = 0; for (const r of M.values()) b += r.id === s.me ? tcPay(s, r.sck) : tcPayR(s, r);
   let hr = 0; for (let g = 0; g < 3; g++) hr += ((sc.hr || {})[ys - g] || []).filter(Boolean).length;
-  const a = (sc.pr ? TCA.pr : 0) + (sc.vp ? TCA.vp : 0) + Object.keys(sc.dh || {}).length * TCA.dh + hr * TCE.hr;
+  const a = (sc.pr ? TCA.pr : 0) + (sc.vp ? TCA.vp : 0) + Object.keys(sc.dh || {}).length * TCA.dh + hr * TCE.hr + SCH_AL.w[schAl(sc)] * 1e4 * M.size; // v429: 교원 수당 (schst.js)
   return { b: Math.round(b * 12 / 1e4), a: Math.round(a * 12 / 1e4), n: M.size };
 }
 
@@ -144,11 +144,12 @@ function schOwY(s, y) {
   });
 }
 // 이사장 성향이 교장 후보 r의 점수에 더하는 것 (vp: 그 학교 교감 · ex: 교장을 지낸 사람)
-function schOwPt(s, sc, r, vp, ex) { return schTdPt(s, schOwTd(s, sc), r, vp, ex); }
+function schOwPt(s, sc, r, vp, ex, k) { return schTdPt(s, schOwTd(s, sc), r, vp, ex, k); }
 // 그 성향 (td)이 사람 r에게서 보는 것 — v427: 교장의 승진 추천도 같은 표로 (teacher.js tcRec)
-function schTdPt(s, td, r, vp, ex) {
-  const W = SCH_OWP[td]; if (!W) return 0; const k = schTK(s, r);
-  return (r.id !== s.me && wcoTdOf(s, r) === td ? SCH_OW.same : 0) + (vp ? W[0] : 0) + (ex ? W[1] : 0) + (k ? tpTeach(r, k) - 60 : 0) * W[2] + ((r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) - 50) * W[3] + (k ? Math.min(10, tcIndR(s, r, tcG(k, r))) : 0) * W[4] + (tcHbR(s, r) - 20) * W[5] + (calY(s) - r.by - 54) * W[6];
+//   k0: 새로 뽑는 자리의 과목 (v429 — 아직 가르친 적이 없는 사람도 그 과목으로 본다)
+function schTdPt(s, td, r, vp, ex, k0) {
+  const W = SCH_OWP[td]; if (!W) return 0; const k = k0 || schTK(s, r);
+  return (r.id !== s.me && wcoTdOf(s, r) === td ? SCH_OW.same : 0) + (vp ? W[0] : 0) + (ex ? W[1] : 0) + (k ? tpTeach(r, k) - 60 : 0) * W[2] + ((r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) - 50) * W[3] + (k ? Math.min(10, tcIndR(s, r, tcG(k, r))) : 0) * W[4] + ((k0 ? tcHbL(s, r, k0) : tcHbR(s, r)) - 20) * W[5] + (calY(s) - r.by - 54) * W[6];
 }
 function schOwRe(s, sc) { const W = SCH_OWP[schOwTd(s, sc)]; return W ? W[7] : 0; }
 
@@ -159,6 +160,6 @@ function schOpEnsure(s) {
   const Q = Object.values(s.w.S).filter(sc => !sc.rm); for (const sc of Q) { sc.rm = schRmStart(sc); delete sc.fc; } if (Q.length) schHlY(s);
   //   v426: 하던 저장의 교육 방침 · 시간표에 필요한 선생님 · 반마다 학과 (schtt.js)
   if (s.w.tcv && Object.values(s.w.S).some(sc => !sc.ep)) npcSeeded(`${s.w.id}:stt0`, () => { for (const sc of Object.values(s.w.S)) delete sc.df; ttYear(s); ttFill(s); ttHeads(s); ttCk(s); });
-  if (!s.w.sf || !s.w.tcv) return; const L = Object.values(s.w.S).filter(sc => !sc.mo || !sc.ow); if (!L.length) return;
+  if (!s.w.sf || !s.w.tcv) return; schStEnsure(s); /* v429 */ const L = Object.values(s.w.S).filter(sc => !sc.mo || !sc.ow); if (!L.length) return;
   npcSeeded(`${s.w.id}:sow0:${s.t}`, () => { const N = schMoStu(s, schYr(s)); for (const sc of L) { if (!sc.ow) { if (sc.mo) schOwNext(s, sc, calY(s)); else schOwFirst(s, sc); } if (!sc.mo) schMoStart(s, sc, N); } });
 }

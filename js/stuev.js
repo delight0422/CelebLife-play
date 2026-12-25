@@ -76,7 +76,7 @@ function tcDream(s, r, k) {
   if (k === 'idol' && !r.sk.dance) r.sk.dance = [1, Math.max(5, rollPot({ tal: tpTalR(s, r) }, 'dance'))];
 }
 // 바로 조금 는다 (n달치)
-function tcUp(s, r, k, n) { const v = r.sk[k]; if (v) { const p = { tal: tpTalR(s, r), by: r.by }; wGrow(s, v, k, tpBase(p.tal) * n, 1, p); } }
+function tcGrowB(s, r, k, n) { const v = r.sk[k]; if (v) { const p = { tal: tpTalR(s, r), by: r.by }; wGrow(s, v, k, tpBase(p.tal) * n, 1, p); } }
 // 관계: 바탕 (학년 · 담임)은 세계 선생님도 같다. 플레이어만 사건으로 쌓은 몫이 더해진다
 function tcRel(s, r, hr, me) { const g = schYr(s) - r.hs[2]; return U.clamp(TCE.rel[0] + U.clamp(g, 0, 2) * TCE.rel[1] + (hr ? TCE.rel[2] : 0) + (me ? (s.tracks.teacher.rel || {})[r.id] || 0 : 0), 0, 100); }
 function tcRelAdd(s, id, n) { const t = s.tracks.teacher, R = t.rel = t.rel || {}; R[id] = U.clamp(Math.round((R[id] || 0) + n), -30, 70); }
@@ -107,7 +107,7 @@ const TCEV = {
     x: (s, r, d, n) => `${josa(n, '이가')} 수업을 못 따라오고 있다. 지난 시험은 학과 ${d.b}명 가운데 ${d.a}등이었다.`,
     o: [
       { t: '방과 후에 따로 가르친다', st: 3, f: (s, r) => 0.1 + TC_TR(r, ['kind', 'chatty', 'leader'], 0.06) - TC_TR(r, ['blunt', 'cool'], 0.1), r: [8, -1],
-        y: (s, r, d, n) => { tcUp(s, r, tcTopSk(r), 1.5); tcUp(s, r, 'study', 1.5); tcWin(r, 125, tcCal(s) + 1, 4); return `막히던 곳이 풀리자 ${n}의 표정이 밝아졌다.`; }, n: (s, r, d, n) => `${josa(n, '은는')} 몇 번 남더니 더는 오지 않았다.` },
+        y: (s, r, d, n) => { tcGrowB(s, r, tcTopSk(r), 1.5); tcGrowB(s, r, 'study', 1.5); tcWin(r, 125, tcCal(s) + 1, 4); return `막히던 곳이 풀리자 ${n}의 표정이 밝아졌다.`; }, n: (s, r, d, n) => `${josa(n, '은는')} 몇 번 남더니 더는 오지 않았다.` },
       { t: '연습 과제를 내 준다', f: (s, r) => tcGrit(s, r) / 130 + TC_TR(r, ['perfect', 'ambition', 'calm'], 0.1), r: [4, -1],
         y: (s, r, d, n) => { tcWin(r, 120, tcCal(s) + 1, 4); return `${josa(n, '은는')} 과제를 하나씩 해 오며 진도를 따라잡기 시작했다.`; }, n: (s, r, d, n) => `${josa(n, '은는')} 과제를 두 번쯤 해 오고는 흐지부지됐다.` },
       { t: '잘하는 것부터 살려 준다', f: (s, r) => 0.04 + TC_TR(r, ['sensitive', 'clumsy', 'kind', 'quirky'], 0.14), r: [10, 0],
@@ -124,7 +124,7 @@ const TCEV = {
       { t: (s, r, d) => `${tcFn(d.b.k, d.b.sk)} 쪽을 함께 찾아본다`, ok: (s, r, d) => !!d.b && d.b.d > -5, f: (s, r, d) => U.clamp(d.b.d / 80, -0.1, 0.2) + TC_TR(r, ['calm', 'quirky', 'prank', 'chatty'], 0.07), r: [6, -2],
         y: (s, r, d, n) => { const f = tcFn(d.b.k, d.b.sk); tcDream(s, r, d.b.k); tcWin(r, 115, tcCal(s) + 1, 4); return `${josa(n, '은는')} 아쉬워하면서도 ${f} 쪽을 새로 시작해 보기로 했다.`; }, n: (s, r, d, n) => `${josa(n, '은는')} 아직은 놓을 수 없다고 했다.` },
       { t: '대학이나 취업을 준비하게 한다', f: (s, r) => (r.hs[2] === schYr(s) - 2 ? 0.08 : -0.08) + (schWealthT(r) === 1 ? 0.07 : 0) - TC_TR(r, ['ambition', 'perfect'], 0.1), r: [3, -4],
-        y: (s, r, d, n) => { if (tcSing(r)) tcDream(s, r, 'etc'); (r.tc = r.tc || {}).c = (r.wp != null ? r.wp : 50) >= 45 ? 2 : 3; tcUp(s, r, 'study', 1.5); return `${josa(n, '은는')} 오래 말이 없다가, ${r.tc.c === 2 ? '대학' : '취업'} 준비를 해 보겠다고 했다.`; }, n: (s, r, d, n) => `${josa(n, '은는')} 서운한 얼굴로 상담실을 나갔다.` },
+        y: (s, r, d, n) => { if (tcSing(r)) tcDream(s, r, 'etc'); (r.tc = r.tc || {}).c = (r.wp != null ? r.wp : 50) >= 45 ? 2 : 3; tcGrowB(s, r, 'study', 1.5); return `${josa(n, '은는')} 오래 말이 없다가, ${r.tc.c === 2 ? '대학' : '취업'} 준비를 해 보겠다고 했다.`; }, n: (s, r, d, n) => `${josa(n, '은는')} 서운한 얼굴로 상담실을 나갔다.` },
     ],
   },
   car: {
@@ -135,7 +135,7 @@ const TCEV = {
       { t: (s, r) => tcSing(r) ? '오디션에 더 도전해 보라고 한다' : '업계에 바로 도전해 보라고 한다', ok: (s, r) => r.k !== 'etc', f: (s, r) => U.clamp((tcTopV(r) - 25) / 100, -0.15, 0.2) + TC_TR(r, ['ambition', 'leader', 'quirky'], 0.07), r: [5, -1],
         y: (s, r, d, n) => { (r.tc = r.tc || {}).c = 1; tcWin(r, 115, tcCal(s) + 1, 4); return `${josa(n, '은는')} 졸업하면 곧바로 부딪혀 보겠다고 했다.`; }, n: (s, r, d, n) => { (r.tc = r.tc || {}).c = 0; return `${josa(n, '은는')} 조금 더 생각해 보겠다고 했다.`; } },
       { t: '대학에 가라고 한다', f: (s, r) => ((r.wp != null ? r.wp : 50) - 50) / 300 + ((r.hs[8] ? r.hs[7] : 500) - 500) / 2500 - (tcSing(r) ? 0.15 : 0) + TC_TR(r, ['perfect', 'calm'], 0.06), r: [4, -1],
-        y: (s, r, d, n) => { if (tcSing(r)) tcDream(s, r, 'etc'); (r.tc = r.tc || {}).c = 2; tcUp(s, r, 'study', 1.5); return `${josa(n, '은는')} 대학에 가서 더 배우겠다고 했다.`; }, n: (s, r, d, n) => { (r.tc = r.tc || {}).c = 0; return `${josa(n, '은는')} 대학은 아직 잘 모르겠다고 했다.`; } },
+        y: (s, r, d, n) => { if (tcSing(r)) tcDream(s, r, 'etc'); (r.tc = r.tc || {}).c = 2; tcGrowB(s, r, 'study', 1.5); return `${josa(n, '은는')} 대학에 가서 더 배우겠다고 했다.`; }, n: (s, r, d, n) => { (r.tc = r.tc || {}).c = 0; return `${josa(n, '은는')} 대학은 아직 잘 모르겠다고 했다.`; } },
       { t: '취업을 준비하라고 한다', f: (s, r) => (50 - (r.wp != null ? r.wp : 50)) / 300 + (500 - (r.hs[8] ? r.hs[7] : 500)) / 2500 - (tcSing(r) ? 0.15 : 0) + TC_TR(r, ['blunt', 'cool', 'kind'], 0.05), r: [4, -1],
         y: (s, r, d, n) => { if (tcSing(r)) tcDream(s, r, 'etc'); (r.tc = r.tc || {}).c = 3; return `${josa(n, '은는')} 졸업하면 바로 일을 시작하겠다고 했다.`; }, n: (s, r, d, n) => { (r.tc = r.tc || {}).c = 0; return `${josa(n, '은는')} 취업은 아직 생각해 보지 않았다고 했다.`; } },
     ],
