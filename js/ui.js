@@ -1800,11 +1800,12 @@ function actDone(L0, title, onPend) {
 }
 // 이어 할 자녀 카드: 재능 수치와 특기를 바로 보여 준다
 function heirCard(s, k, noBtn) {
+  const ml = typeof milTx === 'function' ? milTx(s, k) : ''; // v441
   const wk = typeof tcKnNow === 'function' ? tcKnNow(s, k.id) : ''; // v440: 이어 하면 그 일로 시작한다
   const gf = gifts(k).filter(x => x !== 'looks' && x !== 'star').map(x => TALENT_BY[x].n);
   const sk = learnedSkills(k).sort((a, b) => lv(k, b) - lv(k, a)).slice(0, 4).map(x => `${SKILLS[x].n} ${lvi(k, x)}`).join(' · ') || '아직 배운 특기가 없다';
   const tal = talSorted(k).map(t => `<div><div class="row"><span>${t.n}</span><b>${k.tal[t.id]}</b></div>${bar(k.tal[t.id], 100, 'tal')}</div>`).join('');
-  return `<div class="heir-card"><div class="hc-h"><b>${U.esc(k.name)}</b><span class="muted">${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'} · ${TRAIT_BY[k.trait].n}</span></div><div class="hc-g">뛰어난 재능: <b>${gf.length ? gf.join(' · ') : '고르게 평범함'}</b></div><div class="tal-grid tal-col" style="grid-template-rows:repeat(${Math.ceil(TALENTS_SHOWN.length / 2)}, auto)">${tal}</div><div class="hc-sk">특기: ${U.esc(sk)}</div>${wk ? `<div class="hc-sk">지금 하는 일: ${U.esc(wk)}</div>` : ''}${noBtn ? '' : `<button class="btn primary" data-heir="${k.id}">${U.esc(josa(k.name, '으로'))} 이어 하기</button>`}</div>`;
+  return `<div class="heir-card"><div class="hc-h"><b>${U.esc(k.name)}</b><span class="muted">${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'} · ${TRAIT_BY[k.trait].n}</span></div><div class="hc-g">뛰어난 재능: <b>${gf.length ? gf.join(' · ') : '고르게 평범함'}</b></div><div class="tal-grid tal-col" style="grid-template-rows:repeat(${Math.ceil(TALENTS_SHOWN.length / 2)}, auto)">${tal}</div><div class="hc-sk">특기: ${U.esc(sk)}</div>${wk ? `<div class="hc-sk">지금 하는 일: ${U.esc(wk)}</div>` : ''}${ml ? `<div class="hc-sk">병역: ${U.esc(ml)}</div>` : ''}${noBtn ? '' : `<button class="btn primary" data-heir="${k.id}">${U.esc(josa(k.name, '으로'))} 이어 하기</button>`}</div>`;
 }
 // 인생 결산: 숫자 카드, 마지막 이야기, 받은 상, 대표작, 걸어온 길(나이별), 자녀로 이어 하기
 // 엔딩 칭호 옆: '장래희망은 가수가 되는 것이었다' (장래희망 발표를 안 했으면 없음)

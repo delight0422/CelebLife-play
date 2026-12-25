@@ -195,7 +195,7 @@ E({
 });
 function familyMonth(s) {
   const a = age(s);
-  kidPlanMonth(s);
+  kidPlanMonth(s); milMonth(s);
   for (const k of kids(s)) {
     const ka = kidAge(s, k);
     if (ka < 19 && a >= 19) addMoney(s, -40e4, '양육비');
@@ -211,9 +211,38 @@ function familyMonth(s) {
     const eb = KIDEDU[kidEduOf(s, k)].base;
     if (eb && ka >= 4 && ka <= 18) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, eb, 1.5);
     // 성인이 된 자녀는 주인공처럼 매달 세 칸을 연습한다 (잘하는 특기 세 개에 한 칸씩)
-    if (ka >= 19) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1);
+    if (ka >= 19 && milSt(s, k) !== 1) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1);
   }
 }
+// ───── 아들 · 남자 형제의 군대 (v441) ─────
+// 사용자 (2026-12-26): "고치고 입대하면 실제로 한 줄이라도 표시를 해줘. 아들이 군대 갔다고"
+//   플레이어와 같은 규칙 (events.js army_q · startArmy): 스무 살부터, 스물여덟이 되기 전에, 18개월. 복무하는 동안은 연습하지 않는다
+//   사람 칸 mil: 없음 아직 · [입대한 달, 전역하는 달, 하던 일] · 0 이미 다녀왔다 (v441 앞의 저장에서 스물여덟이 넘었거나 이미 일하던 사람). 달은 서력 달 (연도 × 12 + 월)이라 자녀로 이어 가도 그대로다
+const MIL = { a: [20, 27], p: 0.045, n: 18, j: '군 복무 중' };
+if (typeof SP_PAY !== 'undefined') SP_PAY[MIL.j] = 100;
+function milNow(s) { return calY(s) * 12 + calM(s); }
+function milSt(s, x) { return x.mil == null ? (calY(s) - x.by > MIL.a[1] ? 2 : 0) : x.mil && milNow(s) < x.mil[1] ? 1 : 2; } // 0 아직 · 1 복무 중 · 2 마쳤다
+function milLeft(s, x) { return milSt(s, x) === 1 ? x.mil[1] - milNow(s) : 0; }
+function milFam(x) { return x.g === '남' && (x.rel === '자녀' || x.rel === '형제자매'); }
+function milSeat(s, x) { const r = s.w && s.w.P && s.w.P[x.id]; return !!(x.ind || x.co || x.coT || r && (r.sct || r.th)); } // 이미 일하는 사람은 다녀온 것으로 (v441 앞의 저장)
+function milNo(s, x) { return milFam(x) && milSt(s, x) !== 2 && !milSeat(s, x); } // 군대를 마치기 전에는 학교에 들어가지 않는다 (tckn.js tcPp)
+function milMonth(s) {
+  const m = milNow(s);
+  for (const x of people(s, x => x.mil || milFam(x))) { // 이전 주인공의 형제는 자녀로 이어 하면 친척이 된다 — 전역은 하고, 소식만 없다
+    if (x.mil) { if (x.mil.length > 2 && m >= x.mil[1]) { if (x.job === MIL.j) x.job = x.mil[2]; x.mil.length = 2; if (milFam(x)) addLog(s, `🪖 ${famCall(s, x)} ${josa(x.name, '이가')} 전역했다.`, 'news'); } continue; }
+    const a = calY(s) - x.by; if (x.mil === 0 || a < MIL.a[0]) continue; if (a > MIL.a[1] || milSeat(s, x)) { x.mil = 0; continue; }
+    if (!(a === MIL.a[1] && calM(s) === 11) && !U.chance(MIL.p)) continue;
+    x.mil = [m, m + MIL.n, x.job || '']; x.job = MIL.j; addLog(s, `🪖 ${famCall(s, x)} ${josa(x.name, '이가')} 입대했다.`, 'news');
+  }
+}
+// 자녀로 이어 갈 때: 다녀왔으면 다시 가지 않고, 복무 중이면 남은 달만
+function milCarry(s, k) {
+  if (k.g !== '남' || s.armyDone) { delete k.mil; return; } const st = milSt(s, k), n = milLeft(s, k), e = k.mil ? k.mil[1] : null; if (k.job === MIL.j) k.job = k.mil[2]; delete k.mil; if (!st) return;
+  if (st === 2) { s.armyDone = true; if (e != null) addLog(s, `🪖 군 복무는 ${Math.floor(e / 12)}년에 마쳤다.`); return; }
+  const sk = {}; for (const q of learnedSkills(k)) sk[q] = lvi(k, q); s.army = { left: n, pay: 0, from: { sk, money: s.money, fans: totalFans(s), stress: Math.round(s.stress) } }; addLog(s, `🪖 지금 군 복무 중이다. 전역까지 ${n}개월 남았다.`);
+}
+// 이어 하기 카드의 한 줄 (ui.js heirCard)
+function milTx(s, k) { return k.g !== '남' || calY(s) - k.by < MIL.a[0] ? '' : ['아직', `복무 중 (전역까지 ${milLeft(s, k)}개월)`, '마침'][milSt(s, k)]; }
 // 일정 칸 '아이 가르치기': 아이 특기가 학원보다 조금 빨리 늘고, 내 교육 특기도 는다
 function kidTeachMonth(s) {
   const kt = s.kidTeach, k = kt && s.people[kt.id], pme = me(s);
@@ -327,6 +356,8 @@ function continueAs(s, kidId) {
   if (wk) addLog(ns, `🏫 지금 ${josa(wk, '으로')} 일하고 있다.`, 'career');
   const gf = gifts(kid).filter(k => k !== 'looks' && k !== 'star');
   if (gf.length) { const w = gf.map(k => TALENT_BY[k].n).join('·'); milestone(ns, `타고난 재능은 ${w}${josa(w, '이') !== w ? '이었다' : '였다'}.`); }
+  milCarry(ns, kid); // v441: 군대 (예전에는 스물여덟이 넘은 아들이 이어 가자마자 입대했다)
+  if (ka > 30) ns.wallA = ka + WALL_HEIR; // v441: 늦게 시작한 자녀에게도 이름을 알릴 시간을 준다 (events.js wallAge)
   refreshSlots(ns); applyLocks(ns); // v440: 첫 화면부터 일정 칸이 보이게 (하던 일의 칸도)
   return ns;
 }

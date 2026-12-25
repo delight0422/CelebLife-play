@@ -1282,9 +1282,12 @@ E({
 });
 
 // ════════ 인생의 끝 ════════
+// v441: 마흔이 넘은 자녀로 이어 하면 첫 달에 '마지막 결정'으로 끝났다 → 이어받은 때부터 WALL_HEIR년은 기다린다 (s.wallA — family.js continueAs)
+const WALL_AGE = 40, WALL_HEIR = 10;
+function wallAge(s) { return Math.max(WALL_AGE, s.wallA || 0); }
 E({
   id: 'reality_wall', fixed: true, cat: '인생', title: '현실의 벽',
-  cond: s => age(s) >= 30 && age(s) < 40 && s.t % 12 === 0 && !s.everSuccess,
+  cond: s => age(s) >= 30 && age(s) < wallAge(s) && s.t % 12 === 0 && !s.everSuccess,
   text: s => `${age(s)}세. 아직 업계에서 이렇다 할 성과가 없다. 번 돈 ${fmtWon(s.earned)}, 팬 ${fmtFans(totalFans(s))}.\n\n주변에서는 이제 현실을 보라고 한다. 꿈을 접으면 남은 인생은 기획사 매니저로 일하며 살게 된다.`,
   ch: () => [
     { t: '그래도 계속 도전한다', f: s => '그래도 한 번 더 해 보기로 했다.' + fx(s, { stress: 8 }) },
@@ -1293,9 +1296,9 @@ E({
 });
 E({
   id: 'last_wall', fixed: true, cat: '인생', title: '마지막 결정',
-  cond: s => age(s) >= 40 && !s.everSuccess,
-  text: () => '마흔이 됐다. 오디션도, 작품도, 무대도 이제는 나를 기다려 주지 않는다.',
-  ch: () => [{ t: '꿈을 접는다', f: s => { endLife(s, 'fail', '마흔이 되도록 기회가 오지 않았다.'); return ''; } }],
+  cond: s => age(s) >= wallAge(s) && !s.everSuccess,
+  text: s => `${wallAge(s) === WALL_AGE ? '마흔이' : `${age(s)}세가`} 됐다. 오디션도, 작품도, 무대도 이제는 나를 기다려 주지 않는다.`,
+  ch: () => [{ t: '꿈을 접는다', f: s => { endLife(s, 'fail', `${wallAge(s) === WALL_AGE ? '마흔이' : `${age(s)}세가`} 되도록 기회가 오지 않았다.`); return ''; } }],
 });
 // 빚더미에서 빌리기: 빌린 돈으로 빚을 먼저 갚는다. 빚이 3,000만 원을 넘긴 채여도 1년은 다시 독촉받지 않는다
 function bankruptPay(s, x) { const v = Math.min(s.debt, Math.max(0, s.money)); if (v > 0) { addMoney(s, -v, '빚 갚기'); s.debt -= v; } s.debtM = 0; const add = v > 0 ? ` 빌린 돈으로 빚 ${josa(fmtWon(v), '을를')} 먼저 갚았다.` : ''; return x.replace(/( \([^()]*\))?$/, m => add + m); }

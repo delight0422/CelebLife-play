@@ -449,7 +449,7 @@ const SIB_LEND_AFF = 40, SIB_LEND_HURT = 12, FRIEND_LEND_HURT = 10;
 function sibs(s) { return people(s, p => p.rel === '형제자매'); }
 function sibCount(s) { return sibs(s).length; }
 // 돈을 빌릴 수 있는 형제자매는 스무 살 이상만 (v116 버그 10: 16세 동생에게 1,500만 원을 빌릴 수 있었다)
-function bestSib(s) { return sibs(s).filter(x => pAge(s, x) >= 20).sort((a, b) => b.aff - a.aff)[0] || null; }
+function bestSib(s) { const w = x => milFam(x) && milSt(s, x) === 1 ? 1 : 0; /* v441: 군 복무 중이면 뒤로 */ return sibs(s).filter(x => pAge(s, x) >= 20).sort((a, b) => w(a) - w(b) || b.aff - a.aff)[0] || null; }
 function sibLendAmt(s) { const w = s.wealth || 3; return (w >= 9 ? 3000 : w >= 7 ? 1500 : w >= 4 ? 500 : 200) * 1e4 * (sibCount(s) >= 2 ? 1.5 : 1); }
 function sibLoanPay(v) { return Math.max(20e4, Math.round(v * 0.05 / 1e4) * 1e4); }
 // 빌릴 수 없는 까닭 (빌릴 수 있으면 빈 글자). b: 빌려줄 형제 (없으면 가장 가까운 형제)
@@ -458,6 +458,7 @@ function sibLendWhy(s, b) {
   if (!b) return '돈을 빌릴 만한 형제자매가 없다';
   if (pAge(s, b) < 20) return b.by > me(s).by ? '아직 어린 동생이다' : '아직 스무 살이 안 됐다';
   if (age(s) < 19) return '성인이 된 뒤에';
+  if (milFam(b) && milSt(s, b) === 1) return '군 복무 중이다'; // v441
   if (s.sibLoan) return '지난번에 빌린 돈을 아직 갚는 중이다';
   if (s.cd.sibLoan > s.t) return '얼마 전에 다 갚았다';
   if (s.money >= 1000e4 && s.debt <= 0) return '돈이 넉넉할 때는 빌릴 수 없다';

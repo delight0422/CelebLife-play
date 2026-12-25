@@ -9,7 +9,7 @@ if (typeof SP_PAY !== 'undefined') SP_PAY['전 교사'] = 0;
 // ── 자리에 앉을 수 있나 ──
 // 아는 사람이 아니거나, 세계의 일을 할 수 있는 아는 사람 (npc.js wJobRealOk — 살아 있고 플레이어 회사 · 직장 팀 · 채널이 없다). 밴드 멤버 · 아직 풀에 있는 친구는 아니다. 플레이어도 아니다 (따로 다룬다)
 let TC_HR = null; // 이제 플레이어가 될 자녀 (family.js continueAs가 도는 동안 — 비는 자리에 뽑히지 않게. v440: 학교에서 일하던 자녀는 하던 자리 그대로 — 부모가 떠난 교장 · 교감 · 학과장 · 담임 · 정교사 자리에 말없이 오르지 않는다)
-function tcPp(s, id) { if (id === s.me || id === TC_HR) return false; const x = s.people[id]; return !x || wJobRealOk(x) && x.rel !== '멤버' && !x.kp; }
+function tcPp(s, id) { if (id === s.me || id === TC_HR) return false; const x = s.people[id]; return !x || wJobRealOk(x) && x.rel !== '멤버' && !x.kp && !milNo(s, x) /* v441: 군대를 마치지 않은 아들 · 남자 형제 (family.js) */; }
 function npFam(s, id) { const x = id !== s.me && s.people[id]; return !!x && !x.hidden && NP_FAM.includes(x.rel); }
 // 후보 표의 이름 옆: 가족은 사이, 친한 사람 (nepo.js NP.af) · 아는 사람
 function tcKnW(s, id) { const x = id !== s.me && s.people[id]; return !x || x.hidden || x.rel === '업계' && (x.aff || 0) < NP.af[0] ? '' : npFam(s, id) ? x.rel : (x.aff || 0) >= NP.af[0] ? '가까운 사람' : '아는 사람'; }
