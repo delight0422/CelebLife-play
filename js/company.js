@@ -3529,7 +3529,7 @@ const CO_VAV = [[2, 'Live2D 아바타', 300e4], [3, '고급 Live2D 아바타', 8
 const CO_V3D = { cost: 3000e4 }, CO_VGOODS = 300e4, CO_VLIVE = { cost: 2e8, min: 30e4 }, CO_VSAT = 300e4;
 function coVAppeal(s, t, x) {
   // v205: 춤도 조금 본다 (가산점, 없어도 손해는 없다: 춤 60이면 +2.4)
-  const C = VI_CORP, sk = lv(x, 'variety') * 0.6 + Math.max(lv(x, 'vocal'), lv(x, 'game'), lv(x, 'acting')) * 0.4 + lv(x, 'dance') * 0.04;
+  const C = VI_CORP, sk = talkLv(x) /* v459 */ * 0.6 + Math.max(lv(x, 'vocal'), lv(x, 'game'), lv(x, 'acting')) * 0.4 + lv(x, 'dance') * 0.04;
   // 운: 기수마다(g.mo, 같이 뜨거나 같이 묻힌다) · 멤버마다(x.co.luck) 다르다
   const g = coGroup(s, x.co.gid);
   return sk * 0.8 + C.edit + Math.min(3, x.co.av || 2) * C.av + coTier(t, 'vidol') * C.tier + (x.co.d3 ? C.d3 : 0) + (x.tal.star - 50) * 0.3 + (g ? g.mo * 0.75 + U.clamp(g.tw0 || 0, 0, CO_SQ_MAX) / 8 : 0) + (x.co.luck || 0);

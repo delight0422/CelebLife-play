@@ -192,7 +192,7 @@ function tuBookDone(s, t) {
 }
 function tuTalk(s, t) {
   t.cd.talk = s.t + 3;
-  const good = U.chance(U.sig((tuScore(s, t) + lv(me(s), 'variety') * 0.2 - 42) / 6));
+  const good = U.chance(U.sig((tuScore(s, t) + (lv(me(s), 'variety') + lv(me(s), 'pers')) /* v459 */ * 0.1 - 42) / 6));
   const add = Math.round(t.stu * (good ? 0.08 : 0.02) + (good ? 20 : 5));
   t.stu = tuAdd(s, t, add); if (good) t.pts += 0.5;
   addStress(s, 4);
@@ -204,7 +204,7 @@ function tuTalk(s, t) {
 }
 function tuVid(s, t) {
   t.cd.vid = s.t + 3;
-  const p = me(s), sc = tuScore(s, t) * 0.6 + lv(p, 'variety') * 0.4 + (p.tal.star - 50) * 0.2;
+  const p = me(s), sc = tuScore(s, t) * 0.6 + (lv(p, 'variety') + lv(p, 'pers')) /* v459 */ * 0.2 + (p.tal.star - 50) * 0.2;
   const good = U.chance(U.sig((sc - 30) / 6)), big = good && U.chance(0.12);
   const add = Math.round(t.stu * (big ? 0.15 : good ? 0.04 : 0.01) + (good ? 10 : 2));
   t.stu = tuAdd(s, t, add); if (big) t.pts += 1;
@@ -297,7 +297,7 @@ E({
   id: 'tu_tv', cat: '섭외', title: '예능 섭외', tag: 'career',
   cond: s => tuOn(s) && !s.army,
   init(s, d) { d.sh = genShow(s, trackOn(s, 'variety') ? s.tracks.variety.tier : 0, false); },
-  text: (s, d) => `유명 강사로 이름이 알려지자 ${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 게스트 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') + '레벨' : '못 함'}`,
+  text: (s, d) => `유명 강사로 이름이 알려지자 ${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 게스트 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · ${talkT(me(s))}`,
   ch: (s, d) => [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
 });
 // 몇 달짜리 고정 프로그램 (연애 프로그램 · 공부 예능 · 토크쇼)

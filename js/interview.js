@@ -17,7 +17,7 @@ const ITV_K = {
 function itvP(s, k) {
   const T = me(s).tal, c = (a, b, x) => U.clamp(a + b * Math.pow(U.clamp(x, 0, 100) / 100, 1.6), 0.05, 0.95);
   if (k === 's') return c(0.3, 0.6, T.express * 0.6 + T.verbal * 0.4);
-  if (k === 'w') return c(0.15, 0.75, T.humor * 0.7 + (has(me(s), 'variety') ? lv(me(s), 'variety') : 10) * 0.3);
+  if (k === 'w') return c(0.15, 0.75, (has(me(s), 'pers') ? lv(me(s), 'pers') : 10) * 0.7 + T.humor * 0.3); // v459: 화술 70% + 유머 감각 30%
   if (k === 'h') return c(0.6, 0.35, T.grit * 0.5 + T.insight * 0.5);
   return c(0.15, 0.7, T.insight * 0.4 + T.verbal * 0.3 + (s.fame || 0) * 0.3);
 }

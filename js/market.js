@@ -1193,7 +1193,8 @@ function mktFillF(s, f, y) {
     nm.add(n.n);
   }
 }
-function mktESk(s, n) { return (n.pi && mktVLv(s, n.pi[0], 'variety')) || n.sk || 35; }
+// v459: 예능인의 실력도 플레이어의 출연 점수와 같은 비율 (눈금은 예전 그대로 — 예능과 화술이 같으면 그 레벨)
+function mktESk(s, n) { const v = n.pi && mktVLv(s, n.pi[0], 'variety'); return v ? (v * TALK_W.v + mktVLv(s, n.pi[0], 'pers') * TALK_W.sh) / (TALK_W.v + TALK_W.sh) : n.sk || 35; }
 // 고정을 k명 고른다 (인기가 높을수록 · 한 사람은 per개까지 · no에 있는 사람은 빼고)
 function mktECast(s, mk, k, no) {
   const cnt = {}, out = [];

@@ -5428,7 +5428,7 @@ E({
   id: 'tv_audres', cat: '오디션 프로그램', title: '오디션 프로그램 결과', tag: 'career',
   init(s, d) {
     const p = me(s);
-    const sc = soloScore(s, d.type) + lv(p, 'variety') * 0.1 + (p.tal.star - 50) * 0.1 + pm(s, 'audition', 0) + U.normal(0, 6);
+    const sc = soloScore(s, d.type) + lv(p, 'pers') /* v459: 예능 → 화술 */ * 0.1 + (p.tal.star - 50) * 0.1 + pm(s, 'audition', 0) + U.normal(0, 6);
     d.res = sc >= 42 ? '우승' : sc >= 35 ? 'TOP 3' : sc >= 28 ? 'TOP 10' : sc >= 20 ? '중간 탈락' : '첫 회 탈락';
     d.fans = Math.round({ '우승': 250000, 'TOP 3': 120000, 'TOP 10': 40000, '중간 탈락': 6000, '첫 회 탈락': 400 }[d.res] * popSpeed(s));
     s.fans.kr += d.fans;
@@ -5478,7 +5478,7 @@ E({
   id: 'mask_res', cat: '지원', title: s => '가면을 벗는 순간', tag: 'career',
   init(s, d) {
     const p = me(s);
-    const sc = lv(p, 'vocal') * 0.8 + lv(p, 'variety') * 0.1 + U.normal(0, 6);
+    const sc = lv(p, 'vocal') * 0.8 + lv(p, 'pers') /* v459: 예능 → 화술 */ * 0.1 + U.normal(0, 6);
     d.round = sc >= 52 ? 5 : sc >= 44 ? 4 : sc >= 36 ? 3 : sc >= 28 ? 2 : 1;
     // 노래로 알려진 사람이 아닐수록 정체가 공개될 때 더 놀란다
     const singer = ['idol', 'solo', 'band'].some(id => trackOn(s, id));

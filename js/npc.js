@@ -2999,7 +2999,7 @@ function vrEnsure(s) {
 }
 function vrMine(s, ag, k) { return (s.flags.viGen || {})[ag.id] === k || ((s.w.vmy || {})[ag.id] || []).includes(k); }
 function vrL(s, ag) { return ((s.w.vr || {})[ag.id] || []).map(id => s.w.P[id]).filter(Boolean); }
-function vrSk(r) { const v = k => r.sk && r.sk[k] ? r.sk[k][0] : 0; return v('variety') * 0.65 + v('vocal') * 0.35; }
+function vrSk(r) { const v = k => r.sk && r.sk[k] ? r.sk[k][0] : 0; return talkMix(v('variety'), v('pers')) /* v459 */ * 0.65 + v('vocal') * 0.35; }
 function vrAdd(s, ag, r, gen, y) {
   delete r.st; delete r.ly;
   Object.assign(r, { va: ag.id, vg: gen, vy: y, vn: vtRpName(r.g) });

@@ -591,7 +591,7 @@ Object.assign(CAREER_SHORT, { actor: '배우', variety: '예능인', youtube: '�
 // v95: 예능(강함)과 외모 가산점. 외모는 깎이지 않고, 50보다 낮을수록 가산점이 커진다 (40은 +1, 30은 +3, 20은 +6, 10 이하는 +10)
 // 방송사 공채로 시작하거나, 게스트로 이름을 알려 고정 자리를 얻는다
 function varLookB(v) { return v >= 50 ? 0 : 10 * Math.pow(Math.min(40, 50 - v) / 40, 1.7); }
-function varScore(s, p = me(s)) { return lv(p, 'variety') * 0.85 + varLookB(p.tal.looks); }
+function varScore(s, p = me(s)) { return lv(p, 'variety') * TALK_W.v + lv(p, 'pers') * TALK_W.sh + varLookB(p.tal.looks); } // v459: 예능 0.85 → 예능 0.8 + 화술 0.05
 // 예능 종류마다 더 보는 것 (v96): 재능은 fitB, 여행 예능의 체력은 타고난 건강 (건강함 66 · 보통 50 · 약한 편 30으로 친다)
 const HEALTH_V = { strong: 66, normal: 50, weak: 30 };
 function showFit(s, g) { const L = SHOW_FIT[g]; if (!L) return 0; return L[0] === 'health' ? ((HEALTH_V[s.health] || 50) - 50) * 0.2 : fitB(me(s), L); }
@@ -785,8 +785,8 @@ E({
   auto: (s, d) => d.sh.fixed ? -1 : 0, autoQuiet: true,
   cond: s => trackOn(s, 'variety'),
   init(s, d) { const t = s.tracks.variety; d.sh = genShow(s, t.tier, ((t.tier >= 1 && U.chance(0.5)) || t.tier >= 3) && t.shows.length < 3); },
-  text: (s, d) => `${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 ${d.sh.fixed ? '고정 멤버' : '게스트'} 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${lvi(me(s), 'variety')}레벨`,
-  html: (s, d) => d.sh.fixed ? varFixBox(s, d.sh, `요즘 예능 유행 '${s.trendTV.show}' · 예능 ${lvi(me(s), 'variety')}레벨`) : '',
+  text: (s, d) => `${d.sh.bc} 「${d.sh.title}」(${d.sh.genre})에서 ${d.sh.fixed ? '고정 멤버' : '게스트'} 섭외가 들어왔다.\n\n요즘 예능 유행 '${s.trendTV.show}' · ${talkT(me(s))}`,
+  html: (s, d) => d.sh.fixed ? varFixBox(s, d.sh, `요즘 예능 유행 '${s.trendTV.show}' · ${talkT(me(s))}`) : '',
   ch: (s, d) => d.sh.fixed
     ? [Object.assign(showChoice(s, d.sh), { t: '📌 고정 멤버로 합류한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 고정 멤버 섭외를 거절했다.` }]
     : [Object.assign(showChoice(s, d.sh), { t: '출연한다' }), { t: '거절한다', no: 1, f: () => `「${d.sh.title}」 섭외를 거절했다.` }],
@@ -804,7 +804,7 @@ ACT_APPLY.push({
 E({
   id: 'var_guest', cat: '지원', title: '예능 출연 신청', tag: 'career',
   init(s, d) { const tier = trackOn(s, 'variety') ? s.tracks.variety.tier : 0; d.ss = []; for (let i = 0; i < 3; i++) d.ss.push(genShow(s, tier, false, d.ss.map(x => x.eid).filter(Boolean))); },
-  text: s => `게스트를 찾는 예능들이다. 하나에 나갈 수 있다.\n\n요즘 예능 유행 '${s.trendTV.show}' · 예능 ${has(me(s), 'variety') ? lvi(me(s), 'variety') + '레벨' : '못 함'}`,
+  text: s => `게스트를 찾는 예능들이다. 하나에 나갈 수 있다.\n\n요즘 예능 유행 '${s.trendTV.show}' · ${talkT(me(s))}`,
   ch: (s, d) => d.ss.map(sh => showChoice(s, sh)).concat([{ t: '그만둔다', no: 1, f: () => '이번엔 신청하지 않았다.' }]),
 });
 // 게스트로 몇 번 재밌게 나오면 고정 자리 제안이 온다 (예능인이 아니면 이때 예능인이 된다)
@@ -838,7 +838,7 @@ const YT_SK = Object.fromEntries(Object.entries(YT_FIT).map(([c, L]) => { const 
 function ytPersW(ks) { return ks[0] === 'variety' ? 1.1 : ks[1] === 'variety' ? 0.5 : 0; }
 // 컨셉 고르기 목록: 그 분야로 했을 때 채널 점수(내 예능 · 편집 · 분야 특기와 재능)가 높은 것부터 보여 준다
 //   v322: p0 — 다른 사람 (세계 사람이 채널을 열 때 가장 잘할 분야 — npc.js wCrSc)
-function ytCatAvg(s, c, p0) { const p = p0 || me(s), F = YT_FIT[c] || ['variety'], w = F.length > 1 ? JM_ : JS_; return jobMix([[lv(p, 'variety'), JS_], [lv(p, 'edit'), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [lv(p, k), w]))) + F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0); }
+function ytCatAvg(s, c, p0) { const p = p0 || me(s), F = YT_FIT[c] || ['variety'], w = F.length > 1 ? JM_ : JS_; return jobMix([[talkLv(p), JS_], [lv(p, 'edit'), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [talkK(p, k), w]))) + F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0); }
 function ytCatSort(s, cats) { return cats.map((c, i) => [c, ytCatAvg(s, c), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]); }
 function ytCatH(s, c) { const p = me(s); return (YT_FIT[c] || ['variety']).map(k => TALENT_BY[k] ? TALENT_BY[k].n : `${SKILLS[k].n} ${has(p, k) ? lvi(p, k) + '레벨' : '못 함'}`).join(' · '); }
 const VT_AV = [null, { n: '무료 툴로 만든 아바타', c: 0, m: 1, q: 1 }, { n: 'Live2D 아바타', c: 300e4, m: 3, q: 2 }, { n: '고급 Live2D 아바타', c: 800e4, m: 4, q: 3 }, { n: '3D 모델', c: 1600e4, m: 5, q: 4 }, { n: '직접 그린 Live2D 아바타', c: 0, m: 4, q: 2, art: 50 }, { n: '직접 그린 고급 아바타', c: 0, m: 5, q: 3, art: 75 }];
@@ -849,7 +849,7 @@ function ytEditQ(s, t) { return Math.max(lv(me(s), 'edit'), t.editor ? 60 : 0, t
 // 채널 특기: 예능(강함) · 영상 편집(보통)에 분야의 특기를 섞는다 (v96: 하나면 강함, 둘이면 각각 보통). 영상 편집은 편집자 · MCN 편집팀 실력까지
 function ytSkMix(s, t) {
   const p = me(s), F = YT_FIT[t.cat] || ['variety'], w = F.length > 1 ? JM_ : JS_;
-  return jobMix([[lv(p, 'variety'), JS_], [ytEditQ(s, t), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [k === 'edit' ? ytEditQ(s, t) : lv(p, k), w])));
+  return jobMix([[talkLv(p), JS_], [ytEditQ(s, t), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [k === 'edit' ? ytEditQ(s, t) : talkK(p, k), w]))); // v459: 예능의 자리는 예능 0.8 + 화술 0.2 (person.js talkLv)
 }
 // 분야가 보는 재능 (ASMR 목소리 · 음감, 리뷰 통찰력): 하나면 강함, 둘이면 각각 보통 가산점
 function ytFitTal(s, t) { const p = me(s), F = YT_FIT[t.cat] || []; return F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0); }
@@ -996,8 +996,8 @@ VT_AV.forEach((av, i) => { if (!av) return; JOB_APPLY.push({
 // 회사 오디션: 아직 채널이 없거나, 개인세로 활동 중인 버튜버만 낼 수 있다 (회사 소속 버튜버는 못 낸다. 템퍼링으로 퇴출되면 버튜버 지원은 모두 사라진다)
 // 개인세 버튜버가 붙으면 회사가 만든 새 아바타로 다시 데뷔하고, 지금 채널 구독자 일부가 따라온다. 구독자가 많을수록 붙기 쉽다
 function vtSolo(s) { const t = s.tracks.youtube; return t.st === 'active' && t.mode === 'vt' && !t.corp; }
-// v207: 버츄얼 아이돌은 예능이 중요하다 (방송 실력 75% + 예능 25%). 회사 특징 (CO_FOCUS.vtuber)
-function vtAudP(s, ag) { const t = s.tracks.youtube; return audP(coFocus(s, 'vtuber', ag.con, vtScore(s) * 0.75 + lv(me(s), 'variety') * 0.25) + pm(s, 'audition', 0) + (vtSolo(s) ? Math.log10(1 + t.subs / 1000) * 4 : 0), ag.thr); }
+// v207: 버츄얼 아이돌은 예능이 중요하다 (방송 실력 75% + 예능 20% + 화술 5% — v459 talkLv). 회사 특징 (CO_FOCUS.vtuber)
+function vtAudP(s, ag) { const t = s.tracks.youtube; return audP(coFocus(s, 'vtuber', ag.con, vtScore(s) * 0.75 + talkLv(me(s)) * 0.25) + pm(s, 'audition', 0) + (vtSolo(s) ? Math.log10(1 + t.subs / 1000) * 4 : 0), ag.thr); }
 // 회사 소속 버튜버(버츄얼 아이돌)의 오디션·계약·활동은 js/vidol.js
 const VT_CARRY = 0.3, VT_TAMPER_CATCH = 0.03;
 // 채널 컨셉 고르기 (라이브온 채널을 열 때 · 버튜버 아바타가 다 됐을 때 · 바꿀 때)

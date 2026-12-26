@@ -36,7 +36,7 @@ function viName(x) { return x.vi ? x.vi.given : x.name; }
 //   v99의 '노래 · 랩 · 게임 중 가장 잘하는 것'은 되돌렸다 (게임은 게임 방송일 때 분야로 들어간다)
 function viSk(s, c) {
   const p = me(s), F = YT_FIT[c] || [], w = F.length > 1 ? JM_ : JS_;
-  return jobMix([[lv(p, 'variety'), JS_], [Math.max(lv(p, 'vocal'), lv(p, 'rap')), JS_]].concat(F.filter(k => !TALENT_BY[k] && k !== 'edit').map(k => [lv(p, k), w])))
+  return jobMix([[talkLv(p) /* v459 */, JS_], [Math.max(lv(p, 'vocal'), lv(p, 'rap')), JS_]].concat(F.filter(k => !TALENT_BY[k] && k !== 'edit').map(k => [talkK(p, k), w])))
     + F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0) + talB(p.tal.voice, true) + talB(p.tal.grit, false)
     // v205: 춤도 조금 본다 (가산점, 없어도 손해는 없다: 춤 60이면 +2.4)
     + lv(p, 'dance') * 0.04;
@@ -67,7 +67,7 @@ function viMakeNpc(s, ag, gen, senior, x0, given0) {
   return x;
 }
 // 동기 · 선배의 방송 실력 (매력 ap의 특기 몫 — 예능 · 노래)
-function viNpcSk(x) { return lv(x, 'variety') * 0.65 + lv(x, 'vocal') * 0.35; }
+function viNpcSk(x) { return talkLv(x) /* v459 */ * 0.65 + lv(x, 'vocal') * 0.35; }
 function viMateMonth(s, x) {
   const v = x.vi, tg = viTarget(v.ap + (v.d3 ? VI_CORP.d3 : 0), (AG[v.ag] || {}).mkt === 'jp');
   if (v.subs < tg) v.subs += Math.round((tg - v.subs) * U.fl(0.02, 0.06) * 1.6 + U.int(3, 20));

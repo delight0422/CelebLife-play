@@ -213,7 +213,7 @@ function srPastLines(s, r, T, job) { // T: 끝난 활동을 찾는 함수 (지�
 //   관심 인물: 업계 활동은 n.fol (npc.js npcFollow), 그 밖의 사람은 s.w.fl [번호]. 합쳐서 SR_EY.fl까지 (라이벌 · 가까운 동료 · 데뷔 동기는 저절로 켜지고 치지 않는다). 데뷔하면 n.fol로 옮긴다 (srFlMonth)
 const SR_EY = { n: 6, fl: 30 };
 // 일마다 먼저 보이는 특기: 업계 활동 · 지망생의 꿈 (스태프 · 선생님 · 트레이너는 기록에 적힌 특기)
-const SR_FK = { idolg: ['vocal', 'rap', 'dance', 'variety'], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric'], band: ['vocal', 'guitar', 'bass', 'drum', 'keyboard', 'compose'], actor: ['acting'], variety: ['variety', 'pers'], vtuber: ['variety', 'vocal', 'game'], model: ['acting'], voice: ['acting'], webtoon: ['art', 'script'], webnovel: ['script'] };
+const SR_FK = { idolg: ['vocal', 'rap', 'dance', 'variety'], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric'], band: ['vocal', 'guitar', 'bass', 'drum', 'keyboard', 'compose'], actor: ['acting'], variety: ['variety', 'pers'], vtuber: ['variety', 'pers', 'vocal', 'game'], model: ['acting'], voice: ['acting'], webtoon: ['art', 'script'], webnovel: ['script'] };
 const SR_DK = { idol: ['vocal', 'rap', 'dance'], band: ['vocal', 'guitar', 'bass', 'drum', 'keyboard'], vt: ['variety', 'vocal'], act: ['acting', 'variety'], mdl: ['acting'], dnc: ['dance'], cmp: ['compose', 'lyric', 'piano'], brd: ['variety', 'direct', 'edit'], drw: ['art', 'script'], bsn: ['biz', 'pers'], lng: ['en', 'jp'] };
 
 // 세계 · 풀의 기록을 사람 꼴로 (번호가 같아서 나중에 진짜 만나도 같은 범위 · 같은 별이 나온다). 만난 사람은 그 사람 그대로, 특기 기록이 없으면 null
@@ -228,8 +228,8 @@ function srJobKs(s, id) {
     if (r.sck) [teachSk(r.sck), 'edu'].forEach(add);
     if (r.sj && MS_J[r.sj]) [MS_J[r.sj].k, MS_J[r.sj].k2].forEach(add);
     if (r.ps) add(r.ps[2]);
-    if (r.va) ['variety', 'vocal'].forEach(add);
-    if (r.yc) ['variety', 'edit'].forEach(add);
+    if (r.va) ['variety', 'pers', 'vocal'].forEach(add);
+    if (r.yc) ['variety', 'pers', 'edit'].forEach(add);
     if (r.ik) [r.ik, 'edu'].forEach(add); // 학원 강사가 가르치는 특기
   }
   if (r && L.pool) (SR_DK[r.k] || []).forEach(add);

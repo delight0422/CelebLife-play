@@ -82,10 +82,10 @@ function learnedSkills(p) { return SKILL_IDS.filter(k => has(p, k)); }
 //   warn 달부터 특기 창에 남은 달을 보여 주고, gone 달이 되면 소식과 함께 사라진다
 const SK_FREE = ['study', 'en', 'jp'], SK_LOSE = { warn: 24, gone: 36 };
 const SK_JOB = {
-  idol: (s, t) => ['vocal', 'rap', 'dance', 'variety', t.part], band: (s, t) => ['vocal', 'compose', 'lyric', t.b && t.b.my], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric', 'variety'], player: (s, t) => [t.inst, 'compose'], dancer: ['dance'],
-  actor: ['acting', 'variety'], model: ['acting'], voice: ['acting'], variety: ['variety', 'acting'], youtube: (s, t) => ['edit', 'variety'].concat(YT_SK[t.cat] || []), vidol: (s, t) => ['variety', 'vocal', 'rap', 'dance'].concat(YT_SK[t.cat] || []),
+  idol: (s, t) => ['vocal', 'rap', 'dance', 'variety', t.part], band: (s, t) => ['vocal', 'compose', 'lyric', t.b && t.b.my], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric', 'variety', 'pers'], player: (s, t) => [t.inst, 'compose'], dancer: ['dance'],
+  actor: ['acting', 'variety', 'pers'], model: ['acting'], voice: ['acting'], variety: ['variety', 'pers', 'acting'], youtube: (s, t) => ['edit', 'variety', 'pers'].concat(YT_SK[t.cat] || []), vidol: (s, t) => ['variety', 'pers', 'vocal', 'rap', 'dance'].concat(YT_SK[t.cat] || []),
   composer: ['compose', 'lyric', 'piano', 'keyboard', 'guitar'], lyricist: ['lyric', 'compose'], producer: (s, t) => ['compose', 'lyric', 'scout', 'vocal', 'rap', 'piano', 'keyboard', 'guitar'].concat(t.mode === 'in' ? ['pers'] : []), anr: ['scout', 'compose', 'lyric'],
-  trainer: (s, t) => ['edu', 'scout', teachSk(t.k || 'vocal')], acttrainer: ['edu', 'scout', 'acting'], marketer: ['biz', 'script', 'scout'], headhunter: ['scout', 'pers', 'biz'], prof: (s, t) => ['edu'].concat((PF_DEPTS[t.dept] || { sk: [] }).sk), tutor: ['edu', 'script', 'variety'], schown: ['biz', 'edu', 'pers'], teacher: (s, t) => ['edu'].concat(t.r && t.r.sck ? [teachSk(t.r.sck)] : []),
+  trainer: (s, t) => ['edu', 'scout', teachSk(t.k || 'vocal')], acttrainer: ['edu', 'scout', 'acting'], marketer: ['biz', 'script', 'scout'], headhunter: ['scout', 'pers', 'biz'], prof: (s, t) => ['edu'].concat((PF_DEPTS[t.dept] || { sk: [] }).sk), tutor: ['edu', 'script', 'variety', 'pers'], schown: ['biz', 'edu', 'pers'], teacher: (s, t) => ['edu'].concat(t.r && t.r.sck ? [teachSk(t.r.sck)] : []),
   editor: ['edit', 'direct'], director: ['direct', 'script', 'edit', 'edu'], writer: ['script', 'direct'], translator: SK_FREE, adir: ['direct', 'art'], animator: ['art', 'direct'], illust: ['art', 'direct', 'biz'], webtoon: ['art', 'script', 'direct'], webnovel: ['script', 'direct'], agency: (s, t) => ['biz', 'pers', 'scout'].concat(...coFields(t).map(f => SK_CO[f] ? SK_CO[f]() : [])),
 };
 // 대표가 지원자 · 곡 · 대본을 직접 볼 때 (company.js coViewer — 스카우트와 그 분야 특기) · 연습생을 직접 가르칠 때 쓰는 특기 (회사 분야마다)
@@ -231,6 +231,14 @@ function practice(s, p, k, base = 1, mult = 1) {
 }
 // 일하면서 특기를 쓴 것 (연습만큼은 아니지만 실력이 떨어지지 않게 된다)
 function useSkill(s, p, k, amt = 0.3) { if (has(p, k)) { p.sk[k].last = s.t; if (amt) practice(s, p, k, amt); } }
+// v459: 화술이 드는 곳 — 방송에서 말하는 실력: 예능 0.8 + 화술 0.2 (스트리머 · 버츄얼 아이돌의 방송 실력에서 예능의 자리). 예능 출연 점수는 예능 0.8 + 화술 0.05 (video.js varScore)
+//   사용자 (2026-12-26): 예능 출연 "예능 0.8+화술 0.05" · 스트리머 "예능을 일정 부분만 화술로 대체 (8:2)" · 솔로 오디션 · 경연 "전부 화술로" · 강사 "화술 반/예능 반" · 인터뷰 "화술 70%+유머감각 30%" · 버츄얼 아이돌 전부. 아이돌은 그대로
+const TALK_W = { v: 0.8, p: 0.2, sh: 0.05 };
+function talkMix(v, p) { return v * TALK_W.v + p * TALK_W.p; }
+function talkLv(p) { return talkMix(lv(p, 'variety'), lv(p, 'pers')); }
+function talkK(p, k) { return k === 'variety' ? talkLv(p) : lv(p, k); }
+// 「예능 30레벨 · 화술 12레벨」 (못 하면 '못 함')
+function talkT(p) { return ['variety', 'pers'].map(k => `${SKILLS[k].n} ${has(p, k) ? lvi(p, k) + '레벨' : '못 함'}`).join(' · '); }
 // v458: 화술 — 예능을 배우거나 방송 일 (예능인 · 스트리머 · 버츄얼 아이돌 · 강사)을 하면 작게 함께 오른다: 예능 (강사는 교육)의 연습량 × PERS_W. 없던 사람은 1레벨로 생긴다
 //   사용자 (2026-12-26): "예능 트레이너가 트레이닝시킬 때 화술도 작게 같이 오르도록" · 방송 일을 하면서 · 방송 쪽 학교 · 대학 · 어린 시절 사건
 const PERS_W = 0.25;
