@@ -482,10 +482,11 @@ E({
   ch(s) {
     if (hsNew(s)) {
       if (meSchLate(s)) return [{ t: '일반고에 간다', f: s => { s.edu.hs = '일반고'; return '집 근처 일반고에 가게 됐다.'; } }];
-      return [
-        { t: '지원서를 쓴다', h: '왼쪽 「🏫 고등학교 지원서」에서 학교와 학과를 고른다', f: s => { const a = meSchStart(s); return a.P.length ? `지원서를 쓰기 시작했다. 갈 만한 곳 두 곳을 먼저 적어 두었다 (${a.P.map(x => s.w.S[x[0]].n + ' ' + SCH_D[x[1]].d.n).join(' · ')}). 11월 입시 전까지 바꿀 수 있다.` : '지원서를 쓰기 시작했다. 아직 실기로 지원할 만한 학과가 없다. 11월 입시 전까지 고를 수 있다.'; } },
-        { t: '일반고에 간다', f: s => { s.edu.hs = '일반고'; return '집 근처 일반고에 가기로 했다.'; } },
-      ];
+      const pm = pdgMyPl(s), po = () => { if (pm) pdgMyDrop(s); }; // v457: 영재로 입학을 약속한 학교 (다른 길을 고르면 약속은 없어진다)
+      return (pm ? [{ t: `약속한 ${pm[0].n} ${pm[1].n}에 간다`, h: `입학시험 없이 들어간다${SCH_TY[pm[0].ty].fee ? ' · 전액 장학금' : ''}`, f: s => { pdgMyApp(s); return `약속대로 ${pm[0].n} ${pm[1].n}에 지원서를 냈다. 11월에 입학이 정해진다.`; } }] : []).concat([
+        { t: '지원서를 쓴다', h: '왼쪽 「🏫 고등학교 지원서」에서 학교와 학과를 고른다', f: s => { po(); const a = meSchStart(s); return a.P.length ? `지원서를 쓰기 시작했다. 갈 만한 곳 두 곳을 먼저 적어 두었다 (${a.P.map(x => s.w.S[x[0]].n + ' ' + SCH_D[x[1]].d.n).join(' · ')}). 11월 입시 전까지 바꿀 수 있다.` : '지원서를 쓰기 시작했다. 아직 실기로 지원할 만한 학과가 없다. 11월 입시 전까지 고를 수 있다.'; } },
+        { t: '일반고에 간다', f: s => { po(); s.edu.hs = '일반고'; return '집 근처 일반고에 가기로 했다.'; } },
+      ]);
     }
     const best = ks => Math.max(...ks.map(k => stageLv(s, k)));
     const o = [

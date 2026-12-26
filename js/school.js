@@ -454,7 +454,7 @@ function schAdmit(s, K, ye, first) {
   const pW = pdgAdmit(s, K, ye, cap, dq), pI = new Set(pW.map(e => e.r)); // v456: 입학을 약속한 영재 (prodigy.js)
   for (const r of K) { if (pI.has(r)) continue; const D = schWish(s, r, st); if (D.length) L.push({ r, O: schOpts(s, r, D, dq, ye), rc: U.fl(0.5, 1.5) }); }
   const mE = meSchEntry(s, ye); // v308: 그해 지원서를 낸 주인공
-  if (mE) L.push(mE);
+  if (mE && !pdgMyIn(s, mE, cap, dq, pW)) L.push(mE); // v457: 입학을 약속한 플레이어 (prodigy.js)
   let A = null;
   if (first) for (let n = 0; n < 2; n++) A = schAdOf(s, schRound(L, A, cap, dq), ye - 1);
   else {
@@ -1286,7 +1286,7 @@ function meSchStart(s) { s.edu.app = { ye: calY(s) + 1, P: meSchAuto(s) }; retur
 // 올해 입시가 이미 끝났다 (hs_choice가 다른 창에 밀려 12월에 떴다)
 function meSchLate(s) { return !!(schOn(s) && s.w.ay != null && s.w.ay >= calY(s) && calM(s) >= 10); }
 // 지원서를 고칠 수 있다 (낸 뒤에도 입시 전까지는)
-function meSchOpen(s) { const a = s.edu && s.edu.app; return !!(a && a.r == null && schOn(s) && !(s.w.ay != null && s.w.ay >= a.ye - 1)); }
+function meSchOpen(s) { const a = s.edu && s.edu.app; return !!(a && !a.pl && a.r == null && schOn(s) && !(s.w.ay != null && s.w.ay >= a.ye - 1)); }
 // 지망 넣기 · 빼기: n 0 · 1지망. 같은 곳을 다시 누르면 뺀다. 다른 지망과 같은 학교면 그쪽을 비운다 (두 곳은 서로 다른 학교 — NPC와 같게)
 function meSchSet(s, sid, did, n) {
   const a = s.edu.app, P = [a.P[0] || null, a.P[1] || null];

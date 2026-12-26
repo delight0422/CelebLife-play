@@ -24,10 +24,11 @@ function pdgOf(s, id) { for (const r of pdgRecs(s, id)) if (r.prd) return r.prd;
 function pdgSet(s, id, p) { for (const r of pdgRecs(s, id)) r.prd = Object.assign({}, p); }
 // 겨루는 특기: 연주는 그 아이가 배우는 악기로 (없으면 피아노)
 function pdgIn(sk, pt) { return PDG_IN.includes(pt) ? pt : PDG_IN.find(k => sk && sk[k]) || 'piano'; }
-// 그해 태어난 한국 아이 모두 (풀 · 플레이어의 자녀): [번호, 재능, 연주 악기]
+// 그해 태어난 한국 아이 모두 (풀 · 플레이어의 자녀 · v457 플레이어): [번호, 재능, 연주 악기]
 function pdgKids(s, b) {
   const o = s.tp.L.filter(r => r.by === b && !r.m).map(r => [r.id, { tal: tpTalR(s, r) }, pdgIn(r.sk, r.pt)]), had = new Set(o.map(e => e[0]));
   for (const id in s.people) { const x = s.people[id]; if (x.rel === '자녀' && x.by === b && x.alive !== false && x.tal && !had.has(id)) o.push([id, x, pdgIn(x.sk, x.part)]); }
+  const m = me(s); if (m && m.by === b && m.tal && !m.prd) o.push([s.me, m, pdgIn(m.sk, m.part)]); // v457
   return o;
 }
 // 그해 태어난 아이 가운데 분야마다 1등 · 문턱. 한 아이가 두 분야에서 1등이면 더 높은 쪽 하나 (다른 분야는 비운다)
@@ -54,6 +55,7 @@ function pdgMonth(s) {
   }
   for (const e of P.L.filter(e => e[2] != null && e[2] <= s.t).sort((a, b) => a[2] - b[2])) {
     if (!pdgLive(s, e[0])) { P.L.splice(P.L.indexOf(e), 1); continue; }
+    if (e[0] === s.me) { if (pdgMyAskEv(s)) { e.length = 2; break; } continue; } // v457: 플레이어는 고른다 — 거절하면 다음 해에 다시
     if (pdgKnow(s, e[0])) { P.L.splice(P.L.indexOf(e), 1); break; } // 나갈 예능이 없는 달이면 다음 달에 다시
   }
 }
@@ -68,8 +70,8 @@ function pdgShow(s, id, p) {
   return A[Math.floor(seedRnd(idSeed(`${s.w.id}:pds:${id}:${s.t}`))() * A.length)];
 }
 // 세상에 알려진다: 기록 · 소식 한 줄 · 와글 글. 나갈 예능이 없으면 false
-function pdgKnow(s, id) {
-  const p = pdgOf(s, id), F = PDG_F[p.k], x = pdgRecs(s, id)[0], e = F.h === 't' ? pdgShow(s, id, p) : null; if (F.h === 't' && !e) return false;
+function pdgKnow(s, id, e0) { // e0: 플레이어가 나간 예능 (v457)
+  const p = pdgOf(s, id), F = PDG_F[p.k], x = pdgRecs(s, id)[0], e = F.h === 't' ? e0 || pdgShow(s, id, p) : null; if (F.h === 't' && !e) return false;
   const q = Object.assign({}, p, { ky: calY(s), h: F.h }); if (e) { q.s = e.n; q.b = e.bc; }
   pdgSet(s, id, q); pdgCastAdd(s, id); /* v455 */ pdgSchAdd(s, id); // v456
   const kid = x.rel === '자녀', nm = srNm(x), a = pdgAge(calY(s) - x.by), who = `${kid ? famCall(s, x) : a} ${nm}`, wt = e ? `${kid ? famCall(s, x) : `${a} ${pdgN(q)}`} ${nm}` : '';
@@ -236,7 +238,7 @@ function pdgCast(s) {
 // 세대교체 (npc.js npcCarry): 달 값을 옮긴다. 플레이어 회사와의 약속은 회사와 함께 끝난다
 function pdgCarry(w, L, D) {
   for (const r of L || []) if (r.pw) { if (r.pw[0] === 'me') delete r.pw; else r.pw[1] += D; }
-  const P = w && w.pd; if (P) { for (const e of P.L) if (e[2] != null) e[2] += D; for (const e of (P.C || []).concat(P.S || [])) e[1] += D; }
+  const P = w && w.pd; if (P) { delete P.me; for (const e of P.L) if (e[2] != null) e[2] += D; for (const e of (P.C || []).concat(P.S || [])) e[1] += D; }
 }
 // 영재를 알리는 첫 줄
 function pdgWho(p) { return p.h === 't' ? `${p.b} 「${p.s}」에 나온 아이다.` : `${PF.video.n}에서 화제가 된 ${PDG_F[p.k].n} 영상의 주인공이다.`; }
@@ -274,7 +276,7 @@ function pdgLive2(L) { return (L || []).filter(e => e.f || AG[e.id] && !AG[e.id]
 //   s.w.pd.S [[번호, 권할 달]]
 const PDG_S = { art: { ani: ['cm', 'an'] }, study: { fl: ['ef', 'jf'], com: ['fn'] } };
 const PDG_SR = { r0: 40, ent: 2, far: 0.7, min: 0.25 }, PDG_ENT = new Set(['idol', 'band', 'vt', 'act', 'mdl', 'dnc', 'cmp']);
-function pdgSchAdd(s, id) { const p = pdgOf(s, id), x = pdgRecs(s, id)[0]; if (p && PDG_S[p.k] && schOn(s) && x && x.rel !== '자녀') (s.w.pd.S = s.w.pd.S || []).push([id, s.t + 1]); }
+function pdgSchAdd(s, id) { const p = pdgOf(s, id), x = pdgRecs(s, id)[0]; if (p && id !== s.me && PDG_S[p.k] && schOn(s) && x && x.rel !== '자녀') (s.w.pd.S = s.w.pd.S || []).push([id, s.t + 1]); }
 // 입시에 쓰는 꼴의 기록 (풀에 없으면 만난 사람에서 — schpa.js schPRec)
 function pdgSchRec(s, id) { const r = pdgRec(s, id), x = s.people && s.people[id]; return r || (x && x.sk && x.tal ? schPRec(s, x) : null); }
 // 아직 권할 수 있는 아이: 살아 있고, 고등학교가 정해지지 않았고, 그 아이의 입시가 지나지 않았다
@@ -313,7 +315,7 @@ function pdgInv(s) {
 // 해마다 1월 (pdgMonth): 문을 닫거나 그 학과를 닫은 학교와의 약속을 지운다 (나중에 다시 열어도 돌아오지 않는다)
 function pdgPlChk(s, y) {
   if (!schOn(s)) return; const f = r => { const p = r.prd && r.prd.pl; if (!p || r.hs || y - r.by > 16) return; const sc = s.w.S[p[0]]; if (!sc || sc.cls || !schDpTk(sc, p[1])) { const z = Object.assign({}, r.prd); delete z.pl; pdgSet(s, r.id, z); } };
-  for (const r of s.tp.L) f(r); for (const id in s.people) f(s.people[id]);
+  for (const r of s.tp.L) f(r); for (const id in s.people) if (id !== s.me) f(s.people[id]); // 플레이어의 약속은 pdgMyMonth가 알리고 지운다
 }
 // 그사이 문을 닫거나 그 학과를 닫은 학교는 뺀다
 function pdgSchLive(s, L) { return (L || []).filter(e => s.w.S[e.sc] && schDpTk(s.w.S[e.sc], e.d)); }
@@ -345,10 +347,107 @@ function pdgAdmitIn(s, W, R, ye) {
   for (const e of W) {
     const h = R.H[e.k] = R.H[e.k] || [], sc = e.o.sc, S = h.length ? h[0].P[h[0].i].S : schScore(s, e.r, sc, e.o.d); h.unshift({ r: e.r, pd: 1 /* 합격선에서 뺀다 (school.js schAdOf) */, i: 0, j: SCH_TY[sc.ty].fee ? 2 : 0, P: [{ k: e.k, S, o: e.o }] });
     R.ap[e.k] = (R.ap[e.k] || 0) + 1; if (e.o.far) R.af[e.k] = (R.af[e.k] || 0) + 1;
-    const nm = srNm(e.r), pn = pdgN(pdgOf(s, e.r.id)); (sc.yj = sc.yj || []).push([ye, e.r.id, pn]); if (sc.yj.length > 20) sc.yj.shift(); schOpNews(s, sc, `${pn} ${josa(nm, '이가')} 약속대로 ${e.o.d.n}에 합격했다.`);
+    const nm = srNm(pdgRecs(s, e.r.id)[0] || e.r), pn = pdgN(pdgOf(s, e.r.id)); (sc.yj = sc.yj || []).push([ye, e.r.id, pn]); if (sc.yj.length > 20) sc.yj.shift(); if (e.r.id !== s.me) schOpNews(s, sc, `${pn} ${josa(nm, '이가')} 약속대로 ${e.o.d.n}에 합격했다.`);
   }
 }
 // 영재로 들어온 학비 있는 학교의 학생인가 (해마다 다시 정하는 장학금에서 전액 그대로 — school.js schSchY)
 function pdgSj(r, sc) { const p = r.prd && r.prd.pl; return !!p && p[0] === sc.id && !!SCH_TY[sc.ty].fee; }
 // 카드의 '지난 일' 한 줄
 function pdgPlLine(s, p) { const q = p && p.pl, sc = q && wOn(s) && schRec(s, q[0]); return sc ? [q[3], `${q[3]}년 ${sc.n} 입학 약속`] : null; }
+
+// ───── v457: 영재 ④ 플레이어가 영재일 때 ─────
+// 플레이어도 열 살이 되는 해에 그해 아이들과 똑같이 겨룬다 (pdgKids). 영재면 세계 아이와 같은 확률로 알려질 달이 오고, 그달에 고른다 (창 me_prd) — 거절하면 다음 해에 다시 올 수 있다
+//   알려진 다음 달 (그 일을 시작할 나이 두 해 전부터) 세계의 회사 · 학교가 부모님께 연락한다 — 누가 연락할지는 세계 아이와 같은 확률 (PDG_CP · PDG_SR.min). 회사는 창 me_prd_co, 학교는 me_prd_sc
+//   s.w.pd.me 연락이 오는 달 · s.flags.prdW { ag, n 회사 이름, k 맡을 일, part, t 계약 창이 뜰 달 } 나이가 안 돼 약속만 한 회사 · 학교와의 약속은 세계 아이와 같은 칸 (me(s).prd.pl)
+const PDG_MA = { idol: 11, band: 13, vt: 14, act: 8 }, PDG_MN = { idol: '아이돌 연습생', band: '밴드 연습생', vt: '버츄얼 아이돌', act: '아역 배우' };
+const PDG_MW = { variety: '말을 재밌게 하는', art: '그림을 잘 그리는', math: '수학을 잘하는', word: '외국어를 잘하는', hist: '역사를 잘 아는' };
+function pdgMyFam(s) { return parentsAlive(s).length ? '부모님' : '가족'; }
+function pdgMyPart(p) { const k = p.i || 'piano'; return k === 'piano' ? 'keyboard' : k; }
+// 출연 제의의 까닭 (형식마다)
+function pdgMyAsk(p, g) {
+  const w = p.k === 'piano' ? `${josa(SKILLS[p.i || 'piano'].n, '을를')} 잘 치는` : PDG_MW[pdgT(p)];
+  return g === '음악 예능' ? `무대에서 ${josa(SKILLS[p.i || 'piano'].n, '을를')} 연주해 달라고 한다.` : g === '관찰 예능' ? `${w} 아이의 하루를 찍고 싶다고 한다.` : g === '리얼 버라이어티' ? `${w} 아이를 찾고 있다며, 멤버들과 하루를 함께해 달라고 한다.` : g === '여행 예능' ? `${w} 아이를 찾고 있다며, 여행에 함께 가 달라고 한다.` : `${w} 아이의 이야기를 듣고 싶다고 한다.`;
+}
+// 알려질 달이 됐다 (pdgMonth): 창을 띄운다. 나갈 예능이 없으면 false (다음 달에 다시)
+function pdgMyAskEv(s) {
+  const p = me(s).prd, e = PDG_F[p.k].h === 't' ? pdgShow(s, s.me, p) : null; if (PDG_F[p.k].h === 't' && !e) return false;
+  let sh = null; if (e) { sh = genShow(s, 0, false, null, e); sh.p = Math.max(sh.p, 0.5); }
+  queueEv(s, 'me_prd', 0, { sh, e: e ? { n: e.n, bc: e.bc, g: e.g } : null }, true); return true;
+}
+function pdgMyKnown(s, e) {
+  pdgKnow(s, s.me, e); const p = me(s).prd, K = PDG_K[p.k], T = K ? Math.max(s.t + 1, Math.min(...K.map(k => PDG_MA[k] - RC_.pre)) * 12) : s.t + 1; s.w.pd.me = T; s.w.pd.L = s.w.pd.L.filter(z => z[0] !== s.me);
+  milestone(s, p.h === 't' ? `${age(s)}세에 ${p.b} 「${p.s}」에 ${josa(pdgN(p), '으로')} 출연했다.` : `${age(s)}세에 ${PDG_F[p.k].n} 영상이 ${PF.video.n}에서 화제가 됐다.`);
+}
+E({
+  id: 'me_prd', cat: '방송', tag: 'career', keepPop: true, title: (s, d) => d.sh ? '출연 제의' : `${PDG_F[me(s).prd.k].n} 영상`,
+  cond: (s, d) => { const p = me(s).prd; return !!d && !!p && p.ky == null && wOn(s) && !!s.w.pd && age(s) < 17; },
+  text: (s, d) => { const p = me(s).prd; return d.sh ? `${d.sh.bc} ${d.sh.genre} 「${d.sh.title}」 제작진이 ${pdgMyFam(s)}께 연락해 왔다.\n\n${pdgMyAsk(p, d.sh.genre)}`.replace('가족께', '집으로') : `${josa(pdgMyFam(s), '이가')} 휴대폰으로 찍은 ${PDG_F[p.k].n} 영상을 ${PF.video.n}에 올리고 싶어 한다.`; },
+  ch: (s, d) => d.sh ? [{ t: '거절한다', no: 1, f: () => `「${d.sh.title}」 출연을 거절했다.` }, { t: '나간다', h: `잘될 가능성 ${fmtPct(d.sh.p)}`, f: s => { const x = doShow(s, d.sh); pdgMyKnown(s, d.e); return x; } }]
+    : [{ t: '올리지 않는다', no: 1, f: () => '영상을 올리지 않기로 했다.' }, { t: '올린다', f: s => { pdgMyKnown(s, null); return `영상이 며칠 만에 퍼졌다. 모르는 사람들이 ${PDG_F[me(s).prd.k].n} 영상 이야기를 한다.` + fx(s, { fkr: Math.round(Math.pow(10, 3 + VAR_POW[0] * 0.4) * U.fl(1, 3) * popSpeed(s) * myRoom(s, 'kr')), fame: 1 }); } }],
+});
+// 그 일을 새로 시작할 수 있나
+function pdgMyOk(s, k) { return !agencyContract(s) && (k === 'idol' || k === 'band' ? !trackOn(s, 'idol') && !trackOn(s, 'band') : k === 'vt' ? !viOn(s) && !trackOn(s, 'youtube') && !s.flags.vtBan : !trackOn(s, 'actor')); }
+// 연락하는 회사 (많아야 다섯 — 힘이 큰 곳부터). 연습생 자리는 보지 않는다 — 플레이어가 보는 오디션과 같게
+function pdgMyCos(s) {
+  const p = me(s).prd, R = seedRnd(idSeed(`${s.w.id}:pdm:${s.me}`)), o = [];
+  for (const k of PDG_K[p.k] || []) for (const a of k === 'act' ? acAgs(s) : (k === 'vt' ? vtAgencies() : musicAgencies()).filter(x => x.mkt === 'kr' && !wcoMine(s, 'ag:' + x.id))) {
+    if (R() >= PDG_CP[k][U.clamp(a.tier, 1, 3)] || k === 'band' && a.tier > 2 || !pdgMyOk(s, k) || age(s) < PDG_MA[k] - RC_.pre || agCut(s, a.id)) continue; const V = schPaV(s, 'ag:' + a.id);
+    o.push({ k, ag: a.id, n: a.n, r: Math.round(V && V.c.r || 0), A: schAudW(s, 'ag:' + a.id).w });
+  }
+  return o.sort((a, b) => b.A - a.A).slice(0, 5);
+}
+// 첫 계약 창 (inbox.js startNego — 오디션에 붙은 뒤와 같은 창)
+function pdgMyNego(s, k, id) {
+  const a = AG[id], pt = pdgMyPart(me(s).prd || {}), P = k === 'idol' ? idolAudP(s, a) : k === 'band' ? bandTrP(s, a, pt) : k === 'vt' ? vtAudP(s, a) : actorAudP(s, a), b = { ag: id, agN: a.n, cut: a.cut, lev: U.clamp((P - 0.5) * 0.8 + 0.3, 0.3, 0.8) };
+  return startNego(s, k === 'idol' || k === 'band' ? Object.assign(b, { kind: 'idol', months: 84 + coLongC(a), trC: trContractText(s) }, k === 'band' ? { k2: 'band', part: pt } : {}) : Object.assign(b, { kind: k === 'vt' ? 'vidol' : 'actor', months: 48 + coLongC(a) }));
+}
+function pdgMyLive(s, L) { return (L || []).filter(e => AG[e.ag] && !AG[e.ag].off && AG[e.ag].n === e.n && pdgMyOk(s, e.k)); }
+E({
+  id: 'me_prd_co', cat: '캐스팅', tag: 'career', keepPop: true, title: '집으로 온 연락',
+  cond: (s, d) => !!d && !!me(s).prd && pdgMyLive(s, d.L).length > 0, init(s, d) { d.L = pdgMyLive(s, d.L); },
+  text: (s, d) => { const p = me(s).prd; return `${p.h === 't' ? `「${p.s}」 방송` : `${PDG_F[p.k].n} 영상`}을 본 회사 ${['', '한', '두', '세', '네', '다섯'][d.L.length]} 곳에서 ${pdgMyFam(s)}께 연락이 왔다.\n\n오디션 없이 바로 계약서를 받아 볼 수 있다.`.replace('가족께', '집으로'); },
+  ch: (s, d) => d.L.map(e => { const y = age(s) < PDG_MA[e.k]; return { t: `${e.n}`, h: `${SR_SIZE[AG[e.ag].tier] || ''} · 평판 ${e.r} · ${PDG_MN[e.k]}${y ? ` · ${pdgAge(PDG_MA[e.k])}이 되면 들어간다` : ''}`, f: s => {
+    if (!y) return pdgMyNego(s, e.k, e.ag); s.flags.prdW = { ag: e.ag, n: e.n, k: e.k, t: PDG_MA[e.k] * 12 };
+    return `${pdgAge(PDG_MA[e.k])}이 되면 ${e.n}에 ${josa(PDG_MN[e.k], '으로')} 들어가기로 약속했다.`;
+  } }; }).concat([{ t: d.L.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: () => `${d.L.map(e => e.n).join(' · ')}의 제안을 거절했다.` }]),
+});
+E({
+  id: 'me_prd_in', cat: '캐스팅', tag: 'career', keepPop: true, title: '약속한 회사',
+  cond: (s, d) => !!d && pdgMyLive(s, [d]).length > 0,
+  text: (s, d) => `${josa(d.n, '이가')} 약속대로 계약서를 보내왔다.\n\n${josa(PDG_MN[d.k], '으로')} 들어간다.`,
+  ch: (s, d) => [{ t: '거절한다', no: 1, f: () => `${josa(d.n, '과와')} 한 약속을 없던 일로 했다.` }, { t: '계약서를 받아 본다', h: SR_SIZE[AG[d.ag].tier] || '', f: s => pdgMyNego(s, d.k, d.ag) }],
+});
+// 학교의 연락 (그림 · 공부)
+function pdgMyRec(s) { return Object.assign(meSchRec(s), { by: me(s).by }); }
+function pdgMySch(s) { const R = seedRnd(idSeed(`${s.w.id}:pdv:${s.me}`)); return pdgSchL(s, pdgMyRec(s)).filter(e => { const sc = s.w.S[e.sc]; return R() < Math.max(PDG_SR.min, sc.pb === 2 ? schPbP(sc) : 0); }).sort((a, b) => b.A - a.A).slice(0, 5); }
+function pdgMyDrop(s) { const z = Object.assign({}, me(s).prd); delete z.pl; pdgSet(s, s.me, z); }
+// 지킬 수 있는 약속 [학교, 학과] (아니면 null)
+function pdgMyPl(s) { const p = me(s).prd && me(s).prd.pl, sc = p && wOn(s) && s.w.S[p[0]]; return sc && !me(s).hs && schDpTk(sc, p[1]) && !(meSchFar(s, sc) && !sc.dm) ? [sc, SCH_D[p[1]].d] : null; }
+E({
+  id: 'me_prd_sc', cat: '학교', tag: 'career', keepPop: true, title: '집으로 온 연락',
+  cond: (s, d) => !!d && !!me(s).prd && !me(s).prd.pl && pdgSchOk(s, pdgMyRec(s)) && pdgSchLive(s, d.L).length > 0, init(s, d) { d.L = pdgSchLive(s, d.L); },
+  text: (s, d) => { const p = me(s).prd; return `「${p.s}」 방송을 본 학교 ${['', '한', '두', '세', '네', '다섯'][d.L.length]} 곳에서 ${pdgMyFam(s)}께 연락이 왔다.\n\n고등학교에 갈 때 입학시험 없이 와 달라고 한다.`.replace('가족께', '집으로'); },
+  ch: (s, d) => d.L.map(e => { const sc = s.w.S[e.sc], D = SCH_D[e.d].d; return { t: `${sc.n} ${D.n}`, h: `명성 ${Math.round(sc.fm)}${SCH_TY[sc.ty].fee ? ' · 전액 장학금' : ''}${meSchFar(s, sc) ? ' · 기숙사' : ''}`, f: s => {
+    pdgSet(s, s.me, Object.assign({}, me(s).prd, { pl: [e.sc, e.d, me(s).by + 16, calY(s)] })); if (s.edu.app && s.edu.app.r == null || s.edu.hs === '일반고' && !me(s).hs && !s.edu.hsIn) { delete s.edu.hs; pdgMyApp(s); } /* 진학 창에서 이미 정했으면 바꾼다 */ milestone(s, `${sc.n} 입학을 약속했다.`); return `${me(s).by + 16}년에 ${sc.n} ${D.n}에 입학하기로 약속했다.`;
+  } }; }).concat([{ t: d.L.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: s => `${d.L.map(e => s.w.S[e.sc].n).join(' · ')}의 권유를 거절했다.` }]),
+});
+// 약속한 학교에 낸 지원서 (11월 입시에서 시험 없이 — pdgMyIn)
+function pdgMyApp(s) { const p = me(s).prd.pl; s.edu.app = { ye: p[2], P: [[p[0], p[1]]], pl: 1 }; }
+// 입시 (school.js schAdmit): 약속한 학교에 낸 플레이어는 겨루지 않고 한 자리를 먼저 쓴다. 자리가 없어졌으면 false (보통 지원서로)
+function pdgMyIn(s, e, cap, dq, W) {
+  const a = s.edu.app, o = a && a.pl && e.fix[0]; if (!o || !(cap[o.k] > 0) || o.far && !(dq[o.k] > 0)) return false;
+  cap[o.k]--; if (o.far) dq[o.k]--; W.push({ r: e.r, k: o.k, o }); return true;
+}
+// 달마다 (game.js tick)
+function pdgMyMonth(s) {
+  const P = wOn(s) && s.w.pd, W = s.flags.prdW, q = me(s) && me(s).prd;
+  if (W) {
+    const a = AG[W.ag]; if (!a || a.off || a.n !== W.n) { delete s.flags.prdW; addLog(s, `🏢 ${josa(W.n, '이가')} 문을 닫아 연습생 약속이 없던 일이 됐다.`, 'career'); }
+    else if (s.t >= W.t) { delete s.flags.prdW; if (pdgMyOk(s, W.k)) queueEv(s, 'me_prd_in', 0, { ag: W.ag, n: W.n, k: W.k }, true); }
+  }
+  if (q && q.pl && !me(s).hs && !pdgMyPl(s) && !s.edu.hs) { const sc = schRec(s, q.pl[0]); pdgMyDrop(s); if (s.edu.app && s.edu.app.pl) delete s.edu.app; addLog(s, `🏫 ${sc ? josa(sc.n, '이가') : '학교가'} 새로 학생을 뽑지 않게 돼 입학 약속이 없던 일이 됐다.`, 'career'); }
+  if (P && P.me != null && s.t >= P.me) {
+    delete P.me; if (!q) return;
+    if (PDG_K[q.k]) { const L = pdgMyCos(s); if (L.length) queueEv(s, 'me_prd_co', 0, { L }, true); } else if (PDG_S[q.k] && schOn(s) && !q.pl && pdgSchOk(s, pdgMyRec(s))) { const L = pdgMySch(s); if (L.length) queueEv(s, 'me_prd_sc', 0, { L }, true); }
+  }
+}

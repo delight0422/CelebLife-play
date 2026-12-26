@@ -1866,7 +1866,7 @@ function tick(s) {
   parEquipMonth(s);
   if (!s.army) { actAutoMonth(s); lifeAutoMonth(s); coMeetMonth(s); if (typeof ceoOfferMonth === 'function') ceoOfferMonth(s); if (typeof pfInvMaybe === 'function') pfInvMaybe(s); }
   if (typeof pdgMonth === 'function') { try { pdgMonth(s); } catch (e) { console.warn('영재의 한 달을 건너뛴다', e); } } // v454 (prodigy.js)
-  if (typeof relNewsOut === 'function') { try { nwCoM(s); relNewsOut(s); srFlMonth(s); /* v449 */ scTick(s); /* v451 */ rcTick(s); /* v452 */ pdgCast(s); /* v455 */ pdgInv(s); /* v456 */ } catch (e) { console.warn('사람 소식을 건너뛴다', e); } } // v448: 그달 소식 가운데 큰 것 넷까지 (rel.js)
+  if (typeof relNewsOut === 'function') { try { nwCoM(s); relNewsOut(s); srFlMonth(s); /* v449 */ scTick(s); /* v451 */ rcTick(s); /* v452 */ pdgCast(s); /* v455 */ pdgInv(s); /* v456 */ pdgMyMonth(s); /* v457 */ } catch (e) { console.warn('사람 소식을 건너뛴다', e); } } // v448: 그달 소식 가운데 큰 것 넷까지 (rel.js)
   try { guideMonth(s); } catch (e) { console.warn('진로 안내를 건너뛴다', e); } // v365: 졸업 · 오래 쉴 때 '취직' 창 (pickEvent가 이달 줄에서 꺼낸다)
   PULL_MID = false;
   pickEvent(s);

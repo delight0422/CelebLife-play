@@ -610,8 +610,8 @@ function startVariety(s, o = {}) {
 }
 // 들어온 예능: fixed 고정·게스트, 형식(요즘 예능 유행과 맞으면 잘 나온다), 출연료, 재밌게 나올 가능성
 //   v338: 지금 방송 중인 실제 프로그램에서 (market.js mktEOffer — 제목 · 방송사 · 형식 그대로, eid). 판이 꺼져 있으면 예전대로 지어낸다. no: 빼고 고를 프로그램들
-function genShow(s, tier, fixed, no) {
-  const E = typeof mktEOffer === 'function' ? mktEOffer(s, fixed, no) : null;
+function genShow(s, tier, fixed, no, E0) { // E0: 정해진 프로그램 (v457 prodigy.js)
+  const E = E0 || typeof mktEOffer === 'function' ? E0 || mktEOffer(s, fixed, no) : null;
   const genre = E ? E.g : U.chance(0.35) ? s.trendTV.show : U.pick(SHOW_TRENDS);
   const fee = Math.round((fixed ? [100, 300, 450, 700, 1500, 2500, 3500] : [30, 80, 130, 200, 500, 750, 1000])[tier] * awMul(s, 'variety') * coldPayM(s, 'variety')) * 1e4; // v237: 업계 냉대 — 출연료가 깎이고(여기), 재밌게 나오기 어렵다(아래 p)
   const p = U.clamp(U.sig((varScore(s) + showFit(s, genre) + pm(s, 'audition', 0) / 2 + (genre === s.trendTV.show ? 4 : 0) - coldSc(s, 'variety') - (36 + VAR_POW[tier] * 6)) / 6), 0.05, 0.95);

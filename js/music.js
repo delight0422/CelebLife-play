@@ -1916,7 +1916,7 @@ function startTrainee(s, agId, o = {}) {
   milestone(s, `${age(s)}세에 ${ag.n} ${o.kind === 'band' ? '밴드 ' : o.kind === 'solo' ? '솔로 ' : ''}연습생이 되었다.`);
   // 아이돌 연습생은 들어가자마자 보컬·랩 중 재능이 더 맞는 쪽과 댄스 트레이닝을 받는다 (없던 특기면 새로 생긴다)
   const vk = talFactor(p, 'vocal') >= talFactor(p, 'rap') ? 'vocal' : 'rap';
-  const tag = o.kind === 'band' ? '' : learnMe(s, vk, null, true) + learnMe(s, 'dance', null, true);
+  const tag = o.kind === 'band' ? has(p, o.part) ? '' : learnMe(s, o.part, null, true) /* v457: 영재로 들어온 밴드 연습생 */ : learnMe(s, vk, null, true) + learnMe(s, 'dance', null, true);
   return `${ag.n} ${o.kind === 'band' ? `밴드 연습생(${partN(o.part)})` : o.kind === 'solo' ? '솔로 연습생' : '연습생'}이 되었다. 숙소 생활이 시작됐다. 일정 ${age(s) < 19 ? '한 칸이 회사 연습시간으로 고정된다 (19세부터 두 칸)' : '두 칸이 회사 연습시간으로 고정된다'}. 연습생 계약은 ${trContractText(s)}.` + tag;
 }
 NEGO.idol = {
@@ -2824,13 +2824,16 @@ function tierGain(v, tier) { return v > 0 ? Math.round(v * tierFanM(tier)) : v; 
 //   그룹 평균은 외모 · 스타성 모두 가운데 55 (아래 10% 46 · 위 10% 63 — v376에 잼). 외모는 8 · 스타성은 12 높을 때마다 2배 (lo~hi배에서 멈춤)
 //   영재 (yj): 14-10에서 생긴다 — 사람의 p.prd = { k 분야, ky 알려진 해 (화제 영상 · 방송 출연 — 안 알려졌으면 없음) }. 안 알려진 영재 1.5배 (연습생 때 업계 입소문) · 알려진 영재 한 명 3배 · 둘 이상 5배 (외모 · 스타성 배수 위에 곱한다)
 const DEB_FM = { lk: [55, 8], st: [55, 12], lo: 0.2, hi: 5, yj: [1.5, 3, 5] };
+// 영재 배수 (v457: 플레이어의 밴드 데뷔도 — band_debut)
+function debYj(P) {
+  const L = (P || []).filter(p => p && p.prd), kn = L.filter(p => p.prd.ky != null).length, un = L.filter(p => p.prd.ky == null && p.prd.k !== 'art' && p.prd.k !== 'study').length; // v454: 알려지지 않은 그림 · 공부 영재는 업계가 모른다
+  return kn >= 2 ? DEB_FM.yj[2] : kn ? DEB_FM.yj[1] : un ? DEB_FM.yj[0] : 1;
+}
 function debFanM(P) {
   P = (P || []).filter(p => p && p.tal);
   if (!P.length) return 1;
   const D = DEB_FM, av = k => P.reduce((a, p) => a + (p.tal[k] != null ? p.tal[k] : 50), 0) / P.length;
-  const kn = P.filter(p => p.prd && p.prd.ky != null).length, un = P.filter(p => p.prd && p.prd.ky == null && p.prd.k !== 'art' && p.prd.k !== 'study').length; // v454: 알려지지 않은 그림 · 공부 영재는 업계가 모른다
-  const yj = kn >= 2 ? D.yj[2] : kn ? D.yj[1] : un ? D.yj[0] : 1;
-  return U.clamp(Math.pow(2, (av('looks') - D.lk[0]) / D.lk[1] + (av('star') - D.st[0]) / D.st[1]), D.lo, D.hi) * yj;
+  return U.clamp(Math.pow(2, (av('looks') - D.lk[0]) / D.lk[1] + (av('star') - D.st[0]) / D.st[1]), D.lo, D.hi) * debYj(P);
 }
 // 앨범 점수 흐름 조절: 신인 관심(데뷔 첫해), 대중 피로도(3년 뒤 해마다, 최대)
 const IDOL_CURVE = { rookie: 3.2, rate: 0.5, max: 3.2 };
@@ -3670,7 +3673,7 @@ E({
     Object.assign(s.tracks.band, { st: 'signed', ag: t.ag, agN: ag.n, tier: ag.tier, cut: t.cut != null ? t.cut : ag.cut, contract: t.gMonths || 84, cm: 0, nextRel: 99, debt: t.debt || 0, fromTr: true, firstPay: false });
     s.tracks.band.b.tw = Math.min(50, 20 + Math.floor((t.months || 0) / 2)); // 데뷔조로 같이 연습한 만큼 팀워크를 안고 시작한다 (v117)
     t.debt = 0;
-    s.tracks.band.b.f = ag.tier * U.int(1500, 4000);
+    s.tracks.band.b.f = Math.round(ag.tier * U.int(1500, 4000) * debYj([me(s)].concat(d.mem.map(([id]) => s.people[id])))); // v457: 영재 배수 (세계의 밴드와 같게)
     s.tracks.band.c0 = bandC0(s.tracks.band); // v252
     t.st = 'ended'; t.endNote = `${ag.n} 연습생 → 밴드 ${josa(`「${d.name}」`, '으로')} 데뷔`; t.hist.push(t.endNote);
     { const c = U.chance(0.5) ? s.trend : U.pick(TRENDS); musAlbStart(s, 'band', c, agSizeAuto(s, musSzO(s, 'band')), true); } // v256: 제목은 컨셉을 정한 뒤 그 컨셉으로 · v379: 데뷔 앨범도 회사가 규모를 정해 앨범 틀로 (데뷔조 동안 만들어 둬 한 달 뒤)
