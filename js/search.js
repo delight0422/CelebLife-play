@@ -12,7 +12,7 @@
 // SR: max 사람 찾기 결과 (넘으면 '이름을 더 써 주세요') · rec 학교 · 회사 카드의 최근 기록 줄 수 · st 카드 차례 길이
 const SR = { max: 50, rec: 8, st: 20, top: 6, recN: 8 }; // v360: top 전체 칩에서 갈래마다 보이는 줄 · recN 최근에 본 카드
 const SR_PZ = ['대상', '금상', '은상', '동상', '장려상'];
-const SR_AU = ['교내 오디션', '대회 캐스팅', '공연 캐스팅', '시험 캐스팅', '기획사 오디션'];
+const SR_AU = ['교내 오디션', '대회 캐스팅', '공연 캐스팅', '시험 캐스팅', '기획사 오디션', '기획사 연락'];
 const SR_SH = ['1학기 공연', '2학기 공연', '졸업 공연'];
 const SR_TIER = ['', '하위', '중위', '상위'];
 const SR_SIZE = ['', '소형', '중형', '대형'];
@@ -328,7 +328,7 @@ function srPHTML(s, id) {
   const z = x || r, live = x ? x.alive !== false : r.st !== 2, R = [['나이', `${srAge(s, x, r)}세`]], org = live ? srOrgBtn(s, id) : '';
   if (org) { const q = ['소속', '']; q.btn = org; R.push(q); }
   return `<div class="pinfo">` + srHead(srFace(s, id, z.g), srNm(z), z.g, srNow(s, x, x ? null : L), live && id !== s.me && wOn(s) ? scBtn(s, 'p', id) + srFolBtn(s, n ? 'n' : 'p', n ? n.id : id) : '')
-    + srTwo(infoTable(R.concat(srPRows(s, id))) + srSkHTML(s, id), srPSecs(s, id)) + srMoreBtn(s, id) + `</div>`;
+    + (live ? rcBox(s, 'p', id) : '') /* v452 */ + srTwo(infoTable(R.concat(srPRows(s, id))) + srSkHTML(s, id), srPSecs(s, id)) + srMoreBtn(s, id) + `</div>`;
 }
 
 // v316: 최근 곡을 만든 사람 줄 — 지금도 그 일을 하면 참여곡 · 히트, 아니면 지금 하는 일 (켄고 검수: '작곡 · 작곡가 (…)'처럼 되풀이했다)
@@ -355,7 +355,7 @@ function srNHTML(s, id) {
   const ad = n.ad && typeof wcoAdLine === 'function' ? wcoAdLine(n.ad) : '';
   if (ad) R.push(['광고 모델', ad]);
   const g = pid && ((s.people[pid] || (srRec(s, pid) || {}).r || {}).g);
-  let h = `<div class="pinfo">` + srHead(srNFace(s, n), n.n, g, `${F.n} · ${n.ag || '소속 없음'}`, (pid ? scBtn(s, 'p', pid) : n.f === 'band' ? scBtn(s, 'n', n.id) : '') + srFolBtn(s, 'n', n.id));
+  let h = `<div class="pinfo">` + srHead(srNFace(s, n), n.n, g, `${F.n} · ${n.ag || '소속 없음'}`, (pid ? scBtn(s, 'p', pid) : n.f === 'band' ? scBtn(s, 'n', n.id) : '') + srFolBtn(s, 'n', n.id)) + (pid ? rcBox(s, 'p', pid) : n.f === 'band' ? rcBox(s, 'n', n.id) : '') /* v452 */;
   //   v449: 한 사람으로 활동하면 그 사람의 학교 · 특기 · 지난 일까지 카드 하나에 (가수는 앨범도 오른쪽에)
   if (pid) return h + srTwo(infoTable(R.concat(srPRows(s, pid))) + srSkHTML(s, pid), (NPC_FANM[n.f] ? waTabHTML(s, n) : '') + srPSecs(s, pid) + srByHTML(s, n)) + srMoreBtn(s, pid) + `</div>`;
   //   v381: 가수 · 팀은 '소개' · '앨범' 두 탭 (walbum.js waTabHTML). UI.srCt 'a' 앨범
@@ -589,13 +589,14 @@ document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)
   const pb = e.target && e.target.closest ? e.target.closest('[data-panel="search"]') : null;
   if (pb) { UI.srSt = []; UI.srAp = false; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length) srFocus(); }, 0); return; }
-  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-srx],[data-src],[data-srback],[data-srct],[data-wao],[data-srfol],[data-scput]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-srx],[data-src],[data-srback],[data-srct],[data-wao],[data-srfol],[data-scput],[data-rcgo]') : null;
   if (!t || !S) return;
   const d = t.dataset;
   //   v363: 구직활동 회사 창의 사람 · 회사 카드 → 검색 창 (UI.srAp — 첫 카드에서 돌아가면 구직활동 회사 창으로)
   if (UI.overlay === 'applyjob' && UI.apCard && (d.srp != null || d.srn != null || d.srs != null || d.src != null)) { UI.srSt = [{ k: 'c', id: UI.apCard }]; UI.srAp = true; UI.overlay = 'search'; }
   if (UI.overlay !== 'search') return;
   if (d.wao) { UI.waO = UI.waO === d.wao ? null : d.wao; const c = document.getElementById('pcard'), y = c ? c.scrollTop : 0; renderPanel(); const c2 = document.getElementById('pcard'); if (c2) c2.scrollTop = y; return; } // v381: 앨범 한 줄 펼치기
+  if (d.rcgo) { rcClick(S, d.rcgo); return; } // v452: 접촉
   if (d.srfol || d.scput) { srAct(d); const c = document.getElementById('pcard'), y = c ? c.scrollTop : 0; renderPanel(); const c2 = document.getElementById('pcard'); if (c2) c2.scrollTop = y; return; } // v449: 관심 인물
   if (d.srback != null && UI.srAp && (UI.srSt || []).length <= 2) { UI.srSt = []; UI.srAp = false; UI.overlay = 'applyjob'; renderPanel(); return; }
   if (d.srcat) { UI.srCat = d.srcat; UI.srSt = []; }

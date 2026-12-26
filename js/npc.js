@@ -1240,7 +1240,7 @@ function tpView(s, r, y) {
 //   v386: sp — 내 회사 오디션의 심사 나누기 (1차에서 보는 기록들 → 기록마다 눈 h, 없으면 null — tpAud)
 function tpPick(s, kind, g, n, tier, h, ok, P, mk, za, aw, am, sp) {
   const y = calY(s), A = TP.age[kind], km = mk && mk !== 'kr' ? mk : null;
-  const AI = auSet(s), B = s.tp.L.filter(r => r.k === kind && !r.ag && !AI.has(r.id) && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && wLive(s, r.id) && (za || !ok || ok(r)));
+  const AI = auSet(s), B = s.tp.L.filter(r => r.k === kind && !r.ag && !r.pw /* v452: 약속한 회사가 있다 (scout.js) */ && !AI.has(r.id) && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && wLive(s, r.id) && (za || !ok || ok(r)));
   if (!B.length || n <= 0) return [];
   const I = za && ok ? B.map((r, i) => i).filter(i => ok(B[i])) : null, E = I ? I.map(i => B[i]) : B;
   if (!E.length) return [];
@@ -1457,7 +1457,7 @@ function tpAudRound(s) {
   for (const mk of [...new Set(O.map(o => o.mk))]) for (const g of ['여', '남']) {
     const os = O.filter(o => o.mk === mk && (!o.g || o.g === g));
     if (!os.length) continue;
-    const B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !AI.has(r.id) && (r.m || null) === mk && r.g === g && y - r.by >= A[0] && y - r.by <= A[1] && wLive(s, r.id));
+    const B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !AI.has(r.id) && (r.m || null) === mk && r.g === g && y - r.by >= A[0] && y - r.by <= A[1] && wLive(s, r.id));
     if (!B.length) continue;
     const V = B.map(r => tpView(s, r, y)), M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / V.length), D = [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / V.length) || 1);
     const Nt = [0, 0, 0, 0]; for (const o of os) Nt[o.tier]++;
@@ -2185,7 +2185,7 @@ function npcCarry(s, ns) {
   if (tpOn(s)) {
     const P = ns.tp = s.tp;
     sh(P, 'mt'); sh(P, 't0');
-    for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; }
+    for (const r of P.L) { sh(r, 'am'); delete r.ap; delete r.ac; delete r.pw; /* v452 */ }
     auCarry(s, ns); // v404 (audition.js)
   }
   //   v340: 진짜 사람이 된 소속사 버튜버 · 개인 크리에이터의 구독자를 세계 기록에 (자녀 인생에서는 세계 기록부터 읽는다)

@@ -90,7 +90,7 @@ function tcSing(r) { return !TP_OD[r.k]; }
 const TCEV = {
   tal: {
     w: 1.2, t: '눈에 띄는 재능',
-    c(s, r, T) { if (r.ag || auIn(s, r.id)) return null; const b = tcBest(s, r, T.hr ? Object.keys(TC_DS) : TC_DR[T.k] || []); return b && b.v >= TCE.tal[0] && b.d >= TCE.tal[1] ? b : null; },
+    c(s, r, T) { if (r.ag || r.pw || auIn(s, r.id)) return null; const b = tcBest(s, r, T.hr ? Object.keys(TC_DS) : TC_DR[T.k] || []); return b && b.v >= TCE.tal[0] && b.d >= TCE.tal[1] ? b : null; },
     x: (s, r, d, n) => `수업 중 ${n}에게서 ${tcFn(d.k, d.sk)} 쪽의 남다른 감각이 보였다. ${meSchDream(s, r) ? `지금 꿈은 ${meSchDream(s, r)}.` : '아직 정한 꿈은 없다.'}`,
     o: [
       { t: (s, r, d) => `${tcFn(d.k, d.sk)} 쪽으로 가 보라고 권한다`, f: (s, r, d) => d.d / 120 + (r.k === 'etc' ? 0.12 : 0) - (tcTopV(r) >= 25 ? 0.2 : 0) + TC_TR(r, ['ambition', 'quirky', 'prank'], 0.07) - TC_TR(r, ['perfect', 'calm'], 0.07), r: [6, -2],
@@ -116,7 +116,7 @@ const TCEV = {
   },
   cap: {
     w: 1, t: '벽에 부딪힌 연습',
-    c(s, r) { if (r.ag || auIn(s, r.id)) return null; const k = tcTopSk(r), v = r.sk[k]; if (k === 'study' || !v || v[0] < 20 || v[1] >= 80 || v[0] < v[1] * TCE.cap) return null; return { sk: k, b: tcBest(s, r, Object.keys(TC_DS)) }; },
+    c(s, r) { if (r.ag || r.pw || auIn(s, r.id)) return null; const k = tcTopSk(r), v = r.sk[k]; if (k === 'study' || !v || v[0] < 20 || v[1] >= 80 || v[0] < v[1] * TCE.cap) return null; return { sk: k, b: tcBest(s, r, Object.keys(TC_DS)) }; },
     x: (s, r, d, n) => `${n}의 ${SKILLS[d.sk].n} 실력이 몇 달째 제자리다. 연습은 누구보다 열심히 한다.`,
     o: [
       { t: '끝까지 해 보자고 한다', f: (s, r) => 0.08 + tcGrit(s, r) / 200 + TC_TR(r, ['ambition', 'perfect', 'leader'], 0.1), r: [6, -1],

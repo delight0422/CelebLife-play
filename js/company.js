@@ -1270,6 +1270,7 @@ function coClose(s, why) {
   else if (t.money < 0) { s.debt += -t.money; x = ` 갚지 못한 자본금 ${fmtWon(-t.money)}은 내 빚이 됐다.`; t.f[m].money = 0; coSync(t); }
   coCeoGone(s, t, true);
   if (typeof scEnd === 'function') scEnd(t); // v451: 맡긴 조사
+  if (typeof rcEnd === 'function') rcEnd(s, t); // v452
   t.st = 'ended'; t.closed = calY(s); t.endNote = `${t.name} 대표 (${why})`;
   milestone(s, why === '파산' ? `${age(s)}세에 ${josa(`「${t.name}」`, '이가')} 파산했다.` : `${age(s)}세에 ${josa(`「${t.name}」`, '을를')} 정리했다.`);
   return `${josa(`「${t.name}」`, '을를')} 정리했다.${x}`;
@@ -3864,6 +3865,15 @@ function coMcnMove(s, x, to) {
 // 크리에이터마다 회사 몫: 대표가 고른 기본 몫에서, 회사 크기와 열 배 넘게 차이 나면 5%씩 바뀐다 (큰 크리에이터는 낮게, 아주 작은 크리에이터는 높게)
 function coMcnCut(t, x, base) { const g = mcnGap(x.yt.subs, coTier(t, 'mcn')), adj = g >= 2 ? -(g - 1) : g <= -2 ? -g - 1 : 0; return U.clamp(Math.round((base + adj * 0.05) * 100) / 100, 0.1, 0.4); }
 function coCrLabel(s, x) { return `${mcnCrName(x)} · ${x.yt.mode === 'vt' ? '버튜버' : '스트리머'} · ${x.yt.cat} (${x.name} · ${pAge(s, x)}세)`; }
+// v452: 크리에이터와 계약한다 (영입 창 · 접촉 — scout.js). p 영입 창에서 본 전망 { tg, nx }
+function coMcnSign(s, t, x, cut, p) {
+  x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: 24, months: 24, since: s.t, subs0: x.yt.subs };
+  coTdAdd(s, t, 'mcn', 'hiS', U.clamp((Math.log10(Math.max(1, x.yt.subs)) - 4) / 1.5, 0, 1), 'hiN'); // v358: 내 경영 성향 기록 (데려온 사람의 인지도 — market.js MCN 영입과 같은 눈금)
+  if (p && p.nx != null) x.yt.nx = p.nx;
+  coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(x.id);
+  // v366: 크리에이터는 사옥 자리를 쓰지 않는다
+  if (x.yt.subs >= 1e6) coVRepF(t, 'mcn', 1.5); else if (x.yt.subs >= 1e5) coVRepF(t, 'mcn', 0.5);
+}
 E({
   id: 'co_mscout', cat: 'MCN', title: '영입 후보', tag: 'career',
   tbl: (s, d) => {
@@ -3900,13 +3910,7 @@ E({
       const x = s.people[id];
       const cut = coMcnCut(t, x, d.cut);
       if (!U.chance(coMcnP(s, t, x, cut))) { no.push(mcnCrName(x)); continue; }
-      x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: 24, months: 24, since: s.t, subs0: x.yt.subs };
-      coTdAdd(s, t, 'mcn', 'hiS', U.clamp((Math.log10(Math.max(1, x.yt.subs)) - 4) / 1.5, 0, 1), 'hiN'); // v358: 내 경영 성향 기록 (데려온 사람의 인지도 — market.js MCN 영입과 같은 눈금)
-      const p = d.forecast && d.forecast[id];
-      if (p && p.nx != null) x.yt.nx = p.nx;
-      coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(id); yes.push(mcnCrName(x));
-      // v366: 크리에이터는 사옥 자리를 쓰지 않는다
-      if (x.yt.subs >= 1e6) coVRepF(t, 'mcn', 1.5); else if (x.yt.subs >= 1e5) coVRepF(t, 'mcn', 0.5);
+      coMcnSign(s, t, x, cut, d.forecast && d.forecast[id]); yes.push(mcnCrName(x)); // v452
     }
     coPersUse(s, 'mcn', yes.length, no.length); // v385
     if (typeof wCrBack === 'function') wCrBack(s, d.fresh || d.ids);
@@ -6736,7 +6740,7 @@ function hireReturn(s, t) {
   if (t.f.sf) sfMyOut(s, t); // v408
   for (const x of coStaff(s)) x.co = null;
   for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, H.mcn); }
-  t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = []; if (typeof scEnd === 'function') scEnd(t); // v451
+  t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = []; if (typeof scEnd === 'function') scEnd(t); /* v451 */ if (typeof rcEnd === 'function') rcEnd(s, t); // v452
 }
 // 물러나기: 회사는 회장에게 돌아간다. 사람들은 그 회사에 남고 나와의 연결만 끊긴다
 function hireEnd(s, why) {

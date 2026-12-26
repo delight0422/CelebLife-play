@@ -61,7 +61,7 @@ E({
 // ── 재학생 캐스팅 (대회 · 공연 · 시험) ──
 // 한 회사가 한 학생에게 연락할 몫 (세계 회사 · CEO가 맡은 내 회사 — 직접 운영하는 내 회사는 같은 몫으로 눈에 띄고, 부를지는 플레이어가 정한다)
 function schCsP(sc, why, how, t, pa) { const p = typeof why === 'number' ? SCH_CS.p[why] : SCH_CS[why]; return Math.min(1, p * SCH_CS.t[t] * (pa ? SCH_CS.pa * (schPgOn(sc, 'in') ? RS.in[1] : 1) : 1) * (sc && how === 2 && schPgOn(sc, 'sh') ? RS.cs : 1)); } // v431: 산학 실습 · 정기 공연
-function schCsOk(s, r) { const a = calY(s) - r.by; return r.k === 'idol' && !r.out && !r.ag && !r.m && wLive(s, r.id) && !auIn(s, r.id) && a >= TP.age.idol[0] && a <= TP.age.idol[1]; }
+function schCsOk(s, r) { const a = calY(s) - r.by; return r.k === 'idol' && !r.out && !r.ag && !r.pw && !r.m && wLive(s, r.id) && !auIn(s, r.id) && a >= TP.age.idol[0] && a <= TP.age.idol[1]; }
 // 한 달치를 모은다 (schMonth — 시험과 공연 · 대회): 모으는 중이 아니면 바로
 let CAST_B = null;
 function schCastT(s, L, how) { try { const B = L.map(([r, why]) => [r, why, how]); if (CAST_B) CAST_B.push(...B); else schCastGo(s, B); } catch (e) { console.warn('[학교] 캐스팅을 건너뛴다', e); } }

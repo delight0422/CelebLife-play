@@ -96,10 +96,145 @@ function scRows(s, id) {
 // '사람' 칩 (이름을 비웠을 때): 조사 중 · 조사한 인물
 function scSecs(s) {
   const Q = [], D = []; for (const t of scH(s)) { for (const e of t.scq || []) Q.push([e[0], e[1]]); for (const q in t.scd || {}) { const i = q.indexOf(':'); D.push([q.slice(0, i), q.slice(i + 1), t.scd[q][0]]); } }
-  const row = ([k, id]) => { const n = k === 'n' ? npcBy(s, id) : null; return k === 'n' ? n ? srNRow(n) : '' : srHas(s, id) ? srPRow(s, id) : ''; }, sec = (t, L) => { const H = L.map(row).filter(Boolean); return H.length ? srSec(t, H.length) + `<div class="pbn-list">${H.join('')}</div>` : ''; };
-  return sec('조사 중', Q) + sec('조사한 인물', D.sort((a, b) => b[2] - a[2]));
+  const PW = coOn(s) ? (coT(s).pwl || []).map(e => ['p', e[0]]) : [], row = ([k, id]) => { const n = k === 'n' ? npcBy(s, id) : null; return k === 'n' ? n ? srNRow(n) : '' : srHas(s, id) ? srPRow(s, id) : ''; }, sec = (t, L) => { const H = L.map(row).filter(Boolean); return H.length ? srSec(t, H.length) + `<div class="pbn-list">${H.join('')}</div>` : ''; };
+  return sec('조사 중', Q) + sec('연습생 약속', PW) /* v452 */ + sec('조사한 인물', D.sort((a, b) => b[2] - a[2]));
 }
 function scClick(s, v) {
   const i = v.indexOf(':'), k = v.slice(0, i), id = v.slice(i + 1), x = scPut(s, k, id); if (!x) return;
   toast(x.id === s.me ? `${scNm(s, k, id)} 조사를 시작했다` : `${x.name} ${scJob(s, coT(s), x) === 'hf' ? '헤드헌터' : '캐스팅 디렉터'}에게 ${scNm(s, k, id)} 조사를 맡겼다`); save(s);
 }
+
+// ───── v452: 접촉 ① 소속 없는 사람 · 부모님 (14-10) ─────
+// 사용자 (2026-12-26): "조사한 인물은 개인적으로 접촉 … 미성년자면 부모님께"
+//   조사를 마친 (scDone) 사람 가운데 플레이어 회사에 들어올 자리가 있는 사람에게만. 길 (rcWay): tr 연습생 (음악 · 버츄얼) · lb 레이블 (소속 없는 밴드 · 솔로) · mc MCN (소속 없는 채널) · st 직원 (일이 없는 사람)
+//   전문 CEO가 맡은 분야는 빼고 (그 회사 일은 CEO가 한다). 거절하면 RC_.cd달 동안 다시 접촉하지 못한다 (회사 기록 rcx { '종류:번호': 달 })
+//   와 줄 가능성: 연습생 A ÷ (A + R) — A 회사의 힘 (크기 · 평판, 교내 오디션에서 아이가 회사를 고르는 무게 schAudW와 같은 식) · R 망설임 (r0 × 꿈 dr × 나이 ag × 공부 st · 형편 poor). 중형 (평판 50)이 꿈이 같은 열두 살에게 55%
+//     레이블 lbSignP · MCN coMcnP (영입 창과 같은 식) · 직원 SF.yes[3] (서치펌이 일 없는 사람을 데려올 때)
+//   약속: 연습생을 시작할 나이 (TP.age)보다 pre해까지 어리면 풀 기록에 pw ['me' 플레이어 회사, 들어올 달, 회사 분야, 맡길 일, 약속할 때의 꿈] — 다른 회사 · 오디션 프로그램이 데려가지 않는다. 그 달에 자리가 없으면 wait달까지 기다린다. 회사 기록 pwl [[번호, 이름]]은 약속한 아이 명단
+const RC_ = { cd: 12, adult: 19, pre: 2, wait: 3, r0: 0.73, dr: [0.6, 1.5, 3], ag: [[11, 2], [13, 1.3], [99, 1]], st: [0.1, 1.3], poor: 0.85, jobs: 3 };
+const RC_KF = { idol: 'music', band: 'music', vt: 'vidol' }, RC_KN = { idol: '아이돌', band: '밴드', vt: '버츄얼 아이돌' };
+function rcA(t, r) { return SCH_AU.w[U.clamp(t || 1, 1, 3)] * (0.5 + 1.5 * Math.pow(U.clamp(r || 0, 0, 100) / 100, 2)); }
+// 같은 나이 아이들 가운데 공부 (위에서부터 0~1)
+function rcStdP(s, r) { const v = r.sk && r.sk.study ? r.sk.study[0] : 0; let n = 0, u = 0; for (const q of s.tp.L) if (q.by === r.by && !q.m) { n++; if (q.sk && q.sk.study && q.sk.study[0] > v) u++; } return n ? u / n : 1; }
+// 망설임: k 회사가 맡길 분야 (idol · band · vt · act)
+function rcR(s, r, k) {
+  const a = calY(s) - r.by, d = r.k === k ? RC_.dr[0] : TP.age[r.k] || r.k === 'act' ? RC_.dr[1] : RC_.dr[2];
+  return RC_.r0 * d * RC_.ag.find(e => a <= e[0])[1] * (rcStdP(s, r) < RC_.st[0] ? RC_.st[1] : 1) * (schWealthT(r) === 1 ? RC_.poor : 1);
+}
+function rcOwn(s, f) { const t = coT(s); return !!(t.f && t.f[f]) && !coCeo(t, f); }
+function rcTrP(s, r, f, k) { const F = coT(s).f[f], A = rcA(F.tier, F.rep); return A / (A + rcR(s, r, k)); }
+// 직원으로 부를 수 있는 일: 채용 창의 지원자와 같은 조건 (coWOk). 그 회사가 뽑을 만한 실력에 견줘 잘하는 일부터 RC_.jobs개
+function rcJobs(s, r) {
+  const t = coT(s), y = calY(s), O = [];
+  for (const f in t.f) if (rcOwn(s, f)) for (const job of CO_NEW_JOBS[f] || []) {
+    const KS = job === 'trainer' ? (f === 'label' ? LB_TR_FIELDS : f === 'vidol' ? coFdKs('vidol').filter(Boolean) : CO_TR_FIELDS).filter(k => coWOk(s, r, job, k, y)).sort((a, b) => coWLv(r, job, b, f) - coWLv(r, job, a, f)).slice(0, 1) : coWOk(s, r, job, null, y) ? [null] : [];
+    for (const k of KS) { const L = coWLv(r, job, k, f), full = coStaffSeat(s, t, f, job) <= 0 || !CO_MULTI.includes(job) && coStaff(s, job, f).length; O.push({ job, k, f, L, d: L - 27 - (coTier(t, f) - 1) * 12, sal: rvSal(r, coStaffSal(job, f, L)), why: full ? CO_SEAT_NO : '' }); }
+  }
+  return O.sort((a, b) => !!a.why - !!b.why || b.d - a.d).slice(0, RC_.jobs);
+}
+// 이 사람(팀)을 데려올 길 { way, f, why 지금은 못 하는 까닭, pre 약속만 하는 해 } — 없으면 null
+function rcWay(s, k, id) {
+  if (!wOn(s) || !coOn(s)) return null; const t = coT(s), y = calY(s), n = k === 'n' ? npcBy(s, id) : srActOf(s, id);
+  if (n) {
+    if (k === 'p' && n.f !== 'solo' || !['band', 'solo'].includes(n.f) || n.mk || n.me0 || n.ag !== '소속 없음' || !rcOwn(s, 'label')) return null; const cap = LB_ACT_CAP[coTier(t, 'label')];
+    return { way: 'lb', f: 'label', n: n.id, why: (n.pi || []).some(i => lbBusy(s.people[i])) ? '플레이어 회사에서 다른 일을 하는 사람이 있다' : n.ph === 'rest' ? '활동을 쉬는 중' : !lbFree(s, t, coHHc(coHHSc(s, 'label'))).includes(n) ? '레이블에 견줘 너무 큰 아티스트다' : lbActs(t).length >= cap ? `${coSizeN(t, 'label')}은 아티스트를 ${cap}팀까지 둔다` : '' };
+  }
+  const x = s.people[id], L = srRec(s, id), r = L && L.r; if (!r || r.m || r.st === 2 || x && (x.alive === false || x.coT || x.co && x.co.role !== 'cand')) return null;
+  if (L.pool) {
+    const f = RC_KF[r.k], A = TP.age[r.k], a = y - r.by; if (!f || !A || r.ag || !rcOwn(s, f) || a < A[0] - RC_.pre || a > A[1]) return null;
+    return { way: 'tr', f, k: r.k, pre: a < A[0] ? A[0] : 0, why: r.pw ? '들어가기로 약속한 회사가 있다' : auIn(s, id) ? '오디션 프로그램에 나가는 중' : a >= A[0] && coTrFree(s, t, f) <= 0 ? '연습실에 자리가 없다' : '' };
+  }
+  if (r.yc) return !r.yc[4] && rcOwn(s, 'mcn') && mktBSubs(s, id) >= 10 ** 3.3 ? { way: 'mc', f: 'mcn', why: coMcnPool(s, t).includes(r) ? '' : 'MCN에 견줘 너무 큰 채널이다' } : null;
+  if (!wcoFree(s, r)) return null; const J = rcJobs(s, r); return J.length ? { way: 'st', f: J[0].f, why: J[0].why } : null;
+}
+function rcAge(s, k, id) { const x = s.people[id], L = k === 'p' ? srRec(s, id) : null, z = x || L && L.r; return z ? calY(s) - z.by : 99; }
+function rcKid(s, k, id) { return k === 'p' && rcAge(s, k, id) < RC_.adult; }
+function rcCd(s, k, id) { const t = coT(s), v = t.rcx && t.rcx[`${k}:${id}`]; return v == null ? 0 : Math.max(0, RC_.cd - (s.t - v)); }
+function rcNoSet(s, k, id) { const t = coT(s); (t.rcx = t.rcx || {})[`${k}:${id}`] = s.t; }
+// 한 사람으로 활동하는 가수는 사람 카드 · 업계 카드 어느 쪽에서 불러도 같은 번호로 (사람 번호)
+function rcOpen(s, a, k, id) { if (!scDone(s, k, id) || rcCd(s, k, id)) return; const w = rcWay(s, k, id); if (!w || w.why) return; fireEvent(s, 'co_reach', { k, id, way: w.way, f: w.f, n: w.n, tk: w.k, pre: w.pre || 0 }); }
+// 단추에 보이는 와 줄 가능성 (레이블은 몫을 가장 적게 부를 때. 크리에이터는 접촉 창에서)
+function rcBoxP(s, id, w) {
+  const n = w.way === 'lb' ? npcBy(s, w.n) : null, p = n ? lbSignP(s, coT(s), { fans: Math.round(npcFans(n)), type: n.f === 'band' ? 'band' : n.io ? 'idol' : 'ssw' }, LB_CUTS[0]) : w.way === 'tr' ? rcTrP(s, srRec(s, id).r, w.f, w.k) : w.way === 'st' ? SF.yes[3] : null;
+  return p == null ? '' : ` · 와 줄 가능성 ${fmtPct(p)}`;
+}
+// 카드의 큰 단추 (조사를 마친 사람만)
+function rcBox(s, k, id) {
+  if (!coOn(s) || !scDone(s, k, id)) return ''; const L = k === 'p' ? srRec(s, id) : null, r = L && L.r;
+  if (r && L.pool && r.pw && r.pw[0] === 'me') return `<div class="rc-box"><div class="rc-w"><b>연습생 약속</b><span>${ymOfT(s, r.pw[1]).y}년에 들어온다</span></div></div>`;
+  const w = rcWay(s, k, id); if (!w) return ''; const cd = rcCd(s, k, id), why = cd ? `거절했다 · ${cd}달 뒤에 다시 접촉할 수 있다` : w.why, kid = rcKid(s, k, id);
+  return `<div class="rc-box"><button type="button" class="rc-b" data-rcgo="reach:${k}:${U.esc(id)}"${why ? ' disabled' : ''}><b>${kid ? '부모님께 연락' : '접촉'}</b><span>${why ? U.esc(why) : `${coFName(coT(s), w.f)} · ${{ tr: '연습생', lb: '소속 아티스트', mc: '소속 크리에이터', st: '직원' }[w.way]}${rcBoxP(s, id, w)}`}</span></button></div>`;
+}
+function rcClick(s, v) {
+  if (s.pending) { UI.minimized = false; closePanel(); showEvent(); return; }
+  const [a, k] = v.split(':', 2); rcOpen(s, a, k, v.slice(a.length + k.length + 2)); if (s.pending) { closePanel(); UI.minimized = false; save(s); showEvent(); stopLoop(); }
+}
+// 연습생으로 들어온다 (교내 오디션에서 데려올 때와 같은 길 — school.js schAudTake)
+function rcTrIn(s, r, f, k) {
+  const t = coT(s); if (r.k !== k && typeof rcDream === 'function') rcDream(s, r, k); const x = tpPerson(s, r, t, `${coFName(t, f)} 캐스팅`); schMeIn(s, t, f, [x.id], 5);
+  delete r.pw; tpTake(s, [x.id]); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; t.tr.push(x.id); coSeatAuto(s, t, x); return x;
+}
+function rcSkLine(s, id) { const x = srEye(s, id); if (!x || !x.sk) return ''; return learnedSkills(x).filter(k => k !== 'study').map(k => [k, piSkView(s, x, k)]).sort((a, b) => b[1].hi - a[1].hi).slice(0, 4).map(([k, v]) => `${SKILLS[k].n} ${v.lo === v.hi ? v.lo : `${v.lo}~${v.hi}`}`).join(' · '); }
+E({
+  id: 'co_reach', cat: '캐스팅', tag: 'career', bg: 'meeting', keepPop: true,
+  title: (s, d) => d.k === 'p' && d.way !== 'st' && rcKid(s, d.k, d.id) ? '부모님께 연락' : '접촉',
+  cond: s => coOn(s),
+  init(s, d) {
+    const t = coT(s);
+    if (d.way === 'lb') { d.a = lbMakeAct(s, t, npcBy(s, d.n)); if (!d.a) d.skip = true; }
+    else if (d.way === 'mc') { d.fresh = !s.people[d.id]; if (!wCrPeer(s, s.w.P[d.id])) d.skip = true; else d.fc = { tg: Math.round(mktBCrTg(s, s.w.P[d.id])) }; }
+    else if (d.way === 'st') d.J = rcJobs(s, s.w.P[d.id]).filter(j => !j.why);
+  },
+  text(s, d) {
+    const t = coT(s), n = d.way === 'lb' && npcBy(s, d.n), L = d.k === 'p' ? srRec(s, d.id) : null, r = L && L.r;
+    if (n) return `${n.f === 'band' ? `「${n.n}」 · 밴드 ${(n.pi || []).length}명` : `${n.n} · ${calY(s) - n.by}세 · 솔로 가수`}\n팬 ${fmtFans(d.a.fans)} · 활동 ${lbActYr(d.a)} · 계약 ${yrs(LB_TERM)} · 계약금 ${fmtWon(lbBonus(d.a.fans))}\n\n${coPersTxt(s, 'label')}\n소속 아티스트 ${coCapN(lbActs(t).length, LB_ACT_CAP[coTier(t, 'label')], '팀')} · 자본금 ${fmtWon(coM(t, 'label'))}`;
+    if (d.way === 'mc') { const x = s.people[d.id]; return `${coCrLabel(s, x)}\n구독자 ${fmtFans(x.yt.subs)} · 소속 없음 · 계약 2년\n\n${coPersTxt(s, 'mcn')}`; }
+    const nm = `${srNm(s.people[d.id] || r)} · ${rcAge(s, 'p', d.id)}세 · ${r.g === '여' ? '여성' : '남성'}`, sk = rcSkLine(s, d.id);
+    return [nm, d.way === 'tr' ? `꿈: ${RC_KN[r.k] || (TP_OD[r.k] ? TP_OD[r.k].n : '아직 없음')}` : '', sk].filter(Boolean).join('\n') + (d.pre ? `\n\n아직 연습생을 시작할 나이가 아니다. 지금은 약속만 하고, ${d.pre}세가 되는 ${r.by + d.pre}년에 들어온다.` : '');
+  },
+  ch(s, d) {
+    const t = coT(s), no = { t: '그만둔다', no: 1, f: s => { rcBack(s, d); return ''; } };
+    if (d.way === 'lb') return LB_CUTS.map(c => { const b = lbBonus(d.a.fans), p = lbSignP(s, t, d.a, c), mo = coM(t, 'label') >= b; return { t: `레이블 몫 ${pctN(c)}로 계약하자고 한다`, ok: () => mo, h: mo ? `받아들일 가능성 ${fmtPct(p)}` : '자본금이 모자란다', f: s => rcLb(s, d, c, p) }; }).concat([no]);
+    if (d.way === 'mc') return CO_MCN_CUTS.map(b => { const x = coMcnView(s, { forecast: { [d.id]: d.fc } }, s.people[d.id]), c = coMcnCut(t, x, b), p = coMcnP(s, t, x, c); return { t: `회사 몫 ${pctN(c)}로 계약하자고 한다`, h: `받아들일 가능성 ${fmtPct(p)}`, f: s => rcMc(s, d, c, p) }; }).concat([no]);
+    if (d.way === 'st') return d.J.map(j => ({ t: `${josa(j.job === 'trainer' ? trFieldN(j.k) : CO_JOBS[j.job], '으로')} 와 달라고 한다`, h: `${Object.keys(t.f).length > 1 ? `${coFName(t, j.f)} · ` : ''}월급 ${fmtWon(j.sal)} · 와 줄 가능성 ${fmtPct(SF.yes[3])}`, f: s => rcSt(s, d, j) })).concat([no]);
+    const r = srRec(s, d.id).r, p = rcTrP(s, r, d.f, d.tk); return [{ t: d.pre ? `${d.pre}세가 되면 연습생으로 와 달라고 한다` : '연습생으로 와 달라고 한다', h: `와 줄 가능성 ${fmtPct(p)}`, f: s => rcTr(s, d, r, p) }, no];
+  },
+});
+function rcBack(s, d) { if (d.a) coClean(s, d.a.ids, []); if (d.fresh && typeof wCrBack === 'function') wCrBack(s, [d.id]); }
+function rcTr(s, d, r, p) {
+  const t = coT(s), nm = srNm(s.people[d.id] || r); if (!U.chance(p)) { rcNoSet(s, 'p', d.id); return `${josa(nm, '은는')} ${rcKid(s, 'p', d.id) ? '부모님과 상의한 끝에 ' : ''}제안을 거절했다.`; }
+  if (!d.pre) { rcTrIn(s, r, d.f, d.tk); return `${josa(nm, '이가')} 「${coFName(t, d.f)}」 연습생으로 들어왔다.`; }
+  rcPwSet(s, r, d.f, d.tk, d.pre); return `${josa(nm, '이가')} ${r.by + d.pre}년에 「${coFName(t, d.f)}」 연습생으로 들어오기로 약속했다.`;
+}
+function rcLb(s, d, c, p) {
+  const t = coT(s), n = npcBy(s, d.n), nm = n.f === 'band' ? `「${n.n}」` : n.n, ok = U.chance(p); coPersUse(s, 'label', ok ? 1 : 0, ok ? 0 : 1);
+  if (!ok) { rcBack(s, d); rcNoSet(s, d.k, d.id); return `${josa(nm, '은는')} 제안을 거절했다.`; }
+  lbSign(s, t, d.a, c); if (!t.lfirst) { t.lfirst = true; milestone(s, `${age(s)}세에 레이블 「${coFName(t, 'label')}」의 첫 아티스트 ${josa(nm, '과와')} 계약했다.`); }
+  return `${josa(nm, '이가')} ${josa(`「${coFName(t, 'label')}」`, '과와')} 계약했다.`;
+}
+function rcMc(s, d, c, p) {
+  const t = coT(s), x = s.people[d.id], nm = mcnCrName(x), ok = U.chance(p); coPersUse(s, 'mcn', ok ? 1 : 0, ok ? 0 : 1);
+  if (!ok) { rcBack(s, d); rcNoSet(s, 'p', d.id); return `${josa(nm, '은는')} 제안을 거절했다.`; }
+  coMcnSign(s, t, x, c, d.fc); if (!t.mfirst) { t.mfirst = true; milestone(s, `${age(s)}세에 「${t.name}」에 첫 크리에이터 ${josa(nm, '이가')} 들어왔다.`); }
+  return `${josa(nm, '이가')} 「${coFName(t, 'mcn')}」에 들어왔다.`;
+}
+function rcSt(s, d, j) {
+  const t = coT(s), r = s.w.P[d.id], nm = srNm(s.people[d.id] || r); if (!U.chance(SF.yes[3])) { rcNoSet(s, 'p', d.id); return `${josa(nm, '은는')} 제안을 거절했다.`; }
+  return coHireDo(s, { job: j.job, k: j.k, f: j.f }, coStaffFromW(s, t, r, j.job, j.k, j.f));
+}
+// ── 약속 ──
+function rcPwSet(s, r, f, k, a) { const t = coT(s); r.pw = ['me', s.t + (r.by + a - calY(s)) * 12 - calM(s), f, k, r.k]; (t.pwl = (t.pwl || []).filter(e => e[0] !== r.id)).push([r.id, r.n]); }
+function rcTick(s) {
+  if (!coOn(s)) return; const t = coT(s);
+  if (t.rcx) { for (const q in t.rcx) if (s.t - t.rcx[q] >= RC_.cd) delete t.rcx[q]; if (!Object.keys(t.rcx).length) delete t.rcx; }
+  if (t.pwl) t.pwl = t.pwl.filter(([id, nm]) => {
+    const r = s.tp.L.find(q => q.id === id), say = x => scLog(s, x, ['p', id], nm);
+    if (!r || !r.pw || r.pw[0] !== 'me' || r.ag || !t.f[r.pw[2]] || ![r.pw[3], r.pw[4]].includes(r.k) /* 그사이 꿈을 바꿨다 */) { if (r) delete r.pw; say(`${nm}의 연습생 약속이 없던 일이 됐다.`); return false; }
+    if (s.t < r.pw[1]) return true; const f = r.pw[2];
+    if (coTrFree(s, t, f) > 0) { rcTrIn(s, r, f, r.pw[3]); say(`${josa(nm, '이가')} 약속대로 「${coFName(t, f)}」 연습생으로 들어왔다.`); return false; }
+    if (s.t - r.pw[1] < RC_.wait) return true; delete r.pw; say(`연습실에 자리가 없어 ${nm}의 연습생 약속이 없던 일이 됐다.`); return false;
+  });
+  if (t.pwl && !t.pwl.length) delete t.pwl;
+}
+// 회사를 닫거나 물러남: 거절 기록 · 약속
+function rcEnd(s, t) { const I = new Set((t.pwl || []).map(e => e[0])); if (I.size && tpOn(s)) for (const r of s.tp.L) if (I.has(r.id) && r.pw && r.pw[0] === 'me') delete r.pw; delete t.pwl; delete t.rcx; }

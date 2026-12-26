@@ -839,7 +839,7 @@ function schAudRN(R) { return `${Math.floor(R / 12)}년 ${R % 12 + 1}월`; }
 function schAudOn(s) {
   const y = calY(s), A = TP.age.idol, O = {};
   for (const r of s.tp.L) {
-    if (r.k !== 'idol' || r.ag || r.m || !wLive(s, r.id) || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
+    if (r.k !== 'idol' || r.ag || r.pw || r.m || !wLive(s, r.id) || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
     const sc = schCur(s, r, 0);
     if (sc && sc.ty === 'mus') (O[sc.id] = O[sc.id] || []).push(r);
   }
@@ -996,7 +996,7 @@ function schAudRun(s, R, P) {
   const W = {}, wt = k => k in W ? W[k] : (W[k] = schAudW(s, k)), nm = k => schPaCoN(s, k) || '다른 회사', took = {};
   for (const id of U.shuffle(Object.keys(pick))) {
     const { r, L } = pick[id];
-    if (r.ag || !wLive(s, r.id) || auIn(s, r.id)) continue;
+    if (r.ag || r.pw || !wLive(s, r.id) || auIn(s, r.id)) continue;
     let w = null;
     if (L.length === 1) { if (wt(L[0][0]).t > 1 || U.chance(SCH_CS.ac)) w = L[0]; }
     else w = U.wpick(L, z => wt(z[0]).w);

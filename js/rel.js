@@ -463,9 +463,10 @@ function nwCard() {
 document.addEventListener('click', e => {
   const q = e.target && e.target.closest ? e.target.closest('[data-nwl]') : null;
   if (q && S) { const [k, id] = q.dataset.nwl.split(':'); e.preventDefault(); e.stopImmediatePropagation(); UI.srCt = 'c'; UI.nwSt = [{ k, id }]; nwCard(); return; }
-  const b = e.target && e.target.closest && e.target.closest('.nw-pop') ? e.target.closest('[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-src],[data-srback],[data-srct],[data-wao],[data-srfol],[data-scput]') : null;
+  const b = e.target && e.target.closest && e.target.closest('.nw-pop') ? e.target.closest('[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-src],[data-srback],[data-srct],[data-wao],[data-srfol],[data-scput],[data-rcgo]') : null;
   if (!b || !S) return;
   const d = b.dataset; e.preventDefault(); e.stopImmediatePropagation();
+  if (d.rcgo) { popClose(); rcClick(S, d.rcgo); return; } // v452
   if (d.srfol || d.scput) srAct(d); else if (d.wao) UI.waO = UI.waO === d.wao ? null : d.wao; else if (d.srct) UI.srCt = d.srct; else if (d.srback != null) UI.nwSt = (UI.nwSt || []).slice(0, -1);
   else { UI.srCt = 'c'; UI.nwSt = (UI.nwSt || []).concat({ k: d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : d.srv != null ? 'v' : d.srh != null ? 'h' : 'c', id: d.srp || d.srn || d.srs || d.srv || d.srh || d.src }).slice(-SR.st); }
   nwCard();
