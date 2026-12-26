@@ -204,7 +204,7 @@ function srPastLines(s, r, T, job) { // T: 끝난 활동을 찾는 함수 (지�
   const sbT = n => n != null ? ` (구독자 ${fmtFans(n)})` : '';
   for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[6] || (AG[e[2]] && !AG[e[2]].off ? AG[e[2]].n : '')} ${e[3]}기 버츄얼 아이돌 「${e[4]}」${sbT(e[5])}`]);
   for (const e of r.ych || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[2] === 1 ? '개인세 버튜버' : '스트리머'} 「${e[3]}」${sbT(e[4])}`]);
-  const pd = !job && pdgLine(r.prd); if (pd) o.push(pd); // v454 (prodigy.js)
+  for (const pd of job ? [] : [pdgLine(r.prd), pdgPlLine(s, r.prd)]) if (pd) o.push(pd); // v454 · v456 (prodigy.js)
   return o.sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 // ── v449: 플레이어의 눈 · 관심 인물 ──
@@ -307,7 +307,7 @@ function srPRows(s, id, r0) { // r0: 보관함의 기록 (past.js)
 }
 // 사람 카드의 기록: 대회 상 · 시상식 · 지난 일
 function srPSecs(s, id) {
-  const x = s.people && s.people[id], L = srRec(s, id), r = L && L.r, past = r ? srPastLines(s, r) : x && pdgLine(x.prd) ? [pdgLine(x.prd)[1]] : [];
+  const x = s.people && s.people[id], L = srRec(s, id), r = L && L.r, past = r ? srPastLines(s, r) : x ? [pdgLine(x.prd), pdgPlLine(s, x.prd)].filter(Boolean).map(e => e[1]).reverse() : [];
   return srAwSecs(r, x) + (past.length ? srSec('지난 일', past.length) + `<ul class="sr-ul">${past.map(t => `<li>${U.esc(t)}</li>`).join('')}</ul>` : '');
 }
 function srAwSecs(r, x) {
@@ -433,6 +433,7 @@ function srSHTML(s, id) {
   if (pc.some(Boolean)) h += srSec('대회 상') + `<p class="sr-p">${SR_PZ.map((n, i) => pc[i] ? `${n} ${pc[i]}` : '').filter(Boolean).join(' · ')}</p>` + `<div class="pbn-list">${srLast(s, sc.pl, e => e[3]).map(e => srPRow(s, e[3], `${e[0]}년 ${SCH_CT[e[1]] ? SCH_CT[e[1]].n : '대회'} ${SR_PZ[e[2]]}`)).join('')}</div>`;
   const au = srLast(s, sc.au, e => e[3]);
   if (au.length) h += srSec('연습생이 된 재학생', (sc.au || []).length) + `<div class="pbn-list">${au.map(e => srPRow(s, e[3], `${e[0]}년 ${e[4] || (AG[e[2]] ? AG[e[2]].n : '')} (${SR_AU[e[1]] || ''})`)).join('')}</div>`;
+  const yj = srLast(s, sc.yj, e => e[1]); if (yj.length) h += srSec('입학한 영재', sc.yj.length) + `<div class="pbn-list">${yj.map(e => srPRow(s, e[1], `${e[0]}년 입학 · ${e[2]}`)).join('')}</div>`; // v456
   const gd = srLast(s, (sc.gd || []).filter(e => e[2]), e => e[2]);
   if (gd.length) h += srSec('졸업 수석') + `<div class="pbn-list">${gd.map(e => srPRow(s, e[2], `${e[0]}년 졸업 (졸업생 ${e[1]}명)`)).join('')}</div>`;
   const sh = Object.keys(sc.sh || {}).filter(d => SCH_D[d]);

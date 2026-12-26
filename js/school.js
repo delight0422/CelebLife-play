@@ -433,9 +433,9 @@ function schAdOf(s, R, y) {
   for (const id in s.w.S) {
     const sc = s.w.S[id]; if (sc.op && y + 1 < sc.op || sc.cls) continue; /* v436: 아직 뽑지 않는 학교 · v437: 문을 닫는 학교 */ const a = o[id] = { y };
     for (const d of schDpNew(sc)) {
-      const k = id + '.' + d.id, h = R.H[k] || [], n = h.length, v = x => r1(h[x].P[h[x].i].S), [nf, nh] = schJN(schSeats(sc, d), sc);
-      a[d.id] = n ? [n >= schSeats(sc, d) ? v(n - 1) : null, nh ? v(Math.min(n, nh) - 1) : null, nf ? v(Math.min(n, nf) - 1) : null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)] : [null, null, null, R.ap[k] || 0, 0, schSr(sc, d.id), schSeats(sc, d)]; // v428: 여섯째 칸은 선발 규정 · 일곱째는 그때의 모집 인원
-      if (sc.dm && R.dq) { const F = h.filter(x => x.P[x.i].o.far), q = R.dq[k] || 0; a[d.id].push(F.length && F.length >= q ? r1(Math.min(...F.map(x => x.P[x.i].S))) : null, R.af[k] || 0, F.length); } // v433: 기숙사 합격선 · 멀리서 지원 · 기숙사에 들어감
+      const k = id + '.' + d.id, h = R.H[k] || [], n = h.length, hp = h.filter(x => !x.pd) /* v456: 약속으로 들어온 영재는 합격선에 넣지 않는다 */, m = hp.length, v = x => r1(hp[x].P[hp[x].i].S), [nf, nh] = schJN(schSeats(sc, d), sc);
+      a[d.id] = m ? [n >= schSeats(sc, d) ? v(m - 1) : null, nh ? v(Math.min(m, nh) - 1) : null, nf ? v(Math.min(m, nf) - 1) : null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)] : [null, null, null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)]; // v428: 여섯째 칸은 선발 규정 · 일곱째는 그때의 모집 인원
+      if (sc.dm && R.dq) { const F = hp.filter(x => x.P[x.i].o.far), q = R.dq[k] || 0; a[d.id].push(F.length && F.length >= q ? r1(Math.min(...F.map(x => x.P[x.i].S))) : null, R.af[k] || 0, h.filter(x => x.P[x.i].o.far).length); } // v433: 기숙사 합격선 · 멀리서 지원 · 기숙사에 들어감
     }
   }
   return o;
@@ -451,7 +451,8 @@ function schAdmit(s, K, ye, first) {
   const S = s.w.S, cap = {}, st = schStCut(K), L = [], E = {}, dq = schDmQ(s, ye); // v433
   schEach(s, r => { if (r.hs[2] === ye && r.st !== 2) { const k = r.hs[0] + '.' + r.hs[1]; E[k] = (E[k] || 0) + 1; } });
   for (const id in S) for (const d of schDpL(S[id])) { const k = id + '.' + d.id; cap[k] = S[id].cls ? 0 : Math.max(0, schSeats(S[id], d) - (E[k] || 0)); }
-  for (const r of K) { const D = schWish(s, r, st); if (D.length) L.push({ r, O: schOpts(s, r, D, dq, ye), rc: U.fl(0.5, 1.5) }); }
+  const pW = pdgAdmit(s, K, ye, cap, dq), pI = new Set(pW.map(e => e.r)); // v456: 입학을 약속한 영재 (prodigy.js)
+  for (const r of K) { if (pI.has(r)) continue; const D = schWish(s, r, st); if (D.length) L.push({ r, O: schOpts(s, r, D, dq, ye), rc: U.fl(0.5, 1.5) }); }
   const mE = meSchEntry(s, ye); // v308: 그해 지원서를 낸 주인공
   if (mE) L.push(mE);
   let A = null;
@@ -460,7 +461,7 @@ function schAdmit(s, K, ye, first) {
     A = {}; const X = []; for (const id in S) if (S[id].ad) { A[id] = Object.assign({}, S[id].ad); for (const d of schDpNew(S[id])) if (S[id].ad[d.id] ? !schAdQ(S[id], d.id) : S[id].od) { delete A[id][d.id]; X.push([id, d.id]); } } else if (S[id].op && ye >= S[id].op) { A[id] = {}; for (const d of schDpNew(S[id])) X.push([id, d.id]); } // v436: 새 학교 · 새 학과도 한 번 어림한다
     if (X.length) { const N0 = schAdOf(s, schRound(L, A, cap, dq), ye - 1); for (const [id, d] of X) A[id][d] = N0[id][d]; } // v428: 선발 규정이 바뀐 학과는 새 눈금의 합격선을 한 번 어림한다
   }
-  const R = schRound(L, A, cap, dq);
+  const R = schRound(L, A, cap, dq); pdgAdmitIn(s, pW, R, ye); // v456
   for (const k in R.H) for (const a of R.H[k]) { const o = a.P[a.i].o; a.r.hs = [o.sc.id, o.d.id, ye, a.j || 0]; schHsAll(s, a.r.id, a.r.hs); }
   if (mE) meSchRes(s, mE);
   const N = schAdOf(s, R, ye - 1);
@@ -813,7 +814,7 @@ function schSchY(s) {
     Lg.sort((p, q) => q[0] - p[0]);
     const [nf, nh] = schJN(Lg.length, sc, 1);
     Lg.forEach(([, r, id], i) => {
-      const j = i < nf ? 2 : i < nh ? (schWealthT(id === s.me ? { wp: meWp(s) } : T[id] || (s.w.P[id] && (s.w.P[id].wp != null || r.wp == null) ? s.w.P[id] : r)) === 1 ? 2 : 1) : 0;
+      const j = pdgSj(r, sc) /* v456 */ || i < nf ? 2 : i < nh ? (schWealthT(id === s.me ? { wp: meWp(s) } : T[id] || (s.w.P[id] && (s.w.P[id].wp != null || r.wp == null) ? s.w.P[id] : r)) === 1 ? 2 : 1) : 0;
       if (r.hs[3] !== j) { r.hs[3] = j; schHsAll(s, id, r.hs, T[id]); }
     });
   }
