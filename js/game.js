@@ -1851,6 +1851,7 @@ function tick(s) {
   if (typeof kidFrSync === 'function') { try { kidFrSync(s); } catch (e) { console.warn('친구 맞추기를 건너뛴다', e); } }
   if (typeof nearMonth === 'function') { try { nearMonth(s); } catch (e) { console.warn('가까이 지내기를 건너뛴다', e); } } // v442: 함께 지내는 사람과 가까워지고 떨어진 사람과 멀어진다 (rel.js)
   if (typeof lossMonth === 'function') { try { lossMonth(s); } catch (e) { console.warn('부고를 건너뛴다', e); } } // v443 (rel.js)
+  if (typeof plainYear === 'function') { try { plainYear(s); } catch (e) { console.warn('만난 사람의 일을 건너뛴다', e); } } // v444: 3월마다 (rel.js)
   // v345: 세계 회사의 평판이 그 회사의 기준으로 조금씩 (worldco.js — 이달 성적은 생길 때 바로 적었다)
   if (typeof wcoMonth === 'function') { try { wcoMonth(s); } catch (e) { console.warn('회사 기록의 한 달을 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
@@ -1963,14 +1964,7 @@ function famCall(s, n) {
 function peopleYear(s) {
   for (const n of people(s)) {
     const na = pAge(s, n);
-    // v224: 학창 시절에 만난 사람은 열아홉 살이 넘으면 '학생'이 아니다 — 대학생이 되고, 그 뒤 일을 시작한다 (예전엔 스무 살이 넘어도 운이 없으면 계속 '학생'이었다)
-    const free = !['자녀', '형제자매', '엄마', '아빠', '업계'].includes(n.rel) && !n.ind;
-    if (free && n.job === '학생' && na >= 19 && na < 23) n.job = '대학생';
-    if (free && ((n.job === '학생' && na >= 23) || (n.job === '대학생' && na >= 22 && U.chance(0.45)))) {
-      n.job = jobPick(['회사원', '대학원생', '공무원 준비생', '간호사', '카페 사장', '프리랜서 디자이너', '은행원', '스트리머', '교사', '개발자'], na); // v252: 그 나이에 할 수 있는 일만 (21세 간호사가 나왔다)
-      const near = n.rel === '연인' || n.rel === '배우자';
-      if (near || n.aff >= 40) addLog(s, `${near ? n.rel + ' ' : ''}${josa(n.name, '이가')} ${josa(n.job, '이가')} 되었${near ? '다.' : '다는 소식을 들었다.'}`, 'news');
-    }
+    // 직업은 3월마다 자기 공부 · 재능대로 (v444 rel.js plainYear — 예전에는 여기서 무작위로)
     // 결혼: 가족(형제자매 · 자녀)이면 결혼식에 참석하고, 남이면 청첩장이 온다 (미성년자인 나에게는 어른 동료의 청첩장이 오지 않는다)
     // 아이돌 그룹 멤버 · 연습생 동기는 30세 전에 대놓고 결혼하지 않는다. 몰래 결혼했다가 기사로 알려질 수는 있다
     if (!n.married && na >= 27 && !['연인', '배우자', '엄마', '아빠'].includes(n.rel) && U.chance(0.07)) {

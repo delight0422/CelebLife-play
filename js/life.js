@@ -498,15 +498,13 @@ function sibLoanMonth(s) {
 }
 // ───── 형제자매: 태어날 때 위로 형제가 있으면 사람으로 만든다 (동생은 태어날 때 만든다) ─────
 // v213: 나이에 맞는 직업만 (스무 살 교수가 나오던 것). 잘사는 집 형제는 그 직업을 가질 나이가 될 때까지 대학생 · 대학원생
-function sibJob(s, a) { if (a < 7) return '아이'; if (a < 19) return '학생'; if (a < 23 && U.chance(0.5)) return '대학생'; return jobPick(s.wealth <= 3 ? JOBS_LOW : s.wealth <= 7 ? JOBS_MID : JOBS_HIGH, a, a < 24 ? '대학생' : a < 28 ? '대학원생' : '회사원'); }
+function sibJob(a) { return a < 7 ? '아이' : '학생'; } // v444: 열아홉부터는 자기 공부 · 재능대로 (rel.js pjNow · plainYear)
 function makeSib(s, a, g) {
   // 형제자매는 나와 성이 같다
   const sg = g || (U.chance(0.5) ? '여' : '남');
-  const n = makePerson(s, { g: sg, name: me(s).name.slice(0, 1) + U.pick(sg === '여' ? NAMES_F : NAMES_M), age: Math.max(0, a), rel: '형제자매', aff: U.int(55, 80), job: sibJob(s, a), tal: inheritTalents(mom(s), dad(s)), met: '가족' });
-  n.contactT = s.t;
+  const n = makePerson(s, { g: sg, name: me(s).name.slice(0, 1) + U.pick(sg === '여' ? NAMES_F : NAMES_M), age: Math.max(0, a), rel: '형제자매', aff: U.int(55, 80), job: sibJob(a), tal: inheritTalents(mom(s), dad(s)), met: '가족' });
+  n.contactT = s.t; if (a >= 19) n.job = pjNow(s, null, n);
   return n;
 }
 // 해마다: 형제자매의 직업이 나이에 맞게 바뀐다
-function sibYear(s) {
-  for (const n of sibs(s)) { const a = pAge(s, n); if ((n.job === '아이' && a >= 7) || (n.job === '학생' && a >= 19) || (n.job === '대학생' && a >= 24) || (n.job === '대학원생' && a >= 28) || (JOB_MIN_AGE[n.job] || 0) > a) n.job = sibJob(s, a); }
-}
+function sibYear(s) { for (const n of sibs(s)) if (n.job === '아이' && pAge(s, n) >= 7) n.job = '학생'; }
