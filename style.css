@@ -235,6 +235,19 @@ tr.car-now td { background: #f0f1f5; }
 .npc { border: 1px solid var(--line); border-radius: 14px; padding: var(--sp-3) var(--sp-3); margin-bottom: var(--sp-2); }
 .npc-h { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
 .npc-d { font-size: var(--fs-2); color: var(--ink2); margin-top: 2px; }
+/* v442: 사람 카드 (rel.js npcCard) */
+.rl-gr { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 8px; padding: 2px 0 4px; }
+.rl-c { display: flex; gap: 9px; background: #f6f7f9; border: 1px solid #e2e3e9; border-radius: 12px; padding: 8px 10px; min-width: 0; text-align: left; }
+.rl-f { flex: none; width: 48px; height: 54px; overflow: hidden; position: relative; border: 0; border-radius: 10px; background: #e9eaf0; padding: 0; cursor: pointer; }
+.rl-f > span { position: absolute; left: -7px; top: 1px; height: 108px; width: 62px; display: block; }
+.rl-b { flex: 1; min-width: 0; }
+.rl-b small { display: block; color: #6d6a78; font-size: 12px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-n { background: none; border: 0; padding: 0; margin: 0 5px 0 0; font: inherit; font-size: 15px; color: inherit; cursor: pointer; }
+.rl-t { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #e4e0f4; color: #4b3f86; margin-right: 4px; }
+.rl-t.far { background: #e8e9ee; color: #6d6a78; } .rl-t.bad { background: #fde3e6; color: #b3263f; }
+.rl-a { display: flex; align-items: center; gap: 8px; margin-top: 5px; } .rl-a i { flex: 1; height: 5px; border-radius: 9px; background: #dfe0e7; overflow: hidden; display: block; } .rl-a u { display: block; height: 100%; background: #ff5f9a; border-radius: 9px; } .rl-a em { font-style: normal; font-weight: 700; font-size: 12px; }
+.rl-bt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; align-items: center; } .rl-bt .btn.sm { font-size: 12px; padding: 3px 9px; min-height: 0; text-align: left; white-space: normal; } .rl-bt .hint { font-size: 11px; }
+.nx-dot.nx-mk { background: #ffc93c; color: #4a3200; font-weight: 900; }
 .npc-btns { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); flex-wrap: wrap; }
 .rel { font-size: var(--fs-2); color: var(--muted); }
 .rel.love { color: var(--pink); font-weight: 700; }

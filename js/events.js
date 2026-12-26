@@ -1008,7 +1008,7 @@ E({
     const n = s.people[d.id];
     return [
       { t: '사귄다', f: s => { n.rel = '연인'; n.dateT = s.t; n.hidden = false; s.partner = n.id; aff(n, 12); n.contactT = s.t; milestone(s, `${age(s)}세에 ${josa(n.name, '과와')} 사귀기 시작했다.`); return `${n.name}의 고백을 받아 줬다. 오늘부터 1일이다.` + fx(s, { stress: -10 }); } },
-      { t: '조금 더 알아 가고 싶다고 한다', f: s => { aff(n, 4); n.contactT = s.t; if (!d.old) n.rel = '지인'; return `${n.name}에게 아직은 잘 모르겠다고, 조금 더 알아 가고 싶다고 했다.`; } },
+      { t: '조금 더 알아 가고 싶다고 한다', f: s => { aff(n, 4); n.contactT = s.t; if (!d.old) { n.rel = '지인'; n.metT = s.t; } return `${n.name}에게 아직은 잘 모르겠다고, 조금 더 알아 가고 싶다고 했다.`; } },
       { t: '거절한다', no: 1, f: s => { aff(n, d.old ? -15 : -5); return `${n.name}의 고백을 정중히 거절했다.` + (d.old ? ' 사이가 조금 어색해졌다.' : ''); } },
     ];
   },
@@ -1113,7 +1113,7 @@ E({
     const n = s.people[id];
     return { t: `${n.name} · ${pAge(s, n)}세 · ${n.job}`, h: `${n.g === '여' ? '여성' : '남성'} · ${TRAIT_BY[n.trait].n} · ${n.look}${soulTag(n)}`, f: s => {
       meetClean(s, d, n.id);
-      if (U.chance(meetChem(s, n))) { n.hidden = false; n.aff = U.int(58, 70); n.contactT = s.t; return `${josa(n.name, '과와')} 만났다. 이야기가 잘 통해서 시간 가는 줄 몰랐다. 다음에 또 보기로 했다.` + fx(s, { stress: -5 }); }
+      if (U.chance(meetChem(s, n))) { n.hidden = false; n.aff = U.int(58, 70); n.contactT = s.t; n.metT = s.t; n.metS = d.src; /* v442: 1년 동안 데이트할 수 있다 (rel.js) */ return `${josa(n.name, '과와')} 만났다. 이야기가 잘 통해서 시간 가는 줄 몰랐다. 다음에 또 보기로 했다.` + fx(s, { stress: -5 }); }
       delete s.people[n.id];
       return `${josa(n.name, '과와')} 만났지만 어색한 분위기로 끝났다. 다시 연락은 오지 않았다.` + fx(s, { stress: 2 });
     } };

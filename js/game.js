@@ -1849,6 +1849,7 @@ function tick(s) {
   if (typeof schMonth === 'function') { try { schMonth(s); } catch (e) { console.warn('학교의 한 달을 건너뛴다', e); } }
   //   v311: 세계의 아이인 채로 진짜 사람이 된 친구는 그달 풀 기록대로 (school.js kidFrSync)
   if (typeof kidFrSync === 'function') { try { kidFrSync(s); } catch (e) { console.warn('친구 맞추기를 건너뛴다', e); } }
+  if (typeof nearMonth === 'function') { try { nearMonth(s); } catch (e) { console.warn('가까이 지내기를 건너뛴다', e); } } // v442: 함께 지내는 사람과 가까워지고 떨어진 사람과 멀어진다 (rel.js)
   // v345: 세계 회사의 평판이 그 회사의 기준으로 조금씩 (worldco.js — 이달 성적은 생길 때 바로 적었다)
   if (typeof wcoMonth === 'function') { try { wcoMonth(s); } catch (e) { console.warn('회사 기록의 한 달을 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다
@@ -1980,7 +1981,6 @@ function peopleYear(s) {
         else if (n.aff >= 45 && age(s) >= 19) addLog(s, `${n.name}에게서 청첩장이 왔다.`, 'news');
       }
     }
-    if (s.t - (n.contactT || 0) > 12 && !['배우자', '엄마', '아빠', '자녀', '형제자매', '업계'].includes(n.rel)) aff(n, -3);
     homemakerFix(s, n);
   }
 }
@@ -2196,7 +2196,7 @@ function bodyMonth(s) {
   const p = partner(s);
   // 연인·배우자: 반년 안에 한 번은 데이트하면 가까워지고, 그보다 오래 안 만나면 멀어진다. 결혼하면 배우자 수입이 들어온다
   if (p) {
-    const since = s.t - (p.callT != null ? p.callT : (p.dateT != null ? p.dateT : s.t));
+    const since = s.t - Math.max(p.callT != null ? p.callT : -1, p.dateT != null ? p.dateT : -1, p.callT == null && p.dateT == null ? s.t : -1); // v442: 사귀기 전 데이트보다 사귀기 시작한 달이 뒤면 그 달부터
     aff(p, (since <= 6 ? 0.4 : since <= 12 ? -0.4 : -1) - (p.trait === 'sensitive' && s.stress > 70 ? 1 : 0));
     p.contactT = s.t;
     // v259: 실제 정산 · 월급이 없는 배우자는 이달 공식 월급을 그 사람에게 적는다 (person.js p.ern). 집에는 그 사람 한 달 벌이의 절반이 들어온다 (events.js spousePay)
@@ -2595,6 +2595,7 @@ function pfRename(o) {
   return o;
 }
 function migrate(s) {
+  delete s.contactH; delete s.contactN; delete s.pplSeenT; // v442: '연락하기'가 없어졌다 (rel.js)
   if (typeof wcoSgOff === 'function') wcoSgOff(s); // v395: 없어진 섭외 매니저 자리 · 명단 (worldco.js — 업계 명단을 읽는 코드보다 먼저)
   if (!Array.isArray(s.chart)) s.chart = []; // v271: 주별 음원 차트에 올라 있는 곡 (music.js chartMonth) — 예전 저장의 곡은 모두 끝난 곡으로 친다
   twinFix(s); // v248: 피아노 · 키보드는 같이 배운다 — 하나만 가진 사람(예전 저장)에게 다른 쪽을 채운다

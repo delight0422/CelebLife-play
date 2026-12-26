@@ -3819,7 +3819,7 @@ CAREERS.band = {
     if (ob === 'yt') t.b.f += cpYtF(t.b.f, 0.3); if (ob === 'pr' && !rest) practice(s, p, t.b.my, PM.pr * Math.max(1, n) * (CBP.off.pr - 1), 1);
     twAdd(t.b, twOf(t.b) < 60 ? 0.5 : -0.3); // 그냥 같이 지내는 것만으로는 60까지. 그 위는 팀 활동 · 사건으로 올리고, 손을 놓으면 천천히 내려온다
     if (PM.tw) twAdd(t.b, PM.tw); // v245: 새 곡 작업 중에는 편곡 · 녹음을 같이 하며 손발이 더 맞는다
-    for (const m of mem) { if (U.chance(0.1)) { bond(s, m, -U.int(3, 8)); twAdd(t.b, -1); } else bond(s, m, U.int(0, 2)); }
+    for (const m of mem) { if (U.chance(0.1)) { bond(s, m, -U.int(3, 8)); twAdd(t.b, -1); } } // v442: 함께 지내며 가까워지는 몫은 rel.js
     // 클럽 공연: 팬이 조금씩 는다
     if (!rest) {
       const pw = bandPower(s, t);

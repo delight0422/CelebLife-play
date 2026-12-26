@@ -201,7 +201,6 @@ function acStuMonth(s, t, n) {
     if (act && x.acT && !o.tr) { const g = acStuDeb(s, t, x); bond(s, x, 6); B.push({ id, how: 'deb', gn: '', g }); }
     //   v402: 매니저가 플레이어에게 맡긴 사람은 회사 레슨이 곧 플레이어의 레슨이다 (npc.js tpAgGrow · acMonth가 플레이어의 지도력 · 상성으로)
     acStuUp(s, x, o, n && !(o.r.ta && o.r.ta[k] === 'me') ? AS.gr * (1 + teachLv(p, k) / 50) * Math.min(2, n) : 0);
-    if (n) { bond(s, x, 1); x.contactT = s.t; }
     if (!f1 && o.n && o.n.f === 'actor' && F[o.n.id]) f1 = [id, F[o.n.id].n];
   }
   //   v402: 매니저의 배정이 바뀌었으면 명단을 맞추고 알린다 (석 달에 한 번까지)

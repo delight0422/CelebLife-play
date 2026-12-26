@@ -1897,7 +1897,7 @@ function showEnding(preview) {
 
 // ───── 패널 ─────
 // v194: 인간관계 창은 다시 열어도 저번에 펼치고 접은 그대로 (UI.pplOpen을 지우지 않는다). 스크롤만 맨 위로 (top0)
-function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode' && kind !== 'bak') return; if (kind === 'people') UI.pplTab = '0'; if (kind === 'people' && S.pplSeenT !== S.t) { S.pplSeenT = S.t; nxRender(); } UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
+function openPanel(kind) { if (!S && kind !== 'hall' && kind !== 'pastecode' && kind !== 'bak') return; if (kind === 'people') UI.pplTab = '0'; UI.overlay = kind; renderPanel(); $('#panel').classList.remove('hidden'); apPlace(); const top0 = () => { $('#pcard').scrollTop = 0; $('#panel').scrollTop = 0; }; top0(); requestAnimationFrame(top0); }
 function closePanel() { $('#panel').classList.add('hidden'); UI.overlay = null; UI.srAp = false; UI.apCard = null; UI.apjFrom = null; UI.dictFrom = null; UI.skFrom = null; UI.pickNew = null; UI.aaNew = null; UI.skDrop = false; UI.pickSlot = null; if (S) render(); }
 // 행동 버튼 한 줄. 버튼이 누를 일은 UI.acts(창) 또는 UI.lacts(오른쪽 생활 카드)에 모아 둔다
 function actRow(a) {
@@ -2474,23 +2474,23 @@ function famHTML(s) {
   if (s.olderSib || s.youngerSib) h += row('형제자매', sibText(s));
   h += `</table>`;
   const sp = partner(s);
-  if (isSpouse(sp)) h += `<div class="sec-h">💍 배우자</div>` + npcCard(s, sp);
+  const M = nearMap(s);
+  if (isSpouse(sp)) h += `<div class="sec-h">💍 배우자</div>` + npcCards(s, [sp], M);
   const ks = kids(s);
-  if (ks.length) h += `<div class="sec-h">👶 자녀 ${ks.length}명</div>` + ks.map(k => npcCard(s, k) + (s.kidTeach && s.kidTeach.id === k.id ? `<button class="soon-banner" data-trk="kidteach"><span class="sb-ic">👶</span><span><span class="sb-t">${U.esc(k.name)}에게 ${U.esc(SKILLS[s.kidTeach.sk].n)} 가르치는 중</span><br><span class="sb-s">${s.kidTeach.left}개월 남음</span></span><span class="sb-n">›</span></button>` : '')).join('');
+  if (ks.length) { h += `<div class="sec-h">👶 자녀 ${ks.length}명</div>` + npcCards(s, ks, M); const k = s.kidTeach && ks.find(x => x.id === s.kidTeach.id); if (k) h += `<button class="soon-banner" data-trk="kidteach"><span class="sb-ic">👶</span><span><span class="sb-t">${U.esc(k.name)}에게 ${U.esc(SKILLS[s.kidTeach.sk].n)} 가르치는 중</span><br><span class="sb-s">${s.kidTeach.left}개월 남음</span></span><span class="sb-n">›</span></button>`; }
   return h;
 }
 // 가족 배너 창
-function panelFamily() { return `<h2>👪 가족</h2>` + contactLeftHTML(S) + famHTML(S); }
+function panelFamily() { return `<h2>👪 가족</h2>` + famHTML(S); }
 // 연인 배너 창: 연인이 있으면 그 사람, 없으면 새로운 만남(성인)
 function panelLove() {
   const s = S, pt = partner(s);
   let h = `<h2>💕 연인</h2>`;
-  if (pt) return h + contactLeftHTML(s) + npcCard(s, pt);
+  if (pt) return h + npcCards(s, [pt]);
   h += `<div class="empty">없음</div>`;
   if (age(s) >= 19) h += meetHTML(s);
   return h;
 }
-function contactLeftHTML(s) { return `<p class="p-intro"><b>${contactLeftLine(s)}</b></p>`; }
 // 형제자매: 동생이 태어날 때 남동생·여동생을 기록해 둔다
 function sibText(s) {
   const g = s.sibG || [], m = g.filter(x => x === '남').length, f = g.filter(x => x === '여').length, unk = s.youngerSib - m - f;
@@ -2758,6 +2758,13 @@ function dictLifeHTML(s) {
     ['지역', '강남권 · 서울은 대관료가 비싸고 관객이 잘 든다. 지방으로 갈수록 싸고 관객이 덜 온다. 좌석과 무대 · 연출비는 크기가 같으면 어디나 같다'],
     ['문 닫는 공연장', '오래된 공연장은 드물게 문을 닫고, 얼마 뒤 가까운 지역에 새 공연장이 생긴다. 빌려 둔 공연장이 문을 닫으면 같은 크기의 다른 곳에서 연다'],
     ['업계 가수의 공연', '업계의 그룹 · 밴드 · 솔로 가수도 팬 수에 맞는 공연장에서 단독 공연을 연다. 최근 공연은 검색 창의 공연장 · 팀 카드에서 본다']]);
+  // v442: 가까이 지내기 (rel.js)
+  h += `<div class="sec-h">🤝 인간관계</div>` + dxBox('', [
+    ['가까워지기', '함께 지내는 사람과는 달마다 저절로 가까워진다. 같은 그룹 · 밴드 · 연습생 동기가 가장 빠르고, 같이 사는 가족, 같은 반 · 학원 · 팀 · 교무실 사람과 가르치는 제자, 플레이어 회사 사람, 같은 학교의 다른 반 · 같은 회사의 다른 팀 차례다. 다정하거나 수다스러운 사람과는 더 빨리, 차갑거나 직설적인 사람과는 더 천천히 가까워진다'],
+    ['저절로 오르는 끝', `친밀도가 오를수록 천천히 오르고, 그룹 · 밴드는 ${NEAR.grp[1]}, 가족은 ${NEAR.fam[1]}, 같은 반 · 같은 팀은 ${NEAR.mid[1]}, 플레이어 회사는 ${NEAR.co[1]}, 다른 반 · 다른 팀은 ${NEAR.slow[1]}에서 멈춘다. 그 위는 함께 겪은 일로만 오른다`],
+    ['멀어지기', '떨어져 지낸 지 1년이 지나면 한 해에 3쯤 멀어지고, 떨어질 때 친밀도의 절반에서 멈춘다. 가족은 따로 살아도 멀어지지 않는다. 군 복무 중에는 멀어지지 않는다'],
+    ['데이트', '연인 · 배우자와 한 사람에 반년 두 번까지. 반년 넘게 데이트하지 않으면 멀어진다. 새로운 만남에서 잘된 상대와도 만난 지 1년 동안 데이트할 수 있다'],
+    ['놀기', '일정에 \'친구와 놀기\'를 넣으면 달마다 친구 한 명과 조금 가까워진다']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
     ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록'],
     ['사람', '세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)은 이름을 써야 나온다. 한 사람으로 활동하는 업계 인물은 업계 인물 줄 하나로 나온다'],
@@ -2766,25 +2773,14 @@ function dictLifeHTML(s) {
   return h;
 }
 const REL_ORDER = ['배우자', '연인', '자녀', '형제자매', '멤버', '친구', '동료', '제자', '부모님 지인', '동기', '선배', '전 멤버', '지인', '전 연인', '전 배우자'];
-// 연락(연락하기·데이트)은 반년(1~6월, 7~12월)마다 네 번까지, 같은 사람에게는 반년에 두 번까지 (턴제 실험: 한 턴이 최대 6개월이라 3개월 2번 → 6개월 4번)
-const CONTACT_MAX = 4, CONTACT_PER = 2;
-// v183: 연락은 7세부터 (그 전에는 남은 연락 대신 안내만, 연락 버튼은 막는다)
-const CONTACT_AGE = 7;
-function contactYoung(s) { return age(s) < CONTACT_AGE; }
-function contactLeftLine(s) { return contactYoung(s) ? `연락은 ${CONTACT_AGE}세부터 할 수 있다` : `${calY(s)}년 ${halfName(s)}에 남은 연락: ${Math.max(0, CONTACT_MAX - contactsUsed(s))}번`; }
+// 데이트는 한 사람과 반년(1~6월, 7~12월)에 두 번까지. v442: '연락하기'와 부모님의 '같이 시간 보내기'는 없앴다 — 함께 지내는 사람과 저절로 가까워진다 (rel.js)
+const DATE_PER = 2;
 function halfKey(s) { return calY(s) * 2 + Math.floor(calM(s) / 6); }
 function halfName(s) { return calM(s) < 6 ? '1~6월' : '7~12월'; }
-function contactsUsed(s) { return s.contactH === halfKey(s) ? (s.contactN || 0) : 0; }
 function calledN(s, n) { return n.callH === halfKey(s) ? (n.callN || 1) : 0; }
-function calledThisHalf(s, n) { return calledN(s, n) >= CONTACT_PER; }
-// 인간관계 레드닷 (v164): 턴을 넘긴 뒤 이번 반년 연락이 남아 있고 연락할 수 있는 사람이 있으면 뜬다. 인간관계 창을 열면 그 턴에는 사라진다
-// v251: 부모님(살아 계신 분)도 인간관계 창에 카드로 나오고 연락할 수 있다 (예전에는 목록에서 뺐다)
-function pplCanCall(s) {
-  if (contactYoung(s) || contactsUsed(s) >= CONTACT_MAX) return false;
-  // 부모님은 늘 계시니 레드닷에서는 뺀다 (넣으면 어릴 때부터 거의 늘 켜져 있다)
-  return people(s, n => (n.rel !== '업계' || coMine(s, n)) && !n.hidden && n.rel !== '자녀' && !isParent(n) && !(n.rel === '형제자매' && pAge(s, n) < 19) && !calledThisHalf(s, n)).length > 0;
-}
-function pplDot(s) { return !!s && s.t > 0 && s.pplSeenT !== s.t && pplCanCall(s); }
+function calledThisHalf(s, n) { return calledN(s, n) >= DATE_PER; }
+// '사람' 메뉴의 노란 느낌표 (v442): 연인 · 배우자와 이번 반년에 아직 데이트하지 않았다
+function pplDot(s) { const p = s && !s.ended && partner(s); return !!p && p.alive !== false && calledN(s, p) === 0; }
 // 인간관계 창의 같은 묶음 안 차례 (v162): 나와의 나이 차이(작은 순) → 친밀도(낮은 순) → 직급(높은 순) → 팀(가나다)
 const PPL_RANK = [[/대표|사장|회장/, 9], [/임원|이사|본부장|국장/, 8], [/부장|실장|총괄|수석/, 7], [/팀장|리더|감독|교수|원장/, 6], [/PD|프로듀서|작가|매니저|과장/, 5], [/선배|대리|주임/, 4], [/트레이너|강사|담당자|기자/, 3], [/사원|직원|스태프|막내|연습생|인턴|신입/, 1]];
 function pplRank(n) { const j = `${n.job || ''} ${n.co && n.co.job ? n.co.job : ''}`; for (const [re, v] of PPL_RANK) if (re.test(j)) return v; return 2; }
@@ -2812,16 +2808,11 @@ function panelPeople() {
   let h = `<h2>인간관계</h2>`;
   if (T.length > 1) h += `<div class="ap-row pf-tabs">${T.map(([v, n]) => `<button class="ap-tab ${v === tab ? 'on' : ''}" data-pall="${v}">${n}</button>`).join('')}</div>`;
   if (tab === 'n') return h + pplNpcHTML(s, role);
-  h += `<p class="p-intro">관계는 살면서 생기는 일들로 바뀐다. 연인·배우자는 반년, 나머지는 1년 넘게 연락하지 않으면 멀어진다.<br><b>${contactLeftLine(s)}</b></p>`;
-  // v251: 살아 계신 부모님은 아래 '가족·연인' 묶음의 카드로 나온다. 여기에는 돌아가신 분만 한 줄 남긴다 (적을 것이 없으면 이 칸은 그리지 않는다)
+  // 돌아가신 부모님 · 엄마 혼자 키우신 집만 한 줄 (살아 있는 가족은 아래 카드 — v442)
   let fam = '';
   for (const p of [mom(s), dad(s)].filter(x => x && !x.alive)) fam += `<div class="npc-d">${p.rel} · 돌아가셨다</div>`;
   if (s.family.single) fam += `<div class="npc-d">엄마 혼자 키우신 집이다.</div>`;
-  if (s.olderSib || s.youngerSib) fam += `<div class="npc-d">형제자매: ${sibText(s)}</div>`;
-  const sp = partner(s);
-  if (isSpouse(sp)) fam += `<div class="npc-d">배우자 ${U.esc(sp.name)} · ${pAge(s, sp)}세 · ${U.esc(sp.job)} · 친밀도 ${Math.round(sp.aff)}${sp.aff < 35 ? ' · <span class="neg">사이가 식었다</span>' : ''}</div>`;
-  if (kids(s).length) fam += `<div class="npc-d">자녀: ${kids(s).map(k => `${U.esc(k.name)} (${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'})`).join(', ')}</div>`;
-  if (fam) h += `<div class="sec-h">가족</div><div class="npc">${fam}</div>`;
+  if (fam) h += `<div class="npc">${fam}</div>`;
   // 새로운 만남: 애인·배우자가 없는 성인만
   if (age(s) >= 19 && !partner(s)) h += meetHTML(s);
   // 묶음 안에서는 친밀도가 높은 사람부터 (가족·연인만 배우자 → 연인 → 자녀 → 형제자매 순서를 먼저 따른다)
@@ -2831,12 +2822,12 @@ function panelPeople() {
   if (rf ? !list.some(n => pplTop(n) !== 'fam') : !list.length) h += `<div class="muted">${rf ? '이 일로 만난 사람이 아직 없다.' : '아직 가까운 사람이 없다.'}</div>`;
   // 트리 뷰 (피드백 26): 가족·연인 · 친구 · 동료(어느 직업으로 만났나) · 지인(그 사람의 직업)
   UI.pplOpen = UI.pplOpen || {};
-  const tog = pplTog;
+  const tog = pplTog, M = nearMap(s), few = list.length <= 24; // v442: 사람이 적으면 모두 펼쳐 둔다
   for (const [k, title] of PPL_TOP) {
     const L = list.filter(n => pplTop(n) === k);
     if (!L.length) continue;
     // 창을 열 때마다 가족·연인만 펼쳐 둔다 (닫으면 펼친 것이 다시 접힌다)
-    const open = UI.pplOpen[k] != null ? UI.pplOpen[k] : k === 'fam';
+    const open = UI.pplOpen[k] != null ? UI.pplOpen[k] : few || k === 'fam';
     h += `<div class="ap-cat">` + tog(k, open, title, L.length);
     if (open && (k === 'work' || k === 'know')) {
       const G = {};
@@ -2850,16 +2841,16 @@ function panelPeople() {
       const etc = x => /기타$/.test(x) ? 1 : 0;
       const keys = [...new Set(Object.keys(G).filter(g => !kid.has(g)).concat(Object.keys(par)))].sort((a, b) => etc(a) - etc(b) || cnt(b) - cnt(a) || a.localeCompare(b));
       for (const g of keys) {
-        const key = k + ':' + g, o2 = UI.pplOpen[key] != null ? UI.pplOpen[key] : keys.length === 1;
+        const key = k + ':' + g, o2 = UI.pplOpen[key] != null ? UI.pplOpen[key] : few || keys.length === 1;
         h += `<div class="ap-sub">` + tog(key, o2, U.esc(g), cnt(g));
         if (o2) {
-          h += (G[g] || []).map(n => npcCard(s, n)).join('');
+          if (G[g]) h += npcCards(s, G[g], M);
           const C = (par[g] || []).sort((a, b) => G[b].length - G[a].length);
-          for (const c of C) { const ck = key + '>' + c, o3 = UI.pplOpen[ck] != null ? UI.pplOpen[ck] : C.length === 1; h += `<div class="ap-sub ap-sub2">` + tog(ck, o3, U.esc(orgKidN(c, g)), G[c].length) + (o3 ? G[c].map(n => npcCard(s, n)).join('') : '') + `</div>`; }
+          for (const c of C) { const ck = key + '>' + c, o3 = UI.pplOpen[ck] != null ? UI.pplOpen[ck] : few || C.length === 1; h += `<div class="ap-sub ap-sub2">` + tog(ck, o3, U.esc(orgKidN(c, g)), G[c].length) + (o3 ? npcCards(s, G[c], M) : '') + `</div>`; }
         }
         h += `</div>`;
       }
-    } else if (open) h += L.map(n => npcCard(s, n)).join('');
+    } else if (open) h += npcCards(s, L, M);
     h += `</div>`;
   }
   return h;
@@ -3005,8 +2996,7 @@ function meetHTML(s) {
   }
   return h + `</div>`;
 }
-// 사람 카드 한 장: 이름·나이·직업, 친밀도, 연락·데이트·고백·청혼·헤어지기·능력 보기·돈 빌리기
-// v251 부모님: 같이 사는 동안에는 '연락' 대신 집에서 같이 보내는 시간이다 (본가에 살고, 숙소 · 군대에 가 있지 않을 때)
+// v251 부모님과 같이 산다: 본가에 살고, 숙소 · 군대에 가 있지 않을 때
 function isParent(n) { return !!n && (n.rel === '엄마' || n.rel === '아빠'); }
 function withParents(s) { return s.home.mode === 'parents' && !isDorm(s) && !s.army; }
 // v259: 숨은 마음(포부 · 충성 — person.js)을 넌지시 알려 주는 한마디. 가까운 사이(친밀도 60부터)이고 한쪽으로 뚜렷할 때만, 숫자는 보이지 않는다
@@ -3017,29 +3007,7 @@ function drvHint(s, n) {
   if (l >= 15) H.push('의리가 있는 편'); else if (l <= 5) H.push('마음이 잘 바뀌는 편');
   return H.join(' · ');
 }
-function npcCard(s, n) {
-  const love = n.rel === '연인' || n.rel === '배우자', used = contactsUsed(s), par = isParent(n), tog = par && withParents(s);
-  // v251: 부모님 카드는 이름 대신 '엄마' · '아빠', 정보는 한 줄 (성격 · 특기 둘)
-  let h = par ? `<div class="npc"><div class="npc-h"><b>${n.rel} <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel">부모님</span></div>`
-    : `<div class="npc"><div class="npc-h"><b>${U.esc(n.name)} <span class="gchip ${n.g === '여' ? 'f' : 'm'}">${n.g === '여' ? '여성' : '남성'}</span> <span class="muted" style="font-weight:500;font-size:var(--fs-2)">${pAge(s, n)}세 · ${U.esc(n.job)}</span></b><span class="rel ${love ? 'love' : ''}">${n.rel}</span></div>`;
-  if (par) h += `<div class="npc-d">${TRAIT_BY[n.trait].n} · ${skillLine(n, 2, s)}</div>`;
-  else h += `<div class="npc-d">${TRAIT_BY[n.trait].n}${drvHint(s, n) ? ' · ' + drvHint(s, n) : ''}${n.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}${n.met ? ' · ' + U.esc(n.met) : ''}${n.married && !love ? ' · 기혼' : ''}${n.ind ? ` · <b>${relWord(n)}</b>${n.fame >= 1000 ? ' · 팬 ' + fmtFans(n.fame) : ''}` : ''}</div>`;
-  if (!par && (n.ind || n.rel === '자녀')) h += `<div class="npc-d">${scoutLine(s, n)}</div>`;
-  h += `<div class="row" style="margin-top:var(--sp-1)"><span>친밀도</span><b>${Math.round(n.aff)}</b></div>${bar(n.aff, 100, 'aff')}`;
-  const called = calledThisHalf(s, n), kid = n.rel === '자녀', kidSib = n.rel === '형제자매' && pAge(s, n) < 19;
-  // 자녀는 연락·고백 없이 능력만 본다. 형제자매는 그 형제자매가 성인이 된 뒤부터 연락한다
-  h += `<div class="npc-btns">`;
-  if (!kid && !kidSib) h += `<button class="btn sm" data-npc="${n.id}" data-op="${love ? 'date' : 'call'}" ${used >= CONTACT_MAX || called || contactYoung(s) ? 'disabled' : ''}>${love ? `데이트하기 (${fmtWon(age(s) < 19 ? 1e4 : 10e4)})` : tog ? '같이 시간 보내기' : '연락하기'}</button>${contactYoung(s) ? `<span class="hint">${CONTACT_AGE}세부터 ${tog ? '할' : '연락할'} 수 있다</span>` : called ? `<span class="hint">이번 반년(${halfName(s)})에 이미 두 번 ${love ? '만났다' : tog ? '시간을 보냈다' : '연락했다'}</span>` : ''}`;
-  if (!kid && !love && !par && !n.married && age(s) >= 14 && !partner(s) && !['전 연인', '전 배우자', '형제자매'].includes(n.rel)) h += `<button class="btn sm" data-npc="${n.id}" data-op="confess">고백하기 · ${confessWord(s, n)}</button>`;
-  // 청혼: 사귄 지 3년이 넘은 연인에게만 (둘 다 성인일 때). v234: 내 돈 2,000만 원이 있어야 한다 (PROPOSE_MONEY)
-  if (n.rel === '연인' && canPropose(s, n)) { const cd = s.cd.propose > s.t, poor = s.money < PROPOSE_MONEY; h += `<button class="btn sm" data-npc="${n.id}" data-op="propose" ${cd || poor ? 'disabled' : ''}>청혼하기 · 받아 줄 가능성 ${fmtPct(proposeP(n))}</button>${cd ? `<span class="hint">${ymLater(s, s.cd.propose - s.t)}에 다시 할 수 있다</span>` : poor ? `<span class="hint">내 돈 ${fmtWon(PROPOSE_MONEY)}이 있어야 청혼할 수 있다</span>` : ''}`; }
-  if (n.rel === '연인') h += `<button class="btn sm danger" data-npc="${n.id}" data-op="break">헤어지기</button>`;
-  if (kid) h += `<button class="btn sm" data-kid="${n.id}">능력 보기</button>`;
-  // 돈 빌리기: 형제자매(친밀도가 낮으면 안 빌려준다), 아주 가까운 지인(평생 한 번)
-  if (n.rel === '형제자매' && age(s) >= 19) { const no = sibLendWhy(s, n); h += `<button class="btn sm" data-npc="${n.id}" data-op="sibborrow" ${no ? 'disabled' : ''}>돈 빌리기 · ${fmtWon(sibLendAmt(s))}</button>${no ? `<span class="hint">${U.esc(no)}</span>` : ''}`; }
-  else if (friendLendOK(s, n)) h += `<button class="btn sm" data-npc="${n.id}" data-op="borrow">돈 빌리기 · ${fmtWon(friendLendAmt(n))}</button>`;
-  return h + `</div></div>`;
-}
+// 사람 카드는 rel.js npcCard (v442)
 // 그 사람의 특기: 레벨은 범위로(가까운 사람은 정확히), 성장성은 내가 스카우트 특기와 그 분야 특기를 가졌을 때만 5단계로 보인다
 function scoutLine(s, n) {
   const ks = learnedSkills(n).sort((a, b) => lv(n, b) - lv(n, a)).slice(0, 4);
@@ -3050,20 +3018,12 @@ function scoutLine(s, n) {
 function npcOp(id, op) {
   const s = S, n = s.people[id];
   if (!n) return;
-  const used = contactsUsed(s);
   let r = '';
-  if (op === 'call' || op === 'date') {
-    if (contactYoung(s) || used >= CONTACT_MAX || calledThisHalf(s, n) || (n.rel === '형제자매' && pAge(s, n) < 19)) return;
-    n.callN = calledN(s, n) + 1;
-    s.contactH = halfKey(s); s.contactN = used + 1; n.contactT = s.t; n.callT = s.t; n.callH = halfKey(s);
+  if (op === 'date') {
+    if (!canDate(s, n) || calledThisHalf(s, n)) return;
+    n.callN = calledN(s, n) + 1; n.callH = halfKey(s); n.callT = s.t; n.contactT = s.t;
     const kid = age(s) < 19;
-    if (op === 'date') { aff(n, kid ? U.int(2, 4) : U.int(4, 8)); r = `${josa(n.name, '과와')} ${kid ? U.pick(['분식집에서 떡볶이를 먹었다', '동네 공원을 같이 걸었다', '편의점에서 컵라면을 나눠 먹었다']) : '데이트를 했다'}.` + fx(s, { money: kid ? -1e4 : -10e4, stress: kid ? -3 : -6 }); }
-    else {
-      aff(n, U.int(3, 7) * (n.trait === 'kind' || n.trait === 'chatty' ? 1.3 : n.trait === 'cool' || n.trait === 'blunt' ? 0.7 : 1));
-      // v251 부모님: 효과는 다른 사람에게 연락할 때와 같고 글만 다르다 (같이 살면 집에서 보낸 시간, 따로 살면 전화)
-      const w = n.rel;
-      r = (isParent(n) ? (withParents(s) ? U.pick([`${josa(w, '과와')} 저녁을 먹으며 이런저런 이야기를 나눴다.`, `${josa(w, '과와')} 같이 장을 보고 왔다.`, `${josa(w, '과와')} 거실에 앉아 한참 이야기를 나눴다.`]) : U.pick([`${w}에게 전화해 안부를 여쭸다.`, `${josa(w, '과와')} 한참 통화했다. 밥은 잘 챙겨 먹느냐고 물으셨다.`])) : `${n.name}에게 연락해 안부를 물었다.`) + fx(s, { stress: -2, rep: 0.6 });
-    }
+    aff(n, kid ? U.int(2, 4) : U.int(4, 8)); r = `${josa(n.name, '과와')} ${kid ? U.pick(['분식집에서 떡볶이를 먹었다', '동네 공원을 같이 걸었다', '편의점에서 컵라면을 나눠 먹었다']) : '데이트를 했다'}.` + fx(s, { money: kid ? -1e4 : -10e4, stress: kid ? -3 : -6 });
   } else if (op === 'confess') {
     askConfirm(`${n.name}에게 고백할까요?\n${confessWord(s, n, true)}. 거절당하면 사이가 어색해집니다.`, () => { const x = confess(S, S.people[id]); addLog(S, x, 'ev'); save(S); toast(x); renderPanel(); render(); });
     return;
@@ -4389,7 +4349,7 @@ function piSkView(s, x, k) {
 function pinfoHTML(s, x) {
   const t = piCo(s), co = !!(x.co && t && x.co.kind), org = piOrg(s, x);
   const R = [['나이', `${pAge(s, x)}세${x.alive === false ? ' (세상을 떠남)' : ''}`], ['소속', org || '-']];
-  if (x.rel && x.rel !== '업계') R.push(['관계', x.rel]);
+  if (x.rel && x.rel !== '업계' && x.id !== s.me) { R.push(['관계', `${x.rel} · 친밀도 ${Math.round(x.aff)}`]); const tg = x.alive === false ? '' : nearTag(s, x); if (tg) R.push(['지금', tg]); if (x.met && x.met !== '가족') R.push(['만난 곳', x.met]); if (x.married) R.push(['결혼', '기혼']); } // v442
   R.push(['성격', (TRAIT_BY[x.trait] ? TRAIT_BY[x.trait].n : '-') + (drvHint(s, x) ? ' · ' + drvHint(s, x) : '')], ['인상', x.look || '-']);
   if (x.id !== s.me && typeof ernReal === 'function' && ernReal(s, x)) R.push(['최근 1년 번 돈', fmtWon(ern12(s, x))]); // v259: 실제 정산 · 월급을 받는 사람만 (person.js p.ern)
   if (co) R.push([x.co.kind === 'vt' ? '목소리' : '외모', talentWord(x.co.kind === 'vt' ? x.tal.voice : x.tal.looks)], ['스타성', grade5((typeof coRvV === 'function' && coRvV(s, x, null)) || coViewer(s, 'cast', null), x.tal.star, 'pot')]);

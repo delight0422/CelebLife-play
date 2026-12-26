@@ -13,7 +13,7 @@ const NX_I = {
   tr: 'M12 21v-9M12 12c0-4 3-6 8-6 0 4-3 6-8 6M12 14c0-3-2.500-5-7-5 0 3.500 2.500 5 7 5', room: 'M3 11l9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6', money: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M7.500 9l2 6 2.500-6 2.500 6 2-6M7 12h10',
   mic: 'M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4M5 11a7 7 0 0 0 14 0M12 18v3', film: 'M3 9h18v11H3zM3 9l1.500-5 17 2.500L21 9M8 4.600L7 9M14 5.500L13 9', tv: 'M3 4h18v12H3zM9 20h6M12 16v4M9 9v1M15 9v1M9.500 12.500c1.500 1 3.500 1 5 0', doc: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',
   dict: 'M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21h16', find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.5 16.5L21 21', menu: 'M4 6h16M4 12h16M4 18h16', plus: 'M12 5v14M5 12h14', go: 'M9 5l7 7-7 7', up: 'M6 15l6-6 6 6', dn: 'M6 9l6 6 6-6',
-  call: 'M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', move: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3', set: 'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4',
+  call: 'M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', date: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M12 18.500l-2.800-2.700a1.700 1.700 0 0 1 2.800-1.900 1.700 1.700 0 0 1 2.800 1.900z', move: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3', set: 'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4',
 };
 // 회사 종류마다 탭 그림
 const NX_CI = {
@@ -127,8 +127,8 @@ function nxDate(s) {
 
 // ───── 왼쪽 메뉴 ─────
 function nxRail(s) {
-  const L = UI.side === 'me' ? [['info', '내 정보'], ['job', '직업', nxMeDots(s)], ['people', '사람', pplDot(s) ? 1 : 0], ['skill', '특기/재능'], ['work', '작품']] : nxCoRail(s);
-  g2Set('#nx-rail', L.map(([k, n, d, ic]) => `<button type="button" class="nx-rb${UI.np === k ? ' nx-on' : ''}" data-nx="np:${k}">${nxSvg(NX_I[ic || k])}<span>${n}</span>${nxDot(d)}</button>`).join(''));
+  const L = UI.side === 'me' ? [['info', '내 정보'], ['job', '직업', nxMeDots(s)], ['people', '사람', pplDot(s) ? '!' : 0], ['skill', '특기/재능'], ['work', '작품']] : nxCoRail(s);
+  g2Set('#nx-rail', L.map(([k, n, d, ic]) => `<button type="button" class="nx-rb${UI.np === k ? ' nx-on' : ''}" data-nx="np:${k}">${nxSvg(NX_I[ic || k])}<span>${n}</span>${nxDot(d, d === '!' ? 'nx-mk' : '')}</button>`).join(''));
 }
 function nxPanel(s) {
   const el = $('#nx-panel'); if (!el) return;
@@ -247,14 +247,14 @@ function nxJobCard(s, id) {
 // ───── 사람 ─────
 const NX_PPL = 14;
 function nxPPeople(s) {
-  const L = people(s, n => (n.rel !== '업계' || coMine(s, n)) && !n.hidden), G = n => PPL_TOP.findIndex(x => x[0] === pplTop(n)), used = contactsUsed(s), yg = contactYoung(s);
+  const L = people(s, n => (n.rel !== '업계' || coMine(s, n)) && !n.hidden), G = n => PPL_TOP.findIndex(x => x[0] === pplTop(n)), M = nearMap(s);
   L.sort((a, b) => (pplTop(b) === 'fam') - (pplTop(a) === 'fam') || (pplTop(a) === 'fam' ? REL_ORDER.indexOf(a.rel) - REL_ORDER.indexOf(b.rel) : 0) || b.aff - a.aff || G(a) - G(b));
   const card = n => {
-    const love = n.rel === '연인' || n.rel === '배우자', kid = n.rel === '자녀', yk = n.rel === '형제자매' && pAge(s, n) < 19, off = used >= CONTACT_MAX || calledThisHalf(s, n) || yg, par = isParent(n);
-    const bt = kid ? `<button type="button" class="nx-mv" data-kid="${n.id}">${nxSvg(NX_I.info)}능력</button>` : yk ? '' : `<button type="button" class="nx-mv${off ? ' nx-off' : ''}" data-npc="${n.id}" data-op="${love ? 'date' : 'call'}"${off || s.ended ? ' disabled' : ''}>${nxSvg(NX_I.call)}${love ? '데이트' : par && withParents(s) ? '함께' : '연락'}</button>`;
-    return `<div class="nx-card nx-pc nx-ps"><span class="nx-sp" style="height:${Math.round(190 * nxAgeK(pAge(s, n)))}px">${nxChar(s, n)}</span><button type="button" class="nx-nf" data-pinfo="${n.id}"><b>${U.esc(par ? n.rel : n.name)}</b><small>${U.esc(par ? n.name : `${n.rel} · ${n.job}`)}</small><small>친밀도 ${Math.round(n.aff)}</small>${nxBr(n.aff)}</button>${bt}</div>`;
+    const dt = canDate(s, n), kid = n.rel === '자녀', off = dt && calledThisHalf(s, n), par = isParent(n), tg = nearTag(s, n, M);
+    const bt = kid ? `<button type="button" class="nx-mv" data-kid="${n.id}">${nxSvg(NX_I.info)}능력</button>` : dt ? `<button type="button" class="nx-mv${off ? ' nx-off' : ''}" data-npc="${n.id}" data-op="date"${off || s.ended ? ' disabled' : ''}>${nxSvg(NX_I.date)}데이트</button>` : '';
+    return `<div class="nx-card nx-pc nx-ps${bt ? '' : ' nx-pc0'}"><span class="nx-sp" style="height:${Math.round(190 * nxAgeK(pAge(s, n)))}px">${nxChar(s, n)}</span><button type="button" class="nx-nf" data-pinfo="${n.id}"><b>${U.esc(par ? n.rel : n.name)}</b><small>${U.esc(par ? n.name : `${n.rel} · ${n.job}`)}</small><small>친밀도 ${Math.round(n.aff)}${tg ? ` · ${tg}` : ''}</small>${nxBr(n.aff)}</button>${bt}</div>`;
   };
-  return [`사람${yg ? '' : ` · 남은 연락 ${Math.max(0, CONTACT_MAX - used)}번`}`, (s.ended ? '' : `<button type="button" class="nx-bt nx-nt" data-panel="people">인간관계 모두 보기</button>`) + (L.length ? L.slice(0, NX_PPL).map(card).join('') : '<div class="nx-none">아직 가까운 사람이 없다</div>')];
+  return ['사람', (s.ended ? '' : `<button type="button" class="nx-bt nx-nt" data-panel="people">인간관계 모두 보기</button>`) + (L.length ? L.slice(0, NX_PPL).map(card).join('') : '<div class="nx-none">아직 가까운 사람이 없다</div>')];
 }
 
 // ───── 특기/재능 (박스 둘: 위 특기 · 아래 재능) ─────

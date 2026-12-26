@@ -306,6 +306,7 @@ function continueAs(s, kidId) {
   // v212: '부모님 지인'은 부모와 아주 가까웠던(친밀도 70 이상) 업계 사람 가운데 가장 가까운 셋까지만. 예전엔 55 이상이면 모두 넘어와서, 아이 인간관계에 부모 또래 연예인이 줄줄이 남았다
   const PK_REL = ['동료', '친구', '동기', '선배', '후배', '지인', '멤버', '전 멤버', '제자', '부모님 지인'];
   const pk = new Set(Object.values(ns.people).filter(p => PK_REL.includes(p.rel) && p.aff >= 70 && p.ind && p.alive !== false && p.id !== kid.id && !(sp && p.id === sp.id)).sort((a, b) => b.aff - a.aff).slice(0, 3).map(p => p.id));
+  nearReset(ns); // v442 (rel.js)
   for (const p of Object.values(ns.people)) {
     if (p.id === kid.id || p.id === old.id || (sp && p.id === sp.id)) continue;
     // 예전 주인공의 형제자매는 이제 친척이라 목록에서 빠진다

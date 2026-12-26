@@ -243,7 +243,11 @@ function coMeetJob(s, id) {
   if (id === 'youtube') return;
   for (const x of jobTeams(s, id)) { const b = coBase(x.tk), where = coTeamName(x.tk); for (const p of coTeamPeople(s, x.tk)) if (p.rel === '업계') meetAt(s, p, where, id, b.n); }
 }
-function coMeetMonth(s) { for (const id of CAREER_IDS) coMeetJob(s, id); }
+function coMeetMonth(s) {
+  for (const id of CAREER_IDS) coMeetJob(s, id);
+  // v442: 플레이어 회사의 전문 CEO도 아는 사람 (x.co가 비어 있어 회사 사람 목록에 빠졌다 — Codex 검수)
+  if (coOn(s)) for (const f of coFields(coT(s))) { const C = coCeo(coT(s), f), x = C && s.people[C.id]; if (x && x.rel === '업계') meetAt(s, x, `「${coFName(coT(s), f)}」 CEO`, 'agency', coT(s).name); }
+}
 // 예전 세이브(v75): 회사마다 팀이 하나였을 때의 열쇠를 그 종류의 첫 팀 열쇠로 바꾼다
 function coMigrateKeys(s) {
   const fix = k => { if (!k || String(k).includes('#')) return k; const L = CO_TEAMS[coKindOf(k)]; return L ? k + '#' + L[0].id : k; };

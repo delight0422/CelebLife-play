@@ -443,7 +443,7 @@ function lifeAutoMonth(s) {
 // ───── 돈 빌리기 ─────
 // 형제자매: 성인이고 가진 돈이 1,000만 원 밑이거나 빚이 있을 때. 친밀도가 SIB_LEND_AFF 아래인 형제는 빌려주지 않고, 빌리면 그 형제와 친밀도가 떨어진다
 // 빌려주는 돈은 집안 형편에 따라 다르다 (형제가 둘 이상이면 1.5배)
-// 지인(가족·연인이 아닌 사람): 친밀도 100일 때만, 평생 한 번 (화면에 조건은 따로 적지 않는다)
+// 지인(가족·연인이 아닌 사람): 친밀도 80부터 (v442: 직접 연락이 없어져 100에 닿을 길이 거의 없다), 평생 한 번 (화면에 조건은 따로 적지 않는다)
 // 어느 쪽이든 이자는 없고 매달 빌린 돈의 5%(최소 20만 원)씩 저절로 갚는다
 const SIB_LEND_AFF = 40, SIB_LEND_HURT = 12, FRIEND_LEND_HURT = 10;
 function sibs(s) { return people(s, p => p.rel === '형제자매'); }
@@ -475,7 +475,7 @@ function sibBorrow(s, b) {
 }
 // 지인에게 빌리기 (가족·연인·배우자·자녀가 아닌 사람)
 function friendLendAmt(n) { return (n.ind ? 3000 : 1000) * 1e4; }
-function friendLendOK(s, n) { return age(s) >= 19 && pAge(s, n) > 25 && n.aff >= 100 && !s.flags.friendLoan && !s.friendLoan && !['형제자매', '엄마', '아빠', '자녀', '연인', '배우자'].includes(n.rel); }
+function friendLendOK(s, n) { return age(s) >= 19 && pAge(s, n) > 25 && n.aff >= 80 && !s.flags.friendLoan && !s.friendLoan && !['형제자매', '엄마', '아빠', '자녀', '연인', '배우자'].includes(n.rel); }
 function friendBorrow(s, n) {
   const v = friendLendAmt(n);
   addMoney(s, v, `${n.name}에게 빌린 돈`);
