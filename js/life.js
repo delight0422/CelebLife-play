@@ -349,7 +349,7 @@ function lifeActs(s) {
   // 대출·빚 한 번에 갚기, 형제자매에게 빌리기
   if (h.loan > 0) A.push({ sec: 'loan', t: `${h.type === 'own' ? '주택' : '전세'} 대출 한 번에 갚기`, price: `남은 대출 ${fmtWon(h.loan)}`, eff: `다 갚으면 매달 나가던 대출 상환이 없어진다 · 대출 이자 한 해 ${econPct(econLoanRate(s))}`, ok: s.money >= h.loan, why: `돈이 모자라다 (${fmtWon(h.loan)} 필요)`, btn: '갚기', confirm: `남은 대출 ${josa(fmtWon(h.loan), '을를')} 한 번에 갚을까요?`, run: s => { const v = s.home.loan; addMoney(s, -v, '대출 한 번에 갚기'); s.home.loan = 0; return `남은 대출 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
   if (s.debt > 0) A.push({ sec: 'loan', t: '빚 한 번에 갚기', price: `남은 빚 ${fmtWon(s.debt)}`, eff: `빚은 매달 이자가 붙는다 · 이자 한 해 ${econPct(econDebtRate(s))}`, ok: s.money >= s.debt, why: `돈이 모자라다 (${fmtWon(s.debt)} 필요)`, btn: '갚기', confirm: `남은 빚 ${josa(fmtWon(s.debt), '을를')} 한 번에 갚을까요?`, run: s => { const v = s.debt; addMoney(s, -v, '빚 갚기'); s.debt = 0; return `남은 빚 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
-  if (s.sibLoan) A.push({ sec: 'loan', t: '형제자매에게 빌린 돈 한 번에 갚기', price: `남은 돈 ${fmtWon(s.sibLoan.left)}`, eff: `지금은 매달 ${fmtWon(s.sibLoan.pay)}씩 저절로 갚는 중`, ok: s.money >= s.sibLoan.left, why: '돈이 모자라다', btn: '갚기', run: s => { const v = s.sibLoan.left; addMoney(s, -v, '형제자매에게 갚은 돈'); s.sibLoan = null; s.cd.sibLoan = s.t + 12; return `형제자매에게 빌린 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
+  if (s.sibLoan) A.push({ sec: 'loan', t: `${s.sibLoan.name || '형제자매'}에게 빌린 돈 한 번에 갚기`, price: `남은 돈 ${fmtWon(s.sibLoan.left)}`, eff: `지금은 매달 ${fmtWon(s.sibLoan.pay)}씩 저절로 갚는 중`, ok: s.money >= s.sibLoan.left, why: '돈이 모자라다', btn: '갚기', run: s => { const v = s.sibLoan.left, nm = s.sibLoan.name || '형제자매'; addMoney(s, -v, `${nm}에게 갚은 돈`); s.sibLoan = null; s.cd.sibLoan = s.t + 12; return `${nm}에게 빌린 ${josa(fmtWon(v), '을를')} 다 갚았다.`; } });
   if (s.friendLoan) A.push({ sec: 'loan', t: `${s.friendLoan.name}에게 빌린 돈 한 번에 갚기`, price: `남은 돈 ${fmtWon(s.friendLoan.left)}`, eff: `지금은 매달 ${fmtWon(s.friendLoan.pay)}씩 저절로 갚는 중`, ok: s.money >= s.friendLoan.left, why: '돈이 모자라다', btn: '갚기', run: s => { const L = s.friendLoan; addMoney(s, -L.left, `${L.name}에게 갚은 돈`); s.friendLoan = null; return `${L.name}에게 빌린 ${josa(fmtWon(L.left), '을를')} 다 갚았다.`; } });
   // 형제자매에게 빌리기: 가장 가까운 형제에게 빌린다
   { const b = bestSib(s); if (a >= 19 && b) { const v = sibLendAmt(s), no = sibLendWhy(s, b); A.push({ sec: 'loan', t: `${b.name}에게 돈 빌리기`, price: fmtWon(v), eff: `형제자매 · 이자 없음 · 매달 ${fmtWon(sibLoanPay(v))}씩 저절로 갚는다`, ok: !no, why: no, btn: '빌리기', confirm: `${b.name}에게 ${josa(fmtWon(v), '을를')} 빌릴까요?\n매달 ${fmtWon(sibLoanPay(v))}씩 저절로 갚아요.`, run: s => sibBorrow(s, b) }); } }
@@ -491,9 +491,9 @@ function sibLoanMonth(s) {
     if (!L) continue;
     const pay = Math.min(L.left, L.pay);
     if (s.money < pay) continue;
-    addMoney(s, -pay, key === 'sibLoan' ? '형제자매에게 갚은 돈' : `${L.name}에게 갚은 돈`);
+    addMoney(s, -pay, key === 'sibLoan' ? `${L.name || '형제자매'}에게 갚은 돈` : `${L.name}에게 갚은 돈`);
     L.left -= pay;
-    if (L.left <= 0) { s[key] = null; if (key === 'sibLoan') s.cd.sibLoan = s.t + 12; addLog(s, key === 'sibLoan' ? '형제자매에게 빌린 돈을 다 갚았다.' : `${L.name}에게 빌린 돈을 다 갚았다.`); }
+    if (L.left <= 0) { s[key] = null; if (key === 'sibLoan') s.cd.sibLoan = s.t + 12; addLog(s, `${L.name || '형제자매'}에게 빌린 돈을 다 갚았다.`); }
   }
 }
 // ───── 형제자매: 태어날 때 위로 형제가 있으면 사람으로 만든다 (동생은 태어날 때 만든다) ─────

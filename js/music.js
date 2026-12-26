@@ -2763,7 +2763,7 @@ function assignIdolPos(s, ids) {
 // 그룹 실력: 주인공이 절반(50%)을 차지하고, 나머지 절반은 다른 멤버들이 똑같이 나눈다 (내가 잘하면 그룹이 같이 산다)
 //   v315: 활동을 쉬는 멤버(gHz)는 빼고 센다. 쉬는 멤버의 포지션(메인보컬 · 메인래퍼 · 비주얼)은 남은 사람 가운데 그 일을 가장 잘하는 사람이 맡는다 (gPosAt)
 function groupPower(s, g) {
-  const all = [s.me].concat(g.members.filter(id => !gHz(g, id))).map(id => s.people[id]).filter(Boolean);
+  const all = [s.me].concat(g.members.filter(id => !gHz(g, id))).map(id => s.people[id]).filter(x => x && x.alive !== false);
   const at = (name, f) => gPosAt(g, all, name, f);
   const mine = s.people[s.me], others = all.filter(x => x.id !== s.me);
   const avg = f => !others.length ? f(mine) : f(mine) * 0.5 + others.reduce((a, x) => a + f(x), 0) / others.length * 0.5;
@@ -2783,7 +2783,7 @@ function newGroupName(s, size) {
   return n;
 }
 // 내가 속한 아이돌 그룹의 멤버들 (나 포함)
-function idolPpl(s, g) { return [me(s)].concat(g.members.filter(id => !gHz(g, id)).map(id => s.people[id]).filter(Boolean)); }
+function idolPpl(s, g) { return [me(s)].concat(g.members.filter(id => !gHz(g, id)).map(id => s.people[id]).filter(x => x && x.alive !== false)); }
 // 그룹 나이에 맞지 않는 컨셉(반토막 나는 것)는 대표 컨셉으로, 대표 컨셉도 안 맞으면 맞는 것 중에서 고른다 (v97)
 function fitConcept(s, g, c) { const P = idolPpl(s, g); return cAgeOK(s, P, c, 1) ? c : cAgeOK(s, P, g.sig, 1) ? g.sig : U.pick(TRENDS.filter(x => cAgeOK(s, P, x, 1))); }
 // v404 fix: 함께 데뷔 오디션에서 끝까지 남은 사람들 (audition.js — 그대로 멤버)
@@ -3485,7 +3485,7 @@ function bandBlock(s, min = 8) {
   if (!myBandParts(s, min).length) return `보컬·기타·베이스·드럼·키보드 중 하나는 ${min}레벨 이상이어야 한다`;
   return '';
 }
-function bandMembers(s, t) { return t.b.members.map(id => s.people[id]).filter(Boolean); }
+function bandMembers(s, t) { return t.b.members.map(id => s.people[id]).filter(x => x && x.alive !== false); }
 // 아직 비어 있는 꼭 필요한 파트
 function bandMissing(t) { const have = new Set([t.b.my].concat(Object.values(t.b.part))); return BAND_NEED.filter(k => !have.has(k)); }
 function bandHasKeys(t) { return t.b.my === 'keyboard' || Object.values(t.b.part).includes('keyboard'); }

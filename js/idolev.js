@@ -5,7 +5,7 @@ function idOn(s) { const t = s.tracks.idol; return !!t && t.st === 'active' && !
 function idTr(s) { const t = s.tracks.idol; return !!t && t.st === 'trainee' && t.kind !== 'band'; }
 function idMates(s, t) { return people(s, x => x.rel === '동기' && x.trainee === t.ag); }
 // v315: 활동을 쉬는 멤버(music.js gHz)는 빼고
-function idMem(s, t) { return t.g.members.filter(id => !gHz(t.g, id)).map(id => s.people[id]).filter(Boolean); }
+function idMem(s, t) { return t.g.members.filter(id => !gHz(t.g, id)).map(id => s.people[id]).filter(x => x && x.alive !== false); }
 function idMain(t) { return t.mkt === 'jp' ? 'jp' : 'kr'; }
 
 // ───── 자동으로 하는 일: 시기에 따라 저절로 바뀐다 ─────
@@ -1569,7 +1569,7 @@ E({
     if (old && typeof wPosEnd === 'function') wPosEnd(s, old);
     d.old = old ? old.id : null; d.x = x.id; d.k = U.pick(['꼼꼼', '무심', '열정']); t.mgr = x.id; t.mgrK = d.k; meetAt(s, x, `「${t.g.name}」 매니저`, 'idol');
   },
-  text: (s, d) => { const o = d.old && s.people[d.old], x = s.people[d.x]; return `${o ? `매니저 ${josa(o.name, '이가')} 회사를 떠났다.` : '데뷔 때부터 함께한 매니저가 다른 팀으로 옮겼다.'} 새 매니저는 ${x.name}.\n\n${({ 꼼꼼: '스케줄표를 분 단위로 짜 오고, 멤버들 컨디션을 수첩에 적는다.', 무심: '차 안에서 내내 휴대폰만 본다. 스케줄 시간을 자주 헷갈린다.', 열정: '일을 더 따 오겠다며 의욕이 넘친다. 쉬는 날이 줄 것 같다.' })[d.k]}`; },
+  text: (s, d) => { const o = d.old && s.people[d.old], x = s.people[d.x]; return `${d.gone ? `세상을 떠난 매니저 ${d.gone}의 자리를 이어받을 사람이 왔다.` : o ? `매니저 ${josa(o.name, '이가')} 회사를 떠났다.` : '데뷔 때부터 함께한 매니저가 다른 팀으로 옮겼다.'} 새 매니저는 ${x.name}.\n\n${({ 꼼꼼: '스케줄표를 분 단위로 짜 오고, 멤버들 컨디션을 수첩에 적는다.', 무심: '차 안에서 내내 휴대폰만 본다. 스케줄 시간을 자주 헷갈린다.', 열정: '일을 더 따 오겠다며 의욕이 넘친다. 쉬는 날이 줄 것 같다.' })[d.k]}`; },
   ch: (s, d) => {
     const o = d.old && s.people[d.old], x = s.people[d.x];
     return [{ t: '먼저 다가가 친해진다', f: s => { bond(s, x, 8); return `${x.name} 매니저에게 먼저 말을 걸었다. 차 안 공기가 조금 풀렸다.`; } }]

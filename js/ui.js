@@ -2764,7 +2764,8 @@ function dictLifeHTML(s) {
     ['저절로 오르는 끝', `친밀도가 오를수록 천천히 오르고, 그룹 · 밴드는 ${NEAR.grp[1]}, 가족은 ${NEAR.fam[1]}, 같은 반 · 같은 팀은 ${NEAR.mid[1]}, 플레이어 회사는 ${NEAR.co[1]}, 다른 반 · 다른 팀은 ${NEAR.slow[1]}에서 멈춘다. 그 위는 함께 겪은 일로만 오른다`],
     ['멀어지기', '떨어져 지낸 지 1년이 지나면 한 해에 3쯤 멀어지고, 떨어질 때 친밀도의 절반에서 멈춘다. 가족은 따로 살아도 멀어지지 않는다. 군 복무 중에는 멀어지지 않는다'],
     ['데이트', '연인 · 배우자와 한 사람에 반년 두 번까지. 반년 넘게 데이트하지 않으면 멀어진다. 새로운 만남에서 잘된 상대와도 만난 지 1년 동안 데이트할 수 있다'],
-    ['놀기', '일정에 \'친구와 놀기\'를 넣으면 달마다 친구 한 명과 조금 가까워진다']]);
+    ['놀기', '일정에 \'친구와 놀기\'를 넣으면 달마다 친구 한 명과 조금 가까워진다'],
+    ['떠남', `만난 사람도 세계에 사는 사람과 똑같이 나이가 들면 세상을 떠난다. 가족 · 연인과 같은 그룹 · 같은 반 · 같은 팀 사람, 친밀도 ${LOSS.near} 이상인 사람은 부고 창이 뜨고 (한 달에 ${LOSS.win}번까지), 플레이어 회사 사람과 예전에 함께 일한 사람은 소식 한 줄로 나온다. 빌린 돈은 그 사람의 가족에게 이어서 갚는다`]]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
     ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록'],
     ['사람', '세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)은 이름을 써야 나온다. 한 사람으로 활동하는 업계 인물은 업계 인물 줄 하나로 나온다'],
@@ -3834,7 +3835,7 @@ function panelMoney() {
     if (loan) h += `<div class="lnote" style="margin-top:var(--sp-2)">학자금 대출로 낸 등록금 ${fmtWon(loan)} (현금이 나가지 않고 빚이 그만큼 늘었다)</div>`;
   }
   // 지금 상황과 빌리기·갚기
-  const owe = [['빚', s.debt], ['주택·전세 대출', s.home.loan || 0], ['형제자매에게 빌린 돈', s.sibLoan ? s.sibLoan.left : 0], [s.friendLoan ? `${s.friendLoan.name}에게 빌린 돈` : '', s.friendLoan ? s.friendLoan.left : 0]].filter(([, v]) => v > 0);
+  const owe = [['빚', s.debt], ['주택·전세 대출', s.home.loan || 0], [`${s.sibLoan && s.sibLoan.name || '형제자매'}에게 빌린 돈`, s.sibLoan ? s.sibLoan.left : 0], [s.friendLoan ? `${s.friendLoan.name}에게 빌린 돈` : '', s.friendLoan ? s.friendLoan.left : 0]].filter(([, v]) => v > 0);
   // 지금 가진 것: 현금, 집에 든 내 돈, 빚, 매달 들어오는 돈, 지금까지 번 돈, 맨 아래 총자산
   const ha = houseAsset(s), roy = s.catalog.reduce((a, c) => a + c.m, 0), sp = partner(s);
   h += `<div class="sec-h">지금</div><div class="mon-row"><span>현금</span><b>${fmtWon(s.money)}</b></div>`;
@@ -4348,7 +4349,7 @@ function piSkView(s, x, k) {
 }
 function pinfoHTML(s, x) {
   const t = piCo(s), co = !!(x.co && t && x.co.kind), org = piOrg(s, x);
-  const R = [['나이', `${pAge(s, x)}세${x.alive === false ? ' (세상을 떠남)' : ''}`], ['소속', org || '-']];
+  const R = [['나이', x.alive === false ? `향년 ${pAge(s, x)}세${x.dy ? ` (${x.dy}년)` : ''}` : `${pAge(s, x)}세`], ['소속', org || '-']];
   if (x.rel && x.rel !== '업계' && x.id !== s.me) { R.push(['관계', `${x.rel} · 친밀도 ${Math.round(x.aff)}`]); const tg = x.alive === false ? '' : nearTag(s, x); if (tg) R.push(['지금', tg]); if (x.met && x.met !== '가족') R.push(['만난 곳', x.met]); if (x.married) R.push(['결혼', '기혼']); } // v442
   R.push(['성격', (TRAIT_BY[x.trait] ? TRAIT_BY[x.trait].n : '-') + (drvHint(s, x) ? ' · ' + drvHint(s, x) : '')], ['인상', x.look || '-']);
   if (x.id !== s.me && typeof ernReal === 'function' && ernReal(s, x)) R.push(['최근 1년 번 돈', fmtWon(ern12(s, x))]); // v259: 실제 정산 · 월급을 받는 사람만 (person.js p.ern)

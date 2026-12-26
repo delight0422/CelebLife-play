@@ -116,7 +116,7 @@ function lbSigPick(s, P, type) { const fit = TRENDS.filter(c => type === 'idol' 
 // v270: 예전 저장에서 이미 영입한 음악가의 대표 컨셉이 나이에 안 맞으면 저장을 열 때 맞는 것으로 바꾼다 (game.js migrate)
 //   그룹마다 한 번만 (g.sigOK). 새로 영입한 음악가는 처음부터 sigOK라 건드리지 않는다 — 나이가 들어 안 맞게 되거나 대표 컨셉을 직접 바꾼 것은 그대로 둔다
 function lbSigFix(s) { const t = s.tracks && s.tracks.agency && s.tracks.agency.groups ? s.tracks.agency : null; if (!t) return; for (const g of t.groups) { if (g.lf !== 'label' || g.sigOK) continue; g.sigOK = 1; const P = (g.members || []).map(id => s.people[id]).filter(Boolean); if (g.sig && P.length && !cAgeOK(s, P, g.sig, 1)) g.sig = lbSigPick(s, P, g.lbType); } }
-function lbActP(s, a) { return a.ids.map(id => s.people[id]).filter(Boolean); }
+function lbActP(s, a) { return a.ids.map(id => s.people[id]).filter(x => x && x.alive !== false); }
 // 그 음악가의 실력 (회사 밴드 그룹의 coPower와 같은 식 — 파트 실력 평균 0.7 + 가장 좋은 보컬 0.3)
 function lbActPow(s, a) { const P = lbActP(s, a); if (!P.length) return 0; return P.reduce((x, p) => x + lv(p, p.co.part), 0) / P.length * 0.7 + Math.max(...P.map(p => lv(p, 'vocal'))) * 0.3; }
 // 계약금 (레이블이 먼저 주고 멤버 몫에서 돌려받는다): 300만 원 + 팬 한 명에 30원

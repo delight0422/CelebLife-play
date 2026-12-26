@@ -1850,6 +1850,7 @@ function tick(s) {
   //   v311: 세계의 아이인 채로 진짜 사람이 된 친구는 그달 풀 기록대로 (school.js kidFrSync)
   if (typeof kidFrSync === 'function') { try { kidFrSync(s); } catch (e) { console.warn('친구 맞추기를 건너뛴다', e); } }
   if (typeof nearMonth === 'function') { try { nearMonth(s); } catch (e) { console.warn('가까이 지내기를 건너뛴다', e); } } // v442: 함께 지내는 사람과 가까워지고 떨어진 사람과 멀어진다 (rel.js)
+  if (typeof lossMonth === 'function') { try { lossMonth(s); } catch (e) { console.warn('부고를 건너뛴다', e); } } // v443 (rel.js)
   // v345: 세계 회사의 평판이 그 회사의 기준으로 조금씩 (worldco.js — 이달 성적은 생길 때 바로 적었다)
   if (typeof wcoMonth === 'function') { try { wcoMonth(s); } catch (e) { console.warn('회사 기록의 한 달을 건너뛴다', e); } }
   coBust(s); // v206: 가끔 회사가 문을 닫고 새 회사가 생긴다

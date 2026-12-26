@@ -100,3 +100,115 @@ function npcCard(s, n, M) {
     + `<small>${U.esc(par ? n.name : n.rel)} · ${pAge(s, n)}세 · ${U.esc(n.job)}</small>${n.soul ? '<small class="soul-hint">어딘가 낯익은 얼굴</small>' : ''}<div class="rl-a"><i><u style="width:${Math.round(n.aff)}%"></u></i><em>${Math.round(n.aff)}</em></div>${B.length ? `<div class="rl-bt">${B.join('')}${H.join('')}</div>` : ''}</div></div>`;
 }
 function npcCards(s, L, M) { return `<div class="rl-gr">${L.map(n => npcCard(s, n, M)).join('')}</div>`; }
+
+// ═══════ v443 만난 사람도 나이 들어 떠난다 (14-10) ═══════
+// 사용자 (2026-12-26): 부모님 말고 만난 사람도 "세계 사람과 똑같이 나이 들어 세상을 떠난다"
+//   확률은 세계 사람과 같은 눈금 (npc.js wDieP — 나이로만). 1월에 그해 떠날 사람을 정하고 (x.dm 떠나는 달), 그달에 떠난다. 난수는 세계 번호 · 사람 번호 · 그해로 정해 다른 난수의 차례를 바꾸지 않는다
+//   부모님은 예전 규칙 (game.js onBirthday), 이전 주인공은 정해진 해 (family.js elderYear)
+// a0 이 나이 아래는 떠나지 않는다 · win 한 달에 뜨는 부고 창 (넘치면 소식으로) · near 이 친밀도부터 창 · st 스트레스 [가족 · 연인, 그 밖]
+const LOSS = { a0: 19, win: 2, near: 55, st: [10, 5] };
+const LOSS_FAM = ['배우자', '연인', '자녀', '형제자매'], LOSS_NEWS = ['동료', '멤버', '전 멤버', '동기', '선배', '후배', '제자', '전 연인', '전 배우자'];
+function lossAt(s) { return s.birthYear * 12 + (s.birthMonth || 0) + s.t; } // 해 · 달로 센 번호 (자녀로 이어 가도 그대로 — s.t는 새로 센다)
+function lossSkip(s, x) { return x.id === s.me || x.alive === false || !!x.diesY || x.id === s.family.mom || x.id === s.family.dad; }
+// 1월 (npc.js wYear)
+function lossYear(s, y) {
+  for (const id in s.people) {
+    const x = s.people[id]; if (lossSkip(s, x) || y - x.by < LOSS.a0 || x.dm != null) continue;
+    const R = seedRnd(idSeed(s.w.id + ':' + id + ':' + y)); if (R() < wDieP(y - x.by)) x.dm = lossAt(s) + Math.floor(R() * 12);
+  }
+}
+// 어떻게 알게 되나: 'w' 창 · 'n' 소식 한 줄 · '' 카드에만
+function lossKind(s, x, M) {
+  if (LOSS_FAM.includes(x.rel) || x.rel === '멤버') return 'w';
+  const co = coMine(s, x) || typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === x.id), e = M[x.id], n = npcOn(s) && s.npc.L.find(z => z.fol && (z.pi || []).includes(x.id));
+  if (x.hidden || x.rel === '업계' && !co) return n ? 'n' : '';
+  if (x.aff >= LOSS.near || e && (e[0] === 'grp' || e[0] === 'mid')) return 'w';
+  return co || n || LOSS_NEWS.includes(x.rel) ? 'n' : '';
+}
+function lossWho(s, x, M) {
+  if (x.rel === '자녀' || x.rel === '형제자매') return famCall(s, x);
+  if (coMine(s, x) || typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === x.id)) return `「${coT(s).name}」 ${x.job}`;
+  return x.rel === '업계' ? x.job : x.rel === '동료' && !M[x.id] ? '옛 동료' : x.rel;
+}
+// 달마다 (game.js tick — 가까이 지내기 다음)
+function lossMonth(s) {
+  const D = Object.values(s.people).filter(x => { if (x.dm == null || x.alive === false) return false; if (lossSkip(s, x)) { delete x.dm; return false; } return lossAt(s) >= x.dm; }); // 이어 하기로 플레이어 · 부모님이 된 사람은 뺀다 (Codex 검수)
+  if (!D.length) return;
+  const M = nearMap(s), W = [];
+  for (const x of D) {
+    //   아이가 태어날 때까지 · 지원서를 보는 동안은 다음 달로 미룬다
+    if (x.id === s.partner && (s.preg || ['preg_news', 'baby', 'oops_birth'].some(q => hasQ(s, q))) || hasQd(s, 'oops_birth', d => d.ex === x.id) || x.co && x.co.role === 'cand') { x.dm = lossAt(s) + 1; continue; }
+    const k = lossKind(s, x, M), who = lossWho(s, x, M), fam = LOSS_FAM.includes(x.rel) ? 1 : 0, met = x.met && x.met !== '가족' ? `${x.metT != null ? `${s.birthYear + Math.floor(((s.birthMonth || 0) + x.metT) / 12)}년 · ` : ''}${x.met}` : '';
+    const lines = personDie(s, x, !!k), r = wOn(s) && s.w.P[x.id], past = r ? srPastLines(s, r)[0] : '';
+    if (k) W.push({ k, id: x.id, fam, who, a: pAge(s, x), aff: x.aff, met, work: past || (/^(학생|대학생|아이|은퇴)$/.test(x.job || '') ? '' : x.job), lines });
+  }
+  W.sort((a, b) => (b.k === 'w') - (a.k === 'w') || b.aff - a.aff);
+  W.forEach((e, i) => { if (e.k === 'w' && i < LOSS.win) queueEv(s, 'loss', 0, e, true); else addLog(s, `${lossTx(s, e)}${e.lines.length ? ' ' + e.lines.join(' ') : ''}`, 'news'); });
+}
+function lossTx(s, e) { const x = s.people[e.id]; return `${e.who} ${josa(x.name, '이가')} 세상을 떠났다. 향년 ${e.a}세.`; }
+E({
+  id: 'loss', cat: '이별', title: '부고', army: true, keepPop: true,
+  init(s, d) { if (!s.people[d.id]) d.skip = true; },
+  text: (s, d) => `${lossTx(s, d)}${d.met || d.work ? '\n' : ''}${d.met ? `\n만남: ${d.met}` : ''}${d.work ? `\n한 일: ${d.work}` : ''}${d.lines.length ? `\n\n${d.lines.join('\n')}` : ''}`,
+  ch: (s, d) => [{ t: '장례식에 간다', f: s => { const x = s.people[d.id]; if (d.fam) milestone(s, `${age(s)}세에 ${d.who} ${josa(x.name, '을를')} 떠나보냈다.`); return `${x.name}의 장례식에 다녀왔다.` + fx(s, { stress: d.fam ? LOSS.st[0] : LOSS.st[1] }); } }],
+});
+// 한 사람이 떠난다 — 맡던 자리에서 모두 빠진다 (해고 · 탈퇴로 치지 않는다: 팬 실망 · 위약금 · '전 …' 직업이 없다). 돌려주는 값: 그 자리가 어떻게 됐는지 [글]
+//   q 부고를 따로 알리면 업계 소식 (npc.js wGone)의 같은 말은 뺀다
+function personDie(s, x, q) {
+  const y = calY(s), T = s.tracks || {}, o = [], had = new Set(s.log), job = x.job, r = wOn(s) ? wReg(s, x) : null;
+  if (s.partner === x.id) { s.partner = null; s.kidPlan = {}; }
+  if (s.affair && (s.affair.id === x.id || !s.partner)) s.affair = null;
+  if (s.kidTeach && s.kidTeach.id === x.id) s.kidTeach = null;
+  for (const k of ['sibLoan', 'friendLoan']) if (s[k] && s[k].from === x.id) s[k].name = `${x.name}의 가족`; // 빌린 돈은 그 가족에게 이어서 갚는다 (life.js sibLoanMonth)
+  x.alive = false; x.dy = y; delete x.dm;
+  if (r) {
+    //   학교에서 일하던 사람은 세계의 선생님과 같게 그 학교가 3월에 자리를 채운다 (school.js)
+    wDie1(s, x, y); if (r.ps) wPosEnd(s, x);
+  }
+  // 플레이어의 그룹 · 밴드
+  const it = T.idol, g = it && it.st === 'active' && it.g;
+  if (g && g.members.includes(x.id)) {
+    g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; if (g.hz) delete g.hz[x.id];
+    if (!g.members.length) { const n = g.name; endGroup(s, '멤버와의 이별'); idolMoveQ(s); o.push(`혼자 남은 「${n}」 활동은 여기서 마친다.`); }
+    else { g.pos = assignIdolPos(s, [s.me].concat(g.members)); it.pos = g.pos[s.me]; o.push(`「${g.name}」 ${g.members.length + 1}명이 이어 간다. 플레이어의 포지션은 ${it.pos}.`); }
+  }
+  const b = trackOn(s, 'band') && T.band.b;
+  if (b && b.members.includes(x.id)) { const k = b.part[x.id]; b.members = b.members.filter(id => id !== x.id); delete b.part[x.id]; o.push(`「${b.name}」 ${partN(k)} 자리가 비었다.${BAND_NEED.includes(k) ? ' 새 멤버를 구하기 전까지는 새 곡을 낼 수 없다.' : ''}`); }
+  if (T.vidol && T.vidol.mates) T.vidol.mates = T.vidol.mates.filter(id => id !== x.id);
+  // 플레이어가 가르치던 사람 · 매니저 · 담당 편집자
+  for (const [j, f] of [['trainer', 'students'], ['acttrainer', 'students'], ['prof', 'studs']]) if (T[j] && T[j][f]) T[j][f] = T[j][f].filter(id => id !== x.id);
+  if (it && it.mgr === x.id) { it.mgr = null; it.mgrK = null; if (it.st === 'active') queueEv(s, 'idol_manager', 1, { gone: x.name }, true); } // 다음 달에 새 매니저가 온다
+  if (T.youtube && T.youtube.mcn && T.youtube.mcn.ed === x.id) T.youtube.mcn.ed = null;
+  o.push(...personDieCo(s, x));
+  // 플레이어가 일하는 팀: 같은 자리의 새 사람 (팀장 자리는 lead.js가 정한다)
+  if (x.coT) {
+    const c = (s.coTeam || {})[x.coT], m = (s.mcnCo || {})[coSplit(x.coT)[0]], cb = coBase(x.coT), has1 = z => !!z && (z.lead === x.id || (z.staff || []).includes(x.id));
+    if (has1(c) && cb && coTeamDef(x.coT)) coRefill(s, x.coT, c, cb.tier); if (has1(m)) coRefill(s, x.coT, m, m.tier); x.coT = null;
+  }
+  s.queue = s.queue.filter(e => e.id === 'loss' || !e.d || !['id', 'm', 'x', 'by', 'who', 'cand'].some(k => e.d[k] === x.id)); // 그 사람이 나오는 사건 (만든 곡의 결과처럼 이름만 남는 것은 그대로)
+  x.job = job; if (q) s.log = s.log.filter(l => had.has(l) || !/세상을 떠/.test(l.x));
+  return o;
+}
+// 플레이어의 회사: 자리가 비고 맡던 일이 풀린다
+function personDieCo(s, x) {
+  const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null, o = []; if (!t) return o;
+  for (const f of coFields(t)) {
+    const C = coCeo(t, f); if (C && C.id === x.id) { delete t.f[f].ceo; o.push(`「${coFName(t, f)}」 CEO 자리가 비었다.`); }
+    for (const d of t.f[f].dvs || []) if (d.hd === x.id) { d.hd = null; o.push(`「${coFName(t, f)}」 본부장 자리가 비었다.`); }
+  }
+  const c = x.co; if (!c || !c.role || c.role === 'cand') return o;
+  if ((t.staff || []).includes(x.id)) {
+    const f = coStaffF(t, x); t.staff = t.staff.filter(id => id !== x.id); if (c.job === 'prod') for (const g of t.groups) if (g.prod === x.id) g.prod = null;
+    x.co = null; if (!c.hdv) o.push(`「${coFName(t, f)}」 ${c.job === 'trainer' && c.k ? trFieldN(c.k) : CO_JOBS[c.job] || '직원'} 자리가 비었다.`); coTmHeads(s, t, f, c.job);
+  }
+  t.tr = (t.tr || []).filter(id => id !== x.id); for (const q of (t.squads || []).slice()) if (q.ids.includes(x.id)) { q.ids = q.ids.filter(id => id !== x.id); if (q.ids.length < 2) t.squads = t.squads.filter(z => z !== q); }
+  if (t.crs) t.crs = t.crs.filter(id => id !== x.id);
+  const g = (t.groups || []).find(z => (z.members || []).includes(x.id));
+  if (g) {
+    x.co = null; g.members = g.members.filter(id => id !== x.id); if (g.pos) delete g.pos[x.id]; if (g.hz) delete g.hz[x.id]; const n = coP(s, g.members).length;
+    if (!n) { t.groups = t.groups.filter(z => z !== g); t.past.push({ name: g.name, kind: g.kind, lf: g.lf || undefined, y0: g.debutY || calY(s) - Math.floor((g.months || 0) / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why: '멤버와의 이별', disc: g.disc || [] }); o.push(`「${g.name}」 활동은 여기서 마친다.`); }
+    else if (n < 2 && g.kind !== 'vt') { coDisband(s, t, g, '멤버와의 이별', true); o.push(`혼자 남은 멤버로는 이어 갈 수 없어 「${g.name}」 활동을 마친다.`); }
+    else { if (g.kind === 'idol' && !g.lf) g.pos = assignIdolPos(s, g.members.slice()); o.push(`「${g.name}」 ${n}명이 이어 간다.`); }
+  }
+  x.co = null; return o;
+}

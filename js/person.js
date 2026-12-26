@@ -3,7 +3,7 @@
 
 function me(s) { return s.people[s.me]; }
 function person(s, id) { return s.people[id]; }
-function pAge(s, p) { return calY(s) - p.by; }
+function pAge(s, p) { return (p.alive === false && p.dy ? p.dy : calY(s)) - p.by; } // v443: 세상을 떠난 사람은 그때 나이
 function people(s, f) { return Object.values(s.people).filter(p => p.id !== s.me && p.alive && (!f || f(p))); }
 
 // ───── 재능 ─────
@@ -357,7 +357,7 @@ function soulTag(p) { return p && p.soul ? ' · 어딘가 낯익은 얼굴' : ''
 // 그 사람이 상대 성별에게 끌리는지 (동성애자가 아니면 동성 고백은 받아 주지 않는다)
 function likes(p, g) { const o = p.orient || 's'; return o === 'b' || (o === 'g' ? p.g === g : p.g !== g); }
 function aff(p, d) { p.aff = U.clamp(p.aff + d, 0, 100); }
-function partner(s) { return s.partner ? s.people[s.partner] : null; }
+function partner(s) { const p = s.partner ? s.people[s.partner] : null; return p && p.alive !== false ? p : null; }
 // ═════ v259: 사람마다 실제로 번 돈 (p.ern) ═════
 // 사용자: "사람마다 '실제로 받는 돈'을 제대로 계산할 수 없음?" — 게임 속 사람이 실제로 받은 돈을 그 사람에게 적고, 그 사람의 형편 · 판단(배우자의 집 보탬 · 결혼 때 저축 · 재계약 때 멤버 바람)이 그 돈을 따른다
 //   p.ern = { t: 마지막으로 적은 달(s.t) · t0: 처음 적은 달 · m: 최근 12달에 달마다 번 돈(만 원, 자리 = 달 % 12) · r: 실제 정산 · 월급을 마지막으로 받은 달 (공식 값만 적었으면 없다) }

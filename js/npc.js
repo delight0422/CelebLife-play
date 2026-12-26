@@ -2388,6 +2388,7 @@ function wYear(s) {
   const w = s.w, y = calY(s), A = {}, TR = {}, NB = {};
   //   v327: 세상을 떠난 진짜 사람 (부모님 · 예전 주인공)
   wPeopleDie(s, y);
+  if (typeof lossYear === 'function') lossYear(s, y); // v443: 만난 사람도 같은 눈금으로 (rel.js — 그해 떠날 사람과 달을 정한다)
   wJobY(s, y);
   for (const a of AGENCIES) if (a.kind === 'music' && !a.off) A[a.n] = a;
   if (npcOn(s)) for (const n of s.npc.L) NB[n.id] = n;

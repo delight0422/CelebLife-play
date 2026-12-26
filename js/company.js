@@ -5668,7 +5668,7 @@ const CEO_PLAN = { none: ['보너스 없음', 1, '원하는 기본급을 그대�
 const CEO_SHARE = 0.05, CEO_GOAL_M = 6, CEO_CD = 6; // v406: 헤드헌팅 회사 수수료 (CEO_FEE)는 실제 서치펌으로 (searchfirm.js)
 const CEO_CV = ['대형 기획사 본부장 출신', '음반 유통사 임원 출신', '광고 회사 대표 출신', '방송국 PD 출신', '경영 컨설턴트 출신', '중소 기획사 대표 출신', '게임 회사 사업 본부장 출신', '외국계 엔터 회사 지사장 출신', '공연 기획사 대표 출신', '투자 회사 심사역 출신'];
 function coCeo(t, f) { const F = t && t.f && f && t.f[f]; return F && F.ceo ? F.ceo : null; }
-function ceoP(s, C) { return C ? s.people[C.id] || null : null; }
+function ceoP(s, C) { const x = C && s.people[C.id]; return x && x.alive !== false ? x : null; }
 function ceoLv(s, C) { const x = ceoP(s, C); return x ? lv(x, 'biz') : 0; }
 function ceoName(s, t, f) { const x = ceoP(s, coCeo(t, f)); return x ? x.name : 'CEO'; }
 // v170: 회사 크기 × 실력. 같은 실력이라도 작은 회사는 많이 못 준다 (소형 300만 · 중형 600만 · 대형 1,500만이 실력 30 기준, 실력 60이면 2.2배 · 90이면 4.2배)

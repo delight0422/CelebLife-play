@@ -163,7 +163,7 @@ function coTeamRec(s, tk) {
 }
 //   v325: 그 팀 기록에 그 사람이 있나 (만들지 않고 본다 — npc.js wPosOk)
 function coTeamHas(s, tk, id) { if (typeof wcoTmOf === 'function' && wcoTmOf(s, tk)) return false; const [key, t] = coSplit(tk), c = coKindOf(key) === 'mcn' && t === 'ed' ? (s.mcnCo || {})[key] : (s.coTeam || {})[tk]; return !!c && (c.lead === id || (c.staff || []).includes(id)); } // v390: 합친 팀은 따로 만든 자리가 없다 (남은 예전 자리는 끝낸다)
-function coTeamPeople(s, tk) { const c = coTeamRec(s, tk); return c ? [c.lead].concat(c.staff).map(x => s.people[x]).filter(Boolean) : []; }
+function coTeamPeople(s, tk) { const c = coTeamRec(s, tk); return c ? [c.lead].concat(c.staff).map(x => s.people[x]).filter(x => x && x.alive !== false) : []; }
 function coStaffSorted(s, c) { return c.staff.map(x => s.people[x]).filter(Boolean).sort((a, b) => lv(b, b.coSk || 'edit') - lv(a, a.coSk || 'edit')); }
 function coTeamName(tk) { const b = coBase(tk), d = coTeamDef(tk); return b && d ? b.n + (d.n ? ' ' + d.n : '') : ''; }
 // 팀을 떠난 사람은 업계 사람으로 남는다 (팀장이었으면 직원 직함으로)
@@ -288,7 +288,7 @@ function startWork(s, type, o) {
   s.projects.push(w);
   return w;
 }
-function workPeople(s, w) { return w.cast.map(id => s.people[id]).filter(Boolean); }
+function workPeople(s, w) { return w.cast.map(id => s.people[id]).filter(x => x && x.alive !== false); }
 function worksMonth(s) {
   for (const w of s.projects.slice()) {
     const T = WORK_TYPES[w.type];
