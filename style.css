@@ -2605,6 +2605,7 @@ table.tt-w td b, table.tt-w td small { display: block; white-space: nowrap; over
 .sr-fc > span { position: absolute; left: -7px; top: 1px; height: 108px; width: 62px; display: block; }
 .sr-ac { margin-left: auto; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; justify-content: flex-end; }
 .btn.sr-fol.on { background: #e1e2ea; border-color: #c9cad4; }
+.sr-tag { font-size: var(--fs-1); font-weight: 700; border-radius: 999px; padding: 1px 9px; background: #e4e0fa; color: #5b4bb0; white-space: nowrap; }
 .sr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
 .sr-two .sec-h:first-child { margin-top: 0; }
 @media (max-width: 760px) { .sr-two { grid-template-columns: minmax(0, 1fr); } }

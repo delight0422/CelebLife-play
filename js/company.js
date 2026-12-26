@@ -1269,6 +1269,7 @@ function coClose(s, why) {
   if (t.money > 0) { const v = t.money; coWithdraw(s, t, v); x = ` 남은 자본금 ${fmtWon(v)}은 내 돈이 됐다.`; }
   else if (t.money < 0) { s.debt += -t.money; x = ` 갚지 못한 자본금 ${fmtWon(-t.money)}은 내 빚이 됐다.`; t.f[m].money = 0; coSync(t); }
   coCeoGone(s, t, true);
+  if (typeof scEnd === 'function') scEnd(t); // v451: 맡긴 조사
   t.st = 'ended'; t.closed = calY(s); t.endNote = `${t.name} 대표 (${why})`;
   milestone(s, why === '파산' ? `${age(s)}세에 ${josa(`「${t.name}」`, '이가')} 파산했다.` : `${age(s)}세에 ${josa(`「${t.name}」`, '을를')} 정리했다.`);
   return `${josa(`「${t.name}」`, '을를')} 정리했다.${x}`;
@@ -6735,7 +6736,7 @@ function hireReturn(s, t) {
   if (t.f.sf) sfMyOut(s, t); // v408
   for (const x of coStaff(s)) x.co = null;
   for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, H.mcn); }
-  t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = [];
+  t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = []; if (typeof scEnd === 'function') scEnd(t); // v451
 }
 // 물러나기: 회사는 회장에게 돌아간다. 사람들은 그 회사에 남고 나와의 연결만 끊긴다
 function hireEnd(s, why) {

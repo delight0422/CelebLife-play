@@ -354,7 +354,7 @@ function potGrade(viewer, target, k) { return has(target, k) ? grade5(viewer, ta
 const POT_GAP = [10, 5], POT_REF_MIN = 1, POT_REF = new WeakMap();
 function lvBars(L) { return U.clamp(Math.ceil(L / 20), 1, 5); }
 function potRef(s, k, x) {
-  const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null, key = t || s, sf = t && x && x.co && x.co.job ? coStaffF(t, x) : '', ck = sf ? `${sf}:${k}` : k;
+  const t = typeof coOn === 'function' && coOn(s) ? coT(s) : null, key = t || s, sf = t && x ? x.co && x.co.job ? coStaffF(t, x) : typeof scRefF === 'function' ? scRefF(s, x) /* v451 */ : '' : '', ck = sf ? `${sf}:${k}` : k;
   let C = POT_REF.get(key); if (!C || C.t !== s.t) POT_REF.set(key, C = { t: s.t });
   if (C[ck] != null) return C[ck];
   const avg = L => { const V = L.filter(x => x && x.alive && has(x, k)).map(x => x.sk[k].pot || 0); return V.length >= POT_REF_MIN ? V.reduce((a, v) => a + v, 0) / V.length : null; };
