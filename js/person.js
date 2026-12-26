@@ -310,7 +310,18 @@ function uniqNames(s, ids) {
 }
 function genUsName(g) { return U.pick(g === '여' ? US_F : US_M) + ' ' + U.pick(US_SUR); }
 // o: { g, name, age, rel, aff, job, tal, skills:{k:lv}, met, trait, look, orient, fame }
+// v445: 만난 사람을 세계에서 다시 데려오면 새로 만들지 않고 그 사람 그대로 (호감 · 관계 · 만난 곳이 사라졌다). 하는 일 · 이름값만 새것으로
+const P_KIN = ['배우자', '연인', '자녀', '형제자매', '엄마', '아빠'];
+function pKeep(s, x, o) {
+  const r = s.w && s.w.P && s.w.P[x.id]; if (r && r.sk && x.id !== s.me) tcSyn(s, r);
+  if (x.rel !== '업계' || !x.ind) x.kw = 1; /* 만나지 않은 채 후보로만 있던 사람은 그대로 후보 */ delete x.kj; delete x.ki; if (o.job && o.job !== x.job) { x.kj = x.job; x.ki = x.ind ? 1 : 0; x.job = o.job; delete x.wjb; } if (o.fame) x.fame = Math.max(x.fame || 0, o.fame);
+  if (!P_KIN.includes(x.rel) && (o.rel === '멤버' || o.rel === '동기' || x.rel === '업계' && o.rel)) x.rel = o.rel; if (!x.met && o.met) x.met = o.met;
+  return x;
+}
+// 후보로만 불렀다가 돌려보낼 때: 전부터 알던 사람 (x.kw)은 지우지 않고 하던 일로 되돌린다 (x.kj). 참이면 남긴다
+function pBack(x) { if (!x || !x.kw) return false; if (x.kj) { x.job = x.kj; x.ind = !!x.ki; } delete x.kj; delete x.ki; return true; }
 function makePerson(s, o = {}) {
+  { const h = o.id && s.people[o.id]; if (h && h.alive !== false) return pKeep(s, h, o); } // v445
   const g = o.g || (U.chance(0.5) ? '여' : '남');
   const id = o.id || 'p' + U.uid();
   const by = o.by != null ? o.by : calY(s) - (o.age != null ? o.age : age(s));

@@ -391,7 +391,7 @@ function mktVCast(s, K, busy, N, UK, um, v) { // v397: v 그 작품 — 소속�
   const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
   const pool = (lead, over) => ALL.filter(n => n.ph !== 'rest' && !busy.has(n.id) && n.pi && s.w.P[n.pi[0]] && s.w.P[n.pi[0]].st !== 2 && !C.some(c => c[2] === n.id) && (over || mktVCnt(n, y) < Q) && (lead || over || (n.pop || 0) < thr));
   //   무명: 이달의 무명 후보 (UK — mktVUk) 가운데 그 나이대에서 하나. 촬영 중인 다른 작품에 겹쳐 나오지 않는다 (busy · r.vc — 켄고 검수). 그사이 일이 생긴 사람은 뺀다
-  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && !s.people[r.id] && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
+  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && wLive(s, r.id) && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
   const put = (n, lead) => { n.wy = [y, mktVCnt(n, y) + 1]; busy.add(n.id); C.push([n.pi[0], lead ? 1 : 0, n.id]); };
   for (let i = 0; i < MKV.lead; i++) {
     const uk = U.chance(Math.min(0.5, MKV.uk.lead * um)) ? free(18, 40) : null;
@@ -563,7 +563,7 @@ function mktVFill(s, mk) {
     if (!ks.length) continue;
     for (const id in s.w.P) {
       const r = s.w.P[id], a = y - r.by;
-      if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || s.people[id] || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
+      if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || !wLive(s, id) || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
       const lv = npcWdLv(r, ks, f, s);
       if (lv >= F.min) C.push([r, lv]);
     }
@@ -1182,7 +1182,7 @@ function mktFillF(s, f, y) {
   if (!ks.length) return;
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || s.people[id] || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
+    if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || !wLive(s, id) || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
     const lv = npcWdLv(r, ks, f, s);
     if (lv >= F.min) C.push([r, lv]);
   }
@@ -1591,7 +1591,7 @@ function mktBFill(s, y) {
   const C = {}, KS = [false, true].map(vt => new Set([].concat(...ytCats(vt).map(c => YT_SK[c] || []))));
   for (const id in w.P) {
     const r = w.P[id];
-    if (!(r.st === 1 || r.st === 3) || r.yc || r.va || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.ps || r.vc || !r.sk || !r.tl || s.people[id]) continue;
+    if (!(r.st === 1 || r.st === 3) || r.yc || r.va || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.ps || r.vc || !r.sk || !r.tl || !wLive(s, id)) continue;
     const a = y - r.by, mk = r.m || 'kr';
     if (a < WC.a[0] || a > WC.a[1] || !MKB.q[mk]) continue;
     for (const m of [0, 1]) {

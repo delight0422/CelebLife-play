@@ -150,7 +150,7 @@ function coCastFree(s, t, ids, more) {
   const keep = JSON.stringify(Object.assign({}, t, { mkt: null })) + JSON.stringify(s.pending || null) + JSON.stringify(s.queue || null) + (more || '');
   for (const id of ids) {
     const x = s.people[id];
-    if (!x || !x.ind || x.rel !== '업계' || x.coT || x.co || !s.w.P[id] || keep.includes(`"${id}"`)) continue;
+    if (!x || x.coT || x.co || !s.w.P[id] || keep.includes(`"${id}"`) || pBack(x) || !x.ind || x.rel !== '업계') continue;
     wSeen(s, x); delete s.people[id];
   }
 }

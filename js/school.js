@@ -838,7 +838,7 @@ function schAudRN(R) { return `${Math.floor(R / 12)}년 ${R % 12 + 1}월`; }
 function schAudOn(s) {
   const y = calY(s), A = TP.age.idol, O = {};
   for (const r of s.tp.L) {
-    if (r.k !== 'idol' || r.ag || r.m || s.people[r.id] || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
+    if (r.k !== 'idol' || r.ag || r.m || !wLive(s, r.id) || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
     const sc = schCur(s, r, 0);
     if (sc && sc.ty === 'mus') (O[sc.id] = O[sc.id] || []).push(r);
   }
@@ -846,7 +846,7 @@ function schAudOn(s) {
 }
 // 전국 기준: 한국 아이돌 지망생 모두의 [실력, 재능, 성장성] 평균 · 표준편차 (npc.js tpView)
 function schAudZ(s) {
-  const y = calY(s), A = TP.age.idol, V = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && !s.people[r.id] && y - r.by >= A[0] && y - r.by <= A[1]).map(r => tpView(s, r, y));
+  const y = calY(s), A = TP.age.idol, V = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && wLive(s, r.id) && y - r.by >= A[0] && y - r.by <= A[1]).map(r => tpView(s, r, y));
   const M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / Math.max(1, V.length));
   return { M, D: [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / Math.max(1, V.length)) || 1) };
 }
@@ -983,7 +983,7 @@ function schAudRun(s, R, P) {
       const p = P && P[k];
       if (!p || s.army) continue;
       out[k] = [];
-      const ids = new Set(p.pick || []), ok = s.tp.L.filter(r => ids.has(r.id) && !r.ag && !s.people[r.id] && p.f && p.f[r.id] && s.w.S[p.f[r.id]]);
+      const ids = new Set(p.pick || []), ok = s.tp.L.filter(r => ids.has(r.id) && !r.ag && wLive(s, r.id) && p.f && p.f[r.id] && s.w.S[p.f[r.id]]);
       for (const r of ok.slice(0, Math.max(0, coTrFree(s, M.t, M.f)))) add(r, k, s.w.S[p.f[r.id]]);
       continue;
     }
@@ -993,7 +993,7 @@ function schAudRun(s, R, P) {
   const W = {}, wt = k => k in W ? W[k] : (W[k] = schAudW(s, k)), nm = k => schPaCoN(s, k) || '다른 회사', took = {};
   for (const id of U.shuffle(Object.keys(pick))) {
     const { r, L } = pick[id];
-    if (r.ag || s.people[r.id] || auIn(s, r.id)) continue;
+    if (r.ag || !wLive(s, r.id) || auIn(s, r.id)) continue;
     let w = null;
     if (L.length === 1) { if (wt(L[0][0]).t > 1 || U.chance(SCH_CS.ac)) w = L[0]; }
     else w = U.wpick(L, z => wt(z[0]).w);
@@ -1695,7 +1695,7 @@ E({
 function schAudPk(s, d) {
   const ua = s.w && s.w.ua, p = ua && ua.r === d.r ? ua.p[d.k] : null, M = p ? schPaMeOf(s, d.k) : null;
   if (!M || !p || s.army || !schPaDirK(M)) return null;
-  const R = s.tp.L.filter(r => p.f[r.id] && !r.ag && !s.people[r.id]);
+  const R = s.tp.L.filter(r => p.f[r.id] && !r.ag && wLive(s, r.id));
   return R.length ? { M, p, R, free: Math.max(0, coTrFree(s, M.t, M.f)) } : null;
 }
 E({
@@ -1794,7 +1794,7 @@ function kidFrMk(s, c, o) {
   if (r.so == null) r.so = 0;
   const n = tpMakeP(s, r, o);
   tpReal(s, n, r);
-  n.kp = 1;
+  n.kp = 1; r.ret = 1; // v445: 친구가 돼도 그 아이의 길을 간다 (rel.js wLive)
   return n;
 }
 // 진짜 사람을 풀 기록대로 (특기 [레벨, 한계] · 학교 · 상). 가장 높았던 레벨(best)은 내려가지 않게

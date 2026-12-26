@@ -1045,7 +1045,7 @@ function ldHireAsk(s, k, g, tk, P) {
   const v = r => tk === 'mgr' ? cuMgV(sl.kd, z => r.sk[z] ? r.sk[z][0] : 0) : g === 'tr' ? tpTeach(r, tk) : g === 'al' ? r.sk[WCO_J.am.k][0] : r.sk[WCO_J[g].k][0], best = C.reduce((a, r) => v(r) > v(a) ? r : a), yg = C.filter(r => r !== best).reduce((a, r) => !a || r.by > a.by ? r : a, null), L = [best, yg], M = C.filter(r => !L.includes(r)); if (M.length) L.push(U.pick(M));
   s.cd.hd_hire = s.t + LR.h; queueEv(s, 'hd_hire', 0, { kind, k, g, tk: tk || null, ids: L.map(r => r.id) }, true); return true;
 }
-function ldHireOk(s, d, id) { const r = s.w.P[id], y = calY(s), J = d.tk === 'mgr' ? WCO_J.xt : d.g === 'tr' ? null : WCO_J[d.g === 'al' ? 'am' : d.g]; return !!r && !s.people[id] && !r.ps && !r.ag && !r.tm && !r.sct && r.ij == null && !r.va && !r.yc && r.st !== 2 && r.st !== 4 && (!r.sj || !!J && J.ms.includes(r.sj)) && wcoNrOk(s.w.C[d.k], r, y); }
+function ldHireOk(s, d, id) { const r = s.w.P[id], y = calY(s), J = d.tk === 'mgr' ? WCO_J.xt : d.g === 'tr' ? null : WCO_J[d.g === 'al' ? 'am' : d.g]; return !!r && wLive(s, id) && !r.ps && !r.ag && !r.tm && !r.sct && r.ij == null && !r.va && !r.yc && r.st !== 2 && r.st !== 4 && (!r.sj || !!J && J.ms.includes(r.sj)) && wcoNrOk(s.w.C[d.k], r, y); }
 function ldHireDo(s, d, id) {
   const r = s.w.P[id], y = calY(s), sl = wcoSlot(d.k), c = s.w.C[d.k], t = s.tracks[d.kind];
   if (d.tk === 'mgr') { if (r.sj) msEnd(s, r, y); wcoSitXJ(s, d.k, 'xt', r, y); }

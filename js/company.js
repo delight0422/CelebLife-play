@@ -1252,7 +1252,7 @@ function coClose(s, why) {
   if (t.hire) return hireEnd(s, why);
   for (const f of coFields(t)) coChMine(s, t, f, why); // v357: 문 닫은 회사 목록 (사람이 떠나기 전 값으로)
   if (typeof schPaGone === 'function') for (const f of coFields(t)) { const k = schMeKey(s, t, f); if (k) schPaGone(s, k, coFName(t, f)); } // v360: 맺은 학교 제휴도 끝 (문 닫음)
-  for (const x of coTrainees(s)) { x.co = null; x.job = '전 연습생'; }
+  for (const x of coTrainees(s)) { x.ck = x.co.kind; if (x.co.part) x.part = x.co.part; x.co = null; x.job = '전 연습생'; }
   for (const g of t.groups.slice()) coDisband(s, t, g, '회사 정리', true);
   for (const f of CO_ANR_FS) coStkGone(s, t, f); // v382
   if (t.f.sf) sfMyShut(s); // v408: 맡은 의뢰 · 보증
@@ -1456,7 +1456,7 @@ function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [t
 function coWLv(r, job, k, f) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * EAR_W + v('compose') * (1 - EAR_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : job === 'tmgr' ? cuMgV(cuKd(f), v) : v('scout'); }
 function coWOk(s, r, job, k, y) {
   const a = y - r.by;
-  if (s.people[r.id] || r.st === 2 || r.st === 4 || !wEntOk(s, r, y) || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc || r.ps) return false; // v340: 개인 크리에이터 (yc)도 · v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
+  if (!wLive(s, r.id) || r.st === 2 || r.st === 4 || !wEntOk(s, r, y) || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc || r.ps) return false; // v340: 개인 크리에이터 (yc)도 · v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
   if (r.sj && !(CO_SW.ms[job] || '').includes(r.sj)) return false;
   if (job === 'hf' && r.ag) return false; // v408: 다른 기획사에서 일하는 트레이너는 헤드헌터로 지원하지 않는다
   return coWKs(job, k).every(kk => r.sk[kk]);
@@ -1479,12 +1479,13 @@ function coStaffW(s, t, job, k, f, L) {
 function coStaffFromW(s, t, r, job, k, f) {
   if (job === 'hf') sfPersUp(s, r); // v408: 업계 헤드헌터가 될 때와 같게 설득을 배운다 (searchfirm.js)
   //   v345: 이미 만난 사람 (진짜 사람)이면 그 사람 그대로 — 실제 값 (Codex 검수: 내가 물러날 때 그 회사에 남긴 직원을 다시 맡으면 내보내고 다른 사람을 뽑았다)
-  const x0 = s.people[r.id], jn = `${job === 'trainer' ? trFieldN(k) : CO_JOBS[job]} 지원자`, x = x0 && x0.alive !== false ? x0 : makePerson(s, { id: r.id, g: r.g, by: r.by, name: r.n, rel: '업계', job: jn, aff: 40 });
+  const x0 = s.people[r.id], jn = `${job === 'trainer' ? trFieldN(k) : CO_JOBS[job]} 지원자`, keep = x0 && x0.alive !== false ? coOldQ(x0) : null, x = x0 && x0.alive !== false ? x0 : makePerson(s, { id: r.id, g: r.g, by: r.by, name: r.n, rel: '업계', job: jn, aff: 40 });
   if (x === x0) { x.job = jn; wRealSk(s, x, r); } // v389 (켄고 검수): 세계에서 자란 값을 그 사람에게 (1월 맞추기 뒤 자란 몫이 사라지지 않게)
   else { wApply(s, x, r); for (const kk in r.sk) { const v = r.sk[kk]; if (!has(x, kk)) learnSkill(s, x, kk, v[0]); Object.assign(x.sk[kk], { lv: v[0], best: v[0], pot: Math.max(v[0], v[1]) }); } }
   for (const kk of coJobKs(job, k, f)) if (!has(x, kk) && SKILLS[kk]) { learnSkill(s, x, kk, 1); Object.assign(x.sk[kk], { lv: 1, best: 1, pot: Math.max(1, rollPot(x, kk)) }); }
   if (job === 'prod') coCm(x);
   x.co = { room: 1, f: f && t.f[f] ? f : job === 'edit' || job === 'mfind' ? 'mcn' : job === 'pd' ? (t.f.video ? 'video' : 'anime') : 'music', role: 'cand', job, k: k || null, sal: r.ag && r.tk && job !== 'trainer' && job !== 'tmgr' ? coStaffSal(job, f, coWLv(r, job, k, f)) : rvSal(r, coStaffSal(job, f, coWLv(r, job, k, f))) }; // v408: 트레이너가 다른 일 (캐스팅 디렉터)로 오면 그 일의 월급 (예전엔 트레이너 때 월급을 그대로 불렀다) · v400: 다니던 세계 회사를 맡으면 받던 월급 그대로
+  if (keep) Object.assign(x.co, keep); // v445: 이미 알던 사람은 뽑지 않아도 지우지 않는다
   x.coT = null; // v390: 그 회사 직장 팀 동료로 만났던 사람 — 이제 내 회사 직원 (worldco.js wcoTake가 다른 회사 팀 사람은 데려오지 않는다)
   return x;
 }
@@ -1580,7 +1581,9 @@ function coGProd(s, g) { const P = g && g.prod && s.people[g.prod]; return P && 
 // v286: 이미 있던 사람(co.old — 업계 목록의 팀으로 돌아갔던 내 예전 소속 멤버를 다시 후보로 볼 때)은 지우지 않고 후보 표시만 뗀다
 // v290: 지우는 후보가 세계의 사람이면 본 것(얼굴 · 성격 · 재능)을 세계의 가벼운 기록에 남긴다 (다시 만나도 같은 사람 — npc.js wSeen)
 // v294: 오디션 창이 열려 있는 동안 풀 기록이 먼저 떠난 후보(tpOut { y 떠난 해, r 그 풀 기록 } — npc.js tpLeave)는 세계에 꿈을 접은 사람으로 남긴다 (세계 기록이 없으면 그 풀 기록으로 만든다 — 켄고 검수: 어디에도 없는 사람이 되던 길)
-function coClean(s, ids, keep) { for (const id of ids || []) { const x = s.people[id]; if (keep.includes(id) || !x || !x.co || x.co.role !== 'cand') continue; if (x.co.old) x.co = null; else { const o = x.tpOut; if (o && o.r) { const r = wOn(s) && s.w.P[id] || wFromTp(s, o.r); if (!r.st && !r.tm) { r.st = 3; r.ly = o.y; } } wSeen(s, x); delete s.people[id]; } } }
+//   v445: 이미 알던 사람을 후보로 부를 때 — 뽑지 않으면 하던 일 그대로 돌아간다 ({ old, j0 })
+function coOldQ(x) { const c = x.co; return c && c.role === 'cand' && !c.old ? null : { old: 1, j0: c && c.j0 || x.job }; }
+function coClean(s, ids, keep) { for (const id of ids || []) { const x = s.people[id]; if (keep.includes(id) || !x || !x.co || x.co.role !== 'cand') continue; if (x.co.old) { if (x.co.j0) x.job = x.co.j0; x.co = null; } else { const o = x.tpOut; if (o && o.r) { const r = wOn(s) && s.w.P[id] || wFromTp(s, o.r); if (!r.st && !r.tm) { r.st = 3; r.ly = o.y; } } wSeen(s, x); delete s.people[id]; } } }
 //   v384: hire = 바꿔 뽑는 중 (팀장은 새 사람까지 온 뒤에 정한다 — coHireDo)
 function coFire(s, x, hire) {
   const t = coT(s);
@@ -1983,7 +1986,7 @@ function coTrainMonth(s, t, teach) {
     if (!x.co.worry) { if (U.chance(0.15 * (1 + (Q ? cuBad(s, t, fx0, x) : 0) * CU.wr))) { x.co.worry = s.t; if (!coCeo(t, fx0)) worry.push(x); } continue; }
     if (s.t - x.co.worry >= 3 && U.chance(0.15)) {
       const info = { id: x.id, n: x.name, a, k: x.co.kind, m: s.t - x.co.since, sk: coSkillsOf(x).map(k => `${SKILLS[k].n} ${lvi(x, k)}`).join(' · ') };
-      t.tr = t.tr.filter(id => id !== x.id); x.co = null; x.job = '전 연습생';
+      t.tr = t.tr.filter(id => id !== x.id); x.ck = x.co.kind; if (x.co.part) x.part = x.co.part; x.co = null; x.job = '전 연습생';
       left.push(info);
     }
   }
@@ -2004,7 +2007,7 @@ function coTrainMonth(s, t, teach) {
 }
 function coRelease(s, x) {
   const t = coT(s);
-  t.tr = t.tr.filter(id => id !== x.id); x.co = null; x.job = '전 연습생';
+  t.tr = t.tr.filter(id => id !== x.id); x.ck = x.co.kind; if (x.co.part) x.part = x.co.part; x.co = null; x.job = '전 연습생';
   return `연습생 ${josa(x.name, '을를')} 내보냈다.`;
 }
 

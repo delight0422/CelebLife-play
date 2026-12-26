@@ -579,7 +579,7 @@ function wcoTm390(s) {
   if (EDX.on && s.mcnCo) { for (const x in s.mcnCo) { const o = s.mcnCo[x], tk = x + '#ed'; for (const id of [o.lead].concat(o.staff || [])) if (id) coLeaveTeam(s.people[id], tk, s); } delete s.mcnCo; } // v405: MCN 편집팀 (edteam.js)
 }
 // 일 없는 세계 사람 (나라마다): 꿈을 접은 사람 · 은퇴한 사람 (트레이너 · 선생님 · 강사 · 명단 스태프 · 활동 중인 사람 · 진짜 사람 · 자리를 맡은 사람은 빼고 — npc.js wPosC와 같게)
-function wcoFree(s, r) { return !!r && (r.st === 1 || r.st === 3) && !s.people[r.id] && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc && !!r.sk && !!r.tl; }
+function wcoFree(s, r) { return !!r && (r.st === 1 || r.st === 3) && wLive(s, r.id) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc && !!r.sk && !!r.tl; }
 function wcoPool(s, y) {
   const P = { kr: [], jp: [], us: [] };
   for (const id in s.w.P) { const r = s.w.P[id], a = y - r.by; if (a >= WN.a0 && a <= 64 && wcoFree(s, r) && wEntOk(s, r, y)) (P[r.m || 'kr'] || (P[r.m] = [])).push(r); }

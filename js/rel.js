@@ -260,7 +260,7 @@ function plainYear(s) {
   for (const x of people(s)) {
     if (x.hidden || ['자녀', '엄마', '아빠'].includes(x.rel) || x.co && x.co.role === 'cand') continue;
     const r = TL.get(x.id) || wReg(s, x) /* 아직 풀에 있는 아이는 풀 기록이 주인 */, j = x.job || '학생', a = y - x.by; if (!r || x.rel === '업계' || a < 19 || pjBusy(s, x, r, y)) continue;
-    const stu = PJ_STU.test(j), old = /^전 /.test(j) || (j === '대학원생' || j === '공무원 준비생') && !(r.pj && pjShow(r.pj, y - 1) === j) /* 대학원생으로 만난 사람은 이제 공부를 마친다 (Codex 검수: 대학생으로 되돌아갔다) */; if (!stu && !old && !(j in SP_PAY) && !JOBS_LOW.includes(j) && !JOBS_MID.includes(j) && !JOBS_HIGH.includes(j) || j === '교사' && a < PJ.old[0]) continue;
+    const stu = PJ_STU.test(j), old = /^전 /.test(j) || j === '은퇴' && a < PJ.old[0] || (j === '대학원생' || j === '공무원 준비생') && !(r.pj && pjShow(r.pj, y - 1) === j) /* 대학원생으로 만난 사람은 이제 공부를 마친다 (Codex 검수: 대학생으로 되돌아갔다) */; if (!stu && !old && !(j in SP_PAY) && !JOBS_LOW.includes(j) && !JOBS_MID.includes(j) && !JOBS_HIGH.includes(j) || j === '교사' && a < PJ.old[0]) continue;
     const V = pjV(s, r, x); let p = r.pj || null;
     if (stu && !old) { if (!p || pjShow(p, y - 1) !== j) p = pjFrom(s, r, x, y - 1); }
     else if (old) p = a >= PJ.old[0] ? ['은퇴', y] : pjFirst(V, x.by, y, seedRnd(idSeed(x.id + ':pj:' + y)), true);
@@ -270,3 +270,46 @@ function plainYear(s) {
     if (!PJ_STU.test(nj) && (fam || x.aff >= 40)) addLog(s, `${nm} ${nj === '은퇴' ? '은퇴했다' : josa(nj, '이가') + ' 되었다'}${fam ? '.' : '는 소식을 들었다.'}`, 'news');
   }
 }
+
+// ═══════ v445 만난 사람의 업계 일 (14-10) ═══════
+// 만난 사람도 세계 사람처럼 연습생이 되고, 데뷔하고, 회사에 들어가고, 옮기고, 그만둔다. 예전에는 플레이어가 한번 만나면 세계의 모든 고르기에서 빠졌다 (!s.people[…])
+//   빼는 사람: 다른 후보 명단에 있는 사람, 세상을 떠난 · 숨은 사람, 플레이어 회사 사람 (지원자까지 · 전문 CEO), 플레이어의 직장 팀 사람 (coT), 같은 그룹 · 밴드 멤버, 지금 다니는 회사의 연습생 동기, 교수 제자, 채널을 하는 사람, 부모님 (업계에서 활동하던 이전 주인공은 그대로), 자녀 (17에서), 군대를 마치지 않은 형제
+function wLive(s, id) {
+  const x = s.people && s.people[id]; if (!x) return true;
+  if (id === s.me || x.alive === false || x.hidden || x.co || x.coT || x.yt || ['엄마', '아빠'].includes(x.rel) && !(s.w.P[id] || {}).pm || ['멤버', '자녀'].includes(x.rel) || x.rel === '제자' && !x.stu) return false;
+  if (x.rel === '동기' && x.trainee && trackOn(s, 'idol') && s.tracks.idol.st === 'trainee' && s.tracks.idol.ag === x.trainee) return false;
+  if (x.rel === '형제자매' && milNo(s, x)) return false;
+  if (x.rel === '업계' && x.ind && s.w && s.w.P[id] && !wJobNm(s, s.w.P[id], false)) return false; // 아직 만나지 않은 채 다른 후보 명단에 있는 사람 (배우 · 크리에이터 후보)은 두 번 부르지 않는다
+  return !(typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === id));
+}
+// 세계에서 하는 일 이름 (r 세계 기록 · 풀 기록 — pool). 팀은 그 멤버의 일로
+function wTmNm(f) { return { idolg: '아이돌', band: '밴드 멤버' }[f] || NPC_F[f].n; }
+function wJobNm(s, r, pool) {
+  if (pool) return r.ag && AG[r.ag] ? '연습생' : '';
+  if (r.tm) { const n = npcOn(s) && npcBy(s, r.tm); return n && NPC_F[n.f] ? wTmNm(n.f) : ''; }
+  return r.ps ? r.ps[1] : r.ag && r.tk ? trFieldN(r.tk) : r.va ? '버츄얼 아이돌' : r.yc ? (r.yc[0] === 1 ? '버튜버' : '스트리머') : r.sj && MS_J[r.sj] ? MS_J[r.sj].n : r.ij != null ? '학원 강사' : '';
+}
+// 달마다 (game.js tick): 세계에서 바뀐 일을 만난 사람에게 (x.wjb — 세계에서 하는 일을 붙여 둔 것). 사이 · 만난 곳은 건드리지 않는다
+function wKnM(s) {
+  if (!wOn(s)) return; const y = calY(s), TL = new Map(tpOn(s) ? s.tp.L.map(z => [z.id, z]) : []);
+  for (const x of people(s)) {
+    if (!wLive(s, x.id)) continue;
+    const p = TL.get(x.id); if (x.tb || x.ck) wKnBack(s, x, y, p);
+    const L = tpOn(s) ? s.tp.L : [], r = p || (L.length && L[L.length - 1].id === x.id ? L[L.length - 1] : s.w.P[x.id]) /* 방금 풀로 돌아간 사람 */; if (!r) continue; const pool = r !== s.w.P[x.id]; if (pool && !r.ret) r.ret = 1;
+    if (!pool && r.sct) { delete x.wjb; continue; } // 학교 일은 tckn.js가
+    const j = wJobNm(s, r, pool);
+    if (j) { if (x.job === j) x.wjb = j; else if (x.wjb || !x.ind) { x.job = x.wjb = j; x.ind = !pool; } }
+    else if (x.wjb) { if (x.job === x.wjb) x.job = pAge(s, x) < 19 ? '학생' : pAge(s, x) >= PJ.old[0] ? '은퇴' : `전 ${x.wjb}`; delete x.wjb; x.ind = false; }
+    //   플레이어 회사 · 그룹 · 직장에서 나온 사람: 업계 일을 쉬는 사람으로 세계에 (다른 회사가 데려가거나 다른 일을 찾는다)
+    else if (!pool && !r.st && !x.ind && /^전 /.test(x.job || '') && r.sk && r.tl) { r.st = 1; r.ly = y; }
+  }
+}
+// 연습생이던 사람이 플레이어 곁을 떠나면 연습생 풀로: x.tb 다니던 회사 (플레이어가 나온 뒤에도 그 회사 연습생) · x.ck 플레이어 회사에서 하던 연습 (회사 밖 지망생으로). 나이가 찼으면 그대로 둔다
+function wKnBack(s, x, y, p) {
+  const k = x.ck || (x.part ? 'band' : 'idol'), ag = k !== 'band' && x.tb && AG[x.tb] /* 세계의 밴드 지망생은 회사 밖에만 있다 */, a = y - x.by; delete x.tb; delete x.ck;
+  if (!p && /연습생$/.test(x.job || '') && !/^전 /.test(x.job)) { x.job = '전 연습생'; x.ind = false; }
+  if (p || !tpOn(s) || !TP.age[k] || a > (ag ? TP.tage[k] : TP.age[k][1]) || a < TP.age[k][0] || s.w.P[x.id] && (s.w.P[x.id].tm || s.w.P[x.id].ps) || ag && (ag.off || typeof tpMine === 'function' && tpMine(s, ag))) return;
+  tpFromP(s, x, k, ag || null, null, k === 'band' ? x.part || Object.keys(x.sk).find(q => NPC_PARTS.includes(q)) || 'guitar' : null); if (ag) { x.job = x.wjb = '연습생'; x.ind = false; }
+}
+// 1월 (npc.js wYear 앞뒤): 세계 기록과 사람의 특기를 높은 쪽으로 맞춘다 (tckn.js tcSyn)
+function wKnSyn(s) { for (const id in s.people) { const r = s.w.P[id]; if (r && r.sk && id !== s.me && r.st !== 2 && wLive(s, id)) tcSyn(s, r); } }

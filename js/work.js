@@ -32,6 +32,7 @@ function hashN(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.
 
 function makeIndustry(s, job, o = {}) {
   const J = IND_JOBS[job] || { sk: {}, tal: [] };
+  { const h = o.id && s.people[o.id]; if (h && h.alive !== false) { pKeep(s, h, Object.assign({ job }, o)); h.ind = true; return h; } } // v445
   const tal = randTalents();
   for (const t of J.tal) tal[t] = Math.min(98, tal[t] + U.int(10, 25));
   const p = makePerson(s, Object.assign({ age: U.int(23, 52), rel: '업계', job, aff: 40, tal, orient: U.wpick(['s', 'g', 'b'], x => ({ s: 90, g: 5, b: 5 })[x]) }, o));
@@ -261,6 +262,7 @@ function coMigrateKeys(s) {
 // 처음 함께 일하면 인간관계에 들어온다
 // job: 어느 직업 때문에 만났나. org: 그때 내 소속 (인간관계 창의 '동료' 트리 뷰, 피드백 27). 안 넘기면 그 직업의 지금 소속
 function meetAt(s, p, where, job, org) {
+  delete p.kj; delete p.ki; // v445: 정말 함께 일했으면 후보가 아니다 (person.js pBack — 하던 일로 되돌리지 않는다)
   if (p.rel === '업계') { p.rel = '동료'; p.met = where; p.metT = s.t; p.metJob = job || EARN_JOB || null; p.metOrg = org || myOrg(s, p.metJob); }
   // v241: 인간관계 창은 직업 배지로 거른다. 관계와 상관없이, 다른 직업 일로 다시 만나도 그 직업을 남긴다
   const j = job || EARN_JOB || null;

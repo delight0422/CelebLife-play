@@ -176,10 +176,10 @@ function auFeb(s, c, late) {
 let AU_F = null;
 function auFree(s) {
   const c = auC(s); if (AU_F && AU_F.c === c && AU_F.t === s.t) return AU_F.L;
-  const I = new Map((c.fr || (c.fr = auFreeIds(s))).map((id, i) => [id, i])), L = s.tp.L.filter(r => I.has(r.id) && !r.ag && !s.people[r.id]).sort((a, b) => I.get(a.id) - I.get(b.id)).map(r => [r, auBase(auRV(s, r), 'con')]); AU_F = { c, t: s.t, L }; return L;
+  const I = new Map((c.fr || (c.fr = auFreeIds(s))).map((id, i) => [id, i])), L = s.tp.L.filter(r => I.has(r.id) && !r.ag && wLive(s, r.id)).sort((a, b) => I.get(a.id) - I.get(b.id)).map(r => [r, auBase(auRV(s, r), 'con')]); AU_F = { c, t: s.t, L }; return L;
 }
 function auFreeIds(s) {
-  const y = calY(s), B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && !s.people[r.id] && y - r.by >= AU.a && y - r.by <= TP.age.idol[1]);
+  const y = calY(s), B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && wLive(s, r.id) && y - r.by >= AU.a && y - r.by <= TP.age.idol[1]);
   return B.map(r => { const v = auBase(auRV(s, r), 'con'), u = ((econSeed(`${s.w.id}:auf${y}:${r.id}`) >>> 0) + 1) / 4294967298; return [r.id, Math.log(u) / Math.exp((v - 40) / 5)]; }).sort((a, b) => b[1] - a[1]).slice(0, AU.con.ap).map(x => x[0]);
 }
 function auPhi(z) { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }

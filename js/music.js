@@ -1929,7 +1929,7 @@ NEGO.idol = {
 function quitTrainee(s, why) {
   const t = s.tracks.idol;
   if (why !== '회사 폐업') auMaBack(s, t.ag); // v404: 방송에 나가 있는 동기는 그 회사에 남는다 (audition.js)
-  for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
+  for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.tb = n.trainee; n.trainee = null; }
   t.st = 'ended'; t.endNote = `${t.agN} 연습생 (${why})`; t.hist.push(t.endNote);
 }
 // ───── v315 (14-5 살아 있는 업계): 내 아이돌 그룹 · 내 회사 아이돌 그룹 멤버의 활동 중단 · 대형 사건 — 업계 그룹과 같은 확률 (npc.js NPC_MB) ─────
@@ -3046,7 +3046,7 @@ E({
       const main = t.mkt === 'jp' ? 'jp' : 'kr';
       t.g.f[main] = d.g.base + Math.round(s.fans[main] * 0.5);
       auMaBack(s, t.ag); // v404
-      for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
+      for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.tb = n.trainee; n.trainee = null; }
       milestone(s, `${age(s)}세에 「${d.g.name}」의 ${josa(d.g.pos[s.me].split(' · ')[0], '으로')} 데뷔했다.`);
       idolAlbStart(s, t, d.c, true, agSizeAuto(s, idolSzO(s, t, true))); // v154: 데뷔 앨범도 회사가 앨범 제작 틀로 만든다 (데뷔 준비 동안 해 둔 것) · v379: 데뷔 규모는 회사가 (정규 없음)
       askStageName(s, 'idol', t.agN);
@@ -3663,7 +3663,7 @@ E({
   text: (s, d) => { const t = s.tracks.idol; return `${t.agN}의 새 밴드 ${josa(`「${d.name}」`, '으로')} 데뷔한다! 멤버는 회사가 꾸렸다.\n\n· 나 (${age(s)}세) ${partN(t.part)}\n` + d.mem.map(([id, k]) => { const m = s.people[id]; return `· ${m.name} (${pAge(s, m)}세) ${partN(k)} — ${skillLine(m, 2, s)}`; }).join('\n'); },
   ch: (s, d) => [{ t: '데뷔 무대에 선다', f: s => {
     const t = s.tracks.idol, ag = AG[t.ag];
-    for (const x of people(s, x => x.rel === '동기' && x.trainee === t.ag && !d.mem.some(m => m[0] === x.id))) { x.rel = '친구'; x.trainee = null; }
+    for (const x of people(s, x => x.rel === '동기' && x.trainee === t.ag && !d.mem.some(m => m[0] === x.id))) { x.rel = '친구'; x.tb = x.trainee; x.trainee = null; }
     for (const [id] of d.mem) s.people[id].trainee = null;
     startBand(s, { k: t.part, mem: d.mem }, d.name);
     // 연습생 계약 때 정한 정산 비율 · 그룹 계약 기간을 그대로 (v116 버그 6: 회사 기본값 · 5년으로 돌아갔다)

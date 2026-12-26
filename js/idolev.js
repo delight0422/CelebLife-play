@@ -1861,7 +1861,7 @@ function soloTypeAs(type) { const n = soloTypeN(type); return n + josa(n, '으�
 function soloDebutFromTr(s, type) {
   const t = s.tracks.idol, ag = t.ag, debt = t.debt || 0, months = t.kind === 'solo' ? t.gMonths || 60 : Math.min(t.gMonths || 60, 60), cut = t.cut;
   auMaBack(s, t.ag); // v404: 방송에 나가 있는 동기는 그 회사에 남는다 (audition.js)
-  for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.trainee = null; }
+  for (const n of people(s, n => n.rel === '동기' && n.trainee === t.ag)) { n.rel = '친구'; n.tb = n.trainee; n.trainee = null; }
   t.st = 'ended'; t.endNote = `${t.agN} 연습생 (솔로 데뷔)`; t.hist.push(t.endNote);
   const r = startSoloSigned(s, ag, { type, months, cut });
   s.tracks.solo.debt = debt; s.tracks.solo.fromTr = true;

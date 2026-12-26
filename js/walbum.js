@@ -76,7 +76,7 @@ function waNewC(s) {
   if (!WA_FC || WA_FC.w !== s.w || WA_FC.t !== s.t) {
     msFC(s);
     const y = calY(s);
-    WA_FC = { w: s.w, t: s.t, L: MS_FC.L.filter(r => !s.people[r.id] && (r.st === 1 || r.st === 3) && r.sk && r.sk.compose && r.sk.compose[0] >= 18 && r.sk.compose[0] <= 44 && y - r.by >= 18 && y - r.by <= 60) };
+    WA_FC = { w: s.w, t: s.t, L: MS_FC.L.filter(r => wLive(s, r.id) && (r.st === 1 || r.st === 3) && r.sk && r.sk.compose && r.sk.compose[0] >= 18 && r.sk.compose[0] <= 44 && y - r.by >= 18 && y - r.by <= 60) };
   }
   return WA_FC.L;
 }
