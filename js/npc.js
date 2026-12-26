@@ -2252,6 +2252,7 @@ function wFromTp(s, r) {
   if (r.hs) x.hs = r.hs.slice();
   //   v303: 대회 상 (school.js aw)
   if (r.aw) x.aw = r.aw.slice();
+  if (r.wp != null) x.wp = r.wp; // v447: 형편도 (진로 · 장학금 — 평범한 어른을 남길 때도 본다)
   w.P[x.id] = x;
   return x;
 }
@@ -3657,6 +3658,7 @@ function wArcOk(s, r, y) {
   if (r.vc) return false;
   if (r.st === 2) return r.dy <= y - W_ARC;
   if (r.st === 4) return wLastY(r) <= y - W_ARC; // v399: 업계를 떠난 사람 (돌아오지 않는다)
+  if (r.nb && r.st === 3 && nbIn(s, r.by)) return false; // v447: 플레이어 또래의 평범한 어른 (rel.js nbYear)
   if (r.st === 3) return r.ly <= y - W_ARC_Q && !wTeach(s, r, y);
   //   일이 없는 전 트레이너(기획사가 문을 닫거나 내가 맡아 일이 끝나 st 없이 지난 트레이너 일만 있는 사람)도 같은 규칙 (켄고 검수)
   //   특기를 모르는 사람(처음 세계의 업계 인물 · 다른 분야)은 트레이너가 될 수 없어 나이와 상관없이 (켄고 검수)
@@ -3666,6 +3668,7 @@ function wArcOk(s, r, y) {
 // 마지막으로 일이 끝난 해 — 활동(h) · 트레이너(th) · 꿈을 접은 해(ly) 가운데 늦은 해
 function wLastY(r) { let v = r.ly || 0; for (const H of [r.h, r.th, r.vh, r.ych]) if (H && H.length) v = Math.max(v, H[H.length - 1][1] || 0); return v; }
 function wArc(s, y) {
+  if (typeof nbYear === 'function') nbYear(s); // v447
   const w = s.w, P = {}, T = {};
   let n = 0;
   // v294: 꿈을 접고 풀을 떠난 지(st 3 · ly) 10년 지난 사람도 (업계에 들어온 적이 없다 — 돌아올 수 있는 사람은 14-2 끝에 정한다)

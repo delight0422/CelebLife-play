@@ -313,3 +313,72 @@ function wKnBack(s, x, y, p) {
 }
 // 1월 (npc.js wYear 앞뒤): 세계 기록과 사람의 특기를 높은 쪽으로 맞춘다 (tckn.js tcSyn)
 function wKnSyn(s) { for (const id in s.people) { const r = s.w.P[id]; if (r && r.sk && id !== s.me && r.st !== 2 && wLive(s, id)) tcSyn(s, r); } }
+
+// ═══════ v447 새로 만나는 사람도 세계 사람 (14-10) ═══════
+// 소개팅 · 동호회 · 결혼정보회사 · 설레는 사람 · 고백 · 다가오는 아이돌 · 학창 시절 친구가 모두 세계에 실제로 있는 사람이다 (예전에는 그 자리에서 만들었다). 맞는 사람이 없으면 아무도 나오지 않는다
+//   평범한 어른이 세계에 남아 있게: 플레이어와 자녀의 태어난 해 ±yr년 안에서 해 · 성별마다 hi명 (공부 · 형편이 높은 사람) + lo명 (npc.js wArcOk가 보관함으로 옮기지 않는다. 세계 기록의 nb)
+const NB = { yr: 6, hi: 4, lo: 8 };
+function nbIn(s, by) { const p = me(s); return Math.abs(by - p.by) <= NB.yr || people(s, x => x.rel === '자녀').some(x => Math.abs(by - x.by) <= NB.yr); }
+function nbYear(s) {
+  const B = [me(s).by].concat(people(s, x => x.rel === '자녀').map(x => x.by)), C = {};
+  for (const id in s.w.P) {
+    const r = s.w.P[id]; if (r.nb && s.people[id]) delete r.nb; /* 만난 사람은 몫에서 빠진다 */ if (r.st !== 3 || r.m || !r.tl || !r.tr || s.people[id] || !B.some(b => Math.abs(r.by - b) <= NB.yr)) continue;
+    const c = C[r.by + r.g] = C[r.by + r.g] || { 1: 0, 2: 0, L: [] }; if (r.nb) c[r.nb]++; else c.L.push([(r.sk && r.sk.study ? r.sk.study[0] : 0) + (r.wp || 0), idSeed(r.id + ':nb'), r]);
+  }
+  for (const k in C) { const c = C[k], hi = c.L.slice().sort((p, q) => q[0] - p[0]).slice(0, Math.max(0, NB.hi - c[2])); for (const e of hi) e[2].nb = 2; for (const e of c.L.filter(e => !hi.includes(e)).sort((p, q) => p[1] - q[1]).slice(0, Math.max(0, NB.lo - c[1]))) e[2].nb = 1; }
+}
+// 이미 결혼했나: 만난 사람과 같은 비율 (스물일곱부터 해마다 7% — game.js peopleYear). 같은 사람은 늘 같은 답
+function wWed(s, r) { const a = calY(s) - r.by - 27; return a >= 0 && a >= Math.floor(Math.log(1 - seedRnd(idSeed(r.id + ':wed'))()) / Math.log(0.93)); }
+function wJobTx(s, r) { return r.sct ? '교사' : wJobNm(s, r, false) || pjNow(s, r); }
+// 세계에서 고르기: g 성별 · a0~a1 나이 · act 활동 중인 연예인도 · wed 결혼한 사람도 · f 조건 · k 그 자리의 이름 (같은 달 같은 자리는 같은 차례)
+function wFind(s, o) {
+  if (!wOn(s)) return []; const y = calY(s), L = [];
+  for (const id in s.w.P) { const r = s.w.P[id], a = y - r.by; if (r.g !== o.g || a < o.a0 || a > o.a1 || r.st === 2 || r.m || !r.tl || !r.tr || s.people[id] || !o.act && r.tm || o.f && !o.f(r) || !o.wed && wWed(s, r)) continue; L.push(r); }
+  return npcSeeded(`${s.w.id}:mt:${s.t}:${o.k}`, () => U.shuffle(L));
+}
+// 만난다: 그 사람 그대로 (이름 · 재능 · 특기 · 성격 · 하는 일)
+function wKnow(s, r, o) {
+  const j = wJobNm(s, r, false), g0 = myGender(s); if (!j && !r.sct && !r.pj) { r.pj = pjFrom(s, r, null, calY(s)); if (!r.pj) delete r.pj; }
+  const x = wPosMake(s, r, wJobTx(s, r), Object.assign({ orient: 's' }, o), null, j ? undefined : false); if (j) x.wjb = j; if (!['지인', '연인'].includes(x.rel) && wWed(s, r)) x.married = true; x.contactT = s.t; return x;
+}
+function mtOr(s, r) { return r.g === myGender(s) ? 'g' : seedRnd(idSeed(r.id + ':or'))() < 1 / 3 ? 'b' : 's'; } // 플레이어를 만날 수 있는 사람의 지향 (예전 새로운 만남과 같은 비율)
+// 업계 갈래: m 음악 · s 방송과 영화 · n 인터넷 방송 · a 애니메이션 · w 웹툰과 웹소설 · f 서치펌 — 플레이어의 직업 (tr) · 활동 (f) · 회사 (k) · 스태프 (j)
+const MT_I = { tr: { idol: 'm', band: 'm', solo: 'm', player: 'm', dancer: 'm', composer: 'm', lyricist: 'm', producer: 'm', anr: 'm', trainer: 'm', actor: 's', model: 's', variety: 's', voice: 'sa', acttrainer: 's', director: 's', writer: 's', translator: 's', editor: 'sn', youtube: 'n', vidol: 'n', adir: 'a', animator: 'a', illust: 'wa', webtoon: 'w', webnovel: 'w' },
+  f: { idolg: 'm', solo: 'm', band: 'm', actor: 's', variety: 's', model: 's', voice: 'sa', vtuber: 'n', webtoon: 'w', webnovel: 'w' }, k: { music: 'm', dance: 'm', acad: 'm', actor: 's', prod: 's', dist: 's', ani: 'a', vtuber: 'n', mcn: 'n', cp: 'w', sf: 'f' }, j: { c: 'm', l: 'm', p: 'm', d: 'm', b: 'm', h: 'm', v: 's', w: 's', t: 's', q: 's', g: 'a', a: 'a', r: 'a', e: 'sn', k: 'sn' } };
+function mtMeI(s, K) { // 플레이어의 업계 (회사를 운영하거나 회사에서 일하면 그 회사의 종류)
+  const kd = k => { const sl = k && wcoSlot(k); return sl ? MT_I.k[sl.kd] || '' : ''; };
+  return new Set(K.map(k => k === 'agency' ? coFields(s.tracks[k]).map(f => MT_I.k[CO_WKD[f]] || '').join('') : k === 'headhunter' ? kd(hfK(s.tracks[k])) || 'f' : k === 'marketer' ? kd(ldKey(s, k)) : MT_I.tr[k] || '').join(''));
+}
+function mtI(s, r, n) { const a = r.ag && AG[r.ag], sl = r.ps && r.ps[4] && wcoSlot(r.ps[4]); return n ? MT_I.f[n.f] || '' : r.va || r.yc ? 'n' : sl ? MT_I.k[sl.kd] || '' : a ? MT_I.k[a.kind] || '' : MT_I.j[r.sj] || ''; }
+// 그 사람이 다니는 회사 (자리 · 가르치는 회사 · 소속사)
+function mtCo(s, r) { const n = r.tm && npcOn(s) ? npcBy(s, r.tm) : null; return r.ps && r.ps[4] ? r.ps[4] : r.ag ? 'ag:' + r.ag : n ? wcoKeyOf(n.ag) : null; }
+// 플레이어와 닿는 곳: 2 같은 학교 · 같은 회사, 1 같은 업계, 0 없음
+function mtTie(s) {
+  const h = me(s).hs, K = Object.keys(s.tracks || {}).filter(k => k !== 'teacher' && k !== 'tutor' && trackOn(s, k)), A = new Set(K.map(k => s.tracks[k].ag).filter(Boolean)), N = new Set([...A].map(id => AG[id] && AG[id].n).filter(Boolean)), I = mtMeI(s, K);
+  return r => {
+    if (h && r.hs && r.hs[0] === h[0] && Math.abs(r.hs[2] - h[2]) < 3) return [2, '같은 학교를 나온 사람']; if (!K.length) return [0];
+    const n = r.tm && npcOn(s) ? npcBy(s, r.tm) : null; if (r.ag && A.has(r.ag) || r.ps && A.has(String(r.ps[4] || '').replace(/^ag:/, '')) || n && N.has(n.ag)) return [2, '일하며 알게 된 사람'];
+    return [...mtI(s, r, n)].some(z => I.has(z)) ? [1, '일하며 알게 된 사람'] : [0];
+  };
+}
+// 한 사람: 닿는 곳이 가까운 사람 먼저, 없으면 또래 (활동 중인 연예인은 빼고) → [기록, 만난 곳]
+function mtOne(s, g, d0, d1, k, else_) {
+  const a = age(s), T = mtTie(s), L = wFind(s, { g, a0: Math.max(19, a + d0), a1: a + d1, act: true, k }).map(r => [r, T(r)]), b = L.find(e => e[1][0] === 2) || L.find(e => e[1][0] === 1) || L.find(e => !e[0].tm); return b ? [b[0], b[1][1] || else_] : null;
+}
+// 새로운 만남의 후보 (events.js MEET_SRC): 활동 중인 연예인 · 결혼한 사람은 빼고. 결혼정보회사는 월급 표 400만 원 이상, 친구 소개는 그 친구와 같은 학교를 다녔거나 같은 회사에 다니는 사람 먼저
+let MT_C = null;
+function meetCands(s, src, by) {
+  const k = src + ':' + (by || ''); if (!MT_C || MT_C.w !== s.w || MT_C.t !== s.t) MT_C = { w: s.w, t: s.t, o: {} };
+  if (!MT_C.o[k]) MT_C.o[k] = npcSeeded(`${s.w && s.w.id}:mtg:${s.t}:${k}`, () => {
+    const M = MEET_SRC[src], a = age(s), h = by && s.people[by] && s.people[by].hs, fr = by && s.w.P[by], fc = fr && mtCo(s, fr), o = [], G = {}, of = g => G[g] = G[g] || wFind(s, { g, a0: Math.max(19, a - 4), a1: Math.max(19, a + 4), k, f: src === 'duo' ? r => (SP_PAY[wJobTx(s, r)] || 0) >= 400 : null });
+    for (let i = 0; i < M.k; i++) { const L = of(meetGender(s)).filter(r => !o.includes(r)), r = (h || fc) && L.find(r => h && r.hs && r.hs[0] === h[0] || fc && mtCo(s, r) === fc) || L[0]; if (r) o.push(r); } return o;
+  });
+  return MT_C.o[k].filter(r => s.w.P[r.id] === r && r.st !== 2 && !s.people[r.id]);
+}
+// 활동 중인 아이돌 그룹의 멤버 (나이 ±5 · 미성년이면 또래만) → [기록, 그룹]
+function mtStar(s) {
+  if (!npcOn(s) || !wOn(s)) return null; const y = calY(s), a = age(s), kid = a < 19, L = [], g = meetGender(s);
+  for (const n of s.npc.L) if (n.f === 'idolg' && n.ph !== 'rest' && n.pi) for (const id of n.pi) { const r = s.w.P[id], b = r ? y - r.by : 0; if (r && r.tm === n.id && r.g === g && r.st !== 2 && !r.m && r.tl && r.tr && !s.people[id] && !wWed(s, r) && (kid ? Math.abs(b - a) <= 1 && b >= 16 && b <= 18 : b >= 19 && Math.abs(b - a) <= 5)) L.push([r, n]); }
+  return L.length ? U.pick(L) : null;
+}
+function raGo(j) { return j + (josa(j, '이가').endsWith('이') ? '이라고' : '라고'); }

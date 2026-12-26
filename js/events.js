@@ -946,7 +946,7 @@ E({
       const n = s.people[d.id]; aff(n, 8); n.contactT = s.t;
       if (d.kid) return `${josa(n.name, '과와')} 신나게 놀았다.` + fx(s, { stress: -6 });
       // 애인이 없으면 가끔 그 친구가 소개팅을 시켜 준다. 한 번 들어오면 3년 동안은 다시 들어오지 않는다 (내가 고른 새로운 만남은 따로)
-      const blind = !partner(s) && !(s.cd.blind > s.t) && U.chance(0.25) && queueEv(s, 'meet_pick', 1, { src: 'friend', by: n.id });
+      const blind = !partner(s) && !(s.cd.blind > s.t) && U.chance(0.25) && meetCands(s, 'friend', n.id).length /* v447 */ && queueEv(s, 'meet_pick', 1, { src: 'friend', by: n.id });
       if (blind) { s.cd.blind = s.t + 36; d.blind = true; }
       return `${josa(n.name, '과와')} 밤늦게까지 이야기를 나눴다.` + (blind ? ` 헤어질 때 ${josa(n.name, '이가')} "너 요즘 만나는 사람 없지? 괜찮은 사람 있는데 소개해 줄까?" 하고 물었다.` : '') + fx(s, { stress: -6, money: -3e4, rep: 1 });
     } },
@@ -960,10 +960,8 @@ E({
     const g0 = myGender(s);
     const cand = people(s, n => ['친구', '동료', '동기', '선배'].includes(n.rel) && n.aff >= 55 && likes(n, g0) && !n.married);
     if (cand.length && U.chance(0.6)) { d.id = U.pick(cand).id; d.old = true; return; }
-    const g = g0 === '여' ? '남' : '여';
-    const job = U.pick(['회사원', '대학원생', '카페 사장', '간호사', '개발자', '디자이너', '공무원']);
-    const n = makePerson(s, { g, orient: 's', age: age(s) + U.int(-3, 4), rel: '지인', job, aff: 50, met: '친구 소개로 만난 사람' });
-    d.id = n.id;
+    const c = mtOne(s, g0 === '여' ? '남' : '여', -3, 4, 'love', '친구 소개로 만난 사람'); if (!c) { d.skip = true; return; } // v447: 세계에 있는 사람 (rel.js)
+    d.id = wKnow(s, c[0], { rel: '지인', aff: 50, met: c[1] }).id;
   },
   text: (s, d) => { const n = s.people[d.id]; return `${d.old ? '오래 알던' : '최근 알게 된'} ${n.job} ${n.name}(${n.g === '여' ? '여성' : '남성'})${josa(n.name, '이가').slice(n.name.length)} 자꾸 생각난다. ${traitLine(n.trait)}`; },
   ch(s, d) {
@@ -988,14 +986,14 @@ E({
     const cand = crushCands(s);
     if (cand.length && U.chance(0.6)) { d.id = U.pick(cand).id; d.old = true; return; }
     const g0 = myGender(s), g = g0 === '여' ? '남' : '여', a = age(s), kid = a < 19;
-    const job = kid ? '학생' : U.pick(MEET_JOBS.concat(['스태프', '방송 작가', '매니저']));
-    let met = kid ? U.pick(['옆 반 학생', '같은 학원 학생', '같은 반 친구']) : U.pick(['일하며 알게 된 사람', '단골 카페에서 알게 된 사람', '친구의 친구']);
+    const job = '학생', oc = kid ? null : mtOne(s, g, -4, 4, 'conf', U.pick(['단골 카페에서 알게 된 사람', '친구의 친구'])); if (!kid && !oc) { d.skip = true; return; } // v447: 세계에 있는 사람 (rel.js)
+    let met = kid ? U.pick(['옆 반 학생', '같은 학원 학생', '같은 반 친구']) : oc[1];
     //   v311: 학생이면 세계에 실제로 있는 같은 반 · 옆 반 · 같은 학원 아이 (school.js kidFrC — 학원에 안 다니면 같은 반). 만난 곳은 실제로 고른 곳대로 (켄고 검수)
     const L = kid ? kidLesson(s) : [];
     if (met === '같은 학원 학생' && !L.length) met = '같은 반 친구';
     let n;
     if (kid) { const c = kidFrC(s, [g], met === '옆 반 학생' ? { w: 'grd' } : met === '같은 반 친구' ? { w: 'cls' } : { w: 'acad', k: actInfo(U.pick(L).act).skill })[0]; met = c.w === 'grd' ? '옆 반 학생' : c.w === 'acad' ? '같은 학원 학생' : '같은 반 친구'; n = kidFrMk(s, c, { orient: 's', rel: '지인', job, aff: 55, met }); }
-    else n = makePerson(s, { g, orient: 's', age: a + U.int(-4, 4), rel: '지인', job, aff: 55, met });
+    else n = wKnow(s, oc[0], { rel: '지인', aff: 55, met });
     d.id = n.id;
   },
   text: (s, d) => {
@@ -1027,9 +1025,8 @@ E({
   title: (s, d) => d.kind === 'confess' ? '아이돌의 고백' : '아이돌의 연락',
   p: s => !partner(s) && age(s) >= 17 && !s.army && showbizOn(s) ? 0.02 : 0,
   init(s, d) {
-    const a = age(s), g0 = myGender(s), g = meetGender(s), kid = a < 19;
-    d.grp = groupNameRaw();
-    const n = makePerson(s, { g, orient: g === g0 ? 'g' : U.pick(['s', 's', 'b']), age: kid ? U.clamp(a + U.int(-1, 1), 16, 18) : Math.max(19, a + U.int(-4, 4)), rel: '지인', job: `「${d.grp}」 멤버`, aff: 55, met: `${showbizPlace(s)} 「${d.grp}」 멤버` });
+    const c = mtStar(s); if (!c) { d.skip = true; return; } // v447: 활동 중인 실제 그룹의 멤버 (rel.js)
+    d.grp = c[1].n; const n = wKnow(s, c[0], { orient: mtOr(s, c[0]), rel: '지인', aff: 55, met: `${showbizPlace(s)} 「${d.grp}」 멤버` });
     n.idol = true; n.grp = d.grp; n.metJob = ['idol', 'solo', 'band', 'actor', 'variety'].find(j => trackOn(s, j)) || null;
     d.id = n.id; d.kind = U.chance(0.45) ? 'confess' : 'dm';
   },
@@ -1057,13 +1054,12 @@ E({
 // ── 새로운 만남 (인간관계 창): 소개팅 앱 · 취미 동호회 · 결혼정보회사, 그리고 친구가 시켜 주는 소개팅 ──
 // 후보 중 한 사람을 만나 보고, 첫 만남이 잘되면 '썸' 상대(친밀도 58~70)로 인간관계에 남는다. 고백은 인간관계 창이나 '설레는 사람' 사건에서 한다
 Object.assign(SP_PAY, { '의사': 1000, '변호사': 800, '회계사': 600, '약사': 550, '대기업 회사원': 480, '스타트업 대표': 400 });
-const MEET_JOBS = ['회사원', '대학원생', '카페 사장', '간호사', '개발자', '디자이너', '공무원', '은행원', '프리랜서 디자이너'];
 // c: 비용(만 원), cd: 다시 할 수 있을 때까지 개월, min: 나이, k: 후보 수
 const MEET_SRC = {
-  app: { n: '소개팅 앱', ic: '📱', c: 3, cd: 2, min: 19, k: 3, met: '소개팅 앱에서 만난 사람', jobs: MEET_JOBS },
-  club: { n: '취미 동호회', ic: '🎳', c: 5, cd: 3, min: 19, k: 2, met: '동호회에서 만난 사람', jobs: MEET_JOBS },
-  duo: { n: '결혼정보회사', ic: '💍', c: 300, cd: 6, min: 28, k: 3, met: '결혼정보회사 소개로 만난 사람', jobs: ['의사', '변호사', '회계사', '약사', '대기업 회사원', '은행원', '공무원', '스타트업 대표'] },
-  friend: { n: '친구 소개', ic: '🤝', c: 0, cd: 0, min: 19, k: 1, met: '친구 소개로 만난 사람', jobs: MEET_JOBS },
+  app: { n: '소개팅 앱', ic: '📱', c: 3, cd: 2, min: 19, k: 3, met: '소개팅 앱에서 만난 사람' },
+  club: { n: '취미 동호회', ic: '🎳', c: 5, cd: 3, min: 19, k: 2, met: '동호회에서 만난 사람' },
+  duo: { n: '결혼정보회사', ic: '💍', c: 300, cd: 6, min: 28, k: 3, met: '결혼정보회사 소개로 만난 사람' },
+  friend: { n: '친구 소개', ic: '🤝', c: 0, cd: 0, min: 19, k: 1, met: '친구 소개로 만난 사람' },
 };
 function meetWhy(s, src) {
   const M = MEET_SRC[src];
@@ -1072,12 +1068,14 @@ function meetWhy(s, src) {
   if (age(s) < M.min) return `${M.min}세부터`;
   if (s.cd['meet_' + src] > s.t) return `${s.cd['meet_' + src] - s.t}개월 뒤에 다시`;
   if (s.money < M.c * 1e4) return '돈이 모자라다';
+  if (!meetCands(s, src).length) return '지금은 만날 사람이 없다'; // v447
   return '';
 }
 // 만날 사람의 성별: 내 성적 지향을 따른다
 function meetGender(s) { const p = me(s), g = p.g, other = g === '여' ? '남' : '여', o = p.orient || 's'; return o === 'g' ? g : o === 'b' ? U.pick([g, other]) : other; }
 function meetStart(s, src, by) {
   const M = MEET_SRC[src];
+  if (!meetCands(s, src, by).length) return ''; // v447: 돈을 받기 전에
   if (M.c) addMoney(s, -M.c * 1e4, M.n);
   if (M.cd) s.cd['meet_' + src] = s.t + M.cd;
   fireEvent(s, 'meet_pick', { src, by });
@@ -1088,36 +1086,28 @@ function meetChem(s, n) {
   const p = me(s);
   return U.clamp(0.4 + (p.tal.looks - 50) / 150 + (s.rep - 50) / 300 + (['kind', 'calm', 'chatty'].includes(n.trait) ? 0.08 : ['blunt', 'sensitive', 'perfect'].includes(n.trait) ? -0.06 : 0), 0.12, 0.85);
 }
-function meetClean(s, d, keep) { for (const id of d.ids || []) if (id !== keep && s.people[id] && s.people[id].hidden) delete s.people[id]; }
 E({
   id: 'meet_pick', cat: '연애', title: '새로운 만남',
   cond: s => !partner(s) && age(s) >= 19,
   init(s, d) {
-    const M = MEET_SRC[d.src], by = d.by && s.people[d.by], g = myGender(s);
+    const M = MEET_SRC[d.src], by = d.by && s.people[d.by];
     d.met = d.src === 'friend' && by ? `${by.name} 소개로 만난 사람` : M.met;
-    d.ids = [];
-    for (let i = 0; i < M.k; i++) {
-      const mg = meetGender(s);
-      const n = makePerson(s, { g: mg, orient: mg === g ? 'g' : U.pick(['s', 's', 'b']), age: Math.max(19, age(s) + U.int(-4, 4)), rel: '지인', job: U.pick(M.jobs), aff: 40, met: d.met });
-      n.hidden = true; d.ids.push(n.id);
-    }
+    //   v447: 세계에 있는 사람들의 기록만 보여 주고, 첫 만남이 잘된 한 사람만 아는 사람이 된다 (rel.js wKnow)
+    d.c = meetCands(s, d.src, d.by).map(r => r.id); if (!d.c.length) d.skip = true;
   },
   text: (s, d) => {
     const by = d.by && s.people[d.by];
     return d.src === 'friend' ? `${by ? josa(by.name, '이가') : '친구가'} 아는 사람을 소개해 주겠다고 한다. 한번 만나 볼까?`
       : d.src === 'app' ? '소개팅 앱에서 대화가 잘 통한 사람들이다. 누구를 만나 볼까?'
-      : d.src === 'duo' ? '결혼정보회사에서 세 사람을 소개해 줬다. 누구를 만나 볼까?'
+      : d.src === 'duo' ? `결혼정보회사에서 ${['한', '두', '세'][Math.min(3, (d.c || []).length) - 1] || '몇'} 사람을 소개해 줬다. ${(d.c || []).length > 1 ? '누구를 만나 볼까?' : '한번 만나 볼까?'}`
       : '동호회에서 자주 마주치는 사람들이 있다. 누구에게 먼저 말을 걸어 볼까?';
   },
-  ch: (s, d) => d.ids.filter(id => s.people[id]).map(id => {
-    const n = s.people[id];
-    return { t: `${n.name} · ${pAge(s, n)}세 · ${n.job}`, h: `${n.g === '여' ? '여성' : '남성'} · ${TRAIT_BY[n.trait].n} · ${n.look}${soulTag(n)}`, f: s => {
-      meetClean(s, d, n.id);
-      if (U.chance(meetChem(s, n))) { n.hidden = false; n.aff = U.int(58, 70); n.contactT = s.t; n.metT = s.t; n.metS = d.src; /* v442: 1년 동안 데이트할 수 있다 (rel.js) */ return `${josa(n.name, '과와')} 만났다. 이야기가 잘 통해서 시간 가는 줄 몰랐다. 다음에 또 보기로 했다.` + fx(s, { stress: -5 }); }
-      delete s.people[n.id];
-      return `${josa(n.name, '과와')} 만났지만 어색한 분위기로 끝났다. 다시 연락은 오지 않았다.` + fx(s, { stress: 2 });
+  ch: (s, d) => (d.c || []).map(id => s.w.P[id]).filter(r => r && r.st !== 2 && !s.people[r.id]).map(r => {
+    return { t: `${r.n} · ${calY(s) - r.by}세 · ${wJobTx(s, r)}`, h: `${r.g === '여' ? '여성' : '남성'} · ${TRAIT_BY[r.tr].n}${r.lk != null ? ' · ' + wLook(r) : ''}${soulTag({ soul: r.so })}`, f: s => {
+      if (U.chance(meetChem(s, { trait: r.tr }))) { const n = wKnow(s, r, { orient: mtOr(s, r), rel: '지인', aff: U.int(58, 70), met: d.met }); n.metT = s.t; n.metS = d.src; /* v442: 1년 동안 데이트할 수 있다 (rel.js) */ return `${josa(n.name, '과와')} 만났다. 이야기가 잘 통해서 시간 가는 줄 몰랐다. 다음에 또 보기로 했다.` + fx(s, { stress: -5 }); }
+      return `${josa(r.n, '과와')} 만났지만 어색한 분위기로 끝났다. 다시 연락은 오지 않았다.` + fx(s, { stress: 2 });
     } };
-  }).concat([{ t: d.src === 'friend' ? '거절한다' : '이번엔 만나지 않는다', no: 1, f: s => { meetClean(s, d, null); return d.src === 'friend' ? '소개팅은 사양했다.' : '이번엔 아무도 만나지 않았다.'; } }]),
+  }).concat([{ t: d.src === 'friend' ? '거절한다' : '이번엔 만나지 않는다', no: 1, f: () => d.src === 'friend' ? '소개팅은 사양했다.' : '이번엔 아무도 만나지 않았다.' }]),
 });
 E({
   id: 'marriage', cd: 12, cat: '연애', title: '결혼 이야기',
@@ -1236,11 +1226,10 @@ E({
   init(s, d) {
     if (!isSpouse(partner(s))) { d.skip = true; return; }
     if (U.chance(0.55)) { d.sp = true; return; }
-    const g = partner(s).g;
-    const n = makePerson(s, { g, orient: g === myGender(s) ? 'g' : 's', age: age(s) + U.int(-6, 3), rel: '지인', job: U.pick(['배우', '모델', '스타일리스트', '방송 작가', '매니저', '작곡가']), aff: 55, met: '일하며 알게 된 사람' });
-    d.id = n.id;
+    const c = mtOne(s, partner(s).g, -6, 3, 'aff', '우연히 알게 된 사람'); if (!c) { d.skip = true; return; } // v447: 세계의 사람 — 같은 학교 · 회사 · 업계 먼저 (rel.js)
+    d.id = wKnow(s, c[0], { orient: mtOr(s, c[0]), rel: '지인', aff: 55, met: c[1] }).id; d.met = c[1].replace(/ 사람$/, '');
   },
-  text: (s, d) => { const p = partner(s); if (d.sp) return `배우자 ${p.name}의 휴대폰에 낯선 이름으로 온 메시지가 떠 있었다. 몇 달째 다른 사람을 만나고 있었다.`; const n = s.people[d.id]; return `${josa(p.name, '과와')}의 사이가 식어 가던 무렵, 일하며 알게 된 ${n.job} ${josa(n.name, '이가')} 자꾸 따로 만나자고 연락해 온다.`; },
+  text: (s, d) => { const p = partner(s); if (d.sp) return `배우자 ${p.name}의 휴대폰에 낯선 이름으로 온 메시지가 떠 있었다. 몇 달째 다른 사람을 만나고 있었다.`; const n = s.people[d.id]; return `${josa(p.name, '과와')}의 사이가 식어 가던 무렵, ${d.met || '일하며 알게 된'} ${n.job} ${josa(n.name, '이가')} 자꾸 따로 만나자고 연락해 온다.`; },
   ch(s, d) {
     if (d.sp) return [
       { t: '이혼한다', h: '가진 돈의 절반을 나눈다', f: s => divorce(s, partner(s)) + fx(s, { stress: 15 }) },
@@ -1503,9 +1492,10 @@ E({
   cond: s => age(s) >= 23 && (s.memo || 0) >= 30 && typeof showbizOn === 'function' && showbizOn(s) && !s.army,
   init(s, d) {
     const F = people(s, n => n.rel === '친구' && !n.ind && !n.alum && !n.trainee && Math.abs(pAge(s, n) - age(s)) <= 2 && (n.acad || /초등학교|학원|학창|학교|동아리/.test(n.met || '')));
-    const n = F.length ? U.pick(F) : makePerson(s, { age: age(s), rel: '친구', aff: 40, met: '학창 시절 친구' });
-    d.id = n.id; d.job = U.pick(['방송 작가', '연예부 기자', '라디오 PD', '잡지 에디터']); n.alum = true; if (!n.job || /학생/.test(n.job)) n.job = d.job; else d.job = n.job;
+    let n = F.length ? U.pick(F) : null;
+    if (!n) { const a = age(s), h = me(s).hs, W = [].concat(...['여', '남'].map(g => wFind(s, { g, a0: a - 1, a1: a + 1, wed: true, k: 'alu' }))), r = h && W.find(r => r.hs && r.hs[0] === h[0] && r.hs[2] === h[2]) || W.find(r => r.by === me(s).by); if (!r) { d.skip = true; return; } n = wKnow(s, r, { rel: '친구', aff: 40, met: '학창 시절 친구' }); } // v447: 같은 학교 같은 해, 없으면 동갑 (rel.js)
+    d.id = n.id; n.alum = true; d.job = n.job || '';
   },
-  text: (s, d) => { const n = s.people[d.id]; return `학창 시절 같이 놀던 ${josa(n.name, '이가')} 오랜만에 연락을 해 왔다. 지금은 ${josa(d.job, '으로')} 일한다고 한다. "네 이야기를 주변에 좀 해도 괜찮지?"`; },
-  ch: (s, d) => { const n = s.people[d.id]; return [{ t: '반갑게 만난다', f: s => { aff(n, 8); n.contactT = s.t; return `${josa(d.job, '이가')} 된 ${josa(n.name, '과와')} 오랜만에 만났다. 덕분에 나를 좋게 본 이야기가 퍼졌다.` + fx(s, { fame: 1, rep: 2 }); } }]; },
+  text: (s, d) => { const n = s.people[d.id]; return `학창 시절 같이 놀던 ${josa(n.name, '이가')} 오랜만에 연락을 해 왔다.${!d.job || /^전 |^은퇴$/.test(d.job) ? '' : ` 지금은 ${raGo(d.job)} 한다.`} "네 이야기를 주변에 좀 해도 괜찮지?"`; },
+  ch: (s, d) => { const n = s.people[d.id]; return [{ t: '반갑게 만난다', f: s => { aff(n, 8); n.contactT = s.t; return `${josa(n.name, '과와')} 오랜만에 만났다. 덕분에 나를 좋게 본 이야기가 퍼졌다.` + fx(s, { fame: 1, rep: 2 }); } }]; },
 });
