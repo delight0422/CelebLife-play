@@ -141,12 +141,18 @@ function srRecRow(s, x) {
   if (x.k === 'n') { const n = npcOn(s) ? s.npc.L.find(z => z.id === x.id) : null; return n ? srNRow(n) : ''; }
   if (x.k === 's') { const sc = schOn(s) ? schRec(s, x.id) : null; return !sc ? '' : sc.cl ? snXRow(sc) : srSRow(sc); }
   if (x.k === 'v') { const v = auShows(s).find(z => z.y === +x.id); return v ? auShRow(s, v) : ''; }
+  if (x.k === 'x') return pastRecRow(s, x.id); // v450
   if (x.k === 'h') return s.w && s.w.vn && s.w.vn[x.id] ? vnRow(s, x.id) : ''; // v424 (venue.js)
   if (/^ch:\d+$/.test(x.id)) { const e = (s.w && s.w.Ch || []).find(z => z.i === +x.id.slice(3)); return e ? srChRow(e) : ''; }
   const c = srCo(x.id);
   return c ? srCRow(c, srCSub(s, c)) : '';
 }
-function srResHTML(s) {
+// 지난 기록까지 찾는 때 (두 글자부터 · 전체 · 팀 · 사람 칩)
+function srPastOn(s) { return wOn(s) && String(UI.srQ || '').trim().length >= PAST.min && ['a', 'p', 't'].includes(UI.srCat || 'a'); }
+// 지금 기록에도 지난 기록에도 없을 때의 글 (past.js pastListHTML)
+function srResNo(s, cat, q) { const R = srAll(s, q), n = !R ? 1 : cat === 'a' ? R.c.length + R.s.length + R.n.length + R.t.length + R.p.length + R.v.length + R.h.length : R[cat].length; return n ? '' : `<p class="empty">'${U.esc(q)}'${jo(q, '이가')} 들어간 ${cat === 'a' ? '' : cat === 't' ? '팀 ' : '사람 '}이름이 없어요.</p>`; }
+function srResHTML(s) { return srResTop(s) + (srPastOn(s) ? `<div id="sr-past"></div>` : ''); } // v450: 지난 기록은 나중에 붙는다 (past.js pastFill)
+function srResTop(s) {
   const cat = UI.srCat || 'a', R = srAll(s, UI.srQ);
   const cnt = R ? { c: R.c.length, s: R.s.length, n: R.n.length, t: R.t.length, p: R.p.length, v: R.v.length, h: R.h.length } : null, tot = cnt ? cnt.c + cnt.s + cnt.n + cnt.t + cnt.p + cnt.v + cnt.h : 0;
   let h = `<div class="ap-row pf-tabs sr-chips">${[['a', '전체'], ['c', '회사'], ['s', '학교'], ['n', '업계 인물'], ['t', '팀'], ['p', '사람'], ['h', '공연장'], ['v', '방송']].map(([x, n]) => { const v = !cnt ? null : x === 'a' ? tot : cnt[x]; return `<button type="button" class="ap-tab${cat === x ? ' on' : ''}" data-srcat="${x}">${n}${v != null ? ` ${v}` : ''}</button>`; }).join('')}</div>`;
@@ -160,11 +166,11 @@ function srResHTML(s) {
     const L = cat === 'a' ? (UI.srRec || []).map(x => srRecRow(s, x)).filter(Boolean) : [];
     return h + (L.length ? srSec('최근에 본 것', L.length) + `<div class="pbn-list">${L.join('')}</div>` : `<p class="hint">이름을 써 주세요.</p>`);
   }
-  if (!tot) return h + `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 이름이 없어요.</p>`;
+  if (!tot) return srPastOn(s) ? h : h + `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 이름이 없어요.</p>`;
   const G = [['c', '회사', R.c, x => x], ['s', '학교', R.s, sc => sc.cl ? snXRow(sc) : srSRow(sc)], ['n', '업계 인물', R.n, id => srNRow(s.npc.L.find(z => z.id === id))], ['t', '팀', R.t, id => srNRow(s.npc.L.find(z => z.id === id))], ['p', '사람', R.p, id => srPRow(s, id)], ['h', '공연장', R.h, id => vnRow(s, id)], ['v', '방송', R.v, x => auShRow(s, x)]];
   for (const [x, n, L, row] of G) {
     if (cat !== 'a' && cat !== x) continue;
-    if (!L.length) { if (cat === x) h += `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 ${n} 이름이 없어요.</p>`; continue; }
+    if (!L.length) { if (cat === x && !srPastOn(s)) h += `<p class="empty">'${U.esc(R.q)}'${jo(R.q, '이가')} 들어간 ${n} 이름이 없어요.</p>`; continue; }
     const lim = cat === 'a' ? SR.top : SR.max, u = x === 'p' ? '명' : '개';
     h += srSec(n, L.length) + `<div class="pbn-list">${L.slice(0, lim).map(row).join('')}</div>`;
     if (L.length > lim) h += cat === 'a' ? `<button type="button" class="btn sm ghost sr-more" data-srcat="${x}">${L.length - lim}${u} 더 보기</button>` : `<p class="hint">${L.length - lim}${u}${jo(u, '이가')} 더 있어요. 이름을 더 써 주세요.</p>`;
@@ -188,9 +194,9 @@ function srHsLine(s, h) {
   return o.join(' · ');
 }
 function srAwLine(c) { const y = Math.floor(c / 100), ct = SCH_CT[Math.floor(c / 10) % 10]; return `${y}년 ${ct ? ct.n : '대회'} ${SR_PZ[c % 10] || ''}`; }
-function srPastLines(s, r) {
+function srPastLines(s, r, T) { // T: 끝난 활동을 찾는 함수 (지난 기록 — past.js)
   const o = [];
-  for (const e of r.h || []) { const t = s.w.T && s.w.T[e[2]], n = !t && npcOn(s) ? s.npc.L.find(z => z.id === e[2]) : null, f = t || n; if (f) o.push([e[0], `${e[0]}~${e[1] || ''}년 ${NPC_F[f.f] ? NPC_F[f.f].n : ''} 「${f.n}」`]); }
+  for (const e of r.h || []) { const t = s.w.T && s.w.T[e[2]] || T && T(e[2]), n = !t && npcOn(s) ? s.npc.L.find(z => z.id === e[2]) : null, f = t || n; if (f) o.push([e[0], `${e[0]}~${e[1] || ''}년 ${NPC_F[f.f] ? NPC_F[f.f].n : ''} 「${f.n}」`]); }
   //   v316: 음악 쪽 스태프 ([시작, 끝, '', 특기, 하는 일 이름])
   for (const e of r.th || []) o.push([e[0], e[2] === '학원 강사' ? `${e[0]}~${e[1]}년 학원 ${srSkN(e[3])} 강사` : e[2] === '' && e[4] ? `${e[0]}~${e[1]}년 ${e[4]}` : e[5] ? `${e[0]}~${e[1]}년 ${e[2]} ${TC_N[e[5]]}` : `${e[0]}~${e[1]}년 ${e[2]} ${e[4] ? `${tcSM(e[3], r)} 선생님` : `${srSkN(e[3])} 트레이너`}`]); // v415: 학교는 교과(전공)
   //   v323: 버츄얼 아이돌 ([데뷔한 해, 끝난 해, 소속사, 기수, 활동 이름])
@@ -278,8 +284,8 @@ function srOrgBtn(s, id) {
   return [...new Set(o.filter(Boolean))].join(' · ');
 }
 // 사람 카드의 줄: 구독자 · 광고 · 학교 · 나라 · 경영 성향 · 업무 평가 · 교육 실적
-function srPRows(s, id) {
-  const x = s.people && s.people[id], L = srRec(s, id), r = L && L.r, z = x || r, R = [];
+function srPRows(s, id, r0) { // r0: 보관함의 기록 (past.js)
+  const x = r0 ? null : s.people && s.people[id], L = r0 ? null : srRec(s, id), r = r0 || L && L.r, z = x || r, R = [];
   //   v340: 소속사 버튜버 · 개인 크리에이터의 구독자와 순위 (market.js mktBSrRow)
   const sb = typeof mktBSrRow === 'function' ? mktBSrRow(s, r) : null;
   if (sb) R.push(sb);
@@ -297,14 +303,16 @@ function srPRows(s, id) {
 }
 // 사람 카드의 기록: 대회 상 · 시상식 · 지난 일
 function srPSecs(s, id) {
-  const x = s.people && s.people[id], L = srRec(s, id), r = L && L.r, aw = (x || r).aw || (r && r.aw) || [];
+  const x = s.people && s.people[id], L = srRec(s, id), r = L && L.r, past = r ? srPastLines(s, r) : [];
+  return srAwSecs(r, x) + (past.length ? srSec('지난 일', past.length) + `<ul class="sr-ul">${past.map(t => `<li>${U.esc(t)}</li>`).join('')}</ul>` : '');
+}
+function srAwSecs(r, x) {
+  const aw = (x || r).aw || (r && r.aw) || [];
   let h = '';
   if (aw.length) h += srSec('대회 상', aw.length) + `<ul class="sr-ul">${aw.slice().sort((a, b) => b - a).map(c => `<li>${U.esc(srAwLine(c))}</li>`).join('')}</ul>`;
   //   v330: 가요 시상식 (팀으로 받은 상 — r.aw2 [해, 상 차례, 팀 이름])
   const aw2 = (r && r.aw2) || [];
   if (aw2.length && typeof mktAwName === 'function') h += srSec('시상식', aw2.length) + `<ul class="sr-ul">${aw2.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => `<li>${U.esc(`${a[0]} ${typeof mktAwFull === 'function' ? mktAwFull(a[1]) : '연말 가요 시상식 ' + mktAwName(a[1])}${a[2] ? ` (${a[2]})` : ''}`)}</li>`).join('')}</ul>`;
-  const past = r ? srPastLines(s, r) : [];
-  if (past.length) h += srSec('지난 일', past.length) + `<ul class="sr-ul">${past.map(t => `<li>${U.esc(t)}</li>`).join('')}</ul>`;
   return h;
 }
 function srHead(face, nm, g, sub, ac) { return `<div class="pi-h">${face}<div><div class="pi-name">${U.esc(nm)}${g ? ` <span class="gchip ${g === '여' ? 'f' : 'm'}">${g === '여' ? '여성' : '남성'}</span>` : ''}</div><div class="pi-sub">${U.esc(sub || '')}</div></div>${ac ? `<div class="sr-ac">${ac}</div>` : ''}</div>`; }
@@ -558,9 +566,10 @@ function panel_search() {
   let h = `<h2>🔍 검색</h2>`;
   if (cur) {
     h += `<button type="button" class="btn sm ghost back-btn" data-srback>← ${UI.srAp && St.length <= 2 ? '구직활동' : St.length > 1 ? '뒤로' : '검색'}</button>`;
-    h += cur.k === 'p' ? srPHTML(s, cur.id) : cur.k === 'n' ? srNHTML(s, cur.id) : cur.k === 's' ? srSHTML(s, cur.id) : cur.k === 'v' ? auShHTML(s, cur.id) : cur.k === 'h' ? vnHTML(s, cur.id) : srCHTML(s, cur.id);
+    h += cur.k === 'p' ? srPHTML(s, cur.id) : cur.k === 'n' ? srNHTML(s, cur.id) : cur.k === 's' ? srSHTML(s, cur.id) : cur.k === 'v' ? auShHTML(s, cur.id) : cur.k === 'h' ? vnHTML(s, cur.id) : cur.k === 'x' ? pastCardHTML(s, cur.id) : srCHTML(s, cur.id);
     return h;
   }
+  setTimeout(pastFill, 0);
   return h + `<input id="sr-q" class="search" placeholder="이름" value="${U.esc(UI.srQ || '')}" autocomplete="off"><div id="sr-res">${srResHTML(s)}</div>`;
 }
 // v354: 문 닫은 회사 칸을 펼친 채로 두기 (카드를 보고 돌아와도 — toggle은 거품이 없어 잡는 단계에서)
@@ -570,13 +579,13 @@ document.addEventListener('input', e => {
   if (!e.target || e.target.id !== 'sr-q' || UI.overlay !== 'search' || !S) return;
   UI.srQ = e.target.value;
   const b = document.getElementById('sr-res');
-  if (b) { b.innerHTML = srResHTML(S); deIc(b); }
+  if (b) { b.innerHTML = srResHTML(S); deIc(b); pastFill(); }
 });
 document.addEventListener('click', e => {
   // 화면 위 🔍 버튼: 지난 카드 차례를 비워 목록부터 (ui.js가 먼저 열었으면 다시 그린다) · 사람 탭이면 입력칸에 커서 (켄고 검수)
   const pb = e.target && e.target.closest ? e.target.closest('[data-panel="search"]') : null;
   if (pb) { UI.srSt = []; UI.srAp = false; if (UI.overlay === 'search') renderPanel(); setTimeout(() => { if (UI.overlay === 'search' && !(UI.srSt || []).length) srFocus(); }, 0); return; }
-  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-src],[data-srback],[data-srct],[data-wao],[data-srfol]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('[data-srcat],[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-srx],[data-src],[data-srback],[data-srct],[data-wao],[data-srfol]') : null;
   if (!t || !S) return;
   const d = t.dataset;
   //   v363: 구직활동 회사 창의 사람 · 회사 카드 → 검색 창 (UI.srAp — 첫 카드에서 돌아가면 구직활동 회사 창으로)
@@ -589,7 +598,7 @@ document.addEventListener('click', e => {
   else if (d.srct) UI.srCt = d.srct;
   else if (d.srback != null) UI.srSt = (UI.srSt || []).slice(0, -1);
   else {
-    const k = d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : d.srv != null ? 'v' : d.srh != null ? 'h' : 'c', id = d.srp || d.srn || d.srs || d.srv || d.srh || d.src;
+    const k = d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : d.srv != null ? 'v' : d.srh != null ? 'h' : d.srx != null ? 'x' : 'c', id = d.srp || d.srn || d.srs || d.srv || d.srh || d.srx || d.src;
     UI.srSt = (UI.srSt || []).concat({ k, id }).slice(-SR.st);
     UI.srRec = [{ k, id }].concat((UI.srRec || []).filter(x => !(x.k === k && x.id === id))).slice(0, SR.recN); // v360: 최근에 본 카드
     UI.srCt = 'c';

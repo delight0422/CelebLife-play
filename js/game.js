@@ -2364,7 +2364,7 @@ function saveOk(j) { try { const s = typeof j === 'string' && JSON.parse(j); ret
 function bakTag(s) {
   if (!(s && s.id != null && s.people && s.people[s.me])) return null;
   const t = { id: String(s.id), n: s.people[s.me].name, a: age(s), y: calY(s), m: calM(s) + 1 };
-  if (s.w && s.w.id) t.w = s.w.id;
+  if (s.w && s.w.id) { t.w = s.w.id; t.ar = (s.w.ar || []).slice(); } // v450: 그 저장이 쓰는 보관함 묶음 (arcGc)
   return t;
 }
 // 백업 목록 L을 지금 저장의 이름표 b에 맞춘다. 돌려주는 것: keep 새 목록 · put 새로 남길 열쇠(없으면 null) · del 지울 열쇠들 · ch 목록이 바뀌었는지
@@ -2444,20 +2444,26 @@ function arcOut(s) {
 }
 // 보관함 정리 (이번에 처음 저장한 뒤 한 번): 지금 저장 · 백업 · 되돌리기 바로 전 어디에도 없는 세계의 묶음 가운데 만든 지 ARC_KEEP이 지난 것을 지운다. 못 읽은 저장(lost)이 있으면 지우지 않는다
 //   백업 이름표에 세계 번호가 없는 것(v292까지)은 보관함을 쓰기 전의 저장이라 묶음을 가리키지 않는다
+//   v450: 같은 세계라도 지금 저장 · 모든 백업 · 되돌리기 바로 전이 쓰지 않는 묶음 (백업으로 되돌린 뒤 버려진 해)은 30일이 지나면 치운다. 이름표에 묶음 목록 (ar)이 없는 예전 백업이 하나라도 있으면 그 세계는 건드리지 않는다. 묶음이 없어진 색인 (ari — past.js)도
 //   만든 때(묶음 이름의 표 — npc.js wArc)를 보는 것은 다른 탭에서 하던 인생 · 되돌리기와 겹치는 동안 지우지 않으려고 (켄고 검수). 만든 때를 못 읽으면 남긴다
 const ARC_KEEP = 30 * 864e5;
-function arcGc(wid) {
+//   z: 방금 쓴 본 저장. 그사이 다른 탭이 본 저장을 바꿨으면 (글이 다르면) 이번에는 치우지 않는다 (v450 검수)
+function arcSame(a, b) { if (typeof a === 'string' || typeof b === 'string' || !a || !b) return a === b; const p = new Uint8Array(a), q = new Uint8Array(b); if (p.length !== q.length) return false; for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false; return true; }
+function arcGc(wid, ar, z) {
   return new Promise(ok => {
     const tx = DB.transaction(DB_ST, 'readwrite'), st = tx.objectStore(DB_ST), now = Date.now();
-    const rb = st.get('bakIdx'), ru = st.get('undoIdx'), rl = st.count('lost'), rk = st.getAllKeys(IDBKeyRange.bound('arc:', 'arc:￿'));
-    rk.onsuccess = () => {
-      if (rl.result) return;
-      const keep = new Set([wid]);
-      for (const e of (Array.isArray(rb.result) ? rb.result : []).concat([ru.result])) if (e && e.w) keep.add(e.w);
+    const rs = st.get('save'), rb = st.get('bakIdx'), ru = st.get('undoIdx'), rl = st.count('lost'), rk = st.getAllKeys(IDBKeyRange.bound('arc:', 'arc:￿')), ri = st.getAllKeys(IDBKeyRange.bound('ari:', 'ari:￿'));
+    ri.onsuccess = () => {
+      if (rl.result || !arcSame(rs.result, z)) return;
+      const use = new Map(), have = new Set(), add = (w, L) => { const o = use.get(w); if (!Array.isArray(L) || o === null) use.set(w, null); else use.set(w, new Set([...(o || []), ...L])); }; // 세계 → 쓰는 묶음 (null: 목록을 모르는 세계)
+      add(wid, ar);
+      for (const e of (Array.isArray(rb.result) ? rb.result : []).concat([ru.result])) if (e && e.w) add(e.w, e.ar);
       for (const k of rk.result) {
         const p = String(k).split(':'), tk = p[3] || '', at = tk.includes('.') ? parseInt(tk.split('.')[0], 36) : NaN;
-        if (!keep.has(p[1]) && at > 0 && now - at > ARC_KEEP) st.delete(k);
+        const u = use.get(p[1]);
+        if ((u === undefined || u && !u.has(p.slice(2).join(':'))) && at > 0 && now - at > ARC_KEEP) st.delete(k); else have.add(String(k).slice(4));
       }
+      for (const k of ri.result) if (!have.has(String(k).slice(4))) st.delete(k);
     };
     tx.oncomplete = () => ok(); tx.onerror = () => ok(); tx.onabort = () => ok();
   });
@@ -2488,7 +2494,7 @@ function save(s) {
   if (!s || window.CL_HOOK && CL_HOOK.block && CL_HOOK.block()) return;
   arcPrune(s);
   let j; try { j = JSON.stringify(s); } catch (e) { saveFail(e); return; }
-  SAVE_J = j; SAVE_Q = { j, b: bakTag(s), n: ++SAVE_N, a: arcOut(s), w: wOn(s) ? s.w.id : null }; storeFlush();
+  SAVE_J = j; SAVE_Q = { j, b: bakTag(s), n: ++SAVE_N, a: arcOut(s), w: wOn(s) ? s.w.id : null, r: wOn(s) ? (s.w.ar || []).slice() : null }; storeFlush();
 }
 // 쓰기는 하나씩 차례로 (쓰는 동안 또 저장하면 마지막 것만 이어서 쓴다). 다 읽기 전(storeInit)에는 기다린다
 //   시험용 서버에는 쓰기 전에 보낸다 (브라우저 저장이 실패해도 파일에는 남게). 새 인생으로 지운 뒤(SAVE_GEN이 바뀜)에는 다시 쓰지 않는다
@@ -2507,10 +2513,10 @@ async function storeFlush() {
       if (z !== q.j) RESCUE_Z = { n: q.n, z };
       // v293: 보관함 묶음도 압축해서 같은 거래에 넣는다
       let A = null;
-      if (q.a) { A = {}; for (const k in q.a) A[k] = await gzPack(JSON.stringify(q.a[k])); if (g !== SAVE_GEN) return; }
+      if (q.a) { A = {}; for (const k in q.a) { A[k] = await gzPack(JSON.stringify(q.a[k])); try { A['ari:' + k.slice(4)] = await gzPack(pastIx(q.a[k])); } catch (e) { console.warn('[지난 기록] 색인을 만들지 못했다', k, e); } /* 색인은 나중에 다시 만든다 — 저장은 그대로 */ } if (g !== SAVE_GEN) return; } // v450: 이름 색인도 (past.js)
       // 백업 · 보관함까지 넣다가 자리가 모자라면 저장만이라도 한다 (묶음은 본 저장에 그대로 있다)
-      try { BAK = await dbSave(z, q.b, q.n, A); if (A) for (const k in A) arcDone(k, false, hk); } catch (e) { if (!q.b && !A || g !== SAVE_GEN) throw e; await dbPut({ save: z, seq: q.n }); }
-      if (!ARC_GC && q.w) { ARC_GC = true; arcGc(q.w); }
+      try { BAK = await dbSave(z, q.b, q.n, A); if (A) for (const k in q.a) arcDone(k, false, hk); } catch (e) { if (!q.b && !A || g !== SAVE_GEN) throw e; await dbPut({ save: z, seq: q.n }); }
+      if (!ARC_GC && q.w) { ARC_GC = true; arcGc(q.w, q.r, z); }
       if (RESCUE_N && q.n >= RESCUE_N) { RESCUE_N = 0; try { localStorage.removeItem(RESCUE_KEY); } catch (e) { } }
       if (!SAVE_PERSIST) { SAVE_PERSIST = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { } }
     } else {
