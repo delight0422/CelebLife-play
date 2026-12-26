@@ -472,7 +472,7 @@ function schAdmit(s, K, ye, first) {
 //   그해 입학으로 이미 붙은 아이가 있으면 (지난달 입시가 합격을 적은 뒤 멈췄다) 다시 치르지 않고 마친 것으로 한다 — 떨어진 아이가 입시를 두 번 치르지 않게 (켄고 다시 검수)
 function schAdmitY(s, y) {
   if (!s.w.sf || s.w.ay >= y || !tpOn(s)) return;
-  if (!s.tp.L.some(r => r.hs && r.hs[2] === y + 1)) schAdmit(s, s.tp.L.filter(r => !r.m && !r.hs && y - r.by === 15), y + 1, s.w.ay == null);
+  if (!s.tp.L.some(r => r.hs && r.hs[2] === y + 1)) schAdmit(s, s.tp.L.filter(r => !r.m && !r.hs && y - r.by === 15).concat(schPNew(s, y)) /* v446 */, y + 1, s.w.ay == null);
   s.w.ay = y;
 }
 // 한 사람의 hs를 그 사람의 모든 기록에 같게 (풀 기록 r · 진짜 사람 · 세계의 기록 — 켄고 검수: 오디션 후보 · 뽑힌 후보 · 동기 · 데뷔한 아이의 합격 · 반이 빠지거나 낡았다)
@@ -484,9 +484,9 @@ function schHsAll(s, id, h, r) {
 //   v311: 세계의 아이인 채로 진짜 사람이 된 친구(kp — kidFrMk)는 풀 기록으로 본다 (NPC 학교 일을 그대로 — 진짜 사람은 kidFrSync가 따라 맞춘다)
 function schEach(s, f) {
   const seen = new Set(), g = (r, id) => { if (!r || !r.hs || seen.has(id)) return; seen.add(id); f(r, id); };
-  for (const id in s.people) if (!s.people[id].kp) g(s.people[id], id);
+  if (tpOn(s)) for (const r of s.tp.L) if (!schPpl(s, r.id)) g(r, r.id); // v446: 풀 기록이 먼저 (만난 아이도 풀에서 자란다)
+  for (const id in s.people) if (schPpl(s, id)) seen.add(id); else g(s.people[id], id);
   if (wOn(s)) for (const id in s.w.P) g(s.w.P[id], id);
-  if (tpOn(s)) for (const r of s.tp.L) g(r, r.id);
 }
 // 3월: 그해 들어오는 학생(입학한 해가 y, 반이 없는 사람)의 반을 나눈다 — 학교마다 학과 차례로, 학과 안에서는 섞어서 고르게
 //   풀만이 아니라 세계의 기록(합격한 뒤 3월 전에 데뷔한 아이) · 진짜 사람(뽑힌 오디션 후보 · 동기)도 (켄고 검수)
@@ -539,7 +539,7 @@ function schFill(s) {
 }
 // 그 학교 지금 학생 (학년마다 — 기록 목록, 세상을 떠난 사람은 빼고). 검색 창 · 봇이 본다
 // v311: 학교 일에서 따로 사는 진짜 사람 (주인공 · 세계의 아이인 채인 친구 kp는 아니다 — 다른 진짜 사람은 14-10)
-function schPpl(s, id) { const p = s.people[id]; return !!p && id !== s.me && !p.kp; }
+function schPpl(s, id) { const p = s.people[id]; return !!p && id !== s.me && p.alive === false; } // v446: 세상을 떠난 사람만 (예전에는 만난 사람 모두)
 function schStudents(s, sc) {
   const o = { 1: [], 2: [], 3: [] };
   schEach(s, r => { if (r.hs[0] !== sc.id || r.st === 2) return; const g = schGr(s, r); if (o[g]) o[g].push(r); });
@@ -613,7 +613,7 @@ function schLesson(s, r, a, gw) { // gw: v412 그 반년의 빠르기 (stuev.js)
   if (g < 1 || g > 3 || !sc || !D) return;
   const K = D.d.k.filter(x => x !== 'study');
   if (!K.length) return;
-  const tal = tpTalR(s, r), p = { tal, by: calY(s) - a };
+  const tal = r.tal || tpTalR(s, r), p = { tal, by: calY(s) - a };
   if (!K.some(x => r.sk[x])) { const k0 = schFirstK(r, K); r.sk[k0] = [1, Math.max(1, rollPot(p, k0))]; }
   const pr = !r.ag && r.k !== 'etc' && a >= (r.sa || TP.kid.a), ks = r.ag ? tpAgKs(r) : null, own = x => pr ? !!r.sk[x] && !r.sk[x][2] : !!ks && ks.includes(x); // own: 스스로 연습하거나 회사에서 배우는 특기
   let k = null;
@@ -662,6 +662,7 @@ function schExam(s) {
       schHsAll(s, id, h, T[id]);
       if (id === s.me) meSchExRes(s, h);
       if (!i && SCH_CS.d.includes(h[1]) && T[id]) X.push([T[id], 'ex']);
+      if (!i && SCH_CS.d.includes(h[1]) && id === s.me) schMeCs(s, 'ex', 3); // v446
     });
   }
   schCastT(s, X, 3);
@@ -709,7 +710,7 @@ function schContest(s, i) {
   if (ct[C.id] && ct[C.id][0] === y) return;
   //   학교마다 ar년이 지난 대상 ~ 은상 줄을 먼저 뺀다 (상을 오래 못 받은 학교에도 남지 않게 — 봇 v303)
   for (const id in s.w.S) { const sc = s.w.S[id]; if (sc.pl && sc.pl.length && sc.pl[0][0] <= y - SCH_CE.ar) sc.pl = sc.pl.filter(e => e[0] > y - SCH_CE.ar); }
-  for (const r of s.tp.L) {
+  for (const r of s.tp.L.concat(schPCt(s))) { // v446
     const a = y - r.by;
     if (r.m || r.ag || schPpl(s, r.id) || a < SCH_CE.a[0] || a > SCH_CE.a[1] || !r.sk) continue;
     let b = 0, kb = null;
@@ -722,7 +723,7 @@ function schContest(s, i) {
     if (b >= SCH_CE.o) q *= 1 - SCH_CE.pO;
     const ck = r.tc && r.tc.k && r.tc.k[0] === i && r.tc.k[2] === y ? r.tc.k[1] / 10 : null; // v412: 선생님이 한 달 지도한 학교 대표 (stuev.js) — 꼭 나간다
     if ((q >= 1 || !U.chance(1 - q)) && ck == null) continue;
-    const tal = tpTalR(s, r);
+    const tal = r.tal || tpTalR(s, r);
     let tv = 0;
     for (const x of C.t) tv += tal[x] || 0;
     E.push([C.w * b + (1 - C.w) * tv / C.t.length + (sc ? schCoach(s, sc, kb, M) * SCH_CE.co + ttCt(s, sc, h) : 0) + (ck || 0) + U.normal(0, SCH_CE.nz), r]);
@@ -737,7 +738,7 @@ function schContest(s, i) {
   SCH_PZ.c.forEach((c, pz) => { for (let n = 0; n < c && j < E.length; n++) { const r = E[j++][1]; W.push(r.id); schAward(s, r, y * 100 + i * 10 + pz, ys); if (pz <= 3) X.push([r, pz]); } });
   ct[C.id] = [y, E.length, W];
   for (const r of s.tp.L) if (r.tc && r.tc.k && r.tc.k[0] === i) { delete r.tc.k; tcTidy(r); } // v412
-  tcFall(s, 2, E.slice(j).map(e => [e[1]]), C.id + y);
+  tcFall(s, 2, E.slice(j).map(e => [e[1]]).filter(e => !e[0].out), C.id + y);
   if (mE) meSchCtRes(s, C, W, E.length);
   //   v304: 가요제 · 댄스 대회의 동상 이상은 기획사가 캐스팅할지 본다 (schCast)
   if (SCH_CS.ct.includes(C.id)) schCastT(s, X, 1);
@@ -757,7 +758,7 @@ function schAward(s, r, code, ys) {
 // 교내 공연 · 작품 발표 (결과만 — 사용자 "학기마다 1번 + 졸업 공연"): 예고 · 방송고 · 애니고의 학과마다. kind 0 1학기 끝(7월) · 1 2학기 끝(12월) — 1~3학년, 2 졸업 공연 · 졸업 작품(2월) — 3학년
 //   기획서 6-3: 실용음악과 · 실용무용과 공연, 연극영화과 연극 · 영상 작품, 모델과 패션쇼, 방송영상고 영상 작품 · 방송음악과 공연, 만화애니메이션고 작품 발표. 상업고 · 외고는 없다
 //   점수 = 나온 학생의 학과 특기(학업 말고 가장 잘하는 것) 평균 + 그 학과 선생님 지도 (과목마다 가르치는 실력 평균의 평균 × SCH_CE.co) + 그날 운 (nz)
-//   주목받은 학생 = 학과 특기 + 스타성 × st + 운 (snz)이 가장 높은 학생. 진짜 사람 · 세상을 떠난 사람은 빼고 (시험처럼 — 진짜 사람은 14-10)
+//   주목받은 학생 = 학과 특기 + 스타성 × st + 운 (snz)이 가장 높은 학생. 세상을 떠난 사람은 빼고 (v446: 만난 사람도)
 //   학교 기록 sh { 학과 id: [해, kind, 점수 (소수 한 자리), 주목받은 학생 번호] } — 학과마다 마지막 하나 (검색 창 v306이 본다 — 캐스팅 v304는 공연이 넘기는 주목받은 학생을 본다)
 const SCH_SH = { ty: ['mus', 'act', 'brd', 'ani'], nz: 2, st: 0.2, snz: 3 };
 function schShow(s, kind) {
@@ -780,9 +781,9 @@ function schShow(s, kind) {
     for (const k of K) co += schCoach(s, sc, k, M);
     const v = L.reduce((a, x) => a + x[0], 0) / L.length + co / K.length * SCH_CE.co + ttCtD(sc, did, kind) + U.normal(0, SCH_SH.nz);
     let best = null, br = null, bz = -Infinity;
-    for (const [b, r, id] of L) { const tal = id === s.me ? r.tal : s.w.P[id] === r ? wTalR(s, r) : tpTalR(s, r), z = b + (tal.star || 0) * SCH_SH.st + U.normal(0, SCH_SH.snz); if (z > bz) { bz = z; best = id; br = r; } }
+    for (const [b, r, id] of L) { const tal = r.tal || (s.w.P[id] === r ? wTalR(s, r) : tpTalR(s, r)), z = b + (tal.star || 0) * SCH_SH.st + U.normal(0, SCH_SH.snz); if (z > bz) { bz = z; best = id; br = r; } }
     (sc.sh = sc.sh || {})[did] = [y, kind, Math.round(v * 10) / 10, best];
-    if (key === mk) meSchShRes(s, sc, did, kind, best === s.me);
+    if (key === mk) { meSchShRes(s, sc, did, kind, best === s.me); if (best === s.me && SCH_CS.d.includes(did)) schMeCs(s, 'sh', 2, sc); } // v446
     //   v304: 실용음악과 · 실용무용과 · 방송음악과에서 주목받은 학생은 기획사가 캐스팅할지 본다 (schCast — 풀 기록만: 아이돌 지망생)
     if (SCH_CS.d.includes(did) && br && br.k && best !== s.me) X.push([br, 'sh']);
   }
@@ -795,7 +796,7 @@ function schShow(s, kind) {
 //   기획서 6-3: 장학금 선정은 결과만 알린다 · 전학은 없다. 5-3: 제휴로 생기는 것 — 교내 오디션 · 재학생 캐스팅 기회 (입사 보장은 아니다)
 // 해마다 3월 (반을 나눈 뒤): 2 · 3학년 장학금을 지금까지 시험 백분위 평균(hs[7])으로 다시 정한다 — 학교 · 학년 · 학과마다 줄 세워 schJN 몫 (그 무리 실제 학생 수로. 입학과 같은 규칙: 위 몫 전액 · 다음 몫까지 반액, 반액감 안의 형편 하위 30%는 전액 — 형편 장학금)
 //   시험을 한 번도 안 본 무리(처음 채우기 뒤의 첫 3월)는 그대로 둔다. 시험을 안 본 학생은 무리의 맨 뒤. 1학년은 입학 장학금 그대로
-//   장학금을 잃어도 학교는 그대로 다닌다 (전학 없음). 진짜 사람 · 세상을 떠난 사람은 빼고 (시험처럼 — 진짜 사람은 14-10). 세계의 기록(업계 10대)은 형편이 없어 중위로 본다 (schWealthT)
+//   장학금을 잃어도 학교는 그대로 다닌다 (전학 없음). 세상을 떠난 사람은 빼고 (v446: 만난 사람도). 세계의 기록(업계 10대)은 형편이 없어 중위로 본다 (schWealthT)
 function schSchY(s) {
   const y = schYr(s), G = {}, T = {}, mh = me(s) && me(s).hs, j0 = mh ? mh[3] : null;
   if (tpOn(s)) for (const r of s.tp.L) if (r.hs) T[r.id] = r;
@@ -812,7 +813,7 @@ function schSchY(s) {
     Lg.sort((p, q) => q[0] - p[0]);
     const [nf, nh] = schJN(Lg.length, sc, 1);
     Lg.forEach(([, r, id], i) => {
-      const j = i < nf ? 2 : i < nh ? (schWealthT(id === s.me ? { wp: meWp(s) } : r) === 1 ? 2 : 1) : 0;
+      const j = i < nf ? 2 : i < nh ? (schWealthT(id === s.me ? { wp: meWp(s) } : T[id] || (s.w.P[id] && (s.w.P[id].wp != null || r.wp == null) ? s.w.P[id] : r)) === 1 ? 2 : 1) : 0;
       if (r.hs[3] !== j) { r.hs[3] = j; schHsAll(s, id, r.hs, T[id]); }
     });
   }
@@ -1105,7 +1106,7 @@ function schGrad(s) {
       if (schPpl(s, id)) continue;
       const h = r.hs;
       for (let i = 4; i < 9; i++) if (h[i] === undefined) h[i] = null;
-      if (h[9] == null) h[9] = schCrN(id === s.me ? meSchCr(s) : T[id] === r ? schCareer(s, r, C) : r.tm ? 'ind' : schCrUW(r));
+      if (h[9] == null) h[9] = schCrN(id === s.me ? meSchCr(s) : schCrWho(s, r, id, T, C)); // v446 (schpa.js)
       if (v && v[1] === id) h[10] = 1;
       schHsAll(s, id, h, T[id]);
       if (r.tc) { delete r.tc.c; delete r.tc.j; delete r.tc.k; tcTidy(r); } // v412: 진로 상담은 여기까지
@@ -1566,6 +1567,7 @@ function meSchCtRes(s, C, W, n) {
   const nm = SCH_PZ.n[pz], won = SCH_PZ.won[pz];
   if (won) earn(s, won * 1e4, '대회 상금');
   if (pz <= 2) award(s, `${C.n} ${nm}`);
+  if (pz <= 3 && SCH_CS.ct.includes(C.id)) schMeCs(s, pz, 1); // v446
   meSchNews(s, `「${C.n}」에 ${how ? how + ' ' : ''}나가 ${josa(nm, '을를')} 받았다!${won ? ` 상금 ${fmtWon(won * 1e4)}.` : ''}` + fx(s, { fkr: SCH_MEPZ.f[pz], stress: -SCH_MEPZ.st[pz] }));
 }
 // 교내 공연 · 작품 발표 (schShow — 내 학과 무대가 끝난 뒤). 주목받은 학생이면 팬이 조금 는다
@@ -1618,7 +1620,7 @@ E({
         const pL = {};
         for (const a of L) pL[a.id] = U.clamp(idolAudP(s, a), 0, 1);
         const ok = L.filter(a => U.chance(pL[a.id])), a0 = ok[0] || L[0];
-        queueEv(s, 'idol_aud', 1, ok.length ? { ag: a0.id, p: pL[a0.id], pass: true, agL: ok.map(a => a.id), pL } : { ag: a0.id, p: pL[a0.id], pass: false, schN: L.map(a => a.n).join(' · ') });
+        queueEv(s, 'idol_aud', 1, ok.length ? { ag: a0.id, p: pL[a0.id], pass: true, agL: ok.map(a => a.id), pL, schH: 0, schI: (meSchNow(s) || { sc: {} }).sc.id } : { ag: a0.id, p: pL[a0.id], pass: false, schN: L.map(a => a.n).join(' · ') });
         return '교내 연합 오디션 무대에 섰다. 결과는 다음 달에 나온다.';
       } },
       { t: '안 나간다', no: 1, f: s => { s.edu.audR = R; return '교내 연합 오디션에는 나가지 않았다.'; } },

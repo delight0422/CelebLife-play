@@ -1922,7 +1922,7 @@ function startTrainee(s, agId, o = {}) {
 NEGO.idol = {
   what: d => d.k2 === 'solo' ? '솔로 연습생 계약이다. 혼자 설 실력이 되면 회사가 데뷔를 정하고, 그대로 솔로 전속 계약으로 이어진다.' : `${d.k2 === 'band' ? '밴드 ' : ''}연습생 계약이다. 데뷔하면 그대로 ${d.k2 === 'band' ? '밴드' : '그룹'} 전속 계약으로 이어진다.`,
   block: s => agencyContract(s) ? contractWhy(s) : '',
-  sign: (s, d) => startTrainee(s, d.ag, { kind: d.k2, part: d.part, months: d.months, cut: d.cut, stype: d.stype }),
+  sign: (s, d) => { const o = startTrainee(s, d.ag, { kind: d.k2, part: d.part, months: d.months, cut: d.cut, stype: d.stype }); schMeAu(s, d.ag, d.schH, d.schI); /* v446 */ return o; },
   refuse: (s, d) => { auBack(s, d); return `${d.agN} 연습생 제안을 거절했다.`; }, // v404: 경연대회 뒤 여러 곳에서 연락이 왔으면 남은 곳에서 다시 고른다 (audition.js)
   lost: (s, d) => { auBack(s, d); return `${d.agN}에서 계약 이야기를 없던 일로 하자고 했다.` + fx(s, { stress: 5 }); },
 };
@@ -2955,7 +2955,7 @@ E({
   ch(s, d) {
     const ag = AG[d.ag];
     if (!d.pass) return [{ t: '다시 준비한다', f: s => `${d.schN ? '교내' : ag.n} 오디션에 떨어졌다.` + fx(s, { stress: 4 * pm(s, 'loseStress') }) }];
-    const AL = (d.agL || []).map(id => AG[id]).filter(Boolean), one = a => ({ t: AL.length > 1 ? `${a.n} 계약서를 받아 본다` : '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : `${AL.length > 1 ? `${SR_SIZE[a.tier] || ''} · ` : ''}정산 비율과 데뷔 뒤 계약 기간을 협상할 수 있다`, f: s => startNego(s, { kind: 'idol', ag: a.id, agN: a.n, months: 84 + coLongC(a), cut: a.cut, k2: d.kind, part: d.part, trC: trContractText(s), lev: U.clamp(((d.pL && d.pL[a.id] != null ? d.pL[a.id] : d.p) - 0.5) * 0.8 + 0.15, 0.05, 0.6) }) });
+    const AL = (d.agL || []).map(id => AG[id]).filter(Boolean), one = a => ({ t: AL.length > 1 ? `${a.n} 계약서를 받아 본다` : '계약서를 받아 본다', ok: s => !agencyContract(s), h: agencyContract(s) ? contractWhy(s) : `${AL.length > 1 ? `${SR_SIZE[a.tier] || ''} · ` : ''}정산 비율과 데뷔 뒤 계약 기간을 협상할 수 있다`, f: s => startNego(s, { kind: 'idol', ag: a.id, agN: a.n, months: 84 + coLongC(a), cut: a.cut, k2: d.kind, part: d.part, schH: d.schH, schI: d.schI, trC: trContractText(s), lev: U.clamp(((d.pL && d.pL[a.id] != null ? d.pL[a.id] : d.p) - 0.5) * 0.8 + 0.15, 0.05, 0.6) }) });
     return (AL.length > 1 ? AL.map(one) : [one(ag)]).concat([{ t: AL.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: () => `${AL.length > 1 ? AL.map(a => a.n).join(' · ') : ag.n} 연습생 제안을 거절했다.` }]);
   },
 });

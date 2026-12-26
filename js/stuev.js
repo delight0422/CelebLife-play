@@ -41,7 +41,7 @@ function tcFall(s, why, L, key) {
   const c = tcCal(s) + 1, S = TCE.sl;
   npcSeeded(`${s.w.id}:tcsl:${why}:${key != null ? key : s.t}`, () => {
     for (const [r, up] of L) {
-      if (r.m || s.people[r.id] || !U.chance(up ? S.ch[why] : S.ch[why] * (S.tr[r.tr] || 1))) continue;
+      if (r.m || schPpl(s, r.id) /* v446 */ || !U.chance(up ? S.ch[why] : S.ch[why] * (S.tr[r.tr] || 1))) continue;
       const n = U.int(S.n[0], S.n[1]); if (!up && tcSlump(s, r)) continue;
       if (up) tcWin(r, S.up, c, n); else tcWin(r, S.m, c, n, why);
     }
@@ -49,8 +49,8 @@ function tcFall(s, why, L, key) {
 }
 
 // ── 학생 읽기 ──
-// 사건이 날 수 있는 학생: 풀의 한국 재학생 (졸업식을 마친 3학년 · 진짜 사람 · 세상을 떠난 사람은 빼고)
-function tcEvStu(s, r) { const h = r.hs; if (!h || r.m || r.st === 2 || !h[4] || h[9] != null || s.people[r.id]) return 0; const g = schYr(s) - h[2] + 1; return g >= 1 && g <= 3 ? g : 0; }
+// 사건이 날 수 있는 학생: 풀의 한국 재학생 (졸업식을 마친 3학년 · 세상을 떠난 사람은 빼고 — v446: 만난 아이도)
+function tcEvStu(s, r) { const h = r.hs; if (!h || r.m || r.st === 2 || !h[4] || h[9] != null || schPpl(s, r.id) /* v446 */) return 0; const g = schYr(s) - h[2] + 1; return g >= 1 && g <= 3 ? g : 0; }
 function tcTopV(r) { const v = r.sk[tcTopSk(r)]; return v ? v[0] : 0; }
 function tcTopSk(r) { let b = null; for (const k in r.sk) if (k !== 'study' && k !== 'edu' && (!b || r.sk[k][0] > r.sk[b][0])) b = k; return b || 'study'; }
 function tcTalV(s, r, k) { const B = k === 'idol' ? TP.boost.idol : (TP_OD[k] || { b: [] }).b, t = tpTalR(s, r); return B.length ? B.reduce((a, x) => a + (t[x] || 0), 0) / B.length : 0; }

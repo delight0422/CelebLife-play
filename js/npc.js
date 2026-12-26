@@ -1019,6 +1019,7 @@ function tpKidsH(s, Y) {
     if (r.tc) tcWinCut(r, kh);
   }
   if (wOn(s)) for (const id in s.w.P) { const r = s.w.P[id], a = Y - r.by; if (r.tm && r.sk && r.sk.study && r.st !== 2 && wLive(s, id) && a >= TP_ST[0] && a <= TP_ST[1]) tpStudyY(s, r, a, wTalR(s, r), 1); }
+  if (typeof schPLes === 'function') schPLes(s, Y); // v446: 풀 밖의 학생 (schpa.js)
   } finally { TT_HF = false; }
 }
 // v300: 학교에 다닐 나이(19살까지)의 한국 아이가 가수의 꿈을 접으면 풀을 떠나지 않고 '그 밖'의 꿈을 가진 아이가 된다 (학교에 계속 다닌다 — 예전에는 바로 세계의 사람이 됐다)
@@ -1330,6 +1331,7 @@ function tpMakeP(s, r, o) {
   if (r.hs) x.hs = r.hs.slice();
   //   v303: 대회 상도 (school.js aw — 학교처럼 그대로)
   if (r.aw) x.aw = r.aw.slice();
+  if (r.wp != null) x.wp = r.wp; // v446: 형편도 (장학금 · 진로)
   if (r.so == null) {
     // v298: 일본 · 미국 사람은 환생으로 보지 않는다 (외국 이름 — person.js soulMaybe)
     soulMaybe(s, x, r.m ? { mkt: r.m } : {});
@@ -1362,7 +1364,7 @@ function tpRetOk(s, r) { return wLive(s, r.id); /* v445 */ }
 function tpTrOk(s, r) { const x = s.people && s.people[r.id]; return !x || (x.alive !== false && !x.co && (x.coT ? x.coT === r.ag + '#tr' : !!r.ret || wLive(s, r.id))); }
 // 진짜 사람 → 연습생 풀 기록 (얼굴 · 성격 · 재능 · 특기 [레벨, 한계] · 학교 · 상 · 환생 — 사람의 지금 값 그대로). k 아이돌 · 밴드, ag 그 기획사 (없으면 회사 밖 지망생), am 들어온 달
 function tpFromP(s, x, k, ag, am, pt) {
-  const L = x.g === '여' ? LOOKS_F : LOOKS_M, i = L.indexOf(x.look), old = s.tp.L.find(r => r.id === x.id), r = old || { id: x.id, wp: U.int(0, 99) };
+  const L = x.g === '여' ? LOOKS_F : LOOKS_M, i = L.indexOf(x.look), old = s.tp.L.find(r => r.id === x.id), r = old || { id: x.id, wp: x.wp != null ? x.wp : s.w && s.w.P[x.id] && s.w.P[x.id].wp != null ? s.w.P[x.id].wp : U.int(0, 99) };
   Object.assign(r, { k, g: x.g, by: x.by, n: x.name, lk: i >= 0 ? i : x.look, tr: x.trait, tl: tpTlW(s, x.tal || {}), sk: {}, so: x.soul || 0, ret: 1 });
   for (const kk in x.sk || {}) r.sk[kk] = [Math.round(x.sk[kk].lv * 10) / 10, x.sk[kk].pot];
   if (x.hs) r.hs = x.hs.slice(); else delete r.hs;
@@ -2260,6 +2262,7 @@ function wSeen(s, x, sk) {
   if (r.lk == null && x.look) { const i = (x.g === '여' ? LOOKS_F : LOOKS_M).indexOf(x.look); r.lk = i >= 0 ? i : x.look; }
   if (!r.tr && x.trait) r.tr = x.trait;
   if (!r.tl && x.tal) r.tl = wTlW(s, x.tal);
+  if (r.wp == null && x.wp != null) r.wp = x.wp; // v446
   if (x.soul) r.so = x.soul;
   //   v301: 고등학교 (풀에서 진짜 사람이 될 때 가져간 것 — tpMakeP. 진짜 사람 쪽이 늘 같거나 새 값이다 — schHsAll)
   if (x.hs) r.hs = x.hs.slice();

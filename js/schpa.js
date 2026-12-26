@@ -61,7 +61,7 @@ E({
 // ── 재학생 캐스팅 (대회 · 공연 · 시험) ──
 // 한 회사가 한 학생에게 연락할 몫 (세계 회사 · CEO가 맡은 내 회사 — 직접 운영하는 내 회사는 같은 몫으로 눈에 띄고, 부를지는 플레이어가 정한다)
 function schCsP(sc, why, how, t, pa) { const p = typeof why === 'number' ? SCH_CS.p[why] : SCH_CS[why]; return Math.min(1, p * SCH_CS.t[t] * (pa ? SCH_CS.pa * (schPgOn(sc, 'in') ? RS.in[1] : 1) : 1) * (sc && how === 2 && schPgOn(sc, 'sh') ? RS.cs : 1)); } // v431: 산학 실습 · 정기 공연
-function schCsOk(s, r) { const a = calY(s) - r.by; return r.k === 'idol' && !r.ag && !r.m && wLive(s, r.id) && !auIn(s, r.id) && a >= TP.age.idol[0] && a <= TP.age.idol[1]; }
+function schCsOk(s, r) { const a = calY(s) - r.by; return r.k === 'idol' && !r.out && !r.ag && !r.m && wLive(s, r.id) && !auIn(s, r.id) && a >= TP.age.idol[0] && a <= TP.age.idol[1]; }
 // 한 달치를 모은다 (schMonth — 시험과 공연 · 대회): 모으는 중이 아니면 바로
 let CAST_B = null;
 function schCastT(s, L, how) { try { const B = L.map(([r, why]) => [r, why, how]); if (CAST_B) CAST_B.push(...B); else schCastGo(s, B); } catch (e) { console.warn('[학교] 캐스팅을 건너뛴다', e); } }
@@ -143,3 +143,50 @@ function spPa(s, sc) {
     + `<div class="sp-g r"><div><div class="sec-h">제휴 회사</div>${R ? `<table class="hsa-t tt-t"><tr><th>회사</th><th>크기</th><th>평판</th><th>특징</th><th>기간</th>${mus ? '<th>이번 기간 영입</th>' : ''}<th></th></tr>${R}</table>` : '<div class="empty">제휴한 회사가 없다.</div>'}<div class="sec-h">지난 제휴</div>${H.length ? `<table class="hsa-t tt-t"><tr><th>회사</th><th>기간</th><th>끝난 까닭</th></tr>${H.map(e => `<tr><td>${U.esc(e[3] || '문 닫은 회사')}</td><td>${e[0]}~${e[1]}년</td><td>${SCH_PA.why[e[4]] || '-'}</td></tr>`).join('')}</table>` : '<div class="empty">지난 제휴가 없다.</div>'}</div>`
     + `<div>${mus ? `<div class="sec-h">연습생이 된 재학생</div>${A.length ? `<div class="sp-l"><table class="hsa-t tt-t"><tr><th>해</th><th>이름</th><th>회사</th><th>길</th></tr>${A.map(([e, n]) => `<tr><td>${e[0]}년</td><td><button type="button" class="tt-tn" data-srp="${U.esc(e[3])}">${U.esc(n)}</button></td><td>${U.esc(e[4] || '-')}</td><td>${SR_AU[e[1]] || '-'}</td></tr>`).join('')}</table></div>` : '<div class="empty">아직 없다.</div>'}` : ''}</div></div>`;
 }
+
+// ═══════ v446 만난 사람의 학교 (14-10) ═══════
+// 만난 사람도 세계 아이와 같은 입시 · 시험 · 공연 · 대회 · 장학금 · 졸업을 겪는다 (school.js schPpl · schEach). 풀에 있는 아이는 풀 기록이 주인이고, 풀 밖의 학생 (플레이어 회사의 연습생 · 제자)은 여기서 풀 기록과 같은 꼴로 바꿔 준다 (저장하지 않는다)
+function schPOut(s) { const T = new Set(tpOn(s) ? s.tp.L.map(r => r.id) : []); return people(s, x => !T.has(x.id) && !x.hidden && (!x.mkt || x.mkt === 'kr') && !['자녀', '형제자매'].includes(x.rel)); }
+function schPRec(s, x) {
+  const w = s.w.P[x.id] || {}, sk = {}; for (const k in x.sk) sk[k] = [x.sk[k].lv, Math.max(x.sk[k].lv, x.sk[k].pot || 0)];
+  return { id: x.id, n: x.name, g: x.g, by: x.by, sk, tal: x.tal, wp: w.wp != null ? w.wp : x.wp, wl: w.wl, k: x.co && x.co.role !== 'cand' && x.co.kind || 'etc', pt: x.co && x.co.part || x.part || null, ag: x.co && x.co.role !== 'cand' ? 'co' : null, hs: x.hs, aw: x.aw, out: 1 };
+}
+// 11월 입시: 학교가 없는 열다섯 살
+function schPNew(s, y) { return schPOut(s).filter(x => !x.hs && y - x.by === 15 && x.sk && x.tal).map(x => schPRec(s, x)); }
+// 대회: 소속이 없는 학생 (세계의 기획사 연습생과 같게 플레이어 회사의 연습생도 나가지 않는다)
+function schPCt(s) { return schPOut(s).filter(x => { const w = s.w.P[x.id] || {}; return x.hs && !x.co && !x.coT && !x.trainee && x.rel !== '멤버' && !w.tm && !w.ag && !w.va && !w.yc && x.sk && x.tal; }).map(x => schPRec(s, x)); }
+// 반년마다 (npc.js tpKidsH): 학교 수업으로 크는 몫 — 회사가 가르치는 특기는 빼고 (schLesson)
+function schPLes(s, Y) {
+  if (!schOn(s)) return;
+  for (const x of schPOut(s)) {
+    if (!x.hs || x.hs[9] != null || !x.sk || !x.tal) continue; const r = schPRec(s, x); schLesson(s, r, Y - x.by);
+    for (const k in r.sk) { const v = r.sk[k], a = x.sk[k]; if (!a) x.sk[k] = { lv: v[0], best: v[0], last: s.t, pot: v[1], potUp: 1 }; else if (v[0] > a.lv) { a.lv = v[0]; a.best = Math.max(a.best || 0, v[0]); a.last = s.t; } }
+  }
+}
+// 졸업할 때의 진로: 플레이어 회사 사람 → 연습생 · 업계 활동, 나머지는 세계 아이와 같게
+function schCrWho(s, r, id, T, C) {
+  const x = s.people[id], w = s.w.P[id], c = x && x.co; if (c && c.role !== 'cand') return c.role === 'tr' ? 'tr' : 'ind';
+  if (T[id] === r) return schCareer(s, r, C);
+  if (r.tm || w && (w.tm || w.sj || w.ps || w.va || w.yc) || x && x.rel === '멤버') return 'ind'; if (x && x.trainee) return 'tr'; // 연습생 동기는 x.ind도 있다 (npc.js tpMate)
+  return x && x.ind ? 'ind' : schCrUW(x ? { hs: r.hs, wp: w && w.wp != null ? w.wp : x.wp } : r);
+}
+
+// ── 플레이어의 캐스팅 ── 대회 입상 (why 상 차례) · 공연의 주목 ('sh') · 시험 학과 1등 ('ex'): 세계 아이와 같은 몫 (schCsP)으로 기획사 하나가 학교로 연락한다. 반년에 한 번
+//   sc 그 일이 있던 학교 (졸업 공연은 졸업식 뒤라 '지금 다니는 학교'가 없다). 한 번이라도 가수로 데뷔했으면 오지 않는다
+function schMeCs(s, why, how, sc) {
+  if (!sc) sc = (meSchNow(s) || {}).sc; const a = age(s), A = TP.age.idol; if (!sc || !tpOn(s) || s.flags.musicDebutY || s.edu.csT != null && s.t - s.edu.csT < 6 || a < A[0] || a > A[1] || idolBlock(s) || agencyContract(s) || ['idol', 'band', 'solo'].some(k => trackOn(s, k)) || hasQ(s, 'sch_cast_me')) return;
+  const H = schAgHave(s), g = me(s).g, L = U.shuffle(AGENCIES.filter(c => c.kind === 'music' && c.mkt === 'kr' && !c.off && !tpMine(s, c) && !agCut(s, c.id))).sort((p, q) => q.tier - p.tier);
+  const c = L.find(c => tpSeats(s, c) - (H[c.id + '.' + g] || 0) > 0 && U.chance(schCsP(sc, why, how, c.tier, (sc.pa || []).includes('ag:' + c.id)))); if (!c) return;
+  s.edu.csT = s.t; queueEv(s, 'sch_cast_me', 0, { ag: c.id, how, sc: sc.id });
+}
+// 플레이어가 기획사 연습생 계약을 한 순간 학교의 기록에 (how: search.js SR_AU — 말이 없으면 기획사 오디션)
+//   sid: 그 오디션 · 공연 · 대회가 있던 학교 (계약 전에 전학했어도 그 학교의 기록에)
+function schMeAu(s, agId, how, sid) { const sc = sid && s.w && s.w.S && s.w.S[sid] || (meSchNow(s) || {}).sc, a = AG[agId]; if (!sc || !a) return; (sc.au = sc.au || []).push([calY(s), how == null ? 4 : how, a.id, s.me, a.n]); schAgPt(s, me(s)); }
+E({
+  id: 'sch_cast_me', cat: '재학생 캐스팅', tag: 'career', title: '학교로 온 연락', bg: 'schoolgate',
+  cond: (s, d) => !!(d && AG[d.ag]) && !AG[d.ag].off && !s.flags.musicDebutY && !trackOn(s, 'idol'),
+  text: (s, d) => { const a = AG[d.ag]; return `${a.n}에서 학교로 연락이 왔다. ${['', '대회에서 상을 받은 무대를', '교내 공연의 무대를', '학과 1등을 한 실기 시험을'][d.how]} 보고 연습생으로 데려가고 싶다고 한다.\n\n오디션 없이 바로 연습생 계약을 맺을 수 있다. 연습생 계약은 ${trContractText(s)}.`; },
+  ch: (s, d) => { const a = AG[d.ag], no = agencyContract(s); return [
+    { t: '계약서를 받아 본다', ok: s => !agencyContract(s), h: no ? contractWhy(s) : `${SR_SIZE[a.tier] || ''} · 정산 비율과 데뷔 뒤 계약 기간을 협상할 수 있다`, f: s => startNego(s, { kind: 'idol', ag: a.id, agN: a.n, months: 84 + coLongC(a), cut: a.cut, trC: trContractText(s), schH: d.how, schI: d.sc, lev: U.clamp((idolAudP(s, a) - 0.5) * 0.8 + 0.15, 0.05, 0.6) }) },
+    { t: '거절한다', no: 1, f: () => `${a.n}의 연습생 제안을 거절했다.` }]; },
+});
