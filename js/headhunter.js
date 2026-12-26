@@ -91,9 +91,9 @@ function hfNext(s, q) {
 function hfNeed(s, q) { const b = sfG(q.g); return Math.round((b === 'ceo' ? WCO_J.ceo.L[wcoSlot(q.k).t] - LD.sc.gap : ldNeed(s, q.k, q.g, !!q.top, null) - (b === 'tr' && !q.top ? TP.trx - TP.trt : 0)) + (q.lv || 0) + HF.eye[0]); }
 // 이달 살펴본 사람 [{ …searchfirm.js 후보, r [가운데 값, 글] 보이는 실력, kn 아는 사이 }] — 나은 사람부터
 function hfList(s, q) {
-  const L = sfCandL(s, q, null).filter(z => sfZOk(s, z)); if (q.nf && L.length > 1) L.pop();
+  const L = sfCandL(s, q, null).filter(z => sfZOk(s, z)); if (q.nf && L.length > 1) L.pop(); const T = q.tg && sfOne(s, q, null, q.tg); if (T && sfZOk(s, T)) { const i = L.findIndex(z => z.id === q.tg); if (i >= 0) L.splice(i, 1); T.tg = 1; L.push(T); } // v453: 플레이어가 조사해 추천한 사람 (scout.js)
   const w = Math.round(2 * SF.err * (1 - sfS(s, q, null)) * (q.wf || 1)); for (const z of L) { z.r = sfSeen(z, 'sk', z.sk, w); if (hfKn(s, z.id)) z.kn = 1; }
-  return L.sort((a, b) => hfVal(b) - hfVal(a));
+  return L.sort((a, b) => (b.tg || 0) - (a.tg || 0) || hfVal(b) - hfVal(a));
 }
 function hfVal(z) { return z.r[0] - Math.max(0, z.want / z.base - 1) * HF.eye[1]; }
 // 윗사람의 눈: 자기 스카우트만큼의 폭으로 보고 기준에 닿으면 받아들인다
@@ -160,8 +160,8 @@ E({
   form: (s, d) => d.L.map(z => ({ k: z.id, type: 'check', label: hfNm(s, z.id) })),
   tbl(s, d) {
     const q = hfQi(s, d.i), y = calY(s); if (!q) return null;
-    const rows = d.L.map(z => { const r = s.w.P[z.id], a = y - r.by, x = hfKn(s, z.id), w = sfNow(s, z), v = hfInc(s, q, z.want); return { k: z.id, cells: { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [w, w], sk: z.r, sal: [z.want, fmtWon(z.want)], kn: x ? [x.aff, relWord(x)] : [-1, '-'], inc: [v, v ? fmtWon(v) : '-'] } }; });
-    return { cols: PPL_COLS.concat([['now', '지금 자리'], ['sk', '실력'], ['sal', '바라는 월급'], ['kn', '아는 사이'], ['inc', hfIncN(q)]]).filter(([k]) => k === 'n' || rows.some(r => r.cells[k][1] !== '-')), rows, sort: ['sk', -1], ckN: hfBoss(s, hfAct(s)) ? '추천' : '접촉' };
+    const rows = d.L.map(z => { const r = s.w.P[z.id], a = y - r.by, x = hfKn(s, z.id), w = sfNow(s, z), v = hfInc(s, q, z.want); return { k: z.id, rec: z.tg ? '추천' : undefined, cells: { n: [r.n, r.n], g: [r.g, r.g], a: [a, `${a}세`], now: [w, w], sk: z.r, sal: [z.want, fmtWon(z.want)], kn: x ? [x.aff, relWord(x)] : [-1, '-'], inc: [v, v ? fmtWon(v) : '-'] } }; }), tg = rows.some(r => r.rec); if (tg) rows.sort((a, b) => !!b.rec - !!a.rec || b.cells.sk[0] - a.cells.sk[0]); // v453: 추천한 사람이 맨 위
+    return { cols: PPL_COLS.concat([['now', '지금 자리'], ['sk', '실력'], ['sal', '바라는 월급'], ['kn', '아는 사이'], ['inc', hfIncN(q)]]).filter(([k]) => k === 'n' || rows.some(r => r.cells[k][1] !== '-')), rows, sort: tg ? null : ['sk', -1], ckN: hfBoss(s, hfAct(s)) ? '추천' : '접촉' };
   },
   sum: (s, d, v) => `${d.L.filter(z => albOn(v, z.id)).length} / 2명까지`,
   submitT: s => hfBoss(s, hfAct(s)) ? '추천한다' : '만나러 간다',

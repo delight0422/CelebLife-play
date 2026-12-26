@@ -359,12 +359,14 @@ function npcCtEnd0(s, n) {
   if (n.f === 'idolg') return npcIdolRenew(s, n);
   // 성우: 전속 기간(2년)을 마치면 프리랜서가 된다 (현실 — 방송사 전속 2년 뒤 프리랜서). 2년마다 은퇴를 굴리면 활동 기간 가운데값이 4년이 됐다 (life.sh)
   if (n.f === 'voice') { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, 'move', '전속 기간을 마치고 프리랜서가 됐다.'); return true; }
-  const F = NPC_F[n.f], W = npcCtW(s, n);
+  //   v453: 플레이어 레이블이 걸어 둔 제의 · 몰래 한 약속 (scout.js) — 걸어 둔 것이 없으면 아무 일도 없다
+  const rc = typeof rcCtEnd === 'function' ? rcCtEnd(s, n) : null; if (rc === 'in') return false; if (rc === 're') { npcCtMore(n); npcNews(s, n, `${npcAgW(n)}와 재계약했다.`); return true; }
+  const F = NPC_F[n.f], W = npcCtW(s, n); if (rc === 'no') W[0] = 0;
   const A = npcAgs(n.f).filter(a => a.n !== n.ag && !tpMine(s, a));
   const cp = NPC_AGK[n.f] === 'cp';
   let c = U.wpick(W.map((w, i) => i), i => W[i]);
   if (c === 1 && !A.length) c = 0;
-  if (n.rq || cpTrP(n)) { const S0 = W.reduce((a, b) => a + b, 0), p0 = W[0] / S0, p1 = npcCtP(s, n, W); if (c && p1 > p0 && U.chance((p1 - p0) / (1 - p0))) c = 0; else if (!c && p1 < p0 && S0 > W[0] && U.chance((p0 - p1) / p0)) { const L = [1, 2, 3, 4].filter(i => W[i] > 0 && (i !== 1 || A.length)); if (L.length) c = U.wpick(L, i => W[i]); } } // v395: 본부장인 플레이어의 설득 (재계약할 가능성이 꼭 그만큼 오르게)
+  if (rc !== 'no' && (n.rq || cpTrP(n))) { const S0 = W.reduce((a, b) => a + b, 0), p0 = W[0] / S0, p1 = npcCtP(s, n, W); if (c && p1 > p0 && U.chance((p1 - p0) / (1 - p0))) c = 0; else if (!c && p1 < p0 && S0 > W[0] && U.chance((p0 - p1) / p0)) { const L = [1, 2, 3, 4].filter(i => W[i] > 0 && (i !== 1 || A.length)); if (L.length) c = U.wpick(L, i => W[i]); } } // v395: 본부장인 플레이어의 설득 (재계약할 가능성이 꼭 그만큼 오르게)
   if (c === 0) { npcCtMore(n); return true; }
   if (c === 1) { n.ag = U.wpick(A, a => npcAgWt(s, a, n)).n; npcCtMove(s, n); npcNews(s, n, 'move', npcMoveLine(n)); return true; }
   if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, 'move', cp ? 'CP사를 나와 혼자 연재하기로 했다.' : F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
