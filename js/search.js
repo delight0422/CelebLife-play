@@ -314,7 +314,7 @@ function srSHTML(s, id) {
   if (gd.length) h += srSec('졸업 수석') + `<div class="pbn-list">${gd.map(e => srPRow(s, e[2], `${e[0]}년 졸업 (졸업생 ${e[1]}명)`)).join('')}</div>`;
   const sh = Object.keys(sc.sh || {}).filter(d => SCH_D[d]);
   if (sh.length) h += srSec('최근 교내 공연 · 작품 발표') + `<div class="pbn-list">${sh.map(d => { const e = sc.sh[d]; return srPRow(s, e[3], `${e[0]}년 ${SCH_D[d].d.n} ${SR_SH[e[1]] || ''} — 주목받은 학생`); }).join('')}</div>`;
-  return h + `</div>`;
+  return h + nwSchHTML(s, sc) + `</div>`;
 }
 
 // ── 회사 ──

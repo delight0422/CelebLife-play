@@ -196,7 +196,6 @@ function pvRights(s, n, y) {
   const v = n.plc && n.plc.v, k = v && v.ip, R = PV.rt[k]; if (!R || k === 't' && n.f !== 'webnovel' || !U.chance(R[0])) return; const ik = k === 't' ? 'toon' : 'trans', D = (n.wd || []).filter(e => e[2] >= WB_IP_MIN && !wcoIpHas(n, e[1], ik)); if (!D.length) return;
   const e = U.wpick(D, z => Math.sqrt(z[2])); wcoIpAdd(n, y, e[1], ik); const A = n.ag ? wcoMoneyAt(s, n.ag) : null;
   if (A && wcoSlot(A.k).kd === 'cp') wcoBook(A, Math.round(R[1] * Math.sqrt(e[2] / WB_IP_MIN) * U.fl(0.8, 1.2) / 1e6) * 1e6 * (n.cc || 0) / 100, `「${e[1]}」 ${k === 't' ? '웹툰화' : '해외 번역'} 판권 몫`, 'ip');
-  if (U.chance(0.3)) npcNews(s, n, `완결작 「${e[1]}」의 ${k === 't' ? '웹툰화' : '해외 번역'} 판권이 팔렸다.`, false, false);
 }
 // 재는 값 (dev/_chk397.js)
 function pvStat(s) { const O = {}, add = (H, kd) => { if (!H.plc || !H.plc.v) return; for (const [f] of PV_K[kd].F) { const o = O[kd + '.' + f] = O[kd + '.' + f] || {}, v = H.plc.v[f]; o[v] = (o[v] || 0) + 1; } }; for (const n of s.npc.L) add(n, n.f === 'actor' ? 'act' : 'wr'); for (const id of s.w.yc || []) if (s.w.P[id]) add(s.w.P[id], 'cr'); for (const k in s.w.C) { const kd = pvKd(k); if (kd === 'pd' || kd === 'cr') add(s.w.C[k], kd === 'pd' ? 'pd' : 'mc'); } return O; }

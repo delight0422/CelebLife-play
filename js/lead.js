@@ -439,7 +439,7 @@ function ldIn(s, id, k2, g2, top, tk) {
   //   사업을 배우지 않은 A&R · 트레이너 팀장이 본부장이 되면 새로 회사를 세운 사람처럼 낮게 시작해 일하며 는다 (worldco.js wcoFoundPick · wcoGrow)
   //   v395: 설득은 wcoSit이 (npc.js msPersUp)
   if (b2 === 'hd' && r.sk && !r.sk.biz) { const L = U.int(10, 22); r.sk.biz = [L, Math.max(L, rollPot({ tal: wTalR(s, r), by: r.by }, 'biz'))]; if (x && x.alive !== false && !has(x, 'biz')) learnSkill(s, x, 'biz', L); }
-  if (b2 === 'ceo' || b2 === 'hd') wcoSit(s, k2, g2, r, y);
+  if (b2 === 'ceo' || b2 === 'hd') { wcoSit(s, k2, g2, r, y); if (b2 === 'ceo') nwCeo(s, k2, r); }
   else if (b2 === 'tr' && tk === 'mgr') { wcoSitXJ(s, k2, 'xt', r, y); if (top && !ptr) c2.trl = id; } // v402
   else if (b2 === 'tr') { tpTrSeat(s, r, y); tpTrPut(s, k2.slice(3), tk, r, y); if (x && x.alive !== false) { r.ret = 1; x.job = trFieldN(tk); } if (top && !ptr) c2.trl = id; }
   else if (b2 === 'al') { const A = c2.anr = c2.anr || []; let i = 0; if (!top || ptr) { i = A.findIndex((z, j) => j && !z); if (i < 0) i = Math.max(1, A.length); } warSit(s, k2, i, r, y); if (x && !ldAt(s, 'anr', k2)) x.coT = null; }

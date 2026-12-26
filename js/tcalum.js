@@ -10,6 +10,7 @@ const TCAL = {
   // 한 해 소식 · 창 · 창 사이 달: 학교에서 일할 때 / 떠난 뒤
   cap: [[6, 2, 4], [2, 1, 8]], p: { vis: 0.06, meet: [0.1, 0.04] },
   w: { col: 40, aw: 34, dead: 32, c1: 30, deb: 26, back: 22, pop: 22, hit: 20, out: 18, tc: 16, job: 12, lv: 10 }, hr: 8,
+  nw: { deb: 'deb', aw: 'hit', c1: 'hit', hit: 'hit', pop: 'hit', out: 'out', lv: 'out', dead: 'die' },
   best: ['aw', 'c1', 'pop', 'hit', 'back', 'deb', 'tc', 'job'],
   pt: 6, st: { les: [12, 108, 3], shw: [20, 104, 2], tell: [5, 106, 2] }, yp: { les: 2, shw: 5, tell: 1 },
 };
@@ -162,12 +163,12 @@ function tcAlMonth(s) {
   }
   N.sort((a, b) => b.v - a.v);
   const free = !s.army && t.ay[2] < C[1] && (t.ay[3] == null || s.t - t.ay[3] >= C[2]), open = (e, id, d) => { queueEv(s, e, 0, Object.assign({ id, at: s.t }, d), true); t.ay[2]++; t.ay[3] = s.t; M[id].p = s.t; };
-  let w = !free, col = null;
+  let w = !free, col = null; const told = new Set(); // 한 제자의 같은 갈래 소식은 한 달에 가장 큰 것 하나
   for (const e of N) {
     if (e.k === 'tc' && e.id === col) continue; // 같은 학교로 왔으면 창으로 (창을 못 띄우면 한 줄로)
     if (!w && (e.k === 'deb' || e.k === 'col' || e.k === 'out' && tcAlAdv(s, e.r))) { open(e.k === 'deb' ? 'tc_al_deb' : e.k === 'col' ? 'tc_al_col' : 'tc_al_out', e.id, { x: e.x }); w = true; if (e.k === 'col') col = e.id; continue; }
-    if (e.k === 'col' || t.ay[1] >= C[0]) continue;
-    t.ay[1]++; tcNews(s, `${e.g ? '옛 제자' : '제자'} ${e.k === 'hit' && e.x[0] !== '「' ? `${srNm(e.r)} —` : josa(srNm(e.r), '이가')} ${tcAlSay(e.k, e.x)}.`);
+    if (!TCAL.nw[e.k] || e.k === 'aw' && !/대상$/.test(e.x) || t.ay[1] >= C[0] || told.has(e.id + TCAL.nw[e.k])) continue; told.add(e.id + TCAL.nw[e.k]); // v448: 취업 · 복귀 · 대상이 아닌 상은 카드에만
+    t.ay[1]++; relNews(s, TCAL.nw[e.k], `🏫 ${e.g ? '옛 제자' : '제자'} ${e.k === 'hit' && e.x[0] !== '「' ? `${srNm(e.r)} —` : josa(srNm(e.r), '이가')} ${tcAlSay(e.k, e.x)}.`, { t: 2, who: [e.id], top: e.k === 'aw' || e.k === 'c1' }); // v448: 다른 사람 소식과 한 바구니로 (rel.js)
   }
   if (w || !O.length || N.length || ['tc_ev', 'tc_vp_ev'].some(k => hasQ(s, k))) return;
   npcSeeded(`${s.w.id}:tcal:${s.t}`, () => {

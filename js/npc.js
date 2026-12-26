@@ -23,16 +23,16 @@
 //   s.npc: c3 · c4 예전 저장의 인원을 채웠나 (c4 — 크게 늘린 뒤) · mt 업계 인물의 한 달을 마친 달 · pt 이달 컴백을 미리 정한 달
 const NPC_ACT = 0.07;
 const NPC_F = {
-  idolg: { n: '아이돌 그룹', ic: '💫', trk: ['idol'], cnt: 112, act: 0.12, team: true, rel: ['새 미니 앨범으로 컴백했다', '정규 앨범을 냈다', '새 싱글로 돌아왔다'], hit: '새 앨범이 크게 흥행했다', clash: '컴백했다', pre: '컴백한다', mine: '우리 앨범', rq: 'idol_cbres' },
-  solo: { n: '솔로 가수', ic: '🎤', trk: ['solo'], cnt: 30, act: 0.12, rel: ['신곡을 냈다', '새 앨범을 냈다'], hit: '신곡이 차트 상위권에 올랐다', clash: '신곡을 냈다', pre: '신곡을 낸다', mine: '내 신곡', rq: 'solo_relres' },
-  band: { n: '밴드', ic: '🎸', trk: ['band', 'player'], cnt: 26, act: 0.125, team: true, rel: ['새 앨범을 냈다', '단독 공연을 열었다', '페스티벌 무대에 섰다'], hit: '공연이 전석 매진됐다', clash: '새 앨범을 냈다', pre: '새 앨범을 낸다', mine: '우리 새 곡', rq: 'band_relres' },
-  actor: { n: '배우', ic: '🎬', trk: ['actor'], cnt: 180, rel: ['새 드라마에 캐스팅됐다', '새 영화 촬영에 들어갔다', '새 작품으로 돌아왔다'], hit: '출연작이 크게 흥행했다', clash: '같은 시기에 작품이 공개됐다' },
-  variety: { n: '예능인', ic: '😆', trk: ['variety'], cnt: 30, rel: ['새 예능의 고정 출연자가 됐다', '새 프로그램 MC를 맡았다'], hit: '맡은 프로그램이 화제가 됐다', clash: '같은 시간대 프로그램에 나온다' },
-  vtuber: { n: '버튜버', ic: '🖥️', trk: ['vidol', 'youtube'], cnt: 10, rel: ['기념 방송을 했다', '새 의상을 공개했다', '3D 라이브를 했다'], hit: '방송 클립이 크게 퍼졌다', clash: '같은 시간에 큰 방송을 잡았다' },
-  model: { n: '모델', ic: '👠', trk: ['model'], cnt: 8, rel: ['패션위크 런웨이에 섰다', '잡지 표지를 찍었다', '브랜드 모델이 됐다'], hit: '화보가 화제가 됐다', clash: '같은 쇼에 선다' },
-  voice: { n: '성우', ic: '🎙️', trk: ['voice'], cnt: 30, rel: ['새 애니메이션의 주연을 맡았다', '게임 캐릭터 목소리를 맡았다'], hit: '맡은 캐릭터가 큰 인기를 얻었다', clash: '같은 작품 오디션을 봤다' },
-  webtoon: { n: '웹툰 작가', ic: '🖌️', trk: ['webtoon', 'illust'], cnt: 40, rel: ['새 연재를 시작했다', '연재작을 완결했다'], hit: '연재작이 요일 1위에 올랐다', clash: '같은 요일에 새 연재를 시작했다' },
-  webnovel: { n: '웹소설 작가', ic: '📖', trk: ['webnovel'], cnt: 40, rel: ['새 연재를 시작했다', '연재작을 완결했다'], hit: '연재작이 플랫폼 1위에 올랐다', clash: '같은 날 새 연재를 시작했다' },
+  idolg: { n: '아이돌 그룹', ic: '💫', trk: ['idol'], cnt: 112, act: 0.12, team: true, hit: '새 앨범이 크게 흥행했다', clash: '컴백했다', pre: '컴백한다', mine: '우리 앨범', rq: 'idol_cbres' },
+  solo: { n: '솔로 가수', ic: '🎤', trk: ['solo'], cnt: 30, act: 0.12, hit: '신곡이 차트 상위권에 올랐다', clash: '신곡을 냈다', pre: '신곡을 낸다', mine: '내 신곡', rq: 'solo_relres' },
+  band: { n: '밴드', ic: '🎸', trk: ['band', 'player'], cnt: 26, act: 0.125, team: true, hit: '공연이 전석 매진됐다', clash: '새 앨범을 냈다', pre: '새 앨범을 낸다', mine: '우리 새 곡', rq: 'band_relres' },
+  actor: { n: '배우', ic: '🎬', trk: ['actor'], cnt: 180, hit: '출연작이 크게 흥행했다', clash: '같은 시기에 작품이 공개됐다' },
+  variety: { n: '예능인', ic: '😆', trk: ['variety'], cnt: 30, hit: '맡은 프로그램이 화제가 됐다', clash: '같은 시간대 프로그램에 나온다' },
+  vtuber: { n: '버튜버', ic: '🖥️', trk: ['vidol', 'youtube'], cnt: 10, hit: '방송 클립이 크게 퍼졌다', clash: '같은 시간에 큰 방송을 잡았다' },
+  model: { n: '모델', ic: '👠', trk: ['model'], cnt: 8, hit: '화보가 화제가 됐다', clash: '같은 쇼에 선다' },
+  voice: { n: '성우', ic: '🎙️', trk: ['voice'], cnt: 30, hit: '맡은 캐릭터가 큰 인기를 얻었다', clash: '같은 작품 오디션을 봤다' },
+  webtoon: { n: '웹툰 작가', ic: '🖌️', trk: ['webtoon', 'illust'], cnt: 40, hit: '연재작이 요일 1위에 올랐다', clash: '같은 요일에 새 연재를 시작했다' },
+  webnovel: { n: '웹소설 작가', ic: '📖', trk: ['webnovel'], cnt: 40, hit: '연재작이 플랫폼 1위에 올랐다', clash: '같은 날 새 연재를 시작했다' },
 };
 const NPC_FIDS = Object.keys(NPC_F);
 // 성격: 야심(경쟁 · 디스) · 성실(꾸준히 활동) · 사고뭉치(논란 · 열애설) · 다정(응원 · 협업) · 조용함(공백)
@@ -94,6 +94,8 @@ function npcMake(s, f, rookie, o) {
   n.d0 = o && o.dy != null ? s.t - Math.max(0, y - o.dy) * 12 - (y > o.dy ? U.int(0, 11) : 0) : s.t - (rookie ? 0 : yrs * 12 + U.int(0, 11));
   npcCtFix(s, n);
   s.npc.L.push(n);
+  //   다른 활동을 했던 사람 (복귀 · 전직)과 플레이어 회사에서 돌아온 사람은 데뷔가 아니다
+  if (rookie && o && o.pi && o.dy == null && !NPC_FANM[f] && !((wOn(s) && s.w.P[o.pi[0]] || {}).h || []).some(e => e[2] !== n.id)) npcNews(s, n, 'deb', '데뷔했다.'); // v448: 가수는 데뷔 앨범을 낸 달에 (walbum.js)
   return n;
 }
 // v283: 새 신인이 세계에 들어오는 곳은 여기 하나다 (빈자리 채우기 · 데뷔 동기)
@@ -120,15 +122,8 @@ function npcFill3(s) {
     if (k >= 0 && n.ph !== 'rest' && typeof chartPub === 'function') n.rl = Object.assign({ t: s.t - k, w: U.int(0, 3) }, npcSong(n, false));
   }
 }
-// 소식: 관심 인물만, 한 달에 두 줄까지, 같은 인물은 석 달에 한 번 (big이면 늘 나온다)
-function npcNews(s, n, x, big, poss) {
-  if (!n.fol) return;
-  if (s.npc.nm !== s.t) { s.npc.nm = s.t; s.npc.nc = 0; }
-  if (!big && (s.npc.nc >= 2 || (n.nt != null && s.t - n.nt < 3))) return;
-  s.npc.nc++; n.nt = s.t;
-  // poss: "누구의 신곡이 …"처럼 주어가 따로 있는 문장
-  addLog(s, `📰 ${NPC_F[n.f].n} ${poss ? n.n + '의' : josa(n.n, '이가')} ${x}`, 'news');
-}
+// 업계 활동의 소식 (v448: 큰 소식만 — rel.js relNews. k 종류 · poss "누구의 신곡이 …"처럼 주어가 따로 있는 문장 · who 그 일을 겪은 멤버)
+function npcNews(s, n, k, x, poss, who, top, big) { relNews(s, k, `📰 ${NPC_F[n.f].n} ${poss ? n.n + '의' : josa(n.n, '이가')} ${x}`, { n, who, top, big }); }
 function npcPhase(s, n, ph) { n.ph = ph; n.pt = s.t; }
 function npcMoveLine(n) { return `${npcAgW(n)}를 옮겼다.`; }
 // v283: 컴백을 굴린다 — 컴백하면 { t 그달, hit 히트인가, rl 낸 곡(업계 가수만) }, 아니면 null
@@ -178,7 +173,7 @@ function npcMonth(s) {
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
     //   v342: 배우 · 성우 · 예능인 · 작가는 쉬는 동안 인기가 식고, 데뷔 18달이 지났으면 신인이 아니라 떠오름으로 돌아온다 (market.js mktPopMonth)
     const phF = npcPhF(s, n);
-    if (n.ph === 'rest') { if (phF) mktPopMonth(s, n); if (U.chance(0.12)) { npcPhase(s, n, n.ph0 === 'rookie' && (npcMus(n) ? n.am > 18 : phF && s.t - npcD0(s, n) > MKP2.rk) ? 'rise' : n.ph0 || 'rise'); npcNews(s, n, '활동을 다시 시작했다.'); } continue; }
+    if (n.ph === 'rest') { if (phF) mktPopMonth(s, n); if (U.chance(0.12)) { npcPhase(s, n, n.ph0 === 'rookie' && (npcMus(n) ? n.am > 18 : phF && s.t - npcD0(s, n) > MKP2.rk) ? 'rise' : n.ph0 || 'rise'); } continue; }
     // v331: 가수(아이돌 그룹 · 솔로 가수 · 밴드)의 시기는 주사위가 아니라 그해 성적으로 정한다 (해마다 12월 — market.js mktPhases). 여기서는 데뷔한 지 몇 달인지만 적어 둔다 (n.am — 곡의 신선함: npcFresh)
     //   신인은 데뷔 18달까지 — 넘으면 다음 12월의 판정을 기다리지 않고 떠오름으로 (market.js MKP.rk와 같은 달 수)
     if (npcMus(n)) { if (n.ph === 'rookie' && n.am > 18) npcPhase(s, n, 'rise'); }
@@ -188,7 +183,7 @@ function npcMonth(s) {
     else if (phF) { if (n.ph === 'rookie' && s.t - npcD0(s, n) > MKP2.rk) npcPhase(s, n, 'rise'); }
     else if (n.ph === 'rookie' && yrs > 1 && U.chance(0.06)) { if (n.sk + U.normal(0, 12) >= 45) npcPhase(s, n, 'rise'); else npcPhase(s, n, 'fall'); }
     else if (n.ph === 'rise' && yrs > 2 && U.chance(0.04)) npcPhase(s, n, n.sk + U.normal(0, 12) >= 50 ? 'peak' : 'fall');
-    else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) { npcPhase(s, n, 'fall'); npcNews(s, n, '예전만큼 이름이 들리지 않는다.'); }
+    else if (n.ph === 'peak' && yrs > 3 && U.chance(0.008 + Math.max(0, 80 - n.sk) / 4000)) npcPhase(s, n, 'fall');
     // 인기가 시기를 따라 움직인다
     // v283: 업계 가수는 인기를 끌어당기지 않는다 — 팬 수가 한 일만큼 쌓이고(컴백 때 npcSongFans), 내리막에는 달마다 빠진다. 인기는 팬 수에서 나온다
     if (npcMus(n)) { const yt = cpOff(s, n) === 'yt'; if (NPC_FAN.ch[n.ph]) npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch[n.ph] * (yt ? CBP.off.yt : 1))); if (yt) npcSetFans(n, npcFans(n) + cpYtF(npcFans(n), NPC_FANM[n.f])); /* v396: 쉬는 반기의 유튜브 */ npcFans(n); }
@@ -220,14 +215,15 @@ function npcMonth(s) {
       //   v341: 업계 버튜버는 클립이 크게 퍼지면 구독자가 는다 (예전 인기 +3~7 → 5~12% — market.js MKB2.hit). 평범한 방송은 해마다 자라는 몫에 들어 있다
       { const d = hit ? U.fl(3, 7) : U.fl(0, 2) * NPC_ACT / (F.act || NPC_ACT); if (!npcVtLive(s, n)) n.pop = U.clamp(n.pop + d, 1, 99); else if (hit) mktBNpcMul(s, n, 1 + d * MKB2.hit); }
       // v283: 컴백이 잦아진 만큼 평범한 컴백 소식은 가끔만 알린다 (관심 인물 한 명의 컴백 소식 수가 예전과 같게 — 히트는 늘 알린다)
-      if (hit || U.chance(NPC_ACT / (F.act || NPC_ACT))) npcNews(s, n, hit ? F.hit + '.' : U.pick(F.rel) + '.', false, hit);
+      if (hit) npcNews(s, n, 'hit', F.hit + '.', true);
     } else if (U.chance(ps === 'trb' ? 0.012 : 0.003)) {
       const bad = U.chance(ps === 'trb' ? 0.6 : 0.35);
+      if (bad) nwSch(s, n); // v448: 나온 학교의 명성 (rel.js — 인기가 깎이기 전 값으로)
+      if (bad) npcNews(s, n, 'bad', U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.'])); // 거물인지도 인기가 깎이기 전 값으로
       npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2), s);
-      npcNews(s, n, bad ? U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.']) : (F.team ? '멤버 한 명의 열애설이 났다.' : '열애설이 났다.'), bad);
       if (bad && U.chance(0.4)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
-    } else if (n.ag !== '' && n.ce == null && !ctM && U.chance(ps === 'amb' ? 0.006 : 0.003)) { /* v313: 계약 중에는 옮기지 않는다 (이적은 계약이 끝날 때 — npcCtEnd). 소속 없는 인물이 회사에 들어가는 길 */ n.ag = npcAgPick(s, n.f, n.ag, n); npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); }
-    else if (U.chance(ps === 'shy' ? 0.008 : 0.002)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); npcNews(s, n, '당분간 활동을 쉰다고 밝혔다.'); }
+    } else if (n.ag !== '' && n.ce == null && !ctM && U.chance(ps === 'amb' ? 0.006 : 0.003)) { /* v313: 계약 중에는 옮기지 않는다 (이적은 계약이 끝날 때 — npcCtEnd). 소속 없는 인물이 회사에 들어가는 길 */ n.ag = npcAgPick(s, n.f, n.ag, n); npcCtMove(s, n); npcNews(s, n, 'move', npcMoveLine(n)); }
+    else if (U.chance(ps === 'shy' ? 0.008 : 0.002)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
     if (mus) waMonth(s, n); // v381: 앨범 만들기 (기획 · 곡 정하기)
   }
   // 분야마다 인원을 채운다 (신인 데뷔)
@@ -246,13 +242,11 @@ function npcMonth(s) {
 }
 // v292: die — 세상을 떠나 끝나는 활동 (세계의 나이 듦 — wGone): 끝난 활동은 'die'로, '업계를 떠났다' 줄 대신 소식 한 줄. 라이벌 · 가까운 사이면 관심을 꺼도 사이 말과 함께 (켄고 검수)
 //   poss — 소식 문장에 주어가 따로 있을 때 (npcNews)
-function npcOut(s, n, line, die, poss) {
+function npcOut(s, n, line, die, poss, who) {
   // v232: 라이벌로 지낸 기간에 맞춰 말한다 (n.rkT: 그 사이가 된 달. 예전 저장에는 없다). 1년 안 · 4년 안 · 그보다 오래
   const ry = n.rkT != null ? (s.t - n.rkT) / 12 : null, rv = ry == null ? ' 서로 겨루던 상대였다.' : ry < 1 ? ' 얼마 전 맞붙었던 상대였다.' : ry < 4 ? ' 한동안 겨뤄 온 상대였다.' : ' 오래 겨뤄 온 상대였다.';
-  if (die && n.rk) addLog(s, `${NPC_F[n.f].ic} ${poss ? n.n + '의' : josa(n.n, '이가')} ${line}${n.rk === 'rival' ? rv : ' 가깝게 지내던 사이였다.'}`, 'news');
-  else npcNews(s, n, line, true, poss);
+  npcNews(s, n, die ? 'die' : 'out', line + (n.rk === 'rival' ? rv : n.rk ? ' 가깝게 지내던 사이였다.' : ''), poss, who);
   if (die) { s.npc.L.splice(s.npc.L.indexOf(n), 1); wEnd(s, n, 'die'); return; }
-  if (n.rk || n.fol) addLog(s, `${NPC_F[n.f].ic} ${josa(n.n, '이가')} 업계를 떠났다.${n.rk === 'rival' ? rv : n.rk ? ' 가깝게 지내던 사이였다.' : ''}`, 'news');
   s.npc.L.splice(s.npc.L.indexOf(n), 1);
   // v290: 지우지 않고 세계의 끝난 활동으로 남긴다. 그 사람(멤버)들은 은퇴한 사람으로 세계에 남는다
   wEnd(s, n, 'out');
@@ -333,7 +327,7 @@ function npcIdolPc(s, n) {
 // 아이돌 그룹의 계약 만료: 그룹이 이어지면 true, 해체하면 false
 function npcIdolRenew(s, n) {
   const y = calY(s), { P, avg, pc, pa } = npcIdolPc(s, n), r = Math.random();
-  if (r < pa || (r < pc && P.length < 3)) { npcCtMore(n); npcNews(s, n, '멤버 전원이 재계약했다.', false, true); return true; }
+  if (r < pa || (r < pc && P.length < 3)) { npcCtMore(n); return true; }
   if (r < pc) {
     // 몇 명만 남는다 (주인공 그룹과 같게 절반까지): 나이가 많을수록 떠나기 쉽다. 떠난 멤버 몫만큼 팬이 함께 떠난다
     const k = U.int(1, Math.max(1, Math.floor((P.length - 1) / 2))), W = P.slice(), out = [];
@@ -341,7 +335,7 @@ function npcIdolRenew(s, n) {
     for (const x of out) npcMemOut(s, n, x.id);
     npcSetFans(n, npcFans(n) * (1 - 0.5 * out.length / P.length));
     npcCtMore(n);
-    npcNews(s, n, `멤버 ${josa(out.map(x => x.n).join(', '), '이가')} 떠나고 ${n.pi.length}명이 재계약했다.`, true, true);
+    npcNews(s, n, 'move', `멤버 ${josa(out.map(x => x.n).join(', '), '이가')} 떠나고 ${n.pi.length}명이 재계약했다.`, true, out.map(x => x.id));
     //   v328: 떠난 멤버는 진로를 정한다 (팀 소식 뒤에 — 켄고 검수)
     wJobs(s, n, out.map(x => x.id));
     return true;
@@ -364,16 +358,16 @@ function npcCtP(s, n, W) { W = W || npcCtW(s, n); const p = W[0] / W.reduce((a, 
 function npcCtEnd0(s, n) {
   if (n.f === 'idolg') return npcIdolRenew(s, n);
   // 성우: 전속 기간(2년)을 마치면 프리랜서가 된다 (현실 — 방송사 전속 2년 뒤 프리랜서). 2년마다 은퇴를 굴리면 활동 기간 가운데값이 4년이 됐다 (life.sh)
-  if (n.f === 'voice') { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, '전속 기간을 마치고 프리랜서가 됐다.'); return true; }
+  if (n.f === 'voice') { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, 'move', '전속 기간을 마치고 프리랜서가 됐다.'); return true; }
   const F = NPC_F[n.f], W = npcCtW(s, n);
   const A = npcAgs(n.f).filter(a => a.n !== n.ag && !tpMine(s, a));
   const cp = NPC_AGK[n.f] === 'cp';
   let c = U.wpick(W.map((w, i) => i), i => W[i]);
   if (c === 1 && !A.length) c = 0;
   if (n.rq || cpTrP(n)) { const S0 = W.reduce((a, b) => a + b, 0), p0 = W[0] / S0, p1 = npcCtP(s, n, W); if (c && p1 > p0 && U.chance((p1 - p0) / (1 - p0))) c = 0; else if (!c && p1 < p0 && S0 > W[0] && U.chance((p0 - p1) / p0)) { const L = [1, 2, 3, 4].filter(i => W[i] > 0 && (i !== 1 || A.length)); if (L.length) c = U.wpick(L, i => W[i]); } } // v395: 본부장인 플레이어의 설득 (재계약할 가능성이 꼭 그만큼 오르게)
-  if (c === 0) { npcCtMore(n); npcNews(s, n, `${npcAgW(n)}와 재계약했다.`); return true; }
-  if (c === 1) { n.ag = U.wpick(A, a => npcAgWt(s, a, n)).n; npcCtMove(s, n); npcNews(s, n, npcMoveLine(n)); return true; }
-  if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, cp ? 'CP사를 나와 혼자 연재하기로 했다.' : F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
+  if (c === 0) { npcCtMore(n); return true; }
+  if (c === 1) { n.ag = U.wpick(A, a => npcAgWt(s, a, n)).n; npcCtMove(s, n); npcNews(s, n, 'move', npcMoveLine(n)); return true; }
+  if (c === 2) { n.ag = '소속 없음'; npcCtNew(s, n); npcNews(s, n, 'move', cp ? 'CP사를 나와 혼자 연재하기로 했다.' : F.team ? '소속사를 나와 독립했다.' : '소속사를 나와 홀로서기에 나섰다.'); return true; }
   npcOut(s, n, F.team ? '계약이 끝나 해체를 발표했다.' : c === 3 ? '계약이 끝나 활동을 마무리한다고 밝혔다.' : '계약이 끝나 은퇴를 발표했다.'); npcWy(s, n, c === 3 && !F.team ? 'job' : 'ct');
   //   v328: 전직을 고른 사람은 다른 일을 찾고, 해체한 팀은 멤버마다 진로를 정한다 (wJobs)
   if (F.team || c === 3) wJobs(s, n, n.pi || [], c === 3 && !F.team);
@@ -405,23 +399,23 @@ function npcMemQuit(s, n, id, why) {
   npcBandPt(s, n);
   const k0 = n.pi.length, r = wOn(s) && s.w.P[id], nm = npcMemNm(s, n, id), pt = n.f === 'band' ? r && r.pt || NPC_PARTS[n.pi.indexOf(id)] || 'vocal' : null;
   const line = n.f === 'band' ? `${npcPartNm(pt)} ${josa(nm, '이가')} ${NPC_MB_LN[why]}` : why === 'hz' ? `활동을 쉬던 멤버 ${josa(nm, '이가')} ${NPC_MB_LN[why]}` : `멤버 ${josa(nm, '이가')} ${NPC_MB_LN[why]}`;
+  if (why === 'sc' || why === 'bl') nwSch(s, n, id, true); // v448: 나온 학교의 명성 (rel.js — 인기가 깎이기 전 값으로)
+  const bg = n.pop >= NW.big; // 거물인지는 팬이 빠지기 전 값으로
   npcMemOut(s, n, id);
   //   v328: 밴드를 떠난 멤버 · 활동을 쉬다 떠난 멤버는 진로를 정한다 (큰 논란 · 범죄 · 회사와 갈등 · 큰 사고로 떠난 멤버는 아니다). 팀 소식 뒤에 (켄고 검수)
   const go = why === 'bq' || why === 'hz' ? [id] : [];
   if (n.hz) { n.hz = n.hz.filter(h => h[0] !== id); if (!n.hz.length) delete n.hz; }
   npcSetFans(n, npcFans(n) * (1 - NPC_MB.fl / Math.max(1, k0)));
-  if (why === 'sc' || why === 'bl') npcPopAdd(n, -U.fl(4, 10));
-  if (n.pi.length < 2) { npcOut(s, n, `${line} 팀은 결국 해체를 발표했다.`, false, true); npcWy(s, n, 'mem'); wJobs(s, n, go.concat(n.pi || [])); return false; }
+  if (n.pi.length < 2) { npcOut(s, n, `${line} 팀은 결국 해체를 발표했다.`, false, true, [id]); npcWy(s, n, 'mem'); wJobs(s, n, go.concat(n.pi || [])); return false; }
   if (pt) (n.nb = n.nb || []).push([pt, s.t + U.int(NPC_MB.bf[0], NPC_MB.bf[1])]);
   waMemOut(s, n); // v381: 연습 · 녹음 중이던 앨범이 밀린다
-  npcNews(s, n, line, true, true);
+  if (why === 'sc' || why === 'bl') { npcNews(s, n, 'bad', line, true, [id], 0, bg); npcPopAdd(n, -U.fl(4, 10)); }
   wJobs(s, n, go);
   return true;
 }
 // 활동 중단을 시작한다
 function npcHzStart(s, n, id) {
   (n.hz = n.hz || []).push([id, s.t + U.int(NPC_MB.hm[0], NPC_MB.hm[1])]);
-  npcNews(s, n, `멤버 ${josa(npcMemNm(s, n, id), '이가')} ${U.pick(['건강 문제로', '건강 문제로', '개인 사정으로'])} 활동을 잠시 쉰다.`, true, true);
 }
 // 밴드 지망생 한 명이 새 멤버로 들어온다 (풀을 떠나 세계의 사람 — tpDebut와 같게. 재학생 · 졸업한 지 5년 안 졸업생이면 그 학교 실적)
 function npcMemIn(s, n, r) {
@@ -431,7 +425,7 @@ function npcMemIn(s, n, r) {
   s.tp.L = s.tp.L.filter(q => q !== r);
   x.j = n.f; x.tm = n.id; x.ys = calY(s);
   n.pi.push(x.id); (n.mb = n.mb || []).push(x.n);
-  npcNews(s, n, `새 ${npcPartNm(x.pt)} ${josa(x.n, '을를')} 맞이했다.`, true);
+  relNews(s, 'deb', `📰 ${josa(x.n, '이가')} 밴드 「${n.n}」의 새 ${josa(npcPartNm(x.pt), '으로')} 데뷔했다.`, { who: [x.id], ln: [[n.n, 'n', n.id]] });
 }
 // 한 달: 팀이 이어지면 true, 해체하면 false
 function npcMemMonth(s, n) {
@@ -443,7 +437,7 @@ function npcMemMonth(s, n) {
       const hi = n.hz.indexOf(h);
       if (hi < 0) continue;
       if (!n.pi.includes(h[0])) { n.hz.splice(hi, 1); continue; }
-      if (U.chance(B.bk)) { n.hz.splice(hi, 1); npcNews(s, n, `활동을 쉬던 멤버 ${josa(npcMemNm(s, n, h[0]), '이가')} 돌아왔다.`, true, true); }
+      if (U.chance(B.bk)) n.hz.splice(hi, 1);
       else if (!npcMemQuit(s, n, h[0], 'hz')) return false;
     }
     if (n.hz && !n.hz.length) delete n.hz;
@@ -2925,7 +2919,7 @@ function wCrAdd(s, r, mode, y, est) {
   (s.usedNames = s.usedNames || []).push(ch);
   delete r.st; delete r.ly;
   const R = mktBRnd(s, r.id, 'a' + y), y0 = est ? y - Math.floor(R() * 9) : y;
-  r.yc = [mode, cat, ch, y0, 0];
+  r.yc = [mode, cat, ch, y0, 0]; if (!est) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.`, { who: [r.id] }); // v448
   r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900);
   mktBMcnMove(s, r, R);
   (s.w.yc = s.w.yc || []).push(r.id);
@@ -2935,7 +2929,7 @@ function wCrAdd(s, r, mode, y, est) {
 function wCrEnd(s, r, y, why) {
   const L = s.w.yc;
   if (L) { const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); }
-  if (!r.yc) return;
+  if (!r.yc) return; if (why === 'out') relNews(s, 'out', `📰 ${josa(r.n, '이가')} 채널 「${r.yc[2]}」 활동을 마쳤다.`, { who: [r.id] }); // v448
   (r.ych = r.ych || []).push([r.yc[3], y, r.yc[0], r.yc[2], Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.ch === r.yc[2]) { x.yt.gone = y; if (x.ind && !x.coT && !x.co) x.job = '은퇴'; }
@@ -3008,6 +3002,7 @@ function vrAdd(s, ag, r, gen, y) {
   //   v340: 구독자 — 막 데뷔했으면 첫 구독자, 예전에 데뷔한 기수 (처음 채울 때)면 그동안 자란 만큼 (market.js)
   delete r.sb;
   if (typeof mktBNewSb === 'function') { if (y >= calY(s)) r.sb = mktBNewSb(s, r, ag); else mktBEnsureSb(s, r); }
+  if (y >= calY(s)) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${ag.n} ${gen}기 버츄얼 아이돌 ${josa(`「${r.vn}」`, '으로')} 데뷔했다.`, { who: [r.id] }); // v448
 }
 // 명단에서 뺀다 — why 'out' 졸업 (은퇴한 사람 st 1), 'die' 세상을 떠남. 진짜 사람이 된 선배는 졸업 (x.vi.gone — 합방 상대에서 빠진다)
 function vrEnd(s, r, y, why, n) { // n: 회사 이름 (문을 닫은 회사 — 이름이 바뀌기 전 이름. v354)
@@ -3015,7 +3010,7 @@ function vrEnd(s, r, y, why, n) { // n: 회사 이름 (문을 닫은 회사 — 
   if (L) { const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); }
   //   v340: 여섯째 칸 — 졸업할 때 구독자
   (r.vh = r.vh || []).push([r.vy, y, r.va, r.vg, r.vn, Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0), n || (AG[r.va] ? AG[r.va].n : '')]); // v354: 그때 회사 이름 (자리가 비거나 다른 회사가 열려도 그대로)
-  const x = s.people[r.id], t = typeof viT === 'function' ? viT(s) : null;
+  const x = s.people[r.id], t = typeof viT === 'function' ? viT(s) : null; if (why === 'out') relNews(s, 'out', `📰 ${josa(r.n, '이가')} 버츄얼 아이돌 「${r.vn}」 활동을 마쳤다.`, { who: [r.id] }); // v448
   if (x && x.vi && x.vi.ag === r.va && !x.vi.gone) {
     x.vi.gone = y; if (x.ind && !x.coT) x.job = '은퇴';
     if (t && (t.st === 'active' || t.st === 'prep') && t.corp === r.va && (t.seniors || []).includes(x.id) && why === 'out') addLog(s, `${t.corpN} 선배 ${josa(x.vi.given, '이가')} 졸업했다.`, 'news');
@@ -3548,11 +3543,11 @@ function wJobNpc(s, r, f, src, back) {
   const fol = pm || !back && (src && src.fol || kf === 2), kn = fol || !back && (src && src.kn || kf >= 1);
   if (!back && (src && src.r || kr)) n.r = src && src.r ? Math.round(src.r * WJ.rel) : kr;
   if (kn) npcKnow(n);
-  if (fol) {
-    npcFollow(n, true);
+  if (fol) npcFollow(n, true);
+  if (fol || !back) {
     //   소식 앞에 새 분야 이름이 붙는다 (npcNews — '📰 솔로 가수 ○○가 …')
     const line = !src ? '새 길에 나섰다.' : NPC_F[src.f].team ? `${src.n}에서 나와 새 출발했다.` : `${NPC_F[src.f].n} 일을 마치고 새 길에 나섰다.`;
-    npcNews(s, n, line, true);
+    npcNews(s, n, 'move', line);
   }
   return n;
 }
@@ -3617,13 +3612,13 @@ function wGone(s, r, y) {
   if (!n || i < 0) { delete r.tm; delete r.ys; return; }
   const team = !!NPC_F[n.f].team;
   //   버튜버는 캐릭터 이름이라 '활동을 마쳤다'로 (켄고 검수)
-  if (n.pi.length <= 1) { npcOut(s, n, team ? `마지막 멤버 ${josa(r.n, '이가')} 세상을 떠나 활동을 마쳤다.` : n.f === 'vtuber' ? '활동을 마쳤다.' : '세상을 떠났다.', true, team); return; }
+  if (n.pi.length <= 1) { npcOut(s, n, team ? `마지막 멤버 ${josa(r.n, '이가')} 세상을 떠나 활동을 마쳤다.` : n.f === 'vtuber' ? '활동을 마쳤다.' : '세상을 떠났다.', true, team, [r.id]); return; }
   (r.h = r.h || []).push([r.ys != null ? r.ys : n.by, y, n.id]);
   delete r.tm; delete r.ys;
   n.pi.splice(i, 1);
   if (n.mb && n.mb.length > i) n.mb.splice(i, 1);
   const x = `멤버 ${josa(r.n, '이가')} 세상을 떠났다.`;
-  if (n.rk && !n.fol) addLog(s, `${NPC_F[n.f].ic} ${n.n}의 ${x}`, 'news'); else npcNews(s, n, x, true, true);
+  npcNews(s, n, 'die', x, true, [r.id]);
 }
 // ───── v293: 기록 보관함 (해마다 — wYear 끝에) ─────
 // 오래된 기록을 본 저장에서 빼서 보관함(브라우저 큰 저장소의 따로 된 칸)으로 옮긴다: 세상을 떠난 지 W_ARC년이 지난 사람(진짜 사람은 빼고) · 끝난 지 W_ARC년이 지난 활동

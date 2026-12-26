@@ -636,7 +636,7 @@ function wcoFill(s, k, seat, y, P, init, ms) {
   if (r.sj) msEnd(s, r, y);
   //   처음 세계: 대표는 일해 온 만큼 (소형은 세운 사람), 직원은 0~12년 전부터
   const c = s.w.C[k], first = Math.max(c.y0, r.by + 25), st = !init ? y : seat === 'ceo' && sl.t <= 1 && first === c.y0 ? c.y0 : Math.min(y, Math.max(first, y - U.int(0, seat === 'ceo' ? 15 : 12)));
-  wcoSit(s, k, seat, r, st);
+  wcoSit(s, k, seat, r, st); if (!init && seat === 'ceo') nwCeo(s, k, r); // v448 (rel.js)
   return true;
 }
 // 새 사람 (세계의 사람 — 업계 스태프 명단 · 기획사 트레이너와 같은 꼴: npc.js msNew · tpTrNew). 해외 회사는 그 나라 사람

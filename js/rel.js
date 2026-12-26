@@ -143,7 +143,7 @@ function lossMonth(s) {
     if (k) W.push({ k, id: x.id, fam, who, a: pAge(s, x), aff: x.aff, met, work: past || (/^(학생|대학생|아이|은퇴)$/.test(x.job || '') ? '' : x.job), lines });
   }
   W.sort((a, b) => (b.k === 'w') - (a.k === 'w') || b.aff - a.aff);
-  W.forEach((e, i) => { if (e.k === 'w' && i < LOSS.win) queueEv(s, 'loss', 0, e, true); else addLog(s, `${lossTx(s, e)}${e.lines.length ? ' ' + e.lines.join(' ') : ''}`, 'news'); });
+  W.forEach((e, i) => { if (e.k === 'w' && i < LOSS.win) queueEv(s, 'loss', 0, e, true); else relNews(s, 'die', `${lossTx(s, e)}${e.lines.length ? ' ' + e.lines.join(' ') : ''}`, { t: e.k === 'w' ? 0 : relPTier(s, e.id) || 2, who: [e.id] }); }); // 가까운 사람의 부고는 줄 수와 상관없이
 }
 function lossTx(s, e) { const x = s.people[e.id]; return `${e.who} ${josa(x.name, '이가')} 세상을 떠났다. 향년 ${e.a}세.`; }
 E({
@@ -186,7 +186,7 @@ function personDie(s, x, q) {
     if (has1(c) && cb && coTeamDef(x.coT)) coRefill(s, x.coT, c, cb.tier); if (has1(m)) coRefill(s, x.coT, m, m.tier); x.coT = null;
   }
   s.queue = s.queue.filter(e => e.id === 'loss' || !e.d || !['id', 'm', 'x', 'by', 'who', 'cand'].some(k => e.d[k] === x.id)); // 그 사람이 나오는 사건 (만든 곡의 결과처럼 이름만 남는 것은 그대로)
-  x.job = job; if (q) s.log = s.log.filter(l => had.has(l) || !/세상을 떠/.test(l.x));
+  x.job = job; if (q) { s.log = s.log.filter(l => had.has(l) || !/세상을 떠/.test(l.x)); if (s.nwQ) s.nwQ = s.nwQ.filter(e => e.k !== 'die' || !e.w.includes(x.id)); }
   return o;
 }
 // 플레이어의 회사: 자리가 비고 맡던 일이 풀린다
@@ -267,7 +267,7 @@ function plainYear(s) {
     else if (!p || p[0] !== j) p = [j, y - 1]; // 다른 곳에서 바뀐 일 (전업주부 등)은 그대로 이어 간다
     if (!old) p = pjStep(V, x, y, p); r.pj = p; const nj = pjShow(p, y); if (nj === j) continue;
     x.job = nj; const near = x.rel === '연인' || x.rel === '배우자', fam = near || x.rel === '형제자매', nm = `${near ? x.rel + ' ' : x.rel === '형제자매' ? famCall(s, x) + ' ' : ''}${josa(x.name, '이가')}`;
-    if (!PJ_STU.test(nj) && (fam || x.aff >= 40)) addLog(s, `${nm} ${nj === '은퇴' ? '은퇴했다' : josa(nj, '이가') + ' 되었다'}${fam ? '.' : '는 소식을 들었다.'}`, 'news');
+    if (nj === '은퇴' && fam) relNews(s, 'out', `${nm} 은퇴했다.`, { who: [x.id] }); // v448: 직업이 바뀐 것은 카드에만
   }
 }
 
@@ -382,3 +382,91 @@ function mtStar(s) {
   return L.length ? U.pick(L) : null;
 }
 function raGo(j) { return j + (josa(j, '이가').endsWith('이') ? '이라고' : '라고'); }
+
+// ═══════ v448 큰 소식만 (14-10) ═══════
+// 사용자 (2026-12-26): "데뷔 · 이적 · 성공 · 논란 · 은퇴 + 가까운 사람의 결혼과 죽음"
+//   그달 일어난 일을 바구니 (s.nwQ)에 담고, 달 끝에 (game.js tick) 가까운 사람 · 큰일 차례로 cap줄까지 낸다. 한 사람 (한 팀)은 한 달에 한 줄, 같은 종류는 gap달에 한 번 (s.nwL [누구, 종류, 달])
+//   층: 1 가족 · 연인 · 같은 팀 · 친밀도 near 이상 / 2 제자 · 옛 동료 · 관심 인물 · 라이벌 / 3 플레이어가 다닌 회사 (s.exCo) / 4 업계 거물 (인기 big 이상 · 가장 큰 회사의 대표 — 일을 해 본 뒤부터)
+//   종류: die 죽음 · bad 논란 · deb 데뷔 · out 은퇴 · hit 성공 · wed 결혼 · move 이적. 가족의 생활 소식과 회사 · 경제 · 학교 소식은 바구니를 거치지 않는다
+const NW = { cap: 4, near: 55, big: 85, gap: { deb: 12, hit: 12, out: 12, die: 12, wed: 12, bad: 2, move: 2 }, o: ['die', 'bad', 'deb', 'out', 'hit', 'wed', 'move'],
+  k: { 1: ['die', 'bad', 'deb', 'out', 'hit', 'wed', 'move'], 2: ['die', 'bad', 'deb', 'out', 'hit', 'move'], 3: ['bad', 'hit'], 4: ['die', 'bad', 'out', 'hit', 'move'] },
+  sch: { pop: 60, v: [1, 4], y: 6, keep: 6 } }; // 유명한 졸업생의 논란으로 떨어지는 학교 명성: 인기 pop부터 v[0]~v[1], 한 해 y까지
+const NW_FAM = ['엄마', '아빠'].concat(LOSS_FAM, '멤버');
+function relPTier(s, id) {
+  const x = s.people[id]; if (x && !x.hidden) { if (NW_FAM.includes(x.rel) || x.aff >= NW.near) return 1; if (LOSS_NEWS.includes(x.rel)) return 2; }
+  return (wOn(s) && s.w.fl || []).includes(id) || typeof tcAlOn === 'function' && tcAlOn(s, id) ? 2 : 0;
+}
+// 그 일을 듣는 까닭 (가장 가까운 층 — 그 종류의 소식을 듣는 층만). o: { n 업계 활동, who [그 일을 겪은 사람], co 대표가 바뀐 회사, big 가장 큰 회사 }
+function relTier(s, k, o) {
+  const n = o.n, T = [...new Set((o.who || []).concat(n && n.pi || []))].map(id => relPTier(s, id)), ok = t => NW.k[t].includes(k), X = Object.entries(s.exCo || {});
+  if (T.includes(1) && ok(1)) return 1;
+  if ((T.includes(1) || T.includes(2) || n && (n.fol || n.rk)) && ok(2)) return 2;
+  if (o.co ? X.some(([c, e]) => c === o.co && e[0] === o.cn) /* 같은 자리에 새로 생긴 다른 회사는 아니다 */ : ok(3) && n && n.ag && X.some(([, e]) => e[0] === n.ag)) return 3;
+  return (o.big || n && n.pop >= NW.big) && ok(4) && everWorked(s) ? 4 : 0;
+}
+// 소식 하나를 담는다. o.t 층을 정해 부를 때 (0은 꼭 낸다) · o.top 한 해에 한 번을 넘어도 내는 큰 성공 (대상 · 첫 1위) · o.ln 글에 나오는 다른 이름 [[이름, 'p' · 'n', 번호]]
+function relNews(s, k, x, o) {
+  const t = o.t != null ? o.t : relTier(s, k, o); if (!t && o.t !== 0) return;
+  const n = o.n, who = o.who || [], P = who.map(id => { const r = wOn(s) && s.w.P[id] || s.people[id]; return r ? [srNm(r), 'p', id] : null; }).filter(Boolean);
+  const ln = (o.ln || []).concat(P, n ? [[n.n, 'n', n.id]] : []).filter((e, i, L) => e[0] && x.includes(e[0]) && L.findIndex(z => z[0] === e[0]) === i);
+  const w = [...new Set((n ? [n.id] : []).concat(who, n && n.pi || [], who.map(id => wOn(s) && s.w.P[id] && s.w.P[id].tm).filter(Boolean)))], e = { t, k, x, w }; if (ln.length) e.ln = ln; if (o.top) e.top = 1;
+  const Q = s.nwQ = s.nwQ || [], i = Q.findIndex(z => z.k === k && z.w[0] === w[0]); if (i < 0) Q.push(e); else if (e.top || !Q[i].top) Q[i] = e; // 같은 일을 더 자세히 적은 글이 이긴다 (큰 상 · 첫 1위는 그대로)
+}
+// 달 끝 (game.js tick): 층 → 종류 차례로 cap줄까지
+function relNewsOut(s) {
+  const Q = s.nwQ; delete s.nwQ; const H = (s.nwL || []).filter(e => s.t - e[2] < 12), had = new Set(); let c = 0;
+  //   업계를 떠난 활동의 이름은 그 사람의 카드로 (끝난 팀은 멤버 이름만)
+  const lk = z => { if (z[1] !== 'n' || npcBy(s, z[2])) return z; const T = wOn(s) && s.w.T[z[2]]; return T && T.pi.length === 1 ? [z[0], 'p', T.pi[0]] : null; };
+  if (Q) for (const e of Q.map((e, i) => [e, i]).sort((a, b) => a[0].t - b[0].t || NW.o.indexOf(a[0].k) - NW.o.indexOf(b[0].k) || a[1] - b[1]).map(z => z[0])) {
+    if (e.t && (c >= NW.cap || e.w.some(id => had.has(id)) || !e.top && H.some(h => h[1] === e.k && s.t - h[2] < NW.gap[e.k] && e.w.includes(h[0])))) continue;
+    addLog(s, e.x, 'news'); const ln = (e.ln || []).map(lk).filter(Boolean); if (ln.length) s.log[s.log.length - 1].ln = ln; c++; e.w.forEach(id => had.add(id)); if (e.w[0]) H.push([e.w[0], e.k, s.t]);
+  }
+  if (H.length) s.nwL = H; else delete s.nwL;
+}
+// 플레이어가 다니는 · 다닌 회사 (달마다): { 회사 열쇠: [이름, 나온 해 (다니는 동안 0)] }
+function nwCoM(s) {
+  const J = CAREER_IDS.filter(j => CO_AFF[j] && trackOn(s, j)), on = {}, t = trackOn(s, 'agency') && s.tracks.agency; if (!J.length && !(t && t.hire) && !s.exCo) return;
+  if (J.length) for (const x of coSlots()) { const [p, i] = x.k.split(':'), id = p === 'ag' ? i : null, c = { id, key: id || `${p}.${i}`, n: x.o.n, p }; if (J.some(j => CO_AFF[j](s.tracks[j], c))) on[x.k] = x.o.n; }
+  if (t && t.hire) { const k = wcoKeyOf(t.name); if (k) on[k] = t.name; }
+  const X = s.exCo = s.exCo || {}; for (const k in on) X[k] = [on[k], 0]; for (const k in X) if (!on[k] && !X[k][1]) X[k][1] = calY(s);
+}
+// 회사의 대표가 바뀌었다 (worldco.js wcoFill · lead.js ldIn): 새로 연 회사는 세운 사람과 함께 회사 소식으로 나온다
+function nwCeo(s, k, r) {
+  const sl = wcoSlot(k), c = s.w.C[k]; if (!sl || !c || c.y0 >= calY(s)) return;
+  relNews(s, 'move', `🏢 ${TIER_N[sl.t] || ''} ${CO_KIND_N[sl.kd] || '회사'} 「${sl.n}」의 새 대표로 ${josa(srNm(r), '이가')} 취임했다.`, { who: [r.id], co: k, cn: sl.n, big: sl.t === 3 });
+}
+// 유명한 졸업생의 큰 논란 → 나온 학교의 명성이 조금 떨어지고 학교 기록에 남는다. id 일을 낸 멤버 (모르면 팀에서 번호 난수로) · hard 팀을 떠날 만큼 큰일
+function nwSch(s, n, id, hard) {
+  const Z = NW.sch; if (!schOn(s) || !wOn(s) || !((n.pop || 0) >= Z.pop)) return; const L = n.pi || [], R = seedRnd(idSeed(`${s.w.id}:nws:${n.id}:${s.t}`)); if (id == null) id = L[Math.floor(R() * L.length)];
+  const r = s.w.P[id], hs = r && (s.people[id] && s.people[id].hs || r.hs), sc = hs && s.w.S[hs[0]], y = calY(s); if (!sc || sc.cls || y < hs[2] + 3 /* 졸업생만 */) return;
+  const b = sc.bf && sc.bf[0] === y ? sc.bf : [y, 0], v = Math.round(Math.min(Z.y - b[1], U.clamp(Z.v[0] + (n.pop - Z.pop) / 40 * 2 + (hard ? 1 : 0), Z.v[0], Z.v[1])) * 10) / 10; if (!(v > 0)) return;
+  const f0 = sc.fm; evFm(sc, -v); sc.bf = [y, Math.round((b[1] + v) * 10) / 10]; sc.bl = (sc.bl || []).concat([[y, id, NPC_F[n.f].n, Math.round((f0 - sc.fm) * 10) / 10]]).slice(-Z.keep);
+}
+function nwSchHTML(s, sc) { const L = srLast(s, sc.bl, e => e[1]); return L.length ? srSec('논란이 된 졸업생') + `<div class="pbn-list">${L.map(e => srPRow(s, e[1], `${e[0]}년 ${e[2]} · 학교 명성 −${e[3]}`)).join('')}</div>` : ''; }
+
+// ── 소식 속 이름을 누르면 그 사람의 카드가 결과 창 위에 뜬다 (닫으면 결과 창) ──
+// 글에서 이름만 단추로 (긴 이름부터 한 번씩)
+function nwLn(t, L) {
+  const P = [[t]];
+  for (const e of L.slice().sort((a, b) => b[0].length - a[0].length)) for (let i = 0; i < P.length; i++) {
+    const j = P[i][1] ? -1 : P[i][0].indexOf(e[0]); if (j < 0) continue;
+    P.splice(i, 1, [P[i][0].slice(0, j)], [e[0], e], [P[i][0].slice(j + e[0].length)]); break;
+  }
+  return P.map(([x, e]) => e ? `<button type="button" class="lk" data-nwl="${e[1]}:${U.esc(e[2])}">${U.esc(x)}</button>` : nl(x)).join('');
+}
+function nwCard() {
+  const s = S, St = UI.nwSt || [], c = St[St.length - 1]; if (!s || !c) return;
+  const n = c.k === 'n' && npcOn(s) && s.npc.L.find(z => z.id === c.id), H = { p: srPHTML, n: srNHTML, s: srSHTML, c: srCHTML, v: auShHTML, h: vnHTML }[c.k];
+  popOpen((St.length > 1 ? '<button type="button" class="btn sm ghost back-btn" data-srback>← 뒤로</button>' : '') + (c.k === 'n' && !n ? '<p class="empty">지금은 활동하지 않아요.</p>' : H(s, c.id)), 'pinfo-card nw-pop');
+  const e = document.getElementById('pop-card'); if (e) e.scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const q = e.target && e.target.closest ? e.target.closest('[data-nwl]') : null;
+  if (q && S) { const [k, id] = q.dataset.nwl.split(':'); e.preventDefault(); e.stopImmediatePropagation(); UI.srCt = 'c'; UI.nwSt = [{ k, id }]; nwCard(); return; }
+  const b = e.target && e.target.closest && e.target.closest('.nw-pop') ? e.target.closest('[data-srp],[data-srn],[data-srs],[data-srv],[data-srh],[data-src],[data-srback],[data-srct],[data-wao]') : null;
+  if (!b || !S) return;
+  const d = b.dataset; e.preventDefault(); e.stopImmediatePropagation();
+  if (d.wao) UI.waO = UI.waO === d.wao ? null : d.wao; else if (d.srct) UI.srCt = d.srct; else if (d.srback != null) UI.nwSt = (UI.nwSt || []).slice(0, -1);
+  else { UI.srCt = 'c'; UI.nwSt = (UI.nwSt || []).concat({ k: d.srp != null ? 'p' : d.srn != null ? 'n' : d.srs != null ? 's' : d.srv != null ? 'v' : d.srh != null ? 'h' : 'c', id: d.srp || d.srn || d.srs || d.srv || d.srh || d.src }).slice(-SR.st); }
+  nwCard();
+}, true);

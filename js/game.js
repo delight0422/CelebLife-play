@@ -1865,6 +1865,7 @@ function tick(s) {
   dormCheck(s);
   parEquipMonth(s);
   if (!s.army) { actAutoMonth(s); lifeAutoMonth(s); coMeetMonth(s); if (typeof ceoOfferMonth === 'function') ceoOfferMonth(s); if (typeof pfInvMaybe === 'function') pfInvMaybe(s); }
+  if (typeof relNewsOut === 'function') { try { nwCoM(s); relNewsOut(s); } catch (e) { console.warn('사람 소식을 건너뛴다', e); } } // v448: 그달 소식 가운데 큰 것 넷까지 (rel.js)
   try { guideMonth(s); } catch (e) { console.warn('진로 안내를 건너뛴다', e); } // v365: 졸업 · 오래 쉴 때 '취직' 창 (pickEvent가 이달 줄에서 꺼낸다)
   PULL_MID = false;
   pickEvent(s);
@@ -1970,11 +1971,11 @@ function peopleYear(s) {
     // 아이돌 그룹 멤버 · 연습생 동기는 30세 전에 대놓고 결혼하지 않는다. 몰래 결혼했다가 기사로 알려질 수는 있다
     if (!n.married && na >= 27 && !['연인', '배우자', '엄마', '아빠'].includes(n.rel) && U.chance(0.07)) {
       if (idolMate(n) && na < 30) {
-        if (U.chance(0.15)) { n.married = true; if (n.aff >= 20) addLog(s, `${n.rel === '멤버' ? '같은 그룹 멤버 ' : ''}${n.name}의 비밀 결혼이 기사로 알려졌다.`, 'news'); }
+        if (U.chance(0.15)) { n.married = true; relNews(s, 'wed', `${n.rel === '멤버' ? '같은 그룹 멤버 ' : ''}${n.name}의 비밀 결혼이 기사로 알려졌다.`, { who: [n.id] }); }
       } else {
         n.married = true;
-        if (['형제자매', '자녀'].includes(n.rel)) addLog(s, `${famCall(s, n)} ${n.name}의 결혼식에 참석했다.`, 'news');
-        else if (n.aff >= 45 && age(s) >= 19) addLog(s, `${n.name}에게서 청첩장이 왔다.`, 'news');
+        if (['형제자매', '자녀'].includes(n.rel)) relNews(s, 'wed', `${famCall(s, n)} ${n.name}의 결혼식에 참석했다.`, { who: [n.id] });
+        else if (age(s) >= 19) relNews(s, 'wed', `${n.name}에게서 청첩장이 왔다.`, { who: [n.id] }); // v448: 가까운 사람만 (rel.js relTier)
       }
     }
     homemakerFix(s, n);

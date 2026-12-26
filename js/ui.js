@@ -383,7 +383,7 @@ function noIc(x) { return String(x).replace(IC_RE, '$1'); }
 function deIc(root) { if (!root) return; root.querySelectorAll(IC_AT).forEach(e => { const n = [...e.childNodes].find(x => x.nodeType !== 3 || x.nodeValue.trim()); if (n && n.nodeType === 3 && IC_RE.test(n.nodeValue) && noIc(e.textContent).trim()) n.nodeValue = noIc(n.nodeValue); }); }
 function tsItemHTML(s, x, mo, noSub) {
   const hh = LOG_HTML.get(x), si = x.e ? songIdx(s, x) : -1;
-  return `<div class="ts-i${si !== -1 ? ' ts-song' : ''}"${si !== -1 ? ` data-song="${si}"` : ''}>${mo ? `<span class="ts-mo">${x.up ? '' : ymOfT(s, x.t).m + '월'}</span>` : ''}<span class="ts-x">${hh ? `<div class="ts-html">${hh}</div>` : nl(noIc(x.x))}${x.sub && !noSub ? `<span class="ts-sub">${nl(x.sub)}</span>` : ''}${x.lv ? liveBtnHTML(x.lv, '무대 보기') : ''}${x.pl ? plioBtnHTML(x.pl) : ''}</span></div>`;
+  return `<div class="ts-i${si !== -1 ? ' ts-song' : ''}"${si !== -1 ? ` data-song="${si}"` : ''}>${mo ? `<span class="ts-mo">${x.up ? '' : ymOfT(s, x.t).m + '월'}</span>` : ''}<span class="ts-x">${hh ? `<div class="ts-html">${hh}</div>` : x.ln ? nwLn(noIc(x.x), x.ln) : nl(noIc(x.x))}${x.sub && !noSub ? `<span class="ts-sub">${nl(x.sub)}</span>` : ''}${x.lv ? liveBtnHTML(x.lv, '무대 보기') : ''}${x.pl ? plioBtnHTML(x.pl) : ''}</span></div>`;
 }
 // 기록의 제목 (창 없이 처리된 사건의 제목). 예전 세이브의 창 준비 표시(알 수 없는 글자)는 빼고
 function logSp(x) { return x && x.sp && !(x.tk == null && /^[a-z0-9]{5,9}$/.test(x.sp)) ? x.sp : ''; }
@@ -1094,7 +1094,7 @@ function lifeLogHTML(s) {
   let h = '', lastA = -1;
   for (const it of items) {
     if (it.a !== lastA) { lastA = it.a; h += `<div class="log-y">${it.a}세</div>`; }
-    h += `<div class="log-i ${it.k}">${nl(it.x)}${it.lv ? `<div>${liveBtnHTML(it.lv, '무대 보기')}</div>` : ''}${it.pl && plioBtnHTML(it.pl) ? `<div>${plioBtnHTML(it.pl)}</div>` : ''}</div>`;
+    h += `<div class="log-i ${it.k}">${it.ln ? nwLn(it.x, it.ln) : nl(it.x)}${it.lv ? `<div>${liveBtnHTML(it.lv, '무대 보기')}</div>` : ''}${it.pl && plioBtnHTML(it.pl) ? `<div>${plioBtnHTML(it.pl)}</div>` : ''}</div>`;
   }
   return `<div class="log-tab">${h || '<div class="empty">아직 기록이 없다.</div>'}</div>`;
 }

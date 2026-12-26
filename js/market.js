@@ -145,7 +145,7 @@ function mktMonth(s) {
     if (!e.bp || x.r < e.bp) e.bp = x.r;
     e.wn = (e.wn || 0) + 1;
     //   v345: 업계 곡의 첫 1위는 소속 회사 평판에도 (worldco.js)
-    if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) { N[e.o].c1 = (N[e.o].c1 || 0) + 1; if (typeof wcoEv === 'function') wcoEv(s, N[e.o].ag, WCO.ev.c1, `음원 차트 첫 1위 — 「${e.n}」 (${N[e.o].n})`); } }
+    if (x.r === 1) { e.n1 = (e.n1 || 0) + 1; if (e.n1 === 1 && !e.m && N[e.o]) { N[e.o].c1 = (N[e.o].c1 || 0) + 1; if (N[e.o].c1 === 1) npcNews(s, N[e.o], 'hit', `「${e.n}」${josa(e.n, '으로').slice(e.n.length)} 첫 음원 차트 1위에 올랐다.`, false, null, 1); if (typeof wcoEv === 'function') wcoEv(s, N[e.o].ag, WCO.ev.c1, `음원 차트 첫 1위 — 「${e.n}」 (${N[e.o].n})`); } }
     //   v347: 업계 타이틀곡의 주간 순위 몫은 소속 기획사로 (발매 8주까지 — 내 회사 coChartMonth와 같게. worldco.js wcoChart)
     //   v381: 앨범 기록이 있는 곡은 순위 · 주 수 · 음원 몫을 그 앨범에 (수록곡도 — walbum.js waWk)
     if (e.vu) vuWk(s, e, x.r, W); // v398: 순위 · 음원 몫을 그 기수에 (vtunit.js)
@@ -156,7 +156,7 @@ function mktMonth(s) {
     if (g) { yr.D[g] = (yr.D[g] || 0) + Math.round(x.pw); if (!yr.M[g]) yr.M[g] = [e.a, e.m ? (g === 'me:player' ? 'solo' : { idol: 'idolg', band: 'band' }[e.j] || 'solo') : e.f]; }
   }
   mk.bw = W1;
-  waCoPay(s); waVzNews(s, N); waLostGo(s);
+  waCoPay(s); waLostGo(s);
   mktShows(s, mk, N);
   // 나온 지 한 주가 지났는데 지난주에 바닥을 못 넘은 곡은 뺀다 (다시 오르지 않는다 — 내 쪽 곡은 평가 중(8주)에는 둔다: 입소문 · 화제로 다시 오를 수 있다)
   //   v330: 빠지는 업계 타이틀곡은 그 가수의 대표곡 후보로 남긴다 (mktHits)
@@ -229,7 +229,7 @@ function mktAwards(s) {
     const ci = MKA.C.findIndex(z => z[0] === c.k);
     for (const k of c.w) {
       const n = N[k]; if (!n) continue;
-      n.aw = (n.aw || []).concat([[y, ci]]);
+      n.aw = (n.aw || []).concat([[y, ci]]); if (c.k === 'dae') npcNews(s, n, 'hit', `${josa(mktAwFull(ci), '을를')} 받았다.`, false, null, 1); // v448
       if (typeof AW_FAN !== 'undefined' && n.fans > 0) npcSetFans(n, n.fans * (1 + (AW_FAN[c.t] || 0.02)));
       if (wOn(s)) for (const pid of n.pi || []) { const r = s.w.P[pid]; if (r) r.aw2 = (r.aw2 || []).concat([[y, ci, n.n]]); }
       if (typeof wcoEv === 'function') wcoEv(s, n.ag, WCO.maw[c.k] || 1, `${mktAwFull(ci)} — ${n.n}`); // v345: 소속 회사 평판 (worldco.js)
@@ -273,8 +273,7 @@ function mktPhases(s, yr) {
       if (ph === n.ph) return;
       const was = n.ph;
       npcPhase(s, n, ph);
-      if (ph === 'fall' && (was === 'peak' || was === 'peak2' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
-      if (ph === 'peak2' && n.fl === 1) { n.fl = 2; npcNews(s, n, '제2의 전성기를 맞았다.'); }
+      if (ph === 'peak2' && n.fl === 1) n.fl = 2;
     });
   }
 }
@@ -515,8 +514,7 @@ function mktVOpen(s, v, N) {
     if (hit && typeof wcoEv === 'function') wcoEv(s, n.ag, big ? WCO.ev.vbig : WCO.ev.vhit, big ? `${mktVKn(v)} 「${v.n}」 대흥행 — ${n.n}` : null);
     mktVFw(n, y, v, c[1]);
     const T = `${mktVKn(v)} 「${v.n}」`;
-    if (c[1]) npcNews(s, n, hit ? `${T} 주연으로 큰 사랑을 받았다.` : `${T}에 주연으로 ${K.f === 'voice' ? '참여했다' : '출연했다'}.`, false, false);
-    else if (big || U.chance(0.3)) npcNews(s, n, big ? `${T}의 흥행으로 얼굴을 알렸다.` : `${T}에 ${K.f === 'voice' ? '참여했다' : '출연했다'}.`, false, false);
+    if (c[1] && hit) npcNews(s, n, 'hit', `${T} 주연으로 큰 사랑을 받았다.`);
   }
   const B = mktBreakout(s, K.f, sc, v.c.filter(c => !c[2]).map(c => [c[0], c[1]]), v.n, mktVKn(v));
   for (const n of B) { N[n.id] = n; mktVFw(n, y, v, v.c.some(c => c[0] === n.pi[0] && c[1])); }
@@ -545,7 +543,7 @@ function mktBreakout(s, f, sc, cast, title, kn, mine) {
     n.bo = [y, title]; n.hitT = s.t;
     if (mine) { n.kn = 1; n.fol = 1; }
     nm.add(n.n); out.push(n);
-    npcNews(s, n, `${kn} 「${title}」에서 눈도장을 찍고 정식으로 데뷔했다.`, !!mine, false);
+    npcNews(s, n, 'deb', `${kn} 「${title}」에서 눈도장을 찍고 정식으로 데뷔했다.`);
   }
   return out;
 }
@@ -1121,7 +1119,7 @@ function mktVAwards(s) {
   //   업계 수상자에게 적는다
   for (const sh of ['tv', 'film']) for (const c of out[sh]) for (const k of c.w) {
     const n = N[k], pid = n ? n.pi && n.pi[0] : k.slice(0, 2) === 'p:' ? k.slice(2) : null, r = pid && s.w.P[pid];
-    if (n) { n.aw = (n.aw || []).concat([[y, c.ci]]); if (MKW.pop[c.k]) n.pop = U.clamp((n.pop || 1) + MKW.pop[c.k], 1, 99); }
+    if (n) { if (c.k === 'dae') npcNews(s, n, 'hit', `${josa(mktAwFull(c.ci), '을를')} 받았다.`, false, null, 1); n.aw = (n.aw || []).concat([[y, c.ci]]); if (MKW.pop[c.k]) n.pop = U.clamp((n.pop || 1) + MKW.pop[c.k], 1, 99); }
     //   v345: 배우의 상은 소속 회사 평판에도 (worldco.js — 인기 오름폭만큼)
     if (n && MKW.pop[c.k] && typeof wcoEv === 'function') wcoEv(s, n.ag, MKW.pop[c.k] * WCO.aw, `${mktAwFull(c.ci)} — ${n.n}`);
     //   v346: 작품상은 그 작품을 맡은 제작사 평판에도
@@ -1247,15 +1245,13 @@ function mktEApply(s, e, sc, N) {
     if (!n.vy || n.vy[0] !== ay || p > n.vy[1]) n.vy = [ay, p, e.n];
     //   v342: 인기는 내 인기만큼의 기대보다 잘되면 오르고 못하면 내린다 (MC는 조금 더 — mktEPop)
     mktEPop(s, n, sc, i === 0);
-    if (hit) { n.hitT = s.t; n.hitN = e.n; /* v414: 옛 제자 소식 */ if (i === 0 || U.chance(0.3)) npcNews(s, n, `${e.bc} 「${e.n}」${i === 0 ? '의 진행으로' : '에서'} 화제가 됐다.`, false, true); }
+    if (hit) { n.hitT = s.t; n.hitN = e.n; /* v414: 옛 제자 소식 */ }
   });
 }
 function mktEEnd(s, mk, e, why, N) {
   const i = mk.E.indexOf(e);
   if (i < 0) return;
   mk.E.splice(i, 1);
-  const n = N && N[e.c[0]];
-  if (n && U.chance(0.5)) npcNews(s, n, `진행하던 ${e.bc} ${josa(`「${e.n}」`, '이가')} ${why === 'life' ? '막을 내렸다' : '폐지됐다'}.`, false, false);
 }
 function mktEFind(s, id) { const mk = s.w && s.w.mk; return id && mk && mk.E ? mk.E.find(e => e.id === id) || null : null; }
 // 한 달 (mktProdMonth가 부른다)
@@ -1290,7 +1286,6 @@ function mktEMonth(s, mk, N) {
     if (!e) break;
     //   처음 채울 때는 이미 방송 중이던 것으로 (최근 성적도 하나 — 인기 · 소식 없이)
     if (first) { if (e.m >= MKE.chk) e.sc = Math.round(mktEScore(s, e, N) * 10) / 10; }
-    else if (N[e.c[0]] && U.chance(0.5)) npcNews(s, N[e.c[0]], `${e.bc}의 새 예능 「${e.n}」 진행을 맡았다.`, false, false);
   }
 }
 // 내 제안에 쓸 실제 프로그램 (video.js genShow — 내가 이미 고정인 것은 빼고)
@@ -1359,6 +1354,7 @@ function mktEAwards(s) {
   for (const c of out.c) for (const k of c.w) {
     const n = npcBy(s, k), r = n && n.pi && s.w.P[n.pi[0]], D = MKE.A.find(a => a[0] === c.k);
     if (!n) continue;
+    if (c.k === 'dae') npcNews(s, n, 'hit', `${josa(mktAwFull(c.ci), '을를')} 받았다.`, false, null, 1);
     n.aw = (n.aw || []).concat([[y, c.ci]]); n.pop = U.clamp((n.pop || 1) + D[4], 1, 99);
     if (typeof wcoEv === 'function') wcoEv(s, n.ag, D[4] * WCO.aw, `${mktAwFull(c.ci)} — ${n.n}`); // v345: 소속 회사 평판 (worldco.js)
     if (r) r.aw2 = (r.aw2 || []).concat([[y, c.ci, '']]);
@@ -1456,8 +1452,7 @@ function mktWMonth(s, mk) {
       const ws = n.ws;
       if (!ws) {
         if (n.ph === 'rest' || !(first || U.chance((PV.wr[pvV(n, 'tm')] || [MKS.gap])[0]))) continue; // v397: 바로 연재 · 쉬며 준비
-        const x = mktWStart(s, n, L, first);
-        if (!first && U.chance(0.3)) npcNews(s, n, `${mktWPlatN(f, x.p)}에서 새 연재 ${josa(`「${x.n}」`, '을를')} 시작했다.`, false, false);
+        mktWStart(s, n, L, first);
         continue;
       }
       if (first) continue;
@@ -1477,12 +1472,11 @@ function mktWMonth(s, mk) {
         mktWPop(s, n, ws, r, true);
         //   v346: 소속 CP사의 평판 (플랫폼이 클수록 — worldco.js WCO.ev.w1)
         if (typeof wcoEv === 'function' && n.ag && n.ag !== '소속 없음') wcoEv(s, wcoKeyOf(n.ag), WCO.ev.w1[ws.p] || 0, `${mktWPlatN(f, ws.p)} 1위 — 「${ws.n}」 (${n.n})`);
-        npcNews(s, n, `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, false, true);
+        npcNews(s, n, 'hit', `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, true);
       } else if (ws.m % MKS.chk === 0) mktWPop(s, n, ws, r, false);
       if (ws.m >= ws.len) {
         n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0, ws.g]]).slice(-MKS.keep);
         delete n.ws;
-        if (U.chance(0.3)) npcNews(s, n, `${mktWPlatN(f, ws.p)} 연재작 ${josa(`「${ws.n}」`, '을를')} 완결했다.`, false, false);
       }
     }
   }
@@ -2137,8 +2131,7 @@ function mktBNpcPhase(s, L) {
     if (ph === n.ph) continue;
     const was = n.ph;
     npcPhase(s, n, ph);
-    if (ph === 'fall' && (was === 'peak' || was === 'peak2' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
-    if (ph === 'peak2' && n.fl === 1) { n.fl = 2; npcNews(s, n, '제2의 전성기를 맞았다.'); }
+    if (ph === 'peak2' && n.fl === 1) n.fl = 2;
   }
 }
 // 업계 버튜버 카드의 구독자 줄 (search.js srNHTML)
@@ -2199,8 +2192,7 @@ function mktPh2Run(s, L, y1Of) {
     if (ph === n.ph) continue;
     const was = n.ph;
     npcPhase(s, n, ph);
-    if (ph === 'fall' && (was === 'peak' || was === 'peak2' || was === 'mid')) npcNews(s, n, '예전만큼 이름이 들리지 않는다.');
-    if (ph === 'peak2' && n.fl === 1) { n.fl = 2; npcNews(s, n, '제2의 전성기를 맞았다.'); }
+    if (ph === 'peak2' && n.fl === 1) n.fl = 2;
   }
 }
 // 12월 (mktProdMonth — 연기대상 뒤): 배우 · 성우 · 웹툰 · 웹소설 작가

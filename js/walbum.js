@@ -374,9 +374,9 @@ function waRelease(s, n, cb) {
   n.anx = s.t + Math.max(r[0], u + (R.jd === 0 ? (n.aFlops >= 2 ? 2 : 1) : o.cl ? -2 : hit && R.jd === 2 ? -1 : 0));
   delete n.alb;
   cpRelW(s, n, A.sz, R.jd === 0 ? (n.aFlops >= 2 ? 2 : 1) : o.cl ? -2 : hit && R.jd === 2 ? -1 : 0); // v396: 계획표에 적는다 (실패하면 뒤 컴백을 미루고, 크게 흥행하면 당긴다)
-  // 소식 (관심 인물만 — npcNews)
+  // 소식 (v448: 데뷔 · 명반 · 큰 흥행만)
   const w = `${A.db ? '데뷔 ' : ''}${albSzName(A.sz)} 「${o.title}」`;
-  if (o.cl) npcNews(s, n, `${josa(w, '이가')} 명반으로 꼽혔다.`, true, true); else if (hit) npcNews(s, n, `${josa(w, '이가')} 크게 흥행했다.`, true, true); else npcNews(s, n, `${josa(w, '을를')} 냈다.`);
+  if (A.db) npcNews(s, n, 'deb', `${josa(w, '으로')} 데뷔했다.`); else if (o.cl) npcNews(s, n, 'hit', `${josa(w, '이가')} 명반으로 꼽혔다.`, true); else if (hit) npcNews(s, n, 'hit', `${josa(w, '이가')} 크게 흥행했다.`, true);
 }
 // ── 한 달 (npcMonth — 계약 · 멤버 일을 마친 뒤): 만들던 회사를 떠났으면 접고, 기획한 다음 달에 곡을 정하고, 쉬는 기간이 끝났으면 새로 기획한다
 function waMonth(s, n) {
@@ -389,7 +389,7 @@ function waMonth(s, n) {
   waPlan(s, n);
 }
 // 만들던 앨범을 접는다 (회사를 옮김 · 독립 · 오래 쉼). 아직 내지 않은 제작비는 나가지 않는다
-function waDrop(s, n, d) { const A = n.alb; if (!A) return; delete n.alb; n.anx = s.t + (d || 1); if (A.sg) npcNews(s, n, '만들던 앨범을 접었다.'); }
+function waDrop(s, n, d) { const A = n.alb; if (!A) return; delete n.alb; n.anx = s.t + (d || 1); }
 // 팀이 쉬는 달: 만들던 앨범이 한 달 밀린다
 function waHold(s, n) { const A = n.alb; if (!A) return; A.rel++; if (!A.sg) A.at++; A.dl = (A.dl || 0) + 1; if (A.dl >= WAL.hold) waDrop(s, n, 1); }
 // 멤버가 빠졌다: 연습 · 녹음 중이면 한두 달 밀린다
@@ -406,7 +406,7 @@ function waWk(s, N, e, r, W) {
   if (n && e.ag && waAg(s, n).k === e.ag) wcoChart(s, n, v);
 }
 // v382: 플레이어 회사가 놓친 곡 (g[7] — album.js stkBack의 ls)이 처음 차트에 들었다 (한 번만): 실제 가수 · 실제 순위 (그달 넷째 주까지의 최고)로 알린다 (company.js co_lost). 그 회사를 지금도 운영할 때만
-//   그달 네 주를 다 적은 뒤에 (waVzNews와 같은 때 — market.js mktMonth)
+//   그달 네 주를 다 적은 뒤에 (market.js mktMonth)
 let WA_LQ = [];
 function waLostGo(s) { const Q = WA_LQ; WA_LQ = []; for (const [n, D, i] of Q) if (D.s[i][7]) waLost(s, n, D, i); }
 //   v383: 플레이어가 다니는 회사의 A&R 팀이 놓친 곡도 (L.a — 그 직장에 지금도 다닐 때만, musicstaff.js anr_lost)
@@ -449,8 +449,6 @@ function waVz(s) {
     }
   }
 }
-// 역주행한 수록곡의 소식 (그달 순위까지 적은 뒤 — 관심 인물만)
-function waVzNews(s, N) { for (const e of s.w.mk.S) if (e.vb && !e.vn) { e.vn = 1; if (N[e.o]) npcNews(s, N[e.o], `${josa(`수록곡 「${e.n}」`, '이가')} 입소문을 타고 ${e.vb}위까지 올랐다.`, true, true); } }
 // 이번 앨범이 음악방송에서 1위를 했다 (market.js mktShows)
 function waWin(s, e, N) { const D = e.al && waRec(s, e.o, e.al, N); if (D) D.s1 = (D.s1 || 0) + 1; }
 // ── ⑥ 회사가 바뀔 때 (플레이어가 회사를 맡거나 레이블로 영입할 때 · 물러나거나 계약이 끝날 때 · 자녀에게 넘길 때): 앨범 목록 · 만들던 앨범 · 차트에 남은 곡이 이어진다
@@ -493,7 +491,7 @@ function waSongs(s, n, EL, M, key) {
     if (H && x.p && !H[1].bk) {
       const [b, e] = H, m = b.pa ? b.bx : 1, f = npcFans(n) * chartFanM(b), rc = chartReach(f, chartNow(s, e).tier), pub = w => b.pot * (rc + (1 - rc) * w);
       x.sp = Math.round(pub(b.vz ? CHART_WK.wq * b.q : b.wom || 0) * m); x.sd = Math.round(chartFandom(f, b.pure) * m); x.q = Math.round((b.q || 0) * 100) / 100;
-      if (b.vz) { x.vz = b.vz; x.vs = Math.max(0, Math.round(pub(b.wom || 0)) - x.sp); x.vb = b.best || 0; x.vn = 1; } // 역주행한 수록곡은 대중 청취의 완성도 배수가 풀린 그대로
+      if (b.vz) { x.vz = b.vz; x.vs = Math.max(0, Math.round(pub(b.wom || 0)) - x.sp); x.vb = b.best || 0; } // 역주행한 수록곡은 대중 청취의 완성도 배수가 풀린 그대로
       delete x.p;
     }
     if (H) x.pd = H[1].wk.length; // 이미 음원 몫을 받은 주 (waWk)

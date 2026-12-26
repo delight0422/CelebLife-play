@@ -186,7 +186,7 @@ function pfStudNews(s, t) {
     if (!x || x.alive === false || x.job !== '대학생' || pAge(s, x) < 22 || !U.chance(0.012)) continue;
     x.job = PF_DEPTS[t.dept].debut; x.fame = U.int(5, 30);
     t.rep = Math.min(100, t.rep + 3);
-    addLog(s, `제자 ${josa(x.name, '이가')} ${josa(x.job, '으로')} 데뷔했다! 학교에서도 축하 현수막을 걸었다.`, 'good');
+    relNews(s, 'deb', `제자 ${josa(x.name, '이가')} ${josa(x.job, '으로')} 데뷔했다! 학교에서도 축하 현수막을 걸었다.`, { t: 2, who: [x.id] });
   }
 }
 
