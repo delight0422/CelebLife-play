@@ -2828,7 +2828,7 @@ function debFanM(P) {
   P = (P || []).filter(p => p && p.tal);
   if (!P.length) return 1;
   const D = DEB_FM, av = k => P.reduce((a, p) => a + (p.tal[k] != null ? p.tal[k] : 50), 0) / P.length;
-  const kn = P.filter(p => p.prd && p.prd.ky != null).length, un = P.filter(p => p.prd && p.prd.ky == null).length;
+  const kn = P.filter(p => p.prd && p.prd.ky != null).length, un = P.filter(p => p.prd && p.prd.ky == null && p.prd.k !== 'art' && p.prd.k !== 'study').length; // v454: 알려지지 않은 그림 · 공부 영재는 업계가 모른다
   const yj = kn >= 2 ? D.yj[2] : kn ? D.yj[1] : un ? D.yj[0] : 1;
   return U.clamp(Math.pow(2, (av('looks') - D.lk[0]) / D.lk[1] + (av('star') - D.st[0]) / D.st[1]), D.lo, D.hi) * yj;
 }

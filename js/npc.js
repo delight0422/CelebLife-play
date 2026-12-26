@@ -1320,6 +1320,7 @@ function tpMakeP(s, r, o) {
   //   v303: 대회 상도 (school.js aw — 학교처럼 그대로)
   if (r.aw) x.aw = r.aw.slice();
   if (r.wp != null) x.wp = r.wp; // v446: 형편도 (장학금 · 진로)
+  if (r.prd) x.prd = Object.assign({}, r.prd); // v454: 영재 (prodigy.js)
   if (r.so == null) {
     // v298: 일본 · 미국 사람은 환생으로 보지 않는다 (외국 이름 — person.js soulMaybe)
     soulMaybe(s, x, r.m ? { mkt: r.m } : {});
@@ -1357,6 +1358,7 @@ function tpFromP(s, x, k, ag, am, pt) {
   for (const kk in x.sk || {}) r.sk[kk] = [Math.round(x.sk[kk].lv * 10) / 10, x.sk[kk].pot];
   if (x.hs) r.hs = x.hs.slice(); else delete r.hs;
   if (x.aw) r.aw = x.aw.slice(); else delete r.aw;
+  if (x.prd) r.prd = Object.assign({}, x.prd); // v454
   if (x.af) { r.af = x.af; delete x.af; } // v404: 방송으로 얻은 이름값 (audition.js)
   if (x.mkt && x.mkt !== 'kr') r.m = x.mkt; else if (!x.mkt && ((s.w && s.w.P[x.id]) || {}).m) r.m = s.w.P[x.id].m; /* v445 */ else delete r.m;
   if (pt) r.pt = pt; else delete r.pt;
@@ -1372,7 +1374,7 @@ function tpToW(s, r) {
   if (!r.ret) return wFromTp(s, r);
   const w0 = s.w && s.w.P[r.id], x = s.people[r.id];
   let w = w0;
-  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); }
+  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); if (r.prd) w0.prd = r.prd; }
   else w = wFromTp(s, r);
   w.ret = 1;
   if (x && x.alive !== false) tpReal(s, x, r);
@@ -2236,6 +2238,7 @@ function wFromTp(s, r) {
   if (r.pt) x.pt = r.pt;
   if (r.so) x.so = r.so;
   if (r.m) x.m = r.m;
+  if (r.prd) x.prd = r.prd; // v454
   //   v301: 고등학교 (school.js hs — 학교 · 학과 · 입학한 해 · 장학금 · 반)
   if (r.hs) x.hs = r.hs.slice();
   //   v303: 대회 상 (school.js aw)
@@ -2252,6 +2255,7 @@ function wSeen(s, x, sk) {
   if (!r.tr && x.trait) r.tr = x.trait;
   if (!r.tl && x.tal) r.tl = wTlW(s, x.tal);
   if (r.wp == null && x.wp != null) r.wp = x.wp; // v446
+  if (x.prd) r.prd = Object.assign({}, x.prd); // v454
   if (x.soul) r.so = x.soul;
   //   v301: 고등학교 (풀에서 진짜 사람이 될 때 가져간 것 — tpMakeP. 진짜 사람 쪽이 늘 같거나 새 값이다 — schHsAll)
   if (x.hs) r.hs = x.hs.slice();
@@ -2284,6 +2288,7 @@ function wApply(s, x, r) {
   if (r.hs) x.hs = r.hs.slice();
   //   v303: 대회 상도 (school.js aw)
   if (r.aw) x.aw = r.aw.slice();
+  if (r.prd) x.prd = Object.assign({}, r.prd); // v454
   if (ch) { delete x.amb; delete x.loy; drvOf(x); }
   wSeen(s, x);
   return x;

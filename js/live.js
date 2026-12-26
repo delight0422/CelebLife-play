@@ -553,9 +553,9 @@ function commTone(sc) { return sc >= 80 ? 'great' : sc >= 65 ? 'good' : sc >= 52
 function commParts(sp) {
   const R = liveRng(sp.seed), pk = a => a[Math.floor(R() * a.length)], P = CM_POST[sp.k] || CM_POST.ego;
   // v215: 제목 · 본문 짝(P.P)이 있는 종류(논란)는 짝으로 고른다. 예전 기록의 'meh'는 보통(mid)으로
-  const PP = P.P ? P.P[sp.tn] || P.P.mid : null, tn = PP ? (P.P[sp.tn] ? sp.tn : 'mid') : P.T[sp.tn] ? sp.tn : 'meh', fill = x => x.split('{t}').join(sp.t).split('{w}').join(sp.w || sp.t).split('{me}').join(sp.me);
+  const PP = P.P ? P.P[sp.tn] || P.P.mid : null, tn = PP ? (P.P[sp.tn] ? sp.tn : 'mid') : P.T[sp.tn] ? sp.tn : 'meh', fill = x => x.split('{t}').join(sp.t).split('{w}').join(sp.w || sp.t).split('{me}').join(sp.me).split('{b}').join(sp.b || '').split('{i}').join(sp.i || '');
   const used = {}, take = arr => { for (let i = 0; i < 12; i++) { const x = pk(arr); if (!used[x]) { used[x] = 1; return x; } } return null; };
-  const pr = PP ? pk(PP) : null, title = fill(pr ? pr[0] : pk(P.T[tn])), views = Math.round(300 + R() * 4000 * (tn === 'great' || tn === 'top' ? 6 : 1));
+  const pr = PP ? pk(PP) : null, title = fill(pr ? pr[0] : pk(P.T[tn])), views = Math.round(300 + R() * 4000 * (tn === 'great' || tn === 'top' || sp.k === 'prd' ? 6 : 1));
   // 댓글: 내 이름이 없으면 이름이 들어간 댓글은 뺀다
   const pool = P.C[tn].filter(x => sp.me || !x.includes('{me}')), C = [];
   // 활동 글 (v162): 예전 라이브온 댓글(그 활동 · 나에 대한 반응)을 앞에 넣는다

@@ -108,7 +108,7 @@ function pastPHTML(s, r, k, b) {
   const dy = pastDy(s, r.id, r.by, k, r.st === 2 && r.dy), T = pastT(s, b), H = [].concat(r.h || [], r.th || [], r.vh || [], r.ych || []), R = [];
   const past = srPastLines(s, r, T), a = Math.min(...H.map(e => e[0])), z = Math.max(...H.map(e => e[1] || e[0]));
   if (H.length) R.push(['활동 기간', a === z ? `${a}년` : `${a}~${z}년`]);
-  if (past.length) R.push(['마지막 일', past[0].replace(/^\d+~\d*년 /, '')]); else { const j = pastJob(r, b && b.T); if (j) R.push(['마지막 일', j]); }
+  const lw = srPastLines(s, r, T, 1)[0]; if (lw) R.push(['마지막 일', lw.replace(/^\d+~\d*년 /, '')]); else { const j = pastJob(r, b && b.T); if (j) R.push(['마지막 일', j]); }
   //   마지막 소속 (가장 늦게 끝난 일의 회사) · 대표작 (가장 많이 팔린 앨범)
   const HT = (r.h || []).map(e => [e[1] || 0, T(e[2])]).filter(e => e[1]), ag = HT.map(e => [e[0], e[1].ag]).concat((r.th || []).map(e => [e[1] || 0, e[2]]), (r.vh || []).map(e => [e[1] || 0, e[6] || (AG[e[2]] || {}).n])).filter(e => e[1]).sort((p, q) => q[0] - p[0])[0];
   if (ag) { const q = ['마지막 소속', ag[1]]; if (srCoLk(s, wcoKeyOf(ag[1]))) q.btn = srCoLk(s, wcoKeyOf(ag[1])); R.push(q); }

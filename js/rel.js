@@ -139,7 +139,7 @@ function lossMonth(s) {
     //   아이가 태어날 때까지 · 지원서를 보는 동안은 다음 달로 미룬다
     if (x.id === s.partner && (s.preg || ['preg_news', 'baby', 'oops_birth'].some(q => hasQ(s, q))) || hasQd(s, 'oops_birth', d => d.ex === x.id) || x.co && x.co.role === 'cand') { x.dm = lossAt(s) + 1; continue; }
     const k = lossKind(s, x, M), who = lossWho(s, x, M), fam = LOSS_FAM.includes(x.rel) ? 1 : 0, met = x.met && x.met !== '가족' ? `${x.metT != null ? `${s.birthYear + Math.floor(((s.birthMonth || 0) + x.metT) / 12)}년 · ` : ''}${x.met}` : '';
-    const lines = personDie(s, x, !!k), r = wOn(s) && s.w.P[x.id], past = r ? srPastLines(s, r)[0] : '';
+    const lines = personDie(s, x, !!k), r = wOn(s) && s.w.P[x.id], past = r ? srPastLines(s, r, undefined, 1)[0] : '';
     if (k) W.push({ k, id: x.id, fam, who, a: pAge(s, x), aff: x.aff, met, work: past || (/^(학생|대학생|아이|은퇴)$/.test(x.job || '') ? '' : x.job), lines });
   }
   W.sort((a, b) => (b.k === 'w') - (a.k === 'w') || b.aff - a.aff);
@@ -409,7 +409,7 @@ function relNews(s, k, x, o) {
   const t = o.t != null ? o.t : relTier(s, k, o); if (!t && o.t !== 0) return;
   const n = o.n, who = o.who || [], P = who.map(id => { const r = wOn(s) && s.w.P[id] || s.people[id]; return r ? [srNm(r), 'p', id] : null; }).filter(Boolean);
   const ln = (o.ln || []).concat(P, n ? [[n.n, 'n', n.id]] : []).filter((e, i, L) => e[0] && x.includes(e[0]) && L.findIndex(z => z[0] === e[0]) === i);
-  const w = [...new Set((n ? [n.id] : []).concat(who, n && n.pi || [], who.map(id => wOn(s) && s.w.P[id] && s.w.P[id].tm).filter(Boolean)))], e = { t, k, x, w }; if (ln.length) e.ln = ln; if (o.top) e.top = 1;
+  const w = [...new Set((n ? [n.id] : []).concat(who, n && n.pi || [], who.map(id => wOn(s) && s.w.P[id] && s.w.P[id].tm).filter(Boolean)))], e = { t, k, x, w }; if (ln.length) e.ln = ln; if (o.pl) e.pl = o.pl; /* v454: 와글 글 */ if (o.top) e.top = 1;
   const Q = s.nwQ = s.nwQ || [], i = Q.findIndex(z => z.k === k && z.w[0] === w[0]); if (i < 0) Q.push(e); else if (e.top || !Q[i].top) Q[i] = e; // 같은 일을 더 자세히 적은 글이 이긴다 (큰 상 · 첫 1위는 그대로)
 }
 // 달 끝 (game.js tick): 층 → 종류 차례로 cap줄까지
@@ -419,7 +419,7 @@ function relNewsOut(s) {
   const lk = z => { if (z[1] !== 'n' || npcBy(s, z[2])) return z; const T = wOn(s) && s.w.T[z[2]]; return T && T.pi.length === 1 ? [z[0], 'p', T.pi[0]] : null; };
   if (Q) for (const e of Q.map((e, i) => [e, i]).sort((a, b) => a[0].t - b[0].t || NW.o.indexOf(a[0].k) - NW.o.indexOf(b[0].k) || a[1] - b[1]).map(z => z[0])) {
     if (e.t && (c >= NW.cap || e.w.some(id => had.has(id)) || !e.top && H.some(h => h[1] === e.k && s.t - h[2] < NW.gap[e.k] && e.w.includes(h[0])))) continue;
-    addLog(s, e.x, 'news'); const ln = (e.ln || []).map(lk).filter(Boolean); if (ln.length) s.log[s.log.length - 1].ln = ln; c++; e.w.forEach(id => had.add(id)); if (e.w[0]) H.push([e.w[0], e.k, s.t]);
+    addLog(s, e.x, 'news'); const ln = (e.ln || []).map(lk).filter(Boolean); if (ln.length) s.log[s.log.length - 1].ln = ln; if (e.pl) s.log[s.log.length - 1].pl = e.pl; c++; e.w.forEach(id => had.add(id)); if (e.w[0]) H.push([e.w[0], e.k, s.t]);
   }
   if (H.length) s.nwL = H; else delete s.nwL;
 }
