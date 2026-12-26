@@ -711,7 +711,7 @@ E({
     return [
       { t: '정산을 올려 준다', h: `회사 몫 ${npcCtCut(n)}% → ${Math.max(10, npcCtCut(n) - R.pt)}%`, f: go(R.cut, { cut: 1 }) },
       { t: `${josa(LD_WANT[d.w], '을를')} 약속한다`, f: go(R.want, { pm: d.w }) },
-      { t: '말로 설득한다', h: `설득 ${lvi(me(s), 'pers')}`, f: go(R.say * coHHc(lv(me(s), 'pers'))) },
+      { t: '말로 설득한다', h: `화술 ${lvi(me(s), 'pers')}`, f: go(R.say * coHHc(lv(me(s), 'pers'))) },
     ];
   },
 });
@@ -1088,7 +1088,7 @@ const LD_SD = [
   ['팀장에서 내려오는 때', "두 해 이어 '매우 낮음' 평가를 받거나 입대할 때"],
   ['본부', '한국의 음악 기획사와 버츄얼 기획사는 중형이면 두 본부, 대형이면 세 본부로 나뉜다 (소형은 대표가 직접 맡는다). 본부마다 본부장과 마케팅 · A&R · 트레이닝 팀장이 한 명씩 있고, 소속 그룹도 본부에 나뉜다. 다른 본부의 팀장 자리가 비어도 후보가 된다 (같은 본부 사람이 조금 유리하다). 배우 소속사 · MCN · 영상 제작사 · 애니 제작사 · CP사는 중형부터 본부장이 한 명 있다'],
   ['본부장이 되는 법', '지금 회사에서 팀장으로 3년이 넘고 업무 평가가 75 이상이면 본부장 자리가 비었을 때 다른 팀장들과 겨룬다. 실력 · 다닌 햇수 · 사업 실력 · 업무 평가를 본다. 월급은 팀장의 1.3배다'],
-  ['본부장이 하는 일', '하던 일은 팀에 넘기고 본부를 운영한다 (일정의 직업 활동 칸 — 사업 · 설득 실력이 는다). 빈 팀장 자리에 누구를 올릴지 정하고, 팀원을 뽑을 때 반년에 한 번까지 지원자를 직접 본다. 회사의 설득도 본부장이 맡는다. 본부 가수의 전속 계약이 끝나기 석 달 앞에 재계약을 설득하고, 결과에 따라 올해 실적이 3 오르내린다. 가수가 바라는 활동은 정규 앨범 · 새 컨셉 · 쉬는 기간 · 개인 활동 가운데 하나다. 1월과 7월 본부 회의에서 같은 크기 회사의 본부들과 견준 성적으로 올해 실적과 성과급을 받고, 본부 가수의 활동 계획표를 정한다. 그 가수는 다음 앨범에서 팬이 더 는다. 회사 대표가 물러나면 대표 제의를 받을 수 있다. 두 해 이어 \'매우 낮음\' 평가를 받으면 팀장으로 내려온다'],
+  ['본부장이 하는 일', '하던 일은 팀에 넘기고 본부를 운영한다 (일정의 직업 활동 칸 — 사업 · 화술 실력이 는다). 빈 팀장 자리에 누구를 올릴지 정하고, 팀원을 뽑을 때 반년에 한 번까지 지원자를 직접 본다. 회사의 설득도 본부장이 맡는다. 본부 가수의 전속 계약이 끝나기 석 달 앞에 재계약을 설득하고, 결과에 따라 올해 실적이 3 오르내린다. 가수가 바라는 활동은 정규 앨범 · 새 컨셉 · 쉬는 기간 · 개인 활동 가운데 하나다. 1월과 7월 본부 회의에서 같은 크기 회사의 본부들과 견준 성적으로 올해 실적과 성과급을 받고, 본부 가수의 활동 계획표를 정한다. 그 가수는 다음 앨범에서 팬이 더 는다. 회사 대표가 물러나면 대표 제의를 받을 수 있다. 두 해 이어 \'매우 낮음\' 평가를 받으면 팀장으로 내려온다'],
   ['병역', '병역을 마치지 않은 남자는 회사 스태프 채용에 붙을 가능성이 0.7배다 (면제면 그대로)'],
 ].concat(RV_SD);
 
@@ -1105,7 +1105,7 @@ const LD_MKD = [['마케터의 업계 등급', '수습 · 주니어 · 마케터
 function ldHdWrap(kind) { // v407: 뒤에 읽는 파일의 직업 (헤드헌터)은 그 파일이 부른다
   const C = CAREERS[kind], O = Object.assign({}, C), on = t => t.hd && t.st === 'active' && (kind !== 'editor' && kind !== 'animator' || t.mode === 'emp');
   //   일정 칸 이름 (game.js actOf — 'A&R 업무' → '본부 운영')
-  const A = Object.assign({}, C.act), hd = () => { const t = typeof S !== 'undefined' && S && S.tracks && S.tracks[kind]; return !!t && on(t); }, H = { n: '본부 운영', ic: '🏛️', eff: [['사업 · 설득', '↑', 1], ['스트레스', '↑', 0]] };
+  const A = Object.assign({}, C.act), hd = () => { const t = typeof S !== 'undefined' && S && S.tracks && S.tracks[kind]; return !!t && on(t); }, H = { n: '본부 운영', ic: '🏛️', eff: [['사업 · 화술', '↑', 1], ['스트레스', '↑', 0]] };
   for (const f of ['n', 'ic', 'eff']) Object.defineProperty(C.act, f, { get: () => hd() ? H[f] : A[f], enumerable: true, configurable: true });
   C.monthly = (s, t) => { if (!on(t)) return O.monthly.call(C, s, t); t.months++; empMonth(s, kind, t); earn(s, t.sal, '월급', kind); ldHdMonth(s, kind, t); };
   C.status = (s, t) => on(t) ? `${t.agN} ${ldDvPre(s, kind, t)}본부장 · 업무 평가 ${Math.round(rvEv(t))} · 월급 ${fmtWon(t.sal)}` : O.status.call(C, s, t);
@@ -1193,10 +1193,10 @@ E({
     (t.hireCd = t.hireCd || {})[`hd:${d.f}`] = s.t + DV.cd;
   },
   text: (s, d) => { const x = dvHd(s, coT(s), d.f, d.id); return `「${coFName(coT(s), d.f)}」 ${d.n} 본부장 자리에 ${d.ids.length}명이 지원했다.${x ? `\n\n지금 본부장: ${x.name} (${dvHdLine(s, x)}). 새로 뽑으면 하던 팀으로 돌아간다.` : ''}`; },
-  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['past', '지난 일'], ['biz', '사업', 1], ['pers', '설득', 1], ['sal', '월급']]), '채용', coHw(s, d.f, `${d.n} 본부장 후보`, ['biz', 'pers'])); },
+  tbl(s, d) { return chPplTbl(s, this.ch(s, d), PPL_COLS.concat([['past', '지난 일'], ['biz', '사업', 1], ['pers', '화술', 1], ['sal', '월급']]), '채용', coHw(s, d.f, `${d.n} 본부장 후보`, ['biz', 'pers'])); },
   ch: (s, d) => d.ids.map(id => s.people[id]).filter(x => x && x.co).map(x => {
     const sal = Math.round(x.co.sal * DV.sal / 1e4) * 1e4, c = pplCells(s, x, null, ['biz', 'pers'], true); for (const k of ['biz', 'pers']) potPair(c, k, c[k][0], c[k][1], coStPot(x, k));
-    return { pid: x.id, row: Object.assign(c, { past: [d.past[x.id], d.past[x.id]], sal: [sal, fmtWon(sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: `${d.past[x.id]} · 사업 ${has(x, 'biz') ? lvi(x, 'biz') : '-'} · 설득 ${has(x, 'pers') ? lvi(x, 'pers') : '-'} · 월급 ${fmtWon(sal)}`, f: s => {
+    return { pid: x.id, row: Object.assign(c, { past: [d.past[x.id], d.past[x.id]], sal: [sal, fmtWon(sal)] }), t: `${x.name} (${gNn(x)} · ${pAge(s, x)}세)`, h: `${d.past[x.id]} · 사업 ${has(x, 'biz') ? lvi(x, 'biz') : '-'} · 화술 ${has(x, 'pers') ? lvi(x, 'pers') : '-'} · 월급 ${fmtWon(sal)}`, f: s => {
       const t = coT(s), D = dvBy(t, d.f, d.id); dvHireOff(s, d, D ? x.id : null); if (!D) return '';
       coWHired(s, x); delete x.co.old; Object.assign(x.co, { role: 'staff', since: s.t, f: d.f }); t.staff.push(x.id); dvHdSet(s, t, d.f, D, x); rvC(s, x); coTmSync(s, t, d.f);
       return `${D.n} 본부장으로 ${josa(x.name, '을를')} 뽑았다. 월급 ${fmtWon(x.co.sal)}.`;
@@ -1301,5 +1301,5 @@ const DV_SD = [
   ['본부', '중형 사옥부터 회사 창 본부 탭에서 만든다 (회사마다 여섯까지, 이름은 마음대로). 본부가 없으면 대표가 본부장 일을 한다. 그룹과 팀 사무실을 본부에 넣으면 그 본부의 팀이 그 본부 그룹을 맡는다. 본부에 그 팀이 없으면 본부 없는 팀이 맡는다. 인사팀은 회사 전체를 맡는다'],
   ['본부마다 하는 일', '마케팅 팀과 공연 기획 팀은 본부 그룹만 맡아 업무 과중도 따로 본다. A&R 팀이 남긴 곡은 본부 가수의 창고에 먼저 들어간다. 본부 사무실에 그 분야 트레이너가 있으면 본부 그룹은 그 트레이너에게 배운다. 연습생은 본부 없는 트레이너에게 배운다'],
   ['본부장', '스태프 가운데 한 명을 고르거나 업계에서 뽑는다 (대표 · 본부장 · 팀장 · 섭외 매니저를 해 본 사람과 경영인이 지원한다. 석 달에 한 번). 하던 팀에서 빠지고 (방 자리도 쓰지 않는다) 월급이 1.3배가 된다. 사업 실력과 하던 일의 실력이 높을수록 그 본부 팀들의 실력이 갈수록 크게 오른다 (100이면 12%)'],
-  ['설득', '본부장이 맡는다. 가수 재계약은 그 본부의 본부장이, 크리에이터 · 아티스트 영입과 재계약, 감독 · 배우 · 작화감독 섭외, 학교 제휴는 설득을 가장 잘하는 본부장이 나선다. 대표 (맡긴 회사는 CEO)의 설득이 더 높거나 본부장이 없으면 대표가 나선다. 본부장은 일하면서 사업 · 설득이 는다'],
+  ['설득하는 일', '본부장이 맡는다. 가수 재계약은 그 본부의 본부장이, 크리에이터 · 아티스트 영입과 재계약, 감독 · 배우 · 작화감독 섭외, 학교 제휴는 화술이 가장 높은 본부장이 나선다. 대표 (맡긴 회사는 CEO)의 화술이 더 높거나 본부장이 없으면 대표가 나선다. 본부장은 일하면서 사업 · 화술이 는다'],
 ];

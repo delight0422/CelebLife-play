@@ -133,6 +133,7 @@ function dropSkill(s, k) {
   // v248: 함께 배우는 특기(피아노 · 키보드)는 같이 그만둔다
   const ks = [k].concat(SKILL_TWIN[k] && has(p, SKILL_TWIN[k]) ? [SKILL_TWIN[k]] : []);
   for (const x of ks) skRemove(s, p, x);
+  if (k === 'pers') skDecline(s, k); // v458: 방송 일을 하는 동안 다시 생기지 않게
   addLog(s, `${ks.map(x => SKILLS[x].n).join(' · ')} 특기를 그만뒀다.`);
 }
 
@@ -230,6 +231,19 @@ function practice(s, p, k, base = 1, mult = 1) {
 }
 // 일하면서 특기를 쓴 것 (연습만큼은 아니지만 실력이 떨어지지 않게 된다)
 function useSkill(s, p, k, amt = 0.3) { if (has(p, k)) { p.sk[k].last = s.t; if (amt) practice(s, p, k, amt); } }
+// v458: 화술 — 예능을 배우거나 방송 일 (예능인 · 스트리머 · 버츄얼 아이돌 · 강사)을 하면 작게 함께 오른다: 예능 (강사는 교육)의 연습량 × PERS_W. 없던 사람은 1레벨로 생긴다
+//   사용자 (2026-12-26): "예능 트레이너가 트레이닝시킬 때 화술도 작게 같이 오르도록" · 방송 일을 하면서 · 방송 쪽 학교 · 대학 · 어린 시절 사건
+const PERS_W = 0.25;
+function persLearn(s, why) { if (!has(me(s), 'pers') && skAsk(s, 'pers')) addLog(s, `${why} 화술을 익히기 시작했다.${learnMe(s, 'pers')}`, 'career'); }
+function persWith(s, p, base, mult = 1, why) {
+  if (!p || !(base > 0)) return; if (!has(p, 'pers')) { if (p.id === s.me) persLearn(s, why || '사람들 앞에서 말하는 일을 하면서'); else learnSkill(s, p, 'pers'); }
+  practice(s, p, 'pers', base * PERS_W, mult);
+}
+// 세계 기록 (풀 · 세계 인물): n달. cls: 수업으로만 — 셋째 칸 1은 스스로 연습하지 않는다 (v426), 방송 일을 하면 지운다. n이 0이면 만들기만. 한계는 자기 번호의 난수로 (언제 배워도 같은 값)
+function persW(s, r, base, mult, p, n = 1, cls) {
+  if (!r.sk || !(base > 0)) return; let v = r.sk.pers; if (!v) { v = r.sk.pers = [1, npcSeeded(`${s.w && s.w.id}:ps:${r.id}`, () => Math.max(1, rollPot(p, 'pers')))]; if (cls) v.push(1); } else if (!cls && v[2]) v.length = 2;
+  for (let i = 0; i < n; i++) wGrow(s, v, 'pers', base * PERS_W, mult, p);
+}
 // 가르치기: 교육 특기가 는다
 function teach(s, p, base = 1) { return has(p, 'edu') ? practice(s, p, 'edu', base) : 0; }
 // 한 달마다: 오래 안 한 특기는 천천히 떨어진다 (가장 높았던 레벨의 절반 밑으로는 안 내려간다)

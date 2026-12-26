@@ -623,7 +623,9 @@ function schLesson(s, r, a, gw) { // gw: v412 그 반년의 빠르기 (stuev.js)
   if (!pr && r.qt != null) { const d = calY(s) * 12 + calM(s) - r.qt; n = U.clamp(d, 0, 6); if (d >= 6) delete r.qt; }
   if (!(n > 0)) return;
   const b = tpBase(tal) * n * SCH_LS.cl * tcDpM(s, sc, h[1]) * schDmM(s, r, sc) * (gw == null ? 1 : gw), up = (x, w) => { const v = r.sk[x], o = ttLm(s, sc, D.d, x, h[2]); wGrow(s, v, x, b * w, v[0] < o[1] ? o[0] : 1, p); };
-  if (k) up(k, ttQ(s, sc, h, k));
+  const v0 = r.sk.variety ? r.sk.variety[0] : 0; if (k) up(k, ttQ(s, sc, h, k));
+  //   v458: 예능 수업 (방송영상고 · 예술고)에서는 화술도 함께 (트레이너의 예능 수업과 같은 몫)
+  const vw = r.sk.variety ? ttOwnW(D.d, 'variety') : 0; if (vw && !ttOwnW(D.d, 'pers')) { const o = ttLm(s, sc, D.d, 'variety', h[2]), up1 = v0 < o[1]; if (up1 || !own('variety')) persW(s, r, b * vw * ttQ(s, sc, h, 'variety', vw < 1), up1 ? o[0] : 1, p, 1, 1); } // 스스로 연습하는 아이는 수업이 도와줄 수 있는 레벨까지만
   if (!TT.on) return;
   for (const x of ttKs(D.d)) {
     if (x === k || own(x)) continue; const w = ttShare(D.d, x); if (!w) continue;
@@ -1357,7 +1359,7 @@ function meSchLesson(s) {
   }
   if (nw.length) addLog(s, `🏫 ${sc.n} 수업에서 ${josa(nw.join(' · '), '을를')} 새로 배우기 시작했다.`, 'school');
 }
-function meSchLes1(s, p, sc, k, w) { const o = ttLm(s, sc, SCH_D[p.hs[1]].d, k, p.hs[2], 1); practice(s, p, k, SCH_LS.cl * tcDpM(s, sc, p.hs[1]) * schDmM(s, p, sc) * (w == null ? 1 : w), p.sk[k].lv < o[1] ? o[0] : 1); }
+function meSchLes1(s, p, sc, k, w) { const d = SCH_D[p.hs[1]].d, o = ttLm(s, sc, d, k, p.hs[2], 1), b = SCH_LS.cl * tcDpM(s, sc, p.hs[1]) * schDmM(s, p, sc) * (w == null ? 1 : w), m = p.sk[k].lv < o[1] ? o[0] : 1; practice(s, p, k, b, m); if (k === 'variety' && !ttOwnW(d, 'pers')) persWith(s, p, b, m, '예능 수업을 받으면서'); /* v458 */ }
 
 // ── 지원서 창 (panel_hsapp — 왼쪽 '🏫 고등학교 지원서') ──
 const SCH_TYO = ['mus', 'act', 'brd', 'ani', 'com', 'fl'];

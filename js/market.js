@@ -1606,6 +1606,7 @@ function mktBFill(s, y) {
 function mktBCrTrain(s, r, x) {
   const ks = new Set((YT_SK[r.yc[1]] || []).concat('variety', 'edit')), p = { tal: wTalR(s, r), by: r.by };
   for (const k of ks) if (r.sk && r.sk[k]) for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW, 1, p);
+  persW(s, r, CO_ST_GROW, 1, p, 12); // v458: 방송 일
   if (x && r.sk) wRealSk(s, x, r);
 }
 // 세계의 한 해 (npc.js wYear — 세계 번호 · 그해로 정한 난수 안, 자리 정리 wPosYear 뒤): 개인 크리에이터가 자라고 · 채널을 접고 · MCN을 옮기고, 빈 정원을 채운다
@@ -2096,6 +2097,7 @@ function mktBNpcTrain(s, n, r) {
     const a = x && x.sk && x.sk[k];
     if (a) { a.lv = Math.max(a.lv, v[0]); a.best = Math.max(a.best || 0, a.lv); a.pot = Math.max(a.pot || 0, a.lv); }
   }
+  persW(s, r, CO_ST_GROW, 1, p, months); if (x && x.sk) { const v = r.sk.pers, a = x.sk.pers; if (!a && x.tal) learnSkill(s, x, 'pers', v[0]); if (x.sk.pers) { const q = x.sk.pers; q.lv = Math.max(q.lv, v[0]); q.best = Math.max(q.best || 0, q.lv); q.pot = Math.max(q.pot || 0, v[1], q.lv); } } // v458
   n.sk = Math.round(U.clamp(tpLv(r, TP.sk.vt), 1, 100));
   return true;
 }

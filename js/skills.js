@@ -69,7 +69,8 @@ const SKILLS = {
   // 사업: 회사 대표가 쓴다 (회사 운영·영업). 집안 형편이 좋을수록 빨리 는다 (person.js bizRichF). 나중에 다른 직업에서도 쓸 수 있다
   biz: { n: '사업', cat: 'etc', ic: '💼', tal: { insight: 1, intel: 1, creative: 0.6, verbal: 0.3 }, p: '경영 공부', les: { n: '경영 아카데미', c: 40 } },
   // v385: 설득 — 사람을 설득해 데려오거나 남게 하는 실력 (본부장 · 대표. company.js coPers). 사용자: "전달력/통찰력에 영향을 강하게 받으며, 지능에 영향을, 유머감각에 약한 영향을 받음"
-  pers: { n: '설득', cat: 'etc', ic: '🗣️', tal: { verbal: 1, insight: 1, intel: 0.6, humor: 0.3 }, p: '협상 화술 연습', les: { n: '협상 실무 강좌', c: 30 } },
+  // v458: 이름을 '화술'로 (사용자: "특기 이름을 화술로 바꿀까" → "예능 영재+설득은 화술로 바꾸고"). 재능 · 쓰임은 그대로, 얻는 길은 person.js persWith
+  pers: { n: '화술', cat: 'etc', ic: '🗣️', tal: { verbal: 1, insight: 1, intel: 0.6, humor: 0.3 }, p: '화술 연습', les: { n: '화술 강좌', c: 30 } },
 };
 const SKILL_IDS = Object.keys(SKILLS);
 // 서로 비슷해서 하나를 알면 다른 하나를 절반에서 시작하는 특기

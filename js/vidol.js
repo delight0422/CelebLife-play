@@ -141,6 +141,7 @@ function viStart(s, agId, cut, months, carry) {
   //   v323: 내 기수는 세계에도 적는다 (다음 생에도 그 기수에 소속사 명단 사람을 넣지 않게 — npc.js vrMine)
   if (wOn(s)) { const M = s.w.vmy = s.w.vmy || {}; (M[agId] = M[agId] || []).push(gen); }
   const t = s.tracks.vidol = { st: 'prep', corp: agId, corpN: ag.n, cut, contract: months, months: 0, prepM: 0, need: U.int(VI_PREP[0], VI_PREP[1]), left: 3, gen, av: VI_AV[ag.tier], d3: false, tier: old.tier || 0, lives: old.lives || 0, songs: 0, subs: 0, peak: 0, carry, mates: [], seniors: [], seniorN: viSenN0(s, ag, gen), jp: ag.mkt === 'jp', sn: null, hist: old.hist || [] };
+  persLearn(s, '방송을 준비하면서'); // v458
   // 먼저 붙어서 기다리던 동기가 있을 수 있다
   for (let i = U.int(0, 2); i > 0; i--) viAddMate(s, t, true);
   return `${ag.n} ${gen}기 버츄얼 아이돌로 데뷔를 준비하게 됐다. (${yrs(months)} · 회사 몫 ${pctN(cut)})` + note + ` ${viMateLine(s, t)}`;
@@ -492,9 +493,9 @@ CAREERS.vidol = {
     // 데뷔 준비: 회사 트레이닝 (할 일에 따라 더 하는 특기가 다르다)
     // v297: 일정 칸마다 예능 · 노래가 함께 는다 (아이돌 연습생과 같은 회사 트레이닝 몫 — 할 일에 맞는 특기는 다 받고 다른 쪽은 0.6). 예전에는 할 일의 특기 하나를 혼자 연습하듯 1.1
     if (t.st === 'prep') {
-      if (n) { const mult = 1.45 + viAgOf(t).tier * 0.15, fk = task === 'sing' ? 'vocal' : 'variety'; for (let i = 0; i < n; i++) for (const k of VI_TR) if (has(p, k)) practice(s, p, k, (k === fk ? 1 : 0.6) * mult); if (task === 'stream' && has(p, 'game')) practice(s, p, 'game', 0.5 * n); addStress(s, n); }
+      if (n) { const mult = 1.45 + viAgOf(t).tier * 0.15, fk = task === 'sing' ? 'vocal' : 'variety'; for (let i = 0; i < n; i++) for (const k of VI_TR) if (has(p, k)) practice(s, p, k, (k === fk ? 1 : 0.6) * mult); persWith(s, p, (fk === 'variety' ? 1 : 0.6) * mult * n); /* v458 */ if (task === 'stream' && has(p, 'game')) practice(s, p, 'game', 0.5 * n); addStress(s, n); }
       // v297: 동기도 회사 트레이닝을 받고 혼자 남아 연습한다 (아이돌 동기와 같게). 매력(ap)은 는 실력만큼 오른다 (viMakeNpc — 특기 몫 × 0.8)
-      for (const x of viMates(s, t)) { const a = viNpcSk(x), own = 1 + mateSelfM(x) + MATE_GROW.co; for (const k of VI_TR) { matePot(x, k); mateGrow(s, x, k, own); } x.vi.ap += (viNpcSk(x) - a) * 0.8; }
+      for (const x of viMates(s, t)) { const a = viNpcSk(x), own = 1 + mateSelfM(x) + MATE_GROW.co; for (const k of VI_TR) { matePot(x, k); mateGrow(s, x, k, own); } persWith(s, x, own); /* v458 */ x.vi.ap += (viNpcSk(x) - a) * 0.8; }
       // 아바타는 석 달이면 되지만, 데뷔는 같은 기수 동기가 다 모이고 회사 트레이닝(t.need개월)을 마쳐야 한다 (v297 — 예전에는 다 모이면 바로. 예전 저장은 여기서 기간을 정한다)
       if (t.need == null) t.need = U.int(VI_PREP[0], VI_PREP[1]);
       t.left = Math.max(0, t.left - 1); t.prepM = (t.prepM || 0) + 1;
@@ -520,6 +521,7 @@ CAREERS.vidol = {
     if (task === 'collab') { practice(s, p, 'variety', 0.9 * n); rate = 0.75; viCollab(s, t, n); }
     else if (task === 'sing') { if (has(p, 'vocal')) practice(s, p, 'vocal', 1.2 * n * pr); else addLog(s, '노래를 연습하다 보니 노래하는 법이 몸에 붙었다.' + learnMe(s, 'vocal'), 'career'); rate = 0.6; }
     else { practice(s, p, ks[0], 1.1 * n * pr); if (ks[1] !== ks[0]) practice(s, p, ks[1], 0.5 * n * pr); }
+    if (task !== 'sing') persWith(s, p, task === 'collab' ? 0.9 * n : ytPersW(ks) * n * pr); // v458
     addStress(s, 2 * n);
     const tg = viTarget(viAppeal(s, t), t.jp);
     if (t.subs < tg) t.subs += Math.round((tg - t.subs) * U.fl(0.02, 0.06) * Math.min(2, n) * rate + U.int(3, 20));

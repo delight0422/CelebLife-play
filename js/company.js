@@ -960,8 +960,8 @@ function coPersWho(s, f, key) {
   return { x: b, lv: bl, me: !!b && b.id === s.me };
 }
 function coPers(s, f, key) { return coHHc(coPersWho(s, f, key).lv); }
-// 화면 줄 (나선 사람과 그 사람의 설득): '제1본부 본부장 ○○ · 설득 68' · 대표가 나서면 '대표 ○○ · 설득 30'
-function coPersTxt(s, f, key) { const w = coPersWho(s, f, key); return w.x ? `${w.hd ? `${(dvBy(coT(s), f || coMainF(coT(s)), w.x.co.hdv) || { n: '' }).n} 본부장`.trim() : w.me && !coT(s).hire ? '대표' : 'CEO'} ${w.x.name} · 설득 ${lvi(w.x, 'pers')}` : ''; }
+// 화면 줄 (나선 사람과 그 사람의 화술): '제1본부 본부장 ○○ · 화술 68' · 대표가 나서면 '대표 ○○ · 화술 30'
+function coPersTxt(s, f, key) { const w = coPersWho(s, f, key); return w.x ? `${w.hd ? `${(dvBy(coT(s), f || coMainF(coT(s)), w.x.co.hdv) || { n: '' }).n} 본부장`.trim() : w.me && !coT(s).hire ? '대표' : 'CEO'} ${w.x.name} · 화술 ${lvi(w.x, 'pers')}` : ''; }
 // 플레이어가 직접 설득에 나섰으면 조금 는다 (실제로 제안한 것만 — 성공 한 건 0.5 · 거절 한 건 0.25, 다섯 건까지)
 function coPersUse(s, f, yes, no = 0, key) { const w = coPersWho(s, f, key), n = Math.min(5, yes + no); if (!(n > 0 && w.me)) return; if (!has(me(s), 'pers')) addLog(s, '직접 설득에 나서다 보니 사람을 설득하는 요령이 생겼다.' + learnMe(s, 'pers'), 'career'); else useSkill(s, me(s), 'pers', n * (0.25 + 0.25 * yes / (yes + no))); } // v395: 본부가 없는 회사는 대표가 설득한다 — 처음 나서면 배운다
 // ───── 마케터 (v203): 모든 회사에 '마케터' 자리 (앞으로 만들 회사도 넣는다) ─────
@@ -1560,7 +1560,7 @@ function coStaffLine0(x, L) {
   const j = x.co.job;
   //   v386: 공개 오디션이 있는 회사의 캐스팅 디렉터는 스카우트 + 심사 특기 가장 높은 둘 (담당 분야는 직원 탭 고르는 칸 · 방 창 사람 줄 끝)
   if (j === 'cast' && coFdKs(x.co.f)) return [`스카우트 ${L('scout')}`].concat((x.co.f === 'vidol' ? coFdKs('vidol').filter(Boolean) : CO_TR_FIELDS.filter(k => !['game', 'acting'].includes(k))).filter(k => has(x, k)).sort((a, b) => lv(x, b) - lv(x, a)).slice(0, 2).map(k => `${SKILLS[k].n} ${L(k)}`)).join(' · ');
-  return (j === 'hf' ? `스카우트 ${L('scout')} · 설득 ${L('pers')}` : j === 'live' ? `연출 ${L('direct')} · 사업 ${L('biz')}` : j === 'trainer' ? `${SKILLS[teachSk(x.co.k)].n} ${L(teachSk(x.co.k))} · 교육 ${L('edu')}${has(x, 'scout') ? ` · 스카우트 ${L('scout')}` : ''}` : j === 'tmgr' ? `스카우트 ${L('scout')}${(k => k ? ` · ${SKILLS[k].n} ${L(k)}` : '')(cuCore(x))}` : j === 'edit' ? `편집 ${L('edit')}` : j === 'mkt' ? `사업 ${L('biz')}${has(x, 'study') ? ` · 학업 ${L('study')}` : ''}` : j === 'mfind' || (j === 'cast' && coHHKs(x.co.f).length > 1) ? coJobKs('cast', null, x.co.f).filter(k => has(x, k)).map(k => `${SKILLS[k].n} ${L(k)}`).join(' · ') : j === 'pd' ? `스카우트 ${L('scout')} · 작문 ${L('script')} · 연출 ${L('direct')}${has(x, 'art') ? ` · 그림 ${L('art')}` : ''}` : j === 'anr' ? `스카우트 ${L('scout')} · 작곡 ${L('compose')}` : j === 'prod' ? `작곡 ${L('compose')} · 스카우트 ${L('scout')}${has(x, 'lyric') ? ` · 작사 ${L('lyric')}` : ''} · 잘하는 컨셉 ${coTopCm(x)}` : `스카우트 ${L('scout')}`);
+  return (j === 'hf' ? `스카우트 ${L('scout')} · 화술 ${L('pers')}` : j === 'live' ? `연출 ${L('direct')} · 사업 ${L('biz')}` : j === 'trainer' ? `${SKILLS[teachSk(x.co.k)].n} ${L(teachSk(x.co.k))} · 교육 ${L('edu')}${has(x, 'scout') ? ` · 스카우트 ${L('scout')}` : ''}` : j === 'tmgr' ? `스카우트 ${L('scout')}${(k => k ? ` · ${SKILLS[k].n} ${L(k)}` : '')(cuCore(x))}` : j === 'edit' ? `편집 ${L('edit')}` : j === 'mkt' ? `사업 ${L('biz')}${has(x, 'study') ? ` · 학업 ${L('study')}` : ''}` : j === 'mfind' || (j === 'cast' && coHHKs(x.co.f).length > 1) ? coJobKs('cast', null, x.co.f).filter(k => has(x, k)).map(k => `${SKILLS[k].n} ${L(k)}`).join(' · ') : j === 'pd' ? `스카우트 ${L('scout')} · 작문 ${L('script')} · 연출 ${L('direct')}${has(x, 'art') ? ` · 그림 ${L('art')}` : ''}` : j === 'anr' ? `스카우트 ${L('scout')} · 작곡 ${L('compose')}` : j === 'prod' ? `작곡 ${L('compose')} · 스카우트 ${L('scout')}${has(x, 'lyric') ? ` · 작사 ${L('lyric')}` : ''} · 잘하는 컨셉 ${coTopCm(x)}` : `스카우트 ${L('scout')}`);
 }
 // ───── 직원의 성장 (v195) ─────
 // 직원이 더 클 여지: 20대 후반이면 18쯤, 30대 13, 40대 초중반 8, 그 위로 4 (사람마다 다르다). 뽑을 때 정한다 (예전 직원은 coFix에서 한 번)
@@ -1978,7 +1978,7 @@ function coTrainMonth(s, t, teach) {
       if (C) base *= 1 + (0.1 + ceoLv(s, C) / 250) * ceoW(s, C, 'rookie');
       // v241: 자기가 있는 방의 특기는 그 방 등급만큼, 다른 특기는 사옥 안 그 특기 방의 절반만큼 빨라진다 (coTrainM)
       if (Q) base *= cuAmt(Q, Qn, k);
-      practice(s, x, k, base, coTrainM(s, t, k, fx, x));
+      practice(s, x, k, base, coTrainM(s, t, k, fx, x)); if (k === 'variety' && (coTrainer(s, k, fx) || teach && !C && has(p, k))) persWith(s, x, base, coTrainM(s, t, k, fx, x)); // v458: 예능 수업
     }
     // 데뷔를 오래 기다린 연습생은 나이가 차면 떠난다
     // v196: 바로 떠나지 않고 먼저 그만둘까 고민한다 (x.co.worry). 내가 직접 운영하는 회사면 요약 창 '⚠️ 경고' 칸에 남기고 진행을 멈춘다
@@ -2000,7 +2000,7 @@ function coTrainMonth(s, t, teach) {
     if (q.ids.length < 2) { t.squads = t.squads.filter(x => x !== q); addLog(s, `데뷔조 「${q.name}」에 남은 사람이 없어 데뷔조를 풀었다.`, 'career', coFOfKind(q.kind)); continue; }
     q.tw = Math.min(CO_SQ_MAX, (q.tw || 0) + 2.2);
     if (q.tw >= 30 && !q.told) { q.told = 1; queueEv(s, 'co_sq_ready', 0, { kind: q.kind }, true); }
-    for (const id of q.ids) { const x = s.people[id], k = q.kind === 'band' ? x.co.part : q.kind === 'vt' ? 'variety' : 'dance'; if (has(x, k)) practice(s, x, k, 1, coTrainM(s, t, k, coFOfKind(q.kind), x)); }
+    for (const id of q.ids) { const x = s.people[id], k = q.kind === 'band' ? x.co.part : q.kind === 'vt' ? 'variety' : 'dance'; if (has(x, k)) practice(s, x, k, 1, coTrainM(s, t, k, coFOfKind(q.kind), x)); if (k === 'variety' && has(x, k) && coTrainer(s, k, coFOfKind(q.kind))) persWith(s, x, 1, coTrainM(s, t, k, coFOfKind(q.kind), x)); /* v458 */ }
   }
   // v195: 직원은 일하면서 무난하게 는다 (예전엔 트레이너의 교육 · 편집자의 편집만 아주 조금)
   coStaffGrow(s, t);
@@ -3347,7 +3347,7 @@ function coGroupMonth(s, t, g, sales) {
   qFront(s, ['co_res']);
   if (g.proj) { if (coP(s, g.members).length < 2 || (g.debuted && g.promo <= 0 && !g.cbQ && !(g.rel > s.t))) { coProjEnd(s, t, g); return; } }
   // v210: 아이돌 · 밴드 멤버(데뷔조 포함)도 그 특기 트레이너가 있으면 없던 특기를 배운다 (달마다 20%, 버츄얼 기수와 같다)
-  else for (const x of coP(s, g.members)) { coLearnMissing(s, x, coGF(g), 0.2); for (const k of coSkillsOf(x)) practice(s, x, k, (cpOff(s, g) === 'pr' ? CBP.off.pr : 1) * /* v396: 쉬는 반기의 연습 */ (k === 'variety' ? 0.4 : 0.9) * (1 + coTeachLv(s, t, k, coGF(g), g) / 80), coTrainM(s, t, k, coGF(g), g)); } // v241: 그룹이 있는 방의 특기 · 같은 방 트레이너
+  else for (const x of coP(s, g.members)) { coLearnMissing(s, x, coGF(g), 0.2); for (const k of coSkillsOf(x)) practice(s, x, k, (cpOff(s, g) === 'pr' ? CBP.off.pr : 1) * /* v396: 쉬는 반기의 연습 */ (k === 'variety' ? 0.4 : 0.9) * (1 + coTeachLv(s, t, k, coGF(g), g) / 80), coTrainM(s, t, k, coGF(g), g)); if (has(x, 'variety') && coTrainer(s, 'variety', coGF(g))) persWith(s, x, (cpOff(s, g) === 'pr' ? CBP.off.pr : 1) * 0.4 * (1 + coTeachLv(s, t, 'variety', coGF(g), g) / 80), coTrainM(s, t, 'variety', coGF(g), g)); /* v458 */ } // v241: 그룹이 있는 방의 특기 · 같은 방 트레이너
   if (coProjHas(t, g) && !g.cbQ && g.nextCb <= 1) { g.nextCb = 2; g.cbRd = 0; }
   // 전담 프로듀서가 기획한 지 한 달: 곡을 고른다 (v155)
   if (g.alb && g.alb.auto && g.alb.auto <= s.t) dlRun(() => ledWrap(s, ledGT(g), '전담 프로듀서 곡 선정', () => coProdPick(s, g)));
@@ -3569,6 +3569,7 @@ function coVGenMonth(s, t, g, sales) {
     //   예전엔 연습생만 배워서, 연습생 기간이 짧은 버츄얼 아이돌은 특기가 빈 채로 데뷔해 그대로였다
     coLearnMissing(s, x, 'vidol', 0.2, k => k === 'game' ? 0.06 : 0);
     for (const k of coSkillsOf(x)) practice(s, x, k, (k === 'variety' ? 1.5 : 0.8) * (1 + coTeachLv(s, t, k, 'vidol', g) / 80) * (off === 'pr' ? CBP.off.pr : 1), coTrainM(s, t, k, 'vidol', g));
+    if (has(x, 'variety')) persWith(s, x, 1.5 * (1 + coTeachLv(s, t, 'variety', 'vidol', g) / 80) * (off === 'pr' ? CBP.off.pr : 1), coTrainM(s, t, 'variety', 'vidol', g)); // v458: 방송 일
     const c = x.co, tg = viTarget(coVAppeal(s, t, x), false) / sat, before = c.subs || 0;
     // v241: 그룹 대기실에 있는 기수는 덜 지쳐서, 구독자가 빠질 때 덜 빠진다
     c.subs = before < tg ? before + Math.round((tg - before) * U.fl(0.02, 0.06) * 1.6 + U.int(3, 20)) : Math.round(before * cpYtD(off === 'yt', U.fl(1 - 0.01 * (coWaitOn(t, g) ? CO_WAIT_M : 1), 1))); if (off === 'yt') c.subs = Math.min(Math.max(c.subs, vuCap()), c.subs + cpYtF(before, 1));
@@ -4092,7 +4093,7 @@ const CO_SD = [
   ['인사팀', '캐스팅 디렉터가 일한다. CEO 후보도 인사팀이 찾아 수수료가 없다'],
   ['캐스팅 디렉터', `스카우트로 일한다. 오디션 지원자 · 영입 후보 · 감독 · 배우 후보를 보는 눈이 되고, 숨은 원석과 유망한 크리에이터를 찾는다. 사람을 보는 눈은 스카우트 ${Math.round(SCOUT_W * 100)}% · 그 분야 특기 ${Math.round((1 - SCOUT_W) * 100)}%, 곡과 대본을 보는 눈은 스카우트 ${Math.round(EAR_W * 100)}% · 그 특기 ${Math.round((1 - EAR_W) * 100)}%다. 여러 명이면 가장 잘 보는 사람 100%에 나머지가 5%씩 더한다 (팀이 둘 이상이고 회의실이 있으면 1.1배 · 100까지). 디렉터가 많을수록 공개 오디션에 지원자가 더 온다 (두 명 1.14 · 세 명 1.22 · 네 명 1.27 · 다섯 명 1.3배쯤). 없으면 그 일을 플레이어의 눈으로만 보고, 플레이어가 더 잘 보면 플레이어가 본다`],
   ['심사 분야', `공개 오디션이 있는 회사의 캐스팅 디렉터는 한 사람마다 담당 분야를 하나 정한다 (전체 · 보컬 · 랩 · 댄스 · 예능 · 악기, 버츄얼은 전체 · 예능 · 보컬 · 게임 · 연기 · 댄스). 1차에서 지원자마다 가장 높은 특기를 보고 그 분야 담당이 먼저 맡고, 다음은 '전체' 담당, 그다음 나머지가 맡는다. 담당 분야를 볼 때는 그 사람의 눈이 ${CO_CAST.fd}배다 (100까지). 오디션 지원자 표의 '심사' 칸이 그 지원자를 본 사람이고, 범위 · 잠재력 · 스타성은 그 사람의 눈으로 보인다. CEO가 맡은 회사는 디렉터마다 가장 높은 심사 특기로 정한다`],
-  ['설득의 효과', '높을수록 가파르게 커진다. 멤버 재계약은 최대 +15%p, 크리에이터 영입은 최대 +35%p · 재계약은 최대 +28%p, 아티스트 재계약은 최대 +10%p. 지금 우리보다 큰 MCN에 있는 크리에이터는 접촉이 어려워 잘 받아들이지 않고, 설득이 높을수록 덜하다'],
+  ['화술의 효과', '높을수록 가파르게 커진다. 멤버 재계약은 최대 +15%p, 크리에이터 영입은 최대 +35%p · 재계약은 최대 +28%p, 아티스트 재계약은 최대 +10%p. 지금 우리보다 큰 MCN에 있는 크리에이터는 접촉이 어려워 잘 받아들이지 않고, 화술이 높을수록 덜하다'],
   ['여러 명 직업', '캐스팅 디렉터 · 마케터 · A&R · 기획 PD · 공연 기획자 · 트레이너 · 사내 프로듀서 · 편집자는 앉을 방 빈자리만큼 둔다. 채용 창에서 한 명을 뽑아도 지원자와 빈자리가 남아 있으면 이어서 뽑고, 창을 닫으면 나머지는 돌아간다. 방이 꽉 찼을 때 뽑으면 같은 팀 가운데 한 명을 골라 내보낸다. 자동 오디션이 켜진 회사는 1차가 넘치면 석 달마다 캐스팅 디렉터 뽑기 창이 뜬다'],
   ['팀', '캐스팅 디렉터는 인사팀 · 마케터는 마케팅 팀 · A&R은 A&R 팀 · 기획 PD는 기획 팀 · 공연 기획자는 공연 기획 팀 · 트레이너는 트레이닝 팀. 사내 프로듀서 · 편집자는 팀 없이 혼자 일한다 (개인 활동)'],
   ['1사무실 1팀', '사무실 하나가 팀 하나다. 같은 일을 하는 사무실을 둘 이상 들이면 먼저 들인 사무실부터 1팀 · 2팀이 되고, 팀장 · 팀 실력 · 업무 과중 · 회의실 효과를 팀마다 따로 셈한다. 스태프를 다른 사무실로 옮기면 그 팀으로 옮긴 것이다. 로비에 임시로 앉은 사람은 1팀에 들어간다. 마케팅 팀 · 공연 기획 팀은 그룹과 작품을 나눠 맡고, A&R 팀 · 트레이닝 팀 · 인사팀은 회사 전체 일을 한다'],

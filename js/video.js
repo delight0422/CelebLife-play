@@ -607,6 +607,7 @@ function startVariety(s, o = {}) {
   const old = s.tracks.variety;
   s.tracks.variety = Object.assign({ st: 'active', months: 0, pastM: (old.pastM || 0) + (old.months || 0), tier: old.tier || 0, pts: old.pts || 0, shows: [], gong: null, gongM: 0, yearBest: 0, rookie: old.rookie, sn: old.sn, hist: old.hist || [] }, o);
   if (!old.months && !(old.hist || []).length) milestone(s, `${age(s)}세에 예능인의 길에 들어섰다.`);
+  persLearn(s, '예능에 나가면서'); // v458
 }
 // 들어온 예능: fixed 고정·게스트, 형식(요즘 예능 유행과 맞으면 잘 나온다), 출연료, 재밌게 나올 가능성
 //   v338: 지금 방송 중인 실제 프로그램에서 (market.js mktEOffer — 제목 · 방송사 · 형식 그대로, eid). 판이 꺼져 있으면 예전대로 지어낸다. no: 빼고 고를 프로그램들
@@ -624,7 +625,7 @@ function doShow(s, sh) {
   const t = trackOn(s, 'variety') ? s.tracks.variety : null, tier = t ? t.tier : 0, p = me(s);
   const good = U.chance(sh.p), big = bigRoll(good, sh.p);
   const gain = Math.round((good ? Math.pow(10, 3 + VAR_POW[tier] * 0.4) * U.fl(1, 3) * (big > 0 ? 3 : 1) : Math.pow(10, 2 + VAR_POW[tier] * 0.3)) * popSpeed(s) * myRoom(s, 'kr'));
-  if (has(p, 'variety')) practice(s, p, 'variety', 2);
+  if (has(p, 'variety')) { practice(s, p, 'variety', 2); persWith(s, p, 2); /* v458 */ }
   if (t) {
     if (sh.fixed) {
       const x = { title: sh.title, bc: sh.bc, genre: sh.genre, fee: sh.fee, reach: Math.round(gain / 20), life: U.int(12, 48), m: 0 };
@@ -720,7 +721,7 @@ CAREERS.variety = {
     // 등급은 방송 결과창에서 오른다 (varTierUp, doShow)
     if (calM(s) === 11) varAwards(s, t);
     const n = slotsOn(s, 'c_variety'), p = me(s);
-    if (n) { practice(s, p, 'variety', 1.2 * n); useSkill(s, p, 'acting', 0.2 * n); addStress(s, 1.5); }
+    if (n) { practice(s, p, 'variety', 1.2 * n); persWith(s, p, 1.2 * n); /* v458 */ useSkill(s, p, 'acting', 0.2 * n); addStress(s, 1.5); }
     const chance = stigmaMul(s) * (0.04 + VAR_POW[t.tier] * 0.03 + Math.min(0.1, Math.log10(1 + totalFans(s)) / 50) + (t.gongM > 0 ? 0.05 : 0)) * access(s) * (n ? 1 : 0.3) * coldOfferM(s, 'variety');
     if (!hasQ(s, 'var_offer') && U.chance(chance)) queueEv(s, 'var_offer', 0);
   },
@@ -833,6 +834,8 @@ const YT_INC = 12, VT_INC = 20;
 const YT_FIT = { 먹방: ['variety'], 챌린지: ['dance', 'variety'], 브이로그: ['variety', 'edit'], '게임 방송': ['game', 'variety'], '숏폼 밈': ['variety', 'edit'], ASMR: ['voice', 'music'], 리뷰: ['variety', 'insight'], '커버 영상': ['vocal', 'dance'], 그림: ['art', 'variety'], '단편 애니메이션': ['art', 'direct'] };
 // 채널 활동으로 연습하는 특기 두 개 (분야의 특기, 모자라면 예능)
 const YT_SK = Object.fromEntries(Object.entries(YT_FIT).map(([c, L]) => { const k = L.filter(x => !TALENT_BY[x]); return [c, [k[0] || 'variety', k[1] || k[0] || 'variety']]; }));
+// v458: 방송 한 칸의 예능 연습량 (화술이 함께 오르는 몫 — 예능을 연습하지 않는 분야면 0)
+function ytPersW(ks) { return ks[0] === 'variety' ? 1.1 : ks[1] === 'variety' ? 0.5 : 0; }
 // 컨셉 고르기 목록: 그 분야로 했을 때 채널 점수(내 예능 · 편집 · 분야 특기와 재능)가 높은 것부터 보여 준다
 //   v322: p0 — 다른 사람 (세계 사람이 채널을 열 때 가장 잘할 분야 — npc.js wCrSc)
 function ytCatAvg(s, c, p0) { const p = p0 || me(s), F = YT_FIT[c] || ['variety'], w = F.length > 1 ? JM_ : JS_; return jobMix([[lv(p, 'variety'), JS_], [lv(p, 'edit'), JM_]].concat(F.filter(k => !TALENT_BY[k]).map(k => [lv(p, k), w]))) + F.filter(k => TALENT_BY[k]).reduce((a, k) => a + talB(p.tal[k], F.length === 1), 0); }
@@ -919,6 +922,7 @@ CAREERS.youtube = {
     if (!n) { t.subs = Math.round(t.subs * 0.985); t.lastInc = 0; incPush(t, 0); return; }
     const ks = YT_SK[t.cat] || ['variety', 'variety'];
     practice(s, p, ks[0], 1.1 * n); if (ks[1] !== ks[0]) practice(s, p, ks[1], 0.5 * n); if (!t.editor) useSkill(s, p, 'edit', 0.5 * n);
+    persWith(s, p, ytPersW(ks) * n); // v458
     addStress(s, 2 * n);
     // 매력으로 정해지는 '닿을 수 있는 구독자 수'를 향해 조금씩 다가간다 (칸을 많이 쓰면 더 빨리)
     //   v340: 개인세 버튜버 상한은 기업세 (vidol.js VI_CAP 한국 300만 · 일본 600만)보다 낮게 — 한국 225만 · 일본 · 영어권 375만 (market.js MKB.vcap — 시장 크기를 곱한 뒤에). 스트리머는 그대로
@@ -1044,7 +1048,7 @@ E({
     if (d.mode === 'yt') {
       const old = s.tracks.youtube;
       s.tracks.youtube = { st: 'active', mode: 'yt', ch, cat: d.cat, tgt: d.tgt || 'kr', jp: d.tgt === 'jp', subs: Math.round(totalFans(s) * 0.05), months: 0, peak: 0, corp: null, cut: 0, sn: old.sn, hist: old.hist || [] };
-      milestone(s, `${age(s)}세에 라이브온 채널 ${josa(`「${ch}」`, '을를')} 열었다.`);
+      milestone(s, `${age(s)}세에 라이브온 채널 ${josa(`「${ch}」`, '을를')} 열었다.`); persLearn(s, '방송을 시작하면서'); // v458
       return { log: `라이브온 채널 ${josa(`「${ch}」`, '을를')} 열었다. 일정에 채널 활동을 넣어야 영상을 올린다.` + learnMe(s, 'edit', 1, true) };
     }
     const given = (v.given || '').trim();
@@ -1055,7 +1059,7 @@ E({
     const start = (t.corp ? AG[t.corp].tier * 2500 : 0) + Math.round(s.fans.kr * 0.05) + (t.carry || 0);
     delete t.carry;
     Object.assign(t, { st: 'active', ch, cat: t.cat || (lv(me(s), 'game') > lv(me(s), 'vocal') ? '게임 방송' : '커버 영상'), subs: start, months: 0, peak: start, jp: t.corp ? AG[t.corp].mkt === 'jp' : d.tgt === 'jp', tgt: t.corp ? (AG[t.corp].mkt === 'jp' ? 'jp' : 'kr') : d.tgt || 'kr' });
-    milestone(s, `${age(s)}세에 버튜버 ${qn(given, '라는')} 이름으로 「${ch}」 채널을 열고 데뷔했다.`);
+    milestone(s, `${age(s)}세에 버튜버 ${qn(given, '라는')} 이름으로 「${ch}」 채널을 열고 데뷔했다.`); persLearn(s, '방송을 시작하면서'); // v458
     // 데뷔 방송을 실시간 창으로 (볼 차례가 아니면 예전처럼 결과만)
     const log = `버튜버 ${given}(채널 「${ch}」)로 데뷔했다! 일정에 채널 활동을 넣어야 방송을 한다.` + (t.corp ? '' : learnMe(s, 'edit', 1, true));
     streamShow(s, 'youtube', ytCut(t), '데뷔 방송', log, ytLive(s, t, 'debut'), { gain: t.subs, gainK: '첫 구독자', gainAbs: true });

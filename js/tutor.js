@@ -62,6 +62,7 @@ function tuStart(s, o) {
   const t = s.tracks.tutor = Object.assign({ st: 'active', mode: 'acad', co: '', coT: 1, subj: '수학', months: 0, tier: old.tier || 0, pts: old.pts || 0, stu: 5, rep: 50, cEnd: 0, books: old.books || [], book: null, tv: null, cd: {}, hist: old.hist || [] }, o);
   if (t.mode === 'ol') { t.cEnd = 36; t.stu = 200; }
   if (!has(me(s), 'edu')) learnMe(s, 'edu');
+  persLearn(s, '강의를 하면서'); // v458
   coMeetJob(s, 'tutor');
   if (!old.months && !(old.hist || []).length) milestone(s, `${age(s)}세에 ${t.co} ${t.subj} 강사가 되었다.`);
   return t;
@@ -136,7 +137,7 @@ function tuMonth(s, t) {
   const n = slotsOn(s, 'c_tutor'), p = me(s), ol = t.mode === 'ol';
   if (n) {
     for (const [k, w] of Object.entries(TU_SUBJ[t.subj])) if (has(p, k)) practice(s, p, k, 0.5 * n * w);
-    practice(s, p, 'edu', 0.6 * n);
+    practice(s, p, 'edu', 0.6 * n); persWith(s, p, 0.6 * n); // v458
     addStress(s, ol ? 1.8 : 1.5);
     aniMGain(s, 'tum', t.subj, 0.5);
     t.rep = U.clamp(t.rep + (tuScore(s, t) * 1.2 + U.normal(0, 6) - t.rep) * 0.06, 0, 100);

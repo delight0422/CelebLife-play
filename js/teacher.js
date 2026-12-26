@@ -1009,7 +1009,7 @@ function tcMeSch(s) { if (s.w.tcw && s.t > s.w.tcw.t) tcWaitFill(s); if (s.w.tca
 CAREERS.teacher = {
   n: '교사', ic: '🏫', auto: true, emp: true,
   desc: '예술고 · 특성화고 · 외고에서 음악 · 연극 · 국어 같은 교과를 가르친다. 그 교과 교원자격증을 따고 임용 시험에 붙은 뒤 학교에 지원한다. 월급은 호봉대로 해마다 오른다. 교사인 동안 다른 직업은 가질 수 없다.',
-  act: { get n() { return typeof S !== 'undefined' && S && S.w && tcUpMe(S) ? `${tcUp(S)} 업무` : '수업'; }, ic: '🏫', g: '직업 활동', get eff() { return [[typeof S !== 'undefined' && S && S.w && tcUpMe(S) ? (tcPrMe(S) ? '교육 · 사업' : '교육 · 설득') : '교육 · 가르치는 특기', '↑', 1], ['스트레스', '↑', 0]]; } }, // v413: 교감
+  act: { get n() { return typeof S !== 'undefined' && S && S.w && tcUpMe(S) ? `${tcUp(S)} 업무` : '수업'; }, ic: '🏫', g: '직업 활동', get eff() { return [[typeof S !== 'undefined' && S && S.w && tcUpMe(S) ? (tcPrMe(S) ? '교육 · 사업' : '교육 · 화술') : '교육 · 가르치는 특기', '↑', 1], ['스트레스', '↑', 0]]; } }, // v413: 교감
   autoList(s, t) { return tcUpMe(s) ? [{ ic: '🏫', n: `${tcUp(s)} 업무`, eff: tcMySc(s).n }] : [{ ic: '🏫', n: '수업', eff: `학생 ${Object.keys(t.b || {}).length}명 · ${TCJ.way[tcWay(s)][0]}` }]; },
   status(s, t) { const r = tcMeR(s), sc = tcMySc(s); return t.st !== 'active' || !sc ? (t.endNote || '') : `${sc.n} ${tcPosN(s)}${tcHrMy(s) ? ` · ${tcHrTx(tcHrMy(s))} 담임` : ''} · ${tcHb(s, r.sck)}호봉 · 월급 ${fmtWon(tcPayM(s))}`; },
   short(s) { const sc = tcMySc(s); return sc ? `${sc.n} ${tcUp(s) || `${tcTN(tcMeR(s))} 선생님`}` : '교사'; },

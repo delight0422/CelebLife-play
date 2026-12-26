@@ -359,6 +359,9 @@ talentEv('class_clown', 'humor', 'variety', 8, 16, '분위기 메이커', '반 �
 talentEv('edit_help', 'aesth', 'edit', 12, 25, '편집 좀 해 줄래?', '친구가 찍어 둔 영상을 편집해 달라고 부탁한다. 컷을 어디서 자르면 재밌을지 이상하게 눈에 잘 보인다.', '편집해 준다', '처음 해 보는 편집인데 친구가 최고라며 좋아했다.');
 talentEv('scout_eye', 'insight', 'scout', 17, 40, '될성부른 나무', '친구들이 올린 오디션 영상을 보면 누가 붙을지 신기하게 맞힌다. 친구가 연습생 지원 영상 좀 평가해 달라고 한다.', '꼼꼼히 봐 준다', '친구 영상의 좋은 점과 아쉬운 점을 짚어 줬다. 눈썰미가 있다는 말을 들었다.');
 talentEv('mediator', ['verbal', 'insight'], 'pers', 10, 30, '말로 풀어낸 싸움', '크게 다툰 두 친구가 서로 말도 안 한다. 양쪽 얘기를 다 들어 주다 보니 어떤 말이면 둘이 화해할지 알 것 같다.', '나서서 화해시킨다', '두 친구가 그날로 화해했다. 둘 다 내 말이면 믿는다고 한다.');
+// v458: 화술을 얻는 어린 시절 사건 둘 (사용자: 화술 특기 얻는 법을 넓히기)
+talentEv('class_pres', 'verbal', 'pers', 9, 17, '학급 회장 선거', '새 학기 학급 회장을 뽑는다. 친구들이 나가 보라고 부추긴다. 후보는 교실 앞에 서서 3분 동안 말해야 한다.', '선거에 나간다', '교실 앞에 서서 준비한 말을 했다. 말이 끝나자 박수가 나왔다.');
+talentEv('show_host', ['verbal', 'humor'], 'pers', 8, 16, '학예회 사회자', '학예회 사회를 볼 사람을 찾는다. 순서마다 다음 공연을 소개하고, 준비가 늦어지면 말로 시간을 벌어야 한다.', '사회를 맡는다', '마이크가 꺼졌을 때도 농담으로 시간을 벌었다. 객석에서 웃음이 터졌다.');
 talentEv('write_contest', 'verbal', 'script', 10, 22, '글짓기 대회', '학교 글짓기 대회에서 쓴 이야기를 선생님이 따로 불러 칭찬하셨다. 이야기를 더 길게 써 보라고 하신다.', '이야기를 써 본다', '공책 한 권을 이야기로 채웠다.');
 talentEv('poem', 'verbal', 'lyric', 12, 30, '노래 가사 같은 글', '일기장에 쓴 글을 본 친구가 노래 가사 같다고 한다.', '가사를 써 본다', '좋아하는 노래에 내 가사를 붙여 봤다.');
 talentEv('beat', 'rhythm', 'drum', 9, 20, '책상 드러머', '책상을 두드리는 박자가 남다르다는 말을 자주 듣는다. 음악실 드럼을 한번 쳐 보라고 한다.', '쳐 본다', '음악실 드럼을 처음 쳐 봤다. 손이 저절로 움직였다.');
@@ -584,9 +587,10 @@ E({
       ['경영학과', ['study', 'scout', 'pers'], 'scout', null],
       ['일반 대학', ['study', 'en', 'jp'], 'study', null],
     ].map(([n, b, core, off]) => {
+      const bs = n === '방송연예과' ? b.concat('pers') : b; // v458: 화술도 빨리 는다 (합격은 예전처럼 예능 · 연기로)
       const pp = off != null ? schoolP(s, Math.max(best(b), stageLv(s, 'study') * 0.6), off, 0.03)
         : schoolP(s, stageLv(s, 'study'), n === '경영학과' ? -3 : -6, 0.03);
-      return { t: n, h: `합격 가능성 ${pct(pp)} · 4년 동안 ${b.map(k => SKILLS[k].n).join('·')} 연습이 빨리 는다`, f: s => { if (U.chance(pp)) { const st = s.t + (14 - calM(s)) % 12; s.edu.uni = { n, bonus: b, st, end: st + 48 }; milestone(s, `${n}에 합격했다.`); const used = admitSkill(s, b, has(me(s), 'study') && off != null ? 'study' : core); return (off != null && used !== 'study' ? `${n}에 ${SKILLS[used].n} 실기로 합격했다!` : `${n}에 합격했다!`) + learnMe(s, used) + (b.includes('direct') && !has(me(s), 'direct') ? learnMe(s, 'direct') : '') + fx(s, { stress: -6 }); } return `${n}에 떨어졌다. 재수는 하지 않기로 했다.` + fx(s, { stress: 6 }); } };
+      return { t: n, h: `합격 가능성 ${pct(pp)} · 4년 동안 ${bs.map(k => SKILLS[k].n).join('·')} 연습이 빨리 는다`, f: s => { if (U.chance(pp)) { const st = s.t + (14 - calM(s)) % 12; s.edu.uni = { n, bonus: bs, st, end: st + 48 }; milestone(s, `${n}에 합격했다.`); const used = admitSkill(s, b, has(me(s), 'study') && off != null ? 'study' : core); return (off != null && used !== 'study' ? `${n}에 ${SKILLS[used].n} 실기로 합격했다!` : `${n}에 합격했다!`) + learnMe(s, used) + (b.includes('direct') && !has(me(s), 'direct') ? learnMe(s, 'direct') : '') + fx(s, { stress: -6 }); } return `${n}에 떨어졌다. 재수는 하지 않기로 했다.` + fx(s, { stress: 6 }); } };
     });
     //   v365: 장래희망과 이어지는 학과에 'N지망' (합격 가능성 · 순서는 그대로) · 고른 길 (guide.route) · 일이 없으면 '졸업 후 취업 도전' (바로 '취직' 창)
     const W = guideWishes(s), act = guideActive(s).length;
@@ -630,7 +634,7 @@ const ADULT_CLASS = {
   vocal: '회사 근처 보컬 원데이 클래스', rap: '랩 메이킹 클래스', dance: '동네 방송댄스 동호회', guitar: '통기타 동호회', bass: '베이스 동호회 (초보 환영)',
   piano: '어른 피아노 교실', keyboard: '실용음악 키보드 입문반', drum: '드럼 체험 레슨', compose: '작곡 프로그램 입문 강의', lyric: '작사 원데이 클래스',
   script: '시나리오 쓰기 모임', direct: '단편영화 만들기 워크숍', edit: '영상 편집 무료 강의', acting: '직장인 연기 동아리', variety: '스피치 모임',
-  game: '친구들의 게임 모임', jp: '일본어 회화 모임', en: '영어 회화 스터디', art: '드로잉 동호회', scout: '오디션 심사 보조 아르바이트', pers: '협상 화술 스터디',
+  game: '친구들의 게임 모임', jp: '일본어 회화 모임', en: '영어 회화 스터디', art: '드로잉 동호회', scout: '오디션 심사 보조 아르바이트', pers: '화술 스터디',
 };
 E({
   id: 'adult_class', cd: 24, p: 0.0175, cat: '배움', title: '새로 배워 볼까?',

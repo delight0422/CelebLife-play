@@ -93,7 +93,7 @@ function soloWaysMonth(s, t) {
   if (!jobN(s, 'solo')) return; // 일정에 가수 일이 없는 달(자숙 · 임신 등)은 쉰다
   const p = me(s);
   if (idolWayHas(t, 'act') && has(p, 'acting')) { practice(s, p, 'acting', 0.7 * acIdMul(s)); addStress(s, 0.8); } // v401: 소속사 연기 트레이너
-  if (idolWayHas(t, 'var') && has(p, 'variety')) { practice(s, p, 'variety', 0.7); addStress(s, 0.8); }
+  if (idolWayHas(t, 'var') && has(p, 'variety')) { practice(s, p, 'variety', 0.7); persWith(s, p, 0.7, 1, '예능 수업을 받으면서'); /* v458 */ addStress(s, 0.8); }
   if (idolWayHas(t, 'fan')) { s.fans.kr += Math.round((20 + Math.sqrt(totalFans(s)) * 0.6) * U.fl(0.6, 1.4) * popSpeed(s) * myRoom(s, 'kr')); addStress(s, 1); }
   // 커버 영상: 노래(랩)가 조금 늘고 팬이 조금 는다. 가끔(한 해에 한 번쯤) 영상이 퍼진다
   if (idolWayHas(t, 'cover')) {
@@ -1260,7 +1260,7 @@ function idolWaysMonth(s, t) {
     practice(s, p, 'acting', 0.7 * acIdMul(s)); addStress(s, 0.8); // v401: 소속사 연기 트레이너
     if (act && lv(p, 'acting') >= 25 && !hasQ(s, 'idol_act_offer') && U.chance((0.015 + lv(p, 'acting') / 4000) * coldOfferM(s, 'idol'))) queueEv(s, 'idol_act_offer', 0);
   }
-  if (idolWayHas(t, 'var') && has(p, 'variety')) { practice(s, p, 'variety', 0.7); addStress(s, 0.8); }
+  if (idolWayHas(t, 'var') && has(p, 'variety')) { practice(s, p, 'variety', 0.7); persWith(s, p, 0.7, 1, '예능 수업을 받으면서'); /* v458 */ addStress(s, 0.8); }
   if (act && idolWayHas(t, 'fan')) {
     const m = idMain(t), f = Math.round((20 + Math.sqrt(groupFans(t.g)) * 0.6) * U.fl(0.6, 1.4) * popSpeed(s) * myRoom(s, m));
     s.fans[m] += f; t.g.f[m] = Math.min(FANCAP[m], t.g.f[m] + Math.round(f * 0.4)); addStress(s, 1);

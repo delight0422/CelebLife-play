@@ -321,7 +321,7 @@ E({
     const X = pvXOf(s, d); if (!X || !X.H.plc) return [{ t: '확인', f: () => '' }]; const V = lv(me(s), 'pers') / 100, T = CBP.tr, S1 = CBP.say, bd = v => { const x = d.x && s.people[d.x]; if (x) bond(s, x, v); }, go = pvN(d.kd, d.q.f, d.q.v);
     return [
       { t: '들어준다', f: s => { const X = pvXOf(s, d); if (!X || !pvReqDo(X, d.q)) return '그 사이 방침이 바뀌었다.'; cpTr(X.H.plc, T.ok); bd(3); return `${d.n}의 요청대로 바꿨다. ${d.fn} · ${go}.`; } },
-      { t: '설득한다', h: has(me(s), 'pers') ? `설득 ${lvi(me(s), 'pers')}` : '', f: s => { const X = pvXOf(s, d); if (!X) return ''; const ok = U.chance(U.clamp(S1[0] + S1[1] * V - S1[2] * pvMad(s, X), S1[3], S1[4])); if (has(me(s), 'pers')) useSkill(s, me(s), 'pers', ok ? 0.5 : 0.25); if (!ok) { cpTr(X.H.plc, T.bad); bd(-1); } return ok ? `${josa(d.n, '을를')} 설득했다. 방침은 그대로다.` : `${josa(d.n, '을를')} 설득하지 못했다. 방침은 그대로지만 서운해한다.`; } },
+      { t: '설득한다', h: has(me(s), 'pers') ? `화술 ${lvi(me(s), 'pers')}` : '', f: s => { const X = pvXOf(s, d); if (!X) return ''; const ok = U.chance(U.clamp(S1[0] + S1[1] * V - S1[2] * pvMad(s, X), S1[3], S1[4])); if (has(me(s), 'pers')) useSkill(s, me(s), 'pers', ok ? 0.5 : 0.25); if (!ok) { cpTr(X.H.plc, T.bad); bd(-1); } return ok ? `${josa(d.n, '을를')} 설득했다. 방침은 그대로다.` : `${josa(d.n, '을를')} 설득하지 못했다. 방침은 그대로지만 서운해한다.`; } },
       { t: '거절한다', no: 1, f: s => { const X = pvXOf(s, d); if (!X) return ''; cpTr(X.H.plc, T.no[0] + Math.round(T.no[1] * V)); bd(-3); return `${d.n}의 요청을 거절했다.`; } },
     ];
   },

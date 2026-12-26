@@ -86,7 +86,7 @@ function npcMake(s, f, rookie, o) {
   if (o && o.io) n.io = 1;
   // v290: 그 사람(팀은 멤버들)을 세계에 둔다 (n.pi — 팀은 멤버 이름 n.mb와 같은 차례). 풀에서 데뷔했거나 내 회사에서 돌아온 사람이면 그 사람들 (o.pi)
   //   활동을 시작한 해: 신인은 올해 (팀의 결성한 해는 0~3년 앞일 수 있다 — 켄고 검수), 팀은 결성한 해, 한 사람은 데뷔한 해 (내 회사 · 레이블에서 돌아온 사람은 돌아온 해 — o.ys)
-  wPpl(s, n, o && o.pi, o && o.ys != null ? o.ys : rookie ? y : F.team ? n.by : y - yrs);
+  wPpl(s, n, o && o.pi, o && o.ys != null ? o.ys : rookie ? y : F.team ? n.by : y - yrs); if (f === 'variety') persDeb(s, n); // v458
   // v283: 업계 가수는 지금까지 활동해 온 것처럼 팬을 쌓아서 시작한다 (인기는 그 팬 수에서 나온다)
   if (NPC_FANM[f]) npcCareer(n, rookie ? 0 : yrs);
   // v313: 데뷔한 달과 계약 (이미 활동하던 인물은 데뷔한 달부터 계약해 온 것으로 — npcCtFix)
@@ -907,7 +907,7 @@ function tpOdSk(k) {
   else if (k === 'mdl') { one('acting'); if (U.chance(0.3)) one('dance'); }
   else if (k === 'dnc') { one('dance'); if (U.chance(0.15)) one('acting'); }
   else if (k === 'cmp') { one(U.pick(['piano', 'piano', 'guitar', 'keyboard', 'drum', 'bass'])); if (U.chance(0.6)) { one('compose'); if (U.chance(0.3)) one('lyric'); } }
-  else if (k === 'brd') { if (U.chance(0.15)) one('pers'); const B = ['variety', 'direct', 'edit', 'acting'], m = U.wpick(B, x => ({ variety: 4, direct: 2.5, edit: 2, acting: 1.5 })[x]); one(m); if (U.chance(0.3)) one(U.pick(B.filter(x => x !== m))); }
+  else if (k === 'brd') { if (U.chance(0.6) /* v458: 0.15 → */) one('pers'); const B = ['variety', 'direct', 'edit', 'acting'], m = U.wpick(B, x => ({ variety: 4, direct: 2.5, edit: 2, acting: 1.5 })[x]); one(m); if (U.chance(0.3)) one(U.pick(B.filter(x => x !== m))); }
   else if (k === 'drw') { one('art'); if (U.chance(0.4)) one('script'); if (U.chance(0.15)) one('direct'); }
   else if (k === 'bsn') { one('biz'); if (U.chance(0.65)) one('pers'); if (U.chance(0.4)) one('en'); if (U.chance(0.2)) one('script'); }
   else if (k === 'lng') { const m = U.chance(0.6) ? 'en' : 'jp'; one(m); if (U.chance(0.3)) one(m === 'en' ? 'jp' : 'en'); }
@@ -1817,7 +1817,8 @@ function tpAgGrow(s, r, p, T, ne) {
     const v = k && r.sk[k], cn = cu ? cuAmt(cu, K, k) : 1;
     if (!v || !cn) continue;
     const rm = coRoomOf0(k), near = !!(rm && seat && rm.id === seat.id), tl = cu ? cuWTl(s, a, r.ta && r.ta[k], k) * (near ? CO_TR_NEAR : 1) : T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) * tpTrOvM(s, a, k) : 0; // v388: 업무 과중
-    wGrow(s, v, k, (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * gw * (1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), rm ? (near ? m : half) : 1, p);
+    const gb = (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * gw * (1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), gm = rm ? (near ? m : half) : 1;
+    wGrow(s, v, k, gb, gm, p); if (k === 'variety' && tl > 0) persW(s, r, gb, gm, p, 1, 1); // v458: 예능 수업
   }
   // v296: 트레이너감(tpTt)은 tt[1]살부터 트레이너 곁에서 가르치는 법(교육)도 배운다 (한 달 연습량 tt[2] — 연습생 일 곁다리)
   if (!ne && calY(s) - p.by >= TP.tt[1] && tpTt(p)) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot(p, 'edu'))]; wGrow(s, r.sk.edu, 'edu', TP.tt[2], 1, p); }
@@ -2409,6 +2410,7 @@ function wYear(s) {
     // v345: 세계 회사의 대표 · 직원 (그만둠 · 빈자리) · 버츄얼 · MCN 구독자 평판 (worldco.js — 그해 세상을 떠난 사람 뒤, 자기 난수로)
     //   업계 명단을 채우기 전에 — 명단에서 데려간 자리는 같은 해 명단 채우기 (msFill)가 메운다 (봇 v316: 데려간 만큼 명단이 한 해 모자랐다)
     if (typeof wcoYear === 'function') wcoYear(s, y);
+    persYear(s); // v458: 예능인의 화술
     // v423: 학교 이사장 (schop.js — 자기 난수로. 경영인을 데려가면 바로 아래 명단 채우기가 메운다)
     if (typeof schOwY === 'function') schOwY(s, y);
     // v316: 음악 쪽 스태프 (자라기 · 그만둠 · 프로듀서가 됨 · 빈자리)
@@ -2534,6 +2536,9 @@ const MS_J = {
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
 const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.2], q: [70, 0.15, 0.01, 0.08], w: [0.45, 0.2, 0.35] };
+// v458: 업계 예능인은 한 해 방송 일을 하며 화술이 오른다 (크리에이터는 market.js mktBCrTrain · 버츄얼 아이돌은 vrYear)
+function persDeb(s, n) { const r = n.pi && wOn(s) && s.w.P[n.pi[0]]; if (r && r.sk && r.tl) persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); } // 예능인으로 데뷔하면 1레벨로
+function persYear(s) { if (!npcOn(s)) return; for (const n of npcList(s, 'variety')) { const r = n.pi && s.w.P[n.pi[0]]; if (!r || r.st === 2 || !r.sk || !r.tl || n.ph === 'rest') continue; persW(s, r, CO_ST_GROW, 1, { tal: wTalR(s, r), by: r.by }, 12); const x = s.people[r.id]; if (x && x.alive !== false && !x.co) wRealSk(s, x, r); } }
 function msOn(s) { return wOn(s) && !!s.w.ms; }
 //   켄고 검수: 처음 채운 사람은 지난해 일감(s0)을 모르므로 첫해에는 '일 없음'으로 그만두지 않는다 (s0을 비워 둔다). 예전 저장도 일 없는 세계 사람을 먼저 (msFill)
 //   v317: 새 일(영상 · 그 밖)이 생긴 저장도 그 일만 처음 채움으로
@@ -2920,7 +2925,7 @@ function wCrAdd(s, r, mode, y, est) {
   (s.usedNames = s.usedNames || []).push(ch);
   delete r.st; delete r.ly;
   const R = mktBRnd(s, r.id, 'a' + y), y0 = est ? y - Math.floor(R() * 9) : y;
-  r.yc = [mode, cat, ch, y0, 0]; if (!est) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.`, { who: [r.id] }); // v448
+  r.yc = [mode, cat, ch, y0, 0]; persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); /* v458 */ if (!est) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.`, { who: [r.id] }); // v448
   r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900);
   mktBMcnMove(s, r, R);
   (s.w.yc = s.w.yc || []).push(r.id);
@@ -2998,7 +3003,7 @@ function vrSk(r) { const v = k => r.sk && r.sk[k] ? r.sk[k][0] : 0; return v('va
 function vrAdd(s, ag, r, gen, y) {
   delete r.st; delete r.ly;
   Object.assign(r, { va: ag.id, vg: gen, vy: y, vn: vtRpName(r.g) });
-  (s.usedNames = s.usedNames || []).push(r.vn);
+  (s.usedNames = s.usedNames || []).push(r.vn); persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); // v458: 방송 일을 시작하면 화술이 1레벨로
   (s.w.vr[ag.id] = s.w.vr[ag.id] || []).push(r.id);
   //   v340: 구독자 — 막 데뷔했으면 첫 구독자, 예전에 데뷔한 기수 (처음 채울 때)면 그동안 자란 만큼 (market.js)
   delete r.sb;
@@ -3074,7 +3079,7 @@ function vrYear(s, y) {
     for (const r of vrL(s, ag)) {
       const a = y - r.by, p = { tal: wTalR(s, r), by: r.by };
       //   v388: 그 회사 트레이너에게 배운다 (기획사 연습생과 같은 식 — 가르치는 실력 ÷ 30만큼 더 · 업무 과중이면 덜 — tpAgGrow · tpTrOvM)
-      for (const k of VR.sk) if (r.sk && r.sk[k]) { const tl = T[k] ? tpTeach(T[k], k) * tpTrOvM(s, ag, k) : 0; for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW * (1 + tl / 30), 1 + (CBP.off.pr - 1) * vuOm(s, r, 'pr') / 12, p); } // v398: 단체곡이 없는 반기의 연습
+      for (const k of VR.sk) if (r.sk && r.sk[k]) { const tl = T[k] ? tpTeach(T[k], k) * tpTrOvM(s, ag, k) : 0; for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW * (1 + tl / 30), 1 + (CBP.off.pr - 1) * vuOm(s, r, 'pr') / 12, p); if (k === 'variety') persW(s, r, CO_ST_GROW * (1 + tl / 30), 1 + (CBP.off.pr - 1) * vuOm(s, r, 'pr') / 12, p, 12); /* v458: 방송 일 */ } // v398: 단체곡이 없는 반기의 연습
       //   만난 선배 (진짜 사람)도 자란 값 그대로 (켄고 검수 — 스태프 msSync와 같게). v340: 방송 매력 · 구독자는 세계 기록 그대로 다시 센다 (market.js mktBVrYear)
       const x = s.people[r.id];
       if (x && x.vi && !x.vi.gone && r.sk && typeof viNpcSk === 'function') wRealSk(s, x, r);

@@ -158,7 +158,7 @@ function sfMyQRow(s, q) {
 }
 function coTabSf(s, t) {
   const F = t.f.sf, y = calY(s), m = ldCal(s), Q = sfQs(s, SFK).slice().sort((a, b) => (b.h === s.me) - (a.h === s.me) || a.due - b.due), G = ((s.w.shf || {}).g || []).filter(g => g.f === SFK && !g.ok && g.fee && g.end >= m), L = coStaff(s, 'hf', 'sf'), HD = coStaff(s, null, 'sf').filter(x => x.co.hdv), D = F.dl2 || [], yf = ['의뢰 수수료', '의뢰 착수금'].reduce((a, k) => a + ((F.Y || {})[k] || 0), 0);
-  const row = (x, w) => [`${x.name}${w ? ` (${w})` : ''}`, `스카우트 ${lvi(x, 'scout')} · 설득 ${has(x, 'pers') ? lvi(x, 'pers') : 0} · 맡은 의뢰 ${Q.filter(q => q.h === x.id).length}/${SF.cap} · 올해 성사 ${sfMySd(s, x)}건`];
+  const row = (x, w) => [`${x.name}${w ? ` (${w})` : ''}`, `스카우트 ${lvi(x, 'scout')} · 화술 ${has(x, 'pers') ? lvi(x, 'pers') : 0} · 맡은 의뢰 ${Q.filter(q => q.h === x.id).length}/${SF.cap} · 올해 성사 ${sfMySd(s, x)}건`];
   return infoTable([['주로 맡는 일', F.sfd ? HF_DIR[F.sfd][0] : '가리지 않음'], ['올해 성사', `${(F.dn || {})[y] || 0}건`], ['올해 수수료', fmtWon(yf)], ['수수료와 보증', `첫 해 연봉의 ${pctN(SF.fee[F.tier])} · ${SF.grt[F.tier]}개월`]])
     + srSec('들어온 의뢰', `${Q.length} / ${sfMyCap(s)}건`) + (Q.length ? Q.map(q => sfMyQRow(s, q)).join('') : '<p class="empty">들어온 의뢰가 없다.</p>')
     + srSec('헤드헌터', `${L.length + HD.length}명`) + (L.length || HD.length ? infoTable(HD.map(x => row(x, '본부장')).concat(L.slice().sort((a, b) => sfMyLead(s, b.id) - sfMyLead(s, a.id) || lv(b, 'scout') - lv(a, 'scout')).map(x => row(x, sfMyLead(s, x.id) ? '팀장' : '')))) : '<p class="empty">헤드헌터가 없다.</p>')
