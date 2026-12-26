@@ -50,11 +50,15 @@ function scJobOf(s, k, id) {
   const l = a => a && a.length ? a[a.length - 1][1] || 0 : 0; return l(r.th) > Math.max(l(r.h), l(r.vh), l(r.ych)) ? 'hf' : 'cast';
 }
 // 맡긴다. 맡은 사람을 돌려준다 (못 맡기면 null): 그 사람의 일과 맞는 직무 → 담당 분야가 맞는 사람 → 스카우트가 높은 사람
-function scPut(s, k, id) {
+// 맡을 사람 [기록, 직원, 직무] (일에 맞는 직무 · 담당 분야 · 스카우트 순)
+function scWho(s, k, id) {
   if (!scCan(s, k, id) || scIng(s, k, id) || scDone(s, k, id)) return null;
   const j = scJobOf(s, k, id), ks = k === 'p' ? srJobKs(s, id) : new Set(SR_FK.band), fd = x => x.co && x.co.fd && [...ks].some(q => coFdHas(x, q));
   const C = []; for (const t of scH(s)) for (const x of scFree(s, t)) C.push([t, x, (scJob(s, t, x) === j) * 1000 + (fd(x) ? 500 : 0) + lv(x, 'scout')]);
-  C.sort((a, b) => b[2] - a[2]); const c = C[0]; if (!c) return null;
+  C.sort((a, b) => b[2] - a[2]); const c = C[0]; return c ? [c[0], c[1], scJob(s, c[0], c[1])] : null;
+}
+function scPut(s, k, id) {
+  const c = scWho(s, k, id); if (!c) return null;
   c[0].scq = (c[0].scq || []).filter(e => e[0] !== k || e[1] !== id); c[0].scq.push([k, id, c[1].id, s.t + SC_.mon]); return c[1];
 }
 function scNm(s, k, id) { const n = k === 'n' ? npcBy(s, id) : null, L = k === 'p' && !s.people[id] ? srRec(s, id) : null; return n ? n.n : srNm(s.people[id] || L && L.r); }
@@ -141,8 +145,8 @@ function rcWay(s, k, id) {
   }
   const x = s.people[id], L = srRec(s, id), r = L && L.r; if (!r || r.m || r.st === 2 || x && (x.alive === false || x.coT || x.co && x.co.role !== 'cand')) return null;
   if (L.pool) {
-    const f = RC_KF[r.k], A = TP.age[r.k], a = y - r.by, ag = r.ag && AG[r.ag]; if (!f || !A || r.ag && (!ag || tpMine(s, ag)) || !rcOwn(s, f) || a < A[0] - RC_.pre || !r.ag && a > A[1]) return null;
-    return { way: 'tr', f, k: r.k, co: r.ag ? 'ag:' + r.ag : null, pre: a < A[0] ? A[0] : 0, why: r.pw ? '들어가기로 약속한 회사가 있다' : auIn(s, id) ? '오디션 프로그램에 나가는 중' : a >= A[0] && coTrFree(s, t, f) <= 0 ? '연습실에 자리가 없다' : '' };
+    const a = y - r.by, ag = r.ag && AG[r.ag], k1 = [r.k].concat(r.prd && r.prd.ky != null ? PDG_K[r.prd.k] || [] : [] /* v455: 알려진 영재는 꿈이 달라도 그 분야로 */).find(q => RC_KF[q] && rcOwn(s, RC_KF[q]) && a >= TP.age[q][0] - RC_.pre && (r.ag || a <= TP.age[q][1])); if (!k1 || r.ag && (!ag || tpMine(s, ag))) return null; const f = RC_KF[k1], A = TP.age[k1];
+    return { way: 'tr', f, k: k1, co: r.ag ? 'ag:' + r.ag : null, pre: a < A[0] ? A[0] : 0, why: r.pw ? '들어가기로 약속한 회사가 있다' : auIn(s, id) ? '오디션 프로그램에 나가는 중' : a >= A[0] && coTrFree(s, t, f) <= 0 ? '연습실에 자리가 없다' : '' };
   }
   if (r.yc) return rcOwn(s, 'mcn') && mktBSubs(s, id) >= 10 ** 3.3 ? { way: 'mc', f: 'mcn', co: r.yc[4] && AG[r.yc[4]] ? 'ag:' + r.yc[4] : null, why: coMcnPool(s, t).includes(r) ? '' : 'MCN에 견줘 너무 큰 채널이다' } : null;
   if (!wcoFree(s, r)) { const e = rcSeat(s, id), J = e ? rcJobsE(s, r, e) : []; return e ? { way: 'st', co: e.k, f: J.length ? J[0].f : null, st: J.length, why: J.length ? J[0].why : '' } : null; } // v453: 다른 회사의 스태프

@@ -62,7 +62,7 @@ function tcBest(s, r, D) {
   if (b) b.sk = tcDrSk(s, r, b.k);
   return b;
 }
-function tcDrSk(s, r, k) { const L = TC_DS[k], h = L.filter(x => r.sk[x]).sort((a, b) => r.sk[b][0] - r.sk[a][0])[0]; if (h) return h; if (k !== 'cmp' && k !== 'lng') return L[0]; const p = { tal: tpTalR(s, r) }; return L.reduce((a, x) => talFactor(p, x) > talFactor(p, a) ? x : a); }
+function tcDrSk(s, r, k) { const L = TC_DS[k] || (k === 'band' ? [r.pt || 'vocal'] : TP.sk[k]) /* v455: 영재 캐스팅의 밴드 · 버츄얼 */, h = L.filter(x => r.sk[x]).sort((a, b) => r.sk[b][0] - r.sk[a][0])[0]; if (h) return h; if (k !== 'cmp' && k !== 'lng') return L[0]; const p = { tal: tpTalR(s, r) }; return L.reduce((a, x) => talFactor(p, x) > talFactor(p, a) ? x : a); }
 // 꿈을 바꾼다. 가수 꿈에서 나가면 그 정리부터 (npc.js tpOdOut — 선생님의 권유는 학교의 '데뷔 실패'로 세지 않는다)
 //   달마다 → 반년마다 자라게 되면 첫 반년은 바뀐 뒤 달만 (qt — tpKidsH), 반년마다 → 달마다면 지난 반년 뒤로 밀린 달을 먼저 자란다
 function tcDream(s, r, k) {

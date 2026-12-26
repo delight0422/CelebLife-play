@@ -71,7 +71,7 @@ function pdgShow(s, id, p) {
 function pdgKnow(s, id) {
   const p = pdgOf(s, id), F = PDG_F[p.k], x = pdgRecs(s, id)[0], e = F.h === 't' ? pdgShow(s, id, p) : null; if (F.h === 't' && !e) return false;
   const q = Object.assign({}, p, { ky: calY(s), h: F.h }); if (e) { q.s = e.n; q.b = e.bc; }
-  pdgSet(s, id, q);
+  pdgSet(s, id, q); pdgCastAdd(s, id); // v455
   const kid = x.rel === '자녀', nm = srNm(x), a = pdgAge(calY(s) - x.by), who = `${kid ? famCall(s, x) : a} ${nm}`, wt = e ? `${kid ? famCall(s, x) : `${a} ${pdgN(q)}`} ${nm}` : '';
   const tx = `📰 ${!e ? `${who}의 ${F.n} 영상이 ${PF.video.n}에서 화제가 됐다.` : e.my && !s.army && !matLate(s) && !s.hiatus /* 쉬는 달에는 녹화에 가지 않는다 */ ? `${josa(wt, '과와')} ${e.bc} ${e.g} 「${e.n}」에 함께 출연했다.` : `${josa(wt, '이가')} ${e.bc} ${e.g} 「${e.n}」에 출연했다.`}`, ln = [[nm, 'p', id]], pl = pdgComm(s, q, nm, a, e && e.g);
   if (id === s.me) { addLog(s, tx, 'news'); Object.assign(s.log[s.log.length - 1], { ln, pl }); } else relNews(s, 'pd', tx, { t: 0, who: [id], ln, pl }); // 한 달 넷까지의 소식 안에 든다 (rel.js relNewsOut)
@@ -146,3 +146,123 @@ CM_POST.prd = {
   },
 };
 for (const q in CM_POST.prd.P) if (!CM_POST.prd.C[q]) CM_POST.prd.C[q] = CM_POST.prd.C[q.split('.')[0]]; // 댓글은 분야마다
+
+// ───── v455: 영재 ② 조사와 캐스팅 ─────
+// 알려진 다음 달에 그 분야의 세계 회사가 부모님께 연락한다 (회사마다 스스로 — PDG_CP). 플레이어는 알려진 달에 조사를 맡기면 (창 co_prd) 같은 달에 겨룬다 (창 co_prd2)
+//   연락을 시작하는 달: 알려진 달, 아직 너무 어리면 그 일을 시작할 나이 (TP.age) 두 해 전의 1월. 그때까지 소속이나 약속이 생겼으면 없던 일
+//   어디로 갈지: A플레이어 ÷ (A플레이어 + ΣA다른 회사 + R) — A 회사의 힘 · R 망설임은 접촉과 같은 식 (scout.js rcA · rcR). 회사가 뽑는 쪽의 숨은 덤은 없다
+//   시작할 나이가 됐으면 바로 연습생, 아니면 약속 (풀 기록 pw — ['me' · 'ag:회사', 들어갈 달, 플레이어 회사 분야, 맡을 일, 약속할 때의 꿈]). 세계의 밴드 · 버츄얼은 연습생 자리가 없어 (밴드는 데뷔할 때 회사와 계약, 버츄얼은 새 기수) 그 회사에서 데뷔할 때까지 약속이 이어진다
+//   노래 영재처럼 할 수 있는 일이 둘이면, 둘째 일을 시작할 나이 두 해 전에 아직 소속도 약속도 없을 때 그 일의 회사들이 다시 연락한다
+//   s.w.pd: C [[번호, 연락을 시작하는 달, 그 일의 회사만 (둘째 연락)]] · W [세계 회사와 약속한 아이의 번호]
+const PDG_K = { vocal: ['idol', 'vt'], dance: ['idol'], piano: ['band'], variety: ['vt'], acting: ['act'] };
+// 세계 회사 하나가 연락할 가능성 [–, 소형, 중형, 대형] — 한 아이에게 평균 두 곳쯤 (음악 기획사가 배우 · 버츄얼의 두 배라 반)
+const PDG_CP = { idol: [0, 0.05, 0.1, 0.15], band: [0, 0.05, 0.1, 0.15], vt: [0, 0.1, 0.2, 0.3], act: [0, 0.1, 0.2, 0.3] };
+const PDG_DW = 2; // 밴드 · 버츄얼 약속: 데뷔할 수 있는 나이에서 이만큼 지나도 데뷔하지 못하면 약속이 끝난다
+function pdgRec(s, id) { return tpOn(s) ? s.tp.L.find(r => r.id === id) || null : null; }
+function pdgFree(s, r) { return !!r && !r.ag && !r.pw && !r.m && !!r.prd && wLive(s, r.id); }
+// 지금 나이에 맡을 수 있는 일 (약속할 수 있는 두 해 전부터)
+function pdgKs(s, r, o) { const a = calY(s) - r.by; return (PDG_K[r.prd && r.prd.k] || []).filter(k => (!o || k === o) && a >= TP.age[k][0] - RC_.pre && a <= TP.age[k][1]); }
+// 알려졌다: 연락을 시작할 달을 적는다 (플레이어의 자녀는 17 자녀의 직업에서)
+function pdgCastAdd(s, id) {
+  const r = pdgRec(s, id), K = r && !r.m && PDG_K[r.prd && r.prd.k]; if (!K || (s.people[id] || {}).rel === '자녀') return;
+  const y = Math.min(...K.map(k => r.by + TP.age[k][0] - RC_.pre)), P = s.w.pd; (P.C = P.C || []).push([id, Math.max(s.t, s.t - calM(s) + (y - calY(s)) * 12)]);
+}
+// 플레이어가 직접 운영하는 회사 가운데 받을 수 있는 곳 { k 일, f 분야 }
+function pdgMine(s, r, o) { if (!coOn(s)) return null; for (const k of pdgKs(s, r, o)) if (RC_KF[k] && rcOwn(s, RC_KF[k])) return { k, f: RC_KF[k] }; return null; }
+// 세계 회사에 지금 들어올 자리가 있나 (밴드는 자리를 두지 않는다)
+function pdgSeat(s, a, k, g) { return k === 'idol' ? s.tp.L.filter(r => r.ag === a.id && r.g === g).length < tpSeats(s, a) : k === 'act' ? acTrs(s, a).length < acSeats(s, a) : k === 'vt' ? vrL(s, a).length < vrCap(s, a) : true; }
+// 이달 연락하는 회사 [{ k, id 회사 번호, n 이름, A }] — 전문 CEO가 맡은 플레이어 회사도 스스로 연락한다 ({ k, f, n, A })
+function pdgCos(s, r, only) {
+  const o = [], R = seedRnd(idSeed(`${s.w.id}:pdc:${r.id}`)), a = calY(s) - r.by, now = k => a >= TP.age[k][0], t = coOn(s) ? coT(s) : null;
+  for (const k of pdgKs(s, r, only)) {
+    for (const g of k === 'act' ? acAgs(s) : (k === 'vt' ? vtAgencies() : tpAgs(s)).filter(x => x.mkt === 'kr' && !wcoMine(s, 'ag:' + x.id))) if (R() < PDG_CP[k][g.tier] && (!now(k) || pdgSeat(s, g, k, r.g))) o.push({ k, id: g.id, n: g.n, A: schAudW(s, 'ag:' + g.id).w });
+    const f = RC_KF[k], F = t && f && t.f[f]; if (F && coCeo(t, f) && R() < PDG_CP[k][U.clamp(F.tier, 1, 3)] && (!now(k) || coTrFree(s, t, f) > 0)) o.push({ k, f, n: coFName(t, f), A: rcA(F.tier, F.rep) });
+  }
+  return o;
+}
+// 망설임: 연락한 회사들이 맡길 일 가운데 가장 덜 망설이는 것으로
+function pdgR(s, r, L) { return Math.min(...L.map(e => rcR(s, r, e.k))); }
+function pdgMe(s, m) { const F = coT(s).f[m.f]; return { k: m.k, f: m.f, me: 1, n: coFName(coT(s), m.f), A: rcA(F.tier, F.rep) }; }
+// 와 줄 가능성 (단추에 나오는 값)
+function pdgP(s, r, m, L) { const X = L.concat(pdgMe(s, m)), z = X.reduce((a, e) => a + e.A, 0); return X[X.length - 1].A / (z + pdgR(s, r, X)); }
+// 한 곳을 고른다 (아무 데도 안 가면 null)
+function pdgRoll(s, r, X) { if (!X.length) return null; let u = Math.random() * (X.reduce((a, e) => a + e.A, 0) + pdgR(s, r, X)); for (const e of X) if ((u -= e.A) < 0) return e; return null; }
+// 그 회사로: 연습생이 되거나 약속한다. 돌려주는 것: 약속이면 그 나이, 바로 들어갔으면 0
+function pdgGo(s, r, e) {
+  const A0 = TP.age[e.k][0], early = calY(s) - r.by < A0, w = s.w.pd, nm = srNm(r), saw = scDone(s, 'p', r.id) || relPTier(s, r.id), say = x => { if (saw && !e.me) scLog(s, x, ['p', r.id], nm); };
+  if (e.f) { if (early) rcPwSet(s, r, e.f, e.k, A0); else rcTrIn(s, r, e.f, e.k); }
+  else if (early || e.k === 'band' || e.k === 'vt') { r.pw = ['ag:' + e.id, s.t + (early ? (r.by + A0 - calY(s)) * 12 - calM(s) : 0), null, e.k, r.k]; (w.W = w.W || []).push(r.id); }
+  else { pdgIn1(s, r, AG[e.id], e.k); say(`${josa(nm, '이가')} ${e.n} 연습생이 됐다.`); return 0; }
+  if (e.f && !early) { say(`${josa(nm, '이가')} 「${e.n}」 연습생이 됐다.`); return 0; }
+  say(`${josa(nm, '이가')} ${josa(e.f ? `「${e.n}」` : e.n, '과와')} 연습생 약속을 했다.`); return early ? A0 : 0;
+}
+// 세계 회사의 연습생이 된다 (꿈이 달랐으면 바꾼다)
+function pdgIn1(s, r, a, k) { rcDream(s, r, k); r.ag = a.id; r.am = s.t; schAgIn(s, r, a); }
+// 꿈을 그 일로 바꾼다 (stuev.js tcDream — 가수 꿈을 정리하고 처음 배우는 특기를 더한다). 밴드는 파트도
+function rcDream(s, r, k) {
+  if (r.k === k) return;
+  if (k === 'band') { const p = r.prd && r.prd.k === 'piano' ? r.prd.i || 'piano' : pdgIn(r.sk, r.pt); r.pt = p === 'piano' ? 'keyboard' : p; if (!r.sk[r.pt] && r.pt === 'keyboard' && r.sk.piano) r.sk.keyboard = r.sk.piano.slice(); }
+  tcDream(s, r, k);
+}
+// 세계 회사와의 약속이 없던 일이 된다
+function pdgOff(s, r) { const a = AG[r.pw[0].slice(3)], nm = srNm(r); delete r.pw; if (a && (scDone(s, 'p', r.id) || relPTier(s, r.id))) scLog(s, `${josa(nm, '과와')} ${a.n}의 연습생 약속이 없던 일이 됐다.`, ['p', r.id], nm); return false; }
+// 달마다 (game.js tick — 조사가 끝난 뒤)
+function pdgCast(s) {
+  const P = wOn(s) && s.w.pd; if (!P || !tpOn(s)) return;
+  if (P.C) {
+    P.C = P.C.filter(e => {
+      if (s.t < e[1]) return true; const r = pdgRec(s, e[0]); if (!pdgFree(s, r)) return false; // 그사이 소속이나 약속이 생겼다 · 떠났다
+      if (auIn(s, r.id)) { e[1] = s.t + 1; return true; } // 오디션 프로그램에 나가는 동안은 미룬다
+      if (s.t === e[1]) { const m = pdgMine(s, r, e[2]); if (m && scSlots(s) > 0 && !scIng(s, 'p', r.id) && !scDone(s, 'p', r.id) && scCan(s, 'p', r.id)) queueEv(s, 'co_prd', 0, { id: r.id, f: m.f, o: e[2] }, true); return true; }
+      const L = pdgCos(s, r, e[2]), m = pdgMine(s, r, e[2]);
+      if (m && scDone(s, 'p', r.id) && !rcCd(s, 'p', r.id)) queueEv(s, 'co_prd2', 0, { id: r.id, k: m.k, f: m.f, o: e[2], L }, true); else { const g = pdgRoll(s, r, L); if (g) pdgGo(s, r, g); }
+      const k2 = PDG_K[r.prd.k].filter(k => r.by + TP.age[k][0] - RC_.pre > calY(s))[0]; if (!k2 || r.ag || r.pw) return false; // 둘째 일의 연락
+      e[1] = s.t - calM(s) + (r.by + TP.age[k2][0] - RC_.pre - calY(s)) * 12; e[2] = k2; return true;
+    });
+    if (!P.C.length) delete P.C;
+  }
+  if (P.W) {
+    P.W = P.W.filter(id => {
+      const r = pdgRec(s, id), w = r && r.pw, a = w && w[0] !== 'me' && AG[w[0].slice(3)], k = w && w[3]; if (!w || w[0] === 'me' || r.ag) return false;
+      if (!a || a.off || wcoMine(s, w[0]) || ![k, w[4]].includes(r.k) /* 그사이 꿈을 바꿨다 */ || calY(s) - r.by > TP.age[k][1]) return pdgOff(s, r);
+      if (s.t < w[1]) return true;
+      if (k === 'band' || k === 'vt') { rcDream(s, r, k); return calY(s) - r.by <= (k === 'vt' ? VR.a[0] : TP.deb.band[0]) + PDG_DW || pdgOff(s, r); } // 그 회사에서 데뷔할 때까지 (npc.js tpDebut · vrNew)
+      if (pdgSeat(s, a, k, r.g)) { delete r.pw; pdgIn1(s, r, a, k); return false; }
+      return s.t - w[1] < RC_.wait || pdgOff(s, r);
+    });
+    if (!P.W.length) delete P.W;
+  }
+}
+// 세대교체 (npc.js npcCarry): 달 값을 옮긴다. 플레이어 회사와의 약속은 회사와 함께 끝난다
+function pdgCarry(w, L, D) {
+  for (const r of L || []) if (r.pw) { if (r.pw[0] === 'me') delete r.pw; else r.pw[1] += D; }
+  const P = w && w.pd; if (P) { for (const e of P.L) if (e[2] != null) e[2] += D; for (const e of P.C || []) e[1] += D; }
+}
+// 영재를 알리는 첫 줄
+function pdgWho(p) { return p.h === 't' ? `${p.b} 「${p.s}」에 나온 아이다.` : `${PF.video.n}에서 화제가 된 ${PDG_F[p.k].n} 영상의 주인공이다.`; }
+function pdgId(s, r) { return `${srNm(r)} · ${calY(s) - r.by}세 · ${r.g === '여' ? '여성' : '남성'} · ${srRg(schRgOf(s, r))}`; }
+function pdgDrN(r) { return RC_KN[r.k] || (TP_OD[r.k] && r.k !== 'etc' ? TP_OD[r.k].n : '아직 없음'); }
+function pdgNs(L) { const N = L.map(e => e.n); return N.length === 2 ? `${josa(N[0], '과와')} ${N[1]}` : N.join(' · '); }
+E({
+  id: 'co_prd', cat: '캐스팅', tag: 'career', bg: 'meeting', keepPop: true, title: (s, d) => pdgN((pdgRec(s, d.id) || {}).prd || { k: 'vocal' }),
+  cond: (s, d) => { const r = coOn(s) && d && pdgRec(s, d.id); return !!r && pdgFree(s, r) && !!pdgMine(s, r, d.o) && !!scWho(s, 'p', d.id); },
+  text: (s, d) => { const r = pdgRec(s, d.id); return `${pdgWho(r.prd)}\n\n${pdgId(s, r)}`; },
+  ch(s, d) { const c = scWho(s, 'p', d.id); return [{ t: '지켜본다', no: 1, f: () => '' }, { t: '조사를 맡긴다', ok: () => !!c, h: c ? `${c[1].id === s.me ? '직접' : `${c[2] === 'hf' ? '헤드헌터' : '캐스팅 디렉터'} ${c[1].name}`} · 한 달` : '모두 조사 중', f: s => { const x = scPut(s, 'p', d.id); return x ? `${josa(srNm(pdgRec(s, d.id)), '을를')} 조사하기 시작했다.` : ''; } }]; },
+});
+E({
+  id: 'co_prd2', cat: '캐스팅', tag: 'career', bg: 'meeting', keepPop: true, title: (s, d) => pdgN((pdgRec(s, d.id) || {}).prd || { k: 'vocal' }),
+  cond: (s, d) => { const r = coOn(s) && d && pdgRec(s, d.id); return !!r && pdgFree(s, r) && !!pdgMine(s, r, d.o); },
+  init(s, d) { const m = pdgMine(s, pdgRec(s, d.id), d.o); d.k = m.k; d.f = m.f; d.L = pdgLive2(d.L); },
+  text: (s, d) => { const r = pdgRec(s, d.id), sk = rcSkLine(s, d.id); return `${pdgId(s, r)}\n꿈: ${pdgDrN(r)}${sk ? '\n' + sk : ''}${d.L.length ? `\n\n${pdgNs(d.L)}도 연락하고 있다.` : ''}`; },
+  ch(s, d) {
+    const r = pdgRec(s, d.id), A0 = TP.age[d.k][0], early = calY(s) - r.by < A0, full = !early && coTrFree(s, coT(s), d.f) <= 0, p = pdgP(s, r, d, d.L);
+    return [{ t: '그만둔다', no: 1, f: s => { const g = pdgRoll(s, r, d.L); if (g) pdgGo(s, r, g); return ''; } },
+      { t: '부모님께 연락한다', ok: () => !full, h: full ? '연습실에 자리가 없다' : `와 줄 가능성 ${fmtPct(p)}${early ? ` · ${A0}세가 되면 들어온다` : ''}`, f: s => {
+        const nm = srNm(r), g = pdgRoll(s, r, d.L.concat(pdgMe(s, d))); if (!g) { rcNoSet(s, 'p', d.id); return `${josa(nm, '은는')} 부모님과 상의한 끝에 제안을 거절했다.`; }
+        if (!g.me) { pdgGo(s, r, g); return `${josa(nm, '은는')} ${josa(g.f ? `「${g.n}」` : g.n, '을를')} 골랐다.`; }
+        const a = pdgGo(s, r, g); return a ? `${josa(nm, '이가')} ${r.by + a}년에 「${g.n}」 연습생으로 들어오기로 약속했다.` : `${josa(nm, '이가')} 「${g.n}」 연습생으로 들어왔다.`;
+      } }];
+  },
+});
+// 창이 뜰 때까지 남아 있는 회사만
+function pdgLive2(L) { return (L || []).filter(e => e.f || AG[e.id] && !AG[e.id].off && AG[e.id].n === e.n); }
