@@ -1,7 +1,7 @@
 'use strict';
 // ───── 업계 인물 (12단계 12-2) ─────
 // 분야마다 이름 있는 인물(팀)을 8~12명 둔다. 내가 아무것도 안 해도 매달 스스로 움직인다 (컴백 · 출연 · 이적 · 열애설 · 논란 · 공백 · 은퇴, 빈자리는 신인)
-// 명단 · 순위표는 화면에 두지 않는다. 내가 알게 된 인물만 인간관계 창의 '⭐ 업계 인물' 탭(ui.js pplNpcHTML)에 나오고, 거기서 '☆ 관심 인물'로 고른 인물의 근황만 요약 창 '📰 소식'에 가끔 나온다
+// 명단 · 순위표는 화면에 두지 않는다. 내가 알게 된 인물만 검색의 '업계 인물' 칩(search.js srKnHTML)에 나오고, 카드에서 '관심 인물'로 고른 인물의 근황만 요약 창 '📰 소식'에 가끔 나온다
 // 라이벌 · 가까운 동료 · 데뷔 동기는 저절로 관심 인물이 된다. 내 활동 분야의 인물은 먼저 다가온다 (협업 제안 · 같은 시기 경쟁 · 응원 · 디스)
 // 가벼운 기록(s.npc.L)으로만 둔다. 한 명에 100~230바이트쯤이다 (v283: 업계 가수가 늘어 업계 인물 기록이 1만 5천 → 3만 5천 바이트쯤 — 세이브 전체는 30만 바이트쯤)
 // 기록: { id, f: 분야, n: 이름, g: 성별(팀은 ''), by: 태어난 해(팀은 결성한 해), sk: 실력, pop: 인기 0~100, ps: 성격, ph: 시기, pt: 그 시기가 된 달, ag: 소속,
@@ -763,14 +763,6 @@ function npcStageRival(s, not) {
   return n.n;
 }
 // ───── 화면: 업계 인물 줄 (v243: 인간관계 창의 업계 인물 탭, 내가 아는 인물만) ─────
-function npcRowsHTML(s, L) {
-  let h = '';
-  for (const n of L) {
-    const F = NPC_F[n.f];
-    h += `<div class="npc npx"><div class="nx-t"><b>${F.ic} ${U.esc(n.n)}</b><span class="hint">${F.n}${n.g ? '' : ''} · ${NPC_PH[n.ph]} · ${NPC_PS[n.ps]}</span></div><div class="nx-b"><span class="chip${n.rk === 'rival' ? ' bad' : ''}">${npcRelWord(n)}</span><button class="btn sm${n.fol ? ' primary sel' : ''}" data-npcfol="${n.id}">${n.fol ? '★ 관심 인물' : '☆ 관심 인물'}</button></div></div>`;
-  }
-  return h;
-}
 // ───── v284: 연습생 풀 — 세계에 늘 있는 지망생 (1단계) ─────
 // 사용자: 대표가 만나는 연습생은 원래부터 세계에 있으며 안 보이게 성장하던 인물로 ("1단계 시작"). 오디션 지원자 · 회사를 맡을 때 있던 연습생을 그 자리에서 만들지 않고 여기서 데려온다
 //   지망생은 가벼운 기록(s.tp.L)으로만 둔다. 보이지 않게 달마다 자라고(재능이 좋을수록 빨리), 나이가 차면 꿈을 접고 떠나고, 가끔은 그 전에 그만둔다. 빈자리는 어린 지망생이 채운다 (v294부터는 정원 없이 해마다 10살 아이가 들어온다 — tpCohort)
@@ -2401,7 +2393,7 @@ function wYear(s) {
       if (r.st === 2 || !wLive(s, id)) continue;
       // 태어난 해가 숫자가 아니면(있으면 안 되는 일) 살아남게 비교한다 (켄고 검수)
       //   학원 강사였으면 강사 일도 끝나 지난 일에 남는다 (켄고 검수)
-      if (!s.people[id] /* 만난 사람은 rel.js lossYear */ && seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); if (r.va) vrEnd(s, r, y, 'die'); if (r.yc) wCrEnd(s, r, y, 'die'); continue; }
+      if (!s.people[id] /* 만난 사람은 rel.js lossYear */ && seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { if (!r.tm && (w.fl || []).includes(id)) relNews(s, 'die', `${josa(srNm(r), '이가')} 세상을 떠났다. 향년 ${y - r.by}세.`, { t: 2, who: [id] }); /* v449: 관심 인물 (활동 중이면 wGone이 알린다) */ r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); if (r.va) vrEnd(s, r, y, 'die'); if (r.yc) wCrEnd(s, r, y, 'die'); continue; }
       if (r.tm && r.sk) wSingY(s, r, A, TR, NB);
       else if (r.st === 3) { const k = wTeach(s, r, y); if (k) wInst(s, r, y, k); else if (r.ij != null) wInstEnd(r, y); }
     }
@@ -3637,6 +3629,7 @@ let W_TK = 0;
 function wArcOk(s, r, y) {
   // v300: 학교 선생님으로 일하는 사람은 남는다 (school.js — 세상을 떠난 선생님은 그 학교가 3월에 일을 끝낸다)
   if (r.sct) return false;
+  if (r.st !== 2 && (s.w.fl || []).includes(r.id)) return false; // v449: 관심 인물 (search.js)
   //   v410: 교직 과정 · 교육대학원 · 자격증 · 임용 합격 (teacher.js tcLicY가 해마다 정리한다)
   if (r.lc && r.st !== 2 && r.st !== 4) return false;
   //   v414: 플레이어의 옛 제자도 (tcalum.js)

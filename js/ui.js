@@ -2767,9 +2767,10 @@ function dictLifeHTML(s) {
     ['놀기', '일정에 \'친구와 놀기\'를 넣으면 달마다 친구 한 명과 조금 가까워진다'],
     ['떠남', `만난 사람도 세계에 사는 사람과 똑같이 나이가 들면 세상을 떠난다. 가족 · 연인과 같은 그룹 · 같은 반 · 같은 팀 사람, 친밀도 ${LOSS.near} 이상인 사람은 부고 창이 뜨고 (한 달에 ${LOSS.win}번까지), 플레이어 회사 사람과 예전에 함께 일한 사람은 소식 한 줄로 나온다. 빌린 돈은 그 사람의 가족에게 이어서 갚는다`]]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
-    ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록'],
+    ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록 · 알게 된 업계 인물 · 관심 인물이 나온다'],
     ['사람', '세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)은 이름을 써야 나온다. 한 사람으로 활동하는 업계 인물은 업계 인물 줄 하나로 나온다'],
-    ['특기 · 재능', '내가 만난 사람은 \'자세히\'의 정보 창에서 본다. 다른 사람의 특기 레벨 · 재능은 아직 보이지 않는다 (스카우트 눈으로 보는 것은 나중에)'],
+    ['특기', '플레이어의 눈으로 본 현재 레벨의 범위와 잠재력 별이 나온다. 스카우트가 높을수록 범위가 좁아지고, 스카우트가 없으면 잠재력을 볼 수 없다. 가족 · 멤버 · 제자는 정확히, 플레이어 회사 사람은 회사의 눈으로 보인다. 그 사람의 일에 맞는 특기부터 여섯까지 나온다'],
+    ['관심 인물', `카드의 \'관심 인물\'을 켜면 그 사람의 큰 소식 (데뷔 · 이적 · 큰 성공 · 논란 · 은퇴 · 부고)이 온다. ${SR_EY.fl}명까지. 라이벌 · 가까운 동료 · 데뷔 동기는 저절로 켜지고 여기에 세지 않는다`],
     ['회사 돈 · 계약', '계약은 보이지 않는다. 돈이 붙는 회사는 \'재정\' 탭에 금액이 지금 물가로 나온다 (법인세는 1월에 정해 3월에 내고, 남는 돈이 많으면 3월에 배당한다)']]);
   return h;
 }
@@ -2797,18 +2798,15 @@ function pplCmp(s, a, b) {
 function panelPeople() {
   const s = S;
   // v241: 고른 직업 배지와 관련 있는 사람만 보인다 (가족 · 연인은 늘). 직업이 없으면(무직 · 학생 · 군 복무) 다 보인다. '전체'를 누르면 모두
-  // v243: 탭 셋 — 고른 직업 ('0') · 👥 전체 ('1') · ⭐ 업계 인물 ('n'). 업계 인물 탭은 아는 업계 인물이 있거나 고른 직업에 업계 인물 분야가 있을 때만
-  const role = g2Role(s), nOn = pplNpcOn(s, role);
+  // v243: 탭 둘 — 고른 직업 ('0') · 👥 전체 ('1'). v449: 업계 인물 탭은 검색의 '업계 인물' 칩으로 (search.js srKnHTML)
+  const role = g2Role(s);
   let tab = UI.pplTab || '0';
-  if (tab === 'n' && !nOn) tab = '0';
   if (tab === '0' && role === 'none') tab = '1';
   const rf = tab === '0', T = [];
   if (role !== 'none') T.push(['0', `${jobIc(role)} ${U.esc(role === 'agency' && typeof coOn === 'function' && coOn(s) ? coT(s).name : jobName(role))}`]);
   T.push(['1', '👥 전체']);
-  if (nOn) T.push(['n', '⭐ 업계 인물']);
   let h = `<h2>인간관계</h2>`;
   if (T.length > 1) h += `<div class="ap-row pf-tabs">${T.map(([v, n]) => `<button class="ap-tab ${v === tab ? 'on' : ''}" data-pall="${v}">${n}</button>`).join('')}</div>`;
-  if (tab === 'n') return h + pplNpcHTML(s, role);
   // 돌아가신 부모님 · 엄마 혼자 키우신 집만 한 줄 (살아 있는 가족은 아래 카드 — v442)
   let fam = '';
   for (const p of [mom(s), dad(s)].filter(x => x && !x.alive)) fam += `<div class="npc-d">${p.rel} · 돌아가셨다</div>`;
@@ -2859,8 +2857,7 @@ function panelPeople() {
 const PPL_TOP = [['fam', '👪 가족·연인'], ['friend', '🤝 친구'], ['work', '💼 동료'], ['know', '🙂 지인'], ['etc', '📁 기타']];
 // 묶음 머리 (누르면 펼치고 접는다. UI.pplOpen[key]에 남는다)
 function pplTog(key, open, title, n) { return `<button class="ap-cat-h ap-tog" data-pgrp="${U.esc(key)}" data-open="${open ? 1 : 0}">${open ? '▾' : '▸'} ${title}<span class="hint">${n}명</span></button>`; }
-// ───── v243: 인간관계 창의 ⭐ 업계 인물 탭 (예전 직업 창의 업계 인물 탭을 옮김) ─────
-// 내가 아는 업계 인물(n.kn · n.fol)만, 분야(NPC_F)마다 묶는다. 고른 직업과 관련 있는 분야가 맨 위에 펼쳐져 있다 (관련 분야가 없으면 모두 펼친다)
+// 고른 직업과 관련 있는 업계 분야 (검색의 '업계 인물' 칩이 이 분야부터 보여 준다 — v449)
 // 관련 분야: 그 분야에서 활동하는 직업(NPC_F[f].trk) + 그 분야와 같이 일하는 직업(PPL_NPC_REL) + 내 회사가 하는 분야(PPL_NPC_CO)
 const PPL_NPC_REL = {
   composer: ['idolg', 'solo', 'band'], lyricist: ['idolg', 'solo', 'band'], producer: ['idolg', 'solo', 'band'], anr: ['idolg', 'solo', 'band'], trainer: ['idolg', 'solo'], dancer: ['idolg', 'solo'],
@@ -2872,21 +2869,6 @@ function pplNpcFs(s, role) {
   const F = NPC_FIDS.filter(f => NPC_F[f].trk.includes(role)).concat(PPL_NPC_REL[role] || []);
   if (role === 'agency' && typeof coOn === 'function' && coOn(s)) for (const k of coFields(coT(s))) F.push(...(PPL_NPC_CO[k] || []));
   return NPC_FIDS.filter(f => F.includes(f));
-}
-function pplNpcKnown(s) { return typeof npcList === 'function' ? npcList(s).filter(n => n.kn || n.fol) : []; }
-function pplNpcOn(s, role) { return typeof npcOn === 'function' && npcOn(s) && (pplNpcKnown(s).length > 0 || pplNpcFs(s, role).length > 0); }
-function pplNpcHTML(s, role) {
-  const K = pplNpcKnown(s);
-  if (!K.length) return `<div class="empty">아직 알게 된 업계 인물이 없다.</div>`;
-  const rel = pplNpcFs(s, role), fs = rel.concat(NPC_FIDS.filter(f => !rel.includes(f))).filter(f => K.some(n => n.f === f));
-  UI.pplOpen = UI.pplOpen || {};
-  let h = '';
-  for (const f of fs) {
-    const L = K.filter(n => n.f === f).sort((a, b) => (b.fol || 0) - (a.fol || 0) || (b.rk ? 1 : 0) - (a.rk ? 1 : 0) || b.pop - a.pop);
-    const key = 'npc:' + f, open = UI.pplOpen[key] != null ? UI.pplOpen[key] : rel.length ? rel.includes(f) : true;
-    h += `<div class="ap-cat">` + pplTog(key, open, `${NPC_F[f].ic} ${NPC_F[f].n}`, L.length) + (open ? npcRowsHTML(s, L) : '') + `</div>`;
-  }
-  return h;
 }
 // v208: 일을 그만두고 은퇴한 사람(은퇴한 직원 등)은 동료 · 지인이 아니라 맨 아래 '기타'로. 가족 · 연인 · 친구는 그대로
 function pplRetired(n) { return /^은퇴한 /.test(n.job || ''); }
@@ -4077,7 +4059,6 @@ document.addEventListener('click', e => {
   if (t.dataset.confirm != null) { $('#confirm').classList.add('hidden'); const f = UI.onConfirm; UI.onConfirm = null; if (t.dataset.confirm === '1' && f) f(); return; }
   // 특기 그만두기 (v101 · v102 이름 바뀜): 지금 하는 직업의 대표 특기는 못 그만둔다. 다시 배우면 1레벨부터
   if (t.dataset.pop) { const hh = (UI.popMap || {})[t.dataset.pop]; if (hh) popOpen(hh); return; }
-  if (t.dataset.npcfol) { const n = npcBy(S, t.dataset.npcfol); if (n) { npcFollow(n, !n.fol); save(S); renderPanel(); } return; }
   if (t.dataset.skdropmode != null) { UI.skDrop = !UI.skDrop; renderPanel(); return; }
   if (t.dataset.skdrop) {
     const k = t.dataset.skdrop, why = skKeepWhy(S, k), n = SKILLS[k].n;

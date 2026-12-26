@@ -120,7 +120,7 @@ function lossYear(s, y) {
 // 어떻게 알게 되나: 'w' 창 · 'n' 소식 한 줄 · '' 카드에만
 function lossKind(s, x, M) {
   if (LOSS_FAM.includes(x.rel) || x.rel === '멤버') return 'w';
-  const co = coMine(s, x) || typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === x.id), e = M[x.id], n = npcOn(s) && s.npc.L.find(z => z.fol && (z.pi || []).includes(x.id));
+  const co = coMine(s, x) || typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === x.id), e = M[x.id], n = npcOn(s) && s.npc.L.find(z => z.fol && (z.pi || []).includes(x.id)) || wOn(s) && (s.w.fl || []).includes(x.id); // v449: 관심 인물
   if (x.hidden || x.rel === '업계' && !co) return n ? 'n' : '';
   if (x.aff >= LOSS.near || e && (e[0] === 'grp' || e[0] === 'mid')) return 'w';
   return co || n || LOSS_NEWS.includes(x.rel) ? 'n' : '';

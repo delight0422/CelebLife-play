@@ -863,11 +863,13 @@ function schAudTop(s, L, A, Z, n) {
 }
 function schAudN() { return U.int(SCH_AU.fin[0], SCH_AU.fin[1]); }
 // 풀 기록을 표 · CEO 판단에 쓰는 모양으로 (사람으로 만들지 않는다 — 기획서 3-5: 표를 연 순간 세계 회사 후보에서 빠지지 않게)
-function schAudX(s, r) {
+// 세계 · 풀의 기록을 사람 꼴로 (보는 식이 읽는 칸만). 교내 오디션 · 학교 캐스팅은 음악 기획사 지원자로 (팀 눈으로 보게 co), 검색 카드는 그대로 (search.js srEye — v449)
+function recP(s, r) {
   const sk = {};
   for (const k in r.sk) sk[k] = { lv: r.sk[k][0], pot: r.sk[k][1] };
-  return { id: r.id, name: r.n, g: r.g, by: r.by, tal: tpTalR(s, r), look: tpLook(r), sk, soul: r.so || 0, alive: true, co: { f: 'music', kind: 'idol', role: 'cand' } };
+  return { id: r.id, name: r.n, g: r.g, by: r.by, tal: tpTalR(s, r), look: tpLook(r), sk, soul: r.so || 0, alive: r.st !== 2 };
 }
+function schAudX(s, r) { return Object.assign(recP(s, r), { alive: true, co: { f: 'music', kind: 'idol', role: 'cand' } }); }
 // 저절로 보내기 (세계 회사 · CEO — 직접 운영하는 내 회사는 플레이어가 정한다): 정확도 합이 가장 큰 나눔 (사람 셋 · 학교 셋까지라 모두 따져 본다)
 //   P: [{ id, lv }] · L: 학교들 → { 학교 id: { id, E } }
 //   v386: On (무대에 선 학생 { 학교 id: [...] })을 주면 한 사람에 한 곳 (세계 회사 · CEO) — 스카우트가 높은 사람부터 학생이 많은 학교에, 남는 학교는 그 회차에 안 간다 (결과에 없음)
