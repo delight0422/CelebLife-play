@@ -233,9 +233,10 @@ const PJ_GONE = /^(사회초년생|대기업 회사원|영업 사원|홍보 담�
 const PJ = { c: { top: 68, hi: 57, hand: 55 }, lv: 10, un: 4, sw: 0.02, own: 35, old: [60, 65, 0.2] };
 const PJ_STU = /^(아이|학생|대학생|대학원생|공무원 준비생)$/;
 // 가장 잘하는 특기 (PJ.lv부터 — 없으면 ''). own: 혼자 하는 일이 되는 특기만 (자녀 — 연주가는 악기를 다룰 때만)
+//   v474: 자녀의 학업은 절반만 친다 — 학교에서 누구나 14~24레벨까지 자라서 부모에게 배운 특기 (10~18레벨)를 늘 이기고, 자녀 열에 여덟이 강사가 됐다 (사용자 2026-12-26: "그 특기를 활용할 수 있는 쪽으로 진로를 자녀 본인이 정함")
 function pjTop(r, x, own) {
-  let q = '', v = 0; for (const k in PJ_SK) { if (own && (!PJ_OWN.includes(PJ_SK[k]) || k === 'compose')) continue; const l = x ? lv(x, k) : r && r.sk && r.sk[k] ? r.sk[k][0] : 0; if (l > v) { q = k; v = l; } }
-  return v >= PJ.lv ? q : '';
+  let q = '', v = 0; for (const k in PJ_SK) { if (own && (!PJ_OWN.includes(PJ_SK[k]) || k === 'compose')) continue; const l = x ? lv(x, k) : r && r.sk && r.sk[k] ? r.sk[k][0] : 0, c = own && k === 'study' ? l / 2 : l; if (l >= PJ.lv && c > v) { q = k; v = c; } }
+  return q;
 }
 // 그 사람의 점수: 공부 · 손재주와 다정함 · 형편 · 가장 잘하는 특기 (x 만난 사람 — 없으면 세계 기록만)
 function pjV(s, r, x) {

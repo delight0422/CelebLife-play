@@ -10,7 +10,7 @@ function heirGo(s, kid) {
     const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); if (r.ag || r.pw || r.hb) tr = Object.assign({}, r); tpTake(s, [kid.id]); }
     for (const q of s.tp.L) { if (q.kd === 1) q.kd = 2; delete q.hb; }
   }
-  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; delete x.kok; delete x.kin; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!(tr && heirTr(s, kid, tr)) && !heirAct(s, kid) && !heirTeam(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
+  delete kid.ws; delete kid.jk; delete kid.ind; delete kid.wjb; /* v474 (시험이 찾음): 업계 사람이라는 표시가 남아 플레이어 자신이 세계의 스태프 명단에 다시 뽑혔다 */ for (const x of people(s)) { delete x.kq; delete x.kno; delete x.kok; delete x.kin; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!(tr && heirTr(s, kid, tr)) && !heirAct(s, kid) && !heirTeam(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
 }
 // 그해 3월이 인생의 몇째 달인가 (s.t)
 function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth, 0, 1e4); }

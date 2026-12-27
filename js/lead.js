@@ -1176,7 +1176,7 @@ function dvHdCands(s, t, f) {
   const y = calY(s), k = coGrpTier(t, f), L = WCO_J.hd.L[k], N = DV.n[k], C = [], v = (r, q) => r.sk[q] ? r.sk[q][0] : 0;
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by, x = s.people[id];
-    if (x && (x.alive === false || x.co || x.coT || x.rel !== '업계' && !dvPast(r)) || r.st === 2 || r.st === 4 || r.m || !r.sk || !r.tl || a < DV.ag[0] || a > DV.ag[1] || r.tm || r.ag || r.sct || r.ij != null || r.va || r.yc || r.ps || r.sj && r.sj !== 'x' || !(r.sk.biz || r.sk.pers) || r.sj !== 'x' && !dvPast(r)) continue;
+    if (x && (id === s.me /* v474: 본부장이던 자녀로 이어 한 플레이어 */ || x.alive === false || x.co || x.coT || x.rel !== '업계' && !dvPast(r)) || r.st === 2 || r.st === 4 || r.m || !r.sk || !r.tl || a < DV.ag[0] || a > DV.ag[1] || r.tm || r.ag || r.sct || r.ij != null || r.va || r.yc || r.ps || r.sj && r.sj !== 'x' || !(r.sk.biz || r.sk.pers) || r.sj !== 'x' && !dvPast(r)) continue;
     C.push([r, Math.abs(Math.max(v(r, 'biz'), v(r, 'pers')) - L)]);
   }
   const near = C.filter(c => c[1] <= CO_SW.d); return (near.length >= N ? U.shuffle(near) : C.sort((a, b) => a[1] - b[1])).slice(0, N).map(c => c[0]);

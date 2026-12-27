@@ -1965,7 +1965,7 @@ function npcWdName(s, f, r) {
 }
 // v321: 내 작품에 나온 무명 배우 · 성우 (세계 사람으로 만든 업계 사람 — 내 회사 사람이 아닌)도 그 분야 업계 신인이 될 수 있다 (그 사람 그대로)
 //   v326: 지금 내 제자 (데뷔한 연기 신인)는 빼고 (켄고 검수)
-function npcWdMet(x, f) { return x.ind && !x.coT && x.alive !== false && x.rel !== '제자' && typeof WA !== 'undefined' && WA.f[x.job] === f; }
+function npcWdMet(x, f) { return x.ind && x.rel !== '나' && !x.coT && x.alive !== false && x.rel !== '제자' && typeof WA !== 'undefined' && WA.f[x.job] === f; }
 function npcWDebut(s, f) {
   const y = calY(s);
   let r = null, v = 0;
@@ -2768,7 +2768,7 @@ function msFame(r, j, k) { const L = r.sk && r.sk[k || MS_J[j].k] ? r.sk[k || MS
 //   v322: 채널을 운영하는 크리에이터 (세계 사람이 연 채널 — wCrPick)는 빼고 (켄고 검수: 춤 · 그림 · 편집을 잘하는 크리에이터가 안무가 · 애니메이터 · 편집자로 뽑혀 직업과 채널이 엇갈렸다)
 //   v326: 지금 내 제자 (연기 트레이너 신인 · 교수 제자 — 세계 사람이 올 수 있다)도 빼고 (켄고 검수: 명단이 데려가 직업이 바뀌었다)
 //   v327: 부모님 (예전 주인공 · 그 배우자)도 빼고 (켄고 검수 — 다른 일로 옮기는 것은 v328 전직에서)
-function msIndP(x) { return !!x && x.ind && x.alive !== false && !x.coT && !x.co && !x.yt && x.rel !== '제자' && x.rel !== '엄마' && x.rel !== '아빠' && x.job !== '스트리머' && x.job !== '버튜버'; }
+function msIndP(x) { return !!x && x.ind && x.rel !== '나' /* v474 */ && x.alive !== false && !x.coT && !x.co && !x.yt && x.rel !== '제자' && x.rel !== '엄마' && x.rel !== '아빠' && x.job !== '스트리머' && x.job !== '버튜버'; }
 function msMake(s, j, r, fm) {
   const x = makeIndustry(s, MS_J[j].n, { id: r.id, name: r.n, g: r.g, by: r.by, fame: Math.round(msFame(r, j) * (fm || 1)) });
   wApply(s, x, r); wRealSk(s, x, r);
@@ -3444,6 +3444,8 @@ function wMeOut(s, x) {
   if (n.ag && n.ag !== '소속 없음' && left > 0) { n.ce = s.t + left; if (t.cut != null) n.cc = Math.round(t.cut * 100); }
   //   v328: 예전 주인공이라는 표시 (세계 기록 pm — 전직 · 복귀한 활동도 예전 주인공의 활동으로)
   r.pm = 1;
+  //   v474: 어릴 때 꿈을 접은 적이 있는 주인공 (자녀로 이어 한 인생 — 세계 기록에 st 3이 남아 있다)과 멤버도 이제 활동하는 사람이다
+  for (const p of P) { const q = s.w.P[p.id]; if (q && q.st !== 2) { delete q.st; delete q.ly; } }
   if (mus) { npcSetFans(n, Math.max(1, fans)); waFromMe(s, n, id); } else n.pop = Math.round(U.clamp(jpop(s, id), 2, 98));
   //   v341: 버튜버는 실제로 키운 구독자 · 최고 그대로 (인기는 그 구독자에서 — market.js mktBNpcMe)
   if (f === 'vtuber' && typeof mktBNpcMe === 'function') mktBNpcMe(s, n, t);
@@ -3502,7 +3504,7 @@ const WJ = {
   tr: 50, sc: 45, w: { f: 3, ms: 2, tr: 1.5, sc: 1 },
 };
 const WBK = { gap: [2, 10], q: 0.15, pop: 0.6, age: { solo: 40, actor: 60, variety: 55, vtuber: 35, model: 40, voice: 60, webtoon: 60, webnovel: 65 } };
-function wJobRealOk(x) { return !!x && x.alive !== false && !x.coT && !x.co && !x.yt && (x.rel !== '제자' || !!x.stu); }
+function wJobRealOk(x) { return !!x && x.rel !== '나' /* v474 */ && x.alive !== false && !x.coT && !x.co && !x.yt && (x.rel !== '제자' || !!x.stu); }
 function wJobAge(a) { return a < WJ.a[0] ? 1 : Math.max(WJ.a[2], 1 - (a - WJ.a[0]) * WJ.a[1]); }
 // 지금 하는 일이 없는 은퇴한 사람
 function wJobIdle(r) { return r.st === 1 && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.ps && !r.m && !!r.sk && !!r.tl; }
