@@ -337,7 +337,7 @@ function ldCandsM(s, k, g, top, tk, V0) {
   for (const e of ldMems(s)) {
     if (e.g !== b || e.k === k) continue;
     const l2 = wcoSlot(e.k), r = s.w.P[e.id], x = s.people[e.id];
-    if (!l2 || !s.w.C[e.k] /* 그달 문을 닫은 회사 */ || (l2.mk || 'kr') !== (sl.mk || 'kr') || (top ? l2.t < sl.t : l2.t > sl.t) || !r || !wcoAlive(s, e.id) || (x && x.co) || !ldTeam(s, e.k, b).includes(e.id)) continue;
+    if (!l2 || !s.w.C[e.k] /* 그달 문을 닫은 회사 */ || (l2.mk || 'kr') !== (sl.mk || 'kr') || (top ? l2.t < sl.t : l2.t > sl.t) || !r || !wcoAlive(s, e.id) || (x && x.co) || kidNoK(s, e.id, sl) /* v468 */ || !ldTeam(s, e.k, b).includes(e.id)) continue;
     const ten = ldYrs(s, e.id, b), sk = (top ? ldTopSk : ldSk)(s, e.id, b), a = y - r.by, jy = ldJobYrs(s, e.id, b);
     if (a > LD.sc.a || ten < LD.sc.yr || jy < LM.yr || sk < std || ldNo(s, r) || !wcoNrOk(c, r, y) || (b === 'tr' && !ldTrFit(s, k, r, tk, V0))) continue;
     if (l2.t === sl.t && (c.r < s.w.C[e.k].r + LD.sc.rep || !top && ten < LM.stuck && !ldWeak(s, e.k) && !(rvGr(r) * 100 >= RV.gr.same))) continue;
@@ -356,7 +356,7 @@ function ldCands(s, k, g, top, tk, V) {
     const eb = ldB(e.g), up = b === 'hd' && eb !== 'hd';
     if ((eb !== b && !up) || e.k === k || ldTop(s, e.k, e.g) !== e.id || !wcoAlive(s, e.id)) continue;
     const l2 = wcoSlot(e.k), r = s.w.P[e.id], x = s.people[e.id];
-    if ((l2.mk || 'kr') !== (sl.mk || 'kr') || (x && x.co) || (up ? l2.t <= sl.t || l2.kd !== sl.kd : sl.t < l2.t || sl.t === l2.t && !top)) continue;
+    if ((l2.mk || 'kr') !== (sl.mk || 'kr') || (x && x.co) || kidNoK(s, e.id, sl) /* v468 */ || (up ? l2.t <= sl.t || l2.kd !== sl.kd : sl.t < l2.t || sl.t === l2.t && !top)) continue;
     if (y - r.by > LD.sc.a || ldNo(s, r) || ldYrs(s, e.id, e.g) < (up ? LD.hd.yr : LD.sc.yr) || !wcoNrOk(c, r, y) || (b === 'tr' && !ldTrFit(s, k, r, tk, V)) || (up || top ? ldTopSk : ldSk)(s, e.id, e.g) < (up ? ldTopStd(s, e.k, e.g) - LD.sc.gap : std)) continue;
     const p = Math.pow(ldPerf(s, e.k, e.g), 3), v = (up || top ? ldTopSk : ldSk)(s, e.id, e.g) / 100, gr = rvGr(r);
     if (sl.t === l2.t && c.r < s.w.C[e.k].r + LD.sc.rep) continue;
@@ -456,7 +456,7 @@ function ldCeo(s, k, no) {
   for (const e of ldLeads(s)) {
     const inn = e.k === k, l2 = wcoSlot(e.k), r = s.w.P[e.id], x = s.people[e.id];
     if (ldTop(s, e.k, e.g) !== e.id || !wcoAlive(s, e.id) || (l2.mk || 'kr') !== (sl.mk || 'kr') || (!inn && (l2.kd !== sl.kd || l2.t <= sl.t)) || !r.sk || !r.sk[J.k]) continue;
-    if (y - r.by < J.a[0] - 3 || y - r.by > J.a[1] || ldYrs(s, e.id, e.g) < D.yr || (x && x.co) || ldNo(s, r) || !wcoNrOk(c, r, y)) continue;
+    if (y - r.by < J.a[0] - 3 || y - r.by > J.a[1] || ldYrs(s, e.id, e.g) < D.yr || (x && x.co) || kidNoK(s, e.id, sl, 'ceo') /* v468 */ || ldNo(s, r) || !wcoNrOk(c, r, y)) continue;
     const p = ldPerf(s, e.k, e.g), w = inn ? D.in : D.out, v = coHHc(wcoLv(s, e.id, J.k)) * (w[0] + w[1] * p * p) * (ldB(e.g) === 'hd' ? D.hd : 1);
     if (v > bv) { b = e; bv = v; }
   }
@@ -1046,7 +1046,7 @@ function ldHireAsk(s, k, g, tk, P) {
   const v = r => tk === 'mgr' ? cuMgV(sl.kd, z => r.sk[z] ? r.sk[z][0] : 0) : g === 'tr' ? tpTeach(r, tk) : g === 'al' ? r.sk[WCO_J.am.k][0] : r.sk[WCO_J[g].k][0], best = C.reduce((a, r) => v(r) > v(a) ? r : a), yg = C.filter(r => r !== best).reduce((a, r) => !a || r.by > a.by ? r : a, null), L = [best, yg], M = C.filter(r => !L.includes(r)); if (M.length) L.push(U.pick(M));
   s.cd.hd_hire = s.t + LR.h; queueEv(s, 'hd_hire', 0, { kind, k, g, tk: tk || null, ids: L.map(r => r.id) }, true); return true;
 }
-function ldHireOk(s, d, id) { const r = s.w.P[id], y = calY(s), J = d.tk === 'mgr' ? WCO_J.xt : d.g === 'tr' ? null : WCO_J[d.g === 'al' ? 'am' : d.g]; return !!r && wPick(s, id) && !r.ps && !r.ag && !r.tm && !r.sct && r.ij == null && !r.va && !r.yc && r.st !== 2 && r.st !== 4 && (!r.sj || !!J && J.ms.includes(r.sj)) && wcoNrOk(s.w.C[d.k], r, y); }
+function ldHireOk(s, d, id) { const r = s.w.P[id], y = calY(s), J = d.tk === 'mgr' ? WCO_J.xt : d.g === 'tr' ? null : WCO_J[d.g === 'al' ? 'am' : d.g]; return !!r && wPick(s, id, r, 'co') && !(J && kidNoSeat(s, r, J)) /* v468 */ && !r.ps && !r.ag && !r.tm && !r.sct && r.ij == null && !r.va && !r.yc && r.st !== 2 && r.st !== 4 && (!r.sj || !!J && J.ms.includes(r.sj)) && wcoNrOk(s.w.C[d.k], r, y); }
 function ldHireDo(s, d, id) {
   const r = s.w.P[id], y = calY(s), sl = wcoSlot(d.k), c = s.w.C[d.k], t = s.tracks[d.kind];
   if (d.tk === 'mgr') { if (r.sj) msEnd(s, r, y); wcoSitXJ(s, d.k, 'xt', r, y); }
@@ -1288,12 +1288,12 @@ function dvTake(s, t, f, ws, pt) {
   else if (n === 1) for (const j of DV_TM) for (const R of coTmRooms(t, f, j)) R.dv = D[0].id;
 }
 // 물러날 때 (worldco.js wcoGive): 본부장은 그 회사 본부장으로 남고 (자리 수까지 — 앞 본부부터), 넘는 사람은 하던 팀으로. 그룹의 본부도 그대로
-function dvGive(s, k, t, y) {
+function dvGive(s, k, t, yr) {
   const f = t.main, F = t.f && t.f[f], c = s.w.C[k], S = ldSlots(k, 'hd'), n = wcoDvN(wcoSlot(k)), D = F && F.dvs || []; if (!F) return;
   const G = t.gw || {}; if (n >= 2) { c.dg = {}; for (const g in F.dvg || {}) { const i = D.findIndex(d => d.id === F.dvg[g]); if (G[g] && i >= 0 && i < n) c.dg[G[g]] = i + 1; } }
   const hn = wcoHdN(wcoSlot(k));
   //   켄고 검수: 본부 차례가 아니라 앉은 본부장부터 자리 수까지 (앞 본부가 비었어도 뒤 본부장이 남는다)
-  const U = new Set(); D.forEach((d, i) => { const x = dvHd(s, t, f, d.id), g = x ? S.slice(0, hn).find(z => !c[z]) : null, r = g ? wReg(s, x) : null; if (!r || r.ps || r.sj) return; wcoSit(s, k, g, r, y); if (n >= 2) { const v = i < n && !U.has(i + 1) ? i + 1 : [1, 2, 3].find(z => z <= n && !U.has(z)); r.dv = v; U.add(v); } });
+  const U = new Set(); D.forEach((d, i) => { const x = dvHd(s, t, f, d.id), g = x ? S.slice(0, hn).find(z => !c[z]) : null, r = g ? wReg(s, x) : null; if (!r || r.ps || r.sj) return; wcoSit(s, k, g, r, yr(x)); if (n >= 2) { const v = i < n && !U.has(i + 1) ? i + 1 : [1, 2, 3].find(z => z <= n && !U.has(z)); r.dv = v; U.add(v); } });
   for (const x of coP(s, t.staff)) if (x.co.hdv) { const r = s.w.P[x.id]; if (!(r && r.ps && r.ps[4] === k)) dvHdOff(s, t, x); }
 }
 // 백과사전 (회사 대표 — ui.js)

@@ -1459,9 +1459,9 @@ const CO_SW = { d: 8, n: 5, a: [23, 60] /* v399: 새로 들어오는 사람 23�
 function coWKs(job, k) { return job === 'mkt' ? ['biz'] : job === 'trainer' ? [teachSk(k)] : job === 'anr' ? ['scout', 'compose'] : job === 'edit' ? ['edit'] : job === 'prod' ? ['compose'] : job === 'live' ? ['direct'] : ['scout']; }
 // 그 일의 실력 (아래 coStaffCand의 lvl과 같은 식 — 세계 기록으로)
 function coWLv(r, job, k, f) { const v = kk => r.sk[kk] ? r.sk[kk][0] : 0; return job === 'mkt' ? v('biz') : job === 'trainer' ? v('edu') * 0.5 + v(teachSk(k)) * 0.5 : job === 'anr' ? v('scout') * EAR_W + v('compose') * (1 - EAR_W) : job === 'edit' ? v('edit') : job === 'prod' ? v('compose') : job === 'live' ? v('direct') : job === 'tmgr' ? cuMgV(cuKd(f), v) : v('scout'); }
-function coWOk(s, r, job, k, y) {
+function coWOk(s, r, job, k, y, nr) { // nr: 가까운 사람을 부를 때 (scout.js — v468) — 업계에서 일해 본 적이 없어도
   const a = y - r.by;
-  if (!wPick(s, r.id, r) || r.st === 2 || r.st === 4 || !wEntOk(s, r, y) || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc || r.ps) return false; // v340: 개인 크리에이터 (yc)도 · v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
+  if (!wPick(s, r.id, r, 'co') || kidNoCo(s, r.id, job) /* v468 */ || r.st === 2 || r.st === 4 || !nr && !wEntOk(s, r, y) || r.m || !r.sk || !r.tl || a < CO_SW.a[0] || a > CO_SW.a[1] || r.tm || r.ag && !r.tk || r.sct || r.va || r.yc || r.ps) return false; // v340: 개인 크리에이터 (yc)도 · v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
   if (r.sj && !(CO_SW.ms[job] || '').includes(r.sj)) return false;
   if (job === 'hf' && r.ag) return false; // v408: 다른 기획사에서 일하는 트레이너는 헤드헌터로 지원하지 않는다
   return coWKs(job, k).every(kk => r.sk[kk]);

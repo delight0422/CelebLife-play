@@ -128,10 +128,10 @@ function rcR(s, r, k) {
 function rcOwn(s, f) { const t = coT(s); return !!(t.f && t.f[f]) && !coCeo(t, f); }
 function rcTrP(s, r, f, k) { const F = coT(s).f[f], A = rcA(F.tier, F.rep); return A / (A + rcR(s, r, k)); }
 // 직원으로 부를 수 있는 일: 채용 창의 지원자와 같은 조건 (coWOk). 그 회사가 뽑을 만한 실력에 견줘 잘하는 일부터 RC_.jobs개
-function rcJobs(s, r) {
+function rcJobs(s, r, nr) { // nr: 가까운 사람 (v468)
   const t = coT(s), y = calY(s), O = [];
   for (const f in t.f) if (rcOwn(s, f)) for (const job of CO_NEW_JOBS[f] || []) {
-    const KS = job === 'trainer' ? (f === 'label' ? LB_TR_FIELDS : f === 'vidol' ? coFdKs('vidol').filter(Boolean) : CO_TR_FIELDS).filter(k => coWOk(s, r, job, k, y)).sort((a, b) => coWLv(r, job, b, f) - coWLv(r, job, a, f)).slice(0, 1) : coWOk(s, r, job, null, y) ? [null] : [];
+    const KS = job === 'trainer' ? (f === 'label' ? LB_TR_FIELDS : f === 'vidol' ? coFdKs('vidol').filter(Boolean) : CO_TR_FIELDS).filter(k => coWOk(s, r, job, k, y, nr)).sort((a, b) => coWLv(r, job, b, f) - coWLv(r, job, a, f)).slice(0, 1) : coWOk(s, r, job, null, y, nr) ? [null] : [];
     for (const k of KS) { const L = coWLv(r, job, k, f), full = coStaffSeat(s, t, f, job) <= 0 || !CO_MULTI.includes(job) && coStaff(s, job, f).length; O.push({ job, k, f, L, d: L - 27 - (coTier(t, f) - 1) * 12, sal: rvSal(r, coStaffSal(job, f, L)), why: full ? CO_SEAT_NO : '' }); }
   }
   return O.sort((a, b) => !!a.why - !!b.why || b.d - a.d).slice(0, RC_.jobs);
@@ -160,7 +160,19 @@ function rcKid(s, k, id) { return k === 'p' && rcAge(s, k, id) < RC_.adult; }
 function rcCd(s, k, id) { const t = coT(s), v = t.rcx && t.rcx[`${k}:${id}`]; return v == null ? 0 : Math.max(0, RC_.cd - (s.t - v)); }
 function rcNoSet(s, k, id) { const t = coT(s); (t.rcx = t.rcx || {})[`${k}:${id}`] = s.t; }
 // 한 사람으로 활동하는 가수는 사람 카드 · 업계 카드 어느 쪽에서 불러도 같은 번호로 (사람 번호)
+// ── v468: 가족 · 가까운 사람 부르기 ── (사용자 2026-12-26 "회사 채용도 허용") 조사하지 않아도 직원 자리를 권할 수 있다. 받아들일지는 사이와 지금 벌이로 (학교에서 부를 때와 같은 식 — tckn.js tcKnP)
+//   다른 회사에 다니면 지금 하는 일 그대로 옮겨 온다. 그 크기의 회사 직원에게 바라는 실력 (company.js coStaffLE)보다 많이 모자라면 낙하산 소문 (nepo.js)
+function rcNear(s, k, id) {
+  const x = k === 'p' && coOn(s) && wOn(s) && s.people[id], r = x && s.w.P[id]; if (!r || !npRel(s, s.me, id) /* 가족 · 친밀도 65부터 */ || x.alive === false || x.co || x.coT || x.hidden || x.rel === '제자' || r.st === 2 || r.m || !r.sk) return null;
+  const e = wcoFree(s, r) ? null : rcSeat(s, id), a = calY(s) - r.by; if (a < CO_SW.a[0] || a > CO_SW.a[1]) return null; const J = (e ? rcJobsE(s, r, e) : rcJobs(s, r, 1)).filter(j => !kidNoCo(s, id, j.job)); if (!J.length) return null;
+  return { J, e, why: milOn(s, id, r) ? '군 복무 중' : J[0].why };
+}
+function rcNearP(s, id, j, e) { const P = TKN.ok, x = s.people[id], n = e ? sfCur(s, e) : /^(은퇴$|전 |구직 중$)/.test(x.job || '') ? 0 : payForm(s, x); return U.clamp(P[0] + P[1] * ((x.aff || 0) - 50) + P[2] * (j.sal - n) / 1e4, P[3], P[4]); }
+function rcNearHit(s, j, id) {
+  const t = coT(s), rel = npRel(s, s.me, id), le = coStaffLE(coTier(t, j.f), j.job), q = npMul(rel, le - j.L, j.L); return q ? npCoHit(s, t, j.f, j.job, id, q, rel, 0) : '';
+}
 function rcOpen(s, a, k, id) {
+  if (a === 'near') { const N = rcNear(s, k, id); if (N && !N.why && !rcCd(s, k, id)) fireEvent(s, 'co_near', { id }); return; }
   if (!scDone(s, k, id)) return; const b = rcActs(s, k, id).find(z => z.a === a); if (!b || b.why) return; const w = rcWay(s, k, id);
   if (a === 'offx') { delete coT(s).rcw[w.n]; toast('걸어 둔 제의를 거뒀다'); return; }
   if (a === 'ask') { fireEvent(s, 'sf_ask', { tg: id }); return; } if (a === 'rec') { fireEvent(s, 'sf_rec', { id }); return; }
@@ -173,10 +185,11 @@ function rcBoxP(s, id, w) {
 }
 // 카드의 큰 단추 (조사를 마친 사람만)
 function rcBox(s, k, id) {
-  if (!scDone(s, k, id)) return ''; const L = k === 'p' ? srRec(s, id) : null, r = L && L.r;
+  const nr = rcNear(s, k, id), cd = nr ? rcCd(s, k, id) : 0, nh = nr ? `<button type="button" class="rc-b" data-rcgo="near:${k}:${U.esc(id)}"${nr.why || cd ? ' disabled' : ''}><b>회사로 부른다</b><span>${U.esc(cd ? `거절했다 · ${cd}달 뒤에 다시 부를 수 있다` : nr.why || nr.J.slice(0, 2).map(j => rcJobN(s, j)).join(' · '))}</span></button>` : '', box = h => h ? `<div class="rc-box">${h}</div>` : '';
+  if (!scDone(s, k, id)) return box(nh); const L = k === 'p' ? srRec(s, id) : null, r = L && L.r;
   if (r && L.pool && r.pw && r.pw[0] === 'me') return `<div class="rc-box"><div class="rc-w"><b>연습생 약속</b><span>${ymOfT(s, r.pw[1]).y}년에 들어온다</span></div></div>`;
-  const A = rcActs(s, k, id); if (!A.length) return ''; // v453
-  return `<div class="rc-box">${A.map(b => `<button type="button" class="rc-b${b.alt ? ' alt' : ''}" data-rcgo="${b.a}:${k}:${U.esc(id)}"${b.why ? ' disabled' : ''}><b>${b.t}</b><span>${U.esc(b.why || b.sub || '')}</span></button>`).join('')}</div>`;
+  const w = nr && rcWay(s, k, id), A = rcActs(s, k, id).filter(b => !(b.a === 'reach' && w && w.way === 'st')); // v453 · v468: 직원으로 부르는 길은 위의 단추 하나로
+  return box(nh + A.map(b => `<button type="button" class="rc-b${b.alt ? ' alt' : ''}" data-rcgo="${b.a}:${k}:${U.esc(id)}"${b.why ? ' disabled' : ''}><b>${b.t}</b><span>${U.esc(b.why || b.sub || '')}</span></button>`).join(''));
 }
 function rcClick(s, v) {
   if (s.pending) { UI.minimized = false; closePanel(); showEvent(); return; }
@@ -214,6 +227,20 @@ E({
     return [{ t: d.pre ? `${d.pre}세가 되면 연습생으로 와 달라고 한다` : '연습생으로 와 달라고 한다', h: `와 줄 가능성 ${fmtPct(p)}`, f: s => rcTr(s, d, r, p) }, no];
   },
 });
+function rcJobN(s, j) { return `${Object.keys(coT(s).f).length > 1 ? coFName(coT(s), j.f) + ' ' : ''}${j.job === 'trainer' ? trFieldN(j.k) : CO_JOBS[j.job]}`; }
+E({
+  id: 'co_near', cat: '캐스팅', tag: 'career', bg: 'meeting', keepPop: true, title: '회사로 부르기',
+  cond: s => coOn(s),
+  init(s, d) { const N = rcNear(s, 'p', d.id); d.e = N && N.e; d.J = N && !N.why ? N.J.filter(j => !j.why) : []; if (!d.J.length) d.skip = true; },
+  text(s, d) { const x = s.people[d.id], j = d.e ? (heirSeatOf(s, s.w.P[d.id]) || {}).n || x.job : x.job; return [`${srNm(x)} · ${pAge(s, x)}세 · ${tcKnW(s, d.id)}`, j ? `지금: ${j}` : '', rcSkLine(s, d.id)].filter(Boolean).join('\n'); },
+  ch(s, d) {
+    return d.J.map(j => { const p = rcNearP(s, d.id, j, d.e); return { t: `${josa(rcJobN(s, j), '으로')} 와 달라고 한다`, h: `월급 ${fmtWon(j.sal)} · 받아들일 가능성 ${fmtPct(p)}`, f: s => rcNearGo(s, d, j, p) }; }).concat([{ t: '그만둔다', no: 1, f: () => '' }]);
+  },
+});
+function rcNearGo(s, d, j, p) {
+  const t = coT(s), r = s.w.P[d.id], nm = srNm(s.people[d.id]); if (!U.chance(p) || d.e && !sfTakeOut(s, { id: d.id, e: d.e })) { rcNoSet(s, 'p', d.id); return `${josa(nm, '은는')} 거절했다.`; }
+  const x = coStaffFromW(s, t, r, j.job, j.k, j.f); x.co.sal = Math.max(x.co.sal || 0, j.sal); return coHireDo(s, { job: j.job, k: j.k, f: j.f }, x) + rcNearHit(s, j, x.id);
+}
 function rcBack(s, d) { if (d.a) coClean(s, d.a.ids, []); if (d.fresh && typeof wCrBack === 'function') wCrBack(s, [d.id]); }
 function rcTr(s, d, r, p) {
   const t = coT(s), nm = srNm(s.people[d.id] || r); if (!U.chance(p)) { rcNoSet(s, 'p', d.id); return `${josa(nm, '은는')} ${rcKid(s, 'p', d.id) ? '부모님과 상의한 끝에 ' : ''}제안을 거절했다.`; }

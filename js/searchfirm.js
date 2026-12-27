@@ -134,7 +134,7 @@ function sfFree(s, q, V, need) {
   if (b === 'tr' && q.tk !== 'mgr') { v = r => tpTeach(r, q.tk); L = tpTrFind(s, q.tk, need + 12, y, 'kr', c.nr, TP.trx, false, true).concat(kn.filter(r => r.sk[teachSk(q.tk)] && r.sk.edu)).filter(r => !r.wj && (did(r) || y - r.by >= 30)); }
   else {
     const J = WCO_J[b === 'tr' ? 'xt' : b === 'al' && !q.top ? 'am' : b]; v = b === 'tr' ? r => cuMgV(sl.kd, z => r.sk[z] ? r.sk[z][0] : 0) : b === 'al' ? r => warLv(s, r.id) : r => r.sk[J.k] ? r.sk[J.k][0] : 0;
-    L = sfPool(s).filter(r => wcoFree(s, r)).concat(kn).filter(r => r.sk[J.k] && y - r.by <= J.a[1] && y - r.by >= (b === 'ceo' || b === 'hd' ? J.a[0] : 26) && did(r)); for (const j of J.ms) if ('mshxk'.includes(j) || b === 'xp') L = L.concat(wPosMs(s, j, Math.max(30, b === 'ceo' || b === 'hd' ? J.a[0] : 30), J.a[1]).filter(r => !r.ps && r.sk[J.k]));
+    L = sfPool(s).filter(r => wcoFree(s, r)).concat(kn).filter(r => r.sk[J.k] && y - r.by <= J.a[1] && y - r.by >= (b === 'ceo' || b === 'hd' ? J.a[0] : 26) && did(r)); for (const j of J.ms) if ('mshxk'.includes(j) || b === 'xp') L = L.concat(wPosMs(s, j, Math.max(30, b === 'ceo' || b === 'hd' ? J.a[0] : 30), J.a[1], 'co').filter(r => !r.ps && r.sk[J.k])); L = L.filter(r => !kidNoSeat(s, r, J, sl)); // v468
   }
   return L.filter(r => v(r) >= need && wcoNrOk(c, r, y) && !ldNo(s, r)).map(r => [r, v(r), rec(r)]);
 }
@@ -219,7 +219,7 @@ function sfCeoCands(s, q, V, need) {
   for (const e of ldLeads(s)) {
     if (sfG(e.g) !== 'hd' || e.k === q.k || ldTop(s, e.k, e.g) !== e.id || !wcoAlive(s, e.id)) continue;
     const l2 = wcoSlot(e.k), r = s.w.P[e.id], x = s.people[e.id], v = wcoLv(s, e.id, 'biz'), a = y - r.by;
-    if ((l2.mk || 'kr') !== 'kr' || l2.t < sl.t || a < J.a[0] - 3 || a > J.a[1] || x && x.co || ldNo(s, r) || !wcoNrOk(c, r, y) || ldYrs(s, e.id, e.g) < LD.sc.yr || v < need) continue;
+    if ((l2.mk || 'kr') !== 'kr' || l2.t < sl.t || a < J.a[0] - 3 || a > J.a[1] || x && x.co || kidNoK(s, e.id, sl, 'ceo') /* v468 */ || ldNo(s, r) || !wcoNrOk(c, r, y) || ldYrs(s, e.id, e.g) < LD.sc.yr || v < need) continue;
     const p = ldPerf(s, e.k, e.g); O.push([e, (0.5 + 2 * p * p) * (l2.kd === sl.kd ? 1 : 0.5) * (!V && wcoTdOf(s, r) === c.td ? 1.6 : 1)]);
   }
   return O;

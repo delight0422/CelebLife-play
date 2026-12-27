@@ -34,7 +34,7 @@ function snExp(r, y) { const I = [].concat(r.h || [], r.th || [], r.vh || [], r.
 function snCand(s, y, ty, wide) {
   const o = [], [a0, a1] = wide ? [SNW.a[0] - 5, SNW.a[1] + 4] : SNW.a, K = new Set(SCH_TY[ty].d.flatMap(d => d.k).filter(k => k !== 'study'));
   for (const id in s.w.P) {
-    const r = s.w.P[id], a = y - r.by; if (r.st !== 1 && r.st !== 3 || a < a0 || a > a1 || r.m || !wcoFree(s, r) || y - r.pf < GO.pf) continue;
+    const r = s.w.P[id], a = y - r.by; if (r.st !== 1 && r.st !== 3 || a < a0 || a > a1 || r.m || !wcoFree(s, r) || kidNoSeat(s, r, WCO_J.xt) /* v468: 자녀는 플레이어가 할 수 있는 일만 */ || y - r.pf < GO.pf) continue;
     const n = snExp(r, y); if (n < SNW.exp) continue; o.push([r, (SNW.td[wcoTdOf(s, r)] || 1) * (0.5 + Math.min(40, n) / 20) * ([...K].some(k => r.sk[k] && r.sk[k][0] >= 50) ? 2 : 1)]);
   }
   return o;

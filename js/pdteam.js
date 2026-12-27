@@ -31,7 +31,7 @@ function pdWNeed(s, k) {
 function pdWHire(s, k, y, P, ms) {
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J.xp, L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0) + ldHdL(s, k), 5, 95), v = r => r.sk && r.sk.compose ? r.sk.compose[0] : 0;
   const okA = r => !!(r.sk && r.sk.compose) && v(r) - L <= WCO.far && y - r.by >= WN.a0 && y - r.by <= J.a[1] && wcoNrOk(c, r, y);
-  let A = (P.kr || []).filter(r => wcoFree(s, r) && okA(r)); for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, WN.a0, J.a[1]).filter(r => !r.ps && okA(r)));
+  let A = (P.kr || []).filter(r => wcoFree(s, r) && okA(r)); for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, WN.a0, J.a[1], 'co').filter(r => !r.ps && okA(r)));
   const r = wPosNear(A.filter(r => L - v(r) <= WCO.far), v, L); if (!r) return false; // 곡을 못 쓰는 사람을 앉히느니 비워 둔다
   if (r.sj) msEnd(s, r, y); wcoSitXJ(s, k, 'xp', r, y); return true;
 }

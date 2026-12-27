@@ -1806,7 +1806,7 @@ function heirCard(s, k, noBtn) {
   const gf = gifts(k).filter(x => x !== 'looks' && x !== 'star').map(x => TALENT_BY[x].n);
   const sk = learnedSkills(k).sort((a, b) => lv(k, b) - lv(k, a)).slice(0, 4).map(x => `${SKILLS[x].n} ${lvi(k, x)}`).join(' · ') || '아직 배운 특기가 없다';
   const tal = talSorted(k).map(t => `<div><div class="row"><span>${t.n}</span><b>${k.tal[t.id]}</b></div>${bar(k.tal[t.id], 100, 'tal')}</div>`).join('');
-  return `<div class="heir-card"><div class="hc-h"><b>${U.esc(k.name)}</b><span class="muted">${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'} · ${TRAIT_BY[k.trait].n}</span></div><div class="hc-g">뛰어난 재능: <b>${gf.length ? gf.join(' · ') : '고르게 평범함'}</b></div><div class="tal-grid tal-col" style="grid-template-rows:repeat(${Math.ceil(TALENTS_SHOWN.length / 2)}, auto)">${tal}</div><div class="hc-sk">특기: ${U.esc(sk)}</div>${wk || heirNow(k) ? `<div class="hc-sk">지금 하는 일: ${U.esc(wk || heirNow(k))}</div>` : ''}${unRow(s, k).map(u => `<div class="hc-sk">${u[0]}: ${U.esc(u[1])}</div>`).join('')}${kr ? `<div class="hc-sk">꿈: ${U.esc(kidDrN(kr.k))}</div>` : ''}${hs ? `<div class="hc-sk">학교: ${srHsLine(s, hs)}</div>` : ''}${ml ? `<div class="hc-sk">병역: ${U.esc(ml)}</div>` : ''}${noBtn ? '' : `<button class="btn primary" data-heir="${k.id}">${U.esc(josa(k.name, '으로'))} 이어 하기</button>`}</div>`;
+  return `<div class="heir-card"><div class="hc-h"><b>${U.esc(k.name)}</b><span class="muted">${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'} · ${TRAIT_BY[k.trait].n}</span></div><div class="hc-g">뛰어난 재능: <b>${gf.length ? gf.join(' · ') : '고르게 평범함'}</b></div><div class="tal-grid tal-col" style="grid-template-rows:repeat(${Math.ceil(TALENTS_SHOWN.length / 2)}, auto)">${tal}</div><div class="hc-sk">특기: ${U.esc(sk)}</div>${wk || heirNow(s, k) ? `<div class="hc-sk">지금 하는 일: ${U.esc(wk || heirNow(s, k))}</div>` : ''}${unRow(s, k).map(u => `<div class="hc-sk">${u[0]}: ${U.esc(u[1])}</div>`).join('')}${kr ? `<div class="hc-sk">꿈: ${U.esc(kidDrN(kr.k))}</div>` : ''}${hs ? `<div class="hc-sk">학교: ${srHsLine(s, hs)}</div>` : ''}${ml ? `<div class="hc-sk">병역: ${U.esc(ml)}</div>` : ''}${noBtn ? '' : `<button class="btn primary" data-heir="${k.id}">${U.esc(josa(k.name, '으로'))} 이어 하기</button>`}</div>`;
 }
 // 인생 결산: 숫자 카드, 마지막 이야기, 받은 상, 대표작, 걸어온 길(나이별), 자녀로 이어 하기
 // 엔딩 칭호 옆: '장래희망은 가수가 되는 것이었다' (장래희망 발표를 안 했으면 없음)
@@ -2736,7 +2736,9 @@ function dictLifeHTML(s) {
     ['선생님', '대학에서 교직 과정을 밟거나 나중에 교육대학원에 들어가 자격증을 딴다 · 임용 시험에 붙으면 학교에 지원한다 · 플레이어가 이사장이나 교장인 학교에도 지원한다'],
     ['모아 둔 돈', '어른이 된 자녀는 번 돈의 5분의 1을 모은다 · 그 자녀로 이어서 하면 함께 받는다'],
     ['자녀로 이어서 하기', '다니던 고등학교와 학과가 그대로 이어진다 · 대학생이면 다니던 대학의 학년 그대로 · 혼자 하는 일을 하고 있었으면 그 일로, 일한 햇수 그대로 · 어린 형제자매는 부모님이 하던 일에서 특기를 배우고 같은 길을 걷는다'],
-    ['부모가 세운 회사', '이름 · 규모 · 평판 · 돈 · 소속 그룹 · 버츄얼 기수 · 연습생 · 직원 · 제휴 학교 그대로 세계의 회사로 남는다 · 분야가 여럿이면 분야마다 따로 남는다 · 만들던 작품은 그 회사가 이어서 낸다 · 대표는 맡겨 둔 CEO, 없으면 본부장, 둘 다 없으면 다른 경영인이 맡는다 · 살아 있는 부모는 회장 (소형 회사는 창업자)으로 남는다 · 그 뒤로는 다른 회사처럼 스스로 자라거나 기운다 · 세계에 빈자리가 없으면 문을 닫는다']]);
+    ['부모가 세운 회사', '이름 · 규모 · 평판 · 돈 · 소속 그룹 · 버츄얼 기수 · 연습생 · 직원 · 제휴 학교 그대로 세계의 회사로 남는다 · 분야가 여럿이면 분야마다 따로 남는다 · 만들던 작품은 그 회사가 이어서 낸다 · 대표는 맡겨 둔 CEO, 없으면 본부장, 둘 다 없으면 다른 경영인이 맡는다 · 살아 있는 부모는 회장 (소형 회사는 창업자)으로 남는다 · 그 뒤로는 다른 회사처럼 스스로 자라거나 기운다 · 세계에 빈자리가 없으면 문을 닫는다'],
+    ['자녀의 일', '세계의 다른 사람과 똑같이 빈자리에 지원해 뽑힌다 · 작곡가 · 작사가 · 프로듀서 · 연출감독 · 시나리오 작가 · 애니메이션 감독 · 애니메이터 · 편집자 · 강사와 회사의 A&R · 마케터 · 트레이너 · 헤드헌터 (스물세 살부터) · 이어 하면 다니던 회사와 자리, 월급, 참여한 작품 수와 히트가 그대로다'],
+    ['회사로 부르기', '가족과 가까운 사람 (친밀도 65부터)에게 직원 자리를 권할 수 있다 · 받아들일지는 사이와 지금 벌이로 정해진다 · 그 자리에 바라는 실력보다 많이 모자라면 낙하산 소문이 난다']]);
   h += `<div class="sec-h">💼 사람들의 일</div>` + dxBox('', [
     ['정하는 법', '업계에서 활동하지 않는 어른은 가장 잘하는 특기의 일을 한다 · 어느 특기도 10레벨이 안 되면 회사원'],
     ['특기와 일', '보컬 · 랩 · 연기는 트레이너 · 댄스는 댄서 · 악기와 작곡은 연주가 · 그림은 일러스트레이터 · 영어와 일본어는 번역가 · 영상 편집과 연출은 편집자 · 학업과 교육은 강사 · 사업 · 화술 · 작문 · 작사 · 예능 · 게임 · 스카우트는 마케터'],

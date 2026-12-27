@@ -1630,7 +1630,7 @@ function tpTrFind(s, k, L, y, mk, nr, lo, best, all) { // v399: all — 맞는 �
     //   v300: 학교 선생님(sct)은 데려오지 않는다 (school.js)
     //   v340: 채널을 하고 있는 개인 크리에이터 (yc)도
     //   v345: 회사 대표 · 직원 자리를 맡은 사람 (ps — worldco.js)도
-    if (r.st === 2 || r.st === 4 /* v399: 업계를 떠난 사람 */ || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || !wPick(s, id) || y - r.by < Math.max(TP.tra[0], WN.a0) || y - r.by > TP.tra[1] || nr && nr[id] != null && y - nr[id] < (typeof WCO_ST !== 'undefined' ? WCO_ST.nr : 3) || !wEntOk(s, r, y)) continue; // v399: 일한 적 없는 사람은 31세까지
+    if (r.st === 2 || r.st === 4 /* v399: 업계를 떠난 사람 */ || r.tm || r.ag || r.sct || r.sj || r.va || r.yc || r.ps || !r.sk || !r.sk[ts] || !r.tl || (r.m || null) !== m || !wPick(s, id, r, 'co') || y - r.by < Math.max(TP.tra[0], WN.a0) || y - r.by > TP.tra[1] || nr && nr[id] != null && y - nr[id] < (typeof WCO_ST !== 'undefined' ? WCO_ST.nr : 3) || !wEntOk(s, r, y)) continue; // v399: 일한 적 없는 사람은 31세까지
     const d = (r.sk.edu ? r.sk.edu[0] : 1) * 0.5 + r.sk[ts][0] * 0.5 - L;
     if (all && d <= TP.trt) E.push([r, d]);
     if (d >= -(lo || TP.trt) && d <= TP.trt) C.push(r);
@@ -2490,7 +2490,7 @@ function wTeach(s, r, y) {
 //   기록: ij 강사로 일하기 시작한 해 · ik 가르치는 분야 (트레이너 분야). 그만두면 지난 일(th)에 '학원 강사'로 남는다 (트레이너로 일한 기록과 같은 꼴)
 //   시작 · 그만둠은 세계 번호 · 사람 번호 · 그해로 정한 난수 (세상을 떠나는 것과 같게 — 같은 해를 다시 굴려도 같다)
 function wInst(s, r, y, k) {
-  if (milOn(s, r.id, r) || r.ij == null && kidShut(s, r.id) /* v463 */) return; // v461: 군 복무 중에는 시작하지도 그만두지도 않는다
+  if (milOn(s, r.id, r) || r.ij == null && kidShut(s, r.id, 'inst') /* v463 */) return; // v461: 군 복무 중에는 시작하지도 그만두지도 않는다
   const R = seedRnd(idSeed(s.w.id + ':i:' + r.id + ':' + y));
   if (r.ij != null) { if (R() < TP.ti[1]) { wInstEnd(r, y); return; } }
   else { if (y - r.by < TP.tra[0] || R() >= TP.ti[0]) return; r.ij = y; r.ik = k; }
@@ -2585,7 +2585,7 @@ function wNewA(x) { return (x ? WN.xa0 : WN.a0) + U.wpick(WN.a.map((w, i) => [i,
 function wNewL(J, a, x) { const d = (a - (x ? WN.xa0 : WN.a0)) / 8, u = Math.random(), W = J.nw ? WN.lv : WN.lw, [lo, hi] = J.lv; return Math.round(lo + (hi - lo) * (W[0] + W[1] * d * d + W[2] * u * u)); }
 function wPyrA(k) { const [a, b, c, d] = WN.py[k], L = []; for (let i = a; i <= b; i++) { const q = i < c ? (c - i) / (c - a) : i > d ? (i - d) / (b - d) : 0; L.push([i, 0.05 + 0.95 * (1 - q) * (1 - q)]); } return U.wpick(L, e => e[1])[0]; }
 // 일해 본 사람인가 (활동 · 트레이너 · 직원 · 버츄얼 · 채널 — 만난 사람 · 전직 희망자도) · 업계 일을 새로 시작할 수 있나 (일해 본 적이 없으면 31세까지)
-function wWorked(s, r) { return !!(r.sj || r.tk || r.ps || r.sct || r.ij != null /* 지금 첫 직장에 다니는 사람도 */ || (r.th && r.th.length) || (r.h && r.h.length) || (r.vh && r.vh.length) || (r.ych && r.ych.length) || r.wj || s.people[r.id]); }
+function wWorked(s, r) { const x = s.people[r.id]; return !!(r.sj || r.tk || r.ps || r.sct || r.ij != null /* 지금 첫 직장에 다니는 사람도 */ || (r.th && r.th.length) || (r.h && r.h.length) || (r.vh && r.vh.length) || (r.ych && r.ych.length) || r.wj || x && x.rel !== '자녀' && x.rel !== '형제자매' /* v468: 가족은 실제로 일한 기록으로만 */); }
 function wEntOk(s, r, y) { return y - r.by <= WN.old || wWorked(s, r); }
 // 중도 이탈 — 업계를 아주 떠난다 (r.st 4). 해마다 한 번 (worldco.js wcoQuit — 세계 회사의 팀원 · 팀장 · A&R · 트레이너, msYear — 회사 직원 일의 명단). 다시 뽑히지 않는다 — 지난 일 · 인맥은 남는다
 //   b 누구나 · nw [이만큼, 업계 경력 몇 년까지 (팀원 · 명단)] · d [자리가 바라는 실력에 못 미침, 이만큼 모자라면 끝] · st [승진 못 하고 같은 자리, 몇 해부터, 몇 해 만에 끝] · hst 팀장 (본부장 자리가 있는 회사) · f 회사가 빚 · 긴축
@@ -2726,13 +2726,13 @@ function msFill(s, y, init) {
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
     //   v328: 이 일로 전직하고 싶은 진짜 사람 (부모님 등 — r.wj)은 그 일에만
     const wx = s.people[id] && !msIndP(s.people[id]) && !wLive(s, id) ? (r.wj && MS_J[r.wj] && wJobRealOk(s.people[id]) ? r.wj : '-') : null;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || milOn(s, id, r) /* v461 */ || kidShut(s, id) /* v463 */ || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || milOn(s, id, r) /* v461 */ || kidShut(s, id, 'ms') /* v463 */ || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
     //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 (켄고 검수: 명단에 들면 해마다 msSync가 세계 기록 값으로 덮어, 진짜 사람으로 지내며 는 실력이 되돌아갔다)
     if (s.people[id]) wSeen(s, s.people[id], true);
     //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)
     //     주 특기는 학업 · 외국어 (acad)와 게임 · 교육을 빼고 센다 (켄고 다시 검수: 학교에서 기른 학업이 거의 늘 가장 높아 일 없는 사람을 거의 받지 못했다)
     const top = Math.max(0, ...Object.keys(r.sk).filter(k => k !== 'game' && k !== 'edu' && !(SKILLS[k] && SKILLS[k].cat === 'acad')).map(k => r.sk[k][0]));
-    for (const j in C) if ((!wx || wx === j) && a >= (MS_J[j].a0 || 0) && msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].nw || msLv(r, j) >= top - 5) && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
+    for (const j in C) if ((!wx || wx === j) && !kidNoMs(s, id, j) /* v468 */ && a >= (MS_J[j].a0 || 0) && msLv(r, j) >= MS_J[j].lv[0] && (!MS_J[j].nw || msLv(r, j) >= top - 5) && (!MS_J[j].l2 || (r.sk[MS_J[j].k2] && r.sk[MS_J[j].k2][0] >= MS_J[j].l2))) C[j].push(r);
   }
   for (const j in C) {
     //   v328: 이 일로 전직하고 싶은 사람 (r.wj)이 먼저
@@ -3257,12 +3257,12 @@ function wPosBoss(s, agId) {
   return x;
 }
 // 그 일의 명단에서 a0~a1살 (진짜 사람 · 세상을 떠난 사람 · 다른 나라 사람은 빼고)
-function wPosMs(s, j, a0, a1) {
+function wPosMs(s, j, a0, a1, f) { // f: 자녀에게 열린 분야 (rel.js KID_OPEN — v468)
   if (!wOn(s)) return [];
   msEnsure(s);
   if (!msOn(s)) return [];
   const y = calY(s);
-  return (s.w.ms[j] || []).map(id => s.w.P[id]).filter(r => r && wPick(s, r.id, r) && r.st !== 2 && !r.m && r.sk && r.tl && y - r.by >= a0 && y - r.by <= a1);
+  return (s.w.ms[j] || []).map(id => s.w.P[id]).filter(r => r && wPick(s, r.id, r, f) && r.st !== 2 && !r.m && r.sk && r.tl && y - r.by >= a0 && y - r.by <= a1);
 }
 // CEO 제의한 회사의 회장 · 창업자 (company.js ceo_offer). key: 회사 이름 — 그 회사의 회장이 이미 있으면 그 사람 (s.w.wo), mk: 회사의 나라
 function wPosOwner(s, a0, a1, job, key, mk) {

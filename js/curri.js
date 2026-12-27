@@ -169,7 +169,7 @@ function cuWHire(s, k, y, P, ms, n, ini) {
   if (!n && !ini && ldScout(s, k, 'tr', false, 'mgr')) return true; // 다른 회사 매니저 (lead.js — 팀원의 이직과 같게)
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J.xt, L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0) + ldHdL(s, k), 5, 95), v = r => cuMgV(sl.kd, z => r.sk && r.sk[z] ? r.sk[z][0] : 0);
   const okA = r => !!(r.sk && r.sk.scout) && v(r) - L <= WCO.far && y - r.by >= WN.a0 && y - r.by <= J.a[1] && wcoNrOk(c, r, y);
-  let A = (P.kr || []).filter(r => wcoFree(s, r) && okA(r)); for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, WN.a0, J.a[1]).filter(r => !r.ps && okA(r)));
+  let A = (P.kr || []).filter(r => wcoFree(s, r) && okA(r) && !kidNoSeat(s, r, WCO_J.xt) /* v468 */); for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, WN.a0, J.a[1]).filter(r => !r.ps && okA(r)));
   if (n) { const C = A.filter(r => L - v(r) <= WCO.far); return C.length >= n ? C : A.sort((a, b) => v(b) - v(a)).slice(0, n); } // 플레이어가 본부장일 때의 지원자 (lead.js hd_hire)
   const r = wPosNear(A.filter(r => L - v(r) <= WCO.far), v, L) || A.reduce((b, q) => !b || v(q) > v(b) ? q : b, null); if (!r) return false;
   if (r.sj) msEnd(s, r, y); wcoSitXJ(s, k, 'xt', r, y); return true;

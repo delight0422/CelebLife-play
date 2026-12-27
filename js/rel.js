@@ -309,10 +309,19 @@ function wLive(s, id) {
 // v461 (17): 지금 새로 뽑을 수 있나 — 세계의 흐름에 들고 (wLive), 군 복무 중이 아닌 사람 (mil.js). r 그 사람의 기록 (풀 · 세계)
 //   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
 //   v463: 플레이어의 자녀는 열린 일에만 (KID_OPEN — 버전마다 하나씩 연다)
-//   분야: sch 학교 (v465)
-const KID_OPEN = ['sch'];
+//   분야: sch 학교 (v465) · ms 스태프 명단 · co 회사 자리 · inst 학원 강사 (v468)
+const KID_OPEN = ['sch', 'ms', 'co', 'inst'];
 function kidShut(s, id, f) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && !KID_OPEN.includes(f); }
-function wPick(s, id, r) { return wLive(s, id) && !kidShut(s, id) && !milOn(s, id, r); }
+function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r); }
+// v468: 플레이어가 할 수 없는 일 — 자녀는 하지 않는다 (이어 할 수 없으므로). 스태프 명단: 안무가 · 음악방송 PD · 예능 작가 · 경영인 · 캐스팅 디렉터, 회사에 속해야 하는 일 (A&R · 마케터 — 명단이 아니라 실제 회사 자리로 들어간다)
+//   회사 자리 (worldco.js WCO_J): 원장 · 캐스팅 디렉터 · 기획 PD · 트레이닝 매니저 / 플레이어 회사의 직원 (company.js CO_JOBS)
+const KID_NO_MS = 'dbtxshm', KID_NO_CO = ['cast', 'mfind', 'pd', 'live', 'tmgr'];
+function kidNoMs(s, id, j) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && KID_NO_MS.includes(j); }
+//   방송사 · 배급사는 플레이어가 세계 회사로 다니지 않고, 대표는 플레이어가 맡을 수 있는 종류의 회사만 (company.js hireMake)
+const KID_CEO = ['music', 'mcn', 'prod', 'ani', 'sf'];
+function kidNoK(s, id, sl, g) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && (sl.kd === 'dist' || g === 'ceo' && !KID_CEO.includes(sl.kd)); }
+function kidNoSeat(s, r, J, sl) { const x = s.people && s.people[r.id]; return !!x && x.rel === '자녀' && (J === WCO_J.dir || J === WCO_J.hh || J === WCO_J.xd || J === WCO_J.xt || !!sl && kidNoK(s, r.id, sl, J === WCO_J.ceo ? 'ceo' : '')); }
+function kidNoCo(s, id, job) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && KID_NO_CO.includes(job); }
 // 세계에서 하는 일 이름 (r 세계 기록 · 풀 기록 — pool). 팀은 그 멤버의 일로
 function wTmNm(f) { return { idolg: '아이돌', band: '밴드 멤버' }[f] || NPC_F[f].n; }
 function wJobNm(s, r, pool) {
@@ -329,8 +338,8 @@ function wKnM(s) {
     const L = tpOn(s) ? s.tp.L : [], r = p || (L.length && L[L.length - 1].id === x.id ? L[L.length - 1] : s.w.P[x.id]) /* 방금 풀로 돌아간 사람 */; if (!r) continue; const pool = r !== s.w.P[x.id]; if (pool && !r.ret) r.ret = 1;
     if (!pool && r.sct) { delete x.wjb; continue; } // 학교 일은 tckn.js가
     const j = wJobNm(s, r, pool);
-    if (j) { if (x.job === j) x.wjb = j; else if (x.wjb || !x.ind) { x.job = x.wjb = j; x.ind = !pool; } }
-    else if (x.wjb) { if (x.job === x.wjb) x.job = pAge(s, x) < 19 ? '학생' : pAge(s, x) >= PJ.old[0] ? '은퇴' : `전 ${x.wjb}`; delete x.wjb; x.ind = false; }
+    if (j) { if (x.job === j) { x.wjb = j; if (!pool) x.ind = true; /* v468: 혼자 하던 편집자가 업계의 편집자로 */ } else if (x.wjb || !x.ind) { x.job = x.wjb = j; x.ind = !pool; } }
+    else if (x.wjb) { if (x.job === x.wjb || x.job === '은퇴' && kidOwn(x) /* v468 */) x.job = pAge(s, x) < 19 ? '학생' : pAge(s, x) >= PJ.old[0] ? '은퇴' : `전 ${x.wjb}`; delete x.wjb; x.ind = false; }
     //   플레이어 회사 · 그룹 · 직장에서 나온 사람: 업계 일을 쉬는 사람으로 세계에 (다른 회사가 데려가거나 다른 일을 찾는다)
     else if (!pool && !r.st && !x.ind && /^전 /.test(x.job || '') && r.sk && r.tl) { r.st = 1; r.ly = y; }
   }

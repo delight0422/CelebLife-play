@@ -10,7 +10,7 @@ function heirGo(s, kid) {
     const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); tpTake(s, [kid.id]); }
     for (const q of s.tp.L) if (q.kd === 1) q.kd = 2;
   }
-  delete kid.ws; heirSch(s, kid); heirUni(s, kid, pj); heirJob(s, kid, pj);
+  delete kid.ws; delete kid.jk; heirSch(s, kid); heirUni(s, kid, pj); if (!heirWork(s, kid)) heirJob(s, kid, pj); // v468
 }
 // 그해 3월이 인생의 몇째 달인가 (s.t)
 function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth, 0, 1e4); }
@@ -37,11 +37,90 @@ function heirJob(s, kid, pj) {
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }
 // 이어 하기 카드의 '지금 하는 일' (ui.js heirCard)
-function heirNow(x) { return HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
+function heirNow(s, x) { const r = s.w && s.w.P[x.id], e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
 function heirSch(s, kid) {
   const sy = schoolYear(s), e = s.edu, h = kid.hs; e.midIn = sy >= 7; e.hsIn = sy >= 10; if (!h || !schOn(s)) return;
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
   if (sy <= 12 && h[9] == null) { e.hs = `${sc.n} ${D.d.n}`; e.hsBonus = D.d.k.filter(k => k !== 'study'); s.done.hs_choice = 1; if (sy < 10) e.app = { ye: h[2], P: [[h[0], h[1]]], r: [h[0], h[1], h[3] || 0, 0] }; }
+}
+
+// ═══════ v468 회사 일 · 만드는 일로 이어 하기 (17 자녀의 직업) ═══════
+// 세계의 그 자리를 비우고 같은 자리에 플레이어가 앉는다. 앉는 길은 스카우트로 옮길 때와 같다 (lead.js scTake — 직원 협상의 sign). 들어온 달 · 월급 · 업무 평가 · 본부 · 맡던 가수와 크리에이터 · 지난 경력은 그 사람의 기록 그대로
+// 회사에서 앉은 자리 { k 회사, g 칸, b 일, top 팀장, hd 본부장, rk 높이 (0 팀원 · 1 팀장 · 2 본부장 · 3 대표), n 회사와 자리 이름 }
+function heirSeatOf(s, r) {
+  const k = r.ps ? r.ps[4] : r.ag && r.tk ? 'ag:' + r.ag : null, c = k && wcoOn(s) && s.w.C[k], sl = c && wcoSlot(k), id = r.id; if (!sl) return null;
+  const O = (g, b, rk, n) => ({ k, g, b, top: rk === 1 ? 1 : 0, hd: rk === 2 ? 1 : 0, rk, n: `${sl.n} ${n}` });
+  if (c.ceo === id) return O('ceo', 'ceo', 3, wcoHeadN(sl));
+  for (const g of WCO_HD) if (c[g] === id) return O(g, 'hd', 2, '본부장');
+  if (r.ag && r.tk) { const g = ['trl', 'tr2', 'tr3'].find(x => c[x] === id); return O(g ? g.replace('trl', 'tr') : 'tr', 'tr', g ? 1 : 0, trFieldN(r.tk) + (g ? ' 팀장' : '')); }
+  if ((c.anr || []).includes(id)) { const g = c.anr[0] === id ? 'al' : ['al2', 'al3'].find(x => c[x] === id); return O(g || 'al', 'al', g ? 1 : 0, g ? 'A&R 팀장' : 'A&R 담당자'); }
+  for (const b of ['mk', 'hf']) { const g = [b, b + '2', b + '3'].find(x => c[x] === id); if (g || (c[WCO_TX[b]] || []).includes(id)) return O(g || b, b, g ? 1 : 0, g ? LD_GN[b] : WCO_J[b].n); }
+  for (const b of ['xe', 'xp']) if ((c[b] || []).includes(id)) return O(b, b, b === 'xe' && c.xel === id ? 1 : 0, b === 'xe' && c.xel === id ? LD_GN.xe : WCO_J[b].n);
+  return null;
+}
+const HEIR_KD = { mk: 'marketer', al: 'anr', hf: 'headhunter', xe: 'editor', xp: 'producer' };
+// 본부장의 직업: 가장 나중에 하던 일 (그 회사에 있는 팀의 일만) — 기록이 없으면 마케터
+function heirHdKind(r, sl) { if (sl.kd === 'sf') return 'headhunter'; const L = (r.th || []).slice().reverse().map(e => e.length === 4 && e[2] !== '학원 강사' ? e[3] === 'acting' ? 'acttrainer' : 'trainer' : /마케/.test(e[4] || '') ? 'marketer' : /A&R/.test(e[4] || '') ? 'anr' : /편집/.test(e[4] || '') ? 'editor' : '').filter(j => j && (j !== 'anr' || sl.kd === 'music') && (j !== 'editor' || sl.kd === 'mcn') && (!/trainer/.test(j) || sl.o.kind)); return L[0] || 'marketer'; }
+// 지난 일 → 경력 (직업 창 · 경력으로 치는 달)
+const HEIR_LG = [[/작곡가$/, 'composer'], [/작사가$/, 'lyricist'], [/프로듀서$/, 'producer'], [/^(연출감독|연출가)$/, 'director'], [/시나리오 작가$/, 'writer'], [/애니메이션 감독$/, 'adir'], [/(애니메이터|작화가)$/, 'animator'], [/(편집자|편집팀장)$/, 'editor'], [/(마케터|마케팅 팀장)$/, 'marketer'], [/A&R/, 'anr'], [/(헤드헌터|헤드헌터 팀장)$/, 'headhunter']];
+function heirPast(s, r) {
+  const L = []; for (const e of r.th || []) { const tr = e.length === 4 && e[2] !== '학원 강사', id = tr ? e[3] === 'acting' ? 'acttrainer' : 'trainer' : (HEIR_LG.find(q => q[0].test(e[4] || '')) || [])[1]; if (!id || !CAREERS[id]) continue; const a = heirAt(s, e[0]), b = Math.min(s.t, heirAt(s, e[1])); if (b > a) L.push({ id, ic: CAREERS[id].ic, n: tr ? `${e[2]} ${trFieldN(e[3])}`.trim() : e[4], from: a, to: b, end: '' }); }
+  if (L.length) s.careerLog = (s.careerLog || []).concat(L).sort((a, b) => a.from - b.from); return L;
+}
+// 시작 함수가 남기는 '새로 들어간 사람' 몫 (특기가 오름 · 인생 기록 · 들어간 달의 창)은 되돌린다
+function heirRun(s, f) {
+  const p = me(s), K = {}; for (const k in p.sk) K[k] = Object.assign({}, p.sk[k]); const ms = s.ms.slice(), q = (s.queue || []).slice(), pd = s.pending;
+  f(); Object.assign(p.sk, K); s.ms = ms; s.queue = q; s.pending = pd;
+}
+// 일하던 달 수 (복무한 달은 뺀다)
+function heirMon(s, kid, y) { const ml = milSpan(s, kid), ms = ml ? Math.max(0, Math.min(milNow(s), ml[1]) - Math.max(y * 12 + 2, ml[0])) : 0; return Math.max(1, s.t - heirAt(s, y) - ms); }
+function heirWork(s, kid) {
+  const r = s.w && s.w.P[kid.id]; if (!r || r.sct || r.tm || r.st === 2) return ''; const e = heirSeatOf(s, r), y0 = e ? r.ps ? r.ps[0] : r.ty : r.sj ? r.sy : r.ij != null ? r.ij : null; if (y0 == null) { heirPast(s, r); return ''; }
+  heirPast(s, r); const m = heirMon(s, kid, y0); let id = '';
+  if (e) id = heirCo(s, kid, r, e, m); else if (r.sj && HEIR_MS[r.sj]) { const j = r.sj, [q, t] = HEIR_MS[j](s, r, m); msEnd(s, r, y0); (r.th || []).pop(); if (r.th && !r.th.length) delete r.th; s.tracks[q] = t; id = q; }
+  else if (r.ij != null) { wInstEnd(r, y0); const [q, t] = HEIR.강사(s, kid, m); s.tracks[q] = t; id = q; }
+  if (!id) return ''; const P = (s.careerLog || []).filter(c => c.id === id).reduce((a, c) => a + c.to - c.from, 0);
+  s.carM = Object.assign({}, s.carM, { [id]: m + P }); s.everSuccess = true; r.st = 1; delete r.sj; delete r.pj; const n = careerSeg(s, id); (s.carOn = s.carOn || {})[id] = { n, from: s.t - m };
+  coMeetJob(s, id); addLog(s, `지금 ${josa(e ? e.n : n, '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
+}
+// 만드는 일: 참여한 작품 수 (r.sc) · 히트 (r.sh)로. 등급은 곡 · 앨범이면 게임의 셈 그대로 (musicstaff.js wTier · pTier), 작품은 히트 수로 [첫 작품부터, 히트 1 · 2 · 5편]
+function heirRep(r) { return U.clamp(Math.round(10 + (r.sc || 0) * 0.5 + (r.sh || 0) * 3), 0, 80); }
+function heirTier(r, T) { const h = r.sh || 0; return !r.sc ? 0 : h >= 5 ? T[3] : h >= 2 ? T[2] : h ? T[1] : T[0]; }
+function heirAniT(r, U0) { let k = 0; const p = (r.sc || 0) + (r.sh || 0); while (k < 5 && p >= U0.pts[k + 1]) k++; return [k, p]; }
+const heirSong = q => (s, r, m) => [q, { st: 'active', months: m, rep: heirRep(r), songs: r.sc || 0, hits: r.sh || 0, best: 0, team: null, cc: null }];
+const heirDir = (s, r, m) => ['director', { st: 'active', mode: 'indie', months: m, tier: heirTier(r, [3, 3, 4, 5]), works: r.sc || 0, rep: heirRep(r), hist: [], proj: null, adM: 0, pro: r.sc ? 1 : 0 }];
+const heirAnm = (s, r, m) => { const [k, p] = heirAniT(r, ANIM_UP); return ['animator', { st: 'active', mode: 'free', months: m, tier: k, pts: p, jobs: r.sc || 0, everLead: false, hist: [] }]; };
+const heirEd = (s, r, m) => ['editor', { st: 'active', mode: 'free', months: m, rep: r.sc ? heirRep(r) : 0, jobs: r.sc || 0, hist: [] }];
+const HEIR_MS = {
+  c: heirSong('composer'), l: heirSong('lyricist'),
+  p: (s, r, m) => ['producer', { st: 'active', months: m, rep: heirRep(r), albums: r.sc || 0, hits: r.sh || 0 }],
+  v: heirDir, q: heirDir, a: heirAnm, r: heirAnm, e: heirEd, k: heirEd,
+  w: (s, r, m) => ['writer', { st: 'active', months: m, tier: heirTier(r, [2, 3, 4, 5]), rep: heirRep(r), sold: r.sc || 0, made: r.sc || 0, hist: [] }],
+  g: (s, r, m) => { const k = heirTier(r, [2, 3, 4, 5]); return ['adir', { st: 'active', mode: r.sc ? 'dir' : 'indie', months: m, tier: k, pts: ADIR_UP.pts[k], works: r.sc || 0, shorts: 0, pj: null, hist: [] }]; },
+};
+// 회사 자리에서 뗀다 (나갔다고 알리지 않는다 — 플레이어가 그대로 앉는다)
+function heirOff(s, r, e) {
+  const c = s.w.C[e.k], M = e.b === 'tr' && s.tp && s.tp.at && s.tp.at[r.ag];
+  if (M) for (const q of Object.keys(M)) { const L = tpTrIds(M, q).filter(i => i !== r.id); if (L.length) M[q] = L; else delete M[q]; }
+  if (r.ps) wcoUnseat(s, r); if (c.trl === r.id) c.trl = null; for (const g of ['mk2', 'mk3', 'al2', 'al3', 'tr2', 'tr3', 'xel']) if (c[g] === r.id) delete c[g];
+  for (const q of ['ps', 'ag', 'tk', 'ty', 'rv', 'lv', 'dv']) delete r[q];
+}
+function heirCo(s, kid, r, e, m) {
+  const sl = wcoSlot(e.k), c = s.w.C[e.k], tk = r.tk, dv = r.dv, ev = r.ev, sal = e.b === 'ceo' ? 0 : sfCur(s, { k: e.k, g: e.g, id: r.id, mem: e.rk ? 0 : 1 });
+  if (e.b === 'ceo') {
+    const f = WCO_MF[sl.kd]; if (!KID_CEO.includes(sl.kd)) return ''; const d = { job: sl.kd === 'sf' ? 'headhunter' : 'marketer', n: sl.n, tier: sl.t, f, keep: false }, mc = sl.kd === 'mcn' ? e.k.slice(3) : null;
+    heirOff(s, r, e); ceoOfferFill(s, d, { ag: sl.o.kind ? e.k.slice(3) : null, agN: sl.n, mcn: mc }); d.mcn = mc; heirRun(s, () => { hireMake(s, d); }); const t = s.tracks.agency; t.months = m; return 'agency';
+  }
+  const kind = e.b === 'hd' ? heirHdKind(r, sl) : e.b === 'tr' ? tk === 'acting' ? 'acttrainer' : 'trainer' : HEIR_KD[e.b], PG = e.b === 'xp' ? Object.keys(c.pg || {}).filter(g => c.pg[g] === r.id) : [], CR = e.b === 'xe' ? (s.w.yc || []).filter(i => { const q = s.w.P[i]; return q && q.ed && q.ed[0] === r.id; }).map(i => [i, s.w.P[i].ed.slice()]) : [], lead = !!e.top, past = (r.th || []).some(z => /(팀장|본부장)$/.test(z[4] || ''));
+  heirOff(s, r, e); if (PG.length) for (const g of PG) c.pg[g] = 'me';
+  heirRun(s, () => {
+    NEGO[kind].sign(s, { kind, ag: scAg(kind, e.k), agN: sl.n, mcn: sl.kd === 'mcn' ? e.k.slice(3) : null, tier: sl.t, k: tk && kind !== 'acttrainer' ? tk : e.hd && kind === 'trainer' ? TR_FIELDS.slice().sort((a, b) => lv(kid, teachSk(b)) - lv(kid, teachSk(a)))[0] : null, sal, lead, hd: e.hd ? e.g : 0, sco: 1 });
+    const t = s.tracks[kind]; if (dv && ldDvN(e.k) >= 2) { t.dv = dv; ldMeFix(s, kind, t); } if (e.hd) ldHdOn(s, kind, e.g);
+    if (CR.length && kind === 'editor') { edCarry(s); for (const [i, ed] of CR) { ed[0] = 'me'; s.w.P[i].ed = ed; } edFix(s, e.k); }
+  });
+  const t = s.tracks[kind]; if (r.sc && kind === 'producer') Object.assign(t, { rep: Math.max(t.rep || 0, heirRep(r)), albums: r.sc, hits: r.sh || 0 }); if (r.sc && kind === 'editor') Object.assign(t, { rep: Math.max(t.rep || 0, heirRep(r)), jobs: r.sc }); // 만드는 일의 실적
+  t.months = m; t.sal = t.salBase = sal; if (t.salBase0 != null) t.salBase0 = lead ? Math.round(sal / leadRaise(kind) / 1e5) * 1e5 : sal; if (ev != null) t.ev = ev; t.everLead = !!(t.lead || t.hd || past); if (!t.lead && !t.hd && LD_ALL.includes(kind) && (empExpMonths(s, kind) + m >= LD.jr.yr * 12 || past)) t.jr = 1;
+  return kind;
 }
 
 // ═══════ v466 부모가 세운 회사가 세계에 남는다 (17 자녀의 직업) ═══════

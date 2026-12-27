@@ -120,7 +120,7 @@ function schOwFirst(s, sc) {
 function schOwCand(s, sc, y) {
   const A = [], B = [], [a0, a1] = SCH_OW.c;
   for (const id in s.w.P) {
-    const r = s.w.P[id], a = y - r.by; if (r.st !== 1 || a < a0 || a > a1 || r.m || !wcoFree(s, r) || !wEntOk(s, r, y)) continue;
+    const r = s.w.P[id], a = y - r.by; if (r.st !== 1 || a < a0 || a > a1 || r.m || !wcoFree(s, r) || kidNoSeat(s, r, WCO_J.xt) /* v468 */ || !wEntOk(s, r, y)) continue;
     const p = tcPrYrs(r), q = p && tcPrYrs(r, sc.id); if (p) { A.push([r, p + q * (SCH_OW.pr - 1)]); continue; }
     let n = 0; for (const e of (r.h || []).concat((r.th || []).filter(e => e.length === 4 || e[2] === ''), r.vh || [], r.ych || [])) n += Math.max(0, (e[1] || y) - e[0]);
     if (n >= 5) B.push([r, Math.min(30, n) * (r.hs && r.hs[0] === sc.id ? SCH_OW.gr : 1)]);

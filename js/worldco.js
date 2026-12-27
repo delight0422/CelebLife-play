@@ -414,7 +414,7 @@ function warSit(s, k, i, r, start) {
   (c.anr = c.anr || [])[i] = r.id;
   r.ps = [start, nm, J.k, 'wstf', k];
   delete r.st; delete r.ly;
-  if (x && x.alive !== false) { x.job = J.n; x.coT = k.slice(3) + '#anr'; x.coSk = J.k; }
+  if (x && x.alive !== false) { x.job = J.n; if (!npFam(s, r.id)) { x.coT = k.slice(3) + '#anr'; x.coSk = J.k; } /* v468: 가족은 플레이어의 직장 동료가 아니다 (세계의 흐름에서 빠지지 않게 — rel.js wLive) */ }
 }
 function warFill(s, k, y, P, init, n) { // v399: n — 담당자 지원자 명단만 (lead.js hd_hire)
   const c = s.w.C[k], sl = wcoSlot(k), A = c.anr = c.anr || [], N = warCap(s, k), h = warMe(s, k) === 2 || !init && (ldHold(s, k, 'al') || ldOpen(s, k, 'al')); // v391: 팀장 자리를 밖에서 찾는 동안 · 플레이어의 답을 기다리는 동안은 비워 둔다
@@ -425,7 +425,7 @@ function warFill(s, k, y, P, init, n) { // v399: n — 담당자 지원자 명�
     const J = WCO_J[i ? 'am' : 'al'], L = U.clamp(coRoleVals(sl.t, Math.min(i, 3)).lv + coOfs(k.slice(3) + '#anr') + (WCO_TDB.sl[c.td] || 0) + (init ? 0 : ldHdL(s, k)) + U.int(-3, 3), 5, 95), v = r => r.sk && r.sk[J.k] ? r.sk[J.k][0] : 0;
     const near = r => !!(r.sk && r.sk[J.k]) && Math.abs(v(r) - L) <= WAR.far && y - r.by >= J.a[0] && y - r.by <= J.a[1];
     let C = (P.kr || []).filter(r => wcoFree(s, r) && near(r));
-    if (!init) for (const j of J.ms) C = C.concat(wPosMs(s, j, J.a[0], J.a[1]).filter(r => !r.ps && near(r)));
+    if (!init) for (const j of J.ms) C = C.concat(wPosMs(s, j, J.a[0], J.a[1], 'co').filter(r => !r.ps && near(r)));
     C = C.filter(r => wcoNrOk(c, r, y)); // v388
     if (n) return C;
     let r = wPosNear(C, v, L);
@@ -581,7 +581,7 @@ function wcoTm390(s) {
   if (EDX.on && s.mcnCo) { for (const x in s.mcnCo) { const o = s.mcnCo[x], tk = x + '#ed'; for (const id of [o.lead].concat(o.staff || [])) if (id) coLeaveTeam(s.people[id], tk, s); } delete s.mcnCo; } // v405: MCN 편집팀 (edteam.js)
 }
 // 일 없는 세계 사람 (나라마다): 꿈을 접은 사람 · 은퇴한 사람 (트레이너 · 선생님 · 강사 · 명단 스태프 · 활동 중인 사람 · 진짜 사람 · 자리를 맡은 사람은 빼고 — npc.js wPosC와 같게)
-function wcoFree(s, r) { return !!r && (r.st === 1 || r.st === 3) && wPick(s, r.id, r) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc && !!r.sk && !!r.tl; }
+function wcoFree(s, r) { return !!r && (r.st === 1 || r.st === 3) && wPick(s, r.id, r, 'co') && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc && !!r.sk && !!r.tl; }
 function wcoPool(s, y) {
   const P = { kr: [], jp: [], us: [] };
   for (const id in s.w.P) { const r = s.w.P[id], a = y - r.by; if (a >= WN.a0 && a <= 64 && wcoFree(s, r) && wEntOk(s, r, y)) (P[r.m || 'kr'] || (P[r.m] = [])).push(r); }
@@ -625,8 +625,8 @@ function wcoFill(s, k, seat, y, P, init, ms) {
   const far = seat === 'ceo' ? WCO.far * WCO_TDK.wide : WCO.far, v = r => r.sk && r.sk[J.k] ? r.sk[J.k][0] : 0, near = r => !!(r.sk && r.sk[J.k]) && Math.abs(v(r) - L) <= far;
   const py = seat === 'ceo' ? 'ceo' : ldB(seat) === 'hd' ? 'hd' : 'lead', A = init ? WN.py[py] : J.a, age = r => y - r.by >= A[0] && y - r.by <= A[1]; // v399: 처음 세계는 직급에 맞는 나이 (npc.js WN)
   let C = (P[mk] || []).filter(r => wcoFree(s, r) && age(r) && near(r));
-  if (!init && ms && mk === 'kr' && typeof wPosMs === 'function') for (const j of J.ms) C = C.concat(wPosMs(s, j, J.a[0], J.a[1]).filter(r => !r.ps && near(r)));
-  C = C.filter(r => wcoNrOk(s.w.C[k], r, y)); // v388: 그 회사가 내보낸 사람은 nr년 동안
+  if (!init && ms && mk === 'kr' && typeof wPosMs === 'function') for (const j of J.ms) C = C.concat(wPosMs(s, j, J.a[0], J.a[1], 'co').filter(r => !r.ps && near(r)));
+  C = C.filter(r => wcoNrOk(s.w.C[k], r, y) && !kidNoSeat(s, r, J, sl) /* v468 */); // v388: 그 회사가 내보낸 사람은 nr년 동안
   //   v351: 대표는 회사 성향과 같은 사람을 주로 (wcoCeoPick)
   let r = seat === 'ceo' ? wcoCeoPick(s, k, C, v, L) : typeof wPosNear === 'function' ? wPosNear(C, v, L) : null;
   //   해외 회사 (일본 · 미국)는 그 나라에 업계 명단이 없어 맞는 사람이 거의 없다 — 해마다 채울 때도 그 나라 이름의 새 사람 (npc.js wPosOwner · tpTrNew와 같게)
@@ -941,9 +941,9 @@ function wcoHireX(s, k, seat, y, P, ms, n) {
   if (!n && ldScout(s, k, seat, false)) return true; // v391: 작은 회사의 팀장이 더 큰 회사로 (lead.js)
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J[seat], mk = sl.mk || 'kr', L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0) + ldHdL(s, k), 5, 95), v = r => r.sk && r.sk[J.k] ? r.sk[J.k][0] : 0;
   //   v388 보탬: 그 폭 (L ± far)에 아무도 없으면 더 낮은 사람 가운데 가장 잘하는 사람 (고용은 상대평가 — 사용자 2026-12-22 "과부하에 안 걸리는 걸 중시". 위로는 넓히지 않는다)
-  const okA = r => !!(r.sk && r.sk[J.k]) && v(r) - L <= WCO.far && y - r.by >= WN.a0 /* v399 */ && y - r.by <= J.a[1] && wcoNrOk(c, r, y), ok = r => okA(r) && L - v(r) <= WCO.far;
+  const okA = r => !!(r.sk && r.sk[J.k]) && v(r) - L <= WCO.far && y - r.by >= WN.a0 /* v399 */ && y - r.by <= J.a[1] && wcoNrOk(c, r, y) && !kidNoSeat(s, r, J, sl) /* v468 */, ok = r => okA(r) && L - v(r) <= WCO.far;
   let A = (P[mk] || []).filter(r => wcoFree(s, r) && okA(r));
-  if (mk === 'kr' && typeof wPosMs === 'function') for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, WN.a0, J.a[1]).filter(r => !r.ps && okA(r)));
+  if (mk === 'kr' && typeof wPosMs === 'function') for (const j of J.ms) if (ms || wcoMsOk(s, j)) A = A.concat(wPosMs(s, j, WN.a0, J.a[1], 'co').filter(r => !r.ps && okA(r)));
   const C = A.filter(ok);
   if (n) return C.length >= n ? C : A.sort((a, b) => v(b) - v(a)).slice(0, n);
   let r = typeof wPosNear === 'function' ? wPosNear(C, v, L) : null;
@@ -1155,16 +1155,16 @@ function wcoGive(s, t) {
     if (due > 0) c.tx = due; else delete c.tx;
     delete c.nw; delete c.tk;
   }
-  dvGive(s, k, t, y); // v394: 본부장부터 (남는 사람은 하던 팀으로 — lead.js)
+  const yr = q => y - Math.max(0, Math.floor((s.t - (q.co && q.co.since != null ? q.co.since : s.t)) / 12)); // 내 회사에서 일한 해부터 (v468: 마케터 · 캐스팅 디렉터 · 헤드헌터 · 본부장도 — 켄고 검수: 돌려준 해로 적혀 이어 하면 신입이 됐다)
+  dvGive(s, k, t, yr); // v394: 본부장부터 (남는 사람은 하던 팀으로 — lead.js)
   for (const [seat, job] of WCO_SJ) {
     if (!wcoSeatsOf(sl).includes(seat)) continue;
     //   v389: 세계 기록이 없던 직원도 (진짜 사람 — wReg가 만든다. 예전에는 빠져 연결만 끊겼다) · 다른 자리 (ps) · 업계 명단 (sj)에 든 사람은 빼고
     const X = (typeof coStaff === 'function' ? coStaff(s, job) : []).sort((a, b) => milOn(s, a.id, a) - milOn(s, b.id, b) /* v466: 휴직한 사람은 팀장보다 뒤 */ || lv(b, WCO_J[seat].k) - lv(a, WCO_J[seat].k)).filter(q => { if (q.alive === false) return false; const r = wReg(s, q); return !r.ps && !r.sj; });
-    if (!c[seat] && X.length && !(WCO_TX[seat] && milOn(s, X[0].id, X[0]))) wcoSit(s, k, seat, s.w.P[X.shift().id], y);
+    if (!c[seat] && X.length && !(WCO_TX[seat] && milOn(s, X[0].id, X[0]))) { const q = X.shift(); wcoSit(s, k, seat, s.w.P[q.id], yr(q)); }
     //   v388: 나머지 마케터 · 캐스팅 디렉터도 모두 팀원으로 남는다
-    if (WCO_TX[seat]) { const x = WCO_TX[seat]; c[x] = (c[x] || []).filter(Boolean); for (const q of X) wcoSitX(s, k, seat, s.w.P[q.id], y); if (!c[x].length) delete c[x]; }
+    if (WCO_TX[seat]) { const x = WCO_TX[seat]; c[x] = (c[x] || []).filter(Boolean); for (const q of X) wcoSitX(s, k, seat, s.w.P[q.id], yr(q)); if (!c[x].length) delete c[x]; }
   }
-  const yr = q => y - Math.max(0, Math.floor((s.t - (q.co && q.co.since != null ? q.co.since : s.t)) / 12)); // 내 회사에서 일한 해부터
   //   v389: 자리 없는 직원 (사내 프로듀서 · 편집자 · 기획 PD)도 그 회사에 남는다 — 그만두거나 은퇴할 때까지 월급 · 자람, 새로 뽑지는 않는다 (사용자 2026-12-22 "그냥 남겨놔")
   for (const job in WCO_XJ) {
     const x = WCO_XJ[job];
@@ -2088,7 +2088,7 @@ function wcoFoundCands(s, k) {
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
     const x = s.people[id]; // v391: 플레이어가 만난 사람도 지금 회사에 다니면 독립할 수 있다 (예전엔 빠져서 플레이어네 팀장은 회사를 차리지 못했다)
-    if (a < F.a[0] || a > F.a[1] || r.st === 2 || ex.has(id) || (x && (x.co || x.alive === false || !(r.ps || r.ag))) || milOn(s, id, r) /* v461 */ || r.tm || r.sct || r.ij != null || r.va || r.yc || r.vc || !r.sk || !r.tl || (r.m || 'kr') !== sl.mk) continue;
+    if (a < F.a[0] || a > F.a[1] || r.st === 2 || ex.has(id) || (x && (x.co || x.alive === false || !(r.ps || r.ag))) || kidNoK(s, id, sl, 'ceo') /* v468 */ || milOn(s, id, r) /* v461 */ || r.tm || r.sct || r.ij != null || r.va || r.yc || r.vc || !r.sk || !r.tl || (r.m || 'kr') !== sl.mk) continue;
     const sp = r.ps || r.ag ? wcoSpinOf(s, r, sl, y) : null;
     if ((r.ps || r.ag) && !sp) continue;
     if (!sp && !(r.st === 1 || r.st === 3 || r.sj)) continue;

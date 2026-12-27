@@ -116,6 +116,16 @@ function kidSchNews(s, id, t) { const x = s.people[id]; if (x && kidOwn(x)) relN
 const KID_SV = 0.2;
 function kidSvAdd(x, m) { if (m > 0) x.sv = (x.sv || 0) + m * KID_SV; }
 function kidSave(s, x) { if (!ernReal(s, x)) kidSvAdd(x, payForm(s, x)); } // 실제 정산 · 월급은 받을 때마다 (person.js ernAdd)
+// v468: 자녀의 취직 · 승진 · 이직 (달마다 — game.js tick, rel.js wKnM 뒤). x.jk 지난달의 자리 '회사|높이|이름' (heir.js heirSeatOf). 학교 일은 kidSchNews, 플레이어의 회사에서 하는 일은 알리지 않는다. 그만둔 것은 카드에만
+function kidJobM(s) {
+  if (!wOn(s)) return;
+  for (const x of people(s, q => kidOwn(q) && q.alive !== false && !q.hidden)) {
+    const r = s.w.P[x.id], e = r && !x.co ? heirSeatOf(s, r) : null, k = e ? [e.k, e.rk, e.n].join('|') : r && !x.co && r.sj && MS_J[r.sj] ? '|0|' + MS_J[r.sj].n : '', o = x.jk || ''; if (k === o) continue; if (k) x.jk = k; else delete x.jk; if (!k) continue;
+    const O = o.split('|'), same = e && O[0] === e.k, w = `${famCall(s, x)} ${josa(x.name, '이가')} `; if (same && e.rk <= +O[1]) continue;
+    const sl = e && wcoSlot(e.k), j = e ? e.n.slice(sl.n.length + 1) : '';
+    relNews(s, 'kidjob', w + (!e ? `${MS_J[r.sj].n} 일을 시작했다.` : same ? `「${sl.n}」 ${josa(j, '으로')} 승진했다.` : O[0] ? `「${sl.n}」 ${josa(j, '으로')} 옮겼다.` : `「${sl.n}」에 ${josa(j, '으로')} 들어갔다.`), { t: 0, who: [x.id] });
+  }
+}
 // 업계 · 학교에서 일하는 자녀는 그 일로만 자란다 (family.js familyMonth의 달마다 연습을 하지 않는다)
 function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.st !== 2 && !!(r.sct || r.tm || r.ps || r.sj || r.yc || r.va || r.ag); }
 // 카드: 꿈 줄 (search.js srPRows · ui.js pinfoHTML) · 지난 일 (search.js srPastLines)
