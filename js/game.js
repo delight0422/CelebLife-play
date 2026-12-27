@@ -1948,13 +1948,13 @@ function onNewYear(s) {
 // 결혼했고 30세가 넘었는데 일이 없거나(구직 중·무직) 아직 학생이면 전업주부로 본다 (피드백 17, 20)
 // 무언가를 준비하던 사람(○○ 준비생·지망생)은 대개 다른 일을 찾고, 넷 중 하나만 전업주부가 된다 (피드백 20: 배우자가 전업주부인 경우가 너무 많았다)
 const JOBLESS_RE = /구직|무직/, STUDENT_RE = /^(학생|대학생)$/, ASPIRE_RE = /준비생|지망생|취업 준비/;
-const SETTLE_JOBS = ['회사원', '공무원', '간호사', '교사', '은행원', '개발자', '디자이너', '카페 사장', '학원 강사', '자영업'];
+const SETTLE_JOBS = ['회사원', '공무원', '간호사', '교사', '은행원', '개발자', '카페 사장', '강사', '자영업'];
 function homemakerFix(s, n) {
   if (!n || n.id === s.me || n.alive === false) return;
   const wed = n.married || n.rel === '배우자' || ((n.rel === '엄마' || n.rel === '아빠') && !s.family.single);
   if (!wed || pAge(s, n) < 30) return;
   const j = n.job || '';
-  if (JOBLESS_RE.test(j) || STUDENT_RE.test(j)) n.job = '전업주부';
+  if ((JOBLESS_RE.test(j) || STUDENT_RE.test(j)) && n.rel !== '자녀' /* v464: 자녀는 다시 일을 찾는다 */) n.job = '전업주부';
   else if (ASPIRE_RE.test(j)) n.job = U.chance(0.25) ? '전업주부' : U.pick(SETTLE_JOBS);
 }
 // 아이돌 그룹 멤버 · 아이돌 연습생 동기 (밴드는 빼고)

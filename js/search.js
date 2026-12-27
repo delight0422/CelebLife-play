@@ -300,7 +300,7 @@ function srPRows(s, id, r0) { // r0: 보관함의 기록 (past.js)
   const ad = r && r.ad && typeof wcoAdLine === 'function' ? wcoAdLine(r.ad) : '';
   if (ad) R.push(['광고 모델', ad]);
   if (!r0) R.push(...scRows(s, id)); // v451 (scout.js)
-  R.push(...kidRow(kidRec(s, id))); // v463 (kid.js)
+  R.push(...kidRow(kidRec(s, id)), ...unRow(s, x)); // v463 (kid.js) · v464 대학
   const hs = (kidRec(s, id) || z).hs || (r && r.hs);
   if (hs) { const t = srHsLine(s, hs), sc = schOn(s) && schRec(s, hs[0]), q = ['학교', sc && t.startsWith(sc.n) ? '' : t]; if (!q[1]) q.btn = srLk('srs', hs[0], sc.n) + U.esc(t.slice(sc.n.length)); R.push(q); }
   if (r && r.m && r.m !== 'kr') R.push(['나라', SR_MKT[r.m] || r.m]);

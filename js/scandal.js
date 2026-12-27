@@ -22,7 +22,7 @@ function partnerKind(s) {
   if (!p) return '';
   const g = s.tracks.idol && s.tracks.idol.g;
   if (p.idol || p.job === '아이돌' || /「.+」 멤버/.test(p.job || '') || (g && (g.members || []).includes(p.id))) return 'idol';
-  if (/배우|가수|모델|예능인|스트리머|버튜버|밴드 멤버|래퍼|댄서/.test(p.job || '')) return 'celeb';
+  if (/배우|가수|모델|예능인|스트리머|버튜버|밴드 멤버|래퍼/.test(p.job || '') || p.ind && /댄서/.test(p.job || '') /* v464: 특기대로 댄서 일을 하는 사람은 연예인이 아니다 */) return 'celeb';
   return 'normal';
 }
 // 진짜 열애설의 파장에 곱하는 값: 상대가 아이돌이면 2배, 비연예인이면 절반 (4배 차이). 사진 속 사람이 친구일 뿐인 열애설은 그대로

@@ -217,24 +217,38 @@ function personDieCo(s, x) {
 // 업계 일을 하지 않는 만난 사람은 자기 공부 · 재능 · 성격 · 형편대로 대학에 가고, 취직하고, 가끔 직장을 옮기고, 은퇴한다 (예전에는 스물셋이 되면 열 가지 가운데 무작위였다)
 //   번호 난수라 언제 물어도 같은 답이고, 아직 만나지 않은 세계 사람도 같은 식으로 알 수 있다 (pjNow). 세계 기록의 pj: [일, 시작하는 해] — 시작하기 전까지는 대학원생 · 공무원 준비생 · 대학생
 //   학교 교사는 실제 자리가 있는 사람뿐이라 여기에 없다 (teacher.js)
-Object.assign(SP_PAY, { '영업 사원': 330, '홍보 담당자': 320, '학원 강사': 300, '자영업': 300, '은퇴': 0 });
-Object.assign(JOB_MIN_AGE, { '약사': 26, '대기업 회사원': 23, '개발자': 22, '디자이너': 22, '카페 사장': 24, '영업 사원': 20, '홍보 담당자': 22 });
-const PJ_G = { top: ['의사', '변호사', '약사', '회계사'], hi: ['대기업 회사원', '개발자', '은행원', '공무원'], art: ['디자이너', '프리랜서 디자이너'], ppl: ['영업 사원', '홍보 담당자', '카페 사장'], hand: ['간호사', '학원 강사'], etc: ['회사원', '자영업'] };
-// c 갈래마다 문턱 (pjV의 점수) · sw 스물여덟~쉰아홉에 해마다 직장을 옮길 확률 · own 이 나이부터 자기 가게 쪽 무게 두 배 · old 은퇴 [시작 나이, 모두 은퇴하는 나이, 해마다]
-const PJ = { c: { top: 68, hi: 57, art: 57, ppl: 55, hand: 55 }, sw: 0.03, own: 35, old: [60, 65, 0.2] };
+Object.assign(SP_PAY, { '강사': 300, '학원 강사': 300, '자영업': 300, '은퇴': 0, '구직 중': 0 });
+Object.assign(JOB_MIN_AGE, { '약사': 26, '개발자': 22, '카페 사장': 24 });
+// v464 (사용자 2026-12-27: "이렇게 하고 순수하게 특기 레벨이 아예 낮은 애들만 일반 회사원으로 ㄱㄱ"): 대학을 나와 공부를 잘한 사람은 공부로 가는 일, 그 밖에는 가장 잘하는 특기의 일. 어느 특기도 PJ.lv가 안 되면 간호사 (손재주) · 회사원
+//   보컬 · 랩 · 연기 트레이너와 마케터는 '어딘가에서 그 일을 하는 사람'이다 (월급만). 업계 회사의 자리는 따로 뽑고, 이 사람들이 그 지원자가 된다
+//   자녀는 혼자 하는 일 (PJ_OWN)만 — 이어 하면 하던 일로 시작한다 (heir.js HEIR). 없으면 '구직 중'이고 해마다 다시 찾는다
+const PJ_G = { top: ['의사', '변호사', '약사', '회계사'], hi: ['개발자', '은행원', '공무원'], own: ['자영업', '카페 사장'] };
+const PJ_SK = { vocal: '보컬 트레이너', rap: '랩 트레이너', acting: '연기 트레이너', dance: '댄서', guitar: '연주가', bass: '연주가', piano: '연주가', keyboard: '연주가', drum: '연주가', compose: '연주가', art: '일러스트레이터', en: '번역가', jp: '번역가',
+  edit: '편집자', direct: '편집자', study: '강사', edu: '강사', biz: '마케터', pers: '마케터', script: '마케터', lyric: '마케터', variety: '마케터', game: '마케터', scout: '마케터' };
+const PJ_OWN = ['댄서', '연주가', '일러스트레이터', '번역가', '편집자', '강사'];
+const PJ_PAY = { '보컬 트레이너': 300, '랩 트레이너': 300, '연기 트레이너': 300, '댄서': 230, '연주가': 230, '일러스트레이터': 250, '번역가': 280, '편집자': 280, '마케터': 320 };
+function pjPay(j) { return SP_PAY[j] != null ? SP_PAY[j] : PJ_PAY[j]; }
+const PJ_GONE = /^(사회초년생|대기업 회사원|영업 사원|홍보 담당자|디자이너|프리랜서 디자이너|학원 강사)$/; // 없어진 일 (하던 저장 — 다음 3월에 새 일)
+// c 갈래마다 문턱 (pjV의 점수) · lv 특기의 일을 하는 레벨 · un 대학에 다니는 해 · sw 스물여덟~쉰아홉에 해마다 직장을 옮길 확률 · own 이 나이부터 자기 가게 쪽 무게 두 배 · old 은퇴 [시작 나이, 모두 은퇴하는 나이, 해마다]
+const PJ = { c: { top: 68, hi: 57, hand: 55 }, lv: 10, un: 4, sw: 0.02, own: 35, old: [60, 65, 0.2] };
 const PJ_STU = /^(아이|학생|대학생|대학원생|공무원 준비생)$/;
-// 그 사람의 점수: 공부 · 그림과 감각 · 사람 상대 · 손재주와 다정함 · 형편 (x 만난 사람 — 없으면 세계 기록만)
+// 가장 잘하는 특기 (PJ.lv부터 — 없으면 ''). own: 혼자 하는 일이 되는 특기만 (자녀 — 연주가는 악기를 다룰 때만)
+function pjTop(r, x, own) {
+  let q = '', v = 0; for (const k in PJ_SK) { if (own && (!PJ_OWN.includes(PJ_SK[k]) || k === 'compose')) continue; const l = x ? lv(x, k) : r && r.sk && r.sk[k] ? r.sk[k][0] : 0; if (l > v) { q = k; v = l; } }
+  return v >= PJ.lv ? q : '';
+}
+// 그 사람의 점수: 공부 · 손재주와 다정함 · 형편 · 가장 잘하는 특기 (x 만난 사람 — 없으면 세계 기록만)
 function pjV(s, r, x) {
   const T = x && x.tal || (r && r.tl ? wTal(s, r) : {}), g = k => T[k] != null ? T[k] : 45, st = x ? x.sk && x.sk.study && x.sk.study.lv : r && r.sk && r.sk.study && r.sk.study[0], tr = x ? x.trait : r.tr;
-  return { top: (st != null ? Math.max(st, g('intel') * 0.6) : g('intel')) * 0.5 + g('intel') * 0.3 + g('grit') * 0.2, art: g('aesth') * 0.4 + g('creative') * 0.3 + g('hands') * 0.3, ppl: g('verbal') * 0.4 + g('insight') * 0.3 + g('humor') * 0.3, hand: g('hands') * 0.5 + g('grit') * 0.5 + (tr === 'kind' ? 6 : 0),
-    wp: x && x.rel === '형제자매' ? s.wealth * 10 - 5 : r && r.wp != null ? r.wp : Math.floor(seedRnd(idSeed((x || r).id + ':wp'))() * 100), hs: x && x.hs || r && r.hs };
+  return { top: (st != null ? Math.max(st, g('intel') * 0.6) : g('intel')) * 0.5 + g('intel') * 0.3 + g('grit') * 0.2, kid: !!x && x.rel === '자녀', un: y => PJ.un + (x && x.rel === '자녀' ? milMar(s, x.id, x, y) : (x || r).g === '남' ? 1 : 0), /* 대학에 다니는 해: 자녀는 실제로 복무한 만큼, 세계 남자는 한 해 더 (언제 물어도 같은 답) */ sk: pjTop(r, x, !!x && x.rel === '자녀'), hand: g('hands') * 0.5 + g('grit') * 0.5 + (tr === 'kind' ? 6 : 0),
+    wp: x && x.rel === '형제자매' ? s.wealth * 10 - 5 : x && x.rel === '자녀' ? kidWp(s, x) : r && r.wp != null ? r.wp : Math.floor(seedRnd(idSeed((x || r).id + ':wp'))() * 100), hs: x && x.hs || r && r.hs };
 }
 function pjPick(L, R, a) { const W = L.map(j => a >= PJ.own && (j === '자영업' || j === '카페 사장') ? 2 : 1); let v = R() * W.reduce((p, q) => p + q, 0); for (let i = 0; i < L.length; i++) { v -= W[i]; if (v < 0) return L[i]; } return L[L.length - 1]; }
-function pjGrp(V, uni) { return uni && V.top >= PJ.c.top ? 'top' : uni && V.top >= PJ.c.hi ? 'hi' : V.art >= PJ.c.art ? 'art' : V.ppl >= PJ.c.ppl ? 'ppl' : V.hand >= PJ.c.hand ? 'hand' : 'etc'; }
-// 첫 일: 갈래를 정하고 그 안에서 하나. 시작하는 해는 그 일을 할 수 있는 나이부터 (공무원은 한두 해 준비한다)
+// 첫 일: 공부로 가는 일 → 가장 잘하는 특기의 일 → 간호사 → 회사원. 시작하는 해는 그 일을 할 수 있는 나이부터 (공무원은 한두 해 준비한다)
 function pjFirst(V, by, y, R, uni) {
-  const a = y - by, k = pjGrp(V, uni); let L = PJ_G[k]; if (k !== 'top' && k !== 'hi') { L = L.filter(j => (JOB_MIN_AGE[j] || 19) <= a); if (!L.length) L = ['회사원']; }
-  const j = pjPick(L, R, a), u = R(); return [j, Math.max(y + (j === '공무원' ? 1 + Math.floor(u * 2) : 0), by + (JOB_MIN_AGE[j] || 19))];
+  const a = y - by, k = !V.kid && uni && V.top >= PJ.c.hi ? V.top >= PJ.c.top ? 'top' : 'hi' : '';
+  if (!k && (V.sk || V.kid)) { const j = V.sk ? PJ_SK[V.sk] : '구직 중', y1 = Math.max(y, by + (JOB_MIN_AGE[j] || 19)); return V.kid && y1 > y ? ['구직 중', y] : [j, y1]; }
+  const j = k ? pjPick(PJ_G[k], R, a) : V.hand >= PJ.c.hand ? '간호사' : '회사원', u = R(); return [j, Math.max(y + (j === '공무원' ? 1 + Math.floor(u * 2) : 0), by + (JOB_MIN_AGE[j] || 19))];
 }
 // 한 해 (p 지난해까지의 일 — 없으면 고등학교를 막 마친 때)
 function pjStep(V, x, y, p) {
@@ -244,28 +258,39 @@ function pjStep(V, x, y, p) {
     const c = schCrOf(V.hs), h = V.hs, ex = h && h[8] ? h[7] / 1000 : U.clamp((V.top - 20) / 50, 0, 1);
     return c === 'uni' || c !== 'work' && R() < U.clamp(SCH_CR.uni[0] + SCH_CR.uni[1] * (V.wp / 100 - 0.5) + SCH_CR.uni[2] * (ex - 0.5), SCH_CR.ur[0], SCH_CR.ur[1]) ? ['대학생', y] : pjFirst(V, by, y, R, false);
   }
-  if (p[0] === '대학생') return a >= 22 + (x.g === '남' ? 1 : 0) + Math.floor(seedRnd(idSeed(x.id + ':pjg'))() * 2) ? pjFirst(V, by, y, R, true) : p;
-  if (a >= 28 && a < PJ.old[0] && y > p[1] && p[0] !== '전업주부' && !PJ_G.top.includes(p[0]) && R() < PJ.sw) { const L = [...new Set(PJ_G[pjGrp(V, false)].concat('회사원', '자영업', '카페 사장'))].filter(j => j !== p[0]); return [pjPick(L, R, a), y]; }
+  if (p[0] === '대학생') return y >= p[1] + V.un(y) ? pjFirst(V, by, y, R, true) : p;
+  if (V.kid) return p[0] === '구직 중' ? pjFirst(V, by, y, R, false) : p;
+  if (a >= 28 && a < PJ.old[0] && y > p[1] && p[0] !== '전업주부' && !PJ_G.top.includes(p[0]) && R() < PJ.sw) return [pjPick(PJ_G.own.filter(j => j !== p[0]), R, a), y]; // 자기 가게를 연다
   return p;
+}
+// v464 대학 (x.un [대학, 학과, 입학한 해]): 가장 잘하는 쪽의 학과 (꿈과 맞으면 더). 학과는 플레이어의 대학 입시와 같은 일곱 (events.js college), 대학은 실력에 맞는 크기 (prof.js UNIS)
+const UN_D = [['실용음악과', ['vocal', 'rap', 'compose', 'guitar', 'bass', 'piano', 'keyboard', 'drum'], ['idol', 'band', 'cmp']], ['연극영화과', ['acting', 'direct', 'script'], ['act', 'mdl']], ['방송연예과', ['variety', 'acting'], ['brd', 'vt']],
+  ['영상학과', ['edit', 'direct'], ['brd']], ['문예창작과', ['script', 'lyric'], ['drw']], ['경영학과', ['biz', 'scout', 'pers'], ['bsn']], ['일반 대학', ['study', 'en', 'jp'], ['lng']]], UN = { fit: 8, nz: 6, t: [22, 36] };
+function unNm(u) { return u[1] === '일반 대학' ? u[0] : `${u[0]} ${u[1]}`; }
+function unPick(s, x, r, y) {
+  const R = seedRnd(idSeed(`${x.id}:un`)), k = r && r.k || ((x.dr || []).slice(-1)[0] || [])[1]; let D = null, v = 0;
+  for (const [n, S, K] of UN_D) { const l = n === '일반 대학' ? lv(x, 'study') /* 입시는 학업으로 */ : Math.max(0, ...S.map(q => lv(x, q))), q = l < PJ.lv && n !== '일반 대학' ? -1 : l + (K.includes(k) ? UN.fit : 0); if (!D || q > v) { D = n; v = q; } }
+  v += R() * UN.nz; const L = UNIS.filter(u => u.tier === (v >= UN.t[1] ? 3 : v >= UN.t[0] ? 2 : 1)); return [L[Math.floor(R() * L.length)].n, D, y];
 }
 function pjShow(p, y) { return !p ? '학생' : y >= p[1] ? p[0] : PJ_G.top.includes(p[0]) ? '대학원생' : p[0] === '공무원' ? '공무원 준비생' : '대학생'; }
 // 고등학교를 마친 해부터 그해까지 (아직 적어 둔 것이 없는 사람)
 function pjFrom(s, r, x, y) { const V = pjV(s, r, x), z = x || r; let p = null; for (let i = z.by + 19; i <= y; i++) p = pjStep(V, z, i, p); return p; }
-function pjNow(s, r, x) { const y = calY(s); return y - (x || r).by < 7 ? '아이' : pjShow(r && r.pj || pjFrom(s, r, x, y), y); }
+function pjNow(s, r, x) { const y = calY(s); return y - (x || r).by < 7 ? '아이' : pjShow(r && r.pj && !PJ_GONE.test(r.pj[0]) && r.pj || pjFrom(s, r, x, y), y); }
 // 업계 일 · 학교 일 · 교직 준비 중이면 여기서 정하지 않는다
 function pjBusy(s, x, r, y) { return !!(x.ind || x.co || x.coT || x.yt || r.tm || r.ag || r.sj || r.ps || r.sct || r.va || r.yc || r.ij != null || r.lc && y - x.by < 30); }
 // 3월마다 (game.js tick): 2월에 고등학교를 마친 사람이 그달 대학에 가거나 일을 시작한다. 예전 peopleYear · sibYear의 무작위 직업을 대신한다
 function plainYear(s) {
   if (!wOn(s) || calM(s) !== 2) return; const y = calY(s), TL = new Map(tpOn(s) ? s.tp.L.map(z => [z.id, z]) : []);
   for (const x of people(s)) {
-    if (x.hidden || x.mj != null /* v461: 군 복무 중 */ || ['자녀', '엄마', '아빠'].includes(x.rel) || x.co && x.co.role === 'cand') continue;
-    const r = TL.get(x.id) || wReg(s, x) /* 아직 풀에 있는 아이는 풀 기록이 주인 */, j = x.job || '학생', a = y - x.by; if (!r || x.rel === '업계' || a < 19 || pjBusy(s, x, r, y)) continue;
-    const stu = PJ_STU.test(j), old = /^전 /.test(j) || j === '은퇴' && a < PJ.old[0] || (j === '대학원생' || j === '공무원 준비생') && !(r.pj && pjShow(r.pj, y - 1) === j) /* 대학원생으로 만난 사람은 이제 공부를 마친다 (Codex 검수: 대학생으로 되돌아갔다) */; if (!stu && !old && !(j in SP_PAY) && !JOBS_LOW.includes(j) && !JOBS_MID.includes(j) && !JOBS_HIGH.includes(j) || j === '교사' && a < PJ.old[0]) continue;
+    if (x.hidden || x.mj != null /* v461: 군 복무 중 */ || ['엄마', '아빠'].includes(x.rel) || x.co && x.co.role === 'cand') continue; // v464: 자녀도
+    const r = TL.get(x.id) || wReg(s, x) /* 아직 풀에 있는 아이는 풀 기록이 주인 */, j = x.job || '학생', a = y - x.by; if (!r || x.rel === '업계' || a < 19 || pjBusy(s, x, r, y)) continue; const own = kidOwn(x); if (own && r === s.w.P[x.id] && r.st == null) { r.st = 3; r.ly = y; } // v464: 하던 저장의 어른 자녀
+    const stu = PJ_STU.test(j), old = /^전 /.test(j) || PJ_GONE.test(j) || j === '은퇴' && a < PJ.old[0] || (j === '대학원생' || j === '공무원 준비생') && !(r.pj && pjShow(r.pj, y - 1) === j) /* 대학원생으로 만난 사람은 이제 공부를 마친다 (Codex 검수: 대학생으로 되돌아갔다) */; if (!stu && !old && pjPay(j) == null && !JOBS_LOW.includes(j) && !JOBS_MID.includes(j) && !JOBS_HIGH.includes(j) || j === '교사' && a < PJ.old[0]) continue;
     const V = pjV(s, r, x); let p = r.pj || null;
     if (stu && !old) { if (!p || pjShow(p, y - 1) !== j) p = pjFrom(s, r, x, y - 1); }
     else if (old) p = a >= PJ.old[0] ? ['은퇴', y] : pjFirst(V, x.by, y, seedRnd(idSeed(x.id + ':pj:' + y)), true);
     else if (!p || p[0] !== j) p = [j, y - 1]; // 다른 곳에서 바뀐 일 (전업주부 등)은 그대로 이어 간다
-    if (!old) p = pjStep(V, x, y, p); r.pj = p; const nj = pjShow(p, y); if (nj === j) continue;
+    if (!old) p = pjStep(V, x, y, p); r.pj = p; const nj = pjShow(p, y), un = nj === '대학생' && !x.un && p[0] === '대학생' && (x.un = unPick(s, x, r, p[1])); if (nj === j) continue;
+    if (own) { const w = `${famCall(s, x)} ${josa(x.name, '이가')} `, t = un ? `${unNm(un)}에 합격했다.` : PJ_OWN.includes(nj) ? `${nj} 일을 시작했다.` : ''; if (t) relNews(s, 'kid', w + t, { t: 0, who: [x.id] }); }
     x.job = nj; const near = x.rel === '연인' || x.rel === '배우자', fam = near || x.rel === '형제자매', nm = `${near ? x.rel + ' ' : x.rel === '형제자매' ? famCall(s, x) + ' ' : ''}${josa(x.name, '이가')}`;
     if (nj === '은퇴' && fam) relNews(s, 'out', `${nm} 은퇴했다.`, { who: [x.id] }); // v448: 직업이 바뀐 것은 카드에만
   }
@@ -292,7 +317,7 @@ function wTmNm(f) { return { idolg: '아이돌', band: '밴드 멤버' }[f] || N
 function wJobNm(s, r, pool) {
   if (pool) return r.ag && AG[r.ag] ? '연습생' : '';
   if (r.tm) { const n = npcOn(s) && npcBy(s, r.tm); return n && NPC_F[n.f] ? wTmNm(n.f) : ''; }
-  return r.ps ? r.ps[1] : r.ag && r.tk ? trFieldN(r.tk) : r.va ? '버츄얼 아이돌' : r.yc ? (r.yc[0] === 1 ? '버튜버' : '스트리머') : r.sj && MS_J[r.sj] ? MS_J[r.sj].n : r.ij != null ? '학원 강사' : '';
+  return r.ps ? r.ps[1] : r.ag && r.tk ? trFieldN(r.tk) : r.va ? '버츄얼 아이돌' : r.yc ? (r.yc[0] === 1 ? '버튜버' : '스트리머') : r.sj && MS_J[r.sj] ? MS_J[r.sj].n : r.ij != null ? '강사' : '';
 }
 // 달마다 (game.js tick): 세계에서 바뀐 일을 만난 사람에게 (x.wjb — 세계에서 하는 일을 붙여 둔 것). 사이 · 만난 곳은 건드리지 않는다
 function wKnM(s) {
@@ -375,7 +400,7 @@ let MT_C = null;
 function meetCands(s, src, by) {
   const k = src + ':' + (by || ''); if (!MT_C || MT_C.w !== s.w || MT_C.t !== s.t) MT_C = { w: s.w, t: s.t, o: {} };
   if (!MT_C.o[k]) MT_C.o[k] = npcSeeded(`${s.w && s.w.id}:mtg:${s.t}:${k}`, () => {
-    const M = MEET_SRC[src], a = age(s), h = by && s.people[by] && s.people[by].hs, fr = by && s.w.P[by], fc = fr && mtCo(s, fr), o = [], G = {}, of = g => G[g] = G[g] || wFind(s, { g, a0: Math.max(19, a - 4), a1: Math.max(19, a + 4), k, f: src === 'duo' ? r => (SP_PAY[wJobTx(s, r)] || 0) >= 400 : null });
+    const M = MEET_SRC[src], a = age(s), h = by && s.people[by] && s.people[by].hs, fr = by && s.w.P[by], fc = fr && mtCo(s, fr), o = [], G = {}, of = g => G[g] = G[g] || wFind(s, { g, a0: Math.max(19, a - 4), a1: Math.max(19, a + 4), k, f: src === 'duo' ? r => (pjPay(wJobTx(s, r)) || 0) >= 400 : null });
     for (let i = 0; i < M.k; i++) { const L = of(meetGender(s)).filter(r => !o.includes(r)), r = (h || fc) && L.find(r => h && r.hs && r.hs[0] === h[0] || fc && mtCo(s, r) === fc) || L[0]; if (r) o.push(r); } return o;
   });
   return MT_C.o[k].filter(r => s.w.P[r.id] === r && r.st !== 2 && !s.people[r.id]);

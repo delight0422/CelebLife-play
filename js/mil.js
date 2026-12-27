@@ -145,10 +145,12 @@ function milNews(s, id, w, T) {
   const nm = srNm(z), own = x && !x.hidden && (milFam(x) || x === partner(s)), mine = x && x.co && x.co.role !== 'cand', c = own && milFam(x) ? famCall(s, x) + ' ' : x && x === partner(s) ? x.rel + ' ' : mine && x.co.role === 'staff' ? `「${coFName(coT(s), coStaffF(coT(s), x))}」 ${coStJobN(x)} ` : mine ? `「${coT(s).name}」 ` : n ? `${NPC_F[n.f].n} ` : '';
   relNews(s, 'mil', `🪖 ${c}${josa(n && !own && !mine ? n.n : nm, '이가')} ${w}.`, Object.assign({ who: [id] }, n ? { n } : {}, own || mine ? { t: 0 } : {}));
 }
+// 그 사람의 복무 기간 (나이와 상관없이 — 자녀로 이어 갈 때. 없으면 null)
+function milSpan(s, k) { const v = s.w && s.w.ml ? s.w.ml[k.id] : 0; return k.g !== '남' ? null : Array.isArray(v) ? v : v == null && calY(s) - k.by >= MIL.a[0] ? [milAt(s, k.id, k.by), milAt(s, k.id, k.by) + MIL.n] : null; }
 // 자녀로 이어 갈 때: 다녀왔으면 다시 가지 않고, 복무 중이면 남은 달만 (family.js continueAs)
 function milCarry(s, k) {
   if (k.mj != null) { if (k.job === MIL.j) k.job = k.mj; delete k.mj; } if (k.g !== '남' || s.armyDone || !s.w || !s.w.ml) return;
-  const v = s.w.ml[k.id], p = Array.isArray(v) ? v : v == null && calY(s) - k.by >= MIL.a[0] ? [milAt(s, k.id, k.by), milAt(s, k.id, k.by) + MIL.n] : null, st = milSt(s, k), m = milNow(s); delete s.w.ml[k.id]; if (!st) return;
+  const p = milSpan(s, k), st = milSt(s, k), m = milNow(s); delete s.w.ml[k.id]; if (!st) return;
   if (st === 2) { s.armyDone = true; if (p) addLog(s, `🪖 군 복무는 ${Math.floor(p[1] / 12)}년에 마쳤다.`); return; }
   const n = p[1] - m, sk = {}; for (const q of learnedSkills(k)) sk[q] = lvi(k, q); s.army = { left: n, pay: 0, from: { sk, money: s.money, fans: totalFans(s), stress: Math.round(s.stress) } }; addLog(s, `🪖 지금 군 복무 중이다. 전역까지 ${n}개월 남았다.`);
 }

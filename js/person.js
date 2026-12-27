@@ -408,7 +408,7 @@ function ernAdd(s, p, v, form) {
   if (!p || p.id === s.me || !(v >= 0) || (form && !(v > 0)) || p.alive === false) return; // 실제 정산은 0원이어도 적는다 (갚을 비용에 다 들어간 정산 — '정산을 받는 사람인데 받은 돈이 없다')
   let e = ernRoll(s, p);
   if (!e) e = p.ern = { t: s.t, t0: s.t, m: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
-  e.m[((s.t % 12) + 12) % 12] += Math.round(v / 1e4);
+  e.m[((s.t % 12) + 12) % 12] += Math.round(v / 1e4); if (!form && p.rel === '자녀') kidSvAdd(p, v); // v464 (kid.js)
   if (!form) e.r = s.t;
 }
 // 최근 12달에 번 돈 (원)
@@ -419,7 +419,7 @@ function ernReal(s, p) { const e = p && p.ern; return !!e && e.r != null && s.t 
 //   payK = 일솜씨(성실성 · 지능 평균 q — 0.88 + 0.6 × (q ÷ 100)², 갈수록 가파르게: q 20이면 0.90배 · 45면 1.00배 · 70이면 1.17배 · 90이면 1.37배)
 //        × 경력(24세까지 0.84배 → 32세 1.00배 → 40세부터 1.16배, 한 살에 0.02씩)
 function payK(s, p) { const T = p.tal || {}, q = ((T.grit != null ? T.grit : 45) + (T.intel != null ? T.intel : 45)) / 200; return (0.88 + 0.6 * q * q) * U.clamp(0.84 + (pAge(s, p) - 24) * 0.02, 0.84, 1.16); }
-function payForm(s, p) { let v = typeof SP_PAY !== 'undefined' ? SP_PAY[p.job] : null; if (v == null) v = p.ind ? 250 + Math.log10(1 + (p.fame || 0)) * 60 : 300; return Math.round(v * payK(s, p)) * 1e4; }
+function payForm(s, p) { let v = p.ind ? typeof SP_PAY !== 'undefined' ? SP_PAY[p.job] : null : pjPay(p.job); /* v464: 특기대로 하는 일 (rel.js PJ_PAY) — 업계 사람의 같은 이름 일은 이름값대로 */ if (v == null) v = p.ind ? 250 + Math.log10(1 + (p.fame || 0)) * 60 : 300; return Math.round(v * payK(s, p)) * 1e4; }
 // 그 사람의 한 달 벌이 (원): 실제 정산 · 월급을 받는 사람은 최근 12달 평균 (적기 시작한 지 1년이 안 됐으면 모자란 달은 공식 값으로 채운다), 아니면 공식 값
 //   밴드 · 그룹 멤버처럼 정산이 들쭉날쭉한 사람은 정산이 공식 값보다 적으면 공식 값으로 본다 (정산이 없는 달에는 레슨 · 아르바이트로 메운다 — 예전에도 밴드 멤버 배우자는 이 값이었다). 내 회사 사람(p.co)은 받은 그대로
 function pIncM(s, p) {

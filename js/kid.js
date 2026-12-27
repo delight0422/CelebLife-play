@@ -110,6 +110,13 @@ function kidYear(s, up) {
 function kidAdm(s, ye) {
   for (const r of s.tp.L) { const h = r.kd === 1 && r.hs, x = h && h[2] === ye && s.people[r.id], sc = x && s.w.S[h[0]], D = x && SCH_D[h[1]]; if (sc && D) relNews(s, 'kidsch', `${famCall(s, x)} ${josa(x.name, '이가')} ${sc.n} ${D.d.n}에 합격했다.${h[3] ? ` ${h[3] === 2 ? '전액' : '반액'} 장학생이다.` : ''}`, { t: 0, who: [x.id] }); }
 }
+// v464: 어른 자녀의 한 달 (family.js familyMonth): 번 돈의 5분의 1을 모은다 (x.sv — 이어 할 때 받는다)
+const KID_SV = 0.2;
+function kidSvAdd(x, m) { if (m > 0) x.sv = (x.sv || 0) + m * KID_SV; }
+function kidSave(s, x) { if (!ernReal(s, x)) kidSvAdd(x, payForm(s, x)); } // 실제 정산 · 월급은 받을 때마다 (person.js ernAdd)
+// 업계 · 학교에서 일하는 자녀는 그 일로만 자란다 (family.js familyMonth의 달마다 연습을 하지 않는다)
+function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.st !== 2 && !!(r.sct || r.tm || r.ps || r.sj || r.yc || r.va || r.ag); }
 // 카드: 꿈 줄 (search.js srPRows · ui.js pinfoHTML) · 지난 일 (search.js srPastLines)
 function kidRow(r) { return r && r.kd ? [['꿈', kidDrN(r.k)]] : []; }
+function unRow(s, x) { return x && x.un ? [['대학', `${unNm(x.un)}${x.mj === '대학생' ? ' 휴학 (군 복무)' : x.job === '대학생' ? ` ${U.clamp(calY(s) - x.un[2] + (calM(s) >= 2 ? 1 : 0) - milMar(s, x.id, x, calY(s) - (calM(s) >= 2 ? 0 : 1)), 1, 4)}학년` : ' 졸업'}`]] : []; } // v464
 function kidPast(x) { return (x && x.dr || []).map(([y, k], i, L) => { const b = i ? L[i - 1][1] : null; return [y, k === 'etc' ? `${y}년 꿈을 접음 (${kidDrN(b)})` : b && b !== 'etc' ? `${y}년 꿈을 바꿈 (${kidDrN(b)} → ${kidDrN(k)})` : `${y}년 꿈이 생김 (${kidDrN(k)})`]; }); }

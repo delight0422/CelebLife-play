@@ -211,8 +211,9 @@ function familyMonth(s) {
     if (ka >= 4 && ka <= 17 && !k.eduTold && !kidEduOf(s, k) && !kidEduQ(s, k)) queueEv(s, 'kid_edu_open', 0, { id: k.id }, true);
     const eb = KIDEDU[kidEduOf(s, k)].base;
     if (eb && ka >= 4 && ka <= 18) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, eb, 1.5);
+    if (ka >= 19) kidSave(s, k); // v464
     // 성인이 된 자녀는 주인공처럼 매달 세 칸을 연습한다 (잘하는 특기 세 개에 한 칸씩)
-    if (ka >= 19 && milSt(s, k) !== 1 && !kidRec(s, k.id) /* v463: 아직 지망생이면 세계의 아이들과 함께 자란다 (kid.js) */) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1);
+    if (ka >= 19 && milSt(s, k) !== 1 && !kidWk(s, k) && !kidRec(s, k.id) /* v463: 아직 지망생이면 세계의 아이들과 함께 자란다 (kid.js) */) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1);
   }
 }
 // 일정 칸 '아이 가르치기': 아이 특기가 학원보다 조금 빨리 늘고, 내 교육 특기도 는다
@@ -234,7 +235,6 @@ function familyYear(s) {
     // 네 살이 되면 자녀 교육비를 정할 수 있다고 알려 준다 (아이마다 한 번, 답할 때까지 · v205: familyMonth)
     if (ka === 7) { learnSkill(s, k, 'study'); k.job = '학생'; addLog(s, `${josa(k.name, '이가')} 초등학교에 입학했다.`, 'news'); }
     if (ka >= 7 && ka < KID.a) for (const sk of learnedSkills(k)) practice(s, k, sk, 6); // v463: 열 살부터는 세계의 아이들과 함께 자란다 (kid.js)
-    if (ka === 19) k.job = U.chance(0.5) ? '대학생' : '사회초년생';
     // 열여덟 살이 되면 그 아이의 인생으로 넘어갈 수 있다 (아이마다 한 번)
     if (ka === 18 && !k.heir18 && k.alive !== false) { k.heir18 = true; queueEv(s, 'kid_heir18', 0, { id: k.id }, true); }
   }
@@ -318,7 +318,7 @@ function continueAs(s, kidId) {
   //   v327: 자녀는 부모님의 활동을 알고 관심 있게 본다 (소식 — 켄고 검수: 처음 보는 사람이 됐다)
   if (meN && typeof npcFollow === 'function') npcFollow(meN, true);
   const hsN = schoolYear(ns) <= 12; // v463: 열아홉 살 1 · 2월은 아직 고3 (졸업식 전)
-  if (ka >= 19) { ns.edu.graduated = !hsN; ns.money = ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4; }
+  if (ka >= 19) { ns.edu.graduated = !hsN; ns.money = (ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4) + Math.round((kid.sv || 0) / 1e4) * 1e4; /* v464: 자녀가 벌어 모은 돈 */ } delete kid.sv;
   // 이미 지나간 나이의 정해진 사건은 다시 일어나지 않게 한다
   const passed = { dol: 1, can_schedule: 7, school_start: 7, english_class: 9, jp_class: 13, job_exp_kid: 7, job_exp: 15, club: 17, hs_choice: 16, college: 19, leave_home: 20, best_friend: 8 };
   for (const [id, a] of Object.entries(passed)) if (ka >= a && !(hsN && id === 'college')) ns.done[id] = 1;
@@ -333,7 +333,7 @@ function continueAs(s, kidId) {
   if (wk) addLog(ns, `🏫 지금 ${josa(wk, '으로')} 일하고 있다.`, 'career');
   const gf = gifts(kid).filter(k => k !== 'looks' && k !== 'star');
   if (gf.length) { const w = gf.map(k => TALENT_BY[k].n).join('·'); milestone(ns, `타고난 재능은 ${w}${josa(w, '이') !== w ? '이었다' : '였다'}.`); }
-  milCarry(ns, kid); // v441 · v461 (mil.js): 군대 (예전에는 스물여덟이 넘은 아들이 이어 가자마자 입대했다)
+  milCarry(ns, kid); heirMil(ns); // v441 · v461 (mil.js): 군대 (예전에는 스물여덟이 넘은 아들이 이어 가자마자 입대했다)
   if (ka > 30) ns.wallA = ka + WALL_HEIR; // v441: 늦게 시작한 자녀에게도 이름을 알릴 시간을 준다 (events.js wallAge)
   refreshSlots(ns); applyLocks(ns); // v440: 첫 화면부터 일정 칸이 보이게 (하던 일의 칸도)
   return ns;

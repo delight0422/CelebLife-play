@@ -1383,7 +1383,7 @@ function tpToW(s, r) {
   if (!r.ret) return wFromTp(s, r);
   const w0 = s.w && s.w.P[r.id], x = s.people[r.id];
   let w = w0;
-  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.wp != null) w0.wp = r.wp; if (r.rg) w0.rg = r.rg; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); if (r.prd) w0.prd = r.prd; }
+  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.wp != null) w0.wp = r.wp; if (r.rg) w0.rg = r.rg; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); if (r.prd) w0.prd = r.prd; if (r.pj) w0.pj = r.pj; /* v464 */ }
   else w = wFromTp(s, r);
   w.ret = 1;
   if (x && x.alive !== false) tpReal(s, x, r);
@@ -2252,6 +2252,7 @@ function wFromTp(s, r) {
   if (r.so) x.so = r.so;
   if (r.m) x.m = r.m;
   if (r.prd) x.prd = r.prd; // v454
+  if (r.pj) x.pj = r.pj; // v464: 하던 평범한 일 (rel.js plainYear)
   //   v301: 고등학교 (school.js hs — 학교 · 학과 · 입학한 해 · 장학금 · 반)
   if (r.hs) x.hs = r.hs.slice();
   //   v303: 대회 상 (school.js aw)
