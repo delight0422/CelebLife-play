@@ -1374,6 +1374,7 @@ function tpFromP(s, x, k, ag, am, pt) {
   if (ag) { r.ag = ag.id; r.am = am != null ? am : s.t; } else { delete r.ag; delete r.am; }
   delete r.ap; delete r.ac; delete r.sa;
   if (!old) s.tp.L.push(r);
+  if (!r.sk.study) for (let a = TP_ST[0]; a <= calY(s) - r.by; a++) { const n = tpKhN(s, r, a); if (n) tpStudyY(s, r, a, null, n); } // v467: 학교를 다닌 만큼 (예전 저장을 옮길 때와 같게)
   return r;
 }
 // 풀을 떠날 때 세계 기록으로 (데뷔 · 막내 트레이너 · 꿈을 접음). 돌아온 진짜 사람은 이미 있는 세계 기록을 고치고 (지난 일 그대로), 마지막 풀 값을 사람에게
@@ -3087,7 +3088,7 @@ function vrYear(s, y) {
   if (!wOn(s) || typeof vtAgencies !== 'function') return;
   if (!s.w.vr) { s.w.vr = {}; s.w.vgn = {}; }
   for (const ag of vtAgencies().slice().sort((p, q) => q.tier - p.tier)) {
-    if (s.w.vgn[ag.id] == null || !vrL(s, ag).length) { vrInitAg(s, ag, y); continue; }
+    if (s.w.vgn[ag.id] == null || !vrL(s, ag).length && !(s.w.vc && s.w.vc[ag.id] || {}).h /* v467: 넘겨받은 회사 (heir.js) */) { vrInitAg(s, ag, y); continue; }
     const T = s.tp && s.tp.at && s.tp.at[ag.id] ? tpTrOf(s, ag.id) : {}; // v388: 버츄얼 트레이너
     for (const r of vrL(s, ag)) {
       if (milOn(s, r.id, r)) { if (r.sb != null) { r.sb = Math.round(r.sb * U.fl(MKB2.rest[0], MKB2.rest[1])); const q = s.people[r.id]; if (q && q.vi && !q.vi.gone) q.vi.subs = r.sb; } continue; } // v462: 복무 중 — 채널을 쉰다 (졸업도 없다)

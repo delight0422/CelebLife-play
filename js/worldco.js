@@ -1565,6 +1565,7 @@ function wcoWorkCost(s, v, N) {
   const an = v.k === 'anime', K = wcoVK(v);
   if (!K || v.pd) return;
   v.pd = 1;
+  if (v.rm != null) { v.up = v.pu || 0; const P = wcoMoneyAt(s, v.cn); if (P && v.rm > 0) wcoBook(P, -v.rm, `${mktVKn(v)} 「${v.n}」 남은 제작비`); return; } // v467: 플레이어 회사에서 넘어온 작품 (heir.js coHandWork)
   const B = K.bud[v.lv] || 0, P = wcoMoneyAt(s, v.cn);
   let cast = 0;
   for (const c of v.c) {
@@ -1610,7 +1611,7 @@ function wcoWorkMoney(s, v, sc, RS, N) {
   else if (rk === 'drama') rev = B * 0.6 * T.pow + B * 0.1 + B * 0.45 * r3 * (1 - T.fee);
   else if (rk === 'ott') rev = ott() + goods;
   else rev = (RS && RS.r ? RS.r : 0) * FM_TICKET * (1 - T.fee) + B * 0.2 * r3 + goods;
-  if (v.pw) wcoBook(P, -v.pw, `${mktVKn(v)} 「${v.n}」 홍보비`);
+  if (v.pw && !v.prW) wcoBook(P, -v.pw, `${mktVKn(v)} 「${v.n}」 홍보비`);
   wcoBook(P, rev, `${mktVKn(v)} 「${v.n}」 수입`, 'wk');
 }
 // ── v352: 늘 적자인 분야의 일감 (기획-v352.md — 지어낸 수입 없이, 내 쪽에 같은 활동이 있으면 같은 식) ──

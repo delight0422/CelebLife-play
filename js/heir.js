@@ -50,7 +50,7 @@ function heirSch(s, kid) {
 //     그 길은 회사 하나 (분야 하나)를 보므로, 그 분야 것만 담은 회사 (T)를 잠깐 s.tracks.agency에 놓는다
 //   대표: 맡겨 둔 전문 CEO → 본부장 (사업이 가장 높은 사람) → 세계의 경영인 (worldco.js wcoFill). 부모가 살아 있고 하는 일이 없으면 회장 (npc.js wPosOk own)
 //   빈자리가 없으면 문을 닫는다: 그룹은 다른 회사로, 연습생은 회사 밖 지망생으로, 직원 · 크리에이터는 소속 없이
-const CO_HK = { music: 'music', mcn: 'mcn', video: 'prod', anime: 'ani', sf: 'sf' };
+const CO_HK = { music: 'music', vidol: 'vtuber', mcn: 'mcn', video: 'prod', anime: 'ani', sf: 'sf' }; // v467: vidol
 function coHandSlot(s, f) {
   const kd = CO_HK[f], q = new Set((s.w.oq || []).map(e => e[0])); if (!kd) return null;
   const L = coSlots().filter(x => { const o = x.bust && x.o && x.o.off ? wcoSlot(x.k) : null; return o && o.kd === kd && o.mk === 'kr'; });
@@ -80,6 +80,60 @@ function coHandCeo(s, T, f, k) {
   if (!r) { const L = coP(s, T.staff).filter(q => q.co.hdv && ok(q)).sort((a, b) => lv(b, 'biz') - lv(a, 'biz')); x = L[0]; r = ok(x); y0 = y; if (r) { dvHdOff(s, T, x); for (const e of T.f[f].dvs || []) if (e.hd === x.id) e.hd = null; T.staff = T.staff.filter(id => id !== x.id); x.co = null; } }
   if (!r) return null; if (r.ij != null) wInstEnd(r, y); if (r.ag && !r.tk) return null; delete r.st; wcoSit(s, k, 'ceo', r, y0); return x;
 }
+// ── v467 버츄얼 기획사: 데뷔한 기수는 그 회사의 기수 명단 (npc.js s.w.vr) 그대로 — 기수 · 데뷔한 해 · 활동명 · 구독자. 연습생과 데뷔 전 기수는 그 회사가 약속한 지망생 (r.pw — 다음 기수 npc.js vrNew의 앞줄) ──
+//   회사가 문을 닫으면 (k 없음) 데뷔한 사람은 활동을 접고, 연습생은 회사 밖 지망생으로
+function coHandVt(s, T, k) {
+  const w = s.w, y = calY(s), id = k ? k.slice(3) : null, ids = [], tr = new Set(T.tr), DG = []; let G = 0; vrEnsure(s);
+  for (const g of T.groups) {
+    if (g.kind !== 'vt') continue; if (!g.debuted) { for (const i of g.members) tr.add(i); continue; }
+    const n = g.gen || 1; G = Math.max(G, n); DG.push([n, g.debt || 0]);
+    for (const x of coP(s, g.members)) {
+      const r = x.alive === false ? null : wReg(s, x), ok = r && k && !r.va && !r.tm && !r.ps && !r.sj && !r.sct && !r.ag; if (!r) continue; if (r.ij != null) wInstEnd(r, y);
+      if (ok) { delete r.st; delete r.ly; Object.assign(r, { va: id, vg: n, vy: g.debutY || y, vn: coVName(x), sb: Math.round(x.co.subs || 0) }); if (x.co.d3) r.v3d = 1; else delete r.v3d; ids.push(r.id); }
+      x.job = ok ? '버츄얼 아이돌' : '전 버츄얼 아이돌'; x.ind = true; x.co = null;
+    }
+  }
+  for (const x of coP(s, [...tr])) { if (x.alive === false || !tpOn(s)) continue; const r = tpFromP(s, x, 'vt', null, null, null); cuDel(r); if (k) r.pw = [k, s.t, null, 'vt', 'vt']; x.co = null; x.job = '버츄얼 지망생'; }
+  T.tr = []; T.groups = T.groups.filter(g => g.kind !== 'vt'); if (!k) return;
+  G = Math.max(G, (T.gen || {}).vidol || 0); const v = vrRate(wcoSlot(k).t), VD = {}; for (const g of DG) if (g[1] > 0) VD[g[0]] = Math.round((VD[g[0]] || 0) + g[1]); w.vr[id] = ids; w.vgn[id] = G; (w.vc = w.vc || {})[id] = G ? { g0: G, r: v, y0: y, h: 1 } : { g0: 0, r: v, y0: y + 1 - (1 + 1e-6) / v, h: 1 }; // h: 넘겨받은 회사 — 명단이 비어도 처음 채우지 않고 새 기수를 뽑는다 (npc.js vrYear)
+  if (w.vrPol) delete w.vrPol[id]; if (w.vrRel) for (const q of Object.keys(w.vrRel)) if (q.split('|').includes(id)) delete w.vrRel[q];
+  return Object.keys(VD).length ? VD : null; // 기수마다 다 돌려받지 못한 제작비 (worldco.js c.vd)
+}
+// ── v467 만들던 작품 (company.js hireReturn — 맡은 제작사를 돌려줄 때도. 예전에는 사라졌다): 세계 제작사의 작품 (market.js mk.V)으로 옮겨 그 회사가 이어서 낸다 ──
+//   앞: 넘기기 전에 목록을 뗀다 (결과를 기다리는 작품도). 웹드라마 · 웹 애니는 세계 회사가 내지 않아 지금 끝까지 셈한다 (남은 제작비 · 플랫폼 수입)
+function coHandPj(s, t) {
+  const out = []; if (!t.f.video && !t.f.anime) return out;
+  for (const [f, L, ev] of [['video', t.vw, 'co_vres'], ['anime', t.aw, 'co_ares']]) {
+    if (!t.f[f]) continue; const Q = (s.queue || []).filter(q => q.id === ev && q.d && q.d.pj && q.d.sc == null); if (Q.length) s.queue = s.queue.filter(q => !Q.includes(q));
+    for (const pj of (L || []).concat(Q.map(q => Object.assign({}, q.d.pj, { stage: 'post', left: 0, waitN: 0 })))) {
+      if (pj.kind !== 'web') { out.push([f, pj]); continue; }
+      const D = DISTRIBUTORS.filter(d => d.ch === 'web').sort((a, b) => a.tier - b.tier)[0], P = pj.dist ? pj : Object.assign({}, pj, { dist: D && D.id }); if (!P.dist) continue;
+      const sc = U.clamp((f === 'anime' ? coAScore : coVScore)(s, t, P, true), 0, 100), rest = Math.max(0, (pj.bud || 0) - (pj.paidB || 0)); if (rest) coOut(t, rest, '제작비', f); coIn(t, (f === 'anime' ? coARev : coVRev)(s, t, P, sc).total, '플랫폼 수입', f);
+    }
+  }
+  return out;
+}
+//   뒤: 사람들이 세계로 돌아간 다음 그 회사 (cn)의 작품으로. 완성할 때 남은 제작비 v.rm만 낸다 (worldco.js wcoWorkCost). 계약금 · 출연료 v.pu는 이미 냈다
+function coHandWork(s, cn, L) {
+  if (!L.length || !mktVOn(s) || !wcoKeyOf(cn)) return; const mk = mktEnsure(s); if (!mk.V) mk.V = [];
+  const rec = id => { const x = s.people[id === 'me' ? s.me : id]; return x ? wReg(s, x) : null; }, rid = id => (rec(id) || {}).id || null;
+  for (const [f, pj] of L) {
+    const an = f === 'anime', k = an ? 'anime' : pj.kind; if (!MKV.K[k]) continue;
+    const v = { id: 'w' + (mk.vc = (mk.vc || 0) + 1).toString(36), k, n: pj.title, g: pj.genre, q: Math.round(U.clamp(pj.q || 45, 20, 98)), lv: pj.lvl || 0, d: rid(pj.dir), t0: pj.t0 != null ? pj.t0 : s.t, cn };
+    if (an) { v.ak = pj.kind; const A = [pj.key].concat(pj.team || []).map(rid).filter(Boolean); if (A.length) v.a = A; } else if (!pj.lic && !pj.wbId && rid(pj.writer)) v.wr = rid(pj.writer);
+    if (!an && k === 'film' && pj.dist && DIST[pj.dist].ch === 'ott') v.ot = 1; if (pj.dump) v.dump = 1; if (pj.pq) v.pq = pj.pq;
+    v.rm = Math.max(0, Math.round((pj.bud || 0) - (pj.paidB || 0))); v.pu = Math.round(pj.up || 0); if (pj.prL != null) v.prW = [Math.max(0, pj.prL), pj.prW || 0]; /* 고른 홍보와 이미 쓴 홍보비 */ if (pj.sm) v.sm = pj.sm;
+    const sf = pj.stage === 'shelf', K = (an ? A_KIND : V_KIND)[pj.kind]; v.sh = s.t + (pj.stage === 'prep' ? pj.left + pj.shootN : pj.stage === 'shoot' ? pj.left : 0);
+    if (sf) { v.sk = pj.sk != null ? pj.sk : s.t; v.at = s.t + 1 + MKSL.ld[mktVSk(v)]; } else { v.at = s.t + Math.max(1, coPjLeft(pj, K)); if (pj.dist) v.di = pj.dist; }
+    v.c = coVCast(pj).map(c => { const r = rec(c.id), n = r && s.npc.L.find(n => n.f === MKV.K[k].f && n.pi && n.pi[0] === r.id); if (r && !n) r.vc = 1; return r ? n ? [r.id, c.role === 'lead' ? 1 : 0, n.id] : [r.id, c.role === 'lead' ? 1 : 0, 0, r.n] : null; }).filter(Boolean);
+    mk.V.push(v);
+  }
+}
+// 낸 작품 (최근 셋 해)은 그 회사의 최근 작품으로 (worldco.js c.wk — 1월 평가의 빈 회사도 이것을 센다. 맡은 회사는 낼 때마다 적혔다)
+function coHandDone(s, t, f, k) {
+  const c = s.w.C[k], an = f === 'anime', y = calY(s); if (!c || !(an || f === 'video')) return;
+  for (const e of ((an ? t.adone : t.vdone) || []).filter(e => e.kind !== 'web' && y - e.y <= 2)) { const w = [e.y, an ? 'a' + e.kind : e.kind, e.title, null, e.sc >= MKV.big ? 2 : e.sc >= MKV.hit ? 1 : 0, '']; if (e.ot) w.push(0, 2); wcoWkPush(c, w); }
+}
 // 학교 제휴: 내 회사 열쇠 (school.js 'me:번호')를 새 자리로 — 기간 · 실적 그대로
 function schPaRekey(s, a, b) {
   if (!schOn(s)) return; const A = schPaAuId(a), B = schPaAuId(b);
@@ -104,7 +158,8 @@ function coHandover(s, own) {
     try {
       if (e.k) { const x = coHandCeo(s, T, f, e.k); if (x) e.ceo = x.name; } else coCeoGone(s, T, true, f);
       if (CO_ANR_FS.includes(f) && !e.k) coStkGone(s, T, f);
-      hireReturn(s, T, e.k && f === 'mcn' ? e.k.slice(3) : null);
+      const VD = f === 'vidol' ? coHandVt(s, T, e.k) : null; if (e.k) coHandDone(s, t, f, e.k); // v467
+      hireReturn(s, T, e.k && f === 'mcn' ? e.k.slice(3) : null); if (VD && e.k) s.w.C[e.k].vd = VD;
     } finally { s.tracks.agency = t; }
     if (e.k && mk) schPaRekey(s, mk, e.k);
     for (const x of P) { // 새 자리를 얻지 못한 사람: 연결을 끊고 일 없는 세계 사람으로
