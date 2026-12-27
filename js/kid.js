@@ -19,31 +19,43 @@ function npcKin(s, n) { return (n.pi || []).some(id => npFam(s, id)); } // 가�
 // ── v469 첫 계약의 동의 ── (사용자 2026-12-26: 미성년 자녀의 첫 계약은 창으로 동의를 묻는다)
 //   소속을 적는 자리 앞에서 부른다. 열아홉이 안 된 자녀의 첫 계약이면 참 — 자리만 잡아 두고 (x.kq [회사 열쇠, 일, 달]) 창으로. 그동안 다른 회사는 데려가지 않는다 (rel.js kidShut)
 //   동의하면 x.kok (다음부터는 묻지 않는다). 말리면 열아홉까지 어느 회사에도 지원하지 않는다 (x.kno). 꿈은 그대로
-const KA_J = { act: '배우 연습생', vt: '버츄얼 아이돌' };
+//   v471: 플레이어의 회사를 맡은 전문 CEO가 뽑을 때도 (열쇠 'me:분야') — 플레이어가 직접 뽑으면 그것이 동의다
+const KA_J = { act: '배우 연습생', vt: '버츄얼 아이돌', idol: '아이돌 연습생', band: '밴드 연습생' };
 const KA_SZ = { 1: '소형', 2: '중형', 3: '대형', 4: '초대형' };
-function kidAsk(s, r, k, j) {
+function kidAsk(s, r, k, j, sc, how) { // sc · how: 학교에서 뽑혔으면 그 학교와 길 (school.js schJoin)
   const x = s.people[r.id]; if (!x || !kidOwn(x) || x.alive === false || x.kok || pAge(s, x) >= 19) return false;
-  if (!x.kq) { x.kq = [k, j, s.t]; queueEv(s, 'kid_ask', 0, { id: r.id }); } return true;
+  if (!x.kq) { x.kq = [k, j, s.t]; if (sc) x.kq.push(sc.id, how); queueEv(s, 'kid_ask', 0, { id: r.id }); } return true;
 }
 function kidWaitN(s, k) { return people(s, x => x.kq && x.kq[0] === k && x.alive !== false).length; } // 그 회사가 동의를 기다리며 비워 둔 자리
-function kidAskAg(x) { const a = x.kq && AG[x.kq[0].slice(3)]; return a && !a.off ? a : null; }
+function kidTrFree(s, M) { return coTrFree(s, M.t, M.f) - kidWaitN(s, 'me:' + M.f); }
+function kidAskAg(s, x) {
+  const k = x.kq && x.kq[0]; if (!k) return null;
+  if (k.startsWith('me:')) { const f = k.slice(3), t = coOn(s) ? coT(s) : null, F = t && t.f[f]; return F && coCeo(t, f) ? { f, n: `「${coFName(t, f)}」`, tier: coTier(t, f), r: F.rep } : null; }
+  const a = AG[k.slice(3)], c = wcoOn(s) && s.w.C[k]; return a && !a.off ? { a, n: a.n, tier: a.tier, r: c ? c.r : null } : null;
+}
+// 학교에서 뽑힐 때 (교내 오디션 · 재학생 캐스팅): M 플레이어의 회사 — 직접 운영하면 플레이어가 골랐으니 묻지 않는다
+function kidAskCo(s, r, k, M, H, sc, how) { if (!kidOwnId(s, r.id) || M && schPaDirK(M) || !kidAsk(s, r, M ? 'me:' + M.f : k, 'idol', sc, how)) return false; if (H && !M) { const q = k.slice(3) + '.' + r.g; H[q] = (H[q] || 0) + 1; } return true; }
 // 달마다: 창이 뜨지 못했으면 다시 묻고, 그사이 열아홉이 됐으면 스스로 들어간다
 function kidAskM(s) {
   for (const x of people(s, q => q.kq)) {
-    const a = kidAskAg(x), r = tpOn(s) && s.tp.L.find(q => q.id === x.id); if (!kidOwn(x) || x.alive === false || !a || !r || r.ag) { delete x.kq; continue; }
+    const a = kidAskAg(s, x), r = tpOn(s) && s.tp.L.find(q => q.id === x.id); if (!kidOwn(x) || x.alive === false || !a || !r || r.ag) { delete x.kq; continue; }
     if (pAge(s, x) >= 19) kidIn(s, x); else if (s.t > x.kq[2] && !(s.queue || []).some(q => q.id === 'kid_ask' && q.d && q.d.id === x.id)) queueEv(s, 'kid_ask', 0, { id: x.id });
   }
 }
-function kidIn(s, x) { const a = kidAskAg(x), r = s.tp.L.find(q => q.id === x.id), j = x.kq[1]; delete x.kq; x.kok = 1; if (!a || !r) return ''; if (j === 'vt') pdgPw(s, r, 'ag:' + a.id, 'vt'); else { r.ag = a.id; r.am = s.t; schAgIn(s, r, a); } return `${josa(x.name, '이가')} ${a.n}의 ${josa(KA_J[j], '이가')} ${j === 'vt' ? '되기로 했다' : '되었다'}.`; }
+function kidIn(s, x) {
+  const a = kidAskAg(s, x), r = s.tp.L.find(q => q.id === x.id), [, j, , sid, how] = x.kq, sc = sid ? s.w.S[sid] : null; delete x.kq; if (!a || !r) return ''; if (a.f && coTrFree(s, coT(s), a.f) <= 0) return `${a.n} 연습실에 자리가 없어 계약하지 못했다.`; x.kok = 1; x.kin = s.t; // 창으로 알렸다 (kidJobM)
+  if (a.f) { if (sc) { if (how) schCastGr(s, r); schAudTake(s, { t: coT(s), f: a.f }, r, sc, how, how ? ['', '대회', '공연', '시험'][how] + ' 캐스팅' : '교내 오디션'); } else rcTrIn(s, r, a.f, j); } else if (j === 'vt') pdgPw(s, r, 'ag:' + a.a.id, 'vt'); else if (sc) { schJoin(s, r, a.a, how, sc); if (how) schCastGr(s, r); } else { r.ag = a.a.id; r.am = s.t; schAgIn(s, r, a.a); }
+  return `${josa(x.name, '이가')} ${a.n}의 ${josa(KA_J[j], '이가')} ${j === 'vt' ? '되기로 했다' : '되었다'}.`; }
 E({
   id: 'kid_ask', cat: '가족', tag: 'family', keepPop: true, title: '첫 계약',
-  cond: (s, d) => { const x = d && s.people[d.id]; return !!x && !!x.kq && kidOwn(x) && x.alive !== false && !!kidAskAg(x); },
-  text(s, d) { const x = s.people[d.id], a = kidAskAg(x), c = wcoOn(s) && s.w.C[x.kq[0]]; return `${famCall(s, x)} ${josa(x.name, '이가')} ${a.n}의 오디션에 합격했다. 미성년자라 부모의 동의가 있어야 계약할 수 있다.\n\n${a.n} · ${KA_SZ[a.tier] || ''}${c ? ` · 평판 ${Math.round(c.r)}` : ''}\n하게 될 일: ${KA_J[x.kq[1]]}`; },
+  cond: (s, d) => { const x = d && s.people[d.id]; return !!x && !!x.kq && kidOwn(x) && x.alive !== false && !!kidAskAg(s, x); },
+  text(s, d) { const x = s.people[d.id], a = kidAskAg(s, x); return `${famCall(s, x)} ${josa(x.name, '이가')} ${a.n}의 오디션에 합격했다. 미성년자라 부모의 동의가 있어야 계약할 수 있다.\n\n${a.n} · ${KA_SZ[a.tier] || ''}${a.r != null ? ` · 평판 ${Math.round(a.r)}` : ''}\n하게 될 일: ${KA_J[x.kq[1]]}`; },
   ch: (s, d) => [
     { t: '동의한다', f: s => kidIn(s, s.people[d.id]) },
-    { t: '말린다', no: 1, f: s => { const x = s.people[d.id]; delete x.kq; x.kno = 1; x.aff = U.clamp((x.aff || 0) - 5, 0, 100); return `${josa(x.name, '을를')} 말렸다. ${josa(x.name, '은는')} 어른이 될 때까지 회사에 지원하지 않기로 했다. (친밀도 -5)`; } },
+    { t: '말린다', no: 1, f: s => kidNo(s, s.people[d.id]) },
   ],
 });
+function kidNo(s, x) { delete x.kq; x.kno = 1; x.aff = U.clamp((x.aff || 0) - 5, 0, 100); return `${josa(x.name, '을를')} 말렸다. ${josa(x.name, '은는')} 어른이 될 때까지 회사에 지원하지 않기로 했다. (친밀도 -5)`; }
 
 // ── v469 데뷔 기사와 처음 인기 ── (사용자 2026-12-26: "기사+첫팬") 뽑히는 데는 닿지 않는다. 부모의 인지도가 100이면 30%, 50이면 7% 더. 그 뒤의 성적은 자기 실력
 const KID_FM = { k: 0.3, news: 30 };
@@ -161,9 +173,9 @@ function kidSvAdd(x, m) { if (m > 0) x.sv = (x.sv || 0) + m * KID_SV; }
 function kidSave(s, x) { if (!ernReal(s, x)) kidSvAdd(x, payForm(s, x)); } // 실제 정산 · 월급은 받을 때마다 (person.js ernAdd)
 // v468: 자녀의 취직 · 승진 · 이직 (달마다 — game.js tick, rel.js wKnM 뒤). x.jk 지난달의 자리 '회사|높이|이름' (heir.js heirSeatOf). 학교 일은 kidSchNews, 플레이어의 회사에서 하는 일은 알리지 않는다. 그만둔 것은 카드에만
 function kidJobM(s) {
-  if (!wOn(s)) return; kidAskM(s); // v469
+  if (!wOn(s)) return; kidAskM(s); /* v469 */ const TR = new Map(tpOn(s) ? s.tp.L.filter(q => q.ag && AG[q.ag]).map(q => [q.id, q]) : []); // v471: 다른 회사의 연습생
   for (const x of people(s, q => kidOwn(q) && q.alive !== false && !q.hidden)) {
-    const r = s.w.P[x.id], e = r && !x.co ? heirSeatOf(s, r) : null, k = e ? [e.k, e.rk, e.n].join('|') : r && !x.co && r.sj && MS_J[r.sj] ? '|0|' + MS_J[r.sj].n : '', o = x.jk || ''; if (k === o) continue; if (k) x.jk = k; else delete x.jk; if (!k) continue;
+    const r = s.w.P[x.id], e = r && !x.co ? heirSeatOf(s, r) : null, tr = !x.co && TR.get(x.id), k = tr ? `tr:${tr.ag}|0|연습생` : e ? [e.k, e.rk, e.n].join('|') : r && !x.co && r.sj && MS_J[r.sj] ? '|0|' + MS_J[r.sj].n : '', o = x.jk || ''; if (k === o) continue; if (k) x.jk = k; else delete x.jk; if (!k || tr && x.kin != null && s.t - x.kin <= 1 /* 창에서 고른 다음 달 */) continue; if (tr) { relNews(s, 'kidjob', `${famCall(s, x)} ${josa(x.name, '이가')} ${AG[tr.ag].n} ${tr.k === 'act' ? '배우 ' : ''}연습생이 됐다.`, { t: 0, who: [x.id] }); continue; }
     const O = o.split('|'), same = e && O[0] === e.k, w = `${famCall(s, x)} ${josa(x.name, '이가')} `; if (same && e.rk <= +O[1]) continue;
     const sl = e && wcoSlot(e.k), j = e ? e.n.slice(sl.n.length + 1) : '';
     relNews(s, 'kidjob', w + (!e ? `${MS_J[r.sj].n} 일을 시작했다.` : same ? `「${sl.n}」 ${josa(j, '으로')} 승진했다.` : O[0] ? `「${sl.n}」 ${josa(j, '으로')} 옮겼다.` : `「${sl.n}」에 ${josa(j, '으로')} 들어갔다.`), { t: 0, who: [x.id] });

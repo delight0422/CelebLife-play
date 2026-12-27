@@ -171,7 +171,14 @@ function rcNearP(s, id, j, e) { const P = TKN.ok, x = s.people[id], n = e ? sfCu
 function rcNearHit(s, j, id) {
   const t = coT(s), rel = npRel(s, s.me, id), le = coStaffLE(coTier(t, j.f), j.job), q = npMul(rel, le - j.L, j.L); return q ? npCoHit(s, t, j.f, j.job, id, q, rel, 0) : '';
 }
+// ── v471: 자녀에게 연습생 자리를 권한다 ── (사용자 2026-12-27 "권할 수 있게") 꿈이 그 일일 때만. 부모가 권하는 것이라 조사는 하지 않는다. 또래 연습생보다 많이 모자라면 낙하산 소문 (nepo.js)
+function rcKidT(s, k, id) {
+  const x = k === 'p' && coOn(s) && wOn(s) && tpOn(s) && s.people[id], r = x && kidOwn(x) && x.alive !== false && !x.co ? s.tp.L.find(q => q.id === id) : null, f = r && !r.ag && !r.m && RC_KF[r.k]; if (!f || !rcOwn(s, f)) return null;
+  const a = pAge(s, x), A = TP.age[r.k]; if (a < A[0] || a > A[1]) return null; const t = coT(s);
+  return { r, f, k: r.k, why: milOn(s, id, r) ? '군 복무 중' : r.pw ? '들어가기로 약속한 회사가 있다' : x.kq ? '다른 회사에 합격했다' : auIn(s, id) ? '오디션 프로그램에 나가는 중' : coTrFree(s, t, f) <= 0 ? '연습실에 자리가 없다' : '' };
+}
 function rcOpen(s, a, k, id) {
+  if (a === 'kidt') { const N = rcKidT(s, k, id); if (N && !N.why) fireEvent(s, 'co_kidt', { id }); return; }
   if (a === 'near') { const N = rcNear(s, k, id); if (N && !N.why && !rcCd(s, k, id)) fireEvent(s, 'co_near', { id }); return; }
   if (!scDone(s, k, id)) return; const b = rcActs(s, k, id).find(z => z.a === a); if (!b || b.why) return; const w = rcWay(s, k, id);
   if (a === 'offx') { delete coT(s).rcw[w.n]; toast('걸어 둔 제의를 거뒀다'); return; }
@@ -185,6 +192,7 @@ function rcBoxP(s, id, w) {
 }
 // 카드의 큰 단추 (조사를 마친 사람만)
 function rcBox(s, k, id) {
+  const kt = rcKidT(s, k, id); if (kt) return `<div class="rc-box"><button type="button" class="rc-b" data-rcgo="kidt:${k}:${U.esc(id)}"${kt.why ? ' disabled' : ''}><b>연습생으로 권한다</b><span>${U.esc(kt.why || `「${coFName(coT(s), kt.f)}」 ${RC_KN[kt.k]}`)}</span></button></div>`;
   const nr = rcNear(s, k, id), cd = nr ? rcCd(s, k, id) : 0, nh = nr ? `<button type="button" class="rc-b" data-rcgo="near:${k}:${U.esc(id)}"${nr.why || cd ? ' disabled' : ''}><b>회사로 부른다</b><span>${U.esc(cd ? `거절했다 · ${cd}달 뒤에 다시 부를 수 있다` : nr.why || nr.J.slice(0, 2).map(j => rcJobN(s, j)).join(' · '))}</span></button>` : '', box = h => h ? `<div class="rc-box">${h}</div>` : '';
   if (!scDone(s, k, id)) return box(nh); const L = k === 'p' ? srRec(s, id) : null, r = L && L.r;
   if (r && L.pool && r.pw && r.pw[0] === 'me') return `<div class="rc-box"><div class="rc-w"><b>연습생 약속</b><span>${ymOfT(s, r.pw[1]).y}년에 들어온다</span></div></div>`;
@@ -200,6 +208,15 @@ function rcTrIn(s, r, f, k) {
   const t = coT(s); if (r.k !== k && typeof rcDream === 'function') rcDream(s, r, k); const x = tpPerson(s, r, t, `${coFName(t, f)} 캐스팅`); schMeIn(s, t, f, [x.id], 5);
   delete r.pw; tpTake(s, [x.id]); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; t.tr.push(x.id); coSeatAuto(s, t, x); return x;
 }
+E({
+  id: 'co_kidt', cat: '가족', tag: 'family', keepPop: true, title: '연습생으로 권하기',
+  cond: (s, d) => { const N = d && rcKidT(s, 'p', d.id); return !!N && !N.why; },
+  text: (s, d) => { const x = s.people[d.id], N = rcKidT(s, 'p', d.id); return `${x.name} · ${pAge(s, x)}세 · ${x.rel}\n꿈: ${kidDrN(N.k)}\n${learnedSkills(x).filter(k => k !== 'study').sort((a, b) => lv(x, b) - lv(x, a)).slice(0, 4).map(k => `${SKILLS[k].n} ${lvi(x, k)}`).join(' · ')}`; },
+  ch: (s, d) => [{ t: '그만둔다', no: 1, f: () => '' }, { t: '권한다', h: `「${coFName(coT(s), rcKidT(s, 'p', d.id).f)}」 ${KA_J[rcKidT(s, 'p', d.id).k]}`, f: s => {
+    const x = s.people[d.id], N = rcKidT(s, 'p', d.id), t = coT(s), v = npTrV(s, N.r), m = npPeer(s, t, N.f, N.r); x.kok = 1; delete x.kno; rcTrIn(s, N.r, N.f, N.k); const q = m == null ? 0 : npMul(2, m - v, v);
+    return `${josa(x.name, '이가')} 「${coFName(t, N.f)}」 연습생이 됐다.${q ? npTrHit(s, t, N.f, x.id, q, 2) : ''}`;
+  } }],
+});
 function rcSkLine(s, id) { const x = srEye(s, id); if (!x || !x.sk) return ''; return learnedSkills(x).filter(k => k !== 'study').map(k => [k, piSkView(s, x, k)]).sort((a, b) => b[1].hi - a[1].hi).slice(0, 4).map(([k, v]) => `${SKILLS[k].n} ${v.lo === v.hi ? v.lo : `${v.lo}~${v.hi}`}`).join(' · '); }
 E({
   id: 'co_reach', cat: '캐스팅', tag: 'career', bg: 'meeting', keepPop: true,

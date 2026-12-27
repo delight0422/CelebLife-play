@@ -844,7 +844,7 @@ function schAudRN(R) { return `${Math.floor(R / 12)}년 ${R % 12 + 1}월`; }
 function schAudOn(s) {
   const y = calY(s), A = TP.age.idol, O = {};
   for (const r of s.tp.L) {
-    if (r.k !== 'idol' || r.ag || r.pw || r.m || !wPick(s, r.id, r) || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
+    if (r.k !== 'idol' || r.ag || r.pw || r.m || !wPick(s, r.id, r, 'tr') || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
     const sc = schCur(s, r, 0);
     if (sc && sc.ty === 'mus') (O[sc.id] = O[sc.id] || []).push(r);
   }
@@ -852,7 +852,7 @@ function schAudOn(s) {
 }
 // 전국 기준: 한국 아이돌 지망생 모두의 [실력, 재능, 성장성] 평균 · 표준편차 (npc.js tpView)
 function schAudZ(s) {
-  const y = calY(s), A = TP.age.idol, V = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && wPick(s, r.id, r) && y - r.by >= A[0] && y - r.by <= A[1]).map(r => tpView(s, r, y));
+  const y = calY(s), A = TP.age.idol, V = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && wPick(s, r.id, r, 'tr') && y - r.by >= A[0] && y - r.by <= A[1]).map(r => tpView(s, r, y));
   const M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / Math.max(1, V.length));
   return { M, D: [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / Math.max(1, V.length)) || 1) };
 }
@@ -991,7 +991,7 @@ function schAudRun(s, R, P) {
       const p = P && P[k];
       if (!p || s.army) continue;
       out[k] = [];
-      const ids = new Set(p.pick || []), ok = s.tp.L.filter(r => ids.has(r.id) && !r.ag && wPick(s, r.id, r) && p.f && p.f[r.id] && s.w.S[p.f[r.id]]);
+      const ids = new Set(p.pick || []), ok = s.tp.L.filter(r => ids.has(r.id) && !r.ag && wPick(s, r.id, r, 'tr') && p.f && p.f[r.id] && s.w.S[p.f[r.id]]);
       for (const r of ok.slice(0, Math.max(0, coTrFree(s, M.t, M.f)))) add(r, k, s.w.S[p.f[r.id]]);
       continue;
     }
@@ -1001,14 +1001,15 @@ function schAudRun(s, R, P) {
   const W = {}, wt = k => k in W ? W[k] : (W[k] = schAudW(s, k)), nm = k => schPaCoN(s, k) || '다른 회사', took = {};
   for (const id of U.shuffle(Object.keys(pick))) {
     const { r, L } = pick[id];
-    if (r.ag || r.pw || !wPick(s, r.id, r) || auIn(s, r.id)) continue;
+    if (r.ag || r.pw || !wPick(s, r.id, r, 'tr') || auIn(s, r.id)) continue;
     let w = null;
     if (L.length === 1) { if (wt(L[0][0]).t > 1 || U.chance(SCH_CS.ac)) w = L[0]; }
     else w = U.wpick(L, z => wt(z[0]).w);
     let o = 'no', lvT = '';
+    if (w && kidAskCo(s, r, w[0], schPaMeOf(s, w[0]), H, w[1], 0)) w = null; // v471: 자녀의 첫 계약은 동의부터 (kid.js)
     if (w) {
       const [k, sc] = w, M = schPaMeOf(s, k);
-      if (M) { const x = coTrFree(s, M.t, M.f) > 0 ? schAudTake(s, M, r, sc) : null; if (x) { o = 'in'; lvT = coSkillsOf(x).map(q => `${SKILLS[q].n} ${lvi(x, q)}`).join(' · '); (took[k] = took[k] || []).push(x.name); } else w = null; }
+      if (M) { const x = (schPaDirK(M) ? coTrFree(s, M.t, M.f) : kidTrFree(s, M)) > 0 ? schAudTake(s, M, r, sc) : null; if (x) { o = 'in'; lvT = coSkillsOf(x).map(q => `${SKILLS[q].n} ${lvi(x, q)}`).join(' · '); (took[k] = took[k] || []).push(x.name); } else w = null; }
       else { const a = AG[k.slice(3)]; if (a) schJoin(s, r, a, 0, sc, H); else w = null; }
     }
     for (const [k, sc] of L) if (out[k]) out[k].push({ n: r.n, sc: sc.n, o: !w ? 'no' : w[0] === k ? o : nm(w[0]), lv: w && w[0] === k ? lvT : '' });
@@ -1054,13 +1055,13 @@ function schAudCeo(s, M, L, On, Z) {
 function schAudTake(s, M, r, sc, how = 0, w = '교내 오디션') {
   const { t, f } = M, x = tpPerson(s, r, t, `${sc.n} ${w}`);
   if (typeof schMeIn === 'function') schMeIn(s, t, f, [x.id], how);
-  tpTake(s, [x.id]);
+  tpTake(s, [x.id]); if (kidOwn(x)) x.kok = 1; // v471
   x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re;
   t.tr.push(x.id); coSeatAuto(s, t, x);
   return x;
 }
 // 기획사 · 성별마다 지금 연습생 수 { '회사 id.성별': 수 } (풀 — tpAgTake가 세는 것과 같게)
-function schAgHave(s) { const R = {}; for (const r of s.tp.L) if (r.ag) { const k = r.ag + '.' + r.g; R[k] = (R[k] || 0) + 1; } return R; }
+function schAgHave(s) { const R = {}; for (const r of s.tp.L) if (r.ag) { const k = r.ag + '.' + r.g; R[k] = (R[k] || 0) + 1; } for (const x of people(s, q => q.kq && q.kq[0].startsWith('ag:'))) { const k = x.kq[0].slice(3) + '.' + x.g; R[k] = (R[k] || 0) + 1; } return R; } // v471: 동의를 기다리는 자녀의 자리도
 // 연습생으로 들어간다 (tpAgTake와 같게 r.ag · r.am). 재학생이면 학교 au에 [해, 길, 회사 id, 번호, 그때 회사 이름] (오래된 줄은 해마다 schAud가 뺀다). R: schAgHave (센 수를 함께 고친다)
 function schJoin(s, r, a, how, sc, R) {
   r.ag = a.id; r.am = s.t;
@@ -1704,7 +1705,7 @@ E({
 function schAudPk(s, d) {
   const ua = s.w && s.w.ua, p = ua && ua.r === d.r ? ua.p[d.k] : null, M = p ? schPaMeOf(s, d.k) : null;
   if (!M || !p || s.army || !schPaDirK(M)) return null;
-  const R = s.tp.L.filter(r => p.f[r.id] && !r.ag && wPick(s, r.id, r));
+  const R = s.tp.L.filter(r => p.f[r.id] && !r.ag && wPick(s, r.id, r, 'tr'));
   return R.length ? { M, p, R, free: Math.max(0, coTrFree(s, M.t, M.f)) } : null;
 }
 E({

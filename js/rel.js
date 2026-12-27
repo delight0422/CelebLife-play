@@ -310,7 +310,7 @@ function wLive(s, id) {
 //   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
 //   v463: 플레이어의 자녀는 열린 일에만 (KID_OPEN — 버전마다 하나씩 연다)
 //   분야: sch 학교 (v465) · ms 스태프 명단 · co 회사 자리 · inst 학원 강사 (v468)
-const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr'];
+const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr', 'tr'];
 const KID_F = { actor: 'act', model: 'act', variety: 'act', voice: 'act', act: 'act', webtoon: 'cr', webnovel: 'cr', vtuber: 'cr', vt: 'cr', solo: 'deb', idolg: 'deb', band: 'deb', idol: 'tr' }; // 업계 분야 · 꿈 → 여는 이름
 function kidShut(s, id, f) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && (!KID_OPEN.includes(f) || !!x.kq || !!x.kno && pAge(s, x) < 19); } // v469: 동의를 기다리거나 (x.kq) 부모가 말렸다 (x.kno — kid.js)
 function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r); }

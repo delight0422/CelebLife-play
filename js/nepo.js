@@ -56,6 +56,22 @@ function npCoEnd(s, d, NV, PK) {
   const t = coT(s), no = Object.keys(NV).filter(i => !PK.includes(i)).map(i => NV[i][0]), P = PK.filter(i => NV[i]); if (!no.length || !P.length) return ''; const m = Math.max(...no); let b = null;
   for (const i of P) { const q = npMul(NV[i][1], m - NV[i][0], NV[i][0]); if (q && (!b || q * NP.rep[NV[i][1]] > b[1] * NP.rep[b[2]])) b = [i, q, NV[i][1]]; } return b ? npCoHit(s, t, d.f, d.job, b[0], b[1], b[2], 0) : '';
 }
+// v471 연습생: 가족 · 가까운 사람을 뽑았을 때만. 점수는 지원자 표에 보이는 값 (company.js ceoVis). 소문이 나면 그 분야의 평판 · 다른 연습생의 호감
+function npTrEnd(s, t, f, NV, PK) {
+  const no = Object.keys(NV).filter(i => !PK.includes(i)).map(i => NV[i][0]), P = PK.filter(i => NV[i] && NV[i][1]); if (!no.length || !P.length) return ''; const m = Math.max(...no); let b = null;
+  for (const i of P) { const q = npMul(NV[i][1], m - NV[i][0], NV[i][0]); if (q && (!b || q > b[1])) b = [i, q, NV[i][1]]; } return b ? npTrHit(s, t, f, b[0], b[1], b[2]) : '';
+}
+function npTrHit(s, t, f, id, q, rel) {
+  const F = t.f[f], C = t.npCd = t.npCd || {}, key = 'tr:' + f; if (!F || C[key] > s.t) return ''; C[key] = s.t + NP.cd; F.rep = U.clamp(F.rep - NP.rep[rel] * q, 0, 100);
+  for (const x of coTrainees(s, null, f)) if (x.id !== id) x.aff = Math.max(0, Math.round((x.aff || 0) - NP.aff[rel] * q)); const n = s.people[id].name;
+  return ' ' + (rel === 2 ? `가족인 ${josa(n, '을를')} 연습생으로 뽑았다는 '낙하산' 소문이 업계에 퍼졌다.` : `가까운 ${josa(n, '을를')} 실력에 비해 연습생으로 뽑았다는 '낙하산' 소문이 돌았다.`);
+}
+// 권했을 때 견줄 또래: 그 회사의 같은 꿈 연습생 (두 살 안팎), 없으면 같은 크기 세계 회사의 연습생. 점수의 평균 (없으면 null)
+function npPeer(s, t, f, r) {
+  const y = calY(s), near = q => Math.abs(q.by - r.by) <= 2, A = coTrainees(s, r.k, f).filter(x => x.id !== r.id && near(x)), V = A.length ? A.map(x => ceoVis(s, x, true)) : s.tp.L.filter(q => q.ag && q.id !== r.id && q.k === (r.k === 'band' ? 'idol' : r.k) && near(q) && AG[q.ag] && AG[q.ag].tier === coTier(t, f)).slice(0, 40).map(q => npTrV(s, q));
+  return V.length ? V.reduce((a, b) => a + b, 0) / V.length : null;
+}
+function npTrV(s, r) { const x = schAudX(s, r); x.co.kind = r.k; x.co.f = RC_KF[r.k] || 'music'; if (r.pt) x.co.part = r.pt; return ceoVis(s, x, true); }
 // 소문: 같은 팀 (사무실) 직원의 호감 · 그 분야의 평판. up 승진인가 · dv 본부장 승진이면 그 본부 (그 본부에 든 팀의 직원)
 function npCoHit(s, t, f, job, id, q, rel, up, dv) {
   const F = t.f[f], tm = coTeamOf(job), y = job !== 'hd' && CO_TEAM_ORD.includes(tm) ? coTms(s, t, f, tm).find(z => z.L.some(x => x.id === id)) : null, key = [job, f, dv || y && y.rid || ''].join(':'), C = t.npCd = t.npCd || {}; if (!F || C[key] > s.t) return ''; C[key] = s.t + NP.cd; for (const k in C) if (C[k] <= s.t) delete C[k];

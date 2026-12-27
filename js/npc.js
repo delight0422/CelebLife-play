@@ -1251,7 +1251,7 @@ function tpView(s, r, y) {
 //   v386: sp — 내 회사 오디션의 심사 나누기 (1차에서 보는 기록들 → 기록마다 눈 h, 없으면 null — tpAud)
 function tpPick(s, kind, g, n, tier, h, ok, P, mk, za, aw, am, sp) {
   const y = calY(s), A = TP.age[kind], km = mk && mk !== 'kr' ? mk : null;
-  const AI = auSet(s), B = s.tp.L.filter(r => r.k === kind && !r.ag && !r.pw /* v452: 약속한 회사가 있다 (scout.js) */ && !AI.has(r.id) && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && wPick(s, r.id, r, KID_F[kind]) && (za || !ok || ok(r)));
+  const AI = auSet(s), B = s.tp.L.filter(r => r.k === kind && !r.ag && !r.pw /* v452: 약속한 회사가 있다 (scout.js) */ && !AI.has(r.id) && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && wPick(s, r.id, r, P && kind === 'band' ? 'tr' : KID_F[kind]) && (za || !ok || ok(r)));
   if (!B.length || n <= 0) return [];
   const I = za && ok ? B.map((r, i) => i).filter(i => ok(B[i])) : null, E = I ? I.map(i => B[i]) : B;
   if (!E.length) return [];
@@ -1300,7 +1300,7 @@ function tpTopK(r) { if (r.k === 'band') return r.pt || 'vocal'; const K = (r.k 
 function tpAudPre(s, t, ids, met) {
   tpEnsure(s);
   const by = new Map(s.tp.L.map(r => [r.id, r]));
-  return U.shuffle(ids.map(id => by.get(id)).filter(r => r && r.k === 'idol' && !r.ag && wPick(s, r.id, r))).map(r => { const x = tpPerson(s, r, t, met); r.ap = s.t; r.ac = t.name; return x; });
+  return U.shuffle(ids.map(id => by.get(id)).filter(r => r && r.k === 'idol' && !r.ag && wPick(s, r.id, r, 'tr'))).map(r => { const x = tpPerson(s, r, t, met); r.ap = s.t; r.ac = t.name; return x; });
 }
 // v297: 풀 기록의 실제 특기 [레벨, 한계]를 그대로 붙인다 (내 오디션 지원자 · 동기 · 멤버가 같이 쓴다)
 //   한계도 실제 값이라 동료가 될 때 클 여지를 다시 굴리지 않는다 (potUp — music.js matePot은 그 자리에서 만들던 동료의 낮은 한계를 올리던 것. 켄고 검수)
@@ -1374,6 +1374,7 @@ function tpFromP(s, x, k, ag, am, pt) {
   if (ag) { r.ag = ag.id; r.am = am != null ? am : s.t; } else { delete r.ag; delete r.am; }
   delete r.ap; delete r.ac; delete r.sa;
   if (!old) s.tp.L.push(r);
+  if (!r.kd && (x.rel === '자녀' || x.rel === '형제자매') && calY(s) - x.by < KID.out) { r.kd = x.rel === '자녀' ? 1 : 2; r.rg = s.region; kidFlag(r); } // v471: 플레이어 회사에서 나온 아이도 (kid.js)
   if (!r.sk.study) for (let a = TP_ST[0]; a <= calY(s) - r.by; a++) { const n = tpKhN(s, r, a); if (n) tpStudyY(s, r, a, null, n); } // v467: 학교를 다닌 만큼 (예전 저장을 옮길 때와 같게)
   return r;
 }
@@ -1415,8 +1416,9 @@ function tpAgTake(s, a, init) {
   for (const g of ['여', '남']) {
     let have = 0;
     for (const r of s.tp.L) if (r.ag === a.id && r.g === g) have++;
+    for (const x of people(s, x => x.kq && x.kq[0] === 'ag:' + a.id && x.g === g)) if (x.alive !== false) have++; // v471: 동의를 기다리는 자리
     const need = tpSeats(s, a) - have;
-    if (need > 0) for (const r of tpPick(s, 'idol', g, init ? need : Math.min(TP.tn, need), a.tier, tpEyeOf(s, a), null, null, a.mkt, false, !init)) { r.ag = a.id; r.am = init ? s.t - U.int(0, 30) : s.t; if (!init && typeof schAgIn === 'function') schAgIn(s, r, a); }
+    if (need > 0) for (const r of tpPick(s, 'idol', g, init ? need : Math.min(TP.tn, need), a.tier, tpEyeOf(s, a), null, null, a.mkt, false, !init)) { if (init ? kidOwnId(s, r.id) : kidAsk(s, r, 'ag:' + a.id, 'idol')) continue; /* v471 */ r.ag = a.id; r.am = init ? s.t - U.int(0, 30) : s.t; if (!init && typeof schAgIn === 'function') schAgIn(s, r, a); }
   }
 }
 function tpAgMonth(s) {
@@ -1471,7 +1473,7 @@ function tpAudRound(s) {
   for (const mk of [...new Set(O.map(o => o.mk))]) for (const g of ['여', '남']) {
     const os = O.filter(o => o.mk === mk && (!o.g || o.g === g));
     if (!os.length) continue;
-    const B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !AI.has(r.id) && (r.m || null) === mk && r.g === g && y - r.by >= A[0] && y - r.by <= A[1] && wPick(s, r.id, r));
+    const B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !AI.has(r.id) && (r.m || null) === mk && r.g === g && y - r.by >= A[0] && y - r.by <= A[1] && wPick(s, r.id, r, 'tr'));
     if (!B.length) continue;
     const V = B.map(r => tpView(s, r, y)), M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / V.length), D = [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / V.length) || 1);
     const Nt = [0, 0, 0, 0]; for (const o of os) Nt[o.tier]++;
@@ -1502,7 +1504,7 @@ function tpAudRound(s) {
     o.rec[o.g || 'any'] = [cal, L.length, top.length, top.length ? Math.round(ct * 100) / 100 : null];
     if (!o.mk) { const on = new Set(top.map(x => x[0])); for (const [r] of L) if (!on.has(r)) LS.push([r]); }
     if (o.q) { o.q.d.pre = top.map(x => x[0].id); o.q.d.apN = L.length; t.f.music.a1 = m; if (J) o.q.d.rv = Object.fromEntries(top.map(x => [x[0].id, coAudRv(J[x[2]], TP.sk.idol.concat(['variety']))])); continue; }
-    for (const [r] of top) { r.ag = o.a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, o.a); }
+    for (const [r] of top) { if (kidAsk(s, r, 'ag:' + o.a.id, 'idol')) continue; /* v471 */ r.ag = o.a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, o.a); }
   }
   tcFall(s, 3, LS, 'a' + s.t);
 }
@@ -2040,7 +2042,7 @@ function tpMate(s, r, o, add) {
 function tpAgTrs(s, ag, g, n, a) {
   tpEnsure(s);
   const y = calY(s), AI = auSet(s), ok = r => Math.abs(y - r.by - a) <= 4, L = s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && r.g === g && !s.people[r.id] && !AI.has(r.id) && ok(r));
-  if (L.length < n) for (const r of tpPick(s, 'idol', g, n - L.length, ag.tier, TP.te[ag.tier], ok, null, ag.mkt)) { r.ag = ag.id; r.am = s.t; L.push(r); if (typeof schAgIn === 'function') schAgIn(s, r, ag); }
+  if (L.length < n) for (const r of tpPick(s, 'idol', g, n - L.length, ag.tier, TP.te[ag.tier], ok, null, ag.mkt)) { if (kidOwnId(s, r.id)) continue; /* 자녀는 오디션을 보고 들어간다 */ r.ag = ag.id; r.am = s.t; L.push(r); if (typeof schAgIn === 'function') schAgIn(s, r, ag); }
   return L;
 }
 // 내 동기 · 데뷔조 멤버 n명 (music.js startTrainee · makeGroup, idolev.js 마지막 한 자리). o: rel · job · met

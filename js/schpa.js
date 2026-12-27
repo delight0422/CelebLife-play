@@ -61,7 +61,7 @@ E({
 // ── 재학생 캐스팅 (대회 · 공연 · 시험) ──
 // 한 회사가 한 학생에게 연락할 몫 (세계 회사 · CEO가 맡은 내 회사 — 직접 운영하는 내 회사는 같은 몫으로 눈에 띄고, 부를지는 플레이어가 정한다)
 function schCsP(sc, why, how, t, pa) { const p = typeof why === 'number' ? SCH_CS.p[why] : SCH_CS[why]; return Math.min(1, p * SCH_CS.t[t] * (pa ? SCH_CS.pa * (schPgOn(sc, 'in') ? RS.in[1] : 1) : 1) * (sc && how === 2 && schPgOn(sc, 'sh') ? RS.cs : 1)); } // v431: 산학 실습 · 정기 공연
-function schCsOk(s, r) { const a = calY(s) - r.by; return r.k === 'idol' && !r.out && !r.ag && !r.pw && !r.m && wPick(s, r.id, r) && !auIn(s, r.id) && a >= TP.age.idol[0] && a <= TP.age.idol[1]; }
+function schCsOk(s, r) { const a = calY(s) - r.by; return r.k === 'idol' && !r.out && !r.ag && !r.pw && !r.m && wPick(s, r.id, r, 'tr') && !auIn(s, r.id) && a >= TP.age.idol[0] && a <= TP.age.idol[1]; }
 // 한 달치를 모은다 (schMonth — 시험과 공연 · 대회): 모으는 중이 아니면 바로
 let CAST_B = null;
 function schCastT(s, L, how) { try { const B = L.map(([r, why]) => [r, why, how]); if (CAST_B) CAST_B.push(...B); else schCastGo(s, B); } catch (e) { console.warn('[학교] 캐스팅을 건너뛴다', e); } }
@@ -87,10 +87,11 @@ function schCastRun(s, K, P, F) {
   if (typeof schPaMe === 'function') for (const M of schPaMe(s)) if (M.f === 'music' && !schPaDirK(M)) A.push({ k: M.k, t: coTier(M.t, M.f), M });
   npcSeeded(`${s.w.id}:sca:${s.t}:${K.length ? K[0][2] : 0}`, () => {
     for (const [id, W] of G) {
-      const r = T.get(id), sc = schCur(s, r, 0) || (r.hs && schYr(s) - r.hs[2] < 3 ? schRec(s, r.hs[0]) : null) /* v437: 이달에 문을 닫은 학교의 졸업생 */, room = c => c.M ? coTrFree(s, c.M.t, c.M.f) > 0 : tpSeats(s, c.a) - (H[c.a.id + '.' + r.g] || 0) > 0; let w = null, how = W[0][1];
+      const r = T.get(id), sc = schCur(s, r, 0) || (r.hs && schYr(s) - r.hs[2] < 3 ? schRec(s, r.hs[0]) : null) /* v437: 이달에 문을 닫은 학교의 졸업생 */, room = c => c.M ? kidTrFree(s, c.M) > 0 : tpSeats(s, c.a) - (H[c.a.id + '.' + r.g] || 0) > 0; let w = null, how = W[0][1];
       for (const [why, h] of W) { for (const c of U.shuffle(A.slice()).sort((p, q) => q.t - p.t)) { if (!room(c) || !U.chance(schCsP(sc, why, h, c.t, !!sc && (sc.pa || []).includes(c.k)))) continue; if (c.t === 1 && !U.chance(SCH_CS.ac)) continue; w = c; how = h; break; } if (w) break; }
       const me1 = Object.keys(out).filter(k => P[k].includes(id) && sc && F && F[k] && F[k][id] && F[k][id][0] === sc.id).map(k => ({ k, M: schPaMeOf(s, k) })).filter(c => c.M && schPaDirK(c.M) && !s.army && coTrFree(s, c.M.t, c.M.f) > 0);
       if (me1.length) { const C = me1.concat(w || []); if (C.length > 1) w = U.wpick(C, c => schAudW(s, c.k).w); else w = schAudW(s, C[0].k).t > 1 || U.chance(SCH_CS.ac) ? C[0] : null; if (w && w.M && schPaDirK(w.M)) how = F[w.k][id][1]; }
+      if (w && kidAskCo(s, r, w.k, w.M, H, sc, how)) w = null; // v471
       let lvT = ''; if (w && w.M) { const x = schAudTake(s, w.M, r, sc || { n: '' }, how, ['', '대회', '공연', '시험'][how] + ' 캐스팅'); lvT = coSkillsOf(x).map(q => `${SKILLS[q].n} ${lvi(x, q)}`).join(' · '); if (!out[w.k]) (took[w.k] = took[w.k] || []).push(x.name); } else if (w) schJoin(s, r, w.a, how, sc, H); if (w) schCastGr(s, r);
       for (const c of me1) out[c.k].push({ n: r.n, sc: sc.n, o: !w ? 'no' : w.k === c.k ? 'in' : schPaCoN(s, w.k) || '다른 회사', lv: w && w.k === c.k ? lvT : '' });
     }

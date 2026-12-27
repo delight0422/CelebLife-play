@@ -161,12 +161,12 @@ const PDG_K = { vocal: ['idol', 'vt'], dance: ['idol'], piano: ['band'], variety
 const PDG_CP = { idol: [0, 0.05, 0.1, 0.15], band: [0, 0.05, 0.1, 0.15], vt: [0, 0.1, 0.2, 0.3], act: [0, 0.1, 0.2, 0.3] };
 const PDG_DW = 2; // 밴드 · 버츄얼 약속: 데뷔할 수 있는 나이에서 이만큼 지나도 데뷔하지 못하면 약속이 끝난다
 function pdgRec(s, id) { return tpOn(s) ? s.tp.L.find(r => r.id === id) || null : null; }
-function pdgFree(s, r) { return !!r && !r.ag && !r.pw && !r.m && !!r.prd && wPick(s, r.id, r); }
+function pdgFree(s, r) { return !!r && !r.ag && !r.pw && !r.m && !!r.prd && wPick(s, r.id, r, 'tr'); }
 // 지금 나이에 맡을 수 있는 일 (약속할 수 있는 두 해 전부터)
 function pdgKs(s, r, o) { const a = calY(s) - r.by; return (PDG_K[r.prd && r.prd.k] || []).filter(k => (!o || k === o) && a >= TP.age[k][0] - RC_.pre && a <= TP.age[k][1]); }
-// 알려졌다: 연락을 시작할 달을 적는다 (플레이어의 자녀는 17 자녀의 직업에서)
+// 알려졌다: 연락을 시작할 달을 적는다 (플레이어의 자녀는 v471부터 — 부모인 플레이어가 창 kid_prd · kid_prd_sc로 받는다)
 function pdgCastAdd(s, id) {
-  const r = pdgRec(s, id), K = r && !r.m && PDG_K[r.prd && r.prd.k]; if (!K || (s.people[id] || {}).rel === '자녀') return;
+  const r = pdgRec(s, id), K = r && !r.m && PDG_K[r.prd && r.prd.k]; if (!K) return;
   const y = Math.min(...K.map(k => r.by + TP.age[k][0] - RC_.pre)), P = s.w.pd; (P.C = P.C || []).push([id, Math.max(s.t, s.t - calM(s) + (y - calY(s)) * 12)]);
 }
 // 플레이어가 직접 운영하는 회사 가운데 받을 수 있는 곳 { k 일, f 분야 }
@@ -213,13 +213,14 @@ function pdgOff(s, r) { const a = AG[r.pw[0].slice(3)], nm = srNm(r); delete r.p
 // 달마다 (game.js tick — 조사가 끝난 뒤)
 function pdgCast(s) {
   const P = wOn(s) && s.w.pd; if (!P || !tpOn(s)) return;
+  if (!P.kv) { P.kv = 1; for (const x of people(s, q => kidOwn(q) && q.alive !== false)) { const p = pdgOf(s, x.id); if (p && p.ky != null && pAge(s, x) < 19) { pdgCastAdd(s, x.id); pdgSchAdd(s, x.id); } } } // v471: 이미 알려진 자녀
   if (P.C) {
     P.C = P.C.filter(e => {
       if (s.t < e[1]) return true; const r = pdgRec(s, e[0]); if (!pdgFree(s, r)) return false; // 그사이 소속이나 약속이 생겼다 · 떠났다
       if (auIn(s, r.id)) { e[1] = s.t + 1; return true; } // 오디션 프로그램에 나가는 동안은 미룬다
-      if (s.t === e[1]) { const m = pdgMine(s, r, e[2]); if (m && scSlots(s) > 0 && !scIng(s, 'p', r.id) && !scDone(s, 'p', r.id) && scCan(s, 'p', r.id)) queueEv(s, 'co_prd', 0, { id: r.id, f: m.f, o: e[2] }, true); return true; }
+      const own = kidOwnId(s, r.id), ask = own && !s.people[r.id].kok && pAge(s, s.people[r.id]) < 19; if (s.t === e[1] && !own) { const m = pdgMine(s, r, e[2]); if (m && scSlots(s) > 0 && !scIng(s, 'p', r.id) && !scDone(s, 'p', r.id) && scCan(s, 'p', r.id)) queueEv(s, 'co_prd', 0, { id: r.id, f: m.f, o: e[2] }, true); return true; }
       const L = pdgCos(s, r, e[2]), m = pdgMine(s, r, e[2]);
-      if (m && scDone(s, 'p', r.id) && !rcCd(s, 'p', r.id)) queueEv(s, 'co_prd2', 0, { id: r.id, k: m.k, f: m.f, o: e[2], L }, true); else { const g = pdgRoll(s, r, L); if (g) pdgGo(s, r, g); }
+      if (ask) { if (L.length) queueEv(s, 'kid_prd', 0, { id: r.id, L }, true); } else if (m && !own && scDone(s, 'p', r.id) && !rcCd(s, 'p', r.id)) queueEv(s, 'co_prd2', 0, { id: r.id, k: m.k, f: m.f, o: e[2], L }, true); else { const g = pdgRoll(s, r, L); if (g) pdgGo(s, r, g); }
       const k2 = PDG_K[r.prd.k].filter(k => r.by + TP.age[k][0] - RC_.pre > calY(s))[0]; if (!k2 || r.ag || r.pw) return false; // 둘째 일의 연락
       e[1] = s.t - calM(s) + (r.by + TP.age[k2][0] - RC_.pre - calY(s)) * 12; e[2] = k2; return true;
     });
@@ -278,7 +279,7 @@ function pdgLive2(L) { return (L || []).filter(e => e.f || AG[e.id] && !AG[e.id]
 //   s.w.pd.S [[번호, 권할 달]]
 const PDG_S = { art: { ani: ['cm', 'an'] }, study: { fl: ['ef', 'jf'], com: ['fn'] } };
 const PDG_SR = { r0: 40, ent: 2, far: 0.7, min: 0.25 }, PDG_ENT = new Set(['idol', 'band', 'vt', 'act', 'mdl', 'dnc', 'cmp']);
-function pdgSchAdd(s, id) { const p = pdgOf(s, id), x = pdgRecs(s, id)[0]; if (p && id !== s.me && PDG_S[p.k] && schOn(s) && x && x.rel !== '자녀') (s.w.pd.S = s.w.pd.S || []).push([id, s.t + 1]); }
+function pdgSchAdd(s, id) { const p = pdgOf(s, id), x = pdgRecs(s, id)[0]; if (p && id !== s.me && PDG_S[p.k] && schOn(s) && x) (s.w.pd.S = s.w.pd.S || []).push([id, s.t + 1]); }
 // 입시에 쓰는 꼴의 기록 (풀에 없으면 만난 사람에서 — schpa.js schPRec)
 function pdgSchRec(s, id) { const r = pdgRec(s, id), x = s.people && s.people[id]; return r || (x && x.sk && x.tal ? schPRec(s, x) : null); }
 // 아직 권할 수 있는 아이: 살아 있고, 고등학교가 정해지지 않았고, 그 아이의 입시가 지나지 않았다
@@ -309,6 +310,7 @@ function pdgInv(s) {
   P.S = P.S.filter(([id, t]) => {
     if (s.t < t) return true; const r = pdgSchRec(s, id); if (!r || !pdgSchOk(s, r)) return false;
     const R = seedRnd(idSeed(`${s.w.id}:pdv:${id}`)), me = pdgSchMe(s), A = pdgSchL(s, r), M = A.filter(e => me.has(e.sc)), L = A.filter(e => { const sc = s.w.S[e.sc]; return !me.has(e.sc) && R() < Math.max(PDG_SR.min, sc.pb === 2 ? schPbP(sc) : 0); });
+    if (kidOwnId(s, id)) { const K = M.map(e => Object.assign({ me: 1 }, e)).concat(L).sort((a, b) => b.A - a.A).slice(0, 5); if (K.length) queueEv(s, 'kid_prd_sc', 0, { id, L: K }, true); return false; } // v471
     if (M.length) queueEv(s, 'so_prd', 0, { id, M: M.sort((a, b) => b.A - a.A).slice(0, 3), L }, true); else { const e = pdgSchRoll(r, L); if (e) pdgSchGo(s, r, e); }
     return false;
   });
@@ -333,6 +335,25 @@ E({
       pdgSchGo(s, r, e); const sc = s.w.S[e.sc]; return e.me ? `${josa(nm, '이가')} ${r.by + 16}년에 ${sc.n} ${SCH_D[e.d].d.n}에 입학하기로 약속했다.` : `${josa(nm, '은는')} ${josa(sc.n, '을를')} 골랐다.`;
     } })));
   },
+});
+// ── v471: 알려진 자녀에게 온 연락 ── 부모인 플레이어가 고른다 (자녀가 가고 싶은 곳부터). 말리면 다른 첫 계약과 같다 (kid.js kid_ask)
+function pdgKidHd(s, x) { const p = pdgOf(s, x.id), w = `${famCall(s, x)} ${x.name}`; return p.h === 't' ? `${josa(w, '이가')} 나온 「${p.s}」 방송` : `${w}의 ${PDG_F[p.k].n} 영상`; }
+E({
+  id: 'kid_prd', cat: '가족', tag: 'family', keepPop: true, title: '집으로 온 연락',
+  cond: (s, d) => { const x = d && s.people[d.id]; return !!x && kidOwn(x) && x.alive !== false && pdgFree(s, pdgRec(s, d.id)) && pdgLive2(d.L).length > 0; },
+  init(s, d) { d.L = pdgLive2(d.L).sort((a, b) => b.A - a.A).slice(0, 5); },
+  text: (s, d) => { const x = s.people[d.id]; return `${josa(pdgKidHd(s, x), '을를')} 본 회사 ${['', '한', '두', '세', '네', '다섯'][d.L.length]} 곳에서 연락이 왔다.\n꿈: ${pdgDrN(pdgRec(s, d.id))}`; },
+  ch: (s, d) => d.L.map(e => {
+    const x = s.people[d.id], r = pdgRec(s, d.id), A0 = TP.age[e.k][0], y = calY(s) - r.by < A0, a = e.id && AG[e.id], c = a && wcoOn(s) && s.w.C['ag:' + e.id], F = e.f && coT(s).f[e.f];
+    return { t: e.f ? `「${e.n}」` : e.n, h: `${KA_SZ[a ? a.tier : F ? F.tier : 1] || ''}${c || F ? ` · 평판 ${Math.round(c ? c.r : F.rep)}` : ''} · ${KA_J[e.k]}${y ? ` · ${A0}세가 되면 들어간다` : ''}`, f: s => { x.kok = 1; x.kin = s.t; const z = pdgGo(s, r, e), n = e.f ? `「${e.n}」` : e.n; return z ? `${josa(x.name, '이가')} ${r.by + z}년에 ${n} ${josa(KA_J[e.k], '으로')} 들어가기로 약속했다.` : r.pw ? `${josa(x.name, '이가')} ${josa(n, '과와')} ${KA_J[e.k]} 약속을 했다.` : `${josa(x.name, '이가')} ${n}의 ${josa(KA_J[e.k], '이가')} 되었다.`; } };
+  }).concat([{ t: '말린다', no: 1, f: s => kidNo(s, s.people[d.id]) }]),
+});
+E({
+  id: 'kid_prd_sc', cat: '가족', tag: 'family', keepPop: true, title: '집으로 온 연락',
+  cond: (s, d) => { const x = d && s.people[d.id], r = x && pdgSchRec(s, d.id); return !!r && kidOwn(x) && pdgSchOk(s, r) && pdgSchLive(s, d.L).length > 0; },
+  init(s, d) { d.L = pdgSchLive(s, d.L); },
+  text: (s, d) => { const x = s.people[d.id]; return `${josa(pdgKidHd(s, x), '을를')} 본 학교 ${['', '한', '두', '세', '네', '다섯'][d.L.length]} 곳에서 입학을 권했다.\n꿈: ${pdgDrN(pdgSchRec(s, d.id))}`; },
+  ch: (s, d) => d.L.map(e => { const x = s.people[d.id], r = pdgSchRec(s, d.id), sc = s.w.S[e.sc]; return { t: sc.n, h: `${SCH_D[e.d].d.n} · 명성 ${Math.round(sc.fm)}${SCH_TY[sc.ty].fee ? ' · 전액 장학금' : ''}`, f: s => { pdgSchGo(s, r, Object.assign({}, e, { me: 1 })); return `${josa(x.name, '이가')} ${r.by + 16}년에 ${sc.n} ${SCH_D[e.d].d.n}에 입학하기로 약속했다.`; } }; }).concat([{ t: '아직 정하지 않는다', no: 1, f: () => '' }]),
 });
 // 입시 (school.js schAdmit): 약속한 아이는 그 학과의 한 자리를 먼저 쓴다 → [{ r, k, o }]. 그 학교 · 학과가 문을 닫았거나 다닐 수 없게 됐으면 약속을 지우고 보통 입시를 치른다
 function pdgAdmit(s, K, ye, cap, dq) {

@@ -1908,7 +1908,7 @@ E({
   id: 'co_aud', cat: '오디션', tag: 'career',
   //   v361: 찾기 칸 대신 거르기 (성별 · 외모 · 스타성 — ui.js evTblFlt)
   //   v386: 디렉터가 심사한 지원자면 '심사' 칸 (본 사람 이름 — 기획-v386.md)
-  tbl: (s, d) => { const P = d.ids.map(id => s.people[id]).filter(Boolean), T = coPplTbl(s, P, d.kind, false, []); if (P.some(x => x.co.rv)) { T.cols.push(['sv', '심사']); T.rows.forEach(r => { const x = s.people[r.k], w = x && x.co.rv ? x.co.rv.w : '-'; r.cells.sv = [w, w]; }); } return Object.assign(T, { sort: ['a', 1], flt: true, hw: Object.assign(coHw(s, coFOfKind(d.kind), `${coKindN(d.kind)} 오디션`), { cos: '' }) }); },
+  tbl: (s, d) => { const P = d.ids.map(id => s.people[id]).filter(Boolean), T = coPplTbl(s, P, d.kind, false, []); if (P.some(x => x.co.rv)) { T.cols.push(['sv', '심사']); T.rows.forEach(r => { const x = s.people[r.k], w = x && x.co.rv ? x.co.rv.w : '-'; r.cells.sv = [w, w]; }); } if (P.some(x => tcKnW(s, x.id))) { T.cols.push(['rl', '사이']); T.rows.forEach(r => { const w = tcKnW(s, r.k) || '-'; r.cells.rl = [w, U.esc(w)]; }); } /* v471 */ return Object.assign(T, { sort: ['a', 1], flt: true, hw: Object.assign(coHw(s, coFOfKind(d.kind), `${coKindN(d.kind)} 오디션`), { cos: '' }) }); },
   title: (s, d) => `${coKindN(d.kind)} 오디션 지원자`,
   submitT: () => '계약', cancelT: () => '닫기',
   cond: s => coOn(s),
@@ -1928,8 +1928,8 @@ E({
   form: (s, d) => d.ids.map(id => s.people[id]).filter(Boolean).map(x => ({ k: x.id, type: 'check', label: coCandLabel(s, x), sub: coCandSub(s, x) })),
   cancel: (s, d) => { coClean(s, d.ids, []); return '이번 오디션에서는 아무도 뽑지 않았다.'; },
   submit(s, d, v) {
-    const t = coT(s), pick = d.ids.filter(id => v[id] && s.people[id]);
-    const f = coFOfKind(d.kind), seat = coTrSeat(s, t, f);
+    const t = coT(s), f = coFOfKind(d.kind), seat = coTrSeat(s, t, f), ceo = !!coCeo(t, f), pick = d.ids.filter(id => v[id] && s.people[id] && !(ceo && kidAsk(s, { id }, 'me:' + f, d.kind) /* v471: 전문 CEO가 뽑은 자녀는 동의부터 */));
+    const NV = !ceo && pick.some(id => npRel(s, s.me, id)) ? Object.fromEntries(d.ids.map(id => s.people[id]).filter(x => x && x.co).map(x => [x.id, [ceoVis(s, x, false), npRel(s, s.me, x.id)]])) : null; // 낙하산 (nepo.js)
     // v241: 연습실에 앉을 자리만큼만 뽑는다 (v366: 회사 규모의 자리 수는 없앴다)
     if (pick.length > seat) return { err: `연습실 빈자리가 ${seat}명뿐이에요 (대표 화면 사옥에서 방을 넓히거나 새로 들여요)` };
     coClean(s, d.ids, pick);
@@ -1937,8 +1937,8 @@ E({
     // v284: 뽑힌 사람은 지망생 풀을 떠난다
     if (typeof schMeIn === 'function') schMeIn(s, t, f, pick); // v360: 재학생이면 그 학교 영입 기록 (학교 제휴 실적 — 풀을 떠나기 전에)
     tpTake(s, pick);
-    for (const id of pick) { const x = s.people[id]; x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; delete x.co.rv; t.tr.push(id); coSeatAuto(s, t, x); }
-    return { log: `${josa(pick.map(id => s.people[id].name).join(', '), '과와')} 연습생 계약을 했다.` };
+    for (const id of pick) { const x = s.people[id]; x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t; delete x.co.re; delete x.co.rv; if (kidOwn(x)) { x.kok = 1; delete x.kq; delete x.kno; } t.tr.push(id); coSeatAuto(s, t, x); }
+    return { log: `${josa(pick.map(id => s.people[id].name).join(', '), '과와')} 연습생 계약을 했다.` + (NV ? npTrEnd(s, t, f, NV, pick) : '') };
   },
 });
 // v366: 연습생 자리가 넘쳤다 (co_trn_out)는 없앴다 — 등급별 연습생 수 한도가 없어 연습실 빈자리만큼만 뽑는다
@@ -6737,7 +6737,7 @@ function hireTrBack(s, t) {
     if (x.alive === false || !x.co || x.co.role === 'cand' || x.co.kind === 'vt') continue;
     const g = G.find(z => z.members.includes(x.id)), band = x.co.kind === 'band' || !!(g && g.kind === 'band');
     const r = tpFromP(s, x, band ? 'band' : 'idol', band ? null : ag, x.co.since != null ? x.co.since : s.t, band ? x.co.part || null : null);
-    cuDel(r); if (r.ag && x.co.cu) Object.assign(r, { cu: x.co.cu, ta: x.co.ta || {}, tdm: x.co.tdm || {} }); if (r.ag && x.co.ep) r.ep = x.co.ep; else delete r.ep; // v402 · v403
+    if (band && ag && kidOwn(x)) r.hb = [ag.id, x.co.since != null ? x.co.since : s.t]; /* v471: 밴드 연습생은 세계 기록에 회사가 남지 않는다 — 그 자녀로 이어 하면 그 회사의 연습생으로 (heir.js heirTr) */ cuDel(r); if (r.ag && x.co.cu) Object.assign(r, { cu: x.co.cu, ta: x.co.ta || {}, tdm: x.co.tdm || {} }); if (r.ag && x.co.ep) r.ep = x.co.ep; else delete r.ep; // v402 · v403
     x.co = null; x.job = band ? '밴드 지망생' : '연습생';
   }
 }

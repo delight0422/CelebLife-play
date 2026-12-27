@@ -5,12 +5,12 @@
 //   v464: 대학생 (x.un)과 혼자 하는 일 (rel.js PJ_OWN)은 그 학교 · 그 일로, 햇수 그대로. 기록에 없는 값 (등급 · 실적)은 처음부터
 //   v463: 학생 — 풀 기록을 떼고 (떼지 않으면 같은 사람이 둘이 된다), 다니던 고등학교 · 학과 · 반 그대로. 남은 형제자매는 이제 세계의 아이처럼 형편대로 배운다
 function heirGo(s, kid) {
-  let pj = (s.w && s.w.P[kid.id] || {}).pj;
+  let pj = (s.w && s.w.P[kid.id] || {}).pj, tr = null;
   if (tpOn(s)) {
-    const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); tpTake(s, [kid.id]); }
-    for (const q of s.tp.L) if (q.kd === 1) q.kd = 2;
+    const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); if (r.ag || r.pw || r.hb) tr = Object.assign({}, r); tpTake(s, [kid.id]); }
+    for (const q of s.tp.L) { if (q.kd === 1) q.kd = 2; delete q.hb; }
   }
-  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!heirAct(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
+  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; delete x.kok; delete x.kin; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!(tr && heirTr(s, kid, tr)) && !heirAct(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
 }
 // 그해 3월이 인생의 몇째 달인가 (s.t)
 function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth, 0, 1e4); }
@@ -37,7 +37,7 @@ function heirJob(s, kid, pj) {
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }
 // 이어 하기 카드의 '지금 하는 일' (ui.js heirCard)
-function heirNow(s, x) { const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
+function heirNow(s, x) { const q = tpOn(s) && s.tp.L.find(z => z.id === x.id); if (q && q.ag && AG[q.ag]) return `${AG[q.ag].n} 연습생`; const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
 function heirSch(s, kid) {
   const sy = schoolYear(s), e = s.edu, h = kid.hs; e.midIn = sy >= 7; e.hsIn = sy >= 10; if (!h || !schOn(s)) return;
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
@@ -145,6 +145,22 @@ function heirWb(s, n, o, id) {
   const k = heirPopT(s, o, W.UP), w = ws ? { id: 'w' + U.uid(), title: ws.n, g: ws.g, pro: true, plat: pn(ws.p), start: s.t - ws.m, len: ws.len, done: Math.round(ws.m / Math.max(1, ws.len) * 100) / 100, ep: ws.m * W.ep, readers: ws.rd, peak: ws.pk, luck: ws.lk, miss: 0, ips: [], rs: 0, top: !!ws.top } : null; if (w) w.done = ws.m;
   return [id, { st: 'active', months: o.m, tier: Math.max(k, dn || ws ? 2 : 0), pts: W.UP.pts[Math.max(k, dn || ws ? 2 : 0)], done: dn, proN: dn + (ws ? 1 : 0), best: b ? { title: b[1], peak: b[2] } : null, list: D.map(e => ({ id: 'w' + U.uid(), title: e[1], g: e[5], pro: true, plat: pn(e[3]), peak: e[2], ep: 0, q: 0, end: 'done', y: e[0], ips: [], anime: false, video: false })), cp: o.ag ? o.ag.id : null, cpN: o.ag ? o.ag.n : '', cut: o.cut, cpEnd: o.ag ? o.m + o.left : 0, w, hist: [] }];
 }
+// v471 연습생: 그 회사 그대로, 연습한 달 수 그대로 (music.js startTrainee의 칸 — 동기는 그 회사 연습생). 계약은 처음 약속 (열일곱 살까지, 적어도 1년) 뒤로 1년씩 이어 온 것으로
+//   배우 연습생은 그 소속사의 배우로 (남은 계약은 연습한 만큼 짧게). 버츄얼 · 밴드로 약속한 회사가 있으면 그 회사의 계약 창이 다음 달에 (prodigy.js s.flags.prdW)
+function heirTrM(s, m) { const t = s.tracks.idol; t.months = m; t.cEnd = Math.max(12, 17 * 12 - (s.t - m)); while (t.cEnd <= m) t.cEnd += 12; t.debutT = null; } // 연습한 달과 계약 (music.js trFirstMonths — 열일곱까지, 그 뒤로는 한 해씩)
+function heirTr(s, kid, r) {
+  const hb = r.hb && AG[r.hb[0]]; // 플레이어 회사의 밴드 · 버츄얼 연습생이었다: 계약도 연습한 달도 그대로
+  if (hb && !hb.off) {
+    const vt = r.k === 'vt', m = Math.max(1, s.t - r.hb[1]); if (vt) { heirRun(s, () => viStart(s, hb.id, hb.cut, 48 + coLongC(hb), 0)); s.tracks.vidol.prepM = m; } else { heirRun(s, () => startTrainee(s, hb.id, { kind: 'band', part: r.pt || 'vocal', months: 84 + coLongC(hb), cut: hb.cut })); heirTrM(s, m); }
+    s.carM = Object.assign({}, s.carM, { [vt ? 'vidol' : 'idol']: m }); addLog(s, `지금 ${hb.n} ${vt ? '버츄얼 아이돌 연습생' : '밴드 연습생'}이다. (연습 ${m}개월)`, 'career'); return vt ? 'vidol' : 'idol';
+  }
+  const a = r.ag && AG[r.ag], w = !a && r.pw && r.pw[0] !== 'me' && AG[r.pw[0].slice(3)];
+  if (w && !w.off && PDG_MA[r.pw[3]]) { s.flags.prdW = { ag: w.id, n: w.n, k: r.pw[3], t: Math.max(s.t + 1, PDG_MA[r.pw[3]] * 12) }; return ''; }
+  if (!a || a.off) return ''; const m = Math.max(1, s.t - (r.am != null ? r.am : s.t)), id = r.k === 'act' ? 'actor' : 'idol';
+  if (id === 'actor') { heirRun(s, () => startActor(s, { ag: a.id, cut: a.cut, months: Math.max(12, 48 + coLongC(a) - m) })); heirDone(s, 'actor', 0); return id; }
+  heirRun(s, () => startTrainee(s, a.id, { kind: 'idol', months: 84 + coLongC(a), cut: a.cut })); heirTrM(s, m);
+  s.carM = Object.assign({}, s.carM, { idol: m }); addLog(s, `지금 ${a.n} 연습생이다. (연습 ${m}개월)`, 'career'); return id;
+}
 // v470 채널을 여는 사람 (r.yc [0 스트리머 · 1 버튜버, 분야, 채널, 시작한 해, MCN] · r.sb 구독자) · 버츄얼 아이돌 (r.va 소속사 · vg 기수 · vy 데뷔한 해 · vn 활동 이름)
 function heirCr(s, kid) {
   const r = s.w && s.w.P[kid.id]; if (!r || r.st === 2 || !(r.yc || r.va)) return ''; heirPast(s, r); const y = calY(s), vt = !!r.va, sb = Math.round(mktBSubs(s, r.id) || r.sb || 0), m = heirMon(s, kid, vt ? r.vy : r.yc[3]), fans = Math.round(sb * 0.3); let id, t;
@@ -248,7 +264,7 @@ function coHandVt(s, T, k) {
       x.job = ok ? '버츄얼 아이돌' : '전 버츄얼 아이돌'; x.ind = true; x.co = null;
     }
   }
-  for (const x of coP(s, [...tr])) { if (x.alive === false || !tpOn(s)) continue; const r = tpFromP(s, x, 'vt', null, null, null); cuDel(r); if (k) pdgPw(s, r, k, 'vt'); x.co = null; x.job = '버츄얼 지망생'; }
+  for (const x of coP(s, [...tr])) { if (x.alive === false || !tpOn(s)) continue; const r = tpFromP(s, x, 'vt', null, null, null); cuDel(r); if (k) { pdgPw(s, r, k, 'vt'); if (kidOwn(x)) r.hb = [id, x.co.since != null ? x.co.since : s.t]; /* v471 */ } x.co = null; x.job = '버츄얼 지망생'; }
   T.tr = []; T.groups = T.groups.filter(g => g.kind !== 'vt'); if (!k) return;
   G = Math.max(G, (T.gen || {}).vidol || 0); const v = vrRate(wcoSlot(k).t), VD = {}; for (const g of DG) if (g[1] > 0) VD[g[0]] = Math.round((VD[g[0]] || 0) + g[1]); w.vr[id] = ids; w.vgn[id] = G; (w.vc = w.vc || {})[id] = G ? { g0: G, r: v, y0: y, h: 1 } : { g0: 0, r: v, y0: y + 1 - (1 + 1e-6) / v, h: 1 }; // h: 넘겨받은 회사 — 명단이 비어도 처음 채우지 않고 새 기수를 뽑는다 (npc.js vrYear)
   if (w.vrPol) delete w.vrPol[id]; if (w.vrRel) for (const q of Object.keys(w.vrRel)) if (q.split('|').includes(id)) delete w.vrRel[q];
