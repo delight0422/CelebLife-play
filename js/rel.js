@@ -19,7 +19,7 @@ function nearMap(s) {
   if (trackOn(s, 'band') && bt.b) for (const id of bt.b.members || []) put(id, 'grp', '같은 밴드');
   if (trackOn(s, 'vidol')) { for (const n of viMates(s, vt)) put(n.id, 'grp', '같은 기수'); for (const n of viSeniors(s, vt)) put(n.id, 'slow', '같은 회사'); }
   // 같이 사는 가족 (배우자는 꼬리표만 — nearMonth가 빼고 센다)
-  const home = !isDorm(s), wp = withParents(s), mil = n => typeof milSt === 'function' && n.mil != null && milSt(s, n) === 1;
+  const home = !isDorm(s), wp = withParents(s), mil = n => milOn(s, n.id);
   for (const n of L) {
     if (isParent(n) ? wp : n.rel === '형제자매' ? wp && !n.married && pAge(s, n) < NEAR_X.sib && !mil(n) : n.rel === '자녀' ? home && homeKid(s, n) && !n.withEx && !mil(n) : n.rel === '배우자' && home) put(n.id, 'fam', '같이 삶');
   }
@@ -60,7 +60,7 @@ function nearMap(s) {
 function nearTag(s, n, M) { const e = (M || nearMap(s))[n.id]; return e ? e[1] : n.rel === '연인' || nearMeet(s, n) ? '' : NEAR_FAR; }
 // 새로운 만남에서 잘된 상대 (events.js meet_pick — n.metS 어디서 · n.metT 만난 달)와는 1년 동안 데이트할 수 있다
 function nearMeet(s, n) { return n.rel === '지인' && !!n.metS && !n.married && s.t - n.metT < NEAR_X.meet && !partner(s); }
-function canDate(s, n) { return n.rel === '연인' || n.rel === '배우자' || nearMeet(s, n); }
+function canDate(s, n) { return !milOn(s, n.id, n) /* v461 */ && (n.rel === '연인' || n.rel === '배우자' || nearMeet(s, n)); }
 
 // 달마다 (game.js tick — 회사 · 학교 · 친구 기록이 다 맞춰진 뒤)
 function nearMonth(s) {
@@ -74,7 +74,7 @@ function nearMonth(s) {
       if (d > 0) { if (n.bad) bond(s, n, d * NEAR_X.bad); else aff(n, d); }
       n.contactT = s.t; continue;
     }
-    if (s.army) { n.contactT++; continue; } // 복무하는 동안에는 멀어지는 시계도 멈춘다
+    if (s.army || milOn(s, n.id)) { n.contactT++; continue; } // 플레이어나 그 사람이 (v461) 복무하는 동안에는 멀어지는 시계도 멈춘다
     const far = s.t - n.contactT; if (far <= NEAR_X.off || NEAR_FAM.includes(n.rel)) continue;
     if (n.ak == null || far === NEAR_X.off + 1) n.ak = Math.max(n.ak || 0, Math.round(n.aff * NEAR_X.keep * 10) / 10);
     if (n.aff > n.ak) aff(n, -Math.min(NEAR_X.dn, n.aff - n.ak));
@@ -97,7 +97,7 @@ function npcCard(s, n, M) {
   if (n.rel === '형제자매' && age(s) >= 19) { const no = sibLendWhy(s, n); bt('sibborrow', `돈 빌리기 · ${fmtWon(sibLendAmt(s))}`, { off: no }); if (no) hint(U.esc(no)); }
   else if (friendLendOK(s, n)) bt('borrow', `돈 빌리기 · ${fmtWon(friendLendAmt(n))}`);
   return `<div class="rl-c"><button type="button" class="rl-f" data-pinfo="${n.id}" aria-label="${U.esc(n.name)} 정보"><span>${nxChar(s, n)}</span></button><div class="rl-b"><button type="button" class="rl-n" data-pinfo="${n.id}"><b>${U.esc(par ? n.rel : n.name)}</b></button>${tg ? `<span class="rl-t${tg === NEAR_FAR ? ' far' : ''}">${tg}</span>` : ''}${n.bad ? '<span class="rl-t bad">나쁜 관계</span>' : ''}`
-    + `<small>${U.esc(par ? n.name : n.rel)} · ${pAge(s, n)}세 · ${U.esc(n.job)}</small>${n.soul ? '<small class="soul-hint">어딘가 낯익은 얼굴</small>' : ''}<div class="rl-a"><i><u style="width:${Math.round(n.aff)}%"></u></i><em>${Math.round(n.aff)}</em></div>${B.length ? `<div class="rl-bt">${B.join('')}${H.join('')}</div>` : ''}</div></div>`;
+    + `<small>${U.esc(par ? n.name : n.rel)} · ${pAge(s, n)}세 · ${U.esc(milTxt(s, n.id) /* v461 */ || n.job)}</small>${n.soul ? '<small class="soul-hint">어딘가 낯익은 얼굴</small>' : ''}<div class="rl-a"><i><u style="width:${Math.round(n.aff)}%"></u></i><em>${Math.round(n.aff)}</em></div>${B.length ? `<div class="rl-bt">${B.join('')}${H.join('')}</div>` : ''}</div></div>`;
 }
 function npcCards(s, L, M) { return `<div class="rl-gr">${L.map(n => npcCard(s, n, M)).join('')}</div>`; }
 
@@ -258,7 +258,7 @@ function pjBusy(s, x, r, y) { return !!(x.ind || x.co || x.coT || x.yt || r.tm |
 function plainYear(s) {
   if (!wOn(s) || calM(s) !== 2) return; const y = calY(s), TL = new Map(tpOn(s) ? s.tp.L.map(z => [z.id, z]) : []);
   for (const x of people(s)) {
-    if (x.hidden || ['자녀', '엄마', '아빠'].includes(x.rel) || x.co && x.co.role === 'cand') continue;
+    if (x.hidden || x.mj != null /* v461: 군 복무 중 */ || ['자녀', '엄마', '아빠'].includes(x.rel) || x.co && x.co.role === 'cand') continue;
     const r = TL.get(x.id) || wReg(s, x) /* 아직 풀에 있는 아이는 풀 기록이 주인 */, j = x.job || '학생', a = y - x.by; if (!r || x.rel === '업계' || a < 19 || pjBusy(s, x, r, y)) continue;
     const stu = PJ_STU.test(j), old = /^전 /.test(j) || j === '은퇴' && a < PJ.old[0] || (j === '대학원생' || j === '공무원 준비생') && !(r.pj && pjShow(r.pj, y - 1) === j) /* 대학원생으로 만난 사람은 이제 공부를 마친다 (Codex 검수: 대학생으로 되돌아갔다) */; if (!stu && !old && !(j in SP_PAY) && !JOBS_LOW.includes(j) && !JOBS_MID.includes(j) && !JOBS_HIGH.includes(j) || j === '교사' && a < PJ.old[0]) continue;
     const V = pjV(s, r, x); let p = r.pj || null;
@@ -273,15 +273,17 @@ function plainYear(s) {
 
 // ═══════ v445 만난 사람의 업계 일 (14-10) ═══════
 // 만난 사람도 세계 사람처럼 연습생이 되고, 데뷔하고, 회사에 들어가고, 옮기고, 그만둔다. 예전에는 플레이어가 한번 만나면 세계의 모든 고르기에서 빠졌다 (!s.people[…])
-//   빼는 사람: 다른 후보 명단에 있는 사람, 세상을 떠난 · 숨은 사람, 플레이어 회사 사람 (지원자까지 · 전문 CEO), 플레이어의 직장 팀 사람 (coT), 같은 그룹 · 밴드 멤버, 지금 다니는 회사의 연습생 동기, 교수 제자, 채널을 하는 사람, 부모님 (업계에서 활동하던 이전 주인공은 그대로), 자녀 (17에서), 군대를 마치지 않은 형제
+//   빼는 사람: 다른 후보 명단에 있는 사람, 세상을 떠난 · 숨은 사람, 플레이어 회사 사람 (지원자까지 · 전문 CEO), 플레이어의 직장 팀 사람 (coT), 같은 그룹 · 밴드 멤버, 지금 다니는 회사의 연습생 동기, 교수 제자, 채널을 하는 사람, 부모님 (업계에서 활동하던 이전 주인공은 그대로), 자녀 (17에서)
 function wLive(s, id) {
   const x = s.people && s.people[id]; if (!x) return true;
   if (id === s.me || x.alive === false || x.hidden || x.co || x.coT || x.yt || ['엄마', '아빠'].includes(x.rel) && !(s.w.P[id] || {}).pm || ['멤버', '자녀'].includes(x.rel) || x.rel === '제자' && !x.stu) return false;
   if (x.rel === '동기' && x.trainee && trackOn(s, 'idol') && s.tracks.idol.st === 'trainee' && s.tracks.idol.ag === x.trainee) return false;
-  if (x.rel === '형제자매' && milNo(s, x)) return false;
   if (x.rel === '업계' && x.ind && s.w && s.w.P[id] && !wJobNm(s, s.w.P[id], false)) return false; // 아직 만나지 않은 채 다른 후보 명단에 있는 사람 (배우 · 크리에이터 후보)은 두 번 부르지 않는다
   return !(typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === id));
 }
+// v461 (17): 지금 새로 뽑을 수 있나 — 세계의 흐름에 들고 (wLive), 군 복무 중이 아닌 사람 (mil.js). r 그 사람의 기록 (풀 · 세계)
+//   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
+function wPick(s, id, r) { return wLive(s, id) && !milOn(s, id, r); }
 // 세계에서 하는 일 이름 (r 세계 기록 · 풀 기록 — pool). 팀은 그 멤버의 일로
 function wTmNm(f) { return { idolg: '아이돌', band: '밴드 멤버' }[f] || NPC_F[f].n; }
 function wJobNm(s, r, pool) {
@@ -293,7 +295,7 @@ function wJobNm(s, r, pool) {
 function wKnM(s) {
   if (!wOn(s)) return; const y = calY(s), TL = new Map(tpOn(s) ? s.tp.L.map(z => [z.id, z]) : []);
   for (const x of people(s)) {
-    if (!wLive(s, x.id)) continue;
+    if (!wLive(s, x.id) || x.mj != null /* v461: 군 복무 중 — 하던 일은 그대로 두고 직업 칸만 (mil.js milPpl) */) continue;
     const p = TL.get(x.id); if (x.tb || x.ck) wKnBack(s, x, y, p);
     const L = tpOn(s) ? s.tp.L : [], r = p || (L.length && L[L.length - 1].id === x.id ? L[L.length - 1] : s.w.P[x.id]) /* 방금 풀로 돌아간 사람 */; if (!r) continue; const pool = r !== s.w.P[x.id]; if (pool && !r.ret) r.ret = 1;
     if (!pool && r.sct) { delete x.wjb; continue; } // 학교 일은 tckn.js가
@@ -333,7 +335,7 @@ function wJobTx(s, r) { return r.sct ? '교사' : wJobNm(s, r, false) || pjNow(s
 // 세계에서 고르기: g 성별 · a0~a1 나이 · act 활동 중인 연예인도 · wed 결혼한 사람도 · f 조건 · k 그 자리의 이름 (같은 달 같은 자리는 같은 차례)
 function wFind(s, o) {
   if (!wOn(s)) return []; const y = calY(s), L = [];
-  for (const id in s.w.P) { const r = s.w.P[id], a = y - r.by; if (r.g !== o.g || a < o.a0 || a > o.a1 || r.st === 2 || r.m || !r.tl || !r.tr || s.people[id] || !o.act && r.tm || o.f && !o.f(r) || !o.wed && wWed(s, r)) continue; L.push(r); }
+  for (const id in s.w.P) { const r = s.w.P[id], a = y - r.by; if (r.g !== o.g || a < o.a0 || a > o.a1 || r.st === 2 || r.m || !r.tl || !r.tr || s.people[id] || milOn(s, id, r) /* v461 */ || !o.act && r.tm || o.f && !o.f(r) || !o.wed && wWed(s, r)) continue; L.push(r); }
   return npcSeeded(`${s.w.id}:mt:${s.t}:${o.k}`, () => U.shuffle(L));
 }
 // 만난다: 그 사람 그대로 (이름 · 재능 · 특기 · 성격 · 하는 일)
@@ -387,9 +389,9 @@ function raGo(j) { return j + (josa(j, '이가').endsWith('이') ? '이라고' :
 // 사용자 (2026-12-26): "데뷔 · 이적 · 성공 · 논란 · 은퇴 + 가까운 사람의 결혼과 죽음"
 //   그달 일어난 일을 바구니 (s.nwQ)에 담고, 달 끝에 (game.js tick) 가까운 사람 · 큰일 차례로 cap줄까지 낸다. 한 사람 (한 팀)은 한 달에 한 줄, 같은 종류는 gap달에 한 번 (s.nwL [누구, 종류, 달])
 //   층: 1 가족 · 연인 · 같은 팀 · 친밀도 near 이상 / 2 제자 · 옛 동료 · 관심 인물 · 라이벌 / 3 플레이어가 다닌 회사 (s.exCo) / 4 업계 거물 (인기 big 이상 · 가장 큰 회사의 대표 — 일을 해 본 뒤부터)
-//   종류: die 죽음 · bad 논란 · deb 데뷔 · out 은퇴 · hit 성공 · wed 결혼 · move 이적. 가족의 생활 소식과 회사 · 경제 · 학교 소식은 바구니를 거치지 않는다
-const NW = { cap: 4, near: 55, big: 85, gap: { deb: 12, hit: 12, out: 12, die: 12, wed: 12, bad: 2, move: 2 }, o: ['die', 'bad', 'deb', 'out', 'hit', 'wed', 'move'],
-  k: { 1: ['die', 'bad', 'deb', 'out', 'hit', 'wed', 'move'], 2: ['die', 'bad', 'deb', 'out', 'hit', 'move'], 3: ['bad', 'hit'], 4: ['die', 'bad', 'out', 'hit', 'move'] },
+//   종류: die 죽음 · bad 논란 · deb 데뷔 · out 은퇴 · hit 성공 · wed 결혼 · move 이적 · mil 입대와 전역 (v461). 가족의 생활 소식과 회사 · 경제 · 학교 소식은 바구니를 거치지 않는다
+const NW = { cap: 4, near: 55, big: 85, gap: { deb: 12, hit: 12, out: 12, die: 12, wed: 12, bad: 2, move: 2, mil: 1 }, o: ['die', 'bad', 'deb', 'out', 'hit', 'wed', 'move', 'mil'],
+  k: { 1: ['die', 'bad', 'deb', 'out', 'hit', 'wed', 'move', 'mil'], 2: ['die', 'bad', 'deb', 'out', 'hit', 'move', 'mil'], 3: ['bad', 'hit'], 4: ['die', 'bad', 'out', 'hit', 'move', 'mil'] },
   sch: { pop: 60, v: [1, 4], y: 6, keep: 6 } }; // 유명한 졸업생의 논란으로 떨어지는 학교 명성: 인기 pop부터 v[0]~v[1], 한 해 y까지
 const NW_FAM = ['엄마', '아빠'].concat(LOSS_FAM, '멤버');
 function relPTier(s, id) {

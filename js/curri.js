@@ -97,7 +97,7 @@ function cuMgV(kd, L) { return CU.w * L('scout') + (1 - CU.w) * Math.max(...(CU_
 function cuWMgV(s, id, kd) { return cuMgV(kd, k => wcoLv(s, id, k)); }
 function cuIsM(r) { return !!(r && r.ps && /트레이닝 매니저$/.test(r.ps[1])); }
 function trTkN(tk) { return tk === 'mgr' ? WCO_J.xt.n : trFieldN(tk); } // 트레이닝 팀 자리 이름 (lead.js hd_hire)
-function cuWIds(s, k) { const c = wcoOn(s) && s.w.C[k]; return (c && c.xt || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id); }); }
+function cuWIds(s, k) { const c = wcoOn(s) && s.w.C[k]; return (c && c.xt || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id) && !milOn(s, id, r); /* v461 */ }); }
 function cuDel(o) { delete o.cu; delete o.ta; delete o.tdm; delete o.cm; delete o.cmT; }
 // 신인 배우: 그 배우 소속사에서 데뷔한 지 AS.y년 안 (쉬는 중이면 빼고)
 function cuRook(s, n) { return n.f === 'actor' && n.ph !== 'rest' && s.t - npcD0(s, n) < AS.y * 12; }
@@ -110,7 +110,7 @@ function cuMeT(s, a) {
 function cuMeKs(s, t) { const L = t === s.tracks.actor ? ['acting'] : t.kind === 'band' ? [t.part, 'vocal'] : ['vocal', 'dance', 'rap']; return L.filter((k, i) => k && has(me(s), k) && L.indexOf(k) === i); }
 // 그 회사의 커리큘럼 대상 [{ id, tr, ks, …, q 기록 }]
 function cuWList(s, a, L) {
-  const O = L.filter(r => tpRetOk(s, r)).map(r => ({ q: r, id: r.id, tr: r.tr, r }));
+  const O = L.filter(r => tpRetOk(s, r) && !milOn(s, r.id, r)).map(r => ({ q: r, id: r.id, tr: r.tr, r }));
   if (a.kind === 'actor' && npcOn(s)) for (const n of s.npc.L) if (n.ag === a.n && cuRook(s, n) && n.pi) { const r = s.w.P[n.pi[0]]; if (r && r.st !== 2 && r.sk && r.sk.acting && acW(s, r.id)) O.push({ q: r, id: r.id, tr: r.tr, r, ks: ['acting'] }); }
   for (const o of O) { const S = o.r.sk; o.ks = o.ks || tpAgKs(o.r).filter(k => k && S[k]); o.lv = k => S[k][0]; o.pot = k => S[k][1]; o.vt = o.r.k === 'vt'; }
   const t = cuMeT(s, a), p = me(s); if (t) { if (t.cmT && s.t >= t.cmT) { delete t.cm; delete t.cmT; } O.push({ q: t, id: 'me', cm: t.cm, tr: p.trait, ks: cuMeKs(s, t), lv: k => lv(p, k), pot: k => p.sk[k].pot }); }
@@ -195,7 +195,7 @@ function cuMig(s) {
   if (s.w && s.w.P) { for (const id in s.w.P) f(s.w.P[id]); for (const k in s.w.C || {}) { const c = s.w.C[k]; if (c.td && !WCO_TD[c.td]) c.td = wcoTdOf(s, c.ceo && s.w.P[c.ceo]) || 'sf'; } }
 }
 function cuCut(c) { delete c.cu; delete c.ta; delete c.tdm; } // 맡기는 방식 (cm)은 남는다 — 새 매니저가 이어서
-function cuCList(s, f) { return coTrainees(s, null, f).map(x => ({ q: x.co, x, id: x.id, tr: x.trait, ks: coSkillsOf(x), lv: k => lv(x, k), pot: k => x.sk[k].pot, vt: x.co.kind === 'vt', cm: x.co.cm, cu: x.co.cu, ta: x.co.ta, tdm: x.co.tdm })).filter(o => o.ks.length); }
+function cuCList(s, f) { return coTrainees(s, null, f).filter(x => !milOn(s, x.id) /* v461 */).map(x => ({ q: x.co, x, id: x.id, tr: x.trait, ks: coSkillsOf(x), lv: k => lv(x, k), pot: k => x.sk[k].pot, vt: x.co.kind === 'vt', cm: x.co.cm, cu: x.co.cu, ta: x.co.ta, tdm: x.co.tdm })).filter(o => o.ks.length); }
 function cuCTr(s, f) { const T = {}; for (const x of coStaff(s, 'trainer', f)) (T[x.co.k] = T[x.co.k] || []).push({ id: x.id, tl: teachLv(x, x.co.k), tr: x.trait }); return T; }
 function cuCMg(s, f, n) { return cuMgr(cuCMgrs(s, f).map(x => ({ id: x.id, v: cuPV(x) })), n); }
 // 짤 것 (cuPlan에 넘기는 꼴). 커리큘럼 밖 사람은 데뷔한 그룹 · 기수 (coTrLearnMap의 G)

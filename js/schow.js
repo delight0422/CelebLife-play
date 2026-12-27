@@ -154,7 +154,7 @@ function soInvite(s, sc, k, y, no) {
   if (!U.chance(soInvP(s, sc, r))) { schOpNews(s, sc, `${f.n} ${srNm(r)} 선생님은 지금 학교에 남기로 했다.`); return null; } const v = tcHSc(s, r, k), b = [r, v + U.normal(0, TCL.pk[2]), k, [r, v, k]]; b.iv = 1; return b;
 }
 function soInvL(s, sc, k) {
-  const y = calY(s), O = []; for (const f of Object.values(s.w.S)) { if (f === sc) continue; const H = new Set(Object.values(f.dh || {}).map(e => e[0])); for (const i of f.T[k] || []) { const r = i && i !== s.me && tcLive(s, f, i); if (r && !H.has(i) && y - r.scy >= TCA.mv[1] && y - r.by < SCH.th) { const e = tcEyeR(s, r, k); O.push([r, (e[0] + e[1]) / 2 * (0.4 + soInvP(s, sc, r)) /* 실력과 올 가능성을 함께 */, f]); } } } return O.sort((a, b) => b[1] - a[1] || (a[0].id < b[0].id ? -1 : 1)).slice(0, SO.n);
+  const y = calY(s), O = []; for (const f of Object.values(s.w.S)) { if (f === sc) continue; const H = new Set(Object.values(f.dh || {}).map(e => e[0])); for (const i of f.T[k] || []) { const r = i && i !== s.me && tcLive(s, f, i); if (r && !milOn(s, i, r) /* v461 */ && !H.has(i) && y - r.scy >= TCA.mv[1] && y - r.by < SCH.th) { const e = tcEyeR(s, r, k); O.push([r, (e[0] + e[1]) / 2 * (0.4 + soInvP(s, sc, r)) /* 실력과 올 가능성을 함께 */, f]); } } } return O.sort((a, b) => b[1] - a[1] || (a[0].id < b[0].id ? -1 : 1)).slice(0, SO.n);
 }
 // 이사장의 회사 몫 (제휴 자리 하나를 더 두고 자기 회사로 — 회사 분야가 학교 종류와 맞을 때)
 function soCoL(s, sc) { return SCH_PA.sch[sc.ty] ? schPaMe(s).filter(x => x.ty === sc.ty && !soMine(s).some(o => o !== sc && o.owCo === x.k) /* v437: 한 회사의 몫은 한 학교에 */) : []; }

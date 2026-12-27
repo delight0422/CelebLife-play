@@ -53,7 +53,7 @@ function acAud(s) {
 // 배우 빈자리가 났을 때 (npc.js npcWDebut): 데뷔할 만한 연습생 가운데 하나가 그 소속사의 신인 배우로. 없으면 null
 function acDebut(s) {
   const y = calY(s), D = AC.deb, nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
-  const C = s.tp.L.filter(r => r.k === 'act' && r.ag && AG[r.ag] && tpRetOk(s, r) && y - r.by >= D.a && s.t - r.am >= D.m && r.sk.acting && r.sk.acting[0] >= D.lv && !nm.has(r.n));
+  const C = s.tp.L.filter(r => r.k === 'act' && r.ag && AG[r.ag] && wPick(s, r.id, r) && y - r.by >= D.a && s.t - r.am >= D.m && r.sk.acting && r.sk.acting[0] >= D.lv && !nm.has(r.n));
   return C.length ? acDeb1(s, U.wpick(C, r => Math.pow((r.sk.acting[0] - D.w[0]) / D.w[1], 2) * tqW(s, r))) : null;
 }
 // 연습생 r이 그 소속사의 신인 배우로 데뷔한다 (이름 · 재능 · 특기 그대로)
@@ -140,7 +140,7 @@ function acStuPick(s, t) {
   const no = id => { const x = s.people[id]; return t.students.includes(id) || !!x && (x.alive === false || x.co || x.coT || !['업계', '지인', '동료', '제자'].includes(x.rel)); };
   const k = stK(t), act = k === 'acting', inst = TR_INST.includes(k);
   if (a.kind === 'vtuber') { const V = vrL(s, a).filter(r => r.st !== 2 && r.sk && !no(r.id)); if (!V.length) return null; const r = U.pick(V); if (!r.sk[k]) r.sk[k] = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, k))]; return { r, vt: 1, k }; } // v402: 처음 배우는 특기 (댄스)는 1레벨부터
-  const T = (act ? a.kind === 'actor' ? acTrs(s, a) : [] : inst ? [] : s.tp.L.filter(r => r.ag === a.id && r.sk && r.sk[k])).filter(r => !no(r.id) && tpRetOk(s, r));
+  const T = (act ? a.kind === 'actor' ? acTrs(s, a) : [] : inst ? [] : s.tp.L.filter(r => r.ag === a.id && r.sk && r.sk[k])).filter(r => !no(r.id) && tpRetOk(s, r) && !milOn(s, r.id, r));
   if (T.length) return { r: U.pick(T), tr: 1, k };
   if (!act && !inst) return null;
   const W = []; if (npcOn(s)) for (const n of s.npc.L) if (n.ag === a.n && (!act ? n.f === 'band' : a.kind === 'actor' ? n.f === 'actor' && n.ph !== 'rest' && s.t - npcD0(s, n) < AS.y * 12 : TP_DEB[n.f])) for (const id of n.pi || []) { const r = s.w.P[id]; if (r && r.st !== 2 && (!act ? stPart(r, k) : r.sk && r.sk.acting && (a.kind === 'actor' || r.act)) && !no(id)) W.push({ r, n, k }); }

@@ -2768,10 +2768,17 @@ function dictLifeHTML(s) {
   h += `<div class="sec-h">🤝 인간관계</div>` + dxBox('', [
     ['가까워지기', '함께 지내는 사람과는 달마다 저절로 가까워진다. 같은 그룹 · 밴드 · 연습생 동기가 가장 빠르고, 같이 사는 가족, 같은 반 · 학원 · 팀 · 교무실 사람과 가르치는 제자, 플레이어 회사 사람, 같은 학교의 다른 반 · 같은 회사의 다른 팀 차례다. 다정하거나 수다스러운 사람과는 더 빨리, 차갑거나 직설적인 사람과는 더 천천히 가까워진다'],
     ['저절로 오르는 끝', `친밀도가 오를수록 천천히 오르고, 그룹 · 밴드는 ${NEAR.grp[1]}, 가족은 ${NEAR.fam[1]}, 같은 반 · 같은 팀은 ${NEAR.mid[1]}, 플레이어 회사는 ${NEAR.co[1]}, 다른 반 · 다른 팀은 ${NEAR.slow[1]}에서 멈춘다. 그 위는 함께 겪은 일로만 오른다`],
-    ['멀어지기', '떨어져 지낸 지 1년이 지나면 한 해에 3쯤 멀어지고, 떨어질 때 친밀도의 절반에서 멈춘다. 가족은 따로 살아도 멀어지지 않는다. 군 복무 중에는 멀어지지 않는다'],
+    ['멀어지기', '떨어져 지낸 지 1년이 지나면 한 해에 3쯤 멀어지고, 떨어질 때 친밀도의 절반에서 멈춘다. 가족은 따로 살아도 멀어지지 않는다. 플레이어나 그 사람이 군 복무 중인 동안에도 멀어지지 않는다'],
     ['데이트', '연인 · 배우자와 한 사람에 반년 두 번까지. 반년 넘게 데이트하지 않으면 멀어진다. 새로운 만남에서 잘된 상대와도 만난 지 1년 동안 데이트할 수 있다'],
     ['놀기', '일정에 \'친구와 놀기\'를 넣으면 달마다 친구 한 명과 조금 가까워진다'],
     ['떠남', `만난 사람도 세계에 사는 사람과 똑같이 나이가 들면 세상을 떠난다. 가족 · 연인과 같은 그룹 · 같은 반 · 같은 팀 사람, 친밀도 ${LOSS.near} 이상인 사람은 부고 창이 뜨고 (한 달에 ${LOSS.win}번까지), 플레이어 회사 사람과 예전에 함께 일한 사람은 소식 한 줄로 나온다. 빌린 돈은 그 사람의 가족에게 이어서 갚는다`]]);
+  // v461: 세계 남자의 군대 (mil.js)
+  h += `<div class="sec-h">🪖 군 복무</div>` + dxBox('', [
+    ['누가 언제', `한국 남자는 누구나 ${MIL.a[0]}세부터 ${MIL.a[1]}세 사이에 ${MIL.n}개월 복무한다. 대부분 ${MIL.a[0]}~${MIL.a[0] + 2}세에 간다. 외국인은 가지 않는다`],
+    ['미루는 사람', '이름을 알리는 활동을 하는 사람과 회사 소속 연습생은 미루다가 대부분 25~27세에 간다. 활동이나 연습생을 접으면 그다음 1월에 간다'],
+    ['복무하는 동안', '배우 · 솔로 가수 · 작가는 새 작품이 없고 크리에이터는 채널을 쉰다. 회사 직원 · 트레이너 · 정교사는 휴직하고 월급이 나가지 않는다. 팀장과 학교 보직은 내놓는다. 소속사 계약과 나이 제한은 그동안 멈춘다'],
+    ['전역하면', '하던 일과 자리로 돌아온다. 기간제 교사는 입대할 때 계약이 끝난다'],
+    ['소식', '가족 · 연인 · 가까운 사람 · 플레이어의 회사와 그룹 사람 · 관심 인물 · 업계 거물의 입대와 전역은 소식 한 줄로 나온다']]);
   h += `<div class="sec-h">🔍 검색</div>` + dxBox('', [
     ['찾기', '이름 한 칸으로 회사 (문 닫은 회사까지) · 학교 · 업계 인물 · 팀 · 사람을 한꺼번에 찾는다. 칩으로 갈래를 좁히고, 전체에서는 갈래마다 6개까지 보인다. 이름 칸이 비면 최근에 본 카드 · 회사와 학교 전체 목록 · 알게 된 업계 인물 · 관심 인물이 나온다'],
     ['사람', '세계에 사는 사람(아이 · 학생 · 지망생 · 연습생 · 선생님 · 트레이너 · 업계 사람)은 이름을 써야 나온다. 한 사람으로 활동하는 업계 인물은 업계 인물 줄 하나로 나온다'],
@@ -4362,7 +4369,7 @@ function pinfoHTML(s, x) {
   else if ((x.fame || 0) >= 100) R.push(['팬', fmtFans(x.fame)]);
   const ks = learnedSkills(x).map(k => [k, piSkView(s, x, k)]).sort((a, b) => (b[1].lo + b[1].hi) - (a[1].lo + a[1].hi));
   const sk = ks.length ? ks.map(([k, v]) => `<div class="pi-sk"><span class="pi-n">${U.esc(SKILLS[k].n)}</span><span class="pi-bar"><i style="left:0;width:${v.lo}%"></i>${v.hi > v.lo ? `<i class="rg" style="left:${v.lo}%;width:${v.hi - v.lo}%"></i>` : ''}</span><span class="pi-lv">${v.t}</span>${v.pot && v.pot[0] !== '?' ? potBars(v.pot) : ''}</div>`).join('') + [...new Set(ks.map(q => q[1].pot).filter(q => q && q[0] === '?'))].map(potBars).join('') : '<div class="muted">특기 없음</div>';
-  return `<div class="pinfo"><div class="pi-h">${pAvHTML(x, true)}<div><div class="pi-name">${U.esc(x.name)} <span class="gchip ${x.g === '여' ? 'f' : 'm'}">${x.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(x.job || '')}${x.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}</div></div></div>`
+  return `<div class="pinfo"><div class="pi-h">${pAvHTML(x, true)}<div><div class="pi-name">${U.esc(x.name)} <span class="gchip ${x.g === '여' ? 'f' : 'm'}">${x.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(milTxt(S, x.id) /* v461 */ || x.job || '')}${x.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}</div></div></div>`
     + infoTable(R) + `<div class="sec-h">특기 <span class="n">${ks.length}개 · 레벨 높은 순</span></div><div class="pi-sks">${sk}</div>`
     + `</div>`; // v417: 별 풀이는 백과사전에 (company.js POT_DD)
 }

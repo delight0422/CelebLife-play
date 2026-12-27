@@ -25,7 +25,7 @@ const ED_SK = { variety: 'cut', rap: 'cut', dance: 'cut', game: 'cut', direct: '
 function edOn(s) { return !!EDX.on && wcoOn(s); }
 // 세계의 한국 MCN인가 (열려 있고 내가 맡은 회사가 아닌 곳) → 자리 (worldco.js wcoSlot) 또는 null
 function edKd(s, k) { if (!edOn(s) || !k || k.slice(0, 3) !== 'ag:' || !s.w.C[k]) return null; const sl = wcoSlot(k); return sl && sl.kd === 'mcn' && (sl.mk || 'kr') === 'kr' && !sl.o.off && !wcoMine(s, k) ? sl : null; }
-function edWIds(s, k) { const c = s.w.C[k]; return (c && c.xe || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id); }); }
+function edWIds(s, k) { const c = s.w.C[k]; return (c && c.xe || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id) && !milOn(s, id, r); /* v461 */ }); }
 // 플레이어가 그 MCN의 편집자인가 (복무 중 · 본부장이면 아니다)
 function edMe(s, k) { const t = s.tracks && s.tracks.editor; return t && t.st === 'active' && t.mode === 'emp' && t.mcn && !t.hd && !s.army && 'ag:' + t.mcn === k && !wcoMine(s, k) ? t : null; }
 

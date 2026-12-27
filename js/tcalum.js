@@ -159,7 +159,7 @@ function tcAlMonth(s) {
     //   아직 학교에 다니는 학생은 플레이어의 제자로 데뷔한 사람만 (다른 재학생의 일은 학생 소식 · 사건)
     const g = tcAlGrad(s, r); if (!g && on && t.r.sct === r.hs[0]) m.b = schYr(s); if (!g && !m.d) continue;
     for (const [k, x] of E) N.push({ id, r, k, x, g, v: TCAL.w[k] + (t.al[id] - 50) * 0.4 + (m.h ? TCAL.hr : 0) });
-    if (g && r.st !== 2 && r.alive !== false) O.push([id, r, m]);
+    if (g && r.st !== 2 && r.alive !== false && !milOn(s, id, r) /* v461 */) O.push([id, r, m]);
   }
   N.sort((a, b) => b.v - a.v);
   const free = !s.army && t.ay[2] < C[1] && (t.ay[3] == null || s.t - t.ay[3] >= C[2]), open = (e, id, d) => { queueEv(s, e, 0, Object.assign({ id, at: s.t }, d), true); t.ay[2]++; t.ay[3] = s.t; M[id].p = s.t; };

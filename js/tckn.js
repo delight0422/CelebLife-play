@@ -9,7 +9,7 @@ if (typeof SP_PAY !== 'undefined') SP_PAY['전 교사'] = 0;
 // ── 자리에 앉을 수 있나 ──
 // 아는 사람이 아니거나, 세계의 일을 할 수 있는 아는 사람 (npc.js wJobRealOk — 살아 있고 플레이어 회사 · 직장 팀 · 채널이 없다). 밴드 멤버 · 아직 풀에 있는 친구는 아니다. 플레이어도 아니다 (따로 다룬다)
 let TC_HR = null; // 이제 플레이어가 될 자녀 (family.js continueAs가 도는 동안 — 비는 자리에 뽑히지 않게. v440: 학교에서 일하던 자녀는 하던 자리 그대로 — 부모가 떠난 교장 · 교감 · 학과장 · 담임 · 정교사 자리에 말없이 오르지 않는다)
-function tcPp(s, id) { if (id === s.me || id === TC_HR) return false; const x = s.people[id]; return !x || wJobRealOk(x) && x.rel !== '멤버' && !x.kp && !milNo(s, x) /* v441: 군대를 마치지 않은 아들 · 남자 형제 (family.js) */; }
+function tcPp(s, id) { if (id === s.me || id === TC_HR) return false; const x = s.people[id]; return !x || wJobRealOk(x) && x.rel !== '멤버' && !x.kp; }
 function npFam(s, id) { const x = id !== s.me && s.people[id]; return !!x && !x.hidden && NP_FAM.includes(x.rel); }
 // 후보 표의 이름 옆: 가족은 사이, 친한 사람 (nepo.js NP.af) · 아는 사람
 function tcKnW(s, id) { const x = id !== s.me && s.people[id]; return !x || x.hidden || x.rel === '업계' && (x.aff || 0) < NP.af[0] ? '' : npFam(s, id) ? x.rel : (x.aff || 0) >= NP.af[0] ? '가까운 사람' : '아는 사람'; }
@@ -52,13 +52,13 @@ function tcKnP(s, sc, x, r, k) { const P = TKN.ok, w = (TCJ.pay[0] + (tcHbL(s, r
 // 그 과목을 할 줄 아는 어른 [[사람, 기록, 자격, 가능성] …]
 function tcKnL(s, sc, k) {
   const y = calY(s), O = []; for (const x of Object.values(s.people)) {
-    if (x.id === s.me || x.hidden || x.rel === '업계' || x.alive === false || !tcPp(s, x.id)) continue; const a = y - x.by, r0 = s.w.P[x.id]; if (a < SCH.ta[0] || a > SCH.th || (r0 ? !tcKnFree(r0) || y - r0.pf < GO.pf : x.ind)) continue;
+    if (x.id === s.me || x.hidden || x.rel === '업계' || x.alive === false || !tcPp(s, x.id) || milOn(s, x.id) /* v461 */) continue; const a = y - x.by, r0 = s.w.P[x.id]; if (a < SCH.ta[0] || a > SCH.th || (r0 ? !tcKnFree(r0) || y - r0.pf < GO.pf : x.ind)) continue;
     const r = tcKnV(s, x); if (tcV(r, k) < TCL.lv) continue; const q = tcKnQ(s, x, r, k), p = tcKnP(s, sc, x, r, k) * (q[0] ? 1 : TKN.gs), e = tcEyeR(s, r, k); O.push([x, r, q, p, (e[0] + e[1]) / 2 * (0.4 + p) + (q[0] ? 100 : 0)]);
   } return O.sort((a, b) => b[4] - a[4] || (a[0].id < b[0].id ? -1 : 1)).slice(0, TKN.n);
 }
 // 2월 지원자 명단 · 3월 채용에서 (schow.js soInvite): 받아들이면 지원자 한 줄
 function tcKnIn(s, sc, k, y, no, x) {
-  const yes = x.knY === -y; /* 2월에 이미 받아들였다 (schow.js so_feb) */ if (yes && x.knS !== sc.id) return null; /* 다른 학교의 권유를 받아들였다 */ if (no.has(x.id) || x.knY === y || !tcPp(s, x.id) || y - x.by > SCH.th) return null; const r = tcKnR(s, x); if (!tcKnFree(r) || y - r.pf < GO.pf || !tcKnQ(s, x, r, k)[0]) return null; const p = tcKnP(s, sc, x, r, k); x.knY = y; delete x.knS; if (!yes) soIvAdd(s, sc);
+  const yes = x.knY === -y; /* 2월에 이미 받아들였다 (schow.js so_feb) */ if (yes && x.knS !== sc.id) return null; /* 다른 학교의 권유를 받아들였다 */ if (no.has(x.id) || x.knY === y || !tcPp(s, x.id) || milOn(s, x.id) /* v461 */ || y - x.by > SCH.th) return null; const r = tcKnR(s, x); if (!tcKnFree(r) || y - r.pf < GO.pf || !tcKnQ(s, x, r, k)[0]) return null; const p = tcKnP(s, sc, x, r, k); x.knY = y; delete x.knS; if (!yes) soIvAdd(s, sc);
   if (!yes && !U.chance(p)) { schOpNews(s, sc, `${josa(x.name, '은는')} 학교에서 일해 달라는 권유를 사양했다.`); return null; } if (r.st === 4) delete r.st;
   const v = tcHSc(s, r, k), b = [r, v + U.normal(0, TCL.pk[2]), k, [r, v, k]]; b.iv = 1; b.kn = 1; return b;
 }
@@ -66,7 +66,7 @@ function tcKnIn(s, sc, k, y, no, x) {
 function tcKnGy(s) { const y = calY(s); return calM(s) <= 2 ? y + 2 : y + 3; }
 // 교육대학원 권유: 받아들이면 다음 3월에 들어가 두 해 뒤 2월에 마친다 (teacher.js tcLicY). → 글
 function tcKnGs(s, sc, k, id) {
-  const x = s.people[id], y = calY(s); if (!x || Math.abs(x.knY) === y || !tcPp(s, id)) return ''; const r = tcKnR(s, x); if (!tcKnFree(r) || r.lc || tcKnQ(s, x, r, k)[0] || !tcKnUni(s, x, r, k) || tcV(r, k) < TCL.lv || tcKnGy(s) - x.by > SCH.th) return ''; const p = tcKnP(s, sc, x, r, k) * TKN.gs, e = tcKnGy(s); x.knY = y;
+  const x = s.people[id], y = calY(s); if (!x || Math.abs(x.knY) === y || !tcPp(s, id) || milOn(s, id) /* v461 */) return ''; const r = tcKnR(s, x); if (!tcKnFree(r) || r.lc || tcKnQ(s, x, r, k)[0] || !tcKnUni(s, x, r, k) || tcV(r, k) < TCL.lv || tcKnGy(s) - x.by > SCH.th) return ''; const p = tcKnP(s, sc, x, r, k) * TKN.gs, e = tcKnGy(s); x.knY = y;
   if (!U.chance(p)) return `${josa(x.name, '은는')} 교육대학원에 가 보라는 권유를 사양했다.`; if (r.st === 4) delete r.st; r.lc = [2, k, e, 0]; return `${josa(x.name, '이가')} 권유를 받아들여 ${e - 2}년 3월부터 교육대학원에서 ${tcSN(k, r)} 교원자격을 공부한다. ${e}년 2월에 마친다.`;
 }
 
@@ -104,7 +104,6 @@ function tcKnHeirGo(s) {
   if (vp && !has(me(s), 'pers')) learnSkill(s, me(s), 'pers'); if (pr && !has(me(s), 'biz')) learnSkill(s, me(s), 'biz');
   t.months = Math.max(1, s.t - at(r.scy)); s.carM = Object.assign({}, s.carM, { teacher: r.th.reduce((n, e) => n + Math.max(0, e[1] - e[0]) * 12, t.months) });
   s.careerLog = (s.careerLog || []).concat(r.th.map(e => ({ id: 'teacher', ic: CAREERS.teacher.ic, n: `${e[2]} ${e[5] >= 4 ? TC_N[e[5]] : `${tcSN(e[3], r)} ${e[5] === 1 ? '기간제 ' : ''}선생님`}`, from: at(e[0]), to: at(e[1]), end: '' })));
-  if (myGender(s) === '남') s.armyDone = true; // 다녀온 뒤에 학교에 들어간 것으로 (세계 선생님은 군대에 가지 않는다)
   s.everSuccess = true; // 하는 일이 있으니 '현실의 벽' · '마지막 결정' (events.js)에 걸리지 않는다 (마흔이 넘은 자녀는 첫 달에 인생이 끝났다 — 워즈 검수)
   const hr = tcHrMy(s); if (hr) t.hr = `${hr.e}.${hr.i}`; // 맡던 반을 3월에 다시 묻지 않게 (stuev.js tcHrAsk)
   SCH_LM.delete(s.w); ttMoved(s); if (sc.rs) schRsFix(s, sc); /* 플레이어는 교육 연구 담당이 아니다 */ if (pr) tcPrSb(s); else if (!vp) tcMeB(s);

@@ -516,6 +516,6 @@ const SF_SD = [
 function sfXCands(s, q, V, need) {
   const y = calY(s), b = q.g, O = [];
   for (const k in s.w.C) { const c = s.w.C[k], sl = wcoSlot(k); if (!c[b] || !sl || sl.o.off || (sl.mk || 'kr') !== 'kr' || wcoMine(s, k) || sl.t > V.sl.t) continue;
-    for (const id of c[b]) { const r = id && s.w.P[id], x = id && s.people[id]; if (!r || !r.ps || !wcoAlive(s, id) || x && x.co || ldNo(s, r) || y - r.by > LD.sc.a || y - r.ps[0] < LD.sc.yr) continue; const sk = wcoLv(s, id, WCO_J[b].k), g = rvGr(r); if (sk < need) continue; O.push([{ k, g: b, id, mem: 1 }, 1 + RV.gr.sc * g * g]); } }
+    for (const id of c[b]) { const r = id && s.w.P[id], x = id && s.people[id]; if (!r || !r.ps || !wcoAlive(s, id) || milOn(s, id, r) /* v461 */ || x && x.co || ldNo(s, r) || y - r.by > LD.sc.a || y - r.ps[0] < LD.sc.yr) continue; const sk = wcoLv(s, id, WCO_J[b].k), g = rvGr(r); if (sk < need) continue; O.push([{ k, g: b, id, mem: 1 }, 1 + RV.gr.sc * g * g]); } }
   return O;
 }

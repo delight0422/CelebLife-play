@@ -261,6 +261,7 @@ function mktPhases(s, yr) {
   for (const f of ['idolg', 'solo', 'band']) {
     const L = npcList(s, f).map(n => { const y1 = Math.round((yr.D[n.id] || 0) + MKP.pa * (yr.A[n.id] || 0)); return { n, y1, e: n.y1 != null ? Math.round(MKP.mix[0] * y1 + MKP.mix[1] * n.y1) : y1 }; }).sort((a, b) => b.e - a.e);
     L.forEach(x => {
+      if (milHold(s, x.n)) return; // v461: 복무한 해는 성적으로 시기를 정하지 않는다
       const n = x.n, e = x.e, D = Math.max(1, L.length - 1), hi = L.filter(z => z.e > e).length / D, low = L.filter(z => z.e < e).length / D;
       const age = s.t - npcD0(s, n), e0 = n.ye || 0, first = n.yb == null, prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph;
       n.y1 = x.y1; n.ye = e; n.yb = Math.max(n.yb || 0, e);
@@ -338,7 +339,7 @@ function mktChartHTML(s) {
 function mktNHTML(s, id) {
   const n = typeof npcBy === 'function' ? npcBy(s, id) : null;
   if (!n) return mktChartHTML(s);
-  const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag ? n.ag + (typeof wcoCoTag === 'function' ? wcoCoTag(s, n.ag) : '') : '소속 없음'], ['시기', NPC_PH[n.ph] || '-'], ['인기', typeof srPop === 'function' ? srPop(n.pop || 0) : `${Math.round(n.pop || 0)}`]].concat(mktNRows(s, n));
+  const F = NPC_F[n.f], R = [['분야', F.n], F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], ['소속', n.ag ? n.ag + (typeof wcoCoTag === 'function' ? wcoCoTag(s, n.ag) : '') : '소속 없음'], ['시기', npcPhN(n) || '-'], ['인기', typeof srPop === 'function' ? srPop(n.pop || 0) : `${Math.round(n.pop || 0)}`]].concat(mktNRows(s, n));
   return `<button type="button" class="btn sm ghost back-btn" data-mkchart>← 차트</button><div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${F.ic}</span><div><div class="pi-name">${U.esc(n.n)}</div><div class="pi-sub">${U.esc(F.n)}</div></div></div>${infoTable(R)}</div>`;
 }
 
@@ -390,7 +391,7 @@ function mktVCast(s, K, busy, N, UK, um, v) { // v397: v 그 작품 — 소속�
   const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
   const pool = (lead, over) => ALL.filter(n => n.ph !== 'rest' && !busy.has(n.id) && n.pi && s.w.P[n.pi[0]] && s.w.P[n.pi[0]].st !== 2 && !C.some(c => c[2] === n.id) && (over || mktVCnt(n, y) < Q) && (lead || over || (n.pop || 0) < thr));
   //   무명: 이달의 무명 후보 (UK — mktVUk) 가운데 그 나이대에서 하나. 촬영 중인 다른 작품에 겹쳐 나오지 않는다 (busy · r.vc — 켄고 검수). 그사이 일이 생긴 사람은 뺀다
-  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && wLive(s, r.id) && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
+  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && wPick(s, r.id, r) && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
   const put = (n, lead) => { n.wy = [y, mktVCnt(n, y) + 1]; busy.add(n.id); C.push([n.pi[0], lead ? 1 : 0, n.id]); };
   for (let i = 0; i < MKV.lead; i++) {
     const uk = U.chance(Math.min(0.5, MKV.uk.lead * um)) ? free(18, 40) : null;
@@ -531,7 +532,7 @@ function mktBreakout(s, f, sc, cast, title, kn, mine) {
   for (const [id, lead] of cast || []) {
     if (npcList(s, f).length >= NPC_F[f].cnt * B.over) break;
     const r = s.w.P[id], x = s.people[id];
-    if (!r || r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk.acting) continue;
+    if (!r || r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk.acting || milOn(s, id, r) /* v461 */) continue;
     if (x && !(npcWdMet(x, f) && wSeen(s, x, true))) continue;
     const a = y - r.by, T = lead ? B.lead : B.sup;
     if (a < B.age[0] || a > B.age[1] || nm.has(r.n)) continue;
@@ -561,7 +562,7 @@ function mktVFill(s, mk) {
     if (!ks.length) continue;
     for (const id in s.w.P) {
       const r = s.w.P[id], a = y - r.by;
-      if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || !wLive(s, id) || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
+      if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || !wPick(s, id) || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
       const lv = npcWdLv(r, ks, f, s);
       if (lv >= F.min) C.push([r, lv]);
     }
@@ -1180,7 +1181,7 @@ function mktFillF(s, f, y) {
   if (!ks.length) return;
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || !wLive(s, id) || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
+    if (r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk[ks[0]] || !wPick(s, id) || a < F.age[0] || a > F.age[1] || nm.has(r.n)) continue;
     const lv = npcWdLv(r, ks, f, s);
     if (lv >= F.min) C.push([r, lv]);
   }
@@ -1265,7 +1266,7 @@ function mktEMonth(s, mk, N) {
   const t = typeof trackOn === 'function' && trackOn(s, 'variety') ? s.tracks.variety : null;
   for (const e of mk.E.slice()) {
     //   그만둔 · 세상을 떠난 고정은 빠지고, 둘이 안 되면 새 고정을 들인다
-    e.c = e.c.filter(id => N[id]);
+    e.c = e.c.filter(id => N[id] && !N[id].ml /* v461: 입대하면 하차 */);
     if (e.c.length < MKE.cast[0]) { for (const id of mktECast(s, mk, MKE.cast[0] - e.c.length, e.c)) e.c.push(id); e.c.sort((a, b) => (N[b].pop || 0) - (N[a].pop || 0)); }
     if (!e.c.length) { mktEEnd(s, mk, e, 'cut', N); continue; }
     //   내가 고정인 프로그램은 내 한 달이 성적 · 폐지를 정한다 (video.js). 내가 하차했으면 업계의 것으로
@@ -1586,7 +1587,7 @@ function mktBFill(s, y) {
   const C = {}, KS = [false, true].map(vt => new Set([].concat(...ytCats(vt).map(c => YT_SK[c] || []))));
   for (const id in w.P) {
     const r = w.P[id];
-    if (!(r.st === 1 || r.st === 3) || r.yc || r.va || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.ps || r.vc || !r.sk || !r.tl || !wLive(s, id)) continue;
+    if (!(r.st === 1 || r.st === 3) || r.yc || r.va || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.ps || r.vc || !r.sk || !r.tl || !wPick(s, id)) continue;
     const a = y - r.by, mk = r.m || 'kr';
     if (a < WC.a[0] || a > WC.a[1] || !MKB.q[mk]) continue;
     for (const m of [0, 1]) {
@@ -1629,6 +1630,7 @@ function mktBYear(s, y) {
       continue;
     }
     const vt = r.yc[0] === 1, a = y - r.by, R = mktBRnd(s, id, 'o' + y);
+    if (milOn(s, id, r)) { if (r.sb != null) { r.sb = Math.round(r.sb * (MKB2.rest[0] + (MKB2.rest[1] - MKB2.rest[0]) * R())); if (x && x.yt && !x.yt.gone) x.yt.subs = r.sb; } continue; } // v461: 군 복무 중 — 채널을 쉰다 (업계 버튜버의 쉬는 해와 같게)
     let po = MKB.out[0];
     if (!vt && a > 40) po = MKB.out[1];
     if (vt && a > WC.av) po = MKB.out[2];
@@ -1759,7 +1761,7 @@ function mktBCands(s, me, near) {
   const L = [], seen = new Set([s.me]), push = id => {
     if (seen.has(id)) return; seen.add(id);
     const o = mktBSideOf(s, id);
-    if (!o || o.mk !== me.mk || mktBCold(o)) return;
+    if (!o || o.mk !== me.mk || mktBCold(o) || milOn(s, id)) return; // v461: 복무 중인 사람은 합방 상대가 아니다
     if (!near || o.ag && o.ag === me.ag || mktBNear(s, me, o)) L.push(o);
   };
   const v = s.tracks.vidol;
@@ -1948,7 +1950,7 @@ function mktBAskSubmit(s, d, v) {
 }
 // 'MCN에 맡긴다' (합방 제안 창의 따로 할 일 버튼 — 예전 'MCN 합작 영상'을 합쳤다): 같은 MCN의 실제 크리에이터 1~2명 (세계 명단 · 이미 아는 사람). 새로 지어내지 않는다
 function mktBMcnCands(s, mid) {
-  const L = [], seen = new Set([s.me]), push = id => { if (seen.has(id)) return; seen.add(id); const o = mktBSideOf(s, id); if (o && !mktBCold(o)) L.push(o); };
+  const L = [], seen = new Set([s.me]), push = id => { if (seen.has(id)) return; seen.add(id); const o = mktBSideOf(s, id); if (o && !mktBCold(o) && !milOn(s, id)) L.push(o); };
   for (const id of (wOn(s) && s.w.yc) || []) { const r = s.w.P[id]; if (r && r.yc && r.yc[4] === mid) push(id); }
   if (typeof mcnMates === 'function') for (const x of mcnMates(s, mid)) if (!x.yt.gone) push(x.id);
   return L;
@@ -2120,6 +2122,7 @@ function mktBNpcYear(s, y) {
 function mktBNpcPhase(s, L) {
   const B = mktBBoard(s, 'vt', 'kr'), D = Math.max(1, B.length - 1);
   for (const n of L) {
+    if (milHold(s, n)) continue; // v461
     const r = mktBNpcR(s, n), e = r.sb || 0, e0 = n.y1;
     if (e0 == null) { n.y1 = e; n.yb = Math.max(n.yb || 0, e); continue; }
     const age = s.t - npcD0(s, n), prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph, hi = B.filter(z => z.sb > e).length / D, first = !n.yj;
@@ -2183,6 +2186,7 @@ function mktPh2Run(s, L, y1Of) {
   const X = L.map(n => { const y1 = Math.round(y1Of(n) || 0); return { n, y1, e: n.ye != null ? Math.round(MKP2.mix[0] * y1 + MKP2.mix[1] * n.ye) : y1 }; });
   const D = Math.max(1, X.length - 1);
   for (const x of X) {
+    if (milHold(s, x.n)) continue; // v461
     const n = x.n, e = x.e, hi = X.filter(z => z.e > e).length / D, low = X.filter(z => z.e < e).length / D;
     const age = s.t - npcD0(s, n), e0 = n.ye || 0, first = n.yb == null, prev = n.ph === 'rest' ? n.ph0 || 'rise' : n.ph;
     n.y1 = x.y1; n.ye = e; n.yb = Math.max(n.yb || 0, e);

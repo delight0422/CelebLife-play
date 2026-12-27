@@ -1786,6 +1786,7 @@ function tick(s) {
   if (apBookHold(s)) return; // v363: 이달 예약에 답하기 전에는 달을 넘기지 않는다
   PULL_MID = true;
   s.t++;
+  if (typeof milTick === 'function') { try { milTick(s); } catch (e) { console.warn('군대를 건너뛴다', e); } } // v461: 이달 입대하고 전역하는 사람 (mil.js — 그달의 모든 일보다 먼저)
   // v347: 새해 첫 달 — 세계 회사의 지난해 결산 (worldco.js wcoNewYear — 그달 작품 · 컴백 돈보다 먼저)
   if (calM(s) === 0 && typeof wcoNewYear === 'function') { try { wcoNewYear(s); } catch (e) { console.warn('회사 결산을 건너뛴다', e); } }
   s.mon = { inc: 0, exp: 0, ent: 0, items: {}, familyPaid: 0 };
@@ -2195,7 +2196,8 @@ function bodyMonth(s) {
   // 연인·배우자: 반년 안에 한 번은 데이트하면 가까워지고, 그보다 오래 안 만나면 멀어진다. 결혼하면 배우자 수입이 들어온다
   if (p) {
     const since = s.t - Math.max(p.callT != null ? p.callT : -1, p.dateT != null ? p.dateT : -1, p.callT == null && p.dateT == null ? s.t : -1); // v442: 사귀기 전 데이트보다 사귀기 시작한 달이 뒤면 그 달부터
-    aff(p, (since <= 6 ? 0.4 : since <= 12 ? -0.4 : -1) - (p.trait === 'sensitive' && s.stress > 70 ? 1 : 0));
+    const ml = milOn(s, p.id); // v461: 복무 중에는 못 만나도 식지 않는다
+    aff(p, ml ? 0 : (since <= 6 ? 0.4 : since <= 12 ? -0.4 : -1) - (p.trait === 'sensitive' && s.stress > 70 ? 1 : 0));
     p.contactT = s.t;
     // v259: 실제 정산 · 월급이 없는 배우자는 이달 공식 월급을 그 사람에게 적는다 (person.js p.ern). 집에는 그 사람 한 달 벌이의 절반이 들어온다 (events.js spousePay)
     if (isSpouse(p)) { if (!ernReal(s, p)) ernAdd(s, p, payForm(s, p), true); const v = spousePay(s, p); if (v > 0) addMoney(s, v, '배우자 수입'); }

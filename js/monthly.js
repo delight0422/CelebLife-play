@@ -83,7 +83,7 @@ function tqWorld(s) {
   if (!wOn(s) || !tpOn(s) || !wcoOn(s)) return;
   if (s.tp.te == null) s.tp.te = s.t;
   tqFlush(s);
-  const G = {}; for (const r of s.tp.L) if (r.ag) (G[r.ag] = G[r.ag] || []).push(r); else if (r.ep) delete r.ep;
+  const G = {}; for (const r of s.tp.L) if (r.ag) { if (!milOn(s, r.id, r)) /* v461 */ (G[r.ag] = G[r.ag] || []).push(r); } else if (r.ep) delete r.ep;
   for (const a of tpAgs(s).concat(acAgs(s))) {
     const C = G[a.id] || tqMeJ(s, a) || cuMeT(s, a) ? tqCtx(s, a, G[a.id] || []) : null; if (!C || !C.L.length) continue;
     npcSeeded(`${s.w.id}:tq${s.t}:${a.id}`, () => {
@@ -131,7 +131,7 @@ function tqMeRes(s, a, o, W, ok) {
 // ── 내 회사 ── 달마다 (company.js coMonth — 커리큘럼 뒤 · 연습 앞). 창은 없다. 트레이너가 없는 회사는 평가도 없다
 function tqCo(s, t) {
   for (const f of coTrFields(t)) {
-    const L = coTrainees(s, null, f), D = coStaff(s, 'trainer', f); if (!L.length || !D.length) { for (const x of L) { delete x.co.er; tqMark(x.co, false); } continue; } // 지난 통과 기록은 한 해에 걸쳐 저절로 빠진다
+    const L = coTrainees(s, null, f).filter(x => !milOn(s, x.id) /* v461 */), D = coStaff(s, 'trainer', f); if (!L.length || !D.length) { for (const x of L) { delete x.co.er; tqMark(x.co, false); } continue; } // 지난 통과 기록은 한 해에 걸쳐 저절로 빠진다
     const O = L.map(x => { const ks = coSkillsOf(x); return { q: x.co, id: x.id, ks, lv: k => lv(x, k), v: tqTop2((x.co.kind === 'band' ? [x.co.part, 'vocal'].filter((k, i, A) => has(x, k) && A.indexOf(k) === i) : ks).map(k => lv(x, k))) }; });
     const T = D.map(x => ({ id: x.id, x, k: x.co.k, sc: has(x, 'scout') ? lv(x, 'scout') : 1, S: [] })), by = k => T.filter(y => y.k === k).sort((p, q) => teachLv(q.x, k) - teachLv(p.x, k))[0];
     for (const o of O) for (const k of o.q.cu ? new Set(o.q.cu) : o.ks) { const y = o.q.cu ? T.find(z => z.id === (o.q.ta || {})[k]) : by(k); if (y && !y.S.includes(o)) y.S.push(o); }

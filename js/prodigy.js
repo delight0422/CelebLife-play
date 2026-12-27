@@ -161,7 +161,7 @@ const PDG_K = { vocal: ['idol', 'vt'], dance: ['idol'], piano: ['band'], variety
 const PDG_CP = { idol: [0, 0.05, 0.1, 0.15], band: [0, 0.05, 0.1, 0.15], vt: [0, 0.1, 0.2, 0.3], act: [0, 0.1, 0.2, 0.3] };
 const PDG_DW = 2; // 밴드 · 버츄얼 약속: 데뷔할 수 있는 나이에서 이만큼 지나도 데뷔하지 못하면 약속이 끝난다
 function pdgRec(s, id) { return tpOn(s) ? s.tp.L.find(r => r.id === id) || null : null; }
-function pdgFree(s, r) { return !!r && !r.ag && !r.pw && !r.m && !!r.prd && wLive(s, r.id); }
+function pdgFree(s, r) { return !!r && !r.ag && !r.pw && !r.m && !!r.prd && wPick(s, r.id, r); }
 // 지금 나이에 맡을 수 있는 일 (약속할 수 있는 두 해 전부터)
 function pdgKs(s, r, o) { const a = calY(s) - r.by; return (PDG_K[r.prd && r.prd.k] || []).filter(k => (!o || k === o) && a >= TP.age[k][0] - RC_.pre && a <= TP.age[k][1]); }
 // 알려졌다: 연락을 시작할 달을 적는다 (플레이어의 자녀는 17 자녀의 직업에서)

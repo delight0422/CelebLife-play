@@ -151,7 +151,7 @@ function rvWList(s, k) {
     const T = ldTops(s, k, b);
     for (const id of b === 'hd' ? T : new Set(ldMem(s, k, b))) { if (!P[id] || !wcoAlive(s, id)) continue; const top = T.includes(id), sk = ldSk(s, id, b), jb = b === 'tr' && cuIsM(P[id]) ? 'tmgr' : J[b]; O.push({ id, b, top, dv: P[id].dv || 0, sk, need: b === 'hd' ? WCO_J.hd.L[sl.t] : ldMemStd(s, k, b, top), sal: coStaffSal(jb, f, sk) * (b === 'hd' ? LD.hd.wc : 1) }); }
   }
-  for (const [x, id] of wcoXIds(s, k, c)) { if (x === 'xt' && O.some(o => o.id === id)) continue; /* v402: 트레이닝 매니저는 위 트레이닝 팀에서 */ const sk = x === 'xt' ? cuWMgV(s, id, sl.kd) : wcoLv(s, id, WCO_J[x].k), job = WCO_J[x].job; O.push({ id, b: x, x: 1, top: x === 'xe' && c.xel === id, /* v405: 편집팀장 */ dv: 0, sk, need: coStaffLE(sl.t, job), sal: coStaffSal(job, f, sk) }); }
+  for (const [x, id] of wcoXIds(s, k, c)) { if (x === 'xt' && O.some(o => o.id === id) || milOn(s, id) /* v461 */) continue; /* v402: 트레이닝 매니저는 위 트레이닝 팀에서 */ const sk = x === 'xt' ? cuWMgV(s, id, sl.kd) : wcoLv(s, id, WCO_J[x].k), job = WCO_J[x].job; O.push({ id, b: x, x: 1, top: x === 'xe' && c.xel === id, /* v405: 편집팀장 */ dv: 0, sk, need: coStaffLE(sl.t, job), sal: coStaffSal(job, f, sk) }); }
   return O;
 }
 // 바로 윗사람: 번호 · 'me' 플레이어 · null (대표 자리가 빔)
@@ -186,6 +186,13 @@ function rvWOut(s, k, e, y) {
   if (e.x) { const A = c[e.b], i = A ? A.indexOf(e.id) : -1; if (i >= 0) { wcoOut(s, k, A, i, y, 'gone'); c[e.b] = A.filter(Boolean); if (!c[e.b].length) delete c[e.b]; } return; }
   if (ldLeave(s, e.id, k, e.b, y, 'gone') && e.b === 'tr') ldTrFill(s, k, tk);
 }
+// 팀장 자리 (g)를 내놓고 팀원으로 (rvWDown · v461 mil.js milDown)
+function ldStep(s, k, b, g, id) {
+  const c = s.w.C[k], r = s.w.P[id];
+  if (g !== b) { delete c[g]; ldTitle(s, k, b, id, false); } else if (b === 'tr') c.trl = null;
+  else if (b === 'al') { const A = c.anr; A[0] = null; let i = A.findIndex((z, j) => j && !z); if (i < 0) i = Math.max(1, A.length); warSit(s, k, i, r, r.ps[0]); ldTitle(s, k, b, id, false); }
+  else { c[b] = null; (c[WCO_TX[b]] = c[WCO_TX[b]] || []).push(id); }
+}
 function rvWDown(s, k, e, y) {
   const c = s.w.C[k], b = e.b, id = e.id, r = s.w.P[id]; if (b === 'hd') { rvWOut(s, k, e, y); return; }
   if (b === 'xe') { if (edWIds(s, k).some(z => z !== id && !rvWNo(s, s.w.P[z]))) { ldLeft(s, k, 'xe', id, 'down'); c.xel = null; r.rv = Object.assign(r.rv || {}, { n: y + 2, g: null }); edLead(s, k); } else r.rv.c = 1; return; } // v405: 편집팀장
@@ -193,9 +200,7 @@ function rvWDown(s, k, e, y) {
   //   팀에 이어받을 사람이 없으면 (혼자인 팀 · 남은 사람이 플레이어뿐) 내려오는 대신 정리해고 대상으로 (내 회사와 같게 — rvCoSet)
   if (!ldTeam(s, k, g).some(z => z !== id && !rvWNo(s, s.w.P[z]))) { r.rv.c = 1; return; }
   ldLeft(s, k, g, id, 'down');
-  if (g !== b) { delete c[g]; ldTitle(s, k, b, id, false); } else if (b === 'tr') c.trl = null;
-  else if (b === 'al') { const A = c.anr; A[0] = null; let i = A.findIndex((z, j) => j && !z); if (i < 0) i = Math.max(1, A.length); warSit(s, k, i, r, r.ps[0]); ldTitle(s, k, b, id, false); }
-  else { c[b] = null; (c[WCO_TX[b]] = c[WCO_TX[b]] || []).push(id); }
+  ldStep(s, k, b, g, id);
   r.rv = Object.assign(r.rv || {}, { n: y + 2, g: null });
 }
 // 처음 세계 · 하던 저장: 직급에 맞는 점수
@@ -339,7 +344,7 @@ function rvCoList(s, t) {
   npcSeeded((s.w && s.w.id || 'x') + ':rvc:' + y, () => {
     for (const f of coFields(t)) {
       const C = coCeo(t, f), T = coGrpTier(t, f), tp = coTight(t, f), H = {}, J = {};
-      for (const x of coStaff(s, null, f)) {
+      for (const x of coStaff(s, null, f).filter(x => !milOn(s, x.id, x)) /* v461 */) {
         const c = x.co, job = c.job, tj = coTeamOf(job), tms = c.hdv || !CO_TEAM_ORD.includes(tj) ? null : (J[tj] = J[tj] || coTms(s, t, f, tj)), y0 = tms && tms.find(z => z.L.includes(x)), hd = y0 && y0.H, dv = c.hdv || dvOfX(t, f, x), top = !!c.hdv || !tms || hd === x || !hd;
         const need = c.hdv ? WCO_J.hd.L[T] : job === 'anr' ? coRoleVals(T, 0).lv - (top ? 12 : 23) : coStaffLE(T, job) - (top || tj === 'trainer' ? 0 : 4), sk = c.hdv ? dvHdV(x) : job === 'trainer' ? teachLv(x, c.k) : job === 'tmgr' ? cuPV(x) : job === 'edit' ? lv(x, 'edit') : job === 'prod' ? lv(x, 'compose') : coHeadLv(x);
         const [pf, tx] = rvCoPf(s, t, x), w = top ? W.wl : W.w, K = v => U.clamp(v, -2.5, 2.5), z = w[0] * K((sk - need - W.sk[top ? 1 : 0]) / W.sk[2]) + (pf == null ? 0 : w[1] * K((pf - W.pf[0]) / W.pf[1])) + RVC.no * U.normal(0, 1);
@@ -399,7 +404,7 @@ const RVK = { p: [0.06, 0.09], yr: 24, pf: 0.35, no: 24, up: [1.1, 1.25], J: { m
 function rvCoMonth(s, t) {
   if (!wOn(s)) return;
   for (const f of coFields(t)) {
-    const L = coStaff(s, null, f).filter(x => !(x.co.wr && x.co.wr.no != null && s.t - x.co.wr.no < RVK.no));
+    const L = coStaff(s, null, f).filter(x => !milOn(s, x.id, x) /* v461 */ && !(x.co.wr && x.co.wr.no != null && s.t - x.co.wr.no < RVK.no));
     for (const x of L) { const G = U.clamp(((rvC(s, x).d || 0) - RV.gr.q[0]) / (100 - RV.gr.q[0]), 0, 1); if (G > 0 && U.chance(1 - Math.pow(1 - RVK.pf * G * G * G, 1 / 12))) { rvCoAsk(s, t, f, x, null); return; } }
     if (!wcoOn(s)) continue;
     const E = L.filter(x => s.t - x.co.since >= RVK.yr && (x.co.hdv || RVK.J[x.co.job])); if (!E.length) continue;

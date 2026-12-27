@@ -100,7 +100,7 @@ function schPgT(s, sc, on, T, ld, old) {
 // ── 업계 특강의 연사 ── 활동하는 졸업생 → 제휴 회사의 대표 · 트레이닝 팀장 → 그 분야의 스태프. 모두 세계에 실제로 있는 사람
 function schGlMap(s) {
   const A = {}, K = {}; for (const id in s.w.P) {
-    const r = s.w.P[id]; if (r.st === 2 || id === s.me) continue; const al = r.hs && s.w.S[r.hs[0]] && tcAlGrad(s, r) && !r.sct; if (!al && !r.sj) continue; const q = r.tm ? npcBy(s, r.tm) : null; if (al && !(q || r.va || r.yc || r.sj || r.tk || r.ps || r.ij != null)) continue;
+    const r = s.w.P[id]; if (r.st === 2 || id === s.me || milOn(s, id, r) /* v461 */) continue; const al = r.hs && s.w.S[r.hs[0]] && tcAlGrad(s, r) && !r.sct; if (!al && !r.sj) continue; const q = r.tm ? npcBy(s, r.tm) : null; if (al && !(q || r.va || r.yc || r.sj || r.tk || r.ps || r.ij != null)) continue;
     let v = 0; if (q) v = Math.min(100, q.pop || 0); else for (const k in r.sk || {}) v = Math.max(v, r.sk[k][0]); if (al) (A[r.hs[0]] = A[r.hs[0]] || []).push([id, v]); if (r.sj && MS_J[r.sj]) { const k = MS_J[r.sj].k; (K[k] = K[k] || []).push([id, v]); }
   } return { A, K };
 }

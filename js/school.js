@@ -122,6 +122,7 @@ function schTHire(s, sc, k, y, P, init, pk) {
 }
 // 선생님 일을 끝낸다 (끝난 해 y). ret이면 은퇴한 사람이 된다. v409: role 4 교감 · 5 교장 (지난 일의 여섯째 칸 — teacher.js)
 function schTEnd(s, r, y, ret, role) {
+  if (r.ls) milSubEnd(s, r); // v461: 군 휴직 중에 학교를 떠나면 (세상을 떠났거나 그만두면) 대신 맡은 사람의 계약도 끝난다 (mil.js)
   const sc = s.w.S && s.w.S[r.sct];
   (r.th = r.th || []).push([r.scy != null ? r.scy : y, y, sc ? sc.n : '', r.sck, r.sct].concat(role ? [role] : []));
   delete r.sct; delete r.sck; delete r.scy; tcKnOut(s, r, ret);
@@ -148,7 +149,7 @@ function schTeachY(s, y, init) {
         if (!r || r.sct !== sc.id || r.sck !== k) return null;
         if (r.st === 2 || !tcPp(s, i)) { schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y); return null; }
         if (!K.includes(k) || y - r.by >= SCH.ta[1]) { schTEnd(s, r, y, true); return null; } // v356: 학과가 없어져 그만둬도 일 없는 사람 (st 1 — 예전에는 상태가 비었다)
-        L.push(r); return i;
+        if (!milOn(s, i, r)) /* v461: 휴직 */ L.push(r); return i;
       });
       //   자리는 남은 사람으로 먼저 적고, 새로 데려오는 사람은 한 명씩 바로 더한다 (켄고 검수: 다 데려온 뒤에 적어서, 채우다 멈추면 일하는 학교는 있는데 어느 자리에도 없는 선생님이 생겼다)
       if (K.includes(k)) sc.T[k] = A; else delete sc.T[k];
@@ -842,7 +843,7 @@ function schAudRN(R) { return `${Math.floor(R / 12)}년 ${R % 12 + 1}월`; }
 function schAudOn(s) {
   const y = calY(s), A = TP.age.idol, O = {};
   for (const r of s.tp.L) {
-    if (r.k !== 'idol' || r.ag || r.pw || r.m || !wLive(s, r.id) || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
+    if (r.k !== 'idol' || r.ag || r.pw || r.m || !wPick(s, r.id, r) || auIn(s, r.id) || y - r.by < A[0] || y - r.by > A[1]) continue;
     const sc = schCur(s, r, 0);
     if (sc && sc.ty === 'mus') (O[sc.id] = O[sc.id] || []).push(r);
   }
@@ -850,7 +851,7 @@ function schAudOn(s) {
 }
 // 전국 기준: 한국 아이돌 지망생 모두의 [실력, 재능, 성장성] 평균 · 표준편차 (npc.js tpView)
 function schAudZ(s) {
-  const y = calY(s), A = TP.age.idol, V = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && wLive(s, r.id) && y - r.by >= A[0] && y - r.by <= A[1]).map(r => tpView(s, r, y));
+  const y = calY(s), A = TP.age.idol, V = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.m && wPick(s, r.id, r) && y - r.by >= A[0] && y - r.by <= A[1]).map(r => tpView(s, r, y));
   const M = [0, 1, 2].map(j => V.reduce((p, v) => p + v[j], 0) / Math.max(1, V.length));
   return { M, D: [0, 1, 2].map(j => Math.sqrt(V.reduce((p, v) => p + (v[j] - M[j]) * (v[j] - M[j]), 0) / Math.max(1, V.length)) || 1) };
 }
@@ -989,7 +990,7 @@ function schAudRun(s, R, P) {
       const p = P && P[k];
       if (!p || s.army) continue;
       out[k] = [];
-      const ids = new Set(p.pick || []), ok = s.tp.L.filter(r => ids.has(r.id) && !r.ag && wLive(s, r.id) && p.f && p.f[r.id] && s.w.S[p.f[r.id]]);
+      const ids = new Set(p.pick || []), ok = s.tp.L.filter(r => ids.has(r.id) && !r.ag && wPick(s, r.id, r) && p.f && p.f[r.id] && s.w.S[p.f[r.id]]);
       for (const r of ok.slice(0, Math.max(0, coTrFree(s, M.t, M.f)))) add(r, k, s.w.S[p.f[r.id]]);
       continue;
     }
@@ -999,7 +1000,7 @@ function schAudRun(s, R, P) {
   const W = {}, wt = k => k in W ? W[k] : (W[k] = schAudW(s, k)), nm = k => schPaCoN(s, k) || '다른 회사', took = {};
   for (const id of U.shuffle(Object.keys(pick))) {
     const { r, L } = pick[id];
-    if (r.ag || r.pw || !wLive(s, r.id) || auIn(s, r.id)) continue;
+    if (r.ag || r.pw || !wPick(s, r.id, r) || auIn(s, r.id)) continue;
     let w = null;
     if (L.length === 1) { if (wt(L[0][0]).t > 1 || U.chance(SCH_CS.ac)) w = L[0]; }
     else w = U.wpick(L, z => wt(z[0]).w);
@@ -1702,7 +1703,7 @@ E({
 function schAudPk(s, d) {
   const ua = s.w && s.w.ua, p = ua && ua.r === d.r ? ua.p[d.k] : null, M = p ? schPaMeOf(s, d.k) : null;
   if (!M || !p || s.army || !schPaDirK(M)) return null;
-  const R = s.tp.L.filter(r => p.f[r.id] && !r.ag && wLive(s, r.id));
+  const R = s.tp.L.filter(r => p.f[r.id] && !r.ag && wPick(s, r.id, r));
   return R.length ? { M, p, R, free: Math.max(0, coTrFree(s, M.t, M.f)) } : null;
 }
 E({

@@ -36,7 +36,8 @@ function tcMeR(s) {
 }
 // 자리의 번호 → 기록: 플레이어의 자리면 플레이어 (군 복무 중이면 대신 맡은 사람)
 function tcR(s, id) {
-  if (!id) return null; const t = id === s.me && s.tracks && s.tracks.teacher; if (!t || !t.r || !t.r.sct) return s.w.P[id] || null;
+  if (!id) return null; const t = id === s.me && s.tracks && s.tracks.teacher;
+  if (!t || !t.r || !t.r.sct) { const r = s.w.P[id]; return r && r.ls && milOn(s, id, r) && s.w.P[r.ls[0]] || r || null; } // v461: 휴직한 선생님의 자리는 대신 맡은 사람 (mil.js milSch)
   return s.army ? t.sub && s.w.P[t.sub[0]] || null : tcMeR(s);
 }
 // 지금 학교에서 일하는 살아 있는 사람 (v439: 아는 사람도 — tckn.js tcPp. 플레이어 회사로 간 사람 등은 3월에 일이 끝난다)
@@ -49,7 +50,7 @@ function tcTe(r) { return r.te = r.te || [0, 0, 0, 0, null, 0, 0, 0, 0]; }
 // 자리를 고르는 점수 (햇수 · 가르치는 실력 · 학년 말 평가)
 function tcScore(s, r) { return Math.min(TC.sc[1], tcYrs(s, r)) * TC.sc[0] + tpTeach(r, r.sck) * TC.sc[2] + (r.te && r.te[4] != null ? r.te[4] : TC.ev[0]) * TC.sc[3] + schSmAd(r); /* v432: 관리자 연수 */ }
 // 과목 선생님들 [기록 …] (한 사람은 한 과목) — 담임 · 학과장 · 교감을 고를 때. 플레이어 · 기간제는 빼고 (플레이어는 부르는 쪽이 따로 넣는다 — 담임 tcHomes · 학과장 tcHeads · 교감 tcPosts. 여기 넣으면 교장이 되거나 묻지 않고 담임을 맡는다)
-function tcTL(s, sc) { const o = []; for (const k in sc.T) for (const i of sc.T[k]) { const r = i === s.me ? null : tcLive(s, sc, i); if (r) o.push(r); } return o; }
+function tcTL(s, sc) { const o = []; for (const k in sc.T) for (const i of sc.T[k]) { const r = i === s.me || milOn(s, i) /* v461: 휴직 */ ? null : tcLive(s, sc, i); if (r) o.push(r); } return o; }
 // 가르치는 사람 모두 [[자리의 번호, 기록] …] (플레이어 · 기간제도 — 교육 실적)
 function tcAT(s, sc) { const o = [], put = i => { const r = tcLive(s, sc, i); if (r) o.push([i, r]); }; for (const k in sc.T) sc.T[k].forEach(put); if (sc.gt) put(sc.gt[0]); return o; }
 // 그 학생 (h — 입학한 해 · 반)의 그 과목을 가르치는 선생님: 여럿이면 반을 나눠 맡는다 (학업은 세 학년의 반을 차례로, 실기는 입학한 해마다 하나씩 밀어서 — 반이 하나뿐인 학과도 돌아가며)
@@ -224,7 +225,7 @@ function tcFix(s) {
   for (const id in s.w.S) {
     const sc = s.w.S[id], H = sc.hr || {};
     for (let e = y - 2; e <= y; e++) for (let i = 0; i < (H[e] || []).length; i++) {
-      if (!H[e][i] || tcLive(s, sc, H[e][i])) continue;
+      if (!H[e][i] || tcLive(s, sc, H[e][i]) && !milOn(s, H[e][i]) /* v461: 휴직하면 담임도 */) continue;
       const on = {}, T = tcTL(s, sc); for (let q = y - 2; q <= y; q++) for (const x of H[q] || []) if (x) on[x] = (on[x] || 0) + 1;
       const r = npcSeeded(`${s.w.id}:tcf:${id}:${e}:${i}:${s.t}`, () => tcHrPick(s, sc, T, null, on, new Set(Object.values(sc.dh || {}).map(z => z[0]))));
       H[e][i] = r ? r.id : null; SCH_LM.delete(s.w);
@@ -406,7 +407,7 @@ function tcKs() { if (!TCL_KS) { const o = new Set(); for (const t in SCH_TY) fo
 
 // ── 세계 사람 ──
 // 지금 하는 일이 없는 사람 (학원 강사는 된다 — 학교가 데려올 때와 같게)
-function tcFree(s, r) { return r.st !== 2 && r.st !== 4 && !r.tm && !r.ag && !r.sct && !r.sj && !r.va && !r.yc && !r.ps && !r.m && !!r.sk && !!r.tl && tcPp(s, r.id); }
+function tcFree(s, r) { return r.st !== 2 && r.st !== 4 && !r.tm && !r.ag && !r.sct && !r.sj && !r.va && !r.yc && !r.ps && !r.m && !!r.sk && !!r.tl && tcPp(s, r.id) && !milOn(s, r.id, r) /* v461 */; }
 function tcV(r, k) { const v = r.sk[teachSk(k)]; return v ? v[0] : 0; }
 // 그 교과의 업계 경력 (햇수 — 끝난 지 오래된 활동은 분야만 남아 있다, npc.js wArc. 업계 활동 · 트레이너 · 학원 강사 · 스태프 · 회사 직원. 학교에서 가르친 햇수는 아니다)
 function tcInd(s, r, g) {
@@ -470,6 +471,7 @@ function tcLicY(s, y) {
     for (const id in w.P) {
       const r = w.P[id], c = r.lc, a = y - r.by;
       if (c) {
+        if (r.st !== 2 && !r.sct && milOn(s, id, r)) { c[2]++; continue; } // v461: 군 복무 중에는 교직 과정도 임용 준비도 멈춘다 (한 해 늦게)
         if (r.st === 2 || r.st === 4 || r.sct || a > SCH.th || c[0] === 4 && y - c[2] > TCL.wt) { delete r.lc; continue; }
         if (!tcPp(s, id)) continue;
         if (!tcFree(s, r)) { if (c[0] !== 4) delete r.lc; continue; }
@@ -478,7 +480,7 @@ function tcLicY(s, y) {
         continue;
       }
       if (!tcFree(s, r)) continue;
-      if (schCrOf(r.hs) === 'uni' && y - r.hs[2] === 4) A.push(r);
+      if (schCrOf(r.hs) === 'uni' && y - r.hs[2] === 4 + milMar(s, id, r, y) /* v461: 복무로 지나간 3월만큼 늦게 */) A.push(r);
       else if (a >= TCL.ga[0] && a <= TCL.ga[1]) { const want = r.wj === 'sc' ? 1 : r.wj ? 0 : r.ij != null ? TCL.gw[0] : r.st === 3 ? (wTeach(s, r, y) ? TCL.gw[1] : 0) : TCL.gw[2]; if (want && U.chance(want)) G.push(r); }
     }
     tcUniPick(s, A, tcSeats(s, y), y + 3);

@@ -104,7 +104,7 @@ function auName(s, k) { const A = s.aud, K = A.nk = A.nk || {}, L = AU_NM[k], lo
 function auElig(s, ag, k) {
   const y = calY(s), o = [];
   if (ag === 'co') { const t = coT(s), q = coSquad(t, 'idol'); for (const x of coTrainees(s, 'idol', 'music')) if (y - x.by >= AU.a && s.t - x.co.since >= AU.m0 && !(q && q.ids.includes(x.id))) o.push([x.id, auPV(x, 'co', 'co', x.co)]); return o; }
-  for (const r of s.tp.L) if (r.ag === ag && r.k === 'idol' && y - r.by >= AU.a && s.t - r.am >= AU.m0 && tpRetOk(s, r)) o.push([r.id, auRV(s, r)]);
+  for (const r of s.tp.L) if (r.ag === ag && r.k === 'idol' && y - r.by >= AU.a && s.t - r.am >= AU.m0 && wPick(s, r.id, r)) o.push([r.id, auRV(s, r)]);
   const i = (s.tracks || {}).idol; if (!i || i.st !== 'trainee' || i.ag !== ag || i.kind === 'band') return o;
   for (const x of people(s, x => x.rel === '동기' && x.trainee === ag && !x.part)) if (y - x.by >= AU.a && (x.tam == null ? i.months : s.t - x.tam) >= AU.m0 && !o.some(z => z[0] === x.id)) o.push([x.id, auPV(x, 'ma', ag, x)]);
   if (auMeOK(s, i) && !(k === 'big' && i.kind === 'solo')) o.push(['me', auQ(s, 'me')]); return o; // 솔로 연습생은 새 그룹을 뽑는 방송에 나가지 않는다
@@ -176,10 +176,10 @@ function auFeb(s, c, late) {
 let AU_F = null;
 function auFree(s) {
   const c = auC(s); if (AU_F && AU_F.c === c && AU_F.t === s.t) return AU_F.L;
-  const I = new Map((c.fr || (c.fr = auFreeIds(s))).map((id, i) => [id, i])), L = s.tp.L.filter(r => I.has(r.id) && !r.ag && wLive(s, r.id)).sort((a, b) => I.get(a.id) - I.get(b.id)).map(r => [r, auBase(auRV(s, r), 'con')]); AU_F = { c, t: s.t, L }; return L;
+  const I = new Map((c.fr || (c.fr = auFreeIds(s))).map((id, i) => [id, i])), L = s.tp.L.filter(r => I.has(r.id) && !r.ag && wPick(s, r.id, r)).sort((a, b) => I.get(a.id) - I.get(b.id)).map(r => [r, auBase(auRV(s, r), 'con')]); AU_F = { c, t: s.t, L }; return L;
 }
 function auFreeIds(s) {
-  const y = calY(s), B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !r.m && wLive(s, r.id) && y - r.by >= AU.a && y - r.by <= TP.age.idol[1]);
+  const y = calY(s), B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !r.m && wPick(s, r.id, r) && y - r.by >= AU.a && y - r.by <= TP.age.idol[1]);
   return B.map(r => { const v = auBase(auRV(s, r), 'con'), u = ((econSeed(`${s.w.id}:auf${y}:${r.id}`) >>> 0) + 1) / 4294967298; return [r.id, Math.log(u) / Math.exp((v - 40) / 5)]; }).sort((a, b) => b[1] - a[1]).slice(0, AU.con.ap).map(x => x[0]);
 }
 function auPhi(z) { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }

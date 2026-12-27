@@ -123,7 +123,7 @@ function ldDvNm(k, dv) { return ldDvN(k) >= 2 && dv ? `제${dv}본부` : ''; }
 function ldMeHd(s, k) { return LD_ALL.find(kind => ldAt(s, kind, k) && s.tracks[kind].hd) || null; }
 function ldMeSlot(s, k, b) { if (b === 'hd') { const kind = ldMeHd(s, k); return kind ? s.tracks[kind].hd : null; } const kind = ldGk(s, k, b); return kind && ldAt(s, kind, k) && ldIsLead(s, kind) ? b : null; }
 // 그 팀 사람 모두 (팀장까지)
-function ldMem(s, k, b) { const c = s.w.C[k]; return !c ? [] : (b === 'al' ? c.anr || [] : b === 'tr' ? ldTrs(s, k).concat(cuWIds(s, k)) /* v402: 트레이닝 매니저도 트레이닝 팀 */ : [c[b]].concat(c[WCO_TX[b]] || [])).filter(id => id && wcoAlive(s, id)); }
+function ldMem(s, k, b) { const c = s.w.C[k]; return !c ? [] : (b === 'al' ? c.anr || [] : b === 'tr' ? ldTrs(s, k).concat(cuWIds(s, k)) /* v402: 트레이닝 매니저도 트레이닝 팀 */ : [c[b]].concat(c[WCO_TX[b]] || [])).filter(id => id && wcoAlive(s, id) && !milOn(s, id)); } // v461: 휴직한 사람은 팀장 후보 · 평가 · 그만두기에 들지 않는다
 function ldTops(s, k, b) { return ldSlots(k, b).map(g => ldTop(s, k, g)).filter(Boolean); }
 // 그 칸의 본부: 앉은 사람의 본부 · 비었으면 그 팀 팀장이 없는 본부 (칸 차례대로)
 function ldDvOf(s, k, g) {
@@ -191,7 +191,7 @@ function ldSeats(k, sl) {
   const O = []; for (const b of L) if (LD_DV.includes(b)) O.push(...ldSlots(k, b)); else O.push(b); return O;
 }
 function ldTop(s, k, g) { const c = s.w.C[k]; return !c ? null : g === 'al' ? (c.anr || [])[0] || null : g === 'tr' ? c.trl || null : c[g] || null; }
-function ldTrs(s, k) { const id = k.slice(3), M = s.tp && s.tp.at && s.tp.at[id], o = []; if (M) for (const tk of Object.keys(M)) for (const i of tpTrIds(M, tk)) { const r = s.w.P[i]; if (r && r.ag === id && r.tk === tk && r.st !== 2 && tpTrOk(s, r)) o.push(i); } return o; }
+function ldTrs(s, k) { const id = k.slice(3), M = s.tp && s.tp.at && s.tp.at[id], o = []; if (M) for (const tk of Object.keys(M)) for (const i of tpTrIds(M, tk)) { const r = s.w.P[i]; if (r && r.ag === id && r.tk === tk && r.st !== 2 && tpTrOk(s, r) && !milOn(s, i, r)) o.push(i); } return o; }
 function ldTeam(s, k, g) { const b = ldB(g), T = ldTops(s, k, b); return ldMem(s, k, b).filter(id => !T.includes(id)); }
 function ldSk(s, id, g) { const r = s.w.P[id], b = ldB(g); return !r ? 0 : b === 'al' ? warLv(s, id) : b === 'tr' ? cuIsM(r) ? cuWMgV(s, id, (wcoSlot(r.ps[4]) || {}).kd) : tpTeach(r, r.tk) : wcoLv(s, id, WCO_J[b].k); }
 function ldYrs(s, id, g) { const r = s.w.P[id], y = r && (ldB(g) === 'tr' && !cuIsM(r) ? r.ty : r.ps && r.ps[0]); return y == null ? 0 : calY(s) - y; }
@@ -775,6 +775,7 @@ function ldLvTxt(s, kind, L, ask) {
   if (L.how === 'up') return `${josa(w, '이가')} 본부장으로 승진했다.`;
   if (L.how === 'scout' && to) return `${josa(w, '이가')} 「${to.n}」 ${josa(to.j, '으로')} 자리를 옮긴다.${say}`;
   if (L.how === 'spin') return `${josa(w, '이가')} 회사를 나가 ${to ? `「${to.n}」${jo(to.n, '을를')}` : '새 회사를'} 세웠다.${say}`;
+  if (L.how === 'mil') return `${josa(w, '이가')} 입대하면서 자리를 내놓았다.`; // v461
   if (L.how === 'down') return `${josa(w, '이가')} 자리에서 내려왔다.`; // v400: 두 해 이어 '매우 낮음'
   return L.how === 'die' ? `${josa(w, '이가')} 세상을 떠났다.` : L.how === 'old' ? `${josa(w, '이가')} 은퇴했다.` : `${josa(w, '이가')} 회사를 나갔다.`;
 }
@@ -1045,7 +1046,7 @@ function ldHireAsk(s, k, g, tk, P) {
   const v = r => tk === 'mgr' ? cuMgV(sl.kd, z => r.sk[z] ? r.sk[z][0] : 0) : g === 'tr' ? tpTeach(r, tk) : g === 'al' ? r.sk[WCO_J.am.k][0] : r.sk[WCO_J[g].k][0], best = C.reduce((a, r) => v(r) > v(a) ? r : a), yg = C.filter(r => r !== best).reduce((a, r) => !a || r.by > a.by ? r : a, null), L = [best, yg], M = C.filter(r => !L.includes(r)); if (M.length) L.push(U.pick(M));
   s.cd.hd_hire = s.t + LR.h; queueEv(s, 'hd_hire', 0, { kind, k, g, tk: tk || null, ids: L.map(r => r.id) }, true); return true;
 }
-function ldHireOk(s, d, id) { const r = s.w.P[id], y = calY(s), J = d.tk === 'mgr' ? WCO_J.xt : d.g === 'tr' ? null : WCO_J[d.g === 'al' ? 'am' : d.g]; return !!r && wLive(s, id) && !r.ps && !r.ag && !r.tm && !r.sct && r.ij == null && !r.va && !r.yc && r.st !== 2 && r.st !== 4 && (!r.sj || !!J && J.ms.includes(r.sj)) && wcoNrOk(s.w.C[d.k], r, y); }
+function ldHireOk(s, d, id) { const r = s.w.P[id], y = calY(s), J = d.tk === 'mgr' ? WCO_J.xt : d.g === 'tr' ? null : WCO_J[d.g === 'al' ? 'am' : d.g]; return !!r && wPick(s, id) && !r.ps && !r.ag && !r.tm && !r.sct && r.ij == null && !r.va && !r.yc && r.st !== 2 && r.st !== 4 && (!r.sj || !!J && J.ms.includes(r.sj)) && wcoNrOk(s.w.C[d.k], r, y); }
 function ldHireDo(s, d, id) {
   const r = s.w.P[id], y = calY(s), sl = wcoSlot(d.k), c = s.w.C[d.k], t = s.tracks[d.kind];
   if (d.tk === 'mgr') { if (r.sj) msEnd(s, r, y); wcoSitXJ(s, d.k, 'xt', r, y); }
@@ -1208,7 +1209,7 @@ function dvHireOff(s, d, id) { coClean(s, d.ids, id ? [id] : []); for (const k i
 // 전문 CEO가 빈 본부장 자리를 본다 (company.js ceoManage): 우리 직원 가운데 오래 일하고 사업 실력이 되는 사람 (그 팀에 다른 사람이 있을 때만), 없으면 뽑는다. 창을 열었으면 true
 function dvCeo(s, t, f, can) {
   const F = dvF(t, f), d = F && F.dvs.find(z => !dvHd(s, t, f, z.id)); if (!d) return false;
-  const L = WCO_J.hd.L[coGrpTier(t, f)] - DV.gap, x = coStaff(s, null, f).filter(z => !z.co.hdv && CO_TEAM_ORD.includes(coTeamOf(z.co.job)) && s.t - z.co.since >= DV.in && lv(z, 'biz') >= L && coStaff(s, z.co.job, f).filter(q => z.co.job !== 'trainer' || q.co.k === z.co.k).length > 1).sort((a, b) => dvHdV(b) - dvHdV(a))[0];
+  const L = WCO_J.hd.L[coGrpTier(t, f)] - DV.gap, x = coStaff(s, null, f).filter(z => !z.co.hdv && !milOn(s, z.id, z) /* v461 */ && CO_TEAM_ORD.includes(coTeamOf(z.co.job)) && s.t - z.co.since >= DV.in && lv(z, 'biz') >= L && coStaff(s, z.co.job, f).filter(q => z.co.job !== 'trainer' || q.co.k === z.co.k).length > 1).sort((a, b) => dvHdV(b) - dvHdV(a))[0];
   if (x) { dvHdSet(s, t, f, d, x); addLog(s, `「${coFName(t, f)}」 CEO가 ${josa(x.name, '을를')} ${d.n} 본부장으로 올렸다.`, 'career'); return false; }
   if (sfMeQ(s, f, 'hd:' + d.id)) return false; if (can && sfCeoAsk(s, t, f, 'hd:' + d.id, c => coM(t, f) >= c)) return true; // v406
   return can && !dvHireWhy(s, t, f) && ceoOpen(s, 'co_dv_hire', { f, id: d.id });
@@ -1261,7 +1262,7 @@ function dvTab(s, t, f) {
   const F = dvF(t, f), ro = !!coCeo(t, f) || !!s.army, D = F ? F.dvs : [], L0 = [['', '본부 없음']].concat(D.map(d => [d.id, d.n]));
   const G = coGroupsF(t, f).filter(g => !g.proj).map(g => ({ k: g.id, n: g.name, h: g.debuted ? `${g.kind === 'vt' ? '구독자' : '팬'} ${fmtFans(g.kind === 'vt' ? coVSubs(s, g) : coGFans(g))}` : '데뷔 준비 중' })).concat(f === 'label' && typeof bandLb === 'function' && bandLb(s) && s.tracks.band.b ? [{ k: 'me:band', n: s.tracks.band.b.name, h: `팬 ${fmtFans(s.tracks.band.b.f || 0)}` }] : [], f === 'mcn' ? coCrs(s).slice().sort((a, b) => b.yt.subs - a.yt.subs).map(x => ({ k: 'cr:' + x.id, n: x.yt.ch, h: `${x.yt.cat} · 구독자 ${fmtFans(x.yt.subs)}`, emo: '📺' })) : []); // v397: 크리에이터도 본부에 넣는다
   const R = DV_TM.flatMap(j => coTmRooms(t, f, j).map(x => ({ x, j, y: coTmPlan(s, t, f, j).T.find(z => z.rid === x.id) })));
-  const C = coStaff(s, null, f).filter(x => CO_TEAM_ORD.includes(x.co.job)).sort((a, b) => dvHdV(b) - dvHdV(a)), mk = a => { const r = { ok: !ro, btn: a.btn, run: a.run }; if (a.confirm) r.confirm = a.confirm; return r; };
+  const C = coStaff(s, null, f).filter(x => CO_TEAM_ORD.includes(x.co.job) && !milOn(s, x.id, x) /* v461 */).sort((a, b) => dvHdV(b) - dvHdV(a)), mk = a => { const r = { ok: !ro, btn: a.btn, run: a.run }; if (a.confirm) r.confirm = a.confirm; return r; };
   const gr = (g, d) => actRow({ emo: g.emo || '🎤', t: g.n, h: g.h, opts: F ? [{ sel: 'codvg', id: `${f}|${g.k}`, L: L0, cur: d, ok: !ro }] : [] });
   const rr = (r, d) => { const y = r.y || { L: [] }; return actRow({ emo: CO_JOB_IC[r.j] || '🏋️', t: coTmN(t, f, r.j, r.x.id), h: `${y.H ? `팀장 ${y.H.name} · ` : ''}${y.L.length}명${coTmOver(r.j, y) ? ` · ${CO_OV_W}` : ''}`, opts: F ? [{ sel: 'codvr', id: `${f}|${r.x.id}`, L: L0, cur: d, ok: !ro }] : [] }); };
   const box = (k, n, sub, body) => { const o = UI.openGroups[k] !== false; return `<div class="sr-tm${o ? '' : ' shut'}"><div class="sr-tm-h tog" data-grp="${k}">${o ? '▾' : '▸'} ${U.esc(n)} <span class="n">${sub}</span></div>${o ? body : ''}</div>`; };

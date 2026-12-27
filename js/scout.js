@@ -137,7 +137,10 @@ function rcJobs(s, r) {
   return O.sort((a, b) => !!a.why - !!b.why || b.d - a.d).slice(0, RC_.jobs);
 }
 // 이 사람(팀)을 데려올 길 { way, f, why 지금은 못 하는 까닭, pre 약속만 하는 해 } — 없으면 null
-function rcWay(s, k, id) {
+function rcWay(s, k, id) { // v461: 군 복무 중이면 길은 보이되 지금은 못 데려온다
+  const w = rcWay0(s, k, id), n = w && !w.why && w.n && npcBy(s, w.n); if (w && !w.why && (n ? n.ml : k === 'p' && milOn(s, id))) w.why = '군 복무 중'; return w;
+}
+function rcWay0(s, k, id) {
   if (!wOn(s) || !coOn(s)) return null; const t = coT(s), y = calY(s), n = k === 'n' ? npcBy(s, id) : srActOf(s, id);
   if (n) {
     if (k === 'p' && n.f !== 'solo' || !['band', 'solo'].includes(n.f) || n.mk || n.me0 || !rcOwn(s, 'label')) return null; const co = n.ag === '소속 없음' ? null : wcoKeyOf(n.ag); if (n.ag !== '소속 없음' && (!co || n.ce == null || wcoMine(s, co))) return null;

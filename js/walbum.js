@@ -76,7 +76,7 @@ function waNewC(s) {
   if (!WA_FC || WA_FC.w !== s.w || WA_FC.t !== s.t) {
     msFC(s);
     const y = calY(s);
-    WA_FC = { w: s.w, t: s.t, L: MS_FC.L.filter(r => wLive(s, r.id) && (r.st === 1 || r.st === 3) && r.sk && r.sk.compose && r.sk.compose[0] >= 18 && r.sk.compose[0] <= 44 && y - r.by >= 18 && y - r.by <= 60) };
+    WA_FC = { w: s.w, t: s.t, L: MS_FC.L.filter(r => wPick(s, r.id, r) && (r.st === 1 || r.st === 3) && r.sk && r.sk.compose && r.sk.compose[0] >= 18 && r.sk.compose[0] <= 44 && y - r.by >= 18 && y - r.by <= 60) };
   }
   return WA_FC.L;
 }
@@ -391,7 +391,7 @@ function waMonth(s, n) {
 // 만들던 앨범을 접는다 (회사를 옮김 · 독립 · 오래 쉼). 아직 내지 않은 제작비는 나가지 않는다
 function waDrop(s, n, d) { const A = n.alb; if (!A) return; delete n.alb; n.anx = s.t + (d || 1); }
 // 팀이 쉬는 달: 만들던 앨범이 한 달 밀린다
-function waHold(s, n) { const A = n.alb; if (!A) return; A.rel++; if (!A.sg) A.at++; A.dl = (A.dl || 0) + 1; if (A.dl >= WAL.hold) waDrop(s, n, 1); }
+function waHold(s, n, ml) { const A = n.alb; if (!A) return; A.rel++; if (!A.sg) A.at++; if (ml) return; /* v461: 군 복무 — 앨범은 접지 않고 전역한 뒤로 */ A.dl = (A.dl || 0) + 1; if (A.dl >= WAL.hold) waDrop(s, n, 1); }
 // 멤버가 빠졌다: 연습 · 녹음 중이면 한두 달 밀린다
 function waMemOut(s, n) { const A = n.alb; if (!A || !A.sg) return; const S = albSz(A.sz).st; if (A.rel - s.t <= S[1] + S[2]) { const k = U.int(1, 2); A.rel += k; A.dl = (A.dl || 0) + k; } }
 // ── ⑤ 차트 (market.js mktMonth): 지난달 네 주의 순위를 앨범 기록에 적고, 발매 8주까지의 음원 몫은 만든 회사로 (타이틀 · 수록곡 모두 — 내 회사 coChartMonth와 같게. 팀이 그 회사에 있는 동안만)

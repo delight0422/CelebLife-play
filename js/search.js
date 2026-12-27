@@ -63,7 +63,10 @@ function srFind(s, q) {
   return { P, N };
 }
 // 지금 하는 일 (한 줄)
-function srNow(s, x, L) {
+function srNow(s, x, L) { // v461: 군 복무 중이면 맨 앞에
+  const id = x ? x.id : L && L.r.id, m = id && (!x || x.alive !== false) ? milTxt(s, id, L && L.r) : ''; if (!m) return srNow0(s, x, L); const w = srNow0(s, x && x.mj != null ? Object.assign(Object.create(x), { job: x.mj }) : x, L); return w && !/^(학생|대학생)?$/.test(w) ? `${m} · ${w}` : m;
+}
+function srNow0(s, x, L) {
   if (x && x.id === s.me && x.alive !== false) return CAREER_IDS.filter(j => trackOn(s, j)).map(j => jobName(j)).join(' · '); // v383: 플레이어 (회사 카드의 A&R 팀에서 누르면 — 사람 기록의 직업은 태어날 때 그대로다)
   if (x) { const w = x.alive !== false && wOn(s) && schOn(s) ? s.w.P[x.id] : null; return x.alive === false ? '세상을 떠남' : w && w.sct && s.w.S[w.sct] && tcLive(s, s.w.S[w.sct], w.id) ? tcNow(s, w) : [x.job, w && w.lc ? tcLcTxt(w) : ''].filter(Boolean).join(' · '); } // v439: 학교에서 일하는 아는 사람 · 교직 과정
   const r = L.r, o = [];
@@ -338,7 +341,7 @@ function msCrSub(s, b) { const L = srRec(s, b[0]), r = L && L.r; if (r && r.sj) 
 function srNHTML(s, id) {
   const n = npcOn(s) ? s.npc.L.find(z => z.id === id) : null;
   if (!n) return `<p class="empty">지금 업계 목록에 없어요.</p>`;
-  const F = NPC_F[n.f], pid = F.team ? null : (n.pi || []).find(q => srHas(s, q)) || null, co = ['소속', n.ag ? '' : '소속 없음'], R = [F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], co, ['시기', NPC_PH[n.ph] || '-'], ['인기', srPop(n.pop || 0)]];
+  const F = NPC_F[n.f], pid = F.team ? null : (n.pi || []).find(q => srHas(s, q)) || null, co = ['소속', n.ag ? '' : '소속 없음'], R = [F.team ? ['결성', `${n.by}년`] : ['나이', `${calY(s) - n.by}세`], co, ['시기', npcPhN(n) || '-'], ['인기', srPop(n.pop || 0)]];
   if (n.ag) co.btn = (srCoLk(s, wcoKeyOf(n.ag)) || U.esc(n.ag)) + U.esc(typeof wcoCoTag === 'function' ? wcoCoTag(s, n.ag) : '');
   if (n.kn || n.fol) R.push(['성격', NPC_PS[n.ps] || '-'], ['사이', npcRelWord(n)]); // v449: 인간관계 창의 업계 인물 탭에서 옮김
   //   v330: 가수 · 팀의 기록 (대표곡 · 차트 1위 · 음악방송 1위 · 수상 — market.js mktNRows)
@@ -377,7 +380,7 @@ function srByHTML(s, n) {
 // 이름을 비운 '업계 인물' 칩: 아는 업계 인물 (n.kn · n.fol)을 분야마다 — 고른 직업과 관련 있는 분야가 먼저 (ui.js pplNpcFs)
 function srKnRow(s, n) {
   const t = n.rk ? npcRelWord(n) : n.fol ? '관심' : '';
-  return `<button type="button" class="pbn" data-srn="${U.esc(n.id)}">${srNFace(s, n)}<span class="pbn-b"><b>${U.esc(n.n)}</b><span class="pbn-s">${U.esc([NPC_PH[n.ph], srPop(n.pop || 0), n.ag || '소속 없음'].filter(Boolean).join(' · '))}</span></span>${t ? `<span class="rl-t${n.rk === 'rival' ? '' : ' far'}">${t}</span>` : ''}</button>`;
+  return `<button type="button" class="pbn" data-srn="${U.esc(n.id)}">${srNFace(s, n)}<span class="pbn-b"><b>${U.esc(n.n)}</b><span class="pbn-s">${U.esc([npcPhN(n), srPop(n.pop || 0), n.ag || '소속 없음'].filter(Boolean).join(' · '))}</span></span>${t ? `<span class="rl-t${n.rk === 'rival' ? '' : ' far'}">${t}</span>` : ''}</button>`;
 }
 function srKnHTML(s) {
   const K = npcList(s).filter(n => n.kn || n.fol), rel = pplNpcFs(s, g2Role(s));

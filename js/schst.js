@@ -148,6 +148,6 @@ document.addEventListener('click', e => { const t = e.target && e.target.closest
 function tcHqIn(s, y, mv, lv) {
   for (const sc of Object.values(s.w.S)) {
     const Q = sc.hq; if (!Q) continue; delete sc.hq; if (Q[0] !== y) continue; TC_IVY.add(sc.id); // 권유는 한 해 한 번 (2월에 이미 했다)
-    for (const [k, id, g] of Q[1]) { const r = s.w.P[id], n = schTN(sc, k), A = sc.T[k] = sc.T[k] || [], f = r && r.sct && s.w.S[r.sct]; let i = A.findIndex(x => !x); if (i < 0) i = A.length; if (!r || A.filter(Boolean).length >= n || tcOfFull(sc) || r.st === 2 || !tcPp(s, id) || y - r.by > SCH.th || (f ? f === sc || !(f.T[r.sck] || []).includes(id) : !tcFree(s, r))) continue; if (f) { if (g) mv[g - 1]++; lv[f.id] = (lv[f.id] || 0) + 1; tcMvOut(s, r, y); } A[i] = schTHire(s, sc, k, y, { [k]: [r] }, false, r).id; }
+    for (const [k, id, g] of Q[1]) { const r = s.w.P[id], n = schTN(sc, k), A = sc.T[k] = sc.T[k] || [], f = r && r.sct && s.w.S[r.sct]; let i = A.findIndex(x => !x); if (i < 0) i = A.length; if (!r || A.filter(Boolean).length >= n || tcOfFull(sc) || r.st === 2 || !tcPp(s, id) || milOn(s, id, r) /* v461 */ || y - r.by > SCH.th || (f ? f === sc || !(f.T[r.sck] || []).includes(id) : !tcFree(s, r))) continue; if (f) { if (g) mv[g - 1]++; lv[f.id] = (lv[f.id] || 0) + 1; tcMvOut(s, r, y); } A[i] = schTHire(s, sc, k, y, { [k]: [r] }, false, r).id; }
   }
 }

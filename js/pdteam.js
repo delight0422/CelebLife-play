@@ -19,7 +19,7 @@ const PDX = {
 };
 function pdOn(s) { return !!PDX.on && wcoOn(s); }
 // 그 세계 회사의 사내 프로듀서들 (살아 있는 사람)
-function pdWIds(s, k) { const c = s.w.C[k]; return (c && c.xp || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id); }); }
+function pdWIds(s, k) { const c = s.w.C[k]; return (c && c.xp || []).filter(id => { const r = id && s.w.P[id]; return r && r.ps && r.ps[4] === k && wcoAlive(s, id) && !milOn(s, id, r); /* v461 */ }); }
 // 플레이어가 그 회사의 사내 프로듀서인가 (복무 중이면 아니다)
 function pdMe(s, k) { const t = s.tracks && s.tracks.producer; return t && t.st === 'active' && t.mode === 'in' && !s.army && 'ag:' + t.ag === k && !wcoMine(s, k) ? t : null; }
 // 필요한 사람 수: 가수 두 팀에 한 명, 크기마다 한도
