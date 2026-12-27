@@ -1901,13 +1901,7 @@ const SCH_PA_ME = { music: 'mus', video: 'brd', anime: 'ani' };
 // 내가 세운 회사 (본사 · 자회사)의 번호: 처음 읽을 때 준다. 다시 쓰지 않는다 (정리하고 다시 차리면 새 번호 — 옛 회사의 제휴 · 영입 기록이 넘어오지 않게)
 //   번호는 세계에 센다 (s.w.meCoN — 자녀로 이어 해도 세계가 이어지니 부모 회사 번호와 겹치지 않게. 조언자)
 function coMeId(s, t, f) { const F = t && t.f && t.f[f]; if (!F) return 0; if (!F.meId) { const W = s.w || s; F.meId = W.meCoN = (W.meCoN || 0) + 1; } return F.meId; }
-// 자녀로 이어 할 때 (family.js continueAs): 부모가 세운 회사는 세계로 넘어가지 않고 사라지니 그 제휴도 문 닫음으로 끝낸다 (맡은 회사는 세계 회사라 그대로)
-function schPaHandover(s) {
-  if (!schOn(s) || !coOn(s)) return;
-  const t = coT(s);
-  if (t.hire || t.st !== 'active') return;
-  for (const f of coFields(t)) if (t.f[f].meId) schPaGone(s, 'me:' + t.f[f].meId, coFName(t, f));
-}
+// v466: 자녀로 이어 할 때는 heir.js coHandover가 새 자리 열쇠로 옮긴다 (schPaRekey. 세계에 빈자리가 없어 문을 닫을 때만 끝난다)
 // 열쇠: 내가 세운 회사 'me:번호' · 내가 대표로 맡은 세계 회사는 원래 열쇠 (본사만 — 맡은 회사는 자회사를 세우지 못한다)
 function schMeKey(s, t, f) {
   if (!t || !t.f || !t.f[f]) return null;

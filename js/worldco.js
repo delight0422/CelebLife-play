@@ -1159,8 +1159,8 @@ function wcoGive(s, t) {
   for (const [seat, job] of WCO_SJ) {
     if (!wcoSeatsOf(sl).includes(seat)) continue;
     //   v389: 세계 기록이 없던 직원도 (진짜 사람 — wReg가 만든다. 예전에는 빠져 연결만 끊겼다) · 다른 자리 (ps) · 업계 명단 (sj)에 든 사람은 빼고
-    const X = (typeof coStaff === 'function' ? coStaff(s, job) : []).sort((a, b) => lv(b, WCO_J[seat].k) - lv(a, WCO_J[seat].k)).filter(q => { if (q.alive === false) return false; const r = wReg(s, q); return !r.ps && !r.sj; });
-    if (!c[seat] && X.length) wcoSit(s, k, seat, s.w.P[X.shift().id], y);
+    const X = (typeof coStaff === 'function' ? coStaff(s, job) : []).sort((a, b) => milOn(s, a.id, a) - milOn(s, b.id, b) /* v466: 휴직한 사람은 팀장보다 뒤 */ || lv(b, WCO_J[seat].k) - lv(a, WCO_J[seat].k)).filter(q => { if (q.alive === false) return false; const r = wReg(s, q); return !r.ps && !r.sj; });
+    if (!c[seat] && X.length && !(WCO_TX[seat] && milOn(s, X[0].id, X[0]))) wcoSit(s, k, seat, s.w.P[X.shift().id], y);
     //   v388: 나머지 마케터 · 캐스팅 디렉터도 모두 팀원으로 남는다
     if (WCO_TX[seat]) { const x = WCO_TX[seat]; c[x] = (c[x] || []).filter(Boolean); for (const q of X) wcoSitX(s, k, seat, s.w.P[q.id], y); if (!c[x].length) delete c[x]; }
   }

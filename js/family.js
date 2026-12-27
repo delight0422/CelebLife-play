@@ -310,7 +310,7 @@ function continueAs(s, kidId) {
   if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)
   if (typeof hfCarry === 'function') hfCarry(s); // v407: 맡던 의뢰 · 보증 기록에서 플레이어를 뗀다 (headhunter.js)
-  if (typeof schPaHandover === 'function') schPaHandover(s); // v360: 부모가 세운 회사의 학교 제휴는 문 닫음으로
+  const nw0 = netWorth(s), coL = coHandover(s, !!(s.ended && s.ended.kind === 'handoff')); if (netWorth(s) !== nw0) ns.wealth = wealthFromMoney(netWorth(s)); /* 회사를 다 닫고 정리한 돈 */ ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone; ns.coOff = s.coOff; // v466 (heir.js): 부모가 세운 회사는 세계의 회사로 남는다 (예전에는 사라졌다)
   // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)
   if (typeof npcCarry === 'function') npcCarry(s, ns);
   heirGo(ns, kid); // v463: 다니던 학교 그대로 (heir.js)
@@ -330,6 +330,7 @@ function continueAs(s, kidId) {
   addLog(ns, handoff ? (ka > 0 ? `${old.name}의 ${kid.g === '여' ? '딸' : '아들'} ${kid.name}의 이야기가 ${ka}세부터 이어진다. (${ns.gen}대째)` : `${old.name}의 ${kid.g === '여' ? '딸' : '아들'}로 태어난 ${kid.name}의 이야기가 시작된다. (${ns.gen}대째)`) : `${josa(old.name, '이가')} 은퇴한 뒤, ${old.g === '여' ? '엄마' : '아빠'}의 뒤를 이어 ${kid.name}의 이야기가 시작된다. (${ns.gen}대째)`, 'birth');
   addLog(ns, `${kid.by}년, ${ns.place}에서 ${kid.g === '여' ? '딸' : '아들'}로 태어났다. 지금 ${ka}세.`, 'birth');
   milestone(ns, `${kid.by}년, ${old.name}의 ${kid.g === '여' ? '딸' : '아들'}로 태어났다.`);
+  coHandLog(ns, coL, old); // v466
   if (wk) addLog(ns, `🏫 지금 ${josa(wk, '으로')} 일하고 있다.`, 'career');
   const gf = gifts(kid).filter(k => k !== 'looks' && k !== 'star');
   if (gf.length) { const w = gf.map(k => TALENT_BY[k].n).join('·'); milestone(ns, `타고난 재능은 ${w}${josa(w, '이') !== w ? '이었다' : '였다'}.`); }

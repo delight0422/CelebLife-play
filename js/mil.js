@@ -78,7 +78,8 @@ function milTick(s) {
     const R = seedRnd(idSeed(`${w.id}:ml:${id}:${y}`)); if (!k) M[id] = [m, m + MIL.n]; else if (R() * 100 < MIL.k[a - MIL.a[0]]) { const t = m + Math.floor(R() * 12); M[id] = [t, t + MIL.n]; }
   }
   if (calM(s) === 0) for (const T of TS) if (T.ids.length > 1) milTeamY(s, T, m, y, Z);
-  const AI = auSet(s), one = (id, z) => { if (z.g !== '남' || z.by < lo || z.by > hi || z.st === 2 || z.alive === false) return; const p = milSp(s, id, z); if (!p) return; if (p[0] === m && AI.has(id)) M[id] = [m + 6, m + 6 + MIL.n]; /* 오디션 프로그램에 나가는 중이면 끝난 뒤에 */ else if (p[0] === m) milGo(s, id, A.get(id)); else if (p[1] === m) milBack(s, id, A.get(id)); };
+  const AI = auSet(s), one = (id, z) => { if (z.g !== '남' || z.by < lo || z.by > hi || z.st === 2 || z.alive === false) return; const p = milSp(s, id, z); if (!p) return; if (p[0] === m) milGo(s, id, A.get(id)); else if (p[1] === m) milBack(s, id, A.get(id)); };
+  for (const id of AI) { const p = id !== 'me' && milSp(s, id, milZ(s, id, Z.get(id))); if (p && p[0] === m) M[id] = [m + 6, m + 6 + MIL.n]; } // 오디션 프로그램에 나가는 중이면 끝난 뒤에 (v466: 연습생 풀에만 있는 사람도)
   for (const id in w.P) { const r = w.P[id]; if (r.ls && r.st !== 2 && !milOn(s, id, r)) milSubEnd(s, r); /* 돌아왔으면 (여러 달을 건너뛰었어도) 대신 맡은 사람의 계약은 끝 */ if (r.by >= lo && r.by <= hi && (s.people[id] || r.ps || r.tk || r.sct || r.sj || r.tm || r.yc)) one(id, r); }
   for (const id in s.people) if (!w.P[id]) one(id, s.people[id]);
   if (npcOn(s)) for (const n of s.npc.L) milAct(s, n);

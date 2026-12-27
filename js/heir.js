@@ -43,3 +43,83 @@ function heirSch(s, kid) {
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
   if (sy <= 12 && h[9] == null) { e.hs = `${sc.n} ${D.d.n}`; e.hsBonus = D.d.k.filter(k => k !== 'study'); s.done.hs_choice = 1; if (sy < 10) e.app = { ye: h[2], P: [[h[0], h[1]]], r: [h[0], h[1], h[3] || 0, 0] }; }
 }
+
+// ═══════ v466 부모가 세운 회사가 세계에 남는다 (17 자녀의 직업) ═══════
+// 사용자 (2026-12-27): "회사도 세계에 남기기". 예전에는 자녀로 이어 하면 세운 회사가 사라지고 거기 있던 사람들이 멈췄다 (내 회사와의 연결 x.co가 남아 세계의 어느 자리에도 뽑히지 않았다)
+//   분야마다 (모회사 · 자회사) 세계의 빈 회사 자리 (game.js coSlots — 예비 자리 · 문 닫은 자리)를 하나 잡아 이름 · 크기 · 세운 해 그대로 열고, 맡은 회사를 돌려주는 길 (company.js hireReturn)로 사람 · 그룹 · 돈 · 평판을 넘긴다
+//     그 길은 회사 하나 (분야 하나)를 보므로, 그 분야 것만 담은 회사 (T)를 잠깐 s.tracks.agency에 놓는다
+//   대표: 맡겨 둔 전문 CEO → 본부장 (사업이 가장 높은 사람) → 세계의 경영인 (worldco.js wcoFill). 부모가 살아 있고 하는 일이 없으면 회장 (npc.js wPosOk own)
+//   빈자리가 없으면 문을 닫는다: 그룹은 다른 회사로, 연습생은 회사 밖 지망생으로, 직원 · 크리에이터는 소속 없이
+const CO_HK = { music: 'music', mcn: 'mcn', video: 'prod', anime: 'ani', sf: 'sf' };
+function coHandSlot(s, f) {
+  const kd = CO_HK[f], q = new Set((s.w.oq || []).map(e => e[0])); if (!kd) return null;
+  const L = coSlots().filter(x => { const o = x.bust && x.o && x.o.off ? wcoSlot(x.k) : null; return o && o.kd === kd && o.mk === 'kr'; });
+  return L.find(x => !q.has(x.k)) || L[0] || null; // 새 회사가 들어오기로 한 자리는 나중에
+}
+// 자리를 연다 (game.js coOpen1과 같게 — 이름 · 크기 · 세운 해는 그대로). 돌려주는 값: 세계에서 쓰는 이름
+function coHandOpen(s, t, f, x) {
+  const F = t.f[f], y = calY(s), nt = U.clamp(F.tier || 1, 1, 3), y0 = f === coMainF(t) && t.founded ? t.founded : s.birthYear + Math.floor((s.birthMonth + (F.since != null ? F.since : s.t)) / 12);
+  const on = coSlots().filter(z => z !== x && z.o && !z.o.off), K = on.filter(z => coBustKind(z) === coBustKind(x) && (!x.o.mkt || z.o.mkt === x.o.mkt)), conOf = M => [...new Set(M.map(z => z.o.con).filter(Boolean))];
+  let nm = coFName(t, f); if (on.some(z => z.get() === nm)) nm += ` ${y0}`; // 세계에 같은 이름의 회사가 있으면
+  let cons = conOf(K.filter(z => z.o.tier === nt)); if (!cons.length) cons = conOf(K);
+  const con = x.o.kind === 'sf' ? sfConPick(on) : cons.length ? U.pick(cons) : x.o.con, pr = x.o.plan != null && CO_PLAN[nt], md = { con, tier: nt }; if (pr) md.plan = U.int(pr[0], pr[1]);
+  delete coOffMap(s)[x.k]; x.o.off = 0; (s.coNames = s.coNames || {})[x.k] = nm; (s.coMod = s.coMod || {})[x.k] = md; x.set(nm); x.o.con = con; if (pr) x.o.plan = md.plan; coTierApply(x.k, x.o, nt); coProdCo();
+  if (s.coGone) s.coGone = s.coGone.filter(n => n !== nm); if (s.w.oq) s.w.oq = s.w.oq.filter(e => e[0] !== x.k);
+  const c = s.w.C[x.k] = wcoRec(s, x.k, y, true); delete c.nw; c.y0 = y0; c.td = coFieldTd(s, t, f) || c.td; WCO_TDC = null; return nm;
+}
+// 그 분야 것만 담은 회사
+function coHandT(t, s, f, nm) {
+  const kf = x => coXF(x) === f, M = ids => (ids || []).filter(id => { const x = s.people[id]; return x && x.co && kf(x); });
+  return Object.assign({}, t, { name: nm, main: f, f: { [f]: t.f[f] }, tr: M(t.tr), groups: t.groups.filter(g => coGF(g) === f), staff: (t.staff || []).filter(id => { const x = s.people[id]; return x && x.co && coStaffF(t, x) === f; }),
+    crs: f === 'mcn' ? (t.crs || []).slice() : [], vw: f === 'video' ? t.vw || [] : [], aw: f === 'anime' ? t.aw || [] : [], squads: (t.squads || []).filter(q => M(q.ids).length), rooms: f === coMainF(t) ? t.rooms : t.f[f].rooms || {}, bld: f === coMainF(t) ? t.bld : t.f[f].own ? t.f[f].bld : null });
+}
+// 대표를 먼저 앉힌다: 전문 CEO → 본부장 가운데 사업이 가장 높은 사람. 앉은 사람
+function coHandCeo(s, T, f, k) {
+  const y = calY(s), C = coCeo(T, f), yr = m => y - Math.max(0, Math.floor((s.t - (m != null ? m : s.t)) / 12)), ok = x => { const r = x && x.alive !== false ? wReg(s, x) : null; return r && !r.ps && !r.sj && !r.tm && !r.sct ? r : null; };
+  let x = ceoP(s, C), r = ok(x), y0 = C ? yr(C.since) : y; if (C) coCeoGone(s, T, true, f);
+  if (!r) { const L = coP(s, T.staff).filter(q => q.co.hdv && ok(q)).sort((a, b) => lv(b, 'biz') - lv(a, 'biz')); x = L[0]; r = ok(x); y0 = y; if (r) { dvHdOff(s, T, x); for (const e of T.f[f].dvs || []) if (e.hd === x.id) e.hd = null; T.staff = T.staff.filter(id => id !== x.id); x.co = null; } }
+  if (!r) return null; if (r.ij != null) wInstEnd(r, y); if (r.ag && !r.tk) return null; delete r.st; wcoSit(s, k, 'ceo', r, y0); return x;
+}
+// 학교 제휴: 내 회사 열쇠 (school.js 'me:번호')를 새 자리로 — 기간 · 실적 그대로
+function schPaRekey(s, a, b) {
+  if (!schOn(s)) return; const A = schPaAuId(a), B = schPaAuId(b);
+  for (const id in s.w.S) { const sc = s.w.S[id]; if (sc.pa) sc.pa = sc.pa.map(k => k === a ? b : k); if (sc.pm && sc.pm[a]) { sc.pm[b] = sc.pm[a]; delete sc.pm[a]; } for (const e of sc.ph || []) if (e[2] === a) e[2] = b; for (const e of sc.au || []) if (e[2] === A) e[2] = B; }
+}
+// 이어 하기 (family.js continueAs — npcCarry 앞). own: 부모가 살아 있어 회장으로 남을 수 있다. 돌려주는 값: [{ f, n 이름, k 자리 (문을 닫았으면 null), ceo 이름, own }]
+function coHandover(s, own) {
+  const t = coOn(s) ? coT(s) : null, out = []; if (!t || t.hire || t.st !== 'active' || !wcoEnsure(s)) return out;
+  const main = coMainF(t), y = calY(s), fs = coFields(t).sort((a, b) => (b === main) - (a === main)), X = {};
+  for (const f of fs) { const x = coHandSlot(s, f); if (x) X[f] = [x.k, coHandOpen(s, t, f, x)]; }
+  //   문을 닫는 분야의 보증금과 남은 돈은 남는 회사로, 다 닫으면 부모의 돈 · 빚으로 (company.js coClose와 같게)
+  const to = X[main] ? main : fs.find(f => X[f]), into = to || main;
+  for (const b of coBlds(t)) { const B = coBldB(t, b); if (!X[b] && B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', b); B.dep = 0; } }
+  for (const f of fs) if (!X[f] && f !== into) { const F = t.f[f], v = F.money || 0; F.money = 0; t.f[into].money = (t.f[into].money || 0) + v; }
+  coSync(t); if (!to) { if (t.money > 0) coWithdraw(s, t, t.money); else if (t.money < 0) s.debt += -t.money; t.f[into].money = 0; coSync(t); }
+  for (const f of fs) {
+    const nm0 = coFName(t, f), mk = t.f[f].meId ? 'me:' + t.f[f].meId : null, e = { f, n: X[f] ? X[f][1] : nm0, k: X[f] ? X[f][0] : null }; out.push(e);
+    if (!e.k) { coChMine(s, t, f, '자녀에게 넘김'); if (mk) schPaGone(s, mk, nm0); }
+    if (f === 'label') for (const g of t.groups.slice()) if (coGF(g) === f) lbRelease(s, t, g, '자녀에게 넘김', true);
+    const T = coHandT(t, s, f, e.k ? e.n : `${nm0} ∅`), P = coP(s, T.tr.concat(T.staff, ...T.groups.map(g => g.members))), st = new Set(T.staff), cx = e.k ? null : ceoP(s, coCeo(T, f)); if (cx) P.push(cx); s.tracks.agency = T;
+    if (f === 'vidol') for (const x of P) if (x.co && !st.has(x.id)) x.job = x.co.gid ? '전 버츄얼 아이돌' : '전 연습생';
+    try {
+      if (e.k) { const x = coHandCeo(s, T, f, e.k); if (x) e.ceo = x.name; } else coCeoGone(s, T, true, f);
+      if (CO_ANR_FS.includes(f) && !e.k) coStkGone(s, T, f);
+      hireReturn(s, T, e.k && f === 'mcn' ? e.k.slice(3) : null);
+    } finally { s.tracks.agency = t; }
+    if (e.k && mk) schPaRekey(s, mk, e.k);
+    for (const x of P) { // 새 자리를 얻지 못한 사람: 연결을 끊고 일 없는 세계 사람으로
+      if (x.co) { if (st.has(x.id)) x.job = `전 ${coStaffN(x)}`; else x.job = x.co.kind === 'vt' ? '전 버츄얼 아이돌' : '전 연습생'; x.co = null; }
+      const r = x.alive !== false && (st.has(x.id) || x === cx) ? wReg(s, x) : s.w.P[x.id]; if (r && r.st == null && !r.ps && !r.sj && !r.tm && !r.ag && !r.sct && !r.va && !r.yc && !(tpOn(s) && s.tp.L.some(q => q.id === x.id))) { r.st = 1; r.ly = y; if (st.has(x.id) && !/^전 /.test(x.job || '') && !milOn(s, x.id, x)) x.job = `전 ${x.job}`; }
+    }
+    if (e.k) { const c = s.w.C[e.k]; if (warOn(wcoSlot(e.k)) && !c.stk) c.stk = { last: s.t, seq: 0, songs: [], rec: null }; if (!e.ceo && c.ceo && s.w.P[c.ceo]) e.ceo = srNm(s.w.P[c.ceo]); }
+  }
+  const m = out.find(e => e.f === to), p = me(s), r = m && own ? wReg(s, p) : null;
+  if (r && r.st !== 2 && !r.tm && !r.ps && !r.sct && !r.sj && !r.va && !r.yc && y - r.by < WP.oe) { m.own = wcoSlot(m.k).t > 1 ? '회장' : '창업자'; (s.w.wo = s.w.wo || {})[m.n] = r.id; r.ps = [y, m.own, 'biz', 'own', m.n]; delete r.st; delete r.ly; }
+  t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = []; t.st = 'ended'; t.closed = y; return out;
+}
+// 새 인생의 기록 (family.js continueAs 끝)
+function coHandLog(ns, L, old) {
+  const w = old.g === '여' ? '엄마' : '아빠', o = L.find(e => e.own); if (o) old.job = o.own;
+  for (const e of L) if (e.k) addLog(ns, `🏢 ${w}${jo(w, '이가')} 세운 「${e.n}」${jo(e.n, '은는')} ${e.ceo ? `${e.ceo}${jo(e.ceo, '이가')} 대표를 맡아` : '새 대표가'} 운영한다.${e.own ? ` ${w}${jo(w, '은는')} ${e.own}${jo(e.own, '으로')} 남았다.` : ''}`, 'career');
+  const G = L.filter(e => !e.k && e.f !== 'label'); if (G.length) addLog(ns, `🏢 ${w}${jo(w, '이가')} 세운 ${G.map(e => `「${e.n}」`).join(' · ')}${jo(G[G.length - 1].n, '은는')} 문을 닫았다.`, 'career');
+}

@@ -645,7 +645,8 @@ function coTrainees(s, kind, f) { return coP(s, coT(s).tr).filter(x => (!kind ||
 // 직원은 회사(분야)마다 따로 (UI 개편 v161): x.co.f = 소속 회사. 예전 세이브에서 소속이 없는 직원은 모회사 소속으로 친다
 // f를 주면 그 회사 직원만, 안 주면 그룹 전체
 function coStaffF(t, x) { return x.co.f && t.f[x.co.f] ? x.co.f : t.main && t.f[t.main] ? t.main : Object.keys(t.f)[0]; }
-function coStaff(s, job, f) { const t = coT(s); return coP(s, t.staff).filter(x => (!job || x.co.job === job && !x.co.hdv && !milOn(s, x.id, x) /* v461: 휴직한 사람은 일손이 아니다 */) && (!f || coStaffF(t, x) === f)); } // v394: 본부장 (x.co.hdv)은 하던 팀의 일손이 아니다
+let CO_LV = false; // v466: 회사를 넘기는 동안은 휴직한 사람도 (hireReturn — 자리를 그대로 옮긴다)
+function coStaff(s, job, f) { const t = coT(s); return coP(s, t.staff).filter(x => (!job || x.co.job === job && !x.co.hdv && (CO_LV || !milOn(s, x.id, x)) /* v461: 휴직한 사람은 일손이 아니다 */) && (!f || coStaffF(t, x) === f)); } // v394: 본부장 (x.co.hdv)은 하던 팀의 일손이 아니다
 function coGroup(s, gid) { return (coT(s).groups || []).find(g => g.id === gid); }
 function coGFans(g) { return g.f.kr + g.f.jp + g.f.us; }
 function coFields(t) { return Object.keys(t.f || {}); }
@@ -6742,13 +6743,14 @@ function hireTrBack(s, t) {
 }
 // v389: 맡은 회사를 돌려준다 (물러날 때 hireEnd · 자녀에게 넘길 때 npc.js npcCarry — 같은 순서. 기획-v389.md 후반부 4)
 //   사람을 세계 기록에 먼저 앉히고 (데뷔한 그룹 → 업계 · 연습생 → 그 회사 연습생 · 직원 · 트레이너 → 그 회사 기록), 마지막에 내 회사와의 연결을 끊는다. 예전 npcCarry는 사옥 보증금 · 크리에이터 소속을 빠뜨렸다
-function hireReturn(s, t) {
-  const H = t.hire;
+//   v466: mcn — 부모가 세운 회사를 넘길 때 크리에이터가 남는 회사 (heir.js coHandover. 맡은 회사는 t.hire.mcn)
+function hireReturn(s, t, mcn) {
+  const H = t.hire || { mcn };
   hireGive(s, t);
   // v345: 세계의 그 회사 기록 (worldco.js wcoGive — 직원과의 연결을 끊기 전에): 평판은 내 회사 그대로, 헤드헌터 · 마케터는 그 회사에 남고, 대표는 물러났던 사람이 (없으면 세계에서)
   //   v367: 맡은 동안 이사하며 낸 사옥 보증금은 돌려받아 세계 회사에 넘긴다 (맡을 때 받은 사옥은 보증금 0 — coBldMigrate). wcoGive는 모회사 돈만 넘기니 모회사로
   for (const b of coBlds(t)) { const B = coBldB(t, b); if (B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', coMainF(t)); B.dep = 0; } }
-  if (typeof wcoGive === 'function') wcoGive(s, t);
+  CO_LV = true; try { wcoGive(s, t); } finally { CO_LV = false; }
   if (t.f.sf) sfMyOut(s, t); // v408
   for (const x of coStaff(s)) x.co = null;
   for (const x of coCrs(s)) { x.co = null; coMcnMove(s, x, H.mcn); }
