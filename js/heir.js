@@ -10,7 +10,7 @@ function heirGo(s, kid) {
     const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); tpTake(s, [kid.id]); }
     for (const q of s.tp.L) if (q.kd === 1) q.kd = 2;
   }
-  delete kid.ws; delete kid.jk; heirSch(s, kid); heirUni(s, kid, pj); if (!heirWork(s, kid)) heirJob(s, kid, pj); // v468
+  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!heirAct(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
 }
 // 그해 3월이 인생의 몇째 달인가 (s.t)
 function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth, 0, 1e4); }
@@ -37,7 +37,7 @@ function heirJob(s, kid, pj) {
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }
 // 이어 하기 카드의 '지금 하는 일' (ui.js heirCard)
-function heirNow(s, x) { const r = s.w && s.w.P[x.id], e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
+function heirNow(s, x) { const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
 function heirSch(s, kid) {
   const sy = schoolYear(s), e = s.edu, h = kid.hs; e.midIn = sy >= 7; e.hsIn = sy >= 10; if (!h || !schOn(s)) return;
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
@@ -64,7 +64,7 @@ function heirHdKind(r, sl) { if (sl.kd === 'sf') return 'headhunter'; const L = 
 // 지난 일 → 경력 (직업 창 · 경력으로 치는 달)
 const HEIR_LG = [[/작곡가$/, 'composer'], [/작사가$/, 'lyricist'], [/프로듀서$/, 'producer'], [/^(연출감독|연출가)$/, 'director'], [/시나리오 작가$/, 'writer'], [/애니메이션 감독$/, 'adir'], [/(애니메이터|작화가)$/, 'animator'], [/(편집자|편집팀장)$/, 'editor'], [/(마케터|마케팅 팀장)$/, 'marketer'], [/A&R/, 'anr'], [/(헤드헌터|헤드헌터 팀장)$/, 'headhunter']];
 function heirPast(s, r) {
-  const L = []; for (const e of r.th || []) { const tr = e.length === 4 && e[2] !== '학원 강사', id = tr ? e[3] === 'acting' ? 'acttrainer' : 'trainer' : (HEIR_LG.find(q => q[0].test(e[4] || '')) || [])[1]; if (!id || !CAREERS[id]) continue; const a = heirAt(s, e[0]), b = Math.min(s.t, heirAt(s, e[1])); if (b > a) L.push({ id, ic: CAREERS[id].ic, n: tr ? `${e[2]} ${trFieldN(e[3])}`.trim() : e[4], from: a, to: b, end: '' }); }
+  const L = []; for (const e of r.h || []) { const T = s.w.T[e[2]], w = T && WM.o.find(q => q[1] === T.f), a = heirAt(s, e[0]), b = Math.min(s.t, heirAt(s, e[1])); if (w && b > a) L.push({ id: w[0], ic: CAREERS[w[0]].ic, n: `${CAREERS[w[0]].n} ${T.n}`, from: a, to: b, end: '' }); } /* v469 */ for (const e of r.th || []) { const tr = e.length === 4 && e[2] !== '학원 강사', id = tr ? e[3] === 'acting' ? 'acttrainer' : 'trainer' : (HEIR_LG.find(q => q[0].test(e[4] || '')) || [])[1]; if (!id || !CAREERS[id]) continue; const a = heirAt(s, e[0]), b = Math.min(s.t, heirAt(s, e[1])); if (b > a) L.push({ id, ic: CAREERS[id].ic, n: tr ? `${e[2]} ${trFieldN(e[3])}`.trim() : e[4], from: a, to: b, end: '' }); }
   if (L.length) s.careerLog = (s.careerLog || []).concat(L).sort((a, b) => a.from - b.from); return L;
 }
 // 시작 함수가 남기는 '새로 들어간 사람' 몫 (특기가 오름 · 인생 기록 · 들어간 달의 창)은 되돌린다
@@ -121,6 +121,56 @@ function heirCo(s, kid, r, e, m) {
   const t = s.tracks[kind]; if (r.sc && kind === 'producer') Object.assign(t, { rep: Math.max(t.rep || 0, heirRep(r)), albums: r.sc, hits: r.sh || 0 }); if (r.sc && kind === 'editor') Object.assign(t, { rep: Math.max(t.rep || 0, heirRep(r)), jobs: r.sc }); // 만드는 일의 실적
   t.months = m; t.sal = t.salBase = sal; if (t.salBase0 != null) t.salBase0 = lead ? Math.round(sal / leadRaise(kind) / 1e5) * 1e5 : sal; if (ev != null) t.ev = ev; t.everLead = !!(t.lead || t.hd || past); if (!t.lead && !t.hd && LD_ALL.includes(kind) && (empExpMonths(s, kind) + m >= LD.jr.yr * 12 || past)) t.jr = 1;
   return kind;
+}
+
+// ═══════ v469 이름을 알리는 활동으로 이어 하기 (17 자녀의 직업) ═══════
+// 업계 기록 (npc.js s.npc.L — 플레이어를 업계로 내보내는 wMeOut을 거꾸로)을 그 직업의 칸으로: 인기 · 소속 · 남은 계약 · 회사 몫 · 데뷔한 달 · 지난 작품과 상 · 고정 프로그램은 기록 그대로
+//   팬: 그 인기에 맞는 수 (npc.js NPC_FAN — 업계 가수의 인기와 팬의 짝). 등급: 배우는 기록에 남은 출연작을 게임의 승급 규칙 (video.js ACT_UP)대로 차례로 셈하고, 다른 일은 인기와 팬의 문턱으로
+//   찍고 있던 작품은 세계에서 그대로 완성되고, 공개되면 출연작에 더한다 (heirOpen — market.js mktVOpen)
+const HEIR_PT = [0, 20, 30, 40, 50, 63, 73]; // 등급마다 인기 문턱
+function heirActN(s, r) { const n = r && r.tm ? npcBy(s, r.tm) : null; return n && HEIR_AC[n.f] && n.pi && n.pi[0] === r.id ? n : null; }
+function heirAg(n) { return n.ag && n.ag !== '소속 없음' ? npcAgs(n.f).find(a => a.n === n.ag) || null : null; }
+function heirPopT(s, o, U0, star) { let k = 0; while (k < 6 && o.pop >= HEIR_PT[k + 1] && (!U0.fans || o.fans >= U0.fans[k + 1]) && (k < 5 || me(s).tal[U0.tal || 'star'] >= (U0.min || U0.star))) k++; return k; }
+function heirActT(s, n, o) { let k = 0; const A = ACT_UP; for (const w of n.fw || []) if (k < 6 && (w[3] ? 2 : 1) >= A.ri[k] && w[4] >= A.b[k] && o.fans >= A.fans[k] && (k < 5 || me(s).tal.star >= A.star)) k++; return k; }
+const HEIR_AC = {
+  actor: (s, n, o) => ['actor', { st: 'active', via: o.ag ? 'agency' : 'indie', ag: o.ag ? o.ag.id : null, agN: o.ag ? o.ag.n : '', tier: heirActT(s, n, o), works: o.w, adultWorks: o.w1, wait: [], cut: o.cut, months: o.m, contract: o.ag ? o.m + o.left : 0, proj: null, yearBest: 0, rookie: o.old, hist: [] }],
+  model: (s, n, o) => { const k = heirPopT(s, o, MODEL_UP); return ['model', { st: 'active', ag: o.ag ? o.ag.id : null, agN: o.ag ? o.ag.n : '', cut: o.cut, contract: o.ag ? o.m + o.left : 0, months: o.m, tier: k, pts: MODEL_UP.pts[k], jobs: o.w, hist: [] }]; },
+  variety: (s, n, o) => { const k = heirPopT(s, o, VAR_UP), t = { st: 'active', months: o.m, pastM: 0, tier: k, pts: VAR_UP.pts[k], shows: [], gong: null, gongM: 0, yearBest: 0, rookie: o.old, hist: [] }; heirShows(s, n, t); return ['variety', t]; },
+  voice: (s, n, o) => { const k = heirPopT(s, o, VO_UP); return ['voice', { st: 'active', mode: 'free', months: o.m, tier: k, pts: VO_UP.pts[k], jobs: o.w, hist: [] }]; },
+};
+// 고정으로 나가던 프로그램 (market.js mk.E): 그 자리에 플레이어가 앉는다
+function heirShows(s, n, t) {
+  const v0 = s.tracks.variety; s.tracks.variety = t;
+  for (const e of (s.w.mk && s.w.mk.E) || []) { const i = e.c.indexOf(n.id); if (i < 0 || e.my) continue; const sh = genShow(s, t.tier, true, null, e); e.c.splice(i, 1); e.my = 1; t.shows.push({ title: sh.title, bc: sh.bc, genre: sh.genre, fee: sh.fee, reach: Math.round(Math.pow(10, 3 + VAR_POW[t.tier] * 0.4) * popSpeed(s) / 10), life: U.int(12, 48), m: 0, eid: e.id }); }
+  s.tracks.variety = v0;
+}
+// 지난 작품 · 상을 작품 기록 · 수상 기록으로
+function heirHist(s, r, n) {
+  const a = y => y - me(s).by, W = (n.fw || []).map(w => ({ y: w[0], a: a(w[0]), type: MKV.K[w[1]] ? MKV.K[w[1]].n : '', title: w[2], by: w[3] ? '주연' : '조연', sc: Math.round(w[4]) })), A = (n.aw || []).map(e => ({ n: mktAwFull(e[1]), y: e[0], a: a(e[0]) }));
+  for (const e of r.aw2 || []) if (!A.some(z => z.y === e[0] && z.n === mktAwFull(e[1]))) A.push({ n: mktAwFull(e[1]), y: e[0], a: a(e[0]) });
+  const A1 = A.filter(e => !(s.awards || []).some(z => z.y === e.y && z.n === e.n)); // 두 번 적지 않는다
+  s.works = W.concat(s.works || []).sort((p, q) => p.y - q.y); s.awards = A1.concat(s.awards || []).sort((p, q) => p.y - q.y);
+}
+// 올해 낸 작품 가운데 가장 좋은 것 (연말 시상식의 후보 — market.js mktVAwards와 같은 값으로)
+function heirYb(s, t, k, sc, title, lead) { if (['drama', 'ott', 'film'].includes(k)) mktVYb(t, k, sc + U.clamp((lv(me(s), 'acting') - 55) * MKW.pf, MKW.pfLo, MKW.pfHi), title, lead ? 2 : 1); }
+// 지금은 활동하지 않는 사람: 받은 상은 남고 (heirHist), 인지도는 마지막 활동이 끝날 때의 인기에서 복귀하는 사람과 같게 (npc.js WBK.pop)
+function heirOld(s, r) { const h = (r.h || []).slice(-1)[0], T = h && (s.w.T[h[2]] || npcBy(s, h[2])); if (T) s.fame = Math.round((T.fans != null ? npcPopOf(T.fans, T.f) : T.pop || 0) * WBK.pop); }
+function heirAct(s, kid) {
+  const r = s.w && s.w.P[kid.id], n = r && r.st !== 2 ? heirActN(s, r) : null; if (!n) { if (r) { heirHist(s, r, {}); heirOld(s, r); } return ''; } heirPast(s, r);
+  const y = calY(s), ag = heirAg(n), ml = milSpan(s, kid), d0 = Math.min(s.t - 1, npcD0(s, n)), m = Math.max(1, s.t - d0), fw = n.fw || [], w = Math.max(n.fn || 0, fw.length);
+  const o = { ag, m, pop: n.pop, fans: Math.round(Math.pow(10, NPC_FAN.a0 + n.pop * 0.03)), cut: ag ? n.cc != null ? n.cc / 100 : ag.cut : 0, left: ag && n.ce != null ? Math.max(1, n.ce - s.t) : 12, w, w1: Math.max(0, w - fw.filter(e => e[0] - r.by < 19).length), old: m > 24 || (n.aw || []).concat(r.aw2 || []).some(e => MKW.newA.includes(e[1]) || e[1] === 63) }; // old: 신인상을 받았거나 신인이 아니다
+  s.fans.kr = Math.max(s.fans.kr, o.fans); const [id, t] = HEIR_AC[n.f](s, n, o); if (n.n !== kid.name) t.sn = { sur: '', given: n.n, nick: '' };
+  if (id === 'actor') for (const q of fw) if (q[0] === y) heirYb(s, t, q[1], q[4], q[2], q[3]); if (id === 'variety' && n.vy && n.vy[0] === y) t.vb = [n.vy[1], n.vy[2]];
+  s.tracks[id] = t; s.jpop = Object.assign({}, s.jpop, { [id]: n.pop }); s.jf = Object.assign({}, s.jf, { [id]: o.fans }); s.fame = Math.round(n.pop); heirHist(s, r, n);
+  s.npc.L.splice(s.npc.L.indexOf(n), 1); delete r.tm; delete r.ys; r.st = 1;
+  s.carM = Object.assign({}, s.carM, { [id]: m }); s.everSuccess = true; const nm = careerSeg(s, id); (s.carOn = s.carOn || {})[id] = { n: nm, from: s.t - m };
+  coMeetJob(s, id); addLog(s, `지금 ${josa(nm, '으로')} 활동하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
+}
+// 이어 하기 전에 찍은 작품이 공개됐다 (market.js mktVOpen)
+function heirOpen(s, v, c) {
+  const an = v.k === 'anime', id = an ? 'voice' : 'actor', t = trackOn(s, id) && s.tracks[id], sc = Math.round(v.sc); if (!t) return;
+  if (an) t.jobs++; else { t.works++; if (age(s) >= 19) t.adultWorks = (t.adultWorks || 0) + 1; heirYb(s, t, v.k, sc, v.n, c[1]); }
+  addWork(s, { type: MKV.K[v.k].n, title: v.n, by: c[1] ? '주연' : '조연', sc }); jpopWork(s, id, sc); addLog(s, `${MKV.K[v.k].n} ${josa(`「${v.n}」`, '이가')} 공개됐다. (${c[1] ? '주연' : '조연'})`, 'career');
 }
 
 // ═══════ v466 부모가 세운 회사가 세계에 남는다 (17 자녀의 직업) ═══════

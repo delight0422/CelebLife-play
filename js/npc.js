@@ -95,7 +95,7 @@ function npcMake(s, f, rookie, o) {
   npcCtFix(s, n);
   s.npc.L.push(n);
   //   다른 활동을 했던 사람 (복귀 · 전직)과 플레이어 회사에서 돌아온 사람은 데뷔가 아니다
-  if (rookie && o && o.pi && o.dy == null && !NPC_FANM[f] && !((wOn(s) && s.w.P[o.pi[0]] || {}).h || []).some(e => e[2] !== n.id)) npcNews(s, n, 'deb', '데뷔했다.'); // v448: 가수는 데뷔 앨범을 낸 달에 (walbum.js)
+  if (rookie && o && o.pi && o.dy == null && !NPC_FANM[f] && !((wOn(s) && s.w.P[o.pi[0]] || {}).h || []).some(e => e[2] !== n.id)) npcNews(s, n, 'deb', kidDebut(s, n) /* v469 */ || '데뷔했다.'); // v448: 가수는 데뷔 앨범을 낸 달에 (walbum.js)
   return n;
 }
 // v283: 새 신인이 세계에 들어오는 곳은 여기 하나다 (빈자리 채우기 · 데뷔 동기)
@@ -508,8 +508,8 @@ function npcDebutMates(s) {
     // 이미 이름이 알려졌거나 다른 분야에서 먼저 데뷔한 사람은 신인들과 동기로 묶이지 않는다 (v130: 경력 차이가 난다)
     const vet = (s.fame || 0) >= 15 || Object.keys(s.npc.deb).length > 0;
     if (vet) { s.npc.deb[f] = calY(s); continue; }
-    const R = npcList(s, f).filter(n => n.ph === 'rookie' && !n.me0 && s.t - n.pt <= 18);
-    while (R.length < 2) { const n = npcDebut(s, f); if (!n) break; R.push(n); }
+    const R = npcList(s, f).filter(n => n.ph === 'rookie' && !n.me0 && !npcKin(s, n) && s.t - n.pt <= 18);
+    while (R.length < 2) { const n = npcDebut(s, f); if (!n) break; if (!npcKin(s, n)) R.push(n); }
     // v285: 데뷔할 연습생이 모자라 동기가 둘이 안 되면 다음 달에 다시 찾는다 (처음 찾은 달부터 1년까지 — 그 뒤에는 있는 신인만 동기로, 아무도 없으면 없던 일)
     const T = s.npc.debT = s.npc.debT || {};
     if (T[f] == null) T[f] = s.t;
@@ -523,7 +523,7 @@ function npcDebutMates(s) {
 }
 // 내 인지도와 비슷한 급의 인물 (너무 위나 아래는 먼저 다가오지 않는다)
 //   v327: 부모님 (예전 주인공)의 활동은 빼고
-function npcNear(s, f) { const me0 = s.fame || 0; return npcList(s, f).filter(n => n.ph !== 'rest' && !n.me0 && Math.abs(n.pop - me0) <= 28); }
+function npcNear(s, f) { const me0 = s.fame || 0; return npcList(s, f).filter(n => n.ph !== 'rest' && !n.me0 && !npcKin(s, n) && Math.abs(n.pop - me0) <= 28); } // v469: 가족은 맞붙는 상대가 아니다
 // 먼저 다가온다: 1년에 두 번쯤. 성격에 따라 협업 제안 · 응원 · 디스 · 같은 시기 경쟁
 function npcApproach(s) {
   const F = npcMyFields(s);
@@ -1251,7 +1251,7 @@ function tpView(s, r, y) {
 //   v386: sp — 내 회사 오디션의 심사 나누기 (1차에서 보는 기록들 → 기록마다 눈 h, 없으면 null — tpAud)
 function tpPick(s, kind, g, n, tier, h, ok, P, mk, za, aw, am, sp) {
   const y = calY(s), A = TP.age[kind], km = mk && mk !== 'kr' ? mk : null;
-  const AI = auSet(s), B = s.tp.L.filter(r => r.k === kind && !r.ag && !r.pw /* v452: 약속한 회사가 있다 (scout.js) */ && !AI.has(r.id) && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && wPick(s, r.id, r) && (za || !ok || ok(r)));
+  const AI = auSet(s), B = s.tp.L.filter(r => r.k === kind && !r.ag && !r.pw /* v452: 약속한 회사가 있다 (scout.js) */ && !AI.has(r.id) && (r.m || null) === km && (!g || r.g === g) && y - r.by >= A[0] && y - r.by <= A[1] && wPick(s, r.id, r, KID_F[kind]) && (za || !ok || ok(r)));
   if (!B.length || n <= 0) return [];
   const I = za && ok ? B.map((r, i) => i).filter(i => ok(B[i])) : null, E = I ? I.map(i => B[i]) : B;
   if (!E.length) return [];
@@ -1983,7 +1983,7 @@ function npcWDebut(s, f) {
     for (const id in s.w.P) {
       const q = s.w.P[id], a = y - q.by;
       //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 맞추고 본다 (wSeen — 켄고 검수: 멈춘 세계 기록 값으로 실력을 봤다)
-      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || milOn(s, id, q) /* v461 */ || s.people[id] && !((npcWdMet(s.people[id], f) || wPick(s, id, q)) && wSeen(s, s.people[id], true)) || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
+      if (q.st !== 3 || q.sj || q.tm || q.ag || q.sct || q.ij != null || q.m || !q.sk || !q.sk[ks[0]] || milOn(s, id, q) /* v461 */ || s.people[id] && !((npcWdMet(s.people[id], f) && !kidShut(s, id, KID_F[f]) || wPick(s, id, q, KID_F[f])) && wSeen(s, s.people[id], true)) || a < NPC_WD.age[0] || a > NPC_WD.age[1] || nm.has(q.n) || lv(q) < NPC_WD.min) continue;
       C.push(q);
       if (typeof schCrOf === 'function' && cr.includes(schCrOf(q.hs))) CR.push(q);
     }
@@ -2776,7 +2776,7 @@ let MS_FC = null;
 function msFC(s) {
   if (!MS_FC || MS_FC.w !== s.w || MS_FC.t !== s.t) {
     const L = [];
-    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.m && r.sk && r.tl && wPick(s, id)) L.push(r); }
+    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.m && r.sk && r.tl && wLive(s, id) && !milOn(s, id, r) /* v469: 자녀는 쓰는 쪽에서 */) L.push(r); }
     MS_FC = { w: s.w, t: s.t, L };
   }
   return MS_FC.L;
@@ -3519,7 +3519,8 @@ function wJobOpts(s, r, f0, pop0, real) {
   for (const f in WJ.f) { const J = WJ.f[f]; if (f !== f0 && J.from.includes(f0) && a <= J.a1 && !nm.has(r.n) && wJobPt(r, f, f0) && wJobLv(s, r, f, f0 === 'idolg') >= J.lv) O.push([f, WJ.w.f * (1 + (pop0 || 0) / WJ.pw)]); }
   const top = Math.max(0, ...Object.keys(r.sk).filter(k => k !== 'game' && k !== 'edu' && !(SKILLS[k] && SKILLS[k].cat === 'acad')).map(v));
   for (const j in MS_J) { const J = MS_J[j], l = msLv(r, j); if (a >= Math.max(MS.age[0], J.a0 || 0) && a <= MS.age[1] && l >= J.lv[0] && (!J.nw || l >= top - 5) && (!J.l2 || v(J.k2) >= J.l2)) O.push([j, WJ.w.ms]); }
-  if (!real || wPick(s, r.id, r)) { // v445: 만난 사람도 (Codex 검수)
+  if (kidOwnId(s, r.id)) for (let i = O.length - 1; i >= 0; i--) { const f = O[i][0]; if (WJ.f[f] ? kidShut(s, r.id, KID_F[f]) : kidShut(s, r.id, 'ms') || kidNoMs(s, r.id, f)) O.splice(i, 1); } // v469
+  if (!real || wPick(s, r.id, r, 'co')) { // v445: 만난 사람도 (Codex 검수)
     if (a >= TP.tra[0] && a <= TP.tra[1] && TP.trk.concat('acting').some(k => v(teachSk(k)) >= WJ.tr)) O.push(['tr', WJ.w.tr]); // v401: 연기 트레이너도
     if (typeof SCH_TY !== 'undefined' && a >= SCH.ta[0] && a <= TCL.ga[1] && wJobScK().some(k => v(k) >= WJ.sc)) O.push(['sc', WJ.w.sc]);
   }
@@ -3604,11 +3605,11 @@ function wBackC(s) {
   const o = {}, y = calY(s);
   for (const id in s.w.P) {
     const r = s.w.P[id], e = r.h && r.h[r.h.length - 1];
-    if (!e || r.st !== 1 || r.wj || !wPick(s, id) || !wJobIdle(r) || y - e[1] < WBK.gap[0] || y - e[1] > WBK.gap[1] || wLastY(r) > e[1]) continue;
+    if (!e || r.st !== 1 || r.wj || !wLive(s, id) || milOn(s, id, r) || !wJobIdle(r) || y - e[1] < WBK.gap[0] || y - e[1] > WBK.gap[1] || wLastY(r) > e[1]) continue;
     const T = s.w.T[e[2]], E = T || npcBy(s, e[2]);
     if (!E || T && T.why !== 'out') continue;
     const f = NPC_F[E.f] && NPC_F[E.f].team ? 'solo' : E.f;
-    if (!NPC_F[f] || NPC_F[f].team || y - r.by > (WBK.age[f] || 40) || f === 'solo' && (!wJobPt(r, f, E.f) || wJobLv(s, r, 'solo', E.f === 'idolg' || !!E.io) < WJ.f.solo.lv)) continue;
+    if (kidShut(s, id, KID_F[f]) || !NPC_F[f] || NPC_F[f].team || y - r.by > (WBK.age[f] || 40) || f === 'solo' && (!wJobPt(r, f, E.f) || wJobLv(s, r, 'solo', E.f === 'idolg' || !!E.io) < WJ.f.solo.lv)) continue;
     (o[f] = o[f] || []).push(r);
   }
   WB_C = { w: s.w, t: s.t, o };

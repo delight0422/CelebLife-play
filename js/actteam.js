@@ -37,7 +37,7 @@ function acEnsure(s, cur) {
     for (const a of acAgs(s)) {
       s.tp.at[a.id] = s.tp.at[a.id] || {};
       T[a.id] = { acting: tpTrHire(s, a, 'acting', null, true) };
-      for (const r of tpPick(s, 'act', null, acSeats(s, a), a.tier, tpEyeOf(s, a))) { r.ag = a.id; r.am = s.t - U.int(0, 30); }
+      for (const r of tpPick(s, 'act', null, acSeats(s, a), a.tier, tpEyeOf(s, a))) { if (kidOwnId(s, r.id)) continue; r.ag = a.id; r.am = s.t - U.int(0, 30); }
     }
     tpAgCatch(s, T, cur != null ? cur : s.tp.mt !== s.t);
   } catch (e) { console.warn('[배우 연습생] 처음 채우다 멈췄다 — 빈자리는 다음 달부터 채운다', e); }
@@ -45,15 +45,15 @@ function acEnsure(s, cur) {
 // 달마다 (npc.js tpAgMonth): 빈자리가 있는 소속사가 가끔 오디션을 연다. 트레이너가 모자라면 뽑지 않는다. 대형은 빈자리가 셋 넘으면 둘까지
 function acAud(s) {
   for (const a of acAgs(s)) {
-    const n = acSeats(s, a) - acTrs(s, a).length;
+    const n = acSeats(s, a) - acTrs(s, a).length - kidWaitN(s, 'ag:' + a.id);
     if (n <= 0 || tpTrOver(s, a) || !U.chance(AC.aud)) continue;
-    for (const r of tpPick(s, 'act', null, a.tier >= 3 && n >= 3 ? 2 : 1, a.tier, tpEyeOf(s, a))) { r.ag = a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, a); }
+    for (const r of tpPick(s, 'act', null, a.tier >= 3 && n >= 3 ? 2 : 1, a.tier, tpEyeOf(s, a))) { if (kidAsk(s, r, 'ag:' + a.id, 'act')) continue; /* v469 */ r.ag = a.id; r.am = s.t; if (typeof schAgIn === 'function') schAgIn(s, r, a); }
   }
 }
 // 배우 빈자리가 났을 때 (npc.js npcWDebut): 데뷔할 만한 연습생 가운데 하나가 그 소속사의 신인 배우로. 없으면 null
 function acDebut(s) {
   const y = calY(s), D = AC.deb, nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
-  const C = s.tp.L.filter(r => r.k === 'act' && r.ag && AG[r.ag] && wPick(s, r.id, r) && y - r.by >= D.a && s.t - r.am >= D.m && r.sk.acting && r.sk.acting[0] >= D.lv && !nm.has(r.n));
+  const C = s.tp.L.filter(r => r.k === 'act' && r.ag && AG[r.ag] && wPick(s, r.id, r, 'act') && y - r.by >= D.a && s.t - r.am >= D.m && r.sk.acting && r.sk.acting[0] >= D.lv && !nm.has(r.n));
   return C.length ? acDeb1(s, U.wpick(C, r => Math.pow((r.sk.acting[0] - D.w[0]) / D.w[1], 2) * tqW(s, r))) : null;
 }
 // 연습생 r이 그 소속사의 신인 배우로 데뷔한다 (이름 · 재능 · 특기 그대로)

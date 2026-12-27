@@ -391,7 +391,7 @@ function mktVCast(s, K, busy, N, UK, um, v) { // v397: v 그 작품 — 소속�
   const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
   const pool = (lead, over) => ALL.filter(n => n.ph !== 'rest' && !busy.has(n.id) && n.pi && s.w.P[n.pi[0]] && s.w.P[n.pi[0]].st !== 2 && !C.some(c => c[2] === n.id) && (over || mktVCnt(n, y) < Q) && (lead || over || (n.pop || 0) < thr));
   //   무명: 이달의 무명 후보 (UK — mktVUk) 가운데 그 나이대에서 하나. 촬영 중인 다른 작품에 겹쳐 나오지 않는다 (busy · r.vc — 켄고 검수). 그사이 일이 생긴 사람은 뺀다
-  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && wPick(s, r.id, r) && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
+  const free = (a0, a1) => { const L = UK.filter(r => s.w.P[r.id] === r && wPick(s, r.id, r, KID_F[K.f]) && !(kidOwnId(s, r.id) && y - r.by < 19) && !busy.has(r.id) && !no.includes(r.id) && y - r.by >= a0 && y - r.by <= a1 && (r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.vc), r = L.length ? U.pick(L) : null; if (r) no.push(r.id); return r; };
   const put = (n, lead) => { n.wy = [y, mktVCnt(n, y) + 1]; busy.add(n.id); C.push([n.pi[0], lead ? 1 : 0, n.id]); };
   for (let i = 0; i < MKV.lead; i++) {
     const uk = U.chance(Math.min(0.5, MKV.uk.lead * um)) ? free(18, 40) : null;
@@ -481,7 +481,7 @@ function mktVScore(s, v, N, est) {
   return U.clamp(dl * 0.32 + v.q * 0.28 + la * 0.1 + sa * 0.05 + star + ens + bud + (v.g === tv.drama ? 4 : 0) - 1 + luck, 0, 100);
 }
 // 출연작 한 줄을 업계 기록에 (여섯 편까지)
-function mktVFw(n, y, v, lead) { (n.fw = n.fw || []).push([y, v.k, v.n, lead ? 1 : 0, v.sc]); if (n.fw.length > MKV.fw) n.fw.splice(0, n.fw.length - MKV.fw); }
+function mktVFw(n, y, v, lead) { n.fn = Math.max(n.fn || 0, (n.fw || []).length) + 1; /* v469: 지금까지 낸 작품 수 */ (n.fw = n.fw || []).push([y, v.k, v.n, lead ? 1 : 0, v.sc]); if (n.fw.length > MKV.fw) n.fw.splice(0, n.fw.length - MKV.fw); }
 // 공개: 점수 · 성적 · 참여 기록 · 출연작 · 소식 · 무명의 데뷔
 function mktVOpen(s, v, N) {
   //   v348: 거는 곳이 아직 없으면 (심사 전에 내 결과 창이 공개했다) 지금 정한다 · 창고에 묵은 달 (sm)
@@ -506,7 +506,7 @@ function mktVOpen(s, v, N) {
   msCredit(s, by, hit);
   for (const c of v.c) {
     const n = c[2] && N[c[2]];
-    if (!n) continue;
+    if (!n) { if (c[0] === s.me && !v.my) heirOpen(s, v, c); /* v469 */ continue; }
     n.wk = { t: s.t, by };
     if (hit && (c[1] || big)) n.hitT = s.t;
     //   인기: v342 — 내 인기만큼의 기대보다 잘되면 오르고 못하면 내린다 (mktVPop)
@@ -533,7 +533,7 @@ function mktBreakout(s, f, sc, cast, title, kn, mine) {
     if (npcList(s, f).length >= NPC_F[f].cnt * B.over) break;
     const r = s.w.P[id], x = s.people[id];
     if (!r || r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk.acting || milOn(s, id, r) /* v461 */) continue;
-    if (x && !(npcWdMet(x, f) && wSeen(s, x, true))) continue;
+    if (x && !((['자녀', '형제자매'].includes(x.rel) ? wPick(s, id, r, KID_F[f]) && !(kidOwn(x) && y - r.by < 19) : npcWdMet(x, f)) && wSeen(s, x, true))) continue; // v469: 가족도 (미성년 자녀는 무명 배역에도 나오지 않는다)
     const a = y - r.by, T = lead ? B.lead : B.sup;
     if (a < B.age[0] || a > B.age[1] || nm.has(r.n)) continue;
     if (r.sk.acting[0] + (sc - MKV.hit) * 0.5 + U.normal(0, 8) < T[0] || !U.chance(T[1])) continue;
