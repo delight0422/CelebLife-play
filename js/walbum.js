@@ -376,7 +376,7 @@ function waRelease(s, n, cb) {
   cpRelW(s, n, A.sz, R.jd === 0 ? (n.aFlops >= 2 ? 2 : 1) : o.cl ? -2 : hit && R.jd === 2 ? -1 : 0); // v396: 계획표에 적는다 (실패하면 뒤 컴백을 미루고, 크게 흥행하면 당긴다)
   // 소식 (v448: 데뷔 · 명반 · 큰 흥행만)
   const w = `${A.db ? '데뷔 ' : ''}${albSzName(A.sz)} 「${o.title}」`;
-  if (A.db) npcNews(s, n, 'deb', `${josa(w, '으로')} 데뷔했다.`); else if (o.cl) npcNews(s, n, 'hit', `${josa(w, '이가')} 명반으로 꼽혔다.`, true); else if (hit) npcNews(s, n, 'hit', `${josa(w, '이가')} 크게 흥행했다.`, true);
+  if (A.db) npcNews(s, n, 'deb', `${josa(w, '으로')} 데뷔했다.${kidDebAl(s, n)}`); else if (o.cl) npcNews(s, n, 'hit', `${josa(w, '이가')} 명반으로 꼽혔다.`, true); else if (hit) npcNews(s, n, 'hit', `${josa(w, '이가')} 크게 흥행했다.`, true);
 }
 // ── 한 달 (npcMonth — 계약 · 멤버 일을 마친 뒤): 만들던 회사를 떠났으면 접고, 기획한 다음 달에 곡을 정하고, 쉬는 기간이 끝났으면 새로 기획한다
 function waMonth(s, n) {
@@ -428,7 +428,7 @@ function waCoWk(s, e, r, W) {
 //   플레이어 쪽 곡이 발매 8주 뒤에도 차트에 있으면 그 앨범 줄의 '차트에 든 주 수'에 더한다 (8주까지는 music.js chartBsRec). 역주행으로 다시 오른 옛 타이틀은 첫 주부터 (처음 낸 때의 주 수에 이어서)
 function waLong(s, e, r) {
   const id = e.pa || e.id, g = e.m === 2 && e.g && coOn(s) ? (coT(s).groups || []).find(x => 'co:' + x.id === e.g) : null, a = e.m === 2 ? g && (g.disc || []).find(x => x.cid === id) : (chartWork(s, { id }) || {}).card;
-  const pk = a && a.mk && a.mk.pk, p = pk && pk.find(z => e.pa ? !z.ti && z.t === e.n : z.ti); if (p) { p.wn = (p.wn || 0) + 1; if (r === 1 && p.ti) p.n1 = (p.n1 || 0) + 1; }
+  const pk = a && a.mk && a.mk.pk, p = pk && pk.find(z => e.pa ? !z.ti && z.t === e.n : z.ti); if (p) { if (e.hr && (!p.bp || r < p.bp)) { p.bp = r; if (p.ti) heirPk(s, e, a, r); } p.wn = (p.wn || 0) + 1; if (r === 1 && p.ti) p.n1 = (p.n1 || 0) + 1; }
 }
 function waCoPay(s) { const M = WA_CP; WA_CP = null; if (!M) return; const t = coT(s); for (const [g, v] of M) if (v > 0) ledGM(g, () => { coIn(t, v, '앨범·음원', coGF(g)); coSettle(s, t, g, v); }); }
 // 수록곡 역주행 (플레이어 수록곡과 같은 확률 · 같은 조건 — music.js chartWomP · CHART_BS.vp): 지난달 네 주를 한 번에 굴린다 — 플레이어 쪽 곡의 지난달 순위를 매기기 전에 (game.js tick). 화력 (mktPw)에는 난수가 없다
@@ -438,8 +438,8 @@ function waVz(s) {
   const W0 = mktW(s.t, 0) - 4;
   for (const e of s.w.mk.S) {
     if (e.vp == null || e.vz || W0 + 3 <= e.w0 || W0 - e.w0 >= CHART_WK.n) continue;
-    const n = npcBy(s, e.o), g = !n && e.m === 2 && coOn(s) ? (coT(s).groups || []).find(x => x.wo === e.o) : null; if (!n && !g) continue;
-    const f = n ? npcFans(n) : coGFans(g), tr = !n || n.ag && n.ag !== '소속 없음' ? 2 : 0, x = { w2: 1, wk: [], wom: CHART_WK.wq * e.q, pot: chartPub(e.vp), q: e.q };
+    const n = npcBy(s, e.o), g = !n && e.m === 2 && coOn(s) ? (coT(s).groups || []).find(x => x.wo === e.o) : null, h = !n && !g ? heirHr(s, e) : null; if (!n && !g && !h) continue;
+    const f = n ? npcFans(n) : h ? h.f : coGFans(g), tr = h ? h.tr : !n || n.ag && n.ag !== '소속 없음' ? 2 : 0, x = { w2: 1, wk: [], wom: CHART_WK.wq * e.q, pot: chartPub(e.vp), q: e.q };
     for (let i = Math.max(1, W0 - e.w0); i < CHART_WK.n && i < W0 + 4 - e.w0; i++) {
       x.wk.length = i;
       if (!U.chance(chartWomP(x, f, tr) * CHART_BS.vp)) continue;

@@ -227,7 +227,7 @@ function npcMonth(s) {
       if (bad) npcNews(s, n, 'bad', U.pick(['논란에 휩싸였다.', '구설에 올라 사과문을 냈다.'])); // 거물인지도 인기가 깎이기 전 값으로
       npcPopAdd(n, bad ? -U.fl(4, 10) : U.fl(-2, 2), s);
       if (bad && U.chance(0.4)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
-    } else if (n.ag !== '' && n.ce == null && !ctM && U.chance(ps === 'amb' ? 0.006 : 0.003)) { /* v313: 계약 중에는 옮기지 않는다 (이적은 계약이 끝날 때 — npcCtEnd). 소속 없는 인물이 회사에 들어가는 길 */ n.ag = npcAgPick(s, n.f, n.ag, n); npcCtMove(s, n); npcNews(s, n, 'move', npcMoveLine(n)); }
+    } else if (n.ag !== '' && n.ce == null && !ctM && U.chance(ps === 'amb' ? 0.006 : 0.003)) { /* v313: 계약 중에는 옮기지 않는다 (이적은 계약이 끝날 때 — npcCtEnd). 소속 없는 인물이 회사에 들어가는 길 */ const to = npcAgPick(s, n.f, n.ag, n); if (!kidAskCt(s, n, to)) { n.ag = to; npcCtMove(s, n); npcNews(s, n, 'move', npcMoveLine(n)); } }
     else if (U.chance(ps === 'shy' ? 0.008 : 0.002)) { n.ph0 = n.ph; npcPhase(s, n, 'rest'); }
     if (mus) waMonth(s, n); // v381: 앨범 만들기 (기획 · 곡 정하기)
   }
@@ -1871,7 +1871,7 @@ function tpDebut(s, f, free, fix) {
     if (f === 'idolg') tpDmRec(s, fix);
     o = Object.assign(f === 'solo' ? { n: r.n, g: r.g, by: r.by, io: 1 } : {}, { ag: a ? a.n : '소속 없음' });
   } else if (f === 'band') {
-    const C = L.filter(r => r.k === 'band' && !r.ag && wPick(s, r.id, r) && y - r.by >= TP.deb.band[0] && !(r.pw && r.pw[0] === 'me')); // v389: 돌아온 밴드 연습생도
+    const C = L.filter(r => r.k === 'band' && !r.ag && wPick(s, r.id, r, 'deb') && y - r.by >= TP.deb.band[0] && !(r.pw && r.pw[0] === 'me')); // v389: 돌아온 밴드 연습생도
     //   v455: 회사와 약속한 아이 (prodigy.js)가 있으면 그 회사가 그 아이를 넣어 밴드를 만든다
     const W1 = free ? null : C.find(r => r.pw && r.pw[1] <= s.t && AG[r.pw[0].slice(3)]), cg = W1 && W1.pw[0];
     M = [];
@@ -1882,6 +1882,8 @@ function tpDebut(s, f, free, fix) {
     }
     const BA = tpAgs(s).filter(a => a.mkt === 'kr' && !(typeof wcoOvMk === 'function' && wcoOvMk(s, 'ag:' + a.id))); // v388: 마케팅 팀이 모자라 일을 줄이는 기획사는 빼고
     o = { ag: W1 ? AG[cg.slice(3)].n : !free && BA.length && U.chance(TP.bag) ? U.wpick(BA, a => a.con === '밴드 사운드' ? 3 : a.tier === 1 ? 2 : 1).n : '소속 없음' };
+    //   v472: 미성년 자녀가 있으면 회사와 계약하기 전에 부모에게 묻는다 — 동의하면 그 회사가 다음에 내는 밴드에 (위 W1)
+    { const a = o.ag !== '소속 없음' && tpAgs(s).find(a => a.n === o.ag); let w = 0; if (a) for (const [r] of M) if (kidAsk(s, r, 'ag:' + a.id, 'bnd')) w = 1; if (w) return null; }
   } else {
     // v298: 한국 기획사 연습생만 (업계 목록은 한국만 — 일본 · 미국 기획사 연습생은 데뷔하지 않고 내 동기 · 데뷔조가 된다)
     //   v351: 데뷔까지 최소 달은 운영 성향마다 (완성도형 14 · 장기 성장형 9 — worldco.js WCO_TDB.dm). 아이돌 그룹이 하나도 없는 기획사는 예전대로
@@ -1890,7 +1892,7 @@ function tpDebut(s, f, free, fix) {
     //   성향 기준으로 데뷔할 팀이 없으면 예전 기준 (6개월)으로 (Codex 검수: 완성도형 · 장기 성장형만 남으면 그달 데뷔가 사라졌다 — 업계 한 해 데뷔 수는 그대로)
     //   v404: 오디션 프로그램에 나가는 사람 · 그해 데뷔 오디션을 여는 회사의 새 그룹은 빼고
     const AI = auSet(s), hy = auHostY(s);
-    const okA = st => r => r.ag && r.k === 'idol' && !AI.has(r.id) && !(f === 'idolg' && r.ag === hy) && wPick(s, r.id, r) && y - r.by >= TP.deb.idol[0] && AG[r.ag] && s.t - r.am >= (st ? dm(r.ag) : TP.deb.idol[1]) && AG[r.ag].mkt === 'kr' && !tpMine(s, AG[r.ag]) && !ov(r.ag), ok = okA(true); // v388: 마케팅 팀이 모자라 일을 줄이는 기획사는 새 데뷔를 미룬다
+    const okA = st => r => r.ag && r.k === 'idol' && !AI.has(r.id) && !(f === 'idolg' && r.ag === hy) && wPick(s, r.id, r, 'deb') && y - r.by >= TP.deb.idol[0] && AG[r.ag] && s.t - r.am >= (st ? dm(r.ag) : TP.deb.idol[1]) && AG[r.ag].mkt === 'kr' && !tpMine(s, AG[r.ag]) && !ov(r.ag), ok = okA(true); // v388: 마케팅 팀이 모자라 일을 줄이는 기획사는 새 데뷔를 미룬다
     if (f === 'idolg') {
       const grp = q => { const P = {}; for (const r of L) if (q(r)) (P[r.ag + r.g] = P[r.ag + r.g] || []).push(r); return Object.values(P).filter(x => x.length >= 4); };
       let C = grp(ok);
@@ -1929,7 +1931,7 @@ function tpDebut(s, f, free, fix) {
   //   v381: 데뷔 팬은 소속사 크기 · 멤버로 (플레이어 그룹과 같은 표), 데뷔 앨범 (아이돌 그룹은 데뷔조 동안 만들어 둔 앨범으로 다음 달에)
   const n = npcMake(s, f, true, o);
   waDebF(s, n); waDebut(s, n);
-  { const v = auAfTake(s, M.map(x => x[0])); if (v) npcSetFans(n, npcFans(n) + v); } // v404: 방송으로 얻은 이름값의 절반이 첫 팬에
+  { const v = auAfTake(s, M.map(x => x[0])); if (v) npcSetFans(n, npcFans(n) + v); } kidDebFan(s, n); /* v472 */ // v404: 방송으로 얻은 이름값의 절반이 첫 팬에
   return n;
 }
 // ───── v319 (14-5): 지어낸 사람 걷어 내기 ② — 업계 신인 (배우 · 예능인 · 모델 · 성우 · 웹툰 · 웹소설 작가 · 버튜버)도 세계의 지망생에서 ─────
@@ -2140,12 +2142,12 @@ function npcSeeded(key, f) {
 function npcIndie(s, type) {
   if (type === 'band') return tpDebut(s, 'band', true);
   tpEnsure(s);
-  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && !r.pw /* v455 */ && wPick(s, r.id, r) && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && skOwn(r, 'compose') && y - r.by >= TP.deb.band[0]); // v389: 돌아온 밴드 연습생도
+  const y = calY(s), C = s.tp.L.filter(r => r.k === 'band' && !r.ag && !r.pw /* v455 */ && wPick(s, r.id, r, 'deb') && (r.pt === 'guitar' || r.pt === 'keyboard') && r.sk.vocal && skOwn(r, 'compose') && y - r.by >= TP.deb.band[0]); // v389: 돌아온 밴드 연습생도
   if (!C.length) return null;
   const r = U.pick(C);
   tpGone(s, r); tpToW(s, r); tpDebP(s, r, 'solo'); s.tp.L = s.tp.L.filter(x => x !== r);
   if (typeof schDebut === 'function') schDebut(s, r);
-  return npcMake(s, 'solo', true, { n: r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(tpPow(s, 'band', [r]), 1, 100)), st: tpStar(s, [r]), ag: '소속 없음', pi: [r.id] });
+  const n = npcMake(s, 'solo', true, { n: r.n, g: r.g, by: r.by, sk: Math.round(U.clamp(tpPow(s, 'band', [r]), 1, 100)), st: tpStar(s, [r]), ag: '소속 없음', pi: [r.id] }); kidDebFan(s, n); return n; // v472
 }
 // 회사 · 레이블을 떠난 그룹 · 음악가는 업계 목록으로 돌아간다 (company.js hireEnd · label.js lbRelease — coNpcBack). o: { f, n 이름, g, by, mb 멤버 이름, pi 멤버 사람 id, ag 소속, fans, sk 실력, st 스타성, dy 데뷔한 해, io }
 //   데뷔한 지 2년이 안 됐으면 신인, 아니면 시기는 처음 만든 인물처럼 섞는다 (npcMake). 팬은 회사에서 모은 그대로

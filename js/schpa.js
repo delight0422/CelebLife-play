@@ -155,7 +155,7 @@ function schPRec(s, x) {
 // 11월 입시: 학교가 없는 열다섯 살
 function schPNew(s, y) { return schPOut(s).filter(x => !x.hs && y - x.by === 15 && x.sk && x.tal).map(x => schPRec(s, x)); }
 // 대회: 소속이 없는 학생 (세계의 기획사 연습생과 같게 플레이어 회사의 연습생도 나가지 않는다)
-function schPCt(s) { return schPOut(s).filter(x => { const w = s.w.P[x.id] || {}; return x.hs && !x.co && !x.coT && !x.trainee && x.rel !== '멤버' && !w.tm && !w.ag && !w.va && !w.yc && x.sk && x.tal; }).map(x => schPRec(s, x)); }
+function schPCt(s) { return schPOut(s).filter(x => { const w = s.w.P[x.id] || {}; return x.hs && !x.co && !x.coT && !x.trainee && x.rel !== '멤버' && !myMate(s, x.id) && !w.tm && !w.ag && !w.va && !w.yc && x.sk && x.tal; }).map(x => schPRec(s, x)); }
 // 반년마다 (npc.js tpKidsH): 학교 수업으로 크는 몫 — 회사가 가르치는 특기는 빼고 (schLesson)
 function schPLes(s, Y) {
   if (!schOn(s)) return;
@@ -168,7 +168,7 @@ function schPLes(s, Y) {
 function schCrWho(s, r, id, T, C) {
   const x = s.people[id], w = s.w.P[id], c = x && x.co; if (c && c.role !== 'cand') return c.role === 'tr' ? 'tr' : 'ind';
   if (T[id] === r) return schCareer(s, r, C);
-  if (r.tm || w && (w.tm || w.sj || w.ps || w.va || w.yc) || x && x.rel === '멤버') return 'ind'; if (x && x.trainee) return 'tr'; // 연습생 동기는 x.ind도 있다 (npc.js tpMate)
+  if (r.tm || w && (w.tm || w.sj || w.ps || w.va || w.yc) || x && (x.rel === '멤버' || myMate(s, id))) return 'ind'; if (x && x.trainee) return 'tr'; // 연습생 동기는 x.ind도 있다 (npc.js tpMate)
   return x && x.ind ? 'ind' : schCrUW(x ? { hs: r.hs, wp: w && w.wp != null ? w.wp : x.wp } : r);
 }
 

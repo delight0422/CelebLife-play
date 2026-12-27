@@ -2009,7 +2009,7 @@ function idolMemMonth(s, t) {
 // 내 그룹에서 멤버 한 명이 떠난다 (재계약 때 몇 명이 떠나는 것과 같게 — idolev.js idolRenew). 나 혼자 남으면 해체하고 false
 function idolMemQuit(s, t, x, why) {
   const g = t.g, n0 = g.members.length + 1, ln = memOutTx(g, x, why);
-  x.rel = '전 멤버'; g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; if (g.hz) delete g.hz[x.id];
+  relTo(x, '전 멤버'); g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; if (g.hz) delete g.hz[x.id];
   const fr = memFanCut(g, n0, why);
   twAdd(g, -10);
   addLog(s, ln, 'career');
@@ -2805,7 +2805,7 @@ function makeGroup(s, t, surv, fix) {
     const main = U.pick(['vocal', 'dance', 'rap', 'vocal']);
     ids.push(makeMusicMate(s, { g: p.g, rel: '멤버', job: '아이돌', met: '같은 그룹 멤버', mkt: ag.mkt, tal: ['music', 'voice', 'rhythm', 'looks', 'star'], sk: { vocal: ag.thr + (main === 'vocal' ? 10 : 0), dance: ag.thr + (main === 'dance' ? 10 : 0), rap: main === 'rap' ? ag.thr + 10 : ag.thr - 8, variety: ag.thr - 12 } }).id);
   }
-  for (const id of ids) { const n = s.people[id]; n.rel = '멤버'; n.job = '아이돌'; n.trainee = null; n.aff = Math.max(n.aff, 40); n.metOrg = ag.n; }
+  for (const id of ids) { const n = s.people[id]; relTo(n, '멤버'); n.job = '아이돌'; n.trainee = null; n.aff = Math.max(n.aff, 40); n.metOrg = ag.n; }
   const all = [s.me].concat(ids);
   uniqNames(s, all); // 같은 그룹에 동명이인은 없다 (v163)
   const star = Math.round(all.reduce((a, id) => a + s.people[id].tal.star, 0) / all.length + U.normal(0, 6));
@@ -3526,7 +3526,7 @@ function bandMate(s, k, base, o = {}) {
 // 멤버 한 명이 들어온다. 꼭 필요한 파트가 다 차면 밴드가 결성된다
 function addBandMember(s, x, k, how) {
   const t = s.tracks.band;
-  x.rel = '멤버'; x.job = '밴드 멤버'; x.met = `밴드 「${t.b.name}」 (${how})`; x.contactT = s.t; x.aff = Math.max(x.aff, 45); x.hidden = false;
+  relTo(x, '멤버'); x.job = '밴드 멤버'; x.met = `밴드 「${t.b.name}」 (${how})`; x.contactT = s.t; x.aff = Math.max(x.aff, 45); x.hidden = false;
   if (t.st !== 'forming') twAdd(t.b, -15); // 새 멤버와는 처음부터 다시 맞춰야 한다 (v117)
   t.b.members.push(x.id); t.b.part[x.id] = k;
   let r = `${josa(x.name, '이가')} 밴드 「${t.b.name}」의 ${josa(partN(k), '으로')} 들어왔다.`;
@@ -3626,7 +3626,7 @@ function startBand(s, d, name) {
   const part = {};
   // 이미 있는 밴드에 들어가면(AI가 만든 밴드) 동명이인이 없게 (v163)
   if (d.join) uniqNames(s, [s.me].concat(d.mem.map(x => x[0])));
-  for (const [id, k] of d.mem) { const m = s.people[id]; m.rel = '멤버'; m.job = '밴드 멤버'; m.met = `밴드 「${name}」`; m.hidden = false; part[id] = k; }
+  for (const [id, k] of d.mem) { const m = s.people[id]; relTo(m, '멤버'); m.job = '밴드 멤버'; m.met = `밴드 「${name}」`; m.hidden = false; part[id] = k; }
   const old = s.tracks.band;
   const full = d.mem.length > 0;
   s.tracks.band = { st: full ? 'indie' : 'forming', b: { name, members: d.mem.map(x => x[0]), part, my: d.k, f: d.join ? U.int(200, 900) : 0, tw: d.join ? U.int(25, 40) : 20 }, months: 0, rel: 0, nextRel: U.int(4, 7), idle: 0, cut: 0, tier: 0, ag: null, agN: '', bestPeak: null, yearBest: 0, hist: old.hist || [], sn: old.sn };
@@ -3776,7 +3776,7 @@ CAREERS.band = {
     if (!['forming', 'indie', 'signed'].includes(t.st)) return [];
     const A = [];
     if (t.st === 'signed') { const pen = bandBreakPen(t); A.push({ t: '회사와 계약 해지', h: `계약이 ${Math.max(0, t.contract - t.cm)}개월 남았다 · 위약금 ${fmtWon(pen)} · 밴드는 인디로 돌아간다`, ok: true, danger: true, confirm: `${josa(t.agN, '과와')}의 계약을 해지할까요? 위약금 ${fmtWon(pen)}을 물어야 해요.`, run: s => { s.debt += pen; const n = t.agN; t.hist.push(`${n} (계약 해지)`); t.exAg = t.ag; t.st = 'indie'; t.ag = null; t.agN = ''; t.tier = 0; t.cut = 0; t.nextRel = U.int(3, 6); t.subSong = t.subLyr = false; t.spec = t.rn = t.rnw = t.rnW = t.c0 = null; return `${josa(n, '과와')}의 계약을 해지했다. 밴드는 다시 인디가 됐다.` + fx(s, { rep: -3 }); } }); }
-    if (t.st === 'forming') A.push({ t: '밴드 만들기 그만두기', ok: true, danger: true, run: s => { for (const m of bandAll(s, t)) { m.rel = '친구'; } t.st = 'ended'; t.endNote = `밴드 「${t.b.name}」 (결성 전에 그만둠)`; t.hist.push(t.endNote); return '밴드 만들기를 그만뒀다.'; } });
+    if (t.st === 'forming') A.push({ t: '밴드 만들기 그만두기', ok: true, danger: true, run: s => { for (const m of bandAll(s, t)) { relTo(m, '친구'); } t.st = 'ended'; t.endNote = `밴드 「${t.b.name}」 (결성 전에 그만둠)`; t.hist.push(t.endNote); return '밴드 만들기를 그만뒀다.'; } });
     else A.push({ t: '밴드 그만두기', h: t.st === 'signed' ? `계약 중에 나가면 위약금 ${fmtWon(1000e4 * t.tier)}` : '멤버들에게 미안하지만 혼자 나온다', ok: true, danger: true, confirm: '정말 밴드를 그만둘까요?', run: s => { if (t.st === 'signed') s.debt += 1000e4 * t.tier; endBand(s, '탈퇴'); return '밴드를 그만뒀다.'; } });
     return A;
   },
@@ -4319,7 +4319,7 @@ E({
 function bandMemOut(s, t, m) {
   if (!t.b.members.includes(m.id)) return `${josa(m.name, '은는')} 이미 밴드를 떠났다.`;
   const k = t.b.part[m.id];
-  t.b.members = t.b.members.filter(x => x !== m.id); delete t.b.part[m.id]; m.rel = '전 멤버'; twAdd(t.b, -10);
+  t.b.members = t.b.members.filter(x => x !== m.id); delete t.b.part[m.id]; relTo(m, '전 멤버'); twAdd(t.b, -10);
   return `${josa(m.name, '이가')} 밴드를 나갔다. ${partN(k)} 자리가 비었다.${BAND_NEED.includes(k) ? ' 새 멤버를 구하기 전까지는 공연이 예전 같지 않고, 새 곡도 낼 수 없다.' : ''}`;
 }
 // ───── v252: 멤버 내보내기 (직업 창 '그룹' 탭 맨 아래 — CAREERS.band.grpActs) ─────

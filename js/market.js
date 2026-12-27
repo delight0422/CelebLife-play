@@ -150,7 +150,7 @@ function mktMonth(s) {
     //   v381: 앨범 기록이 있는 곡은 순위 · 주 수 · 음원 몫을 그 앨범에 (수록곡도 — walbum.js waWk)
     if (e.vu) vuWk(s, e, x.r, W); // v398: 순위 · 음원 몫을 그 기수에 (vtunit.js)
     else if (e.al && (!e.m || e.m === 2)) waWk(s, N, e, x.r, W);
-    else if ((e.m === 1 || e.m === 2) && (e.bk || W - e.w0 >= CHART_WK.n)) waLong(s, e, x.r);
+    else if ((e.m === 1 || e.m === 2) && (e.bk || e.hr || W - e.w0 >= CHART_WK.n)) waLong(s, e, x.r); // hr: 자녀로 이어 하기 전에 낸 곡 (heir.js heirAlbs — v472)
     else if (!e.m && !e.k && N[e.o] && W - e.w0 < 8 && W - e.w0 >= (e.pd || 0) && typeof wcoChart === 'function') wcoChart(s, N[e.o], coWkRev(x.r));
     //   v330: 그해 음원 성적 — 차트에 든 주의 화력을 더한다
     if (g) { yr.D[g] = (yr.D[g] || 0) + Math.round(x.pw); if (!yr.M[g]) yr.M[g] = [e.a, e.m ? (g === 'me:player' ? 'solo' : { idol: 'idolg', band: 'band' }[e.j] || 'solo') : e.f]; }

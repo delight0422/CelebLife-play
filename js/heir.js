@@ -10,7 +10,7 @@ function heirGo(s, kid) {
     const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); if (r.ag || r.pw || r.hb) tr = Object.assign({}, r); tpTake(s, [kid.id]); }
     for (const q of s.tp.L) { if (q.kd === 1) q.kd = 2; delete q.hb; }
   }
-  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; delete x.kok; delete x.kin; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!(tr && heirTr(s, kid, tr)) && !heirAct(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
+  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; delete x.kok; delete x.kin; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!(tr && heirTr(s, kid, tr)) && !heirAct(s, kid) && !heirTeam(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
 }
 // 그해 3월이 인생의 몇째 달인가 (s.t)
 function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth, 0, 1e4); }
@@ -37,7 +37,7 @@ function heirJob(s, kid, pj) {
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }
 // 이어 하기 카드의 '지금 하는 일' (ui.js heirCard)
-function heirNow(s, x) { const q = tpOn(s) && s.tp.L.find(z => z.id === x.id); if (q && q.ag && AG[q.ag]) return `${AG[q.ag].n} 연습생`; const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
+function heirNow(s, x) { const q = tpOn(s) && s.tp.L.find(z => z.id === x.id); if (q && q.ag && AG[q.ag]) return `${AG[q.ag].n} 연습생`; const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; const m = r && heirTmN(s, r); if (m) return `${m.f === 'solo' ? NPC_F.solo.n : `${m.f === 'band' ? '밴드' : '그룹'} 「${m.n}」 멤버`}${heirAg(m) ? ` · ${m.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
 function heirSch(s, kid) {
   const sy = schoolYear(s), e = s.edu, h = kid.hs; e.midIn = sy >= 7; e.hsIn = sy >= 10; if (!h || !schOn(s)) return;
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
@@ -208,6 +208,66 @@ function heirDone(s, id, m) {
   s.carM = Object.assign({}, s.carM, { [id]: m }); s.everSuccess = true; const nm = careerSeg(s, id); (s.carOn = s.carOn || {})[id] = { n: nm, from: s.t - m };
   coMeetJob(s, id); addLog(s, `지금 ${josa(nm, '으로')} 활동하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career');
 }
+
+// ═══════ v472 그룹 · 밴드 · 솔로 가수로 이어 하기 (17 자녀의 직업) ═══════
+// 어제까지 세계의 팀이던 그 팀이 플레이어의 팀이 된다. 플레이어의 팀을 업계로 내보내는 길 (npc.js wMeOut · walbum.js waFromMe)을 거꾸로: 멤버는 세계의 그 사람 그대로, 팬 · 계약 · 낸 앨범 · 만들던 앨범 · 차트에 남은 곡 · 상은 기록 그대로
+//   기록에 없는 것: 팬덤 이름은 팀 번호로 정해진 이름 (언제 봐도 같다), 팀워크는 함께한 햇수로. 업계 목록에서는 빠지고, 끝난 활동으로 남기지 않는다 (지금도 하고 있으므로)
+const HEIR_TM = { idolg: 'idol', band: 'band', solo: 'solo' }, HEIR_WT = { idol: '앨범', band: '밴드 싱글', solo: '싱글' };
+function heirTmN(s, r) { const n = r && r.st !== 2 && r.tm ? npcBy(s, r.tm) : null; return n && HEIR_TM[n.f] && (n.pi || []).includes(r.id) ? n : null; }
+// 같은 팀의 멤버
+function heirMate(s, n, id, job) {
+  const r = s.w.P[id], met = `${n.f === 'band' ? '밴드' : '그룹'} 「${n.n}」`; let x = s.people[id]; if (!r || r.st === 2 || x && x.alive === false) return null;
+  if (!x) { x = makeIndustry(s, job, { id, name: r.n, g: r.g, by: r.by, aff: 50, rel: '멤버', met }); wApply(s, x, r); wRealSk(s, x, r); } else { tcSyn(s, r); relTo(x, '멤버'); x.aff = Math.max(x.aff || 0, 50); x.met = x.met || met; }
+  x.job = job; x.ind = true; x.hidden = false; x.contactT = s.t; delete x.wjb; for (const q of ['tm', 'ys']) delete r[q]; r.st = 1; return x;
+}
+// 자녀가 쓴 곡은 플레이어의 자작곡으로 (walbum.js waOwn을 거꾸로)
+function heirPkMe(s, a) { for (const p of a.mk.pk) if (p.cid === s.me) { p.by = '나'; delete p.cid; } return a; }
+// 이어 하기 전에 낸 곡 (e.hr — 차트): 순위를 새로 쓰면 곡 카드 · 작품 기록 · 최고 순위도 (walbum.js waLong) · 역주행을 굴릴 때의 팬 (waVz)
+function heirPk(s, e, a, r) { a.peak = r; const w = (s.works || []).find(w => w.card === a), t = s.tracks[e.j]; if (w) w.note = chartText(r) + (a.wins ? ` · 음악방송 1위 ${a.wins}회` : ''); if (t && e.j !== 'idol' && (!t.bestPeak || r < t.bestPeak)) t.bestPeak = r; }
+function heirHr(s, e) { const t = e.hr && e.m === 1 && trackOn(s, e.j) ? s.tracks[e.j] : null; return !t ? null : { f: e.j === 'idol' ? t.g ? groupFans(t.g) : 0 : e.j === 'band' ? t.b.f : (s.jf || {}).solo || 0, tr: t.ag ? 2 : 0 }; }
+// 만들던 앨범 → 플레이어의 '이번 앨범' (album.js albKeep의 모양)
+function heirAlb(s, A) {
+  const o = heirPkMe(s, waToCo(s, { c: A.c, z: A.sz, s: A.sg, y: calY(s) })), T = A.sg[0], S = A.sg.slice(1), mi = T[1] === s.me;
+  return { at: Math.min(s.t, A.at), q: T[3], q0: T[3], side: S.length ? S.reduce((a, g) => a + g[3], 0) / S.length : null, c: A.c, title: T[0], cid: mi ? null : T[1] || null, w: mi ? '나' : T[2], mine: mi, sub: S.filter(g => g[1] === s.me).map(g => g[0]), lyrT: false, lyrS: [], mk: o.mk, npc: 1, sz: A.sz };
+}
+// 앨범 · 차트 · 곡 창고 · 활동 계획을 플레이어의 팀 H로. 가장 높은 순위를 돌려준다
+function heirAlbs(s, n, id, H, by) {
+  const key = 'me:' + id, y0 = me(s).by, CID = {}, mk = mktOn(s) ? s.w.mk : null; let best = 0;
+  if (mk) { for (const e of mk.S) if (e.o === n.id && !e.m) { if (!e.pa && e.al) CID[e.al] = e.id; Object.assign(e, { m: 1, g: key, j: id, hr: 1 }); } waYr(mk, n.id, key); } // hr: 이어 하기 전에 낸 곡 (market.js mktMonth)
+  const W = (n.disc || []).map(D => { const a = heirPkMe(s, waToCo(s, D)), card = Object.assign({}, waCard(a), { by, wins: D.s1 || 0 }); if (CID[D.id]) card.cid = CID[D.id]; if (a.peak && (!best || a.peak < best)) best = a.peak; return { y: D.y, a: D.y - y0, type: id === 'idol' && D.db ? '데뷔 앨범' : HEIR_WT[id], title: a.title, by: id === 'band' ? `「${by}」` : by, sc: D.e || Math.round(D.s[0][3]), note: chartText(a.peak) + (D.s1 ? ` · 음악방송 1위 ${D.s1}회` : ''), card, sz: D.z, ev: D.e, jd: D.j, al: D.al || undefined, cl: D.cl || undefined, ff: D.ff }; });
+  s.works = W.concat(s.works || []).sort((p, q) => p.y - q.y);
+  for (const k in s.w.C || {}) { const c = s.w.C[k]; if (c.stk) for (const z of c.stk.songs) if (z.g === n.id) z.g = key; if (c.pg && c.pg[n.id]) { c.pg[key] = c.pg[n.id]; delete c.pg[n.id]; } if (c.dg) delete c.dg[n.id]; }
+  milMv(n, H); for (const k of ['lastFull', 'lastSize', 'relT', 'cRun', 'cp']) if (n[k] != null) H[k] = n[k]; H.sig = waSig(s, n); H.aFlops = n.aFlops || 0; return best;
+}
+// 만들던 앨범이 나올 달을 예약한다. 다음 앨범까지 남은 달을 돌려준다 (99 만드는 중)
+function heirRel(s, n, id, t) {
+  const A = n.alb; if (!(A && A.sg)) return Math.max(1, A ? 1 : (n.anx != null ? n.anx : s.t) - s.t);
+  const a = heirAlb(s, A), dl = Math.max(1, A.rel - s.t); t.alb = a;
+  if (id === 'idol') queueEv(s, 'idol_cbres', dl, { c: a.c, debut: !!A.db, a }); else queueEv(s, id === 'band' ? 'band_relres' : 'solo_relres', dl, { q: a.q, self: a.mine, lyr: false, title: a.title, c: a.c, w: a.w, mk: a.mk, a, alb: 1, ag: t.ag || undefined }, true); return 99;
+}
+function heirTeam(s, kid) {
+  const r = s.w && s.w.P[kid.id], n = heirTmN(s, r); if (!n) return ''; heirPast(s, r); const id = HEIR_TM[n.f], y = calY(s);
+  if (n.f === 'band') npcBandPt(s, n); let ag = heirAg(n); if (!ag && id === 'idol') { n.ag = npcAgPick(s, 'idolg', '소속 없음', n); npcCtMove(s, n); ag = heirAg(n); if (!ag) return ''; } // 아이돌 그룹은 회사가 있어야 활동한다
+  const d0 = Math.min(s.t - 1, npcD0(s, n)), m0 = Math.max(1, s.t - d0), Y0 = Math.floor((s.birthYear * 12 + s.birthMonth + s.t - m0) / 12), m = r.ys != null && r.ys > Y0 ? Math.max(1, Math.min(m0, s.t - heirAt(s, r.ys))) : m0 /* 나중에 들어온 멤버 */, fans = npcFans(n), M = id === 'solo' ? [] : n.pi.filter(i => i !== r.id).map(i => heirMate(s, n, i, id === 'band' ? '밴드 멤버' : '아이돌')).filter(Boolean), ids = M.map(x => x.id), N = ids.length + 1;
+  const left = ag && n.ce != null ? Math.max(1, n.ce - s.t) : ag ? 12 : 0, cut = ag ? n.cc != null ? n.cc / 100 : ag.cut : 0, db = wcoNpcDebt(s, n) || 0, sn = id === 'solo' && n.n !== kid.name ? { sur: '', given: n.n, nick: '' } : undefined, C = ag ? { ag: ag.id, agN: ag.n, tier: ag.tier, mkt: ag.mkt } : { ag: null, agN: '', tier: 0, mkt: 'kr' }, dn = (n.disc || []).length;
+  for (const q of ['tm', 'ys']) delete r[q]; r.st = 1; s.npc.L.splice(s.npc.L.indexOf(n), 1); if (Object.values(s.w.P).some(q => (q.h || []).some(h => h[2] === n.id))) s.w.T[n.id] = { f: n.f, n: n.n, by: n.by, ag: n.ag, pi: [], y1: y, why: 'co', fans }; /* 먼저 나간 멤버의 지난 활동이 가리키는 팀 */ let t, H, mine = fans;
+  if (id === 'idol') {
+    H = { tw: Math.round(Math.min(60, 20 + m0 * 0.5)), name: n.n, fandom: FANDOM_NAMES[hashN(n.id) % FANDOM_NAMES.length], members: ids, pos: assignIdolPos(s, [s.me].concat(ids)), mo: null, star: n.st || 50, f: { kr: fans, jp: 0, us: 0 }, base: 0 };
+    t = Object.assign({ st: 'active', kind: 'idol', part: null, stype: null, cut, gMonths: m0 + left, months: m0, contract: m0 + left, cEnd: 0, fails: 0, rank: 0, pool: 0, team: false, prep: 0, promo: 0, cbCount: n.a0 ? Math.max(dn, Math.min(6, Math.floor(m0 / 8))) : dn, flops: n.aFlops || 0, yearBest: 0, jpDebut: false, usDebut: false, debt: Math.round(db / N), firstPay: !db, hist: [], g: H }, C); t.pos = H.pos[s.me];
+    mine = fans * U.clamp(0.3 + ((kid.tal.looks * 0.4 + kid.tal.star * 0.3 + Math.max(lv(kid, 'vocal'), lv(kid, 'rap')) * 0.15 + lv(kid, 'dance') * 0.15) - 45) / 80, 0.12, 0.85) * 3 / N; // 플레이어 그룹의 앨범이 내 팬으로 이어지는 몫과 같은 식 (music.js idolRelease)
+  } else if (id === 'band') {
+    H = { name: n.n, members: ids, part: Object.fromEntries(ids.map(i => [i, (s.w.P[i] || {}).pt || 'vocal'])), my: r.pt || 'vocal', f: fans, tw: Math.round(Math.min(60, 20 + m0 * 0.5)) }; for (const i of ids) s.people[i].part = H.part[i];
+    t = Object.assign({ st: ag ? 'signed' : 'indie', b: H, months: m, rel: dn, idle: 0, cut, cm: m, contract: ag ? m + left : 0, debt: Math.round(db / N), firstPay: !db, fromTr: false, bestPeak: null, yearBest: 0, hist: [] }, C); if (ag) t.c0 = bandC0(t); mine = fans * 0.35;
+  } else {
+    t = H = Object.assign({ st: ag ? 'signed' : 'indie', type: bestSoloType(s), cut, months: m, contract: ag ? m + left : 0, rel: dn, bestPeak: null, yearBest: 0, withGroup: false, fromTr: !!n.io && !!ag, debt: Math.round(db), firstPay: !db, hist: [] }, C); if (sn) t.sn = sn;
+  }
+  if ((n.aw || []).concat(r.aw2 || []).some(e => e[1] === MKA.C.findIndex(c => c[0] === 'new'))) t.rookie = true; // 신인상은 한 번
+  s.tracks[id] = t; if (n.hz && id === 'idol') for (const [i, e] of n.hz) if (ids.includes(i) && e > s.t) (H.hz = H.hz || {})[i] = e - s.t; // 쉬고 있던 멤버
+  const best = heirAlbs(s, n, id, H, id === 'solo' ? actName(s, 'solo') : n.n), nx = heirRel(s, n, id, t); if (id === 'idol') t.nextCb = nx; else { t.nextRel = nx; t.bestPeak = best || null; }
+  (s.npc.deb = s.npc.deb || {})[n.f] = Y0; s.flags.musicDebutT = s.t - m0; s.flags.musicDebutY = Y0; mine = Math.round(mine);
+  s.fans.kr = Math.max(s.fans.kr, mine); s.jf = Object.assign({}, s.jf, { [id]: mine }); s.jpop = Object.assign({}, s.jpop, { [id]: n.pop }); s.fame = Math.round(npcPopOf(mine, n.f)); heirDone(s, id, m); return id;
+}
+
 // 이어 하기 전에 찍은 작품이 공개됐다 (market.js mktVOpen)
 function heirOpen(s, v, c) {
   const an = v.k === 'anime', id = an ? 'voice' : 'actor', t = trackOn(s, id) && s.tracks[id], sc = Math.round(v.sc); if (!t) return;

@@ -1840,7 +1840,7 @@ function idolRenew(s, t, pa, pc, cut1) {
   if (r < pc && M.length >= 2) {
     // 몇 명만 남는다: 떠난 멤버 몫만큼 팬이 떠나고, 파트를 다시 나누느라 팀워크가 흔들린다
     const k = U.int(1, Math.max(1, Math.floor(M.length / 2))), out = idolLeavers(s, t, M, k);
-    for (const x of out) { x.rel = '전 멤버'; g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; bond(s, x, 2); }
+    for (const x of out) { relTo(x, '전 멤버'); g.members = g.members.filter(id => id !== x.id); delete g.pos[x.id]; bond(s, x, 2); }
     const keep = 1 - 0.5 * k / (M.length + 1);
     MK.forEach(m => { g.f[m] = Math.round(g.f[m] * keep); });
     twAdd(g, -10);

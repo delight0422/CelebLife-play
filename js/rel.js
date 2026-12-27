@@ -299,9 +299,12 @@ function plainYear(s) {
 // ═══════ v445 만난 사람의 업계 일 (14-10) ═══════
 // 만난 사람도 세계 사람처럼 연습생이 되고, 데뷔하고, 회사에 들어가고, 옮기고, 그만둔다. 예전에는 플레이어가 한번 만나면 세계의 모든 고르기에서 빠졌다 (!s.people[…])
 //   빼는 사람: 다른 후보 명단에 있는 사람, 세상을 떠난 · 숨은 사람, 플레이어 회사 사람 (지원자까지 · 전문 CEO), 플레이어의 직장 팀 사람 (coT), 같은 그룹 · 밴드 멤버, 지금 다니는 회사의 연습생 동기, 교수 제자, 채널을 하는 사람, 부모님 (업계에서 활동하던 이전 주인공은 그대로)
+//   v472: 플레이어의 그룹 · 밴드에 있는 사람은 관계가 가족이어도 (myMate)
+function myMate(s, id) { const T = s.tracks || {}, i = T.idol, b = T.band; return !!(i && i.st === 'active' && i.g && i.g.members.includes(id) || b && b.b && b.st !== 'ended' && (b.b.members || []).includes(id)); }
+function relTo(x, w) { if (!P_KIN.includes(x.rel)) x.rel = w; } // 팀 때문에 바뀌는 관계: 가족은 그대로
 function wLive(s, id) {
   const x = s.people && s.people[id]; if (!x) return true;
-  if (id === s.me || x.alive === false || x.hidden || x.co || x.coT || x.yt || ['엄마', '아빠'].includes(x.rel) && !(s.w.P[id] || {}).pm || x.rel === '멤버' || x.rel === '제자' && !x.stu) return false; // v463: 자녀도 세계의 흐름에 (새 일은 아래 wPick)
+  if (id === s.me || x.alive === false || x.hidden || x.co || x.coT || x.yt || ['엄마', '아빠'].includes(x.rel) && !(s.w.P[id] || {}).pm || x.rel === '멤버' || myMate(s, id) || x.rel === '제자' && !x.stu) return false; // v463: 자녀도 세계의 흐름에 (새 일은 아래 wPick)
   if (x.rel === '동기' && x.trainee && trackOn(s, 'idol') && s.tracks.idol.st === 'trainee' && s.tracks.idol.ag === x.trainee) return false;
   if (x.rel === '업계' && x.ind && s.w && s.w.P[id] && !wJobNm(s, s.w.P[id], false)) return false; // 아직 만나지 않은 채 다른 후보 명단에 있는 사람 (배우 · 크리에이터 후보)은 두 번 부르지 않는다
   return !(typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === id));
@@ -310,7 +313,7 @@ function wLive(s, id) {
 //   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
 //   v463: 플레이어의 자녀는 열린 일에만 (KID_OPEN — 버전마다 하나씩 연다)
 //   분야: sch 학교 (v465) · ms 스태프 명단 · co 회사 자리 · inst 학원 강사 (v468)
-const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr', 'tr'];
+const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr', 'tr', 'deb']; // v472: 모두 열었다. 분야를 주지 않고 부르는 자리 (플레이어 밴드의 멤버 구하기 · 처음 시장 채우기 등)에는 자녀가 나오지 않는다
 const KID_F = { actor: 'act', model: 'act', variety: 'act', voice: 'act', act: 'act', webtoon: 'cr', webnovel: 'cr', vtuber: 'cr', vt: 'cr', solo: 'deb', idolg: 'deb', band: 'deb', idol: 'tr' }; // 업계 분야 · 꿈 → 여는 이름
 function kidShut(s, id, f) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && (!KID_OPEN.includes(f) || !!x.kq || !!x.kno && pAge(s, x) < 19); } // v469: 동의를 기다리거나 (x.kq) 부모가 말렸다 (x.kno — kid.js)
 function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r); }

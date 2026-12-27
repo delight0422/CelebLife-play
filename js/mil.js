@@ -51,7 +51,7 @@ function milActs(s, Z, TS) { // Z: 풀에만 있는 사람의 기록도 모은�
   if (w.vr) for (const a of vtAgencies()) for (const r of vrL(s, a)) put(r.id, 's');
   for (const id in s.people) {
     const x = s.people[id]; if (x.alive === false) continue;
-    if (x.rel === '멤버' || x.co && x.co.role !== 'staff' && x.co.role !== 'cand' || x.rel === '동기' && x.trainee || x.yt && !x.yt.gone || x.vi && !x.vi.gone) put(id, 's');
+    if (x.rel === '멤버' || myMate(s, id) || x.co && x.co.role !== 'staff' && x.co.role !== 'cand' || x.rel === '동기' && x.trainee || x.yt && !x.yt.gone || x.vi && !x.vi.gone) put(id, 's');
   }
   return A;
 }

@@ -104,7 +104,7 @@ function auName(s, k) { const A = s.aud, K = A.nk = A.nk || {}, L = AU_NM[k], lo
 function auElig(s, ag, k) {
   const y = calY(s), o = [];
   if (ag === 'co') { const t = coT(s), q = coSquad(t, 'idol'); for (const x of coTrainees(s, 'idol', 'music')) if (y - x.by >= AU.a && s.t - x.co.since >= AU.m0 && !(q && q.ids.includes(x.id))) o.push([x.id, auPV(x, 'co', 'co', x.co)]); return o; }
-  for (const r of s.tp.L) if (r.ag === ag && r.k === 'idol' && y - r.by >= AU.a && s.t - r.am >= AU.m0 && wPick(s, r.id, r)) o.push([r.id, auRV(s, r)]);
+  for (const r of s.tp.L) if (r.ag === ag && r.k === 'idol' && y - r.by >= AU.a && s.t - r.am >= AU.m0 && wPick(s, r.id, r, 'deb')) o.push([r.id, auRV(s, r)]);
   const i = (s.tracks || {}).idol; if (!i || i.st !== 'trainee' || i.ag !== ag || i.kind === 'band') return o;
   for (const x of people(s, x => x.rel === '동기' && x.trainee === ag && !x.part)) if (y - x.by >= AU.a && (x.tam == null ? i.months : s.t - x.tam) >= AU.m0 && !o.some(z => z[0] === x.id)) o.push([x.id, auPV(x, 'ma', ag, x)]);
   if (auMeOK(s, i) && !(k === 'big' && i.kind === 'solo')) o.push(['me', auQ(s, 'me')]); return o; // 솔로 연습생은 새 그룹을 뽑는 방송에 나가지 않는다
@@ -176,10 +176,10 @@ function auFeb(s, c, late) {
 let AU_F = null;
 function auFree(s) {
   const c = auC(s); if (AU_F && AU_F.c === c && AU_F.t === s.t) return AU_F.L;
-  const I = new Map((c.fr || (c.fr = auFreeIds(s))).map((id, i) => [id, i])), L = s.tp.L.filter(r => I.has(r.id) && !r.ag && wPick(s, r.id, r)).sort((a, b) => I.get(a.id) - I.get(b.id)).map(r => [r, auBase(auRV(s, r), 'con')]); AU_F = { c, t: s.t, L }; return L;
+  const I = new Map((c.fr || (c.fr = auFreeIds(s))).map((id, i) => [id, i])), L = s.tp.L.filter(r => I.has(r.id) && !r.ag && wPick(s, r.id, r, 'deb')).sort((a, b) => I.get(a.id) - I.get(b.id)).map(r => [r, auBase(auRV(s, r), 'con')]); AU_F = { c, t: s.t, L }; return L;
 }
 function auFreeIds(s) {
-  const y = calY(s), B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !r.m && wPick(s, r.id, r) && y - r.by >= AU.a && y - r.by <= TP.age.idol[1]);
+  const y = calY(s), B = s.tp.L.filter(r => r.k === 'idol' && !r.ag && !r.pw && !r.m && wPick(s, r.id, r, 'deb') && y - r.by >= AU.a && y - r.by <= TP.age.idol[1]);
   return B.map(r => { const v = auBase(auRV(s, r), 'con'), u = ((econSeed(`${s.w.id}:auf${y}:${r.id}`) >>> 0) + 1) / 4294967298; return [r.id, Math.log(u) / Math.exp((v - 40) / 5)]; }).sort((a, b) => b[1] - a[1]).slice(0, AU.con.ap).map(x => x[0]);
 }
 function auPhi(z) { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; }
@@ -306,7 +306,7 @@ function auFin(s, c, P) {
   if (mi >= 0) queueEv(s, 'au_mres', 0, auMres(s, c, mi), true);
 }
 // 진짜 사람인 동기를 업계로 (플레이어 없이 데뷔하는 동기)
-function auRecOf(s, p) { const r = s.tp.L.find(z => z.id === p.id); if (r) return r; const x = s.people[p.id]; if (!x || !x.trainee) return null; const o = tpFromP(s, x, 'idol', AG[x.trainee], x.tam == null ? s.t - 12 : x.tam); if (x.af) { o.af = x.af; delete x.af; } x.rel = '친구'; x.trainee = null; return o; }
+function auRecOf(s, p) { const r = s.tp.L.find(z => z.id === p.id); if (r) return r; const x = s.people[p.id]; if (!x || !x.trainee) return null; const o = tpFromP(s, x, 'idol', AG[x.trainee], x.tam == null ? s.t - 12 : x.tam); if (x.af) { o.af = x.af; delete x.af; } relTo(x, '친구'); x.trainee = null; return o; }
 function auFinBig(s, c, W, h) {
   const who = W.map(p => p.n).join(' · '), say = (gn, n) => { if (auSee(s)) addLog(s, `📺 데뷔 오디션 ${josa(`「${c.nm}」`, '이가')} 끝났다. ${c.an}의 새 ${gn ? auGN(c.g) + ' ' + josa(`「${gn}」`, '으로') : auGN(c.g) + '으로'} ${n}명이 데뷔한다. (${who})`, 'news'); };
   if (c.cx) { if (auSee(s)) addLog(s, `📺 데뷔 오디션 ${josa(`「${c.nm}」`, '이가')} 끝났지만 남은 사람이 모자라 새 그룹은 나오지 않았다.`, 'news'); return; }
@@ -325,12 +325,12 @@ function auFinCon(s, c, W, h) {
   const news = an => { if (auSee(s)) addLog(s, `📺 경연대회 「${c.nm}」 우승은 ${josa(w.n, '이가')} 차지했다.${an ? ` ${an}에서 솔로 가수로 데뷔한다.` : ''}`, 'news'); };
   if (w.id === 'me') news(w.ag ? w.an : '');
   else if (w.ag === 'co') { s.aud.nw = { y: c.y, nm: c.nm, k: 'con', ids: [w.id] }; news(w.an); auNameQ(s); }
-  else { const r = auRecOf(s, w); if (r) { if (!r.ag) auJoin(s, r, auPickAg(s, r, AU.tw[0], true)); const n = r.ag ? tpDebut(s, 'solo', false, [r]) : null; AU_R = null; if (n) { h.gp = n.n; h.gi = n.id; h.ga = n.ag; } news(n ? n.ag : ''); } }
+  else { const r = auRecOf(s, w); if (r) { if (!r.ag) { const a = auPickAg(s, r, AU.tw[0], true); if (!(a && kidAsk(s, r, 'ag:' + a.id, 'solo') /* v472 */)) auJoin(s, r, a); } const n = r.ag ? tpDebut(s, 'solo', false, [r]) : null; AU_R = null; if (n) { h.gp = n.n; h.gi = n.id; h.ga = n.ag; } news(n ? n.ag : ''); } }
   //   소속 없이 본선에 오른 지망생: 순위가 높을수록 (소속 없는 사람 가운데) 기획사 연습생으로
   F.forEach((p, i) => {
     if (p === w || !U.chance(auTakeP(i))) return;
     if (p.id === 'me') { const O = []; for (let k = U.chance(auTakeP(i)) ? 2 : 1; k > 0; k--) { const a = auPickAg(s, null, AU.tw[1], false, O); if (a) O.push(a.id); } if (O.length) queueEv(s, 'au_pick', 0, { nm: c.nm, rk: p.rk, ags: O }); return; }
-    const r = s.tp.L.find(z => z.id === p.id); if (r && !r.ag && !TP_OD[r.k] /* 먼저 떨어진 뒤 꿈을 접거나 (v412) 바꾼 아이 */) { const a = auPickAg(s, r, AU.tw[1]); if (a) { auJoin(s, r, a); (h.tk = h.tk || []).push([p.id, a.n]); } }
+    const r = s.tp.L.find(z => z.id === p.id); if (r && !r.ag && !TP_OD[r.k] /* 먼저 떨어진 뒤 꿈을 접거나 (v412) 바꾼 아이 */) { const a = auPickAg(s, r, AU.tw[1]); if (a && !kidAsk(s, r, 'ag:' + a.id, 'idol') /* v472 */) { auJoin(s, r, a); (h.tk = h.tk || []).push([p.id, a.n]); } }
   });
 }
 function auTakeP(i) { return AU.take[i] || 0; }

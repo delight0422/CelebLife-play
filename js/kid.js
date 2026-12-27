@@ -20,12 +20,19 @@ function npcKin(s, n) { return (n.pi || []).some(id => npFam(s, id)); } // 가�
 //   소속을 적는 자리 앞에서 부른다. 열아홉이 안 된 자녀의 첫 계약이면 참 — 자리만 잡아 두고 (x.kq [회사 열쇠, 일, 달]) 창으로. 그동안 다른 회사는 데려가지 않는다 (rel.js kidShut)
 //   동의하면 x.kok (다음부터는 묻지 않는다). 말리면 열아홉까지 어느 회사에도 지원하지 않는다 (x.kno). 꿈은 그대로
 //   v471: 플레이어의 회사를 맡은 전문 CEO가 뽑을 때도 (열쇠 'me:분야') — 플레이어가 직접 뽑으면 그것이 동의다
-const KA_J = { act: '배우 연습생', vt: '버츄얼 아이돌', idol: '아이돌 연습생', band: '밴드 연습생' };
+const KA_J = { act: '배우 연습생', vt: '버츄얼 아이돌', idol: '아이돌 연습생', band: '밴드 연습생', bndc: '밴드 멤버', soloc: '솔로 가수', bnd: '밴드 멤버', solo: '솔로 가수' }; // v472: bnd 만난 밴드가 기획사와 계약할 때 · solo 경연대회 우승
+function kidAskT(s, x, a) { const n = `${famCall(s, x)} ${josa(x.name, '이가')}`; return { bnd: `${a.n}에서 ${famCall(s, x)} ${x.name}의 밴드에 계약을 제안했다.`, bndc: `${a.n}에서 ${famCall(s, x)} ${x.name}의 밴드에 계약을 제안했다.`, soloc: `${a.n}에서 ${famCall(s, x)} ${x.name}에게 솔로 가수 계약을 제안했다.`, solo: `${n} 경연대회에서 우승했다. ${a.n}에서 솔로 가수 데뷔를 제안했다.` }[x.kq[1]] || `${n} ${a.n}의 오디션에 합격했다.`; }
 const KA_SZ = { 1: '소형', 2: '중형', 3: '대형', 4: '초대형' };
 function kidAsk(s, r, k, j, sc, how) { // sc · how: 학교에서 뽑혔으면 그 학교와 길 (school.js schJoin)
   const x = s.people[r.id]; if (!x || !kidOwn(x) || x.alive === false || x.kok || pAge(s, x) >= 19) return false;
   if (!x.kq) { x.kq = [k, j, s.t]; if (sc) x.kq.push(sc.id, how); queueEv(s, 'kid_ask', 0, { id: r.id }); } return true;
 }
+// v472: 소속 없이 데뷔한 자녀의 밴드 · 솔로가 처음 기획사에 들어갈 때 (npc.js npcMonth). 참이면 이번에는 들어가지 않는다
+function kidAskCt(s, n, to) {
+  const x = (n.pi || []).map(i => s.people[i]).find(x => x && kidOwn(x) && x.alive !== false && !x.kok && pAge(s, x) < 19), a = x && npcAgs(n.f).find(a => a.n === to); if (!a) return false;
+  if (!x.kq && !x.kno) { x.kq = ['ag:' + a.id, n.f === 'solo' ? 'soloc' : 'bndc', s.t]; queueEv(s, 'kid_ask', 0, { id: x.id }); } return true;
+}
+function kidCtN(s, x) { const n = x.kq && /^(bndc|soloc)$/.test(x.kq[1]) && heirTmN(s, s.w.P[x.id]); return n && !heirAg(n) ? n : null; }
 function kidWaitN(s, k) { return people(s, x => x.kq && x.kq[0] === k && x.alive !== false).length; } // 그 회사가 동의를 기다리며 비워 둔 자리
 function kidTrFree(s, M) { return coTrFree(s, M.t, M.f) - kidWaitN(s, 'me:' + M.f); }
 function kidAskAg(s, x) {
@@ -38,18 +45,21 @@ function kidAskCo(s, r, k, M, H, sc, how) { if (!kidOwnId(s, r.id) || M && schPa
 // 달마다: 창이 뜨지 못했으면 다시 묻고, 그사이 열아홉이 됐으면 스스로 들어간다
 function kidAskM(s) {
   for (const x of people(s, q => q.kq)) {
-    const a = kidAskAg(s, x), r = tpOn(s) && s.tp.L.find(q => q.id === x.id); if (!kidOwn(x) || x.alive === false || !a || !r || r.ag) { delete x.kq; continue; }
+    const a = kidAskAg(s, x), r = tpOn(s) && s.tp.L.find(q => q.id === x.id); if (!kidOwn(x) || x.alive === false || !a || (/^(bndc|soloc)$/.test(x.kq[1]) ? !kidCtN(s, x) : !r || r.ag)) { delete x.kq; continue; }
     if (pAge(s, x) >= 19) kidIn(s, x); else if (s.t > x.kq[2] && !(s.queue || []).some(q => q.id === 'kid_ask' && q.d && q.d.id === x.id)) queueEv(s, 'kid_ask', 0, { id: x.id });
   }
 }
 function kidIn(s, x) {
-  const a = kidAskAg(s, x), r = s.tp.L.find(q => q.id === x.id), [, j, , sid, how] = x.kq, sc = sid ? s.w.S[sid] : null; delete x.kq; if (!a || !r) return ''; if (a.f && coTrFree(s, coT(s), a.f) <= 0) return `${a.n} 연습실에 자리가 없어 계약하지 못했다.`; x.kok = 1; x.kin = s.t; // 창으로 알렸다 (kidJobM)
-  if (a.f) { if (sc) { if (how) schCastGr(s, r); schAudTake(s, { t: coT(s), f: a.f }, r, sc, how, how ? ['', '대회', '공연', '시험'][how] + ' 캐스팅' : '교내 오디션'); } else rcTrIn(s, r, a.f, j); } else if (j === 'vt') pdgPw(s, r, 'ag:' + a.a.id, 'vt'); else if (sc) { schJoin(s, r, a.a, how, sc); if (how) schCastGr(s, r); } else { r.ag = a.a.id; r.am = s.t; schAgIn(s, r, a.a); }
+  const a = kidAskAg(s, x), r = s.tp.L.find(q => q.id === x.id), [, j, , sid, how] = x.kq, sc = sid ? s.w.S[sid] : null, ct = kidCtN(s, x); delete x.kq; if (a && ct) { x.kok = 1; ct.ag = a.n; npcCtMove(s, ct); npcNews(s, ct, 'move', npcMoveLine(ct)); return `${josa(x.name, '이가')} ${josa(a.n, '과와')} 계약했다.`; } if (!a || !r) return ''; if (a.f && coTrFree(s, coT(s), a.f) <= 0) return `${a.n} 연습실에 자리가 없어 계약하지 못했다.`; x.kok = 1; x.kin = s.t; // 창으로 알렸다 (kidJobM)
+  if (a.f) { if (sc) { if (how) schCastGr(s, r); schAudTake(s, { t: coT(s), f: a.f }, r, sc, how, how ? ['', '대회', '공연', '시험'][how] + ' 캐스팅' : '교내 오디션'); } else rcTrIn(s, r, a.f, j); } else if (j === 'vt') pdgPw(s, r, 'ag:' + a.a.id, 'vt');
+  else if (j === 'bnd') { pdgPw(s, r, 'ag:' + a.a.id, 'band'); return `${josa(x.name, '이가')} 밴드 멤버들과 함께 ${josa(a.n, '과와')} 계약하기로 했다.`; } // 그 회사가 다음에 내는 밴드에 (npc.js tpDebut W1)
+  else if (j === 'solo') { auJoin(s, r, a.a); const n = tpDebut(s, 'solo', false, [r]), h = n && s.aud && (s.aud.H || []).slice().reverse().find(h => h.k === 'con' && h.w.some(z => z[0] === x.id)); if (h) { h.gp = n.n; h.gi = n.id; h.ga = n.ag; } return n ? `${josa(x.name, '이가')} ${a.n}에서 솔로 가수로 데뷔한다.` : `${josa(x.name, '이가')} ${a.n} 연습생이 되었다.`; }
+  else if (sc) { schJoin(s, r, a.a, how, sc); if (how) schCastGr(s, r); } else { r.ag = a.a.id; r.am = s.t; schAgIn(s, r, a.a); }
   return `${josa(x.name, '이가')} ${a.n}의 ${josa(KA_J[j], '이가')} ${j === 'vt' ? '되기로 했다' : '되었다'}.`; }
 E({
   id: 'kid_ask', cat: '가족', tag: 'family', keepPop: true, title: '첫 계약',
   cond: (s, d) => { const x = d && s.people[d.id]; return !!x && !!x.kq && kidOwn(x) && x.alive !== false && !!kidAskAg(s, x); },
-  text(s, d) { const x = s.people[d.id], a = kidAskAg(s, x); return `${famCall(s, x)} ${josa(x.name, '이가')} ${a.n}의 오디션에 합격했다. 미성년자라 부모의 동의가 있어야 계약할 수 있다.\n\n${a.n} · ${KA_SZ[a.tier] || ''}${a.r != null ? ` · 평판 ${Math.round(a.r)}` : ''}\n하게 될 일: ${KA_J[x.kq[1]]}`; },
+  text(s, d) { const x = s.people[d.id], a = kidAskAg(s, x); return `${kidAskT(s, x, a)} 미성년자라 부모의 동의가 있어야 계약할 수 있다.\n\n${a.n} · ${KA_SZ[a.tier] || ''}${a.r != null ? ` · 평판 ${Math.round(a.r)}` : ''}\n하게 될 일: ${KA_J[x.kq[1]]}`; },
   ch: (s, d) => [
     { t: '동의한다', f: s => kidIn(s, s.people[d.id]) },
     { t: '말린다', no: 1, f: s => kidNo(s, s.people[d.id]) },
@@ -68,6 +78,9 @@ function kidDebut(s, n) {
   const x = s.people[(n.pi || [])[0]]; if (!x || !kidOwn(x)) return ''; n.pop = Math.round(U.clamp(n.pop * kidFmK(s), 1, 98));
   return (s.fame || 0) >= KID_FM.news ? `데뷔했다. ${me(s).name}의 ${x.g === '여' ? '딸' : '아들'}로 기사가 났다.` : '데뷔했다.';
 }
+// v472 그룹 · 밴드 · 솔로: 처음 팬 (팀이면 그 멤버 몫만큼) · 데뷔 앨범 소식에 붙는 글 (walbum.js)
+function kidDebFan(s, n) { const k = (n.pi || []).filter(id => kidOwnId(s, id)).length; if (k) npcSetFans(n, npcFans(n) * (1 + (kidFmK(s) - 1) * k / n.pi.length)); }
+function kidDebAl(s, n) { const id = (n.pi || []).find(id => kidOwnId(s, id)), x = id && s.people[id]; return !x || (s.fame || 0) < KID_FM.news ? '' : ` ${me(s).name}의 ${x.g === '여' ? '딸' : '아들'}${n.f === 'solo' ? '로' : ` ${x.name}의 팀으로`} 기사가 났다.`; }
 // 열아홉 살까지의 자녀 · 형제자매
 function kidFolk(s) { return people(s, x => (x.rel === '자녀' || x.rel === '형제자매') && x.alive !== false && !x.hidden && pAge(s, x) <= KID.out); }
 function kidRec(s, id) { return tpOn(s) ? s.tp.L.find(r => r.id === id && r.kd) || null : null; }
