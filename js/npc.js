@@ -985,7 +985,7 @@ function tpKid(s, k, g, a, m) {
 const TP_ST = [7, 18, 0.25];
 function tpStudyY(s, r, a, tal, n, f) {
   if (a < TP_ST[0] || a > TP_ST[1]) return;
-  const p = { tal: tal || tpTalR(s, r), by: calY(s) - a }, b = (TP_ST[2] * ttStQ(s, r.hs) /* v426: 시간표의 보통 과목 */ + tpBase(p.tal)) * 6 * (f == null ? 1 : f);
+  const p = { tal: tal || tpTalR(s, r), by: calY(s) - a, kd: r.kd }, b = (TP_ST[2] * ttStQ(s, r.hs) /* v426: 시간표의 보통 과목 */ + tpBase(p.tal)) * 6 * (f == null ? 1 : f);
   const v = r.sk.study || (r.sk.study = [1, Math.max(1, rollPot(p, 'study'))]);
   for (let h = 0; h < (n || 2); h++) wGrow(s, v, 'study', b, tpLesS(s, r, 'study', v), p);
 }
@@ -1020,7 +1020,7 @@ function tpKidsH(s, Y) {
 // v300: 학교에 다닐 나이(19살까지)의 한국 아이가 가수의 꿈을 접으면 풀을 떠나지 않고 '그 밖'의 꿈을 가진 아이가 된다 (학교에 계속 다닌다 — 예전에는 바로 세계의 사람이 됐다)
 //   기획사 연습생이었으면 회사를 나온다 (그 자리는 비어 다른 지망생이 들어간다). 그 꿈의 특기는 그때 값 그대로 남고 더 연습하지 않는다 (tpKidsH)
 //   v302: 1~3학년이면 학과 특기 하나는 학교 수업 시간만큼 는다 (school.js schLesson — 접은 달 qt(해 × 12 + 달)부터. 접기 전 달은 꿈의 특기로 연습했다)
-function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); const x = r.ret && s.people[r.id]; if (x && x.alive !== false && !x.co && !x.coT && x.job === '연습생') { x.job = '전 연습생'; delete x.wjb; } tpOdOut(s, r); r.k = 'etc'; } // v389: 돌아온 진짜 사람 (플레이어 회사의 연습생이었던 아이)은 '전 연습생'으로 (tpLeave와 같게)
+function tpOdTurn(s, r) { if (typeof schFail === 'function') schFail(s, r); if (r.kd && kidTurn(s, r)) return; /* v463: 다른 꿈으로 (kid.js) */ const k0 = r.k; const x = r.ret && s.people[r.id]; if (x && x.alive !== false && !x.co && !x.coT && x.job === '연습생') { x.job = '전 연습생'; delete x.wjb; } tpOdOut(s, r); r.k = 'etc'; if (r.kd && s.people[r.id]) kidTold(s, s.people[r.id], 'etc', k0); /* v463 */ } // v389: 돌아온 진짜 사람 (플레이어 회사의 연습생이었던 아이)은 '전 연습생'으로 (tpLeave와 같게)
 // v412: 가수 꿈을 정리하는 부분만 (선생님의 권유로 꿈을 바꿀 때도 — stuev.js tcDream) · 회사를 나온다
 function tpOdOut(s, r) { tpAgOut(r); delete r.ap; delete r.ac; r.qt = calY(s) * 12 + calM(s); }
 function tpAgOut(r) { delete r.ag; delete r.am; cuDel(r); tqClr(r); }
@@ -1028,11 +1028,11 @@ function tpAgOut(r) { delete r.ag; delete r.am; cuDel(r); tqClr(r); }
 //   v: [레벨, 한계] · p: { tal, by } — 나이 배율은 p.by로 본다 (지난 나이를 빨리 돌릴 때는 by를 그 나이에 맞춰 넘긴다)
 function wGrow(s, v, k, base, mult, p) {
   const dim = Math.pow(Math.max(0, 1 - v[0] / Math.max(1, v[1])), 1.1);
-  v[0] = tpR1(Math.min(Math.max(v[0], v[1]), v[0] + 0.18 * base * mult * skillSpeed(p, k) * ageMult(s, p, k) * dim));
+  const nv = Math.min(Math.max(v[0], v[1]), v[0] + 0.18 * base * mult * skillSpeed(p, k) * ageMult(s, p, k) * dim); v[0] = p.kd ? nv /* v463: 자녀는 사람 기록과 같은 값이라 반올림하지 않는다 */ : tpR1(nv);
 }
 // 회사 밖 아이 · 지망생의 한 달 연습량(연습 시간 × 성실성 곡선 — tal은 그 사람의 재능)과 학원 배율 (형편 — 학원 상한 레벨을 넘은 특기는 1). 예전 기록(형편이 없는 사람)은 보통으로 본다
 function tpBase(tal) { const g = U.clamp((tal.grit != null ? tal.grit : 45) / 100, 0, 1); return TP.kt * (TP.dg[0] + TP.dg[1] * g * g); }
-function tpLesM(r, v) { const L = LES_LV[tpWl(r)]; return L && v[0] < L.max ? L.mult : 1; }
+function tpLesM(r, v) { if (r.kd === 1) return 1; /* v463: 플레이어의 자녀는 플레이어가 보낸 학원만 (family.js) */ const L = LES_LV[tpWl(r)]; return L && v[0] < L.max ? L.mult : 1; }
 // v302: 지금 자라는 반년 · 달에는 학교 실기 수업도 (school.js schLesM — 학원 배율 + 학교 수업 시간, v307 (전에는 큰 쪽), 1~3학년 학과 특기만). 지난해를 따라잡는 아이(새로 만든 아이 · 예전 저장)는 아직 학교 기록이 없어 학원만
 function tpLesS(s, r, k, v, m) { return typeof schLesM === 'function' ? schLesM(s, r, k, v, m) : tpLesM(r, v); }
 // 지난 한 해 (그해 a세)를 빨리 자라게 한다 — 열두 달을 반년씩 두 번에 (한계에 가까워지는 만큼을 반영)
@@ -1040,7 +1040,7 @@ function tpLesS(s, r, k, v, m) { return typeof schLesM === 'function' ? schLesM(
 // v301: n — 반년 몇 번 (없으면 두 번 — 한 해)
 function tpGrowY(s, r, a, n, f) {
   if (a < (r.sa || TP.kid.a)) return;
-  const p = { tal: tpTalR(s, r), by: calY(s) - a }, b = tpBase(p.tal) * 6 * (f == null ? 1 : f); // f: v412 그 반년의 빠르기
+  const p = { tal: tpTalR(s, r), by: calY(s) - a, kd: r.kd }, b = tpBase(p.tal) * 6 * (f == null ? 1 : f); // f: v412 그 반년의 빠르기
   const ag = r.ag ? tpAgKs(r) : []; // v401: 배우 연습생의 연기는 달마다 회사에서 (tpAgGrow)
   for (const k in r.sk) { if (k === 'study' || k === 'edu' || ag.includes(k) || r.sk[k][2] /* v426: 수업으로만 배운 특기 */) continue; const v = r.sk[k], m = tpPracM(r, k, a); for (let h = 0; h < (n || 2); h++) wGrow(s, v, k, b * m, tpLesS(s, r, k, v, m), p); }
 }
@@ -1190,7 +1190,7 @@ function tpMonth(s) {
   if (!(s.tp.v >= 8)) { try { tpUp(s); } catch (e) { console.warn('[연습생 풀] 예전 저장의 아이 채우기를 다음 달로 미룬다', e); } }
   if (s.tp.mt === s.t) return;
   s.tp.mt = s.t;
-  const L = s.tp.L;
+  const L = s.tp.L, KD = L.filter(r => r.kd); kidSyn(s, KD); // v463: 학원 · 교육비로 큰 몫을 먼저 (kid.js)
   // v301: 5월 · 11월에 지난 반년을 자란다 (tpKidsH — 밀린 반년이 있으면 차례로). 오류가 나도 풀의 한 달은 이어서 하게 따로 감싼다 (켄고 검수 v300 — 표시를 먼저 올려 같은 반년을 두 번 자라지 않게)
   //   풀 고치기(tpUp)를 마친 풀만 (켄고 검수: 고치기가 멈춘 채 반년을 자라면 학업이 없는 아이에게 반년만 새로 생겨, 나중에 고치기가 그 아이의 따라잡기를 건너뛰었다)
   if (s.tp.v >= 8) for (const T = tpKhT(s); s.tp.kh < T;) { s.tp.kh++; try { tpKidsH(s, Math.floor(s.tp.kh / 2)); } catch (e) { console.warn('[연습생 풀] 반년 자라기를 건너뛴다', e); } }
@@ -1210,12 +1210,13 @@ function tpMonth(s) {
       if (a <= TP.age.etc[1] && !r.m) { tpOdTurn(s, r); continue; }
       if (!tpTrJoin(s, r)) tpLeave(s, r); L.splice(i, 1); continue;
     }
-    const p = { tal: tpTalR(s, r), by: r.by };
+    const p = { tal: tpTalR(s, r), by: r.by, kd: r.kd };
     // v296: 회사 밖에서는 교육을 배우지 않는다 (기획사가 문을 닫아 지망생으로 돌아간 트레이너감이 들고 있는 교육은 그대로 — 켄고 검수)
     // v300: 학업도 여기서 연습하지 않는다 (학교에서 배운다 — tpKidsH · tpStudyY)
     if (r.ag) { tpAgGrow(s, r, p, TR[r.ag] || {}); const x = r.ret && s.people[r.id]; if (x && x.stu) tpReal(s, x, r); } // v401: 플레이어의 제자는 달마다 사람에게
     else if (a >= (r.sa || TP.kid.a)) { const b = tpBase(p.tal) * tcGw(s, r); /* v412 */ for (const k in r.sk) if (k !== 'edu' && k !== 'study' && !r.sk[k][2] /* v426 */) { const m = tpPracM(r, k, a); wGrow(s, r.sk[k], k, b * m, tpLesS(s, r, k, r.sk[k], m), p); } }
   }
+  kidSyn(s, KD);
   tpAgMonth(s);
 }
 // v294: 해마다 그해 10살이 되는 가수 지망 아이 (꿈마다 · 성별 반반, 소수 몫은 확률로)
@@ -1382,7 +1383,7 @@ function tpToW(s, r) {
   if (!r.ret) return wFromTp(s, r);
   const w0 = s.w && s.w.P[r.id], x = s.people[r.id];
   let w = w0;
-  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); if (r.prd) w0.prd = r.prd; }
+  if (w0) { w0.sk = {}; for (const k in r.sk) w0.sk[k] = r.sk[k].slice(); if (r.pt) w0.pt = r.pt; if (r.wp != null) w0.wp = r.wp; if (r.rg) w0.rg = r.rg; if (r.hs) w0.hs = r.hs.slice(); if (r.aw) w0.aw = r.aw.slice(); if (r.prd) w0.prd = r.prd; }
   else w = wFromTp(s, r);
   w.ret = 1;
   if (x && x.alive !== false) tpReal(s, x, r);
@@ -2255,6 +2256,7 @@ function wFromTp(s, r) {
   if (r.hs) x.hs = r.hs.slice();
   //   v303: 대회 상 (school.js aw)
   if (r.aw) x.aw = r.aw.slice();
+  if (r.rg) x.rg = r.rg; // v463
   if (r.wp != null) x.wp = r.wp; // v447: 형편도 (진로 · 장학금 — 평범한 어른을 남길 때도 본다)
   w.P[x.id] = x;
   return x;
@@ -2486,7 +2488,7 @@ function wTeach(s, r, y) {
 //   기록: ij 강사로 일하기 시작한 해 · ik 가르치는 분야 (트레이너 분야). 그만두면 지난 일(th)에 '학원 강사'로 남는다 (트레이너로 일한 기록과 같은 꼴)
 //   시작 · 그만둠은 세계 번호 · 사람 번호 · 그해로 정한 난수 (세상을 떠나는 것과 같게 — 같은 해를 다시 굴려도 같다)
 function wInst(s, r, y, k) {
-  if (milOn(s, r.id, r)) return; // v461: 군 복무 중에는 시작하지도 그만두지도 않는다
+  if (milOn(s, r.id, r) || r.ij == null && kidShut(s, r.id) /* v463 */) return; // v461: 군 복무 중에는 시작하지도 그만두지도 않는다
   const R = seedRnd(idSeed(s.w.id + ':i:' + r.id + ':' + y));
   if (r.ij != null) { if (R() < TP.ti[1]) { wInstEnd(r, y); return; } }
   else { if (y - r.by < TP.tra[0] || R() >= TP.ti[0]) return; r.ij = y; r.ik = k; }
@@ -2722,7 +2724,7 @@ function msFill(s, y, init) {
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
     //   v328: 이 일로 전직하고 싶은 진짜 사람 (부모님 등 — r.wj)은 그 일에만
     const wx = s.people[id] && !msIndP(s.people[id]) && !wLive(s, id) ? (r.wj && MS_J[r.wj] && wJobRealOk(s.people[id]) ? r.wj : '-') : null;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || milOn(s, id, r) /* v461 */ || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || milOn(s, id, r) /* v461 */ || kidShut(s, id) /* v463 */ || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
     //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 (켄고 검수: 명단에 들면 해마다 msSync가 세계 기록 값으로 덮어, 진짜 사람으로 지내며 는 실력이 되돌아갔다)
     if (s.people[id]) wSeen(s, s.people[id], true);
     //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)

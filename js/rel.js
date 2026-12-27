@@ -273,17 +273,20 @@ function plainYear(s) {
 
 // ═══════ v445 만난 사람의 업계 일 (14-10) ═══════
 // 만난 사람도 세계 사람처럼 연습생이 되고, 데뷔하고, 회사에 들어가고, 옮기고, 그만둔다. 예전에는 플레이어가 한번 만나면 세계의 모든 고르기에서 빠졌다 (!s.people[…])
-//   빼는 사람: 다른 후보 명단에 있는 사람, 세상을 떠난 · 숨은 사람, 플레이어 회사 사람 (지원자까지 · 전문 CEO), 플레이어의 직장 팀 사람 (coT), 같은 그룹 · 밴드 멤버, 지금 다니는 회사의 연습생 동기, 교수 제자, 채널을 하는 사람, 부모님 (업계에서 활동하던 이전 주인공은 그대로), 자녀 (17에서)
+//   빼는 사람: 다른 후보 명단에 있는 사람, 세상을 떠난 · 숨은 사람, 플레이어 회사 사람 (지원자까지 · 전문 CEO), 플레이어의 직장 팀 사람 (coT), 같은 그룹 · 밴드 멤버, 지금 다니는 회사의 연습생 동기, 교수 제자, 채널을 하는 사람, 부모님 (업계에서 활동하던 이전 주인공은 그대로)
 function wLive(s, id) {
   const x = s.people && s.people[id]; if (!x) return true;
-  if (id === s.me || x.alive === false || x.hidden || x.co || x.coT || x.yt || ['엄마', '아빠'].includes(x.rel) && !(s.w.P[id] || {}).pm || ['멤버', '자녀'].includes(x.rel) || x.rel === '제자' && !x.stu) return false;
+  if (id === s.me || x.alive === false || x.hidden || x.co || x.coT || x.yt || ['엄마', '아빠'].includes(x.rel) && !(s.w.P[id] || {}).pm || x.rel === '멤버' || x.rel === '제자' && !x.stu) return false; // v463: 자녀도 세계의 흐름에 (새 일은 아래 wPick)
   if (x.rel === '동기' && x.trainee && trackOn(s, 'idol') && s.tracks.idol.st === 'trainee' && s.tracks.idol.ag === x.trainee) return false;
   if (x.rel === '업계' && x.ind && s.w && s.w.P[id] && !wJobNm(s, s.w.P[id], false)) return false; // 아직 만나지 않은 채 다른 후보 명단에 있는 사람 (배우 · 크리에이터 후보)은 두 번 부르지 않는다
   return !(typeof coOn === 'function' && coOn(s) && coFields(coT(s)).some(f => (coCeo(coT(s), f) || {}).id === id));
 }
 // v461 (17): 지금 새로 뽑을 수 있나 — 세계의 흐름에 들고 (wLive), 군 복무 중이 아닌 사람 (mil.js). r 그 사람의 기록 (풀 · 세계)
 //   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
-function wPick(s, id, r) { return wLive(s, id) && !milOn(s, id, r); }
+//   v463: 플레이어의 자녀는 열린 일에만 (KID_OPEN — 버전마다 하나씩 연다)
+const KID_OPEN = [];
+function kidShut(s, id) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀'; }
+function wPick(s, id, r) { return wLive(s, id) && !kidShut(s, id) && !milOn(s, id, r); }
 // 세계에서 하는 일 이름 (r 세계 기록 · 풀 기록 — pool). 팀은 그 멤버의 일로
 function wTmNm(f) { return { idolg: '아이돌', band: '밴드 멤버' }[f] || NPC_F[f].n; }
 function wJobNm(s, r, pool) {

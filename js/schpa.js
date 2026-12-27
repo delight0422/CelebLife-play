@@ -146,7 +146,7 @@ function spPa(s, sc) {
 
 // ═══════ v446 만난 사람의 학교 (14-10) ═══════
 // 만난 사람도 세계 아이와 같은 입시 · 시험 · 공연 · 대회 · 장학금 · 졸업을 겪는다 (school.js schPpl · schEach). 풀에 있는 아이는 풀 기록이 주인이고, 풀 밖의 학생 (플레이어 회사의 연습생 · 제자)은 여기서 풀 기록과 같은 꼴로 바꿔 준다 (저장하지 않는다)
-function schPOut(s) { const T = new Set(tpOn(s) ? s.tp.L.map(r => r.id) : []); return people(s, x => !T.has(x.id) && !x.hidden && (!x.mkt || x.mkt === 'kr') && !['자녀', '형제자매'].includes(x.rel)); }
+function schPOut(s) { const T = new Set(tpOn(s) ? s.tp.L.map(r => r.id) : []); return people(s, x => !T.has(x.id) && !x.hidden && (!x.mkt || x.mkt === 'kr')); } // v463: 자녀 · 형제자매도
 function schPRec(s, x) {
   const w = s.w.P[x.id] || {}, sk = {}; for (const k in x.sk) sk[k] = [x.sk[k].lv, Math.max(x.sk[k].lv, x.sk[k].pot || 0)];
   return { id: x.id, n: x.name, g: x.g, by: x.by, sk, tal: x.tal, wp: w.wp != null ? w.wp : x.wp, wl: w.wl, k: x.co && x.co.role !== 'cand' && x.co.kind || 'etc', pt: x.co && x.co.part || x.part || null, ag: x.co && x.co.role !== 'cand' ? 'co' : null, hs: x.hs, aw: x.aw, out: 1 };

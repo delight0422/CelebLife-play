@@ -475,7 +475,7 @@ function schAdmit(s, K, ye, first) {
 function schAdmitY(s, y) {
   if (!s.w.sf || s.w.ay >= y || !tpOn(s)) return;
   if (!s.tp.L.some(r => r.hs && r.hs[2] === y + 1)) schAdmit(s, s.tp.L.filter(r => !r.m && !r.hs && y - r.by === 15).concat(schPNew(s, y)) /* v446 */, y + 1, s.w.ay == null);
-  s.w.ay = y;
+  s.w.ay = y; kidAdm(s, y + 1); // v463 (kid.js)
 }
 // 한 사람의 hs를 그 사람의 모든 기록에 같게 (풀 기록 r · 진짜 사람 · 세계의 기록 — 켄고 검수: 오디션 후보 · 뽑힌 후보 · 동기 · 데뷔한 아이의 합격 · 반이 빠지거나 낡았다)
 function schHsAll(s, id, h, r) {
@@ -615,7 +615,7 @@ function schLesson(s, r, a, gw) { // gw: v412 그 반년의 빠르기 (stuev.js)
   if (g < 1 || g > 3 || !sc || !D) return;
   const K = D.d.k.filter(x => x !== 'study');
   if (!K.length) return;
-  const tal = r.tal || tpTalR(s, r), p = { tal, by: calY(s) - a };
+  const tal = r.tal || tpTalR(s, r), p = { tal, by: calY(s) - a, kd: r.kd };
   if (!K.some(x => r.sk[x])) { const k0 = schFirstK(r, K); r.sk[k0] = [1, Math.max(1, rollPot(p, k0))]; }
   const pr = !r.ag && r.k !== 'etc' && a >= (r.sa || TP.kid.a), ks = r.ag ? tpAgKs(r) : null, own = x => pr ? !!r.sk[x] && !r.sk[x][2] : !!ks && ks.includes(x); // own: 스스로 연습하거나 회사에서 배우는 특기
   let k = null;

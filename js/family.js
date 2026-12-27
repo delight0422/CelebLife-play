@@ -195,6 +195,7 @@ E({
 });
 function familyMonth(s) {
   const a = age(s);
+  if (!s.kdv) kidYear(s, true); // v463: 하던 저장 · 이어 한 인생의 첫 달
   kidPlanMonth(s);
   for (const k of kids(s)) {
     const ka = kidAge(s, k);
@@ -211,7 +212,7 @@ function familyMonth(s) {
     const eb = KIDEDU[kidEduOf(s, k)].base;
     if (eb && ka >= 4 && ka <= 18) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, eb, 1.5);
     // 성인이 된 자녀는 주인공처럼 매달 세 칸을 연습한다 (잘하는 특기 세 개에 한 칸씩)
-    if (ka >= 19 && milSt(s, k) !== 1) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1);
+    if (ka >= 19 && milSt(s, k) !== 1 && !kidRec(s, k.id) /* v463: 아직 지망생이면 세계의 아이들과 함께 자란다 (kid.js) */) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1);
   }
 }
 // 일정 칸 '아이 가르치기': 아이 특기가 학원보다 조금 빨리 늘고, 내 교육 특기도 는다
@@ -232,11 +233,12 @@ function familyYear(s) {
     const ka = kidAge(s, k);
     // 네 살이 되면 자녀 교육비를 정할 수 있다고 알려 준다 (아이마다 한 번, 답할 때까지 · v205: familyMonth)
     if (ka === 7) { learnSkill(s, k, 'study'); k.job = '학생'; addLog(s, `${josa(k.name, '이가')} 초등학교에 입학했다.`, 'news'); }
-    if (ka >= 7 && ka < 19) for (const sk of learnedSkills(k)) practice(s, k, sk, 6);
+    if (ka >= 7 && ka < KID.a) for (const sk of learnedSkills(k)) practice(s, k, sk, 6); // v463: 열 살부터는 세계의 아이들과 함께 자란다 (kid.js)
     if (ka === 19) k.job = U.chance(0.5) ? '대학생' : '사회초년생';
     // 열여덟 살이 되면 그 아이의 인생으로 넘어갈 수 있다 (아이마다 한 번)
     if (ka === 18 && !k.heir18 && k.alive !== false) { k.heir18 = true; queueEv(s, 'kid_heir18', 0, { id: k.id }, true); }
   }
+  kidYear(s); // v463
 }
 E({
   id: 'kid_heir18', cat: '가족', title: (s, d) => `열여덟 살 ${s.people[d.id].name}`, tag: 'ev',
@@ -274,7 +276,7 @@ function continueAs(s, kidId) {
   if (s.ended) old.diesY = old.by + s.ended.deathAge;
   if (sp) { sp.rel = sp.g === '여' ? '엄마' : '아빠'; sp.aff = 80; }
   const momP = old.g === '여' ? old : (sp && sp.g === '여' ? sp : null), dadP = old.g === '남' ? old : (sp && sp.g === '남' ? sp : null);
-  ns.family = { mom: momP ? momP.id : null, dad: dadP ? dadP.id : null, single: !(momP && dadP) };
+  ns.family = { mom: momP ? momP.id : null, dad: dadP ? dadP.id : null, single: !(momP && dadP), sk: kidSrc(s) /* v463: 부모가 하던 일의 특기 — 어린 형제자매가 배운다 */ };
   // v212: '부모님 지인'은 부모와 아주 가까웠던(친밀도 70 이상) 업계 사람 가운데 가장 가까운 셋까지만. 예전엔 55 이상이면 모두 넘어와서, 아이 인간관계에 부모 또래 연예인이 줄줄이 남았다
   const PK_REL = ['동료', '친구', '동기', '선배', '후배', '지인', '멤버', '전 멤버', '제자', '부모님 지인'];
   const pk = new Set(Object.values(ns.people).filter(p => PK_REL.includes(p.rel) && p.aff >= 70 && p.ind && p.alive !== false && p.id !== kid.id && !(sp && p.id === sp.id)).sort((a, b) => b.aff - a.aff).slice(0, 3).map(p => p.id));
@@ -311,16 +313,18 @@ function continueAs(s, kidId) {
   if (typeof schPaHandover === 'function') schPaHandover(s); // v360: 부모가 세운 회사의 학교 제휴는 문 닫음으로
   // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)
   if (typeof npcCarry === 'function') npcCarry(s, ns);
+  heirGo(ns, kid); // v463: 다니던 학교 그대로 (heir.js)
   const wk = typeof tcKnHeirGo === 'function' ? tcKnHeirGo(ns) : ''; // v440: 학교에서 일하던 자녀는 그 일로 시작한다 (tckn.js)
   //   v327: 자녀는 부모님의 활동을 알고 관심 있게 본다 (소식 — 켄고 검수: 처음 보는 사람이 됐다)
   if (meN && typeof npcFollow === 'function') npcFollow(meN, true);
-  if (ka >= 19) { ns.edu.graduated = true; ns.money = ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4; }
+  const hsN = schoolYear(ns) <= 12; // v463: 열아홉 살 1 · 2월은 아직 고3 (졸업식 전)
+  if (ka >= 19) { ns.edu.graduated = !hsN; ns.money = ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4; }
   // 이미 지나간 나이의 정해진 사건은 다시 일어나지 않게 한다
   const passed = { dol: 1, can_schedule: 7, school_start: 7, english_class: 9, jp_class: 13, job_exp_kid: 7, job_exp: 15, club: 17, hs_choice: 16, college: 19, leave_home: 20, best_friend: 8 };
-  for (const [id, a] of Object.entries(passed)) if (ka >= a) ns.done[id] = 1;
+  for (const [id, a] of Object.entries(passed)) if (ka >= a && !(hsN && id === 'college')) ns.done[id] = 1;
   if (ka >= 7 && !has(kid, 'study')) learnSkill(ns, kid, 'study', 5);
   if (ka >= 9 && !has(kid, 'en')) learnSkill(ns, kid, 'en', 3);
-  if (ka >= 16 && ka < 19) ns.edu.hs = '일반고';
+  if (ka >= 16 && hsN && !ns.edu.hs) ns.edu.hs = '일반고';
   const r = REGION_BY[ns.region];
   const handoff = s.ended && s.ended.kind === 'handoff';
   addLog(ns, handoff ? (ka > 0 ? `${old.name}의 ${kid.g === '여' ? '딸' : '아들'} ${kid.name}의 이야기가 ${ka}세부터 이어진다. (${ns.gen}대째)` : `${old.name}의 ${kid.g === '여' ? '딸' : '아들'}로 태어난 ${kid.name}의 이야기가 시작된다. (${ns.gen}대째)`) : `${josa(old.name, '이가')} 은퇴한 뒤, ${old.g === '여' ? '엄마' : '아빠'}의 뒤를 이어 ${kid.name}의 이야기가 시작된다. (${ns.gen}대째)`, 'birth');

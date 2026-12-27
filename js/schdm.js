@@ -25,7 +25,7 @@ function schRgH(id) {
   let g = RG_C.get(id); if (g) return g; const W = REGIONS.reduce((a, r) => a + r.w, 0); let v = (hashN('rg:' + id) % 9973) / 9973 * W; g = REGIONS[REGIONS.length - 1].id;
   for (const r of REGIONS) if ((v -= r.w) < 0) { g = r.id; break; } if (RG_C.size > 60000) RG_C.clear(); RG_C.set(id, g); return g;
 }
-function schRgOf(s, r) { const h = r.hs, sc = h && s.w && s.w.dme != null && h[2] <= s.w.dme && schRec(s, h[0]); return sc ? sc.rg : r.id === s.me ? s.region : schRgH(r.id); }
+function schRgOf(s, r) { const h = r.hs, sc = h && s.w && s.w.dme != null && h[2] <= s.w.dme && schRec(s, h[0]); return sc ? sc.rg : r.id === s.me ? s.region : r.rg || schRgH(r.id); } // v463: r.rg 자녀 · 형제자매는 부모님과 사는 곳
 // 다닐 수 없는 거리 (서울과 경기 · 인천은 서로 다닌다 — company.js coDistAB)
 function schFar(a, sc) { return coDistAB(a, sc.rg) >= 2; }
 

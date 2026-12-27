@@ -479,7 +479,7 @@ function tcLicY(s, y) {
         if (c[0] < 3 && c[2] <= y) r.lc = c[4] ? [4, c[1], y - 1, 0, c[4]] : [3, c[1], y, c[3] || 0];
         continue;
       }
-      if (!tcFree(s, r)) continue;
+      if (!tcFree(s, r) || kidShut(s, id) /* v463: 자녀는 플레이어가 권할 때만 (tckn.js) */) continue;
       if (schCrOf(r.hs) === 'uni' && y - r.hs[2] === 4 + milMar(s, id, r, y) /* v461: 복무로 지나간 3월만큼 늦게 */) A.push(r);
       else if (a >= TCL.ga[0] && a <= TCL.ga[1]) { const want = r.wj === 'sc' ? 1 : r.wj ? 0 : r.ij != null ? TCL.gw[0] : r.st === 3 ? (wTeach(s, r, y) ? TCL.gw[1] : 0) : TCL.gw[2]; if (want && U.chance(want)) G.push(r); }
     }
@@ -544,7 +544,7 @@ function tcLicStart(s) {
   const y = schYr(s);
   s.w.tcl = y; if (calM(s) >= 10) s.w.tcx = { y: calY(s) }; // 11 · 12월에 처음 열면 그해 시험은 건너뛴다
   npcSeeded(`${s.w.id}:tcq`, () => {
-    const F = Object.values(s.w.P).filter(r => !r.lc && tcFree(s, r)), S = tcSeats(s, y);
+    const F = Object.values(s.w.P).filter(r => !r.lc && tcFree(s, r) && !kidShut(s, r.id) /* v463 */), S = tcSeats(s, y);
     for (const g of [4, 5, 6]) tcUniPick(s, F.filter(r => schCrOf(r.hs) === 'uni' && y - r.hs[2] === g), S, y + 7 - g);
     const L = F.filter(r => !r.lc && !r.wj && y - r.by >= 25 && y - r.by <= 50).map(r => [r, tcGsKs(s, r, y)]).filter(e => e[1].length), on = new Set();
     for (const k of tcKs().map(k => [k, L.filter(e => e[1].includes(k)).length]).sort((a, b) => a[1] - b[1]).map(e => e[0])) {

@@ -208,6 +208,7 @@ function srPastLines(s, r, T, job) { // T: 끝난 활동을 찾는 함수 (지�
   for (const e of r.vh || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[6] || (AG[e[2]] && !AG[e[2]].off ? AG[e[2]].n : '')} ${e[3]}기 버츄얼 아이돌 「${e[4]}」${sbT(e[5])}`]);
   for (const e of r.ych || []) o.push([e[0], `${e[0]}~${e[1]}년 ${e[2] === 1 ? '개인세 버튜버' : '스트리머'} 「${e[3]}」${sbT(e[4])}`]);
   for (const pd of job ? [] : [pdgLine(r.prd), pdgPlLine(s, r.prd)]) if (pd) o.push(pd); // v454 · v456 (prodigy.js)
+  if (!job) o.push(...kidPast(s.people && s.people[r.id])); // v463 (kid.js)
   return o.sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 // ── v449: 플레이어의 눈 · 관심 인물 ──
@@ -299,7 +300,8 @@ function srPRows(s, id, r0) { // r0: 보관함의 기록 (past.js)
   const ad = r && r.ad && typeof wcoAdLine === 'function' ? wcoAdLine(r.ad) : '';
   if (ad) R.push(['광고 모델', ad]);
   if (!r0) R.push(...scRows(s, id)); // v451 (scout.js)
-  const hs = z.hs || (r && r.hs);
+  R.push(...kidRow(kidRec(s, id))); // v463 (kid.js)
+  const hs = (kidRec(s, id) || z).hs || (r && r.hs);
   if (hs) { const t = srHsLine(s, hs), sc = schOn(s) && schRec(s, hs[0]), q = ['학교', sc && t.startsWith(sc.n) ? '' : t]; if (!q[1]) q.btn = srLk('srs', hs[0], sc.n) + U.esc(t.slice(sc.n.length)); R.push(q); }
   if (r && r.m && r.m !== 'kr') R.push(['나라', SR_MKT[r.m] || r.m]);
   //   v351: 경영 성향 (회사 대표 · 전 대표 · 경영인 — worldco.js wcoTdOf. 대표가 되면 그 회사의 운영 성향)

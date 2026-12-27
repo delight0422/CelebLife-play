@@ -1802,10 +1802,11 @@ function actDone(L0, title, onPend) {
 function heirCard(s, k, noBtn) {
   const ml = typeof milTx === 'function' ? milTx(s, k) : ''; // v441
   const wk = typeof tcKnNow === 'function' ? tcKnNow(s, k.id) : ''; // v440: 이어 하면 그 일로 시작한다
+  const kr = kidRec(s, k.id), hs = kr && kr.hs; // v463: 다니는 고등학교 · 꿈
   const gf = gifts(k).filter(x => x !== 'looks' && x !== 'star').map(x => TALENT_BY[x].n);
   const sk = learnedSkills(k).sort((a, b) => lv(k, b) - lv(k, a)).slice(0, 4).map(x => `${SKILLS[x].n} ${lvi(k, x)}`).join(' · ') || '아직 배운 특기가 없다';
   const tal = talSorted(k).map(t => `<div><div class="row"><span>${t.n}</span><b>${k.tal[t.id]}</b></div>${bar(k.tal[t.id], 100, 'tal')}</div>`).join('');
-  return `<div class="heir-card"><div class="hc-h"><b>${U.esc(k.name)}</b><span class="muted">${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'} · ${TRAIT_BY[k.trait].n}</span></div><div class="hc-g">뛰어난 재능: <b>${gf.length ? gf.join(' · ') : '고르게 평범함'}</b></div><div class="tal-grid tal-col" style="grid-template-rows:repeat(${Math.ceil(TALENTS_SHOWN.length / 2)}, auto)">${tal}</div><div class="hc-sk">특기: ${U.esc(sk)}</div>${wk ? `<div class="hc-sk">지금 하는 일: ${U.esc(wk)}</div>` : ''}${ml ? `<div class="hc-sk">병역: ${U.esc(ml)}</div>` : ''}${noBtn ? '' : `<button class="btn primary" data-heir="${k.id}">${U.esc(josa(k.name, '으로'))} 이어 하기</button>`}</div>`;
+  return `<div class="heir-card"><div class="hc-h"><b>${U.esc(k.name)}</b><span class="muted">${kidAge(s, k)}세 · ${k.g === '여' ? '딸' : '아들'} · ${TRAIT_BY[k.trait].n}</span></div><div class="hc-g">뛰어난 재능: <b>${gf.length ? gf.join(' · ') : '고르게 평범함'}</b></div><div class="tal-grid tal-col" style="grid-template-rows:repeat(${Math.ceil(TALENTS_SHOWN.length / 2)}, auto)">${tal}</div><div class="hc-sk">특기: ${U.esc(sk)}</div>${wk ? `<div class="hc-sk">지금 하는 일: ${U.esc(wk)}</div>` : ''}${kr ? `<div class="hc-sk">꿈: ${U.esc(kidDrN(kr.k))}</div>` : ''}${hs ? `<div class="hc-sk">학교: ${srHsLine(s, hs)}</div>` : ''}${ml ? `<div class="hc-sk">병역: ${U.esc(ml)}</div>` : ''}${noBtn ? '' : `<button class="btn primary" data-heir="${k.id}">${U.esc(josa(k.name, '으로'))} 이어 하기</button>`}</div>`;
 }
 // 인생 결산: 숫자 카드, 마지막 이야기, 받은 상, 대표작, 걸어온 길(나이별), 자녀로 이어 하기
 // 엔딩 칭호 옆: '장래희망은 가수가 되는 것이었다' (장래희망 발표를 안 했으면 없음)
@@ -2726,6 +2727,12 @@ function dictLifeHTML(s) {
     .concat([['✈️ 여행 다녀오기', '19세부터 · 반년에 한 번']]));
   // v355: 학교 창 · 검색 창에 있던 풀이 글을 여기로 (사용자: "저런 설명류는 다 삭제" — 설명은 백과사전에만)
   // v460: 화술 (person.js persWith · TALK_W)
+  // v463: 자녀의 길 (kid.js · heir.js)
+  h += `<div class="sec-h">👶 자녀의 길</div>` + dxBox('', [
+    ['특기 배우기', '4~9세 · 플레이어의 일에 쓰이는 특기를 곁에서 보고 익힌다 · 가장 중요한 특기 하나와 재능에 맞는 특기 한두 개 · 하는 일이 없으면 가장 오래 한 일에서 · 따로 사는 아이는 배우지 않는다'],
+    ['꿈', '10세부터 · 가진 특기를 쓸 수 있는 꿈을 스스로 고른다 · 많이 자란 특기와 재능에 맞는 쪽을 고르기 쉽다 · 지치면 꿈을 바꾸기도 한다'],
+    ['고등학교', '15세 11월에 스스로 지원해 다른 아이들과 겨룬다 · 시험 · 대회 · 공연 · 장학금 · 졸업도 똑같이 겪는다'],
+    ['자녀로 이어서 하기', '다니던 고등학교와 학과가 그대로 이어진다 · 어린 형제자매는 부모님이 하던 일에서 특기를 배우고 같은 길을 걷는다']]);
   h += `<div class="sec-h">🗣️ 화술</div>` + dxBox('', [
     ['느는 길', '예능 수업을 받거나 예능인 · 스트리머 · 버츄얼 아이돌 · 강사로 일하면 조금씩 함께 는다. 방송 쪽 학교의 예능 수업, 대학의 방송연예과, 토론 동아리, 강좌에서도 는다'],
     ['쓰이는 곳', '예능 출연, 스트리머와 버츄얼 아이돌의 방송, 솔로 가수의 오디션 프로그램, 강사의 영상과 특강, 인터뷰의 재치 있는 답, 협상과 영입에 쓰인다']]);
@@ -4363,6 +4370,7 @@ function pinfoHTML(s, x) {
   const R = [['나이', x.alive === false ? `향년 ${pAge(s, x)}세${x.dy ? ` (${x.dy}년)` : ''}` : `${pAge(s, x)}세`], ['소속', org || '-']];
   if (x.rel && x.rel !== '업계' && x.id !== s.me) { R.push(['관계', `${x.rel} · 친밀도 ${Math.round(x.aff)}`]); const tg = x.alive === false ? '' : nearTag(s, x); if (tg) R.push(['지금', tg]); if (x.met && x.met !== '가족') R.push(['만난 곳', x.met]); if (x.married) R.push(['결혼', '기혼']); } // v442
   R.push(['성격', (TRAIT_BY[x.trait] ? TRAIT_BY[x.trait].n : '-') + (drvHint(s, x) ? ' · ' + drvHint(s, x) : '')], ['인상', x.look || '-']);
+  { const kr = kidRec(s, x.id), h = kr ? kr.hs : kidOwn(x) ? x.hs : null; R.push(...kidRow(kr)); if (h) R.push(['학교', srHsLine(s, h)]); } // v463 (kid.js)
   if (x.id !== s.me && typeof ernReal === 'function' && ernReal(s, x)) R.push(['최근 1년 번 돈', fmtWon(ern12(s, x))]); // v259: 실제 정산 · 월급을 받는 사람만 (person.js p.ern)
   if (co) R.push([x.co.kind === 'vt' ? '목소리' : '외모', talentWord(x.co.kind === 'vt' ? x.tal.voice : x.tal.looks)], ['스타성', grade5((typeof coRvV === 'function' && coRvV(s, x, null)) || coViewer(s, 'cast', null), x.tal.star, 'pot')]);
   // v192: 아이돌 · 밴드 멤버면 그룹이 낸 앨범 수 · 팬 충성도
@@ -4375,6 +4383,6 @@ function pinfoHTML(s, x) {
   const sk = ks.length ? ks.map(([k, v]) => `<div class="pi-sk"><span class="pi-n">${U.esc(SKILLS[k].n)}</span><span class="pi-bar"><i style="left:0;width:${v.lo}%"></i>${v.hi > v.lo ? `<i class="rg" style="left:${v.lo}%;width:${v.hi - v.lo}%"></i>` : ''}</span><span class="pi-lv">${v.t}</span>${v.pot && v.pot[0] !== '?' ? potBars(v.pot) : ''}</div>`).join('') + [...new Set(ks.map(q => q[1].pot).filter(q => q && q[0] === '?'))].map(potBars).join('') : '<div class="muted">특기 없음</div>';
   return `<div class="pinfo"><div class="pi-h">${pAvHTML(x, true)}<div><div class="pi-name">${U.esc(x.name)} <span class="gchip ${x.g === '여' ? 'f' : 'm'}">${x.g === '여' ? '여성' : '남성'}</span></div><div class="pi-sub">${U.esc(milTxt(S, x.id) /* v461 */ || x.job || '')}${x.soul ? ' · <span class="soul-hint">어딘가 낯익은 얼굴</span>' : ''}</div></div></div>`
     + infoTable(R) + `<div class="sec-h">특기 <span class="n">${ks.length}개 · 레벨 높은 순</span></div><div class="pi-sks">${sk}</div>`
-    + `</div>`; // v417: 별 풀이는 백과사전에 (company.js POT_DD)
+    + (kidOwn(x) ? srPSecs(s, x.id) : '') /* v463 */ + `</div>`; // v417: 별 풀이는 백과사전에 (company.js POT_DD)
 }
 function pinfoOpen(id) { const x = S && S.people[id]; if (!x) return; popOpen(pinfoHTML(S, x), 'pinfo-card'); }
