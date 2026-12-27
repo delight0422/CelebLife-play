@@ -19,7 +19,7 @@ function npcKin(s, n) { return (n.pi || []).some(id => npFam(s, id)); } // 가�
 // ── v469 첫 계약의 동의 ── (사용자 2026-12-26: 미성년 자녀의 첫 계약은 창으로 동의를 묻는다)
 //   소속을 적는 자리 앞에서 부른다. 열아홉이 안 된 자녀의 첫 계약이면 참 — 자리만 잡아 두고 (x.kq [회사 열쇠, 일, 달]) 창으로. 그동안 다른 회사는 데려가지 않는다 (rel.js kidShut)
 //   동의하면 x.kok (다음부터는 묻지 않는다). 말리면 열아홉까지 어느 회사에도 지원하지 않는다 (x.kno). 꿈은 그대로
-const KA_J = { act: '배우 연습생' };
+const KA_J = { act: '배우 연습생', vt: '버츄얼 아이돌' };
 const KA_SZ = { 1: '소형', 2: '중형', 3: '대형', 4: '초대형' };
 function kidAsk(s, r, k, j) {
   const x = s.people[r.id]; if (!x || !kidOwn(x) || x.alive === false || x.kok || pAge(s, x) >= 19) return false;
@@ -34,7 +34,7 @@ function kidAskM(s) {
     if (pAge(s, x) >= 19) kidIn(s, x); else if (s.t > x.kq[2] && !(s.queue || []).some(q => q.id === 'kid_ask' && q.d && q.d.id === x.id)) queueEv(s, 'kid_ask', 0, { id: x.id });
   }
 }
-function kidIn(s, x) { const a = kidAskAg(x), r = s.tp.L.find(q => q.id === x.id), j = x.kq[1]; delete x.kq; x.kok = 1; if (!a || !r) return ''; r.ag = a.id; r.am = s.t; schAgIn(s, r, a); return `${josa(x.name, '이가')} ${a.n}의 ${josa(KA_J[j], '이가')} 되었다.`; }
+function kidIn(s, x) { const a = kidAskAg(x), r = s.tp.L.find(q => q.id === x.id), j = x.kq[1]; delete x.kq; x.kok = 1; if (!a || !r) return ''; if (j === 'vt') pdgPw(s, r, 'ag:' + a.id, 'vt'); else { r.ag = a.id; r.am = s.t; schAgIn(s, r, a); } return `${josa(x.name, '이가')} ${a.n}의 ${josa(KA_J[j], '이가')} ${j === 'vt' ? '되기로 했다' : '되었다'}.`; }
 E({
   id: 'kid_ask', cat: '가족', tag: 'family', keepPop: true, title: '첫 계약',
   cond: (s, d) => { const x = d && s.people[d.id]; return !!x && !!x.kq && kidOwn(x) && x.alive !== false && !!kidAskAg(x); },
@@ -48,6 +48,9 @@ E({
 // ── v469 데뷔 기사와 처음 인기 ── (사용자 2026-12-26: "기사+첫팬") 뽑히는 데는 닿지 않는다. 부모의 인지도가 100이면 30%, 50이면 7% 더. 그 뒤의 성적은 자기 실력
 const KID_FM = { k: 0.3, news: 30 };
 function kidFmK(s) { return 1 + KID_FM.k * Math.pow(U.clamp(s.fame || 0, 0, 100) / 100, 2); }
+//   채널 · 버츄얼: 처음 구독자 (npc.js wCrAdd · vrAdd)
+function kidDebSb(s, r) { if (kidOwnId(s, r.id) && r.sb != null) r.sb = Math.round(r.sb * kidFmK(s)); }
+function kidDebTx(s, id) { const x = s.people[id]; return x && kidOwn(x) && (s.fame || 0) >= KID_FM.news ? ` ${me(s).name}의 ${x.g === '여' ? '딸' : '아들'}로 기사가 났다.` : ''; }
 // npc.js npcMake: 혼자 데뷔한 자녀 (팬이 있는 분야는 데뷔하는 자리에서). 소식 글을 돌려준다
 function kidDebut(s, n) {
   const x = s.people[(n.pi || [])[0]]; if (!x || !kidOwn(x)) return ''; n.pop = Math.round(U.clamp(n.pop * kidFmK(s), 1, 98));

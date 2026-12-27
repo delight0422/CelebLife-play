@@ -1477,7 +1477,7 @@ function mktWMonth(s, mk) {
         npcNews(s, n, 'hit', `연재작 ${josa(`「${ws.n}」`, '이가')} ${mktWPlatN(f, ws.p)} 1위에 올랐다.`, true);
       } else if (ws.m % MKS.chk === 0) mktWPop(s, n, ws, r, false);
       if (ws.m >= ws.len) {
-        n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0, ws.g]]).slice(-MKS.keep);
+        n.wn = Math.max(n.wn || 0, (n.wd || []).length) + 1; /* v470: 지금까지 완결한 작품 수 */ n.wd = (n.wd || []).concat([[y, ws.n, ws.pk, ws.p, ws.top ? 1 : 0, ws.g]]).slice(-MKS.keep);
         delete n.ws;
       }
     }
@@ -1583,11 +1583,11 @@ function mktBFill(s, y) {
   const w = s.w, L = w.yc = w.yc || [], have = {}, need = [];
   for (const id of L) { const r = w.P[id]; if (r && r.yc) { const k = mktBMk(r) + r.yc[0]; have[k] = (have[k] || 0) + 1; } }
   for (const mk in MKB.q) MKB.q[mk].forEach((n, m) => { if ((have[mk + m] || 0) < n) need.push([mk, m, n - (have[mk + m] || 0)]); });
-  if (!need.length || typeof YT_SK === 'undefined') return 0;
+  if (!need.length || typeof YT_SK === 'undefined') return 0; const est0 = y - (w.y0 || y) <= 2; // 세계가 막 생겼을 때는 이미 활동하던 채널로 채운다
   const C = {}, KS = [false, true].map(vt => new Set([].concat(...ytCats(vt).map(c => YT_SK[c] || []))));
   for (const id in w.P) {
     const r = w.P[id];
-    if (!(r.st === 1 || r.st === 3) || r.yc || r.va || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.ps || r.vc || !r.sk || !r.tl || !wPick(s, id)) continue;
+    if (!(r.st === 1 || r.st === 3) || r.yc || r.va || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.ps || r.vc || !r.sk || !r.tl || !wPick(s, id, r, 'cr') || kidOwnId(s, id) && (est0 || y - r.by < 19) /* v470 */) continue;
     const a = y - r.by, mk = r.m || 'kr';
     if (a < WC.a[0] || a > WC.a[1] || !MKB.q[mk]) continue;
     for (const m of [0, 1]) {

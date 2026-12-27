@@ -206,6 +206,8 @@ function rcDream(s, r, k) {
   if (k === 'band') { const p = r.prd && r.prd.k === 'piano' ? r.prd.i || 'piano' : pdgIn(r.sk, r.pt); r.pt = p === 'piano' ? 'keyboard' : p; if (!r.sk[r.pt] && r.pt === 'keyboard' && r.sk.piano) r.sk.keyboard = r.sk.piano.slice(); }
   tcDream(s, r, k);
 }
+// v470: 데뷔할 때까지 기다리는 약속 (버츄얼 기수 · 밴드) — 회사가 문을 닫거나 기한이 지나면 풀리게 명단에도 (pdgCast)
+function pdgPw(s, r, key, k) { const P = s.w.pd = s.w.pd || {}; r.pw = [key, s.t, null, k, k]; if (!(P.W = P.W || []).includes(r.id)) P.W.push(r.id); }
 // 세계 회사와의 약속이 없던 일이 된다
 function pdgOff(s, r) { const a = AG[r.pw[0].slice(3)], nm = srNm(r); delete r.pw; if (a && (scDone(s, 'p', r.id) || relPTier(s, r.id))) scLog(s, `${josa(nm, '과와')} ${a.n}의 연습생 약속이 없던 일이 됐다.`, ['p', r.id], nm); return false; }
 // 달마다 (game.js tick — 조사가 끝난 뒤)

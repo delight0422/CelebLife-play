@@ -10,7 +10,7 @@ function heirGo(s, kid) {
     const r = s.tp.L.find(q => q.id === kid.id); if (r && r.pj) pj = r.pj; if (r) { if (r.kd) kidSyn(s, [r]); tpTake(s, [kid.id]); }
     for (const q of s.tp.L) if (q.kd === 1) q.kd = 2;
   }
-  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!heirAct(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
+  delete kid.ws; delete kid.jk; for (const x of people(s)) { delete x.kq; delete x.kno; } /* v469 */ heirSch(s, kid); heirUni(s, kid, pj); if (!heirAct(s, kid) && !heirCr(s, kid) && !heirWork(s, kid)) heirJob(s, kid, pj); // v468 · v469
 }
 // 그해 3월이 인생의 몇째 달인가 (s.t)
 function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth, 0, 1e4); }
@@ -37,7 +37,7 @@ function heirJob(s, kid, pj) {
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }
 // 이어 하기 카드의 '지금 하는 일' (ui.js heirCard)
-function heirNow(s, x) { const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
+function heirNow(s, x) { const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
 function heirSch(s, kid) {
   const sy = schoolYear(s), e = s.edu, h = kid.hs; e.midIn = sy >= 7; e.hsIn = sy >= 10; if (!h || !schOn(s)) return;
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
@@ -136,8 +136,31 @@ const HEIR_AC = {
   actor: (s, n, o) => ['actor', { st: 'active', via: o.ag ? 'agency' : 'indie', ag: o.ag ? o.ag.id : null, agN: o.ag ? o.ag.n : '', tier: heirActT(s, n, o), works: o.w, adultWorks: o.w1, wait: [], cut: o.cut, months: o.m, contract: o.ag ? o.m + o.left : 0, proj: null, yearBest: 0, rookie: o.old, hist: [] }],
   model: (s, n, o) => { const k = heirPopT(s, o, MODEL_UP); return ['model', { st: 'active', ag: o.ag ? o.ag.id : null, agN: o.ag ? o.ag.n : '', cut: o.cut, contract: o.ag ? o.m + o.left : 0, months: o.m, tier: k, pts: MODEL_UP.pts[k], jobs: o.w, hist: [] }]; },
   variety: (s, n, o) => { const k = heirPopT(s, o, VAR_UP), t = { st: 'active', months: o.m, pastM: 0, tier: k, pts: VAR_UP.pts[k], shows: [], gong: null, gongM: 0, yearBest: 0, rookie: o.old, hist: [] }; heirShows(s, n, t); return ['variety', t]; },
+  webtoon: (s, n, o) => heirWb(s, n, o, 'webtoon'), webnovel: (s, n, o) => heirWb(s, n, o, 'webnovel'),
   voice: (s, n, o) => { const k = heirPopT(s, o, VO_UP); return ['voice', { st: 'active', mode: 'free', months: o.m, tier: k, pts: VO_UP.pts[k], jobs: o.w, hist: [] }]; },
 };
+// v470 연재 작가: 연재 중인 작품 (n.ws — 장르 · 플랫폼 · 독자 · 남은 달)과 완결작 (n.wd) 그대로
+function heirWb(s, n, o, id) {
+  const W = WB[id], D = n.wd || [], ws = n.ws, dn = Math.max(n.wn || 0, D.length), b = D.slice().sort((p, q) => q[2] - p[2])[0], pn = p => (wbPlatOf(id, p) || {}).n || '';
+  const k = heirPopT(s, o, W.UP), w = ws ? { id: 'w' + U.uid(), title: ws.n, g: ws.g, pro: true, plat: pn(ws.p), start: s.t - ws.m, len: ws.len, done: Math.round(ws.m / Math.max(1, ws.len) * 100) / 100, ep: ws.m * W.ep, readers: ws.rd, peak: ws.pk, luck: ws.lk, miss: 0, ips: [], rs: 0, top: !!ws.top } : null; if (w) w.done = ws.m;
+  return [id, { st: 'active', months: o.m, tier: Math.max(k, dn || ws ? 2 : 0), pts: W.UP.pts[Math.max(k, dn || ws ? 2 : 0)], done: dn, proN: dn + (ws ? 1 : 0), best: b ? { title: b[1], peak: b[2] } : null, list: D.map(e => ({ id: 'w' + U.uid(), title: e[1], g: e[5], pro: true, plat: pn(e[3]), peak: e[2], ep: 0, q: 0, end: 'done', y: e[0], ips: [], anime: false, video: false })), cp: o.ag ? o.ag.id : null, cpN: o.ag ? o.ag.n : '', cut: o.cut, cpEnd: o.ag ? o.m + o.left : 0, w, hist: [] }];
+}
+// v470 채널을 여는 사람 (r.yc [0 스트리머 · 1 버튜버, 분야, 채널, 시작한 해, MCN] · r.sb 구독자) · 버츄얼 아이돌 (r.va 소속사 · vg 기수 · vy 데뷔한 해 · vn 활동 이름)
+function heirCr(s, kid) {
+  const r = s.w && s.w.P[kid.id]; if (!r || r.st === 2 || !(r.yc || r.va)) return ''; heirPast(s, r); const y = calY(s), vt = !!r.va, sb = Math.round(mktBSubs(s, r.id) || r.sb || 0), m = heirMon(s, kid, vt ? r.vy : r.yc[3]), fans = Math.round(sb * 0.3); let id, t;
+  if (vt) {
+    const ag = AG[r.va], g = r.vg, L = s.w.vr[r.va] || []; id = 'vidol'; if (!ag) return '';
+    t = { st: 'active', corp: ag.id, corpN: ag.n, cut: ag.cut, contract: m + 24, months: m, prepM: 0, need: 0, left: 0, gen: g, av: VI_AV[ag.tier], d3: !!r.v3d, tier: 0, lives: 0, songs: 0, ch: r.vn, cat: '커버 영상', subs: sb, peak: sb, mates: [], seniors: [], seniorN: 0, jp: ag.mkt === 'jp', sn: { sur: '', given: r.vn, nick: '' }, hist: [], debutT: s.t - m };
+    const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); const M = s.w.vmy = s.w.vmy || {}; if (!(M[ag.id] = M[ag.id] || []).includes(g)) M[ag.id].push(g); (s.flags.viGen = s.flags.viGen || {})[ag.id] = g; for (const q of ['va', 'vg', 'vy', 'vn', 'sb', 'v3d']) delete r[q]; s.tracks.vidol = t;
+    for (const z of L.slice()) { const q = s.w.P[z]; if (q && q.vg === g) { const x = vrPeer(s, q); if (!x) continue; t.mates.push(x.id); L.splice(L.indexOf(z), 1); for (const p of ['va', 'vg', 'vy', 'vn', 'sb', 'v3d']) delete q[p]; q.st = 1; } } { const c = s.w.C && s.w.C['ag:' + ag.id]; if (c && c.vg && c.vg[g]) { t.vu = c.vg[g]; delete c.vg[g]; } } /* 동기와 단체곡 기록 · 계획도 플레이어의 기수로 (vtunit.js vuMe) */ t.seniorN = viSenN0(s, ag, g); while (t.tier < 6 && sb >= VI_UP.subs[t.tier + 1] && (t.tier + 1 < VI_UP.live) && (t.tier < 5 || kid.tal.star >= VI_UP.star)) t.tier++;
+  } else {
+    const [mode, cat, ch, , mc] = r.yc, ag = mc && AG[mc]; id = 'youtube';
+    t = { st: 'active', mode: mode === 1 ? 'vt' : 'yt', ch, cat, tgt: 'kr', jp: false, subs: sb, months: m, peak: sb, corp: null, corpN: '', cut: 0, sn: null, hist: [] }; if (mode === 1) { t.av = 2; /* 세계의 개인세 버튜버는 Live2D (market.js mktBCrAp) */ t.sn = { sur: '', given: ch, nick: '', self: true }; }
+    if (ag) { t.mcn = { id: ag.id, n: ag.n, cut: ag.cut, left: 24, months: 24, since: s.t, subs0: sb }; }
+    const L = s.w.yc || [], i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); for (const q of ['yc', 'sb', 'ed', 'edm', 'ad', 'pac']) delete r[q]; s.tracks.youtube = t; if (ag && edKd(s, 'ag:' + ag.id)) { edFix(s, 'ag:' + ag.id); const who = mcnMyEd(s, t); if (who) t.mcn.ed = who.id; }
+  }
+  delete kid.yt; delete kid.vi; r.st = 1; s.fans.kr = Math.max(s.fans.kr, fans); s.jf = Object.assign({}, s.jf, { [id]: fans }); s.fame = Math.round(Math.max(0, npcPopOf(sb, 'vtuber'))); heirDone(s, id, m); return id;
+}
 // 고정으로 나가던 프로그램 (market.js mk.E): 그 자리에 플레이어가 앉는다
 function heirShows(s, n, t) {
   const v0 = s.tracks.variety; s.tracks.variety = t;
@@ -163,8 +186,11 @@ function heirAct(s, kid) {
   if (id === 'actor') for (const q of fw) if (q[0] === y) heirYb(s, t, q[1], q[4], q[2], q[3]); if (id === 'variety' && n.vy && n.vy[0] === y) t.vb = [n.vy[1], n.vy[2]];
   s.tracks[id] = t; s.jpop = Object.assign({}, s.jpop, { [id]: n.pop }); s.jf = Object.assign({}, s.jf, { [id]: o.fans }); s.fame = Math.round(n.pop); heirHist(s, r, n);
   s.npc.L.splice(s.npc.L.indexOf(n), 1); delete r.tm; delete r.ys; r.st = 1;
+  heirDone(s, id, m); return id;
+}
+function heirDone(s, id, m) {
   s.carM = Object.assign({}, s.carM, { [id]: m }); s.everSuccess = true; const nm = careerSeg(s, id); (s.carOn = s.carOn || {})[id] = { n: nm, from: s.t - m };
-  coMeetJob(s, id); addLog(s, `지금 ${josa(nm, '으로')} 활동하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
+  coMeetJob(s, id); addLog(s, `지금 ${josa(nm, '으로')} 활동하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career');
 }
 // 이어 하기 전에 찍은 작품이 공개됐다 (market.js mktVOpen)
 function heirOpen(s, v, c) {
@@ -222,7 +248,7 @@ function coHandVt(s, T, k) {
       x.job = ok ? '버츄얼 아이돌' : '전 버츄얼 아이돌'; x.ind = true; x.co = null;
     }
   }
-  for (const x of coP(s, [...tr])) { if (x.alive === false || !tpOn(s)) continue; const r = tpFromP(s, x, 'vt', null, null, null); cuDel(r); if (k) r.pw = [k, s.t, null, 'vt', 'vt']; x.co = null; x.job = '버츄얼 지망생'; }
+  for (const x of coP(s, [...tr])) { if (x.alive === false || !tpOn(s)) continue; const r = tpFromP(s, x, 'vt', null, null, null); cuDel(r); if (k) pdgPw(s, r, k, 'vt'); x.co = null; x.job = '버츄얼 지망생'; }
   T.tr = []; T.groups = T.groups.filter(g => g.kind !== 'vt'); if (!k) return;
   G = Math.max(G, (T.gen || {}).vidol || 0); const v = vrRate(wcoSlot(k).t), VD = {}; for (const g of DG) if (g[1] > 0) VD[g[0]] = Math.round((VD[g[0]] || 0) + g[1]); w.vr[id] = ids; w.vgn[id] = G; (w.vc = w.vc || {})[id] = G ? { g0: G, r: v, y0: y, h: 1 } : { g0: 0, r: v, y0: y + 1 - (1 + 1e-6) / v, h: 1 }; // h: 넘겨받은 회사 — 명단이 비어도 처음 채우지 않고 새 기수를 뽑는다 (npc.js vrYear)
   if (w.vrPol) delete w.vrPol[id]; if (w.vrRel) for (const q of Object.keys(w.vrRel)) if (q.split('|').includes(id)) delete w.vrRel[q];

@@ -2093,7 +2093,7 @@ function tpBandAd(s, k, n, a, V, o) {
 //   데뷔 준비 동안 회사 트레이닝을 받는다 (vidol.js VI_TR — 아이돌 동기와 같게). 알려진 정도(fame)는 예전 식 그대로
 function tpVtMate(s, ag) {
   tpEnsure(s);
-  const k0 = ag.tier || 1, r = tpPick(s, 'vt', null, 1, k0, TP.te[k0], null, null, ag.mkt)[0]; // v351: 내 동기 · 데뷔조는 v355 (내가 소속일 때 닿는 것 — Codex 검수)
+  const k0 = ag.tier || 1, r = tpPick(s, 'vt', null, 1, k0, TP.te[k0], r => !kidOwnId(s, r.id) /* v470: 플레이어의 자녀는 동기로 오지 않는다 */, null, ag.mkt)[0]; // v351: 내 동기 · 데뷔조는 v355 (내가 소속일 때 닿는 것 — Codex 검수)
   if (!r) return null;
   const x = tpMakeP(s, r, { rel: '업계', job: '버튜버', aff: 50 });
   tpReal(s, x, r);
@@ -2904,7 +2904,7 @@ function wCrList(s, vt, mkt) {
   const mm = mkt && mkt !== 'kr' ? mkt : null, y = calY(s), cats = ytCats(vt), ks = new Set([].concat(...cats.map(c => YT_SK[c] || []))), C = [], a1 = vt ? WC.av : WC.a[1];
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || (r.m || null) !== mm || r.yc || r.va || !r.sk || !r.tl || !wPick(s, id) || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k) && skOwn(r, k))) continue;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || (r.m || null) !== mm || r.yc || r.va || !r.sk || !r.tl || !wPick(s, id, r) /* 플레이어가 부르는 후보 — 자녀는 스스로 연다 */ || a < WC.a[0] || a > a1 || !Object.keys(r.sk).some(k => ks.has(k) && skOwn(r, k))) continue;
     const P = { sk: {}, tal: wTalR(s, r) };
     for (const k in r.sk) P.sk[k] = { lv: r.sk[k][0] };
     let best = -1e9, bc = [];
@@ -2939,8 +2939,8 @@ function wCrAdd(s, r, mode, y, est) {
   (s.usedNames = s.usedNames || []).push(ch);
   delete r.st; delete r.ly;
   const R = mktBRnd(s, r.id, 'a' + y), y0 = est ? y - Math.floor(R() * 9) : y;
-  r.yc = [mode, cat, ch, y0, 0]; persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); /* v458 */ if (!est) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.`, { who: [r.id] }); // v448
-  r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900);
+  r.yc = [mode, cat, ch, y0, 0]; persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); /* v458 */ if (!est) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.${kidDebTx(s, r.id)}`, { who: [r.id] }); // v448
+  r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900); if (!est) kidDebSb(s, r); // v470
   mktBMcnMove(s, r, R);
   (s.w.yc = s.w.yc || []).push(r.id);
   return r;
@@ -3021,8 +3021,8 @@ function vrAdd(s, ag, r, gen, y) {
   (s.w.vr[ag.id] = s.w.vr[ag.id] || []).push(r.id);
   //   v340: 구독자 — 막 데뷔했으면 첫 구독자, 예전에 데뷔한 기수 (처음 채울 때)면 그동안 자란 만큼 (market.js)
   delete r.sb;
-  if (typeof mktBNewSb === 'function') { if (y >= calY(s)) r.sb = mktBNewSb(s, r, ag); else mktBEnsureSb(s, r); }
-  if (y >= calY(s)) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${ag.n} ${gen}기 버츄얼 아이돌 ${josa(`「${r.vn}」`, '으로')} 데뷔했다.`, { who: [r.id] }); // v448
+  if (typeof mktBNewSb === 'function') { if (y >= calY(s)) { r.sb = mktBNewSb(s, r, ag); kidDebSb(s, r); /* v470 */ } else mktBEnsureSb(s, r); }
+  if (y >= calY(s)) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${ag.n} ${gen}기 버츄얼 아이돌 ${josa(`「${r.vn}」`, '으로')} 데뷔했다.${kidDebTx(s, r.id)}`, { who: [r.id] }); // v448
 }
 // 명단에서 뺀다 — why 'out' 졸업 (은퇴한 사람 st 1), 'die' 세상을 떠남. 진짜 사람이 된 선배는 졸업 (x.vi.gone — 합방 상대에서 빠진다)
 function vrEnd(s, r, y, why, n) { // n: 회사 이름 (문을 닫은 회사 — 이름이 바뀌기 전 이름. v354)
@@ -3044,11 +3044,11 @@ let VR_FC = null;
 function vrFree(s, ag, y, a0, a1, dy) {
   if (!VR_FC || VR_FC.w !== s.w || VR_FC.t !== s.t) {
     const L = [];
-    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && r.sk && r.tl && (skOwn(r, 'variety') || skOwn(r, 'vocal')) && wPick(s, id)) L.push(r); }
+    for (const id in s.w.P) { const r = s.w.P[id]; if ((r.st === 1 || r.st === 3) && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && r.sk && r.tl && (skOwn(r, 'variety') || skOwn(r, 'vocal')) && wPick(s, id, r, 'cr')) L.push(r); }
     VR_FC = { w: s.w, t: s.t, L };
   }
   const mk = ag.mkt && ag.mkt !== 'kr' ? ag.mkt : null;
-  const C = VR_FC.L.filter(r => (r.st === 1 || r.st === 3) && !r.va && !r.yc && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && wPick(s, r.id, r) && (r.m || null) === mk && y - r.by >= a0 && y - r.by <= a1 && wLastY(r) <= dy);
+  const C = VR_FC.L.filter(r => (r.st === 1 || r.st === 3) && !r.va && !r.yc && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && wPick(s, r.id, r, 'cr') && !(kidOwnId(s, r.id) && (y - r.by < 19 || dy < y)) /* v470: 첫 계약은 동의부터 · 예전 기수로는 안 됨 */ && (r.m || null) === mk && y - r.by >= a0 && y - r.by <= a1 && wLastY(r) <= dy);
   if (!C.length) return null;
   C.sort((p, q) => vrSk(q) - vrSk(p));
   return U.pick(C.slice(0, Math.max(1, Math.ceil(C.length * (VR.top[ag.tier] || 1)))));
@@ -3058,8 +3058,9 @@ function vrFree(s, ag, y, a0, a1, dy) {
 function vrNew(s, ag, gen, y, lim) {
   const k0 = ag.tier || 1, n = Math.min(U.int(VR.n[0], VR.n[1]), lim != null ? Math.max(0, lim) : 99);
   let c = 0;
-  const W1 = tpOn(s) ? s.tp.L.filter(q => q.pw && q.pw[0] === 'ag:' + ag.id && q.k === 'vt' && y - q.by >= VR.a[0] && wPick(s, q.id, q)).slice(0, n) : []; // v455: 약속한 아이 (prodigy.js)부터
+  const W1 = tpOn(s) ? s.tp.L.filter(q => q.pw && q.pw[0] === 'ag:' + ag.id && q.k === 'vt' && y - q.by >= VR.a[0] && wPick(s, q.id, q, 'cr')).slice(0, n) : []; // v455: 약속한 아이 (prodigy.js)부터
   if (tpOn(s)) for (const q of W1.concat(tpPick(s, 'vt', null, n - W1.length, k0, tpEyeOf(s, ag), q => y - q.by >= VR.a[0], null, ag.mkt))) {
+    if (!q.pw && kidAsk(s, q, 'ag:' + ag.id, 'vt')) continue; // v470: 미성년 자녀의 첫 계약 — 동의하면 약속한 지망생으로 다음 기수에
     tpGone(s, q); wFromTp(s, q); if (typeof schDebut === 'function') schDebut(s, q);
     s.tp.L = s.tp.L.filter(x => x !== q);
     const r = s.w.P[q.id];
