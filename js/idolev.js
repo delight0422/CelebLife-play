@@ -1763,6 +1763,7 @@ E({
 const IDOL_BAR = [0, 58, 62, 74], IDOL_CUT_P = [0, 0.2, 0.2, 0.15];
 // music.js idolRelease에서 앨범을 낼 때마다 부른다
 function idolReview(s, t, sc, debut) {
+  if (s.army || t.g && t.g.ml) return; // v462: 복무하는 멤버가 있는 동안의 앨범으로는 해체를 꺼내지 않는다
   t.scs = (t.scs || []).concat(Math.round(sc)).slice(-2);
   if (debut || !t.g || hasQ(s, 'idol_disband')) return;
   const bar = IDOL_BAR[t.tier] || 60;

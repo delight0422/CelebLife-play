@@ -234,7 +234,7 @@ function lbCeoManage(s, t, C, can) {
 // 기획사 단독 콘서트(coGLive — 제작비 2억 · 팬 20만 명부터)는 인디 음악가에게 너무 크다. 레이블은 팬 수에 맞는 공연장을 잡는다
 //   올 사람: 팬 × 4~7% × 실력(0.6 + 점수/100) × 공연 기획자(+40% × 곡선) · 표값 4만 4천 원. 비용 = 팬 × 250원 (300만~2억 원)
 function lbActLiveCost(g) { return Math.round(U.clamp(coGFans(g) * LB_LIVE.per, LB_LIVE.lo, LB_LIVE.hi) / 1e5) * 1e5; }
-function lbActLiveWhy(s, t, g) { return (g.liveT || 0) > s.t ? `${g.liveT - s.t}개월 뒤에 다시 열 수 있다` : coGFans(g) < LB_LIVE.min ? `팬이 ${fmtFans(LB_LIVE.min)}을 넘어야 한다` : coCbBusy(s, g) && g.rel > s.t ? '앨범 녹음 중이다' : coM(t, 'label') < lbActLiveCost(g) ? '자본금이 모자라다' : ''; }
+function lbActLiveWhy(s, t, g) { return g.mz != null ? milRestW(s, g) : (g.liveT || 0) > s.t ? `${g.liveT - s.t}개월 뒤에 다시 열 수 있다` : coGFans(g) < LB_LIVE.min ? `팬이 ${fmtFans(LB_LIVE.min)}을 넘어야 한다` : coCbBusy(s, g) && g.rel > s.t ? '앨범 녹음 중이다' : coM(t, 'label') < lbActLiveCost(g) ? '자본금이 모자라다' : ''; }
 function lbActLive(s, t, g, quiet) { return ledWrap(s, ledGT(g), '단독 공연', () => lbActLive0(s, t, g, quiet)); }
 function lbActLive0(s, t, g, quiet) {
   const P = coP(s, g.members), fans = coGFans(g), cost = lbActLiveCost(g);

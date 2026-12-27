@@ -24,6 +24,7 @@ function ccCostP(s, pl) { return vnCost(s, 'cc', pl.v, pl.vn); }
 function ccCostMin(s, v) { return vnCostR(s, 'cc', v)[0]; }
 function ccVn(pl) { return pl && pl.vn && vnN(pl.vn) || (CC_VENUE[pl && pl.v] || CC_VENUE[0]).n; }
 function ccWhy(s, t, g) {
+  if (g.mz != null) return milRestW(s, g); // v462
   if (!g.debuted) return '데뷔한 뒤에 열 수 있다';
   if (g.ccQ) return '콘서트 준비 중이다';
   if (g.liveT > s.t) return `${g.liveT - s.t}개월 뒤에 다시 열 수 있다`;

@@ -804,8 +804,8 @@ function startArmy(s) {
   //   v360: 회사 — 맡은 회사 대표는 그만두고, 내가 세운 회사는 직접 운영하던 분야마다 CEO를 맡긴다 (company.js coArmyIn)
   const co = typeof coArmyIn === 'function' ? coArmyIn(s) : '';
   ldArmy(s); // v391: 팀장 자리는 내놓고, 돌아오면 팀원 (lead.js)
-  const tcx = tcArmyIn(s); // v411: 교사는 휴직 (teacher.js)
-  milestone(s, `${age(s)}세에 입대했다.`); return `입대했다. 머리를 짧게 잘랐다.${leave ? ` ${josa(u.n, '은는')} 휴학했다.` : ''}${cut.length ? ` 이용하던 지속 관리(${cut.map(id => SUBS[id].n).join(' · ')})는 모두 끊었다.` : ''}${co ? ' ' + co : ''}${tcx}` + fx(s, { stress: 6 }); }
+  const tcx = tcArmyIn(s), tmx = milMeGo(s); // v411: 교사는 휴직 (teacher.js) · v462: 함께 가는 팀 (mil.js)
+  milestone(s, `${age(s)}세에 입대했다.`); return `입대했다. 머리를 짧게 잘랐다.${leave ? ` ${josa(u.n, '은는')} 휴학했다.` : ''}${cut.length ? ` 이용하던 지속 관리(${cut.map(id => SUBS[id].n).join(' · ')})는 모두 끊었다.` : ''}${co ? ' ' + co : ''}${tcx}${tmx}` + fx(s, { stress: 6 }); }
 // 전역 상태 창: 들어갈 때 → 지금 (돈·팬·스트레스·특기)
 E({
   id: 'army_end', cat: '병역', title: '전역',
@@ -837,14 +837,21 @@ E({
 E({
   id: 'army_q', fixed: true, cat: '병역', title: '입대 시기',
   cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s) && age(s) >= 20 && age(s) <= 27 && s.t % 12 === 0,
-  text: s => '병역 의무를 마쳐야 한다. 28세가 되면 더는 미룰 수 없다. 군 복무는 18개월이고, 그동안 일과 연습은 멈춘다. 특기도 조금씩 떨어진다.' + (s.edu.uni && !s.edu.uni.done && s.t < s.edu.uni.end ? '\n\n대학은 휴학하고, 전역하면 복학한다.' : '') + (anyTrackActive(s) ? '\n\n활동 중에 입대하면 팬이 조금씩 줄어든다.' : ''),
+  text: s => '병역 의무를 마쳐야 한다. 28세가 되면 더는 미룰 수 없다. 군 복무는 18개월이고, 그동안 일과 연습은 멈춘다. 특기도 조금씩 떨어진다.' + (s.edu.uni && !s.edu.uni.done && s.t < s.edu.uni.end ? '\n\n대학은 휴학하고, 전역하면 복학한다.' : '') + (anyTrackActive(s) ? '\n\n활동 중에 입대하면 팬이 조금씩 줄어든다.' : '') + milMeTx(s),
   ch: () => [{ t: '지금 입대한다', f: s => startArmy(s) }, { t: '1년 더 미룬다', no: 1, f: () => '입대를 1년 미뤘다.' }],
 });
 E({
   id: 'army_force', fixed: true, cat: '병역', title: '입영 통지서',
   cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s) && age(s) >= 28,
-  text: () => '입영 통지서가 날아왔다. 더는 미룰 수 없다.',
+  text: s => '입영 통지서가 날아왔다. 더는 미룰 수 없다.' + milMeTx(s),
   ch: () => [{ t: '입대한다', f: s => startArmy(s) }],
+});
+// v462: 함께 가기로 한 팀의 맏이가 스물일곱 살인 해 12월 (mil.js milLast)
+E({
+  id: 'mil_team', fixed: true, keepPop: true, cat: '병역', title: '함께 입대',
+  cond: s => !!milLast(s),
+  text: s => { const { T, P } = milLast(s), x = P.slice().sort((a, b) => b[1] - a[1])[0], y = calY(s) - me(s).by; return `${y >= x[1] ? '' : `맏이 ${josa(s.people[x[0]].name, '이가')} `}스물일곱 살이라 더는 입대를 미룰 수 없다. 「${T.nm}」 멤버들이 함께 입대한다.\n\n함께 가는 멤버: ${P.map(p => s.people[p[0]].name).join(' · ')}`; },
+  ch: () => [{ t: '함께 입대한다', f: s => startArmy(s) }],
 });
 E({
   id: 'side_job', cd: 24, cat: '돈', title: '단기 알바 소개',

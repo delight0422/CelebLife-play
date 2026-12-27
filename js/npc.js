@@ -205,8 +205,8 @@ function npcMonth(s) {
     const mus = !!NPC_FANM[n.f], pre = mus && n.cb && n.cb.t === s.t ? n.cb : null;
     if ('cb' in n) delete n.cb;
     // v313: 아이돌 그룹은 내리막이 아니라 성적으로 (lowI — 데뷔한 지 두 해 반이 넘었는데 팬 수가 아래쪽인 그룹). 나머지 그룹은 계약이 끝날 때 정한다 (npcIdolRenew)
-    if (n.f === 'idolg') { if (lowI.has(n.id) && !pre && !(n.hitT > s.t - 18) && U.chance(NPC_CT.ey[2] * (n.ag && typeof wcoTdM === 'function' ? wcoTdM(s, n.ag, 'cut') : 1))) { /* v351: 운영 성향 (저비용형은 빨리 · 안정형은 오래) */ npcOut(s, n, '해체를 발표했다.'); npcWy(s, n, 'low'); wJobs(s, n, n.pi || []); continue; } }
-    else if (n.ph === 'fall' && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); if (F.team) wJobs(s, n, n.pi || []); continue; }
+    if (n.f === 'idolg') { if (lowI.has(n.id) && !n.mo /* v462 */ && !pre && !(n.hitT > s.t - 18) && U.chance(NPC_CT.ey[2] * (n.ag && typeof wcoTdM === 'function' ? wcoTdM(s, n.ag, 'cut') : 1))) { /* v351: 운영 성향 (저비용형은 빨리 · 안정형은 오래) */ npcOut(s, n, '해체를 발표했다.'); npcWy(s, n, 'low'); wJobs(s, n, n.pi || []); continue; } }
+    else if (n.ph === 'fall' && !n.mo && yrs > 1 && !pre && !(n.hitT > s.t - 18) && U.chance(n.pop < 35 ? 0.04 : 0.02)) { /* v224: 히트를 낸 지 1년 반이 안 됐으면 은퇴 · 해체하지 않는다 */ npcOut(s, n, F.team ? '해체를 발표했다.' : '은퇴를 발표했다.'); if (F.team) wJobs(s, n, n.pi || []); continue; }
     // 활동: 성실파는 자주, 조용한 사람은 드물게
     // v283: 컴백은 npcCb가 굴린다 (이달 것을 미리 정해 뒀으면 그대로 — npcPre). 컴백이 잦아진 분야는 평범한 컴백의 인기 오름폭도 그만큼 줄인다 (한 달에 오르는 인기가 예전과 같게)
     //   v333: 배우 · 성우는 주사위를 타지 않는다 — 업계가 만드는 실제 작품에 나온다 (market.js mktProdMonth)
@@ -437,13 +437,14 @@ function npcMemIn(s, n, r) {
 // 한 달: 팀이 이어지면 true, 해체하면 false
 function npcMemMonth(s, n) {
   if (!n.pi || !n.pi.length || (s.npc.pt === s.t && n.cb && n.cb.t === s.t)) return true;
-  const B = NPC_MB, y = calY(s);
+  const B = NPC_MB, y = calY(s), MO = n.mo || []; // v462: 복무 중인 멤버 (mil.js) — 탈퇴 · 논란이 없다
   if (n.hz) {
     for (const h of n.hz.slice()) {
       if (h[1] > s.t || !n.hz) continue;
       const hi = n.hz.indexOf(h);
       if (hi < 0) continue;
       if (!n.pi.includes(h[0])) { n.hz.splice(hi, 1); continue; }
+      if (MO.includes(h[0])) { h[1] = s.t + 1; continue; }
       if (U.chance(B.bk)) n.hz.splice(hi, 1);
       else if (!npcMemQuit(s, n, h[0], 'hz')) return false;
     }
@@ -463,13 +464,14 @@ function npcMemMonth(s, n) {
     }
     if (!n.nb.length) delete n.nb;
   }
+  if (MO.length && n.pi.length <= 2) return true; // 복무하는 동안 팀이 해체하지 않게
   if (n.f === 'band') {
-    for (const id of n.pi.slice()) if (U.chance(B.bq / 12) && !npcMemQuit(s, n, id, 'bq')) return false;
+    for (const id of n.pi.slice()) if (!MO.includes(id) && U.chance(B.bq / 12) && !npcMemQuit(s, n, id, 'bq')) return false;
     return true;
   }
   const a = AGENCIES.find(x => x.n === n.ag), tr = n.ps === 'trb' ? 3 : 1, p = [B.big.bl * tr, B.big.sc * tr, (a ? B.big.ct * (a.tier === 1 ? 2 : 1) : 0), B.big.ac, B.hz].map(v => v / 12);
   for (const id of n.pi.slice()) {
-    if (n.hz && n.hz.some(h => h[0] === id)) continue;
+    if (MO.includes(id) || n.hz && n.hz.some(h => h[0] === id)) continue;
     let r = Math.random(), k = -1;
     for (let i = 0; i < p.length; i++) { if (r < p[i]) { k = i; break; } r -= p[i]; }
     if (k === 4) npcHzStart(s, n, id);
@@ -2465,7 +2467,7 @@ function wTeamSk(s, NB) {
   for (const id in NB) {
     const n = NB[id];
     if (!TP_DEB[n.f] || !n.pi || !n.pi.length || n.pi.some(i => !wLive(s, i))) continue;
-    const M = n.pi.map(i => s.w.P[i]).filter(r => r && !r.st);
+    const M = n.pi.map(i => s.w.P[i]).filter(r => r && !r.st && !(n.mo && n.mo.includes(r.id)) /* v462: 남은 멤버의 실력 */);
     if (!M.length || M.some(r => !r.sk)) continue;
     n.sk = Math.round(U.clamp(tpPowQ(wPowF(n, M[0]), M.map(r => wQ(s, r))), 1, 100));
   }
@@ -3085,6 +3087,7 @@ function vrYear(s, y) {
     if (s.w.vgn[ag.id] == null || !vrL(s, ag).length) { vrInitAg(s, ag, y); continue; }
     const T = s.tp && s.tp.at && s.tp.at[ag.id] ? tpTrOf(s, ag.id) : {}; // v388: 버츄얼 트레이너
     for (const r of vrL(s, ag)) {
+      if (milOn(s, r.id, r)) { if (r.sb != null) { r.sb = Math.round(r.sb * U.fl(MKB2.rest[0], MKB2.rest[1])); const q = s.people[r.id]; if (q && q.vi && !q.vi.gone) q.vi.subs = r.sb; } continue; } // v462: 복무 중 — 채널을 쉰다 (졸업도 없다)
       const a = y - r.by, p = { tal: wTalR(s, r), by: r.by };
       //   v388: 그 회사 트레이너에게 배운다 (기획사 연습생과 같은 식 — 가르치는 실력 ÷ 30만큼 더 · 업무 과중이면 덜 — tpAgGrow · tpTrOvM)
       for (const k of VR.sk) if (r.sk && r.sk[k]) { const tl = T[k] ? tpTeach(T[k], k) * tpTrOvM(s, ag, k) : 0; for (let i = 0; i < 12; i++) wGrow(s, r.sk[k], k, CO_ST_GROW * (1 + tl / 30), 1 + (CBP.off.pr - 1) * vuOm(s, r, 'pr') / 12, p); if (k === 'variety') persW(s, r, CO_ST_GROW * (1 + tl / 30), 1 + (CBP.off.pr - 1) * vuOm(s, r, 'pr') / 12, p, 12); /* v458: 방송 일 */ } // v398: 단체곡이 없는 반기의 연습

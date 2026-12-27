@@ -69,6 +69,7 @@ function viMakeNpc(s, ag, gen, senior, x0, given0) {
 // 동기 · 선배의 방송 실력 (매력 ap의 특기 몫 — 예능 · 노래)
 function viNpcSk(x) { return talkLv(x) /* v459 */ * 0.65 + lv(x, 'vocal') * 0.35; }
 function viMateMonth(s, x) {
+  if (milOn(s, x.id, x)) { x.vi.subs = Math.round(x.vi.subs * MILF); return; } // v462: 복무 중 — 채널을 쉰다
   const v = x.vi, tg = viTarget(v.ap + (v.d3 ? VI_CORP.d3 : 0), (AG[v.ag] || {}).mkt === 'jp');
   if (v.subs < tg) v.subs += Math.round((tg - v.subs) * U.fl(0.02, 0.06) * 1.6 + U.int(3, 20));
   else v.subs = Math.round(v.subs * U.fl(0.99, 1));
@@ -495,7 +496,7 @@ CAREERS.vidol = {
     if (t.st === 'prep') {
       if (n) { const mult = 1.45 + viAgOf(t).tier * 0.15, fk = task === 'sing' ? 'vocal' : 'variety'; for (let i = 0; i < n; i++) for (const k of VI_TR) if (has(p, k)) practice(s, p, k, (k === fk ? 1 : 0.6) * mult); persWith(s, p, (fk === 'variety' ? 1 : 0.6) * mult * n); /* v458 */ if (task === 'stream' && has(p, 'game')) practice(s, p, 'game', 0.5 * n); addStress(s, n); }
       // v297: 동기도 회사 트레이닝을 받고 혼자 남아 연습한다 (아이돌 동기와 같게). 매력(ap)은 는 실력만큼 오른다 (viMakeNpc — 특기 몫 × 0.8)
-      for (const x of viMates(s, t)) { const a = viNpcSk(x), own = 1 + mateSelfM(x) + MATE_GROW.co; for (const k of VI_TR) { matePot(x, k); mateGrow(s, x, k, own); } persWith(s, x, own); /* v458 */ x.vi.ap += (viNpcSk(x) - a) * 0.8; }
+      for (const x of viMates(s, t)) { if (milOn(s, x.id, x)) continue; /* v462 */ const a = viNpcSk(x), own = 1 + mateSelfM(x) + MATE_GROW.co; for (const k of VI_TR) { matePot(x, k); mateGrow(s, x, k, own); } persWith(s, x, own); /* v458 */ x.vi.ap += (viNpcSk(x) - a) * 0.8; }
       // 아바타는 석 달이면 되지만, 데뷔는 같은 기수 동기가 다 모이고 회사 트레이닝(t.need개월)을 마쳐야 한다 (v297 — 예전에는 다 모이면 바로. 예전 저장은 여기서 기간을 정한다)
       if (t.need == null) t.need = U.int(VI_PREP[0], VI_PREP[1]);
       t.left = Math.max(0, t.left - 1); t.prepM = (t.prepM || 0) + 1;

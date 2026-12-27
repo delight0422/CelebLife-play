@@ -1807,7 +1807,7 @@ function tick(s) {
   if (!s.army) scoutByWork(s);
   if (!s.army) { for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && trackOn(s, id) && c.monthly) { (s.carM = s.carM || {})[id] = (s.carM[id] || 0) + 1; EARN_JOB = id; const L0 = s.log[s.log.length - 1], e0 = evalSnap(s), jf0 = totalFans(s); try { c.monthly(s, s.tracks[id]); } finally { EARN_JOB = null; } jfAdd(s, id, totalFans(s) - jf0); resDv(s, L0, e0); } } worksMonth(s); jobIdleMonth(s); lateMonth(s); stageMonth(s); }
   // 군 복무 중에도 내 회사는 돌아간다 (대표의 할 일은 못 한다)
-  else { armyMonth(s); if (typeof coArmy === 'function') coArmy(s); }
+  else { milMyMonth(s); /* v462: 남은 멤버들의 활동 (mil.js) */ armyMonth(s); if (typeof coArmy === 'function') coArmy(s); }
   familyMonth(s);
   tcMeMonth(s); // v410: 교직 과정 · 교육대학원 (teacher.js)
   uniMonth(s);

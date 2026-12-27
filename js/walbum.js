@@ -98,7 +98,7 @@ function waSong(s, r, c, kind, a) {
 function waOpenC(s, r, cs, CL) { const cm = s.people[r.id] ? coCm(s.people[r.id]) : wCmOf(r.id); return U.chance(0.5) ? U.pick(cs) : U.chance(0.6) ? CL.slice().sort((x, y) => cm[y] - cm[x])[0] : U.pick(CL); }
 // 멤버가 쓴 곡: 아이돌 그룹은 작곡하는 멤버 둘까지 한 곡씩, 밴드 · 곡을 쓰는 솔로는 셋까지 여러 곡 (더 챙겨 본다)
 function waMemD(s, n, c, need) {
-  const own = n.f === 'band' || n.f === 'solo', W = (n.pi || []).map(id => s.w.P[id]).filter(r => r && r.sk && r.sk.compose && r.sk.compose[0] >= 20).sort((x, y) => y.sk.compose[0] - x.sk.compose[0]).slice(0, own ? 3 : 2), out = [];
+  const own = n.f === 'band' || n.f === 'solo', W = (n.pi || []).map(id => s.w.P[id]).filter(r => r && !(n.mo && n.mo.includes(r.id)) /* v462 */ && r.sk && r.sk.compose && r.sk.compose[0] >= 20).sort((x, y) => y.sk.compose[0] - x.sk.compose[0]).slice(0, own ? 3 : 2), out = [];
   const per = own && W.length ? Math.ceil((need + 1) / W.length) : 1;
   for (const r of W) for (let i = 0; i < per; i++) out.push({ u: sgNo(s), cid: r.id, by: r.n, q: Math.round(U.clamp(r.sk.compose[0] * 0.85 + U.normal(0, 7), 5, 90)), c, m: null, price: 0, src: 'mem', b: s.t, fav: own ? 6 : 0 });
   return out;
@@ -505,6 +505,7 @@ function waSongs(s, n, EL, M, key) {
 }
 // 업계 팀이 플레이어 회사의 그룹 g가 된다 (company.js hireSeedGroup · label.js lbSign — 업계 목록에서 빠지기 전에)
 function waJoin(s, n, g) {
+  milMv(n, g); // v462: 멤버들이 함께 입대하는 팀인지 (mil.js)
   g.wo = n.id; if (n.a0 || !n.disc) g.wa0 = 1; else if (waFirst(n)) g.wdb = 1; // wdb: 데뷔작을 아직 안 냈다 (company.js coAlbum)
   if (n.disc) g.disc = n.disc.map(D => waToCo(s, D));
   if (!n.a0 && n.disc) g.cbCount = n.disc.length;
@@ -527,6 +528,7 @@ function waJoin(s, n, g) {
 function waYr(mk, k0, k1) { const yr = mk.yr; if (!yr) return; for (const k of ['D', 'A']) if (yr[k][k0]) { yr[k][k1] = (yr[k][k1] || 0) + yr[k][k0]; delete yr[k][k0]; } if (yr.M[k0]) { yr.M[k1] = yr.M[k0]; delete yr.M[k0]; } }
 // 플레이어 회사의 그룹 g가 업계 목록으로 돌아간다 (company.js coNpcBack). co: 같은 회사에 남는가 (CEO에서 물러남) — 만들던 앨범을 그 회사가 이어서 낸다
 function waLeave(s, g, n, co) {
+  milMv(g, n); // v462
   const t = coT(s), M = {}, L = g.disc || [];
   n.disc = [];
   for (const a of L) { const D = waFromCo(s, a, t ? g.lf && typeof coFName === 'function' ? coFName(t, 'label') : t.name : ''); if (!D) continue; n.disc.push(D); if (a.cid) M[a.cid] = [D, a.mk.pk]; }
@@ -556,7 +558,7 @@ function waFromMe(s, n, id) {
     if (D) { n.disc.push(D); if (c.cid) M[c.cid] = [D, c.mk.pk]; } else un = 1;
   }
   if (un) n.a0 = 1; else if (n.disc.length) n.disc[0].db = 1;
-  if (H) { n.lastFull = H.lastFull != null ? H.lastFull : undefined; n.lastSize = H.lastSize; n.aFlops = H.aFlops || 0; if (H.relT != null) n.relT = H.relT; if (H.sig) n.sig = H.sig; if (H.cRun) n.cRun = H.cRun; if (H.cp) n.cp = H.cp; /* v396: 달력 달이라 그대로 */ }
+  if (H) { milMv(H, n); /* v462 */ n.lastFull = H.lastFull != null ? H.lastFull : undefined; n.lastSize = H.lastSize; n.aFlops = H.aFlops || 0; if (H.relT != null) n.relT = H.relT; if (H.sig) n.sig = H.sig; if (H.cRun) n.cRun = H.cRun; if (H.cp) n.cp = H.cp; /* v396: 달력 달이라 그대로 */ }
   const Q = { idol: ['idol_cbres'], band: ['band_relres', 'band_arr'], solo: ['solo_relres'] }[id], q = s.queue.find(x => Q.includes(x.id) && x.d && x.d.a && x.d.a.mk && x.d.a.mk.pk && x.d.a.mk.pk.length && (!x.d.ag || x.d.ag === t.ag));
   if (q) { const a = q.d.a; waAlbOn(s, n, a.mk.pk, { sz: a.sz, c: q.d.c || a.c, rel: q.id === 'band_arr' ? a.sz ? Math.max(q.at + 1, albRelAt(a)) : q.at + 2 : q.at, due: n.ag && n.ag !== '소속 없음' ? wcoAlbDue(s, n, albSzK(a.sz)) : 0 }); }
   else n.anx = s.t + U.int(1, 3);

@@ -265,7 +265,7 @@ function cpOpen(s) {
     const j = k && cpMyHd(s, k, dv) ? ldMeHd(s, k) : null, my = j && s.tracks[j].hr <= s.t, on = cpUnit(s, L, k, half, () => k ? Object.assign(cpWhoW(s, k, dv), j ? { ask: 1 } : {}) /* v405 ask: 플레이어 · 대표가 창에서 확정한다 */ : { hd: null, al: [null, CBP.lv[0], 0], mk: null });
     if (!my && on === 2 && k) { const P = L.filter(X => (pdOfX(s, X) || {}).id === 'me'); for (const X of P) X.H.cp.hold = M; if (P.length && !hasQd(s, 'cb_half', d => d.j === 'producer')) queueEv(s, 'cb_half', 0, { j: 'producer' }, true); } // v405: 플레이어 프로듀서의 안
     if (my && on === 2) for (const X of L) X.H.cp.hold = M; // 반기 회의 (lead.js hd_meet → cb_half)에서 정한 뒤에 시작한다
-    for (const X of L) if (X.kd === 'me') { const p = X.H.cp; if (p.nt && p.nt <= M) { delete p.nt; queueEv(s, 'cb_note', 0, { key: X.key }, true); } if (j) delete p.nt; } // 정한 다음 달에 알린다 (플레이어가 그 본부장이면 직접 정했으니 없다)
+    for (const X of L) if (X.kd === 'me') { const p = X.H.cp; if (p.nt && p.nt <= M) { delete p.nt; if (!s.army) /* v462 */ queueEv(s, 'cb_note', 0, { key: X.key }, true); } if (j) delete p.nt; } // 정한 다음 달에 알린다 (플레이어가 그 본부장이면 직접 정했으니 없다)
   }
   if (M % 6 === 1) cpAskMonth(s, B);
   const t = coOn(s) && coT(s); if (t) for (const f of ['music', 'label']) if (t.f[f]) cpOpenCo(s, t, f, half);
