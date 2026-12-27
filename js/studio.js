@@ -406,6 +406,7 @@ function coCastPool(s, t, P, role) {
       L.length = 0; L.push(...A);
       coCastFree(s, t, out, JSON.stringify(t.mkt && t.mkt.L || null) + JSON.stringify(L.map(x => x.id)));
     }
+    for (const x of kidAct(s, job)) if (ok(x)) L.push(W ? wActSync(s, x, job) : x); // v473: 배우 · 성우인 자녀는 나이대가 맞으면 늘 후보에 (kid.js)
     // 신인: 성별 조건을 언제나 채울 수 있게 주연은 남녀 2명씩, 조연은 3명씩
     const rk = [];
     for (const g of ['남', '여']) for (let i = 0; i < (lead ? 2 : 3); i++) {
@@ -449,7 +450,7 @@ E({
   form: () => [],
   tbl(s, d) {
     const P = d.P, v = coVView(s, 'acting', P), lead = d.role === 'lead', used = coVCast(P).map(c => c.id);
-    const rows = d.c.filter(c => s.people[c.id] && !used.includes(c.id)).map(c => { const no = coNoIs(P, c.id); return { k: c.id, ok: no ? false : undefined, cells: coPjRow(s, s.people[c.id], v, ['acting'], c, '출연료', no ? '거절했다' : c.back ? '저번 주연' : c.rk ? '신인' : s.people[c.id].myDeb ? '우리 작품으로 데뷔' : '') }; });
+    const rows = d.c.filter(c => s.people[c.id] && !used.includes(c.id)).map(c => { const no = coNoIs(P, c.id); return { k: c.id, ok: no ? false : undefined, cells: coPjRow(s, s.people[c.id], v, ['acting'], c, '출연료', no ? '거절했다' : c.back ? '저번 주연' : c.rk ? '신인' : [kidOwnId(s, c.id) ? famCall(s, s.people[c.id]) : '', s.people[c.id].myDeb ? '우리 작품으로 데뷔' : ''].filter(Boolean).join(' · ')) }; });
     return { cols: PPL_COLS.concat(CO_PJ_COLS.acting.map(c => c[0] === 'fee' ? ['fee', '출연료'] : c)), rows, sort: ['acting', -1], cnt: { n: lead ? '고른 주연' : '고른 조연', min: 0, max: lead ? CO_V_CAST.leads - coVCast(P).filter(c => c.role === 'lead').length : 0, need: (P.need || CO_NEED0)[d.role], have: coCastG(s, P, d.role) } };
   },
   submitT: () => '섭외 제안을 한다',

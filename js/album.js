@@ -68,6 +68,7 @@ const ALB_SRC = [
   { k: 'camp', n: '송캠프', h: '작곡가들을 한데 모아 고른 컨셉으로 곡을 쓰게 한다', cnt: [3, 4, 5, 6], cost: [900e4, 2500e4, 5000e4, 9000e4] },
   { k: 'in', n: '사내 제작', h: '회사 사내 프로듀서들이 곡을 쓴다', cnt: [0, 0, 0, 0], cost: [0, 0, 0, 0] },
   { k: 'mem', n: '멤버 자작곡', h: '작곡할 줄 아는 멤버에게 곡을 받는다', cnt: [0, 0, 0, 0], cost: [0, 0, 0, 0] },
+  { k: 'kid', n: '자녀에게 부탁', h: '곡을 쓰는 자녀에게 한 곡씩 부탁한다', cnt: [0, 0, 0, 0], cost: [0, 0, 0, 0] }, // v473: 작곡가 · 프로듀서로 일하는 자녀 (kid.js kidSong)
   { k: 'me', n: '내가 쓴 곡', h: '내가 직접 한 곡 쓴다', cnt: [1, 1, 1, 1], cost: [0, 0, 0, 0] }, // v371: '심사 없이 후보에 오른다'는 A&R 팀이 없을 때만 (albPlanForm)
 ];
 // 그 크기 회사에 '헐한 곡'으로 치는 값 (심사 때 이런 곡을 둘은 끼워 온다)
@@ -78,8 +79,8 @@ function albWriters(x) { return (x.mem || []).filter(p => has(p, 'compose') && l
 // 지금 고를 수 있는 곳 (멤버 자작곡은 작곡하는 멤버가 있을 때, 내 곡은 내가 작곡을 할 때)
 // 사내 제작은 사내 프로듀서가 있을 때 (v155: 내 회사)
 //   v371: x.anrJ — A&R 팀이 매달 곡 창고를 채우는 회사 (내 회사). 외부 공모는 없다 (곡 창고가 대신한다)
-function albSrcList(s, x) { return ALB_SRC.filter(z => z.k === 'mem' ? albWriters(x).length : z.k === 'me' ? has(me(s), 'compose') : z.k === 'in' ? (x.inh || []).length : z.k === 'open' ? !x.anrJ : true); }
-function albSrcCnt(x, z, ncs) { return z.k === 'mem' ? albWriters(x).length : z.k === 'in' ? (x.inh || []).length : z.k === 'open' ? (x.anrN > 0 ? ALB_PER_ANR * x.anrN : Math.round(z.cnt[x.tier] * (1 + 0.25 * Math.max(0, (ncs || 1) - 1)))) : z.cnt[x.tier]; }
+function albSrcList(s, x) { x.kds = kidSong(s); return ALB_SRC.filter(z => z.k === 'mem' ? albWriters(x).length : z.k === 'kid' ? x.kds.length : z.k === 'me' ? has(me(s), 'compose') : z.k === 'in' ? (x.inh || []).length : z.k === 'open' ? !x.anrJ : true); }
+function albSrcCnt(x, z, ncs) { return z.k === 'mem' ? albWriters(x).length : z.k === 'kid' ? (x.kds || []).length : z.k === 'in' ? (x.inh || []).length : z.k === 'open' ? (x.anrN > 0 ? ALB_PER_ANR * x.anrN : Math.round(z.cnt[x.tier] * (1 + 0.25 * Math.max(0, (ncs || 1) - 1)))) : z.cnt[x.tier]; }
 // 컨셉을 하나 더 고를 때마다 드는 기획비
 function albPlanFee(x) { return Math.max(x.tier ? 300e4 : 50e4, Math.round((x.prod || 0) * 0.1 / 1e5) * 1e5); }
 function albPlanCost(x, cs, src) { return ALB_SRC.filter(z => src.includes(z.k)).reduce((a, z) => a + z.cost[x.tier], 0) + Math.max(0, cs.length - 1) * albPlanFee(x); }
@@ -119,7 +120,7 @@ function albComposer1(s, x, kind, used) {
 function albPickReal(s, free) { const w = typeof msReal === 'function' ? msReal(s, '작곡가', free, 0.6) : null; if (w) return w; const have = industry(s, '작곡가', free); return have.length ? U.pick(have) : null; }
 // 데모곡 한 곡. 완성도(숨은 값): 작곡 실력 · 그 컨셉 숙련도 · 운. 이름난 작곡가도 작은 회사 · 평판 낮은 회사에는 아껴 둔 곡을 주지 않는다
 function albSong(s, x, kind, used) {
-  const c = albComposer(s, x, kind, used); if (!c) return null;
+  const c = x.who || albComposer(s, x, kind, used); if (!c) return null;
   const cm = coCm(c);
   const CL = x.cl || TRENDS, best = CL.slice().sort((a, b) => cm[b] - cm[a])[0], mine = x.cs.slice().sort((a, b) => cm[b] - cm[a])[0];
   // 공모에는 주문한 컨셉이 아닌 곡도 섞여 온다. 지명 의뢰 · 송캠프는 주문한 컨셉으로 쓴다
@@ -146,6 +147,7 @@ function albDemos(s, x) {
     if (z.k === 'me') { if (!has(p, 'compose')) continue; const c = x.cs.slice().sort((a, b) => cmGet(s, b) - cmGet(s, a))[0]; out.push({ mine: true, q: Math.round(U.clamp(lv(p, 'compose') * 0.9 + U.normal(0, 5) + cmBonus(s, c), 5, 95)), c, m: cmGet(s, c), price: 0, title: songTitle(c), src: 'me' }); continue; }
     if (z.k === 'in') { for (const P of x.inh || []) out.push(albInSong(s, x, P)); continue; }
     if (z.k === 'mem') { for (const w of albWriters(x)) { const c = U.pick(x.cs); out.push({ cid: w.id, q: Math.round(U.clamp(lv(w, 'compose') * 0.85 + U.normal(0, 7), 5, 90)), c, m: null, price: 0, title: songTitle(c), src: 'mem' }); } continue; } // v256: 멤버 곡도 제목을 그 컨셉으로 (예전엔 '강렬' 곡이 「우리의 여행」)
+    if (z.k === 'kid') { for (const w of kidSong(s)) { used.push(w.id); const y = albSong(s, Object.assign({}, x, { who: w }), 'name', used); if (y) out.push(Object.assign(y, { src: 'kid' })); } continue; }
     //   v368: A&R이 있으면 외부 공모는 A&R 한 명마다 10곡 (세계에 없는 작곡가는 지어내지 않는다)
     //     A&R마다 따로 모으니 한 사람 몫 안에서만 작곡가가 겹치지 않는다 (다른 A&R에게는 같은 작곡가가 다른 곡을 보낼 수 있다)
     const team = z.k === 'open' && x.anrN > 0, n = team ? albSrcCnt(x, z) : Math.max(1, albSrcCnt(x, z, x.cs.length) + (z.k === 'open' ? U.int(-1, 1) : 0)), xm = team || x.noMake ? Object.assign({}, x, { noMake: true }) : x;
@@ -401,7 +403,7 @@ function albPlanForm(s, x, fit) {
   F.push({ type: 'head', label: '곡을 모으는 곳', grid: !!x.compact }); // v372: 회사 그룹은 시안대로 한 줄 칸 (설명 글은 백과사전)
   if (x.stkF) F.push(x.stkF); // v371: 곡 창고 줄 (누르면 창고 곡 목록 — 고른 곡은 컴백 회의에 체크된 채로 · 사용자 2026-12-17 네 번째 답 6)
   //   v371: A&R 팀이 있으면 창고 밖 곡은 팀장이 한 번 더 듣고 거른다 ('팀장 심사'). 없으면 내 곡은 심사 없이 오른다
-  for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; if (x.compact) { F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: [`${n}곡${z.k === 'open' ? '쯤' : ''}`, z.cost[x.tier] ? fmtWon(z.cost[x.tier]) : '', x.anrJ ? '팀장 심사' : ''].filter(Boolean).join(' · ') }); continue; } F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${z.k === 'me' && !x.anrJ ? ' · 심사 없이 후보에 오른다' : ''}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}${x.anrJ ? ' · 팀장 심사' : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
+  for (const z of SL) { const n = albSrcCnt(x, z, 1), w = z.k === 'mem' ? albWriters(x).map(p => p.name).join(' · ') : z.k === 'kid' ? x.kds.map(p => p.name).join(' · ') : z.k === 'in' ? x.inh.map(p => p.name).join(' · ') : ''; if (x.compact) { F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: [`${n}곡${z.k === 'open' ? '쯤' : ''}`, z.cost[x.tier] ? fmtWon(z.cost[x.tier]) : '', x.anrJ ? '팀장 심사' : ''].filter(Boolean).join(' · ') }); continue; } F.push({ k: 's_' + z.k, type: 'check', on: srcOn(z.k), label: z.n, sub: `${z.h}${z.k === 'me' && !x.anrJ ? ' · 심사 없이 후보에 오른다' : ''}${w ? ` (${w})` : ''} · ${n}곡${z.k === 'open' ? '쯤' : ''}${z.cost[x.tier] ? ` · ${fmtWon(z.cost[x.tier])}` : ''}${x.anrJ ? ' · 팀장 심사' : ''}` }); } // v173: 돈이 안 드는 곳은 돈 이야기를 하지 않는다
   return F;
 }
 function albOn(v, k) { return !!v[k] && v[k] !== 'false'; }

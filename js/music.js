@@ -1767,7 +1767,7 @@ E({
   title: (s, d) => d.shows && d.shows.length === 1 ? CERE_N[d.shows[0]] : '올해의 시상식',
   text: (s, d) => (d.rows.length ? d.rows.map(r => `[${CERE_N[r.show]}] ${r.lab || r.cat} 후보: ${r.noms.join(', ')}\n→ ${r.won ? `${r.who} 수상!` : `수상은 ${r.winner}.`}`).join('\n\n') + '\n\n' : '') + cereMkText(d) + cereMvText(d) + (d.won ? `${cereWinList(d)} 받았습니다!` : '올해는 어떤 상도 받지 못했습니다...') + cereAway(d, '\n\n'),
   html(s, d) {
-    const wins = d.rows.filter(r => r.won), sub = `${d.y} ${d.shows.map(x => CERE_N[x]).join(' · ')}`, open = !!d.revealed;
+    const wins = d.rows.filter(r => r.won), sub = `${d.y} ${d.shows.map(x => CERE_N[x]).join(' · ')}`, open = !!d.revealed, KT = kidTgN(s) /* v473: 자녀 이름 뒤 '딸' · '아들' */;
     // 발표 전: 2~3초 동안 후보만 보인다. 발표 뒤: 받은 상은 위쪽 띠에 크게 쓰고 꽃가루를 날린다
     let h = `<div class="aw">`;
     if (!open) h += `<div class="aw-top drum"><div class="aw-trophy">🥁</div><div><div class="aw-y">${sub}</div><div class="aw-t">수상자 발표<span class="aw-dots"><i>.</i><i>.</i><i>.</i></span></div></div></div>`;
@@ -1781,7 +1781,7 @@ E({
     for (const c of d.mk || []) {
       const r = d.rows.find(z => z.show === '가요' && z.cat === c.t && z.won) || d.rows.find(z => z.show === '가요' && z.cat === c.t), won = open && r && r.won;
       h += `<div class="aw-cat ${won ? 'won' : ''}"><div class="aw-cat-h"><span class="aw-badge ${c.t === '대상' ? 'gold' : c.t === '신인상' ? 'new' : 'silver'}">${d.shows.length > 1 ? cereName('가요', c.t) : c.t}</span>${!open ? '' : won ? `<b class="aw-res win">🏆 ${U.esc(r.who)} 수상!</b>` : `<span class="aw-res">${c.w.length > 1 ? `${c.w.length}팀 수상` : `수상 ${U.esc(c.w[0] || '')}`}</span>`}</div><div class="aw-noms">`;
-      h += c.n.map(x => `<span class="aw-nom ${open && c.w.includes(x[0]) ? 'win' : ''} ${x[1] ? 'me' : ''}">${U.esc(x[0])}${x[1] === 1 ? ' (나)' : x[1] === 2 ? ' (내 회사)' : ''}</span>`).join('');
+      h += c.n.map(x => `<span class="aw-nom ${open && c.w.includes(x[0]) ? 'win' : ''} ${x[1] ? 'me' : ''}">${U.esc(x[0])}${x[1] === 1 ? '' : kidTgH(KT(x[0]))}${x[1] === 1 ? ' (나)' : x[1] === 2 ? ' (내 회사)' : ''}</span>`).join('');
       h += `</div></div>`;
     }
     // v337: 연기대상 · 영화상 — 내가 후보인 상은 후보 다섯을 다 보여 주고, 나머지 상은 수상자만 한 줄씩 (발표 뒤에)
@@ -1792,11 +1792,11 @@ E({
       for (const c of C.filter(z => z.me)) {
         const r = d.rows.find(z => z.show === sh && (z.lab || z.cat) === c.t), won = open && ((r && r.won) || c.n.some(x => x[1] === 2 && c.w.includes(x[0])));
         h += `<div class="aw-cat ${won ? 'won' : ''}"><div class="aw-cat-h"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span>${!open ? '' : won ? `<b class="aw-res win">🏆 ${U.esc(r && r.won ? r.who : c.w[0] || '')} 수상!</b>` : `<span class="aw-res">${c.w.length ? `수상 ${U.esc(c.w.join(' · '))}` : '수상자 없음'}</span>`}</div><div class="aw-noms">`;
-        h += c.n.map(x => `<span class="aw-nom ${open && c.w.includes(x[0]) ? 'win' : ''} ${x[1] ? 'me' : ''}">${U.esc(x[0])}${x[1] === 1 ? ' (나)' : x[1] === 2 ? ' (내 회사)' : ''}${x[2] ? ` <small>「${U.esc(x[2])}」</small>` : ''}</span>`).join('');
+        h += c.n.map(x => `<span class="aw-nom ${open && c.w.includes(x[0]) ? 'win' : ''} ${x[1] ? 'me' : ''}">${U.esc(x[0])}${x[1] === 1 ? '' : kidTgH(KT(x[0]))}${x[1] === 1 ? ' (나)' : x[1] === 2 ? ' (내 회사)' : ''}${x[2] ? ` <small>「${U.esc(x[2])}」</small>` : ''}</span>`).join('');
         h += `</div></div>`;
       }
       const O = C.filter(z => !z.me);
-      if (open && O.length) h += `<div class="aw-list">${O.map(c => `<div class="aw-li"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span><span class="aw-li-w">${c.w.length ? c.w.map((w, i) => `<b>${U.esc(w)}</b>${c.ww && c.ww[i] ? ` <small>「${U.esc(c.ww[i])}」</small>` : ''}`).join(' · ') : '<small>수상자 없음</small>'}</span></div>`).join('')}</div>`;
+      if (open && O.length) h += `<div class="aw-list">${O.map(c => `<div class="aw-li"><span class="aw-badge ${bd(c.t)}">${U.esc(lb(c.t))}</span><span class="aw-li-w">${c.w.length ? c.w.map((w, i) => `<b>${U.esc(w)}</b>${kidTgH(KT(w))}${c.ww && c.ww[i] ? ` <small>「${U.esc(c.ww[i])}」</small>` : ''}`).join(' · ') : '<small>수상자 없음</small>'}</span></div>`).join('')}</div>`;
     }
     for (const r of d.rows) {
       if (d.mk && r.show === '가요') continue;

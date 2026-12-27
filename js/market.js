@@ -327,7 +327,7 @@ function mktChartHTML(s) {
     const e = x.e, pr = P[e.id], d = !pr ? ['nw', e.w0 !== W && e.wn ? '재진입' : '진입'] : pr > x.r ? ['up', `▲${pr - x.r}`] : pr < x.r ? ['dn', `▼${x.r - pr}`] : ['eq', '–'];
     const ic = e.m ? ({ idol: '💫', band: '🎸' }[e.j] || '🎤') : NPC_F[e.f] ? NPC_F[e.f].ic : '🎵', bp = Math.min(e.bp || 999, x.r);
     const nb = !e.m && typeof npcBy === 'function' && npcBy(s, e.o) ? ` data-mkn="${U.esc(e.o)}"` : '', tg = nb ? 'button' : 'div';
-    return `<${tg}${nb ? ' type="button"' : ''} class="mkc-r${me(x) ? ' me' : ''}${x.r === 1 ? ' top' : ''}"${nb}><div class="mkc-n">${x.r}</div><div class="mkc-d ${d[0]}">${d[1]}</div><div class="mkc-t"><b>${U.esc(e.n)}${e.k ? '<i class="mkc-k">수록</i>' : ''}${e.vz && W - e.w0 >= e.vz - 1 ? '<i class="mkc-k vz">역주행</i>' : ''}</b><span>${ic} ${U.esc(e.a)}${me(x) ? ` (${e.vg ? '내 회사' : e.m === 1 || e.m === 4 ? '나' : e.m === 2 ? '내 회사' : '참여곡'})` : ''}</span></div><div class="mkc-x">${W - e.w0 + 1}주째<br>최고 ${bp}위</div></${tg}>`;
+    return `<${tg}${nb ? ' type="button"' : ''} class="mkc-r${me(x) ? ' me' : ''}${x.r === 1 ? ' top' : ''}"${nb}><div class="mkc-n">${x.r}</div><div class="mkc-d ${d[0]}">${d[1]}</div><div class="mkc-t"><b>${U.esc(e.n)}${e.k ? '<i class="mkc-k">수록</i>' : ''}${e.vz && W - e.w0 >= e.vz - 1 ? '<i class="mkc-k vz">역주행</i>' : ''}</b><span>${ic} ${U.esc(e.a)}${kidTgH(kidTg(s, !e.m ? (npcBy(s, e.o) || {}).pi : e.m === 2 ? ((coOn(s) && coT(s).groups || []).find(g => 'co:' + g.id === e.g) || {}).members : []))}${me(x) ? ` (${e.vg ? '내 회사' : e.m === 1 || e.m === 4 ? '나' : e.m === 2 ? '내 회사' : '참여곡'})` : ''}</span></div><div class="mkc-x">${W - e.w0 + 1}주째<br>최고 ${bp}위</div></${tg}>`;
   };
   const top = L.slice(0, 10), mine = L.filter(x => me(x) && x.r > 10).slice(0, 10); // v374: 정규 줄세우기가 잘리지 않게 (예전 3곡)
   let h = `<div class="m-title">🎵 이번 주 차트<span class="mkc-wk">${mktWName(s, W)}</span></div>`;
@@ -1909,7 +1909,7 @@ function mktBMsgCh(s, m) {
 function mktBAskInit(s, d) {
   const me = mktBSideMe(s);
   if (!me) { d.skip = true; return; }
-  const C = mktBCands(s, me, false), ok = C.filter(o => !mktBCoWhy(s, me, o) && (o.ag && o.ag === me.ag || mktBNear(s, me, o))).sort((a, b) => mktBW(s, me, b) - mktBW(s, me, a));
+  const C = mktBCands(s, me, false), kd = o => kidOwnId(s, o.id) ? 1 : 0 /* v473: 방송하는 자녀는 구독자 차이가 커도 */, ok = C.filter(o => !mktBCoWhy(s, me, o) && (o.ag && o.ag === me.ag || kd(o) || mktBNear(s, me, o))).sort((a, b) => kd(b) - kd(a) || mktBW(s, me, b) - mktBW(s, me, a));
   const no = C.filter(o => mktBCoWhy(s, me, o) && mktBNear(s, me, o)).sort((a, b) => b.sb - a.sb);
   d.job = me.ag ? 'vidol' : 'youtube';
   d.L = ok.slice(0, 8).concat(no.slice(0, 2)).map(o => ({ id: o.id, p: mktBCoWhy(s, me, o) ? 0 : Math.round(mktBAcceptP(s, me, o) * 100) / 100 }));
@@ -1923,7 +1923,7 @@ function mktBAskForm(s, d) {
     if (!o) return null;
     const why = mktBCoWhy(s, me, o), rl = mktBCoRel(s, me.ag, o.ag), x = o.x;
     const tag = o.ag && o.ag === me.ag ? '같은 소속사' + (v && v.st === 'active' && o.r && o.r.vg > v.gen ? ' · 후배' : '') : rl === 1 ? '우호 회사' : rl === -1 ? '불화 회사' : '';
-    return { k: 'c_' + e.id, type: 'check', warn: !!why, dis: !!why, label: `${o.n} · ${o.sub}${tag ? ` (${tag})` : ''}`, sub: why || `구독자 ${fmtFans(o.sb)} · ${mktBCoN(o) ? `합방 ${mktBCoN(o)}번` : '처음'} · 수락 가능성 ${fmtPct(e.p)}` };
+    return { k: 'c_' + e.id, type: 'check', warn: !!why, dis: !!why, label: `${o.n} · ${o.sub}${tag || kidOwnId(s, o.id) ? ` (${[kidOwnId(s, o.id) ? famCall(s, o.x) : '', tag].filter(Boolean).join(' · ')})` : ''}`, sub: why || `구독자 ${fmtFans(o.sb)} · ${mktBCoN(o) ? `합방 ${mktBCoN(o)}번` : '처음'} · 수락 가능성 ${fmtPct(e.p)}` };
   }).filter(Boolean);
 }
 function mktBAskSum(s, d, v) {
@@ -2004,7 +2004,7 @@ function mktBChartHTML(s, tab) {
   const me = mktBSideMe(s), mk = me ? me.mk : 'kr';
   if (tab == null || isNaN(tab) || mk === 'us') tab = me && !me.vt || mk === 'us' ? 1 : 0;
   const B = mktBBoard(s, tab ? 'all' : 'vt', mk), ym = ymOfT(s, s.t), i = B.findIndex(x => x.me);
-  const row = (x, j) => { const tg = x.me ? 'div' : 'button'; return `<${tg}${x.me ? '' : ` type="button" data-mkbp="${U.esc(x.id)}"`} class="mkc-r${x.me ? ' me' : ''}${j === 0 ? ' top' : ''}"><div class="mkc-n">${j + 1}</div><div class="mkc-d eq">${x.vt ? '🎙️' : '▶️'}</div><div class="mkc-t"><b>${U.esc(x.n)}</b><span>${U.esc(x.sub)}${x.me ? ' (나)' : ''}</span></div><div class="mkc-x">${fmtFans(Math.round(x.sb))}${x.me ? '' : ' ›'}</div></${tg}>`; };
+  const row = (x, j) => { const tg = x.me ? 'div' : 'button'; return `<${tg}${x.me ? '' : ` type="button" data-mkbp="${U.esc(x.id)}"`} class="mkc-r${x.me ? ' me' : ''}${j === 0 ? ' top' : ''}"><div class="mkc-n">${j + 1}</div><div class="mkc-d eq">${x.vt ? '🎙️' : '▶️'}</div><div class="mkc-t"><b>${U.esc(x.n)}</b><span>${U.esc(x.sub)}${x.me ? ' (나)' : kidTgH(kidTg(s, [x.id]))}</span></div><div class="mkc-x">${fmtFans(Math.round(x.sb))}${x.me ? '' : ' ›'}</div></${tg}>`; };
   let h = `<div class="m-title">📺 ${mk === 'kr' ? '' : MKB_MKN[mk] + ' '}구독자 순위<span class="mkc-wk">${ym.y}년 ${ym.m}월</span></div>` + (mk === 'us' ? '' : `<div class="ap-row" style="margin-top:0">${['버튜버', '전체 ' + PF.live.n].map((n, k) => `<button type="button" class="ap-tab ${k === tab ? 'on' : ''}" data-mkbchart="${k}">${n}</button>`).join('')}</div>`);
   h += B.length ? `<div class="mkc">${B.slice(0, 10).map(row).join('')}</div>` : `<p class="sr-p">아직 순위에 오른 채널이 없다.</p>`;
   if (i >= 10) h += `<div class="mkc-sep">10위 밖</div><div class="mkc">${row(B[i], i)}</div>`;

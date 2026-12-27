@@ -280,6 +280,7 @@ const AA_JOB = { drama_aud: 'actor' };
 const AA_OWN = { drama_aud: ['none', 'actor'], musical: ['none', 'actor'], var_guest: ['none', 'variety'], mask: ['none', 'solo'], tv_aud_vocal: ['none'], tv_aud_rap: ['none'],
   vi_collab_ask: ['vidol'], yt_collab_ask: ['youtube'], mcn_goods: ['youtube'], // v340: 합방 제안하기 (MCN 합작 영상은 없앴다)
   mcn_event: ['youtube'], vi_cover: ['vidol'], vi_endure: ['vidol'], band_lesson: ['band'], // v245: 밴드 멤버 외부 레슨 (music.js)
+  var_kid: ['variety'], song_kid: ['composer', 'lyricist'], // v473 (kid.js)
   tl_find: ['translator'] }; // v250: 프리랜서 번역가의 번역 공고 지원 (translator.js)
 function aaOwners(a) { return AA_OWN[a.id] || ['none']; }
 function aaOwnWhy(s, a) {

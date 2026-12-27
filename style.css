@@ -2183,6 +2183,7 @@ table.hsa-tt td:first-child { white-space: nowrap; }
 .mkc-k { font-style: normal; font-size: 11px; font-weight: 700; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #e6e7ed; color: #5f5390; vertical-align: 2px; } /* v374: 수록곡 */
 .mkc-k.vz { background: #ffedb3; color: #a86f00; } /* v381: 역주행 */
 .wa-t .mkc-k { margin-left: 4px; }
+.kid-tg { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #e3ecf7; color: #1f5f96; white-space: nowrap; } /* v473: 차트 · 순위표 · 시상식의 '딸' · '아들' */
 .wa-t td:nth-child(n+4) { white-space: nowrap; }
 tr.wa-on > td { background: var(--violet-soft); }
 tr.wa-d > td { padding: 0 var(--sp-2) var(--sp-2); }

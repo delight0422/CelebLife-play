@@ -179,6 +179,7 @@ function startDirProject(s, pj) {
   if (pj.tk !== 'short') t.pro = true;
   t.proj = Object.assign({}, pj, { id: 'dp' + U.uid(), left: T.months, cast: cast.map(c => c.id), setQ: 0 });
   if (!B) { delete t.proj.wid; delete t.proj.wc; delete t.proj.ot; }
+  kidCastAsk(s, t.proj, B && B.v); // v473 (kid.js)
   pjPayInit(t.proj, T.months); // v350: 연출료는 촬영하는 동안 달마다 (video.js)
   if (pj.tk !== 'short' && T.months >= 2) queueEv(s, 'dir_set', Math.max(1, Math.floor(T.months / 2)), { id: t.proj.id });
   return `${T.n} 「${pj.title}」 연출을 맡았다! ${T.months}개월 동안 촬영한다.${pj.cost ? ` 제작비 ${fmtWon(pj.cost)}은 내 돈으로 댔다.` : ''}${pj.writer === 'me' ? ' 각본은 내가 썼다.' : ''}`;

@@ -615,8 +615,8 @@ function genShow(s, tier, fixed, no, E0) { // E0: 정해진 프로그램 (v457 p
   const E = E0 || typeof mktEOffer === 'function' ? E0 || mktEOffer(s, fixed, no) : null;
   const genre = E ? E.g : U.chance(0.35) ? s.trendTV.show : U.pick(SHOW_TRENDS);
   const fee = Math.round((fixed ? [100, 300, 450, 700, 1500, 2500, 3500] : [30, 80, 130, 200, 500, 750, 1000])[tier] * awMul(s, 'variety') * coldPayM(s, 'variety')) * 1e4; // v237: 업계 냉대 — 출연료가 깎이고(여기), 재밌게 나오기 어렵다(아래 p)
-  const p = U.clamp(U.sig((varScore(s) + showFit(s, genre) + pm(s, 'audition', 0) / 2 + (genre === s.trendTV.show ? 4 : 0) - coldSc(s, 'variety') - (36 + VAR_POW[tier] * 6)) / 6), 0.05, 0.95);
-  const sh = { title: E ? E.n : tvShowTitle(genre), bc: E ? E.bc : U.pick(BROADCASTERS), genre, fixed, fee, p };
+  const z = (varScore(s) + showFit(s, genre) + pm(s, 'audition', 0) / 2 + (genre === s.trendTV.show ? 4 : 0) - coldSc(s, 'variety') - (36 + VAR_POW[tier] * 6)) / 6, p = U.clamp(U.sig(z), 0.05, 0.95); // z: 자르기 앞의 값 (kid.js kidShowP)
+  const sh = { title: E ? E.n : tvShowTitle(genre), bc: E ? E.bc : U.pick(BROADCASTERS), genre, fixed, fee, p, z };
   if (E) sh.eid = E.id;
   return sh;
 }
@@ -643,8 +643,9 @@ function doShow(s, sh) {
   addWork(s, { type: '예능', title: sh.title, pay: sh.fixed ? 0 : sh.fee, by: sh.fixed ? '고정' : '게스트', sc: big > 0 ? 85 : good ? 70 : big < 0 ? 30 : 45, note: `${sh.bc} · ${sh.genre}${big > 0 ? ' · 레전드 회차' : good ? ' · 클립이 퍼졌다' : big < 0 ? ' · 노잼 논란' : ''}` });
   const how = big > 0 ? "방송이 크게 터졌다. 내가 나온 장면이 '레전드 회차'로 불리며 클립이 쏟아졌다." : good ? '방송이 재밌게 나와 클립이 퍼졌다.' : big < 0 ? '재미없다는 말이 쏟아졌다. 내 분량이 통째로 놀림거리가 됐다.' : '분량이 별로 없었다.';
   //   v338: 함께하는 고정 (실제 예능인)
-  const MT = sh.eid && typeof mktEMates === 'function' ? mktEMates(s, sh.eid) : [];
-  const x = `${sh.bc} 「${sh.title}」에 ${sh.fixed ? '고정 멤버로 합류했다' : '게스트로 나갔다'}.${MT.length ? ` ${sh.fixed ? '함께하는 고정은' : '고정 출연자는'} ${MT.join(' · ')}.` : ''} ${how}` + fx(s, { fkr: big < 0 ? -Math.round(s.fans.kr * 0.03) : gain, jp: t ? { variety: big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0 } : null, pop: t ? 0 : (big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0) / 2, fame: big > 0 ? 4 : good ? 1 : 0, stress: big < 0 ? 6 : 3 }) + varLearn(s, good);
+  const KD = sh.kid && s.people[sh.kid], MT = sh.eid && typeof mktEMates === 'function' ? mktEMates(s, sh.eid).filter(n => !KD || n !== KD.name) : [];
+  const x = `${sh.bc} 「${sh.title}」에 ${KD ? `${famCall(s, KD)} ${josa(KD.name, '과와')} 함께 ` : ''}${sh.fixed ? '고정 멤버로 합류했다' : '게스트로 나갔다'}.${MT.length ? ` ${sh.fixed ? '함께하는 고정은' : '고정 출연자는'} ${MT.join(' · ')}.` : ''} ${how}` + fx(s, { fkr: big < 0 ? -Math.round(s.fans.kr * 0.03) : gain, jp: t ? { variety: big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0 } : null, pop: t ? 0 : (big > 0 ? 5 : good ? 2 : big < 0 ? -4 : 0) / 2, fame: big > 0 ? 4 : good ? 1 : 0, stress: big < 0 ? 6 : 3 }) + varLearn(s, good);
+  if (KD) bond(s, KD, good ? 5 : 2); // v473
   // 등급은 방송이 나간 뒤에 오른다 (방송 결과창에 같이 쓴다)
   const up = t ? varTierUp(s, t) : '';
   // 실시간 창 (12-3): 예능 스튜디오 (여행 · 리얼 버라이어티는 야외 촬영). 레전드 회차 · 노잼 · 고정 합류 · 첫 예능이 '중요할 때'

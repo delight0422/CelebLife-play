@@ -200,3 +200,70 @@ function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.s
 function kidRow(r) { return r && r.kd ? [['꿈', kidDrN(r.k)]] : []; }
 function unRow(s, x) { return x && x.un ? [['대학', `${unNm(x.un)}${x.mj === '대학생' ? ' 휴학 (군 복무)' : x.job === '대학생' ? ` ${U.clamp(calY(s) - x.un[2] + (calM(s) >= 2 ? 1 : 0) - milMar(s, x.id, x, calY(s) - (calM(s) >= 2 ? 0 : 1)), 1, 4)}학년` : ' 졸업'}`]] : []; } // v464
 function kidPast(x) { return (x && x.dr || []).map(([y, k], i, L) => { const b = i ? L[i - 1][1] : null; return [y, k === 'etc' ? `${y}년 꿈을 접음 (${kidDrN(b)})` : b && b !== 'etc' ? `${y}년 꿈을 바꿈 (${kidDrN(b)} → ${kidDrN(k)})` : `${y}년 꿈이 생김 (${kidDrN(k)})`]; }); }
+// ═══════ v473 같은 업계의 부모와 자녀 ═══════
+//   함께 일하기: 이미 있는 자리에 자녀가 후보로 더해진다 — 앨범의 곡 (album.js ALB_SRC 'kid') · 작품의 배역 (studio.js coCastPool · 연출작은 아래 kid_cast) · 합방 (market.js mktBAskInit) · 예능 (아래 var_kid) · 곡 함께 쓰기 (song_kid)
+//   자녀가 지금 하고 있는 일이 거기에 맞을 때만 (쉬는 중 · 복무 중은 뺀다). 결과는 두 사람의 실력으로
+function kidWkL(s, ok) { return wOn(s) ? people(s, x => kidOwn(x) && x.alive !== false && !x.hidden && !milOn(s, x.id)).filter(x => { const r = s.w.P[x.id]; return r && r.st !== 2 && ok(r, x); }) : []; }
+function kidSong(s, k = 'compose') { return kidWkL(s, (r, x) => (k === 'lyric' ? ['c', 'p', 'l'] : ['c', 'p']).includes(r.sj) && lv(x, k) >= 20); }
+function kidAct(s, job) { return kidWkL(s, (r, x) => { const n = heirActN(s, r); return !!n && n.f === WA.f[job] && n.ph !== 'rest' && has(x, 'acting'); }); }
+function kidShow(s) { return kidWkL(s, r => { const n = heirActN(s, r) || heirTmN(s, r); return !!(r.yc || r.va) || !!n && n.ph !== 'rest' && !['webtoon', 'webnovel'].includes(n.f); }); }
+// 꼬리표: 그 활동 · 팀에 플레이어의 자녀가 있으면 '딸' · '아들' (차트 · 순위표), 이름으로 찾기 (시상식 — 활동 이름 · 팀 이름 · 채널 이름)
+function kidTg(s, ids) { return [...new Set((ids || []).filter(i => kidOwnId(s, i)).map(i => famCall(s, s.people[i])))].join(' · '); }
+function kidTgN(s) {
+  const M = new Map(), add = (n, w) => { if (n) M.set(n, w); };
+  if (wOn(s)) for (const x of people(s, q => kidOwn(q) && q.alive !== false)) { const r = s.w.P[x.id], w = famCall(s, x); if (!r) continue; const n = r.tm && npcBy(s, r.tm); if (n) add(n.n, kidTg(s, n.pi)); if (r.va) add(r.vn, w); if (r.yc) add(r.yc[2], w); if (r.sj || r.tm || x.co) add(x.name, w); }
+  if (typeof coOn === 'function' && coOn(s)) for (const g of coT(s).groups || []) { const w = kidTg(s, g.members); if (w) add(g.name, w); } // 플레이어 회사의 팀
+  return n => M.get(String(n).replace(/^「|」$/g, '')) || '';
+}
+function kidTgH(w) { return w ? ` <i class="kid-tg">${U.esc(w)}</i>` : ''; }
+// ── 연출작 ── 촬영을 시작할 때 (film.js startDirProject): 배우인 자녀에게 조연을 맡길 수 있다. 업계의 실제 작품이면 (v) 그 작품의 조연 한 자리를 바꾼다
+function kidCastAsk(s, pj, v) {
+  const y = calY(s), on = new Set(); for (const w of (s.w.mk && s.w.mk.V) || []) if (!w.o && w.sh > s.t) for (const c of w.c) on.add(c[0]); // 다른 작품을 찍는 중이면 부르지 않는다 (market.js와 같게)
+  const L = kidAct(s, '배우').filter(x => { const n = heirActN(s, s.w.P[x.id]); return !on.has(x.id) && !pj.cast.includes(x.id) && (!v || !v.c.some(c => c[0] === x.id) && v.c.some(c => !c[1]) && mktVCnt(n, y) < MKV.yr.actor); }); if (L.length) queueEv(s, 'kid_cast', 0, { id: pj.id, L: L.map(x => x.id) });
+}
+function kidCastIn(s, pj, id) {
+  const x = s.people[id], n = heirActN(s, s.w.P[id]), v = pj.wid ? mktVFind(s, pj.wid) : null, y = calY(s); let o = null;
+  if (v && !v.o) { const i = mktVSlot(s, v, 1, x.g); if (i >= 0) { const c = v.c[i], m = c[2] ? npcBy(s, c[2]) : null; o = c[0]; if (m && m.wy && m.wy[0] === y && m.wy[1] > 0) m.wy[1]--; if (!c[2] && s.w.P[c[0]]) delete s.w.P[c[0]].vc; n.wy = [y, mktVCnt(n, y) + 1]; v.c[i] = [id, 0, n.id]; } }
+  const k = o != null ? pj.cast.indexOf(o) : -1; if (k >= 0) pj.cast[k] = id; else pj.cast.push(id); bond(s, x, 3); return `${famCall(s, x)} ${josa(x.name, '이가')} 「${pj.title}」에 조연으로 나온다.`;
+}
+E({
+  id: 'kid_cast', cat: '캐스팅', tag: 'career', keepPop: true, title: '조연 캐스팅',
+  cond: (s, d) => { const p = d && trackOn(s, 'director') && s.tracks.director.proj; return !!p && p.id === d.id && d.L.some(i => s.people[i] && s.people[i].alive !== false && heirActN(s, s.w.P[i] || {})); },
+  text: (s, d) => `「${s.tracks.director.proj.title}」의 조연 한 자리가 남았다. 배우인 ${josa(famCall(s, s.people[d.L[0]]), '을를')} 부를 수 있다.`,
+  ch: (s, d) => d.L.map(i => s.people[i]).filter(x => x && x.alive !== false && heirActN(s, s.w.P[x.id] || {})).map(x => ({ t: `${famCall(s, x)} ${x.name}에게 맡긴다`, h: `연기 ${lvi(x, 'acting')}레벨`, f: s => kidCastIn(s, s.tracks.director.proj, x.id) })).concat([{ t: '다른 배우에게 맡긴다', no: 1, f: () => '조연은 다른 배우에게 맡겼다.' }]),
+});
+// ── 예능 ── 예능인의 '지원' 탭: 활동하는 자녀와 함께 게스트로. 재밌게 나올 가능성은 두 사람의 평균 (video.js genShow와 같은 눈금)
+function kidShowP(s, x, sh) { return U.clamp(U.sig(sh.z + (varScore(s, x) - varScore(s)) / 2 / 6), 0.05, 0.95); }
+ACT_APPLY.push({
+  id: 'var_kid', cat: 'video', n: '자녀와 함께 예능 나가기', ic: '👪', noAuto: true,
+  show: s => trackOn(s, 'variety') && kidShow(s).length > 0,
+  h: s => '활동하는 자녀와 함께 게스트로 나간다 · 6개월에 한 번',
+  ok: s => !s.army && !(s.cd.varKid > s.t), why: s => s.army ? '군 복무 중' : `${s.cd.varKid - s.t}개월 뒤에 다시 할 수 있다`,
+  run: s => { fireEvent(s, 'var_kid', {}); return ''; },
+});
+E({
+  id: 'var_kid', cat: '지원', title: '자녀와 함께 예능 나가기', tag: 'career',
+  cond: s => trackOn(s, 'variety') && kidShow(s).length > 0,
+  init(s, d) { const K = kidShow(s), t = s.tracks.variety; d.K = K.map(x => x.id); if (!d.id && d.K.length === 1) d.id = d.K[0]; const x = d.id && s.people[d.id]; if (!x) return; const r = s.w.P[x.id] || {}, n = heirActN(s, r) || heirTmN(s, r), F = n ? ((s.w.mk && s.w.mk.E) || []).filter(e => e.c.includes(n.id)).map(e => e.id) : []; /* 자녀가 고정인 프로그램은 뺀다 */ d.ss = []; for (let i = 0; i < 3; i++) { const sh = genShow(s, t.tier, false, F.concat(d.ss.map(z => z.eid).filter(Boolean))); sh.p = kidShowP(s, x, sh); sh.kid = x.id; d.ss.push(sh); } },
+  text: (s, d) => d.id ? `${famCall(s, s.people[d.id])} ${josa(s.people[d.id].name, '과와')} 함께 나갈 예능을 고른다.\n\n요즘 예능 유행 '${s.trendTV.show}'` : '누구와 함께 나갈까?',
+  ch: (s, d) => (d.id ? d.ss.map(sh => { const c = showChoice(s, sh); return Object.assign(c, { f: s => { s.cd.varKid = s.t + 6; return doShow(s, sh); } }); }) : d.K.map(i => s.people[i]).filter(Boolean).map(x => ({ t: `${famCall(s, x)} ${x.name}`, f: s => { queueEv(s, 'var_kid', 0, { id: x.id }, true); return ''; } }))).concat([{ t: '그만둔다', no: 1, f: () => '' }]),
+});
+// ── 곡 함께 쓰기 ── 작곡가 · 작사가의 '지원' 탭: 곡을 쓰는 자녀와 한 곡. 완성도는 두 사람의 평균, 요즘 쓴 곡 가운데 가장 나으면 그 곡으로 채택을 노린다 (musicstaff.js t.best)
+function kidSongL(s) { return ['composer', 'lyricist'].filter(k => trackOn(s, k)).flatMap(k => kidSong(s, wKey(k)).map(x => [k, x])); } // [플레이어의 일, 자녀] — 둘 다 하면 둘 다
+ACT_APPLY.push({
+  id: 'song_kid', cat: 'music', n: '자녀와 함께 곡 쓰기', ic: '🎼', noAuto: true,
+  show: s => kidSongL(s).length > 0,
+  h: s => '곡을 쓰는 자녀와 한 곡을 함께 쓴다 · 6개월에 한 번',
+  ok: s => !s.army && !(s.cd.songKid > s.t), why: s => s.army ? '군 복무 중' : `${s.cd.songKid - s.t}개월 뒤에 다시 할 수 있다`,
+  run: s => { fireEvent(s, 'song_kid', {}); return ''; },
+});
+E({
+  id: 'song_kid', cat: '지원', title: '자녀와 함께 곡 쓰기', tag: 'career',
+  cond: s => kidSongL(s).length > 0,
+  text: () => '누구와 함께 쓸까?',
+  ch: s => kidSongL(s).map(([k, x]) => ({ t: `${famCall(s, x)} ${x.name}`, h: `${SKILLS[wKey(k)].n} ${lvi(x, wKey(k))}레벨`, f: s => kidSongGo(s, k, x) })).concat([{ t: '그만둔다', no: 1, f: () => '' }]),
+});
+function kidSongGo(s, k, x) {
+  const t = s.tracks[k], q = wKey(k), p = me(s), z = Math.round(U.clamp((lv(p, q) + lv(x, q)) / 2 * 0.9 + U.normal(0, 7) + (k === 'composer' ? cmBonus(s, t.cc || s.trend) : 0), 5, 95)), up = z > t.best; s.cd.songKid = s.t + 6; if (up) t.best = z; practice(s, p, q, 1.5); bond(s, x, 4);
+  return `${famCall(s, x)} ${josa(x.name, '과와')} 함께 곡을 썼다. ${up ? '요즘 쓴 곡 가운데 가장 잘 나왔다.' : '요즘 쓴 다른 곡만큼은 나오지 않았다.'}`;
+}
