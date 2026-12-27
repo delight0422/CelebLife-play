@@ -118,6 +118,7 @@ function schTHire(s, sc, k, y, P, init, pk) {
   r.sct = sc.id; r.sck = k; if (sg && tcSg(r) !== sg) r.sg = sg;
   r.scy = init ? Math.max(e, y - U.int(0, Math.max(0, Math.min(SCH.ts, y - r.by - SCH.ta[0])))) : y;
   tcSyn(s, r); tcKnJ(s, r); // v439: 아는 사람 (tckn.js)
+  if (!init) kidSchNews(s, r.id, `${sc.n} 선생님이 됐다. (${tcSN(k, r)})`); // v465
   return r;
 }
 // 선생님 일을 끝낸다 (끝난 해 y). ret이면 은퇴한 사람이 된다. v409: role 4 교감 · 5 교장 (지난 일의 여섯째 칸 — teacher.js)

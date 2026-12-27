@@ -32,7 +32,7 @@ const HEIR = {
   강사: (s, x, m) => { if (!has(x, 'edu')) learnSkill(s, x, 'edu'); const L = TU_ACADS.filter(c => c.tier === 1); return ['tutor', { st: 'active', mode: 'acad', co: L[Math.floor(seedRnd(idSeed(x.id + ':tu'))() * L.length)].n, coT: 1, subj: lv(x, 'en') > lv(x, 'study') ? '영어' : '수학', months: m, tier: 0, pts: 0, stu: 5, rep: 50, cEnd: 0, books: [], book: null, tv: null, cd: {}, hist: [] }]; },
 };
 function heirJob(s, kid, pj) {
-  const f = pj && calY(s) >= pj[1] && HEIR[pj[0]]; if (!f) return ''; const ml = milSpan(s, kid), ms = ml ? Math.max(0, Math.min(milNow(s), ml[1]) - Math.max(pj[1] * 12 + 2, ml[0])) : 0 /* 일하다 복무한 달은 뺀다 */, m = Math.max(1, s.t - heirAt(s, pj[1]) - ms), [id, t] = f(s, kid, m);
+  const f = pj && calY(s) >= pj[1] && !(s.w.P[kid.id] || {}).sct /* v465: 학교에서 일한다 (tckn.js tcKnHeirGo) */ && HEIR[pj[0]]; if (!f) return ''; const ml = milSpan(s, kid), ms = ml ? Math.max(0, Math.min(milNow(s), ml[1]) - Math.max(pj[1] * 12 + 2, ml[0])) : 0 /* 일하다 복무한 달은 뺀다 */, m = Math.max(1, s.t - heirAt(s, pj[1]) - ms), [id, t] = f(s, kid, m);
   s.tracks[id] = t; s.carM = Object.assign({}, s.carM, { [id]: m }); s.everSuccess = true; // 하는 일이 있으니 '현실의 벽' (events.js)에 걸리지 않는다
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }

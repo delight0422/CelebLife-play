@@ -420,9 +420,11 @@ function tcInd(s, r, g) {
   return n;
 }
 // 대학을 나왔나 (고등학교 기록이 있는 사람 — 졸업하고 네 해)
-function tcUniDone(r, y) { return schCrOf(r.hs) === 'uni' && y >= r.hs[2] + 7; }
+//   v465: 대학에 들어간 해 (자녀는 실제로 간 대학 — rel.js x.un. 없으면 null) · 복무로 지나간 3월만큼 늦게 졸업한다
+function tcUniY(s, r) { const x = s.people[r.id]; return x && x.rel === '자녀' ? x.un ? x.un[2] : null : schCrOf(r.hs) === 'uni' ? r.hs[2] + 3 : null; }
+function tcUniDone(s, r, y) { const u = tcUniY(s, r); return u != null && y >= u + 4 + milMar(s, r.id, r, y); }
 // 교육대학원에 갈 수 있는 전공
-function tcGsKs(s, r, y) { const u = tcUniDone(r, y); return tcKs().filter(k => tcV(r, k) >= TCL.lv && (u || k !== 'study' && tcInd(s, r, tcG(k)) >= TCL.iy)); }
+function tcGsKs(s, r, y) { const u = tcUniDone(s, r, y); return tcKs().filter(k => tcV(r, k) >= TCL.lv && (u || k !== 'study' && tcInd(s, r, tcG(k)) >= TCL.iy)); }
 function tcEdu(s, r) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'edu'))]; }
 function tcLicGrow(s, r, m) {
   tcSyn(s, r); const c = r.lc, g = TCL.gr[c[0]], k = teachSk(c[1]), p = { tal: wTalR(s, r), by: r.by }; tcEdu(s, r);
@@ -479,8 +481,8 @@ function tcLicY(s, y) {
         if (c[0] < 3 && c[2] <= y) r.lc = c[4] ? [4, c[1], y - 1, 0, c[4]] : [3, c[1], y, c[3] || 0];
         continue;
       }
-      if (!tcFree(s, r) || kidShut(s, id) /* v463: 자녀는 플레이어가 권할 때만 (tckn.js) */) continue;
-      if (schCrOf(r.hs) === 'uni' && y - r.hs[2] === 4 + milMar(s, id, r, y) /* v461: 복무로 지나간 3월만큼 늦게 */) A.push(r);
+      if (!tcFree(s, r) || kidShut(s, id, 'sch')) continue;
+      const uy = tcUniY(s, r); if (uy != null && y - uy === 1 + milMar(s, id, r, y) /* v461: 복무로 지나간 3월만큼 늦게 */) A.push(r);
       else if (a >= TCL.ga[0] && a <= TCL.ga[1]) { const want = r.wj === 'sc' ? 1 : r.wj ? 0 : r.ij != null ? TCL.gw[0] : r.st === 3 ? (wTeach(s, r, y) ? TCL.gw[1] : 0) : TCL.gw[2]; if (want && U.chance(want)) G.push(r); }
     }
     tcUniPick(s, A, tcSeats(s, y), y + 3);
@@ -513,7 +515,7 @@ function tcExamY(s, y) {
         const p = i < n, sc = Math.max(1, Math.round(v));
         if (!r) { me0.r = [p ? 1 : 0, sc, i + 1, L.length, Q[k], cut]; return; }
         const c = r.lc;
-        if (p) { if (c[0] === 3) r.lc = [4, c[1], y, 0, sc]; else c[4] = sc; } else if (++c[3] >= TCL.fm) delete r.lc;
+        if (p) { if (c[0] === 3) r.lc = [4, c[1], y, 0, sc]; else c[4] = sc; kidSchNews(s, r.id, `임용 시험에 합격했다. (${tcSN(c[1], r)})`); } else if (++c[3] >= TCL.fm) delete r.lc;
       });
       X[k] = [y, Q[k], L.length, n, cut];
     }
@@ -544,7 +546,7 @@ function tcLicStart(s) {
   const y = schYr(s);
   s.w.tcl = y; if (calM(s) >= 10) s.w.tcx = { y: calY(s) }; // 11 · 12월에 처음 열면 그해 시험은 건너뛴다
   npcSeeded(`${s.w.id}:tcq`, () => {
-    const F = Object.values(s.w.P).filter(r => !r.lc && tcFree(s, r) && !kidShut(s, r.id) /* v463 */), S = tcSeats(s, y);
+    const F = Object.values(s.w.P).filter(r => !r.lc && tcFree(s, r) && !kidShut(s, r.id, 'sch')), S = tcSeats(s, y);
     for (const g of [4, 5, 6]) tcUniPick(s, F.filter(r => schCrOf(r.hs) === 'uni' && y - r.hs[2] === g), S, y + 7 - g);
     const L = F.filter(r => !r.lc && !r.wj && y - r.by >= 25 && y - r.by <= 50).map(r => [r, tcGsKs(s, r, y)]).filter(e => e[1].length), on = new Set();
     for (const k of tcKs().map(k => [k, L.filter(e => e[1].includes(k)).length]).sort((a, b) => a[1] - b[1]).map(e => e[0])) {

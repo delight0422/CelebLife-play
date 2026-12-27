@@ -277,7 +277,7 @@ function pjShow(p, y) { return !p ? '학생' : y >= p[1] ? p[0] : PJ_G.top.inclu
 function pjFrom(s, r, x, y) { const V = pjV(s, r, x), z = x || r; let p = null; for (let i = z.by + 19; i <= y; i++) p = pjStep(V, z, i, p); return p; }
 function pjNow(s, r, x) { const y = calY(s); return y - (x || r).by < 7 ? '아이' : pjShow(r && r.pj && !PJ_GONE.test(r.pj[0]) && r.pj || pjFrom(s, r, x, y), y); }
 // 업계 일 · 학교 일 · 교직 준비 중이면 여기서 정하지 않는다
-function pjBusy(s, x, r, y) { return !!(x.ind || x.co || x.coT || x.yt || r.tm || r.ag || r.sj || r.ps || r.sct || r.va || r.yc || r.ij != null || r.lc && y - x.by < 30); }
+function pjBusy(s, x, r, y) { return !!(x.ind || x.co || x.coT || x.yt || r.tm || r.ag || r.sj || r.ps || r.sct || r.va || r.yc || r.ij != null || r.lc && r.lc[0] < 3 /* v465: 임용을 준비하는 동안에는 할 수 있는 일을 한다 (대학을 마치고도 '대학생'으로 남았다) */ && y - x.by < 30); }
 // 3월마다 (game.js tick): 2월에 고등학교를 마친 사람이 그달 대학에 가거나 일을 시작한다. 예전 peopleYear · sibYear의 무작위 직업을 대신한다
 function plainYear(s) {
   if (!wOn(s) || calM(s) !== 2) return; const y = calY(s), TL = new Map(tpOn(s) ? s.tp.L.map(z => [z.id, z]) : []);
@@ -309,8 +309,9 @@ function wLive(s, id) {
 // v461 (17): 지금 새로 뽑을 수 있나 — 세계의 흐름에 들고 (wLive), 군 복무 중이 아닌 사람 (mil.js). r 그 사람의 기록 (풀 · 세계)
 //   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
 //   v463: 플레이어의 자녀는 열린 일에만 (KID_OPEN — 버전마다 하나씩 연다)
-const KID_OPEN = [];
-function kidShut(s, id) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀'; }
+//   분야: sch 학교 (v465)
+const KID_OPEN = ['sch'];
+function kidShut(s, id, f) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && !KID_OPEN.includes(f); }
 function wPick(s, id, r) { return wLive(s, id) && !kidShut(s, id) && !milOn(s, id, r); }
 // 세계에서 하는 일 이름 (r 세계 기록 · 풀 기록 — pool). 팀은 그 멤버의 일로
 function wTmNm(f) { return { idolg: '아이돌', band: '밴드 멤버' }[f] || NPC_F[f].n; }

@@ -46,7 +46,7 @@ function tcKnQ(s, x, r, k) {
   const c = r.lc, yr = tcYrs(s, r); if (c && c[0] < 3) return [0, `${TCL_N[c[0]]} (${c[2]}년 2월까지)`]; const K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '' && schRec(s, e[4])).flatMap(e => tcRKs(r, e[3]))); if (c) for (const q of tcRKs(r, c[1])) K.add(q);
   if (!K.has(k) && c && x.job !== '교사') return [0, `${tcSN(c[1], r)} ${c[0] === 4 ? '임용 합격' : '교원자격증'}`]; return K.has(k) ? [1, c && c[0] === 4 ? '임용 합격' : yr ? `교직 ${yr}년` : '교원자격증'] : x.job === '교사' ? [1, '교사'] : [0, ''];
 }
-function tcKnUni(s, x, r, k) { const y = calY(s), h = r.hs || x.hs; return !h || tcUniDone({ hs: h }, y) || k !== 'study' && tcInd(s, r, tcG(k)) >= TCL.iy; }
+function tcKnUni(s, x, r, k) { const y = calY(s), h = r.hs || x.hs; return !h && x.rel !== '자녀' || tcUniDone(s, Object.assign({}, r, { hs: h }), y) /* v465: 자녀는 실제로 간 대학 */ || k !== 'study' && tcInd(s, r, tcG(k)) >= TCL.iy; }
 // 받아들일 가능성: 사이 · 지금 벌이와 교사 월급
 function tcKnP(s, sc, x, r, k) { const P = TKN.ok, w = (TCJ.pay[0] + (tcHbL(s, r, k) - 1) * TCJ.pay[1]) / 1e4 + SCH_AL.w[schAl(sc)], n = /^(은퇴$|전 )/.test(x.job || '') ? 0 : x.job === '교사' ? w /* 이미 교사면 벌이가 비슷하다 */ : payForm(s, x) / 1e4; return U.clamp(P[0] + P[1] * ((x.aff || 0) - 50) + P[2] * (w - n), P[3], P[4]); }
 // 그 과목을 할 줄 아는 어른 [[사람, 기록, 자격, 가능성] …]
@@ -91,6 +91,7 @@ function tcKnNow(s, id) { return tcKnSeat(s, id) ? tcNow(s, s.w.P[id]) : ''; }
 function tcKnHeir(s, ns) {
   const id = ns.me, r = schOn(s) && s.w.P[id], at = !!tcKnSeat(s, id); TC_HR = id; if (!r) return; const y = schYr(s), K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc; if (r.sck) K.add(r.sck);
   if (c && c[0] === 2 && c[2] >= calY(s)) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r), n = Math.min(24, (c[2] - calY(s)) * 12 + 1 - calM(s)); /* 아직 들어가지 않았으면 이어 간 달에 들어간다 */ if (n < 1) (t.l = t.l || {})[g] = y; else if (!t.g) t.g = { k: g, end: ns.t + n }; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // 다니던 교육대학원
+  if (c && c[0] === 1) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r); t.k = g; t.no = 1; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // v465: 대학에서 듣던 교직 과정 (졸업하는 달은 heir.js heirUni)
   if (K.size || c && c[0] >= 3) { const t = ns.edu.tc = ns.edu.tc || {}; if (c && c[0] >= 3) (t.l = t.l || {})[tcG(c[1], r)] = y; if (c && c[0] === 4) (t.p = t.p || {})[tcG(c[1], r)] = [y, c[4] || 40]; for (const k of K) { const g = tcG(k, r); (t.l = t.l || {})[g] = y; if (!(t.p || {})[g]) (t.p = t.p || {})[g] = [y, 40]; } }
   delete r.lc; if (r.sct && !at) schTEnd(s, r, y, false);
 }
