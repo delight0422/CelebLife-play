@@ -54,15 +54,17 @@ function edEDs(s, k) { const t = edMe(s, k), L = edWIds(s, k).map(id => ({ id, s
 function edPlan(s, CR, ED, seed) {
   const jan = calM(s) === 0, by = {}, K = {}, H = {}, N = {}, C = {}, G = {}, NEW = []; for (const e of ED) { by[e.id] = e; N[e.id] = C[e.id] = 0; }
   const can = (e, x) => !(x.me && e.id === 'me'); for (const x of CR) { const o = x.H.ed; K[x.id] = o && by[o[0]] && can(by[o[0]], x) ? o[0] : null; }
-  const L = CR.slice().sort((a, b) => b.gr - a.gr || (jan ? 0 : (K[b.id] ? 1 : 0) - (K[a.id] ? 1 : 0)) || b.sb - a.sb), T = []; let g = 0, room = ED.reduce((a, e) => a + e.cap, 0);
+  const own = ED.some(e => e.w), L = CR.slice().sort((a, b) => b.gr - a.gr || (jan ? 0 : (K[b.id] ? 1 : 0) - (K[a.id] ? 1 : 0)) || b.sb - a.sb); let T = [], g = 0, room = ED.reduce((a, e) => a + e.cap, 0);
   for (const x of L) if (x.gr ? g < ED.length : room > 0) { T.push(x); if (x.gr) { g++; room -= 2; } else room--; }
+  const free = e => N[e.id] < e.cap && !(e.w && G[e.id]); // v478: 내 회사에서 빠른 영상 업로드를 맡은 편집자는 한도가 늘어도 그 채널만
   const put = (x, e, w) => { H[x.id] = e.id; N[e.id] += w; C[e.id]++; }, fit = (e, x) => e.own === x.dir ? 1 : 0;
   //   빠른 영상 업로드: 편집자 한 명에 한 채널. 새로 맡길 때는 다른 채널을 적게 맡은 사람에게 (맡던 채널은 아래에서 다른 사람이 받는다)
   const n1 = {}; for (const x of T) if (!x.gr && K[x.id]) n1[K[x.id]] = (n1[K[x.id]] || 0) + 1;
   const gr = T.filter(x => x.gr); for (const x of gr) { const e = by[K[x.id]]; if (e && !G[e.id]) { G[e.id] = 1; put(x, e, 2); } }
   for (const x of gr) if (!H[x.id]) { const e = ED.filter(e => !G[e.id] && can(e, x)).sort((a, b) => (n1[a.id] || 0) - (n1[b.id] || 0) || fit(b, x) - fit(a, x) || b.sk - a.sk)[0]; if (e) { G[e.id] = 1; put(x, e, 2); } }
-  for (const x of T) if (!x.gr) { const e = by[K[x.id]]; if (e && N[e.id] < e.cap) put(x, e, 1); }
-  for (const x of T) if (!x.gr && !H[x.id]) { const e = ED.filter(e => N[e.id] < e.cap && can(e, x)).sort((a, b) => fit(b, x) - fit(a, x) || N[a.id] - N[b.id] || b.sk - a.sk)[0]; if (e) put(x, e, 1); }
+  if (own) { const n = ED.reduce((a, e) => a + (G[e.id] ? 0 : e.cap), 0); T = gr.concat(L.filter(x => !x.gr).slice(0, n)); } // v478: 내 회사는 남은 편집자의 자리만큼 (켄고 검수)
+  for (const x of T) if (!x.gr) { const e = by[K[x.id]]; if (e && free(e)) put(x, e, 1); }
+  for (const x of T) if (!x.gr && !H[x.id]) { const e = ED.filter(e => free(e) && can(e, x)).sort((a, b) => fit(b, x) - fit(a, x) || N[a.id] - N[b.id] || b.sk - a.sk)[0]; if (e) put(x, e, 1); }
   //   플레이어는 자기 채널 말고 크리에이터가 있으면 적어도 한 명 (가장 많이 맡은 사람의 가장 작은 채널을 넘겨받는다)
   if (by.me && !C.me) { const D = T.filter(x => !x.me && H[x.id]), p = D.map(x => H[x.id]).sort((a, b) => C[b] - C[a] || by[a].sk - by[b].sk)[0], q = D.filter(x => H[x.id] === p).sort((a, b) => a.gr - b.gr || a.sb - b.sb)[0]; if (q) H[q.id] = 'me'; }
   for (const x of CR) {
@@ -77,7 +79,7 @@ function edPick(x, e) { const p = 1 - U.clamp(e.sk, 0, 100) / 100, L = ED_DK.fil
 // 크리에이터마다 { x, e 편집자 (없으면 없음), d 방향, fit, n 그 편집자가 맡은 수, ov 과중 배수, part 편집 몫 }
 function edRows(CR, ED, rm) {
   const by = {}, N = {}, G = {}; for (const e of ED) by[e.id] = e; for (const x of CR) { const o = x.H.ed; if (o && by[o[0]]) { N[o[0]] = (N[o[0]] || 0) + 1; if (x.gr) G[o[0]] = 1; } }
-  return CR.map(x => { const o = x.H.ed, e = o && by[o[0]]; if (!e) return { x, part: 0 }; const fit = edFit(x.dir, e.own, o[1]), ov = coOverload(N[e.id], G[e.id] ? 1 : EDX.n); return { x, e, d: o[1], fit, n: N[e.id], ov, part: edPart(e.sk, fit, ov, rm) }; });
+  return CR.map(x => { const o = x.H.ed, e = o && by[o[0]]; if (!e) return { x, part: 0 }; const fit = edFit(x.dir, e.own, o[1]), ov = e.w && !G[e.id] && N[e.id] <= e.cap ? 1 /* v478: 내 회사 편집자는 한도 안이면 과중이 아니다 */ : coOverload(coLoad(N[e.id], N[e.id] / (e.w || 1)), G[e.id] ? 1 : EDX.n); return { x, e, d: o[1], fit, n: N[e.id], ov, part: edPart(e.sk, fit, ov, rm) }; });
 }
 function edWRows(s, k) { return edRows(edCRs(s, k), edEDs(s, k)); }
 // 필요한 편집자 수: 빠른 영상 업로드 한 명씩 + 나머지는 두 명에 한 명
@@ -249,16 +251,22 @@ function edMyP(s, t) { const q = t && t.mcn ? edMyCh(s) : null; return q ? wcoTm
 function edMyQ(s) { const q = edMyCh(s); return q ? Math.min(100, q.e.sk * EDX.fit[q.fit] * q.ov) : 0; }
 
 // ───── 내 회사 (company.js 분야 mcn): 회사가 배정한다 ─────
+// v478: 내 회사 편집자가 맡는 채널 수 (연구 담당은 하나). 업무 시스템으로 는 몫은 편집팀 전체에서 모아, 연구 담당이 아닌 사람 가운데 잘하는 사람부터 한 채널씩 더 맡는다
+function edCap(s, x) {
+  const w = y => EDX.n * coRsW(s, y), f = y => Math.max(1, Math.floor(w(y) + 1e-9)), L = coStaff(s, 'edit', 'mcn'), n = Math.floor(L.reduce((a, y) => a + w(y), 0) + 1e-9) - L.reduce((a, y) => a + f(y), 0);
+  return f(x) + (n > 0 && L.filter(y => w(y) >= EDX.n).sort((a, b) => lv(b, 'edit') - lv(a, 'edit')).slice(0, n).includes(x) ? 1 : 0);
+}
+function edCoCap(s) { return coStaff(s, 'edit', 'mcn').reduce((a, x) => a + edCap(s, x), 0); }
 function edCoRows(s) {
   if (!EDX.on || !coOn(s)) return []; const t = coT(s); if (!t.f.mcn) return [];
-  const CR = coCrs(s).filter(x => x && x.co && x.yt).map(x => edXCo(s, x)), ED = coStaff(s, 'edit', 'mcn').map(x => ({ id: x.id, sk: lv(x, 'edit'), own: edOwn(s, x.id), cap: EDX.n }));
+  const CR = coCrs(s).filter(x => x && x.co && x.yt).map(x => edXCo(s, x)), ED = coStaff(s, 'edit', 'mcn').map(x => ({ id: x.id, sk: lv(x, 'edit'), own: edOwn(s, x.id), cap: edCap(s, x), w: coRsW(s, x) }));
   edPlan(s, CR, ED, 'co'); return edRows(CR, ED, coEditRm(t));
 }
 function edCoOf(s, id) { return edCoRows(s).filter(q => q.e && q.e.id === id); }
 function edCoGr(s) { return coCrs(s).filter(x => x && x.co && pvV(x.co, 'm') === 'gr').length; }
 // 더 데려올 수 있는 크리에이터 수 · 모자란 편집자 수 (company.js coCeoCrRoom · coEdNeed)
-function edCoRoom(s) { return coStaff(s, 'edit', 'mcn').length * EDX.n - coCrs(s).length - edCoGr(s); }
-function edCoNeed(s) { return edNeedN(coCrs(s).length, edCoGr(s)) - coStaff(s, 'edit', 'mcn').length; }
+function edCoRoom(s) { const L = coStaff(s, 'edit', 'mcn'), g = new Set(coCrs(s).filter(x => x && x.co && x.co.ed && pvV(x.co, 'm') === 'gr').map(x => x.co.ed[0]).filter(id => L.some(e => e.id === id))), n = edCoGr(s); return L.reduce((a, e) => a + (g.has(e.id) ? 0 : edCap(s, e)), 0) - (coCrs(s).length - n) - EDX.n * (n - g.size); } // v478: 빠른 영상 업로드를 맡은 편집자는 그 채널만
+function edCoNeed(s) { return Math.ceil(-edCoRoom(s) / EDX.n); }
 // 직원 탭의 편집자 줄: 맡은 채널 · 방향
 function edCoTx(R) { return R.map(q => `「${q.x.n}」 '${ED_D[q.d]}' (${ED_FN[q.fit]})`).join(' · '); }
 

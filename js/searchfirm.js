@@ -83,8 +83,8 @@ function sfPick(s, sl, b, top, ck) {
 // 담당: 대표 · 본부장 의뢰는 본부장이나 팀장이, 그 밖에는 가장 적게 맡은 사람이. 헤드헌터가 없으면 대표가 직접
 function sfH(s, f, b) {
   const c = sfFc(s, f), T = sfFt(s, f), n = id => sfQs(s, f).filter(q => q.h === id).length;
-  if (b === 'ceo' || b === 'hd') { const h = [c.hd, c.hf].find(id => id && wcoAlive(s, id) && (f !== SFK || b === 'ceo' || n(id) < SF.cap /* v408 켄고 검수: 내 서치펌은 꽉 찬 사람 대신 다음 사람 */)); if (h) return h; }
-  const T1 = f === SFK ? T.filter(id => n(id) < SF.cap) : T; // 내 서치펌은 네 건을 넘겨 맡기지 않는다 (켄고 검수)
+  if (b === 'ceo' || b === 'hd') { const h = [c.hd, c.hf].find(id => id && wcoAlive(s, id) && (f !== SFK || b === 'ceo' || n(id) < sfCapX(s, id) /* v408 켄고 검수: 내 서치펌은 꽉 찬 사람 대신 다음 사람 */)); if (h) return h; }
+  const T1 = f === SFK ? T.filter(id => n(id) < sfCapX(s, id)) : T; // 내 서치펌은 한 사람 한도 (sfco.js sfCapX)를 넘겨 맡기지 않는다 (켄고 검수)
   return T1.sort((a, z) => n(a) - n(z))[0] || (c.ceo && wcoAlive(s, c.ceo) ? c.ceo : f === SFK && sfDirOk(s) && !hfQ(s) ? s.me : null);
 }
 function sfHOk(s, q) { if (q.h && q.h === s.me) return hfOn(s, q.f); /* v407: 플레이어 (headhunter.js) */ const c = sfFc(s, q.f); return !!q.h && wcoAlive(s, q.h) && (sfFt(s, q.f).includes(q.h) || c.hd === q.h || c.ceo === q.h); }

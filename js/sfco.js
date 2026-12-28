@@ -27,7 +27,8 @@ function sfMyStep(s) {
 
 // ── 의뢰가 들어온다 ──
 // 더 받을 수 있나: 헤드헌터 한 사람 네 건 · 헤드헌터가 없으면 (1인 서치펌) 대표나 CEO가 한 건. 플레이어가 직접 맡은 것은 팀의 몫이 아니다
-function sfMyCap(s) { const n = sfFt(s, SFK).length; return n ? SF.cap * n : coCeo(coT(s), 'sf') || sfDirOk(s) ? 1 : 0; }
+function sfCapX(s, id) { const x = s.people[id]; return x && x.co && x.co.job === 'hf' && x.co.role === 'staff' ? Math.max(1, Math.round(SF.cap * coRsE(s, 'sf', [x]))) : SF.cap; } // v478: 내 헤드헌터 한 사람이 맡는 의뢰 (연구 담당은 세 건)
+function sfMyCap(s) { const L = sfFt(s, SFK), n = L.length; return n ? L.reduce((a, id) => a + sfCapX(s, id), 0) : coCeo(coT(s), 'sf') || sfDirOk(s) ? 1 : 0; }
 function sfMyRoom(s) { const n = sfFt(s, SFK).length; return sfQs(s, SFK).filter(q => !n || q.h !== s.me).length < sfMyCap(s); }
 // 팀 실력 (0~1): 헤드헌터 팀들의 평균 (팀장 80% + 팀원 10%씩 — 업계 sfTeamCv와 같은 식). 1인 서치펌은 플레이어
 function sfMyCv(s) { const t = coT(s), n = sfFt(s, SFK).length, C = coCeo(t, 'sf'); return n ? coTmC(s, t, 'sf', 'hf', 'scout') : C || sfDirOk(s) ? coHHc(SFY.solo * wcoLv(s, C ? C.id : s.me, 'scout')) : 0; }
@@ -126,7 +127,7 @@ function sfMyShut(s) { const B = s.w && s.w.shf; if (B) { B.q = B.q.filter(q => 
 
 // 전문 CEO (company.js ceoManage): 그 크기의 최소 인원까지, 그 뒤로는 의뢰가 꽉 찼을 때 한 명 더
 function sfCeoManage(s, t, ok) {
-  const n = coStaff(s, 'hf', 'sf').length; if (!ok || n >= SF.min[t.f.sf.tier] && sfQs(s, SFK).length < SF.cap * n) return;
+  const n = coStaff(s, 'hf', 'sf').length; if (!ok || n >= SF.min[t.f.sf.tier] && sfQs(s, SFK).length < sfMyCap(s)) return;
   if (coStaffSeat(s, t, 'sf', 'hf') > 0 && !coHireOK(s, 'hf', 'sf') && coStaffHas(s, 'hf')) ceoOpen(s, 'co_hire', { job: 'hf', f: 'sf' });
 }
 // 12월 업무 평가의 실적 (review.js rvCoPf): 올해 성사 수 (팀장 · 본부장은 회사의 한 사람 몫)
@@ -152,13 +153,13 @@ function sfFounded(s, t) { const F = t.f.sf, o = s.tracks.headhunter || {}, a = 
 
 // ───── 화면: 회사 창 '🔎 의뢰' 탭 ─────
 function sfMyQRow(s, q) {
-  const m = ldCal(s), mine = q.h === s.me, full = mine && sfFt(s, SFK).length > 0 && !sfFt(s, SFK).some(id => sfQs(s, SFK).filter(e => e.h === id).length < SF.cap), fee = q.fr ? 0 : Math.round(sfEst(s, q, null) / 1e5) * 1e5, n = sfFt(s, SFK).length, w = mine ? full ? '헤드헌터마다 맡은 의뢰가 꽉 찼다' : '' : sfMyTakeWhy(s, q);
+  const m = ldCal(s), mine = q.h === s.me, full = mine && sfFt(s, SFK).length > 0 && !sfFt(s, SFK).some(id => sfQs(s, SFK).filter(e => e.h === id).length < sfCapX(s, id)), fee = q.fr ? 0 : Math.round(sfEst(s, q, null) / 1e5) * 1e5, n = sfFt(s, SFK).length, w = mine ? full ? '헤드헌터마다 맡은 의뢰가 꽉 찼다' : '' : sfMyTakeWhy(s, q);
   return actRow({ emo: '🔎', t: `${hfCoT(q.k)} ${sfSeatN(q)}`, ntag: mine ? '직접 맡음' : '', h: [q.h ? `담당 ${mine ? me(s).name : hfNm(s, q.h)}` : '담당 없음', m <= q.at ? '새로 들어옴' : q.h ? '찾는 중' : '', hfMon(s, q) ? `마감까지 ${hfMon(s, q)}개월` : '이달이 마감', q.fr ? '다시 찾아 주기' : `예상 수수료 ${fmtWon(fee)}`].filter(Boolean).join(' · '),
     ok: !w, why: w, btn: mine ? n ? '팀에 넘긴다' : '내려놓는다' : '직접 맡는다', run: s => { if (!mine) return sfMyTake(s, q); const qn = hfQn(q); return hfGive(s, q) ? `${qn} 의뢰를 ${hfNm(s, q.h)}에게 넘겼다.` : `${qn} 의뢰를 내려놓았다.`; } });
 }
 function coTabSf(s, t) {
   const F = t.f.sf, y = calY(s), m = ldCal(s), Q = sfQs(s, SFK).slice().sort((a, b) => (b.h === s.me) - (a.h === s.me) || a.due - b.due), G = ((s.w.shf || {}).g || []).filter(g => g.f === SFK && !g.ok && g.fee && g.end >= m), L = coStaff(s, 'hf', 'sf'), HD = coStaff(s, null, 'sf').filter(x => x.co.hdv), D = F.dl2 || [], yf = ['의뢰 수수료', '의뢰 착수금'].reduce((a, k) => a + ((F.Y || {})[k] || 0), 0);
-  const row = (x, w) => [`${x.name}${w ? ` (${w})` : ''}`, `스카우트 ${lvi(x, 'scout')} · 화술 ${has(x, 'pers') ? lvi(x, 'pers') : 0} · 맡은 의뢰 ${Q.filter(q => q.h === x.id).length}/${SF.cap} · 올해 성사 ${sfMySd(s, x)}건`];
+  const row = (x, w) => [`${x.name}${w ? ` (${w})` : ''}`, `스카우트 ${lvi(x, 'scout')} · 화술 ${has(x, 'pers') ? lvi(x, 'pers') : 0} · 맡은 의뢰 ${Q.filter(q => q.h === x.id).length}/${sfCapX(s, x.id)} · 올해 성사 ${sfMySd(s, x)}건`];
   return infoTable([['주로 맡는 일', F.sfd ? HF_DIR[F.sfd][0] : '가리지 않음'], ['올해 성사', `${(F.dn || {})[y] || 0}건`], ['올해 수수료', fmtWon(yf)], ['수수료와 보증', `첫 해 연봉의 ${pctN(SF.fee[F.tier])} · ${SF.grt[F.tier]}개월`]])
     + srSec('들어온 의뢰', `${Q.length} / ${sfMyCap(s)}건`) + (Q.length ? Q.map(q => sfMyQRow(s, q)).join('') : '<p class="empty">들어온 의뢰가 없다.</p>')
     + srSec('헤드헌터', `${L.length + HD.length}명`) + (L.length || HD.length ? infoTable(HD.map(x => row(x, '본부장')).concat(L.slice().sort((a, b) => sfMyLead(s, b.id) - sfMyLead(s, a.id) || lv(b, 'scout') - lv(a, 'scout')).map(x => row(x, sfMyLead(s, x.id) ? '팀장' : '')))) : '<p class="empty">헤드헌터가 없다.</p>')

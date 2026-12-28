@@ -3,12 +3,15 @@
 // 사용자 (2026-12-28): "예산에 따라 담당자를 더 많이 쓸 수 있고 연구 속도는 담당자 수치 합에 영향을 크게 받도록" · "기술적인 연구 위주로"
 //   방: R = { k: 'lab', tf 쓰는 회사, lv 설비 1~3 (연구할 수 있는 단계), rs { cur 지금 과제, t [담당 번호 — 플레이어는 s.me], bd 예산 단계 0~4, nx [다음 과제 — 둘까지] } }
 //   회사: t.f[f].rs = { lv { 과제: 끝낸 단계 }, p { 과제 + 단계 (gd2): 쌓은 양 } } — 방을 허물거나 과제를 바꿔도 남는다
+//     v478: mt { 낡는 과제: 낡는 달 (달력 달 — lead.js ldCal) } · on { 켜고 끄는 과제: 1 }
 //   담당은 늘 coRsT로 읽는다 (떠난 사람 · 본부장 · 휴직한 사람을 읽을 때 거른다 — 나가는 길이 많아 나갈 때마다 빼지 않는다)
-// CORS: seat 크기마다 자리 · n 예산 단계마다 쓸 수 있는 담당 · w 한 달 예산 (만 원 — 연구실마다) · nd 단계마다 드는 양 · sp 한 사람이 한 달에 쌓는 양 [바탕, 더, 곡선] · sk 특기의 몫 (나머지는 지능 · 성실성 반씩) · fit [안 맞는 직무, 맞는 직무, 플레이어 · 누구나] · tal 재능을 모를 때 · nx 예약 수 · st 플레이어가 받는 스트레스
-const CORS = { seat: [0, 2, 4, 6], n: [0, 1, 2, 4, 6], w: [0, 150, 400, 1000, 1800], nd: [0, 45, 90, 180], sp: [1, 5, 1.6], sk: 0.5, fit: [0.8, 1.2, 1], tal: 45, nx: 2, st: 0.8 };
+// CORS: seat 크기마다 자리 · n 예산 단계마다 쓸 수 있는 담당 · w 한 달 예산 (만 원 — 연구실마다) · nd 단계마다 드는 양 · sp 한 사람이 한 달에 쌓는 양 [바탕, 더, 곡선] · sk 특기의 몫 (나머지는 지능 · 성실성 반씩) · fit [안 맞는 직무, 맞는 직무, 플레이어 · 누구나] · tal 재능을 모를 때 · nx 예약 수 · st 플레이어가 받는 스트레스 · wk 담당이 본업에서 맡는 양 (v478) · re 낡는 과제를 다시 연구할 때 드는 양 · rw 낡기 몇 달 전부터 다시 연구하나
+const CORS = { seat: [0, 2, 4, 6], n: [0, 1, 2, 4, 6], w: [0, 150, 400, 1000, 1800], nd: [0, 45, 90, 180], sp: [1, 5, 1.6], sk: 0.5, fit: [0.8, 1.2, 1], tal: 45, nx: 2, st: 0.8, wk: 2 / 3, re: 30, rw: 12 };
 const CORS_BN = ['없음', '최소', '보통', '넉넉', '집중'], CORS_R0 = Object.freeze({ cur: null, t: Object.freeze([]), bd: 0, nx: Object.freeze([]) });
-// 과제: n 이름 · e 무엇이 좋아지나 · fs 회사 · cm 같은 사옥이면 함께 쓴다 · j 맞는 직무 · k 플레이어가 쓰는 특기 (가장 잘하는 것) · m 단계마다 배수
+// 과제: n 이름 · e 무엇이 좋아지나 · fs 회사 · cm 같은 사옥이면 함께 쓴다 · j 맞는 직무 (비면 누구나) · k 플레이어가 쓰는 특기 (가장 잘하는 것) · m 단계마다 배수
+//   v478: yr 낡는 과제 (몇 해 뒤 효과가 사라지나) · up 켜고 끄는 과제 (켜 둔 동안 달마다 드는 만 원) — 둘은 한 단계뿐이다
 const CORS_K = {
+  wk: { n: '업무 시스템', e: '스태프가 맡는 양 ↑', fs: ['music', 'vidol', 'mcn', 'video', 'anime', 'label', 'sf'], cm: 1, j: [], k: ['biz'], m: [1, 1.05, 1.11, 1.2] },
   gd: { n: '굿즈 개발', e: '굿즈 수입 ↑', fs: ['music', 'vidol', 'mcn', 'anime'], cm: 1, j: ['mkt'], k: ['biz'], m: [1, 1.04, 1.09, 1.16] },
 };
 
@@ -21,9 +24,15 @@ function coRsR(R) { return R.rs || CORS_R0; }
 function coRsRW(R) { return R.rs = R.rs || { cur: null, t: [], bd: 2, nx: [] }; }
 function coRsMx(k) { return CORS_K[k].m.length - 1; }
 // 끝낸 단계 (공통 과제는 같은 사옥 회사들 가운데 가장 높은 것) · 그 단계의 배수
-function coRs(s, f, k) { const t = coOn(s) ? coT(s) : null, K = CORS_K[k]; if (!t || !K || !t.f[f] || !K.fs.includes(f)) return 0; const v = g => ((t.f[g].rs || {}).lv || {})[k] || 0; return K.cm ? Math.max(...coBldFs(t, coBld(t, f)).filter(g => K.fs.includes(g)).map(v)) : v(f); }
+function coRs(s, f, k) {
+  const t = coOn(s) ? coT(s) : null, K = CORS_K[k]; if (!t || !K || !t.f[f] || !K.fs.includes(f)) return 0;
+  const v = g => { const A = t.f[g].rs, l = A && A.lv[k] || 0; return l && (K.yr ? ldCal(s) >= (A.mt || {})[k] : K.up && !(A.on || {})[k]) ? 0 : l; }; // v478: 낡은 것 · 꺼 둔 것은 0
+  return K.cm ? Math.max(...coBldFs(t, coBld(t, f)).filter(g => K.fs.includes(g)).map(v)) : v(f);
+}
+// v478: 다시 연구할 수 없는 단계 (낡는 과제는 낡기 1년 전부터 다시, 켜고 끄는 과제는 꺼 두어도 끝낸 것)
+function coRsDn(s, f, k) { const K = CORS_K[k], A = coT(s).f[f].rs; return K.yr ? A && A.lv[k] && A.mt[k] - ldCal(s) > CORS.rw ? 1 : 0 : K.up ? A && A.lv[k] || 0 : coRs(s, f, k); }
 function coRsM(s, f, k) { return CORS_K[k].m[coRs(s, f, k)]; }
-function coRsN(k, lv) { return `${CORS_K[k].n} ${lv}단계`; }
+function coRsN(k, lv) { return CORS_K[k].yr || CORS_K[k].up ? CORS_K[k].n : `${CORS_K[k].n} ${lv}단계`; }
 
 // ── 담당 ──
 function coRsCap(R) { return Math.min(CORS.seat[R.w] || 0, CORS.n[coRsR(R).bd] || 0); }
@@ -40,14 +49,41 @@ function coRsQ(s, x, k) {
   const T = x.tal || {}, g = v => v == null ? CORS.tal : v, K = k && CORS_K[k], a = K ? coRsSk(s, x, k) : x.id === s.me ? lv(x, 'biz') : coRsSk(s, x, k), u = U.clamp((a * CORS.sk + (g(T.intel) + g(T.grit)) / 2 * (1 - CORS.sk)) / 100, 0, 1);
   return (CORS.sp[0] + CORS.sp[1] * Math.pow(u, CORS.sp[2])) * (!K || x.id === s.me || !K.j.length ? CORS.fit[2] : K.j.includes(x.co.job) ? CORS.fit[1] : CORS.fit[0]);
 }
-function coRsRate(s, t, f, R, k) { return Math.round(coRsT(s, t, f, R).reduce((a, x) => a + coRsQ(s, x, k), 0) * 100) / 100; } // 쌓은 양과 같은 자리까지 (남은 달이 어긋나지 않게 — 켄고 검수)
+function coRsRate(s, t, f, R, k) { return Math.round(coRsT(s, t, f, R).reduce((a, x) => a + coRsV(s, x, k), 0) * 100) / 100; } // 쌓은 양과 같은 자리까지 (남은 달이 어긋나지 않게 — 켄고 검수)
 function coRsLeft(v, rate) { return rate > 0 ? Math.max(1, Math.ceil(v / rate - 1e-6)) : null; }
 function coRsLeftN(n) { return n == null ? '-' : `${n}개월`; }
 
+// ── 담당의 본업 (v478) ──
+// 담당은 하던 일을 계속하고, 맡을 수 있는 양만 3분의 2로 준다 (연구가 도는 연구실에서 셈에 드는 사람만 — 과제가 없거나 예산 · 자본금이 모자라 쉬는 달은 그대로). 업무 시스템은 모든 스태프가 맡는 양을 늘린다
+//   한도가 사람 수로 정해지는 곳은 모두 coRsE (유효 인원)로 나눈다. 연구도 업무 시스템도 없으면 사람 수와 같다
+let CORS_IF = null; // 이 사람을 앉히면 본업이 어떻게 되나 볼 때 (담당 고르는 창)
+function coRsIf(id, fn) { const p = CORS_IF; CORS_IF = id; try { return fn(); } finally { CORS_IF = p; } }
+//   연구비는 앞 연구실부터 낸다 — 자본금이 한 곳 몫뿐이면 뒤 연구실은 쉰다. 달 처리하는 동안 (CORS_MO)은 그달 시작할 때 정한 연구실 그대로 (연구비를 내거나 과제를 마친 뒤에도 그달 본업은 줄어 있다 — 켄고 검수)
+let CORS_MO = null;
+function coRsGo(s, t, f) { const L = coLabs(t, f); if (CORS_MO) return L.filter(R => CORS_MO.has(R)); let m = L.length ? coM(t, f) : 0; return L.filter(R => { const Z = coRsR(R), c = coRsCost(R); if (!Z.cur || !Z.bd || m < c || !coRsT(s, t, f, R).length) return false; m -= c; return true; }); }
+function coRsOn(s, t, f) { return coRsGo(s, t, f).flatMap(R => coRsT(s, t, f, R).map(x => x.id)); }
+function coRsE(s, f, L) { const t = coT(s), on = coRsOn(s, t, f), m = coRsM(s, f, 'wk'), n = L.filter(x => x.id === CORS_IF || on.includes(x.id)).length; return n || m !== 1 ? (L.length - n + n * CORS.wk) * m : L.length; }
+function coRsW(s, x) { return coRsE(s, coStaffF(coT(s), x), [x]); }
+// 한 사람 몫: raw 사람 수로 나눈 값 · eff 유효 인원으로 나눈 값. 연구가 없으면 예전처럼 올림, 맡을 양이 줄면 올림보다 작아지지 않게, 늘면 그만큼 낮게
+function coLoad(raw, eff) { return Math.abs(eff - raw) < 1e-9 ? Math.ceil(raw) : eff > raw ? Math.max(Math.ceil(raw), eff) : eff; }
+// 그 사람 본업의 업무 과중 배수 (직무마다 쓰는 식 그대로 — A&R · 헤드헌터 · 기획 PD는 과중이 없다)
+function coRsOv(s, x) {
+  if (x.id === s.me) return 1; const t = coT(s), f = coStaffF(t, x), j = x.co.job;
+  if (CO_OV_THR[j] != null) { const y = coTmPlan(s, t, f, j).T.find(z => z.L.includes(x)); return y ? coOverload(coTmPer(y), CO_OV_THR[j]) : 1; }
+  if (j === 'trainer') return coTrOv(coTrTeamN(s, t, f, x.co.k, x));
+  if (j === 'tmgr') return cuOv(cuCPer(s, t, f));
+  if (j === 'cast') { const L = coStaff(s, 'cast', f), C = L.map(z => coCastCap(s, f, [z])), c = C.slice(); for (let a = (t.f[f].a1 || 0) - C.reduce((p, v) => p + v, 0); a > 0; a--) c[c.indexOf(Math.min(...c))]++; const i = L.indexOf(x); return i < 0 ? 1 : Math.max(CO_CAST.floor, 1 - CO_CAST.ov * (c[i] - C[i])); } // coAudSplit와 같은 차례 (다 차면 가장 적게 맡은 사람)
+  if (j === 'edit' && EDX.on) { const G = coCrs(s).filter(c => c.co && c.co.ed && c.co.ed[0] === x.id), n = Math.min(G.length, edCap(s, x)); return G.some(c => pvV(c.co, 'm') === 'gr') ? coOverload(coLoad(n, n / coRsW(s, x)), 1) : 1; }
+  return j === 'prod' ? pdCoOv(s, t, x) : 1;
+}
+function coRsV(s, x, k) { return coRsQ(s, x, k) * coRsOv(s, x); } // 한 달에 정말 쌓는 양
+function coRsTx(s, x) { return coOn(s) && x.co && x.co.role === 'staff' && coRsOn(s, coT(s), coStaffF(coT(s), x)).includes(x.id) ? ' · 연구 담당' : ''; } // 스태프 줄
+
 // ── 과제 고르기 ──
 // 이 연구실에서 할 때의 단계: 끝낸 단계 + 앞에 있는 같은 과제 (지금 과제 · 앞선 예약) + 1
-function coRsTo(s, f, R, k, i) { const Z = coRsR(R); return coRs(s, f, k) + 1 + (i > 0 ? [Z.cur].concat(Z.nx).slice(0, i).filter(x => x === k).length : 0); }
-function coRsNeed(t, f, k, lv, first) { return CORS.nd[lv] - (first ? ((t.f[f].rs || {}).p || {})[k + lv] || 0 : 0); } // 단계마다 따로 쌓는다 (함께 쓰던 회사가 떠나 단계가 내려가도 3단계 몫이 1단계로 바뀌지 않게 — 켄고 검수)
+function coRsTo(s, f, R, k, i) { const Z = coRsR(R); return coRsDn(s, f, k) + 1 + (i > 0 ? [Z.cur].concat(Z.nx).slice(0, i).filter(x => x === k).length : 0); }
+function coRsNd(t, f, k, lv) { return CORS_K[k].yr && ((t.f[f].rs || {}).mt || {})[k] != null ? CORS.re : CORS.nd[lv]; } // v478: 낡는 과제를 다시 할 때는 3분의 2
+function coRsNeed(t, f, k, lv, first) { return coRsNd(t, f, k, lv) - (first ? ((t.f[f].rs || {}).p || {})[k + lv] || 0 : 0); } // 단계마다 따로 쌓는다 (함께 쓰던 회사가 떠나 단계가 내려가도 3단계 몫이 1단계로 바뀌지 않게 — 켄고 검수)
 // 그 과제를 이미 하고 있는 다른 연구실 (공통 과제는 같은 사옥의 다른 회사 연구실까지)
 function coRsAt(t, f, R, k) { return (CORS_K[k].cm ? coRsFs(t, coBld(t, f)) : [f]).flatMap(g => coLabs(t, g)).find(Q => Q !== R && [coRsR(Q).cur].concat(coRsR(Q).nx).includes(k)) || null; }
 function coRsList(s, t, f, R, q) {
@@ -55,8 +91,8 @@ function coRsList(s, t, f, R, q) {
   return coRsKs(f).map(k => {
     const to = coRsTo(s, f, R, k, n), Q = coRsAt(t, f, R, k); if (to > coRsMx(k)) return null;
     const why = Q ? `${coRoomName(t, coBld(t, f), Q)}에서 연구하는 중` : !q && Z.cur === k ? '지금 연구하는 중' : to > R.lv ? `${CO_RLV_N[to]} 설비가 있어야 한다` : q && Z.nx.length >= CORS.nx ? `${CORS.nx}개까지 예약한다` : '';
-    const first = to === coRs(s, f, k) + 1, need = coRsNeed(t, f, k, to, first); rate[k] = coRsRate(s, t, f, R, k);
-    return { k, to, nd: CORS.nd[to], p: CORS.nd[to] - need, left: coRsLeft(need, rate[k]), ok: !why, why };
+    const first = to === coRsDn(s, f, k) + 1, nd = coRsNd(t, f, k, to), need = coRsNeed(t, f, k, to, first); rate[k] = coRsRate(s, t, f, R, k);
+    return { k, to, nd, p: nd - need, left: coRsLeft(need, rate[k]), ok: !why, why };
   }).filter(Boolean);
 }
 function coRsPickable(s, t, f, R) { return coRsList(s, t, f, R).some(o => o.ok); }
@@ -98,20 +134,32 @@ function coRsDrop(s, t, R) { if (R.k === 'lab' && coRsR(R).t.includes(s.me)) t.w
 
 // ── 달마다 (company.js coMonth0) ──
 function coRsCost(R) { return CORS.w[coRsR(R).bd] * 1e4; }
-function coRsRun(s, t, f, R) { const Z = coRsR(R); return !!Z.cur && coRsRate(s, t, f, R, Z.cur) > 0 && coM(t, f) >= coRsCost(R); } // 이번 달 연구가 도는가 (담당이 없거나 돈이 모자라면 쉰다 — 돈도 나가지 않는다)
+function coRsRun(s, t, f, R) { return coRsGo(s, t, f).includes(R) && (!!CORS_MO || coRsRate(s, t, f, R, coRsR(R).cur) > 0); } // 이번 달 연구가 도는가 (담당이 없거나 돈이 모자라면 쉰다 — 돈도 나가지 않는다)
+//   v478: 달 처리 앞쪽 (스태프 월급을 낸 뒤 · 본업을 나누기 전)에 이달 도는 연구실을 정하고 연구비를 낸다 → 연구는 coRsMonth에서
+function coRsBegin(s, t) {
+  for (const f of coFields(t)) for (const k in (t.f[f].rs || {}).mt || {}) if (t.f[f].rs.mt[k] === ldCal(s)) addLog(s, `🔬 「${coFName(t, f)}」의 '${CORS_K[k].n}' 연구가 낡아 효과가 사라졌다.`, 'bad', f); // v478
+  coRsSync(s, t); const M = new Set();
+  for (const f of coFields(t)) { const L = coLabs(t, f).filter(R => coRsRun(s, t, f, R)); for (const R of L) { M.add(R); coOut(t, coRsCost(R), '연구비', f); } }
+  CORS_MO = M;
+}
 function coRsMonth(s, t) {
-  coRsSync(s, t);
+  const o = !CORS_MO; if (o) coRsBegin(s, t);
   for (const f of coFields(t)) for (const R of coLabs(t, f)) {
-    if (!coRsRun(s, t, f, R)) continue;
-    const Z = R.rs, k = Z.cur, F = t.f[f], v = coRsRate(s, t, f, R, k), A = F.rs = F.rs || { lv: {}, p: {} }; coOut(t, coRsCost(R), '연구비', f);
-    const to = coRs(s, f, k) + 1, q = k + to; A.p[q] = Math.round(((A.p[q] || 0) + v) * 100) / 100; if (A.p[q] >= CORS.nd[to]) coRsDone(s, t, f, R);
+    if (!CORS_MO.has(R) || !coRsR(R).cur) continue;
+    const Z = R.rs, k = Z.cur, F = t.f[f], v = coRsRate(s, t, f, R, k), A = F.rs = F.rs || { lv: {}, p: {} };
+    const to = coRsDn(s, f, k) + 1, q = k + to; A.p[q] = Math.round(((A.p[q] || 0) + v) * 100) / 100; if (A.p[q] >= coRsNd(t, f, k, to)) coRsDone(s, t, f, R);
   }
+  if (o) CORS_MO = null;
 }
 function coRsDone(s, t, f, R) {
-  const Z = R.rs, k = Z.cur, A = t.f[f].rs, to = coRs(s, f, k) + 1, nm = coRoomName(t, coBld(t, f), R); delete A.p[k + to]; A.lv[k] = to; Z.cur = null;
+  const Z = R.rs, k = Z.cur, A = t.f[f].rs, K = CORS_K[k], to = coRsDn(s, f, k) + 1, nm = coRoomName(t, coBld(t, f), R); delete A.p[k + to]; A.lv[k] = to; Z.cur = null;
+  if (K.yr) { A.mt = A.mt || {}; A.mt[k] = Math.max(ldCal(s), A.mt[k] || 0) + K.yr * 12; } // v478: 낡기 전에 다시 하면 남은 달 위에 잇는다
   coRsCl(s, t, f, R); const nk = Z.nx.shift(); if (nk) Z.cur = nk;
   addLog(s, `🔬 「${coFName(t, f)}」 ${nm}에서 '${coRsN(k, to)}' 연구를 마쳤다.${nk ? ` 이어서 '${coRsN(nk, coRsTo(s, f, R, nk, 0))}' 연구를 시작한다.` : ''}`, 'good', f);
 }
+// v478: 켜 둔 연구의 한 달 운영비 (company.js coFixed · coMonth0) · 켜고 끄기
+function coRsUp(t, f) { const A = t.f[f] && t.f[f].rs; return A && A.on ? Object.keys(A.on).reduce((a, k) => a + (CORS_K[k] && CORS_K[k].up || 0) * 1e4, 0) : 0; }
+function coRsSw(s, t, f, k, v) { const A = t.f[f].rs; if (!A || !A.lv[k] || !CORS_K[k].up) return ''; A.on = A.on || {}; if (v) A.on[k] = 1; else delete A.on[k]; return ''; }
 // 빨간 점: 과제가 없는 연구실이 있고 고를 과제가 있을 때
 function coRsDot(s, t, f) { return !coCeo(t, f) && coLabs(t, f).some(R => !coRsR(R).cur && coRsPickable(s, t, f, R)); }
 
@@ -120,20 +168,26 @@ function coRsJobN(s, x) { return x.id === s.me ? '플레이어' : coStaffN(x); }
 function coRsBtn(o, ro, c) { return `<button type="button" class="${c || 'btn sm'}" data-act="${UI.acts.push(o) - 1}"${o.ok && !ro ? '' : ' disabled'}>${U.esc(o.n)}</button>`; }
 function coRsBuildOpts(s, t, f) { const b = coBld(t, f); return [1, 2, 3].map(w => ({ btn: `${w}칸`, on: true, ok: !!coBldSpot(coBldB(t, b), w), run: s => { fireEvent(s, 'co_build_lv', { b, k: 'lab', w, f }); return ''; } })); }
 function coTabRs(s, t, f) {
-  const b = coBld(t, f), L = coLabs(t, f), ro = coAway(s) || !!coCeo(t, f), bc = !!coCeo(t, b), A = t.f[f].rs || { lv: {} }, D = coRsKs(f).map(k => [k, coRs(s, f, k)]).filter(x => x[1] > 0), cost = L.filter(R => coRsRun(s, t, f, R)).reduce((a, R) => a + coRsCost(R), 0);
-  let h = `<div class="sp-k four">${[['연구실', `${L.length}곳`], ['연구 중', `${L.filter(R => coRsRun(s, t, f, R)).length}건`], ['끝낸 연구', `${D.length}개`], ['한 달 연구비', fmtWon(cost)]].map(([a, v]) => `<div><i>${a}</i><b>${v}</b></div>`).join('')}</div>`;
+  const b = coBld(t, f), L = coLabs(t, f), ro = coAway(s) || !!coCeo(t, f), bc = !!coCeo(t, b), A = t.f[f].rs || { lv: {} }, D = coRsKs(f).map(k => [k, CORS_K[k].yr || CORS_K[k].up ? A.lv[k] || 0 : coRs(s, f, k)]).filter(x => x[1] > 0), cost = L.filter(R => coRsRun(s, t, f, R)).reduce((a, R) => a + coRsCost(R), 0);
+  let h = `<div class="sp-k four">${[['연구실', `${L.length}곳`], ['연구 중', `${L.filter(R => coRsRun(s, t, f, R)).length}건`], ['끝낸 연구', `${D.length}개`], ['한 달 연구비', fmtWon(cost + coRsUp(t, f))]].map(([a, v]) => `<div><i>${a}</i><b>${v}</b></div>`).join('')}</div>`;
   for (const R of L) {
-    const Z = coRsR(R), T = coRsT(s, t, f, R, true), n = coRsCap(R), k = Z.cur, to = k ? coRsTo(s, f, R, k, 0) : 0, nd = k ? CORS.nd[to] : 0, p = k ? nd - coRsNeed(t, f, k, to, 1) : 0, rate = k ? coRsRate(s, t, f, R, k) : 0, left = k ? coRsLeft(nd - p, rate) : null, poor = k && rate > 0 && coM(t, f) < coRsCost(R), pick = coRsPickable(s, t, f, R), q = coRsList(s, t, f, R, 1).some(o => o.ok), go = (ev, d) => s => { fireEvent(s, ev, Object.assign({ f, rid: R.id }, d)); return ''; };
+    const Z = coRsR(R), T = coRsT(s, t, f, R, true), n = coRsCap(R), k = Z.cur, to = k ? coRsTo(s, f, R, k, 0) : 0, nd = k ? coRsNd(t, f, k, to) : 0, p = k ? nd - coRsNeed(t, f, k, to, 1) : 0, rate = k ? coRsRate(s, t, f, R, k) : 0, left = k ? coRsLeft(nd - p, rate) : null, poor = k && rate > 0 && coM(t, f) < coRsCost(R), pick = coRsPickable(s, t, f, R), q = coRsList(s, t, f, R, 1).some(o => o.ok), go = (ev, d) => s => { fireEvent(s, ev, Object.assign({ f, rid: R.id }, d)); return ''; };
     h += `<div class="rs-lab"><div class="rs-h"><b>${U.esc(coRoomName(t, b, R))}</b><span>${R.w}칸 · ${CO_RLV_N[R.lv]} 설비</span></div>`
       + `<div class="rs-now"><b>${k ? U.esc(coRsN(k, to)) : '과제 없음'}</b>${k ? `<span>${Math.floor(p)} / ${nd} · ${poor ? '자본금이 모자라 멈춤' : left == null ? '담당이 없어 멈춤' : `${left}개월 남음`}</span>` : ''}${coRsBtn({ n: k ? '과제 바꾸기' : '과제 고르기', t: '과제 고르기', ok: pick, run: go('co_rs_pick') }, ro, k ? 'btn sm' : 'btn sm primary')}</div>${k ? `<div class="bar"><i style="width:${U.clamp(Math.round(p / nd * 100), 0, 100)}%"></i></div>` : ''}`
       + `<div class="tt-bar rs-bd"><b>예산</b><span class="tt-sg">${CORS_BN.map((w, i) => coRsBtn({ n: w, t: '연구 예산', ok: CORS.n[i] <= CORS.seat[R.w], run: s => coRsBd(s, coT(s), f, R, i) }, ro, `ap-tab${Z.bd === i ? ' on' : ''}`)).join('')}</span><span>한 달 ${fmtWon(coRsCost(R))}</span></div>`
-      + `<table class="hsa-t rs-t"><tr><th>담당 ${Math.min(T.length, n)} / ${n}명</th><th>직무</th><th>한 달에 쌓는 양</th><th class="hsa-bt">${coRsBtn({ n: '담당 고르기', t: '담당 고르기', ok: n > 0, run: go('co_rs_team') }, ro)}</th></tr>${T.map((x, i) => `<tr${i >= n ? ' class="rs-off"' : ''}><td><button type="button" class="tt-tn" data-pinfo="${x.id}">${U.esc(x.name)}</button></td><td>${U.esc(coRsJobN(s, x))}</td><td>${i >= n ? '쉬는 중' : coRsQ(s, x, k).toFixed(1)}</td><td></td></tr>`).join('') || '<tr><td colspan="4">아직 없음</td></tr>'}</table>`
+      + `<table class="hsa-t rs-t"><tr><th>담당 ${Math.min(T.length, n)} / ${n}명</th><th>직무</th><th>한 달에 쌓는 양</th><th class="hsa-bt">${coRsBtn({ n: '담당 고르기', t: '담당 고르기', ok: n > 0, run: go('co_rs_team') }, ro)}</th></tr>${T.map((x, i) => `<tr${i >= n ? ' class="rs-off"' : ''}><td><button type="button" class="tt-tn" data-pinfo="${x.id}">${U.esc(x.name)}</button></td><td>${U.esc(coRsJobN(s, x))}</td><td>${i >= n ? '쉬는 중' : coRsV(s, x, k).toFixed(1)}</td><td>${i < n && coRsOv(s, x) < 1 ? `<span class="tag neg">${CO_OV_W}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="4">아직 없음</td></tr>'}</table>`
       + `<div class="tt-bar rs-nx"><b>다음 과제</b>${Z.nx.map((z, i) => `<span class="rs-c">${U.esc(coRsN(z, coRsTo(s, f, R, z, i + 1)))}${coRsBtn({ n: '빼기', t: '예약 빼기', ok: true, run: s => { const Q = coRsRW(R); Q.nx.splice(i, 1); coRsCl(s, coT(s), f, R); return ''; } }, ro, 'rs-x')}</span>`).join('') || '<span>없음</span>'}${k ? coRsBtn({ n: '예약하기', t: '다음 과제 예약', ok: q, run: go('co_rs_pick', { q: 1 }) }, ro) : ''}</div></div>`;
   }
   if (!L.length) h += '<div class="empty">연구실이 없다.</div>';
   if (!bc && !ro) h += actRow({ emo: '🔬', t: '연구실 짓기', h: '', ok: true, opts: coRsBuildOpts(s, t, f) });
-  if (D.length) h += `<div class="sec-h">끝낸 연구</div><table class="hsa-t"><tr><th>과제</th><th>단계</th><th>효과</th></tr>${D.map(([k, v]) => `<tr><td><b>${U.esc(CORS_K[k].n)}</b>${A.lv[k] === v ? '' : ' · 같은 사옥 회사의 연구'}</td><td>${v} / ${coRsMx(k)}</td><td>${U.esc(CORS_K[k].e)}</td></tr>`).join('')}</table>`;
+  if (D.length) h += `<div class="sec-h">끝낸 연구</div><table class="hsa-t"><tr><th>과제</th><th>단계</th><th>효과</th></tr>${D.map(([k, v]) => `<tr><td><b>${U.esc(CORS_K[k].n)}</b>${A.lv[k] === v ? '' : ' · 같은 사옥 회사의 연구'}</td><td>${coRsStTx(s, t, f, k, v, ro)}</td><td>${U.esc(CORS_K[k].e)}</td></tr>`).join('')}</table>`;
   return h;
+}
+// v478: 끝낸 연구의 '단계' 칸 — 단계 과제 2 / 3 · 낡는 과제 낡는 달 · 켜고 끄는 과제 단추와 한 달 운영비
+function coRsStTx(s, t, f, k, v, ro) {
+  const K = CORS_K[k], A = t.f[f].rs || {}; if (!K.yr && !K.up) return `${v} / ${coRsMx(k)}`;
+  if (K.yr) { const m = A.mt[k] - ldCal(s), c = A.mt[k]; return m > 0 ? `${Math.floor(c / 12)}년 ${c % 12 + 1}월까지` : '낡음'; }
+  const on = !!(A.on || {})[k]; return `${coRsBtn({ n: '켜기', t: K.n, ok: true, run: s => coRsSw(s, coT(s), f, k, 1) }, ro, `ap-tab${on ? ' on' : ''}`)} ${coRsBtn({ n: '끄기', t: K.n, ok: true, run: s => coRsSw(s, coT(s), f, k, 0) }, ro, `ap-tab${on ? '' : ' on'}`)} 한 달 ${fmtWon(K.up * 1e4)}`;
 }
 // 연구실 방에서 할 일 (company.js coRoomActs)
 function coRsActs(s, t, b, R) {
@@ -150,7 +204,7 @@ E({
   init(s, d) { const o = coRsD(s, d); if (!o || !coRsList(s, o.t, d.f, o.R, d.q).length) d.skip = true; },
   text: () => '',
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), [['n', '과제'], ['to', '단계'], ['e', '효과'], ['nd', '드는 양'], ['left', '지금 담당으로'], ['why', '']], d.q ? '예약하기' : '연구하기'); },
-  ch: (s, d) => { const o = coRsD(s, d); return (o ? coRsList(s, o.t, d.f, o.R, d.q) : []).map(z => ({ t: coRsN(z.k, z.to), ok: () => z.ok, row: { n: [CORS_K[z.k].n, CORS_K[z.k].n], to: [z.to, `${z.to}단계`], e: [CORS_K[z.k].e, CORS_K[z.k].e], nd: [z.nd, z.p > 0 ? `${Math.floor(z.p)} / ${z.nd}` : String(z.nd)], left: [z.left == null ? 999 : z.left, coRsLeftN(z.left)], why: [z.why, z.why] }, f: s => { const q = coRsD(s, d); return q ? (d.q ? coRsAdd : coRsSet)(s, q.t, d.f, q.R, z.k) : ''; } })).concat([{ t: '닫기', no: 1, f: () => '' }]); },
+  ch: (s, d) => { const o = coRsD(s, d); return (o ? coRsList(s, o.t, d.f, o.R, d.q) : []).map(z => ({ t: coRsN(z.k, z.to), ok: () => z.ok, row: { n: [CORS_K[z.k].n, CORS_K[z.k].n], to: [z.to, CORS_K[z.k].yr || CORS_K[z.k].up ? '-' : `${z.to}단계`], e: [CORS_K[z.k].e, CORS_K[z.k].e], nd: [z.nd, z.p > 0 ? `${Math.floor(z.p)} / ${z.nd}` : String(z.nd)], left: [z.left == null ? 999 : z.left, coRsLeftN(z.left)], why: [z.why, z.why] }, f: s => { const q = coRsD(s, d); return q ? (d.q ? coRsAdd : coRsSet)(s, q.t, d.f, q.R, z.k) : ''; } })).concat([{ t: '닫기', no: 1, f: () => '' }]); },
 });
 // 선택 활동 '연구 참여'를 켤 때 앉을 연구실이 여럿이면 고른다
 E({
@@ -173,7 +227,7 @@ E({
   form: (s, d) => { const o = coRsD(s, d), on = coRsT(s, o.t, d.f, o.R).map(x => x.id); return coRsPool(s, o.t, d.f).map(x => ({ k: x.id, type: 'check', on: on.includes(x.id), label: x.name })); },
   tbl(s, d) {
     const o = coRsD(s, d), t = o.t, on = coRsT(s, t, d.f, o.R).map(x => x.id), k = coRsR(o.R).cur, wn = coPicks(s, t).filter(a => a.on).length, wy = coWayHas(t, 'rsch');
-    return { cols: [['n', '이름'], ['j', '직무'], ['q', '한 달에 쌓는 양'], ['at', '맡은 연구실']], rows: coRsPool(s, t, d.f).map(x => { const q = coRsQ(s, x, k), at = coRsWhere(t, d.f, x.id), no = x.id === s.me && (!slotsOn(s, 'c_agency') || !wy && wn >= CO_WAY_MAX); return { k: x.id, on: on.includes(x.id), ok: no ? false : undefined, cells: { n: [x.name, x.name], j: [coRsJobN(s, x), coRsJobN(s, x)], q: [q, q.toFixed(1)], at: [at, no ? (slotsOn(s, 'c_agency') ? `선택 활동 ${CO_WAY_MAX}가지를 이미 하는 중` : '회사 경영을 쉬는 중') : at || '-'] } }; }), sort: ['q', -1], cnt: { n: '고른 담당', u: '명', min: 0, max: coRsCap(o.R) }, hw: { tag: CO_FIELDS[d.f].n, t: `${coRoomName(t, coBld(t, d.f), o.R)}${k ? ` · ${coRsN(k, coRsTo(s, d.f, o.R, k, 0))}` : ''}`, cos: 'mature' } };
+    return { cols: [['n', '이름'], ['j', '직무'], ['q', '한 달에 쌓는 양'], ['w', '본업'], ['at', '맡은 연구실']], rows: coRsPool(s, t, d.f).map(x => { const ov = coRsIf(x.id, () => coRsOv(s, x)), q = coRsQ(s, x, k) * ov, at = coRsWhere(t, d.f, x.id), no = x.id === s.me && (!slotsOn(s, 'c_agency') || !wy && wn >= CO_WAY_MAX); return { k: x.id, on: on.includes(x.id), ok: no ? false : undefined, cells: { n: [x.name, x.name], j: [coRsJobN(s, x), coRsJobN(s, x)], q: [q, q.toFixed(1)], w: [ov, ov < 1 ? CO_OV_W : '-'], at: [at, no ? (slotsOn(s, 'c_agency') ? `선택 활동 ${CO_WAY_MAX}가지를 이미 하는 중` : '회사 경영을 쉬는 중') : at || '-'] } }; }), sort: ['q', -1], cnt: { n: '고른 담당', u: '명', min: 0, max: coRsCap(o.R) }, hw: { tag: CO_FIELDS[d.f].n, t: `${coRoomName(t, coBld(t, d.f), o.R)}${k ? ` · ${coRsN(k, coRsTo(s, d.f, o.R, k, 0))}` : ''}`, cos: 'mature' } };
   },
   submitT: () => '이 사람들로 정하기', cancelT: () => '닫기', cancel: () => '',
   submit(s, d, v) {
@@ -190,7 +244,9 @@ const CORS_SD = [
   ['연구 예산', () => `연구실마다 달마다 쓰는 돈이다. 장비와 프로그램 · 재료와 시험 제작 · 바깥에 맡기는 일에 쓴다. 예산이 클수록 함께 연구할 수 있는 담당이 는다 (${CORS_BN.map((n, i) => i ? `${n} ${CORS.n[i]}명 · ${fmtWon(CORS.w[i] * 1e4)}` : '').filter(Boolean).join(' / ')}). 과제가 없거나 담당이 없거나 자본금이 모자라면 그달은 쉬고 돈도 나가지 않는다`],
   ['연구 속도', '담당이 한 달에 쌓는 양을 모두 더한 만큼 나아간다. 한 사람이 쌓는 양은 원래 하는 일의 특기가 절반, 지능과 성실성이 나머지 절반이고, 높을수록 가파르게 는다. 과제에 맞는 직무면 더 빠르고 아니면 느리다'],
   ['연구 담당', '그 회사의 스태프가 맡는다. 본부장 · CEO · 군 복무로 쉬는 사람은 맡을 수 없다. 한 사람은 한 연구실에만 앉는다. 예산을 줄여 담당이 넘치면 나중에 앉은 사람부터 쉰다. 대표는 선택 활동 \'연구 참여\'로 직접 앉는다'],
-  ['공통 과제', '같은 사옥을 쓰는 회사들은 굿즈 개발을 함께 쓴다. 사옥을 나가면 자기 회사가 끝낸 것만 남는다'],
+  ['담당의 본업', '담당은 하던 일을 계속하고, 맡을 수 있는 양만 3분의 2로 준다 (마케터 · 공연 기획자는 맡는 일, 트레이너는 가르치는 사람, 트레이닝 매니저는 맡는 연습생, 캐스팅 디렉터는 1차에서 보는 지원자, 편집자는 맡는 채널, 사내 프로듀서는 맡는 팀, A&R은 듣고 올리는 곡, 헤드헌터는 맡는 의뢰). 기획 PD가 담당이면 그때 시작하는 작품의 촬영 · 작화 기간이 길어진다. 본업이 업무 과중에 걸리면 연구도 같은 만큼 느려진다. 연구가 쉬는 달에는 본업도 줄지 않는다'],
+  ['공통 과제', '같은 사옥을 쓰는 회사들은 업무 시스템과 굿즈 개발을 함께 쓴다. 사옥을 나가면 자기 회사가 끝낸 것만 남는다'],
+  ['업무 시스템', '사내 전산과 일정 · 자료 관리. 스태프 한 명이 맡을 수 있는 양이 는다. 어느 회사나 연구할 수 있고, 맞는 직무가 따로 없어 누구나 같은 빠르기로 연구한다'],
   ['굿즈 개발', '응원봉 같은 상품의 설계와 제작 기술. 굿즈로 버는 돈이 는다. 맞는 직무는 마케터다'],
 ];
 function coRsSD() { return CORS_SD.map(([n, x]) => [n, typeof x === 'function' ? x() : x]); }

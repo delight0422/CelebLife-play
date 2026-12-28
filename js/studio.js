@@ -32,7 +32,7 @@ function coDistIds(P) { const sk = coPjSk(P); return (sk ? distOf(sk).concat(P.f
 // v349: 극장에 거는 영화 · 극장판 애니 (홍보비를 고른다 · 관객으로 성적)
 function coPjFilm(pj) { return pj.kind === 'film' && !!pj.dist && DIST[pj.dist].ch === 'film'; }
 // v349: 다 만들기까지 걸리는 달 (촬영 준비 · 촬영 · 후반 — 애니는 기획 · 작화 · 후반)
-function coPMonths(P) { const K = coPK(P); return K.prep + coPShoot(P, P.lvl) + K.post; }
+function coPMonths(P, s) { const K = coPK(P); return K.prep + coPShoot(P, P.lvl, s) + K.post; }
 function vChLabel(D) { return `${D.g || TIER_N[D.tier]} ${V_CH_N[D.ch]}`; }
 // 거는 곳 크기별: fee 수수료, pow 상영관·편성 힘(관객·시청률·방영권에 곱한다), promo 홍보 힘(점수에 더한다), margin OTT가 제작비에 얹어 주는 이윤
 const DIST_T = [null, { fee: 0.12, pow: 0.8, promo: 0, margin: 1.05 }, { fee: 0.18, pow: 1, promo: 1, margin: 1.1 }, { fee: 0.25, pow: 1.25, promo: 2, margin: 1.15 }];
@@ -45,7 +45,11 @@ function coVTier(t) { return coTier(t, 'video'); }
 // 계획 P의 분야('video' · 'anime')와 작품 종류 정보. 배우(성우) 섭외 · 제작비 · 거는 곳 단계는 두 분야가 같이 쓴다
 function coPF(P) { return P.f || 'video'; }
 function coPK(P) { return (P.f === 'anime' ? A_KIND : V_KIND)[P.kind]; }
-function coPShoot(P, l) { const V = coPK(P); return Math.max(1, V.shoot + (P.f !== 'anime' && P.kind === 'film' && l >= 2 ? 1 : 0) + (P.tmd || 0)); } // v397: tmd 기획할 때의 제작 방침 (짧게 −1 · 길게 +1달)
+//   v478: 한 달이 안 되는 몫은 작품마다 다르게 올리거나 내린다 (제목으로 정해 같은 작품은 늘 같다 — 네 달짜리를 8% 줄이면 셋 중 하나쯤이 세 달)
+function coPShoot(P, l, s) { const V = coPK(P), n = V.shoot + (P.f !== 'anime' && P.kind === 'film' && l >= 2 ? 1 : 0) + (P.tmd || 0); return Math.max(1, s ? Math.floor(n * coRsPd(s, P) + (P.title ? hashN(P.title) % 100 / 100 : 0.5) + 1e-9) : n); }
+// v478: 맡은 기획 팀의 사람 수 ÷ 유효 인원 — 기획 PD가 연구 담당이면 촬영 · 작화가 길어지고, 업무 시스템이 있으면 짧아진다 (시작할 때 굳힌다)
+function coRsPd(s, P) { const L = coOn(s) ? coPdL(s, P) : []; return L.length ? L.length / coRsE(s, coPF(P), L) : 1; }
+// // v397: tmd 기획할 때의 제작 방침 (짧게 −1 · 길게 +1달)
 // 영상 · 애니 제작사는 기획 PD가 따로다 (회사마다 직원, v161). f = 그 작품을 만드는 회사
 //   v384: 기획 팀 (기획 PD 사무실) 하나가 작품 하나를 맡는다 (사용자 2026-12-17 '기획팀은 팀 개수에 따라 동시에 기획할 수 있는 작품을 늘리는 식으로') — 회사 크기마다 1 · 2 · 3편이던 한도 (CO_V_CAP)를 없앴다
 //     계획 P.pt · 작품 pj.pt = 맡은 팀의 사무실. 그 작품의 후보 · 보는 눈은 그 팀 PD들만. 적힌 팀이 없거나 사무실이 없어진 작품은 쉬는 앞 팀부터 맡은 것으로 본다
@@ -496,7 +500,7 @@ E({
     : `「${P.title}」에 제작비를 얼마나 쓸까? 세트·장소·의상, 촬영 장비와 스태프, CG·음악·편집에 쓰는 돈이다. 많이 쓸수록 볼거리가 좋아지지만, 본전을 찾으려면 더 많이 벌어야 한다.\n\n시작할 때 낼 돈: 각본료·연출료·출연료 ${fmtWon(coVUpfront(P))} · 자본금 ${fmtWon(coM(t, coPF(P)))}`; },
   ch: (s, d) => {
     const t = coT(s), P = d.P, V = coPK(P), ani = P.f === 'anime', C = [], pb = pvV(pvPjH(s, P), 'b'), mx = coTier(t, coPF(P)), bl = pb ? (pb === 'lo' ? 0 : pb === 'hi' ? mx : Math.ceil(mx / 2)) : -1; // v397: 제작비 방침
-    for (let l = 0; l <= coTier(t, coPF(P)); l++) { const m = V.prep + coPShoot(P, l); C.push({ t: `${(ani ? A_BUD_N : V_BUD_N)[l]} · 제작비 ${fmtWon(V.bud[l])}`, h: `${ani ? '기획·작화' : '준비·촬영'} ${m}개월 동안 달마다 ${fmtWon(Math.round(V.bud[l] / m / 1e4) * 1e4)}${bl === l ? ' · 올해 방침' : ''}`, f: s => { Object.assign(P, { lvl: l, bud: V.bud[l] }); coNext(s, d, 'co_vbud', 'co_vdist', { P }); return ''; } }); }
+    for (let l = 0; l <= coTier(t, coPF(P)); l++) { const m = V.prep + coPShoot(P, l, s); C.push({ t: `${(ani ? A_BUD_N : V_BUD_N)[l]} · 제작비 ${fmtWon(V.bud[l])}`, h: `${ani ? '기획·작화' : '준비·촬영'} ${m}개월 동안 달마다 ${fmtWon(Math.round(V.bud[l] / m / 1e4) * 1e4)}${bl === l ? ' · 올해 방침' : ''}`, f: s => { Object.assign(P, { lvl: l, bud: V.bud[l] }); coNext(s, d, 'co_vbud', 'co_vdist', { P }); return ''; } }); }
     return C.concat(coBackCh(d), [{ t: '그만둔다', no: 1, f: () => '작품 기획을 접었다.' }]);
   },
 });
@@ -534,10 +538,10 @@ E({
   cond: s => coOn(s),
   init(s, d) { coSnapIn(d); if (!d.ids) d.ids = coDistIds(d.P); },
   // v349: 공개할 달 · 미룬 달. 자리가 있는 작품 (웹 빼고)은 곳마다 한 해에 거는 수가 정해져 있다
-  text: (s, d) => { const P = d.P, K = coPK(P), sk = coPjSk(P), a = s.t + coPMonths(P) + (P.waitN || 0), all = d.ids.every(id => (P.dno || []).includes(id)); return `${josa(`「${P.title}」`, "을를")} 어디에 걸까? 다 만들면 ${coYmS(s, a)}에 공개된다${P.waitN ? ` (다 만든 뒤 ${P.waitN}개월 기다렸다가)` : ''}. 큰 곳일수록 많이 보여 주고 홍보도 세게 하지만, 수수료가 높고 작은 작품은 거절하기도 한다.${sk ? ` ${V_CH_N[K.ch]}마다 한 해에 거는 ${K.n} 수가 정해져 있다.` : ''}${P.f !== 'anime' && P.kind === 'film' ? ' OTT 플랫폼에 걸면 극장 없이 공개한다.' : ''}${d.no ? `\n\n${d.no}` : ''}${all ? `\n\n받아 줄 곳이 없다. 뒤로 가서 제작비를 늘리거나 기획을 접는다.` : ''}`; },
+  text: (s, d) => { const P = d.P, K = coPK(P), sk = coPjSk(P), a = s.t + coPMonths(P, s) + (P.waitN || 0), all = d.ids.every(id => (P.dno || []).includes(id)); return `${josa(`「${P.title}」`, "을를")} 어디에 걸까? 다 만들면 ${coYmS(s, a)}에 공개된다${P.waitN ? ` (다 만든 뒤 ${P.waitN}개월 기다렸다가)` : ''}. 큰 곳일수록 많이 보여 주고 홍보도 세게 하지만, 수수료가 높고 작은 작품은 거절하기도 한다.${sk ? ` ${V_CH_N[K.ch]}마다 한 해에 거는 ${K.n} 수가 정해져 있다.` : ''}${P.f !== 'anime' && P.kind === 'film' ? ' OTT 플랫폼에 걸면 극장 없이 공개한다.' : ''}${d.no ? `\n\n${d.no}` : ''}${all ? `\n\n받아 줄 곳이 없다. 뒤로 가서 제작비를 늘리거나 기획을 접는다.` : ''}`; },
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), CO_DIST_COLS, '이곳에 건다'); },
   ch: (s, d) => {
-    const t = coT(s), P = d.P, a = s.t + coPMonths(P) + (P.waitN || 0), re = s => { fireEvent(s, 'co_vdist', { P, ids: d.ids, P0: d.P0 }); return ''; };
+    const t = coT(s), P = d.P, a = s.t + coPMonths(P, s) + (P.waitN || 0), re = s => { fireEvent(s, 'co_vdist', { P, ids: d.ids, P0: d.P0 }); return ''; };
     const R = d.ids.map(id => coDistRow(s, t, P, DIST[id], a, null, (P.dno || []).includes(id) ? '거절했다' : ''));
     const C = R.map(r => ({ t: `${r.D.n} (${r.kind})`, row: r.row, ok: () => r.ok, h: r.h, f: s => {
       const D = r.D;
@@ -574,7 +578,7 @@ function coVStart(s, t, P) {
   const where = `${V.n} 「${P.title}」`;
   for (const id of [P.writer, P.dir, ...coVCast(P).map(c => c.id)]) { const x = id && id !== 'me' && s.people[id]; if (x) meetAt(s, x, where, 'agency'); }
   coMarkDeb(s, P);
-  const shoot = coPShoot(P, P.lvl), pq = pvPjGo(s, P); if (pq) P.pq = pq; // v397: 시간 · 노하우만큼 완성도 (시작할 때 굳힌다)
+  const shoot = coPShoot(P, P.lvl, s), pq = pvPjGo(s, P); if (pq) P.pq = pq; // v397: 시간 · 노하우만큼 완성도 (시작할 때 굳힌다)
   const pj = Object.assign({}, P, { id: 'v' + U.uid(), stage: 'prep', left: V.prep, shootN: shoot, paidB: 0, perM: Math.ceil(P.bud / (V.prep + shoot) / 1e4) * 1e4, up, t0: s.t });
   (t.vw = t.vw || []).push(pj);
   if (typeof coTdWork === 'function') coTdWork(s, t, 'video', P); // v358: 내 경영 성향 기록 (규모 · 유행 장르 · 원작 · 무명 주연)
@@ -1173,7 +1177,7 @@ function coAStart(s, t, P) {
   const where = `${A.n} 「${P.title}」`;
   for (const id of [P.writer, P.dir, P.key, ...coVCast(P).filter(c => c.role === 'lead').map(c => c.id)]) { const x = id && id !== 'me' && s.people[id]; if (x) meetAt(s, x, where, 'agency'); }
   coMarkDeb(s, P);
-  const shoot = coPShoot(P, P.lvl), pq = pvPjGo(s, P); if (pq) P.pq = pq; // v397
+  const shoot = coPShoot(P, P.lvl, s), pq = pvPjGo(s, P); if (pq) P.pq = pq; // v397
   const pj = Object.assign({}, P, { id: 'a' + U.uid(), stage: 'prep', left: A.prep, shootN: shoot, paidB: 0, perM: Math.ceil(P.bud / (A.prep + shoot) / 1e4) * 1e4, up, t0: s.t });
   (t.aw = t.aw || []).push(pj);
   if (typeof coTdWork === 'function') coTdWork(s, t, 'anime', P); // v358

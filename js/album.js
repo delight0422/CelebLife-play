@@ -202,13 +202,14 @@ function albScreen(s, x, demos, judge) {
 //   남긴 곡은 쓰는 쪽 (company.js coStkRun)이 어울리는 그룹의 곡 창고에 나눈다: 그룹마다 12곡 · 12달, 미배정 5곡 · 6달
 //   지명 의뢰 · 송캠프 · 사내 제작 · 멤버 자작곡 · 내 곡 (그룹을 먼저 정하는 곳)은 팀장이 바로 듣는다: 그 그룹 창고 곡의 가운데 값 이상이면 통과 (빈 창고면 STK_BAR — 회사 크기 차례)
 const STK_HEAR = 10, STK_UP = 5, STK_CAP = 12, STK_UN = 5, STK_AGE = 12, STK_UN_AGE = 6, STK_BAR = [30, 35, 40, 45], STK_HOLD = 6; // STK_HOLD: 미뤄 둔 회의가 창고 곡을 붙잡는 달 수
+function stkUpN(w) { return Math.max(1, Math.round(STK_UP * w)); } // v478: 담당자 한 사람이 올리는 곡 (w 맡는 양 — cors.js coRsE)
 function stkYield(n) { return n <= 0 ? 0 : n === 1 ? 1 : Math.round((n - 1) * STK_UP / 2); }
 // v382: 한 달 일을 네 걸음으로 나눴다 — 듣기 (stkHear) → 담당자 고르기 (stkPick) → 팀장 거르기 (stkCut) → 가수에게 나누기 (stkRun). 내 회사 (company.js coStkRun)와 세계 회사 (walbum.js waStkRun)가 같은 함수를 쓴다
 //   x: { tier, rep, taken 피할 제목, co 회사 이름, mk(u) 새 곡 하나 (없으면 albSong), old(u) 다른 회사가 돌려보낸 곡 하나 } · u: 이 담당자가 이미 들은 작곡가 번호
 const STK_OLD = { n: 2, p: 0.75 }; // 열 곡 가운데 많아야 두 곡은 다시 낸 곡 (자리마다 이 확률로 찾아본다)
-function stkHear(s, x) {
+function stkHear(s, x, w) {
   const u = [], L = [], N = [], mk = x.mk || (v => albSong(s, x, 'open', v));
-  for (let i = 0; i < STK_HEAR; i++) {
+  for (let i = 0, n = w == null ? STK_HEAR : Math.max(1, Math.round(STK_HEAR * w)); i < n; i++) {
     let y = i < STK_OLD.n && x.old && U.chance(STK_OLD.p) ? x.old(u) : null;
     if (y) u.push(y.cid); else { y = mk(u); if (y) N.push(y); }
     if (y) L.push(y);
@@ -217,21 +218,22 @@ function stkHear(s, x) {
   return L;
 }
 // 담당자 한 사람이 자기 귀로 듣고 다섯 곡을 올린다 → [올린 곡, 떨어뜨린 곡]
-function stkPick(L, p) { const sd = albEarOf(p), V = L.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v).map(z => z.d); for (const d of V.slice(0, STK_UP)) d.up = p.id; return [V.slice(0, STK_UP), V.slice(STK_UP)]; }
+function stkPick(L, p, w) { const n = w == null ? STK_UP : stkUpN(w), sd = albEarOf(p), V = L.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v).map(z => z.d); for (const d of V.slice(0, n)) d.up = p.id; return [V.slice(0, n), V.slice(n)]; }
 // 팀장이 올라온 곡의 절반을 남긴다 (혼자면 한 곡) → [남긴 곡 (d.v 팀장이 매긴 값), 떨어뜨린 곡]
-function stkCut(up, lead, solo) {
-  const n = !up.length ? 0 : solo ? 1 : Math.max(1, Math.round(up.length / 2)), sd = albEarOf(lead), V = up.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v);
+//   keep: 남길 곡 수를 정해 줄 때 (v478 — company.js coStkRun)
+function stkCut(up, lead, solo, keep) {
+  const n = !up.length ? 0 : Math.min(up.length, keep != null ? keep : solo ? 1 : Math.max(1, Math.round(up.length / 2))), sd = albEarOf(lead), V = up.map(d => ({ d, v: d.q + U.normal(0, sd) })).sort((a, b) => b.v - a.v);
   return [V.slice(0, n).map(z => { z.d.v = Math.round(z.v * 10) / 10; return z.d; }), V.slice(n).map(z => z.d)];
 }
 // 한 달 몫: lead 팀장 (귀만 쓰는 사람 — coSeeUp · warEar), mem 팀원들 → { kept 남긴 곡 (d.up 올린 사람), heard 들은 곡 수, up 올라온 곡 수, out 떨어진 곡 [곡, 까닭 (u 담당자 · l 팀장), 떨어뜨린 사람] }
 //   v383: hold — 이달 고르는 창을 띄울 사람 (A&R 직원인 플레이어의 귀. lead거나 mem 가운데 하나): 그 사람이 고를 곡에서 멈춘다 → { L 고를 곡 (담당자는 들은 곡 · 팀장은 올라온 곡), up 다른 담당자가 올린 곡, out, heard }. 나머지는 musicstaff.js anrPkEnd가 마친다
 function stkCollect(s, x, lead, mem, hold) {
   const xm = x.mk ? x : Object.assign({}, x, { cs: TRENDS.slice(), cl: TRENDS, noMake: true }), up = [], out = [];
-  let heard = 0, L0 = null;
-  if (!mem.length) { const L = stkHear(s, xm); heard = L.length; for (const d of L) { d.up = lead.id; up.push(d); } }
-  else for (const p of mem) { const L = stkHear(s, xm); heard += L.length; if (p === hold) { L0 = L; continue; } const [a, b] = stkPick(L, p); up.push(...a); for (const d of b) out.push([d, 'u', p]); }
+  let heard = 0, L0 = null; const wk = x.wk || (() => 1);
+  if (!mem.length) { const L = stkHear(s, xm, wk(lead)); heard = L.length; for (const d of L) { d.up = lead.id; up.push(d); } }
+  else for (const p of mem) { const L = stkHear(s, xm, wk(p)); heard += L.length; if (p === hold) { L0 = L; continue; } const [a, b] = stkPick(L, p, wk(p)); up.push(...a); for (const d of b) out.push([d, 'u', p]); }
   if (hold) return L0 ? { L: L0, up, out, heard } : { L: up, up: [], out, heard };
-  const [kept, cut] = stkCut(up, lead, !mem.length);
+  const [kept, cut] = stkCut(up, lead, !mem.length, x.keep);
   for (const d of cut) out.push([d, 'l', lead]);
   return { kept, heard, up: up.length, out };
 }

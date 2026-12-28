@@ -89,8 +89,8 @@ function pdSongW(s, n, a, c, pd) { const r = pd.id === 'me' ? null : s.w.P[pd.id
 
 // ───── 내 회사 (그룹의 g.prod — company.js) ─────
 function pdCoG(t, P) { return t.groups.filter(g => g.prod === P.id); }
-function pdCoOv(t, P) { return coOverload(pdCoG(t, P).length, PDX.n); }
-function pdCo(s, t, g) { const P = coGProd(s, g); if (!P) return null; const ov = pdCoOv(t, P); return { id: P.id, nm: P.name, co: lv(P, 'compose'), sc: lv(P, 'scout'), n: pdCoG(t, P).length, ov, sd: albEarOf(P), v: pdV(lv(P, 'compose'), lv(P, 'scout'), ov) }; }
+function pdCoOv(s, t, P) { const n = pdCoG(t, P).length; return coOverload(coLoad(n, n / coRsW(s, P)), PDX.n); } // v478
+function pdCo(s, t, g) { const P = coGProd(s, g); if (!P) return null; const ov = pdCoOv(s, t, P); return { id: P.id, nm: P.name, co: lv(P, 'compose'), sc: lv(P, 'scout'), n: pdCoG(t, P).length, ov, sd: albEarOf(P), v: pdV(lv(P, 'compose'), lv(P, 'scout'), ov) }; }
 // 대표가 곡을 확정하는 앨범인가 (본부를 맡겼거나 CEO가 있거나 복무 중이면 아니다 — cbplan.js cpAuto)
 function pdAsk(s, t, g) { const f = coGF(g); return !!PDX.on && !cpAuto(s, t, f, dvOfK(t, f, g.id)); }
 // 회의 창에 채워 둔 전담 프로듀서의 안 (후보가 그대로일 때만)
