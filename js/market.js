@@ -444,8 +444,9 @@ function mktVPlan(s, mk, k, busy, sbusy, N, at, UK, cn0) {
   //   v350: 영화는 처음부터 OTT에 거는지 (작품 번호로 정한 난수 — 게임 난수의 차례를 밀지 않게)
   if (k === 'film' && npcSeeded(s.w.id + ':ot:' + v.id, () => U.chance(MKV.otFilm))) v.ot = 1;
   const air = mktVAir(v);
-  const kn = ck ? pvKnow(s.w.C[ck], v.g) : 0; if (ck) pvKnowUp(s.w.C[ck], v.g); if (pw.d) v.pmo = K.m + pw.d; if (pw.d + kn) v.pq = pw.d + kn; if (pw.nw) v.odd = 1;
-  const mo = v.pmo || K.m, bz = K.bz + (an ? 0 : pw.d); // 애니는 그리는 달만 (성우가 묶이는 달은 그대로)
+  const kn = (ck ? pvKnow(s.w.C[ck], v.g) : 0) + wcoRsM(s, ck, an ? 'cc' : 'cg') /* v483: CG */; if (ck) pvKnowUp(s.w.C[ck], v.g); if (pw.d) v.pmo = K.m + pw.d; if (pw.d + kn) v.pq = pw.d + kn;
+  const rm = wcoRsM(s, ck, an ? 'dr' : 'cm') * wcoRsPd(s, ck), cut = rm !== 1 ? K.m + pw.d - Math.max(1, Math.floor((K.m + pw.d) * rm + hashN(s.w.id + v.id) % 100 / 100 + 1e-9)) : 0; if (cut) v.pmo = K.m + pw.d - cut; /* v483: 촬영 장비 · 작화 도구 */ if (pw.nw) v.odd = 1;
+  const mo = v.pmo || K.m, bz = K.bz + (an ? 0 : pw.d - cut); // 애니는 그리는 달만 (성우가 묶이는 달은 그대로)
   v.at = at != null ? at : s.t + mo + air;
   if (cn) v.cn = cn;
   //   촬영이 끝나는 달: 기획한 달 + bz (처음 채울 때는 공개하는 달에서 거꾸로 — 이미 촬영이 끝난 작품의 출연진은 묶이지 않는다)
@@ -1508,7 +1509,7 @@ function mktBLuck(s, id) { const R = mktBRnd(s, id, 'l'), u = Math.max(1e-9, R()
 function mktBMk(r) { return r && (r.m === 'jp' || r.m === 'us') ? r.m : 'kr'; }
 function mktBP(s, r) { const P = { sk: {}, tal: r.tl ? wTalR(s, r) : {} }; for (const k in r.sk || {}) P.sk[k] = { lv: r.sk[k][0] }; for (const k of TALENT_IDS) if (P.tal[k] == null) P.tal[k] = 45; return P; }
 // 소속사 버튜버의 방송 매력 (vidol.js viMakeNpc와 같은 식). 3D는 목표를 셀 때 한 번만 (예전에는 선배의 매력에도 넣고 viMateMonth가 또 더했다)
-function mktBAp(s, r, ag) { const C = VI_CORP, k = ag.tier || 1; return vrSk(r) * 0.8 + C.edit + VI_AV[k] * C.av + k * C.tier + ((r.tl ? wTalR(s, r).star : 45) - 50) * 0.3 + mktBLuck(s, r.id); }
+function mktBAp(s, r, ag) { const C = VI_CORP, k = ag.tier || 1; return vrSk(r) * 0.8 + C.edit + VI_AV[k] * C.av + k * C.tier + ((r.tl ? wTalR(s, r).star : 45) - 50) * 0.3 + mktBLuck(s, r.id) + wcoRsA(s, 'ag:' + ag.id, 'av') /* v483: 아바타 기술 */; }
 function mktBVrTg(s, r, ag, sb) { return viTarget(mktBAp(s, r, ag) + (sb >= VI_3D[ag.tier || 1] ? VI_CORP.d3 : 0), ag.mkt === 'jp'); }
 // 개인 크리에이터의 매력 (video.js ytAppeal과 같은 눈금 — 분야 특기 · 편집 · 끈기 · 스타성, 버튜버는 Live2D 아바타, MCN이 돕는 몫)
 function mktBCrAp(s, r) {
@@ -1532,7 +1533,7 @@ function mktBEnsureSb(s, r) {
   return r.sb || 0;
 }
 // 막 데뷔한 소속사 버튜버의 첫 구독자 (vidol.js viDebut의 동기와 같게 — 회사 크기 × 2,500)
-function mktBNewSb(s, r, ag) { const R = mktBRnd(s, r.id, 'd' + (r.vy || 0)); return Math.round((ag.tier || 1) * 2500 * (0.7 + 0.6 * R())); }
+function mktBNewSb(s, r, ag) { const R = mktBRnd(s, r.id, 'd' + (r.vy || 0)); return Math.round((ag.tier || 1) * 2500 * (0.7 + 0.6 * R()) * Math.pow(10, wcoRsA(s, 'ag:' + ag.id, 'av') / 16) /* v483: 아바타 기술 (company.js coVDebut과 같게) */); }
 // 구독자 읽기 (한 곳): 나 → 진짜 사람 (버츄얼 아이돌 · 내 회사 버튜버 · 크리에이터) → 세계 기록
 function mktBSubs(s, id) {
   if (id === s.me) { const v = s.tracks.vidol, y = s.tracks.youtube; return v && v.st === 'active' ? v.subs || 0 : y && y.st === 'active' ? y.subs || 0 : 0; }
@@ -1640,7 +1641,7 @@ function mktBYear(s, y) {
     mktBCrTrain(s, r, x);
     if (r.sb == null) mktBEnsureSb(s, r);
     //   v397 (policy.js) · v405: 편집 몫만큼 목표가 높다 (edteam.js edTg). 플레이어가 편집을 맡은 달 (r.edm)은 이미 달마다 자랐다
-    const pm = Math.min(12, r.edm || 0), [gm, sh, ed] = pvYearCr(r, pm), b0 = r.sb; delete r.edm; r.sb = mktBStep(s, id, b0, edTg(r, mktBCrTg(s, r), ed), a, vt, y, gm); if (pm) { r.sb = Math.round(b0 + (r.sb - b0) * (12 - pm) / 12); edJump(s, id, b0, r.sb); }
+    const pm = Math.min(12, r.edm || 0), [gm, sh, ed] = pvYearCr(r, pm), b0 = r.sb; delete r.edm; r.sb = mktBStep(s, id, b0, edTg(r, mktBCrTg(s, r), ed), a, vt, y, gm * (r.yc[4] ? wcoRsM(s, 'ag:' + r.yc[4], 'br') : 1) /* v483: 방송 장비 */); if (pm) { r.sb = Math.round(b0 + (r.sb - b0) * (12 - pm) / 12); edJump(s, id, b0, r.sb); }
     if (x && x.yt && !x.yt.gone) { x.yt.subs = r.sb; x.yt.peak = Math.max(x.yt.peak || 0, r.sb); }
     pvPairYear(s, r, sh, R); // v397: 합방 기획 — 같은 MCN의 실제 한 사람과
     mktBMcnMove(s, r, R);

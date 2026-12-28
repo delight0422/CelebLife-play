@@ -393,8 +393,8 @@ function ldScout(s, k, g, top, tk) {
 // 팀이 이미 넘치지 않는가 (한 명 더 와도 필요보다 한 명 많은 것까지 — worldco.js wcoStLoose가 그대로 둔다). A&R은 정원이 있어 빈자리가 있거나, 그 사람보다 sc.gap 넘게 못 듣는 담당자가 자리를 내줄 때 (그 담당자 번호)
 function ldRoom(s, k, g0, id) {
   const c = s.w.C[k], sl = wcoSlot(k), g = ldB(g0);
-  if (g === 'mk') return wcoMkN(s, k, wcoTeam(s, c, 'mk')) <= Math.max(1, Math.ceil(wcoMkItems(s, k) / CO_OV_THR.mkt));
-  if (g === 'hh') return wcoTeam(s, c, 'hh').length <= Math.max(1, Math.ceil(wcoCsLoad(s, k) / CO_CAST.cap));
+  if (g === 'mk') return wcoMkN(s, k, wcoTeam(s, c, 'mk')) <= Math.max(1, Math.ceil(wcoMkItems(s, k) / (CO_OV_THR.mkt * wcoRsWk(s, k)) - 1e-9)); // v483
+  if (g === 'hh') return wcoTeam(s, c, 'hh').length <= Math.max(1, Math.ceil(wcoCsLoad(s, k) / (CO_CAST.cap * wcoRsWk(s, k)) - 1e-9));
   if (g === 'hf') return sfHn(s, k) <= sfNeed(s, k, sl); // v406
   if (g === 'tr') return cuIsM(s.w.P[id]) ? cuWIds(s, k).length <= cuWNeed(s, k) : wcoTrRoom(s, sl.o, s.w.P[id].tk);
   if (warIds(s, k).length + (warMe(s, k) ? 1 : 0) < (WAR.n[sl.t] || 0)) return true;

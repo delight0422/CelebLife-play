@@ -37,7 +37,7 @@ function sfDirOk(s) { return !!sfMyF(s) && !coCeo(coT(s), 'sf') && !s.army && !s
 function sfIs(s, k) { if (k === SFK) return !!sfMyF(s); const sl = k && s.w.C[k] && wcoSlot(k); return !!sl && sl.kd === 'sf' && !sl.o.off && !wcoMine(s, k); }
 function sfCos(s) { return Object.keys(s.w.C).filter(k => sfIs(s, k)); }
 function sfQs(s, k) { return s.w.shf ? s.w.shf.q.filter(q => q.f === k) : []; }
-function sfNeed(s, k, sl) { return Math.max(SF.min[sl.t], Math.ceil(sfQs(s, k).length / SF.cap)); }
+function sfNeed(s, k, sl) { return Math.max(SF.min[sl.t], Math.ceil(sfQs(s, k).length / (SF.cap * wcoRsWk(s, k)) - 1e-9)); } // v483
 // v407: 헤드헌터 수 (플레이어도 일손)
 function sfHn(s, k) { return wcoTeam(s, s.w.C[k], 'hf').length + (wcoMeHf(s, k) ? 1 : 0); }
 // 헤드헌터 팀의 힘 (마케팅 팀 wcoMkLv와 같은 식: 팀장 80% + 팀원 10%씩. 플레이어가 팀장이면 그 몫은 플레이어의 스카우트)
@@ -74,11 +74,11 @@ function sfPay(b, tk, f, v, t) { return b === 'ceo' ? ceoPay(t, v, f) : coStaffS
 function sfCan(s, k) { const sl = wcoSlot(k), c = s.w.C[k]; return sfOn(s) && !!c && !!sl && sl.kd !== 'sf' && (sl.mk || 'kr') === 'kr' && wcoMoneyOK(sl) && c.m != null && !wcoMine(s, k) && wcoStFw(s, k, c, sl) != null; }
 function sfQOf(s, k, g, tk, top) { return s.w.shf ? s.w.shf.q.find(q => q.k === k && q.g === g && !q.top === !top && (q.tk || '') === (tk || '')) || null : null; } // 팀장 자리와 그 팀 팀원은 g가 같다 — top으로 가른다
 // 어느 서치펌에: 평판 · 크기 · 특색. 일손이 다 찬 곳은 빼고
-function sfRoom(s, f) { if (f === SFK) return sfMyRoom(s); return s.w.C[f].m != null && sfQs(s, f).length < SF.cap * Math.max(1, sfHn(s, f)); }
+function sfRoom(s, f) { if (f === SFK) return sfMyRoom(s); return s.w.C[f].m != null && sfQs(s, f).length < Math.floor(SF.cap * wcoRsE(s, f, Math.max(1, sfHn(s, f)), wcoTeam(s, s.w.C[f], 'hf')) + 1e-9); } // v483
 //   ck: 의뢰하는 세계 회사 (줄 때만 내 서치펌도 후보 — 내 회사의 의뢰와 접촉은 내 서치펌이 맡지 않는다)
 function sfPick(s, sl, b, top, ck) {
   const L = sfCos(s).filter(f => sfRoom(s, f)); if (ck && sfMyF(s) && sfMyRoom(s)) L.push(SFK); if (!L.length) return null;
-  return U.wpick(L, f => { if (f === SFK) return sfMyW(s, sl, b, top, ck); const o = wcoSlot(f), r = s.w.C[f].r / 100, D = s.w.C[f].sfd; return (0.5 + 1.2 * r * r) * SF.size[o.t][sl.t] * sfConM(o.o.con, b, top, sl) * (D ? hfDirM(D, b, top, sl.kd) : 1); }); // v407: sfd 본부장인 플레이어가 정한 방침
+  return U.wpick(L, f => { if (f === SFK) return sfMyW(s, sl, b, top, ck); const o = wcoSlot(f), r = s.w.C[f].r / 100, D = s.w.C[f].sfd; return (0.5 + 1.2 * r * r) * SF.size[o.t][sl.t] * sfConM(o.o.con, b, top, sl) * (D ? hfDirM(D, b, top, sl.kd) : 1) * (b === 'ceo' || b === 'hd' ? coRsSf(s, f, 'ex') : 1); /* v483: 임원 인재 풀 */ }); // v407: sfd 본부장인 플레이어가 정한 방침
 }
 // 담당: 대표 · 본부장 의뢰는 본부장이나 팀장이, 그 밖에는 가장 적게 맡은 사람이. 헤드헌터가 없으면 대표가 직접
 function sfH(s, f, b) {

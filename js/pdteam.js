@@ -25,7 +25,7 @@ function pdMe(s, k) { const t = s.tracks && s.tracks.producer; return t && t.st 
 // 필요한 사람 수: 가수 두 팀에 한 명, 크기마다 한도
 function pdWNeed(s, k) {
   const sl = pdOn(s) && k.startsWith('ag:') && !wcoMine(s, k) ? wcoSlot(k) : null; if (!warOn(sl) || sl.o.off || !PDX.cap[sl.t]) return 0;
-  return Math.min(PDX.cap[sl.t], Math.ceil(ldGrps(s, k).length / PDX.n));
+  return Math.min(PDX.cap[sl.t], Math.ceil(ldGrps(s, k).length / (PDX.n * wcoRsWk(s, k, 'cp')) - 1e-9)); // v483: 업무 시스템 · 작곡 도구
 }
 // 데려온다 (worldco.js wcoStMonth · 처음 한 번): 일 없는 사람 · 프로듀서 명단에서 그 크기의 회사가 바라는 실력에 가까운 사람 (curri.js cuWHire와 같은 꼴)
 function pdWHire(s, k, y, P, ms) {
@@ -47,7 +47,7 @@ function pdGFans(s, g) { if (g.o) return npcFans(g.o); const X = cpMeX(s, g.id);
 function pdFix(s, k) {
   const c = s.w.C[k]; if (!pdOn(s) || !warOn(wcoSlot(k))) { delete c.pg; return; }
   const I = pdWIds(s, k), t = pdMe(s, k); if (!I.length && !t) { delete c.pg; return; }
-  const G = ldGrps(s, k), old = c.pg || {}, H = {}, N = {}, cap = id => id === 'me' ? pdCap(s, t) : PDX.n, A = I.concat(t ? 'me' : []), sk = id => id === 'me' ? lv(me(s), 'compose') : wcoLv(s, id, 'compose');
+  const G = ldGrps(s, k), old = c.pg || {}, H = {}, N = {}, A = I.concat(t ? 'me' : []), sk = id => id === 'me' ? lv(me(s), 'compose') : wcoLv(s, id, 'compose'), QI = wcoRsSort(c, I, sk), CP = wcoRsCap(PDX.n, I.length, wcoRsE(s, k, I.length, I, 'cp')), cap = id => id === 'me' ? pdCap(s, t) : CP(QI.indexOf(id)); // v483
   for (const id of A) N[id] = 0;
   for (const g of G) { const p = old[g.id]; if (p && N[p] != null && N[p] < cap(p)) { H[g.id] = p; N[p]++; } }
   const F = {}, rest = G.filter(g => !H[g.id]); if (rest.length) for (const g of G) F[g.id] = pdGFans(s, g);
@@ -72,7 +72,7 @@ function pdV(co, sc, ov) { return (co * PDX.w[0] + sc * PDX.w[1]) * ov; }
 function pdW(s, k, key) {
   const c = pdOn(s) && k && s.w.C[k], id = c && c.pg && c.pg[key]; if (!id) return null;
   if (id === 'me' ? !pdMe(s, k) : !wcoAlive(s, id)) return null;
-  const n = Object.values(c.pg).filter(x => x === id).length, ov = coOverload(n, PDX.n), me_ = id === 'me', p = me_ ? me(s) : null, co = me_ ? lv(p, 'compose') : wcoLv(s, id, 'compose'), sc = me_ ? lv(p, 'scout') : wcoLv(s, id, 'scout');
+  const n = Object.values(c.pg).filter(x => x === id).length, ov = coOverload(n, id === 'me' ? PDX.n : Math.max(PDX.n, Math.ceil(PDX.n * wcoRsWk(s, k, 'cp') - 1e-9))) /* v483 */, me_ = id === 'me', p = me_ ? me(s) : null, co = me_ ? lv(p, 'compose') : wcoLv(s, id, 'compose'), sc = me_ ? lv(p, 'scout') : wcoLv(s, id, 'scout');
   return { id, nm: me_ ? actName(s, 'producer') : ldName(s, id), co, sc, n, ov, sd: (30 - 25 * U.clamp(sc * EAR_W + co * (1 - EAR_W), 0, 100) / 100) * 0.45, v: pdV(co, sc, ov) };
 }
 // 반기 안 (cbplan.js cpUnit)의 가수 X의 전담

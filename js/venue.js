@@ -138,7 +138,8 @@ function vnWMonth(s) {
     for (const n of s.npc.L) {
       const W = VN_W[n.f]; if (!W || n.ph === 'rest' || !(n.disc && n.disc.length) || !(n.fans >= W[1]) || (mt + idSeed(n.id)) % W[2]) continue;
       const P = 0.6 + (n.pop || 0) / 100 * 0.8, T = W[0] === 'cc' ? CC_VENUE : SOLO_VENUE, k = W[0] === 'cc' ? CC_SHOWS : 1;
-      const dm = n.f === 'idolg' ? n.fans * 0.05 : n.f === 'band' ? n.fans * bandLiveRate(n.fans) * P : n.fans * SOLO_LIVE_RATE * P;
+      let dm = n.f === 'idolg' ? n.fans * 0.05 : n.f === 'band' ? n.fans * bandLiveRate(n.fans) * P : n.fans * SOLO_LIVE_RATE * P;
+      dm *= n.ag ? wcoRsM(s, n.ag, 'sg') : 1; // v483: 무대 기술
       const B = vnBestT(s, W[0], dm, i => W[3] || BAND_TICKET[i]); if (!B) continue; const [v, id] = B;
       const cap = T[v].seat * k, sold = Math.max(1, Math.round(Math.min(cap, dm * vnAM(s, id) * U.fl(0.85, 1.15))));
       vnShow(s, id, n.n, sold, cap, n.id); n.vs = [mt, id, sold, cap];

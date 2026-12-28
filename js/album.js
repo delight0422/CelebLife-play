@@ -233,7 +233,7 @@ function stkCollect(s, x, lead, mem, hold) {
   if (!mem.length) { const L = stkHear(s, xm, wk(lead)); heard = L.length; for (const d of L) { d.up = lead.id; up.push(d); } }
   else for (const p of mem) { const L = stkHear(s, xm, wk(p)); heard += L.length; if (p === hold) { L0 = L; continue; } const [a, b] = stkPick(L, p, wk(p)); up.push(...a); for (const d of b) out.push([d, 'u', p]); }
   if (hold) return L0 ? { L: L0, up, out, heard } : { L: up, up: [], out, heard };
-  const [kept, cut] = stkCut(up, lead, !mem.length, x.keep);
+  const [kept, cut] = stkCut(up, lead, !mem.length, x.keepF ? x.keepF(up.length) : x.keep); // v483: 세계 회사의 A&R 팀 (cors.js wcoRsKeep)
   for (const d of cut) out.push([d, 'l', lead]);
   return { kept, heard, up: up.length, out };
 }

@@ -176,7 +176,7 @@ function npcMonth(s) {
     // v283: 쉬는 동안에는 업계 가수의 팬이 달마다 조금씩 빠진다
     //   v331: 데뷔한 지 몇 달인지 (곡의 신선함 — npcFresh. 쉬는 동안에도 센다 — 켄고 검수)
     if (npcMus(n)) n.am = Math.max(0, s.t - npcD0(s, n));
-    if (n.ph === 'rest' && npcMus(n)) { npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest)); waHold(s, n); } // v381: 만들던 앨범도 밀린다
+    if (n.ph === 'rest' && npcMus(n)) { npcSetFans(n, npcFans(n) * (1 - NPC_FAN.ch.rest * wcoRsM(s, n.ag, 'fp') /* v483: 팬 플랫폼 */)); waHold(s, n); } // v381: 만들던 앨범도 밀린다
     // 시기가 넘어간다: 신인 → 떠오름 → 전성기 → 내리막 → 은퇴. 실력이 좋으면 전성기가 길다
     //   v342: 배우 · 성우 · 예능인 · 작가는 쉬는 동안 인기가 식고, 데뷔 18달이 지났으면 신인이 아니라 떠오름으로 돌아온다 (market.js mktPopMonth)
     const phF = npcPhF(s, n);
@@ -1453,7 +1453,7 @@ function tpAupW(s, a) { const P = s.tp.aup = s.tp.aup || {}; let e = P[a.id]; if
 function tpAudSc(z, h, nz) { const W = TP.w; return W.s * z[0] + (W.t + W.te * h) * z[1] + (W.p + W.pe * h) * z[2] + (nz ? U.normal(0, W.nz) : 0); }
 // v388: 세계 기획사 — 1차에서 보려던 인원을 적고 (worldco.js wcoCsLoad — 캐스팅 디렉터를 더 뽑을지 · 그달 두 성별 합), 30명 × 캐스팅 디렉터 수까지만 본다 (사람이 모자라면 일을 줄인다 — 디렉터가 없으면 대표가 30명)
 //   한도는 한 회차 (두 성별 합) — 그 회차에 열린 성별 수 (o.gn)로 나눈다 (켄고 검수: 성별마다 따로 30명이면 한 사람이 60명)
-function tpAudM(s, o, m, cal) { if (!o.a || typeof wcoCsN !== 'function' || typeof CO_CAST === 'undefined') return m; const e = o.rec; e.m1 = e.m1 && e.m1[0] === cal ? [cal, e.m1[1] + m] : [cal, m]; return Math.min(m, Math.max(1, Math.round(CO_CAST.cap * Math.max(1, wcoCsN(s, 'ag:' + o.a.id)) / (o.gn || 1)))); }
+function tpAudM(s, o, m, cal) { if (!o.a || typeof wcoCsN !== 'function' || typeof CO_CAST === 'undefined') return m; const e = o.rec; e.m1 = e.m1 && e.m1[0] === cal ? [cal, e.m1[1] + m] : [cal, m]; return Math.min(m, Math.max(1, Math.round(CO_CAST.cap * wcoCsE(s, 'ag:' + o.a.id) /* v483 */ / (o.gn || 1)))); }
 function tpAudRound(s) {
   const y = calY(s), A = TP.age.idol, P = TP.au, W = TP.w, O = [], cal = y * 12 + calM(s); // cal: 달력 번호 (세대교체에도 그대로 — 지난 기록의 달)
   // 세계 기획사 (문을 닫은 곳 · 내가 맡은 곳 빼고 — tpAgs): 그달이 자기 달인 곳
@@ -1606,12 +1606,12 @@ function tpLearnN(s, a, tr) {
 }
 // 업무 과중 배수 (내 회사와 같은 식 — company.js coTrOv: 배우는 사람 모두 (연습생 + 데뷔한 멤버)를 트레이너 수로 나눈 한 사람 몫이 20명을 넘으면 20% + 한 명마다 2%)
 //   누구를 먼저 가르칠지 나누는 규칙은 두지 않는다 (트레이닝 매니저가 들어올 때 — 사용자 v387 "트레이닝 매니저 없으면 그냥 배정하는 규칙을 비워뒀다가")
-function tpTrOvM(s, a, k) { if (!a || typeof coTrOv !== 'function') return 1; const n = tpTrN(s, a.id, k); return n ? coTrOv(Math.ceil((tpLearnN(s, a)[k] || 0) / n)) : 1; }
+function tpTrOvM(s, a, k) { if (!a || typeof coTrOv !== 'function') return 1; const n = tpTrN(s, a.id, k); return n ? coTrOv(Math.ceil((tpLearnN(s, a)[k] || 0) / wcoRsE(s, 'ag:' + a.id, n, wcoRsTr(s, a.id, k)) - 1e-9)) : 1; }
 // 트레이너가 모자라 일을 줄이는 중인가 — 연습생만으로도 한 사람 몫 20명을 넘는 분야가 있다 (그러면 공개 오디션으로 더 뽑지 않는다). 버츄얼은 멤버 모두. 내가 맡은 회사는 아니다
 function tpTrOver(s, a) {
   if (!a || !s.tp || !s.tp.at || !s.tp.at[a.id] || typeof CO_TR_OV === 'undefined' || (typeof wcoMine === 'function' && wcoMine(s, 'ag:' + a.id))) return false;
   const LN = tpLearnN(s, a, a.kind === 'music');
-  return tpTrKs(a).some(k => { const n = tpTrN(s, a.id, k); return n > 0 && Math.ceil((LN[k] || 0) / n) > CO_TR_OV.n; });
+  return tpTrKs(a).some(k => { const n = tpTrN(s, a.id, k); return n > 0 && Math.ceil((LN[k] || 0) / wcoRsE(s, 'ag:' + a.id, n, wcoRsTr(s, a.id, k)) - 1e-9) > CO_TR_OV.n; });
 }
 // v356: 내보낸 트레이너는 일 없는 사람 (st 1 — 나이 · 회사가 줄어 그만둘 때와 같게). 예전에는 상태가 비어 (들일 때 tpTrHire가 지웠다) 일 없는 사람을 고르는 곳 (wCrFree · 음악 스태프 등 — st 1 · 3만)에 들지 않았다
 //   내 회사로 데려가는 사람은 coWHired가 다시 지운다

@@ -449,7 +449,7 @@ function warFix(s, k) {
 function warTrim(s, k, y) {
   warFix(s, k);
   const c = s.w.C[k], A = c && c.anr, N = (WAR.n[wcoSlot(k).t] || 0) - (warMe(s, k) ? 1 : 0); if (!A) return; // v383: 그 팀의 플레이어는 남는다
-  const by = id => (s.w.P[id] || {}).by || 0, L = A.map((id, i) => [id, i]).filter(z => z[0] && !milOn(s, z[0]) /* v461 */).sort((p, q) => warLv(s, q[0]) - warLv(s, p[0]) || by(p[0]) - by(q[0])), nr = c.nr = c.nr || {}; // 같으면 나이 많은 사람부터 (켄고 검수)
+  const by = id => (s.w.P[id] || {}).by || 0, L = A.map((id, i) => [id, i]).filter(z => z[0] && !milOn(s, z[0]) /* v461 */).sort((p, q) => (wcoRsOn(c, p[0]) ? 1 : 0) - (wcoRsOn(c, q[0]) ? 1 : 0) /* v483: 연구 담당은 나중에 */ || warLv(s, q[0]) - warLv(s, p[0]) || by(p[0]) - by(q[0])), nr = c.nr = c.nr || {}; // 같으면 나이 많은 사람부터 (켄고 검수)
   for (let n = A.filter(Boolean).length - N; n > 0 && L.length; n--) { const [id, i] = L.shift(); wcoOut(s, k, A, i, y, 'gone'); nr[id] = y; }
   c.anr = A.filter((id, i) => id || i === 0);
   warFix(s, k);
@@ -695,6 +695,7 @@ function wcoMonth(s) {
   //   v347: 회사 돈 (아래 wcoMoneyMonth)
   wcoMoneyMonth(s, C);
   wcoJobsMonth(s, C); // v352
+  wcoRsMonth(s, C); // v483: 연구 (cors.js — 회사 돈 다음)
   if (!s.w.rv0) { s.w.rv0 = 1; rvWInit(s); } if (calM(s) === 11) rvWYear(s); // v400: 업무 평가 (review.js)
   //   v393: 사람 · 그룹을 본부에 (그달 들고 난 사람 · 데뷔한 그룹까지 — lead.js)
   wcoIdxC(s, true); for (const k in C) { const sl = wcoSlot(k); if (sl && !wcoMine(s, k)) { ldDvFix(s, k); if (warOn(sl)) pdFix(s, k); else if (edKd(s, k) && !edMe(s, k)) edLead(s, k); } } sfMeMonth(s); /* v406 */ // v405: 사내 프로듀서의 배정 (pdteam.js) · 그달 온 편집팀장 (edteam.js)
@@ -842,13 +843,14 @@ function wcoMkItems(s, k) {
 }
 // 공개 오디션 1차에서 보려던 인원 (지난 한 해 가운데 마지막 회차 — npc.js tpAudM) · 캐스팅 디렉터 수
 function wcoCsLoad(s, k) { const sl = wcoSlot(k), e = sl && k.startsWith('ag:') && s.tp && s.tp.aup && s.tp.aup[sl.o.id], m = e && e.n === sl.n && e.m1; return m && calY(s) * 12 + calM(s) - m[0] <= 12 ? m[1] : 0; }
+function wcoCsE(s, key) { const n = wcoCsN(s, key), k = n ? wcoKeyC(s, key) : null; return n ? wcoRsE(s, k, n, wcoTeam(s, s.w.C[k], 'hh')) : 1; } // v483: 캐스팅 디렉터의 유효 인원 (없으면 대표가 한 명 몫)
 function wcoCsN(s, key) { const k = wcoKeyC(s, key), c = k && s.w.C[k]; return c && !wcoMine(s, k) ? wcoTeam(s, c, 'hh').length : 0; }
 // 마케팅 팀이 모자라 일을 줄이는 중인가 (한 사람 몫이 기준을 넘음). 내가 맡은 회사 · 기록이 없는 회사 · 마케터가 아무도 없는 회사는 아니다
 function wcoOvMk(s, key) {
   const k = wcoKeyC(s, key), c = k && s.w.C[k];
   if (!c || wcoMine(s, k)) return false;
   const n = wcoMkN(s, k, wcoTeam(s, c, 'mk'));
-  return n > 0 && Math.ceil(wcoMkItems(s, k) / n) > CO_OV_THR.mkt;
+  return n > 0 && Math.ceil(wcoMkItems(s, k) / wcoRsE(s, k, n, wcoTeam(s, c, 'mk')) - 1e-9) > CO_OV_THR.mkt; // v483: 업무 시스템 · 연구 담당
 }
 // 재정 배수 (돈이 없는 회사 1 — 빚 · 긴축 · 파산 위기면 null. v389: 새로 뽑을 수 있는지 (null이 아닌지)만 본다)
 function wcoStFw(s, k, c, sl) {
@@ -863,19 +865,19 @@ function wcoStRoom(s, k) { const c = wcoOn(s) && s.w.C[k], sl = c && wcoSlot(k);
 function wcoTrRoom(s, a, tk) {
   const k = 'ag:' + a.id, c = wcoOn(s) && s.w.C[k];
   if (!c || wcoMine(s, k)) return true;
-  return wcoStRoom(s, k) && tpTrN(s, a.id, tk) <= Math.ceil((tpLearnN(s, a)[tk] || 0) / CO_TR_OV.n);
+  return wcoStRoom(s, k) && tpTrN(s, a.id, tk) <= Math.ceil((tpLearnN(s, a)[tk] || 0) / (CO_TR_OV.n * wcoRsWk(s, k)) - 1e-9);
 }
 // v389: 트레이너 실력 메우기 · 막내 트레이너 (기획 ③ — "한도 대신 그 분야가 널널해지지 않을 때만"): 분야 자리 (wcoTrRoom) + 그달 이 회사가 아직 뽑거나 내보내지 않았을 때 (c.hm — 회사마다 달마다 한 명). 뽑으면 wcoTrTook
 function wcoTrOk(s, a, tk) { const k = 'ag:' + a.id, c = wcoOn(s) && s.w.C[k]; return wcoTrRoom(s, a, tk) && !(c && !wcoMine(s, k) && c.hm === s.t); }
 function wcoTrTook(s, a) { const k = 'ag:' + a.id, c = wcoOn(s) && s.w.C[k]; if (c && !wcoMine(s, k)) c.hm = s.t; }
 // 모자란 팀: [팀, 모자람 (필요 ÷ 지금), 트레이너 분야]. 팀장이 없는 팀은 1월에 채운다 (wcoYear — wcoFill)
 function wcoStNeed(s, k, c, sl) {
-  const W = [], seats = wcoSeatsOf(sl);
-  if (seats.includes('mk')) { const n = wcoMkN(s, k, wcoTeam(s, c, 'mk')), need = Math.ceil(wcoMkItems(s, k) / CO_OV_THR.mkt); if (n && n < need) W.push(['mk', need / n]); }
-  if (seats.includes('hh')) { const n = wcoTeam(s, c, 'hh').length, need = Math.ceil(wcoCsLoad(s, k) / CO_CAST.cap); if (n && n < need) W.push(['hh', need / n]); }
+  const W = [], seats = wcoSeatsOf(sl), wk = wcoRsWk(s, k); // v483: 업무 시스템
+  if (seats.includes('mk')) { const n = wcoMkN(s, k, wcoTeam(s, c, 'mk')), need = Math.ceil(wcoMkItems(s, k) / (CO_OV_THR.mkt * wk) - 1e-9); if (n && n < need) W.push(['mk', need / n]); }
+  if (seats.includes('hh')) { const n = wcoTeam(s, c, 'hh').length, need = Math.ceil(wcoCsLoad(s, k) / (CO_CAST.cap * wk) - 1e-9); if (n && n < need) W.push(['hh', need / n]); }
   if (trKd(sl.kd) && k.startsWith('ag:') && typeof tpLearnN === 'function' && typeof tpOn === 'function' && tpOn(s)) {
     const LN = tpLearnN(s, sl.o);
-    for (const tk of sl.kd === 'music' && LN.acting ? tpTrKs(sl.o).concat('acting') : tpTrKs(sl.o)) { const n = tpTrN(s, sl.o.id, tk), /* v401: 연기를 배우는 가수가 있는 음악 기획사 */ need = Math.ceil((LN[tk] || 0) / CO_TR_OV.n); if (n < need) W.push(['tr', need / Math.max(1, n), tk]); }
+    for (const tk of sl.kd === 'music' && LN.acting ? tpTrKs(sl.o).concat('acting') : tpTrKs(sl.o)) { const n = tpTrN(s, sl.o.id, tk), /* v401: 연기를 배우는 가수가 있는 음악 기획사 */ need = Math.ceil((LN[tk] || 0) / (CO_TR_OV.n * wk) - 1e-9); if (n < need) W.push(['tr', need / Math.max(1, n), tk]); }
   }
   { const need = cuWNeed(s, k), n = need ? cuWIds(s, k).length : 0; if (n < need) W.push(['xt', need / Math.max(1, n)]); } // v402
   { const need = pdWNeed(s, k), n = need ? pdWIds(s, k).length + (pdMe(s, k) ? 1 : 0) : 0; if (n < need) W.push(['xp', need / Math.max(1, n)]); } // v405: 플레이어도 한 자리로 센다
@@ -911,26 +913,26 @@ function wcoStMonth(s, k, c, sl, gp) {
 // v389: 너무 널널한 팀 — 필요 인원보다 lzN명 이상 많은 달이 lz달 이어지면 한 명 내보낸다 (위 WCO_ST 주석). c.lz { 팀: 널널한 달 수 } (없으면 0)
 //   팀: 마케팅 'mk' (필요 = 일 ÷ 2) · 캐스팅 'hh' (1차 인원 ÷ 30) · 트레이너 'tr:분야' (배우는 사람 ÷ 20 — 그 회사에 있는 분야 모두, 돌려받은 악기 트레이너도)
 function wcoStLoose(s, k, c, sl) {
-  const seats = wcoSeatsOf(sl), f = WCO_MF[sl.kd] || 'music', T = [];
-  if (seats.includes('mk')) { const L = wcoTeam(s, c, 'mk'); T.push(['mk', wcoMkN(s, k, L), Math.ceil(wcoMkItems(s, k) / CO_OV_THR.mkt), (c.mk ? L.slice(1) : wcoMeMk(s, k) === 2 ? L : []).filter(id => id !== c.mk2 && id !== c.mk3).map(id => [id, rvSal(s.w.P[id], coStaffSal('mkt', f, wcoLv(s, id, 'biz')))])]); }
-  if (seats.includes('hh')) { const L = wcoTeam(s, c, 'hh'); T.push(['hh', L.length, Math.ceil(wcoCsLoad(s, k) / CO_CAST.cap), (c.hh ? L.slice(1) : []).map(id => [id, rvSal(s.w.P[id], coStaffSal('cast', f, wcoLv(s, id, 'scout')))])]); }
+  const seats = wcoSeatsOf(sl), f = WCO_MF[sl.kd] || 'music', T = [], wk = wcoRsWk(s, k);
+  if (seats.includes('mk')) { const L = wcoTeam(s, c, 'mk'); T.push(['mk', wcoMkN(s, k, L), Math.ceil(wcoMkItems(s, k) / (CO_OV_THR.mkt * wk) - 1e-9), (c.mk ? L.slice(1) : wcoMeMk(s, k) === 2 ? L : []).filter(id => id !== c.mk2 && id !== c.mk3).map(id => [id, rvSal(s.w.P[id], coStaffSal('mkt', f, wcoLv(s, id, 'biz')))])]); }
+  if (seats.includes('hh')) { const L = wcoTeam(s, c, 'hh'); T.push(['hh', L.length, Math.ceil(wcoCsLoad(s, k) / (CO_CAST.cap * wk) - 1e-9), (c.hh ? L.slice(1) : []).map(id => [id, rvSal(s.w.P[id], coStaffSal('cast', f, wcoLv(s, id, 'scout')))])]); }
   if (sl.kd === 'sf') { const L = wcoTeam(s, c, 'hf'); T.push(['hf', sfHn(s, k), sfNeed(s, k, sl), (c.hf ? L.slice(1) : wcoMeHf(s, k) === 2 ? L : []).map(id => [id, rvSal(s.w.P[id], coStaffSal('hf', f, wcoLv(s, id, 'scout')))])]); } // v406
   const M = trKd(sl.kd) && k.startsWith('ag:') && typeof tpTrL === 'function' && typeof tpOn === 'function' && tpOn(s) && s.tp.at && s.tp.at[sl.o.id];
-  if (M) { const LN = tpLearnN(s, sl.o); for (const tk of Object.keys(M)) { const L = tpTrL(s, sl.o.id, tk, sl.n).filter(r => !milOn(s, r.id, r)) /* v461 */, b = tpTrBest(L, tk); const no = tk === 'acting' && sl.kd === 'music' && !LN.acting; /* v401: 배우는 가수가 없으면 마지막 한 명도 */ T.push(['tr:' + tk, L.length + (L.length && wcoMeTr(s, sl.o.id, tk) ? 1 : 0), no ? 1 - WCO_ST.lzN : Math.ceil((LN[tk] || 0) / CO_TR_OV.n), L.filter(r => (no || r !== b) && r.id !== c.trl && r.id !== c.tr2 && r.id !== c.tr3).map(r => [r.id, rvSal(r, coStaffSal('trainer', f, tpTeach(r, tk)))])]); } }
+  if (M) { const LN = tpLearnN(s, sl.o); for (const tk of Object.keys(M)) { const L = tpTrL(s, sl.o.id, tk, sl.n).filter(r => !milOn(s, r.id, r)) /* v461 */, b = tpTrBest(L, tk); const no = tk === 'acting' && sl.kd === 'music' && !LN.acting; /* v401: 배우는 가수가 없으면 마지막 한 명도 */ T.push(['tr:' + tk, L.length + (L.length && wcoMeTr(s, sl.o.id, tk) ? 1 : 0), no ? 1 - WCO_ST.lzN : Math.ceil((LN[tk] || 0) / (CO_TR_OV.n * wk) - 1e-9), L.filter(r => (no || r !== b) && r.id !== c.trl && r.id !== c.tr2 && r.id !== c.tr3).map(r => [r.id, rvSal(r, coStaffSal('trainer', f, tpTeach(r, tk)))])]); } }
   if (c.xt) { const L = cuWIds(s, k); T.push(['xt', L.length, cuWNeed(s, k), L.filter(id => id !== c.trl && id !== c.tr2 && id !== c.tr3).map(id => [id, rvSal(s.w.P[id], coStaffSal('tmgr', f, cuWMgV(s, id, sl.kd)))])]); } // v402
   if (c.xp && PDX.on) { const L = pdWIds(s, k); T.push(['xp', L.length, pdWNeed(s, k), L.map(id => [id, rvSal(s.w.P[id], coStaffSal('prod', f, wcoLv(s, id, 'compose')))])]); } // v405
   if (c.xe && edKd(s, k)) { const L = edWIds(s, k); T.push(['xe', edWN(s, k), edWNeed(s, k), L.filter(id => id !== c.xel).map(id => [id, rvSal(s.w.P[id], coStaffSal('edit', f, wcoLv(s, id, 'edit')))])]); } // v405
   const Z = c.lz || {};
   let pick = null;
   for (const [g, n, need, X] of T) {
-    if (n >= need + WCO_ST.lzN && X.length) { Z[g] = (Z[g] || 0) + 1; if (Z[g] >= WCO_ST.lz && (!pick || n - need > pick[1])) pick = [g, n - need, X]; }
+    if (n - wcoRsLo(c, wcoRsGi(s, k, c, sl, g)) /* v483: 팀 모두의 연구 담당 */ >= need + WCO_ST.lzN && X.length) { Z[g] = (Z[g] || 0) + 1; if (Z[g] >= WCO_ST.lz && (!pick || n - need > pick[1])) pick = [g, n - need, X]; }
     else delete Z[g];
   }
   for (const g in Z) if (!T.some(e => e[0] === g)) delete Z[g];
   if (Object.keys(Z).length) c.lz = Z; else delete c.lz;
   if (!pick || c.hm === s.t) return;
   if (rvOutFirst(s, k, pick[0].split(':')[0], pick[0].slice(3))) { c.hm = s.t; return; } // v400: 정리해고 대상부터 (플레이어 · 세계 직원), 그다음 월급이 높은 사람
-  const ct = p => s.w.P[p[0]].rv && s.w.P[p[0]].rv.c ? 1 : 0, [g, , X] = pick, y = calY(s), id = X.sort((p, q) => ct(q) - ct(p) || q[1] - p[1] || s.w.P[p[0]].by - s.w.P[q[0]].by)[0][0];
+  const ct = p => s.w.P[p[0]].rv && s.w.P[p[0]].rv.c ? 1 : 0, [g, , X] = pick, y = calY(s), rs = p => wcoRsOn(c, p[0]) ? 1 : 0, id = X.sort((p, q) => rs(p) - rs(q) /* v483: 연구 담당은 나중에 */ || ct(q) - ct(p) || q[1] - p[1] || s.w.P[p[0]].by - s.w.P[q[0]].by)[0][0];
   (c.nr = c.nr || {})[id] = y; c.hm = s.t;
   if (g.startsWith('tr:')) { const tk = g.slice(3); tpTrEnd(s, s.w.P[id], y, sl.n, true); tpTrSet(s, sl.o.id, tk, tpTrIds(s.tp.at[sl.o.id], tk).filter(i => i !== id).map(i => s.w.P[i]).filter(Boolean)); }
   else { const x = WCO_TX[g] || g, A = c[x], i = A ? A.indexOf(id) : -1; if (i >= 0) { wcoOut(s, k, A, i, y, 'gone'); c[x] = A.filter(Boolean); if (!c[x].length) delete c[x]; } }
@@ -1496,7 +1498,7 @@ function wcoIdxC(s, fresh) { if (fresh || !WCO_XC || WCO_XC.t !== s.t || WCO_XC.
 function wcoFixed(s, k, X, t) {
   let sl = wcoSlot(k); const c = s.w.C[k], f = WCO_MF[sl.kd];
   if (t && t !== sl.t) sl = Object.assign({}, sl, { t });
-  let v = wcoRent(sl) + wcoRoomsUp(sl);
+  let v = wcoRent(sl) + wcoRoomsUp(sl) + wcoRsUp(c); // v483: 연구실 유지비
   if (c.ceo && wcoAlive(s, c.ceo)) v += ceoPay(sl.t, wcoLv(s, c.ceo, 'biz'), f);
   const W = (id, job, l, m) => milOn(s, id) ? 0 /* v461: 휴직 */ : rvSal(s.w.P[id], coStaffSal(job, f, l) * (m || 1)); // v400: 첫 월급에서 해마다 오른 값
   if (c.hh && wcoAlive(s, c.hh)) v += W(c.hh, 'cast', wcoLv(s, c.hh, 'scout'));
@@ -1597,7 +1599,8 @@ function wcoWorkCost(s, v, N) {
   }
   //   OTT 구매는 제작비 + 이 돈에 이윤을 얹는다 (공개할 때 — wcoWorkMoney)
   v.up = up + mine;
-  if (P) wcoBook(P, -(B + v.up), `${mktVKn(v)} 「${v.n}」 제작비 · 출연료`);
+  const bp = Math.round(B * wcoRsM(s, v.cn, an ? 'pm' : 'pp') / 1e4) * 1e4; // v483: 내는 제작비만 (예산 B는 수입의 바탕이라 그대로)
+  if (P) wcoBook(P, -(bp + v.up), `${mktVKn(v)} 「${v.n}」 제작비 · 출연료`);
 }
 function wcoWorkMoney(s, v, sc, RS, N) {
   const an = v.k === 'anime', K = wcoVK(v);
@@ -1606,7 +1609,7 @@ function wcoWorkMoney(s, v, sc, RS, N) {
   const P = wcoMoneyAt(s, v.cn);
   if (!P) return;
   const D = v.di && DIST[v.di], B = K.bud[v.lv] || 0, T = DIST_T[D ? D.tier : 2], r = Math.min(4, Math.pow(2, (sc - 62) / 12)), r3 = Math.min(r, 3), up = v.up || 0, rk = mktVRk(v);
-  const ott = () => (B + up) * T.margin + (sc >= 75 ? B * 0.1 * (sc - 75) / 5 : 0), goods = an ? B * K.goods * r3 * wcoSrcF(v) : 0; // v352: 원작 팬 (wcoSrcF)
+  const ott = () => (B + up) * T.margin + (sc >= 75 ? B * 0.1 * (sc - 75) / 5 : 0), goods = an ? B * K.goods * r3 * wcoSrcF(v) * wcoRsM(s, v.cn, 'gd') /* v483 */ : 0; // v352: 원작 팬 (wcoSrcF)
   let rev;
   if (v.dump) rev = ott() * MKSL.df + goods;
   else if (rk === 'atv') rev = B * 0.35 * T.pow + B * 0.45 * r3 * (1 - T.fee) + goods;
@@ -1701,10 +1704,10 @@ function wcoSrcF(v) { return v.src && v.src[2] ? 1 + U.clamp(Math.log10(v.src[2]
 function wcoMcnJobs(s, k, c, sl, X) {
   const B = (X.cr[sl.o.id] || []).filter(id => !milOn(s, id)) /* v461 */.map(id => [mktBSubs(s, id) || 0, s.w.P[id].yc[0] === 1, pvM(s.w.P[id], 'gd')]).filter(x => x[0] >= 5e4); // v397: 굿즈와 팬 행사 방침
   if (!B.length) return;
-  const h = hashN(k), mk = 1 + 0.3 * wcoMkCv(s, k, c); // v388: 마케팅 팀
-  if ((s.t + h) % 12 === 0 && B.reduce((a, [b, vt, g]) => a + b * 0.004 * (vt ? 1.5 : 1) * mk * g * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0) > CO_MGOODS * B.length) {
+  const h = hashN(k), mk = 1 + 0.3 * wcoMkCv(s, k, c), gm = wcoRsM(s, k, 'gd'); // v388: 마케팅 팀 · v483: 굿즈 개발
+  if ((s.t + h) % 12 === 0 && B.reduce((a, [b, vt, g]) => a + b * 0.004 * (vt ? 1.5 : 1) * mk * g * gm * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0) > CO_MGOODS * B.length) {
     wcoPay(c, CO_MGOODS * B.length, true);
-    wcoGet(c, B.reduce((a, [b, vt, g]) => a + Math.round(mcnGoodsUnits(b, vt) * mk * g) * MCN_GOODS_PER * mcnCutFor(b, sl.t), 0), true, 'gd');
+    wcoGet(c, B.reduce((a, [b, vt, g]) => a + Math.round(mcnGoodsUnits(b, vt) * mk * g) * MCN_GOODS_PER * gm * mcnCutFor(b, sl.t), 0), true, 'gd');
   }
   if ((s.t + h) % 6 === 3 && wcoTeam(s, c, 'mk').length) {
     const T = B.slice().sort((a, b) => b[0] - a[0]).slice(0, 6), [b, , g] = T[Math.floor((s.t + h) / 6) % T.length], r = mcnEventRoll(b, g);
@@ -1723,7 +1726,7 @@ function wcoVtGet(c, g, inc, cut, bk) {
 //   굿즈 — 반년에 한 번 (멤버마다 300만 원, 기수 구독자 × 300~600원 × 마케터 곡선). 남을 때만
 //   3D 라이브 — 한 해 한 번, 멤버 모두 3D · 기수 구독자 30만 이상 · 마케터가 있을 때 (wcoVtLive)
 function wcoVtJobs(s, k, c, sl) {
-  const G = {}, cut = sl.o.cut || 0.5, h = hashN(k), mk = 1 + 0.3 * wcoMkCv(s, k, c), d3 = VI_3D[sl.t] || VI_3D[1], first = !c.v3;
+  const G = {}, cut = sl.o.cut || 0.5, h = hashN(k), mk = 1 + 0.3 * wcoMkCv(s, k, c), d3 = VI_3D[sl.t] || VI_3D[1], first = !c.v3, gm = wcoRsM(s, k, 'gd'); // v483: 굿즈 개발
   for (const r of vrL(s, sl.o)) if (r.st !== 2) (G[r.vg] = G[r.vg] || []).push([r, mktBSubs(s, r.id) || 0]);
   c.v3 = 1;
   //   활동 중인 멤버가 없는 기수의 남은 제작비는 돌려받을 길이 없다 (내 회사도 해체한 그룹의 남은 빚은 못 받는다) — 기록을 지운다
@@ -1733,13 +1736,13 @@ function wcoVtJobs(s, k, c, sl) {
     let inc = 0, n3 = 0;
     for (const [r, b] of M) if (!r.v3d && b >= d3) { r.v3d = 1; if (!first) { n3++; inc += b * U.fl(200, 400); } }
     if (n3) { wcoPay(c, CO_V3D.cost * n3, true); const D = c.vd = c.vd || {}; D[g] = (D[g] || 0) + CO_V3D.cost * n3; wcoVtGet(c, g, inc, cut, 'd3'); }
-    if ((s.t + hg) % 6 === 0 && sum * 450 * mk * cut > CO_VGOODS * M.length) { wcoPay(c, CO_VGOODS * M.length, true); wcoVtGet(c, g, sum * U.fl(300, 600) * mk, cut, 'gd'); }
-    if ((s.t + hg) % 12 === 5 && sum >= CO_VLIVE.min && wcoTeam(s, c, 'mk').length && M.every(x => x[0].v3d)) wcoVtLive(s, c, g, M, sum, cut);
+    if ((s.t + hg) % 6 === 0 && sum * 450 * mk * gm * cut > CO_VGOODS * M.length) { wcoPay(c, CO_VGOODS * M.length, true); wcoVtGet(c, g, sum * U.fl(300, 600) * mk * gm, cut, 'gd'); }
+    if ((s.t + hg) % 12 === 5 && sum >= CO_VLIVE.min && wcoTeam(s, c, 'mk').length && M.every(x => x[0].v3d)) wcoVtLive(s, c, g, M, sum, cut, wcoRsA(s, k, 'l3'));
   }
 }
 //   꾸밈은 멤버들이 가장 잘하는 쪽 (coVlBest — 노래 · 춤 · 예능 레벨), 시청권은 운영 성향 (WCO_VLP). 프리미엄인데 무대가 아쉬우면 (55 아래) 수입이 줄어든다. 남을 것 같을 때만 연다
-function wcoVtLive(s, c, g, M, sum, cut) {
-  const sc0 = Math.max(...Object.values(CO_VL_MIX).map(x => M.reduce((a, [r]) => a + mktVLv(s, r.id, 'vocal') * x.w[0] + mktVLv(s, r.id, 'dance') * x.w[1] + mktVLv(s, r.id, 'variety') * x.w[2], 0) / M.length)) + Math.log10(1 + sum) * 4 - 5;
+function wcoVtLive(s, c, g, M, sum, cut, up) { // v483: up 3D 라이브 연구의 점수
+  const sc0 = Math.max(...Object.values(CO_VL_MIX).map(x => M.reduce((a, [r]) => a + mktVLv(s, r.id, 'vocal') * x.w[0] + mktVLv(s, r.id, 'dance') * x.w[1] + mktVLv(s, r.id, 'variety') * x.w[2], 0) / M.length)) + Math.log10(1 + sum) * 4 - 5 + (up || 0);
   const p = c.st < 0 ? 1 : WCO_VLP[c.td] || 1, pr = CO_VL_PRICE[p];
   if (sum * 1300 * (0.6 + U.clamp(sc0, 0, 100) / 100) * pr.inc * cut <= CO_VLIVE.cost) return;
   const sc = Math.round(U.clamp(sc0 + U.normal(0, 7), 0, 100)), flop = p === 2 && sc < 55;
@@ -1797,7 +1800,7 @@ function wcoMoneyMonth(s, C) {
     const fx = wcoFixed(s, k, X), dm = wcoDorm(s, sl, calY(s), X);
     if (mo === 2 && !nw) wcoFinMar(c, sl, fx);
     const N = X.n[sl.n] || [];
-    if (sl.kd === 'music') { for (const n of N) if (NPC_FANM[n.f] && n.ph !== 'rest') wcoSettle(c, n, wcoSide(n) * (cpOff(s, n) === 'so' ? CBP.off.so : 1), 'sd'); } // v396: 쉬는 반기의 개인활동
+    if (sl.kd === 'music') { for (const n of N) if (NPC_FANM[n.f] && n.ph !== 'rest') wcoSettle(c, n, wcoSide(n) * (cpOff(s, n) === 'so' ? CBP.off.so : 1) * (1 + (wcoRsM(s, k, 'sg') - 1) / 2) /* v483: 무대 기술 — 행사 · 광고 · 콘서트의 절반에 */, 'sd'); } // v396: 쉬는 반기의 개인활동
     //   버츄얼: 기수 명단 (회사 몫 sl.o.cut) + 소속 업계 버튜버 (npc.js — 계약 몫 n.cc. 조언자 검토: 명단에 없어 빠졌다)
     else if (sl.kd === 'vtuber') {
       const vi = b => (b >= 1000 ? b * VT_INC : 0) + b * 60;
@@ -1807,7 +1810,7 @@ function wcoMoneyMonth(s, C) {
     else if (sl.kd === 'mcn') {
       let sum = 0;
       for (const id of X.cr[sl.o.id] || []) { const b = mktBSubs(s, id) || 0, vt = s.w.P[id].yc[0] === 1; sum += b * pvM(s.w.P[id], 'ad'); if (b >= 1000) wcoGet(c, (vt ? b * VT_INC : b * 2 * 2 * YT_INC) * mcnCutFor(b, sl.t), true, 'cr'); }
-      if (sum > 0) wcoGet(c, sum * CO_MADS * (1 + WCO_FIN.mk * wcoMkCv(s, k, c)), true, 'am');
+      if (sum > 0) wcoGet(c, sum * CO_MADS * (1 + WCO_FIN.mk * wcoMkCv(s, k, c)) * wcoRsM(s, k, 'ad') /* v483 */, true, 'am');
     }
     else if (sl.kd === 'actor') wcoGet(c, VF[sl.n] || 0, true, 'vf');
     if (!dm) wcoPay(c, fx, true);

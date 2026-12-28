@@ -48,15 +48,15 @@ function edXW(s, r) { return { id: r.id, H: r, sb: mktBSubs(s, r.id) || 0, gr: p
 function edXMe(s) { const t = s.tracks.youtube; return { id: 'me', me: 1, H: t, sb: t.subs || 0, gr: pvV(t, 'm') === 'gr' ? 1 : 0, dir: edCrDir(t.cat, t.mode === 'vt', me(s).trait), n: t.ch }; }
 function edXCo(s, x) { return { id: x.id, H: x.co, sb: x.yt.subs || 0, gr: pvV(x.co, 'm') === 'gr' ? 1 : 0, dir: edCrDir(x.yt.cat, x.yt.mode === 'vt', x.trait), n: x.yt.ch }; }
 function edCRs(s, k) { const id = k.slice(3), L = pvList(s, k).filter(X => X.kd === 'cr' && X.o.yc && X.o.yc[4] === id).map(X => edXW(s, X.o)), Y = pvMeX(s, 'youtube'); if (Y && Y.k === k) L.push(edXMe(s)); return L; }
-function edEDs(s, k) { const t = edMe(s, k), L = edWIds(s, k).map(id => ({ id, sk: wcoLv(s, id, 'edit'), own: edOwn(s, id), cap: EDX.n })); if (t) L.push({ id: 'me', sk: lv(me(s), 'edit') + emBonus(s, 'yt') /* 라이브온 편집 숙련도 (video.js — 많아야 +5) */, own: edOwn(s, 'me'), cap: EDX.n + (t.e3 ? 1 : 0) }); return L; }
+function edEDs(s, k) { const t = edMe(s, k), L = edWIds(s, k).map(id => ({ id, sk: wcoLv(s, id, 'edit'), own: edOwn(s, id), cap: EDX.n })), E = wcoRsE(s, k, L.length, L.map(e => e.id), 'et'); if (Math.abs(E - L.length) > 1e-9) { const C = wcoRsCap(EDX.n, L.length, E); wcoRsSort(s.w.C[k], L.map(e => e.id), id => wcoLv(s, id, 'edit')).forEach((id, i) => { const e = L.find(z => z.id === id); e.cap = C(i); e.rx = 1; }); } /* v483: 업무 시스템 · 편집 도구 */ if (t) L.push({ id: 'me', sk: lv(me(s), 'edit') + emBonus(s, 'yt') /* 라이브온 편집 숙련도 (video.js — 많아야 +5) */, own: edOwn(s, 'me'), cap: EDX.n + (t.e3 ? 1 : 0) }); return L; }
 // 누가 누구를 맡나: 빠른 영상 업로드부터 (편집자 수까지) → 구독자가 많은 순. 하던 짝은 그대로 두고, 새 짝은 둘에게 다 맞는 방향이 있는 사람 → 적게 맡은 사람 → 잘하는 사람. 돌려주는 값: 새로 생긴 짝 [X, 편집자 번호]
 //   1월에는 구독자 순으로 다시 고르고 (다른 달에는 맡고 있던 크리에이터가 먼저 — 달마다 순위가 바뀐다고 편집자를 뺏지 않게), 둘 다 어긋난 방향을 다시 잡는다
 function edPlan(s, CR, ED, seed) {
   const jan = calM(s) === 0, by = {}, K = {}, H = {}, N = {}, C = {}, G = {}, NEW = []; for (const e of ED) { by[e.id] = e; N[e.id] = C[e.id] = 0; }
   const can = (e, x) => !(x.me && e.id === 'me'); for (const x of CR) { const o = x.H.ed; K[x.id] = o && by[o[0]] && can(by[o[0]], x) ? o[0] : null; }
-  const own = ED.some(e => e.w), L = CR.slice().sort((a, b) => b.gr - a.gr || (jan ? 0 : (K[b.id] ? 1 : 0) - (K[a.id] ? 1 : 0)) || b.sb - a.sb); let T = [], g = 0, room = ED.reduce((a, e) => a + e.cap, 0);
+  const own = ED.some(e => e.w || e.rx), L = CR.slice().sort((a, b) => b.gr - a.gr || (jan ? 0 : (K[b.id] ? 1 : 0) - (K[a.id] ? 1 : 0)) || b.sb - a.sb); let T = [], g = 0, room = ED.reduce((a, e) => a + e.cap, 0);
   for (const x of L) if (x.gr ? g < ED.length : room > 0) { T.push(x); if (x.gr) { g++; room -= 2; } else room--; }
-  const free = e => N[e.id] < e.cap && !(e.w && G[e.id]); // v478: 내 회사에서 빠른 영상 업로드를 맡은 편집자는 한도가 늘어도 그 채널만
+  const free = e => N[e.id] < e.cap && !((e.w || e.rx /* v483 */) && G[e.id]); // v478: 내 회사에서 빠른 영상 업로드를 맡은 편집자는 한도가 늘어도 그 채널만
   const put = (x, e, w) => { H[x.id] = e.id; N[e.id] += w; C[e.id]++; }, fit = (e, x) => e.own === x.dir ? 1 : 0;
   //   빠른 영상 업로드: 편집자 한 명에 한 채널. 새로 맡길 때는 다른 채널을 적게 맡은 사람에게 (맡던 채널은 아래에서 다른 사람이 받는다)
   const n1 = {}; for (const x of T) if (!x.gr && K[x.id]) n1[K[x.id]] = (n1[K[x.id]] || 0) + 1;
@@ -79,11 +79,11 @@ function edPick(x, e) { const p = 1 - U.clamp(e.sk, 0, 100) / 100, L = ED_DK.fil
 // 크리에이터마다 { x, e 편집자 (없으면 없음), d 방향, fit, n 그 편집자가 맡은 수, ov 과중 배수, part 편집 몫 }
 function edRows(CR, ED, rm) {
   const by = {}, N = {}, G = {}; for (const e of ED) by[e.id] = e; for (const x of CR) { const o = x.H.ed; if (o && by[o[0]]) { N[o[0]] = (N[o[0]] || 0) + 1; if (x.gr) G[o[0]] = 1; } }
-  return CR.map(x => { const o = x.H.ed, e = o && by[o[0]]; if (!e) return { x, part: 0 }; const fit = edFit(x.dir, e.own, o[1]), ov = e.w && !G[e.id] && N[e.id] <= e.cap ? 1 /* v478: 내 회사 편집자는 한도 안이면 과중이 아니다 */ : coOverload(coLoad(N[e.id], N[e.id] / (e.w || 1)), G[e.id] ? 1 : EDX.n); return { x, e, d: o[1], fit, n: N[e.id], ov, part: edPart(e.sk, fit, ov, rm) }; });
+  return CR.map(x => { const o = x.H.ed, e = o && by[o[0]]; if (!e) return { x, part: 0 }; const fit = edFit(x.dir, e.own, o[1]), ov = (e.w || e.rx /* v483 */) && !G[e.id] && N[e.id] <= e.cap ? 1 /* v478: 내 회사 편집자는 한도 안이면 과중이 아니다 */ : coOverload(coLoad(N[e.id], N[e.id] / (e.w || 1)), G[e.id] ? 1 : EDX.n); return { x, e, d: o[1], fit, n: N[e.id], ov, part: edPart(e.sk, fit, ov, rm) }; });
 }
 function edWRows(s, k) { return edRows(edCRs(s, k), edEDs(s, k)); }
 // 필요한 편집자 수: 빠른 영상 업로드 한 명씩 + 나머지는 두 명에 한 명
-function edNeedN(n, gr) { return gr + Math.ceil(Math.max(0, n - gr) / EDX.n); }
+function edNeedN(n, gr, m) { return gr + Math.ceil(Math.max(0, n - gr) / (EDX.n * (m || 1)) - 1e-9); }
 // 회사가 방침을 정할 때 '빠른 영상 업로드'를 몇 명까지 (편집자가 한 명뿐이면 크리에이터도 한 명일 때만 · 2~3명이면 한 명 · 그 위로는 절반) — 그 크리에이터 말고 이미 고른 사람을 뺀 남은 몫. 제한이 없으면 null (policy.js pvCtx)
 function edGq(s, X) {
   if (!EDX.on || X.kd !== 'cr') return null; const co = !!X.f; if (!co && !edKd(s, X.k)) return null;
@@ -92,7 +92,7 @@ function edGq(s, X) {
 }
 
 // ── 세계 MCN: 채용 (worldco.js wcoStMonth) ──
-function edWNeed(s, k) { if (!edKd(s, k)) return 0; const L = edCRs(s, k); return edNeedN(L.length, L.reduce((a, x) => a + x.gr, 0)); }
+function edWNeed(s, k) { if (!edKd(s, k)) return 0; const L = edCRs(s, k); return edNeedN(L.length, L.reduce((a, x) => a + x.gr, 0), wcoRsWk(s, k, 'et')); }
 function edWN(s, k) { return edWIds(s, k).length + (edMe(s, k) ? 1 : 0); }
 function edWHire(s, k, y, P, ms) {
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J.xe, L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0) + ldHdL(s, k), 5, 95), v = r => r.sk && r.sk.edit ? r.sk.edit[0] : 0;
@@ -153,7 +153,7 @@ function edStd(t) { return edPart(WCO_J.xe.L[t], 1, 1); }
 function edGrow(s, k, R) {
   const t = edMe(s, k), std = edStd(wcoSlot(k).t), rest = s.hiatus || matRest(s), S = t.sh = t.sh || {};
   for (const q of R) {
-    const r = q.x.H, id = r.id, u = mktBRnd(s, id, 'e' + ldCal(s))(), base = mktBCrTg(s, r), gm = pvM(r, 'gr'), a = calY(s) - r.by, vt = r.yc[0] === 1, b = mktBSubs(s, id) || 0, ht = t.ht && t.ht[0] === id && s.t < t.ht[1] ? EDX.hit[3] : 0;
+    const r = q.x.H, id = r.id, u = mktBRnd(s, id, 'e' + ldCal(s))(), base = mktBCrTg(s, r), gm = pvM(r, 'gr') * (r.yc[4] ? wcoRsM(s, 'ag:' + r.yc[4], 'br') : 1) /* v483 */, a = calY(s) - r.by, vt = r.yc[0] === 1, b = mktBSubs(s, id) || 0, ht = t.ht && t.ht[0] === id && s.t < t.ht[1] ? EDX.hit[3] : 0;
     const go = (sb, part) => { const tg = edTg(r, base, part); let v = sb < tg ? sb + Math.min(tg - sb, (tg - sb) * (EDX.g[0] + EDX.g[1] * u) * gm) + 2 + 16 * u : sb * (1 - EDX.dn * u * (1 - part / 6)); if (vt && a > 36) v *= vtAgeFade(a); return Math.max(0, v); };
     if (!S[id]) S[id] = [b, b]; r.sb = Math.round(go(b, rest ? std : q.part + ht)); S[id][1] = go(S[id][1], std); r.edm = (r.edm || 0) + 1;
     const x = s.people[id]; if (x && x.yt && !x.yt.gone) { x.yt.subs = r.sb; x.yt.peak = Math.max(x.yt.peak || 0, r.sb); }

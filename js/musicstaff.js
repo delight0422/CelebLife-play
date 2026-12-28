@@ -727,10 +727,11 @@ function anrPkOpen(s, k, now, W, G, gs, B) {
   const t = s.tracks.anr, sd = W.pl.sd, lead = W.lead === W.pl && warMe(s, k) === 2 ? 1 : 0, v = G.L.map(d => Math.round((d.q + U.normal(0, sd)) * 10) / 10), to = G.L.map(() => '');
   if (lead) { const B1 = { songs: B.songs.map(z => Object.assign({}, z)) }, M = new Map(); G.L.map((d, i) => i).sort((a, b) => v[b] - v[a]).forEach(i => { const z = { id: -1 - i, c: G.L[i].c, v: v[i], g: '', at: now }; B1.songs.push(z); coStkPlace(s, B1, z, gs, new Set(), M, now, null); to[i] = z.g; }); }
   t.pk = { k, m: now, lead, solo: W.lead === W.pl && !W.mem.length ? 1 : 0, by: W.lead.id, L: G.L, v, to, up: G.up, out: G.out.map(e => [e[0], e[1], e[2].id]), h: G.heard };
+  if (lead || t.pk.solo) { const n = wcoRsKeep(s, k, warHr(s, k), G.L.length, true); if (n != null) t.pk.kn = Math.max(1, n); } // v483: 작곡 도구 · 업무 시스템 · 연구 담당 (없으면 예전처럼 절반)
   t.nx = t.months + ANR.q;
   if (!G.L.length) anrPkEnd(s); else queueEv(s, 'anr_pick', 0, {});
 }
-function anrNeed(K) { return Math.min(K.L.length, K.solo ? 1 : K.lead ? Math.max(1, Math.round(K.L.length / 2)) : STK_UP); }
+function anrNeed(K) { return Math.min(K.L.length, K.kn != null ? K.kn : K.solo ? 1 : K.lead ? Math.max(1, Math.round(K.L.length / 2)) : STK_UP); }
 function anrAuto(K) { return K.L.map((d, i) => i).sort((a, b) => K.v[b] - K.v[a]).slice(0, anrNeed(K)); }
 // 고르기를 마친다 (창에 답함 · 자동 플레이 · 남은 것 정리 모두 여기로). sel: 고른 곡의 차례 (없으면 플레이어의 귀로 좋은 곡부터) · to: 넣을 가수 (팀장 — 곡 차례마다) → { my 고른 곡, kept 팀이 남긴 곡 }
 function anrPkEnd(s, sel, to) {
@@ -743,7 +744,7 @@ function anrPkEnd(s, sel, to) {
   else {
     for (const d of my) d.up = s.me;
     for (const d of no) out.push([d, 'u', { id: s.me }]);
-    const up = K.up.concat(my), [a, b] = stkCut(up, warEar(s, K.by), false); n = up.length; kept = a;
+    const up = K.up.concat(my), [a, b] = stkCut(up, warEar(s, K.by), false, wcoRsKeep(s, K.k, warHr(s, K.k), up.length, true)) /* v483 */; n = up.length; kept = a;
     for (const d of b) out.push([d, 'l', { id: K.by }]);
   }
   const at = new Map(K.L.map((d, i) => [d, i]));

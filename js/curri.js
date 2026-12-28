@@ -123,7 +123,7 @@ function cuWTr(s, a, ks) {
   for (const k of ks) { const L = tpTrL(s, a.id, k, a.n).map(r => ({ id: r.id, tl: tpTeach(r, k), tr: r.tr })), m = wcoMeTr(s, a.id, k); if (m) L.push({ id: 'me', tl: teachLv(me(s), k), tr: me(s).trait, mn: 3, mx: trCap(m.t) + 3 }); if (L.length) T[k] = L; }
   return T;
 }
-function cuWNeed(s, k, n) { const sl = CU.on && wcoOn(s) && k.startsWith('ag:') && !wcoMine(s, k) ? wcoSlot(k) : null; if (!sl || sl.o.off || (sl.mk || 'kr') !== 'kr' || sl.kd !== 'music' && sl.kd !== 'actor') return 0; if (n == null) n = cuWList(s, sl.o, s.tp.L.filter(r => r.ag === sl.o.id)).length; return Math.ceil(n / CU.m); }
+function cuWNeed(s, k, n, raw) { const sl = CU.on && wcoOn(s) && k.startsWith('ag:') && !wcoMine(s, k) ? wcoSlot(k) : null; if (!sl || sl.o.off || (sl.mk || 'kr') !== 'kr' || sl.kd !== 'music' && sl.kd !== 'actor') return 0; if (n == null) n = cuWList(s, sl.o, s.tp.L.filter(r => r.ag === sl.o.id)).length; n /= CU.m * wcoRsWk(s, k); return raw ? n : Math.ceil(n - 1e-9); /* v483 */ }
 // 달마다 (npc.js tpMonth — 배우기 전에): 매니저가 없는 회사는 기록을 지우고, 있으면 짠다 (새 연습생 · 트레이너나 매니저가 바뀐 달 · 1월과 7월에는 네 칸까지)
 function cuWMonth(s) {
   if (!CU.on || !wcoOn(s)) return;
@@ -140,7 +140,7 @@ function cuWMonth(s) {
   //   트레이너인 플레이어의 명단도 바로 맞춘다 (알림은 다음 달 acStuMonth — tr_asg)
   for (const j of ['trainer', 'acttrainer']) { const t = t0[j]; if (!t || t.st !== 'active' || t.hd || s.army || !t.students) continue; const M = cuMine(s, t); if (M) t.asN = (t.asN || []).concat(acStuRoll(s, t, M)); }
 }
-function cuWM(s, a, n) { return cuMgr(cuWIds(s, 'ag:' + a.id).map(id => ({ id, v: cuWMgV(s, id, a.kind) })), n); }
+function cuWM(s, a, n) { const L = cuWIds(s, 'ag:' + a.id); return cuMgr(L.map(id => ({ id, v: cuWMgV(s, id, a.kind) })), n, L.length ? wcoRsE(s, 'ag:' + a.id, L.length, L) : 0); /* v483 */ }
 // 회사 하나 (L 그 회사 연습생 기록). jn: 플레이어가 막 들어온 때 — 함께한 달은 세지 않는다. 돌려주는 값 { O 대상, M 매니저들, T 트레이너, n 바뀐 사람 수 } 또는 null (매니저나 대상이 없다)
 function cuWOne(s, a, L, jn) {
     const k = 'ag:' + a.id, c = s.w.C[k], O = c ? cuWList(s, a, L) : [], I = c ? cuWIds(s, k) : [];
@@ -159,7 +159,7 @@ function cuOld(O, k) { return O.filter(o => o.id !== 'me' && !o.q.cu && o.ks.inc
 function cuWTl(s, a, id, k) { return !id ? 0 : (id === 'me' ? cuMeTl(s, k) : tpTeach(s.w.P[id] || {}, k)) * cuWOv(s, a, id, k); }
 function cuMeTl(s, k) { const j = k === 'acting' && trackOn(s, 'acttrainer') ? 'acttrainer' : 'trainer'; return teachLv(me(s), k) * [0, 0.7, 1][Math.min(2, slotsOn(s, 'c_' + j))]; }
 // 그 담당의 몫 (사람 수): 맡은 칸 ÷ 2 + 커리큘럼 밖 사람을 그 분야 트레이너끼리 나눈 몫
-function cuWOvN(s, a, id, k) { const N = tpLearnN(s, a)[k] || 0, A = (TP_LN.A[a.id] || {})[k] || 0; return Math.ceil((TP_LN.P[a.id + ':' + id] || 0) + Math.max(0, N - A) / Math.max(1, tpTrN(s, a.id, k))); }
+function cuWOvN(s, a, id, k) { const N = tpLearnN(s, a)[k] || 0, A = (TP_LN.A[a.id] || {})[k] || 0; const K9 = 'ag:' + a.id, n = tpTrN(s, a.id, k); return Math.ceil((TP_LN.P[a.id + ':' + id] || 0) / wcoRsE(s, K9, 1, [id]) + Math.max(0, N - A) / (n ? wcoRsE(s, K9, n, wcoRsTr(s, a.id, k)) : 1) - 1e-9); /* v483 */ }
 function cuWOv(s, a, id, k) { return coTrOv(cuWOvN(s, a, id, k)); }
 // 그 연습생 (기록 q · 성격 tr)과 담당의 상성 배수
 function cuWF(s, o, k) { const id = o.q.ta && o.q.ta[k]; if (!id) return 1; const t = { id, tr: id === 'me' ? me(s).trait : (s.w.P[id] || {}).tr }; return CU.f[cuPair(s, o, t, (o.q.tdm || {})[id])]; }

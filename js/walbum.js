@@ -208,7 +208,7 @@ function waStkRun(s, k, N, now, seed, fin) {
   const nm = sl.n, t = sl.t, a = { t, r: c.r != null ? c.r : WCO.r0[t] }, pn = 0.25 + t * 0.17, me = waStkMe(s, k), gs = waStkGs(s, k, N), W = fin ? { lead: null, mem: [], pl: fin } : waStkWho(s, k), on = !!warMe(s, k) || !!fin, ld = fin ? fin.lead : W.pl && warMe(s, k) === 2;
   let low = 999;
   const mk = u => { let r = null; const no = { has: id => u.includes(id) }; for (let i = 0; i < 3; i++) { r = waCmp(s, no, !U.chance(pn)); if (!r || sgOk(s, r.id, nm)) break; } if (!r) return null; u.push(r.id); return waSong(s, r, waOpenC(s, r, TRENDS, TRENDS), 'open', a); };
-  const x = { co: nm, mk, old: u => sgTake(s, nm, u, now) }, name = L => { const T = B.songs.map(z => z.title); for (const d of L) if (!d.title) { d.title = waTitle(s, d.c, T); T.push(d.title); } };
+  const x = { co: nm, mk, old: u => sgTake(s, nm, u, now), keepF: seed || fin ? null : up => wcoRsKeep(s, k, warHr(s, k), up, W.pl) /* v483 */ }, name = L => { const T = B.songs.map(z => z.title); for (const d of L) if (!d.title) { d.title = waTitle(s, d.c, T); T.push(d.title); } };
   if (W.pl && !fin && anrWin(s)) { const G = stkCollect(s, x, W.lead, W.mem, W.pl); name(G.L); anrPkOpen(s, k, now, W, G, gs, B); return; }
   const anr = on ? s.tracks.anr : null;
   stkRun(s, B, {
@@ -297,9 +297,9 @@ function waPut(s, n, a, B, D, L, c, tt, pd) {
   if (B) { const on = new Set(L.map(d => d.z).filter(Boolean)); B.songs = B.songs.filter(z => !on.has(z)); for (const d of D) if (!d.z && !L.includes(d)) stkBack(s, d, a.nm, 'c', s.t); } // 실은 곡만 창고에서 빠지고, 안 실린 창고 밖 곡은 작곡가에게
   //   편곡 · 작사: 큰 회사는 밖에 맡긴다 (album.js albPolish와 같은 크기) — 편곡 몫은 모든 곡, 작사 몫은 타이틀만
   const cr = msCredits(s, n, { id: L[0].cid }, !pd ? null : me_ ? { id: s.me, sk: { compose: [pd.co] } } : s.w.P[pd.id]), out = cr && U.chance([0, 0, 0.4, 0.8][a.t]), lv = (i, j) => cr && cr.by[i] ? cr.by[i] === s.me && me_ ? pd.co : msLv(s.w.P[cr.by[i]], j) : 50, wa = 0.25 + lv(2, 'p') * 0.02, wl = 0.25 + lv(1, 'l') * 0.015;
-  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, tr = tqAlb(s, a.id, n.f), T = [...tt]; // v403: tr 그 회사 트레이너 몫 (monthly.js)
+  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, tr = tqAlb(s, a.id, n.f), mx = a.k ? wcoRsM(s, a.k, 'mx') : 0 /* v483: 녹음 · 믹싱 기술 */, T = [...tt]; // v403: tr 그 회사 트레이너 몫 (monthly.js)
   A.c = c;
-  A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr))), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
+  A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr) + mx)), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
   A.by = cr ? cr.by : [L[0].cid, null, null, null]; if (pd && !A.by[2]) A.by[2] = me_ ? s.me : pd.id; // v405: 밴드 · 싱어송라이터의 앨범도 전담 프로듀서는 적는다
   anrAlb(s, n, A, L); // v383: 플레이어가 A&R 직원으로 고른 곡이 실렸으면 그 앨범을 따라간다 (musicstaff.js)
   //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)
