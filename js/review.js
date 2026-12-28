@@ -426,7 +426,7 @@ function rvCoOff(s, t, f, x) {
   o.sal = Math.round(Math.max(c.sal * U.fl(...RVK.up), coStaffSal(J, WCO_MF[sl.kd] || 'music', sk1 != null ? sk1 : sk) * (b === 'hd' ? LD.hd.wc : 1)) / 1e5) * 1e5; return o;
 }
 function rvCoAsk(s, t, f, x, o) {
-  const c = x.co, C = coCeo(t, f), tm = CO_TEAM_ORD.includes(coTeamOf(c.job)), hd = tm && coTms(s, t, f, c.job).some(y => y.H === x), top = c.hdv || hd || !tm && coStaff(s, c.job, f).length === 1 /* 팀이 없는 일을 혼자 맡은 사람도 (켄고 검수) */, d = Object.assign({ id: x.id, f, nm: rvCoNm(t, f, x, hd), sal: c.sal }, o ? { o } : {});
+  const c = x.co, C = coCeo(t, f), tm = CO_TEAM_ORD.includes(coTeamOf(c.job)), hd = tm && coTms(s, t, f, c.job).some(y => y.H === x), top = c.hdv || hd || !tm && coStaff(s, c.job, f).length === 1 /* 팀이 없는 일을 혼자 맡은 사람도 (켄고 검수) */ || !!coRsWhat(s, t, f, x.id) /* v485: 연구 담당도 */, d = Object.assign({ id: x.id, f, nm: rvCoNm(t, f, x, hd), sal: c.sal }, o ? { o } : {});
   if (top && !C && !s.army) { queueEv(s, 'rv_keep', 0, d, true); return; }
   //   대리 · 사원 (그리고 CEO가 맡은 회사)은 창 없이: CEO는 월급을 맞춰 붙잡아 본다
   if (top && C && U.chance(rvKeepP(s, d, 0))) { rvKept(s, x, o ? o.sal : Math.round(c.sal * (1 + RVK.raise) / 1e4) * 1e4); return; }
@@ -456,7 +456,7 @@ E({
   title: (s, d) => d.o ? d.o.sf ? '서치펌이 접촉한 스태프' : '스카우트 제의를 받은 스태프' : '사직서',
   init(s, d) { const x = s.people[d.id]; if (!coOn(s) || !rvCoIn(s, { id: d.id }) || d.o && (!s.w.C[d.o.k] || d.o.top && ldTop(s, d.o.k, d.o.g))) { d.skip = true; return; } d.sal = x.co.sal; d.r = Math.round(d.sal * (1 + RVK.raise) / 1e4) * 1e4; if (d.o) d.h = Math.round((d.sal + (d.o.sal - d.sal) * 0.4) / 1e4) * 1e4; d.p = d.o && d.o.sf ? SFM.keep.concat(0).map(u => sfKeepP(s, d, u)) : [0, 1, 2].map(w => rvKeepP(s, d, w)); },
   text: (s, d) => { const x = s.people[d.id], sl = d.o && wcoSlot(d.o.k), b = d.o && ldB(d.o.g); return d.o && d.o.sf ? `${d.nm} ${x.name}에게 서치펌에서 접촉한 것 같다.` /* v406: 어디서 부르는지 · 조건은 모른다 */ : d.o ? `${d.nm} ${josa(x.name, '이가')} 「${sl.n}」에서 ${d.o.top ? LD_GN[b] : LD_TN[b] || LD_GN[b]} 자리를 제의받았다.` : `${d.nm} ${josa(x.name, '이가')} 사직서를 냈다.`; },
-  html(s, d) { const x = s.people[d.id], w = rvC(s, x); return `<div class="m-text">${U.esc(EVENTS.rv_keep.text(s, d))}</div>` + infoTable([['업무 평가', `${Math.round(w.ev)}${w.g && w.g[1] != null ? ` · 지난해 ${RV.g[w.g[1]]}` : ''}`], ['월급', fmtWon(d.sal)], d.o && !d.o.sf ? ['제의받은 월급', fmtWon(d.o.sal)] : null, ['나서는 사람', rvNot(d.id, () => coPersTxt(s, d.f)) || '-']].filter(Boolean)); },
+  html(s, d) { const x = s.people[d.id], w = rvC(s, x); return `<div class="m-text">${U.esc(EVENTS.rv_keep.text(s, d))}</div>` + infoTable([['업무 평가', `${Math.round(w.ev)}${w.g && w.g[1] != null ? ` · 지난해 ${RV.g[w.g[1]]}` : ''}`], ['월급', fmtWon(d.sal)], coRsWhat(s, coT(s), d.f, d.id) ? ['연구 담당', coRsWhat(s, coT(s), d.f, d.id)] /* v485 */ : null, d.o && !d.o.sf ? ['제의받은 월급', fmtWon(d.o.sal)] : null, ['나서는 사람', rvNot(d.id, () => coPersTxt(s, d.f)) || '-']].filter(Boolean)); },
   ch(s, d) {
     const x = s.people[d.id], go = s => rvCoIn(s, { id: d.id }) ? rvCoGo(s, coT(s), d.f, x, d.o) : '', T = (w, sal) => s => { if (!rvCoIn(s, { id: d.id })) return ''; const ok = U.chance(d.p[w]); rvNot(d.id, () => coPersUse(s, d.f, ok ? 1 : 0, ok ? 0 : 1)); if (!ok) return `붙잡지 못했다. ${go(s)}`; rvKept(s, x, sal); return `${josa(x.name, '이가')} 남기로 했다. 월급 ${fmtWon(x.co.sal)}.`; };
     if (d.o && d.o.sf) return sfKeepCh(s, d, T, go); // v406
@@ -473,5 +473,5 @@ const RV_SD = [
 const RV_CSD = [
   ['업무 평가', "해마다 12월에 대표가 바로 아래 스태프를 평가한다: 매우 높음 +4 · 높음 +2 · 보통 0 · 낮음 −2 · 매우 낮음 −4. CEO가 있으면 CEO를, 없으면 본부장을, 본부가 없으면 팀장과 팀 없는 스태프를 평가한다. 그 아래는 윗사람이 평가한다. 등급마다 월급이 10 · 6 · 3 · 1 · 0% 오르고, 대표는 줄마다 바꿀 수 있다 (첫 월급의 2.2배까지). 자본금이 마이너스인 회사는 올리지 못한다. '평가 맡기기'를 켜면 창 없이 올해 실적대로 정해진다"],
   ['올해 실적', '스태프의 실력과 올해 실제로 한 일로 정해진다: 낸 곡과 앨범의 최고 순위 (마케터 · A&R · 공연 기획자 · 사내 프로듀서), 가르친 사람이 자란 만큼 (트레이너), 맡은 채널의 구독자 (편집자), 새로 들인 연습생과 크리에이터 (캐스팅 디렉터), 공개한 작품 (기획 PD · 마케터)'],
-  ['떠나려는 스태프', "실적보다 낮은 등급을 받거나 등급보다 월급이 덜 오르면 불만이 쌓인다 (야심가 · 예민함 · 완벽주의는 크게, 느긋함 · 다정함은 작게). 불만이 클수록 다른 회사가 데려가기 쉽고 스스로 그만두기도 한다. 팀장 · 본부장과 그 일을 혼자 맡은 스태프는 붙잡을 수 있다 — 화술 · 사이 · 성격 · 불만에 달렸다. 두 해 이어 '매우 낮음'이면 팀장 · 본부장은 자리에서 내려오고 팀원은 정리해고 대상으로 표시된다"],
+  ['떠나려는 스태프', "실적보다 낮은 등급을 받거나 등급보다 월급이 덜 오르면 불만이 쌓인다 (야심가 · 예민함 · 완벽주의는 크게, 느긋함 · 다정함은 작게). 불만이 클수록 다른 회사가 데려가기 쉽고 스스로 그만두기도 한다. 팀장 · 본부장, 연구 담당과 그 일을 혼자 맡은 스태프는 붙잡을 수 있다 — 화술 · 사이 · 성격 · 불만에 달렸다. 두 해 이어 '매우 낮음'이면 팀장 · 본부장은 자리에서 내려오고 팀원은 정리해고 대상으로 표시된다"],
 ];
