@@ -441,7 +441,7 @@ E({
     { const a = d.pl.vn, b = vnFix(s, 'cc', d.pl.v, a); if (b !== a) { d.pl.vn = b; if (a && b) d.pl.mv = vnN(a); } }
     const R = d.r = ccRun(s, t, g, d.pl);
     vnShow(s, d.pl.vn, g.name, R.sold, R.cap);
-    R.ticket = R.sold * R.price; R.fee = R.ticket * CC_FEE; R.goods = R.sold * U.fl(2.5, 4.5) * 1e4 * (0.7 + R.heat / 100 * 0.6); R.cost = d.cost || ccCostP(s, d.pl);
+    R.ticket = R.sold * R.price; R.fee = R.ticket * CC_FEE; R.goods = R.sold * U.fl(2.5, 4.5) * 1e4 * (0.7 + R.heat / 100 * 0.6) * coRsM(s, coGF(g), 'gd') /* v477 */; R.cost = d.cost || ccCostP(s, d.pl);
     const rev = Math.round(R.ticket - R.fee + R.goods);
     coIn(t, rev, '콘서트', 'music'); R.pay = coSettle(s, t, g, rev); R.net = rev - R.pay - R.cost;
     const h = R.heat; R.f0 = coGFans(g);

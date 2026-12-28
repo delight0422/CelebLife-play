@@ -2617,3 +2617,10 @@ table.tt-w td b, table.tt-w td small { display: block; white-space: nowrap; over
 @media (max-width: 760px) { .sr-two { grid-template-columns: minmax(0, 1fr); } }
 .sr-sk td, .sr-sk th { padding: 6px 10px; } .sr-sk .potv { margin-left: 0; }
 .pinfo .lk { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* v477: 회사 '연구' 탭 */
+.rs-lab { border: 1px solid #e2e3e9; background: #f6f7f9; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+.rs-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; } .rs-h b { font-size: var(--fs-3); } .rs-h span, .rs-now span { color: var(--muted); font-size: var(--fs-2); font-weight: 600; }
+.rs-now { display: flex; align-items: center; gap: 12px; } .rs-now b { font-size: var(--fs-4); } .rs-now .btn { margin-left: auto; }
+.rs-lab .bar { height: 8px; margin: 8px 0 12px; } .rs-lab .tt-bar { margin: 10px 0; } .rs-lab .rs-nx { margin-bottom: 0; } .rs-t th.hsa-bt { text-align: right; } .rs-t tr.rs-off td { color: var(--muted); }
+.rs-lab .ap-tab:disabled { opacity: .4; cursor: not-allowed; } .rs-t th .btn { color: var(--ink); }
+.rs-c { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e2e3e9; border-radius: 6px; padding: 3px 4px 3px 10px; font-weight: 700; } .rs-x { border: 0; background: #eef0f5; border-radius: 4px; font: inherit; font-size: var(--fs-1); font-weight: 700; padding: 2px 8px; color: var(--red); cursor: pointer; }

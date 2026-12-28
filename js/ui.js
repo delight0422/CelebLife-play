@@ -727,7 +727,7 @@ function g2ActRun(x) {
 const G2_ROOM_BG = {
   lobby: ['sc/lobby', 2.4, 40, 62], ceo: ['sc/ceo', 2.4, 50, 62], meet: ['sc/meeting', 2.4, 22, 58], office: ['sc/office', 2.4, 45, 62],
   work: ['st/solohall', 2.6, 50, 70], wait: ['sc/waiting', 2.36, 40, 60], prac: ['sc/practice', 2.3, 20, 62], dance: ['sc/practice', 2.36, 50, 62],
-  vocal: null, band: ['st/soloclub', 2.2, 50, 70], show: ['sc/waiting', 2.6, 92, 60], game: ['bg/m', 2.2, 60, 66],
+  vocal: null, band: ['st/soloclub', 2.2, 50, 70], show: ['sc/waiting', 2.6, 92, 60], game: ['bg/m', 2.2, 60, 66], lab: ['sc/meeting', 2.4, 60, 58],
 };
 // 할 일 줄의 그림: 이름 앞에 붙은 그림 → 이름에 든 말 → 그 방 그림
 const G2_CO_IC = [[/데뷔평가/, '🏆'], [/데뷔조|밴드 만들기/, '👥'], [/오디션/, '🎤'], [/돈 넣기/, '💰'], [/돈 꺼내기/, '💸'], [/준비$/, '🎵'], [/프로듀서/, '🎧'], [/굿즈/, '🛍️'], [/콘서트|라이브/, '🎪'], [/캐스팅 디렉터/, '🔍'], [/마케터/, '📣'], [/A&R/, '💿'], [/PD/, '🎬'], [/트레이너/, '🧑‍🏫'], [/편집자/, '✂️'], [/영입/, '🤝'], [/합동/, '🎬'], [/행사/, '🎉'], [/3D/, '🧊'], [/자회사/, '🏬']];
@@ -834,7 +834,7 @@ function g2MgmtRows(s, t, b, R) {
   const C = coCeo(t, b), nm = C ? (ceoP(s, C) || {}).name || 'CEO' : '';
   const A = coRoomMgmt(s, t, b, R).map(a0 => {
     const a = C ? coCeoRO(a0, nm) : a0;
-    const sub = a.t === '등급 올리기' ? (R.lv >= 3 ? CO_RLV_N[3] : `${CO_RLV_N[R.lv]} → ${CO_RLV_N[R.lv + 1]} · ${fmtWon(coUpgCost(R))}`) : a.t === '방 넓히기' ? (R.w >= 3 ? '3칸' : `${R.w + 1}칸 · 최대 ${coRoomCapW(R.k, R.w + 1)}명 · ${fmtWon(coWidenCost(R))}`) : g2ActShort(a.h);
+    const sub = a.t === '등급 올리기' ? (R.lv >= 3 ? CO_RLV_N[3] : `${CO_RLV_N[R.lv]} → ${CO_RLV_N[R.lv + 1]} · ${fmtWon(coUpgCost(R))}`) : a.t === '방 넓히기' ? (R.w >= 3 ? '3칸' : `${R.w + 1}칸 · 최대 ${coRoomSzN(R.k, R.w + 1)} · ${fmtWon(coWidenCost(R))}`) : g2ActShort(a.h);
     return Object.assign({}, a, { sub, offBtn: g2WhyShort(a.why) });
   });
   if (R.k === 'office' && !C) { const why = coOfficeSetWhy(s, t, b, R); A.unshift({ emo: '👔', t: R.team ? '팀 바꾸기' : '팀 정하기', sub: R.team ? `지금 ${coTeamN(t, b, R.team, R.tf, R)}` : '팀 없음', ok: !why, why, offBtn: '사람 있음', btn: R.team ? '바꾸기' : '정하기', ui: () => g2TeamOpen(b, R.id) }); }
@@ -1001,10 +1001,10 @@ function g2TeamDo(v) {
 // v367: 특기 연습실 등급 고르기 (방 고르기에서 특기 연습실을 누르면 같은 팝업이 바뀐다 — c.lvk = 방 종류). 카드 = 기본 · 좋은 · 최고급
 const G2_LV_IC = ['', '🔹', '🔷', '💎'];
 function g2LvHTML(s, t, c) {
-  const k = c.lvk, D = coRK(k), w = g2BuildW(c), L = coBuildLvOpts(s, t, c.b, k, w, c.fl, g2BuildX(c, w)), ks = D.sp.k.map(x => SKILLS[x].n).join(' · ');
-  const hd = `<b>${D.ic} ${U.esc(D.n)} · ${c.fl + 1}층 · ${w}칸</b><span class="bw-m">💰 자본금 <b>${fmtWon(coM(t, c.b))}</b></span><button type="button" class="rw-x" data-close>✕</button>`;
+  const k = c.lvk, D = coRK(k), w = g2BuildW(c), L = coBuildLvOpts(s, t, c.b, k, w, c.fl, g2BuildX(c, w)), lab = k === 'lab', ks = lab ? '' : D.sp.k.map(x => SKILLS[x].n).join(' · '), fs = lab ? coRsFs(t, c.b) : []; if (lab && !fs.includes(c.tf)) c.tf = fs[0]; // v477: 연구실은 설비 · 쓰는 회사
+  const hd = `<b>${D.ic} ${U.esc(D.n)} · ${c.fl + 1}층 · ${w}칸</b>${fs.length > 1 ? `<span class="bw-seg">${fs.map(f => `<button type="button" class="${f === c.tf ? 'on' : ''}" data-cbtf="${f}">${U.esc(coFName(t, f))}</button>`).join('')}</span>` : ''}<span class="bw-m">💰 자본금 <b>${fmtWon(coM(t, c.b))}</b></span><button type="button" class="rw-x" data-close>✕</button>`;
   const C = L.map(o => { const poor = !o.ok && /자본금/.test(o.why);
-    return `<button type="button" class="bw-c${o.ok ? '' : ' off'}" data-cblv="${o.lv}"><em>${G2_LV_IC[o.lv]}</em><span class="rw-tx"><b>${o.n}</b><small>${U.esc(ks)} 연습 <i>×${o.mult}</i> · 최대 ${coRoomCapW(k, w)}명</small></span>`
+    return `<button type="button" class="bw-c${o.ok ? '' : ' off'}" data-cblv="${o.lv}"><em>${G2_LV_IC[o.lv]}</em><span class="rw-tx"><b>${o.n}</b><small>${lab ? `${o.lv}단계까지 연구 · ${coRoomSzN(k, w)}` : `${U.esc(ks)} 연습 <i>×${o.mult}</i> · 최대 ${coRoomCapW(k, w)}명`}</small></span>`
       + `<span class="bw-p"><b>${!o.ok && !poor ? g2WhyShort(o.why) : fmtWon(o.price)}</b><small${poor ? ' class="neg"' : ''}>${poor ? '자본금이 모자라다' : `매달 ${fmtWon(o.up)}`}</small></span></button>`; });
   return `<div class="bw-hd">${hd}</div><div class="bw-grid">${C.join('')}</div>`;
 }
@@ -1017,7 +1017,7 @@ function panel_cobuild() {
   let h = `<div class="bw-hd"><b>🔨 증축 · ${c.fl + 1}층</b><span class="bw-seg">${[1, 2, 3].map(n => `<button type="button" class="${n === w ? 'on' : n > seg ? 'off' : ''}" data-cbw="${n}">${n}칸</button>`).join('')}</span><span class="bw-m">💰 자본금 <b>${fmtWon(coM(t, c.b))}</b></span><button type="button" class="rw-x" data-close>✕</button></div>`;
   h += `<div class="bw-grid">` + L.map(o => {
     const poor = !o.ok && /자본금/.test(o.why), has = !o.ok && /이미 있다/.test(o.why);
-    return `<button type="button" class="bw-c${o.ok ? '' : ' off'}" data-cbk="${o.k}"><em>${o.ic}</em><span class="rw-tx"><b>${U.esc(o.n)}${o.w !== w ? '<u>1칸</u>' : ''}</b><small>${[U.esc(o.eff).replace(/([↑↓])/g, '<i>$1</i>'), o.cap ? `최대 ${o.cap}명` : ''].filter(Boolean).join(' · ')}</small></span>`
+    return `<button type="button" class="bw-c${o.ok ? '' : ' off'}" data-cbk="${o.k}"><em>${o.ic}</em><span class="rw-tx"><b>${U.esc(o.n)}${o.w !== w ? '<u>1칸</u>' : ''}</b><small>${[U.esc(o.eff).replace(/([↑↓])/g, '<i>$1</i>'), o.sz ? `최대 ${o.sz}` : ''].filter(Boolean).join(' · ')}</small></span>`
       + `<span class="bw-p"><b>${has ? '이미 있음' : !o.ok && !poor ? g2WhyShort(o.why) : fmtWon(o.price) + (o.sp ? '~' : '')}</b>${has ? '' : `<small${poor ? ' class="neg"' : ''}>${poor ? '자본금이 모자라다' : `매달 ${fmtWon(o.up)}`}</small>`}</span></button>`; // v367: 특기 연습실은 기본 등급 값 뒤에 ~ (누르면 등급을 고른다)
   }).join('') + `</div>`;
   return h;
@@ -1027,7 +1027,7 @@ function g2BuildDo(k, team, tf, lv) {
   const t = coT(s), w = coRK(k).fix ? 1 : g2BuildW(c), x0 = g2BuildX(c, w), why = coCeo(t, c.b) ? 'CEO가 맡고 있다' : coBuildWhy(s, t, c.b, k, w, c.fl, x0, lv);
   if (why) { toast(why); return; }
   if (k === 'office' && team === undefined) { c.office = 1; renderPanel(); return; } // v366: 사무실은 쓸 팀부터 고른다
-  if (coRK(k).sp && lv === undefined) { c.lvk = k; renderPanel(); return; } // v367: 특기 연습실은 등급부터 고른다
+  if (coRLv(k) && lv === undefined) { c.lvk = k; renderPanel(); return; } // v367: 특기 연습실은 등급부터 고른다
   const L0 = s.log[s.log.length - 1], r = coBuild(s, t, c.b, k, w, c.fl, x0, team, tf, lv);
   if (r) addLog(s, r, 'ev');
   actAuto(s); save(s); UI.ceoD = null;
@@ -2674,6 +2674,7 @@ function dictCareerHTML(s) {
         if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD); // v357 (company.js)
         if (c.id === 'agency' && typeof POT_DD !== 'undefined') h += dxBox('⭐ 잠재력 별', POT_DD); // v417 (company.js)
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 스태프 · 시설', CO_SD); // v366 (company.js)
+        if (c.id === 'agency' && typeof CORS_SD !== 'undefined') h += dxBox('🔬 내 회사의 연구', coRsSD()); // v477 (cors.js)
         if (c.id === 'agency' && typeof DV_SD !== 'undefined') h += dxBox('🏛️ 내 회사의 본부', DV_SD); // v394 (lead.js)
         if (typeof CB_SD !== 'undefined' && (c.id === 'agency' || LD_ALL.includes(c.id) && c.id !== 'headhunter' || ['idol', 'solo', 'band'].includes(c.id))) h += dxBox('🗓️ 활동 계획표', CB_SD); // v396 (cbplan.js)
         if (typeof PV_SD !== 'undefined' && (c.id === 'agency' || (LD_ALL.includes(c.id) && c.id !== 'anr' && c.id !== 'headhunter') || PV_ME.includes(c.id))) h += dxBox('🗓️ 활동 방침', PV_SD); // v397 (policy.js)
@@ -4205,7 +4206,8 @@ document.addEventListener('click', e => {
   if (t.dataset.crin) { if (UI.cr) g2SeatDo(t.dataset.crin, UI.cr.rid); return; }
   if (t.dataset.cbw) { const c = UI.cb, n = +t.dataset.cbw; if (!c) return; if (n > c.e - c.a + 1) { toast(`이 자리에는 빈 칸이 ${c.e - c.a + 1}칸만 이어져 있다`); return; } c.w = n; renderPanel(); return; }
   if (t.dataset.cbk) { g2BuildDo(t.dataset.cbk); return; }
-  if (t.dataset.cblv) { const c = UI.cb; if (c && c.lvk) g2BuildDo(c.lvk, undefined, undefined, +t.dataset.cblv); return; }
+  if (t.dataset.cblv) { const c = UI.cb; if (c && c.lvk) g2BuildDo(c.lvk, undefined, c.lvk === 'lab' ? c.tf : undefined, +t.dataset.cblv); return; }
+  if (t.dataset.cbtf) { const c = UI.cb; if (c) c.tf = t.dataset.cbtf; renderPanel(); return; } // v477
   if (t.dataset.cbt != null) { g2TeamDo(t.dataset.cbt); return; }
   if (t.dataset.g2why != null) { toast(t.dataset.g2why || '지금은 할 수 없다'); return; }
   if (t.dataset.role) { if (UI.role !== t.dataset.role) { UI.role = t.dataset.role; render(); return; } UI.jobId = t.dataset.role; UI.jobFrom = ''; UI.jobTab = t.dataset.role === 'none' ? 'apply' : 'act'; openPanel('job'); return; }

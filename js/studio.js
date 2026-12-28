@@ -1263,7 +1263,7 @@ function coARev(s, t, pj, sc) {
     res = `누적 조회수 ${fmtFans(views).replace('명', '회')}`;
     L.push(['플랫폼 구매', B * 0.7], [`조회수 광고 수익 (수수료 ${Math.round(T.fee * 100)}% 뗌)`, views * 30 * (1 - T.fee)]);
   }
-  L.push(['굿즈·캐릭터 라이선스', B * A.goods * Math.min(r, 3) * srcF]);
+  L.push(['굿즈·캐릭터 라이선스', B * A.goods * Math.min(r, 3) * srcF * coRsM(s, 'anime', 'gd')]); // v477
   for (const x of L) x[1] = Math.round(x[1] / 1e5) * 1e5;
   return { L, res, mv, total: L.reduce((a, x) => a + x[1], 0) };
 }

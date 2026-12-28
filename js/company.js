@@ -141,7 +141,7 @@ function coBldB(t, b) { if (!t || !t.f) return null; const m = coMainF(t); if (!
 //   v366: 처음 받은 사무실은 팀을 아직 정하지 않았다 (R.tbd — 사무실에 앉는 첫 직원의 팀이 쓴다)
 function coBldMake(f, fl, rid) { const B = { fl, dep: coBldDepOf(fl, rid), rooms: [] }; coRoomNew(B, 'lobby', 1, 0, 0, 1, 0); const R = coRoomNew(B, coBldFirstK(f), 1, 0, 1, 1, 0); if (R.k === 'office') R.tbd = 1; return B; }
 // v366: 방을 새 사옥 데이터로 옮겨 적을 때 사무실 팀(team · tf · tbd)이 빠지지 않게
-function coRoomCopy(R, o) { const X = Object.assign({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv || 1, paid: R.paid || 0 }, o || {}); if (R.k === 'office') { if (R.team !== undefined) X.team = R.team; for (const k of ['tf', 'tbd', 'hd', 'tw1', 'dv']) if (R[k]) X[k] = R[k]; if (R.col !== undefined) X.col = R.col; } return X; }
+function coRoomCopy(R, o) { const X = Object.assign({ id: R.id, k: R.k, fl: R.fl, x: R.x, w: R.w, lv: R.lv || 1, paid: R.paid || 0 }, o || {}); if (R.k === 'office') { if (R.team !== undefined) X.team = R.team; for (const k of ['tf', 'tbd', 'hd', 'tw1', 'dv']) if (R[k]) X[k] = R[k]; if (R.col !== undefined) X.col = R.col; } if (R.k === 'lab') { if (R.tf) X.tf = R.tf; if (R.rs) X.rs = R.rs; } /* v477 */ return X; }
 function coBldRent(t, b) { const B = coBldB(t, b); return B ? coBldRentOf(B.fl, coLocRid(t), b) : 0; }
 function coLocRid(t) { return t && CO_LOC[t.loc] ? t.loc : 'metro'; }
 // ───── 방 종류 · 크기 · 값 ─────
@@ -161,25 +161,29 @@ const CO_RK = {
   office: { n: '사무실', ic: '👔', cost: 3000e4, eff: '' },
   work: { n: '녹음/작업실', ic: '🎼', cost: 1e8, fs: ['music'], eff: '곡 완성도 ↑' },
   edit: { n: '편집실', ic: '✂️', cost: 5000e4, fs: ['mcn'], eff: '편집 ↑' },
+  lab: { n: '연구실', ic: '🔬', cost: 1e8, lm: [0, 1, 2.5, 6], fs: ['music', 'vidol', 'mcn', 'anime'], eff: '' }, // v477 (cors.js): lm 설비 1 · 2 · 3의 값 배수 (특기 연습실처럼 등급이 있는 방)
   game: { n: '방송 · 게임 스튜디오', ic: '🎮', cost: 1e8, fs: ['vidol'], eff: '방송 · 게임 연습 ↑' }, // v367: 3천만 → 1억 (같은 효과의 연기 · 예능 '좋은'보다 싸게 · '기본'보다 비싸게)
   wait: { n: '그룹 대기실', ic: '🛋️', cost: 5000e4, fs: CO_ROOM_FS, eff: '논란 ↓ · 재계약 ↑ · 구독자 이탈 ↓' },
   prac: { n: '연습실', ic: '🏋️', cost: 1000e4, fs: CO_PRAC_FS, eff: '' },
 };
 const CO_PRAC_K = ['prac', 'game'].concat(CO_ROOMS.map(r => r.id));
-const CO_RKINDS = CO_PRAC_K.concat(['wait', 'work', 'edit', 'office', 'meet', 'ceo', 'lobby']);
+const CO_RKINDS = CO_PRAC_K.concat(['wait', 'work', 'edit', 'lab', 'office', 'meet', 'ceo', 'lobby']);
 function coRoomOf(k) { return CO_ROOMS.find(r => r.k.includes(k)); }
 // v366: 팀 (기획-v366.md — 사용자 원본 이름). 팀 사무실(R.team = 직업 · R.tf = 회사 분야)에는 그 회사 그 팀만 앉는다. 사내 프로듀서 · 편집자는 '개인 활동' (팀 사무실 없음 — 녹음/작업실 · 편집실)
 const CO_TEAM_N = { cast: '인사팀', mkt: '마케팅 팀', anr: 'A&R 팀', pd: '기획 팀', live: '공연 기획 팀', trainer: '트레이닝 팀', hf: '헤드헌터 팀' };
 const CO_TEAM_ORD = ['cast', 'mkt', 'anr', 'pd', 'live', 'trainer', 'hf'];
 function coRoomCost(r, lv) { return Math.round(CO_EQ.cost[lv] * r.w / 1e6) * 1e6; }
 function coRK(k) { const sp = CO_ROOMS.find(r => r.id === k); return sp ? { n: sp.n, ic: sp.ic, sp, fs: sp.fs, cost: coRoomCost(sp, 1), eff: `${sp.k.map(x => SKILLS[x].n).join(' · ')} 연습 ↑` } : CO_RK[k] || CO_RK.prac; }
+// 등급 (기본 · 좋은 · 최고급)이 있는 방: 특기 연습실 · 연구실 (v477)
+function coRLv(k) { const D = coRK(k); return !!(D.sp || D.lm); }
 // 방의 값 (그 크기 · 등급으로 처음부터 들일 때) · 매달 유지비
-function coRoomVal(k, w, lv) { const D = coRK(k); return Math.round((D.sp ? CO_EQ.cost[lv || 1] * D.sp.w : D.cost) * CO_RSIZE_M[w] / 1e6) * 1e6; }
-function coRoomUpOf(k, w, lv) { const D = coRK(k), v = D.sp ? CO_EQ.up[lv || 1] * D.sp.w * CO_RSIZE_M[w] : D.cost * CO_RSIZE_M[w] * CO_RUP_RATE; return v > 0 ? Math.max(10e4, Math.round(v / 10e4) * 10e4) : 0; }
+function coRoomVal(k, w, lv) { const D = coRK(k); return Math.round((D.sp ? CO_EQ.cost[lv || 1] * D.sp.w : D.cost * (D.lm ? D.lm[lv || 1] : 1)) * CO_RSIZE_M[w] / 1e6) * 1e6; }
+function coRoomUpOf(k, w, lv) { const D = coRK(k), v = D.sp ? CO_EQ.up[lv || 1] * D.sp.w * CO_RSIZE_M[w] : D.cost * (D.lm ? D.lm[lv || 1] : 1) * CO_RSIZE_M[w] * CO_RUP_RATE; return v > 0 ? Math.max(10e4, Math.round(v / 10e4) * 10e4) : 0; }
 function coRoomUp1(R) { return coRoomUpOf(R.k, R.w, R.lv); }
-function coRoomCap(R) { return R.k === 'lobby' ? CO_LOBBY_CAP : R.k === 'ceo' || R.k === 'meet' ? 0 : CO_RCAP[R.w] || 0; }
+function coRoomCap(R) { return R.k === 'lobby' ? CO_LOBBY_CAP : R.k === 'ceo' || R.k === 'meet' || R.k === 'lab' ? 0 : CO_RCAP[R.w] || 0; } // v477: 연구실의 자리는 담당 자리 (cors.js CORS.seat) — 사람이 앉는 방이 아니다
 function coRoomCapW(k, w) { return coRoomCap({ k, w }); }
-function coRoomLvN(R) { return coRK(R.k).sp ? CO_RLV_N[R.lv || 1] : ''; }
+function coRoomSzN(k, w) { return k === 'lab' ? `담당 ${CORS.seat[w]}명` : coRoomCapW(k, w) ? `${coRoomCapW(k, w)}명` : ''; }
+function coRoomLvN(R) { return coRLv(R.k) ? CO_RLV_N[R.lv || 1] : ''; }
 // 방 이름: 같은 종류가 여럿이면 번호를 붙인다 ('댄스 연습실 2')
 //   v366: 사무실은 쓰는 팀을 붙인다 ('사무실 (마케팅 팀)' — 한 사옥에 회사가 여럿이면 회사 분야까지)
 //   R을 주면 그 사무실의 팀 번호까지 (v384 — 같은 팀 사무실이 둘 이상일 때)
@@ -190,7 +194,7 @@ function coRoomName(t, b, R) {
   const n = coRK(R.k).n;
   return n + (L.length > 1 && i > 0 ? ` ${i + 1}` : '');
 }
-function coRoomNew(B, k, w, fl, x, lv, paid, team, tf) { const R = { id: 'r' + U.uid(), k, fl, x, w, lv: lv || 1, paid: paid || 0 }; if (k === 'office' && team !== undefined) { R.team = team || null; if (team && tf) R.tf = tf; } B.rooms.push(R); return R; }
+function coRoomNew(B, k, w, fl, x, lv, paid, team, tf) { const R = { id: 'r' + U.uid(), k, fl, x, w, lv: lv || 1, paid: paid || 0 }; if (k === 'office' && team !== undefined) { R.team = team || null; if (team && tf) R.tf = tf; } if (k === 'lab' && tf) R.tf = tf; B.rooms.push(R); return R; }
 function coRoomById(t, b, id) { const B = coBldB(t, b); return (B && id && B.rooms.find(R => R.id === id)) || null; }
 function coRoomHas(t, b, k) { const B = coBldB(t, b); return !!B && B.rooms.some(R => R.k === k); }
 // 유지비: b를 주면 그 사옥 것, 안 주면 모든 사옥 합
@@ -208,7 +212,7 @@ function coCellsRun(B, fl, x) { let n = 0; while (n < 3 && coCellsFree(B, fl, x 
 // ───── 증축 · 넓히기 · 등급 올리기 · 허물기 ─────
 // 돈은 사옥 주인 회사 자본금에서. fl · x를 안 주면 아래층 왼쪽부터 빈자리에 들인다
 //   v367: lv — 특기 연습실을 처음부터 그 등급으로 들일 때 (기본 1 · 좋은 2 · 최고급 3 — 다른 방은 늘 1)
-function coBuildLv(k, lv) { return coRK(k).sp ? U.clamp(lv || 1, 1, 3) : 1; }
+function coBuildLv(k, lv) { return coRLv(k) ? U.clamp(lv || 1, 1, 3) : 1; }
 function coBuildWhy(s, t, b, k, w, fl, x, lv) {
   const B = coBldB(t, b), D = coRK(k);
   if (!B) return '사옥이 없다';
@@ -228,7 +232,7 @@ function coBuildList(s, t, b, w, fl, x) {
   const fs = coBldFs(t, b);
   return CO_RKINDS.filter(k => { const D = coRK(k); return !D.fs || fs.some(f => D.fs.includes(f)); }).map(k => {
     const D = coRK(k), ww = D.fix ? 1 : w, why = coBuildWhy(s, t, b, k, ww, fl, x);
-    return { k, n: D.n, ic: D.ic, w: ww, price: coRoomVal(k, ww, 1), up: coRoomUpOf(k, ww, 1), cap: coRoomCapW(k, ww), eff: D.eff, ok: !why, why, sp: !!D.sp };
+    return { k, n: D.n, ic: D.ic, w: ww, price: coRoomVal(k, ww, 1), up: coRoomUpOf(k, ww, 1), cap: coRoomCapW(k, ww), eff: D.eff, ok: !why, why, sp: coRLv(k), sz: coRoomSzN(k, ww) };
   });
 }
 // v367: 특기 연습실 등급 고르기 (대표 화면 증축 팝업 · 회사 창 co_build_lv): 등급마다 { lv, n, mult: 연습 배율, price, up, ok, why }
@@ -244,8 +248,9 @@ function coBuild(s, t, b, k, w, fl, x, team, tf, lv) {
   //   team을 주지 않으면 (이벤트 co_build · 자동 증축이 팀 없이 들일 때) 팀을 아직 정하지 않은 사무실 — 처음 앉는 직원의 팀이 쓴다 (R.tbd)
   const R = coRoomNew(B, k, w, fl, x, lv, c, k === 'office' ? team || null : undefined, tf), n = coRoomName(t, b, R);
   if (k === 'office' && team === undefined) R.tbd = 1;
+  if (k === 'lab') { R.tf = coRsF(t, b, R); coRsRW(R); } // v477
   coSeatSettle(s, t, b, R);
-  return `${coBldN(t, b)} ${fl + 1}층에 ${josa(n, '을를')} 들였다 (${coRK(k).sp ? `${CO_RLV_N[lv]} · ` : ''}${w}칸${coRoomCap(R) ? ` · ${coRoomCap(R)}명` : ''} · ${fmtWon(c)}).`;
+  return `${coBldN(t, b)} ${fl + 1}층에 ${josa(n, '을를')} 들였다 (${coRLv(k) ? `${CO_RLV_N[lv]} · ` : ''}${w}칸${coRoomSzN(k, w) ? ` · ${coRoomSzN(k, w)}` : ''} · ${fmtWon(c)}).`;
 }
 // v366: 사무실을 쓸 팀 정하기 · 바꾸기 (비어 있는 사무실만 — 사람이 있으면 먼저 옮긴다). 그 사옥에 있는 회사의 팀 [{ job, f, n: 팀 이름 }]
 function coOfficeTeams(s, t, b) { const L = []; for (const f of coBldFs(t, b)) for (const job of CO_TEAM_ORD) if ((CO_NEW_JOBS[f] || []).includes(job)) L.push({ job, f, n: coTeamN(t, b, job, f) }); return L; }
@@ -274,11 +279,11 @@ function coWiden(s, t, b, R) {
   if (coWidenDir(B, R) < 0) R.x--;
   R.w++; R.paid = (R.paid || 0) + c;
   coSeatSettle(s, t, b, R);
-  return `${josa(n, '을를')} ${R.w}칸으로 넓혔다 (${coRoomCap(R)}명 · ${fmtWon(c)}).`;
+  return `${josa(n, '을를')} ${R.w}칸으로 넓혔다 (${coRoomSzN(R.k, R.w)} · ${fmtWon(c)}).`;
 }
 function coUpgCost(R) { return R.lv >= 3 ? 0 : coRoomVal(R.k, R.w, R.lv + 1) - coRoomVal(R.k, R.w, R.lv); }
 function coUpgWhy(s, t, b, R) {
-  if (!coRK(R.k).sp) return '등급이 없는 방이다';
+  if (!coRLv(R.k)) return '등급이 없는 방이다';
   if (R.lv >= 3) return '최고 등급이다';
   if (coM(t, b) < coUpgCost(R)) return `자본금이 모자라다 (${fmtWon(coUpgCost(R))} 필요)`;
   return '';
@@ -288,7 +293,7 @@ function coUpg(s, t, b, R) {
   const c = coUpgCost(R), D = coRK(R.k);
   coOut(t, c, '사옥 증축', b);
   R.lv++; R.paid = (R.paid || 0) + c;
-  return `${josa(coRoomName(t, b, R), '을를')} '${CO_RLV_N[R.lv]}' 등급으로 올렸다. ${D.sp.k.map(k => SKILLS[k].n).join(' · ')} 연습이 더 빨라진다. (${fmtWon(c)})`;
+  return `${josa(coRoomName(t, b, R), '을를')} '${CO_RLV_N[R.lv]}' 등급으로 올렸다. ${D.sp ? `${D.sp.k.map(k => SKILLS[k].n).join(' · ')} 연습이 더 빨라진다` : `이제 ${R.lv}단계까지 연구할 수 있다`}. (${fmtWon(c)})`;
 }
 // 허물기: 빈 칸으로 돌아간다. 들인 값의 30%를 돌려받는다. 안에 사람이 있으면 다른 방으로 옮긴 뒤에만
 //   v367: 들인 값을 적지 않은 아주 옛 방은 0 (지금 값의 30%를 받으면 큰돈 뒤 값이 불어난다)
@@ -301,7 +306,7 @@ function coRazeWhy(s, t, b, R) {
 function coRaze(s, t, b, R) {
   if (coRazeWhy(s, t, b, R)) return '';
   const B = coBldB(t, b), n = coRoomName(t, b, R), back = coRazeBack(R);
-  B.rooms = B.rooms.filter(x => x !== R); coTmDrop(s, t, R);
+  coRsDrop(s, t, R); B.rooms = B.rooms.filter(x => x !== R); coTmDrop(s, t, R);
   coIn(t, back, '방 처분', b);
   return `${josa(n, '을를')} 허물었다.${back ? ` (돌려받은 돈 ${fmtWon(back)})` : ''}`;
 }
@@ -1298,11 +1303,12 @@ function coCloseSub(s, f, why) {
   coLed(t, '자회사 정리', -v, f, true); coLed(t, '자회사 정리', v, m, true);
   t.f[m].money = (t.f[m].money || 0) + v;
   coCeoGone(s, t, true, f);
-  delete t.f[f]; coSync(t);
+  coRsLeave(s, t, f); /* v477 */ delete t.f[f]; coSync(t);
   // v198: 이 회사 사옥에 같이 있던 회사는 본사로 돌아간다 · 사옥 이름도 없어진다
   for (const x of coFields(t)) if (t.f[x].in === f) delete t.f[x].in;
   if (t.bldN) delete t.bldN[f];
   coSeatFix(s, t); // 본사로 돌아온 회사 사람들이 본사 방에 자리를 잡는다
+  coRsSync(s, t); // v477
   if (UI.coF === f) UI.coF = null;
   milestone(s, why === '파산' ? `${age(s)}세에 자회사 ${josa(`「${n}」`, '이가')} 파산했다.` : `${age(s)}세에 자회사 ${josa(`「${n}」`, '을를')} 정리했다.`);
   return `자회사 ${josa(`「${n}」`, '을를')} 정리했다. ${v >= 0 ? `남은 자본금 ${fmtWon(v)}은 모회사로 갔다.` : `모자란 ${fmtWon(-v)}은 모회사가 갚았다.`}`;
@@ -3621,7 +3627,7 @@ function coVGoods(s, t, g) { return ledWrap(s, ledGT(g), '굿즈', () => coVGood
 function coVGoods0(s, t, g) {
   const c = coVGoodsCost(s, g);
   g.goodsT = s.t + 6; coOut(t, c, '굿즈 제작비', 'vidol');
-  const inc = coVSubs(s, g) * U.fl(300, 600) * (coSalesOn(s, t, 'vidol') ? coWithCeo(s, t, 'vidol', () => coSalesM(s, 1.3)) : 1) * (1 + 0.3 * coMkc(s, 'vidol', g.id));
+  const inc = coVSubs(s, g) * U.fl(300, 600) * (coSalesOn(s, t, 'vidol') ? coWithCeo(s, t, 'vidol', () => coSalesM(s, 1.3)) : 1) * (1 + 0.3 * coMkc(s, 'vidol', g.id)) * coRsM(s, 'vidol', 'gd'); // v477
   coIn(t, inc, '굿즈', 'vidol'); coSettle(s, t, g, inc);
   return ''; // v209: 굿즈는 기록 없이 결산표 숫자로만
 }
@@ -3721,7 +3727,7 @@ function coGGoods(s, t, g) { return ledWrap(s, ledGT(g), '굿즈', () => coGGood
 function coGGoods0(s, t, g) {
   const c = coGGoodsCost(s, g);
   g.goodsT = s.t + 6; coOut(t, c, '굿즈 제작비', 'music');
-  const inc = Math.round(coGFans(g) * U.fl(300, 600) * (coSalesOn(s, t, 'music') ? coWithCeo(s, t, 'music', () => coSalesM(s, 1.3)) : 1) * (1 + 0.3 * coMkc(s, 'music', g.proj ? null : g.id)));
+  const inc = Math.round(coGFans(g) * U.fl(300, 600) * (coSalesOn(s, t, 'music') ? coWithCeo(s, t, 'music', () => coSalesM(s, 1.3)) : 1) * (1 + 0.3 * coMkc(s, 'music', g.proj ? null : g.id)) * coRsM(s, 'music', 'gd')); // v477
   coIn(t, inc, '굿즈', 'music'); coSettle(s, t, g, inc);
   return ''; // v209: 굿즈는 기록 없이 결산표 숫자로만
 }
@@ -4001,7 +4007,7 @@ function coMcnGoodsWhy(s, t) { return t.mgoodsT > s.t ? `${t.mgoodsT - s.t}개�
 function coMcnGoods(s, t) { return ledWrap(s, ledCT(t, 'mcn'), '크리에이터 굿즈 판매', () => coMcnGoods0(s, t)); }
 function coMcnGoods0(s, t) {
   const B = coMcnBig(s), cost = coMcnGoodsCost(s); t.mgoodsT = s.t + 12; coOut(t, cost, '굿즈 제작비', 'mcn');
-  let u = 0, inc = 0; const mk = 1 + 0.3 * coMkc(s, 'mcn');
+  let u = 0, inc = 0; const mk = (1 + 0.3 * coMkc(s, 'mcn')) * coRsM(s, 'mcn', 'gd'); // v477
   for (const x of B) { const n = Math.round(mcnGoodsUnits(x.yt.subs, x.yt.mode === 'vt') * mk * pvM(x.co, 'gd')); u += n; inc += n * MCN_GOODS_PER * x.co.cut; }
   coIn(t, Math.round(inc), '굿즈 판매', 'mcn');
   return ''; // v209: 굿즈는 기록 없이 결산표 숫자로만
@@ -4494,6 +4500,7 @@ const CO_WAYS = [
   { id: 'care', ic: '🍚', n: '소속 가수 챙기기', vis: (s, t) => coMyMusic(t), can: (s, t) => coCareM(s, t).length > 0, no: () => '소속 가수가 없다', h: (s, t) => `💸 매달 밥값 ${fmtWon(10e4 * Math.max(1, coCareM(s, t).length))}이 자본금에서 나간다 (한 사람에 ${fmtWon(10e4)}) · 멤버와 사이 ↑ · 오래 챙길수록 재계약 때 남으려 한다 · 스트레스 ↓` },
   { id: 'scout', ic: '🔍', n: '신인 발굴 다니기', sk: 'scout', vis: coTrOwn, h: () => '스카우트 ↑ · 오디션에 재능 있는 지원자가 더 온다 (여섯 달 꾸준히 다니면 가장 크다) · 스트레스 조금 ↑' },
   { id: 'fan', ic: '💗', n: '팬 반응 챙기기', vis: (s, t) => coMyMusic(t), can: (s, t) => coPhGrps(t).some(g => g.debuted && !g.proj), no: () => '데뷔한 그룹이 없다', h: () => '소속 그룹 팬 충성도 ↑ (그룹이 많으면 나눠서) · 스트레스 조금 ↑' },
+  { id: 'rsch', ic: '🔬', n: '연구 참여', vis: (s, t) => coRsWayVis(s, t), can: (s, t) => coRsWayCan(s, t), no: (s, t) => coWayHas(t, 'rsch') ? '하고 있는 연구가 없다' : '앉을 연구실 자리가 없다', h: () => '연구 담당 한 자리에 앉는다 · 스트레스 조금 ↑' }, // v477 (cors.js)
 ];
 function coWayCan(s, t, w) { return w.vis(s, t) && (!w.can || w.can(s, t)); }
 function coWayHas(t, id) { return (t.ways || []).includes(id); }
@@ -4502,7 +4509,8 @@ function coWayClean(s, t) { if (t.ways && t.ways.length) t.ways = t.ways.filter(
 // 이번 달 하고 있는 선택 활동 (회사 경영 칸을 넣었을 때만)
 function coWaysOn(s, t) { return s.army || !coOwnFs(t).length || !slotsOn(s, 'c_agency') ? [] : CO_WAYS.filter(w => coWayHas(t, w.id) && coWayCan(s, t, w)).map(w => w.id); }
 function coWaySet(s, t, w, v) {
-  t.ways = (t.ways || []).filter(x => x !== w.id); if (v) t.ways.push(w.id);
+  if (v && w.id === 'rsch' && coRsMeFree(s, t).length > 1) { fireEvent(s, 'co_rs_me', {}); return ''; } // v477: 앉을 연구실 고르기
+  t.ways = (t.ways || []).filter(x => x !== w.id); if (w.id === 'rsch') coRsWaySet(s, t, v); if (v) t.ways.push(w.id);
   const x = v && w.sk && !has(me(s), w.sk) ? learnMe(s, w.sk, 1) : '';
   return v ? `${josa(w.n, '을를')} 꾸준히 하기로 했다.${x}` : `${josa(w.n, '은는')} 그만하기로 했다.`;
 }
@@ -4522,6 +4530,7 @@ function coWaysMonth(s, t, W, ph) {
   const p = me(s);
   if (ph === 'prep') { const x = U.clamp(coBizF(s) - 0.8, 0, 1), inc = (0.2 + 1.2 * x * x) * coLocM(s); for (const g of coPhGrps(t)) if (coPrepOn(s, g)) g.ceoB = Math.min(CO_CEOB_MAX, (g.ceoB || 0) + inc); }
   if (W.includes('teach')) addStress(s, 0.8);
+  if (W.includes('rsch')) addStress(s, CORS.st);
   if (W.includes('sales')) addStress(s, 1);
   if (W.includes('care')) {
     const M = coCareM(s, t), cost = 10e4 * M.length;
@@ -4590,6 +4599,7 @@ function coMonth0(s, t) {
   coTrainMonth(s, t, tch);
   coStkMonth(s, t); // v371: A&R 팀이 매달 곡을 듣고 곡 창고에 나눈다
   coWaysMonth(s, t, W, ph);
+  coRsMonth(s, t); // v477: 연구 (cors.js)
   for (const g of t.groups.slice()) { const f = coGF(g); coWithCeo(s, t, f, () => ledGM(g, () => (g.kind === 'vt' ? coVGenMonth : coGroupMonth)(s, t, g, coSalesOn(s, t, f)))); }
   CO_TRN = null;
   // v192: 회사 논란 (드물게). 우리 회사 아이돌 · 밴드 모두의 팬 충성도가 흔들린다
@@ -4755,7 +4765,7 @@ function coCurF(t) { return UI.coF && t.f[UI.coF] ? UI.coF : coMainF(t); }
 function coTabs(t, f) {
   const tr = coTrFields(t).includes(f);
   // v169: CEO 탭은 회사마다. CEO가 있으면 자동 탭은 없다 (CEO가 직접 한다)
-  return [['home', '🏢 회사'], ['fin', '💰 재정'], ['ceo', t.hire ? '📋 내 계약' : '👔 CEO']].concat(tr ? [['tr', '🌱 연습생'], ['grp', f === 'music' ? '🎤 그룹' : '🎙️ 기수']] : [], f === 'mcn' ? [['cr', '📡 크리에이터']] : [], f === 'video' ? [['vw', '🎬 작품']] : [], f === 'anime' ? [['aw', '🎨 애니']] : [], f === 'label' ? [['grp', '🎸 아티스트']] : [], f === 'sf' ? [['sf', '🔎 의뢰']] : [], [['room', '🏢 사옥'], ['staff', '🧑‍💼 스태프']], dvOpen(t, f) ? [['dv', '🏛️ 본부']] : [], !coIsGrp(t) && !t.hire ? [['edu', '📚 스태프 교육']] : [], !coCeo(t, f) && (tr || f === 'video' || f === 'anime' || f === 'mcn') ? [['auto', '🔁 자동']] : []);
+  return [['home', '🏢 회사'], ['fin', '💰 재정'], ['ceo', t.hire ? '📋 내 계약' : '👔 CEO']].concat(tr ? [['tr', '🌱 연습생'], ['grp', f === 'music' ? '🎤 그룹' : '🎙️ 기수']] : [], f === 'mcn' ? [['cr', '📡 크리에이터']] : [], f === 'video' ? [['vw', '🎬 작품']] : [], f === 'anime' ? [['aw', '🎨 애니']] : [], f === 'label' ? [['grp', '🎸 아티스트']] : [], f === 'sf' ? [['sf', '🔎 의뢰']] : [], [['room', '🏢 사옥'], ['staff', '🧑‍💼 스태프']], coRsKs(f).length ? [['res', '🔬 연구']] : [], dvOpen(t, f) ? [['dv', '🏛️ 본부']] : [], !coIsGrp(t) && !t.hire ? [['edu', '📚 스태프 교육']] : [], !coCeo(t, f) && (tr || f === 'video' || f === 'anime' || f === 'mcn') ? [['auto', '🔁 자동']] : []);
 }
 function panel_company() {
   const s = S;
@@ -4765,7 +4775,7 @@ function panel_company() {
   const CO_TABS = coTabs(t, f), tab = CO_TABS.some(x => x[0] === UI.coTab) ? UI.coTab : 'home';
   const GS = t.groups.filter(g => coGF(g) === f);
   const cnt = { tr: coTrainees(s, null, f).length, grp: GS.length, cr: f === 'mcn' ? t.crs.length : 0, vw: f === 'video' ? t.vw.length : 0, aw: f === 'anime' ? t.aw.length : 0, sf: f === 'sf' ? sfQs(s, SFK).length : 0, staff: coStaffOfF(s, f).length, auto: coAutoNF(t, f) };
-  let h = `${coIsGrp(t) ? `<button class="btn sm ghost back-btn" data-panel="group">← ${U.esc(coGrpName(t))}</button>` : ''}<h2>${CO_FIELDS[f].ic} ${U.esc(coFName(t, f))} <span class="muted" style="font-size:var(--fs-3)">${TIER_N[t.f[f].tier]} ${CO_TYPE_N[f]}</span>${t.hire ? '' : ` <button type="button" class="btn sm ghost ren-btn" data-coren="${f}">✏️ 이름 바꾸기</button>`}${main ? '' : ` <span class="muted" style="font-size:var(--fs-3)">모회사 「${U.esc(t.name)}」</span>`}</h2><div class="ap-row pf-tabs">${CO_TABS.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-cotab="${k}">${n}${cnt[k] ? ` <span class="ap-n">${cnt[k]}</span>` : ''}${k === 'grp' && tab !== 'grp' && GS.some(g => g.cbRd === 1 && coCbManual(s, t, g)) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
+  let h = `${coIsGrp(t) ? `<button class="btn sm ghost back-btn" data-panel="group">← ${U.esc(coGrpName(t))}</button>` : ''}<h2>${CO_FIELDS[f].ic} ${U.esc(coFName(t, f))} <span class="muted" style="font-size:var(--fs-3)">${TIER_N[t.f[f].tier]} ${CO_TYPE_N[f]}</span>${t.hire ? '' : ` <button type="button" class="btn sm ghost ren-btn" data-coren="${f}">✏️ 이름 바꾸기</button>`}${main ? '' : ` <span class="muted" style="font-size:var(--fs-3)">모회사 「${U.esc(t.name)}」</span>`}</h2><div class="ap-row pf-tabs">${CO_TABS.map(([k, n]) => `<button class="ap-tab ${tab === k ? 'on' : ''}" data-cotab="${k}">${n}${cnt[k] ? ` <span class="ap-n">${cnt[k]}</span>` : ''}${k === 'grp' && tab !== 'grp' && GS.some(g => g.cbRd === 1 && coCbManual(s, t, g)) || k === 'res' && tab !== 'res' && coRsDot(s, t, f) ? '<i class="rdot in"></i>' : ''}</button>`).join('')}</div>`;
   const body = () => {
     if (tab === 'tr') return coTabTr(s, t, f);
     if (tab === 'grp') return coTabGrp(s, t, f);
@@ -4775,6 +4785,7 @@ function panel_company() {
     if (tab === 'sf') return coTabSf(s, t); // v408
     if (tab === 'staff') return coTabStaff(s, t, f);
     if (tab === 'dv') return dvTab(s, t, f);
+    if (tab === 'res') return coTabRs(s, t, f); // v477
     if (tab === 'edu') return coTabEdu(s, t);
     if (tab === 'fin') return coTabFin(s, t, f);
     if (tab === 'room') return coTabRoom(s, t, f);
@@ -4859,7 +4870,7 @@ function coMoveDo(s, t, f, b, fl) {
   if (b == null) { o = coOwnOpts(s, t, f).find(x => x.fl === fl); if (!o || !o.ok) return ''; P = coOwnPlan(s, t, f); c = o.cost; coOut(t, o.dep, '사옥 보증금', f); coOut(t, o.fee, '사옥 이사', f); coOut(t, o.rooms, '사옥 증축', f); }
   else { if (coMoveWhy(s, t, f, b)) return ''; c = coMoveCost(t, f, b); coOut(t, c, '사옥 이사', f); }
   const TM = CO_TEAM_ORD.flatMap(job => coTms(s, t, f, job).filter(y => y.R && y.H).map(y => ({ job, rid: y.rid, h: y.H }))), mv = {}; // v384: 옮기기 전의 팀 (팀장이 앉은 새 사무실이 그 팀)
-  const OR = {}; { const B0 = coBldB(t, old); for (const R of (B0 && B0.rooms) || []) if (R.k === 'office') OR[R.id] = { hd: R.hd, tw1: R.tw1, dv: R.dv }; for (const R of (B0 && B0.rooms) || []) if (R.k === 'office' && R.tf === f) { delete R.hd; delete R.tw1; delete R.dv; } } // v384: 두고 가는 사무실에는 팀장 · 나눠 받은 표시를 남기지 않는다
+  const OR = {}; { const B0 = coBldB(t, old); for (const R of (B0 && B0.rooms) || []) if (R.k === 'office') OR[R.id] = { hd: R.hd, tw1: R.tw1, dv: R.dv }; for (const R of (B0 && B0.rooms) || []) if (R.k === 'office' && R.tf === f) { delete R.hd; delete R.tw1; delete R.dv; } } coRsLeave(s, t, f); /* v477 */ // v384: 두고 가는 사무실에는 팀장 · 나눠 받은 표시를 남기지 않는다
   if (old === f) {
     //   v367: 보증금 (손익에서 뺀다 — CO_CAP_IO)과 방 처분 (허물기와 같이 수입)을 나눠 적는다 (켄고 검수)
     if (F.bld) { const dep = F.bld.dep || 0, rz = F.bld.rooms.reduce((a, R) => a + coRazeBack(R), 0); back = dep + rz; coIn(t, dep, '사옥 보증금 돌려받음', f); coIn(t, rz, '방 처분', f); }
@@ -4873,7 +4884,7 @@ function coMoveDo(s, t, f, b, fl) {
     for (const R of P.rooms) if (R.from) { mv[R.from] = R.id; const X = F.bld.rooms.find(x => x.id === R.id), q = OR[R.from]; if (X && q) { if (q.hd) X.hd = q.hd; if (q.tw1) X.tw1 = 1; if (q.dv) X.dv = q.dv; } } // v394: 본부도
   }
   else if (b !== m) F.in = b;
-  coSeatFix(s, t);
+  coSeatFix(s, t); coRsSync(s, t); // v477
   //   켄고 검수: 사무실이 하나뿐이던 팀 · 있던 사옥으로 들어간 팀도 이어 준다 (팀장이 앉은 사무실 · 자리가 로비면 그 팀의 첫 사무실)
   for (const z of TM) if (!mv[z.rid]) { const L2 = coTmRooms(t, f, z.job), X = L2.find(R => R.id === coSeatOf(z.h)) || L2[0]; if (!X) continue; mv[z.rid] = X.id; if (!X.hd && coSeatOf(z.h) === X.id) X.hd = z.h.id; if ((OR[z.rid] || {}).tw1) X.tw1 = 1; if ((OR[z.rid] || {}).dv && !X.dv) X.dv = OR[z.rid].dv; }
   coTmMove(s, t, f, mv);
@@ -4954,7 +4965,7 @@ E({
   init(s, d) { const t = coT(s); d.b = d.b || coMainF(t); if (!coBldB(t, d.b)) { d.skip = true; return; } d.w = U.clamp(d.w || 1, 1, 3); },
   text: (s, d) => { const t = coT(s), B = coBldB(t, d.b); return `${d.w}칸짜리 방을 들인다. 큰 방일수록 한 칸에 들어가는 사람이 많다 (1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명). 로비 · 대표실 · 회의실은 한 칸짜리 하나만 둔다.\n\n빈 칸 ${coBldFreeN(B)}칸 · 「${coFName(t, d.b)}」 자본금 ${fmtWon(coM(t, d.b))}`; },
   ch: (s, d) => {
-    const t = coT(s), C = coBuildList(s, t, d.b, d.w, d.fl, d.x).filter(o => o.k !== 'lobby').map(o => ({ rk: o, t: `${o.ic} ${o.n}${o.w !== d.w ? ' (1칸)' : ''}`, ok: () => o.ok, h: `${fmtWon(o.price)}${o.sp ? '~' : ''} · 매달 유지비 ${fmtWon(o.up)}${o.sp ? '~' : ''} · ${o.eff}${o.cap ? ` · ${o.cap}명` : ''}${o.ok ? '' : ` · ${o.why}`}`, f: s => { if (o.sp) { fireEvent(s, 'co_build_lv', { b: d.b, k: o.k, w: o.w, fl: d.fl, x: d.x }); return ''; } const r = coBuild(s, coT(s), d.b, o.k, o.w, d.fl, d.x, o.k === 'office' ? null : undefined); if (r && o.k === 'office') { const B = coBldB(coT(s), d.b); fireEvent(s, 'co_office_team', { b: d.b, rid: B.rooms[B.rooms.length - 1].id }); } return r; } })); // v366: 사무실은 들인 뒤 쓸 팀을 고른다 (대표 화면 증축 창과 같게 — 나중에 정하기도)
+    const t = coT(s), C = coBuildList(s, t, d.b, d.w, d.fl, d.x).filter(o => o.k !== 'lobby').map(o => ({ rk: o, t: `${o.ic} ${o.n}${o.w !== d.w ? ' (1칸)' : ''}`, ok: () => o.ok, h: `${fmtWon(o.price)}${o.sp ? '~' : ''} · 매달 유지비 ${fmtWon(o.up)}${o.sp ? '~' : ''}${o.eff ? ` · ${o.eff}` : ''}${o.sz ? ` · ${o.sz}` : ''}${o.ok ? '' : ` · ${o.why}`}`, f: s => { if (o.sp) { fireEvent(s, 'co_build_lv', { b: d.b, k: o.k, w: o.w, fl: d.fl, x: d.x }); return ''; } const r = coBuild(s, coT(s), d.b, o.k, o.w, d.fl, d.x, o.k === 'office' ? null : undefined); if (r && o.k === 'office') { const B = coBldB(coT(s), d.b); fireEvent(s, 'co_office_team', { b: d.b, rid: B.rooms[B.rooms.length - 1].id }); } return r; } })); // v366: 사무실은 들인 뒤 쓸 팀을 고른다 (대표 화면 증축 창과 같게 — 나중에 정하기도)
     for (const w of [1, 2, 3]) if (w !== d.w) C.push({ sizeTab: w, t: `${w}칸짜리로 본다`, f: s => { fireEvent(s, 'co_build', { b: d.b, w, fl: d.fl, x: d.x }); return ''; } });
     return C.concat([{ t: '그만둔다', no: 1, f: () => '' }]);
   },
@@ -4964,9 +4975,9 @@ E({
   id: 'co_build_lv', cat: '사옥', tag: 'career',
   title: (s, d) => `증축 · ${coRK(d.k).n} ${d.w}칸`,
   cond: s => coOn(s),
-  init(s, d) { const t = coT(s); d.b = d.b || coMainF(t); d.w = U.clamp(d.w || 1, 1, 3); if (!coBldB(t, d.b) || !coRK(d.k).sp) d.skip = true; },
-  text: (s, d) => { const t = coT(s); return `${coBldN(t, d.b)}${d.fl != null ? ` ${d.fl + 1}층` : ''} · 자본금 ${fmtWon(coM(t, d.b))}`; },
-  ch: (s, d) => coBuildLvOpts(s, coT(s), d.b, d.k, d.w, d.fl, d.x).map(o => ({ t: o.n, ok: () => o.ok, h: `${fmtWon(o.price)} · 매달 유지비 ${fmtWon(o.up)} · 연습 ×${o.mult}${o.ok ? '' : ` · ${o.why}`}`, f: s => coBuild(s, coT(s), d.b, d.k, d.w, d.fl, d.x, undefined, undefined, o.lv) })).concat([{ t: '그만둔다', no: 1, f: () => '' }]),
+  init(s, d) { const t = coT(s); d.b = d.b || coMainF(t); d.w = U.clamp(d.w || 1, 1, 3); if (!coBldB(t, d.b) || !coRLv(d.k)) d.skip = true; if (d.k === 'lab' && !coRsFs(t, d.b).includes(d.f)) d.f = coRsFs(t, d.b)[0]; },
+  text: (s, d) => { const t = coT(s); return `${coBldN(t, d.b)}${d.fl != null ? ` ${d.fl + 1}층` : ''} · 자본금 ${fmtWon(coM(t, d.b))}${d.k === 'lab' && coRsFs(t, d.b).length > 1 ? ` · 「${coFName(t, d.f)}」 연구실` : ''}`; },
+  ch: (s, d) => coBuildLvOpts(s, coT(s), d.b, d.k, d.w, d.fl, d.x).map(o => ({ t: o.n, ok: () => o.ok, h: `${fmtWon(o.price)} · 매달 유지비 ${fmtWon(o.up)} · ${d.k === 'lab' ? `${o.lv}단계까지 연구` : `연습 ×${o.mult}`}${o.ok ? '' : ` · ${o.why}`}`, f: s => coBuild(s, coT(s), d.b, d.k, d.w, d.fl, d.x, undefined, d.k === 'lab' ? d.f : undefined, o.lv) })).concat(d.k === 'lab' ? coRsFs(coT(s), d.b).filter(f => f !== d.f).map(f => ({ t: `「${coFName(coT(s), f)}」 연구실로 짓기`, f: s => { fireEvent(s, 'co_build_lv', Object.assign({}, d, { f })); return ''; } })) : []).concat([{ t: '그만둔다', no: 1, f: () => '' }]),
 });
 // v366: 사무실을 쓸 팀 (회사 창 사옥 탭에서 사무실을 들인 뒤 — 대표 화면 증축 창은 ui.js g2TeamHTML). 마지막 줄 '나중에 정하기' = 팀 없는 사무실 그대로
 E({
@@ -5000,7 +5011,7 @@ function coUnitView(s, t, u) { return { key: coUnitKey(u), grp: coIsGrpU(u), n: 
 // 방 하나: { id, k, name, ic, fl, x, w, lv (특기 연습실만 1~3, 그 밖엔 0), lvN, cap, n, eff, up, units: [coUnitView] }
 function coRoomView(s, t, b, R, occ) {
   const D = coRK(R.k); occ = occ || coBldOcc(s, t, b);
-  return { id: R.id, k: R.k, name: coRoomName(t, b, R), ic: D.ic, fl: R.fl, x: R.x, w: R.w, lv: D.sp ? R.lv : 0, lvN: coRoomLvN(R), cap: coRoomCap(R), n: occ[R.id] || 0, eff: D.eff, up: coRoomUp1(R), units: coRoomUnits(s, t, b, R).map(u => coUnitView(s, t, u)) };
+  return { id: R.id, k: R.k, name: coRoomName(t, b, R), ic: D.ic, fl: R.fl, x: R.x, w: R.w, lv: coRLv(R.k) ? R.lv : 0, lvN: coRoomLvN(R), cap: coRoomCap(R), n: occ[R.id] || 0, eff: D.eff, up: coRoomUp1(R), units: coRoomUnits(s, t, b, R).map(u => coUnitView(s, t, u)) };
 }
 // 사옥 한 채: { b, name, sizeN, fl, cells, free, loc, rent, up, dep, fs: 같이 쓰는 회사, grid: [층][칸] = 방 id | null (아래층부터), rooms: [coRoomView], unseated: [자리 없는 사람 · 그룹] }
 function coBldView(s, t, b) {
@@ -5012,8 +5023,8 @@ function coBldView(s, t, b) {
 // 방 관리 줄 (등급 올리기 · 넓히기 · 허물기): 회사 창 actRow 모양
 function coRoomMgmt(s, t, b, R) {
   const A = [], D = coRK(R.k), nm = coRoomName(t, b, R);
-  if (D.sp) { const w = coUpgWhy(s, t, b, R); A.push({ emo: '⬆️', t: '등급 올리기', h: R.lv >= 3 ? `지금 '${CO_RLV_N[3]}'` : `'${CO_RLV_N[R.lv]}' → '${CO_RLV_N[R.lv + 1]}' · ${fmtWon(coUpgCost(R))} · 매달 유지비 ${fmtWon(coRoomUp1(R))} → ${fmtWon(coRoomUpOf(R.k, R.w, R.lv + 1))}`, ok: !w, why: w, btn: '올리기', run: s => coUpg(s, coT(s), b, R) }); }
-  if (!D.fix) { const w = coWidenWhy(s, t, b, R); A.push({ emo: '🔨', t: '방 넓히기', h: R.w >= 3 ? '지금 3칸' : `${R.w + 1}칸 · ${coRoomCapW(R.k, R.w + 1)}명 · ${fmtWon(coWidenCost(R))} · 매달 유지비 ${fmtWon(coRoomUp1(R))} → ${fmtWon(coRoomUpOf(R.k, R.w + 1, R.lv))}`, ok: !w, why: w, btn: '넓히기', run: s => coWiden(s, coT(s), b, R) }); }
+  if (coRLv(R.k)) { const w = coUpgWhy(s, t, b, R); A.push({ emo: '⬆️', t: '등급 올리기', h: R.lv >= 3 ? `지금 '${CO_RLV_N[3]}'` : `'${CO_RLV_N[R.lv]}' → '${CO_RLV_N[R.lv + 1]}' · ${fmtWon(coUpgCost(R))} · 매달 유지비 ${fmtWon(coRoomUp1(R))} → ${fmtWon(coRoomUpOf(R.k, R.w, R.lv + 1))}`, ok: !w, why: w, btn: '올리기', run: s => coUpg(s, coT(s), b, R) }); }
+  if (!D.fix) { const w = coWidenWhy(s, t, b, R); A.push({ emo: '🔨', t: '방 넓히기', h: R.w >= 3 ? '지금 3칸' : `${R.w + 1}칸 · ${coRoomSzN(R.k, R.w + 1)} · ${fmtWon(coWidenCost(R))} · 매달 유지비 ${fmtWon(coRoomUp1(R))} → ${fmtWon(coRoomUpOf(R.k, R.w + 1, R.lv))}`, ok: !w, why: w, btn: '넓히기', run: s => coWiden(s, coT(s), b, R) }); }
   if (R.k !== 'lobby') { const w = coRazeWhy(s, t, b, R); A.push({ emo: '🧱', t: '허물기', h: `돌려받는 돈 ${fmtWon(coRazeBack(R))}`, ok: !w, why: w, danger: true, btn: '허물기', confirm: `${josa(nm, '을를')} 허물까요?`, run: s => coRaze(s, coT(s), b, R) }); }
   return A;
 }
@@ -5245,6 +5256,7 @@ function coRoomActs(s, t, b, R) {
     for (const f of fs) A.push(...coStaffActs(s, t, f).filter(a => keep(a.job, f) && !(tm && tm !== 'trainer' && tfs.includes(f) && a.job === tm)).map(a => tm === 'trainer' && a.job === 'trainer' ? coTrHireAt(s, t, tfs.includes(f) ? f : null, R.id, a) : a).map(a => fs.length > 1 ? Object.assign({}, a, { t: `${a.t} · 「${coFName(t, f)}」` }) : a));
     if (fs.includes('mcn') && keep('cast', 'mcn')) A.push(...coCrActs(s, t));
   }
+  if (R.k === 'lab') A.push(...coRsActs(s, t, b, R)); // v477
   if (R.k === 'edit' && fs.includes('mcn')) A.push(...coStaffActs(s, t, 'mcn').filter(a => a.job === 'edit'));
   if (CO_PRAC_K.includes(R.k)) {
     for (const f of trF) A.push(...coTrActs(s, t, f));
