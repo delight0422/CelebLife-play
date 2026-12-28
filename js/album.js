@@ -105,7 +105,7 @@ function albComposer1(s, x, kind, used) {
     // 지명 의뢰는 둘을 알아보고 더 잘하는 쪽에 맡긴다
     if (kind === 'name' && c) { used.push(c.id); const c2 = pick(); used.pop(); if (c2 && lv(c2, 'compose') > lv(c, 'compose')) c = c2; }
   } else {
-    c = industry(s, '작곡가', y => free(y) && lv(y, 'compose') < 45)[0];
+    c = industry(s, '작곡가', y => free(y) && !kidLow(s, y) /* v476 */ && lv(y, 'compose') < 45)[0];
     //   v318: 신인은 작곡 18~44인 일 없는 세계 사람 (npc.js msFree — 작곡을 배운 지망생이 꿈을 접고 곡을 판다). 세계에 없으면 예전처럼
     if (!c || U.chance(0.5)) {
       const r = typeof msFree === 'function' ? msFree(s, 'compose', 18, 44, free) : null;
@@ -117,7 +117,7 @@ function albComposer1(s, x, kind, used) {
   return c || null;
 }
 // v368: 세계에 있는 작곡가만 (지어내지 않는다 — 없으면 null)
-function albPickReal(s, free) { const w = typeof msReal === 'function' ? msReal(s, '작곡가', free, 0.6) : null; if (w) return w; const have = industry(s, '작곡가', free); return have.length ? U.pick(have) : null; }
+function albPickReal(s, free) { const w = typeof msReal === 'function' ? msReal(s, '작곡가', free, 0.6) : null; if (w) return w; const have = industry(s, '작곡가', y => !kidLow(s, y) && (!free || free(y))); return have.length ? U.pick(have) : null; }
 // 데모곡 한 곡. 완성도(숨은 값): 작곡 실력 · 그 컨셉 숙련도 · 운. 이름난 작곡가도 작은 회사 · 평판 낮은 회사에는 아껴 둔 곡을 주지 않는다
 function albSong(s, x, kind, used) {
   const c = x.who || albComposer(s, x, kind, used); if (!c) return null;

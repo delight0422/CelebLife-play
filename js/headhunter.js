@@ -38,7 +38,7 @@ function hfMon(s, q) { return Math.max(0, q.due - ldCal(s)); }
 // 아는 사람 (인간관계에 있는 실제 업계 사람)
 function hfKn(s, id) { const x = s.people[id]; return x && x.alive !== false && !x.bad && x.rel !== '업계' && x.aff >= 35 ? x : null; }
 // 일을 쉬는 아는 사람 (진짜 사람은 세계의 빈 사람 명단 wcoFree에 없다) — 플레이어의 후보에만 (searchfirm.js sfFree)
-function hfKnFree(s) { const L = []; for (const id in s.people) { const r = s.w.P[id], x = s.people[id]; if (r && x.ind && wJobRealOk(x) && !milOn(s, id, r) /* v461 */ && hfKn(s, id) && (r.st === 1 || r.st === 3) && r.sk && r.tl && !r.m && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc) L.push(r); } return L; }
+function hfKnFree(s) { const L = []; for (const id in s.people) { const r = s.w.P[id], x = s.people[id]; if (r && x.ind && wJobRealOk(x, s) && !milOn(s, id, r) /* v461 */ && hfKn(s, id) && (r.st === 1 || r.st === 3) && r.sk && r.tl && !r.m && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.yc && !r.ps && !r.vc) L.push(r); } return L; }
 // 만난 사람은 지인이 된다
 function hfKnow(s, id, d) {
   const had = s.people[id], x = wcoTmReal2(s, id); if (!x) return null; const old = x.rel;

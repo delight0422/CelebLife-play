@@ -199,6 +199,8 @@ function kidJobM(s) {
 const KID_GR = ['model', 'voice', 'webtoon', 'webnovel'];
 function kidGrN(s, r) { const n = r && r.st !== 2 && r.tm ? npcBy(s, r.tm) : null; return n && KID_GR.includes(n.f) ? n : null; }
 function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.st !== 2 && !kidGrN(s, r) && !!(r.sct || r.tm || r.ps || r.sj || r.yc || r.va || r.ag); }
+//   v476: 애니메이터는 명단에서 그림만 는다 — 꿈이 그림인 자녀는 연출도 달마다 한 칸 연습한다 (애니메이션 감독이 되려고)
+function kidDir(s, x) { const r = s.w && s.w.P[x.id]; if (!r || r.sj !== 'a' || !kidOwn(x) || !has(x, 'direct') || ((x.dr || []).slice(-1)[0] || [])[1] !== 'drw') return; practice(s, x, 'direct', 1); tcSyn(s, r); }
 function kidGrow(s, x) { const r = s.w && s.w.P[x.id], n = kidGrN(s, r); if (!n) return; tcSyn(s, r); n.sk = Math.round(U.clamp(wJobLv(s, r, n.f, false), 1, 100)); }
 // 카드: 꿈 줄 (search.js srPRows · ui.js pinfoHTML) · 지난 일 (search.js srPastLines)
 function kidRow(r) { return r && r.kd ? [['꿈', kidDrN(r.k)]] : []; }
@@ -208,7 +210,7 @@ function kidPast(x) { return (x && x.dr || []).map(([y, k], i, L) => { const b =
 // 사용자 (2026-12-28): "자녀는 혼자 할 수 있는 일만 할 수 있음? 그리고 배우랑 크리에이터는 왜 혼자 할 수 없는 일이야? 무소속으로 되지 않음?" · "전부 고쳐 줘"
 //   플레이어가 소속 없이 바로 시작할 수 있는 일은 자녀도 같은 조건이 되면 스스로 시작한다. 고등학교 (대학에 갔으면 대학)를 마친 뒤 3월마다 (rel.js plainYear)
 //   세계의 실제 명단 · 채널에 소속 없이 들어간다 (정원 밖 — kx). 그 뒤의 일감 · 인기 · 계약 · 군 복무 · 은퇴는 세계의 규칙 그대로
-//   n 일 · d 그 일이 맞는 꿈 · k 견줄 특기 · f 업계 분야 · m 채널 (0 스트리머 · 1 버튜버) · cr 졸업 진로 (school.js SCH_CRC) · t 시작 소식
+//   n 일 · d 그 일이 맞는 꿈 · k 견줄 특기 · f 업계 분야 · m 채널 (0 스트리머 · 1 버튜버) · j 만드는 일의 명단 (npc.js MS_J) · s 조건 (person.js SELF_LV) · cr 졸업 진로 (school.js SCH_CRC) · t 시작 소식
 //   top 꿈이 아니면 가장 잘하는 특기가 이쪽일 때만 · only 꿈일 때만 · own 전부터 있던 혼자 하는 일 (PJ_OWN)
 const KID_SELF = [
   { n: '배우', d: ['act'], k: ['acting'], f: 'actor', cr: 'actor', o: 'slf', t: '소속사 없이 배우 활동을 시작했다.' },
@@ -218,23 +220,42 @@ const KID_SELF = [
   { n: '버튜버', d: ['vt'], k: ['variety', 'pers', 'game'], m: 1, o: 'slf', only: 1, t: '개인 버튜버 채널을 열었다.' },
   { n: '웹툰 작가', d: ['drw'], k: ['art'], f: 'webtoon', cr: 'webtoon', o: 'slf', t: '소속 없이 웹툰 연재를 시작했다.' },
   { n: '웹소설 작가', d: ['drw'], k: ['script'], f: 'webnovel', o: 'slf', t: '소속 없이 웹소설 연재를 시작했다.' },
+  // v476
+  { n: '솔로 가수', d: [], k: ['vocal', 'rap'], f: 'solo', o: 'slf2', t: '소속사 없이 솔로 가수 활동을 시작했다.' },
+  { n: '밴드 멤버', d: ['band'], k: ['vocal', 'guitar', 'bass', 'drum', 'keyboard'], f: 'band', o: 'slf2', only: 1 },
+  { n: '작곡가', d: ['cmp'], k: ['compose'], j: 'c', s: 'composer', cr: 'composer', o: 'slf2', t: '작곡가 활동을 시작했다.' },
+  { n: '작사가', d: ['cmp'], k: ['lyric'], j: 'l', s: 'lyricist', o: 'slf2', t: '작사가 활동을 시작했다.' },
+  { n: '시나리오 작가', d: ['drw'], k: ['script'], j: 'w', s: 'writer', o: 'slf2', t: '시나리오 작가 활동을 시작했다.' },
+  { n: '연출감독', d: ['act', 'brd'], k: ['direct'], j: 'v', s: 'director', cr: 'director', o: 'slf2', t: '연출감독 활동을 시작했다.' },
+  { n: '애니메이터', d: ['drw'], k: ['art'], j: 'a', s: 'animator', cr: 'animator', o: 'slf2', t: '애니메이터 활동을 시작했다.' },
+  { n: '애니메이션 감독', d: ['drw'], k: ['direct'], j: 'g', s: 'adir', o: 'slf2', t: '애니메이션 감독 활동을 시작했다.' }, // 단편 제작비는 모아 둔 돈 (x.sv)에서
 ].concat([['댄서', 'dnc', 'dancer'], ['연주가', 'cmp', 'player'], ['일러스트레이터', 'drw', 'illust'], ['번역가', 'lng', 'translator'], ['편집자', 'brd', 'editor'], ['강사']].map(([n, d, cr]) => ({ n, d: d ? [d] : [], cr, own: 1, k: Object.keys(PJ_SK).filter(k => PJ_SK[k] === n && k !== 'compose') })));
 // 그 일에 견줄 값 (학업은 절반 — rel.js pjTop과 같게)
 function kidSelfV(x, q) { return Math.max(0, ...q.k.map(k => lv(x, k) < PJ.lv && q.own ? 0 : k === 'study' ? lv(x, k) / 2 : lv(x, k))); }
 // 조건이 되나 (플레이어와 같은 조건 — person.js SELF_LV). 채널은 세계가 채널을 여는 나이까지 (npc.js WC)
-function kidSelfOk(s, x, q, y) {
-  const a = y - x.by; if (q.own) return kidSelfV(x, q) > 0; if (q.m != null) return a <= (q.m ? WC.av : WC.a[1]);
-  return (q.f === 'model' ? modelScore(s, x) >= SELF_MODEL : selfOk(q.f, x)) && x.name !== me(s).name && !s.npc.L.some(n => n.n === x.name); // 업계 인물과 이름이 같으면 그해는 건너뛴다 (npcWDebut과 같게)
+function kidSelfOk(s, x, q, y, r) {
+  const a = y - x.by, w = s.w.P[x.id] || {}; if (q.own) return kidSelfV(x, q) > 0; if (q.m != null) return a <= (q.m ? WC.av : WC.a[1]);
+  if (q.j) return selfOk(q.s, x) && (q.j !== 'g' || (x.sv || 0) >= ADIR_SHORT_COST); if (q.f === 'band') return r !== w && r.k === 'band' && !!kidBandM(s, x, r);
+  return (q.f === 'model' ? modelScore(s, x) >= SELF_MODEL : q.f === 'solo' ? kidSelfV(x, q) >= SELF_SOLO && (!(r.pt || w.pt) || WJ.f.solo.pt.includes(r.pt || w.pt)) /* 드럼 · 베이스는 연주 실력으로 솔로가 되지 않게 (npc.js wJobPt) */ : selfOk(q.f, x)) && x.name !== me(s).name && !s.npc.L.some(n => n.n === x.name); // 업계 인물과 이름이 같으면 그해는 건너뛴다 (npcWDebut과 같게)
 }
 // 전에 하다가 그만둔 일은 스스로 다시 시작하지 않는다 (돌아오는 것은 세계의 규칙대로)
-function kidWas(s, r, q) { const h = f => (r.h || []).some(e => (e[3] || (s.w.T[e[2]] || npcBy(s, e[2]) || {}).f) === f); return q.f ? h(q.f) : q.m != null && ((r.ych || []).some(e => e[2] === q.m) || q.m === 1 && h('vtuber') /* 업계 버튜버도 같은 일이다 */); }
+function kidWas(s, r, q) { const h = f => (r.h || []).some(e => (e[3] || (s.w.T[e[2]] || npcBy(s, e[2]) || {}).f) === f); return q.f ? h(q.f) : q.m != null && ((r.ych || []).some(e => e[2] === q.m) || q.m === 1 && h('vtuber') /* 업계 버튜버도 같은 일이다 */) || !!q.j && (r.th || []).some(e => e[2] === '' && e[4] === MS_J[q.j].n); }
+// v476 밴드: 자기 파트 (가장 잘하는 것, SELF_BAND부터) + 세계의 밴드 지망생으로 나머지 파트 (실력 · 나이가 가까운 사람 — npc.js tpBandFit과 같은 식). 키보드는 절반. 한 파트라도 없으면 null. [[파트, 풀 기록] …] (NPC_PARTS 차례)
+function kidBandM(s, x, r) {
+  const pt = NPC_PARTS.slice().sort((p, q) => lv(x, q) - lv(x, p) || (q === r.pt) - (p === r.pt))[0], V = lv(x, pt), y = calY(s), a = y - x.by, M = []; if (V < SELF_BAND) return null;
+  for (const k of NPC_PARTS) {
+    if (k === pt) { M.push([k, r]); continue; } if (k === 'keyboard' && !U.chance(0.5)) continue; const c = q => Math.abs(q.sk[k][0] - V) + TP.bw * Math.abs(y - q.by - a);
+    const q = tpBandNear(s, [k], a).filter(q => y - q.by >= TP.deb.band[0] && q.sk[k]).sort((p, q) => c(p) - c(q))[0]; if (q) M.push([k, q]); else if (k !== 'keyboard') return null;
+  }
+  return M;
+}
 // 3월: j 지난해까지의 일 · nj 올해의 일 (rel.js pjStep의 답). 새로 시작할 일 (KID_SELF의 줄)이나 null
 //   ① 꿈에 맞는 일 → ② (혼자 하는 일을 하고 있지 않으면) 가장 잘하는 특기로 할 수 있는 일 → 없으면 null (pjStep의 답 그대로)
 //   같은 값이면 새 일이 먼저 → 졸업 진로 → 사람마다 정해진 난수
 function kidSelfPick(s, x, r, y, j, nj, ij) {
   const a = y - x.by, w = s.w.P[x.id] || {}, now = PJ_OWN.includes(j), pool = r !== s.w.P[x.id];
   if (a < 19 || nj !== '구직 중' && !PJ_OWN.includes(nj) || r.ag || r.pw || r.hb || w.lc /* 교직 과정 · 임용 준비 */ || w.st === 4 || auIn(s, x.id) || !wPick(s, x.id, r, 'slf')) return null;
-  const k = pool ? r.k : ((x.dr || []).slice(-1)[0] || [])[1], C = KID_SELF.filter(q => (q.own || !kidShut(s, x.id, q.o) && !kidShut(s, x.id, q.f ? KID_F[q.f] : 'cr')) && kidSelfOk(s, x, q, y) && !kidWas(s, w, q));
+  const k = pool ? r.k : ((x.dr || []).slice(-1)[0] || [])[1], C = KID_SELF.filter(q => (q.own || !kidShut(s, x.id, q.o) && !kidShut(s, x.id, q.f ? KID_F[q.f] : q.j ? 'ms' : 'cr')) && !kidWas(s, w, q) && kidSelfOk(s, x, q, y, r));
   const cr = schCrOf(x.hs), u = q => seedRnd(idSeed(`${x.id}:self:${q.n}`))(), best = L => L.map(q => [q, kidSelfV(x, q)]).sort((p, q) => q[1] - p[1] || (p[0].own || 0) - (q[0].own || 0) || (q[0].cr === cr) - (p[0].cr === cr) || u(p[0]) - u(q[0]))[0][0];
   const D = C.filter(q => q.d.includes(k) && (!q.own || (JOB_MIN_AGE[q.n] || 19) <= a)); if (D.length) { const q = best(D); return q.n === j ? null : q; }
   if (now || ij || pool && k === 'band' /* 밴드는 멤버가 모일 때까지 풀에서 기다린다 */) return null;
@@ -242,7 +263,9 @@ function kidSelfPick(s, x, r, y, j, nj, ij) {
   const q = best(L); return q.own && (JOB_MIN_AGE[q.n] || 19) > a ? null : q;
 }
 // 세계의 학원에서 강사로 일하는 자녀 (npc.js wInst): 꿈에 맞는 일의 조건이 되면 옮긴다. 하던 일에서 강사가 된 것이면 그대로
+//   v476: 애니메이터로 일하는 자녀 (꿈이 그림)가 애니메이션 감독의 조건을 채우면 옮긴다
 function kidSelfInst(s, x, r, y) {
+  if (r.sj === 'a') { const q = KID_SELF.find(e => e.j === 'g'); if (x.hidden || ((x.dr || []).slice(-1)[0] || [])[1] !== 'drw' || !wPick(s, x.id, r, q.o) || kidShut(s, x.id, 'ms') || kidWas(s, r, q) || !kidSelfOk(s, x, q, y, r)) return false; msEnd(s, r, y); kidSelfGo(s, x, r, y, q); return true; }
   if (y - x.by < 19 || x.hidden || x.co || x.coT || x.yt || r.tm || r.ag || r.sj || r.ps || r.sct || r.va || r.yc || r.pj && r.pj[0] === '대학생' && y < r.pj[1] + pjV(s, r, x).un(y)) return false;
   const q = kidSelfPick(s, x, r, y, '강사', '강사', true); if (!q || r.pj && r.pj[0] === q.n) return false; if (!q.own) { kidSelfGo(s, x, r, y, q); return true; }
   wInstEnd(r, y); r.pj = [q.n, y]; x.job = q.n; x.ind = false; delete x.wjb; relNews(s, 'kid', `${famCall(s, x)} ${josa(x.name, '이가')} ${q.n} 일을 시작했다.`, { t: 0, who: [x.id] }); return true;
@@ -253,14 +276,24 @@ function kidOutTp(s, x, r, y) {
   s.tp.L = s.tp.L.filter(q => q !== r); if (((x.dr || []).slice(-1)[0] || [])[1] !== r.k) (x.dr = x.dr || []).push([y, r.k]); return w;
 }
 function kidSelfGo(s, x, r, y, q, TL) {
-  let w = s.w.P[x.id]; if (r !== w) { w = kidOutTp(s, x, r, y); if (TL) TL.delete(x.id); }
-  wInstEnd(w, y); wSeen(s, x, true); for (const k of ['st', 'ly', 'pj', 'wj', 'wjy', 'wjf', 'wjr']) delete w[k]; if (s.w.wq) s.w.wq = s.w.wq.filter(i => i !== x.id);
-  if (q.f) { const n = npcMake(s, q.f, true, { n: npcWdName(s, q.f, w), g: w.g, by: w.by, sk: Math.round(U.clamp(wJobLv(s, w, q.f, false), 1, 100)), pi: [x.id], ag: '소속 없음', ys: y, dy: y }); n.kx = 1; kidDebut(s, n); }
+  let w = s.w.P[x.id], t = q.t; const M = q.f === 'band' ? kidBandM(s, x, r) : null, clr = w => { for (const k of ['st', 'ly', 'pj', 'wj', 'wjy', 'wjf', 'wjr']) delete w[k]; if (s.w.wq) s.w.wq = s.w.wq.filter(i => i !== x.id); };
+  if (M) { // v476: 멤버가 함께 풀을 떠난다 (npc.js tpDebut — 세계의 밴드와 같은 길)
+    const h = r.hs; kidSyn(s, [r]); r.pt = M.find(e => e[1] === r)[0]; delete r.pj; delete r.tc; const n = tpDebut(s, 'band', true, M.map(e => e[1])); n.kx = 1; for (const [, z] of M) if (TL) TL.delete(z.id);
+    w = s.w.P[x.id]; delete w.ret; clr(w); if (h) { schCrLeave(r, w); if (x.hs) x.hs = w.hs.slice(); } if (((x.dr || []).slice(-1)[0] || [])[1] !== r.k) (x.dr = x.dr || []).push([y, r.k]); t = `밴드 「${n.n}」${josa(n.n, '을를').slice(n.n.length)} 결성했다.`;
+  } else {
+    if (r !== w) { w = kidOutTp(s, x, r, y); if (TL) TL.delete(x.id); }
+    wInstEnd(w, y); wSeen(s, x, true); clr(w);
+  }
+  if (M) ; else if (q.j) { msEnsure(s); msStart(w, q.j, y, s); w.sy = y; w.kx = 1; s.w.ms[q.j].push(x.id); x.jk = '|0|' + MS_J[q.j].n; /* 소식은 아래 한 줄 (kidJobM이 다시 알리지 않게) */ if (q.j === 'g') x.sv -= ADIR_SHORT_COST; }
+  else if (q.f === 'solo') {
+    if (lv(x, 'rap') > lv(x, 'vocal')) w.rap = 1; const n = npcMake(s, 'solo', true, { n: w.n, g: w.g, by: w.by, sk: Math.round(U.clamp(wJobLv(s, w, 'solo', false), 1, 100)), st: Math.round(U.clamp(wTalR(s, w).star + U.normal(0, 6), 10, 98)), pi: [x.id], ag: '소속 없음', ys: y });
+    n.kx = 1; waDebut(s, n); kidDebFan(s, n);
+  } else if (q.f) { const n = npcMake(s, q.f, true, { n: npcWdName(s, q.f, w), g: w.g, by: w.by, sk: Math.round(U.clamp(wJobLv(s, w, q.f, false), 1, 100)), pi: [x.id], ag: '소속 없음', ys: y, dy: y }); n.kx = 1; kidDebut(s, n); }
   else { wCrAdd(s, w, q.m, y, false, true); w.kx = 1; }
-  x.job = x.wjb = q.n; x.ind = true; relNews(s, 'kid', `${famCall(s, x)} ${josa(x.name, '이가')} ${q.t}${kidDebTx(s, x.id)}`, { t: 0, who: [x.id] });
+  x.job = x.wjb = q.n; x.ind = true; relNews(s, 'kid', `${famCall(s, x)} ${josa(x.name, '이가')} ${t}${q.j || q.f === 'solo' || M ? '' /* 가수는 데뷔 앨범을 낸 달에 (kidDebAl) */ : kidDebTx(s, x.id)}`, { t: 0, who: [x.id] });
 }
 // 플레이어의 작품에는 업계가 신인으로 뽑는 문턱 아래인 자녀가 저절로 붙지 않는다 (npc.js wActReal). 플레이어가 골라 부르는 것은 그대로
-function kidLow(s, x) { const r = kidOwn(x) && wOn(s) && s.w.P[x.id], n = r && r.tm ? npcBy(s, r.tm) : null; return !!n && !!n.kx && npcWdLv(r, npcWdKs(n.f), n.f, s) < NPC_WD.min; }
+function kidLow(s, x) { const r = kidOwn(x) && wOn(s) && s.w.P[x.id], n = r && r.tm ? npcBy(s, r.tm) : null; if (r && r.sj) { const J = MS_J[r.sj]; return !!r.kx && (msLv(r, r.sj) < J.lv[0] || !!J.l2 && !(r.sk[J.k2] && r.sk[J.k2][0] >= J.l2)); } /* v476 */ return !!n && !!n.kx && npcWdLv(r, npcWdKs(n.f), n.f, s) < NPC_WD.min; }
 // 카드의 '소속' (ui.js piOrg): 세계에서 일하는 자녀의 회사, 없으면 '소속 없음'
 function kidOrg(s, x) {
   const r = kidOwn(x) && wOn(s) && !x.co && s.w.P[x.id]; if (!r || r.st === 2) return ''; const n = r.tm && npcBy(s, r.tm), e = heirSeatOf(s, r); if (e) return wcoSlot(e.k).n;

@@ -130,8 +130,8 @@ JOB_APPLY.push({
   id: 'animator_free', trk: 'animator', g: '✏️ 애니메이터', n: '프리랜서 애니메이터로 시작하기',
   show: s => !trackOn(s, 'animator'),
   h: s => '동화 외주부터 시작한다 · 일정에 작화 작업을 넣어야 일감이 들어온다',
-  ok: s => !s.army && age(s) >= 16 && lv(me(s), 'art') >= 20,
-  why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : '그림이 20레벨 이상이어야 한다',
+  ok: s => !s.army && age(s) >= 16 && selfOk('animator', me(s)),
+  why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : `그림이 ${SELF_LV.animator.art}레벨 이상이어야 한다`,
   run: s => { anStart(s); return '프리랜서 애니메이터로 일을 시작했다. 일정에 작화 작업을 넣어야 일감이 들어온다.'; },
 });
 // v207: 애니 제작사마다 따로 지원한다 (회사 특징 CO_FOCUS.ani)
@@ -274,8 +274,8 @@ JOB_APPLY.push({
   id: 'adir_short', trk: 'adir', g: '📽️ 애니메이션 감독', n: '단편 애니메이션 만들기', get tag() { return `제작비 ${fmtWon(ADIR_SHORT_COST)}`; }, // v257: 물가가 곱해지게 볼 때마다 만든다
   show: s => !(trackOn(s, 'adir') && s.tracks.adir.mode !== 'indie'),
   h: s => '넉 달 동안 혼자 단편 애니를 만든다 · 잘 나오면 영화제에 걸리고 제작사에서 연락이 온다 · 일정에 애니 연출 작업을 넣어야 진도가 나간다',
-  ok: s => !s.army && age(s) >= 16 && lv(me(s), 'direct') >= 20 && lv(me(s), 'art') >= 20 && s.money >= ADIR_SHORT_COST && !(trackOn(s, 'adir') && s.tracks.adir.pj),
-  why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : lv(me(s), 'direct') < 20 || lv(me(s), 'art') < 20 ? '연출과 그림이 20레벨 이상이어야 한다' : trackOn(s, 'adir') && s.tracks.adir.pj ? '만드는 작품이 있다' : '제작비가 모자란다',
+  ok: s => !s.army && age(s) >= 16 && selfOk('adir', me(s)) && s.money >= ADIR_SHORT_COST && !(trackOn(s, 'adir') && s.tracks.adir.pj),
+  why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : !selfOk('adir', me(s)) ? `연출과 그림이 ${SELF_LV.adir.art}레벨 이상이어야 한다` : trackOn(s, 'adir') && s.tracks.adir.pj ? '만드는 작품이 있다' : '제작비가 모자란다',
   run: s => { const t = trackOn(s, 'adir') ? s.tracks.adir : adirStart(s), g = aniGenre(s); addMoney(s, -ADIR_SHORT_COST, '단편 애니 제작비'); const r = researchDo(s, g); t.pj = { kind: 'short', g, title: animeTitle(g), co: '', coTier: 0, lvl: 0, fee: 0, start: s.t, end: s.t + ADIR_KIND.short.m, work: 0, rs: r.rs }; return `${g} 단편 애니메이션 「${t.pj.title}」을 만들기 시작했다. 사전 조사: ${r.w}.`; },
 });
 // v207: 애니 제작사마다 따로 지원한다. 큰 회사일수록 문턱이 높다 (소형 27 · 중형 30 · 대형 33)

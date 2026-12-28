@@ -3487,7 +3487,7 @@ const BAND_PARTS = [['vocal', '보컬'], ['guitar', '기타'], ['bass', '베이�
 const BAND_NEED = ['vocal', 'guitar', 'bass', 'drum'];
 function partN(k) { return (BAND_PARTS.find(x => x[0] === k) || [k, SKILLS[k].n])[1]; }
 function myBandParts(s, min) { return BAND_PARTS.filter(([k]) => lv(me(s), k) >= min).map(x => x[0]); }
-function bandBlock(s, min = 8) {
+function bandBlock(s, min = SELF_BAND) {
   if (s.army) return '군 복무 중';
   if (age(s) < 14) return '14세부터 할 수 있다';
   if (trackOn(s, 'band')) return '이미 밴드를 하고 있다';
@@ -5100,8 +5100,8 @@ for (const ag of musicAgencies(true)) JOB_APPLY.push({
 JOB_APPLY.push({
   id: 'solo_indie', trk: 'solo', g: '🎙️ 솔로 가수', n: '인디 가수로 시작하기', show: s => !trackOn(s, 'solo'),
   h: s => '버스킹과 공연으로 혼자 팬을 모은다 · 곡을 낼 때 제작비는 내 돈으로 낸다 · 이름이 알려지면 기획사에서 연락이 온다',
-  ok: s => !soloBlock(s) && !artistContract(s) && Math.max(lv(me(s), 'vocal'), lv(me(s), 'rap')) >= 12,
-  why: s => soloBlock(s) || artistContractWhy(s) || '보컬이나 랩이 12레벨 이상이어야 한다',
+  ok: s => !soloBlock(s) && !artistContract(s) && Math.max(lv(me(s), 'vocal'), lv(me(s), 'rap')) >= SELF_SOLO,
+  why: s => soloBlock(s) || artistContractWhy(s) || `보컬이나 랩이 ${SELF_SOLO}레벨 이상이어야 한다`,
   run: s => { fireEvent(s, 'solo_pick', { indie: true }); return ''; },
 });
 E({

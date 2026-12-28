@@ -266,7 +266,7 @@ function heirTeam(s, kid) {
     H = { name: n.n, members: ids, part: Object.fromEntries(ids.map(i => [i, (s.w.P[i] || {}).pt || 'vocal'])), my: r.pt || 'vocal', f: fans, tw: Math.round(Math.min(60, 20 + m0 * 0.5)) }; for (const i of ids) s.people[i].part = H.part[i];
     t = Object.assign({ st: ag ? 'signed' : 'indie', b: H, months: m, rel: dn, idle: 0, cut, cm: m, contract: ag ? m + left : 0, debt: Math.round(db / N), firstPay: !db, fromTr: false, bestPeak: null, yearBest: 0, hist: [] }, C); if (ag) t.c0 = bandC0(t); mine = fans * 0.35;
   } else {
-    t = H = Object.assign({ st: ag ? 'signed' : 'indie', type: bestSoloType(s), cut, months: m, contract: ag ? m + left : 0, rel: dn, bestPeak: null, yearBest: 0, withGroup: false, fromTr: !!n.io && !!ag, debt: Math.round(db), firstPay: !db, hist: [] }, C); if (sn) t.sn = sn;
+    t = H = Object.assign({ st: ag ? 'signed' : 'indie', type: r.rap ? 'rap' : bestSoloType(s), cut, months: m, contract: ag ? m + left : 0, rel: dn, bestPeak: null, yearBest: 0, withGroup: false, fromTr: !!n.io && !!ag, debt: Math.round(db), firstPay: !db, hist: [] }, C); if (sn) t.sn = sn;
   }
   if ((n.aw || []).concat(r.aw2 || []).some(e => e[1] === MKA.C.findIndex(c => c[0] === 'new'))) t.rookie = true; // 신인상은 한 번
   s.tracks[id] = t; if (n.hz && id === 'idol') for (const [i, e] of n.hz) if (ids.includes(i) && e > s.t) (H.hz = H.hz || {})[i] = e - s.t; // 쉬고 있던 멤버

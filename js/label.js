@@ -51,7 +51,7 @@ function lbFanCap(t, hc, band) { return Math.pow(10, 3.9 + coTier(t, 'label') * 
 // 예전에 우리 레이블 · 회사에 있던 멤버(n.pi)가 지금 다른 일로 내 회사에 있으면 그 팀은 빼고 본다 (후보 표시만 남은 사람은 괜찮다 — 후보 창이 닫히지 않고 사라졌을 때)
 function lbBusy(x) { return !!(x && x.co && x.co.role !== 'cand'); }
 //   v327: 부모님 (예전 주인공)의 활동은 빼고
-function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f === 'solo') && n.ag === '소속 없음' && n.ph !== 'rest' && !n.me0 && npcFans(n) <= lbFanCap(t, hc, n.f === 'band') && !(n.pi || []).some(id => lbBusy(s.people[id]))); }
+function lbFree(s, t, hc) { return npcList(s).filter(n => (n.f === 'band' || n.f === 'solo') && n.ag === '소속 없음' && n.ph !== 'rest' && !n.me0 && npcFans(n) <= lbFanCap(t, hc, n.f === 'band') && !(n.pi || []).some(id => lbBusy(s.people[id]) || n.f === 'solo' && (s.w && s.w.P[id] || {}).rap /* v476: 레이블에는 래퍼의 곡 식이 없다 */)); }
 //   돌려주는 값: { id, npc 업계 인물 id, name, type, ids: 멤버 id, fans, sig: 컨셉, star, act: 활동한 햇수, rel: 낸 곡 수 }. 멤버는 업계 사람(x.co.role 'cand' — 계약하지 않으면 coClean이 지운다)
 //   같은 음악가는 다시 봐도 같은 멤버 · 나이 · 재능 · 실력 · 컨셉이다 (npc.js npcSeeded — 그 인물 id에서 정한 난수). 예전에 우리 회사에 있던 멤버는 그 사람 그대로 (n.pi — coClean이 지우지 않는다)
 //   실력 바탕은 예전처럼 팬 자릿수에서 (22 + 자릿수 × 7). 예전의 운(표준편차 6) 자리에 그 음악가의 업계 실력 순위(npcZ — ±2.5) × 6, 거기에 LB_SK (v287)
@@ -62,7 +62,7 @@ function lbMakeAct(s, t, n) {
   // 멤버 이름이 없는 예전 밴드 기록은 정한 난수를 쓰기 전에 이름을 지어 남긴다 (안에서 지으면 처음 볼 때만 난수를 더 써서, 다음에 볼 때 멤버 나이 · 재능 · 실력이 달라진다 — 켄고 검수)
   if (n.f === 'band') npcMb(s, n);
   return npcSeeded(n.id + ':lb', () => {
-    const type = n.f === 'band' ? 'band' : n.io ? 'idol' : 'ssw', fans = Math.round(npcFans(n)), ids = [];
+    const r0 = n.f === 'solo' && n.pi && wOn(s) && s.w.P[n.pi[0]], type = n.f === 'band' ? 'band' : n.io || r0 && r0.sk && !r0.pt /* v476: 악기 없이 노래로 시작한 가수 */ ? 'idol' : 'ssw', fans = Math.round(npcFans(n)), ids = [];
     const base = U.clamp(Math.round(22 + Math.log10(Math.max(100, fans)) * 7 + 6 * npcZ(n) + LB_SK), 18, 88);
     const act = type === 'band' ? Math.max(0, calY(s) - n.by) : ({ rookie: 0, rise: 3, mid: 7, peak: 7, peak2: 12, fall: 12 }[n.ph] || 0) + U.int(0, 2);
     (type === 'band' ? npcMb(s, n).slice(0, NPC_PARTS.length) : [n.n]).forEach((nm, i) => {

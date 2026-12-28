@@ -213,7 +213,7 @@ function familyMonth(s) {
     if (eb && ka >= 4 && ka <= 18) for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, eb, 1.5);
     if (ka >= 19) kidSave(s, k); // v464
     // 성인이 된 자녀는 주인공처럼 매달 세 칸을 연습한다 (잘하는 특기 세 개에 한 칸씩)
-    if (ka >= 19 && milSt(s, k) !== 1 && !kidWk(s, k) && !kidRec(s, k.id) /* v463: 아직 지망생이면 세계의 아이들과 함께 자란다 (kid.js) */) { for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1); kidGrow(s, k); /* v475 */ }
+    if (ka >= 19 && milSt(s, k) !== 1 && !kidWk(s, k) && !kidRec(s, k.id) /* v463: 아직 지망생이면 세계의 아이들과 함께 자란다 (kid.js) */) { for (const sk of learnedSkills(k).sort((x, y) => lv(k, y) - lv(k, x)).slice(0, 3)) practice(s, k, sk, 1); kidGrow(s, k); /* v475 */ } else if (ka >= 19 && milSt(s, k) !== 1) kidDir(s, k); /* v476 */
   }
 }
 // 일정 칸 '아이 가르치기': 아이 특기가 학원보다 조금 빨리 늘고, 내 교육 특기도 는다

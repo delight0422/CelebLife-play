@@ -287,7 +287,7 @@ JOB_APPLY.push({
   id: 'director_short', trk: 'director', g: '🎥 연출감독', n: '단편영화 찍으며 시작하기',
   show: s => !trackOn(s, 'director'),
   h: s => '제작비는 내 돈으로 댄다 · 일정에 연출 작업을 넣으면 찍을 거리가 생긴다',
-  ok: s => !s.army && age(s) >= 16 && lv(me(s), 'direct') >= 15,
+  ok: s => !s.army && age(s) >= 16 && selfOk('director', me(s)),
   why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : '연출을 더 배워야 한다',
   run: s => { startDirector(s); return '단편영화를 찍으며 감독 일을 시작하기로 했다.'; },
 });
@@ -674,7 +674,7 @@ JOB_APPLY.push({
   id: 'writer_start', trk: 'writer', g: '📜 시나리오 작가', n: '시나리오 작가로 시작하기',
   show: s => !trackOn(s, 'writer'),
   h: s => '일정에 시나리오 집필을 넣으면 원고를 쓴다',
-  ok: s => !s.army && age(s) >= 16 && lv(me(s), 'script') >= 15,
+  ok: s => !s.army && age(s) >= 16 && selfOk('writer', me(s)),
   why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : '작문을 더 배워야 한다',
   run: s => { startWriter(s); return '시나리오 작가로 원고를 쓰기 시작하기로 했다.'; },
 });

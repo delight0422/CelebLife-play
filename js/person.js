@@ -82,7 +82,8 @@ function learnedSkills(p) { return SKILL_IDS.filter(k => has(p, k)); }
 //   warn 달부터 특기 창에 남은 달을 보여 주고, gone 달이 되면 소식과 함께 사라진다
 const SK_FREE = ['study', 'en', 'jp'], SK_LOSE = { warn: 24, gone: 36 };
 // v475: 소속 없이 바로 시작할 수 있는 일의 특기 조건 — 플레이어의 '지원' 탭과 자녀 (kid.js KID_SELF)가 함께 읽는다. 모델은 모델 점수 (video.js modelScore)
-const SELF_LV = { actor: { acting: 15 }, voice: { acting: 30 }, webtoon: { art: 15, script: 10 }, webnovel: { script: 15 } }, SELF_MODEL = 32;
+const SELF_LV = { actor: { acting: 15 }, voice: { acting: 30 }, webtoon: { art: 15, script: 10 }, webnovel: { script: 15 },
+  composer: { compose: 15 }, lyricist: { lyric: 15 }, writer: { script: 15 }, director: { direct: 15 }, animator: { art: 20 }, adir: { direct: 20, art: 20 } }, SELF_MODEL = 32, SELF_SOLO = 12 /* 보컬이나 랩 */, SELF_BAND = 8 /* 파트 하나 */; // v476
 function selfOk(id, p) { const L = SELF_LV[id]; return Object.keys(L).every(k => lv(p, k) >= L[k]); }
 const SK_JOB = {
   idol: (s, t) => ['vocal', 'rap', 'dance', 'variety', t.part], band: (s, t) => ['vocal', 'compose', 'lyric', t.b && t.b.my], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric', 'variety', 'pers'], player: (s, t) => [t.inst, 'compose'], dancer: ['dance'],

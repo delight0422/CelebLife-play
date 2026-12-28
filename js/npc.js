@@ -1857,7 +1857,7 @@ function tpPow(s, f, M) { return tpPowQ(f, M.map(r => tpQ(s, r))); }
 function tpPowQ(f, Q) {
   const avg = g => Q.reduce((a, q) => a + g(q), 0) / Q.length, top = g => Math.max(...Q.map(g));
   if (f === 'band') return avg(q => lv(q, q.pt)) * 0.7 + top(q => lv(q, 'vocal')) * 0.3 + (top(q => q.tal.looks) - 50) * 0.05;
-  if (f === 'solo') return 0.85 * (soloOne(lv(Q[0], 'vocal')) + soloDanceB(Q[0])) + talB(Q[0].tal.looks, false);
+  if (f === 'solo' || f === 'srap' /* v476: 랩으로 시작한 솔로 (wPowF) — 플레이어의 래퍼형과 같은 식 (music.js soloScore) */) return 0.85 * (soloOne(lv(Q[0], f === 'srap' ? 'rap' : 'vocal')) + soloDanceB(Q[0])) + talB(Q[0].tal.looks, false);
   const left = Q.slice(), take = g => { const b = left.slice().sort((x, y) => g(y) - g(x))[0]; left.splice(left.indexOf(b), 1); return b; };
   const mv = take(q => lv(q, 'vocal')), mr = left.length ? take(q => lv(q, 'rap') + lv(q, 'dance') * 0.1) : null, vs = left.length ? take(q => q.tal.looks) : null;
   return lv(mv, 'vocal') * 0.25 + (mr ? lv(mr, 'rap') : 0) * 0.15 + avg(q => lv(q, 'dance')) * 0.25 + avg(q => Math.max(lv(q, 'vocal'), lv(q, 'rap'))) * 0.25 + avg(q => lv(q, 'variety')) * 0.1 + (vs ? (vs.tal.looks - 50) * 0.15 : 0);
@@ -2471,7 +2471,7 @@ function wSingY(s, r, A, TR, NB) {
   for (const k of ks) if (r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, b, 1, p);
 }
 // v298: 업계 기록의 실력을 세는 식 — 싱어송라이터(솔로 가운데 기획사 아이돌 솔로가 아니고 악기 파트가 있는 사람)는 혼자 하는 밴드 (npcIndie와 같게)
-function wPowF(n, r) { return n.f === 'solo' && !n.io && r && r.pt && r.pt !== 'vocal' ? 'band' : n.f; }
+function wPowF(n, r) { return n.f === 'solo' && r && r.rap /* v476: 랩으로 시작한 솔로 — 사람 기록에 남아 그만둔 뒤 복귀를 볼 때도 같은 식 */ ? 'srap' : n.f === 'solo' && !n.io && r && r.pt && r.pt !== 'vocal' ? 'band' : n.f; }
 // v298: 업계 팀 실력(n.sk — 업계 곡 · 차트 · 시기가 쓴다)도 멤버가 자란 만큼 해마다 다시 센다 (데뷔할 때와 같은 식 — tpPowQ. 켄고 검수: 멤버는 자라는데 데뷔 때 값 그대로였다)
 //   멤버가 모두 실제 특기를 아는 가벼운 기록인 팀만 (처음 세계의 업계 기록 · 내 회사 · 레이블에서 돌아간 진짜 사람이 있는 팀은 그대로). 떠난 멤버(세상을 떠남 · 은퇴 · 보관함)는 뺀다
 function wTeamSk(s, NB) {
@@ -2561,6 +2561,8 @@ const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.
 function persDeb(s, n) { const r = n.pi && wOn(s) && s.w.P[n.pi[0]]; if (r && r.sk && r.tl) persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); } // 예능인으로 데뷔하면 1레벨로
 function persYear(s) { if (!npcOn(s)) return; for (const n of npcList(s, 'variety')) { const r = n.pi && s.w.P[n.pi[0]]; if (!r || r.st === 2 || !r.sk || !r.tl || n.ph === 'rest') continue; persW(s, r, CO_ST_GROW, 1, { tal: wTalR(s, r), by: r.by }, 12); const x = s.people[r.id]; if (x && x.alive !== false && !x.co) wRealSk(s, x, r); } }
 function msOn(s) { return wOn(s) && !!s.w.ms; }
+// v476: 명단의 정원과 견주는 수 — 스스로 시작한 자녀 (r.kx — kid.js)는 정원 밖. 승격 · 이직하면 보통 자리 (msEnd)
+function msSeatN(s, j) { return (s.w.ms[j] || []).filter(id => !(s.w.P[id] || {}).kx).length; }
 //   켄고 검수: 처음 채운 사람은 지난해 일감(s0)을 모르므로 첫해에는 '일 없음'으로 그만두지 않는다 (s0을 비워 둔다). 예전 저장도 일 없는 세계 사람을 먼저 (msFill)
 //   v317: 새 일(영상 · 그 밖)이 생긴 저장도 그 일만 처음 채움으로
 function msEnsure(s) {
@@ -2629,7 +2631,7 @@ function msEnd(s, r, y, die) {
   const M = s.w.ms && s.w.ms[r.sj], i = M ? M.indexOf(r.id) : -1;
   if (i >= 0) M.splice(i, 1);
   if (!(r.sy > y)) (r.th = r.th || []).push([r.sy, y, '', MS_J[r.sj].k, MS_J[r.sj].n]); // v389 (봇이 찾음): 시작 해 (20살 — msStart)가 오기 전에 그만두면 지난 일에 남기지 않는다 (시작 2054 · 끝 2053처럼 거꾸로 남았다)
-  for (const k of ['sj', 'sy', 'sn', 's0']) delete r[k];
+  for (const k of ['sj', 'sy', 'sn', 's0', 'kx']) delete r[k];
   if (!die) r.st = 1;
   //   v318 (켄고 검수): 진짜 사람이 된 스태프는 직업도 (예전엔 은퇴해도 '작곡가'로 남아 검색 · 다시 만나기에 나왔다). 세상을 떠났으면 세계 기록에도 남긴다
   const x = s.people && s.people[r.id];
@@ -2726,14 +2728,14 @@ function msYear(s, y) {
 //   init: 처음 채움 — 새 사람은 일을 0~15년 전에 시작한 것으로, 모두 지난해 일감을 모른다 (s0 없음 — 첫해에는 '일 없음'으로 그만두지 않는다)
 function msFill(s, y, init) {
   const M = s.w.ms, C = {};
-  for (const j in MS_J) if (M[j].length < MS_J[j].cnt) C[j] = [];
+  for (const j in MS_J) if (msSeatN(s, j) < MS_J[j].cnt) C[j] = [];
   if (!Object.keys(C).length) return;
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
     //   v318 (켄고 검수): 내가 만난 업계 사람(프리랜서 · 그만둔 스태프 — msIndP)도 (예전엔 한 번 만나면 영영 빠져 세계 사람이 줄었다)
     //   v328: 이 일로 전직하고 싶은 진짜 사람 (부모님 등 — r.wj)은 그 일에만
-    const wx = s.people[id] && !msIndP(s.people[id]) && !wLive(s, id) ? (r.wj && MS_J[r.wj] && wJobRealOk(s.people[id]) ? r.wj : '-') : null;
-    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || milOn(s, id, r) /* v461 */ || kidShut(s, id, 'ms') /* v463 */ || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
+    const wx = s.people[id] && !msIndP(s.people[id]) && !wLive(s, id) ? (r.wj && MS_J[r.wj] && wJobRealOk(s.people[id], s) ? r.wj : '-') : null;
+    if (!(r.st === 1 || r.st === 3) || r.sj || r.tm || s.people[id] && (s.people[id].rel === '멤버' || myMate(s, id)) /* v476: 플레이어의 팀에 있는 사람 */ || r.ag || r.sct || r.ij != null || r.m || !r.sk || !r.tl || wx === '-' || a < (init ? MS.age[0] : WN.a0) || a > MS.age[1] || milOn(s, id, r) /* v461 */ || kidShut(s, id, 'ms') /* v463 */ || msRecent(r, y) || !init && !wEntOk(s, r, y)) continue;
     //   v326: 진짜 사람이면 진짜 사람의 특기를 세계 기록에 먼저 (켄고 검수: 명단에 들면 해마다 msSync가 세계 기록 값으로 덮어, 진짜 사람으로 지내며 는 실력이 되돌아갔다)
     if (s.people[id]) wSeen(s, s.people[id], true);
     //   v325: 작품에 참여하지 않는 명단 (방송 · 회사 일 — nw)은 그 특기가 그 사람의 주 특기 (가장 잘하는 특기에서 5 안)인 사람만 (켄고 검수: 연기 · 노래 · 가르치기를 더 잘하는 사람도 데려가 무명 배우 · 트레이너 · 강사 후보가 줄었다)
@@ -2745,7 +2747,7 @@ function msFill(s, y, init) {
     //   v328: 이 일로 전직하고 싶은 사람 (r.wj)이 먼저
     const L = C[j].sort((p, q) => (q.wj === j) - (p.wj === j) || msLv(q, j) - msLv(p, j)), F = init ? [] : L.filter(r => !wWorked(s, r)), E = init ? L : L.filter(r => wWorked(s, r)), q0 = init ? 0 : MS_J[j].nw ? WN.nw : WN.wk;
     const nx = A => { while (A.length) { const r = A.shift(); if (!r.sj) return r; } return null; };
-    while (M[j].length < MS_J[j].cnt) {
+    while (msSeatN(s, j) < MS_J[j].cnt) {
       const nw = !(E[0] && E[0].wj === j) && U.chance(q0);
       let r = nx(nw ? F : E) || (nw ? null : nx(F));
       if (!r) { r = msNew(s, j, init); msStart(r, j, init ? y - U.int(0, 15) : y); } else msStart(r, j, y, s);
@@ -2800,7 +2802,7 @@ function msFree(s, k, lo, hi, f, a0, a1) {
 function msLow(s, j, hi, a1, no) {
   if (!msOn(s)) return null;
   msEnsure(s);
-  const y = calY(s), k = MS_J[j].k, ok = id => { const x = s.people[id]; return !(no || []).includes(id) && !milOn(s, id) /* v461 */ && (!x || x.alive !== false && !x.coT); };
+  const y = calY(s), k = MS_J[j].k, ok = id => { const x = s.people[id]; return !(no || []).includes(id) && !milOn(s, id) /* v461 */ && (!x || x.alive !== false && !x.coT && !kidLow(s, x) /* v476 */); };
   const C = (s.w.ms[j] || []).map(id => s.w.P[id]).filter(r => r && ok(r.id) && r.sk && r.sk[k] && y - r.by <= a1);
   const lo = C.filter(r => r.sk[k][0] <= hi);
   return lo.length ? U.pick(lo) : C.sort((p, q) => p.sk[k][0] - q.sk[k][0])[0] || null;
@@ -2810,7 +2812,7 @@ function msReal(s, job, f, reuse) {
   const j = MS_JOB[job];
   if (!j || !wOn(s)) return null;
   msEnsure(s);
-  const L = s.w.ms[j] || [], ok = x => x && x.alive !== false && !x.coT && !milOn(s, x.id) /* v461 */ && (!f || f(x));
+  const L = s.w.ms[j] || [], ok = x => x && x.alive !== false && !x.coT && !milOn(s, x.id) /* v461 */ && !kidLow(s, x) /* v476 */ && (!f || f(x));
   const met = L.map(id => s.people[id]).filter(ok);
   if (met.length && U.chance(reuse)) return msSync(s, U.pick(met));
   const C = L.filter(id => !s.people[id] && s.w.P[id] && !milOn(s, id) && (!f || f({ id, g: s.w.P[id].g, by: s.w.P[id].by })));
@@ -3434,7 +3436,7 @@ function wMeOut(s, x) {
   } else if (id === 'solo') {
     //   솔로 종류 (보컬형 · 래퍼형 · 퍼포먼스형)대로 (music.js soloScore — 켄고 검수: 보컬 식만 써서 래퍼형이 낮았다)
     fans = (s.jf || {}).solo || 0; st = Math.round(x.tal.star || 45);
-    sk = soloScore(s, t.type);
+    sk = soloScore(s, t.type); if (t.type === 'rap') r.rap = 1; else delete r.rap; // v476
   } else if (f === 'vtuber') {
     //   버츄얼 아이돌은 채널 이름이 캐릭터 이름, 개인세는 캐릭터 이름 (actName — 채널 이름이 아니라). 실력은 업계 버튜버 신인과 같게 (tpLv TP.sk.vt)
     nm = id === 'vidol' ? t.ch || nm : nm;
@@ -3508,7 +3510,7 @@ const WJ = {
   tr: 50, sc: 45, w: { f: 3, ms: 2, tr: 1.5, sc: 1 },
 };
 const WBK = { gap: [2, 10], q: 0.15, pop: 0.6, age: { solo: 40, actor: 60, variety: 55, vtuber: 35, model: 40, voice: 60, webtoon: 60, webnovel: 65 } };
-function wJobRealOk(x) { return !!x && x.rel !== '나' /* v474 */ && x.alive !== false && !x.coT && !x.co && !x.yt && (x.rel !== '제자' || !!x.stu); }
+function wJobRealOk(x, s) { return !!x && !(s && (x.rel === '멤버' || myMate(s, x.id))) /* v476: 플레이어의 팀에 있는 사람 */ && x.rel !== '나' /* v474 */ && x.alive !== false && !x.coT && !x.co && !x.yt && (x.rel !== '제자' || !!x.stu); }
 function wJobAge(a) { return a < WJ.a[0] ? 1 : Math.max(WJ.a[2], 1 - (a - WJ.a[0]) * WJ.a[1]); }
 // 지금 하는 일이 없는 은퇴한 사람
 function wJobIdle(r) { return r.st === 1 && !r.sj && !r.tm && !r.ag && !r.sct && r.ij == null && !r.va && !r.ps && !r.m && !!r.sk && !!r.tl; }
@@ -3543,7 +3545,7 @@ function wJobs(s, n, ids, must, no) { // no: 뺄 일 (v414 — tcalum.js)
   const y = calY(s);
   for (const id of ids) {
     const r = s.w.P[id], x = s.people[id];
-    if (!r || !wJobIdle(r) || x && !wJobRealOk(x)) continue;
+    if (!r || !wJobIdle(r) || x && !wJobRealOk(x, s)) continue;
     if (x) wSeen(s, x, true);
     const ac = r.act && acGo(s, r, n, new Set(s.npc.L.map(q => q.n).concat([me(s).name]))); // v401: 연기를 배워 온 가수는 배우부터
     if (!ac && !must && !U.chance(WJ.p * wJobAge(y - r.by))) continue;
@@ -3591,7 +3593,7 @@ function wJobFill(s, f) {
   const y = calY(s), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
   if (s.w.wq && s.w.wq.length && U.chance(WJ.q)) {
     //   진짜 사람은 지금 실력으로 (켄고 검수: 바람을 낸 때의 값으로 봤다)
-    const C = s.w.wq.map(id => s.w.P[id]).filter(r => r && r.wj === f && wJobIdle(r) && !milOn(s, r.id, r) /* v461 */ && (!s.people[r.id] || wJobRealOk(s.people[r.id]) && wSeen(s, s.people[r.id], true)) && y - r.by <= WJ.f[f].a1 && !nm.has(r.n));
+    const C = s.w.wq.map(id => s.w.P[id]).filter(r => r && r.wj === f && wJobIdle(r) && !milOn(s, r.id, r) /* v461 */ && (!s.people[r.id] || wJobRealOk(s.people[r.id], s) && wSeen(s, s.people[r.id], true)) && y - r.by <= WJ.f[f].a1 && !nm.has(r.n));
     if (C.length) {
       const L = C.map(r => { const e = wJobLast(s, r); return [r, e, wJobLv(s, r, f, !!e && e.io)]; }).sort((p, q) => q[2] - p[2])[0];
       return wJobNpc(s, L[0], f, L[1]);

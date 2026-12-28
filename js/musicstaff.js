@@ -88,8 +88,8 @@ for (const kind of ['composer', 'lyricist']) {
   JOB_APPLY.push({
     id: kind + '_start', trk: kind, g: kind === 'composer' ? '🎼 작곡가' : '✍️ 작사가', n: `${nm}로 활동 시작`, show: s => !trackOn(s, kind),
     h: s => `곡을 써서 돌린다. 채택되면 계약금과 저작권료가 들어온다 · 채택되면 계약하자는 제안이 온다 · 지금 ${SKILLS[key].n} ${has(me(s), key) ? lvi(me(s), key) + '레벨' : '못 함'}`,
-    ok: s => lv(me(s), key) >= 15 && age(s) >= 14 && !s.army,
-    why: s => s.army ? '군 복무 중' : age(s) < 14 ? '14세부터 할 수 있다' : `${SKILLS[key].n}${josa(SKILLS[key].n, '이가').slice(SKILLS[key].n.length)} 15레벨 이상이어야 한다`,
+    ok: s => selfOk(kind, me(s)) && age(s) >= 14 && !s.army,
+    why: s => s.army ? '군 복무 중' : age(s) < 14 ? '14세부터 할 수 있다' : `${SKILLS[key].n}${josa(SKILLS[key].n, '이가').slice(SKILLS[key].n.length)} ${SELF_LV[kind][key]}레벨 이상이어야 한다`,
     run: s => { const old = s.tracks[kind]; s.tracks[kind] = { st: 'active', months: 0, rep: old.rep || 0, songs: old.songs || 0, hits: old.hits || 0, best: 0, team: null, sn: old.sn, cc: old.cc || null }; if (!old.songs) milestone(s, `${age(s)}세에 ${nm}의 길을 걷기 시작했다.`); if (kind === 'composer') pickConcept(s, { cb: 'comp', what: '앞으로 쓸 곡들의', cur: old.cc || null }); return `${nm}로 활동을 시작했다. 일정에 '${CAREERS[kind].act.n}'를 넣어야 곡을 쓴다.`; },
   });
   CAREERS[kind] = {

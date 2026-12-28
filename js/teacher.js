@@ -757,7 +757,7 @@ function tcGtY(s, y) {
 }
 // 기간제가 그 과목의 빈자리 (i)에 정교사로
 function tcGtUp(s, sc, r, i, y) {
-  const k = sc.gt[1]; schTEnd(s, r, y, false, 1); r.sct = sc.id; r.sck = k; r.scy = y; sc.T[k][i] = r.id; delete sc.gt;
+  const k = sc.gt[1]; schTEnd(s, r, y, false, 1); r.sct = sc.id; r.sck = k; r.scy = y; tcKnJ(s, r); /* v476 */ sc.T[k][i] = r.id; delete sc.gt;
   if (r.id === s.me) { delete s.tracks.teacher.gt; milestone(s, `${age(s)}세에 ${sc.n} ${tcTN(r)} 정교사가 되었다.`); addLog(s, `🏫 ${sc.n}에 ${tcTM(r)} 선생님 자리가 나서 정교사가 됐다.`, 'career'); }
 }
 // v413: 세계 선생님도 더 이름난 학교의 빈자리로 옮긴다 (tcMvL — 떠난 자리는 뒤에 도는 덜 이름난 학교라 같은 차례에서 채워지고, 그 과목 기간제가 있으면 먼저). 받아들인 제의 (of)는 겨루지 않는다. 플레이어가 학과장인 학과의 자리는 의견을 묻고 정한다 (tc_op)

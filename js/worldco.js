@@ -809,7 +809,7 @@ function wcoGrow(s, k, c, sl) {
 //     크기가 줄 때 한꺼번에 내보내던 것 (v388 wcoStTrim)도 없앴다 — 일이 줄면 위 '널널'로 한 명씩
 //   숫자는 첫 어림 (14-11에서 맞춤)
 const WCO_ST = { fw: [[24, 1.5], [12, 1.25], [4, 1], [0, 0.75]], nr: 3, ovW: 0.1, mL: -4, msK: 0.5, lz: 6, lzN: 2 };
-function wcoMsOk(s, j) { return !!(s.w.ms && MS_J[j]) && (s.w.ms[j] || []).length > MS_J[j].cnt * WCO_ST.msK; }
+function wcoMsOk(s, j) { return !!(s.w.ms && MS_J[j]) && msSeatN(s, j) > MS_J[j].cnt * WCO_ST.msK; }
 const WCO_TX = { hh: 'hx', mk: 'mx', hf: 'hfx' };
 // 그 팀 사람 (팀장부터 — 살아 있는 사람만)
 //   v461: 군 복무로 휴직한 사람은 뺀다 — 자리는 그대로 두고 일손 · 실력에서만 (all: 카드처럼 모두)
