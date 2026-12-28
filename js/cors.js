@@ -8,12 +8,18 @@
 // CORS: seat 크기마다 자리 · n 예산 단계마다 쓸 수 있는 담당 · w 한 달 예산 (만 원 — 연구실마다) · nd 단계마다 드는 양 · sp 한 사람이 한 달에 쌓는 양 [바탕, 더, 곡선] · sk 특기의 몫 (나머지는 지능 · 성실성 반씩) · fit [안 맞는 직무, 맞는 직무, 플레이어 · 누구나] · tal 재능을 모를 때 · nx 예약 수 · st 플레이어가 받는 스트레스 · wk 담당이 본업에서 맡는 양 (v478) · re 낡는 과제를 다시 연구할 때 드는 양 · rw 낡기 몇 달 전부터 다시 연구하나
 const CORS = { seat: [0, 2, 4, 6], n: [0, 1, 2, 4, 6], w: [0, 150, 400, 1000, 1800], nd: [0, 45, 90, 180], sp: [1, 5, 1.6], sk: 0.5, fit: [0.8, 1.2, 1], tal: 45, nx: 2, st: 0.8, wk: 2 / 3, re: 30, rw: 12 };
 const CORS_BN = ['없음', '최소', '보통', '넉넉', '집중'], CORS_R0 = Object.freeze({ cur: null, t: Object.freeze([]), bd: 0, nx: Object.freeze([]) });
-// 과제: n 이름 · e 무엇이 좋아지나 · fs 회사 · cm 같은 사옥이면 함께 쓴다 · j 맞는 직무 (비면 누구나) · k 플레이어가 쓰는 특기 (가장 잘하는 것) · m 단계마다 배수
+// 과제: n 이름 · e 무엇이 좋아지나 · fs 회사 · cm 같은 사옥이면 함께 쓴다 · j 맞는 직무 (비면 누구나) · k 플레이어가 쓰는 특기 (가장 잘하는 것) · m 단계마다 배수 (mx는 더하는 점수) · a 단계마다 더하는 점수
 //   v478: yr 낡는 과제 (몇 해 뒤 효과가 사라지나) · up 켜고 끄는 과제 (켜 둔 동안 달마다 드는 만 원) — 둘은 한 단계뿐이다
 const CORS_K = {
   wk: { n: '업무 시스템', e: '스태프가 맡는 양 ↑', fs: ['music', 'vidol', 'mcn', 'video', 'anime', 'label', 'sf'], cm: 1, j: [], k: ['biz'], m: [1, 1.05, 1.11, 1.2] },
   gd: { n: '굿즈 개발', e: '굿즈 수입 ↑', fs: ['music', 'vidol', 'mcn', 'anime'], cm: 1, j: ['mkt'], k: ['biz'], m: [1, 1.04, 1.09, 1.16] },
+  // v479: 기획사
+  cp: { n: '작곡 도구', e: 'A&R이 모으는 곡 · 프로듀서가 맡는 팀 ↑', fs: ['music'], j: ['prod', 'anr'], k: ['compose'], m: [1, 1.05, 1.12, 1.25] },
+  sg: { n: '무대 기술', e: '콘서트 관객 · 열기 ↑', fs: ['music'], j: ['live', 'trainer'], k: ['direct', 'vocal'], m: [1, 1.04, 1.09, 1.16], a: [0, 1, 2, 4] },
+  mx: { n: '녹음 · 믹싱 기술', e: '앨범 완성도 ↑', fs: ['music'], j: ['prod', 'anr'], k: ['compose'], yr: 4, m: [0, 2] },
+  fp: { n: '팬 플랫폼', e: '공백기에 떠나는 팬 ↓', fs: ['music'], j: ['mkt'], k: ['biz'], up: 100, m: [1, 0.85] },
 };
+const CORS_TL = { prod: 'cp', anr: 'cp' }; // v479: 그 직무가 맡는 양을 늘리는 도구 (coRsE)
 
 // ── 어느 회사의 연구실인가 · 끝낸 연구 ──
 function coRsKs(f) { return Object.keys(CORS_K).filter(k => CORS_K[k].fs.includes(f)); }
@@ -32,6 +38,7 @@ function coRs(s, f, k) {
 // v478: 다시 연구할 수 없는 단계 (낡는 과제는 낡기 1년 전부터 다시, 켜고 끄는 과제는 꺼 두어도 끝낸 것)
 function coRsDn(s, f, k) { const K = CORS_K[k], A = coT(s).f[f].rs; return K.yr ? A && A.lv[k] && A.mt[k] - ldCal(s) > CORS.rw ? 1 : 0 : K.up ? A && A.lv[k] || 0 : coRs(s, f, k); }
 function coRsM(s, f, k) { return CORS_K[k].m[coRs(s, f, k)]; }
+function coRsA(s, f, k) { return CORS_K[k].a[coRs(s, f, k)]; } // v479
 function coRsN(k, lv) { return CORS_K[k].yr || CORS_K[k].up ? CORS_K[k].n : `${CORS_K[k].n} ${lv}단계`; }
 
 // ── 담당 ──
@@ -62,7 +69,7 @@ function coRsIf(id, fn) { const p = CORS_IF; CORS_IF = id; try { return fn(); } 
 let CORS_MO = null;
 function coRsGo(s, t, f) { const L = coLabs(t, f); if (CORS_MO) return L.filter(R => CORS_MO.has(R)); let m = L.length ? coM(t, f) : 0; return L.filter(R => { const Z = coRsR(R), c = coRsCost(R); if (!Z.cur || !Z.bd || m < c || !coRsT(s, t, f, R).length) return false; m -= c; return true; }); }
 function coRsOn(s, t, f) { return coRsGo(s, t, f).flatMap(R => coRsT(s, t, f, R).map(x => x.id)); }
-function coRsE(s, f, L) { const t = coT(s), on = coRsOn(s, t, f), m = coRsM(s, f, 'wk'), n = L.filter(x => x.id === CORS_IF || on.includes(x.id)).length; return n || m !== 1 ? (L.length - n + n * CORS.wk) * m : L.length; }
+function coRsE(s, f, L) { const t = coT(s), on = coRsOn(s, t, f), tl = L.length && CORS_TL[(L[0].co || {}).job], m = coRsM(s, f, 'wk') * (tl ? coRsM(s, f, tl) : 1) /* v479 */, n = L.filter(x => x.id === CORS_IF || on.includes(x.id)).length; return n || m !== 1 ? (L.length - n + n * CORS.wk) * m : L.length; }
 function coRsW(s, x) { return coRsE(s, coStaffF(coT(s), x), [x]); }
 // 한 사람 몫: raw 사람 수로 나눈 값 · eff 유효 인원으로 나눈 값. 연구가 없으면 예전처럼 올림, 맡을 양이 줄면 올림보다 작아지지 않게, 늘면 그만큼 낮게
 function coLoad(raw, eff) { return Math.abs(eff - raw) < 1e-9 ? Math.ceil(raw) : eff > raw ? Math.max(Math.ceil(raw), eff) : eff; }
@@ -186,7 +193,7 @@ function coTabRs(s, t, f) {
 // v478: 끝낸 연구의 '단계' 칸 — 단계 과제 2 / 3 · 낡는 과제 낡는 달 · 켜고 끄는 과제 단추와 한 달 운영비
 function coRsStTx(s, t, f, k, v, ro) {
   const K = CORS_K[k], A = t.f[f].rs || {}; if (!K.yr && !K.up) return `${v} / ${coRsMx(k)}`;
-  if (K.yr) { const m = A.mt[k] - ldCal(s), c = A.mt[k]; return m > 0 ? `${Math.floor(c / 12)}년 ${c % 12 + 1}월까지` : '낡음'; }
+  if (K.yr) { const m = A.mt[k] - ldCal(s), c = A.mt[k] - 1; /* 효과가 있는 마지막 달 */ return m > 0 ? `${Math.floor(c / 12)}년 ${c % 12 + 1}월까지` : '낡음'; }
   const on = !!(A.on || {})[k]; return `${coRsBtn({ n: '켜기', t: K.n, ok: true, run: s => coRsSw(s, coT(s), f, k, 1) }, ro, `ap-tab${on ? ' on' : ''}`)} ${coRsBtn({ n: '끄기', t: K.n, ok: true, run: s => coRsSw(s, coT(s), f, k, 0) }, ro, `ap-tab${on ? '' : ' on'}`)} 한 달 ${fmtWon(K.up * 1e4)}`;
 }
 // 연구실 방에서 할 일 (company.js coRoomActs)

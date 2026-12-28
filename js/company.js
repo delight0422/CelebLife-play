@@ -2805,7 +2805,7 @@ function coAlbGo(s, g, boss) {
   coOut(t, songs, '곡값', coGF(g)); coOut(t, polC, '편곡 · 작사', coGF(g));
   g.debt += songs + polC;
   for (const d of picks) { const c = d.cid && s.people[d.cid]; if (c && c.ind) { meetAt(s, c, `「${g.name}」 「${d.title}」`, 'agency'); bond(s, c, d === ti ? 3 : 1); const cm = coCm(c); cm[d.c] = Math.min(100, cm[d.c] + (100 - cm[d.c]) * (d === ti ? 0.06 : 0.02)); } }
-  const pol = albPolish(s, x, a.sel.pol), side = picks.filter(d => d !== ti); pol.dq += tqAlbCo(s, t, g); /* v403: 트레이너 몫 (monthly.js) */ // v173: '회사에서 편곡 · 작사'가 없어져 맡기지 않은 쪽은 조금만 다듬어진다
+  const pol = albPolish(s, x, a.sel.pol), side = picks.filter(d => d !== ti); pol.dq += tqAlbCo(s, t, g); /* v403: 트레이너 몫 (monthly.js) */ { const z = coRsM(s, coGF(g), 'mx'); pol.dq += z; pol.da = (pol.da || 0) + z; } /* v479: 녹음 · 믹싱 기술은 수록곡까지 */ // v173: '회사에서 편곡 · 작사'가 없어져 맡기지 않은 쪽은 조금만 다듬어진다
   for (const id of [pol.aid, pol.lid]) { const c = id && s.people[id]; if (c) { meetAt(s, c, `「${g.name}」 「${ti.title}」`, 'agency'); bond(s, c, 2); } }
   const o = { gid: g.id, mine: !!ti.mine, c: ti.c, title: ti.title, q: ti.q + pol.dq, price: songs, cid: ti.cid || null, side: side.length ? side.reduce((n, d) => n + d.q, 0) / side.length + (pol.da || 0) : null, /* v379: 수록곡도 편곡 몫만큼 */ due: coAlbDue(x, k), sz: k, sub: side.filter(d => d.mine).map(d => d.title), mk: albMk(s, a, picks, ti, pol, boss || '대표') };
   const left = coRelIn(s, g, k); // v396: 디지털 싱글은 기획부터 석 달
@@ -3375,8 +3375,8 @@ function coGroupMonth(s, t, g, sales) {
   const sup = CO_PHV === 'promo' && g.promo > 0 && g.kind !== 'vt' && !coCeo(t, coGF(g));
   if (g.promo > 0) g.promo--;
   coCbTick(s, t, g);
-  const yt = cpOff(s, g) === 'yt'; // v396: 쉬는 반기의 유튜브 — 팬이 덜 떠나고 조금 는다
-  MK.forEach(m => { g.f[m] = Math.round(g.f[m] * cpYtD(yt, loyDecay(g, g.promo > 0 ? 1 : (s.t - g.debutT) > 84 ? 0.993 : 0.996))); });
+  const yt = cpOff(s, g) === 'yt', fp = coRsM(s, coGF(g), 'fp'); // v396: 쉬는 반기의 유튜브 — 팬이 덜 떠나고 조금 는다 · v479: 팬 플랫폼
+  MK.forEach(m => { g.f[m] = Math.round(g.f[m] * (1 - (1 - cpYtD(yt, loyDecay(g, g.promo > 0 ? 1 : (s.t - g.debutT) > 84 ? 0.993 : 0.996))) * fp)); });
   if (yt) g.f.kr = Math.min(FANCAP.kr, g.f.kr + cpYtF(g.f.kr, 1));
   if (sup) g.f.kr = Math.min(FANCAP.kr, g.f.kr + Math.round((30 + Math.sqrt(g.f.kr) * 2) * coBizF(s) * coLocM(s)));
   const ages = coP(s, g.members).map(x => pAge(s, x)), avg = ages.reduce((a, b) => a + b, 0) / Math.max(1, ages.length);
@@ -3742,8 +3742,8 @@ function coGLive0(s, t, g, quiet) {
   const P = coP(s, g.members), fans = coGFans(g), band = g.kind === 'band';
   g.liveT = s.t + 12; coOut(t, CO_GLIVE.cost, '콘서트 제작비', 'music');
   const avg = P.reduce((a, x) => a + (band ? lv(x, x.co.part || 'vocal') * 0.7 + lv(x, 'vocal') * 0.3 : lv(x, 'vocal') * 0.4 + lv(x, 'dance') * 0.4 + lv(x, 'variety') * 0.2), 0) / Math.max(1, P.length);
-  const sc = U.clamp(avg + Math.log10(1 + fans) * 4 + U.normal(0, 7) - 5, 0, 100);
-  const inc = Math.round(fans * U.fl(1000, 1600) * (0.6 + sc / 100) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)));
+  const sc = U.clamp(avg + Math.log10(1 + fans) * 4 + U.normal(0, 7) - 5 + coRsA(s, 'music', 'sg'), 0, 100); // v479: 무대 기술
+  const inc = Math.round(fans * U.fl(1000, 1600) * (0.6 + sc / 100) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)) * coRsM(s, 'music', 'sg'));
   coIn(t, inc, '콘서트', 'music'); coSettle(s, t, g, inc);
   const up = sc >= 60 ? U.fl(1.04, 1.1) : U.fl(1, 1.03); for (const m in g.f) g.f[m] = Math.round(g.f[m] * up);
   coVRepF(t, 'music', sc >= 70 ? 2 : 0.5);

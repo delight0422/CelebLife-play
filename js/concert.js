@@ -107,7 +107,7 @@ function ccAutoTalk(s, g, set) {
 }
 // 기대 관객 수 (두 번 공연을 합친 것): 그룹 팬 수 × 팬 충성도(0이면 0.4배 · 50이면 1배 · 100이면 1.6배) × 입장료(쌀수록 많이)
 //   v424: vn 공연장 — 그 지역의 관객 배율
-function ccDemand(s, g, price, r, vn) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) / 100 * 1.2) * Math.pow(121000 / price, 1.3) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)) * (r == null ? 1 : r) * vnAM(s, vn); }
+function ccDemand(s, g, price, r, vn) { return coGFans(g) * 0.05 * (0.4 + loyOf(g) / 100 * 1.2) * Math.pow(121000 / price, 1.3) * (1 + 0.15 * coMkc(s, 'music', g.proj ? null : g.id)) * (r == null ? 1 : r) * vnAM(s, vn) * coRsM(s, coGF(g), 'sg') /* v479: 무대 기술 */; }
 // v203: 마케터의 예상 수요 (공연장 · 입장료 창 아래). 실제 관객은 예상 수요 × 0.85~1.15 (ccRun)
 //   마케터 실력(사업)의 곡선 c가 높을수록 덜 빗나가고 (v204 맞힐 가능성: 사업 30이면 49% · 50이면 55% · 70이면 66% · 90이면 87%)(빗나감은 기획마다 한 번 정한다, 마케터가 바뀌면 다시) 범위도 좁다 → 실제가 범위 안에 들 가능성이 높다
 function ccMkGuess(s, g, pl) {
@@ -179,7 +179,7 @@ function ccRun(s, t, g, pl) {
   const tb = Object.values(TK).filter(o => o.n).sort((a, b) => b.tq - a.tq);
   if (tb.length && tb[0].tq >= 65) N.push(`${tb[0].n}의 토크가 큰 웃음을 줬다.`);
   if (tb.length && tb[tb.length - 1].tq < 35) N.push(`${tb[tb.length - 1].n}의 토크는 조금 어색했다.`);
-  let h = perf * 0.4 + songQ * 0.35 + talkQ * 0.25;
+  let h = perf * 0.4 + songQ * 0.35 + talkQ * 0.25 + coRsA(s, coGF(g), 'sg'); // v479: 무대 기술
   // 셋리스트 짜임 (조금만). v197: 곡 수 · 토크 수는 정해져 있어 '곡이 적다 · 쉬는 시간' 규칙은 뺐다 (예전 기획만 곡 수를 본다)
   if (!pl.hl) { if (nS < 8) { h -= (8 - nS) * 2; N.push('곡이 적어 금방 끝난 느낌이었다.'); } else if (nS > 20) { h -= (nS - 20) * 1.2; N.push('공연이 너무 길었다.'); } }
   if (hlTalk) { h -= hlTalk * 4; N.push('하이라이트 자리에 토크가 들어가 흐름이 끊겼다.'); }

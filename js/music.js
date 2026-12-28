@@ -5556,7 +5556,7 @@ CAREERS.player = {
     addStress(s, 1.5);
     t.rep = U.clamp(t.rep + (lvl - 30) / 200, 0, 100);
     t.nextRel--;
-    if (t.nextRel <= 0 && !hasQ(s, 'player_relres')) { t.nextRel = U.int(8, 12); const title = U.pick(['피아노 소품집', '밤의 연주', '현 위의 계절', '리듬 노트', '손끝의 기록', '조용한 방', '즉흥 일기']) + (t.rel ? ` ${t.rel + 1}` : ''); queueEv(s, 'player_relres', 1, { title }); addLog(s, `연주 앨범 「${title}」 녹음을 시작했다.`, 'career'); }
+    if (t.nextRel <= 0 && !hasQ(s, 'player_relres')) { t.nextRel = U.int(8, 12); const title = U.pick(['피아노 소품집', '밤의 연주', '현 위의 계절', '리듬 노트', '손끝의 기록', '조용한 방', '즉흥 일기']) + (t.rel ? ` ${t.rel + 1}` : ''); const pc = ownCo(s, 'player'); queueEv(s, 'player_relres', 1, { title, mx: pc ? coRsM(s, ownCoF(s, 'player'), 'mx') : 0 /* v479: 녹음할 때의 녹음 · 믹싱 기술 */ }); addLog(s, `연주 앨범 「${title}」 녹음을 시작했다.`, 'career'); }
     if ((t.inst === 'piano' || t.inst === 'keyboard') && lvl >= 55 && U.chance(0.01) && !s.inbox.some(m => m.kind === 'recital')) sendMsg(s, 'recital', { from: U.pick(['예술의 숲 콘서트홀', '한강 아트센터', '별빛 문화재단']), title: '독주회 제안', months: 8, d: { fee: Math.round((300 + lvl * 10) * coldPayM(s, 'player') * 1e4) } });
   },
 };
@@ -5599,7 +5599,7 @@ E({
     const t = s.tracks.player;
     if (t.st !== 'active') { d.skip = true; return; }
     const p = me(s);
-    const sc = songScore(s, { job: 'player', perf: lv(p, t.inst), q: lv(p, 'compose') * 0.6 + lv(p, t.inst) * 0.4, fans: s.fans.kr, tier: 0, bonus: t.rep * 0.05 - 6 });
+    const sc = songScore(s, { job: 'player', perf: lv(p, t.inst), q: lv(p, 'compose') * 0.6 + lv(p, t.inst) * 0.4 + (d.mx || 0), fans: s.fans.kr, tier: 0, bonus: t.rep * 0.05 - 6 });
     // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (sChartStart: 한국 팬 수는 지금 값으로 8주 내내 고정). 곡 점수 66 미만은 예전처럼 차트에 올리지 않는다 (순위가 없던 곡 — 그래프에 100위 밖 줄만 8주 그리지 않게)
     const ck = sc >= 66 ? sChartStart(s, { k: 'inst', title: d.title, who: '연주 앨범', wl: `연주가 ${actName(s, 'player')}`, nm: actName(s, 'player'), sc, fans: s.fans.kr, tier: 0 }) : null;
     d.peak = ck ? ck.peak : null; d.wk1 = ck ? 1 : 0; d.hx = ck ? ck.e.x1 : 0;
@@ -5939,7 +5939,7 @@ function myAlbGo(s, k) {
   for (const d of picks) { const c = d.cid && s.people[d.cid]; if (c && c.ind) { meetAt(s, c, `「${d.title}」`, k); bond(s, c, d === ti ? 3 : 1); const cm = coCm(c); cm[d.c] = Math.min(100, cm[d.c] + (100 - cm[d.c]) * (d === ti ? 0.06 : 0.02)); } }
   x.cs = a.cs; x.src = a.src;
   const pol = albPolish(s, x, a.sel.pol); // v173: '회사에서 편곡 · 작사'가 없어져 맡기지 않은 쪽은 조금만 다듬어진다
-  { const co = ownCo(s, k); if (co) pol.dq += tqAlbCo(s, co, { kind: k === 'band' ? 'band' : 'idol', solo: 1, lf: ownCoF(s, k) === 'label' ? 'label' : undefined }); } // v403: 플레이어 회사의 트레이너 몫 (monthly.js)
+  { const co = ownCo(s, k); if (co) pol.dq += tqAlbCo(s, co, { kind: k === 'band' ? 'band' : 'idol', solo: 1, lf: ownCoF(s, k) === 'label' ? 'label' : undefined }); const z = co ? coRsM(s, ownCoF(s, k), 'mx') : 0; pol.dq += z; pol.da = (pol.da || 0) + z; } // v403: 플레이어 회사의 트레이너 몫 (monthly.js) · v479: 녹음 · 믹싱 기술
   // 타이틀곡 가사를 내가 쓰면: 내 작사 실력만큼 곡이 달라지고, 작사 저작권료 몫이 생긴다
   if (a.sel.ly) { pol.dq += U.clamp((lv(p, 'lyric') - 35) * 0.05, -2, 2.5); useSkill(s, p, 'lyric', 2); pol.lyr = '나'; }
   if (a.sel.sz) a.size = k2; // v378 켄고 검수: 제작 과정 기록 (albMk)에 규모가 남게
