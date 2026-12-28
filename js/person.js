@@ -81,6 +81,9 @@ function learnedSkills(p) { return SKILL_IDS.filter(k => has(p, k)); }
 //   쓴 달: 연습 · 일에서 쓰기 (sk.last — practice · useSkill)와 지금 하는 직업이 쓰는 특기 (sk.keep — SK_JOB. 직업 공식이 레벨을 읽기만 하는 특기 · 직업 창 '내 실력'에 보이는 특기도). sk.last는 6달 뒤 떨어지기 (decayMonth)가 보는 값이라 따로 적는다
 //   warn 달부터 특기 창에 남은 달을 보여 주고, gone 달이 되면 소식과 함께 사라진다
 const SK_FREE = ['study', 'en', 'jp'], SK_LOSE = { warn: 24, gone: 36 };
+// v475: 소속 없이 바로 시작할 수 있는 일의 특기 조건 — 플레이어의 '지원' 탭과 자녀 (kid.js KID_SELF)가 함께 읽는다. 모델은 모델 점수 (video.js modelScore)
+const SELF_LV = { actor: { acting: 15 }, voice: { acting: 30 }, webtoon: { art: 15, script: 10 }, webnovel: { script: 15 } }, SELF_MODEL = 32;
+function selfOk(id, p) { const L = SELF_LV[id]; return Object.keys(L).every(k => lv(p, k) >= L[k]); }
 const SK_JOB = {
   idol: (s, t) => ['vocal', 'rap', 'dance', 'variety', t.part], band: (s, t) => ['vocal', 'compose', 'lyric', t.b && t.b.my], solo: ['vocal', 'rap', 'dance', 'compose', 'lyric', 'variety', 'pers'], player: (s, t) => [t.inst, 'compose'], dancer: ['dance'],
   actor: ['acting', 'variety', 'pers'], model: ['acting'], voice: ['acting'], variety: ['variety', 'pers', 'acting'], youtube: (s, t) => ['edit', 'variety', 'pers'].concat(YT_SK[t.cat] || []), vidol: (s, t) => ['variety', 'pers', 'vocal', 'rap', 'dance'].concat(YT_SK[t.cat] || []),

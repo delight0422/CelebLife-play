@@ -429,8 +429,8 @@ JOB_APPLY.push({
   id: 'voice_free', trk: 'voice', g: '🗣️ 성우', n: '프리랜서 성우로 시작하기',
   show: s => !trackOn(s, 'voice'),
   h: s => '애니 단역과 광고 내레이션부터 시작한다 · 일정에 녹음 · 발성 연습을 넣어야 일이 들어온다',
-  ok: s => !s.army && age(s) >= 18 && lv(me(s), 'acting') >= 30,
-  why: s => s.army ? '군 복무 중' : age(s) < 18 ? '18세부터 할 수 있다' : '연기가 30레벨 이상이어야 한다',
+  ok: s => !s.army && age(s) >= 18 && selfOk('voice', me(s)),
+  why: s => s.army ? '군 복무 중' : age(s) < 18 ? '18세부터 할 수 있다' : `연기가 ${SELF_LV.voice.acting}레벨 이상이어야 한다`,
   run: s => { voStart(s); return '프리랜서 성우로 일을 시작했다. 일정에 녹음 · 발성 연습을 넣어야 일이 들어온다.'; },
 });
 E({

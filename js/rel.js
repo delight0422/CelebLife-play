@@ -221,7 +221,7 @@ Object.assign(SP_PAY, { '강사': 300, '학원 강사': 300, '자영업': 300, '
 Object.assign(JOB_MIN_AGE, { '약사': 26, '개발자': 22, '카페 사장': 24 });
 // v464 (사용자 2026-12-27: "이렇게 하고 순수하게 특기 레벨이 아예 낮은 애들만 일반 회사원으로 ㄱㄱ"): 대학을 나와 공부를 잘한 사람은 공부로 가는 일, 그 밖에는 가장 잘하는 특기의 일. 어느 특기도 PJ.lv가 안 되면 간호사 (손재주) · 회사원
 //   보컬 · 랩 · 연기 트레이너와 마케터는 '어딘가에서 그 일을 하는 사람'이다 (월급만). 업계 회사의 자리는 따로 뽑고, 이 사람들이 그 지원자가 된다
-//   자녀는 혼자 하는 일 (PJ_OWN)만 — 이어 하면 하던 일로 시작한다 (heir.js HEIR). 없으면 '구직 중'이고 해마다 다시 찾는다
+//   자녀는 혼자 하는 일 (PJ_OWN)만 — 이어 하면 하던 일로 시작한다 (heir.js HEIR). 없으면 '구직 중'이고 해마다 다시 찾는다. v475: 플레이어가 소속 없이 시작할 수 있는 일도 같은 조건으로 (kid.js KID_SELF)
 const PJ_G = { top: ['의사', '변호사', '약사', '회계사'], hi: ['개발자', '은행원', '공무원'], own: ['자영업', '카페 사장'] };
 const PJ_SK = { vocal: '보컬 트레이너', rap: '랩 트레이너', acting: '연기 트레이너', dance: '댄서', guitar: '연주가', bass: '연주가', piano: '연주가', keyboard: '연주가', drum: '연주가', compose: '연주가', art: '일러스트레이터', en: '번역가', jp: '번역가',
   edit: '편집자', direct: '편집자', study: '강사', edu: '강사', biz: '마케터', pers: '마케터', script: '마케터', lyric: '마케터', variety: '마케터', game: '마케터', scout: '마케터' };
@@ -284,13 +284,13 @@ function plainYear(s) {
   if (!wOn(s) || calM(s) !== 2) return; const y = calY(s), TL = new Map(tpOn(s) ? s.tp.L.map(z => [z.id, z]) : []);
   for (const x of people(s)) {
     if (x.hidden || x.mj != null /* v461: 군 복무 중 */ || ['엄마', '아빠'].includes(x.rel) || x.co && x.co.role === 'cand') continue; // v464: 자녀도
-    const r = TL.get(x.id) || wReg(s, x) /* 아직 풀에 있는 아이는 풀 기록이 주인 */, j = x.job || '학생', a = y - x.by; if (!r || x.rel === '업계' || a < 19 || pjBusy(s, x, r, y)) continue; const own = kidOwn(x); if (own && r === s.w.P[x.id] && r.st == null) { r.st = 3; r.ly = y; } // v464: 하던 저장의 어른 자녀
+    const r = TL.get(x.id) || wReg(s, x) /* 아직 풀에 있는 아이는 풀 기록이 주인 */, j = x.job || '학생', a = y - x.by; if (r && r.ij != null && kidOwn(x) && kidSelfInst(s, x, r, y)) continue; /* v475 */ if (!r || x.rel === '업계' || a < 19 || pjBusy(s, x, r, y)) continue; const own = kidOwn(x); if (own && r === s.w.P[x.id] && r.st == null) { r.st = 3; r.ly = y; } // v464: 하던 저장의 어른 자녀
     const stu = PJ_STU.test(j), old = /^전 /.test(j) || PJ_GONE.test(j) || j === '은퇴' && a < PJ.old[0] || (j === '대학원생' || j === '공무원 준비생') && !(r.pj && pjShow(r.pj, y - 1) === j) /* 대학원생으로 만난 사람은 이제 공부를 마친다 (Codex 검수: 대학생으로 되돌아갔다) */; if (!stu && !old && pjPay(j) == null && !JOBS_LOW.includes(j) && !JOBS_MID.includes(j) && !JOBS_HIGH.includes(j) || j === '교사' && a < PJ.old[0]) continue;
     const V = pjV(s, r, x); let p = r.pj || null;
     if (stu && !old) { if (!p || pjShow(p, y - 1) !== j) p = pjFrom(s, r, x, y - 1); }
     else if (old) p = a >= PJ.old[0] ? ['은퇴', y] : pjFirst(V, x.by, y, seedRnd(idSeed(x.id + ':pj:' + y)), true);
     else if (!p || p[0] !== j) p = [j, y - 1]; // 다른 곳에서 바뀐 일 (전업주부 등)은 그대로 이어 간다
-    if (!old) p = pjStep(V, x, y, p); r.pj = p; const nj = pjShow(p, y), un = nj === '대학생' && !x.un && p[0] === '대학생' && (x.un = unPick(s, x, r, p[1])); if (nj === j) continue;
+    if (!old) p = pjStep(V, x, y, p); r.pj = p; let nj = pjShow(p, y); const un = nj === '대학생' && !x.un && p[0] === '대학생' && (x.un = unPick(s, x, r, p[1])), q = own && kidSelfPick(s, x, r, y, j, nj); /* v475 */ if (q && !q.own) { kidSelfGo(s, x, r, y, q, TL); continue; } if (q && q.n !== nj) { r.pj = [q.n, y]; nj = q.n; } if (nj === j) continue;
     if (own) { const w = `${famCall(s, x)} ${josa(x.name, '이가')} `, t = un ? `${unNm(un)}에 합격했다.` : PJ_OWN.includes(nj) ? `${nj} 일을 시작했다.` : ''; if (t) relNews(s, 'kid', w + t, { t: 0, who: [x.id] }); }
     x.job = nj; const near = x.rel === '연인' || x.rel === '배우자', fam = near || x.rel === '형제자매', nm = `${near ? x.rel + ' ' : x.rel === '형제자매' ? famCall(s, x) + ' ' : ''}${josa(x.name, '이가')}`;
     if (nj === '은퇴' && fam) relNews(s, 'out', `${nm} 은퇴했다.`, { who: [x.id] }); // v448: 직업이 바뀐 것은 카드에만
@@ -313,8 +313,8 @@ function wLive(s, id) {
 // v461 (17): 지금 새로 뽑을 수 있나 — 세계의 흐름에 들고 (wLive), 군 복무 중이 아닌 사람 (mil.js). r 그 사람의 기록 (풀 · 세계)
 //   wLive는 자라기 · 자리 지키기 · 일 이름에, 이것은 새 일을 주는 자리에 쓴다 (둘을 바꿔 쓰면 복무하는 동안 자리를 잃거나, 군대에서 데뷔한다)
 //   v463: 플레이어의 자녀는 열린 일에만 (KID_OPEN — 버전마다 하나씩 연다)
-//   분야: sch 학교 (v465) · ms 스태프 명단 · co 회사 자리 · inst 학원 강사 (v468)
-const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr', 'tr', 'deb']; // v472: 모두 열었다. 분야를 주지 않고 부르는 자리 (플레이어 밴드의 멤버 구하기 · 처음 시장 채우기 등)에는 자녀가 나오지 않는다
+//   분야: sch 학교 (v465) · ms 스태프 명단 · co 회사 자리 · inst 학원 강사 (v468) · slf 소속 없이 스스로 시작 (v475)
+const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr', 'tr', 'deb', 'slf']; // v472: 모두 열었다. 분야를 주지 않고 부르는 자리 (플레이어 밴드의 멤버 구하기 · 처음 시장 채우기 등)에는 자녀가 나오지 않는다
 const KID_F = { actor: 'act', model: 'act', variety: 'act', voice: 'act', act: 'act', webtoon: 'cr', webnovel: 'cr', vtuber: 'cr', vt: 'cr', solo: 'deb', idolg: 'deb', band: 'deb', idol: 'tr' }; // 업계 분야 · 꿈 → 여는 이름
 function kidShut(s, id, f) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && (!KID_OPEN.includes(f) || !!x.kq || !!x.kno && pAge(s, x) < 19); } // v469: 동의를 기다리거나 (x.kq) 부모가 말렸다 (x.kno — kid.js)
 function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r); }

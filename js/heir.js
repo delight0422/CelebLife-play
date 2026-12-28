@@ -37,7 +37,7 @@ function heirJob(s, kid, pj) {
   coMeetJob(s, id); addLog(s, `지금 ${josa(pj[0], '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
 }
 // 이어 하기 카드의 '지금 하는 일' (ui.js heirCard)
-function heirNow(s, x) { const q = tpOn(s) && s.tp.L.find(z => z.id === x.id); if (q && q.ag && AG[q.ag]) return `${AG[q.ag].n} 연습생`; const r = s.w && s.w.P[x.id], n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; const m = r && heirTmN(s, r); if (m) return `${m.f === 'solo' ? NPC_F.solo.n : `${m.f === 'band' ? '밴드' : '그룹'} 「${m.n}」 멤버`}${heirAg(m) ? ` · ${m.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
+function heirNow(s, x) { const q = tpOn(s) && s.tp.L.find(z => z.id === x.id); if (q && q.ag && AG[q.ag]) return `${AG[q.ag].n} 연습생`; const r = s.w && s.w.P[x.id], v = r && heirVtN(s, r); if (v) return `버튜버 「${v.n}」${heirAg(v) ? ` · ${v.ag}` : ''}`; /* v475 */ const n = r && heirActN(s, r); if (n) return `${NPC_F[n.f].n}${heirAg(n) ? ` · ${n.ag}` : ''}`; const m = r && heirTmN(s, r); if (m) return `${m.f === 'solo' ? NPC_F.solo.n : `${m.f === 'band' ? '밴드' : '그룹'} 「${m.n}」 멤버`}${heirAg(m) ? ` · ${m.ag}` : ''}`; if (r && r.yc) return `${r.yc[0] === 1 ? '버튜버' : '스트리머'} 「${r.yc[2]}」`; if (r && r.va && AG[r.va]) return `${AG[r.va].n} ${r.vg}기 버츄얼 아이돌`; const e = r && heirSeatOf(s, r); return e ? e.n : r && r.sj && HEIR_MS[r.sj] ? MS_J[r.sj].n : HEIR[x.job] || HEIR[x.mj] ? x.mj || x.job : ''; }
 function heirSch(s, kid) {
   const sy = schoolYear(s), e = s.edu, h = kid.hs; e.midIn = sy >= 7; e.hsIn = sy >= 10; if (!h || !schOn(s)) return;
   const sc = schRec(s, h[0]), D = SCH_D[h[1]]; if (!sc || !D) return;
@@ -161,19 +161,26 @@ function heirTr(s, kid, r) {
   heirRun(s, () => startTrainee(s, a.id, { kind: 'idol', months: 84 + coLongC(a), cut: a.cut })); heirTrM(s, m);
   s.carM = Object.assign({}, s.carM, { idol: m }); addLog(s, `지금 ${a.n} 연습생이다. (연습 ${m}개월)`, 'career'); return id;
 }
+// v475 업계 버튜버 (npc.js npcWDebut)로 활동하던 자녀: 소속이 없으면 개인 채널로, 있으면 그 회사의 버츄얼 아이돌로 (회사의 기수에는 없던 사람이라 다음 기수로 — vidol.js viMigrate와 같게). 업계 목록에서는 빠진다
+function heirVtN(s, r) { const n = r.st !== 2 && r.tm ? npcBy(s, r.tm) : null; return n && n.f === 'vtuber' && n.pi && n.pi[0] === r.id ? n : null; }
+function heirVt(s, r) {
+  const n = heirVtN(s, r); if (!n) return null; const ag = heirAg(n), m = Math.max(1, s.t - npcD0(s, n)), y = calY(s) - Math.floor(m / 12);
+  s.npc.L.splice(s.npc.L.indexOf(n), 1); delete r.tm; delete r.ys; if (!ag) { r.yc = [1, mktBNpcCr(s, r).yc[1], n.n, y, 0]; return { m }; }
+  vrEnsure(s); r.va = ag.id; r.vn = n.n; r.vy = y; r.vg = Math.max(viCoGen(s, ag), ((s.flags || {}).viGen || {})[ag.id] || 0) + 1; return { m, left: n.ce != null ? Math.max(1, n.ce - s.t) : 24, cut: n.cc != null ? n.cc / 100 : ag.cut };
+}
 // v470 채널을 여는 사람 (r.yc [0 스트리머 · 1 버튜버, 분야, 채널, 시작한 해, MCN] · r.sb 구독자) · 버츄얼 아이돌 (r.va 소속사 · vg 기수 · vy 데뷔한 해 · vn 활동 이름)
 function heirCr(s, kid) {
-  const r = s.w && s.w.P[kid.id]; if (!r || r.st === 2 || !(r.yc || r.va)) return ''; heirPast(s, r); const y = calY(s), vt = !!r.va, sb = Math.round(mktBSubs(s, r.id) || r.sb || 0), m = heirMon(s, kid, vt ? r.vy : r.yc[3]), fans = Math.round(sb * 0.3); let id, t;
+  const r = s.w && s.w.P[kid.id], v = r && heirVt(s, r); if (!r || r.st === 2 || !(r.yc || r.va)) return ''; heirPast(s, r); const y = calY(s), vt = !!r.va, sb = Math.round(mktBSubs(s, r.id) || r.sb || 0), m = v ? v.m : heirMon(s, kid, vt ? r.vy : r.yc[3]), fans = Math.round(sb * 0.3); let id, t;
   if (vt) {
     const ag = AG[r.va], g = r.vg, L = s.w.vr[r.va] || []; id = 'vidol'; if (!ag) return '';
-    t = { st: 'active', corp: ag.id, corpN: ag.n, cut: ag.cut, contract: m + 24, months: m, prepM: 0, need: 0, left: 0, gen: g, av: VI_AV[ag.tier], d3: !!r.v3d, tier: 0, lives: 0, songs: 0, ch: r.vn, cat: '커버 영상', subs: sb, peak: sb, mates: [], seniors: [], seniorN: 0, jp: ag.mkt === 'jp', sn: { sur: '', given: r.vn, nick: '' }, hist: [], debutT: s.t - m };
+    t = { st: 'active', corp: ag.id, corpN: ag.n, cut: v ? v.cut : ag.cut, contract: m + (v ? v.left : 24), months: m, prepM: 0, need: 0, left: 0, gen: g, av: VI_AV[ag.tier], d3: !!r.v3d, tier: 0, lives: 0, songs: 0, ch: r.vn, cat: '커버 영상', subs: sb, peak: sb, mates: [], seniors: [], seniorN: 0, jp: ag.mkt === 'jp', sn: { sur: '', given: r.vn, nick: '' }, hist: [], debutT: s.t - m };
     const i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); const M = s.w.vmy = s.w.vmy || {}; if (!(M[ag.id] = M[ag.id] || []).includes(g)) M[ag.id].push(g); (s.flags.viGen = s.flags.viGen || {})[ag.id] = g; for (const q of ['va', 'vg', 'vy', 'vn', 'sb', 'v3d']) delete r[q]; s.tracks.vidol = t;
     for (const z of L.slice()) { const q = s.w.P[z]; if (q && q.vg === g) { const x = vrPeer(s, q); if (!x) continue; t.mates.push(x.id); L.splice(L.indexOf(z), 1); for (const p of ['va', 'vg', 'vy', 'vn', 'sb', 'v3d']) delete q[p]; q.st = 1; } } { const c = s.w.C && s.w.C['ag:' + ag.id]; if (c && c.vg && c.vg[g]) { t.vu = c.vg[g]; delete c.vg[g]; } } /* 동기와 단체곡 기록 · 계획도 플레이어의 기수로 (vtunit.js vuMe) */ t.seniorN = viSenN0(s, ag, g); while (t.tier < 6 && sb >= VI_UP.subs[t.tier + 1] && (t.tier + 1 < VI_UP.live) && (t.tier < 5 || kid.tal.star >= VI_UP.star)) t.tier++;
   } else {
     const [mode, cat, ch, , mc] = r.yc, ag = mc && AG[mc]; id = 'youtube';
     t = { st: 'active', mode: mode === 1 ? 'vt' : 'yt', ch, cat, tgt: 'kr', jp: false, subs: sb, months: m, peak: sb, corp: null, corpN: '', cut: 0, sn: null, hist: [] }; if (mode === 1) { t.av = 2; /* 세계의 개인세 버튜버는 Live2D (market.js mktBCrAp) */ t.sn = { sur: '', given: ch, nick: '', self: true }; }
     if (ag) { t.mcn = { id: ag.id, n: ag.n, cut: ag.cut, left: 24, months: 24, since: s.t, subs0: sb }; }
-    const L = s.w.yc || [], i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); for (const q of ['yc', 'sb', 'ed', 'edm', 'ad', 'pac']) delete r[q]; s.tracks.youtube = t; if (ag && edKd(s, 'ag:' + ag.id)) { edFix(s, 'ag:' + ag.id); const who = mcnMyEd(s, t); if (who) t.mcn.ed = who.id; }
+    const L = s.w.yc || [], i = L.indexOf(r.id); if (i >= 0) L.splice(i, 1); for (const q of ['yc', 'kx', 'sb', 'ed', 'edm', 'ad', 'pac']) delete r[q]; s.tracks.youtube = t; if (ag && edKd(s, 'ag:' + ag.id)) { edFix(s, 'ag:' + ag.id); const who = mcnMyEd(s, t); if (who) t.mcn.ed = who.id; }
   }
   delete kid.yt; delete kid.vi; r.st = 1; s.fans.kr = Math.max(s.fans.kr, fans); s.jf = Object.assign({}, s.jf, { [id]: fans }); s.fame = Math.round(Math.max(0, npcPopOf(sb, 'vtuber'))); heirDone(s, id, m); return id;
 }

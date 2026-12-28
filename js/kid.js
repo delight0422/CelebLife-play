@@ -195,18 +195,85 @@ function kidJobM(s) {
   }
 }
 // 업계 · 학교에서 일하는 자녀는 그 일로만 자란다 (family.js familyMonth의 달마다 연습을 하지 않는다)
-function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.st !== 2 && !!(r.sct || r.tm || r.ps || r.sj || r.yc || r.va || r.ag); }
+//   v475: 세계에 키우는 자리가 없는 네 분야 (모델 · 성우 · 웹툰 · 웹소설)는 달마다 연습을 이어 간다 — 는 만큼 세계 기록과 업계 실력에 (kidGrow)
+const KID_GR = ['model', 'voice', 'webtoon', 'webnovel'];
+function kidGrN(s, r) { const n = r && r.st !== 2 && r.tm ? npcBy(s, r.tm) : null; return n && KID_GR.includes(n.f) ? n : null; }
+function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.st !== 2 && !kidGrN(s, r) && !!(r.sct || r.tm || r.ps || r.sj || r.yc || r.va || r.ag); }
+function kidGrow(s, x) { const r = s.w && s.w.P[x.id], n = kidGrN(s, r); if (!n) return; tcSyn(s, r); n.sk = Math.round(U.clamp(wJobLv(s, r, n.f, false), 1, 100)); }
 // 카드: 꿈 줄 (search.js srPRows · ui.js pinfoHTML) · 지난 일 (search.js srPastLines)
 function kidRow(r) { return r && r.kd ? [['꿈', kidDrN(r.k)]] : []; }
 function unRow(s, x) { return x && x.un ? [['대학', `${unNm(x.un)}${x.mj === '대학생' ? ' 휴학 (군 복무)' : x.job === '대학생' ? ` ${U.clamp(calY(s) - x.un[2] + (calM(s) >= 2 ? 1 : 0) - milMar(s, x.id, x, calY(s) - (calM(s) >= 2 ? 0 : 1)), 1, 4)}학년` : ' 졸업'}`]] : []; } // v464
 function kidPast(x) { return (x && x.dr || []).map(([y, k], i, L) => { const b = i ? L[i - 1][1] : null; return [y, k === 'etc' ? `${y}년 꿈을 접음 (${kidDrN(b)})` : b && b !== 'etc' ? `${y}년 꿈을 바꿈 (${kidDrN(b)} → ${kidDrN(k)})` : `${y}년 꿈이 생김 (${kidDrN(k)})`]; }); }
+// ═══════ v475 소속 없이 스스로 시작하기 ═══════
+// 사용자 (2026-12-28): "자녀는 혼자 할 수 있는 일만 할 수 있음? 그리고 배우랑 크리에이터는 왜 혼자 할 수 없는 일이야? 무소속으로 되지 않음?" · "전부 고쳐 줘"
+//   플레이어가 소속 없이 바로 시작할 수 있는 일은 자녀도 같은 조건이 되면 스스로 시작한다. 고등학교 (대학에 갔으면 대학)를 마친 뒤 3월마다 (rel.js plainYear)
+//   세계의 실제 명단 · 채널에 소속 없이 들어간다 (정원 밖 — kx). 그 뒤의 일감 · 인기 · 계약 · 군 복무 · 은퇴는 세계의 규칙 그대로
+//   n 일 · d 그 일이 맞는 꿈 · k 견줄 특기 · f 업계 분야 · m 채널 (0 스트리머 · 1 버튜버) · cr 졸업 진로 (school.js SCH_CRC) · t 시작 소식
+//   top 꿈이 아니면 가장 잘하는 특기가 이쪽일 때만 · only 꿈일 때만 · own 전부터 있던 혼자 하는 일 (PJ_OWN)
+const KID_SELF = [
+  { n: '배우', d: ['act'], k: ['acting'], f: 'actor', cr: 'actor', o: 'slf', t: '소속사 없이 배우 활동을 시작했다.' },
+  { n: '모델', d: ['mdl'], k: ['acting'], f: 'model', cr: 'model', o: 'slf', top: 1, t: '소속사 없이 모델 활동을 시작했다.' },
+  { n: '성우', d: ['brd'], k: ['acting'], f: 'voice', cr: 'voice', o: 'slf', t: '프리랜서 성우 활동을 시작했다.' },
+  { n: '스트리머', d: ['brd'], k: ['variety', 'pers', 'game'], m: 0, o: 'slf', top: 1, t: '개인 방송 채널을 열었다.' },
+  { n: '버튜버', d: ['vt'], k: ['variety', 'pers', 'game'], m: 1, o: 'slf', only: 1, t: '개인 버튜버 채널을 열었다.' },
+  { n: '웹툰 작가', d: ['drw'], k: ['art'], f: 'webtoon', cr: 'webtoon', o: 'slf', t: '소속 없이 웹툰 연재를 시작했다.' },
+  { n: '웹소설 작가', d: ['drw'], k: ['script'], f: 'webnovel', o: 'slf', t: '소속 없이 웹소설 연재를 시작했다.' },
+].concat([['댄서', 'dnc', 'dancer'], ['연주가', 'cmp', 'player'], ['일러스트레이터', 'drw', 'illust'], ['번역가', 'lng', 'translator'], ['편집자', 'brd', 'editor'], ['강사']].map(([n, d, cr]) => ({ n, d: d ? [d] : [], cr, own: 1, k: Object.keys(PJ_SK).filter(k => PJ_SK[k] === n && k !== 'compose') })));
+// 그 일에 견줄 값 (학업은 절반 — rel.js pjTop과 같게)
+function kidSelfV(x, q) { return Math.max(0, ...q.k.map(k => lv(x, k) < PJ.lv && q.own ? 0 : k === 'study' ? lv(x, k) / 2 : lv(x, k))); }
+// 조건이 되나 (플레이어와 같은 조건 — person.js SELF_LV). 채널은 세계가 채널을 여는 나이까지 (npc.js WC)
+function kidSelfOk(s, x, q, y) {
+  const a = y - x.by; if (q.own) return kidSelfV(x, q) > 0; if (q.m != null) return a <= (q.m ? WC.av : WC.a[1]);
+  return (q.f === 'model' ? modelScore(s, x) >= SELF_MODEL : selfOk(q.f, x)) && x.name !== me(s).name && !s.npc.L.some(n => n.n === x.name); // 업계 인물과 이름이 같으면 그해는 건너뛴다 (npcWDebut과 같게)
+}
+// 전에 하다가 그만둔 일은 스스로 다시 시작하지 않는다 (돌아오는 것은 세계의 규칙대로)
+function kidWas(s, r, q) { const h = f => (r.h || []).some(e => (e[3] || (s.w.T[e[2]] || npcBy(s, e[2]) || {}).f) === f); return q.f ? h(q.f) : q.m != null && ((r.ych || []).some(e => e[2] === q.m) || q.m === 1 && h('vtuber') /* 업계 버튜버도 같은 일이다 */); }
+// 3월: j 지난해까지의 일 · nj 올해의 일 (rel.js pjStep의 답). 새로 시작할 일 (KID_SELF의 줄)이나 null
+//   ① 꿈에 맞는 일 → ② (혼자 하는 일을 하고 있지 않으면) 가장 잘하는 특기로 할 수 있는 일 → 없으면 null (pjStep의 답 그대로)
+//   같은 값이면 새 일이 먼저 → 졸업 진로 → 사람마다 정해진 난수
+function kidSelfPick(s, x, r, y, j, nj, ij) {
+  const a = y - x.by, w = s.w.P[x.id] || {}, now = PJ_OWN.includes(j), pool = r !== s.w.P[x.id];
+  if (a < 19 || nj !== '구직 중' && !PJ_OWN.includes(nj) || r.ag || r.pw || r.hb || w.lc /* 교직 과정 · 임용 준비 */ || w.st === 4 || auIn(s, x.id) || !wPick(s, x.id, r, 'slf')) return null;
+  const k = pool ? r.k : ((x.dr || []).slice(-1)[0] || [])[1], C = KID_SELF.filter(q => (q.own || !kidShut(s, x.id, q.o) && !kidShut(s, x.id, q.f ? KID_F[q.f] : 'cr')) && kidSelfOk(s, x, q, y) && !kidWas(s, w, q));
+  const cr = schCrOf(x.hs), u = q => seedRnd(idSeed(`${x.id}:self:${q.n}`))(), best = L => L.map(q => [q, kidSelfV(x, q)]).sort((p, q) => q[1] - p[1] || (p[0].own || 0) - (q[0].own || 0) || (q[0].cr === cr) - (p[0].cr === cr) || u(p[0]) - u(q[0]))[0][0];
+  const D = C.filter(q => q.d.includes(k) && (!q.own || (JOB_MIN_AGE[q.n] || 19) <= a)); if (D.length) { const q = best(D); return q.n === j ? null : q; }
+  if (now || ij || pool && k === 'band' /* 밴드는 멤버가 모일 때까지 풀에서 기다린다 */) return null;
+  const T = Math.max(PJ.lv, ...Object.keys(PJ_SK).map(q => q === 'study' ? lv(x, q) / 2 : lv(x, q))), L = C.filter(q => !q.only && (!q.top || kidSelfV(x, q) >= T)); if (!L.length) return null;
+  const q = best(L); return q.own && (JOB_MIN_AGE[q.n] || 19) > a ? null : q;
+}
+// 세계의 학원에서 강사로 일하는 자녀 (npc.js wInst): 꿈에 맞는 일의 조건이 되면 옮긴다. 하던 일에서 강사가 된 것이면 그대로
+function kidSelfInst(s, x, r, y) {
+  if (y - x.by < 19 || x.hidden || x.co || x.coT || x.yt || r.tm || r.ag || r.sj || r.ps || r.sct || r.va || r.yc || r.pj && r.pj[0] === '대학생' && y < r.pj[1] + pjV(s, r, x).un(y)) return false;
+  const q = kidSelfPick(s, x, r, y, '강사', '강사', true); if (!q || r.pj && r.pj[0] === q.n) return false; if (!q.own) { kidSelfGo(s, x, r, y, q); return true; }
+  wInstEnd(r, y); r.pj = [q.n, y]; x.job = q.n; x.ind = false; delete x.wjb; relNews(s, 'kid', `${famCall(s, x)} ${josa(x.name, '이가')} ${q.n} 일을 시작했다.`, { t: 0, who: [x.id] }); return true;
+}
+// 지망생 풀을 떠나 세계 기록으로 (npc.js tpLeave와 다르게 — 꿈을 접은 것이 아니다). 꿈이 그사이 바뀌었으면 적어 둔다
+function kidOutTp(s, x, r, y) {
+  kidSyn(s, [r]); delete r.pj; tpGone(s, r); delete r.tc; const w = tpToW(s, r); delete w.ret; if (w.hs) { schCrLeave(r, w); if (x.hs) x.hs = w.hs.slice(); }
+  s.tp.L = s.tp.L.filter(q => q !== r); if (((x.dr || []).slice(-1)[0] || [])[1] !== r.k) (x.dr = x.dr || []).push([y, r.k]); return w;
+}
+function kidSelfGo(s, x, r, y, q, TL) {
+  let w = s.w.P[x.id]; if (r !== w) { w = kidOutTp(s, x, r, y); if (TL) TL.delete(x.id); }
+  wInstEnd(w, y); wSeen(s, x, true); for (const k of ['st', 'ly', 'pj', 'wj', 'wjy', 'wjf', 'wjr']) delete w[k]; if (s.w.wq) s.w.wq = s.w.wq.filter(i => i !== x.id);
+  if (q.f) { const n = npcMake(s, q.f, true, { n: npcWdName(s, q.f, w), g: w.g, by: w.by, sk: Math.round(U.clamp(wJobLv(s, w, q.f, false), 1, 100)), pi: [x.id], ag: '소속 없음', ys: y, dy: y }); n.kx = 1; kidDebut(s, n); }
+  else { wCrAdd(s, w, q.m, y, false, true); w.kx = 1; }
+  x.job = x.wjb = q.n; x.ind = true; relNews(s, 'kid', `${famCall(s, x)} ${josa(x.name, '이가')} ${q.t}${kidDebTx(s, x.id)}`, { t: 0, who: [x.id] });
+}
+// 플레이어의 작품에는 업계가 신인으로 뽑는 문턱 아래인 자녀가 저절로 붙지 않는다 (npc.js wActReal). 플레이어가 골라 부르는 것은 그대로
+function kidLow(s, x) { const r = kidOwn(x) && wOn(s) && s.w.P[x.id], n = r && r.tm ? npcBy(s, r.tm) : null; return !!n && !!n.kx && npcWdLv(r, npcWdKs(n.f), n.f, s) < NPC_WD.min; }
+// 카드의 '소속' (ui.js piOrg): 세계에서 일하는 자녀의 회사, 없으면 '소속 없음'
+function kidOrg(s, x) {
+  const r = kidOwn(x) && wOn(s) && !x.co && s.w.P[x.id]; if (!r || r.st === 2) return ''; const n = r.tm && npcBy(s, r.tm), e = heirSeatOf(s, r); if (e) return wcoSlot(e.k).n;
+  return n ? n.ag || '소속 없음' : r.va && AG[r.va] ? AG[r.va].n : r.yc ? AG[r.yc[4]] ? AG[r.yc[4]].n : '소속 없음' : r.sj ? '소속 없음' : '';
+}
+
 // ═══════ v473 같은 업계의 부모와 자녀 ═══════
 //   함께 일하기: 이미 있는 자리에 자녀가 후보로 더해진다 — 앨범의 곡 (album.js ALB_SRC 'kid') · 작품의 배역 (studio.js coCastPool · 연출작은 아래 kid_cast) · 합방 (market.js mktBAskInit) · 예능 (아래 var_kid) · 곡 함께 쓰기 (song_kid)
 //   자녀가 지금 하고 있는 일이 거기에 맞을 때만 (쉬는 중 · 복무 중은 뺀다). 결과는 두 사람의 실력으로
 function kidWkL(s, ok) { return wOn(s) ? people(s, x => kidOwn(x) && x.alive !== false && !x.hidden && !milOn(s, x.id)).filter(x => { const r = s.w.P[x.id]; return r && r.st !== 2 && ok(r, x); }) : []; }
 function kidSong(s, k = 'compose') { return kidWkL(s, (r, x) => (k === 'lyric' ? ['c', 'p', 'l'] : ['c', 'p']).includes(r.sj) && lv(x, k) >= 20); }
 function kidAct(s, job) { return kidWkL(s, (r, x) => { const n = heirActN(s, r); return !!n && n.f === WA.f[job] && n.ph !== 'rest' && has(x, 'acting'); }); }
-function kidShow(s) { return kidWkL(s, r => { const n = heirActN(s, r) || heirTmN(s, r); return !!(r.yc || r.va) || !!n && n.ph !== 'rest' && !['webtoon', 'webnovel'].includes(n.f); }); }
+function kidShow(s) { return kidWkL(s, r => { const n = heirActN(s, r) || heirTmN(s, r) || heirVtN(s, r) /* v475 */; return !!(r.yc || r.va) || !!n && n.ph !== 'rest' && !['webtoon', 'webnovel'].includes(n.f); }); }
 // 꼬리표: 그 활동 · 팀에 플레이어의 자녀가 있으면 '딸' · '아들' (차트 · 순위표), 이름으로 찾기 (시상식 — 활동 이름 · 팀 이름 · 채널 이름)
 function kidTg(s, ids) { return [...new Set((ids || []).filter(i => kidOwnId(s, i)).map(i => famCall(s, s.people[i])))].join(' · '); }
 function kidTgN(s) {

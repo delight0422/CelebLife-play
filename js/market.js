@@ -530,7 +530,7 @@ function mktBreakout(s, f, sc, cast, title, kn, mine) {
   if (sc < MKV.hit || !mktVOn(s) || !NPC_F[f]) return out;
   const y = calY(s), ks = npcWdKs(f), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name]));
   for (const [id, lead] of cast || []) {
-    if (npcList(s, f).length >= NPC_F[f].cnt * B.over) break;
+    if (npcSeatN(s, f) >= NPC_F[f].cnt * B.over) break;
     const r = s.w.P[id], x = s.people[id];
     if (!r || r.st !== 3 || r.sj || r.tm || r.ag || r.sct || r.ij != null || r.va || r.ps || r.m || !r.sk || !r.sk.acting || milOn(s, id, r) /* v461 */) continue;
     if (x && !((['자녀', '형제자매'].includes(x.rel) ? wPick(s, id, r, KID_F[f]) && !(kidOwn(x) && y - r.by < 19) : npcWdMet(x, f)) && wSeen(s, x, true))) continue; // v469: 가족도 (미성년 자녀는 무명 배역에도 나오지 않는다)
@@ -556,7 +556,7 @@ function mktVFill(s, mk) {
   const y = calY(s), F = MKV.fill;
   if (typeof msFill === 'function') msFill(s, y);
   for (const f of ['actor', 'voice']) {
-    const need = NPC_F[f].cnt - npcList(s, f).length;
+    const need = NPC_F[f].cnt - npcSeatN(s, f);
     if (need <= 0) continue;
     const ks = npcWdKs(f), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), C = [];
     if (!ks.length) continue;
@@ -1175,7 +1175,7 @@ const MKE = {
 function mktELive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.E); }
 // 분야 하나를 정원까지 세계의 사람으로 채운다 (mktVFill과 같은 길)
 function mktFillF(s, f, y) {
-  const F = MKV.fill, need = NPC_F[f].cnt - npcList(s, f).length;
+  const F = MKV.fill, need = NPC_F[f].cnt - npcSeatN(s, f);
   if (need <= 0) return;
   const ks = npcWdKs(f), nm = new Set(s.npc.L.map(n => n.n).concat([me(s).name])), C = [];
   if (!ks.length) return;
@@ -1570,7 +1570,7 @@ function mktBMcnMove(s, r, R) {
   let u = R() * W.reduce((p, x) => p + x, 0), i = 0;
   while (i < C.length - 1 && (u -= W[i]) >= 0) i++;
   const a = C[i];
-  if (r.yc[4] !== a.id) delete r.ed; /* v405: 지난 회사의 편집자 */ r.yc[4] = a.id;
+  if (r.yc[4] !== a.id) delete r.ed; /* v405: 지난 회사의 편집자 */ r.yc[4] = a.id; delete r.kx; /* v475: 회사와 계약하면 보통 자리 */
   if (typeof wcoAc === 'function') wcoAc(s, 'ag:' + a.id, 0);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.mcn !== 'me') x.yt.mcn = a.id;
@@ -1581,7 +1581,7 @@ function mktBFgnCh(r) { const g = String(r.n || '').split(' ').pop() || r.n; ret
 //   남은 후보의 MKB.pool 몫까지만 (다른 일이 쓸 사람을 마르게 하지 않게). 세계가 막 생긴 두 해는 이미 활동하던 채널로 (시작한 해를 앞으로 · 구독자도 그만큼)
 function mktBFill(s, y) {
   const w = s.w, L = w.yc = w.yc || [], have = {}, need = [];
-  for (const id of L) { const r = w.P[id]; if (r && r.yc) { const k = mktBMk(r) + r.yc[0]; have[k] = (have[k] || 0) + 1; } }
+  for (const id of L) { const r = w.P[id]; if (r && r.yc && !r.kx /* v475: 스스로 연 자녀는 정원 밖 */) { const k = mktBMk(r) + r.yc[0]; have[k] = (have[k] || 0) + 1; } }
   for (const mk in MKB.q) MKB.q[mk].forEach((n, m) => { if ((have[mk + m] || 0) < n) need.push([mk, m, n - (have[mk + m] || 0)]); });
   if (!need.length || typeof YT_SK === 'undefined') return 0; const est0 = y - (w.y0 || y) <= 2; // 세계가 막 생겼을 때는 이미 활동하던 채널로 채운다
   const C = {}, KS = [false, true].map(vt => new Set([].concat(...ytCats(vt).map(c => YT_SK[c] || []))));
@@ -2063,7 +2063,7 @@ function mktBNpcTg(s, n, r, sb) {
 }
 function mktBNpcSeed(s, n, r) {
   const d0 = npcD0(s, n), ag = mktBNpcAg(n);
-  if (s.t - d0 < MKB2.new) r.sb = ag ? mktBNewSb(s, r, ag) : Math.round(MKB2.solo[0] + (MKB2.solo[1] - MKB2.solo[0]) * mktBRnd(s, r.id, 'n' + d0)());
+  if (s.t - d0 < MKB2.new) { r.sb = ag ? mktBNewSb(s, r, ag) : Math.round(MKB2.solo[0] + (MKB2.solo[1] - MKB2.solo[0]) * mktBRnd(s, r.id, 'n' + d0)()); kidDebSb(s, r); /* v475 */ }
   else r.sb = mktBSeedSb(s, r.id, mktBNpcTg(s, n, r, 0), (s.t - d0) / 12);
   n.bs = 1; n.pop = mktBPopOf(r.sb);
 }

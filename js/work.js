@@ -49,7 +49,7 @@ function industry(s, job, f) { return people(s, p => p.job === job && p.ind && !
 function pickIndustry(s, job, f, reuse = 0.55) {
   const w = typeof msReal === 'function' ? msReal(s, job, f, reuse) || (typeof wActReal === 'function' ? wActReal(s, job, f, reuse) : null) : null;
   if (w) return w;
-  const have = industry(s, job, f);
+  const have = industry(s, job, y => !kidLow(s, y) /* v475 */ && (!f || f(y)));
   if (have.length && U.chance(reuse)) return U.pick(have);
   return makeIndustry(s, job);
 }
@@ -57,7 +57,7 @@ function pickIndustry(s, job, f, reuse = 0.55) {
 function pickReal(s, job, f, reuse = 0.55) {
   const w = typeof msReal === 'function' ? msReal(s, job, f, reuse) || (typeof wActReal === 'function' ? wActReal(s, job, f, reuse) : null) : null;
   if (w) return w;
-  const have = industry(s, job, f);
+  const have = industry(s, job, y => !kidLow(s, y) && (!f || f(y)));
   return have.length ? U.pick(have) : null;
 }
 

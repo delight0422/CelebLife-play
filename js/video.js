@@ -255,7 +255,7 @@ JOB_APPLY.push({
   id: 'actor_music', trk: 'actor', g: '🎬 배우', n: '지금 소속사를 통해 연기 시작하기',
   show: s => !trackOn(s, 'actor') && !!musicAgOf(s),
   h: s => `${AG[musicAgOf(s)].n}가 작품 오디션을 잡아 준다 · 출연료의 30%는 회사 몫`,
-  ok: s => !actorBlock(s) && age(s) >= 14 && lv(me(s), 'acting') >= 15,
+  ok: s => !actorBlock(s) && age(s) >= 14 && selfOk('actor', me(s)),
   why: s => actorBlock(s) || (age(s) < 14 ? '14세부터 할 수 있다' : '연기를 더 배워야 한다'),
   run: s => startActor(s, { ag: musicAgOf(s), via: 'music' }),
 });
@@ -263,7 +263,7 @@ JOB_APPLY.push({
   id: 'actor_indie', trk: 'actor', g: '🎬 배우', n: '소속사 없이 배우 시작하기',
   show: s => !trackOn(s, 'actor') && !musicAgOf(s),
   h: s => '프로필을 들고 제작사를 돌아다닌다 · 일정에 배우 활동을 넣어야 오디션 연락이 온다',
-  ok: s => !actorBlock(s) && !artistContract(s) && age(s) >= 19 && lv(me(s), 'acting') >= 15,
+  ok: s => !actorBlock(s) && !artistContract(s) && age(s) >= 19 && selfOk('actor', me(s)),
   why: s => actorBlock(s) || artistContractWhy(s) || (age(s) < 19 ? '19세부터 할 수 있다' : '연기를 더 배워야 한다'),
   run: s => startActor(s, {}),
 });
@@ -1514,7 +1514,7 @@ JOB_APPLY.push({
   id: 'model_free', trk: 'model', g: '📸 모델', n: '프리랜서 모델로 시작하기',
   show: s => !trackOn(s, 'model'),
   h: s => '쇼핑몰 피팅부터 시작한다 · 일정에 모델 활동을 넣어야 일감이 들어온다',
-  ok: s => !modelBlock(s) && !artistContract(s) && age(s) >= 16 && modelScore(s) >= 32,
+  ok: s => !modelBlock(s) && !artistContract(s) && age(s) >= 16 && modelScore(s) >= SELF_MODEL,
   why: s => modelBlock(s) || artistContractWhy(s) || (age(s) < 16 ? '16세부터 할 수 있다' : '모델로 일하기엔 아직 부족하다'),
   run: s => startModel(s, {}),
 });

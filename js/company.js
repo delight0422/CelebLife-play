@@ -3865,7 +3865,7 @@ function coMcnMove(s, x, to) {
   x.yt.mcn = to || null;
   const r = wOn(s) && s.w.P[x.id];
   if (r && r.yc) {
-    r.yc[4] = to && to !== 'me' ? to : 0; delete r.ed; /* v405: 지난 회사의 편집자 */
+    r.yc[4] = to && to !== 'me' ? to : 0; delete r.ed; /* v405: 지난 회사의 편집자 */ if (to) delete r.kx; /* v475: 회사와 계약하면 보통 자리 */
     r.sb = Math.round(x.yt.subs);
     // 기존 MCN 지원은 빼고 새 회사의 지원은 coMcnMonth에서 한 번만 더한다.
     if (to === 'me') x.yt.tg = Math.round(mktBCrTg(s, r));

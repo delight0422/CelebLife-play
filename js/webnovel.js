@@ -29,7 +29,7 @@ const WB = {
     tiers: ['웹툰 지망생', '도전 만화 작가', '신인 웹툰 작가', '연재 작가', '인기 웹툰 작가', '스타 웹툰 작가', '레전드 웹툰 작가'],
     UP: { pts: [0, 5, 11, 35, 62, 100, 175], tal: 'aesth', min: 52 },
     len: [20, 40], ep: 4, stress: 3, mg: [180, 220, 280, 380, 550, 850, 1400], rate: 25, promo: 2500,
-    need: s => lv(me(s), 'art') >= 15 && lv(me(s), 'script') >= 10, needN: '그림 15 · 작문 10레벨 이상이어야 한다',
+    need: s => selfOk('webtoon', me(s)), needN: `그림 ${SELF_LV.webtoon.art} · 작문 ${SELF_LV.webtoon.script}레벨 이상이어야 한다`,
     pro: s => lv(me(s), 'art') >= 25 && lv(me(s), 'script') >= 20, proN: '그림 25 · 작문 20레벨 이상이어야 한다',
   },
   webnovel: {
@@ -37,7 +37,7 @@ const WB = {
     tiers: ['웹소설 지망생', '자유 연재 작가', '신인 웹소설 작가', '연재 작가', '인기 웹소설 작가', '베스트셀러 작가', '레전드 웹소설 작가'],
     UP: { pts: [0, 2, 8, 20, 39, 66, 125], tal: 'creative', min: 52 },
     len: [8, 20], ep: 25, stress: 2, mg: [40, 70, 110, 180, 320, 550, 900], rate: 20, promo: 2000,
-    need: s => lv(me(s), 'script') >= 15, needN: '작문이 15레벨 이상이어야 한다',
+    need: s => selfOk('webnovel', me(s)), needN: `작문이 ${SELF_LV.webnovel.script}레벨 이상이어야 한다`,
     pro: s => lv(me(s), 'script') >= 25, proN: '작문이 25레벨 이상이어야 한다',
   },
 };

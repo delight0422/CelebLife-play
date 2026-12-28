@@ -61,6 +61,8 @@ function npcAgFix(s) {
 function npcOn(s) { return !!(s.npc && s.npc.L); }
 function npcList(s, f) { return npcOn(s) ? s.npc.L.filter(n => !f || n.f === f) : []; }
 function npcBy(s, id) { return npcOn(s) ? s.npc.L.find(n => n.id === id) : null; }
+// v475: 분야의 정원과 견주는 수 — 소속 없이 스스로 시작한 자녀 (n.kx — kid.js)는 정원 밖이라 세계 신인의 자리를 먹지 않는다. 회사와 계약하면 (npcCtMove) 보통 자리로
+function npcSeatN(s, f) { return npcList(s, f).filter(n => !n.kx).length; }
 function npcName(s, f) {
   const F = NPC_F[f], g = U.chance(0.5) ? '여' : '남';
   const gen = f === 'idolg' ? () => groupNameRaw(0) : f === 'band' ? () => U.pick(BAND_NAMES) : f === 'vtuber' ? () => vtRpRaw(g) : f === 'webtoon' || f === 'webnovel' ? () => (U.chance(0.5) ? ytNick() : genName(g, calY(s) - 30)) : () => genName(g, calY(s) - U.int(20, 40));
@@ -115,7 +117,7 @@ function npcInit(s) {
 function npcFill3(s) {
   if (s.npc.c4) return;
   s.npc.c3 = s.npc.c4 = 1;
-  for (const f of NPC_FIDS) if (NPC_F[f].act) for (let i = npcList(s, f).length; i < NPC_F[f].cnt; i++) {
+  for (const f of NPC_FIDS) if (NPC_F[f].act) for (let i = npcSeatN(s, f); i < NPC_F[f].cnt; i++) {
     const n = npcMake(s, f, false), a = NPC_F[f].act, k = U.chance(a) ? 0 : U.chance(a) ? 1 : -1;
     // 이미 활동하던 가수이니 이달 · 지난달에 낸 곡도 있다 (그 사이 컴백할 확률대로). 없으면 이어 하는 첫 달의 음악방송 · 차트에 상대가 모자라 1위가 쉬워진다
     //   저장된 달(s.t)은 업계 인물의 그달이 이미 끝난 달이다 (game.js tick — 달을 올린 뒤 npcMonth). 그래서 이달 곡도 '이미 낸 곡'이다
@@ -236,7 +238,7 @@ function npcMonth(s) {
   //   v328: 그 분야로 가고 싶은 사람 (전직 바람)과 돌아오는 사람 (복귀)이 먼저 (wJobFill — 몫만큼, 나머지는 신인)
   //   v364: 예능인 · 성우 신인은 공채 결과 달에만 들어온다 (npcGongQ · npcGongMonth — 사용자: "실제 세계 신인도 공채 달에만 들어오는 게 몰입감이 좋을 거 같음"). 전직 · 복귀 (wJobFill)는 그대로 아무 달
   npcGongMonth(s);
-  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcList(s, f).length; for (let i = 0; i < (NPC_F[f].act ? need : Math.min(need, Math.max(1, Math.round(NPC_F[f].cnt / 36)))); i++) if (U.chance(0.3) && !wJobFill(s, f)) { if (NPC_GONG[f]) npcGongQ(s, f, need); else npcDebut(s, f); } }
+  for (const f of NPC_FIDS) { const need = NPC_F[f].cnt - npcSeatN(s, f); for (let i = 0; i < (NPC_F[f].act ? need : Math.min(need, Math.max(1, Math.round(NPC_F[f].cnt / 36)))); i++) if (U.chance(0.3) && !wJobFill(s, f)) { if (NPC_GONG[f]) npcGongQ(s, f, need); else npcDebut(s, f); } }
   // v283: 이달의 컴백까지 정해졌다 (음악방송 판이 먼저 만들어진 달에는 npcPre가 정해 둔 대로, 아니면 위에서 npcCb가 굴린 대로)
   s.npc.mt = s.t;
   npcDebutMates(s);
@@ -300,6 +302,7 @@ function npcCtFix(s, n) {
 // 활동하던 인물이 회사를 옮겼다 (이적 · 회사가 문을 닫음 · 내가 맡은 회사에서 나감 · 내 회사에서 업계로 돌아옴): 그 회사와 이달부터 새 계약 — 첫 계약 기간을 이미 넘긴 인물은 재계약 기간으로
 //   켄고 검수: 소속만 바꾸면 예전 회사의 끝나는 달 · 몫이 새 회사에 그대로 남았다
 function npcCtMove(s, n) {
+  if (n.ag && n.ag !== '소속 없음') delete n.kx; // v475
   if (n.ag && n.ag !== '소속 없음' && typeof wcoAc === 'function') wcoAc(s, n.ag, 0); // v351: 옮겨 온 사람 (카드 '최근 행보'의 영입)
   npcCtNew(s, n);
   if (n.ce != null && s.t - npcD0(s, n) >= NPC_CT.m[n.f]) { n.ce = s.t + (NPC_CT.r[n.f] || NPC_CT.m[n.f]); n.cn = 1; }
@@ -1972,11 +1975,11 @@ function npcWDebut(s, f) {
   if (f === 'vtuber') {
     tpEnsure(s);
     //   켄고 검수: 일본 버츄얼 지망생(m)은 업계에 데뷔하지 않는다 (해외 연습생과 같게)
-    const C = s.tp.L.filter(q => q.k === 'vt' && !q.ag && !q.pw /* v455: 약속한 회사가 있다 */ && !q.m && wPick(s, q.id, q) && y - q.by >= NPC_WD.vt);
+    const C = s.tp.L.filter(q => q.k === 'vt' && !q.ag && !q.pw /* v455: 약속한 회사가 있다 */ && !q.m && wPick(s, q.id, q, KID_F.vtuber) && !(kidOwnId(s, q.id) && y - q.by < 19) /* v475: 자녀도 어른이 되면 */ && y - q.by >= NPC_WD.vt);
     if (!C.length) return null;
     const q = npcWdBest(C, q => tpLv(q, TP.sk.vt));
     v = tpLv(q, TP.sk.vt);
-    tpGone(s, q); wFromTp(s, q); if (typeof schDebut === 'function') schDebut(s, q);
+    tpGone(s, q); tpToW(s, q); tpDebP(s, q, f); /* v475: 만난 사람은 이미 있는 세계 기록에 */ if (typeof schDebut === 'function') schDebut(s, q);
     s.tp.L = s.tp.L.filter(x => x !== q);
     r = s.w.P[q.id];
   } else {
@@ -2017,7 +2020,7 @@ function npcGongQ(s, f, need) {
 }
 function npcGongMonth(s) {
   const G = s.npc.gq; if (!G) return;
-  const c = calM(s) + 1, go = (f, k) => { const n = Math.min(k, NPC_F[f].cnt - npcList(s, f).length); for (let i = 0; i < n; i++) npcDebut(s, f); };
+  const c = calM(s) + 1, go = (f, k) => { const n = Math.min(k, NPC_F[f].cnt - npcSeatN(s, f)); for (let i = 0; i < n; i++) npcDebut(s, f); };
   if (c === (GONG_GAG + 1) % 12 + 1 && G.variety) { go('variety', G.variety); G.variety = 0; }
   for (const id in G.vo) { const x = DIST[id]; if (!x || x.off) { delete G.vo[id]; continue; } if (c === gongBcM(s, x) % 12 + 1) { go('voice', G.vo[id]); delete G.vo[id]; } }
 }
@@ -2860,7 +2863,7 @@ function wActMake(s, job, r, m) {
 //   이미 만난 배우 (reuse) → 업계 배우 (co) → 무명 배우 → 남은 쪽
 function wActReal(s, job, f, reuse) {
   if (!WA.f[job] || !wOn(s) || !npcOn(s)) return null;
-  const ok = x => x.alive !== false && (!f || f(x)), met = industry(s, job, ok);
+  const ok = x => x.alive !== false && (!f || f(x)) && !kidLow(s, x) /* v475 */, met = industry(s, job, ok);
   if (met.length && U.chance(reuse)) return wActSync(s, U.pick(met), job);
   const C = wActNpcs(s, job, (r, x) => x ? !x.coT && ok(x) : !f || f({ id: r.id, g: r.g, by: r.by }));
   if (C.length && U.chance(WA.co)) return wActNpc(s, U.pick(C), job);
@@ -2935,7 +2938,7 @@ function wCrBack(s, ids) {
 }
 // v340: 개인 크리에이터 명단 s.w.yc (market.js mktBFill · mktBYear). 채널을 여는 사람은 일하는 사람 (st 없음 — 다른 세계 일에 뽑히지 않는다)
 //   분야는 그 사람이 가장 잘할 분야 (wCrSc), 채널 이름은 한국 · 버튜버는 예전 식 · 일본 · 영어권 스트리머는 그 사람 이름으로. est: 이미 활동하던 채널 (세계가 막 생겼을 때 — 시작한 해를 0~8년 앞으로)
-function wCrAdd(s, r, mode, y, est) {
+function wCrAdd(s, r, mode, y, est, own) { // own: 자녀가 스스로 연 채널 — 소식은 부른 곳에서 (v475 kid.js kidSelfGo)
   const vt = mode === 1, P = mktBP(s, r), mk = r.m || 'kr';
   let best = -1e9, bc = [];
   for (const c of ytCats(vt)) { const v = ytCatAvg(s, c, P); if (v > best) { best = v; bc = [c]; } else if (v === best) bc.push(c); }
@@ -2943,7 +2946,7 @@ function wCrAdd(s, r, mode, y, est) {
   (s.usedNames = s.usedNames || []).push(ch);
   delete r.st; delete r.ly;
   const R = mktBRnd(s, r.id, 'a' + y), y0 = est ? y - Math.floor(R() * 9) : y;
-  r.yc = [mode, cat, ch, y0, 0]; persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); /* v458 */ if (!est) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.${kidDebTx(s, r.id)}`, { who: [r.id] }); // v448
+  r.yc = [mode, cat, ch, y0, 0]; persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); /* v458 */ if (!est && !own) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.${kidDebTx(s, r.id)}`, { who: [r.id] }); // v448
   r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900); if (!est) kidDebSb(s, r); // v470
   mktBMcnMove(s, r, R);
   (s.w.yc = s.w.yc || []).push(r.id);
@@ -2957,7 +2960,8 @@ function wCrEnd(s, r, y, why) {
   (r.ych = r.ych || []).push([r.yc[3], y, r.yc[0], r.yc[2], Math.round(typeof mktBSubs === 'function' ? mktBSubs(s, r.id) : r.sb || 0)]);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.ch === r.yc[2]) { x.yt.gone = y; if (x.ind && !x.coT && !x.co) x.job = '은퇴'; }
-  delete r.yc; delete r.sb; delete r.ed; delete r.edm; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
+  if (x && kidOwn(x)) delete x.yt; // v475: 남아 있으면 자녀가 다시 일을 찾지 못한다 (rel.js pjBusy · wLive)
+  delete r.yc; delete r.kx; delete r.sb; delete r.ed; delete r.edm; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
   if (why === 'out' && r.st !== 2) r.st = 1;
 }
 // 개인 크리에이터를 만난다 (합방 — 세계 기록 그대로 진짜 사람. 채널 · 구독자 · MCN도)
@@ -3546,7 +3550,7 @@ function wJobs(s, n, ids, must, no) { // no: 뺄 일 (v414 — tcalum.js)
     const O = ac ? [['actor', 1]] : wJobOpts(s, r, n.f, n.pop, !!x).filter(o => o[0] !== no);
     if (!O.length) continue;
     const k = U.wpick(O, o => o[1])[0];
-    if (WJ.f[k] && npcList(s, k).length < NPC_F[k].cnt) wJobNpc(s, r, k, wJobSrc(n));
+    if (WJ.f[k] && npcSeatN(s, k) < NPC_F[k].cnt) wJobNpc(s, r, k, wJobSrc(n));
     else { r.wj = k; r.wjy = y; if (n.fol || n.kn) r.wjf = n.fol ? 2 : 1; if (n.r) r.wjr = Math.round(n.r * WJ.rel); const q = s.w.wq = s.w.wq || []; if (!q.includes(id)) q.push(id); }
   }
 }
