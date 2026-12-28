@@ -387,7 +387,8 @@ function mktVUk(s) {
 // v351: um — 맡은 제작사의 운영 성향이 무명 주연 · 조연급 주연을 발탁하는 배수 (worldco.js WCO_TDB.uk — 같은 분야 평균으로 나눈 값)
 function mktVCast(s, K, busy, N, UK, um, v) { // v397: v 그 작품 — 소속사의 방침 (policy.js pvAct)
   um = um || 1;
-  const y = calY(s), Q = MKV.yr[K.f], C = [], no = [], ps = n => n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1, ALL = npcList(s, K.f);
+  const PF = {}, pf = n => !n.ag ? 1 : PF[n.ag] != null ? PF[n.ag] : (PF[n.ag] = wcoRsM(s, n.ag, 'pf')); // v484: 프로필 영상 스튜디오
+  const y = calY(s), Q = MKV.yr[K.f], C = [], no = [], ps = n => (n.ps === 'dil' ? 1.5 : n.ps === 'shy' ? 0.6 : 1) * pf(n), ALL = npcList(s, K.f);
   const thr = ALL.length > MKV.top[K.f] ? ALL.map(n => n.pop || 0).sort((a, b) => b - a)[MKV.top[K.f] - 1] : 101;
   const pool = (lead, over) => ALL.filter(n => n.ph !== 'rest' && !busy.has(n.id) && n.pi && s.w.P[n.pi[0]] && s.w.P[n.pi[0]].st !== 2 && !C.some(c => c[2] === n.id) && (over || mktVCnt(n, y) < Q) && (lead || over || (n.pop || 0) < thr));
   //   무명: 이달의 무명 후보 (UK — mktVUk) 가운데 그 나이대에서 하나. 촬영 중인 다른 작품에 겹쳐 나오지 않는다 (busy · r.vc — 켄고 검수). 그사이 일이 생긴 사람은 뺀다
@@ -404,7 +405,7 @@ function mktVCast(s, K, busy, N, UK, um, v) { // v397: v 그 작품 — 소속�
     if (S2.length && (!T.length || U.chance(Math.min(0.6, MKV.up * um)))) P = SG.length ? SG : S2;
     else if (T.length) P = TG.length ? TG : T;
     if (P.length) put(U.wpick(P, n => Math.pow((n.pop || 0) + 5, 2) * ps(n) * pvAct(n, v)), true);
-    else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2) * pvAct(n, v)), true); }
+    else { const r = free(18, 45), X = r ? [] : pool(true, true); if (r) C.push([r.id, 1, 0, r.n]); else if (X.length) put(U.wpick(X, n => Math.pow((n.pop || 0) + 5, 2) * pf(n) * pvAct(n, v)), true); }
   }
   for (let i = 0; i < K.sup; i++) {
     const P = i < MKV.uk.sup ? [] : pool(false);
@@ -1403,7 +1404,7 @@ function mktWLive(s) { return mktVOn(s) && !!(s.w && s.w.mk && s.w.mk.wp); }
 function mktWSk(s, n) { const r = n.pi && s.w.P[n.pi[0]], ks = npcWdKs(n.f), v = r && r.sk && ks.length && r.sk[ks[0]] ? npcWdLv(r, ks, n.f, s) : 0; return v || n.sk || 35; }
 function mktWPlatN(f, p) { const x = wbPlatOf(f, p); return x ? x.n : ''; }
 function mktWTarget(s, n, ws) {
-  const a = 0.8 * mktWSk(s, n) + (n.f === 'webtoon' ? 13 : 8) + ws.lk + (n.pop || 1) / 25 + ws.p * 2 + (s.trendTV && ws.g === s.trendTV.web ? 3 : 0);
+  const a = 0.8 * mktWSk(s, n) + (n.f === 'webtoon' ? 13 : 8) + ws.lk + (n.pop || 1) / 25 + ws.p * 2 + (s.trendTV && ws.g === s.trendTV.web ? 3 : 0) + (n.ag ? wcoRsA(s, n.ag, 'wt') : 0) /* v484: 제작 도구 */;
   return Math.min(8e6, Math.pow(10, (a + WB_REACH) / 16));
 }
 function mktWStart(s, n, L, mid) {

@@ -69,13 +69,14 @@ function acMul(s, a) { const r = a && s.tp && s.tp.at && s.tp.at[a.id] ? tpTrAt(
 // 소속 배우의 한 달 (policy.js pvMonth): 찍는 달 · 평소 레슨 · 쉬며 연기 공부. 쉬는 중 (ph 'rest')인 배우는 그대로
 //   특기 기록이 없는 처음 세계의 배우는 업계 실력 (n.sk)과 한계 (n.ap)로 자란다 (v397)
 function acMonth(s) {
-  const L = npcList(s, 'actor'), F = pvFilm(s), A = {}, M = {}, G = AC.act, ks = npcWdKs('actor');
+  const L = npcList(s, 'actor'), F = pvFilm(s), A = {}, M = {}, RA = {}, G = AC.act, ks = npcWdKs('actor');
   for (const a of acAgs(s)) A[a.n] = a;
   for (const n of L) {
     if (n.ph === 'rest') continue;
     const r = n.pi && s.w.P[n.pi[0]]; if (!r || r.st === 2) continue;
     const a = A[n.ag], x = s.people[r.id], P = mktBP(s, r), m = a ? (r.cu ? cuActM(s, a, r) : M[a.id] = M[a.id] || acMul(s, a)) : 1, film = !!F[n.id]; P.by = r.by;
-    const b = film ? G.film * (1 + (m - 1) * G.fm) : pvV(n, 'm') === 'st' ? CO_ST_GROW * PV.act.gr * m : a ? G.les * m : G.solo;
+    const ra = a ? RA[a.id] || (RA[a.id] = wcoRsM(s, 'ag:' + a.id, 'aa')) : 1; // v484: 연기 분석 장비
+    const b = (film ? G.film * (1 + (m - 1) * G.fm) : pvV(n, 'm') === 'st' ? CO_ST_GROW * PV.act.gr * m : a ? G.les * m : G.solo) * ra;
     if (r.sk && r.sk.acting) { wGrow(s, r.sk.acting, 'acting', b, 1, P); if (x) wRealSk(s, x, r); n.sk = Math.round(U.clamp(npcWdLv(r, ks, 'actor', s), 1, 100)); continue; }
     if (n.ap == null) n.ap = Math.max(n.sk || 35, rollPot(P, 'acting'));
     const v = [n.sk || 35, n.ap], d = v[0]; wGrow(s, v, 'acting', b, 1, P);

@@ -1508,6 +1508,7 @@ function coStaffFromW(s, t, r, job, k, f) {
 function coWHired(s, x) {
   const r = wOn(s) && s.w.P[x.id], y = calY(s);
   if (!r) return;
+  { const k = r.ps && r.ps[4] || r.ag && r.tk && 'ag:' + r.ag, c = k && wcoOn(s) && s.w.C[k], z = c && c.rs && c.rs.L.find(z => z.cur && z.t.includes(x.id)); if (z) { coRsLeft1(s, x.id, z.cur, k); z.t = z.t.filter(id => id !== x.id); } } // v484: 연구 담당이었으면 하던 과제 (cors.js coRsCome)
   if (r.sj && typeof msEnd === 'function') msEnd(s, r, y);
   if (r.ij != null && typeof wInstEnd === 'function') wInstEnd(r, y);
   if (r.ag && r.tk && typeof tpTrL === 'function') {
@@ -1602,7 +1603,7 @@ function coFire(s, x, hire) {
   const t = coT(s);
   t.staff = t.staff.filter(id => id !== x.id);
   if (x.co.job === 'prod') for (const g of t.groups) if (g.prod === x.id) g.prod = null;
-  const n = coStaffN(x), c = x.co;
+  const n = coStaffN(x), c = x.co; coRsQuit(s, t, x.id); /* v484 */
   x.job = `전 ${n}`; x.co = null; if (!hire) coTmHeads(s, t, c.f || coMainF(t), c.job);
   return `${n} ${josa(x.name, '을를')} 내보냈다.`;
 }
