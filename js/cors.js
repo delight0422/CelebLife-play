@@ -8,7 +8,7 @@
 // CORS: seat 크기마다 자리 · n 예산 단계마다 쓸 수 있는 담당 · w 한 달 예산 (만 원 — 연구실마다) · nd 단계마다 드는 양 · sp 한 사람이 한 달에 쌓는 양 [바탕, 더, 곡선] · sk 특기의 몫 (나머지는 지능 · 성실성 반씩) · fit [안 맞는 직무, 맞는 직무, 플레이어 · 누구나] · tal 재능을 모를 때 · nx 예약 수 · st 플레이어가 받는 스트레스 · wk 담당이 본업에서 맡는 양 (v478) · re 낡는 과제를 다시 연구할 때 드는 양 · rw 낡기 몇 달 전부터 다시 연구하나
 const CORS = { seat: [0, 2, 4, 6], n: [0, 1, 2, 4, 6], w: [0, 150, 400, 1000, 1800], nd: [0, 45, 90, 180], sp: [1, 5, 1.6], sk: 0.5, fit: [0.8, 1.2, 1], tal: 45, nx: 2, st: 0.8, wk: 2 / 3, re: 30, rw: 12 };
 const CORS_BN = ['없음', '최소', '보통', '넉넉', '집중'], CORS_R0 = Object.freeze({ cur: null, t: Object.freeze([]), bd: 0, nx: Object.freeze([]) });
-// 과제: n 이름 · e 무엇이 좋아지나 · fs 회사 · cm 같은 사옥이면 함께 쓴다 · j 맞는 직무 (비면 누구나) · k 플레이어가 쓰는 특기 (가장 잘하는 것) · m 단계마다 배수 (mx는 더하는 점수) · a 단계마다 더하는 점수
+// 과제: n 이름 · e 무엇이 좋아지나 · fs 회사 · cm 같은 사옥이면 함께 쓴다 · j 맞는 직무 (비면 누구나) · k 플레이어가 쓰는 특기 (가장 잘하는 것) · m 단계마다 배수 (mx · cg · cc는 더하는 값) · a 단계마다 더하는 점수
 //   v478: yr 낡는 과제 (몇 해 뒤 효과가 사라지나) · up 켜고 끄는 과제 (켜 둔 동안 달마다 드는 만 원) — 둘은 한 단계뿐이다
 const CORS_K = {
   wk: { n: '업무 시스템', e: '스태프가 맡는 양 ↑', fs: ['music', 'vidol', 'mcn', 'video', 'anime', 'label', 'sf'], cm: 1, j: [], k: ['biz'], m: [1, 1.05, 1.11, 1.2] },
@@ -26,6 +26,16 @@ const CORS_K = {
   et: { n: '편집 도구', e: '편집자가 맡는 채널 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], m: [1, 1.05, 1.12, 1.25] },
   ad: { n: '광고 매칭 시스템', e: '광고 수익 ↑', fs: ['mcn'], j: ['mkt'], k: ['biz'], m: [1, 1.04, 1.09, 1.16] },
   br: { n: '방송 장비', e: '채널이 크는 속도 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], yr: 3, m: [1, 1.09] },
+  // v481: 영상 제작사 · 애니메이션 제작사 · 서치펌
+  cg: { n: 'CG와 시각 효과', e: '작품 완성도 ↑', fs: ['video'], j: ['pd'], k: ['direct', 'art'], m: [0, 1, 2, 3] },
+  pp: { n: '후반 작업', e: '제작비 ↓', fs: ['video'], j: ['pd'], k: ['edit', 'direct'], m: [1, 0.98, 0.96, 0.93] },
+  cm: { n: '촬영 장비', e: '촬영 기간 ↓', fs: ['video'], j: ['pd'], k: ['direct'], yr: 4, m: [1, 0.91] },
+  dr: { n: '작화 도구', e: '작화 기간 ↓', fs: ['anime'], j: ['pd'], k: ['art'], m: [1, 0.96, 0.91, 0.84] },
+  pm: { n: '제작 관리 시스템', e: '제작비 ↓', fs: ['anime'], j: ['pd'], k: ['biz', 'direct'], m: [1, 0.98, 0.96, 0.93] },
+  cc: { n: 'CG 합성', e: '작품 완성도 ↑', fs: ['anime'], j: ['pd'], k: ['art'], yr: 4, m: [0, 2] },
+  db: { n: '인재 데이터베이스', e: '살펴보는 후보 ↑', fs: ['sf'], j: ['hf'], k: ['scout'], m: [1, 1.1, 1.25, 1.5] },
+  tt: { n: '역량 검사 도구', e: '후보 실력을 보는 오차 ↓', fs: ['sf'], j: ['hf'], k: ['scout'], m: [1, 0.9, 0.78, 0.65] },
+  ex: { n: '임원 인재 풀', e: '대표 · 본부장 의뢰 ↑', fs: ['sf'], j: ['hf'], k: ['scout', 'biz'], m: [1, 1.1, 1.25, 1.45] },
 };
 const CORS_TL = { prod: 'cp', anr: 'cp', edit: 'et' }; // v479: 그 직무가 맡는 양을 늘리는 도구 (coRsE)
 
@@ -47,6 +57,11 @@ function coRs(s, f, k) {
 // v478: 다시 연구할 수 없는 단계 (낡는 과제는 낡기 1년 전부터 다시, 켜고 끄는 과제는 꺼 두어도 끝낸 것)
 function coRsDn(s, f, k) { const K = CORS_K[k], A = coT(s).f[f].rs; return K.yr ? A && A.lv[k] && A.mt[k] - ldCal(s) > CORS.rw ? 1 : 0 : K.up ? A && A.lv[k] || 0 : coRs(s, f, k); }
 function coRsM(s, f, k) { return CORS_K[k].m[coRs(s, f, k)]; }
+// v481: 영상 · 애니 — 완성도에 더하는 점수 · 기간의 배수 · 내는 제작비의 배수 (예산은 그대로 — 수입의 바탕이라) / 서치펌 (내 서치펌이 맡은 의뢰만 — searchfirm.js SFK)
+function coRsPq(s, P) { return coRsM(s, coPF(P), coPF(P) === 'anime' ? 'cc' : 'cg'); }
+function coRsPt(s, P) { return coRsM(s, coPF(P), coPF(P) === 'anime' ? 'dr' : 'cm'); }
+function coRsPay(s, P, b) { return Math.round((b != null ? b : P.bud || 0) * coRsM(s, coPF(P), coPF(P) === 'anime' ? 'pm' : 'pp') / 1e4) * 1e4; }
+function coRsSf(s, k, x) { return k === SFK ? coRsM(s, 'sf', x) : CORS_K[x].m[0]; }
 function coRsA(s, f, k) { return CORS_K[k].a[coRs(s, f, k)]; } // v479
 function coRsN(k, lv) { return CORS_K[k].yr || CORS_K[k].up ? CORS_K[k].n : `${CORS_K[k].n} ${lv}단계`; }
 

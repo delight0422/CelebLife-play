@@ -6107,7 +6107,7 @@ function ceoChoose(s, t, f, C) {
   // 영상 · 애니: 돈에 맞는 종류 (크게 키우기면 큰 쪽, 돈 벌기면 작은 쪽). 잘된 작품은 반쯤 후속작
   if (id === 'co_vplan' || id === 'co_aplan') {
     const vid = id === 'co_vplan', KS = vid ? V_KIND : A_KIND, ks = Object.keys(KS), ips = vid ? coVIps(t) : coAIps(t);
-    const need = K => vid ? K.bud[0] + K.cast * 1.5 + K.dir * 1.2 + K.script : K.bud[0] + K.cast * 2 + K.dir * 1.2 + K.key + K.anim * 3 + K.rights;
+    const pc = b => coRsPay(s, { f }, b) /* v481: 정말 내는 제작비 */, need = K => vid ? pc(K.bud[0]) + K.cast * 1.5 + K.dir * 1.2 + K.script : pc(K.bud[0]) + K.cast * 2 + K.dir * 1.2 + K.key + K.anim * 3 + K.rights;
     // v180: 종류를 적는 창 (v182: 장르는 작품 표에서). 잘된 작품(68점 이상)이 있으면 반쯤 그 종류의 후속작 (ceoIp는 다음 'IP' 창에서 쓴다)
     const okK = ks.filter(k => mo > need(KS[k]) * (C.dir === 'profit' ? 1.5 : 1));
     if (!okK.length) { cancelForm(s); return; }
@@ -6172,7 +6172,7 @@ function ceoChoose(s, t, f, C) {
   //   v359: 낼 수 있는 규모 가운데 세계 제작사와 같은 무게 (규모와 회사 크기의 궁합 WCO_LV × 성향 WCO_TDB.lv — worldco.js wcoProdPick)로 고른다. 성향을 모르면 예전처럼
   if (id === 'co_vbud') {
     const P = d.P, V = coPK(P), up = coVUpfront(P), tr = coTier(t, coPF(P)), T = ceoTd(s, C) && WCO_TDB.lv[ceoTd(s, C)], H = pvPjH(s, P); let l = 0; // v397: 올해 제작비 방침도 (policy.js pvLvW)
-    for (let k = 0; k <= tr; k++) if (mo > up + V.bud[k] * (C.dir === 'profit' ? 1.2 : 0.7)) l = k;
+    for (let k = 0; k <= tr; k++) if (mo > up + coRsPay(s, d.P, V.bud[k]) * (C.dir === 'profit' ? 1.2 : 0.7)) l = k;
     if (T) { const O = []; for (let k = 0; k <= l; k++) O.push(k); l = U.wpick(O, k => (WCO_LV[k] ? WCO_LV[k][tr] || 0.05 : 0.05) * T[k] * pvLvW(H, k)); } else if (!sm) l = U.int(0, l);
     if (!ceoPickI(s, l)) ceoFirstOk(s); return;
   }

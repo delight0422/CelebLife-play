@@ -36,7 +36,7 @@ function sfMyKnCo(s, k) { const c = s.w.C[k]; return !!c && [c.ceo].concat(WCO_H
 // 고를 무게: 업계 서치펌과 같은 식 (평판 · 크기 · 특색 · 방침) × 팀 실력 × 높은 자리일수록 평판 × 아는 사람 × 영업
 function sfMyW(s, sl, b, top, k) {
   const F = sfMyF(s), t = coT(s), T = F.tier, r = F.rep / 100, L = WCO_J.hf.L[T], v0 = coHHc(Math.min(100, (0.8 + 0.1 * (SF.min[T] - 1)) * L)), C = (x, a) => U.clamp(x, a[0], a[1]);
-  return (0.5 + 1.2 * r * r) * SF.size[T][sl.t] * sfConM(sfFs(s, SFK).o.con, b, top, sl) * (F.sfd ? hfDirM(F.sfd, b, top, sl.kd) : 1) * C(0.4 + 0.6 * sfMyCv(s) / Math.max(0.01, v0), SFY.tv) * (top ? C(1 + (F.rep - WCO.r0[T]) / 40, SFY.hi) : 1) * (sfMyKnCo(s, k) ? SFY.kn : 1) * (coSalesOn(s, t, 'sf') ? SFY.sales : 1);
+  return (0.5 + 1.2 * r * r) * SF.size[T][sl.t] * sfConM(sfFs(s, SFK).o.con, b, top, sl) * (F.sfd ? hfDirM(F.sfd, b, top, sl.kd) : 1) * C(0.4 + 0.6 * sfMyCv(s) / Math.max(0.01, v0), SFY.tv) * (top ? C(1 + (F.rep - WCO.r0[T]) / 40, SFY.hi) : 1) * (sfMyKnCo(s, k) ? SFY.kn : 1) * (coSalesOn(s, t, 'sf') ? SFY.sales : 1) * (b === 'ceo' || b === 'hd' ? coRsM(s, 'sf', 'ex') : 1); // v481: 임원 인재 풀
 }
 function sfMyHs(s) { const F = sfMyF(s); return F.hs = F.hs || { q: 0, d: 0, c: 0, f: 0 }; }
 function sfMyNew(s, q) { // 들어왔다 (searchfirm.js sfPut)

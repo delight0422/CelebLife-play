@@ -346,7 +346,7 @@ function coHandPj(s, t) {
     for (const pj of (L || []).concat(Q.map(q => Object.assign({}, q.d.pj, { stage: 'post', left: 0, waitN: 0 })))) {
       if (pj.kind !== 'web') { out.push([f, pj]); continue; }
       const D = DISTRIBUTORS.filter(d => d.ch === 'web').sort((a, b) => a.tier - b.tier)[0], P = pj.dist ? pj : Object.assign({}, pj, { dist: D && D.id }); if (!P.dist) continue;
-      const sc = U.clamp((f === 'anime' ? coAScore : coVScore)(s, t, P, true), 0, 100), rest = Math.max(0, (pj.bud || 0) - (pj.paidB || 0)); if (rest) coOut(t, rest, '제작비', f); coIn(t, (f === 'anime' ? coARev : coVRev)(s, t, P, sc).total, '플랫폼 수입', f);
+      const sc = U.clamp((f === 'anime' ? coAScore : coVScore)(s, t, P, true), 0, 100), rest = Math.max(0, coPjC(pj) - (pj.paidB || 0)); if (rest) coOut(t, rest, '제작비', f); coIn(t, (f === 'anime' ? coARev : coVRev)(s, t, P, sc).total, '플랫폼 수입', f);
     }
   }
   return out;
@@ -360,7 +360,7 @@ function coHandWork(s, cn, L) {
     const v = { id: 'w' + (mk.vc = (mk.vc || 0) + 1).toString(36), k, n: pj.title, g: pj.genre, q: Math.round(U.clamp(pj.q || 45, 20, 98)), lv: pj.lvl || 0, d: rid(pj.dir), t0: pj.t0 != null ? pj.t0 : s.t, cn };
     if (an) { v.ak = pj.kind; const A = [pj.key].concat(pj.team || []).map(rid).filter(Boolean); if (A.length) v.a = A; } else if (!pj.lic && !pj.wbId && rid(pj.writer)) v.wr = rid(pj.writer);
     if (!an && k === 'film' && pj.dist && DIST[pj.dist].ch === 'ott') v.ot = 1; if (pj.dump) v.dump = 1; if (pj.pq) v.pq = pj.pq;
-    v.rm = Math.max(0, Math.round((pj.bud || 0) - (pj.paidB || 0))); v.pu = Math.round(pj.up || 0); if (pj.prL != null) v.prW = [Math.max(0, pj.prL), pj.prW || 0]; /* 고른 홍보와 이미 쓴 홍보비 */ if (pj.sm) v.sm = pj.sm;
+    v.rm = Math.max(0, Math.round(coPjC(pj) - (pj.paidB || 0))); v.pu = Math.round(pj.up || 0); if (pj.prL != null) v.prW = [Math.max(0, pj.prL), pj.prW || 0]; /* 고른 홍보와 이미 쓴 홍보비 */ if (pj.sm) v.sm = pj.sm;
     const sf = pj.stage === 'shelf', K = (an ? A_KIND : V_KIND)[pj.kind]; v.sh = s.t + (pj.stage === 'prep' ? pj.left + pj.shootN : pj.stage === 'shoot' ? pj.left : 0);
     if (sf) { v.sk = pj.sk != null ? pj.sk : s.t; v.at = s.t + 1 + MKSL.ld[mktVSk(v)]; } else { v.at = s.t + Math.max(1, coPjLeft(pj, K)); if (pj.dist) v.di = pj.dist; }
     v.c = coVCast(pj).map(c => { const r = rec(c.id), n = r && s.npc.L.find(n => n.f === MKV.K[k].f && n.pi && n.pi[0] === r.id); if (r && !n) r.vc = 1; return r ? n ? [r.id, c.role === 'lead' ? 1 : 0, n.id] : [r.id, c.role === 'lead' ? 1 : 0, 0, r.n] : null; }).filter(Boolean);

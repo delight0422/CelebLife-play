@@ -146,7 +146,7 @@ function sfCur(s, e) { const r = s.w.P[e.id], b = sfG(e.g), sl = wcoSlot(e.k); r
 function sfOne(s, q, V, id) { const o = sfCandO(s, q, V, id)[0]; return o ? o[0] : null; }
 function sfCandO(s, q, V, id) {
   const b = sfG(q.g), top = !!q.top, S = sfS(s, q, V), sl = sfSl(q, V), f = sfF(q, V), need = b === 'ceo' ? WCO_J.ceo.L[sl.t] - LD.sc.gap + (q.lv || 0) : ldNeed(s, q.k, q.g, top, V) + (q.lv || 0) - (b === 'tr' && !top ? TP.trx - TP.trt : 0) /* 트레이너는 회사가 직접 뽑을 때처럼 조금 모자라는 사람까지 */, con = sfFs(s, q.f).o.con, C = x => U.clamp(x, 0, 1), O = [], MY = q.h && q.h === s.me ? hfW(s) : null; // v407: 플레이어가 맡은 의뢰 — 켜 둔 탐색 방향 · 아는 사람
-  const E = b === 'ceo' ? sfCeoCands(s, q, V, need) : b === 'xp' || b === 'xe' ? sfXCands(s, q, V, need) : ldCands(s, q.k, q.g, top, q.tk, V).concat(ldCandsM(s, q.k, q.g, top, q.tk, V)), up = 1 + 1.5 * S;
+  const E = b === 'ceo' ? sfCeoCands(s, q, V, need) : b === 'xp' || b === 'xe' ? sfXCands(s, q, V, need) : ldCands(s, q.k, q.g, top, q.tk, V).concat(ldCandsM(s, q.k, q.g, top, q.tk, V)), up = (1 + 1.5 * S) * coRsSf(s, q.f, 'db') /* v481: 인재 데이터베이스 — 자리에 맞는 사람이 더 먼저 */;
   for (const [e, w] of E) {
     if (id && e.id !== id) continue; const t2 = wcoSlot(e.k).t, sk = b === 'ceo' ? wcoLv(s, e.id, 'biz') : (top ? ldTopSk : ldSk)(s, e.id, e.g), pv = b === 'ceo' ? sk : b === 'hd' && sfG(e.g) !== 'hd' ? wcoLv(s, e.id, 'biz') : ldSk(s, e.id, e.g), x = C((sk - need) / 25); if (q.lv && sk < need) continue;
     const r = s.w.P[e.id], cur = sfCur(s, e), base = sfPay(b, q.tk || (b === 'tr' ? r.tk || 'mgr' : null), f, pv, sl.t), want = Math.round(Math.max(base, cur * (SF.want[0] + SF.want[1] * (1 - rvGr(r)) + (top && e.mem || b === 'ceo' ? SF.want[2] : 0))) / 1e4) * 1e4;
@@ -161,8 +161,10 @@ function sfCandO(s, q, V, id) {
   if (MY) for (const o of O) o[1] *= MY(o[0]);
   return O;
 }
+// v481: 인재 데이터베이스 — 살펴보는 사람 수. 소수는 의뢰와 달마다 정해 둔 값으로 올리거나 내린다 (다시 열어도 같게)
+function sfLookN(s, q, n) { const m = coRsSf(s, q.f, 'db'); return m === 1 ? n : Math.floor(n * m + hashN(`${q.id}:${ldCal(s)}`) % 100 / 100); }
 function sfCandL(s, q, V) {
-  const O = sfCandO(s, q, V), S = sfS(s, q, V), R = []; for (let n = Math.min(O.length, SF.n[0] + Math.round(SF.n[1] * S)); n > 0; n--) { const o = U.wpick(O, z => z[1]); O.splice(O.indexOf(o), 1); R.push(o[0]); }
+  const O = sfCandO(s, q, V), S = sfS(s, q, V), R = []; for (let n = Math.min(O.length, sfLookN(s, q, SF.n[0] + Math.round(SF.n[1] * S))); n > 0; n--) { const o = U.wpick(O, z => z[1]); O.splice(O.indexOf(o), 1); R.push(o[0]); }
   return R;
 }
 // 접촉하면 옮길 마음을 먹을 가능성 (v407: 바탕 + 담당의 설득 ps + 월급이 오르는 몫)
@@ -173,7 +175,7 @@ function sfNope(s, q, V, z) { if (z.e && !V && sfG(q.g) !== 'ceo') ldNope(s, z.e
 function sfCand(s, q, V) {
   const S = sfS(s, q, V), R = sfCandL(s, q, V).filter(z => z.id !== q.tg) /* v453: 지목한 사람은 따로 묻는다 (sfMeTg) */, ps = sfPers(s, q);
   return R.filter(z => {
-    if (U.chance(sfYesP(s, q, V, z, ps))) { z.est = U.clamp(z.sk + U.normal(0, SF.err * (1 - S)), 1, 100); return true; }
+    if (U.chance(sfYesP(s, q, V, z, ps))) { z.est = U.clamp(z.sk + U.normal(0, SF.err * (1 - S) * coRsSf(s, q.f, 'tt') /* v481 */), 1, 100); return true; }
     sfNope(s, q, V, z); return false;
   });
 }
@@ -368,7 +370,7 @@ function sfMeStep(s, q, m) {
   const t = coOn(s) ? coT(s) : null; if (!t || !sfMeNeed(s, t, q)) { sfDrop(s, q); return; } if (m < q.due) return;
   sfDrop(s, q); const V = sfMeV(s, t, q.cf), S1 = sfS(s, q, V), T = q.tg ? sfMeTg(s, q, V) : null, L = sfCand(s, q, V).sort((a, b) => b.est - a.est); if (T && T.z) L.unshift(T.z); // v453: 지목한 사람이 맨 위
   if (!L.length) { addLog(s, `「${sfFirmN(q.f)}」가 「${coFName(t, q.cf)}」 ${q.nm} 자리에 맞는 사람을 찾지 못했다.${T ? ` ${T.tx}` : ''}`, 'career'); return; }
-  const d = { q, L, tx: T ? T.tx : '', w: Math.round(2 * SF.err * (1 - S1)) };
+  const d = { q, L, tx: T ? T.tx : '', w: Math.round(2 * SF.err * (1 - S1) * coRsSf(s, q.f, 'tt')) };
   if (q.job !== 'ceo' && (coCeo(t, q.cf) || s.army)) sfMeAuto(s, t, d); else queueEv(s, 'sf_list', 0, d, true);
 }
 // v453: 지목한 사람에게 먼저 묻는다 → { z 후보 (옮길 마음이 있을 때), tx 명단에 붙일 글 }

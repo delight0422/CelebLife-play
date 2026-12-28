@@ -92,12 +92,12 @@ function hfNeed(s, q) { const b = sfG(q.g); return Math.round((b === 'ceo' ? WCO
 // 이달 살펴본 사람 [{ …searchfirm.js 후보, r [가운데 값, 글] 보이는 실력, kn 아는 사이 }] — 나은 사람부터
 function hfList(s, q) {
   const L = sfCandL(s, q, null).filter(z => sfZOk(s, z)); if (q.nf && L.length > 1) L.pop(); const T = q.tg && sfOne(s, q, null, q.tg); if (T && sfZOk(s, T)) { const i = L.findIndex(z => z.id === q.tg); if (i >= 0) L.splice(i, 1); T.tg = 1; L.push(T); } // v453: 플레이어가 조사해 추천한 사람 (scout.js)
-  const w = Math.round(2 * SF.err * (1 - sfS(s, q, null)) * (q.wf || 1)); for (const z of L) { z.r = sfSeen(z, 'sk', z.sk, w); if (hfKn(s, z.id)) z.kn = 1; }
+  const w = Math.round(2 * SF.err * (1 - sfS(s, q, null)) * (q.wf || 1) * coRsSf(s, q.f, 'tt') /* v481 */); for (const z of L) { z.r = sfSeen(z, 'sk', z.sk, w); if (hfKn(s, z.id)) z.kn = 1; }
   return L.sort((a, b) => (b.tg || 0) - (a.tg || 0) || hfVal(b) - hfVal(a));
 }
 function hfVal(z) { return z.r[0] - Math.max(0, z.want / z.base - 1) * HF.eye[1]; }
 // 윗사람의 눈: 자기 스카우트만큼의 폭으로 보고 기준에 닿으면 받아들인다
-function hfJudge(s, q, L, h) { const S = sfS(s, Object.assign({}, q, { h }), null), need = hfNeed(s, q); return L.map(z => [z, z.sk + U.normal(0, SF.err * (1 - S)) - Math.max(0, z.want / z.base - 1) * HF.eye[1]]).filter(e => e[1] >= need).sort((a, b) => b[1] - a[1]).map(e => e[0]); }
+function hfJudge(s, q, L, h) { const S = sfS(s, Object.assign({}, q, { h }), null), need = hfNeed(s, q); return L.map(z => [z, z.sk + U.normal(0, SF.err * (1 - S) * coRsSf(s, q.f, 'tt')) - Math.max(0, z.want / z.base - 1) * HF.eye[1]]).filter(e => e[1] >= need).sort((a, b) => b[1] - a[1]).map(e => e[0]); }
 // 창 없이 만난다 (윗사람 · 팀원 · 플레이어) → 받아들이면 true
 function hfTry(s, q, z, h) { const p = U.clamp(sfYesP(s, q, null, z, hfP2(s, h)) + (q.bon || 0) + (h === s.me && hfKn(s, z.id) ? HF.meet.kn[0] : 0), 0.03, 0.97); if (U.chance(p)) return true; sfNope(s, q, null, z); return false; }
 

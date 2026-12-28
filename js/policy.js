@@ -176,7 +176,7 @@ function pvLvW(c, lv) { const b = pvV(c, 'b'), // c: 업계 회사 · 내 회사
 // 내 회사 작품 P: 맡은 기획 팀의 본부 방침 (studio.js)
 function pvPjH(s, P) { const t = coT(s), f = coPF(P), F = t.f[f]; if (!F || !F.pvd) return null; const y = P.pt ? coTms(s, t, f, 'pd').find(z => z.rid === P.pt) : null; return F.pvd[y ? dvOfR(t, f, y.R) : ''] || F.pvd[''] || Object.values(F.pvd)[0] || null; }
 function pvPj(s, P) { const H = pvPjH(s, P), v = H && H.plc && H.plc.v; if (v) { P.tmd = PV.pd.tm[v.tm] || 0; if (v.g === 'nw') P.odd = 1; } return P; } // 기획을 시작할 때 적는다 (그 뒤 방침이 바뀌어도 이 작품은 그대로)
-function pvPjQ(s, P) { return P.pq != null ? P.pq : (P.tmd || 0) + (P.genre ? pvKnow(pvPjH(s, P), P.genre) : 0); }
+function pvPjQ(s, P) { return P.pq != null ? P.pq : (P.tmd || 0) + (P.genre ? pvKnow(pvPjH(s, P), P.genre) : 0) + coRsPq(s, P); } // v481: 연구
 function pvPjGo(s, P) { const H = pvPjH(s, P), q = pvPjQ(s, P); if (H && P.genre) pvKnowUp(H, P.genre); return q; }
 // 내 회사 편집자가 맡는 채널 (v405: edteam.js가 배정한다)
 function pvEdSet(s) { if (EDX.on) return new Set(edCoRows(s).filter(q => q.e).map(q => q.x.id)); const L = coCrs(s), n = coStaff(s, 'edit', 'mcn').length * CO_ED_PER, g = x => pvV(x.co, 'm') === 'gr' ? 1 : 0; return new Set(L.slice().sort((a, b) => g(b) - g(a) || b.yt.subs - a.yt.subs).slice(0, n).map(x => x.id)); }
