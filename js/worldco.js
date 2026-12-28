@@ -1062,6 +1062,7 @@ function wcoTake(s, n) {
   const C = wcoEnsure(s), k = C && wcoKeyOf(n), c = k && C[k];
   if (!c) return null;
   const y = calY(s), o = { k, r: c.r, y0: c.y0 };
+  if (c.rs) { o.rs = c.rs; delete c.rs; } // v482: 연구 (cors.js coRsUnpack)
   delete c.lz; // v389 (켄고 검수): 너무 널널한 달 수는 맡기 전 것을 이어 세지 않는다 (돌려준 첫 달에 바로 내보내지 않게)
   for (const b of LD_DV) for (const g of [b + '2', b + '3']) delete c[g]; // v393: 다른 본부 팀장도
   //   v394: 본부장 [기록, 맡은 해, 본부] · 그룹의 본부 (lead.js dvTake)
@@ -1133,6 +1134,7 @@ function wcoGive(s, t) {
   delete c.lz; // v389: 너무 널널한 달 수는 돌려준 달부터 새로
   const y = calY(s), sl = wcoSlot(k), F = t.f && t.f[t.main];
   if (F && F.rep != null) c.r = wcoR1(F.rep);
+  { const o = t.rsP !== undefined ? t.rsP : F ? coRsPack(s, t, t.main) : null; if (o) c.rs = o; else delete c.rs; } // v482: 연구 (직원과의 연결을 끊기 전에)
   //   v347: 남은 돈 · 이월결손금은 그대로 세계 회사에 (올해 장부 · 지난해 손익도 이어서 — 1월 결산이 끊기지 않게)
   //   올해 장부: 영업 (출자 · 배당 · 법인세 · 예금 이자는 빼고)과 예금 이자를 나눠, 맡은 해와 같은 해면 맡기 전 장부에 이어 붙인다 (Codex 검수)
   //   8월에 미리 낸 중간예납 (F.taxMid)은 1월 결산에서 빼고, 3월에 낼 내 회사의 지난해 법인세가 남았으면 세계 회사가 3월에 낸다

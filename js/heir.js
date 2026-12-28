@@ -391,7 +391,7 @@ function coHandover(s, own) {
     const nm0 = coFName(t, f), mk = t.f[f].meId ? 'me:' + t.f[f].meId : null, e = { f, n: X[f] ? X[f][1] : nm0, k: X[f] ? X[f][0] : null }; out.push(e);
     if (!e.k) { coChMine(s, t, f, '자녀에게 넘김'); if (mk) schPaGone(s, mk, nm0); }
     if (f === 'label') for (const g of t.groups.slice()) if (coGF(g) === f) lbRelease(s, t, g, '자녀에게 넘김', true);
-    const T = coHandT(t, s, f, e.k ? e.n : `${nm0} ∅`), P = coP(s, T.tr.concat(T.staff, ...T.groups.map(g => g.members))), st = new Set(T.staff), cx = e.k ? null : ceoP(s, coCeo(T, f)); if (cx) P.push(cx); s.tracks.agency = T;
+    const RP = e.k ? coRsPack(s, t, f) : null, T = coHandT(t, s, f, e.k ? e.n : `${nm0} ∅`); T.rsP = RP; /* v482: 함께 쓰던 사옥의 연구실까지 */ const P = coP(s, T.tr.concat(T.staff, ...T.groups.map(g => g.members))), st = new Set(T.staff), cx = e.k ? null : ceoP(s, coCeo(T, f)); if (cx) P.push(cx); s.tracks.agency = T;
     if (f === 'vidol') for (const x of P) if (x.co && !st.has(x.id)) x.job = x.co.gid ? '전 버츄얼 아이돌' : '전 연습생';
     try {
       if (e.k) { const x = coHandCeo(s, T, f, e.k); if (x) e.ceo = x.name; } else coCeoGone(s, T, true, f);

@@ -3323,7 +3323,7 @@ function ceoRepHTML(s, d) {
     const G = [], gi = {};
     for (const x of L) { const k = ceoRepG(x); if (k && gi[k] != null) G[gi[k]].push(x); else { if (k) gi[k] = G.length; G.push([x]); } }
     const rk = x => x.rank ? ` · ${U.esc(String(x.rank).replace(/\.$/, ''))}` : '';
-    const one = x => `<div class="rep-it"><div class="rep-t">${x.ic || '•'} ${U.esc(x.t)}</div><div class="rep-r">${U.esc(x.res)}${rk(x)}</div>${billHTML({ t: '정산', rows: x.rows || [] }).replace('<div class="bill">', '<div class="bill rep-bill">')}</div>`;
+    const one = x => `<div class="rep-it"><div class="rep-t">${x.ic || '•'} ${U.esc(x.t)}</div><div class="rep-r">${U.esc(x.res)}${rk(x)}</div>${x.rows && x.rows.length ? billHTML({ t: '정산', rows: x.rows }).replace('<div class="bill">', '<div class="bill rep-bill">') : ''}</div>`;
     const grp = A => { const nt = A.reduce((a, x) => a + (x.net || 0), 0); return `<div class="rep-it rep-grp"><div class="rep-t">${A[0].ic || '•'} 「${U.esc(ceoRepG(A[0]))}」 <span class="rep-n">${A.length}건</span></div>${A.map(x => `<div class="rep-r"><b>${U.esc(ceoRepSh(x))}</b> — ${U.esc(x.res)}${rk(x)}</div>`).join('')}${billHTML({ t: '정산', rows: A.map(x => [ceoRepSh(x), Math.round(x.net || 0)]).concat(['-', [nt >= 0 ? '회사에 남는 돈' : '손해', Math.round(nt), 1]]) }).replace('<div class="bill">', '<div class="bill rep-bill">')}</div>`; };
     return `<div class="rep-co"><div class="rep-coh">${CO_FIELDS[f] ? CO_FIELDS[f].ic : '🏢'} ${U.esc(t.f[f] ? coFName(t, f) : f)}${cn ? ` <span>CEO ${U.esc(cn)}</span>` : ''}</div>`
       + G.map(A => A.length > 1 ? grp(A) : one(A[0])).join('')
@@ -4419,10 +4419,11 @@ function coBldMigrate(s, t, b) {
   const R0 = [{ k: 'lobby', w: 1 }];
   for (const r of CO_ROOMS) { const l = Math.min(3, Math.round(old[r.id] || 0)); if (l >= 1 && r.fs.some(f => fs.includes(f))) R0.push({ k: r.id, w: 1, lv: l }); }
   if (trF) R0.push({ k: 'prac', w: 1 });
+  R0.push(...coRsRooms(t, fs)); // v482: 그 회사의 연구실
   if (!trF) R0.push({ k: 'office', w: 1, tbd: 1 }); // v366: 직원은 팀 사무실 · 로비에 (모자라면 아래 coBldPlan이 그 팀 사무실을 짓는다)
   //   v353: MCN만 있는 사옥은 오피스 몇 층 (세계 MCN과 같게 — worldco.js WCO_FIN.flo. 맡을 때 · 물러날 때 고정비가 튀지 않게)
   //   v366: 가장 큰 사옥 (6층)을 넘는 방은 두지 않는다 — 넘친 사람은 로비 임시 자리 · 자리 없음으로 (자동 증축 · 방을 넓혀 들인다). 사람을 모두 데려와도 사옥이 끝없이 커지지 않게
-  const P = coBldPlan(s, L, R0, true), MX = Math.max(...CO_BLD_SIZES.map(z => z.fl)), need = Math.min(MX, coBldLayout(P.rooms)), base = (fs.every(f => f === 'mcn') ? [0, 2, 3, 4] : [0, 2, 4, 6])[Math.max(1, ...fs.map(f => coTier(t, f)))] || 2;
+  const P = coBldPlan(s, L, R0, true), MX = Math.max(...CO_BLD_SIZES.map(z => z.fl)); let hi = coBldLayout(P.rooms); while (hi > MX && P.rooms.some(R => R.k === 'lab')) { const Q = P.rooms.splice(P.rooms.map(R => R.k).lastIndexOf('lab'), 1)[0], q = Q.rs || {}, H = t.f[Q.tf]; if (H) (H.rsK = H.rsK || []).unshift({ w: Q.w, g: Q.lv, cur: q.cur || null, t: (q.t || []).slice(), bd: q.bd || 0, nx: (q.nx || []).slice() }); hi = coBldLayout(P.rooms); } /* v482: 사람 자리가 연구실보다 먼저 — 못 들인 연구실은 적어 두었다가 돌려줄 때 함께 (coRsPack) */ const need = Math.min(MX, hi), base = (fs.every(f => f === 'mcn') ? [0, 2, 3, 4] : [0, 2, 4, 6])[Math.max(1, ...fs.map(f => coTier(t, f)))] || 2;
   const RS = P.rooms.filter(R => R.fl < MX), B = { fl: need <= base ? base : (CO_BLD_SIZES.find(z => z.fl >= need) || { fl: need }).fl, dep: 0, mig: 1, rooms: RS.map(R => coRoomCopy(R, { paid: 0 })) }; // v366: 원래 있던 방 (맡을 때 · 예전 저장) — 들인 값 0원 (허물어 돈으로 바꾸지 못하게)
   if (b === m) { t.bld = B; delete t.rooms; delete t.eq; } else { F.bld = B; delete F.rooms; }
   for (const [u, R] of P.seat) if (RS.includes(R)) coSeatSet(u, R.id);
@@ -4434,7 +4435,7 @@ function coBldMigrate(s, t, b) {
 //   v384: from — 예전 사무실에서 같은 팀이 그대로 옮겨 오는 방 (그 방 사람이 먼저 앉는다)
 function coSizeW(n) { return n <= CO_RCAP[1] ? 1 : n <= CO_RCAP[2] ? 2 : 3; }
 function coBldPlan(s, units, R0, home) {
-  const rooms = R0.map(r => Object.assign({ id: 'r' + U.uid(), k: r.k, w: r.w || 1, lv: r.lv || 1 }, r.tbd ? { tbd: 1 } : {}, r.from ? { team: r.team, tf: r.tf, from: r.from } : {})), occ = {}, seat = [];
+  const rooms = R0.map(r => Object.assign({ id: 'r' + U.uid(), k: r.k, w: r.w || 1, lv: r.lv || 1 }, r.tbd ? { tbd: 1 } : {}, r.from ? { team: r.team, tf: r.tf, from: r.from } : {}, r.rs ? { tf: r.tf, rs: r.rs } : {})), occ = {}, seat = [];
   for (const u of units.slice().sort((a, c) => coUnitRank(c) - coUnitRank(a) || coUnitN(s, c) - coUnitN(s, a))) {
     const n = coUnitN(s, u);
     //   켄고 검수: 로비에 있던 직원은 1팀 — 그 팀의 첫 사무실로 (트레이너는 연습실이 먼저)
@@ -5927,6 +5928,7 @@ function coCeoMonth(s, t) {
     // 제작 의뢰 메시지(광고 · 뮤직비디오)는 CEO가 받는다
     dlRun(() => { for (const m of s.inbox.filter(m => (f === 'video' && m.kind === 'co_vad') || (f === 'anime' && m.kind === 'co_aad'))) { const r = answerMsg(s, m.id, 0); if (r) addLog(s, r, 'career'); } });
     dlRun(() => ceoManage(s, t, f, C));
+    coRsCeo(s, t, f, C); // v482: 연구 (cors.js)
   });
   //   v359: 본사 CEO가 장기 성장형이고 정기 직원교육이 '안 함'이면 '기본'으로 켠다 (세계 장기 성장형은 늘 기본 교육 — 사용자 v359 ③ 답 3 "1").
   //     CEO 한 사람마다 한 번만 (그 뒤 내가 끄면 그대로 둔다). CEO가 켠 교육은 내 경영 성향 기록 (edS)에 넣지 않는다 (edu.by — 내가 바꾸면 지운다)
@@ -6199,6 +6201,7 @@ function ceoManage(s, t, f, C) {
   if (coBld(t, f) === f) { if (coBldAutoGrow(s, t, f, fixed * R)) return; const mv = coBldUpsize(s, t, f, fixed * R); if (mv) { addLog(s, `「${coFName(t, f)}」 CEO가 ${mv}`, 'career'); return; } }
   //   v320: 세계에 지원할 사람이 없는 자리는 열지 않는다 (coStaffHas — 켄고 검수: 마케터 · 편집자가 드물어 석 달마다 그달 할 일을 버리고 '지원한 사람이 없었다'만 쌓였다)
   if (dvCeo(s, t, f, can(fixed * 6))) return; // v395: 빈 본부장 자리 (lead.js)
+  { const r = coRsCeoLab(s, t, f); if (r) { addLog(s, `「${coFName(t, f)}」 CEO가 ${r}`, 'career'); return; } } // v482: 연구실 (cors.js)
   if (f === 'sf') { sfCeoManage(s, t, can(fixed * 6)); return; } // v408: 헤드헌터 (sfco.js)
   for (const job of need) if (!coStaff(s, job, f).length && !coHireOK(s, job, f) && can(fixed * 6) && (job !== 'anr' || t.groups.some(g => coGF(g) === f) || coTrainees(s, null, f).length >= 4) && coStaffHas(s, job)) { ceoOpen(s, 'co_hire', { job, f }); return; }
   //   v368: 업무 과중인 팀 (마케팅 · 공연 기획)은 자리 · 돈이 되면 한 명 더 뽑는다. 못 뽑아도 데뷔 · 기획 · 영입은 그대로 한다
@@ -6487,7 +6490,7 @@ function hireMake(s, d) {
   const t = s.tracks.agency = { st: 'active', name: d.n, main: f, founded: y0, months: 0, money: 0, inv: 0, out: 0, f: { [f]: { rep, tier: k, money: 0, since: s.t - (calY(s) - y0) * 12, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], rooms, audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0,
     hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []),
     hire: { owner: d.owner, keep: !!d.keep, nf: d.fd === false ? 1 : 0, job: d.job, dir: d.dir, cond: d.cond, sal: d.sal, since: s.t, y0: calY(s), c0: calM(s), end: s.t + HIRE_TERM, m: 0, miss: 0, hits: 0, bail: 0, deb: 0, goal: 0, mcn: d.mcn || null, log: [] } };
-  for (const x of ['dl', 'br', 't0', 'tm']) if (ws[x] != null) t.f[f][x] = ws[x]; // v357: 그 회사의 1월 평가 기록 (연속 적자 · 1년 기회 · 크기가 바뀐 해 — worldco.js wcoTake)
+  for (const x of ['dl', 'br', 't0', 'tm']) if (ws[x] != null) t.f[f][x] = ws[x]; coRsUnpack(t, f, ws.rs); /* v482: 그 회사의 연구 */ // v357: 그 회사의 1월 평가 기록 (연속 적자 · 1년 기회 · 크기가 바뀐 해 — worldco.js wcoTake)
   // v295: 업계 기획사를 맡으면 그 회사에서 일하던 트레이너(세계의 사람)가 그대로 내 회사 트레이너가 된다 — 분야마다 잘 가르치는 사람부터 내 회사 자리만큼 (v296: 연습생 출신 막내 트레이너까지), 모자라면 예전처럼 새 지원자
   //   일한 달은 그 회사에서 일한 해부터. 자리가 없어 남는 트레이너는 일을 그만두고 세계에 남는다 (npc.js tpTrOut)
   //   v388: 버츄얼 기획사도 그 회사 세계 트레이너를 모두 (npc.js tpTrMonth — 방송 특기)

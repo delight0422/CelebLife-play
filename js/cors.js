@@ -191,6 +191,55 @@ function coRsDone(s, t, f, R) {
 // v478: 켜 둔 연구의 한 달 운영비 (company.js coFixed · coMonth0) · 켜고 끄기
 function coRsUp(t, f) { const A = t.f[f] && t.f[f].rs; return A && A.on ? Object.keys(A.on).reduce((a, k) => a + (CORS_K[k] && CORS_K[k].up || 0) * 1e4, 0) : 0; }
 function coRsSw(s, t, f, k, v) { const A = t.f[f].rs; if (!A || !A.lv[k] || !CORS_K[k].up) return ''; A.on = A.on || {}; if (v) A.on[k] = 1; else delete A.on[k]; return ''; }
+// ── v482: 연구를 고르는 성향 (전문 CEO — v483부터 세계 회사도) ──
+//   bd 새 과제에 쓰는 예산 단계 · w 과제 무게 (없으면 1) · hi 높은 단계일수록 · yr 낡는 과제 배수. 성향은 worldco.js WCO_TD
+const CORS_TD = {
+  tr: { bd: 2, w: { cp: 3, br: 3, av: 2 } }, st: { bd: 3, w: { gd: 3, ad: 3, sg: 3, ps: 2, l3: 2 } }, lo: { bd: 1, w: { wk: 3, pp: 3, pm: 3 } }, ag: { bd: 4, w: {}, hi: 1 },
+  ql: { bd: 3, w: { mx: 3, cg: 3, cc: 3, l3: 2 } }, td: { bd: 2, w: {}, yr: 3 }, sf: { bd: 1, w: { wk: 4 } }, lg: { bd: 2, w: {} },
+}, CORS_CEO = { ln: [0, 1, 2, 3], c: 3, m: 24, solo: ['pd', 'anr', 'hf'] }; // 전문 CEO: ln 크기마다 연구실 수 · 방 값의 c배 + 꼭 나가는 돈 m달치가 있을 때만 짓는다 · solo 혼자뿐이면 되도록 연구에 앉히지 않는 직무 (과중 대신 맡는 양이 주는 직무)
+function coRsTdW(td, k, to) { const T = CORS_TD[td] || CORS_TD.lg; return (T.w[k] || 1) * (T.hi ? to : 1) * (T.yr && CORS_K[k].yr ? T.yr : 1); }
+// 담당 고르기: 앉아 있던 사람은 본업이 과중이면 내려놓고, 남은 자리에 그 과제를 잘하는 사람부터 — 앉혀도 그 연구실 사람들의 본업이 과중이 아닐 때만
+function coRsCeoT(s, t, f, R) {
+  const Z = R.rs, k = Z.cur, n = coRsCap(R), p = id => coRsOk(s, t, f, id), busy = new Set(coLabs(t, f).filter(Q => Q !== R).flatMap(Q => coRsR(Q).t));
+  Z.t = Z.t.filter(id => id !== s.me && p(id)).slice(0, n); for (const id of Z.t.slice()) if (coRsOv(s, p(id)) < 1) Z.t = Z.t.filter(q => q !== id);
+  const solo = x => CORS_CEO.solo.includes(x.co.job) && coStaff(s, x.co.job, f).length < 2, L = t.staff.filter(id => !busy.has(id) && !Z.t.includes(id)).map(p).filter(Boolean).map(x => ({ x, q: coRsQ(s, x, k) })).sort((a, b) => b.q - a.q).map(o => o.x);
+  for (const last of [false, true]) { if (last && Z.t.length) break; for (const x of L) { if (Z.t.length >= n) break; if (solo(x) !== last || !coRsIf(x.id, () => Z.t.map(p).concat(x).every(y => coRsOv(s, y) >= 1))) continue; Z.t.push(x.id); if (last) break; } }
+}
+// 전문 CEO의 한 달 (company.js coCeoMonth): 꼭 나가는 돈 몇 달치 (ceoRes)를 남기고, 남는 돈의 열두 달치 안에서 예산을 정한다. 모자라면 쉰다 (쌓은 양은 남는다). 하던 과제와 담당은 이어 간다
+function coRsCeo(s, t, f, C) {
+  const L = coLabs(t, f), A = t.f[f].rs, td = ceoTd(s, C) || 'lg', T = CORS_TD[td] || CORS_TD.lg; if (!L.length && !(A && A.lv)) return;
+  for (const R of L) if (coRsR(R).t.includes(s.me)) { coRsDrop(s, t, R); R.rs.t = R.rs.t.filter(id => id !== s.me); } // CEO에게 맡기면 플레이어는 '연구 참여'에서 빠진다 (켄고 검수)
+  let m = coShortF(t) === f ? 0 : (coM(t, f) - coFixed(s, t, f) * ceoRes(s, C)) / 12;
+  if (A) for (const k in A.lv) if (CORS_K[k] && CORS_K[k].up && A.lv[k]) { const c = CORS_K[k].up * 1e4, on = (A.on || {})[k]; if (on && m <= 0) coRsSw(s, t, f, k, 0); else if (!on && m >= c && coGroupsF(t, f).some(g => g.debuted)) { coRsSw(s, t, f, k, 1); m -= c; } }
+  for (const R of L) {
+    const Z = coRsRW(R), c = n => CORS.w[n] * 1e4; let bd = 0; for (let i = 1; i <= T.bd; i++) if (CORS.n[i] <= CORS.seat[R.w] && c(i) <= m) bd = i;
+    if (!Z.cur || !Z.bd || c(Z.bd) > m) Z.bd = bd; if (!Z.bd) continue;
+    if (!Z.cur) {
+      const O = coRsList(s, t, f, R).filter(o => o.ok); if (!O.length) { Z.t = []; continue; } const o = U.wpick(O, o => coRsTdW(td, o.k, o.to));
+      Z.t = []; coRsSet(s, t, f, R, o.k); coRsCeoT(s, t, f, R); if (!Z.t.length) { Z.cur = null; continue; }
+      const nm = coRsN(o.k, o.to), w = `담당 ${Z.t.length}명 · 한 달 연구비 ${fmtWon(coRsCost(R))}`; ceoRepAdd(s, { f, ic: '🔬', t: `'${nm}' 연구 시작`, res: w, rows: [], net: 0, rep: 0, log: `CEO가 '${nm}' 연구를 시작했다. (${w})` });
+    } else { if (calM(s) === 0) Z.t = []; coRsCeoT(s, t, f, R); }
+    if (Z.t.length) m -= coRsCost(R);
+  }
+}
+// 전문 CEO가 연구실을 짓거나 설비를 올린다 (company.js ceoManage — 사옥 주인 회사만)
+function coRsCeoLab(s, t, f) {
+  if (coBld(t, f) !== f || !coRsKs(f).length) return ''; const L = coLabs(t, f), ok = c => coM(t, f) > c * CORS_CEO.c + coFixed(s, t, f) * CORS_CEO.m;
+  const Q = L.find(R => !coRsR(R).cur && R.lv < 3 && !coRsPickable(s, t, f, R) && coRsList(s, t, f, R).some(o => o.to > R.lv)); if (Q) return ok(coUpgCost(Q)) ? coUpg(s, t, f, Q) : '';
+  if (L.length >= CORS_CEO.ln[coTier(t, f)] || L.some(R => !coRsR(R).cur)) return '';
+  const on = new Set(L.flatMap(R => coRsR(R).t)), n = t.staff.filter(id => !on.has(id) && coRsOk(s, t, f, id) && coRsIf(id, () => coRsOv(s, s.people[id])) >= 1).length; if (n < CORS.n[2] || !coRsPickable(s, t, f, { k: 'lab', w: 1, lv: 3 }) /* 남은 과제가 없으면 */) return '';
+  for (let w = coTier(t, f) > 2 && n >= 4 ? 2 : 1; w > 0; w--) if (coBldSpot(coBldB(t, f), w) && ok(coRoomVal('lab', w, 1))) return coBuild(s, t, f, 'lab', w, undefined, undefined, undefined, f);
+  return '';
+}
+// ── v482: 회사의 연구를 넘기고 받는 꼴 (CEO로 맡을 때 · 돌려줄 때 · 자녀에게 넘길 때 — worldco.js wcoTake · wcoGive) ──
+//   세계 회사의 연구 s.w.C[k].rs = { lv, p, mt, on (회사의 기록 그대로), L 연구실마다 { w 칸, g 설비, cur, t, bd, nx } }. 낡는 달은 달력 달이라 다음 세대에도 그대로
+function coRsPack(s, t, f) {
+  const A = t.f[f].rs || {}, c = o => Object.assign({}, o), L = coLabs(t, f).map(R => { const Z = coRsR(R); return { w: R.w, g: R.lv, cur: Z.cur, t: coRsT(s, t, f, R, true).map(x => x.id).filter(id => id !== s.me), bd: Z.bd, nx: Z.nx.slice() }; }).concat(t.f[f].rsK || []); // rsK: 사옥이 좁아 못 들인 연구실 (coBldMigrate — 켄고 검수)
+  return L.length || Object.keys(A.lv || {}).length || Object.keys(A.p || {}).length ? { lv: c(A.lv), p: c(A.p), mt: c(A.mt), on: c(A.on), L } : null;
+}
+function coRsUnpack(t, f, o) { if (!o) return; t.f[f].rs = { lv: o.lv || {}, p: o.p || {}, mt: o.mt || {}, on: o.on || {} }; if (o.L && o.L.length) t.f[f].rsL = o.L; } // 연구실은 사옥을 만들 때 (coBldMigrate)
+function coRsRooms(t, fs) { const O = []; for (const f of fs) { for (const z of t.f[f].rsL || []) O.push({ k: 'lab', w: z.w, lv: z.g, tf: f, rs: { cur: z.cur || null, t: z.t.slice(), bd: z.bd, nx: (z.nx || []).slice() } }); delete t.f[f].rsL; } return O; }
+
 // 빨간 점: 과제가 없는 연구실이 있고 고를 과제가 있을 때
 function coRsDot(s, t, f) { return !coCeo(t, f) && coLabs(t, f).some(R => !coRsR(R).cur && coRsPickable(s, t, f, R)); }
 
