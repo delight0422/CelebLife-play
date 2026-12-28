@@ -3550,7 +3550,7 @@ function coVAppeal(s, t, x) {
   const C = VI_CORP, sk = talkLv(x) /* v459 */ * 0.6 + Math.max(lv(x, 'vocal'), lv(x, 'game'), lv(x, 'acting')) * 0.4 + lv(x, 'dance') * 0.04;
   // 운: 기수마다(g.mo, 같이 뜨거나 같이 묻힌다) · 멤버마다(x.co.luck) 다르다
   const g = coGroup(s, x.co.gid);
-  return sk * 0.8 + C.edit + Math.min(3, x.co.av || 2) * C.av + coTier(t, 'vidol') * C.tier + (x.co.d3 ? C.d3 : 0) + (x.tal.star - 50) * 0.3 + (g ? g.mo * 0.75 + U.clamp(g.tw0 || 0, 0, CO_SQ_MAX) / 8 : 0) + (x.co.luck || 0);
+  return sk * 0.8 + C.edit + Math.min(3, x.co.av || 2) * C.av + coTier(t, 'vidol') * C.tier + (x.co.d3 ? C.d3 : 0) + coRsA(s, 'vidol', 'av') /* v480 */ + (x.tal.star - 50) * 0.3 + (g ? g.mo * 0.75 + U.clamp(g.tw0 || 0, 0, CO_SQ_MAX) / 8 : 0) + (x.co.luck || 0);
 }
 function coVSubs(s, g) { return coP(s, g.members).reduce((a, x) => a + (x.co.subs || 0), 0); }
 function coVName(x) { return x.co.given || x.name; }
@@ -3562,14 +3562,15 @@ E({
   cond: s => coOn(s),
   init(s, d) { if (!coGroup(s, d.gid)) d.skip = true; },
   text: (s, d) => { const g = coGroup(s, d.gid); return `「${g.name}」 멤버\n${coP(s, g.members).map(x => `· ${x.name} (${pAge(s, x)}세) — ${coMemberSub(s, x)}`).join('\n')}\n\n데뷔할 아바타를 정하자. 좋은 아바타일수록 시청자가 많이 모인다.\n「${coFName(coT(s), 'vidol')}」 자본금 ${fmtWon(coM(coT(s), 'vidol'))}`; },
-  ch: (s, d) => { const g = coGroup(s, d.gid), m = g.members.length, t = coT(s); return CO_VAV.map(([av, n, c]) => ({ t: n, h: `${fmtWon(c)} × ${m}명 = ${fmtWon(c * m)}${coM(t, 'vidol') >= c * m ? '' : ` · 자본금 ${fmtWon(c * m - coM(t, 'vidol'))} 모자람`}`, f: s => coVDebut(s, coT(s), g, av, c) })); },
+  ch: (s, d) => { const g = coGroup(s, d.gid), m = g.members.length, t = coT(s); return CO_VAV.map(([av, n, c0]) => [av, n, coVAvC(s, c0)]).map(([av, n, c]) => ({ t: n, h: `${fmtWon(c)} × ${m}명 = ${fmtWon(c * m)}${coM(t, 'vidol') >= c * m ? '' : ` · 자본금 ${fmtWon(c * m - coM(t, 'vidol'))} 모자람`}`, f: s => coVDebut(s, coT(s), g, av, c) })); },
 });
+function coVAvC(s, c) { return Math.round(c * coRsM(s, 'vidol', 'av') / 1e4) * 1e4; } // v480: 아바타 기술 — 제작비
 function coVDebut(s, t, g, av, c) {
   const P = coP(s, g.members), tier = coTier(t, 'vidol');
   coOut(t, c * P.length, '아바타 제작비', 'vidol'); g.debt += c * P.length;
   for (const x of P) {
     x.co.given = x.co.sn || vtRpName(x.g); (s.usedNames = s.usedNames || []).push(x.co.given);
-    x.co.av = Math.min(3, av); x.co.d3 = av >= 4; x.co.subs = Math.round(tier * 2500 * U.fl(0.7, 1.3)); x.co.peak = x.co.subs; x.co.luck = U.normal(0, 2);
+    x.co.av = Math.min(3, av); x.co.d3 = av >= 4; x.co.subs = Math.round(tier * 2500 * U.fl(0.7, 1.3) * Math.pow(10, coRsA(s, 'vidol', 'av') / 16)); /* v480: 매력과 같은 만큼 (vidol.js viTarget) */ x.co.peak = x.co.subs; x.co.luck = U.normal(0, 2);
   }
   g.debuted = true; g.debutT = s.t; g.debutY = calY(s); g.f.kr = coVSubs(s, g);
   t.f.vidol.rep = Math.min(100, t.f.vidol.rep + 1);
@@ -3580,7 +3581,7 @@ function coVGenMonth(s, t, g, sales) {
   g.months++;
   if (!g.debuted) { if (!hasQ(s, 'co_vav') && ++g.nextCb >= 101) { g.nextCb = 99; queueEv(s, 'co_vav', 0, { gid: g.id }, true); } return; }
   // 한 회사 시청자층은 겹친다: 회사 전체 구독자가 많을수록 멤버 하나가 더 크기 어렵다
-  const sat = 1 + t.groups.filter(y => y.kind === 'vt').reduce((a, y) => a + coVSubs(s, y), 0) / CO_VSAT;
+  const sat = 1 + t.groups.filter(y => y.kind === 'vt').reduce((a, y) => a + coVSubs(s, y) / (y === g ? 1 : coRsM(s, 'vidol', 'cb')), 0) / CO_VSAT; // v480: 합동 방송 시스템 — 다른 기수와 나뉘는 몫만
   let rev = 0; const off = vuOff(s, g.vu); // v398: 단체곡이 없는 반기의 활동
   for (const x of coP(s, g.members)) {
     if (milOn(s, x.id, x)) { x.co.subs = Math.round((x.co.subs || 0) * MILF); if (g.cEnd - g.months <= 6) g.cEnd++; continue; } // v462: 복무 중 — 채널을 쉬고, 재계약은 전역한 뒤에
@@ -3652,11 +3653,11 @@ function coVlHow(sc) { return sc >= 70 ? '무대가 끝나자 채팅창이 박�
 function coVlRun(s, t, g, pl) {
   const P = coP(s, g.members), sub = coVSubs(s, g), pr = CO_VL_PRICE[pl.p] || CO_VL_PRICE[1], mix = CO_VL_MIX[pl.mix] ? pl.mix : 'even';
   g.liveT = s.t + 12; coOut(t, CO_VLIVE.cost, '3D 라이브 제작비', 'vidol');
-  const sc = Math.round(U.clamp(coVlSc(s, g, mix) + Math.log10(1 + sub) * 4 + U.normal(0, 7) - 5, 0, 100));
+  const sc = Math.round(U.clamp(coVlSc(s, g, mix) + Math.log10(1 + sub) * 4 + U.normal(0, 7) - 5 + coRsA(s, 'vidol', 'l3'), 0, 100)), l3 = coRsM(s, 'vidol', 'l3'); // v480
   const flop = pl.p === 2 && sc < 55; // 프리미엄인데 무대가 아쉬우면 환불 요구 · 원성 (수입이 줄고 평판이 떨어진다)
   const inc = Math.round(sub * U.fl(1000, 1600) * (0.6 + sc / 100) * pr.inc * (flop ? 0.8 : 1));
   coIn(t, inc, '3D 라이브', 'vidol'); const pay = coSettle(s, t, g, inc) || 0;
-  for (const x of P) x.co.subs = Math.round(x.co.subs * (1 + (sc >= 60 ? U.fl(0.04, 0.1) : U.fl(0, 0.03)) * pr.gain));
+  for (const x of P) x.co.subs = Math.round(x.co.subs * (1 + (sc >= 60 ? U.fl(0.04, 0.1) : U.fl(0, 0.03)) * pr.gain * l3));
   coVRep(s, t, flop ? -1 : sc >= 70 ? 2 : 0.5);
   g.lives = (g.lives || 0) + 1; g.best = Math.max(g.best || 0, sc);
   if (!t.vlive) { t.vlive = true; milestone(s, `${age(s)}세에 우리 회사 「${g.name}」 첫 3D 라이브 콘서트를 열었다.`); }
@@ -3950,12 +3951,12 @@ function coMcnBoost(s, t, ed) {
 }
 function coMcnMonth(s, t, sales) {
   const L = coCrs(s), EP = EDX.on ? new Map(edCoRows(s).map(q => [q.x.id, q.part])) : null, ES = EP ? null : pvEdSet(s), MU = EP ? null : [0, 1].map(i => Math.pow(10, coMcnBoost(s, t, i) / 24));
-  let rev = 0, sum = 0, ads = 0;
+  let rev = 0, sum = 0, ads = 0; const br = coRsM(s, 'mcn', 'br'); // v480: 방송 장비
   for (const x of L) {
     if (milOn(s, x.id, x)) { x.yt.subs = Math.round(x.yt.subs * Math.pow(U.fl(MKB2.rest[0], MKB2.rest[1]), 1 / 12)); continue; } // v461: 군 복무 중 — 채널을 쉬고 계약 기간도 멈춘다
     //   v340: 개인세 버튜버 상한 225만 (market.js MKB.vcap — 기업세 한국 300만보다 낮게)
     const y = x.yt, cap = y.mode === 'vt' ? MKB.vcap.kr : 2e7, tg = Math.min(cap, y.tg * (EP ? Math.pow(10, coMcnBoost(s, t, EP.get(x.id)) / 24) : MU[ES.has(x.id) ? 1 : 0])), b = y.subs;
-    y.subs = b < tg ? b + Math.round((tg - b) * U.fl(0.02, 0.05) * pvM(x.co, 'gr') + U.int(5, 30)) : Math.round(b * U.fl(0.985, 1));
+    y.subs = b < tg ? b + Math.round((tg - b) * U.fl(0.02, 0.05) * pvM(x.co, 'gr') * br + U.int(5, 30)) : Math.round(b * U.fl(0.985, 1));
     if (y.mode === 'vt' && pAge(s, x) > 36) y.subs = Math.round(y.subs * vtAgeFade(pAge(s, x)));
     y.peak = Math.max(y.peak || 0, y.subs); sum += y.subs; ads += y.subs * pvM(x.co, 'ad'); // v397: 광고 영업 방침
     rev += mcnCrRev(x) * x.co.cut; ernAdd(s, x, mcnCrRev(x) * (1 - x.co.cut)); // v259: 크리에이터 본인 몫을 그 사람에게 적는다 (person.js)
@@ -3965,7 +3966,7 @@ function coMcnMonth(s, t, sales) {
   }
   if (rev > 0) coIn(t, rev, '크리에이터 수익 몫', 'mcn');
   // 광고 영업 수수료: 소속 크리에이터 구독자가 많을수록 (대표가 영업을 하면 더)
-  if (sum > 0) coIn(t, ads * CO_MADS * (sales ? coSalesM(s, 1.5) : 1), '광고 영업 수수료', 'mcn');
+  if (sum > 0) coIn(t, ads * CO_MADS * (sales ? coSalesM(s, 1.5) : 1) * coRsM(s, 'mcn', 'ad') /* v480 */, '광고 영업 수수료', 'mcn');
   // 대표 등급에는 가장 큰 크리에이터 구독자의 30%와 소속 크리에이터 구독자 합의 5% 중 큰 쪽을 센다
   t.peakF = Math.max(t.peakF, Math.round(Math.max(0, ...L.map(x => x.yt.subs)) * 0.3), Math.round(sum * 0.05));
 }
@@ -6090,7 +6091,7 @@ function ceoChoose(s, t, f, C) {
   if (id === 'co_renew') { const g = coGroup(s, d.gid), bar = (sm ? 15000 : 5000) * (g && g.kind === 'idol' && !g.lf && coGF(g) === 'music' ? ceoTdM(s, C, 'music', 'cut') : 1); if (!ceoPickI(s, g && coGFans(g) >= bar ? 0 : 1)) ceoFirstOk(s); return; }
   if (id === 'co_proj') { if (ev.cancel) cancelForm(s); else ceoSubmit(s, {}); return; }
   if (id === 'co_eval') { const vals = {}; (d.on || []).forEach(i => vals[i] = true); ceoSubmit(s, vals); return; }
-  if (id === 'co_vav') { const g = coGroup(s, d.gid), m = g ? g.members.length : 4, i = mo > 3000e4 * m * 3 && C.dir !== 'profit' ? 2 : mo > 800e4 * m * 3 ? 1 : 0; if (!ceoPickI(s, i)) ceoFirstOk(s); return; }
+  if (id === 'co_vav') { const g = coGroup(s, d.gid), m = g ? g.members.length : 4, i = mo > coVAvC(s, 3000e4) * m * 3 && C.dir !== 'profit' ? 2 : mo > coVAvC(s, 800e4) * m * 3 ? 1 : 0; if (!ceoPickI(s, i)) ceoFirstOk(s); return; }
   if (id === 'co_prod_set') { const i = idx('그대로 둔다'); if (!ceoPickI(s, i < 0 ? 0 : i)) ceoFirstOk(s); return; }
   if (id === 'co_mpick') { if (!ceoPickI(s, U.pick([0, 0, 1, 2]))) ceoFirstOk(s); return; }
   if (id === 'co_lscout' && typeof lbCeoPick === 'function') { ceoSubmit(s, lbCeoPick(s, t, d, sm)); return; } // v261

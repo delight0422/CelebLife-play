@@ -241,7 +241,7 @@ function lbActLive0(s, t, g, quiet) {
   g.liveT = s.t + LB_LIVE.cd; coOut(t, cost, '공연 제작비', 'label');
   const avg = P.reduce((a, x) => a + lv(x, x.co.part || 'vocal') * 0.7 + lv(x, 'vocal') * 0.3, 0) / Math.max(1, P.length);
   const sc = U.clamp(avg + Math.log10(1 + fans) * 4 + U.normal(0, 7) - 5, 0, 100);
-  const n = Math.round(fans * U.fl(0.04, 0.07) * (0.6 + sc / 100) * lbLiveM(s, g.id)), inc = Math.round(n * 44000 * 0.9), hid = vnFor(s, n), at = hid ? `${vnN(hid)}에서 ` : ''; // v424: 온 사람이 들어가는 공연장 (돈은 그대로)
+  const n = Math.round(fans * U.fl(0.04, 0.07) * (0.6 + sc / 100) * lbLiveM(s, g.id) * coRsM(s, 'label', 'ps') /* v480: 공연 음향 */), inc = Math.round(n * 44000 * 0.9), hid = vnFor(s, n), at = hid ? `${vnN(hid)}에서 ` : ''; // v424: 온 사람이 들어가는 공연장 (돈은 그대로)
   vnShow(s, hid, g.name, n, null);
   coIn(t, inc, '공연', 'label'); coSettle(s, t, g, inc);
   const up = sc >= 60 ? U.fl(1.04, 1.1) : U.fl(1, 1.03); for (const m in g.f) g.f[m] = Math.round(g.f[m] * up);
@@ -276,7 +276,7 @@ function lbNight0(s, t, quiet) {
   const A = lbNightActs(s, t), k = coTier(t, 'label'), nm = coFName(t, 'label');
   t.lnightT = s.t + LB_NIGHT.cd;
   for (const x of A) x.w = x.f * U.fl(0.03, 0.06);
-  const W = Math.max(1, A.reduce((a, x) => a + x.w, 0)), n = Math.min(LB_NIGHT.max[k], Math.round(W * (1 + 0.3 * coMkc(s, 'label')) * lbLiveM(s)));
+  const W = Math.max(1, A.reduce((a, x) => a + x.w, 0)), n = Math.min(LB_NIGHT.max[k], Math.round(W * (1 + 0.3 * coMkc(s, 'label')) * lbLiveM(s) * coRsM(s, 'label', 'ps')));
   const gross = Math.round(n * LB_NIGHT.tk * 0.9), cost = Math.round((LB_NIGHT.cost[k] + gross * 0.3) / 1e5) * 1e5, net = Math.max(0, gross - cost);
   coOut(t, cost, '합동 공연 제작비', 'label'); coIn(t, gross - net, '합동 공연', 'label');
   for (const x of A) {

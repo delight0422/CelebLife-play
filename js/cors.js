@@ -14,12 +14,20 @@ const CORS_K = {
   wk: { n: '업무 시스템', e: '스태프가 맡는 양 ↑', fs: ['music', 'vidol', 'mcn', 'video', 'anime', 'label', 'sf'], cm: 1, j: [], k: ['biz'], m: [1, 1.05, 1.11, 1.2] },
   gd: { n: '굿즈 개발', e: '굿즈 수입 ↑', fs: ['music', 'vidol', 'mcn', 'anime'], cm: 1, j: ['mkt'], k: ['biz'], m: [1, 1.04, 1.09, 1.16] },
   // v479: 기획사
-  cp: { n: '작곡 도구', e: 'A&R이 모으는 곡 · 프로듀서가 맡는 팀 ↑', fs: ['music'], j: ['prod', 'anr'], k: ['compose'], m: [1, 1.05, 1.12, 1.25] },
+  cp: { n: '작곡 도구', e: 'A&R이 모으는 곡 · 프로듀서가 맡는 팀 ↑', ef: { label: 'A&R이 모으는 곡 ↑' }, fs: ['music', 'label'], j: ['prod', 'anr'], k: ['compose'], m: [1, 1.05, 1.12, 1.25] },
   sg: { n: '무대 기술', e: '콘서트 관객 · 열기 ↑', fs: ['music'], j: ['live', 'trainer'], k: ['direct', 'vocal'], m: [1, 1.04, 1.09, 1.16], a: [0, 1, 2, 4] },
-  mx: { n: '녹음 · 믹싱 기술', e: '앨범 완성도 ↑', fs: ['music'], j: ['prod', 'anr'], k: ['compose'], yr: 4, m: [0, 2] },
+  mx: { n: '녹음 · 믹싱 기술', e: '앨범 완성도 ↑', fs: ['music', 'label'], j: ['prod', 'anr'], k: ['compose'], yr: 4, m: [0, 2] },
   fp: { n: '팬 플랫폼', e: '공백기에 떠나는 팬 ↓', fs: ['music'], j: ['mkt'], k: ['biz'], up: 100, m: [1, 0.85] },
+  // v480: 버츄얼 아이돌 · 레이블 · MCN
+  l3: { n: '3D 라이브', e: '라이브 성적 · 새 구독자 ↑', fs: ['vidol'], j: ['trainer', 'tmgr'], k: ['dance', 'direct'], m: [1, 1.04, 1.09, 1.16], a: [0, 1, 2, 4] },
+  cb: { n: '합동 방송 시스템', e: '기수끼리 나뉘는 시청자 ↓', fs: ['vidol'], j: ['trainer', 'tmgr'], k: ['variety', 'biz'], m: [1, 1.08, 1.18, 1.32] },
+  av: { n: '아바타 기술', e: '아바타 제작비 ↓ · 시청자 ↑', fs: ['vidol'], j: ['trainer', 'tmgr'], k: ['art', 'edit'], yr: 3, m: [1, 0.91], a: [0, 0.6] },
+  ps: { n: '공연 음향', e: '공연 관객 ↑', fs: ['label'], j: ['live', 'trainer'], k: ['direct', 'vocal'], m: [1, 1.04, 1.09, 1.16] },
+  et: { n: '편집 도구', e: '편집자가 맡는 채널 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], m: [1, 1.05, 1.12, 1.25] },
+  ad: { n: '광고 매칭 시스템', e: '광고 수익 ↑', fs: ['mcn'], j: ['mkt'], k: ['biz'], m: [1, 1.04, 1.09, 1.16] },
+  br: { n: '방송 장비', e: '채널이 크는 속도 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], yr: 3, m: [1, 1.09] },
 };
-const CORS_TL = { prod: 'cp', anr: 'cp' }; // v479: 그 직무가 맡는 양을 늘리는 도구 (coRsE)
+const CORS_TL = { prod: 'cp', anr: 'cp', edit: 'et' }; // v479: 그 직무가 맡는 양을 늘리는 도구 (coRsE)
 
 // ── 어느 회사의 연구실인가 · 끝낸 연구 ──
 function coRsKs(f) { return Object.keys(CORS_K).filter(k => CORS_K[k].fs.includes(f)); }
@@ -28,6 +36,7 @@ function coRsF(t, b, R) { const L = coRsFs(t, b); return L.includes(R.tf) ? R.tf
 function coLabs(t, f) { const b = coBld(t, f), B = coBldB(t, b); return B ? B.rooms.filter(R => R.k === 'lab' && coRsF(t, b, R) === f) : []; }
 function coRsR(R) { return R.rs || CORS_R0; }
 function coRsRW(R) { return R.rs = R.rs || { cur: null, t: [], bd: 2, nx: [] }; }
+function coRsEf(f, k) { const K = CORS_K[k]; return K.ef && K.ef[f] || K.e; } // v480: 회사마다 다른 효과 글 (레이블에는 사내 프로듀서가 없다 — 켄고 검수)
 function coRsMx(k) { return CORS_K[k].m.length - 1; }
 // 끝낸 단계 (공통 과제는 같은 사옥 회사들 가운데 가장 높은 것) · 그 단계의 배수
 function coRs(s, f, k) {
@@ -187,7 +196,7 @@ function coTabRs(s, t, f) {
   }
   if (!L.length) h += '<div class="empty">연구실이 없다.</div>';
   if (!bc && !ro) h += actRow({ emo: '🔬', t: '연구실 짓기', h: '', ok: true, opts: coRsBuildOpts(s, t, f) });
-  if (D.length) h += `<div class="sec-h">끝낸 연구</div><table class="hsa-t"><tr><th>과제</th><th>단계</th><th>효과</th></tr>${D.map(([k, v]) => `<tr><td><b>${U.esc(CORS_K[k].n)}</b>${A.lv[k] === v ? '' : ' · 같은 사옥 회사의 연구'}</td><td>${coRsStTx(s, t, f, k, v, ro)}</td><td>${U.esc(CORS_K[k].e)}</td></tr>`).join('')}</table>`;
+  if (D.length) h += `<div class="sec-h">끝낸 연구</div><table class="hsa-t"><tr><th>과제</th><th>단계</th><th>효과</th></tr>${D.map(([k, v]) => `<tr><td><b>${U.esc(CORS_K[k].n)}</b>${A.lv[k] === v ? '' : ' · 같은 사옥 회사의 연구'}</td><td>${coRsStTx(s, t, f, k, v, ro)}</td><td>${U.esc(coRsEf(f, k))}</td></tr>`).join('')}</table>`;
   return h;
 }
 // v478: 끝낸 연구의 '단계' 칸 — 단계 과제 2 / 3 · 낡는 과제 낡는 달 · 켜고 끄는 과제 단추와 한 달 운영비
@@ -211,7 +220,7 @@ E({
   init(s, d) { const o = coRsD(s, d); if (!o || !coRsList(s, o.t, d.f, o.R, d.q).length) d.skip = true; },
   text: () => '',
   tbl(s, d) { return chPplTbl(s, this.ch(s, d), [['n', '과제'], ['to', '단계'], ['e', '효과'], ['nd', '드는 양'], ['left', '지금 담당으로'], ['why', '']], d.q ? '예약하기' : '연구하기'); },
-  ch: (s, d) => { const o = coRsD(s, d); return (o ? coRsList(s, o.t, d.f, o.R, d.q) : []).map(z => ({ t: coRsN(z.k, z.to), ok: () => z.ok, row: { n: [CORS_K[z.k].n, CORS_K[z.k].n], to: [z.to, CORS_K[z.k].yr || CORS_K[z.k].up ? '-' : `${z.to}단계`], e: [CORS_K[z.k].e, CORS_K[z.k].e], nd: [z.nd, z.p > 0 ? `${Math.floor(z.p)} / ${z.nd}` : String(z.nd)], left: [z.left == null ? 999 : z.left, coRsLeftN(z.left)], why: [z.why, z.why] }, f: s => { const q = coRsD(s, d); return q ? (d.q ? coRsAdd : coRsSet)(s, q.t, d.f, q.R, z.k) : ''; } })).concat([{ t: '닫기', no: 1, f: () => '' }]); },
+  ch: (s, d) => { const o = coRsD(s, d); return (o ? coRsList(s, o.t, d.f, o.R, d.q) : []).map(z => ({ t: coRsN(z.k, z.to), ok: () => z.ok, row: { n: [CORS_K[z.k].n, CORS_K[z.k].n], to: [z.to, CORS_K[z.k].yr || CORS_K[z.k].up ? '-' : `${z.to}단계`], e: [coRsEf(d.f, z.k), coRsEf(d.f, z.k)], nd: [z.nd, z.p > 0 ? `${Math.floor(z.p)} / ${z.nd}` : String(z.nd)], left: [z.left == null ? 999 : z.left, coRsLeftN(z.left)], why: [z.why, z.why] }, f: s => { const q = coRsD(s, d); return q ? (d.q ? coRsAdd : coRsSet)(s, q.t, d.f, q.R, z.k) : ''; } })).concat([{ t: '닫기', no: 1, f: () => '' }]); },
 });
 // 선택 활동 '연구 참여'를 켤 때 앉을 연구실이 여럿이면 고른다
 E({
