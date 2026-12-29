@@ -1516,6 +1516,7 @@ function wcoFixed(s, k, X, t) {
     X = X || wcoIdxC(s);
     v += (X.tr[sl.o.id] || []).reduce((a, [i, tk]) => a + W(i, 'trainer', tpTeach(s.w.P[i], tk)), 0) + (sl.kd !== 'vtuber' ? (X.tc[sl.o.id] || 0) * CO_TR_COST[sl.t] * (sl.kd === 'actor' ? AC.cost : 1) : 0); // v401: 배우 연습생은 연기 하나만 배운다
   }
+  if (sl.kd === 'vtuber' && typeof vrL === 'function' && s.w.vr) v += vrL(s, sl.o).filter(r => r.st !== 2 && !milOn(s, r.id, r)).length * CO_VRUN[sl.t]; // v496: 방송 운영비 (company.js coVRun과 같게)
   return v;
 }
 // 적정 운영 자금 (배당 · 재정 상태의 기준)

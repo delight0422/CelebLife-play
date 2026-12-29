@@ -43,6 +43,11 @@ const CO_VAD = [0, 3000e4, 8000e4, 2e8]; // 광고·뮤직비디오 제작 의�
 const V_STAGE = { prep: '촬영 준비 중', shoot: '촬영 중', post: '후반 작업 중', wait: '공개 기다리는 중', shelf: '창고' };
 
 function coVTier(t) { return coTier(t, 'video'); }
+// v496: 광고 · 뮤직비디오 (애니는 광고 · 게임 영상) 의뢰가 한 달에 올 확률 — 평판이 좋을수록 갈수록 자주 · 크기 · 대표의 영업
+const CO_ADP = { a: 0.1, b: 0.45, t: 0.02, sub: 0.6, max: 0.85 };
+// 애니 하청: 지금 TV 애니 · OTT 애니를 만드는 세계의 제작사가 한 화를 맡긴다 (극장판은 뺀다 · 없으면 null)
+function coAdSub(s) { if (!wcoOn(s)) return null; const V = ((s.w.mk && s.w.mk.V) || []).filter(v => v.k === 'anime' && v.ak !== 'film' && !v.o && v.sk == null && v.n && (z => z && z.kd === 'ani' && z.t >= 2 && !z.o.off)(wcoSlot(wcoKeyOf(v.cn)))); return V.length ? U.pick(V) : null; }
+function coAdP(s, t, f, sales) { const x = U.clamp(((t.f[f] || {}).rep || 0) / 100, 0, 1); return Math.min(CO_ADP.max, (CO_ADP.a + CO_ADP.b * x * x + CO_ADP.t * coTier(t, f)) * (sales ? coSalesM(s, 1.5) : 1)); }
 // 계획 P의 분야('video' · 'anime')와 작품 종류 정보. 배우(성우) 섭외 · 제작비 · 거는 곳 단계는 두 분야가 같이 쓴다
 function coPF(P) { return P.f || 'video'; }
 function coPK(P) { return (P.f === 'anime' ? A_KIND : V_KIND)[P.kind]; }
@@ -644,7 +649,7 @@ function coVidMonth(s, t, sales) {
   }
   // 광고·뮤직비디오 제작 의뢰 (대표가 영업을 하면 더 자주)
   const k = coVTier(t);
-  if (!s.inbox.some(m => m.kind === 'co_vad') && U.chance((0.03 + k * 0.02) * (sales ? coSalesM(s, 1.5) : 1))) {
+  if (!s.inbox.some(m => m.kind === 'co_vad') && U.chance(coAdP(s, t, 'video', sales))) {
     const mv = U.chance(0.35), b = U.pick(BRANDS), fee = Math.round(CO_VAD[k] * U.fl(0.7, 1.3) / 1e6) * 1e6;
     sendMsg(s, 'co_vad', { from: mv ? '음반 기획사' : b.n, title: mv ? '뮤직비디오 제작 의뢰' : '광고 제작 의뢰', months: 2, d: { what: mv ? '새 뮤직비디오' : `${b.cat} 광고`, fee } });
   }
@@ -994,7 +999,7 @@ const A_BUD_N = ['저예산', '보통', '고퀄리티', '최고 퀄리티'];
 const A_BUD_SC_F = [-5, 0, 3, 5];
 const A_STAGE = { prep: '기획·콘티 중', shoot: '작화 중', post: '녹음·후반 작업 중', wait: '공개 기다리는 중', shelf: '창고' };
 const CO_A_TEAM = { min: 3, max: 8 }; // 원화 애니메이터: 3명 이상, 3명을 넘기면 자본금이 계약금을 감당하는 만큼 8명까지
-const CO_AAD = [0, 2000e4, 5000e4, 1.5e8]; // 광고 애니메이션·게임 영상 의뢰 금액 (크기별)
+const CO_AAD = [0, 4000e4, 8000e4, 2e8]; // 광고 애니메이션 · 게임 영상 · 애니 하청 의뢰 금액 (크기별 — v496: 예전 2천 · 5천만 · 1.5억)
 function aKindN(k) { return A_KIND[k].n; }
 function coATier(t) { return coTier(t, 'anime'); }
 function coAWhy(s, t, rid) {
@@ -1206,8 +1211,9 @@ function coAniMonth(s, t, sales) {
   }
   // 광고 애니메이션·게임 영상 제작 의뢰 (대표가 영업을 하면 더 자주)
   const k = coATier(t);
-  if (!s.inbox.some(m => m.kind === 'co_aad') && U.chance((0.025 + k * 0.015) * (sales ? coSalesM(s, 1.5) : 1))) {
+  if (!s.inbox.some(m => m.kind === 'co_aad') && U.chance(coAdP(s, t, 'anime', sales))) {
     const g = U.chance(0.4), b = U.pick(BRANDS), fee = Math.round(CO_AAD[k] * U.fl(0.7, 1.3) / 1e6) * 1e6;
+    const o = U.chance(CO_ADP.sub) ? coAdSub(s) : null; if (o) sendMsg(s, 'co_aad', { from: o.cn, title: '애니메이션 하청 의뢰', months: 2, d: { what: `「${o.n}」 한 화`, fee, sub: 1 } }); else
     sendMsg(s, 'co_aad', { from: g ? '게임 회사' : b.n, title: g ? '게임 애니메이션 의뢰' : '광고 애니메이션 의뢰', months: 2, d: { what: g ? '게임 오프닝 애니메이션' : `${b.cat} 광고 애니메이션`, fee } });
   }
 }
@@ -1216,7 +1222,7 @@ INBOX.co_aad = {
   to: s => coAdTo(s, 'anime', '애니메이션 제작사'),
   text: (s, m) => coAdText(s, m, 'anime', '만드는'),
   ch: (s, m) => [
-    { t: '맡는다', ok: s => coOn(s) && !!coT(s).f.anime, h: coOn(s) && coT(s).f.anime ? '' : '애니메이션 제작사를 운영하고 있어야 한다', f: s => { const t = coT(s), cost = Math.round(m.d.fee * U.fl(0.55, 0.75) / 1e5) * 1e5; coIn(t, m.d.fee, '광고·게임 애니메이션 제작', 'anime'); coOut(t, cost, '광고·게임 애니메이션 제작비', 'anime'); coVRepF(t, 'anime', 0.3); return `「${t.name}」에서 ${m.from} ${josa(m.d.what, '을를')} 만들었다. 남은 돈 ${fmtWon(m.d.fee - cost)}.`; } },
+    { t: '맡는다', ok: s => coOn(s) && !!coT(s).f.anime, h: coOn(s) && coT(s).f.anime ? '' : '애니메이션 제작사를 운영하고 있어야 한다', f: s => { const t = coT(s), cost = Math.round(m.d.fee * U.fl(0.55, 0.75) / 1e5) * 1e5; const nm = m.d.sub ? '애니메이션 하청 제작' : '광고·게임 애니메이션 제작'; coIn(t, m.d.fee, nm, 'anime'); coOut(t, cost, nm + '비', 'anime'); coVRepF(t, 'anime', 0.3); return `「${t.name}」에서 ${m.from} ${josa(m.d.what, '을를')} 만들었다. 남은 돈 ${fmtWon(m.d.fee - cost)}.`; } },
     { t: '거절한다', no: 1, f: () => `${m.from}의 제작 의뢰를 거절했다.` },
   ],
 };

@@ -19,7 +19,7 @@
 // 새로 적는 값: g.lf · g.solo · g.lbType('band' · 'ssw' · 'idol') · g.f0(계약할 때 팬) · g.cb0(계약 전에 낸 곡 수 — g.cbCount에 들어 있다) · g.liveT · g.sigOK(v270: 대표 컨셉을 나이에 맞게 본 뒤 — 한 번만 고친다), t.lscoutT · t.lnightT · t.lfirst. 예전 세이브에는 없다 (없으면 기획사 그룹 그대로)
 
 // 소속 음악가 수(크기별) · 영입 제안 때 고르는 레이블 몫 · 계약 기간 · 영입 후보를 다시 보기까지
-const LB_ACT_CAP = [0, 3, 6, 12], LB_CUTS = [0.2, 0.3, 0.4], LB_TERM = 36, LB_SCOUT_CD = 3;
+const LB_ACT_CAP = [0, 3, 6, 12], LB_CUTS = [0.2, 0.25, 0.35] /* v496: 예전 20 · 30 · 40% */, LB_TERM = 36, LB_SCOUT_CD = 3;
 // 음악가 단독 공연: 팬 3천 명부터 · 1년에 한 번 · 비용은 팬 한 명에 250원(300만~2억 원)
 const LB_LIVE = { min: 3000, cd: 12, per: 250, lo: 300e4, hi: 2e8 };
 // 레이블 합동 공연: 1년에 한 번 · 크기별 기본 비용 · 표값 · 크기별로 잡을 수 있는 공연장 객석
@@ -224,7 +224,7 @@ function lbCeoPick(s, t, d, sm) {
 }
 // CEO가 매달 하는 일 (company.js ceoManage): 영입 후보 → 음악가 단독 공연 → 합동 공연. 한 달에 하나 (했으면 true)
 function lbCeoManage(s, t, C, can) {
-  if ((C.lx || 0) <= s.t && !lbScoutWhy(s, t) && can(0)) { C.lx = s.t + LB_SCOUT_CD; ceoOpen(s, 'co_lscout', { cut: C.dir === 'profit' ? 0.3 : 0.2 }); return true; }
+  if ((C.lx || 0) <= s.t && !lbScoutWhy(s, t) && can(0)) { C.lx = s.t + LB_SCOUT_CD; ceoOpen(s, 'co_lscout', { cut: C.dir === 'profit' ? LB_CUTS[1] : LB_CUTS[0] }); return true; }
   for (const g of lbActs(t)) if (!lbActLiveWhy(s, t, g) && can(lbActLiveCost(g))) { addRes(s, lbActLive(s, t, g, true)); return true; }
   if (!lbNightWhy(s, t) && can(LB_NIGHT.cost[coTier(t, 'label')]) && C.dir !== 'profit') { addRes(s, lbNight(s, t, true)); return true; }
   return false;

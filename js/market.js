@@ -1562,11 +1562,11 @@ function mktBVrYear(s, r, ag, y) {
 }
 // 개인 크리에이터: MCN에 들어가고 더 큰 MCN으로 옮긴다 (한국 — MCN 가입 문턱 min). 없으면 해마다 30%, 있으면 8%가 움직인다
 //   v353: 들어갈 수 있는 MCN 모두에서 크기 무게 (MKT_MCNW — 큰 곳을 더 자주)로 고른다 (예전엔 들어갈 수 있는 가장 큰 크기만 — 소형 · 중형 MCN에는 작은 채널만 남아 수입이 거의 없었다. 잼: 기획-v353.md). 옮기는 것은 더 큰 크기로만. 첫 어림 — 14-11에서 맞춤
-const MKT_MCNW = [0, 1, 1.6, 2.4];
+const MKT_MCNW = [0, 1, 1.6, 2.4], MKT_MCNJ = [0.6, 0.08]; // v496: 한 해에 가입할 확률 (예전 0.3) · 더 큰 곳으로 옮길 확률
 function mktBMcnMove(s, r, R) {
   if (mktBMk(r) !== 'kr' || typeof mcnAgencies !== 'function') return;
   const sb = r.sb || 0, cur = r.yc[4] && AG[r.yc[4]] ? AG[r.yc[4]] : null, C = mcnAgencies().filter(a => sb >= (a.min || 0) && (!cur || a.tier > cur.tier));
-  if (!C.length || R() >= (cur ? 0.08 * U.clamp(1 - 0.01 * ((r.plc && r.plc.tr) || 0), 0.7, 1.3) : 0.3)) return; // v397: 회사와의 사이
+  if (!C.length || R() >= (cur ? MKT_MCNJ[1] * U.clamp(1 - 0.01 * ((r.plc && r.plc.tr) || 0), 0.7, 1.3) : MKT_MCNJ[0])) return; // v397: 회사와의 사이
   //   v351: 운영 성향 (큰 채널 · 작은 채널) · 헤드헌터 설득력 · 평판으로 (worldco.js wcoAgW — 구독자 1만이면 인기 30 · 30만이면 50으로 본다)
   const W = C.map(a => MKT_MCNW[a.tier] * (typeof wcoAgW === 'function' ? wcoAgW(s, a, { pop: 30 + 20 * U.clamp((Math.log10(Math.max(1, sb)) - 4) / 1.5, 0, 1) }) : 1) * pvMcW(s.w.C && s.w.C['ag:' + a.id], sb)); // v397: 영입 방향
   let u = R() * W.reduce((p, x) => p + x, 0), i = 0;

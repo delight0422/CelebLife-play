@@ -2954,7 +2954,7 @@ function wCrAdd(s, r, mode, y, est, own) { // own: 자녀가 스스로 연 채�
   const R = mktBRnd(s, r.id, 'a' + y), y0 = est ? y - Math.floor(R() * 9) : y;
   r.yc = [mode, cat, ch, y0, 0]; persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); /* v458 */ if (!est && !own) relNews(s, 'deb', `📰 ${josa(r.n, '이가')} ${vt ? '버튜버' : '스트리머'} 채널 ${josa(`「${ch}」`, '을를')} 열었다.${kidDebTx(s, r.id)}`, { who: [r.id] }); // v448
   r.sb = est ? mktBSeedSb(s, r.id, mktBCrTg(s, r), y - y0) : Math.round(100 + R() * 900); if (!est) kidDebSb(s, r); // v470
-  mktBMcnMove(s, r, R);
+  for (let i = est ? Math.min(5, y - y0 + 1) : 1; i > 0 && !r.yc[4]; i--) mktBMcnMove(s, r, R); // v496: 이미 활동하던 채널은 지난 햇수만큼
   (s.w.yc = s.w.yc || []).push(r.id);
   return r;
 }

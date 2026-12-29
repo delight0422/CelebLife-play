@@ -48,7 +48,8 @@ const CO_OFFICE_F ={ music: 1, vidol: 1, mcn: 0.2, video: 0.45, anime: 0.45, lab
 const CO_TR_COST = [0, 110e4, 180e4, 260e4];
 const CO_SAL_M = 1.6;
 //   v353: 직원 월급 배율을 분야마다 — CO_SAL_M (1.6)은 v169 음악 기획사 밸런스 배율이라 배우 · CP · MCN은 0.65 (세계 회사와 내 MCN 같은 식. 편집자 · PD 식은 그대로). 첫 어림 — 14-11에서 맞춤
-const CO_SAL_F = { label: 1, mcn: 0.65, actor: 0.65, cp: 0.65, sf: 0.5 }; // v406: sf 서치펌 (기본급이 낮고 — 바닥 180만 — 성사되면 인센티브)
+//   v496 (14-11): 레이블 1 → 1.6 (음악 기획사와 같게 — 같은 업계의 같은 일이다). 회사 봇 (25세 10억 ~ 35세) 첫 성공 56.2% (32곳) → 43.8% (96곳) · 목표 36% — 나머지는 LB_CUTS로 (label.js)
+const CO_SAL_F = { label: 1.6, mcn: 0.65, actor: 0.65, cp: 0.65, sf: 0.5 }; // v406: sf 서치펌 (기본급이 낮고 — 바닥 180만 — 성사되면 인센티브)
 // 행사 · 광고 · 콘서트 수입 (v169): 팬이 적은 그룹은 팬 한 명당 덜 번다 (팬 10만 명이 되면 다 받는다). 1만 명이면 20%, 3만 명이면 43%, 5만 명이면 62%
 const CO_SIDE_FULL = 10e4, CO_SIDE_P = 0.7;
 function coSideM(g) { return Math.pow(Math.min(1, coGFans(g) / CO_SIDE_FULL), CO_SIDE_P); }
@@ -619,6 +620,12 @@ function coBldFull(s, t, f) { return !!coBldB(t, coBld(t, f)) && coTrSeat(s, t, 
 // v255: 밴드는 절반 → 30%. 밴드 앨범 · 음원 매출이 줄어든 만큼 같이 줄여, 보통 밴드가 연습생 · 제작 비용을 회수하는 데 걸리는 시간은 예전과 비슷하다 (주인공 밴드 BAND_PROD와 같은 뜻)
 const CO_PROD = [0, 1.1e8, 3.3e8, 6.6e8], CO_PROD_BAND = 0.3;
 const CO_CUT = 0.7, CO_TERM = 84;
+// v496 (14-11): 버츄얼 아이돌 기수의 회사 몫 [소형 · 중형 · 대형] — 세계의 버츄얼 기획사와 같게 (data.js AGENCIES의 cut). 예전에는 아이돌 그룹의 70%라 회사 봇 16곳의 첫 성공이 75%였다
+const CO_VCUT = [0, 0.4, 0.5, 0.5];
+// v496: 방송 운영비 — 방송하는 버츄얼 아이돌 한 명마다 한 달 [소형 · 중형 · 대형]. 모더레이터 · 클립 편집 · 방송 장비. 세계의 버츄얼 기획사도 같게 (worldco.js wcoFixed)
+const CO_VRUN = [0, 100e4, 150e4, 250e4];
+function coVRun(s, t) { if (!t || !t.f || !t.f.vidol) return 0; const n = t.groups.filter(g => g.kind === 'vt' && g.debuted).reduce((a, g) => a + coP(s, g.members).filter(x => !milOn(s, x.id, x)).length, 0); return n * CO_VRUN[coTier(t, 'vidol')]; }
+function coVCut(t) { return CO_VCUT[t && t.f && t.f.vidol ? coTier(t, 'vidol') : 1] || CO_VCUT[1]; }
 // 자본금이 모자라 빚을 낼 때 내 빚이 이만큼을 넘으면 더 빌려주는 곳이 없다
 const CO_DEBT_MAX = 5e8;
 // 대표 등급 7단계: 가장 잘된 그룹 팬(버츄얼 아이돌은 기수 구독자의 절반) · 가장 높은 분야 평판 · 운영 중인 분야 크기의 합(소형 1 · 중형 2 · 대형 3)
@@ -732,9 +739,9 @@ function coOffice(t) { return coFields(t).reduce((a, f) => a + coOfficeF(t, f), 
 // 매달 꼭 나가는 돈: f를 주면 그 회사 몫만 (사옥 임대료 · 방 유지비는 사옥 주인 회사가 낸다), 안 주면 그룹 전체
 function coFixed(s, t, f) {
   const on = x => !milOn(s, x.id, x); // v461: 휴직하면 월급도 연습생 비용도 나가지 않는다
-  if (!f) return coOffice(t) + coTrainees(s).filter(on).reduce((a, x) => a + coTrCost(t, x.co.f), 0) + coStaff(s).filter(on).reduce((a, x) => a + (x.co.sal || 0), 0) + coRoomUp(t) + coCeoSal(t) + shPay(s, t) + coFields(t).reduce((a, g) => a + coRsUp(t, g), 0);
+  if (!f) return coOffice(t) + coTrainees(s).filter(on).reduce((a, x) => a + coTrCost(t, x.co.f), 0) + coStaff(s).filter(on).reduce((a, x) => a + (x.co.sal || 0), 0) + coRoomUp(t) + coCeoSal(t) + shPay(s, t) + coVRun(s, t) /* v496 */ + coFields(t).reduce((a, g) => a + coRsUp(t, g), 0);
   f = coFk(t, f);
-  return coOfficeF(t, f) + coTrainees(s, null, f).filter(on).reduce((a, x) => a + coTrCost(t, f), 0) + coStaff(s, null, f).filter(on).reduce((a, x) => a + (x.co.sal || 0), 0) + (coBld(t, f) === f ? coRoomUpB(t, f) : 0) + coCeoSal(t, f) + (f === coMainF(t) ? shPay(s, t) : 0) /* v487: 대표 월급 */ + coRsUp(t, f);
+  return coOfficeF(t, f) + coTrainees(s, null, f).filter(on).reduce((a, x) => a + coTrCost(t, f), 0) + coStaff(s, null, f).filter(on).reduce((a, x) => a + (x.co.sal || 0), 0) + (coBld(t, f) === f ? coRoomUpB(t, f) : 0) + coCeoSal(t, f) + (f === coMainF(t) ? shPay(s, t) : 0) /* v487: 대표 월급 */ + (f === 'vidol' ? coVRun(s, t) : 0) /* v496 */ + coRsUp(t, f);
 }
 
 // v495: 그 크기가 되면 나갈 고정비 (사옥은 옮기지 않으니 임대료는 그대로 · 전문 CEO는 계약한 월급 그대로) — 연습생 한 명의 비용 · 플레이어의 대표 월급이 크기를 따라 오른다
@@ -2240,7 +2247,7 @@ E({
 function coMakeGroup(s, t, kind, name, ids, fandom) {
   const P = ids.map(id => s.people[id]); for (const x of P) tqClr(x.co); // v403
   const star = P.reduce((a, x) => a + x.tal.star, 0) / P.length;
-  const g = { id: 'g' + U.uid(), kind, name, fandom: fandom || U.pick(FANDOM_NAMES), members: ids.slice(), pos: kind === 'band' ? Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])) : kind === 'vt' ? {} : assignIdolPos(s, ids), sig: null, star: Math.round(U.clamp(star + U.normal(0, 6), 10, 98)), f: { kr: 0, jp: 0, us: 0 }, t0: s.t, months: 0, debuted: false, cut: CO_CUT, cEnd: CO_TERM, debt: P.reduce((a, x) => a + (x.co.cost || 0), 0), paid: 0, cbCount: 0, promo: 0, nextCb: kind === 'vt' ? 99 : 0, cbQ: false, mo: U.normal(0, 4), flops: 0, yearBest: 0, best: 0, peakF: 0, disc: [], aw: [] };
+  const g = { id: 'g' + U.uid(), kind, name, fandom: fandom || U.pick(FANDOM_NAMES), members: ids.slice(), pos: kind === 'band' ? Object.fromEntries(P.map(x => [x.id, partN(x.co.part)])) : kind === 'vt' ? {} : assignIdolPos(s, ids), sig: null, star: Math.round(U.clamp(star + U.normal(0, 6), 10, 98)), f: { kr: 0, jp: 0, us: 0 }, t0: s.t, months: 0, debuted: false, cut: kind === 'vt' ? coVCut(t) : CO_CUT, cEnd: CO_TERM, debt: P.reduce((a, x) => a + (x.co.cost || 0), 0), paid: 0, cbCount: 0, promo: 0, nextCb: kind === 'vt' ? 99 : 0, cbQ: false, mo: U.normal(0, 4), flops: 0, yearBest: 0, best: 0, peakF: 0, disc: [], aw: [] };
   if (kind === 'vt') { (t.gen = t.gen || {}).vidol = coNextGen(t); g.gen = t.gen.vidol; }
   // 데뷔조로 맞춘 합을 안고 시작한다. 데뷔조 멤버가 데뷔했으니 데뷔조는 푼다 (v131, v134부터 버츄얼 아이돌 기수도)
   { g.tw0 = Math.round(coSquadTw(t, kind, ids)); const q = coSquad(t, kind); if (q && ids.some(id => q.ids.includes(id))) t.squads = t.squads.filter(x => x !== q); }
@@ -3415,6 +3422,7 @@ E({
   cond: s => coOn(s),
   init(s, d) {
     const g = coGroup(s, d.gid); if (!g) { d.skip = true; return; } d.nc = Math.max(0.4, Math.round((g.cut - 0.15) * 100) / 100); d.bonus = Math.round(Math.max(1000e4, coGFans(g) * 120) * g.members.length / 1e6) * 1e6;
+    if (g.kind === 'vt') d.nc = Math.max(0.2, Math.round((g.cut - 0.1) * 100) / 100); // v496: 플레이어가 버츄얼 아이돌일 때의 재계약과 같게 (vidol.js)
     if (g.lf && typeof lbBonus === 'function') { d.nc = Math.max(0.1, Math.round((g.cut - 0.05) * 100) / 100); d.bonus = lbBonus(coGFans(g)); } // v261
     // v192: 아이돌 · 밴드는 멤버마다 따로 정한다 (30세가 넘으면 잘 안 남고, 그룹 안에서 실력이 낮을수록 남으려 한다. music.js idolStayP)
     if (g.lf && typeof lbStayP === 'function') d.P = Object.fromEntries(coP(s, g.members).map(x => [x.id, lbStayP(s, coT(s), g, x)]));
@@ -3796,7 +3804,7 @@ function coMcnP(s, t, x, cut) {
   const c = Math.log10(Math.max(1000, x.yt.subs));
   // v385: 설득 (v395: 본부장 — 없으면 대표)만큼 더 받아들인다 — 설득 30이면 +3%p · 50이면 +9%p · 70이면 +17%p · 90이면 +28%p (예전엔 헤드헌터의 스카우트 · 전달력)
   //   우리보다 큰 MCN에 있는 사람은 접촉이 어렵다: 크기 차이마다 −15%p × (1 − 설득 곡선) (사용자 '기획-직원개편')
-  return U.clamp(0.6 + (coTier(t, 'mcn') + t.f.mcn.rep / 50 - (c - 3)) * 0.25 - (cut - 0.2) * 2 - (x.yt.mcn ? 0.15 : 0) - 0.15 * coMcnHard(t, x) * (1 - coPers(s, 'mcn')) + 0.35 * coPers(s, 'mcn'), 0.03, 0.92);
+  return U.clamp(0.6 + (coTier(t, 'mcn') + t.f.mcn.rep / 50 - (c - 3)) * 0.25 - (cut - 0.2) * 2 - (x.yt.mcn ? 0.15 : 0) - 0.15 * coMcnHard(t, x) * (1 - coPers(s, 'mcn')) + 0.35 * coPers(s, 'mcn') - (EDX.on && edCoRoom(s) <= 0 ? CO_CRX.ac : 0) /* v496 */, 0.03, 0.92);
 }
 // 지금 있는 MCN이 우리보다 몇 단계 큰가 (소속이 없거나 우리만 하면 0)
 function coMcnHard(t, x) { const a = x.yt.mcn && AG[x.yt.mcn]; return a ? Math.max(0, (a.tier || 1) - coTier(t, 'mcn')) : 0; }
@@ -3969,7 +3977,7 @@ function coMcnYear(s, t) {
 }
 // 계약 만료: 크리에이터가 남을지 정한다 (회사 몫을 낮춰 붙잡을 수 있다)
 // v385: 설득이 좋으면 더 남는다 (v395: 본부장 — 없으면 대표) (설득 곡선 × 28%p — 예전엔 헤드헌터)
-function coMcnStay(s, t, x, cut) { const g = x.yt.subs / Math.max(1, x.co.subs0); return U.clamp(0.35 + U.clamp((g - 1) * 0.5, -0.3, 0.35) + coTier(t, 'mcn') * 0.08 + t.f.mcn.rep / 200 - (cut - 0.2) * 1.5 - Math.max(0, Math.log10(x.yt.subs) - 5.5) * 0.35 + 0.28 * coPers(s, 'mcn') + cpTrP(x.co), 0.05, 0.95); } // v397: 회사와의 사이 (방침 수정 요청)
+function coMcnStay(s, t, x, cut) { const g = x.yt.subs / Math.max(1, x.co.subs0); return U.clamp(0.35 + U.clamp((g - 1) * 0.5, -0.3, 0.35) + coTier(t, 'mcn') * 0.08 + t.f.mcn.rep / 200 - (cut - 0.2) * 1.5 - Math.max(0, Math.log10(x.yt.subs) - 5.5) * 0.35 + 0.28 * coPers(s, 'mcn') + cpTrP(x.co) - (EDX.on && !(x.co && x.co.ed) ? CO_CRX.st : 0) /* v496 */, 0.05, 0.95); } // v397: 회사와의 사이 (방침 수정 요청)
 function coMcnRelease(s, t, x, to) { t.crs = t.crs.filter(id => id !== x.id); x.co = null; coMcnMove(s, x, to); }
 E({
   id: 'co_mrenew', cat: 'MCN', title: (s, d) => `${mcnCrName(s.people[d.id] || { yt: { ch: '' } })} 계약 만료`, tag: 'career',
@@ -4110,6 +4118,7 @@ const CO_SD = [
   ['맡은 그룹 · 작품', '마케팅 팀은 그룹 · 기수 · 레이블 아티스트 · 만드는 작품을, 공연 기획 팀은 레이블 아티스트를 나눠 맡는다. 맡은 팀의 실력이 그 그룹 · 작품에만 들어간다. 새로 들인 사무실에 사람이 앉으면 다음 달 초에 일이 많은 팀에서 최근 것부터 넘겨받고, 새로 생긴 그룹 · 작품은 한 사람 몫이 가장 적은 팀이 맡는다. 그 뒤로는 팀 사무실 방 창에서 직접 바꾼다. 사무실이 비면 다른 팀이 대신 봐 주다가 사람이 오면 돌려준다. 회사 평판 · 레이블 합동 공연 · MCN 행사처럼 회사 전체에 걸린 일은 팀들의 평균으로 셈한다'],
   ['팀장', '팀마다 한 명. 직접 고를 수 있고, 고르지 않으면 그때 그 일을 가장 잘하는 사람이 맡는다 (더 잘하는 사람이 새로 와도 바뀌지 않고, 팀장이 떠나면 다시 정한다). 마케팅 · 공연 기획 팀은 팀장 실력이 80%, 팀원은 한 명마다 10%씩 들어간다 (혼자여도 80% · 합쳐 100까지). A&R 팀장은 올라온 곡을 거르고 (팀장 혼자의 귀 · 회의실), 창고 밖 곡도 심사한다 (A&R 팀이 둘 이상이면 귀가 가장 좋은 팀장). 트레이닝 팀장은 효과가 더 있지 않다'],
   ['스태프 추천', `트레이너를 뽑으려 하면 그달 분야마다 우리 회사에 오고 싶어 하는 사람 (일이 없고 실력이 회사 크기에 맞는 업계 사람) 전부를 캐스팅 디렉터 (내가 더 잘 보면 내 눈)가 보고, 잘한다고 본 사람부터 소형 ${CO_TR_POOL[1]}명 · 중형 ${CO_TR_POOL[2]}명 · 대형 ${CO_TR_POOL[3]}명을 골라 명단에 올린다. 눈이 나쁘면 덜 좋은 사람을 올리기도 한다. 명단은 그달 안에는 같다. 공고를 내면 명단의 사람들이 지원한다. 추천은 트레이너가 없는 분야 → 업무 과중인 분야 → 명단이 가장 좋은 분야 차례다`],
+  ['방송 운영비', '버츄얼 기획사는 방송하는 멤버 한 명마다 달마다 방송 운영비를 낸다. 채팅 관리자 · 클립 편집 · 방송 장비에 드는 돈으로, 회사가 클수록 한 명에게 더 많이 쓴다. 복무 중인 멤버는 세지 않는다. 업계의 버츄얼 기획사도 똑같이 낸다'],
   ['업무 과중', `팀원 한 사람 몫 (팀이 맡은 일 ÷ 팀원 수, 올림)이 기준을 넘으면 팀 전체 실력이 20% 깎이고, 넘은 개수마다 10%씩 더 깎인다 (0까지). 마케팅 팀은 한 사람에 둘까지 (그룹 · 기수 · 레이블 아티스트 · 만드는 작품 — 프로젝트 그룹 · MCN 크리에이터는 세지 않는다), 공연 기획 팀은 한 사람에 공연 셋까지 (레이블 아티스트 · 레이블에 있는 내 밴드). 트레이너는 같은 분야를 배우는 사람 (연습생 · 그룹 멤버 · 데뷔한 기수 멤버)을 그 분야 트레이너 수로 나눈 한 사람 몫이 ${CO_TR_OV.n}명을 넘으면 가르치는 효과가 ${Math.round(CO_TR_OV.a * 100)}% 깎이고, 한 명 늘 때마다 ${Math.round(CO_TR_OV.d * 100)}%씩 더 깎인다 (${CO_TR_OV.n + 1 + Math.round((1 - CO_TR_OV.a) / CO_TR_OV.d)}명이면 0 — 혼자 연습하는 몫은 그대로). 가르치는 건 그 분야에서 가장 잘 가르치는 트레이너다. 대표가 직접 가르치면 몇 명이든 ${Math.round((1 - CO_TR_OV.ceo) * 100)}% 깎인다. 캐스팅 디렉터는 공개 오디션 1차에서 한 사람이 ${CO_CAST.cap}명까지 보고, 넘은 한 명마다 그 사람의 눈이 ${Math.round(CO_CAST.ov * 100)}%씩 흐려진다 (${Math.round(CO_CAST.floor * 100)}%까지 — 디렉터를 더 뽑으면 풀린다. CEO가 맡은 회사는 1차가 넘치면 한 명 더 뽑는다). 교내 연합 오디션에 한 사람이 두 곳 이상을 맡아도 업무 과중이다. 세계 회사와 내가 스태프로 일하는 회사는 업무 과중이 생기지 않게 운영한다`],
   ['A&R 팀', '컴백 때만 모으지 않고 매달 한 번 외부 곡을 듣는다. 팀장을 뺀 팀원 한 사람마다 10곡을 듣고 5곡을 올리고, 팀장이 올라온 곡의 절반 (반올림)을 남긴다. 팀장 혼자면 10곡을 듣고 1곡을 남긴다 (A&R 1 · 2 · 3 · 4 · 5 · 6명이면 한 달 1 · 3 · 5 · 8 · 10 · 13곡). 새로 뽑은 사람은 다음 달부터 일한다. 팀이 둘 이상이면 팀마다 따로 듣고 남겨서 회사의 곡 창고에 함께 넣는다. 곡을 볼 때 (회의 표의 완성도 등)는 귀가 가장 좋은 사람 100%에 나머지가 5%씩 더한다'],
   ['앨범 규모', '앨범은 곡 선정 회의에서 디지털 싱글 (1곡) · 싱글 (3곡) · 미니 (5곡) · 정규 (7곡) 가운데 고른다 (후보 곡 수까지). 제작비는 싱글의 0.4 · 1 · 1.8 · 3배다. 곡을 고른 뒤 편곡 · 작사, 연습, 녹음을 거쳐 기획부터 디지털 싱글 3달 · 싱글 5달 · 미니 6달 · 정규 7달 만에 나온다 (기획 0 · 1 · 1 · 1달, 편곡 1 · 1 · 2 · 2달, 연습 1 · 2 · 2 · 2달, 녹음 1 · 1 · 1 · 2달). 활동은 1 · 2 · 2 · 3달이고, 다음 기획은 활동 중에 시작한다 (발매부터 1 · 1~3 · 2~4 · 4~7달 뒤). 디지털 싱글은 실물 음반이 없다. 규모가 클수록 하이리스크 하이리턴이다'],
@@ -4128,7 +4137,8 @@ const CO_SD = [
   ['앉는 방', `연습생 · 트레이너는 연습실 · 특기 연습실 · 방송 · 게임 스튜디오, 사내 프로듀서는 녹음/작업실, 편집자는 편집실, 다른 스태프는 자기 팀 사무실에 앉는다. 방이 없으면 로비에 임시로 앉는다 (캐스팅 디렉터와 첫 마케터는 로비가 꽉 차도 앉는다). 자리가 없는 동안은 자기 방의 효과를 받지 못한다`],
   ['방 크기', `1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명 (로비는 ${CO_LOBBY_CAP}명). 그룹 대기실은 한 그룹만 쓴다`],
   ['방 효과', `로비 — 오디션 지원자 ${CO_LOBBY_AUD}명 더 · 대표실 — 대표 일 효과 ${CO_CEO_RM}배 · 녹음/작업실 — 사내 프로듀서가 쓴 곡 완성도 +${CO_WORK_Q} (그 방에 앉지 않아도) · 편집실 — 편집자 몫 ${CO_EDIT_RM}배 · 방송 · 게임 스튜디오 — 버라이어티 · 게임 연습 ${CO_STUDIO_M}배 (사옥에 있기만 하면 1.4배) · 그룹 대기실 — 논란 · 구독자 이탈 ${Math.round((1 - CO_WAIT_M) * 100)}% 줄고 재계약 때 남을 가능성 +${Math.round(CO_WAIT_STAY * 100)}%p · 특기 연습실 — 그 특기 연습 효과 (등급마다 더) · 회의실 — 2명 이상인 마케팅 · A&R · 기획 · 공연 기획 팀 효과 ${CO_MEET_M}배`],
-  ['크리에이터', 'MCN 크리에이터는 회사에 나와 일하지 않아 사옥 자리를 쓰지 않고, 수 한도도 없다. 편집자 한 명이 크리에이터 다섯 명까지 맡는다'],
+  ['크리에이터', 'MCN 크리에이터는 회사에 나와 일하지 않아 사옥 자리를 쓰지 않고, 수 한도도 없다. 편집자 한 명이 두 명까지 맡고, 맡은 편집자가 없는 크리에이터는 스스로 편집한다. 편집 지원을 받지 못하는 크리에이터는 재계약을 덜 하고, 남는 편집자가 없는 MCN에는 덜 들어온다. 큰 채널일수록 편집으로 더 버는 돈이 커서 편집자 월급을 메운다'],
+  ['제작 의뢰', '영상 제작사에는 광고 · 뮤직비디오, 애니메이션 제작사에는 광고 · 게임 영상과 다른 제작사의 하청이 들어온다. 평판이 좋을수록 갈수록 자주 온다. 대표가 영업을 뛰면 더 온다'],
   ['방 등급', `특기 연습실은 ${CO_RLV_N[1]} · ${CO_RLV_N[2]} · ${CO_RLV_N[3]} (연습 ×${CO_EQ.mult[1]} · ×${CO_EQ.mult[2]} · ×${CO_EQ.mult[3]}, 연기 · 예능 연습실은 ×${CO_EQ.multS[1]} · ×${CO_EQ.multS[2]} · ×${CO_EQ.multS[3]}). 처음부터 ${CO_RLV_N[2]} · ${CO_RLV_N[3]}으로 들일 수도 있고, 값은 낮은 등급으로 들여 올린 것과 같다`], // v367
   ['허물기 · 이사', `방을 허물면 들인 값의 ${Math.round(CO_RAZE_BACK * 100)}%를 돌려받는다 (회사를 맡을 때 원래 있던 방은 들인 값이 없다). 사옥을 옮기면 방은 같은 자리에 그대로 옮긴다`],
   ['사옥 보증금', '사옥을 옮길 때나 맡았던 회사에서 물러날 때 그 회사가 돌려받는다. 내고 돌려받는 보증금은 영업 손익 · 법인세에 넣지 않는다'], // v367
@@ -4586,6 +4596,7 @@ function coMonth0(s, t) {
   if (EP[1]) for (const x of coStaff(s)) coOut(t, EP[1], '스태프 교육', coStaffF(t, x));
   for (const b of coBlds(t)) coOut(t, coRoomUpB(t, b), '방 유지비', b);
   for (const f of coFields(t)) if (coRsUp(t, f)) coOut(t, coRsUp(t, f), '연구 운영비', f); // v478
+  { const v = coVRun(s, t); if (v) coOut(t, v, '방송 운영비', 'vidol'); } // v496
   coCeoMonth(s, t);
   if (t.hire) hireMonth(s, t); else shPayMonth(s, t); // v487: 대표 월급
   coRsBegin(s, t); // v478: 이달 연구하는 사람을 정한다 (cors.js)
@@ -5563,9 +5574,19 @@ function coVAutoGens(t) { return t.groups.filter(g => g.kind === 'vt' && g.debut
 const CO_AUTO_KF = { mcoll: 'mcn', mgoods: 'mcn', mevent: 'mcn', edit: 'mcn', proj: 'music' };
 // 편집자가 모자란가: v405 크리에이터 두 명마다 한 명 · '빠른 영상 업로드'는 한 명씩 (edteam.js — EDX.on 0이면 다섯 명마다)
 // v366: CEO가 더 데려올 크리에이터 수 (크리에이터 ≤ 편집자 × 5 — 편집자가 없거나 꽉 차면 먼저 편집자를 뽑는다: ceoEdWant)
-function coCeoCrRoom(s, t) { if (EDX.on) return edCoRoom(s); return coStaff(s, 'edit', 'mcn').length * CO_ED_PER - coCrs(s).length; }
+// v496: 편집자가 맡을 수 있는 채널 수를 넘어도 데려온다 — 넘친 채널은 스스로 편집하고 (맡은 편집자는 한도까지만 — 과중이 아니다), 편집자는 제 월급을 벌어 줄 때 뽑는다
+//   편집 지원이 없으면 크리에이터가 덜 온다 (ac — 남는 편집자 자리가 없을 때) · 재계약을 덜 한다 (st — 맡은 편집자가 없는 채널)
+const CO_CRX = { room: 6, pay: 1, ac: 0.1, st: 0.2 };
+function coCeoCrRoom(s, t) { if (EDX.on) return CO_CRX.room; return coStaff(s, 'edit', 'mcn').length * CO_ED_PER - coCrs(s).length; }
+// 편집자 한 명이 더 벌어 줄 달마다의 회사 몫: 아직 편집자가 없는 채널 가운데 큰 순서로 EDX.n개가 편집으로 더 자라는 만큼 (광고 · 후원 몫 + 광고 영업 수수료)
+//   빠른 영상 업로드 채널이 기다리면 새 편집자는 그 채널 하나만 맡는다 (edteam.js edPlan) · 복무 중인 채널은 세지 않는다
+function coEdWorth(s, t, lvl) {
+  const g = Math.pow(10, edPart(lvl, null, 1, coEditRm(t)) / 24) - 1;
+  const Q = edCoRows(s).filter(q => !q.e && s.people[q.x.id] && !milOn(s, q.x.id, s.people[q.x.id])), GR = Q.filter(q => q.x.gr);
+  return (GR.length ? GR : Q).map(q => s.people[q.x.id]).filter(x => x && x.yt && x.co).map(x => Math.max(x.yt.subs, x.yt.tg || 0) * g * ((x.yt.mode === 'vt' ? VT_INC : 4 * YT_INC) * x.co.cut + CO_MADS)).sort((a, b) => b - a).slice(0, GR.length ? 1 : EDX.n).reduce((a, b) => a + b, 0);
+}
 //   CEO가 편집자를 더 뽑을 때: 모자라거나 · 하나도 없거나 · 크리에이터가 꽉 차 더 데려올 수 없을 때 (조언자 확인 — 편집자 × 5에서 영영 멈추지 않게)
-function ceoEdWant(s, t) { return coEdNeed(s, t) > 0 || !coStaff(s, 'edit', 'mcn').length || coCeoCrRoom(s, t) <= 0; }
+function ceoEdWant(s, t) { if (EDX.on) { const L = coStaff(s, 'edit', 'mcn'), v = L.length ? L.reduce((a, x) => a + lv(x, 'edit'), 0) / L.length : 45 + 5 * coTier(t, 'mcn'); return coEdNeed(s, t) > 0 && coEdWorth(s, t, v) >= coStaffSal('edit', 'mcn', v) * CO_CRX.pay; } return coEdNeed(s, t) > 0 || !coStaff(s, 'edit', 'mcn').length || coCeoCrRoom(s, t) <= 0; }
 // v366: 등급별 편집자 수 상한은 없앴다 — 크리에이터 5명에 한 명 (CO_ED_PER)
 function coEdNeed(s, t) { if (EDX.on) return edCoNeed(s); return Math.ceil(coCrs(s).length / CO_ED_PER) - coStaff(s, 'edit', 'mcn').length; }
 function coAutoXN(A, f) { return Object.keys(CO_AUTO_KF).filter(k => A.on[k] && (f ? CO_AUTO_KF[k] === f : true)).length + (f && A.on['bld_' + f] ? 1 : 0); } // v241: 자동 증축 스위치는 사옥 주인 회사 것
@@ -6087,7 +6108,7 @@ function ceoChoose(s, t, f, C) {
   if (id === 'co_lscout' && typeof lbCeoPick === 'function') { ceoSubmit(s, lbCeoPick(s, t, d, sm)); return; } // v261
   if (id === 'co_mscout') {
     //   v366: 크리에이터 수 한도 대신 편집자가 모자라지 않게 — 편집자 한 명이 맡는 5명까지 (사용자 2026-12-17 답 2 '편집자 과부하만 안 걸리는 선에서')
-    const room = Math.min(3, coCeoCrRoom(s, t)), vals = {}, L = (d.ids || []).map(i => s.people[i]).filter(Boolean);
+    const room = EDX.on ? CO_CRX.room : Math.min(3, coCeoCrRoom(s, t)), vals = {}, L = (d.ids || []).map(i => s.people[i]).filter(Boolean);
     //   v359: 성향 무게 (세계 회사가 업계 인물을 데려가는 무게 worldco.js wcoAgW — 인기 30 이하 lo · 50 이상 hi · 사이는 섞어서. 구독자 → 인기는 market.js MCN 영입과 같은 눈금)
     const hw = x => ceoHiW(s, C, U.clamp((Math.log10(Math.max(1, x.yt.subs)) - 4) / 1.5, 0, 1)), sc = x => coMcnP(s, t, x, coMcnCut(t, x, d.cut)) * Math.log10(x.yt.subs) * hw(x);
     (sm ? L.sort((a, b) => sc(b) - sc(a)) : ceoWShuffle(L, hw)).slice(0, Math.max(0, room)).forEach(x => vals[x.id] = true);

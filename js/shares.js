@@ -116,9 +116,9 @@ E({
 });
 
 // ───── v488: 대표가 내 회사 소속으로 활동한 돈 ─────
-// 그 회사의 다른 아티스트와 같은 비율: 기획사 · 버츄얼 기획사는 회사 몫 CO_CUT, MCN은 처음 영입할 때의 회사 몫, 레이블은 LB_CUT_MY.
+// 그 회사의 다른 아티스트와 같은 비율: 기획사는 회사 몫 CO_CUT, 버츄얼 기획사는 coVCut (v496), MCN은 처음 영입할 때의 회사 몫, 레이블은 LB_CUT_MY.
 //   내 레이블 소속 밴드는 돈이 들어오기 전에 레이블 몫을 이미 뗐다 (music.js lbIn) — 나머지가 모두 내 몫
-function ownCut(f, j) { return f === 'label' ? (j === 'band' ? 0 : LB_CUT_MY) : f === 'mcn' ? CO_MCN_CUTS[1] : CO_CUT; }
+function ownCut(f, j) { return f === 'label' ? (j === 'band' ? 0 : LB_CUT_MY) : f === 'mcn' ? CO_MCN_CUTS[1] : f === 'vidol' ? coVCut(S && S.tracks && S.tracks.agency) : CO_CUT; }
 //   음반 제작비는 다른 아티스트처럼 (company.js coSettle — g.debt) 내 몫에서 먼저 갚는다. 공연 · 편집자 비용은 회사가 낸다
 const OWN_REC = ['밴드 새 곡 제작비', '신곡 제작비', '기획 · 데모곡', '곡 구입비'];
 function ownOwe(t, j, v, label) { if (v > 0 && OWN_REC.includes(label)) { const O = t.owe = t.owe || {}; O[j] = (O[j] || 0) + v; } }
