@@ -116,11 +116,12 @@ function soTcOff(s) { const t = s.edu && s.edu.tc; if (t) { delete t.jb; delete 
 function schGrowY(s, y) {
   if (Object.values(s.w.S).some(sc => sc.oc)) { const H = {}; schEach(s, r => { if (r.hs[2] > y - 3 && r.st !== 2) H[r.hs[0] + '.' + r.hs[1]] = 1; }); for (const sc of Object.values(s.w.S)) if (sc.oc) schDpEnd(s, sc, H); } // 막 들어오는 학생까지
   for (const sc of Object.values(s.w.S)) {
-    if (!sc.op || !sc.mo || !sc.rm || y < sc.op || y > Math.max(sc.op + 2, (sc.oy || 0) + 3)) continue; // oy: 마지막으로 학과를 연 해 — 그 학과의 세 학년이 찰 때까지
-    const g = schGrN(sc, y), B = []; for (let i = tcClsN(sc) - schRmN(sc, 'cr'); i > 0; i--) B.push('cr'); const N = soRmN(schDpL(sc), x => g * schNcD(sc, x)); for (const k in N) if (k !== 'ah') for (let i = N[k] - schRmN(sc, k); i > 0; i--) B.push(k);
-    let w = B.reduce((a, k) => a + SCH_RM[k].c, 0); const of = sc.rm.find(e => e[0] === 'of'), tn = schTnA(sc); let up = 0; while (of && tn > SCH_RMC.of[of[1]] && of[1] < 3) { w += SCH_RM.of.u[of[1] - 1]; of[1]++; up = 1; } if (!w) continue;
+    if (!sc.op || !sc.mo || !sc.rm || y < sc.op || sc.cls /* v437: 문을 닫는 학교 */) continue; const late = y > Math.max(sc.op + 2, (sc.oy || 0) + 3); // oy: 마지막으로 학과를 연 해 — 그 학과의 세 학년이 찰 때까지
+    if (late && tcClsN(sc) <= schRmN(sc, 'cr')) continue; // v493: 그 뒤에는 늘어난 반의 일반 교실만
+    const g = schGrN(sc, y), B = []; for (let i = tcClsN(sc) - schRmN(sc, 'cr'); i > 0; i--) B.push('cr'); const N = late ? {} : soRmN(schDpL(sc), x => g * schNcD(sc, x)); for (const k in N) if (k !== 'ah') for (let i = N[k] - schRmN(sc, k); i > 0; i--) B.push(k);
+    let w = B.reduce((a, k) => a + SCH_RM[k].c, 0); const of = sc.rm.find(e => e[0] === 'of'), tn = schTnA(sc); let up = 0; while (!late && of && tn > SCH_RMC.of[of[1]] && of[1] < 3) { w += SCH_RM.of.u[of[1] - 1]; of[1]++; up = 1; } if (!w) continue;
     for (const k of B) sc.rm.push([k, 1]); const l = Math.max(0, sc.mo[0] - (sc.mo[2] || 0) * 0.3); if (w > l) evPut(sc, w - l); evPay(sc, w); if (sc.go) sc.go.m -= w; schRmNew(s);
-    const T = {}; for (const k of B) T[k] = (T[k] || 0) + 1; schOpNews(s, sc, `${g}학년까지 쓸 ${Object.keys(T).map(k => `${SCH_RM[k].n} ${T[k]}실`).concat(up ? '더 넓은 교무실' : []).join(' · ')}을 지었다 (${spWon(w)}).`.replace(/교무실을/, '교무실을'));
+    const T = {}; for (const k of B) T[k] = (T[k] || 0) + 1; schOpNews(s, sc, `${late ? '늘어난 반이' : g + '학년까지'} 쓸 ${Object.keys(T).map(k => `${SCH_RM[k].n} ${T[k]}실`).concat(up ? '더 넓은 교무실' : []).join(' · ')}을 지었다 (${spWon(w)}).`.replace(/교무실을/, '교무실을'));
   }
 }
 function schDpEnd(s, sc, H) { // H: 학생이 있는 '학교.학과'

@@ -433,7 +433,7 @@ function npcMemIn(s, n, r) {
   const x = wFromTp(s, r);
   if (typeof schDebut === 'function') schDebut(s, r);
   s.tp.L = s.tp.L.filter(q => q !== r);
-  x.j = n.f; x.tm = n.id; x.ys = calY(s);
+  x.j = n.f; x.tm = n.id; x.ys = calY(s); x.ygm = wSgAt(s);
   n.pi.push(x.id); (n.mb = n.mb || []).push(x.n);
   relNews(s, 'deb', `📰 ${josa(x.n, '이가')} 밴드 「${n.n}」의 새 ${josa(npcPartNm(x.pt), '으로')} 데뷔했다.`, { who: [x.id], ln: [[n.n, 'n', n.id]] });
 }
@@ -857,13 +857,13 @@ const TP = {
   tt: [55, 18, 1.5], trj: [0, 1, 1, 2],
   // deb: 데뷔할 수 있는 나이 · 회사에 들어간 지 몇 달 (아이돌 연습생만) · bag: 밴드가 데뷔할 때 기획사와 계약하고 나올 확률
   //   bag 0.75 — v284까지 업계 밴드가 소속사가 있던 몫(넷에 셋)과 같게 (0.4로 두면 소속사가 있는 업계 밴드가 69% → 53%로 줄어 차트 상대가 약해진다)
-  deb: { idol: [15, 6], band: [17, 0] }, bag: 0.75,
+  deb: { idol: [15, 6], band: [17, 0], solo: 30 }, bag: 0.75,
   // dz (v286~v295 — 없앴다): 데뷔하는 멤버 수준을 예전 신인 실력 분포(평균 48 · 표준편차 14 · 20~96)에 얹던 눈금. v296부터 업계 신인의 실력 · 스타성은 멤버의 실제 값으로 내 쪽과 같은 식 (tpPow · tpStar)
   //   사용자: (실제 값으로 세면 업계 신인 실력이 아이돌 그룹 49 → 66 · 솔로 49 → 58로 세지고 밴드는 46 → 19가 된다고 여쭙자) "실제 값 + 밴드 연습 보강" — 업계가 세진 만큼은 14-11에서 맞춘다
   // bp: 밴드 지망생 연습 보강 [나이, 배수] — 회사 밖 밴드 지망생은 그 나이부터 합주 · 공연으로 자기 파트와 보컬을 배수만큼 더 연습한다 (tpMonth · tpGrowY · 예전 저장은 tpPracUp)
   //   밴드 지망생은 학교에 다니며 혼자 연습해서 데뷔할 때 파트 실력이 17쯤이었다 (v295 — 업계 밴드가 실제 값으로 19). 데뷔할 때 파트 45~50쯤이 되게 봇으로 맞췄다
   //   봇 (업계만 네 세계 × 30년, 데뷔한 밴드의 파트 평균): 배수 4 → 32 · 5 → 36 · 6 → 39 · 8 → 43 · 10 → 46 · 11 → 48 · 12 → 49 · 14 → 51. 11이면 47.6 (열에 한 밴드 41 아래 · 54 위), 업계 밴드 실력 50
-  //   한 달 연습량은 아이 기본(tpBase — 0.55쯤)의 11배라 기획사 연습생(3.5 × 트레이너 · 연습실 — 열 남짓)의 절반쯤
+  //   한 달 연습량은 아이 기본(tpBase — 0.55쯤)의 11배라 기획사 연습생(v493: 2.6 × 트레이너 · 연습실 — 여섯 남짓)과 비슷하다
   bp: [15, 11],
   // ── v297: 동기 · 멤버도 풀의 실제 값으로 (14-2) ──
   // vp: 버츄얼 지망생 연습 보강 [나이, 배수] — 회사 밖 버츄얼 지망생은 그 나이부터 방송 연습으로 자기 특기를 모두 배수만큼 더 연습한다 (bp와 같게 — 예전 저장은 tpPracUp)
@@ -1816,14 +1816,14 @@ function tpAgCatch(s, TR, cur) {
   }
 }
 // 기획사 연습생의 한 달 — 내 회사 연습생과 같은 식 (company.js coTrainMonth · coTrainM · coTeachLv). T: 그 회사 트레이너 { 분야: 기록 }
-//   그 분야 트레이너가 있으면 없던 특기도 달마다 35%로 배우기 시작한다. 연습량은 3.5(아이돌 연습생의 예능은 1) × (1 + 가르치는 실력/30)
+//   그 분야 트레이너가 있으면 없던 특기도 달마다 35%로 배우기 시작한다. 연습량은 음악 연습생이 CO_GT.b × coGrT(가르치는 실력) (v493 — company.js), 버츄얼은 3.5 × (1 + 가르치는 실력/30), 예능은 1
 //   연습실: 그 회사 장비 단계(AGENCIES eq — 내가 그 회사 연습생일 때 쓰는 단계)의 특기 연습실이 다 있다고 본다. 연습생은 가장 잘하는 특기의 방에 있어
-//   그 방의 특기는 등급 배율(CO_EQ)을 다 받고 그 방 트레이너가 조금 더 잘 가르친다(CO_TR_NEAR). 다른 특기는 배율의 절반 (1 + (배율 − 1)/2)
+//   그 방의 특기는 등급 배율(coRMul — v493: 음악 방과 연기 · 예능 방이 다르다)을 다 받고 그 방 트레이너가 조금 더 잘 가르친다(CO_TR_NEAR). 다른 특기는 배율의 절반 (1 + (배율 − 1)/2)
 // v298: ne — 가르치는 법은 배우지 않는다 (업계에서 활동하는 가수 — wSingY)
 // v302: 기획사 연습생이 회사에서 배우는 특기 (아이돌 — 트레이너 분야 TP.trk, 밴드 — 파트 · 보컬 · 작곡, 버츄얼 — 방송 특기). 학교 수업 시간(school.js schLesson)은 이것 밖의 학과 특기
 function tpAgKs(r) { return r.k === 'idol' ? TP.trk : r.k === 'band' ? tpBandK(r) : r.k === 'act' ? TP.sk.act : TP.sk.vt; }
 function tpAgGrow(s, r, p, T, ne) {
-  const a = AG[r.ag], m = CO_EQ.mult[a && a.eq || 1] || 1, half = 1 + (m - 1) / 2, ks = tpAgKs(r), gw = tcGw(s, r); // v412: gw
+  const a = AG[r.ag], mu = r.k === 'idol' || r.k === 'band' /* v493 */, ks = tpAgKs(r), gw = tcGw(s, r); // v412: gw
   for (const k of ks) if (k && !r.sk[k] && T[k] && U.chance(0.35)) r.sk[k] = [1, Math.max(1, rollPot(p, k))]; else if (k && r.sk[k] && r.sk[k][2]) r.sk[k].length = 2; // v426: 이제 회사에서 배운다
   const cu = r.cu && r.ag ? r.cu : null, K = cu ? ks.filter(k => k && r.sk[k]).length : 0; // v402
   let best = null;
@@ -1833,7 +1833,7 @@ function tpAgGrow(s, r, p, T, ne) {
     const v = k && r.sk[k], cn = cu ? cuAmt(cu, K, k) : 1;
     if (!v || !cn) continue;
     const rm = coRoomOf0(k), near = !!(rm && seat && rm.id === seat.id), tl = cu ? cuWTl(s, a, r.ta && r.ta[k], k) * (near ? CO_TR_NEAR : 1) : T[k] ? tpTeach(T[k], k) * (near ? CO_TR_NEAR : 1) * tpTrOvM(s, a, k) : 0; // v388: 업무 과중
-    const gb = (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : 3.5) * gw * (1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), gm = rm ? (near ? m : half) : 1;
+    const m = rm ? coRMul(rm.id, a && a.eq || 1) : 1, half = 1 + (m - 1) / 2, gb = (r.k === 'act' ? AC.tr : k === 'variety' && r.k !== 'vt' ? 1 : mu ? CO_GT.b : 3.5) * gw * (mu ? coGrT(tl) : 1 + tl / 30) * (cu ? cn * cuWF(s, { q: r, id: r.id, tr: r.tr }, k) : 1), gm = rm ? (near ? m : half) : 1;
     wGrow(s, v, k, gb, gm, p); if (k === 'variety' && tl > 0) persW(s, r, gb, gm, p, 1, 1); // v458: 예능 수업
   }
   // v296: 트레이너감(tpTt)은 tt[1]살부터 트레이너 곁에서 가르치는 법(교육)도 배운다 (한 달 연습량 tt[2] — 연습생 일 곁다리)
@@ -1848,7 +1848,7 @@ const TP_DEB = { idolg: 1, solo: 1, band: 1 };
 function tpLv(r, ks) { const V = ks.filter(k => r.sk && r.sk[k]).map(k => r.sk[k][0]).sort((p, q) => q - p).slice(0, 2); return V.reduce((p, q) => p + q, 0) / Math.max(1, V.length); }
 // v296: 신인 실력 · 스타성 — 멤버의 실제 값으로 내 쪽과 같은 식 (예전에는 멤버 수준의 평균을 예전 신인 분포에 얹었다 — TP.dz)
 //   아이돌 그룹: 내 회사 그룹과 같은 식 (company.js coPower — 메인보컬 · 메인래퍼 · 비주얼은 music.js assignIdolPos 차례로, 데뷔조로 맞춘 합은 없음)
-//   솔로 가수(기획사 연습생 — 보컬이 가장 잘하는 특기): 내가 보컬형 솔로일 때와 같은 식 (music.js soloScore — 보컬 · 춤 조금 · 외모)
+//   솔로 가수(기획사 연습생 — 보컬이 TP.deb.solo부터이고 다른 특기가 보컬 + 8 안쪽, v493): 내가 보컬형 솔로일 때와 같은 식 (music.js soloScore — 보컬 · 춤 조금 · 외모)
 //   밴드 · 싱어송라이터: 내 회사 밴드와 같은 식 (coPower — 자기 파트 평균 0.7 · 가장 잘하는 보컬 0.3 · 가장 좋은 외모). 싱어송라이터는 혼자 하는 밴드로 본다
 //   스타성: 내 회사 그룹과 같은 식 (company.js coMakeGroup — 멤버 스타성 평균 ± 6, 10~98)
 function tpQ(s, r) { const sk = {}; for (const k in r.sk) sk[k] = { lv: r.sk[k][0] }; return { sk, tal: tpTalR(s, r), pt: r.pt }; }
@@ -1910,9 +1910,9 @@ function tpDebut(s, f, free, fix) {
       const X = U.wpick(E.length ? E : C, x => x.length * (typeof wcoTdW === 'function' ? wcoTdW(s, 'ag:' + x[0].ag, 'db') : 1));
       M = X.map(r => [r, tpLv(r, TP.sk.idol) + TQ.deb * tqRel(s, r) + auPk(s, r)]).sort((p, q) => q[1] - p[1]).slice(0, U.int(4, 7)); // v403: 월말평가를 많이 통과한 연습생이 먼저 (monthly.js)
     } else {
-      const C = L.filter(r => ok(r) && r.sk.vocal && TP.sk.idol.every(k => !r.sk[k] || r.sk[k][0] <= r.sk.vocal[0]));
+      const C = L.filter(r => ok(r) && r.sk.vocal && r.sk.vocal[0] >= TP.deb.solo && TP.sk.idol.every(k => !r.sk[k] || r.sk[k][0] <= r.sk.vocal[0] + 8)); // v493: 기획사는 보컬이 30은 되는 연습생만 솔로로 데뷔시킨다 (예전에는 10대도 데뷔했다). 보컬이 가장 높지 않아도 8 안쪽이면 된다
       if (!C.length) return null;
-      const r = U.wpick(C, x => Math.pow(x.sk.vocal[0], 2) * tqW(s, x)); // v403
+      const r = U.wpick(C, x => x.sk.vocal[0] * tqW(s, x)); // v403 · v493: 제곱 → 그대로 (데뷔할 만한 사람만 남긴 뒤라)
       M = [[r, r.sk.vocal[0]]];
       o = { n: r.n, g: r.g, by: r.by, io: 1 };
     }
@@ -2134,9 +2134,9 @@ function npcZ(n) { return U.clamp(((n.sk != null ? n.sk : 52) - 52) / 14, -2.5, 
 // 같은 업계 인물을 다시 볼 때 같은 사람으로 — 그 인물 id에서 정한 난수로 만든다 (레이블 영입 후보를 볼 때마다 멤버 나이 · 재능 · 실력 · 컨셉이 바뀌지 않게)
 function npcSeeded(key, f) {
   let h = econSeed(key) >>> 0;
-  const R = Math.random;
+  const R = Math.random, K = U.k2; U.k2 = econSeed(key + '~'); // v493: 번호 (util.js uid)
   Math.random = () => { h = (h + 0x6D2B79F5) >>> 0; let x = h; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-  try { return f(); } finally { Math.random = R; }
+  try { return f(); } finally { Math.random = R; U.k2 = K; }
 }
 // 레이블이 영입할 만한 소속 없는 음악가가 모자라면 지망생들이 새로 활동을 시작한다 (업계 목록에 들어간다 — label.js lbActs0)
 //   밴드: 지망생 4~5명이 소속 없이 (tpDebut). 싱어송라이터: 기타 · 키보드를 치며 노래도 하는 지망생 한 명 (17세부터 — 밴드가 데뷔하는 나이와 같게)
@@ -2364,6 +2364,7 @@ function wPpl(s, n, pi, ys) {
     }
     // 세상을 떠난 사람은 활동에 들어가지 않는다 (지금은 들어올 길이 없다 — 지킴, 켄고 검수)
     if (r.st === 2) return;
+    if (!r.tm && r.sk && TP_DEB[n.f]) r.ygm = wSgAt(s); // v493
     r.j = n.f; r.tm = n.id; r.ys = ys;
     if (r.st === 1) delete r.st;
   });
@@ -2424,6 +2425,7 @@ function wYear(s) {
       // 태어난 해가 숫자가 아니면(있으면 안 되는 일) 살아남게 비교한다 (켄고 검수)
       //   학원 강사였으면 강사 일도 끝나 지난 일에 남는다 (켄고 검수)
       if (!s.people[id] /* 만난 사람은 rel.js lossYear */ && seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { if (!r.tm && (w.fl || []).includes(id)) relNews(s, 'die', `${josa(srNm(r), '이가')} 세상을 떠났다. 향년 ${y - r.by}세.`, { t: 2, who: [id] }); /* v449: 관심 인물 (활동 중이면 wGone이 알린다) */ r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); if (r.va) vrEnd(s, r, y, 'die'); if (r.yc) wCrEnd(s, r, y, 'die'); continue; }
+      if (!r.tm && r.ygm != null) delete r.ygm; // v493: 1월 전에 가수를 그만둔 사람
       if (r.tm && r.sk) wSingY(s, r, A, TR, NB);
       else if (r.st === 3) { const k = wTeach(s, r, y); if (k) wInst(s, r, y, k); else if (r.ij != null) wInstEnd(r, y); }
     }
@@ -2456,19 +2458,21 @@ function wYear(s) {
 //   A: 기획사 이름 → 기획사 · TR: 기획사마다 트레이너 (이 해에 처음 볼 때 채운다) · NB: 업계 기록 id → 기록
 //   v300: 학교에 다닐 나이(18살까지)면 학업도 풀 아이와 같은 식으로 (tpStudyY — 켄고 검수: 15~18살에 데뷔하면 학업이 멈췄다)
 //   v301: 학업은 풀 아이와 같은 반년(5월 · 11월)에 자란다 (tpKidsH — 켄고 검수: 1월에 지난 한 해를 여기서 받아, 그해 데뷔하기 전 풀에서 받은 반년과 겹쳤다)
+//   v493: 해 중간에 가수가 된 사람은 그 뒤 달만 (r.ygm — 가수로 자라기 시작한 달. 그해 앞 달은 연습생으로 이미 자랐는데 열두 달을 또 자랐다). 한 번 쓰고 지운다
+function wSgAt(s) { return calY(s) * 12 + calM(s) + (s.tp && s.tp.mt === s.t ? 1 : 0); } // 이달 연습생으로 이미 자랐으면 다음 달부터
 function wSingY(s, r, A, TR, NB) {
-  const n = NB[r.tm];
-  if (!n || !TP_DEB[n.f]) return;
+  const n = NB[r.tm], M = r.ygm != null ? U.clamp(calY(s) * 12 + calM(s) - r.ygm, 0, 12) : 12; delete r.ygm;
+  if (!n || !TP_DEB[n.f] || M <= 0) return;
   const a = A[n.ag], p = { tal: wTalR(s, r), by: r.by }, band = wPowF(n, r) === 'band';
   if (a && !tpMine(s, a)) {
     if (!TR[a.id]) TR[a.id] = tpOn(s) && s.tp.at ? tpTrOf(s, a.id) : {};
-    acIdolY(s, r, n, a, TR[a.id]); // v401: 연차가 찬 가수의 연기 (actteam.js)
+    acIdolY(s, r, n, a, TR[a.id], M); // v401: 연차가 찬 가수의 연기 (actteam.js)
     const o = { ag: a.id, k: band ? 'band' : 'idol', pt: r.pt, sk: r.sk };
-    for (let m = 0, N = 12 + cpPrM(n); m < N; m++) if (m < 12 || U.chance(N - m)) tpAgGrow(s, o, p, TR[a.id], true); // v396: 쉬는 반기에 연습한 가수는 그 달 수만큼 더 (cbplan.js)
+    for (let m = 0, N = M * (1 + cpPrM(n) / 12); m < N; m++) if (m < M || U.chance(N - m)) tpAgGrow(s, o, p, TR[a.id], true); // v396: 쉬는 반기에 연습한 가수는 그 달 수만큼 더 (cbplan.js)
     return;
   }
   const b = tpBase(p.tal) * (band ? TP.bp[1] : 1), ks = band ? tpBandK(r) : TP.sk.idol;
-  for (const k of ks) if (r.sk[k]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[k], k, b, 1, p);
+  for (const k of ks) if (r.sk[k]) for (let m = 0; m < M; m++) wGrow(s, r.sk[k], k, b, 1, p);
 }
 // v298: 업계 기록의 실력을 세는 식 — 싱어송라이터(솔로 가운데 기획사 아이돌 솔로가 아니고 악기 파트가 있는 사람)는 혼자 하는 밴드 (npcIndie와 같게)
 function wPowF(n, r) { return n.f === 'solo' && r && r.rap /* v476: 랩으로 시작한 솔로 — 사람 기록에 남아 그만둔 뒤 복귀를 볼 때도 같은 식 */ ? 'srap' : n.f === 'solo' && !n.io && r && r.pt && r.pt !== 'vocal' ? 'band' : n.f; }

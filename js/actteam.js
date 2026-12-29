@@ -6,7 +6,7 @@
 // 소속 배우 · 연기를 배우는 가수 (r.act 배우기 시작한 해)는 연습생이 아니라 배우는 사람으로만 센다 (npc.js tpLearnN)
 // 숫자는 첫 어림이다 (14-11에서 맞춘다)
 const AC = {
-  //   seat 연습생 자리 (소형 · 중형 · 대형) · aud 빈자리가 있을 때 한 달에 오디션을 열 가능성 · tr 연습생의 한 달 연습량 (음악은 특기마다 3.5를 셋 넘게 — 연기는 하나라 한 달 몫을 다 쏟지 않는다)
+  //   seat 연습생 자리 (소형 · 중형 · 대형) · aud 빈자리가 있을 때 한 달에 오디션을 열 가능성 · tr 연습생의 한 달 연습량 (음악은 특기마다 CO_GT.b를 셋 넘게 — 연기는 하나라 한 달 몫을 다 쏟지 않는다)
   seat: [0, 2, 4, 6], aud: 0.2, tr: 2.4,
   //   deb 데뷔할 만한 연습생: 나이 · 들어온 지 (달) · 연기 · 배우 빈자리가 날 때 연습생에서 먼저 볼 몫 · w 고르는 무게 ((연기 − w0) ÷ w1)²
   deb: { a: 18, m: 6, lv: 30, p: 0.7, w: [25, 75] },
@@ -84,7 +84,7 @@ function acMonth(s) {
   }
 }
 // 해마다 (npc.js wSingY): 연차가 찬 소속 가수가 연기에 뜻을 두고 (r.act 그해), 그 뒤로 배운다. T 그 회사 트레이너 { 분야: 기록 }
-function acIdolY(s, r, n, a, T) {
+function acIdolY(s, r, n, a, T, M) { // M: 올해 가수로 지낸 달 (v493)
   const y = calY(s), Q = AC.st, tal = wTalR(s, r), p = { tal, by: r.by };
   if (!r.act) {
     const yr = (s.t - npcD0(s, n)) / 12, so = !!n.cp && Object.values(n.cp.off || {}).includes('so'), q = (e, v) => e[0] * acU(v, e[1], e[2]);
@@ -93,7 +93,7 @@ function acIdolY(s, r, n, a, T) {
     r.act = y; if (!r.sk.acting) r.sk.acting = [1, Math.max(1, rollPot(p, 'acting'))];
   }
   const G = AC.sg, t = T && T.acting, b = t ? G.tr * (1 + tpTeach(t, 'acting') / G.q) * tpTrOvM(s, a, 'acting') : G.no;
-  for (let m = 0; m < 12; m++) wGrow(s, r.sk.acting, 'acting', b, 1, p);
+  for (let m = 0; m < (M == null ? 12 : M); m++) wGrow(s, r.sk.acting, 'acting', b, 1, p);
 }
 // 활동이 끝난 가수가 배우로 가나 (npc.js wJobs — 연기를 배워 온 사람만)
 function acGo(s, r, n, nm) {

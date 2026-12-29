@@ -67,7 +67,14 @@ function coGrpCap(t, f) { return (f === 'vidol' ? CO_VGEN_CAP : CO_GRP_CAP)[coTi
 // v117 밸런스 B: 연습실 차이를 키웠다 (1.25 · 1.5 · 2 → 1.4 · 1.8 · 2.4)
 //   v367 큰돈 (사용자 2026-12-16 "사옥과 시설 업그레이드(혹은 처음부터 고급 시설 도입)에는 큰 돈을 들이도록" · 기획-직원개편 '12배쯤'): 들이는 값 3천만 · 1억 · 3억 → 3.6억 · 12억 · 36억.
 //   유지비는 그대로 (사용자 2026-12-17 "둘 다 추천대로" — 원본은 들이는 값만 말했다)
-const CO_EQ = { n: ['없음', '기본 연습실', '좋은 연습실', '최고급 연습실'], cost: [0, 3.6e8, 12e8, 36e8], up: [0, 100e4, 250e4, 600e4], mult: [1, 1.4, 1.8, 2.4] };
+const CO_EQ = { n: ['없음', '기본 연습실', '좋은 연습실', '최고급 연습실'], cost: [0, 3.6e8, 12e8, 36e8], up: [0, 100e4, 250e4, 600e4], mult: [1, 1.2, 1.45, 1.8], multS: [1, 1.4, 1.8, 2.4] };
+// v493 (14-11 업계 체급): 음악 연습생 (아이돌 · 밴드)의 한 달 연습량. 세계 기획사 (npc.js tpAgGrow)와 내 회사 (coTrainMonth)가 함께 쓴다
+//   예전에는 3.5 × (1 + 지도력/30)에 연습실 1.4 · 1.8 · 2.4배라 누구에게 배워도 빨리 자라, 업계 신인 실력이 49에서 68로 올랐다
+//   이제 혼자 연습 CO_GT.b × (1 + .3x + x²), x = 지도력/75 — 갈수록 가파르게: 25 1.21 · 50 1.64 · 80 2.46배. 보컬 · 댄스 · 악기 연습실은 1.2 · 1.45 · 1.8배 (연기 · 예능 연습실은 그대로 — CO_EQ.multS)
+//   배우 · 버츄얼의 연습량은 예전 식 그대로 (버츄얼도 보컬 · 댄스 연습실은 음악 회사와 같은 방이라 배율이 함께 낮아졌다)
+const CO_GT = { b: 2.6, q: 75, a: 0.3 };
+function coGrT(tl) { const x = Math.max(0, tl || 0) / CO_GT.q; return 1 + CO_GT.a * x + x * x; }
+function coRMul(id, lv) { return (id === 'show' ? CO_EQ.multS : CO_EQ.mult)[lv] || 1; }
 // 연습실 장비 (v166): 내 개인 장비처럼 용도마다 따로 들인다. 그 용도의 특기를 배우는 연습생 · 소속 아티스트가 더 빨리 는다 (단계마다 CO_EQ.mult)
 // 값 · 유지비는 예전 연습실 하나(CO_EQ)에 w를 곱한 것. 연습실은 그룹(모회사 · 자회사)이 같이 쓴다. fs: 그 연습실을 쓰는 회사
 //   v366 (직원 개편 바탕 — 기획-v366.md): 보컬 · 랩 녹음실 → '보컬 · 랩 연습실' (사용자 원본 이름) · 댄스 연습실은 버츄얼도 · 방송 · 게임 장비는 등급 없는 일반 방 '방송 · 게임 스튜디오'(CO_RK.game)로
@@ -236,7 +243,7 @@ function coBuildList(s, t, b, w, fl, x) {
   });
 }
 // v367: 특기 연습실 등급 고르기 (대표 화면 증축 팝업 · 회사 창 co_build_lv): 등급마다 { lv, n, mult: 연습 배율, price, up, ok, why }
-function coBuildLvOpts(s, t, b, k, w, fl, x) { return [1, 2, 3].map(lv => { const why = coBuildWhy(s, t, b, k, w, fl, x, lv); return { lv, n: CO_RLV_N[lv], mult: CO_EQ.mult[lv], price: coRoomVal(k, w, lv), up: coRoomUpOf(k, w, lv), ok: !why, why }; }); }
+function coBuildLvOpts(s, t, b, k, w, fl, x) { return [1, 2, 3].map(lv => { const why = coBuildWhy(s, t, b, k, w, fl, x, lv); return { lv, n: CO_RLV_N[lv], mult: coRMul(k, lv), price: coRoomVal(k, w, lv), up: coRoomUpOf(k, w, lv), ok: !why, why }; }); }
 //   v366: 사무실은 쓸 팀(team = 직업 · tf = 회사 분야)을 정해 들인다 ('나중에 정하기'는 team null — 정할 때까지 아무도 안 앉는다)
 //   v367: lv — 특기 연습실을 처음부터 좋은 · 최고급으로 (값은 그 등급 값 그대로 — 기본으로 들여 올린 것과 같은 돈)
 function coBuild(s, t, b, k, w, fl, x, team, tf, lv) {
@@ -564,8 +571,8 @@ function coTrainM(s, t, k, f, u) {
   let v = 1;
   if (r) {
     let best = 0; for (const R of B.rooms) if (R.k === r.id && R.lv > best) best = R.lv;
-    const m = CO_EQ.mult[best] || 1, half = 1 + (m - 1) / 2;
-    v = !u ? m : my && my.k === r.id ? Math.max(CO_EQ.mult[my.lv] || 1, half) : half;
+    const m = coRMul(r.id, best), half = 1 + (m - 1) / 2;
+    v = !u ? m : my && my.k === r.id ? Math.max(coRMul(r.id, my.lv), half) : half;
   }
   if (stk && B.rooms.some(R => R.k === 'game')) v = Math.max(v, !u || (my && my.k === 'game') ? CO_STUDIO_M : 1 + (CO_STUDIO_M - 1) / 2);
   return v;
@@ -1959,8 +1966,9 @@ function coTrainMonth(s, t, teach) {
       const fx = x.co.f || coXF(x), C = coCeo(t, fx);
       // v117 밸런스 B: 기본을 조금 올리고, 트레이너 · 대표가 직접 가르치는 효과를 크게 (연습생 1~2년이면 데뷔를 생각해 볼 만큼)
       // v241: 같은 방에 있는 트레이너는 조금 더 잘 가르친다 (coTeachLv) · 대표실이 있으면 내가 직접 가르치는 효과가 조금 커진다 (coCeoRm)
-      let base = (k === 'variety' && x.co.kind !== 'vt' ? 1 : 3.5) * (1 + (Q ? cuCTl(s, t, fx, x, k) : coTeachLv(s, t, k, fx, x)) / 30) * (Q ? cuCF(s, t, fx, x, k) : 1);
-      if (teach && !C && has(p, k)) base += teachLv(p, k) / 12 * coLocM(s) * coCeoRm(t) * CO_TR_OV.ceo; // v387: 대표가 직접 가르치면 늘 20% 깎인다
+      const mu = x.co.kind === 'idol' || x.co.kind === 'band', tl = Q ? cuCTl(s, t, fx, x, k) : coTeachLv(s, t, k, fx, x); // v493: 음악은 갈수록 가파른 배율 (coGrT)
+      let base = (k === 'variety' && x.co.kind !== 'vt' ? 1 : mu ? CO_GT.b : 3.5) * (mu ? coGrT(tl) : 1 + tl / 30) * (Q ? cuCF(s, t, fx, x, k) : 1);
+      if (teach && !C && has(p, k)) base += (mu ? 2.5 * (coGrT(teachLv(p, k)) - 1) : teachLv(p, k) / 12) * coLocM(s) * coCeoRm(t) * CO_TR_OV.ceo; // v387: 대표가 직접 가르치면 늘 20% 깎인다
       // CEO는 연습생 교육도 챙긴다 (경영 방향이 '신인 키우기'면 가장 힘써서, CEO 실력에 따라 1.1~1.5배)
       if (C) base *= 1 + (0.1 + ceoLv(s, C) / 250) * ceoW(s, C, 'rookie');
       // v241: 자기가 있는 방의 특기는 그 방 등급만큼, 다른 특기는 사옥 안 그 특기 방의 절반만큼 빨라진다 (coTrainM)
@@ -4116,7 +4124,7 @@ const CO_SD = [
   ['방 크기', `1칸 ${CO_RCAP[1]}명 · 2칸 ${CO_RCAP[2]}명 · 3칸 ${CO_RCAP[3]}명 (로비는 ${CO_LOBBY_CAP}명). 그룹 대기실은 한 그룹만 쓴다`],
   ['방 효과', `로비 — 오디션 지원자 ${CO_LOBBY_AUD}명 더 · 대표실 — 대표 일 효과 ${CO_CEO_RM}배 · 녹음/작업실 — 사내 프로듀서가 쓴 곡 완성도 +${CO_WORK_Q} (그 방에 앉지 않아도) · 편집실 — 편집자 몫 ${CO_EDIT_RM}배 · 방송 · 게임 스튜디오 — 버라이어티 · 게임 연습 ${CO_STUDIO_M}배 (사옥에 있기만 하면 1.4배) · 그룹 대기실 — 논란 · 구독자 이탈 ${Math.round((1 - CO_WAIT_M) * 100)}% 줄고 재계약 때 남을 가능성 +${Math.round(CO_WAIT_STAY * 100)}%p · 특기 연습실 — 그 특기 연습 효과 (등급마다 더) · 회의실 — 2명 이상인 마케팅 · A&R · 기획 · 공연 기획 팀 효과 ${CO_MEET_M}배`],
   ['크리에이터', 'MCN 크리에이터는 회사에 나와 일하지 않아 사옥 자리를 쓰지 않고, 수 한도도 없다. 편집자 한 명이 크리에이터 다섯 명까지 맡는다'],
-  ['방 등급', `특기 연습실은 ${CO_RLV_N[1]} · ${CO_RLV_N[2]} · ${CO_RLV_N[3]} (연습 ×${CO_EQ.mult[1]} · ×${CO_EQ.mult[2]} · ×${CO_EQ.mult[3]}). 처음부터 ${CO_RLV_N[2]} · ${CO_RLV_N[3]}으로 들일 수도 있고, 값은 낮은 등급으로 들여 올린 것과 같다`], // v367
+  ['방 등급', `특기 연습실은 ${CO_RLV_N[1]} · ${CO_RLV_N[2]} · ${CO_RLV_N[3]} (연습 ×${CO_EQ.mult[1]} · ×${CO_EQ.mult[2]} · ×${CO_EQ.mult[3]}, 연기 · 예능 연습실은 ×${CO_EQ.multS[1]} · ×${CO_EQ.multS[2]} · ×${CO_EQ.multS[3]}). 처음부터 ${CO_RLV_N[2]} · ${CO_RLV_N[3]}으로 들일 수도 있고, 값은 낮은 등급으로 들여 올린 것과 같다`], // v367
   ['허물기 · 이사', `방을 허물면 들인 값의 ${Math.round(CO_RAZE_BACK * 100)}%를 돌려받는다 (회사를 맡을 때 원래 있던 방은 들인 값이 없다). 사옥을 옮기면 방은 같은 자리에 그대로 옮긴다`],
   ['사옥 보증금', '사옥을 옮길 때나 맡았던 회사에서 물러날 때 그 회사가 돌려받는다. 내고 돌려받는 보증금은 영업 손익 · 법인세에 넣지 않는다'], // v367
   ['자동 증축', '켜 두면 자리가 모자랄 때 한 달에 한 번 알맞은 방을 넓히거나 들인다 (정한 자본금보다 많이 남을 때만 · 특기 연습실은 넓히지 않는다)'],

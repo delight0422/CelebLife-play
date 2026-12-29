@@ -2230,6 +2230,7 @@ function wcoOpen(s, k, fd) {
   //   버츄얼: 다음 1월에 첫 기수 (기수 셈은 명단이 아직 없는 세계에도 — 봇이 찾음: 없으면 나중에 처음 채울 때 지난 기수를 지어냈다)
   if (sl.kd === 'vtuber' && typeof vrRate === 'function') { const id = sl.o.id, r = vrRate(sl.t); if (s.w.vr) { s.w.vr[id] = []; s.w.vgn[id] = 0; } (s.w.vc = s.w.vc || {})[id] = { g0: 0, r, y0: y + 1 - (1 + 1e-6) / r }; }
   WCO_TDC = null;
+  if (!wcoMine(s, k)) { for (const b of LD_DV) if (b !== 'al' || C[k].anr) ldFix(s, k, b); ldDvFix(s, k); } // v493: 문을 연 달부터 본부를 나눈다 (wcoEnsure와 같게 — 정해진 셈만)
 }
 // 자리가 빈다 (game.js coCloseOnly — 소속 정리 뒤): 대표 · 직원은 일자리를 잃고 기록은 지운다 (문 닫은 회사 목록에 남긴 뒤 — wcoChPush)
 function wcoClose(s, k) {

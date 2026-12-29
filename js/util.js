@@ -25,7 +25,14 @@ const U = {
     return a;
   },
   sig: x => 1 / (1 + Math.exp(-x)),
-  uid: () => Math.random().toString(36).slice(2, 9),
+  // 번호 (사람 · 가수 · 곡 …): 여덟 글자. v493: 정해진 난수 (npc.js npcSeeded) 안에서는 그 열쇠의 둘째 해시 (k2)를 섞는다
+  //   예전에는 일곱 글자라 200년 치 번호 40만 개 가운데 29개가 겹쳤고, 정해진 난수 안에서는 난수가 32비트라 661개가 겹쳤다 (두 사람이 한 번호를 쓰면 명단 · 보관함 · 가족이 섞인다). 난수를 쓰는 수는 그대로 한 번
+  k2: null,
+  uid: () => {
+    const a = Math.random(), k = U.k2; if (k == null) return a.toString(36).slice(2, 10);
+    const x = Math.floor(a * 4294967296), mix = (v, m) => { v = Math.imul(v ^ v >>> 16, m); v = Math.imul(v ^ v >>> 13, 0xC2B2AE35); return (v ^ v >>> 16) >>> 0; };
+    return ((mix(x ^ k, 0x85EBCA6B) * 1048576 + (mix(x + k | 0, 0x9E3779B1) >>> 12)) / 4503599627370496).toString(36).padEnd(10, '0').slice(2, 10);
+  },
   // 표준정규분포 누적확률
   phi(x) {
     const t = 1 / (1 + 0.2316419 * Math.abs(x));
