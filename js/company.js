@@ -3276,7 +3276,7 @@ E({
     if (gn != null && !gn) return { err: '그룹 이름을 적어 주세요' };
     if (coFields(t).some(x => x !== f && coFName(t, x) === name)) return { err: '우리 그룹에 같은 이름의 회사가 있어요' };
     const L = [];
-    if (name !== old) { if (main) t.name = name; else t.f[f].name = name; (s.usedNames = s.usedNames || []).push(name); L.push(`「${old}」의 이름을 「${name}」${josa(name, '으로').slice(name.length)} 바꿨다.`); }
+    if (name !== old) { if (main) t.name = name; else t.f[f].name = name; if (!t.hire) shWorkNm(s, old, name); /* v491 */ (s.usedNames = s.usedNames || []).push(name); L.push(`「${old}」의 이름을 「${name}」${josa(name, '으로').slice(name.length)} 바꿨다.`); }
     if (gn && gn !== coGrpName(t)) { const og = coGrpName(t); t.gname = gn; L.push(`그룹 이름도 「${og}」에서 「${gn}」${josa(gn, '으로').slice(gn.length)} 바꿨다.`); }
     return { log: L.join(' ') || '이름을 그대로 두었다.' };
   },
@@ -5962,7 +5962,7 @@ function coEvF(s, id, d) {
   return null;
 }
 // 주인(나)이 정할 일: 돈 · 회사 설립 · CEO 일
-const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_pay', 'co_agm', 'co_fund', 'co_fund_pick', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_build_lv', 'co_office_team', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
+const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_pay', 'co_agm', 'co_fund', 'co_fund_pick', 'co_fund_ok', 'co_lose', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_build_lv', 'co_office_team', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
 let CEO_N = 0;
 // 지금 떠 있는 창이 CEO가 맡은 회사 일이면 CEO가 고른다 (game.js autoEvs). 처리했으면 true
 function ceoTake(s) {
@@ -6464,13 +6464,13 @@ function hireMake(s, d) {
   for (const r of CO_ROOMS) rooms[r.id] = r.fs.includes(f) ? k - 1 : 0;
   const t = s.tracks.agency = { st: 'active', name: d.n, main: f, founded: y0, months: 0, money: 0, inv: 0, out: 0, f: { [f]: { rep, tier: k, money: 0, since: s.t - (calY(s) - y0) * 12, cap: 0, re: 0, L: {}, Y: {} } }, tr: [], groups: [], staff: [], crs: [], vw: [], vdone: [], aw: [], adone: [], past: [], rooms, audCd: {}, gen: {}, L: {}, lastL: {}, Y: {}, lastY: {}, peakF: 0, rankMax: 0, awN: 0,
     hist: (old.hist || []).concat(old.name ? [coHistLine(old)] : []),
-    hire: { owner: d.owner, keep: !!d.keep, nf: d.fd === false ? 1 : 0, job: d.job, dir: d.dir, cond: d.cond, sal: d.sal, since: s.t, y0: calY(s), c0: calM(s), end: s.t + HIRE_TERM, m: 0, miss: 0, hits: 0, bail: 0, deb: 0, goal: 0, mcn: d.mcn || null, log: [] } };
+    hire: { owner: d.owner, own: d.own ? 1 : 0, keep: !!d.keep, nf: d.fd === false ? 1 : 0, job: d.job, dir: d.dir, cond: d.cond, sal: d.sal, since: s.t, y0: calY(s), c0: calM(s), end: s.t + HIRE_TERM, m: 0, miss: 0, hits: 0, bail: 0, deb: 0, goal: 0, mcn: d.mcn || null, log: [] } };
   for (const x of ['dl', 'br', 't0', 'tm']) if (ws[x] != null) t.f[f][x] = ws[x]; coRsUnpack(t, f, ws.rs); /* v482: 그 회사의 연구 */ // v357: 그 회사의 1월 평가 기록 (연속 적자 · 1년 기회 · 크기가 바뀐 해 — worldco.js wcoTake)
   // v295: 업계 기획사를 맡으면 그 회사에서 일하던 트레이너(세계의 사람)가 그대로 내 회사 트레이너가 된다 — 분야마다 잘 가르치는 사람부터 내 회사 자리만큼 (v296: 연습생 출신 막내 트레이너까지), 모자라면 예전처럼 새 지원자
   //   일한 달은 그 회사에서 일한 해부터. 자리가 없어 남는 트레이너는 일을 그만두고 세계에 남는다 (npc.js tpTrOut)
   //   v388: 버츄얼 기획사도 그 회사 세계 트레이너를 모두 (npc.js tpTrMonth — 방송 특기)
   const ag0 = (f === 'music' || f === 'vidol') && typeof tpTrOut === 'function' && tpOn(s) ? AGENCIES.find(a => a.kind === (f === 'vidol' ? 'vtuber' : 'music') && (a.mkt || 'kr') === 'kr' && a.n === d.n) : null, wt = ag0 ? rvKeep(() => tpTrOut(s, ag0.id)) : {}; // v400: 받던 평가 · 월급을 이어서
-  const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' ? wt[kk] && wt[kk].shift() : wsOut(job), x = w ? (job === 'trainer' ? coStaffOfW(s, t, w[0], kk, f) : coStaffFromW(s, t, w[0], job, kk, f)) : coStaffCand(s, t, job, kk, 0, f, true); coWHired(s, x); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); rvC(s, x); /* v400 */ } };
+  const staff = (job, kk, n) => { for (let i = 0; i < n; i++) { const w = job === 'trainer' ? wt[kk] && wt[kk].shift() : wsOut(job); if (d.own && !w) continue; /* v491 */ const x = w ? (job === 'trainer' ? coStaffOfW(s, t, w[0], kk, f) : coStaffFromW(s, t, w[0], job, kk, f)) : coStaffCand(s, t, job, kk, 0, f, true); coWHired(s, x); x.co.role = 'staff'; x.co.since = w && w[1] != null ? s.t - Math.max(1, (calY(s) - w[1]) * 12) : s.t - U.int(6, 60); x.co.f = f; x.job = job === 'trainer' ? trFieldN(kk) : CO_JOBS[job]; t.staff.push(x.id); rvC(s, x); /* v400 */ } };
   //   v328: 트레이너를 먼저 (그 회사에서 일하던 트레이너 — 켄고 · 봇: 마케터 · 헤드헌터를 먼저 세계에서 뽑으면 막 일을 그만둔 그 회사 트레이너가 뽑혀, 같은 사람이 트레이너 자리에도 들 수 있었다.
   //     자리가 없어 남은 트레이너는 마케터 · 헤드헌터로 뽑힐 수 있다)
   //   v366: 그 회사에서 일하던 세계 트레이너를 모두 데려온다 (분야 · 사람 수를 등급으로 자르지 않는다 — 기획-v366.md 17-2). 세계 트레이너 기록이 없는 회사만 예전처럼 기본 분야 몇 명을 지원자로
@@ -6502,13 +6502,13 @@ function hireMake(s, d) {
     //   v389: 돌려준 뒤 그 회사에 남은 연습생 (진짜 사람 — npc.js tpRetOk)도 그 사람 그대로 (tpPerson)
     const own = ag && tpOn(s) ? U.shuffle(s.tp.L.filter(r => r.ag === ag.id && r.k === 'idol' && tpRetOk(s, r) /* v461: 군 복무 중인 연습생도 그 회사 사람 */)) : [], am = {};
     const cu0 = {}; for (const r of own) { am[r.id] = Math.max(1, s.t - (r.am != null ? r.am : s.t - U.int(3, 30))); if (r.cu) cu0[r.id] = { cu: r.cu, ta: r.ta, tdm: r.tdm }; if (r.ep) (cu0[r.id] = cu0[r.id] || {}).ep = r.ep; } // v402: 커리큘럼 · 담당과 함께한 달도 그대로
-    const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(want > own.length ? tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`) : []);
+    const TR = own.map(r => tpPerson(s, r, t, `${t.name} 연습생`)).concat(!d.own && want > own.length ? tpAud(s, t, 'idol', null, want - own.length, `${t.name} 오디션`) : []);
     tpTake(s, TR.map(x => x.id));
     for (const x of TR) { const m = am[x.id] || U.int(3, 30); x.job = '연습생'; x.co.role = 'tr'; x.co.since = s.t - m; x.co.cost = coTrCost(t, f) * Math.min(m, 30); delete x.co.re; delete x.co.rv; Object.assign(x.co, cu0[x.id]); t.tr.push(x.id); } // v386: 심사 기록 (지원자일 때만)
   } else if (f === 'mcn') {
     if (!(EDX.on && ws.editX && ws.editX.length)) staff('edit', null, k); /* v405: 그 MCN의 실제 편집자가 있으면 그 사람들만 */ wsX('edit'); // v389: 예전에 돌려준 편집자 (c.xe)가 크기보다 많으면 모두
     //   v366: 그 MCN 소속 크리에이터는 모두 데려온다 (모자라면 예전 인원까지만 다른 크리에이터로)
-    const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], ownN = d.mcn ? coMcnPool(s, t, d.mcn).filter(r => r.yc[4] === d.mcn).length : 0, L = coMcnScout(s, t, Math.max(want, ownN), d.mcn);
+    const want = [0, U.int(3, 5), U.int(6, 10), U.int(10, 16)][k], ownN = d.mcn ? coMcnPool(s, t, d.mcn).filter(r => r.yc[4] === d.mcn).length : 0, L = coMcnScout(s, t, d.own ? ownN : Math.max(want, ownN), d.mcn);
     for (const x of L) { const cut = coMcnCut(t, x, 0.25); x.co = { f: 'mcn', role: 'art', kind: 'cr', cut, left: U.int(4, 24), months: 24, since: s.t - U.int(1, 20), subs0: x.yt.subs }; coMcnMove(s, x, 'me'); x.yt.peak = Math.max(x.yt.peak || 0, x.yt.subs); t.crs.push(x.id); }
   } else if (f === 'sf') { if (!ws.k || [ws.hf].concat(ws.hfX || []).some(e => e && wcoAlive(s, e[0].id))) staff('hf', null, 1); /* 헤드헌터가 없는 회사는 없는 그대로 (켄고 검수) */ wsX('hf'); /* v408: 그 서치펌의 헤드헌터 모두 (팀장부터) */ if (ws.k && t.staff.length) (t.f.sf.heads = t.f.sf.heads || {}).hf = t.staff[0];
   } else { staff('pd', null, f === 'video' || f === 'anime' ? k : 1); wsX('pd'); } // v384: 제작사는 크기만큼 기획 팀 (소형 1 · 중형 2 · 대형 3 — 팀마다 PD 한 명, 사무실은 아래 hirePdRooms) · v389: 예전에 돌려준 기획 PD (c.xd)가 더 있으면 모두
@@ -6549,7 +6549,7 @@ function hireSeedNpc(s, t, k, cond) {
   if (!npcOn(s)) npcInit(s);
   //   v327: 부모님 (예전 주인공)의 그룹은 회사 그룹으로 데려오지 않는다 (진짜 사람인 부모님이 회사 멤버가 되지 않게 — 아래에서 다른 회사로 옮긴다)
   const L = s.npc.L.filter(n => n.ag === t.name && (n.f === 'idolg' || n.f === 'band') && !n.me0).sort((a, b) => (a.ph === 'rest') - (b.ph === 'rest') || b.by - a.by);
-  L.slice(0, CO_GRP_CAP[k] - (t.hire && t.hire.dir === 'rookie' ? 1 : 0)).forEach((n, i) => hireSeedGroup(s, t, k, cond, i === 0 && cond === 'bad', n));
+  L.slice(0, t.hire && t.hire.own ? L.length : CO_GRP_CAP[k] - (t.hire && t.hire.dir === 'rookie' ? 1 : 0)).forEach((n, i) => hireSeedGroup(s, t, k, cond, i === 0 && cond === 'bad', n));
   for (const n of s.npc.L) if (n.ag === t.name && NPC_AGK[n.f] === 'music') { n.ag = npcAgPick(s, n.f, t.name); npcCtMove(s, n); npcNews(s, n, 'move', npcMoveLine(n)); }
 }
 // 업계 팀 하나를 회사 그룹으로: 멤버는 기록에 있는 이름 그대로 (밴드는 파트 차례 — npc.js NPC_PARTS). 예전에 내 회사 · 레이블에 있다가 업계로 돌아간 팀이면 그 사람들 그대로 (n.pi)

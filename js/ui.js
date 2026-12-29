@@ -3917,7 +3917,7 @@ function panelMoney() {
   if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">${ernReal(s, sp) ? '최근 1년 한 달 평균 벌이' : '월급'} ${fmtWon(spouseIncome(s, sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
   if (roy) h += `<div class="mon-row"><span>저작권료·음원 수익 <span class="hint">조금씩 줄어든다</span></span><b class="pos">매달 약 ${fmtWon(roy)}</b></div>`;
   h += `<div class="mon-row"><span>지금까지 업계에서 번 돈</span><b>${fmtWon(s.earned)}</b></div>`;
-  const shv = shMine(s); if (shv) h += `<div class="mon-row"><span>「${U.esc(coT(s).name)}」 주식 <span class="hint">${shNT(shN(coT(s), s.me))}</span></span><b>${fmtWon(shv)}</b></div>`; // v488
+  const shv = shMine(s); h += shMineL(s).filter(x => x[2]).map(x => `<div class="mon-row"><span>「${U.esc(x[0])}」 주식 <span class="hint">${shNT(x[1])}</span></span><b>${fmtWon(x[2])}</b></div>`).join(''); // v488 · v491
   h += `<div class="mon-row total"><span>총자산 (집${shv ? ' · 주식' : ''} 포함)</span><b>${fmtWon(s.money + ha + shv)}</b></div>`;
   const LA = lifeActs(s), L = LA.filter(a => a.sec === 'loan'), IV = LA.filter(a => a.sec === 'invest');
   if (L.length) h += `<div class="sec-h">💳 갚기 · 빌리기</div>` + L.map(actRow).join('');
@@ -4255,6 +4255,7 @@ document.addEventListener('click', e => {
   if (t.dataset.cof) { UI.coF = t.dataset.cof; UI.coTab = 'home'; UI.coGrp = null; if (UI.overlay) { UI.overlay = 'company'; renderPanel(); } else openPanel('company'); return; }
   // v198: 회사 이름 바꾸기 (회사 창 제목 옆 ✏️) · 사옥 이름 짓기 (메인 화면 사옥 상자 옆 ✏️). 사옥 상자 · 회사 창을 누른 것으로 치지 않는다
   if (t.dataset.coren != null || t.dataset.bldren != null) { if (!S || !coOn(S)) return; const L0 = S.log[S.log.length - 1]; if (t.dataset.coren != null) fireEvent(S, 'co_rename', { f: t.dataset.coren }); else fireEvent(S, 'co_bld_name', { b: t.dataset.bldren }); UI.minimized = false; save(S); actDone(L0, '이름', () => { if (UI.overlay === 'company' || UI.overlay === 'group') S.uiOpen = UI.overlay; }); return; }
+  if (t.dataset.cotake) { if (!S.pending) fireEvent(S, 'co_take_own', {}); UI.minimized = false; save(S); showEvent(); return; } // v491
   if (t.dataset.cofound) { if (S.pending) { UI.minimized = false; showEvent(); return; } fireEvent(S, 'co_new', { sub: t.dataset.cofound === 'sub' }); UI.minimized = false; save(S); showEvent(); return; }
   if (t.dataset.soon != null) { openPanel('soon'); return; }
   // v363: 구직활동 (회사 검색창처럼) — 직업 목록 · 직업 · 회사 종류 탭 · 크기 · 지금 지원 가능 · 회사 창 열기 · 돌아가기 · 회사 창 탭

@@ -141,7 +141,7 @@ function shLiq(s, t) {
   return `${mine < v ? `남은 회사 돈 ${fmtWon(v)}을 주주가 지분율대로 나눴다. ${fmtWon(mine - tax)}을 받았다` : `남은 회사 돈 ${fmtWon(v)} 가운데 ${josa(fmtWon(mine - tax), '을를')} 받았다`}${tax ? ` (배당 세금 ${fmtWon(tax)}을 뗐다)` : ''}.`;
 }
 // 내가 가진 주식의 값 (재산에 넣는다). 빚이 더 많은 회사면 0
-function shMine(s) { const t = coOn(s) ? coT(s) : null; return t && !t.hire && t.sh ? Math.round((t.px || 0) * shN(t, s.me)) : 0; }
+function shMine(s) { return shMineL(s).reduce((a, x) => a + x[2], 0); } // v491: 세계 회사의 주식도 (shtop.js)
 
 // ───── 3월 결산 ─────
 // 나눌 수 있는 돈 = 지난해 순이익 − 법인세 (모든 분야의 합). 현금은 모회사 돈에서 나간다 (모자라면 있는 만큼만)
@@ -285,9 +285,9 @@ function wcoShYear(s) {
   { const t = coOn(s) ? coT(s) : null; if (t && shOn(t) && t.sh) { const D = t.sh.filter(e => wcoShDead(s, e[0])).map(e => shWN(s, e[0])); if (D.length) { const x = shBury(s, t); addLog(s, `「${t.name}」의 주주 ${josa(D.join(' · '), '이가')} 세상을 떠났다. ${x ? '물려받을 가족이 없어 그 주식은 없어졌다.' : '주식은 가족이 물려받았다.'}`, 'career'); } } } // v490
   for (const k in C) {
     const c = C[k]; if (!wcoShOk(k)) { delete c.sh; continue; } if (!c.sh) continue;
-    const lost = shBury(s, c); if (lost) c.shL = lost;
+    const a = shTopS(s, c.sh, shCur(s, c)), lost = shBury(s, c); if (lost) c.shL = lost;
     if (!c.sh.some(e => e[0] !== 'gov') && c.shL) { const o = wcoOwner0(s, k, c); if (o) shGiveTo(c.sh, o, c.shL); else if (!c.sh.length) delete c.sh; } // 대표 자리가 비었으면 대표가 앉은 뒤 (다음 달 wcoMoneyMonth)
-    delete c.shL;
+    delete c.shL; if (c.sh) wcoTopChk(s, k, a); // v491
   }
   wcoShMark(s);
 }
@@ -299,7 +299,7 @@ function wcoShShut(s, k, sh) {
     if (T) for (const [h, n] of shSplit(mv[1], sh)) { shGiveTo(t.sh, h, n); shCost(s, t, h, n * (t.px || 0)); } else if (shTot(t)) t.px *= T0 / shTot(t);
     WSH_H = null;
   }
-  for (const q in C) { const c = C[q], e = q !== k && c.sh && c.sh.find(x => x[0] === H); if (!e) continue; c.sh = c.sh.filter(x => x !== e); if (T) for (const [h, n] of shSplit(e[1], sh.filter(x => x[0] !== 'c:' + q))) { shGiveTo(c.sh, h, n); shCost(s, c, h, n * (c.px || 0)); } if (!c.sh.length) delete c.sh; }
+  for (const q in C) { const c = C[q], e = q !== k && c.sh && c.sh.find(x => x[0] === H); if (!e) continue; const a = shTopS(s, c.sh, shCur(s, c)); c.sh = c.sh.filter(x => x !== e); if (T) for (const [h, n] of shSplit(e[1], sh.filter(x => x[0] !== 'c:' + q))) { shGiveTo(c.sh, h, n); shCost(s, c, h, n * (c.px || 0)); } if (!c.sh.length) delete c.sh; else wcoTopChk(s, q, a); /* v491 */ }
 }
 //   주식을 가진 사람은 보관함으로 가지 않는다 (npc.js wArcOk). 해마다 다시 적는다
 let WSH_H = null;
@@ -343,11 +343,9 @@ function shCoRoom(s, k) {
 }
 const SH_FAM = ['배우자', '엄마', '아빠', '자녀', '형제자매'];
 function shPsRoom(s, id) { const r = s.w.P[id], x = s.people[id]; return !r || !(r.mw > 0) || id === s.me || !wcoAlive(s, id) || x && SH_FAM.includes(x.rel) ? 0 : Math.floor(r.mw * 1e4 * SHI.mw); }
-//   이 거래 뒤에도 내가 가장 많은 주주인가 (같으면 된다)
-function shKeepTop(s, t, mode, n, h) { const A = shN(t, s.me) - (mode === 'sell' ? n : 0); return A > 0 && t.sh.every(e => e[0] === s.me || e[0] === 'gov' || e[1] + (e[0] === h ? n : 0) <= A) && (shN(t, h) > 0 || n <= A); }
 //   한 쪽의 제안 { h, px, v } 또는 null
 function shOffer1(s, t, mode, n, h, K) {
-  const co = String(h).startsWith('c:'), k = co ? h.slice(2) : null, room = co ? shCoRoom(s, k) : shPsRoom(s, h); if (!(room > 0) || !shKeepTop(s, t, mode, n, h)) return null;
+  const co = String(h).startsWith('c:'), k = co ? h.slice(2) : null, room = co ? shCoRoom(s, k) : shPsRoom(s, h); if (!(room > 0)) return null;
   const td = co ? s.w.C[k].td : s.w.P[h].td, b = (SHI.td[td] || 0) * (co ? 1 : 0.5) - (co ? 0 : SHI.big * Math.pow(Math.min(1, n * t.px / room), 2));
   const px = Math.round(t.px * U.clamp(K + b, SHI.lo, SHI.hi) * PX) / PX, v = Math.round(n * px);
   if (!(px > 0) || !(v > 0) || v > room || mode === 'new' && px < shPar() - 1e-9) return null;
@@ -374,7 +372,7 @@ function shTrade(s, t, mode, n, o) {
 }
 function shFundWhy(s, t) { const m = coMainF(t); return t.fnd ? '공고 중 · 다음 달에 제안이 온다' : coTier(t, m) < SHI.tier ? '중형 회사부터' : s.t - (coF(t).since || 0) < SHI.yr ? '세운 지 3년부터' : t.fndT != null && s.t - t.fndT < SHI.gap ? `${SHI.gap - (s.t - t.fndT)}개월 뒤에` : !(t.px > 0) ? '주가가 0원' : ''; }
 //   달마다 (company.js coMonth0 끝, 3월 결산 뒤): 지난달 공고의 제안. 3월에 결산 창이 떠 있으면 결산을 정한 뒤 (shAgmDo). 자리를 비웠으면 공고는 없던 것으로
-function shFundMonth(s, t) { if (!shOn(t)) return; shGrowRec(s, t); if (!hasQ(s, 'co_agm')) shFundDue(s, t); }
+function shFundMonth(s, t) { if (!shOn(t)) return; shTopMonth(s, t); /* v491 */ shGrowRec(s, t); if (!hasQ(s, 'co_agm')) shFundDue(s, t); }
 function shFundDue(s, t) {
   if (!t.fnd || s.t <= t.fnd.at) return;
   if (coAway(s)) { delete t.fnd; delete t.fndT; addLog(s, `「${t.name}」의 투자 공고를 거뒀다. 자리를 비운 동안에는 제안을 받을 수 없다.`, 'career'); return; }
@@ -409,9 +407,9 @@ E({
   text: (s, d) => { const t = coT(s); return d.O.length ? `「${t.name}」의 ${d.mode === 'new' ? '새 주식' : '내 주식'} ${shNT(d.n)} · 주가 ${shPxT(t.px)}` : `「${t.name}」의 ${d.mode === 'new' ? '새 주식' : '주식'} ${shNT(d.n)}를 모두 살 만한 곳이 없었다.`; },
   ch(s, d) {
     const t = coT(s), T = shTot(t) + (d.mode === 'new' ? d.n : 0);
-    const live = o => { const k = String(o.h).startsWith('c:') ? o.h.slice(2) : null; return shLive(s) && !!coT(s).fnd && (k ? !!s.w.C[k] && s.w.C[k].y0 === o.y0 && shCoRoom(s, k) >= o.v : shPsRoom(s, o.h) >= o.v) && shKeepTop(s, coT(s), d.mode, d.n, o.h); };
+    const live = o => shOfferOk(s, { o, mode: d.mode, n: d.n });
     return d.O.map(o => { const k = String(o.h).startsWith('c:') ? o.h.slice(2) : null, sl = k && wcoSlot(k), td = k ? s.w.C[k] && s.w.C[k].td : s.w.P[o.h] && s.w.P[o.h].td, D = d.mode === 'sell' ? shSellD(s, t, d.n, o.v) : null;
-      return { t: shWN(s, o.h), ok: () => live(o), row: { nm: [shWN(s, o.h), shWN(s, o.h)], kd: [k ? sl.t : 0, k ? `${TIER_N[sl.t]} ${CO_KIND_N[sl.kd]}` : '개인 투자자'], td: [td || '', td ? WCO_TD[td] : '-'], px: [o.px, shPxT(o.px)], v: [o.v, fmtWon(o.v)], pc: [shN(t, o.h) + d.n, shPcT((shN(t, o.h) + d.n) / T)], ...(D ? { my: [o.v - D.tax, fmtWon(o.v - D.tax)] } : {}) }, f: s => { const t = coT(s); if (!live(o)) { delete t.fnd; return '그사이 사정이 바뀌어 거래가 되지 않았다.'; } delete t.fnd; return shTrade(s, t, d.mode, d.n, o); } }; })
+      return { t: shWN(s, o.h), ok: () => live(o), row: { nm: [shWN(s, o.h), shWN(s, o.h)], kd: [k ? sl.t : 0, k ? `${TIER_N[sl.t]} ${CO_KIND_N[sl.kd]}` : '개인 투자자'], td: [td || '', td ? WCO_TD[td] : '-'], px: [o.px, shPxT(o.px)], v: [o.v, fmtWon(o.v)], pc: [shN(t, o.h) + d.n, shPcT((shN(t, o.h) + d.n) / T) + (shAfter(s, t, d.mode, d.n, o.h) === o.h ? ' · 최대 주주' : '')], ...(D ? { my: [o.v - D.tax, fmtWon(o.v - D.tax)] } : {}) }, f: s => { const t = coT(s); if (!live(o)) { delete t.fnd; return '그사이 사정이 바뀌어 거래가 되지 않았다.'; } if (shAfter(s, t, d.mode, d.n, o.h) !== s.me) { fireEvent(s, 'co_fund_ok', { mode: d.mode, n: d.n, o }); return ''; } /* v491 */ delete t.fnd; return shTrade(s, t, d.mode, d.n, o); } }; })
       .concat([{ t: d.O.length ? '모두 거절한다' : '알겠다', f: s => { delete coT(s).fnd; return ''; } }]);
   },
   tbl(s, d) { return d.O.length ? chPplTbl(s, this.ch(s, d), [['nm', '투자자'], ['kd', '종류'], ['td', '경영 성향'], ['px', '한 주 값'], ['v', '모두'], ['pc', '투자자 지분율'], ['my', '내가 받을 돈']], '이 제안을 받는다') : null; },
@@ -445,7 +443,9 @@ function coTabSh(s, t) {
 const SH_DD = [
   ['주식 · 주가', '회사를 세울 때 넣은 돈을 한 주 5,000원으로 나눠 주식을 받는다. 처음에는 플레이어가 모두 가진 1인 주식회사다. 주가는 해마다 3월 결산 때 다시 매긴다: 최근 세 해 순이익 (가까운 해일수록 무겁게)과 가진 것 (회사 돈 · 사옥 보증금 · 방에서 빚을 뺀 값)을 섞은 값이고, 세운 지 3년이 안 된 회사는 가진 것만으로 매긴다. 시가총액은 주가 × 전체 주식 수'],
   ['돈 넣기 · 주식 매입', '회사가 새 주식을 찍어 내고 플레이어가 그 주식을 산다 (증자). 낸 돈은 회사 돈이 된다. 새 주식은 한 주 5,000원 아래로는 내지 않는다. 주주가 플레이어 혼자면 돈 넣기, 다른 주주가 있으면 주식 매입이라고 부른다'],
-  ['투자 받기', '중형 회사부터, 세운 지 3년이 넘으면 한 해에 한 번 투자할 곳을 찾는 공고를 낸다. 새 주식 발행은 돈이 회사로 들어오고 모든 주주의 지분율이 내려간다. 내 주식 팔기는 돈이 플레이어에게 들어오고, 넣은 돈을 넘는 차익에 양도소득세가 붙는다 (22%, 3억 원 넘는 몫은 27.5%). 한 번에 전체 주식의 20%까지다. 다음 달에 세계의 회사와 배당으로 재산이 쌓인 인물이 한 주 값을 부른다. 회사 평판이 높고 팬이 빠르게 늘면 비싸게, 배당을 안 한 해가 많으면 싸게 부르고, 사는 쪽의 경영 성향에 따라서도 다르다. 거래한 값이 새 주가가 된다. 플레이어보다 많은 주식을 갖게 되는 곳은 제안하지 않는다'],
+  ['투자 받기', '중형 회사부터, 세운 지 3년이 넘으면 한 해에 한 번 투자할 곳을 찾는 공고를 낸다. 새 주식 발행은 돈이 회사로 들어오고 모든 주주의 지분율이 내려간다. 내 주식 팔기는 돈이 플레이어에게 들어오고, 넣은 돈을 넘는 차익에 양도소득세가 붙는다 (22%, 3억 원 넘는 몫은 27.5%). 한 번에 전체 주식의 20%까지다. 다음 달에 세계의 회사와 배당으로 재산이 쌓인 인물이 한 주 값을 부른다. 회사 평판이 높고 팬이 빠르게 늘면 비싸게, 배당을 안 한 해가 많으면 싸게 부르고, 사는 쪽의 경영 성향에 따라서도 다르다. 거래한 값이 새 주가가 된다'],
+  ['대표 자리', '지분이 가장 많은 주주가 회사의 대표를 정한다. 지분율이 절반 아래여도 가장 많으면 되고, 같으면 지금 대표 쪽이 이긴다. 나라가 가진 주식은 세지 않고, 자녀가 가진 주식은 플레이어 쪽과 합쳐 센다. 다른 주주가 플레이어보다 많아지면 플레이어는 대표에서 물러나고 회사는 세계의 회사가 된다. 가진 주식은 그대로라 해마다 배당을 받는다. 받아 줄 곳이 없는 분야는 문을 닫는다'],
+  ['대표 취임', '세계 회사의 가장 많은 주주가 되면 성인이 된 뒤 원할 때 대표로 취임할 수 있다. 사람 · 그룹 · 돈 · 연구가 그대로 이어지고, 그 회사가 모두 가진 자회사도 함께 맡는다. 그때의 대표는 물러나고, 본부장이었으면 본부장으로 돌아간다'],
   ['주주가 바뀌는 때', '주주가 세상을 떠나면 가족이 물려받는다. 가족이 없으면 그 주식은 없어지고 남은 주주의 지분율이 오른다. 투자한 회사가 문을 닫으면 그 회사의 주주가 나눠 갖는다'],
   ['대표 월급', '회사를 직접 운영하는 동안 달마다 받는다. 같은 크기 회사의 전문 CEO가 받을 금액까지 정할 수 있고, 회사의 비용이다. 회사 돈이 모자라면 있는 만큼만 나가고, 빚이 있는 달에는 없다. 전문 CEO에게 맡긴 동안에도 없다'],
   ['결산 · 배당', '해마다 3월에 지난해 순이익에서 법인세를 뺀 돈을 나눈다. 얼마를 회사에 남길지 정하면 나머지를 주주가 지분율대로 받는다. 적자인 해에는 없고, 모회사 돈이 모자라면 있는 만큼만 나눈다. 한번 남긴 돈은 다음 해에 배당으로 나눌 수 없다. 군 복무 중에는 지난번 비율대로 한다'],

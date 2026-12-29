@@ -1466,7 +1466,7 @@ function wcoMoneyAt(s, n) {
 // 돈 한 줄 (+ 들어옴 · − 나감): 세계 기록이면 영업 수입 · 지출로, 내 회사면 그 이름표로 장부에
 function wcoBook(A, v, lab, bk) {
   if (!A || !v) return;
-  if (A.t) { if (v > 0) coIn(A.t, Math.round(v), lab, A.t.main); else coOut(A.t, Math.round(-v), lab, A.t.main); }
+  if (A.t) { if (v > 0) coIn(A.t, Math.round(v), lab, A.f || A.t.main); else coOut(A.t, Math.round(-v), lab, A.f || A.t.main); }
   else if (v > 0) wcoGet(A.c, v, true, bk); else wcoPay(A.c, -v, true);
 }
 // ── 고정비 (company.js coFixed와 같은 다섯 가지) ──
@@ -1570,8 +1570,8 @@ function wcoWorkCost(s, v, N) {
   const an = v.k === 'anime', K = wcoVK(v);
   if (!K || v.pd) return;
   v.pd = 1;
-  if (v.rm != null) { v.up = v.pu || 0; const P = wcoMoneyAt(s, v.cn); if (P && v.rm > 0) wcoBook(P, -v.rm, `${mktVKn(v)} 「${v.n}」 남은 제작비`); return; } // v467: 플레이어 회사에서 넘어온 작품 (heir.js coHandWork)
-  const B = K.bud[v.lv] || 0, P = wcoMoneyAt(s, v.cn);
+  if (v.rm != null) { v.up = v.pu || 0; const P = shVidAt(s, v); if (P && v.rm > 0) wcoBook(P, -v.rm, `${mktVKn(v)} 「${v.n}」 남은 제작비`); return; } // v467: 플레이어 회사에서 넘어온 작품 (heir.js coHandWork)
+  const B = K.bud[v.lv] || 0, P = shVidAt(s, v);
   let cast = 0;
   for (const c of v.c) {
     const n = c[2] && N[c[2]], lead = !!c[1];
@@ -1607,7 +1607,7 @@ function wcoWorkMoney(s, v, sc, RS, N) {
   const an = v.k === 'anime', K = wcoVK(v);
   if (!K) return;
   if (!v.pd) wcoWorkCost(s, v, N);
-  const P = wcoMoneyAt(s, v.cn);
+  const P = shVidAt(s, v); // v491: 취임한 내 회사까지
   if (!P) return;
   const D = v.di && DIST[v.di], B = K.bud[v.lv] || 0, T = DIST_T[D ? D.tier : 2], r = Math.min(4, Math.pow(2, (sc - 62) / 12)), r3 = Math.min(r, 3), up = v.up || 0, rk = mktVRk(v);
   const ott = () => (B + up) * T.margin + (sc >= 75 ? B * 0.1 * (sc - 75) / 5 : 0), goods = an ? B * K.goods * r3 * wcoSrcF(v) * wcoRsM(s, v.cn, 'gd') /* v483 */ : 0; // v352: 원작 팬 (wcoSrcF)

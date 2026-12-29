@@ -314,9 +314,9 @@ function coHandT(t, s, f, nm) {
 // 대표를 먼저 앉힌다: 전문 CEO → 본부장 가운데 사업이 가장 높은 사람. 앉은 사람
 function coHandCeo(s, T, f, k) {
   const y = calY(s), C = coCeo(T, f), yr = m => y - Math.max(0, Math.floor((s.t - (m != null ? m : s.t)) / 12)), ok = x => { const r = x && x.alive !== false ? wReg(s, x) : null; return r && !r.ps && !r.sj && !r.tm && !r.sct ? r : null; };
-  let x = ceoP(s, C), r = ok(x), y0 = C ? yr(C.since) : y; if (C) coCeoGone(s, T, true, f);
-  if (!r) { const L = coP(s, T.staff).filter(q => q.co.hdv && ok(q)).sort((a, b) => lv(b, 'biz') - lv(a, 'biz')); x = L[0]; r = ok(x); y0 = y; if (r) { dvHdOff(s, T, x); for (const e of T.f[f].dvs || []) if (e.hd === x.id) e.hd = null; T.staff = T.staff.filter(id => id !== x.id); x.co = null; } }
-  if (!r) return null; if (r.ij != null) wInstEnd(r, y); if (r.ag && !r.tk) return null; delete r.st; wcoSit(s, k, 'ceo', r, y0); return x;
+  let x = ceoP(s, C), r = ok(x), y0 = C ? yr(C.since) : y, hd = 0; if (C) coCeoGone(s, T, true, f);
+  if (!r) { const L = coP(s, T.staff).filter(q => q.co.hdv && ok(q)).sort((a, b) => lv(b, 'biz') - lv(a, 'biz')); x = L[0]; r = ok(x); y0 = y; if (r) { hd = 1; dvHdOff(s, T, x); for (const e of T.f[f].dvs || []) if (e.hd === x.id) e.hd = null; T.staff = T.staff.filter(id => id !== x.id); x.co = null; } }
+  if (!r) return null; if (r.ij != null) wInstEnd(r, y); if (r.ag && !r.tk) return null; delete r.st; wcoSit(s, k, 'ceo', r, y0); if (hd) s.w.C[k].cf = r.id; /* v491: 취임하면 본부장으로 돌아간다 */ return x;
 }
 // ── v467 버츄얼 기획사: 데뷔한 기수는 그 회사의 기수 명단 (npc.js s.w.vr) 그대로 — 기수 · 데뷔한 해 · 활동명 · 구독자. 연습생과 데뷔 전 기수는 그 회사가 약속한 지망생 (r.pw — 다음 기수 npc.js vrNew의 앞줄) ──
 //   회사가 문을 닫으면 (k 없음) 데뷔한 사람은 활동을 접고, 연습생은 회사 밖 지망생으로
@@ -378,23 +378,23 @@ function schPaRekey(s, a, b) {
   for (const id in s.w.S) { const sc = s.w.S[id]; if (sc.pa) sc.pa = sc.pa.map(k => k === a ? b : k); if (sc.pm && sc.pm[a]) { sc.pm[b] = sc.pm[a]; delete sc.pm[a]; } for (const e of sc.ph || []) if (e[2] === a) e[2] = b; for (const e of sc.au || []) if (e[2] === A) e[2] = B; }
 }
 // 이어 하기 (family.js continueAs — npcCarry 앞). own: 부모가 살아 있어 회장으로 남을 수 있다. 돌려주는 값: [{ f, n 이름, k 자리 (문을 닫았으면 null), ceo 이름, own }]
-function coHandover(s, own) {
-  const t = coOn(s) ? coT(s) : null, out = []; if (!t || t.hire || t.st !== 'active' || !wcoEnsure(s)) return out;
+function coHandover(s, own, tp) { // tp: 새 최대 주주 (v491 — 대표에서 물러날 때. shtop.js shLose)
+  const t = coOn(s) ? coT(s) : null, out = [], why = tp ? '최대 주주가 바뀜' : '자녀에게 넘김'; if (!t || t.hire || t.st !== 'active' || !wcoEnsure(s)) return out;
   const main = coMainF(t), y = calY(s), fs = coFields(t).sort((a, b) => (b === main) - (a === main)), X = {};
   for (const f of fs) { const x = coHandSlot(s, f); if (x) X[f] = [x.k, coHandOpen(s, t, f, x)]; }
   //   문을 닫는 분야의 보증금과 남은 돈은 남는 회사로, 다 닫으면 주주에게 (shares.js shLiq). 닫는 회사의 빚은 사라진다 (company.js coClose와 같게)
   const to = X[main] ? main : fs.find(f => X[f]), into = to || main;
   for (const b of coBlds(t)) { const B = coBldB(t, b); if (!X[b] && B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', b); B.dep = 0; } }
   for (const f of fs) if (!X[f] && f !== into) { const F = t.f[f], v = Math.max(0, F.money || 0); F.money = 0; t.f[into].money = (t.f[into].money || 0) + v; }
-  coSync(t); if (!to) { if (t.money > 0) shLiq(s, t); t.f[into].money = 0; coSync(t); }
+  coSync(t); if (!to) { if (t.money > 0) out.tx = shLiq(s, t); t.f[into].money = 0; coSync(t); }
   for (const f of fs) {
     const nm0 = coFName(t, f), mk = t.f[f].meId ? 'me:' + t.f[f].meId : null, e = { f, n: X[f] ? X[f][1] : nm0, k: X[f] ? X[f][0] : null }; out.push(e);
-    if (!e.k) { coChMine(s, t, f, '자녀에게 넘김'); if (mk) schPaGone(s, mk, nm0); }
-    if (f === 'label') for (const g of t.groups.slice()) if (coGF(g) === f) lbRelease(s, t, g, '자녀에게 넘김', true);
+    if (!e.k) { coChMine(s, t, f, why); if (mk) schPaGone(s, mk, nm0); }
+    if (f === 'label') for (const g of t.groups.slice()) if (coGF(g) === f) lbRelease(s, t, g, why, true);
     const RP = e.k ? coRsPack(s, t, f) : null, T = coHandT(t, s, f, e.k ? e.n : `${nm0} ∅`); T.rsP = RP; /* v482: 함께 쓰던 사옥의 연구실까지 */ const P = coP(s, T.tr.concat(T.staff, ...T.groups.map(g => g.members))), st = new Set(T.staff), cx = e.k ? null : ceoP(s, coCeo(T, f)); if (cx) P.push(cx); s.tracks.agency = T;
     if (f === 'vidol') for (const x of P) if (x.co && !st.has(x.id)) x.job = x.co.gid ? '전 버츄얼 아이돌' : '전 연습생';
     try {
-      if (e.k) { const x = coHandCeo(s, T, f, e.k); if (x) e.ceo = x.name; } else coCeoGone(s, T, true, f);
+      if (e.k) { const x = tp && f === to && shHandTop(s, T, f, e.k, tp) || coHandCeo(s, T, f, e.k); if (x) e.ceo = x.name; } else coCeoGone(s, T, true, f);
       if (CO_ANR_FS.includes(f) && !e.k) coStkGone(s, T, f);
       const VD = f === 'vidol' ? coHandVt(s, T, e.k) : null; if (e.k) coHandDone(s, t, f, e.k); // v467
       hireReturn(s, T, e.k && f === 'mcn' ? e.k.slice(3) : null); if (VD && e.k) s.w.C[e.k].vd = VD;
@@ -408,6 +408,7 @@ function coHandover(s, own) {
   }
   const m = out.find(e => e.f === to), p = me(s), r = m && own ? wReg(s, p) : null;
   if (r && r.st !== 2 && !r.tm && !r.ps && !r.sct && !r.sj && !r.va && !r.yc && y - r.by < WP.oe) { m.own = wcoSlot(m.k).t > 1 ? '회장' : '창업자'; (s.w.wo = s.w.wo || {})[m.n] = r.id; r.ps = [y, m.own, 'biz', 'own', m.n]; delete r.st; delete r.ly; }
+  if (tp) shHandSh(s, t, out, to);
   t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = []; t.st = 'ended'; t.closed = y; return out;
 }
 // 새 인생의 기록 (family.js continueAs 끝)
