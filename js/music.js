@@ -1317,9 +1317,14 @@ function billPay(s, o) {
   const bill = { t: o.title || o.what, rows: R, note, px: PX }; // v257: px — 만든 때의 물가 지수
   if (t) t.lastBill = bill;
   (s.bills = s.bills || {})[o.what] = bill;
-  if (share > 0) earn(s, share, o.what, o.job);
+  const sh0 = share, ow = share > 0 ? earn(s, share, o.what, o.job) : null;
+  if (ow) { // v488: 내 회사 소속이면 회사 몫과 먼저 갚은 제작비까지 (shares.js ownPay)
+    if (ow.cut > 0) { R[R.length - 1][2] = 0; R.push([`${ow.lb ? '레이블' : '회사'} 몫 (${Math.round(ow.cut * 100)}%)`, -share * ow.cut], '-', ['내 몫', share * (1 - ow.cut), 1]); }
+    if (ow.x > 0) bill.note = ow.my > 0 ? `제작비 ${fmtBill(ow.x)}을 제외한 ${fmtBill(ow.my)}이 정산됐다.` : `내 몫 ${fmtBill(ow.x)}은 모두 제작비에 들어갔다.${ow.left > 0 ? ` 다음 정산에서 제외할 비용 ${fmtWon(ow.left)}.` : ''}`;
+    share = ow.my;
+  }
   // v259: 같이 나눠 받는 멤버들에게도 각자 몫을 적는다 (나와 같은 몫 — 갚을 비용을 뗀 뒤라, 비용에 다 들어갔으면 0원. person.js ernAdd)
-  if ((o.n || 1) > 1) for (const m of billMates(s, o)) ernAdd(s, m, share);
+  if ((o.n || 1) > 1) for (const m of billMates(s, o)) ernAdd(s, m, sh0);
   return { share, pay, mine, bill };
 }
 // 이 정산을 나와 같이 나눠 받는 사람들 (v259). o.who가 있으면 그 사람들 (일부만 나간 스케줄 · 프로젝트 그룹), 없으면 밴드 멤버 전원 · 그룹 멤버
@@ -5223,7 +5228,7 @@ E({
     const selfCost = signed ? 0 : 50e4, buyCost = signed ? 0 : 300e4;
     const go = (q, self, lyr, msg) => s => { queueEv(s, 'solo_relres', 1, { q, self, lyr, title: d.title }); if (!t.sn) askStageName(s, 'solo'); return msg; };
     const o = [];
-    if (lv(p, 'compose') >= 20) o.push({ t: '자작곡으로 낸다', h: `완성도는 작곡 실력에 달렸다 · 컨셉을 고른다 · 저작권료도 ${ownCo(s, 'solo') ? '회사' : '내'} 몫${selfCost ? ' · 제작비 ' + fmtWon(selfCost) : ''}`, ok: s => jobMoney(s, 'solo') >= selfCost, f: s => { if (selfCost) jobPay(s, selfCost, '음원 제작비', 'solo'); useSkill(s, p, 'compose', 2); pickConcept(s, { cb: 'soloT', title: d.title, what: '자작곡의', lyr: lv(p, 'lyric') >= 15 }); if (!t.sn) askStageName(s, 'solo'); return ''; } });
+    if (lv(p, 'compose') >= 20) o.push({ t: '자작곡으로 낸다', h: `완성도는 작곡 실력에 달렸다 · 컨셉을 고른다 · 저작권료도 ${ownCo(s, 'solo') ? '회사와 나눈다' : '내 몫'}${selfCost ? ' · 제작비 ' + fmtWon(selfCost) : ''}`, ok: s => jobMoney(s, 'solo') >= selfCost, f: s => { if (selfCost) jobPay(s, selfCost, '음원 제작비', 'solo'); useSkill(s, p, 'compose', 2); pickConcept(s, { cb: 'soloT', title: d.title, what: '자작곡의', lyr: lv(p, 'lyric') >= 15 }); if (!t.sn) askStageName(s, 'solo'); return ''; } });
     if (t.type === 'rap' && lv(p, 'lyric') >= 15) o.push({ t: '비트를 받고 가사는 직접 쓴다', h: `가사는 작사 실력에 달렸다${buyCost ? ' · 비트값 ' + fmtWon(buyCost / 2) : ''}`, ok: s => jobMoney(s, 'solo') >= buyCost / 2, f: s => { if (buyCost) jobPay(s, buyCost / 2, '비트 구입비', 'solo'); useSkill(s, p, 'lyric', 2); askTitle(s, 'soloLyr', { title: d.title, what: '직접 가사를 쓴 신곡의', q: (boughtQ(t.tier) + lv(p, 'lyric')) / 2 + 3 }); if (!t.sn) askStageName(s, 'solo'); return ''; } });
     o.push({ t: signed ? '회사가 구해 온 곡으로 낸다' : '작곡가에게 곡을 사서 낸다', h: buyCost ? '곡값 ' + fmtWon(buyCost) : '곡 완성도는 회사 크기에 따라 다르다', ok: s => jobMoney(s, 'solo') >= buyCost, f: s => { if (buyCost) jobPay(s, buyCost, '곡 구입비', 'solo'); return go(boughtQ(t.tier || 1), false, false, `새 노래 「${d.title}」 녹음을 시작했다.`)(s); } });
     o.push({ t: '이번엔 넘긴다', no: 1, h: '석 달 뒤에 다시', f: s => { t.nextRel = 3; return '신곡 발표를 미뤘다.'; } });

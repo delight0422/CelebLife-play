@@ -1903,7 +1903,7 @@ function showEnding(preview) {
   h += `<header class="en-hero"><div class="en-kicker">${handoff ? '이야기를 넘기며' : '인생 결산'}</div><div class="en-name">${U.esc(p.name)}</div><div class="en-title">${U.esc(title)}</div>${sub ? `<div class="en-sub">${U.esc(sub)}</div>` : ''}<div class="en-years">${years}</div>`
     + (badges.length ? `<div class="en-badges">${badges.map(([ic, n]) => `<span>${ic} ${n}</span>`).join('')}</div>` : '') + (last ? `<div class="en-last">${U.esc(last)}</div>` : '') + `</header>`;
   h += `<div class="en-body"><div class="en-col1">`;
-  const tiles = [['👥', '가장 많을 때 팬', fmtFans(s.peak.fans)], ['💰', '업계에서 번 돈', endWon(s.earned)], ['🏆', '받은 상', `${s.awards.length}개`], ['🎬', '작품', `${s.works.length}개`], ['💼', '해 본 일', `${jobs}가지`], ['👶', '자녀', `${kids(s).length}명`]];
+  const tiles = [['👥', '가장 많을 때 팬', fmtFans(s.peak.fans)], ['💰', '업계에서 번 돈', endWon(s.earned)], ['🏆', '받은 상', `${s.awards.length}개`], ['🎬', '작품', `${s.works.length}개`], ['💼', '해 본 일', `${jobs}가지`], ['👶', '자녀', `${kids(s).length}명`]].concat(shMine(s) > 0 ? [['📈', '회사 주식', endWon(shMine(s))], ['🏢', '내 지분율', shPcT(shPct(coT(s), s.me))], ['💵', '받은 월급 · 배당', endWon(coT(s).out || 0)]] : []); // v488
   h += `<section class="en-nums">${tiles.map(([ic, k, v]) => `<div class="en-n"><i>${ic}</i><b>${v}</b><span>${k}</span></div>`).join('')}</section>`;
   if (handoff && heirs.length) h += `<section class="en-sec"><h3>이어 받을 아이</h3><div class="heirs">${heirs.map(k => heirCard(s, k)).join('')}</div></section>`;
   h += endGraphHTML(s);
@@ -3917,7 +3917,8 @@ function panelMoney() {
   if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">${ernReal(s, sp) ? '최근 1년 한 달 평균 벌이' : '월급'} ${fmtWon(spouseIncome(s, sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
   if (roy) h += `<div class="mon-row"><span>저작권료·음원 수익 <span class="hint">조금씩 줄어든다</span></span><b class="pos">매달 약 ${fmtWon(roy)}</b></div>`;
   h += `<div class="mon-row"><span>지금까지 업계에서 번 돈</span><b>${fmtWon(s.earned)}</b></div>`;
-  h += `<div class="mon-row total"><span>총자산 (집 포함)</span><b>${fmtWon(s.money + ha)}</b></div>`;
+  const shv = shMine(s); if (shv) h += `<div class="mon-row"><span>「${U.esc(coT(s).name)}」 주식 <span class="hint">${shNT(shN(coT(s), s.me))}</span></span><b>${fmtWon(shv)}</b></div>`; // v488
+  h += `<div class="mon-row total"><span>총자산 (집${shv ? ' · 주식' : ''} 포함)</span><b>${fmtWon(s.money + ha + shv)}</b></div>`;
   const LA = lifeActs(s), L = LA.filter(a => a.sec === 'loan'), IV = LA.filter(a => a.sec === 'invest');
   if (L.length) h += `<div class="sec-h">💳 갚기 · 빌리기</div>` + L.map(actRow).join('');
   if (IV.length) h += `<div class="sec-h">💹 내 돈 굴리기</div>` + IV.map(actRow).join(''); // v257

@@ -735,18 +735,8 @@ function coFixed(s, t, f) {
 // v257: 적은 금액은 지금 물가의 금액이라, 물가 지수(PX)로 나눠 게임 안의 돈으로 되돌린다
 function wonVal(x) { const n = parseFloat(String(x == null ? '' : x).replace(/[^0-9.]/g, '')); return n > 0 ? Math.floor(Math.round(n * 1e4) * 1e4 / PX) : 0; }
 // 내 돈은 모회사에만 넣는다 (v169). v487: 넣은 돈만큼 새 주식을 받는다 (shares.js — n: 주식 수를 정해서 살 때. 없으면 넣은 돈 ÷ 새 주식 값). '돈 꺼내기'는 없앴다
-//   회사 돈이 내 돈이 되는 길은 대표 월급 · 배당 (둘 다 shares.js) · 회사를 정리할 때 (coWithdraw — coClose · heir.js)뿐이다. t.out = 그렇게 받은 돈 (세금 떼기 전)
+//   회사 돈이 내 돈이 되는 길은 대표 월급 · 배당 · 대표 활동 정산 (ownPay) · 회사를 정리할 때 (shLiq — coClose · heir.js)뿐이다 (모두 shares.js). t.out = 그렇게 받은 돈 (세금 떼기 전)
 function coDeposit(s, t, v, n) { if (t.hire) return; v = Math.round(v); shFix(s, t); const m = n || Math.floor(v / shPrice(t) + 1e-6); addMoney(s, -v, '회사에 넣은 돈'); const F = coF(t); F.money = (F.money || 0) + v; coSync(t); t.inv += v; coLed(t, '내가 넣은 돈', v); shIssue(s, t, s.me, m, v); }
-// 정리하고 남은 회사 돈. 주식을 산 돈 (넣은 돈)보다 많이 받은 만큼만 '업계에서 번 돈'이 된다 (v487: 그동안 받은 월급 · 배당은 받을 때 이미 셌다)
-function coWithdraw(s, t, v) {
-  if (t.hire) return;
-  v = Math.round(v);
-  const F = coF(t);
-  F.money = (F.money || 0) - v; coSync(t); t.out += v; coLed(t, '내가 꺼낸 돈', -v);
-  addMoney(s, v, '회사 정리하고 남은 돈');
-  const prof = Math.max(0, v - t.inv);
-  if (prof > 0) { s.earned += prof; s.mon.ent += prof; s.lastEntT = s.t; jobEarnAdd(s, 'agency', prof); }
-}
 // 회사 사이 돈 옮기기 (v169): 출자 (모회사 → 자회사) · 배당 (자회사 → 모회사)
 // 출자: 자회사 자본금이 늘고, 자회사가 등록면허세를 낸다. 그냥 주는 길은 없다 (그냥 주면 자회사 이익으로 잡혀 법인세가 붙는다)
 // 배당: 지난 결산까지 쌓인 이익(F.re) 안에서만. 모회사가 받는 배당에는 세금이 없다
@@ -1237,7 +1227,7 @@ E({
     return { log: `${REGION_BY[loc].n}의 ${o.n}에 ${CO_FIELDS[d.f].n} ${josa(`「${name}」`, '을를')} 차렸다! 보증금 ${fmtWon(t.bld.dep)}을 내고 자본금 ${fmtWon(o.cap0)}으로 시작한다. 주식 ${shNT(shTot(t))}를 모두 가졌다${regTax ? ` (설립 등기 등록면허세 ${fmtWon(regTax)})` : ''}. 메인 화면 왼쪽의 「회사 대표」를 누르면 회사를 관리할 수 있다.` + (!hadBiz && has(me(s), 'biz') ? `\n\n회사를 차리면서 '사업' 특기를 새로 얻었다. 회사를 운영할수록 늘고, 영업과 회사 일에 쓰인다.` : '') + lm };
   },
 });
-// 회사 정리: 소속된 사람은 모두 떠난다. 남은 자본금은 내 돈, 모자란 돈은 내 빚
+// 회사 정리: 소속된 사람은 모두 떠난다. 남은 회사 돈은 주주가 지분율대로 나누고, 갚지 못한 빚은 회사와 함께 사라진다 (v488 — 상법 331조: 주주는 넣은 돈까지만 책임진다. 예전엔 내 빚이 됐다)
 function coClose(s, why) {
   const t = coT(s);
   // v170: 고용 CEO는 회사를 정리하지 못한다 (물러날 뿐)
@@ -1253,13 +1243,13 @@ function coClose(s, why) {
   t.tr = []; t.staff = []; t.crs = []; t.vw = []; t.aw = [];
   // v241: 사옥을 내놓으며 낸 보증금을 돌려받는다
   for (const b of coBlds(t)) { const B = coBldB(t, b); if (B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', b); B.dep = 0; } }
-  // 자회사 돈은 모회사로 모은다 (모자란 돈은 모회사가 갚는다)
+  // 자회사에 남은 돈은 모회사로 모은다 (자회사 빚은 그 회사와 함께 사라진다 — v488)
   const m = coMainF(t);
-  for (const f of coFields(t)) if (f !== m) { const F = t.f[f], v = F.money || 0; F.money = 0; t.f[m].money = (t.f[m].money || 0) + v; }
+  for (const f of coFields(t)) if (f !== m) { const F = t.f[f], v = Math.max(0, F.money || 0); F.money = 0; t.f[m].money = (t.f[m].money || 0) + v; }
   coSync(t);
   let x = '';
-  if (t.money > 0) { const v = t.money; coWithdraw(s, t, v); x = ` 남은 자본금 ${fmtWon(v)}은 내 돈이 됐다.`; }
-  else if (t.money < 0) { s.debt += -t.money; x = ` 갚지 못한 자본금 ${fmtWon(-t.money)}은 내 빚이 됐다.`; t.f[m].money = 0; coSync(t); }
+  if (t.money > 0) x = ' ' + shLiq(s, t);
+  else if (t.money < 0) { t.lostD = -t.money; x = ` 갚지 못한 빚 ${fmtWon(-t.money)}은 회사와 함께 사라졌다.`; t.f[m].money = 0; coSync(t); }
   coCeoGone(s, t, true);
   if (typeof scEnd === 'function') scEnd(t); // v451: 맡긴 조사
   if (typeof rcEnd === 'function') rcEnd(s, t); // v452
@@ -1267,7 +1257,7 @@ function coClose(s, why) {
   milestone(s, why === '파산' ? `${age(s)}세에 ${josa(`「${t.name}」`, '이가')} 파산했다.` : `${age(s)}세에 ${josa(`「${t.name}」`, '을를')} 정리했다.`);
   return `${josa(`「${t.name}」`, '을를')} 정리했다.${x}`;
 }
-// 자회사 하나만 정리 (v169): 그 회사 사람은 모두 떠나고, 남은 자본금은 모회사로 간다 (모자란 돈은 모회사가 갚는다)
+// 자회사 하나만 정리 (v169): 그 회사 사람은 모두 떠나고, 남은 자본금은 모회사로 간다. 갚지 못한 빚은 그 회사와 함께 사라진다 (v488 — 모회사도 넣은 돈까지만 책임진다)
 function coCloseSub(s, f, why) {
   const t = coT(s), F = t.f[f], n = coFName(t, f), m = coMainF(t);
   if (!F || f === m) return '';
@@ -1283,7 +1273,8 @@ function coCloseSub(s, f, why) {
   if (f === 'anime') t.aw = [];
   // v241: 따로 얻은 사옥은 내놓고 낸 보증금을 돌려받는다
   if (F.own && F.bld && F.bld.dep > 0) { coIn(t, F.bld.dep, '사옥 보증금 돌려받음', f); F.bld.dep = 0; }
-  const v = F.money || 0;
+  const v0 = F.money || 0, v = Math.max(0, v0);
+  if (v0 < 0) { F.money = 0; }
   coLed(t, '자회사 정리', -v, f, true); coLed(t, '자회사 정리', v, m, true);
   t.f[m].money = (t.f[m].money || 0) + v;
   coCeoGone(s, t, true, f);
@@ -1295,7 +1286,7 @@ function coCloseSub(s, f, why) {
   coRsSync(s, t); // v477
   if (UI.coF === f) UI.coF = null;
   milestone(s, why === '파산' ? `${age(s)}세에 자회사 ${josa(`「${n}」`, '이가')} 파산했다.` : `${age(s)}세에 자회사 ${josa(`「${n}」`, '을를')} 정리했다.`);
-  return `자회사 ${josa(`「${n}」`, '을를')} 정리했다. ${v >= 0 ? `남은 자본금 ${fmtWon(v)}은 모회사로 갔다.` : `모자란 ${fmtWon(-v)}은 모회사가 갚았다.`}`;
+  return `자회사 ${josa(`「${n}」`, '을를')} 정리했다. ${v0 >= 0 ? `남은 자본금 ${fmtWon(v)}은 모회사로 갔다.` : `갚지 못한 빚 ${fmtWon(-v0)}은 회사와 함께 사라졌다.`}`;
 }
 // 자본금이 바닥났을 때 (v169: 회사마다). 자회사가 먼저, 모회사는 그다음
 // v357: 빚이 한도 (coLim — 세계 회사와 같은 한도)를 넘은 회사만 (예전엔 자본금이 1원만 모자라도). '한도 넘긴 채 둔다'를 고르면 (F.ov) 한도 안으로 돌아오거나 1월 평가 때까지 묻지 않는다
@@ -4043,7 +4034,7 @@ function coRankToast(msg) { return ['🏆', `그룹 등급 ↑ · ${msg.replace(
 // 예전 (v356까지): 평판이 40 · 70을 넘으면 그달 바로 커졌다 (coTierOfRep — 지금은 처음 크기에만 쓴다). 이제 세계 회사와 같은 규칙 (worldco.js wcoEvalJ):
 //   해마다 1월에 지난해 장부 · 평판 · 실체를 같은 분야 세계 회사들과 견준다 (세계 회사들의 순위는 그대로 — wcoRankMine). 분야마다 (자회사도 따로)
 //   크기 구성 한도 · 대형 몫은 내가 세운 회사에 닿지 않는다 (사용자: "4. 1" — 세계 회사 자리 밖). 맡은 회사는 세계 회사 자리라 크기 구성을 지키고 세계 기록도 함께 바꾼다 (wcoTierSet)
-//   빈 회사 닫기 · 파산 뒤 창업 금지는 없다 (세계에 없는 규칙을 만들지 않는다). 파산하면 남은 빚은 내 빚 (사용자: "3. 2" — 자회사는 모회사가 갚는다)
+//   빈 회사 닫기 · 파산 뒤 창업 금지는 없다 (세계에 없는 규칙을 만들지 않는다). 파산하면 남은 빚은 사라진다 (v488 — 사용자 2026-12-29: "법대로 사라진다". v357에는 내 빚이었다)
 //   경영 성향 배수는 v358 전까지 1. 대표가 나면 내 사업 특기, 그 회사에 CEO가 있으면 CEO의 사업 특기 (곡선 coHHc — 세계 대표와 같은 식)
 //   커지는 데 드는 돈: 지금 내 회사 고정비 (coFixed)의 buf달치 (세계 회사는 다음 크기 고정비 — 내 회사는 크기마다 고정비가 정해져 있지 않다) · 영상 · 애니는 다음 크기 작품 한 편 제작비 이상
 const CO_WKD = { music: 'music', vidol: 'vtuber', mcn: 'mcn', video: 'prod', anime: 'ani', label: 'music', sf: 'sf' /* v408 */ }, CO_DEBT_INT = '빚 이자';
@@ -4070,8 +4061,8 @@ const CO_DD = [
   ['빚 한도 초과', '빚이 한도를 넘으면 창이 뜬다: 내 돈 · 자회사 배당 · 내 빚으로 메우거나, 한도를 넘긴 채 두거나 (한도 안으로 돌아오거나 1월 평가 뒤에 다시 묻는다), 회사를 정리한다. 처음 적힌 값은 빚을 모두 갚고 6개월 치 운영비를 더한 것'],
   ['1월 평가', '해마다 1월에 지난해 장부 · 평판 · 소속 (제작사는 최근 3년 작품)을 같은 분야 업계 회사들과 견준다. 손익 · 평판이 위쪽이고 흑자 · 자본이 넉넉하면 커질 수 있고 (대표의 사업 실력이 높을수록 잘 된다), 적자가 이어지거나 평판이 아래쪽이면 줄어들 수 있다. 크기가 바뀌면 3년 동안은 그대로. 세운 첫해는 견주지 않는다'],
   ['브랜드 가치', '같은 분야 회사 (업계 회사와 내 회사 — 음악은 한국 회사만) 가운데 지금 평판 순위'],
-  ['파산', '빚이 한도를 넘고 지난해 적자면: 중형 · 대형은 한 단계 줄고 1년의 기회를 받는다 · 다음 1월에도 그러면 파산. 소형은 적자가 2년 이어지면 파산 (영상 · 애니 제작사는 3년). 만드는 작품이 있으면 다음 해로 미룬다. 파산하면 사옥 보증금으로 빚을 갚고, 남은 빚은 내 빚이 된다 (자회사는 모회사가 갚는다). 문 닫은 회사 목록에 남는다'],
-  ['회사 정리', '소속된 사람은 모두 떠나고, 남은 자본금은 내 돈 · 모자란 돈은 내 빚이 된다. 자회사를 정리하면 그 회사 사람만 떠나고 남은 돈은 모회사로 간다 (모자란 돈은 모회사가 갚는다)'],
+  ['파산', '빚이 한도를 넘고 지난해 적자면: 중형 · 대형은 한 단계 줄고 1년의 기회를 받는다 · 다음 1월에도 그러면 파산. 소형은 적자가 2년 이어지면 파산 (영상 · 애니 제작사는 3년). 만드는 작품이 있으면 다음 해로 미룬다. 파산하면 사옥 보증금으로 빚을 갚고, 남은 빚은 회사와 함께 사라진다. 문 닫은 회사 목록에 남는다'],
+  ['회사 정리', '소속된 사람은 모두 떠난다. 남은 돈은 주주가 지분율대로 나누고, 넣은 돈보다 많이 받으면 그만큼에 배당 세금이 붙는다. 갚지 못한 빚은 회사와 함께 사라진다 (주식회사의 주주는 넣은 돈까지만 책임진다). 자회사를 정리하면 그 회사 사람만 떠나고 남은 돈은 모회사로 간다'],
   ['자회사 · 그룹', '자회사를 세우면 그룹이 되고 그룹 이름을 정한다 (설립 비용은 모회사 자본금에서)'],
   ['법인세', '회사마다 한 해 순이익의 10~25%. 8월에 작년 몫의 절반을 미리 내고 3월에 나머지를 낸다. 손해 본 해의 손해는 다음 해들 이익에서 빼 준다'],
   ['맡은 회사 (고용 CEO)', '남의 회사라 자본금은 회장 돈이다. 주식이 없어 돈을 넣거나 배당을 받을 수 없고, 자회사도 세울 수 없다. 월급과 보너스만 받는다. 빚이 한도를 넘으면 회장이 한 번은 메워 주지만, 두 번째에는 물러나야 한다. 1월 평가는 업계 회사와 똑같고 (크기 구성 한도까지), 파산하면 물러나고 회사는 문을 닫는다'],
@@ -4293,15 +4284,13 @@ function coEvalYear(s, t) {
       if (sl && s.w && s.w.C && s.w.C[k]) { s.w.cq = s.w.cq || []; wcoQPush(wcoMPend(s, wcoTierCnt(s)), s.w.cq, k, sl, sl.t, 'bk', y); }
       d.x = `${ot} ${josa(on, '이가')} 회사를 닫기로 했다. CEO 자리에서 물러났다.`;
     } else if (f === m) {
-      const dep = coBlds(t).reduce((a, b) => { const B = coBldB(t, b); return a + (B && B.dep > 0 ? B.dep : 0); }, 0), d0 = s.debt;
-      coClose(s, '파산');
-      const rest = s.debt - d0;
-      d.x = `${dep > 0 ? `사옥 보증금 ${fmtWon(dep)}으로 빚을 갚았다. ` : ''}${rest > 0 ? `남은 빚 ${fmtWon(rest)}은 내 빚이 됐다.` : '빚을 모두 갚았다.'}`;
+      const dep = coBlds(t).reduce((a, b) => { const B = coBldB(t, b); return a + (B && B.dep > 0 ? B.dep : 0); }, 0);
+      delete t.lostD; coClose(s, '파산'); const rest = t.lostD || 0;
+      d.x = `${dep > 0 ? `사옥 보증금 ${fmtWon(dep)}으로 빚을 갚았다. ` : ''}${rest > 0 ? `남은 빚 ${fmtWon(rest)}은 회사와 함께 사라졌다.` : '빚을 모두 갚았다.'}`;
     } else {
-      const m0 = coM(t, m);
+      const B = F.own && F.bld, rest = -((F.money || 0) + (B && B.dep > 0 ? B.dep : 0));
       coCloseSub(s, f, '파산');
-      const paid = m0 - coM(t, m);
-      d.x = paid > 0 ? `모회사 ${josa(`「${coFName(t, m)}」`, '이가')} 남은 빚 ${fmtWon(paid)}을 갚았다.` : '빚을 모두 갚았다.';
+      d.x = rest > 0 ? `남은 빚 ${fmtWon(rest)}은 회사와 함께 사라졌다.` : '빚을 모두 갚았다.';
     }
     queueEv(s, 'co_bk', 0, d);
   }
@@ -5174,12 +5163,12 @@ function coTabHome(s, t, f) {
   f = f || coMainF(t);
   if (t.hire) return hireTabHome(s, t, f);
   const rk = Math.max(coRank(t), t.rankMax || 0), main = f === coMainF(t), subs = coFields(t).filter(x => x !== f);
-  // 내 회사 소속으로 하는 내 활동 (v105): 비용 · 수익이 자본금으로 오간다 (모회사 창에만)
+  // 내 회사 소속으로 하는 내 활동 (v105): 비용은 회사가 내고, 수익은 다른 아티스트처럼 나눈다 (v488 — 모회사 창에만)
   const ownIds = Object.keys(OWN_CO_N).filter(j => ownCo(s, j) && (main || (f === 'label' && ownCoF(s, j) === 'label'))), own = ownIds.map(j => CAREERS[j].n);
   // v187: 입지 · 집에서의 거리 (v358부터 입지 괄호). 그룹이면 등급 · 자회사 · 모회사는 그룹 창에 (겹치지 않게)
   const lb = coLocB(s, t), grp = subs.length > 0 || !main;
   //   v358: 첫 줄 이름은 '규모' (사용자: "'아이돌/밴드 기획사'는 너무 길다 … 그냥 저 줄 이름은 '규모'로 바꿔") · '집에서' 줄은 입지 괄호로
-  let h = infoTable([['규모', coRepLine(s, t, f)], ...coEvRow(s, t, f), ...coTdRow(s, t, f), ...(typeof schPaCoRow === 'function' ? schPaCoRow(s, t, f) : []), ['입지', `${REGION_BY[coLocR(s, t)].n}${coDistIn(coDist(s, t))} · ${coBld(t, f) === f ? `사옥 임대료 월 ${fmtWon(coOfficeF(t, f))}` : `사옥 임대료는 ${josa(`「${coFName(t, coBld(t, f))}」`, '이가')} 낸다`}${lb > 1 ? ` · 대표가 직접 하는 회사 일 +${Math.round((lb - 1) * 100)}%` : ''}`], coBldRow(s, t, f), own.length ? (typeof bandLb === 'function' && bandLb(s) && ownIds.includes('band') ? ['내 레이블 소속 내 활동', `${own.join(' · ')} (${ownIds.length > 1 ? '밴드는 ' : ''}레이블 몫 ${pctN(LB_CUT_MY)} · 공연 · 투어 비용은 레이블 · 내 몫은 자본금)`] : ['내 회사 소속 내 활동', `${own.join(' · ')} (비용 · 수익은 자본금)`]) : null, grp ? null : ['등급', coRankName(t, rk)], t.f.music || t.f.label ? ['받은 상', `${t.awN}개`] : null]);
+  let h = infoTable([['규모', coRepLine(s, t, f)], ...coEvRow(s, t, f), ...coTdRow(s, t, f), ...(typeof schPaCoRow === 'function' ? schPaCoRow(s, t, f) : []), ['입지', `${REGION_BY[coLocR(s, t)].n}${coDistIn(coDist(s, t))} · ${coBld(t, f) === f ? `사옥 임대료 월 ${fmtWon(coOfficeF(t, f))}` : `사옥 임대료는 ${josa(`「${coFName(t, coBld(t, f))}」`, '이가')} 낸다`}${lb > 1 ? ` · 대표가 직접 하는 회사 일 +${Math.round((lb - 1) * 100)}%` : ''}`], coBldRow(s, t, f), own.length ? (typeof bandLb === 'function' && bandLb(s) && ownIds.includes('band') ? ['내 레이블 소속 내 활동', `${own.join(' · ')} (${ownIds.length > 1 ? '밴드는 ' : ''}레이블 몫 ${pctN(LB_CUT_MY)} · 공연 · 투어 비용은 레이블)`] : ['내 회사 소속 내 활동', `${own.join(' · ')}`]) : null, grp ? null : ['등급', coRankName(t, rk)], t.f.music || t.f.label ? ['받은 상', `${t.awN}개`] : null]);
   // 내 회사 소속 내 활동은 눌러서 그 직업 창으로 간다 (v116 버그 11)
   if (ownIds.length) h += `<div class="ap-row">${ownIds.map(j => `<button class="btn sm" data-job="${j}" data-from="company">${jobIc(j)} ${U.esc(jobName(j))} 창 열기</button>`).join('')}</div>`;
   // v169: 내 돈은 모회사에만 넣는다. 자회사 창에는 모회사로 배당 · 이 자회사 정리
@@ -5339,7 +5328,7 @@ function coTabGrp(s, t, f) {
   const hasV = PS.some(x => x.kind === 'vt'), hasM = PS.some(x => x.kind !== 'vt'), pastN = hasV && hasM ? '해체·졸업' : hasV ? '졸업한 기수' : '해체한 그룹';
   let h = ids.length > 1 ? `<div class="ap-row">` + (myB ? `<button class="ap-tab ${sel === 'mine' ? 'on' : ''}" data-cogrp="mine">🎸 ${U.esc(myB.b.name)} · 내 밴드</button>` : '') + GS.map(g => `<button class="ap-tab ${sel === g.id ? 'on' : ''}" data-cogrp="${g.id}">${U.esc(coGrpTabN(g))}${g.cbRd === 1 && sel !== g.id && coCbManual(s, t, g) ? '<i class="rdot in"></i>' : ''}</button>`).join('') + (PS.length ? `<button class="ap-tab ${sel === 'past' ? 'on' : ''}" data-cogrp="past">${pastN}<span class="ap-n">${t.past.length}</span></button>` : '') + `</div>` : '';
   if (myB && sel === 'mine') {
-    h += `<div class="sec-h"><span>${U.esc(myB.b.name)}</span> <span class="n">${typeof bandLb === 'function' && bandLb(s) ? `내 밴드 · 레이블 몫 ${pctN(LB_CUT_MY)} · 공연 · 투어 비용은 레이블` : '내 밴드 · 비용 · 수익은 자본금'}</span></div>`;
+    h += `<div class="sec-h"><span>${U.esc(myB.b.name)}</span> <span class="n">${typeof bandLb === 'function' && bandLb(s) ? `내 밴드 · 레이블 몫 ${pctN(LB_CUT_MY)} · 공연 · 투어 비용은 레이블` : `내 밴드 · 회사 몫 ${pctN(CO_CUT)}`}</span></div>`;
     h += infoTable([['지금', careerStatus(s, 'band')], ...(f === 'label' ? coTwTeams(s, t, f, 'me:band') : []),
       { h: '멤버', items: [{ who: s.me, t: `${me(s).name} (나)`, sub: partN(myB.b.my) }].concat(bandAll(s, myB).map(x => ({ who: x.id, t: x.name, sub: `${pAge(s, x)}세 · ${partN(myB.b.part[x.id])}${milSub(s, x)}` }))) },
       { h: '최근 곡', items: s.works.filter(w => w.type === '밴드 싱글').slice(-5).reverse().map(w => `${w.y} 「${w.title}」${w.note ? ' · ' + w.note : ''}`) }]);

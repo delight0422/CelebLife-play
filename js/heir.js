@@ -382,11 +382,11 @@ function coHandover(s, own) {
   const t = coOn(s) ? coT(s) : null, out = []; if (!t || t.hire || t.st !== 'active' || !wcoEnsure(s)) return out;
   const main = coMainF(t), y = calY(s), fs = coFields(t).sort((a, b) => (b === main) - (a === main)), X = {};
   for (const f of fs) { const x = coHandSlot(s, f); if (x) X[f] = [x.k, coHandOpen(s, t, f, x)]; }
-  //   문을 닫는 분야의 보증금과 남은 돈은 남는 회사로, 다 닫으면 부모의 돈 · 빚으로 (company.js coClose와 같게)
+  //   문을 닫는 분야의 보증금과 남은 돈은 남는 회사로, 다 닫으면 주주에게 (shares.js shLiq). 닫는 회사의 빚은 사라진다 (company.js coClose와 같게)
   const to = X[main] ? main : fs.find(f => X[f]), into = to || main;
   for (const b of coBlds(t)) { const B = coBldB(t, b); if (!X[b] && B && B.dep > 0) { coIn(t, B.dep, '사옥 보증금 돌려받음', b); B.dep = 0; } }
-  for (const f of fs) if (!X[f] && f !== into) { const F = t.f[f], v = F.money || 0; F.money = 0; t.f[into].money = (t.f[into].money || 0) + v; }
-  coSync(t); if (!to) { if (t.money > 0) coWithdraw(s, t, t.money); else if (t.money < 0) s.debt += -t.money; t.f[into].money = 0; coSync(t); }
+  for (const f of fs) if (!X[f] && f !== into) { const F = t.f[f], v = Math.max(0, F.money || 0); F.money = 0; t.f[into].money = (t.f[into].money || 0) + v; }
+  coSync(t); if (!to) { if (t.money > 0) shLiq(s, t); t.f[into].money = 0; coSync(t); }
   for (const f of fs) {
     const nm0 = coFName(t, f), mk = t.f[f].meId ? 'me:' + t.f[f].meId : null, e = { f, n: X[f] ? X[f][1] : nm0, k: X[f] ? X[f][0] : null }; out.push(e);
     if (!e.k) { coChMine(s, t, f, '자녀에게 넘김'); if (mk) schPaGone(s, mk, nm0); }

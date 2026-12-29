@@ -113,6 +113,33 @@ E({
   submit(s, d, v) { if (!shLive(s) || !shPayOn(s, coT(s))) return { log: '' }; const t = coT(s), mx = shPayMax(s, t); t.payR = U.clamp(numVal(v.n) * 1e4 / PX / mx, 0, 1); if (t.payR > 0.999) t.payR = 1; return { log: t.payR > 0 ? `대표 월급을 월 ${josa(fmtWon(shPay(s, t)), '으로')} 정했다.` : '대표 월급을 받지 않기로 했다.' }; },
 });
 
+// ───── v488: 대표가 내 회사 소속으로 활동한 돈 ─────
+// 그 회사의 다른 아티스트와 같은 비율: 기획사 · 버츄얼 기획사는 회사 몫 CO_CUT, MCN은 처음 영입할 때의 회사 몫, 레이블은 LB_CUT_MY.
+//   내 레이블 소속 밴드는 돈이 들어오기 전에 레이블 몫을 이미 뗐다 (music.js lbIn) — 나머지가 모두 내 몫
+function ownCut(f, j) { return f === 'label' ? (j === 'band' ? 0 : LB_CUT_MY) : f === 'mcn' ? CO_MCN_CUTS[1] : CO_CUT; }
+//   음반 제작비는 다른 아티스트처럼 (company.js coSettle — g.debt) 내 몫에서 먼저 갚는다. 공연 · 편집자 비용은 회사가 낸다
+const OWN_REC = ['밴드 새 곡 제작비', '신곡 제작비', '기획 · 데모곡', '곡 구입비'];
+function ownOwe(t, j, v, label) { if (v > 0 && OWN_REC.includes(label)) { const O = t.owe = t.owe || {}; O[j] = (O[j] || 0) + v; } }
+//   돌려주는 값 (정산서 — music.js billPay): { my 실제로 받은 돈, x 갚은 제작비, cut 회사 몫, left 남은 제작비, lb }
+function ownPay(s, t, f, j, v, c0) { // c0: 회사 몫을 정해 줄 때 (game.js royalties)
+  const cut = c0 != null ? c0 : ownCut(f, j); let my = Math.round(v * (1 - cut)); const o = t.owe && t.owe[j] || 0, x = Math.min(o, my);
+  if (x > 0) { my -= x; if (o - x > 0) t.owe[j] = o - x; else delete t.owe[j]; }
+  const R = { my: Math.max(0, my), x, cut, left: Math.max(0, o - x), lb: f === 'label' };
+  if (!(my > 0)) return R;
+  coOut(t, my, '대표 활동 정산', f); addMoney(s, my, '내 회사 정산', true); jobEarnAdd(s, j, my); return R;
+}
+// ───── v488: 정리 ─────
+// 남은 회사 돈을 주주가 지분율대로 나눈다. 넣은 돈을 넘는 몫은 배당으로 보고 세금을 뗀다 (의제배당 — 소득세법 17조)
+function shLiq(s, t) {
+  shFix(s, t); const v = Math.round(t.money), mine = Math.round(v * shPct(t, s.me)), g = Math.max(0, mine - t.inv), tax = divTax(g), F = coF(t);
+  F.money = (F.money || 0) - v; coSync(t); t.out += mine; coLed(t, '내가 꺼낸 돈', -v);
+  addMoney(s, mine - tax, '회사 정리하고 남은 돈');
+  if (g > 0) { s.earned += g - tax; s.mon.ent += g - tax; s.lastEntT = s.t; jobEarnAdd(s, 'agency', g - tax); }
+  return `남은 회사 돈 ${fmtWon(v)} 가운데 ${josa(fmtWon(mine - tax), '을를')} 받았다${tax ? ` (배당 세금 ${fmtWon(tax)}을 뗐다)` : ''}.`;
+}
+// 내가 가진 주식의 값 (재산에 넣는다). 빚이 더 많은 회사면 0
+function shMine(s) { const t = coOn(s) ? coT(s) : null; return t && !t.hire && t.sh ? Math.round((t.px || 0) * shN(t, s.me)) : 0; }
+
 // ───── 3월 결산 ─────
 // 나눌 수 있는 돈 = 지난해 순이익 − 법인세 (모든 분야의 합). 현금은 모회사 돈에서 나간다 (모자라면 있는 만큼만)
 // 1월 (company.js coTaxYear — 1월 평가 앞): 지난해 순이익과 법인세를 적어 둔다. 순이익은 지난 손해를 빼기 전 값 (F.tax.net), 법인세는 한 해 몫 (8월에 미리 낸 것까지)

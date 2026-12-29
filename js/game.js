@@ -683,7 +683,8 @@ function earn(s, v, label, job) {
   // v237: 업계 냉대 — 얼굴이 나오는 직업은 일감 값 · 정산에서 이미 깎았다. 그 밖의 직업은 여기서 깎는다
   if (j && !FACE_JOBS.includes(j) && coldK(s, j)) v = Math.round(v * coldPayM(s, j));
   // 내 회사 소속 활동이면 수익은 자본금으로 (대표 월급 · 배당으로 받을 때 '업계에서 번 돈'이 된다 — v487)
-  if (co) { coIn(co, v, OWN_CO_N[j] + ' 수입', ownCoF(s, j)); return; }
+  // v488: 그 회사의 다른 아티스트처럼 회사 몫을 뗀 나머지를 바로 받는다 (shares.js ownPay)
+  if (co) { const f = ownCoF(s, j); coIn(co, v, OWN_CO_N[j] + ' 수입', f); return ownPay(s, co, f, j, v); }
   addMoney(s, v, label, true); jobEarnAdd(s, j, v);
 }
 // ───── 내 회사 소속 활동 (v105, 9-2) ─────
@@ -707,7 +708,7 @@ function ownCoTag(s, job) { const t = ownCo(s, job); return !t ? '' : ownCoF(s, 
 // v261: 레이블이 있으면 솔로 · 밴드 · 연주는 레이블 돈으로 (기획사와 레이블이 다 있어도 레이블)
 function ownCoF(s, job) { const t = s.tracks.agency || {}, f = t.f || {}; return job === 'youtube' ? (f.vidol && (!f.mcn || (s.tracks.youtube || {}).mode === 'vt') ? 'vidol' : 'mcn') : f.label ? 'label' : 'music'; }
 function jobMoney(s, job) { const t = ownCo(s, job); return t ? coM(t, ownCoF(s, job)) : s.money; }
-function jobPay(s, v, label, job) { const t = ownCo(s, job); if (t) coOut(t, v, OWN_CO_N[job] + ' 비용', ownCoF(s, job)); else addMoney(s, -v, label); }
+function jobPay(s, v, label, job) { const t = ownCo(s, job); if (t) { coOut(t, v, OWN_CO_N[job] + ' 비용', ownCoF(s, job)); ownOwe(t, job, v, label); } else addMoney(s, -v, label); }
 function addStress(s, v) { if (v > 0) v *= pm(s, 'stressGain'); s.stress = U.clamp(s.stress + v, 0, 100); }
 function schoolBonus(s, k) {
   const a = age(s), e = s.edu;
@@ -2117,7 +2118,7 @@ function econStep(s) {
   for (const b of s.brands || []) dk(b, ['fee']);
   const t = T.agency;
   if (t && t.f && trackOn(s, 'agency')) {
-    dk(t, ['inv', 'out']); dk(t.ag, ['net', 'tax']); if (t.px > 0) t.px /= g; /* v487: 주가 — 다음 결산까지 화면 금액 그대로 (작은 값이라 반올림하지 않는다) */ dk(t.hire, ['sal', 'fx0']); if (t.hire && t.hire.dir === 'profit') dk(t.hire, ['b0', 'goal']);
+    dk(t, ['inv', 'out']); dk(t.ag, ['net', 'tax']); if (t.owe) dk(t.owe, Object.keys(t.owe)); if (t.px > 0) t.px /= g; /* v487: 주가 — 다음 결산까지 화면 금액 그대로 (작은 값이라 반올림하지 않는다) */ dk(t.hire, ['sal', 'fx0']); if (t.hire && t.hire.dir === 'profit') dk(t.hire, ['b0', 'goal']);
     for (const f in t.f) { const F = t.f[f]; dk(F, ['money', 're', 'cap', 'loss', 'lastTax', 'taxMid']); if (F.tax && !F.tax.paid) dk(F.tax, ['net', 'base', 'due', 'mid']); dk(F.ceo, ['sal', 'full']); }
     for (const G of t.groups || []) dk(G, ['debt']);
     if (typeof coSync === 'function') coSync(t);
@@ -2171,14 +2172,14 @@ function royalties(s) {
   const by = {};
   // 내 회사 소속으로 낸 곡(c.co)은 회사가 있는 동안 자본금으로 들어간다 (v105)
   const co = trackOn(s, 'agency') ? s.tracks.agency : null;
-  let toCo = 0;
+  const toCo = {};
   for (const c of s.catalog) {
     workPay(s, c.title, c.m);
-    if (c.co && co) toCo += c.m;
+    const cj = c.job || 'solo'; if (c.co && co && ownCoFit(co, cj, (s.tracks[cj] || {}).mode === 'vt')) toCo[cj] = (toCo[cj] || 0) + c.m;
     else { sum += c.m; if (c.job) by[c.job] = (by[c.job] || 0) + c.m; }
     c.m = Math.max(c.floor, Math.round(c.m * 0.95));
   }
-  if (toCo > 0) coIn(co, toCo, '대표 음원 · 저작권 수익', 'music');
+  for (const j in toCo) { const f = ownCoF(s, j); coIn(co, toCo[j], '대표 음원 · 저작권 수익', f); ownPay(s, co, f, j, toCo[j], f === 'label' ? LB_CUT_MY : null); } // v488: 그 활동의 회사로 들어오고, 그 활동의 제작비를 갚는다 (레이블 밴드도 저작권료는 아직 레이블 몫을 떼지 않았다)
   if (sum > 0) { addMoney(s, sum, '저작권료·음원 수익', true); for (const j in by) jobEarnAdd(s, j, by[j]); }
 }
 function bodyMonth(s) {

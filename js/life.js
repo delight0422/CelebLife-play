@@ -180,7 +180,7 @@ function equipBonus(s, k, kid) {
 function homeKid(s, p) { return p.rel === '자녀' && p.alive !== false && pAge(s, p) < 20; }
 function homeKids(s) { return typeof kids === 'function' ? kids(s).filter(k => homeKid(s, k)) : []; }
 function houseAsset(s) { const h = s.home; return (h.deposit || 0) + (h.value || 0) - (h.loan || 0); }
-function netWorth(s) { return s.money - s.debt + houseAsset(s); }
+function netWorth(s) { return s.money - s.debt + houseAsset(s) + shMine(s); } // v488: 내 회사 주식의 값도 (shares.js)
 // 결혼한 뒤의 집안 형편: 재산을 합친 나와 배우자의 순자산과 최근 1년 수입(3년 치로 셈)으로 본다 (10단계)
 function married(s) { return typeof isSpouse === 'function' && isSpouse(partner(s)); }
 // 내가 느끼는 형편: 본가에 살면 부모님 형편도 함께 본다 (돈 걱정하는 일상 문구에 쓴다)
