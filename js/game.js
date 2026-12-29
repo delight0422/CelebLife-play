@@ -2118,7 +2118,7 @@ function econStep(s) {
   for (const b of s.brands || []) dk(b, ['fee']);
   const t = T.agency;
   if (t && t.f && trackOn(s, 'agency')) {
-    dk(t, ['inv', 'out']); dk(t.ag, ['net', 'tax']); if (t.owe) dk(t.owe, Object.keys(t.owe)); if (t.px > 0) t.px /= g; /* v487: 주가 — 다음 결산까지 화면 금액 그대로 (작은 값이라 반올림하지 않는다) */ dk(t.hire, ['sal', 'fx0']); if (t.hire && t.hire.dir === 'profit') dk(t.hire, ['b0', 'goal']);
+    dk(t, ['inv', 'out']); dk(t.ag, ['net', 'tax']); if (t.owe) dk(t.owe, Object.keys(t.owe)); if (t.px > 0) t.px /= g; if (t.pxT) t.pxT[0] /= g; if (t.shC) dk(t.shC, Object.keys(t.shC)); /* v490 */ /* v487: 주가 — 다음 결산까지 화면 금액 그대로 (작은 값이라 반올림하지 않는다) */ dk(t.hire, ['sal', 'fx0']); if (t.hire && t.hire.dir === 'profit') dk(t.hire, ['b0', 'goal']);
     for (const f in t.f) { const F = t.f[f]; dk(F, ['money', 're', 'cap', 'loss', 'lastTax', 'taxMid']); if (F.tax && !F.tax.paid) dk(F.tax, ['net', 'base', 'due', 'mid']); dk(F.ceo, ['sal', 'full']); }
     for (const G of t.groups || []) dk(G, ['debt']);
     if (typeof coSync === 'function') coSync(t);

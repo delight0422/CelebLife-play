@@ -629,7 +629,7 @@ const CO_TR_FIELDS = ['vocal', 'rap', 'dance', 'guitar', 'bass', 'drum', 'keyboa
 // v261: 레이블 트레이너가 가르치는 분야 (악기 · 보컬)
 const LB_TR_FIELDS = ['vocal', 'guitar', 'bass', 'drum', 'keyboard'];
 // 수입 · 지출이 아닌 돈: 내가 넣고 꺼낸 돈, 회사끼리 옮긴 돈 (출자 · 배당). 장부에는 따로 보여 준다
-const CO_IO = ['내가 넣은 돈', '내가 꺼낸 돈', '출자', '출자 받음', '배당', '배당 받음', '자회사 정리', '주주 배당']; // v487: 주주 배당 (shares.js — 비용이 아니다. 대표 월급은 비용이라 넣지 않는다)
+const CO_IO = ['내가 넣은 돈', '내가 꺼낸 돈', '출자', '출자 받음', '배당', '배당 받음', '자회사 정리', '주주 배당', '투자 받은 돈' /* v490 */]; // v487: 주주 배당 (shares.js — 비용이 아니다. 대표 월급은 비용이라 넣지 않는다)
 //   v367: 영업 손익 · 세금에서 빼는 것 — 사옥 보증금 (내고 돌려받는 돈 — 큰돈 뒤로 6억~20억이라 이사한 해의 손익 · 1월 평가 · 법인세가 크게 흔들렸다). 재정 탭 돈 흐름(CO_IO)에는 그대로 보인다
 const CO_CAP_IO = CO_IO.concat(['사옥 보증금', '사옥 보증금 돌려받음']);
 // 법인세 (v169): 회사마다 한 해 순이익에 매긴다. 2억까지 10% · 200억까지 20% · 3,000억까지 22% · 그 위 25% (구간마다 그 몫만)
@@ -4598,6 +4598,7 @@ function coMonth0(s, t) {
   coEduAuto(s, t);
   CO_PHV = null;
   if (calM(s) === 2) shMarch(s, t); // v487: 3월 결산 · 배당 · 주가 (shares.js)
+  shFundMonth(s, t); // v490: 투자 제안 · 팬 성장 기록
   if (coShortF(t) && !hasQ(s, 'co_short') && !hasQ(s, 'hire_short')) queueEv(s, t.hire ? 'hire_short' : 'co_short', 0);
   coTdMonth(s, t); // v358: 내 경영 성향 기록 (달마다)
 }
@@ -5265,7 +5266,7 @@ function coTabFin(s, t, f) {
   const Ly = F.lastY && Object.keys(F.lastY).length ? F.lastY : null;
   //   v357: 빚이면 빚과 한도 (coLim), 지난해 줄에 연속 적자 (1월 평가 F.dl)
   const R = [['자본금', (F.money || 0) < 0 ? `빚 ${fmtWon(-F.money)} (한도 ${fmtWon(coLim(t, f))})` : fmtWon(F.money || 0)], ['지난달', coSumText(F.lastL)], [Ly && t.lastYY ? `${t.lastYY}년` : '올해', coSumText(Ly || F.Y, Ly && t.lastYY ? econPy(s, t.lastYY) : 0) + (Ly && F.dl >= 2 ? ` · ${F.dl}년 연속 적자` : '')], ['매달 꼭 나가는 돈', fmtWon(coFixed(s, t, f))], ['쌓인 이익', fmtWon(Math.max(0, F.re || 0))], ['법인세', coTaxLine(t, f)]];
-  if (main && !t.hire) R.push(['내가 넣은 돈 · 받은 돈', `${fmtWon(t.inv)} · ${fmtWon(t.out)}`]);
+  if (main && !t.hire) R.push(['내 주식에 넣은 돈 · 받은 돈', `${fmtWon(t.inv)} · ${fmtWon(t.out)}`]);
   R.push({ h: '지난달 돈 흐름', items: coLedItems(F.lastL) });
   // v187: 그룹 전체 자본금 · 출자 · 배당은 그룹 창으로 옮겼다
   return infoTable(R) + (subs ? `<div class="ap-row"><button class="btn sm" data-panel="group">🏛️ 그룹 창에서 출자 · 배당</button></div>` : ''); // v357: 풀이 글은 백과사전 (CO_DD)
@@ -5961,7 +5962,7 @@ function coEvF(s, id, d) {
   return null;
 }
 // 주인(나)이 정할 일: 돈 · 회사 설립 · CEO 일
-const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_pay', 'co_agm', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_build_lv', 'co_office_team', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
+const CEO_KEEP = new Set(['co_army_ceo', 'co_army_deal', 'co_vl_plan', 'co_short', 'co_bk', 'co_xfer', 'co_money', 'co_pay', 'co_agm', 'co_fund', 'co_fund_pick', 'co_new', 'co_found', 'co_new_staff', 'co_bld_pick', 'co_bld_move', 'co_bld_name', 'co_build', 'co_build_lv', 'co_office_team', 'co_room', 'co_seat', 'co_own', 'co_ceo_pick', 'co_ceo_deal', 'co_ceo_eval', 'co_ceo_dir', 'co_ceo_end', 'co_ceo_ask']);
 let CEO_N = 0;
 // 지금 떠 있는 창이 CEO가 맡은 회사 일이면 CEO가 고른다 (game.js autoEvs). 처리했으면 true
 function ceoTake(s) {
