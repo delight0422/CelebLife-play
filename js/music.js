@@ -2816,10 +2816,10 @@ function makeGroup(s, t, surv, fix) {
   const star = Math.round(all.reduce((a, id) => a + s.people[id].tal.star, 0) / all.length + U.normal(0, 6));
   return { tw: surv || F.length ? 20 : 30, name: newGroupName(s, all.length), fandom: U.pick(FANDOM_NAMES), members: ids, pos: assignIdolPos(s, all), mo: U.normal(0, 4) + (agPlan(t) - 50) * 0.04, sig: U.pick(TRENDS.filter(x => cAgeOK(s, all.map(id => s.people[id]).filter(Boolean), x, 1))), star: U.clamp(star, 10, 98), f: { kr: 0, jp: 0, us: 0 }, base: Math.round(tierDebF(ag.tier) * debFanM(all.map(id => s.people[id]))) + U.int(300, 2000) + (surv || 0) + auAfTake(s, ids.map(id => s.people[id])) }; // v404: 멤버가 방송으로 얻은 이름값의 절반 · v375: 데뷔 때 팬은 회사 크기로 크게 갈린다 (TIER_DEB_F — 예전 등급×3천) · v376: 멤버 (나 포함)의 외모 · 스타성 · 영재 (debFanM)
 }
-// 아이돌 곡 점수에 붙는 회사 몫 (v375: 회사 크기와 상관없이 같은 값 — 예전 소형 7 · 중형 9 · 대형 13. 회사 그룹의 밴드는 8 — 예전 등급×4)
+// 아이돌 · 밴드 곡 점수에 붙는 회사 몫 (v375: 회사 크기와 상관없이 같은 값 — 예전 소형 7 · 중형 9 · 대형 13, 밴드는 등급×4. v494에서 9 · 8 → 6)
 //   사용자 2026-12-18: "팬 1만 그룹이면 기획사랑 무관하게 똑같아야 되는 거 아냐? 기획사가 좋을수록 팬이 쉽게 늘거나 초기부터 팬이 많은 상태로 시작하는 건 이해하는데" → "곡 점수만 통일하고 대신 팬수/팬 느는 속도는 차등을 좀 많이 크게 주자"
 //   회사 크기는 대신 데뷔 때 팬 (TIER_DEB_F)과 앨범마다 느는 팬의 배수 (TIER_FAN_M — 중형 1배)로 크게 갈린다. 대중 도달률 (CHART_WK.rTier — 홍보 몫)은 그대로
-const IDOL_SC_B = 9, BAND_SC_B = 8;
+const SC_B = { idol: 6, band: 6 }; // v494: 예전 9 · 8 — 같은 실력의 업계 팀보다 곡이 11점쯤 셌다. 플레이어의 그룹 · 소속사 밴드 · 내 회사의 그룹과 밴드가 같은 값을 읽는다
 //   데뷔 때 팬 (등급 0~3 — 소형 1 · 중형 2 · 대형 3): 아이돌 / 밴드 · 레이블 음악가 (회사 그룹 kind 'band'). 예전 아이돌 등급×3천 · 밴드 등급×1천 (+ 아이돌 300~2,000 · 밴드 100~800은 그대로). 내 아이돌은 그룹을 만들 때 (makeGroup base)
 //   v377: 회사 크기 몫을 좁힘 — 아이돌 1천 · 6천 · 3만 → 1,200 · 2,500 · 5,000, 밴드 300 · 2천 · 8천 → 400 · 800 · 1,600 (아이돌과 같은 꼴의 3분의 1)
 //     사용자 2026-12-18: "배수를 저 정도로 크게 하려면 회사 크기 몫 차이를 좀 줄여야 할듯? 어차피 외모든 스타성이든 웬만하면 대형 기획사에 더 높은 애들이 들어갈 거라 한 1200/2500/5000 정도로만 시작해도 될 거 같음 … (성장률 차이는 건들 필요 x)"
@@ -2868,7 +2868,7 @@ function idolRelease(s, t, c, debut, a) {
   // v157: 이번 한 번의 보탬 — 안무 수정(무대) · 내 파트가 늘거나 줄었으면 내 몫 (idolev.js)
   const ob = typeof idolTakeB === 'function' ? idolTakeB(t) : { st: 0, part: 0 };
   const run = cRunN(g, c), tire = cTireB(g, c); cTireLog(s, g, c, `「${g.name}」: `); cRunAdd(g, c); // v235: 같은 분위기가 다섯 번째부터 · v268 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
-  const sc = songScore(s, { job: 'idol', perf: cPerf(groupPower(s, g), cf), q, fans: gf, tier: 0, trend: c === s.trend, bonus: IDOL_SC_B + (g.star - 50) * 0.12 + (c === g.sig ? 3 : 0) + Math.min(t.cbCount, 6) * 0.6 + buzz + g.mo - tired + rookie + cScoreB(cf) + ob.st + tire });
+  const sc = songScore(s, { job: 'idol', perf: cPerf(groupPower(s, g), cf), q, fans: gf, tier: 0, trend: c === s.trend, bonus: SC_B.idol + (g.star - 50) * 0.12 + (c === g.sig ? 3 : 0) + Math.min(t.cbCount, 6) * 0.6 + buzz + g.mo - tired + rookie + cScoreB(cf) + ob.st + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
   const title = a ? a.title : songTitle();
   const ck = chartStart(s, { job: 'idol', title, who: g.name, sc, fans: gf, side: chartSide(a) }), peak = ck.peak; // v223: 순위는 화력으로 · v271: 주 단위 — 여기 peak는 첫 주 순위 (그 뒤는 달마다 chartMonth) · v380: 수록곡도
@@ -3978,7 +3978,7 @@ E({
     const run = cRunN(t.b, d.c), tire = cTireB(t.b, d.c); cTireLog(s, t.b, d.c, `밴드 「${t.b.name}」: `); cRunAdd(t.b, d.c); // v235 · v267 run: 이번 곡 앞에 같은 분위기를 연달아 낸 횟수
     const f0 = t.b.f; // v251: 발매 전 팬 (완성도 단계에 쓴다)
     // v275: 화제의 중심이 터진 뒤 2년 동안 줄어드는 화제성 보너스가 곡 점수에 붙는다 (boomBuzz — 아이돌과 같다)
-    const sc = songScore(s, { job: 'band', perf: cPerf(bandPower(s, t), cf), q: d.q, fans: t.b.f, tier: t.st === 'signed' ? 2 : lbPromoSc(s) /* v375: 소속 레이블 · 내 레이블의 크기와 상관없이 (등급×4 → 8 · 내 레이블 등급×2 → 4 + 마케터 몫) */, trend: !!d.c && d.c === s.trend, bonus: (d.self ? 3 : 0) + cScoreB(cf) + bandArrB(s, t, d) + tire + boomBuzz(t.b) });
+    const sc = songScore(s, { job: 'band', perf: cPerf(bandPower(s, t), cf), q: d.q, fans: t.b.f, tier: t.st === 'signed' ? SC_B.band / 4 : lbPromoSc(s) /* v375: 소속 레이블 · 내 레이블의 크기와 상관없이 (등급×4 → SC_B.band · 내 레이블 등급×2 → 4 + 마케터 몫) */, trend: !!d.c && d.c === s.trend, bonus: (d.self ? 3 : 0) + cScoreB(cf) + bandArrB(s, t, d) + tire + boomBuzz(t.b) });
     cNote(s, cf, d.title);
     // 밴드는 유행을 바꾸지 않는다 (v166) · v271: 주 단위 — d.peak는 첫 주 순위
     const ck = chartStart(s, { job: 'band', title: d.title, who: t.b.name, sc, fans: t.b.f, side: chartSide(d.a, d.mk) }); d.bs = chartBsWk1(ck.e); /* v380: 수록곡도 */ d.peak = ck.peak; d.cn = ck.cn; d.ht = false;
@@ -4803,7 +4803,7 @@ function bandLb(s) { const co = ownCo(s, 'band'); return co && ownCoF(s, 'band')
 function lbIn(s, v, label) { const co = bandLb(s); if (co && v > 0) coIn(co, v, label, 'label'); }
 // 레이블의 홍보 힘 (기획사 크기 1 · 2 · 3에 견주는 값): 레이블 크기 한 단계에 0.5 + 마케터 곡선((사업/100)² — 30이면 0.09 · 50이면 0.25 · 70이면 0.49 · 90이면 0.81). 소형 0.5~1.5 · 대형 1.5~2.5
 function lbPromo(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 0.5 * coTier(co, 'label') + coMkc(s, 'label', 'me:band') : 0; }
-// v375: 곡 점수에 넣을 때는 레이블 크기 대신 중형 값 (0.5 × 2) — 곡 점수의 회사 몫은 회사 크기와 상관없다 (IDOL_SC_B). 마케터 몫 (coMkc)과 팬 느는 속도 (lbPromo)는 그대로
+// v375: 곡 점수에 넣을 때는 레이블 크기 대신 중형 값 (0.5 × 2) — 곡 점수의 회사 몫은 회사 크기와 상관없다 (SC_B). 마케터 몫 (coMkc)과 팬 느는 속도 (lbPromo)는 그대로
 function lbPromoSc(s) { const co = bandLb(s); return co && typeof coMkc === 'function' ? 1 + coMkc(s, 'label', 'me:band') : 0; }
 // 레이블 트레이너가 있으면 내 밴드 멤버도 없던 특기(맡은 파트 · 보컬)를 배운다 (company.js coLearnMissing과 같은 달마다 20%)
 function lbMatesLearn(s, t) { if (!bandLb(s) || typeof coTrainer !== 'function') return; for (const m of bandMembers(s, t)) for (const k of [t.b.part[m.id], 'vocal']) if (k && !has(m, k) && coTrainer(s, k, 'label') && U.chance(0.2)) learnSkill(s, m, k, 1); }

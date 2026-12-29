@@ -2923,7 +2923,7 @@ function coAlbum(s, g, o) {
   const ceoB = coCeo(t, gf) ? 0 : Math.min(CO_CEOB_MAX, g.ceoB || 0); g.ceoB = 0; // v216: 대표가 제작을 챙긴 만큼
   const run = cRunN(g, o.c), tire = cTireB(g, o.c); cTireLog(s, g, o.c, `「${g.name}」: `); cRunAdd(g, o.c); sgMemAlb(s, o.mk, coStkNm(t, gf), g.members); // v382: 곡을 실어 준 회사를 기억한다 · v235: 같은 분위기가 다섯 번째부터 크게 깎인다 (music.js) · v269 run: 이번 앨범 앞에 같은 분위기를 연달아 낸 횟수
   const f0 = coGFans(g); // v251: 발매 전 팬 (완성도 단계에 쓴다 — music.js songCardMake)
-  const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? BAND_SC_B : IDOL_SC_B) /* v375: 회사 크기와 상관없이 (music.js IDOL_SC_B) */ + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
+  const sc = songScore(s, { perf: cPerf(coPower(s, g), cf), q: o.q, fans: coGFans(g), tier: 0, trend: o.c === s.trend, bonus: ceoB + (band ? SC_B.band : SC_B.idol) /* v375: 회사 크기와 상관없이 (music.js SC_B) */ + (g.star - 50) * 0.12 + (o.c === g.sig ? 3 : 0) + Math.min(g.cbCount, 6) * 0.6 + g.mo - tired + rookie + cScoreB(cf) + tire });
   g.mo = g.mo * 0.6 + U.normal(0, 4.5);
   // v372: 앨범 규모 (album.js ALB_SIZE · 기획-v372.md 15절). 앨범 평가 = 타이틀 점수 + 수록곡 평균 → 실패 (50 아래) · 무난 · 성공 (65부터). 규모가 클수록 성공 · 실패의 폭이 크다
   //   gp: 정규 간격 (데뷔 정규 · 첫 정규 · 최근 정규 · 오랜만의 정규 — 사용자 네 번째 답 1 · 3). 프로젝트 그룹은 보지 않는다. lowB: 수록곡이 부실하다 (평균 35 아래)

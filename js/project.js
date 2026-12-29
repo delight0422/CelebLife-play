@@ -94,7 +94,7 @@ function projRelease(s, t, P) {
   const g = { name: P.name, members: M.map(x => x.id), pos: assignIdolPos(s, PP.map(x => x.id)), tw: 30, star: Math.round(PP.reduce((n, x) => n + x.tal.star, 0) / PP.length) };
   const fans = projFans(s, k, t, P.mates);
   const cf = cFit(s, P.c, PP, 2);
-  const sc = songScore(s, { perf: cPerf(groupPower(s, g), cf), q: a.q, fans, tier: 0, trend: P.c === s.trend, bonus: IDOL_SC_B + 2 + (g.star - 50) * 0.12 /* v375: 회사 크기와 상관없이 */ + cScoreB(cf) });
+  const sc = songScore(s, { perf: cPerf(groupPower(s, g), cf), q: a.q, fans, tier: 0, trend: P.c === s.trend, bonus: SC_B.idol + 2 + (g.star - 50) * 0.12 /* v375: 회사 크기와 상관없이 */ + cScoreB(cf) });
   // v223: 순위는 화력으로 · v278: 주 단위 — peak는 첫 주 순위, wins는 첫 주 음악방송 1위 (유행을 바꾸는지는 예전처럼 굴리지 않는다)
   const ck = chartStart(s, { job: 'idol', title: a.title, who: P.name, sc, fans, pj: { k, pm: P.mates, tier: t.tier || 0 }, side: chartSide(a) }), peak = ck.peak; // v380: 수록곡도
   const sw = showStart(s, ck, fans, null), wins = sw.w;
