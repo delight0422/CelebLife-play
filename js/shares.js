@@ -247,7 +247,7 @@ function wcoDivPay(s, k, c) {
 // 사람마다 올해 받은 배당 (해가 바뀌면 새로)
 function shMyB(s) { const y = calY(s); if (!s.dvY || s.dvY.y !== y) s.dvY = { y }; return s.dvY; }
 //   사람에게 (세금을 뗀 돈): 내 자녀는 모은 돈 (kid.js x.sv), 그 밖은 재산 r.mw (만 원 — 1만 원 아래도 남긴다)
-function shToP(s, h, v) { const x = s.people[h], r = s.w.P[h]; if (x && x.rel === '자녀') x.sv = (x.sv || 0) + Math.round(v); else if (r || x) { const z = r || x; z.mw = Math.round((z.mw || 0) * 1e4 + v) / 1e4; } /* 세계 기록이 없는 가족은 사람 기록에 */ }
+function shToP(s, h, v) { const x = s.people[h], r = s.w.P[h]; if (x && kidOwn(x)) x.sv = (x.sv || 0) + Math.round(v); else if (r || x) { const z = r || x; z.mw = Math.round((z.mw || 0) * 1e4 + v) / 1e4; } /* 세계 기록이 없는 가족은 사람 기록에 */ }
 //   주주 한 쪽에게 (나는 부르는 쪽에서): x 받는 돈 · p 지분율 · g 세금이 붙는 몫 (배당은 모두, 정리할 때는 낸 돈을 넘는 몫). 나라 몫은 나라로
 function shOutTo(s, h, x, p, g) { if (!(x > 0) || h === 'gov') return; if (String(h).startsWith('c:')) shToCo(s, h.slice(2), x, p, g); else shToP(s, h, x - divTaxAdd(shMyB(s), h, g)); }
 function shToCo(s, k, x, p, g) {
@@ -275,17 +275,17 @@ function shDeadChk(s) { const C = wcoOn(s) && s.w.C, t = coOn(s) ? coT(s) : null
 //   세상을 떠난 주주의 주식을 가족에게. 돌려주는 값: 가족이 없어 없어진 주식 수 (주가는 그만큼 오른다 — 회사의 값은 그대로)
 //   받은 주식의 취득가 (물려받거나 넘겨받은 주식은 그때의 값 — 나중에 팔거나 정리할 때의 차익 셈). 내 회사의 내 주식은 t.inv, 그 밖은 shC
 function shCost(s, o, h, v) { if (!(v > 0)) return; if (h === s.me && coOn(s) && coT(s) === o) o.inv = Math.round((o.inv || 0) + v); else (o.shC = o.shC || {})[h] = Math.round((o.shC[h] || 0) + v); }
-function shBury(s, o) {
+function shBury(s, o, f, k, M) { // f: 분야 · k: 세계 회사 열쇠 (내 회사면 null) · M: 올해 세상을 떠난 사람마다의 세율 (v492)
   let lost = 0; const T0 = shTot(o);
-  for (const e of o.sh.slice()) if (wcoShDead(s, e[0])) { const kin = shKin(s, e[0]); o.sh = o.sh.filter(z => z !== e); if (kin.length) for (const [h, n] of shSplit(e[1], kin)) { shGiveTo(o.sh, h, n); shCost(s, o, h, n * (o.px || 0)); } else lost += e[1]; if (o.shC) delete o.shC[e[0]]; }
+  for (const e of o.sh.slice()) if (wcoShDead(s, e[0])) { const kin = shKin(s, e[0]), R = kin.length ? shDeadR(s, e[0], M) : 0; o.sh = o.sh.filter(z => z !== e); if (kin.length) { const m = o.px > 0 ? Math.min(e[1], Math.ceil(e[1] * R - 1e-9)) : 0; if (m) shTaxSell(s, o, f, m, shNoBuy(s, k, [e[0], s.me].concat(kin.map(z => z[0])))); /* v492: 상속세 */ for (const [h, n] of shSplit(e[1] - m, kin)) { shGiveTo(o.sh, h, n); shCost(s, o, h, n * (o.px || 0)); if (h === s.me) addLog(s, `📈 「${k ? wcoSlot(k).n : o.name}」의 주식 ${shNT(n)}를 물려받았다.${m ? ` 상속세로 ${shNT(m)}가 팔렸다.` : ''}`, 'career'); } } else lost += e[1]; if (o.shC) delete o.shC[e[0]]; }
   if (lost && shTot(o) && o.px) o.px *= T0 / shTot(o); return lost;
 }
 function wcoShYear(s) {
-  const C = wcoOn(s) && s.w.C; if (!C) return;
-  { const t = coOn(s) ? coT(s) : null; if (t && shOn(t) && t.sh) { const D = t.sh.filter(e => wcoShDead(s, e[0])).map(e => shWN(s, e[0])); if (D.length) { const x = shBury(s, t); addLog(s, `「${t.name}」의 주주 ${josa(D.join(' · '), '이가')} 세상을 떠났다. ${x ? '물려받을 가족이 없어 그 주식은 없어졌다.' : '주식은 가족이 물려받았다.'}`, 'career'); } } } // v490
+  const C = wcoOn(s) && s.w.C, M = {}; if (!C) return;
+  { const t = coOn(s) ? coT(s) : null; if (t && shOn(t) && t.sh) { const D = t.sh.filter(e => wcoShDead(s, e[0])).map(e => shWN(s, e[0])); if (D.length) { const x = shBury(s, t, coMainF(t), null, M); addLog(s, `「${t.name}」의 주주 ${josa(D.join(' · '), '이가')} 세상을 떠났다. ${x ? '물려받을 가족이 없어 그 주식은 없어졌다.' : '주식은 가족이 물려받았다.'}`, 'career'); } } } // v490
   for (const k in C) {
     const c = C[k]; if (!wcoShOk(k)) { delete c.sh; continue; } if (!c.sh) continue;
-    const a = shTopS(s, c.sh, shCur(s, c)), lost = shBury(s, c); if (lost) c.shL = lost;
+    const a = shTopS(s, c.sh, shCur(s, c)), lost = shBury(s, c, shWF(k), k, M); if (lost) c.shL = lost;
     if (!c.sh.some(e => e[0] !== 'gov') && c.shL) { const o = wcoOwner0(s, k, c); if (o) shGiveTo(c.sh, o, c.shL); else if (!c.sh.length) delete c.sh; } // 대표 자리가 비었으면 대표가 앉은 뒤 (다음 달 wcoMoneyMonth)
     delete c.shL; if (c.sh) wcoTopChk(s, k, a); // v491
   }
@@ -426,7 +426,7 @@ function shActs(s, t) {
     { emo: '💰', t: n, h: `주가 ${shPxT(shPrice(t))} · 내 돈 ${fmtWon(s.money)}`, ok: shBuyMax(s, t) > 0, btn: n === '돈 넣기' ? '넣기' : '사기', run: s => { fireEvent(s, 'co_money', {}); return ''; } },
     { emo: '💼', t: '대표 월급', h: shPayTx(s, t), ok: shPayOn(s, t), btn: '정하기', run: s => { fireEvent(s, 'co_pay', {}); return ''; } },
     { emo: '🤝', t: '투자 받기', h: shFundWhy(s, t) || '새 주식 발행 · 내 주식 팔기', ok: !shFundWhy(s, t), btn: '공고 내기', run: s => { fireEvent(s, 'co_fund', {}); return ''; } }, // v490
-  ];
+  ].concat(shKids(s).length ? [{ emo: '🎁', t: '자녀에게 증여', h: shKids(s).map(x => x.name).join(' · '), ok: shN(t, s.me) > 1, btn: '주기', run: s => { fireEvent(s, 'co_gift', {}); return ''; } }] : []); // v492
 }
 // 회사 창 '주주' 탭 (모회사 창에만)
 function coTabSh(s, t) {
@@ -445,6 +445,8 @@ const SH_DD = [
   ['돈 넣기 · 주식 매입', '회사가 새 주식을 찍어 내고 플레이어가 그 주식을 산다 (증자). 낸 돈은 회사 돈이 된다. 새 주식은 한 주 5,000원 아래로는 내지 않는다. 주주가 플레이어 혼자면 돈 넣기, 다른 주주가 있으면 주식 매입이라고 부른다'],
   ['투자 받기', '중형 회사부터, 세운 지 3년이 넘으면 한 해에 한 번 투자할 곳을 찾는 공고를 낸다. 새 주식 발행은 돈이 회사로 들어오고 모든 주주의 지분율이 내려간다. 내 주식 팔기는 돈이 플레이어에게 들어오고, 넣은 돈을 넘는 차익에 양도소득세가 붙는다 (22%, 3억 원 넘는 몫은 27.5%). 한 번에 전체 주식의 20%까지다. 다음 달에 세계의 회사와 배당으로 재산이 쌓인 인물이 한 주 값을 부른다. 회사 평판이 높고 팬이 빠르게 늘면 비싸게, 배당을 안 한 해가 많으면 싸게 부르고, 사는 쪽의 경영 성향에 따라서도 다르다. 거래한 값이 새 주가가 된다'],
   ['대표 자리', '지분이 가장 많은 주주가 회사의 대표를 정한다. 지분율이 절반 아래여도 가장 많으면 되고, 같으면 지금 대표 쪽이 이긴다. 나라가 가진 주식은 세지 않고, 자녀가 가진 주식은 플레이어 쪽과 합쳐 센다. 다른 주주가 플레이어보다 많아지면 플레이어는 대표에서 물러나고 회사는 세계의 회사가 된다. 가진 주식은 그대로라 해마다 배당을 받는다. 받아 줄 곳이 없는 분야는 문을 닫는다'],
+  ['증여', '대표인 동안 자녀에게 회사 주식을 줄 수 있다. 성인 자녀는 5,000만 원, 미성년 자녀는 2,000만 원까지 세금이 없고, 넘는 몫은 10~50%다 (지난 10년에 준 것을 합쳐서 셈한다). 세금은 돈으로 내지 않고 그만큼의 주식을 세계의 회사와 인물이 주가로 산다. 살 곳이 모자라면 남는 몫은 나라가 갖는다. 자녀가 받는 배당은 그 자녀가 모은 돈에 쌓인다'],
+  ['상속', '자녀로 이어 하면 부모가 가진 회사 주식이 모두 그 자녀에게 간다. 물려받는 주식의 값에서 5억 원을 뺀 나머지에 10~50%의 상속세가 붙고, 증여처럼 세금만큼의 주식이 팔린다. 세계의 인물이 세상을 떠나 가족이 물려받을 때도 같다'],
   ['대표 취임', '세계 회사의 가장 많은 주주가 되면 성인이 된 뒤 원할 때 대표로 취임할 수 있다. 사람 · 그룹 · 돈 · 연구가 그대로 이어지고, 그 회사가 모두 가진 자회사도 함께 맡는다. 그때의 대표는 물러나고, 본부장이었으면 본부장으로 돌아간다'],
   ['주주가 바뀌는 때', '주주가 세상을 떠나면 가족이 물려받는다. 가족이 없으면 그 주식은 없어지고 남은 주주의 지분율이 오른다. 투자한 회사가 문을 닫으면 그 회사의 주주가 나눠 갖는다'],
   ['대표 월급', '회사를 직접 운영하는 동안 달마다 받는다. 같은 크기 회사의 전문 CEO가 받을 금액까지 정할 수 있고, 회사의 비용이다. 회사 돈이 모자라면 있는 만큼만 나가고, 빚이 있는 달에는 없다. 전문 CEO에게 맡긴 동안에도 없다'],

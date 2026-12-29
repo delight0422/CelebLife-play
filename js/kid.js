@@ -12,7 +12,8 @@ const KID_NO = ['study', 'edu']; // 학업은 학교에서, 교육은 혼자 배
 const KID_DK = { idol: TP.sk.idol, band: ['guitar', 'bass', 'drum', 'keyboard', 'vocal', 'compose'], vt: TP.sk.vt };
 for (const k in SCH_CRK) KID_DK[k] = SCH_CRK[k].concat({ cmp: ['lyric'], brd: ['pers'] }[k] || []);
 function kidDrN(k) { return k === 'etc' ? '아직 없음' : TP_OD[k] ? TP_OD[k].n : RC_KN[k] || ''; }
-function kidOwn(x) { return x.rel === '자녀'; }
+let KID_HEIR = null; // v492: 지금 이어 하는 자녀 (family.js continueAs — 이미 '나'가 됐지만 부모 회사 사람을 세계로 돌려보내는 동안은 자녀다)
+function kidOwn(x) { return x.rel === '자녀' || x.id === KID_HEIR; }
 function kidOwnId(s, id) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀'; }
 function npcKin(s, n) { return (n.pi || []).some(id => npFam(s, id)); } // 가족이 활동하는 업계 기록인가
 

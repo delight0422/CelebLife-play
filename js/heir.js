@@ -108,6 +108,7 @@ function heirOff(s, r, e) {
 function heirCo(s, kid, r, e, m) {
   const sl = wcoSlot(e.k), c = s.w.C[e.k], tk = r.tk, dv = r.dv, ev = r.ev, sal = e.b === 'ceo' ? 0 : sfCur(s, { k: e.k, g: e.g, id: r.id, mem: e.rk ? 0 : 1 });
   if (e.b === 'ceo') {
+    if (shKF(sl.kd) && (sl.mk || 'kr') === 'kr' && c.sh && shTopS(s, c.sh, r.id) === s.me) { heirOff(s, r, e); heirRun(s, () => { shTake(s, e.k); }); s.tracks.agency.months = m; return 'agency'; } // v492: 가장 많은 주주면 고용 CEO가 아니라 주인
     const f = WCO_MF[sl.kd]; if (!KID_CEO.includes(sl.kd)) return ''; const d = { job: sl.kd === 'sf' ? 'headhunter' : 'marketer', n: sl.n, tier: sl.t, f, keep: false }, mc = sl.kd === 'mcn' ? e.k.slice(3) : null;
     heirOff(s, r, e); ceoOfferFill(s, d, { ag: sl.o.kind ? e.k.slice(3) : null, agN: sl.n, mcn: mc }); d.mcn = mc; heirRun(s, () => { hireMake(s, d); }); const t = s.tracks.agency; t.months = m; return 'agency';
   }
@@ -408,7 +409,7 @@ function coHandover(s, own, tp) { // tp: 새 최대 주주 (v491 — 대표에�
   }
   const m = out.find(e => e.f === to), p = me(s), r = m && own ? wReg(s, p) : null;
   if (r && r.st !== 2 && !r.tm && !r.ps && !r.sct && !r.sj && !r.va && !r.yc && y - r.by < WP.oe) { m.own = wcoSlot(m.k).t > 1 ? '회장' : '창업자'; (s.w.wo = s.w.wo || {})[m.n] = r.id; r.ps = [y, m.own, 'biz', 'own', m.n]; delete r.st; delete r.ly; }
-  if (tp) shHandSh(s, t, out, to);
+  shHandSh(s, t, out, to); // v491 · v492: 자녀에게 넘길 때도 주주 그대로 (상속은 family.js continueAs에서)
   t.tr = []; t.groups = []; t.staff = []; t.crs = []; t.vw = []; t.aw = []; t.squads = []; t.st = 'ended'; t.closed = y; return out;
 }
 // 새 인생의 기록 (family.js continueAs 끝)

@@ -310,7 +310,10 @@ function continueAs(s, kidId) {
   if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)
   if (typeof hfCarry === 'function') hfCarry(s); // v407: 맡던 의뢰 · 보증 기록에서 플레이어를 뗀다 (headhunter.js)
-  const nw0 = netWorth(s), coL = coHandover(s, !!(s.ended && s.ended.kind === 'handoff')); if (netWorth(s) !== nw0) ns.wealth = wealthFromMoney(netWorth(s)); /* 회사를 다 닫고 정리한 돈 */ ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone; ns.coOff = s.coOff; // v466 (heir.js): 부모가 세운 회사는 세계의 회사로 남는다 (예전에는 사라졌다)
+  const nw0 = netWorth(s); let coL; KID_HEIR = kid.id; try { coL = coHandover(s, !!(s.ended && s.ended.kind === 'handoff')); } finally { KID_HEIR = null; }
+  const shI = shInherit(s, s.me, kid.id), nw1 = netWorth(s) + shEstV(s, kid.id); if (nw1 !== nw0) ns.wealth = wealthFromMoney(nw1); // v492 (shheir.js): 부모의 주식은 자녀에게 — 상속세만큼은 세계의 투자자에게 팔린다
+  for (const e of coL) { const c = e.k && s.w.C[e.k]; if (c && c.ceo && s.w.P[c.ceo]) e.ceo = srNm(s.w.P[c.ceo]); }
+  /* 회사를 다 닫고 정리한 돈 */ ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone; ns.coOff = s.coOff; // v466 (heir.js): 부모가 세운 회사는 세계의 회사로 남는다 (예전에는 사라졌다)
   // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)
   if (typeof npcCarry === 'function') npcCarry(s, ns);
   heirGo(ns, kid); // v463: 다니던 학교 그대로 (heir.js)
@@ -318,7 +321,7 @@ function continueAs(s, kidId) {
   //   v327: 자녀는 부모님의 활동을 알고 관심 있게 본다 (소식 — 켄고 검수: 처음 보는 사람이 됐다)
   if (meN && typeof npcFollow === 'function') npcFollow(meN, true);
   const hsN = schoolYear(ns) <= 12; // v463: 열아홉 살 1 · 2월은 아직 고3 (졸업식 전)
-  if (ka >= 19) { ns.edu.graduated = !hsN; ns.money = (ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4) + Math.round((kid.sv || 0) / 1e4) * 1e4; /* v464: 자녀가 벌어 모은 돈 */ } delete kid.sv;
+  if (ka >= 19) { ns.edu.graduated = !hsN; ns.money = (ns.wealth >= 7 ? 3000e4 : ns.wealth >= 5 ? 1000e4 : 200e4) + Math.round((kid.sv || 0) / 1e4) * 1e4; /* v464: 자녀가 벌어 모은 돈 */ } else if (kid.sv > 0) ns.money = (ns.money || 0) + Math.round(kid.sv / 1e4) * 1e4; /* v492: 어린 자녀는 받은 배당 */ delete kid.sv;
   // 이미 지나간 나이의 정해진 사건은 다시 일어나지 않게 한다
   const passed = { dol: 1, can_schedule: 7, school_start: 7, english_class: 9, jp_class: 13, job_exp_kid: 7, job_exp: 15, club: 17, hs_choice: 16, college: 19, leave_home: 20, best_friend: 8 };
   for (const [id, a] of Object.entries(passed)) if (ka >= a && !(hsN && id === 'college')) ns.done[id] = 1;
@@ -331,6 +334,7 @@ function continueAs(s, kidId) {
   addLog(ns, `${kid.by}년, ${ns.place}에서 ${kid.g === '여' ? '딸' : '아들'}로 태어났다. 지금 ${ka}세.`, 'birth');
   milestone(ns, `${kid.by}년, ${old.name}의 ${kid.g === '여' ? '딸' : '아들'}로 태어났다.`);
   coHandLog(ns, coL, old); // v466
+  shInhLog(ns, shI); // v492
   if (wk) addLog(ns, `🏫 지금 ${josa(wk, '으로')} 일하고 있다.`, 'career');
   const gf = gifts(kid).filter(k => k !== 'looks' && k !== 'star');
   if (gf.length) { const w = gf.map(k => TALENT_BY[k].n).join('·'); milestone(ns, `타고난 재능은 ${w}${josa(w, '이') !== w ? '이었다' : '였다'}.`); }

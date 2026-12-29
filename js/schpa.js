@@ -160,7 +160,8 @@ function schPCt(s) { return schPOut(s).filter(x => { const w = s.w.P[x.id] || {}
 function schPLes(s, Y) {
   if (!schOn(s)) return;
   for (const x of schPOut(s)) {
-    if (!x.hs || x.hs[9] != null || !x.sk || !x.tal) continue; const r = schPRec(s, x); schLesson(s, r, Y - x.by);
+    if (!x.hs || x.hs[9] != null || !x.sk || !x.tal) continue; const r = schPRec(s, x), w = wOn(s) && s.w.P[x.id]; schLesson(s, r, Y - x.by);
+    if (w && w.tm && w.sk) for (const k in r.sk) { const q = w.sk[k], a = x.sk[k]; if (q && a && r.sk[k][0] > a.lv) { const n = Math.min(Math.max(q[0], q[1]), q[0] + r.sk[k][0] - a.lv); q[0] = w.kd ? n : tpR1(n); } } // v492: 활동하는 학생은 업계 기록도 (달마다 그 값으로 맞춘다 — npc.js wRealSk)
     for (const k in r.sk) { const v = r.sk[k], a = x.sk[k]; if (!a) x.sk[k] = { lv: v[0], best: v[0], last: s.t, pot: v[1], potUp: 1 }; else if (v[0] > a.lv) { a.lv = v[0]; a.best = Math.max(a.best || 0, v[0]); a.last = s.t; } }
   }
 }
