@@ -196,8 +196,8 @@ function kidJobM(s) {
   }
 }
 // 업계 · 학교에서 일하는 자녀는 그 일로만 자란다 (family.js familyMonth의 달마다 연습을 하지 않는다)
-//   v475: 세계에 키우는 자리가 없는 네 분야 (모델 · 성우 · 웹툰 · 웹소설)는 달마다 연습을 이어 간다 — 는 만큼 세계 기록과 업계 실력에 (kidGrow)
-const KID_GR = ['model', 'voice', 'webtoon', 'webnovel'];
+//   v475: 세계에 키우는 자리가 없는 분야 (모델 · 성우)는 달마다 연습을 이어 간다 — 는 만큼 세계 기록과 업계 실력에 (kidGrow). v498: 웹툰 · 웹소설 작가는 연재하면서 는다 (market.js mktWTrain)
+const KID_GR = ['model', 'voice'];
 function kidGrN(s, r) { const n = r && r.st !== 2 && r.tm ? npcBy(s, r.tm) : null; return n && KID_GR.includes(n.f) ? n : null; }
 function kidWk(s, x) { const r = s.w && s.w.P[x.id]; return !!x.co || !!r && r.st !== 2 && !kidGrN(s, r) && !!(r.sct || r.tm || r.ps || r.sj || r.yc || r.va || r.ag); }
 //   v476: 애니메이터는 명단에서 그림만 는다 — 꿈이 그림인 자녀는 연출도 달마다 한 칸 연습한다 (애니메이션 감독이 되려고)

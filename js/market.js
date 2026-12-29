@@ -1446,6 +1446,13 @@ function mktWTopLine(s, f, w) {
   if (i >= 3) L.push((i > 3 ? '… ' : '') + one(B[i], i));
   return L.join(' · ');
 }
+// v498: 연재하는 달마다 작가의 특기 (웹툰 그림 · 극본, 웹소설 극본)가 스태프 · 버튜버와 같은 연습량만큼 는다. 휴재 중이거나 연재작이 없는 달은 아니다. 특기 기록이 없는 처음 세계의 작가는 업계 실력 (n.sk) 그대로
+function mktWTrain(s, n) {
+  const r = n.pi && s.w.P[n.pi[0]]; if (!r || !r.sk || !r.tl || r.st === 2) return;
+  const p = { tal: wTalR(s, r), by: r.by }, x = s.people[r.id], ks = npcWdKs(n.f); if (!ks.length || !r.sk[ks[0]] || x && (x.alive === false || x.co)) return;
+  for (const k of ks) { const v = r.sk[k]; if (!v) continue; wGrow(s, v, k, CO_ST_GROW, 1, p); const a = x && x.sk && x.sk[k]; if (a) { a.lv = Math.max(a.lv, v[0]); a.best = Math.max(a.best || 0, a.lv); a.pot = Math.max(a.pot || 0, a.lv); } }
+  n.sk = Math.round(U.clamp(npcWdLv(r, ks, n.f, s), 1, 100));
+}
 // 한 달 (mktProdMonth가 부른다)
 function mktWMonth(s, mk) {
   const first = !mk.wp, y = calY(s);
@@ -1461,7 +1468,7 @@ function mktWMonth(s, mk) {
       }
       if (first) continue;
       if (n.ph === 'rest') { ws.rd = Math.round(ws.rd * 0.97); continue; }
-      ws.m++;
+      ws.m++; mktWTrain(s, n); // v498
       const tg = mktWTarget(s, n, ws);
       if (ws.rd < tg) ws.rd += Math.round((tg - ws.rd) * U.fl(0.06, 0.14) + U.int(5, 40));
       else ws.rd = Math.round(ws.rd * U.fl(0.97, 1));

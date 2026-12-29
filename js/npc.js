@@ -2427,7 +2427,7 @@ function wYear(s) {
       if (!s.people[id] /* 만난 사람은 rel.js lossYear */ && seedRnd(idSeed(w.id + ':' + id + ':' + y))() < wDieP(y - r.by)) { if (!r.tm && (w.fl || []).includes(id)) relNews(s, 'die', `${josa(srNm(r), '이가')} 세상을 떠났다. 향년 ${y - r.by}세.`, { t: 2, who: [id] }); /* v449: 관심 인물 (활동 중이면 wGone이 알린다) */ r.st = 2; r.dy = y; wInstEnd(r, y); if (r.sj) msEnd(s, r, y, true); if (r.tm) wGone(s, r, y); if (r.va) vrEnd(s, r, y, 'die'); if (r.yc) wCrEnd(s, r, y, 'die'); continue; }
       if (!r.tm && r.ygm != null) delete r.ygm; // v493: 1월 전에 가수를 그만둔 사람
       if (r.tm && r.sk) wSingY(s, r, A, TR, NB);
-      else if (r.st === 3) { const k = wTeach(s, r, y); if (k) wInst(s, r, y, k); else if (r.ij != null) wInstEnd(r, y); }
+      else if (r.st === 3) { const k = wTeach(s, r, y); if (k) wInst(s, r, y, k); else if (r.ij != null) wInstEnd(r, y); wHopeY(s, r, y); }
     }
     // v345: 세계 회사의 대표 · 직원 (그만둠 · 빈자리) · 버츄얼 · MCN 구독자 평판 (worldco.js — 그해 세상을 떠난 사람 뒤, 자기 난수로)
     //   업계 명단을 채우기 전에 — 명단에서 데려간 자리는 같은 해 명단 채우기 (msFill)가 메운다 (봇 v316: 데려간 만큼 명단이 한 해 모자랐다)
@@ -2509,6 +2509,16 @@ function wInst(s, r, y, k) {
   if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot(p, 'edu'))];
   for (const kk of [teachSk(r.ik), 'edu']) if (r.sk[kk]) for (let m = 0; m < 12; m++) wGrow(s, r.sk[kk], kk, CO_ST_GROW, 1, p);
   wScout(s, r, p, 12);
+}
+// v498: 아직 데뷔하지 못한 지망생 — 가장 잘하는 것이 연기 · 예능 · 그림 · 글인 사람은 학교를 마친 뒤에도 데뷔할 나이까지 혼자 연습한다 (예전에는 19살에 멈춰 예능인 · 작가 신인의 실력이 28~31이었다)
+//   한 달 연습량은 아이 기본 (tpBase — 성실한 만큼) × b. 웹툰은 그림과 글이 함께 쓰여 다른 하나도 b2만큼. 다른 일을 하는 사람 (스태프 · 강사 · 교사 · 연습생)과 군 복무 중인 사람은 아니다
+const WHP = { a: [19, 32], ks: ['acting', 'variety', 'art', 'script'], min: 15, b: 6, b2: 0.5 };
+function wHopeY(s, r, y) {
+  const a = y - r.by; if (a <= WHP.a[0] || a > WHP.a[1] || !r.sk || r.sj || r.ij != null || r.sct || r.ag || r.m || s.people[r.id] || milOn(s, r.id, r)) return;
+  let b = null; for (const k in r.sk) if (k !== 'study' && k !== 'edu' && (!b || r.sk[k][0] > r.sk[b][0])) b = k;
+  if (!b || !WHP.ks.includes(b) || r.sk[b][0] < WHP.min) return;
+  const p = { tal: wTalR(s, r), by: r.by }, q = tpBase(p.tal) * WHP.b, o = b === 'art' ? 'script' : b === 'script' ? 'art' : null;
+  for (let m = 0; m < 12; m++) { wGrow(s, r.sk[b], b, q, 1, p); if (o && r.sk[o]) wGrow(s, r.sk[o], o, q * WHP.b2, 1, p); }
 }
 function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
 // ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 (v317: 영상 · 그 밖 스태프도 — MS_F) ─────

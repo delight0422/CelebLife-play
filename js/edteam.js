@@ -92,7 +92,9 @@ function edGq(s, X) {
 }
 
 // ── 세계 MCN: 채용 (worldco.js wcoStMonth) ──
-function edWNeed(s, k) { if (!edKd(s, k)) return 0; const L = edCRs(s, k); return edNeedN(L.length, L.reduce((a, x) => a + x.gr, 0), wcoRsWk(s, k, 'et')); }
+//   v498: 형편만큼 — 지난해 순이익으로 둘 수 있는 수 (c.en — 1월 결산에서). 적자면 그만큼 적게, 적어도 한 명. 아직 결산이 없는 새 회사는 필요한 만큼
+function edWBud(s, k, ly) { const w = coStaffSal('edit', 'mcn', WCO_J.xe.L[wcoSlot(k).t]) * 12, n = ly / w; return Math.max(1, edWN(s, k) + (n < 0 ? -Math.ceil(-n) : Math.floor(n))); }
+function edWNeed(s, k) { if (!edKd(s, k)) return 0; const L = edCRs(s, k), n = edNeedN(L.length, L.reduce((a, x) => a + x.gr, 0), wcoRsWk(s, k, 'et')), e = s.w.C[k].en; return e ? Math.min(n, e) : n; }
 function edWN(s, k) { return edWIds(s, k).length + (edMe(s, k) ? 1 : 0); }
 function edWHire(s, k, y, P, ms) {
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J.xe, L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0) + ldHdL(s, k), 5, 95), v = r => r.sk && r.sk.edit ? r.sk.edit[0] : 0;

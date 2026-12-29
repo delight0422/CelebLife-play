@@ -4086,7 +4086,7 @@ const CO_DD = [
   ['회사 정리', '소속된 사람은 모두 떠난다. 남은 돈은 주주가 지분율대로 나누고, 넣은 돈보다 많이 받으면 그만큼에 배당 세금이 붙는다. 갚지 못한 빚은 회사와 함께 사라진다 (주식회사의 주주는 넣은 돈까지만 책임진다). 자회사를 정리하면 그 회사 사람만 떠나고 남은 돈은 모회사로 간다'],
   ['자회사 · 그룹', '자회사를 세우면 그룹이 되고 그룹 이름을 정한다 (설립 비용은 모회사 자본금에서)'],
   ['법인세', '회사마다 한 해 순이익의 10~25%. 8월에 작년 몫의 절반을 미리 내고 3월에 나머지를 낸다. 손해 본 해의 손해는 다음 해들 이익에서 빼 준다'],
-  ['맡은 회사 (고용 CEO)', '남의 회사라 자본금은 회장 돈이다. 주식이 없어 돈을 넣거나 배당을 받을 수 없고, 자회사도 세울 수 없다. 월급과 보너스만 받는다. 빚이 한도를 넘으면 회장이 한 번은 메워 주지만, 두 번째에는 물러나야 한다. 1월 평가는 업계 회사와 똑같고 (크기 구성 한도까지), 파산하면 물러나고 회사는 문을 닫는다'],
+  ['맡은 회사 (고용 CEO)', '남의 회사라 자본금은 회장 돈이다. 주식이 없어 돈을 넣거나 배당을 받을 수 없고, 자회사도 세울 수 없다. 월급과 보너스만 받는다. 빚이 한도를 넘으면 회장이 한 번은 메워 주지만, 두 번째에는 물러나야 한다. 회장이 세상을 떠나면 주식을 물려받은 가족이, 가족이 없으면 업계의 경영인이 새 회장이 된다. 1월 평가는 업계 회사와 똑같고 (크기 구성 한도까지), 파산하면 물러나고 회사는 문을 닫는다'],
   // v358
   ['경영 성향 (나)', '업계 회사의 운영 성향 여덟 가지 가운데 하나. 처음에는 업계 사람처럼 성격에서 나온 성향으로 시작한다. 그 뒤 내가 직접 운영한 지난 세 해의 기록 — 연습생 수 · 데뷔까지 연습한 달 · 트레이너 실력 (기획사), 작품 규모 · 홍보 · 유행 장르 · 원작 · 무명 주연 (제작사), 데려온 사람의 인지도 (MCN · 레이블), 3D 라이브 시청권 (버츄얼), 배당할 때 회사에 남긴 돈 · 정기 스태프 교육 (업계에서는 장기 성장형만 늘 한다) — 을 업계 회사가 실제로 하는 평균과 성향 차이에 견준다. 직접 운영한 지 1년이 지난 1월마다 보고, 다른 성향이 뚜렷하게 더 가까운 해가 2년 이어지면 바뀐다 (업계 사람의 경영 성향은 평생 그대로). 1월 평가에서 업계 회사와 같은 성향 차이를 받는다. 전문 CEO가 맡은 분야 · 군 복무 중은 세지 않는다'],
   ['CEO (전문 경영인)', 'CEO를 두면 그 회사의 대표 일을 CEO가 모두 맡는다 (회사 운영 · 영업 · 오디션 · 데뷔 · 앨범 · 스태프 · 작품 기획). 나는 주인으로서 경영 방향을 정하고, 해마다 1월에 지난해 성적을 보고 계속 맡길지 정한다 (보너스는 계약대로). 후보는 업계에 실제로 있는 사람이고, 그 사람의 경영 성향을 그대로 지닌다. CEO는 그 경영 성향대로 회사를 운영해 업계 회사 대표와 같은 쪽으로 기운다 (성향마다 무엇을 달리 하는지는 각 성향 항목). 내가 정한 경영 방향이 바탕이고 성향이 그 위에 곱해진다 (예: 남겨 두는 돈은 방향의 달 수 × 성향의 배수). 오디션 · 컴백은 내가 직접 운영할 때보다 잦게 하지 않는다. 장기 성장형 CEO는 본사 정기 스태프 교육이 꺼져 있으면 한 번 \'기본\'으로 켠다. 굿즈 · 공연 · 시설 · 앨범 컨셉처럼 업계 회사에 성향 차이가 없는 일은 성향과 상관없다. 사업 실력이 높을수록 판단이 꼼꼼하지만 기본급이 비싸다 (회사가 클수록 더). 정당한 이유 (목표 미달) 없이 임기 중에 해임하면 남은 임기 월급을 물어 줘야 한다'],
@@ -4287,9 +4287,10 @@ function coEvalYear(s, t) {
     if (F.br && (!over || ly > 0)) delete F.br;
     const fx = Math.max(1, coFixed(s, t, f)), K = typeof wcoRankMine === 'function' ? wcoRankMine(s, CO_WKD[f], ly / fx, F.rep - WCO.r0[tr], tr) : null;
     const M = hsl ? wcoMPend(s, wcoTierCnt(s)) : null, C = coCeo(t, f);
-    const r = wcoEvalJ({ t: tr, pa, over, mk: pa && coMaking(t, f), ly, dl: F.dl, br: F.br, em: null, old: Math.floor((s.t - (F.since || 0)) / 12), t0: F.t0, prR: K ? K.pr : 0.5, puR: K ? K.pu : 0.5, rrR: K ? K.rr : 0.5, r: F.rep, m: F.money || 0, lim,
+    const mkg = pa && coMaking(t, f), r = wcoEvalJ({ t: tr, pa, over, mk: mkg, ly, dl: F.dl, br: F.br, df: F.df, em: null, old: Math.floor((s.t - (F.since || 0)) / 12), t0: F.t0, prR: K ? K.pr : 0.5, puR: K ? K.pu : 0.5, rrR: K ? K.rr : 0.5, r: F.rep, m: F.money || 0, lim,
       nb: coBody(s, t, f, y), kd: CO_WKD[f], td: coFieldTd(s, t, f), biz: coHHc(C ? ceoLv(s, C) : lv(me(s), 'biz')), ok: tt => !hsl || wcoTierOK(M, hsl, tt), big: () => { const G = hsl && tr >= 2 && M[hsl.kd + ':' + hsl.mk]; return !G || G.n[3] + 1 <= Math.ceil(G.all * E.big); },
       need: () => Math.max(E.buf * (tr < 3 ? coFixedNx(s, t, f, tr + 1) : fx) /* v495: 세계 회사와 같이 커진 뒤의 고정비로 */, f === 'video' ? V_KIND.drama.bud[tr + 1] : f === 'anime' ? A_KIND.tv.bud[tr + 1] : 0) });
+    if (over && mkg && ly < 0 && !F.df) F.df = 1; else delete F.df; // v498: 세계의 제작사와 같게 — 중형 · 대형은 한 해만 미룬다
     if (K) F.ev = { y, pr: K.pr, pu: K.pu, rr: K.rr }; else delete F.ev;
     if (r === 'bk') BK.push(f);
     else if (r === 'cut') { coTierGo(s, t, f, tr - 1, M); F.br = y; }
@@ -6692,8 +6693,18 @@ function hireKPI(s, t) {
   return { v: H.deb || 0, hit: (H.deb || 0) >= H.goal, txt: `데뷔 ${H.deb || 0}팀` };
 }
 // 매달: 월급(회사가 낸다) · 1월 평가 · 계약 만료
+// v498: 회장이 세상을 떠났을 때 — 가장 많은 주주 (가족이 물려받는다 — shares.js)가 새 회장. 회장으로 앉을 수 없으면 (미성년 · 다른 자리) 세계의 경영인 (npc.js wPosOwner). 소형의 물러난 창업자 · 전 대표도 같다
+function hireOwnFix(s, t) {
+  const H = t.hire, o = H && s.people[H.owner]; if (!o || o.alive !== false || !wOn(s)) return;
+  wPosEnd(s, o); if (typeof shDeadChk === 'function') shDeadChk(s);
+  const k = wcoOn(s) ? wcoKeyOf(t.name) : null, h = k && s.w.C[k] ? shTopS(s, wcoSh(s, k), '') : null, r = h && h !== s.me ? s.w.P[h] : null, job = `${t.name} 회장`, W = s.w.wo = s.w.wo || {}, mk = (k && (wcoSlot(k) || {}).mk) || 'kr';
+  let x = null;
+  if (r && r.st !== 2 && calY(s) - r.by >= 19 && !['ps', 'sj', 'tm', 'ag', 'sct', 'va', 'yc', 'vc'].some(q => r[q]) && r.ij == null && !milOn(s, r.id, r)) { W[t.name] = r.id; x = wPosMake(s, r, job, { aff: 50 }, [job, 'biz', 'own', t.name], false); }
+  if (!x) x = wPosOwner(s, 52, 72, job, t.name, mk); if (!x) return;
+  H.owner = x.id; H.keep = false; addLog(s, `「${t.name}」 ${josa(o.name, '이가')} 세상을 떠나 ${josa(x.name, '이가')} 새 회장이 됐다.`, 'career');
+}
 function hireMonth(s, t) {
-  const H = t.hire, f = coMainF(t);
+  hireOwnFix(s, t); const H = t.hire, f = coMainF(t);
   H.m = (H.m || 0) + 1;
   coOut(t, H.sal, 'CEO 월급', f); earn(s, H.sal, 'CEO 월급', 'agency');
   if (calM(s) === 0) { if (H.m >= 6) hireYear(s, t); else hireGoalSet(s, t, false); }

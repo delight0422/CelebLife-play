@@ -4,9 +4,9 @@
 //   의뢰 · 후보 · 성사 · 보증은 업계 서치펌과 같은 함수 (searchfirm.js — 의뢰의 서치펌 열쇠 q.f = SFK). 직접 맡기는 헤드헌터의 창 그대로 (headhunter.js hfAct)
 //   내 다른 회사의 의뢰 · 내 회사 직원 접촉은 내 서치펌이 맡지 않는다
 //   기록 t.f.sf { sfd 방침 · dn { 해: 성사 수 } · dl2 수수료 장부 [해, 달, 자리, 회사, 이름, 수수료] · hs 반년 셈 { q 들어옴, d 성사, c 보증, f 수수료 } · me 직접 맡기 { done 성사, pl 옮겨 준 사람, evc 다음 연락 } }
-// SFY: keep 장부 줄 · tv 팀 실력 배수 [바닥, 끝] · hi 높은 자리 배수 [바닥, 끝] · kn 의뢰하는 회사에 아는 사람 · sales 영업 뛰기 · solo 혼자 일하는 대표의 몫 (팀장 혼자와 같게)
+// SFY: keep 장부 줄 · tv 팀 실력 배수 [바닥, 끝] · hi 높은 자리 배수 [바닥, 끝] · kn 의뢰하는 회사에 아는 사람 · pp 헤드헌터 한 사람이 더 데려오는 거래처 (v498) · sales 영업 뛰기 · solo 혼자 일하는 대표의 몫 (팀장 혼자와 같게)
 //   cl 겨루기 [다른 서치펌이 그 사람을 알아볼 확률 바탕, + × 힘, 회사 크기 하나, 더 높은 자리] · xp 창업 때 평판 [성사 한 건, 끝, 팀장, 본부장]. 모두 첫 어림 — 14-11에서 맞춤
-const SFY = { keep: 12, tv: [0.7, 1.3], hi: [0.7, 1.3], kn: 1.5, sales: 1.3, solo: 0.8, cl: [0.25, 0.5, 0.08, 1.1], xp: [0.6, 12, 4, 4], fix: 4 };
+const SFY = { keep: 12, tv: [0.7, 1.3], hi: [0.7, 1.3], kn: 1.5, sales: 1.3, solo: 0.8, pp: 0.85, cl: [0.25, 0.5, 0.08, 1.1], xp: [0.6, 12, 4, 4], fix: 4 };
 
 // ── 플레이어가 직접 맡기 ──
 function sfMyMe(s) { if (!sfDirOk(s)) return null; const F = sfMyF(s); return F.me = F.me || { my: 1, lead: 1, done: 0, pl: [] }; }
@@ -33,10 +33,10 @@ function sfMyRoom(s) { const n = sfFt(s, SFK).length; return sfQs(s, SFK).filter
 // 팀 실력 (0~1): 헤드헌터 팀들의 평균 (팀장 80% + 팀원 10%씩 — 업계 sfTeamCv와 같은 식). 1인 서치펌은 플레이어
 function sfMyCv(s) { const t = coT(s), n = sfFt(s, SFK).length, C = coCeo(t, 'sf'); return n ? coTmC(s, t, 'sf', 'hf', 'scout') : C || sfDirOk(s) ? coHHc(SFY.solo * wcoLv(s, C ? C.id : s.me, 'scout')) : 0; }
 function sfMyKnCo(s, k) { const c = s.w.C[k]; return !!c && [c.ceo].concat(WCO_HD.map(g => c[g]), ldSeats(k, wcoSlot(k)).map(g => ldTop(s, k, g))).some(id => id && id !== s.me && hfKn(s, id)); }
-// 고를 무게: 업계 서치펌과 같은 식 (평판 · 크기 · 특색 · 방침) × 팀 실력 × 높은 자리일수록 평판 × 아는 사람 × 영업
+// 고를 무게: 업계 서치펌과 같은 식 (평판 · 크기 · 특색 · 방침) × 헤드헌터 수 (v498: 예전에는 사람을 더 뽑아도 의뢰가 늘지 않아 둘째부터 월급만 나갔다) × 팀 실력 × 높은 자리일수록 평판 × 아는 사람 × 영업
 function sfMyW(s, sl, b, top, k) {
   const F = sfMyF(s), t = coT(s), T = F.tier, r = F.rep / 100, L = WCO_J.hf.L[T], v0 = coHHc(Math.min(100, (0.8 + 0.1 * (SF.min[T] - 1)) * L)), C = (x, a) => U.clamp(x, a[0], a[1]);
-  return (0.5 + 1.2 * r * r) * SF.size[T][sl.t] * sfConM(sfFs(s, SFK).o.con, b, top, sl) * (F.sfd ? hfDirM(F.sfd, b, top, sl.kd) : 1) * C(0.4 + 0.6 * sfMyCv(s) / Math.max(0.01, v0), SFY.tv) * (top ? C(1 + (F.rep - WCO.r0[T]) / 40, SFY.hi) : 1) * (sfMyKnCo(s, k) ? SFY.kn : 1) * (coSalesOn(s, t, 'sf') ? SFY.sales : 1) * (b === 'ceo' || b === 'hd' ? coRsM(s, 'sf', 'ex') : 1); // v481: 임원 인재 풀
+  return (0.5 + 1.2 * r * r) * (1 + SFY.pp * Math.max(0, sfFt(s, SFK).length - SF.min[T])) * SF.size[T][sl.t] * sfConM(sfFs(s, SFK).o.con, b, top, sl) * (F.sfd ? hfDirM(F.sfd, b, top, sl.kd) : 1) * C(0.4 + 0.6 * sfMyCv(s) / Math.max(0.01, v0), SFY.tv) * (top ? C(1 + (F.rep - WCO.r0[T]) / 40, SFY.hi) : 1) * (sfMyKnCo(s, k) ? SFY.kn : 1) * (coSalesOn(s, t, 'sf') ? SFY.sales : 1) * (b === 'ceo' || b === 'hd' ? coRsM(s, 'sf', 'ex') : 1); // v481: 임원 인재 풀
 }
 function sfMyHs(s) { const F = sfMyF(s); return F.hs = F.hs || { q: 0, d: 0, c: 0, f: 0 }; }
 function sfMyNew(s, q) { // 들어왔다 (searchfirm.js sfPut)

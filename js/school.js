@@ -274,7 +274,7 @@ for (const ty in SCH_TY) for (const d of SCH_TY[ty].d) SCH_D[d.id] = { ty, d };
 //   reach: 1지망은 작년 합격선보다 이만큼 낮아도 넣는다 (아이마다 0.5~1.5배 — 조금 높게) · safe: 2지망은 합격선보다 이만큼 높은 곳 (안전하게)
 //   su: 2지망에 넣는 '장학금이 있어야 다니는 곳'은 반액감 점수보다 이만큼 높아야 (v301 — 시험 날 운 nz의 두 배 남짓)
 //   j: 장학금 — 그 학과 합격자 가운데 [전액 상위, 반액까지 상위] · w: 형편 백분위 문턱 [중위, 상위] · fd: 특색 학과의 정원 몫 배수 · cx: 한 반이 반 크기의 이만큼을 넘으면 반을 하나 더
-const SCH_IN = { ap: 0.85, et: 0.1, fl: [0.15, 0.5], rw: [null, [0.15, 0.5, 0.35], [0.5, 0.3, 0.2], [1, 0, 0]], ac: [0.7, 0.3], at: { sk: [0.3, 0.7], mx: [0.5, 0.5] } /* v428: 외고 · 상업고가 지금 실력 · 종합을 볼 때 */, sel: 0.6, nz: 2.5, pr: 6, nz2: 4, reach: 4, safe: 3, su: 6, j: [0.05, 0.15], w: [30, 70], fd: 1.5, cx: 1.3 };
+const SCH_IN = { ap: 0.85, et: 0.15, fl: [0.15, 0.75, 0.3], ad: 0.7, /* v498: ad 떨어진 아이가 추가 모집에 지원할 확률 · et 0.1 · fl 0.5였다 (14-11 — 일본어과 65% · 애니메이션과 74%만 찼다). fl 셋째: 어느 외국어도 배우지 않은 아이가 일본어과를 고르는 몫 */ rw: [null, [0.15, 0.5, 0.35], [0.5, 0.3, 0.2], [1, 0, 0]], ac: [0.7, 0.3], at: { sk: [0.3, 0.7], mx: [0.5, 0.5] } /* v428: 외고 · 상업고가 지금 실력 · 종합을 볼 때 */, sel: 0.6, nz: 2.5, pr: 6, nz2: 4, reach: 4, safe: 3, su: 6, j: [0.05, 0.15], w: [30, 70], fd: 1.5, cx: 1.3 };
 // 학교의 학년도 (3월에 바뀐다) · 그 사람의 학년 (1~3 다니는 중 · 0 아래 합격하고 기다림 · 4 위 졸업)
 function schYr(s) { return calM(s) >= 2 ? calY(s) : calY(s) - 1; }
 function schGr(s, r) { return r.hs ? schYr(s) - r.hs[2] + 1 : 0; }
@@ -321,11 +321,11 @@ function schWish(s, r, st) {
   if (r.k === 'idol' && lv('dance') > Math.max(lv('vocal'), lv('rap'))) sw('pd', 'pm');
   else if (r.k === 'act' && lv('variety') > lv('acting')) sw('be', 'th');
   else if (r.k === 'brd' && Math.max(lv('variety'), lv('acting')) > Math.max(lv('direct'), lv('edit'))) sw('be', 'bv');
-  else if (r.k === 'drw' && lv('direct') >= lv('art')) sw('an', 'cm');
+  else if (r.k === 'drw' && lv('direct') >= lv('art') * 0.8) sw('an', 'cm'); // v498: 연출이 그림만큼이 아니어도
   else if (r.k === 'lng' && lv('jp') > lv('en')) sw('jf', 'ef');
   let o = D.length && U.chance(SCH_IN.ap) ? D : [];
   if (r.k === 'etc' && U.chance(SCH_IN.et)) o = U.shuffle(SCH_DR.bsn.slice());
-  if (st != null && lv('study') >= st && !o.some(x => SCH_D[x].ty === 'fl') && U.chance(SCH_IN.fl[1])) o.push(lv('jp') > lv('en') ? 'jf' : 'ef');
+  if (st != null && lv('study') >= st && !o.some(x => SCH_D[x].ty === 'fl') && U.chance(SCH_IN.fl[1])) o.push(lv('jp') > lv('en') || !lv('jp') && !lv('en') && U.chance(SCH_IN.fl[2]) ? 'jf' : 'ef');
   return o;
 }
 // 갈 만한 곳 (지원할 학과마다 그 종류의 학교 모두): k 열쇠 · S 점수 (잡음 없이) · a 가고 싶은 마음 (명성 + 학과 차례 · 내가 잘하는 특기가 그 학교 특색 · 특색 학과 · 아이마다 잡음)
@@ -429,14 +429,29 @@ function schRound(L, A, cap, dq) {
     for (const a of L) a.i = 0;
   }
 }
+// v498: 추가 모집 — 정원이 남은 학과를, 아무 데도 붙지 못한 아이 가운데 ad만큼이 한 번 더 지원한다 (실제 고등학교처럼. 예전에는 떨어진 아이가 남는데도 자리가 비었다). 가고 싶은 차례로 두 곳
+//   형편 안에서만 (학비가 있으면 자기 등급까지 — 추가 모집에는 장학금이 없다) · 먼 학교는 남은 기숙사 방만큼. 합격선 · 장학금 문턱 (schAdOf)은 첫 모집 것만 (x.mo). 플레이어는 지원서에 적은 곳뿐
+function schMore(L, R, cap, dq) {
+  const on = new Set(), c2 = {}, d2 = dq ? {} : null;
+  for (const k in R.H) for (const a of R.H[k]) on.add(a);
+  for (const k in cap) { const h = R.H[k] || []; c2[k] = Math.max(0, cap[k] - h.length); if (d2) d2[k] = Math.max(0, (dq[k] || 0) - h.filter(a => a.P[a.i].o.far).length); }
+  const X = L.filter(a => !a.me && !on.has(a) && U.chance(SCH_IN.ad));
+  for (const a of X) {
+    const w = schWealthT(a.r); a.i = 0; a.j = 0; a.dr = 0; a.mo = 1;
+    a.P = a.O.filter(o => c2[o.k] > 0 && !(o.far && !(d2 && d2[o.k] > 0)) && !(SCH_TY[o.sc.ty].fee && schTier(o.sc) > w)).sort((p, q) => q.a - p.a).filter((o, i, A) => A.findIndex(q => q.sc === o.sc) === i /* 서로 다른 학교 */).slice(0, 2).map(o => ({ k: o.k, S: o.S + U.normal(0, SCH_IN.nz), o }));
+    for (const p of a.P) { if (R.ap) R.ap[p.k] = (R.ap[p.k] || 0) + 1; if (R.af && p.o.far) R.af[p.k] = (R.af[p.k] || 0) + 1; }
+  }
+  const H = schDA(X.filter(a => a.P.length), c2, d2); R.more = {};
+  for (const k in H) if (H[k].length) { R.H[k] = (R.H[k] || []).concat(H[k]); R.more[k] = H[k].length; }
+}
 // 입시 결과 → 학교마다 { y, 학과: [합격선 (미달이면 null), 반액감 점수, 전액감 점수, 지원자 수, 합격자 수] } (점수는 소수 한 자리)
 function schAdOf(s, R, y) {
   const o = {}, r1 = v => Math.round(v * 10) / 10;
   for (const id in s.w.S) {
     const sc = s.w.S[id]; if (sc.op && y + 1 < sc.op || sc.cls) continue; /* v436: 아직 뽑지 않는 학교 · v437: 문을 닫는 학교 */ const a = o[id] = { y };
     for (const d of schDpNew(sc)) {
-      const k = id + '.' + d.id, h = R.H[k] || [], n = h.length, hp = h.filter(x => !x.pd) /* v456: 약속으로 들어온 영재는 합격선에 넣지 않는다 */, m = hp.length, v = x => r1(hp[x].P[hp[x].i].S), [nf, nh] = schJN(schSeats(sc, d), sc);
-      a[d.id] = m ? [n >= schSeats(sc, d) ? v(m - 1) : null, nh ? v(Math.min(m, nh) - 1) : null, nf ? v(Math.min(m, nf) - 1) : null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)] : [null, null, null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)]; // v428: 여섯째 칸은 선발 규정 · 일곱째는 그때의 모집 인원
+      const k = id + '.' + d.id, h = R.H[k] || [], n = h.length, n1 = n - h.filter(x => x.mo).length, hp = h.filter(x => !x.pd && !x.mo) /* v456: 약속으로 들어온 영재는 합격선에 넣지 않는다 · v498: 추가 모집도 */, m = hp.length, v = x => r1(hp[x].P[hp[x].i].S), [nf, nh] = schJN(schSeats(sc, d), sc);
+      a[d.id] = m ? [n1 >= schSeats(sc, d) ? v(m - 1) : null, nh ? v(Math.min(m, nh) - 1) : null, nf ? v(Math.min(m, nf) - 1) : null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)] : [null, null, null, R.ap[k] || 0, n, schSr(sc, d.id), schSeats(sc, d)]; // v428: 여섯째 칸은 선발 규정 · 일곱째는 그때의 모집 인원
       if (sc.dm && R.dq) { const F = hp.filter(x => x.P[x.i].o.far), q = R.dq[k] || 0; a[d.id].push(F.length && F.length >= q ? r1(Math.min(...F.map(x => x.P[x.i].S))) : null, R.af[k] || 0, h.filter(x => x.P[x.i].o.far).length); } // v433: 기숙사 합격선 · 멀리서 지원 · 기숙사에 들어감
     }
   }
@@ -463,7 +478,7 @@ function schAdmit(s, K, ye, first) {
     A = {}; const X = []; for (const id in S) if (S[id].ad) { A[id] = Object.assign({}, S[id].ad); for (const d of schDpNew(S[id])) if (S[id].ad[d.id] ? !schAdQ(S[id], d.id) : S[id].od) { delete A[id][d.id]; X.push([id, d.id]); } } else if (S[id].op && ye >= S[id].op) { A[id] = {}; for (const d of schDpNew(S[id])) X.push([id, d.id]); } // v436: 새 학교 · 새 학과도 한 번 어림한다
     if (X.length) { const N0 = schAdOf(s, schRound(L, A, cap, dq), ye - 1); for (const [id, d] of X) A[id][d] = N0[id][d]; } // v428: 선발 규정이 바뀐 학과는 새 눈금의 합격선을 한 번 어림한다
   }
-  const R = schRound(L, A, cap, dq); pdgAdmitIn(s, pW, R, ye); // v456
+  const R = schRound(L, A, cap, dq); schMore(L, R, cap, dq); /* v498: 추가 모집 */ pdgAdmitIn(s, pW, R, ye); // v456
   for (const k in R.H) for (const a of R.H[k]) { const o = a.P[a.i].o; a.r.hs = [o.sc.id, o.d.id, ye, a.j || 0]; schHsAll(s, a.r.id, a.r.hs); }
   if (mE) meSchRes(s, mE);
   const N = schAdOf(s, R, ye - 1);
