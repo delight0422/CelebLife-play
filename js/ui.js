@@ -730,7 +730,7 @@ const G2_ROOM_BG = {
   vocal: null, band: ['st/soloclub', 2.2, 50, 70], show: ['sc/waiting', 2.6, 92, 60], game: ['bg/m', 2.2, 60, 66], lab: ['sc/lab', 2.4, 50, 62],
 };
 // 할 일 줄의 그림: 이름 앞에 붙은 그림 → 이름에 든 말 → 그 방 그림
-const G2_CO_IC = [[/데뷔평가/, '🏆'], [/데뷔조|밴드 만들기/, '👥'], [/오디션/, '🎤'], [/돈 넣기/, '💰'], [/돈 꺼내기/, '💸'], [/준비$/, '🎵'], [/프로듀서/, '🎧'], [/굿즈/, '🛍️'], [/콘서트|라이브/, '🎪'], [/캐스팅 디렉터/, '🔍'], [/마케터/, '📣'], [/A&R/, '💿'], [/PD/, '🎬'], [/트레이너/, '🧑‍🏫'], [/편집자/, '✂️'], [/영입/, '🤝'], [/합동/, '🎬'], [/행사/, '🎉'], [/3D/, '🧊'], [/자회사/, '🏬']];
+const G2_CO_IC = [[/데뷔평가/, '🏆'], [/데뷔조|밴드 만들기/, '👥'], [/오디션/, '🎤'], [/돈 넣기|주식 매입/, '💰'], [/대표 월급/, '💼'], [/준비$/, '🎵'], [/프로듀서/, '🎧'], [/굿즈/, '🛍️'], [/콘서트|라이브/, '🎪'], [/캐스팅 디렉터/, '🔍'], [/마케터/, '📣'], [/A&R/, '💿'], [/PD/, '🎬'], [/트레이너/, '🧑‍🏫'], [/편집자/, '✂️'], [/영입/, '🤝'], [/합동/, '🎬'], [/행사/, '🎉'], [/3D/, '🧊'], [/자회사/, '🏬']];
 function g2CoIc(t, dflt) { const m = /^([^\w가-힣\s「『(]+)\s+(.+)$/.exec(t || ''); if (m && m[1] !== '＋') return [m[1], m[2]]; if (m) t = m[2]; const x = G2_CO_IC.find(([re]) => re.test(t || '')); return [x ? x[1] : dflt, t || '']; }
 // 할 일 줄 아랫글: 설명은 빼고 값 · 인원 · 주기 같은 데이터 조각만 (숫자나 ↑ · ↓가 든 짧은 조각, 세 개까지). 전체 글은 줄에 마우스를 올리면 보인다
 function g2Plain(h) { return String(h || '').replace(/\u0005[^\u0006]*\u0006/g, '').replace(/[\u0001-\u0007]/g, '').replace(/💸\s*/g, ''); }
@@ -1238,7 +1238,7 @@ function coBnInner(s, t, f, main, grp) {
     return `<span class="jb-top"><span class="sb-ic">${CO_FIELDS[f].ic}</span><span class="sb-t">${U.esc(coFName(t, f))}</span><span class="jb-auto">${f === coMainF(t) ? '모회사 · ' : ''}${TIER_N[t.f[f].tier]} ${CO_TYPE_N[f] || CO_FIELDS[f].n}</span><span class="sb-n">›</span></span>${rows}`;
   }
   if (main) {
-    const V = Object.values(t.lastL || {}), net = V.reduce((a, v) => a + v, 0), out = -V.filter(v => v < 0).reduce((a, v) => a + v, 0);
+    const N = coSum(t.lastL), net = N.net, out = N.exp; // v487: 넣은 돈 · 배당 · 보증금은 빼고
     // 돈 줄: 자본금(그룹 전체) · 지난달 순수익 · (적자면) 버틸 수 있는 기간
     const R = [[coFields(t).length > 1 ? '그룹 자본금' : '자본금', fmtWon(t.money), t.money < 0 ? 'neg' : ''], ['지난달 순수익', `${net >= 0 ? '+' : '-'}${fmtWon(Math.abs(net))}`, net >= 0 ? 'pos' : 'neg']];
     if (net < 0 && out > 0) R.push(['버틸 수 있는 기간', t.money > 0 ? `약 ${Math.floor(t.money / out)}개월` : '바닥났다', 'neg']);
@@ -1407,6 +1407,7 @@ function showEventRaw() {
       // type 'check': 체크 칸 한 줄 (오디션 지원자·그룹 멤버 고르기). 나머지는 글자 적는 칸. 표(tbl)가 있으면 체크 줄은 표로 간다
       b += formFieldsHTML(ev.form(s, d).filter(f => !(T && f.type === 'check') && !f.after));
       if (T) b += evTblHTML(T, true);
+      if (ev.calc) b += '<div id="form-calc"></div>'; // v487: 칸을 바꿀 때마다 바로 바뀌는 셈 줄
       b += formFieldsHTML(ev.form(s, d).filter(f => f.after));
       if (ev.sum) b += `<div class="form-sum" id="form-sum"></div>`;
       // v180: 확인 버튼 글(submitT)과 따로 할 일 버튼(fbtn). 폼의 취소가 거절이 아니면 (추천대로 한다) ev.cancelK가 'mid'
@@ -1453,7 +1454,7 @@ function showEventRaw() {
 // T = { cols: [[키, 이름]], rows: [{ k: 체크 칸 키(폼) 또는 ci: 선택지 번호, on, tr, ok, cells }], rest: 표 밖에 버튼으로 둘 선택지 번호들, go: 고르는 버튼 글 }
 // 칸 이름을 누르면 그 칸으로 줄을 세우고(다시 누르면 거꾸로), 찾기 칸에 적으면 그 글자가 든 줄만 남는다. 줄을 옮기기만 해서 체크는 그대로 남는다
 // 사건 창의 적는 칸 · 체크 줄 (v153): head = 묶음 제목(grid면 두세 칸으로), opt = 표가 있어도 그대로 보이는 체크 줄
-function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd${f.tags ? ' rdt' : ''}${f.dis ? ' ck-dis' : ''}"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${(f.tags || []).map(z => `<span class="trb sz-${z[1]}">${U.esc(z[0])}</span>`).join('')}</span>${f.sub || f.fees ? `<span class="ck-h">${f.sub ? potH(U.esc(f.sub)) : ''}${f.fees ? `${f.sub ? ' · ' : ''}<span data-fees="${U.esc(JSON.stringify(f.fees))}">${U.esc(f.fees[f.feeK] || '')}</span>` : ''}</span>` : ''}${f.sub2 ? `<span class="ck-h">${U.esc(f.sub2)}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
+function formFieldHTML(f) { return f.type === 'won' ? wonFieldHTML(f) : f.type === 'num' ? numFieldHTML(f) : f.type === 'stk' ? stkFieldHTML(f) : f.type === 'radio' ? `<label class="ck-row rd${f.tags ? ' rdt' : ''}${f.dis ? ' ck-dis' : ''}"><input type="radio" name="fr-${f.k}" data-k="${f.k}" value="${U.esc(f.v)}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${(f.tags || []).map(z => `<span class="trb sz-${z[1]}">${U.esc(z[0])}</span>`).join('')}</span>${f.sub || f.fees ? `<span class="ck-h">${f.sub ? potH(U.esc(f.sub)) : ''}${f.fees ? `${f.sub ? ' · ' : ''}<span data-fees="${U.esc(JSON.stringify(f.fees))}">${U.esc(f.fees[f.feeK] || '')}</span>` : ''}</span>` : ''}${f.sub2 ? `<span class="ck-h">${U.esc(f.sub2)}</span>` : ''}</span></label>` : f.type === 'check' || f.type === 'opt' ? `<label class="ck-row${f.warn ? ' ck-warn' : ''}${f.dis ? ' ck-dis' : ''}"><input type="checkbox" data-k="${f.k}" ${f.on ? 'checked' : ''}${f.dis ? ' disabled' : ''}><span><span class="ck-t">${U.esc(f.label)}${f.tr ? TR_BADGE : ''}</span>${f.sub ? `<span class="ck-h">${potH(U.esc(f.sub))}</span>` : ''}</span></label>` : `<div class="field"><label>${U.esc(f.label)}</label><input data-k="${f.k}" value="${U.esc(f.value || '')}" maxlength="${f.max || 20}" placeholder="${U.esc(f.ph || '')}"></div>`; }
 // v371: 컴백 기획 창의 '곡 창고' 줄 — '보기'를 누르면 창고 곡 목록 (사건의 stkPop), 거기서 고른 곡 번호가 숨은 칸에 들어간다 (사용자 2026-12-17 네 번째 답 6)
 function stkFieldHTML(f) { const n = String(f.v || '').split(',').filter(Boolean).length; return `<div class="ck-row stk-row"><input type="hidden" data-k="${f.k}" value="${U.esc(f.v || '')}"><span><span class="ck-t">🎵 ${U.esc(f.label)}</span><span class="ck-h" data-stkh="${U.esc(f.sub)}">${U.esc(f.sub)}${n ? ` · 고른 곡 ${n}곡` : ''}</span></span><button type="button" class="btn sm" data-stkopen>보기</button></div>`; }
 // v373: 고를 수 있는 창고 곡 수 = 정규 곡 수 (일곱 곡 — 앨범 규모는 곡 선정 회의에서 고른다)
@@ -1479,7 +1480,7 @@ function formFieldsHTML(F) {
 // 지금 창에 적힌 값 (체크 칸은 참 · 거짓, 동그라미 칸은 찍힌 것만)
 function formVals() { const vals = {}; document.querySelectorAll('#mcard input[data-k]').forEach(i => { if (i.type === 'radio') { if (i.checked) vals[i.dataset.k] = i.value; } else vals[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value; }); document.querySelectorAll('#mcard select[data-k]').forEach(i => { vals[i.dataset.k] = i.value; }); return vals; }
 // 체크할 때마다 바뀌는 합계 줄 (사건의 sum)
-function formSum() { tblCnt(); const el = $('#form-sum'), p = S && S.pending, ev = p && EVENTS[p.id]; if (!el || !ev || !ev.sum) return; let x = ''; try { x = ev.sum(S, p.d, formVals()) || ''; } catch (e) { } el.textContent = x; el.classList.toggle('warn', !!(x && ev.sumWarn)); /* v361: 노란 줄 (교내 오디션 겸임) */ }
+function formSum() { tblCnt(); formCalc(); const el = $('#form-sum'), p = S && S.pending, ev = p && EVENTS[p.id]; if (!el || !ev || !ev.sum) return; let x = ''; try { x = ev.sum(S, p.d, formVals()) || ''; } catch (e) { } el.textContent = x; el.classList.toggle('warn', !!(x && ev.sumWarn)); /* v361: 노란 줄 (교내 오디션 겸임) */ }
 // 표에서 고른 수 (v177): T.cnt = { n: 이름, min, max } → '고른 멤버 7/9명'. 모자라거나 넘치면 빨강
 // v182: cnt.need가 있으면(배우 · 성우 섭외) 성별 조건도 같이: 이미 섭외한 사람(cnt.have) + 지금 체크한 사람, 채우면 초록 · 모자라면 빨강
 function tblCnt() {
@@ -1601,6 +1602,36 @@ function wonFieldHTML(f) {
   const v = Math.max(0, Math.floor((f.value || 0) * PX / 1e6) / 100), mx = f.max != null ? Math.max(0, Math.floor(f.max * PX / 1e4) / 1e4) : '';
   return `<div class="field won-f"><label>${U.esc(f.label)} (억 원)</label><div class="won-row"><input data-k="${f.k}" data-won data-wmax="${mx}" value="${v}" inputmode="decimal" maxlength="10"><span class="won-eq">${v > 0 ? '= ' + fmtWon(wonVal(v)) : ''}</span></div><div class="won-btns">${[-10, -1, 1, 10].map(n => `<button type="button" class="btn sm" data-wonadd="${n}" data-wk="${f.k}">${n < 0 ? '−' : '+'}${Math.abs(n)}억</button>`).join('')}</div></div>`;
 }
+// v487: 수를 정하는 칸 (주식 수 · 비율 · 월급) — 막대 · 숫자 · 단추가 함께 움직이고, 바꿀 때마다 사건의 calc 줄 (금액 · 지분율)이 바로 바뀐다
+//   f = { k, type: 'num', label, unit, value, max, st: [작은 걸음, 큰 걸음] (없으면 max에 맞춰) }. 적은 값은 창을 내렸다 올려도 남는다 (d.nv)
+function numVal(x) { const n = Math.floor(parseFloat(String(x == null ? '' : x).replace(/[,\s]/g, ''))); return n > 0 ? n : 0; }
+function numSt(mx) { const p = Math.max(0, Math.floor(Math.log10(Math.max(1, mx))) - 1); return [Math.pow(10, p), Math.pow(10, p + 1)]; }
+function numU(n) { return n >= 1e8 ? `${n / 1e8}억` : n >= 1e4 ? `${n / 1e4}만` : n.toLocaleString(); }
+function numFieldHTML(f) {
+  const mx = Math.max(0, Math.floor(f.max || 0)), nv = S && S.pending && S.pending.d && S.pending.d.nv, v = Math.min(mx, nv && nv[f.k] != null ? nv[f.k] : Math.floor(f.value || 0)), st = f.st || numSt(mx);
+  const bt = [-st[1], -st[0], st[0], st[1]].filter((n, i, A) => Math.abs(n) <= mx && A.indexOf(n) === i);
+  return `<div class="field num-f"><label>${U.esc(f.label)}${f.sub ? ` <span class="hint">${U.esc(f.sub)}</span>` : ''}</label><div class="num-row"><input type="range" data-numr="${f.k}" min="0" max="1000" value="${mx ? Math.round(v / mx * 1000) : 0}" aria-label="${U.esc(f.label)}"><span class="num-in"><input data-k="${f.k}" data-num data-mx="${mx}" value="${v.toLocaleString()}" inputmode="numeric" maxlength="16"><i>${U.esc(f.unit || '')}</i></span></div><div class="num-b">${bt.map(n => `<button type="button" class="btn sm" data-numadd="${n}" data-nk="${f.k}">${n < 0 ? '−' : '+'}${numU(Math.abs(n))}</button>`).join('')}<button type="button" class="btn sm" data-numadd="mx" data-nk="${f.k}">${U.esc(f.mxT || '최대')}</button></div></div>`;
+}
+// 값을 바꾼다. src: 'r' 막대에서 (막대는 그대로 둔다) · 't' 적는 중 (적은 글자는 그대로 둔다)
+function numSet(k, v, src) {
+  const i = $(`#mcard input[data-num][data-k="${k}"]`), r = $(`#mcard input[data-numr="${k}"]`); if (!i) return;
+  const mx = +i.dataset.mx || 0; v = Math.max(0, Math.min(mx, Math.floor(v)));
+  if (src !== 't' || numVal(i.value) > mx) i.value = v.toLocaleString();
+  if (r && src !== 'r') r.value = mx ? Math.round(v / mx * 1000) : 0;
+  if (S && S.pending && S.pending.d) (S.pending.d.nv = S.pending.d.nv || {})[k] = v;
+  formSum();
+}
+//   막대: 끝이면 가장 많은 수 그대로, 사이는 보기 좋은 수로 (max의 200분의 1쯤 걸음)
+function numSlide(r) {
+  const i = $(`#mcard input[data-num][data-k="${r.dataset.numr}"]`); if (!i) return;
+  const mx = +i.dataset.mx || 0, x = +r.value; let v = mx * x / 1000;
+  if (x < 1000 && mx > 200) { const s = Math.pow(10, Math.max(0, Math.floor(Math.log10(mx)) - 2)); v = Math.round(v / s) * s; }
+  numSet(r.dataset.numr, x >= 1000 ? mx : Math.round(v), 'r');
+}
+function numAdd(k, n) { const i = $(`#mcard input[data-num][data-k="${k}"]`); if (i) numSet(k, n === 'mx' ? +i.dataset.mx || 0 : numVal(i.value) + +n); }
+// 셈 줄 [[이름, 값, 1이면 크게]] — 사건의 calc(s, d, vals)
+function calcHTML(L) { return `<div class="calc-l">${(L || []).map(x => `<div${x[2] ? ' class="on"' : ''}><span>${U.esc(x[0])}</span><b>${U.esc(x[1])}</b></div>`).join('')}</div>`; }
+function formCalc() { const el = $('#form-calc'), p = S && S.pending, ev = p && EVENTS[p.id]; if (!el || !ev || !ev.calc) return; try { el.innerHTML = calcHTML(ev.calc(S, p.d, formVals())); } catch (e) { console.error('셈 줄 오류', p.id, e); } }
 function wonEq(i) { const e = i.parentNode.querySelector('.won-eq'), w = wonVal(i.value); if (e) e.textContent = w > 0 ? '= ' + fmtWon(w) : ''; }
 function wonAdd(k, n) {
   const i = $(`#mcard input[data-k="${k}"]`); if (!i) return;
@@ -2671,7 +2702,7 @@ function dictCareerHTML(s) {
         // 지금 하는 일은 현황 아래에 그 직업 설명도 함께 보여 준다
         h += `<div class="act" style="border:none;padding-bottom:0"><div><div class="a-t">${C.ic || ''} ${U.esc(C.n)}${trackOn(s, c.id) ? '<span class="tag">진행 중</span>' : ''}</div><div class="a-h">${U.esc(trackOn(s, c.id) && C.status ? careerStatus(s, c.id) : C.desc || '')}</div>${trackOn(s, c.id) && C.status && C.desc ? `<div class="hint">${U.esc(C.desc)}</div>` : ''}${trackOn(s, c.id) || !note ? '' : `<div class="hint">${U.esc(note)}</div>`}</div></div>`;
         if (CAREER_REQ[c.id]) h += dxBox('📋 시작하는 법', CAREER_REQ[c.id], dxGoHTML(s, c.id));
-        if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD); // v357 (company.js)
+        if (c.id === 'agency' && typeof CO_DD !== 'undefined') h += dxBox('🏢 내 회사의 돈 · 크기', CO_DD) + dxBox('📈 주식 · 월급 · 배당', SH_DD); // v357 (company.js) · v487 (shares.js)
         if (c.id === 'agency' && typeof POT_DD !== 'undefined') h += dxBox('⭐ 잠재력 별', POT_DD); // v417 (company.js)
         if (c.id === 'agency' && typeof CO_SD !== 'undefined') h += dxBox('🏢 내 회사의 스태프 · 시설', CO_SD); // v366 (company.js)
         if (c.id === 'agency' && typeof CORS_SD !== 'undefined') h += dxBox('🔬 내 회사의 연구', coRsSD()); // v477 (cors.js)
@@ -4086,6 +4117,7 @@ document.addEventListener('click', e => {
   if (t && t.dataset.song != null && S) { const c = songCardAt(S, t.dataset.song); if (c) popOpen(songCardHTML(c) + (c.mk && typeof albStepsHTML === 'function' ? albStepsHTML(c.mk) : '')); return; }
   if (!t) return;
   if (t.dataset.wonadd) { wonAdd(t.dataset.wk, +t.dataset.wonadd); return; }
+  if (t.dataset.numadd) { numAdd(t.dataset.nk, t.dataset.numadd); return; }
   // 이어할 인생이 있으면 먼저 묻는다 (v116 버그 2: 확인 없이 덮어써서 진행 중인 인생이 사라졌다)
   // v288: 저장을 다 읽기 전에는 첫 화면 버튼을 막는다 (이어하기가 아직 안 보일 때 새 인생으로 덮지 않게)
   if (!STORE_READY && ['btn-new', 'btn-continue', 'btn-import-title', 'btn-code-title', 'btn-bak-title'].includes(t.id)) { toast('저장을 불러오는 중이에요'); return; }
@@ -4265,7 +4297,7 @@ document.addEventListener('click', e => {
   if (t.dataset.tstab) { UI.skTab = t.dataset.tstab; UI.skFrom = t.dataset.skfrom || (UI.overlay === 'skills' ? UI.skFrom : null); if (UI.overlay) { UI.overlay = 'skills'; renderPanel(); } else openPanel('skills'); return; }
   if (t.dataset.kid) { UI.kid = t.dataset.kid; if (UI.overlay) { UI.overlay = 'kid'; renderPanel(); } else openPanel('kid'); return; }
 });
-document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilter(e.target.value); if (e.target.id === 'pick-q') { UI.pickQ = e.target.value; renderPanel(); } if (e.target.dataset && e.target.dataset.won != null) wonEq(e.target); });
+document.addEventListener('input', e => { if (e.target.id === 'tbl-q') evTblFilter(e.target.value); if (e.target.id === 'pick-q') { UI.pickQ = e.target.value; renderPanel(); } if (e.target.dataset && e.target.dataset.won != null) wonEq(e.target); if (e.target.dataset && e.target.dataset.numr) numSlide(e.target); if (e.target.dataset && e.target.dataset.num != null) numSet(e.target.dataset.k, numVal(e.target.value), 't'); });
 document.addEventListener('compositionend', e => { if (UI.enterComp && e.target.matches && e.target.matches('#mcard input[data-k]')) { UI.enterComp = false; setTimeout(formEnter, 0); } });
 // 자녀 교육비: 고른 아이의 단계 버튼을 보여 준다
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.stkc != null) { stkSync(); return; }

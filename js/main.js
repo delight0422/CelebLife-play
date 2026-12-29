@@ -395,7 +395,7 @@ function nxPCo(s) {
   h += `<div>${[nxRow('회사 평판', `${Math.round(F.rep)}`), C ? nxRow('CEO', U.esc(ceoName(s, t, f))) : '', nxRow('입지', U.esc(REGION_BY[coLocR(s, t)].n)), V ? nxRow('사옥', `${V.sizeN} ${V.fl}층`) + nxRow('빈 방', `${V.free}칸`) + nxRow('매달 임대료', fmtWon(V.rent)) + nxRow('매달 방 유지비', fmtWon(V.up)) : ''].join('')}</div>`;
   const B = []; if (!t.hire && !s.ended) B.push(['회사 이름', `data-coren="${f}"`], ['사옥 이름', `data-bldren="${b}"`]);
   if (!t.hire && !ro && !coCeo(t, b)) B.push(['사옥 이사', `data-nx="cra:${nxReg({ ok: true, run: s => { fireEvent(s, 'co_bld_move', { b }); return ''; } }, '사옥 이사')}"`]);
-  for (const [k, n] of [['res', `연구${coRsDot(s, t, f) ? '<i class="rdot in"></i>' : ''}`], ['ceo', t.hire ? '내 계약' : 'CEO'], ['dv', '본부'], ['edu', '스태프 교육'], ['auto', '자동']]) if (T(k)) B.push([n, `data-nx="cot:${k}"`]);
+  for (const [k, n] of [['sh', '주주'], ['res', `연구${coRsDot(s, t, f) ? '<i class="rdot in"></i>' : ''}`], ['ceo', t.hire ? '내 계약' : 'CEO'], ['dv', '본부'], ['edu', '스태프 교육'], ['auto', '자동']]) if (T(k)) B.push([n, `data-nx="cot:${k}"`]);
   B.push(['회사 정보', 'data-nx="cot:home"']); if (coIsGrp(t)) B.push(['그룹 전체', 'data-panel="group"']);
   return ['회사', h + `<div class="nx-g3">${B.map(([n, at]) => `<button type="button" class="nx-bt nx-nt" ${at}>${n}</button>`).join('')}</div>`];
 }
