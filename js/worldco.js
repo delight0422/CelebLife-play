@@ -1022,6 +1022,7 @@ function wcoGone(s, k, old, fr, sp) {
   if (!c) return;
   const y = calY(s);
   for (const seat of WCO_SEATS) if (c[seat]) wcoOut(s, k, c, seat, y, 'gone');
+  wcoShShut(s, k, c.sh); // v489: 이 회사가 가진 다른 회사의 주식
   wcoTmOut(s, k, c, y, 'gone'); // v388
   wcoTmClear(s, k, old); // v390: 옛 이름으로 (이름이 이미 바뀌었다)
   warGone(s, k, old, y); // v382: A&R 팀은 일자리를 잃고 창고 곡은 작곡가에게
@@ -1798,7 +1799,8 @@ function wcoMoneyMonth(s, C) {
     const nw = c.m == null;
     if (nw) wcoSeed(s, k, c, X);
     const fx = wcoFixed(s, k, X), dm = wcoDorm(s, sl, calY(s), X);
-    if (mo === 2 && !nw) wcoFinMar(c, sl, fx);
+    if (!c.sh) wcoShNew(s, k, c); // v489: 주주 (shares.js)
+    if (mo === 2 && !nw) { wcoFinMar(c, sl, fx); wcoDivPay(s, k, c); }
     const N = X.n[sl.n] || [];
     if (sl.kd === 'music') { for (const n of N) if (NPC_FANM[n.f] && n.ph !== 'rest') wcoSettle(c, n, wcoSide(n) * (cpOff(s, n) === 'so' ? CBP.off.so : 1) * (1 + (wcoRsM(s, k, 'sg') - 1) / 2) /* v483: 무대 기술 — 행사 · 광고 · 콘서트의 절반에 */, 'sd'); } // v396: 쉬는 반기의 개인활동
     //   버츄얼: 기수 명단 (회사 몫 sl.o.cut) + 소속 업계 버튜버 (npc.js — 계약 몫 n.cc. 조언자 검토: 명단에 없어 빠졌다)
@@ -2235,6 +2237,7 @@ function wcoClose(s, k) {
   if (!c) return;
   const y = calY(s);
   for (const seat of WCO_SEATS) if (c[seat]) wcoOut(s, k, c, seat, y, 'gone');
+  wcoShShut(s, k, c.sh); // v489
   wcoTmOut(s, k, c, y, 'gone'); // v388
   wcoTmClear(s, k, wcoSlot(k).n); // v390
   warGone(s, k, wcoSlot(k).n, y); // v382: A&R 팀 · 창고 곡
@@ -2294,7 +2297,7 @@ function wcoTierQ(s, kd, T, id) {
 }
 // 1월: 지난해 영업 손익 · 연속 적자 · 법인세 (이자까지 넣은 순이익 − 이월결손금 − 내가 맡은 동안 8월에 미리 낸 중간예납 pt — company.js coTaxYear와 같게)
 function wcoFinYear(c) {
-  const biz = (c.bi || 0) - (c.be || 0), base = biz + (c.ii || 0) - (c.ie || 0);
+  const biz = (c.bi || 0) - (c.be || 0), base = biz + (c.ii || 0) - (c.ie || 0) + (c.dt || 0); delete c.dt; // dt: 받은 배당 가운데 세금이 붙는 몫 (v489 shares.js shToCo)
   c.ly = Math.round(biz); c.dl = biz < 0 ? (c.dl || 0) + 1 : 0;
   let tx = 0;
   if (base < 0) c.ls = Math.round((c.ls || 0) - base);
@@ -2302,7 +2305,7 @@ function wcoFinYear(c) {
   if (!c.ls) delete c.ls;
   if (c.pt) { tx -= c.pt; delete c.pt; if (tx < 0) { c.m -= tx; tx = 0; } }
   if (tx > 0) c.tx = tx; else delete c.tx;
-  c.ni = Math.max(0, Math.round(base - tx));
+  { const n = Math.round(base + (c.dq || 0) - tx); c.ni = Math.max(0, n); c.nz = n; delete c.dq; }
   c.bi = c.be = c.ii = c.ie = 0;
   delete c.bk;
 }
@@ -2310,7 +2313,7 @@ function wcoFinYear(c) {
 function wcoFinMar(c, sl, fx) {
   c.lt = c.tx || 0;
   if (c.tx) c.m -= c.tx;
-  delete c.tx;
+  delete c.tx; if (c.nz != null) { c.nh = [c.nz].concat(c.nh || []).slice(0, SH.wt.length); delete c.nz; } // v489: 주가를 매길 최근 세 해 순이익
   const buf = wcoBuf(sl, fx) * (WCO_TDB.bf[c.td] || 1), F = WCO_FIN; // v351: 안정형 · 저비용형은 더, 공격 투자형은 덜 남긴다
   let dv = 0;
   if (c.ni > 0 && c.m > buf) { const x = U.clamp((c.m - buf) / (buf * F.dx), 0, 1); dv = Math.min(c.m - buf, c.ni * (F.d0 + F.d1 * x * x)); }
@@ -2333,7 +2336,7 @@ function wcoFinRows(s, k) {
   const c = wcoOn(s) && s.w.C[k], sl = c && wcoSlot(k);
   if (!c || !wcoMoneyOK(sl)) return null;
   const t = wcoMineT(s, k), F = t && t.f && t.f[t.main];
-  if (F) return [['자본금', fmtWon(F.money || 0)], ['한 달 고정비', fmtWon(coFixed(s, t, t.main))], ['', '내가 맡은 회사예요 — 자세한 장부는 회사 창에서']];
+  if (F) return [['자본금', fmtWon(F.money || 0)], ['한 달 고정비', fmtWon(coFixed(s, t, t.main))], ['', '내가 맡은 회사예요 — 자세한 장부는 회사 창에서']].concat(wcoShRows(s, k));
   if (c.m == null) return [['', '아직 장부를 정리하는 중이에요 (다음 달부터)']];
   const fx = wcoFixed(s, k), sg = v => `${v >= 0 ? '+' : '−'}${fmtWon(Math.abs(v))}`, mo = calM(s);
   const R = [['자본금', c.m >= 0 ? fmtWon(c.m) : `빚 ${fmtWon(-c.m)} (한도 ${fmtWon(wcoLim(sl))})`], ['한 달 고정비', fmtWon(fx)]]; // v353: 빚이면 한도도
@@ -2344,6 +2347,7 @@ function wcoFinRows(s, k) {
   if (c.ly != null) R.push(['지난해 영업 손익', sg(c.ly) + (c.dl > 0 ? ` · ${c.dl}년 연속 적자` : '')]);
   if (c.tx) R.push(['낼 법인세 (3월)', fmtWon(c.tx)]);
   if (c.lt != null) R.push(['지난해 법인세', fmtWon(c.lt)], ['지난해 배당', fmtWon(c.dv || 0)]);
+  R.push(...wcoShRows(s, k)); // v489
   if (c.ls) R.push(['이월결손금', fmtWon(c.ls)]);
   if (c.ii > 0) R.push(['올해 예금 이자', fmtWon(c.ii)]);
   if (c.ie > 0) R.push(['올해 빚 이자', fmtWon(c.ie)]);

@@ -2429,7 +2429,7 @@ function wYear(s) {
     }
     // v345: 세계 회사의 대표 · 직원 (그만둠 · 빈자리) · 버츄얼 · MCN 구독자 평판 (worldco.js — 그해 세상을 떠난 사람 뒤, 자기 난수로)
     //   업계 명단을 채우기 전에 — 명단에서 데려간 자리는 같은 해 명단 채우기 (msFill)가 메운다 (봇 v316: 데려간 만큼 명단이 한 해 모자랐다)
-    if (typeof wcoYear === 'function') wcoYear(s, y);
+    if (typeof wcoYear === 'function') { wcoYear(s, y); wcoShYear(s); /* v489: 세상을 떠난 주주 */ }
     persYear(s); // v458: 예능인의 화술
     // v423: 학교 이사장 (schop.js — 자기 난수로. 경영인을 데려가면 바로 아래 명단 채우기가 메운다)
     if (typeof schOwY === 'function') schOwY(s, y);
@@ -3674,6 +3674,7 @@ let W_TK = 0;
 function wArcOk(s, r, y) {
   // v300: 학교 선생님으로 일하는 사람은 남는다 (school.js — 세상을 떠난 선생님은 그 학교가 3월에 일을 끝낸다)
   if (r.sct) return false;
+  if (r.st !== 2 && shHolder(s, r.id)) return false; // v489: 회사의 주주 (shares.js)
   if (r.st !== 2 && (s.w.fl || []).includes(r.id)) return false; // v449: 관심 인물 (search.js)
   //   v410: 교직 과정 · 교육대학원 · 자격증 · 임용 합격 (teacher.js tcLicY가 해마다 정리한다)
   if (r.lc && r.st !== 2 && r.st !== 4) return false;

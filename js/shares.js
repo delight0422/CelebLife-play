@@ -168,7 +168,7 @@ function shAgmDo(s, t, d, r, auto) {
   let mine = 0, tax = 0;
   if (v > 0 && T > 0) {
     F.money -= v; F.re = (F.re || 0) - v; coSync(t); coLed(t, '주주 배당', -v);
-    mine = Math.round(v * shPct(t, s.me)); tax = divTax(mine);
+    mine = Math.round(v * shPct(t, s.me)); tax = Math.round(divTaxAdd(shMyB(s), s.me, mine));
     if (mine > 0) { t.out = (t.out || 0) + mine; addMoney(s, mine - tax, '배당', true); jobEarnAdd(s, 'agency', mine - tax); }
   }
   t.px = shPxNew(s, t);
@@ -185,7 +185,7 @@ E({
   html: (s, d) => calcHTML([['지난해 순이익', fmtWon(d.net)], ['법인세', d.tax ? `−${fmtWon(d.tax)}` : '없음'], ['나눌 수 있는 돈', fmtWon(d.D), 1]]),
   form: (s, d) => [{ k: 'n', type: 'num', label: '회사에 남길 돈', unit: '%', value: Math.round((coT(s).keepR == null ? 1 : coT(s).keepR) * 100), max: 100, st: [10, 50], mxT: '모두' }, { k: 'a', type: 'opt', label: '다음 해부터 창 없이 이 비율로', on: false, after: 1 }],
   calc(s, d, v) {
-    const t = coT(s), r = U.clamp(numVal(v.n) / 100, 0, 1), x = Math.min(shPayMaxOut(t, d.D), Math.round(d.D * (1 - r))), T = shTot(t), me1 = Math.round(x * shPct(t, s.me)), tx = divTax(me1);
+    const t = coT(s), r = U.clamp(numVal(v.n) / 100, 0, 1), x = Math.min(shPayMaxOut(t, d.D), Math.round(d.D * (1 - r))), T = shTot(t), me1 = Math.round(x * shPct(t, s.me)), tx = Math.round(divTaxAdd(Object.assign({}, shMyB(s)), s.me, me1));
     return [['회사에 남길 돈', fmtWon(d.D - x)], ['배당', x ? `${fmtWon(x)} (한 주 ${shPxT(x / T)})` : '없음']]
       .concat(shSolo(s, t) ? [] : t.sh.filter(h => h[0] !== s.me && h[1] > 0).map(h => [`${shName(s, h[0])} ${shPcT(h[1] / T)}`, fmtWon(x * h[1] / T)]))
       .concat([['배당 세금', tx ? `−${fmtWon(tx)}` : '없음'], ['내가 받는 돈', fmtWon(me1 - tx), 1], ['새 주가', shPxT(shPxNew(s, t, x))]]);
@@ -201,6 +201,90 @@ E({
     return { log: shAgmLog(t, d, o.v, o.mine, o.tax) };
   },
 });
+
+// ───── v489: 세계 회사의 주주 ─────
+// s.w.C[k].sh = [[주주, 주식 수], …] (내 회사와 같은 꼴). 주주: 세계 사람 번호 · 나 (s.me) · 'c:' + 세계 회사 열쇠 · 'gov' (나라 — 배당만 받고 대표를 정할 때는 세지 않는다)
+//   c.px 주가 · c.nh 최근 세 해 세후 순이익 (가까운 해부터). 세계 회사의 돈은 물가로 깎지 않는 값이라 (worldco.js c.m) 주가도 그대로 둔다
+//   처음 주주: 그 회사의 회장 (s.w.wo)이 있으면 그 사람, 없으면 대표. 새로 생긴 회사는 세운 사람 (대표). 그 뒤로는 대표가 바뀌어도 주식은 주인을 따라간다
+//   사람의 재산 r.mw (만 원): 세금을 뗀 배당이 쌓인다 — 투자할 돈
+const WSH = { par: 5000, min: 10000, yr: 3 };
+function wcoShOk(k) { return wcoMoneyOK(wcoSlot(k)); }
+function wcoOwner0(s, k, c) { const sl = wcoSlot(k), id = s.w.wo && s.w.wo[sl.n]; return id && wcoAlive(s, id) ? id : c.ceo && wcoAlive(s, c.ceo) ? c.ceo : null; }
+function wcoShNew(s, k, c) {
+  const o = wcoOwner0(s, k, c); if (!o) return;
+  c.sh = [[o, Math.max(WSH.min, Math.round(Math.max(0, c.m || 0) / WSH.par / 1000) * 1000)]]; c.px = wcoPx0(s, k, c);
+}
+function wcoSh(s, k) { const c = wcoOn(s) && s.w.C[k]; if (!c || !wcoShOk(k)) return []; if (!c.sh) wcoShNew(s, k, c); return c.sh || []; }
+// 주가: 내 회사와 같은 비상장주식 평가 (사옥 · 방은 세계 회사 장부에 없다)
+function wcoPx0(s, k, c) {
+  const n = shTot(c); if (!n) return 0; const N = c.m || 0, L = c.nh || [];
+  if (calY(s) - c.y0 < WSH.yr || !L.length) return Math.max(0, N) / n;
+  const W = SH.wt.slice(0, L.length), E = Math.max(0, L.reduce((a, v, i) => a + v * (W[i] || 0), 0) / W.reduce((a, v) => a + v, 0));
+  return Math.max(0, (E / SH.rt * SH.wn + N * SH.wa) / (SH.wn + SH.wa), N * SH.fl) / n;
+}
+// 회사가 받는 배당 가운데 법인세 바탕에서 빼는 몫 (수입배당금 익금불산입 — 법인세법 18조의2: 지분 50%부터 모두 · 20%부터 80% · 그 아래 30%)
+function shCorpX(p) { return p >= 0.5 ? 1 : p >= 0.2 ? 0.8 : 0.3; }
+// 한 사람이 한 해에 받는 배당은 합쳐서 세금을 셈한다 (누진세 — 내 회사와 세계 회사를 모두 합쳐서). B: shMyB(s) { 사람 번호: 올해 받은 배당 }
+function divTaxAdd(B, id, x) { const a = B[id] || 0; B[id] = a + x; return divTax(a + x) - divTax(a); }
+// 배당을 주주에게 (3월 — worldco.js wcoMoneyMonth)
+function wcoDivPay(s, k, c) {
+  const v = c.dv || 0, L = wcoSh(s, k), T = shTot(c), B = shMyB(s);
+  if (v > 0 && T > 0) for (const [h, n] of L) {
+    const x = v * n / T; if (!(x > 0)) continue;
+    if (h === s.me) { const tx = Math.round(divTaxAdd(B, h, x)), g = Math.round(x) - tx; addMoney(s, g, '배당', true); addLog(s, `「${wcoSlot(k).n}」에서 배당 ${fmtWon(g)}을 받았다 (세금 ${fmtWon(tx)}을 뗐다).`, 'career'); }
+    else if (String(h).startsWith('c:')) shToCo(s, h.slice(2), x, n / T);
+    else if (h !== 'gov') shToP(s, h, x - divTaxAdd(B, h, x));
+  }
+  c.px = wcoPx0(s, k, c);
+}
+// 사람마다 올해 받은 배당 (해가 바뀌면 새로)
+function shMyB(s) { const y = calY(s); if (!s.dvY || s.dvY.y !== y) s.dvY = { y }; return s.dvY; }
+//   사람에게 (세금을 뗀 돈): 내 자녀는 모은 돈 (kid.js x.sv), 그 밖은 재산 r.mw (만 원 — 1만 원 아래도 남긴다)
+function shToP(s, h, v) { const x = s.people[h], r = s.w.P[h]; if (x && x.rel === '자녀') x.sv = (x.sv || 0) + Math.round(v); else if (r || x) { const z = r || x; z.mw = Math.round((z.mw || 0) * 1e4 + v) / 1e4; } /* 세계 기록이 없는 가족은 사람 기록에 */ }
+function shToCo(s, k, x, p) {
+  const t = wcoMineT(s, k), c = s.w.C[k];
+  if (t) { const e = shCorpX(p); coIn(t, x * e, '배당 받음', t.main); coIn(t, x * (1 - e), '투자 배당', t.main); return; } // '투자 배당'은 법인세 바탕에 들어간다
+  if (!c || c.m == null) return; c.m = Math.round(c.m + x); c.dt = Math.round((c.dt || 0) + x * (1 - shCorpX(p)));
+  c.dq = Math.round((c.dq || 0) + x * shCorpX(p)); // 세금이 안 붙는 몫 — 순이익에는 들어간다
+}
+// ── 주주가 세상을 떠나면 · 주주 회사가 문을 닫으면 (1월 — wcoYear 끝) ──
+//   사람: 세계에 실제로 있는 가족에게. 세계 사람에게는 가족 기록이 없어 플레이어의 가족일 때만 있다 (배우자 1.5 : 자녀 1 — 민법 1009조). 가족이 없으면 그 주식은 없어지고 남은 주주의 지분율이 오른다
+//     혼자 가진 회사면 그 회사를 이끄는 대표가 이어받는다 (주인 없는 회사가 없게)
+function shKin(s, id) {
+  const x = s.people[id], P = Object.values(s.people), on = q => q.alive !== false && q.id !== id; if (!x) return [];
+  if (x.rel === '배우자') return [[s.me, 1.5]].concat(P.filter(q => q.rel === '자녀' && on(q)).map(q => [q.id, 1]));
+  if (x.rel === '엄마' || x.rel === '아빠') return [[s.me, 1]].concat(P.filter(q => q.rel === '형제자매' && on(q)).map(q => [q.id, 1]), P.filter(q => (q.rel === '엄마' || q.rel === '아빠') && on(q)).map(q => [q.id, 1.5]));
+  if (x.rel === '자녀') return [[s.me, 1]].concat(P.filter(q => q.rel === '배우자' && on(q)).map(q => [q.id, 1]));
+  return [];
+}
+//   n주를 [[받는 쪽, 무게], …]로 나눈다 (끝수는 첫 사람에게)
+function shSplit(n, W) { const T = W.reduce((a, x) => a + x[1], 0), R = W.map(x => [x[0], Math.floor(n * x[1] / T)]); if (R.length) R[0][1] += n - R.reduce((a, x) => a + x[1], 0); return R.filter(x => x[1] > 0); }
+function shGiveTo(L, h, n) { const e = L.find(x => x[0] === h); if (e) e[1] += n; else L.push([h, n]); }
+function wcoShDead(s, h) { if (h === s.me || h === 'gov' || String(h).startsWith('c:')) return false; const r = s.w.P[h], x = s.people[h]; return !r && !x || !!r && r.st === 2 || !!x && x.alive === false; }
+//   해 중간에 세상을 떠난 주주 (달마다 — game.js, 부고 뒤): 다음 배당이 떠난 사람에게 가지 않게 바로 넘긴다
+function shDeadChk(s) { const C = wcoOn(s) && s.w.C, t = coOn(s) ? coT(s) : null, D = L => (L || []).some(e => wcoShDead(s, e[0])); if (C && (t && shOn(t) && D(t.sh) || Object.keys(C).some(k => D(C[k].sh)))) wcoShYear(s); }
+function wcoShYear(s) {
+  const C = wcoOn(s) && s.w.C; if (!C) return;
+  for (const k in C) {
+    const c = C[k]; if (!wcoShOk(k)) { delete c.sh; continue; } if (!c.sh) continue;
+    for (const e of c.sh.slice()) if (wcoShDead(s, e[0])) { const kin = shKin(s, e[0]); c.sh = c.sh.filter(z => z !== e); if (kin.length) for (const [h, n] of shSplit(e[1], kin)) shGiveTo(c.sh, h, n); else c.shL = e[1]; }
+    if (!c.sh.some(e => e[0] !== 'gov') && c.shL) { const o = wcoOwner0(s, k, c); if (o) shGiveTo(c.sh, o, c.shL); else if (!c.sh.length) delete c.sh; } // 대표 자리가 비었으면 대표가 앉은 뒤 (다음 달 wcoMoneyMonth)
+    delete c.shL;
+  }
+  wcoShMark(s);
+}
+//   회사가 문을 닫으면 그 회사가 가진 다른 회사의 주식은 그 회사의 주주에게 지분율대로 (worldco.js wcoGone — 기록을 새로 쓰기 전)
+function wcoShShut(s, k, sh) {
+  const H = 'c:' + k, C = s.w.C, T = (sh || []).reduce((a, x) => a + x[1], 0);
+  for (const q in C) { const c = C[q], e = q !== k && c.sh && c.sh.find(x => x[0] === H); if (!e) continue; c.sh = c.sh.filter(x => x !== e); if (T) for (const [h, n] of shSplit(e[1], sh.filter(x => x[0] !== 'c:' + q))) shGiveTo(c.sh, h, n); if (!c.sh.length) delete c.sh; }
+}
+//   주식을 가진 사람은 보관함으로 가지 않는다 (npc.js wArcOk). 해마다 다시 적는다
+let WSH_H = null;
+function wcoShMark(s) { const S1 = new Set(), C = wcoOn(s) && s.w.C; for (const k in C || {}) for (const [h] of C[k].sh || []) S1.add(h); const t = s.tracks && s.tracks.agency; for (const [h] of (t && t.sh) || []) S1.add(h); WSH_H = { w: s.w.id, y: calY(s), S: S1 }; return S1; }
+function shHolder(s, id) { const M = WSH_H && WSH_H.w === s.w.id && WSH_H.y === calY(s) ? WSH_H.S : wcoShMark(s); return M.has(id); }
+// 검색 창 회사 카드의 줄 (worldco.js wcoFinRows)
+function shWN(s, h) { return h === 'gov' ? '나라' : String(h).startsWith('c:') ? (wcoSlot(h.slice(2)) || {}).n || '' : h === s.me ? me(s).name : shName(s, h); }
+function wcoShRows(s, k) { const L = wcoSh(s, k), c = s.w.C[k], T = shTot(c); return T ? [['시가총액', `${fmtWon(T * (c.px || 0))} (주가 ${shPxT(c.px)} · ${shNT(T)})`], ['주주', L.slice().sort((a, b) => b[1] - a[1]).map(e => `${shWN(s, e[0])} ${shPcT(e[1] / T)}`).join(' · ')]] : []; }
 
 // ───── 화면 ─────
 // 회사 창 · 대표실 · 옆 칸 '돈'에 나오는 줄
