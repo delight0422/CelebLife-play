@@ -1701,7 +1701,7 @@ function tpTrHire(s, a, k, L0, init) {
   tpTrPut(s, a.id, k, r, y);
   return r;
 }
-function tpTrSeat(s, r, y) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
+function tpTrSeat(s, r, y) { if (!r.sk.edu) r.sk.edu = [1, Math.max(1, rollPot({ tal: wTalR(s, r) }, 'edu'))]; const x = s.people && s.people[r.id]; if (x && x.alive !== false && x.sk && !x.sk.edu) x.sk.edu = { lv: r.sk.edu[0], best: r.sk.edu[0], last: s.t, pot: r.sk.edu[1] }; /* v495: 아는 사람이면 그 사람 기록에도 (wSeen이 특기를 그대로 옮겨 사라졌다) */ wInstEnd(r, y); delete r.st; delete r.ly; delete r.wj; delete r.wjy; delete r.wjf; delete r.wjr; }
 // v388: 한 명 더 (worldco.js wcoStMonth — 배우는 사람이 한 사람 몫 20명을 넘는 분야). 회사가 찾는 실력보다 trx까지 낮은 사람도 (막내). 해외는 그 나라 새 사람
 //   v388 보탬: 한국 회사는 그 폭에도 없으면 더 낮은 사람 가운데 가장 잘 가르치는 사람 (상대평가 — 세계 4년째 일 없는 사람 가운데 가장 잘 가르치는 사람이 댄스 39 · 랩 34 · 예능 40이라
 //     대형 기획사 (찾는 실력 55)는 늘 못 찾아 업무 과중이 남았다). 아무도 없으면 (그 특기를 가진 사람이 하나도 없음) 뽑지 않는다 (지어내지 않는다)

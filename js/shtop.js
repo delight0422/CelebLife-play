@@ -79,7 +79,7 @@ E({
   ],
 });
 //   고른 제안이 아직 되나 (shares.js co_fund_pick · co_fund_ok)
-function shOfferOk(s, d) { const o = d.o, k = String(o.h).startsWith('c:') ? o.h.slice(2) : null; return shLive(s) && !!coT(s).fnd && (k ? !!s.w.C[k] && s.w.C[k].y0 === o.y0 && shCoRoom(s, k) >= o.v : shPsRoom(s, o.h) >= o.v) && (d.mode === 'new' || shN(coT(s), s.me) > d.n); }
+function shOfferOk(s, d) { const o = d.o, k = String(o.h).startsWith('c:') ? o.h.slice(2) : null; return shLive(s) && !!coT(s).fnd && (k ? !!s.w.C[k] && s.w.C[k].y0 === o.y0 && shCoRoom(s, k) >= o.v : shPsRoom(s, o.h) >= o.v) && (d.mode === 'new' || shN(coT(s), s.me) > d.n && shSellPx(s, coT(s)) > 0); }
 
 // ── 취임 ──
 function shKF(kd) { return Object.keys(CO_HK).find(f => CO_HK[f] === kd) || null; }

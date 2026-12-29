@@ -737,6 +737,11 @@ function coFixed(s, t, f) {
   return coOfficeF(t, f) + coTrainees(s, null, f).filter(on).reduce((a, x) => a + coTrCost(t, f), 0) + coStaff(s, null, f).filter(on).reduce((a, x) => a + (x.co.sal || 0), 0) + (coBld(t, f) === f ? coRoomUpB(t, f) : 0) + coCeoSal(t, f) + (f === coMainF(t) ? shPay(s, t) : 0) /* v487: 대표 월급 */ + coRsUp(t, f);
 }
 
+// v495: 그 크기가 되면 나갈 고정비 (사옥은 옮기지 않으니 임대료는 그대로 · 전문 CEO는 계약한 월급 그대로) — 연습생 한 명의 비용 · 플레이어의 대표 월급이 크기를 따라 오른다
+function coFixedNx(s, t, f, nt) {
+  const n = coTrainees(s, null, f).filter(x => !milOn(s, x.id, x)).length, tr = coTier(t, f), p = f === coMainF(t) ? shPay(s, t) : 0, L = p ? lv(me(s), 'biz') : 0;
+  return coFixed(s, t, f) + n * (CO_TR_COST[nt] - CO_TR_COST[tr]) * (f === 'vidol' ? 0.7 : 1) + (p ? Math.round(p * (ceoPay(nt, L, f) / ceoPay(tr, L, f) - 1)) : 0);
+}
 // ───── 돈 넣기 ─────
 // 돈 적는 칸 (v118 UI D4 → v205): 억 단위로 적는다. 1.5라고 적으면 1억 5천만 원 (0.1처럼 소수도 된다, 만 원 단위로 반올림)
 // v257: 적은 금액은 지금 물가의 금액이라, 물가 지수(PX)로 나눠 게임 안의 돈으로 되돌린다
@@ -4270,12 +4275,12 @@ function coEvalYear(s, t) {
     if (s.t - (F.since || 0) < 12) continue; // 세운 첫해는 견주지 않고 적자도 세지 않는다 (세계 회사의 nw와 같게)
     F.dl = ly < 0 ? (F.dl || 0) + 1 : 0;
     if (F.br && (!over || ly > 0)) delete F.br;
-    const fx = Math.max(1, coFixed(s, t, f)), K = typeof wcoRankMine === 'function' ? wcoRankMine(s, CO_WKD[f], ly / fx, F.rep - WCO.r0[tr]) : null;
+    const fx = Math.max(1, coFixed(s, t, f)), K = typeof wcoRankMine === 'function' ? wcoRankMine(s, CO_WKD[f], ly / fx, F.rep - WCO.r0[tr], tr) : null;
     const M = hsl ? wcoMPend(s, wcoTierCnt(s)) : null, C = coCeo(t, f);
-    const r = wcoEvalJ({ t: tr, pa, over, mk: pa && coMaking(t, f), ly, dl: F.dl, br: F.br, em: null, old: Math.floor((s.t - (F.since || 0)) / 12), t0: F.t0, prR: K ? K.pr : 0.5, rrR: K ? K.rr : 0.5, r: F.rep, m: F.money || 0, lim,
+    const r = wcoEvalJ({ t: tr, pa, over, mk: pa && coMaking(t, f), ly, dl: F.dl, br: F.br, em: null, old: Math.floor((s.t - (F.since || 0)) / 12), t0: F.t0, prR: K ? K.pr : 0.5, puR: K ? K.pu : 0.5, rrR: K ? K.rr : 0.5, r: F.rep, m: F.money || 0, lim,
       nb: coBody(s, t, f, y), kd: CO_WKD[f], td: coFieldTd(s, t, f), biz: coHHc(C ? ceoLv(s, C) : lv(me(s), 'biz')), ok: tt => !hsl || wcoTierOK(M, hsl, tt), big: () => { const G = hsl && tr >= 2 && M[hsl.kd + ':' + hsl.mk]; return !G || G.n[3] + 1 <= Math.ceil(G.all * E.big); },
-      need: () => Math.max(E.buf * fx, f === 'video' ? V_KIND.drama.bud[tr + 1] : f === 'anime' ? A_KIND.tv.bud[tr + 1] : 0) });
-    if (K) F.ev = { y, pr: K.pr, rr: K.rr }; else delete F.ev;
+      need: () => Math.max(E.buf * (tr < 3 ? coFixedNx(s, t, f, tr + 1) : fx) /* v495: 세계 회사와 같이 커진 뒤의 고정비로 */, f === 'video' ? V_KIND.drama.bud[tr + 1] : f === 'anime' ? A_KIND.tv.bud[tr + 1] : 0) });
+    if (K) F.ev = { y, pr: K.pr, pu: K.pu, rr: K.rr }; else delete F.ev;
     if (r === 'bk') BK.push(f);
     else if (r === 'cut') { coTierGo(s, t, f, tr - 1, M); F.br = y; }
     else if (r === 'pf') F.pf = 1; // 맡은 회사가 크기 구성 때문에 못 줄면 세계 회사처럼 빚 이자는 한도까지 (Codex 검수)
