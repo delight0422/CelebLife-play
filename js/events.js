@@ -1369,6 +1369,8 @@ function homeGrpLive(s, G, place, hf) {
 }
 // 그룹 팬 늘리기 (아이돌 그룹은 나라별, 밴드는 한 수)
 function homeGrpFans(G, n) { if (G.k === 'band') G.g.f = (G.g.f || 0) + n; else G.g.f.kr += n; }
+// 고향 무대의 출연료 (v499: 내 레이블 소속 밴드면 레이블 몫을 먼저 — 다른 공연 수입과 같게. music.js lbIn)
+function homeStageFee(s, v, k) { const c = k === 'band' && bandLb(s) ? LB_CUT_MY : 0; if (c) lbIn(s, v * c, '밴드 레이블 몫'); earn(s, Math.round(v * (1 - c)), '행사 출연료', k); }
 // 사람의 고향 (멤버는 처음 물어볼 때 정해 둔다): 사는 사람 비율대로 지역을 고르고 그 안의 동네
 function personTown(s, x) {
   if (!x.home) { const R = U.wpick(REGIONS, r => r.w); x.home = U.pick(R.places); }
@@ -1391,7 +1393,7 @@ E({
     : d.stage ? `고향 ${d.town}에서 연락이 왔다. 올해 ${d.town} 축제 무대에 서 달라고 한다. "우리 동네가 낳은 스타"라며 현수막도 걸겠다고 한다.` : `고향 ${d.town}에서 연락이 왔다. ${d.town} 홍보대사를 맡아 달라고 한다. "우리 동네의 자랑"이라고 한다.`; },
   ch: (s, d) => [
     { t: d.grp ? '멤버들과 고향 축제 무대에 선다' : d.stage ? '고향 축제 무대에 선다' : '홍보대사를 맡는다', h: `${fmtWon(d.fee)} · 고향 사람들이 반긴다`, f: s => {
-      earn(s, d.fee, d.stage ? '행사 출연료' : '홍보대사 사례비', d.stage || undefined);
+      if (d.stage) homeStageFee(s, d.fee, d.stage); else earn(s, d.fee, '홍보대사 사례비');
       const G = d.grp ? homeGrp(s) : null;
       const gain = Math.round(Math.max(200, fanGain(s, 68, 'kr', 0.4)) * (d.stage ? 1.5 : 0.8));
       if (G) homeGrpFans(G, Math.round(gain * 0.6));
@@ -1420,7 +1422,7 @@ E({
     { t: '다 같이 간다', h: `${fmtWon(d.fee)} · ${s.people[d.mid] ? s.people[d.mid].name : '멤버'}와 사이가 가까워진다`, f: s => {
       const G = homeGrp(s), x = s.people[d.mid];
       if (!G || !x) return '';
-      earn(s, d.fee, '행사 출연료', G.k);
+      homeStageFee(s, d.fee, G.k);
       homeGrpFans(G, Math.round(Math.max(150, fanGain(s, 60, 'kr', 0.3))));
       x.aff = Math.min(100, (x.aff || 50) + 6);
       const log = `${x.name}의 고향 ${d.town} 축제 무대에 ${josa(G.nm, '이가')} 섰다. 객석이 온통 ${x.name}의 이름을 불렀다. ${x.name}의 눈가가 촉촉해졌다.` + fx(s, { rep: 1, stress: 1 });

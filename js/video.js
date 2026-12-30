@@ -599,7 +599,7 @@ const VAR_TIERS = ['신인 예능인', '얼굴 알린 예능인', '게스트 단
 // 등급마다 일의 크기 (출연료·섭외·팬에 곱한다. 예전 5단계의 0~4 눈금)
 const VAR_POW = [0, 1, 1.5, 2, 3, 3.5, 4];
 // 등급 문턱: pts 쌓인 점수, fans 필요한 팬, star 국민 MC가 되는 스타성
-const VAR_UP = { pts: [0, 4, 9, 16, 28, 44, 57], fans: [0, 0, 0, 0, 6e4, 1.5e5, 3e5], star: 46 };
+const VAR_UP = { pts: [0, 4, 9, 16, 28, 44, 65], /* v499: 맨 위 57 → 65 (44인생에 13.6%) */ fans: [0, 0, 0, 0, 6e4, 1.5e5, 3e5], star: 46 };
 // v348: 예능을 하는 방송사 — 합친 목록 (data.js DISTRIBUTORS의 sl.var). 이름이 바뀌면 game.js applyCoNames가 다시 만든다
 const BROADCASTERS = DISTRIBUTORS.filter(d => d.sl && d.sl.var).map(d => d.n);
 // 연예대상 수상 프리미엄은 모든 시상식 공통(music.js awMul·awAddPrem)으로 옮겼다 (피드백 24)

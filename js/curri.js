@@ -123,7 +123,11 @@ function cuWTr(s, a, ks) {
   for (const k of ks) { const L = tpTrL(s, a.id, k, a.n).map(r => ({ id: r.id, tl: tpTeach(r, k), tr: r.tr })), m = wcoMeTr(s, a.id, k); if (m) L.push({ id: 'me', tl: teachLv(me(s), k), tr: me(s).trait, mn: 3, mx: trCap(m.t) + 3 }); if (L.length) T[k] = L; }
   return T;
 }
-function cuWNeed(s, k, n, raw) { const sl = CU.on && wcoOn(s) && k.startsWith('ag:') && !wcoMine(s, k) ? wcoSlot(k) : null; if (!sl || sl.o.off || (sl.mk || 'kr') !== 'kr' || sl.kd !== 'music' && sl.kd !== 'actor') return 0; if (n == null) n = cuWList(s, sl.o, s.tp.L.filter(r => r.ag === sl.o.id)).length; n /= CU.m * wcoRsWk(s, k); return raw ? n : Math.ceil(n - 1e-9); /* v483 */ }
+// v499: 회사마다의 연습생 — 달마다 도는 회사 고리 (worldco.js wcoMonth) 동안만 한 번 갈라 둔 것을 쓴다 (그 고리에서는 새로 들어오는 연습생이 없다 · 나간 사람은 r.ag로 거른다)
+let CU_AGL = null;
+function cuAgIdx(s) { if (!tpOn(s)) return null; const M = {}; for (const r of s.tp.L) if (r.ag) (M[r.ag] = M[r.ag] || []).push(r); return M; }
+function cuAgL(s, id) { return CU_AGL ? (CU_AGL[id] || []).filter(r => r.ag === id) : s.tp.L.filter(r => r.ag === id); }
+function cuWNeed(s, k, n, raw) { const sl = CU.on && wcoOn(s) && k.startsWith('ag:') && !wcoMine(s, k) ? wcoSlot(k) : null; if (!sl || sl.o.off || (sl.mk || 'kr') !== 'kr' || sl.kd !== 'music' && sl.kd !== 'actor') return 0; if (n == null) n = cuWList(s, sl.o, cuAgL(s, sl.o.id)).length; n /= CU.m * wcoRsWk(s, k); return raw ? n : Math.ceil(n - 1e-9); /* v483 */ }
 // 달마다 (npc.js tpMonth — 배우기 전에): 매니저가 없는 회사는 기록을 지우고, 있으면 짠다 (새 연습생 · 트레이너나 매니저가 바뀐 달 · 1월과 7월에는 네 칸까지)
 function cuWMonth(s) {
   if (!CU.on || !wcoOn(s)) return;

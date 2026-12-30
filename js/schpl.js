@@ -160,7 +160,7 @@ function schBdCut(s, sc, b, q) {
 // 세계 교장의 예산안: 성향의 바탕 ± 형편, 예상이 적자면 시설 말고 다른 항목 가운데 높은 쪽부터 (같으면 앞의 것부터) 한 단계씩 낮춘다
 function schBdAuto(s, sc, q) {
   const td = schTdP(s, sc), T = SCH_PLT[td]; if (!T) return schBd(sc); const w = schMoW(sc), b = {}, gd = (schGo(s, sc) || {}).d; // v435: 이사장이 맡긴 방향
-  SCH_BDO.forEach((k, i) => { b[k] = k === 'dm' && !sc.dm ? 2 : U.clamp((T.b[i] != null ? T.b[i] : 2) + (!w ? -1 : 0) + (k === 'pb' && schDpNew(sc).some(d => { const a = sc.ad && sc.ad[d.id]; return a && a[0] == null; }) ? 1 : 0) + ((SCH_GOB[gd] || {})[k] || 0), 0, SCH_BD[k].L.length - 1); }); // v433: 미달한 학과가 있으면 홍보를 한 단계 더
+  SCH_BDO.forEach((k, i) => { b[k] = k === 'dm' && !sc.dm ? 2 : U.clamp((T.b[i] != null ? T.b[i] : 2) + (!w ? -1 : 0) + (k === 'pb' && schDpNew(sc).some(d => { const a = sc.ad && sc.ad[d.id]; return a && schShort(a, schSeats(sc, d)); }) ? 1 : 0) + ((SCH_GOB[gd] || {})[k] || 0), 0, SCH_BD[k].L.length - 1); }); // v433: 미달한 학과가 있으면 홍보를 한 단계 더
   if (w === 2 && T.b[1] >= 2) b.fc = Math.min(4, b.fc + 1);
   const K = ['pb', 'sj', 'rs', 'tr', 'op', 'ml', 'mt'].concat(sc.dm ? 'dm' : []); for (let i = 0; i < 24 && K.some(k => b[k]) && schPj(s, sc, q, { bd: b }).net < 0; i++) b[K.reduce((a, k) => b[k] > b[a] ? k : a)]--; return b;
 }

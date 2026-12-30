@@ -469,7 +469,7 @@ function ldCeo(s, k, no) {
 
 // v393: 그 회사 대표가 비었을 때 본부장인 플레이어 — 팀장 · 다른 본부장보다 나으면 대표 제의 (company.js ceo_offer). 맡을 수 있는 회사 종류만 (hireJobF). 사양하면 ldCeoNo가 바로 다음 사람을
 function ldCeoMe(s, k, bv) {
-  const kind = ldMeHd(s, k); if (!kind || typeof hireOK !== 'function' || trackOn(s, 'agency') || hasQ(s, 'ceo_offer') || hasQ(s, 'sf_ceo') || !hireOK(s, kind)) return false;
+  const kind = ldMeHd(s, k); if (!kind || typeof hireOK !== 'function' || trackOn(s, 'agency') || hasQ(s, 'ceo_offer') || hasQ(s, 'sf_ceo') || !hireOK(s, kind) || shMineTop(s, k) /* v499 */) return false;
   const c = s.w.C[k], L = lv(me(s), 'biz'), p = ldPerf(s, k, s.tracks[kind].hd), w = LD.ceo.in; if (L < 30 || coHHc(L) * (w[0] + w[1] * p * p) * LD.ceo.hd < bv) return false;
   s.cd.ceoOffer = s.t + HIRE_CD; queueEv(s, 'ceo_offer', 0, { job: kind, hd: LD_PC[k] && LD_PC[k].t === s.t ? LD_PC[k].n : 1 }, true);
   return true;

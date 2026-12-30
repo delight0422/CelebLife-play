@@ -317,7 +317,15 @@ function wLive(s, id) {
 const KID_OPEN = ['sch', 'ms', 'co', 'inst', 'act', 'cr', 'tr', 'deb', 'slf', 'slf2']; // v472: 모두 열었다. 분야를 주지 않고 부르는 자리 (플레이어 밴드의 멤버 구하기 · 처음 시장 채우기 등)에는 자녀가 나오지 않는다
 const KID_F = { actor: 'act', model: 'act', variety: 'act', voice: 'act', act: 'act', webtoon: 'cr', webnovel: 'cr', vtuber: 'cr', vt: 'cr', solo: 'deb', idolg: 'deb', band: 'deb', idol: 'tr' }; // 업계 분야 · 꿈 → 여는 이름
 function kidShut(s, id, f) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && (!KID_OPEN.includes(f) || !!x.kq || !!x.kno && pAge(s, x) < 19); } // v469: 동의를 기다리거나 (x.kq) 부모가 말렸다 (x.kno — kid.js)
-function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r); }
+//   v499: 업계 연습생 명단에 있는 사람 (플레이어 회사에서 넘어간 아는 사람은 세계 기록도 남아 있다)은 세계 기록 쪽에서 고르지 않는다 — 넘어간 그달 다른 회사의 트레이너로도 뽑혔다. r이 명단의 기록이면 (막내 트레이너 · 데뷔) 그대로
+//   명단의 번호는 명단이 바뀔 때만 다시 모은다 (빠질 때는 새 배열 · 들어올 때는 길이가 는다)
+let W_TRS = null;
+function wTrIn(s, id, r) {
+  const w = s.people && s.people[id] && s.w && s.w.P[id], L = s.tp && s.tp.L; if (!w || !L || r && r !== w) return false;
+  if (!W_TRS || W_TRS.L !== L || W_TRS.n !== L.length) W_TRS = { L, n: L.length, S: new Set(L.map(q => q.id)) };
+  return W_TRS.S.has(id);
+}
+function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r) && !wTrIn(s, id, r); }
 // v468: 플레이어가 할 수 없는 일 — 자녀는 하지 않는다 (이어 할 수 없으므로). 스태프 명단: 안무가 · 음악방송 PD · 예능 작가 · 경영인 · 캐스팅 디렉터, 회사에 속해야 하는 일 (A&R · 마케터 — 명단이 아니라 실제 회사 자리로 들어간다)
 //   회사 자리 (worldco.js WCO_J): 원장 · 캐스팅 디렉터 · 기획 PD · 트레이닝 매니저 / 플레이어 회사의 직원 (company.js CO_JOBS)
 const KID_NO_MS = 'dbtxshm', KID_NO_CO = ['cast', 'mfind', 'pd', 'live', 'tmgr'];

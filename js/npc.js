@@ -1231,7 +1231,7 @@ function tpCohort(s) { for (const [m, K] of tpMk()) for (const k of K) for (cons
 //   v305: 연습생 · 가수 지망생으로 졸업한 사람의 진로는 대학 · 일반 취업으로 다시 (school.js schCrLeave — 켄고 검수)
 //   v311: 세계의 아이인 채로 진짜 사람이 된 친구(kp — school.js kidFrMk)는 마지막으로 풀 기록대로 맞추고 진짜 사람으로만 남는다
 //   v389: 돌아온 진짜 사람 (r.ret)은 '전 연습생'으로 세계에 남는다 (세계 기록 — 마지막 풀 값을 사람에게)
-function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); delete r.tc; /* v412: 학생 사건 (stuev.js)은 풀에서만 */ const p = s.people[r.id]; const hadAg = r.ag; if (p && p.kp) { kidFrSet(p, r); delete p.kp; r.ret = 1; /* v445: 친구도 다른 아이처럼 세계 기록으로 남는다 */ } if (p && r.ret) { const w = tpToW(s, r); w.st = 3; w.ly = calY(s); delete w.ret; if (p.alive !== false && !p.co && (hadAg || p.job === '연습생')) { p.job = '전 연습생'; delete p.wjb; } if (w.hs && typeof schCrLeave === 'function') { schCrLeave(r, w); if (p.hs) p.hs = w.hs.slice(); /* v460: 그 사람의 진로도 같게 */ } return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
+function tpLeave(s, r) { if (typeof schFail === 'function') schFail(s, r); tpGone(s, r); delete r.tc; /* v412: 학생 사건 (stuev.js)은 풀에서만 */ const p = s.people[r.id]; const hadAg = r.ag; if (p && p.kp) { kidFrSet(p, r); delete p.kp; r.ret = 1; /* v445: 친구도 다른 아이처럼 세계 기록으로 남는다 */ } if (p && r.ret) { const w = tpToW(s, r); w.st = 3; w.ly = calY(s); w.lm = wSgAt(s); /* v499: 떠난 달 (wHopeY) */ delete w.ret; if (p.alive !== false && !p.co && (hadAg || p.job === '연습생')) { p.job = '전 연습생'; delete p.wjb; } if (w.hs && typeof schCrLeave === 'function') { schCrLeave(r, w); if (p.hs) p.hs = w.hs.slice(); /* v460: 그 사람의 진로도 같게 */ } return; } if (p) { p.tpOut = { y: calY(s), r }; return; } const x = wFromTp(s, r); x.st = 3; x.ly = calY(s); x.lm = wSgAt(s); if (x.hs && typeof schCrLeave === 'function') schCrLeave(r, x); }
 // 지망생 수준을 보는 것: [나이에 비한 실력(잘하는 특기 두 개), 그 일에 맞는 재능, 성장성]
 // v295: 나이에 비한 실력의 '그 나이에 흔한 실력'을 꿈마다 잰 값으로 (TP_VB — [나이, 그 나이의 평균, 해마다 느는 만큼])
 //   v297: 기획사 연습생 값(ag — 15살 50 · 2.85)은 없앴다. 동기 · 멤버를 풀에서의 순위로 옮기던 것(tpZ)에만 썼다 (오디션 tpPick은 회사 밖 지망생만 본다)
@@ -1777,7 +1777,7 @@ function tpTrJoin(s, r) {
   //   v388: 한도 안에서 → v389: 그 분야가 널널해지지 않을 때만 (worldco.js wcoTrRoom — 한도는 없앰, 사용자 2026-12-22)
   if (typeof wcoTrRoom === 'function' && !wcoTrRoom(s, a, best)) return false;
   tpGone(s, r);
-  const w = tpToW(s, r), x = r.ret && s.people[r.id];
+  const w = tpToW(s, r), x = r.ret && s.people[r.id]; delete w.st; delete w.ly; // v499: 예전에 한 번 떠났던 사람이면 그 표시가 남아 있었다 (tpTrSeat와 같게)
   if (!w.sk.edu) w.sk.edu = [1, Math.max(1, rollPot({ tal: tpTalR(s, r) }, 'edu'))];
   tpTrPut(s, a.id, best, w, y);
   if (x && x.alive !== false) { x.job = trFieldN(best); wRealSk(s, x, w); }
@@ -2364,7 +2364,8 @@ function wPpl(s, n, pi, ys) {
     }
     // 세상을 떠난 사람은 활동에 들어가지 않는다 (지금은 들어올 길이 없다 — 지킴, 켄고 검수)
     if (r.st === 2) return;
-    if (!r.tm && r.sk && TP_DEB[n.f]) r.ygm = wSgAt(s); // v493
+    //   v493: 가수로 자라기 시작한 달 · v499: 올해 다른 가수 활동을 하던 사람은 그대로 (해체한 달에 솔로로 옮기면 그해 앞 달이 빠졌다)
+    if (!r.tm && r.sk && TP_DEB[n.f] && !(h => h && h[1] === calY(s) && (e => e && e.why === 'out' && TP_DEB[e.f])(w.T[h[2]]))((r.h || [])[(r.h || []).length - 1])) r.ygm = wSgAt(s);
     r.j = n.f; r.tm = n.id; r.ys = ys;
     if (r.st === 1) delete r.st;
   });
@@ -2512,13 +2513,15 @@ function wInst(s, r, y, k) {
 }
 // v498: 아직 데뷔하지 못한 지망생 — 가장 잘하는 것이 연기 · 예능 · 그림 · 글인 사람은 학교를 마친 뒤에도 데뷔할 나이까지 혼자 연습한다 (예전에는 19살에 멈춰 예능인 · 작가 신인의 실력이 28~31이었다)
 //   한 달 연습량은 아이 기본 (tpBase — 성실한 만큼) × b. 웹툰은 그림과 글이 함께 쓰여 다른 하나도 b2만큼. 다른 일을 하는 사람 (스태프 · 강사 · 교사 · 연습생)과 군 복무 중인 사람은 아니다
+//   v499: 떠난 해는 떠난 달부터 (r.lm — 그해 앞 달은 풀에서 이미 자랐다. 한 번 쓰고 지운다). 꿈을 접은 지 세 해가 지나면 보관함으로 가므로 (wArcOk) 대부분은 스물두 살 무렵까지다
 const WHP = { a: [19, 32], ks: ['acting', 'variety', 'art', 'script'], min: 15, b: 6, b2: 0.5 };
 function wHopeY(s, r, y) {
+  const M = r.lm != null ? U.clamp(calY(s) * 12 + calM(s) - r.lm, 0, 12) : 12; delete r.lm;
   const a = y - r.by; if (a <= WHP.a[0] || a > WHP.a[1] || !r.sk || r.sj || r.ij != null || r.sct || r.ag || r.m || s.people[r.id] || milOn(s, r.id, r)) return;
   let b = null; for (const k in r.sk) if (k !== 'study' && k !== 'edu' && (!b || r.sk[k][0] > r.sk[b][0])) b = k;
   if (!b || !WHP.ks.includes(b) || r.sk[b][0] < WHP.min) return;
   const p = { tal: wTalR(s, r), by: r.by }, q = tpBase(p.tal) * WHP.b, o = b === 'art' ? 'script' : b === 'script' ? 'art' : null;
-  for (let m = 0; m < 12; m++) { wGrow(s, r.sk[b], b, q, 1, p); if (o && r.sk[o]) wGrow(s, r.sk[o], o, q * WHP.b2, 1, p); }
+  for (let m = 0; m < M; m++) { wGrow(s, r.sk[b], b, q, 1, p); if (o && r.sk[o]) wGrow(s, r.sk[o], o, q * WHP.b2, 1, p); }
 }
 function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
 // ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 (v317: 영상 · 그 밖 스태프도 — MS_F) ─────

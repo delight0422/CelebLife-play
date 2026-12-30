@@ -13,6 +13,7 @@ const KID_DK = { idol: TP.sk.idol, band: ['guitar', 'bass', 'drum', 'keyboard', 
 for (const k in SCH_CRK) KID_DK[k] = SCH_CRK[k].concat({ cmp: ['lyric'], brd: ['pers'] }[k] || []);
 function kidDrN(k) { return k === 'etc' ? '아직 없음' : TP_OD[k] ? TP_OD[k].n : RC_KN[k] || ''; }
 let KID_HEIR = null; // v492: 지금 이어 하는 자녀 (family.js continueAs — 이미 '나'가 됐지만 부모 회사 사람을 세계로 돌려보내는 동안은 자녀다)
+let KID_FAM = null; // v499: 이어 하는 동안 부모의 자녀 모두 (이미 '나' · '형제자매'가 됐다) — 가장 많은 주주를 가릴 때 부모와 합쳐 센다 (shtop.js shKid)
 function kidOwn(x) { return x.rel === '자녀' || x.id === KID_HEIR; }
 function kidOwnId(s, id) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀'; }
 function npcKin(s, n) { return (n.pi || []).some(id => npFam(s, id)); } // 가족이 활동하는 업계 기록인가

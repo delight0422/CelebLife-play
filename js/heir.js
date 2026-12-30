@@ -414,7 +414,9 @@ function coHandover(s, own, tp) { // tp: 새 최대 주주 (v491 — 대표에�
 }
 // 새 인생의 기록 (family.js continueAs 끝)
 function coHandLog(ns, L, old) {
-  const w = old.g === '여' ? '엄마' : '아빠', o = L.find(e => e.own); if (o) old.job = o.own;
-  for (const e of L) if (e.k) addLog(ns, `🏢 ${w}${jo(w, '이가')} 세운 「${e.n}」${jo(e.n, '은는')} ${e.ceo ? `${e.ceo}${jo(e.ceo, '이가')} 대표를 맡아` : '새 대표가'} 운영한다.${e.own ? ` ${w}${jo(w, '은는')} ${e.own}${jo(e.own, '으로')} 남았다.` : ''}`, 'career');
+  const w = old.g === '여' ? '엄마' : '아빠', o = L.find(e => e.own && ((ns.w && ns.w.wo) || {})[e.n] === old.id); /* v499: 자녀가 이어 하면서 바로 취임했으면 회장 자리는 끝났다 */ if (o) old.job = o.own;
+  //   v499: 이어 하면서 바로 취임한 회사는 취임 기록이 대신한다 (물러난 대표가 운영한다고 적혔다)
+  const T = coOn(ns) && !coT(ns).hire ? coT(ns) : null, my = n => !!T && coFields(T).some(f => coFName(T, f) === n);
+  for (const e of L) if (e.k && !my(e.n)) addLog(ns, `🏢 ${w}${jo(w, '이가')} 세운 「${e.n}」${jo(e.n, '은는')} ${e.ceo ? `${e.ceo}${jo(e.ceo, '이가')} 대표를 맡아` : '새 대표가'} 운영한다.${e === o ? ` ${w}${jo(w, '은는')} ${e.own}${jo(e.own, '으로')} 남았다.` : ''}`, 'career');
   const G = L.filter(e => !e.k && e.f !== 'label'); if (G.length) addLog(ns, `🏢 ${w}${jo(w, '이가')} 세운 ${G.map(e => `「${e.n}」`).join(' · ')}${jo(G[G.length - 1].n, '은는')} 문을 닫았다.`, 'career');
 }

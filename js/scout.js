@@ -405,7 +405,7 @@ E({
 function rcTpTick(s) {
   const t = coT(s), say = (x, k, id, nm) => scLog(s, x, [k, id], nm);
   if (t.rcb) { for (const q in t.rcb) if (s.t - t.rcb[q] >= RC_TP.ban) delete t.rcb[q]; if (!Object.keys(t.rcb).length) delete t.rcb; }
-  for (const id in t.rcw || {}) { const n = npcBy(s, id), nm = t.rcw[id][1]; if (n && t.f.label && n.ag !== '소속 없음') continue; delete t.rcw[id]; say(`${nm}에게 하려던 제의가 없던 일이 됐다.`, 'n', id, nm); }
+  for (const id in t.rcw || {}) { const n = npcBy(s, id), nm = t.rcw[id][1], ag = t.rcw[id][2]; if (n && t.f.label && n.ag !== '소속 없음' && (!ag || n.ag === ag) /* v499: 회사를 옮겼으면 (소속사가 문을 닫음 등) 없던 일. 군 복무로 계약이 늘어난 것은 그대로 */) continue; delete t.rcw[id]; say(`${nm}에게 하려던 제의가 없던 일이 됐다.`, 'n', id, nm); }
   if (t.rcw && !Object.keys(t.rcw).length) delete t.rcw;
   for (const q in t.rct || {}) {
     const [t0, c, f, tk, nm] = t.rct[q], k = q[0], id = q.slice(2), n = k === 'n' ? npcBy(s, id) : null, L = k === 'p' ? srRec(s, id) : null, r = L && L.pool ? L.r : null;
@@ -416,7 +416,7 @@ function rcTpTick(s) {
   if (t.rct && !Object.keys(t.rct).length) delete t.rct;
 }
 // 계약이 끝나는 달에 제의하기로 걸어 둔다
-function rcOff(s, d, c) { rcBack(s, d); const t = coT(s), n = npcBy(s, d.n); (t.rcw = t.rcw || {})[n.id] = [c, rcNN(n)]; return `${josa(rcNN(n), '이가')} 재계약하지 않으면 ${rcYm(s, n.ce)}에 레이블 몫 ${pctN(c)}로 제의하기로 했다.`; }
+function rcOff(s, d, c) { rcBack(s, d); const t = coT(s), n = npcBy(s, d.n); (t.rcw = t.rcw || {})[n.id] = [c, rcNN(n), n.ag]; return `${josa(rcNN(n), '이가')} 재계약하지 않으면 ${rcYm(s, n.ce)}에 레이블 몫 ${pctN(c)}로 제의하기로 했다.`; }
 function rcTpEnd(t) { delete t.rcw; delete t.rct; delete t.rcb; }
 function rcEndSay(s, t) { const L = [...new Set((t.pwl || []).map(e => e[1]).concat(Object.values(t.rcw || {}).map(e => e[1]), Object.values(t.rct || {}).map(e => e[4])).filter(Boolean))]; if (L.length) addLog(s, `🔎 ${L.slice(0, 3).join(' · ')}${L.length > 3 ? ` 등 ${L.length}명` : ''}에게 한 제의와 약속이 없던 일이 됐다.`, 'news'); }
 // ── 의뢰에 추천 ──

@@ -28,25 +28,26 @@ function shEstV(s, h) { return shEst(s, h).reduce((a, e) => a + e.v, 0); }
 //   살 수 없는 쪽: 그 회사 자신과 그 회사가 가진 자회사 (서로 주식을 갖지 않게)
 function shNoBuy(s, k, L) { const X = new Set(L); if (k) { X.add('c:' + k); for (const q in s.w.C) if (s.w.C[q].sh && shN(s.w.C[q], 'c:' + k)) X.add('c:' + q); } return X; }
 // ── 상속: from이 가진 세계 회사의 주식이 모두 to에게 (family.js continueAs — 부모의 회사는 앞에서 세계 회사가 됐다) ──
-function shInherit(s, from, to) {
+//   fam: 부모의 자녀 모두 — 물려주기 전의 가장 많은 주주는 부모와 자녀의 주식을 합쳐서 가린다 (v499)
+function shInherit(s, from, to, fam) {
   const E = shEst(s, from).filter(e => e.k), V = E.reduce((a, e) => a + e.v, 0), tax = igTax(V, IG.heir), out = { V, tax, L: [] };
   for (const e of E) {
-    const o = e.o, a0 = shTop(o.sh, shCur(s, o)), cu = a0 === from ? to : a0 /* 지금까지 가장 많던 쪽 (부모였으면 이어받는 자녀) */, m = V > 0 ? shTaxN(o, e.n, tax * e.v / V) : 0; o.sh = o.sh.filter(z => z[0] !== from); if (o.shC) delete o.shC[from];
+    const o = e.o, a0 = (() => { KID_FAM = fam || null; try { return shTopS(s, o.sh, shCur(s, o)); } finally { KID_FAM = null; } })(), cu = a0 === from ? to : a0 /* 지금까지 가장 많던 쪽 (부모였으면 이어받는 자녀) */, m = V > 0 ? shTaxN(o, e.n, tax * e.v / V) : 0; o.sh = o.sh.filter(z => z[0] !== from); if (o.shC) delete o.shC[from];
     const B = shTaxSell(s, o, shWF(e.k), m, shNoBuy(s, e.k, [from, to])), n = e.n - m; if (n > 0) { shGiveTo(o.sh, to, n); (o.shC = o.shC || {})[to] = Math.round((o.shC[to] || 0) + n * (o.px || 0)); }
     const h = shTop(o.sh, cu); if (h && h !== cu) wcoTopChk(s, e.k, cu); else o.tp = cu; // 세금으로 팔린 뒤 다른 주주가 더 많으면 대표는 그쪽이 정한다
-    out.L.push({ k: e.k, n, m, B, p: shPct(o, to), top: h === to ? null : h });
+    out.L.push({ k: e.k, nm: wcoSlot(e.k).n, n, m, B, p: shPct(o, to), top: h === to ? null : h });
   }
   WSH_H = null; return out;
 }
 function shBuyTx(s, B) { return B.map(([h, q]) => `${shWN(s, h)} ${shNT(q)}`).join(' · '); }
 function shInhLog(ns, I) {
-  for (const e of I.L) { const nm = wcoSlot(e.k).n; addLog(ns, `📈 「${nm}」의 주식 ${shNT(e.n)}를 물려받았다. 지분율은 ${shPcT(e.p)}다.${e.m ? ` 상속세로 주식 ${shNT(e.m)}가 팔렸다 (${shBuyTx(ns, e.B)}).` : ''}${e.top ? ` 가장 많은 주주는 ${shWN(ns, e.top)}${jo(shWN(ns, e.top), '이')}다.` : ''}`, 'career'); }
+  for (const e of I.L) { const nm = e.nm; /* v499: 이어 하면서 바로 취임했으면 세계의 그 자리는 이미 비었다 */ addLog(ns, `📈 「${nm}」의 주식 ${shNT(e.n)}를 물려받았다. 지분율은 ${shPcT(e.p)}다.${e.m ? ` 상속세로 주식 ${shNT(e.m)}가 팔렸다 (${shBuyTx(ns, e.B)}).` : ''}${e.top ? ` 가장 많은 주주는 ${shWN(ns, e.top)}${jo(shWN(ns, e.top), '이')}다.` : ''}`, 'career'); }
 }
 //   이어 하기 전에 보여 줄 글 (자녀 카드 — ui.js heirCard): 물려받을 지분율. 세금으로 팔릴 주식은 아직 누가 살지 모르니 다른 주주는 지금 가진 만큼으로
 function shHeirTx(s, x) {
   const E = shEst(s, s.me).filter(e => e.k || coFields(e.o).some(f => coHandSlot(s, f))); if (!E.length) return '';
   const V = E.reduce((a, e) => a + e.v, 0), tax = igTax(V, IG.heir);
-  return E.map(e => { const m = V > 0 ? shTaxN(e.o, e.n, tax * e.v / V) : 0, n = shN(e.o, x.id) + e.n - m, L = e.o.sh.filter(z => z[0] !== s.me && z[0] !== x.id).concat([[x.id, n]]), a0 = shTop(e.o.sh, e.k ? shCur(s, e.o) : s.me), h = shTop(L, a0 === s.me ? x.id : a0); return `「${e.k ? wcoSlot(e.k).n : e.o.name}」 ${shPcT(n / shTot(e.o))}${h !== x.id ? ` (가장 많은 주주 ${shWN(s, h)})` : ''}`; }).join(' · ');
+  return E.map(e => { const m = V > 0 ? shTaxN(e.o, e.n, tax * e.v / V) : 0, n = shN(e.o, x.id) + e.n - m, L = e.o.sh.filter(z => z[0] !== s.me && z[0] !== x.id).concat([[x.id, n]]), a0 = shTopS(s, e.o.sh, e.k ? shCur(s, e.o) : s.me), h = shTop(L, a0 === s.me ? x.id : a0); return `「${e.k ? wcoSlot(e.k).n : e.o.name}」 ${shPcT(n / shTot(e.o))}${h !== x.id ? ` (가장 많은 주주 ${shWN(s, h)})` : ''}`; }).join(' · ');
 }
 // ── 가족이 물려받을 때의 세율 (shares.js shBury — 한 사람의 주식을 모두 합쳐서) ──
 function shDeadR(s, h, M) { if (M[h] == null) { const V = shEstV(s, h); M[h] = V > 0 ? igTax(V, IG.heir) / V : 0; } return M[h]; }

@@ -478,7 +478,7 @@ function sfKeepCh(s, d, T, go) { return SFM.keep.map((u, i) => { const v = Math.
 const SF_HF = { music: 'music', mcn: 'mcn', prod: 'video', ani: 'anime' };
 function sfCeoMe(s, k, q) {
   if (s.army || s.hiatus || matRest(s) || trackOn(s, 'agency') || (s.cd.ceoOffer || 0) > s.t || s.cd.sfCeo > s.t || ['ceo_offer', 'sf_ceo', 'emp_scout', 'contract_nego'].some(e => hasQ(s, e))) return false;
-  const kind = LD_ALL.find(z => { const t = ldMe(s, z); return t && t.hd; }), k0 = kind && ldKey(s, kind), sl = wcoSlot(k); if (!k0 || k0 === k || !s.w.C[k0] || wcoMine(s, k0) || SF_HF[sl.kd] !== hireJobF(s, kind) || sl.t > wcoSlot(k0).t) return false;
+  const kind = LD_ALL.find(z => { const t = ldMe(s, z); return t && t.hd; }), k0 = kind && ldKey(s, kind), sl = wcoSlot(k); if (!k0 || k0 === k || !s.w.C[k0] || wcoMine(s, k0) || shMineTop(s, k) /* v499 */ || SF_HF[sl.kd] !== hireJobF(s, kind) || sl.t > wcoSlot(k0).t) return false;
   const L = lv(me(s), 'biz'); if (L < Math.max(30, WCO_J.ceo.L[sl.t] - LD.sc.gap) || age(s) > WCO_J.ceo.a[1] || hireMonthsAt(s, kind) < LD.sc.yr * 12 || hireBlock(s, kind) || !U.chance(SFM.ceo)) return false;
   s.cd.sfCeo = s.t + SCO.no; queueEv(s, 'sf_ceo', 0, { job: kind, sfk: k, sf: q.f, h: q.h, dp: q.dp || 0 }, true); return true;
 }

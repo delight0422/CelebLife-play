@@ -685,14 +685,15 @@ function wcoMonth(s) {
   pdWInit(s); edWInit(s); // v405
   sfMonth(s); // v406: 서치펌 (searchfirm.js — 회사마다 사람을 뽑기 앞)
   const y = calY(s), PP = {}, gp = () => PP.P || (PP.P = wcoPool(s, y)); // v388: 일 없는 사람은 그달 한 번 센다 (뽑힌 사람은 wcoFree로 빠진다)
-  for (const k in C) {
+  CU_AGL = cuAgIdx(s); // v499 (curri.js cuAgL)
+  try { for (const k in C) {
     const sl = wcoSlot(k);
     if (!sl || wcoMine(s, k)) continue;
     const c = C[k];
     c.r = wcoR1(c.r + (wcoAnchor(s, k, c, sl) - c.r) * WCO.rv);
     wcoGrow(s, k, c, sl); // v351
     wcoStMonth(s, k, c, sl, gp); // v388: 직원 (업무 과중 피하기 · 한도)
-  }
+  } } finally { CU_AGL = null; }
   ldMonth(s); // v391: 플레이어가 다니는 팀의 팀장 자리 (lead.js)
   //   v347: 회사 돈 (아래 wcoMoneyMonth)
   wcoMoneyMonth(s, C);
@@ -927,7 +928,7 @@ function wcoStLoose(s, k, c, sl) {
   const Z = c.lz || {};
   let pick = null;
   for (const [g, n, need, X] of T) {
-    if (n - wcoRsLo(c, wcoRsGi(s, k, c, sl, g)) /* v483: 팀 모두의 연구 담당 */ >= need + WCO_ST.lzN && X.length) { Z[g] = (Z[g] || 0) + 1; if (Z[g] >= WCO_ST.lz && (!pick || n - need > pick[1])) pick = [g, n - need, X]; }
+    if (n - (g === 'xe' && c.en && n > c.en ? 0 /* v499: 예산을 넘은 편집자는 연구 담당이 있어도 */ : wcoRsLo(c, wcoRsGi(s, k, c, sl, g))) /* v483: 팀 모두의 연구 담당 */ >= need + WCO_ST.lzN && X.length) { Z[g] = (Z[g] || 0) + 1; if (Z[g] >= WCO_ST.lz && (!pick || n - need > pick[1])) pick = [g, n - need, X]; }
     else delete Z[g];
   }
   for (const g in Z) if (!T.some(e => e[0] === g)) delete Z[g];
@@ -1075,7 +1076,7 @@ function wcoTake(s, n) {
   o.hds = WCO_HD.map(g => { const r = c[g] && s.w.P[c[g]], x = r && s.people[r.id]; if (!r) return null; const e = [r, r.ps ? r.ps[0] : y, r.dv || 0], ok = wcoAlive(s, r.id) && !(x && (x.co || !wcoTmHere(s, k, x))); rvKeep(() => wcoOut(s, k, c, g, y, ok ? 'move' : 'take')); /* v400: o.hds = 받던 평가 · 월급을 이어서 */ return ok ? e : null; }).filter(Boolean);
   delete c.dg; if (c.pg) o.pg = c.pg; delete c.pg; // v405: 전담 프로듀서
   delete c.vc; delete c.trl; // v391: 팀장 자리 찾기 · 트레이닝 팀장 (돌려주면 다시 정한다 — lead.js)
-  for (const x of ['dl', 'br', 't0', 'tm']) if (c[x] != null) o[x] = c[x]; // v357: 1월 평가 기록도 내 회사로 (company.js hireMake)
+  for (const x of ['dl', 'br', 't0', 'tm', 'df']) if (c[x] != null) o[x] = c[x]; delete c.pn; // v357: 1월 평가 기록도 내 회사로 (company.js hireMake) · v499: 파산을 미룬 해 df도
   //   v347: 그 회사의 실제 돈 · 이월결손금 (company.js hireMake — 맡은 동안은 내 회사 장부가 돈다. 아직 안 낸 법인세 · 배당할 돈은 내 회사가 따로 셈한다)
   //   아직 안 낸 법인세 (1~3월)는 넘기기 전에 낸다 (Codex 검수: 지우기만 해서 세금이 사라졌다) · 맡은 해 tk (물러날 때 올해 장부를 이어 붙인다)
   if (c.m != null) { if (c.tx) { c.m -= c.tx; c.lt = c.tx; delete c.tx; } delete c.ni; o.m = c.m; o.ls = c.ls || 0; c.tk = y; }
@@ -1154,7 +1155,7 @@ function wcoGive(s, t) {
     delete c.bk; delete c.vd; // v352: 내 회사 장부에는 수입 갈래가 없어 올해 수입 내역은 돌려준 뒤부터 다시 센다 · 3D 제작비는 내 회사가 그룹 빚으로 셌다
     if (F.lastY) { c.ly = Math.round(coEvLy(F.lastY)); c.dl = F.dl != null ? F.dl : c.ly < 0 ? Math.max(1, c.dl || 0) : 0; }
     //   v357: 맡은 동안의 1월 평가 (company.js coEvalYear — 연속 적자 · 1년 기회 · 크기가 바뀐 해)도 세계 기록에
-    if (F.br) c.br = F.br; else delete c.br;
+    if (F.br) c.br = F.br; else delete c.br; if (F.df) c.df = 1; else delete c.df; delete c.pn; delete c.en; // v499: 편집자 예산은 다음 1월에 새로 (맡기 전 값으로 내보내지 않게)
     if (F.pf) c.pf = 1;
     if (F.t0) c.t0 = F.t0;
     if (F.taxMid > 0) c.pt = Math.round(F.taxMid); else delete c.pt;
@@ -1374,6 +1375,7 @@ function wcoWkPush(c, e) { (c.wk = c.wk || []).push(e); if (c.wk.length > WCO_WK
 function wcoWork(s, v, hit, big, cn) {
   if (!wcoOn(s)) return;
   const kn = mktVKn(v), D = v.di && DIST[v.di], dk = D && s.w.C['dist:' + D.id] ? 'dist:' + D.id : null, k = v.cn && wcoKeyOf(v.cn), c = k && s.w.C[k], h = big ? 2 : hit ? 1 : 0, r = v.r != null ? v.r : null;
+  if (!c) { const P = shVidAt(s, v); if (P && !P.k) shWorkMine(s, P, v, big, hit, wcoWkE(s, v, r, h, D ? D.n : '')); } // v499: 취임한 뒤 공개된 작품 (shtop.js)
   for (const [q, o, nm] of [[k, c, D ? D.n : ''], [dk, dk && s.w.C[dk], v.cn || cn || '']]) {
     if (!o) continue;
     if (hit) wcoEv(s, q, big ? WCO.ev.vbig : WCO.ev.vhit, big ? `${kn} 「${v.n}」 대흥행` : null);
@@ -1389,12 +1391,13 @@ function wcoScrap(s, v) {
   wcoWkPush(c, wcoWkE(s, v, null, -1, ''));
 }
 const WCO_WKN = { atv: 'TV 애니', aott: 'OTT 애니', afilm: '극장판 애니' }, WCO_SH = 3;
+function wcoWkRk(e) { const k = e[1]; return e[7] ? 'ott' : k === 'film' || k === 'afilm' ? 'film' : k === 'drama' || k === 'atv' ? 'tv' : k === 'ott' || k === 'aott' ? 'ott' : ''; }
+function wcoWkRes(e) { const r = e[3], rk = wcoWkRk(e); return r == null ? '' : rk === 'tv' ? `시청률 ${(+r).toFixed(1)}%` : rk === 'film' ? `관객 ${fmtFans(r)}` : rk === 'ott' ? `OTT ${r > MKC.ott.out ? MKC.ott.out + '위 밖' : r + '위'}` : ''; }
 // 작품 한 줄 (wcoWkE) — 창고에서 늦게 나왔으면 · OTT로 직행했으면 · 무산이면 그 말
 function wcoWkLine(e) {
-  const k = e[1], r = e[3], kn = (WCO_WKN[k] || (MKV.K[k] ? MKV.K[k].n : '')) + (e[7] === 2 ? ' (OTT)' : ''), fm = (k === 'film' || k === 'afilm') && !e[7], vb = fm ? '개봉' : k === 'drama' || k === 'atv' ? '방송' : '공개';
+  const k = e[1], kn = (WCO_WKN[k] || (MKV.K[k] ? MKV.K[k].n : '')) + (e[7] === 2 ? ' (OTT)' : ''), fm = (k === 'film' || k === 'afilm') && !e[7], vb = fm ? '개봉' : k === 'drama' || k === 'atv' ? '방송' : '공개';
   if (e[4] === -1) return `${kn} 「${e[2]}」 · ${vb === '방송' ? '편성' : vb} 무산${e[6] ? ` (창고 ${e[6]}개월)` : ''}`;
-  const rk = e[7] ? 'ott' : fm ? 'film' : k === 'drama' || k === 'atv' ? 'tv' : k === 'ott' || k === 'aott' ? 'ott' : '';
-  const res = r == null ? '' : rk === 'tv' ? `시청률 ${(+r).toFixed(1)}%` : rk === 'film' ? `관객 ${fmtFans(r)}` : rk === 'ott' ? `OTT ${r > MKC.ott.out ? MKC.ott.out + '위 밖' : r + '위'}` : '';
+  const res = wcoWkRes(e);
   //   석 달 안 (WCO_SH)은 창고가 아니라 한두 달 밀린 것
   const sh = e[7] === 1 ? `창고 ${e[6] || 0}개월 뒤 OTT 직행` : e[6] >= WCO_SH ? `창고에서 ${e[6]}개월 만에 ${vb}` : e[6] ? `${josa(vb, '이가')} ${e[6]}개월 밀림` : '';
   return [`${kn} 「${e[2]}」`, e[5] || '', sh, res, e[4] === 2 ? '대흥행' : e[4] === 1 ? '흥행' : ''].filter(Boolean).join(' · ');
@@ -1525,8 +1528,13 @@ function wcoFixed(s, k, X, t) {
 // 적정 운영 자금 (배당 · 재정 상태의 기준)
 function wcoBuf(sl, fx) { return Math.max(fx * WCO_FIN.bufM, sl.kd === 'prod' ? V_KIND.drama.bud[sl.t] : sl.kd === 'ani' ? A_KIND.tv.bud[sl.t] : 0); }
 // 처음 돈 (처음 세계 · 예전 저장 · 새로 생긴 회사 — 대표 · 직원이 앉은 뒤 첫 달에): 고정비 × 평판이 높을수록 더 많은 달치 (제작사는 자기보다 한 단계 작은 작품 한 편 제작비 이상)
+//   v499: 새 회사는 아직 직원을 다 뽑지 않아 첫 달 고정비가 작다 — 같은 종류 · 같은 크기 (같은 나라 먼저) 회사들의 평균 고정비를 견줘 큰 쪽으로
+function wcoFixAvg(s, k, X) {
+  const sl = wcoSlot(k), L = Object.keys(s.w.C).filter(q => { const z = q !== k && wcoSlot(q), c = s.w.C[q]; return z && z.kd === sl.kd && z.t === sl.t && c.m != null && !c.nw && !(z.o && z.o.off) && !wcoMine(s, q); }), M = L.filter(q => (wcoSlot(q).mk || 'kr') === (sl.mk || 'kr')), A = M.length ? M : L;
+  return A.length ? A.reduce((a, q) => a + wcoFixed(s, q, X), 0) / A.length : 0;
+}
 function wcoSeed(s, k, c, X) {
-  const sl = wcoSlot(k), fx = wcoFixed(s, k, X), mo = c.nw ? WCO_FIN.nw : WCO_FIN.seed[0] + WCO_FIN.seed[1] * Math.pow(U.clamp(c.r, 0, 100) / 100, WCO_FIN.seed[2]);
+  const sl = wcoSlot(k), fx = c.nw ? Math.max(wcoFixed(s, k, X), wcoFixAvg(s, k, X)) : wcoFixed(s, k, X), mo = c.nw ? WCO_FIN.nw : WCO_FIN.seed[0] + WCO_FIN.seed[1] * Math.pow(U.clamp(c.r, 0, 100) / 100, WCO_FIN.seed[2]);
   const B = sl.kd === 'prod' ? V_KIND.drama.bud[sl.t - 1] : sl.kd === 'ani' ? A_KIND.tv.bud[sl.t - 1] : 0;
   c.m = Math.round(Math.max(fx * mo, B) / 1e6) * 1e6; c.bi = c.be = c.ii = c.ie = 0; c.dl = 0;
   delete c.nw;

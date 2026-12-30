@@ -457,6 +457,8 @@ function schAdOf(s, R, y) {
   }
   return o;
 }
+//   v499: 미달 — 추가 모집까지 뽑고도 모집 인원보다 적게 들어왔다 (합격선 a[0]은 첫 모집의 것이라 다 찬 학과도 비어 있을 수 있다). st: 모집 인원 기록이 없을 때
+function schShort(a, st) { return (a[4] || 0) < (a[6] || st || 0); }
 // 학업이 그해 아이들 가운데 상위 fl[0]인 문턱
 function schStCut(K) { const V = K.map(r => r.sk.study ? r.sk.study[0] : 0).sort((p, q) => q - p); return V.length ? V[Math.floor(V.length * SCH_IN.fl[0])] : null; }
 // 입시 (그해 15살 아이들 K — 3월 ye에 입학): 지원할 학과를 정하고 (schWish · schOpts), 지망을 골라 뽑는다 (schRound)
@@ -1414,7 +1416,7 @@ function panel_hsapp() {
       if (meSchUp(s, sel)) chips.push(['학비', '형편 밖']); // v355: 설명 글은 백과사전에만
       const rows = schDpL(sel).map(d => {
         const x = meSchP(s, sel, d, r), q = ad[d.id], st = schSeats(sel, d), i = wi(sel.id, d.id);
-        const past = q ? `${q[3]}명 지원 · ${q[0] == null ? '미달' : `${(q[3] / Math.max(1, q[6] || st)).toFixed(1)} 대 1`}` : '-';
+        const past = q ? `${q[3]}명 지원 · ${schShort(q, st) ? '미달' : `${(q[3] / Math.max(1, q[6] || st)).toFixed(1)} 대 1`}` : '-';
         const btn = n => `<button type="button" class="btn sm${i === n ? ' primary sel' : ''}" data-hsw="${sel.id}:${d.id}:${n}"${open && !x.no ? '' : ' disabled'}>${n + 1}지망${i === n ? ' ✓' : ''}</button>`;
         return `<tr><td><b>${U.esc(d.n)}</b></td><td>${SCH_SR[schSr(sel, d.id)]}</td><td>${st}명${meSchFar(s, sel) && sel.dm ? ` · 방 ${dq[sel.id + '.' + d.id] || 0}` : ''}</td><td>${past}</td><td>${d.k.map(srSkN).join(' · ')}</td><td>${meSchPTxt(x)}</td><td class="hsa-bt">${btn(0)}${btn(1)}</td></tr>`;
       }).join('');

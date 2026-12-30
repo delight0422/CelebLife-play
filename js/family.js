@@ -310,8 +310,8 @@ function continueAs(s, kidId) {
   if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)
   if (typeof hfCarry === 'function') hfCarry(s); // v407: 맡던 의뢰 · 보증 기록에서 플레이어를 뗀다 (headhunter.js)
-  const nw0 = netWorth(s); let coL; KID_HEIR = kid.id; try { coL = coHandover(s, !!(s.ended && s.ended.kind === 'handoff')); } finally { KID_HEIR = null; }
-  const shI = shInherit(s, s.me, kid.id), nw1 = netWorth(s) + shEstV(s, kid.id); if (nw1 !== nw0) ns.wealth = wealthFromMoney(nw1); // v492 (shheir.js): 부모의 주식은 자녀에게 — 상속세만큼은 세계의 투자자에게 팔린다
+  const nw0 = netWorth(s), fam = new Set([kid.id].concat(sib.map(x => x.id))); let coL; KID_HEIR = kid.id; KID_FAM = fam; try { coL = coHandover(s, !!(s.ended && s.ended.kind === 'handoff')); } finally { KID_HEIR = null; KID_FAM = null; }
+  const shI = shInherit(s, s.me, kid.id, fam), nw1 = netWorth(s) + shEstV(s, kid.id); if (nw1 !== nw0) ns.wealth = wealthFromMoney(nw1); // v492 (shheir.js): 부모의 주식은 자녀에게 — 상속세만큼은 세계의 투자자에게 팔린다
   for (const e of coL) { const c = e.k && s.w.C[e.k]; if (c && c.ceo && s.w.P[c.ceo]) e.ceo = srNm(s.w.P[c.ceo]); }
   /* 회사를 다 닫고 정리한 돈 */ ns.coNames = s.coNames; ns.coMod = s.coMod; ns.coGone = s.coGone; ns.coOff = s.coOff; // v466 (heir.js): 부모가 세운 회사는 세계의 회사로 남는다 (예전에는 사라졌다)
   // v291: 업계 · 연습생 풀 · 세계도 같은 세상이라 이어진다 (예전에는 새로 만들어졌다). 달 번호만 자녀 것으로 옮기고 나와의 관계는 지운다 (npc.js npcCarry)

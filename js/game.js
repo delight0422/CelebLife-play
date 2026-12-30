@@ -175,8 +175,8 @@ function scoutByWork(s) {
   const id = Object.keys(SCOUT_JOBS).find(k => trackOn(s, k) && slotsOn(s, 'c_' + k));
   if (id && U.chance(0.05)) queueEv(s, 'scout_work', 0, { id });
 }
-function agencyContract(s) {
-  for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && c.contract && trackOn(s, id)) { const n = c.contract(s, s.tracks[id]); if (n) return n; } }
+function agencyContract(s, no) { // no: 그만둘 직업 (v499)
+  for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && c.contract && trackOn(s, id) && !(no && no.includes(id))) { const n = c.contract(s, s.tracks[id]); if (n) return n; } }
   return '';
 }
 function contractWhy(s) { if (trackOn(s, 'agency')) return '내 회사를 운영하는 동안에는 다른 회사와 계약할 수 없다'; const c = agencyContract(s); return c ? `지금 ${josa(c, '과와')} 계약 중이라 다른 곳과는 계약할 수 없다` : ''; }
@@ -243,11 +243,11 @@ const JOB_RULES = [
   [T => T.has('teacher'), T => !T.has('ceoall'), '교사는 다른 직업을 같이 할 수 없다'], // v411 (직접 세운 회사는 모든 분야를 CEO에게 맡겼으면)
 ];
 // 직업 id를 새로 시작하거나(지금 하고 있으면 extra 성격으로 자리를 바꾸거나) 할 수 있는지. 막히면 이유, 되면 ''
-function jobBlock(s, id, extra) {
-  if (id !== 'schown' && !trackOn(s, id) && jobCount(s) >= JOB_CAP) return `직업은 ${JOB_CAP}개까지라 하나를 그만둬야 새로 할 수 있다`;
+function jobBlock(s, id, extra, no) { // no: 그만둘 직업 (v499)
+  if (id !== 'schown' && !trackOn(s, id) && jobCount(s) - (no ? no.length : 0) >= JOB_CAP) return `직업은 ${JOB_CAP}개까지라 하나를 그만둬야 새로 할 수 있다`;
   const A = jobTags(s, id, extra);
   for (const o of CAREER_IDS) {
-    if (o === id || !CAREERS[o] || !trackOn(s, o)) continue;
+    if (o === id || !CAREERS[o] || !trackOn(s, o) || no && no.includes(o)) continue;
     const B = jobTags(s, o);
     for (const [a, b, why] of JOB_RULES) if ((a(A) && b(B)) || (a(B) && b(A))) return why;
   }
@@ -2116,7 +2116,7 @@ function econStep(s) {
   if (T.director && T.director.mode === 'excl') dk(T.director, ['bonus']);
   if (T.adir) dk(T.adir.pj, ['fee']); // 애니 감독 연출료: 계약 때 절반, 끝날 때 나머지를 받는다
   for (const b of s.brands || []) dk(b, ['fee']);
-  const t = T.agency;
+  const t = T.agency; dk(s, ['shOut']); if (t && !trackOn(s, 'agency')) dk(t, ['out']); /* v499: 인생 결산의 받은 돈도 받은 때 금액 그대로 보이게 */
   if (t && t.f && trackOn(s, 'agency')) {
     dk(t, ['inv', 'out']); dk(t.ag, ['net', 'tax']); if (t.owe) dk(t.owe, Object.keys(t.owe)); if (t.px > 0) t.px /= g; if (t.pxT) t.pxT[0] /= g; if (t.shC) dk(t.shC, Object.keys(t.shC)); /* v490 */ /* v487: 주가 — 다음 결산까지 화면 금액 그대로 (작은 값이라 반올림하지 않는다) */ dk(t.hire, ['sal', 'fx0']); if (t.hire && t.hire.dir === 'profit') dk(t.hire, ['b0', 'goal']);
     for (const f in t.f) { const F = t.f[f]; dk(F, ['money', 're', 'cap', 'loss', 'lastTax', 'taxMid']); if (F.tax && !F.tax.paid) dk(F.tax, ['net', 'base', 'due', 'mid']); dk(F.ceo, ['sal', 'full']); }
@@ -2563,7 +2563,9 @@ function storeRescue() {
   try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: SAVE_N, j: SAVE_J })); RESCUE_N = SAVE_N; return; } catch (e) { }
   if (RESCUE_Z && RESCUE_Z.n > RESCUE_N) { try { localStorage.setItem(RESCUE_KEY, JSON.stringify({ n: RESCUE_Z.n, z: b64Of(RESCUE_Z.z) })); RESCUE_N = RESCUE_Z.n; } catch (e) { } }
 }
-if (typeof window !== 'undefined') { window.addEventListener('pagehide', storeRescue); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') storeRescue(); }); }
+//   v499: 본 저장은 12MB쯤이라 글 그대로는 비상용 칸에 들어가지 않고, 압축이 끝나기 전 (1초 안쪽)에 닫으면 마지막 달을 잃었다. 그동안 창을 닫으려 하면 브라우저가 '나가시겠습니까'를 묻는다 (머무르면 그사이 다 쓴다)
+function storeLeave() { return !!((DB || STORE_OLD) && (SAVE_BUSY || SAVE_Q) && SAVE_J && SAVE_J.length > 2.4e6); }
+if (typeof window !== 'undefined') { window.addEventListener('beforeunload', e => { if (!storeLeave()) return; storeRescue(); e.preventDefault(); e.returnValue = ''; }); window.addEventListener('pagehide', storeRescue); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') storeRescue(); }); }
 // 저장이 안 되면 한 번 알린다 (다시 저장되면 그다음 실패 때 또 알린다)
 function saveFail(e) {
   console.warn('[저장] 저장하지 못했다', e);

@@ -8,9 +8,10 @@
 //   세계 기록: c.shC = { 주주: 낸 돈 } (나까지) · c.ho = { loc 사옥 입지, g 그룹 이름 } · c.cf 대표가 된 본부장 (취임하면 본부장으로 돌아간다)
 function shTop(L, cur) { let b = null; for (const e of L || []) if (e[0] !== 'gov' && e[1] > 0 && (!b || e[1] > b[1] || e[1] === b[1] && e[0] === cur)) b = e; return b ? b[0] : null; }
 //   내 쪽: 나와 내 자녀의 주식은 합쳐서 센다 (실제 법에서도 최대 주주는 가족까지 합쳐 가린다 — 특수관계인)
-function shTopS(s, L, cur) { const B = []; for (const [h, n] of L || []) shGiveTo(B, h !== s.me && kidOwnId(s, h) ? s.me : h, n); return shTop(B, cur); }
+function shKid(s, h) { return h !== s.me && (kidOwnId(s, h) || !!KID_FAM && KID_FAM.has(h)); }
+function shTopS(s, L, cur) { const B = []; for (const [h, n] of L || []) shGiveTo(B, shKid(s, h) ? s.me : h, n); return shTop(B, cur); }
 //   지금 대표를 정한 쪽 (주식 수가 같으면 이쪽이 이긴다): 마지막으로 가장 많았던 주주 c.tp, 없으면 대표 본인
-function shCur(s, c) { const p = c.tp; return p && (c.sh || []).some(e => e[0] === p || p === s.me && kidOwnId(s, e[0])) ? p : c.ceo; }
+function shCur(s, c) { const p = c.tp; return p && (c.sh || []).some(e => e[0] === p || p === s.me && shKid(s, e[0])) ? p : c.ceo; }
 // 거래 뒤 가장 많은 주주
 function shAfter(s, t, mode, n, h) { const L = t.sh.map(e => e.slice()); if (mode === 'sell') L.find(e => e[0] === s.me)[1] -= n; shGiveTo(L, h, n); return shTopS(s, L, s.me); }
 //   받아 줄 세계 자리가 없어 문을 닫는 분야
@@ -50,7 +51,7 @@ function shHandTop(s, T, f, k, h) {
 //   주식을 세계 기록으로 (heir.js coHandover 끝). to: 본사가 된 분야
 function shHandSh(s, t, L, to) {
   const M = L.find(e => e.f === to); if (!M || !M.k) return;
-  const c = s.w.C[M.k]; c.sh = t.sh.filter(e => e[1] > 0).map(e => e.slice()); c.shC = Object.assign({}, t.shC, { [s.me]: Math.round(t.inv || 0) }); c.ho = { loc: t.loc }; if (t.gname) c.ho.g = t.gname; if (t.ni && t.ni.length) c.nh = t.ni.slice();
+  const c = s.w.C[M.k]; c.sh = t.sh.filter(e => e[1] > 0).map(e => e.slice()); c.shC = Object.assign({}, t.shC, { [s.me]: Math.round(t.inv || 0) }); c.ho = { loc: t.loc }; if (t.gname) c.ho.g = t.gname; if (t.ni && t.ni.length) c.nh = t.ni.slice(); if (t.ag) c.ni = Math.max(0, Math.round(t.ag.net - t.ag.tax)); // v499: 3월 결산 전이면 아직 나누지 않은 지난해 몫도 (worldco.js wcoFinMar)
   for (const e of L) if (e.k && e !== M) { const c1 = s.w.C[e.k]; c1.sh = [['c:' + M.k, WSH.min]]; c1.px = wcoPx0(s, e.k, c1); }
   c.px = t.px; c.tp = shTopS(s, c.sh, s.me);
 }
@@ -86,10 +87,12 @@ function shKF(kd) { return Object.keys(CO_HK).find(f => CO_HK[f] === kd) || null
 // 내가 주식을 가진 세계 회사 [열쇠, 주식 수] · 그 가운데 내가 가장 많은 주주인 곳
 function shMyW(s) { const C = wcoOn(s) && s.w.C, L = []; for (const k in C || {}) if (C[k].sh) { const n = shN(C[k], s.me); if (n) L.push([k, n]); } return L; }
 function shTakeL(s) { return shMyW(s).filter(([k]) => shTopS(s, s.w.C[k].sh, shCur(s, s.w.C[k])) === s.me && !wcoMine(s, k)).map(x => x[0]); }
+//   v499: 내가 가장 많은 주주인 세계 회사인가 — 그 회사에서는 고용 CEO 제의가 오지 않는다 (취임하면 된다. company.js ceoOfferMonth · lead.js ldCeoMe · searchfirm.js sfCeoMe)
+function shMineTop(s, k) { const c = wcoOn(s) && s.w.C[k]; return !!c && shN(c, s.me) > 0 && shTopS(s, c.sh, shCur(s, c)) === s.me; }
 //   재산의 주식 줄: 내 회사 · 세계 회사 [이름, 주식 수, 값]
 function shMineL(s) {
-  const t = coOn(s) ? coT(s) : null, L = []; if (t && !t.hire && t.sh) L.push([t.name, shN(t, s.me), Math.round((t.px || 0) * shN(t, s.me))]);
-  for (const [k, n] of shMyW(s)) L.push([wcoSlot(k).n, n, Math.round((s.w.C[k].px || 0) * n)]); return L;
+  const t = coOn(s) ? coT(s) : null, L = []; if (t && !t.hire && t.sh) L.push([t.name, shN(t, s.me), Math.round((t.px || 0) * shN(t, s.me)), shPct(t, s.me)]);
+  for (const [k, n] of shMyW(s)) L.push([wcoSlot(k).n, n, Math.round((s.w.C[k].px || 0) * n), shPct(s.w.C[k], s.me)]); return L;
 }
 //   그 회사 사람으로 일하는 내 직업
 function shJobsAt(s, k) { const x = coSlots().find(z => z.k === k); if (!x) return []; const [pf, ix] = k.split(':'), id = pf === 'ag' ? ix : null, c = { id, key: id || `${pf}.${ix}`, n: x.o.n, p: pf }; return CAREER_IDS.filter(j => CO_AFF[j] && trackOn(s, j) && CO_AFF[j](s.tracks[j], c)); }
@@ -100,9 +103,10 @@ function shTakeWhy(s, k) {
   if (!shKF(sl.kd) || (sl.mk || 'kr') !== 'kr') return '직접 운영할 수 없는 분야';
   if (s.army) return '군 복무 중';
   if (age(s) < G2_CO_AGE) return `${G2_CO_AGE}세부터`;
-  const J = shJobsAt(s, k); if (J.some(j => !SH_EMP.includes(j))) return `지금 ${josa(sl.n, '과와')} 계약 중`;
-  const a = J.length ? '' : agencyContract(s); if (a) return `지금 ${josa(a, '과와')} 계약 중`;
-  return J.length ? '' : jobBlock(s, 'agency');
+  //   v499: 함께 받는 자회사의 직원 일도 그만둔다. 그 밖의 계약 · 겸직 규칙은 그대로 본다
+  const K = [k].concat(shSubsOf(s, k)), B = K.find(q => shJobsAt(s, q).some(j => !SH_EMP.includes(j))); if (B) return `지금 ${josa(wcoSlot(B).n, '과와')} 계약 중`;
+  const J = [...new Set(K.flatMap(q => shJobsAt(s, q)))], a = agencyContract(s, J); if (a) return `지금 ${josa(a, '과와')} 계약 중`;
+  return jobBlock(s, 'agency', null, J);
 }
 //   함께 받는 자회사: 그 회사가 모두 가진 세계 회사 (분야마다 하나)
 function shSubsOf(s, k) {
@@ -146,15 +150,37 @@ function shMerge(t, t2) {
   for (const q of ['tr', 'groups', 'staff', 'crs', 'vw', 'aw', 'vdone', 'adone']) t[q] = (t[q] || []).concat(t2[q] || []);
   t.gen = Object.assign({}, t2.gen, t.gen); t.dvN = Math.max(t.dvN || 0, t2.dvN || 0); if (t2.vfirst) t.vfirst = true; t.peakF = Math.max(t.peakF || 0, t2.peakF || 0);
 }
+// v499: 취임하는 해의 장부 (wcoTake · wcoClose가 지우기 전에) — 올해 번 돈 · 쓴 돈 · 이자 · 받은 배당, 3월 결산 전이면 지난해 순이익 (nz)과 법인세 (tx), 최근 작품
+function shBooks(c) { return { bi: c.bi || 0, be: c.be || 0, ii: c.ii || 0, ie: c.ie || 0, dt: c.dt || 0, dq: c.dq || 0, nz: c.nz, tx: c.nz != null && c.tx || 0, pt: c.pt || 0, dv: c.dv || 0, ni: c.ni || 0, wk: (c.wk || []).slice() }; }
+function shBooksIn(s, t, B, k0) { // B: { 분야: shBooks }
+  const y = calY(s); let net = 0, tax = 0, on = 0, ni = 0;
+  for (const f in B) {
+    const F = t.f[f], b = B[f], P = (l, v) => { v = Math.round(v); if (v) { F.Y[l] = (F.Y[l] || 0) + v; t.Y[l] = (t.Y[l] || 0) + v; } };
+    P('취임 전 수입', b.bi); P('취임 전 지출', -b.be); P(ECON_LABELS[0], b.ii); P(CO_DEBT_INT, -b.ie); P('투자 배당', b.dt); P('배당 받음', b.dq); if (b.pt) F.taxMid = (F.taxMid || 0) + b.pt;
+    if (b.nz != null) { on = 1; net += b.nz + b.tx - (f === k0 ? 0 : b.dv) /* 자회사가 본사에 준 배당은 본사 순이익에 들어 있다 */; tax += b.tx; }
+    else if (f === k0) ni = b.ni; // 1~2월에 넘겨진 회사 (shHandSh): 세금을 뗀 지난해 몫만 남아 있다. 순이익 기록 (nh)에는 이미 들어 있다
+    for (const e of b.wk) if (e[4] !== -1 && y - e[0] <= 2) shWkIn(t, f, e);
+  }
+  if (on) { t.ag = { y: y - 1, net, tax }; t.ni = [net - tax].concat(t.ni || []).slice(0, SH.wt.length); }
+  else if (ni > 0) t.ag = { y: y - 1, net: ni, tax: 0 };
+}
+//   세계 회사의 작품 한 줄 (worldco.js wcoWkE)을 내 회사의 작품 기록으로. old: 취임하기 전에 만든 작품 (후속작은 만들지 않는다 · 남은 돈은 적지 않는다)
+function shWkIn(t, f, e) { const an = f === 'anime', id = 'o' + e[0] + e[2]; (an ? t.adone : t.vdone).push({ id, ip: id, n: 1, title: e[2], base: e[2], kind: an ? e[1].slice(1) : e[1], sc: e[4] === 2 ? MKV.big : e[4] === 1 ? MKV.hit : 45, y: e[0], res: wcoWkRes(e) || '공개', old: 1 }); }
+//   세계 회사일 때 만들던 작품이 취임한 뒤 공개되면 (worldco.js wcoWork): 평판은 세계 회사와 같은 값 · 작품 기록 한 줄
+function shWorkMine(s, P, v, big, hit, e) {
+  const F = P.t.f[P.f], up = v => { F.rep = U.clamp(F.rep + v * (100 - F.rep) / WCO.rn, 0, 100); }; if (hit) up(big ? WCO.ev.vbig : WCO.ev.vhit);
+  if (v.k === 'anime' && mktVRk(v) === 'ott' && v.r === 1) up(WCO.ev.aott1); // OTT 애니 주간 1위 (market.js와 같게)
+  shWkIn(P.t, P.f, e); addLog(s, `취임 전부터 만들던 ${wcoWkLine(e)}`, 'career');
+}
 function shTake(s, k0) {
   const C = s.w.C, c0 = C[k0], y = calY(s), S = { sh: c0.sh.map(e => e.slice()), px: c0.px, nh: c0.nh, C: Object.assign({}, c0.shC), ho: c0.ho || {}, n: wcoSlot(k0).n }, K = [k0].concat(shSubsOf(s, k0)), H = 'c:' + k0;
   for (const q of K) for (const j of shJobsAt(s, q)) hireLeaveJob(s, j);
   //   그 회사가 가진 다른 회사의 주식 (자회사가 아닌 곳)은 주주에게 (내 회사가 다른 회사의 주식을 갖는 것은 18에서)
-  for (const q of K.slice(1)) delete C[q].sh; wcoShShut(s, k0, S.sh);
-  const old = s.tracks.agency; let t = null;
+  for (const q of K.slice(1)) delete C[q].sh; for (const q of K) wcoShShut(s, q, S.sh); // v499: 자회사가 가진 것도 본사의 주주에게
+  const old = s.tracks.agency, BK = {}; let t = null;
   for (const q of K) {
     const sl = wcoSlot(q), f = shKF(sl.kd), nm = sl.n, c = C[q], hd = c.cf && c.cf === c.ceo && wcoAlive(s, c.cf) ? [c.cf, (s.w.P[c.cf].ps || [y])[0]] : null;
-    if (t) s.tracks.agency = {};
+    if (t) s.tracks.agency = {}; BK[f] = shBooks(c);
     const u = hireMake(s, { f, n: nm, tier: sl.t, cond: 'flat', sal: 0, dir: 'grow', own: 1, mcn: sl.kd === 'mcn' ? q.slice(3) : null }), F = u.f[f];
     F.money -= u.hire.seed || 0; F.cap = Math.max(0, F.money); if (f === 'vidol') { shTakeVt(s, u, q); coSeatFix(s, u); }
     if (hd) { const r = s.w.P[hd[0]]; if (r && !r.ps && wcoAlive(s, r.id)) { const x = coStaffFromW(s, u, r, 'mkt', null, f); coWHired(s, x); Object.assign(x.co, { role: 'staff', since: s.t - Math.max(1, (y - hd[1]) * 12), f }); x.job = CO_JOBS.mkt; u.staff.push(x.id); rvC(s, x); dvHdSet(s, u, f, (F.dvs || []).find(d => !d.hd) || dvNew(u, f), x); } }
@@ -163,6 +189,7 @@ function shTake(s, k0) {
   }
   s.tracks.agency = t; t.hist = ((old && old.hist) || []).concat(old && old.name ? [coHistLine(old)] : []);
   const mine = (S.sh.find(e => e[0] === s.me) || [0, 0])[1]; Object.assign(t, { sh: S.sh, px: S.px, inv: S.C[s.me] != null ? S.C[s.me] : Math.round(mine * (S.px || 0)), out: 0, payR: 0, keepR: 1, loc: S.ho.loc || (CO_LOC[s.region] ? s.region : 'metro') }); if (S.nh) t.ni = S.nh.slice(); if (S.ho.g) t.gname = S.ho.g;
+  shBooksIn(s, t, BK, shKF(wcoSlot(k0).kd));
   delete S.C[s.me]; if (Object.keys(S.C).length) t.shC = S.C;
   coSync(t); coSeatFix(s, t); t.rankMax = coRank(t); shFix(s, t); WSH_H = null; wcoIdxC(s, true);
   milestone(s, `${age(s)}세에 「${t.name}」 대표로 취임했다.`); learnMe(s, 'biz', null, true);
