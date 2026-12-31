@@ -343,8 +343,8 @@ function shCoRoom(s, k) {
 }
 const SH_FAM = ['배우자', '엄마', '아빠', '자녀', '형제자매'];
 function shPsRoom(s, id) { const r = s.w.P[id], x = s.people[id]; return !r || !(r.mw > 0) || id === s.me || !wcoAlive(s, id) || x && SH_FAM.includes(x.rel) ? 0 : Math.floor(r.mw * 1e4 * SHI.mw); }
-//   v495: 내 주식을 파는 값의 바탕 (0이면 팔 수 없다)
-function shSellPx(s, t) { return (coF(t).money || 0) < 0 ? 0 : Math.min(t.px || 0, shPxNew(s, t)); }
+//   v495: 내 주식을 파는 값의 바탕 — 지난 결산 주가와 지금 사정으로 매긴 값 가운데 낮은 쪽. v501: 빚진 회사도 막지 않는다 (빚은 이미 값에 들어 있다 — 사용자 2026-12-31). 0이면 살 곳이 없다
+function shSellPx(s, t) { return Math.min(t.px || 0, shPxNew(s, t)); }
 //   한 쪽의 제안 { h, px, v } 또는 null
 function shOffer1(s, t, mode, n, h, K, p0 = t.px) {
   const co = String(h).startsWith('c:'), k = co ? h.slice(2) : null, room = co ? shCoRoom(s, k) : shPsRoom(s, h); if (!(room > 0)) return null;
@@ -353,9 +353,10 @@ function shOffer1(s, t, mode, n, h, K, p0 = t.px) {
   if (!(px > 0) || !(v > 0) || v > room || mode === 'new' && px < shPar() - 1e-9) return null;
   return { h, px, v, y0: co ? s.w.C[k].y0 : 0, sm: co && wcoSlot(k).kd === SHI.nr[coMainF(t)][0] ? 1 : 0, left: room - v };
 }
+function shRisk(t) { const F = coF(t); return !!(F.br || F.pf) || -(F.money || 0) > coLim(t, coMainF(t)); } // 파산 위기인 회사에는 아무도 투자하지 않는다
 //   제안하는 쪽 넷까지: 회사 · 사람에서 가장 비싸게 부른 한 쪽씩, 나머지는 비싼 차례로
 function shOffers(s, t, mode, n) {
-  const F = coF(t), f = coMainF(t); if (F.br || F.pf || -(F.money || 0) > coLim(t, f) || !(t.px > 0)) return []; // 파산 위기인 회사에는 아무도 투자하지 않는다
+  const f = coMainF(t); if (shRisk(t) || !(t.px > 0)) return [];
   const p0 = mode === 'sell' ? shSellPx(s, t) : t.px; if (!(p0 > 0)) return [];
   const K = shOfferK(s, t), C = [], P = [], nr = SHI.nr[f] || [], by = (a, b) => b.px - a.px || b.sm - a.sm || b.left - a.left || (String(a.h) < String(b.h) ? -1 : 1);
   for (const k in s.w.C) { const sl = wcoSlot(k); if (sl && nr.includes(sl.kd)) { const o = shOffer1(s, t, mode, n, 'c:' + k, K, p0); if (o) C.push(o); } }
@@ -373,7 +374,7 @@ function shTrade(s, t, mode, n, o) {
   milestone(s, `「${t.name}」이 ${josa(who, '으로')}부터 투자를 받았다.`);
   return `${josa(who, '이가')} 「${t.name}」의 ${mode === 'new' ? '새 주식' : '주식'} ${shNT(n)}를 한 주 ${shPxT(o.px)}에 샀다. ${tx}\n\n내 지분율은 ${shPcT(shPct(t, s.me))}가 됐다.`;
 }
-function shFundWhy(s, t) { const m = coMainF(t); return t.fnd ? '공고 중 · 다음 달에 제안이 온다' : coTier(t, m) < SHI.tier ? '중형 회사부터' : s.t - (coF(t).since || 0) < SHI.yr ? '세운 지 3년부터' : t.fndT != null && s.t - t.fndT < SHI.gap ? `${SHI.gap - (s.t - t.fndT)}개월 뒤에` : !(t.px > 0) ? '주가가 0원' : ''; }
+function shFundWhy(s, t) { const m = coMainF(t); return t.fnd ? '공고 중 · 다음 달에 제안이 온다' : coTier(t, m) < SHI.tier ? '중형 회사부터' : s.t - (coF(t).since || 0) < SHI.yr ? '세운 지 3년부터' : t.fndT != null && s.t - t.fndT < SHI.gap ? `${SHI.gap - (s.t - t.fndT)}개월 뒤에` : shRisk(t) ? '파산 위기' : !(t.px > 0) ? '주가가 0원' : ''; }
 //   달마다 (company.js coMonth0 끝, 3월 결산 뒤): 지난달 공고의 제안. 3월에 결산 창이 떠 있으면 결산을 정한 뒤 (shAgmDo). 자리를 비웠으면 공고는 없던 것으로
 function shFundMonth(s, t) { if (!shOn(t)) return; shTopMonth(s, t); /* v491 */ shGrowRec(s, t); if (!hasQ(s, 'co_agm')) shFundDue(s, t); }
 function shFundDue(s, t) {
@@ -398,7 +399,7 @@ E({
     if (w) return { log: '' }; if (!(n > 0)) return { err: '주식 수를 정해 주세요' };
     if (n > mx) return { err: `한 번에 전체 주식의 20% (${shNT(mx)})까지예요` };
     if (mode === 'sell' && n >= shN(t, s.me)) return { err: `내 주식은 ${shNT(shN(t, s.me))}예요` };
-    if (mode === 'sell' && !(shSellPx(s, t) > 0)) return { err: '빚을 갚아야 주식을 팔 수 있어요' };
+    if (mode === 'sell' && !(shSellPx(s, t) > 0)) return { err: '지금 회사 사정으로는 주가가 0원이라 사려는 곳 없음' };
     t.fnd = { mode, n, at: s.t }; t.fndT = s.t;
     return { log: `「${t.name}」의 ${mode === 'new' ? '새 주식' : '주식'} ${shNT(n)}를 살 투자자를 찾는 공고를 냈다.` };
   },
@@ -447,7 +448,7 @@ function coTabSh(s, t) {
 const SH_DD = [
   ['주식 · 주가', '회사를 세울 때 넣은 돈을 한 주 5,000원으로 나눠 주식을 받는다. 처음에는 플레이어가 모두 가진 1인 주식회사다. 주가는 해마다 3월 결산 때 다시 매긴다: 최근 세 해 순이익 (가까운 해일수록 무겁게)과 가진 것 (회사 돈 · 사옥 보증금 · 방에서 빚을 뺀 값)을 섞은 값이고, 세운 지 3년이 안 된 회사는 가진 것만으로 매긴다. 시가총액은 주가 × 전체 주식 수'],
   ['돈 넣기 · 주식 매입', '회사가 새 주식을 찍어 내고 플레이어가 그 주식을 산다 (증자). 낸 돈은 회사 돈이 된다. 새 주식은 한 주 5,000원 아래로는 내지 않는다. 주주가 플레이어 혼자면 돈 넣기, 다른 주주가 있으면 주식 매입이라고 부른다'],
-  ['투자 받기', '중형 회사부터, 세운 지 3년이 넘으면 한 해에 한 번 투자할 곳을 찾는 공고를 낸다. 새 주식 발행은 돈이 회사로 들어오고 모든 주주의 지분율이 내려간다. 내 주식 팔기는 돈이 플레이어에게 들어오고, 넣은 돈을 넘는 차익에 양도소득세가 붙는다 (22%, 3억 원 넘는 몫은 27.5%). 빚진 회사의 내 주식은 팔 수 없고, 지난 결산 뒤 회사 사정이 나빠졌으면 그만큼 낮은 값에서 제안이 온다. 한 번에 전체 주식의 20%까지다. 다음 달에 세계의 회사와 배당으로 재산이 쌓인 인물이 한 주 값을 부른다. 회사 평판이 높고 팬이 빠르게 늘면 비싸게, 배당을 안 한 해가 많으면 싸게 부르고, 사는 쪽의 경영 성향에 따라서도 다르다. 거래한 값이 새 주가가 된다'],
+  ['투자 받기', '중형 회사부터, 세운 지 3년이 넘으면 한 해에 한 번 투자할 곳을 찾는 공고를 낸다. 새 주식 발행은 돈이 회사로 들어오고 모든 주주의 지분율이 내려간다. 내 주식 팔기는 돈이 플레이어에게 들어오고, 넣은 돈을 넘는 차익에 양도소득세가 붙는다 (22%, 3억 원 넘는 몫은 27.5%). 지난 결산 뒤 빚이 생기거나 회사 사정이 나빠졌으면 그만큼 낮은 값에서 제안이 온다. 한 번에 전체 주식의 20%까지다. 다음 달에 세계의 회사와 배당으로 재산이 쌓인 인물이 한 주 값을 부른다. 회사 평판이 높고 팬이 빠르게 늘면 비싸게, 배당을 안 한 해가 많으면 싸게 부르고, 사는 쪽의 경영 성향에 따라서도 다르다. 거래한 값이 새 주가가 된다'],
   ['대표 자리', '지분이 가장 많은 주주가 회사의 대표를 정한다. 지분율이 절반 아래여도 가장 많으면 되고, 같으면 지금 대표 쪽이 이긴다. 나라가 가진 주식은 세지 않고, 자녀가 가진 주식은 플레이어 쪽과 합쳐 센다. 다른 주주가 플레이어보다 많아지면 플레이어는 대표에서 물러나고 회사는 세계의 회사가 된다. 가진 주식은 그대로라 해마다 배당을 받는다. 받아 줄 곳이 없는 분야는 문을 닫는다'],
   ['증여', '대표인 동안 자녀에게 회사 주식을 줄 수 있다. 성인 자녀는 5,000만 원, 미성년 자녀는 2,000만 원까지 세금이 없고, 넘는 몫은 10~50%다 (지난 10년에 준 것을 합쳐서 셈한다). 세금은 돈으로 내지 않고 그만큼의 주식을 세계의 회사와 인물이 주가로 산다. 살 곳이 모자라면 남는 몫은 나라가 갖는다. 자녀가 받는 배당은 그 자녀가 모은 돈에 쌓인다'],
   ['상속', '자녀로 이어 하면 부모가 가진 회사 주식이 모두 그 자녀에게 간다. 물려받는 주식의 값에서 5억 원을 뺀 나머지에 10~50%의 상속세가 붙고, 증여처럼 세금만큼의 주식이 팔린다. 세계의 인물이 세상을 떠나 가족이 물려받을 때도 같다'],

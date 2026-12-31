@@ -583,7 +583,7 @@ function ledSnapA(s) { const A = ledA(s), c = {}, g = {}; for (const f in A.c) c
 function ledCoOn(s) { return typeof coOn === 'function' && coOn(s); }
 function ledGF(s) { const o = {}; if (ledCoOn(s)) for (const g of coT(s).groups || []) o[g.id] = coGFans(g); return o; }
 function ledRep(s) { const o = {}; if (ledCoOn(s)) { const t = coT(s); for (const f in t.f) o[f] = t.f[f].rep || 0; } return o; }
-function ledGT(g) { return { k: 'g:' + g.id, n: g.name, kd: g.kind === 'band' ? '밴드' : g.kind === 'vt' ? '버츄얼 아이돌' : g.members.length === 1 ? '솔로' : '아이돌 그룹', f: coGF(g), g: g.id, ic: g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤' }; }
+function ledGT(g) { return { k: 'g:' + g.id, n: g.name, kd: g.solo ? coGrpKN(g) : g.kind === 'band' ? '밴드' : g.kind === 'vt' ? '버츄얼 아이돌' : g.members.length === 1 ? '솔로' : '아이돌 그룹', f: coGF(g), g: g.id, ic: g.kind === 'band' ? '🎸' : g.kind === 'vt' ? '🎙️' : '🎤' }; }
 function ledCT(t, f) { return { k: 'c:' + f, n: coFName(t, f), kd: CO_FIELDS[f] ? CO_FIELDS[f].n : '회사', f, ic: CO_FIELDS[f] ? CO_FIELDS[f].ic : '🏢' }; }
 // 사건의 대상: 그룹(d.gid) → 그 그룹, 회사 일(co_) → 그 회사, 내 직업 일 → 나. 직업과 상관없는 생활 일은 줄을 만들지 않는다 ('그 밖에'로 간다)
 function ledTgt(s, id, d) {

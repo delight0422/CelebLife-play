@@ -206,7 +206,7 @@ function personDieCo(s, x) {
   const g = (t.groups || []).find(z => (z.members || []).includes(x.id));
   if (g) {
     x.co = null; g.members = g.members.filter(id => id !== x.id); if (g.pos) delete g.pos[x.id]; if (g.hz) delete g.hz[x.id]; const n = coP(s, g.members).length;
-    if (!n) { t.groups = t.groups.filter(z => z !== g); t.past.push({ name: g.name, kind: g.kind, lf: g.lf || undefined, y0: g.debutY || calY(s) - Math.floor((g.months || 0) / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why: '멤버와의 이별', disc: g.disc || [] }); o.push(`「${g.name}」 활동은 여기서 마친다.`); }
+    if (!n) { t.groups = t.groups.filter(z => z !== g); t.past.push({ name: g.name, kind: g.kind, lf: g.lf || undefined, solo: g.solo, lbType: g.lbType, y0: g.debutY || calY(s) - Math.floor((g.months || 0) / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why: '멤버와의 이별', disc: g.disc || [] }); o.push(`「${g.name}」 활동은 여기서 마친다.`); }
     else if (n < 2 && g.kind !== 'vt') { coDisband(s, t, g, '멤버와의 이별', true); o.push(`혼자 남은 멤버로는 이어 갈 수 없어 「${g.name}」 활동을 마친다.`); }
     else { if (g.kind === 'idol' && !g.lf) g.pos = assignIdolPos(s, g.members.slice()); o.push(`「${g.name}」 ${n}명이 이어 간다.`); }
   }

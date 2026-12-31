@@ -1579,7 +1579,7 @@ function mktBMcnMove(s, r, R) {
   let u = R() * W.reduce((p, x) => p + x, 0), i = 0;
   while (i < C.length - 1 && (u -= W[i]) >= 0) i++;
   const a = C[i];
-  if (r.yc[4] !== a.id) delete r.ed; /* v405: 지난 회사의 편집자 */ r.yc[4] = a.id; delete r.kx; /* v475: 회사와 계약하면 보통 자리 */
+  if (r.yc[4] !== a.id) { delete r.ed; delete r.eu; } /* v405: 지난 회사의 편집자 */ r.yc[4] = a.id; delete r.kx; /* v475: 회사와 계약하면 보통 자리 */
   if (typeof wcoAc === 'function') wcoAc(s, 'ag:' + a.id, 0);
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.mcn !== 'me') x.yt.mcn = a.id;
@@ -1633,7 +1633,7 @@ function mktBYear(s, y) {
     if (x && x.alive === false) continue;
     // 내 MCN에서도 특기는 자란다. 계약 중 구독자와 이적은 회사에서만 처리한다.
     if (x && x.co) {
-      delete r.pac; delete r.edm; delete r.ed; // v397: 업계 MCN에서 쌓은 방침 몫은 끝났다 · v405: 편집도
+      delete r.pac; delete r.edm; delete r.ed; delete r.eu; // v397: 업계 MCN에서 쌓은 방침 몫은 끝났다 · v405: 편집도
       if (x.co.kind === 'cr') mktBCrTrain(s, r, x);
       if (x.yt && x.yt.subs != null) r.sb = Math.round(x.yt.subs);
       continue;

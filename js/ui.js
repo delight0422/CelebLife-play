@@ -3001,7 +3001,7 @@ function orgOf(s, n) {
   if (coMine(s, n) && n.co.role === 'staff') return `🏢 ${coT(s).name} 스태프`;
   if (coMine(s, n) && n.co.role === 'tr') return `🌱 ${coT(s).name} 연습생`;
   const cg = coCardGroups(s).find(g => (g.members || []).includes(n.id));
-  if (cg) return `${cg.kind === 'band' ? '🎸 밴드' : cg.kind === 'vt' ? '🎙️ 기수' : '💫 그룹'} 「${cg.name}」`;
+  if (cg) return `${cg.solo ? `🎤 ${coGrpKN(cg)}` : cg.kind === 'band' ? '🎸 밴드' : cg.kind === 'vt' ? '🎙️ 기수' : '💫 그룹'} 「${cg.name}」`;
   if (coMine(s, n)) return `🏢 ${coT(s).name} 소속`;
   // 내 회사 일로 만났지만 회사 소속이 아닌 업계 사람(곡을 준 작곡가 등)은 회사 묶음이 아니라 '기타'로 (v133)
   if (job === 'agency' && !n.co && !/^(전|은퇴한) /.test(n.job || '')) return '📁 기타';
@@ -3015,7 +3015,7 @@ function orgOf(s, n) {
 function orgPar(s, g) {
   const co = typeof coOn === 'function' && coOn(s) ? coT(s) : null, coK = co ? `🏢 ${co.name}` : null;
   if (co && [`🏢 ${co.name} 스태프`, `🌱 ${co.name} 연습생`, `🏢 ${co.name} 소속`].includes(g)) return coK;
-  if (co && coCardGroups(s).some(cg => g === `${cg.kind === 'band' ? '🎸 밴드' : cg.kind === 'vt' ? '🎙️ 기수' : '💫 그룹'} 「${cg.name}」`)) return coK;
+  if (co && coCardGroups(s).some(cg => g === `${cg.solo ? `🎤 ${coGrpKN(cg)}` : cg.kind === 'band' ? '🎸 밴드' : cg.kind === 'vt' ? '🎙️ 기수' : '💫 그룹'} 「${cg.name}」`)) return coK;
   const it = s.tracks.idol, ig = it && it.g;
   if (ig && ig.name && it.agN && g === `💫 그룹 「${ig.name}」`) return co && it.agN === co.name ? coK : `${CAREERS.idol.ic} ${it.agN}`;
   const bt = s.tracks.band, bd = bt && bt.b;
@@ -4400,6 +4400,7 @@ function piOrg(s, x) {
     for (const f of coFields(t)) { const C = coCeo(t, f); if (C && C.id === x.id) return `「${coFName(t, f)}」 CEO`; }
     if (x.co && x.co.role && x.co.role !== 'cand') {
       const f = x.co.f || (x.co.kind ? coFOfKind(x.co.kind) : coMainF(t)), cn = t.f[f] ? coFName(t, f) : t.name, g = t.groups.find(g => (g.members || []).includes(x.id));
+      if (g && g.solo) return `「${cn}」 · ${coGrpKN(g)}${g.name !== x.name ? ` 「${g.name}」` : ''}`;
       if (g) return `「${cn}」 · ${g.kind === 'band' ? '밴드' : g.kind === 'vt' ? '기수' : '그룹'} 「${g.name}」${g.pos && g.pos[x.id] ? ` ${g.pos[x.id]}` : ''}`;
       if (x.co.role === 'tr') return `「${cn}」 ${coKindN(x.co.kind)} 연습생`;
       if (x.co.role === 'staff') return `「${cn}」 ${x.co.job === 'trainer' ? trFieldN(x.co.k) : CO_JOBS[x.co.job] || '스태프'}`;

@@ -24,7 +24,7 @@ const CORS_K = {
   cb: { n: '합동 방송 시스템', e: '기수끼리 나뉘는 시청자 ↓', fs: ['vidol'], j: ['trainer', 'tmgr'], k: ['variety', 'biz'], m: [1, 1.08, 1.18, 1.32] },
   av: { n: '아바타 기술', e: '아바타 제작비 ↓ · 시청자 ↑', fs: ['vidol'], j: ['trainer', 'tmgr'], k: ['art', 'edit'], yr: 3, m: [1, 0.91], a: [0, 0.6] },
   ps: { n: '공연 음향', e: '공연 관객 ↑', fs: ['label'], j: ['live', 'trainer'], k: ['direct', 'vocal'], m: [1, 1.04, 1.09, 1.16] },
-  et: { n: '편집 도구', e: '편집자가 맡는 채널 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], m: [1, 1.05, 1.12, 1.25] },
+  et: { n: '편집 도구', e: '편집자가 맡는 편수 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], m: [1, 1.05, 1.12, 1.25] },
   ad: { n: '광고 매칭 시스템', e: '광고 수익 ↑', fs: ['mcn'], j: ['mkt'], k: ['biz'], m: [1, 1.04, 1.09, 1.16] },
   br: { n: '방송 장비', e: '채널이 크는 속도 ↑', fs: ['mcn'], j: ['edit'], k: ['edit'], yr: 3, m: [1, 1.09] },
   // v481: 영상 제작사 · 애니메이션 제작사 · 서치펌
@@ -111,7 +111,7 @@ function coRsOv(s, x) {
   if (j === 'trainer') return coTrOv(coTrTeamN(s, t, f, x.co.k, x));
   if (j === 'tmgr') return cuOv(cuCPer(s, t, f));
   if (j === 'cast') { const L = coStaff(s, 'cast', f), C = L.map(z => coCastCap(s, f, [z])), c = C.slice(); for (let a = (t.f[f].a1 || 0) - C.reduce((p, v) => p + v, 0); a > 0; a--) c[c.indexOf(Math.min(...c))]++; const i = L.indexOf(x); return i < 0 ? 1 : Math.max(CO_CAST.floor, 1 - CO_CAST.ov * (c[i] - C[i])); } // coAudSplit와 같은 차례 (다 차면 가장 적게 맡은 사람)
-  if (j === 'edit' && EDX.on) { const G = coCrs(s).filter(c => c.co && c.co.ed && c.co.ed[0] === x.id), n = Math.min(G.length, edCap(s, x)); return G.some(c => pvV(c.co, 'm') === 'gr') ? coOverload(coLoad(n, n / coRsW(s, x)), 1) : 1; }
+  if (j === 'edit' && EDX.on) { return coCrs(s).some(c => c.co && c.co.ed && c.co.ed[0] === x.id && pvV(c.co, 'm') === 'gr') ? edOv(EDX.cap, coRsW(s, x)) : 1; } // v501: 빠른 영상 업로드 채널 하나로 한 달 편수가 찬다
   return j === 'prod' ? pdCoOv(s, t, x) : 1;
 }
 function coRsV(s, x, k) { return coRsQ(s, x, k) * coRsOv(s, x); } // 한 달에 정말 쌓는 양
@@ -352,7 +352,7 @@ const CORS_SD = [
   ['연구 예산', () => `연구실마다 달마다 쓰는 돈이다. 장비와 프로그램 · 재료와 시험 제작 · 바깥에 맡기는 일에 쓴다. 예산이 클수록 함께 연구할 수 있는 담당이 는다 (${CORS_BN.map((n, i) => i ? `${n} ${CORS.n[i]}명 · ${fmtWon(CORS.w[i] * 1e4)}` : '').filter(Boolean).join(' / ')}). 과제가 없거나 담당이 없거나 자본금이 모자라면 그달은 쉬고 돈도 나가지 않는다`],
   ['연구 속도', '담당이 한 달에 쌓는 양을 모두 더한 만큼 나아간다. 한 사람이 쌓는 양은 원래 하는 일의 특기가 절반, 지능과 성실성이 나머지 절반이고, 높을수록 가파르게 는다. 과제에 맞는 직무면 더 빠르고 아니면 느리다'],
   ['연구 담당', '그 회사의 스태프가 맡는다. 본부장 · CEO · 군 복무로 쉬는 사람은 맡을 수 없다. 한 사람은 한 연구실에만 앉는다. 예산을 줄여 담당이 넘치면 나중에 앉은 사람부터 쉰다. 대표는 선택 활동 \'연구 참여\'로 직접 앉는다'],
-  ['담당의 본업', '담당은 하던 일을 계속하고, 맡을 수 있는 양만 3분의 2로 준다 (마케터 · 공연 기획자는 맡는 일, 트레이너는 가르치는 사람, 트레이닝 매니저는 맡는 연습생, 캐스팅 디렉터는 1차에서 보는 지원자, 편집자는 맡는 채널, 사내 프로듀서는 맡는 팀, A&R은 듣고 올리는 곡, 헤드헌터는 맡는 의뢰). 기획 PD가 담당이면 그때 시작하는 작품의 촬영 · 작화 기간이 길어진다. 본업이 업무 과중에 걸리면 연구도 같은 만큼 느려진다. 연구가 쉬는 달에는 본업도 줄지 않는다'],
+  ['담당의 본업', '담당은 하던 일을 계속하고, 맡을 수 있는 양만 3분의 2로 준다 (마케터 · 공연 기획자는 맡는 일, 트레이너는 가르치는 사람, 트레이닝 매니저는 맡는 연습생, 캐스팅 디렉터는 1차에서 보는 지원자, 편집자는 맡는 편수, 사내 프로듀서는 맡는 팀, A&R은 듣고 올리는 곡, 헤드헌터는 맡는 의뢰). 기획 PD가 담당이면 그때 시작하는 작품의 촬영 · 작화 기간이 길어진다. 본업이 업무 과중에 걸리면 연구도 같은 만큼 느려진다. 연구가 쉬는 달에는 본업도 줄지 않는다'],
   ['연구실에서 생기는 일', '여러 회사를 모두 합쳐 반 년에 한 번까지 생긴다. 지능과 성실성이 높은 담당이 둘 이상이면 진도가 한 번에 오르기도 하고, 담당의 절반 이상이 본업 과중이면 깎이기도 한다. 연구하던 사람이 경쟁사로 옮겼거나 불만이 큰 담당이 있으면 자료가 새어 나갔다는 의혹이 생긴다. 정말 새어 나갔으면 그 회사의 같은 연구가 빨라진다'],
   ['연구 담당이 옮기면', '같은 분야의 다른 회사로 옮기면 그 회사가 그 과제 한 단계의 15%만큼 진도를 한 번 얻는다. 내 회사로 온 스태프도 같다. 이미 끝낸 과제면 얻지 않는다'],
   ['공통 과제', '같은 사옥을 쓰는 회사들은 업무 시스템과 굿즈 개발을 함께 쓴다. 사옥을 나가면 자기 회사가 끝낸 것만 남는다'],
@@ -406,7 +406,7 @@ function wcoRsTm(s, k, c, sl) {
   if (warOn(sl)) { const L = warHr(s, k); add('al', 'anr', L, L.length - Math.floor(L.length / 2) * (1 - CORS.wk)); } // A&R은 과중이 없다 — 팀의 절반까지 (그만큼 남기는 곡이 준다)
   if (c.xt) add('xt', 'tmgr', cuWIds(s, k), cuWNeed(s, k, null, true));
   if (c.xp) add('xp', 'prod', pdWIds(s, k), ldGrps(s, k).length / (PDX.n * wcoRsWk(s, k, 'cp')));
-  if (c.xe && edKd(s, k)) { const R = edCRs(s, k), gr = R.filter(x => x.gr), H = new Set(gr.map(x => x.H.ed && x.H.ed[0])), L = edWIds(s, k); add('xe', 'edit', L.filter(id => !H.has(id)), gr.length + (R.length - gr.length) / (EDX.n * wcoRsWk(s, k, 'et')), edWN(s, k)); } // 빠른 영상 업로드를 맡은 편집자는 빼고
+  if (c.xe && edKd(s, k)) { const R = edCRs(s, k), gr = R.filter(x => x.gr), H = new Set(gr.map(x => x.H.ed && x.H.ed[0])), L = edWIds(s, k), lo = Math.floor(EDX.cap * wcoRsWk(s, k, 'et') * CORS.wk + 1e-9); add('xe', 'edit', L.filter(id => !H.has(id) && edLoad(R.filter(x => x.H.ed && x.H.ed[0] === id)) <= lo /* v501: 연구를 해도 지금 맡은 채널이 그대로 들어가는 사람만 */), gr.length + edLoad(R.filter(x => !x.gr)) / (EDX.cap * wcoRsWk(s, k, 'et')), edWN(s, k)); } // 빠른 영상 업로드를 맡은 편집자는 빼고
   if (c.xd) { const L = wcoXIds(s, k, c).filter(e => e[0] === 'xd' && !milOn(s, e[1])).map(e => e[1]); add('xd', 'pd', L, 0); }
   if (trKd(sl.kd) && k.startsWith('ag:') && tpOn(s) && s.tp.at && s.tp.at[sl.o.id]) { const LN = tpLearnN(s, sl.o), id = sl.o.id; for (const tk of Object.keys(s.tp.at[id])) add('tr:' + tk, 'trainer', wcoRsTr(s, id, tk).filter(i => tpTrOk(s, s.w.P[i]) && !milOn(s, i, s.w.P[i])), (LN[tk] || 0) / (CO_TR_OV.n * wk), tpTrN(s, id, tk)); }
   return O;

@@ -179,6 +179,8 @@ function milTeams(s) {
   if (npcOn(s)) for (const n of s.npc.L) if (NPC_F[n.f].team && n.pi && n.pi.length) L.push({ k: 'n', o: n, key: n.id, ids: n.pi, ag: n.ag, nm: n.n });
   return L;
 }
+// 회사 그룹의 복무를 지금 바로 맞춘다 (shtop.js shTake — 취임한 달에는 달마다 하는 일이 이미 지났다)
+function milCo(s) { if (!wOn(s) || !s.w.ml) return; for (const T of milTeams(s)) if (T.k === 'co') milTeamM(s, T, milNow(s), 0, 1); milPpl(s); }
 function milTmN(T) { return T.k === 'n' ? `${NPC_F[T.o.f].n} 「${T.nm}」` : `「${T.nm}」`; }
 function milJn(T, m) { const q = T.o.mt; return q != null && (m === q || m === q + MIL.n); } // 이달 함께 가거나 돌아온다
 // 플레이어가 아직 안 갔나
@@ -211,12 +213,12 @@ function milTeamY(s, T, m, y, Z) {
   for (const [id, a] of P) { if (a < MIL.a[0]) continue; const R = seedRnd(idSeed(`${s.w.id}:ml:${id}:${y}`)); if (a > MIL.a[1]) go(id, m); else if (R() * 100 < MIL.k[a - MIL.a[0]]) go(id, m + Math.floor(R() * 12)); }
 }
 // 달마다: 복무 중인 멤버와 팀이 쉬는지. left: 플레이어가 전역할 때까지 남은 달
-function milTeamM(s, T, m, left) {
+function milTeamM(s, T, m, left, q) { // q: 소식 없이 (milCo)
   const o = T.o, on = T.ids.filter(id => milOn(s, id)), me = T.k === 'me' && left > 0, n = T.ids.length + (T.k === 'me' ? 1 : 0), ends = on.map(id => milSp(s, id)[1]).concat(me ? [m + left] : []).sort((a, b) => a - b), act = n - ends.length;
   const jn = o.mt != null && m >= o.mt && m < o.mt + MIL.n && ends.length > 0; let z = null;
   if (ends.length && (n < 2 || jn || act < 2)) { z = n < 2 ? ends[0] : jn ? o.mt + MIL.n : ends[Math.min(ends.length, 2 - act) - 1]; if (me && T.j === 'band' && T.t.st === 'indie') z = Math.max(z, m + left); }
   else if (me && T.j === 'band' && T.t.st === 'indie') z = m + left; // 인디 밴드는 플레이어가 없으면 쉰다 (임신했을 때와 같게)
-  if (T.k !== 'co' && milJn(T, m) && T.ids.some(id => { const p = milSp(s, id); return p && p[0] === o.mt; })) relNews(s, 'mil', `🪖 ${milTmN(T)} 멤버들이 함께 ${m === o.mt ? '입대했다' : '전역했다'}.`, Object.assign({ who: T.ids.slice() }, T.k === 'n' ? { n: o } : { t: 0 }));
+  if (q) { } else if (T.k !== 'co' && milJn(T, m) && T.ids.some(id => { const p = milSp(s, id); return p && p[0] === o.mt; })) relNews(s, 'mil', `🪖 ${milTmN(T)} 멤버들이 함께 ${m === o.mt ? '입대했다' : '전역했다'}.`, Object.assign({ who: T.ids.slice() }, T.k === 'n' ? { n: o } : { t: 0 }));
   else if (T.k === 'co' && milJn(T, m)) relNews(s, 'mil', `🪖 ${milTmN(T)} 멤버들이 함께 ${m === o.mt ? '입대했다' : '전역했다'}.`, { who: T.ids.slice(), t: 0 });
   if (T.k !== 'n') {
     if (on.length) { o.ml = {}; for (const id of on) o.ml[id] = milSp(s, id)[1]; } else delete o.ml;

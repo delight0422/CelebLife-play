@@ -165,8 +165,8 @@ function lbSign(s, t, a, cut) {
 //   밴드는 멤버마다 따로 정하고 절반 넘게 남아야 이어 간다 (company.js coRenewEach) — 4명 밴드가 이어 갈 가능성은 한 명이 45%면 24% · 65%면 56% · 80%면 82%
 const LB_OUTGROW = [0, 5e4, 3e5, Infinity];
 function lbStayP(s, t, g, x) {
-  const f = coGFans(g), k = coTier(t, 'label'), gr = g.f0 > 0 ? f / g.f0 : 1;
-  return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + cpTrP(g) /* v396: 레이블과의 사이 */ + 0.1 * coPers(s, 'label', g.id), 0.05, 0.95) * 100) / 100;
+  const f = coGFans(g), lf = coGF(g) /* v502: 음악 기획사의 솔로 가수도 */, k = coTier(t, lf), gr = g.f0 > 0 ? f / g.f0 : 1;
+  return Math.round(U.clamp(0.55 + (gr >= 2 ? 0.15 : gr < 0.9 ? -0.15 : 0) + (g.paid > 0 ? 0.1 : g.debt > 0 ? -0.1 : 0) + (k - 1) * 0.08 - (f >= LB_OUTGROW[k] ? 0.3 : 0) + coCareB(x) + cpTrP(g) /* v396: 레이블과의 사이 */ + 0.1 * coPers(s, lf, g.id), 0.05, 0.95) * 100) / 100;
 }
 // 계약이 끝난다 (해지 · 재계약 불발 · 레이블 정리): 해체가 아니라 레이블을 떠나 따로 활동한다 (company.js coDisband가 레이블 음악가면 여기로 보낸다)
 // v286: 업계 목록으로 소속 없이 돌아간다 (팬 · 멤버 그대로 — company.js coNpcBack)
@@ -174,7 +174,7 @@ function lbRelease(s, t, g, why, quiet) {
   coNpcBack(s, g, '소속 없음');
   for (const x of coP(s, g.members)) x.co = null;
   t.groups = t.groups.filter(y => y !== g);
-  t.past.push({ name: g.name, kind: g.kind, lf: 'label', y0: calY(s) - Math.floor(g.months / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why, disc: g.disc || [] }); // v372: 앨범 기록도 남긴다 (켄고 검수)
+  t.past.push({ name: g.name, kind: g.kind, lf: 'label', solo: g.solo, lbType: g.lbType, y0: calY(s) - Math.floor(g.months / 12), y1: calY(s), best: Math.round(g.best), peakF: g.peakF, why, disc: g.disc || [] }); // v372: 앨범 기록도 남긴다 (켄고 검수)
   if (!quiet) addLog(s, `「${g.name}」 계약 종료 (${why}).`, 'career');
   return `${josa(`「${g.name}」`, '과와')}의 계약이 끝났다. 레이블을 떠나 따로 활동한다.`;
 }

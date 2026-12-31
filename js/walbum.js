@@ -521,7 +521,7 @@ function waJoin(s, n, g) {
     queueEv(s, 'co_res', dl, { gid: g.id, mine: false, c: A.c, title: A.sg[0][0], q: A.sg[0][3], price: 0, cid: A.sg[0][1] || null, side: sd.length ? sd.reduce((a, x) => a + x[3], 0) / sd.length : null, due: A.due || 0, sz: A.sz, sub: [], mk: o.mk, wid: A.id }, true); // wid: 세계에서 만들던 앨범의 번호 (musicstaff.js anrCo)
   } else g.nextCb = Math.max(1, n.anx != null && !A ? n.anx - s.t : 1);
   // 차트에 남아 있는 곡: 이제 회사 곡으로 (그 앨범 기록 · 음원 몫은 waWk)
-  if (mktOn(s)) { const mk = s.w.mk; for (const e of mk.S) if (e.o === n.id && !e.m) { e.m = 2; e.g = 'co:' + g.id; e.j = g.kind === 'band' ? 'band' : 'idol'; } waYr(mk, n.id, 'co:' + g.id); }
+  if (mktOn(s)) { const mk = s.w.mk; for (const e of mk.S) if (e.o === n.id && !e.m) { e.m = 2; e.g = 'co:' + g.id; e.j = coChartJob(g); } waYr(mk, n.id, 'co:' + g.id); }
   delete n.disc; delete n.alb; // 끝난 활동 기록에는 남기지 않는다 (앨범 목록은 팀과 함께 간다)
 }
 // 그해 성적 (가요 시상식 — mk.yr)의 열쇠를 바꾼다

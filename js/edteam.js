@@ -1,12 +1,16 @@
 'use strict';
 // ───── v405: 편집자 (기획-v405.md B) ─────
 // 사용자 설계 원본 (기획-직원개편.md): "편집자 — 실제 크리에이터 전담 · 두 명 넘으면 과중" · 2026-12-23 "편집자 과부하만 안 걸리는 선에서 회사가 알아서 조절" · "편집자의 성격/능력에도 맞는 방향이 따로 있도록"
-// 한국 MCN의 실제 편집자 (worldco.js WCO_XJ 칸 c.xe · 편집팀장 c.xel)와 내 회사 편집자가 크리에이터를 두 명까지 맡고, 크리에이터마다 편집 방향을 하나 잡는다
+// v501 (사용자 2026-12-31 "편집자 월급을 줄이든 맡는 크리에이터를 늘리든 … 현실에 맞는 방식으로"): 맡는 몫을 명 수가 아니라 한 달 편수로 센다. 월급은 현실과 비슷해 그대로
+//   한 사람이 한 달 14편 (2023년 편집자 285명 조사 — 본업 한 달 평균 14.3편). 작은 채널은 주 한 번 (4편), 큰 채널일수록 자주 올린다 · '빠른 영상 업로드'는 그 채널 하나로 꽉 찬다
+// 한국 MCN의 실제 편집자 (worldco.js WCO_XJ 칸 c.xe · 편집팀장 c.xel)와 내 회사 편집자가 크리에이터를 맡고, 크리에이터마다 편집 방향을 하나 잡는다
 //   배정은 크리에이터의 기록에: ed [편집자 번호 | 'me', 방향, 맡은 달] — 업계 r.ed · 내 회사 x.co.ed · 플레이어 채널 s.tracks.youtube.ed
 //   EDX.on 0 — 자리 · 채용 · 배정 · 방향이 모두 멈추고 v404와 같은 난수 차례로 돈다 (mcn.js s.mcnCo의 따로 만든 편집팀)
 const EDX = {
   on: 1,
-  n: 2,                    // 한 사람이 맡아도 되는 크리에이터 수 ('빠른 영상 업로드' 크리에이터를 맡으면 한 명 — 넘으면 company.js coOverload)
+  cap: 14,                 // 한 사람이 한 달에 편집하는 편수 ('빠른 영상 업로드' 채널은 혼자서 이만큼 — 넘으면 과중 edOv)
+  up: [4, 10],             // 채널이 한 달에 올리는 편수: 앞 + 뒤 × (구독자 1만 → 1,000만의 자릿수 자리)² — 1만 4 · 10만 5 · 30만 6 · 100만 8 · 300만 11 · 1,000만 14편. 해마다 1월에 정한다 (H.eu)
+  std: 7,                  // 과중을 셀 때 채널 하나로 치는 편수 (14편을 넘으면 세 채널째처럼 30%, 21편을 넘으면 40%)
   fit: [0.85, 1.05, 1.2],  // 방향이 [둘 다 어긋남, 한쪽만 맞음, 둘 다 맞음] — 편집으로 얻는 몫에만
   bad: 0.35,               // 편집 0인 편집자가 둘 다 어긋난 방향을 잡을 가능성 (실력이 오르면 볼록하게 0으로)
   w: [1.5, 1, 0.6],        // 크리에이터에게 맞는 방향: 분야 · 성격 · 방송 방식
@@ -14,7 +18,7 @@ const EDX = {
   g: [0.042, 0.042],       // 플레이어가 맡은 채널: 달마다 남은 거리의 몫 (앞 + 뒤 × 운 — 열두 달이면 세계의 한 해 40~65%와 같다. market.js mktBStep)
   dn: 0.005,               // 목표보다 많은 채널이 달마다 빠지는 몫 (편집이 좋으면 덜)
   rep: [2.75, [0, 90, 420, 420], 12], // 석 달 실적: 보통 편집자만큼 · ln(실제 ÷ 그 크기 회사의 보통 편집자가 맡았다면) × 이만큼 (소형은 보통 편집자의 몫이 작아 차이가 크게 나온다 — 2026-12-23 잼) · 끝
-  e3: [24, 0.35],          // 세 명째 제안: 적어도 이만큼 (달) 지난 뒤 · 달마다
+  e3: [24, 0.35],          // 한도를 넘는 채널 제안: 적어도 이만큼 (달) 지난 뒤 · 달마다
   hit: [1.35, 1e4, 3, 0.6], // 잘 맞는 방향: 맡을 때의 몇 배 · 적어도 이만큼 · 밀어 주는 달 · 그동안 편집 몫에 더
   fix: [3, 12],            // 크리에이터에게 어긋난 방향으로 이만큼 (달) 지나면 바꿔 달라고 한다 · 한 번 지키면 이만큼은 묻지 않는다
 };
@@ -42,29 +46,41 @@ function edFit(dir, own, d) { return (d === dir ? 1 : 0) + (d === own ? 1 : 0); 
 // 편집 몫 (0~3.6 — 채널의 목표 구독자가 10^(몫 ÷ 24)배). sk 편집 · ov 과중 · rm 편집실
 function edPart(sk, fit, ov, rm) { return U.clamp((sk - 30) / 8, 0, 3) * (fit == null ? 1 : EDX.fit[fit]) * ov * (rm || 1); }
 
+// ── 한 달 편수 (v501) ──
+function edUp(sb) { return Math.round(EDX.up[0] + EDX.up[1] * Math.pow(U.clamp((Math.log10(Math.max(1, sb)) - 4) / 3, 0, 1), 2)); }
+//   그해에 정한 편수 (구독자가 오르내린다고 달마다 바뀌어 편집자를 잃지 않게). 1월과 처음 볼 때 다시 (edPlan이 적는다)
+function edUpX(s, H, sb, gr) { return gr ? EDX.cap : H.eu && calM(s) ? H.eu : edUp(sb); }
+//   과중 배수: 맡은 편수를 채널 수로 (7편에 하나 · 올림) 바꿔 두 채널을 넘으면 (company.js coOverload)
+function edOv(n, w) { return coOverload(coLoad(n / EDX.std, n / EDX.std / (w || 1)), EDX.cap / EDX.std); }
+//   그 채널들을 나눠 맡을 편집자 수 (편수가 많은 채널부터 들어갈 자리에)
+function edBins(U_, cap) { const B = []; for (const u of U_.slice().sort((a, b) => b - a)) { const i = B.findIndex(v => v + u <= cap + 1e-9); if (i < 0) B.push(u); else B[i] += u; } return B.length; }
+
 // ── 배정 (세계 · 내 회사가 같은 식) ──
-//   크리에이터 X { id ('me' 플레이어 채널), H 배정을 적는 기록, sb 구독자, gr 빠른 영상 업로드인가, dir 맞는 방향, n 채널 } · 편집자 E { id, sk, own, cap 칸 }. 빠른 영상 업로드는 두 칸, 그 밖은 한 칸
-function edXW(s, r) { return { id: r.id, H: r, sb: mktBSubs(s, r.id) || 0, gr: pvV(r, 'm') === 'gr' ? 1 : 0, dir: edCrDir(r.yc[1], r.yc[0] === 1, rvTrait(s, r.id)), n: r.yc[2] }; }
-function edXMe(s) { const t = s.tracks.youtube; return { id: 'me', me: 1, H: t, sb: t.subs || 0, gr: pvV(t, 'm') === 'gr' ? 1 : 0, dir: edCrDir(t.cat, t.mode === 'vt', me(s).trait), n: t.ch }; }
-function edXCo(s, x) { return { id: x.id, H: x.co, sb: x.yt.subs || 0, gr: pvV(x.co, 'm') === 'gr' ? 1 : 0, dir: edCrDir(x.yt.cat, x.yt.mode === 'vt', x.trait), n: x.yt.ch }; }
-function edCRs(s, k) { const id = k.slice(3), L = pvList(s, k).filter(X => X.kd === 'cr' && X.o.yc && X.o.yc[4] === id).map(X => edXW(s, X.o)), Y = pvMeX(s, 'youtube'); if (Y && Y.k === k) L.push(edXMe(s)); return L; }
-function edEDs(s, k) { const t = edMe(s, k), L = edWIds(s, k).map(id => ({ id, sk: wcoLv(s, id, 'edit'), own: edOwn(s, id), cap: EDX.n })), E = wcoRsE(s, k, L.length, L.map(e => e.id), 'et'); if (Math.abs(E - L.length) > 1e-9) { const C = wcoRsCap(EDX.n, L.length, E); wcoRsSort(s.w.C[k], L.map(e => e.id), id => wcoLv(s, id, 'edit')).forEach((id, i) => { const e = L.find(z => z.id === id); e.cap = C(i); e.rx = 1; }); } /* v483: 업무 시스템 · 편집 도구 */ if (t) L.push({ id: 'me', sk: lv(me(s), 'edit') + emBonus(s, 'yt') /* 라이브온 편집 숙련도 (video.js — 많아야 +5) */, own: edOwn(s, 'me'), cap: EDX.n + (t.e3 ? 1 : 0) }); return L; }
-// 누가 누구를 맡나: 빠른 영상 업로드부터 (편집자 수까지) → 구독자가 많은 순. 하던 짝은 그대로 두고, 새 짝은 둘에게 다 맞는 방향이 있는 사람 → 적게 맡은 사람 → 잘하는 사람. 돌려주는 값: 새로 생긴 짝 [X, 편집자 번호]
+//   크리에이터 X { id ('me' 플레이어 채널), H 배정을 적는 기록, sb 구독자, gr 빠른 영상 업로드인가, u 한 달 편수, dir 맞는 방향, n 채널 } · 편집자 E { id, sk, own, cap 편수 }
+function edXU(s, X) { X.u = edUpX(s, X.H, X.sb, X.gr); return X; }
+function edXW(s, r) { return edXU(s, { id: r.id, H: r, sb: mktBSubs(s, r.id) || 0, gr: pvV(r, 'm') === 'gr' ? 1 : 0, dir: edCrDir(r.yc[1], r.yc[0] === 1, rvTrait(s, r.id)), n: r.yc[2] }); }
+function edXMe(s) { const t = s.tracks.youtube; return edXU(s, { id: 'me', me: 1, H: t, sb: t.subs || 0, gr: pvV(t, 'm') === 'gr' ? 1 : 0, dir: edCrDir(t.cat, t.mode === 'vt', me(s).trait), n: t.ch }); }
+function edXCo(s, x) { return edXU(s, { id: x.id, H: x.co, sb: x.yt.subs || 0, gr: pvV(x.co, 'm') === 'gr' ? 1 : 0, dir: edCrDir(x.yt.cat, x.yt.mode === 'vt', x.trait), n: x.yt.ch }); }
+//   군 복무 중인 채널은 쉬니 편집자를 두지 않는다 (맡던 기록도 비운다 — 전역하면 다시 정한다)
+function edRest(s, id, x, H) { const on = id === 'me' ? !!s.army : milOn(s, id, x); if (on && H.ed) delete H.ed; return on; }
+function edCRs(s, k) { const id = k.slice(3), L = pvList(s, k).filter(X => X.kd === 'cr' && X.o.yc && X.o.yc[4] === id && !edRest(s, X.o.id, X.o, X.o)).map(X => edXW(s, X.o)), Y = pvMeX(s, 'youtube'); if (Y && Y.k === k && !edRest(s, 'me', null, s.tracks.youtube)) L.push(edXMe(s)); return L; }
+function edEDs(s, k) { const t = edMe(s, k), L = edWIds(s, k).map(id => ({ id, sk: wcoLv(s, id, 'edit'), own: edOwn(s, id), cap: EDX.cap })), E = wcoRsE(s, k, L.length, L.map(e => e.id), 'et'); if (Math.abs(E - L.length) > 1e-9) { const c = s.w.C[k], m = EDX.cap * wcoRsWk(s, k, 'et'), w = e => m * (wcoRsOn(c, e.id) ? CORS.wk : 1); for (const e of L) { e.w = w(e) / EDX.cap; e.cap = Math.max(1, Math.floor(w(e) + 1e-9)); } const Q = L.filter(e => !wcoRsOn(c, e.id)).sort((a, b) => b.sk - a.sk); let n = Math.floor(Q.reduce((a, e) => a + w(e) - e.cap, 0) + 1e-9); for (const e of Q) if (n-- > 0) e.cap++; } /* v483: 업무 시스템 · 편집 도구 */ if (t) L.push({ id: 'me', sk: lv(me(s), 'edit') + emBonus(s, 'yt') /* 라이브온 편집 숙련도 (video.js — 많아야 +5) */, own: edOwn(s, 'me'), cap: EDX.cap + (t.e3 || 0) }); return L; }
+// 누가 누구를 맡나 (한 사람의 편수 안에서): 빠른 영상 업로드부터 (편집자 수까지) → 구독자가 많은 순. 하던 짝은 그대로 두고, 새 짝은 둘에게 다 맞는 방향이 있는 사람 → 적게 맡은 사람 → 잘하는 사람. 돌려주는 값: 새로 생긴 짝 [X, 편집자 번호]
 //   1월에는 구독자 순으로 다시 고르고 (다른 달에는 맡고 있던 크리에이터가 먼저 — 달마다 순위가 바뀐다고 편집자를 뺏지 않게), 둘 다 어긋난 방향을 다시 잡는다
 function edPlan(s, CR, ED, seed) {
   const jan = calM(s) === 0, by = {}, K = {}, H = {}, N = {}, C = {}, G = {}, NEW = []; for (const e of ED) { by[e.id] = e; N[e.id] = C[e.id] = 0; }
-  const can = (e, x) => !(x.me && e.id === 'me'); for (const x of CR) { const o = x.H.ed; K[x.id] = o && by[o[0]] && can(by[o[0]], x) ? o[0] : null; }
-  const own = ED.some(e => e.w || e.rx), L = CR.slice().sort((a, b) => b.gr - a.gr || (jan ? 0 : (K[b.id] ? 1 : 0) - (K[a.id] ? 1 : 0)) || b.sb - a.sb); let T = [], g = 0, room = ED.reduce((a, e) => a + e.cap, 0);
-  for (const x of L) if (x.gr ? g < ED.length : room > 0) { T.push(x); if (x.gr) { g++; room -= 2; } else room--; }
-  const free = e => N[e.id] < e.cap && !((e.w || e.rx /* v483 */) && G[e.id]); // v478: 내 회사에서 빠른 영상 업로드를 맡은 편집자는 한도가 늘어도 그 채널만
+  const can = (e, x) => !(x.me && e.id === 'me'); for (const x of CR) { if (x.gr) delete x.H.eu; else x.H.eu = x.u; const o = x.H.ed; K[x.id] = o && by[o[0]] && can(by[o[0]], x) ? o[0] : null; }
+  const own = ED.some(e => e.w), L = CR.slice().sort((a, b) => b.gr - a.gr || (jan ? 0 : (K[b.id] ? 1 : 0) - (K[a.id] ? 1 : 0)) || b.sb - a.sb); let T = [], g = 0, room = ED.reduce((a, e) => a + e.cap, 0);
+  for (const x of L) if (x.gr ? g < ED.length : room >= x.u) { T.push(x); if (x.gr) g++; room -= x.u; }
+  const free = (e, x) => N[e.id] + x.u <= e.cap && !G[e.id]; // 빠른 영상 업로드를 맡은 편집자는 한도가 늘어도 그 채널만
   const put = (x, e, w) => { H[x.id] = e.id; N[e.id] += w; C[e.id]++; }, fit = (e, x) => e.own === x.dir ? 1 : 0;
   //   빠른 영상 업로드: 편집자 한 명에 한 채널. 새로 맡길 때는 다른 채널을 적게 맡은 사람에게 (맡던 채널은 아래에서 다른 사람이 받는다)
   const n1 = {}; for (const x of T) if (!x.gr && K[x.id]) n1[K[x.id]] = (n1[K[x.id]] || 0) + 1;
-  const gr = T.filter(x => x.gr); for (const x of gr) { const e = by[K[x.id]]; if (e && !G[e.id]) { G[e.id] = 1; put(x, e, 2); } }
-  for (const x of gr) if (!H[x.id]) { const e = ED.filter(e => !G[e.id] && can(e, x)).sort((a, b) => (n1[a.id] || 0) - (n1[b.id] || 0) || fit(b, x) - fit(a, x) || b.sk - a.sk)[0]; if (e) { G[e.id] = 1; put(x, e, 2); } }
-  if (own) { const n = ED.reduce((a, e) => a + (G[e.id] ? 0 : e.cap), 0); T = gr.concat(L.filter(x => !x.gr).slice(0, n)); } // v478: 내 회사는 남은 편집자의 자리만큼 (켄고 검수)
-  for (const x of T) if (!x.gr) { const e = by[K[x.id]]; if (e && free(e)) put(x, e, 1); }
-  for (const x of T) if (!x.gr && !H[x.id]) { const e = ED.filter(e => free(e) && can(e, x)).sort((a, b) => fit(b, x) - fit(a, x) || N[a.id] - N[b.id] || b.sk - a.sk)[0]; if (e) put(x, e, 1); }
+  const gr = T.filter(x => x.gr); for (const x of gr) { const e = by[K[x.id]]; if (e && !G[e.id]) { G[e.id] = 1; put(x, e, x.u); } }
+  for (const x of gr) if (!H[x.id]) { const e = ED.filter(e => !G[e.id] && can(e, x)).sort((a, b) => (n1[a.id] || 0) - (n1[b.id] || 0) || fit(b, x) - fit(a, x) || b.sk - a.sk)[0]; if (e) { G[e.id] = 1; put(x, e, x.u); } }
+  if (own) { let n = ED.reduce((a, e) => a + (G[e.id] ? 0 : e.cap), 0); T = gr.concat(L.filter(x => !x.gr && n >= x.u && ((n -= x.u), true))); } // v478: 내 회사는 남은 편집자의 자리만큼 (켄고 검수)
+  for (const x of T) if (!x.gr) { const e = by[K[x.id]]; if (e && free(e, x)) put(x, e, x.u); }
+  for (const Q of [T, L]) for (const x of Q) if (!x.gr && !H[x.id]) { const e = ED.filter(e => free(e, x) && can(e, x)).sort((a, b) => fit(b, x) - fit(a, x) || N[a.id] - N[b.id] || b.sk - a.sk)[0]; if (e) put(x, e, x.u); } // 큰 채널이 못 들어간 자투리에는 작은 채널을
   //   플레이어는 자기 채널 말고 크리에이터가 있으면 적어도 한 명 (가장 많이 맡은 사람의 가장 작은 채널을 넘겨받는다)
   if (by.me && !C.me) { const D = T.filter(x => !x.me && H[x.id]), p = D.map(x => H[x.id]).sort((a, b) => C[b] - C[a] || by[a].sk - by[b].sk)[0], q = D.filter(x => H[x.id] === p).sort((a, b) => a.gr - b.gr || a.sb - b.sb)[0]; if (q) H[q.id] = 'me'; }
   for (const x of CR) {
@@ -76,14 +92,14 @@ function edPlan(s, CR, ED, seed) {
 }
 // 편집자가 잡는 방향: 크리에이터에게 맞는 방향. 편집이 서툴면 가끔 둘 다 어긋난 방향
 function edPick(x, e) { const p = 1 - U.clamp(e.sk, 0, 100) / 100, L = ED_DK.filter(d => d !== x.dir && d !== e.own); return U.chance(EDX.bad * p * p) ? U.pick(L) : x.dir; }
-// 크리에이터마다 { x, e 편집자 (없으면 없음), d 방향, fit, n 그 편집자가 맡은 수, ov 과중 배수, part 편집 몫 }
+// 크리에이터마다 { x, e 편집자 (없으면 없음), d 방향, fit, n 그 편집자가 맡은 편수, ov 과중 배수, part 편집 몫 }
 function edRows(CR, ED, rm) {
-  const by = {}, N = {}, G = {}; for (const e of ED) by[e.id] = e; for (const x of CR) { const o = x.H.ed; if (o && by[o[0]]) { N[o[0]] = (N[o[0]] || 0) + 1; if (x.gr) G[o[0]] = 1; } }
-  return CR.map(x => { const o = x.H.ed, e = o && by[o[0]]; if (!e) return { x, part: 0 }; const fit = edFit(x.dir, e.own, o[1]), ov = (e.w || e.rx /* v483 */) && !G[e.id] && N[e.id] <= e.cap ? 1 /* v478: 내 회사 편집자는 한도 안이면 과중이 아니다 */ : coOverload(coLoad(N[e.id], N[e.id] / (e.w || 1)), G[e.id] ? 1 : EDX.n); return { x, e, d: o[1], fit, n: N[e.id], ov, part: edPart(e.sk, fit, ov, rm) }; });
+  const by = {}, N = {}, G = {}; for (const e of ED) by[e.id] = e; for (const x of CR) { const o = x.H.ed; if (o && by[o[0]]) { N[o[0]] = (N[o[0]] || 0) + x.u; if (x.gr) G[o[0]] = 1; } }
+  return CR.map(x => { const o = x.H.ed, e = o && by[o[0]]; if (!e) return { x, part: 0 }; const fit = edFit(x.dir, e.own, o[1]), ov = e.w && !G[e.id] && N[e.id] <= e.cap ? 1 /* v478: 내 회사 편집자는 한도 안이면 과중이 아니다 */ : edOv(N[e.id], e.w); return { x, e, d: o[1], fit, n: N[e.id], ov, part: edPart(e.sk, fit, ov, rm) }; });
 }
 function edWRows(s, k) { return edRows(edCRs(s, k), edEDs(s, k)); }
-// 필요한 편집자 수: 빠른 영상 업로드 한 명씩 + 나머지는 두 명에 한 명
-function edNeedN(n, gr, m) { return gr + Math.ceil(Math.max(0, n - gr) / (EDX.n * (m || 1)) - 1e-9); }
+// 필요한 편집자 수: 빠른 영상 업로드 한 명씩 + 나머지는 한 사람의 편수 (× m 연구)에 들어가는 만큼. L: 크리에이터 X
+function edNeedN(L, m) { const R = L.filter(x => !x.gr); return L.length - R.length + edBins(R.map(x => x.u), Math.floor(EDX.cap * (m || 1) + 1e-9)); }
 // 회사가 방침을 정할 때 '빠른 영상 업로드'를 몇 명까지 (편집자가 한 명뿐이면 크리에이터도 한 명일 때만 · 2~3명이면 한 명 · 그 위로는 절반) — 그 크리에이터 말고 이미 고른 사람을 뺀 남은 몫. 제한이 없으면 null (policy.js pvCtx)
 function edGq(s, X) {
   if (!EDX.on || X.kd !== 'cr') return null; const co = !!X.f; if (!co && !edKd(s, X.k)) return null;
@@ -94,7 +110,7 @@ function edGq(s, X) {
 // ── 세계 MCN: 채용 (worldco.js wcoStMonth) ──
 //   v498: 형편만큼 — 지난해 순이익으로 둘 수 있는 수 (c.en — 1월 결산에서). 적자면 그만큼 적게, 적어도 한 명. 아직 결산이 없는 새 회사는 필요한 만큼
 function edWBud(s, k, ly) { const w = coStaffSal('edit', 'mcn', WCO_J.xe.L[wcoSlot(k).t]) * 12, n = ly / w; return Math.max(1, edWN(s, k) + (n < 0 ? -Math.ceil(-n) : Math.floor(n))); }
-function edWNeed(s, k) { if (!edKd(s, k)) return 0; const L = edCRs(s, k), n = edNeedN(L.length, L.reduce((a, x) => a + x.gr, 0), wcoRsWk(s, k, 'et')), e = s.w.C[k].en; return e ? Math.min(n, e) : n; }
+function edWNeed(s, k) { if (!edKd(s, k)) return 0; const n = edNeedN(edCRs(s, k), wcoRsWk(s, k, 'et')), e = s.w.C[k].en; return e ? Math.min(n, e) : n; }
 function edWN(s, k) { return edWIds(s, k).length + (edMe(s, k) ? 1 : 0); }
 function edWHire(s, k, y, P, ms) {
   const sl = wcoSlot(k), c = s.w.C[k], J = WCO_J.xe, L = U.clamp(J.L[sl.t] + WCO_ST.mL + U.int(-6, 6) + (WCO_TDB.sl[c.td] || 0) + ldHdL(s, k), 5, 95), v = r => r.sk && r.sk.edit ? r.sk.edit[0] : 0;
@@ -131,14 +147,14 @@ let ED_M = {}; // 이달의 편집 몫 { 크리에이터 번호: 몫 } — 바�
 function edOpen(s) {
   ED_M = {}; if (!edOn(s)) return;
   { const t = s.tracks.editor; if (t && (t.cl || t.sh || t.sl) && !edKey(s)) edOff(s); } // 복무 중 · 회사가 문을 닫음: 맡던 기록을 비운다
-  for (const id of s.w.yc || []) { const r = s.w.P[id]; if (r && r.ed && !(r.yc && r.yc[4])) delete r.ed; }
-  { const y = s.tracks.youtube; if (y && y.ed && !(X => X && edKd(s, X.k))(pvMeX(s, 'youtube'))) delete y.ed; }
+  for (const id of s.w.yc || []) { const r = s.w.P[id]; if (r && (r.ed || r.eu) && !(r.yc && r.yc[4])) { delete r.ed; delete r.eu; } }
+  { const y = s.tracks.youtube; if (y && (y.ed || y.eu) && !(X => X && edKd(s, X.k))(pvMeX(s, 'youtube'))) { delete y.ed; delete y.eu; } }
   for (const k in s.w.C) { if (!edKd(s, k)) continue; edLead(s, k); edFix(s, k); const R = edWRows(s, k); for (const q of R) if (q.e && !q.x.me && q.e.id !== 'me') ED_M[q.x.id] = q.part; if (edMe(s, k)) edGrow(s, k, R.filter(q => q.e && q.e.id === 'me')); }
 }
 function edFix(s, k) {
-  const t = edMe(s, k), CR = edCRs(s, k), N = edPlan(s, CR, edEDs(s, k), k); if (!t) return;
+  const t = edMe(s, k), CR = edCRs(s, k); if (t && t.e3) t.e3 = Math.max(0, edLoad(CR.filter(x => x.H.ed && x.H.ed[0] === 'me')) - EDX.cap); // 맡던 채널이 줄었으면 늘려 둔 몫도 준다 (빈자리에 다른 채널이 들어오지 않게 배정보다 먼저)
+  edPlan(s, CR, edEDs(s, k), k); if (!t) return;
   const ag = wcoSlot(k).n, M = CR.filter(x => x.H.ed && x.H.ed[0] === 'me').map(x => x.id), old = t.cl || [], go = old.filter(id => !M.includes(id)), nw = M.filter(id => !old.includes(id)), nm = L => L.map(id => `「${edChN(s, id)}」`).join(' · '); t.cl = M; t.tier = wcoSlot(k).t;
-  if (t.e3 && M.length < 3 && old.length > M.length) t.e3 = 0;
   for (const id of go) edShut(s, t, id);
   const end = go.filter(id => !edLive(s, id)), out = go.filter(id => edLive(s, id)); if (end.length) addLog(s, `${nm(end)} 채널이 문을 닫아 편집도 끝났다.`, 'career'); if (out.length) addLog(s, `${nm(out)} 편집은 이제 맡지 않는다.`, 'career');
   if (nw.length) {
@@ -146,6 +162,7 @@ function edFix(s, k) {
     if (t.months) addLog(s, `회사에서 ${nm(nw)} 편집을 맡겼다.`, 'career'); s.queue = s.queue.filter(q => q.id !== 'ed_dir'); queueEv(s, 'ed_dir', 0, { L: nw }, true);
   }
 }
+function edLoad(L) { return L.reduce((a, x) => a + x.u, 0); }
 function edLive(s, id) { const r = s.w.P[id]; return !!(r && r.yc) || !!(s.people[id] && s.people[id].co); } // 채널을 아직 하는가
 function edChN(s, id) { const r = s.w.P[id], x = s.people[id]; return r && r.yc ? r.yc[2] : x && x.yt ? x.yt.ch : r && r.ych && r.ych.length ? r.ych[r.ych.length - 1][3] : ''; }
 // 목표 구독자 × 편집 몫 (상한은 market.js mktBCrTg와 같게)
@@ -173,10 +190,10 @@ function edScore(s, t) {
 }
 
 // ───── 플레이어가 MCN 편집자 (video.js CAREERS.editor · mode 'emp' · t.mcn) ─────
-//   기록 t: cl 맡은 크리에이터 번호 · e3 세 명째를 받아들였나 · e3t 마지막 제안 · sh · sl 석 달 셈 · ht [밀어 주는 채널, 끝나는 달] · hd0 { 번호: 잘 컸다고 알린 달 } · fx { 번호: 방향을 지킨 달 }
+//   기록 t: cl 맡은 크리에이터 번호 · e3 한도를 넘겨 받아들인 채널의 편수 · e3t 마지막 제안 · sh · sl 석 달 셈 · ht [밀어 주는 채널, 끝나는 달] · hd0 { 번호: 잘 컸다고 알린 달 } · fx { 번호: 방향을 지킨 달 }
 function edKey(s) { const t = s.tracks.editor, k = t && t.mcn ? 'ag:' + t.mcn : null; return k && edKd(s, k) && edMe(s, k) ? k : null; }
 function edMine(s) { const k = edKey(s); return k ? edWRows(s, k).filter(q => q.e && q.e.id === 'me') : []; }
-function edCat(s, q) { return `${q.x.H.yc[0] === 1 ? '버튜버' : '스트리머'} · ${q.x.H.yc[1]} · 구독자 ${fmtFans(q.x.sb)}`; }
+function edCat(s, q) { return `${q.x.H.yc[0] === 1 ? '버튜버' : '스트리머'} · ${q.x.H.yc[1]} · 구독자 ${fmtFans(q.x.sb)} · 한 달 ${q.x.u}편`; }
 function edLine(s, q) { return `「${q.x.n}」 · ${edCat(s, q)}${q.x.gr ? ' · 빠른 영상 업로드' : ''} · 편집 방향 '${ED_D[q.d]}' (${ED_FN[q.fit]})`; }
 // 입사한 달 바로: 팀장을 보고 크리에이터를 맡는다 (video.js NEGO.editor)
 function edJoin(s) { edOff(s); const k = edKey(s); if (!k) return []; edLead(s, k); edFix(s, k); return edMine(s).map(q => `「${q.x.n}」`); }
@@ -184,8 +201,8 @@ function edOff(s) { edCarry(s); s.queue = s.queue.filter(q => !/^ed_(dir|third|h
 // 자녀에게 넘길 때 (npc.js npcCarry): 예전 플레이어가 맡던 크리에이터를 비운다
 function edCarry(s) { if (!wOn(s)) return; for (const id of s.w.yc || []) { const r = s.w.P[id]; if (r && r.ed && r.ed[0] === 'me') delete r.ed; } }
 function edMeMonth(s, t) {
-  const k = edKey(s); if (!k) return; const M = edMine(s), load = M.reduce((a, q) => a + (q.x.gr ? 2 : 1), 0); if (M.length && M[0].ov < 1) addStress(s, 2);
-  if (!t.e3 && load >= EDX.n && M.length < 3 && s.t - (t.e3t || 0) >= EDX.e3[0] && !hasQ(s, 'ed_third') && U.chance(EDX.e3[1])) { const x = edWRows(s, k).filter(q => !q.e && !q.x.me).sort((a, b) => b.x.sb - a.x.sb)[0]; if (x) queueEv(s, 'ed_third', 0, { c: x.x.id }); }
+  const k = edKey(s); if (!k) return; const M = edMine(s), load = edLoad(M.map(q => q.x)); if (M.length && M[0].ov < 1) addStress(s, 2);
+  if (!t.e3 && !M.some(q => q.x.gr) && load + EDX.up[0] > EDX.cap && s.t - (t.e3t || 0) >= EDX.e3[0] && !hasQ(s, 'ed_third') && U.chance(EDX.e3[1])) { const x = edWRows(s, k).filter(q => !q.e && !q.x.me && !q.x.gr /* 빠른 영상 업로드는 전담이라 함께 맡을 수 없다 */).sort((a, b) => b.x.sb - a.x.sb)[0]; if (x) queueEv(s, 'ed_third', 0, { c: x.x.id }); }
   if (hasQ(s, 'ed_dir')) return;
   const h = M.find(q => q.fit === 2 && !(t.hd0 && t.hd0[q.x.id] != null) && q.x.H.ed[3] > 0 && q.x.sb >= EDX.hit[1] && q.x.sb >= q.x.H.ed[3] * EDX.hit[0]); if (h && !hasQ(s, 'ed_hit')) queueEv(s, 'ed_hit', 0, { c: h.x.id });
   const f = M.find(q => q.d !== q.x.dir && s.t - q.x.H.ed[2] >= EDX.fix[0] && !(t.fx && s.t - t.fx[q.x.id] < EDX.fix[1])); if (f && !h && !hasQ(s, 'ed_fix')) queueEv(s, 'ed_fix', 0, { c: f.x.id });
@@ -217,11 +234,11 @@ E({
 function edOne(s, id) { return edMine(s).find(q => q.x.id === id) || null; }
 E({
   id: 'ed_third', cat: '편집', title: '한 채널 더', tag: 'career', bg: 'meeting',
-  cond: (s, d) => { const k = edKey(s), t = s.tracks.editor; return !!k && !t.e3 && edWRows(s, k).some(q => q.x.id === d.c && !q.e); },
+  cond: (s, d) => { const k = edKey(s), t = s.tracks.editor; return !!k && !t.e3 && !edMine(s).some(q => q.x.gr) && edWRows(s, k).some(q => q.x.id === d.c && !q.e && !q.x.gr); },
   init(s) { s.tracks.editor.e3t = s.t; },
-  text: (s, d) => { const q = edWRows(s, edKey(s)).find(q => q.x.id === d.c); return q ? `회사가 맡을 편집자가 없는 「${q.x.n}」${jo(q.x.n, '을를')} 맡아 달라고 한다.\n\n${edCat(s, q)}\n지금 맡은 채널 ${edMine(s).map(q => `「${q.x.n}」`).join(' · ')}` : ''; },
-  ch: (s, d) => { const n = edChN(s, d.c); return [
-    { t: '맡는다', h: `${edMine(s).length + 1}명째 · 과중`, f: s => { const t = s.tracks.editor, k = edKey(s), r = s.w.P[d.c]; if (!k || !r || !r.yc) return ''; t.e3 = 1; r.ed = ['me', edOwn(s, 'me'), s.t]; edFix(s, k); return `「${n}」 편집도 맡았다.`; } },
+  text: (s, d) => { const q = edWRows(s, edKey(s)).find(q => q.x.id === d.c); return q ? `회사가 맡을 편집자가 없는 「${q.x.n}」${jo(q.x.n, '을를')} 맡아 달라고 한다.\n\n${edCat(s, q)}\n지금 맡은 채널 ${edMine(s).map(q => `「${q.x.n}」`).join(' · ')} (한 달 ${edLoad(edMine(s).map(q => q.x))}편)` : ''; },
+  ch: (s, d) => { const n = edChN(s, d.c), X = s => { const k = edKey(s), q = k && edWRows(s, k).find(q => q.x.id === d.c); return q ? q.x.u : 0; }, a = edLoad(edMine(s).map(q => q.x)) + X(s); return [
+    { t: '맡는다', h: `한 달 ${a}편${a > EDX.cap ? ' · 과중' : ''}`, f: s => { const t = s.tracks.editor, k = edKey(s), r = s.w.P[d.c]; if (!k || !r || !r.yc) return ''; t.e3 = Math.max(0, edLoad(edMine(s).map(q => q.x)) + X(s) - EDX.cap); r.ed = ['me', edOwn(s, 'me'), s.t]; edFix(s, k); return `「${n}」 편집도 맡았다.`; } },
     { t: '거절한다', no: 1, f: () => `「${n}」${jo(n, '을를')} 맡아 달라는 말을 거절했다.` },
   ]; },
 });
@@ -253,29 +270,35 @@ function edMyP(s, t) { const q = t && t.mcn ? edMyCh(s) : null; return q ? wcoTm
 function edMyQ(s) { const q = edMyCh(s); return q ? Math.min(100, q.e.sk * EDX.fit[q.fit] * q.ov) : 0; }
 
 // ───── 내 회사 (company.js 분야 mcn): 회사가 배정한다 ─────
-// v478: 내 회사 편집자가 맡는 채널 수 (연구 담당은 하나). 업무 시스템으로 는 몫은 편집팀 전체에서 모아, 연구 담당이 아닌 사람 가운데 잘하는 사람부터 한 채널씩 더 맡는다
+// v478: 내 회사 편집자가 맡는 한 달 편수 (연구 담당은 3분의 2). 업무 시스템 · 편집 도구로 는 몫의 소수는 연구 담당이 아닌 사람끼리 모아, 잘하는 사람부터 한 편씩 더 맡는다
 function edCap(s, x) {
-  const w = y => EDX.n * coRsW(s, y), f = y => Math.max(1, Math.floor(w(y) + 1e-9)), L = coStaff(s, 'edit', 'mcn'), n = Math.floor(L.reduce((a, y) => a + w(y), 0) + 1e-9) - L.reduce((a, y) => a + f(y), 0);
-  return f(x) + (n > 0 && L.filter(y => w(y) >= EDX.n).sort((a, b) => lv(b, 'edit') - lv(a, 'edit')).slice(0, n).includes(x) ? 1 : 0);
+  const w = y => EDX.cap * coRsW(s, y), f = y => Math.max(1, Math.floor(w(y) + 1e-9)), m = EDX.cap * edCoMul(s), Q = coStaff(s, 'edit', 'mcn').filter(y => w(y) >= m - 1e-9) /* 연구하지 않는 사람 */, n = Math.floor(Q.reduce((a, y) => a + w(y) - f(y), 0) + 1e-9);
+  return f(x) + (n > 0 && Q.slice().sort((a, b) => lv(b, 'edit') - lv(a, 'edit')).slice(0, n).includes(x) ? 1 : 0);
 }
 function edCoCap(s) { return coStaff(s, 'edit', 'mcn').reduce((a, x) => a + edCap(s, x), 0); }
 function edCoRows(s) {
   if (!EDX.on || !coOn(s)) return []; const t = coT(s); if (!t.f.mcn) return [];
-  const CR = coCrs(s).filter(x => x && x.co && x.yt).map(x => edXCo(s, x)), ED = coStaff(s, 'edit', 'mcn').map(x => ({ id: x.id, sk: lv(x, 'edit'), own: edOwn(s, x.id), cap: edCap(s, x), w: coRsW(s, x) }));
+  const CR = coCrs(s).filter(x => x && x.co && x.yt && !edRest(s, x.id, x, x.co)).map(x => edXCo(s, x)), ED = coStaff(s, 'edit', 'mcn').map(x => ({ id: x.id, sk: lv(x, 'edit'), own: edOwn(s, x.id), cap: edCap(s, x), w: coRsW(s, x) }));
   edPlan(s, CR, ED, 'co'); return edRows(CR, ED, coEditRm(t));
 }
 function edCoOf(s, id) { return edCoRows(s).filter(q => q.e && q.e.id === id); }
 function edCoGr(s) { return coCrs(s).filter(x => x && x.co && pvV(x.co, 'm') === 'gr').length; }
-// 더 데려올 수 있는 크리에이터 수 · 모자란 편집자 수 (company.js coCeoCrRoom · coEdNeed)
-function edCoRoom(s) { const L = coStaff(s, 'edit', 'mcn'), g = new Set(coCrs(s).filter(x => x && x.co && x.co.ed && pvV(x.co, 'm') === 'gr').map(x => x.co.ed[0]).filter(id => L.some(e => e.id === id))), n = edCoGr(s); return L.reduce((a, e) => a + (g.has(e.id) ? 0 : edCap(s, e)), 0) - (coCrs(s).length - n) - EDX.n * (n - g.size); } // v478: 빠른 영상 업로드를 맡은 편집자는 그 채널만
-function edCoNeed(s) { return Math.ceil(-edCoRoom(s) / EDX.n); }
+// 편집자가 더 맡을 수 있는 작은 채널 수 (맡은 사람이 없는 채널이 있으면 0 아래 — company.js coMcnP) · 모자란 편집자 수 (coEdNeed)
+function edCoRoom(s) {
+  const R = edCoRows(s), no = R.filter(q => !q.e).length; if (no) return -no; const N = {}, G = new Set();
+  for (const q of R) { N[q.e.id] = (N[q.e.id] || 0) + q.x.u; if (q.x.gr) G.add(q.e.id); }
+  return coStaff(s, 'edit', 'mcn').reduce((a, e) => a + (G.has(e.id) /* v478: 빠른 영상 업로드를 맡은 편집자는 그 채널만 */ ? 0 : Math.max(0, Math.floor((edCap(s, e) - (N[e.id] || 0)) / EDX.up[0]))), 0);
+}
+function edCoMul(s) { return coRsM(s, 'mcn', 'wk') * coRsM(s, 'mcn', 'et'); } // 새 편집자의 몫 (업무 시스템 · 편집 도구)
+function edCoNeed(s) { return edNeedN(edCoRows(s).filter(q => !q.e).map(q => q.x), edCoMul(s)); }
 // 직원 탭의 편집자 줄: 맡은 채널 · 방향
-function edCoTx(R) { return R.map(q => `「${q.x.n}」 '${ED_D[q.d]}' (${ED_FN[q.fit]})`).join(' · '); }
+function edCoTx(R) { return `한 달 ${edLoad(R.map(q => q.x))}편 · ` + R.map(q => `「${q.x.n}」 '${ED_D[q.d]}' (${ED_FN[q.fit]})`).join(' · '); }
 
 // 백과사전
 const ED_SD = [
-  ['전담', `MCN의 편집자는 크리에이터를 ${EDX.n}명까지 맡는다. 셋째부터 과중이라 편집 몫이 줄어든다 (세 명 30% · 네 명 40%). 누가 누구를 맡을지는 회사가 정한다. 편집자가 모자라 맡을 사람이 없는 크리에이터는 편집 지원을 받지 못한다`],
-  ['빠른 영상 업로드', '이 방침의 크리에이터에게는 편집자를 가장 먼저 붙인다. 이런 크리에이터를 맡은 편집자는 한 명만 더 맡아도 과중이다'],
+  ['전담', `MCN의 편집자는 한 달에 ${EDX.cap}편까지 편집한다. 넘으면 과중이라 편집 몫이 줄어든다 (${EDX.cap}편을 넘으면 30% · ${EDX.cap + EDX.std}편을 넘으면 40%). 누가 누구를 맡을지는 회사가 정한다. 맡은 편집자가 없는 크리에이터는 스스로 편집한다`],
+  ['한 달 편수', `채널이 클수록 자주 올린다. 구독자 ${[1e4, 1e5, 1e6, 1e7].map(v => `${fmtFans(v)} ${edUp(v)}편`).join(' · ')}. 해마다 1월에 정한다. 그래서 편집자 한 명이 작은 채널은 세 곳, 큰 채널은 한두 곳을 맡는다`],
+  ['빠른 영상 업로드', `이 방침의 크리에이터에게는 편집자를 가장 먼저 붙인다. 한 달에 ${EDX.cap}편을 올려서 편집자 한 명이 이 채널 하나만 맡는다`],
   ['편집 방향', `${ED_DK.map(k => ED_D[k]).join(' / ')} 가운데 하나를 크리에이터마다 잡는다. 크리에이터와 편집자에게 모두 맞으면 편집 몫이 ${Math.round((EDX.fit[2] - 1) * 100)}% 늘고, 한쪽만 맞으면 ${Math.round((EDX.fit[1] - 1) * 100)}% 늘고, 둘 다 안 맞으면 ${Math.round((1 - EDX.fit[0]) * 100)}% 준다. 회사는 둘에게 다 맞는 방향이 있는 짝을 먼저 찾는다. 편집이 서툰 편집자는 가끔 안 맞는 방향을 잡고, 회사가 1월에 바로잡는다`],
   ['크리에이터에게 맞는 방향', `분야가 가장 크다. ${ED_DK.map(k => `${ED_D[k]}: ${Object.keys(ED_CAT).filter(c => ED_CAT[c] === k).join(' · ')}`).join(' / ')}. 성격과 방송 방식 (스트리머는 ${ED_D.cut}, 버튜버는 ${ED_D.hl})도 본다`],
   ['편집자에게 맞는 방향', `편집 말고 가장 높은 특기에서 나온다 (${EDX.side}레벨부터). ${ED_D.cut}: 예능 · 랩 · 댄스 · 게임 / ${ED_D.hl}: 연출 / ${ED_D.mood}: 보컬 · 작곡 · 작사 · 악기 · 연기 · 그림 / ${ED_D.info}: 학업 · 작문 · 교육. 그런 특기가 없으면 성격을 따른다`],

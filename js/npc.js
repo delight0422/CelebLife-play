@@ -2980,7 +2980,7 @@ function wCrEnd(s, r, y, why) {
   const x = s.people[r.id];
   if (x && x.yt && !x.yt.gone && x.yt.ch === r.yc[2]) { x.yt.gone = y; if (x.ind && !x.coT && !x.co) x.job = '은퇴'; }
   if (x && kidOwn(x)) delete x.yt; // v475: 남아 있으면 자녀가 다시 일을 찾지 못한다 (rel.js pjBusy · wLive)
-  delete r.yc; delete r.kx; delete r.sb; delete r.ed; delete r.edm; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
+  delete r.yc; delete r.kx; delete r.sb; delete r.ed; delete r.eu; delete r.edm; delete r.ad; // v352: 채널을 접으면 광고 계약도 끝 (Codex 검수)
   if (why === 'out' && r.st !== 2) r.st = 1;
 }
 // 개인 크리에이터를 만난다 (합방 — 세계 기록 그대로 진짜 사람. 채널 · 구독자 · MCN도)

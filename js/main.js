@@ -446,7 +446,7 @@ function nxPThird(s) {
   const G = t.groups.filter(g => coGF(g) === f), myB = ownCo(s, 'band') && f === ownCoF(s, 'band') ? s.tracks.band : null, A = ro ? [] : f === 'label' ? lbTabActs(s, t).filter(a => a && !a.who) : f === 'music' ? [coProjAct(s, t)] : [];
   h = nxWys(A);
   if (myB && myB.b) h += nxPcard(s, t, me(s), { at: 'data-nx="grp:mine"', n: myB.b.name, job: '내 밴드', s2: `팬 ${fmtFans(myB.b.f || 0)}`, mg: 'data-nx="grp:mine"' });
-  h += G.map(g => { const x = coP(s, g.members)[0]; return x ? nxPcard(s, t, x, { at: `data-nx="grp:${g.id}"`, n: g.name, job: `${g.lf ? lbKindN(g) : coKindN(g.kind)}${g.members.length > 1 ? ` · ${coP(s, g.members).length}명` : ''}`, s2: g.kind === 'vt' ? `구독자 ${fmtFans(coVSubs(s, g))}` : `팬 ${fmtFans(coGFans(g))}`, st: nxGrpSt(s, g), busy: coCbBusy(s, g) || g.promo > 0, b, R: null, key: g.lf || g.proj ? '' : 'g:' + g.id, ro, ch: { cos: nxGrpCos(g) }, mg: `data-nx="grp:${g.id}"` }) : ''; }).join('');
+  h += G.map(g => { const x = coP(s, g.members)[0]; return x ? nxPcard(s, t, x, { at: `data-nx="grp:${g.id}"`, n: g.name, job: `${coGrpKN(g)}${g.members.length > 1 ? ` · ${coP(s, g.members).length}명` : ''}`, s2: g.kind === 'vt' ? `구독자 ${fmtFans(coVSubs(s, g))}` : `팬 ${fmtFans(coGFans(g))}`, st: nxGrpSt(s, g), busy: coCbBusy(s, g) || g.promo > 0, b, R: null, key: g.lf || g.proj ? '' : 'g:' + g.id, ro, ch: { cos: nxGrpCos(g) }, mg: `data-nx="grp:${g.id}"` }) : ''; }).join('');
   return [`${n} ${G.length + (myB ? 1 : 0)}팀`, h + (G.length || myB ? '' : none) + (t.past.some(x => coGF(x) === f) ? '<button type="button" class="nx-bt nx-nt" data-nx="grp:past">지난 아티스트</button>' : '')];
 }
 

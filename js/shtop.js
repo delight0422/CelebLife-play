@@ -80,7 +80,7 @@ E({
   ],
 });
 //   고른 제안이 아직 되나 (shares.js co_fund_pick · co_fund_ok)
-function shOfferOk(s, d) { const o = d.o, k = String(o.h).startsWith('c:') ? o.h.slice(2) : null; return shLive(s) && !!coT(s).fnd && (k ? !!s.w.C[k] && s.w.C[k].y0 === o.y0 && shCoRoom(s, k) >= o.v : shPsRoom(s, o.h) >= o.v) && (d.mode === 'new' || shN(coT(s), s.me) > d.n && shSellPx(s, coT(s)) > 0); }
+function shOfferOk(s, d) { const o = d.o, k = String(o.h).startsWith('c:') ? o.h.slice(2) : null; return shLive(s) && !!coT(s).fnd && !shRisk(coT(s)) && (d.mode !== 'sell' || o.px <= shSellPx(s, coT(s)) * SHI.hi + 1 /* v501: 그사이 회사 사정이 나빠졌으면 예전 값에는 팔리지 않는다 */) && (k ? !!s.w.C[k] && s.w.C[k].y0 === o.y0 && shCoRoom(s, k) >= o.v : shPsRoom(s, o.h) >= o.v) && (d.mode === 'new' || shN(coT(s), s.me) > d.n && shSellPx(s, coT(s)) > 0); }
 
 // ── 취임 ──
 function shKF(kd) { return Object.keys(CO_HK).find(f => CO_HK[f] === kd) || null; }
@@ -125,6 +125,7 @@ function shSlotOff(s, k, nm) {
   if (s.coNames) delete s.coNames[k]; if (s.coMod) delete s.coMod[k]; x.set(CO_OFF_N(k)); coProdCo();
 }
 // 버츄얼 기획사: 그 회사의 기수 명단 (npc.js s.w.vr)과 약속한 연습생을 내 회사로 (heir.js coHandVt의 반대)
+//   v502: 기수 명단에 없는 소속 버튜버 (업계 목록 s.npc.L — 혼자 데뷔해 이 회사와 계약했다)도 '0기'로 묶어 이어받는다 (g.v0 — 실제 버츄얼 기획사도 따로 데뷔한 사람들을 0기로 묶는다). 기수 한도에는 들지 않는다. 구독자 · 활동 이름 · 데뷔한 해 · 계약이 끝나는 달 그대로
 function shTakeVt(s, t, k) {
   const id = k.slice(3), w = s.w, y = calY(s), c = w.C[k], G = {}, F = t.f.vidol; vrEnsure(s); for (const r of vrL(s, { id })) (G[r.vg || 1] = G[r.vg || 1] || []).push(r);
   t.vfirst = true; t.gen = t.gen || {};
@@ -141,8 +142,26 @@ function shTakeVt(s, t, k) {
     const g = coMakeGroup(s, t, 'vt', `${n}기`, ids); g.gen = n; g.debuted = true; g.debutY = vy; g.debutT = s.t - m; g.months = m + 4; g.t0 = s.t - g.months; while (g.cEnd <= g.months) g.cEnd += 60;
     g.f.kr = coVSubs(s, g); g.peakF = coGFans(g); g.debt = Math.round((c.vd || {})[n] || 0); g.paidOnce = g.debt <= 0;
   }
+  const V0 = npcOn(s) ? s.npc.L.filter(n => n.f === 'vtuber' && n.ag === wcoSlot(k).n && !n.me0) : [], M = [];
+  for (const n of V0) {
+    const r = mktBNpcR(s, n); let x = r && s.people[r.id]; const met = !!x; /* 이미 만난 사람은 보이던 특기 그대로 */ if (!r || !wcoAlive(s, r.id) || x && x.co) continue; if (!n.bs || r.sb == null) mktBNpcSeed(s, n, r); /* 이달에 갓 데뷔한 사람 */ const sb = Math.round(r.sb || 0), m = Math.max(1, s.t - npcD0(s, n)), vy = Math.floor((y * 12 + calM(s) - m) / 12);
+    if (!x) { x = coCand(s, t, 'vt', r.g, { id: r.id, name: r.n, a: U.clamp(y - r.by, 14, 60) }); wApply(s, x, r); } if (!wRealSk(s, x, r) && !met && n.sk != null) coVtFit(s, x, n.sk);
+    s.npc.L.splice(s.npc.L.indexOf(n), 1); wEnd(s, n, 'co'); if (x.vi) x.vi.gone = y;
+    x.co = { f: 'vidol', role: 'tr', kind: 'vt', part: null, since: s.t - m - 12, cost: 0, given: n.n, av: Math.min(3, F.tier + 1), d3: sb >= VI_3D[wcoSlot(k).t || 1], subs: sb, peak: Math.max(sb, Math.round(n.yb || 0)), luck: U.normal(0, 2), vy };
+    t.tr.push(x.id); M.push({ id: x.id, m, vy, left: n.ce != null ? Math.max(1, n.ce - s.t) : 24, db: wcoNpcDebt(s, n) || 0 });
+  }
+  if (M.length) {
+    const g = coMakeGroup(s, t, 'vt', '0기', M.map(q => q.id)), m = Math.max(...M.map(q => q.m)); Object.assign(g, { gen: 0, v0: 1, debuted: true, debutY: Math.min(...M.map(q => q.vy)), debutT: s.t - m, months: m + 4, t0: s.t - m - 4, cEnd: m + 4 + Math.min(...M.map(q => q.left)) });
+    g.f.kr = coVSubs(s, g); g.peakF = coGFans(g); g.debt = Math.round(M.reduce((a, q) => a + q.db, 0)); g.paidOnce = g.debt <= 0;
+  }
   t.gen.vidol = Math.max(0, w.vgn[id] || 0, ...t.groups.map(g => g.gen || 0));
   if (tpOn(s)) for (const r of s.tp.L.filter(r => r.k === 'vt' && r.pw && r.pw[0] === k)) { const m0 = r.hb && r.hb[0] === id ? r.hb[1] : r.pw[1]; delete r.pw; const x = tpPerson(s, r, t, `${t.name} 연습생`); tpTake(s, [x.id]); x.job = '연습생'; x.co.role = 'tr'; x.co.since = m0 != null ? m0 : s.t; delete x.co.re; delete x.co.rv; t.tr.push(x.id); }
+}
+//   특기를 모르는 업계 버튜버 (처음 세계의 기록 — 실력 n.sk 하나): 방송 실력 (company.js coVAppeal의 식)이 그 실력이 나오게 (company.js coSkFit과 같은 뜻)
+function coVtFit(s, x, sk) {
+  for (const k of ['variety', 'vocal']) if (!has(x, k)) learnSkill(s, x, k, 20); const L = learnedSkills(x).map(k => [x.sk[k], x.sk[k].lv]), v = () => talkLv(x) * 0.6 + Math.max(lv(x, 'vocal'), lv(x, 'game'), lv(x, 'acting')) * 0.4, set = m => { for (const [q, l] of L) q.lv = U.clamp(Math.round(l * m), 1, 98); }; let b = null;
+  for (let m = 0.3; m <= 5; m += 0.05) { set(m); const d = Math.abs(v() - sk); if (!b || d < b[1]) b = [m, d]; }
+  set(b[0]); for (const [q] of L) { q.best = q.lv; q.pot = Math.max(q.pot || 0, q.lv); }
 }
 // 자회사 하나를 본사에 묶는다 (heir.js coHandT의 반대 — 자기 사옥을 가진 자회사로)
 function shMerge(t, t2) {
@@ -191,7 +210,7 @@ function shTake(s, k0) {
   const mine = (S.sh.find(e => e[0] === s.me) || [0, 0])[1]; Object.assign(t, { sh: S.sh, px: S.px, inv: S.C[s.me] != null ? S.C[s.me] : Math.round(mine * (S.px || 0)), out: 0, payR: 0, keepR: 1, loc: S.ho.loc || (CO_LOC[s.region] ? s.region : 'metro') }); if (S.nh) t.ni = S.nh.slice(); if (S.ho.g) t.gname = S.ho.g;
   shBooksIn(s, t, BK, shKF(wcoSlot(k0).kd));
   delete S.C[s.me]; if (Object.keys(S.C).length) t.shC = S.C;
-  coSync(t); coSeatFix(s, t); t.rankMax = coRank(t); shFix(s, t); WSH_H = null; wcoIdxC(s, true);
+  milCo(s); coSync(t); coSeatFix(s, t); t.rankMax = coRank(t); shFix(s, t); WSH_H = null; wcoIdxC(s, true);
   milestone(s, `${age(s)}세에 「${t.name}」 대표로 취임했다.`); learnMe(s, 'biz', null, true);
   return `「${t.name}」의 대표로 취임했다. 내 지분율은 ${shPcT(shPct(t, s.me))}다.${K.length > 1 ? ` 자회사 ${coFields(t).filter(f => f !== t.main).map(f => `「${coFName(t, f)}」`).join(' · ')}도 함께 운영한다.` : ''}`;
 }

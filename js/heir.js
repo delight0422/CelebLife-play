@@ -321,10 +321,21 @@ function coHandCeo(s, T, f, k) {
 }
 // ── v467 버츄얼 기획사: 데뷔한 기수는 그 회사의 기수 명단 (npc.js s.w.vr) 그대로 — 기수 · 데뷔한 해 · 활동명 · 구독자. 연습생과 데뷔 전 기수는 그 회사가 약속한 지망생 (r.pw — 다음 기수 npc.js vrNew의 앞줄) ──
 //   회사가 문을 닫으면 (k 없음) 데뷔한 사람은 활동을 접고, 연습생은 회사 밖 지망생으로
+//   v502: '0기' (g.v0 — 취임할 때 받은 업계 버튜버)는 그 회사 소속의 업계 버튜버로 돌아간다 (문을 닫으면 소속 없이)
+//   P: 떠나는 멤버만 (company.js coDisband · coRenewEach — 졸업하거나 재계약하지 않으면 소속 없는 업계 버튜버로)
+function coHandV0(s, g, ag, P) {
+  const y = calY(s); if (!npcOn(s)) return false;
+  for (const x of P || coP(s, g.members)) {
+    const r = x.alive === false ? null : wReg(s, x); if (!r || r.tm || r.st === 2) { x.co = null; continue; } if (r.ij != null) wInstEnd(r, y); delete r.st; delete r.ly;
+    const C = x.co, dy = C.vy != null ? C.vy : g.debutY || y, n = npcMake(s, 'vtuber', y - dy < WM.rk, { n: coVName(x), g: x.g, by: x.by, mb: null, pi: [x.id], sk: Math.round(U.clamp(tpLv(r, TP.sk.vt), 1, 100)), st: Math.round(x.tal.star || 45), ag, ys: dy, dy });
+    npcCtMove(s, n); mktBNpcMe(s, n, { subs: C.subs, peak: C.peak }); x.co = null; x.job = '버튜버'; x.ind = true;
+  }
+  return true;
+}
 function coHandVt(s, T, k) {
   const w = s.w, y = calY(s), id = k ? k.slice(3) : null, ids = [], tr = new Set(T.tr), DG = []; let G = 0; vrEnsure(s);
   for (const g of T.groups) {
-    if (g.kind !== 'vt') continue; if (!g.debuted) { for (const i of g.members) tr.add(i); continue; }
+    if (g.kind !== 'vt') continue; if (g.v0 && coHandV0(s, g, k ? wcoSlot(k).n : '소속 없음')) continue; if (!g.debuted) { for (const i of g.members) tr.add(i); continue; }
     const n = g.gen || 1; G = Math.max(G, n); DG.push([n, g.debt || 0]);
     for (const x of coP(s, g.members)) {
       const r = x.alive === false ? null : wReg(s, x), ok = r && k && !r.va && !r.tm && !r.ps && !r.sj && !r.sct && !r.ag; if (!r) continue; if (r.ij != null) wInstEnd(r, y);
