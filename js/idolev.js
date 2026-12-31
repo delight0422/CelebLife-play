@@ -279,7 +279,7 @@ function bandVenueCap(s, t) { return U.clamp(bandLiveTop(s, t) + 1, 1, SOLO_VENU
 // 열기의 바탕: 밴드 실력이 좋을수록 갈수록 가파르게. 실력 30이면 43 · 50이면 54 · 70이면 67 · 90이면 82 · 100이면 90 (일직선이면 30 → 51 · 50 → 62 · 70 → 73 · 90 → 84)
 function bandHeatBase(pw) { return 34 + 56 * Math.pow(U.clamp(pw, 0, 100) / 100, 1.5); }
 // 먼저 낸 대관비 내 몫 돌려받기 (내 회사 소속이면 회사 돈으로)
-function bandLiveBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'band'); if (co) coIn(co, d.cost, '단독 공연 대관비 환불', ownCoF(s, 'band')); else addMoney(s, d.cost, '단독 공연 대관비 환불'); d.back = d.cost; d.cost = 0; }
+function bandLiveBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'band'); if (co) coIn(co, d.cost, '단독 공연 대관비 환불', ownCoF(s, 'band')); else { addMoney(s, d.cost, '단독 공연 대관비 환불'); txCost(s, -d.cost, 'band'); } d.back = d.cost; d.cost = 0; }
 // 매달 (music.js CAREERS.band.monthly에서 부른다): 단독 공연 이야기가 나온다
 // v247: 이어지는 사건의 뒷일(bandArcMonth) · 단골 클럽 정기 공연(bandRegMonth) · 지방 투어 · 선배 밴드 공연의 오프닝 제의도 여기서 본다 (아래 'v247: 밴드 사건')
 //   단독 공연 · 지방 투어 · 오프닝 무대는 같은 때에 겹치지 않게, 이야기가 오가는 것이 하나라도 있으면 다른 것은 꺼내지 않는다 (BAND_BIG_EVS)
@@ -787,7 +787,7 @@ function bandTourOpen(t, V) {
   // v261: 같은 크기면 '이번에도 ~로'를 붙이지 않는다 (사용자: 굳이 길게 쓸 이유 없음). 크기가 바뀔 때만 '이번엔 ~로'
   return last.seat === V.seat ? was : last.seat > V.seat ? `${was} 이번엔 한 단계 작은 ${vs},` : `${was} 이번엔 ${H.some(x => x.seat === V.seat) ? '다시 ' : ''}${vs},`; // '다시'는 이 크기를 잡아 본 적이 있을 때만
 }
-function bandTourBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'band'); if (co) coIn(co, d.cost, '지방 투어 비용 환불', ownCoF(s, 'band')); else addMoney(s, d.cost, '지방 투어 비용 환불'); d.back = d.cost; d.cost = 0; }
+function bandTourBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'band'); if (co) coIn(co, d.cost, '지방 투어 비용 환불', ownCoF(s, 'band')); else { addMoney(s, d.cost, '지방 투어 비용 환불'); txCost(s, -d.cost, 'band'); } d.back = d.cost; d.cost = 0; }
 E({
   id: 'band_tour', cat: '투어', title: '지방 투어를 돌까?', tag: 'career', bg: 'van',
   cond: s => bandOn(s),
@@ -978,7 +978,7 @@ E({
   },
   ch: (s, d) => {
     const t = s.tracks.band, no = { t: '밴드에 집중한다', no: 1, h: '멤버들과 가까워진다 · 한동안 다시 권하지 않는다', f: s => { t.soloAsk = s.t + 24; bandMatesAll(s, t, 4, 2); return '솔로 제의는 사양했다. 이야기를 전해 들은 멤버들이 말없이 어깨를 쳤다.'; } };
-    const sign = (s, o) => { if (d.bonus && !d.sg) earn(s, d.bonus, '전속 계약금', 'solo'); t.soloAsk = s.t + 24; return startSoloSigned(s, d.ag, o); };
+    const sign = (s, o) => { if (d.bonus && !d.sg) earnSp(s, d.bonus, '전속 계약금', 'solo', d.months); t.soloAsk = s.t + 24; return startSoloSigned(s, d.ag, o); };
     if (d.sg) return [
       { t: '솔로 앨범을 낸다', nj: 'solo', nm: ['artist'], ok: s => bandOn(s) && t.st === 'signed' && t.ag === d.ag && !trackOn(s, 'solo'), h: '밴드와 함께 솔로 가수로도 활동한다 · 멤버들이 서운해할 수 있다', f: s => { bandMatesAll(s, t, -6, -5); t.b.soloT = s.t; return sign(s, { type: d.type, withGroup: true }) + ' 멤버들은 축하한다고 했지만 표정이 밝지만은 않았다.'; } },
       no,
@@ -1092,7 +1092,7 @@ function soloShare(t, v) { return Math.round(v * (1 - (t.st === 'signed' ? t.cut
 // 단독 공연에 올 만한 사람 수: 팬의 2.2%쯤(대중 호감도 50일 때), 호감도가 좋으면 더 (v234: 예전 3.5% → 2.2%. 같은 공연장을 채우려면 팬이 1.6배쯤 있어야 한다)
 function soloDemand(s, t) { return totalFans(s) * SOLO_LIVE_RATE * (0.6 + jpop(s, 'solo') / 100 * 0.8); }
 // 먼저 낸 대관비 돌려받기 (내 회사 소속이면 회사 돈으로)
-function soloLiveBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'solo'); if (co) coIn(co, d.cost, '단독 공연 대관비 환불', ownCoF(s, 'solo')); else addMoney(s, d.cost, '단독 공연 대관비 환불'); d.back = d.cost; d.cost = 0; }
+function soloLiveBack(s, d) { if (!d.cost) return; const co = ownCo(s, 'solo'); if (co) coIn(co, d.cost, '단독 공연 대관비 환불', ownCoF(s, 'solo')); else { addMoney(s, d.cost, '단독 공연 대관비 환불'); txCost(s, -d.cost, 'solo'); } d.back = d.cost; d.cost = 0; }
 function soloHeatW(h) { return h >= 82 ? '공연장이 터질 듯했다' : h >= 67 ? '분위기가 뜨거웠다' : h >= 52 ? '무난하게 즐겼다' : '분위기가 좀처럼 달아오르지 않았다'; }
 // v230: 피처링을 청해 오는 가수 — 나보다 인기 있는 가수는 내 대중 호감도가 높아야 연락해 온다
 //   내 인지도보다 얼마나 높은 가수까지 오는가(featUp): 호감도 35 아래 +4 · 50 +8 · 70 +18 · 85부터 +28 (예전에는 호감도와 상관없이 늘 +28). 가까운 동료 · 데뷔 동기는 10 더 (그래도 npcNear의 +28까지)
@@ -1655,7 +1655,7 @@ E({
   ch: (s, d) => {
     const t = idT(s), b = s.people[d.b], pl = U.clamp(U.sig((Math.log10(1 + groupFans(t.g)) - 5.2) * 2), 0.1, 0.8);
     return [
-      { t: '일찍 도장을 찍는다', h: `계약금 ${fmtWon(d.bonus)} · 멤버들이 같이 남기 쉬워진다 · 회사 몫은 조금만 내려간다`, f: s => { t.rn = 'early'; bond(s, b, 6); earn(s, d.bonus, '재계약 계약금', 'idol'); return `가장 먼저 재계약서에 도장을 찍었다. 계약금 ${fmtWon(d.bonus)}.`; } },
+      { t: '일찍 도장을 찍는다', h: `계약금 ${fmtWon(d.bonus)} · 멤버들이 같이 남기 쉬워진다 · 회사 몫은 조금만 내려간다`, f: s => { t.rn = 'early'; bond(s, b, 6); earnSp(s, d.bonus, '재계약 계약금', 'idol', 48); return `가장 먼저 재계약서에 도장을 찍었다. 계약금 ${fmtWon(d.bonus)}.`; } },
       { t: '조건을 끝까지 따져 본다', h: '계약 만료 때 회사 몫이 더 내려간다', f: s => { t.rn = 'hold'; return '"조건을 더 보고 정하겠습니다." 대표가 고개를 끄덕였다.'; } },
       { t: '다른 회사 이야기를 슬쩍 흘린다', h: `통할 가능성 ${fmtPct(pl)} · 통하면 회사 몫이 크게 내려가고, 안 통하면 대표와 틀어진다`, f: s => { if (U.chance(pl)) { t.rn = 'leak'; return '대표의 눈빛이 달라졌다. "조건은 맞춰 볼게."'; } t.rn = 'bad'; bond(s, b, -10); return '"그럼 거기로 가." 대표가 차갑게 말했다.' + fx(s, { stress: 6 }); } },
     ];

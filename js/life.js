@@ -180,7 +180,7 @@ function equipBonus(s, k, kid) {
 function homeKid(s, p) { return p.rel === '자녀' && p.alive !== false && pAge(s, p) < 20; }
 function homeKids(s) { return typeof kids === 'function' ? kids(s).filter(k => homeKid(s, k)) : []; }
 function houseAsset(s) { const h = s.home; return (h.deposit || 0) + (h.value || 0) - (h.loan || 0); }
-function netWorth(s) { return s.money - s.debt + houseAsset(s) + shMine(s); } // v488: 내 회사 주식의 값도 (shares.js)
+function netWorth(s) { return s.money - s.debt + houseAsset(s) + shMine(s) - txOwe(s); /* v503: 아직 안 낸 세금 */ } // v488: 내 회사 주식의 값도 (shares.js)
 // 결혼한 뒤의 집안 형편: 재산을 합친 나와 배우자의 순자산과 최근 1년 수입(3년 치로 셈)으로 본다 (10단계)
 function married(s) { return typeof isSpouse === 'function' && isSpouse(partner(s)); }
 // 내가 느끼는 형편: 본가에 살면 부모님 형편도 함께 본다 (돈 걱정하는 일상 문구에 쓴다)
@@ -189,7 +189,7 @@ function feelRich(s) { const w = homeWealth(s); return s.home && s.home.mode ===
 function moneyTight(s) { return feelRich(s) <= 4 && s.money - (s.debt || 0) < 500e4; }
 function homeWealth(s) {
   // v257: 예금 이자 · 주식 수익은 수입으로 세지 않는다 (재산은 아래 순자산으로 이미 세고, 주식은 오른 달만 더해져 부풀려진다)
-  const yr = (s.monHist || []).reduce((a, m) => a + Object.entries(m.items || {}).reduce((x, [k, v]) => x + (ECON_LABELS.includes(k) ? 0 : Math.max(0, v)), 0), 0);
+  const yr = (s.monHist || []).reduce((a, m) => a + Object.entries(m.items || {}).reduce((x, [k, v]) => x + (ECON_LABELS.includes(k) ? 0 : /소득세/.test(k) ? v : Math.max(0, v)), 0), 0); // v503: 세금을 뗀 수입으로
   const v = netWorth(s) + yr * 3, cut = [0, 5e7, 1.5e8, 3e8, 6e8, 1e9, 2e9, 4e9, 1e10];
   return 1 + cut.filter(c => v >= c).length;
 }

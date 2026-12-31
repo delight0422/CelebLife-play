@@ -420,7 +420,7 @@ E({
     if (tp) C.push({ t: `약속대로 ${josa(tp.agN, '으로')} 옮긴다`, h: `회사 몫 ${pctN(tp.cut)} · 계약금 ${fmtWon(tp.bonus)} · 3년 · 새 회사 아바타로 다시 데뷔하고, 구독자 일부가 따라온다`, f: s => {
       const carry = Math.round(t.subs * 0.5), from = t.corpN;
       viEnd(s, t, `${josa(tp.agN, '으로')} 이적`);
-      earn(s, tp.bonus, '이적 계약금');
+      earnSp(s, tp.bonus, '이적 계약금', 'vidol', 36);
       milestone(s, `${age(s)}세에 ${from}에서 ${josa(tp.agN, '으로')} 옮겼다.`);
       return viStart(s, tp.ag, tp.cut, 36, carry) + ` 계약금 ${fmtWon(tp.bonus)}을 받았다.`;
     } });

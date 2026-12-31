@@ -1322,12 +1322,14 @@ function billPay(s, o) {
   const bill = { t: o.title || o.what, rows: R, note, px: PX }; // v257: px — 만든 때의 물가 지수
   if (t) t.lastBill = bill;
   (s.bills = s.bills || {})[o.what] = bill;
-  const sh0 = share, ow = share > 0 ? earn(s, share, o.what, o.job) : null;
+  TX_LAST = 0; const sh0 = share, ow = share > 0 ? earn(s, share, o.what, o.job) : null;
   if (ow) { // v488: 내 회사 소속이면 회사 몫과 먼저 갚은 제작비까지 (shares.js ownPay)
     if (ow.cut > 0) { R[R.length - 1][2] = 0; R.push([`${ow.lb ? '레이블' : '회사'} 몫 (${Math.round(ow.cut * 100)}%)`, -share * ow.cut], '-', ['내 몫', share * (1 - ow.cut), 1]); }
     if (ow.x > 0) bill.note = ow.my > 0 ? `제작비 ${fmtBill(ow.x)}을 제외한 ${fmtBill(ow.my)}이 정산됐다.` : `내 몫 ${fmtBill(ow.x)}은 모두 제작비에 들어갔다.${ow.left > 0 ? ` 다음 정산에서 제외할 비용 ${fmtWon(ow.left)}.` : ''}`;
     share = ow.my;
   }
+  // v503: 갚은 비용과 미리 뗀 세금을 빼고 받은 돈 (tax.js)
+  if (TX_LAST > 0) { const x = ow ? ow.x : pay; R[R.length - 1][2] = 0; if (x > 0) R.push([ow ? '제작비' : cn, -x]); R.push([`미리 뗀 세금 (${Math.round(TX.b * 1000) / 10}%)`, -TX_LAST], '-', ['받은 돈', share - TX_LAST, 1]); }
   // v259: 같이 나눠 받는 멤버들에게도 각자 몫을 적는다 (나와 같은 몫 — 갚을 비용을 뗀 뒤라, 비용에 다 들어갔으면 0원. person.js ernAdd)
   if ((o.n || 1) > 1) for (const m of billMates(s, o)) ernAdd(s, m, sh0);
   return { share, pay, mine, bill };
@@ -3717,7 +3719,7 @@ function signBand(s, o) {
 NEGO.band = {
   what: d => d.rnw ? (d.renew ? '밴드 재계약이다. 회사가 앨범과 홍보를 계속 맡는다. 계약금은 내 몫이다.' : '밴드 전속 계약이다. 지금 회사와의 계약이 끝나는 대로 옮긴다. 계약금은 내 몫이다.') : '밴드 전속 계약이다. 회사가 앨범과 홍보를 맡는다.',
   block: (s, d) => d && d.rnw ? (bandRnOn(s) ? '' : '계약 이야기가 이미 끝났다') : agencyContract(s) ? contractWhy(s) : !trackOn(s, 'band') ? '지금은 밴드 활동을 하고 있지 않다' : '',
-  sign: (s, d) => { if (d.rnw) return bandRnSign(s, d); if (d.bonus) { earn(s, d.bonus, '전속 계약금', 'band'); bandMatesEarn(s, s.tracks.band, d.bonus); } return signBand(s, d); },
+  sign: (s, d) => { if (d.rnw) return bandRnSign(s, d); if (d.bonus) { earnSp(s, d.bonus, '전속 계약금', 'band', d.months); bandMatesEarn(s, s.tracks.band, d.bonus); } return signBand(s, d); },
   refuse: (s, d) => d.rnw ? bandRnBack(s, d) : `${d.agN}의 영입 제안을 거절했다.`,
   lost: (s, d) => d.rnw ? bandRnLost(s, d) : `${d.agN}에서 계약 이야기를 없던 일로 하자고 했다.` + fx(s, { stress: 5 }),
   asks: d => d.rnw ? Object.keys(BAND_SPEC).map(k => ({ k: 'spec', t: BAND_SPEC[k].ask, h: BAND_SPEC[k].h, to: x => { x.spec = k; }, done: x => `특약을 넣기로 했다 — ${BAND_SPEC[k].n}.` })) : [],
@@ -4648,7 +4650,7 @@ function bandRnSign(s, d) {
     r = `${josa(old.n, '을를')} 떠났다. ` + signBand(s, d);
     t.rnw = R;
   }
-  if (d.bonus) { earn(s, d.bonus, own ? '재계약 계약금' : '전속 계약금', 'band'); bandMatesEarn(s, t, d.bonus); r += ` 계약금 ${fmtWon(d.bonus)}을 받았다.`; }
+  if (d.bonus) { earnSp(s, d.bonus, own ? '재계약 계약금' : '전속 계약금', 'band', d.months); bandMatesEarn(s, t, d.bonus); r += ` 계약금 ${fmtWon(d.bonus)}을 받았다.`; }
   t.spec = d.spec && BAND_SPEC[d.spec] ? d.spec : null;
   if (t.spec) r += ` 특약 — ${BAND_SPEC[t.spec].n}.`;
   t.c0 = bandC0(t);
@@ -4680,7 +4682,7 @@ E({
         const c0 = t.cut; t.cut = d.cut; t.contract += 48; t.c0 = bandC0(t); t.rn = null; t.rnW = null; t.rnw = null;
         if (b) bond(s, b, 6);
         for (const m of bandMembers(s, t)) bond(s, m, 2); twAdd(t.b, 2);
-        if (d.bonus) { earn(s, d.bonus, '재계약 계약금', 'band'); bandMatesEarn(s, t, d.bonus); }
+        if (d.bonus) { earnSp(s, d.bonus, '재계약 계약금', 'band', 48); bandMatesEarn(s, t, d.bonus); }
         milestone(s, `${age(s)}세에 밴드 ${josa(`「${t.b.name}」`, '이가')} ${josa(t.agN, '과와')} 재계약했다.`);
         return `멤버들과 함께 재계약서에 도장을 찍었다. 계약금 ${fmtWon(d.bonus)}, 회사 몫 ${pctN(c0)} → ${pctN(t.cut)}, 계약 ${ymLater(s, Math.max(0, t.contract - t.cm))}까지.` + fx(s, { stress: -4 });
       } },
@@ -5140,7 +5142,7 @@ function startSoloSigned(s, agId, o = {}) {
 NEGO.solo = {
   what: d => `솔로 ${soloTypeN(d.type)} 전속 계약이다. 회사가 곡과 홍보, 제작비를 맡는다.`,
   block: s => agencyContract(s) ? contractWhy(s) : '',
-  sign: (s, d) => { if (d.bonus) earn(s, d.bonus, '전속 계약금', 'solo'); return startSoloSigned(s, d.ag, { type: d.type, months: d.months, cut: d.cut }); },
+  sign: (s, d) => { if (d.bonus) earnSp(s, d.bonus, '전속 계약금', 'solo', d.months || 60); return startSoloSigned(s, d.ag, { type: d.type, months: d.months, cut: d.cut }); },
   // v238: 오디션 프로그램 뒤 여러 곳에서 연락이 왔으면(d.tvBack), 계약 이야기가 깨져도 남은 회사 중에서 다시 고른다 (tvAudBack)
   refuse: (s, d) => { tvAudBack(s, d); return `${d.agN}의 계약 제안을 거절했다.`; },
   lost: (s, d) => { tvAudBack(s, d); return `${d.agN}에서 계약 이야기를 없던 일로 하자고 했다.` + fx(s, { stress: 5 }); },

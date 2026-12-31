@@ -485,7 +485,8 @@ function turnSumHTML(s, T) {
     const b = top + G + tbl + sm(c.dl, '맡긴 일', 'ts-dl') + sm(c.fl, '일상', '', 1);
     return `<section class="mr-c${k ? '' : ' me'}"><header><span><small>${U.esc(who)}</small><b>${U.esc(nm)}</b></span><strong>${sg(v)}</strong></header><div class="mr-b">${b || '<div class="empty">별일 없이 지나갔다.</div>'}</div></section>`;
   };
-  const top = (df ? kv('팬', `${df > 0 ? '+' : '-'}${fmtFans(Math.abs(df))}`, df > 0 ? 'pos' : 'neg') : '') + (st !== T.stress ? kv('스트레스', `${T.stress} → ${st}`) : ''), CS = [col('', '나', p.name, dm, top, '')];
+  const tr = s.txR && s.txR[3] > T.t0 && s.txR[2] ? s.txR[2] / PX : 0; // v503: 5월 종합소득세
+  const top = (tr ? kv(tr > 0 ? '종합소득세' : '종합소득세 환급', `${tr > 0 ? '-' : '+'}${fmtWon(Math.abs(tr))}`, tr > 0 ? 'neg' : 'pos') : '') + (df ? kv('팬', `${df > 0 ? '+' : '-'}${fmtFans(Math.abs(df))}`, df > 0 ? 'pos' : 'neg') : '') + (st !== T.stress ? kv('스트레스', `${T.stress} → ${st}`) : ''), CS = [col('', '나', p.name, dm, top, '')];
   if (coL) for (const f of LG.FS) { const q = LG.by[f]; CS.push(col(f, CO_FIELDS[f].n, coFName(coT(s), f), q ? q.net : 0, '', q ? `<div class="mr-g led"><div class="mr-gh">결산</div>${q.h}</div>` : '')); }
   const why = T.why === 'ev' ? '결정할 일이 생겼다' : T.why === 'warn' ? '살펴볼 일이 생겼다' : '';
   const h = `<div class="mr-h"><b>${range}</b>${coL && LG.FS.length > 1 ? `<span>그룹 전체 ${sg(LG.all)}</span>` : ''}</div><div class="mr-w n${Math.min(4, CS.length)}">${CS.join('')}</div><div class="hw-b one"><button type="button" class="hw-bt go" data-turnok="">${why ? `<small>${why}</small>` : ''}확인</button></div>`;
@@ -2752,6 +2753,7 @@ function dictLifeHTML(s) {
     ['대출 · 빚 한 번에 갚기', '대출이나 빚이 생기면'],
     ['형제자매에게 돈 빌리기', '19세부터 · 형제자매가 있을 때'],
     ['집 크기 제한', '결혼하면 원룸에 살 수 없고, 자녀가 셋이면 아파트에 산다']]);
+  h += `<div class="sec-h">🧾 세금</div><div class="lnote">금액은 처음 물가 기준이다. 물가를 따라 오른다.</div>` + dxBox('', TX_DD); // v503 (tax.js)
   const subs = Object.values(SUBS).map(x => [x.n, x.kids ? '아이가 생기면 · 4~18세 아이마다 정한다' : `${x.min || 14}세부터${x.side ? ` · ${SIDE_N[x.side]} 일을 하는 동안` : ''}${x.lvs ? ' · 1~3단계' : ''}`]);
   h += `<div class="sec-h">🥗 지속 관리</div><div class="lnote">매달 돈이 나간다. 군 복무 중에는 쓸 수 없다 (자녀 교육비는 빼고).</div>` + dxBox('', subs);
   h += `<div class="sec-h">💉 기타</div>` + dxBox('', [['📚 새 특기 배우기', '19세부터 · 석 달에 한 번 · 아직 안 배운 특기를 골라 학원에 등록한다']]
@@ -3914,11 +3916,12 @@ function panelMoney() {
   if (ha) h += `<div class="mon-row"><span>${houseLabel(s)} <span class="hint">${houseNote(s)}</span></span><b>${fmtWon(ha)}</b></div>`;
   h += owe.map(([k, v]) => `<div class="mon-row"><span>${k}</span><b class="neg">${fmtWon(v)}</b></div>`).join('');
   // v259: 실제 정산을 받는 배우자(같은 밴드 멤버 등)는 최근 1년에 실제로 번 돈의 한 달 평균으로
-  if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">${ernReal(s, sp) ? '최근 1년 한 달 평균 벌이' : '월급'} ${fmtWon(spouseIncome(s, sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
+  if (isSpouse(sp)) h += `<div class="mon-row"><span>배우자 수입 <span class="hint">${ernReal(s, sp) ? '세금을 뗀 최근 1년 한 달 평균 벌이' : '월급'} ${fmtWon(spouseNet(s, sp))} 중 절반을 집에 보탠다</span></span><b class="pos">매달 약 ${fmtWon(spousePay(s, sp))}</b></div>`;
   if (roy) h += `<div class="mon-row"><span>저작권료·음원 수익 <span class="hint">조금씩 줄어든다</span></span><b class="pos">매달 약 ${fmtWon(roy)}</b></div>`;
   h += `<div class="mon-row"><span>지금까지 업계에서 번 돈</span><b>${fmtWon(s.earned)}</b></div>`;
   const shv = shMine(s); h += shMineL(s).filter(x => x[2]).map(x => `<div class="mon-row"><span>「${U.esc(x[0])}」 주식 <span class="hint">${shNT(x[1])}</span></span><b>${fmtWon(x[2])}</b></div>`).join(''); // v488 · v491
   h += `<div class="mon-row total"><span>총자산 (집${shv ? ' · 주식' : ''} 포함)</span><b>${fmtWon(s.money + ha + shv)}</b></div>`;
+  h += txPanel(s); // v504 (tax.js)
   const LA = lifeActs(s), L = LA.filter(a => a.sec === 'loan'), IV = LA.filter(a => a.sec === 'invest');
   if (L.length) h += `<div class="sec-h">💳 갚기 · 빌리기</div>` + L.map(actRow).join('');
   if (IV.length) h += `<div class="sec-h">💹 내 돈 굴리기</div>` + IV.map(actRow).join(''); // v257

@@ -397,7 +397,7 @@ function aff(p, d) { p.aff = U.clamp(p.aff + d, 0, 100); }
 function partner(s) { const p = s.partner ? s.people[s.partner] : null; return p && p.alive !== false ? p : null; }
 // ═════ v259: 사람마다 실제로 번 돈 (p.ern) ═════
 // 사용자: "사람마다 '실제로 받는 돈'을 제대로 계산할 수 없음?" — 게임 속 사람이 실제로 받은 돈을 그 사람에게 적고, 그 사람의 형편 · 판단(배우자의 집 보탬 · 결혼 때 저축 · 재계약 때 멤버 바람)이 그 돈을 따른다
-//   p.ern = { t: 마지막으로 적은 달(s.t) · t0: 처음 적은 달 · m: 최근 12달에 달마다 번 돈(만 원, 자리 = 달 % 12) · r: 실제 정산 · 월급을 마지막으로 받은 달 (공식 값만 적었으면 없다) }
+//   p.ern = { t: 마지막으로 적은 달(s.t) · t0: 처음 적은 달 · m: 최근 12달에 달마다 번 돈(만 원, 자리 = 달 % 12) · r: 실제 정산 · 월급을 마지막으로 받은 달 (공식 값만 적었으면 없다) · wg: 그 돈이 월급이면 1 (v504 — tax.js 배우자의 세금) }
 //   금액은 다른 돈처럼 기준 해의 실질 금액이다 (v257) — 화면에서 fmtWon이 물가를 곱한다
 //   적는 곳: 밴드 · 그룹 정산(music.js billPay — 나와 같은 몫) · 인디 밴드 공연 수입 · 정기 공연 · 계약금 · 내 회사 소속 그룹 정산(company.js coSettle) · 소속 크리에이터 몫 · 직원 월급 · CEO 월급과 보너스
 //   실제 정산이 없는 사람은 공식 값(payForm)으로 본다. 그 값은 배우자에게만 달마다 적는다 (game.js — 모든 사람에게 적으면 저장만 커지고, 값은 payForm으로 언제든 같게 나온다)
@@ -413,7 +413,7 @@ function ernAdd(s, p, v, form) {
   let e = ernRoll(s, p);
   if (!e) e = p.ern = { t: s.t, t0: s.t, m: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
   e.m[((s.t % 12) + 12) % 12] += Math.round(v / 1e4); if (!form && p.rel === '자녀') kidSvAdd(p, v); // v464 (kid.js)
-  if (!form) e.r = s.t;
+  if (!form) { e.r = s.t; e.wg = txWage(s, p) ? 1 : 0; } // v504: 월급인지 (tax.js txSpouse)
 }
 // 최근 12달에 번 돈 (원)
 function ern12(s, p) { const e = ernRoll(s, p); return e ? e.m.reduce((a, x) => a + (x || 0), 0) * 1e4 : 0; }

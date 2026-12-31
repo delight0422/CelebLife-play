@@ -102,7 +102,7 @@ function shPayMonth(s, t) {
   const v = Math.min(shPay(s, t), Math.floor(Math.max(0, coM(t))));
   if (!(v > 0)) return;
   coOut(t, v, '대표 월급', coMainF(t)); t.out = (t.out || 0) + v;
-  addMoney(s, v, '대표 월급', true); jobEarnAdd(s, 'agency', v);
+  addMoney(s, v, '대표 월급', true); jobEarnAdd(s, 'agency', v); txIn(s, v, '대표 월급', 'agency'); // v503 (tax.js)
 }
 function shPayTx(s, t) { return !shPayOn(s, t) ? (coCeo(t, coMainF(t)) ? 'CEO에게 맡긴 동안 없음' : '없음') : t.payR > 0 ? `월 ${fmtWon(shPay(s, t))}` : '없음'; }
 E({
@@ -110,7 +110,7 @@ E({
   cond: s => coOn(s) && shPayOn(s, coT(s)),
   text: s => { const t = coT(s); return `「${t.name}」에서 달마다 얼마를 받을까?\n\n회사 돈 ${fmtWon(coM(t))} · 매달 꼭 나가는 돈 ${fmtWon(coFixed(s, t))}`; },
   form: s => { const t = coT(s), mx = Math.floor(shPayMax(s, t) * PX / 1e4); return [{ k: 'n', type: 'num', label: '월급', unit: '만 원', value: Math.round(mx * (t.payR || 0)), max: mx }]; },
-  calc(s, d, v) { const t = coT(s), n = Math.min(numVal(v.n) * 1e4 / PX, shPayMax(s, t)); return [['한 달', n ? fmtWon(n) : '없음', 1], ['한 해', n ? fmtWon(n * 12) : '없음'], ['매달 꼭 나가는 돈', fmtWon(coFixed(s, t) - shPay(s, t) + n)]]; },
+  calc(s, d, v) { const t = coT(s), n = Math.min(numVal(v.n) * 1e4 / PX, shPayMax(s, t)); return [['한 달', n ? fmtWon(n) : '없음', 1], ['한 해', n ? fmtWon(n * 12) : '없음'], ...txPayRows(s, n * 12), ['매달 꼭 나가는 돈', fmtWon(coFixed(s, t) - shPay(s, t) + n)]]; },
   cancel: () => '',
   submit(s, d, v) { if (!shLive(s) || !shPayOn(s, coT(s))) return { log: '' }; const t = coT(s), mx = shPayMax(s, t); t.payR = U.clamp(numVal(v.n) * 1e4 / PX / mx, 0, 1); if (t.payR > 0.999) t.payR = 1; return { log: t.payR > 0 ? `대표 월급을 월 ${josa(fmtWon(shPay(s, t)), '으로')} 정했다.` : '대표 월급을 받지 않기로 했다.' }; },
 });
@@ -128,16 +128,16 @@ function ownPay(s, t, f, j, v, c0) { // c0: 회사 몫을 정해 줄 때 (game.j
   if (x > 0) { my -= x; if (o - x > 0) t.owe[j] = o - x; else delete t.owe[j]; }
   const R = { my: Math.max(0, my), x, cut, left: Math.max(0, o - x), lb: f === 'label' };
   if (!(my > 0)) return R;
-  coOut(t, my, '대표 활동 정산', f); addMoney(s, my, '내 회사 정산', true); jobEarnAdd(s, j, my); return R;
+  coOut(t, my, '대표 활동 정산', f); addMoney(s, my, '내 회사 정산', true); jobEarnAdd(s, j, my); txIn(s, my, '내 회사 정산', j); return R;
 }
 // ───── v488: 정리 ─────
 // 남은 회사 돈을 주주가 지분율대로 나눈다. 넣은 돈을 넘는 몫은 배당으로 보고 세금을 뗀다 (의제배당 — 소득세법 17조)
 function shLiq(s, t) {
-  shFix(s, t); const v = Math.round(t.money), P = shSplit(v, t.sh), mine = (P.find(x => x[0] === s.me) || [0, 0])[1], g = Math.max(0, mine - t.inv), tax = Math.round(divTaxAdd(shMyB(s), s.me, g)), F = coF(t);
+  shFix(s, t); const v = Math.round(t.money), P = shSplit(v, t.sh), mine = (P.find(x => x[0] === s.me) || [0, 0])[1], g = Math.max(0, mine - t.inv), F = coF(t);
   for (const [h, x] of P) if (h !== s.me) shOutTo(s, h, x, shPct(t, h), Math.max(0, x - ((t.shC || {})[h] || 0))); // v490
   F.money = (F.money || 0) - v; coSync(t); t.out += mine; coLed(t, '내가 꺼낸 돈', -v);
-  addMoney(s, mine - tax, '회사 정리하고 남은 돈');
-  if (g > 0) { s.earned += g - tax; s.mon.ent += g - tax; s.lastEntT = s.t; jobEarnAdd(s, 'agency', g - tax); }
+  addMoney(s, mine, '회사 정리하고 남은 돈'); const tax = txDiv(s, g); // v503: 다른 소득과 합치는 것은 다음 해 5월에 (tax.js)
+  if (g > 0) { s.earned += g; s.mon.ent += g; s.lastEntT = s.t; jobEarnAdd(s, 'agency', g); }
   return `${mine < v ? `남은 회사 돈 ${fmtWon(v)}을 주주가 지분율대로 나눴다. ${fmtWon(mine - tax)}을 받았다` : `남은 회사 돈 ${fmtWon(v)} 가운데 ${josa(fmtWon(mine - tax), '을를')} 받았다`}${tax ? ` (배당 세금 ${fmtWon(tax)}을 뗐다)` : ''}.`;
 }
 // 내가 가진 주식의 값 (재산에 넣는다). 빚이 더 많은 회사면 0
@@ -171,9 +171,9 @@ function shAgmDo(s, t, d, r, auto) {
   let mine = 0, tax = 0;
   if (v > 0 && T > 0) {
     F.money -= v; F.re = (F.re || 0) - v; coSync(t); coLed(t, '주주 배당', -v);
-    const P = shSplit(v, t.sh), B = shMyB(s); mine = (P.find(x => x[0] === s.me) || [0, 0])[1]; tax = Math.round(divTaxAdd(B, s.me, mine));
+    const P = shSplit(v, t.sh); mine = (P.find(x => x[0] === s.me) || [0, 0])[1];
     for (const [h, x] of P) if (h !== s.me) shOutTo(s, h, x, shPct(t, h), x); // v490: 다른 주주
-    if (mine > 0) { t.out = (t.out || 0) + mine; addMoney(s, mine - tax, '배당', true); jobEarnAdd(s, 'agency', mine - tax); }
+    if (mine > 0) { t.out = (t.out || 0) + mine; addMoney(s, mine, '배당', true); jobEarnAdd(s, 'agency', mine); tax = txDiv(s, mine); /* v503 */ }
   }
   t.px = shPxNew(s, t);
   if (had) t.fdv = [v > 0 ? 1 : 0].concat(t.fdv || []).slice(0, SHI.dy); // v490
@@ -192,10 +192,10 @@ E({
   html: (s, d) => calcHTML([['지난해 순이익', fmtWon(d.net)], ['법인세', d.tax ? `−${fmtWon(d.tax)}` : '없음'], ['나눌 수 있는 돈', fmtWon(d.D), 1]]),
   form: (s, d) => [{ k: 'n', type: 'num', label: '회사에 남길 돈', unit: '%', value: Math.round((coT(s).keepR == null ? 1 : coT(s).keepR) * 100), max: 100, st: [10, 50], mxT: '모두' }, { k: 'a', type: 'opt', label: '다음 해부터 창 없이 이 비율로', on: false, after: 1 }],
   calc(s, d, v) {
-    const t = coT(s), r = U.clamp(numVal(v.n) / 100, 0, 1), x = Math.min(shPayMaxOut(t, d.D), Math.round(d.D * (1 - r))), T = shTot(t), P = shSplit(x, t.sh), me1 = (P.find(h => h[0] === s.me) || [0, 0])[1], tx = Math.round(divTaxAdd(Object.assign({}, shMyB(s)), s.me, me1));
+    const t = coT(s), r = U.clamp(numVal(v.n) / 100, 0, 1), x = Math.min(shPayMaxOut(t, d.D), Math.round(d.D * (1 - r))), T = shTot(t), P = shSplit(x, t.sh), me1 = (P.find(h => h[0] === s.me) || [0, 0])[1], V = txDivPv(s, me1), tx = V.now;
     return [['회사에 남길 돈', fmtWon(d.D - x)], ['배당', x ? `${fmtWon(x)} (한 주 ${shPxT(x / T)})` : '없음']]
       .concat(shSolo(s, t) ? [] : t.sh.filter(h => h[0] !== s.me && h[1] > 0).map(h => [`${shWN(s, h[0])} ${shPcT(h[1] / T)}`, fmtWon((P.find(q => q[0] === h[0]) || [0, 0])[1])]))
-      .concat([['배당 세금', tx ? `−${fmtWon(tx)}` : '없음'], ['내가 받는 돈', fmtWon(me1 - tx), 1], ['새 주가', shPxT(shPxNew(s, t, x))]]);
+      .concat([['지금 떼는 세금', tx ? `−${fmtWon(tx)}` : '없음'], ['내가 받는 돈', fmtWon(me1 - tx), 1], ['다음 해 5월에 더 낼 세금', V.may * PX >= 1e4 ? `−${fmtWon(V.may)}` : '없음'], ['새 주가', shPxT(shPxNew(s, t, x))]]);
   },
   submitT: () => '결정',
   submit(s, d, v) {
@@ -239,7 +239,7 @@ function divTaxAdd(B, id, x) { const a = B[id] || 0; B[id] = a + x; return divTa
 function wcoDivPay(s, k, c) {
   const v = c.dv || 0, L = wcoSh(s, k), T = shTot(c), B = shMyB(s);
   if (v > 0 && T > 0) for (const [h, x] of shSplit(Math.round(v), L)) {
-    if (h === s.me) { const tx = Math.round(divTaxAdd(B, h, x)), g = Math.round(x) - tx; addMoney(s, g, '배당', true); s.shOut = (s.shOut || 0) + Math.round(x); /* v499: 인생 결산의 받은 배당 */ addLog(s, `「${wcoSlot(k).n}」에서 배당 ${fmtWon(g)}을 받았다 (세금 ${fmtWon(tx)}을 뗐다).`, 'career'); }
+    if (h === s.me) { const y = Math.round(x); addMoney(s, y, '배당', true); const tx = txDiv(s, y), g = y - tx; /* v503 */ s.shOut = (s.shOut || 0) + Math.round(x); /* v499: 인생 결산의 받은 배당 */ addLog(s, `「${wcoSlot(k).n}」에서 배당 ${fmtWon(g)}을 받았다 (세금 ${fmtWon(tx)}을 뗐다).`, 'career'); }
     else shOutTo(s, h, x, shPct(c, h), x);
   }
   c.px = wcoPx0(s, k, c);
@@ -456,5 +456,5 @@ const SH_DD = [
   ['주주가 바뀌는 때', '주주가 세상을 떠나면 가족이 물려받는다. 가족이 없으면 그 주식은 없어지고 남은 주주의 지분율이 오른다. 투자한 회사가 문을 닫으면 그 회사의 주주가 나눠 갖는다'],
   ['대표 월급', '회사를 직접 운영하는 동안 달마다 받는다. 같은 크기 회사의 전문 CEO가 받을 금액까지 정할 수 있고, 회사의 비용이다. 회사 돈이 모자라면 있는 만큼만 나가고, 빚이 있는 달에는 없다. 전문 CEO에게 맡긴 동안에도 없다'],
   ['결산 · 배당', '해마다 3월에 지난해 순이익에서 법인세를 뺀 돈을 나눈다. 얼마를 회사에 남길지 정하면 나머지를 주주가 지분율대로 받는다. 적자인 해에는 없고, 모회사 돈이 모자라면 있는 만큼만 나눈다. 한번 남긴 돈은 다음 해에 배당으로 나눌 수 없다. 군 복무 중에는 지난번 비율대로 한다'],
-  ['배당 세금', `받는 배당에는 세금이 붙는다. 한 해 2,000만 원까지 15.4%, 넘는 몫은 많을수록 세율이 올라 가장 높은 구간은 42.9%쯤이다 (처음 물가로 — 구간은 물가를 따라 오른다)`],
+  ['배당 세금', '받을 때 15.4%를 뗀다. 한 해에 받은 배당과 이자가 2,000만 원을 넘으면 넘는 몫은 다음 해 5월에 월급 · 활동 수입과 합쳐 셈한다. 법인세를 이미 낸 몫 (11%)은 빼 준다. 세율은 백과사전 생활 탭의 세금 항목 (처음 물가로 — 구간은 물가를 따라 오른다)'],
 ];

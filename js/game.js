@@ -679,13 +679,13 @@ function incAvg(t) { const H = t.incH || []; return H.length ? Math.round(H.redu
 function jobEarnAdd(s, j, v) { if (!j || !(v > 0)) return; const E = s.jobEarn = s.jobEarn || {}; E[j] = (E[j] || 0) + Math.round(v); }
 function earn(s, v, label, job) {
   if (!(v > 0)) return;
-  const j = job || EARN_LABEL[label] || EARN_JOB, co = ownCo(s, j);
+  const j = job || EARN_LABEL[label] || EARN_JOB, co = txKind(label, j) === 'o' ? null : ownCo(s, j); // v504: 상금은 내 회사 소속이어도 내가 받는다 (다른 회사 소속일 때와 같게)
   // v237: 업계 냉대 — 얼굴이 나오는 직업은 일감 값 · 정산에서 이미 깎았다. 그 밖의 직업은 여기서 깎는다
   if (j && !FACE_JOBS.includes(j) && coldK(s, j)) v = Math.round(v * coldPayM(s, j));
   // 내 회사 소속 활동이면 수익은 자본금으로 (대표 월급 · 배당으로 받을 때 '업계에서 번 돈'이 된다 — v487)
   // v488: 그 회사의 다른 아티스트처럼 회사 몫을 뗀 나머지를 바로 받는다 (shares.js ownPay)
   if (co) { const f = ownCoF(s, j); coIn(co, v, OWN_CO_N[j] + ' 수입', f); return ownPay(s, co, f, j, v); }
-  addMoney(s, v, label, true); jobEarnAdd(s, j, v);
+  addMoney(s, v, label, true); jobEarnAdd(s, j, v); txIn(s, v, label, j); // v503: 미리 떼는 세금 (tax.js)
 }
 // ───── 내 회사 소속 활동 (v105, 9-2) ─────
 // 회사 대표가 회사 분야와 같은 아티스트 일을 하면 내 회사 소속으로 친다
@@ -708,7 +708,7 @@ function ownCoTag(s, job) { const t = ownCo(s, job); return !t ? '' : ownCoF(s, 
 // v261: 레이블이 있으면 솔로 · 밴드 · 연주는 레이블 돈으로 (기획사와 레이블이 다 있어도 레이블)
 function ownCoF(s, job) { const t = s.tracks.agency || {}, f = t.f || {}; return job === 'youtube' ? (f.vidol && (!f.mcn || (s.tracks.youtube || {}).mode === 'vt') ? 'vidol' : 'mcn') : f.label ? 'label' : 'music'; }
 function jobMoney(s, job) { const t = ownCo(s, job); return t ? coM(t, ownCoF(s, job)) : s.money; }
-function jobPay(s, v, label, job) { const t = ownCo(s, job); if (t) { coOut(t, v, OWN_CO_N[job] + ' 비용', ownCoF(s, job)); ownOwe(t, job, v, label); } else addMoney(s, -v, label); }
+function jobPay(s, v, label, job) { const t = ownCo(s, job); if (t) { coOut(t, v, OWN_CO_N[job] + ' 비용', ownCoF(s, job)); ownOwe(t, job, v, label); } else { addMoney(s, -v, label); txCost(s, v, job); /* v503: 일하는 데 쓴 돈 */ } }
 function addStress(s, v) { if (v > 0) v *= pm(s, 'stressGain'); s.stress = U.clamp(s.stress + v, 0, 100); }
 function schoolBonus(s, k) {
   const a = age(s), e = s.edu;
@@ -1922,6 +1922,7 @@ function ytTrendCheck(s, flip) {
   }
 }
 function onNewYear(s) {
+  if (s.tx) txNow(s); // v503: 지난해 세금을 셈해 둔다 (5월에 낸다 — tax.js)
   // 인생 결산 그래프(12-5): 해마다 [지난해, 그해 끝의 팬, 그때까지 번 돈]을 남긴다. 예전 세이브는 이때부터 쌓인다
   (s.yr = s.yr || []).push([calY(s) - 1, Math.round(totalFans(s)), Math.round(s.earned || 0)]);
   // v165: 내 곡이 바꾼 유행은 한동안 그대로 간다 (music.js hitTrendGo)
@@ -2108,6 +2109,7 @@ function econStep(s) {
   if (g === 1) return;
   s.money = d(s.money);
   if (s.debt > 0) s.debt = d(s.debt);
+  txStep(s, d); // v503: 올해 번 돈의 세금 기록 (tax.js)
   dk(s.home, ['deposit', 'loan']);
   for (const k of ['sibLoan', 'friendLoan']) dk(s[k], ['left', 'pay']);
   const T = s.tracks || {};
@@ -2131,7 +2133,7 @@ function econMoneyMonth(s) {
   const e = econOf(s), m = calM(s), stock = econInv(s) === 'stock';
   if (s.money > 0) {
     if (stock) { const k = e.st[m] || 0, v = Math.round(s.money * k); if (v) addMoney(s, v, ECON_LABELS[v > 0 ? 1 : 2]); e.myR = (e.myR || 1) * (1 + k); e.myM = (e.myM || 0) + 1; }
-    else { const v = Math.round(s.money * econDepRate(s) / 12 * (1 - ECON.depTax)); if (v > 0) addMoney(s, v, ECON_LABELS[0]); }
+    else { const v = Math.round(s.money * econDepRate(s) / 12 * (1 - ECON.depTax)); if (v > 0) { addMoney(s, v, ECON_LABELS[0]); txInt(s, v); } }
   }
   if (e.stC === m && age(s) >= ECON.invAge) addLog(s, `📰 주식 시장이 크게 무너졌다. 이번 달에만 ${econPct(e.st[m])} 떨어졌다.` + (stock && s.money > 0 ? ' 주식에 넣어 둔 내 돈도 그만큼 줄었다.' : ''), 'news');
   const t = s.tracks && s.tracks.agency;
@@ -2180,7 +2182,7 @@ function royalties(s) {
     c.m = Math.max(c.floor, Math.round(c.m * 0.95));
   }
   for (const j in toCo) { const f = ownCoF(s, j); coIn(co, toCo[j], '대표 음원 · 저작권 수익', f); ownPay(s, co, f, j, toCo[j], f === 'label' ? LB_CUT_MY : null); } // v488: 그 활동의 회사로 들어오고, 그 활동의 제작비를 갚는다 (레이블 밴드도 저작권료는 아직 레이블 몫을 떼지 않았다)
-  if (sum > 0) { addMoney(s, sum, '저작권료·음원 수익', true); for (const j in by) jobEarnAdd(s, j, by[j]); }
+  if (sum > 0) { addMoney(s, sum, '저작권료·음원 수익', true); let rest = sum; for (const j in by) { jobEarnAdd(s, j, by[j]); txIn(s, by[j], '저작권료', j); rest -= by[j]; } txIn(s, rest, '저작권료'); }
 }
 function bodyMonth(s) {
   // 스트레스는 매달 저절로 조금 풀린다 (밝은 성격은 더 빨리)
@@ -2204,6 +2206,7 @@ function bodyMonth(s) {
     // v259: 실제 정산 · 월급이 없는 배우자는 이달 공식 월급을 그 사람에게 적는다 (person.js p.ern). 집에는 그 사람 한 달 벌이의 절반이 들어온다 (events.js spousePay)
     if (isSpouse(p)) { if (!ernReal(s, p)) ernAdd(s, p, payForm(s, p), true); const v = spousePay(s, p); if (v > 0) addMoney(s, v, '배우자 수입'); }
   }
+  txMay(s); // v503: 5월 종합소득세 (tax.js)
 }
 // 대학 졸업: 4년이 지나면 알려 준다
 function uniMonth(s) { const u = s.edu.uni; if (u && !u.done && s.t >= u.end) { u.done = true; tcMeUni(s); guideSt(s).post = 'uni'; queueEv(s, 'uni_grad', 0, {}, true); } }
@@ -3107,6 +3110,7 @@ const FAIL_SKILL_LINE = {
 // kind: 'fail' (이룬 것 없이 은퇴 → 매니저로 살다 은퇴), 'retire' (은퇴), 'handoff' (아이가 태어난 때나 열여덟 살이 된 때 아이의 인생으로 넘어감. heir: 그 아이)
 function endLife(s, kind, why, heir) {
   if (s.ended) return;
+  txEnd(s); // v503: 그때까지의 세금
   const a = age(s), pme = me(s);
   const life = (pme.g === '여' ? 86 : 80) + U.normal(0, 6) - (s.longStress || 0) / 40 + (s.health === 'weak' ? -3 : 0);
   const deathAge = Math.round(U.clamp(life, a + 1, 101));

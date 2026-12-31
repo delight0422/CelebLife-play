@@ -72,7 +72,7 @@ function tuMove(s, d) {
   const t = s.tracks.tutor, was = t.co, from = t.mode, kind = d.kind || 'ol';
   Object.assign(t, { mode: kind, co: d.co, coT: d.coT, cEnd: kind === 'ol' ? t.months + 36 : 0 });
   t.stu = from !== kind ? Math.max(kind === 'ol' ? 200 : 10, Math.round(tuTarget(s, t) * 0.3)) : kind === 'ol' ? Math.round(t.stu * 1.05) : Math.max(Math.round(t.stu * 0.6), Math.round(tuTarget(s, t) * 0.3));
-  if (d.sign) earn(s, d.sign, '인강 계약금', 'tutor');
+  if (d.sign) earnSp(s, d.sign, '인강 계약금', 'tutor', 36);
   coMeetJob(s, 'tutor');
   if (from !== kind) milestone(s, `${age(s)}세에 ${kind === 'ol' ? `${d.co} 인강 강사가 되었다` : `${josa(d.co, '으로')} 옮겨 현장 강의를 시작했다`}.`);
   return `${josa(was, '을를')} 떠나 ${josa(d.co, '으로')} 옮겼다.${kind === 'ol' ? `${d.sign ? ` 계약금 ${fmtWon(d.sign)}.` : ''} 계약 3년.` : ' 따라온 수강생도 있다.'}`;
@@ -240,7 +240,7 @@ function tuResEv(id, kind0) {
     text: (s, d) => d.pass ? `${d.co}에서 ${d.kind === 'ol' ? '함께 인강을 찍자고' : '강사로 와 달라고'} 한다! ${tuTerms(d.kind, d.coT)}${d.sign ? ` · 계약금 ${fmtWon(d.sign)}` : ''}.${tuOn(s) ? ` ${s.tracks.tutor.subj} 수업을 맡긴다.` : ' 어느 과목을 맡을까?'}` : `${d.co} ${d.kind === 'ol' ? '인강 오디션' : '강사 모집'}에 떨어졌다.`,
     ch: (s, d) => !d.pass ? [{ t: '확인', f: () => `${d.co} ${d.kind === 'ol' ? '인강 오디션' : '강사 모집'}에 떨어졌다.` + fx(s, { stress: 2 }) }]
       : tuOn(s) ? [{ t: '옮긴다', f: s => tuMove(s, d) }, { t: '남는다', f: () => `${d.co}의 제안을 거절했다.` }]
-      : TU_SUBJ_IDS.slice().sort((a, b) => tuSubLv(s, b) - tuSubLv(s, a)).map(k => ({ t: k, nj: 'tutor', h: `과목 실력 ${Math.floor(tuSubLv(s, k))}레벨`, f: s => { if (tuOn(s)) return ''; tuStart(s, { mode: d.kind, co: d.co, coT: d.coT, subj: k }); if (d.sign) earn(s, d.sign, '인강 계약금', 'tutor'); return `${d.co} ${k} 강사가 되었다.${d.sign ? ` 계약금 ${fmtWon(d.sign)}.` : ''}`; } })).concat([{ t: '거절한다', no: 1, f: () => '강사 자리를 거절했다.' }]),
+      : TU_SUBJ_IDS.slice().sort((a, b) => tuSubLv(s, b) - tuSubLv(s, a)).map(k => ({ t: k, nj: 'tutor', h: `과목 실력 ${Math.floor(tuSubLv(s, k))}레벨`, f: s => { if (tuOn(s)) return ''; tuStart(s, { mode: d.kind, co: d.co, coT: d.coT, subj: k }); if (d.sign) earnSp(s, d.sign, '인강 계약금', 'tutor', 36); return `${d.co} ${k} 강사가 되었다.${d.sign ? ` 계약금 ${fmtWon(d.sign)}.` : ''}`; } })).concat([{ t: '거절한다', no: 1, f: () => '강사 자리를 거절했다.' }]),
   });
 }
 tuResEv('tu_res', 'acad');
@@ -272,7 +272,7 @@ E({
     const t = s.tracks.tutor, a = U.pick(TU_ACADS.filter(x => x.tier <= Math.max(2, t.coT)));
     const back = { t: '학원으로 옮긴다', h: `${a.n} · ${tuTerms('acad', a.tier)}`, f: s => tuMove(s, { co: a.n, kind: 'acad', coT: a.tier }) };
     const quit = { t: '강사 일을 그만둔다', f: s => { tuEnd(s, t, '계약 만료'); return '강사 일을 그만뒀다.'; } };
-    return d.ok ? [{ t: '재계약한다', h: '3년', f: s => { t.cEnd = t.months + 36; earn(s, d.sign, '인강 계약금', 'tutor'); return `${josa(t.co, '과와')} 재계약했다.`; } }, back, quit] : [back, quit];
+    return d.ok ? [{ t: '재계약한다', h: '3년', f: s => { t.cEnd = t.months + 36; earnSp(s, d.sign, '인강 계약금', 'tutor', 36); return `${josa(t.co, '과와')} 재계약했다.`; } }, back, quit] : [back, quit];
   },
 });
 

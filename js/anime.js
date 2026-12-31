@@ -276,7 +276,7 @@ JOB_APPLY.push({
   h: s => '넉 달 동안 혼자 단편 애니를 만든다 · 잘 나오면 영화제에 걸리고 제작사에서 연락이 온다 · 일정에 애니 연출 작업을 넣어야 진도가 나간다',
   ok: s => !s.army && age(s) >= 16 && selfOk('adir', me(s)) && s.money >= ADIR_SHORT_COST && !(trackOn(s, 'adir') && s.tracks.adir.pj),
   why: s => s.army ? '군 복무 중' : age(s) < 16 ? '16세부터 할 수 있다' : !selfOk('adir', me(s)) ? `연출과 그림이 ${SELF_LV.adir.art}레벨 이상이어야 한다` : trackOn(s, 'adir') && s.tracks.adir.pj ? '만드는 작품이 있다' : '제작비가 모자란다',
-  run: s => { const t = trackOn(s, 'adir') ? s.tracks.adir : adirStart(s), g = aniGenre(s); addMoney(s, -ADIR_SHORT_COST, '단편 애니 제작비'); const r = researchDo(s, g); t.pj = { kind: 'short', g, title: animeTitle(g), co: '', coTier: 0, lvl: 0, fee: 0, start: s.t, end: s.t + ADIR_KIND.short.m, work: 0, rs: r.rs }; return `${g} 단편 애니메이션 「${t.pj.title}」을 만들기 시작했다. 사전 조사: ${r.w}.`; },
+  run: s => { const t = trackOn(s, 'adir') ? s.tracks.adir : adirStart(s), g = aniGenre(s); addMoney(s, -ADIR_SHORT_COST, '단편 애니 제작비'); txCost(s, ADIR_SHORT_COST, 'adir'); const r = researchDo(s, g); t.pj = { kind: 'short', g, title: animeTitle(g), co: '', coTier: 0, lvl: 0, fee: 0, start: s.t, end: s.t + ADIR_KIND.short.m, work: 0, rs: r.rs }; return `${g} 단편 애니메이션 「${t.pj.title}」을 만들기 시작했다. 사전 조사: ${r.w}.`; },
 });
 // v207: 애니 제작사마다 따로 지원한다. 큰 회사일수록 문턱이 높다 (소형 27 · 중형 30 · 대형 33)
 function adirEpP(s, c) { return empP(s, audP(coFocus(s, 'ani', c.con, adirScore(s) + (s.tracks.adir.shorts || 0) * 2), 24 + c.tier * 3)); }
