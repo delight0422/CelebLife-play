@@ -51,7 +51,7 @@ function tcReg(s, y) { const b = s.edu && s.edu.tc && s.edu.tc.jb; return !!(b &
 // 플레이어가 필기로 지원한 곳 ['과녁.과목' …]
 function tcApJ(s, y) { const b = s.edu && s.edu.tc && s.edu.tc.jb; return b && b.y === y ? b.L.filter(q => q.startsWith('pub.') || !tcReg(s, y)) : []; }
 // 그 과녁에 플레이어가 겨룰 기간제 한 자리가 있나 (한 학교에서 TCJ.gt년까지)
-function tcXGt(s, q, y) { const [t, k] = q.split('.'); return Object.values(s.w.S).some(sc => tcTg(sc) === t && schTKs(sc).includes(k) && !!tcHnG(s, sc, y) && tcGtYN(tcMeR(s), sc.id, y) < TCJ.gt); }
+function tcXGt(s, q, y) { const [t, k] = q.split('.'); return Object.values(s.w.S).some(sc => tcTg(sc) === t && schTKs(sc).includes(k) && tcHnOk(sc, y) /* v511 */ && !!tcHnG(s, sc, y) && tcGtYN(tcMeR(s), sc.id, y) < TCJ.gt); }
 // 1월: 1차에 붙은 곳의 수업 실연 · 면접 (점수는 2월의 고리에서)
 function tcXJan(s) {
   const y = calY(s), X = tcXOn(s, y), t = s.edu && s.edu.tc; if (!X || X.V[s.me] == null || !t || t.xj === y || s.army) return; const L = tcApJ(s, y).filter(q => tcXPass(X, s.me, q)); if (!L.length) return; t.xj = y;
@@ -76,7 +76,7 @@ function tcPubL(s, y, AP, J) {
   });
   for (const k in o) o[k].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); return o;
 }
-function tcPubOk(s, H, e, k) { return e[0] === s.me ? !H.me && H.J.includes('pub.' + k) && !(H.R['pub.' + k] || [])[3] : (!tcTaken(s, e[0]) || tcTkG(s, e[0])) && tcHqCan(s, e[0], H.y) && (!e[2] || !s.w.P[e[0]].sct /* 학교가 문을 닫았다 */ || tcMvCap(s, s.w.P[e[0]], e[2])); }
+function tcPubOk(s, H, e, k) { return e[0] === s.me ? !H.me && H.J.includes('pub.' + k) && !(H.R['pub.' + k] || [])[3] : (!tcTaken(s, e[0]) || tcTkG(s, e[0])) && tcHqCan(s, e[0], H.y); } // v511: 점수순으로만 — 사립에서 오는 정교사에게 옮기는 수의 한도 (tcMvCap)를 쓰지 않는다
 function tcPubSit(s, H, e, k, sc) { if (e[0] !== s.me) { tcHqPut(s, sc, k, e[0], e[2]); return; } H.W.push([sc.id, k, 0]); H.R['pub.' + k] = [sc.id, k, 0, 1, H.pb[k].indexOf(e) + 1, H.pb[k].length]; }
 // 희망 학교: 플레이어는 12월 창에서 적은 곳, 세계 사람은 자리가 난 공립 가운데 끌리는 세 곳
 function tcPubHp(s, id, y, L, at) { const h = id === s.me && s.edu.tc && s.edu.tc.hp; if (h && h.y === y && h.L.length) return h.L; return L.map(sc => [sc.id, at[sc.id] + U.normal(0, TCO.nz)]).sort((a, b) => b[1] - a[1]).slice(0, TCL.hp).map(e => e[0]); }
@@ -96,7 +96,7 @@ function tcPubNext(s, H, sc) { const V = tcVac(s, sc, H.y); for (const k in V) f
 // 그해 기간제 자리로 정해진 사람인지 (정교사 자리가 다시 나면 그리로 간다)
 function tcTkG(s, id) { const H = s.w.hr, to = H && s.w.S[H.X[id]]; return !!to && !!to.hq && to.hq[1].some(e => e[1] === id && e[3] === 1); }
 // 공립에 붙었지만 더 끌리는 사립이 뽑으면 그리로 간다
-function tcPuUp(s, id, sc) { const H = s.w.hr, to = H && s.w.S[H.X[id]], r = s.w.P[id]; return !!to && !!to.pu && !sc.pu && !!r && (!r.sct || tcEndC(s, r)) && schAttr(s, sc) > schAttr(s, to); }
+function tcPuUp(s, id, sc) { const H = s.w.hr, to = H && s.w.S[H.X[id]], r = s.w.P[id]; return !!to && !!to.pu && !sc.pu && !!r && schAttr(s, sc) > schAttr(s, to); } // v510: 전보 발령을 받은 사람 · v511: 공립 시험에 붙은 사립 정교사도
 function tcGone(s, id, sc) { return tcTaken(s, id) && !tcTkG(s, id) && !tcPuUp(s, id, sc); }
 
 // ── 12월의 결과 창 ──
@@ -104,16 +104,17 @@ function tcExRow(s, q, X, y) {
   const R = X.R[q] || [0, 0, 0, null], [t, k] = q.split('.'), v = X.V[s.me]; let n = 1; const AP = s.w.tap && s.w.tap.y === y ? s.w.tap.A : {}; for (const id in AP) if (X.V[id] > v && tcXE(AP[id]).some(e => e[0] === t && e[1] === k)) n++;
   return { q, t, k, n: R[0], ap: R[1], m: R[2], rk: n, ok: tcXPass(X, s.me, q), gt: v >= TCL.cut && !tcReg(s, y) && tcXGt(s, q, y) };
 }
-function tcExPS(s, y, k) { return Object.values(s.w.S).filter(sc => sc.pu && tcHnOk(sc, y) && tcHnV(s, sc, y)[k] > 0).sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1)); }
-function tcHpTable(s, L, hp, at) { // 희망 학교 표 (at 끼울 칸 [이름, 값])
-  return `<table class="hsa-t tt-t"><tr><th>학교</th><th>종류</th><th>수준</th><th>지역</th><th>명성</th>${at ? `<th>${at[0]}</th>` : ''}<th>자리</th><th>희망</th></tr>${L.map(([sc, n]) => `<tr><td><b>${U.esc(sc.n)}</b></td><td>${U.esc(SCH_TY[sc.ty].n)}</td><td>${SR_TIER[schTier(sc)]}</td><td>${U.esc(srRg(sc.rg))}</td><td>${Math.round(sc.fm)}</td>${at ? `<td>${at[1](sc)}</td>` : ''}<td>${n}명</td><td><span class="tt-sg">${Array.from({ length: Math.min(TCL.hp, L.length) }, (_, i) => `<button type="button" class="btn sm${hp[i] === sc.id ? ' on' : ''}" data-tchp="${i}" data-id="${U.esc(sc.id)}">${i + 1}희망</button>`).join('')}</span></td></tr>`).join('')}</table>`;
+function tcExPS(s, y, k) { return Object.values(s.w.S).filter(sc => sc.pu && tcHnOk(sc, y) && schTKs(sc).includes(k)) /* v510: 2월에 전보가 먼저라 어느 학교에 자리가 날지 아직 모른다 */.sort((a, b) => b.fm - a.fm || (a.id < b.id ? -1 : 1)); }
+function tcHpTable(s, L, hp, at) { // 희망 학교 표 L [[학교, 자리 (모르면 비움)] …] (at 끼울 칸 [이름, 값])
+  const nq = L.some(e => e[1] != null);
+  return `<table class="hsa-t tt-t"><tr><th>학교</th><th>종류</th><th>수준</th><th>지역</th><th>명성</th>${at ? `<th>${at[0]}</th>` : ''}${nq ? '<th>자리</th>' : ''}<th>희망</th></tr>${L.map(([sc, n]) => `<tr><td><b>${U.esc(sc.n)}</b></td><td>${U.esc(SCH_TY[sc.ty].n)}</td><td>${SR_TIER[schTier(sc)]}</td><td>${U.esc(srRg(sc.rg))}</td><td>${Math.round(sc.fm)}</td>${at ? `<td>${at[1](sc)}</td>` : ''}${nq ? `<td>${n}명</td>` : ''}<td><span class="tt-sg">${Array.from({ length: Math.min(TCL.hp, L.length) }, (_, i) => `<button type="button" class="btn sm${hp[i] === sc.id ? ' on' : ''}" data-tchp="${i}" data-id="${U.esc(sc.id)}">${i + 1}희망</button>`).join('')}</span></td></tr>`).join('')}</table>`;
 }
 function tcHpSet(hp, i, id) { const on = hp[i] === id; for (let j = 0; j < TCL.hp; j++) if (hp[j] === id) hp[j] = null; hp[i] = on ? null : id; }
 function tcExResHTML(s, d) {
   const y = d.y + 1, p = d.R.find(e => e.t === 'pub' && e.ok);
   return spK([['교과', U.esc(tcGN(d.g))], ['필기 점수', `${d.v}점`]])
     + `<table class="hsa-t tt-t"><tr><th>지원한 곳</th><th>과목</th><th>뽑는 수</th><th>지원자</th><th>1차 합격 등수</th><th>등수</th><th>1차</th></tr>${d.R.map(e => `<tr><td><b>${U.esc(tcTgN(s, e.t))}</b></td><td>${U.esc(srSkN(e.k))}</td><td>${[e.n ? `${e.n}명` : '', e.gt ? '기간제' : ''].filter(Boolean).join(' · ') || '-'}</td><td>${e.ap}명</td><td>${e.m ? `${e.m}등까지` : '-'}</td><td>${e.rk}등</td><td><b>${e.ok ? '합격' : e.gt ? `${e.n ? '불합격 · ' : ''}기간제 심사` : d.v < TCL.cut ? '과락' : '불합격'}</b></td></tr>`).join('')}</table>`
-    + (p ? `<div class="sec-h">공립 희망 학교</div>${tcHpTable(s, tcExPS(s, y, p.k).map(sc => [sc, tcHnV(s, sc, y)[p.k]]), d.hp)}` : '');
+    + (p ? `<div class="sec-h">공립 희망 학교</div>${tcHpTable(s, tcExPS(s, y, p.k).map(sc => [sc]), d.hp)}` : '');
 }
 E({
   id: 'tc_ex_res', cat: '임용', title: '임용고시 1차 결과', tag: 'career', card: 'cbp-card', keepPop: true,

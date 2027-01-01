@@ -218,7 +218,7 @@ function evDo(s, sc, e, o, d) {
 // 임기 중 해임: 남은 월급은 없다. 이사장이 다음 교장을 고른다 (그 학교 교감인 플레이어면 묻는다)
 function evOutPr(s, sc) { const r = s.w.P[sc.pr[0]], y = schYr(s); if (r) { schTEnd(s, r, y, true, 5); r.pf = y; } for (const k of ['pr', 'go', 'dlg', 'tw', 'en', 'tn', 'nx', 'bn']) delete sc[k]; SCH_LM.delete(s.w); evNextPr(s, sc); return r; }
 function evNextPr(s, sc) {
-  const L = npcSeeded(`${s.w.id}:evp:${sc.id}:${s.t}`, () => tcPrL(s, sc, schYr(s), tcPrF(s, schYr(s)))); if (L.length && L[0][0].id === s.me && sc.vp === s.me) { tcaW(s).pr = sc.id; queueEv(s, 'tc_pr_ask', 0, { sc: sc.id }, true); return null; } return tcPrFill(s, sc);
+  const L = npcSeeded(`${s.w.id}:evp:${sc.id}:${s.t}`, () => tcPrL(s, sc, schYr(s), tcPrF(s, schYr(s)))); if (L.length && L[0][0].id === s.me && (sc.vp === s.me || sc.pu /* v510 */)) { tcaW(s).pr = sc.id; queueEv(s, sc.vp === s.me ? 'tc_pr_ask' : 'tc_pr_offer', 0, { sc: sc.id }, true); return null; } return tcPrFill(s, sc);
 }
 function evPick(s, sc, no) { const K = Object.keys(SCEV).filter(k => k !== no); while (K.length) { const k = U.wpick(K, x => SCEV[x].w); K.splice(K.indexOf(k), 1); const d = SCEV[k].c(s, sc); if (d) return Object.assign(d, { e: k }); } return null; }
 // 달마다: 플레이어 교장은 여섯 달이 지난 뒤 달마다, 세계 학교는 4월 · 10월에

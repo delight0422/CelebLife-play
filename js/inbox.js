@@ -268,7 +268,7 @@ function apBookWait(s) { return s.queue.some(q => q.re && q.at <= s.t); }
 //   지원은 그 행동 그대로 (결과 · 예약 끝내기 game.js apGongUse도 구직활동에서 낸 것과 같다). 조건이 안 맞게 됐으면 이유를 보여 주고 그 줄만 막는다
 E({
   id: 'ap_gong_due', cat: '📝 지원', tag: 'career', keepPop: true,
-  title: s => `${calM(s) + 1}월 공채 예약`,
+  title: s => `${calM(s) + 1}월 지원 예약`,
   cond: s => apBookNow(s, 'gong').length > 0 && !apBookWait(s),
   text: s => `예약 ${apBookNow(s, 'gong').length}곳`,
   ch: s => apBookNow(s, 'gong').map(b => {

@@ -21,7 +21,7 @@ function tcHnOk(sc, y) { return !(sc.cls && sc.cls[0] <= y) && !(sc.op > y); }
 // 다음 3월에 빌 자리를 지금 센 것 { 과목: 수 } (정년 · 기간제가 앉은 자리 · 정원이 바뀐 자리)
 function tcCntV(s, sc, y) { const o = {}; if (!tcHnOk(sc, y)) return o; const N = tcNxt(s, sc, y); let left = N.left; for (const k in N.n) { const n = Math.min(N.n[k], left); if (n > 0) { o[k] = n; left -= n; } } return o; }
 function tcCntG(s, sc, y, V) { if (!TCJ.gt || sc.br || !tcHnOk(sc, y)) return 0; const N = tcNxt(s, sc, y), g = N.gt, out = !!g && y - g[2] + tcGtYrs(tcLive(s, sc, g[0]), sc.id) >= TCJ.gt; if (g && !out) return 0; return N.left + (out ? 1 : 0) - Object.values(V).reduce((a, n) => a + n, 0) > 0 ? 1 : 0; }
-function tcOpenSc(s, sc, y, late) { const V = tcCntV(s, sc, y); sc.hn = [y, V, tcCntG(s, sc, y, V)]; if (late) sc.hn[3] = {}, sc.hn[4] = 1; }
+function tcOpenSc(s, sc, y, late) { const V = tcCntV(s, sc, y); sc.hn = [y, V, tcCntG(s, sc, y, V)]; if (late) sc.hn[3] = {}, sc.hn[4] = 1; else if (sc.br) { const W = tcCntV(s, Object.assign({}, sc, { br: 0 }), y), x = {}; for (const k in W) if (W[k] > (V[k] || 0)) x[k] = W[k] - (V[k] || 0); if (Object.keys(x).length) sc.hn[3] = x; } } // v511: 돈이 바닥나서 줄인 자리도 적는다
 function tcHnV(s, sc, y) { const h = sc.hn; return h && h[0] === y ? h[1] : tcCntV(s, sc, y); } // 공고한 수 (공고 앞이면 지금 센 것)
 function tcHnG(s, sc, y) { const h = sc.hn; return h && h[0] === y ? h[2] : tcCntG(s, sc, y, tcCntV(s, sc, y)); }
 function tcCutN(sc, k, y) { const h = sc.hn; return h && h[0] === y && h[3] && h[3][k] || 0; } // 이사장이 줄인 자리에는 그해에 기간제도 두지 않는다
@@ -33,6 +33,16 @@ function tcOpenM(s) {
   }
 }
 function tcHnTx(sc) { const h = sc.hn; return Object.keys(h[1]).filter(k => h[1][k]).map(k => `${srSkN(k)} ${h[1][k]}명`).concat(h[2] ? ['기간제 1명'] : []).join(' · ') || '뽑지 않음'; }
+// v511: 다음 2월에 정년인 사람 (교직원 탭의 '맡은 일')
+function tcRetT(s, r) { const y = schYr(s) + 1; return !r.tp && y - r.by >= SCH.ta[1] ? `${y}년 2월 정년` : ''; }
+// v511: 학년 도중에 세상을 떠난 선생님 (rel.js personDie — 만난 사람): 기록을 끝내고, 맡던 과목 자리는 기간제가 맡는다. 3월의 정리 앞이면 그달에 (tcFillY)
+function tcDieAt(s, r) { const sc = r.sct && s.w.S[r.sct], k = r.sck, i = sc && sc.T[k] ? sc.T[k].indexOf(r.id) : -1, ls = sc && Object.values(s.w.P).find(z => z.ls && z.ls[0] === r.id), gt = sc && sc.gt && sc.gt[0] === r.id ? sc.gt : null, me = !!sc && tcOn(s) && !!s.tracks.teacher.sub && s.tracks.teacher.sub[0] === r.id; return i < 0 && !ls && !gt && !me ? null : { sc, k, i, ls, gt, me, go: tcTaken(s, r.id) }; } // ls 휴직해서 이 사람이 대신 맡던 선생님 (me 플레이어) · gt 정원 밖 기간제
+function tcDie(s, r, a) {
+  const { sc, k, i, ls, gt, me } = a, y = schYr(s); if (r.sct !== sc.id) return; SCH_LM.delete(s.w); ttMoved(s);
+  if (ls) { milSubEnd(s, ls); if (milOn(s, ls.id, ls)) milSubGo(s, ls, sc, y); } if (me) { tcSubEnd(s); tcSubGo(s); } if (gt) { delete sc.gt; tcGtOut(s, r, gt[1], gt[3], y); } if (i < 0 || !r.sct) return; // mil.js milSch와 같게
+  if (r.tp) tcTpEnd(s, r, y); else schTEnd(s, r, r.dy || y, false); sc.T[k][i] = null; tcHrOff(s, sc, r.id); tcDhOff(s, sc, r.id); tcHqOff(s, r.id);
+  if (!a.go && !(calM(s) === 2 && s.w.sm !== s.t)) npcSeeded(`${s.w.id}:tcdie:${sc.id}:${s.t}`, () => tcSeatFill(s, sc, k)); SCH_LM.delete(s.w); ttMoved(s);
+}
 // 학교 화면의 한 줄 (이사장 · 교장): 공고한 과목과 지원자 (11월부터)
 function tcHnLine(s, sc) { const h = sc.hn, A = s.w.tap, y = calM(s) < 2 ? calY(s) : calY(s) + 1; if (!h || h[0] !== y) return ''; const K = Object.keys(h[1]).filter(k => h[1][k]), ap = A && A.y === y; return `<div class="cbp-who"><span>${y}학년도 채용 공고 ${K.length || h[2] ? '' : '<b>없음</b>'}</span>${K.map(k => `<span>${U.esc(srSkN(k))} <b>${h[1][k]}명</b>${ap && !h[4] ? ` · ${sc.pu ? '공립 전체 ' : ''}지원 ${A.N[tcTg(sc) + '.' + k] || 0}명` : ''}</span>`).join('')}${h[2] ? '<span>기간제 <b>1명</b></span>' : ''}</div>`; }
 
@@ -47,7 +57,7 @@ E({
   cond: (s, d) => { const sc = s.w.S[d.sc]; return !!sc && !!sc.hn && sc.hn[0] === d.y && calY(s) === d.y - 1 && calM(s) >= 8 && calM(s) < 10 && (schOwMe(s, sc) ? !soAway(s) : schPrMine(s, sc) && tcPrMe(s) && !soAway(s)); },
   init(s, d) { const sc = s.w.S[d.sc]; tcOpenSc(s, sc, d.y); /* 앞 창에서 정한 입학 요강대로 */ d.V = Object.assign({}, sc.hn[1]); d.N = Object.assign({}, sc.hn[1]); if (!Object.keys(d.V).length) d.skip = true; },
   text: () => '', html: (s, d) => tcOpenHTML(s, d), form: () => [], submitT: (s, d) => schOwMe(s, s.w.S[d.sc]) ? '공고한다' : '이사장에게 올린다', sim: () => ({}),
-  submit(s, d) { const sc = s.w.S[d.sc], x = {}; for (const k in d.V) if (d.N[k] < d.V[k]) x[k] = d.V[k] - d.N[k]; sc.hn[1] = {}; for (const k in d.N) if (d.N[k]) sc.hn[1][k] = d.N[k]; if (Object.keys(x).length) sc.hn[3] = x; TC_AP = null; return { log: `${sc.n} — ${d.y}학년도 채용 공고: ${tcHnTx(sc)}.` }; },
+  submit(s, d) { const sc = s.w.S[d.sc], x = Object.assign({}, sc.hn[3]); for (const k in d.V) if (d.N[k] < d.V[k]) x[k] = (x[k] || 0) + d.V[k] - d.N[k]; sc.hn[1] = {}; for (const k in d.N) if (d.N[k]) sc.hn[1][k] = d.N[k]; if (Object.keys(x).length) sc.hn[3] = x; TC_AP = null; return { log: `${sc.n} — ${d.y}학년도 채용 공고: ${tcHnTx(sc)}.` }; },
 });
 document.addEventListener('click', e => { const t = e.target && e.target.closest ? e.target.closest('[data-tcopen]') : null, ev = t && S && S.pending; if (!ev || ev.id !== 'tc_open' || t.disabled) return; const k = t.dataset.tcopen; ev.d.N[k] = U.clamp((ev.d.N[k] || 0) + +t.dataset.v, 0, ev.d.V[k] || 0); const el = $('#mcard .m-html'); if (el) { const y = el.scrollTop; el.innerHTML = tcOpenHTML(S, ev.d); deIc(el); el.scrollTop = y; } });
 
@@ -66,9 +76,9 @@ function tcThK(s, r) { return (r.th || []).filter(e => e.length >= 5 && e[5] !==
 // 실력이 좋은 사람부터 차례로, 가고 싶은 정도 (학교의 매력 + 그 사람의 마음)에서 붐비는 정도를 뺀 값이 큰 두 곳
 function tcApplyMk(s, y) {
   const T = {}, A = {}, N = {}, B = {};
-  for (const sc of Object.values(s.w.S)) { if (sc.hn && sc.hn[0] === y && sc.hn[4]) continue; const V = tcHnV(s, sc, y), a = schAttr(s, sc); for (const k in V) { if (!V[k]) continue; if (sc.pu) { let e = B[k]; if (!e) (T[k] = T[k] || []).push(e = B[k] = ['pub', 0, 0, null, []]); e[4].push(sc); e[2] = (e[2] * e[1] + a * V[k]) / (e[1] + V[k]); e[1] += V[k]; } else (T[k] = T[k] || []).push([sc.id, V[k], a, sc]); } }
+  for (const sc of Object.values(s.w.S)) { if (!tcHnOk(sc, y) /* v511: 공고한 뒤에 닫기로 한 학교 */ || sc.hn && sc.hn[0] === y && sc.hn[4]) continue; const V = tcHnV(s, sc, y), a = schAttr(s, sc); for (const k in V) { if (!V[k]) continue; if (sc.pu) { let e = B[k]; if (!e) (T[k] = T[k] || []).push(e = B[k] = ['pub', 0, 0, null, []]); e[4].push(sc); e[2] = (e[2] * e[1] + a * V[k]) / (e[1] + V[k]); e[1] += V[k]; } else (T[k] = T[k] || []).push([sc.id, V[k], a, sc]); } }
   //   기간제만 뽑는 과목 (정교사 자리보다 TCO.gt만큼 덜 끌린다 · 한 학교에 한 자리라 과목마다 1 / 과목 수)
-  const GB = {}; for (const sc of Object.values(s.w.S)) { if (sc.hn && sc.hn[0] === y && sc.hn[4] || !tcHnG(s, sc, y)) continue; const V = tcHnV(s, sc, y), a = schAttr(s, sc) - TCO.gt, K = schTKs(sc), c = 1 / K.length; for (const k of K) { if (V[k] || sc.pu && B[k]) continue; if (sc.pu) { let e = GB[k]; if (!e) (T[k] = T[k] || []).push(e = GB[k] = ['pub', 0, 0, null, [], 1]); e[4].push(sc); e[2] = (e[2] * e[1] + a * c) / (e[1] + c); e[1] += c; } else (T[k] = T[k] || []).push([sc.id, c, a, sc, null, 1]); } }
+  const GB = {}; for (const sc of Object.values(s.w.S)) { if (!tcHnOk(sc, y) || sc.hn && sc.hn[0] === y && sc.hn[4] || !tcHnG(s, sc, y)) continue; const V = tcHnV(s, sc, y), a = schAttr(s, sc) - TCO.gt, K = schTKs(sc), c = 1 / K.length; for (const k of K) { if (V[k] || sc.pu && B[k]) continue; if (sc.pu) { let e = GB[k]; if (!e) (T[k] = T[k] || []).push(e = GB[k] = ['pub', 0, 0, null, [], 1]); e[4].push(sc); e[2] = (e[2] * e[1] + a * c) / (e[1] + c); e[1] += c; } else (T[k] = T[k] || []).push([sc.id, c, a, sc, null, 1]); } }
   npcSeeded(`${s.w.id}:tap:${y}`, () => {
     for (const [r, K, , g] of tcApPool(s, y)) {
       const O = [], z = {}; for (const k of K) for (const t of T[k] || []) { if (t[5] && (g || t[3] && tcGtYN(r, t[0], y) >= TCJ.gt)) continue; if (g && g !== 3 /* 문 닫는 학교 */ && !(t[3] ? tcMvOk(s, r, t[3], g) : !(s.w.S[r.sct] || {}).pu && t[4].some(x => tcMvOk(s, r, x, g)))) continue; /* 정교사: 더 나은 사립 (평가로) · 사립에서 공립 (시험으로). 공립끼리는 전보로 */ if (z[t[0]] == null) z[t[0]] = U.normal(0, TCO.nz); const v = t[2] + z[t[0]] - TCO.cr * (N[t[0] + '.' + k] || 0) / t[1]; O.push([v, t[0], k]); }

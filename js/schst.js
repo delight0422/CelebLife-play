@@ -94,7 +94,7 @@ function tcInvite(s, sc, k, y, no) { // 2월의 고리 안에서만 (tcpick.js �
   if (schOwMe(s, sc)) return soInvite(s, sc, k, y, no); // v436: 플레이어 이사장이 권한 선생님 (schow.js)
   if (schPrMine(s, sc) && sc.owI && sc.owI[k]) { const b = soInvite(s, sc, k, y, no); if (b) return b; } // v439: 플레이어 교장이 권한 아는 사람 (tckn.js)
   const td = schOwTd(s, sc); if (!td || sc.br || !TCA.mv[4] || Hr.iv.includes(sc.id) || !U.chance(SCH_IV[td] || 0)) return null; Hr.iv.push(sc.id); const P = SCH_IV.ok, my = tcOn(s) ? tcMySc(s) : null; let b = null;
-  for (const f of Object.values(s.w.S)) { if (f === sc || f === my && schPrMine(s, f) || (Hr.lv[f.id] || 0) >= SCH_MV.n[2]) continue; const H = new Set(Object.values(f.dh || {}).map(e => e[0])); for (const i of f.T[k] || []) { const r = i && i !== s.me && tcLive(s, f, i); if (!r || r.tp || no.has(i) || H.has(i) || tcTaken(s, i) || milOn(s, i, r) /* v505: 휴직 중이면 3월에 못 온다 */ || y - r.scy < TCA.mv[1] || y - r.by > SCH.th) continue; const v = tcHSc(s, r, k) + schOwPt(s, sc, r, 0, 0, k); if (!b || v > b[4]) b = [r, tcHSc(s, r, k), k, null, v, f]; } }
+  for (const f of Object.values(s.w.S)) { if (f === sc || f === my && schPrMine(s, f) || (Hr.lv[f.id] || 0) >= SCH_MV.n[2]) continue; for (const i of f.T[k] || []) { const r = i && i !== s.me && tcLive(s, f, i); if (!r || r.tp || no.has(i) || tcTaken(s, i) && !tcRotOn(s, i) || milOn(s, i, r) /* v505: 휴직 중이면 3월에 못 온다 */ || y - r.scy < TCA.mv[1] || y - r.by > SCH.th) continue; const v = tcHSc(s, r, k) + schOwPt(s, sc, r, 0, 0, k); if (!b || v > b[4]) b = [r, tcHSc(s, r, k), k, null, v, f]; } }
   if (!b || !U.chance(U.clamp(P[0] + P[1] * (schAttr(s, sc) - schAttr(s, b[5])) + P[2] * (60 - tcMood(s, b[5], b[0])), P[3], P[4]))) return null; b[3] = [b[0], b[1], k]; b[1] += U.normal(0, TCL.pk[2]); b.iv = 1; return b;
 }
 
@@ -126,7 +126,7 @@ E({
     const sc = tcMySc(s), o = []; if (!sc || !tcHr(s)) return { log: '' }; const O = tcOwN(s, sc), td = schOwTd(s, sc);
     npcSeeded(`${s.w.id}:thd:${sc.id}:${d.y}`, () => {
       for (const x of d.X) {
-        if (!(tcVac(s, sc, d.y)[x.k] > 0)) continue; const b = x.k === 'study' ? tcSgB(s, sc) : null, L = x.L.filter(e => { const r = s.w.P[e[0]]; return r && !tcGone(s, r.id, sc) && (!r.sct || tcEndC(s, r) || tcMvCap(s, r, e[2])); }).map(e => s.w.P[e[0]]).map(r => [r, tcHSc(s, r, x.k) + (b ? b(tcCG(r, x.k)) : 0) + U.normal(0, TCL.pk[2]), x.k]); if (!L.length) continue;
+        if (!(tcVac(s, sc, d.y)[x.k] > 0)) continue; const b = x.k === 'study' ? tcSgB(s, sc) : null, L = x.L.filter(e => { const r = s.w.P[e[0]]; return r && (!tcGone(s, r.id, sc) || e[1] === 'v' && tcRotOn(s, r.id)) && (!r.sct || tcEndC(s, r) || tcMvCt(s, r, e[2])); }).map(e => s.w.P[e[0]]).map(r => [r, tcHSc(s, r, x.k) + (b ? b(tcCG(r, x.k)) : 0) + U.normal(0, TCL.pk[2]), x.k]); if (!L.length) continue;
         const rec = x.v && L.some(e => e[0].id === x.v) ? x.v : null, w = tcRec(s, sc, L, rec ? { rec, h: 1 } : { own: 1, h: 1 })[0][0], nm = `${srSkN(x.k)} 선생님`; tcHqPut(s, sc, x.k, w.id, (x.L.find(e => e[0] === w.id) || [])[2]);
         o.push(!rec ? `${josa(O, '이가')} ${josa(nm, '으로')} ${josa(srNm(w), '을를')} 뽑았다.` : w.id === rec ? `${josa(O, '이가')} 추천을 받아들여 ${josa(nm, '으로')} ${josa(srNm(w), '을를')} 뽑았다.` : `${josa(O, '이가')} 추천한 ${srNm(s.w.P[rec])} 대신 ${josa(srNm(w), '을를')} ${josa(nm, '으로')} 뽑았다. ${TC_HWY[td] || ''}.`);
       }

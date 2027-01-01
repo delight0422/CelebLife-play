@@ -120,7 +120,7 @@ function milSch(s, r) {
   const sc = s.w.S && s.w.S[r.sct], y = schYr(s), k = r.sck; if (!sc) return;
   const o = Object.values(s.w.P).find(z => z.ls && z.ls[0] === r.id); if (o) { milSubEnd(s, o); if (milOn(s, o.id, o)) milSubGo(s, o, sc, y); if (!r.sct) return; } // 다른 선생님을 대신 맡고 있었으면 그 계약이 끝나고, 남은 달은 다른 사람이
   if (sc.gt && sc.gt[0] === r.id) { const g = sc.gt; delete sc.gt; tcGtOut(s, r, g[1], g[3], y); SCH_LM.delete(s.w); return; }
-  if (r.tp) { const A = sc.T[k] || [], i = A.indexOf(r.id); tcTpEnd(s, r, y); if (i >= 0) A[i] = null; npcSeeded(`${s.w.id}:mltp:${r.id}:${milNow(s)}`, () => tcSeatFill(s, sc, k)); SCH_LM.delete(s.w); return; } // v507: 공고 뒤에 빈 자리를 맡던 기간제
+  if (r.tp) { const A = sc.T[k] || [], i = A.indexOf(r.id); tcTpEnd(s, r, y); if (i >= 0) A[i] = null; if (calM(s) !== 2) /* v511: 3월이면 이달 학교 정리가 채운다 */ npcSeeded(`${s.w.id}:mltp:${r.id}:${milNow(s)}`, () => tcSeatFill(s, sc, k)); SCH_LM.delete(s.w); return; } // v507: 공고 뒤에 빈 자리를 맡던 기간제
   if (sc.pr && sc.pr[0] === r.id || sc.vp === r.id) return; /* 교장 · 교감은 돌아올 과목 자리가 없어서 자리를 지킨다 */ tcDhOff(s, sc, r.id);
   milSubGo(s, r, sc, y);
 }

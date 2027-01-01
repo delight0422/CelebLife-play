@@ -890,7 +890,7 @@ E({
   cond: (s) => parentsAlive(s).length > 0,
   init(s, d) { if (!d.id || !s.people[d.id] || !s.people[d.id].alive) { const a = parentsAlive(s); if (!a.length) { d.skip = true; return; } d.id = U.pick(a).id; } },
   text: (s, d) => { const p = s.people[d.id]; return `${josa(p.rel, '이가')} 돌아가셨다. 향년 ${pAge(s, p)}세.`; },
-  ch: (s, d) => [{ t: '…', f: s => { const p = s.people[d.id]; const a = pAge(s, p); p.alive = false; p.dy = calY(s); if (typeof wDie1 === 'function') wDie1(s, p, calY(s)); wPosEnd(s, p); shDeadChk(s); /* v493: 회장 자리와 주식도 그 자리에서 (rel.js · game.js와 같게) */ milestone(s, `${age(s)}세에 ${josa(p.rel, '을를')} 떠나보냈다.`); return `${josa(p.rel, '이가')} 돌아가셨다. 향년 ${a}세. ${josa(p.rel, '을를')} 떠나보냈다.` + fx(s, { stress: 10 }); } }],
+  ch: (s, d) => [{ t: '…', f: s => { const p = s.people[d.id]; const a = pAge(s, p); p.alive = false; p.dy = calY(s); const r = wOn(s) && s.w.P[p.id], at = r ? tcDieAt(s, r) : null; /* v511: 학교에서 일하던 부모님 (rel.js personDie와 같게) */ if (typeof wDie1 === 'function') wDie1(s, p, calY(s)); wPosEnd(s, p); if (at) tcDie(s, r, at); shDeadChk(s); /* v493: 회장 자리와 주식도 그 자리에서 (rel.js · game.js와 같게) */ milestone(s, `${age(s)}세에 ${josa(p.rel, '을를')} 떠나보냈다.`); return `${josa(p.rel, '이가')} 돌아가셨다. 향년 ${a}세. ${josa(p.rel, '을를')} 떠나보냈다.` + fx(s, { stress: 10 }); } }],
 });
 
 // ════════ 몸과 마음 ════════

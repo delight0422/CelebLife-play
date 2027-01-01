@@ -4,7 +4,7 @@
 //   학생은 세계의 실제 학생이고 그 형편이 정말일 때만 사건이 난다. 조언과 자기 사정을 함께 보고 스스로 정한다. 세계 선생님도 같은 표 (TCEV) · 같은 셈으로 창 없이 (tcWorldEv)
 // 학생 기록 (풀 s.tp.L의 r — 풀을 떠나면 남지 않는다): r.tc { w 느는 빠르기 [[퍼센트, 시작 달, 끝나는 달, 까닭]…], c 졸업 진로 0 상담만 · 1 업계 · 2 대학 · 3 취업, j 1 장학금 추천, k 대회 지도 [대회 차례, 점수 × 10, 해] }
 //   달은 해 × 12 + 달 (tcCal). 까닭: 슬럼프 1 시험 · 2 대회 · 3 오디션 · 4 다툼 (없으면 선생님의 도움 · 시험이 부쩍 오른 때)
-// 플레이어 s.tracks.teacher: ev 다음 사건 달 (s.t) · el 지난 종류 둘 · es 지난 학생 넷 (다툰 둘은 모두) · rel { 학생: 사건으로 쌓은 관계 } · al { 졸업한 제자: 관계 } · hr 지금 담임 반 '입학한 해.반' · hn 담임을 사양한 학년도 · ck 대회 지도한 학생 [번호, 대회, 해] · sj 장학금을 추천한 학생들
+// 플레이어 s.tracks.teacher: ev 다음 사건 달 (s.t) · el 지난 종류 둘 · es 지난 학생 넷 (다툰 둘은 모두) · rel { 학생: 사건으로 쌓은 관계 } · al { 졸업한 제자: 관계 } · hr 지금 담임 반 '학년도.입학한 해.반' · hm 담임을 처음 맡았다 · hn 담임을 사양한 학년도 · ck 대회 지도한 학생 [번호, 대회, 해] · sj 장학금을 추천한 학생들
 // 차례 (school.js schMonth 끝): 플레이어의 사건 (tcMeEv) → 세계 선생님 (tcWorldEv). 한 학생은 한 달에 사건 하나만. 난수는 npcSeeded
 // TCE: on 세계 선생님의 사건 (0이면 없음 — 재기) · hr 담임 수당 · gap 플레이어의 사건 사이 [과목만, 담임] · wp 세계 선생님의 한 달 확률 · rel 바탕 관계 [1학년, 한 학년마다, 담임]
 //   p 받아들일 가능성 [바탕, 가르치는 실력, 그 휘는 정도, 관계, 그 휘는 정도, 아래, 위] · sl 슬럼프 { ch 까닭마다 가능성, d 시험 백분위 차이 (천분율), m 빠르기, up 오른 때, n 달 수, tr 성격마다 }
@@ -393,7 +393,7 @@ function tcEvX(s, d) {
 E({
   id: 'tc_ev', cat: '학교', tag: 'career', keepPop: true, bg: (s, d) => d.e === 'cnt' ? 'auditorium' : 'counsel', cond: (s, d) => !!tcEvX(s, d),
   title: (s, d) => { const x = tcEvX(s, d), t = TCEV[d.e].t; return typeof t === 'function' ? (x ? t(s, x.r, x.d) : '대회 지도') : t; },
-  text: (s, d) => { const x = tcEvX(s, d); if (!x) return ''; const q = TC_SAY[d.e] && (TC_SAY[d.e][x.r.tr] || TC_SAY[d.e].kind); return TCEV[d.e].x(s, x.r, x.d, x.r.n) + (q ? `\n\n"${q.replace('{분야}', x.d.sk ? tcFn(x.d.k, x.d.sk) : '')}"` : ''); },
+  text: (s, d) => { const x = tcEvX(s, d); if (!x) return ''; const q = (d.e !== 'slm' || x.d.y === 3 /* 오디션에서 떨어졌을 때의 말 */) && TC_SAY[d.e] && (TC_SAY[d.e][x.r.tr] || TC_SAY[d.e].kind); return TCEV[d.e].x(s, x.r, x.d, x.r.n) + (q ? `\n\n"${q.replace('{분야}', x.d.sk ? tcFn(x.d.k, x.d.sk) : '')}"` : ''); },
   ch: (s, d) => {
     const x = tcEvX(s, d); if (!x) return [{ t: '확인', f: () => '' }]; const rel = tcRel(s, x.r, x.hr, true);
     return tcEvO(s, x).map(o => {
@@ -406,9 +406,10 @@ E({
 
 // ── 담임 ──
 // 3월에 새로 맡을 수 있는지 (정교사 · 교직 TC.y[0]년 · 그해 사양하지 않음)
-function tcHrCan(s, y) { const t = s.tracks.teacher; return tcOn(s) && !s.army && !t.gt && t.hn !== y && !tcUpMe(s) && !tcGoing(s, y) && !(s.w.tca && s.w.tca.vp) && tcYrs(s, tcMeR(s)) >= TC.y[0]; }
-// 새로 맡았으면 창 (tcHomes 뒤 — school.js schMonth)
-function tcHrAsk(s) { const t = s.tracks && s.tracks.teacher; if (!t || !tcOn(s)) return; const m = tcHrMy(s), k = m ? `${m.e}.${m.i}` : null; if (!m) { delete t.hr; return; } if (t.hr === k) return; t.hr = k; queueEv(s, 'tc_hr_ask', 0, { k }, true); }
+function tcHrCan(s, y) { const t = s.tracks.teacher; return tcOn(s) && !s.army && !t.gt && t.hn !== y && !tcUpMe(s) && !tcGoing(s, y) && tcYrs(s, tcMeR(s)) >= TC.y[0]; }
+// 올해 담임이면 창 (tcHomes 뒤 — school.js schMonth). v509: 해마다 묻는다 (re 지난해에 이어 같은 반)
+function tcHrKey(s) { const m = tcHrMy(s); return m ? `${schYr(s)}.${m.e}.${m.i}` : ''; }
+function tcHrAsk(s) { const t = s.tracks && s.tracks.teacher; if (!t || !tcOn(s)) return; const k = tcHrKey(s), p = (t.hr || '').split('.'); if (!k) { delete t.hr; return; } if (t.hr === k) return; t.hr = k; queueEv(s, 'tc_hr_ask', 0, { k, re: p.length === 3 && +p[0] === schYr(s) - 1 && k.endsWith(`.${p[1]}.${p[2]}`) ? 1 : 0 }, true); }
 // 지금 1~3학년 담임 자리를 다른 선생님에게 (사양 · 입대 · 학교를 떠남). 졸업한 반의 기록은 남는다
 function tcHrOut(s) {
   const r = tcMeR(s), sc = r && r.sct ? s.w.S[r.sct] : null; delete s.tracks.teacher.hr; if (sc) tcHrOff(s, sc, s.me);
@@ -416,15 +417,15 @@ function tcHrOut(s) {
 // 그 사람의 담임 반을 다른 선생님에게 (v413: 학년 도중에 교감이 된 세계 선생님도 — tcadm.js)
 function tcHrOff(s, sc, x0) {
   const y = schYr(s), H = sc.hr; if (!H) return; SCH_LM.delete(s.w);
-  npcSeeded(`${s.w.id}:tch:${s.t}:${x0 === s.me ? 'me' : x0}`, () => { for (let e = y - 2; e <= y; e++) (H[e] || []).forEach((id, i) => { if (id !== x0) return; const on = {}, T = tcTL(s, sc); for (let q = y - 2; q <= y; q++) for (const x of H[q] || []) if (x) on[x] = (on[x] || 0) + 1; const z = tcHrPick(s, sc, T, null, on, new Set(Object.values(sc.dh || {}).map(v => v[0]))); H[e][i] = z ? z.id : null; }); });
+  npcSeeded(`${s.w.id}:tch:${s.t}:${x0 === s.me ? 'me' : x0}`, () => { for (let e = y - 2 + (calM(s) === 1 && s.w.gy === calY(s) ? 1 : 0) /* v511: 이달에 졸업한 반의 담임은 그대로 남는다 */; e <= y; e++) (H[e] || []).forEach((id, i) => { if (id !== x0) return; const on = {}, T = tcTL(s, sc); for (let q = y - 2; q <= y; q++) for (const x of H[q] || []) if (x) on[x] = (on[x] || 0) + 1; const z = tcHrPick(s, sc, T, null, on, new Set(Object.values(sc.dh || {}).map(v => v[0]))); H[e][i] = z ? z.id : null; }); });
 }
 function tcPayM(s) { return tcPay(s, tcMeR(s).sck) + tcAddL(s).reduce((n, e) => n + e[1], 0); } // v413: 담임 · 학과장 · 교감 수당
 function tcHrTx(m) { return `${m.g}학년 ${m.c}반`; }
 E({
-  id: 'tc_hr_ask', cat: '학교', title: '담임 제안', tag: 'career', keepPop: true, cond: (s, d) => { const m = tcOn(s) && tcHrMy(s); return !!m && `${m.e}.${m.i}` === d.k; },
-  text: (s, d) => { const m = tcHrMy(s), L = tcHrStu(s), p = m.sc.pr && tcLive(s, m.sc, m.sc.pr[0]), D = L.length ? SCH_D[L[0][0].hs[1]].d.n : ''; return `${p ? `${srNm(p)} 교장이` : '학교에서'} ${tcHrTx(m)} 담임을 맡아 달라고 했다. ${D ? `${D} ` : ''}학생 ${L.length}명이고, 졸업할 때까지 ${4 - m.g}년을 맡는다.`; },
+  id: 'tc_hr_ask', cat: '학교', title: '담임 제안', tag: 'career', keepPop: true, cond: (s, d) => tcOn(s) && !!d.k && tcHrKey(s) === d.k,
+  text: (s, d) => { const m = tcHrMy(s), L = tcHrStu(s), p = m.sc.pr && tcLive(s, m.sc, m.sc.pr[0]), D = L.length ? SCH_D[L[0][0].hs[1]].d.n : ''; return `${p ? `${srNm(p)} 교장이` : '학교에서'} 올해 ${tcHrTx(m)} 담임을 ${d.re ? '이어서 ' : ''}맡아 달라고 했다. ${D ? `${D} ` : ''}학생 ${L.length}명이다.`; },
   ch: s => [
-    { t: '맡는다', h: `담임 수당 월 ${fmtWon(TCE.hr)}`, f: s => { const m = tcHrMy(s); if (!m) return ''; milestone(s, `${age(s)}세에 ${m.sc.n} ${tcHrTx(m)} 담임이 되었다.`); return `${m.sc.n} ${tcHrTx(m)} 담임을 맡았다. 학생 ${tcHrStu(s).length}명.`; } },
+    { t: '맡는다', h: `담임 수당 월 ${fmtWon(TCE.hr)}`, f: s => { const m = tcHrMy(s); if (!m) return ''; const t = s.tracks.teacher; if (!t.hm) { t.hm = 1; milestone(s, `${age(s)}세에 ${m.sc.n} ${tcHrTx(m)} 담임이 되었다.`); } return `${m.sc.n} ${tcHrTx(m)} 담임을 맡았다. 학생 ${tcHrStu(s).length}명.`; } },
     { t: '이번엔 사양한다', no: 1, f: s => { const m = tcHrMy(s); s.tracks.teacher.hn = schYr(s); tcHrOut(s); return m ? `${tcHrTx(m)} 담임은 다른 선생님이 맡기로 했다.` : ''; } },
   ],
 });

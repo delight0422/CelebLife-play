@@ -162,8 +162,8 @@ function personDie(s, x, q) {
   for (const k of ['sibLoan', 'friendLoan']) if (s[k] && s[k].from === x.id) s[k].name = `${x.name}의 가족`; // 빌린 돈은 그 가족에게 이어서 갚는다 (life.js sibLoanMonth)
   x.alive = false; x.dy = y; delete x.dm;
   if (r) {
-    //   학교에서 일하던 사람은 세계의 선생님과 같게 그 학교가 3월에 자리를 채운다 (school.js)
-    wDie1(s, x, y); if (r.ps) wPosEnd(s, x);
+    //   학교에서 일하던 사람의 과목 자리는 다음 2월까지 기간제가 맡는다 (v511 — tcopen.js tcDie)
+    const at = tcDieAt(s, r); wDie1(s, x, y); if (r.ps) wPosEnd(s, x); if (at) tcDie(s, r, at);
   }
   // 플레이어의 그룹 · 밴드
   const it = T.idol, g = it && it.st === 'active' && it.g;

@@ -44,7 +44,7 @@ function npSch(s, sc, L, w, a, H, G) {
   return q;
 }
 // 이사장이 교장을 임명할 때 (teacher.js tcPosts · tcadm.js tcPrFill): L 후보 (점수 차례) → 뽑힌 한 줄. 플레이어가 맨 앞이면 그대로 (자리를 비워 두고 묻는다)
-function npPr(s, sc, L) { let w = L[0]; if (w[0].id === s.me) return w; w = npPush(s, sc, L, 0) || w; npSch(s, sc, L, w, null, 0); return w; }
+function npPr(s, sc, L) { let w = L[0]; if (w[0].id === s.me) return w; w = npPush(s, sc, L, 0) || w; if (!sc.pu) /* v511: 공립은 교육청이 점수순으로 발령한다 */ npSch(s, sc, L, w, null, 0); return w; }
 function npNow(sc) { return sc.np || 0; }
 
 // ── 회사 (플레이어가 대표) ──

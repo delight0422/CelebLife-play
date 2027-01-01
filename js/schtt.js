@@ -85,14 +85,25 @@ function ttYear(s) {
 // 모자란 선생님 자리를 처음 세계처럼 채운다 (새 세계는 교장이 정해진 뒤 · 하던 저장은 불러올 때 한 번)
 function ttFill(s) { const y = schYr(s); for (const sc of Object.values(s.w.S)) for (const k of schTKs(sc)) { const n = schTN(sc, k), A = sc.T[k] = sc.T[k] || []; while (A.length < n) A.push(schTHire(s, sc, k, y, null, true).id); } SCH_LM.delete(s.w); }
 // 학과장이 바뀌면 전 학과장의 시간표는 없어진다. 세계의 새 학과장은 셋에 하나쯤 대회 준비를, 넷에 하나쯤 가장 큰 전공 과목을 늘린다 (같은 선생님이 가르치는 과목끼리만 옮겨 업무량은 그대로)
+//   v509: 플레이어가 정하는 학교는 지운 시간표를 창에 답할 때까지 둔다 (sc.to — 지난해 학과장을 다시 앉히면 되살린다)
 function ttHeads(s) {
   for (const sc of Object.values(s.w.S)) {
+    delete sc.to; const keep = schPrMine(s, sc) || schOwMe(s, sc) || !!s.w.tca && s.w.tca.pr === sc.id;
     const my = !!sc.pr && sc.pr[0] === s.me && !(sc.dlg && sc.dlg[0] && tcLive(s, sc, sc.vp)); delete sc.tw; // v427: 플레이어 교장이 교감에게 맡기지 않았으면 안은 쌓아 두고 (수업 탭)
-    for (const d in sc.tt || {}) if (sc.tt[d][3] !== 'pr' && (!sc.dh || !sc.dh[d] || sc.tt[d][3] !== sc.dh[d][0])) delete sc.tt[d];
+    for (const d in sc.tt || {}) if (sc.tt[d][3] !== 'pr' && (!sc.dh || !sc.dh[d] || sc.tt[d][3] !== sc.dh[d][0])) { if (keep) (sc.to = sc.to || {})[d] = sc.tt[d]; delete sc.tt[d]; }
     for (const d in sc.dh || {}) { const id = sc.dh[d][0]; if (id === s.me || sc.tt && sc.tt[d]) continue; const H = ttWish(sc, SCH_D[d].d, hashN(`${s.w.id}:dh:${sc.id}:${d}:${id}`) % 100); if (H) { if (my) (sc.tw = sc.tw || {})[d] = H; else (sc.tt = sc.tt || {})[d] = H.concat(id); } }
     if (sc.tt && !Object.keys(sc.tt).length) delete sc.tt;
   }
   SCH_LM.delete(s.w);
+}
+// 3월의 창 (tc_pr_rec · so_up)에서 학과장이 바뀐 학과 (D0 창 앞의 학과장들): 임시로 앉았던 사람의 시간표를 거두고 새 학과장의 것으로
+function ttHeadsSc(s, sc, D0) {
+  const my = !!sc.pr && sc.pr[0] === s.me && !(sc.dlg && sc.dlg[0] && tcLive(s, sc, sc.vp));
+  for (const d in D0) {
+    const id = sc.dh && sc.dh[d] ? sc.dh[d][0] : null; if (id === D0[d]) continue; if (sc.tw) delete sc.tw[d]; if (sc.tt && sc.tt[d] && sc.tt[d][3] !== 'pr') delete sc.tt[d]; if (!id || id === s.me || sc.tt && sc.tt[d]) continue;
+    const o = sc.to && sc.to[d], H = o && o[3] === id ? null : ttWish(sc, SCH_D[d].d, hashN(`${s.w.id}:dh:${sc.id}:${d}:${id}`) % 100); if (o && o[3] === id) (sc.tt = sc.tt || {})[d] = o; else if (H) { if (my) (sc.tw = sc.tw || {})[d] = H; else (sc.tt = sc.tt || {})[d] = H.concat(id); }
+  }
+  delete sc.to; if (sc.tt && !Object.keys(sc.tt).length) delete sc.tt; if (sc.tw && !Object.keys(sc.tw).length) delete sc.tw; SCH_LM.delete(s.w);
 }
 function ttWish(sc, d, v) {
   if (v < 42) return null; const L = ttSb(d), z = L.length - 1, ct = v < 75;
