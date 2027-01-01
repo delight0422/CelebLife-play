@@ -112,14 +112,14 @@ function snMeAl(s, sc) {
   if (!tcOn(s) || s.army || tcMeR(s).sct !== sc.id) return; tcAlKeep(s); const M = s.tracks.teacher.am || {};
   for (const id in M) { const r = tcAlP(s, id); if (r && r.hs && r.hs[0] === sc.id && !tcAlGrad(s, r)) M[id].s = sc.id; }
 }
-// 선생님 · 교감 · 교장의 일이 끝난다 (곧바로 그해 채용의 후보가 된다 — teacher.js tcPassL · tcPrF)
+// 선생님 · 교감 · 교장의 일이 끝난다 (곧바로 그해 채용의 후보가 된다 — tcopen.js tcApPool · teacher.js tcPrF)
 function snStaff(s, sc, y, vd) { // vd 설립 취소 (폐교가 아니다)
   let n = 0; const m = tcOn(s) && tcMeR(s).sct === sc.id ? tcMeR(s) : null;
   if (m) { const pr = schPrMine(s, sc), yr = y - m.scy, p = tcPosN(s); if (pr) m.xcl = y; const H = JSON.stringify(sc.hr || null); tcMeEnd(s, '학교가 문을 닫음'); if (sc.hr) sc.hr = JSON.parse(H); /* 반을 맡은 기록은 그대로 */ m.th[m.th.length - 1][1] = y; /* 2월까지 다 가르친 해 (세계 선생님과 같게) */ if (!s.army) queueEv(s, 'tc_shut', 0, { n: sc.n, p, yr }, true); else addLog(s, `🏫 ${josa(sc.n, '이가')} 문을 닫아 ${p} 일이 끝났다.`, 'career'); }
   const g = sc.gt && sc.gt[0], pr = sc.pr && sc.pr[0], I = new Set([pr, sc.vp, g].concat(Object.values(sc.T || {}).flat()).filter(i => i && i !== s.me));
   for (const id of I) {
     const r = s.w.P[id]; if (!r || r.sct !== sc.id) continue; n++; const role = id === pr ? 5 : id === sc.vp ? 4 : id === g ? 1 : 0, off = r.st === 2 || !tcPp(s, id); /* v439 */
-    if (role === 1 && !off) { tcGtOut(s, r, sc.gt[1], sc.gt[3], y); continue; } schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, !off, role); if (role === 5 && !vd) r.xcl = y;
+    if (role === 1 && !off) { tcGtOut(s, r, sc.gt[1], sc.gt[3], y); continue; } if (r.tp && !off) { tcTpEnd(s, r, y); continue; } /* v507 */ schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y, !off, role); if (role === 5 && !vd) r.xcl = y;
   }
   return n;
 }

@@ -59,7 +59,7 @@ function schLfEnsure(s) { if (!schOn(s) || !s.w.sf || !s.w.tcv) return; for (con
 // ── 방학 연수 (1월 · 8월) ──
 function schSmN(sc) { return SM.n[schLfB(sc).tr]; }
 // 갈 수 있는 사람: 그 학교에서 가르치는 사람과 교감 (기간제 · 플레이어 교장은 빼고)
-function schSmL(s, sc) { const o = tcAT(s, sc).filter(([i]) => !(sc.gt && sc.gt[0] === i)), v = tcLive(s, sc, sc.vp); if (v && !o.some(e => e[0] === sc.vp)) o.push([sc.vp, v]); return o; }
+function schSmL(s, sc) { const o = tcAT(s, sc).filter(([i, x]) => !x.tp && !(sc.gt && sc.gt[0] === i)), v = tcLive(s, sc, sc.vp); if (v && !o.some(e => e[0] === sc.vp)) o.push([sc.vp, v]); return o; }
 // 그 연수로 느는 특기 [[특기, 연습량] …] · 업계 현장 연수인가 (제휴 회사가 있는 학교의 전공 선생님)
 function schSmFld(sc, r) { return (sc.pa || []).length > 0 && r.sck !== 'study'; }
 function schSmK(sc, r, k) { return k === 'ed' ? [['edu', SM.b[0]]] : k === 'mj' ? [[teachSk(r.sck), schSmFld(sc, r) ? SM.b[2] : SM.b[1]]] : [['biz', SM.b[3]], ['edu', SM.s]]; }

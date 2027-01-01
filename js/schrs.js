@@ -91,7 +91,7 @@ function schMoStuN(s, sc) { let n = 0; const y = schYr(s); schEach(s, r => { con
 function schRsTry(s, sc, t, pt) { return ttRun(s, Object.assign({}, sc, { rs: Object.assign({}, sc.rs, { t, pt, on: Object.keys(pt) }) })); }
 // 프로그램마다 담당 선생님: 업무가 가장 적은 사람 (특강 말고는 전공 선생님). 하던 사람은 그대로
 function schPgT(s, sc, on, T, ld, old) {
-  const o = {}, u = new Set(T), D = new Set(schDpL(sc).flatMap(d => d.k)), L = []; for (const k in sc.T) for (const i of sc.T[k]) if (i && i !== s.me && ld[i] && !u.has(i)) L.push([i, k]);
+  const o = {}, u = new Set(T), D = new Set(schDpL(sc).flatMap(d => d.k)), L = []; for (const k in sc.T) for (const i of sc.T[k]) if (i && i !== s.me && ld[i] && !u.has(i) && !(tcR(s, i) || {}).tp /* v507: 기간제 */) L.push([i, k]);
   for (const k of on) { const a = old && old[k]; if (a && !u.has(a) && L.some(e => e[0] === a)) { o[k] = a; u.add(a); } }
   for (const k of on) { if (o[k]) continue; const v = e => ld[e[0]][0] + ld[e[0]][1], C = L.filter(e => !u.has(e[0]) && (k === 'gl' || e[1] !== 'study' && D.has(e[1]))), P = C.length ? C : L.filter(e => !u.has(e[0])); if (!P.length) continue; const b = P.reduce((p, q) => v(q) < v(p) || v(q) === v(p) && q[0] < p[0] ? q : p); o[k] = b[0]; u.add(b[0]); }
   return o;
@@ -127,7 +127,7 @@ function schRsAuto(s, sc, q) {
 }
 function schRsBest(s, sc, n, ov, key) {
   const ld = schRsTry(s, sc, [], {}).ld, RM = {}, C = [], o = [], room = i => Math.max(0, Math.min(TT.mx, TT.cap - ld[i][1]) - ld[i][0]);
-  for (const k in sc.T) { const L = sc.T[k].filter(i => i && ld[i]); RM[k] = L.reduce((a, i) => a + room(i), 0); for (const i of L) if (i !== s.me && L.length > 1) C.push([i, k, schRsQ(s, sc, tcR(s, i), key), Math.max(0, ld[i][0] - Math.max(0, Math.min(RS.mx, TT.cap - ld[i][1] - RS.h)))]); }
+  for (const k in sc.T) { const L = sc.T[k].filter(i => i && ld[i]); RM[k] = L.reduce((a, i) => a + room(i), 0); for (const i of L) if (i !== s.me && !(tcR(s, i) || {}).tp && L.length > 1) C.push([i, k, schRsQ(s, sc, tcR(s, i), key), Math.max(0, ld[i][0] - Math.max(0, Math.min(RS.mx, TT.cap - ld[i][1] - RS.h)))]); }
   C.sort((a, b) => b[2] - a[2] || (a[0] < b[0] ? -1 : 1)); for (const [i, k, , h] of C) { if (o.length >= n) break; if (h <= RM[k] - room(i) + ov) { o.push(i); RM[k] -= room(i) + h; } } return o;
 }
 

@@ -115,17 +115,17 @@ function milDown(s, r) {
   for (const b of new Set(ldSeats(k, sl).map(ldB))) { if (b === 'hd') continue; const g = ldSlots(k, b).find(z => ldTop(s, k, z) === id); if (!g) continue; ldLeft(s, k, g, id, 'mil'); ldStep(s, k, b, g, id); if (b === 'al') warFix(s, k); ldFix(s, k, b); }
   if (c.xel === id) { ldLeft(s, k, 'xe', id, 'mil'); c.xel = null; edLead(s, k); }
 }
-// 학교: 기간제는 계약이 끝나고, 정교사는 휴직한다. 보직은 내놓고, 기다리던 합격자가 기간제로 대신 맡는다 (r.ls [번호, 임용 점수, 하던 교직 준비] — 플레이어의 휴직과 같은 틀 teacher.js tcSubGo)
+// 학교: 기간제는 계약이 끝나고, 정교사는 휴직한다. 보직은 내놓고, 교원자격증이 있는 사람이 기간제로 대신 맡는다 (r.ls [번호, 0, 하던 임용 준비] — 플레이어의 휴직과 같은 틀 teacher.js tcSubGo)
 function milSch(s, r) {
   const sc = s.w.S && s.w.S[r.sct], y = schYr(s), k = r.sck; if (!sc) return;
   const o = Object.values(s.w.P).find(z => z.ls && z.ls[0] === r.id); if (o) { milSubEnd(s, o); if (milOn(s, o.id, o)) milSubGo(s, o, sc, y); if (!r.sct) return; } // 다른 선생님을 대신 맡고 있었으면 그 계약이 끝나고, 남은 달은 다른 사람이
   if (sc.gt && sc.gt[0] === r.id) { const g = sc.gt; delete sc.gt; tcGtOut(s, r, g[1], g[3], y); SCH_LM.delete(s.w); return; }
+  if (r.tp) { const A = sc.T[k] || [], i = A.indexOf(r.id); tcTpEnd(s, r, y); if (i >= 0) A[i] = null; npcSeeded(`${s.w.id}:mltp:${r.id}:${milNow(s)}`, () => tcSeatFill(s, sc, k)); SCH_LM.delete(s.w); return; } // v507: 공고 뒤에 빈 자리를 맡던 기간제
   if (sc.pr && sc.pr[0] === r.id || sc.vp === r.id) return; /* 교장 · 교감은 돌아올 과목 자리가 없어서 자리를 지킨다 */ tcDhOff(s, sc, r.id);
   milSubGo(s, r, sc, y);
 }
 function milSubGo(s, r, sc, y) {
-  const k = r.sck; npcSeeded(`${s.w.id}:mls:${r.id}:${milNow(s)}`, () => { const x = tcDraw((tcCand(s, y)[k] || []).filter(q => !q[0].sct && q[0].lc), null).e, z = x ? null : tcDraw(Object.values(s.w.P).filter(q => q.lc && q.lc[0] === 3 && q.lc[1] === k && tcFree(s, q) && y - q.by <= SCH.th).map(q => [q, tcHSc(s, q, k)]), null).e;
-    const c = x ? x[0] : z ? z[0] : null, v = c && c.lc[4] || 40, lc = z ? c.lc : null, q = schTHire(s, sc, k, y, null, false, c); r.ls = lc ? [q.id, v, lc] : [q.id, v]; });
+  const k = r.sck; npcSeeded(`${s.w.id}:mls:${r.id}:${milNow(s)}`, () => { const x = tcDraw(tcTpL(s, y)[k] || [], null).e, c = x ? x[0] : null, lc = c ? c.lc : null, q = schTHire(s, sc, k, y, null, false, c); r.ls = lc ? [q.id, 0, lc] : [q.id, 0]; });
   SCH_LM.delete(s.w);
 }
 function milSubEnd(s, r) { const b = r.ls, q = s.w.P[b[0]]; delete r.ls; if (q && q.sct && q.sct === r.sct && !(s.w.S[q.sct].T[q.sck] || []).includes(q.id)) { tcGtOut(s, q, q.sck, b[1], schYr(s)); if (b[2] && q.lc) q.lc = b[2]; } SCH_LM.delete(s.w); }

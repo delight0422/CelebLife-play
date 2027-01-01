@@ -2523,7 +2523,7 @@ function wHopeY(s, r, y) {
   const p = { tal: wTalR(s, r), by: r.by }, q = tpBase(p.tal) * WHP.b, o = b === 'art' ? 'script' : b === 'script' ? 'art' : null;
   for (let m = 0; m < M; m++) { wGrow(s, r.sk[b], b, q, 1, p); if (o && r.sk[o]) wGrow(s, r.sk[o], o, q * WHP.b2, 1, p); }
 }
-function wInstEnd(r, y) { if (r.ij == null) return; (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
+function wInstEnd(r, y) { if (r.ij == null) return; if (!(r.ij > y)) /* 1월에 강사가 되고 2월에 학교로 가면 (학년으로는 지난해다) 적지 않는다 */ (r.th = r.th || []).push([r.ij, y, '학원 강사', r.ik]); delete r.ij; delete r.ik; }
 // ───── v316 (14-5 살아 있는 업계): 음악 쪽 스태프 — 작곡가 · 작사가 · 프로듀서 · 안무가가 세계의 사람으로 일한다 (v317: 영상 · 그 밖 스태프도 — MS_F) ─────
 // 기획서: "작곡가·작사가: 곡 쓰기, 곡 채택, 협업, 히트곡, 저작권 수입 · 프로듀서·A&R: 앨범 제작, 곡 고르기, 담당 아티스트 키우기" · 메모: 경쟁 · 선발은 세계에 실제로 있는 인물로 (지어낸 사람 · 숨은 눈금 금지)
 //   s.w.ms {c 작곡가 · l 작사가 · p 프로듀서 · d 안무가: [세계 사람 번호, …]} — 지금 그 일을 하는 사람. 그 사람의 가벼운 기록(s.w.P)에:
@@ -3504,7 +3504,7 @@ function wPeopleDie(s, y) { for (const id in s.people) if (s.people[id].alive ==
 //     기획사 트레이너 (보컬 · 춤 · 랩 · 예능이 WJ.tr 넘음 — 나이 TP.tra) · 학교 선생님 (학교 실기 과목 특기가 WJ.sc 넘음 — 나이 SCH.ta[0]~SCH.th)
 //   업계 분야에 빈자리가 있으면 바로 업계 인물이 된다 (wJobNpc). 나머지는 바람 (r.wj 일 · r.wjy 바란 해 · r.wjf 하던 팀을 내가 알았나 — s.w.wq 명단)으로 두고 자리가 나면 먼저 데려간다:
 //     업계 빈자리 (WJ.q 몫 — wJobFill), 스태프 명단 (msFill — 문턱을 넘는 사람 가운데 바라는 사람 먼저),
-//     트레이너 (tpTrFind) · 선생님 (v410부터 교육대학원 → 임용 시험, teacher.js tcLicY에서 바라는 사람 먼저. 예전에는 가르치는 실력이 그 자리에서 WJ.tw 안이면 바라는 사람 먼저. 켄고 검수: 다른 사람과 같은 폭 TP.trt면 교육 특기가 없는 전 가수는 거의 맞지 않았다)
+//     트레이너 (tpTrFind) · 선생님 (v410부터 교육대학원 → 임용 준비, teacher.js tcLicY에서 바라는 사람 먼저. 예전에는 가르치는 실력이 그 자리에서 WJ.tw 안이면 바라는 사람 먼저. 켄고 검수: 다른 사람과 같은 폭 TP.trt면 교육 특기가 없는 전 가수는 거의 맞지 않았다)
 //     WJ.wait년이 지나도 자리가 안 나면 바람을 접는다 (은퇴한 사람으로 — 예전처럼 빈자리에 뽑힐 수는 있다 · wJobY)
 //   진짜 사람 (내가 만난 사람 · 부모님)도 (세상을 떠나지 않았고 내 회사 사람 · 제자가 아닌). 트레이너 · 선생님은 빼고 (그 둘은 세계 사람만 데려간다). 직업도 바꾼다
 // 업계 인물이 될 때 (wJobNpc): 그 사람 그대로 (이름 · 얼굴 · 재능 · 실제 특기 · 스타성 재능), 이름은 본명 (복귀해 같은 분야면 예전 활동명), 올해 데뷔 · 새 계약 · 떠오르는 시기 (rise)
@@ -3693,7 +3693,7 @@ function wArcOk(s, r, y) {
   if (r.sct) return false;
   if (r.st !== 2 && shHolder(s, r.id)) return false; // v489: 회사의 주주 (shares.js)
   if (r.st !== 2 && (s.w.fl || []).includes(r.id)) return false; // v449: 관심 인물 (search.js)
-  //   v410: 교직 과정 · 교육대학원 · 자격증 · 임용 합격 (teacher.js tcLicY가 해마다 정리한다)
+  //   v410: 교직 과정 · 교육대학원 · 임용 준비 (teacher.js tcLicY가 해마다 정리한다)
   if (r.lc && r.st !== 2 && r.st !== 4) return false;
   //   v414: 플레이어의 옛 제자도 (tcalum.js)
   if (tcAlOn(s, r.id)) return false;

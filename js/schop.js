@@ -173,6 +173,7 @@ function schPubEnsure(s) {
 // 처음 이사장과 돈 (새 세계 — schEnsure의 끝 · 하던 저장 — 불러올 때와 달마다, 칸이 없는 학교만). 자기 난수로 (다른 일의 난수 차례를 밀지 않게)
 function schOpEnsure(s) {
   if (!schOn(s)) return; schPubEnsure(s); // v506
+  tcXOld(s); // v508 (tcexam.js)
   //   v425: 하던 저장의 교실 · 대관 (schrm.js — 화면과 수업이 늘 읽으므로 아래 기다림보다 먼저)
   const Q = Object.values(s.w.S).filter(sc => !sc.rm); for (const sc of Q) { sc.rm = schRmStart(sc); delete sc.fc; } if (Q.length) schHlY(s);
   //   v426: 하던 저장의 교육 방침 · 시간표에 필요한 선생님 · 반마다 학과 (schtt.js)

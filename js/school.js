@@ -103,14 +103,14 @@ function schEnsure(s) {
   schTeachY(s, y, true);
   s.w.tf = 1;
   tcStart(s); // v409: 교장 · 교감 · 학과장 (teacher.js)
-  tcLicStart(s); // v410: 자격증 · 임용 합격이 있는 사람
+  tcLicStart(s); // v410: 교원자격증이 있는 사람
   schFill(s);
   try { schOpEnsure(s); } catch (e) { console.warn('[학교] 처음 이사장 · 학교 돈을 다음 달로 미룬다', e); } // v423 (schop.js)
   try { schPaEnsure(s); } catch (e) { console.warn('[학교] 처음 제휴 짝짓기를 다음 달로 미룬다', e); }
   return S;
 }
 // 그 학교 그 과목에 선생님을 데려온다
-//   v410: 임용 시험에 합격한 사람 · 그 과목을 가르친 적이 있는 사람 가운데 가장 나은 사람 (teacher.js tcPassL · tcPick — 이름난 학교부터 고른다). 예전에는 학교 수준에 맞는 일 없는 사람 가운데 아무나 (v300 schTPool · schTFind)
+//   v410: 교원자격증이 있는 사람 · 그 과목을 가르친 적이 있는 사람 가운데 가장 나은 사람 (v508: 지원과 임용고시 tcexam.js — 이름난 학교부터 고른다). 예전에는 학교 수준에 맞는 일 없는 사람 가운데 아무나 (v300 schTPool · schTFind)
 //   아무도 없으면 명성만큼의 실력(coStaffL — 상위 39~66 · 중위 27~54 · 하위 15~42, 가끔 10~25 더)으로 새로 만든다 (기획사 트레이너를 새로 만들 때와 같게 — npc.js tpTrNew: 26~52살, 가르치는 특기 L + 0~10 · 교육 L − 0~8)
 //   학원 강사였으면 강사 일을 끝내고, 꿈을 접었던 사람이면 이제 일하는 사람이다 (트레이너로 데려갈 때와 같게 — tpTrHire)
 //   y0: 일하기 시작한 해 (처음 세계는 지난 몇 해 사이 — init)
@@ -131,6 +131,7 @@ function schTHire(s, sc, k, y, P, init, pk) {
 function schTEnd(s, r, y, ret, role) {
   if (r.ls) milSubEnd(s, r); // v461: 군 휴직 중에 학교를 떠나면 (세상을 떠났거나 그만두면) 대신 맡은 사람의 계약도 끝난다 (mil.js)
   const sc = s.w.S && s.w.S[r.sct];
+  if (r.tp) { role = 1; delete r.tp; } // v507: 공고 뒤에 빈 자리의 기간제 (tcopen.js)
   (r.th = r.th || []).push([r.scy != null ? r.scy : y, y, sc ? sc.n : '', r.sck, r.sct].concat(role ? [role] : []));
   delete r.sct; delete r.sck; delete r.scy; tcKnOut(s, r, ret);
   if (ret) r.st = 1;
@@ -145,7 +146,6 @@ function schTeachY(s, y, init) {
   //   v302: 선생님이 바뀌고 늘 테니 수업 배율(schLm)을 먼저 지운다 — 3월 연습생 풀(tpMonth)이 이 앞에서 지난해 선생님으로 센 값
   //   (켄고 검수: 끝에서만 지우면 도중에 오류로 멈춘 해에는 한 해 내내 지난해 선생님으로 셌다. 지금은 그다음 부를 때 그때 선생님으로 다시 센다)
   SCH_LM.delete(w);
-  if (!init) try { tcPickGo(s, 1); } catch (e) { console.warn('[학교] 못 마친 채용은 3월에 빈 자리로 채운다', e); } // v505: 2월에 마치지 못한 채용을 창 없이 끝낸다 (tcpick.js)
   //   v409: 떠난 선생님을 모두 정리한 뒤 교장 · 교감을 정하고 (선생님 가운데서 오르면 그 과목 자리가 빈다), 빈 과목을 채운 뒤 학과장을 (teacher.js). 처음 세계의 자리는 tcStart
   for (const id in w.S) {
     const sc = w.S[id], K = schTKs(sc);
@@ -156,6 +156,7 @@ function schTeachY(s, y, init) {
         const r = w.P[i];
         if (!r || r.sct !== sc.id || r.sck !== k) return null;
         if (r.st === 2 || !tcPp(s, i)) { schTEnd(s, r, r.st === 2 && r.dy ? r.dy : y); return null; }
+        if (r.tp) { schTGrow(s, r); tcTpEnd(s, r, y); return null; } // v507: 한 해 계약이 끝난다 (tcopen.js — 2월에 정교사로 정해졌으면 곧 부임한다)
         if (!K.includes(k) || y - r.by >= SCH.ta[1]) { schTEnd(s, r, y, true); return null; } // v356: 학과가 없어져 그만둬도 일 없는 사람 (st 1 — 예전에는 상태가 비었다)
         if (!milOn(s, i, r)) /* v461: 휴직 */ L.push(r); return i;
       });
@@ -170,7 +171,7 @@ function schTeachY(s, y, init) {
   if (w.tcv) { tcPosts(s, y); ttYear(s); } // v426: 새 교장의 교육 방침 (schtt.js — 필요한 선생님 수가 여기서 정해진다)
   //   v410: 이름난 학교부터 합격자를 고른다. v411: 기간제 (전환 · 만료) → 빈 과목 · 기간제 채우기 — 플레이어도 함께 겨룬다 (teacher.js)
   //   v505: 2월에 정해진 사람이 부임한다 (tcpick.js) → 기간제 → 3월에 새로 빈 자리
-  const G = tcHqIn(s, y); tcGtY(s, y); tcHqGt(s, G, y); tcFillY(s, y); tcSubGo(s);
+  const G = tcHqIn(s, y); tcGtY(s, y); tcHqGt(s, G, y); tcFillY(s, y); tcHrEnd(s); tcSubGo(s);
   if (w.tcv) { tcHeads(s, y); ttHeads(s); } // v426: 학과장의 시간표 (schtt.js)
 }
 // 한 달 (game.js tick — 연습생 풀의 한 달 뒤): 학교가 없으면 세우고, 3월이면 선생님을 챙긴다
@@ -194,8 +195,9 @@ function schMonth(s) {
   if (!s.w.sf) { try { schFill(s); } catch (e) { console.warn('[학교] 처음 학생 채우기를 다음 달로 미룬다', e); } }
   const m = calM(s), y = calY(s);
   if (s.w.tf && !s.w.tcv) { try { tcStart(s); } catch (e) { console.warn('[학교] 처음 학교 자리를 다음 달로 미룬다', e); } }
-  if (s.w.tcv && !s.w.tcq) { try { tcLicStart(s); } catch (e) { console.warn('[학교] 처음 임용 합격자를 다음 달로 미룬다', e); } }
+  if (s.w.tcv && !s.w.tcq) { try { tcLicStart(s); } catch (e) { console.warn('[학교] 처음 임용 준비생을 다음 달로 미룬다', e); } }
   try { schOpEnsure(s); schRsEnsure(s); /* v431 */ } catch (e) { console.warn('[학교] 이사장 · 학교 돈을 다음 달로 미룬다', e); } // v423 (schop.js — 칸이 없는 학교만)
+  if (m === 2) { try { npcSeeded(`${s.w.id}:thq:${y}`, () => tcPickGo(s, 1)); } catch (e) { console.warn('[학교] 못 마친 채용은 3월에 빈 자리로 채운다', e); } } // v505: 2월에 마치지 못한 채용을 창 없이 끝낸다 (tcpick.js). v508: 임용 준비를 정리하기 앞 — 마지막 해의 지원자도 다음 차례가 될 수 있게 (워즈 검수)
   if (m === 2) { try { tcLicY(s, y); } catch (e) { console.warn('[학교] 교직 과정 · 교육대학원을 건너뛴다', e); } } // v410
   //   v409: 선생님을 챙기는 난수를 세계 번호 · 해로 정한다 (사람이 몇 명 바뀌든 게임 난수의 차례를 밀지 않게)
   if (m === 2) { try { const B = tcStSnap(s); for (const sc of Object.values(s.w.S)) if (sc.ck) { for (const e in sc.ck) if (+e < y - 2) delete sc.ck[e]; if (!sc.ck[y]) sc.ck[y] = 0; } /* v428: 졸업한 학년을 빼고 새 학년은 요강대로 센다 */ schGrowY(s, y); /* v436 (schow.js) */ schRmAutoY(s, y); schDmAutoY(s, y); /* v433 (schdm.js) */ npcSeeded(`${s.w.id}:sct:${y}`, () => schTeachY(s, y)); tcNewsSt(s, B); } catch (e) { console.warn('[학교] 선생님 챙기기를 건너뛴다', e); } }
@@ -213,8 +215,11 @@ function schMonth(s) {
   if (m >= 2 && s.w.ey === y && s.w.jy !== y) { try { schSchY(s); s.w.jy = y; tcNewsSj(s); } catch (e) { console.warn('[학교] 장학금을 다음 달로 미룬다', e); } }
   //   v428: 9월에 다음 입학 요강 (schpl.js — 못 했으면 11월 입시 앞까지 다음 달에)
   if (m >= 8 && s.w.pgy !== y) { try { schPolY(s, y); s.w.pgy = y; } catch (e) { console.warn('[학교] 입학 요강을 다음 달로 미룬다', e); } }
+  if ((m === 8 || m === 9) && s.w.tcq) { try { tcOpenM(s); } catch (e) { console.warn('[학교] 채용 공고를 미룬다', e); } } // v507 (tcopen.js — 못 한 학교는 2월에)
+  if (m === 10 && s.w.tcq) { try { tcApplyY(s, y + 1); } catch (e) { console.warn('[학교] 채용 지원을 2월로 미룬다', e); } }
   if (m >= 10 || m < 2) schAdmitY(s, m >= 10 ? y : y - 1);
-  if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용 시험을 건너뛴다', e); } } // v410 (teacher.js — 결과 창 tc_ex_res가 먼저 뜨면 거기서)
+  if (m === 11) { try { tcExamY(s, y); } catch (e) { console.warn('[학교] 임용고시를 2월로 미룬다', e); } } // v508 (tcexam.js)
+  if (m === 0) { try { tcXJan(s); } catch (e) { console.warn('[학교] 수업 실연을 건너뛴다', e); } }
   //   v426: 앞 학기의 수업 양을 적어 둔다 (2월 · 8월 — schtt.js. 9월의 2학기 시간표는 game.js tick의 맨 앞에서)
   try { if (m === 1 || m === 7) { ttSnap(s); schRsEnd(s); /* v431: 연구가 쌓인다 */ } } catch (e) { console.warn('[학교] 학기 시간표를 건너뛴다', e); }
   if ((m === 0 || m === 7) && s.w.tcv) { try { schSmRun(s); } catch (e) { console.warn('[학교] 방학 연수를 건너뛴다', e); } } // v432 (schlf.js)

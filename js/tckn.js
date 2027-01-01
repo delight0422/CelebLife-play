@@ -44,7 +44,7 @@ function tcKnR(s, x) {
 // 교원자격 [지금 지원할 수 있나, 글]
 function tcKnQ(s, x, r, k) {
   const c = r.lc, yr = tcYrs(s, r); if (c && c[0] < 3) return [0, `${TCL_N[c[0]]} (${c[2]}년 2월까지)`]; const K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '' && schRec(s, e[4])).flatMap(e => tcRKs(r, e[3]))); if (c) for (const q of tcRKs(r, c[1])) K.add(q);
-  if (!K.has(k) && c && x.job !== '교사') return [0, `${tcSN(c[1], r)} ${c[0] === 4 ? '임용 합격' : '교원자격증'}`]; return K.has(k) ? [1, c && c[0] === 4 ? '임용 합격' : yr ? `교직 ${yr}년` : '교원자격증'] : x.job === '교사' ? [1, '교사'] : [0, ''];
+  if (!K.has(k) && c && x.job !== '교사') return [0, `${tcSN(c[1], r)} 교원자격증`]; return K.has(k) ? [1, yr ? `교직 ${yr}년` : '교원자격증'] : x.job === '교사' ? [1, '교사'] : [0, ''];
 }
 function tcKnUni(s, x, r, k) { const y = calY(s), h = r.hs || x.hs; return !h && x.rel !== '자녀' || tcUniDone(s, Object.assign({}, r, { hs: h }), y) /* v465: 자녀는 실제로 간 대학 */ || k !== 'study' && tcInd(s, r, tcG(k)) >= TCL.iy; }
 // 받아들일 가능성: 사이 · 지금 벌이와 교사 월급
@@ -89,17 +89,19 @@ document.addEventListener('click', e => {
 function tcKnSeat(s, id) { const r = schOn(s) && s.w.P[id], sc = r && r.st !== 2 && r.sct ? s.w.S[r.sct] : null; return sc && (sc.pr && sc.pr[0] === id || sc.vp === id || sc.gt && sc.gt[0] === id || (sc.T[r.sck] || []).includes(id)) ? sc : null; }
 function tcKnNow(s, id) { return tcKnSeat(s, id) ? tcNow(s, s.w.P[id]) : ''; }
 function tcKnHeir(s, ns) {
-  const id = ns.me, r = schOn(s) && s.w.P[id], at = !!tcKnSeat(s, id); TC_HR = id; if (!r) return; tcHqDel(s, id); /* v505: 3월에 갈 곳이 정해져 있었으면 — 이제 플레이어가 스스로 지원한다 */ const y = schYr(s), K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc; if (r.sck) K.add(r.sck);
-  if (c && c[0] === 2 && c[2] >= calY(s)) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r), n = Math.min(24, (c[2] - calY(s)) * 12 + 1 - calM(s)); /* 아직 들어가지 않았으면 이어 간 달에 들어간다 */ if (n < 1) (t.l = t.l || {})[g] = y; else if (!t.g) t.g = { k: g, end: ns.t + n }; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // 다니던 교육대학원
-  if (c && c[0] === 1) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r); t.k = g; t.no = 1; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // v465: 대학에서 듣던 교직 과정 (졸업하는 달은 heir.js heirUni)
-  if (K.size || c && c[0] >= 3) { const t = ns.edu.tc = ns.edu.tc || {}; if (c && c[0] >= 3) (t.l = t.l || {})[tcG(c[1], r)] = y; if (c && c[0] === 4) (t.p = t.p || {})[tcG(c[1], r)] = [y, c[4] || 40]; for (const k of K) { const g = tcG(k, r); (t.l = t.l || {})[g] = y; if (!(t.p || {})[g]) (t.p = t.p || {})[g] = [y, 40]; } }
+  const id = ns.me, r = schOn(s) && s.w.P[id], at = !!tcKnSeat(s, id); TC_HR = id; if (!r) return; const H = s.w.hr, to = H && H.X[id]; tcHqDel(s, id); if (to && calM(s) === 1) { tcPickRe(H, to); if (H.i < H.O.length) H.fin = 0; } /* v505: 3월에 갈 곳이 정해져 있었으면 — 이제 플레이어가 스스로 지원한다. v508: 그 자리는 다음 지원자가 (tcPickCk가 이어서) */ const y = schYr(s), K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc || (r.tp ? tcLcR(r) || [3, r.sck] : null); if (r.sck && !r.tp) K.add(r.sck); /* v507: 공고 뒤에 빈 자리의 기간제는 교원자격증만 */
+  if (c && c[0] === 2 && c[2] >= calY(s)) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r), n = Math.min(24, (c[2] - calY(s)) * 12 + 1 - calM(s)); /* 아직 들어가지 않았으면 이어 간 달에 들어간다 */ if (n < 1) (t.l = t.l || {})[g] = y; else if (!t.g) t.g = { k: g, end: ns.t + n }; } // 다니던 교육대학원
+  if (c && c[0] === 1) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r); t.k = g; t.no = 1; } // v465: 대학에서 듣던 교직 과정 (졸업하는 달은 heir.js heirUni)
+  if (K.size || c && c[0] >= 3) { const t = ns.edu.tc = ns.edu.tc || {}; if (c && c[0] >= 3) (t.l = t.l || {})[tcG(c[1], r)] = y; for (const k of K) (t.l = t.l || {})[tcG(k, r)] = y; }
+  //   v508: 그해 낸 지원과 본 필기 (번호가 그대로라 점수 s.w.tcx.V도 플레이어의 것이 된다)
+  const A = s.w.tap, ap = A && A.A[id]; if (ap) { delete A.A[id]; if (!s.w.hr) { const t = ns.edu.tc = ns.edu.tc || {}, X = tcXOn(s, A.y), v = X && X.V[id]; t.jb = { y: A.y, L: ap.map(e => e[0] + '.' + e[1]) }; if (v != null) t.xs = [X.y, tcG(ap[0][1], r), v]; if (X && ap.some(e => e[2])) t.jb.r = 1; /* 정교사는 평가로 겨룬다 (tcexam.js tcExamY) */ } }
   delete r.lc; if (r.sct && !at) schTEnd(s, r, y, false);
 }
 // s: 새 인생 (npcCarry 뒤 — 세계가 넘어온 다음). 돌려주는 값: 하던 일의 이름
 function tcKnHeirGo(s) {
   TC_HR = null; const id = s.me, sc = tcKnSeat(s, id); if (!sc) return ''; const w = s.w.P[id], y = schYr(s), r = { id }, sch = e => e.length >= 5 && e[2] !== '';
-  const g = !!sc.gt && sc.gt[0] === id, vp = sc.vp === id, pr = !!sc.pr && sc.pr[0] === id;
-  for (const k of ['sct', 'sck', 'scy', 'sg', 'te', 'tv', 'pf', 'xcl', 'px']) if (w[k] != null) { r[k] = w[k]; delete w[k]; } delete w.pq;
+  const g = !!sc.gt && sc.gt[0] === id || !!w.tp, vp = sc.vp === id, pr = !!sc.pr && sc.pr[0] === id;
+  if (w.tp) w.tp = 1; for (const k of ['sct', 'sck', 'scy', 'sg', 'tp', 'te', 'tv', 'pf', 'xcl', 'px']) if (w[k] != null) { r[k] = w[k]; delete w[k]; } delete w.pq;
   r.th = (w.th || []).filter(sch); w.th = (w.th || []).filter(e => !sch(e)); if (!w.th.length) delete w.th; // 인생이 끝나면 다시 합친다 (teacher.js tcCarry)
   const t = tcTrk(s, r), at = q => U.clamp((q - s.birthYear) * 12 + 2 - s.birthMonth, 0, s.t); if (g) t.gt = 1; if (vp) t.ve = s.t + 2;
   if (vp && !has(me(s), 'pers')) learnSkill(s, me(s), 'pers'); if (pr && !has(me(s), 'biz')) learnSkill(s, me(s), 'biz');

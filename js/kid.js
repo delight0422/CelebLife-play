@@ -180,7 +180,7 @@ function kidYear(s, up) {
 function kidAdm(s, ye) {
   for (const r of s.tp.L) { const h = r.kd === 1 && r.hs, x = h && h[2] === ye && s.people[r.id], sc = x && s.w.S[h[0]], D = x && SCH_D[h[1]]; if (sc && D) relNews(s, 'kidsch', `${famCall(s, x)} ${josa(x.name, '이가')} ${sc.n} ${D.d.n}에 합격했다.${h[3] ? ` ${h[3] === 2 ? '전액' : '반액'} 장학생이다.` : ''}`, { t: 0, who: [x.id] }); }
 }
-// v465: 자녀의 학교 소식 (임용 합격 · 채용 — teacher.js tcExamY · school.js schTHire)
+// v465: 자녀의 학교 소식 (임용고시 1차 · 채용 — tcexam.js tcExamY · school.js schTHire)
 function kidSchNews(s, id, t) { const x = s.people[id]; if (x && kidOwn(x)) relNews(s, 'kidsch', `${famCall(s, x)} ${josa(x.name, '이가')} ${t}`, { t: 0, who: [id] }); }
 // v464: 어른 자녀의 한 달 (family.js familyMonth): 번 돈의 5분의 1을 모은다 (x.sv — 이어 할 때 받는다)
 const KID_SV = 0.2;

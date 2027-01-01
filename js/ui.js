@@ -2018,7 +2018,7 @@ function apP(s, a) {
 }
 // v362: 구직활동에 보이는 것 — 지금 지원할 수 있는 곳 + 그 달이 아니라서 (또는 이달 다른 곳에 지원해서) 닫힌 공개 오디션 (game.js gateApplies ok0)
 //   v364: 닫힌 공채 (ok0) · 다시 지원할 날만 남은 수시 (okWait — game.js gateApplies cdk)도
-function apVis(s, a) { return !!a.ok(s) || !!(a.ok0 && a.ok0(s)) || !!(a.okWait && a.okWait(s)); }
+function apVis(s, a) { return !!(a.un && a.show(s) && (a.un(s) || gongOpen(s, a) && !s.army && !s.hiatus)) /* v507: 학교는 지원한 곳 · 두 곳을 채워 잠긴 곳도 */ || !!a.ok(s) || !!(a.ok0 && a.ok0(s)) || !!(a.okWait && a.okWait(s)); }
 // 지금 지원할 수 있는지 (구직활동 화면) — 예약 취소 때문에 남긴 자리 (나이 · 학위 단계처럼 보이기 조건 show가 안 맞게 된 것)는 지원하지 못한다 (켄고 검수 v364)
 function apOk(s, a) { return (!a.show || !!a.show(s)) && !!a.ok(s); }
 function apSorted(s, L) {
@@ -2083,6 +2083,8 @@ function apCards(s, X) {
 //   켄고 검수 (v363): 예약을 맨 앞에 두면 다른 직업으로 걸러도 예약이 보이고 지원 가능한 자리 수가 가려졌다
 function apStat(s, C) {
   if (C.free) return ['시작 가능', 1];
+  if (C.L.some(x => x[0].un && x[0].un(s))) return ['지원함', 1]; // v507: 학교 지원
+  if (C.L[0][0].un && gongOpen(s, C.L[0][0]) && !C.L.some(x => apOk(s, x[0]))) return [tcApL(s).length >= TCJ.ap ? `${TCJ.ap}곳 지원 마침` : tcCoWhy(s) || !tcApL(s).length ? '지원 불가' : '다른 교과로 지원함', 0];
   const OK = C.L.filter(x => apOk(s, x[0])), ok = OK.length;
   if (ok) return [apF().job ? (OK.some(x => x[0].aud) ? '오디션 열림' : '지원 가능') : ok > 1 ? `지원 가능 ${ok}` : '지원 가능', 1];
   const ids = new Set(C.L.map(x => x[0].id)), bk = (s.apBook || []).filter(b => b.k === C.k && ids.has(b.id)).sort((p, q) => p.at - q.at)[0];
@@ -2139,7 +2141,7 @@ function panelApplyJob() {
   if (!tabs.includes(F.ty)) F.ty = guideApTab(s, J, tabs) || tabs[0];
   h += `<div class="ap-bar"><div class="ap-ddw">${apDDHTML(s, all)}</div><input id="ap-q" class="search" placeholder="회사 · 자리 이름" value="${U.esc(F.q)}" autocomplete="off"></div>`;
   h += `<div class="ap-row pf-tabs ap-tys">${tabs.map(t => `<button type="button" class="ap-tab${t === F.ty ? ' on' : ''}" data-apty="${t}">${AP_TY_SHORT[t] || apTyOf(t)[2]}</button>`).join('')}</div>`;
-  h += `<div class="ap-chips">${['', '대형', '중형', '소형'].map(z => `<button type="button" class="ap-tab${F.sz === z ? ' on' : ''}" data-apszf="${z}">${z || '전체'}</button>`).join('')}<span class="ap-sep"></span><button type="button" class="ap-tab${F.now ? ' on' : ''}" data-apnow>지금 지원 가능</button></div>`;
+  h += `<div class="ap-chips">${['', '대형', '중형', '소형'].map(z => `<button type="button" class="ap-tab${F.sz === z ? ' on' : ''}" data-apszf="${z}">${z || '전체'}</button>`).join('')}<span class="ap-sep"></span><button type="button" class="ap-tab${F.now ? ' on' : ''}" data-apnow>지금 지원 가능</button>${F.ty === 'sch' ? tcApBg(s) : ''}</div>`;
   return h + `<div id="ap-res">${apResHTML(s, J)}</div>`;
 }
 
@@ -2303,15 +2305,15 @@ function apCardHTML(s, k) {
   const L = apItems(s).filter(x => x[1].k === k);
   //   v411: 학교 — '구인활동' · '학교' (검색 창의 학교 카드 그대로)
   if (/^sch:/.test(k) && schOn(s) && s.w.S[k.slice(4)]) {
-    const z = s.w.S[k.slice(4)], c = UI.apCt === 'c' || !L.length, T = [['h', '구인활동'], ['c', '학교']];
-    return back + `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(z.n)}</div><div class="pi-sub">${U.esc(`${SR_TIER[schTier(z)]} · ${SCH_TY[z.ty].n} · ${srRg(z.rg)}`)}</div></div></div><div class="ap-row pf-tabs">${T.map(([x, n]) => `<button type="button" class="ap-tab${(x === 'c') === c ? ' on' : ''}" data-apct="${x}">${n}</button>`).join('')}</div>`
+    const z = s.w.S[k.slice(4)], c = UI.apCt === 'c' || !L.length, T = [['h', '구인활동'], ['c', '학교']]; /* v507: 지원한 곳 수 (tcApBg) */
+    return back + `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(z.n)}</div><div class="pi-sub">${U.esc(`${schPuN(z)} · ${SR_TIER[schTier(z)]} · ${SCH_TY[z.ty].n} · ${srRg(z.rg)}`)}</div></div></div><div class="ap-row pf-tabs">${T.map(([x, n]) => `<button type="button" class="ap-tab${(x === 'c') === c ? ' on' : ''}" data-apct="${x}">${n}</button>`).join('')}${c ? '' : tcApBg(s)}</div>`
       + (c ? srSHTML(s, z.id).replace(/<div class="pi-h">[\s\S]*?<\/div><\/div><\/div>/, '') : apHireHTML(s, k, apF().job)) + `</div>`;
   }
   if (!L.length) return '';
   const C = apCards(s, L)[0], [a] = L[0];
-  const sub = C.free ? '무소속' : C.direct ? apTyOf(C.tab)[2] : [apTyOf(C.tab)[2], C.sz].filter(Boolean).join(' · ');
+  const sub = C.free ? '무소속' : C.direct ? apTyOf(C.tab)[2] : k === 'sch:pub' ? C.spec : [apTyOf(C.tab)[2], C.sz].filter(Boolean).join(' · ');
   return back + `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">${C.free || C.direct ? (String(a.g || '').match(/^\S+/) || ['🏢'])[0] : apTyOf(C.tab)[1]}</span><div><div class="pi-name">${U.esc(C.n)}</div><div class="pi-sub">${U.esc(sub)}</div></div></div>`
-    + `<div class="ap-row pf-tabs"><button type="button" class="ap-tab on">구인활동</button></div>${apHireHTML(s, k, apF().job)}</div>`;
+    + `<div class="ap-row pf-tabs"><button type="button" class="ap-tab on">구인활동</button>${k === 'sch:pub' ? tcApBg(s) : ''}</div>${apHireHTML(s, k, apF().job)}</div>`;
 }
 // 검색 창 회사 카드에도 '구인활동' 탭 (v363 ③ 답 1 "추천대로" — 맨 끝): 지원 자리가 있거나, 사람을 뽑을 수 있는 종류의 회사
 function apHireOn(s, k, c) { return !!(c && !c.me && (AP_KIND_TY[c.kind] || c.kind === 'dist')) || apItems(s).some(x => x[1].k === k); }
@@ -2329,7 +2331,8 @@ function apHireRow(s, a, c) {
   const ok = apOk(s, a), wt = !ok && !!(a.okWait && a.okWait(s));
   let tag = String(a.tag || '').replace(/^(대형|중형|소형)( · )?/, ''); if (tag === c.spec) tag = '';
   //   v364: 공채 (개그맨 · 전속 성우 · 교수 임용)는 그 달 · 수시는 꼬리표 없이 (달이 없으면 수시), 다시 지원할 날을 기다리면 그 달
-  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `${a.gong.k === 'tc' ? '시험' : a.gong.k === 'tj' ? '채용' : '공채'} · ${gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
+  const meth = a.aud ? `공개 오디션 · ${audMonTxt(s, a.aud)}` : a.gong ? `${a.gong.k === 'tj' ? '채용' : '공채'} · ${a.gong.k === 'tj' ? `${TCJ.jm}~${TCJ.j2}` : gongM(s, a)}월` : wt ? `다시 지원: ${ymOfT(s, s.cd[a.cdk]).m}월` : '';
+  const un = a.un ? a.un(s) : 0; if (un) return actRow({ t: apPosT(a, c.pos), tag: meth, h: a.h ? a.h(s) : '', ok: un === 1, why: un === 1 ? '' : '결과는 2월', btn: un === 1 ? '지원 취소' : '지원함', run: a.unr, cls: '' }); // v507
   const bk = apBookRowOpt(s, a, c);
   tag = [meth, bk && bk.tag, tag].filter(Boolean).join(' · ');
   if (bk && bk.btn) return actRow({ t: apPosT(a, c.pos), tag, h: a.h ? a.h(s) : '', ok: true, why: '', btn: bk.btn, run: bk.run, cls: '' });
@@ -2390,7 +2393,8 @@ const AP_FREE = [[/^(band_make|band_join|solo_indie|player_start|composer_start|
 const AP_KIND_TY = { music: 'label', vtuber: 'vidol', mcn: 'mcn', dance: 'dance', actor: 'actor', model: 'actor', bc: 'bc', prod: 'vprod', ani: 'anime', cp: 'web', uni: 'univ', acad: 'acad', ol: 'acad' };
 function apCoOf(a) {
   const n = String(a.n);
-  if (a.sch) { const c = S && S.w && S.w.S && S.w.S[a.sch]; if (c) return { ty: 'sch', co: c.n, pos: a.pos, spec: `${SR_TIER[schTier(c)]} · ${SCH_TY[c.ty].n} · ${srRg(c.rg)}` }; } // v411
+  if (a.sch === 'pub') return { ty: 'sch', co: '교육청', pos: a.pos, spec: `공립 학교 ${S && S.w && S.w.S ? Object.values(S.w.S).filter(c => c.pu).length : SCH_PU.length}곳` }; // v507
+  if (a.sch) { const c = S && S.w && S.w.S && S.w.S[a.sch]; if (c) return { ty: 'sch', co: c.n, pos: a.pos, spec: `${schPuN(c)} · ${SR_TIER[schTier(c)]} · ${SCH_TY[c.ty].n} · ${srRg(c.rg)}` }; } // v411
   if (a.coKey) { const c = coByKey(a.coKey); if (c && AP_KIND_TY[c.kind]) return { ty: AP_KIND_TY[c.kind], co: c.n, pos: a.pos || n, spec: c.con || '', tier: c.tier }; }
   // v206: 회사마다 따로 뽑는 직원 자리 (사내 프로듀서 · A&R · 트레이너 · 마케팅팀)
   let m = a.id.match(/^(pin|anr|tr|marketer|acttrainer|headhunter)_(.+)$/);
@@ -2636,7 +2640,7 @@ const CAREER_REQ = {
   trainer: [['기획사 트레이너 채용', '20세부터 · 보컬 · 랩 · 댄스 · 악기 중 하나가 30레벨 이상']],
   marketer: [['기획사 마케팅팀 채용', '20세부터']],
   headhunter: [['서치펌 헤드헌터 채용', '20세부터 · 업계에서 일한 경력이 있으면 유리하다']], // v407
-  get teacher() { return [['학교 교사 지원', `해마다 ${TCJ.jm}월 · 그 교과 교원자격증과 임용 시험 합격 · ${SCH.th}세까지`]]; }, // v411 (teacher.js)
+  get teacher() { return [['학교 교사 지원', `해마다 ${TCJ.jm}~${TCJ.j2}월 · 그 교과 교원자격증 · ${TCL.em}월에 임용고시 · ${SCH.th}세까지`]]; }, // v411 (teacher.js)
   get schown() { return [['학교 세우기', `${SO.age}세부터 · 업계나 교직에서 일한 지 ${SO.exp / 12}년 · 위쪽 '학교 설립'에서`]]; }, // v436 (schow.js)
   // v250: 번역가 (translator.js TL_NEED · tlCoKeys)
   translator: [['프리랜서 번역가로 시작하기', '18세부터 · 영어나 일본어가 25레벨 이상'], ['회사 번역가 채용', '20세부터 · 영어나 일본어가 35레벨 이상 · 중형 · 대형 기획사 · MCN · CP사 · 영상 제작사 · 애니 제작사 · 방송사']],
@@ -2769,7 +2773,7 @@ function dictLifeHTML(s) {
     ['졸업 뒤', '꿈의 일을 준비하거나, 대학에 가거나, 일을 시작한다 · 꿈에 맞는 일을 할 수 있으면 그 일부터, 아니면 가장 잘하는 특기로 할 수 있는 일 (학업은 누구나 배우니 절반만 친다) · 할 일이 없으면 구직 중이고 3월마다 다시 찾는다 · 혼자 하는 일을 하다가도 꿈의 일을 할 수 있게 되면 옮긴다'],
     ['혼자 하는 일', '댄서 · 연주가 · 일러스트레이터 · 번역가 · 편집자 · 강사 · 그 특기가 10레벨이 되면 시작한다 (강사는 스무 살부터)'],
     ['소속 없이 시작하는 일', `플레이어와 같은 조건이 되면 스스로 시작한다 · 배우 (연기 ${SELF_LV.actor.acting}레벨) · 모델 (외모 · 운동신경 · 연기) · 성우 (연기 ${SELF_LV.voice.acting}레벨) · 웹툰 작가 (그림 ${SELF_LV.webtoon.art} · 작문 ${SELF_LV.webtoon.script}레벨) · 웹소설 작가 (작문 ${SELF_LV.webnovel.script}레벨) · 솔로 가수 (보컬이나 랩 ${SELF_SOLO}레벨) · 작곡가 (작곡 ${SELF_LV.composer.compose}레벨) · 작사가 (작사 ${SELF_LV.lyricist.lyric}레벨) · 시나리오 작가 (작문 ${SELF_LV.writer.script}레벨) · 연출감독 (연출 ${SELF_LV.director.direct}레벨) · 애니메이터 (그림 ${SELF_LV.animator.art}레벨) · 애니메이션 감독 (연출 · 그림 ${SELF_LV.adir.art}레벨과 모아 둔 돈 ${fmtWon(ADIR_SHORT_COST)}) · 밴드 (꿈이 밴드이고 파트 하나가 ${SELF_BAND}레벨 이상이며, 나머지 파트의 지망생이 모일 때) · 스트리머 (꿈이 방송이거나 예능 · 화술 · 게임을 가장 잘할 때) · 개인 버튜버 (꿈이 버츄얼일 때) · 한 번 그만둔 일은 스스로 다시 시작하지 않는다`],
-    ['선생님', '대학에서 교직 과정을 밟거나 나중에 교육대학원에 들어가 자격증을 딴다 · 임용 시험에 붙으면 학교에 지원한다 · 플레이어가 이사장이나 교장인 학교에도 지원한다'],
+    ['선생님', '대학에서 교직 과정을 밟거나 나중에 교육대학원에 들어가 자격증을 딴다 · 가을에 학교에 지원하고 임용고시를 본다 · 플레이어가 이사장이나 교장인 학교에도 지원한다'],
     ['모아 둔 돈', '어른이 된 자녀는 번 돈의 5분의 1을 모은다 · 증여받은 주식의 배당도 쌓인다 · 그 자녀로 이어서 하면 함께 받는다'],
     ['자녀로 이어서 하기', '다니던 고등학교와 학과가 그대로 이어진다 · 대학생이면 다니던 대학의 학년 그대로 · 혼자 하는 일을 하고 있었으면 그 일로, 일한 햇수 그대로 · 어린 형제자매는 부모님이 하던 일에서 특기를 배우고 같은 길을 걷는다'],
     ['부모가 세운 회사', '이름 · 규모 · 평판 · 돈 · 소속 그룹 · 버츄얼 기수 · 연습생 · 직원 · 제휴 학교 그대로 세계의 회사로 남는다 · 분야가 여럿이면 분야마다 따로 남는다 · 만들던 작품은 그 회사가 이어서 낸다 · 대표는 맡겨 둔 CEO, 없으면 본부장, 둘 다 없으면 다른 경영인이 맡는다 · 부모가 가진 주식은 이어 하는 자녀가 물려받고, 가장 많은 주주면 성인이 된 뒤 대표로 취임할 수 있다 · 살아 있는 부모는 회장 (소형 회사는 창업자)으로 남는다 · 그 뒤로는 다른 회사처럼 스스로 자라거나 기운다 · 세계에 빈자리가 없으면 문을 닫는다'],
@@ -2801,12 +2805,12 @@ function dictLifeHTML(s) {
     ['교감 · 교장', '학교마다 한 명씩 · 수업과 담임은 맡지 않는다. 교감은 그 학교 선생님 가운데 교직 15년 · 학과장 3년을 채운 사람부터, 교장은 그 학교 교감이나 다른 학교 교장을 지낸 사람 가운데서 정한다'],
     ['교육 실적', '가르친 학생 · 그 과목으로 받은 대회 상 · 담임을 맡은 반에서 나온 연습생과 데뷔한 제자. 해마다 2월에 맡은 학생이 한 해 동안 는 만큼과 함께 평가해 다음 자리를 정할 때 본다'],
     ['정년', '선생님은 62살에 은퇴한다'],
-    //   v410: 교원자격증 · 임용 시험 (teacher.js)
+    //   v410: 교원자격증 · v508: 임용고시 (teacher.js · tcexam.js)
     ['교원자격증', '음악 · 국어처럼 교과마다 따로다 (직업 → 교사). 대학에서 교직 과정을 듣고 졸업하거나 교육대학원 2년을 마치면 나온다'],
     ['교직 과정', '대학 2학년 3월에 한 번 고른다 · 학과마다 고를 수 있는 교과가 다르다 · 4학년 5월에 교육실습'],
     ['교육대학원', `대학을 졸업했거나, 졸업하지 않았어도 그 교과의 업계 경력이 ${TCL.iy}년 있으면 들어간다 (수학 · 사회 · 과학은 대학 졸업만) · 그 교과 전공 하나가 ${TCL.lv}레벨부터 · 일하면서 다닐 수 있다`],
-    ['임용 시험', `해마다 ${TCL.em}월 · 결과는 다음 달 · 한 해에 한 번 · 그 교과에서 가장 잘하는 전공으로 보고, 전공마다 정해진 인원만 붙는다. 그 전공 특기 · 교육 · 학업과 업계 경력을 본다 · 졸업을 앞둔 사람도 볼 수 있다. 한 번 붙은 교과는 계속 남는다`],
-    ['선생님이 되는 길', '학교는 임용 시험에 붙은 사람 가운데서 새 선생님을 뽑는다. 이름난 학교가 먼저 고른다'],
+    ['임용고시', `해마다 ${TCL.em}월 · 학교에 지원한 사람이 본다 · 공립과 사립이 같은 시험 · 1차 결과는 12월 · 1월에 수업 실연과 면접 · 최종 결과는 2월. 그 교과에서 가장 잘하는 전공으로 보고, 그 전공 특기 · 교육 · 학업과 업계 경력을 본다 · 졸업을 앞둔 사람도 볼 수 있다. 붙은 것은 그해에만 쓴다`],
+    ['선생님이 되는 길', '사립은 1차에 붙은 지원자 가운데서 학교가 고르고, 이름난 학교가 먼저 고른다. 공립은 점수순으로 붙고 교육청이 학교를 정한다'],
     //   v365: 장래희망 · 진로 가이드 (game.js guideSt · events.js hs_wish · hs_guide · college · guide_job)
     ['장래희망', '고등학교에 들어가면 진로 희망서에 해 보고 싶은 직업을 세 가지까지 적는다 (나중에 정해도 된다). 처음 고를 때는 지금 하는 일이나 어릴 적 꿈이 미리 짚여 있고, \'학과 · 특기 맞춤\' 탭은 내 학과와 잘하는 특기에 맞는 직업 8개까지다. 언제든 구직활동 · 학교 · 무직 창에서 바꿀 수 있다. 장래희망은 추천에만 쓰고 특기 · 재능 · 합격 가능성 · 돈은 바뀌지 않는다'],
     ['고3 진로 점검', '3학년 3월에 일도 지원 결과도 없으면 한 번 — 지망마다 지금 특기 · 지금 낼 수 있는 곳 · 다음 시기 · 이어지는 학과'],

@@ -42,7 +42,7 @@ const CAREER_PLAN = [
   { id: 'translator', n: '번역가', g: 'staff', sub: 'office' },
   // v407 (js/headhunter.js): 서치펌 직원
   { id: 'headhunter', n: '헤드헌터', g: 'staff', sub: 'office' },
-  // v411 (js/teacher.js): 학교 교사 — 교원자격증 · 임용 시험 뒤에
+  // v411 (js/teacher.js): 학교 교사 — 교원자격증 · 임용고시 뒤에
   { id: 'teacher', n: '교사', g: 'staff', sub: 'office' },
   // v436 (js/schow.js): 학교를 세운 이사장 — 직업 세 개 한도에 넣지 않는다
   { id: 'schown', n: '이사장', g: 'biz', sub: 'biz' },
@@ -347,11 +347,11 @@ function gongMap(s) {
 }
 //   세계가 없는 저장 (시험 등): 방송사 번호로 정한 달
 function gongBcM(s, x) { const M = gongMap(s), e = M && M[x.id]; if (e) return e[0]; let h = 0; for (const c of String(x.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 12 + 1; }
-function gongM(s, a) { const g = a.gong; return g.k === 'gag' ? GONG_GAG : g.k === 'pf' ? GONG_PF : g.k === 'tc' ? TCL.em /* v410: 교원 임용 시험 (teacher.js) */ : g.k === 'tj' ? TCJ.jm /* v411: 학교 채용 */ : gongBcM(s, g.x); }
-function gongOpen(s, a) { return calM(s) + 1 === gongM(s, a); }
+function gongM(s, a) { const g = a.gong; return g.k === 'gag' ? GONG_GAG : g.k === 'pf' ? GONG_PF : g.k === 'tj' ? TCJ.jm /* v411: 학교 채용 */ : gongBcM(s, g.x); }
+function gongOpen(s, a) { return a.gong.k === 'tj' ? tcApW(s) /* v507: 9 · 10월 */ : calM(s) + 1 === gongM(s, a); }
 // 다음 회차가 열리는 때 (s.t) — 이달이 공채 달이면 내년 그달
 function gongNextT(s, a) { return s.t + ((gongM(s, a) - (calM(s) + 1) + 11) % 12 + 1); }
-function gongWhy(s, a) { return gongOpen(s, a) ? '' : `다음 ${a.gong.k === 'tc' ? '시험' : a.gong.k === 'tj' ? '채용' : '공채'}: ${gongM(s, a)}월`; }
+function gongWhy(s, a) { return gongOpen(s, a) ? '' : `다음 ${a.gong.k === 'tj' ? '채용' : '공채'}: ${gongM(s, a)}월`; }
 // ───── v363: 공개 오디션 예약 (기획-v363.md — 사용자: "오디션 예약을 걸어놓을 수 있도록 해줘. 지금 시스템이면 스페이스 한 번 눌렀다가 내가 가려던 기획사 자동스킵될 거 같다")
 // s.apBook: [{ k 회사 열쇠 ('ag:회사 번호'), n 회사 이름, id 지원 행동 번호, at 열리는 달 (s.t) }] — 주인공 것 (자녀로 이어 하면 새 상태라 비어 있다). 한 회차만 (지원하거나 '이번엔 안 함'이면 끝)
 //   예약할 수 있는 것: 공개 오디션 (a.aud) 가운데 달 · 한 달 한 곳만 빼면 지원할 수 있고 (a.ok0), 지금 닫혀 있거나 이달은 이미 공개 오디션을 냈을 때 (그러면 다음 회차 — 6개월 뒤)

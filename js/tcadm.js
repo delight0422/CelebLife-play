@@ -97,7 +97,7 @@ function tcMvC(s, r, y) { return tcYrsN(s, r) >= TCA.mv[0] && y - r.scy >= TCA.m
 // 옮길 만한 세계 선생님 { 과목: [[기록, 점수, 과목] …] } (학과장은 임기를 지킨다)
 function tcMvL(s, y) {
   const o = {}; if (!TCA.mv[4]) return o;
-  for (const id in s.w.S) { const sc = s.w.S[id], H = new Set(Object.values(sc.dh || {}).map(e => e[0])); for (const r of tcTL(s, sc)) { const g = H.has(r.id) ? 0 : tcMvK(s, sc, r, y); if (g) (o[r.sck] = o[r.sck] || []).push([r, tcHSc(s, r, r.sck), r.sck, g]); } } // v429: 그해 옮기려는 사람만 (schst.js — g 까닭)
+  for (const id in s.w.S) { const sc = s.w.S[id], H = new Set(Object.values(sc.dh || {}).map(e => e[0])); for (const r of tcTL(s, sc)) { const g = H.has(r.id) && !(sc.cls && sc.cls[0] <= y) ? 0 : tcMvK(s, sc, r, y); if (g) (o[r.sck] = o[r.sck] || []).push([r, tcHSc(s, r, r.sck), r.sck, g]); } } // v429: 그해 옮기려는 사람만 (schst.js — g 까닭)
   return o;
 }
 function tcMvOk(s, r, sc, g) { return tcMvFit(s, r.sct && s.w.S[r.sct], sc, g || 1); } // v429: 명성만이 아니라 수당 · 만족도까지 본 학교의 매력으로 (schst.js)
@@ -106,7 +106,7 @@ function tcMvOut(s, r, y) { tcOut(s.w.S[r.sct], r); schTEnd(s, r, y); }
 function tcScoutMe(s) {
   if (!tcOn(s) || s.army || s.hiatus || !TCA.mv[4]) return; const t = s.tracks.teacher, sc = tcMySc(s), r = tcMeR(s), y = calY(s), b = s.edu.tc || {};
   if (!sc || t.gt || tcUpMe(s) || !tcMvC(s, r, y) || b.of && b.of.y === y || hasQ(s, 'tc_sc_ask')) return;
-  const k = r.sck, L = Object.values(s.w.S).filter(x => tcMvOk(s, r, x) && !(x.cls && x.cls[0] <= y) && tcVac(s, x, y)[k] > 0 && !((t.no || {})[x.id] > y)); if (!L.length) return;
+  const k = r.sck, L = Object.values(s.w.S).filter(x => !x.pu /* v507: 공립은 제의하지 않는다 */ && tcMvOk(s, r, x) && !(x.cls && x.cls[0] <= y) && tcVac(s, x, y)[k] > 0 && !((t.no || {})[x.id] > y)); if (!L.length) return;
   npcSeeded(`${s.w.id}:tcso:${y}`, () => { if (U.chance(U.clamp(TCA.so[0] + (r.te[4] - TCA.mv[2]) * TCA.so[1], TCA.so[0], TCA.so[2]))) queueEv(s, 'tc_sc_ask', 0, { sc: U.pick(L).id, k, y }, true); });
 }
 E({
@@ -149,7 +149,7 @@ E({
 });
 // 새 선생님 의견: 플레이어가 학과장인 학과의 과목에 정교사 자리가 났을 때 (2월 — tcpick.js tcPickSc가 위의 세 사람을 s.w.hr.op에 적고 멈춘다. 한 해 한 번)
 function tcOpOk(s, sc, k, y) { if (!tcOn(s) || s.hiatus || tcGoing(s, y)) return false; const m = tcDhMe(s); return !!m && m.sc === sc && SCH_D[m.d].d.k.includes(k); }
-function tcOpAlive(s, op) { return op[2].map(i => s.w.P[i]).filter(r => r && tcFree(s, r) && !tcTaken(s, r.id)); }
+function tcOpAlive(s, op) { return op[2].map(i => s.w.P[i]).filter(r => r && (tcFree(s, r) || tcEndC(s, r)) && !tcGone(s, r.id, s.w.S[op[0]])); }
 // 정한다: 추천은 덤 (가르치는 실력만큼 크게 본다). 돌려주는 값: 뽑힌 사람
 let TC_OPW = null; // 방금 이사장이 바꾼 자리에서 교장이 추천했던 사람
 function tcOpDo(s, op, rec) {
@@ -167,7 +167,7 @@ E({
   text: (s, d) => { const m = tcDhMe(s); return `${m.sc.n}에 3월부터 ${tcSM(d.k)} 선생님 자리가 빈다. ${josa(tcPrN(s, m.sc), '이가')} ${m.n} 학과장의 의견을 물었다.`; },
   ch: (s, d) => {
     const o = tcHr(s).op, k = o[1], go = id => s => { const o = (tcHr(s) || {}).op; if (!o) return ''; const sc = s.w.S[o[0]], r = tcOpDo(s, o, id); tcPickOn(s, 'tc_op'); return !r ? '' : (TC_OPW ? `${josa(tcPrN(s, sc), '이가')} ${josa(srNm(TC_OPW), '을를')} 추천했지만, ${josa(tcOwN(s, sc), '이가')} ${josa(srNm(r), '을를')} 뽑았다.` : !id ? `${josa(tcPrN(s, sc), '이가')} ${josa(srNm(r), '을를')} 뽑았다.` : r.id === id ? `${josa(tcPrN(s, sc), '이가')} 의견을 받아들여 ${josa(srNm(r), '을를')} 뽑았다.` : `${josa(tcPrN(s, sc), '은는')} 의견을 들은 뒤 ${josa(srNm(r), '을를')} 뽑았다.`) + ' 3월에 부임한다.'; };
-    return tcOpAlive(s, o).map(r => ({ t: `${srNm(r)} (${calY(s) - r.by}세)`, h: [tcKnW(s, r.id), k === 'study' ? tcGN(tcCG(r, k)) : '', r.sk[teachSk(k)] ? `${srSkN(k)} ${Math.floor(r.sk[teachSk(k)][0])}` : '', r.sk.edu ? `교육 ${Math.floor(r.sk.edu[0])}` : '', tcInd(s, r, tcCG(r, k)) ? `업계 경력 ${tcInd(s, r, tcCG(r, k))}년` : '', tcYrs(s, r) ? `교직 ${tcYrs(s, r)}년` : '', r.lc && r.lc[4] ? `임용 시험 ${Math.round(r.lc[4])}점` : ''].filter(Boolean).join(' · '), f: go(r.id) })).concat([{ t: '교장에게 맡긴다', f: go(null) }]);
+    return tcOpAlive(s, o).map(r => ({ t: `${srNm(r)} (${calY(s) - r.by}세)`, h: [tcKnW(s, r.id), k === 'study' ? tcGN(tcCG(r, k)) : '', r.sk[teachSk(k)] ? `${srSkN(k)} ${Math.floor(r.sk[teachSk(k)][0])}` : '', r.sk.edu ? `교육 ${Math.floor(r.sk.edu[0])}` : '', tcInd(s, r, tcCG(r, k)) ? `업계 경력 ${tcInd(s, r, tcCG(r, k))}년` : '', tcYrs(s, r) ? `교직 ${tcYrs(s, r)}년` : '', tcXTx(s, r.id) ? `필기 ${tcXTx(s, r.id)}` : ''].filter(Boolean).join(' · '), f: go(r.id) })).concat([{ t: '교장에게 맡긴다', f: go(null) }]);
   },
 });
 
