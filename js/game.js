@@ -245,6 +245,7 @@ const JOB_RULES = [
 // 직업 id를 새로 시작하거나(지금 하고 있으면 extra 성격으로 자리를 바꾸거나) 할 수 있는지. 막히면 이유, 되면 ''
 function jobBlock(s, id, extra, no) { // no: 그만둘 직업 (v499)
   if (id !== 'schown' && !trackOn(s, id) && jobCount(s) - (no ? no.length : 0) >= JOB_CAP) return `직업은 ${JOB_CAP}개까지라 하나를 그만둬야 새로 할 수 있다`;
+  if (id !== 'teacher' && id !== 'schown' && !trackOn(s, id) && tcSoon(s)) return '3월에 선생님으로 부임한다'; // v505 (tcpick.js)
   const A = jobTags(s, id, extra);
   for (const o of CAREER_IDS) {
     if (o === id || !CAREERS[o] || !trackOn(s, o) || no && no.includes(o)) continue;
@@ -1463,7 +1464,7 @@ function pullNow(s) {
     if (i < 0 && !PULL_MID) i = pullDue(s);
     // v252: 줄 선 창을 다 봤으면 이번 달 고정 사건 (돌려 둔 창(re)이 있으면 그것부터 — pullBack)
     if (i < 0 && !PULL_MID && !s.queue.some(q => q.re && q.at <= s.t) && fixedNext(s)) { autoEvs(s); continue; }
-    if (i < 0) return;
+    if (i < 0) { if (!PULL_MID && tcPickCk(s)) continue; return; } // v505: 기다리던 학교 창이 사라졌으면 채용을 이어서 (tcpick.js)
     const q = s.queue.splice(i, 1)[0], ev = EVENTS[q.id];
     if (typeof coAutoStale === 'function' && coAutoStale(s, q)) continue;
     if (!ev) continue;

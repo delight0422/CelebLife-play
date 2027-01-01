@@ -139,6 +139,7 @@ function schTeachY(s, y, init) {
   //   v302: 선생님이 바뀌고 늘 테니 수업 배율(schLm)을 먼저 지운다 — 3월 연습생 풀(tpMonth)이 이 앞에서 지난해 선생님으로 센 값
   //   (켄고 검수: 끝에서만 지우면 도중에 오류로 멈춘 해에는 한 해 내내 지난해 선생님으로 셌다. 지금은 그다음 부를 때 그때 선생님으로 다시 센다)
   SCH_LM.delete(w);
+  if (!init) try { tcPickGo(s, 1); } catch (e) { console.warn('[학교] 못 마친 채용은 3월에 빈 자리로 채운다', e); } // v505: 2월에 마치지 못한 채용을 창 없이 끝낸다 (tcpick.js)
   //   v409: 떠난 선생님을 모두 정리한 뒤 교장 · 교감을 정하고 (선생님 가운데서 오르면 그 과목 자리가 빈다), 빈 과목을 채운 뒤 학과장을 (teacher.js). 처음 세계의 자리는 tcStart
   for (const id in w.S) {
     const sc = w.S[id], K = schTKs(sc);
@@ -162,7 +163,8 @@ function schTeachY(s, y, init) {
   if (init) { for (const sc of Object.values(w.S)) for (const k of schTKs(sc)) { const n = schTN(sc, k), A = sc.T[k] = sc.T[k] || []; tcTrim(A, n); for (let i = 0; i < Math.max(n, A.length); i++) if (!A[i]) A[i] = schTHire(s, sc, k, y, null, true).id; } return; }
   if (w.tcv) { tcPosts(s, y); ttYear(s); } // v426: 새 교장의 교육 방침 (schtt.js — 필요한 선생님 수가 여기서 정해진다)
   //   v410: 이름난 학교부터 합격자를 고른다. v411: 기간제 (전환 · 만료) → 빈 과목 · 기간제 채우기 — 플레이어도 함께 겨룬다 (teacher.js)
-  tcGtY(s, y); tcFillY(s, y); tcSubGo(s);
+  //   v505: 2월에 정해진 사람이 부임한다 (tcpick.js) → 기간제 → 3월에 새로 빈 자리
+  const G = tcHqIn(s, y); tcGtY(s, y); tcHqGt(s, G, y); tcFillY(s, y); tcSubGo(s);
   if (w.tcv) { tcHeads(s, y); ttHeads(s); } // v426: 학과장의 시간표 (schtt.js)
 }
 // 한 달 (game.js tick — 연습생 풀의 한 달 뒤): 학교가 없으면 세우고, 3월이면 선생님을 챙긴다
@@ -224,7 +226,7 @@ function schMonth(s) {
   if (m === 1 && s.w.cly === y && s.w.goy !== y) { try { schGoY(s, y); s.w.goy = y; } catch (e) { console.warn('[학교] 교장의 임기 평가를 건너뛴다', e); } } // v435 (schev.js — 예산 앞. 자리는 3월 tcPosts에서)
   if ((m === 1 || m === 2) && s.w.cly === y && s.w.bdy !== y) { try { schBdY(s, y); s.w.bdy = y; } catch (e) { console.warn('[학교] 예산을 다음 달로 미룬다', e); } } // v428 (schpl.js)
   if ((m === 1 || m === 2) && s.w.bdy === y && s.w.sty !== y) { try { schStY(s, y); s.w.sty = y; } catch (e) { console.warn('[학교] 교사 만족도 · 채용을 다음 달로 미룬다', e); } } // v429 (schst.js)
-  if (m === 1 && s.w.sty === y && soOn(s)) { try { soFebQ(s, y); } catch (e) { console.warn('[학교] 이사장의 2월 결재를 건너뛴다', e); } } // v436 (schow.js)
+  if (m === 1 && s.w.sty === y) { try { tcPickGo(s); } catch (e) { console.warn('[학교] 2월의 교사 채용을 3월로 미룬다', e); } } // v505 (tcpick.js — v436 이사장의 2월 결재 schow.js soFebQ도 여기서)
   //   v355: 학교 제휴 — 처음 짝짓기 (새 세계) · 예전 저장 고치기 → 곧바로 끝낼 제휴 → 1월 짝짓기 (사용자: "1월(직전 학년 끝)로" — 못 했으면 5월 교내 오디션 전까지 다음 달에 — v361)
   try { schPaEnsure(s); schPaFix(s); } catch (e) { console.warn('[학교] 제휴 정리를 다음 달로 미룬다', e); }
   //   v360: 직접 운영하는 내 회사가 신청할 수 있으면 신청 창부터 (sch_pa_apply — 창을 다 마치면 그때 짝짓기 schPaDone)

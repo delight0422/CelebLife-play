@@ -58,7 +58,7 @@ function tcKnL(s, sc, k) {
 }
 // 2월 지원자 명단 · 3월 채용에서 (schow.js soInvite): 받아들이면 지원자 한 줄
 function tcKnIn(s, sc, k, y, no, x) {
-  const yes = x.knY === -y; /* 2월에 이미 받아들였다 (schow.js so_feb) */ if (yes && x.knS !== sc.id) return null; /* 다른 학교의 권유를 받아들였다 */ if (no.has(x.id) || x.knY === y || !tcPp(s, x.id) || milOn(s, x.id) /* v461 */ || y - x.by > SCH.th) return null; const r = tcKnR(s, x); if (!tcKnFree(r) || y - r.pf < GO.pf || !tcKnQ(s, x, r, k)[0]) return null; const p = tcKnP(s, sc, x, r, k); x.knY = y; delete x.knS; if (!yes) soIvAdd(s, sc);
+  const yes = x.knY === -y; /* 2월에 이미 받아들였다 (schow.js so_feb) */ if (yes && x.knS !== sc.id) return null; /* 다른 학교의 권유를 받아들였다 */ if (no.has(x.id) || x.knY === y || !tcPp(s, x.id) || milOn(s, x.id) /* v461 */ || y - x.by > SCH.th) return null; const r = tcKnR(s, x); if (!tcKnFree(r) || y - r.pf < GO.pf || !tcKnQ(s, x, r, k)[0]) return null; const p = tcKnP(s, sc, x, r, k); x.knY = y; delete x.knS; soIvAdd(s, sc); // v505: 교장에게 맡긴 자리도 2월에 바로 정해진다 (so_feb가 뺀 수를 여기서 다시 센다)
   if (!yes && !U.chance(p)) { schOpNews(s, sc, `${josa(x.name, '은는')} 학교에서 일해 달라는 권유를 사양했다.`); return null; } if (r.st === 4) delete r.st;
   const v = tcHSc(s, r, k), b = [r, v + U.normal(0, TCL.pk[2]), k, [r, v, k]]; b.iv = 1; b.kn = 1; return b;
 }
@@ -89,7 +89,7 @@ document.addEventListener('click', e => {
 function tcKnSeat(s, id) { const r = schOn(s) && s.w.P[id], sc = r && r.st !== 2 && r.sct ? s.w.S[r.sct] : null; return sc && (sc.pr && sc.pr[0] === id || sc.vp === id || sc.gt && sc.gt[0] === id || (sc.T[r.sck] || []).includes(id)) ? sc : null; }
 function tcKnNow(s, id) { return tcKnSeat(s, id) ? tcNow(s, s.w.P[id]) : ''; }
 function tcKnHeir(s, ns) {
-  const id = ns.me, r = schOn(s) && s.w.P[id], at = !!tcKnSeat(s, id); TC_HR = id; if (!r) return; const y = schYr(s), K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc; if (r.sck) K.add(r.sck);
+  const id = ns.me, r = schOn(s) && s.w.P[id], at = !!tcKnSeat(s, id); TC_HR = id; if (!r) return; tcHqDel(s, id); /* v505: 3월에 갈 곳이 정해져 있었으면 — 이제 플레이어가 스스로 지원한다 */ const y = schYr(s), K = new Set((r.th || []).filter(e => e.length >= 5 && e[5] !== 1 && e[2] !== '').map(e => e[3])), c = r.lc; if (r.sck) K.add(r.sck);
   if (c && c[0] === 2 && c[2] >= calY(s)) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r), n = Math.min(24, (c[2] - calY(s)) * 12 + 1 - calM(s)); /* 아직 들어가지 않았으면 이어 간 달에 들어간다 */ if (n < 1) (t.l = t.l || {})[g] = y; else if (!t.g) t.g = { k: g, end: ns.t + n }; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // 다니던 교육대학원
   if (c && c[0] === 1) { const t = ns.edu.tc = ns.edu.tc || {}, g = tcG(c[1], r); t.k = g; t.no = 1; if (c[4]) (t.p = t.p || {})[g] = [y, c[4]]; } // v465: 대학에서 듣던 교직 과정 (졸업하는 달은 heir.js heirUni)
   if (K.size || c && c[0] >= 3) { const t = ns.edu.tc = ns.edu.tc || {}; if (c && c[0] >= 3) (t.l = t.l || {})[tcG(c[1], r)] = y; if (c && c[0] === 4) (t.p = t.p || {})[tcG(c[1], r)] = [y, c[4] || 40]; for (const k of K) { const g = tcG(k, r); (t.l = t.l || {})[g] = y; if (!(t.p || {})[g]) (t.p = t.p || {})[g] = [y, 40]; } }

@@ -147,7 +147,7 @@ function snAppOff(s, id) { const a = s.edu && s.edu.app; if (a && a.r == null &&
 function snPurge(s, id) {
   snAppOff(s, id); const b = s.edu && s.edu.tc, w = s.w, at = q => String(q).split('.')[0] === id;
   if (b) { if (b.jb && b.jb.L) b.jb.L = b.jb.L.filter(q => !at(q)); if (b.of && at(b.of.q)) delete b.of; } if (s.apBook) s.apBook = s.apBook.filter(x => !String(x.id).startsWith(`tc_ap_${id}_`));
-  if (w.tca) { for (const k of ['pr', 'vp']) if (w.tca[k] === id) delete w.tca[k]; if (w.tca.op && w.tca.op[0] === id) delete w.tca.op; } if (w.tcw && w.tcw.L) { w.tcw.L = w.tcw.L.filter(x => x[0] !== id); if (!w.tcw.L.length) delete w.tcw; }
+  if (w.tca) { for (const k of ['pr', 'vp']) if (w.tca[k] === id) delete w.tca[k]; } tcHrPurge(s, id); // v505 (tcpick.js)
   if (w.paPick && w.paPick.k) for (const k in w.paPick.k) w.paPick.k[k] = (w.paPick.k[k] || []).filter(x => x !== id); if (w.paPr && w.paPr.id === id) delete w.paPr;
   if (w.ca && w.ca.f && tpOn(s)) for (const r of s.tp.L) if (r.hs) for (const k in w.ca.f) { const e = w.ca.f[k][r.id]; if (e && e[0] === id) e[0] = r.hs[0]; }
   for (const q of s.queue) if (q.id === 'tc_hire' && q.d && q.d.R) q.d.R = q.d.R.filter(e => e[0] !== id);

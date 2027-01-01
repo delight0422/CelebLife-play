@@ -109,7 +109,7 @@ function soBuild(s, d, X, sit) {
 function soTrk(s) { return soOn(s) ? s.tracks.schown : s.tracks.schown = { st: 'active', L: [], y0: calY(s), months: 0 }; }
 function soMake(s, d) { const sc = soBuild(s, d, { ow: [s.me, calY(s)], fo: s.me, foN: me(s).name, owR: SO.tr[1], owG: d.go }); soTrk(s).L.push(sc.id); soTcOff(s); return { sc }; }
 // 이사장은 교사가 될 수 없다: 기다리던 학교 지원 · 제의 · 예약은 없던 일 (v437)
-function soTcOff(s) { const t = s.edu && s.edu.tc; if (t) { delete t.jb; delete t.of; } if (s.apBook) s.apBook = s.apBook.filter(b => !/^tc_ap_/.test(b.id)); }
+function soTcOff(s) { const t = s.edu && s.edu.tc; if (t) { delete t.jb; delete t.of; } tcHrOffMe(s); /* v505 */ if (s.apBook) s.apBook = s.apBook.filter(b => !/^tc_ap_/.test(b.id)); }
 
 // ── 해마다 ──
 // 3월 (선생님을 뽑기 앞): 새 학년이 쓸 교실과 교무실 자리를 짓는다 (학교 돈 → 모자라면 법인 돈). 닫은 학과는 학생이 모두 졸업하면 없어진다
@@ -133,7 +133,8 @@ function schDpEnd(s, sc, H) { // H: 학생이 있는 '학교.학과'
 }
 // 2월 (예산 · 만족도 뒤): 한 창에서 예산안 · 교사 채용 · 교장 연임
 const SO_BD = {}; // 이번 2월에 교장이 올린 예산안 { 학교: [해, 지금까지, 예산안] } (schpl.js schBdY — 창이 곧바로 담아 간다)
-function soFebQ(s, y) { for (const sc of soMine(s)) { const b = SO_BD[sc.id]; delete SO_BD[sc.id]; if (soAway(s) || !sc.pr || !b || b[0] !== y || hasQd(s, 'so_feb', d => d.sc === sc.id)) continue; queueEv(s, 'so_feb', 0, { sc: sc.id, y, was: b[1], ask: b[2] }, true); } }
+//   v505: 채용을 직접 정하는 학교 (owA)는 2월의 고리가 그 학교 차례에 지원자 명단과 함께 띄운다 (H.sf → tcpick.js tcPickAsk)
+function soFebQ(s, y, H) { for (const sc of soMine(s)) { const b = SO_BD[sc.id]; delete SO_BD[sc.id]; if (soAway(s) || !sc.pr || !b || b[0] !== y || hasQd(s, 'so_feb', d => d.sc === sc.id)) continue; if (sc.owA) { H.sf[sc.id] = [b[1], b[2]]; continue; } queueEv(s, 'so_feb', 0, { sc: sc.id, y, was: b[1], ask: b[2] }, true); } }
 // 이사장이 직접 정하는 승진 (3월)
 function soUpMe(s, sc) { return schOwMe(s, sc) && !!sc.owA && !soAway(s); }
 const SO_RC = {}; // 이번 3월에 새로 고른 학과장 { 학교: [학과 …] } (teacher.js tcHeads)
@@ -151,7 +152,7 @@ function soInvP(s, sc, r) { const P = SCH_IV.ok, f = s.w.S[r.sct]; return f ? U.
 function soIvN(s, sc) { return sc.owN && sc.owN[0] === schYr(s) ? sc.owN[1] : 0; } // 이 학년도에 이미 권유한 사람
 function soIvAdd(s, sc) { if (calM(s) !== 2) sc.owN = [schYr(s), soIvN(s, sc) + 1]; } // 권유를 썼다 (3월에 쓰는 것은 지난 학년도에 권한 것이라 새 학년도에 세지 않는다 — v439)
 function soInvite(s, sc, k, y, no) {
-  const id = sc.owI && sc.owI[k]; if (!id) return null; delete sc.owI[k]; if (!Object.keys(sc.owI).length) delete sc.owI; const kn = s.people[id]; if (kn && !(s.w.P[id] && s.w.P[id].sct)) return tcKnIn(s, sc, k, y, no, kn); /* v439: 아는 사람 (tckn.js) */ if (!schOwMe(s, sc)) return null; /* 교장은 다른 학교 선생님에게 권하지 못한다 */ const r = s.w.P[id], f = r && r.sct && s.w.S[r.sct]; if (!f || f === sc || no.has(id) || !tcLive(s, f, id) || !(f.T[k] || []).includes(id) || y - r.by > SCH.th || (TC_IVF[f.id] || 0) >= SCH_MV.n[2]) return null; soIvAdd(s, sc);
+  const id = sc.owI && sc.owI[k]; if (!id || !tcHr(s)) return null; delete sc.owI[k]; if (!Object.keys(sc.owI).length) delete sc.owI; if (tcTaken(s, id)) return null; /* v505: 더 나은 학교로 가기로 했다 */ const kn = s.people[id]; if (kn && !(s.w.P[id] && s.w.P[id].sct)) return tcKnIn(s, sc, k, y, no, kn); /* v439: 아는 사람 (tckn.js) */ if (!schOwMe(s, sc)) return null; /* 교장은 다른 학교 선생님에게 권하지 못한다 */ const r = s.w.P[id], f = r && r.sct && s.w.S[r.sct]; if (!f || f === sc || no.has(id) || !tcLive(s, f, id) || !(f.T[k] || []).includes(id) || milOn(s, id, r) /* v505 */ || y - r.by > SCH.th || !tcMvCap(s, r)) return null; soIvAdd(s, sc);
   if (!U.chance(soInvP(s, sc, r))) { schOpNews(s, sc, `${f.n} ${srNm(r)} 선생님은 지금 학교에 남기로 했다.`); return null; } const v = tcHSc(s, r, k), b = [r, v + U.normal(0, TCL.pk[2]), k, [r, v, k]]; b.iv = 1; return b;
 }
 function soInvL(s, sc, k) {
@@ -247,16 +248,16 @@ function spSgT(v) { return `${v > 0 ? '+' : ''}${spWon(v)}`; }
 E({
   id: 'so_feb', cat: '학교', tag: 'career', card: 'cbp-card', keepPop: true, title: (s, d) => `${s.w.S[d.sc].n} ${d.y}학년도 결재`, cond: (s, d) => !!s.w.S[d.sc] && schOwMe(s, s.w.S[d.sc]) && !!s.w.S[d.sc].pr && !soAway(s) && calY(s) === d.y && calM(s) < 3,
   init(s, d) {
-    const sc = s.w.S[d.sc], g = sc.go, n = d.y - sc.pr[1]; d.tb = 'bd'; d.cut = {}; d.X = []; d.q = schMoStu(s, d.y - 1)[sc.id] || [0, 0, 0, 0]; if (g && g.re != null && n >= TC.tm) { d.G = JSON.parse(JSON.stringify(g)); d.o = schGoV(s, sc, g); d.re = g.re; d.end = n >= TC.tm * 2 ? 1 : 0; d.go = sc.owG || g.d; }
-    if (sc.owA && calM(s) === 1) { const V = tcVac(s, sc, d.y), td = schTdP(s, sc); npcSeeded(`${s.w.id}:sohl:${sc.id}:${d.y}`, () => { const C = tcCand(s, d.y), M = tcMvL(s, d.y), u = new Set(); TC_IVY.clear(); TC_IVF = {}; for (const k in V) { const L = tcHireL(s, sc, k, V[k], d.y, C, M); if (!L.length) continue; const v = e => { const r = s.w.P[e[0]]; return tcHSc(s, r, k) + schTdPt(s, td, r, 0, 0, k); }, S = L.slice().sort((a, b) => v(b) - v(a)); for (let i = 0; i < Math.min(V[k], L.length); i++) { const b = S.find(e => !u.has(e[0])); if (b) u.add(b[0]); d.X.push({ k, L: S, r: b ? b[0] : null, v: b ? b[0] : null }); } } }); }
+    const sc = s.w.S[d.sc], g = sc.go, n = d.y - sc.pr[1]; d.tb = 'bd'; d.cut = {}; d.X = calM(s) === 1 && d.X || []; d.q = schMoStu(s, d.y - 1)[sc.id] || [0, 0, 0, 0]; if (g && g.re != null && n >= TC.tm) { d.G = JSON.parse(JSON.stringify(g)); d.o = schGoV(s, sc, g); d.re = g.re; d.end = n >= TC.tm * 2 ? 1 : 0; d.go = sc.owG || g.d; }
+
   },
   text: () => '', html: (s, d) => soFebHTML(s, d), form: () => [], submitT: () => '결재한다', sim: () => ({}),
   submit(s, d) {
     const sc = s.w.S[d.sc], o = [], b = soFebBd(d), C = schBdK(sc).filter(k => b[k] !== d.ask[k]); sc.bd = Object.assign({}, sc.bd, b); schRlUp(s, sc, C.length ? SCH_RL.n : SCH_RL.y); SCH_LM.delete(s.w); o.push(C.length ? `예산안에서 ${C.map(k => SCH_BD[k].n).join(' · ')} 예산을 한 단계 깎았다.` : '교장이 올린 예산안을 승인했다.');
     if (d.G && sc.go && !d.G.dec && !d.end) { sc.go.re = d.re; if (d.re) { sc.owG = sc.go.nd = d.go; } o.push(d.re ? `${tcPrN(s, sc)}에게 ${TC.tm}년을 더 맡겼다. 다음 임기의 방향은 '${GO_N[d.go]}'.` : `${tcPrN(s, sc)}의 임기는 이달로 끝난다. 새 교장은 3월에 정한다.`); }
-    const Q = [], got = new Set(); TC_IVF = {}; npcSeeded(`${s.w.id}:sohd:${sc.id}:${d.y}`, () => { for (const x of d.X) { if (!x.v) continue; const B = x.k === 'study' ? tcSgB(s, sc) : null, L = x.L.map(e => s.w.P[e[0]]).filter(r => r && !got.has(r.id) && !(r.sct && (TC_IVF[r.sct] || 0) >= SCH_MV.n[2])).map(r => [r, tcHSc(s, r, x.k) + (B ? B(tcCG(r, x.k)) : 0), x.k]); if (!L.some(e => e[0].id === x.v)) continue; const w = tcRec(s, sc, L, { h: 1, rec: L.some(e => e[0].id === x.r) ? x.r : null, ow: x.v })[0][0]; got.add(w.id); if (w.sct) TC_IVF[w.sct] = (TC_IVF[w.sct] || 0) + 1; Q.push([x.k, w.id].concat((x.L.find(e => e[0] === w.id) || [])[2] || [])); } });
-    for (const x of d.X) { const e = x.v ? null : x.L.find(e => e[1] === 'k' && !got.has(e[0])); if (e && s.people[e[0]]) { (sc.owI = sc.owI || {})[x.k] = e[0]; s.people[e[0]].knY = -d.y; s.people[e[0]].knS = sc.id; if (soIvN(s, sc)) sc.owN[1]--; /* 두 번 세지 않게 */ } } /* v439: 교장에게 맡긴 자리 — 이미 받아들인 사람은 3월 지원자에 그대로 든다 (tckn.js tcKnIn) */
-    if (Q.length) { sc.hq = [d.y, Q]; o.push(`${Q.map(e => `${srSkN(e[0])} ${srNm(s.w.P[e[1]])}`).join(' · ')} 선생님을 뽑았다. 3월에 부임한다.`); } return { log: `${sc.n} — ${o.join(' ')}` };
+    const Q = []; if (tcHr(s)) npcSeeded(`${s.w.id}:sohd:${sc.id}:${d.y}`, () => { for (const x of d.X) { if (!x.v || !(tcVac(s, sc, d.y)[x.k] > 0)) continue; const B = x.k === 'study' ? tcSgB(s, sc) : null, L = x.L.filter(e => { const r = s.w.P[e[0]]; return r && !tcTaken(s, r.id) && (!r.sct || tcMvCap(s, r, e[2])); }).map(e => s.w.P[e[0]]).map(r => [r, tcHSc(s, r, x.k) + (B ? B(tcCG(r, x.k)) : 0), x.k]); if (!L.some(e => e[0].id === x.v)) continue; const w = tcRec(s, sc, L, { h: 1, rec: L.some(e => e[0].id === x.r) ? x.r : null, ow: x.v })[0][0]; tcHqPut(s, sc, x.k, w.id, (x.L.find(e => e[0] === w.id) || [])[2]); Q.push([x.k, w.id]); } });
+    for (const x of d.X) { const e = x.v ? null : x.L.find(e => e[1] === 'k' && !tcTaken(s, e[0])); if (e && s.people[e[0]]) { (sc.owI = sc.owI || {})[x.k] = e[0]; s.people[e[0]].knY = -d.y; s.people[e[0]].knS = sc.id; if (soIvN(s, sc)) sc.owN[1]--; /* 두 번 세지 않게 */ } } /* v439: 교장에게 맡긴 자리 — 이미 받아들인 사람은 교장이 정할 때 그대로 든다 (tckn.js tcKnIn) */
+    if (Q.length) o.push(`${Q.map(e => `${srSkN(e[0])} ${srNm(s.w.P[e[1]])}`).join(' · ')} 선생님을 뽑았다. 3월에 부임한다.`); tcPickOn(s, 'so_feb', d.sc); return { log: `${sc.n} — ${o.join(' ')}` };
   },
 });
 // ── v439: 8월 — 다음 학년도 입학 요강의 학과 (기획-v439.md) ──

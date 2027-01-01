@@ -90,8 +90,8 @@ function evAsk(s, sc, w) { if (schOwMe(s, sc)) return 0; /* v436 */ const m = sc
 function evFire(s, sc, e, C) { const F = EVP.f, a = schGoPc(s, sc), u = U.clamp((EVP.M[e] || 0) * C * (1 + (50 - schRl(s, sc)) / 100 * 0.6) * (1 - a * 0.2) * (GO_TD[schOwTd(s, sc)] || [0, 1])[1], 0, 1.2); return !schOwR(s, sc) ? 0 : U.clamp(F[0] + F[1] * Math.pow(Math.min(1, u), F[2]), 0, F[3]); }
 // 학년 도중에 학교를 떠나는 선생님 (큰 사고): 자격을 잃어 다른 학교도 뽑지 않는다. 자리는 곧바로 다른 사람이
 function evLeave(s, sc, id) {
-  const r = tcLive(s, sc, id); if (!r || id === s.me || !r.sck) return ''; const y = schYr(s), k = r.sck, n = srNm(r); tcOut(sc, r); schTEnd(s, r, y, true); delete r.lc; r.pf = 9999; /* 다시는 (teacher.js tcPassL) */
-  tcHrOff(s, sc, id); tcDhOff(s, sc, id); npcSeeded(`${s.w.id}:evl:${sc.id}:${s.t}`, () => tcSeatFill(s, sc, k)); SCH_LM.delete(s.w); ttMoved(s); return n;
+  const r = tcLive(s, sc, id); if (!r || id === s.me || !r.sck) return ''; const y = schYr(s), k = r.sck, n = srNm(r), go = tcHr(s) && tcHr(s).X[id]; /* v505: 2월에 다른 학교로 가기로 한 사람 */ tcOut(sc, r); schTEnd(s, r, y, true); delete r.lc; r.pf = 9999; /* 다시는 (teacher.js tcPassL) */
+  tcHrOff(s, sc, id); tcDhOff(s, sc, id); tcHqOff(s, id); if (!go || go === sc.id) npcSeeded(`${s.w.id}:evl:${sc.id}:${s.t}`, () => tcSeatFill(s, sc, k)); /* 그 자리는 2월에 이미 정했다 */ SCH_LM.delete(s.w); ttMoved(s); return n;
 }
 function evT(s, sc, d) { const r = tcLive(s, sc, d.id); return r ? `${srNm(r)} 선생님` : '그 선생님'; }
 // 활동하는 졸업생이나 제휴 회사의 사람 (업계 특강과 같은 사람들 — schrs.js)
