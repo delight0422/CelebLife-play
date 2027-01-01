@@ -145,6 +145,8 @@ function srRecRow(s, x) {
   if (x.k === 's') { const sc = schOn(s) ? schRec(s, x.id) : null; return !sc ? '' : sc.cl ? snXRow(sc) : srSRow(sc); }
   if (x.k === 'v') { const v = auShows(s).find(z => z.y === +x.id); return v ? auShRow(s, v) : ''; }
   if (x.k === 'x') return pastRecRow(s, x.id); // v450
+  if (x.k === 'h' && String(x.id).startsWith('fest:')) { const f = festBy(x.id.slice(5)); return f ? festRowHTML(s, f) : ''; } // v514 (fest.js)
+  if (x.k === 'h' && String(x.id).startsWith('ct:')) { const c = plCtBy(x.id.slice(3)); return c ? plCtRowHTML(s, c) : ''; } // v522 (playerev.js)
   if (x.k === 'h') return s.w && s.w.vn && s.w.vn[x.id] ? vnRow(s, x.id) : ''; // v424 (venue.js)
   if (/^ch:\d+$/.test(x.id)) { const e = (s.w && s.w.Ch || []).find(z => z.i === +x.id.slice(3)); return e ? srChRow(e) : ''; }
   const c = srCo(x.id);
@@ -349,6 +351,7 @@ function srNHTML(s, id) {
   //   v330: 가수 · 팀의 기록 (대표곡 · 차트 1위 · 음악방송 1위 · 수상 — market.js mktNRows)
   if (typeof mktNRows === 'function' && NPC_FANM[n.f]) for (const r of mktNRows(s, n)) R.push(r);
   if (n.vs && vnN(n.vs[1])) R.push(['최근 단독 공연', `${vnWhen(n.vs[0])} · ${vnN(n.vs[1])} (${vnSold(n.vs[2], n.vs[3], n.vs[1])})`]); // v424 (venue.js)
+  if (n.fsv) R.push(['최근 페스티벌', `${vnWhen(n.fsv[0])} · ${n.fsv[1]}${n.fsv[2] ? ' (마지막 순서)' : ''}`]); // v514 (fest.js)
   //   v333: 배우 · 성우의 출연작 · 데뷔작 (market.js mktVRows)
   if (typeof mktVRows === 'function' && (n.f === 'actor' || n.f === 'voice')) for (const r of mktVRows(s, n)) R.push(r);
   //   v338: 예능인의 고정 프로그램 · 수상 (market.js mktERows)
@@ -375,8 +378,11 @@ function srNHTML(s, id) {
 function srByHTML(s, n) {
   //   v316: 최근 곡을 만든 사람 (작곡 · 작사 · 프로듀서 · 안무 — npc.js msCredits)
   //   v317: 업계 배우 · 성우 · 버튜버는 최근 작품 (wk.by — npc.js MS_F 차례)
-  const BY = n.rl && n.rl.by ? n.rl.by : n.wk && n.wk.by ? n.wk.by : null, RJ = n.rl && n.rl.by ? 'clpd' : MS_F[n.f] || '';
+  //   v512: 세션 넷도 (npc.js msSes)
+  const BY = n.rl && n.rl.by ? n.rl.by.concat(n.rl.ss || []) : n.wk && n.wk.by ? n.wk.by : null, RJ = n.rl && n.rl.by ? 'clpd' + MS_SS : MS_F[n.f] || '';
   const B = BY ? BY.map((pid, i) => pid && srRec(s, pid) && MS_J[RJ[i]] ? [pid, MS_J[RJ[i]].r] : null).filter(Boolean) : [];
+  const MY = BY && n.rl && n.rl.by ? BY.map((pid, i) => pid === s.me && MS_J[RJ[i]] ? MS_J[RJ[i]].r : '').filter(Boolean) : []; // v515: 플레이어가 맡은 자리
+  if (MY.length) return srSec('최근 곡을 만든 사람', B.length + 1) + `<div class="pbn-list"><div class="pbn"><span class="pav sr-ic">🎧</span><span class="pbn-b"><b>${U.esc(me(s).name)}</b><span class="pbn-s">${U.esc(MY.join(' · '))}</span></span></div>${B.map(b => srPRow(s, b[0], msCrSub(s, b))).join('')}</div>`;
   return !B.length ? '' : srSec(n.rl && n.rl.by ? '최근 곡을 만든 사람' : n.f === 'vtuber' ? '최근 영상을 만든 사람' : '최근 작품을 만든 사람', B.length) + `<div class="pbn-list">${B.map(b => srPRow(s, b[0], msCrSub(s, b))).join('')}</div>`;
 }
 // 이름을 비운 '업계 인물' 칩: 아는 업계 인물 (n.kn · n.fol)을 분야마다 — 고른 직업과 관련 있는 분야가 먼저 (ui.js pplNpcFs)

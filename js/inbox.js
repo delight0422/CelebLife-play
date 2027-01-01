@@ -10,7 +10,7 @@ const INBOX = {};
 // 회사 제작 의뢰는 그 회사를 CEO가 맡고 있으면 CEO가 바로 답한다 (v237: 창을 띄우지 않는다. 예전에는 company.js coCeoMonth가 다음 달에 답했다)
 const MSG_CEO = { co_vad: 'video', co_aad: 'anime' };
 // 제안이 어느 직업의 일인가 (v237 업계 냉대: 그 직업으로 오는 제안이 드물어진다). 받으면 시작하는 직업(선택지의 nj)도 함께 본다
-const MSG_JOB = { ag_offer: m => m.d.kind, idol_solo: 'idol', band_fest: 'band', session: 'player', recital: 'player', solo_ost: 'solo', solo_feat: 'solo', cast_offer: 'actor', var_fixed: 'variety', dc_offer: 'dancer', mcn_offer: 'youtube',
+const MSG_JOB = { ag_offer: m => m.d.kind, idol_solo: 'idol', band_fest: 'band', fest_inv: m => m.d.j, session: 'player', glive: 'player', plcol: 'player', recital: 'player', solo_ost: 'solo', solo_feat: 'solo', cast_offer: 'actor', var_fixed: 'variety', dc_offer: 'dancer', mcn_offer: 'youtube',
   w_name: 'composer', w_adopt: m => m.d.kind, w_team: m => m.d.kind, p_offer: 'producer', choreo: 'trainer', pf_inv: 'prof', tu_ol: 'tutor', ded_offer: 'editor', wb_cp_offer: m => m.d.id, dir_side: 'director', script_order: 'writer', script_fix: 'writer', tl_offer: 'translator' }; // v250: 번역 의뢰 (translator.js)
 function msgJobs(s, m) {
   const J = [], x = MSG_JOB[m.kind], j = typeof x === 'function' ? x(m) : x;

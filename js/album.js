@@ -369,7 +369,7 @@ function albMk(s, a, picks, ti, pol, boss) {
   const j = a.by && s.people[a.by];
   //   v372: sz 앨범 규모 · 곡마다 작곡가 번호 · 완성도 (화면에는 안 보인다 — 수록곡 차트 v373에 쓴다)
   //   v379: 곡마다 완성도는 다듬은 뒤 값 (타이틀 dq · 수록곡 편곡 몫 da) · st 편곡 · 연습 · 녹음 달 (제작 과정 창)
-  return { boss, cs: a.cs.slice(), src: a.src.slice(), n: a.n, stk: a.stk, cut: a.cut ? a.cut.length : undefined, by: j ? j.name : a.byN || '', k: a.five.length, sz: a.size || undefined, st: a.size && ALB_SIZE[a.size] && !a.len ? ALB_SIZE[a.size].st.slice() : undefined, pk: picks.map(d => ({ t: d.title, by: albBy(s, d), c: d.c, ti: d === ti ? 1 : 0, cid: d.cid || undefined, q: Math.round((d.q || 0) + (d === ti ? pol.dq || 0 : pol.da || 0)) })).sort((p, q) => q.ti - p.ti), arr: pol.arr || '', lyr: pol.lyr || '' };
+  return { boss, cs: a.cs.slice(), src: a.src.slice(), n: a.n, stk: a.stk, cut: a.cut ? a.cut.length : undefined, by: j ? j.name : a.byN || '', k: a.five.length, sz: a.size || undefined, st: a.size && ALB_SIZE[a.size] && !a.len ? ALB_SIZE[a.size].st.slice() : undefined, pk: picks.map(d => ({ t: d.title, by: albBy(s, d), c: d.c, ti: d === ti ? 1 : 0, cid: d.cid || undefined, q: Math.round((d.q || 0) + (d === ti ? pol.dq || 0 : pol.da || 0)) })).sort((p, q) => q.ti - p.ti), arr: pol.arr || '', lyr: pol.lyr || '', dn: pol.dn || undefined, sn: pol.sn && pol.sn.length ? pol.sn : undefined /* v513: 안무가 · 세션 */ };
 }
 // 성적표 위의 '제작 과정' 배너 (누르면 작은 창)
 function albBannerHTML(mk) { return mk && typeof popBtnHTML === 'function' ? `<div class="co-last">${popBtnHTML('🎼 제작 과정', albStepsHTML(mk))}</div>` : ''; }
@@ -387,6 +387,8 @@ function albStepsHTML(mk) {
     ['편곡 · 작사', (mk.arr || mk.lyr ? `편곡 ${mk.arr || (mk.boss === '나' ? '직접' : '회사')} · 작사 ${mk.lyr || (mk.boss === '나' ? '직접' : '회사')}` : mk.boss === '나' ? '직접' : '회사에서') + (mk.st ? ` · ${albMonW(mk.st[0])}` : '')],
   ];
   //   v379: 편곡 · 연습 · 녹음 달 (mk.st). 그 앞 앨범은 예전처럼 녹음만
+  if (mk.dn) R.push(['안무', mk.dn]);
+  if (mk.sn) R.push(['세션', mk.sn.join(' · ')]);
   if (mk.wd) ; else if (mk.st) R.push(['연습', albMonW(mk.st[1])], ['녹음', albMonW(mk.st[2])]);
   else R.push(['녹음', ['한 달', '두 달', '석 달'][Math.max(0, (mk.sz ? albSz(mk.sz).make : 2) - 2)] || '한 달']);
   // 내가 낸 곡이 어디까지 갔는지 (v154: 가수가 '자작곡 쓰기'를 켜 뒀을 때)
@@ -483,6 +485,7 @@ function albNpc(s, o) {
     waMyUse(s, W, picks, sc.five, cut);
   } else albTitleFit(x, picks, sc.five, demos);
   const ti = picks[0], pol = albPolish(s, x, U.chance(o.out != null ? o.out : [0, 0, 0.4, 0.8][o.tier] || 0));
+  const sg = o.stg || (o.key === 'me:idol' ? 'idolg' : o.key === 'me:solo' && !soloInst(s) ? 'solo' : ''); if (sg) msStage(s, pol, sg, o.key || 'me:' + sg, o.fans); // v513: 안무가 · 세션 (npc.js)
   if (o.ag) pol.dq += tqAlb(s, o.ag, o.key === 'me:band' ? 'band' : o.key === 'me:solo' ? 'solo' : 'idolg'); // v403: 소속사 트레이너 몫 (monthly.js)
   // 가사: 내 작사 실력이 맡을 사람보다 좋으면 타이틀곡, 조금 모자라면 수록곡 하나
   let lyr = null;

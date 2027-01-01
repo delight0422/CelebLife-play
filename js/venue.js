@@ -131,12 +131,14 @@ function vnShow(s, id, nm, sold, cap, nid) {
 // 실제로 있는 그룹 · 밴드 · 솔로가 (앨범을 낸 뒤부터) 자기 팬 수에 맞는 크기에서 공연을 연다. 올 사람 · 비용 · 관객은 플레이어와 같은 식 (크기는 vnBestT). 돈은 세계 회사의 '행사 · 광고 · 콘서트' 몫에 이미 들어 있어 (worldco.js) 다시 더하지 않는다
 // VN_W 분야 → [어느 표, 팬 하한, 몇 달에 한 번, 표값]
 const VN_W = { idolg: ['cc', 30e4, 12, 121000], band: ['so', 1500, 12, 0], solo: ['so', 3e4, 24, 77000] };
+// 그 가수가 그달 (달력 달 mt)에 단독 공연을 여는가 (v519: 연주가의 공연 세션은 한 달 앞서 부른다 — playerev.js)
+function vnWDue(n, mt) { const W = VN_W[n.f]; return !!W && n.ph !== 'rest' && !!(n.disc && n.disc.length) && n.fans >= W[1] && (mt + idSeed(n.id)) % W[2] === 0; }
 function vnWMonth(s) {
   if (!wOn(s) || !npcOn(s)) return; vnEnsure(s);
   const mt = vnMt(s);
   npcSeeded(`${s.w.id}:vnm:${mt}`, () => {
     for (const n of s.npc.L) {
-      const W = VN_W[n.f]; if (!W || n.ph === 'rest' || !(n.disc && n.disc.length) || !(n.fans >= W[1]) || (mt + idSeed(n.id)) % W[2]) continue;
+      if (!vnWDue(n, mt)) continue; const W = VN_W[n.f];
       const P = 0.6 + (n.pop || 0) / 100 * 0.8, T = W[0] === 'cc' ? CC_VENUE : SOLO_VENUE, k = W[0] === 'cc' ? CC_SHOWS : 1;
       let dm = n.f === 'idolg' ? n.fans * 0.05 : n.f === 'band' ? n.fans * bandLiveRate(n.fans) * P : n.fans * SOLO_LIVE_RATE * P;
       dm *= n.ag ? wcoRsM(s, n.ag, 'sg') : 1; // v483: 무대 기술
@@ -153,11 +155,13 @@ function vnWhen(t) { return `${Math.floor(t / 12)}년 ${t % 12 + 1}월`; }
 function vnSold(n, cap, id) { const k = Math.round((cap || 0) / vnT(vnK(id)).seat); return `${k > 1 ? `${k}회 공연 · ` : ''}관객 ${n.toLocaleString()}명${cap && n >= cap ? ' · 매진' : ''}`; }
 function vnRow(s, id, hd) { const r = s.w.vn[id]; return `<button type="button" class="pbn" data-srh="${id}"><span class="pav sr-ic">🎪</span><span class="pbn-b"><b>${U.esc(vnN(id))}</b><span class="pbn-s">${U.esc(`${hd ? srRg(r[0]) : `${vnT(vnK(id)).n} · ${vnSub(s, id)}`}${r[2] ? ` · ${r[2]}년에 문을 닫음` : ''}`)}</span></span><span class="pbn-go">보기 ›</span></button>`; }
 function vnListHTML(s) {
-  vnEnsure(s); let h = '';
+  vnEnsure(s); let h = festListHTML(s) + plCtListHTML(s); // v514: 페스티벌 (fest.js) · v522: 연주 경연 (playerev.js)
   for (const k in VN_KD) { const L = vnLK(s, k); if (L.length) h += srSec(`${vnT(k).n} · ${vnT(k).seat.toLocaleString()}석`, L.length) + `<div class="pbn-list">${L.map(id => vnRow(s, id, 1)).join('')}</div>`; }
   return h || `<p class="empty">기록이 없어요.</p>`;
 }
 function vnHTML(s, id) {
+  if (String(id).startsWith('fest:')) return festHTML(s, id); // v514 (fest.js)
+  if (String(id).startsWith('ct:')) return plCtHTML(s, id); // v522 (playerev.js)
   const r = s.w && s.w.vn && s.w.vn[id]; if (!r) return `<p class="empty">기록이 없어요.</p>`; const V = vnT(vnK(id));
   let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🎪</span><div><div class="pi-name">${U.esc(vnN(id))}</div><div class="pi-sub">${U.esc(`${V.n} · ${srRg(r[0])}`)}</div></div></div>`
     + infoTable([['좌석', `${V.seat.toLocaleString()}석`], ['연 해', `${r[1]}년`]].concat(typeof schHlOf === 'function' && schHlOf(s, id).length ? [['빌려 쓰는 학교', schHlOf(s, id).map(sc => sc.n).join(' · ')]] : []).concat(r[2] ? [['문 닫은 해', `${r[2]}년`]] : []));
@@ -173,13 +177,13 @@ E({
   id: 'live_hall', cat: '단독 공연', tag: 'career',
   title: (s, d) => `${SOLO_VENUE[d.v].n} · ${SOLO_VENUE[d.v].seat.toLocaleString()}석`,
   bg: (s, d) => d && d.j === 'band' ? 'jamroom' : null,
-  init(s, d) { if (!(d.j === 'band' ? bandOn(s) : soloOn(s)) || !vnL(s, 'so', d.v).length) d.skip = true; },
+  init(s, d) { if (!(d.j === 'band' ? bandOn(s) : d.j === 'player' ? trackOn(s, 'player') : soloOn(s)) || !vnL(s, 'so', d.v).length) d.skip = true; },
   text: () => '어느 공연장을 빌릴까.',
   ch(s, d) {
     const V = SOLO_VENUE[d.v], band = d.j === 'band', t = s.tracks[d.j], n = band ? bandMembers(s, t).length + 1 : 1, lb = band && bandLb(s) ? 1 : 0;
     return vnL(s, 'so', d.v).map(id => {
       const c = vnCost(s, 'so', d.v, id), my = band && !lb ? Math.round(c / n) : c, dm = d.dm * vnAM(s, id);
-      return { t: `${vnN(id)} (${REGION_BY[s.w.vn[id][0]].n})`, h: `예상 관객 ${Math.min(V.seat, Math.round(dm / 10) * 10).toLocaleString()}명 · ${vnFillT(dm / V.seat)} · 비용 ${fmtWon(c)} (대관 ${fmtWon(vnRent(s, 'so', d.v, id))})${lb ? ' (레이블이 낸다)' : band ? ` 가운데 내 몫 ${fmtWon(my)}` : ''}${livePayShort(s, my, d.j)}`, ok: s => jobMoney(s, d.j) >= my, f: s => band ? bandLiveBook(s, d.v, id) : soloLiveBook(s, d.v, id) };
-    }).concat([{ t: '다른 크기를 고른다', no: 1, f: s => { const e = band ? 'band_concert' : 'solo_concert'; if (s.pending) queueEv(s, e, 0, {}, true); else fireEvent(s, e, {}); return ''; } }]);
+      return { t: `${vnN(id)} (${REGION_BY[s.w.vn[id][0]].n})`, h: `예상 관객 ${Math.min(V.seat, Math.round(dm / 10) * 10).toLocaleString()}명 · ${vnFillT(dm / V.seat)} · 비용 ${fmtWon(c)} (대관 ${fmtWon(vnRent(s, 'so', d.v, id))})${lb ? ' (레이블이 낸다)' : band ? ` 가운데 내 몫 ${fmtWon(my)}` : ''}${livePayShort(s, my, d.j)}`, ok: s => jobMoney(s, d.j) >= my, f: s => band ? bandLiveBook(s, d.v, id) : d.j === 'player' ? plRcBook(s, d.v, id) : soloLiveBook(s, d.v, id) };
+    }).concat([{ t: '다른 크기를 고른다', no: 1, f: s => { const e = band ? 'band_concert' : d.j === 'player' ? 'player_rcbook' : 'solo_concert'; if (s.pending) queueEv(s, e, 0, {}, true); else fireEvent(s, e, {}); return ''; } }]);
   },
 });

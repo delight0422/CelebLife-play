@@ -818,7 +818,7 @@ const FLAVOR = [
   { c: s => age(s) >= 7 && age(s) < 13, x: '받아쓰기에서 100점을 받았다.', f: { sk: { study: 0.4 } }, w: s => me(s).tal.intel >= 45 ? 1 : 0 },
   { c: s => age(s) >= 7 && age(s) < 13, x: '음악 시간에 노래를 불렀더니 박수가 나왔다.', f: { sk: { vocal: 0.4 }, stress: -2 } },
   { c: s => age(s) >= 7 && age(s) < 13, x: '친구 생일 파티에 다녀왔다.' },
-  { c: s => age(s) >= 10 && age(s) < 19, x: '친구들과 코인노래방에서 목이 쉬도록 노래했다.', f: { sk: { vocal: 0.4 } } },
+  { c: s => age(s) >= 10 && age(s) < 19 && !starKid(s), x: '친구들과 코인노래방에서 목이 쉬도록 노래했다.', f: { sk: { vocal: 0.4 } } },
   { c: s => age(s) >= 10 && age(s) < 19, x: '밤새 아이돌 무대 영상을 돌려 봤다.', f: { stress: -2 } },
   { c: s => age(s) >= 13 && age(s) < 19, x: '시험을 망쳤다.', f: { stress: 2 } },
   { c: s => age(s) >= 13 && age(s) < 19, x: '거울 앞에서 표정 연습을 했다.', f: { sk: { acting: 0.3 } } },

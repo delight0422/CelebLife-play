@@ -7,7 +7,7 @@
 //   수록곡은 실제 곡 하나하나가 차트에서 겨룬다 — 힘은 그 곡 완성도로 (music.js chartBsX — 플레이어와 같다)
 // 업계 기록 n에 붙는 것
 //   n.alb 만들고 있는 앨범 { id 앨범 번호, sz 규모, at 기획한 달, rel 나올 달, w 그달 몇째 주 (0~3), ag 만드는 회사 자리 ('ag:번호' — 소속 없음은 ''), db 데뷔작, dl 밀린 달 수
-//     곡이 정해지면: c 컨셉, sg 곡 목록 (타이틀이 맨 앞), by 타이틀을 만든 사람 [작곡, 작사, 프로듀서, 안무], dq 타이틀 힘에 더할 몫, due 제작비 (발매 때 나간다) }
+//     곡이 정해지면: c 컨셉, sg 곡 목록 (타이틀이 맨 앞), by 타이틀을 만든 사람 [작곡, 작사, 프로듀서, 안무], ss 세션 [기타, 베이스, 건반, 드럼] (v512), dq 타이틀 힘에 더할 몫, due 제작비 (발매 때 나간다) }
 //   n.anx 다음 앨범을 기획할 달 · n.lastFull · n.lastSize · n.aFlops · n.relT 지난 앨범 (플레이어 회사 그룹의 lastFull · lastSize · flops · relT와 같은 뜻)
 //   n.disc 낸 앨범 (오래된 것부터 · 하나도 지우지 않는다): { id, y · m 낸 해 · 달 (1~12), z 규모, c 컨셉, s 곡 [[제목, 작곡가 번호, 작곡가 이름, 완성도, 최고 순위 (0 — 차트 밖), 차트에 든 주 수, 역주행한 주]], e 평가 (0~100), j 판정 (0 실패 · 1 무난 · 2 성공), al 판매 장수, rv 매출, an 낸 회사 이름, db 데뷔작 · ff 첫 정규 · cl 명반 · n1 음원 1위 주 수 · s1 음악방송 1위 }
 //     앨범 이름은 플레이어 앨범처럼 타이틀곡 이름
@@ -297,10 +297,11 @@ function waPut(s, n, a, B, D, L, c, tt, pd) {
   if (B) { const on = new Set(L.map(d => d.z).filter(Boolean)); B.songs = B.songs.filter(z => !on.has(z)); for (const d of D) if (!d.z && !L.includes(d)) stkBack(s, d, a.nm, 'c', s.t); } // 실은 곡만 창고에서 빠지고, 안 실린 창고 밖 곡은 작곡가에게
   //   편곡 · 작사: 큰 회사는 밖에 맡긴다 (album.js albPolish와 같은 크기) — 편곡 몫은 모든 곡, 작사 몫은 타이틀만
   const cr = msCredits(s, n, { id: L[0].cid }, !pd ? null : me_ ? { id: s.me, sk: { compose: [pd.co] } } : s.w.P[pd.id]), out = cr && U.chance([0, 0, 0.4, 0.8][a.t]), lv = (i, j) => cr && cr.by[i] ? cr.by[i] === s.me && me_ ? pd.co : msLv(s.w.P[cr.by[i]], j) : 50, wa = 0.25 + lv(2, 'p') * 0.02, wl = 0.25 + lv(1, 'l') * 0.015;
-  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, tr = tqAlb(s, a.id, n.f), mx = a.k ? wcoRsM(s, a.k, 'mx') : 0 /* v483: 녹음 · 믹싱 기술 */, T = [...tt]; // v403: tr 그 회사 트레이너 몫 (monthly.js)
+  const dq = out ? U.clamp(0.5 + lv(2, 'p') * 0.02 + lv(1, 'l') * 0.015 + U.normal(0, 0.7), 1, 4.5) : U.fl(0, 1.5), da = out ? dq * wa / (wa + wl) : dq / 2, tr = tqAlb(s, a.id, n.f), mx = a.k ? wcoRsM(s, a.k, 'mx') : 0 /* v483: 녹음 · 믹싱 기술 */, ss = msSes(s, n) /* v512: 세션 연주자 (npc.js) */, sx = ss ? ss.dq : 0, T = [...tt]; // v403: tr 그 회사 트레이너 몫 (monthly.js)
   A.c = c;
-  A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr) + mx)), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
+  A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr) + mx + sx)), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
   A.by = cr ? cr.by : [L[0].cid, null, null, null]; if (pd && !A.by[2]) A.by[2] = me_ ? s.me : pd.id; // v405: 밴드 · 싱어송라이터의 앨범도 전담 프로듀서는 적는다
+  if (ss) A.ss = ss.ss; else delete A.ss;
   anrAlb(s, n, A, L); // v383: 플레이어가 A&R 직원으로 고른 곡이 실렸으면 그 앨범을 따라간다 (musicstaff.js)
   //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)
   const Q = s.w.waq = s.w.waq || [], q = A.sg[0][3], m = Q[a.t] != null ? Q[a.t] : q; Q[a.t] = Math.round((m + (q - m) * 0.04) * 100) / 100;
@@ -313,7 +314,7 @@ function waCb(s, n) {
   const A = n.alb;
   if (!A || !A.sg || A.rel > s.t || n.ph === 'rest' || A.ag && A.ag !== waAg(s, n).k) return null;
   if (n.ce != null && n.ce <= s.t) { A.rel = s.t + 1; return null; } // 계약이 끝나는 달에는 내지 않는다 (재계약하면 다음 달에)
-  const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / NPC_F[n.f].act), rl = Object.assign({ t: s.t, w: A.w }, npcSong(n, hit, false, A.dq || 0, WAL.sd), { by: A.by });
+  const hit = U.chance((0.1 + n.sk / 400) * NPC_ACT / NPC_F[n.f].act), rl = Object.assign({ t: s.t, w: A.w }, npcSong(n, hit, false, A.dq || 0, WAL.sd), { by: A.by }); if (A.ss) rl.ss = A.ss;
   return { t: s.t, hit: hit ? 1 : 0, rl, L: waRows(s, n, A, rl, hit) };
 }
 // 시장 차트에 올릴 줄들 (타이틀 · 수록곡). 수록곡: 타이틀의 순수 점수 + 0.35 × 완성도 차이, 힘은 완성도로 (music.js chartBsX). 히트는 타이틀만. 한 주도 바닥 (MKT.floor)을 못 넘는 수록곡은 올리지 않는다
@@ -332,7 +333,7 @@ function waRows(s, n, A, rl, hit) {
 function waRelease(s, n, cb) {
   const A = n.alb, rl = cb.rl, hit = !!cb.hit, a = waAg(s, n), F0 = npcFans(n), m = NPC_FANM[n.f], band = n.f === 'band', mk = mktEnsure(s), sd = A.sg.slice(1), side = sd.length ? sd.reduce((x, g) => x + g[3], 0) / sd.length : null, tq = A.sg[0][3];
   n.rl = rl;
-  msCredit(s, rl.by, hit);
+  msCredit(s, rl.by, hit); msCredit(s, rl.ss, hit); // v512: 세션도
   for (const g of sd) msCredit(s, [g[1]], false);
   cRunAdd(n, A.c); // v382
   if (A.ag && a.k) for (const id of new Set(A.sg.map(g => g[1]))) if (id && !(n.pi || []).includes(id)) sgMem(s, id, a.nm, 1); // 곡을 실어 준 회사를 기억한다
@@ -633,6 +634,7 @@ function waCoHTML(s, name) {
 }
 // v381: 백과사전 '세계 가수의 앨범' (아이돌 · 솔로 가수 · 밴드 멤버 · 내 회사 — ui.js)
 const WAL_SD = [
+  ['안무가 · 세션 연주자', '아이돌 그룹의 타이틀곡에는 업계 안무가 한 명이, 아이돌 그룹과 솔로 가수의 앨범에는 업계 세션 연주자 네 명 (기타 · 베이스 · 건반 · 드럼)이 붙는다. 팬이 많은 팀일수록 잘하는 사람이 맡는다. 안무가가 업계 평균보다 잘하면 타이틀곡의 점수가 오르고 못하면 내려간다. 세션이 평균보다 잘하면 그 앨범에 실린 모든 곡의 완성도가 오른다. 세션 연주자 한 사람은 한 달에 앨범 세 장까지 맡는다. 밴드와 악기를 치며 노래하는 솔로 가수는 직접 연주해서 세션을 쓰지 않는다. 플레이어의 앨범에도 똑같이 붙고, 누가 맡았는지는 성적표의 제작 과정에 나온다. 내 회사 그룹의 안무는 우리 댄스 트레이너가 부를 수 있는 업계 안무가보다 잘하면 그 트레이너가 맡는다'], // v513 · v528 (npc.js msSes · msStage)
   ['앨범 만들기', '업계의 아이돌 그룹 · 솔로 가수 · 밴드도 플레이어와 같은 규칙으로 앨범을 만든다. 1월과 7월에 본부장 (본부가 없으면 대표)이 앞으로 열두 달의 활동 계획을 짜고, 그 달에 맞춰 만들기 시작한다. 기획부터 디지털 싱글 3달 · 싱글 5달 · 미니 6달 · 정규 7달 만에 나온다. 아이돌 그룹의 데뷔 앨범은 데뷔조 동안 만들어 둬 데뷔한 다음 달에 나온다'],
   ['규모', '플레이어가 소속된 회사처럼 소속사의 크기 · 운영 성향 · 형편, 팬 수, 마지막 정규에서 지난 달, 최근 부진, 남은 계약을 보고 정한다. 소속 없는 가수와 솔로 가수는 디지털 싱글을 더 자주 낸다'],
   ['쉬는 기간', '디지털 싱글 1달 · 싱글 1~3달 · 미니 2~4달 · 정규 4~7달 뒤에 다음 앨범을 기획한다 (플레이어와 같다). 자주 내는 회사 · 성실한 사람은 짧은 쪽, 드물게 내는 회사 · 조용한 사람은 긴 쪽이 많다. 실패하면 한두 달 더 쉬고, 크게 흥행하거나 명반이면 앞당긴다'],

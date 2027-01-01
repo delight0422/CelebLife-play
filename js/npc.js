@@ -2570,10 +2570,17 @@ const MS_J = {
   h: { n: 'A&R 담당자', r: 'A&R', u: '', k: 'scout', k2: 'compose', cnt: 40, lv: [30, 88], tl: ['insight', 'music'], nw: 1, fm: 0.01, a0: 22 },
   //   v386: 캐스팅 디렉터 (세계 회사 · 플레이어 회사의 캐스팅 디렉터 자리가 여기서 — worldco.js WCO_J hh · company.js CO_SW). jd: 심사 특기 (하나마다 75% · 스카우트의 55~95% — company.js coStaffCand와 같게)
   s: { n: '캐스팅 디렉터', r: '캐스팅', u: '', k: 'scout', jd: ['vocal', 'rap', 'dance', 'guitar', 'bass', 'drum', 'keyboard', 'variety', 'game', 'acting'], cnt: 60, lv: [25, 80], tl: ['insight', 'intel'], nw: 1, fm: 0.01, a0: 24 },
+  //   v512: 세션 연주자 (기획사 그룹 · 기획사 솔로의 앨범에 악기마다 한 명 — msSes). 밴드 · 싱어송라이터는 직접 연주한다
+  i: { n: '세션 기타리스트', r: '기타 세션', u: '곡', k: 'guitar', cnt: 12, lv: [50, 90], tl: ['music', 'hands'] },
+  o: { n: '세션 베이시스트', r: '베이스 세션', u: '곡', k: 'bass', cnt: 12, lv: [50, 90], tl: ['rhythm', 'hands'] },
+  n: { n: '세션 건반 연주자', r: '건반 세션', u: '곡', k: 'keyboard', k2: 'piano', cnt: 12, lv: [50, 90], tl: ['music', 'hands'] },
+  u: { n: '세션 드러머', r: '드럼 세션', u: '곡', k: 'drum', cnt: 12, lv: [50, 90], tl: ['rhythm', 'athletic'] },
 };
+const MS_SS = 'ionu'; // 세션 넷 (앨범 A.ss · 최근 곡 n.rl.ss의 차례)
 // v317: 업계 분야마다 작품 한 편에 참여하는 스태프 (차례대로 n.wk.by)
 const MS_F = { actor: 'vw', voice: 'gaa', vtuber: 'e' };
-const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.2], q: [70, 0.15, 0.01, 0.08], w: [0.45, 0.2, 0.35] };
+const MS = { age: [20, 55], old: [62, 0.25], idle: 0.4, back: 3, pro: [5, 62, 0.2], q: [70, 0.15, 0.01, 0.08], w: [0.45, 0.2, 0.35],
+  ss: 0.12, dn: 0.075, sn: 3 }; // v512: 세션 몫 (실력이 평균보다 1 높을 때마다 앨범 모든 곡의 완성도) · 안무 몫 (그룹 타이틀의 힘) · 한 사람이 한 달에 녹음하는 앨범 수
 // v458: 업계 예능인은 한 해 방송 일을 하며 화술이 오른다 (크리에이터는 market.js mktBCrTrain · 버츄얼 아이돌은 vrYear)
 function persDeb(s, n) { const r = n.pi && wOn(s) && s.w.P[n.pi[0]]; if (r && r.sk && r.tl) persW(s, r, 1, 1, { tal: wTalR(s, r), by: r.by }, 0); } // 예능인으로 데뷔하면 1레벨로
 function persYear(s) { if (!npcOn(s)) return; for (const n of npcList(s, 'variety')) { const r = n.pi && s.w.P[n.pi[0]]; if (!r || r.st === 2 || !r.sk || !r.tl || n.ph === 'rest') continue; persW(s, r, CO_ST_GROW, 1, { tal: wTalR(s, r), by: r.by }, 12); const x = s.people[r.id]; if (x && x.alive !== false && !x.co) wRealSk(s, x, r); } }
@@ -2585,9 +2592,10 @@ function msSeatN(s, j) { return (s.w.ms[j] || []).filter(id => !(s.w.P[id] || {}
 function msEnsure(s) {
   if (!wOn(s)) return;
   const M = s.w.ms || (s.w.ms = {});
-  let add = false;
-  for (const j in MS_J) if (!M[j]) { M[j] = []; add = true; }
+  let add = false, ad2 = false;
+  for (const j in MS_J) if (!M[j]) { M[j] = []; if (MS_SS.includes(j)) ad2 = true; else add = true; }
   if (add) msFill(s, calY(s), true);
+  if (ad2) npcSeeded(`${s.w.id}:mss0`, () => msFill(s, calY(s), true, MS_SS)); // v512: 세션은 세계 번호로 정한 자기 난수로 (게임 난수를 밀지 않는다)
   //   v385: 예전 저장의 경영인 명단에도 설득을 한 번
   if (!s.w.ms385) { s.w.ms385 = 1; for (const id of M.x || []) msPersUp(s, s.w.P[id]); }
 }
@@ -2671,7 +2679,7 @@ function msPick(s, j, k, no) {
   if (!L || !L.length) return null;
   //   켄고 검수: 이미 들어간 사람을 뽑으면 그 차례를 버려서, 한 명만 보는 작품은 열에 하나쯤 작화가 한 명뿐이었다 — 다른 사람을 볼 때까지 (3k번까지)
   let b = null, bv = -1;
-  for (let i = 0, got = 0; got < k && i < k * 3; i++) { const r = s.w.P[U.pick(L)]; if (!r || (no && no.includes(r)) || milOn(s, r.id, r) /* v461 */) continue; got++; const v = msLv(r, j) + Math.min(10, r.sh || 0); if (v > bv) { b = r; bv = v; } }
+  for (let i = 0, got = 0; got < k && i < k * 3; i++) { const r = s.w.P[U.pick(L)]; if (!r || !wcoAlive(s, r.id) /* v513: 해 중간에 세상을 떠난 사람 */ || (no && no.includes(r)) || milOn(s, r.id, r) /* v461 */) continue; got++; const v = msLv(r, j) + Math.min(10, r.sh || 0); if (v > bv) { b = r; bv = v; } }
   return b;
 }
 // 팬 1천 1명 · 1만 2명 · 10만 3명 · 100만 4명 (업계 가수), 인기 25마다 한 명 더 (다른 분야)
@@ -2699,7 +2707,39 @@ function msCredits(s, n, c, pr) {
   if (!P[0] && !P[1] && !P[2]) return null;
   const W = MS.w, c0 = s.w.mq != null ? s.w.mq : MS.q[0], q = [c ? c0 : msLv(P[0], 'c') || c0, msLv(P[1], 'l') || c0, msLv(P[2], 'p') || c0], qq = q[0] * W[0] + q[1] * W[1] + q[2] * W[2];
   s.w.mq = Math.round((c0 + (qq - c0) * MS.q[2]) * 100) / 100;
-  return { by: P.map(r => r ? r.id : null), dq: (qq - c0) * MS.q[1] };
+  return { by: P.map(r => r ? r.id : null), dq: (qq - c0) * MS.q[1] + (P[3] ? msAvg(s, 'd', msLv(P[3], 'd')) * MS.dn : 0) }; // v512: 안무 몫 (그룹 타이틀만)
+}
+// v512: 그 자리의 이동 평균과 얼마나 다른가 (평균만큼이면 0). 처음에는 그때까지의 평균, 그다음부터 MS.q[2]씩 따라간다. s.w.mav = { d 안무, s 세션 } — [평균, 본 수]
+function msAvg(s, k, v) { const A = s.w.mav || (s.w.mav = {}), a = A[k] || (A[k] = [v, 0]), d = v - a[0]; a[1]++; a[0] = Math.round((a[0] + d * Math.max(MS.q[2], 1 / a[1])) * 1000) / 1000; return d; }
+// v512: 앨범의 세션 넷 (기타 · 베이스 · 건반 · 드럼): 기획사 그룹 · 기획사 솔로의 앨범만. 명단에서 이달 녹음이 MS.sn장 안 찬 사람 가운데 msK명을 보고 고른다 (팬이 많을수록 더 좋은 사람). 모두 찼으면 그 자리는 빈다 (몫은 나머지의 평균으로)
+//   돌려주는 값: ss 번호 넷 (없는 자리는 null) · dq 앨범 모든 곡의 완성도에 더할 몫. 고르는 난수는 팀 · 달로 정한 자기 것
+function msSes(s, n) { return msOn(s) && msNeed(s, n) ? msSesP(s, n.id, msK(n)) : null; }
+function msSesP(s, key, k) {
+  const B = s.w.sm && s.w.sm.t === s.t ? s.w.sm : (s.w.sm = { t: s.t, n: {} });
+  const P = npcSeeded(`${s.w.id}:mss:${key}:${s.t}`, () => MS_SS.split('').map(j => {
+    const L = (s.w.ms[j] || []).map(id => s.w.P[id]).filter(r => r && wcoAlive(s, r.id) && (B.n[r.id] || 0) < MS.sn && !milOn(s, r.id, r)); let b = null, bv = -1;
+    for (let i = 0; i < k && L.length; i++) { const r = L.splice(U.int(0, L.length - 1), 1)[0], v = msLv(r, j) + Math.min(10, r.sh || 0); if (v > bv) { b = r; bv = v; } }
+    return b;
+  }));
+  const Q = P.map((r, i) => r && msLv(r, MS_SS[i])).filter(v => v != null); if (!Q.length) return null;
+  for (const r of P) if (r) B.n[r.id] = (B.n[r.id] || 0) + 1;
+  return { ss: P.map(r => r ? r.id : null), dq: msAvg(s, 's', Q.reduce((a, v) => a + v, 0) / Q.length) * MS.ss };
+}
+// v513: 플레이어 쪽 앨범 (소속 아이돌 · 솔로 album.js albNpc, 내 회사 company.js coAlbGo, 직접 내는 솔로 music.js myAlbGo)에도 같은 식으로 안무가 · 세션을 붙인다
+//   f 'idolg' 안무 + 세션 · 'solo' 세션 (밴드 · 싱어송라이터는 부르지 않는다). pol: 편곡 · 작사 몫 (album.js albPolish)에 더한다 — da 모든 곡, dq 타이틀까지. 안무 몫은 세계의 타이틀 힘과 같게 완성도로 바꿔서 (곡 점수의 0.35배 — music.js songScore · walbum.js WAL.k)
+//   곡 수는 만들 때 센다 (히트는 세계 쪽 앨범만). 제작 과정에 이름이 남는다 (pol.dn 안무 · pol.sn 세션)
+//   soloInst: 플레이어가 기타 · 키보드 · 피아노를 세션만큼 치면 직접 연주한다 (세계의 싱어송라이터와 같게)
+function soloInst(s) { const p = me(s); return ['guitar', 'keyboard', 'piano'].some(k => lv(p, k) >= MS_J.i.lv[0]); }
+//   v528: ow — 내 회사의 사람 (댄스 트레이너). 불러올 안무가보다 잘하면 그 사람이 안무를 맡는다
+function msStage(s, pol, f, key, fans, ow) {
+  if (!wOn(s)) return pol;
+  msEnsure(s); if (!msOn(s)) return pol;
+  const k = U.clamp(Math.round(Math.log10(1 + Math.max(0, fans || 0)) - 2), 1, 4), S1 = msSesP(s, key, k), nm = id => (s.w.P[id] || {}).n;
+  if (S1) { pol.da = (pol.da || 0) + S1.dq; pol.dq += S1.dq; pol.sn = S1.ss.filter(Boolean).map(nm); msCredit(s, S1.ss, false); }
+  const d = f === 'idolg' ? npcSeeded(`${s.w.id}:msd:${key}:${s.t}`, () => msPick(s, 'd', k)) : null;
+  if (f === 'idolg' && ow && lv(ow, 'dance') >= (d ? msLv(d, 'd') : 0)) { pol.dq += msAvg(s, 'd', lv(ow, 'dance')) * MS.dn / WAL.k; pol.dn = ow.name; }
+  else if (d) { pol.dq += msAvg(s, 'd', msLv(d, 'd')) * MS.dn / WAL.k; pol.dn = d.n; msCredit(s, [d.id], false); }
+  return pol;
 }
 // 곡이 나왔다: 참여한 사람마다 곡 수 · 히트 수
 function msCredit(s, by, hit) {
@@ -2713,7 +2753,21 @@ function msYear(s, y) {
   wScoutFix(s);
   if (!msOn(s)) return;
   const M = s.w.ms;
-  for (const j in M) for (const id of M[j].slice()) {
+  for (const j in M) if (!MS_SS.includes(j)) msYrJ(s, y, j);
+  for (const id of M.c.slice()) {
+    const r = s.w.P[id];
+    if (M.p.length >= MS_J.p.cnt) break;
+    if (!r || y - r.sy < MS.pro[0] || msLv(r, 'c') < MS.pro[1] || Math.random() >= MS.pro[2]) continue;
+    msEnd(s, r, y); msStart(r, 'p', y, s); M.p.push(r.id);
+    if (!r.sk.lyric) r.sk.lyric = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'lyric'))];
+  }
+  msFill(s, y);
+  npcSeeded(`${s.w.id}:mss:${y}`, () => { for (const j of MS_SS) msYrJ(s, y, j); msFill(s, y, false, MS_SS); }); // v512
+}
+// 한 명단의 한 해: 그만둠 · 자라기
+function msYrJ(s, y, j) {
+  const M = s.w.ms;
+  for (const id of M[j].slice()) {
     const r = s.w.P[id];
     //   v318: 진짜 사람이 된 스태프가 세상을 떠났으면 그 일도 끝 (세계의 한 해는 진짜 사람을 건너뛴다)
     if (r && r.st !== 2 && s.people[id] && s.people[id].alive === false) { msEnd(s, r, y, true); continue; }
@@ -2731,21 +2785,14 @@ function msYear(s, y) {
     //   v318 (켄고 검수): 진짜 사람이 된 스태프는 해마다 특기 · 이름값을 세계 기록으로 (지난번 사람을 그대로 다시 부르는 곳 — 앨범 keep · 드라마 back — 도 자란 값)
     if (s.people[id]) msSync(s, s.people[id]);
   }
-  for (const id of M.c.slice()) {
-    const r = s.w.P[id];
-    if (M.p.length >= MS_J.p.cnt) break;
-    if (!r || y - r.sy < MS.pro[0] || msLv(r, 'c') < MS.pro[1] || Math.random() >= MS.pro[2]) continue;
-    msEnd(s, r, y); msStart(r, 'p', y, s); M.p.push(r.id);
-    if (!r.sk.lyric) r.sk.lyric = [1, Math.max(1, rollPot({ tal: wTalR(s, r), by: r.by }, 'lyric'))];
-  }
-  msFill(s, y);
 }
 // v399: 해마다의 빈자리는 정해진 몫 (WN.nw · WN.wk)만큼 새로 들어오는 사람 (일한 적 없는 23~31세), 나머지는 일해 본 사람
 // 빈자리: 일이 없는 세계의 사람(꿈을 접음 · 은퇴, 20~55세 — 트레이너 · 학교 선생님 · 학원 강사 · 다른 나라 사람 · 스태프를 그만둔 지 얼마 안 된 사람은 빼고) 가운데 그 특기가 lv[0] 넘는 사람을 잘하는 차례로, 없으면 새 사람
 //   init: 처음 채움 — 새 사람은 일을 0~15년 전에 시작한 것으로, 모두 지난해 일감을 모른다 (s0 없음 — 첫해에는 '일 없음'으로 그만두지 않는다)
-function msFill(s, y, init) {
+//   js: 채울 명단 (없으면 세션 말고 모두 — v512)
+function msFill(s, y, init, js) {
   const M = s.w.ms, C = {};
-  for (const j in MS_J) if (msSeatN(s, j) < MS_J[j].cnt) C[j] = [];
+  for (const j in MS_J) if ((js ? js.includes(j) : !MS_SS.includes(j)) && msSeatN(s, j) < MS_J[j].cnt) C[j] = [];
   if (!Object.keys(C).length) return;
   for (const id in s.w.P) {
     const r = s.w.P[id], a = y - r.by;
@@ -3335,13 +3382,14 @@ function wTeam(s, tk, R, L, A, mk, where) {
   if (!wOn(s)) return null;
   //   나이 (예전 눈금 근처 → 20~59살)를 먼저, 그 안에서 둘째 특기가 있는 사람을 먼저 (켄고 검수: 둘째 특기를 먼저 보면 큰 회사 총괄 프로듀서가 20살일 수 있었다)
   //   60살은 뽑지 않는다 (coRefill이 60살이면 바꾼다)
-  const k = R[1], v = r => wPosLv(r, k);
+  //   v525: 올해 바로 그 자리를 떠난 사람은 다시 뽑지 않는다 (지난 일의 마지막 줄 — wPosEndR)
+  const k = R[1], v = r => wPosLv(r, k), nm = `${where} ${R[0]}`.trim(), gone = q => { const e = q.th && q.th[q.th.length - 1]; return !!e && e[1] === calY(s) && e[4] === nm; };
   for (const [a0, a1] of [[Math.max(WT.lo, A + WT.a[0]), Math.min(WT.old - 1, A + WT.a[1])], [WT.lo, WT.old - 1]]) {
     for (const k2 of R[2] ? [R[2], null] : [null]) {
-      const r = wPosNear(wTeamC(s, k, k2, a0, a1, mk).filter(q => Math.abs(v(q) - L) <= WT.far), v, L);
+      const r = wPosNear(wTeamC(s, k, k2, a0, a1, mk).filter(q => Math.abs(v(q) - L) <= WT.far && !gone(q)), v, L);
       if (!r) continue;
       if (r.sj) msEnd(s, r, calY(s));
-      return wPosMake(s, r, R[0], null, [`${where} ${R[0]}`.trim(), k, 'team', tk], false);
+      return wPosMake(s, r, R[0], null, [nm, k, 'team', tk], false);
     }
   }
   return null;
@@ -3701,6 +3749,7 @@ function wArcOk(s, r, y) {
   if (r.sj) return false;
   //   v323: 버츄얼 소속사 명단에 있는 사람도 (켄고 검수)
   if (r.va) return false;
+  if (r.st !== 2 && plCtKept(s, r.id)) return false; // v522: 국제 콩쿠르 입상자 (playerev.js)
   //   v340: 채널을 하고 있는 개인 크리에이터도
   if (r.yc) return false;
   //   v324: 자리를 맡고 있는 사람도 (매니저 · 기획사 대표 · 회장)

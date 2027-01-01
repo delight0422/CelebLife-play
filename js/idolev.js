@@ -88,6 +88,20 @@ function soloPicks(s, t) {
   });
 }
 CAREERS.solo.picks = (s, t) => soloPicks(s, t);
+// v517: 저절로 하는 일 — 지금 시기 하나 (활동: 새 곡을 낸 뒤 두 달 → 공연 · 행사 → 신곡 작업). 달마다의 계산은 시기와 상관없이 같다 (music.js CAREERS.solo.monthly)
+const SOLO_ACT = CAREERS.solo.act, SOLO_PH = { live: { n: '공연 · 행사', ic: '🎙️' }, prep: { n: '신곡 작업 (녹음)', ic: '🎚️' }, promo: { n: '활동 (방송 · 공연)', ic: '🎤' } };
+for (const k in SOLO_PH) Object.assign(SOLO_PH[k], { g: SOLO_ACT.g, eff: SOLO_ACT.eff, h: '노래·랩 ↑↑ · 팬 ↑ · 스트레스 ↑' });
+function soloPhase(s, t) { return (s.chart || []).some(e => e && e.job === 'solo' && !e.bk && s.t - e.t0 < 2) ? 'promo' : t.alb || musRelQ(s, 'solo') ? 'prep' : 'live'; }
+Object.defineProperty(CAREERS.solo, 'act', { configurable: true, get() { const s = typeof S !== 'undefined' ? S : null, t = s && s.tracks && s.tracks.solo; return t && (t.st === 'indie' || t.st === 'signed') ? SOLO_PH[soloPhase(s, t)] : SOLO_ACT; } });
+CAREERS.solo.autoList = (s, t) => { const x = SOLO_PH[soloPhase(s, t)]; return [{ ic: x.ic, n: x.n, eff: x.h, on: true }]; };
+// v517: 공연 · 투어 · 페스티벌 결과 창을 넘긴 뒤의 큰 토스트 (잘된 일 · 안된 일만 — ui.js rtKeep)
+function liveTs(ttl, d) {
+  const h = d.heat, c = d.sc, L = [['🎤', ttl, 'h']];
+  if (h != null) L.push(h >= 82 ? ['🔥', '공연장이 터질 듯한 열기', 'g'] : h >= 67 ? ['🔥', '뜨거운 객석', 'g'] : h < 52 ? ['💧', '달아오르지 않은 객석', 'b'] : null);
+  else if (c != null) L.push(c >= 80 ? ['🔥', '객석이 떠나갈 듯한 반응', 'g'] : c >= 60 ? ['👏', '좋은 반응', 'g'] : c < 50 ? ['💧', d.ab ? '현지 매체의 혹평' : '미지근한 반응', 'b'] : null);
+  if (d.fill != null) L.push(d.fill >= 1 ? ['🎟️', '매진', 'g'] : d.fill >= 0.98 ? ['🎟️', '거의 매진', 'g'] : d.fill < 0.5 ? ['🎟️', '객석 절반 이상이 빈자리', 'b'] : null);
+  return L.filter(Boolean);
+}
 function soloWaysMonth(s, t) {
   if ((t.st !== 'indie' && t.st !== 'signed') || t.withGroup) return;
   if (!jobN(s, 'solo')) return; // 일정에 가수 일이 없는 달(자숙 · 임신 등)은 쉰다
@@ -288,12 +302,12 @@ function bandExtraMonth(s, t) {
   if (bandLiveNo(s, t) || !slotsOn(s, 'c_band')) return;
   bandRegMonth(s, t);
   if (BAND_BIG_EVS.some(id => hasQ(s, id))) return;
-  if ((t.rel || 0) >= BAND_LIVE_REL && t.b.f >= BAND_LIVE_FANS && !((t.liveT || 0) > s.t) && U.chance(0.25)) { queueEv(s, 'band_concert', 0, {}); return; }
+  if ((t.rel || 0) >= BAND_LIVE_REL && t.b.f >= BAND_LIVE_FANS && !((t.liveT || 0) > s.t) && U.chance(0.25 * (t.st === 'signed' ? coldOfferM(s, 'band') : 1) /* v517: 회사가 잡는 공연은 업계 냉대를 탄다 */)) { queueEv(s, 'band_concert', 0, {}); return; }
   // 지방 투어: 다음 달에 서기로 한 무대(페스티벌)가 있으면 꺼내지 않는다
-  if ((t.rel || 0) >= BAND_TOUR_REL && t.b.f >= BAND_TOUR_FANS && !((t.tourT || 0) > s.t) && !bandStageAt(s, s.t + 1) && U.chance(BAND_TOUR_P)) { queueEv(s, 'band_tour', 0, {}); return; }
+  if ((t.rel || 0) >= BAND_TOUR_REL && t.b.f >= BAND_TOUR_FANS && !((t.tourT || 0) > s.t) && !bandStageAt(s, s.t + 1) && U.chance(BAND_TOUR_P * (t.st === 'signed' ? coldOfferM(s, 'band') : 1))) { queueEv(s, 'band_tour', 0, {}); return; }
   // 선배 밴드: 만난 지 석 달이 지나고 사이가 가까우면(BAND_SEN_AFF) 그 밴드 공연의 오프닝 무대 제의가 온다
   const A = t.b.sen, x = A && A.st === 1 && s.t - A.t >= 3 ? bandPerson(s, A.id) : null;
-  if (x && x.aff >= BAND_SEN_AFF && !bandStageAt(s, s.t + 1) && U.chance(0.2)) { A.st = 2; queueEv(s, 'band_senior_open', 0, {}); }
+  if (x && x.aff >= BAND_SEN_AFF && !bandStageAt(s, s.t + 1) && U.chance(0.2 * coldOfferM(s, 'band') /* v517: 업계 냉대 */)) { A.st = 2; queueEv(s, 'band_senior_open', 0, {}); }
 }
 // v270: 공연 · 투어 비용을 낼 돈이 모자라 고를 수 없는 줄에 까닭을 붙인다 (예전엔 까닭 없이 눌리지 않았다)
 //   비용을 내는 곳은 game.js jobMoney와 같다 — 내 회사가 있으면 그 회사 자본금(레이블이면 '레이블 자본금'), 없으면 내 돈. 밴드 공연 · 투어와 솔로 공연이 같이 쓴다
@@ -339,7 +353,7 @@ E({
   },
 });
 E({
-  id: 'band_concertres', cat: '단독 공연', title: '밴드 단독 공연', tag: 'career', keepPop: true,
+  id: 'band_concertres', plio: (s, d) => d.skip ? null : stageComm(s, d, 'band', `${s.tracks.band.b.name} 단독 공연`), toasts: (s, d) => d.skip || d.cancel ? [] : liveTs('밴드 단독 공연', d), cat: '단독 공연', title: '밴드 단독 공연', tag: 'career', keepPop: true,
   live: (s, d) => d.live,
   init(s, d) {
     const t = s.tracks.band;
@@ -430,7 +444,7 @@ function bandFanM(s, t) { return Math.max(0, (bandPower(s, t) - 6) * 2.1 * (1 + 
 function bandFansAdd(s, t, g) { g = Math.max(0, Math.round(g * bandFanK(t.b.f))); t.b.f += g; const my = Math.round(g * 0.35 * popSpeed(s) * myRoom(s, 'kr')); s.fans.kr += my; return my; }
 // 같은 달에 무대가 둘 겹치지 않게: 그달에 서기로 한 무대가 있는가 · 단독 공연 · 지방 투어 · 선배 공연 오프닝 이야기가 오가는 중인가
 const BAND_BIG_EVS = ['band_concert', 'band_concertres', 'band_tour', 'band_tour_res', 'band_senior_open', 'band_senior_openres'];
-function bandStageAt(s, at) { return s.queue.some(q => q.at === at && (BAND_BIG_EVS.includes(q.id) || q.id === 'band_fest_play')); }
+function bandStageAt(s, at) { return s.queue.some(q => q.at === at && (BAND_BIG_EVS.includes(q.id) || q.id === 'band_fest_play' || q.id === 'fest_play' && q.d.j === 'band')); }
 
 // ───── ㄱ 선배 밴드 ─────
 // 업계 밴드(npc.js) 가운데 나보다 이름이 알려지고 먼저 결성한 팀의 멤버 한 명을 알게 된다. 석 달 뒤부터, 사이가 가까우면(40부터) 그 밴드 공연의 오프닝 무대 제의가 온다
@@ -446,7 +460,7 @@ function bandPopEq(f) { return npcPopOf(f || 0, 'band'); }
 function bandSenPool(s, t) {
   const f = bandPopEq(t.b.f), y0 = calY(s) - Math.floor((t.months || 0) / 12), last = (t.b.sen || {}).nid;
   //   v327: 부모님 (예전 주인공)의 밴드는 빼고 (켄고 검수)
-  return npcList(s, 'band').filter(n => n.ph !== 'rest' && n.ph !== 'rookie' && !n.me0 && n.pop >= f + BAND_SEN_UP && n.by <= y0 && n.n !== t.b.name && n.id !== last && n.id !== t.b.senLast);
+  return npcList(s, 'band').filter(n => n.ph !== 'rest' && n.ph !== 'rookie' && !n.me0 && gigMemL(s, n).length /* v516 */ && n.pop >= f + BAND_SEN_UP && n.by <= y0 && n.n !== t.b.name && n.id !== last && n.id !== t.b.senLast);
 }
 // 먼저 다가갔을 때 이야기가 잘 풀릴 가능성: 전달력 · 유머 감각이 좋을수록 갈수록 가파르게 (둘의 평균 30이면 49% · 50이면 55% · 70이면 65% · 90이면 77%. 외향적이면 8%p 더, 내향적이면 5%p 덜)
 function bandSenTalkP(s) { const p = me(s), q = U.clamp((p.tal.verbal + p.tal.humor) / 200, 0, 1); return U.clamp(0.45 + 0.4 * q * q + (s.persona === 'outgoing' ? 0.08 : s.persona === 'introvert' ? -0.05 : 0), 0.3, 0.9); }
@@ -459,11 +473,9 @@ E({
   init(s, d) {
     const t = s.tracks.band, L = bandSenPool(s, t), n = L.length ? U.wpick(L, x => calY(s) - x.by < 12 ? 3 : 1) : null; // v251: 12년 차까지의 밴드를 더 자주 만난다
     if (!n) { d.skip = true; return; }
-    const k = U.chance(0.5) ? t.b.my : U.pick(BAND_NEED);
     d.fest = calM(s) >= 5 && calM(s) <= 8;
-    // v251: 나이는 밴드 연차에 맞춘다 (결성할 때 17~23세). 나보다는 한 살이라도 많다
     d.yr = Math.max(2, calY(s) - n.by + 1);
-    const x = makeMusicMate(s, { age: Math.max(age(s) + 1, d.yr - 1 + U.int(17, 23)), rel: '선배', job: `밴드 「${n.n}」`, met: d.fest ? '페스티벌 대기실' : '공연장 대기실', aff: 30, tal: k === 'vocal' ? ['music', 'star'] : ['music', 'rhythm'], sk: { [k]: 50 + n.sk * 0.4 } });
+    const x = gigMember(s, n, { like: r => r.pt === t.b.my, rel: '선배', met: d.fest ? '페스티벌 대기실' : '공연장 대기실', aff: 30 }); if (!x) { d.skip = true; return; } const k = (s.w.P[x.id] || {}).pt || 'vocal'; // v516: 그 밴드에 실제로 있는 멤버 (gig.js)
     npcKnow(n);
     d.x = x.id; d.nid = n.id; d.bn = n.n; d.k = k; d.big = n.pop >= 70 ? 2 : n.pop >= 45 ? 1 : 0;
   },
@@ -532,7 +544,7 @@ E({
   },
 });
 E({
-  id: 'band_senior_openres', cat: '밴드', title: (s, d) => d.mode === 'guest' ? `「${d.bn}」 공연 특별 게스트` : d.mode === 'joint' ? `「${d.bn}」 합동 공연` : `「${d.bn}」 공연 오프닝`, tag: 'career', keepPop: true,
+  id: 'band_senior_openres', plio: (s, d) => d.skip ? null : stageComm(s, d, 'band', `「${d.bn}」 공연`), toasts: (s, d) => d.skip || d.cancel ? [] : liveTs('선배 밴드와 선 무대', d), cat: '밴드', title: (s, d) => d.mode === 'guest' ? `「${d.bn}」 공연 특별 게스트` : d.mode === 'joint' ? `「${d.bn}」 합동 공연` : `「${d.bn}」 공연 오프닝`, tag: 'career', keepPop: true,
   cond: s => trackOn(s, 'band'),
   live: (s, d) => d.live,
   init(s, d) {
@@ -639,7 +651,7 @@ E({
   },
 });
 E({
-  id: 'band_fight_end', cat: '밴드', title: (s, d) => d.out === 'good' ? '다시 맞는 합' : d.out === 'leave' ? '멤버가 나가겠다고 한다' : '남은 앙금', tag: 'career', bg: 'jamroom', keepPop: true,
+  id: 'band_fight_end', plio: (s, d) => d.skip || !d.out ? null : bandComm(s, d, d.out), cat: '밴드', title: (s, d) => d.out === 'good' ? '다시 맞는 합' : d.out === 'leave' ? '멤버가 나가겠다고 한다' : '남은 앙금', tag: 'career', bg: 'jamroom', keepPop: true,
   cond: s => bandOn(s),
   init(s, d) {
     const t = s.tracks.band, a = bandMemOf(s, t, d.a), b = d.b ? bandMemOf(s, t, d.b) : null;
@@ -702,7 +714,7 @@ E({
   },
 });
 E({
-  id: 'band_dir_res', cat: '밴드', title: '달라진 소리', tag: 'career', bg: 'jamroom', keepPop: true,
+  id: 'band_dir_res', plio: (s, d) => d.skip || !d.out ? null : bandComm(s, d, d.out), cat: '밴드', title: '달라진 소리', tag: 'career', bg: 'jamroom', keepPop: true,
   cond: s => bandOn(s),
   init(s, d) {
     const t = s.tracks.band, D = t.b.dir, w = D ? bandMemOf(s, t, D.m) : null;
@@ -843,7 +855,7 @@ function bandTourWords(rows) {
   return rows.map(r => { const W = BAND_TOUR_HW.find(x => r[2] >= x[0]), L = r[3] < 45 && W[2] || W[1], c = U.pick(L.filter(x => !used.has(x)).length ? L.filter(x => !used.has(x)) : L); used.add(c); return c; });
 }
 E({
-  id: 'band_tour_res', cat: '투어', title: '지방 투어', tag: 'career', bg: 'van', keepPop: true,
+  id: 'band_tour_res', plio: (s, d) => d.skip ? null : stageComm(s, d, 'band', `${s.tracks.band.b.name} 지방 투어`), toasts: (s, d) => d.skip || d.cancel ? [] : liveTs('지방 투어', d), cat: '투어', title: '지방 투어', tag: 'career', bg: 'van', keepPop: true,
   init(s, d) {
     const t = s.tracks.band;
     // 그사이 무대에 설 수 없게 됐으면 투어는 취소된다. 먼저 낸 내 몫은 돌려받고, 반년 뒤에 다시 이야기한다 (단독 공연과 같다)
@@ -922,16 +934,14 @@ E({
 });
 
 // ───── 하나짜리 사건 ─────
-// 후배 밴드: 밴드를 4년 넘게 했고 발표곡 3곡 · 밴드 팬 5,000명부터. 업계 밴드(npc.js)의 신인이 있으면 그 팀, 없으면 새 이름
+// 후배 밴드: 밴드를 4년 넘게 했고 발표곡 3곡 · 밴드 팬 5,000명부터. 업계 밴드(npc.js)의 신인 팀과 그 멤버 (v516 — 없으면 일어나지 않는다)
 E({
   id: 'band_junior', cat: '밴드', title: '후배 밴드', tag: 'career', bg: 'jamroom', p: 0.02, cd: 30,
-  cond: s => { const t = s.tracks.band; return bandEvFull(s) && (t.months || 0) >= 48 && (t.rel || 0) >= 3 && t.b.f >= 5000; },
+  cond: s => { const t = s.tracks.band; return bandEvFull(s) && (t.months || 0) >= 48 && (t.rel || 0) >= 3 && t.b.f >= 5000 && npcList(s, 'band').some(n => n.ph === 'rookie' && n.n !== t.b.name && gigMemL(s, n).length); },
   init(s, d) {
-    const t = s.tracks.band, L = npcList(s, 'band').filter(n => n.ph === 'rookie' && n.n !== t.b.name), n = L.length ? U.pick(L) : null;
-    if (n) { d.nid = n.id; d.jn = n.n; npcKnow(n); }
-    else { const used = new Set(npcList(s, 'band').map(x => x.n).concat(s.usedNames || [], [t.b.name])); d.jn = U.shuffle(BAND_NAMES.filter(x => !used.has(x)))[0] || U.pick(BAND_NAMES) + ' ' + U.int(2, 9); }
-    d.k = U.pick(BAND_NEED);
-    const x = makeMusicMate(s, { age: Math.max(18, age(s) - U.int(3, 8)), rel: '후배', job: `밴드 「${d.jn}」`, met: '합주실에서 만난 후배 밴드', aff: 40, tal: d.k === 'vocal' ? ['music', 'star'] : ['music', 'rhythm'], sk: { [d.k]: 38, compose: 28 } });
+    const t = s.tracks.band, L = npcList(s, 'band').filter(n => n.ph === 'rookie' && n.n !== t.b.name && gigMemL(s, n).length), n = L.length ? U.pick(L) : null, by = me(s).by, x = n && gigMember(s, n, { like: r => r.by > by, rel: '후배', met: '합주실에서 만난 후배 밴드', aff: 40 });
+    if (!x) { d.skip = true; return; }
+    d.nid = n.id; d.jn = n.n; npcKnow(n); d.k = (s.w.P[x.id] || {}).pt || 'vocal';
     meetAt(s, x, '합주실에서 만난 후배 밴드', 'band'); d.x = x.id;
   },
   text: (s, d) => { const x = s.people[d.x]; return `합주실 복도에서 후배 밴드 「${d.jn}」의 ${partN(d.k)} ${josa(x.name, '이가')} 기다리고 있었다. "선배님 공연을 보고 밴드를 시작했어요."\n\n손에는 데모가 든 USB가 들려 있다. 한번 들어 봐 달라고, 괜찮다면 클럽에서 합동 공연도 같이 해 달라고 한다.`; },
@@ -1103,18 +1113,19 @@ function featFrom(s) { const f = s.fame || 0, up = featUp(s); return npcNear(s, 
 function ostConcept(genre) { const G = typeof OST_G !== 'undefined' ? OST_G[genre] : null; return U.pick(G ? G.c : TRENDS); }
 function ostFitM(s, c) { return U.clamp(0.85 + 0.35 * Math.pow(cmGet(s, c) / 12, 1.4), 0.85, 3); }
 function soloExtraMonth(s, t) {
+  qFront(s, ['fest_play']); if (soloOn(s)) festAskM(s, t, 'solo'); // v514: 페스티벌 섭외 · 초청 (fest.js)
   if (!soloOn(s) || t.withGroup || !t.rel || s.army || s.hiatus || s.ill || matRest(s) || !jobN(s, 'solo')) return;
   const p = me(s), fans = totalFans(s), fame = s.fame || 0, X = t.xcd = t.xcd || {};
   // v221: OST · 피처링은 신곡을 준비하지 않을 때만 온다 (다음 곡까지 날짜를 세는 동안). 받으면 다음 신곡이 한 달 밀린다 (soloRelPush)
   const nr = cpCtr(s, 'me:solo', t.nextRel), free = !t.alb && nr > 1 && nr < 90 && !musRelQ(s, 'solo'); // v396: 회사 소속이면 활동 계획표의 다음 컴백까지
   // OST: 노래하는 가수(래퍼형은 빼고), 보컬 35레벨 · 팬 5천 명부터. 이름이 알려질수록, 그리고 OST를 많이 부르고 잘될수록 자주 (쉬는 간격도 10개월 → 4개월까지 짧아진다)
   // v230: 드라마와 곡 분위기(c)가 먼저 정해지고, 그 곡을 부를 사람으로 내가 뽑히는지는 그 분위기의 숙련도에 달렸다 (ostFitM)
-  if (free && t.type !== 'rap' && lv(p, 'vocal') >= 35 && fans >= 5000 && !(X.ost > s.t) && !s.inbox.some(m => m.kind === 'solo_ost') && !hasQ(s, 'solo_ostres')) {
-    const genre = s.trendTV && U.chance(0.4) ? s.trendTV.drama : U.pick(DRAMA_TRENDS), c = ostConcept(genre);
+  if (free && t.type !== 'rap' && lv(p, 'vocal') >= 35 && fans >= 5000 && !(X.ost > s.t) && !s.inbox.some(m => m.kind === 'solo_ost') && !hasQ(s, 'solo_ostres') && gigDramas(s).length) {
+    const V = gigDramas(s), T = s.trendTV ? V.filter(v => v.g === s.trendTV.drama) : [], v = T.length && U.chance(0.4) ? U.pick(T) : U.pick(V), genre = v.g, c = ostConcept(genre); // v516: 세계의 제작사가 만들고 있는 작품 (gig.js)
     if (U.chance((0.02 + Math.min(0.03, fame / 2000) + Math.min(0.06, (t.ostN || 0) * 0.005 + (t.ostHit || 0) * 0.012)) * offerPopM(s, 'solo') * ostFitM(s, c))) {
-      const drama = dramaTitle(genre), big = U.chance(U.clamp(0.1 + fame / 150, 0.1, 0.6));
+      const drama = v.n, big = v.lv >= 2;
       X.ost = s.t + Math.max(4, 10 - (t.ostN || 0) - (t.ostHit || 0));
-      sendMsg(s, 'solo_ost', { from: `드라마 「${drama}」 제작진`, title: 'OST 가창 제안', months: 3, d: { drama, genre, c, big, fee: Math.round((100 + lv(p, 'vocal') * 4 + fame * 10) * (big ? 1.8 : 1) * coldPayM(s, 'solo')) * 1e4 } });
+      sendMsg(s, 'solo_ost', { from: `드라마 「${drama}」 제작진`, title: 'OST 가창 제안', months: 3, d: { vid: v.id, at: v.at, kn: MKV.K[v.k].n, drama, genre, c, big, fee: Math.round((100 + lv(p, 'vocal') * 4 + fame * 10) * (big ? 1.8 : 1) * coldPayM(s, 'solo')) * 1e4 } });
     }
   }
   // 피처링: 팬 3천 명부터. 내 인지도와 비슷한 급의 솔로 가수 · 밴드에서 온다 (아이돌 그룹에서는 오지 않는다). 아는 사이면, 그리고 피처링을 많이 하고 잘될수록 자주
@@ -1124,7 +1135,7 @@ function soloExtraMonth(s, t) {
     if (L.length) { const n = U.wpick(L, x => 1 + (x.kn ? 2 : 0) + (x.rk ? 3 : 0)); X.feat = s.t + Math.max(4, 8 - (t.featN || 0) - (t.featHit || 0)); npcKnow(n); sendMsg(s, 'solo_feat', { from: n.n, title: '피처링 제안', months: 3, d: { id: n.id, fee: Math.round((50 + lv(p, soloVoice(t, p)) * 2 + fame * 5) * coldPayM(s, 'solo')) * 1e4 } }); }
   }
   // 단독 공연: 발표곡 5곡 · 팬 3만 명부터, 2년에 한 번
-  if (t.rel >= SOLO_LIVE_REL && fans >= SOLO_LIVE_FANS && !(t.liveT > s.t) && !hasQ(s, 'solo_concert') && !hasQ(s, 'solo_concertres') && U.chance(0.25)) queueEv(s, 'solo_concert', 0, {});
+  if (t.rel >= SOLO_LIVE_REL && fans >= SOLO_LIVE_FANS && !(t.liveT > s.t) && !hasQ(s, 'solo_concert') && !hasQ(s, 'solo_concertres') && U.chance(0.25 * (t.st === 'signed' ? coldOfferM(s, 'solo') : 1))) queueEv(s, 'solo_concert', 0, {});
 }
 function soloRelCan(t) { return !!t && !t.alb && (t.st === 'signed' && t.cp ? t.cp.L.length > 0 : t.nextRel > 0 && t.nextRel < 90); }
 function soloRelPush(t) { if (!soloRelCan(t)) return; if (t.st === 'signed' && t.cp) { for (const e of t.cp.L) if (!e.lk) e.r++; return; } t.nextRel++; } // v396: 활동 계획표가 한 달 밀린다
@@ -1132,19 +1143,22 @@ function soloFxLine(d) { return [d.gain > 0 ? `${MK_N[d.mk || 'kr']} 팬 +${fmtF
 INBOX.solo_ost = {
   ic: '🎬',
   // v230: 곡 분위기를 알려 준다. 그 분위기 숙련도가 20을 넘으면 그래서 연락이 왔다는 말도
-  text: (s, m) => `${m.d.big ? '기대작으로 꼽히는 ' : ''}${m.d.genre} 드라마 「${m.d.drama}」의 OST를 불러 달라는 제안이다.${m.d.c ? ` '${m.d.c}' 분위기의 곡${cmGet(s, m.d.c) >= 20 ? '이고, 이런 곡을 잘 부르는 가수를 찾다가 나에게 연락했다고 한다' : '이다'}.` : ''} 가창료 ${fmtWon(soloShare(s.tracks.solo, m.d.fee))}.\n\n드라마가 잘되면 OST도 같이 뜬다.`,
+  text: (s, m) => `${m.d.big ? '기대작으로 꼽히는 ' : ''}${m.d.genre} ${m.d.kn || '드라마'} 「${m.d.drama}」의 OST를 불러 달라는 제안이다.${m.d.c ? ` '${m.d.c}' 분위기의 곡${cmGet(s, m.d.c) >= 20 ? '이고, 이런 곡을 잘 부르는 가수를 찾다가 나에게 연락했다고 한다' : '이다'}.` : ''} 가창료 ${fmtWon(soloShare(s.tracks.solo, m.d.fee))}.\n\n드라마가 잘되면 OST도 같이 뜬다.`,
   ch: (s, m) => [
-    { t: '부른다', ok: s => soloOn(s) && !s.army && !s.hiatus, h: '두 달 뒤 드라마와 함께 공개된다 · 곡이 잘되면 팬과 대중 호감도가 오른다' + (soloRelCan(s.tracks.solo) ? ' · 다음 신곡이 한 달 늦어진다' : ''), f: s => { const t = s.tracks.solo, pay = soloShare(t, m.d.fee); soloRelPush(t); earn(s, pay, 'OST 가창료', 'solo'); useSkill(s, me(s), 'vocal', 2); queueEv(s, 'solo_ostres', 2, { drama: m.d.drama, genre: m.d.genre, big: m.d.big, pay, title: ostTitle(m.d.genre, m.d.c), sg: t.st === 'signed' }, true); return `드라마 「${m.d.drama}」 OST를 녹음했다. 두 달 뒤 드라마와 함께 공개된다.` + fx(s, { stress: 2 }); } },
+    { t: '부른다', ok: s => soloOn(s) && !s.army && !s.hiatus && !(s.ill && (s.ill.all || /성대/.test(s.ill.n))), h: `${m.d.at ? `${ymLater(s, Math.max(1, m.d.at - s.t))} 작품과` : '두 달 뒤 드라마와'} 함께 공개된다 · 곡이 잘되면 팬과 대중 호감도가 오른다` + (soloRelCan(s.tracks.solo) ? ' · 다음 신곡이 한 달 늦어진다' : ''), f: s => { const t = s.tracks.solo, pay = soloShare(t, m.d.fee); soloRelPush(t); earn(s, pay, 'OST 가창료', 'solo'); useSkill(s, me(s), 'vocal', 2); queueEv(s, 'solo_ostres', m.d.at ? Math.max(1, m.d.at - s.t) : 2, { vid: m.d.vid, kn: m.d.kn, drama: m.d.drama, genre: m.d.genre, big: m.d.big, pay, title: ostTitle(m.d.genre, m.d.c), sg: t.st === 'signed' }, true); return `「${m.d.drama}」 OST를 녹음했다. 작품과 함께 공개된다.` + fx(s, { stress: 2 }); } },
     { t: '거절한다', no: 1, f: () => 'OST 제안을 거절했다.' },
   ],
 };
 E({
   id: 'solo_ostres', cat: 'OST', title: 'OST 성적', tag: 'career', keepPop: true,
   init(s, d) {
+    //   v516: 그 작품의 실제 성적으로. 공개가 밀리면 OST도 밀리고, 무산되면 곡도 나오지 않는다
+    const V = d.vid ? gigVid(s, d.vid) : null; if (d.vid && V && !V.o) { d.skip = true; const e = Object.assign({}, d); delete e.skip; queueEv(s, 'solo_ostres', Math.max(1, V.at - s.t), e, true); return; }
+    if (d.vid && !V) { d.off = true; return; }
     const t = s.tracks.solo; // v221: 녹음한 곡은 그사이 가수를 그만뒀어도 나오고, 작품 기록에 남는다
     const p = me(s), mk = t.mkt || 'kr';
     // 드라마 흥행 (기대작 · 유행 장르면 조금 유리) + 내 노래. 팬이 많으면 조금 더
-    d.hit = U.normal(d.big ? 0.5 : 0, 1) + (s.trendTV && d.genre === s.trendTV.drama ? 0.4 : 0);
+    d.hit = V && V.sc != null ? U.clamp((V.sc - 63) / 9, -2.5, 2.5) : U.normal(d.big ? 0.5 : 0, 1) + (s.trendTV && d.genre === s.trendTV.drama ? 0.4 : 0);
     const sc = U.clamp(songTop(30 + lv(p, 'vocal') * 0.5 + (p.tal.voice - 50) * 0.1 + d.hit * 7 + Math.log10(1 + totalFans(s)) * 1.6 + U.normal(0, 5)), 0, 100); // v282: 85점 넘는 몫은 절반 (music.js songTop)
     // v280: 주 단위 차트 — d.peak는 발매 첫 주 순위다 (music.js sChartStart: 내 팬 수는 지금 값으로 8주 내내 고정). 10위 안 마일스톤은 첫 주에 넘으면 지금, 아니면 그 순위에 처음 오른 주에 (sChartMonth)
     const ck = sChartStart(s, { k: 'ost', title: d.title, who: 'OST', wl: `가수 ${actName(s, 'solo')}`, nm: actName(s, 'solo'), sc, fans: totalFans(s), tier: t.st === 'signed' ? t.tier || 0 : 0, x: { dr: d.drama } });
@@ -1157,8 +1171,8 @@ E({
     addWork(s, { type: 'OST', title: d.title, by: actName(s, 'solo'), sc: d.sc, pay: d.pay || 0, note: `드라마 「${d.drama}」 · ${chartText(d.peak)}`, ck: ck.e.id });
     if (d.peak && d.peak <= 10 && !t.ostMs) { t.ostMs = true; milestone(s, `${age(s)}세에 드라마 「${d.drama}」 OST ${josa(`「${d.title}」`, '으로')} 음원 차트 ${d.peak}위에 올랐다.`); }
   },
-  text: (s, d) => { const fl = soloFxLine(d); return `${d.genre} 드라마 ${josa(`「${d.drama}」`, '이가')} ${d.hit >= 0.8 ? '큰 화제를 모으고 있다' : d.hit >= -0.4 ? '무난하게 방영되고 있다' : '별 화제 없이 방영되고 있다'}. 내가 부른 OST 「${d.title}」 — ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.${d.sc >= 74 ? ' 명장면마다 흘러나와 노래도 같이 떴다.' : d.sc < 58 ? ' 노래도 크게 알려지지 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
-  ch: (s, d) => [{ t: '확인', f: () => `드라마 「${d.drama}」 OST ${josa(`「${d.title}」`, '이가')} 공개됐다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.` }],
+  text: (s, d) => { if (d.off) return `「${d.drama}」 제작이 무산됐다. 녹음해 둔 OST도 공개되지 않는다.`; const fl = soloFxLine(d); return `${d.genre} ${d.kn || '드라마'} ${josa(`「${d.drama}」`, '이가')} ${d.hit >= 0.8 ? '큰 화제를 모으고 있다' : d.hit >= -0.4 ? '무난하게 방영되고 있다' : '별 화제 없이 방영되고 있다'}. 내가 부른 OST 「${d.title}」 — ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.${d.sc >= 74 ? ' 명장면마다 흘러나와 노래도 같이 떴다.' : d.sc < 58 ? ' 노래도 크게 알려지지 못했다.' : ''}${fl ? `\n\n${fl}` : ''}`; },
+  ch: (s, d) => [{ t: '확인', f: () => d.off ? `「${d.drama}」 제작이 무산돼 OST가 공개되지 않았다.` : `${d.kn || '드라마'} 「${d.drama}」 OST ${josa(`「${d.title}」`, '이가')} 공개됐다. ${d.wk1 ? chartText1(d.peak) : chartText(d.peak)}.` }],
 });
 INBOX.solo_feat = {
   ic: '🎤',
@@ -1222,7 +1236,7 @@ E({
   },
 });
 E({
-  id: 'solo_concertres', cat: '단독 공연', title: '단독 공연', tag: 'career', keepPop: true,
+  id: 'solo_concertres', plio: (s, d) => d.skip ? null : stageComm(s, d, 'solo', `${actName(s, 'solo')} 단독 공연`), toasts: (s, d) => d.skip || d.cancel ? [] : liveTs('단독 공연', d), cat: '단독 공연', title: '단독 공연', tag: 'career', keepPop: true,
   live: (s, d) => d.live,
   init(s, d) {
     const t = s.tracks.solo;
@@ -1526,13 +1540,13 @@ E({
 // ⑨ 대기실 선배 그룹 인사 (활동기)
 E({
   id: 'idol_senior', cat: '음악방송', title: '대기실 인사', tag: 'career', bg: 'waiting', p: 0.03, cd: 12,
-  cond: s => idOn(s) && idT(s).promo > 0,
+  cond: s => idOn(s) && idT(s).promo > 0 && gigSenL(s).length > 0,
   init(s, d) {
-    d.yr = U.int(5, 11); // v251: 나이는 데뷔 연차에 맞춘다 (데뷔할 때 16~20세). 나보다는 한 살이라도 많다
-    const gn = newGroupName(s), x = makeMusicMate(s, { g: U.chance(0.5) ? '여' : '남', age: Math.max(age(s) + 1, d.yr - 1 + U.int(16, 20)), rel: '선배', job: `아이돌 (「${gn}」)`, met: '음악방송 대기실', aff: 30, tal: ['looks', 'star'], sk: { vocal: 60, dance: 62 } });
-    d.x = x.id; d.gn = gn; d.warm = U.chance(0.65);
+    const L = gigSenL(s), n = L.length ? U.wpick(L, z => 1 + (z.pop || 0) / 25) : null, x = n && gigMember(s, n, { rel: '선배', met: '음악방송 대기실', aff: 30 }); // v516: 그달 음악방송에 나오는 실제 선배 그룹
+    if (!x) { d.skip = true; return; }
+    npcKnow(n); d.x = x.id; d.gn = n.n; d.nid = n.id; d.yr = gigYr(s, n); d.big = n.pop >= 70 ? 2 : n.pop >= 45 ? 1 : 0; d.warm = U.chance(0.65);
   },
-  text: (s, d) => { const x = s.people[d.x]; return `음악방송 대기실 복도에서 선배 그룹 「${d.gn}」의 ${josa(x.name, '과와')} 마주쳤다. 데뷔 ${d.yr}년 차, 이름만 대면 다 아는 그룹이다.`; },
+  text: (s, d) => { const x = s.people[d.x]; return `음악방송 대기실 복도에서 선배 그룹 「${d.gn}」의 ${josa(x.name, '과와')} 마주쳤다. 데뷔 ${d.yr}년 차, ${['꾸준히 활동해 온 그룹이다', '팬층이 탄탄한 그룹이다', '이름만 대면 다 아는 그룹이다'][d.big == null ? 2 : d.big]}.`; },
   ch: (s, d) => {
     const x = s.people[d.x];
     return [
@@ -1543,13 +1557,13 @@ E({
 });
 // ⑩ 회사 후배 그룹 데뷔 (데뷔 2년 뒤부터)
 E({
-  id: 'idol_junior', cat: '그룹', title: '후배 그룹 데뷔', tag: 'career', p: 0.012, cd: 30,
-  cond: s => idOn(s) && idT(s).months >= 24,
+  id: 'idol_junior', cat: '그룹', title: '후배 그룹 데뷔', tag: 'career', p: 0.7, cd: 12,
+  cond: s => idOn(s) && idT(s).months >= 24 && gigJunL(s).length > 0, // v516: 우리 회사에서 실제로 막 데뷔한 그룹이 있을 때
   init(s, d) {
-    const t = idT(s), jg = newGroupName(s), x = makeMusicMate(s, { g: U.chance(0.5) ? '여' : '남', age: Math.max(16, age(s) - U.int(3, 7)), rel: '후배', job: `아이돌 (「${jg}」)`, met: `${t.agN} 후배 그룹`, aff: 40, tal: ['looks', 'star'], sk: { vocal: 40, dance: 45 } });
+    const t = idT(s), n = U.pick(gigJunL(s)), x = n && gigMember(s, n, { rel: '후배', met: `${t.agN} 후배 그룹`, aff: 40 }); if (!x) { d.skip = true; return; } const jg = n.n; npcKnow(n); d.nid = n.id;
     meetAt(s, x, `${t.agN} 후배 그룹`, 'idol'); d.x = x.id; d.jg = jg; d.late = U.chance(0.4) && !t.alb && (cpMe(s, 'me:idol') ? t.g.cp.L.length > 0 : t.nextCb < 50);
   },
-  text: (s, d) => { const t = idT(s), x = s.people[d.x]; return `${t.agN} 후배 그룹 ${josa(`「${d.jg}」`, '이가')} 다음 달 데뷔한다. 회사가 선배로서 데뷔를 도와 달라고 했다. 리더 ${josa(x.name, '이가')} 긴장한 얼굴로 인사하러 왔다.${d.late ? '\n\n회사 관심이 한동안 후배 쪽으로 쏠릴 것 같다.' : ''}`; },
+  text: (s, d) => { const t = idT(s), x = s.people[d.x]; return `${t.agN} 후배 그룹 ${josa(`「${d.jg}」`, '이가')} 막 데뷔했다. 회사가 선배로서 첫 활동을 도와 달라고 했다. 멤버 ${josa(x.name, '이가')} 긴장한 얼굴로 인사하러 왔다.${d.late ? '\n\n회사 관심이 한동안 후배 쪽으로 쏠릴 것 같다.' : ''}`; },
   ch: (s, d) => {
     const t = idT(s), x = s.people[d.x], late = s => { if (!d.late) return ''; if (cpMe(s, 'me:idol')) { for (const e of t.g.cp.L) if (!e.lk) e.r++; } else t.nextCb += 1; return ' 회사가 후배 데뷔에 힘을 쏟느라 우리 다음 앨범이 한 달 밀렸다.'; };
     return [
@@ -1617,10 +1631,10 @@ E({
 // ⑭ 연말 합동 무대 (12월, 그룹 팬 3만 명부터)
 E({
   id: 'idol_year_stage', cat: '음악방송', title: '연말 합동 무대', tag: 'career', bg: 'waiting',
-  cond: s => idOn(s),
+  cond: s => idOn(s) && gigYearL(s).length > 0,
   init(s, d) {
-    const gn = newGroupName(s), x = makeMusicMate(s, { g: U.chance(0.5) ? '여' : '남', age: Math.max(17, age(s) + U.int(-3, 3)), rel: '업계', job: `아이돌 (「${gn}」)`, met: '연말 가요제 합동 무대', aff: 35, tal: ['looks', 'star'], sk: { vocal: 55, dance: 58 } });
-    d.x = x.id; d.gn = gn;
+    const L = gigYearL(s), n = L.length ? U.pick(L) : null, x = n && gigMember(s, n, { met: '연말 가요제 합동 무대', aff: 35 }); if (!x) { d.skip = true; return; } // v516: 인기가 비슷한 다른 회사의 실제 그룹
+    npcKnow(n); d.x = x.id; d.gn = n.n; d.nid = n.id;
   },
   text: (s, d) => { const x = s.people[d.x]; return `${calY(s)} 연말 가요제에서 다른 회사 아이돌들과 합동 무대를 꾸민다. 나는 「${d.gn}」의 ${josa(x.name, '과와')} 한 무대에 선다.\n\n맞춰 볼 시간은 2주뿐이다.`; },
   ch: (s, d) => {

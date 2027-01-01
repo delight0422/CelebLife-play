@@ -150,7 +150,9 @@ function milNews(s, id, w, T) {
 function milSpan(s, k) { const v = s.w && s.w.ml ? s.w.ml[k.id] : 0; return k.g !== '남' ? null : Array.isArray(v) ? v : v == null && calY(s) - k.by >= MIL.a[0] ? [milAt(s, k.id, k.by), milAt(s, k.id, k.by) + MIL.n] : null; }
 // 자녀로 이어 갈 때: 다녀왔으면 다시 가지 않고, 복무 중이면 남은 달만 (family.js continueAs)
 function milCarry(s, k) {
+  delete s.artsv; delete s.armyArt; // v522: 부모의 예술요원 기록
   if (k.mj != null) { if (k.job === MIL.j) k.job = k.mj; delete k.mj; } if (k.g !== '남' || s.armyDone || !s.w || !s.w.ml) return;
+  if (s.w.ml[k.id] === 0 && ((s.w.P || {})[k.id] || {}).kqm) { delete s.w.ml[k.id]; s.armyDone = true; s.armyArt = true; addLog(s, '🪖 국제 콩쿠르 입상으로 병역을 마쳤다.'); return; } // v522: 예술요원
   const p = milSpan(s, k), st = milSt(s, k), m = milNow(s); delete s.w.ml[k.id]; if (!st) return;
   if (st === 2) { s.armyDone = true; if (p) addLog(s, `🪖 군 복무는 ${Math.floor(p[1] / 12)}년에 마쳤다.`); return; }
   const n = p[1] - m, sk = {}; for (const q of learnedSkills(k)) sk[q] = lvi(k, q); s.army = { left: n, pay: 0, from: { sk, money: s.money, fans: totalFans(s), stress: Math.round(s.stress) } }; addLog(s, `🪖 지금 군 복무 중이다. 전역까지 ${n}개월 남았다.`);
@@ -184,7 +186,7 @@ function milCo(s) { if (!wOn(s) || !s.w.ml) return; for (const T of milTeams(s))
 function milTmN(T) { return T.k === 'n' ? `${NPC_F[T.o.f].n} 「${T.nm}」` : `「${T.nm}」`; }
 function milJn(T, m) { const q = T.o.mt; return q != null && (m === q || m === q + MIL.n); } // 이달 함께 가거나 돌아온다
 // 플레이어가 아직 안 갔나
-function milMe(s) { return myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s); }
+function milMe(s) { return myGender(s) === '남' && !s.armyDone && !s.army && !s.artsv /* v522: 예술요원 */ && !armyExemptOK(s); }
 // 아직 안 간 멤버 [번호, 나이]
 function milPend(s, T, Z) {
   const M = s.w.ml || {}, y = calY(s), P = [];

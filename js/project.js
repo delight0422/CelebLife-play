@@ -28,12 +28,9 @@ function projMonth(s, k, t) {
   // 솔로는 그룹 멤버보다 덜 뽑힌다
   if (U.chance(PROJ_P * (0.5 + ag.tier * 0.5) * projPickW(s) * (k === 'idol' ? 1 : 0.4))) queueEv(s, 'proj_call', 0, { k });
 }
-// 같은 회사 다른 그룹 멤버 (진짜 인물): 나보다 나이가 많으면 선배, 적으면 후배
-function projMate(s, ag, name) {
-  const g = newGroupName(s), a = U.clamp(age(s) + U.int(-5, 5), 16, 34), L = 28 + ag.tier * 8 + U.int(0, 18);
-  const x = makeMusicMate(s, { age: a, rel: a > age(s) ? '선배' : '후배', job: `아이돌 (「${g}」)`, met: `${ag.n} 프로젝트 그룹 「${name}」`, aff: 35, tal: ['looks', 'star'], sk: { vocal: L, dance: L + U.int(-8, 8), rap: L - U.int(5, 20) } });
-  x.pg = { g, f: Math.round([3e3, 3e4, 3e5][ag.tier - 1] * U.fl(0.3, 2)) };
-  return x;
+// 같은 회사 다른 그룹의 멤버 · 솔로 가수 (v516: 세계에 실제로 있는 사람 — gig.js gigCoMates). 나보다 나이가 많으면 선배, 적으면 후배
+function projMates(s, ag, name, k) {
+  return gigCoMates(s, ag.n, k).map(([n, id]) => { const x = gigMember(s, n, { ok: r => r.id === id, rel: s.w.P[id].by < me(s).by ? '선배' : '후배', met: `${ag.n} 프로젝트 그룹 「${name}」`, aff: 35 }); if (x) { npcKnow(n); x.pg = { g: n.n, f: npcFans(n) }; } return x; }).filter(Boolean);
 }
 function projPpl(s, P) { return [me(s)].concat(P.mates.map(id => s.people[id]).filter(Boolean)); }
 E({
@@ -42,7 +39,7 @@ E({
     const t = s.tracks[d.k], ag = t && AG[t.ag];
     if (!ag || projTrack(s) !== d.k || t.proj || (d.k !== 'idol' && (t.alb || t.nextRel >= 90))) { d.skip = true; return; }
     d.name = newGroupName(s, 0); // v232: 프로젝트 그룹 이름에는 숫자를 붙이지 않는다 (숫자는 인원수라는 뜻인데 인원이 그때그때 다르다)
-    d.mates = Array.from({ length: U.int(2, 4) }, () => projMate(s, ag, d.name).id);
+    d.mates = projMates(s, ag, d.name, U.int(2, 4)).map(x => x.id); if (d.mates.length < 2) { d.skip = true; return; } // v516: 회사에 같이할 사람이 모자라면 만들지 않는다
     const P = [me(s)].concat(d.mates.map(id => s.people[id])), L = TRENDS.filter(c => cAgeOK(s, P, c, 1));
     d.c = U.chance(0.5) && L.includes(s.trend) ? s.trend : U.pick(L.length ? L : TRENDS);
     //   v379: 회사가 규모를 정한다 (네 규모 다 — 기획-v372 18절). 원래 활동의 계약 안에 활동까지 끝나는 규모만 (일찍 재계약 · 그룹과 함께하는 솔로는 한도 없음)
@@ -64,7 +61,7 @@ function projJoin(s, d) {
   const t = s.tracks[d.k], ag = AG[t.ag] || { tier: t.tier || 1 }, M = d.mates.map(id => s.people[id]).filter(Boolean), PP = [me(s)].concat(M);
   const P = { name: d.name, mates: M.map(x => x.id), c: d.c, at: s.t, k: d.k };
   const who = agProd(s, t.ag, P);
-  const r = albNpc(s, { tier: ag.tier, rep: agPlan(t), sig: d.c, mem: M, cs: [d.c], ok: x => cAgeOK(s, PP, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), size: d.sz || undefined });
+  const r = albNpc(s, { stg: 'idolg', fans: projFans(s, d.k, t, d.mates) /* v513 */, tier: ag.tier, rep: agPlan(t), sig: d.c, mem: M, cs: [d.c], ok: x => cAgeOK(s, PP, x, 1), boss: who.p, bossN: who.n, anr: agAnr(s, t.ag), my: !!t.subSong && has(me(s), 'compose'), lyr: !!t.subLyr && has(me(s), 'lyric'), size: d.sz || undefined });
   P.a = albKeep(s, r, true);
   //   v379: 규모 (P.sz) · 활동 달 (P.promo) — 원래 팀의 다음 앨범은 프로젝트 활동이 끝난 뒤로
   const Z = P.a.sz ? albSz(P.a.sz) : null, rel = P.a.sz ? albRelAt(P.a) - s.t : 3, pm = Z ? Z.promo : 2;

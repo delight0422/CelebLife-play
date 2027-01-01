@@ -1097,7 +1097,7 @@ const LD_SD = [
 // 사용자 (2026-12-22): "남성의 경우 미필은 취업이 조금 어렵도록 해줘. 연예인 같은 거 말고 일반 회사에 구직해서 취업하는 것만 말하는 거고 면제는 당연히 무관"
 //   회사 직원 채용만 (마케터 · A&R · 트레이너 · 연기 트레이너 · 사내 프로듀서 · 편집자 · 애니메이터 · 번역가 · 학원 강사 · 제작사 연출부). 오디션 · 프리랜서 · 대학 · 공채 성우 · 먼저 온 제의는 그대로
 const MIL_P = 0.7;
-function milYet(s) { return myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s); }
+function milYet(s) { return myGender(s) === '남' && !s.armyDone && !s.army && !s.artsv && !armyExemptOK(s); }
 function empP(s, p) { return milYet(s) ? p * MIL_P : p; }
 function milH(s) { return milYet(s) ? ' · 병역 미필' : ''; }
 // 마케터만 (ui.js — 직급 상자 뒤)

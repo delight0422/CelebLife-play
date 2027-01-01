@@ -17,7 +17,7 @@ function heirAt(s, y) { return U.clamp((y - s.birthYear) * 12 + 2 - s.birthMonth
 // 대학 (rel.js unPick)
 const HEIR_UB = { 경영학과: ['study', 'scout', 'pers'], 방송연예과: ['variety', 'acting', 'pers'] };
 //   heirMil: 군대 기록을 옮긴 뒤 (family.js continueAs — mil.js milCarry) 복무한 만큼 졸업을 늦춘다. 남은 복무는 달마다 (game.js)
-function heirMil(s) { const u = s.edu.uni; if (u && !u.done && me(s).g === '남') u.end = Math.max(s.t + 1, u.st + 48 + (s.army ? MIL.n - s.army.left : s.armyDone ? MIL.n : 0)); }
+function heirMil(s) { const u = s.edu.uni; if (u && !u.done && me(s).g === '남') u.end = Math.max(s.t + 1, u.st + 48 + (s.army ? MIL.n - s.army.left : s.armyDone && !s.armyArt ? MIL.n : 0)); }
 function heirUni(s, kid, pj) {
   const u = kid.un; if (!u) return; const st = heirAt(s, u[2]), on = pj && pj[0] === '대학생', end = st + 48;
   s.edu.uni = { n: u[1], bonus: HEIR_UB[u[1]] || UN_D.find(d => d[0] === u[1])[1], st, end: on ? Math.max(end, s.t + 1) : Math.min(end, s.t) }; if (!on) s.edu.uni.done = true;
@@ -25,7 +25,7 @@ function heirUni(s, kid, pj) {
 // 하던 일: 칸만 세운다 (시작 함수를 부르면 새로 들어간 꼴이 된다). m 일한 달 수
 const HEIR = {
   댄서: (s, x, m) => ['dancer', { st: 'active', crew: null, crewN: '', cut: 0, contract: 0, months: m, tier: 0, pts: 0, jobs: 0, back: 0, cho: 0, hist: [] }],
-  연주가: (s, x, m) => ['player', { st: 'active', inst: INSTS.slice().sort((a, b) => lv(x, b) - lv(x, a))[0], months: m, rel: 0, nextRel: U.int(6, 9), rep: 5, sessions: 0, bestPeak: null, yearBest: 0, hist: [] }],
+  연주가: (s, x, m) => ['player', { st: 'active', inst: INSTS.slice().sort((a, b) => lv(x, b) - lv(x, a))[0], months: m, rel: 0, nextRel: U.int(6, 9), rep: 5, sessions: 0, tier: 0, pts: 0, ctw: plCtWon(s, x.id) ? 1 : 0, bestPeak: null, yearBest: 0, hist: [] }],
   일러스트레이터: (s, x, m) => ['illust', { st: 'active', months: m, tier: 0, pts: 0, jobs: 0, fol: 0, hist: [] }],
   번역가: (s, x, m) => ['translator', { st: 'active', mode: 'free', months: m, tm: 0, tier: 0, pts: 0, rep: 0, job: null, jobs: 0, done: 0, hist: [] }],
   편집자: (s, x, m) => ['editor', { st: 'active', mode: 'free', months: m, rep: 0, jobs: 0, hist: [] }],

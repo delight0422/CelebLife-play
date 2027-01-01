@@ -19,6 +19,9 @@ function schoolP(s, lvl, off = 0, lo = 0.05) { return U.clamp(U.sig((lvl - peerL
 
 // v220: 중 · 고등학생이 일정 칸을 전부 연습 · 일로 채우면(놀기 · 쉬기 칸이 하나도 없으면) 학교에서 생기는 일(좋아하는 사람 · 축제)이 드물어진다
 function kidBusy(s) { return age(s) < 19 && schoolYear(s) >= 7 && !s.edu.graduated && s.slots.length > 0 && !s.slots.some(sl => ['play', 'rest', 'sick', 'taegyo'].includes(sl.act)); }
+// v517: 길에서 다들 알아보는 학생 가수 — 반 친구들과 같은 자리에 아무렇지 않게 서는 사건 (학예회 · 학교 축제 · 대회 참가자 모집 · 학원 빠지고 노래방)은 오지 않고, 친구와 노는 자리는 사람을 피한다
+const STAR_KID = 1e4;
+function starKid(s) { return ['solo', 'band', 'idol'].some(id => trackOn(s, id)) && scFame(s) >= STAR_KID; }
 function kidFreeM(s) { return kidBusy(s) ? 0.3 : 1; }
 // ── 연애 공통 ──
 // 미성년자와 성인 사이의 고백은 받아 주지 않는다 (가능성 0%)
@@ -246,7 +249,7 @@ E({
 });
 E({
   id: 'talent_show', once: true, p: 0.0125, cat: '학교', title: '학예회 준비',
-  cond: s => age(s) >= 8 && age(s) <= 12,
+  cond: s => age(s) >= 8 && age(s) <= 12 && !starKid(s),
   text: () => '이번 학예회에서 우리 반이 무대를 맡았다. 나는 뭘 할까?',
   init(s, d) { d.o = fitPick(s, [['노래를 부른다', 'vocal'], ['연극 주인공을 한다', 'acting'], ['춤을 춘다', 'dance'], ['사회를 본다', 'variety'], ['무대 배경을 그린다', 'art'], ['피아노 반주를 한다', 'piano']], 3); },
   ch(s, d) {
@@ -304,7 +307,7 @@ function kidCtOK(s, k) { if (!kidCtYt(s)) return true; const i = kidCtOf(k), C =
 function kidCtKs(s) { if (kidCtYt(s) && (trackOn(s, 'idol') || (typeof agencyContract === 'function' && agencyContract(s)))) return []; return (kidCtYt(s) ? ['vocal', 'dance', 'art'] : ['vocal', 'dance', 'piano', 'art']).filter(k => kidCtOK(s, k)); }
 E({
   id: 'kid_contest', cd: 24, p: 0.015, cat: '대회', title: '대회 참가자 모집',
-  cond: s => age(s) >= 8 && age(s) <= 15 && kidCtKs(s).some(k => lv(me(s), k) >= Math.max(3, peerLv(s) * 0.6)),
+  cond: s => age(s) >= 8 && age(s) <= 15 && !starKid(s) && kidCtKs(s).some(k => lv(me(s), k) >= Math.max(3, peerLv(s) * 0.6)),
   init(s, d) { const k = kidCtKs(s).filter(k => has(me(s), k)).sort((a, b) => lv(me(s), b) - lv(me(s), a))[0]; d.k = k; d.show = (age(s) >= 13 ? { vocal: '청소년 가요제', dance: '청소년 댄스 페스티벌', piano: '학생 피아노 콩쿠르', art: '학생 미술 대회' } : { vocal: '전국 어린이 동요대회', dance: '키즈 댄스 페스티벌', piano: '어린이 피아노 콩쿠르', art: '어린이 미술 대회' })[k];
     if (kidCtYt(s)) { d.ct = kidCtOf(d.k); d.show = SCH_CT[d.ct].n; }
   },
@@ -355,7 +358,7 @@ E({
 
 // ════════ 재능이 이끄는 사건 (재능이 높을수록 자주 일어난다) ════════
 function talentEv(id, tal, k, minA, maxA, title, text, yes, x) {
-  E({ id, once: true, p: 0.002, tal, cat: '재능', title, cond: s => age(s) >= minA && age(s) <= maxA && !has(me(s), k) && skAsk(s, k) && learnedSkills(me(s)).length < 8,
+  E({ id, once: true, p: 0.002, tal, cat: '재능', title, cond: s => age(s) >= minA && age(s) <= maxA && !has(me(s), k) && skAsk(s, k) && learnedSkills(me(s)).length < 8 && !(id === 'show_host' && starKid(s)) /* v517 */,
     text: () => text, ch: () => [{ t: yes, f: s => x + learnMe(s, k) }, { t: '관심 없다', no: 1, f: s => { skDecline(s, k); return '그냥 넘겼다.'; } }] });
 }
 talentEv('class_clown', 'humor', 'variety', 8, 16, '분위기 메이커', '반 친구들이 내 말 한마디에 빵빵 터진다. 담임 선생님이 학급 행사 사회를 맡아 보라고 하신다.', '해 본다', '학급 행사 사회를 봤다. 다들 배꼽을 잡았다.');
@@ -460,7 +463,7 @@ const FEST_BAND = { guitar: '밴드 공연에서 기타를 친다', bass: '밴�
 function festInst(p) { return Object.keys(FEST_BAND).filter(k => has(p, k)).sort((a, b) => lv(p, b) - lv(p, a))[0] || ''; }
 E({
   id: 'festival', cd: 12, p: s => 0.05 * kidFreeM(s), cat: '학교', title: '학교 축제',
-  cond: s => (schoolYear(s) >= 7 && !s.edu.graduated) || inUni(s),
+  cond: s => ((schoolYear(s) >= 7 && !s.edu.graduated) || inUni(s)) && !starKid(s),
   init(s, d) { const un = [['노래로 무대에 선다', 'vocal'], ['춤으로 무대에 선다', 'dance'], ['연극 무대에 선다', 'acting'], [FEST_BAND.guitar, 'guitar'], ['사회를 본다', 'variety'], ['랩 무대를 한다', 'rap']].filter(x => !has(me(s), x[1]) && !(x[1] === 'guitar' && festInst(me(s)))); d.nw = un.length && learnedSkills(me(s)).length < 8 && U.chance(0.15) ? fitPick(s, un, 1)[0] : null; },
   text: () => '학교 축제가 다가온다. 무대에 설 사람을 찾는다.',
   ch(s, d) {
@@ -833,19 +836,19 @@ E({
 function armyExemptOK(s) { return s.wealth <= 1; }
 E({
   id: 'army_exempt', fixed: true, cat: '병역', title: '병역 감면',
-  cond: s => myGender(s) === '남' && !s.armyDone && !s.army && armyExemptOK(s) && age(s) >= 20 && (s.t % 12 === 0 || age(s) >= 28),
+  cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !s.artsv && armyExemptOK(s) && age(s) >= 20 && (s.t % 12 === 0 || age(s) >= 28),
   text: () => '병무청에서 통지서가 왔다. 집안 형편이 어려워 내가 가족의 생계를 책임져야 한다는 사정이 인정됐다.\n\n생계유지 곤란 사유로 병역이 감면됐다. 군대에 가지 않는다.',
   ch: () => [{ t: '확인', f: s => { s.armyDone = true; s.armyExempt = true; milestone(s, `${age(s)}세에 생계유지 곤란 사유로 병역을 감면받았다.`); return '생계유지 곤란 사유로 병역을 감면받았다.'; } }],
 });
 E({
   id: 'army_q', fixed: true, cat: '병역', title: '입대 시기',
-  cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s) && age(s) >= 20 && age(s) <= 27 && s.t % 12 === 0,
+  cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !s.artsv /* v522: 예술요원 */ && !armyExemptOK(s) && age(s) >= 20 && age(s) <= 27 && s.t % 12 === 0,
   text: s => '병역 의무를 마쳐야 한다. 28세가 되면 더는 미룰 수 없다. 군 복무는 18개월이고, 그동안 일과 연습은 멈춘다. 특기도 조금씩 떨어진다.' + (s.edu.uni && !s.edu.uni.done && s.t < s.edu.uni.end ? '\n\n대학은 휴학하고, 전역하면 복학한다.' : '') + (anyTrackActive(s) ? '\n\n활동 중에 입대하면 팬이 조금씩 줄어든다.' : '') + milMeTx(s),
   ch: () => [{ t: '지금 입대한다', f: s => startArmy(s) }, { t: '1년 더 미룬다', no: 1, f: () => '입대를 1년 미뤘다.' }],
 });
 E({
   id: 'army_force', fixed: true, cat: '병역', title: '입영 통지서',
-  cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !armyExemptOK(s) && age(s) >= 28,
+  cond: s => myGender(s) === '남' && !s.armyDone && !s.army && !s.artsv && !armyExemptOK(s) && age(s) >= 28,
   text: s => '입영 통지서가 날아왔다. 더는 미룰 수 없다.' + milMeTx(s),
   ch: () => [{ t: '입대한다', f: s => startArmy(s) }],
 });
@@ -953,7 +956,7 @@ E({
     const pool = people(s, n => ['친구', '동기', '선배', '동료'].includes(n.rel) && n.aff >= 20 && !(n.far && age(s) < 19));
     if (!pool.length) { d.skip = true; return; }
     d.id = U.pick(pool).id; d.kid = age(s) < 19;
-    d.plan = U.pick(d.kid ? ['방과 후에 떡볶이 먹으러 가자고 한다', '주말에 같이 코인노래방 가자고 한다', '같이 숙제하자며 집에 놀러 오라고 한다', '시험 끝나면 같이 영화 보자고 한다'] : ['밥 한번 먹자고 한다', '주말에 술 한잔하자고 한다', '요즘 힘든 일이 있다며 이야기 좀 들어 달라고 한다']);
+    d.plan = U.pick(d.kid && starKid(s) ? ['집에 아무도 없다며 떡볶이를 시켜 먹자고 한다', '다들 쳐다보니까 맨 끝 상영관에서 늦은 영화를 보자고 한다', '같이 숙제하자며 집에 놀러 오라고 한다', '사람 없는 시간에 동네를 걷자고 한다'] : d.kid ? ['방과 후에 떡볶이 먹으러 가자고 한다', '주말에 같이 코인노래방 가자고 한다', '같이 숙제하자며 집에 놀러 오라고 한다', '시험 끝나면 같이 영화 보자고 한다'] : ['밥 한번 먹자고 한다', '주말에 술 한잔하자고 한다', '요즘 힘든 일이 있다며 이야기 좀 들어 달라고 한다']);
   },
   text: (s, d) => { const n = s.people[d.id]; if (d.kid) return `친구 ${josa(n.name, '이가')} ${d.plan}.`; return `${n.rel} ${n.name}에게서 오랜만에 연락이 왔다. 요즘 ${josa(n.job, '으로')} 지낸다고 한다. ${d.plan}.`; },
   ch: (s, d) => [
@@ -1383,14 +1386,14 @@ function personTown(s, x) {
 E({
   id: 'home_call', cd: 18, cat: '섭외', title: '고향에서 온 연락', tag: 'career',
   p: s => (0.004 + (s.fame || 0) / 100 * 0.012) * (s.region === s.birthRegion ? 1.5 : 1),
-  cond: s => age(s) >= 16 && (s.fame || 0) >= 20 && !!homeTown(s) && !/^서울/.test(s.birthPlace || '') && !s.army && !s.hiatus && !matRest(s) && !s.scandal,
+  cond: s => age(s) >= 16 && (s.fame || 0) >= 20 && !!homeTown(s) && !/^서울/.test(s.birthPlace || '') && !stageOff(s) && !s.scandal,
   init(s, d) {
     d.town = homeTown(s);
     // 솔로 가수 · 연주가로 활동하면 혼자, 아니면 활동 중인 그룹 전체가 간다 (v163). 그룹 없는 연습생은 예전처럼 혼자
     const solo = ['solo', 'player'].find(id => CAREERS[id] && trackOn(s, id)), G = !solo ? homeGrp(s) : null;
     d.stage = solo || (G ? G.k : ['idol', 'band'].find(id => CAREERS[id] && trackOn(s, id)) || '');
     d.grp = G ? G.k : '';
-    d.fee = Math.round((200 + (s.fame || 0) * 40) * U.fl(0.8, 1.3) * (G ? 1.5 : 1)) * 1e4;
+    d.fee = Math.round((200 + (s.fame || 0) * 40) * U.fl(0.8, 1.3) * (G ? 1.5 : 1) * (d.stage ? coldPayM(s, d.stage) : 1) /* v517 */) * 1e4;
   },
   text: (s, d) => { const G = d.grp ? homeGrp(s) : null; return G ? `고향 ${d.town}에서 연락이 왔다. 올해 ${d.town} 축제 무대에 ${josa(G.nm, '을를')} 초대하고 싶다고 한다. "우리 동네가 낳은 스타"라며 ${me(s).name} 얼굴이 들어간 현수막도 걸겠다고 한다.`
     : d.stage ? `고향 ${d.town}에서 연락이 왔다. 올해 ${d.town} 축제 무대에 서 달라고 한다. "우리 동네가 낳은 스타"라며 현수막도 걸겠다고 한다.` : `고향 ${d.town}에서 연락이 왔다. ${d.town} 홍보대사를 맡아 달라고 한다. "우리 동네의 자랑"이라고 한다.`; },
@@ -1414,11 +1417,11 @@ E({
 E({
   id: 'member_home', cd: 24, cat: '섭외', title: '멤버 고향에서 온 연락', tag: 'career',
   p: s => 0.005 + (s.fame || 0) / 100 * 0.01,
-  cond: s => age(s) >= 16 && !s.army && !s.hiatus && !matRest(s) && !s.scandal && !!homeGrp(s) && homeGrp(s).mem.length > 0,
+  cond: s => age(s) >= 16 && !stageOff(s) && !s.scandal && !!homeGrp(s) && homeGrp(s).mem.length > 0,
   init(s, d) {
     const G = homeGrp(s), x = U.pick(G.mem);
     d.mid = x.id; d.town = personTown(s, x);
-    d.fee = Math.round((150 + (s.fame || 0) * 30) * U.fl(0.8, 1.3)) * 1e4;
+    d.fee = Math.round((150 + (s.fame || 0) * 30) * U.fl(0.8, 1.3) * coldPayM(s, G.k) /* v517 */) * 1e4;
   },
   text: (s, d) => { const G = homeGrp(s), x = s.people[d.mid]; return `${x.name}의 고향 ${d.town}에서 연락이 왔다. 올해 ${d.town} 축제 무대에 ${josa(G.nm, '이가')} 와 달라고 한다. "우리 동네가 낳은 스타"라며 ${x.name} 얼굴이 들어간 현수막도 걸겠다고 한다.`; },
   ch: (s, d) => [
@@ -1487,7 +1490,7 @@ E({
 // 학원 빠지고 놀자는 친구
 E({
   id: 'acad_skip', cd: 9, p: 0.05, cat: '학원', title: '오늘만 빠지자',
-  cond: s => age(s) < 19 && schoolYear(s) >= 4 && !s.edu.graduated && !s.ill && kidLesson(s).length > 0 && people(s, n => n.rel === '친구' && !n.far).length > 0,
+  cond: s => age(s) < 19 && !starKid(s) && schoolYear(s) >= 4 && !s.edu.graduated && !s.ill && kidLesson(s).length > 0 && people(s, n => n.rel === '친구' && !n.far).length > 0,
   init(s, d) { const F = people(s, n => n.rel === '친구' && !n.far), A = F.filter(x => x.acad); d.id = U.pick(A.length ? A : F).id; d.k = actInfo(U.pick(kidLesson(s)).act).skill; },
   text: (s, d) => { const n = s.people[d.id]; return `${lesN(d.k)}에 가는 길에 ${josa(n.name, '이가')} 팔을 잡아끈다. "오늘 하루만 빠지자. 떡볶이 먹고 노래방 가자."`; },
   ch: (s, d) => { const n = s.people[d.id]; return [

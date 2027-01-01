@@ -280,7 +280,7 @@ const AA_JOB = { drama_aud: 'actor' };
 //   새 항목을 만들면 여기에 주인을 적는다. 적지 않으면 none
 const AA_OWN = { drama_aud: ['none', 'actor'], musical: ['none', 'actor'], var_guest: ['none', 'variety'], mask: ['none', 'solo'], tv_aud_vocal: ['none'], tv_aud_rap: ['none'],
   vi_collab_ask: ['vidol'], yt_collab_ask: ['youtube'], mcn_goods: ['youtube'], // v340: 합방 제안하기 (MCN 합작 영상은 없앴다)
-  mcn_event: ['youtube'], vi_cover: ['vidol'], vi_endure: ['vidol'], band_lesson: ['band'], // v245: 밴드 멤버 외부 레슨 (music.js)
+  mcn_event: ['youtube'], vi_cover: ['vidol'], vi_endure: ['vidol'], band_lesson: ['band'], player_rc: ['player'], player_ct: ['player'], // v245: 밴드 멤버 외부 레슨 (music.js) · v520 · v522: 연주가 (playerev.js)
   var_kid: ['variety'], song_kid: ['composer', 'lyricist'], // v473 (kid.js)
   tl_find: ['translator'] }; // v250: 프리랜서 번역가의 번역 공고 지원 (translator.js)
 function aaOwners(a) { return AA_OWN[a.id] || ['none']; }
@@ -1448,7 +1448,7 @@ const LOG_HTML = new WeakMap();
 // 다른 창이 떠 있어 줄을 섰으면, 다음 달까지 기다리지 않고 앞의 창을 닫자마자 띄운다
 // 예: 작곡가로 처음 곡을 팔면 활동명 창이 먼저 뜨고, 제목 창은 그 다음 달로 밀렸다
 // 컴백 회의 · 앨범 발매(내 그룹 · 회사 그룹)도 그달에 와 있으면 앞 창에 답하자마자 이어서 뜬다 (그룹이 여럿이어도 한 달씩 밀리지 않게, 턴제 실험 6차)
-const NOW_EVS = new Set(['sc_pa_pr', 'sch_cast_me', 'sch_cast_pick', 'sch_cast_res', 'sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'band_arr']);
+const NOW_EVS = new Set(['sc_pa_pr', 'sch_cast_me', 'sch_cast_pick', 'sch_cast_res', 'sch_aud_send', 'sch_aud_pick', 'sch_aud_res', 'co_aud_pick', 'co_aud', 'co_tr_out', 'co_hire_tf', 'co_renew', 'co_auto_full', 'co_sq_ready', 'dorm_out', 'slot_up', 'school_start', 'title_pick', 'stage_name', 'song_concept', 'idol_cb', 'idol_cbres', 'co_cb', 'co_song', 'co_res', 'band_fest_play', 'fest_play', 'band_arr']);
 // 숙소를 나오게 되면 바로 '숙소를 나와야 한다' 창을 띄운다 (v130: 예전엔 다음 달로 넘어가야 떴다). 한 달 진행과 선택 · 행동 뒤에 본다
 function dormCheck(s) { const dorm = agDorm(s); if (s.dormWas && !dorm && age(s) >= 19 && !s.army && s.home.mode !== 'alone' && !hasQ(s, 'dorm_out') && !(s.pending && s.pending.id === 'dorm_out')) queueEv(s, 'dorm_out', 0); s.dormWas = dorm; }
 // v208: NOW_EVS가 아니어도 이번 달 차례가 된 창(자동으로 연 기획 · 오디션 · 결과 등)은 모두 앞 창에 답하자마자 이어서 띄운다
@@ -1650,15 +1650,18 @@ const MAT_EVS = new Set([
   'team_stay', 'team_camp', 'team_open', // 팀: 남아서 연습 · 합숙 · 오프닝과 특별 게스트
   'solo_jp', 'solo_us', // 솔로: 해외 투어 · 싱글
   'var_offer', 'var_fixed_gen', 'model_job', 'brand_offer_gen', 'musical_offer_gen', // 예능 섭외 · 모델 촬영 · 광고 · 뮤지컬 제안
+  'dc_inj', 'dc_turn', 'dc_fr', 'dc_jr', 'player_hand', 'player_regrest', 'player_rv', // 댄서 · 연주가의 연습실 (v521 · v527)
   'tu_tv', 'tu_fix', 'tu_cameo', 'dc_job', 'dc_var', 'vo_job', 'dir_debut', 'vi_live', // 강사 방송 · 댄서 일감 · 성우 녹음 · 감독 데뷔작 · 3D 라이브
 ]);
 // 이미 하던 작품 안에서 생기는 일: 임신 초 · 중기에는 그대로, 만삭부터 산후조리 끝까지(matLate)만 막는다
 const MAT_LATE_EVS = new Set(['dir_set']);
 function matEvOff(s, ev) { return !!ev && (((ev.body || MAT_EVS.has(ev.id)) && matRest(s)) || (MAT_LATE_EVS.has(ev.id) && matLate(s))); }
 // 받은 제의(INBOX) 가운데 몸으로 하는 일 (inbox.js sendMsg · offer 창이 본다). 새 제의를 만들 때는 INBOX 항목에 body: 1을 달아도 된다
-const MAT_MSG = new Set(['band_fest', 'session', 'recital', 'cast_offer', 'var_fixed', 'musical_offer', 'brand_offer', 'choreo', 'dir_side']);
+const MAT_MSG = new Set(['band_fest', 'fest_inv', 'session', 'glive', 'plcol', 'recital', 'cast_offer', 'var_fixed', 'musical_offer', 'brand_offer', 'choreo', 'dir_side']);
 function matMsgOff(s, kind) { return (MAT_MSG.has(kind) || !!(typeof INBOX !== 'undefined' && INBOX[kind] && INBOX[kind].body)) && matRest(s); }
 function pregBlock(s, trk) { return matRest(s); }
+// v517: 이달 무대에 설 수 없다 (임신 · 산후조리 · 자숙 · 모든 일정을 멈춘 병 · 군 복무) — 직업 칸이 빠지는 것과 같은 조건 (actOK · wantedLocks)
+function stageOff(s) { return !!(s.army || s.hiatus || s.ill && s.ill.all && !s.ill.wander || matRest(s)); }
 function actOK(s, id) {
   const a = actInfo(id);
   if (a.sys) return false;
@@ -1781,6 +1784,8 @@ function doActivity(s, sl, i) {
 }
 
 // ───── 한 달 진행 ─────
+// 직업 일 하나를 그 직업의 수입 · 팬 · 평가로 적으며 돌린다
+function jobRun(s, id, fn) { EARN_JOB = id; const L0 = s.log[s.log.length - 1], e0 = evalSnap(s), jf0 = totalFans(s); try { fn.call(CAREERS[id], s, s.tracks[id]); } finally { EARN_JOB = null; } jfAdd(s, id, totalFans(s) - jf0); resDv(s, L0, e0); }
 function tick(s) {
   NAME_S = s;
   econSync(s); // v257: 화면 금액에 곱할 물가 지수
@@ -1802,13 +1807,14 @@ function tick(s) {
   if (typeof vuOpen === 'function') { try { vuOpen(s); } catch (e) { console.warn('버츄얼 기수의 계획을 건너뛴다', e); } } // v398: 버츄얼 기수의 단체곡 (vtunit.js)
   econStep(s); // v257: 물가 · 금리 — 물가 지수를 한 달 치 올리고, 숫자가 굳어 있는 돈의 실질 값을 그만큼 줄인다
   matTick(s); // v258: 산후조리가 끝났는지
+  if (typeof artTick === 'function') artTick(s); // v522: 예술요원의 군사교육 (playerev.js — 그달의 일정이 모두 비게 칸을 잠그기 전에)
   refreshSlots(s);
   applyLocks(s);
   s.slots.forEach((sl, i) => doActivity(s, sl, i));
   // 학교 수업은 학업을 조금씩 올려 준다. 귀가부는 집에서 공부하는 시간이 있어 더 빨리 오른다
   if (schoolYear(s) >= 1 && !s.edu.graduated && !s.army && has(me(s), 'study')) practice(s, me(s), 'study', 0.25 * ttStQ(s, me(s).hs) + (s.flags.homeClub ? 0.25 : 0)); // v426: 다니는 학교 시간표의 보통 과목만큼 (schtt.js)
   if (!s.army) scoutByWork(s);
-  if (!s.army) { for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && trackOn(s, id) && c.monthly) { (s.carM = s.carM || {})[id] = (s.carM[id] || 0) + 1; EARN_JOB = id; const L0 = s.log[s.log.length - 1], e0 = evalSnap(s), jf0 = totalFans(s); try { c.monthly(s, s.tracks[id]); } finally { EARN_JOB = null; } jfAdd(s, id, totalFans(s) - jf0); resDv(s, L0, e0); } } worksMonth(s); jobIdleMonth(s); lateMonth(s); stageMonth(s); }
+  if (!s.army) { for (const id of CAREER_IDS) { const c = CAREERS[id]; if (c && trackOn(s, id) && c.monthly) { (s.carM = s.carM || {})[id] = (s.carM[id] || 0) + 1; jobRun(s, id, c.monthly); } } worksMonth(s); jobIdleMonth(s); lateMonth(s); stageMonth(s); }
   // 군 복무 중에도 내 회사는 돌아간다 (대표의 할 일은 못 한다)
   else { milMyMonth(s); /* v462: 남은 멤버들의 활동 (mil.js) */ armyMonth(s); if (typeof coArmy === 'function') coArmy(s); }
   familyMonth(s);
@@ -1829,6 +1835,7 @@ function tick(s) {
   } finally { if (chPre) chartPreEnd(); }
   // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
   if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
+  if (typeof gigMonth === 'function') { try { gigMonth(s); } catch (e) { console.warn('맡은 곡의 성적을 건너뛴다', e); } } // v515 (gig.js)
   if (typeof anrMonth === 'function') { try { anrMonth(s); } catch (e) { console.warn('A&R 성적을 건너뛴다', e); } } // v383: 플레이어가 A&R 직원으로 고른 곡의 실제 앨범 성적 (musicstaff.js — 지난달 순위를 적은 뒤)
   if (typeof pdMonth === 'function') { try { pdMonth(s); } catch (e) { console.warn('프로듀서 성적을 건너뛴다', e); } } // v405: 플레이어가 프로듀싱한 앨범의 실제 성적 (pdteam.js)
   // v333: 업계가 만드는 영상 작품의 한 달 (공개 · 새 기획 — market.js)
@@ -1845,6 +1852,10 @@ function tick(s) {
   scandalMonth(s);
   npcMonth(s); // 업계 인물이 스스로 움직인다 (12-2)
   if (typeof vnWMonth === 'function') { try { vnWMonth(s); } catch (e) { console.warn('공연장의 한 달을 건너뛴다', e); } } // v424: 업계 가수의 단독 공연 (venue.js)
+  if (typeof festWMonth === 'function') { try { festWMonth(s); } catch (e) { console.warn('페스티벌의 한 달을 건너뛴다', e); } } // v514 (fest.js)
+  if (typeof plCtWMonth === 'function') { try { plCtWMonth(s); } catch (e) { console.warn('경연의 한 달을 건너뛴다', e); } } // v522 (playerev.js)
+  if (typeof dcShowMonth === 'function') { try { dcShowMonth(s); } catch (e) { console.warn('댄스 경연의 한 달을 건너뛴다', e); } } // v527 (dancerev.js)
+  if (typeof gigLate === 'function') { try { gigLate(s); } catch (e) { console.warn('이달의 무대 일을 건너뛴다', e); } } // v528: 이달의 발매 · 공연 · 페스티벌 · 시상식 후보가 모두 정해진 뒤 (gig.js)
   // v284: 연습생 풀의 지망생이 보이지 않게 자란다 (npc.js — 풀을 쓰기 시작한 저장만)
   // v285: 이제 모든 저장에 풀이 있다. 풀에서 오류가 나도 그달의 다른 일(회사 문 닫기 · 자동 행동 등)은 이어서 하게 따로 감싼다 (켄고 검수)
   if (typeof tpMonth === 'function') { try { tpMonth(s); } catch (e) { console.warn('연습생 풀의 한 달을 건너뛴다', e); } }
@@ -2192,7 +2203,7 @@ function bodyMonth(s) {
   if (s.stress >= 80) s.hiStressM = (s.hiStressM || 0) + 1;
   else { s.hiStressM = Math.max(0, (s.hiStressM || 0) - 1); s.stressWarned = false; }
   if (s.stress >= 70) s.longStress = (s.longStress || 0) + 1;
-  if (s.ill) { s.ill.left--; if (s.ill.left <= 0) { addLog(s, s.ill.wander ? '긴 방황이 끝났다. 다시 마음을 잡았다.' : `${s.ill.n}에서 회복했다.`); s.ill = null; } }
+  if (s.ill && !s.ill.mil /* 군사교육은 playerev.js artTick */) { s.ill.left--; if (s.ill.left <= 0) { addLog(s, s.ill.wander ? '긴 방황이 끝났다. 다시 마음을 잡았다.' : `${s.ill.n}에서 회복했다.`); s.ill = null; } }
   jpopMonth(s); fameMonth(s);
   if (s.stress >= 85 && anyTrackActive(s)) s.rep = U.clamp(s.rep - 0.4, 0, 100);
   else s.rep = U.clamp(s.rep + (60 - s.rep) * 0.004, 0, 100);

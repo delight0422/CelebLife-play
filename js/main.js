@@ -176,7 +176,7 @@ function nxRate(s, id) {
   return POP_JOBS.includes(id) && jf > 0 ? `팬 ${fmtFans(jf)}` : v('등급') || v('자리');
 }
 // 골라서 하는 일: L 줄들 · on 지금 할 수 있나 · sw 켜 두는 것이 있나 · n 켠 수 · need 켤 수 있는 수 (둘까지 켜는 직업만) · nw 새로 켤 수 있게 된 것
-const NX_TWO = ['idol', 'solo', 'band', 'agency'];
+const NX_TWO = ['idol', 'solo', 'band', 'player', 'dancer', 'agency'];
 function nxPicks(s, id) {
   const c = CAREERS[id], t = s.tracks[id]; let P = []; try { P = c.picks ? c.picks(s, t) || [] : []; } catch (e) { }
   const N = jobSlots(s, id), V = jobTasks(id).filter(x => !x.show || x.show(s)), on = !c.act ? true : jobForced(s, id) ? true : c.auto || V.length === 1 ? N > 0 : !!jobTask(s, id) && N > 0;

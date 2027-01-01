@@ -326,9 +326,9 @@ function wTrIn(s, id, r) {
   return W_TRS.S.has(id);
 }
 function wPick(s, id, r, f) { return wLive(s, id) && !kidShut(s, id, f) && !milOn(s, id, r) && !wTrIn(s, id, r); }
-// v468: 플레이어가 할 수 없는 일 — 자녀는 하지 않는다 (이어 할 수 없으므로). 스태프 명단: 안무가 · 음악방송 PD · 예능 작가 · 경영인 · 캐스팅 디렉터, 회사에 속해야 하는 일 (A&R · 마케터 — 명단이 아니라 실제 회사 자리로 들어간다)
+// v468: 플레이어가 할 수 없는 일 — 자녀는 하지 않는다 (이어 할 수 없으므로). 스태프 명단: 안무가 · 음악방송 PD · 예능 작가 · 경영인 · 캐스팅 디렉터 · 세션 연주자 (v512 — 혼자 하는 일 '연주가'로), 회사에 속해야 하는 일 (A&R · 마케터 — 명단이 아니라 실제 회사 자리로 들어간다)
 //   회사 자리 (worldco.js WCO_J): 원장 · 캐스팅 디렉터 · 기획 PD · 트레이닝 매니저 / 플레이어 회사의 직원 (company.js CO_JOBS)
-const KID_NO_MS = 'dbtxshm', KID_NO_CO = ['cast', 'mfind', 'pd', 'live', 'tmgr'];
+const KID_NO_MS = 'dbtxshmionu', KID_NO_CO = ['cast', 'mfind', 'pd', 'live', 'tmgr'];
 function kidNoMs(s, id, j) { const x = s.people && s.people[id]; return !!x && x.rel === '자녀' && KID_NO_MS.includes(j); }
 //   방송사 · 배급사는 플레이어가 세계 회사로 다니지 않고, 대표는 플레이어가 맡을 수 있는 종류의 회사만 (company.js hireMake)
 const KID_CEO = ['music', 'mcn', 'prod', 'ani', 'sf'];
