@@ -127,7 +127,7 @@ function schPolAuto(s, sc, q) {
 function schPj(s, sc, q, o) {
   const T = SCH_MO, y = schYr(s), z = o && o.qy || y, G = Math.max(1, schGrN(sc, z + 1)) /* v436: 다음 학년도에 있을 학년 */, f = schMoFlow(s, sc, y, q), S0 = schSz3(sc, z), m = sc.mo || [0, 0, 0], bd = schBd(sc), R = Math.round; let n = q[0], tn = schTnA(sc);
   if (o) {
-    const p = schPl(sc), ds = o.ds || p.ds, cs = o.cs || p.cs, sz = Object.values(ds).reduce((a, b) => a + b, 0), c = Object.assign({}, sc, { ds, cs, sz, ck: G < 3 ? { [z + 1]: 0 } : null }), b = o.bd ? Object.assign({}, bd, o.bd) : bd, M = SCH_SJ.m, one = SCH_TY[sc.ty].fee ? T.fee[schTier(sc)] : 0;
+    const p = schPl(sc), ds = o.ds || p.ds, cs = o.cs || p.cs, sz = Object.values(ds).reduce((a, b) => a + b, 0), c = Object.assign({}, sc, { ds, cs, sz, ck: G < 3 ? { [z + 1]: 0 } : null }), b = o.bd ? Object.assign({}, bd, o.bd) : bd, M = SCH_SJ.m, one = schFee(sc) ? T.fee[schTier(sc)] : 0;
     const j0 = M[sc.br ? Math.min(1, bd.sj) : bd.sj], j1 = M[b.sj]; n = R(sz * G * Math.min(1, S0 ? q[0] / S0 : 1)); tn = schTnA(c); const pay = sc.op && (G < 3 || !f.tn) ? R(f.tn ? f.pay * tn / f.tn : tn * T.p1) : R(f.pay * tn / Math.max(1, schTnA(Object.assign({}, sc, { ck: null }))) * p.n * 3 / Math.max(1, schCo(sc, z)[1] + schCo(sc, z - 1)[1] + schCo(sc, z - 2)[1])), w = q[0] ? n / q[0] : 1;
     f.gv = R(f.gv + (pay - f.pay) * T.gv[one ? 1 : 2] + (one ? 0 : (n - q[0]) * T.gv[3])); f.pay = pay; f.fee = n * one; f.sj = R(j0 && q[0] ? f.sj * w * j1 / j0 : n * (one ? one * 0.11 : SCH_SJ.won * 0.15) * j1);
     f.up = R(f.up + (sz * G - schSz3(sc, y)) * SCH_RMC.b + (o.dup || 0)); f.op = R((T.op[0] + n * T.op[1]) * SCH_BD.op.w[b.op]); const nd = Math.min(schDmZ(sc), R((q[3] || 0) * w)); f.et = schEt(sc, b, n, nd); f.dm = schDmFee(sc, nd); f.nd = nd; f.inc = f.fee + f.gv + f.dm; f.ex = f.pay + f.sj + f.up + f.op + f.et;
@@ -164,6 +164,10 @@ function schBdAuto(s, sc, q) {
   if (w === 2 && T.b[1] >= 2) b.fc = Math.min(4, b.fc + 1);
   const K = ['pb', 'sj', 'rs', 'tr', 'op', 'ml', 'mt'].concat(sc.dm ? 'dm' : []); for (let i = 0; i < 24 && K.some(k => b[k]) && schPj(s, sc, q, { bd: b }).net < 0; i++) b[K.reduce((a, k) => b[k] > b[a] ? k : a)]--; return b;
 }
+// v506: 공립은 교육청이 정한 총액 안에서 교장이 나눈다 — 모든 항목이 '보통'일 때의 한 해 값. 넘으면 단계가 높은 항목부터 한 단계씩 줄인다
+function schBdTot(s, sc, q, b) { const p = schPj(s, sc, q, { bd: b }); return p.sj + p.op + p.et + SCH_BD.fc.w[b.fc]; }
+function schBdCap(s, sc, q) { const b = {}; for (const k of SCH_BDO) b[k] = 2; return schBdTot(s, sc, q, b); }
+function schBdPu(s, sc, q, ask) { const b = Object.assign({}, ask), cap = schBdCap(s, sc, q), K = ['pb', 'fc', 'sj', 'rs', 'tr', 'op', 'ml', 'mt', 'dm'].filter(k => schBdK(sc).includes(k)); while (K.some(k => b[k]) && schBdTot(s, sc, q, b) > cap) b[K.reduce((a, k) => b[k] > b[a] ? k : a)]--; return b; }
 // 2월 (학교 돈을 셈한 뒤 — 못 했으면 다음 달): 이사장이 다음 학년도 예산을 정한다. 사이도 이때 한 번 움직인다
 function schBdY(s, y) {
   const N = schMoStu(s, y - 1);
@@ -171,7 +175,7 @@ function schBdY(s, y) {
     for (const sc of Object.values(s.w.S)) {
       if (!sc.mo) continue; const q = N[sc.id] || [0, 0, 0], my = schPrMine(s, sc), was = schBd(sc), ask = my ? schBn(sc) : schBdAuto(s, sc, q), P = SCH_BDP, td = schOwTd(s, sc); let b = ask, cut = '', why = ''; delete sc.bn;
       const e = (sc.bk || []).slice(-1)[0], R = SCH_RL; let dl = U.clamp((sc.fm - (sc.f0 != null ? sc.f0 : sc.fm)) * R.fm[0], R.fm[1], R.fm[2]) + (sc.br ? R.br : e && e[0] === y && e[13] ? R.ow : R.ok);
-      if (sc.br) { b = schBdBr(ask, sc); why = 'br'; } else if (schOwR(s, sc)) {
+      if (sc.pu) { b = schBdPu(s, sc, q, ask); const C = schBdK(sc).filter(k => b[k] < ask[k]); if (C.length) { cut = C; why = 'pu'; } } /* v506 */ else if (sc.br) { b = schBdBr(ask, sc); why = 'br'; } else if (schOwR(s, sc)) {
         const c = schBdCut(s, sc, ask, q); if (U.chance(c.p)) { const O = (P.cut[td] || SCH_BDO).concat(SCH_BDO).filter(x => schBdK(sc).includes(x) && !(x === 'fc' && sc.fg === y)), k = O.find(x => ask[x] >= 3) || O.find(x => ask[x] > 0); if (k) { b = Object.assign({}, ask, { [k]: ask[k] - 1 }); cut = k; why = c.why; } } /* v435: fg 이사회에서 지키기로 한 시설 예산 */ if (sc.fg <= y) delete sc.fg; dl += cut ? R.n : R.y;
       }
       sc.bd = b; if (schOwMe(s, sc)) SO_BD[sc.id] = [y, was, Object.assign({}, b)]; /* v436 (schow.js) — 바닥난 학교면 줄인 예산안 */ schRlUp(s, sc, dl + (50 - schRl(s, sc)) * R.bk); SCH_LM.delete(s.w);
@@ -181,8 +185,8 @@ function schBdY(s, y) {
 }
 
 // ── 교장과 이사장의 사이 ──
-function schRl(s, sc) { if (sc.rl != null) return sc.rl; const td = schTdP(s, sc); return td && td === schOwTd(s, sc) ? SCH_RL.sm : SCH_RL.s; }
-function schRlUp(s, sc, d) { sc.rl = Math.round(U.clamp(schRl(s, sc) + d, 0, 100) * 10) / 10; }
+function schRl(s, sc) { if (sc.pu) return SCH_RL.s; /* v506: 공립에는 이사장이 없다 */ if (sc.rl != null) return sc.rl; const td = schTdP(s, sc); return td && td === schOwTd(s, sc) ? SCH_RL.sm : SCH_RL.s; }
+function schRlUp(s, sc, d) { if (!sc.pu) sc.rl = Math.round(U.clamp(schRl(s, sc) + d, 0, 100) * 10) / 10; }
 function schRlN(v) { const i = SCH_RL.w.findIndex(x => v < x); return SCH_RL.n5[i < 0 ? 4 : i]; }
 
 // ── 세계 교장이 교실을 짓고 올린다 (3월 — 선생님을 뽑기 앞) ──
@@ -211,7 +215,7 @@ function schBdLv(k, i) { return SCH_BD[k].L[i]; }
 function schBdW(k, i, sc, n, nd) { return k === 'fc' ? ` · ${spWon(SCH_BD.fc.w[i])}까지` : (k === 'rs' || k === 'tr' || k === 'pb') && i || sc && (k === 'ml' || k === 'mt' || k === 'dm') ? ` · ${spWon(schBdWon(sc, k, i, n, nd))}` : ''; }
 E({
   id: 'sc_bd', cat: '학교', tag: 'career', card: 'cbp-card', keepPop: true, title: (s, d) => `${d.y}학년도 예산`, cond: s => tcPrMe(s) && !s.army,
-  text: (s, d) => { const sc = tcMySc(s), O = tcOwN(s, sc); return d.why === 'br' ? `학교 돈이 바닥나 예산을 줄였다. 시설에는 쓸 수 없다.` : d.cut ? `${josa(O, '이가')} ${SCH_BD[d.cut].n} 예산을 한 단계 깎았다.${SCH_BDW[d.why] ? ` ${SCH_BDW[d.why]}.` : ''}` : `${josa(O, '이가')} 예산안을 그대로 승인했다.`; },
-  html: (s, d) => { const sc = tcMySc(s), v = schRl(s, sc); return `<div class="m-text">${U.esc(EVENTS.sc_bd.text(s, d))}</div><div class="cbp-who"><span>명성 <b>${Math.round(d.f[0])} → ${Math.round(d.f[1])}</b></span><span>학교 돈 <b>${spWon(sc.mo[0])}</b> · ${SCH_MOW[schMoW(sc)]}</span><span>이사장과의 사이 <b>${Math.round(v)}</b> · ${schRlN(v)}</span></div><table class="hsa-t"><tr><th>항목</th><th>지난해</th><th>예산안</th><th>승인</th></tr>${schBdK(sc).map(k => `<tr><td><b>${SCH_BD[k].n}</b></td><td>${schBdLv(k, d.was[k])}</td><td>${schBdLv(k, d.ask[k])}</td><td class="${d.b[k] < d.ask[k] ? 'b' : ''}"><b>${schBdLv(k, d.b[k])}</b>${schBdW(k, d.b[k], sc, spQ(s, sc)[0], spQ(s, sc)[3])}</td></tr>`).join('')}</table>`; },
+  text: (s, d) => { const sc = tcMySc(s), O = tcOwN(s, sc); return d.why === 'pu' ? `교육청이 정한 총액을 넘어 ${d.cut.map(k => SCH_BD[k].n).join(' · ')} 예산을 줄였다.` : d.why === 'br' ? `학교 돈이 바닥나 예산을 줄였다. 시설에는 쓸 수 없다.` : d.cut ? `${josa(O, '이가')} ${SCH_BD[d.cut].n} 예산을 한 단계 깎았다.${SCH_BDW[d.why] ? ` ${SCH_BDW[d.why]}.` : ''}` : `${josa(O, '이가')} 예산안을 그대로 승인했다.`; },
+  html: (s, d) => { const sc = tcMySc(s), v = schRl(s, sc); return `<div class="m-text">${U.esc(EVENTS.sc_bd.text(s, d))}</div><div class="cbp-who"><span>명성 <b>${Math.round(d.f[0])} → ${Math.round(d.f[1])}</b></span><span>학교 돈 <b>${spWon(sc.mo[0])}</b> · ${SCH_MOW[schMoW(sc)]}</span>${sc.pu ? '' : `<span>이사장과의 사이 <b>${Math.round(v)}</b> · ${schRlN(v)}</span>`}</div><table class="hsa-t"><tr><th>항목</th><th>지난해</th><th>예산안</th><th>승인</th></tr>${schBdK(sc).map(k => `<tr><td><b>${SCH_BD[k].n}</b></td><td>${schBdLv(k, d.was[k])}</td><td>${schBdLv(k, d.ask[k])}</td><td class="${d.b[k] < d.ask[k] ? 'b' : ''}"><b>${schBdLv(k, d.b[k])}</b>${schBdW(k, d.b[k], sc, spQ(s, sc)[0], spQ(s, sc)[3])}</td></tr>`).join('')}</table>`; },
   ch: () => [{ t: '확인', f: s => { const sc = tcMySc(s); return `${sc.n} 예산: ${schBdK(sc).map(k => `${SCH_BD[k].n} ${schBdLv(k, schBd(sc)[k])}`).join(' · ')}.`; } }],
 });

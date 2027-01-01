@@ -323,7 +323,7 @@ function tcSrHTML(s, sc) {
   for (const d of schDpL(sc)) { const e = (sc.dh || {})[d.id]; if (e && ok(e[0])) P.push(srPRow(s, e[0], `${d.n} 학과장 · ${tcTM(tcR(s, e[0]))}`)); }
   if (tcOn(s) && tcMeR(s).sct === sc.id && !tcUpMe(s) && !Object.values(sc.dh || {}).some(e => e[0] === s.me)) P.push(srPRow(s, s.me, `${tcTM(tcMeR(s))} ${s.tracks.teacher.gt ? TC_N[1] : '선생님'}`)); // v411
   if (sc.gt && sc.gt[0] !== s.me && ok(sc.gt[0])) P.push(srPRow(s, sc.gt[0], `${TC_N[1]} · ${tcTM(tcR(s, sc.gt[0]))}`));
-  let h = (schOwMe(s, sc) ? srSec('학교법인') + infoTable([['이사장', `${me(s).name} · ${sc.ow[1]}년부터${sc.fo === s.me ? ' · 설립자' : ''}`]]) : ow ? srSec('학교법인') + `<div class="pbn-list">${srPRow(s, ow.id, ['이사장', `${sc.ow[1]}년부터`, sc.fo === ow.id ? '설립자' : '', WCO_TD[wcoTdOf(s, ow)]].filter(Boolean).join(' · '))}</div>` : '') + (P.length ? srSec('교직원') + `<div class="pbn-list">${P.join('')}</div>` : '');
+  let h = (sc.pu ? '' : schOwMe(s, sc) ? srSec('학교법인') + infoTable([['이사장', `${me(s).name} · ${sc.ow[1]}년부터${sc.fo === s.me ? ' · 설립자' : ''}`]]) : ow ? srSec('학교법인') + `<div class="pbn-list">${srPRow(s, ow.id, ['이사장', `${sc.ow[1]}년부터`, sc.fo === ow.id ? '설립자' : '', WCO_TD[wcoTdOf(s, ow)]].filter(Boolean).join(' · '))}</div>` : '') + (P.length ? srSec('교직원') + `<div class="pbn-list">${P.join('')}</div>` : '');
   const H = []; for (let g = 1; g <= 3; g++) ((sc.hr || {})[y - g + 1] || []).forEach((id, i) => { if (ok(id)) H.push(srPRow(s, id, `${g}학년 ${i + 1}반 담임 · ${tcTM(tcR(s, id))}`)); });
   if (H.length) h += `<details class="sr-ch sr-hr"${UI.srHrOpen ? ' open' : ''}><summary class="sec-h">담임 <span class="n">${H.length}</span></summary><div class="pbn-list">${H.join('')}</div></details>`;
   return h;
@@ -1043,7 +1043,7 @@ const TC_SD = [
   ['학년 말 평가', '2월마다 맡은 학생이 한 해 동안 는 만큼을 같은 전공 (국어 · 수학 · 사회 · 과학은 같은 교과) 선생님들과 견주고, 대회 상 · 연습생 · 데뷔한 제자 · 유명해진 제자를 더해 매긴다. 승진과 다른 학교 채용에 쓴다.'],
   ['학과장', `학과장 자리가 비거나 임기 ${TC.dt}년이 끝난 3월에, 그 학과 전공을 가르치는 정교사끼리 겨룬다. 교직 경력 ${TC.y[1]}년부터고, 그런 사람이 없으면 더 짧아도 된다. 교직 경력 · 가르치는 실력 · 학년 말 평가를 본다. 수업과 담임은 그대로 한다. 해마다 3월에 학과 시간표 안을 교장에게 올리고, 학과에 새 선생님을 뽑을 때 의견을 낸다.`],
   ['교감', `교감 자리가 빈 3월에 그 학교 정교사끼리 겨룬다. 교직 경력 ${TC.y[2]}년과 학과장 ${TC.vd}년이 있으면 먼저 보고, 그런 사람이 없으면 더 짧은 사람 가운데서 뽑는다. 학과에 들지 않는 선생님은 담임으로 반을 두 번 졸업시키면 학과장 ${TC.vd}년과 같게 친다. 교감은 수업 · 담임 · 학과장을 내려놓는다. 6월과 12월에 다음 반년 동안 힘을 실을 학과를 고르고 (그 학과 수업이 빨라지고 다른 학과는 조금 느려진다), 커진 일을 처리하고, 학과장 후보를 추천한다.`],
-  ['교장', `교장 자리가 비면 그 학교 교감과, 임기를 마친 지 ${TC.fy}년 안인 다른 학교 교장 가운데서 이사장이 임명한다. 임기는 ${TC.tm}년이고 한 번 연임할 수 있다. 이사장이 맡긴 목표를 많이 이룰수록 연임이 잘 된다. 한 학교의 교장은 한 번만 할 수 있다. 수업과 담임은 하지 않고, 월 ${fmtWon(120e4)}을 더 받는다. '학교' 탭에서 학교를 운영한다.`],
+  ['교장', `교장 자리가 비면 그 학교 교감과, 임기를 마친 지 ${TC.fy}년 안인 다른 학교 교장 가운데서 이사장이 임명한다 (공립은 교육청). 임기는 ${TC.tm}년이고 한 번 연임할 수 있다. 이사장이 맡긴 목표를 많이 이룰수록 연임이 잘 된다. 한 학교의 교장은 한 번만 할 수 있다. 수업과 담임은 하지 않고, 월 ${fmtWon(120e4)}을 더 받는다. '학교' 탭에서 학교를 운영한다.`],
   ['학교 옮기기', '정교사도 1월에 다른 학교의 정교사 자리에 지원할 수 있다. 교직 경력 5년, 지금 학교에서 2년을 채우고 평가가 좋으면 더 이름난 학교에서 제의가 오기도 한다. 옮기면 담임과 학과장은 내려놓고, 호봉 · 교직 경력 · 학과장 경력은 이어진다. 다른 선생님들도 더 이름난 학교로 옮긴다.'],
   ['다른 일', '교사인 동안 다른 직업은 가질 수 없고, 제의도 오지 않는다. 부임하면 하던 일은 모두 그만둔다. 직접 세운 회사는 모든 분야를 CEO에게 맡기면 가지고 있을 수 있다. 저작권료 · 이자 · 개인 연습은 그대로다.'],
   ['군 복무 · 정년', `군대에 가면 휴직하고, 전역할 때까지 다른 합격자가 대신 맡는다. 담임과 학과장은 내려놓는다. 기간제는 입대하면 계약이 끝난다. 정년은 ${SCH.ta[1]}세다.`],

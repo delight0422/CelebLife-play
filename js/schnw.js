@@ -26,7 +26,7 @@ function snFlush(s) { TC_AP = null; SO_AP.k = ''; DMQ_C.delete(s.w); SCH_LM.dele
 // 입시 경쟁 (지원 ÷ 모집) · 살림 (법인 돈을 뺀 한 해 수지 ÷ 지출) — 그 종류의 학교 모두에서
 function snDem(s, ty, did) { let a = 0, n = 0; for (const sc of Object.values(s.w.S)) if (sc.ty === ty && sc.ad) for (const d of schDpNew(sc)) { const e = sc.ad[d.id]; if (e && (!did || d.id === did)) { a += e[3]; n += e[6] || schSeats(sc, d); } } return n ? a / n : 1; }
 function snNet(e) { const x = e[4] + e[5] + e[6] + e[7] + (e[14] || 0); return (e[1] + e[2] + (e[15] || 0) - x) / Math.max(1, x); }
-function snSur(s, ty) { const V = Object.values(s.w.S).filter(sc => sc.ty === ty && sc.bk && sc.bk.length).map(sc => snNet(sc.bk[sc.bk.length - 1])); return V.length ? V.reduce((a, b) => a + b, 0) / V.length : 0; }
+function snSur(s, ty) { const V = Object.values(s.w.S).filter(sc => sc.ty === ty && !sc.pu /* v506: 새로 세우는 사람은 사립의 살림을 본다 */ && sc.bk && sc.bk.length).map(sc => snNet(sc.bk[sc.bk.length - 1])); return V.length ? V.reduce((a, b) => a + b, 0) / V.length : 0; }
 function snV(s, ty) { const [a, b] = SNW.lim[ty], n = snCnt(s, ty); return n >= b ? 0 : U.clamp((snDem(s, ty) - 1) / 1.5, 0, 1.5) * U.clamp(0.5 + 3 * snSur(s, ty), 0, 1.5) * Math.pow(Math.min(1, (b - n) / (b - a)), 1.5); }
 // 일한 햇수 (겹친 해는 한 번)
 function snExp(r, y) { const I = [].concat(r.h || [], r.th || [], r.vh || [], r.ych || []).map(e => [e[0], e[1] || y]).sort((a, b) => a[0] - b[0]); let n = 0, end = -Infinity; for (const [a, b] of I) if (b > end) { n += b - Math.max(a, end); end = b; } return n; }
@@ -79,7 +79,7 @@ function schShutY(s, y) {
     s.w.clc = y;
     npcSeeded(`${s.w.id}:snc:${y}`, () => {
       for (const sc of S()) {
-        const e = (sc.bk || []).slice(-1)[0], u = U.fl(0, 1), my = schOwMe(s, sc); if (sc.cls || !sc.mo || !e || e[0] !== y) continue;
+        const e = (sc.bk || []).slice(-1)[0], u = U.fl(0, 1), my = schOwMe(s, sc); if (sc.cls || sc.pu /* v506: 공립은 문을 닫지 않는다 */ || !sc.mo || !e || e[0] !== y) continue;
         if (sc.br) sc.brY = (sc.brY || 0) + 1; else delete sc.brY; if (!my && schGrN(sc, y - 1) > 2 && snNet(e) < 0 && e[9] < schSz3(sc, y - 1) * SNW.lo.f) sc.loY = (sc.loY || 0) + 1; else delete sc.loY;
         const why = sc.brY >= SNW.br ? 'br' : sc.loY >= SNW.lo.y && snCnt(s, sc.ty) > SNW.lim[sc.ty][0] && u < (SNW.lo.p[schOwTd(s, sc)] || SNW.lo.p0) ? 'lo' : ''; if (!why || !snLeft(s, sc)) continue;
         snStop(s, sc, why); if (my && !soAway(s)) queueEv(s, 'so_cls', 0, { sc: sc.id }, true);

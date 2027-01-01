@@ -290,7 +290,7 @@ function pdgSchL(s, r) {
   for (const sc of Object.values(s.w.S)) {
     const D = (T[sc.ty] || []).filter(d => schDpTk(sc, d) && !(sc.op && ye < sc.op)), far = D.length > 0 && schFar(rg, sc); if (!D.length || far && !sc.dm) continue;
     const d = D.map(d => [d, schScore(s, r, sc, SCH_D[d].d)]).sort((a, b) => b[1] - a[1])[0][0], x = SCH_D[d].d, top = x.k.filter(k => r.sk[k]).sort((p, q) => r.sk[q][0] - r.sk[p][0])[0];
-    const a = sc.fm + (top && (sc.ft || []).includes(top) ? 4 : 0) + (sc.fd === d ? 3 : 0) + (SCH_TY[sc.ty].fee ? SCH_SB.sb[1] * SCH_SB.sw[schWealthT(r)] : 0) + schStuA(sc) + schPbA(sc, far, () => schPbTl(tl, x)) + (sc.ab && calY(s) * 12 + calM(s) - sc.ab[0] * 12 - 8 < 6 ? sc.ab[1] : 0);
+    const a = sc.fm + (top && (sc.ft || []).includes(top) ? 4 : 0) + (sc.fd === d ? 3 : 0) + (schFee(sc) ? SCH_SB.sb[1] * SCH_SB.sw[schWealthT(r)] : 0) + schStuA(sc) + schPbA(sc, far, () => schPbTl(tl, x)) + (sc.ab && calY(s) * 12 + calM(s) - sc.ab[0] * 12 - 8 < 6 ? sc.ab[1] : 0);
     o.push({ sc: sc.id, d, A: Math.max(5, a) * (far ? PDG_SR.far : 1) });
   }
   return o;
@@ -330,7 +330,7 @@ E({
   text: (s, d) => { const r = pdgSchRec(s, d.id); return `${pdgWho(pdgOf(s, d.id))}\n\n${pdgId(s, r)}\n꿈: ${pdgDrN(r)}${d.L.length ? `\n\n${pdgNs(d.L.map(e => s.w.S[e.sc]))}도 입학을 권하고 있다.` : ''}`; },
   ch(s, d) {
     const r = pdgSchRec(s, d.id), nm = srNm(r);
-    return [{ t: '지켜본다', no: 1, f: s => { const e = pdgSchRoll(r, d.L); if (e) pdgSchGo(s, r, e); return ''; } }].concat(d.M.map(m => ({ t: d.M.length > 1 ? `${s.w.S[m.sc].n} 입학을 권한다` : '입학을 권한다', h: `${SCH_TY[s.w.S[m.sc].ty].fee ? '전액 장학금 · ' : ''}약속할 가능성 ${fmtPct(pdgSchP(r, m, d.L))}`, f: s => {
+    return [{ t: '지켜본다', no: 1, f: s => { const e = pdgSchRoll(r, d.L); if (e) pdgSchGo(s, r, e); return ''; } }].concat(d.M.map(m => ({ t: d.M.length > 1 ? `${s.w.S[m.sc].n} 입학을 권한다` : '입학을 권한다', h: `${schFee(s.w.S[m.sc]) ? '전액 장학금 · ' : ''}약속할 가능성 ${fmtPct(pdgSchP(r, m, d.L))}`, f: s => {
       const e = pdgSchRoll(r, d.L.concat(Object.assign({ me: 1 }, m))); if (!e) return `${josa(nm, '은는')} 부모님과 상의한 끝에 아직 정하지 않기로 했다.`;
       pdgSchGo(s, r, e); const sc = s.w.S[e.sc]; return e.me ? `${josa(nm, '이가')} ${r.by + 16}년에 ${sc.n} ${SCH_D[e.d].d.n}에 입학하기로 약속했다.` : `${josa(nm, '은는')} ${josa(sc.n, '을를')} 골랐다.`;
     } })));
@@ -353,7 +353,7 @@ E({
   cond: (s, d) => { const x = d && s.people[d.id], r = x && pdgSchRec(s, d.id); return !!r && kidOwn(x) && pdgSchOk(s, r) && pdgSchLive(s, d.L).length > 0; },
   init(s, d) { d.L = pdgSchLive(s, d.L); },
   text: (s, d) => { const x = s.people[d.id]; return `${josa(pdgKidHd(s, x), '을를')} 본 학교 ${['', '한', '두', '세', '네', '다섯'][d.L.length]} 곳에서 입학을 권했다.\n꿈: ${pdgDrN(pdgSchRec(s, d.id))}`; },
-  ch: (s, d) => d.L.map(e => { const x = s.people[d.id], r = pdgSchRec(s, d.id), sc = s.w.S[e.sc]; return { t: sc.n, h: `${SCH_D[e.d].d.n} · 명성 ${Math.round(sc.fm)}${SCH_TY[sc.ty].fee ? ' · 전액 장학금' : ''}`, f: s => { pdgSchGo(s, r, Object.assign({}, e, { me: 1 })); return `${josa(x.name, '이가')} ${r.by + 16}년에 ${sc.n} ${SCH_D[e.d].d.n}에 입학하기로 약속했다.`; } }; }).concat([{ t: '아직 정하지 않는다', no: 1, f: () => '' }]),
+  ch: (s, d) => d.L.map(e => { const x = s.people[d.id], r = pdgSchRec(s, d.id), sc = s.w.S[e.sc]; return { t: sc.n, h: `${SCH_D[e.d].d.n} · 명성 ${Math.round(sc.fm)}${schFee(sc) ? ' · 전액 장학금' : ''}`, f: s => { pdgSchGo(s, r, Object.assign({}, e, { me: 1 })); return `${josa(x.name, '이가')} ${r.by + 16}년에 ${sc.n} ${SCH_D[e.d].d.n}에 입학하기로 약속했다.`; } }; }).concat([{ t: '아직 정하지 않는다', no: 1, f: () => '' }]),
 });
 // 입시 (school.js schAdmit): 약속한 아이는 그 학과의 한 자리를 먼저 쓴다 → [{ r, k, o }]. 그 학교 · 학과가 문을 닫았거나 다닐 수 없게 됐으면 약속을 지우고 보통 입시를 치른다
 function pdgAdmit(s, K, ye, cap, dq) {
@@ -368,13 +368,13 @@ function pdgAdmit(s, K, ye, cap, dq) {
 // 뽑은 뒤: 합격자 명단의 맨 앞에 넣는다 (합격선 · 장학금 점수는 보통 입시로 들어온 아이들의 것 그대로)
 function pdgAdmitIn(s, W, R, ye) {
   for (const e of W) {
-    const h = R.H[e.k] = R.H[e.k] || [], sc = e.o.sc, S = h.length ? h[0].P[h[0].i].S : schScore(s, e.r, sc, e.o.d); h.unshift({ r: e.r, pd: 1 /* 합격선에서 뺀다 (school.js schAdOf) */, i: 0, j: SCH_TY[sc.ty].fee ? 2 : 0, P: [{ k: e.k, S, o: e.o }] });
+    const h = R.H[e.k] = R.H[e.k] || [], sc = e.o.sc, S = h.length ? h[0].P[h[0].i].S : schScore(s, e.r, sc, e.o.d); h.unshift({ r: e.r, pd: 1 /* 합격선에서 뺀다 (school.js schAdOf) */, i: 0, j: schFee(sc) ? 2 : 0, P: [{ k: e.k, S, o: e.o }] });
     R.ap[e.k] = (R.ap[e.k] || 0) + 1; if (e.o.far) R.af[e.k] = (R.af[e.k] || 0) + 1;
     const nm = srNm(pdgRecs(s, e.r.id)[0] || e.r), pn = pdgN(pdgOf(s, e.r.id)); (sc.yj = sc.yj || []).push([ye, e.r.id, pn]); if (sc.yj.length > 20) sc.yj.shift(); if (e.r.id !== s.me) schOpNews(s, sc, `${pn} ${josa(nm, '이가')} 약속대로 ${e.o.d.n}에 합격했다.`);
   }
 }
 // 영재로 들어온 학비 있는 학교의 학생인가 (해마다 다시 정하는 장학금에서 전액 그대로 — school.js schSchY)
-function pdgSj(r, sc) { const p = r.prd && r.prd.pl; return !!p && p[0] === sc.id && !!SCH_TY[sc.ty].fee; }
+function pdgSj(r, sc) { const p = r.prd && r.prd.pl; return !!p && p[0] === sc.id && schFee(sc); }
 // 카드의 '지난 일' 한 줄
 function pdgPlLine(s, p) { const q = p && p.pl, sc = q && wOn(s) && schRec(s, q[0]); return sc ? [q[3], `${q[3]}년 ${sc.n} 입학 약속`] : null; }
 
@@ -450,7 +450,7 @@ E({
   id: 'me_prd_sc', cat: '학교', tag: 'career', keepPop: true, title: '집으로 온 연락',
   cond: (s, d) => !!d && !!me(s).prd && !me(s).prd.pl && pdgSchOk(s, pdgMyRec(s)) && pdgSchLive(s, d.L).length > 0, init(s, d) { d.L = pdgSchLive(s, d.L); },
   text: (s, d) => { const p = me(s).prd; return `「${p.s}」 방송을 본 학교 ${['', '한', '두', '세', '네', '다섯'][d.L.length]} 곳에서 ${pdgMyFam(s)}께 연락이 왔다.\n\n고등학교에 갈 때 입학시험 없이 와 달라고 한다.`.replace('가족께', '집으로'); },
-  ch: (s, d) => d.L.map(e => { const sc = s.w.S[e.sc], D = SCH_D[e.d].d; return { t: `${sc.n} ${D.n}`, h: `명성 ${Math.round(sc.fm)}${SCH_TY[sc.ty].fee ? ' · 전액 장학금' : ''}${meSchFar(s, sc) ? ' · 기숙사' : ''}`, f: s => {
+  ch: (s, d) => d.L.map(e => { const sc = s.w.S[e.sc], D = SCH_D[e.d].d; return { t: `${sc.n} ${D.n}`, h: `명성 ${Math.round(sc.fm)}${schFee(sc) ? ' · 전액 장학금' : ''}${meSchFar(s, sc) ? ' · 기숙사' : ''}`, f: s => {
     pdgSet(s, s.me, Object.assign({}, me(s).prd, { pl: [e.sc, e.d, me(s).by + 16, calY(s)] })); if (s.edu.app && s.edu.app.r == null || s.edu.hs === '일반고' && !me(s).hs && !s.edu.hsIn) { delete s.edu.hs; pdgMyApp(s); } /* 진학 창에서 이미 정했으면 바꾼다 */ milestone(s, `${sc.n} 입학을 약속했다.`); return `${me(s).by + 16}년에 ${sc.n} ${D.n}에 입학하기로 약속했다.`;
   } }; }).concat([{ t: d.L.length > 1 ? '모두 거절한다' : '거절한다', no: 1, f: s => `${d.L.map(e => s.w.S[e.sc].n).join(' · ')}의 권유를 거절했다.` }]),
 });

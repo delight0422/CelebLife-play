@@ -15,6 +15,7 @@ const DM = {
 const DM_OW = {
   tr: { nw: 0.4, ex: 0.45, l: 0, k: 2.4 }, st: { nw: 0.25, ex: 0.35, l: 1, k: 2.4 }, lo: { nw: 0.05, ex: 0.05, l: -1, k: 3.8 }, ag: { nw: 0.55, ex: 0.6, l: 1, k: 2 },
   ql: { nw: 0.3, ex: 0.35, l: 1, k: 2.6 }, td: { nw: 0.35, ex: 0.4, l: 0, k: 2.4 }, sf: { nw: 0.1, ex: 0.15, l: 0, k: 3.4 }, lg: { nw: 0.3, ex: 0.35, l: 0, k: 2.8 }, up: 2,
+  pu: { nw: 0.3, ex: 0.35, l: 0, k: 0 }, // v506: 공립 — 조건은 같고 돈은 교육청이 댄다
 };
 // PB 입학 홍보: n 방향 · e 예산 단계마다 힘 (갈수록 크게) · po 교장실 수준의 배수 · a 방향마다 가고 싶은 마음 [다닐 수 있는 아이, 먼 아이] · tl 재능 있는 중학생 [그 학과 재능이 이 위, 더하는 값, 나머지]
 const PB = { n: ['지역 집중', '전국', '재능 있는 중학생 찾기'], s: ['지역', '전국', '재능'], e: [0, 0.2, 0.55, 1], po: [1, 1, 1.08, 1.18], a: [[6, 1], [1.5, 7]], tl: [66, 9, 0.5] };
@@ -53,22 +54,22 @@ function schDmYe(s) { return calY(s) + (calM(s) >= 2 ? 1 : 0); } // 다음에 �
 function schDmWon(sc, op) { const [z, l] = sc.dm || [0, 1]; return op === 'up' ? (l < 3 && z ? DM.u[l + 1] * DM.z[z] : 0) : z < 5 ? DM.c[z + 1] + (l > 1 ? DM.u[2] * (DM.z[z + 1] - DM.z[z]) : 0) + (l > 2 ? DM.u[3] * (DM.z[z + 1] - DM.z[z]) : 0) : 0; } // 늘릴 때는 새 방도 지금 수준으로
 function schDmUp(sc, dm) { const d = dm || sc.dm; return d ? DM.z[d[0]] * DM.k * SCH_RMC.k[d[1]] : 0; }
 function schDmOp(sc, i, n) { return sc.dm ? Math.round((DM.op[0] + n * DM.op[1]) * SCH_BD.dm.w[i]) : 0; }
-function schDmFee(sc, n) { return sc.dm ? n * (SCH_TY[sc.ty].fee ? DM.fee : DM.gv) : 0; }
+function schDmFee(sc, n) { return sc.dm ? n * (schFee(sc) ? DM.fee : DM.gv) : 0; }
 // 밤 연습: 기숙사에 사는 학생의 학교 수업에 더하는 몫 (school.js schLesM · schLesson · meSchLes1)
 function schDmB(sc) { return sc.dm ? DM.nt[sc.dm[1]] + DM.no[schLfB(sc).dm] : 0; }
 function schDmM(s, r, sc) { return sc.dm && schDmIn(s, r, sc) ? 1 + schDmB(sc) : 1; }
 // 세계 이사장 (3월 — 교장이 교실을 고친 뒤): 한 해에 하나 — 새로 짓기 · 늘리기 · 수준 올리기 (법인 돈으로)
 //   v439: 처음 기숙사가 없어져서, 미달인 학교 (lk 지난 입시의 빈자리)는 먼 학생으로 빈자리를 채운 뒤의 수지가 지금보다 나으면 올해가 적자여도 짓는다. 짓는 마음도 두 배 (예전에는 돈을 쌓아 두고도 적자라고 짓지 않다가 문을 닫았다)
-function schDmDo(sc, op, w) { if (op === 'up') sc.dm[1]++; else sc.dm = sc.dm ? [sc.dm[0] + 1, sc.dm[1]] : [1, 1]; sc.mo[1] -= w; }
+function schDmDo(sc, op, w) { if (op === 'up') sc.dm[1]++; else sc.dm = sc.dm ? [sc.dm[0] + 1, sc.dm[1]] : [1, 1]; if (!sc.pu) sc.mo[1] -= w; }
 function schDmAutoY(s, y) {
   if (!s.w.dmv) return; const N = schMoStu(s, y - 1);
   npcSeeded(`${s.w.id}:sdm:${y}`, () => {
     for (const sc of Object.values(s.w.S)) {
-      const T = DM_OW[schOwTd(s, sc)], x = U.fl(0, 1); if (!sc.mo || !sc.mo[2] || sc.br || sc.cls || !T || sc.ow && sc.ow[0] === s.me) continue; const ex = sc.mo[2], q = N[sc.id] || [0, 0, 0, 0], D = schDpL(sc), A = D.map(d => sc.ad && sc.ad[d.id]).filter(Boolean), t = schTier(sc), lk = !sc.dm && A.some(a => a[0] == null) ? Math.min(DM.z[1] / 3, D.reduce((a, d) => a + (sc.ad[d.id] ? Math.max(0, schSeats(sc, d) - sc.ad[d.id][4]) : 0), 0)) : 0; let op = '';
+      const T = DM_OW[sc.pu ? 'pu' : schOwTd(s, sc)], x = U.fl(0, 1); if (!sc.mo || !sc.mo[2] || sc.br || sc.cls || !T || sc.ow && sc.ow[0] === s.me) continue; const ex = sc.mo[2], q = N[sc.id] || [0, 0, 0, 0], D = schDpL(sc), A = D.map(d => sc.ad && sc.ad[d.id]).filter(Boolean), t = schTier(sc), lk = !sc.dm && A.some(a => a[0] == null) ? Math.min(DM.z[1] / 3, D.reduce((a, d) => a + (sc.ad[d.id] ? Math.max(0, schSeats(sc, d) - sc.ad[d.id][4]) : 0), 0)) : 0; let op = '';
       if (!sc.dm) { if ((t >= 2 || lk) && x < T.nw * (lk ? 2 : 1)) op = 'add'; }
       else { const f = A.reduce((a, e) => a + (e[8] || 0), 0), full = A.length && A.every(e => e[7] != null); if (sc.dm[1] < U.clamp(t + T.l, 1, 3) && x < T.ex) op = 'up'; else if (sc.dm[0] < 5 && full && f >= DM_OW.up * DM.z[sc.dm[0]] / 3 && x < T.ex) op = 'add'; }
-      if (!op) continue; const w = schDmWon(sc, op), nd = sc.dm ? [sc.dm[0] + (op === 'add' ? 1 : 0), sc.dm[1] + (op === 'up' ? 1 : 0)] : [1, 1], more = schDmUp(sc, nd) - schDmUp(sc) + (sc.dm ? 0 : DM.op[0]);
-      if (sc.mo[1] - w < ex * T.k) continue; sc.mo[1] -= w; const net = schPj(s, sc, q, { qy: y - 1 }).net; let ok = net - more >= 0; if (!ok && lk) { sc.dm = nd; const m = q[0] ? 1 + lk * 3 / q[0] : 1; ok = schPj(s, sc, [q[0] + lk * 3, q[1] * m, q[2] * m, lk * 3] /* 세 학년이 모두 차고, 장학생은 지금 비율대로 */, { qy: y - 1 }).net > net; delete sc.dm; } sc.mo[1] += w; if (!ok) continue; /* 짓고 난 뒤의 법인 돈으로 전입금을 센다 */ const o0 = sc.dm; schDmDo(sc, op, w); schOpNews(s, sc, op === 'up' ? `이사장이 기숙사를 ${josa(SCH_RML[sc.dm[1]], '으로')} 고쳤다.` : o0 ? `이사장이 기숙사를 ${schDmZ(sc)}실로 늘렸다.` : `이사장이 기숙사를 지었다 (${schDmZ(sc)}실).`);
+      if (!op) continue; const w = schDmWon(sc, op), w0 = sc.pu ? 0 : w /* v506 */, nd = sc.dm ? [sc.dm[0] + (op === 'add' ? 1 : 0), sc.dm[1] + (op === 'up' ? 1 : 0)] : [1, 1], more = schDmUp(sc, nd) - schDmUp(sc) + (sc.dm ? 0 : DM.op[0]);
+      if (!sc.pu && sc.mo[1] - w < ex * T.k) continue; sc.mo[1] -= w0; const net = schPj(s, sc, q, { qy: y - 1 }).net; let ok = net - more >= 0; if (!ok && lk) { sc.dm = nd; const m = q[0] ? 1 + lk * 3 / q[0] : 1; ok = schPj(s, sc, [q[0] + lk * 3, q[1] * m, q[2] * m, lk * 3] /* 세 학년이 모두 차고, 장학생은 지금 비율대로 */, { qy: y - 1 }).net > net; delete sc.dm; } sc.mo[1] += w0; if (!ok) continue; /* 짓고 난 뒤의 법인 돈으로 전입금을 센다 */ const o0 = sc.dm; schDmDo(sc, op, w); schOpNews(s, sc, op === 'up' ? `${sc.pu ? '교육청' : '이사장'}이 기숙사를 ${josa(SCH_RML[sc.dm[1]], '으로')} 고쳤다.` : o0 ? `${sc.pu ? '교육청' : '이사장'}이 기숙사를 ${schDmZ(sc)}실로 늘렸다.` : `${sc.pu ? '교육청' : '이사장'}이 기숙사를 지었다 (${schDmZ(sc)}실).`);
     }
   }); SCH_LM.delete(s.w);
 }

@@ -489,7 +489,7 @@ E({
     if (hsNew(s)) {
       if (meSchLate(s)) return [{ t: '일반고에 간다', f: s => { s.edu.hs = '일반고'; return '집 근처 일반고에 가게 됐다.'; } }];
       const pm = pdgMyPl(s), po = () => { if (pm) pdgMyDrop(s); }; // v457: 영재로 입학을 약속한 학교 (다른 길을 고르면 약속은 없어진다)
-      return (pm ? [{ t: `약속한 ${pm[0].n} ${pm[1].n}에 간다`, h: `입학시험 없이 들어간다${SCH_TY[pm[0].ty].fee ? ' · 전액 장학금' : ''}`, f: s => { pdgMyApp(s); return `약속대로 ${pm[0].n} ${pm[1].n}에 지원서를 냈다. 11월에 입학이 정해진다.`; } }] : []).concat([
+      return (pm ? [{ t: `약속한 ${pm[0].n} ${pm[1].n}에 간다`, h: `입학시험 없이 들어간다${schFee(pm[0]) ? ' · 전액 장학금' : ''}`, f: s => { pdgMyApp(s); return `약속대로 ${pm[0].n} ${pm[1].n}에 지원서를 냈다. 11월에 입학이 정해진다.`; } }] : []).concat([
         { t: '지원서를 쓴다', h: '왼쪽 「🏫 고등학교 지원서」에서 학교와 학과를 고른다', f: s => { po(); const a = meSchStart(s); return a.P.length ? `지원서를 쓰기 시작했다. 갈 만한 곳 두 곳을 먼저 적어 두었다 (${a.P.map(x => s.w.S[x[0]].n + ' ' + SCH_D[x[1]].d.n).join(' · ')}). 11월 입시 전까지 바꿀 수 있다.` : '지원서를 쓰기 시작했다. 아직 실기로 지원할 만한 학과가 없다. 11월 입시 전까지 고를 수 있다.'; } },
         { t: '일반고에 간다', f: s => { po(); s.edu.hs = '일반고'; return '집 근처 일반고에 가기로 했다.'; } },
       ]);
@@ -517,7 +517,7 @@ E({
   text(s) {
     const a = s.edu.app, r = a.r;
     if (!r) return `지원한 ${meSchL(a).length > 1 ? '두 곳 모두' : '곳에'} 떨어졌다.${a.dr ? ' 형편 밖 학교는 장학금을 받을 만큼 잘해야 다닐 수 있었다.' : ''}${a.dm ? ' 멀리 있는 학교는 기숙사 방이 모자랐다.' : ''}\n\n3월부터 집 근처 일반고에 다닌다.`;
-    const sc = s.w.S[r[0]], D = SCH_D[r[1]], fee = SCH_TY[sc.ty].fee;
+    const sc = s.w.S[r[0]], D = SCH_D[r[1]], fee = schFee(sc);
     return `${sc.n} ${D.d.n}에 합격했다!${meSchL(a).length > 1 ? ` (${r[3] + 1}지망)` : ''}${r[2] ? (fee ? ` 입학 장학금으로 학비를 ${r[2] === 2 ? '모두' : '절반'} 받는다.` : ' 장학생으로 뽑혔다.') : ''}${a.dm && r[3] ? ' 1지망 학교는 기숙사 방이 모자랐다.' : ''}\n\n3월부터 ${sc.n}에 다닌다.${meSchFar(s, sc) ? ' 집에서 멀어 기숙사에 산다.' : ''} ${josa(D.d.k.map(k => SKILLS[k].n).join(' · '), '은는')} 학교 수업으로 더 빨리 는다.`;
   },
   ch: s => [{ t: s.edu.app.r ? '좋다!' : '알겠다', f: s => {

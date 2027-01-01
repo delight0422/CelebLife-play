@@ -142,7 +142,7 @@ const TCEV = {
   },
   sch: {
     w: 0.9, t: '형편이 어려운 학생',
-    c(s, r) { return schYr(s) - r.hs[2] < 2 && calM(s) !== 1 && schWealthT(r) === 1 && (r.hs[3] || 0) < 2 && !(r.tc && r.tc.j) ? { f: s.w.S[r.hs[0]] && SCH_TY[s.w.S[r.hs[0]].ty].fee ? 1 : 0 } : null; },
+    c(s, r) { return schYr(s) - r.hs[2] < 2 && calM(s) !== 1 && schWealthT(r) === 1 && (r.hs[3] || 0) < 2 && !(r.tc && r.tc.j) ? { f: s.w.S[r.hs[0]] && schFee(s.w.S[r.hs[0]]) ? 1 : 0 } : null; },
     x: (s, r, d, n) => `${josa(n, '이가')} ${d.f ? '학비' : '실기 재료비와 연습비'} 때문에 걱정이 많다. 지금 장학금은 ${r.hs[3] ? '반액' : '없다'}.`,
     o: [
       { t: '장학금 추천서를 써 준다', f: (s, r) => 0.12 - TC_TR(r, ['blunt', 'leader', 'cool'], 0.12), r: [7, -1],

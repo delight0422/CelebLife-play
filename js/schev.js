@@ -21,7 +21,7 @@ const EVP = { gap: 6, p: 0.3, wm: [3, 9], wp: 0.7, M: { grd: 0.55, abu: 0.45 }, 
 // ── 목표 ──
 function schGoPick(s, sc) {
   if (schOwMe(s, sc)) return GO_K.includes(sc.owG) ? sc.owG : 'fm'; // v436: 플레이어 이사장이 맡긴 방향
-  const W = (GO_TD[schOwTd(s, sc)] || [[1, 1, 1]])[0].slice(), t = schTier(sc); W[1] *= sc.br ? 4 : schMoW(sc) === 0 ? 2 : 1; W[0] *= [1, 1.3, 1, 0.7][t];
+  const W = (GO_TD[schOwTd(s, sc)] || [[1, 1, 1]])[0].slice(), t = schTier(sc); W[1] *= sc.br ? 4 : schMoW(sc) === 0 ? 2 : 1; W[0] *= [1, 1.3, 1, 0.7][t]; if (sc.pu) W[1] = 0; // v506: 공립 교장에게는 재정 목표를 주지 않는다
   return schHPick(`${s.w.id}:go:${sc.id}:${sc.pr[0]}:${schYr(s)}`, GO_K, W);
 }
 function schGoY0(sc) { return sc.pr[1] + (sc.pr[3] ? TC.tm : 0); }
@@ -38,7 +38,7 @@ function schGoG(sc, a, b) { let n = 0; for (let y = a + 1; y <= b; y++) if (!sc.
 function schGoV(s, sc, g) {
   const N = g.y + TC.tm - g.s, n = U.clamp(Math.floor((calY(s) * 12 + calM(s) - g.s * 12 - 1) / 12), 0, N), v = [Math.round((sc.fm - g.f) * 10) / 10, Math.round(sc.mo[0] + sc.mo[1] - g.m), (sc.gd || []).reduce((a, e) => a + (e[0] > g.s ? e[3] || 0 : 0), 0)]; if (!n) return { v, r: [null, null, null], x: null, n, N };
   const q = n / N, h = Math.max(0.5, q), j = GO_K.indexOf(g.d), gN = sc.op ? schGoG(sc, g.s, g.s + N) : N, gn = sc.op ? schGoG(sc, g.s, g.s + n) : n, q3 = sc.op ? gn / Math.max(1, gN) : q /* v436 */, r = v.map((x, i) => i === 1 && sc.br ? GO.mx[0] : i === 2 && !gn ? 0.65 : U.clamp(i === 2 ? x / Math.max(1, g.t[2] * q3) : 0.5 + 0.5 * x / Math.max(0.1, g.t[i] * h), ...GO.mx));
-  return { v, r, x: U.clamp(r.reduce((a, z, i) => a + z * GO.w[i === j ? 0 : 1], 0) - (g.x || 0), ...GO.mx), n, N };
+  return { v, r, x: U.clamp(r.reduce((a, z, i) => a + z * (sc.pu ? (i === j ? GO.w[0] : i === 1 ? 0 : GO.w[1] * 2) /* v506 */ : GO.w[i === j ? 0 : 1]), 0) - (g.x || 0), ...GO.mx), n, N };
 }
 // 지금까지 잘하고 있는가 −1 ~ 1 (첫 2월이 지나기 전에는 0 — 예산 · 돈 부탁 · 해임에)
 function schGoPc(s, sc) { const g = sc.go; if (!g || !sc.pr || g.p !== sc.pr[0] || !sc.mo) return 0; const x = schGoV(s, sc, g).x; return x == null ? 0 : U.clamp((x - 0.65) * 1.5, -1, 1); }
@@ -59,15 +59,15 @@ function schBkNet(e) { return e[1] + e[2] + e[3] + (e[15] || 0) + (e[16] || 0) -
 // 그해 졸업생 가운데 업계로 간 사람인가 (h 졸업 기록 — school.js schGrad): 대학 · 다른 취업 · 아직 지망생은 아니다
 function schGoInd(h) { const c = schCrOf(h); return !!c && c !== 'uni' && c !== 'work' && c !== 'asp'; }
 // 목표 표 (목표 탭 · 임기 평가 창)
-function schGoTab(g, o) {
-  const f = (i, v) => i === 1 ? spWon(v) : i === 2 ? `${v}명` : String(Math.round(v * 10) / 10), A = [[g.f, g.f + o.v[0], g.f + g.t[0]], [g.m, g.m + o.v[1], g.m + g.t[1]], [null, o.v[2], g.t[2]]], ord = GO_K.map((k, i) => [k, i]).sort((a, b) => (b[0] === g.d) - (a[0] === g.d));
+function schGoTab(g, o, pu) { // pu: 공립 (재정 줄이 없다)
+  const f = (i, v) => i === 1 ? spWon(v) : i === 2 ? `${v}명` : String(Math.round(v * 10) / 10), A = [[g.f, g.f + o.v[0], g.f + g.t[0]], [g.m, g.m + o.v[1], g.m + g.t[1]], [null, o.v[2], g.t[2]]], ord = GO_K.map((k, i) => [k, i]).filter(e => !pu || e[0] !== 'fi').sort((a, b) => (b[0] === g.d) - (a[0] === g.d));
   return `<table class="hsa-t tt-te"><tr><th></th><th>맡을 때</th><th>지금</th><th>임기 끝까지</th><th>달성도</th></tr>${ord.map(([k, i]) => `<tr class="${k === g.d ? 'on' : ''}"><td><b>${GO_L[k]}</b></td><td>${A[i][0] == null ? '-' : f(i, A[i][0])}</td><td>${f(i, A[i][1])}</td><td>${f(i, A[i][2])}</td><td><b class="${o.r[i] != null && o.r[i] < 0.25 ? 'b' : ''}">${goPct(o.r[i])}</b></td></tr>`).join('')}</table>`;
 }
 function schGoHis(g) { return g.H.length ? `<table class="hsa-t tt-te"><tr><th>학년도</th><th>명성</th><th>수지</th><th>업계로 간 졸업생</th></tr>${g.H.map((e, i) => { const p = i ? g.H[i - 1][1] : g.f, d = Math.round((e[1] - p) * 10) / 10; return `<tr><td>${e[0] - 1}년</td><td>${Math.round(e[1] * 10) / 10}${d ? ` (${d > 0 ? '+' : ''}${d})` : ''}</td><td>${e[2] == null ? '-' : spSg(e[2], 1)}</td><td>${e[3]}명</td></tr>`; }).join('')}</table>` : '<div class="empty">첫 기록은 2월에 나온다.</div>'; }
 E({
   id: 'sc_go', cat: '학교', tag: 'career', card: 'cbp-card', keepPop: true, title: '교장 임기 평가', cond: (s, d) => tcPrMe(s) && !s.army && tcMySc(s).id === d.sc && d.y === calY(s),
   text: (s, d) => { const sc = s.w.S[d.sc], o = tcOwN(s, sc); return `${sc.n} 교장 임기 ${d.n}년이 이달로 끝난다. ` + (d.re ? `${josa(o, '이가')} ${TC.tm}년 더 맡아 달라고 했다. 다음 임기의 방향은 '${GO_N[d.nd]}'.` : d.end ? '한 학교의 교장은 여덟 해까지 맡는다.' : `${josa(o, '은는')} 새 교장을 임명하기로 했다.`); },
-  html: (s, d) => `<div class="m-text">${U.esc(EVENTS.sc_go.text(s, d))}</div><div class="cbp-who"><span>운영 방향 <b>${GO_N[d.G.d]}</b></span><span>달성도 <b>${goPct(d.o.x)}</b> · ${SCH_GOW(d.o.x)}</span>${d.G.x ? `<span>큰 사고 <b class="b">−${Math.round(d.G.x * 100)}%</b></span>` : ''}</div>${schGoTab(d.G, d.o)}<div class="sec-h">해마다</div>${schGoHis(d.G)}`,
+  html: (s, d) => `<div class="m-text">${U.esc(EVENTS.sc_go.text(s, d))}</div><div class="cbp-who"><span>운영 방향 <b>${GO_N[d.G.d]}</b></span><span>달성도 <b>${goPct(d.o.x)}</b> · ${SCH_GOW(d.o.x)}</span>${d.G.x ? `<span>큰 사고 <b class="b">−${Math.round(d.G.x * 100)}%</b></span>` : ''}</div>${schGoTab(d.G, d.o, !!s.w.S[d.sc].pu)}<div class="sec-h">해마다</div>${schGoHis(d.G)}`,
   ch: (s, d) => d.re ? [
     { t: '연임한다', h: `${TC.tm}년 더`, f: s => { const sc = s.w.S[d.sc]; milestone(s, `${age(s)}세에 ${sc.n} 교장을 연임했다.`); return `${sc.n} 교장을 ${TC.tm}년 더 맡기로 했다.`; } },
     { t: '이번 임기까지만 한다', no: 1, f: s => { const sc = s.w.S[d.sc]; if (sc.go) sc.go.re = 0; return `${sc.n} 교장은 이달까지만 하기로 했다.`; } },
@@ -80,14 +80,14 @@ function evFm(sc, v) { sc.fm = evR1(U.clamp(sc.fm + v, 0, 100)); }
 function evSt(s, sc, v) { sc.st = Math.round(U.clamp(schStu(s, sc) + v, 0, 100)); }
 function evXm(sc) { return sc.xm = sc.xm || [0, 0, 0]; }
 function evPay(sc, w) { sc.mo[0] -= w; evXm(sc)[0] += w; }
-function evPut(sc, w) { w = Math.min(w, sc.mo[1]); sc.mo[1] -= w; sc.mo[0] += w; evXm(sc)[1] += w; return w; }
+function evPut(sc, w) { if (!sc.pu) { w = Math.min(w, sc.mo[1]); sc.mo[1] -= w; } /* v506: 공립은 교육청이 댄다 */ sc.mo[0] += w; evXm(sc)[1] += w; return w; }
 function evGift(sc, w) { sc.mo[0] += w; evXm(sc)[2] += w; }
 function evR10(w) { return Math.max(10, Math.round(w / 10) * 10); }
 function evSk(s, sc, k) { const r = sc.pr && tcLive(s, sc, sc.pr[0]); return !r ? 0 : r.id === s.me ? lv(me(s), k) : r.sk && r.sk[k] ? r.sk[k][0] : 0; }
 // 이사장이 돈을 줄 가능성: 사이 · 지금까지의 달성 · 성향 · 법인 돈의 여유 · 교장의 사업 실력
-function evAsk(s, sc, w) { if (schOwMe(s, sc)) return 0; /* v436 */ const m = sc.mo, q = m[1] / Math.max(1, m[2]); return m[1] < w ? 0 : U.clamp(0.35 + (schRl(s, sc) - 50) / 50 * 0.25 + schGoPc(s, sc) * 0.15 + (GO_TD[schOwTd(s, sc)] || [0, 0, 0])[2] + (q >= 2 ? 0.12 : q < 0.5 ? -0.2 : 0) + evSk(s, sc, 'biz') / 500, 0.05, 0.92); }
+function evAsk(s, sc, w) { if (schOwMe(s, sc)) return 0; /* v436 */ if (sc.pu) return U.clamp(0.4 + schGoPc(s, sc) * 0.15 + evSk(s, sc, 'biz') / 500, 0.05, 0.92); /* v506: 교육청 — 사이 · 성향 · 법인 돈은 없다 */ const m = sc.mo, q = m[1] / Math.max(1, m[2]); return m[1] < w ? 0 : U.clamp(0.35 + (schRl(s, sc) - 50) / 50 * 0.25 + schGoPc(s, sc) * 0.15 + (GO_TD[schOwTd(s, sc)] || [0, 0, 0])[2] + (q >= 2 ? 0.12 : q < 0.5 ? -0.2 : 0) + evSk(s, sc, 'biz') / 500, 0.05, 0.92); }
 // 큰 사고로 해임될 확률: 크기 M × 대응 C × 사이 × 지금까지의 달성 × 이사장의 성향 (볼록하게)
-function evFire(s, sc, e, C) { const F = EVP.f, a = schGoPc(s, sc), u = U.clamp((EVP.M[e] || 0) * C * (1 + (50 - schRl(s, sc)) / 100 * 0.6) * (1 - a * 0.2) * (GO_TD[schOwTd(s, sc)] || [0, 1])[1], 0, 1.2); return !schOwR(s, sc) ? 0 : U.clamp(F[0] + F[1] * Math.pow(Math.min(1, u), F[2]), 0, F[3]); }
+function evFire(s, sc, e, C) { const F = EVP.f, a = schGoPc(s, sc), u = U.clamp((EVP.M[e] || 0) * C * (1 + (50 - schRl(s, sc)) / 100 * 0.6) * (1 - a * 0.2) * (GO_TD[schOwTd(s, sc)] || [0, 1])[1], 0, 1.2); return !schOwR(s, sc) && !sc.pu ? 0 : U.clamp(F[0] + F[1] * Math.pow(Math.min(1, u), F[2]), 0, F[3]); }
 // 학년 도중에 학교를 떠나는 선생님 (큰 사고): 자격을 잃어 다른 학교도 뽑지 않는다. 자리는 곧바로 다른 사람이
 function evLeave(s, sc, id) {
   const r = tcLive(s, sc, id); if (!r || id === s.me || !r.sck) return ''; const y = schYr(s), k = r.sck, n = srNm(r), go = tcHr(s) && tcHr(s).X[id]; /* v505: 2월에 다른 학교로 가기로 한 사람 */ tcOut(sc, r); schTEnd(s, r, y, true); delete r.lc; r.pf = 9999; /* 다시는 (teacher.js tcPassL) */
@@ -127,7 +127,7 @@ const SCEV = {
     x: (s, sc, d) => `안전 점검에서 낡은 ${josa(SCH_RM[d.k].n, '이가')} 위험하다는 지적을 받았다. 고치는 데 ${josa(spWon(d.w), '이가')} 든다.`,
     o: [
       { t: '학교 돈으로 바로 고친다', k: 0, w: (sc, d) => d.w, y: (s, sc, d) => { sc.rm[d.i].length = 2; schRmNew(s); evSt(s, sc, 2); return `${josa(SCH_RM[d.k].n, '을를')} 새로 고쳤다.`; } },
-      { t: '이사장에게 고칠 돈을 부탁한다', k: 1, p: (s, sc, d) => evAsk(s, sc, d.w), y: (s, sc, d) => { evPut(sc, d.w); evPay(sc, d.w); sc.rm[d.i].length = 2; schRmNew(s); schRlUp(s, sc, -1); return `${josa(tcOwN(s, sc), '이가')} 돈을 보내 ${josa(SCH_RM[d.k].n, '을를')} 새로 고쳤다.`; }, n: (s, sc, d) => { sc.rm[d.i][2] = Math.min(99, (sc.rm[d.i][2] || 0) + 10); schRmNew(s); evSt(s, sc, -3); schRlUp(s, sc, -2); return `${josa(tcOwN(s, sc), '이가')} 거절했다. ${josa(SCH_RM[d.k].n, '은는')} 임시로 손봐서 쓴다.`; } },
+      { t: (s, sc) => sc.pu ? '교육청에 고칠 돈을 요청한다' : '이사장에게 고칠 돈을 부탁한다', k: 1, p: (s, sc, d) => evAsk(s, sc, d.w), y: (s, sc, d) => { evPut(sc, d.w); evPay(sc, d.w); sc.rm[d.i].length = 2; schRmNew(s); schRlUp(s, sc, -1); return `${josa(tcOwN(s, sc), '이가')} 돈을 보내 ${josa(SCH_RM[d.k].n, '을를')} 새로 고쳤다.`; }, n: (s, sc, d) => { sc.rm[d.i][2] = Math.min(99, (sc.rm[d.i][2] || 0) + 10); schRmNew(s); evSt(s, sc, -3); schRlUp(s, sc, -2); return `${josa(tcOwN(s, sc), '이가')} 거절했다. ${josa(SCH_RM[d.k].n, '은는')} 임시로 손봐서 쓴다.`; } },
       { t: '임시로 손보고 계속 쓴다', k: 2, y: (s, sc, d) => { sc.rm[d.i][2] = Math.min(99, (sc.rm[d.i][2] || 0) + 10); schRmNew(s); evSt(s, sc, -4); schTsUp(s, sc, -2); return `${josa(SCH_RM[d.k].n, '은는')} 임시로 손봐서 쓴다. 학생들이 불안해한다.`; } },
     ],
   },
@@ -138,7 +138,7 @@ const SCEV = {
     o: [
       { t: '운영비를 아껴 쓴다', k: 0, h: (s, sc, d) => `${spWon(d.w[0])} 아낌`, y: (s, sc, d) => { evPay(sc, -d.w[0]); evSt(s, sc, -3); schTsUp(s, sc, -3); return `아낄 수 있는 것을 모두 아껴 ${josa(spWon(d.w[0]), '을를')} 줄였다.`; } },
       { t: (s, sc, d) => `졸업생 ${srNm(s.w.P[d.id])}에게 기부를 부탁한다`, k: 1, ok: (s, sc, d) => { const r = d.id && s.w.P[d.id]; return !!r && r.st !== 2; }, p: (s, sc) => U.clamp(0.25 + evSk(s, sc, 'biz') / 300 + sc.fm / 500, 0.2, 0.8), y: (s, sc, d) => { evGift(sc, d.w[1]); return `${josa(schGlN(s, d.id), '이가')} 모교에 ${josa(spWon(d.w[1]), '을를')} 기부했다.`; }, n: (s, sc, d) => `${josa(schGlN(s, d.id), '은는')} 이번에는 어렵다고 했다.` },
-      { t: '이사장에게 도움을 부탁한다', k: 1, p: (s, sc, d) => evAsk(s, sc, d.w[2]), y: (s, sc, d) => { const w = evPut(sc, d.w[2]); schRlUp(s, sc, -1); return `${josa(tcOwN(s, sc), '이가')} 법인 돈 ${josa(spWon(w), '을를')} 학교에 보냈다.`; }, n: (s, sc) => { schRlUp(s, sc, -3); return `${josa(tcOwN(s, sc), '은는')} 학교 살림부터 줄이라고 했다.`; } },
+      { t: (s, sc) => sc.pu ? '교육청에 예산을 더 요청한다' : '이사장에게 도움을 부탁한다', k: 1, p: (s, sc, d) => evAsk(s, sc, d.w[2]), y: (s, sc, d) => { const w = evPut(sc, d.w[2]); schRlUp(s, sc, -1); return `${josa(tcOwN(s, sc), '이가')} ${sc.pu ? '' : '법인 돈 '}${josa(spWon(w), '을를')} 학교에 보냈다.`; }, n: (s, sc) => { schRlUp(s, sc, -3); return `${josa(tcOwN(s, sc), '은는')} 학교 살림부터 줄이라고 했다.`; } },
     ],
   },
   dir: {
@@ -253,6 +253,6 @@ E({ id: 'sc_fire', cat: '학교', tag: 'career', keepPop: true, title: '교장 �
 // ── 학교 탭의 '목표' ──
 function spGo(s, sc) {
   const g = schGo(s, sc); if (!g) return '<div class="empty">아직 목표가 없다.</div>'; const o = schGoV(s, sc, g), v = schRl(s, sc), L = g.L.slice().reverse();
-  return spK([['운영 방향', GO_N[g.d]], ['달성도', goPct(o.x), o.x == null ? '첫 2월부터' : SCH_GOW(o.x)], ['임기', tcPrTm(s).replace('임기 ', ''), `${g.y + TC.tm}년 2월까지`], ['이사장과의 사이', Math.round(v), schRlN(v)]].concat(g.x ? [['큰 사고', `−${Math.round(g.x * 100)}%`]] : []))
-    + `<div class="sp-g r"><div><div class="sec-h">목표</div>${schGoTab(g, o)}<div class="sec-h">해마다</div>${schGoHis(g)}</div><div><div class="sec-h">임기 중의 큰일</div>${L.length ? `<table class="hsa-t tt-te"><tr><th>때</th><th>일</th><th>한 일</th></tr>${L.map(e => `<tr><td>${Math.floor(e[0] / 12)}년 ${e[0] % 12 + 1}월</td><td>${e[3] ? `<span class="cbp-tg w">큰 사고</span> ` : ''}<b>${U.esc(e[1])}</b></td><td>${U.esc(e[2])}</td></tr>`).join('')}</table>` : '<div class="empty">아직 없다.</div>'}</div></div>`;
+  return spK([['운영 방향', GO_N[g.d]], ['달성도', goPct(o.x), o.x == null ? '첫 2월부터' : SCH_GOW(o.x)], ['임기', tcPrTm(s).replace('임기 ', ''), `${g.y + TC.tm}년 2월까지`]].concat(sc.pu ? [] : [['이사장과의 사이', Math.round(v), schRlN(v)]], g.x ? [['큰 사고', `−${Math.round(g.x * 100)}%`]] : []))
+    + `<div class="sp-g r"><div><div class="sec-h">목표</div>${schGoTab(g, o, !!sc.pu)}<div class="sec-h">해마다</div>${schGoHis(g)}</div><div><div class="sec-h">임기 중의 큰일</div>${L.length ? `<table class="hsa-t tt-te"><tr><th>때</th><th>일</th><th>한 일</th></tr>${L.map(e => `<tr><td>${Math.floor(e[0] / 12)}년 ${e[0] % 12 + 1}월</td><td>${e[3] ? `<span class="cbp-tg w">큰 사고</span> ` : ''}<b>${U.esc(e[1])}</b></td><td>${U.esc(e[2])}</td></tr>`).join('')}</table>` : '<div class="empty">아직 없다.</div>'}</div></div>`;
 }

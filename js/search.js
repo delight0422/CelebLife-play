@@ -399,7 +399,7 @@ function srSchoolsHTML(s) {
   let h = '';
   for (const ty in SCH_TY) {
     const L = Object.values(s.w.S).filter(sc => sc.ty === ty).sort((a, b) => b.fm - a.fm);
-    if (L.length) h += srSec(SCH_TY[ty].n, L.length) + `<div class="pbn-list">${L.map(sc => srSRow(sc, [`${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${srRg(sc.rg)}`, snTag(s, sc)].filter(Boolean).join(' · '))).join('')}</div>`;
+    if (L.length) h += srSec(SCH_TY[ty].n, L.length) + `<div class="pbn-list">${L.map(sc => srSRow(sc, [`${schPuN(sc)} · ${SR_TIER[schTier(sc)]} · 명성 ${Math.round(sc.fm)} · ${srRg(sc.rg)}`, snTag(s, sc)].filter(Boolean).join(' · '))).join('')}</div>`;
   }
   return h + snListHTML(s); // v437 (schnw.js)
 }
@@ -414,11 +414,11 @@ function srSHTML(s, id) {
   const ta = tv.length ? tv.reduce((a, b) => a + b, 0) / tv.length : 0, St = schStudents(s, sc);
   const ft = (sc.ft || []).map(srSkN).join(' · ') + (sc.fd && SCH_D[sc.fd] ? ` · ${SCH_D[sc.fd].d.n} 정원 ${SCH_IN.fd}배` : '');
   const cos = (sc.pa || []).map(srCo).filter(Boolean);
-  const R = [['종류', ty.n], ['지역', srRg(sc.rg) || '-'], ['세운 해', `${sc.y0}년`], ['명성', `${Math.round(sc.fm)} (${SR_TIER[schTier(sc)]} 학교)`], ['특색', ft || '-'],
+  const R = [['종류', ty.n], ['설립', sc.pu ? '공립 · 교육청이 운영' : '사립'], ['지역', srRg(sc.rg) || '-'], ['세운 해', `${sc.y0}년`], ['명성', `${Math.round(sc.fm)} (${SR_TIER[schTier(sc)]} 학교)`], ['특색', ft || '-'],
     ['선생님', `${tn}명 · ${srTeachW(ta)}`], ['시설', schFcT(sc)], ['교육 방침', TT_EP[ttEp(sc)]], ['한 반', `${schAvN(sc)}명쯤`],
-    ['학비', ty.fee ? '있음' : '없음'],
-    ['장학금', `${SCH_SJ.n[schSj(sc)]}${ty.fee ? '' : ` (장학생은 1년에 ${SCH_SJ.won}만 원)`}`]].concat(sc.mo ? [['재정 형편', SCH_MOW[schMoW(sc)]]] : []).concat([['교원 수당', schAlN(sc)], ['교사 분위기', schStW(schTs(s, sc))], ['학생 만족도', schStuW(schStu(s, sc))], ['기숙사', sc.dm ? `${schDmN(sc)} · ${(schLfN(s)[sc.id] || [0, 0, 0, 0])[3]}명` : '없음'], ['입학 홍보', schLfB(sc).pb ? `${schBdLv('pb', schLfB(sc).pb)} · ${schPbN(sc)}` : '안 함']]).concat(schPgTxt(sc) ? [['프로그램', schPgTxt(sc)]] : []); // v423 (schop.js) · v431 (schrs.js)
-  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(sc.n)}</div><div class="pi-sub">${U.esc(`${ty.n} · ${SR_TIER[schTier(sc)]}`)}</div></div></div>` + infoTable(R);
+    ['학비', schFee(sc) ? '있음' : '없음'],
+    ['장학금', `${SCH_SJ.n[schSj(sc)]}${schFee(sc) ? '' : ` (장학생은 1년에 ${SCH_SJ.won}만 원)`}`]].concat(sc.mo && !sc.pu ? [['재정 형편', SCH_MOW[schMoW(sc)]]] : []).concat(sc.pu ? [] : [['교원 수당', schAlN(sc)]]).concat([['교사 분위기', schStW(schTs(s, sc))], ['학생 만족도', schStuW(schStu(s, sc))], ['기숙사', sc.dm ? `${schDmN(sc)} · ${(schLfN(s)[sc.id] || [0, 0, 0, 0])[3]}명` : '없음'], ['입학 홍보', schLfB(sc).pb ? `${schBdLv('pb', schLfB(sc).pb)} · ${schPbN(sc)}` : '안 함']]).concat(schPgTxt(sc) ? [['프로그램', schPgTxt(sc)]] : []); // v423 (schop.js) · v431 (schrs.js)
+  let h = `<div class="pinfo"><div class="pi-h"><span class="pav big sr-ic">🏫</span><div><div class="pi-name">${U.esc(sc.n)}</div><div class="pi-sub">${U.esc(`${schPuN(sc)} · ${ty.n} · ${SR_TIER[schTier(sc)]}`)}</div></div></div>` + infoTable(R);
   //   v355: 제휴 회사 수 / 한도 · 맺은 해 · 지난 제휴 (접힌 칸 — 최근 SCH_PA.h줄)
   const pl = typeof schPaLim === 'function' ? schPaLim(sc) : 0, ph = (sc.ph || []).slice().reverse();
   if (cos.length || pl) h += srSec('제휴 회사', pl ? `${cos.length} / ${pl}` : cos.length) + (cos.length ? `<div class="pbn-list">${cos.map(c => srCRow(c, [SR_SIZE[c.tier], c.con, sc.pm && sc.pm[c.k] ? `${sc.pm[c.k][0]}년 제휴` : ''].filter(Boolean).join(' · '))).join('')}</div>` : '');

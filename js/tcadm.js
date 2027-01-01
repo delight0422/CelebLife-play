@@ -197,7 +197,7 @@ function tcMePrOver(s, sc, n) { const f0 = sc.pr[2], sid = sc.id, kn = !!sc.go &
 // 3월 바탕: 교장 학교 학생의 학과 특기 (학생 탭 — 올해 성장)
 function tcDpV(r) { const D = SCH_D[r.hs[1]]; return D ? D.d.k.reduce((a, k) => k === 'study' ? a : Math.max(a, schSkV(r, k)), 0) : 0; }
 function tcPrSb(s) { if (!tcPrMe(s)) return; const sc = tcMySc(s), y = schYr(s), o = s.tracks.teacher.sb = {}; schEach(s, (r, id) => { const h = r.hs, g = y - h[2] + 1; if (h[0] === sc.id && g >= 1 && g <= 3 && r.st !== 2 && r.sk) o[id] = Math.round(tcDpV(r) * 10); }); }
-function tcOwN(s, sc) { const r = schOwR(s, sc); return r ? `${srNm(r)} 이사장` : schOwMe(s, sc) ? `${me(s).name} 이사장` : '이사장'; }
+function tcOwN(s, sc) { const r = schOwR(s, sc); return sc.pu ? '교육청' /* v506 */ : r ? `${srNm(r)} 이사장` : schOwMe(s, sc) ? `${me(s).name} 이사장` : '이사장'; }
 function tcFmTx(d) { return `맡을 때 명성 ${Math.round(d.f0)} → 지금 ${Math.round(d.f1)}`; }
 function tcPrPayTx(s, k) { return `${tcHb(s, k)}호봉 월 ${fmtWon(tcPay(s, k) + TCA.pr)}`; }
 function tcPrLine(s, sc) { return `${sc.n}: ${SR_TIER[schTier(sc)]} 학교 · 명성 ${Math.round(sc.fm)} · 학생 ${Object.values(schStudents(s, sc)).reduce((n, L) => n + L.length, 0)}명`; }
@@ -252,7 +252,7 @@ function tcPrRecHTML(s, d) {
 E({
   id: 'tc_pr_rec', cat: '학교', tag: 'career', card: 'cbp-card', keepPop: true, title: '승진 추천', cond: (s, d) => tcPrMe(s) && !s.army && d.y === schYr(s),
   init(s, d) { const sc = tcMySc(s); d.X = d.K.filter(k => k === 'vp' ? !tcLive(s, sc, sc.vp) : schDpOn(sc, k)).map(k => { const L = tcRecCa(s, sc, k).map(r => r.id); return { k, L, v: null }; }); for (const x of d.X) x.v = x.L.find(i => !d.X.some(z => z.v === i)) || null; d.X = d.X.filter(x => x.v); if (!d.X.length) d.skip = true; },
-  text: () => '', html: (s, d) => tcPrRecHTML(s, d), form: () => [], submitT: () => '이사장에게 추천한다', sim: () => ({}),
+  text: () => '', html: (s, d) => tcPrRecHTML(s, d), form: () => [], submitT: s => tcMySc(s).pu ? '교육청에 추천한다' : '이사장에게 추천한다', sim: () => ({}),
   submit(s, d) {
     const sc = tcMySc(s), O = tcOwN(s, sc), o = []; if (!sc) return { log: '' };
     for (const x of d.X) {
