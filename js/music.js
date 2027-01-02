@@ -4205,7 +4205,7 @@ function bandFestPlan(s, t) {
   t.festSY = calY(s);
   const inv = bandFestInv(s, t), L = [];
   for (const x of BAND_FESTS) {
-    if (x.m - calM(s) < 2 || festBusy(s, 'band', x.m)) continue; // v514: 그달에 해외 페스티벌이 잡혀 있으면 부르지 못한다
+    if (x.m - calM(s) < 2) continue; // v529: 그달에 해외 무대가 있어도 부른다 (주말이 다르다)
     const prom = x === inv;
     if (prom) { t.festUp = 0; t.festUpN = null; } // 약속은 올해 한 번 굴리면 끝난다
     if (!U.chance(bandFestP(s, t, x, inv))) continue;
@@ -4298,7 +4298,7 @@ const BAND_FEST_LUCK = 0.5;
 function bandFestBase(sc, mu) { return Math.pow(10, (mu + (sc - mu) * BAND_FEST_LUCK) / 18); }
 function bandFestPlay(s, d) {
   const t = s.tracks.band, raw = bandPower(s, t) + 20 - coldSc(s, 'band'), mu = U.clamp(raw, 0, 100), sc = U.clamp(raw + U.normal(0, 8), 0, 100); // 그날 점수(sc)는 예전과 똑같이 나온다
-  const g = Math.max(100, Math.round(bandFestBase(sc, mu) * (d.mult || 1) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr'))));
+  const gA = d.gA = Math.max(100, Math.round(bandFestBase(sc, mu) * (d.mult || 1) * bandFanK(t.b.f) * Math.max(0, 1 - t.b.f / starCap(60, 'kr')))), g = d.ab ? Math.round(gA * FEST.home) : gA; // v529: 해외 무대는 그 나라 팬이 늘고 (fest.js festPlay), 국내의 밴드 팬은 소식이 전해진 만큼만
   t.b.f += g;
   // 정산서 (v118 UI C2): 소속사가 있으면 회사 몫을 떼고, 멤버끼리 나눈다
   d.pay = Math.round(t.st === 'signed' ? bandIncome(s, t, d.fee, '페스티벌 출연료') : billPay(s, { rev: d.fee, n: bandMembers(s, t).length + 1, team: '밴드', what: '페스티벌 출연료', job: 'band' }).share) || 0;
@@ -4344,7 +4344,7 @@ function bandKickWhy(s, t) {
   if (s.army) return '군 복무 중';
   if ((t.kickT || 0) > s.t) return '멤버를 내보낸 지 1년이 지나야 한다';
   if (t.st !== 'forming' && (t.alb || musRelQ(s, 'band'))) return '새 곡 작업을 마친 뒤에 할 수 있다';
-  if (hasQ(s, 'band_fest_play') || (typeof BAND_BIG_EVS !== 'undefined' && BAND_BIG_EVS.some(id => hasQ(s, id)))) return '잡아 둔 무대를 마친 뒤에 할 수 있다';
+  if (hasQ(s, 'band_fest_play') || festQ(s, 'band').length /* v529: 해외 페스티벌도 */ || (typeof BAND_BIG_EVS !== 'undefined' && BAND_BIG_EVS.some(id => hasQ(s, id)))) return '잡아 둔 무대를 마친 뒤에 할 수 있다';
   if (['band_renego', 'band_contract', 'band_rn_mem', 'band_leave', 'band_fight_end', 'band_dir_leave', 'band_closed', 'band_mood', 'band_label'].some(id => hasQ(s, id))) return '지금은 다른 이야기가 오가는 중이다';
   return '';
 }

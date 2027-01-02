@@ -11,8 +11,8 @@ const FEST_AB = [
 ];
 // 분야마다 설 수 있는 자리 수 (해외는 한국 팀에게 돌아오는 자리)
 const FEST_Q = { '숲속 뮤직 캠프': { band: 5, solo: 3 }, '바다 음악축제': { band: 5, solo: 3, idolg: 1 }, '한여름 록 페스티벌': { band: 8, solo: 2, idolg: 1 }, '도시의 밤 페스티벌': { band: 5, solo: 4, idolg: 2 }, '선셋 데저트 페스티벌': { band: 1, solo: 1, idolg: 2 }, '그린 밸리 록 페스티벌': { band: 2, solo: 1, idolg: 1 } };
-//   keep 남기는 해 · ab 그 나라 팬이 이만큼이면 국내 팬이 모자라도 초청 · solo 솔로가 얻는 팬의 배수 (밴드에서 내 팬이 느는 몫과 같게) · fee 솔로 출연료의 배수 (밴드 전체 몫이 아니라 한 사람과 연주 팀)
-const FEST = { keep: 5, ab: 5e4, solo: 0.35, fee: 0.4 };
+//   keep 남기는 해 · ab 그 나라 팬이 이만큼이면 국내 팬이 모자라도 초청 · solo 솔로가 얻는 팬의 배수 (밴드에서 내 팬이 느는 몫과 같게) · fee 솔로 출연료의 배수 (밴드 전체 몫이 아니라 한 사람과 연주 팀) · home 해외 무대로 국내의 밴드 팬이 느는 몫 (v529: 예전에는 국내 팬이 해외 무대의 큰 배수 그대로 늘어, 해마다 페스티벌로 얻는 팬이 몇 배였다)
+const FEST = { keep: 5, ab: 5e4, solo: 0.35, fee: 0.4, home: 0.15 };
 function festAll() { return BAND_FESTS.concat(FEST_AB); }
 function festBy(n) { return festAll().find(x => x.n === n) || null; }
 function festWh(x) { return x.ab === 'us' ? '미국' : x.ab === 'jp' ? '일본' : '국내'; }
@@ -43,17 +43,16 @@ function festWMonth(s) { if (!wOn(s) || !npcOn(s)) return; for (const x of FEST_
 // 플레이어의 팀이 그 차례에 들어간다 (크기 차례로): d.ln 그날 선 팀 이름들 · d.li 플레이어의 차례
 function festJoin(s, d, nm, f, eq) {
   const x = festBy(d.from); if (!x || !wOn(s) || !npcOn(s)) return;
-  const L = festRun(s, x)[1]; if (L.some(e => e[0] === s.me)) return;
-  const v = e => { const n = npcBy(s, e[0]); return n ? festEq(n.f, npcFans(n)) : 0; }; let i = 0; while (i < L.length && v(L[i]) <= eq) i++;
+  const L = festRun(s, x)[1]; if (L.some(e => e[0] === s.me && e[2] === f)) return; // v529: 밴드와 솔로로 따로 설 수 있다
+  const v = e => { if (e[0] === s.me) return festOnJ(s, e[2]) ? festMyF(s, e[2]) : 0; const n = npcBy(s, e[0]); return n ? festEq(n.f, npcFans(n)) : 0; }; let i = 0; while (i < L.length && v(L[i]) <= eq) i++;
   L.splice(i, 0, [s.me, nm, f]); d.ln = L.map(e => e[1]); d.li = i;
   if (i === L.length - 1 && i > 0) { const n = npcBy(s, L[i - 1][0]); if (n && n.fsv && n.fsv[1] === x.n) n.fsv[2] = 0; }
 }
 function festLineW(d) { return d.ln && d.ln.length > 1 ? `무대 차례: ${d.ln.map((n, i) => i === d.li ? `「${n}」` : n).join(' · ')}${d.li === d.ln.length - 1 ? '. 마지막 순서를 맡았다.' : ''}` : ''; }
 
 // ── 플레이어의 섭외 ──
-// 잡아 둔 해외 · 솔로 페스티벌 (j 직업) · 그달에 잡힌 무대가 있나
+// 잡아 둔 해외 · 솔로 페스티벌 (j 직업)
 function festQ(s, j) { return s.queue.filter(q => q.id === 'fest_play' && q.d && q.d.j === j); }
-function festBusy(s, j, m) { return festQ(s, j).some(q => q.d.m === m) || j === 'band' && s.queue.some(q => q.id === 'band_fest_play' && q.d && q.d.festM === m); }
 function festMyF(s, j) { return j === 'band' ? s.tracks.band.b.f : festEq('solo', totalFans(s)); }
 // 1월: 해외 초청 · 3월부터: 솔로 가수의 국내 섭외 (밴드의 국내 섭외는 music.js bandFestPlan). 한 해에 한 번씩 정한다
 function festAskM(s, t, j) {
@@ -63,7 +62,7 @@ function festAskM(s, t, j) {
     for (const x of FEST_AB) { const lf = s.fans[x.ab] || 0, k = Math.max(festFit(x, F), lf >= FEST.ab ? 0.4 + 0.6 * Math.min(1, Math.log10(lf / FEST.ab)) : 0); if (k && U.chance(U.clamp(x.p * U.clamp(offerPopM(s, j), 0.2, 1.3) * k, 0, 0.95))) festSend(s, j, [festOf(s, j, x)]); }
   }
   if (j === 'solo' && t.festSY !== y && m >= BAND_FEST_ASK_M) {
-    t.festSY = y; const F = festMyF(s, j), L = BAND_FESTS.filter(x => x.m - m >= 2 && !festBusy(s, j, x.m) && U.chance(U.clamp(x.p * U.clamp(offerPopM(s, j), 0.2, 1.3) * festFit(x, F), 0, 0.95))).map(x => festOf(s, j, x));
+    t.festSY = y; const F = festMyF(s, j), L = BAND_FESTS.filter(x => x.m - m >= 2 && U.chance(U.clamp(x.p * U.clamp(offerPopM(s, j), 0.2, 1.3) * festFit(x, F), 0, 0.95))).map(x => festOf(s, j, x));
     if (L.length) festSend(s, j, L);
   }
 }
@@ -80,7 +79,7 @@ INBOX.fest_inv = {
   },
   ch: (s, m) => {
     const j = m.d.j, L = bandFestSort(m.d.L), many = L.length > 1;
-    return L.map(o => ({ t: many ? `「${o.n}」 ${o.m + 1}월 ${o.up ? '메인 ' : ''}무대에 선다` : '나간다', h: many ? `${festPayW(s, j, o.fee)} · ${bandFestSizeW(o.n)}` : '', ok: s => festOnJ(s, j) && !s.army && !s.hiatus && !matRest(s) && calM(s) <= o.m && !festBusy(s, j, o.m),
+    return L.map(o => ({ t: many ? `「${o.n}」 ${o.m + 1}월 ${o.up ? '메인 ' : ''}무대에 선다` : '나간다', h: many ? `${festPayW(s, j, o.fee)} · ${bandFestSizeW(o.n)}` : '', ok: s => festOnJ(s, j) && !s.army && !s.hiatus && !matRest(s) && calM(s) <= o.m,
       f: s => { queueEv(s, 'fest_play', o.m - calM(s), { j, from: o.n, m: o.m, fee: o.fee, mult: o.mult, up: o.up, ab: o.ab }, true); return `「${o.n}」 ${o.m + 1}월 ${o.up ? '메인 ' : ''}무대에 서기로 했다.${many ? ' 다른 곳의 섭외는 정중히 거절했다.' : ''}`; } })).concat([{ t: many ? '모두 거절한다' : '거절한다', no: 1, f: () => many ? `페스티벌 ${L.length}곳의 섭외를 모두 거절했다.` : `「${L[0].n}」 ${L[0].ab ? '초청을' : '섭외를'} 거절했다.` }]);
   },
 };
@@ -88,7 +87,7 @@ INBOX.fest_inv = {
 function festPlay(s, d) {
   const j = d.j, t = s.tracks[j], p = me(s), mk = d.ab || 'kr';
   if (j === 'band') {
-    bandFestPlay(s, d); if (d.ab) { const v = Math.round(d.g * FEST.solo * myRoom(s, mk)); if (mk !== 'kr') { s.fans.kr -= d.my; d.my = v; s.fans[mk] += v; } }
+    bandFestPlay(s, d); if (d.ab) { const v = Math.round(d.gA * FEST.solo * myRoom(s, mk)); if (mk !== 'kr') { s.fans.kr -= d.my; d.my = v; s.fans[mk] += v; } }
   } else {
     const pw = soloScore(s, t.type), raw = pw + 20 - coldSc(s, 'solo'), mu = U.clamp(raw, 0, 100), sc = U.clamp(raw + U.normal(0, 8), 0, 100), F = totalFans(s);
     d.sc = sc; d.my = d.gain = Math.max(50, Math.round(bandFestBase(sc, mu) * (d.mult || 1) * bandFanK(festEq('solo', F)) * FEST.solo * myRoom(s, mk))); s.fans[mk] += d.gain;
