@@ -306,6 +306,7 @@ function continueAs(s, kidId) {
   ns.econ = JSON.parse(JSON.stringify(econOf(s))); ns.econ.inv = 'dep'; ns.econ.myR = 1; ns.econ.myM = 0; econSync(ns);
   // v327: 예전 주인공은 세계 사람으로 — 아이에게 넘길 때 하던 활동이 업계 분야면 업계 인물로 이어 간다 (npc.js wMeOut — 직업 상태가 아직 있을 때, npcCarry 앞에서 달 값이 함께 옮겨지게)
   const meN = typeof wMeOut === 'function' ? wMeOut(s, old) : null;
+  cmpCarry(s); // v530: 부모가 작곡가로 쓴 곡은 세계 작곡가의 곡으로 (cmp.js)
   if (typeof tcKnHeir === 'function') tcKnHeir(s, ns); // v439: 자녀의 교원자격 (tckn.js) — 이사장 자리를 넘기기 앞에
   if (typeof soCarry === 'function') soCarry(s, ns, ka); // v436: 이사장 자리는 어른인 자녀가 잇는다 (schow.js)
   if (typeof tcCarry === 'function') tcCarry(s); // v411: 부모는 학교를 떠난다 (teacher.js)

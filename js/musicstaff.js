@@ -12,135 +12,66 @@ function wTier(t, kind, s) { const h = t.hits || 0; if (h >= (W_UP.top[kind] || 
 function wKey(kind) { return kind === 'composer' ? 'compose' : 'lyric'; }
 function wN(kind) { return kind === 'composer' ? '작곡가' : '작사가'; }
 function wJob(kind) { return kind === 'composer' ? '작곡' : '작사'; }
-// o (v155 작곡가 공모): 뽑힌 공모의 가수 · 회사 · 타이틀 여부 · 컨셉 · 낸 곡 완성도
-function sendAdopt(s, kind, t, o) {
-  o = o || {};
-  const a = o.a || makeArtist(s, t.rep), p = me(s);
-  const ag = (o.ag && AG[o.ag] && !AG[o.ag].off && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
-  const anr = (o.anr && s.people[o.anr]) || U.pick(coTeamPeople(s, ag.id + '#anr')) || pickIndustry(s, 'A&R 담당자');
-  const mkt = o.a ? 'kr' : lv(p, 'jp') >= 20 && U.chance(0.2) ? 'jp' : lv(p, 'en') >= 20 && U.chance(0.15) ? 'us' : 'kr';
-  const main = o.main != null ? o.main : t.best >= 45 && U.chance(0.4);
-  const fee = Math.round((kind === 'composer' ? [150, 400, 800] : [80, 150, 300])[a.tier - 1] * 1e4 * (1 + t.rep / 50) * (main ? 1.5 : 1));
+// 작사가의 채택 제안 (v536에서 실제 앨범으로 바뀐다). 작곡가는 cmp.js
+function sendAdopt(s, kind, t) {
+  const a = makeArtist(s, t.rep), p = me(s);
+  const ag = U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
+  const anr = U.pick(coTeamPeople(s, ag.id + '#anr')) || pickIndustry(s, 'A&R 담당자');
+  const mkt = lv(p, 'jp') >= 20 && U.chance(0.2) ? 'jp' : lv(p, 'en') >= 20 && U.chance(0.15) ? 'us' : 'kr';
+  const main = t.best >= 45 && U.chance(0.4);
+  const fee = Math.round([80, 150, 300][a.tier - 1] * 1e4 * (1 + t.rep / 50) * (main ? 1.5 : 1));
   const title = mkt === 'kr' ? songTitle() : songTitleEn();
-  // 작곡가는 내가 정한 컨셉으로 쓴 곡이 팔리고, 작사가는 남이 쓴 곡(컨셉은 그때그때)에 가사를 붙인다
-  const c = o.c || (kind === 'composer' && t.cc ? t.cc : U.chance(0.4) ? s.trend : U.pick(TRENDS));
-  sendMsg(s, 'w_adopt', { from: `${ag.n} A&R ${anr.name}`, title: `${wJob(kind)} 곡 채택 제안`, months: 6, d: { kind, a, mkt, title, main, fee, anr: anr.id, q: o.q != null ? o.q : t.best, c, sub: o.a ? (o.name ? 'name' : 'open') : '' } });
+  const c = U.chance(0.4) ? s.trend : U.pick(TRENDS); // 남이 쓴 곡 (컨셉은 그때그때)에 가사를 붙인다
+  sendMsg(s, 'w_adopt', { from: `${ag.n} A&R ${anr.name}`, title: `${wJob(kind)} 곡 채택 제안`, months: 6, d: { kind, a, mkt, title, main, fee, anr: anr.id, q: t.best, c } });
 }
-// ───── 작곡가의 공모 · 지명 의뢰 (v155, 앨범 제작 틀 album.js) ─────
-// 기획사 앨범 공모에 데모곡을 낸다. 내 곡도 다른 곡들과 똑같이 ③ A&R 심사(다섯 곡) → ④ 선정(세 곡 + 타이틀)을 거친다
-// 결과는 한 달 뒤(심사) · 두 달 뒤(선정 → 채택 제안) 차례로 안다. 이름이 나면(이름 있는 작가부터) 지명 의뢰도 온다
-const W_SUB = 2.4;
-// 공모에 내는 곡의 완성도: 요즘 쓴 곡 가운데 가장 나은 곡(t.best)에서 이만큼 (예전 채택 수 · 곡 점수에 맞춘 값)
-const W_ADJ = -6;
-// 경쟁하는 다른 데모곡: 회사가 클수록 이름난 작곡가의 곡이 많고, 작은 회사에는 아껴 둔 곡을 주지 않는다
-//   v326: 세계의 작곡가가 쓴 곡 (npc.js wGhostBy — 작곡 실력 · 그 컨셉 숙련도. 진짜 사람으로 만들지는 않는다). 세계에 맞는 사람이 없으면 예전 눈금대로
-function wGhost(s, x, kind, used) {
-  const nm = kind === 'name' || U.chance(kind === 'camp' ? 0.5 : 0.25 + x.tier * 0.17), w = typeof wGhostBy === 'function' ? wGhostBy(s, x, kind, used || [], nm) : null;
-  const L = w ? w.L : kind === 'name' ? U.int(45, 85) : nm ? U.int(35, 80) : U.int(18, 44);
-  const c = kind === 'open' && U.chance(0.5) ? U.pick(TRENDS) : U.pick(x.cs), m = w ? w.cm[c] || 0 : U.int(0, 90);
-  const q0 = U.clamp(L * 0.6 + (m - 30) / 6 + U.normal(0, 7) + 4 + (kind === 'name' ? 2 : kind === 'camp' ? 1 : 0), 5, 90), qc = 40 + x.tier * 10 + x.rep / 8;
-  return { q: Math.round(q0 > qc ? qc + (q0 - qc) * 0.3 : q0), c, price: 0, title: '', src: kind, wid: w ? w.id : null };
-}
-// 내 곡이 어디까지 가는가: main 타이틀 · side 수록곡 · five 다섯 곡엔 들었지만 빠짐 · cut 심사에서 떨어짐
-function wCompete(s, x, my, anr, boss) {
-  const demos = [my], used = [];
-  for (const z of ALB_SRC) if (['open', 'name', 'camp'].includes(z.k) && x.src.includes(z.k)) { const n = Math.max(1, albSrcCnt(x, z, 1) + (z.k === 'open' ? U.int(-1, 1) : 0)); for (let i = 0; i < n; i++) demos.push(wGhost(s, x, z.k, used)); }
-  const five = albScreen(s, x, demos, anr).five, sd = albEarOf(boss);
-  const picks = five.map(y => ({ y, v: y.q + U.normal(0, sd) + (x.cs.includes(y.c) ? 10 : 0) })).sort((a, b) => b.v - a.v).slice(0, ALB_PICK).map(z => z.y);
-  return picks[0] === my ? 'main' : picks.includes(my) ? 'side' : five.includes(my) ? 'five' : 'cut';
-}
-function wSubmit(s, t, o) {
-  o = o || {};
-  const a = o.a || projArtist(s, makeArtist(s, t.rep)), ag = (o.ag && AG[o.ag] && !AG[o.ag].off && AG[o.ag]) || U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
-  const c = o.c || (U.chance(0.6) && t.cc ? t.cc : U.chance(0.5) ? s.trend : U.pick(TRENDS));
-  const x = { tier: a.tier, rep: 20 + a.tier * 15, cs: [c], src: ['open'].concat(o.name || (a.tier >= 2 && U.chance(a.tier >= 3 ? 0.8 : 0.5)) ? ['name'] : [], a.tier >= 3 && U.chance(0.4) ? ['camp'] : []), budget: null };
-  const anr = agAnr(s, ag.id), boss = agProd(s, ag.id, {}).p, q = o.q != null ? o.q : t.best + W_ADJ;
-  const r = wCompete(s, x, { w: 1, q, c: o.c || t.cc || c, price: 0, title: '', src: o.name ? 'name' : 'open' }, anr || { sd: 8 }, boss);
-  (t.subs = t.subs || []).push({ at: s.t, a, ag: ag.id, agN: ag.n, anr: anr ? anr.id : null, c, q, r, name: !!o.name });
-  if (!o.name) addLog(s, `${ag.n} ${a.name} 앨범 공모('${c}' 컨셉)에 데모곡을 냈다.`, 'career');
-}
-// 낸 곡의 소식: 한 달 뒤 심사 결과, 두 달 뒤 선정 결과 (뽑혔으면 채택 제안이 온다)
-function wSubTick(s, t) {
-  for (const x of (t.subs || []).slice()) {
-    if (AG[x.ag] && AG[x.ag].off) { t.subs.splice(t.subs.indexOf(x), 1); addLog(s, `${x.agN || '그 회사'} ${x.a.name} 앨범에 낸 곡은 회사가 문을 닫아 결과를 받지 못했다.`, 'career'); continue; } // v354 (Codex 검수: 다른 회사를 다시 뽑았다)
-    const k = s.t - x.at, ag = (AG[x.ag] && !AG[x.ag].off && AG[x.ag]) || { n: x.agN || '' }, w = `${ag.n} ${x.a.name} 앨범${x.name ? ' 지명 의뢰' : ' 공모'}에 낸 곡`;
-    if (k >= 1 && !x.l1) { x.l1 = 1; addLog(s, x.r === 'cut' ? `${josa(w, '이가')} A&R 심사에서 떨어졌다.` : `${josa(w, '이가')} A&R 심사를 통과해 다섯 곡에 들었다!`, 'career'); if (x.r === 'cut') t.subs.splice(t.subs.indexOf(x), 1); continue; }
-    if (k >= 2 && x.l1) { t.subs.splice(t.subs.indexOf(x), 1); if (x.r === 'five') addLog(s, `${w}은 아쉽게도 실을 세 곡에 들지 못했다.`, 'career'); else sendAdopt(s, 'composer', t, { a: x.a, ag: x.ag, anr: x.anr, main: x.r === 'main', c: x.c, q: x.q, name: x.name }); }
-  }
-}
-INBOX.w_name = {
-  ic: '📝',
-  text: (s, m) => `${AG[m.d.ag] ? AG[m.d.ag].n + ' ' : ''}${m.d.a.name}(${TIER_N[m.d.a.tier]} 기획사 ${m.d.a.kind}) 앨범에 '${m.d.c}' 컨셉 곡을 써 달라는 지명 의뢰다.${m.d.c === s.trend ? ' (유행 중)' : ''}\n\n이름난 작곡가 몇 명에게만 따로 부탁한 것이라 공모보다 유리하다. 그래도 곡은 다른 곡들과 같이 A&R 심사를 거친다.\n\n의뢰비 ${fmtWon(m.d.fee)} (실리지 않아도 받는다) · 내 '${m.d.c}' 숙련도 ${Math.floor(cmGet(s, m.d.c))}`,
-  ch: (s, m) => [
-    { t: '곡을 써 준다', ok: s => trackOn(s, 'composer'), h: '작곡이 조금 늘고 그 컨셉 숙련도가 오른다 · 스트레스 ↑', f: s => { const t = s.tracks.composer, p = me(s), d = m.d; earn(s, d.fee * (t.team ? 0.7 : 1), '지명 의뢰비'); const q = lv(p, 'compose') * 0.9 + cmBonus(s, d.c) + U.normal(0, 5) + (t.team ? 4 : 0); useSkill(s, p, 'compose', 2); cmGain(s, d.c, 4); wSubmit(s, t, { a: d.a, ag: d.ag, c: d.c, q, name: true }); return `${d.a.name} 앨범에 '${d.c}' 컨셉 곡을 써서 보냈다.` + fx(s, { stress: 3 }); } },
-    { t: '거절한다', no: 1, f: () => '지명 의뢰를 거절했다.' },
-  ],
-};
-function wNameMsg(s, t) {
-  const a = makeArtist(s, Math.max(t.rep, 40)), ag = U.pick(musicAgencies().filter(x => x.tier === a.tier && x.mkt === 'kr')) || U.pick(musicAgencies());
-  const c = U.chance(0.5) ? t.cc || s.trend : U.chance(0.5) ? s.trend : U.pick(TRENDS);
-  sendMsg(s, 'w_name', { from: `${ag.n} ${a.name} 앨범`, title: '곡 지명 의뢰', months: 2, d: { a, ag: ag.id, c, fee: Math.round([100, 250, 500][a.tier - 1] * (1 + t.rep / 60)) * 1e4 } });
-}
-// 작곡가가 앞으로 쓸 곡의 컨셉
-SONG_CB.comp = (s, d, c) => { s.tracks.composer.cc = c; return `앞으로 '${c}' 컨셉으로 곡을 쓰기로 했다.`; };
 for (const kind of ['composer', 'lyricist']) {
   const key = wKey(kind), nm = wN(kind);
   JOB_APPLY.push({
     id: kind + '_start', trk: kind, g: kind === 'composer' ? '🎼 작곡가' : '✍️ 작사가', n: `${nm}로 활동 시작`, show: s => !trackOn(s, kind),
-    h: s => `곡을 써서 돌린다. 채택되면 계약금과 저작권료가 들어온다 · 채택되면 계약하자는 제안이 온다 · 지금 ${SKILLS[key].n} ${has(me(s), key) ? lvi(me(s), key) + '레벨' : '못 함'}`,
+    h: s => `${kind === 'composer' ? '앨범에 실리면 곡값과 저작권료가 들어온다' : '채택되면 계약금과 저작권료가 들어온다'} · 지금 ${SKILLS[key].n} ${has(me(s), key) ? lvi(me(s), key) + '레벨' : '못 함'}`,
     ok: s => selfOk(kind, me(s)) && age(s) >= 14 && !s.army,
     why: s => s.army ? '군 복무 중' : age(s) < 14 ? '14세부터 할 수 있다' : `${SKILLS[key].n}${josa(SKILLS[key].n, '이가').slice(SKILLS[key].n.length)} ${SELF_LV[kind][key]}레벨 이상이어야 한다`,
-    run: s => { const old = s.tracks[kind]; s.tracks[kind] = { st: 'active', months: 0, rep: old.rep || 0, songs: old.songs || 0, hits: old.hits || 0, best: 0, team: null, sn: old.sn, cc: old.cc || null }; if (!old.songs) milestone(s, `${age(s)}세에 ${nm}의 길을 걷기 시작했다.`); if (kind === 'composer') pickConcept(s, { cb: 'comp', what: '앞으로 쓸 곡들의', cur: old.cc || null }); return `${nm}로 활동을 시작했다. 일정에 '${CAREERS[kind].act.n}'를 넣어야 곡을 쓴다.`; },
+    run: s => { const old = s.tracks[kind]; s.tracks[kind] = { st: 'active', months: 0, rep: old.rep || 0, songs: old.songs || 0, hits: old.hits || 0, best: 0, team: null, sn: old.sn, cc: null }; if (kind === 'composer') Object.assign(s.tracks[kind], { sg: old.sg || [], hitMs: old.hitMs, cm: old.cm }); /* v530: 쓴 곡은 그만뒀다 돌아와도 그대로 */ if (!old.songs) milestone(s, `${age(s)}세에 ${nm}의 길을 걷기 시작했다.`); if (kind === 'composer') askStageName(s, kind); return `${nm}로 활동을 시작했다. 일정에 '${CAREERS[kind].act.n}'를 넣어야 곡을 쓴다.`; },
   });
   CAREERS[kind] = {
     n: nm, ic: kind === 'composer' ? '🎼' : '✍️',
-    desc: kind === 'composer' ? '내가 정한 컨셉으로 곡을 써서 기획사 앨범 공모에 낸다. 내 곡도 다른 곡들과 똑같이 A&R 심사와 선정을 거치고, 뽑히면 계약금과 저작권료가 들어온다. 이름이 나면 지명 의뢰도 온다. 앨범을 통째로 맡는 프로듀서와 달리 곡 한 곡만 쓴다.' : '앨범에 실을 곡이 정해지면 편곡 · 작사 단계에서 가사를 맡는다. 작곡보다 의뢰가 잦지만 수입은 적다.',
+    desc: '앨범에 실을 곡이 정해지면 편곡 · 작사 단계에서 가사를 맡는다. 작곡보다 의뢰가 잦지만 수입은 적다.',
     act: { n: kind === 'composer' ? '곡 쓰기' : '가사 쓰기', ic: kind === 'composer' ? '🎼' : '✍️', g: '직업 활동', eff: [[SKILLS[key].n, '↑↑', 1], ['채택 기회', '↑', 1], ['스트레스', '↑', 0]] },
-    status(s, t) { return t.st !== 'active' ? (t.songs ? `채택 ${t.songs}곡 · 활동 쉬는 중` : '') : `${W_TIERS[wTier(t, kind, s)]} · 채택 ${t.songs}곡 · 히트 ${t.hits}곡 · 업계 평판 ${Math.round(t.rep)}` + (t.team ? ` · ${t.team} 소속` : ''); },
+    status(s, t) { const aw = kind === 'composer' ? '발매' : '채택'; return t.st !== 'active' ? (t.songs ? `${aw} ${t.songs}곡 · 활동 쉬는 중` : '') : `${W_TIERS[wTier(t, kind, s)]} · ${aw} ${t.songs}곡 · 히트 ${t.hits}곡 · 업계 평판 ${Math.round(t.rep)}` + (t.team ? ` · ${t.team} 소속` : ''); },
     short(s, t) { return nm; },
     title(s, t) { return t.songs ? (t.hits ? `히트곡 ${t.hits}개의 ${nm}` : nm) : null; },
     mainSk() { return key; },
     info(s, t) {
       const p = me(s);
-      const R = [['내 실력', [key, kind === 'composer' ? 'lyric' : 'compose'].concat(kind === 'composer' ? ['piano', 'keyboard', 'guitar'] : []).filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['단계', W_TIERS[wTier(t, kind, s)]], ['채택된 곡', `${t.songs}곡 · 히트 ${t.hits}곡`], ['업계 평판', `${Math.round(t.rep)}`], ['작곡팀', t.team ? `${t.team} (수익의 30%를 나눈다)` : '없음 (혼자 작업)']];
-      if (kind === 'composer') R.push(['쓰는 컨셉', t.cc ? `'${t.cc}'${t.cc === s.trend ? ' (유행 중)' : ''} · 요즘 유행 '${s.trend}'` : '아직 안 정함']);
+      const R = [['내 실력', [key, kind === 'composer' ? 'lyric' : 'compose'].concat(kind === 'composer' ? ['piano', 'keyboard', 'guitar'] : []).filter(k => has(p, k)).map(k => `${SKILLS[k].n} ${lvi(p, k)}`).join(' · ')], ['단계', W_TIERS[wTier(t, kind, s)]], [kind === 'composer' ? '발매된 곡' : '채택된 곡', `${t.songs}곡 · 히트 ${t.hits}곡`], ['업계 평판', `${Math.round(t.rep)}`], ['작곡팀', t.team ? `${t.team} (수익의 30%를 나눈다)` : '없음 (혼자 작업)']];
       R.push({ h: '컨셉 숙련도', bars: cmBars(s) });
       return R;
     },
     actions(s, t) {
       if (t.st !== 'active') return [];
       const A = [];
-      if (kind === 'composer') A.push({ t: '쓰는 컨셉 바꾸기', h: `지금 '${t.cc || '-'}' · 요즘 유행 '${s.trend}'`, ok: true, btn: '바꾸기', run: s => pickConcept(s, { cb: 'comp', what: '앞으로 쓸 곡들의', cur: t.cc }) });
       A.push({ t: `${nm} 그만두기`, ok: true, danger: true, run: s => { t.st = 'ended'; return `${nm} 일을 그만뒀다.`; } });
       return A;
     },
-    monthly(s, t) {
+    monthly(s, t) { // 작사가 (작곡가는 cmp.js)
       if (t.st !== 'active') return;
       t.months++;
       const n = slotsOn(s, 'c_' + kind), p = me(s);
-      if (kind === 'composer') wSubTick(s, t);
       if (!n) { t.best *= 0.98; return; }
       // 곡을 계속 쓰면서 실력이 는다
       practice(s, p, key, 1.3 * n, 1);
-      if (kind === 'composer') for (const k of ['piano', 'keyboard', 'guitar']) if (has(p, k)) useSkill(s, p, k, 0.2);
       addStress(s, 1);
-      // 작곡가: 정한 컨셉으로 곡을 쓰며 그 컨셉 숙련도가 오른다. 유행하는 컨셉일수록 채택이 잦다
-      if (kind === 'composer' && !t.cc) t.cc = s.trend;
-      const cb = kind === 'composer' ? cmBonus(s, t.cc) : 0;
-      if (kind === 'composer') cmGain(s, t.cc, 0.8 * n);
-      const q = lv(p, key) * 0.9 + U.normal(0, 7) + (t.team ? 4 : 0) + cb;
+      const q = lv(p, key) * 0.9 + U.normal(0, 7) + (t.team ? 4 : 0);
       t.best = Math.max(t.best * 0.97, q);
-      const pp = U.sig((t.best - (28 + U.normal(0, 5))) / 6) * (0.04 + t.rep / 900 + (t.team ? 0.025 : 0)) * (0.7 + access(s) * 0.3) * (kind === 'lyricist' ? 1.3 : 1) * (kind === 'composer' && t.cc === s.trend ? 1.3 : 1) * pm(s, 'network') * Math.min(1.5, n);
-      // 작곡가는 공모에 곡을 내고 심사 · 선정을 거쳐 채택 제안이 온다 (v155). 작사가는 편곡 · 작사 단계의 가사 의뢰가 온다
-      if (kind === 'composer') { if (U.chance(pp * W_SUB) && (t.subs || []).length < 2 && !s.inbox.some(m => m.kind === 'w_adopt' && m.d.kind === kind)) wSubmit(s, t); if (wTier(t, kind, s) >= 3 && U.chance(0.012 * (wTier(t, kind, s) - 2) * pm(s, 'network')) && !s.inbox.some(m => m.kind === 'w_name')) wNameMsg(s, t); }
-      else if (U.chance(pp) && !s.inbox.some(m => m.kind === 'w_adopt' && m.d.kind === kind)) sendAdopt(s, kind, t);
+      const pp = U.sig((t.best - (28 + U.normal(0, 5))) / 6) * (0.04 + t.rep / 900 + (t.team ? 0.025 : 0)) * (0.7 + access(s) * 0.3) * 1.3 * pm(s, 'network') * Math.min(1.5, n);
+      if (U.chance(pp) && !s.inbox.some(m => m.kind === 'w_adopt' && m.d.kind === kind)) sendAdopt(s, kind, t);
       if (!t.team && t.months >= 6 && lv(p, key) >= 30 && U.chance(0.02) && !s.inbox.some(m => m.kind === 'w_team')) sendMsg(s, 'w_team', { from: U.pick(TEAMS), title: `${wJob(kind)}팀 합류 제안`, months: 6, d: { kind } });
     },
   };
 }
 INBOX.w_adopt = {
   ic: '🎼',
-  text: (s, m) => { const d = m.d; return (d.sub ? `${d.sub === 'name' ? '지명 의뢰로' : '공모에'} 냈던 내 곡이 A&R 심사를 거쳐 ${d.a.name}(${TIER_N[d.a.tier]} 기획사 ${d.a.kind}) 새 앨범의 ${d.main ? '타이틀곡' : '수록곡'}으로 뽑혔다! 계약하자는 연락이다.` : d.kind === 'lyricist' ? `${d.a.name}(${TIER_N[d.a.tier]} 기획사 ${d.a.kind}) 새 앨범에 실을 곡이 정해져 편곡 · 작사 단계에 들어갔다. ${d.main ? '타이틀곡' : '수록곡'} 가사를 맡아 달라는 의뢰다.` : `${d.mkt === 'kr' ? '' : MK_N[d.mkt] + ' '}${d.a.name}(${TIER_N[d.a.tier]} 기획사 ${d.a.kind})의 새 앨범 ${d.main ? '타이틀곡' : '수록곡'}으로 내 곡을 쓰고 싶다는 연락이다.`) + `${d.c ? ` ('${d.c}' 컨셉${d.c === s.trend ? ' · 유행 중' : ''})` : ''}\n\n계약금 ${fmtWon(d.fee)}` + (s.tracks[d.kind].team ? ' (팀과 나눈다)' : ''); },
+  text: (s, m) => { const d = m.d; return (d.kind === 'lyricist' ? `${d.a.name}(${TIER_N[d.a.tier]} 기획사 ${d.a.kind}) 새 앨범에 실을 곡이 정해져 편곡 · 작사 단계에 들어갔다. ${d.main ? '타이틀곡' : '수록곡'} 가사를 맡아 달라는 의뢰다.` : `${d.mkt === 'kr' ? '' : MK_N[d.mkt] + ' '}${d.a.name}(${TIER_N[d.a.tier]} 기획사 ${d.a.kind})의 새 앨범 ${d.main ? '타이틀곡' : '수록곡'}으로 내 곡을 쓰고 싶다는 연락이다.`) + `${d.c ? ` ('${d.c}' 컨셉${d.c === s.trend ? ' · 유행 중' : ''})` : ''}\n\n계약금 ${fmtWon(d.fee)}` + (s.tracks[d.kind].team ? ' (팀과 나눈다)' : ''); },
   ch: (s, m) => [
     // 계약하면 곡 제목을 직접 정한다 (TITLE_CB.wsong에서 발매를 잡는다)
     { t: '계약한다', ok: s => trackOn(s, m.d.kind), h: '발매 두 달 뒤 성적이 나온다', f: s => { const d = m.d, t = s.tracks[d.kind]; t.songs++; earn(s, d.fee * (t.team ? 0.7 : 1), `${wJob(d.kind)} 계약금`); if (!t.sn) askStageName(s, d.kind); askTitle(s, 'wsong', Object.assign({}, d, { what: `${d.a.name}에게 넘길 ${d.kind === 'composer' ? '곡' : '가사를 쓴 곡'}의` })); return `${d.a.name} ${d.main ? '타이틀곡' : '수록곡'} ${wJob(d.kind)} 계약을 했다.`; } },

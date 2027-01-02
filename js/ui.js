@@ -651,7 +651,7 @@ function g2Cos(s) {
 function g2Alb(s, t, k) { const a = t.alb; if (!a) return null; if (a.at == null) return { k, big: '실을 곡을 정할 차례' }; const L = Math.max(1, albRelAt(a) - a.at), n = U.clamp(s.t - a.at, 0, L - 1); return { k, big: a.title && (n >= (a.sz && !a.len ? albSz(a.sz).pl : 1) || a.deb) ? `「${a.title}」` : '곡을 고르는 중', sub: `${a.sz && !a.len ? `${albSzName(a.sz)} · ` : ''}${albStageW(s, a)}`, pct: a.deb ? 75 : Math.round((n + 1) / (L + 1) * 100) }; } // 데뷔 앨범은 데뷔조 동안 만들어 둔 것 (예전처럼 75%)
 function g2Rel(s, t, k, q) { return g2Alb(s, t, k) || (cpMe(s, 'me:' + q) ? (e => ({ k, big: e ? `${cpYm(e.r)} · ${albSz(e.z).name}` : '잡힌 컴백 없음' }))(cpMeH(s, 'me:' + q).cp.L[0]) : t.nextRel > 12 || musRelQ(s, q) ? { k, big: '준비 중' } : t.nextRel > 0 ? { k, big: `${t.nextRel}개월 뒤` } : null); }
 function g2Wb(s, t, id) { const w = t.w; return [w ? { k: '연재 중', big: `「${w.title}」`, sub: `${w.pro ? w.plat + ' 연재' : WB[id].free} · 독자 ${fmtFans(w.readers)}${w.pro ? ' · ' + wbRankN(id, w, s) : ''}` } : { k: '연재', big: '다음 작품 준비 중' }]; }
-function g2Sub(s, t) { return [(t.subs || []).length ? { k: '심사 중', big: `보낸 곡 ${t.subs.length}곡` } : null]; }
+function g2Sub(s, t) { const L = cmpL(s), n = k => L.filter(z => z.st === k).length, o = n('out'), v = n('rev'); return [o ? { k: '발매 준비 중', big: `${o}곡` } : v ? { k: '심사 중', big: `${v}곡` } : null]; }
 const G2_NOW = {
   idol(s, t) {
     const ev = `최근 평가 ${t.rank || '-'}위 / ${t.pool}명`;
@@ -665,7 +665,7 @@ const G2_NOW = {
   variety: (s, t) => (t.shows || []).slice(0, 2).map(x => ({ k: '고정 프로그램', big: `「${x.title}」`, sub: x.m ? `${x.m}개월째` : '' })),
   youtube: (s, t) => [t.st === 'prep' ? { k: '데뷔 준비', big: `${VT_AV[t.av].n} 제작`, sub: `${t.left}개월 남음` } : { k: '채널', big: `「${t.ch}」`, sub: `구독자 ${fmtFans(t.subs)}${t.lastInc > 0 ? ` · 지난달 수입 ${fmtWon(t.lastInc)}` : ''}` }],
   vidol: (s, t) => t.st === 'prep' ? [{ k: '데뷔 준비', big: `${t.gen}기 · ${t.prepM || 0}개월째`, sub: `동기 ${t.mates.length + 1}/${VI_GEN_N}명` }] : [{ k: '채널', big: `「${t.ch}」`, sub: `구독자 ${fmtFans(t.subs)}` }],
-  composer: g2Sub, lyricist: g2Sub,
+  composer: g2Sub,
   producer(s, t) { const w = s.projects.find(x => x.type === 'produce'), M = t.mode === 'in' ? pdMine(s).map(x => npcBy(s, x)).filter(Boolean) : []; if (M.length && !w) { const A = M.filter(n => n.alb).sort((a, b) => a.alb.rel - b.alb.rel)[0]; return [A ? { k: '준비 중', big: `${A.n} ${albSzName(A.alb.sz)}`, sub: `${Math.max(0, A.alb.rel - s.t)}개월 뒤 발매` } : { k: '맡은 가수', big: M.map(n => n.n).join(' · '), sub: '' }]; } return [w ? { k: '작업 중', big: w.title ? `${w.a.name} 「${w.title}」` : `${w.a.name} 앨범`, sub: `${w.left}개월 남음` } : null]; },
   writer(s, t) { const d = draftOf(s); return [d ? { k: '쓰는 원고', big: `「${d.title}」`, sub: `${Math.floor(d.prog)}% 씀`, pct: d.prog } : null]; },
   webtoon: (s, t) => g2Wb(s, t, 'webtoon'), webnovel: (s, t) => g2Wb(s, t, 'webnovel'),
@@ -2731,6 +2731,7 @@ function dictCareerHTML(s) {
         if (c.id === 'headhunter' && typeof HF_SD !== 'undefined') h += dxBox('🤝 헤드헌터의 일', HF_SD); // v407 (headhunter.js)
         if (c.id === 'teacher' && typeof TC_SD !== 'undefined') h += dxBox('🏫 교사의 일', TC_SD, DX_SCH); // v411 (teacher.js)
         if (c.id === 'schown' && typeof SO_SD !== 'undefined') h += dxBox('🏛️ 이사장의 일', SO_SD(), DX_SCH); // v436 (schow.js)
+        if (c.id === 'composer') h += dxBox('🎼 쓴 곡이 가는 길', CMP_SD); // v531 (cmp.js)
         if (c.id === 'anr' && typeof ANR_SD !== 'undefined') h += dxBox('🎧 A&R 팀이 하는 일', ANR_SD); // v383 (musicstaff.js)
         if (typeof LD_SD !== 'undefined' && LD_ALL.includes(c.id)) h += dxBox('👑 직급', c.id === 'marketer' ? LD_MKD.concat(LD_SD) : LD_SD); // v391 · v392 (lead.js)
         if (c.id === 'agency' && typeof WCO_TDD !== 'undefined') h += dxBox('🏢 업계 회사의 운영 성향', WCO_TDD); // v351 (worldco.js)
@@ -3180,7 +3181,7 @@ function careerTab(s) {
 // 직업 창 (UI 개편 시안): 행동 · 지원 · 정보 · 소속 탭 (v234: 행동 탭이 맨 앞이고, 창을 열면 행동 탭부터 보인다. v243: 업계 인물 탭은 인간관계 창으로 옮김)
 // v238: '지원' 탭 — 그 직업이 주인인 한 번 하는 지원(game.js AA_OWN)이 있을 때만 보인다. 행동 탭에는 매달 하는 일만 (사용자 규칙)
 // 직업마다 정보 줄(c.info)을 이름으로 나눈다: 회사 · 그룹 · 팀에 대한 줄은 소속, 나에 대한 줄은 정보
-const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stu', '🧑‍🎓 학생'], ['al', '🎓 제자'], ['stk', '🎵 곡 창고'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
+const JOB_TABS = [['act', '🎬 행동'], ['apply', '📝 지원'], ['stu', '🧑‍🎓 학생'], ['al', '🎓 제자'], ['stk', '🎵 곡 창고'], ['sg', '🎼 써 둔 곡'], ['info', '📋 정보'], ['car', '📜 경력'], ['grp', '🎤 그룹'], ['org', '🏢 회사']];
 const GRP_ROWS = ['그룹 팬', '밴드 팬', '팀워크', '팬덤 · 대표 컨셉', '대표 컨셉', '팬덤', '기수 안 순위', '동기', '선배', '최근 평가'];
 const CO_ROWS = ['소속', '회사', '일하는 곳', '팀장', '고정 일정', '작곡팀', '전담 방송인', 'MCN 지원', '공채'];
 const ORG_ROWS = GRP_ROWS.concat(CO_ROWS);
@@ -3224,7 +3225,7 @@ function jobTabD(s, id) {
   const isG = r => r.tab ? r.tab === 'grp' : Array.isArray(r) ? GRP_ROWS.includes(r[0]) : r.bars || GRP_HEADS.test(r.h), grp = org.filter(isG), co = org.filter(r => !isG(r));
   // 탭: 그룹이 없는 직업(배우 등)은 그룹 탭이 없다
   //   v350: 경력 탭은 작품이 있는 직업만 (G2_WK — 지금 만드는 · 공개 예정 · 이미 나온 작품)
-  const tabs = JOB_TABS.filter(([k]) => k !== 'act' && (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcUpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'car' || !!G2_WK[id]));
+  const tabs = JOB_TABS.filter(([k]) => k !== 'act' && (k !== 'grp' || grp.length) && (k !== 'apply' || aaList(s, id).length) && (k !== 'stu' || id === 'teacher' && !s.army && !tcUpMe(s)) && (k !== 'al' || id === 'teacher' && tcAlList(s).length) && (k !== 'stk' || id === 'anr' && anrOk(s, t)) && (k !== 'sg' || id === 'composer') && (k !== 'car' || !!G2_WK[id]));
   if (id === 'schown' || id === 'teacher' && tcPrMe(s)) tabs.sort((a, b) => (b[0] === 'org') - (a[0] === 'org')); // v427: 교장은 학교 탭부터
   return { info, grp, co, tabs };
 }
@@ -3253,6 +3254,7 @@ function panelJob() {
   if (tab === 'stu') return h + tcStuHTML(s); // v411 (teacher.js)
   if (tab === 'al') return h + tcAlHTML(s); // v414 (tcalum.js)
   if (tab === 'stk') return h + jobStkTab(s);
+  if (tab === 'sg') return h + jobSgTab(s);
   if (tab === 'car') return h + (id === 'anr' ? jobAnrCar(s) : jobCarTab(s, id));
   const isM = r => Array.isArray(r) && MONEY_ROWS.includes(r[0]), isB = r => !Array.isArray(r) && r.bars;
   // 활동명 (v162): 직업 지원 창이 아니라 여기서만 바꾼다
@@ -3293,6 +3295,11 @@ function jobStkTab(s) {
   const V = L.filter(z => all || (z.g || '') === st.flt).sort((a, b) => gi(a.g) - gi(b.g) || b.at - a.at || b.id - a.id);
   return `<div class="ap-row">${pill('all', '전체', L.length)}${X.A.map(g => pill(g.id, g.name, cnt(g.id))).join('')}${pill('', '미배정', cnt(''))}</div>` + (all ? '' : `<div class="sec-h">${st.flt ? U.esc(nm(st.flt)) : '미배정'} <span class="n">${V.length} / ${st.flt ? STK_CAP : STK_UN}곡</span></div>`)
     + (V.length ? `<table class="list"><tr><th>제목</th>${all ? '<th>가수</th>' : ''}<th>작곡가</th><th>컨셉</th><th>완성도</th><th>곡값</th><th>올린 사람</th><th>남은 기간</th>${ld ? '<th></th>' : ''}</tr>${V.map(z => `<tr><td>「${U.esc(z.title)}」</td>${all ? `<td>${U.esc(z.g ? nm(z.g) : '미배정')}</td>` : ''}<td>${U.esc(z.by || anrNm(s, z.cid) || '-')}</td><td>${U.esc(z.c)}</td><td>${U.esc(grade5(v, z.q, 'q', 'compose') || '-')}</td><td>${z.price ? fmtWon(z.price) : '-'}</td><td>${U.esc(z.up === s.me ? v.name : anrNm(s, z.up) || '-')}</td><td>${coStkLeft(s, z)}달</td>${ld ? `<td style="white-space:nowrap"><button type="button" class="btn sm" data-anrmv="${z.id}">옮기기</button> <button type="button" class="btn sm ghost" data-anrret="${z.id}">반환</button></td>` : ''}</tr>`).join('')}</table>` : `<div class="empty">곡이 없다.</div>`);
+}
+// v531: 작곡가의 '써 둔 곡' (cmp.js) — 곡 · 분류 · 갖고 있는 곳 · 상태 · 번 돈. 단추는 회수하기 (심사 중) · 보내기 (보류)뿐
+function jobSgTab(s) {
+  const L = cmpRows(s); if (!L.length) return `<div class="empty">써 둔 곡이 없다.</div>`;
+  return `<table class="list sg-t"><tr><th>곡</th><th>분류</th><th>갖고 있는 곳</th><th>상태</th><th>번 돈</th><th></th></tr>${L.map(z => `<tr><td>「${U.esc(z.title)}」</td><td>${z.k == null ? '-' : z.k ? '수록' : '타이틀'}</td><td>${U.esc(cmpAt(s, z))}</td><td style="white-space:nowrap">${cmpStN(z)}</td><td style="white-space:nowrap">${z.got ? fmtWon(z.got) : '-'}</td><td style="white-space:nowrap;text-align:right">${cmpOff(s, z.u) ? '' : z.st === 'hold' ? `<button type="button" class="btn sm" data-sgput="${z.u}">보내기</button>` : cmpCan(s, z) ? `<button type="button" class="btn sm ghost" data-sghold="${z.u}">회수하기</button>` : ''}</td></tr>`).join('')}</table>`;
 }
 function anrStkDo(r) { if (r && r.err) { toast(r.err); return; } if (r) addLog(S, r, 'career'); if (UI.anrSt) UI.anrSt.mv = null; save(S); renderPanel(); }
 // 탈퇴 · 그만두기 (v163: 정보 탭 맨 아래). 누르면 정말 할지 한 번 묻는다
@@ -3458,7 +3465,7 @@ function newsAgQ(N, pick) {
 function newsBody(N, pick, ht) {
   const A = N.who, T = N.t, pk = N.peak, w = N.wins, P = [];
   // v271: 주 단위 차트를 쓰는 곡(N.wk1 — 내 아이돌 그룹 · 솔로 · 밴드)은 발매 첫 주 순위다 ('최고'는 8주 뒤 최종 성적 창에서)
-  let p = pk ? `${A}의 ${N.what} ${newsQ(T, '이가')} 발매 첫 주 음원 차트 ${N.wk1 ? '' : '최고 '}${pk}위에 올랐다.` : N.wk1 ? `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 발매 첫 주 음원 차트 100위 안에는 들지 못했다.` : `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 음원 차트 100위 안에는 들지 못했다.`;
+  let p = pk ? `${A}의 ${N.what} ${newsQ(T, '이가')} 발매 첫 ${N.mo ? '달' : '주'} 음원 차트 ${N.wk1 ? '' : '최고 '}${pk}위에 올랐다.` : N.wk1 ? `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 발매 첫 주 음원 차트 100위 안에는 들지 못했다.` : `${A}의 ${N.what} ${newsQ(T, '이가')} 나왔지만 음원 차트 100위 안에는 들지 못했다.`;
   // v276: 주 단위 음악방송을 쓰는 곡(N.ww — 내 아이돌 그룹 · 솔로)의 1위 횟수는 발매 첫 주 것이다 (둘째 주부터의 1위는 달마다 — 큰일이면 주차별 기사로)
   if (w) p += ` ${N.ww ? '같은 주 ' : ''}음악방송에서는 ${w}번 1위에 올랐다.`; else if (N.show && pk && pk <= 20) p += ' 음악방송 1위는 아쉽게 놓쳤다.';
   if (N.bs) p += ` ${N.bs}`; // v374: 수록곡 차트 (줄세우기 · 전곡 차트인)
@@ -4284,6 +4291,8 @@ document.addEventListener('click', e => {
   if (t.dataset.anrmv) { (UI.anrSt = UI.anrSt || { flt: 'all' }).mv = +t.dataset.anrmv; renderPanel(); return; }
   if (t.dataset.anrback != null) { if (UI.anrSt) UI.anrSt.mv = null; renderPanel(); return; }
   if (t.dataset.anrto != null) { if (UI.anrSt && UI.anrSt.mv != null) anrStkDo(anrStkMove(S, UI.anrSt.mv, t.dataset.anrto)); return; }
+  if (t.dataset.sghold) { anrStkDo(cmpHold(S, +t.dataset.sghold)); return; }
+  if (t.dataset.sgput) { anrStkDo(cmpPut(S, +t.dataset.sgput)); return; }
   if (t.dataset.anrret) { const X = anrBox(S), z = X && X.B.songs.find(y => y.id === +t.dataset.anrret); if (z) askConfirm(`${josa(`「${z.title}」`, '을를')} 작곡가에게 돌려보낼까요?`, () => anrStkDo(anrStkRet(S, z.id))); return; }
   if (t.dataset.cof) { UI.coF = t.dataset.cof; UI.coTab = 'home'; UI.coGrp = null; if (UI.overlay) { UI.overlay = 'company'; renderPanel(); } else openPanel('company'); return; }
   // v198: 회사 이름 바꾸기 (회사 창 제목 옆 ✏️) · 사옥 이름 짓기 (메인 화면 사옥 상자 옆 ✏️). 사옥 상자 · 회사 창을 누른 것으로 치지 않는다

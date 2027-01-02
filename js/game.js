@@ -281,7 +281,7 @@ const AA_JOB = { drama_aud: 'actor' };
 const AA_OWN = { drama_aud: ['none', 'actor'], musical: ['none', 'actor'], var_guest: ['none', 'variety'], mask: ['none', 'solo'], tv_aud_vocal: ['none'], tv_aud_rap: ['none'],
   vi_collab_ask: ['vidol'], yt_collab_ask: ['youtube'], mcn_goods: ['youtube'], // v340: 합방 제안하기 (MCN 합작 영상은 없앴다)
   mcn_event: ['youtube'], vi_cover: ['vidol'], vi_endure: ['vidol'], band_lesson: ['band'], player_rc: ['player'], player_ct: ['player'], // v245: 밴드 멤버 외부 레슨 (music.js) · v520 · v522: 연주가 (playerev.js)
-  var_kid: ['variety'], song_kid: ['composer', 'lyricist'], // v473 (kid.js)
+  var_kid: ['variety'], song_kid: ['composer', 'lyricist'], cmp_give: ['composer'], // v473 (kid.js)
   tl_find: ['translator'] }; // v250: 프리랜서 번역가의 번역 공고 지원 (translator.js)
 function aaOwners(a) { return AA_OWN[a.id] || ['none']; }
 function aaOwnWhy(s, a) {
@@ -667,7 +667,7 @@ const EARN_LABEL = {
   '페스티벌 출연료': 'band', '공연 정산': 'band', '공연 수입': 'band',
   '음반·음원 정산': 'solo', '일본 공연': 'solo', '오디션 우승 상금': 'solo', '공연·행사': 'solo',
   '세션 연주비': 'player', '독주회 출연료': 'player', '공연·레슨': 'player',
-  '작곡 계약금': 'composer', '작사 계약금': 'lyricist',
+  '곡값': 'composer', '작사 계약금': 'lyricist',
   '프로듀싱 비용': 'producer', '성과급': 'producer', 'A&R 성과급': 'anr', '데뷔 성과급': 'trainer', '안무비': 'trainer', '캐스팅 성과급': 'acttrainer',
   '예능 출연료': 'variety', '방송사 공채 월급': 'variety', '출연료': 'actor', '편집비': 'editor', '전담 편집 월급': 'editor', '모델 출연료': 'model', '댄서 출연료': 'dancer', '안무 창작료': 'dancer', '작화비': 'animator', '일러스트 작업비': 'illust', '교수 월급': 'prof', '교사 월급': 'teacher', '강의료': 'prof', '학원 강의료': 'tutor', '인강 수익': 'tutor', '교재 인세': 'tutor', '마케팅 월급': 'marketer', '마케팅 성과급': 'marketer', '헤드헌터 인센티브': 'headhunter', '번역 월급': 'translator', '번역료': 'translator', '이모티콘 판매 수익': 'illust', '웹툰 원고료': 'webtoon', '웹툰 유료 결제': 'webtoon', '웹툰 판권료': 'webtoon', '웹툰 공모전 상금': 'webtoon', '웹소설 원고료': 'webnovel', '웹소설 유료 결제': 'webnovel', '웹소설 판권료': 'webnovel', '웹소설 공모전 상금': 'webnovel', '애니 연출료': 'adir', '성우 출연료': 'voice',
   '3D 데뷔 방송 후원': 'vidol', '굿즈': 'vidol', '3D 라이브': 'vidol', '이적 계약금': 'vidol',
@@ -1836,6 +1836,7 @@ function tick(s) {
   // v329: 음원 차트의 지난달 네 주 — 실제 곡들의 순위를 적고 식은 곡을 뺀다 (market.js — 내 쪽 곡의 지난달 주들을 셈한 뒤, 업계 인물의 한 달 앞)
   if (typeof mktMonth === 'function') { try { mktMonth(s); } catch (e) { console.warn('음원 차트의 한 달을 건너뛴다', e); } }
   if (typeof gigMonth === 'function') { try { gigMonth(s); } catch (e) { console.warn('맡은 곡의 성적을 건너뛴다', e); } } // v515 (gig.js)
+  if (typeof cmpMonth === 'function') { try { cmpMonth(s); } catch (e) { console.warn('써 둔 곡의 한 달을 건너뛴다', e); } } // v530: 작곡가로 보낸 곡의 자리와 실제 성적 (cmp.js — 군 복무 중 · 그만둔 뒤에도)
   if (typeof anrMonth === 'function') { try { anrMonth(s); } catch (e) { console.warn('A&R 성적을 건너뛴다', e); } } // v383: 플레이어가 A&R 직원으로 고른 곡의 실제 앨범 성적 (musicstaff.js — 지난달 순위를 적은 뒤)
   if (typeof pdMonth === 'function') { try { pdMonth(s); } catch (e) { console.warn('프로듀서 성적을 건너뛴다', e); } } // v405: 플레이어가 프로듀싱한 앨범의 실제 성적 (pdteam.js)
   // v333: 업계가 만드는 영상 작품의 한 달 (공개 · 새 기획 — market.js)
@@ -2190,7 +2191,7 @@ function royalties(s) {
   for (const c of s.catalog) {
     workPay(s, c.title, c.m);
     const cj = c.job || 'solo'; if (c.co && co && ownCoFit(co, cj, (s.tracks[cj] || {}).mode === 'vt')) toCo[cj] = (toCo[cj] || 0) + c.m;
-    else { sum += c.m; if (c.job) by[c.job] = (by[c.job] || 0) + c.m; }
+    else { sum += c.m; if (c.job) by[c.job] = (by[c.job] || 0) + c.m; if (c.cu) cmpRoy(s, c); /* v530 */ }
     c.m = Math.max(c.floor, Math.round(c.m * 0.95));
   }
   for (const j in toCo) { const f = ownCoF(s, j); coIn(co, toCo[j], '대표 음원 · 저작권 수익', f); ownPay(s, co, f, j, toCo[j], f === 'label' ? LB_CUT_MY : null); } // v488: 그 활동의 회사로 들어오고, 그 활동의 제작비를 갚는다 (레이블 밴드도 저작권료는 아직 레이블 몫을 떼지 않았다)

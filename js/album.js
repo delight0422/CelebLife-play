@@ -281,6 +281,7 @@ function sgMem(s, id, nm, d) {
 function sgOk(s, id, nm) { return U.chance((1 + SG.w * sgMemV(s, id, nm)) / (1 + SG.w * SG.mem)); }
 function sgNo(s) { return s.w.sgn = (s.w.sgn || 0) + 1; }
 function stkBack(s, z, nm, why, now, ls) {
+  { const c = z && cmpBy(s, z.u); if (c) { cmpBack(s, c, nm, why); return; } } // v530: 작곡가인 플레이어의 곡은 다음 회사로 (cmp.js)
   if (!wOn(s) || !z || !z.cid || z.cid === s.me || z.mine || z.me || z.src === 'mem' || z.src === 'in') return;
   const r = s.w.P[z.cid], x = s.people[z.cid]; if (!r || r.st === 2 || x && x.alive === false) return;
   if (why === 'x' && z.at != null && now - z.at >= SG.hold) sgMem(s, z.cid, nm, -1);

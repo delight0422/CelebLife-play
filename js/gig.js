@@ -75,6 +75,7 @@ function gigLate(s) {
   if (s.army) { if (trackOn(s, 'dancer')) jobRun(s, 'dancer', dcChMonth); return; } // 맡아 둔 안무는 복무 중에도 발매된다 (창 없이 기록만)
   if (trackOn(s, 'dancer')) jobRun(s, 'dancer', dcLate);
   if (trackOn(s, 'player')) jobRun(s, 'player', plSubMonth);
+  if (trackOn(s, 'composer')) jobRun(s, 'composer', cmpLate); // v532 (cmp.js)
 }
 
 // ── 연주가: 녹음 세션 의뢰 (music.js CAREERS.player.monthly) ──

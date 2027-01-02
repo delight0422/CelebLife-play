@@ -1107,6 +1107,7 @@ function wcoTake(s, n) {
   if (warOn(wcoSlot(k))) {
     warFix(s, k);
     o.anr = (c.anr || []).map((id, i) => [id && s.w.P[id], i]).filter(e => e[0] && !((s.people[e[0].id] || {}).co)).map(([r, i]) => [r, r.ps ? r.ps[0] : y, i]);
+    cmpLeave(s, k); // v530: 작곡가로 보낸 내 곡은 먼저 뺀다 (cmp.js)
     if (c.stk) { o.stk = c.stk; delete c.stk; }
   }
   return o;

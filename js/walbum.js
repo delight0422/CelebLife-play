@@ -88,10 +88,11 @@ function waCmp(s, used, nw) { // 작곡가 한 사람: nw 신인 (모자라면 �
 }
 // v382: 곡 하나 (album.js albSong과 같은 식 — 작곡 실력 · 컨셉 숙련도 · 운, 작은 회사에는 아껴 둔 곡을 주지 않는다 · 곡값). kind: open 두루 받는 곡 · name 따로 맡긴 곡 · camp 송캠프
 //   제목은 어느 회사가 남길 때 짓는다 (그 뒤로 바뀌지 않는다)
+function waPrice(L, m, fm, kind, t) { return Math.round((100 + L * L * 1.2 + m * 2) * (1 + Math.log10(1 + fm) / 12) * (kind === 'name' ? 1.2 : 1) * ALB_PRICE_M[t] / 10) * 10 * 1e4; } // 곡값: L 작곡 · m 숙련도 · fm 이름값 · t 회사 크기 (v530 — 플레이어의 곡도 cmp.js)
 function waSong(s, r, c, kind, a) {
   const x = s.people[r.id], m = (x ? coCm(x) : wCmOf(r.id))[c], L = r.sk.compose[0], cap = 40 + a.t * 10 + a.r / 8;
   const q0 = U.clamp(L * 0.6 + (m - 30) / 6 + U.normal(0, 7) + 4 + (kind === 'name' ? 2 : kind === 'camp' ? 1 : 0), 5, 90);
-  const price = Math.round((100 + L * L * 1.2 + m * 2) * (1 + Math.log10(1 + msFame(r, 'c') * (r.sj ? 1 : 0.2)) / 12) * (kind === 'name' ? 1.2 : 1) * ALB_PRICE_M[a.t] / 10) * 10 * 1e4;
+  const price = waPrice(L, m, msFame(r, 'c') * (r.sj ? 1 : 0.2), kind, a.t);
   return { u: sgNo(s), cid: r.id, by: r.n, q: Math.round(q0 > cap ? cap + (q0 - cap) * 0.3 : q0), c, m, price, src: kind, b: s.t };
 }
 // 두루 받는 곡의 컨셉: 쓰는 사람이 가장 잘하는 컨셉이거나 아무 컨셉 (albSong의 'open'과 같게). cs: 주문한 컨셉 (없으면 여덟 가지 다)
@@ -161,7 +162,7 @@ function waStkMe(s, k) {
 function waMyD(s, agId, key, need, deb) {
   const k = 'ag:' + agId, sl = wcoOn(s) && wcoSlot(k); if (!sl || !warOn(sl) || !s.w.C[k] || wcoMine(s, k)) return null;
   const g = waStkMe(s, k).find(g => g.id === key), B = waStkBox(s, k); if (!g) return null;
-  return Object.assign({ B, nm: sl.n, D: waBoxD(s, B, g, need, deb) }, waBar(s, k, B.songs.filter(z => z.g === key), sl.t));
+  return Object.assign({ B, nm: sl.n, D: waBoxD(s, B, g, need, deb).filter(d => !cmpBy(s, d.u)) /* v530: 작곡가로 보낸 내 곡은 내 앨범에 섞지 않는다 (소속 회사의 곡은 cmp.js cmpMonth가 거둔다) */ }, waBar(s, k, B.songs.filter(z => z.g === key), sl.t));
 }
 // 소속사가 컨셉을 정할 때 (음악 기획사만): 회사가 고른 컨셉의 곡이 창고 (그 팀 몫 + 미배정)에 없으면, 창고에 좋은 곡이 많은 컨셉으로 (업계 가수의 waCands와 같은 무게). 세계 기록이 없는 회사 · 쓸 곡이 없으면 c 그대로
 function waMyC(s, agId, key, c) {
@@ -206,8 +207,8 @@ function waStkRun(s, k, N, now, seed, fin) {
   const B = waStkBox(s, k), c = s.w.C[k], sl = wcoSlot(k); if (!seed && !fin && B.last >= now) return;
   B.last = Math.max(B.last, now);
   const nm = sl.n, t = sl.t, a = { t, r: c.r != null ? c.r : WCO.r0[t] }, pn = 0.25 + t * 0.17, me = waStkMe(s, k), gs = waStkGs(s, k, N), W = fin ? { lead: null, mem: [], pl: fin } : waStkWho(s, k), on = !!warMe(s, k) || !!fin, ld = fin ? fin.lead : W.pl && warMe(s, k) === 2;
-  let low = 999;
-  const mk = u => { let r = null; const no = { has: id => u.includes(id) }; for (let i = 0; i < 3; i++) { r = waCmp(s, no, !U.chance(pn)); if (!r || sgOk(s, r.id, nm)) break; } if (!r) return null; u.push(r.id); return waSong(s, r, waOpenC(s, r, TRENDS, TRENDS), 'open', a); };
+  let low = 999, px = seed || fin ? null : cmpHear(s, k, now); // v530: 이 회사가 이달 들을 플레이어의 곡 (cmp.js)
+  const mk = u => { if (px) { const z = px; px = null; u.push(s.me); return cmpSong(s, z, t); } let r = null; const no = { has: id => u.includes(id) }; for (let i = 0; i < 3; i++) { r = waCmp(s, no, !U.chance(pn)); if (!r || sgOk(s, r.id, nm)) break; } if (!r) return null; u.push(r.id); return waSong(s, r, waOpenC(s, r, TRENDS, TRENDS), 'open', a); };
   const x = { co: nm, mk, old: u => sgTake(s, nm, u, now), keepF: seed || fin ? null : up => wcoRsKeep(s, k, warHr(s, k), up, W.pl) /* v483 */ }, name = L => { const T = B.songs.map(z => z.title); for (const d of L) if (!d.title) { d.title = waTitle(s, d.c, T); T.push(d.title); } };
   if (W.pl && !fin && anrWin(s)) { const G = stkCollect(s, x, W.lead, W.mem, W.pl); name(G.L); anrPkOpen(s, k, now, W, G, gs, B); return; }
   const anr = on ? s.tracks.anr : null;
@@ -237,6 +238,7 @@ function waStkMonth(s) {
     if (!(!h && !A[0]) && A.some((id, i) => !id && i) && sfAsk(s, k, 'al', false)) continue; // v406: 담당자 자리를 서치펌에 맡겼다
     if ((A.length < N || A.some((id, i) => !id && !(h && !i))) && !(A.some((id, i) => !id && i) && ldHireAsk(s, k, 'al', null, P = P || wcoPool(s, y)))) warFill(s, k, y, P = P || wcoPool(s, y), false); // 빈자리는 그달 일을 마친 뒤 (새 사람은 다음 달부터)
   }
+  cmpSee(s); // v530: 가수의 곡 후보로 잡힌 플레이어의 곡 (cmp.js)
 }
 // 처음 세계 (npc.js npcPre — 가수들의 앨범 일정 waInit보다 먼저): 지난 여섯 달 몫을 채워 둔다
 const WA_SEED = 6;
@@ -254,7 +256,7 @@ function waCands(s, n, a, B, need) {
   const g = waStkG(s, n), ok = c => coStkScore(s, g, c) != null, K = TRENDS.filter(ok), own = B.songs.filter(z => z.g === n.id), cnt = c => own.filter(z => z.c === c).length;
   let c = n.alb && n.alb.pc || waConcept(s, n); if (n.alb && n.alb.pc) ; else if (c !== s.trend || !ok(c)) c = K.length ? U.wpick(K, x => 1 + Math.min(3, cnt(x)) + (x === g.sig ? 1 : 0)) : c;
   const D = waBoxD(s, B, g, need, !!(n.alb && n.alb.db)), J = waBar(s, a.k, own, a.t);
-  for (const d of waMemD(s, n, c, need).concat(waAskD(s, c, a, new Set()))) if (d.q + U.normal(0, J.sd) >= J.bar) D.push(d); else stkBack(s, d, a.nm, 'k', s.t);
+  for (const d of waMemD(s, n, c, need).concat(waAskD(s, c, a, new Set()), cmpAsked(s, n) /* v532: 플레이어에게 맡긴 곡 (cmp.js) */)) if (d.q + U.normal(0, J.sd) >= J.bar) D.push(d); else stkBack(s, d, a.nm, 'k', s.t);
   return { c, D };
 }
 // 이번 앨범의 컨셉: 요즘 유행이거나 (운영 성향 — worldco.js WCO_TDB.tp), 여덟 가지 가운데 하나. '큐티' · '하이틴'은 어린 아이돌 그룹만
@@ -270,6 +272,7 @@ function waTitles(s) {
   const T = new Set(); for (const k in s.w.C || {}) if (s.w.C[k].stk) for (const z of s.w.C[k].stk.songs) T.add(z.title);
   for (const id in s.w.sgp || {}) for (const z of s.w.sgp[id]) if (z.title) T.add(z.title);
   for (const n of s.npc.L) if (n.alb && n.alb.sg) for (const g of n.alb.sg) T.add(g[0]);
+  for (const z of cmpL(s)) T.add(z.title); // v530
   WA_TT = { w: s.w, t: s.t, T };
   return T;
 }
@@ -302,6 +305,7 @@ function waPut(s, n, a, B, D, L, c, tt, pd) {
   A.sg = L.map((d, i) => { const t = d.title || waTitle(s, d.c, T); if (!d.title) T.push(t); const g = [t, d.cid, d.by || ((s.people[d.cid] || {}).name || (s.w.P[d.cid] || {}).n || ''), Math.round(Math.min(97, d.q + (i ? da : dq + tr) + mx + sx)), 0, 0]; if (d.ls) { g[6] = 0; g[7] = d.ls; } return g; });
   A.by = cr ? cr.by : [L[0].cid, null, null, null]; if (pd && !A.by[2]) A.by[2] = me_ ? s.me : pd.id; // v405: 밴드 · 싱어송라이터의 앨범도 전담 프로듀서는 적는다
   if (ss) A.ss = ss.ss; else delete A.ss;
+  cmpAlb(s, n, A, L); // v530: 플레이어가 작곡가로 보낸 곡이 실렸으면 (cmp.js)
   anrAlb(s, n, A, L); // v383: 플레이어가 A&R 직원으로 고른 곡이 실렸으면 그 앨범을 따라간다 (musicstaff.js)
   //   타이틀의 힘: 스태프 실력 몫 (작곡 빼고) + 완성도가 같은 크기 회사의 평균보다 좋은 만큼 (이동 평균은 s.w.waq)
   const Q = s.w.waq = s.w.waq || [], q = A.sg[0][3], m = Q[a.t] != null ? Q[a.t] : q; Q[a.t] = Math.round((m + (q - m) * 0.04) * 100) / 100;
@@ -357,6 +361,7 @@ function waRelease(s, n, cb) {
   D.e = o.ev; D.j = o.jd;
   if (a.k && A.ag) D.an = n.ag;
   if (A.db) D.db = 1;
+  cmpRel(s, n, A, sc); // v530
   if (A.pm) pdRel(s, n, A, sc); // v405: 플레이어가 프로듀싱한 앨범
   if (o.cl) D.cl = 1;
   if (R.gp && R.gp.k === 'first') D.ff = 1;

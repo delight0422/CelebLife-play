@@ -350,7 +350,7 @@ E({
   text: (s, d) => d.id ? `${famCall(s, s.people[d.id])} ${josa(s.people[d.id].name, '과와')} 함께 나갈 예능을 고른다.\n\n요즘 예능 유행 '${s.trendTV.show}'` : '누구와 함께 나갈까?',
   ch: (s, d) => (d.id ? d.ss.map(sh => { const c = showChoice(s, sh); return Object.assign(c, { f: s => { s.cd.varKid = s.t + 6; return doShow(s, sh); } }); }) : d.K.map(i => s.people[i]).filter(Boolean).map(x => ({ t: `${famCall(s, x)} ${x.name}`, f: s => { queueEv(s, 'var_kid', 0, { id: x.id }, true); return ''; } }))).concat([{ t: '그만둔다', no: 1, f: () => '' }]),
 });
-// ── 곡 함께 쓰기 ── 작곡가 · 작사가의 '지원' 탭: 곡을 쓰는 자녀와 한 곡. 완성도는 두 사람의 평균, 요즘 쓴 곡 가운데 가장 나으면 그 곡으로 채택을 노린다 (musicstaff.js t.best)
+// ── 곡 함께 쓰기 ── 작곡가 · 작사가의 '지원' 탭: 곡을 쓰는 자녀와 한 곡. 작곡은 둘이 한 번씩 써 보고 나은 쪽이 새 곡이 된다 (v530 cmp.js). 작사는 두 사람의 평균이고, 요즘 쓴 가사 가운데 가장 나으면 그것으로 채택을 노린다 (musicstaff.js t.best)
 function kidSongL(s) { return ['composer', 'lyricist'].filter(k => trackOn(s, k)).flatMap(k => kidSong(s, wKey(k)).map(x => [k, x])); } // [플레이어의 일, 자녀] — 둘 다 하면 둘 다
 ACT_APPLY.push({
   id: 'song_kid', cat: 'music', n: '자녀와 함께 곡 쓰기', ic: '🎼', noAuto: true,
@@ -366,6 +366,7 @@ E({
   ch: s => kidSongL(s).map(([k, x]) => ({ t: `${famCall(s, x)} ${x.name}`, h: `${SKILLS[wKey(k)].n} ${lvi(x, wKey(k))}레벨`, f: s => kidSongGo(s, k, x) })).concat([{ t: '그만둔다', no: 1, f: () => '' }]),
 });
 function kidSongGo(s, k, x) {
-  const t = s.tracks[k], q = wKey(k), p = me(s), z = Math.round(U.clamp((lv(p, q) + lv(x, q)) / 2 * 0.9 + U.normal(0, 7) + (k === 'composer' ? cmBonus(s, t.cc || s.trend) : 0), 5, 95)), up = z > t.best; s.cd.songKid = s.t + 6; if (up) t.best = z; practice(s, p, q, 1.5); bond(s, x, 4);
+  if (k === 'composer') { s.cd.songKid = s.t + 6; const c = cmpC(s, s.tracks.composer), z = cmpWrite(s, s.tracks.composer, 1, { c, L2: lv(x, 'compose'), m2: cmGet(s, c) }); practice(s, me(s), 'compose', 1.5); bond(s, x, 4); return `${famCall(s, x)} ${josa(x.name, '과와')} 함께 ${z ? `「${z.title}」` : '곡'}${josa(z ? z.title : '곡', '을를').slice((z ? z.title : '곡').length)} 썼다.`; }
+  const t = s.tracks[k], q = wKey(k), p = me(s), z = Math.round(U.clamp((lv(p, q) + lv(x, q)) / 2 * 0.9 + U.normal(0, 7), 5, 95)), up = z > t.best; s.cd.songKid = s.t + 6; if (up) t.best = z; practice(s, p, q, 1.5); bond(s, x, 4);
   return `${famCall(s, x)} ${josa(x.name, '과와')} 함께 곡을 썼다. ${up ? '요즘 쓴 곡 가운데 가장 잘 나왔다.' : '요즘 쓴 다른 곡만큼은 나오지 않았다.'}`;
 }

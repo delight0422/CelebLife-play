@@ -3398,10 +3398,7 @@ function wTeam(s, tk, R, L, A, mk, where) {
 // 사용자 (2026-12-10): "v326 ㄱ" (⑧을 둘로 나눈 둘째)
 //   연기 트레이너의 제자는 v401부터 그 회사의 실제 연습생 · 신인 배우 (actteam.js acStuPick)
 //   교수의 제자 (prof.js pfStudent): 대학에 간 19~23살 세계 사람 (고등학교 진로가 대학 — 기록이 없으면 누구나) 가운데 그 학과 첫 특기가 예전 눈금 (15~35)에 가까운 사람
-//   작곡가가 낸 데모곡과 겨루는 곡 (musicstaff.js wGhost): 세계 작곡가가 쓴 곡 — 내 회사 앨범의 작곡가 고르기 (album.js albComposer)와 같게
-//     이름난 작곡가 (회사가 클수록 · 지명 의뢰는 둘 가운데 잘하는 쪽)는 작곡가 명단, 나머지는 작곡을 배운 일 없는 사람 (작곡 18~44)의 싼 곡
-//     진짜 사람으로 만들지 않고 작곡 실력 · 그 컨셉 숙련도만 본다 (곡마다 한 사람 — 사람이 쌓이지 않게)
-//     컨셉 숙련도는 사람 번호로 정한다 (wCmOf — 진짜 사람이 되어도 같은 값. company.js coCm)
+//   작곡가의 컨셉 숙련도는 사람 번호로 정한다 (wCmOf — 진짜 사람이 되어도 같은 값. company.js coCm)
 //   편집 일감의 작은 스트리머 의뢰인 (video.js edit_job): 채널을 여는 세계 사람 (wCrPick — 전담 편집 구인과 같게). 세계 번호 · 채널만 들고 있고,
 //     전담 편집 제안이 오면 그 사람으로 (wCrOf — 아직 그럴 수 있을 때만. 다른 일을 맡았거나 진짜 사람이 됐으면 제안하지 않는다)
 //   세계에 맞는 사람이 없으면 예전처럼 새 사람 · 예전 눈금 (부른 쪽)
@@ -3418,23 +3415,6 @@ function wCmOf(id) {
   for (let i = R() < 0.5 ? 1 : 2; i > 0; i--) top.push(T.splice(Math.floor(R() * T.length), 1)[0]);
   for (const c of TRENDS) o[c] = top.includes(c) ? 45 + Math.floor(R() * 46) : Math.floor(R() * 41);
   return o;
-}
-//   nm: 이름난 작곡가 갈래인가 (부른 쪽 musicstaff.js wGhost가 정한다 — 세계에 없을 때 예전 눈금도 같은 갈래로. 켄고 검수)
-function wGhostBy(s, x, kind, used, nm) {
-  if (!wOn(s)) return null;
-  msEnsure(s);
-  const lvOf = id => { const p = s.people[id], r = s.w.P[id]; return p ? lv(p, 'compose') : r && r.sk && r.sk.compose ? r.sk.compose[0] : 0; };
-  let id = null;
-  if (nm) {
-    const C = (s.w.ms.c || []).filter(i => !used.includes(i) && !milOn(s, i) && s.w.P[i] && s.w.P[i].st !== 2 && (!s.people[i] || s.people[i].alive !== false));
-    if (C.length) { id = U.pick(C); if (kind === 'name' && C.length > 1) { const j = U.pick(C.filter(i => i !== id)); if (lvOf(j) > lvOf(id)) id = j; } }
-  } else {
-    const r = msFree(s, 'compose', 18, 44, o => !used.includes(o.id));
-    if (r) id = r.id;
-  }
-  if (!id) return null;
-  used.push(id);
-  return { id, L: lvOf(id), cm: s.people[id] ? coCm(s.people[id]) : wCmOf(id) };
 }
 // 편집 의뢰인 · 전담 편집 제안의 방송인: 그 세계 사람이 아직 채널을 열 수 있으면 (wCrPick과 같은 조건) { r, cat }
 function wCrOf(s, id, cat) {

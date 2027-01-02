@@ -79,6 +79,7 @@ function heirWork(s, kid) {
   heirPast(s, r); const m = heirMon(s, kid, y0); let id = '';
   if (e) id = heirCo(s, kid, r, e, m); else if (r.sj && HEIR_MS[r.sj]) { const j = r.sj, [q, t] = HEIR_MS[j](s, r, m); msEnd(s, r, y0); (r.th || []).pop(); if (r.th && !r.th.length) delete r.th; s.tracks[q] = t; id = q; }
   else if (r.ij != null) { wInstEnd(r, y0); const [q, t] = HEIR.강사(s, kid, m); s.tracks[q] = t; id = q; }
+  if (id === 'composer') cmpHeir(s); // v530: 회사 창고 · 앨범에 있던 그 사람의 곡 (cmp.js)
   if (!id) return ''; const P = (s.careerLog || []).filter(c => c.id === id).reduce((a, c) => a + c.to - c.from, 0);
   s.carM = Object.assign({}, s.carM, { [id]: m + P }); s.everSuccess = true; r.st = 1; delete r.sj; delete r.pj; const n = careerSeg(s, id); (s.carOn = s.carOn || {})[id] = { n, from: s.t - m };
   coMeetJob(s, id); addLog(s, `지금 ${josa(e ? e.n : n, '으로')} 일하고 있다.${m >= 12 ? ` (${Math.floor(m / 12) + 1}년째)` : ''}`, 'career'); return id;
